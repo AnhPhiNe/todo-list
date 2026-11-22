@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="chung/khung.css?v=4">
+<link rel="stylesheet" href="chung/khung.css?v=5">
 <style>
 .body{flex:1;min-height:0;position:relative}
 .mode{position:absolute;inset:0;display:none}
@@ -246,7 +246,7 @@ em.sp{font-style:normal;margin:0 7px;opacity:.55}
 </main>
 <div class="pop" id="pop" role="menu"></div>
 
-<script src="chung/khung.js?v=4"></script>
+<script src="chung/khung.js?v=5"></script>
 <script>
 (function(){
 var N=NHIP,P=N.P,fmtD=N.fmtD,fmtT=N.fmtT;
@@ -526,13 +526,13 @@ board.addEventListener('drop',function(e){var col=e.target.closest('.col');if(!c
 
 /* ===== dòng thời gian Hôm nay (bên phải, kiểu Danh sách) ===== */
 var TLS=420,TLE=1320,Tn=N.T;
-var FIXED=[[570,90,'hoc','Học tiếng Anh'],[1020,45,'canhan','Đi chợ'],[1230,30,'canhan','Tổng kết tuần']];
+var FIXED=N.todayFix;
 function tp(m){return((m-TLS)/(TLE-TLS)*100).toFixed(2)+'%';}
 function renderToday(){
   var el=document.getElementById('tl');if(!el)return;
   TLS=Math.max(420,Math.min(1200,Math.floor((Tn-30)/60)*60));
   var ev=FIXED.map(function(f){return{s:f[0],d:f[1],p:f[2],t:f[3]};});
-  S.forEach(function(x){if(x.b==='today'&&/^\d\d:\d\d$/.test(x.when||'')){ev.push({s:+x.when.slice(0,2)*60+ +x.when.slice(3),d:x.d,p:x.p,t:x.t,done:x.fin});}});
+  S.forEach(function(x){if(x.b==='today'&&x.dn===N.TODAY&&x.s!=null){ev.push({s:x.s,d:x.d,p:x.p,t:x.t,done:x.fin});}});
   ev=ev.filter(function(e){return e.s+e.d>TLS;}).sort(function(a,b){return a.s-b.s;});
   var h='';
   for(var hr=Math.ceil(TLS/120)*2;hr<=22;hr+=2)h+='<div class="ln" style="top:'+tp(hr*60)+'"></div><span class="hr" style="top:'+tp(hr*60)+'">'+hr+':00</span>';

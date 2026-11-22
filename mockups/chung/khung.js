@@ -34,6 +34,9 @@
   R.setProperty('--deep','rgb('+deep.join(',')+')');R.setProperty('--surf','rgb('+surf.join(',')+')');
   R.setProperty('--hz','rgba('+s2.join(',')+',.2)');R.setProperty('--hz2','rgba('+s1.join(',')+',.16)');
 
+  /* trang Hôm nay tự vẽ cảnh và sidebar: chỉ dùng phần dữ liệu */
+  var DATAONLY=document.body.dataset.page==='today';
+  if(!DATAONLY){
   /* cảnh */
   var sc=document.createElement('div');sc.className='scene';sc.setAttribute('aria-hidden','true');
   var hc=[];for(var i=0;i<4;i++){var c=mixA(hex(HN[i]),hex(HD[i]),day);c=mixA(c,hex(HW[i]),warm*.4);c=mixA(c,hex(sk[2]),AER[i]*(.4+.6*day));hc.push(toHex(c));}
@@ -52,7 +55,9 @@
     '<path fill="'+hc[2]+'" d="M0 250 C200 205 380 225 560 240 S900 205 1100 228 S1340 215 1440 210 V400 H0Z"/>'+
     '<path fill="'+hc[3]+'" d="M0 315 C240 282 500 296 760 306 S1180 290 1440 286 V400 H0Z"/></svg></div>';
   sc.innerHTML=html;document.body.prepend(sc);
+  }
 
+  if(!DATAONLY){
   /* sidebar */
   var cur=document.body.dataset.page||'';
   var I={
@@ -77,6 +82,7 @@
     '<div class="sp"></div>'+nv('set','Cài đặt','gear')+
     '<div class="me"><span class="av">B</span><div><b>Bạn</b><small><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-4 2-5 0 2 1 3 2 3 0-3-1-6 1-9z" fill="#FFB45C"/></svg>11 ngày liên tiếp</small></div></div>';
   document.body.prepend(rail);
+  }
 
   /* kiểu "dải trời": một dải cảnh nhỏ trên đầu tấm nền đặc */
   if(nen==='dai'){var pgEl=document.querySelector('.page');if(pgEl){var bd=document.createElement('div');bd.className='band';bd.setAttribute('aria-hidden','true');
@@ -84,9 +90,9 @@
     pgEl.prepend(bd);}}
 
   /* toast có hoàn tác */
-  var toast=document.createElement('div');toast.className='toast';toast.setAttribute('role','status');document.body.appendChild(toast);
+  var toast=null;if(!DATAONLY){toast=document.createElement('div');toast.className='toast';toast.setAttribute('role','status');document.body.appendChild(toast);}
   var tt;
-  function say(msg,undo){toast.innerHTML='<span>'+msg+'</span>'+(undo?'<button type="button">Hoàn tác</button>':'');toast.classList.add('show');
+  function say(msg,undo){if(!toast)return;toast.innerHTML='<span>'+msg+'</span>'+(undo?'<button type="button">Hoàn tác</button>':'');toast.classList.add('show');
     if(undo)toast.querySelector('button').onclick=function(){undo();toast.classList.remove('show');};
     clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('show');},4200);}
 
@@ -105,6 +111,8 @@
     var m=s.match(/(\d{1,2})\/(\d{1,2})/);if(m){var d=new Date(D0.getFullYear(),+m[2]-1,+m[1]);if(d<D0-180*86400000)d.setFullYear(d.getFullYear()+1);return dnOfDate(d);}
     m=s.match(/thứ\s*(\d)/);if(m)return nextDow(+m[1]-2);if(/chủ nhật|^cn/.test(s))return nextDow(6);}
   function dm(dn){var l=dlab(dn);return l.d+'/'+l.m;}
+  /* lịch cố định của hôm nay, dùng chung cho Hôm nay, Hộp việc và Lịch: [bắt đầu, phút, nhãn, tên] */
+  var TFIX=[[480,30,'sk','Yoga buổi sáng'],[570,90,'hoc','Học tiếng Anh'],[840,45,'viec','Gọi điện chốt tiến độ với nhóm thiết kế'],[915,30,'viec','Rà soát biểu đồ báo cáo'],[1020,45,'canhan','Đi chợ'],[1230,30,'canhan','Tổng kết tuần']];
   var KEY='nhip_demo_v4',DEF=[
     {id:1,t:'Sửa lỗi đăng nhập trên app',p:'viec',d:60,due:'hôm nay',soon:1,pri:1,age:0,b:'inbox'},
     {id:2,t:'Gửi email cho thầy hướng dẫn về đề cương',p:'hoc',d:15,due:'Thứ 3',soon:1,age:0,b:'inbox'},
@@ -138,7 +146,7 @@
 
   function fmtD(m){var h=Math.floor(m/60),r=m%60;return h?(h+' giờ'+(r?' '+r:'')):r+' phút';}
   function fmtT(m){m=Math.round(m);var h=Math.floor(m/60)%24,r=m%60;return(h<10?'0':'')+h+':'+(r<10?'0':'')+r;}
-  window.NHIP={TODAY:TODAY,dlab:dlab,dow:dowOf,dnOfDate:dnOfDate,nextDow:nextDow,dueDn:dueDn,dm:dm,addLabel:addLabel,updateLabel:updateLabel,removeLabel:removeLabel,isCoreLabel:isCoreLabel,loadTasks:loadTasks,saveTasks:saveTasks,whenLabel:whenLabel,T:T,day:day,skyAt:skyAt,mix:mix,say:say,fmtD:fmtD,fmtT:fmtT,Q:Q,
+  window.NHIP={todayFix:TFIX,dateOf:dateOf,TODAY:TODAY,dlab:dlab,dow:dowOf,dnOfDate:dnOfDate,nextDow:nextDow,dueDn:dueDn,dm:dm,addLabel:addLabel,updateLabel:updateLabel,removeLabel:removeLabel,isCoreLabel:isCoreLabel,loadTasks:loadTasks,saveTasks:saveTasks,whenLabel:whenLabel,T:T,day:day,skyAt:skyAt,mix:mix,say:say,fmtD:fmtD,fmtT:fmtT,Q:Q,
     P:LAB,
     badge:function(n){var e=document.getElementById('navInbox');if(e){e.textContent=n;e.style.display=n?'':'none';}}};
   /* số trên mục Hộp việc luôn lấy từ kho chung, không cố định */

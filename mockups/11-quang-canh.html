@@ -307,7 +307,7 @@ svg#flora{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-eve
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
 </style>
 </head>
-<body>
+<body data-page="today">
 <div class="picker" role="group" aria-label="Chọn hướng thiết kế"><button type="button" data-m="a">A · Cửa sổ vườn</button><button type="button" data-m="b">B · Tối giản</button></div>
 <div class="app">
   <nav class="rail" aria-label="Điều hướng">
@@ -416,6 +416,7 @@ svg#flora{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-eve
   </main>
 </div>
 
+<script src="chung/khung.js?v=5"></script>
 <script>
 (function(){
 /* ===== tiện ích ===== */
@@ -441,12 +442,22 @@ function alt(t){return (t>=360&&t<=1080)?Math.sin(Math.PI*(t-360)/720):-Math.sin
 var HD=['#A7CFA0','#86BC7E','#5F9F5C','#3F7E45'],HN=['#1D2D47','#16263B','#0F1C2D','#0A1520'],HW=['#E9A890','#B98F7E','#6E8A5E','#456F42'];
 
 /* ===== dữ liệu việc ===== */
-var T=[{s:480,d:25,n:'Lên kế hoạch tuần mới',c:'#7CE3B0',x:1},{s:555,d:60,n:'Hoàn thành báo cáo Q4',c:'#FF8A6B'},{s:660,d:25,n:'Trả lời email khách hàng',c:'#FFC65C'},{s:840,d:45,n:'Gọi điện chốt tiến độ với nhóm thiết kế',c:'#FF8A6B'},{s:1005,d:30,n:'Đi chợ mua đồ ăn tối',c:'#FF9AC6'},{s:1200,d:30,n:'Đọc 20 trang sách',c:'#FFC65C'},{s:1305,d:15,n:'Chuẩn bị đồ sáng mai',c:'#9EC2FF'}];
+/* việc hôm nay = lịch cố định của hôm nay + việc đã xếp vào hôm nay từ Hộp việc/Lịch (cùng một kho) */
+var NN=window.NHIP,LBL=NN.P,TD=NN.TODAY,DKEY='nhip_today_v1',DTAG=NN.dm(TD);
+var dmap={f0:1};try{var dj=JSON.parse(localStorage.getItem(DKEY));if(dj&&dj.d===DTAG)dmap=dj.x||{};}catch(e){}
+var ST=NN.loadTasks();
+var T=NN.todayFix.map(function(f,i){return{k:'f'+i,s:f[0],d:f[1],n:f[3],c:(LBL[f[2]]||LBL.canhan).c,x:dmap['f'+i]?1:0};});
+ST.forEach(function(x){if(x.dn===TD&&x.s!=null&&x.b!=='gone'&&x.b!=='later')T.push({k:'t'+x.id,id:x.id,s:x.s,d:x.d,n:x.t,c:(LBL[x.p]||LBL.canhan).c,x:x.fin?1:0});});
+T.sort(function(a,b){return a.s-b.s;});
+/* lưu trạng thái xong: lịch cố định lưu theo ngày, việc trong kho ghi thẳng vào kho (Hộp việc thấy ngay) */
+function saveDone(){var m={};T.forEach(function(t){if(t.x&&!t.id)m[t.k]=1;});try{localStorage.setItem(DKEY,JSON.stringify({d:DTAG,x:m}));}catch(e){}
+  var st=NN.loadTasks(),ch=0;T.forEach(function(t){if(!t.id)return;var it=st.find(function(q){return q.id===t.id;});if(it&&!!it.fin!==!!t.x){if(t.x)it.fin=1;else delete it.fin;ch=1;}});if(ch)NN.saveTasks(st);}
+(function(){var be=document.querySelector('.rail button[aria-label="Hộp việc"] em');if(be){var n=ST.filter(function(x){return x.b==='inbox';}).length;be.textContent=n;be.style.display=n?'':'none';}})();
 
 /* ===== thời gian thật ===== */
 var real=new Date(),NOW=real.getHours()*60+real.getMinutes();
 var DOW=['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
-$('dname').textContent=DOW[real.getDay()]+' · '+real.getDate()+' tháng '+(real.getMonth()+1);
+var rd=NN.dateOf(TD);$('dname').textContent=DOW[rd.getDay()]+' · '+rd.getDate()+' tháng '+(rd.getMonth()+1);
 var t=300,live=false,target=null,anim=null;
 
 /* ===== hình học ===== */
@@ -688,7 +699,7 @@ function toggle(i){
   else{flowers[i].classList.remove('on');stats();focusTask();}
   drawClouds();
 }
-function stats(){var d=T.filter(function(x){return x.x}).length,n=T.length-d;cloudy=n/T.length;
+function stats(){saveDone();var d=T.filter(function(x){return x.x}).length,n=T.length-d;cloudy=n/T.length;
   $('sd').textContent=d+'/'+T.length;
   $('lead').textContent=n?('Bầu trời còn '+n+' đám mây. Xong một việc, mây tan và một bông hoa nở.'):'Trời quang rồi! Bạn đã xong mọi việc hôm nay.';}
 var SUN='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#FFD978"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="#FFD978" stroke-width="2" stroke-linecap="round"/></svg>';

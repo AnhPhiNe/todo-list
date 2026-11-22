@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="chung/khung.css?v=4">
+<link rel="stylesheet" href="chung/khung.css?v=5">
 <style>
 .body{flex:1;min-height:0;position:relative}
 .view{position:absolute;inset:0;display:none;padding:0 22px 20px;gap:16px}
@@ -44,6 +44,7 @@ body.vm .vsep,body.vd .vsep{display:none}
 .tri::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--c)}
 .tri:hover{transform:translateX(3px);background:rgba(255,255,255,.1)}
 .tri .nm{font-size:13.5px;font-weight:600;line-height:1.3;flex:1;min-width:0}
+.tri .nm .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tri .d{font-size:11.5px;font-weight:700;color:var(--tx3);white-space:nowrap}
 .tri .due{display:block;font-size:11px;color:#FFE2A6;font-weight:600;margin-top:2px}
 .tri.pend{opacity:.45}
@@ -116,6 +117,8 @@ html[data-kinh="trong"] .ev:not(:hover):not(.sel):not(.drag):not(.prev){box-shad
 /* khối trùng giờ bị hẹp: chữ xuống dòng, rê chuột thì bung rộng cả cột và hiện đủ */
 .ev.tight .et{-webkit-line-clamp:1}
 .ev.tight{padding-top:4px}
+.ev{container-type:inline-size}
+@container (max-width:118px){.ev .tm .t2{display:none}}
 .ev.ov{padding:4px 5px 3px 7px}
 .ev.ov .et{font-size:12px;-webkit-line-clamp:3}
 .ev.ov .tm{font-size:11px}
@@ -326,7 +329,7 @@ html[data-kinh="trong"] .ev:not(:hover):not(.sel):not(.drag):not(.prev){box-shad
 <div class="pop" id="pop"></div>
 <div class="dtip" id="dtip"></div>
 
-<script src="chung/khung.js?v=4"></script>
+<script src="chung/khung.js?v=5"></script>
 <script>
 (function(){
 var N=NHIP,P=N.P,fmtD=N.fmtD,fmtT=N.fmtT,T=N.T,TODAY=N.TODAY;
@@ -345,7 +348,7 @@ var nid=1,E=[];
 function ev(dn,s,d,p,t,o){var e={id:nid++,dn:dn,s:s,d:d,p:p,t:t};for(var k in o||{})e[k]=o[k];E.push(e);}
 var FIX={
  21:[[540,60,'canhan','Dọn phòng'],[630,120,'hoc','Cà phê học nhóm'],[960,60,'sk','Bơi'],[1200,120,'canhan','Xem phim với nhóm bạn']],
- 22:[[480,30,'sk','Yoga buổi sáng'],[570,90,'hoc','Học tiếng Anh'],[840,45,'viec','Gọi điện chốt tiến độ với nhóm thiết kế'],[915,30,'viec','Rà soát biểu đồ báo cáo'],[1020,45,'canhan','Đi chợ'],[1230,30,'canhan','Tổng kết tuần']],
+ 22:N.todayFix,
  23:[[450,30,'sk','Chạy bộ'],[540,90,'hoc','Lớp Giải tích'],[840,60,'viec','Họp nhóm đồ án'],[1200,45,'canhan','Đọc sách']],
  24:[[480,120,'hoc','Lớp Kinh tế vi mô'],[810,120,'viec','Tập trung sâu: sửa lỗi API',{zen:1}],[1140,60,'sk','Gym']],
  25:[[540,90,'viec','Viết báo cáo thực tập'],[900,60,'hoc','Ôn tiếng Anh'],[930,60,'canhan','Họp câu lạc bộ'],[945,30,'viec','Gọi khách hàng'],[1260,30,'canhan','Gọi về nhà']],
@@ -409,7 +412,7 @@ function renderCol(xs,hh,big){
 function grpH(g,hh){
   var s=Math.min.apply(null,g.map(function(e){return e.s;})),en=Math.max.apply(null,g.map(function(e){return e.s+e.d;}));
   var top=(s-360)/60*hh,h=Math.max(40,(en-s)/60*hh-2),ids=g.map(function(e){return e.id;}).join(',');
-  return'<div class="ev grp" data-grp="'+ids+'" style="top:'+top+'px;--h:'+h+'px;height:var(--h);left:3px;width:calc(100% - 6px)" title="'+g.length+' việc trùng giờ · bấm để xem"><div class="et"><span class="wni">!</span>'+g.length+' việc trùng giờ</div><div class="tm"><b>'+fmtT(s)+'</b><i>–</i>'+fmtT(en)+'</div><div class="gd">'+g.map(function(e){return'<i style="background:'+P[e.p].c+'"></i>';}).join('')+'</div></div>';
+  return'<div class="ev grp" data-grp="'+ids+'" style="top:'+top+'px;--h:'+h+'px;height:var(--h);left:3px;width:calc(100% - 6px)" title="'+g.length+' việc trùng giờ · bấm để xem"><div class="et"><span class="wni">!</span>'+g.length+' việc trùng giờ</div><div class="tm"><b>'+fmtT(s)+'</b><span class="t2"><i>–</i>'+fmtT(en)+'</span></div><div class="gd">'+g.map(function(e){return'<i style="background:'+P[e.p].c+'"></i>';}).join('')+'</div></div>';
 }
 /* tìm giờ trống gần nhất trong ngày cho x, bắt đầu từ 'from' */
 function nextFree(x,from){var keep=x.dn;x.dn=-999;var r=null;for(var s=Math.ceil(from/15)*15;s<=1290-x.d;s+=15){if(free(keep,s,x.d)){r=s;break;}}x.dn=keep;return r;}
@@ -426,7 +429,7 @@ function evH(e,hh,big){
   if(sh&&big)body='<div class="et"><b class="ts">'+t1+' – '+t2+'</b>'+name+'</div><span class="dur">'+durS(e.d)+'</span>';
   else if(sh)body='<div class="et"><b class="ts">'+t1+'</b>'+name+'</div>';
   else{
-    var tm=ov?'<b>'+t1+'</b>':'<b>'+t1+'</b><i>–</i>'+t2+(big?'<span class="du">'+durS(e.d)+'</span><span class="pj"><i class="pd" style="background:'+c+'"></i>'+esc(P[e.p].n)+'</span>':'');
+    var tm=ov?'<b>'+t1+'</b>':'<b>'+t1+'</b><span class="t2"><i>–</i>'+t2+'</span>'+(big?'<span class="du">'+durS(e.d)+'</span><span class="pj"><i class="pd" style="background:'+c+'"></i>'+esc(P[e.p].n)+'</span>':'');
     body='<div class="et">'+name+'</div><div class="tm">'+tm+'</div>'+((e.zen&&!ov)?'<button type="button" class="zb" data-zen="'+e.id+'" title="Vào phòng Zen để tập trung"><svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z"/></svg>Zen</button>':'');
   }
   return'<div class="'+cls+'" data-id="'+e.id+'" style="'+st+'" title="'+esc(e.t)+' · '+t1+' – '+t2+' · '+durS(e.d)+'">'+body+ai+(e.st==='ai'?'':'<i class="rz"></i>')+'</div>';
@@ -449,7 +452,7 @@ function renderDots(){
 document.getElementById('ldots').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;hide[b.dataset.p]=!hide[b.dataset.p];render();});
 /* khay */
 function renderTray(){
-  var h=TR.map(function(x){return'<div class="tri'+(x.pend?' pend':'')+'" data-tid="'+x.tid+'" style="--c:'+P[x.p].c+'"><div class="nm">'+esc(x.t)+(x.due?'<span class="due">Hạn '+WN[dow(x.due)]+' '+dstr(x.due)+'</span>':'')+'</div><span class="d">'+fmtD(x.d)+'</span></div>';}).join('')||'<p style="font-size:13px;color:var(--tx2)">Mọi việc đã có giờ. Tuyệt!</p>';
+  var h=TR.map(function(x){return'<div class="tri'+(x.pend?' pend':'')+'" data-tid="'+x.tid+'" style="--c:'+P[x.p].c+'"><div class="nm"><span class="tt">'+esc(x.t)+'</span>'+(x.due?'<span class="due">Hạn '+WN[dow(x.due)]+' '+dstr(x.due)+'</span>':'')+'</div><span class="d">'+fmtD(x.d)+'</span></div>';}).join('')||'<p style="font-size:13px;color:var(--tx2)">Mọi việc đã có giờ. Tuyệt!</p>';
   document.querySelectorAll('[data-tray]').forEach(function(e){e.innerHTML=h;});
   var n=TR.filter(function(x){return!x.pend;}).length;
   document.getElementById('trc').textContent=n;document.getElementById('trc2').textContent=n;document.getElementById('trc3').textContent=n;document.getElementById('trc3').style.display=n?'':'none';
