@@ -26,6 +26,14 @@
   R.setProperty('--pg1','rgba('+pg.join(',')+','+kv[1]+')');R.setProperty('--pg2','rgba('+pg.join(',')+','+kv[2]+')');
   document.documentElement.dataset.kinh=lv;
 
+  /* kiểu nền thử nghiệm: ?nen=dai (dải trời trên đầu) | mo (cảnh mờ sâu) | dem (nền sâu theo giờ) */
+  var nen=Q.get('nen')||'lai';if(['dai','mo','dem','lai'].indexOf(nen)<0)nen='';
+  document.documentElement.dataset.nen=nen;
+  var s2=hex(sk[2]).map(Math.round),s1=hex(sk[1]).map(Math.round);
+  var deep=hex(mix(sk[0],'#060B18',.7)).map(Math.round),surf=hex(mix('#0B1427',sk[1],.12)).map(Math.round);
+  R.setProperty('--deep','rgb('+deep.join(',')+')');R.setProperty('--surf','rgb('+surf.join(',')+')');
+  R.setProperty('--hz','rgba('+s2.join(',')+',.2)');R.setProperty('--hz2','rgba('+s1.join(',')+',.16)');
+
   /* cảnh */
   var sc=document.createElement('div');sc.className='scene';sc.setAttribute('aria-hidden','true');
   var hc=[];for(var i=0;i<4;i++){var c=mixA(hex(HN[i]),hex(HD[i]),day);c=mixA(c,hex(HW[i]),warm*.4);c=mixA(c,hex(sk[2]),AER[i]*(.4+.6*day));hc.push(toHex(c));}
@@ -70,6 +78,11 @@
     '<div class="me"><span class="av">B</span><div><b>Bạn</b><small><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-4 2-5 0 2 1 3 2 3 0-3-1-6 1-9z" fill="#FFB45C"/></svg>11 ngày liên tiếp</small></div></div>';
   document.body.prepend(rail);
 
+  /* kiểu "dải trời": một dải cảnh nhỏ trên đầu tấm nền đặc */
+  if(nen==='dai'){var pgEl=document.querySelector('.page');if(pgEl){var bd=document.createElement('div');bd.className='band';bd.setAttribute('aria-hidden','true');
+    bd.innerHTML='<i class="bsun" style="left:'+(p*100).toFixed(1)+'%"></i><svg viewBox="0 0 1200 100" preserveAspectRatio="none"><path fill="'+hc[0]+'" d="M0 52 C140 30 260 34 380 46 S640 22 800 38 S1060 26 1200 36 V100 H0Z"/><path fill="'+hc[1]+'" d="M0 70 C160 52 320 62 480 66 S800 50 960 60 S1120 56 1200 58 V100 H0Z"/><path fill="'+hc[2]+'" d="M0 86 C220 74 440 82 660 84 S1000 76 1200 80 V100 H0Z"/></svg>';
+    pgEl.prepend(bd);}}
+
   /* toast có hoàn tác */
   var toast=document.createElement('div');toast.className='toast';toast.setAttribute('role','status');document.body.appendChild(toast);
   var tt;
@@ -77,9 +90,57 @@
     if(undo)toast.querySelector('button').onclick=function(){undo();toast.classList.remove('show');};
     clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('show');},4200);}
 
-  function fmtD(m){var h=Math.floor(m/60),r=m%60;return h?(h+'g'+(r?(r<10?'0':'')+r:'')):r+'p';}
+  /* ===== kho việc dùng chung giữa Hộp việc và Lịch (localStorage). ?reset=1 để về dữ liệu mẫu ===== */
+  /* ===== ngày thật (hoặc ?d=YYYY-MM-DD để cố định khi chụp ảnh).
+     dn = số thứ tự ngày, bằng đúng ngày trong tháng hiện tại; qua tháng khác thì cứ đếm tiếp (32, 33…) hoặc lùi (0, -1…) ===== */
+  var D0=(function(){var s=Q.get('d'),d=s&&/^\d{4}-\d{2}-\d{2}$/.test(s)?new Date(s+'T00:00:00'):new Date();d.setHours(0,0,0,0);return d;})();
+  var TODAY=D0.getDate();
+  function dateOf(dn){var d=new Date(D0.getTime());d.setDate(D0.getDate()+(dn-TODAY));return d;}
+  function dowOf(dn){return(dateOf(dn).getDay()+6)%7;}
+  function dlab(dn){var d=dateOf(dn);return{d:d.getDate(),m:d.getMonth()+1,y:d.getFullYear()};}
+  function dnOfDate(d){var x=new Date(d.getTime());x.setHours(0,0,0,0);return TODAY+Math.round((x-D0)/86400000);}
+  /* thứ w (T2=0 … CN=6) gần nhất kể từ hôm nay; strict = không tính hôm nay */
+  function nextDow(w,strict){var o=((w-dowOf(TODAY))+7)%7;if(strict&&o===0)o=7;return TODAY+o;}
+  function dueDn(s){if(!s)return;s=s.toLowerCase();if(/^hôm nay/.test(s))return TODAY;if(/^(ngày )?mai/.test(s))return TODAY+1;
+    var m=s.match(/(\d{1,2})\/(\d{1,2})/);if(m){var d=new Date(D0.getFullYear(),+m[2]-1,+m[1]);if(d<D0-180*86400000)d.setFullYear(d.getFullYear()+1);return dnOfDate(d);}
+    m=s.match(/thứ\s*(\d)/);if(m)return nextDow(+m[1]-2);if(/chủ nhật|^cn/.test(s))return nextDow(6);}
+  function dm(dn){var l=dlab(dn);return l.d+'/'+l.m;}
+  var KEY='nhip_demo_v4',DEF=[
+    {id:1,t:'Sửa lỗi đăng nhập trên app',p:'viec',d:60,due:'hôm nay',soon:1,pri:1,age:0,b:'inbox'},
+    {id:2,t:'Gửi email cho thầy hướng dẫn về đề cương',p:'hoc',d:15,due:'Thứ 3',soon:1,age:0,b:'inbox'},
+    {id:3,t:'Chuẩn bị slide thuyết trình nhóm',p:'viec',d:120,due:'Thứ 5',age:1,b:'inbox'},
+    {id:4,t:'Ôn chương 4 Giải tích',p:'hoc',d:60,age:2,b:'inbox'},
+    {id:5,t:'Mua quà sinh nhật Mai',p:'canhan',d:30,due:dm(TODAY+6),age:3,b:'inbox'},
+    {id:6,t:'Đặt lịch khám răng',p:'canhan',d:10,age:5,b:'inbox'},
+    {id:7,t:'Đọc Atomic Habits chương 3',p:'canhan',d:40,age:12,b:'inbox'},
+    {id:8,t:'Gia hạn thẻ thư viện',p:'hoc',d:5,age:15,b:'inbox'},
+    {id:20,t:'Gọi điện chốt tiến độ với nhóm thiết kế',p:'viec',d:45,b:'today',when:'14:00'},
+    {id:21,t:'Rà soát biểu đồ báo cáo',p:'viec',d:30,b:'today',when:'15:15'},
+    {id:22,t:'Yoga buổi sáng',p:'sk',d:30,b:'today',when:'08:00',fin:1},
+    {id:23,t:'Thuyết trình môn Marketing',p:'hoc',d:90,b:'week',when:'Thứ 5'},
+    {id:24,t:'Ăn tối với Mai',p:'canhan',d:90,b:'week',when:'Thứ 5'},
+    {id:25,t:'Học guitar cơ bản',p:'canhan',d:30,b:'later'}];
+  if(Q.has('reset')){try{localStorage.removeItem(KEY);localStorage.removeItem('nhip_labels_v1');}catch(e){}}
+  function loadTasks(){try{var v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v)&&v.length)return v;}catch(e){}return JSON.parse(JSON.stringify(DEF));}
+  function saveTasks(a){try{localStorage.setItem(KEY,JSON.stringify(a));}catch(e){}}
+  /* ===== nhãn = loại việc (dùng chung). Có thể tạo nhãn mới ===== */
+  var LKEY='nhip_labels_v1',LDEF={hoc:{n:'Học tập',c:'#7CE3B0'},viec:{n:'Công việc',c:'#FFB45C'},sk:{n:'Thể thao',c:'#9EC2FF'},canhan:{n:'Cá nhân',c:'#FF9AC6'}},LAB={};
+  (function(){var s=null;try{s=JSON.parse(localStorage.getItem(LKEY));}catch(e){}var src=(s&&typeof s==='object')?s:LDEF;Object.keys(LDEF).forEach(function(k){LAB[k]=src[k]||LDEF[k];});Object.keys(src).forEach(function(k){if(!LAB[k])LAB[k]=src[k];});})();
+  function saveLab(){try{localStorage.setItem(LKEY,JSON.stringify(LAB));}catch(e){}}
+  function addLabel(n,c){var k='l'+Date.now().toString(36);LAB[k]={n:n,c:c};saveLab();return k;}
+  function updateLabel(k,v){LAB[k]={n:v.n,c:v.c};saveLab();}
+  /* 4 nhãn gốc chỉ đổi tên/màu được, không xoá (lịch mẫu và việc mặc định dựa vào chúng) */
+  function isCoreLabel(k){return!!LDEF[k];}
+  function removeLabel(k){if(LDEF[k])return false;delete LAB[k];saveLab();return true;}
+  var WNN=['T2','T3','T4','T5','T6','T7','CN'];
+  /* nhãn "khi nào" thống nhất: hôm nay chỉ có giờ, ngày khác có thêm thứ */
+  function whenLabel(dn,s){var h=Math.floor(s/60),m=s%60,t=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;return dn===TODAY?t:(dn===TODAY+1?'Mai':WNN[dowOf(dn)])+' '+t;}
+
+  function fmtD(m){var h=Math.floor(m/60),r=m%60;return h?(h+' giờ'+(r?' '+r:'')):r+' phút';}
   function fmtT(m){m=Math.round(m);var h=Math.floor(m/60)%24,r=m%60;return(h<10?'0':'')+h+':'+(r<10?'0':'')+r;}
-  window.NHIP={T:T,day:day,skyAt:skyAt,mix:mix,say:say,fmtD:fmtD,fmtT:fmtT,Q:Q,
-    P:{hoc:{n:'Học tập',c:'#7CE3B0'},viec:{n:'Công việc',c:'#FFB45C'},canhan:{n:'Cá nhân',c:'#FF9AC6'},sk:{n:'Sức khỏe',c:'#9EC2FF'}},
+  window.NHIP={TODAY:TODAY,dlab:dlab,dow:dowOf,dnOfDate:dnOfDate,nextDow:nextDow,dueDn:dueDn,dm:dm,addLabel:addLabel,updateLabel:updateLabel,removeLabel:removeLabel,isCoreLabel:isCoreLabel,loadTasks:loadTasks,saveTasks:saveTasks,whenLabel:whenLabel,T:T,day:day,skyAt:skyAt,mix:mix,say:say,fmtD:fmtD,fmtT:fmtT,Q:Q,
+    P:LAB,
     badge:function(n){var e=document.getElementById('navInbox');if(e){e.textContent=n;e.style.display=n?'':'none';}}};
+  /* số trên mục Hộp việc luôn lấy từ kho chung, không cố định */
+  NHIP.badge(loadTasks().filter(function(x){return x.b==='inbox';}).length);
 })();

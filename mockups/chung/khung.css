@@ -75,6 +75,29 @@ kbd{font:700 10.5px var(--fb);background:rgba(255,255,255,.16);border-radius:6px
 .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast button{font-weight:800;color:var(--gold);padding:6px 10px;border-radius:99px}
 .toast button:hover{background:rgba(255,255,255,.1)}
+/* ===== kiểu nền thử nghiệm ===== */
+.page>*:not(.band){position:relative;z-index:1}
+/* dai: nền đặc + dải trời nhỏ trên đầu */
+html[data-nen="dai"] .page{background:var(--surf);backdrop-filter:none;-webkit-backdrop-filter:none}
+.band{position:absolute!important;left:0;right:0;top:0;height:150px;z-index:0;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,var(--s0),var(--s1) 85%)}
+.band svg{position:absolute;left:0;bottom:0;width:100%;height:72px}
+.band .bsun{position:absolute;top:34px;width:150px;height:150px;margin-left:-75px;border-radius:50%;background:radial-gradient(circle,rgba(255,232,170,.75) 0,rgba(255,220,150,.25) 25%,transparent 62%)}
+.band::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,14,30,.25) 0,rgba(8,14,30,0) 35%,transparent 55%,var(--surf) 100%)}
+html[data-nen="dai"] .ph h1{text-shadow:0 2px 18px rgba(8,14,30,.35)}
+/* mo: cả cảnh mờ sâu như ống kính lấy nét vào việc */
+html[data-nen="mo"] .scene{filter:blur(44px) saturate(1.2);transform:scale(1.12)}
+html[data-nen="mo"] .scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,12,26,.4),rgba(6,12,26,.62))}
+html[data-nen="mo"] .page{background:rgba(255,255,255,.035);backdrop-filter:none;-webkit-backdrop-filter:none;border-color:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+/* dem: nền sâu theo giờ, ánh chân trời rất nhẹ + hạt nhiễu */
+html[data-nen="dem"] .page{background:radial-gradient(110% 70% at 88% -25%,var(--hz),transparent 62%),radial-gradient(80% 60% at -5% 115%,var(--hz2),transparent 60%),var(--deep);backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-nen="dem"] .page::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.09;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* lai (D): cảnh mờ sâu toàn trang + tấm nền phủ màu sâu theo giờ ~68% */
+html[data-nen="lai"] .scene{filter:blur(40px) saturate(.85);transform:scale(1.12)}
+html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,12,26,.32),rgba(6,12,26,.5))}
+html[data-nen="lai"] .page{background:rgba(14,24,44,.74);background:radial-gradient(110% 70% at 88% -25%,var(--hz),transparent 62%),color-mix(in srgb,var(--deep) 68%,transparent);backdrop-filter:blur(30px) saturate(.8);-webkit-backdrop-filter:blur(30px) saturate(.8);border-color:rgba(255,255,255,.14)}
+html[data-nen="lai"] .page::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.08;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
 /* vòng sáng cho người dùng bàn phím */
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:12px}
