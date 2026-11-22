@@ -779,5 +779,9 @@ setInterval(function(){labelFlowers();renderPanel();},20000);
 setInterval(function(){if(!document.querySelector('#flora text.tl'))labelFlowers();},400);
 })();
 </script>
+<script>
+/* nối sidebar sang các trang phác khác */
+[['Hộp việc','12-hop-viec.html'],['Lịch','13-lich.html']].forEach(function(p){var b=document.querySelector('.rail button[aria-label="'+p[0]+'"]');if(b)b.addEventListener('click',function(){location.href=p[1];});});
+</script>
 </body>
 </html>
