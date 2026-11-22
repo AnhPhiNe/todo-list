@@ -1,0 +1,17 @@
+{
+  "name": "Nhịp — Vườn thói quen & tập trung",
+  "short_name": "Nhịp",
+  "description": "Chăm thói quen, hoàn thành việc cần làm và nuôi dưỡng tập trung như chăm một khu vườn sống.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f1e6",
+  "theme_color": "#135434",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
