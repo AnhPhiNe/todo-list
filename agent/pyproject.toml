@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "nhip-agent"
 version = "0.1.0"
@@ -34,3 +38,6 @@ select = ["E", "F", "I", "B", "UP"]
 "app/prompts.py" = ["E501"]
 "evals/make_cases.py" = ["E501"]
 "app/llm.py" = ["E501"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]

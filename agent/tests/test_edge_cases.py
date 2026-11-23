@@ -1,0 +1,143 @@
+"""Trường hợp biên: trùng lịch, sát giờ, nhiều ngày, nhiều tuần, qua năm, dữ liệu lạ."""
+
+from datetime import date, timedelta
+
+from app.graph import MAX_OPS, guard_ops
+from app.schemas import Op, Task
+from app.timeparse import resolve_when
+from app.tools import Ctx, run_tool
+
+T = "2026-11-22"  # CN, 14:30
+
+
+def c(snap):
+    return Ctx(snap=snap)
+
+
+def sched(cx, tid, d, start):
+    return run_tool(cx, "propose_schedule", {"task_id": tid, "date": d, "start": start})
+
+
+# ---------------- trùng lịch
+
+
+def test_sat_gio_khong_tinh_la_trung(snap):
+    # Đi chợ 17:00–17:45: việc 60' kết thúc đúng 17:00 hoặc bắt đầu đúng 17:45 đều được
+    cx = c(snap)
+    assert sched(cx, "t1", T, 960)["ok"]  # 16:00–17:00
+    assert sched(cx, "t4", T, 1065)["ok"]  # 17:45–18:45
+
+
+def test_trung_mot_phut_cung_bi_chan(snap):
+    cx = c(snap)
+    assert "Trùng" in sched(cx, "t1", T, 975)["error"]  # 16:15–17:15 đè 17:00
+
+
+def test_bao_trum_ca_khoi_khac(snap):
+    cx = c(snap)
+    assert "Trùng" in sched(cx, "t3", T, 1200)["error"]  # 20:00–22:00 trùm Tổng kết tuần 20:30–21:00
+
+
+def test_viec_da_xong_tren_lich_van_chiem_cho(snap):
+    # Yoga 8:00 hôm nay đã xong nhưng vẫn là khối trên lịch: không xếp đè (giống app)
+    t = Task(id="z", title="Z", label_id="canhan", duration=30, status="inbox")
+    snap.tasks.append(t)
+    tomorrow = "2026-11-23"
+    snap.tasks.append(Task(id="d1", title="Đã xong", label_id="canhan", duration=60, status="done", date=tomorrow, start=600))
+    assert "Trùng" in sched(c(snap), "z", tomorrow, 630)["error"]
+
+
+def test_hai_de_xuat_cung_viec_trong_mot_luot(snap):
+    cx = c(snap)
+    assert sched(cx, "t1", "2026-11-23", 540)["ok"]
+    assert "Đã có đề xuất" in sched(cx, "t1", "2026-11-24", 540)["error"]
+    assert "Đã có đề xuất" in run_tool(cx, "propose_complete", {"task_id": "t1"})["error"]
+
+
+def test_xep_viec_da_co_gio_phai_dung_doi(snap):
+    assert "propose_move" in sched(c(snap), "t20", "2026-11-23", 540)["error"]
+
+
+def test_dien_kin_ca_ngay(snap):
+    cx = c(snap)
+    d = "2026-11-25"
+    ids = []
+    for i in range(14):  # 8:00 đến 22:00, mỗi việc 60'
+        tid = f"f{i}"
+        snap.tasks.append(Task(id=tid, title=f"Việc {i}", label_id="canhan", duration=60, status="inbox"))
+        ids.append(tid)
+    for i, tid in enumerate(ids):
+        assert sched(cx, tid, d, 480 + 60 * i)["ok"], i
+    full = run_tool(cx, "find_free_slots", {"date": d, "duration": 15})
+    assert full["suggested_starts_min"] == [] and full["note"]
+    # vẫn còn trước 8:00 nếu người dùng muốn
+    assert run_tool(cx, "find_free_slots", {"date": d, "duration": 60, "earliest": 360})["suggested_starts_min"][0] == 360
+
+
+def test_viec_dai_hon_ca_ngay(snap):
+    snap.tasks.append(Task(id="long", title="Dài", label_id="canhan", duration=480, status="inbox"))
+    assert "quá muộn" in sched(c(snap), "long", "2026-11-23", 900)["error"]
+    assert "Tham số" in run_tool(c(snap), "find_free_slots", {"date": "2026-11-23", "duration": 900})["error"]
+
+
+# ---------------- nhiều ngày, nhiều tuần
+
+
+def test_xep_ca_tuan_moi_ngay_mot_viec(snap):
+    cx = c(snap)
+    days = [(date(2026, 11, 23) + timedelta(days=i)).isoformat() for i in range(7)]
+    for i, d in enumerate(days):
+        snap.tasks.append(Task(id=f"w{i}", title=f"Tuần {i}", label_id="hoc", duration=90, status="inbox"))
+        slot = run_tool(cx, "find_free_slots", {"date": d, "duration": 90})["suggested_starts_min"][0]
+        assert sched(cx, f"w{i}", d, slot)["ok"]
+    kept, notes = guard_ops(snap, cx.ops)
+    assert len(kept) == 7 and not notes
+
+
+def test_nhieu_tuan_va_xa_hon_cua_so_anh_chup(snap):
+    # việc rất xa (2 tháng sau) vẫn nằm trong ảnh chụp nên vẫn chặn trùng
+    far = "2027-01-20"
+    snap.tasks.append(Task(id="far", title="Hẹn xa", label_id="canhan", duration=60, status="scheduled", date=far, start=600))
+    assert "Trùng" in sched(c(snap), "t1", far, 600)["error"]
+    assert sched(c(snap), "t1", far, 660)["ok"]
+
+
+def test_lich_qua_nam_moi(snap):
+    snap.tasks.append(Task(id="ny", title="Giao thừa", label_id="canhan", duration=60, status="scheduled", date="2027-01-01", start=600))
+    r = run_tool(c(snap), "get_calendar", {"date_from": "2026-12-25", "date_to": "2027-01-07"})
+    assert len(r["days"]) == 14 and r["days"][-1]["date"] == "2027-01-07"
+    assert any(b["title"] == "Giao thừa" for b in r["days"][7]["blocks"])
+
+
+def test_ngay_khong_co_that(snap):
+    assert "không hợp lệ" in sched(c(snap), "t1", "2026-02-30", 540)["error"]
+    assert "error" in run_tool(c(snap), "find_free_slots", {"date": "2026-13-01", "duration": 30})
+    assert "error" in run_tool(c(snap), "get_calendar", {"date_from": "2026-11-30", "date_to": "2026-11-20"})
+
+
+def test_tuan_sau_qua_nam():
+    wed = date(2026, 12, 30)
+    assert resolve_when("thứ 2 tuần sau", wed).date == "2027-01-04"
+    assert resolve_when("ngày mai", date(2026, 12, 31)).date == "2027-01-01"
+    assert resolve_when("29/2", date(2027, 3, 1)).date is None  # 2027, 2028 không phải năm nhuận ngày 29/2/2027; báo không hợp lệ
+
+
+# ---------------- guard với dữ liệu lạ
+
+
+def test_guard_cat_bot_khi_qua_nhieu(snap):
+    ops = [Op(id=f"op{i}", type="add_task", args={"title": f"V{i}", "duration": 15}, preview=f"V{i}") for i in range(MAX_OPS + 5)]
+    kept, notes = guard_ops(snap, ops)
+    assert len(kept) == MAX_OPS and any("Chỉ giữ" in n for n in notes)
+
+
+def test_guard_chan_loai_la_va_tham_so_thieu(snap):
+    bad = Op.model_construct(id="x", type="delete", args={"task_id": "t1"}, preview="xóa", risk="low")
+    kept, notes = guard_ops(snap, [bad])
+    assert not kept and notes
+
+
+def test_viec_den_han_hom_nay_van_xep_duoc_toi_nay(snap):
+    # t1 hạn hôm nay: tối nay còn chỗ
+    slot = run_tool(c(snap), "find_free_slots", {"date": T, "duration": 60, "earliest": 1080})["suggested_starts_min"][0]
+    assert slot == 1080

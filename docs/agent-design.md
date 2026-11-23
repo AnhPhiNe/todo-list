@@ -97,7 +97,7 @@ Mọi `op` có: `id`, `type`, `args`, `preview` (một câu tiếng Việt cho n
 ```
  START → plan ──(cần công cụ)──▶ tools ──▶ plan  (lặp, tối đa 6 bước)
             └──(đã đủ)──────────▶ guard
- guard: kiểm tra mọi op (id tồn tại, không trùng giờ, trong lưới 6h–23h, thời lượng hợp lý)
+ guard: kiểm tra mọi op (id tồn tại, không trùng giờ, trong lưới 6:00–22:00, thời lượng khớp việc)
         ├─ có op sai → trả lỗi cho plan để tự sửa (tối đa 2 lần)
         └─ hợp lệ    → await_approval (interrupt)
  await_approval → (duyệt từng op / từ chối) → finalize → END
@@ -250,3 +250,16 @@ Việc thêm sau v1, không phải làm lại: tài khoản và đồng bộ (đ
 
 **Cho CV**
 16. README có sơ đồ đồ thị, bảng đánh giá Sol, Terra, Luna, chi phí mỗi lượt, và video demo ngắn. Ghi rõ giới hạn đã biết: người xem tin những dự án nói thật về chỗ yếu.
+
+## 16. Trạng thái triển khai (đợt 1)
+
+| Mốc | Trạng thái |
+|---|---|
+| M0 Khung FastAPI, cấu hình, /health | Xong |
+| M1 Ảnh chụp từ app, dữ liệu mẫu chung, ngày giờ tiếng Việt, 11 công cụ | Xong |
+| M2 Đồ thị LangGraph, guard, chờ duyệt, SSE, giới hạn | Xong |
+| M3 Trang Trợ lý: đồng ý chia sẻ, chat, thẻ đề xuất, áp có Hoàn tác | Xong |
+| M4 Bộ đánh giá 31 ca, bảng so sánh | Xong khung; chờ khóa để chạy thật |
+| M5 README, Docker, CI | Xong |
+
+Điều chỉnh so với thiết kế ban đầu: tìm giờ trống mặc định từ 8:00 (6:00 quá sớm với đa số người dùng); lưới xếp lịch là 6:00–22:00 như hàm `nextFreeStart` của app.
