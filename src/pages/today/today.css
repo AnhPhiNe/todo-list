@@ -348,3 +348,26 @@
 .pg-today .cf{position:absolute;top:-24px;width:9px;height:14px;border-radius:55% 45% 55% 45%/65% 65% 35% 35%;z-index:12;pointer-events:none;opacity:.95;animation:cfall 3.4s ease-in forwards}
 @keyframes cfall{to{transform:translate(var(--dx),105vh) rotate(560deg);opacity:.15}}
 .pg-today .toast{bottom:auto;right:auto;display:block;width:max-content;max-width:86%;text-align:center}
+
+/* lớp trời: mây xa trôi chậm, khinh khí cầu; mây việc nằm trước mặt trời và trăng */
+.pg-today .orb{z-index:3}
+.pg-today #decoS,.pg-today #decoG{position:absolute;inset:0;pointer-events:none}
+.pg-today #decoS{z-index:4}
+.pg-today #clouds{display:none!important}
+.pg-today #decoG{z-index:6}
+.pg-today #decoS *,.pg-today #decoG *{pointer-events:none}
+.pg-today .dc{position:absolute;left:0;height:auto;fill:currentColor;color:color-mix(in srgb,#fff calc(var(--day,1)*100%),#46547F);opacity:calc(.12 + .72*var(--day,1));animation:dcdrift linear infinite;will-change:transform}
+@keyframes dcdrift{from{transform:translateX(-28vw)}to{transform:translateX(118vw)}}
+.pg-today .balloon{position:absolute;left:0;top:19%;width:46px;opacity:calc(var(--day,1)*.9);animation:balloon 170s linear infinite;filter:drop-shadow(0 6px 10px rgba(0,0,0,.18))}
+@keyframes balloon{0%{transform:translate(-8vw,6vh) rotate(-3deg)}25%{transform:translate(24vw,0) rotate(2deg)}50%{transform:translate(55vw,-4vh) rotate(-2deg)}75%{transform:translate(85vw,2vh) rotate(3deg)}100%{transform:translate(112vw,7vh) rotate(-2deg)}}
+.pg-today .windmill{position:absolute;left:24%;top:56.5%;width:38px;filter:brightness(calc(.5 + .5*var(--day,1)))}
+.pg-today .wmb{transform-box:fill-box;transform-origin:50% 50%;transform-origin:22px 20px;animation:wmspin 9s linear infinite}
+@keyframes wmspin{to{transform:rotate(360deg)}}
+.pg-today .sm{position:absolute;left:62.7%;top:61.4%;width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.55);filter:blur(2px);opacity:0;animation:smoke 5.2s ease-out infinite}
+@keyframes smoke{0%{opacity:0;transform:translate(0,0) scale(.5)}15%{opacity:.5}100%{opacity:0;transform:translate(16px,-52px) scale(2)}}
+.pg-today .boat{position:absolute;left:18%;top:88.2%;width:44px;opacity:0;animation:sail 100s linear infinite;filter:brightness(calc(.6 + .4*var(--day,1)))}
+@keyframes sail{0%{transform:translateX(0);opacity:0}6%{opacity:calc(var(--day,1)*.95)}94%{opacity:calc(var(--day,1)*.95)}100%{transform:translateX(56vw);opacity:0}}
+.pg-today .bf{position:absolute;width:24px;opacity:calc(var(--day,1)*.95);animation:flit 13s ease-in-out infinite alternate}
+.pg-today .bf .wg{transform-box:fill-box;transform-origin:center;animation:flap .45s ease-in-out infinite alternate}
+@keyframes flap{from{transform:scaleX(1)}to{transform:scaleX(.35)}}
+@keyframes flit{0%{transform:translate(0,0)}25%{transform:translate(90px,-34px)}50%{transform:translate(36px,-70px)}75%{transform:translate(-64px,-24px)}100%{transform:translate(8px,6px)}}

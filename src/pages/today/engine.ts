@@ -203,8 +203,8 @@ function frame(ts){
   var cur=t,sk=skyAt(cur),a=alt(cur),day=clamp((a+.12)/.45,0,1),warm=clamp(1-Math.abs(a-.05)/.3,0,1)*(a>-.2?1:0);
   /* nền trời */
   var g=ctx.createLinearGradient(0,0,0,H*.9);g.addColorStop(0,sk[0]);g.addColorStop(.55,sk[1]);g.addColorStop(1,sk[2]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  var cd=(typeof cloudy==='number'?cloudy:0);ctx.fillStyle='rgba(112,124,148,'+(0.32*cd*day).toFixed(3)+')';ctx.fillRect(0,0,W,H);
-  if(cd===0&&T.length&&day>.2)rainbow(day);
+  var cd=0;ctx.fillStyle='rgba(112,124,148,'+(0.32*cd*day).toFixed(3)+')';ctx.fillRect(0,0,W,H);
+  if(T.length&&T.every(function(x){return x.x})&&day>.2)rainbow(day);
   stage.classList.toggle('night-on',day<.5);
   var isDay=cur>=360&&cur<=1080,bodyT=isDay?cur:(cur<360?cur+1440:cur);
   var op=sunP(cur);
@@ -231,7 +231,7 @@ function frame(ts){
     if(i===2)treeC=rgb(mixA(base,[0,0,0],.28));if(i===1)treeF=rgb(mixA(base,[0,0,0],.22));}
   document.querySelectorAll('.mist').forEach(function(m){m.setAttribute('opacity',(.1+.45*warm+.2*day*(cur<660?1:0)).toFixed(2))});
   flora.style.setProperty('--tree',treeC);flora.style.setProperty('--treeF',treeF);
-  var rt=document.documentElement.style;rt.setProperty('--sky0',sk[0]);rt.setProperty('--sky1',sk[1]);rt.setProperty('--sky2',sk[2]);rt.setProperty('--day',day.toFixed(2));
+  var rt=host.root.style;rt.setProperty('--sky0',sk[0]);rt.setProperty('--sky1',sk[1]);rt.setProperty('--sky2',sk[2]);rt.setProperty('--day',day.toFixed(2));
   refl.style.left=op[0]+'px';refl.style.opacity=isDay?Math.max(day,warm):.6;refl.classList.toggle('moon',!isDay);
   $('clock').textContent=fmt(cur);
   if(win){win.setAttribute('fill',night>.4?'#FFD978':'rgba(255,255,255,.35)');winGlow.setAttribute('fill','rgba(255,210,120,'+(night*.4).toFixed(2)+')');}
@@ -305,6 +305,7 @@ function drawClouds(){
   });
 }
 function rainOn(i,done){
+  sto(done,reduce?0:260);return;
   var c=CL[i],f=flowers[i];if(!c||!f){done();return;}
   var sr=stage.getBoundingClientRect(),fr=f.getBoundingClientRect(),fx=fr.left+fr.width/2-sr.left;
   c.dataset.moving=1;c.style.left=(fx/W*100)+'%';c.style.top='64%';
@@ -317,7 +318,7 @@ function rainOn(i,done){
 }
 function toggle(i){
   T[i].x=T[i].x?0:1;
-  if(T[i].x){rainOn(i,function(){flowers[i].classList.add('on');burst(i);toast('Mây tan, một bông hoa vừa nở!');stats();focusTask();});}
+  if(T[i].x){rainOn(i,function(){flowers[i].classList.add('on');burst(i);toast('Một bông hoa vừa nở!');stats();focusTask();});}
   else{flowers[i].classList.remove('on');stats();focusTask();}
   drawClouds();
 }
@@ -331,7 +332,7 @@ var wasAll=null;
 function celebrate(){if(reduce)return;var cols=['#FF9AC6','#FFE27A','#9EC2FF','#7CE3B0','#C9B6FF'];for(var k=0;k<30;k++){var q=document.createElement('i');q.className='cf';q.style.left=(Math.random()*100)+'%';q.style.background=cols[k%5];q.style.animationDelay=(Math.random()*1.3)+'s';q.style.setProperty('--dx',(Math.random()*160-80)+'px');stage.appendChild(q);(function(n){sto(function(){n.remove()},4800)})(q);}}
 function stats(){saveDone();var d=T.filter(function(x){return x.x}).length,n=T.length-d;var allNow=T.length>0&&n===0;if(wasAll===null)wasAll=allNow;else{if(allNow&&!wasAll&&introDone)celebrate();wasAll=allNow;}cloudy=T.length?n/T.length:0;
   $('sd').textContent=d+'/'+T.length;
-  $('lead').textContent=n?('Bầu trời còn '+n+' đám mây. Xong một việc, mây tan và một bông hoa nở.'):(T.length?'Trời quang rồi! Bạn đã xong mọi việc hôm nay.':'Hôm nay chưa có việc nào. Thêm một việc để gieo hạt đầu tiên.');
+  $('lead').textContent=n?('Còn '+n+' việc hôm nay. Xong một việc là một bông hoa nở trên đồi.'):(T.length?'Trời quang rồi! Bạn đã xong mọi việc hôm nay.':'Hôm nay chưa có việc nào. Thêm một việc để gieo hạt đầu tiên.');
   updateGardenHint();}
 var SUN='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#FFD978"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="#FFD978" stroke-width="2" stroke-linecap="round"/></svg>';
 var CLD='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 000-8 5.5 5.5 0 00-10.6 1.5A3.3 3.3 0 007 18z" fill="rgba(255,255,255,.85)"/></svg>';
@@ -393,7 +394,7 @@ function labelFlowers(){var cur=live?NOW:t;flowers.forEach(function(g,i){
 stage.addEventListener('click',function(e){var g=e.target.closest&&e.target.closest('.fl');if(!g)return;var i=flowers.indexOf(g);if(i>=0)toggle(i);});
 function toggle(i){
   T[i].x=T[i].x?0:1;hideTip();
-  if(T[i].x){rainOn(i,function(){flowers[i].classList.add('on');burst(i);toast('Mây tan, một bông hoa vừa nở!');stats();focusTask();renderPanel();});}
+  if(T[i].x){rainOn(i,function(){flowers[i].classList.add('on');burst(i);toast('Một bông hoa vừa nở!');stats();focusTask();renderPanel();});}
   else{flowers[i].classList.remove('on');stats();focusTask();}
   drawClouds();renderPanel();
 }

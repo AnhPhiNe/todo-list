@@ -63,3 +63,5 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Hôm nay, chạm là xong:** bấm đám mây, bông hoa hoặc nút ✓ để xong việc; bấm bụi cây để tưới thói quen. Cả hai ghi thẳng vào kho chung nên Lịch, Hộp việc và thanh bên thấy ngay.
 - **Hôm nay, xong hết việc là một khoảnh khắc:** tiêu đề đổi thành "Trọn vẹn rồi, bạn.", cánh hoa rơi từ bầu trời khi xong việc cuối, thẻ ghi "Hôm nay bạn đã làm trọn N việc" và nút đổi thành "Khép lại ngày" (mở Nhật ký). Tôn trọng cài đặt giảm chuyển động.
 - **Mặt trời và mặt trăng không bị chữ che:** đường đi cao hơn ở hai đầu cung nên không chạm vùng tiêu đề lúc bình minh và hoàng hôn.
+- **Hôm nay, một hình ảnh cho một ý:** mỗi việc là một bông hoa (nụ khi chưa xong, nở khi xong); mây không còn đại diện cho việc nữa mà chỉ là trang trí. Câu chữ đổi theo ("Còn 3 việc hôm nay. Xong một việc là một bông hoa nở trên đồi.").
+- **Hôm nay, cảnh sống động nhưng không rối:** mây xa trôi chậm phía trước mặt trời và trăng, khinh khí cầu, cối xay gió, khói nhà, thuyền buồm, bướm quanh hoa. Thuyền, bướm, khinh khí cầu chỉ có ban ngày; mây ban đêm tối và mờ; mọi chuyển động tắt khi bật giảm chuyển động.
