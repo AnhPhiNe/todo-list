@@ -360,3 +360,10 @@ html[data-kinh="trong"] .ev:not(:hover):not(.sel):not(.drag):not(.prev){box-shad
 .pg-cal .dtrack{flex:none!important;height:520px}
 .pg-cal .strip{overflow-x:auto}
 }
+/* sửa: nút trong cửa sổ chi tiết không tràn khung, chip nhãn không xuống dòng */
+.pg-cal .pop .pa{flex-wrap:wrap}
+.pg-cal .pop .pa .b{white-space:nowrap}
+.pg-cal .pop .pa .b.w{flex:1 1 100%;justify-content:center}
+.pg-cal .pop .pj{flex-wrap:wrap}
+.pg-cal .pop .pj button{white-space:nowrap}
+.pg-cal .pop .pm .chip{white-space:nowrap}

@@ -145,6 +145,8 @@ export function LichPage() {
     return addDays(selDay, -k);
   })();
   const go = (dir: -1 | 1) => {
+    setPop(null);
+    setPreview(null);
     if (view === 'd') setSelDay((d) => addDays(d, dir));
     else if (view === 'w') setOff((o) => o + dir);
     else setMOff((m) => m + dir);
@@ -217,6 +219,8 @@ export function LichPage() {
   const startFocus = (e: Ev) => nav(`/tap-trung?task=${encodeURIComponent(e.title)}&min=${e.duration}&p=${e.labelId}`);
 
   /* ---------- kéo thả ---------- */
+  const commitRef = useRef(commitMove);
+  commitRef.current = commitMove;
   const st = useRef({ data, view, hidden, td, now });
   st.current = { data, view, hidden, td, now };
 
@@ -316,7 +320,7 @@ export function LichPage() {
           return;
         }
         setPreview(null);
-        if (pv && pv.id === d.id) commitMove(d.id, pv.date, pv.start, pv.duration, d.k === 'mv' ? 'Đã dời' : 'Đã đổi thời lượng');
+        if (pv && pv.id === d.id) commitRef.current(d.id, pv.date, pv.start, pv.duration, d.k === 'mv' ? 'Đã dời' : 'Đã đổi thời lượng');
       } else if (d.k === 'new') {
         if (!d.moved || !pv || pv.id !== NEW_ID) {
           setPreview(null);
@@ -327,7 +331,7 @@ export function LichPage() {
         setPop({ kind: 'new', date: pv.date, start: pv.start, duration: pv.duration, x: Math.min(innerWidth - 300, (r ? r.left : 300) + 60), y: Math.min(innerHeight - 260, Math.max(10, e.clientY - 40)) });
       } else if (d.k === 'tr') {
         setPreview(null);
-        if (d.moved && pv && pv.id === d.task.id) commitMove(d.task.id, pv.date, pv.start, pv.duration, 'Đã đặt');
+        if (d.moved && pv && pv.id === d.task.id) commitRef.current(d.task.id, pv.date, pv.start, pv.duration, 'Đã đặt');
       }
     };
 
