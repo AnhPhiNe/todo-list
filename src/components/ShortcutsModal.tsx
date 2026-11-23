@@ -23,6 +23,23 @@ const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
     ],
   },
   {
+    title: 'Mục tiêu',
+    rows: [['N', 'Tạo mục tiêu mới']],
+  },
+  {
+    title: 'Tập trung',
+    rows: [['Esc', 'Thoát chế độ yên tĩnh']],
+  },
+  {
+    title: 'Nhật ký',
+    rows: [
+      ['1 đến 5', 'Chọn cảm xúc'],
+      ['Enter', 'Sang câu kế tiếp, câu cuối thì lưu'],
+      ['Shift Enter', 'Xuống dòng'],
+      ['Ctrl Enter', 'Lưu khi viết tự do'],
+    ],
+  },
+  {
     title: 'Lịch',
     rows: [
       ['Bấm đúp', 'Tạo việc ở chỗ trống (bấm một lần chỉ chọn)'],

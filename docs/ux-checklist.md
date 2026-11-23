@@ -74,3 +74,7 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Mục tiêu, form không giật con trỏ:** con trỏ chỉ vào ô Tên một lần khi mở; Esc không đóng khi đang gõ dấu tiếng Việt hoặc khi hộp thoại khác (Ctrl K) đang phủ lên; phím `N` không mở form khi đang có hộp thoại; `?new=1` được xóa sau khi mở.
 - **Mục tiêu, nhập số giờ thoải mái:** ô "Khác" cho xóa hết rồi gõ lại, tự bôi đen khi vào; hạn chót giới hạn trong 10 năm để gõ nhầm năm không làm hỏng dữ liệu.
 - **Mục tiêu, không nhân đôi, không lạc việc:** "Nhịp chia nhỏ giúp" chỉ đề xuất một lần; bỏ dấu xong việc có ngày thì về lại lịch; việc thật bị xóa thì việc của mục tiêu đưa lại được vào Hộp việc; nhãn "Quá hạn · 17/11" cho việc đã qua ngày; sửa hạn kéo mọi chặng về hạn mới, chặng "Về đích" đổi tên theo đích.
+- **Tập trung, phiên không mất:** đồng hồ tính theo mốc kết thúc nên tải lại, đổi trang, tab nền đều đúng giờ; hết giờ hỏi gọn "Nghỉ hay làm tiếp" với nút chính được focus sẵn; Hoàn tác phiên vừa ghi bằng Ctrl+Z.
+- **Tập trung, ít cần nghĩ:** nhớ mức thời lượng lần trước, chọn việc bằng mũi tên và Enter, ghi nhanh việc nảy ra giữa phiên vào Hộp việc, chế độ yên tĩnh ẩn mọi thứ thừa.
+- **Nhật ký, không mất chữ:** nháp tự lưu trên máy qua tải lại, đổi trang và qua nửa đêm; chưa chọn cảm xúc mà lưu thì rung nhẹ ô cảm xúc chứ không xóa chữ; mỗi bước ghi đều Hoàn tác được; luôn thấy "Riêng tư trên máy".
+- **Nhật ký, từ ý tưởng đến việc:** "Đặt vào 08:00 sáng mai" tạo việc ở giờ trống đầu tiên, không trùng giờ, không đặt hai lần.
