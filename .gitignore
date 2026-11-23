@@ -22,3 +22,10 @@ desktop.ini
 
 # Claude local settings
 .claude/settings.local.json
+
+# Worktree của các agent chạy song song
+.claude/worktrees/
+
+# Ảnh chụp nháp khi làm mockup; chỉ giữ bộ ảnh chuẩn cuối cùng
+mockups/anh/*
+!mockups/anh/ban-cuoi/

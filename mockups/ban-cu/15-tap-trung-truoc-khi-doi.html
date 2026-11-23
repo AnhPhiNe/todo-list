@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nhịp · Tập trung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..500;1,6..72,400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="chung/khung.css?v=10">
+<style>
+.body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 334px;gap:24px;padding:0 26px 20px;transition:grid-template-columns .45s var(--out)}
+
+/* chế độ yên tĩnh toàn màn hình */
+body.zen .rail{opacity:0;transform:translateX(-28px);pointer-events:none;transition:opacity .4s,transform .45s var(--out)}
+body.zen .page{left:16px;transition:left .45s var(--out)}
+body.zen .body{grid-template-columns:minmax(0,1fr) 0px;gap:0}
+body.zen .side{opacity:0;pointer-events:none;padding:0;border:0;overflow:hidden}
+body.zen .cap{opacity:.45}
+body.zen .cap:focus-within{opacity:1}
+.rail,.page{transition:left .45s var(--out),opacity .4s,transform .45s var(--out)}
+
+/* không gian trung tâm giàu khí sắc */
+.main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:0;position:relative;border-radius:24px;background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.075);padding:16px 20px;overflow:hidden}
+.aura{position:absolute;width:540px;height:540px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,var(--a1,rgba(255,204,112,.22)) 0,var(--a2,rgba(255,178,92,.07)) 42%,transparent 68%);transition:background .8s ease,transform 1s,opacity .6s;opacity:.88}
+.aura2{position:absolute;width:360px;height:360px;border-radius:50%;pointer-events:none;border:1px solid rgba(255,255,255,.06);opacity:.65;transition:transform .8s}
+body.run .aura{animation:breathe 6.5s ease-in-out infinite;opacity:1}
+body.run .aura2{animation:breathe2 6.5s ease-in-out infinite}
+body.brk .aura{--a1:rgba(124,227,176,.24);--a2:rgba(124,227,176,.08)}
+@keyframes breathe{0%,100%{transform:scale(.94)}50%{transform:scale(1.09)}}
+@keyframes breathe2{0%,100%{transform:scale(.98);opacity:.45}50%{transform:scale(1.06);opacity:.85}}
+
+/* chọn việc cần tập trung */
+.tsel{position:relative;z-index:8}
+.tbtn{display:flex;align-items:center;gap:10px;height:42px;padding:0 15px 0 13px;border-radius:99px;background:rgba(255,255,255,.085);border:1px solid rgba(255,255,255,.16);font-size:14.5px;font-weight:600;max-width:500px;transition:background .2s,border-color .2s}
+.tbtn:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
+.tbtn .k{font-size:12px;font-weight:700;color:var(--tx3);letter-spacing:.08em;text-transform:uppercase}
+.tbtn .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbtn i{width:9px;height:9px;border-radius:50%;flex:none}
+.tbtn svg{width:14px;height:14px;opacity:.7;flex:none}
+.tlist{position:absolute;top:50px;left:50%;transform:translateX(-50%) scale(.97);width:410px;max-height:330px;overflow:auto;padding:8px;border-radius:18px;background:rgba(14,22,40,.97);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 60px -20px rgba(0,0,0,.7);z-index:30;opacity:0;pointer-events:none;transition:opacity .2s,transform .3s var(--spring)}
+.tlist.show{opacity:1;pointer-events:auto;transform:translateX(-50%)}
+.tlist .pk{font:700 12px var(--fb);letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);padding:8px 10px 5px}
+.tlist button{width:100%;display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;text-align:left;font-size:13.5px;font-weight:600}
+.tlist button:hover{background:rgba(255,255,255,.1)}
+.tlist button i{width:8px;height:8px;border-radius:50%}
+.tlist button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlist button small{font-size:11.5px;color:var(--tx3);font-weight:600}
+
+/* đồng hồ Zen tinh khiết có vầng sáng và điểm sáng dẫn tiến độ */
+.ring{position:relative;width:308px;height:308px;z-index:2;flex:none}
+.ring svg.dial{width:100%;height:100%;filter:drop-shadow(0 0 22px rgba(255,210,122,.22))}
+.ring.brk svg.dial{filter:drop-shadow(0 0 22px rgba(124,227,176,.28))}
+.ring .tx{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:0 34px}
+.ring .phase{font:700 12px var(--fb);letter-spacing:.18em;text-transform:uppercase;color:rgba(255,228,166,.84);margin-bottom:2px}
+.ring.brk .phase{color:#9BF0C6}
+.ring .tm{font:800 72px/1 var(--fd);letter-spacing:-.04em;font-variant-numeric:tabular-nums;text-shadow:0 6px 26px rgba(0,0,0,.32)}
+.ring .st{font:600 14px/1.35 var(--fb);color:rgba(255,255,255,.86);margin-top:4px}
+.ring.brk .tm{color:#9BF0C6}
+
+/* cụm điều khiển gọn & thoáng */
+.ctrls{display:flex;flex-direction:column;align-items:center;gap:12px;z-index:2}
+.modes{display:inline-flex;gap:2px}
+.ctl{display:flex;gap:10px;align-items:center}
+.ctl .b{height:46px;padding:0 26px;font-size:15px}
+body.run .modes,body.run .tbtn{pointer-events:none;opacity:.58}
+
+/* thanh âm thanh nền có biểu tượng + thanh âm lượng */
+.sndbox{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;z-index:2;padding:6px 8px;border-radius:99px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09)}
+.snd{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center}
+.snd button{height:30px;padding:0 11px;border-radius:99px;background:transparent;font-size:12.5px;font-weight:600;color:var(--tx2);display:inline-flex;align-items:center;gap:6px;transition:background .18s,color .18s}
+.snd button svg{width:13.5px;height:13.5px;opacity:.82}
+.snd button:hover{background:rgba(255,255,255,.1);color:#fff}
+.snd button.on{background:#fff;color:#13221A}
+.snd button.on svg{opacity:1}
+.vol{display:none;align-items:center;gap:6px;padding:0 6px 0 8px;border-left:1px solid rgba(255,255,255,.12)}
+.vol.show{display:inline-flex}
+.vol input{width:68px;accent-color:#FFD27A;cursor:pointer}
+
+/* ghi nhanh ý nghĩ thoáng qua */
+.cap{display:flex;align-items:center;gap:10px;width:min(490px,100%);height:42px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);z-index:2;transition:border-color .2s,background .2s}
+.cap:focus-within{border-color:rgba(255,210,122,.5);background:rgba(255,255,255,.09)}
+.cap input{flex:1;min-width:0;border:0;background:transparent;outline:none;font-size:13.5px}
+.cap input::placeholder{color:var(--tx3)}
+.cap svg{width:15px;height:15px;color:var(--tx3);flex:none}
+
+/* cột phải: 3 thẻ phân tầng rõ ràng */
+.side{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto;scrollbar-width:none;transition:opacity .35s}
+.scard{padding:16px 17px;border-radius:20px;background:rgba(255,255,255,.048);border:1px solid var(--line)}
+.scard .k{font:700 12px var(--fb);letter-spacing:.12em;text-transform:uppercase;color:var(--tx3);display:flex;align-items:center;justify-content:space-between}
+.prog-row{display:flex;align-items:center;gap:14px;margin-top:12px}
+.mring{position:relative;width:58px;height:58px;flex:none}
+.mring svg{width:58px;height:58px;transform:rotate(-90deg)}
+.mring b{position:absolute;inset:0;display:grid;place-items:center;font:800 13.5px var(--fd);color:#FFE6A3;font-variant-numeric:tabular-nums}
+.big{font:800 26px/1.1 var(--fd);font-variant-numeric:tabular-nums}
+.big small{font:600 13px var(--fb);color:var(--tx3);margin-left:6px}
+.gnote{font-size:12.5px;color:var(--tx2);margin-top:4px;line-height:1.4}
+
+.nxcard{background:linear-gradient(135deg,rgba(255,210,122,.11),rgba(255,255,255,.04));border-color:rgba(255,210,122,.24)}
+.nx-t{font:700 15px/1.3 var(--fd);color:#fff;margin-top:8px}
+.nx-s{font-size:12.5px;color:var(--tx2);margin-top:4px;line-height:1.45}
+.nxcard .b{margin-top:11px}
+
+.ses{display:flex;flex-direction:column;gap:7px;margin-top:11px}
+.se{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:9px;align-items:center;padding:8px 10px 8px 14px;border-radius:12px;background:rgba(255,255,255,.055);font-size:13px;font-weight:600}
+.se::before{content:"";position:absolute;left:4px;top:7px;bottom:7px;width:3px;border-radius:99px;background:var(--c)}
+.se b{font:700 12px var(--fd);color:var(--tx2);font-variant-numeric:tabular-nums}
+.se span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.se small{font-size:11.5px;color:var(--tx3);font-weight:600;white-space:nowrap}
+</style>
+</head>
+<body data-page="focus">
+<main class="page" aria-label="Tập trung">
+  <header class="ph">
+    <h1>Tập trung<span class="rg" id="cnt"></span></h1>
+    <div class="acts">
+      <button class="b sm" type="button" id="zenBtn" title="Ẩn các thanh phụ để tập trung trọn vẹn"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3"/></svg><span id="zenTxt">Không gian yên tĩnh</span></button>
+    </div>
+  </header>
+  <div class="body">
+    <section class="main" id="stage" aria-label="Phiên tập trung">
+      <div class="aura" id="aura" aria-hidden="true"></div>
+      <div class="aura2" aria-hidden="true"></div>
+      <div class="tsel">
+        <button class="tbtn" type="button" id="tbtn" aria-haspopup="listbox"></button>
+        <div class="tlist" id="tlist" role="listbox"></div>
+      </div>
+      <div class="ring" id="ring">
+        <svg class="dial" viewBox="0 0 308 308" aria-hidden="true">
+          <defs>
+            <linearGradient id="fgWork" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFF2C2"/><stop offset="52%" stop-color="#FFD27A"/><stop offset="100%" stop-color="#F29B44"/></linearGradient>
+            <linearGradient id="fgBrk" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#C8FCE4"/><stop offset="100%" stop-color="#5FD49A"/></linearGradient>
+          </defs>
+          <g id="ticks" stroke="rgba(255,255,255,.16)" stroke-linecap="round"></g>
+          <circle cx="154" cy="154" r="130" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="9"/>
+          <circle id="arc" cx="154" cy="154" r="130" fill="none" stroke="url(#fgWork)" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 1000" transform="rotate(-90 154 154)"/>
+          <circle id="leadGlow" cx="154" cy="24" r="11" fill="#FFD27A" opacity=".26"/>
+          <circle id="leadDot" cx="154" cy="24" r="5" fill="#FFF7DA"/>
+        </svg>
+        <div class="tx">
+          <div class="phase" id="phase">Tập trung sâu</div>
+          <div class="tm" id="tm" role="timer" aria-live="off">25:00</div>
+          <div class="st" id="st">Sẵn sàng · 25 phút tập trung, 5 phút nghỉ</div>
+        </div>
+      </div>
+      <div class="ctrls">
+        <div class="seg modes" id="modes" role="tablist" aria-label="Độ dài phiên">
+          <button data-m="25,5">25 phút</button><button data-m="50,10">50 phút</button><button data-m="90,15">90 phút</button>
+        </div>
+        <div class="ctl" id="ctl"></div>
+      </div>
+      <div class="sndbox">
+        <div class="snd" id="snd">
+          <button data-s="" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/></svg>Tắt</button>
+          <button data-s="rain"><svg class="i" viewBox="0 0 24 24"><path d="M12 3s6 7.4 6 11a6 6 0 11-12 0c0-3.6 6-11 6-11z"/></svg>Mưa nhẹ</button>
+          <button data-s="cafe"><svg class="i" viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 010 8h-1M3 8h14v7a4 4 0 01-4 4H7a4 4 0 01-4-4V8zM6 2v3M10 2v3M14 2v3"/></svg>Quán cà phê</button>
+          <button data-s="forest"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l6 8h-4l5 7H5l5-7H6l6-8zM12 18v4"/></svg>Rừng</button>
+          <button data-s="white"><svg class="i" viewBox="0 0 24 24"><path d="M2 12h3l2-6 4 12 3-8 2 4h6"/></svg>Ồn trắng</button>
+        </div>
+        <div class="vol" id="volBox" title="Âm lượng nền">
+          <input type="range" id="vol" min="10" max="100" value="65" aria-label="Âm lượng âm thanh nền">
+        </div>
+      </div>
+      <label class="cap"><svg class="i" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/></svg><input id="cap" placeholder="Chợt nhớ ra việc khác? Gõ rồi Enter" autocomplete="off"></label>
+    </section>
+    <aside class="side" aria-label="Hôm nay">
+      <div class="scard">
+        <div class="k"><span>Tiến độ hôm nay</span><span id="goalTag">Mục tiêu 2 giờ</span></div>
+        <div class="prog-row">
+          <div class="mring"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="24" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle id="mArc" cx="29" cy="29" r="24" fill="none" stroke="#FFD27A" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 160"/></svg><b id="mPct">0%</b></div>
+          <div style="min-width:0"><div class="big" id="today"></div><div class="gnote" id="gnote"></div></div>
+        </div>
+      </div>
+      <div class="scard nxcard" id="nxCard">
+        <div class="k"><span>Tiếp theo trên lịch</span></div>
+        <div id="nx"></div>
+      </div>
+      <div class="scard" style="flex:1;min-height:0">
+        <div class="k"><span>Các phiên hôm nay</span><span id="sesCnt"></span></div>
+        <div class="ses" id="ses"></div>
+      </div>
+    </aside>
+  </div>
+</main>
+<script src="chung/khung.js?v=9"></script>
+<script>
+(function(){
+var N=NHIP,P=N.P,TD=N.TODAY,Q=N.Q,fmtT=N.fmtT,fmtD=N.fmtD,GOAL=120;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function pal(k){return P[k]||P.canhan;}
+
+/* 60 vạch mảnh quanh mặt đồng hồ */
+(function buildTicks(){
+  var g=document.getElementById('ticks'),h='';
+  for(var i=0;i<60;i++){
+    var ang=i*6*Math.PI/180,major=i%5===0,r1=major?143:145.5,r2=150;
+    h+='<line x1="'+(154+r1*Math.cos(ang)).toFixed(1)+'" y1="'+(154+r1*Math.sin(ang)).toFixed(1)+'" x2="'+(154+r2*Math.cos(ang)).toFixed(1)+'" y2="'+(154+r2*Math.sin(ang)).toFixed(1)+'" stroke-width="'+(major?1.6:1)+'" opacity="'+(major?.5:.24)+'"/>';
+  }
+  g.innerHTML=h;
+})();
+
+/* sắc khí nền theo từng âm thanh môi trường */
+var AURA={
+  '':['rgba(255,204,112,.22)','rgba(255,178,92,.06)'],
+  rain:['rgba(130,186,255,.24)','rgba(108,158,235,.07)'],
+  cafe:['rgba(255,180,104,.24)','rgba(214,132,76,.08)'],
+  forest:['rgba(116,226,170,.23)','rgba(82,188,136,.07)'],
+  white:['rgba(208,224,255,.20)','rgba(170,196,240,.06)']
+};
+function applyAura(kind){
+  var a=AURA[kind]||AURA[''],el=document.getElementById('aura');
+  el.style.setProperty('--a1',a[0]);el.style.setProperty('--a2',a[1]);
+}
+
+/* âm thanh nền Web Audio + điều chỉnh âm lượng */
+var ac=null,sndNode=null,gainNode=null,volVal=.65;
+function stopAudio(){if(sndNode){try{sndNode.stop();}catch(e){}sndNode=null;}gainNode=null;if(ac){try{ac.close();}catch(e){}ac=null;}}
+function playAudio(kind){
+  stopAudio();if(!kind)return;
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    ac=new AC();
+    var len=ac.sampleRate*3,buf=ac.createBuffer(1,len,ac.sampleRate),dat=buf.getChannelData(0),last=0;
+    for(var i=0;i<len;i++){var w=Math.random()*2-1;last=(last+(kind==='white'?.4:.035)*w)/(kind==='white'?1.4:1.035);dat[i]=last*(kind==='white'?.22:2.4);}
+    var src=ac.createBufferSource();src.buffer=buf;src.loop=true;
+    var flt=ac.createBiquadFilter();
+    flt.type=kind==='rain'?'bandpass':kind==='cafe'?'lowpass':kind==='forest'?'lowpass':'highpass';
+    flt.frequency.value=kind==='rain'?950:kind==='cafe'?420:kind==='forest'?280:600;
+    flt.Q.value=kind==='rain'?.7:.8;
+    gainNode=ac.createGain();
+    var target=(kind==='white'?.045:.095)*volVal;
+    gainNode.gain.setValueAtTime(0.001,ac.currentTime);gainNode.gain.linearRampToValueAtTime(target,ac.currentTime+.7);
+    src.connect(flt);flt.connect(gainNode);gainNode.connect(ac.destination);src.start();sndNode=src;
+  }catch(e){}
+}
+function chime(){
+  try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;var c=new AC();
+    [523.25,659.25,783.99].forEach(function(f,i){var o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;
+      var t0=c.currentTime+i*.14;g.gain.setValueAtTime(.001,t0);g.gain.exponentialRampToValueAtTime(.12,t0+.03);g.gain.exponentialRampToValueAtTime(.0008,t0+.9);
+      o.connect(g);g.connect(c.destination);o.start(t0);o.stop(t0+.95);});setTimeout(function(){try{c.close();}catch(e){}},1600);}catch(e){}
+}
+
+var OPT=[];
+function buildOpt(){
+  var ST=N.loadTasks();OPT=[];
+  N.todayFix.forEach(function(f){OPT.push({t:f[3],p:f[2],d:f[1],w:fmtT(f[0]),g:'Lịch hôm nay'});});
+  ST.forEach(function(x){if(x.dn===TD&&x.s!=null&&x.b!=='gone')OPT.push({t:x.t,p:x.p,d:x.d,w:fmtT(x.s),g:'Lịch hôm nay'});});
+  ST.filter(function(x){return x.b==='inbox';}).slice(0,5).forEach(function(x){OPT.push({t:x.t,p:x.p,d:x.d,w:'Hộp việc',g:'Hộp việc'});});
+}
+buildOpt();
+var activeF=N.focusState();
+var cur={t:Q.get('task')||(activeF&&activeF.t)||'',p:Q.get('p')||(activeF&&activeF.p)||''};
+if(cur.t&&!cur.p){var m=OPT.find(function(o){return o.t===cur.t;});if(m)cur.p=m.p;}
+var mode=[25,5];if(Q.has('min')){var mm=+Q.get('min');mode=mm>=80?[90,15]:mm>=45?[50,10]:[25,5];}
+var snd='',lastCtlKey='';
+
+function renderTask(){
+  var c=cur.p&&P[cur.p]?P[cur.p].c:'rgba(255,210,122,.7)';
+  document.getElementById('tbtn').innerHTML='<span class="k">Việc hiện tại</span><i style="background:'+c+'"></i><span class="n">'+(cur.t?esc(cur.t):'Chọn việc để giữ trọn sự chú tâm')+'</span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  var calOpts=OPT.filter(function(o){return o.g==='Lịch hôm nay';}),inOpts=OPT.filter(function(o){return o.g==='Hộp việc';});
+  function rows(list){return list.map(function(o){var idx=OPT.indexOf(o);return'<button type="button" data-i="'+idx+'"><i style="background:'+pal(o.p).c+'"></i><span>'+esc(o.t)+'</span><small>'+esc(o.w)+'</small></button>';}).join('');}
+  document.getElementById('tlist').innerHTML=(calOpts.length?'<div class="pk">Trên lịch hôm nay</div>'+rows(calOpts):'')+
+    (inOpts.length?'<div class="pk">Trong Hộp việc</div>'+rows(inOpts):'')+
+    '<div class="pk">Tự do</div><button type="button" data-i="-1"><i style="background:rgba(255,255,255,.3)"></i><span>Tập trung tự do, không gắn việc</span><small></small></button>';
+}
+document.getElementById('tbtn').onclick=function(e){e.stopPropagation();document.getElementById('tlist').classList.toggle('show');};
+document.getElementById('tlist').onclick=function(e){var b=e.target.closest('button');if(!b)return;var i=+b.dataset.i;cur=i<0?{t:'',p:''}:{t:OPT[i].t,p:OPT[i].p};this.classList.remove('show');renderTask();};
+document.addEventListener('click',function(e){if(!e.target.closest('.tsel'))document.getElementById('tlist').classList.remove('show');});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.getElementById('tlist').classList.remove('show');if(document.body.classList.contains('zen'))toggleZen(false);}});
+
+function toggleZen(force){
+  var on=force!=null?force:!document.body.classList.contains('zen');
+  document.body.classList.toggle('zen',on);
+  document.getElementById('zenTxt').textContent=on?'Thoát chế độ yên tĩnh':'Không gian yên tĩnh';
+}
+document.getElementById('zenBtn').onclick=function(){toggleZen();};
+
+function state(){return N.focusState();}
+function setMode(m){mode=m;document.querySelectorAll('#modes button').forEach(function(b){b.classList.toggle('on',b.dataset.m===m.join(','));});tick();}
+document.querySelectorAll('#modes button').forEach(function(b){b.onclick=function(){if(state())return;setMode(b.dataset.m.split(',').map(Number));};});
+function start(phase){var mins=phase==='break'?mode[1]:mode[0];N.setFocus({end:Date.now()+mins*60000,total:mins*60,t:cur.t,p:cur.p,phase:phase,startAt:Date.now()});if(snd)playAudio(snd);tick();
+  if(phase!=='break')N.say('Bắt đầu '+mins+' phút tập trung'+(cur.t?' cho “'+esc(cur.t)+'”':'')+'.');}
+function pause(){var f=state();if(!f)return;if(f.pause){f.end=Date.now()+f.left*1000;delete f.pause;delete f.left;if(snd)playAudio(snd);}else{f.pause=1;f.left=Math.max(0,Math.round((f.end-Date.now())/1000));stopAudio();}N.setFocus(f);tick();}
+function add5(){var f=state();if(!f)return;f.total+=300;if(f.pause)f.left+=300;else f.end+=300000;N.setFocus(f);tick();N.say('Đã cộng thêm 5 phút cho phiên này');}
+function finish(early){var f=state();if(!f)return;stopAudio();
+  if(f.phase==='work'){var done=Math.round((f.total-(f.pause?f.left:Math.max(0,(f.end-Date.now())/1000)))/60);
+    if(done>=1){var log=N.focusLog();var now=new Date(),stM=((now.getHours()*60+now.getMinutes()-done)%1440+1440)%1440;log.push({d:N.iso(TD),s:stM,min:done,t:f.t||'Tập trung tự do',p:f.p||'canhan'});N.saveFocusLog(log);}
+    N.setFocus(null);
+    if(early)N.say(done>=1?'Đã dừng sớm sau '+done+' phút và lưu vào hôm nay.':'Đã dừng phiên (chưa đủ 1 phút nên chưa ghi vào lịch sử).');
+    else{chime();N.say('Tuyệt vời! Xong '+Math.round(f.total/60)+' phút, nghỉ '+mode[1]+' phút nhé.');start('break');return;}}
+  else{N.setFocus(null);if(!early){chime();N.say('Hết giờ nghỉ. Sẵn sàng phiên tiếp theo.');}}
+  tick();renderSide();}
+
+function syncCtl(f){
+  var key=!f?'idle':(f.phase+'-'+(f.pause?'p':'r'));
+  if(key===lastCtlKey)return;
+  lastCtlKey=key;
+  document.getElementById('ctl').innerHTML=!f?'<button class="b w" type="button" id="cStart"><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M7 5l12 7-12 7z"/></svg>Bắt đầu phiên</button>':
+    '<button class="b w" type="button" id="cPause">'+(f.pause?'Tiếp tục':'Tạm dừng')+'</button>'+(f.phase==='work'?'<button class="b" type="button" id="cPlus">+5 phút</button>':'')+'<button class="b" type="button" id="cStop">'+(f.phase==='break'?'Bỏ qua nghỉ':'Kết thúc')+'</button>';
+  var b;if((b=document.getElementById('cStart')))b.onclick=function(){start('work');};
+  if((b=document.getElementById('cPause')))b.onclick=pause;
+  if((b=document.getElementById('cPlus')))b.onclick=add5;
+  if((b=document.getElementById('cStop')))b.onclick=function(){finish(true);};
+}
+
+function tick(){
+  var f=state(),run=!!f,left,total,isBrk=!!(f&&f.phase==='break');
+  if(f){left=f.pause?f.left:Math.max(0,Math.round((f.end-Date.now())/1000));total=f.total;if(!f.pause&&left<=0){finish(false);return;}}
+  else{left=mode[0]*60;total=left;}
+  document.body.classList.toggle('run',run);
+  document.body.classList.toggle('brk',isBrk);
+  document.getElementById('tm').textContent=Math.floor(left/60)+':'+(left%60<10?'0':'')+left%60;
+  document.getElementById('ring').classList.toggle('brk',isBrk);
+  var C=2*Math.PI*130,frac=run?left/total:1;
+  var arc=document.getElementById('arc');arc.setAttribute('stroke-dasharray',(C*frac).toFixed(1)+' '+C.toFixed(1));arc.setAttribute('stroke',isBrk?'url(#fgBrk)':'url(#fgWork)');
+  /* vị trí điểm sáng dẫn đầu vòng */
+  var ang=(-Math.PI/2)+(frac*Math.PI*2);
+  var lx=(154+130*Math.cos(ang)).toFixed(1),ly=(154+130*Math.sin(ang)).toFixed(1);
+  var ld=document.getElementById('leadDot'),lg=document.getElementById('leadGlow');
+  ld.setAttribute('cx',lx);ld.setAttribute('cy',ly);lg.setAttribute('cx',lx);lg.setAttribute('cy',ly);
+  lg.setAttribute('fill',isBrk?'#9BF0C6':'#FFD27A');ld.setAttribute('fill',isBrk?'#E6FFF3':'#FFF7DA');
+  document.getElementById('phase').textContent=!f?'Tập trung sâu':isBrk?'Giờ nghỉ nhẹ':f.pause?'Đang tạm dừng':'Đang tập trung';
+  document.getElementById('st').textContent=!f?'Nhịp '+mode[0]+' phút làm · '+mode[1]+' phút nghỉ':f.pause?'Hít thở một chút rồi quay lại nhé':isBrk?'Đứng dậy vươn vai, uống ngụm nước mát':'Mọi thứ khác có thể chờ tới sau phiên này';
+  syncCtl(f);
+  document.title=f?document.getElementById('tm').textContent+' · Tập trung':'Nhịp · Tập trung';
+}
+setInterval(tick,1000);
+
+var SND_LBL={'':'Tắt',rain:'Mưa nhẹ',cafe:'Quán cà phê',forest:'Gió rừng',white:'Tiếng ồn trắng'};
+document.getElementById('snd').onclick=function(e){
+  var b=e.target.closest('button');if(!b)return;
+  snd=b.dataset.s;this.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
+  document.getElementById('volBox').classList.toggle('show',!!snd);
+  applyAura(snd);
+  if(snd){playAudio(snd);N.say('Đang phát: '+SND_LBL[snd]);}else{stopAudio();N.say('Đã tắt âm thanh nền');}
+};
+document.getElementById('vol').oninput=function(){
+  volVal=+this.value/100;
+  if(gainNode&&ac)gainNode.gain.setTargetAtTime((snd==='white'?.045:.095)*volVal,ac.currentTime,.08);
+};
+document.getElementById('cap').onkeydown=function(e){if(e.key!=='Enter')return;var v=this.value.trim();if(!v)return;var S=N.loadTasks(),id=Math.max.apply(null,S.map(function(x){return x.id;}).concat([100]))+1;
+  S.unshift({id:id,t:v.charAt(0).toUpperCase()+v.slice(1),p:'canhan',d:30,age:0,b:'inbox'});N.saveTasks(S);N.badge(S.filter(function(x){return x.b==='inbox';}).length);this.value='';
+  buildOpt();renderTask();
+  N.say('Đã gửi “'+esc(v)+'” vào Hộp việc. Quay lại tập trung nhé.');};
+
+function renderSide(){
+  var log=N.focusLog().filter(function(x){return x.d===N.iso(TD);}),tot=log.reduce(function(a,x){return a+x.min;},0);
+  var pct=Math.min(100,Math.round(tot/GOAL*100)),mC=2*Math.PI*24;
+  document.getElementById('cnt').textContent=fmtD(tot)+' hôm nay';
+  document.getElementById('today').innerHTML=fmtD(tot)+'<small>'+log.length+' phiên</small>';
+  document.getElementById('mPct').textContent=pct+'%';
+  document.getElementById('mArc').setAttribute('stroke-dasharray',(mC*pct/100).toFixed(1)+' '+mC.toFixed(1));
+  document.getElementById('gnote').textContent=tot>=GOAL?'Đã vượt mục tiêu '+fmtD(GOAL)+' hôm nay ✓':'Còn '+fmtD(GOAL-tot)+' nữa để chạm mục tiêu';
+  document.getElementById('sesCnt').textContent=log.length+' phiên';
+  document.getElementById('ses').innerHTML=log.slice().reverse().map(function(x){return'<div class="se" style="--c:'+pal(x.p).c+'"><b>'+fmtT(x.s)+'</b><span>'+esc(x.t)+'</span><small>'+x.min+' phút</small></div>';}).join('')||'<p style="font-size:13px;color:var(--tx3)">Chưa có phiên nào hôm nay.</p>';
+  var now=N.T,allToday=N.todayFix.map(function(f){return{s:f[0],t:f[3],p:f[2]};}).concat(N.loadTasks().filter(function(x){return x.dn===TD&&x.s!=null&&x.b!=='gone'&&!x.fin;}).map(function(x){return{s:x.s,t:x.t,p:x.p};})).sort(function(a,b){return a.s-b.s;});
+  var nx=allToday.find(function(f){return f.s>now;});
+  var gap=nx?nx.s-now:0,cnt25=Math.floor(gap/30);
+  document.getElementById('nx').innerHTML=nx?'<div class="nx-t">'+fmtT(nx.s)+' · '+esc(nx.t)+'</div><div class="nx-s">Còn '+fmtD(gap)+' nữa.'+(cnt25>=1?' Vừa đẹp cho '+cnt25+' phiên 25 phút.':' Sắp tới giờ rồi.')+'</div><button class="b sm w" type="button" id="nxGo">Tập trung cho việc này</button>':'<div class="nx-s">Hôm nay không còn việc nào trên lịch.</div>';
+  var g=document.getElementById('nxGo');if(g)g.onclick=function(){cur={t:nx.t,p:nx.p};renderTask();N.say('Đã chọn “'+esc(nx.t)+'”');};
+}
+renderTask();setMode(mode);renderSide();
+})();
+</script>
+</body>
+</html>
