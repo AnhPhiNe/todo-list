@@ -54,6 +54,7 @@ export function HabitFormPop({ habit, labels, defaultLabelId, x, y, onSubmit, on
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
+      if (e.nativeEvent.isComposing) return;
       e.stopPropagation();
       onClose();
     } else if (isRealEnter(e) && (e.target as HTMLElement).tagName === 'INPUT') {

@@ -43,7 +43,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const out: Item[] = [];
     if (!raw) {
       out.push(
-        { key: 'qa1', section: 'Thao tác nhanh', label: 'Bắt đầu phiên tập trung 25 phút', hint: 'Tập trung', icon: 'timer', quick: true, run: go('/tap-trung?min=25') },
+        { key: 'qa1', section: 'Thao tác nhanh', label: 'Bắt đầu phiên tập trung 25 phút', hint: 'Tập trung', icon: 'timer', quick: true, run: go('/tap-trung?min=25&go=1') },
         { key: 'qa2', section: 'Thao tác nhanh', label: 'Nhờ Nhịp tự xếp lịch hôm nay', hint: 'Lịch', icon: 'spark', quick: true, run: go('/lich?ai=1') },
         { key: 'qa3', section: 'Thao tác nhanh', label: 'Khép lại ngày với Nhật ký', hint: '1 phút', icon: 'book', quick: true, run: go('/nhat-ky') },
         { key: 'qa4', section: 'Thao tác nhanh', label: 'Xem phím tắt', hint: '?', icon: 'spark', run: () => window.dispatchEvent(new Event('nhip:help')) },

@@ -22,7 +22,7 @@ const draftSchema = z.object({
   answers: z.array(z.string()).length(3),
   free: z.string(),
 });
-const draftsSchema = z.record(z.string().regex(/^\d{4}-\d{2}-\d{2}$/), draftSchema);
+const ISO_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 export type Drafts = Record<IsoDate, Draft>;
 
@@ -30,8 +30,14 @@ function readDrafts(): Drafts {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return {};
-    const parsed = draftsSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? (parsed.data as Drafts) : {};
+    // kiểm từng nháp: một nháp hỏng chỉ bỏ riêng nó, không kéo theo các nháp còn tốt
+    const obj = JSON.parse(raw) as Record<string, unknown>;
+    const out: Drafts = {};
+    for (const [k, v] of Object.entries(obj ?? {})) {
+      const p = draftSchema.safeParse(v);
+      if (ISO_KEY.test(k) && p.success) out[k as IsoDate] = p.data as Draft;
+    }
+    return out;
   } catch {
     return {};
   }

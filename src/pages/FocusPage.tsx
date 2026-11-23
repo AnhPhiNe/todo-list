@@ -27,11 +27,11 @@ import {
 import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
-import { captureTask, finishRun, loadPrefs, loadRun, RUN_KEY, saveRun, savePrefs, stopRun } from '../store/focus';
+import { captureTask, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../store/focus';
 import { useStore } from '../store/store';
 import { Dial } from './focus/Dial';
 import { CustomRow } from './focus/CustomRow';
-import { AURA, SOUNDS, chime, setVolume, startSound, stopAllAudio, stopSound, type Sound } from './focus/audio';
+import { AURA, SOUNDS, setVolume, startSound, stopAllAudio, stopSound, type Sound } from './focus/audio';
 import { Side } from './focus/Side';
 import { TaskPicker, type Pick } from './focus/TaskPicker';
 import './focus.css';
@@ -83,25 +83,30 @@ export function FocusPage() {
 
   /* ---------- tham số từ trang khác: ?task=&min=&p= ---------- */
   useEffect(() => {
-    if (!sp.has('task') && !sp.has('min') && !sp.has('p')) return;
+    if (!sp.has('task') && !sp.has('min') && !sp.has('p') && !sp.has('go')) return;
     const q = parseFocusParams(sp);
+    const go = sp.get('go') === '1';
     if (loadRun()) {
-      say('Đang có một phiên chạy, chưa đổi việc.');
+      if (!go) say('Đang có một phiên chạy, chưa đổi việc.');
     } else {
-      if (q.title || q.labelId) {
-        setPick({ title: q.title, labelId: validLabel(q.labelId) ?? (q.title ? labelOfTitle(data.tasks, q.title) : null) ?? (q.title ? 'canhan' : '') });
-      }
+      const labelId = q.title || q.labelId ? (validLabel(q.labelId) ?? (q.title ? labelOfTitle(data.tasks, q.title) : null) ?? (q.title ? 'canhan' : '')) : pick.labelId;
+      if (q.title || q.labelId) setPick({ title: q.title, labelId });
       if (q.work !== null) {
         setWork(q.work);
         setBrk(suggestBreak(q.work));
         setCustom(!isPreset(q.work, suggestBreak(q.work)));
+      }
+      // ?go=1 (ví dụ từ Ctrl K): bắt đầu phiên ngay khi chưa có phiên nào
+      if (go) {
+        const w = q.work ?? work;
+        startWork(w, w, q.work !== null ? suggestBreak(q.work) : brk, q.title || pick.title, labelId);
       }
     }
     // xóa tham số để tải lại trang không đè lên lựa chọn sau đó
     setSp(
       (prev) => {
         const n = new URLSearchParams(prev);
-        ['task', 'min', 'p'].forEach((k) => n.delete(k));
+        ['task', 'min', 'p', 'go'].forEach((k) => n.delete(k));
         return n;
       },
       { replace: true },
@@ -138,26 +143,23 @@ export function FocusPage() {
     };
   }, [ticking, end]);
 
-  /* hết giờ (kể cả khi mở lại trang sau khi đã hết) */
+  /* Hết giờ do bộ theo dõi ở khung chung xử lý (ghi phiên, chuông); trang chỉ theo trạng thái đã lưu,
+     cả khi tab khác đổi phiên lẫn khi bộ theo dõi vừa ghi xong. */
   useEffect(() => {
-    if (!run || !isOver(run, now)) return;
-    const real = Date.now();
-    const next = finishRun(run, real);
-    setRun(next);
-    if (real - run.end < 8000) {
-      chime();
-      if (run.phase === 'break') say('Hết giờ nghỉ. Sẵn sàng phiên tiếp theo.');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run, now]);
-
-  /* tab khác đổi phiên thì theo */
-  useEffect(() => {
+    const sync = () => {
+      const stored = loadRun();
+      setRun((cur) => (JSON.stringify(cur) === JSON.stringify(stored) ? cur : stored));
+      setNow(Date.now());
+    };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === RUN_KEY || e.key === null) setRun(loadRun());
+      if (e.key === RUN_KEY || e.key === null) sync();
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener(RUN_EVENT, sync);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(RUN_EVENT, sync);
+    };
   }, []);
 
   /* khi xong hẳn hoặc dừng thì giữ lại việc và thời lượng của phiên vừa rồi cho lần sau */
@@ -170,6 +172,7 @@ export function FocusPage() {
 
   /* ---------- hành động ---------- */
   const startWork = (minutes = work, w = work, b = brk, title = pick.title, labelId = pick.labelId) => {
+    setPickOpen(false);
     commit(startRun({ phase: 'work', minutes, title, labelId: validLabel(labelId) ?? 'canhan', work: w, brk: b }, Date.now()));
     say(`Bắt đầu ${fmtDuration(minutes)} tập trung${title ? ` cho “${title}”` : ''}.`);
   };
@@ -183,6 +186,7 @@ export function FocusPage() {
   };
   const finishAll = () => {
     if (run) settle(run);
+    setSnd('');
     commit(null);
   };
   const togglePause = () => {
@@ -198,6 +202,7 @@ export function FocusPage() {
   const stop = () => {
     if (!run) return;
     settle(run);
+    setSnd('');
     stopRun(run, Date.now());
     commit(null);
   };
@@ -271,7 +276,10 @@ export function FocusPage() {
   useEffect(() => {
     if (!zen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setZen(false);
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+      // đang có hộp thoại (Ctrl K, Cài đặt...) thì Esc thuộc về hộp thoại đó
+      if (document.querySelector('[aria-modal="true"]')) return;
+      setZen(false);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

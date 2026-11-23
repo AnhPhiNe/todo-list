@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDays, clockOverride, fromIso, nowMinutes, toIso, today } from '../lib/time';
+import { toggleHabitDay } from '../store/habits';
 import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
 import { mountToday } from './today/engine';
@@ -89,7 +90,7 @@ export function TodayPage() {
           try {
             all.forEach((h) => {
               const cur = s.data.habits.find((x) => x.id === h.id);
-              if (cur && !!cur.log[td] !== !!h.log[td]) s.toggleHabit(h.id, td);
+              if (cur && !!cur.log[td] !== !!h.log[td]) toggleHabitDay(h.id, td, td); // qua change: có Hoàn tác
             });
           } finally {
             writing = false;

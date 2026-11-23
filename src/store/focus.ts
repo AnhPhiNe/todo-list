@@ -6,6 +6,8 @@ import type { FocusSession, Task } from './types';
 
 /** Phiên đang chạy nằm riêng khỏi kho chính: nó là trạng thái tạm, không có Hoàn tác. */
 export const RUN_KEY = 'nhip-focus-run';
+/** Phát trong cùng tab mỗi khi phiên đang chạy đổi, để bộ theo dõi và trang Tập trung đồng bộ nhau. */
+export const RUN_EVENT = 'nhip:focus-run';
 const PREFS_KEY = 'nhip-focus-prefs';
 
 export function loadRun(): FocusRun | null {
@@ -24,6 +26,7 @@ export function saveRun(run: FocusRun | null): void {
   } catch {
     /* hết chỗ lưu hoặc bị chặn thì vẫn chạy, chỉ không nhớ được khi tải lại */
   }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(RUN_EVENT));
 }
 
 export interface FocusPrefs {

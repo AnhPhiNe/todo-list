@@ -88,6 +88,7 @@ export function StatsPage() {
   const best = series.reduce<SeriesPoint | null>((a, p) => (!a || p.minutes > a.minutes ? p : a), null);
   const hit = series.filter((p) => p.minutes >= goal).length;
   const empty = summary.totalMinutes === 0;
+  const hasAny = data.focus.length > 0;
   const shareSum = shares.reduce((a, s) => a + s.minutes, 0) || 1;
   const avgTasks = (done / days).toFixed(1).replace('.', ',');
 
@@ -259,9 +260,9 @@ export function StatsPage() {
   return (
     <div className="pg-stats" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <PageHeader title="Thống kê">
-        <div className="seg" role="tablist" aria-label="Khoảng thời gian">
+        <div className="seg" role="group" aria-label="Khoảng thời gian">
           {RANGES.map(([r, label]) => (
-            <button key={r} type="button" role="tab" aria-selected={range === r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
+            <button key={r} type="button" aria-pressed={range === r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
               {label}
             </button>
           ))}
@@ -339,8 +340,8 @@ export function StatsPage() {
             {empty ? (
               <div style={{ height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center', color: 'var(--tx2)', padding: 24 }}>
                 <div>
-                  <div style={{ font: '800 22px var(--fd)', color: '#fff', marginBottom: 6 }}>Chưa có phiên tập trung nào</div>
-                  <div style={{ marginBottom: 16 }}>Khi bạn hoàn thành các phiên, biểu đồ sẽ hiện ở đây.</div>
+                  <div style={{ font: '800 22px var(--fd)', color: '#fff', marginBottom: 6 }}>{hasAny ? `Chưa có phiên nào trong ${range === 90 ? '3 tháng' : `${range} ngày`} qua` : 'Chưa có phiên tập trung nào'}</div>
+                  <div style={{ marginBottom: 16 }}>{hasAny ? 'Thử xem khoảng dài hơn, hoặc bắt đầu một phiên mới.' : 'Khi bạn hoàn thành các phiên, biểu đồ sẽ hiện ở đây.'}</div>
                   <Link className="b w" to="/tap-trung">
                     Bắt đầu một phiên
                   </Link>

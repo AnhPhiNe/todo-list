@@ -75,6 +75,8 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
       <div className="rest">
         {h.perWeek === 7 ? (
           'Mỗi ngày, không có ngày nghỉ.'
+        ) : streak(h, today) === 0 ? (
+          'Làm hôm nay để bắt đầu một chuỗi mới.'
         ) : rest > 0 ? (
           <>
             Còn <b>{rest} ngày nghỉ</b> tuần này mà không mất chuỗi.

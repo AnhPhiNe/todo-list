@@ -124,11 +124,8 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
         ? 'Đã khép lại hôm nay. Nghỉ ngơi nhé!'
         : `Đã lưu trang ${label}`;
     saveEntry(e, msg);
-    // ngày đã qua: lưu xong thì về trang ký ức; hôm nay: giữ nháp để Hoàn tác không làm mất chữ
-    if (!isToday) {
-      clearDraft(date);
-      onLeave();
-    }
+    // giữ nháp ở cả hôm nay lẫn ngày đã qua để Hoàn tác không làm mất chữ; ngày đã qua thì về trang ký ức
+    if (!isToday) onLeave();
   };
 
   const discard = () => {
@@ -190,7 +187,7 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
     if (r === 'empty') {
       fieldRef.current?.focus();
       say('Viết việc quan trọng nhất ngày mai trước đã nhé');
-    } else if (r === 'exists') say('Việc này đã nằm trên Lịch rồi');
+    } else if (r === 'exists') say('Việc này đã được đặt cho ngày mai rồi');
   };
 
   const lastStep = mode === 'free' || step === 2;

@@ -113,7 +113,9 @@ export function HabitsPage() {
   openNew.current = () => openPop(null, addBtn.current);
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 'n' || isTyping(e.target as HTMLElement)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.key.toLowerCase() !== 'n' || isTyping(e.target as HTMLElement)) return;
+      // đang có hộp thoại hoặc form thêm/sửa thì không mở form mới đè lên
+      if (document.querySelector('[aria-modal="true"], .pg-habits .pop')) return;
       e.preventDefault();
       openNew.current();
     };
@@ -276,8 +278,12 @@ export function HabitsPage() {
               habit={sel}
               label={labelOf(sel.labelId)}
               today={td}
-              onEdit={(e) => (pop ? closePop() : openPop(sel, e.currentTarget))}
-              onDelete={() => removeHabit(sel.id)}
+              onEdit={(e) => (pop && pop.habit?.id === sel.id ? closePop() : openPop(sel, e.currentTarget))}
+              onDelete={() => {
+                // bỏ con trỏ khỏi nút Xóa để Enter lần nữa không xóa nhầm thói quen kế
+                (document.activeElement as HTMLElement | null)?.blur?.();
+                removeHabit(sel.id);
+              }}
               onToggleDay={(date) => toggleHabitDay(sel.id, date, td)}
               onReminder={(wd) => addReminderBlock(sel.id, wd, td)}
             />

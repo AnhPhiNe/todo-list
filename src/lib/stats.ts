@@ -83,10 +83,17 @@ export function habitRate(habits: Habit[], today: IsoDate, range: Range): number
   let got = 0;
   let want = 0;
   for (const h of habits) {
+    const logged = Object.keys(h.log).filter((k) => h.log[k] && k <= today);
+    if (!logged.length) continue;
+    // thói quen mới chỉ tính từ ngày làm đầu tiên, khớp với trang Thói quen
+    const first = logged.reduce((a, b) => (a < b ? a : b));
+    const from = addDays(today, -(days - 1));
+    const begin = first > from ? first : from;
+    const span = diffDays(today, begin) + 1;
     let n = 0;
-    for (let k = 0; k < days; k++) if (h.log[addDays(today, -k)]) n++;
+    for (let k = 0; k < span; k++) if (h.log[addDays(today, -k)]) n++;
     got += n;
-    want += (days * h.perWeek) / 7;
+    want += (span * h.perWeek) / 7;
   }
   return want ? Math.min(100, Math.round((got / want) * 100)) : 0;
 }
@@ -141,7 +148,7 @@ export function goldenHours(focus: FocusSession[], today: IsoDate, range: Range)
   while (s > 0 && values[s - 1] >= max * 0.75) s--;
   let e = peak;
   while (e < GOLD_HOURS - 1 && values[e + 1] >= max * 0.75) e++;
-  return { values, from: s + GOLD_FIRST_HOUR, to: e + GOLD_FIRST_HOUR + 1, enough: true };
+  return { values, from: s + GOLD_FIRST_HOUR, to: Math.min(23, e + GOLD_FIRST_HOUR + 1), enough: true };
 }
 
 /** Cung gần nhất theo đồ thị monotone cubic (Fritsch-Carlson) để đường biểu đồ mượt mà không vọt lố. */

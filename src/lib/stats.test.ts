@@ -43,8 +43,9 @@ describe('thống kê', () => {
   it('tỉ lệ thói quen theo số buổi mong đợi và không vượt 100', () => {
     const h = (perWeek: number, days: string[]): Habit => ({ id: 'h', name: 'x', labelId: 'hoc', perWeek, log: Object.fromEntries(days.map((d) => [d, true as const])) });
     expect(habitRate([], today, 7)).toBe(0);
-    expect(habitRate([h(7, ['2026-11-22', '2026-11-21', '2026-11-20', '2026-11-19'])], today, 7)).toBe(57);
+    expect(habitRate([h(7, ['2026-11-22', '2026-11-20', '2026-11-19'])], today, 7)).toBe(75); // chỉ tính từ ngày làm đầu tiên
     expect(habitRate([h(1, ['2026-11-22', '2026-11-21', '2026-11-20', '2026-11-19'])], today, 7)).toBe(100);
+    expect(habitRate([h(7, [])], today, 7)).toBe(0); // chưa làm lần nào thì chưa tính
   });
 
   it('giờ theo nhãn giảm dần', () => {

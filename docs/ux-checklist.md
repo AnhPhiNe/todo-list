@@ -80,3 +80,8 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Nhật ký, từ ý tưởng đến việc:** "Đặt vào 08:00 sáng mai" tạo việc ở giờ trống đầu tiên, không trùng giờ, không đặt hai lần.
 - **Thói quen, tha thứ ngày nghỉ:** chuỗi ngày không đứt khi còn ngày nghỉ hợp lệ trong tuần; hôm nay chưa tick không làm đứt chuỗi; thói quen mới không bị báo hết ngày nghỉ; gợi ý "hay lỡ vào Thứ N" chỉ khi lỡ vượt số ngày nghỉ cho phép.
 - **Thói quen, tick bù và hoàn tác:** bảng 12 tuần bấm được để tick bù, không tick ngày tương lai; mọi thao tác Hoàn tác được; "Đặt khối nhắc" lên Lịch không trùng giờ và không đặt hai lần.
+- **Tập trung, hết giờ ở đâu cũng biết:** bộ theo dõi nằm ở khung chung nên đang ở trang khác hay tab nền, hết giờ vẫn ghi phiên, đổ chuông, báo; tiêu đề tab hiện đồng hồ đếm lùi ở mọi trang. Ctrl K "Bắt đầu phiên tập trung 25 phút" thật sự bắt đầu phiên.
+- **Tập trung, ít gây phiền:** âm thanh nền tắt khi xong phiên; Esc đóng Ctrl K không làm thoát chế độ yên tĩnh.
+- **Thói quen, an toàn khi bấm:** Ctrl+Z hoàn tác đúng lần tick vừa làm kể cả tick ở Hôm nay; phím N không mở form đè lên form đang sửa; xóa xong không còn con trỏ ở nút Xóa; câu "bắt đầu chuỗi mới" khi chuỗi đã đứt.
+- **Thống kê, công bằng với thói quen mới:** tỉ lệ thói quen chỉ tính từ ngày làm đầu tiên, khớp trang Thói quen; trạng thái trống nói rõ "không có trong 7 ngày qua" thay vì "chưa từng có".
+- **Nhật ký, không mất chữ khi hoàn tác:** giữ nháp cả với ngày đã qua; một nháp hỏng không làm mất các nháp khác.
