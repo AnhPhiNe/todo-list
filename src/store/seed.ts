@@ -1,5 +1,5 @@
 import { addDays, type IsoDate } from '../lib/time';
-import type { AppData, Habit, Label, Task } from './types';
+import type { AppData, Goal, Habit, Label, Task } from './types';
 
 export const CORE_LABELS: Label[] = [
   { id: 'hoc', name: 'Học tập', color: '#7CE3B0', core: true },
@@ -61,6 +61,7 @@ export function seedData(today: IsoDate): AppData {
   sched(21, 'Rà soát biểu đồ báo cáo', 'viec', 915, 30);
   sched(27, 'Đi chợ', 'canhan', 1020, 45);
   sched(28, 'Tổng kết tuần', 'canhan', 1230, 30);
+  sched(30, 'Đề 4', 'hoc', 1140, 60, false, addDays(today, 2));
   sched(23, 'Thuyết trình môn Marketing', 'hoc', 840, 90, false, addDays(today, 4));
   sched(24, 'Ăn tối với Mai', 'canhan', 1110, 90, false, addDays(today, 4));
 
@@ -101,11 +102,84 @@ export function seedData(today: IsoDate): AppData {
   habits[0].log[today] = true;
   habits[1].log[today] = true;
 
+  const gtask = (id: string, title: string, done = false, taskId?: string) => ({ id, title, done, ...(taskId ? { taskId } : {}) });
+  const goals: Goal[] = [
+    {
+      id: 'g1',
+      title: 'Đạt TOEIC 750',
+      doneWhen: '750 điểm',
+      hours: 4,
+      why: 'Điều kiện để tốt nghiệp đúng hạn',
+      labelId: 'hoc',
+      start: addDays(today, -60),
+      due: addDays(today, 128),
+      milestones: [
+        { id: 'g1m1', title: 'Nắm chắc ngữ pháp nền', due: addDays(today, -20), tasks: ['Thì và câu điều kiện', 'Mệnh đề quan hệ', 'Câu bị động', 'Từ loại', 'Làm 100 câu Part 5'].map((t, i) => gtask(`g1m1t${i}`, t, true)) },
+        {
+          id: 'g1m2',
+          title: 'Luyện 8 đề Listening',
+          due: addDays(today, 20),
+          tasks: [gtask('g1m2t1', 'Đề 1', true), gtask('g1m2t2', 'Đề 2', true), gtask('g1m2t3', 'Đề 3', true), gtask('g1m2t4', 'Đề 4', false, 't30'), ...[5, 6, 7, 8].map((n) => gtask(`g1m2t${n}`, `Đề ${n}`))],
+        },
+        { id: 'g1m3', title: 'Thi thử 2 đề, bấm giờ', due: addDays(today, 70), tasks: [] },
+        { id: 'g1m4', title: 'Đăng ký và đi thi', due: addDays(today, 128), tasks: [] },
+      ],
+    },
+    {
+      id: 'g2',
+      title: 'Hoàn thành đồ án tốt nghiệp',
+      doneWhen: 'Bảo vệ đạt 8 điểm',
+      hours: 8,
+      why: 'Sản phẩm đầu tiên hoàn chỉnh để đưa vào hồ sơ',
+      labelId: 'viec',
+      start: addDays(today, -30),
+      due: addDays(today, 45),
+      milestones: [
+        { id: 'g2m1', title: 'Chốt đề cương với thầy', due: addDays(today, -15), tasks: ['Viết đề cương 2 trang', 'Gửi email cho thầy', 'Sửa theo góp ý'].map((t, i) => gtask(`g2m1t${i}`, t, true)) },
+        {
+          id: 'g2m2',
+          title: 'Xây dựng bản mẫu',
+          due: addDays(today, 10),
+          tasks: [gtask('g2m2t1', 'Thiết kế cơ sở dữ liệu', true), gtask('g2m2t2', 'Màn hình đăng nhập', true), gtask('g2m2t3', 'Sửa lỗi đăng nhập trên app', false, 't1'), gtask('g2m2t4', 'Màn hình báo cáo'), gtask('g2m2t5', 'Kiểm thử với 3 người dùng')],
+        },
+        { id: 'g2m3', title: 'Viết báo cáo', due: addDays(today, 35), tasks: [gtask('g2m3t1', 'Chương 1–2'), gtask('g2m3t2', 'Chương 3–4'), gtask('g2m3t3', 'Chuẩn bị slide thuyết trình nhóm', false, 't3')] },
+        { id: 'g2m4', title: 'Bảo vệ thử', due: addDays(today, 45), tasks: [] },
+      ],
+    },
+    {
+      id: 'g3',
+      title: 'Chạy 5 km không nghỉ',
+      doneWhen: '5 km liên tục',
+      hours: 2,
+      why: 'Khỏe hơn, ngủ sâu hơn và ít ốm vặt',
+      labelId: 'sk',
+      start: addDays(today, -20),
+      due: addDays(today, 40),
+      milestones: [
+        { id: 'g3m1', title: 'Chạy liền 2 km', due: addDays(today, -8), tasks: [gtask('g3m1t1', '3 buổi chạy 2 km', true)] },
+        { id: 'g3m2', title: 'Chạy liền 3 km', due: addDays(today, 10), tasks: [gtask('g3m2t1', 'Buổi 1: 3 km', true), gtask('g3m2t2', 'Buổi 2: 3 km'), gtask('g3m2t3', 'Buổi 3: 3 km')] },
+        { id: 'g3m3', title: 'Chạy liền 5 km', due: addDays(today, 40), tasks: [gtask('g3m3t1', 'Tăng dần 4 km'), gtask('g3m3t2', 'Chạy thử 5 km')] },
+      ],
+    },
+    {
+      id: 'g4',
+      title: 'Đọc xong 6 cuốn sách',
+      doneWhen: '6 cuốn',
+      hours: 3,
+      why: 'Giữ thói quen đọc sâu mỗi tối',
+      labelId: 'canhan',
+      start: addDays(today, -200),
+      due: addDays(today, -5),
+      done: true,
+      milestones: [{ id: 'g4m1', title: '6 cuốn', due: addDays(today, -5), tasks: ['Atomic Habits', 'Deep Work', 'Nhà giả kim', 'Đắc nhân tâm', 'Tuổi trẻ đáng giá bao nhiêu', 'Sapiens'].map((t, i) => gtask(`g4m1t${i}`, t, true)) }],
+    },
+  ];
+
   return {
     labels: CORE_LABELS,
     tasks,
     habits,
-    goals: [],
+    goals,
     focus: [
       { id: 'f1', date: today, start: 540, minutes: 25, title: 'Học tiếng Anh', labelId: 'hoc' },
       { id: 'f2', date: today, start: 600, minutes: 25, title: 'Học tiếng Anh', labelId: 'hoc' },

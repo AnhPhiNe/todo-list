@@ -65,3 +65,6 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Mặt trời và mặt trăng không bị chữ che:** đường đi cao hơn ở hai đầu cung nên không chạm vùng tiêu đề lúc bình minh và hoàng hôn.
 - **Hôm nay, một hình ảnh cho một ý:** mỗi việc là một bông hoa (nụ khi chưa xong, nở khi xong); mây không còn đại diện cho việc nữa mà chỉ là trang trí. Câu chữ đổi theo ("Còn 3 việc hôm nay. Xong một việc là một bông hoa nở trên đồi.").
 - **Hôm nay, cảnh sống động nhưng không rối:** mây xa trôi chậm phía trước mặt trời và trăng, khinh khí cầu, cối xay gió, khói nhà, thuyền buồm, bướm quanh hoa. Thuyền, bướm, khinh khí cầu chỉ có ban ngày; mây ban đêm tối và mờ; mọi chuyển động tắt khi bật giảm chuyển động.
+- **Mục tiêu, việc không mất dấu:** việc của mục tiêu đưa vào Hộp việc được gắn lại với việc thật; xong ở đâu (Hôm nay, Lịch, Mục tiêu) thì xong ở đó. Mỗi việc hiện nhãn khi nào ("Hộp việc", "Hôm nay 19:00", "T3 19:00"). Việc Nhịp đề xuất chưa nhận không tính vào tiến độ.
+- **Mục tiêu, form SMART có gợi ý ngay:** nhắc đích nên có con số, tính số giờ đến hạn, cảnh báo hạn quá gần, giới hạn 1 đến 60 giờ mỗi tuần; phím `N` mở form, Enter lưu, Esc đóng, con trỏ trả về chỗ cũ khi đóng.
+- **Mục tiêu, thêm chặng ngay tại chỗ** (không dùng hộp thoại của trình duyệt); xóa mục tiêu và mọi thao tác đều Hoàn tác được.

@@ -69,8 +69,10 @@ export const goalSchema = z.object({
   why: z.string().optional(),
   doneWhen: z.string().optional(),
   labelId: z.string(),
+  /** ngày bắt đầu, để tính nhịp độ so với thời gian */
+  start: isoDate.optional(),
   due: isoDate.optional(),
-  /** số giờ dự kiến dành cho mục tiêu */
+  /** số giờ mỗi tuần dành cho mục tiêu */
   hours: z.number().positive().optional(),
   done: z.boolean().optional(),
   milestones: z.array(
@@ -78,7 +80,18 @@ export const goalSchema = z.object({
       id: z.string(),
       title: z.string(),
       due: isoDate.optional(),
-      tasks: z.array(z.object({ id: z.string(), title: z.string(), done: z.boolean(), date: isoDate.optional() })),
+      tasks: z.array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          done: z.boolean(),
+          date: isoDate.optional(),
+          /** việc thật trong kho khi đã đưa vào Hộp việc; xong theo việc thật */
+          taskId: z.string().optional(),
+          /** Nhịp mới đề xuất, chưa được nhận */
+          suggested: z.boolean().optional(),
+        }),
+      ),
     }),
   ),
 });
