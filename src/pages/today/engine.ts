@@ -177,8 +177,8 @@ function focusTask(){var cur=live?NOW:t,idx=-1,k='Sắp tới';
   for(var i=0;i<T.length;i++){if(T[i].x)continue;if(cur>=T[i].s&&cur<T[i].s+T[i].d){idx=i;k='Đang diễn ra';break;}}
   if(idx<0)for(i=0;i<T.length;i++){if(!T[i].x&&T[i].s>=cur){idx=i;break;}}
   if(idx<0)for(i=0;i<T.length;i++){if(!T[i].x){idx=i;k='Còn tồn';break;}}
-  var wb=document.querySelector('.focus .btn.w');if(wb&&wb.lastChild)wb.lastChild.nodeValue=T.length?'Tập trung':'Thêm việc';
-  fi=idx;if(idx<0){if(!T.length){$('fn').textContent='Hôm nay chưa có việc nào';$('fk').textContent='Gieo hạt đầu tiên';$('fleft').textContent='+';}else{$('fn').textContent='Bạn đã xong hết việc hôm nay';$('fk').textContent='Tuyệt vời';$('fleft').textContent='✓';}$('fdone').style.display='none';return;}
+  var wb=document.querySelector('.focus .btn.w');if(wb&&wb.lastChild)wb.lastChild.nodeValue=T.length?(T.every(function(x){return x.x})?'Khép lại ngày':'Tập trung'):'Thêm việc';
+  fi=idx;if(idx<0){if(!T.length){$('fn').textContent='Hôm nay chưa có việc nào';$('fk').textContent='Gieo hạt đầu tiên';$('fleft').textContent='+';}else{$('fn').textContent='Hôm nay bạn đã làm trọn '+T.length+' việc';$('fk').textContent='Tuyệt vời';$('fleft').textContent='✓';}$('fdone').style.display='none';return;}
   $('fdone').style.display='';
   var task=T[idx];$('fn').textContent=task.n;$('fk').textContent=k+' · '+fmt(task.s)+' – '+fmt(task.s+task.d);
   var left=k==='Đang diễn ra'?Math.max(1,Math.round(task.s+task.d-cur)):task.d;$('fleft').textContent=left+'p';
@@ -188,7 +188,8 @@ $('fdone').onclick=function(){if(fi>=0)toggle(fi)};
 
 /* ===== lời chào chữ rơi ===== */
 function greet(m){return m<300?'Đêm khuya rồi':m<660?'Chào buổi sáng':m<780?'Chào buổi trưa':m<1080?'Chiều tốt lành':m<1290?'Buổi tối an lành':'Đêm khuya rồi';}
-function setTitle(m){var g=greet(m)+', ',h='';
+function greetNow(m){return (T.length&&T.every(function(x){return x.x}))?'Trọn vẹn rồi':greet(m);}
+function setTitle(m){var g=greetNow(m)+', ',h='';
   g.split(' ').forEach(function(w,wi,arr){if(!w)return;h+='<span class="w">'+w.split('').map(function(c,ci){return '<span class="ch" style="transition-delay:'+(wi*90+ci*28)+'ms">'+c+'</span>'}).join('')+'</span> ';});
   h+='<span class="w nm">'+'bạn.'.split('').map(function(c,ci){return '<span class="ch" style="transition-delay:'+(500+ci*40)+'ms">'+c+'</span>'}).join('')+'</span>';
   $('title').innerHTML=h;}
@@ -237,7 +238,7 @@ function frame(ts){
   flowers.forEach(function(f){f.style.filter='brightness('+(0.55+0.45*day).toFixed(2)+')'});
   var hsv=$('habsvg');if(hsv)hsv.style.filter='brightness('+(0.6+0.4*day).toFixed(2)+')';
   if(Math.round(ts/600)%3===0&&!dragging&&lastSide!==Math.round(cur/15)){lastSide=Math.round(cur/15);drawSides();}
-  var gg=greet(cur);if(gg!==lastG&&introDone){lastG=gg;setTitle(cur);raf(function(){$('title').classList.add('in')});}
+  var gg=greetNow(cur);if(gg!==lastG&&introDone){lastG=gg;setTitle(cur);raf(function(){$('title').classList.add('in')});}
   if(Math.round(ts/250)%2===0)focusTask();
   raf(frame);
 }
@@ -269,11 +270,11 @@ var goal=start?+start:(savedSky!==null&&savedSky!==''&&!isNaN(+savedSky)?+savedS
 if(start||(savedSky!==null&&savedSky!=='')){if(start){document.documentElement.classList.add('static');reduce=true;}pinned=true;setPreset(null);}
 if(reduce){t=goal;}else{t=goal<360||goal>1200?goal:300;}
 raf(frame);
-if(start){introDone=true;lastG=greet(goal);setTitle(goal);['title','focus','dock','sideL','sideR'].forEach(function(i){$(i).classList.add('in')});focusTask();drawSides();}
+if(start){introDone=true;lastG=greetNow(goal);setTitle(goal);['title','focus','dock','sideL','sideR'].forEach(function(i){$(i).classList.add('in')});focusTask();drawSides();}
 else sto(function(){
   if(pinned){target=goal;live=false;}else{target=goal;live=false;}
   sto(function(){if(!pinned){live=true;}},2600);
-  introDone=true;lastG=greet(goal);setTitle(goal);
+  introDone=true;lastG=greetNow(goal);setTitle(goal);
   raf(function(){$('title').classList.add('in');$('focus').classList.add('in');$('dock').classList.add('in');$('sideL').classList.add('in');$('sideR').classList.add('in');drawSides();});
 },reduce?0:350);
 si(function(){NOW=host.nowMinutes();},20000);
@@ -282,7 +283,7 @@ si(function(){NOW=host.nowMinutes();},20000);
 var cloudy=T.length?T.filter(function(x){return !x.x}).length/T.length:0;
 function sunP(m){var f,top;
   if(m>=360&&m<=1080){f=(m-360)/720;top=H*.085;}else{var mm=m<360?m+1440:m;f=(mm-1080)/720;top=H*.11;}
-  return [W*(.24+.69*f),yB-(yB-top)*Math.sin(Math.PI*f)];}
+  return [W*(.24+.69*f),yB-(yB-top)*Math.pow(Math.sin(Math.PI*f),.4)];}
 function rainbow(a){var cols=['255,96,96','255,170,72','255,226,96','112,208,124','92,160,255','150,112,232'];ctx.save();ctx.globalAlpha=.3*a;ctx.lineWidth=13;
   cols.forEach(function(c,k){ctx.strokeStyle='rgb('+c+')';ctx.beginPath();ctx.arc(W*.55,H*.84,H*.64-k*13,Math.PI,0);ctx.stroke();});ctx.restore();}
 var SL=[[.28,.21],[.41,.125],[.56,.105],[.71,.125],[.85,.20],[.32,.35],[.83,.34]],CL=[];
@@ -326,7 +327,9 @@ function updateGardenHint(){
   gh.innerHTML=!T.length?'<b>Chưa có việc hôm nay</b><i></i><span class="sub">Thêm việc, hoặc xếp việc từ Hộp việc vào lịch</span>':(d===T.length&&hd===HS.length&&T.length)?'<b>Trời quang rồi!</b><i></i><span>Khu vườn hôm nay đã nở trọn</span>':
     '<span><b>'+d+'/'+T.length+'</b> việc nở hoa</span><i></i><span><b>'+hd+'/'+HS.length+'</b> thói quen</span><i></i><span class="sub">Chạm vào hoa hoặc bụi cây để chăm sóc thói quen</span>';
 }
-function stats(){saveDone();var d=T.filter(function(x){return x.x}).length,n=T.length-d;cloudy=T.length?n/T.length:0;
+var wasAll=null;
+function celebrate(){if(reduce)return;var cols=['#FF9AC6','#FFE27A','#9EC2FF','#7CE3B0','#C9B6FF'];for(var k=0;k<30;k++){var q=document.createElement('i');q.className='cf';q.style.left=(Math.random()*100)+'%';q.style.background=cols[k%5];q.style.animationDelay=(Math.random()*1.3)+'s';q.style.setProperty('--dx',(Math.random()*160-80)+'px');stage.appendChild(q);(function(n){sto(function(){n.remove()},4800)})(q);}}
+function stats(){saveDone();var d=T.filter(function(x){return x.x}).length,n=T.length-d;var allNow=T.length>0&&n===0;if(wasAll===null)wasAll=allNow;else{if(allNow&&!wasAll&&introDone)celebrate();wasAll=allNow;}cloudy=T.length?n/T.length:0;
   $('sd').textContent=d+'/'+T.length;
   $('lead').textContent=n?('Bầu trời còn '+n+' đám mây. Xong một việc, mây tan và một bông hoa nở.'):(T.length?'Trời quang rồi! Bạn đã xong mọi việc hôm nay.':'Hôm nay chưa có việc nào. Thêm một việc để gieo hạt đầu tiên.');
   updateGardenHint();}

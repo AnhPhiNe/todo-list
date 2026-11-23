@@ -345,3 +345,6 @@
 .pg-today #flora .seedring{transform-box:fill-box;transform-origin:center;animation:seedspin 20s linear infinite}
 @keyframes seedspin{to{transform:rotate(360deg)}}
 .pg-today #flora .seedtx{fill:#fff;font:700 13.5px var(--fb);paint-order:stroke;stroke:rgba(10,20,10,.45);stroke-width:3px;stroke-linejoin:round}
+.pg-today .cf{position:absolute;top:-24px;width:9px;height:14px;border-radius:55% 45% 55% 45%/65% 65% 35% 35%;z-index:12;pointer-events:none;opacity:.95;animation:cfall 3.4s ease-in forwards}
+@keyframes cfall{to{transform:translate(var(--dx),105vh) rotate(560deg);opacity:.15}}
+.pg-today .toast{bottom:auto;right:auto;display:block;width:max-content;max-width:86%;text-align:center}

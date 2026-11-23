@@ -61,3 +61,5 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Bàn phím cho mọi khối:** khối việc trên Lịch Tab tới được và Enter mở chi tiết; bấm `?` xem toàn bộ phím tắt.
 - **Hôm nay, trạng thái trống:** ngày chưa có việc hiện "Hôm nay chưa có việc nào · Gieo hạt đầu tiên" kèm nút "Thêm việc" (mở Hộp việc với con trỏ trong ô gõ nhanh); cầu vồng chỉ xuất hiện khi thật sự xong hết việc.
 - **Hôm nay, chạm là xong:** bấm đám mây, bông hoa hoặc nút ✓ để xong việc; bấm bụi cây để tưới thói quen. Cả hai ghi thẳng vào kho chung nên Lịch, Hộp việc và thanh bên thấy ngay.
+- **Hôm nay, xong hết việc là một khoảnh khắc:** tiêu đề đổi thành "Trọn vẹn rồi, bạn.", cánh hoa rơi từ bầu trời khi xong việc cuối, thẻ ghi "Hôm nay bạn đã làm trọn N việc" và nút đổi thành "Khép lại ngày" (mở Nhật ký). Tôn trọng cài đặt giảm chuyển động.
+- **Mặt trời và mặt trăng không bị chữ che:** đường đi cao hơn ở hai đầu cung nên không chạm vùng tiêu đề lúc bình minh và hoàng hôn.

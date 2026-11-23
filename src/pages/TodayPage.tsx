@@ -29,7 +29,6 @@ export function TodayPage() {
   const rootRef = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
   const [version, setVersion] = useState(0);
-  const expected = useRef<string | null>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -37,6 +36,8 @@ export function TodayPage() {
     const td = today();
     const store = useStore;
     let lastSig = signature(store.getState().data, td);
+    /** đang tự ghi dữ liệu: thay đổi do chính cảnh gây ra thì không dựng lại cảnh */
+    let writing = false;
 
     const labelsMap = () => {
       const out: Record<string, { n: string; c: string }> = {};
@@ -69,21 +70,31 @@ export function TodayPage() {
             .map((t) => ({ id: t.id, t: t.title, p: t.labelId, d: t.duration, b: 'today', dn: BASE, s: t.start, ...(t.status === 'done' ? { fin: 1 } : {}) })),
         saveTasks: (arr: Array<{ id?: string; fin?: number }>) => {
           const s = store.getState();
-          arr.forEach((it) => {
-            if (!it.id) return;
-            const cur = s.data.tasks.find((t) => t.id === it.id);
-            if (cur && (cur.status === 'done') !== !!it.fin) s.updateTask(it.id, { status: it.fin ? 'done' : 'scheduled' });
-          });
-          expected.current = signature(store.getState().data, td);
+          writing = true;
+          try {
+            arr.forEach((it) => {
+              if (!it.id) return;
+              const cur = s.data.tasks.find((t) => t.id === it.id);
+              if (cur && (cur.status === 'done') !== !!it.fin) s.updateTask(it.id, { status: it.fin ? 'done' : 'scheduled' });
+            });
+          } finally {
+            writing = false;
+          }
+          lastSig = signature(store.getState().data, td);
         },
         loadHabits: () => store.getState().data.habits.map((h) => ({ id: h.id, n: h.name, p: h.labelId, log: Object.fromEntries(Object.keys(h.log).map((k) => [k, 1])) })),
         saveHabits: (all: Array<{ id: string; log: Record<string, number> }>) => {
           const s = store.getState();
-          all.forEach((h) => {
-            const cur = s.data.habits.find((x) => x.id === h.id);
-            if (cur && !!cur.log[td] !== !!h.log[td]) s.toggleHabit(h.id, td);
-          });
-          expected.current = signature(store.getState().data, td);
+          writing = true;
+          try {
+            all.forEach((h) => {
+              const cur = s.data.habits.find((x) => x.id === h.id);
+              if (cur && !!cur.log[td] !== !!h.log[td]) s.toggleHabit(h.id, td);
+            });
+          } finally {
+            writing = false;
+          }
+          lastSig = signature(store.getState().data, td);
         },
       },
     };
@@ -97,17 +108,18 @@ export function TodayPage() {
         const name = root.querySelector('#fn')?.textContent ?? '';
         const kind = root.querySelector('#fk')?.textContent ?? '';
         if (kind === 'Gieo hạt đầu tiên') nav('/hop-viec?n=1');
-        else nav(kind === 'Tuyệt vời' || !name ? '/tap-trung' : `/tap-trung?task=${encodeURIComponent(name)}`);
+        else if (kind === 'Tuyệt vời') nav('/nhat-ky');
+        else nav(!name ? '/tap-trung' : `/tap-trung?task=${encodeURIComponent(name)}`);
       } else if (t.closest('.addb')) nav('/hop-viec?n=1');
     };
     root.addEventListener('click', onClick);
 
     // dữ liệu đổi từ bên ngoài (ví dụ Ctrl+Z): dựng lại cảnh; thay đổi do chính cảnh ghi thì bỏ qua
     const unsub = store.subscribe((s) => {
+      if (writing) return;
       const sig = signature(s.data, td);
       if (sig === lastSig) return;
       lastSig = sig;
-      if (sig === expected.current) return;
       setVersion((v) => v + 1);
     });
 
