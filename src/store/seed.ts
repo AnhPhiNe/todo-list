@@ -1,5 +1,6 @@
-import { addDays, type IsoDate } from '../lib/time';
+import { addDays, weekday, type IsoDate } from '../lib/time';
 import type { AppData, Goal, Habit, Label, Task } from './types';
+import { focusHistory } from './seedFocus';
 
 export const CORE_LABELS: Label[] = [
   { id: 'hoc', name: 'Học tập', color: '#7CE3B0', core: true },
@@ -181,6 +182,7 @@ export function seedData(today: IsoDate): AppData {
     habits,
     goals,
     focus: [
+      ...focusHistory(today, weekday),
       { id: 'f1', date: today, start: 540, minutes: 25, title: 'Học tiếng Anh', labelId: 'hoc' },
       { id: 'f2', date: today, start: 600, minutes: 25, title: 'Học tiếng Anh', labelId: 'hoc' },
       { id: 'f3', date: today, start: 850, minutes: 25, title: 'Gọi điện chốt tiến độ với nhóm thiết kế', labelId: 'viec' },

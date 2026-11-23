@@ -68,3 +68,6 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Mục tiêu, việc không mất dấu:** việc của mục tiêu đưa vào Hộp việc được gắn lại với việc thật; xong ở đâu (Hôm nay, Lịch, Mục tiêu) thì xong ở đó. Mỗi việc hiện nhãn khi nào ("Hộp việc", "Hôm nay 19:00", "T3 19:00"). Việc Nhịp đề xuất chưa nhận không tính vào tiến độ.
 - **Mục tiêu, form SMART có gợi ý ngay:** nhắc đích nên có con số, tính số giờ đến hạn, cảnh báo hạn quá gần, giới hạn 1 đến 60 giờ mỗi tuần; phím `N` mở form, Enter lưu, Esc đóng, con trỏ trả về chỗ cũ khi đóng.
 - **Mục tiêu, thêm chặng ngay tại chỗ** (không dùng hộp thoại của trình duyệt); xóa mục tiêu và mọi thao tác đều Hoàn tác được.
+- **Thống kê, số thật chứ không bịa:** tập trung, việc xong và thói quen đều tính từ dữ liệu của bạn; 7 ngày là cột (đạt mục tiêu chuyển vàng, hôm nay vẽ sọc nét đứt kèm "còn X"), 30 ngày và 3 tháng là đường mượt (3 tháng gộp theo tuần, trung bình mỗi ngày).
+- **Thống kê, không báo động giả:** nhãn so sánh (▲/▼) chỉ hiện khi chênh từ 5 phút trở lên; "Giờ vàng" và lời khuyên chỉ hiện khi có đủ dữ liệu; hôm nay chưa tập thì đường không lao xuống 0.
+- **Thống kê, đọc theo cách nào cũng được:** nút "Xem dạng bảng" cho người không quen đọc biểu đồ; trạng thái trống có nút "Bắt đầu một phiên"; khoảng xem lưu trong địa chỉ (`?r=`) nên tải lại vẫn giữ.
