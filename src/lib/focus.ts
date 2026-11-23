@@ -1,0 +1,199 @@
+import type { FocusSession, Task } from '../store/types';
+import { addDays, type IsoDate } from './time';
+
+/** Hạn mức cho số người dùng nhập (phút). */
+export const WORK_MIN = 1;
+export const WORK_MAX = 240;
+export const BREAK_MIN = 0;
+export const BREAK_MAX = 60;
+/** Tổng thời lượng tối đa của một giai đoạn, kể cả khi bấm "+5 phút" (giây). */
+export const RUN_MAX_SEC = 300 * 60;
+export const EXTRA_MIN = 5;
+
+export const PRESETS = [
+  { work: 25, brk: 5 },
+  { work: 50, brk: 10 },
+  { work: 90, brk: 15 },
+] as const;
+
+export const isPreset = (work: number, brk: number) => PRESETS.some((p) => p.work === work && p.brk === brk);
+
+/** Số phút gõ vào ô: chỉ nhận số nguyên trong khoảng cho phép, giá trị vô lý trả về null. */
+export function parseMinutes(text: string, min: number, max: number): number | null {
+  const s = text.trim();
+  if (!/^\d{1,3}$/.test(s)) return null;
+  const n = Number(s);
+  return n >= min && n <= max ? n : null;
+}
+
+/** Gợi ý số phút nghỉ theo thời lượng làm. */
+export function suggestBreak(work: number): number {
+  if (work >= 80) return 15;
+  if (work >= 45) return 10;
+  return 5;
+}
+
+/** Một giai đoạn đang chạy (làm hoặc nghỉ). Lưu được vào localStorage. */
+export interface FocusRun {
+  phase: 'work' | 'break';
+  /** mốc kết thúc, mili giây (chỉ có nghĩa khi không tạm dừng) */
+  end: number;
+  /** tổng thời lượng của giai đoạn, giây */
+  total: number;
+  /** số giây còn lại khi đang tạm dừng; không có nghĩa là đang chạy */
+  left?: number;
+  title: string;
+  labelId: string;
+  /** cài đặt của phiên: số phút làm và số phút nghỉ, dùng cho "Làm tiếp" và "Nghỉ" */
+  work: number;
+  brk: number;
+  /** đã hết giờ, đang chờ người dùng chọn làm tiếp hay nghỉ */
+  ended?: boolean;
+}
+
+export function startRun(o: { phase: 'work' | 'break'; minutes: number; title: string; labelId: string; work: number; brk: number }, now: number): FocusRun {
+  return { phase: o.phase, end: now + o.minutes * 60000, total: o.minutes * 60, title: o.title, labelId: o.labelId, work: o.work, brk: o.brk };
+}
+
+export const isPaused = (r: FocusRun) => r.left !== undefined;
+
+/** Số giây còn lại, tính từ mốc kết thúc nên đúng cả khi tab nằm nền hoặc máy chậm. */
+export function leftSeconds(r: FocusRun, now: number): number {
+  if (r.ended) return 0;
+  if (r.left !== undefined) return r.left;
+  return Math.max(0, Math.ceil((r.end - now) / 1000));
+}
+
+/** Đã hết giờ nhưng chưa được xử lý. */
+export function isOver(r: FocusRun, now: number): boolean {
+  return !r.ended && r.left === undefined && now >= r.end;
+}
+
+export function pauseRun(r: FocusRun, now: number): FocusRun {
+  if (r.ended || isPaused(r)) return r;
+  return { ...r, left: leftSeconds(r, now) };
+}
+
+export function resumeRun(r: FocusRun, now: number): FocusRun {
+  if (r.left === undefined) return r;
+  const { left, ...rest } = r;
+  return { ...rest, end: now + left * 1000 };
+}
+
+export function canExtend(r: FocusRun): boolean {
+  return !r.ended && r.total + EXTRA_MIN * 60 <= RUN_MAX_SEC;
+}
+
+/** Cộng thêm vài phút, giữ nguyên phần đã trôi. */
+export function extendRun(r: FocusRun, minutes = EXTRA_MIN): FocusRun {
+  if (!canExtend(r)) return r;
+  const add = minutes * 60;
+  return r.left !== undefined ? { ...r, total: r.total + add, left: r.left + add } : { ...r, total: r.total + add, end: r.end + add * 1000 };
+}
+
+/** Số phút đã làm được (làm tròn), tính theo phần thời gian đã trôi. */
+export function workedMinutes(r: FocusRun, now: number): number {
+  const elapsed = r.total - leftSeconds(r, now);
+  return Math.max(0, Math.round(elapsed / 60));
+}
+
+/** 0 đến 1: phần thời gian còn lại của vòng. */
+export function fractionLeft(r: FocusRun | null, now: number): number {
+  if (!r) return 1;
+  if (r.total <= 0) return 0;
+  return Math.min(1, Math.max(0, leftSeconds(r, now) / r.total));
+}
+
+/** 1500 -> "25:00" */
+export function fmtTimer(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r < 10 ? '0' : ''}${r}`;
+}
+
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+/** Đọc phiên đã lưu; dữ liệu hỏng hoặc vô lý thì bỏ (trả về null) thay vì làm trang lỗi. */
+export function parseStoredRun(raw: unknown): FocusRun | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (o.phase !== 'work' && o.phase !== 'break') return null;
+  if (!isNum(o.end) || !isNum(o.total) || o.total <= 0 || o.total > RUN_MAX_SEC) return null;
+  if (typeof o.title !== 'string' || typeof o.labelId !== 'string') return null;
+  if (!isNum(o.work) || o.work < WORK_MIN || o.work > WORK_MAX) return null;
+  if (!isNum(o.brk) || o.brk < BREAK_MIN || o.brk > BREAK_MAX) return null;
+  if (o.left !== undefined && (!isNum(o.left) || o.left < 0 || o.left > o.total)) return null;
+  const run: FocusRun = { phase: o.phase, end: o.end, total: o.total, title: o.title.slice(0, 200), labelId: o.labelId, work: o.work, brk: o.brk };
+  if (o.left !== undefined) run.left = o.left as number;
+  if (o.ended === true) run.ended = true;
+  return run;
+}
+
+/**
+ * Ngày và giờ bắt đầu của một phiên đã làm `minutes` phút và kết thúc lúc `endMinute` (phút từ 0h) của `date`.
+ * Phiên vắt qua nửa đêm thì lùi về ngày trước.
+ */
+export function sessionStamp(date: IsoDate, endMinute: number, minutes: number): { date: IsoDate; start: number } {
+  const total = endMinute - minutes;
+  const shift = Math.floor(total / 1440);
+  return { date: shift ? addDays(date, shift) : date, start: total - shift * 1440 };
+}
+
+/** Các phiên của một ngày (mới nhất trước) và tổng số phút. */
+export function dayStats(sessions: FocusSession[], date: IsoDate): { list: FocusSession[]; total: number } {
+  const list = sessions.filter((s) => s.date === date).sort((a, b) => b.start - a.start);
+  return { list, total: list.reduce((a, s) => a + s.minutes, 0) };
+}
+
+export const DOT_MINUTES = 25;
+export const DOT_CAP = 12;
+
+/** Các chấm "mỗi chấm một phiên 25 phút" so với mục tiêu ngày. */
+export function goalDots(total: number, goal: number): { count: number; filled: number } {
+  const count = Math.min(DOT_CAP, Math.max(1, Math.ceil(goal / DOT_MINUTES)));
+  return { count, filled: Math.min(count, Math.floor(total / DOT_MINUTES)) };
+}
+
+/** Việc đã xếp lịch hôm nay có giờ, chưa xong, bắt đầu sau `now`: việc gần nhất. */
+export function nextOnCalendar(tasks: Task[], date: IsoDate, now: number): Task | null {
+  const list = tasks
+    .filter((t) => t.date === date && t.start !== undefined && t.status === 'scheduled' && t.start > now)
+    .sort((a, b) => (a.start as number) - (b.start as number));
+  return list[0] ?? null;
+}
+
+/** Trong khoảng trống `gap` phút vừa được mấy phiên 25 phút (kèm 5 phút nghỉ). */
+export function fitSessions(gap: number): number {
+  return Math.max(0, Math.floor(gap / 30));
+}
+
+/** Việc có thể chọn để tập trung: việc hôm nay (có giờ trước) và vài việc trong Hộp việc. */
+export function focusChoices(tasks: Task[], date: IsoDate, inboxLimit = 6): { today: Task[]; inbox: Task[] } {
+  const today = tasks
+    .filter((t) => t.status === 'scheduled' && t.date === date)
+    .sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
+  const inbox = tasks.filter((t) => t.status === 'inbox').slice(0, inboxLimit);
+  return { today, inbox };
+}
+
+/** Nhãn của việc có tên khớp (không phân biệt hoa thường), dùng khi chỉ có tên việc trên đường dẫn. */
+export function labelOfTitle(tasks: Task[], title: string): string | null {
+  const k = title.trim().toLowerCase();
+  const t = tasks.find((x) => x.title.trim().toLowerCase() === k && x.status !== 'done');
+  return t ? t.labelId : null;
+}
+
+export interface UrlParams {
+  title: string;
+  labelId: string | null;
+  work: number | null;
+}
+
+/** Đọc `?task=<tên>&min=<phút>&p=<id nhãn>`; giá trị vô lý bị bỏ qua. */
+export function parseFocusParams(sp: URLSearchParams): UrlParams {
+  const title = (sp.get('task') ?? '').trim().slice(0, 200);
+  const p = (sp.get('p') ?? '').trim();
+  const work = sp.has('min') ? parseMinutes(sp.get('min') ?? '', WORK_MIN, WORK_MAX) : null;
+  return { title, labelId: p || null, work };
+}
