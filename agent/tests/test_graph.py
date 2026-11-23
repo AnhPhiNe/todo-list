@@ -140,3 +140,20 @@ def test_api_chat_va_duyet(snap):
 def test_api_tu_choi_du_lieu_sai(snap):
     client = TestClient(main.app)
     assert client.post("/agent/chat", json={"message": "", "snapshot": {}}).status_code == 422
+
+
+def test_luot_xong_hoac_qua_han_bi_xoa_khoi_bo_nho(snap):
+    from app.llm import ScriptedModel as SM
+
+    main.app.state.graph = build_graph(SM([AIMessage("Chào bạn!")]))
+    client = TestClient(main.app)
+    body = {"message": "Chào", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
+    final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
+    saver = main.app.state.graph.checkpointer
+    assert not saver.storage.get(final["thread_id"])  # lượt không chờ duyệt: xóa ngay
+    # lượt chờ duyệt quá hạn bị dọn khi có lượt mới
+    main.app.state.graph = build_graph(SM(xep_t1_script() + [AIMessage("ok")]))
+    final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
+    assert final["thread_id"] in main.pending_threads
+    main._purge_expired(main.app.state.graph, now=main.pending_threads[final["thread_id"]] + main.PENDING_TTL_S + 1)
+    assert final["thread_id"] not in main.pending_threads

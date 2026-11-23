@@ -85,6 +85,10 @@ export function AssistantPage() {
           patch(id, (m) => ({ ...m, error: ev.message, streaming: false }));
         }
       }
+    } catch (e) {
+      // luồng bị đứt giữa chừng: bấm Dừng thì im lặng, còn lại báo rõ để người dùng biết thử lại
+      if ((e as Error).name === 'AbortError') patch(id, (m) => ({ ...m, text: m.text || 'Đã dừng.' }));
+      else patch(id, (m) => ({ ...m, error: 'Mất kết nối với Trợ lý giữa chừng. Bạn thử lại nhé.' }));
     } finally {
       patch(id, (m) => ({ ...m, streaming: false }));
       setBusy(false);

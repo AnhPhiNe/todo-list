@@ -50,6 +50,8 @@ def _monday(d: date) -> date:
 
 def resolve_when(text: str, today: date) -> When:
     t = " " + re.sub(r"\s+", " ", fold(text)).strip() + " "
+    # chữ thường còn dấu, để phân biệt "mốt" (ngày kia) với "một" (số 1), "thứ" với "thử"
+    raw = " " + re.sub(r"\s+", " ", unicodedata.normalize("NFC", text.lower())).strip() + " "
     w = When()
 
     # ---- ngày ----
@@ -57,13 +59,16 @@ def resolve_when(text: str, today: date) -> When:
         w.date = today.isoformat()
     if re.search(r" (ngay mai|mai) ", t):
         w.date = (today + timedelta(days=1)).isoformat()
-    if re.search(r" (ngay kia|ngay mot|mot) ", t):
+    # gõ không dấu "mot" vẫn được hiểu là mốt, trừ khi câu có chữ "một"
+    if re.search(r" ngay kia ", t) or re.search(r" (ngày mốt|mốt) ", raw) or (re.search(r" (ngay mot|mot) ", t) and "một" not in raw):
         w.date = (today + timedelta(days=2)).isoformat()
     if re.search(r" hom qua ", t):
         w.date = (today - timedelta(days=1)).isoformat()
 
-    m = re.search(r" (?:thu|t) ?(hai|ba|tu|nam|sau|bay|[2-7]) ", t)
-    wd: int | None = WEEKDAY_WORDS[m.group(1)] if m else None
+    m = re.search(r" (?:thứ|t) ?(hai|ba|tư|năm|sáu|bảy|[2-7]) ", raw)
+    if not m and "thử" not in raw:  # gõ không dấu: "thu 6"
+        m = re.search(r" (?:thu|t) ?(hai|ba|tu|nam|sau|bay|[2-7]) ", t)
+    wd: int | None = WEEKDAY_WORDS[fold(m.group(1))] if m else None
     if re.search(r" (chu nhat|cn) ", t):
         wd = 6
     if wd is not None:

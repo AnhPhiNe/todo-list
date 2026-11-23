@@ -141,3 +141,32 @@ def test_viec_den_han_hom_nay_van_xep_duoc_toi_nay(snap):
     # t1 hạn hôm nay: tối nay còn chỗ
     slot = run_tool(c(snap), "find_free_slots", {"date": T, "duration": 60, "earliest": 1080})["suggested_starts_min"][0]
     assert slot == 1080
+
+
+# ---------------- sửa sau code review
+
+
+def test_mot_khong_phai_mot():
+    sun = date(2026, 11, 22)
+    assert resolve_when("một giờ chiều mai", sun).date == "2026-11-23"
+    assert resolve_when("mốt", sun).date == "2026-11-24"
+    assert resolve_when("mot", sun).date == "2026-11-24"  # gõ không dấu
+    assert resolve_when("thử 2 lần chiều nay", sun).date == "2026-11-22"  # "thử" không phải "thứ"
+    assert resolve_when("thu 6", sun).date == "2026-11-27"  # gõ không dấu
+
+
+def test_danh_dau_xong_van_giu_cho_tren_lich(snap):
+    cx = c(snap)
+    assert run_tool(cx, "propose_complete", {"task_id": "t21"})["ok"]  # 15:15–15:45
+    assert "Trùng" in sched(cx, "t2", T, 915)["error"]
+
+
+def test_tim_viec_khong_dau(snap):
+    r = run_tool(c(snap), "get_tasks", {"query": "sua loi dang nhap"})
+    assert [t["id"] for t in r["tasks"]] == ["t1"]
+
+
+def test_khong_them_viec_vao_ngay_da_qua(snap):
+    assert "đã qua" in run_tool(c(snap), "propose_add_task", {"title": "X", "date": "2026-11-21"})["error"]
+    kept, notes = guard_ops(snap, [Op(id="o", type="add_task", args={"title": "X", "duration": 15, "date": "2026-11-21"}, preview="x")])
+    assert not kept and notes

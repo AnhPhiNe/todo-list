@@ -65,6 +65,24 @@ class Usage:
 
 usage = Usage()
 
+# Lượt đang chờ duyệt: thread_id -> thời điểm tạo. Lượt xong hoặc quá hạn bị xóa khỏi bộ nhớ để máy chủ không phình mãi.
+PENDING_TTL_S = 30 * 60
+pending_threads: dict[str, float] = {}
+
+
+def _forget(graph: Any, thread_id: str) -> None:
+    pending_threads.pop(thread_id, None)
+    saver = getattr(graph, "checkpointer", None)
+    if saver is not None:
+        saver.delete_thread(thread_id)
+
+
+def _purge_expired(graph: Any, now: float | None = None) -> None:
+    now = now or time.time()
+    for tid, born in list(pending_threads.items()):
+        if now - born > PENDING_TTL_S:
+            _forget(graph, tid)
+
 
 def get_graph() -> Any:
     """Đồ thị dùng chung (giữ trạng thái các lượt đang chờ duyệt). Kiểm thử gán sẵn app.state.graph với mô hình giả."""
@@ -149,9 +167,14 @@ async def _run(graph: Any, payload: Any, thread_id: str) -> AsyncIterator[dict[s
                 }
             )
         )
+        if pending:
+            pending_threads[thread_id] = time.time()
+        else:
+            _forget(graph, thread_id)
         yield _sse("final", {"text": final_text(msgs), "thread_id": thread_id, "tokens": tokens, "ms": ms, "pending": pending})
     except Exception as e:  # noqa: BLE001 — trả lỗi dễ hiểu cho người dùng, chi tiết chỉ vào nhật ký
         log.exception("agent_error thread=%s", thread_id)
+        _forget(graph, thread_id)
         yield _sse("error", {"message": "Trợ lý gặp trục trặc, bạn thử lại sau ít phút nhé.", "kind": type(e).__name__})
 
 
@@ -164,6 +187,7 @@ async def chat(request: Request, body: ChatRequest):  # noqa: ARG001 — slowapi
         graph = get_graph()
     except RuntimeError as e:
         return JSONResponse({"error": str(e)}, status_code=503)
+    _purge_expired(graph)
     history = [HumanMessage(t.content) if t.role == "user" else AIMessage(t.content) for t in body.history[-10:]]
     payload = {
         "messages": [*history, HumanMessage(body.message)],
@@ -184,6 +208,7 @@ async def resume(body: ResumeRequest) -> dict:
     if not state.next:
         return {"ok": False, "error": "Lượt này không còn chờ duyệt."}
     await graph.ainvoke(Command(resume=[d.model_dump() for d in body.decisions]), config)
+    _forget(graph, body.thread_id)
     accepted = sum(d.accept for d in body.decisions)
     log.info(json.dumps({"ev": "decision", "thread": body.thread_id, "accepted": accepted, "total": len(body.decisions)}))
     return {"ok": True, "accepted": accepted}

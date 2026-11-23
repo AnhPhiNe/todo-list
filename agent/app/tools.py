@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .scheduling import DAY_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
 from .schemas import Op, Snapshot, Task
-from .timeparse import WEEKDAY_LONG, resolve_when
+from .timeparse import WEEKDAY_LONG, fold, resolve_when
 
 MAX_LIST = 40
 DEFAULT_EARLIEST = 480  # tìm giờ trống từ 8:00 nếu người dùng không nói khác; 6:00 quá sớm với đa số
@@ -75,11 +75,13 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
 
 
 def _moved_ids(ctx: Ctx) -> set[str]:
+    """Việc đã có đề xuất trong lượt này (để không đề xuất hai lần cho cùng một việc)."""
     return {op.args["task_id"] for op in ctx.ops if op.type in ("schedule", "move", "complete")}
 
 
 def _busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
-    moved = _moved_ids(ctx)
+    # chỉ việc được xếp hay dời mới rời chỗ cũ; việc đánh dấu xong vẫn là một khối trên lịch (như eventsOf của app)
+    moved = {op.args["task_id"] for op in ctx.ops if op.type in ("schedule", "move")}
     base = [e for e in events_of(ctx.snap.tasks, day) if e.id not in moved and e.id != ignore_id]
     return base + [e for e in _pending_events(ctx, day) if e.id != ignore_id]
 
@@ -206,7 +208,7 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
             continue
         if a.date and t.date != a.date:
             continue
-        if a.query and a.query.lower() not in t.title.lower():
+        if a.query and fold(a.query) not in fold(t.title):
             continue
         out.append(_task_view(ctx, t))
     return {"count": len(out), "tasks": out[:MAX_LIST], "truncated": len(out) > MAX_LIST}
@@ -391,6 +393,12 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     label = a.label_id if a.label_id and any(lb.id == a.label_id for lb in ctx.snap.labels) else "canhan"
     if a.start is not None and a.date is None:
         return {"error": "Có giờ thì phải có ngày."}
+    if a.date:
+        try:
+            if date.fromisoformat(a.date) < ctx.today:
+                return {"error": "Không thêm việc vào ngày đã qua."}
+        except ValueError:
+            return {"error": f"Ngày {a.date} không hợp lệ, dùng YYYY-MM-DD."}
     if a.date and a.start is not None:
         if err := check_slot(ctx, a.date, a.start, a.duration):
             return {"error": err}

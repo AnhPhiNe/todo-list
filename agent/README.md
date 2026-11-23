@@ -60,7 +60,7 @@ Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để th
 ## Kiểm thử và đánh giá
 
 ```bash
-.venv/Scripts/python -m pytest          # 72 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
+.venv/Scripts/python -m pytest          # 77 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
 .venv/Scripts/ruff check app tests evals
 .venv/Scripts/python -m evals.run --models gpt-5.6-terra,gpt-5.6-luna,gpt-5.6-sol --price gpt-5.6-sol=5:30
 ```

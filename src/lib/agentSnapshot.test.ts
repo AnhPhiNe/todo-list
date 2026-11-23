@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import { seedData } from '../store/seed';
 import { buildSnapshot, snapshotVersion } from './agentSnapshot';
 
-const FIXTURE = resolve(process.cwd(), 'agent/fixtures/seed-snapshot.json');
+// process chỉ có khi chạy test bằng Node; không khai báo toàn cục để mã chạy trên trình duyệt không lỡ dùng nó
+const nodeProcess = (globalThis as unknown as { process: { cwd(): string; env: Record<string, string | undefined> } }).process;
+const FIXTURE = resolve(nodeProcess.cwd(), 'agent/fixtures/seed-snapshot.json');
 const TODAY = '2026-11-22';
 const NOW = 870; // 14:30
 
@@ -27,7 +29,7 @@ describe('ảnh chụp cho Trợ lý Nhịp', () => {
   // Cập nhật: UPDATE_FIXTURES=1 npx vitest run src/lib/agentSnapshot.test.ts
   it('dữ liệu mẫu dùng chung với Python còn khớp', () => {
     const json = JSON.stringify(snap, null, 2) + '\n';
-    if (process.env.UPDATE_FIXTURES) writeFileSync(FIXTURE, json);
+    if (nodeProcess.env.UPDATE_FIXTURES) writeFileSync(FIXTURE, json);
     expect(readFileSync(FIXTURE, 'utf8').replace(/\r\n/g, '\n')).toBe(json);
   });
 });

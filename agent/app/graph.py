@@ -68,8 +68,11 @@ def guard_ops(snap: Snapshot, ops: list[Op]) -> tuple[list[Op], list[str]]:
                     err = check_slot(ctx, a["date"], a["start"], t.duration, ignore_id=t.id)
             if t:
                 seen_tasks.add(t.id)
-        elif op.type == "add_task" and a.get("date") and a.get("start") is not None:
-            err = check_slot(ctx, a["date"], a["start"], a["duration"])
+        elif op.type == "add_task" and a.get("date"):
+            if a.get("start") is not None:
+                err = check_slot(ctx, a["date"], a["start"], a["duration"])
+            elif a["date"] < snap.today:
+                err = "ngày đã qua"
         if err:
             notes.append(f"Bỏ đề xuất “{op.preview}”: {err}")
             continue
