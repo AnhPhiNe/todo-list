@@ -1,0 +1,121 @@
+import { addDays, fromIso, startOfWeek, toIso, weekday, type IsoDate } from './time';
+import type { Task } from '../store/types';
+
+/** Giờ bắt đầu của lưới lịch (6:00) và số giờ hiển thị. */
+export const GRID_START = 360;
+export const GRID_HOURS = 18;
+export const SNAP = 15;
+export const DAY_END = 1320;
+
+/** Một khối trên lịch = một việc đã có ngày và giờ. */
+export interface Ev {
+  id: string;
+  title: string;
+  labelId: string;
+  date: IsoDate;
+  start: number;
+  duration: number;
+  done: boolean;
+}
+
+export function toEv(t: Task): Ev | null {
+  if (t.date === undefined || t.start === undefined) return null;
+  if (t.status !== 'scheduled' && t.status !== 'done') return null;
+  return { id: t.id, title: t.title, labelId: t.labelId, date: t.date, start: t.start, duration: t.duration, done: t.status === 'done' };
+}
+
+export function eventsOf(tasks: Task[], date: IsoDate, hidden: ReadonlySet<string> = new Set()): Ev[] {
+  const out: Ev[] = [];
+  for (const t of tasks) {
+    const e = toEv(t);
+    if (e && e.date === date && !hidden.has(e.labelId)) out.push(e);
+  }
+  return out.sort((a, b) => a.start - b.start || b.duration - a.duration);
+}
+
+export const snap15 = (m: number) => Math.round(m / SNAP) * SNAP;
+
+/** Giữ khối nằm trong khung 6:00 đến hết ngày. */
+export function clampStart(start: number, duration: number): number {
+  return Math.max(GRID_START, Math.min(1440 - duration, start));
+}
+
+export function overlaps(a: { start: number; duration: number }, b: { start: number; duration: number }): boolean {
+  return a.start < b.start + b.duration && b.start < a.start + a.duration;
+}
+
+/** Các việc cùng ngày trùng giờ với `e`. */
+export function clashes(e: Ev, all: Ev[]): Ev[] {
+  return all.filter((q) => q.id !== e.id && q.date === e.date && overlaps(q, e));
+}
+
+export interface Laid extends Ev {
+  lane: number;
+  lanes: number;
+}
+
+/**
+ * Xếp làn cho các khối trùng giờ để đặt cạnh nhau thay vì chồng lên nhau.
+ * `minLen` là độ dài tối thiểu (phút) khi tính chiều cao hiển thị của khối ngắn.
+ */
+export function layoutLanes(events: Ev[], minLen = 0): Laid[] {
+  const out: Laid[] = [];
+  let group: Ev[] = [];
+  let end = -1;
+  const flush = () => {
+    const ends: number[] = [];
+    const lane = new Map<string, number>();
+    for (const e of group) {
+      let i = 0;
+      while (ends[i] !== undefined && ends[i] > e.start) i++;
+      ends[i] = e.start + Math.max(e.duration, minLen);
+      lane.set(e.id, i);
+    }
+    for (const e of group) out.push({ ...e, lane: lane.get(e.id) ?? 0, lanes: ends.length });
+    group = [];
+  };
+  for (const e of events) {
+    if (e.start >= end && group.length) {
+      flush();
+      end = -1;
+    }
+    group.push(e);
+    end = Math.max(end, e.start + Math.max(e.duration, minLen));
+  }
+  if (group.length) flush();
+  return out;
+}
+
+/** Tổng thời gian đã xếp trong ngày (phút). */
+export function busyMinutes(events: Ev[]): number {
+  return events.reduce((a, e) => a + e.duration, 0);
+}
+
+/** Tìm giờ trống gần nhất để đặt `duration` phút, bắt đầu từ `from`, bỏ qua việc `ignoreId`. */
+export function nextFreeStart(events: Ev[], from: number, duration: number, ignoreId?: string): number | null {
+  const others = events.filter((e) => e.id !== ignoreId);
+  for (let s = Math.ceil(from / SNAP) * SNAP; s + duration <= 1290; s += SNAP) {
+    if (!others.some((o) => overlaps(o, { start: s, duration }))) return s;
+  }
+  return null;
+}
+
+/** Lưới 6 tuần (42 ngày) của một tháng, tuần bắt đầu từ thứ hai. */
+export function monthGrid(anchor: IsoDate): { month: number; year: number; days: IsoDate[] } {
+  const d = fromIso(anchor);
+  const first = toIso(new Date(d.getFullYear(), d.getMonth(), 1));
+  const start = startOfWeek(first);
+  return { month: d.getMonth() + 1, year: d.getFullYear(), days: Array.from({ length: 42 }, (_, i) => addDays(start, i)) };
+}
+
+export function addMonths(anchor: IsoDate, n: number): IsoDate {
+  const d = fromIso(anchor);
+  return toIso(new Date(d.getFullYear(), d.getMonth() + n, 1));
+}
+
+/** Bảy ngày bắt đầu từ `start`. */
+export function weekFrom(start: IsoDate): IsoDate[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+}
+
+export { weekday };

@@ -18,6 +18,8 @@ export const ICONS = {
   flag: "<path d=\"M5 21V4h11l-2 4 2 4H5\"/>",
   plus: "<path d=\"M12 5v14M5 12h14\"/>",
   arrow: "<path d=\"M5 12h14M13 6l6 6-6 6\"/>",
+  chevL: "<path d=\"M15 6l-6 6 6 6\"/>",
+  chevR: "<path d=\"M9 6l6 6-6 6\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

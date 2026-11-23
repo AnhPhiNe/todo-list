@@ -1,0 +1,52 @@
+import { useState } from 'react';
+import { diffDays, fmtDayMonth, fmtDuration, weekday, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+import type { Label, Task } from '../../store/types';
+
+interface Props {
+  tasks: Task[];
+  today: IsoDate;
+  labelOf: (id: string) => Label;
+  pendingId: string | null;
+  onQuickPlace: (t: Task) => void;
+}
+
+/** Khay "Chưa xếp lịch": các việc trong Hộp việc, kéo vào lịch hoặc bấm "+ Xếp". */
+export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace }: Props) {
+  const [all, setAll] = useState(false);
+  const shown = all ? tasks : tasks.slice(0, 3);
+  if (!tasks.length) return <p style={{ fontSize: 13, color: 'var(--tx2)' }}>Mọi việc đã có giờ. Tuyệt!</p>;
+  return (
+    <div className="tris" data-tray>
+      {shown.map((t) => {
+        const left = t.due ? diffDays(t.due, today) : null;
+        const dueText =
+          t.due === undefined || left === null
+            ? null
+            : left === 0
+              ? 'Hạn hôm nay'
+              : left < 0
+                ? `Quá hạn ${-left} ngày`
+                : `Hạn ${WEEKDAY_SHORT[weekday(t.due)]} ${fmtDayMonth(t.due)}`;
+        return (
+          <div key={t.id} className={'tri' + (pendingId === t.id ? ' pend' : '')} data-tid={t.id} style={{ ['--c' as string]: labelOf(t.labelId).color }}>
+            <div className="nm">
+              <span className="tt">{t.title}</span>
+              {dueText && <span className={'due' + (left !== null && left <= 0 ? ' hot' : '')}>{dueText}</span>}
+            </div>
+            <span className="d">{fmtDuration(t.duration)}</span>
+            {pendingId !== t.id && (
+              <button type="button" className="qput" title="Đặt vào giờ trống gần nhất trong ngày" onClick={() => onQuickPlace(t)}>
+                + Xếp
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {tasks.length > 3 && (
+        <button type="button" className="trmore" onClick={() => setAll((v) => !v)}>
+          {all ? 'Thu gọn' : `Xem tất cả ${tasks.length} việc`}
+        </button>
+      )}
+    </div>
+  );
+}

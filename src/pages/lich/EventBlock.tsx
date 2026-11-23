@@ -1,0 +1,161 @@
+import { hexA } from '../../lib/color';
+import type { Laid } from '../../lib/calendar';
+import { fmtClock, fmtDuration } from '../../lib/time';
+import type { Label } from '../../store/types';
+
+export interface EventBlockProps {
+  e: Laid;
+  hh: number;
+  big: boolean;
+  label: Label;
+  past: boolean;
+  live: boolean;
+  clash: boolean;
+  dragging: boolean;
+  preview: boolean;
+  selected: boolean;
+  onFocus: (e: Laid) => void;
+  onToggleDone: (e: Laid) => void;
+}
+
+const GRID_START = 360;
+
+/** Một khối việc trên lịch. */
+export function EventBlock({ e, hh, big, label, past, live, clash, dragging, preview, selected, onFocus, onToggleDone }: EventBlockProps) {
+  const sh = big ? e.duration < 60 : e.duration <= 30;
+  const ov = e.lanes > 1;
+  const c = label.color;
+  const top = ((e.start - GRID_START) / 60) * hh;
+  const h = Math.max(30, (e.duration / 60) * hh - 2);
+  const gap = ov ? 3 : 0;
+  const tight = !sh && (e.duration / 60) * hh - 2 < 52;
+  const t1 = fmtClock(e.start);
+  const t2 = fmtClock(e.start + e.duration);
+
+  const cls = ['ev', past && 'done', live && 'live', sh && 'sh', ov && 'ov', clash && 'cf', tight && 'tight', dragging && 'drag', preview && 'prev', selected && 'sel']
+    .filter(Boolean)
+    .join(' ');
+
+  const style = {
+    top,
+    ['--h' as string]: `${h}px`,
+    height: 'var(--h)',
+    left: `calc(${e.lane} * 100% / ${e.lanes} + 3px)`,
+    width: `calc(100% / ${e.lanes} - ${6 + gap}px)`,
+    ['--c' as string]: c,
+    ['--cb' as string]: hexA(c, big ? 0.38 : 0.34),
+    ['--cb2' as string]: hexA(c, big ? 0.22 : 0.2),
+  } as React.CSSProperties;
+
+  const quick = big && !ov && (
+    <>
+      <button
+        type="button"
+        className="dqa"
+        title="Mở phiên tập trung"
+        onClick={(ev) => {
+          ev.stopPropagation();
+          onFocus(e);
+        }}
+      >
+        <svg viewBox="0 0 10 10">
+          <path d="M2 1l7 4-7 4z" />
+        </svg>
+        Tập trung
+      </button>
+      <button
+        type="button"
+        className="dqa ic chk"
+        title={e.done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã xong'}
+        aria-label={e.done ? 'Đánh dấu chưa xong' : 'Đánh dấu đã xong'}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          onToggleDone(e);
+        }}
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M5 12l5 5 9-10" />
+        </svg>
+      </button>
+    </>
+  );
+  const liveBadge = live ? <span className="liveb">Đang diễn ra</span> : null;
+
+  let body: React.ReactNode;
+  if (sh && big) {
+    body = (
+      <>
+        <div className="et">
+          <b className="ts">
+            {t1} – {t2}
+          </b>
+          <span className="tnm">{e.title}</span>
+          <span className="cat">
+            <i />
+            {label.name}
+          </span>
+          {liveBadge}
+        </div>
+        <div className="dacts">
+          {quick}
+          <span className="dur">{fmtDuration(e.duration)}</span>
+        </div>
+      </>
+    );
+  } else if (sh) {
+    body = (
+      <div className="et">
+        <b className="ts">{t1}</b>
+        {e.title}
+      </div>
+    );
+  } else if (big) {
+    body = (
+      <>
+        <div className="et">
+          <span className="tnm">{e.title}</span>
+          {liveBadge}
+        </div>
+        <div className="tm">
+          <b>{t1}</b>
+          {!ov && (
+            <>
+              <span className="t2">
+                <i>–</i>
+                {t2}
+              </span>
+              <span className="du">{fmtDuration(e.duration)}</span>
+              <span className="pj">
+                <i className="pd" style={{ background: c }} />
+                {label.name}
+              </span>
+            </>
+          )}
+        </div>
+        <div className="dacts">{quick}</div>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <div className="et">{e.title}</div>
+        <div className="tm">
+          <b>{t1}</b>
+          {!ov && (
+            <span className="t2">
+              <i>–</i>
+              {t2}
+            </span>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className={cls} data-id={e.id} style={style} title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}`}>
+      {body}
+      <i className="rz" />
+    </div>
+  );
+}

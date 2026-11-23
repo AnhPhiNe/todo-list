@@ -88,3 +88,8 @@ export function nowMinutes(): number {
   const n = new Date();
   return n.getHours() * 60 + n.getMinutes();
 }
+
+/** Làm tròn lên bội số của `step` phút. */
+export function ceilTo(min: number, step: number): number {
+  return Math.ceil(min / step) * step;
+}

@@ -64,6 +64,26 @@ export function seedData(today: IsoDate): AppData {
   sched(23, 'Thuyết trình môn Marketing', 'hoc', 840, 90, false, addDays(today, 4));
   sched(24, 'Ăn tối với Mai', 'canhan', 1110, 90, false, addDays(today, 4));
 
+  // lịch sử 20 ngày qua để Lịch tháng và Thống kê có dữ liệu thật
+  const PAST: Array<[string, string]> = [
+    ['Họp nhóm đồ án', 'hoc'],
+    ['Đọc tài liệu', 'hoc'],
+    ['Viết báo cáo tuần', 'viec'],
+    ['Tập gym', 'sk'],
+    ['Gọi điện cho khách', 'viec'],
+    ['Dọn nhà', 'canhan'],
+    ['Ôn bài', 'hoc'],
+  ];
+  for (let k = 1; k <= 20; k++) {
+    const n = 2 + Math.floor(rnd(k * 7) * 3);
+    for (let j = 0; j < n; j++) {
+      const [title, labelId] = PAST[Math.floor(rnd(k * 13 + j * 5) * PAST.length)];
+      const day = addDays(today, -k);
+      const doneChance = k <= 11 ? 0.8 : 0.45;
+      tasks.push(t(100 + k * 10 + j, title, labelId, 60, { status: rnd(k * 31 + j) < doneChance ? 'done' : 'scheduled', date: day, start: 540 + j * 120, age: k }));
+    }
+  }
+
   const habit = (id: string, name: string, labelId: string, perWeek: number, at: string, k0: number): Habit => {
     const log: Record<string, true> = {};
     for (let k = 1; k <= 84; k++) {

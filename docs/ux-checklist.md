@@ -49,3 +49,7 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Từng việc:** vuốt thẻ hoặc dùng phím mũi tên (→ Hôm nay, ← Để sau, ↑ Lên lịch vào giờ gợi ý, ↓ Bỏ). Mỗi thẻ có một câu gợi ý tính từ khoảng trống thật; xong hết có tóm tắt đã xếp đi đâu.
 - **Bảng:** kéo thả giữa Hộp việc, Hôm nay, Tuần này, Để sau và chèn đúng vị trí; cột Hôm nay hiện tải công việc so với thời gian còn lại trong ngày.
 - **Quản lý nhãn:** đổi tên, đổi màu bằng một lần bấm, xóa nhãn (việc chuyển về Cá nhân, hoàn tác khôi phục đủ). Nhãn gốc không xóa được.
+- **Lịch, tạo việc không bao giờ nhầm:** bấm một lần chỉ chọn, không tạo gì (đã thử bằng chuột thật). Bấm đúp bất kỳ chỗ trống nào (kể cả ô "Trống") hoặc kéo một khoảng để mở ô nhập tên ngay tại chỗ; `Enter` lưu, `Esc` hủy và không để lại khối thừa. Phím `N` tạo việc ở giờ trống kế tiếp.
+- **Lịch, kéo thả một bước hoàn tác:** dời, đổi thời lượng, kéo việc từ khay vào lịch đều là một lần `Ctrl+Z`. Khi trùng giờ, thông báo nói rõ trùng với việc nào, và trong chi tiết có nút "Dời sang giờ trống".
+- **Lịch, các khối trùng giờ xếp cạnh nhau** thay vì chồng lên nhau; `Delete` xóa việc đang chọn (có Hoàn tác).
+- **Lịch tháng dùng dữ liệu thật:** hoa nở theo tỉ lệ việc đã đánh dấu xong, ngày chưa có việc là đất trống, không còn số ngẫu nhiên.
