@@ -74,7 +74,11 @@ export function summarize(focus: FocusSession[], today: IsoDate, range: Range): 
 export function tasksDone(tasks: Task[], today: IsoDate, range: Range): number {
   const days = windowDays(range);
   const from = addDays(today, -(days - 1));
-  return tasks.filter((t) => t.status === 'done' && t.date !== undefined && t.date >= from && t.date <= today).length;
+  // ngày xong ưu tiên; việc xong từ trước khi có ngày xong thì theo ngày đã xếp
+  return tasks.filter((t) => {
+    const d = t.doneAt ?? t.date;
+    return t.status === 'done' && d !== undefined && d >= from && d <= today;
+  }).length;
 }
 
 /** Tỉ lệ hoàn thành thói quen 0..100, so với số buổi mong đợi theo `perWeek`. */

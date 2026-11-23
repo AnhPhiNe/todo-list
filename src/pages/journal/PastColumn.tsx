@@ -63,8 +63,14 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
             const cls = ['c', c.isToday ? 't' : '', c.state === 'future' ? 'f' : c.state === 'empty' ? 'e' : 'm', c.date === sel && c.state === 'mood' ? 'sel' : '', filter !== null && c.state === 'mood' && c.mood !== filter ? 'dim' : '']
               .filter(Boolean)
               .join(' ');
+            if (c.state === 'empty') {
+              // ngày đã qua chưa viết: bấm để viết bù
+              return (
+                <button key={c.date} type="button" className={cls} title={`${dayLabel(c.date)} · chưa viết. Bấm để viết bù`} aria-label={`${dayLabel(c.date)}, chưa viết. Viết bù`} onClick={() => onPick(c.date)} />
+              );
+            }
             if (c.state !== 'mood') {
-              return <i key={c.date} className={cls} title={c.state === 'empty' ? `${dayLabel(c.date)} · chưa viết` : dayLabel(c.date)} />;
+              return <i key={c.date} className={cls} title={dayLabel(c.date)} />;
             }
             const md = moodDef(c.mood ?? 2);
             return (

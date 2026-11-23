@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { dayLabel, draftDiffers, draftIsEmpty, streak } from '../lib/journal';
-import type { IsoDate } from '../lib/time';
+import { addDays, type IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { deleteEntry, resetDraftsFromStorage, useDrafts } from '../store/journal';
 import { useStore } from '../store/store';
@@ -14,7 +14,9 @@ import './nhat-ky.css';
 /** Trang Nhật ký: khép lại ngày bằng một cảm xúc và vài dòng, xem lại và sửa các ngày đã viết. */
 export function JournalPage() {
   const entries = useStore((s) => s.data.journal);
-  const { today: td, now } = useClock();
+  const { today: clockToday, now } = useClock();
+  // trước 4 giờ sáng vẫn là ngày hôm qua (đang khuya, chưa đi ngủ), để chữ đang gõ không bị đổi sang trang mới
+  const td = now < 240 ? addDays(clockToday, -1) : clockToday;
   const drafts = useDrafts();
 
   /** ngày đang xem hoặc sửa; null là trang hôm nay */
@@ -44,10 +46,25 @@ export function JournalPage() {
 
   const pick = (date: IsoDate) => {
     setSel(date === td ? null : date);
-    setEditing(false);
+    // ngày đã qua chưa có trang nào: mở thẳng khung viết bù
+    setEditing(date !== td && !entries.some((e) => e.date === date));
   };
 
   const todayEntry = entries.find((e) => e.date === td);
+
+  // Esc rời khỏi trang ngày cũ đang viết hoặc sửa, nếu chưa có gì dở dang
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      if (!selDate) return;
+      const d = drafts[selDate];
+      if (d && draftDiffers(d, selEntry, selDate)) return;
+      setSel(null);
+      setEditing(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
 
   return (
     <div className="pg-journal" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>

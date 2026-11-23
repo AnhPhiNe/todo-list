@@ -153,3 +153,16 @@
 /* lỗi trong cửa sổ thêm/sửa */
 .pg-habits .perr{margin-top:10px;font-size:12.5px;font-weight:600;color:#FFB4A4}
 .pg-habits .pop input[aria-invalid="true"]{border-color:#FFB4A4}
+
+/* màn hình vừa và hẹp: cụm lọc xuống dòng, cột phải gọn lại, rồi xếp chồng */
+.pg-habits .wtop-l{flex-wrap:wrap}
+@media (max-width:1280px){
+  .pg-habits .body{grid-template-columns:minmax(0,1fr) 272px;gap:18px;padding:0 18px 16px}
+  .pg-habits .gh,.pg-habits .hr{grid-template-columns:36px minmax(130px,1fr) 150px 64px;gap:8px}
+  .pg-habits .dt{padding-left:16px}
+}
+@media (max-width:1100px){
+  .pg-habits .body{grid-template-columns:minmax(0,1fr);overflow:auto;align-content:start;grid-auto-rows:min-content}
+  .pg-habits .left{overflow:visible;padding-right:0}
+  .pg-habits .dt{border-left:0;border-top:1px solid var(--line);padding:16px 6px 0;overflow:visible}
+}

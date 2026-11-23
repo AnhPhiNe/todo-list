@@ -138,3 +138,36 @@ describe('khối nhắc trên Lịch', () => {
     expect(t.start).toBeGreaterThanOrEqual(1110);
   });
 });
+
+describe('khối nhắc gắn với thói quen', () => {
+  it('đổi tên thì khối chưa làm đổi theo, đặt lại không ra hai khối', () => {
+    const h = data().habits[0];
+    addReminderBlock(h.id, 3, TODAY);
+    updateHabit(h.id, { name: 'Tên mới', labelId: h.labelId, perWeek: h.perWeek, at: h.at ?? '' });
+    const blocks = data().tasks.filter((t) => t.habitId === h.id);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].title).toBe('Tên mới');
+    addReminderBlock(h.id, 3, TODAY);
+    expect(data().tasks.filter((t) => t.habitId === h.id)).toHaveLength(1);
+  });
+
+  it('xóa thói quen dọn khối chưa làm, hoàn tác trả lại đủ', () => {
+    const h = data().habits[0];
+    addReminderBlock(h.id, 3, TODAY);
+    removeHabit(h.id);
+    expect(data().tasks.some((t) => t.habitId === h.id)).toBe(false);
+    useStore.getState().undo();
+    expect(data().tasks.some((t) => t.habitId === h.id)).toBe(true);
+    expect(data().habits.some((x) => x.id === h.id)).toBe(true);
+  });
+});
+
+describe('ngày xong của việc', () => {
+  it('đánh xong thì ghi ngày xong, bỏ xong thì xóa', () => {
+    const t = data().tasks.find((x) => x.status === 'inbox')!;
+    useStore.getState().patchTask(t.id, { status: 'done' }, 'x');
+    expect(data().tasks.find((x) => x.id === t.id)!.doneAt).toBe(TODAY);
+    useStore.getState().updateTask(t.id, { status: 'inbox' });
+    expect(data().tasks.find((x) => x.id === t.id)!.doneAt).toBeUndefined();
+  });
+});

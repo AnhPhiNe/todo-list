@@ -29,6 +29,10 @@ export const taskSchema = z.object({
   dueTime: z.number().int().min(0).max(1439).optional(),
   urgent: z.boolean().optional(),
   createdAt: isoDate,
+  /** ngày việc được đánh dấu xong (đặt tự động) */
+  doneAt: isoDate.optional(),
+  /** khối nhắc này đến từ thói quen nào */
+  habitId: z.string().optional(),
 });
 export type Task = z.infer<typeof taskSchema>;
 

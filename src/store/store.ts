@@ -55,6 +55,26 @@ interface State {
 
 let toastSeq = 0;
 
+/** Việc vừa chuyển sang xong thì ghi ngày xong; bỏ xong thì xóa ngày đó. Để thống kê đếm đúng ngày làm xong. */
+function stampDone(before: AppData, after: AppData): AppData {
+  if (before.tasks === after.tasks) return after;
+  const was = new Map(before.tasks.map((t) => [t.id, t]));
+  let changed = false;
+  const tasks = after.tasks.map((t) => {
+    if (t.status === 'done' && !t.doneAt && was.get(t.id)?.status !== 'done') {
+      changed = true;
+      return { ...t, doneAt: today() };
+    }
+    if (t.status !== 'done' && t.doneAt) {
+      changed = true;
+      const { doneAt: _drop, ...rest } = t;
+      return rest;
+    }
+    return t;
+  });
+  return changed ? { ...after, tasks } : after;
+}
+
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
@@ -64,7 +84,7 @@ export const useStore = create<State>()(
 
       change: (message, mutate) => {
         const before = get().data;
-        const after = mutate(before);
+        const after = stampDone(before, mutate(before));
         const id = ++toastSeq;
         set((s) => ({
           data: after,
@@ -129,7 +149,7 @@ export const useStore = create<State>()(
         return id;
       },
       updateTask: (id, patch) =>
-        set((s) => ({ data: { ...s.data, tasks: s.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) } })),
+        set((s) => ({ data: stampDone(s.data, { ...s.data, tasks: s.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }) })),
       patchTask: (id, patch, message) => {
         get().change(message, (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
       },
@@ -221,6 +241,17 @@ export const useStore = create<State>()(
     },
   ),
 );
+
+/**
+ * Hai tab cùng mở: tab này ghi thì tab kia nạp lại, để lần ghi kế tiếp ở tab kia không đè mất thay đổi vừa rồi.
+ * Lịch sử hoàn tác của tab nạp lại bị bỏ vì nó thuộc về dữ liệu cũ.
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    void Promise.resolve(useStore.persist.rehydrate()).then(() => useStore.setState({ history: [] }));
+  });
+}
 
 /** Cho bản chụp ảnh và kiểm thử: ?reset=1 đặt lại dữ liệu mẫu. */
 export function applyResetParam(search: string = location.search) {

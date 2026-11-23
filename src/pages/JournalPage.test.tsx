@@ -65,7 +65,15 @@ describe('trang Nhật ký', () => {
     expect(screen.getByText(/22 tháng 11/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hơi chán' }));
     fireEvent.change(screen.getByLabelText(/Điều nhỏ nào hôm nay/), { target: { value: 'dở dang' } });
+    // sau nửa đêm nhưng trước 4 giờ sáng vẫn còn là trang hôm qua: đang gõ không bị đổi trang
     pin('2026-11-23', 5);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.getByText(/22 tháng 11/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Điều nhỏ nào hôm nay/)).toHaveValue('dở dang');
+    // qua 4 giờ sáng thì sang ngày mới
+    pin('2026-11-23', 250);
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });

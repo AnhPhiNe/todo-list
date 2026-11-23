@@ -85,3 +85,8 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Thói quen, an toàn khi bấm:** Ctrl+Z hoàn tác đúng lần tick vừa làm kể cả tick ở Hôm nay; phím N không mở form đè lên form đang sửa; xóa xong không còn con trỏ ở nút Xóa; câu "bắt đầu chuỗi mới" khi chuỗi đã đứt.
 - **Thống kê, công bằng với thói quen mới:** tỉ lệ thói quen chỉ tính từ ngày làm đầu tiên, khớp trang Thói quen; trạng thái trống nói rõ "không có trong 7 ngày qua" thay vì "chưa từng có".
 - **Nhật ký, không mất chữ khi hoàn tác:** giữ nháp cả với ngày đã qua; một nháp hỏng không làm mất các nháp khác.
+- **Thói quen, khối nhắc gắn với thói quen:** đổi tên hoặc nhãn thì khối nhắc chưa làm trên Lịch đổi theo; xóa thói quen thì dọn luôn các khối chưa làm (một lần Hoàn tác trả đủ); đặt khối không còn trùng sau khi đổi tên.
+- **Thống kê, việc xong tính đúng ngày làm xong:** mỗi việc ghi ngày xong tự động, nên việc xong từ Hộp việc hay từ Mục tiêu cũng được đếm.
+- **Hai tab cùng mở:** tab kia tự nạp lại khi dữ liệu đổi, nháp Nhật ký đồng bộ, không còn ghi đè mất phiên hay việc vừa lưu.
+- **Nhật ký, đêm khuya:** trước 4 giờ sáng vẫn là ngày hôm qua nên đang gõ qua nửa đêm không bị đổi trang; ngày đã lỡ bấm vào ô trống để viết bù; Esc thoát trang ngày cũ khi chưa có gì dở dang.
+- **Thói quen, màn hình vừa:** từ 1280px trở xuống cột chi tiết gọn lại, từ 1100px xếp chồng, thanh lọc xuống dòng không đè chữ.

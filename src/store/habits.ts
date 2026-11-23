@@ -38,7 +38,12 @@ export function updateHabit(id: string, form: HabitForm): HabitResult {
   const next: Habit = { ...cur, name: c.value.name, labelId: labelOr(form.labelId), perWeek: c.value.perWeek };
   if (c.value.at) next.at = c.value.at;
   else delete next.at;
-  st().change(`Đã lưu “${next.name}”`, (d) => ({ ...d, habits: d.habits.map((h) => (h.id === id ? next : h)) }));
+  st().change(`Đã lưu “${next.name}”`, (d) => ({
+    ...d,
+    habits: d.habits.map((h) => (h.id === id ? next : h)),
+    // khối nhắc chưa làm trên Lịch đi theo tên và nhãn mới
+    tasks: d.tasks.map((t) => (t.habitId === id && t.status !== 'done' ? { ...t, title: next.name, labelId: next.labelId } : t)),
+  }));
   return { ok: true, id };
 }
 
@@ -46,7 +51,12 @@ export function updateHabit(id: string, form: HabitForm): HabitResult {
 export function removeHabit(id: string): void {
   const h = st().data.habits.find((x) => x.id === id);
   if (!h) return;
-  st().change(`Đã xóa thói quen “${h.name}”`, (d) => ({ ...d, habits: d.habits.filter((x) => x.id !== id) }));
+  const blocks = st().data.tasks.filter((t) => t.habitId === id && t.status !== 'done').length;
+  st().change(`Đã xóa thói quen “${h.name}”${blocks ? ` và ${blocks} khối nhắc chưa làm trên Lịch` : ''}`, (d) => ({
+    ...d,
+    habits: d.habits.filter((x) => x.id !== id),
+    tasks: d.tasks.filter((t) => !(t.habitId === id && t.status !== 'done')),
+  }));
 }
 
 const whenLabel = (date: IsoDate, today: IsoDate): string => {
@@ -83,7 +93,7 @@ export function addReminderBlock(id: string, weekdayIdx: number, today: IsoDate)
   const date = nextWeekday(today, weekdayIdx);
   const where = `${WEEKDAY_LONG[weekdayIdx]} ${fmtDayMonth(date)}`;
   const tasks = st().data.tasks;
-  if (tasks.some((t) => t.title === h.name && t.date === date && t.status !== 'done' && t.start !== undefined)) {
+  if (tasks.some((t) => t.habitId === h.id && t.date === date && t.status !== 'done' && t.start !== undefined)) {
     st().say(`Đã có khối “${h.name}” vào ${where} trên Lịch`);
     return;
   }
@@ -95,6 +105,6 @@ export function addReminderBlock(id: string, weekdayIdx: number, today: IsoDate)
     st().say(`${where} đã kín lịch, chưa đặt được khối “${h.name}”`);
     return;
   }
-  const task: Task = { id: makeId('t'), title: h.name, labelId: h.labelId, duration, status: 'scheduled', date, start, createdAt: today };
+  const task: Task = { id: makeId('t'), title: h.name, labelId: h.labelId, duration, status: 'scheduled', date, start, createdAt: today, habitId: h.id };
   st().change(`Đã đặt khối “${h.name}” vào ${where} trên Lịch`, (d) => ({ ...d, tasks: [task, ...d.tasks] }));
 }

@@ -38,6 +38,8 @@ describe('thống kê', () => {
     const tasks = [t('a', '2026-11-22', 'done'), t('b', '2026-11-21', 'done'), t('c', '2026-11-21', 'scheduled'), t('d', '2026-11-01', 'done')];
     expect(tasksDone(tasks, today, 7)).toBe(2);
     expect(tasksDone(tasks, today, 30)).toBe(3);
+    // việc không có ngày xếp nhưng có ngày xong thì vẫn được đếm
+    expect(tasksDone([{ ...t('e', '2026-11-21', 'done'), date: undefined, doneAt: '2026-11-20' }], today, 7)).toBe(1);
   });
 
   it('tỉ lệ thói quen theo số buổi mong đợi và không vượt 100', () => {
