@@ -36,8 +36,7 @@ class Progress:
         self.t0 = time.perf_counter()
         RESULTS.mkdir(exist_ok=True)
         self.file = RESULTS / "progress.txt"
-        self.file.write_text(f"{name}: bắt đầu {total} ca
-", encoding="utf-8")
+        self.file.write_text(f"{name}: bắt đầu {total} ca\n", encoding="utf-8")
 
     def tick(self, run) -> None:  # type: ignore[no-untyped-def]
         self.done += 1
@@ -52,7 +51,8 @@ class Progress:
             f" · qua {self.passed}/{self.done} · còn ~{eta:.0f}s"
         )
         print(line, flush=True)
-        self.file.write_text(line + "\n", encoding="utf-8")
+        with self.file.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
 
 
 async def main() -> None:
