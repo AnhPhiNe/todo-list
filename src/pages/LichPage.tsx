@@ -537,6 +537,14 @@ export function LichPage() {
       </div>
 
       <div className="body">
+        {!data.tasks.some((t) => t.status === 'scheduled' && t.start !== undefined) && view !== 'm' && (
+          <div
+            role="note"
+            style={{ position: 'absolute', left: '50%', bottom: 22, transform: 'translateX(-50%)', zIndex: 5, padding: '9px 16px', borderRadius: 99, background: 'rgba(16,25,46,.88)', border: '1px solid var(--line2)', color: 'var(--tx2)', fontSize: 13.5, pointerEvents: 'none', whiteSpace: 'nowrap' }}
+          >
+            Bấm đúp vào một ô giờ để tạo việc đầu tiên
+          </div>
+        )}
         {/* 7 NGÀY */}
         {view === 'w' && (
           <section className="view w" aria-label="7 ngày">

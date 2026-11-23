@@ -90,3 +90,6 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Hai tab cùng mở:** tab kia tự nạp lại khi dữ liệu đổi, nháp Nhật ký đồng bộ, không còn ghi đè mất phiên hay việc vừa lưu.
 - **Nhật ký, đêm khuya:** trước 4 giờ sáng vẫn là ngày hôm qua nên đang gõ qua nửa đêm không bị đổi trang; ngày đã lỡ bấm vào ô trống để viết bù; Esc thoát trang ngày cũ khi chưa có gì dở dang.
 - **Thói quen, màn hình vừa:** từ 1280px trở xuống cột chi tiết gọn lại, từ 1100px xếp chồng, thanh lọc xuống dòng không đè chữ.
+- **Cài đặt, đủ dùng thật:** chọn mục tiêu tập trung mỗi ngày; tải bản sao lưu về máy và nhập lại từ tệp (kiểm tra đúng định dạng, Hoàn tác được); "Xóa dữ liệu mẫu" để bắt đầu từ trang trắng.
+- **Trợ lý Nhịp, nói thật:** trang nói rõ đang chuẩn bị, cho ví dụ và nút mở Hỏi Nhịp (Ctrl K); bỏ huy hiệu số trên thanh bên vì chưa có tính năng thật.
+- **Lịch trống có gợi ý:** "Bấm đúp vào một ô giờ để tạo việc đầu tiên"; thói quen trong tuần chỉ có một điểm dừng Tab, mũi tên trái phải đi giữa các ngày.

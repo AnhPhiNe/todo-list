@@ -64,7 +64,21 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
           )}
         </div>
       </div>
-      <div className="wk7" role="group" aria-label={`Tuần này, ${h.name}`}>
+      <div
+        className="wk7"
+        role="group"
+        aria-label={`Tuần này, ${h.name}`}
+        onKeyDown={(e) => {
+          // một điểm dừng Tab cho cả tuần, mũi tên trái phải đi giữa các ngày
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          const btns = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
+          const i = btns.indexOf(document.activeElement as HTMLButtonElement);
+          if (i < 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          btns[Math.max(0, Math.min(btns.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))]?.focus();
+        }}
+      >
         {cells.map((c, i) => {
           const title = `${WL[i]} ${dm(c.date)}: ${STATE_TEXT[c.state]}`;
           if (c.state === 'future') return <b key={c.date} className="f" title={title} />;
@@ -76,6 +90,7 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
               title={title}
               aria-label={`${h.name}, ${title}`}
               aria-pressed={c.state === 'done'}
+              tabIndex={c.isToday ? 0 : -1}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggle(h.id, c.date);

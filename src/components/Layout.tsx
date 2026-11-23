@@ -40,11 +40,14 @@ export function Layout() {
       }
     };
     const onHelp = () => setHelp(true);
+    const onAsk = () => setPalette(true);
     document.addEventListener('keydown', onKey);
     window.addEventListener('nhip:help', onHelp);
+    window.addEventListener('nhip:ask', onAsk);
     return () => {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('nhip:help', onHelp);
+      window.removeEventListener('nhip:ask', onAsk);
     };
   }, []);
 

@@ -8,7 +8,7 @@ import { LichPage } from './pages/LichPage';
 import { JournalPage } from './pages/JournalPage';
 import { StatsPage } from './pages/StatsPage';
 import { TodayPage } from './pages/TodayPage';
-import { Placeholder } from './pages/Placeholder';
+import { AssistantPage } from './pages/AssistantPage';
 
 export function App() {
   return (
@@ -23,7 +23,7 @@ export function App() {
         <Route path="/tap-trung" element={<FocusPage />} />
         <Route path="/thong-ke" element={<StatsPage />} />
         <Route path="/nhat-ky" element={<JournalPage />} />
-        <Route path="/tro-ly" element={<Placeholder title="Trợ lý Nhịp" mockup="19-tro-ly.html" />} />
+        <Route path="/tro-ly" element={<AssistantPage />} />
         <Route path="*" element={<Navigate to="/hom-nay" replace />} />
       </Route>
     </Routes>

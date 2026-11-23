@@ -10,14 +10,12 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
   const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
   const goals = data.goals.filter((g) => !g.done).length;
   const hDone = data.habits.filter((h) => h.log[td]).length;
-  const suggestions = (inbox ? 1 : 0) + (hDone < data.habits.length ? 1 : 0);
 
   const extra = (key: string) => {
     if (key === 'inbox' && inbox) return <em>{inbox}</em>;
     if (key === 'goal' && goals) return <span className="ct">{goals}</span>;
     if (key === 'habit' && data.habits.length)
       return <span className="ct">{hDone === data.habits.length ? '✓' : `${hDone}/${data.habits.length}`}</span>;
-    if (key === 'ai' && suggestions) return <em className="ai">{suggestions}</em>;
     return null;
   };
 
