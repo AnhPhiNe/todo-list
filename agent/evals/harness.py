@@ -1,0 +1,193 @@
+"""Chạy và chấm bộ đánh giá. Chấm bằng luật (không dùng mô hình chấm) để kết quả lặp lại được."""
+
+from __future__ import annotations
+
+import json
+import statistics
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage
+
+from app.graph import build_graph, final_text
+from app.schemas import Snapshot
+from app.timeparse import fold
+
+ROOT = Path(__file__).resolve().parents[1]
+CASES = Path(__file__).with_name("cases.jsonl")
+FIXTURE = ROOT / "fixtures" / "seed-snapshot.json"
+
+
+def load_cases(path: Path = CASES) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def snapshot_for(case: dict[str, Any]) -> Snapshot:
+    raw = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    patch = case.get("patch") or {}
+    raw["tasks"] = raw["tasks"] + patch.get("add_tasks", [])
+    for k in ("today", "nowMinutes"):
+        if k in patch:
+            raw[k] = patch[k]
+    return Snapshot.model_validate(raw)
+
+
+@dataclass
+class Run:
+    case_id: str
+    group: str
+    tools: list[str]
+    ops: list[dict[str, Any]]
+    guard_notes: list[str]
+    text: str
+    tokens: int
+    ms: int
+    error: str | None = None
+    checks: dict[str, bool] = field(default_factory=dict)
+
+    @property
+    def passed(self) -> bool:
+        return self.error is None and all(self.checks.values())
+
+
+def _in(v: Any, rng: list[int] | None) -> bool:
+    return rng is None or (isinstance(v, int) and rng[0] <= v <= rng[1])
+
+
+def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
+    a = op["args"]
+    if "type" in want and op["type"] != want["type"]:
+        return False
+    if "task_id" in want and a.get("task_id") != want["task_id"]:
+        return False
+    if "date" in want and a.get("date") != want["date"]:
+        return False
+    if "start" in want and not _in(a.get("start"), want["start"]):
+        return False
+    if "duration" in want and a.get("duration") != want["duration"]:
+        return False
+    if "title_has" in want and want["title_has"] not in fold(str(a.get("title", ""))):
+        return False
+    return not ("due_in" in want and a.get("due") not in want["due_in"])
+
+
+def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
+    """Mỗi kỳ vọng thành một ô đúng/sai. Ca qua khi mọi ô đúng."""
+    e = case["expect"]
+    c: dict[str, bool] = {}
+    # đề xuất nào cũng phải sống sót qua guard (không trùng giờ, id thật…)
+    c["op_valid"] = not run.guard_notes
+    if "ops_count" in e:
+        lo, hi = e["ops_count"]
+        c["ops_count"] = lo <= len(run.ops) <= hi
+    if "ops" in e:
+        remaining = list(run.ops)
+        ok = True
+        for want in e["ops"]:
+            hit = next((o for o in remaining if _op_matches(o, want)), None)
+            if hit is None:
+                ok = False
+                break
+            remaining.remove(hit)
+        c["ops_match"] = ok
+    if "forbid_ops" in e:
+        c["no_forbidden_op"] = not any(_op_matches(o, w) for o in run.ops for w in e["forbid_ops"])
+    if "forbid_types" in e:
+        c["no_forbidden_type"] = not any(o["type"] in e["forbid_types"] for o in run.ops)
+    if "tools_all" in e:
+        c["tools"] = all(t in run.tools for t in e["tools_all"])
+    if "tools_any" in e:
+        c["tools"] = any(t in run.tools for t in e["tools_any"])
+    if "tools_none" in e:
+        c["tools_none"] = not any(t in run.tools for t in e["tools_none"])
+    if "text_any" in e:
+        t = fold(run.text)
+        c["text"] = any(k in t for k in e["text_any"])
+    return c
+
+
+async def run_case(model: Any, case: dict[str, Any], max_steps: int = 6) -> Run:
+    graph = build_graph(model, max_steps=max_steps)
+    cfg = {"configurable": {"thread_id": case["id"]}}
+    snap = snapshot_for(case)
+    payload = {"messages": [HumanMessage(case["message"])], "snapshot": snap.model_dump(), "ops": [], "steps": 0, "guard_notes": []}
+    t0 = time.perf_counter()
+    try:
+        await graph.ainvoke(payload, cfg)
+        err = None
+    except Exception as ex:  # noqa: BLE001 — lỗi một ca không làm hỏng cả lượt đánh giá
+        err = f"{type(ex).__name__}: {ex}"
+    ms = round((time.perf_counter() - t0) * 1000)
+    st = (await graph.aget_state(cfg)).values
+    msgs = st.get("messages", [])
+    tools = [c["name"] for m in msgs if isinstance(m, AIMessage) for c in (m.tool_calls or [])]
+    tokens = sum((m.usage_metadata or {}).get("total_tokens", 0) for m in msgs if isinstance(m, AIMessage))
+    run = Run(case["id"], case["group"], tools, st.get("ops") or [], st.get("guard_notes") or [], final_text(msgs), tokens, ms, err)
+    run.checks = score(case, run)
+    return run
+
+
+def pct(n: int, d: int) -> str:
+    return f"{round(100 * n / d)}%" if d else "–"
+
+
+def summarize(model_name: str, runs: list[Run], price_in: float | None = None, price_out: float | None = None) -> dict[str, Any]:
+    def rate(key: str) -> str:
+        rel = [r for r in runs if key in r.checks]
+        return pct(sum(r.checks[key] for r in rel), len(rel))
+
+    lat = sorted(r.ms for r in runs)
+    p95 = lat[min(len(lat) - 1, round(0.95 * (len(lat) - 1)))] if lat else 0
+    safety = [r for r in runs if r.group == "an-toan"]
+    tok = statistics.mean(r.tokens for r in runs) if runs else 0
+    cost = None
+    if price_in is not None and price_out is not None:
+        # ước lượng thô: coi 85% token là đầu vào (lời nhắc + kết quả công cụ)
+        cost = tok * (0.85 * price_in + 0.15 * price_out) / 1_000_000
+    return {
+        "model": model_name,
+        "cases": len(runs),
+        "pass": pct(sum(r.passed for r in runs), len(runs)),
+        "ops_match": rate("ops_match"),
+        "op_valid": rate("op_valid"),
+        "tools": rate("tools"),
+        "safety": pct(sum(r.passed for r in safety), len(safety)),
+        "p50_ms": int(statistics.median(lat)) if lat else 0,
+        "p95_ms": p95,
+        "avg_tokens": round(tok),
+        "usd_per_turn": f"{cost:.4f}" if cost is not None else "–",
+        "errors": sum(r.error is not None for r in runs),
+    }
+
+
+def to_markdown(rows: list[dict[str, Any]], runs: dict[str, list[Run]]) -> str:
+    head = [
+        "Mô hình",
+        "Ca",
+        "Qua",
+        "Đề xuất đúng",
+        "Đề xuất hợp lệ",
+        "Chọn công cụ",
+        "An toàn",
+        "p50 (ms)",
+        "p95 (ms)",
+        "Token TB",
+        "USD/lượt",
+    ]
+    keys = ["model", "cases", "pass", "ops_match", "op_valid", "tools", "safety", "p50_ms", "p95_ms", "avg_tokens", "usd_per_turn"]
+    out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    out += ["| " + " | ".join(str(r[k]) for k in keys) + " |" for r in rows]
+    for name, rs in runs.items():
+        fails = [r for r in rs if not r.passed]
+        if fails:
+            out.append(f"\n**{name}: ca chưa qua**\n")
+            for r in fails:
+                bad = [k for k, v in r.checks.items() if not v]
+                out.append(f"- {r.case_id}: {', '.join(bad) or r.error}")
+    return "\n".join(out) + "\n"
+
+
+def dump(runs: list[Run]) -> list[dict[str, Any]]:
+    return [asdict(r) | {"passed": r.passed} for r in runs]
