@@ -1,0 +1,97 @@
+import { addDays, type IsoDate } from '../lib/time';
+import type { AppData, Habit, Label, Task } from './types';
+
+export const CORE_LABELS: Label[] = [
+  { id: 'hoc', name: 'Học tập', color: '#7CE3B0', core: true },
+  { id: 'viec', name: 'Công việc', color: '#FFB45C', core: true },
+  { id: 'sk', name: 'Thể thao', color: '#9EC2FF', core: true },
+  { id: 'canhan', name: 'Cá nhân', color: '#FF9AC6', core: true },
+];
+
+/** số giả ngẫu nhiên cố định để dữ liệu mẫu giống nhau mỗi lần */
+function rnd(n: number): number {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export function makeId(prefix = 'i'): string {
+  return `${prefix}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
+
+/** Dữ liệu mẫu dựng quanh một ngày "hôm nay" cho trước. */
+export function seedData(today: IsoDate): AppData {
+  const t = (
+    id: number,
+    title: string,
+    labelId: string,
+    duration: number,
+    extra: Partial<Task> & { age?: number } = {},
+  ): Task => {
+    const { age = 0, ...rest } = extra;
+    return {
+      id: `t${id}`,
+      title,
+      labelId,
+      duration,
+      status: 'inbox',
+      createdAt: addDays(today, -age),
+      ...rest,
+    };
+  };
+
+  const tasks: Task[] = [
+    t(1, 'Sửa lỗi đăng nhập trên app', 'viec', 60, { due: today, urgent: true }),
+    t(2, 'Gửi email cho thầy hướng dẫn về đề cương', 'hoc', 15, { due: addDays(today, 2), urgent: true }),
+    t(3, 'Chuẩn bị slide thuyết trình nhóm', 'viec', 120, { due: addDays(today, 4), age: 1 }),
+    t(4, 'Ôn chương 4 Giải tích', 'hoc', 60, { age: 2 }),
+    t(5, 'Mua quà sinh nhật Mai', 'canhan', 30, { due: addDays(today, 6), age: 3 }),
+    t(6, 'Đặt lịch khám răng', 'canhan', 10, { age: 5 }),
+    t(7, 'Đọc Atomic Habits chương 3', 'canhan', 40, { age: 12 }),
+    t(8, 'Gia hạn thẻ thư viện', 'hoc', 5, { age: 15 }),
+    t(25, 'Học guitar cơ bản', 'canhan', 30, { status: 'later' }),
+  ];
+
+  const sched = (id: number, title: string, labelId: string, start: number, duration: number, done = false, day = today) =>
+    tasks.push(
+      t(id, title, labelId, duration, { status: done ? 'done' : 'scheduled', date: day, start }),
+    );
+  sched(22, 'Yoga buổi sáng', 'sk', 480, 30, true);
+  sched(26, 'Học tiếng Anh', 'hoc', 570, 90, true);
+  sched(20, 'Gọi điện chốt tiến độ với nhóm thiết kế', 'viec', 840, 45);
+  sched(21, 'Rà soát biểu đồ báo cáo', 'viec', 915, 30);
+  sched(27, 'Đi chợ', 'canhan', 1020, 45);
+  sched(28, 'Tổng kết tuần', 'canhan', 1230, 30);
+  sched(23, 'Thuyết trình môn Marketing', 'hoc', 840, 90, false, addDays(today, 4));
+  sched(24, 'Ăn tối với Mai', 'canhan', 1110, 90, false, addDays(today, 4));
+
+  const habit = (id: string, name: string, labelId: string, perWeek: number, at: string, k0: number): Habit => {
+    const log: Record<string, true> = {};
+    for (let k = 1; k <= 84; k++) {
+      const p = (perWeek / 7) * (k <= 14 ? 0.86 : 0.8);
+      if (rnd(k0 * 97 + k * 3.1) < p) log[addDays(today, -k)] = true;
+    }
+    return { id, name, labelId, perWeek, at, log };
+  };
+  const habits: Habit[] = [
+    habit('h1', 'Thiền 10 phút', 'canhan', 7, '06:30', 1),
+    habit('h2', 'Thể dục', 'sk', 4, '17:30', 2),
+    habit('h3', 'Đọc sách 20 trang', 'hoc', 5, '21:30', 3),
+    habit('h4', 'Ngủ trước 23h', 'canhan', 6, '23:00', 4),
+  ];
+  habits[0].log[today] = true;
+  habits[1].log[today] = true;
+
+  return {
+    labels: CORE_LABELS,
+    tasks,
+    habits,
+    goals: [],
+    focus: [
+      { id: 'f1', date: today, start: 540, minutes: 25, title: 'Học tiếng Anh', labelId: 'hoc' },
+      { id: 'f2', date: today, start: 600, minutes: 25, title: 'Học tiếng Anh', labelId: 'hoc' },
+      { id: 'f3', date: today, start: 850, minutes: 25, title: 'Gọi điện chốt tiến độ với nhóm thiết kế', labelId: 'viec' },
+    ],
+    journal: [],
+    settings: { glass: 'canbang', focusGoalMinutes: 120 },
+  };
+}
