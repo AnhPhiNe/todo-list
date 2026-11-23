@@ -1,0 +1,151 @@
+"""Đồ thị LangGraph của Trợ lý Nhịp.
+
+START → plan ⇄ tools (tối đa max_steps) → guard → approve (interrupt, chờ người dùng duyệt) → END
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Annotated, Any, Protocol, TypedDict
+
+from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+from langgraph.types import interrupt
+
+from .prompts import system_prompt
+from .schemas import Op, Snapshot
+from .tools import BY_NAME, Ctx, check_slot, openai_tool_schemas, run_tool
+
+MAX_OPS = 12
+OP_TYPES = {"schedule", "add_task", "move", "complete"}
+
+
+class ChatModel(Protocol):
+    def bind_tools(self, tools: list[dict[str, Any]]) -> Any: ...
+
+
+class State(TypedDict, total=False):
+    messages: Annotated[list[AnyMessage], add_messages]
+    snapshot: dict[str, Any]
+    ops: list[dict[str, Any]]
+    steps: int
+    guard_notes: list[str]
+    decisions: list[dict[str, Any]] | None
+
+
+def _snap(state: State) -> Snapshot:
+    return Snapshot.model_validate(state["snapshot"])
+
+
+def guard_ops(snap: Snapshot, ops: list[Op]) -> tuple[list[Op], list[str]]:
+    """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
+
+    Phát lại từng đề xuất trên một ảnh chụp sạch; cái nào sai (loại lạ, id không có, trùng giờ, trùng việc) bị bỏ kèm lý do.
+    """
+    ctx = Ctx(snap=snap)
+    kept: list[Op] = []
+    notes: list[str] = []
+    seen_tasks: set[str] = set()
+    for op in ops[:MAX_OPS]:
+        a = op.args
+        err: str | None = None
+        if op.type not in OP_TYPES:
+            err = "loại đề xuất không được phép"
+        elif op.type in ("schedule", "move", "complete"):
+            t = ctx.task(a.get("task_id", ""))
+            if not t:
+                err = "việc không tồn tại"
+            elif t.status == "done":
+                err = "việc đã xong"
+            elif t.id in seen_tasks:
+                err = "hai đề xuất cho cùng một việc"
+            elif op.type != "complete":
+                if a.get("duration") != t.duration:
+                    err = "thời lượng không khớp với việc"
+                else:
+                    err = check_slot(ctx, a["date"], a["start"], t.duration, ignore_id=t.id)
+            if t:
+                seen_tasks.add(t.id)
+        elif op.type == "add_task" and a.get("date") and a.get("start") is not None:
+            err = check_slot(ctx, a["date"], a["start"], a["duration"])
+        if err:
+            notes.append(f"Bỏ đề xuất “{op.preview}”: {err}")
+            continue
+        ctx.ops.append(op)
+        kept.append(op)
+    if len(ops) > MAX_OPS:
+        notes.append(f"Chỉ giữ {MAX_OPS} đề xuất đầu tiên.")
+    return kept, notes
+
+
+def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None = None):
+    bound = model.bind_tools(openai_tool_schemas())
+
+    async def plan(state: State) -> dict[str, Any]:
+        msgs = [SystemMessage(system_prompt(_snap(state))), *state["messages"]]
+        resp = await bound.ainvoke(msgs)
+        return {"messages": [resp], "steps": state.get("steps", 0) + 1}
+
+    def tools(state: State) -> dict[str, Any]:
+        ctx = Ctx(snap=_snap(state), ops=[Op.model_validate(o) for o in state.get("ops", [])])
+        last = state["messages"][-1]
+        out: list[ToolMessage] = []
+        for call in getattr(last, "tool_calls", []) or []:
+            result = run_tool(ctx, call["name"], call.get("args") or {})
+            out.append(ToolMessage(content=json.dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=call["name"]))
+        return {"messages": out, "ops": [o.model_dump() for o in ctx.ops]}
+
+    def route(state: State) -> str:
+        last = state["messages"][-1]
+        if isinstance(last, AIMessage) and last.tool_calls and state.get("steps", 0) < max_steps:
+            return "tools"
+        return "guard"
+
+    def guard(state: State) -> dict[str, Any]:
+        ops = [Op.model_validate(o) for o in state.get("ops", [])]
+        kept, notes = guard_ops(_snap(state), ops)
+        update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
+        last = state["messages"][-1]
+        if isinstance(last, AIMessage) and last.tool_calls:
+            # hết số bước mà mô hình vẫn muốn gọi tiếp: dừng gọn, không để câu trả lời trống
+            update["messages"] = [AIMessage("Mình dừng ở đây để không làm quá lâu. Bạn xem các đề xuất bên dưới, hoặc hỏi cụ thể hơn nhé.")]
+        return update
+
+    def route_after_guard(state: State) -> str:
+        return "approve" if state.get("ops") else END
+
+    def approve(state: State) -> dict[str, Any]:
+        decisions = interrupt({"ops": state["ops"]})
+        return {"decisions": decisions}
+
+    g = StateGraph(State)
+    g.add_node("plan", plan)
+    g.add_node("tools", tools)
+    g.add_node("guard", guard)
+    g.add_node("approve", approve)
+    g.add_edge(START, "plan")
+    g.add_conditional_edges("plan", route, {"tools": "tools", "guard": "guard"})
+    g.add_edge("tools", "plan")
+    g.add_conditional_edges("guard", route_after_guard, {"approve": "approve", END: END})
+    g.add_edge("approve", END)
+    return g.compile(checkpointer=checkpointer or InMemorySaver())
+
+
+def final_text(messages: list[AnyMessage]) -> str:
+    for m in reversed(messages):
+        if isinstance(m, AIMessage) and not m.tool_calls:
+            return text_of(m.content)
+    return ""
+
+
+def text_of(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+    return ""
+
+
+__all__ = ["build_graph", "guard_ops", "final_text", "text_of", "BY_NAME"]
