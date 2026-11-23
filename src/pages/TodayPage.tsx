@@ -16,7 +16,7 @@ function signature(d: AppData, td: string): string {
     .filter((t) => t.date === td && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'))
     .map((t) => `${t.id}:${t.status}:${t.start}:${t.duration}:${t.title}:${t.labelId}`)
     .join('|');
-  const habits = d.habits.map((h) => `${h.id}:${h.log[td] ? 1 : 0}:${h.name}`).join('|');
+  const habits = d.habits.map((h) => `${h.id}:${h.log[td] ? 1 : 0}:${h.name}:${h.labelId}`).join('|');
   const labels = d.labels.map((l) => `${l.id}:${l.color}`).join('|');
   return `${tasks}#${habits}#${labels}`;
 }

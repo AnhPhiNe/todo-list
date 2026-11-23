@@ -78,3 +78,5 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Tập trung, ít cần nghĩ:** nhớ mức thời lượng lần trước, chọn việc bằng mũi tên và Enter, ghi nhanh việc nảy ra giữa phiên vào Hộp việc, chế độ yên tĩnh ẩn mọi thứ thừa.
 - **Nhật ký, không mất chữ:** nháp tự lưu trên máy qua tải lại, đổi trang và qua nửa đêm; chưa chọn cảm xúc mà lưu thì rung nhẹ ô cảm xúc chứ không xóa chữ; mỗi bước ghi đều Hoàn tác được; luôn thấy "Riêng tư trên máy".
 - **Nhật ký, từ ý tưởng đến việc:** "Đặt vào 08:00 sáng mai" tạo việc ở giờ trống đầu tiên, không trùng giờ, không đặt hai lần.
+- **Thói quen, tha thứ ngày nghỉ:** chuỗi ngày không đứt khi còn ngày nghỉ hợp lệ trong tuần; hôm nay chưa tick không làm đứt chuỗi; thói quen mới không bị báo hết ngày nghỉ; gợi ý "hay lỡ vào Thứ N" chỉ khi lỡ vượt số ngày nghỉ cho phép.
+- **Thói quen, tick bù và hoàn tác:** bảng 12 tuần bấm được để tick bù, không tick ngày tương lai; mọi thao tác Hoàn tác được; "Đặt khối nhắc" lên Lịch không trùng giờ và không đặt hai lần.

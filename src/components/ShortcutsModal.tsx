@@ -23,6 +23,14 @@ const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
     ],
   },
   {
+    title: 'Thói quen',
+    rows: [
+      ['N', 'Thêm thói quen mới'],
+      ['↑ ↓', 'Chọn thói quen kế, trước'],
+      ['Delete', 'Xóa thói quen đang chọn (Hoàn tác được)'],
+    ],
+  },
+  {
     title: 'Mục tiêu',
     rows: [['N', 'Tạo mục tiêu mới']],
   },
