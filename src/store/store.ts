@@ -35,7 +35,12 @@ interface State {
   /** Sửa một việc và cho phép hoàn tác kèm thông báo. */
   patchTask: (id: string, patch: Partial<Task>, message: string) => void;
   patchTasks: (ids: string[], patch: Partial<Task>, message: string) => void;
+  /** Chuyển việc sang trạng thái mới và đặt trước một việc khác (kéo thả giữa các cột). */
+  placeTask: (id: string, patch: Partial<Task>, beforeId: string | null, message: string) => void;
   removeTask: (id: string) => void;
+  updateLabel: (id: string, patch: Partial<Pick<Label, 'name' | 'color'>>) => void;
+  /** Xóa nhãn: việc, thói quen, mục tiêu mang nhãn này chuyển về "Cá nhân". Nhãn gốc không xóa được. */
+  removeLabel: (id: string) => void;
   toggleHabit: (habitId: string, date: string) => void;
   addLabel: (name: string, color: string) => string;
 }
@@ -91,6 +96,38 @@ export const useStore = create<State>()(
       },
       patchTasks: (ids, patch, message) => {
         get().change(message, (d) => ({ ...d, tasks: d.tasks.map((t) => (ids.includes(t.id) ? { ...t, ...patch } : t)) }));
+      },
+      placeTask: (id, patch, beforeId, message) => {
+        get().change(message, (d) => {
+          const cur = d.tasks.find((t) => t.id === id);
+          if (!cur) return d;
+          const next: Task = { ...cur, ...patch };
+          const rest = d.tasks.filter((t) => t.id !== id);
+          const at = beforeId ? rest.findIndex((t) => t.id === beforeId) : -1;
+          if (at < 0) rest.push(next);
+          else rest.splice(at, 0, next);
+          return { ...d, tasks: rest };
+        });
+      },
+      updateLabel: (id, patch) => {
+        get().change(patch.name ? `Đã đổi tên nhãn thành “${patch.name}”` : 'Đã đổi màu nhãn', (d) => ({
+          ...d,
+          labels: d.labels.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        }));
+      },
+      removeLabel: (id) => {
+        const label = get().data.labels.find((l) => l.id === id);
+        if (!label || label.core) return;
+        const moved = get().data.tasks.filter((t) => t.labelId === id).length;
+        const to = <T extends { labelId: string }>(x: T): T => (x.labelId === id ? { ...x, labelId: 'canhan' } : x);
+        get().change(`Đã xóa nhãn “${label.name}”${moved ? `, ${moved} việc chuyển về Cá nhân` : ''}`, (d) => ({
+          ...d,
+          labels: d.labels.filter((l) => l.id !== id),
+          tasks: d.tasks.map(to),
+          habits: d.habits.map(to),
+          goals: d.goals.map(to),
+          focus: d.focus.map(to),
+        }));
       },
       removeTask: (id) => {
         const t = get().data.tasks.find((x) => x.id === id);

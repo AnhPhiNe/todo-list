@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
+import { autoPlan } from '../lib/autoplan';
+import { dropPatch, type Column } from '../lib/board';
 import { dueInfo } from '../lib/due';
 import { parseQuickAdd } from '../lib/quickadd';
 import { bestSlot, ceil15, freeSlots, type Slot } from '../lib/schedule';
@@ -10,13 +12,16 @@ import { addDays, diffDays, fmtClock, fmtDuration, nowMinutes, today } from '../
 import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
 import type { Label, Task } from '../store/types';
+import { InboxBoard } from './InboxBoard';
+import { InboxCards, type CardAction } from './InboxCards';
 import './hop-viec.css';
 
 const SWATCHES = ['#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E36B', '#FF9AE0'];
 const DRY_DAYS = 7;
 const DAY_END = 1320;
 
-type Pop = { kind: 'sched' | 'label' | 'newlabel'; id: string | null; x: number; y: number } | null;
+type Pop = { kind: 'sched' | 'label' | 'newlabel' | 'manage'; id: string | null; x: number; y: number } | null;
+type Mode = 'a' | 'b' | 'c';
 
 export function InboxPage() {
   const data = useStore((s) => s.data);
@@ -24,9 +29,24 @@ export function InboxPage() {
   const patchTask = useStore((s) => s.patchTask);
   const patchTasks = useStore((s) => s.patchTasks);
   const removeTask = useStore((s) => s.removeTask);
+  const placeTask = useStore((s) => s.placeTask);
   const td = today();
   const now = nowMinutes();
 
+  const [sp, setSp] = useSearchParams();
+  const mode: Mode = sp.get('y') === 'b' ? 'b' : sp.get('y') === 'c' ? 'c' : 'a';
+  const setMode = (m: Mode) =>
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        if (m === 'a') n.delete('y');
+        else n.set('y', m);
+        return n;
+      },
+      { replace: true },
+    );
+  const [cardsTotal, setCardsTotal] = useState(0);
+  const [cardCounts, setCardCounts] = useState({ today: 0, later: 0, sched: 0, gone: 0 });
   const [text, setText] = useState('');
   const [sel, setSel] = useState<string | null>(null);
   const [labelFilter, setLabelFilter] = useState<string | null>(null);
@@ -48,6 +68,15 @@ export function InboxPage() {
   const ordered = [...fresh, ...dry];
   const shorts = fresh.filter((t) => t.duration <= 15);
 
+  useEffect(() => {
+    if (mode === 'b') {
+      setCardsTotal(inbox.length);
+      setCardCounts({ today: 0, later: 0, sched: 0, gone: 0 });
+    }
+    // chỉ đặt lại khi vào chế độ Từng việc
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
   const parsed = useMemo(() => (text.trim() ? parseQuickAdd(text, { today: td, labels }) : null), [text, td, labels]);
 
   // chọn việc đầu tiên khi mở trang hoặc khi việc đang chọn không còn
@@ -62,6 +91,10 @@ export function InboxPage() {
     slotFrom,
     DAY_END,
   );
+
+  /** Việc gấp thì lấy khoảng trống sớm nhất; việc thường thì lấy khoảng vừa khít nhất. */
+  const smartSlot = (t: Task): Slot | null =>
+    t.urgent || t.due === td ? (slots.find((x) => x.end - x.start >= t.duration) ?? null) : bestSlot(slots, t.duration);
 
   /* ---------- hành động ---------- */
   const leave = (id: string, fn: () => void) => {
@@ -152,6 +185,8 @@ export function InboxPage() {
         inputRef.current?.focus();
       } else if (k === 'z') {
         useStore.getState().undo();
+      } else if (mode !== 'a') {
+        return;
       } else if (k === 'j' || k === 'arrowdown') {
         e.preventDefault();
         setSel(ordered[Math.min(ordered.length - 1, i + 1)]?.id ?? null);
@@ -172,7 +207,7 @@ export function InboxPage() {
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest('.pop, [data-act="sched"], .lb, .seed, #lnew')) setPop(null);
+      if (!(e.target as HTMLElement).closest('.pop, [data-act="sched"], .lb, .seed, #lnew, #lman')) setPop(null);
     };
     document.addEventListener('click', close);
     return () => document.removeEventListener('click', close);
@@ -197,7 +232,7 @@ export function InboxPage() {
   const pos = (m: number) => `${(((m - TLS) / (TLE - TLS)) * 100).toFixed(2)}%`;
   const selTask = sel ? inbox.find((t) => t.id === sel) : undefined;
   const fits = selTask ? slots.filter((s) => s.end - s.start >= selTask.duration) : [];
-  const best = selTask ? bestSlot(slots, selTask.duration) : null;
+  const best = selTask ? smartSlot(selTask) : null;
   const freeTotal = slots.reduce((a, s) => a + s.end - s.start, 0);
   const hoursLines: number[] = [];
   for (let h = Math.ceil(TLS / 120) * 2; h <= 22; h += 2) hoursLines.push(h);
@@ -213,7 +248,7 @@ export function InboxPage() {
   const schedOptions = (t: Task) => {
     const opts: Array<{ label: string; hint: string; date: string; start: number; smart?: boolean }> = [];
     const fit = slots.filter((s) => s.end - s.start >= t.duration);
-    const b = bestSlot(slots, t.duration);
+    const b = smartSlot(t);
     if (b) opts.push({ label: `Hôm nay · ${fmtClock(b.start)}`, hint: `trống ${fmtDuration(b.end - b.start)}`, date: td, start: b.start, smart: true });
     const other = fit.find((s) => s !== b);
     if (other) opts.push({ label: `Hôm nay · ${fmtClock(other.start)}`, hint: `trống ${fmtDuration(other.end - other.start)}`, date: td, start: other.start });
@@ -303,11 +338,62 @@ export function InboxPage() {
     );
   };
 
+  const cardHint = (t: Task): string => {
+    const days = age(t);
+    if (days >= DRY_DAYS) return `Nằm đây ${days} ngày rồi. Không còn cần thì bỏ đi cũng được.`;
+    const fit = smartSlot(t);
+    if (t.duration <= 15 && fit) return `Chỉ ${fmtDuration(t.duration)}. Làm luôn trong khoảng trống ${fmtClock(fit.start)} là gọn.`;
+    if (t.urgent && t.due === td) return fit ? `Gấp, hạn hôm nay. Khung ${fmtClock(fit.start)} – ${fmtClock(fit.end)} đang trống.` : 'Gấp, hạn hôm nay nhưng không còn chỗ trống. Thử sáng mai.';
+    const di = dueInfo(t.due, t.dueTime, td);
+    if (di) return `${di.text.charAt(0).toUpperCase()}${di.text.slice(1)}. Nên xếp trước đó một ngày.`;
+    return 'Việc cần tập trung. Sáng mai 09:00 còn trống.';
+  };
+  const cardAct = (t: Task, a: CardAction) => {
+    setCardCounts((c) => ({ ...c, [a]: c[a] + 1 }));
+    if (a === 'today') toToday(t);
+    else if (a === 'later') toLater(t);
+    else if (a === 'gone') drop(t);
+    else {
+      const o = schedOptions(t)[0];
+      schedule(t, o.date, o.start);
+    }
+  };
+
   const popTask = pop?.id ? data.tasks.find((t) => t.id === pop.id) : undefined;
 
   return (
-    <div className="pg-inbox ma" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Hộp việc" sub={inbox.length ? `${inbox.length} việc chờ xếp` : 'trống trơn'} />
+    <div className={'pg-inbox m' + mode} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      <PageHeader title="Hộp việc" sub={inbox.length ? `${inbox.length} việc chờ xếp` : 'trống trơn'}>
+        <div className="seg" role="tablist" aria-label="Cách xem">
+          {(
+            [
+              ['a', 'Danh sách'],
+              ['b', 'Từng việc'],
+              ['c', 'Bảng'],
+            ] as const
+          ).map(([m, label]) => (
+            <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="b ai"
+          disabled={!inbox.length}
+          onClick={() => {
+            const plan = autoPlan(inbox, data.tasks, { today: td, now });
+            change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
+              ...d,
+              tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
+            }));
+            setSel(null);
+          }}
+        >
+          <Icon name="spark" />
+          Nhịp tự xếp
+        </button>
+      </PageHeader>
 
       <div className="cap">
         <label className="cbox">
@@ -393,10 +479,46 @@ export function InboxPage() {
             <Icon name="plus" size={13} />
             Nhãn
           </button>
+          <button
+            type="button"
+            className="lc add"
+            id="lman"
+            title="Đổi tên, đổi màu, xóa nhãn"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setPop({ kind: 'manage', id: null, x: Math.min(innerWidth - 346, r.left), y: r.bottom + 8 });
+            }}
+          >
+            Quản lý
+          </button>
         </div>
       </div>
 
       <div className="body">
+        {mode === 'b' && (
+          <InboxCards
+            tasks={ordered}
+            today={td}
+            labelOf={labelOf}
+            total={cardsTotal}
+            hint={cardHint}
+            summary={`${cardCounts.today} việc vào Hôm nay, ${cardCounts.sched} đã lên lịch, ${cardCounts.later} để sau.`}
+            onAct={(t, a) => cardAct(t, a)}
+          />
+        )}
+        {mode === 'c' && (
+          <InboxBoard
+            tasks={data.tasks}
+            today={td}
+            now={now}
+            labelOf={labelOf}
+            onMove={(t, to, before) => {
+              const names: Record<Column, string> = { inbox: 'Hộp việc', today: 'Hôm nay', week: 'Tuần này', later: 'Để sau' };
+              placeTask(t.id, dropPatch(t, to, td), before, `Đã chuyển “${t.title}” sang ${names[to]}`);
+            }}
+          />
+        )}
+        {mode === 'a' && (
         <section className="mode ma" aria-label="Danh sách">
           <div className="list scroll" role="listbox" aria-label="Các việc trong hộp">
             {shorts.length >= 2 && !nudgeOff && !labelFilter && slots.length > 0 && (
@@ -523,6 +645,7 @@ export function InboxPage() {
             </div>
           </aside>
         </section>
+        )}
       </div>
 
       {pop &&
@@ -573,6 +696,7 @@ export function InboxPage() {
                 </>
               )}
               {pop.kind === 'newlabel' && <NewLabelForm onDone={() => setPop(null)} />}
+              {pop.kind === 'manage' && <ManageLabels onNew={() => setPop({ kind: 'newlabel', id: null, x: pop.x, y: pop.y })} />}
             </div>
           </div>,
           document.body,
@@ -617,5 +741,59 @@ function NewLabelForm({ onDone }: { onDone: () => void }) {
         Tạo nhãn
       </button>
     </>
+  );
+}
+
+const LABEL_COLORS = ['#7CE3B0', '#FFB45C', '#9EC2FF', '#FF9AC6', '#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E36B'];
+
+function ManageLabels({ onNew }: { onNew: () => void }) {
+  const labels = useStore((s) => s.data.labels);
+  const tasks = useStore((s) => s.data.tasks);
+  const updateLabel = useStore((s) => s.updateLabel);
+  const removeLabel = useStore((s) => s.removeLabel);
+  return (
+    <div className="manage">
+      <div className="pk">Quản lý nhãn</div>
+      {labels.map((l) => {
+        const n = tasks.filter((t) => t.labelId === l.id && t.status !== 'done').length;
+        return (
+          <div className="lrow" key={l.id}>
+            <button
+              type="button"
+              className="cc"
+              style={{ background: l.color }}
+              title="Đổi màu"
+              aria-label={`Đổi màu nhãn ${l.name}`}
+              onClick={() => updateLabel(l.id, { color: LABEL_COLORS[(LABEL_COLORS.indexOf(l.color) + 1) % LABEL_COLORS.length] })}
+            />
+            <input
+              className="nlin rn"
+              defaultValue={l.name}
+              aria-label="Tên nhãn"
+              onBlur={(e) => {
+                const v = e.target.value.trim();
+                if (!v) e.target.value = l.name;
+                else if (v !== l.name) updateLabel(l.id, { name: v });
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            />
+            <span className="lnum" title="Số việc mang nhãn này">{n}</span>
+            {l.core ? (
+              <span className="lock" title="Nhãn gốc: đổi tên, đổi màu được, không xóa">gốc</span>
+            ) : (
+              <button type="button" className="ldel" title="Xóa nhãn" aria-label={`Xóa nhãn ${l.name}`} onClick={() => removeLabel(l.id)}>
+                <Icon name="trash" size={15} />
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <hr />
+      <button type="button" onClick={onNew}>
+        <Icon name="plus" size={15} />
+        Nhãn mới…
+      </button>
+      <div className="mnote">Bấm chấm màu để đổi màu. Xóa một nhãn thì việc của nó chuyển về “Cá nhân”.</div>
+    </div>
   );
 }

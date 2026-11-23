@@ -44,3 +44,8 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Chỉ hiện chỗ trống vừa với việc đang chọn** trên dòng thời gian hôm nay; kéo việc từ danh sách thả vào chỗ trống cũng được.
 - **Gợi ý gom việc ngắn** (từ 2 việc ≤ 15 phút) xếp một lần vào khoảng trống gần nhất.
 - **Việc để lâu (7 ngày trở lên)** gom riêng và có nút "Để sau cả N" thay vì xóa.
+- **Nhịp tự xếp có kiểm tra va chạm:** việc gấp, hạn hôm nay hoặc rất ngắn vào khoảng trống sớm nhất hôm nay; việc thường sang sáng mai, cách nhau 10 phút; việc để quá lâu vào "Để sau". Không bao giờ xếp hai việc trùng giờ, và hoàn tác được trong một bước.
+- **Việc gấp luôn gợi ý giờ sớm nhất**, việc thường gợi ý khoảng trống vừa khít nhất (tránh gợi ý xếp việc gấp vào 21:00).
+- **Từng việc:** vuốt thẻ hoặc dùng phím mũi tên (→ Hôm nay, ← Để sau, ↑ Lên lịch vào giờ gợi ý, ↓ Bỏ). Mỗi thẻ có một câu gợi ý tính từ khoảng trống thật; xong hết có tóm tắt đã xếp đi đâu.
+- **Bảng:** kéo thả giữa Hộp việc, Hôm nay, Tuần này, Để sau và chèn đúng vị trí; cột Hôm nay hiện tải công việc so với thời gian còn lại trong ngày.
+- **Quản lý nhãn:** đổi tên, đổi màu bằng một lần bấm, xóa nhãn (việc chuyển về Cá nhân, hoàn tác khôi phục đủ). Nhãn gốc không xóa được.
