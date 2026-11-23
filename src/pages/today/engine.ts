@@ -146,6 +146,18 @@ function buildFlora(){
     el('circle',{r:4.2,fill:'#F6B13A',opacity:.85},h);
     el('circle',{cx:-2,cy:-2,r:1.6,fill:'#FFF9D8'},h);
     return g;});
+  if(!T.length){
+    var sg=el('g',{class:'seedcta',transform:'translate('+W*.54+','+H*.80+') scale('+Math.max(.9,Math.min(1.25,W/1250))+')',tabindex:0,role:'button','aria-label':'Gieo việc đầu tiên'},flora);
+    el('ellipse',{cx:0,cy:4,rx:40,ry:9,fill:'rgba(0,0,0,.18)'},sg);
+    el('path',{d:'M-30 4C-20 -12 20 -12 30 4Z',fill:'#8C6A47'},sg);
+    el('path',{d:'M-22 2C-12 -6 12 -6 22 2',stroke:'rgba(255,255,255,.2)','stroke-width':2,fill:'none','stroke-linecap':'round'},sg);
+    el('path',{d:'M0 -8V-24',stroke:'#58B062','stroke-width':3.2,fill:'none','stroke-linecap':'round'},sg);
+    el('path',{d:'M0 -19c-9 0-13-5-13-10 8 0 13 4 13 10zM0 -15c8 0 12-4 12-9-8 0-12 3-12 9z',fill:'#7CCB78'},sg);
+    el('circle',{class:'seedring',cx:0,cy:-16,r:32,fill:'none',stroke:'rgba(255,255,255,.7)','stroke-width':2,'stroke-dasharray':'4 7','stroke-linecap':'round'},sg);
+    var st2=el('text',{class:'seedtx',x:0,y:30,'text-anchor':'middle'},sg);st2.textContent='Gieo việc đầu tiên';
+    sg.addEventListener('click',function(){host.onAdd&&host.onAdd();});
+    sg.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();host.onAdd&&host.onAdd();}});
+  }
 }
 
 /* ===== tooltip, toast, toggle ===== */

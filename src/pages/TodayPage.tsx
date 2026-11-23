@@ -49,6 +49,7 @@ export function TodayPage() {
       root,
       nowMinutes,
       pinnedMinute: clockOverride().minute,
+      onAdd: () => nav('/hop-viec?n=1'),
       nhip: {
         P: labelsMap(),
         TODAY: BASE,

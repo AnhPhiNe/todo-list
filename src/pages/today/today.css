@@ -340,3 +340,8 @@
 @media (prefers-reduced-motion:reduce){
 }
 .pg-today #fdone[style*="none"]{display:none!important}
+.pg-today #flora .seedcta{pointer-events:auto;cursor:pointer}
+.pg-today #flora .seedcta:hover .seedring{stroke:#fff}
+.pg-today #flora .seedring{transform-box:fill-box;transform-origin:center;animation:seedspin 20s linear infinite}
+@keyframes seedspin{to{transform:rotate(360deg)}}
+.pg-today #flora .seedtx{fill:#fff;font:700 13.5px var(--fb);paint-order:stroke;stroke:rgba(10,20,10,.45);stroke-width:3px;stroke-linejoin:round}
