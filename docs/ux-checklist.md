@@ -34,3 +34,13 @@ Giống Google Calendar, **bấm một lần không bao giờ tạo gì**, để
 ## Cách kiểm tra
 
 Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 người) rồi ghi chỗ vấp. Đo số bước và số lần bấm để xong: thêm việc, xếp lịch, tick thói quen, bắt đầu tập trung.
+
+## Cải tiến UX đã làm trong app (cập nhật theo từng đợt)
+
+- **Hoàn tác nhiều bước ở mọi nơi:** `Ctrl+Z` (hoặc `z` ở Hộp việc) hoàn tác thay đổi gần nhất, kể cả khi thông báo đã tắt. Giữ 30 bước gần nhất.
+- **Hộp việc, gõ nhanh:** gõ một câu tự nhiên ("nộp báo cáo thứ 6 lúc 9h 30p #công-việc !cao"), Nhịp tách ngày, giờ, thời lượng, nhãn, mức gấp và hiện ngay các thẻ "Nhịp hiểu là". Nhãn chưa có sẽ được tạo cùng việc.
+- **Tên người không bị hiểu nhầm là ngày:** "Mua quà sinh nhật Mai" giữ nguyên tên; chỉ "mai" viết thường mới là ngày mai.
+- **Hộp việc, xếp giờ không rời bàn phím:** `j/k` chọn việc, `t` đưa vào hôm nay, `s` để sau, `x` bỏ, `l` mở giờ gợi ý rồi bấm `1`–`4` để chọn giờ. Giờ đầu tiên luôn là khoảng trống vừa khít nhất.
+- **Chỉ hiện chỗ trống vừa với việc đang chọn** trên dòng thời gian hôm nay; kéo việc từ danh sách thả vào chỗ trống cũng được.
+- **Gợi ý gom việc ngắn** (từ 2 việc ≤ 15 phút) xếp một lần vào khoảng trống gần nhất.
+- **Việc để lâu (7 ngày trở lên)** gom riêng và có nút "Để sau cả N" thay vì xóa.

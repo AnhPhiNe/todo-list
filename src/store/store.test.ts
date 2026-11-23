@@ -18,7 +18,7 @@ describe('kho dữ liệu', () => {
     const before = useStore.getState().data.tasks.length;
     useStore.getState().addTask({ title: 'Nộp báo cáo' });
     expect(useStore.getState().data.tasks.length).toBe(before + 1);
-    useStore.getState().toast?.undo?.();
+    useStore.getState().undo();
     expect(useStore.getState().data.tasks.length).toBe(before);
   });
 
@@ -26,7 +26,7 @@ describe('kho dữ liệu', () => {
     const id = useStore.getState().data.tasks[0].id;
     useStore.getState().removeTask(id);
     expect(useStore.getState().data.tasks.find((t) => t.id === id)).toBeUndefined();
-    useStore.getState().toast?.undo?.();
+    useStore.getState().undo();
     expect(useStore.getState().data.tasks.find((t) => t.id === id)).toBeDefined();
   });
 
@@ -37,5 +37,18 @@ describe('kho dữ liệu', () => {
     expect(useStore.getState().data.habits[2].log[day]).toBe(true);
     useStore.getState().toggleHabit(h.id, day);
     expect(useStore.getState().data.habits[2].log[day]).toBeUndefined();
+  });
+
+  it('hoàn tác nhiều bước, kể cả khi thông báo đã tắt', () => {
+    const before = useStore.getState().data.tasks.length;
+    useStore.getState().addTask({ title: 'A' });
+    useStore.getState().addTask({ title: 'B' });
+    useStore.getState().dismissToast();
+    useStore.getState().undo();
+    expect(useStore.getState().data.tasks.length).toBe(before + 1);
+    useStore.getState().undo();
+    expect(useStore.getState().data.tasks.length).toBe(before);
+    useStore.getState().undo(); // hết lịch sử thì không hỏng
+    expect(useStore.getState().data.tasks.length).toBe(before);
   });
 });

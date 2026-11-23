@@ -10,21 +10,31 @@ const VERSION = 1;
 interface Toast {
   id: number;
   message: string;
-  undo?: () => void;
+  /** thông báo này có nút Hoàn tác */
+  undoable?: boolean;
 }
+
+const HISTORY_LIMIT = 30;
 
 interface State {
   data: AppData;
   toast: Toast | null;
+  /** các bản dữ liệu trước mỗi thay đổi, để hoàn tác nhiều bước (không lưu lại khi tải trang) */
+  history: AppData[];
 
   /** Chạy một thay đổi, lưu bản trước đó để hoàn tác và hiện thông báo. */
   change: (message: string, mutate: (d: AppData) => AppData) => void;
+  /** Hoàn tác thay đổi gần nhất, dùng được cả khi thông báo đã tắt. */
+  undo: () => void;
   say: (message: string) => void;
   dismissToast: () => void;
   resetDemo: () => void;
 
   addTask: (input: Pick<Task, 'title'> & Partial<Task>) => string;
   updateTask: (id: string, patch: Partial<Task>) => void;
+  /** Sửa một việc và cho phép hoàn tác kèm thông báo. */
+  patchTask: (id: string, patch: Partial<Task>, message: string) => void;
+  patchTasks: (ids: string[], patch: Partial<Task>, message: string) => void;
   removeTask: (id: string) => void;
   toggleHabit: (habitId: string, date: string) => void;
   addLabel: (name: string, color: string) => string;
@@ -37,19 +47,29 @@ export const useStore = create<State>()(
     (set, get) => ({
       data: seedData(today()),
       toast: null,
+      history: [],
 
       change: (message, mutate) => {
         const before = get().data;
         const after = mutate(before);
         const id = ++toastSeq;
-        set({
+        set((s) => ({
           data: after,
-          toast: { id, message, undo: () => set({ data: before, toast: null }) },
-        });
+          history: [...s.history, before].slice(-HISTORY_LIMIT),
+          toast: { id, message, undoable: true },
+        }));
+      },
+      undo: () => {
+        const { history } = get();
+        if (!history.length) {
+          set({ toast: { id: ++toastSeq, message: 'Không còn gì để hoàn tác' } });
+          return;
+        }
+        set({ data: history[history.length - 1], history: history.slice(0, -1), toast: { id: ++toastSeq, message: 'Đã hoàn tác' } });
       },
       say: (message) => set({ toast: { id: ++toastSeq, message } }),
       dismissToast: () => set({ toast: null }),
-      resetDemo: () => set({ data: seedData(today()), toast: null }),
+      resetDemo: () => set({ data: seedData(today()), toast: null, history: [] }),
 
       addTask: (input) => {
         const id = makeId('t');
@@ -66,6 +86,12 @@ export const useStore = create<State>()(
       },
       updateTask: (id, patch) =>
         set((s) => ({ data: { ...s.data, tasks: s.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) } })),
+      patchTask: (id, patch, message) => {
+        get().change(message, (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+      },
+      patchTasks: (ids, patch, message) => {
+        get().change(message, (d) => ({ ...d, tasks: d.tasks.map((t) => (ids.includes(t.id) ? { ...t, ...patch } : t)) }));
+      },
       removeTask: (id) => {
         const t = get().data.tasks.find((x) => x.id === id);
         if (!t) return;

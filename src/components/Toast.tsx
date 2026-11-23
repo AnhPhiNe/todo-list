@@ -5,6 +5,7 @@ import { useStore } from '../store/store';
 export function Toast() {
   const toast = useStore((s) => s.toast);
   const dismiss = useStore((s) => s.dismissToast);
+  const undo = useStore((s) => s.undo);
 
   useEffect(() => {
     if (!toast) return;
@@ -15,13 +16,8 @@ export function Toast() {
   return (
     <div className={'toast' + (toast ? ' show' : '')} role="status" aria-live="polite">
       <span>{toast?.message}</span>
-      {toast?.undo && (
-        <button
-          type="button"
-          onClick={() => {
-            toast.undo?.();
-          }}
-        >
+      {toast?.undoable && (
+        <button type="button" onClick={undo}>
           Hoàn tác
         </button>
       )}

@@ -25,6 +25,8 @@ export const taskSchema = z.object({
   start: z.number().int().min(0).max(1439).optional(),
   /** hạn chót */
   due: isoDate.optional(),
+  /** giờ của hạn chót, phút từ 0h */
+  dueTime: z.number().int().min(0).max(1439).optional(),
   urgent: z.boolean().optional(),
   createdAt: isoDate,
 });

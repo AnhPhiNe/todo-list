@@ -4,7 +4,13 @@ import { CommandPalette } from './CommandPalette';
 import { Rail } from './Rail';
 import { Scene } from './Scene';
 import { SettingsModal } from './SettingsModal';
+import { useStore } from '../store/store';
 import { Toast } from './Toast';
+
+const isTyping = (t: EventTarget | null) => {
+  const el = t as HTMLElement | null;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+};
 
 /** Khung chung: cảnh nền, thanh bên, tấm kính nội dung, thông báo, Hỏi Nhịp và Cài đặt. */
 export function Layout() {
@@ -16,6 +22,9 @@ export function Layout() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPalette((v) => !v);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping(e.target)) {
+        e.preventDefault();
+        useStore.getState().undo();
       } else if (e.key === 'Escape') {
         setPalette(false);
         setSettings(false);

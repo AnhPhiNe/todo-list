@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { InboxPage } from './pages/InboxPage';
 import { Placeholder } from './pages/Placeholder';
 
 export function App() {
@@ -8,7 +9,7 @@ export function App() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/hom-nay" replace />} />
         <Route path="/hom-nay" element={<Placeholder title="Hôm nay" mockup="11-quang-canh.html" />} />
-        <Route path="/hop-viec" element={<Placeholder title="Hộp việc" mockup="12-hop-viec.html" />} />
+        <Route path="/hop-viec" element={<InboxPage />} />
         <Route path="/lich" element={<Placeholder title="Lịch" mockup="13-lich.html" />} />
         <Route path="/muc-tieu" element={<Placeholder title="Mục tiêu" mockup="16-muc-tieu.html" />} />
         <Route path="/thoi-quen" element={<Placeholder title="Thói quen" mockup="14-thoi-quen.html" />} />
