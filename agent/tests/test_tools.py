@@ -1,0 +1,144 @@
+from app.scheduling import Ev, next_free_start
+from app.tools import BY_NAME, Ctx, check_slot, openai_tool_schemas, run_tool
+
+TODAY = "2026-11-22"  # 14:30; bận 14:00–14:45, 15:15–15:45, 17:00–17:45, 20:30–21:00
+
+
+def ctx(snap):
+    return Ctx(snap=snap)
+
+
+# ---------------- quy tắc xếp lịch khớp với app (src/lib/calendar.ts nextFreeStart)
+
+
+def test_next_free_start_khop_app():
+    evs = [Ev("a", "A", TODAY, 540, 60, False), Ev("b", "B", TODAY, 630, 30, False)]
+    assert next_free_start(evs, 540, 30) == 600
+    assert next_free_start(evs, 540, 45) == 660
+    assert next_free_start(evs, 545, 30) == 600  # làm tròn lên 15 phút
+    assert next_free_start(evs, 1300, 30) is None  # quá 22:00
+    assert next_free_start(evs, 540, 60, ignore_id="a") == 540
+
+
+# ---------------- công cụ đọc
+
+
+def test_viec_chua_xep(snap):
+    r = run_tool(ctx(snap), "get_tasks", {"status": "unscheduled"})
+    ids = {t["id"] for t in r["tasks"]}
+    assert {"t1", "t2", "t3"} <= ids
+    assert "t20" not in ids
+
+
+def test_tim_gio_trong_tinh_ca_gio_hien_tai(snap):
+    r = run_tool(ctx(snap), "find_free_slots", {"date": TODAY, "duration": 60})
+    assert r["suggested_starts_min"][0] == 945  # 15:45, không phải trước 14:30
+    r30 = run_tool(ctx(snap), "find_free_slots", {"date": TODAY, "duration": 30})
+    assert r30["suggested_starts_min"][0] == 885  # 14:45 vừa khít trước 15:15
+
+
+def test_lich_toi_da_14_ngay(snap):
+    assert "error" in run_tool(ctx(snap), "get_calendar", {"date_from": "2026-11-22", "date_to": "2026-12-31"})
+    r = run_tool(ctx(snap), "get_calendar", {"date_from": "2026-11-22", "date_to": "2026-11-23"})
+    assert r["days"][0]["day"] == "hôm nay"
+    assert len(r["days"][0]["blocks"]) >= 4
+
+
+def test_so_lieu_tap_trung(snap):
+    r = run_tool(ctx(snap), "get_focus_stats", {"days": 7})
+    assert r["total_minutes"] > 0
+    assert r["best_hour"]
+    assert len(r["by_day"]) == 7
+
+
+def test_thoi_quen_va_muc_tieu(snap):
+    h = run_tool(ctx(snap), "get_habits", {})["habits"]
+    assert len(h) == 4 and all(0 <= x["rate_28_days_pct"] <= 100 for x in h)
+    g = run_tool(ctx(snap), "get_goals", {})["goals"]
+    assert len(g) == 4 and all(0 <= x["progress_pct"] <= 100 for x in g)
+
+
+def test_resolve_when_cong_cu(snap):
+    r = run_tool(ctx(snap), "resolve_when", {"text": "thứ 6 tuần sau 9h"})
+    assert r == {"date": "2026-11-27", "start": 540, "window": None, "weekday": "Thứ 6"}
+
+
+# ---------------- công cụ đề xuất: không ghi, chỉ thêm đề xuất hợp lệ
+
+
+def test_de_xuat_xep_hop_le(snap):
+    c = ctx(snap)
+    r = run_tool(c, "propose_schedule", {"task_id": "t1", "date": TODAY, "start": 945})
+    assert r["ok"] and c.ops[0].type == "schedule"
+    assert "15:45" in c.ops[0].preview
+    assert snap.tasks[0].start is None  # ảnh chụp không bị đổi
+
+
+def test_de_xuat_trung_gio_bi_tu_choi(snap):
+    c = ctx(snap)
+    r = run_tool(c, "propose_schedule", {"task_id": "t1", "date": TODAY, "start": 900})  # trùng 15:15
+    assert "Trùng giờ" in r["error"] and not c.ops
+
+
+def test_hai_de_xuat_khong_duoc_trung_nhau(snap):
+    c = ctx(snap)
+    assert run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 540})["ok"]
+    r = run_tool(c, "propose_schedule", {"task_id": "t4", "date": "2026-11-23", "start": 570})
+    assert "Trùng giờ" in r["error"]
+    # tìm giờ trống cũng thấy chỗ đã được đề xuất
+    s = run_tool(c, "find_free_slots", {"date": "2026-11-23", "duration": 60, "earliest": 540})
+    assert s["suggested_starts_min"][0] == 600
+
+
+def test_khong_xep_vao_qua_khu_hoac_ngoai_luoi(snap):
+    c = ctx(snap)
+    assert "Quá sớm" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": TODAY, "start": 600})["error"]
+    assert "ngày đã qua" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-21", "start": 600})["error"]
+    assert "quá muộn" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 1290})["error"]
+    assert "bội số" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 545})["error"]
+
+
+def test_id_bia_bi_tu_choi(snap):
+    r = run_tool(ctx(snap), "propose_schedule", {"task_id": "khong-co", "date": "2026-11-23", "start": 540})
+    assert "Không có việc" in r["error"]
+
+
+def test_viec_da_xong_khong_dung_toi(snap):
+    c = ctx(snap)
+    assert "error" in run_tool(c, "propose_move", {"task_id": "t22", "date": "2026-11-23", "start": 540})
+    assert "error" in run_tool(c, "propose_complete", {"task_id": "t22"})
+
+
+def test_doi_viec_bo_qua_cho_cu_cua_chinh_no(snap):
+    c = ctx(snap)
+    r = run_tool(c, "propose_move", {"task_id": "t21", "date": TODAY, "start": 900})  # dời 15:15 lên 15:00, đè lên chỗ cũ của nó
+    assert r["ok"] and c.ops[0].risk == "medium"
+
+
+def test_them_viec(snap):
+    c = ctx(snap)
+    r = run_tool(c, "propose_add_task", {"title": "  Gọi   nha sĩ ", "duration": 30, "date": "2026-11-27", "start": 540, "label_id": "la"})
+    assert r["ok"]
+    assert c.ops[0].args["title"] == "Gọi nha sĩ"
+    assert c.ops[0].args["label_id"] == "canhan"  # nhãn không có thì về Cá nhân
+    assert "error" in run_tool(c, "propose_add_task", {"title": "X", "start": 540})
+
+
+def test_tham_so_sai_va_cong_cu_la(snap):
+    c = ctx(snap)
+    assert "Tham số" in run_tool(c, "find_free_slots", {"date": TODAY})["error"]
+    assert "Không có công cụ" in run_tool(c, "delete_task", {})["error"]
+
+
+def test_check_slot_tra_ve_none_khi_hop_le(snap):
+    assert check_slot(ctx(snap), "2026-11-23", 540, 60) is None
+
+
+def test_dinh_nghia_cong_cu_cho_mo_hinh():
+    schemas = openai_tool_schemas()
+    names = {s["function"]["name"] for s in schemas}
+    assert names == set(BY_NAME)
+    assert not any("delete" in n for n in names)  # không có công cụ xóa
+    for s in schemas:
+        assert s["function"]["description"]
+        assert s["function"]["parameters"]["type"] == "object"

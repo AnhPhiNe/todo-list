@@ -1,0 +1,1975 @@
+{
+  "version": "3xes6v",
+  "today": "2026-11-22",
+  "nowMinutes": 870,
+  "labels": [
+    {
+      "id": "hoc",
+      "name": "Học tập"
+    },
+    {
+      "id": "viec",
+      "name": "Công việc"
+    },
+    {
+      "id": "sk",
+      "name": "Thể thao"
+    },
+    {
+      "id": "canhan",
+      "name": "Cá nhân"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "Sửa lỗi đăng nhập trên app",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "inbox",
+      "createdAt": "2026-11-22",
+      "due": "2026-11-22",
+      "urgent": true
+    },
+    {
+      "id": "t2",
+      "title": "Gửi email cho thầy hướng dẫn về đề cương",
+      "labelId": "hoc",
+      "duration": 15,
+      "status": "inbox",
+      "createdAt": "2026-11-22",
+      "due": "2026-11-24",
+      "urgent": true
+    },
+    {
+      "id": "t3",
+      "title": "Chuẩn bị slide thuyết trình nhóm",
+      "labelId": "viec",
+      "duration": 120,
+      "status": "inbox",
+      "createdAt": "2026-11-21",
+      "due": "2026-11-26"
+    },
+    {
+      "id": "t4",
+      "title": "Ôn chương 4 Giải tích",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "inbox",
+      "createdAt": "2026-11-20"
+    },
+    {
+      "id": "t5",
+      "title": "Mua quà sinh nhật Mai",
+      "labelId": "canhan",
+      "duration": 30,
+      "status": "inbox",
+      "createdAt": "2026-11-19",
+      "due": "2026-11-28"
+    },
+    {
+      "id": "t6",
+      "title": "Đặt lịch khám răng",
+      "labelId": "canhan",
+      "duration": 10,
+      "status": "inbox",
+      "createdAt": "2026-11-17"
+    },
+    {
+      "id": "t7",
+      "title": "Đọc Atomic Habits chương 3",
+      "labelId": "canhan",
+      "duration": 40,
+      "status": "inbox",
+      "createdAt": "2026-11-10"
+    },
+    {
+      "id": "t8",
+      "title": "Gia hạn thẻ thư viện",
+      "labelId": "hoc",
+      "duration": 5,
+      "status": "inbox",
+      "createdAt": "2026-11-07"
+    },
+    {
+      "id": "t25",
+      "title": "Học guitar cơ bản",
+      "labelId": "canhan",
+      "duration": 30,
+      "status": "later",
+      "createdAt": "2026-11-22"
+    },
+    {
+      "id": "t22",
+      "title": "Yoga buổi sáng",
+      "labelId": "sk",
+      "duration": 30,
+      "status": "done",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-22",
+      "start": 480
+    },
+    {
+      "id": "t26",
+      "title": "Học tiếng Anh",
+      "labelId": "hoc",
+      "duration": 90,
+      "status": "done",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-22",
+      "start": 570
+    },
+    {
+      "id": "t20",
+      "title": "Gọi điện chốt tiến độ với nhóm thiết kế",
+      "labelId": "viec",
+      "duration": 45,
+      "status": "scheduled",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-22",
+      "start": 840
+    },
+    {
+      "id": "t21",
+      "title": "Rà soát biểu đồ báo cáo",
+      "labelId": "viec",
+      "duration": 30,
+      "status": "scheduled",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-22",
+      "start": 915
+    },
+    {
+      "id": "t27",
+      "title": "Đi chợ",
+      "labelId": "canhan",
+      "duration": 45,
+      "status": "scheduled",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-22",
+      "start": 1020
+    },
+    {
+      "id": "t28",
+      "title": "Tổng kết tuần",
+      "labelId": "canhan",
+      "duration": 30,
+      "status": "scheduled",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-22",
+      "start": 1230
+    },
+    {
+      "id": "t30",
+      "title": "Đề 4",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-24",
+      "start": 1140
+    },
+    {
+      "id": "t23",
+      "title": "Thuyết trình môn Marketing",
+      "labelId": "hoc",
+      "duration": 90,
+      "status": "scheduled",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-26",
+      "start": 840
+    },
+    {
+      "id": "t24",
+      "title": "Ăn tối với Mai",
+      "labelId": "canhan",
+      "duration": 90,
+      "status": "scheduled",
+      "createdAt": "2026-11-22",
+      "date": "2026-11-26",
+      "start": 1110
+    },
+    {
+      "id": "t110",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-21",
+      "date": "2026-11-21",
+      "start": 540
+    },
+    {
+      "id": "t111",
+      "title": "Gọi điện cho khách",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-21",
+      "date": "2026-11-21",
+      "start": 660
+    },
+    {
+      "id": "t120",
+      "title": "Tập gym",
+      "labelId": "sk",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-20",
+      "date": "2026-11-20",
+      "start": 540
+    },
+    {
+      "id": "t121",
+      "title": "Dọn nhà",
+      "labelId": "canhan",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-20",
+      "date": "2026-11-20",
+      "start": 660
+    },
+    {
+      "id": "t122",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-20",
+      "date": "2026-11-20",
+      "start": 780
+    },
+    {
+      "id": "t123",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-20",
+      "date": "2026-11-20",
+      "start": 900
+    },
+    {
+      "id": "t130",
+      "title": "Dọn nhà",
+      "labelId": "canhan",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-19",
+      "date": "2026-11-19",
+      "start": 540
+    },
+    {
+      "id": "t131",
+      "title": "Gọi điện cho khách",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-19",
+      "date": "2026-11-19",
+      "start": 660
+    },
+    {
+      "id": "t132",
+      "title": "Họp nhóm đồ án",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-19",
+      "date": "2026-11-19",
+      "start": 780
+    },
+    {
+      "id": "t140",
+      "title": "Dọn nhà",
+      "labelId": "canhan",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-18",
+      "date": "2026-11-18",
+      "start": 540
+    },
+    {
+      "id": "t141",
+      "title": "Đọc tài liệu",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-18",
+      "date": "2026-11-18",
+      "start": 660
+    },
+    {
+      "id": "t150",
+      "title": "Họp nhóm đồ án",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-17",
+      "date": "2026-11-17",
+      "start": 540
+    },
+    {
+      "id": "t151",
+      "title": "Viết báo cáo tuần",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-17",
+      "date": "2026-11-17",
+      "start": 660
+    },
+    {
+      "id": "t152",
+      "title": "Gọi điện cho khách",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-17",
+      "date": "2026-11-17",
+      "start": 780
+    },
+    {
+      "id": "t160",
+      "title": "Đọc tài liệu",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-16",
+      "date": "2026-11-16",
+      "start": 540
+    },
+    {
+      "id": "t161",
+      "title": "Đọc tài liệu",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-16",
+      "date": "2026-11-16",
+      "start": 660
+    },
+    {
+      "id": "t162",
+      "title": "Tập gym",
+      "labelId": "sk",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-16",
+      "date": "2026-11-16",
+      "start": 780
+    },
+    {
+      "id": "t170",
+      "title": "Họp nhóm đồ án",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-15",
+      "date": "2026-11-15",
+      "start": 540
+    },
+    {
+      "id": "t171",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-15",
+      "date": "2026-11-15",
+      "start": 660
+    },
+    {
+      "id": "t180",
+      "title": "Tập gym",
+      "labelId": "sk",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-14",
+      "date": "2026-11-14",
+      "start": 540
+    },
+    {
+      "id": "t181",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-14",
+      "date": "2026-11-14",
+      "start": 660
+    },
+    {
+      "id": "t182",
+      "title": "Tập gym",
+      "labelId": "sk",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-14",
+      "date": "2026-11-14",
+      "start": 780
+    },
+    {
+      "id": "t190",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-13",
+      "date": "2026-11-13",
+      "start": 540
+    },
+    {
+      "id": "t191",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-13",
+      "date": "2026-11-13",
+      "start": 660
+    },
+    {
+      "id": "t200",
+      "title": "Tập gym",
+      "labelId": "sk",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-12",
+      "date": "2026-11-12",
+      "start": 540
+    },
+    {
+      "id": "t201",
+      "title": "Dọn nhà",
+      "labelId": "canhan",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-12",
+      "date": "2026-11-12",
+      "start": 660
+    },
+    {
+      "id": "t202",
+      "title": "Tập gym",
+      "labelId": "sk",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-12",
+      "date": "2026-11-12",
+      "start": 780
+    },
+    {
+      "id": "t210",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-11",
+      "date": "2026-11-11",
+      "start": 540
+    },
+    {
+      "id": "t211",
+      "title": "Gọi điện cho khách",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-11",
+      "date": "2026-11-11",
+      "start": 660
+    },
+    {
+      "id": "t212",
+      "title": "Gọi điện cho khách",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-11",
+      "date": "2026-11-11",
+      "start": 780
+    },
+    {
+      "id": "t213",
+      "title": "Đọc tài liệu",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-11",
+      "date": "2026-11-11",
+      "start": 900
+    },
+    {
+      "id": "t220",
+      "title": "Ôn bài",
+      "labelId": "hoc",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-10",
+      "date": "2026-11-10",
+      "start": 540
+    },
+    {
+      "id": "t221",
+      "title": "Tập gym",
+      "labelId": "sk",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-10",
+      "date": "2026-11-10",
+      "start": 660
+    },
+    {
+      "id": "t230",
+      "title": "Gọi điện cho khách",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-09",
+      "date": "2026-11-09",
+      "start": 540
+    },
+    {
+      "id": "t231",
+      "title": "Tập gym",
+      "labelId": "sk",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-09",
+      "date": "2026-11-09",
+      "start": 660
+    },
+    {
+      "id": "t240",
+      "title": "Gọi điện cho khách",
+      "labelId": "viec",
+      "duration": 60,
+      "status": "scheduled",
+      "createdAt": "2026-11-08",
+      "date": "2026-11-08",
+      "start": 540
+    },
+    {
+      "id": "t241",
+      "title": "Dọn nhà",
+      "labelId": "canhan",
+      "duration": 60,
+      "status": "done",
+      "createdAt": "2026-11-08",
+      "date": "2026-11-08",
+      "start": 660
+    }
+  ],
+  "habits": [
+    {
+      "id": "h1",
+      "name": "Thiền 10 phút",
+      "labelId": "canhan",
+      "perWeek": 7,
+      "at": "06:30",
+      "log": {
+        "2026-11-21": true,
+        "2026-11-20": true,
+        "2026-11-19": true,
+        "2026-11-18": true,
+        "2026-11-16": true,
+        "2026-11-15": true,
+        "2026-11-14": true,
+        "2026-11-13": true,
+        "2026-11-11": true,
+        "2026-11-10": true,
+        "2026-11-09": true,
+        "2026-11-08": true,
+        "2026-11-07": true,
+        "2026-11-05": true,
+        "2026-11-04": true,
+        "2026-11-03": true,
+        "2026-11-02": true,
+        "2026-10-30": true,
+        "2026-10-29": true,
+        "2026-10-27": true,
+        "2026-10-26": true,
+        "2026-11-22": true
+      }
+    },
+    {
+      "id": "h2",
+      "name": "Thể dục",
+      "labelId": "sk",
+      "perWeek": 4,
+      "at": "17:30",
+      "log": {
+        "2026-11-20": true,
+        "2026-11-18": true,
+        "2026-11-17": true,
+        "2026-11-11": true,
+        "2026-11-10": true,
+        "2026-11-08": true,
+        "2026-11-07": true,
+        "2026-11-03": true,
+        "2026-11-01": true,
+        "2026-10-28": true,
+        "2026-10-27": true,
+        "2026-11-22": true
+      }
+    },
+    {
+      "id": "h3",
+      "name": "Đọc sách 20 trang",
+      "labelId": "hoc",
+      "perWeek": 5,
+      "at": "21:30",
+      "log": {
+        "2026-11-21": true,
+        "2026-11-20": true,
+        "2026-11-19": true,
+        "2026-11-18": true,
+        "2026-11-17": true,
+        "2026-11-15": true,
+        "2026-11-14": true,
+        "2026-11-11": true,
+        "2026-11-10": true,
+        "2026-11-08": true,
+        "2026-11-07": true,
+        "2026-11-06": true,
+        "2026-11-05": true,
+        "2026-11-04": true,
+        "2026-11-02": true,
+        "2026-11-01": true,
+        "2026-10-29": true,
+        "2026-10-28": true,
+        "2026-10-27": true
+      }
+    },
+    {
+      "id": "h4",
+      "name": "Ngủ trước 23h",
+      "labelId": "canhan",
+      "perWeek": 6,
+      "at": "23:00",
+      "log": {
+        "2026-11-21": true,
+        "2026-11-20": true,
+        "2026-11-19": true,
+        "2026-11-18": true,
+        "2026-11-17": true,
+        "2026-11-16": true,
+        "2026-11-15": true,
+        "2026-11-14": true,
+        "2026-11-13": true,
+        "2026-11-12": true,
+        "2026-11-10": true,
+        "2026-11-08": true,
+        "2026-11-07": true,
+        "2026-11-06": true,
+        "2026-11-05": true,
+        "2026-11-04": true,
+        "2026-11-03": true,
+        "2026-11-01": true,
+        "2026-10-31": true,
+        "2026-10-29": true,
+        "2026-10-27": true
+      }
+    }
+  ],
+  "goals": [
+    {
+      "id": "g1",
+      "title": "Đạt TOEIC 750",
+      "doneWhen": "750 điểm",
+      "hours": 4,
+      "why": "Điều kiện để tốt nghiệp đúng hạn",
+      "labelId": "hoc",
+      "start": "2026-09-23",
+      "due": "2027-03-30",
+      "milestones": [
+        {
+          "id": "g1m1",
+          "title": "Nắm chắc ngữ pháp nền",
+          "due": "2026-11-02",
+          "tasks": [
+            {
+              "id": "g1m1t0",
+              "title": "Thì và câu điều kiện",
+              "done": true
+            },
+            {
+              "id": "g1m1t1",
+              "title": "Mệnh đề quan hệ",
+              "done": true
+            },
+            {
+              "id": "g1m1t2",
+              "title": "Câu bị động",
+              "done": true
+            },
+            {
+              "id": "g1m1t3",
+              "title": "Từ loại",
+              "done": true
+            },
+            {
+              "id": "g1m1t4",
+              "title": "Làm 100 câu Part 5",
+              "done": true
+            }
+          ]
+        },
+        {
+          "id": "g1m2",
+          "title": "Luyện 8 đề Listening",
+          "due": "2026-12-12",
+          "tasks": [
+            {
+              "id": "g1m2t1",
+              "title": "Đề 1",
+              "done": true
+            },
+            {
+              "id": "g1m2t2",
+              "title": "Đề 2",
+              "done": true
+            },
+            {
+              "id": "g1m2t3",
+              "title": "Đề 3",
+              "done": true
+            },
+            {
+              "id": "g1m2t4",
+              "title": "Đề 4",
+              "done": false,
+              "taskId": "t30"
+            },
+            {
+              "id": "g1m2t5",
+              "title": "Đề 5",
+              "done": false
+            },
+            {
+              "id": "g1m2t6",
+              "title": "Đề 6",
+              "done": false
+            },
+            {
+              "id": "g1m2t7",
+              "title": "Đề 7",
+              "done": false
+            },
+            {
+              "id": "g1m2t8",
+              "title": "Đề 8",
+              "done": false
+            }
+          ]
+        },
+        {
+          "id": "g1m3",
+          "title": "Thi thử 2 đề, bấm giờ",
+          "due": "2027-01-31",
+          "tasks": []
+        },
+        {
+          "id": "g1m4",
+          "title": "Đăng ký và đi thi",
+          "due": "2027-03-30",
+          "tasks": []
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "title": "Hoàn thành đồ án tốt nghiệp",
+      "doneWhen": "Bảo vệ đạt 8 điểm",
+      "hours": 8,
+      "why": "Sản phẩm đầu tiên hoàn chỉnh để đưa vào hồ sơ",
+      "labelId": "viec",
+      "start": "2026-10-23",
+      "due": "2027-01-06",
+      "milestones": [
+        {
+          "id": "g2m1",
+          "title": "Chốt đề cương với thầy",
+          "due": "2026-11-07",
+          "tasks": [
+            {
+              "id": "g2m1t0",
+              "title": "Viết đề cương 2 trang",
+              "done": true
+            },
+            {
+              "id": "g2m1t1",
+              "title": "Gửi email cho thầy",
+              "done": true
+            },
+            {
+              "id": "g2m1t2",
+              "title": "Sửa theo góp ý",
+              "done": true
+            }
+          ]
+        },
+        {
+          "id": "g2m2",
+          "title": "Xây dựng bản mẫu",
+          "due": "2026-12-02",
+          "tasks": [
+            {
+              "id": "g2m2t1",
+              "title": "Thiết kế cơ sở dữ liệu",
+              "done": true
+            },
+            {
+              "id": "g2m2t2",
+              "title": "Màn hình đăng nhập",
+              "done": true
+            },
+            {
+              "id": "g2m2t3",
+              "title": "Sửa lỗi đăng nhập trên app",
+              "done": false,
+              "taskId": "t1"
+            },
+            {
+              "id": "g2m2t4",
+              "title": "Màn hình báo cáo",
+              "done": false
+            },
+            {
+              "id": "g2m2t5",
+              "title": "Kiểm thử với 3 người dùng",
+              "done": false
+            }
+          ]
+        },
+        {
+          "id": "g2m3",
+          "title": "Viết báo cáo",
+          "due": "2026-12-27",
+          "tasks": [
+            {
+              "id": "g2m3t1",
+              "title": "Chương 1–2",
+              "done": false
+            },
+            {
+              "id": "g2m3t2",
+              "title": "Chương 3–4",
+              "done": false
+            },
+            {
+              "id": "g2m3t3",
+              "title": "Chuẩn bị slide thuyết trình nhóm",
+              "done": false,
+              "taskId": "t3"
+            }
+          ]
+        },
+        {
+          "id": "g2m4",
+          "title": "Bảo vệ thử",
+          "due": "2027-01-06",
+          "tasks": []
+        }
+      ]
+    },
+    {
+      "id": "g3",
+      "title": "Chạy 5 km không nghỉ",
+      "doneWhen": "5 km liên tục",
+      "hours": 2,
+      "why": "Khỏe hơn, ngủ sâu hơn và ít ốm vặt",
+      "labelId": "sk",
+      "start": "2026-11-02",
+      "due": "2027-01-01",
+      "milestones": [
+        {
+          "id": "g3m1",
+          "title": "Chạy liền 2 km",
+          "due": "2026-11-14",
+          "tasks": [
+            {
+              "id": "g3m1t1",
+              "title": "3 buổi chạy 2 km",
+              "done": true
+            }
+          ]
+        },
+        {
+          "id": "g3m2",
+          "title": "Chạy liền 3 km",
+          "due": "2026-12-02",
+          "tasks": [
+            {
+              "id": "g3m2t1",
+              "title": "Buổi 1: 3 km",
+              "done": true
+            },
+            {
+              "id": "g3m2t2",
+              "title": "Buổi 2: 3 km",
+              "done": false
+            },
+            {
+              "id": "g3m2t3",
+              "title": "Buổi 3: 3 km",
+              "done": false
+            }
+          ]
+        },
+        {
+          "id": "g3m3",
+          "title": "Chạy liền 5 km",
+          "due": "2027-01-01",
+          "tasks": [
+            {
+              "id": "g3m3t1",
+              "title": "Tăng dần 4 km",
+              "done": false
+            },
+            {
+              "id": "g3m3t2",
+              "title": "Chạy thử 5 km",
+              "done": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g4",
+      "title": "Đọc xong 6 cuốn sách",
+      "doneWhen": "6 cuốn",
+      "hours": 3,
+      "why": "Giữ thói quen đọc sâu mỗi tối",
+      "labelId": "canhan",
+      "start": "2026-05-06",
+      "due": "2026-11-17",
+      "done": true,
+      "milestones": [
+        {
+          "id": "g4m1",
+          "title": "6 cuốn",
+          "due": "2026-11-17",
+          "tasks": [
+            {
+              "id": "g4m1t0",
+              "title": "Atomic Habits",
+              "done": true
+            },
+            {
+              "id": "g4m1t1",
+              "title": "Deep Work",
+              "done": true
+            },
+            {
+              "id": "g4m1t2",
+              "title": "Nhà giả kim",
+              "done": true
+            },
+            {
+              "id": "g4m1t3",
+              "title": "Đắc nhân tâm",
+              "done": true
+            },
+            {
+              "id": "g4m1t4",
+              "title": "Tuổi trẻ đáng giá bao nhiêu",
+              "done": true
+            },
+            {
+              "id": "g4m1t5",
+              "title": "Sapiens",
+              "done": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "focus": [
+    {
+      "date": "2026-11-21",
+      "start": 540,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-21",
+      "start": 570,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-21",
+      "start": 615,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-21",
+      "start": 645,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-21",
+      "start": 600,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-20",
+      "start": 1280,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-20",
+      "start": 1310,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-20",
+      "start": 1355,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-19",
+      "start": 1210,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-19",
+      "start": 1240,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-19",
+      "start": 1285,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-19",
+      "start": 1315,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-18",
+      "start": 600,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-18",
+      "start": 630,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-18",
+      "start": 675,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-18",
+      "start": 705,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-17",
+      "start": 840,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-17",
+      "start": 870,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-17",
+      "start": 915,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-17",
+      "start": 945,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-17",
+      "start": 840,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-17",
+      "start": 870,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-17",
+      "start": 915,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-17",
+      "start": 945,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-16",
+      "start": 900,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-16",
+      "start": 930,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-16",
+      "start": 975,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-16",
+      "start": 1005,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-16",
+      "start": 600,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-16",
+      "start": 630,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-16",
+      "start": 675,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-15",
+      "start": 910,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-15",
+      "start": 940,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-14",
+      "start": 610,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-14",
+      "start": 640,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-14",
+      "start": 685,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-13",
+      "start": 1200,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-13",
+      "start": 1230,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-13",
+      "start": 1275,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-12",
+      "start": 560,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-12",
+      "start": 590,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-12",
+      "start": 635,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-12",
+      "start": 665,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-12",
+      "start": 900,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-12",
+      "start": 930,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-12",
+      "start": 975,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-11",
+      "start": 680,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-11",
+      "start": 710,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-11",
+      "start": 755,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-11",
+      "start": 785,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-10",
+      "start": 540,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-10",
+      "start": 570,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-10",
+      "start": 615,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-10",
+      "start": 645,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-10",
+      "start": 540,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-10",
+      "start": 570,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-10",
+      "start": 615,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-10",
+      "start": 645,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-09",
+      "start": 900,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-09",
+      "start": 930,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-09",
+      "start": 975,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-09",
+      "start": 1005,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-09",
+      "start": 600,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-09",
+      "start": 630,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-09",
+      "start": 675,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-11-08",
+      "start": 660,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-08",
+      "start": 690,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-07",
+      "start": 600,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-07",
+      "start": 630,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-07",
+      "start": 675,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-06",
+      "start": 840,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-06",
+      "start": 870,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-06",
+      "start": 915,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-06",
+      "start": 945,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-06",
+      "start": 840,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-05",
+      "start": 610,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-05",
+      "start": 640,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-05",
+      "start": 685,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-05",
+      "start": 715,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-05",
+      "start": 480,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-05",
+      "start": 510,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-05",
+      "start": 555,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-05",
+      "start": 585,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-04",
+      "start": 600,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-04",
+      "start": 630,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-04",
+      "start": 675,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-04",
+      "start": 705,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-04",
+      "start": 540,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-04",
+      "start": 570,
+      "minutes": 25,
+      "title": "Chạy bộ",
+      "labelId": "sk"
+    },
+    {
+      "date": "2026-11-03",
+      "start": 910,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-03",
+      "start": 940,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-03",
+      "start": 985,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-03",
+      "start": 1015,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-03",
+      "start": 660,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-02",
+      "start": 560,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-02",
+      "start": 590,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-02",
+      "start": 635,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-02",
+      "start": 665,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-02",
+      "start": 840,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-02",
+      "start": 870,
+      "minutes": 25,
+      "title": "Đọc tài liệu",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-01",
+      "start": 960,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-01",
+      "start": 990,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-01",
+      "start": 1035,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-31",
+      "start": 900,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-31",
+      "start": 930,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-31",
+      "start": 975,
+      "minutes": 25,
+      "title": "Viết báo cáo",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-30",
+      "start": 610,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-30",
+      "start": 640,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-30",
+      "start": 685,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-29",
+      "start": 610,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-29",
+      "start": 640,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-29",
+      "start": 685,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-29",
+      "start": 715,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-28",
+      "start": 540,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-28",
+      "start": 570,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-28",
+      "start": 615,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-28",
+      "start": 645,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-28",
+      "start": 600,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-28",
+      "start": 630,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-10-27",
+      "start": 680,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-27",
+      "start": 710,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-27",
+      "start": 755,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-27",
+      "start": 785,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-27",
+      "start": 960,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-27",
+      "start": 990,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-27",
+      "start": 1035,
+      "minutes": 25,
+      "title": "Đọc sách",
+      "labelId": "canhan"
+    },
+    {
+      "date": "2026-10-26",
+      "start": 490,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-26",
+      "start": 520,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-26",
+      "start": 565,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-26",
+      "start": 595,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-25",
+      "start": 660,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-25",
+      "start": 690,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-25",
+      "start": 735,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-24",
+      "start": 560,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-24",
+      "start": 590,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-24",
+      "start": 635,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-10-24",
+      "start": 665,
+      "minutes": 25,
+      "title": "Sửa lỗi ứng dụng",
+      "labelId": "viec"
+    },
+    {
+      "date": "2026-11-22",
+      "start": 540,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-22",
+      "start": 600,
+      "minutes": 25,
+      "title": "Học tiếng Anh",
+      "labelId": "hoc"
+    },
+    {
+      "date": "2026-11-22",
+      "start": 850,
+      "minutes": 25,
+      "title": "Gọi điện chốt tiến độ với nhóm thiết kế",
+      "labelId": "viec"
+    }
+  ],
+  "settings": {
+    "focusGoalMinutes": 120
+  }
+}
