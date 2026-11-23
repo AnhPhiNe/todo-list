@@ -129,7 +129,7 @@ describe('ghi phiên vào lịch sử', () => {
     const s = dayStats(d.focus, '2026-11-22');
     expect(s.total).toBe(75);
     expect(s.list.map((x) => x.start)).toEqual([850, 600, 540]);
-    expect(dayStats(d.focus, '2026-11-21').total).toBe(0);
+    expect(dayStats(d.focus, '2026-11-23').total).toBe(0); // ngày mai chưa có phiên
   });
   it('chấm theo mục tiêu', () => {
     expect(goalDots(75, 120)).toEqual({ count: 5, filled: 3 });

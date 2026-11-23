@@ -37,10 +37,11 @@ describe('phiên tập trung trong kho', () => {
   });
 
   it('chưa hết giờ thì không ghi gì', () => {
+    const before = useStore.getState().data.focus.length;
     const r = mk();
     saveRun(r);
     expect(finishRun(r)).toBe(r);
-    expect(useStore.getState().data.focus.length).toBe(3);
+    expect(useStore.getState().data.focus.length).toBe(before);
   });
 
   it('nhãn đã bị xóa thì phiên ghi về Cá nhân', () => {
@@ -51,13 +52,14 @@ describe('phiên tập trung trong kho', () => {
   });
 
   it('dừng sớm ghi phần đã làm từ 1 phút, dưới 1 phút thì không ghi', () => {
+    const before = useStore.getState().data.focus.length;
     const r = mk(25, 'Học', Date.now() - 10 * 60000);
     saveRun(r);
     expect(stopRun(r)).toBe(10);
     expect(loadRun()).toBeNull();
-    expect(useStore.getState().data.focus.length).toBe(4);
+    expect(useStore.getState().data.focus.length).toBe(before + 1);
     expect(stopRun(mk())).toBe(0);
-    expect(useStore.getState().data.focus.length).toBe(4);
+    expect(useStore.getState().data.focus.length).toBe(before + 1);
   });
 
   it('thời gian tạm dừng không được tính', () => {
