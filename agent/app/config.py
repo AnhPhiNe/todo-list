@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-5.6-terra"
+    agent_fake: bool = False  # chỉ khi phát triển: mô hình giả theo luật, không cần khóa
     max_steps: int = 6
     rate_limit: str = "20/minute"
     daily_token_cap: int = 2_000_000

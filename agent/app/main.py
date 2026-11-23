@@ -26,7 +26,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from .config import get_settings
 from .graph import build_graph, final_text, text_of
-from .llm import make_model
+from .llm import RuleModel, make_model
 from .prompts import PROMPT_VERSION
 from .schemas import ChatRequest, ResumeRequest
 
@@ -70,7 +70,8 @@ def get_graph() -> Any:
     """Đồ thị dùng chung (giữ trạng thái các lượt đang chờ duyệt). Kiểm thử gán sẵn app.state.graph với mô hình giả."""
     graph = getattr(app.state, "graph", None)
     if graph is None:
-        graph = build_graph(make_model(settings), max_steps=settings.max_steps)
+        model = RuleModel() if settings.agent_fake else make_model(settings)
+        graph = build_graph(model, max_steps=settings.max_steps)
         app.state.graph = graph
     return graph
 
@@ -78,7 +79,12 @@ def get_graph() -> Any:
 @app.get("/health")
 def health() -> dict:
     """Máy chủ sống không, đã có khóa chưa, đang dùng mô hình nào. Không bao giờ trả khóa."""
-    return {"ok": True, "model": settings.openai_model, "has_key": settings.openai_api_key is not None, "prompt": PROMPT_VERSION}
+    return {
+        "ok": True,
+        "model": "fake" if settings.agent_fake else settings.openai_model,
+        "has_key": settings.openai_api_key is not None,
+        "prompt": PROMPT_VERSION,
+    }
 
 
 def _sse(event: str, data: dict[str, Any]) -> dict[str, str]:

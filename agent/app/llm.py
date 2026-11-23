@@ -41,3 +41,51 @@ class ScriptedModel:
         if not self.replies:
             return AIMessage("(hết câu trả lời soạn sẵn)")
         return self.replies.pop(0)
+
+
+class RuleModel:
+    """Mô hình giả theo luật, CHỈ để thử giao diện khi chưa có khóa (AGENT_FAKE=1). Không dùng để đánh giá.
+
+    Hỏi về tập trung thì xem số liệu; còn lại thì xếp việc chưa có giờ đầu tiên vào giờ trống sớm nhất ngày mai.
+    """
+
+    def bind_tools(self, tools: list[dict[str, Any]]) -> RuleModel:
+        return self
+
+    async def ainvoke(self, messages: list[Any]) -> AIMessage:
+        import json
+        from datetime import date, timedelta
+
+        from langchain_core.messages import HumanMessage, ToolMessage
+
+        last_human = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+        question = str(messages[last_human].content).lower()
+        results = [json.loads(m.content) for m in messages[last_human:] if isinstance(m, ToolMessage)]
+        today = next(
+            (
+                date.fromisoformat(w)
+                for w in str(messages[0].content).replace("(", " ").replace(")", " ").split()
+                if len(w) == 10 and w[4] == "-"
+            ),
+            date.today(),
+        )
+        call = lambda name, args: AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"f{len(results)}", "type": "tool_call"}])  # noqa: E731
+        if "tập trung" in question:
+            if not results:
+                return call("get_focus_stats", {"days": 7})
+            r = results[0]
+            return AIMessage(f"7 ngày qua bạn tập trung {r['total_minutes']} phút, trung bình {r['avg_minutes_per_day']} phút mỗi ngày.")
+        tomorrow = (today + timedelta(days=1)).isoformat()
+        if not results:
+            return call("get_tasks", {"status": "unscheduled"})
+        tasks = results[0].get("tasks", [])
+        if not tasks:
+            return AIMessage("Hộp việc đang trống, không có gì để xếp.")
+        if len(results) == 1:
+            return call("find_free_slots", {"date": tomorrow, "duration": tasks[0]["duration"]})
+        if len(results) == 2:
+            starts = results[1].get("suggested_starts_min") or []
+            if not starts:
+                return AIMessage("Ngày mai kín lịch rồi.")
+            return call("propose_schedule", {"task_id": tasks[0]["id"], "date": tomorrow, "start": starts[0]})
+        return AIMessage(f"Mình đề xuất xếp “{tasks[0]['title']}” vào sáng mai. Bạn duyệt nhé.")

@@ -142,3 +142,10 @@ def test_dinh_nghia_cong_cu_cho_mo_hinh():
     for s in schemas:
         assert s["function"]["description"]
         assert s["function"]["parameters"]["type"] == "object"
+
+
+def test_gio_trong_mac_dinh_tu_8h(snap):
+    r = run_tool(ctx(snap), "find_free_slots", {"date": "2026-11-23", "duration": 60})
+    assert r["suggested_starts_min"][0] == 480
+    r = run_tool(ctx(snap), "find_free_slots", {"date": "2026-11-23", "duration": 60, "earliest": 360})
+    assert r["suggested_starts_min"][0] == 360  # người dùng muốn sớm thì vẫn được

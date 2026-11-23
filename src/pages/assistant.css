@@ -1,0 +1,45 @@
+.pg-ai .chat{flex:1;min-height:0;overflow:auto;padding:6px 26px 18px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent}
+.pg-ai .chat>*{width:100%;max-width:760px;margin:0 auto}
+.pg-ai .hello,.pg-ai .consent{margin:auto;max-width:520px;text-align:center}
+.pg-ai .ic{width:60px;height:60px;margin:0 auto 16px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(154,135,255,.32),rgba(255,210,122,.22));border:1px solid rgba(196,184,255,.35);color:#FFD27A}
+.pg-ai h2{font:800 23px var(--fd);letter-spacing:-.02em;margin-bottom:10px}
+.pg-ai .ex{display:grid;gap:8px;margin-top:16px}
+.pg-ai .ex button{padding:11px 16px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--tx2);font-size:14px;text-align:left;transition:background .18s,color .18s}
+.pg-ai .ex button:hover{background:rgba(255,255,255,.12);color:#fff}
+.pg-ai .consent{padding:24px 26px 40px}
+.pg-ai .consent p{color:var(--tx2);font-size:15px;line-height:1.6}
+.pg-ai .consent ul{list-style:none;padding:0;margin:16px 0 22px;display:grid;gap:8px;text-align:left}
+.pg-ai .consent li{padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:var(--tx2);font-size:13.5px;line-height:1.5}
+.pg-ai .u{align-self:flex-end;width:auto!important;max-width:min(560px,80%)!important;margin:0 max(0px,calc((100% - 760px)/2)) 0 auto!important;padding:10px 15px;border-radius:18px 18px 6px 18px;background:rgba(255,255,255,.14);font-size:15px;line-height:1.5;white-space:pre-wrap}
+.pg-ai .a{display:flex;flex-direction:column;gap:8px}
+.pg-ai .a .tx{font-size:15px;line-height:1.6;white-space:pre-wrap}
+.pg-ai .steps{display:flex;flex-wrap:wrap;gap:6px}
+.pg-ai .steps span{font-size:12.5px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--tx2)}
+.pg-ai .steps span.run{color:#fff;background:rgba(154,135,255,.22);animation:aipulse 1.2s ease-in-out infinite}
+.pg-ai .steps span.ok::before{content:"✓ ";color:#9BF0C6}
+.pg-ai .steps span.bad::before{content:"↺ ";color:#FFD27A}
+@keyframes aipulse{50%{opacity:.6}}
+.pg-ai .trace summary{font-size:12.5px;color:var(--tx3);cursor:pointer;width:max-content}
+.pg-ai .trace ol{margin:6px 0 0 18px;font-size:12.5px;color:var(--tx3);display:grid;gap:3px}
+.pg-ai .trace li.bad{color:#FFD27A}
+.pg-ai .dots{width:36px;height:10px;background:radial-gradient(circle,rgba(255,255,255,.7) 3px,transparent 4px) 0 50%/12px 10px repeat-x;animation:aipulse 1s infinite}
+.pg-ai .err{padding:10px 14px;border-radius:12px;background:rgba(255,138,138,.12);border:1px solid rgba(255,138,138,.3);color:#FFC2C2;font-size:14px}
+.pg-ai .prop{border-radius:18px;border:1px solid rgba(124,227,176,.35);background:rgba(124,227,176,.07);padding:12px 14px}
+.pg-ai .prop.dismissed{border-color:var(--line);background:rgba(255,255,255,.04);opacity:.8}
+.pg-ai .ph2{font:700 13px var(--fb);letter-spacing:.06em;text-transform:uppercase;color:#9BF0C6;margin-bottom:6px}
+.pg-ai .prop.dismissed .ph2{color:var(--tx3)}
+.pg-ai .warn{font-size:13px;color:#FFD27A;margin-bottom:6px}
+.pg-ai .prop ul{list-style:none;padding:0;margin:0;display:grid;gap:2px}
+.pg-ai .prop li{padding:6px 2px}
+.pg-ai .prop label{display:flex;align-items:flex-start;gap:10px;font-size:14.5px;line-height:1.45;cursor:pointer}
+.pg-ai .prop input{margin-top:3px;width:16px;height:16px;accent-color:#7CE3B0;flex:none}
+.pg-ai .prop em{font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,210,122,.18);color:#FFD27A;flex:none;margin-left:auto}
+.pg-ai .prop small{display:block;margin:2px 0 0 26px;font-size:12.5px}
+.pg-ai .prop small.ok{color:#9BF0C6}
+.pg-ai .prop small.bad{color:#FFC2C2}
+.pg-ai .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.pg-ai .composer{display:flex;align-items:flex-end;gap:10px;width:calc(100% - 52px);max-width:760px;margin:0 auto 20px;padding:10px 10px 10px 16px;border-radius:20px;background:rgba(255,255,255,.08);border:1px solid var(--line2)}
+.pg-ai .composer textarea{flex:1;resize:none;border:0;outline:none;background:transparent;color:#fff;font:500 15px/1.5 var(--fb);max-height:140px;field-sizing:content}
+.pg-ai .composer textarea::placeholder{color:var(--tx3)}
+.pg-ai .composer:focus-within{border-color:rgba(255,255,255,.4)}
+@media (prefers-reduced-motion:reduce){.pg-ai .steps span.run,.pg-ai .dots{animation:none}}

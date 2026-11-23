@@ -20,6 +20,7 @@ from .schemas import Op, Snapshot, Task
 from .timeparse import WEEKDAY_LONG, resolve_when
 
 MAX_LIST = 40
+DEFAULT_EARLIEST = 480  # tìm giờ trống từ 8:00 nếu người dùng không nói khác; 6:00 quá sớm với đa số
 
 
 @dataclass
@@ -138,7 +139,7 @@ class FindFreeSlotsArgs(BaseModel):
 
     date: str = Field(description="YYYY-MM-DD")
     duration: int = Field(ge=5, le=480)
-    earliest: int | None = Field(None, description="phút từ 0h, ví dụ 780 = 13:00")
+    earliest: int | None = Field(None, description="phút từ 0h, ví dụ 780 = 13:00; mặc định 480 (8:00)")
     latest: int | None = Field(None, description="phút từ 0h, giờ kết thúc muộn nhất")
 
 
@@ -243,7 +244,7 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         return {"error": "Ngày không hợp lệ, dùng YYYY-MM-DD."}
     if d < ctx.today:
         return {"error": "Ngày đã qua."}
-    frm = max(_earliest_today(ctx, a.date), ceil15(a.earliest or 0))
+    frm = max(_earliest_today(ctx, a.date), ceil15(DEFAULT_EARLIEST if a.earliest is None else a.earliest))
     to = min(DAY_END, a.latest or DAY_END)
     busy = _busy(ctx, a.date)
     slots = [(s, e) for s, e in free_slots(busy, frm, to) if e - s >= a.duration]
