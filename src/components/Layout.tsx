@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { CommandPalette } from './CommandPalette';
 import { Rail } from './Rail';
 import { Scene } from './Scene';
@@ -15,6 +15,7 @@ const isTyping = (t: EventTarget | null) => {
 
 /** Khung chung: cảnh nền, thanh bên, tấm kính nội dung, thông báo, Hỏi Nhịp và Cài đặt. */
 export function Layout() {
+  const full = useLocation().pathname.startsWith('/hom-nay');
   const [palette, setPalette] = useState(false);
   const [settings, setSettings] = useState(false);
   const [help, setHelp] = useState(false);
@@ -49,9 +50,13 @@ export function Layout() {
     <>
       <Scene />
       <Rail onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
-      <main className="page">
+      {full ? (
         <Outlet />
-      </main>
+      ) : (
+        <main className="page">
+          <Outlet />
+        </main>
+      )}
       <Toast />
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <SettingsModal open={settings} onClose={() => setSettings(false)} />

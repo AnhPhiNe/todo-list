@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { addDays, clockOverride, fromIso, nowMinutes, toIso, today } from '../lib/time';
+import { useStore } from '../store/store';
+import type { AppData } from '../store/types';
+import { mountToday } from './today/engine';
+import { TODAY_MARKUP } from './today/markup';
+import './today/today.css';
+
+/** Cảnh Hôm nay đếm ngày theo số nguyên quanh mốc này (mã cảnh cũ làm việc với "số thứ tự ngày"). */
+const BASE = 1000;
+
+/** Chữ ký của phần dữ liệu mà cảnh hiển thị, để biết khi nào dữ liệu đổi từ bên ngoài. */
+function signature(d: AppData, td: string): string {
+  const tasks = d.tasks
+    .filter((t) => t.date === td && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'))
+    .map((t) => `${t.id}:${t.status}:${t.start}:${t.duration}:${t.title}:${t.labelId}`)
+    .join('|');
+  const habits = d.habits.map((h) => `${h.id}:${h.log[td] ? 1 : 0}:${h.name}`).join('|');
+  const labels = d.labels.map((l) => `${l.id}:${l.color}`).join('|');
+  return `${tasks}#${habits}#${labels}`;
+}
+
+/**
+ * Trang Hôm nay: bầu trời, mặt trời kéo được, mỗi việc là một đám mây và một bông hoa, mỗi thói quen là một bụi cây.
+ * Dữ liệu đọc từ kho chung qua lớp chuyển đổi bên dưới; xong việc và tưới cây ghi ngược vào kho.
+ */
+export function TodayPage() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const nav = useNavigate();
+  const [version, setVersion] = useState(0);
+  const expected = useRef<string | null>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const td = today();
+    const store = useStore;
+    let lastSig = signature(store.getState().data, td);
+
+    const labelsMap = () => {
+      const out: Record<string, { n: string; c: string }> = {};
+      store.getState().data.labels.forEach((l) => (out[l.id] = { n: l.name, c: l.color }));
+      return out;
+    };
+    const dateOf = (dn: number) => fromIso(addDays(td, dn - BASE));
+
+    const host = {
+      root,
+      nowMinutes,
+      pinnedMinute: clockOverride().minute,
+      nhip: {
+        P: labelsMap(),
+        TODAY: BASE,
+        todayFix: [] as unknown[],
+        esc: (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string),
+        dateOf,
+        dm: (dn: number) => {
+          const d = dateOf(dn);
+          return `${d.getDate()}/${d.getMonth() + 1}`;
+        },
+        iso: (dn: number) => toIso(dateOf(dn)),
+        /** Việc đã xếp giờ trong hôm nay, theo hình dạng mà mã cảnh mong đợi. */
+        loadTasks: () =>
+          store
+            .getState()
+            .data.tasks.filter((t) => t.date === td && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'))
+            .map((t) => ({ id: t.id, t: t.title, p: t.labelId, d: t.duration, b: 'today', dn: BASE, s: t.start, ...(t.status === 'done' ? { fin: 1 } : {}) })),
+        saveTasks: (arr: Array<{ id?: string; fin?: number }>) => {
+          const s = store.getState();
+          arr.forEach((it) => {
+            if (!it.id) return;
+            const cur = s.data.tasks.find((t) => t.id === it.id);
+            if (cur && (cur.status === 'done') !== !!it.fin) s.updateTask(it.id, { status: it.fin ? 'done' : 'scheduled' });
+          });
+          expected.current = signature(store.getState().data, td);
+        },
+        loadHabits: () => store.getState().data.habits.map((h) => ({ id: h.id, n: h.name, p: h.labelId, log: Object.fromEntries(Object.keys(h.log).map((k) => [k, 1])) })),
+        saveHabits: (all: Array<{ id: string; log: Record<string, number> }>) => {
+          const s = store.getState();
+          all.forEach((h) => {
+            const cur = s.data.habits.find((x) => x.id === h.id);
+            if (cur && !!cur.log[td] !== !!h.log[td]) s.toggleHabit(h.id, td);
+          });
+          expected.current = signature(store.getState().data, td);
+        },
+      },
+    };
+
+    root.innerHTML = TODAY_MARKUP;
+    const dispose = mountToday(host);
+
+    const onClick = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('.focus .btn.w')) {
+        const name = root.querySelector('#fn')?.textContent ?? '';
+        const kind = root.querySelector('#fk')?.textContent ?? '';
+        if (kind === 'Gieo hạt đầu tiên') nav('/hop-viec?n=1');
+        else nav(kind === 'Tuyệt vời' || !name ? '/tap-trung' : `/tap-trung?task=${encodeURIComponent(name)}`);
+      } else if (t.closest('.addb')) nav('/hop-viec?n=1');
+    };
+    root.addEventListener('click', onClick);
+
+    // dữ liệu đổi từ bên ngoài (ví dụ Ctrl+Z): dựng lại cảnh; thay đổi do chính cảnh ghi thì bỏ qua
+    const unsub = store.subscribe((s) => {
+      const sig = signature(s.data, td);
+      if (sig === lastSig) return;
+      lastSig = sig;
+      if (sig === expected.current) return;
+      setVersion((v) => v + 1);
+    });
+
+    return () => {
+      unsub();
+      root.removeEventListener('click', onClick);
+      dispose();
+      root.innerHTML = '';
+    };
+  }, [version, nav]);
+
+  return <div className="pg-today" ref={rootRef} />;
+}

@@ -77,6 +77,13 @@ export function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
+  // mở từ nút "Thêm việc" ở Hôm nay: đưa con trỏ vào ô gõ nhanh
+  useEffect(() => {
+    if (sp.get('n')) inputRef.current?.focus();
+    // chỉ khi mở trang
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (labelFilter && !labels.some((l) => l.id === labelFilter)) setLabelFilter(null);
   }, [labels, labelFilter]);

@@ -59,3 +59,5 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Không việc nào biến mất:** việc đưa vào Hôm nay nhưng chưa có giờ hiện trong khay Lịch ("Hôm nay · chưa có giờ"). Việc đã qua giờ mà chưa xong hiện viền nét đứt (khác việc đã xong) và có nút "Dời sang hôm nay".
 - **Thao tác nguy hiểm có lối thoát:** "Đặt lại mẫu" phải bấm hai lần và hoàn tác được; dữ liệu lưu bị hỏng được giữ bản sao dự phòng và báo cho người dùng; Backspace không còn xóa việc.
 - **Bàn phím cho mọi khối:** khối việc trên Lịch Tab tới được và Enter mở chi tiết; bấm `?` xem toàn bộ phím tắt.
+- **Hôm nay, trạng thái trống:** ngày chưa có việc hiện "Hôm nay chưa có việc nào · Gieo hạt đầu tiên" kèm nút "Thêm việc" (mở Hộp việc với con trỏ trong ô gõ nhanh); cầu vồng chỉ xuất hiện khi thật sự xong hết việc.
+- **Hôm nay, chạm là xong:** bấm đám mây, bông hoa hoặc nút ✓ để xong việc; bấm bụi cây để tưới thói quen. Cả hai ghi thẳng vào kho chung nên Lịch, Hộp việc và thanh bên thấy ngay.
