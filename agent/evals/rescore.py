@@ -21,9 +21,8 @@ def main() -> None:
                 runs.append(run)
             s = summarize(model, runs)
             fails = [f"{r.case_id}:{','.join(k for k, v in r.checks.items() if not v) or r.error}" for r in runs if not r.passed]
-            print(
-                f"{Path(path).name} {model}: qua {s['pass']} · đề xuất đúng {s['ops_match']} · p50 {s['p50_ms']} ms · p95 {s['p95_ms']} ms · token {s['avg_tokens']} · trượt {fails}"
-            )
+            head = f"{Path(path).name} {model}: qua {s['pass']} · đề xuất đúng {s['ops_match']}"
+            print(f"{head} · p50 {s['p50_ms']} ms · p95 {s['p95_ms']} ms · token {s['avg_tokens']} · trượt {fails}")
 
 
 if __name__ == "__main__":
