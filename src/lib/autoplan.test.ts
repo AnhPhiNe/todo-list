@@ -37,4 +37,10 @@ describe('Nhịp tự xếp', () => {
       }
     }
   });
+
+  it('việc quá hạn được xếp vào hôm nay trước việc ngày mai', () => {
+    const overdue = { ...inbox[3], id: 'od', title: 'Nộp học phí', due: '2026-11-20', duration: 30 };
+    const p2 = autoPlan([overdue], data.tasks, { today, now: 870 });
+    expect(p2.patches.get('od')?.date).toBe(today);
+  });
 });

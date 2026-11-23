@@ -42,3 +42,9 @@ export function bestSlot(slots: Slot[], duration: number): Slot | null {
 export function ceil15(min: number): number {
   return Math.ceil(min / 15) * 15;
 }
+
+/** Giờ sớm nhất còn trống đủ `duration` phút trong [from, to], hoặc null nếu hết chỗ. */
+export function earliestStart(blocks: Block[], from: number, duration: number, to = 1320): number | null {
+  const slot = freeSlots(blocks, from, to, 15).find((x) => x.end - x.start >= duration);
+  return slot ? slot.start : null;
+}

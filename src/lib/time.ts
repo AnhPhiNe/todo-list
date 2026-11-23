@@ -69,6 +69,8 @@ export function fmtDayMonth(s: IsoDate): string {
  * Hôm nay và giờ hiện tại. Có thể ghim bằng ?d=2026-11-22 và ?t=870 để chụp ảnh và kiểm thử.
  */
 export function clockOverride(search: string = typeof location === 'undefined' ? '' : location.search) {
+  // ghim ngày giờ chỉ để chụp ảnh và kiểm thử, không có tác dụng ở bản chạy thật
+  if (!import.meta.env.DEV) return { date: null, minute: null };
   const q = new URLSearchParams(search);
   const d = q.get('d');
   const t = q.get('t');

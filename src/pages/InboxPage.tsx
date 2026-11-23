@@ -7,16 +7,16 @@ import { autoPlan } from '../lib/autoplan';
 import { dropPatch, type Column } from '../lib/board';
 import { dueInfo } from '../lib/due';
 import { parseQuickAdd } from '../lib/quickadd';
-import { bestSlot, ceil15, freeSlots, type Slot } from '../lib/schedule';
-import { addDays, diffDays, fmtClock, fmtDuration, nowMinutes, today } from '../lib/time';
-import { makeId } from '../store/seed';
-import { useStore } from '../store/store';
+import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
+import { isRealEnter } from '../lib/keys';
+import { addDays, diffDays, fmtClock, fmtDuration } from '../lib/time';
+import { useClock } from '../lib/useClock';
+import { LABEL_SWATCHES as SWATCHES, useStore } from '../store/store';
 import type { Label, Task } from '../store/types';
 import { InboxBoard } from './InboxBoard';
 import { InboxCards, type CardAction } from './InboxCards';
 import './hop-viec.css';
 
-const SWATCHES = ['#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E36B', '#FF9AE0'];
 const DRY_DAYS = 7;
 const DAY_END = 1320;
 
@@ -30,8 +30,8 @@ export function InboxPage() {
   const patchTasks = useStore((s) => s.patchTasks);
   const removeTask = useStore((s) => s.removeTask);
   const placeTask = useStore((s) => s.placeTask);
-  const td = today();
-  const now = nowMinutes();
+  const { today: td, now } = useClock();
+  const addQuickTask = useStore((s) => s.addQuickTask);
 
   const [sp, setSp] = useSearchParams();
   const mode: Mode = sp.get('y') === 'b' ? 'b' : sp.get('y') === 'c' ? 'c' : 'a';
@@ -77,6 +77,10 @@ export function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
+  useEffect(() => {
+    if (labelFilter && !labels.some((l) => l.id === labelFilter)) setLabelFilter(null);
+  }, [labels, labelFilter]);
+
   const parsed = useMemo(() => (text.trim() ? parseQuickAdd(text, { today: td, labels }) : null), [text, td, labels]);
 
   // chọn việc đầu tiên khi mở trang hoặc khi việc đang chọn không còn
@@ -92,9 +96,26 @@ export function InboxPage() {
     DAY_END,
   );
 
+  /** Các khối đã có giờ trong một ngày (để tránh xếp trùng). */
+  const blocksOn = (date: string) =>
+    data.tasks.filter((t) => t.date === date && t.start !== undefined && t.status !== 'inbox').map((t) => ({ start: t.start as number, duration: t.duration }));
+
   /** Việc gấp thì lấy khoảng trống sớm nhất; việc thường thì lấy khoảng vừa khít nhất. */
   const smartSlot = (t: Task): Slot | null =>
     t.urgent || t.due === td ? (slots.find((x) => x.end - x.start >= t.duration) ?? null) : bestSlot(slots, t.duration);
+
+  /** Kế hoạch xếp các việc ngắn vào khoảng trống hôm nay, mỗi việc một chỗ không trùng. */
+  const shortPlan = (() => {
+    const blocks = scheduledToday.map((t) => ({ start: t.start as number, duration: t.duration }));
+    const out: Array<{ id: string; start: number }> = [];
+    for (const t of shorts) {
+      const at = earliestStart(blocks, slotFrom, t.duration);
+      if (at === null) continue;
+      blocks.push({ start: at, duration: t.duration + 5 });
+      out.push({ id: t.id, start: at });
+    }
+    return out;
+  })();
 
   /* ---------- hành động ---------- */
   const leave = (id: string, fn: () => void) => {
@@ -128,29 +149,8 @@ export function InboxPage() {
 
   const addFromInput = () => {
     if (!parsed || !parsed.title) return;
-    const id = makeId('t');
-    const colors = SWATCHES;
-    change(`Đã thêm “${parsed.title}”`, (d) => {
-      let labelId = parsed.labelId ?? 'canhan';
-      let nextLabels = d.labels;
-      if (!parsed.labelId && parsed.newLabel) {
-        const name = parsed.newLabel.charAt(0).toUpperCase() + parsed.newLabel.slice(1);
-        labelId = makeId('l');
-        nextLabels = [...d.labels, { id: labelId, name, color: colors[(d.labels.length - 4) % colors.length] }];
-      }
-      const task: Task = {
-        id,
-        title: parsed.title,
-        labelId,
-        duration: parsed.duration ?? 30,
-        status: 'inbox',
-        createdAt: td,
-        ...(parsed.due ? { due: parsed.due } : {}),
-        ...(parsed.dueTime !== undefined ? { dueTime: parsed.dueTime } : {}),
-        ...(parsed.urgent ? { urgent: true } : {}),
-      };
-      return { ...d, labels: nextLabels, tasks: [task, ...d.tasks] };
-    });
+    const id = addQuickTask(parsed);
+    if (!id) return;
     setText('');
     setSel(id);
     setFreshId(id);
@@ -252,8 +252,11 @@ export function InboxPage() {
     if (b) opts.push({ label: `Hôm nay · ${fmtClock(b.start)}`, hint: `trống ${fmtDuration(b.end - b.start)}`, date: td, start: b.start, smart: true });
     const other = fit.find((s) => s !== b);
     if (other) opts.push({ label: `Hôm nay · ${fmtClock(other.start)}`, hint: `trống ${fmtDuration(other.end - other.start)}`, date: td, start: other.start });
-    opts.push({ label: 'Ngày mai · 09:00', hint: '', date: addDays(td, 1), start: 540 });
-    opts.push({ label: 'Ngày kia · 09:00', hint: '', date: addDays(td, 2), start: 540 });
+    for (const [n, name] of [[1, 'Ngày mai'], [2, 'Ngày kia']] as const) {
+      const date = addDays(td, n);
+      const s0 = earliestStart(blocksOn(date), 540, t.duration);
+      if (s0 !== null) opts.push({ label: `${name} · ${fmtClock(s0)}`, hint: '', date, start: s0 });
+    }
     return opts.slice(0, 4);
   };
 
@@ -346,7 +349,8 @@ export function InboxPage() {
     if (t.urgent && t.due === td) return fit ? `Gấp, hạn hôm nay. Khung ${fmtClock(fit.start)} – ${fmtClock(fit.end)} đang trống.` : 'Gấp, hạn hôm nay nhưng không còn chỗ trống. Thử sáng mai.';
     const di = dueInfo(t.due, t.dueTime, td);
     if (di) return `${di.text.charAt(0).toUpperCase()}${di.text.slice(1)}. Nên xếp trước đó một ngày.`;
-    return 'Việc cần tập trung. Sáng mai 09:00 còn trống.';
+    const tomorrow = earliestStart(blocksOn(addDays(td, 1)), 540, t.duration);
+    return tomorrow !== null ? `Việc cần tập trung. Sáng mai ${fmtClock(tomorrow)} còn trống.` : 'Hôm nay và ngày mai đã kín, thử để sau.';
   };
   const cardAct = (t: Task, a: CardAction) => {
     setCardCounts((c) => ({ ...c, [a]: c[a] + 1 }));
@@ -403,7 +407,7 @@ export function InboxPage() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (isRealEnter(e)) {
                 e.preventDefault();
                 addFromInput();
               } else if (e.key === 'Escape') {
@@ -521,26 +525,21 @@ export function InboxPage() {
         {mode === 'a' && (
         <section className="mode ma" aria-label="Danh sách">
           <div className="list scroll" role="listbox" aria-label="Các việc trong hộp">
-            {shorts.length >= 2 && !nudgeOff && !labelFilter && slots.length > 0 && (
+            {shortPlan.length >= 2 && !nudgeOff && !labelFilter && (
               <div className="nudge">
                 <Icon name="spark" size={17} />
                 <span>
-                  <b>{shorts.length} việc ngắn</b> vừa khít khoảng trống {fmtClock(slots[0].start)} hôm nay.
+                  <b>{shortPlan.length} việc ngắn</b> vừa khít khoảng trống {fmtClock(shortPlan[0].start)} hôm nay.
                 </span>
                 <span className="sp" />
                 <button
                   className="b sm w"
                   type="button"
                   onClick={() => {
-                    let cs = slots[0].start;
-                    const assignments = new Map<string, number>();
-                    shorts.forEach((t) => {
-                      assignments.set(t.id, cs);
-                      cs += t.duration + 5;
-                    });
-                    change(`Đã xếp ${shorts.length} việc ngắn vào ${fmtClock(slots[0].start)}`, (d) => ({
+                    const at = new Map(shortPlan.map((p) => [p.id, p.start]));
+                    change(`Đã xếp ${shortPlan.length} việc ngắn vào ${fmtClock(shortPlan[0].start)}`, (d) => ({
                       ...d,
-                      tasks: d.tasks.map((t) => (assignments.has(t.id) ? { ...t, status: 'scheduled', date: td, start: assignments.get(t.id) } : t)),
+                      tasks: d.tasks.map((t) => (at.has(t.id) ? { ...t, status: 'scheduled', date: td, start: at.get(t.id) } : t)),
                     }));
                   }}
                 >
@@ -726,7 +725,7 @@ function NewLabelForm({ onDone }: { onDone: () => void }) {
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') save();
+          if (isRealEnter(e)) save();
           if (e.key === 'Escape') onDone();
         }}
         placeholder="Tên nhãn, ví dụ: Đọc sách"
@@ -767,6 +766,7 @@ function ManageLabels({ onNew }: { onNew: () => void }) {
               onClick={() => updateLabel(l.id, { color: LABEL_COLORS[(LABEL_COLORS.indexOf(l.color) + 1) % LABEL_COLORS.length] })}
             />
             <input
+              key={`${l.id}-${l.name}`}
               className="nlin rn"
               defaultValue={l.name}
               aria-label="Tên nhãn"
@@ -775,7 +775,7 @@ function ManageLabels({ onNew }: { onNew: () => void }) {
                 if (!v) e.target.value = l.name;
                 else if (v !== l.name) updateLabel(l.id, { name: v });
               }}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+              onKeyDown={(e) => isRealEnter(e) && (e.target as HTMLInputElement).blur()}
             />
             <span className="lnum" title="Số việc mang nhãn này">{n}</span>
             {l.core ? (

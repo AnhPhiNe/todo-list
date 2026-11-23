@@ -9,6 +9,8 @@ export interface EventBlockProps {
   big: boolean;
   label: Label;
   past: boolean;
+  /** đã qua giờ nhưng chưa đánh dấu xong */
+  missed: boolean;
   live: boolean;
   clash: boolean;
   dragging: boolean;
@@ -16,12 +18,13 @@ export interface EventBlockProps {
   selected: boolean;
   onFocus: (e: Laid) => void;
   onToggleDone: (e: Laid) => void;
+  onOpen: (e: Laid) => void;
 }
 
 const GRID_START = 360;
 
 /** Một khối việc trên lịch. */
-export function EventBlock({ e, hh, big, label, past, live, clash, dragging, preview, selected, onFocus, onToggleDone }: EventBlockProps) {
+export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragging, preview, selected, onFocus, onToggleDone, onOpen }: EventBlockProps) {
   const sh = big ? e.duration < 60 : e.duration <= 30;
   const ov = e.lanes > 1;
   const c = label.color;
@@ -32,7 +35,7 @@ export function EventBlock({ e, hh, big, label, past, live, clash, dragging, pre
   const t1 = fmtClock(e.start);
   const t2 = fmtClock(e.start + e.duration);
 
-  const cls = ['ev', past && 'done', live && 'live', sh && 'sh', ov && 'ov', clash && 'cf', tight && 'tight', dragging && 'drag', preview && 'prev', selected && 'sel']
+  const cls = ['ev', past && 'done', missed && 'miss', live && 'live', sh && 'sh', ov && 'ov', clash && 'cf', tight && 'tight', dragging && 'drag', preview && 'prev', selected && 'sel']
     .filter(Boolean)
     .join(' ');
 
@@ -153,7 +156,21 @@ export function EventBlock({ e, hh, big, label, past, live, clash, dragging, pre
   }
 
   return (
-    <div className={cls} data-id={e.id} style={style} title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}`}>
+    <div
+      className={cls}
+      data-id={e.id}
+      style={style}
+      role="button"
+      tabIndex={0}
+      aria-label={`${e.title}, ${t1} đến ${t2}${e.done ? ', đã xong' : missed ? ', chưa xong' : ''}. Nhấn Enter để xem chi tiết`}
+      title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}`}
+      onKeyDown={(ev) => {
+        if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) {
+          ev.preventDefault();
+          onOpen(e);
+        }
+      }}
+    >
       {body}
       <i className="rz" />
     </div>

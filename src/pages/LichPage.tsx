@@ -27,13 +27,12 @@ import {
   fmtClock,
   fmtDuration,
   fromIso,
-  nowMinutes,
-  today as todayFn,
   weekday,
   WEEKDAY_LONG,
   WEEKDAY_SHORT,
   type IsoDate,
 } from '../lib/time';
+import { useClock } from '../lib/useClock';
 import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
 import type { Label, Task } from '../store/types';
@@ -79,8 +78,7 @@ export function LichPage() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
 
-  const td = todayFn();
-  const now = nowMinutes();
+  const { today: td, now } = useClock();
   const view: View = sp.get('v') === 'd' ? 'd' : sp.get('v') === 'm' ? 'm' : 'w';
   const setView = (v: View) =>
     setSp(
@@ -99,7 +97,14 @@ export function LichPage() {
   const [trayOpen, setTrayOpen] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [pop, setPop] = useState<PopState>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const previewRef = useRef<Preview | null>(null);
+  const [preview, setPreviewState] = useState<Preview | null>(null);
+  /** Đặt bản xem trước và ghi ngay vào ref để thao tác thả chuột luôn thấy giá trị mới nhất. */
+  const setPreview = (p: Preview | null | ((prev: Preview | null) => Preview | null)) => {
+    const next = typeof p === 'function' ? p(previewRef.current) : p;
+    previewRef.current = next;
+    setPreviewState(next);
+  };
   const [ghost, setGhost] = useState<{ x: number; y: number; text: string } | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; c: string; n: string; t: string; p: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -108,7 +113,11 @@ export function LichPage() {
 
   const labels = data.labels;
   const labelOf = (id: string): Label => labels.find((l) => l.id === id) ?? labels[labels.length - 1];
-  const inbox = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
+  /** Việc chờ xếp giờ: trong Hộp việc, hoặc đã có ngày (đưa vào Hôm nay) nhưng chưa có giờ. */
+  const trayTasks = useMemo(
+    () => data.tasks.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.date !== undefined && t.start === undefined)),
+    [data.tasks],
+  );
 
   /* ---------- dữ liệu theo ngày (có áp dụng bản xem trước khi kéo) ---------- */
   const eventsOn = (date: IsoDate, withHidden = true): Ev[] => {
@@ -181,9 +190,22 @@ export function LichPage() {
     patchTask(id, { date, start, duration, status: t.status === 'inbox' ? 'scheduled' : t.status }, `${verb} “${t.title}” ${when(date, start)} – ${fmtClock(start + duration)}${cf.length ? ` · trùng với “${cf[0].title}”` : ''}`);
   };
 
+  const openDetail = (id: string) => {
+    setSelId(id);
+    const el = document.querySelector<HTMLElement>(`.pg-cal .ev[data-id="${id}"]`);
+    const r = el?.getBoundingClientRect();
+    const x = r ? (r.right + 310 > innerWidth ? Math.max(10, r.left - 310) : r.right + 10) : 300;
+    const y = r ? Math.max(10, Math.min(innerHeight - 300, r.top)) : 200;
+    setPop({ kind: 'detail', id, x, y });
+  };
+
   const quickPlace = (t: Task) => {
     const day = view === 'd' ? selDay : td;
-    const from = day === td ? Math.max(ceilTo(now + 5, 15), 480) : day < td ? 480 : 480;
+    if (day < td) {
+      say('Không đặt được vào ngày đã qua');
+      return;
+    }
+    const from = day === td ? Math.max(ceilTo(now + 5, 15), 480) : 480;
     const s = nextFreeStart(allOn(day), from, t.duration);
     if (s === null) {
       say(`Ngày này không còn giờ trống đủ ${fmtDuration(t.duration)}`);
@@ -193,11 +215,11 @@ export function LichPage() {
   };
 
   const placeAll = () => {
-    if (!inbox.length) {
+    if (!trayTasks.length) {
       say('Hộp việc đang trống, không có gì cần xếp');
       return;
     }
-    const plan = autoPlan(inbox, data.tasks, { today: td, now });
+    const plan = autoPlan(trayTasks, data.tasks, { today: td, now });
     change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
       ...d,
       tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
@@ -311,12 +333,7 @@ export function LichPage() {
       const pv = previewRef.current;
       if (d.k === 'mv' || d.k === 'rz') {
         if (!d.moved) {
-          setSelId(d.id);
-          const el = document.querySelector<HTMLElement>(`.pg-cal .ev[data-id="${d.id}"]`);
-          const r = el?.getBoundingClientRect();
-          const x = r ? (r.right + 310 > innerWidth ? Math.max(10, r.left - 310) : r.right + 10) : 300;
-          const y = r ? Math.max(10, Math.min(innerHeight - 260, r.top)) : 200;
-          setPop({ kind: 'detail', id: d.id, x, y });
+          openDetail(d.id);
           return;
         }
         setPreview(null);
@@ -360,9 +377,6 @@ export function LichPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const previewRef = useRef<Preview | null>(null);
-  previewRef.current = preview;
-
   /* phím tắt: N thêm việc mới ở giờ trống tiếp theo, Delete xóa việc đang chọn */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -379,7 +393,7 @@ export function LichPage() {
           setPreview({ id: NEW_ID, date: day, start: s, duration: 30, title: 'Việc mới' });
           setPop({ kind: 'new', date: day, start: s, duration: 30, x: Math.max(300, innerWidth / 2 - 150), y: 160 });
         }
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selId) {
+      } else if (e.key === 'Delete' && selId && el.tagName !== 'BUTTON') {
         e.preventDefault();
         removeTask(selId);
         setSelId(null);
@@ -430,6 +444,7 @@ export function LichPage() {
     slots: slots ? slotsOn(date) : undefined,
     onFocus: startFocus,
     onToggleDone: toggleDone,
+    onOpen: (e: Ev) => openDetail(e.id),
   });
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -444,7 +459,7 @@ export function LichPage() {
   const nowRef = selDay === td ? now : -1;
   const nextEv = dayEvents.filter((e) => e.start > nowRef && !e.done).sort((a, b) => a.start - b.start)[0];
 
-  const trayProps = { tasks: inbox, today: td, labelOf, pendingId: preview?.fromTray ? preview.id : null, onQuickPlace: quickPlace };
+  const trayProps = { tasks: trayTasks, today: td, labelOf, pendingId: preview?.fromTray ? preview.id : null, onQuickPlace: quickPlace };
 
   const monthDayEvents = eventsOn(selDay);
   const bloomDays = monthGrid(monthAnchor).days.filter(
@@ -489,7 +504,7 @@ export function LichPage() {
         <button className="lc trb" type="button" aria-expanded={trayOpen} id="trayB" onClick={() => setTrayOpen((v) => !v)}>
           <Icon name="inbox" />
           Khay
-          {inbox.length > 0 && <span className="tcnt">{inbox.length}</span>}
+          {trayTasks.length > 0 && <span className="tcnt">{trayTasks.length}</span>}
         </button>
         <span className="vsep" aria-hidden="true" />
         <span className="lead2">Nhãn</span>
@@ -528,7 +543,7 @@ export function LichPage() {
             <aside className="tray scroll" aria-label="Việc chưa xếp lịch">
               <div className="sec">
                 <h3>
-                  Chưa xếp lịch <span>{inbox.length}</span>
+                  Chưa xếp lịch <span>{trayTasks.length}</span>
                 </h3>
                 <Tray {...trayProps} />
                 <div className="trh">Kéo một việc vào ô giờ</div>
@@ -648,7 +663,7 @@ export function LichPage() {
               </div>
               <div className="sec">
                 <h3>
-                  Chưa xếp lịch <span>{inbox.length}</span>
+                  Chưa xếp lịch <span>{trayTasks.length}</span>
                 </h3>
                 <Tray {...trayProps} />
                 <div className="trh">Bấm “+ Xếp” để đặt vào giờ trống gần nhất, hoặc kéo thả vào lịch</div>
@@ -760,6 +775,16 @@ export function LichPage() {
             setPop(null);
             patchTask(popEvent.id, { status: 'inbox', date: undefined, start: undefined }, `Đã đưa “${popEvent.title}” về Hộp việc`);
           }}
+          onReschedule={
+            !popEvent.done && popEvent.date < td
+              ? () => {
+                  const s0 = nextFreeStart(allOn(td).filter((o) => o.id !== popEvent.id), Math.max(ceilTo(now + 5, 15), 480), popEvent.duration);
+                  setPop(null);
+                  if (s0 === null) say(`Hôm nay không còn giờ trống đủ ${fmtDuration(popEvent.duration)}`);
+                  else commitMove(popEvent.id, td, s0, popEvent.duration, 'Đã dời');
+                }
+              : undefined
+          }
           onDelete={() => {
             setPop(null);
             setSelId(null);

@@ -1,12 +1,12 @@
 import { NavLink } from 'react-router-dom';
 import { useStore } from '../store/store';
-import { today } from '../lib/time';
+import { useClock } from '../lib/useClock';
 import { Icon } from './Icon';
 import { GROUPS, ROUTES } from './routes';
 
 export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
   const data = useStore((s) => s.data);
-  const td = today();
+  const { today: td } = useClock();
   const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
   const goals = data.goals.filter((g) => !g.done).length;
   const hDone = data.habits.filter((h) => h.log[td]).length;

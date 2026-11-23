@@ -53,3 +53,9 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Lịch, kéo thả một bước hoàn tác:** dời, đổi thời lượng, kéo việc từ khay vào lịch đều là một lần `Ctrl+Z`. Khi trùng giờ, thông báo nói rõ trùng với việc nào, và trong chi tiết có nút "Dời sang giờ trống".
 - **Lịch, các khối trùng giờ xếp cạnh nhau** thay vì chồng lên nhau; `Delete` xóa việc đang chọn (có Hoàn tác).
 - **Lịch tháng dùng dữ liệu thật:** hoa nở theo tỉ lệ việc đã đánh dấu xong, ngày chưa có việc là đất trống, không còn số ngẫu nhiên.
+- **Gõ tiếng Việt an toàn:** Enter không lưu sớm khi đang chốt chữ bằng bộ gõ (ô gõ nhanh, ô tạo việc ở Lịch, tạo nhãn, Ctrl K).
+- **Đồng hồ sống:** đường giờ, "Tiếp theo · còn N phút", khoảng trống và số đếm tự cập nhật mỗi 30 giây và khi mở lại tab.
+- **Không bao giờ xếp trùng giờ khi gợi ý:** menu giờ, gom việc ngắn, Từng việc và Nhịp tự xếp đều chỉ đặt vào chỗ còn trống thật; việc quá hạn được xếp vào hôm nay trước.
+- **Không việc nào biến mất:** việc đưa vào Hôm nay nhưng chưa có giờ hiện trong khay Lịch ("Hôm nay · chưa có giờ"). Việc đã qua giờ mà chưa xong hiện viền nét đứt (khác việc đã xong) và có nút "Dời sang hôm nay".
+- **Thao tác nguy hiểm có lối thoát:** "Đặt lại mẫu" phải bấm hai lần và hoàn tác được; dữ liệu lưu bị hỏng được giữ bản sao dự phòng và báo cho người dùng; Backspace không còn xóa việc.
+- **Bàn phím cho mọi khối:** khối việc trên Lịch Tab tới được và Enter mở chi tiết; bấm `?` xem toàn bộ phím tắt.

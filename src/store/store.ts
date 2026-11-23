@@ -2,7 +2,11 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { today } from '../lib/time';
 import { makeId, seedData } from './seed';
+import { fold, type QuickAddResult } from '../lib/quickadd';
 import { appDataSchema, type AppData, type Task, type Label } from './types';
+
+/** Màu gợi ý cho nhãn mới. */
+export const LABEL_SWATCHES = ['#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E36B', '#FF9AE0'];
 
 const STORAGE_KEY = 'nhip-v2';
 const VERSION = 1;
@@ -29,6 +33,10 @@ interface State {
   say: (message: string) => void;
   dismissToast: () => void;
   resetDemo: () => void;
+  /** Đặt lại dữ liệu mẫu nhưng cho phép hoàn tác. Dùng cho nút trong Cài đặt. */
+  resetDemoUndoable: () => void;
+  /** Thêm việc từ một câu gõ nhanh đã phân tích; tạo luôn nhãn mới nếu cần, chỉ một bước hoàn tác. */
+  addQuickTask: (parsed: QuickAddResult) => string | null;
 
   addTask: (input: Pick<Task, 'title'> & Partial<Task>) => string;
   updateTask: (id: string, patch: Partial<Task>) => void;
@@ -75,6 +83,37 @@ export const useStore = create<State>()(
       say: (message) => set({ toast: { id: ++toastSeq, message } }),
       dismissToast: () => set({ toast: null }),
       resetDemo: () => set({ data: seedData(today()), toast: null, history: [] }),
+      resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', () => seedData(today())),
+      addQuickTask: (parsed) => {
+        if (!parsed.title) return null;
+        const id = makeId('t');
+        get().change(`Đã thêm “${parsed.title}”`, (d) => {
+          let labelId = parsed.labelId ?? 'canhan';
+          let labels = d.labels;
+          if (!parsed.labelId && parsed.newLabel) {
+            const name = parsed.newLabel.charAt(0).toUpperCase() + parsed.newLabel.slice(1);
+            const existing = labels.find((l) => fold(l.name) === fold(name));
+            if (existing) labelId = existing.id;
+            else {
+              labelId = makeId('l');
+              labels = [...labels, { id: labelId, name, color: LABEL_SWATCHES[(labels.length - 4 + LABEL_SWATCHES.length) % LABEL_SWATCHES.length] }];
+            }
+          }
+          const task: Task = {
+            id,
+            title: parsed.title,
+            labelId,
+            duration: parsed.duration ?? 30,
+            status: 'inbox',
+            createdAt: today(),
+            ...(parsed.due ? { due: parsed.due } : {}),
+            ...(parsed.dueTime !== undefined ? { dueTime: parsed.dueTime } : {}),
+            ...(parsed.urgent ? { urgent: true } : {}),
+          };
+          return { ...d, labels, tasks: [task, ...d.tasks] };
+        });
+        return id;
+      },
 
       addTask: (input) => {
         const id = makeId('t');
@@ -148,6 +187,11 @@ export const useStore = create<State>()(
           },
         })),
       addLabel: (name, color) => {
+        const existing = get().data.labels.find((l) => fold(l.name) === fold(name));
+        if (existing) {
+          get().say(`Đã có nhãn “${existing.name}”`);
+          return existing.id;
+        }
         const label: Label = { id: makeId('l'), name, color };
         get().change(`Đã thêm nhãn “${name}”`, (d) => ({ ...d, labels: [...d.labels, label] }));
         return label.id;
@@ -157,10 +201,21 @@ export const useStore = create<State>()(
       name: STORAGE_KEY,
       version: VERSION,
       partialize: (s) => ({ data: s.data }),
-      /** Dữ liệu lưu không hợp lệ thì quay về dữ liệu mẫu thay vì làm hỏng app. */
+      /**
+       * Dữ liệu lưu không hợp lệ thì dùng dữ liệu mẫu để app vẫn mở được, nhưng trước đó chép bản cũ sang
+       * một khóa dự phòng và báo cho người dùng, để không mất dữ liệu trong im lặng.
+       */
       merge: (persisted, current) => {
-        const parsed = appDataSchema.safeParse((persisted as { data?: unknown } | undefined)?.data);
-        return parsed.success ? { ...current, data: parsed.data } : current;
+        const raw = (persisted as { data?: unknown } | undefined)?.data;
+        if (raw === undefined) return current;
+        const parsed = appDataSchema.safeParse(raw);
+        if (parsed.success) return { ...current, data: parsed.data };
+        try {
+          localStorage.setItem(`${STORAGE_KEY}-hong-${Date.now()}`, JSON.stringify(raw));
+        } catch {
+          /* hết chỗ lưu thì thôi */
+        }
+        return { ...current, toast: { id: ++toastSeq, message: 'Dữ liệu đã lưu không đọc được. Mình giữ một bản sao và dùng dữ liệu mẫu.' } };
       },
       migrate: (state) => state as State,
     },
@@ -169,5 +224,5 @@ export const useStore = create<State>()(
 
 /** Cho bản chụp ảnh và kiểm thử: ?reset=1 đặt lại dữ liệu mẫu. */
 export function applyResetParam(search: string = location.search) {
-  if (new URLSearchParams(search).has('reset')) useStore.getState().resetDemo();
+  if (import.meta.env.DEV && new URLSearchParams(search).has('reset')) useStore.getState().resetDemo();
 }

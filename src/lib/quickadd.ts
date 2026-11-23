@@ -17,14 +17,19 @@ export interface QuickAddResult {
 }
 
 /** Bỏ dấu từng ký tự nhưng giữ nguyên độ dài chuỗi để cắt đúng vị trí. */
-function fold(s: string): string {
+export function fold(s: string): string {
+  // theo từng đơn vị UTF-16 để chuỗi bỏ dấu luôn dài bằng chuỗi gốc (emoji chiếm 2 đơn vị)
   let out = '';
-  for (const c of s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
     if (c === 'đ' || c === 'Đ') out += 'd';
     else out += c.normalize('NFD')[0].toLowerCase();
   }
   return out;
 }
+
+/** Việc dài hơn 12 giờ coi như gõ nhầm, bỏ qua thời lượng. */
+const MAX_DURATION = 720;
 
 const WD: Record<string, number> = { '2': 0, hai: 0, '3': 1, ba: 1, '4': 2, tu: 2, '5': 3, nam: 3, '6': 4, sau: 4, '7': 5, bay: 5 };
 
@@ -135,7 +140,9 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
   let dm = take(/\b(\d+)\s*(?:p|ph|phut)(?=\s|$)/);
   if (dm) res.duration = +dm[1];
   else if ((dm = take(/\b(\d+(?:[.,]5)?)\s*(?:tieng|gio)(?=\s|$)/))) res.duration = Math.round(parseFloat(dm[1].replace(',', '.')) * 60);
-  if (res.duration !== undefined && res.duration <= 0) delete res.duration;
+  if (res.duration !== undefined && (res.duration <= 0 || res.duration > MAX_DURATION)) delete res.duration;
+  // có giờ mà không nói ngày: hiểu là hạn trong hôm nay
+  if (res.dueTime !== undefined && res.due === undefined) res.due = ctx.today;
 
   let title = '';
   for (let i = 0; i < text.length; i++) if (!removed[i]) title += text[i];

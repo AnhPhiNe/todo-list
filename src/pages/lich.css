@@ -367,3 +367,7 @@ html[data-kinh="trong"] .ev:not(:hover):not(.sel):not(.drag):not(.prev){box-shad
 .pg-cal .pop .pj{flex-wrap:wrap}
 .pg-cal .pop .pj button{white-space:nowrap}
 .pg-cal .pop .pm .chip{white-space:nowrap}
+
+/* việc đã qua giờ mà chưa đánh dấu xong: mờ nhẹ, viền nét đứt, khác hẳn việc đã xong */
+.pg-cal .ev.miss{opacity:.82;border-style:dashed}
+.pg-cal .ev:focus-visible{outline:2px solid var(--gold);outline-offset:1px}

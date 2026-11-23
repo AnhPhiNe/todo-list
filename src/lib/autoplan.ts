@@ -1,5 +1,5 @@
 import { addDays, type IsoDate } from './time';
-import { ceil15, freeSlots } from './schedule';
+import { ceil15, earliestStart } from './schedule';
 import type { Task } from '../store/types';
 
 export interface PlanResult {
@@ -11,14 +11,6 @@ export interface PlanResult {
 }
 
 const DAY_START = 540;
-const DAY_END = 1320;
-
-/** Tìm giờ sớm nhất còn trống đủ chỗ cho `duration` phút, trả về null nếu hết chỗ. */
-function earliest(blocks: Array<{ start: number; duration: number }>, from: number, duration: number): number | null {
-  const slots = freeSlots(blocks, from, DAY_END, 15);
-  const s = slots.find((x) => x.end - x.start >= duration);
-  return s ? s.start : null;
-}
 
 /**
  * Nhịp tự xếp việc trong Hộp việc:
@@ -49,9 +41,10 @@ export function autoPlan(inbox: Task[], all: Task[], ctx: { today: IsoDate; now:
       out.later++;
       continue;
     }
-    const wantsToday = t.urgent || t.due === ctx.today || t.duration <= 15;
+    const overdueOrToday = t.due !== undefined && t.due <= ctx.today;
+    const wantsToday = t.urgent || overdueOrToday || t.duration <= 15;
     if (wantsToday) {
-      const at = earliest(todayBlocks, Math.max(ceil15(ctx.now + 5), DAY_START), t.duration);
+      const at = earliestStart(todayBlocks, Math.max(ceil15(ctx.now + 5), DAY_START), t.duration);
       if (at !== null) {
         todayBlocks.push({ start: at, duration: t.duration });
         out.patches.set(t.id, { status: 'scheduled', date: ctx.today, start: at });
@@ -59,7 +52,7 @@ export function autoPlan(inbox: Task[], all: Task[], ctx: { today: IsoDate; now:
         continue;
       }
     }
-    const at = earliest(tomorrowBlocks, DAY_START, t.duration + 10);
+    const at = earliestStart(tomorrowBlocks, DAY_START, t.duration + 10);
     if (at !== null) {
       tomorrowBlocks.push({ start: at, duration: t.duration + 10 });
       out.patches.set(t.id, { status: 'scheduled', date: tomorrowIso, start: at });

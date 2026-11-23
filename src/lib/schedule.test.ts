@@ -1,4 +1,4 @@
-import { bestSlot, ceil15, freeSlots } from './schedule';
+import { bestSlot, ceil15, earliestStart, freeSlots } from './schedule';
 
 describe('khoảng trống trong ngày', () => {
   const blocks = [
@@ -29,5 +29,11 @@ describe('khoảng trống trong ngày', () => {
   it('làm tròn lên 15 phút', () => {
     expect(ceil15(871)).toBe(885);
     expect(ceil15(870)).toBe(870);
+  });
+
+  it('giờ sớm nhất đủ chỗ', () => {
+    expect(earliestStart(blocks, 870, 30)).toBe(885);
+    expect(earliestStart(blocks, 870, 60)).toBe(945);
+    expect(earliestStart(blocks, 870, 900)).toBeNull();
   });
 });

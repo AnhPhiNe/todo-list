@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
+import { isRealEnter } from '../lib/keys';
+import { parseQuickAdd } from '../lib/quickadd';
 import { today, fmtDuration } from '../lib/time';
 import { Icon } from './Icon';
 import { ROUTES } from './routes';
@@ -21,7 +23,7 @@ interface Item {
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const nav = useNavigate();
   const data = useStore((s) => s.data);
-  const addTask = useStore((s) => s.addTask);
+  const addQuickTask = useStore((s) => s.addQuickTask);
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,6 +46,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         { key: 'qa1', section: 'Thao tác nhanh', label: 'Bắt đầu phiên tập trung 25 phút', hint: 'Tập trung', icon: 'timer', quick: true, run: go('/tap-trung') },
         { key: 'qa2', section: 'Thao tác nhanh', label: 'Nhờ Nhịp tự xếp lịch hôm nay', hint: 'Lịch', icon: 'spark', quick: true, run: go('/lich?ai=1') },
         { key: 'qa3', section: 'Thao tác nhanh', label: 'Khép lại ngày với Nhật ký', hint: '1 phút', icon: 'book', quick: true, run: go('/nhat-ky') },
+        { key: 'qa4', section: 'Thao tác nhanh', label: 'Xem phím tắt', hint: '?', icon: 'spark', run: () => window.dispatchEvent(new Event('nhip:help')) },
       );
     }
     ROUTES.filter((r) => !raw || r.label.toLowerCase().includes(lq) || r.hint.toLowerCase().includes(lq)).forEach((r) =>
@@ -78,13 +81,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           label: `Thêm việc “${raw}” vào Hộp việc`,
           hint: 'Enter',
           quick: true,
-          run: () => addTask({ title: raw.charAt(0).toUpperCase() + raw.slice(1) }),
+          run: () => {
+            const parsed = parseQuickAdd(raw, { today: today(), labels: data.labels });
+            addQuickTask(parsed.title ? parsed : { title: raw.charAt(0).toUpperCase() + raw.slice(1) });
+          },
         },
         { key: 'ask', section: 'Tạo nhanh', label: `Hỏi Nhịp “${raw}”`, hint: 'Trợ lý', icon: 'spark', run: go(`/tro-ly?q=${encodeURIComponent(raw)}`) },
       );
     }
     return out;
-  }, [q, data, nav, addTask]);
+  }, [q, data, nav, addQuickTask]);
 
   useEffect(() => setIdx(0), [q]);
 
@@ -101,7 +107,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setIdx((i) => (items.length ? (i - 1 + items.length) % items.length : 0));
-    } else if (e.key === 'Enter' && items[idx]) {
+    } else if (isRealEnter(e) && items[idx]) {
       e.preventDefault();
       choose(items[idx]);
     }

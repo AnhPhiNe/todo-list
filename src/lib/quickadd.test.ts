@@ -72,4 +72,22 @@ describe('gõ nhanh', () => {
     expect(r.title).toBe('Mua 2 quà sinh nhật Mai');
     expect(r.due).toBeUndefined();
   });
+
+  it('emoji không làm lệch vị trí cắt', () => {
+    const r = p('🔥 họp nhóm thứ 6 lúc 9h');
+    expect(r.title).toBe('🔥 họp nhóm');
+    expect(r.due).toBe('2026-11-27');
+    expect(r.dueTime).toBe(540);
+  });
+
+  it('có giờ mà không có ngày thì hạn là hôm nay', () => {
+    const r = p('gọi điện lúc 4h chiều');
+    expect(r.due).toBe('2026-11-22');
+    expect(r.dueTime).toBe(16 * 60);
+  });
+
+  it('bỏ thời lượng vô lý', () => {
+    expect(p('đọc sách 5000 phút').duration).toBeUndefined();
+    expect(p('đọc sách 90 phút').duration).toBe(90);
+  });
 });

@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useStore } from '../store/store';
 import { Icon } from './Icon';
 
 export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const resetDemo = useStore((s) => s.resetDemo);
+  const resetDemo = useStore((s) => s.resetDemoUndoable);
+  const [sure, setSure] = useState(false);
   if (!open) return <div className="nscrim" />;
   return (
     <div
@@ -25,18 +27,24 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           <div className="nset-row">
             <div>
               <b>Dữ liệu mẫu</b>
-              <span>Đặt lại toàn bộ việc, thói quen và nhật ký về ban đầu</span>
+              <span>Thay toàn bộ việc, thói quen và nhật ký bằng dữ liệu mẫu. Hoàn tác được bằng Ctrl Z.</span>
             </div>
             <button
               type="button"
               className="b sm"
               style={{ color: '#FFB4A4' }}
               onClick={() => {
+                if (!sure) {
+                  setSure(true);
+                  return;
+                }
+                setSure(false);
                 resetDemo();
                 onClose();
               }}
+              onBlur={() => setSure(false)}
             >
-              Đặt lại mẫu
+              {sure ? 'Bấm lần nữa để xác nhận' : 'Đặt lại mẫu'}
             </button>
           </div>
         </div>

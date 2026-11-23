@@ -19,8 +19,10 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace }: Props) 
     <div className="tris" data-tray>
       {shown.map((t) => {
         const left = t.due ? diffDays(t.due, today) : null;
-        const dueText =
-          t.due === undefined || left === null
+        const loose = t.status === 'scheduled' && t.date !== undefined;
+        const dueText = loose
+          ? `${t.date === today ? 'Hôm nay' : `${WEEKDAY_SHORT[weekday(t.date as string)]} ${fmtDayMonth(t.date as string)}`} · chưa có giờ`
+          : t.due === undefined || left === null
             ? null
             : left === 0
               ? 'Hạn hôm nay'

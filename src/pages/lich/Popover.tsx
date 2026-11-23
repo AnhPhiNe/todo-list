@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clashes, type Ev } from '../../lib/calendar';
+import { isRealEnter } from '../../lib/keys';
 import { fmtClock, fmtDuration, fromIso, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
 import type { Label } from '../../store/types';
 
@@ -22,6 +23,8 @@ interface DetailProps {
   onDuplicate: () => void;
   onDelete: () => void;
   onUnschedule: () => void;
+  /** có khi việc đã qua giờ mà chưa xong */
+  onReschedule?: () => void;
 }
 
 function Shell({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
@@ -36,7 +39,7 @@ function Shell({ x, y, children }: { x: number; y: number; children: React.React
 }
 
 /** Chi tiết một khối việc: tên, giờ, cảnh báo trùng giờ và các thao tác nhanh. */
-export function DetailPopover({ ev, all, label, x, y, onFocus, onMoveFree, onDuplicate, onDelete, onUnschedule }: DetailProps) {
+export function DetailPopover({ ev, all, label, x, y, onFocus, onMoveFree, onDuplicate, onDelete, onUnschedule, onReschedule }: DetailProps) {
   const cl = clashes(ev, all);
   return (
     <Shell x={x} y={y}>
@@ -59,6 +62,14 @@ export function DetailPopover({ ev, all, label, x, y, onFocus, onMoveFree, onDup
           </span>
           <button className="b sm" type="button" onClick={onMoveFree}>
             ✦ Dời sang giờ trống
+          </button>
+        </div>
+      )}
+      {onReschedule && (
+        <div className="cfw">
+          <span>Chưa đánh dấu xong</span>
+          <button className="b sm" type="button" onClick={onReschedule}>
+            Dời sang hôm nay
           </button>
         </div>
       )}
@@ -113,7 +124,7 @@ export function NewPopover({ date, start, duration, labels, x, y, onSave, onCanc
         autoComplete="off"
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') onSave(title.trim() || 'Việc mới', labelId);
+          if (isRealEnter(e)) onSave(title.trim() || 'Việc mới', labelId);
           if (e.key === 'Escape') onCancel();
         }}
       />

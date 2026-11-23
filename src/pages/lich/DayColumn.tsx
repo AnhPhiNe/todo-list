@@ -20,16 +20,17 @@ interface Props {
   slots?: Slot[];
   onFocus: (e: Ev) => void;
   onToggleDone: (e: Ev) => void;
+  onOpen: (e: Ev) => void;
 }
 
 /** Một cột ngày trên lưới giờ, dùng cho cả chế độ Ngày và 7 ngày. */
-export function DayColumn({ date, hh, big, today, now, events, previewId, draggingId, selectedId, labelOf, slots, onFocus, onToggleDone }: Props) {
+export function DayColumn({ date, hh, big, today, now, events, previewId, draggingId, selectedId, labelOf, slots, onFocus, onToggleDone, onOpen }: Props) {
   const isToday = date === today;
   const height = GRID_HOURS * hh;
   const pastH = isToday && now >= GRID_START ? Math.min(height, ((now - GRID_START) / 60) * hh) : 0;
   const minLen = Math.ceil((28 / hh) * 60);
   const laid = layoutLanes(events, minLen);
-  const isPast = (e: Ev) => date < today || (isToday && e.start + e.duration <= now);
+  const ended = (e: Ev) => date < today || (isToday && e.start + e.duration <= now);
 
   return (
     <div className={'dcol' + (isToday ? ' td' : '')} data-day={date} data-hh={hh} style={{ ['--hh' as string]: `${hh}px`, height }}>
@@ -58,7 +59,8 @@ export function DayColumn({ date, hh, big, today, now, events, previewId, draggi
           hh={hh}
           big={big}
           label={labelOf(e.labelId)}
-          past={e.done || isPast(e)}
+          past={e.done}
+          missed={!e.done && ended(e)}
           live={isToday && !e.done && e.start <= now && e.start + e.duration > now}
           clash={clashes(e, events).length > 0}
           dragging={draggingId === e.id}
@@ -66,6 +68,7 @@ export function DayColumn({ date, hh, big, today, now, events, previewId, draggi
           selected={selectedId === e.id}
           onFocus={onFocus}
           onToggleDone={onToggleDone}
+          onOpen={onOpen}
         />
       ))}
       {now >= GRID_START &&

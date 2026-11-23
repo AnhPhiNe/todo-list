@@ -140,6 +140,17 @@ export function InboxCards({ tasks, today, labelOf, hint, onAct, total, summary 
                       }
                     : undefined
                 }
+                onPointerCancel={
+                  isTop
+                    ? (e) => {
+                        drag.current = null;
+                        e.currentTarget.classList.remove('drag');
+                        e.currentTarget.style.transform = '';
+                        setHot(null);
+                        if (stampRef.current) stampRef.current.style.opacity = '0';
+                      }
+                    : undefined
+                }
                 onPointerUp={
                   isTop
                     ? (e) => {

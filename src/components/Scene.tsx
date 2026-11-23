@@ -22,8 +22,14 @@ export function Scene() {
     root.classList.toggle('static', fixed);
   }, [sky, fixed]);
 
-  const W = typeof innerWidth === 'number' ? innerWidth : 1440;
-  const H = typeof innerHeight === 'number' ? innerHeight : 900;
+  const [size, setSize] = useState({ w: typeof innerWidth === 'number' ? innerWidth : 1440, h: typeof innerHeight === 'number' ? innerHeight : 900 });
+  useEffect(() => {
+    const onResize = () => setSize({ w: innerWidth, h: innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const W = size.w;
+  const H = size.h;
   const ox = 280 + (W - 320) * sky.arc;
   const oy = H * (0.62 - Math.sin(sky.arc * Math.PI) * 0.48);
   const stars = useMemo(() => {

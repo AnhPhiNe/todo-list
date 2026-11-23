@@ -4,6 +4,7 @@ import { CommandPalette } from './CommandPalette';
 import { Rail } from './Rail';
 import { Scene } from './Scene';
 import { SettingsModal } from './SettingsModal';
+import { ShortcutsModal } from './ShortcutsModal';
 import { useStore } from '../store/store';
 import { Toast } from './Toast';
 
@@ -16,6 +17,7 @@ const isTyping = (t: EventTarget | null) => {
 export function Layout() {
   const [palette, setPalette] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -25,13 +27,22 @@ export function Layout() {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping(e.target)) {
         e.preventDefault();
         useStore.getState().undo();
+      } else if (e.key === '?' && !isTyping(e.target)) {
+        e.preventDefault();
+        setHelp(true);
       } else if (e.key === 'Escape') {
         setPalette(false);
         setSettings(false);
+        setHelp(false);
       }
     };
+    const onHelp = () => setHelp(true);
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('nhip:help', onHelp);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('nhip:help', onHelp);
+    };
   }, []);
 
   return (
@@ -44,6 +55,7 @@ export function Layout() {
       <Toast />
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
+      <ShortcutsModal open={help} onClose={() => setHelp(false)} />
     </>
   );
 }
