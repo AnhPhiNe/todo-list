@@ -1,0 +1,119 @@
+import { z } from 'zod';
+
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const labelSchema = z.object({
+  id: z.string(),
+  name: z.string().min(1),
+  color: z.string(),
+  /** nhãn gốc không xóa được */
+  core: z.boolean().optional(),
+});
+export type Label = z.infer<typeof labelSchema>;
+
+export const taskSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1),
+  labelId: z.string(),
+  /** thời lượng dự kiến, phút */
+  duration: z.number().int().positive(),
+  /** inbox: chưa xếp lịch; scheduled: đã có ngày giờ; done: xong; later: để sau */
+  status: z.enum(['inbox', 'scheduled', 'done', 'later']),
+  /** ngày đã xếp lịch */
+  date: isoDate.optional(),
+  /** giờ bắt đầu, phút từ 0h */
+  start: z.number().int().min(0).max(1439).optional(),
+  /** hạn chót */
+  due: isoDate.optional(),
+  /** giờ của hạn chót, phút từ 0h */
+  dueTime: z.number().int().min(0).max(1439).optional(),
+  urgent: z.boolean().optional(),
+  createdAt: isoDate,
+  /** ngày việc được đánh dấu xong (đặt tự động) */
+  doneAt: isoDate.optional(),
+  /** khối nhắc này đến từ thói quen nào */
+  habitId: z.string().optional(),
+});
+export type Task = z.infer<typeof taskSchema>;
+
+export const habitSchema = z.object({
+  id: z.string(),
+  name: z.string().min(1),
+  labelId: z.string(),
+  /** số buổi mỗi tuần */
+  perWeek: z.number().int().min(1).max(7),
+  /** giờ nhắc "HH:MM" */
+  at: z.string().optional(),
+  log: z.record(z.string(), z.literal(true)),
+});
+export type Habit = z.infer<typeof habitSchema>;
+
+export const focusSessionSchema = z.object({
+  id: z.string(),
+  date: isoDate,
+  start: z.number().int().min(0).max(1439),
+  minutes: z.number().int().positive(),
+  title: z.string(),
+  labelId: z.string(),
+});
+export type FocusSession = z.infer<typeof focusSessionSchema>;
+
+export const journalEntrySchema = z.object({
+  date: isoDate,
+  /** 0 mệt, 1 hơi chán, 2 bình thường, 3 ổn, 4 tuyệt */
+  mood: z.number().int().min(0).max(4),
+  answers: z.array(z.string()),
+  free: z.string().optional(),
+});
+export type JournalEntry = z.infer<typeof journalEntrySchema>;
+
+export const goalSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1),
+  why: z.string().optional(),
+  doneWhen: z.string().optional(),
+  labelId: z.string(),
+  /** ngày bắt đầu, để tính nhịp độ so với thời gian */
+  start: isoDate.optional(),
+  due: isoDate.optional(),
+  /** số giờ mỗi tuần dành cho mục tiêu */
+  hours: z.number().positive().optional(),
+  done: z.boolean().optional(),
+  milestones: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      due: isoDate.optional(),
+      tasks: z.array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          done: z.boolean(),
+          date: isoDate.optional(),
+          /** việc thật trong kho khi đã đưa vào Hộp việc; xong theo việc thật */
+          taskId: z.string().optional(),
+          /** Nhịp mới đề xuất, chưa được nhận */
+          suggested: z.boolean().optional(),
+        }),
+      ),
+    }),
+  ),
+});
+export type Goal = z.infer<typeof goalSchema>;
+
+export const settingsSchema = z.object({
+  glass: z.enum(['trong', 'canbang', 'dam']),
+  focusGoalMinutes: z.number().int().positive(),
+});
+export type Settings = z.infer<typeof settingsSchema>;
+
+export const appDataSchema = z.object({
+  labels: z.array(labelSchema),
+  tasks: z.array(taskSchema),
+  habits: z.array(habitSchema),
+  goals: z.array(goalSchema),
+  focus: z.array(focusSessionSchema),
+  journal: z.array(journalEntrySchema),
+  settings: settingsSchema,
+});
+export type AppData = z.infer<typeof appDataSchema>;

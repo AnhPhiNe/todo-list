@@ -1,0 +1,268 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { today } from '../lib/time';
+import { makeId, seedData } from './seed';
+import { fold, type QuickAddResult } from '../lib/quickadd';
+import { appDataSchema, type AppData, type Task, type Label } from './types';
+
+/** Màu gợi ý cho nhãn mới. */
+export const LABEL_SWATCHES = ['#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E36B', '#FF9AE0'];
+
+const STORAGE_KEY = 'nhip-v2';
+const VERSION = 1;
+
+interface Toast {
+  id: number;
+  message: string;
+  /** thông báo này có nút Hoàn tác */
+  undoable?: boolean;
+}
+
+const HISTORY_LIMIT = 30;
+
+interface State {
+  data: AppData;
+  toast: Toast | null;
+  /** các bản dữ liệu trước mỗi thay đổi, để hoàn tác nhiều bước (không lưu lại khi tải trang) */
+  history: AppData[];
+
+  /** Chạy một thay đổi, lưu bản trước đó để hoàn tác và hiện thông báo. */
+  change: (message: string, mutate: (d: AppData) => AppData) => void;
+  /** Hoàn tác thay đổi gần nhất, dùng được cả khi thông báo đã tắt. */
+  undo: () => void;
+  say: (message: string) => void;
+  dismissToast: () => void;
+  resetDemo: () => void;
+  /** Đặt lại dữ liệu mẫu nhưng cho phép hoàn tác. Dùng cho nút trong Cài đặt. */
+  resetDemoUndoable: () => void;
+  /** Thêm việc từ một câu gõ nhanh đã phân tích; tạo luôn nhãn mới nếu cần, chỉ một bước hoàn tác. */
+  addQuickTask: (parsed: QuickAddResult) => string | null;
+
+  addTask: (input: Pick<Task, 'title'> & Partial<Task>) => string;
+  updateTask: (id: string, patch: Partial<Task>) => void;
+  /** Sửa một việc và cho phép hoàn tác kèm thông báo. */
+  patchTask: (id: string, patch: Partial<Task>, message: string) => void;
+  patchTasks: (ids: string[], patch: Partial<Task>, message: string) => void;
+  /** Chuyển việc sang trạng thái mới và đặt trước một việc khác (kéo thả giữa các cột). */
+  placeTask: (id: string, patch: Partial<Task>, beforeId: string | null, message: string) => void;
+  removeTask: (id: string) => void;
+  updateLabel: (id: string, patch: Partial<Pick<Label, 'name' | 'color'>>) => void;
+  /** Xóa nhãn: việc, thói quen, mục tiêu mang nhãn này chuyển về "Cá nhân". Nhãn gốc không xóa được. */
+  removeLabel: (id: string) => void;
+  toggleHabit: (habitId: string, date: string) => void;
+  addLabel: (name: string, color: string) => string;
+}
+
+let toastSeq = 0;
+
+/** Việc vừa chuyển sang xong thì ghi ngày xong; bỏ xong thì xóa ngày đó. Để thống kê đếm đúng ngày làm xong. */
+function stampDone(before: AppData, after: AppData): AppData {
+  if (before.tasks === after.tasks) return after;
+  const was = new Map(before.tasks.map((t) => [t.id, t]));
+  let changed = false;
+  const tasks = after.tasks.map((t) => {
+    if (t.status === 'done' && !t.doneAt && was.get(t.id)?.status !== 'done') {
+      changed = true;
+      return { ...t, doneAt: today() };
+    }
+    if (t.status !== 'done' && t.doneAt) {
+      changed = true;
+      const { doneAt: _drop, ...rest } = t;
+      return rest;
+    }
+    return t;
+  });
+  return changed ? { ...after, tasks } : after;
+}
+
+export const useStore = create<State>()(
+  persist(
+    (set, get) => ({
+      data: seedData(today()),
+      toast: null,
+      history: [],
+
+      change: (message, mutate) => {
+        const before = get().data;
+        const after = stampDone(before, mutate(before));
+        const id = ++toastSeq;
+        set((s) => ({
+          data: after,
+          history: [...s.history, before].slice(-HISTORY_LIMIT),
+          toast: { id, message, undoable: true },
+        }));
+      },
+      undo: () => {
+        const { history } = get();
+        if (!history.length) {
+          set({ toast: { id: ++toastSeq, message: 'Không còn gì để hoàn tác' } });
+          return;
+        }
+        set({ data: history[history.length - 1], history: history.slice(0, -1), toast: { id: ++toastSeq, message: 'Đã hoàn tác' } });
+      },
+      say: (message) => set({ toast: { id: ++toastSeq, message } }),
+      dismissToast: () => set({ toast: null }),
+      resetDemo: () => set({ data: seedData(today()), toast: null, history: [] }),
+      resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', () => seedData(today())),
+      addQuickTask: (parsed) => {
+        if (!parsed.title) return null;
+        const id = makeId('t');
+        get().change(`Đã thêm “${parsed.title}”`, (d) => {
+          let labelId = parsed.labelId ?? 'canhan';
+          let labels = d.labels;
+          if (!parsed.labelId && parsed.newLabel) {
+            const name = parsed.newLabel.charAt(0).toUpperCase() + parsed.newLabel.slice(1);
+            const existing = labels.find((l) => fold(l.name) === fold(name));
+            if (existing) labelId = existing.id;
+            else {
+              labelId = makeId('l');
+              labels = [...labels, { id: labelId, name, color: LABEL_SWATCHES[(labels.length - 4 + LABEL_SWATCHES.length) % LABEL_SWATCHES.length] }];
+            }
+          }
+          const task: Task = {
+            id,
+            title: parsed.title,
+            labelId,
+            duration: parsed.duration ?? 30,
+            status: 'inbox',
+            createdAt: today(),
+            ...(parsed.due ? { due: parsed.due } : {}),
+            ...(parsed.dueTime !== undefined ? { dueTime: parsed.dueTime } : {}),
+            ...(parsed.urgent ? { urgent: true } : {}),
+          };
+          return { ...d, labels, tasks: [task, ...d.tasks] };
+        });
+        return id;
+      },
+
+      addTask: (input) => {
+        const id = makeId('t');
+        const task: Task = {
+          id,
+          labelId: 'canhan',
+          duration: 30,
+          status: 'inbox',
+          createdAt: today(),
+          ...input,
+        };
+        get().change(`Đã thêm “${task.title}”`, (d) => ({ ...d, tasks: [task, ...d.tasks] }));
+        return id;
+      },
+      updateTask: (id, patch) =>
+        set((s) => ({ data: stampDone(s.data, { ...s.data, tasks: s.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }) })),
+      patchTask: (id, patch, message) => {
+        get().change(message, (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+      },
+      patchTasks: (ids, patch, message) => {
+        get().change(message, (d) => ({ ...d, tasks: d.tasks.map((t) => (ids.includes(t.id) ? { ...t, ...patch } : t)) }));
+      },
+      placeTask: (id, patch, beforeId, message) => {
+        get().change(message, (d) => {
+          const cur = d.tasks.find((t) => t.id === id);
+          if (!cur) return d;
+          const next: Task = { ...cur, ...patch };
+          const rest = d.tasks.filter((t) => t.id !== id);
+          const at = beforeId ? rest.findIndex((t) => t.id === beforeId) : -1;
+          if (at < 0) rest.push(next);
+          else rest.splice(at, 0, next);
+          return { ...d, tasks: rest };
+        });
+      },
+      updateLabel: (id, patch) => {
+        get().change(patch.name ? `Đã đổi tên nhãn thành “${patch.name}”` : 'Đã đổi màu nhãn', (d) => ({
+          ...d,
+          labels: d.labels.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        }));
+      },
+      removeLabel: (id) => {
+        const label = get().data.labels.find((l) => l.id === id);
+        if (!label || label.core) return;
+        const moved = get().data.tasks.filter((t) => t.labelId === id).length;
+        const to = <T extends { labelId: string }>(x: T): T => (x.labelId === id ? { ...x, labelId: 'canhan' } : x);
+        get().change(`Đã xóa nhãn “${label.name}”${moved ? `, ${moved} việc chuyển về Cá nhân` : ''}`, (d) => ({
+          ...d,
+          labels: d.labels.filter((l) => l.id !== id),
+          tasks: d.tasks.map(to),
+          habits: d.habits.map(to),
+          goals: d.goals.map(to),
+          focus: d.focus.map(to),
+        }));
+      },
+      removeTask: (id) => {
+        const t = get().data.tasks.find((x) => x.id === id);
+        if (!t) return;
+        get().change(`Đã xóa “${t.title}”`, (d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== id) }));
+      },
+      toggleHabit: (habitId, date) =>
+        set((s) => ({
+          data: {
+            ...s.data,
+            habits: s.data.habits.map((h) => {
+              if (h.id !== habitId) return h;
+              const log = { ...h.log };
+              if (log[date]) delete log[date];
+              else log[date] = true;
+              return { ...h, log };
+            }),
+          },
+        })),
+      addLabel: (name, color) => {
+        const existing = get().data.labels.find((l) => fold(l.name) === fold(name));
+        if (existing) {
+          get().say(`Đã có nhãn “${existing.name}”`);
+          return existing.id;
+        }
+        const label: Label = { id: makeId('l'), name, color };
+        get().change(`Đã thêm nhãn “${name}”`, (d) => ({ ...d, labels: [...d.labels, label] }));
+        return label.id;
+      },
+    }),
+    {
+      name: STORAGE_KEY,
+      version: VERSION,
+      partialize: (s) => ({ data: s.data }),
+      /**
+       * Dữ liệu lưu không hợp lệ thì dùng dữ liệu mẫu để app vẫn mở được, nhưng trước đó chép bản cũ sang
+       * một khóa dự phòng và báo cho người dùng, để không mất dữ liệu trong im lặng.
+       */
+      merge: (persisted, current) => {
+        const raw = (persisted as { data?: unknown } | undefined)?.data;
+        if (raw === undefined) return current;
+        const parsed = appDataSchema.safeParse(raw);
+        if (parsed.success) return { ...current, data: parsed.data };
+        try {
+          localStorage.setItem(`${STORAGE_KEY}-hong-${Date.now()}`, JSON.stringify(raw));
+        } catch {
+          /* hết chỗ lưu thì thôi */
+        }
+        return { ...current, toast: { id: ++toastSeq, message: 'Dữ liệu đã lưu không đọc được. Mình giữ một bản sao và dùng dữ liệu mẫu.' } };
+      },
+      migrate: (state) => state as State,
+    },
+  ),
+);
+
+/**
+ * Hai tab cùng mở: tab này ghi thì tab kia nạp lại, để lần ghi kế tiếp ở tab kia không đè mất thay đổi vừa rồi.
+ * Lịch sử hoàn tác của tab nạp lại bị bỏ vì nó thuộc về dữ liệu cũ.
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    void Promise.resolve(useStore.persist.rehydrate()).then(() => useStore.setState({ history: [] }));
+  });
+}
+
+/** Cho bản chụp ảnh và kiểm thử: ?reset=1 đặt lại dữ liệu mẫu. */
+export function applyResetParam(search: string = location.search) {
+  if (import.meta.env.DEV && new URLSearchParams(search).has('reset')) {
+    useStore.getState().resetDemo();
+    // bản dựng thử và chụp ảnh không cần màn chào; dùng ?welcome=1 để xem nó
+    try {
+      if (new URLSearchParams(search).has('welcome')) localStorage.removeItem('nhip-welcomed');
+      else localStorage.setItem('nhip-welcomed', '1');
+    } catch {
+      /* bỏ qua */
+    }
+  }
+}

@@ -1,22 +1,16 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import './styles/nhip.css';
-import App from './App';
+import { BrowserRouter } from 'react-router-dom';
+import { App } from './App';
+import { applyResetParam } from './store/store';
+import './styles/khung.css';
+
+applyResetParam();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary>
+    <BrowserRouter>
       <App />
-    </ErrorBoundary>
-  </StrictMode>
+    </BrowserRouter>
+  </StrictMode>,
 );
-
-// Register production PWA Service Worker for true offline support
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // ignore registration failure on restricted origins
-    });
-  });
-}

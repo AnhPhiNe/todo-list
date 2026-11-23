@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nhịp · Trợ lý</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="chung/khung.css?v=12">
+<style>
+.body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:0 26px 18px}
+.chat{flex:1;min-height:0;width:100%;max-width:760px;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent;padding:6px 6px 18px;display:flex;flex-direction:column;gap:18px}
+.msg{display:flex;gap:12px;align-items:flex-start;animation:mi .35s var(--spring)}
+@keyframes mi{from{opacity:0;transform:translateY(8px)}}
+.msg .av{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,rgba(154,135,255,.4),rgba(255,210,122,.3));color:#FFE8A6}
+.msg .av svg{width:17px;height:17px}
+.msg .mt{font-size:15.5px;line-height:1.6;color:var(--tx2);max-width:640px;padding-top:4px}
+.msg .mt b{color:#fff}
+.msg .mt .hi{font:800 26px/1.2 var(--fd);color:#fff;letter-spacing:-.02em;display:block;margin-bottom:6px}
+.msg.mine{justify-content:flex-end}
+.msg.mine .mt{background:rgba(255,255,255,.12);border-radius:18px 18px 4px 18px;padding:10px 16px;color:#fff;max-width:520px}
+.acts2{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.sug{margin-top:14px;border-top:1px solid var(--line)}
+.sug a.row{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--tx2);font-size:14.5px;transition:background .15s}
+.sug .row:hover{background:rgba(255,255,255,.04)}
+.sug .row i{width:8px;height:8px;border-radius:50%;background:#FFD27A;flex:none}
+.sug .row span{flex:1;min-width:0}
+.sug .row b{color:#fff}
+.sug .row em{font-style:normal;font:700 13px var(--fb);color:#fff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;width:100%;max-width:760px;padding:4px 6px 12px}
+.chips button{height:34px;padding:0 14px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);font:600 13.5px var(--fb);color:var(--tx2);transition:background .18s,color .18s}
+.chips button:hover{background:rgba(255,255,255,.16);color:#fff}
+.ask{width:100%;max-width:760px;display:flex;gap:10px;align-items:center;padding:8px 8px 8px 18px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2)}
+.ask:focus-within{border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.14)}
+.ask input{flex:1;border:0;background:transparent;outline:none;color:#fff;font:500 15.5px var(--fb);min-width:0}
+.ask input::placeholder{color:var(--tx3)}
+.typing{display:flex;gap:5px;padding:12px 0}
+.typing i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.6);animation:tp 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes tp{50%{opacity:.25;transform:translateY(-3px)}}
+</style>
+</head>
+<body data-page="ai">
+<main class="page" aria-label="Trợ lý Nhịp">
+  <header class="ph">
+    <h1>Trợ lý Nhịp</h1>
+    <div class="acts"><button class="b sm" type="button" id="clr">Trò chuyện mới</button></div>
+  </header>
+  <div class="body">
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="chips" id="chips"></div>
+    <form class="ask" id="form"><input id="inp" placeholder="Hỏi Nhịp, hoặc gõ “thêm” + tên việc…" autocomplete="off"><button class="b w sm" type="submit">Gửi</button></form>
+  </div>
+</main>
+<script src="chung/khung.js?v=9"></script>
+<script>
+(function(){
+var N=NHIP,esc=N.esc,Q=new URLSearchParams(location.search);
+var SP='<svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>';
+function fmtD(m){m=Math.round(m);if(m<60)return m+' phút';var h=Math.floor(m/60),r=m%60;return h+' giờ'+(r?' '+r:'');}
+var T=Q.get('t')!==null&&Q.get('t')!==''?+Q.get('t'):(function(){var d=new Date();return d.getHours()*60+d.getMinutes();})();
+function snap(){
+  var tasks=N.loadTasks(),ib=tasks.filter(function(x){return x.b==='inbox';}),H=N.loadHabits(),k=N.iso(N.TODAY);
+  return{ib:ib,short:ib.filter(function(x){return x.d<=15;}),urgent:ib.find(function(x){return x.pri||x.soon;})||ib[0],
+    H:H,hDone:H.filter(function(x){return x.log[k];}).length,hLeft:H.filter(function(x){return!x.log[k];}),
+    fm:N.focusLog().filter(function(x){return x.d===k;}).reduce(function(a,x){return a+x.min;},0)};
+}
+var chat=document.getElementById('chat'),inp=document.getElementById('inp');
+function add(cls,html){var d=document.createElement('div');d.className='msg '+cls;d.innerHTML=(cls==='mine'?'':'<div class="av">'+SP+'</div>')+'<div class="mt">'+html+'</div>';chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
+function btn(h,t,w){return'<a class="b sm'+(w?' w':'')+'" href="'+h+'">'+t+'</a>';}
+function hello(){
+  var s=snap(),g=T<720?'Chào buổi sáng':T<1080?'Chào buổi chiều':'Buổi tối bình yên';
+  var sug=[];
+  if(s.ib.length)sug.push('<a class="row" href="13-lich.html?ai=1"><i></i><span>Xếp giúp <b>'+s.ib.length+' việc</b> trong Hộp việc vào khoảng trống'+(s.short.length?' ('+s.short.length+' việc ngắn)':'')+'</span><em>Xếp lịch →</em></a>');
+  if(s.hLeft.length)sug.push('<a class="row" href="14-thoi-quen.html"><i></i><span>Còn <b>'+s.hLeft.length+' thói quen</b> chưa tick: '+esc(s.hLeft.slice(0,2).map(function(x){return x.n;}).join(', '))+'</span><em>Mở →</em></a>');
+  if(!sug.length)sug.push('<a class="row" href="18-nhat-ky.html"><i></i><span>Mọi thứ đã gọn. Khép lại ngày bằng một dòng nhật ký?</span><em>Viết →</em></a>');
+  add('','<span class="hi">'+g+'.</span>Hôm nay bạn đã tập trung <b>'+fmtD(s.fm)+'</b>, xong <b>'+s.hDone+'/'+s.H.length+'</b> thói quen. Mình có '+sug.length+' gợi ý:<div class="sug">'+sug.join('')+'</div>');
+}
+var CH=['Nên làm việc nào trước?','Giờ nào tập trung tốt nhất?','Tóm tắt hôm nay'];
+document.getElementById('chips').innerHTML=CH.map(function(c){return'<button type="button" data-q="'+c+'">'+c+'</button>';}).join('');
+function answer(v){
+  var s=snap(),q=v.toLowerCase();
+  if(/^(nhắc|thêm|tạo|gieo)\s/.test(q)){
+    var clean=v.replace(/^(nhắc|thêm|tạo|gieo)\s+(việc\s+)?/i,'').trim()||v,S=N.loadTasks(),id=Math.max.apply(null,S.map(function(x){return x.id;}).concat([100]))+1,t=clean.charAt(0).toUpperCase()+clean.slice(1);
+    S.unshift({id:id,t:t,p:'canhan',d:30,age:0,b:'inbox'});N.saveTasks(S);N.badge(S.filter(function(x){return x.b==='inbox';}).length);
+    return'Đã thêm <b>“'+esc(t)+'”</b> vào Hộp việc.<div class="acts2">'+btn('12-hop-viec.html','Mở Hộp việc')+'</div>';
+  }
+  if(/trước|ưu tiên|bắt đầu|làm gì/.test(q))return s.urgent?'Làm <b>'+esc(s.urgent.t)+'</b> trước ('+fmtD(s.urgent.d)+(s.urgent.due?', hạn '+esc(s.urgent.due):'')+'). Một phiên 25 phút là đủ khởi động.<div class="acts2">'+btn('15-tap-trung.html?task='+encodeURIComponent(s.urgent.t),'Tập trung việc này',1)+'</div>':'Hộp việc đang trống, bạn cứ bám theo các khối đã xếp trên Lịch.';
+  if(/giờ vàng|khung giờ|giờ nào|tốt nhất/.test(q))return'Bạn tập trung sâu nhất khoảng <b>8–12 giờ sáng</b>. Để việc khó vào đó, việc ngắn ≤15 phút dồn sau 15:30.<div class="acts2">'+btn('17-thong-ke.html','Xem thống kê')+'</div>';
+  if(/xếp|lịch/.test(q))return s.ib.length?'Có <b>'+s.ib.length+' việc</b> chờ xếp. Nhịp sẽ đặt vừa vào chỗ trống, không trùng giờ.<div class="acts2">'+btn('13-lich.html?ai=1','Xếp giúp tôi',1)+'</div>':'Hộp việc đang trống, không có gì cần xếp.';
+  if(/thói quen/.test(q))return s.hLeft.length?'Còn <b>'+s.hLeft.length+'</b> thói quen chưa tick: <b>'+esc(s.hLeft.map(function(x){return x.n;}).join(', '))+'</b>.<div class="acts2">'+btn('14-thoi-quen.html','Mở Thói quen')+'</div>':'Bạn đã xong hết thói quen hôm nay.';
+  if(/mục tiêu/.test(q))return'Mục tiêu và các chặng ở trang riêng, mở ra để chọn việc tiếp theo.<div class="acts2">'+btn('16-muc-tieu.html','Mở Mục tiêu')+'</div>';
+  if(/tóm tắt|hôm nay|tổng/.test(q))return'Hôm nay: tập trung <b>'+fmtD(s.fm)+'</b>, xong <b>'+s.hDone+'/'+s.H.length+'</b> thói quen, còn <b>'+s.ib.length+' việc</b> trong Hộp việc.';
+  return'Mình chưa hiểu câu này. Bạn thử hỏi “Nên làm việc nào trước?”, “Xếp lịch giúp”, hoặc gõ “thêm” + tên việc.';
+}
+function ask(v){
+  v=v.trim();if(!v)return;add('mine',esc(v));
+  var t=add('','<div class="typing"><i></i><i></i><i></i></div>');
+  setTimeout(function(){t.querySelector('.mt').innerHTML=answer(v);chat.scrollTop=chat.scrollHeight;},550);
+}
+document.getElementById('form').onsubmit=function(e){e.preventDefault();var v=inp.value;inp.value='';ask(v);};
+document.getElementById('chips').onclick=function(e){var b=e.target.closest('button');if(b)ask(b.dataset.q);};
+document.getElementById('clr').onclick=function(){chat.innerHTML='';hello();inp.focus();};
+hello();
+if(Q.get('q'))ask(Q.get('q'));
+setTimeout(function(){inp.focus();},50);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,850 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Icon } from '../components/Icon';
+import { PageHeader } from '../components/PageHeader';
+import { autoPlan } from '../lib/autoplan';
+import {
+  addMonths,
+  monthGrid,
+  busyMinutes,
+  clampStart,
+  clashes,
+  eventsOf,
+  GRID_HOURS,
+  GRID_START,
+  nextFreeStart,
+  snap15,
+  toEv,
+  type Ev,
+} from '../lib/calendar';
+import { freeSlots } from '../lib/schedule';
+import { skyAt, mix } from '../lib/sky';
+import {
+  addDays,
+  ceilTo,
+  diffDays,
+  fmtClock,
+  fmtDuration,
+  fromIso,
+  weekday,
+  WEEKDAY_LONG,
+  WEEKDAY_SHORT,
+  type IsoDate,
+} from '../lib/time';
+import { useClock } from '../lib/useClock';
+import { makeId } from '../store/seed';
+import { useStore } from '../store/store';
+import type { Label, Task } from '../store/types';
+import { DayColumn } from './lich/DayColumn';
+import { MonthView, dayProgress } from './lich/MonthView';
+import { Plant } from './lich/Plant';
+import { DetailPopover, NewPopover, type PopState } from './lich/Popover';
+import { Tray } from './lich/Tray';
+import './lich.css';
+
+type View = 'd' | 'w' | 'm';
+const HH_WEEK = 64;
+const HH_DAY = 72;
+const NEW_ID = '__new';
+
+interface Preview {
+  id: string;
+  date: IsoDate;
+  start: number;
+  duration: number;
+  title?: string;
+  labelId?: string;
+  fromTray?: boolean;
+}
+
+type Drag =
+  | { k: 'mv' | 'rz'; id: string; sx: number; sy: number; off: number; orig: { date: IsoDate; start: number; duration: number }; moved: boolean }
+  | { k: 'new'; date: IsoDate; s0: number; sx: number; sy: number; moved: boolean }
+  | { k: 'tr'; task: Task; sx: number; sy: number; moved: boolean };
+
+function skyGradient(): string {
+  const stops: string[] = [];
+  for (let h = 6; h <= 24; h++) stops.push(`${mix(skyAt(h * 60)[1], '#31496F', 0.5)} ${(((h - 6) / 18) * 100).toFixed(1)}%`);
+  return `linear-gradient(180deg,${stops.join(',')})`;
+}
+
+export function LichPage() {
+  const data = useStore((s) => s.data);
+  const change = useStore((s) => s.change);
+  const patchTask = useStore((s) => s.patchTask);
+  const removeTask = useStore((s) => s.removeTask);
+  const say = useStore((s) => s.say);
+  const nav = useNavigate();
+  const [sp, setSp] = useSearchParams();
+
+  const { today: td, now } = useClock();
+  const view: View = sp.get('v') === 'd' ? 'd' : sp.get('v') === 'm' ? 'm' : 'w';
+  const setView = (v: View) =>
+    setSp(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.set('v', v);
+        return n;
+      },
+      { replace: true },
+    );
+
+  const [selDay, setSelDay] = useState<IsoDate>(td);
+  const [off, setOff] = useState(0);
+  const [mOff, setMOff] = useState(0);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [trayOpen, setTrayOpen] = useState(false);
+  const [selId, setSelId] = useState<string | null>(null);
+  const [pop, setPop] = useState<PopState>(null);
+  const previewRef = useRef<Preview | null>(null);
+  const [preview, setPreviewState] = useState<Preview | null>(null);
+  /** Đặt bản xem trước và ghi ngay vào ref để thao tác thả chuột luôn thấy giá trị mới nhất. */
+  const setPreview = (p: Preview | null | ((prev: Preview | null) => Preview | null)) => {
+    const next = typeof p === 'function' ? p(previewRef.current) : p;
+    previewRef.current = next;
+    setPreviewState(next);
+  };
+  const [ghost, setGhost] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [tip, setTip] = useState<{ x: number; y: number; c: string; n: string; t: string; p: number } | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const dayTrackRef = useRef<HTMLDivElement>(null);
+  const weekBodyRef = useRef<HTMLDivElement>(null);
+
+  const labels = data.labels;
+  const labelOf = (id: string): Label => labels.find((l) => l.id === id) ?? labels[labels.length - 1];
+  /** Việc chờ xếp giờ: trong Hộp việc, hoặc đã có ngày (đưa vào Hôm nay) nhưng chưa có giờ. */
+  const trayTasks = useMemo(
+    () => data.tasks.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.date !== undefined && t.start === undefined)),
+    [data.tasks],
+  );
+
+  /* ---------- dữ liệu theo ngày (có áp dụng bản xem trước khi kéo) ---------- */
+  const eventsOn = (date: IsoDate, withHidden = true): Ev[] => {
+    const base = eventsOf(data.tasks, date, withHidden ? hidden : new Set()).filter((e) => e.id !== preview?.id);
+    if (preview && preview.date === date) {
+      const t = data.tasks.find((x) => x.id === preview.id);
+      base.push({
+        id: preview.id,
+        title: preview.title ?? t?.title ?? 'Việc mới',
+        labelId: preview.labelId ?? t?.labelId ?? 'canhan',
+        date,
+        start: preview.start,
+        duration: preview.duration,
+        done: false,
+      });
+    }
+    return base.sort((a, b) => a.start - b.start || b.duration - a.duration);
+  };
+  const allOn = (date: IsoDate) => eventsOn(date, false);
+
+  const slotsOn = (date: IsoDate) => {
+    if (date < td) return [];
+    const from = date === td ? Math.max(ceilTo(now + 5, 15), 480) : 480;
+    return freeSlots(allOn(date).map((e) => ({ start: e.start, duration: e.duration })), from, 1320, 30);
+  };
+
+  /* ---------- điều hướng ---------- */
+  const weekStart = addDays(td, -1 + off * 7);
+  const monthAnchor = addMonths(td, mOff);
+  const stripStart = (() => {
+    const inWeek = diffDays(selDay, weekStart);
+    if (inWeek >= 0 && inWeek < 7) return weekStart;
+    const k = (((diffDays(selDay, addDays(td, -1))) % 7) + 7) % 7;
+    return addDays(selDay, -k);
+  })();
+  const go = (dir: -1 | 1) => {
+    setPop(null);
+    setPreview(null);
+    if (view === 'd') setSelDay((d) => addDays(d, dir));
+    else if (view === 'w') setOff((o) => o + dir);
+    else setMOff((m) => m + dir);
+  };
+  const goToday = () => {
+    setSelDay(td);
+    setOff(0);
+    setMOff(0);
+  };
+  const rangeLabel = (() => {
+    if (view === 'm') {
+      const d = fromIso(monthAnchor);
+      return `Tháng ${d.getMonth() + 1}, ${d.getFullYear()}`;
+    }
+    if (view === 'd') {
+      const d = fromIso(selDay);
+      return `${WEEKDAY_LONG[weekday(selDay)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
+    }
+    const a = fromIso(weekStart);
+    const b = fromIso(addDays(weekStart, 6));
+    return `${a.getDate()}${a.getMonth() !== b.getMonth() ? ` tháng ${a.getMonth() + 1}` : ''} – ${b.getDate()} tháng ${b.getMonth() + 1}`;
+  })();
+
+  /* ---------- thao tác ---------- */
+  const when = (date: IsoDate, start: number) => `${WEEKDAY_SHORT[weekday(date)]} ${fmtClock(start)}`;
+
+  const commitMove = (id: string, date: IsoDate, start: number, duration: number, verb: string) => {
+    const t = data.tasks.find((x) => x.id === id);
+    if (!t) return;
+    const probe: Ev = { id, title: t.title, labelId: t.labelId, date, start, duration, done: false };
+    const cf = clashes(probe, eventsOf(data.tasks, date));
+    patchTask(id, { date, start, duration, status: t.status === 'inbox' ? 'scheduled' : t.status }, `${verb} “${t.title}” ${when(date, start)} – ${fmtClock(start + duration)}${cf.length ? ` · trùng với “${cf[0].title}”` : ''}`);
+  };
+
+  const openDetail = (id: string) => {
+    setSelId(id);
+    const el = document.querySelector<HTMLElement>(`.pg-cal .ev[data-id="${id}"]`);
+    const r = el?.getBoundingClientRect();
+    const x = r ? (r.right + 310 > innerWidth ? Math.max(10, r.left - 310) : r.right + 10) : 300;
+    const y = r ? Math.max(10, Math.min(innerHeight - 300, r.top)) : 200;
+    setPop({ kind: 'detail', id, x, y });
+  };
+
+  const quickPlace = (t: Task) => {
+    const day = view === 'd' ? selDay : td;
+    if (day < td) {
+      say('Không đặt được vào ngày đã qua');
+      return;
+    }
+    const from = day === td ? Math.max(ceilTo(now + 5, 15), 480) : 480;
+    const s = nextFreeStart(allOn(day), from, t.duration);
+    if (s === null) {
+      say(`Ngày này không còn giờ trống đủ ${fmtDuration(t.duration)}`);
+      return;
+    }
+    commitMove(t.id, day, s, t.duration, 'Đã đặt');
+  };
+
+  const placeAll = () => {
+    if (!trayTasks.length) {
+      say('Hộp việc đang trống, không có gì cần xếp');
+      return;
+    }
+    const plan = autoPlan(trayTasks, data.tasks, { today: td, now });
+    change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
+    }));
+  };
+
+  const createTask = (date: IsoDate, start: number, duration: number, title: string, labelId: string) => {
+    const id = makeId('t');
+    change(`Đã thêm “${title}” ${when(date, start)}`, (d) => ({
+      ...d,
+      tasks: [{ id, title, labelId, duration, status: 'scheduled', date, start, createdAt: td }, ...d.tasks],
+    }));
+    setSelId(id);
+  };
+
+  const toggleDone = (e: Ev) => {
+    patchTask(e.id, { status: e.done ? 'scheduled' : 'done' }, e.done ? `Đã bỏ dấu xong “${e.title}”` : `Đã xong “${e.title}”`);
+  };
+  const startFocus = (e: Ev) => nav(`/tap-trung?task=${encodeURIComponent(e.title)}&min=${e.duration}&p=${e.labelId}`);
+
+  /* ---------- kéo thả ---------- */
+  const commitRef = useRef(commitMove);
+  commitRef.current = commitMove;
+  const st = useRef({ data, view, hidden, td, now });
+  st.current = { data, view, hidden, td, now };
+
+  useEffect(() => {
+    const colAt = (x: number, y: number): HTMLElement | null => {
+      for (const el of document.elementsFromPoint(x, y)) if ((el as HTMLElement).classList?.contains('dcol')) return el as HTMLElement;
+      return null;
+    };
+    const minAt = (col: HTMLElement, y: number) => GRID_START + ((y - col.getBoundingClientRect().top) / +(col.dataset.hh ?? 64)) * 60;
+    const colOf = (date: string) => document.querySelector<HTMLElement>(`.pg-cal .dcol[data-day="${date}"]`);
+    const taskOf = (id: string) => st.current.data.tasks.find((t) => t.id === id);
+
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest('.pop')) {
+        setPop((p) => {
+          if (p) setPreview((pv) => (pv?.id === NEW_ID ? null : pv));
+          return null;
+        });
+      }
+      setTip(null);
+      if (e.button !== 0 || t.closest('button') || t.closest('.pop') || !t.closest('.pg-cal')) return;
+      const evEl = t.closest<HTMLElement>('.ev');
+      const tri = t.closest<HTMLElement>('.tri');
+      const col = t.closest<HTMLElement>('.dcol');
+      if (evEl && col) {
+        const task = taskOf(evEl.dataset.id ?? '');
+        if (!task || task.date === undefined || task.start === undefined) return;
+        dragRef.current = {
+          k: t.classList.contains('rz') ? 'rz' : 'mv',
+          id: task.id,
+          sx: e.clientX,
+          sy: e.clientY,
+          off: minAt(col, e.clientY) - task.start,
+          orig: { date: task.date, start: task.start, duration: task.duration },
+          moved: false,
+        };
+        e.preventDefault();
+      } else if (tri) {
+        const task = st.current.data.tasks.find((x) => x.id === tri.dataset.tid);
+        if (task) {
+          dragRef.current = { k: 'tr', task, sx: e.clientX, sy: e.clientY, moved: false };
+          e.preventDefault();
+        }
+      } else if (col) {
+        dragRef.current = { k: 'new', date: col.dataset.day ?? '', s0: snap15(minAt(col, e.clientY) - 7), sx: e.clientX, sy: e.clientY, moved: false };
+        e.preventDefault();
+      }
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      if (!d.moved) {
+        if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
+        d.moved = true;
+      }
+      const col = colAt(e.clientX, e.clientY);
+      if (d.k === 'mv') {
+        if (!col) return;
+        const task = taskOf(d.id);
+        if (!task) return;
+        const date = col.dataset.day ?? d.orig.date;
+        setPreview({ id: d.id, date, start: clampStart(snap15(minAt(col, e.clientY) - d.off), d.orig.duration), duration: d.orig.duration });
+      } else if (d.k === 'rz') {
+        const c = colOf(d.orig.date);
+        if (!c) return;
+        setPreview({ id: d.id, date: d.orig.date, start: d.orig.start, duration: Math.max(15, Math.min(1440 - d.orig.start, snap15(minAt(c, e.clientY)) - d.orig.start)) });
+      } else if (d.k === 'new') {
+        const c = colOf(d.date);
+        if (!c) return;
+        setPreview({ id: NEW_ID, date: d.date, start: d.s0, duration: Math.max(15, snap15(minAt(c, e.clientY)) - d.s0), title: 'Việc mới' });
+      } else if (d.k === 'tr') {
+        setGhost({ x: e.clientX, y: e.clientY, text: `${d.task.title} · ${fmtDuration(d.task.duration)}` });
+        if (col) {
+          const date = col.dataset.day ?? td;
+          setPreview({ id: d.task.id, date, start: clampStart(snap15(minAt(col, e.clientY) - 15), d.task.duration), duration: d.task.duration, fromTray: true });
+          setGhost((g) => (g ? { ...g, text: '' } : g));
+        } else setPreview(null);
+      }
+    };
+
+    const onUp = (e: PointerEvent) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      setGhost(null);
+      if (!d) return;
+      const pv = previewRef.current;
+      if (d.k === 'mv' || d.k === 'rz') {
+        if (!d.moved) {
+          openDetail(d.id);
+          return;
+        }
+        setPreview(null);
+        if (pv && pv.id === d.id) commitRef.current(d.id, pv.date, pv.start, pv.duration, d.k === 'mv' ? 'Đã dời' : 'Đã đổi thời lượng');
+      } else if (d.k === 'new') {
+        if (!d.moved || !pv || pv.id !== NEW_ID) {
+          setPreview(null);
+          return;
+        }
+        const col = colOf(pv.date);
+        const r = col?.getBoundingClientRect();
+        setPop({ kind: 'new', date: pv.date, start: pv.start, duration: pv.duration, x: Math.min(innerWidth - 300, (r ? r.left : 300) + 60), y: Math.min(innerHeight - 260, Math.max(10, e.clientY - 40)) });
+      } else if (d.k === 'tr') {
+        setPreview(null);
+        if (d.moved && pv && pv.id === d.task.id) commitRef.current(d.task.id, pv.date, pv.start, pv.duration, 'Đã đặt');
+      }
+    };
+
+    const onDbl = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest('.pg-cal') || t.closest('.ev') || t.closest('.pop')) return;
+      const col = t.closest<HTMLElement>('.dcol');
+      if (!col) return;
+      const date = col.dataset.day ?? td;
+      const start = clampStart(snap15(minAt(col, e.clientY) - 7), 30);
+      setPreview({ id: NEW_ID, date, start, duration: 30, title: 'Việc mới' });
+      setPop({ kind: 'new', date, start, duration: 30, x: Math.min(innerWidth - 300, e.clientX + 12), y: Math.min(innerHeight - 260, Math.max(10, e.clientY - 40)) });
+    };
+
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('dblclick', onDbl);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('dblclick', onDbl);
+    };
+    // các hàm commitMove và say đọc dữ liệu mới nhất qua st.current
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* phím tắt: N thêm việc mới ở giờ trống tiếp theo, Delete xóa việc đang chọn */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') {
+        setPop(null);
+        setPreview((p) => (p?.id === NEW_ID ? null : p));
+      } else if (e.key.toLowerCase() === 'n' && view !== 'm') {
+        e.preventDefault();
+        const day = view === 'd' ? selDay : td;
+        const s = nextFreeStart(allOn(day), day === td ? Math.max(ceilTo(now + 5, 15), 480) : 480, 30);
+        if (s !== null) {
+          setPreview({ id: NEW_ID, date: day, start: s, duration: 30, title: 'Việc mới' });
+          setPop({ kind: 'new', date: day, start: s, duration: 30, x: Math.max(300, innerWidth / 2 - 150), y: 160 });
+        }
+      } else if (e.key === 'Delete' && selId && el.tagName !== 'BUTTON') {
+        e.preventDefault();
+        removeTask(selId);
+        setSelId(null);
+        setPop(null);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  /* cuộn lưới tới gần giờ hiện tại khi mở */
+  useEffect(() => {
+    const y = Math.max(0, Math.floor((((Math.min(now, 1260) - GRID_START) / 60) * (view === 'd' ? HH_DAY : HH_WEEK) - 160) / HH_WEEK) * HH_WEEK + 20);
+    if (view === 'd' && dayTrackRef.current) dayTrackRef.current.scrollTop = y;
+    if (view === 'w' && weekBodyRef.current) weekBodyRef.current.scrollTop = y;
+    // chỉ khi đổi chế độ xem
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  const sky = useMemo(skyGradient, []);
+  const popEvent = pop?.kind === 'detail' ? allOn(data.tasks.find((t) => t.id === pop.id)?.date ?? td).find((e) => e.id === pop.id) : undefined;
+
+  /* ---------- hiển thị ---------- */
+  const hourLabels = (hh: number, nowShown: boolean) => {
+    const out: React.ReactNode[] = [];
+    for (let h = 7; h < 24; h++) {
+      if (nowShown && Math.abs(h * 60 - now) < 20) continue;
+      out.push(
+        <span key={h} className="hr" style={{ top: (h - 6) * hh }}>
+          {h}:00
+        </span>,
+      );
+    }
+    return out;
+  };
+
+  const colProps = (date: IsoDate, hh: number, big: boolean, slots = false) => ({
+    date,
+    hh,
+    big,
+    today: td,
+    now,
+    events: eventsOn(date),
+    previewId: preview?.id ?? null,
+    draggingId: preview && preview.id !== NEW_ID ? preview.id : null,
+    selectedId: selId,
+    labelOf,
+    slots: slots ? slotsOn(date) : undefined,
+    onFocus: startFocus,
+    onToggleDone: toggleDone,
+    onOpen: (e: Ev) => openDetail(e.id),
+  });
+
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const stripDays = Array.from({ length: 7 }, (_, i) => addDays(stripStart, i));
+
+  // thanh tổng kết ngày
+  const dayEvents = allOn(selDay).filter((e) => e.id !== NEW_ID);
+  const total = busyMinutes(dayEvents);
+  const freeTotal = slotsOn(selDay).reduce((a, s) => a + s.end - s.start, 0);
+  const byLabel = new Map<string, number>();
+  dayEvents.forEach((e) => byLabel.set(e.labelId, (byLabel.get(e.labelId) ?? 0) + e.duration));
+  const nowRef = selDay === td ? now : -1;
+  const nextEv = dayEvents.filter((e) => e.start > nowRef && !e.done).sort((a, b) => a.start - b.start)[0];
+
+  const trayProps = { tasks: trayTasks, today: td, labelOf, pendingId: preview?.fromTray ? preview.id : null, onQuickPlace: quickPlace };
+
+  const monthDayEvents = eventsOn(selDay);
+  const bloomDays = monthGrid(monthAnchor).days.filter(
+    (d) => fromIso(d).getMonth() === fromIso(monthAnchor).getMonth() && d !== td && dayProgress(eventsOf(data.tasks, d, hidden), d, td, now) >= 0.8,
+  ).length;
+
+  return (
+    <div className={'pg-cal v' + view + (trayOpen ? ' trayon' : '')} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      <PageHeader title="Lịch">
+        <div className="navb" style={{ marginRight: 'auto' }}>
+          <button className="b ic" type="button" aria-label="Trước" onClick={() => go(-1)}>
+            <Icon name="chevL" />
+          </button>
+          <button className="b" type="button" onClick={goToday}>
+            Hôm nay
+          </button>
+          <button className="b ic" type="button" aria-label="Sau" onClick={() => go(1)}>
+            <Icon name="chevR" />
+          </button>
+          <span className="rg">{rangeLabel}</span>
+        </div>
+        <div className="seg" role="tablist" aria-label="Kiểu xem">
+          {(
+            [
+              ['d', 'Ngày'],
+              ['w', '7 ngày'],
+              ['m', 'Tháng'],
+            ] as const
+          ).map(([v, label]) => (
+            <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <button className="b ai" type="button" onClick={placeAll}>
+          <Icon name="spark" />
+          Nhịp xếp giúp
+        </button>
+      </PageHeader>
+
+      <div className="subb">
+        <button className="lc trb" type="button" aria-expanded={trayOpen} id="trayB" onClick={() => setTrayOpen((v) => !v)}>
+          <Icon name="inbox" />
+          Khay
+          {trayTasks.length > 0 && <span className="tcnt">{trayTasks.length}</span>}
+        </button>
+        <span className="vsep" aria-hidden="true" />
+        <span className="lead2">Nhãn</span>
+        <div className="lchips" role="group" aria-label="Lọc theo nhãn">
+          {labels.map((l) => {
+            const off = hidden.has(l.id);
+            return (
+              <button
+                key={l.id}
+                type="button"
+                className={'lc' + (off ? ' off' : '')}
+                style={{ ['--c' as string]: l.color }}
+                title={off ? 'Đang ẩn · bấm để hiện' : 'Bấm để ẩn'}
+                aria-pressed={!off}
+                onClick={() =>
+                  setHidden((h) => {
+                    const n = new Set(h);
+                    if (n.has(l.id)) n.delete(l.id);
+                    else n.add(l.id);
+                    return n;
+                  })
+                }
+              >
+                <i />
+                {l.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="body">
+        {!data.tasks.some((t) => t.status === 'scheduled' && t.start !== undefined) && view !== 'm' && (
+          <div
+            role="note"
+            style={{ position: 'absolute', left: '50%', bottom: 22, transform: 'translateX(-50%)', zIndex: 5, padding: '9px 16px', borderRadius: 99, background: 'rgba(16,25,46,.88)', border: '1px solid var(--line2)', color: 'var(--tx2)', fontSize: 13.5, pointerEvents: 'none', whiteSpace: 'nowrap' }}
+          >
+            Bấm đúp vào một ô giờ để tạo việc đầu tiên
+          </div>
+        )}
+        {/* 7 NGÀY */}
+        {view === 'w' && (
+          <section className="view w" aria-label="7 ngày">
+            <aside className="tray scroll" aria-label="Việc chưa xếp lịch">
+              <div className="sec">
+                <h3>
+                  Chưa xếp lịch <span>{trayTasks.length}</span>
+                </h3>
+                <Tray {...trayProps} />
+                <div className="trh">Kéo một việc vào ô giờ</div>
+              </div>
+            </aside>
+            <div className="wk">
+              <div className="wh">
+                <div />
+                {weekDays.map((d) => (
+                  <div
+                    key={d}
+                    className={'dh' + (d === td ? ' td' : '')}
+                    onClick={() => {
+                      setSelDay(d);
+                      setView('d');
+                    }}
+                  >
+                    <span className="wn">{WEEKDAY_SHORT[weekday(d)]}</span>
+                    <span className="dn">{fromIso(d).getDate()}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="wb scroll" ref={weekBodyRef}>
+                <div className="wg">
+                  <div className="gut" style={{ height: GRID_HOURS * HH_WEEK }}>
+                    <span className="skyb" style={{ background: sky }} />
+                    {hourLabels(HH_WEEK, weekDays.includes(td) && now >= GRID_START)}
+                    {weekDays.includes(td) && now >= GRID_START && (
+                      <span className="nowt" style={{ top: ((now - GRID_START) / 60) * HH_WEEK }}>
+                        {fmtClock(now)}
+                      </span>
+                    )}
+                  </div>
+                  {weekDays.map((d) => (
+                    <DayColumn key={d} {...colProps(d, HH_WEEK, false)} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* NGÀY */}
+        {view === 'd' && (
+          <section className="view d" aria-label="Ngày">
+            <div className="dmain">
+              <div className="strip">
+                {stripDays.map((d) => (
+                  <button key={d} type="button" className={(d === selDay ? 'on ' : '') + (d === td ? 'td' : '')} title={`${fmtDuration(busyMinutes(allOn(d)))} · ${allOn(d).length} việc`} onClick={() => setSelDay(d)}>
+                    <span className="w">{d === td ? 'Hôm nay' : WEEKDAY_SHORT[weekday(d)]}</span>
+                    <span className="n">{fromIso(d).getDate()}</span>
+                    <span className="sdots">
+                      {allOn(d)
+                        .slice(0, 5)
+                        .map((e) => (
+                          <i key={e.id} style={{ background: labelOf(e.labelId).color }} />
+                        ))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="dtrack" ref={dayTrackRef}>
+                <div className="dsky" style={{ height: GRID_HOURS * HH_DAY, background: sky }} />
+                {hourLabels(HH_DAY, selDay === td && now >= GRID_START)}
+                {selDay === td && now >= GRID_START && (
+                  <span className="nowt" style={{ top: ((now - GRID_START) / 60) * HH_DAY }}>
+                    {fmtClock(now)}
+                  </span>
+                )}
+                <DayColumn {...colProps(selDay, HH_DAY, true, true)} />
+              </div>
+            </div>
+            <aside className="dside scroll">
+              <div className="sec big">
+                <div className="wd">
+                  {selDay === td ? 'Hôm nay · ' : ''}
+                  {WEEKDAY_LONG[weekday(selDay)]}
+                </div>
+                <div className="dt">
+                  {fromIso(selDay).getDate()} tháng {fromIso(selDay).getMonth() + 1}
+                </div>
+                <div className="freeline">
+                  Đã xếp <b>{fmtDuration(total)}</b> · còn trống <b>{fmtDuration(freeTotal)}</b>
+                </div>
+                <div className="sbar" role="img" aria-label="Thời gian đã xếp theo nhãn">
+                  {[...byLabel.entries()]
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([id, m]) => {
+                      const l = labelOf(id);
+                      return (
+                        <i
+                          key={id}
+                          style={{ width: `${(Math.min(m, 840) / 840) * 100}%`, background: l.color }}
+                          onMouseMove={(e) => {
+                            const r = e.currentTarget.getBoundingClientRect();
+                            setTip({ x: r.left + r.width / 2, y: r.bottom, c: l.color, n: l.name, t: fmtDuration(m), p: Math.round((m / Math.max(1, total)) * 100) });
+                          }}
+                          onMouseLeave={() => setTip(null)}
+                        />
+                      );
+                    })}
+                </div>
+                {nextEv && (
+                  <div className="nxt" style={{ ['--c' as string]: labelOf(nextEv.labelId).color }}>
+                    <div className="nxl">
+                      <small>{selDay === td ? `Tiếp theo · còn ${fmtDuration(nextEv.start - now)}` : 'Việc đầu tiên'}</small>
+                      <strong>{nextEv.title}</strong>
+                      <span className="nxm">
+                        {fmtClock(nextEv.start)} – {fmtClock(nextEv.start + nextEv.duration)}
+                      </span>
+                    </div>
+                    <button className="b sm" type="button" onClick={() => startFocus(nextEv)}>
+                      Tập trung
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="sec">
+                <h3>
+                  Chưa xếp lịch <span>{trayTasks.length}</span>
+                </h3>
+                <Tray {...trayProps} />
+                <div className="trh">Bấm “+ Xếp” để đặt vào giờ trống gần nhất, hoặc kéo thả vào lịch</div>
+              </div>
+            </aside>
+          </section>
+        )}
+
+        {/* THÁNG */}
+        {view === 'm' && (
+          <section className="view m" aria-label="Tháng">
+            <MonthView
+              anchor={monthAnchor}
+              today={td}
+              now={now}
+              selDay={selDay}
+              eventsOn={(d) => eventsOf(data.tasks, d, hidden)}
+              labelOf={labelOf}
+              onSelect={setSelDay}
+              onOpenDay={(d) => {
+                setSelDay(d);
+                setView('d');
+              }}
+            />
+            <aside className="dside scroll">
+              <div className="sec big">
+                <div className="wd">
+                  {selDay === td ? 'Hôm nay · ' : ''}
+                  {WEEKDAY_LONG[weekday(selDay)]}
+                </div>
+                <div className="dt">
+                  {fromIso(selDay).getDate()} tháng {fromIso(selDay).getMonth() + 1}
+                </div>
+                <div className="stats" id="ags" style={{ display: 'block' }}>
+                  Đã xếp <b>{fmtDuration(busyMinutes(monthDayEvents))}</b> · còn trống <b>{fmtDuration(slotsOn(selDay).reduce((a, s) => a + s.end - s.start, 0))}</b>
+                </div>
+                <button className="b sm" type="button" style={{ marginTop: 14 }} onClick={() => setView('d')}>
+                  Mở ngày này
+                </button>
+              </div>
+              <div className="sec">
+                <h3>
+                  Lịch trong ngày <span>{monthDayEvents.length ? `${monthDayEvents.length} việc` : ''}</span>
+                </h3>
+                <div className="agl">
+                  {monthDayEvents.map((e) => (
+                    <div key={e.id} className={'agi' + (e.done || (selDay < td) ? ' done' : '')} style={{ ['--c' as string]: labelOf(e.labelId).color }}>
+                      <b>
+                        {fmtClock(e.start)} – {fmtClock(e.start + e.duration)}
+                      </b>
+                      <span>{e.title}</span>
+                    </div>
+                  ))}
+                  {!monthDayEvents.length && <p style={{ fontSize: 13, color: 'var(--tx2)' }}>Ngày trống. Mở ngày này để kéo việc vào.</p>}
+                </div>
+              </div>
+              <div className="sec">
+                <h3>
+                  Khu vườn tháng này <span>{bloomDays} ngày nở hoa</span>
+                </h3>
+                <div className="mleg">
+                  <div>
+                    <Plant p={0.9} flower="#FF9AC6" />
+                    <span>Hoa: xong từ 80% việc</span>
+                  </div>
+                  <div>
+                    <Plant p={0.6} />
+                    <span>Chồi: xong 40–80%</span>
+                  </div>
+                  <div>
+                    <Plant p={0.2} />
+                    <span>Hạt: còn dang dở</span>
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </section>
+        )}
+      </div>
+
+      {pop?.kind === 'detail' && popEvent && (
+        <DetailPopover
+          ev={popEvent}
+          all={allOn(popEvent.date)}
+          label={labelOf(popEvent.labelId)}
+          x={pop.x}
+          y={pop.y}
+          onFocus={() => startFocus(popEvent)}
+          onMoveFree={() => {
+            const others = allOn(popEvent.date).filter((o) => o.id !== popEvent.id);
+            const cl = clashes(popEvent, others);
+            const after = Math.max(popEvent.start + popEvent.duration, ...cl.map((c) => c.start + c.duration));
+            const s = nextFreeStart(others, after, popEvent.duration);
+            setPop(null);
+            if (s === null) say(`Hôm đó không còn giờ trống đủ ${fmtDuration(popEvent.duration)}`);
+            else commitMove(popEvent.id, popEvent.date, s, popEvent.duration, 'Nhịp đã dời');
+          }}
+          onDuplicate={() => {
+            const src = data.tasks.find((t) => t.id === popEvent.id);
+            if (!src) return;
+            const id = makeId('t');
+            setPop(null);
+            change(`Đã nhân bản sang ${WEEKDAY_SHORT[weekday(addDays(popEvent.date, 1))]}`, (d) => ({
+              ...d,
+              tasks: [{ ...src, id, status: 'scheduled', date: addDays(popEvent.date, 1) }, ...d.tasks],
+            }));
+          }}
+          onUnschedule={() => {
+            setPop(null);
+            patchTask(popEvent.id, { status: 'inbox', date: undefined, start: undefined }, `Đã đưa “${popEvent.title}” về Hộp việc`);
+          }}
+          onReschedule={
+            !popEvent.done && popEvent.date < td
+              ? () => {
+                  const s0 = nextFreeStart(allOn(td).filter((o) => o.id !== popEvent.id), Math.max(ceilTo(now + 5, 15), 480), popEvent.duration);
+                  setPop(null);
+                  if (s0 === null) say(`Hôm nay không còn giờ trống đủ ${fmtDuration(popEvent.duration)}`);
+                  else commitMove(popEvent.id, td, s0, popEvent.duration, 'Đã dời');
+                }
+              : undefined
+          }
+          onDelete={() => {
+            setPop(null);
+            setSelId(null);
+            removeTask(popEvent.id);
+          }}
+        />
+      )}
+      {pop?.kind === 'new' && (
+        <NewPopover
+          date={pop.date}
+          start={pop.start}
+          duration={pop.duration}
+          labels={labels}
+          x={pop.x}
+          y={pop.y}
+          onSave={(title, labelId) => {
+            setPop(null);
+            setPreview(null);
+            createTask(pop.date, pop.start, pop.duration, title, labelId);
+          }}
+          onCancel={() => {
+            setPop(null);
+            setPreview(null);
+          }}
+        />
+      )}
+      {ghost &&
+        createPortal(
+          <div className="pg-cal" style={{ display: 'contents' }}>
+            {ghost.text && (
+              <div className="ghost" style={{ left: ghost.x, top: ghost.y }}>
+                {ghost.text}
+              </div>
+            )}
+          </div>,
+          document.body,
+        )}
+      {tip &&
+        createPortal(
+          <div className="pg-cal" style={{ display: 'contents' }}>
+            <div className="lbtip" style={{ left: tip.x, top: tip.y + 20, opacity: 1, transform: 'translateX(-50%)' }}>
+              <i style={{ background: tip.c }} />
+              <b>{tip.n}</b>
+              <span>
+                {tip.t} · {tip.p}%
+              </span>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+export { toEv };
