@@ -19,6 +19,7 @@ def make_model(settings: Settings, model: str | None = None) -> Any:
         api_key=settings.openai_api_key,
         streaming=True,
         stream_usage=True,
+        **({"reasoning_effort": settings.openai_reasoning_effort} if settings.openai_reasoning_effort else {}),
         max_retries=2,
         timeout=60,
     )

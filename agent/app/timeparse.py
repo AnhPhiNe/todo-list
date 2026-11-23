@@ -17,7 +17,13 @@ WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 WEEKDAY_LONG = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 
 # buổi trong ngày: khoảng phút [từ, đến)
-PERIODS = {"sang": (360, 720), "trua": (690, 810), "chieu": (780, 1080), "toi": (1080, 1320), "dem": (1200, 1320)}
+PERIODS = {
+    "sang": (480, 720),  # buổi sáng tính từ 8:00, 6:00 quá sớm với đa số
+    "trua": (690, 810),
+    "chieu": (780, 1080),
+    "toi": (1080, 1320),
+    "dem": (1200, 1320),
+}
 
 
 def fold(s: str) -> str:

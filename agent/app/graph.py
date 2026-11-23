@@ -113,7 +113,13 @@ def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None =
         last = state["messages"][-1]
         if isinstance(last, AIMessage) and last.tool_calls:
             # hết số bước mà mô hình vẫn muốn gọi tiếp: dừng gọn, không để câu trả lời trống
-            update["messages"] = [AIMessage("Mình dừng ở đây để không làm quá lâu. Bạn xem các đề xuất bên dưới, hoặc hỏi cụ thể hơn nhé.")]
+            n = len(kept)
+            text = (
+                f"Mình đã soạn {n} đề xuất, bạn xem bên dưới nhé. Muốn xếp thêm thì nhắn mình tiếp."
+                if n
+                else "Việc này cần nhiều bước hơn mình được phép trong một lượt. Bạn hỏi cụ thể hơn (một ngày, vài việc) nhé."
+            )
+            update["messages"] = [AIMessage(text)]
         return update
 
     def route_after_guard(state: State) -> str:

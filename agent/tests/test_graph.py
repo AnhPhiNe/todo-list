@@ -82,7 +82,7 @@ async def test_gioi_han_so_buoc(snap):
     await g.ainvoke(start(snap), cfg)
     st = await g.aget_state(cfg)
     assert st.values["steps"] == 3
-    assert "dừng ở đây" in final_text(st.values["messages"])
+    assert "nhiều bước hơn" in final_text(st.values["messages"])
 
 
 def test_guard_bo_de_xuat_sai(snap):

@@ -240,7 +240,7 @@ function Answer({ m, onDecide }: { m: Msg; onDecide: (m: Msg, chosen: Set<string
             </ol>
           </details>
         ))}
-      {m.text && <div className="tx">{m.text}</div>}
+      {m.text && <div className="tx">{m.text.replace(/\*\*(.+?)\*\*/g, '$1')}</div>}
       {m.streaming && !m.text && <div className="dots" aria-label="Đang nghĩ" />}
       {m.error && <div className="err">{m.error}</div>}
       {m.proposal && <ProposalCard m={m} p={m.proposal} onDecide={onDecide} />}
