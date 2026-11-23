@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+
+const MOUTHS = ['M6 14.2q4-2.8 8 0', 'M6.5 13.5q3.5-1.2 7 0', 'M6.5 13h7', 'M6 12q4 3 8 0', 'M5.5 11.4q4.5 4.8 9 0'];
+
+/** Gương mặt trong quả cầu cảm xúc. */
+export function MoodFace({ mood }: { mood: number }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="7" cy="8" r="1.25" fill="#1C2434" />
+      <circle cx="13" cy="8" r="1.25" fill="#1C2434" />
+      <path d={MOUTHS[mood] ?? MOUTHS[2]} stroke="#1C2434" strokeWidth="1.65" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Biểu tượng nét mảnh dùng riêng trong trang này. */
+export function Glyph({ d, size = 14 }: { d: ReactNode; size?: number }) {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true" style={{ width: size, height: size }}>
+      {d}
+    </svg>
+  );
+}
+
+export const LOCK = (
+  <>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 018 0v4" />
+  </>
+);
+export const CAL = (
+  <>
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </>
+);
+export const BOOK = (
+  <>
+    <path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z" />
+    <path d="M4 19V5M9 7h6" />
+  </>
+);
