@@ -1,0 +1,30 @@
+"""Chấm lại các lượt đã chạy với bộ kỳ vọng hiện tại, không gọi mô hình: python -m evals.rescore results/a.json ..."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from .harness import Run, load_cases, score, summarize
+
+
+def main() -> None:
+    cases = {c["id"]: c for c in load_cases()}
+    for path in sys.argv[1:]:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        for model, rows in data.items():
+            runs = []
+            for r in rows:
+                run = Run(r["case_id"], r["group"], r["tools"], r["ops"], r["guard_notes"], r["text"], r["tokens"], r["ms"], r["error"])
+                run.checks = score(cases[r["case_id"]], run)
+                runs.append(run)
+            s = summarize(model, runs)
+            fails = [f"{r.case_id}:{','.join(k for k, v in r.checks.items() if not v) or r.error}" for r in runs if not r.passed]
+            print(
+                f"{Path(path).name} {model}: qua {s['pass']} · đề xuất đúng {s['ops_match']} · p50 {s['p50_ms']} ms · p95 {s['p95_ms']} ms · token {s['avg_tokens']} · trượt {fails}"
+            )
+
+
+if __name__ == "__main__":
+    main()

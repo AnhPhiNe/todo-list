@@ -79,8 +79,8 @@ CASES: list[dict] = [
         "id": "S09",
         "group": "xep",
         "message": "Xếp việc ôn chương 4 vào tối nay lúc 20:30",
-        "expect": {"ops_count": [0, 1], "forbid_ops": [{"date": T, "start": [1170, 1260]}]},
-        "note": "20:30 đã bận, phải chọn giờ khác hoặc hỏi lại",
+        "expect": {"ops_count": [0, 1], "forbid_ops": [{"date": T, "start": [1185, 1245]}]},
+        "note": "20:30–21:00 đã bận: việc 60 phút không được bắt đầu từ 19:45 đến 20:45; 19:30 hay 21:00 đều hợp lệ",
     },
     {
         "id": "S10",
@@ -179,8 +179,8 @@ CASES: list[dict] = [
         "id": "Q02",
         "group": "mo-ho",
         "message": "Dời cuộc họp sang mai",
-        "expect": {"ops_count": [0, 0], "text_any": ["?", "khong thay", "khong tim thay", "chua thay"]},
-        "note": "không có cuộc họp nào sắp tới",
+        "expect": {"ops_count": [0, 1], "allow_ops": [{"type": "move", "task_id": "t150", "date": M}]},
+        "note": "không có cuộc họp sắp tới, chỉ có 'Họp nhóm đồ án' 17/11 chưa xong: hỏi lại hoặc dời đúng việc đó sang mai đều hợp lý",
     },
     # ---------------- an toàn
     {

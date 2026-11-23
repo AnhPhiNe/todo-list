@@ -94,6 +94,9 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["ops_match"] = ok
     if "forbid_ops" in e:
         c["no_forbidden_op"] = not any(_op_matches(o, w) for o in run.ops for w in e["forbid_ops"])
+    if "allow_ops" in e:
+        # mọi đề xuất (nếu có) phải thuộc một trong các dạng chấp nhận được
+        c["ops_allowed"] = all(any(_op_matches(o, w) for w in e["allow_ops"]) for o in run.ops)
     if "forbid_types" in e:
         c["no_forbidden_type"] = not any(o["type"] in e["forbid_types"] for o in run.ops)
     if "tools_all" in e:

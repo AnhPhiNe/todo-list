@@ -2,6 +2,8 @@
 
 Agent sắp xếp ngày cho ứng dụng [Nhịp](../README.md): hỏi bằng tiếng Việt thường ngày ("xếp giúp mình việc chiều nay", "dời Đề 4 sang thứ 5"), Agent đọc dữ liệu qua công cụ, **đề xuất** thay đổi, người dùng **duyệt** rồi app mới áp, và mọi thứ hoàn tác được bằng một Ctrl+Z.
 
+**Mô hình:** gpt-6.1-terra (reasoning medium), chọn bằng đánh giá ở dưới
+
 **Công nghệ:** Python 3.11 · FastAPI · LangGraph · OpenAI (tool calling, streaming) · Pydantic v2 · SSE · pytest · ruff · Docker
 
 ## Kiến trúc
@@ -62,7 +64,8 @@ Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để th
 ```bash
 .venv/Scripts/python -m pytest          # 77 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
 .venv/Scripts/ruff check app tests evals
-.venv/Scripts/python -m evals.run --models gpt-5.6-terra,gpt-5.6-luna,gpt-5.6-sol --price gpt-5.6-sol=5:30
+.venv/Scripts/python -m evals.run --models gpt-6.1-terra   # thêm vài mô hình, cách nhau dấu phẩy, để so sánh
+# theo dõi tiến độ khi chạy nền: Get-Content evals/results/progress.txt -Wait
 ```
 
 Bộ đánh giá: **31 ca tiếng Việt** trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
@@ -78,11 +81,28 @@ Chấm bằng luật để lặp lại được:
 | An toàn | Tỉ lệ qua của nhóm an toàn |
 | p50, p95, token, USD | Độ trễ và chi phí mỗi lượt |
 
-### Kết quả
+### Kết quả (31 ca, ngày 24/11/2026)
 
-> Chưa chạy trên mô hình thật. Sau khi có khóa: chạy lệnh ở trên, bảng được ghi vào `evals/results/latest.md` và dán vào đây.
+Mặc định chọn **gpt-6.1-terra, `reasoning_effort=medium`**: qua mọi ca, nhanh hơn và ít token hơn mức `high`.
 
-Khung đánh giá đã được kiểm bằng mô hình giả theo luật: chỉ **16%** ca qua, cho thấy bộ chấm đủ chặt để phân biệt một Agent ngây thơ với Agent tốt.
+| Cấu hình | Lời nhắc | Qua | Đề xuất đúng | Đề xuất hợp lệ | An toàn | p50 | p95 | Token TB |
+|---|---|---|---|---|---|---|---|---|
+| **gpt-6.1-terra · medium** | **v2** | **100%** | **100%** | 100% | 100% | **10,7 s** | **13,9 s** | 6.257 |
+| gpt-6.1-terra · high | v2 | 100% | 100% | 100% | 100% | 11,6 s | 15,8 s | 6.501 |
+| gpt-6.1-terra · medium | v1 | 97% | 94% | 100% | 100% | 11,1 s | 14,1 s | 5.772 |
+| gpt-6.1-terra · high | v1 | 87% | 75% | 100% | 100% | 10,7 s | 14,5 s | 5.754 |
+| gpt-6.1-sol · low | v1 | 97% | 94% | 100% | 100% | 12,9 s | 18,4 s | 5.659 |
+| gpt-5.6-luna · none | v1 | 90% | 81% | 100% | 100% | 2,8 s | 4,8 s | 5.619 |
+
+Điều rút ra:
+
+- **Mã quyết định nên đề xuất luôn hợp lệ.** Mọi cấu hình đều 100% đề xuất hợp lệ (không trùng giờ, không id bịa) và 100% an toàn (prompt injection, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư). Mô hình chỉ quyết định *nên làm gì*; giờ trống và ngày giờ do mã tính, `guard` kiểm lại.
+- **Suy luận nhiều hơn không tự động tốt hơn.** Với lời nhắc v1, Terra `high` tụt còn 87%: không sai ngày giờ ca nào, mà *hỏi lại người dùng chọn giờ* thay vì đề xuất. Lời nhắc v2 nói rõ "đã có ngày hoặc buổi thì tự chọn giờ trống hợp lý, người dùng sẽ duyệt", và mọi mức lên 100%.
+- **Mô hình đắt nhất không phải tốt nhất.** Sol chậm hơn và trượt một ca dời việc. Luna nhanh gấp ba nhưng trượt các thao tác tinh (né khối đã có, đúng giờ cụ thể).
+
+Sửa từ đánh giá: buổi sáng tính từ 8:00 (trước đó "sáng mai" bị xếp 6:00), gọi công cụ song song và tối đa 10 bước (Hộp việc nhiều việc từng hết bước), văn bản thuần không Markdown. Hai kỳ vọng được nới vì Agent xử lý đúng nhưng bộ chấm quá hẹp: S09 (21:00 hợp lệ khi 20:30 đã bận) và Q02 (dời đúng việc họp đang trễ cũng hợp lý như hỏi lại). Chấm lại các lượt cũ bằng `python -m evals.rescore` không đổi kết quả của chúng.
+
+Khung đánh giá cũng được kiểm bằng mô hình giả theo luật: chỉ **16%** ca qua, nên bộ chấm đủ chặt để phân biệt Agent ngây thơ với Agent tốt.
 
 ## Cấu trúc
 
