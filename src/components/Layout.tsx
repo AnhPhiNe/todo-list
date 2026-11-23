@@ -8,6 +8,7 @@ import { ShortcutsModal } from './ShortcutsModal';
 import { useStore } from '../store/store';
 import { Toast } from './Toast';
 import { useFocusWatcher } from './useFocusWatcher';
+import { isWelcomed, Welcome } from './Welcome';
 
 const isTyping = (t: EventTarget | null) => {
   const el = t as HTMLElement | null;
@@ -21,6 +22,7 @@ export function Layout() {
   const [settings, setSettings] = useState(false);
   const [help, setHelp] = useState(false);
   useFocusWatcher();
+  const [welcomed, setWelcomed] = useState(isWelcomed);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,6 +68,7 @@ export function Layout() {
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />
+      {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
     </>
   );
 }

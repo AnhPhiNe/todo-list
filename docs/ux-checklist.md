@@ -93,3 +93,4 @@ Sau mỗi đợt trang, tự dùng khoảng 15 phút (hoặc nhờ 2–3 ngườ
 - **Cài đặt, đủ dùng thật:** chọn mục tiêu tập trung mỗi ngày; tải bản sao lưu về máy và nhập lại từ tệp (kiểm tra đúng định dạng, Hoàn tác được); "Xóa dữ liệu mẫu" để bắt đầu từ trang trắng.
 - **Trợ lý Nhịp, nói thật:** trang nói rõ đang chuẩn bị, cho ví dụ và nút mở Hỏi Nhịp (Ctrl K); bỏ huy hiệu số trên thanh bên vì chưa có tính năng thật.
 - **Lịch trống có gợi ý:** "Bấm đúp vào một ô giờ để tạo việc đầu tiên"; thói quen trong tuần chỉ có một điểm dừng Tab, mũi tên trái phải đi giữa các ngày.
+- **Màn hình chào lần đầu:** hiện một lần, giải thích Nhịp trong ba dòng, cho chọn "trang trắng" (mặc định) hoặc "dữ liệu mẫu", đặt mục tiêu tập trung 1, 2, 3 giờ, Enter là bắt đầu; ghi nhớ đã chào nên không hỏi lại. Bản dev `?reset=1` bỏ qua màn chào, thêm `&welcome=1` để xem.

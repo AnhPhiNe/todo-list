@@ -255,5 +255,14 @@ if (typeof window !== 'undefined') {
 
 /** Cho bản chụp ảnh và kiểm thử: ?reset=1 đặt lại dữ liệu mẫu. */
 export function applyResetParam(search: string = location.search) {
-  if (import.meta.env.DEV && new URLSearchParams(search).has('reset')) useStore.getState().resetDemo();
+  if (import.meta.env.DEV && new URLSearchParams(search).has('reset')) {
+    useStore.getState().resetDemo();
+    // bản dựng thử và chụp ảnh không cần màn chào; dùng ?welcome=1 để xem nó
+    try {
+      if (new URLSearchParams(search).has('welcome')) localStorage.removeItem('nhip-welcomed');
+      else localStorage.setItem('nhip-welcomed', '1');
+    } catch {
+      /* bỏ qua */
+    }
+  }
 }

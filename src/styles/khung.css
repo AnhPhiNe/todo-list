@@ -172,3 +172,35 @@ html[data-nen="lai"] .page::before{content:"";position:absolute;inset:0;z-index:
   .page .cv{height:260px!important;min-height:260px!important}
   .page .low{display:flex;flex-direction:column;gap:12px}
 }
+
+/* màn hình chào lần đầu */
+.wl-scrim{z-index:140;background:rgba(5,10,22,.5)}
+.nmod.wl{width:560px;padding:26px 26px 20px;gap:0;overflow:auto}
+.wl-hd{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.wl-hd h2{font:800 25px/1.15 var(--fd);letter-spacing:-.02em}
+.wl-hd p{color:var(--tx2);font-size:14.5px;margin-top:3px}
+.wl-pts{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
+.wl-pts li{display:grid;gap:2px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.055);border:1px solid var(--line)}
+.wl-pts b{font-size:14.5px}
+.wl-pts span{font-size:13.5px;color:var(--tx2);line-height:1.45}
+.wl-sec{display:grid;gap:8px;margin-bottom:14px}
+.wl-opt{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line2);cursor:pointer;position:relative;transition:background .18s,border-color .18s}
+.wl-opt:hover{background:rgba(255,255,255,.06)}
+.wl-opt.on{border-color:#7CE3B0;background:rgba(124,227,176,.1)}
+.wl-opt input{position:absolute;opacity:0;pointer-events:none}
+.wl-opt:has(input:focus-visible){outline:2px solid #fff;outline-offset:2px}
+.wl-opt b{display:block;font-size:14.5px}
+.wl-opt small{display:block;font-size:13px;color:var(--tx2);margin-top:2px;line-height:1.4}
+.wl-dot{flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center}
+.wl-opt.on .wl-dot{border-color:#7CE3B0}
+.wl-opt.on .wl-dot::after{content:"";width:8px;height:8px;border-radius:50%;background:#7CE3B0}
+.wl-goal{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;font-size:14px;color:var(--tx2)}
+.wl-goal div{display:flex;gap:6px}
+.wl-goal button{height:32px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:600;background:rgba(255,255,255,.08);color:var(--tx2);border:1px solid transparent}
+.wl-goal button:hover{background:rgba(255,255,255,.14);color:#fff}
+.wl-goal button.on{background:#fff;color:#13221A}
+.wl-ft{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.wl-ft small{font-size:12.5px;color:var(--tx3);line-height:1.5}
+.wl-ft kbd{font:700 11.5px var(--fb);background:rgba(255,255,255,.14);border-radius:5px;padding:1px 6px}
+.wl-ft .b{flex:none;height:42px;padding:0 26px;font-size:15px}
+@media (max-width:620px){.nmod.wl{width:calc(100vw - 24px);padding:20px 16px 16px}.wl-ft{flex-direction:column;align-items:stretch}}
