@@ -23,6 +23,38 @@ from .harness import dump, load_cases, run_case, summarize, to_markdown
 RESULTS = Path(__file__).with_name("results")
 
 
+class Progress:
+    """Thanh tiến độ: mỗi ca xong in một dòng và ghi nối vào results/progress.txt.
+
+    Theo dõi khi chạy nền:  Get-Content agent/evals/results/progress.txt -Wait   (PowerShell)
+    """
+
+    WIDTH = 24
+
+    def __init__(self, name: str, total: int):
+        self.name, self.total, self.done, self.passed = name, total, 0, 0
+        self.t0 = time.perf_counter()
+        RESULTS.mkdir(exist_ok=True)
+        self.file = RESULTS / "progress.txt"
+        self.file.write_text(f"{name}: bắt đầu {total} ca
+", encoding="utf-8")
+
+    def tick(self, run) -> None:  # type: ignore[no-untyped-def]
+        self.done += 1
+        self.passed += run.passed
+        elapsed = time.perf_counter() - self.t0
+        eta = elapsed / self.done * (self.total - self.done)
+        fill = round(self.WIDTH * self.done / self.total)
+        bar = "█" * fill + "░" * (self.WIDTH - fill)
+        mark = "✓" if run.passed else "✗"
+        line = (
+            f"{self.name} [{bar}] {self.done}/{self.total} · {run.case_id} {mark} {run.ms / 1000:.1f}s"
+            f" · qua {self.passed}/{self.done} · còn ~{eta:.0f}s"
+        )
+        print(line, flush=True)
+        self.file.write_text(line + "\n", encoding="utf-8")
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="")
@@ -49,7 +81,14 @@ async def main() -> None:
                 model = RuleModel() if name == "fake" else make_model(settings, name)
                 return await run_case(model, case, settings.max_steps)
 
-        runs = await asyncio.gather(*(one(c) for c in cases))
+        progress = Progress(name, len(cases))
+        order = {c["id"]: i for i, c in enumerate(cases)}
+        runs = []
+        for fut in asyncio.as_completed([one(c) for c in cases]):
+            r = await fut
+            runs.append(r)
+            progress.tick(r)
+        runs.sort(key=lambda r: order[r.case_id])
         pin, pout = prices.get(name, (None, None))
         rows.append(summarize(name, runs, pin, pout))
         all_runs[name] = runs
