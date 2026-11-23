@@ -103,4 +103,47 @@ describe('kho mục tiêu', () => {
     expect(after.find((t) => t.id === sug[1].id)).toBeUndefined();
     expect(after).toHaveLength(sug.length - 1);
   });
+  it('chia nhỏ hai lần liên tiếp không nhân đôi đề xuất', () => {
+    const g = goals()[0];
+    const ms = g.milestones[g.milestones.length - 1];
+    const first = suggestSplit(g.id, ms.id);
+    expect(first).toBeGreaterThan(0);
+    expect(suggestSplit(g.id, ms.id)).toBe(0);
+    const after = goals()[0].milestones.find((m) => m.id === ms.id)!;
+    expect(after.tasks.filter((t) => t.suggested)).toHaveLength(first);
+  });
+
+  it('bỏ dấu xong việc có ngày nhưng chưa có giờ thì về lại lịch, không về Hộp việc', () => {
+    const g = goals()[0];
+    const ms = g.milestones[0];
+    addGoalTask(g.id, ms.id, 'Đề lẻ');
+    sendMilestoneToInbox(g.id, ms.id);
+    const gt = goals()[0].milestones[0].tasks.find((t) => t.title === 'Đề lẻ')!;
+    useStore.getState().patchTask(gt.taskId!, { status: 'scheduled', date: '2026-11-22' }, 'x');
+    toggleGoalTask(g.id, ms.id, gt.id);
+    expect(tasks().find((t) => t.id === gt.taskId)!.status).toBe('done');
+    toggleGoalTask(g.id, ms.id, gt.id);
+    const back = tasks().find((t) => t.id === gt.taskId)!;
+    expect(back.status).toBe('scheduled');
+    expect(back.date).toBe('2026-11-22');
+  });
+
+  it('việc thật đã bị xóa thì việc của mục tiêu được đưa lại vào Hộp việc', () => {
+    const g = goals()[0];
+    const ms = g.milestones[0];
+    addGoalTask(g.id, ms.id, 'Đề mồ côi');
+    sendMilestoneToInbox(g.id, ms.id);
+    const gt = goals()[0].milestones[0].tasks.find((t) => t.title === 'Đề mồ côi')!;
+    useStore.getState().removeTask(gt.taskId!);
+    expect(sendMilestoneToInbox(g.id, ms.id)).toBe(1);
+  });
+
+  it('sửa mục tiêu kẹp mọi chặng về hạn mới và đổi tên chặng Về đích', () => {
+    const id = createGoal({ title: 'X', doneWhen: '750 điểm', hours: 3, labelId: 'hoc', why: '', due: '2027-06-01' });
+    addMilestone(id, 'Giữa chặng');
+    updateGoal(id, { title: 'X', doneWhen: '800 điểm', hours: 3, labelId: 'hoc', why: '', due: '2027-01-01' });
+    const g = goals().find((x) => x.id === id)!;
+    expect(g.milestones.every((m) => m.due! <= '2027-01-01')).toBe(true);
+    expect(g.milestones[0].title).toBe('Về đích: 800 điểm');
+  });
 });

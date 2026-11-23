@@ -59,6 +59,17 @@ describe('mục tiêu', () => {
     expect(goalTaskWhen(gt('q', 'Q'), idx, today)).toBe('');
   });
 
+  it('nhãn khi nào: việc đã qua ngày và việc xa hơn một tuần', () => {
+    const t = gt('p', 'P', false, { taskId: 'real' });
+    expect(goalTaskWhen(t, indexTasks([task('real', 'scheduled', { date: '2026-11-17', start: 1140 })]), today)).toBe('Quá hạn · 17/11');
+    expect(goalTaskWhen(t, indexTasks([task('real', 'scheduled', { date: '2026-12-10', start: 1140 })]), today)).toBe('10/12 19:00');
+  });
+
+  it('form: năm 5 chữ số hoặc hạn quá xa không hợp lệ', () => {
+    expect(validateGoalForm({ title: 'A', doneWhen: '5', due: '20277-02-22', hours: 3 }, today).valid).toBe(false);
+    expect(validateGoalForm({ title: 'A', doneWhen: '5', due: '2099-02-22', hours: 3 }, today).valid).toBe(false);
+  });
+
   it('nhịp độ so với thời gian', () => {
     const p = pace(goal, idx, today);
     expect(['ok', 'lag']).toContain(p.tone);

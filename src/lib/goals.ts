@@ -28,6 +28,13 @@ export function goalTaskWhen(t: GoalTask, tasks: TaskIndex, today: IsoDate): str
   if (!linked.date) return 'Hôm nay';
   const time = linked.start !== undefined ? ` ${fmtClock(linked.start)}` : '';
   if (linked.date === today) return linked.start !== undefined ? `Hôm nay${time}` : 'Hôm nay';
+  const dm = (() => {
+    const d = fromIso(linked.date);
+    return `${d.getDate()}/${d.getMonth() + 1}`;
+  })();
+  const gap = diffDays(linked.date, today);
+  if (gap < 0) return `Quá hạn · ${dm}`;
+  if (gap > 6) return `${dm}${time}`;
   return `${WEEKDAY_SHORT[weekday(linked.date)]}${time}`;
 }
 
@@ -121,8 +128,14 @@ export interface FormHints {
 }
 
 export const MAX_HOURS_PER_WEEK = 60;
+/** Hạn chót xa nhất cho phép: 10 năm sau hôm nay. */
+export const maxDue = (today: IsoDate): IsoDate => addMonthsKeepDay(today, 120);
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export function validateGoalForm(f: GoalForm, today: IsoDate): FormHints {
+  if (!ISO.test(f.due) || f.due > maxDue(today)) {
+    return { doneWhen: null, time: { tone: 'warn', text: 'Hạn chót quá xa. Chọn trong vòng 10 năm tới.' }, valid: false };
+  }
   const days = diffDays(f.due, today);
   const weeks = Math.max(0, days / 7);
   const total = Math.round(f.hours * weeks);

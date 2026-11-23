@@ -44,7 +44,15 @@ export function createGoal(input: GoalInput): string {
 export function updateGoal(id: string, input: GoalInput): void {
   st().change('Đã lưu mục tiêu', (d) =>
     mapGoal(d, id, (g) => {
-      const milestones = g.milestones.map((m, i) => (i === g.milestones.length - 1 && m.due && m.due > input.due ? { ...m, due: input.due } : m));
+      const oldFinish = `Về đích: ${g.doneWhen}`;
+      const newFinish = `Về đích: ${input.doneWhen.trim()}`;
+      const milestones = g.milestones.map((m) => ({
+        ...m,
+        // không chặng nào được vượt hạn của mục tiêu
+        ...(m.due && m.due > input.due ? { due: input.due } : {}),
+        // chặng "Về đích" đi theo đích mới
+        ...(m.title === oldFinish ? { title: newFinish } : {}),
+      }));
       return {
         ...g,
         title: input.title.trim(),
@@ -81,7 +89,8 @@ export function toggleGoalTask(goalId: string, msId: string, gtId: string): void
   if (gt.taskId) {
     const linked = st().data.tasks.find((t) => t.id === gt.taskId);
     if (linked) {
-      const restore: Task['status'] = linked.date && linked.start !== undefined ? 'scheduled' : 'inbox';
+      // việc có ngày (kể cả chưa có giờ) quay về lịch; không có ngày thì về Hộp việc
+      const restore: Task['status'] = linked.date ? 'scheduled' : 'inbox';
       const next: Task['status'] = linked.status === 'done' ? restore : 'done';
       st().patchTask(linked.id, { status: next }, next === 'done' ? `Đã xong “${gt.title}”` : `Đã bỏ dấu xong “${gt.title}”`);
       return;
@@ -114,7 +123,9 @@ export function sendMilestoneToInbox(goalId: string, msId: string): number {
   const goal = st().data.goals.find((g) => g.id === goalId);
   const ms = goal?.milestones.find((m) => m.id === msId);
   if (!goal || !ms) return 0;
-  const todo = ms.tasks.filter((t) => !t.done && !t.suggested && !t.taskId);
+  const alive = new Set(st().data.tasks.map((t) => t.id));
+  // liên kết tới việc đã bị xóa thì coi như chưa có chỗ
+  const todo = ms.tasks.filter((t) => !t.done && !t.suggested && !(t.taskId && alive.has(t.taskId)));
   if (!todo.length) return 0;
   const created = todo.map((t) => ({ gtId: t.id, task: { id: makeId('t'), title: t.title, labelId: goal.labelId, duration: 45, status: 'inbox' as const, createdAt: today() } }));
   const byGt = new Map(created.map((c) => [c.gtId, c.task.id]));
@@ -130,6 +141,8 @@ export function suggestSplit(goalId: string, msId: string): number {
   const goal = st().data.goals.find((g) => g.id === goalId);
   const ms = goal?.milestones.find((m) => m.id === msId);
   if (!ms) return 0;
+  // đã có đề xuất đang chờ thì không đề xuất thêm (tránh nhân đôi)
+  if (ms.tasks.some((t) => t.suggested)) return 0;
   const titles = splitSuggestions(ms.title);
   st().change(`Nhịp đề xuất ${titles.length} việc nhỏ. Nhận những việc bạn thấy hợp.`, (d) =>
     mapGoal(d, goalId, (g) => mapMilestone(g, msId, (m) => ({ ...m, tasks: [...m.tasks, ...titles.map((t) => ({ id: makeId('gt'), title: t, done: false, suggested: true }))] }))),

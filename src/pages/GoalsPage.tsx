@@ -10,6 +10,7 @@ import {
   goalTaskWhen,
   indexTasks,
   MAX_HOURS_PER_WEEK,
+  maxDue,
   milestoneDone,
   nextTask,
   pace,
@@ -104,16 +105,35 @@ export function GoalsPage() {
   };
 
   useEffect(() => {
-    if (sp.get('new')) openForm(null);
+    if (sp.get('new')) {
+      openForm(null);
+      // xóa tham số để tải lại hoặc bấm Back không tự mở form nữa
+      setSp(
+        (p) => {
+          const n = new URLSearchParams(p);
+          n.delete('new');
+          return n;
+        },
+        { replace: true },
+      );
+    }
     // chỉ khi mở trang
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // đổi hoặc xóa mục tiêu thì đóng chặng đang mở của mục tiêu trước
+  const gId = g?.id;
+  useEffect(() => {
+    setOpen(-1);
+    setAddingMs(false);
+  }, [gId]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key.toLowerCase() === 'n' && !form) {
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      // đang có hộp thoại khác (Cài đặt, Phím tắt, Ctrl K) thì không mở form
+      if (e.key.toLowerCase() === 'n' && !form && !document.querySelector('[aria-modal="true"]')) {
         e.preventDefault();
         openForm(null);
       }
@@ -220,6 +240,7 @@ export function GoalsPage() {
             </div>
           ) : (
             <Detail
+              key={g.id}
               g={g}
               td={td}
               labelOf={labelOf}
@@ -314,7 +335,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
         </div>,
       );
     }
-    const unscheduled = realTasks.filter((t) => !goalTaskDone(t, tasksIdx) && !t.taskId).length;
+    const unscheduled = realTasks.filter((t) => !goalTaskDone(t, tasksIdx) && !(t.taskId && tasksIdx.has(t.taskId))).length;
     const doneCount = m.tasks.filter((t) => !t.suggested && goalTaskDone(t, tasksIdx)).length;
     sections.push(
       <section key={m.id} className={'sx' + (isCur ? ' cur' : '') + (isDone ? ' dn' : '')}>
@@ -362,7 +383,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggleGoalTask(g.id, m.id, t.id))}
                 >
                   <span className="cb">{CHECK}</span>
-                  <span>{t.title}</span>
+                  <span>{(t.taskId && tasksIdx.get(t.taskId)?.title) || t.title}</span>
                   {when && !tDone && <span className="sch">{when}</span>}
                 </div>
               );
@@ -435,9 +456,15 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                   <small>Chặng hiện tại chưa có việc</small>
                   <strong>{g.milestones[ci].title}</strong>
                 </div>
-                <button className="b w sm" type="button" onClick={() => (suggestSplit(g.id, g.milestones[ci].id), setOpen(ci))}>
-                  ✦ Nhịp chia nhỏ giúp
-                </button>
+                {g.milestones[ci].tasks.length === 0 ? (
+                  <button className="b w sm" type="button" onClick={() => (suggestSplit(g.id, g.milestones[ci].id), setOpen(ci))}>
+                    ✦ Nhịp chia nhỏ giúp
+                  </button>
+                ) : (
+                  <button className="b w sm" type="button" onClick={() => setOpen(ci)}>
+                    Xem việc đề xuất
+                  </button>
+                )}
               </div>
             )
           )}
@@ -525,19 +552,31 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
   const [labelId, setLabelId] = useState(editing?.labelId ?? 'hoc');
   const [hOpen, setHOpen] = useState(!PRESET_HOURS.includes(editing?.hours ?? 3));
   const nameRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const [hDraft, setHDraft] = useState(String(editing?.hours ?? 3));
   const hints = validateGoalForm({ title, doneWhen, due, hours }, td);
   const color = labels.find((l) => l.id === labelId)?.color ?? '#7CE3B0';
   const quickMonth = [1, 3, 6].find((m) => due === addMonthsKeepDay(td, m)) ?? null;
 
+  // chỉ đưa con trỏ vào ô Tên một lần khi mở form
   useEffect(() => {
     const id = setTimeout(() => nameRef.current?.focus(), 50);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => {
-      clearTimeout(id);
-      document.removeEventListener('keydown', onKey);
+    return () => clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+      // có hộp thoại khác phủ lên (Ctrl K...) thì Esc thuộc về hộp thoại đó
+      const dlgs = document.querySelectorAll('[aria-modal="true"]');
+      if (dlgs.length && dlgs[dlgs.length - 1] !== formRef.current) return;
+      closeRef.current();
     };
-  }, [onClose]);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -558,7 +597,7 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <form className="fm" role="dialog" aria-modal="true" aria-labelledby="fmT" autoComplete="off" onSubmit={submit} style={{ ['--fc' as string]: color }}>
+        <form ref={formRef} className="fm" role="dialog" aria-modal="true" aria-labelledby="fmT" autoComplete="off" onSubmit={submit} style={{ ['--fc' as string]: color }}>
           <div className="top">
             <h4 id="fmT">{editing ? 'Sửa mục tiêu' : 'Mục tiêu mới'}</h4>
             <input ref={nameRef} className="big" placeholder="Tên mục tiêu, ví dụ: Thi TOEIC" aria-label="Tên mục tiêu" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -590,7 +629,7 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
                 ))}
                 <label className={'dpick' + (quickMonth === null ? ' on' : '')}>
                   <span>{quickMonth === null ? due.split('-').reverse().join('/') : 'Ngày khác'}</span>
-                  <input type="date" aria-label="Chọn ngày" value={due} min={addDays(td, 1)} onChange={(e) => e.target.value && setDue(e.target.value)} />
+                  <input type="date" aria-label="Chọn ngày" value={due} min={addDays(td, 1)} max={maxDue(td)} onChange={(e) => e.target.value && setDue(e.target.value)} />
                 </label>
               </div>
             </div>
@@ -610,6 +649,7 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
                     className={!hOpen && hours === h ? 'on' : ''}
                     onClick={() => {
                       setHours(h);
+                      setHDraft(String(h));
                       setHOpen(false);
                     }}
                   >
@@ -629,12 +669,15 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
                       max={MAX_HOURS_PER_WEEK}
                       step={1}
                       aria-label="Số giờ mỗi tuần"
-                      value={hours}
+                      value={hDraft}
                       autoFocus
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => {
+                        setHDraft(e.target.value);
                         const v = Math.round(+e.target.value);
-                        if (v >= 1 && v <= MAX_HOURS_PER_WEEK) setHours(v);
+                        if (e.target.value !== '' && v >= 1 && v <= MAX_HOURS_PER_WEEK) setHours(v);
                       }}
+                      onBlur={() => setHDraft(String(hours))}
                     />{' '}
                     giờ
                   </label>
