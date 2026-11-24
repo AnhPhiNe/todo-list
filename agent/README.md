@@ -64,13 +64,13 @@ Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để th
 ## Kiểm thử và đánh giá
 
 ```bash
-.venv/Scripts/python -m pytest          # 100 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
+.venv/Scripts/python -m pytest          # 124 test: công cụ, ngày giờ, guard, đồ thị, API, trí nhớ, trường hợp biên
 .venv/Scripts/ruff check app tests evals
 .venv/Scripts/python -m evals.run --models gpt-6.1-terra   # thêm vài mô hình, cách nhau dấu phẩy, để so sánh
 # theo dõi tiến độ khi chạy nền: Get-Content evals/results/progress.txt -Wait
 ```
 
-Bộ đánh giá: **62 ca tiếng Việt** (31 ban đầu, 15 sau review lời nhắc, 12 cho xếp cả tuần, 4 ca mơ hồ; 7 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
+Bộ đánh giá: **89 ca tiếng Việt** (31 ban đầu, 15 sau review lời nhắc, 12 cho xếp cả tuần, 4 ca mơ hồ, 27 cho trí nhớ; 10 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
 
 Chấm bằng luật để lặp lại được:
 

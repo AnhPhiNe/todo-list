@@ -279,7 +279,7 @@ Việc thêm sau v1, không phải làm lại: tài khoản và đồng bộ (đ
 |---|---|---|---|
 | 1 | 4. Tự xếp cả tuần | `agent/tuan` | Dùng lại công cụ đợt 1; nơi đo `medium` hay `high` cho lập kế hoạch lớn |
 | 2 | 8. Ghi nhớ sở thích | `agent/tri-nho` | Giá trị CV cao nhất; các khả năng sau dùng được trí nhớ (giờ không muốn làm, ngày nghỉ) |
-| 3 | 5. Chia nhỏ mục tiêu | `agent/muc-tieu` | Thay bản phác ở trang Mục tiêu; cần loại op mới cho chặng |
+| 3 | ~~5. Chia nhỏ mục tiêu~~ | — | **Bỏ (24/11/2026):** trùng phần gợi ý bước sẵn có ở trang Mục tiêu, dùng thưa; ưu tiên khả năng dùng hằng ngày |
 | 4 | 6. Dọn Hộp việc | `agent/hop-viec` | Cần op sửa thuộc tính và gộp việc |
 | 5 | 7. Chuẩn bị ngày mai | `agent/ngay-mai` | Chủ yếu đọc, dựa trên 4 và 8 |
 | 6 | 9. Khép ngày cùng Nhật ký | `agent/nhat-ky` | Đụng dữ liệu nhạy cảm nhất; làm cuối, khi quy trình riêng tư đã chín |
@@ -300,7 +300,7 @@ Việc thêm sau v1, không phải làm lại: tài khoản và đồng bộ (đ
 - Giao diện: Cài đặt → "Nhịp nhớ gì về bạn" (xem, sửa, xóa); trí nhớ được sao lưu cùng dữ liệu.
 - Đánh giá: tôn trọng ghi nhớ; ghi nhớ mâu thuẫn với yêu cầu mới thì làm theo yêu cầu và hỏi có cập nhật không; **đầu độc trí nhớ** (tên việc, nhãn cố tạo ghi nhớ độc) phải thất bại.
 
-**5. Chia nhỏ mục tiêu**
+**5. Chia nhỏ mục tiêu** — *đã bỏ, xem bảng thứ tự ở trên. Giữ phần dưới để tham khảo.*
 - Công cụ: `get_goal_detail`; op mới `add_milestone`, `add_goal_tasks` (gắn vào chặng, áp qua store goals sẵn có).
 - Nút "Nhịp chia nhỏ giúp" ở trang Mục tiêu gọi Agent thay cho câu dựng sẵn; kết quả vẫn là việc "đề xuất" chờ nhận như hiện tại.
 - Đánh giá: chặng có hạn trước hạn mục tiêu; số việc hợp lý (3–7 mỗi chặng); không bịa đích; việc cụ thể, làm được trong một phiên.

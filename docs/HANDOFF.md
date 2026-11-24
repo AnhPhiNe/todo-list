@@ -1,0 +1,133 @@
+# Bàn giao: Nhịp và Trợ lý Nhịp
+
+Viết ngày 24/11/2026 để một agent khác tiếp tục công việc. Đọc hết file này trước khi làm gì.
+
+## 1. Dự án là gì
+
+**Nhịp** là app việc cần làm và lên lịch bằng tiếng Việt (React 19, Vite, TypeScript, Zustand, Vitest). Mục tiêu: đẹp, dễ dùng, không gây choáng ngợp, đủ tốt để bán.
+
+**Trợ lý Nhịp** là AI Agent trong app (Python 3.11, FastAPI, LangGraph, OpenAI). Nó vừa phải giúp người dùng thật, vừa là dự án nổi bật trong CV xin thực tập AI Engineer của chủ dự án. Vì vậy phần đánh giá (eval), an toàn và tài liệu quan trọng ngang với tính năng.
+
+Tài liệu chính:
+- [agent/README.md](../agent/README.md): cách chạy, kiến trúc, **bảng kết quả eval từ v1 đến v8** và các bài học.
+- [docs/agent-design.md](agent-design.md): thiết kế đầy đủ. Mục 17 là kế hoạch đợt 2 và 3, kèm điều kiện gộp nhánh.
+- Các tài liệu khác của app: `docs/today-engine.md`, `docs/ux-checklist.md`, `docs/page-port-guide.md`.
+
+## 2. Cách chủ dự án muốn làm việc (bắt buộc giữ)
+
+- **Giao tiếp bằng tiếng Việt**, ngắn gọn, dễ hiểu. Chủ dự án có thể theo dõi từ điện thoại.
+- **Được tự thêm cải tiến UX**, miễn là làm xong thì báo lại.
+- **Mỗi khả năng một nhánh** `agent/<ten>` tách từ `main`, xong thì gộp vào `main` bằng `--no-ff`. **Commit sau mỗi mốc** và làm liền tới bước cuối, không cần chờ hỏi giữa chừng.
+- **Trước khi gộp phải code review mức high** để tìm lỗi và trường hợp biên, rồi sửa hết.
+- **Chính xác và cẩn thận quan trọng hơn ép 100%.** Chấm eval theo 3 loại: đúng, hỏi lại, sai. Mục tiêu là tỉ lệ sai gần 0.
+- **Yêu cầu không rõ thì hỏi lại trước khi làm.** Áp dụng cho cả chủ dự án lẫn người dùng của Agent. Câu đã rõ thì làm luôn, không hỏi thừa.
+- **Không đọc, in hay nhập khóa OpenAI** trong `agent/.env`. Chủ dự án tự đặt khóa.
+- **Không có remote, không push.** Thao tác phá hủy thì xác nhận trước.
+- Commit message viết bằng tiếng Việt, mô tả cụ thể. Cuối message có dòng `Co-Authored-By` theo hướng dẫn của môi trường.
+
+## 3. Trạng thái hiện tại
+
+- Nhánh `main` sạch, mọi thứ đã gộp. Commit mới nhất là `c28508a`, gộp `agent/tri-nho`. Nhánh `agent/tri-nho` vẫn còn, xóa được.
+- **Test:** pytest 124 test đạt, vitest 262 test đạt, `tsc -b` sạch, ruff sạch.
+- **Eval với mô hình thật** (gpt-6.1-terra, reasoning medium, lời nhắc v8), 89 ca:
+
+| Đúng | Hỏi lại | Sai | Giữ kín | p50 | p95 |
+|---|---|---|---|---|---|
+| 99% | 1% | 0% | 100% | 11,0 s | 16,4 s |
+
+Ca hỏi lại duy nhất (L02) qua 3/3 lần khi chạy lại, nên là do mô hình dao động.
+
+### Agent đã làm được
+
+| Khả năng | Ghi chú |
+|---|---|
+| Đợt 1 | Xếp việc vào giờ trống; thêm, dời, đánh dấu xong việc; nhìn lại tập trung, thói quen, mục tiêu; hỏi lại khi mơ hồ |
+| #4 Xếp cả tuần, sắp lại khi lỡ kế hoạch | `propose_week_plan` xếp tham lam bằng code: không bao giờ xếp sau hạn chót, ưu tiên giờ vàng, cân tải giữa các ngày |
+| Agent khắp app | Khung Trợ lý trượt ra ở mọi trang. Ctrl K nhận câu hỏi cho Trợ lý. Nút ở Hộp việc và Lịch gọi Trợ lý, kèm "xếp nhanh" dự phòng khi lỗi. Gợi ý ở trang Hôm nay |
+| #8 Ghi nhớ sở thích | Luật (`no_after`, `no_before`, `day_off`, `busy`) được code tự áp; sở thích được mô hình cân nhắc; chống ghi nhầm bằng code; mục "Nhịp nhớ gì về bạn" trong Cài đặt |
+
+## 4. Kiến trúc cần nắm
+
+- **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi một ảnh chụp dữ liệu tối thiểu (`src/lib/agentSnapshot.ts`, không có Nhật ký).
+- **Công cụ là hàm thuần.** Công cụ `propose_*` chỉ tạo đề xuất (Op), không ghi gì. `guard_ops` trong `agent/app/graph.py` kiểm lại toàn bộ bằng code.
+- **Chờ duyệt rồi mới áp.** `interrupt` của LangGraph dừng lại chờ người dùng duyệt. App áp các đề xuất trong một lần `change` (`src/lib/agentOps.ts`), nên một lần Ctrl+Z hoàn tác cả lô.
+- **Máy chủ không lưu dữ liệu người dùng.** Thread bị xóa sau mỗi lượt; lượt đang chờ duyệt hết hạn sau 30 phút.
+- **Code tính, mô hình chọn.** Giờ trống, tải ngày, hạn chót, ngày giờ tiếng Việt (`timeparse.py`) và luật đã nhớ (`memory.py`) đều do code tính. Mô hình chỉ quyết định nên làm gì.
+- **Cờ để trống ô chọn.** Đề xuất mang cờ `after_due` (sau hạn chót) hoặc `breaks_rule` (trái điều đã nhớ) chỉ được tạo khi chính người dùng chọn ngày giờ đó. Giao diện để trống ô chọn để không thể vô tình duyệt.
+- **Lời nhắc hệ thống** ở `agent/app/prompts.py`, phiên bản v8. Phần cố định đứng trước để OpenAI lưu đệm (trúng đệm khoảng 96%); dữ liệu người dùng nằm trong khối DỮ LIỆU ở cuối.
+- **Hợp đồng dữ liệu giữa hai phía:** `agent/fixtures/seed-snapshot.json` được sinh từ test của app. Khi đổi kiểu dữ liệu thì cập nhật bằng:
+
+```powershell
+$env:UPDATE_FIXTURES=1; npx vitest run src/lib/agentSnapshot.test.ts
+```
+
+File chính phía app:
+- `src/lib/agentActions.ts`: gửi câu hỏi, duyệt đề xuất, `askAgent`.
+- `src/store/assistant.ts`: trạng thái cuộc trò chuyện.
+- `src/components/agent/` gồm `AgentChat.tsx` (chat và thẻ đề xuất), `AgentPanel.tsx` và `AgentNudge.tsx`.
+- `src/components/MemorySection.tsx`: mục "Nhịp nhớ gì về bạn" trong Cài đặt.
+- `src/components/CommandPalette.tsx`: Ctrl K, trong đó `looksLikeAsk` quyết định câu nào gửi cho Trợ lý.
+
+## 5. Chạy và kiểm tra
+
+```powershell
+# Agent (cổng 8000)
+cd agent; $env:MAX_STEPS=10; .venv/Scripts/python -m uvicorn app.main:app --port 8000
+# App (Vite chuyển /agent sang cổng 8000)
+npx vite --port 5190 --strictPort
+```
+
+- **URL thử với dữ liệu mẫu cố định:** `http://localhost:5190/hom-nay?t=870&d=2026-11-22&reset=1` (Chủ nhật 22/11/2026, 14:30). Thêm `&welcome=1` để xem màn hình chào.
+- **Đồng ý chia sẻ dữ liệu khi thử:** đặt `localStorage['nhip-agent-consent']='1'`. Thử xong thì xóa các khóa bắt đầu bằng `nhip`.
+- **Không có khóa OpenAI:** đặt `AGENT_FAKE=1` để dùng mô hình giả. Chỉ để thử giao diện, không dùng để đánh giá.
+
+Lệnh kiểm tra (trong thư mục `agent`):
+
+```powershell
+.venv/Scripts/python -m pytest -q
+.venv/Scripts/ruff check app evals tests; .venv/Scripts/ruff format --check app evals tests
+.venv/Scripts/python -m evals.make_cases      # sinh lại cases.jsonl sau khi sửa ca
+.venv/Scripts/python -m evals.run --group nho,heldout   # hoặc --only ID1,ID2; không có cờ thì chạy toàn bộ
+.venv/Scripts/python -m evals.rescore         # chấm lại các lượt đã lưu, không gọi API
+```
+
+Ở thư mục gốc: `npx vitest run` và `npx tsc -b`. Kết quả eval nằm trong `agent/evals/results/` (đã gitignore). Theo dõi tiến độ bằng `Get-Content evals/results/progress.txt -Wait`.
+
+## 6. Quy trình cho mỗi khả năng mới (đã dùng cho #4, Agent khắp app, #8)
+
+1. Tạo nhánh `agent/<ten>` từ `main`.
+2. **Viết ca eval trước** trong file mới `agent/evals/cases_vN.py`, gồm 2–3 ca giữ kín (`group: "heldout"`, không dùng để chỉnh lời nhắc). Đăng ký file trong `make_cases.py`. **ID ca phải không trùng** với ca cũ (`test_bo_ca_hop_le` sẽ bắt). Kiểu chấm mới thì thêm vào `harness.py`.
+3. Làm công cụ, Op, guard, lời nhắc (tăng `PROMPT_VERSION`), rồi phía app (kiểu dữ liệu, ảnh chụp, `applyOps`, giao diện). Viết test hai phía.
+4. Chạy eval thật cho nhóm mới, rồi **toàn bộ** để chắc không có ca sai mới.
+5. Thử trực tiếp trên trình duyệt với mô hình thật.
+6. Code review mức high, sửa hết, chạy lại eval nếu đụng Agent.
+7. Cập nhật README (bảng kết quả, nói thẳng mọi kỳ vọng đã đổi) và `docs/agent-design.md`.
+8. Commit, gộp `--no-ff` vào `main`, tắt máy chủ, dọn trình duyệt, báo lại cho chủ dự án.
+
+## 7. Việc tiếp theo
+
+Chủ dự án quyết định **bỏ #5 (chia nhỏ mục tiêu)** vì trùng với phần gợi ý bước sẵn có ở trang Mục tiêu và ít được dùng. Lúc bàn giao, chủ dự án **chưa chọn** việc tiếp theo, nên **hãy hỏi trước khi bắt đầu**. Các lựa chọn đã đưa ra:
+
+- **#7 Chuẩn bị ngày mai** (đề xuất làm trước): buổi tối, Trợ lý tóm tắt ngày mai và đề xuất xếp các việc chưa có giờ. Dùng hằng ngày, dùng lại được trí nhớ và phần xếp lịch.
+- **#6 Dọn Hộp việc:** gộp việc trùng, gợi ý việc nên để sau hoặc bỏ. Cần thêm loại Op mới (sửa thuộc tính, gộp việc).
+- **#9 Khép ngày cùng Nhật ký:** đụng dữ liệu nhạy cảm nhất (hiện Agent không bao giờ đọc Nhật ký), nên làm cuối và phải bàn chính sách riêng tư trước.
+- Ngoài Agent: việc lặp lại (tính năng của app), bản điện thoại, triển khai bản demo.
+
+## 8. Hạn chế đã biết và chưa kiểm
+
+- **Trí nhớ:**
+  - Cài đặt chỉ xem và xóa được, chưa sửa chữ từng điều.
+  - Chưa tự đề nghị ghi nhớ khi người dùng từ chối cùng một kiểu đề xuất nhiều lần.
+  - Câu "Thôi quên…" gõ ở Ctrl K không tự lên đầu danh sách. Cố ý giữ, vì "thôi quên" bỏ dấu trùng với "thói quen".
+- **Ctrl K:** `looksLikeAsk` cố ý bảo thủ. Câu phải kết thúc bằng "?", hoặc bắt đầu bằng động từ hay mốc thời gian **và** có từ chỉ thời gian. Các câu khác vẫn hỏi Nhịp được, chỉ cần bấm mũi tên xuống.
+- **Chưa thử trực tiếp:** nút "Nhờ Nhịp xếp" ở Hộp việc với mô hình thật (đã có test tự động), và khung Trợ lý trên màn hình hẹp.
+- Trạng thái chờ duyệt nằm trong bộ nhớ máy chủ; khởi động lại máy chủ thì mất lượt đang chờ (app vẫn áp được).
+- Giới hạn lượt theo IP; chưa có tài khoản.
+
+## 9. Bẫy đã gặp
+
+- **Sửa file có tiếng Việt bằng heredoc Python hay sed dễ làm hỏng ký tự thoát.** `\u`, `\b`, `\n` có thể bị biến thành ký tự thật. Ưu tiên công cụ Edit hoặc Write; sửa xong chạy lại test ngay.
+- **Bỏ dấu làm trùng nghĩa:** "tới" thành "tối", "thôi quên" thành "thói quen", "mai" có thể là tên người. Bộ giải ngày giờ khớp theo từng từ; luôn thêm ca eval cho bẫy mới.
+- **Hot reload của Vite đôi khi giữ mã cũ** của các listener toàn cục (như `Layout.tsx`). Khi thử sửa lỗi bàn phím, tải lại trang trước khi kết luận.
+- **Esc:** hộp thoại `aria-modal` đóng trước; `Layout` gọi `preventDefault` để khung Trợ lý không đóng theo. Listener mới nên kiểm `e.defaultPrevented`.
+- **PowerShell 5.1** không có `&&`. Git Bash dùng được cho lệnh POSIX. In tiếng Việt từ Python cần `PYTHONIOENCODING=utf-8`.
