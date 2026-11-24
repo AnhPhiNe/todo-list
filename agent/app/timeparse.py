@@ -135,9 +135,6 @@ def resolve_when(text: str, today: date) -> When:
         prev = toks[i - 1] if i > 0 else ""
         if tok == "toi" and fold(prev) not in ("tuan", "buoi") and nxt not in ("nay", "mai"):
             w.ambiguous.append("'toi' là 'tối' (buổi tối) hay 'tới' (sắp tới)?")
-    if today.weekday() == 6 and re.search(r" tuan (sau|toi) ", t) and (wd is not None or " dau tuan " in t):
-        # Chủ nhật: "tuần sau" có thể là tuần bắt đầu từ mai hoặc tuần kế tiếp nữa
-        a1 = (today + timedelta(days=1)).isoformat()
-        a2 = (today + timedelta(days=8)).isoformat()
-        w.ambiguous.append(f"Hôm nay là Chủ nhật: 'tuần sau' là tuần bắt đầu {a1} hay tuần bắt đầu {a2}?")
+    # Chủ nhật + "thứ X tuần sau" KHÔNG gắn cờ ở đây: Agent cũng tự gọi resolve_when("thứ 2 tuần tới") để tính
+    # khoảng ngày, nên luật hỏi lại cho trường hợp này nằm trong lời nhắc và chỉ áp cho câu của người dùng.
     return w

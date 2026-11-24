@@ -225,8 +225,9 @@ def test_cum_co_hai_cach_hieu_thi_bao_ambiguous():
     sun, wed = date(2026, 11, 22), date(2026, 11, 25)
     assert resolve_when("mot gio chieu", wed).ambiguous  # một giờ chiều hay mốt?
     assert resolve_when("toi thu 2", wed).ambiguous  # tối thứ 2 hay tới thứ 2?
-    assert resolve_when("thứ 2 tuần sau", sun).ambiguous  # CN: 23/11 hay 30/11?
-    assert "HỎI LẠI" in resolve_when("thứ 2 tuần sau", sun).as_dict()["note"]
+    assert "HỎI LẠI" in resolve_when("toi thu 2", wed).as_dict()["note"]
+    # Chủ nhật + "thứ 2 tuần sau": luật hỏi lại nằm ở lời nhắc (chỉ áp cho câu người dùng), công cụ không gắn cờ
+    assert not resolve_when("thứ 2 tuần sau", sun).ambiguous
     # rõ ràng thì không báo
     for txt, d in [("tối mai", wed), ("thứ 2 tuần sau", wed), ("một giờ chiều mai", wed), ("toi nay", wed), ("tuan toi", wed)]:
         assert not resolve_when(txt, d).ambiguous, txt
