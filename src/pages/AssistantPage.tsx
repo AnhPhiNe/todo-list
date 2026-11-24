@@ -258,6 +258,9 @@ function Answer({ m, onDecide }: { m: Msg; onDecide: (m: Msg, chosen: Set<string
   );
 }
 
+/** Hạn chót nếu đề xuất này xếp việc sau hạn (máy chủ gắn cờ after_due). */
+export const afterDue = (o: AgentOp): string => (typeof o.args.after_due === 'string' ? o.args.after_due : '');
+
 const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
 const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
 
@@ -279,7 +282,8 @@ function dayName(day: string): string {
 }
 
 function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
-  const [chosen, setChosen] = useState(() => new Set(p.ops.map((o) => o.id)));
+  // đề xuất sau hạn chót để trống sẵn: người dùng phải tự tích nếu muốn, không thể vô tình duyệt
+  const [chosen, setChosen] = useState(() => new Set(p.ops.filter((o) => !afterDue(o)).map((o) => o.id)));
   const toggle = (o: AgentOp) =>
     setChosen((s) => {
       const n = new Set(s);
@@ -321,13 +325,14 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
           <ul>
             {ops.map((o) => {
               const r = resultOf(o);
-              const tag = o.preview.includes('sau hạn') ? 'sau hạn' : o.type === 'move' ? 'dời lịch' : '';
+              const due = afterDue(o);
+              const tag = due ? `sau hạn ${dayName(due)}` : o.type === 'move' ? 'dời lịch' : '';
               return (
                 <li key={o.id}>
                   <label>
                     <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
                     <span>{o.preview}</span>
-                    {tag && <em>{tag}</em>}
+                    {tag && <em className={due ? 'late' : ''}>{tag}</em>}
                   </label>
                   {r && <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>}
                 </li>
@@ -342,7 +347,7 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
             Bỏ qua
           </button>
           <button className="b w sm" type="button" disabled={chosen.size === 0} onClick={() => onDecide(m, chosen)}>
-            Duyệt {chosen.size === p.ops.length ? 'tất cả' : chosen.size}
+            Duyệt {chosen.size === p.ops.length ? 'tất cả' : `${chosen.size} đề xuất`}
           </button>
         </div>
       )}

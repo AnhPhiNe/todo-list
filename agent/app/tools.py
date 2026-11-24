@@ -119,6 +119,12 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
     return None
 
 
+AFTER_DUE_NOTE = (
+    "Đề xuất này sau hạn chót: giao diện để trống ô chọn, người dùng phải tự tích nếu đồng ý. "
+    "Hãy nói rõ trong câu trả lời và gợi ý một giờ còn kịp hạn nếu có (gọi find_free_slots cho ngày hạn)."
+)
+
+
 def _after_due(t: Task, day: str) -> str:
     """Cảnh báo gắn vào đề xuất khi xếp hay dời việc sang sau hạn chót (người dùng vẫn có thể muốn vậy)."""
     if t.due and day > t.due:
@@ -396,11 +402,12 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
     op = _new_op(
         ctx,
         "schedule",
-        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration},
+        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
+        | ({"after_due": t.due} if late else {}),
         f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
         "medium" if late else "low",
     )
-    return {"ok": True, "op_id": op.id, "preview": op.preview}
+    return {"ok": True, "op_id": op.id, "preview": op.preview} | ({"after_due": t.due, "note": AFTER_DUE_NOTE} if late else {})
 
 
 def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
@@ -414,14 +421,16 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
     if err := check_slot(ctx, a.date, a.start, t.duration, ignore_id=t.id):
         return {"error": err}
     old = f" (đang ở {_day_label(t.date, ctx.today)} {fmt_clock(t.start)})" if t.date and t.start is not None else ""
+    late = _after_due(t, a.date)
     op = _new_op(
         ctx,
         "move",
-        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration},
-        f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{_after_due(t, a.date)}",
+        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
+        | ({"after_due": t.due} if late else {}),
+        f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{late}",
         "medium",
     )
-    return {"ok": True, "op_id": op.id, "preview": op.preview}
+    return {"ok": True, "op_id": op.id, "preview": op.preview} | ({"after_due": t.due, "note": AFTER_DUE_NOTE} if late else {})
 
 
 def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:

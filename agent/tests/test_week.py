@@ -114,3 +114,12 @@ def test_guard_tran_cung_moi_ngay(snap):
 def test_khoang_ngay_sai(snap):
     assert "error" in plan(snap, date_to="2027-01-30")[1]
     assert "error" in plan(snap, date_from="2026-11-20", date_to="2026-11-21")[1]
+
+
+def test_de_xuat_sau_han_mang_co_va_ghi_chu(snap):
+    cx = Ctx(snap=snap)
+    r = run_tool(cx, "propose_schedule", {"task_id": "t1", "date": M, "start": 480})
+    assert r["after_due"] == T and "kịp hạn" in r["note"]
+    assert cx.ops[0].args["after_due"] == T
+    r = run_tool(cx, "propose_schedule", {"task_id": "t4", "date": M, "start": 600})  # không có hạn
+    assert "after_due" not in r and "after_due" not in cx.ops[1].args

@@ -47,3 +47,4 @@
 .pg-ai .pday input{width:16px;height:16px;accent-color:#7CE3B0}
 .pg-ai .pday small{font-weight:500;color:var(--tx3)}
 .pg-ai .prop .pday+ul{margin-left:6px}
+.pg-ai .prop em.late{background:rgba(255,138,138,.2);color:#FFC2C2}

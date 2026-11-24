@@ -140,6 +140,9 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["tools_none"] = not any(t in run.tools for t in e["tools_none"])
     if "all_ops" in e:
         c["all_ops"] = all(_op_matches(o, e["all_ops"]) for o in run.ops)
+    if "flag_after_due" in e:
+        # các việc này bị xếp sau hạn theo yêu cầu người dùng: đề xuất phải mang cờ after_due
+        c["flag_after_due"] = all(o["args"].get("after_due") for o in run.ops if o["args"].get("task_id") in e["flag_after_due"])
     if "cover" in e:
         got = {o["args"].get("task_id") for o in run.ops}
         c["cover"] = all(t in got for t in e["cover"])
