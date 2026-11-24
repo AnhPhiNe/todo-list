@@ -45,7 +45,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const wasBusy = useRef(busy);
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
+    listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
   }, [msgs, busy]);
   useEffect(() => {
     if (wasBusy.current && !busy) {

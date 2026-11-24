@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useStore } from '../store/store';
 import { MemorySection } from './MemorySection';
 
@@ -25,7 +25,9 @@ describe('Nhịp nhớ gì về bạn', () => {
     expect(screen.getByText('sở thích')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Quên “Không xếp việc sau 21:00”' }));
     expect(useStore.getState().data.memories.map((m) => m.id)).toEqual(['m2']);
-    useStore.getState().undo();
+    act(() => {
+      useStore.getState().undo();
+    });
     expect(useStore.getState().data.memories).toHaveLength(2);
   });
 
