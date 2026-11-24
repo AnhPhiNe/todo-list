@@ -17,6 +17,7 @@ from langgraph.types import interrupt
 from .prompts import system_prompt
 from .schemas import Op, Snapshot
 from .tools import BY_NAME, Ctx, check_slot, openai_tool_schemas, run_tool
+from .week import HARD_DAY_CAP, day_load
 
 MAX_OPS = 12
 OP_TYPES = {"schedule", "add_task", "move", "complete"}
@@ -74,6 +75,11 @@ def guard_ops(snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]]
                 err = check_slot(ctx, a["date"], a["start"], a["duration"])
             elif a["date"] < snap.today:
                 err = "ngày đã qua"
+        if not err and a.get("date") and a.get("start") is not None:
+            # trần cứng: không ngày nào bận quá HARD_DAY_CAP phút vì các đề xuất
+            dur = a.get("duration") or 0
+            if day_load(ctx, a["date"], ignore_id=a.get("task_id")) + dur > HARD_DAY_CAP:
+                err = f"ngày {a['date']} sẽ bận quá {HARD_DAY_CAP // 60} giờ"
         if err:
             notes.append(f"Bỏ đề xuất “{op.preview}”: {err}")
             continue

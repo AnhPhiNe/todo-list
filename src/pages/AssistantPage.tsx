@@ -5,7 +5,7 @@ import { chat, resume, type AgentOp, type ChatTurn } from '../lib/agentClient';
 import { applyOps } from '../lib/agentOps';
 import { buildSnapshot, snapshotVersion } from '../lib/agentSnapshot';
 import { isRealEnter } from '../lib/keys';
-import { nowMinutes, today } from '../lib/time';
+import { WEEKDAY_SHORT, fromIso, nowMinutes, today, weekday } from '../lib/time';
 import { useAssistant, type Msg, type Proposal } from '../store/assistant';
 import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
@@ -258,6 +258,26 @@ function Answer({ m, onDecide }: { m: Msg; onDecide: (m: Msg, chosen: Set<string
   );
 }
 
+const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
+const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
+
+/** Từ 4 đề xuất trở lên thì nhóm theo ngày (sắp theo giờ) để dễ duyệt cả ngày một lúc. */
+function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
+  if (ops.length < 4) return [['', ops]];
+  const map = new Map<string, AgentOp[]>();
+  [...ops].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || startOf(a) - startOf(b)).forEach((o) => {
+    const k = dateOf(o) || 'Hộp việc';
+    map.set(k, [...(map.get(k) ?? []), o]);
+  });
+  return [...map.entries()];
+}
+
+function dayName(day: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
+  const d = fromIso(day);
+  return `${WEEKDAY_SHORT[weekday(day)]} ${d.getDate()}/${d.getMonth() + 1}`;
+}
+
 function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
   const [chosen, setChosen] = useState(() => new Set(p.ops.map((o) => o.id)));
   const toggle = (o: AgentOp) =>
@@ -269,27 +289,53 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
     });
   const stale = p.state === 'pending' && p.version !== snapshotVersion(useStore.getState().data.tasks);
   const resultOf = (o: AgentOp) => p.results?.find((r) => r.op.id === o.id);
+  const toggleMany = (ops: AgentOp[]) =>
+    setChosen((s) => {
+      const n = new Set(s);
+      const all = ops.every((o) => n.has(o.id));
+      ops.forEach((o) => (all ? n.delete(o.id) : n.add(o.id)));
+      return n;
+    });
+  const groups = groupByDay(p.ops);
   return (
     <div className={'prop ' + p.state}>
       <div className="ph2">
         {p.state === 'pending' ? `${p.ops.length} đề xuất chờ bạn duyệt` : p.state === 'applied' ? 'Đã áp đề xuất' : 'Đã bỏ qua'}
       </div>
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
-      <ul>
-        {p.ops.map((o) => {
-          const r = resultOf(o);
-          return (
-            <li key={o.id}>
-              <label>
-                <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
-                <span>{o.preview}</span>
-                {o.risk === 'medium' && <em>dời lịch</em>}
-              </label>
-              {r && <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>}
-            </li>
-          );
-        })}
-      </ul>
+      {groups.map(([day, ops]) => (
+        <div key={day || 'all'}>
+          {day && (
+            <label className="pday">
+              <input
+                type="checkbox"
+                checked={ops.every((o) => chosen.has(o.id))}
+                disabled={p.state !== 'pending'}
+                onChange={() => toggleMany(ops)}
+                aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
+              />
+              {dayName(day)}
+              <small>{ops.length} việc</small>
+            </label>
+          )}
+          <ul>
+            {ops.map((o) => {
+              const r = resultOf(o);
+              const tag = o.preview.includes('sau hạn') ? 'sau hạn' : o.type === 'move' ? 'dời lịch' : '';
+              return (
+                <li key={o.id}>
+                  <label>
+                    <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
+                    <span>{o.preview}</span>
+                    {tag && <em>{tag}</em>}
+                  </label>
+                  {r && <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
       {p.state === 'pending' && (
         <div className="acts">
           <button className="b sm" type="button" onClick={() => onDecide(m, new Set())}>

@@ -119,6 +119,14 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
     return None
 
 
+def _after_due(t: Task, day: str) -> str:
+    """Cảnh báo gắn vào đề xuất khi xếp hay dời việc sang sau hạn chót (người dùng vẫn có thể muốn vậy)."""
+    if t.due and day > t.due:
+        d = date.fromisoformat(t.due)
+        return f" · sau hạn chót {d.day}/{d.month}"
+    return ""
+
+
 def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str = "low") -> Op:
     op = Op(id=f"op{len(ctx.ops) + 1}", type=type_, args=args, preview=preview, risk=risk)  # type: ignore[arg-type]
     ctx.ops.append(op)
@@ -384,11 +392,13 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
         return {"error": "Đã có đề xuất cho việc này trong lượt này."}
     if err := check_slot(ctx, a.date, a.start, t.duration, ignore_id=t.id):
         return {"error": err}
+    late = _after_due(t, a.date)
     op = _new_op(
         ctx,
         "schedule",
         {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration},
-        f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}",
+        f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
+        "medium" if late else "low",
     )
     return {"ok": True, "op_id": op.id, "preview": op.preview}
 
@@ -408,7 +418,7 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
         ctx,
         "move",
         {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration},
-        f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}",
+        f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{_after_due(t, a.date)}",
         "medium",
     )
     return {"ok": True, "op_id": op.id, "preview": op.preview}
@@ -501,3 +511,14 @@ def openai_tool_schemas() -> list[dict[str, Any]]:
         schema.pop("description", None)
         out.append({"type": "function", "function": {"name": t.name, "description": desc, "parameters": schema}})
     return out
+
+
+# Khả năng 4 (xếp cả tuần, sắp lại khi lỡ kế hoạch) nằm ở week.py; đăng ký ở cuối để tránh nhập vòng.
+from .week import MissedArgs, WeekLoadArgs, WeekPlanArgs, get_missed, get_week_load, propose_week_plan  # noqa: E402
+
+TOOLS += [
+    ToolSpec("get_week_load", WeekLoadArgs, get_week_load),
+    ToolSpec("get_missed", MissedArgs, get_missed),
+    ToolSpec("propose_week_plan", WeekPlanArgs, propose_week_plan, True),
+]
+BY_NAME.update({t.name: t for t in TOOLS})
