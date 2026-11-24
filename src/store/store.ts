@@ -103,7 +103,8 @@ export const useStore = create<State>()(
       say: (message) => set({ toast: { id: ++toastSeq, message } }),
       dismissToast: () => set({ toast: null }),
       resetDemo: () => set({ data: seedData(today()), toast: null, history: [] }),
-      resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', () => seedData(today())),
+      // điều Trợ lý đã nhớ là của người dùng, không phải dữ liệu mẫu: giữ lại
+      resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', (d) => ({ ...seedData(today()), memories: d.memories })),
       addQuickTask: (parsed) => {
         if (!parsed.title) return null;
         const id = makeId('t');

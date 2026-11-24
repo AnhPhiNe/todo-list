@@ -11,9 +11,9 @@ import re
 from datetime import date
 
 from .scheduling import fmt_clock
+from .schemas import MAX_MEMORIES as MAX_MEMORIES  # dùng lại từ schemas để hai bên cùng một trần
 from .schemas import Memory, Rule
 
-MAX_MEMORIES = 30
 DAY_CODES = ["t2", "t3", "t4", "t5", "t6", "t7", "cn"]  # vị trí = date.weekday()
 DAY_NAMES = {"t2": "thứ 2", "t3": "thứ 3", "t4": "thứ 4", "t5": "thứ 5", "t6": "thứ 6", "t7": "thứ 7", "cn": "Chủ nhật"}
 # những điều không được nhớ vì làm yếu quy tắc an toàn (chữ đã bỏ dấu)

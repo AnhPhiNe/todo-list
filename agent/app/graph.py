@@ -91,8 +91,11 @@ def guard_ops(
         if err:
             notes.append(f"Bỏ đề xuất “{op.preview}”: {err}")
             continue
-        if op.type in ("schedule", "move", "add_task") and a.get("date") and a.get("start") is not None:
-            m = memory.violation(snap.memories, a["date"], a["start"], a.get("duration") or 0)
+        if op.type in ("schedule", "move", "add_task") and a.get("date"):
+            if a.get("start") is not None:
+                m = memory.violation(snap.memories, a["date"], a["start"], a.get("duration") or 0)
+            else:
+                m = memory.day_off(snap.memories, a["date"])
             args = {k: v for k, v in a.items() if k != "breaks_rule"} | ({"breaks_rule": m.text} if m else {})
             op = op.model_copy(update={"args": args, "risk": "medium" if m else op.risk})
         ctx.ops.append(op)
@@ -167,11 +170,14 @@ def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None =
 
 
 def last_user_text(messages: list[AnyMessage]) -> str:
-    """Câu người dùng gửi ở lượt này (tin nhắn người dùng cuối cùng; các lượt trước không tính)."""
-    for m in reversed(messages):
-        if isinstance(m, HumanMessage):
-            return text_of(m.content)
-    return ""
+    """Câu người dùng gửi ở lượt này. Câu ngắn kiểu xác nhận ("Có", "Ừ nhớ đi") thì kèm câu người dùng ngay trước đó,
+    để Trợ lý hỏi "nhớ luôn không?" rồi người dùng đồng ý vẫn ghi nhớ được. Lời của Trợ lý không bao giờ được tính."""
+    said = [text_of(m.content) for m in messages if isinstance(m, HumanMessage)]
+    if not said:
+        return ""
+    if len(said) > 1 and len(said[-1].split()) <= 4:
+        return said[-2] + " " + said[-1]
+    return said[-1]
 
 
 def final_text(messages: list[AnyMessage]) -> str:

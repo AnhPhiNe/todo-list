@@ -43,4 +43,9 @@ describe('Nhịp nhớ gì về bạn', () => {
     void _drop;
     expect(appDataSchema.parse(old).memories).toEqual([]);
   });
+
+  it('đặt lại dữ liệu mẫu vẫn giữ điều đã nhớ', () => {
+    useStore.getState().resetDemoUndoable();
+    expect(useStore.getState().data.memories).toHaveLength(2);
+  });
 });

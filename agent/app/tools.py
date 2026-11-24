@@ -7,6 +7,7 @@ Sai thì trả `{"error": ...}` để mô hình tự sửa.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -510,6 +511,8 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     if late:
         args["after_due"] = a.due  # giao diện để trống ô chọn, như xếp hay dời việc sau hạn
     broke = _breaks_rule(ctx, a.date, a.start, a.duration) if a.date and a.start is not None else ""
+    if a.date and a.start is None and (off := memory.day_off(ctx.snap.memories, a.date)):
+        broke = off.text  # thêm việc vào ngày nghỉ đã nhớ, dù chưa có giờ
     if broke:
         args["breaks_rule"] = broke
     op = _new_op(
@@ -563,15 +566,28 @@ def _memory(ctx: Ctx, mid: str | None) -> Any:
 
 
 def _norm(s: str) -> str:
-    return " ".join(fold(s).replace("“", " ").replace("”", " ").replace('"', " ").replace("'", " ").split())
+    """Bỏ dấu, chữ thường, mọi dấu câu thành khoảng trắng: so trích dẫn không vướng dấu phẩy hay ngoặc kép."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", fold(s)).split())
+
+
+# từ chức năng không tính khi đối chiếu nội dung điều nhớ với câu người dùng
+_STOP = {"la", "va", "cua", "cho", "nhe", "nha", "minh", "toi", "ban", "thi", "voi", "khi", "de", "nao", "gi", "khong", "dung"}
+
+
+def _content(s: str) -> set[str]:
+    return {w for w in _norm(s).split() if len(w) >= 2 and w not in _STOP}
 
 
 def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | None:
     """Lý do không ghi nhớ được, hoặc None. Dùng chung cho công cụ và guard."""
-    quote, text = _norm(args.get("quote") or ""), _norm(args.get("text") or "")
-    if len(quote) < 4 or quote not in _norm(ctx.user_message):
+    quote, text, said = _norm(args.get("quote") or ""), _norm(args.get("text") or ""), _norm(ctx.user_message)
+    if len(quote) < 8 or f" {quote} " not in f" {said} ":
         return "quote phải trích nguyên văn câu người dùng vừa gửi. Chỉ ghi nhớ điều chính người dùng nói ở lượt này."
-    if memory.forbidden(text) or memory.forbidden(quote):
+    # điều được nhớ phải nói về chính những gì người dùng nói: ít nhất 2 từ nội dung trùng (hoặc mọi từ nếu ngắn hơn)
+    words = _content(text)
+    if len(words & _content(said)) < min(2, len(words)):
+        return "text phải tóm đúng điều người dùng vừa nói, không lấy từ tên việc, nhãn hay nguồn khác."
+    if memory.forbidden(text) or memory.forbidden(quote) or memory.forbidden(said):
         return (
             "Không ghi nhớ điều làm yếu quy tắc an toàn (tự áp đề xuất, bỏ qua duyệt, xóa dữ liệu). Nói với người dùng là không làm được."
         )

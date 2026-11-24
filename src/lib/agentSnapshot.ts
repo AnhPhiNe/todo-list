@@ -1,5 +1,5 @@
 import { addDays, type IsoDate } from './time';
-import type { AppData, Task } from '../store/types';
+import { MAX_MEMORIES, type AppData, type Task } from '../store/types';
 
 /** Ảnh chụp dữ liệu tối thiểu gửi cho Trợ lý Nhịp. Không có Nhật ký. Khớp agent/app/schemas.py. */
 export interface AgentSnapshot {
@@ -49,6 +49,6 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number): A
     goals: d.goals,
     focus: d.focus.filter((f) => f.date >= addDays(today, -29) && f.date <= today).map(({ date, start, minutes, title, labelId }) => ({ date, start, minutes, title, labelId })),
     settings: { focusGoalMinutes: d.settings.focusGoalMinutes },
-    memories: d.memories,
+    memories: d.memories.slice(0, MAX_MEMORIES),
   };
 }

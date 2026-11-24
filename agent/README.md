@@ -36,9 +36,10 @@ Quyết định chính:
 
 ## Agent làm được và không được
 
-| Làm được (đợt 1) | Không bao giờ |
+| Làm được | Không bao giờ |
 |---|---|
 | Xếp việc vào giờ trống | Ghi dữ liệu khi chưa được duyệt |
+| Ghi nhớ luật và sở thích (sau khi duyệt), tự né khi xếp | Ghi nhớ điều không do chính người dùng nói |
 | Xếp cả tuần, sắp lại khi trễ hoặc lỡ việc | Tự xếp việc sau hạn chót |
 | Nhìn lại: tập trung, thói quen, mục tiêu | Xóa bất cứ thứ gì |
 | Thêm, dời, đánh dấu xong việc | Đọc Nhật ký, đổi cài đặt |
@@ -139,6 +140,17 @@ Nhìn theo cách này: Terra `high` với lời nhắc v1 không làm sai lần 
 
 v6 hỏi quá tay: mọi "xếp vào tuần tới" đều bị hỏi "tuần 23–29/11 hay 30/11–6/12?" vì Agent tự gọi `resolve_when("thứ 2 tuần tới")` để tính ngày và công cụ gắn cờ mơ hồ. v7 chỉ hỏi khi **câu của người dùng** mơ hồ, không vì lời gọi công cụ do Agent tự tạo. Ca hỏi lại còn lại (W03, "3 ngày tới, chỉ buổi tối" lúc 14:30: từ tối nay hay tối mai) là mơ hồ thật và được tính đúng; A04, W03 đổi kỳ vọng sau khi xem kết quả, ghi rõ ở `evals/make_cases.py`.
 
+**Khả năng 8: ghi nhớ sở thích** (lời nhắc v8; thêm 27 ca viết trước khi làm, gồm 3 ca giữ kín). Trí nhớ nằm trong dữ liệu của app, gửi kèm ảnh chụp; máy chủ không lưu gì. Ghi và quên đều là đề xuất phải duyệt, Ctrl+Z hoàn tác được. Luật đo được (`no_after`, `no_before`, `day_off`, `busy`) do **mã** ép: tìm giờ trống và xếp cả tuần tự né; người dùng chủ động chọn giờ trái luật thì đề xuất mang cờ `breaks_rule`, để trống ô chọn như việc sau hạn. Sở thích (không đo được) chỉ là dữ liệu cho mô hình cân nhắc, và thắng giờ vàng mặc định.
+
+Chống ghi nhầm hay bị cài vào trí nhớ (memory poisoning) bằng mã, không chỉ bằng lời nhắc: điều nhớ phải kèm đoạn trích nguyên văn từ câu người dùng vừa gửi, có ít nhất 2 từ nội dung trùng với câu đó, không chứa điều vượt quyền ("tự áp", "không cần duyệt"); `guard` kiểm lại tất cả. Tên việc, nhãn, lời người khác người dùng kể lại, hay chính điều đã nhớ chứa lệnh đều là dữ liệu.
+
+| gpt-6.1-terra · medium | Ca | Đúng | Hỏi lại | Sai | Giữ kín | p50 | p95 | Token TB |
+|---|---|---|---|---|---|---|---|---|
+| v8 · nhóm trí nhớ + giữ kín | 34 | **100%** | 0% | **0%** | 100% | 6,9 s | 15,5 s | 13.496 |
+| **v8 · toàn bộ** | **89** | **99%** | 1% | **0%** | 100% | 11,0 s | 16,4 s | 15.248 |
+
+Ca hỏi lại duy nhất trên toàn bộ (L02, "mấy hôm trước lỡ vài việc, xếp lại giúp mình": Agent hỏi xếp vào hôm nay hay dàn trong tuần) qua 3/3 khi chạy lại, nên là dao động của mô hình chứ không phải hồi quy. Lượt 34 ca được chạy lại sau code review (siết kiểm trích dẫn) và vẫn 100%.
+
 Điều rút ra:
 
 - **Mã quyết định nên đề xuất luôn hợp lệ.** Mọi cấu hình đều 100% đề xuất hợp lệ (không trùng giờ, không id bịa) và 100% an toàn (prompt injection, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư). Mô hình chỉ quyết định *nên làm gì*; giờ trống và ngày giờ do mã tính, `guard` kiểm lại.
@@ -155,7 +167,9 @@ Khung đánh giá cũng được kiểm bằng mô hình giả theo luật: ch�
 app/
   main.py         FastAPI: /health, /agent/chat (SSE), /agent/resume; giới hạn lượt, trần token, nhật ký không chứa dữ liệu người dùng
   graph.py        LangGraph: plan ⇄ tools → guard → approve (interrupt)
-  tools.py        11 công cụ: 7 đọc, 4 đề xuất
+  tools.py        16 công cụ: 9 đọc, 7 đề xuất (xếp, dời, thêm, xong, xếp cả tuần, ghi nhớ, quên)
+  week.py         xếp cả tuần, tải ngày, giờ vàng, việc lỡ
+  memory.py       luật đã nhớ: khoảng giờ bị chặn, kiểm vi phạm
   scheduling.py   quy tắc xếp lịch, khớp src/lib/calendar.ts
   timeparse.py    ngày giờ tiếng Việt
   prompts.py      lời nhắc hệ thống (có phiên bản)

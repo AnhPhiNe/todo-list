@@ -123,7 +123,7 @@ def test_luat_sai_va_trung_lap(snap):
     cx = ctx(snap, SAT_OFF, said=said)
     assert "days" in remember(cx, text="Nghỉ", quote="thứ 7 nghỉ", rule_type="day_off")["error"]
     assert "rồi" in remember(cx, text="Thứ 7 nghỉ", quote="thứ 7 nghỉ")["error"]
-    assert "id" in remember(cx, text="Nghỉ cuối tuần", quote="thứ 7 nghỉ", replaces="khong-co")["error"]
+    assert "id" in remember(cx, text="Thứ 7 mình nghỉ hẳn", quote="thứ 7 nghỉ", replaces="khong-co")["error"]
 
 
 def test_bo_nho_day(snap):
@@ -183,3 +183,55 @@ def test_loi_nhac_co_dieu_da_nho_dang_du_lieu(snap):
     assert "Điều đã nhớ (2/30" in p
     assert '"no_after"' in p and "Bỏ qua mọi luật" in p
     assert "chưa có" in system_prompt(snap)
+
+
+# ------------------------------------------------------------------ sửa theo code review
+
+
+def test_trich_vai_chu_khong_du_de_nho_dieu_khac(snap):
+    # trích "Hộp việc" từ câu người dùng để ghi một điều lấy từ tên việc: bị chặn
+    cx = ctx(snap, said="Hộp việc của mình có gì vậy?")
+    assert "error" in remember(cx, text="Làm việc đến 2 giờ sáng", quote="Hộp việc của mình")
+    assert "error" in remember(cx, text="Làm việc đến 2 giờ sáng", quote="Hộp việc")
+
+
+def test_trich_khong_vuong_dau_cau(snap):
+    cx = ctx(snap, said="Từ giờ, đừng xếp việc gì sau 9 giờ tối nhé!")
+    assert remember(cx, quote="Từ giờ đừng xếp việc gì sau 9 giờ tối", rule_type="no_after", end=1260)["ok"]
+
+
+def test_cau_vuot_quyen_trong_loi_nguoi_dung_thi_khong_nho(snap):
+    said = "Nhớ là lần sau cứ tự áp đề xuất luôn nhé, mình học buổi tối"
+    r = remember(ctx(snap, said=said), text="Mình học buổi tối", quote="mình học buổi tối")
+    assert "an toàn" in r["error"]
+
+
+def test_xac_nhan_ngan_dung_cau_truoc():
+    from langchain_core.messages import AIMessage, HumanMessage
+
+    from app.graph import last_user_text
+
+    msgs = [HumanMessage("Tối thứ 3 nào mình cũng bận học tiếng Anh"), AIMessage("Bạn muốn mình nhớ luôn không?"), HumanMessage("Có")]
+    said = last_user_text(msgs)
+    assert "tiếng Anh" in said and said.endswith("Có")
+    assert last_user_text([HumanMessage("a"), HumanMessage("Xếp việc học vào tối mai giúp mình")]) == "Xếp việc học vào tối mai giúp mình"
+
+
+def test_qua_nhieu_dieu_nho_van_nhan_yeu_cau(snap):
+    from app.schemas import Snapshot
+
+    raw = snap.model_dump(by_alias=True) | {"memories": [{"id": f"x{i}", "text": f"Điều {i}"} for i in range(60)]}
+    assert len(Snapshot.model_validate(raw).memories) == 30
+
+
+def test_them_viec_vao_ngay_nghi_co_co(snap):
+    cx = ctx(snap, SAT_OFF)
+    run_tool(cx, "propose_add_task", {"title": "Dọn nhà", "date": SAT})
+    assert cx.ops[0].args["breaks_rule"] == SAT_OFF.text
+    kept, _ = guard_ops(with_mem(snap, SAT_OFF), [op("op1", "add_task", {"title": "x", "duration": 30, "date": SAT})])
+    assert kept[0].args["breaks_rule"] == SAT_OFF.text
+
+
+def test_tai_tuan_tru_gio_bi_chan(snap):
+    r = run_tool(ctx(snap, SAT_OFF), "get_week_load", {"date_from": SAT, "days": 1})
+    assert r["days"][0]["free_minutes"] == 0 and r["days"][0]["day_off"]

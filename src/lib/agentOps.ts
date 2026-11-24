@@ -40,10 +40,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         fail('điều cần nhớ không hợp lệ');
         continue;
       }
-      if (replaces && !memories.some((m) => m.id === replaces)) {
-        fail('điều cũ cần thay không còn nữa');
-        continue;
-      }
+      // điều cũ đã bị xóa trước khi duyệt thì việc "thay" coi như xong, vẫn ghi điều mới
       const rest = replaces ? memories.filter((m) => m.id !== replaces) : memories;
       if (rest.some((m) => m.text.toLowerCase() === text.toLowerCase())) {
         fail('đã nhớ điều này rồi');

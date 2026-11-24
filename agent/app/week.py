@@ -95,12 +95,14 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
         busy = _busy(ctx, day)
         # phần giao của mỗi khối với 8:00–22:00 (khối 7:00–9:00 vẫn chiếm 1 giờ trong khung)
         used = sum(max(0, min(e.start + e.duration, DAY_END) - max(e.start, DEFAULT_EARLIEST)) for e in busy)
+        # giờ bị luật đã nhớ chặn (ngày nghỉ, giờ bận lặp lại, trước/sau giờ đã nhớ) cũng không còn trống
+        blocked = sum(max(0, min(e, DAY_END) - max(s, DEFAULT_EARLIEST)) for s, e, _ in memory.blocks(ctx.snap.memories, day))
         out.append(
             {
                 "date": day,
                 "day": _day_label(day, ctx.today),
                 "busy_minutes": used,
-                "free_minutes": max(0, DAY_END - DEFAULT_EARLIEST - used),
+                "free_minutes": max(0, DAY_END - DEFAULT_EARLIEST - used - blocked),
                 "blocks": len(busy),
             }
             | ({"day_off": True} if memory.day_off(ctx.snap.memories, day) else {})

@@ -95,4 +95,11 @@ describe('áp đề xuất của Trợ lý', () => {
     expect(r.results[0].ok).toBe(false);
     expect(r.data.memories).toHaveLength(30);
   });
+
+  it('điều cũ đã bị xóa trước khi duyệt thì vẫn ghi điều mới', () => {
+    const d = seedData(TODAY);
+    const r = applyOps(d, [op({ type: 'remember', args: { text: 'Không xếp việc sau 20:00', replaces: 'da-xoa' } })], TODAY, id);
+    expect(r.results[0].ok).toBe(true);
+    expect(r.data.memories.map((m) => m.text)).toEqual(['Không xếp việc sau 20:00']);
+  });
 });
