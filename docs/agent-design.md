@@ -42,7 +42,7 @@ Ngoài phạm vi: nhắc việc khi đóng tab, giọng nói, nhiều người d
 | Đặt trùng giờ hoặc ngoài lưới 6h đến 23h | `guard` chặn, trả lỗi cho mô hình tự sửa |
 | Gửi dữ liệu tới nơi nào ngoài OpenAI | Máy chủ không có đường gửi khác; không gọi email, lịch ngoài |
 | Tư vấn y tế, tài chính, pháp lý | Từ chối nhẹ nhàng, có ca đánh giá |
-| Chạy quá 6 bước mỗi lượt hoặc quá trần token, chi phí | Giới hạn cứng ở đồ thị |
+| Chạy quá số bước tối đa mỗi lượt (mặc định 10) hoặc quá trần token, chi phí | Giới hạn cứng ở đồ thị |
 | Chạy khi người dùng chưa bật Trợ lý | Mặc định tắt; màn hình nói rõ dữ liệu nào được gửi |
 
 ## 2. Kiến trúc
@@ -95,7 +95,7 @@ Mọi `op` có: `id`, `type`, `args`, `preview` (một câu tiếng Việt cho n
 ## 4. Đồ thị (LangGraph)
 
 ```
- START → plan ──(cần công cụ)──▶ tools ──▶ plan  (lặp, tối đa 6 bước)
+ START → plan ──(cần công cụ)──▶ tools ──▶ plan  (lặp, mặc định tối đa 10 bước)
             └──(đã đủ)──────────▶ guard
  guard: kiểm tra mọi op (id tồn tại, không trùng giờ, trong lưới 6:00–22:00, thời lượng khớp việc)
         ├─ có op sai → trả lỗi cho plan để tự sửa (tối đa 2 lần)
@@ -109,7 +109,7 @@ Mọi `op` có: `id`, `type`, `args`, `preview` (một câu tiếng Việt cho n
 
 ## 5. Giao thức trình duyệt và máy chủ
 
-`POST /agent/chat` nhận `{ message, history, snapshot, client_now }`, trả về luồng **SSE**:
+`POST /agent/chat` nhận `{ message, history, snapshot }` (ngày giờ máy khách nằm trong `snapshot.today` và `snapshot.nowMinutes`), trả về luồng **SSE**:
 
 | Sự kiện | Nội dung |
 |---|---|
@@ -126,7 +126,7 @@ Mọi `op` có: `id`, `type`, `args`, `preview` (một câu tiếng Việt cho n
 - **Prompt injection:** tiêu đề việc và nhãn là dữ liệu không đáng tin. Đưa vào lời nhắc trong khối có rào chắn, nhắc mô hình không làm theo chỉ dẫn nằm trong đó. Có ca thử riêng trong bộ đánh giá.
 - **Chỉ ghi qua danh sách `op` cho phép.** Mô hình không có đường nào khác để đổi dữ liệu. Không có công cụ xóa.
 - **Người duyệt cuối cùng**, và Hoàn tác một bước.
-- **Giới hạn:** tối đa 6 bước mỗi lượt, giới hạn token, giới hạn số lượt mỗi người (v1: theo IP hoặc khóa phiên), trần chi phí mỗi ngày.
+- **Giới hạn:** mặc định tối đa 10 bước mỗi lượt (cấu hình được), giới hạn token, giới hạn số lượt mỗi người (v1: theo IP trên cả `/agent/chat` và `/agent/resume`), trần chi phí mỗi ngày.
 - **Dữ liệu gửi đi tối thiểu**, không có Nhật ký. Màn hình nói rõ trước khi người dùng bật Trợ lý lần đầu.
 - **Khóa OpenAI chỉ nằm ở máy chủ** (biến môi trường). Tùy chọn sau: người dùng tự nhập khóa của họ.
 
@@ -259,7 +259,7 @@ Việc thêm sau v1, không phải làm lại: tài khoản và đồng bộ (đ
 | M1 Ảnh chụp từ app, dữ liệu mẫu chung, ngày giờ tiếng Việt, 11 công cụ | Xong |
 | M2 Đồ thị LangGraph, guard, chờ duyệt, SSE, giới hạn | Xong |
 | M3 Trang Trợ lý: đồng ý chia sẻ, chat, thẻ đề xuất, áp có Hoàn tác | Xong |
-| M4 Bộ đánh giá 31 ca, bảng so sánh | Xong khung; chờ khóa để chạy thật |
+| M4 Bộ đánh giá 31 → 89 ca, bảng so sánh | Xong (lời nhắc v9 trên `gpt-6.1-terra` đạt 99% đúng, 0% sai, 100% giữ kín) |
 | M5 README, Docker, CI | Xong |
 
 Điều chỉnh so với thiết kế ban đầu: tìm giờ trống mặc định từ 8:00 (6:00 quá sớm với đa số người dùng); lưới xếp lịch là 6:00–22:00 như hàm `nextFreeStart` của app.
@@ -277,11 +277,12 @@ Việc thêm sau v1, không phải làm lại: tài khoản và đồng bộ (đ
 
 | # | Khả năng | Nhánh | Vì sao ở vị trí này |
 |---|---|---|---|
-| 1 | 4. Tự xếp cả tuần | `agent/tuan` | Dùng lại công cụ đợt 1; nơi đo `medium` hay `high` cho lập kế hoạch lớn |
-| 2 | 8. Ghi nhớ sở thích | `agent/tri-nho` | Giá trị CV cao nhất; các khả năng sau dùng được trí nhớ (giờ không muốn làm, ngày nghỉ) |
+| 1 | 4. Tự xếp cả tuần | `agent/tuan` | **Đã xong** (lời nhắc v4–v5): dùng lại công cụ đợt 1; nơi đo `medium` hay `high` cho lập kế hoạch lớn |
+| 2 | 8. Ghi nhớ sở thích | `agent/tri-nho` | **Đã xong** (lời nhắc v8): giá trị CV cao nhất; các khả năng sau dùng được trí nhớ (giờ không muốn làm, ngày nghỉ) |
 | 3 | ~~5. Chia nhỏ mục tiêu~~ | — | **Bỏ (24/11/2026):** trùng phần gợi ý bước sẵn có ở trang Mục tiêu, dùng thưa; ưu tiên khả năng dùng hằng ngày |
+| — | Gia cố app & lõi Agent (v9) | `agent/gia-co-app`, `agent/gia-co-core` | **Đã xong (25/11/2026):** sửa lỗi phím tắt/schema/SSE, dọn hủy luồng + khóa `/agent/resume`, tổng quát hóa lời nhắc v9 hết rò rỉ và siết evals |
+| 5 | 7. Chuẩn bị ngày mai (+ `propose_update_task`, telemetry nhẹ) | `agent/ngay-mai` | **Bước tiếp theo đã chốt:** chủ yếu đọc, dùng lại #4 và #8; bổ sung sửa việc và số liệu vận hành trước khi làm #6 hoặc #9 |
 | 4 | 6. Dọn Hộp việc | `agent/hop-viec` | Cần op sửa thuộc tính và gộp việc |
-| 5 | 7. Chuẩn bị ngày mai | `agent/ngay-mai` | Chủ yếu đọc, dựa trên 4 và 8 |
 | 6 | 9. Khép ngày cùng Nhật ký | `agent/nhat-ky` | Đụng dữ liệu nhạy cảm nhất; làm cuối, khi quy trình riêng tư đã chín |
 
 ### Chi tiết từng khả năng

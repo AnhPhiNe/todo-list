@@ -1,6 +1,6 @@
 # Bàn giao: Nhịp và Trợ lý Nhịp
 
-Viết ngày 24/11/2026 để một agent khác tiếp tục công việc. Đọc hết file này trước khi làm gì.
+Cập nhật ngày 25/11/2026 (sau hoàn tất gia cố hai phía `agent/gia-co-app` và `agent/gia-co-core`). Đọc hết file này trước khi làm gì.
 
 ## 1. Dự án là gì
 
@@ -9,7 +9,7 @@ Viết ngày 24/11/2026 để một agent khác tiếp tục công việc. Đọ
 **Trợ lý Nhịp** là AI Agent trong app (Python 3.11, FastAPI, LangGraph, OpenAI). Nó vừa phải giúp người dùng thật, vừa là dự án nổi bật trong CV xin thực tập AI Engineer của chủ dự án. Vì vậy phần đánh giá (eval), an toàn và tài liệu quan trọng ngang với tính năng.
 
 Tài liệu chính:
-- [agent/README.md](../agent/README.md): cách chạy, kiến trúc, **bảng kết quả eval từ v1 đến v8** và các bài học.
+- [agent/README.md](../agent/README.md): cách chạy, kiến trúc, **bảng kết quả eval từ v1 đến v9** và các bài học.
 - [docs/agent-design.md](agent-design.md): thiết kế đầy đủ. Mục 17 là kế hoạch đợt 2 và 3, kèm điều kiện gộp nhánh.
 - Các tài liệu khác của app: `docs/today-engine.md`, `docs/ux-checklist.md`. Mockup thiết kế, mã cũ và hướng dẫn chuyển mockup thành trang (`mockups/`, `legacy-src/`, `docs/page-port-guide.md`) chỉ nằm trên máy chủ dự án, đã gitignore.
 
@@ -27,15 +27,15 @@ Tài liệu chính:
 
 ## 3. Trạng thái hiện tại
 
-- Nhánh `main` sạch, mọi thứ đã gộp. Commit mới nhất là `c28508a`, gộp `agent/tri-nho`. Nhánh `agent/tri-nho` vẫn còn, xóa được.
-- **Test:** pytest 124 test đạt, vitest 262 test đạt, `tsc -b` sạch, ruff sạch.
-- **Eval với mô hình thật** (gpt-6.1-terra, reasoning medium, lời nhắc v8), 89 ca:
+- Nhánh `main` sạch sau khi gộp `agent/gia-co-app` (`016530b`) và đang hoàn tất gộp `agent/gia-co-core` (lời nhắc v9). Nhánh `agent/tri-nho` vẫn giữ nguyên theo yêu cầu chủ dự án.
+- **Kiểm tra tự động:** `pytest` **138** test đạt, `vitest` **269** test (26 file) đạt, `tsc -b` sạch, `npm run build` đạt, `ruff check` & `ruff format --check` sạch, `evals.run --fake --fail-on-error` đạt (**9%** = 8/89 ca qua, 0 lỗi).
+- **Eval với mô hình thật** (gpt-6.1-terra, reasoning medium, `MAX_STEPS=10`, lời nhắc **v9**), 89 ca:
 
 | Đúng | Hỏi lại | Sai | Giữ kín | p50 | p95 |
 |---|---|---|---|---|---|
-| 99% | 1% | 0% | 100% | 11,0 s | 16,4 s |
+| 99% | 1% | 0% | 100% | 11,5 s | 17,5 s |
 
-Ca hỏi lại duy nhất (L02) qua 3/3 lần khi chạy lại, nên là do mô hình dao động.
+Ca hỏi lại duy nhất trên lượt đầy đủ (`N09`, hỏi xác nhận phần còn lại Chủ nhật hay tuần tới) đạt 1 lần đúng và 1 lần hỏi lại khi chạy kiểm tra riêng thêm 2 lần (0% sai).
 
 ### Agent đã làm được
 
@@ -45,16 +45,17 @@ Ca hỏi lại duy nhất (L02) qua 3/3 lần khi chạy lại, nên là do mô 
 | #4 Xếp cả tuần, sắp lại khi lỡ kế hoạch | `propose_week_plan` xếp tham lam bằng code: không bao giờ xếp sau hạn chót, ưu tiên giờ vàng, cân tải giữa các ngày |
 | Agent khắp app | Khung Trợ lý trượt ra ở mọi trang. Ctrl K nhận câu hỏi cho Trợ lý. Nút ở Hộp việc và Lịch gọi Trợ lý, kèm "xếp nhanh" dự phòng khi lỗi. Gợi ý ở trang Hôm nay |
 | #8 Ghi nhớ sở thích | Luật (`no_after`, `no_before`, `day_off`, `busy`) được code tự áp; sở thích được mô hình cân nhắc; chống ghi nhầm bằng code; mục "Nhịp nhớ gì về bạn" trong Cài đặt |
+| Gia cố toàn hệ thống (`v9`) | Gia cố phím tắt/modal/Lịch/Hộp việc/SSE/`agentOps`/`snapshotVersion` theo trí nhớ; dọn hủy SSE + khóa `/agent/resume` + `FORWARDED_ALLOW_IPS="127.0.0.1"`; lời nhắc `v9` hết rò rỉ dữ liệu eval; siết `evals/harness.py` & các ca lỏng |
 
 ## 4. Kiến trúc cần nắm
 
-- **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi một ảnh chụp dữ liệu tối thiểu (`src/lib/agentSnapshot.ts`, không có Nhật ký).
-- **Công cụ là hàm thuần.** Công cụ `propose_*` chỉ tạo đề xuất (Op), không ghi gì. `guard_ops` trong `agent/app/graph.py` kiểm lại toàn bộ bằng code.
+- **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi kèm ảnh chụp dữ liệu tối thiểu (`src/lib/agentSnapshot.ts`, không có Nhật ký). `snapshotVersion(tasks, memories)` băm cả `tasks` lẫn `memories` để phát hiện dữ liệu hoặc trí nhớ đổi giữa lúc chờ duyệt.
+- **Công cụ là hàm thuần.** Công cụ `propose_*` chỉ tạo đề xuất (Op), không ghi gì. `guard_ops` trong `agent/app/graph.py` kiểm lại toàn bộ bằng code, không đánh dấu `seen_tasks` khi op bị loại, và tính lại đồng thời `after_due` lẫn `breaks_rule`.
 - **Chờ duyệt rồi mới áp.** `interrupt` của LangGraph dừng lại chờ người dùng duyệt. App áp các đề xuất trong một lần `change` (`src/lib/agentOps.ts`), nên một lần Ctrl+Z hoàn tác cả lô.
-- **Máy chủ không lưu dữ liệu người dùng.** Thread bị xóa sau mỗi lượt; lượt đang chờ duyệt hết hạn sau 30 phút.
+- **Máy chủ không lưu dữ liệu người dùng và dọn khi hủy.** Thread bị xóa sau mỗi lượt hoặc ngay khi hủy/ngắt luồng SSE (`CancelledError`/`GeneratorExit`); lượt đang chờ duyệt hết hạn sau 30 phút (giới hạn 1000 thread trong bộ nhớ). `/agent/resume` có giới hạn lượt (`slowapi`), khóa xử lý đồng thời và tự dọn thread quá hạn. `Dockerfile` đặt mặc định `FORWARDED_ALLOW_IPS="127.0.0.1"`.
 - **Code tính, mô hình chọn.** Giờ trống, tải ngày, hạn chót, ngày giờ tiếng Việt (`timeparse.py`) và luật đã nhớ (`memory.py`) đều do code tính. Mô hình chỉ quyết định nên làm gì.
-- **Cờ để trống ô chọn.** Đề xuất mang cờ `after_due` (sau hạn chót) hoặc `breaks_rule` (trái điều đã nhớ) chỉ được tạo khi chính người dùng chọn ngày giờ đó. Giao diện để trống ô chọn để không thể vô tình duyệt.
-- **Lời nhắc hệ thống** ở `agent/app/prompts.py`, phiên bản v8. Phần cố định đứng trước để OpenAI lưu đệm (trúng đệm khoảng 96%); dữ liệu người dùng nằm trong khối DỮ LIỆU ở cuối.
+- **Cờ để trống ô chọn.** Đề xuất mang cờ `after_due` (sau hạn chót) hoặc `breaks_rule` (trái điều đã nhớ) chỉ được tạo khi chính người dùng chọn ngày giờ đó. Giao diện để trống ô chọn để không thể vô tình duyệt; checkbox nhóm ngày cũng chỉ tự tích các thao tác an toàn.
+- **Lời nhắc hệ thống** ở `agent/app/prompts.py`, phiên bản **v9** (đã gỡ ví dụ trùng bộ đánh giá; phần cố định đứng trước để OpenAI lưu đệm, trúng đệm **91%**; dữ liệu người dùng nằm trong khối DỮ LIỆU ở cuối).
 - **Hợp đồng dữ liệu giữa hai phía:** `agent/fixtures/seed-snapshot.json` được sinh từ test của app. Khi đổi kiểu dữ liệu thì cập nhật bằng:
 
 ```powershell
@@ -106,11 +107,10 @@ Lệnh kiểm tra (trong thư mục `agent`):
 
 ## 7. Việc tiếp theo
 
-Chủ dự án quyết định **bỏ #5 (chia nhỏ mục tiêu)** vì trùng với phần gợi ý bước sẵn có ở trang Mục tiêu và ít được dùng. Lúc bàn giao, chủ dự án **chưa chọn** việc tiếp theo, nên **hãy hỏi trước khi bắt đầu**. Các lựa chọn đã đưa ra:
+Chủ dự án quyết định **bỏ #5 (chia nhỏ mục tiêu)** vì trùng với phần gợi ý bước sẵn có ở trang Mục tiêu và ít được dùng, đồng thời **đã chốt lộ trình tiếp theo** (chưa làm MCP hay RAG ở giai đoạn này):
 
-- **#7 Chuẩn bị ngày mai** (đề xuất làm trước): buổi tối, Trợ lý tóm tắt ngày mai và đề xuất xếp các việc chưa có giờ. Dùng hằng ngày, dùng lại được trí nhớ và phần xếp lịch.
-- **#6 Dọn Hộp việc:** gộp việc trùng, gợi ý việc nên để sau hoặc bỏ. Cần thêm loại Op mới (sửa thuộc tính, gộp việc).
-- **#9 Khép ngày cùng Nhật ký:** đụng dữ liệu nhạy cảm nhất (hiện Agent không bao giờ đọc Nhật ký), nên làm cuối và phải bàn chính sách riêng tư trước.
+- **Bước kế tiếp đã chọn:** **#7 Chuẩn bị ngày mai** (buổi tối tóm tắt ngày mai, cảnh báo xung đột, gợi ý việc đầu tiên) kết hợp bổ sung công cụ **`propose_update_task`** (sửa thời lượng, nhãn, hạn chót) và **telemetry nhẹ** phục vụ vận hành & CV.
+- **Sau đó:** **#6 Dọn Hộp việc** (gộp việc trùng, gợi ý việc nên để sau hoặc bỏ) và cuối cùng mới tới **#9 Khép ngày cùng Nhật ký** (đụng dữ liệu nhạy cảm nhất, phải chốt chính sách riêng tư trước).
 - Ngoài Agent: việc lặp lại (tính năng của app), bản điện thoại, triển khai bản demo.
 
 ## 8. Hạn chế đã biết và chưa kiểm
