@@ -162,20 +162,15 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
                 for o in run.ops
             )
         if "max_day_load" in e:
-            moved = {o["args"].get("task_id") for o in run.ops}
-            ok = True
-            for day in {o["args"].get("date") for o in run.ops if o["args"].get("start") is not None}:
-                base = sum(
-                    t.duration
-                    for t in snap.tasks
-                    if t.status == "scheduled" and t.date == day and t.start is not None and t.id not in moved
-                )
-                added = sum(
-                    o["args"].get("duration") or 0 for o in run.ops if o["args"].get("date") == day and o["args"].get("start") is not None
-                )
-                if base + added > max(e["max_day_load"], base):
-                    ok = False
-            c["max_day_load"] = ok
+            # cùng định nghĩa tải với Agent (app.week.day_load), so với tải trước khi có đề xuất
+            from app.schemas import Op
+            from app.tools import Ctx
+            from app.week import day_load
+
+            after = Ctx(snap=snap, ops=[Op.model_validate(o) for o in run.ops])
+            before = Ctx(snap=snap)
+            days = {o["args"].get("date") for o in run.ops if o["args"].get("start") is not None}
+            c["max_day_load"] = all(day_load(after, d) <= max(e["max_day_load"], day_load(before, d)) for d in days)
     if "text_any" in e:
         t = fold(run.text)
         c["text"] = any(k in t for k in e["text_any"])

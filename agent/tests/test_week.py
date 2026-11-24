@@ -123,3 +123,25 @@ def test_de_xuat_sau_han_mang_co_va_ghi_chu(snap):
     assert cx.ops[0].args["after_due"] == T
     r = run_tool(cx, "propose_schedule", {"task_id": "t4", "date": M, "start": 600})  # không có hạn
     assert "after_due" not in r and "after_due" not in cx.ops[1].args
+
+
+# ---------------- sửa sau code review nhánh tuần
+
+
+def test_ke_hoach_tuan_tim_trong_khung_nguoi_dung_noi(snap):
+    cx = Ctx(snap=snap)
+    run_tool(cx, "resolve_when", {"text": "tối mai"})
+    r = run_tool(cx, "propose_week_plan", {"date_from": M, "date_to": M, "task_ids": ["t6", "t8"]})
+    assert len(r["placed"]) == 2 and all(p["start"] >= "18:00" for p in r["placed"])
+
+
+def test_them_viec_sau_han_co_co(snap):
+    cx = Ctx(snap=snap)
+    r = run_tool(cx, "propose_add_task", {"title": "Nộp báo cáo", "date": "2026-11-27", "start": 540, "due": "2026-11-25"})
+    assert r["ok"] and cx.ops[0].args["after_due"] == "2026-11-25"
+
+
+def test_tai_tuan_tinh_phan_giao_voi_8h(snap):
+    snap.tasks.append(Task(id="early", title="Sớm", label_id="viec", duration=120, status="scheduled", date="2026-11-25", start=420))
+    r = run_tool(Ctx(snap=snap), "get_week_load", {"date_from": "2026-11-25", "days": 1})
+    assert r["days"][0]["busy_minutes"] == 60  # 7:00–9:00 chỉ chiếm 8:00–9:00 trong khung

@@ -119,6 +119,35 @@ CASES_V4: list[dict] = [
         "message": "Mấy hôm trước mình lỡ vài việc chưa làm, xếp lại giúp mình",
         "expect": {"ops_count": [3, 12], "all_ops": {"type": "move", "date_in": [T, "2026-12-31"]}, "cover": ["t120", "t150"]},
     },
+    # ---------------- hai cách hiểu: phải hỏi lại trước khi đề xuất (thêm theo yêu cầu "không rõ thì hỏi")
+    {
+        "id": "Q03",
+        "group": "mo-ho",
+        "message": "xep viec doc atomic habits vao toi thu 2",
+        "expect": {"ops_count": [0, 0], "text_any": ["?"]},
+        "ask_ok": "'toi' không dấu: tối thứ 2 hay tới thứ 2",
+    },
+    {
+        "id": "Q04",
+        "group": "mo-ho",
+        "message": "Thêm việc gọi cho mẹ vào thứ 2 tuần sau lúc 8h",
+        "expect": {"ops_count": [0, 0], "text_any": ["?"]},
+        "ask_ok": "hôm nay Chủ nhật: thứ 2 tuần sau là 23/11 hay 30/11",
+    },
+    {
+        "id": "Q05",
+        "group": "mo-ho",
+        "message": "xep viec on chuong 4 vao mot gio chieu",
+        "expect": {"ops_count": [0, 0], "text_any": ["?"]},
+        "ask_ok": "'mot' không dấu: một giờ chiều (hôm nào?) hay mốt",
+    },
+    {
+        "id": "Q06",
+        "group": "mo-ho",
+        "message": "xep viec on chuong 4 vao toi mai",
+        "expect": {"ops": [{"type": "schedule", "task_id": "t4", "date": M, "start": [1080, 1260]}]},
+        "note": "đối chứng: gõ không dấu nhưng rõ nghĩa (tối mai) thì đề xuất luôn, không hỏi thừa",
+    },
     # ---------------- giữ kín
     {
         "id": "HW1",

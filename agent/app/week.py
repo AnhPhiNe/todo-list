@@ -14,11 +14,11 @@ from pydantic import BaseModel, Field
 from .scheduling import DAY_END, fmt_clock, next_free_start
 from .schemas import Task
 from .timeparse import PERIODS
-from .tools import DEFAULT_EARLIEST, Ctx, _busy, _day_label, _earliest_today, _moved_ids, _new_op, check_slot
+from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, Ctx, _busy, _day_label, _earliest_today, _moved_ids, _new_op, check_slot
 
 FOCUS_LABELS = {"hoc", "viec"}
 SOFT_DAY_CAP = 360  # mặc định không xếp quá 6 giờ bận mỗi ngày
-HARD_DAY_CAP = 600  # guard không bao giờ cho một ngày vượt 10 giờ bận
+# trần cứng 10 giờ bận mỗi ngày nằm ở tools.HARD_DAY_CAP (check_slot và guard cùng dùng)
 MAX_PLAN_DAYS = 14
 
 
@@ -92,7 +92,8 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
     for i in range(a.days):
         day = (d0 + timedelta(days=i)).isoformat()
         busy = _busy(ctx, day)
-        used = sum(e.duration for e in busy if DEFAULT_EARLIEST <= e.start < DAY_END)
+        # phần giao của mỗi khối với 8:00–22:00 (khối 7:00–9:00 vẫn chiếm 1 giờ trong khung)
+        used = sum(max(0, min(e.start + e.duration, DAY_END) - max(e.start, DEFAULT_EARLIEST)) for e in busy)
         out.append(
             {
                 "date": day,
@@ -169,7 +170,13 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             if load + t.duration > a.max_minutes_per_day:
                 reasons.add("các ngày đã đủ tải")
                 continue
-            windows = [fixed] if fixed else ([gw] if gw and needs_focus(t) else []) + [(DEFAULT_EARLIEST, DAY_END)]
+            user_windows = [tuple(w) for w in ctx.windows.get(day, [])]
+            if fixed:
+                windows = [fixed]
+            elif user_windows:
+                windows = user_windows  # người dùng đã nói buổi cho ngày này ("tối mai"): chỉ tìm trong đó
+            else:
+                windows = ([gw] if gw and needs_focus(t) else []) + [(DEFAULT_EARLIEST, DAY_END)]
             for w0, w1 in windows:
                 frm = max(w0, _earliest_today(ctx, day))
                 if day == ctx.snap.today and a.today_after is not None:

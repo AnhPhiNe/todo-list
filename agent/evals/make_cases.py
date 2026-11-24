@@ -238,6 +238,8 @@ ASK_OK = {
     "S10": "9h sáng nay đã qua",
     "N03": "tối mai đã kín",
     "H03": "'đầu tuần sau' khi hôm nay là Chủ nhật có thể là 23 hoặc 30",
+    # thêm theo chính sách "hai cách hiểu thì hỏi lại": hôm nay Chủ nhật, "thứ 4 tuần sau" là 25 hay 2/12
+    "A04": "'thứ 4 tuần sau' khi hôm nay là Chủ nhật có thể là 25/11 hoặc 2/12",
 }
 
 

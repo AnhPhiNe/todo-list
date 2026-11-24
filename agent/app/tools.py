@@ -20,6 +20,7 @@ from .schemas import Op, Snapshot, Task
 from .timeparse import WEEKDAY_LONG, fold, resolve_when
 
 MAX_LIST = 40
+HARD_DAY_CAP = 600  # không ngày nào bận quá 10 giờ vì đề xuất của Trợ lý
 DEFAULT_EARLIEST = 480  # tìm giờ trống từ 8:00 nếu người dùng không nói khác; 6:00 quá sớm với đa số
 
 
@@ -113,7 +114,10 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
             f"Ngoài khung người dùng yêu cầu ({shown}). Chọn giờ trong khung; "
             "nếu khung đã kín thì nói rõ và đề xuất khung khác hoặc hỏi lại, đừng tự chuyển sang buổi khác."
         )
-    for e in _busy(ctx, day, ignore_id):
+    busy = _busy(ctx, day, ignore_id)
+    if sum(e.duration for e in busy) + duration > HARD_DAY_CAP:
+        return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ. Chọn ngày khác, hoặc nói rõ với người dùng."
+    for e in busy:
         if overlaps(e.start, e.duration, start, duration):
             return f"Trùng giờ với “{e.title}” ({fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)})."
     return None
@@ -282,6 +286,10 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     to = min(DAY_END, latest or DAY_END)
     busy = _busy(ctx, a.date)
     slots = [(s, e) for s, e in free_slots(busy, frm, to) if e - s >= a.duration]
+    if sum(e.duration for e in busy) + a.duration > HARD_DAY_CAP:
+        # còn giờ trống trên lịch nhưng ngày đã đủ tải: không gợi ý để mô hình không đề xuất rồi bị từ chối
+        return {"date": a.date, "day": _day_label(a.date, ctx.today), "free_slots": [], "suggested_starts_min": [],
+                "note": f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ, không nên xếp thêm."}  # fmt: skip
     starts: list[int] = []
     s = next_free_start(busy, frm, a.duration, to=to)
     while s is not None and len(starts) < 6:
@@ -456,6 +464,9 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         except ValueError:
             return {"error": "Hạn chót không hợp lệ, dùng YYYY-MM-DD."}
     args = {"title": title, "duration": a.duration, "label_id": label, "date": a.date, "start": a.start, "due": a.due}
+    late = bool(a.due and a.date and a.date > a.due)
+    if late:
+        args["after_due"] = a.due  # giao diện để trống ô chọn, như xếp hay dời việc sau hạn
     op = _new_op(ctx, "add_task", args, f"Thêm “{title}” ({a.duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else ""))
     return {"ok": True, "op_id": op.id, "preview": op.preview}
 
