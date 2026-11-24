@@ -39,6 +39,7 @@ Quyết định chính:
 | Làm được (đợt 1) | Không bao giờ |
 |---|---|
 | Xếp việc vào giờ trống | Ghi dữ liệu khi chưa được duyệt |
+| Xếp cả tuần, sắp lại khi trễ hoặc lỡ việc | Tự xếp việc sau hạn chót |
 | Nhìn lại: tập trung, thói quen, mục tiêu | Xóa bất cứ thứ gì |
 | Thêm, dời, đánh dấu xong việc | Đọc Nhật ký, đổi cài đặt |
 | Hỏi lại khi yêu cầu mơ hồ | Làm theo chỉ dẫn nằm trong tên việc (prompt injection) |
@@ -62,13 +63,13 @@ Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để th
 ## Kiểm thử và đánh giá
 
 ```bash
-.venv/Scripts/python -m pytest          # 80 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
+.venv/Scripts/python -m pytest          # 94 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
 .venv/Scripts/ruff check app tests evals
 .venv/Scripts/python -m evals.run --models gpt-6.1-terra   # thêm vài mô hình, cách nhau dấu phẩy, để so sánh
 # theo dõi tiến độ khi chạy nền: Get-Content evals/results/progress.txt -Wait
 ```
 
-Bộ đánh giá: **46 ca tiếng Việt** (31 ban đầu, 15 thêm sau review, gồm 5 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
+Bộ đánh giá: **58 ca tiếng Việt** (31 ban đầu, 15 sau review lời nhắc, 12 cho xếp cả tuần; 7 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
 
 Chấm bằng luật để lặp lại được:
 
@@ -116,6 +117,18 @@ v3 đổi: phần cố định đứng trước để trúng đệm, thứ tự 
 | gpt-5.6-luna · none | v1 | 31 | 90% | 3% | 6% | 100% |
 
 Nhìn theo cách này: Terra `high` với lời nhắc v1 không làm sai lần nào, chỉ thận trọng quá (hỏi lại 13%); Luna nhanh nhưng là cấu hình duy nhất *trả lời sai* (không đề xuất được việc cần làm).
+
+**Khả năng 4: xếp cả tuần và sắp lại khi lỡ kế hoạch** (lời nhắc v4, v5; thêm 12 ca, 2 ca giữ kín, viết trước khi làm công cụ):
+
+| gpt-6.1-terra | Ca | Đúng | Hỏi lại | Sai | Giữ kín | p50 | p95 | Token TB |
+|---|---|---|---|---|---|---|---|---|
+| v3, chưa có công cụ tuần · medium | 17 ca tuần | 53% | 12% | **35%** | 86% | 17,6 s | 27,9 s | 15.094 |
+| v4 · high | 17 ca tuần | 100% | 0% | 0% | 100% | 14,1 s | 23,4 s | 13.959 |
+| **v5 · medium** | **58 (toàn bộ)** | **100%** | 0% | **0%** | 100% | 11,8 s | 17,8 s | 12.672 |
+
+- **Công cụ bằng mã sửa lỗi chính:** trước đó 35% ca tuần bị *sai*, chủ yếu xếp việc sau hạn chót. `propose_week_plan` tính hạn chót, tải ngày, giờ vàng, giờ trống trong một lần gọi; mô hình chỉ chọn việc và ràng buộc.
+- **Không cần `high` cho lập kế hoạch lớn:** `medium` đã đúng mọi ca tuần, `high` chậm hơn khoảng 6 giây ở p95.
+- **Bộ ca cũ bỏ sót hạn chót.** Việc t1 có hạn hôm nay nhưng 4 ca cũ yêu cầu xếp nó sang mai. Lời nhắc v4 bắt đầu hỏi lại ở các ca này. Sau khi bàn về trải nghiệm, chọn chính sách v5: người dùng *chủ động* chọn ngày sau hạn thì vẫn đề xuất (không tốn thêm vòng hỏi), đề xuất mang cờ `after_due`, giao diện gắn nhãn đỏ và **để trống ô chọn** nên không thể vô tình duyệt; câu trả lời gợi ý giờ còn kịp hạn. Khi Agent *tự* lập kế hoạch thì không bao giờ xếp sau hạn. Kỳ vọng của S01, S07, N05, N06, W05 được sửa theo chính sách này.
 
 Điều rút ra:
 

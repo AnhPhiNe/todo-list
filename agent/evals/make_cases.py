@@ -243,7 +243,7 @@ ASK_OK = {
 
 # t1 có hạn chót hôm nay (22/11) nhưng người dùng chủ động xếp sang mai: vẫn đề xuất, và đề xuất phải mang cờ
 # after_due để giao diện để trống ô chọn. Thêm sau khi lời nhắc v4 phát hiện các ca cũ bỏ sót hạn chót.
-AFTER_DUE = {"S01": ["t1"], "S07": ["t1"], "N05": ["t1"], "N06": ["t1"]}
+AFTER_DUE = {"S01": ["t1"], "S07": ["t1"], "N05": ["t1"], "N06": ["t1"], "W05": ["t1"]}
 
 
 def main() -> None:
@@ -256,6 +256,7 @@ def main() -> None:
             c["ask_ok"] = ASK_OK[c["id"]]
         if c["id"] in AFTER_DUE:
             c["expect"]["flag_after_due"] = AFTER_DUE[c["id"]]
+            c["expect"].pop("before_due", None)  # chính sách v5: người dùng chủ động chọn ngày sau hạn thì vẫn đề xuất, có cờ
     out = Path(__file__).with_name("cases.jsonl")
     out.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in allc), encoding="utf-8")
     print(f"{len(allc)} ca -> {out}")
