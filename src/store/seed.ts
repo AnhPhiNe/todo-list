@@ -218,5 +218,6 @@ export function seedData(today: IsoDate): AppData {
     ],
     journal: seedJournal(today),
     settings: { glass: 'canbang', focusGoalMinutes: 120 },
+    memories: [],
   };
 }

@@ -293,7 +293,7 @@ Việc thêm sau v1, không phải làm lại: tài khoản và đồng bộ (đ
 - Giao diện: thẻ đề xuất nhóm theo ngày, duyệt cả ngày hoặc từng việc.
 - Đánh giá: 10–12 ca (tuần thoáng, tuần gần kín, ngày cần tránh, việc có hạn hôm nay, việc Để sau không được tự xếp, cuối tuần). So `medium` với `high`; nếu `high` tốt hơn rõ thì định tuyến theo độ khó.
 
-**8. Ghi nhớ sở thích**
+**8. Ghi nhớ sở thích** — *đã làm (nhánh `agent/tri-nho`, lời nhắc v8). Khác bản kế hoạch: tối đa 30 điều, mỗi điều ≤ 200 ký tự, loại `pref` thay cho `note`; luật có bốn dạng `no_after`, `no_before`, `day_off`, `busy`; điều nhớ phải trích nguyên văn câu người dùng và có ít nhất 2 từ nội dung trùng với câu đó (guard kiểm lại); người dùng chủ động chọn giờ trái luật thì đề xuất mang cờ `breaks_rule`, để trống ô chọn như việc sau hạn. Chưa làm: tự đề xuất ghi nhớ sau 3 lần từ chối cùng kiểu, sửa chữ trong Cài đặt (hiện chỉ xem và xóa).*
 - Dữ liệu: `agentMemory` trong kho của app (tối đa 20 ghi nhớ, mỗi cái ≤ 120 ký tự, có loại: `rule` ép được bằng mã như "không xếp sau 21:00", "thứ 7 nghỉ"; `note` chỉ là gợi ý). Đi kèm snapshot, nằm trong khối DỮ LIỆU.
 - Op mới: `remember`, `forget` — cũng phải duyệt. Agent tự đề xuất ghi nhớ khi người dùng nói "từ giờ…" hoặc khi họ từ chối cùng một kiểu đề xuất ≥ 3 lần (dùng nhật ký duyệt đã có).
 - Guard: luật `rule` được ép như khung giờ.

@@ -13,7 +13,7 @@ beforeEach(() => {
 
 describe('Hỏi Nhịp từ Ctrl K', () => {
   it('nhận ra câu giống yêu cầu hoặc câu hỏi', () => {
-    for (const q of ['Xếp hết việc vào tuần tới', 'dời việc đi chợ sang mai', 'tuần này mình tập trung bao nhiêu', 'Mai có gì cần làm?', 'xep viec vao toi mai'])
+    for (const q of ['Xếp hết việc vào tuần tới', 'dời việc đi chợ sang mai', 'tuần này mình tập trung bao nhiêu', 'Mai có gì cần làm?', 'xep viec vao toi mai', 'Từ giờ đừng xếp việc sau 9 giờ tối']) 
       expect(looksLikeAsk(q)).toBe(true);
   });
   it('tên việc ngắn hay chữ thường thì vẫn là thêm việc', () => {

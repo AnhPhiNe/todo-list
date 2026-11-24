@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 
 IsoDate = str  # "YYYY-MM-DD", kiểm bằng pattern ở trường
@@ -15,6 +15,7 @@ class Camel(BaseModel):
 
 
 DATE = r"^\d{4}-\d{2}-\d{2}$"
+MAX_MEMORIES = 30  # trần số điều Nhịp nhớ, khớp MAX_MEMORIES của app
 
 
 class Label(Camel):
@@ -84,6 +85,28 @@ class SnapshotSettings(Camel):
     focus_goal_minutes: int = 120
 
 
+DayCode = Literal["t2", "t3", "t4", "t5", "t6", "t7", "cn"]
+
+
+class Rule(Camel):
+    """Luật đo được của một điều nhớ. Phút tính từ 0h."""
+
+    type: Literal["no_after", "no_before", "day_off", "busy"]
+    days: list[DayCode] | None = None
+    start: int | None = Field(default=None, ge=0, le=1440)
+    end: int | None = Field(default=None, ge=0, le=1440)
+
+
+class Memory(Camel):
+    """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
+
+    id: str
+    text: str = Field(min_length=1, max_length=200)
+    kind: Literal["rule", "pref"] = "pref"
+    rule: Rule | None = None
+    created_at: str | None = None
+
+
 class Snapshot(Camel):
     """Ảnh chụp dữ liệu tối thiểu trình duyệt gửi kèm mỗi câu hỏi. Không có Nhật ký."""
 
@@ -96,9 +119,16 @@ class Snapshot(Camel):
     goals: list[Goal] = Field(default_factory=list)
     focus: list[FocusSession] = Field(default_factory=list)
     settings: SnapshotSettings = Field(default_factory=SnapshotSettings)
+    memories: list[Memory] = Field(default_factory=list)
+
+    @field_validator("memories")
+    @classmethod
+    def _cap_memories(cls, v: list[Memory]) -> list[Memory]:
+        # bản sao lưu nhập vào có thể nhiều hơn trần: dùng 30 điều đầu, không làm hỏng cả yêu cầu
+        return v[:MAX_MEMORIES]
 
 
-OpType = Literal["schedule", "add_task", "move", "complete"]
+OpType = Literal["schedule", "add_task", "move", "complete", "remember", "forget"]
 
 
 class Op(Camel):

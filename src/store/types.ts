@@ -107,6 +107,30 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
+export const DAY_CODES = ['t2', 't3', 't4', 't5', 't6', 't7', 'cn'] as const;
+
+/** Luật đo được của một điều Nhịp nhớ. Phút tính từ 0h. Khớp agent/app/schemas.py (Rule). */
+export const memoryRuleSchema = z.object({
+  /** no_after: không kết thúc sau end; no_before: không bắt đầu trước start; day_off: nghỉ cả ngày; busy: bận lặp lại */
+  type: z.enum(['no_after', 'no_before', 'day_off', 'busy']),
+  days: z.array(z.enum(DAY_CODES)).optional(),
+  start: z.number().int().min(0).max(1440).optional(),
+  end: z.number().int().min(0).max(1440).optional(),
+});
+export type MemoryRule = z.infer<typeof memoryRuleSchema>;
+
+/** Một điều Trợ lý nhớ về người dùng; chỉ có khi người dùng duyệt. */
+export const memorySchema = z.object({
+  id: z.string(),
+  text: z.string().min(1).max(200),
+  /** rule: app và Trợ lý tự áp; pref: sở thích Trợ lý cân nhắc */
+  kind: z.enum(['rule', 'pref']),
+  rule: memoryRuleSchema.optional(),
+  createdAt: isoDate,
+});
+export type Memory = z.infer<typeof memorySchema>;
+export const MAX_MEMORIES = 30;
+
 export const appDataSchema = z.object({
   labels: z.array(labelSchema),
   tasks: z.array(taskSchema),
@@ -115,5 +139,7 @@ export const appDataSchema = z.object({
   focus: z.array(focusSessionSchema),
   journal: z.array(journalEntrySchema),
   settings: settingsSchema,
+  /** điều Trợ lý nhớ; bản lưu cũ chưa có thì là danh sách rỗng. Trần MAX_MEMORIES kiểm khi thêm, không kiểm khi đọc để không mất dữ liệu */
+  memories: z.array(memorySchema).default([]),
 });
 export type AppData = z.infer<typeof appDataSchema>;

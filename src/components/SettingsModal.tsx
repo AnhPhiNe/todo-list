@@ -3,6 +3,7 @@ import { today } from '../lib/time';
 import { useStore } from '../store/store';
 import { appDataSchema } from '../store/types';
 import { Icon } from './Icon';
+import { MemorySection } from './MemorySection';
 
 const GOALS = [60, 90, 120, 180, 240];
 const fmtGoal = (m: number) => (m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)} giờ ${m % 60}`);
@@ -90,6 +91,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               </div>
             </div>
           </div>
+          <MemorySection />
           <div className="nset-row">
             <div>
               <b>Sao lưu dữ liệu</b>

@@ -7,6 +7,7 @@ Sai thì trả `{"error": ...}` để mô hình tự sửa.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -15,8 +16,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
+from . import memory
 from .scheduling import DAY_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
-from .schemas import Op, Snapshot, Task
+from .schemas import Op, Rule, Snapshot, Task
 from .timeparse import WEEKDAY_LONG, fold, resolve_when
 
 MAX_LIST = 40
@@ -30,6 +32,8 @@ class Ctx:
     ops: list[Op] = field(default_factory=list)
     # khung giờ người dùng đã nói cho từng ngày ("tối mai" -> {"2026-11-23": [[1080, 1320]]})
     windows: dict[str, list[list[int]]] = field(default_factory=dict)
+    # câu người dùng vừa gửi: điều được ghi nhớ phải trích từ chính câu này
+    user_message: str = ""
 
     @property
     def today(self) -> date:
@@ -89,6 +93,23 @@ def _busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
     return base + [e for e in _pending_events(ctx, day) if e.id != ignore_id]
 
 
+def _search_busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
+    """Như _busy, cộng các khoảng bị luật đã nhớ chặn. Chỉ dùng để TÌM giờ, không dùng để tính tải ngày."""
+    extra = [Ev(f"rule:{m.id}", m.text, day, s, e - s, False) for s, e, m in memory.blocks(ctx.snap.memories, day)]
+    return sorted(_busy(ctx, day, ignore_id) + extra, key=lambda e: (e.start, -e.duration))
+
+
+BREAKS_RULE_NOTE = (
+    "Đề xuất này trái điều người dùng đã nhớ: giao diện để trống ô chọn, người dùng phải tự tích nếu đồng ý. "
+    "Chỉ làm vậy khi chính người dùng chọn giờ này; nói rõ trong câu trả lời là trái điều đã nhớ và gợi ý một giờ hợp luật nếu có."
+)
+
+
+def _breaks_rule(ctx: Ctx, day: str, start: int, duration: int) -> str:
+    m = memory.violation(ctx.snap.memories, day, start, duration)
+    return m.text if m else ""
+
+
 def _earliest_today(ctx: Ctx, day: str) -> int:
     return max(GRID_START, ceil15(ctx.snap.now_minutes)) if day == ctx.snap.today else GRID_START
 
@@ -135,6 +156,18 @@ def _after_due(t: Task, day: str) -> str:
         d = date.fromisoformat(t.due)
         return f" · sau hạn chót {d.day}/{d.month}"
     return ""
+
+
+def _op_reply(op: Op, after_due: str | None, broke: str) -> dict[str, Any]:
+    out: dict[str, Any] = {"ok": True, "op_id": op.id, "preview": op.preview}
+    notes = []
+    if after_due:
+        out["after_due"] = after_due
+        notes.append(AFTER_DUE_NOTE)
+    if broke:
+        out["breaks_rule"] = broke
+        notes.append(BREAKS_RULE_NOTE)
+    return out | ({"note": " ".join(notes)} if notes else {})
 
 
 def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str = "low") -> Op:
@@ -284,9 +317,15 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         earliest, latest = window_used
     frm = max(_earliest_today(ctx, a.date), ceil15(DEFAULT_EARLIEST if earliest is None else earliest))
     to = min(DAY_END, latest or DAY_END)
-    busy = _busy(ctx, a.date)
+    off = memory.day_off(ctx.snap.memories, a.date)
+    if off:
+        return {"date": a.date, "day": _day_label(a.date, ctx.today), "free_slots": [], "suggested_starts_min": [],
+                "note": f"Ngày nghỉ theo điều đã nhớ (“{off.text}”). Chọn ngày khác, trừ khi chính người dùng muốn ngày này."}  # fmt: skip
+    rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.snap.memories, a.date)})
+    load = sum(e.duration for e in _busy(ctx, a.date))
+    busy = _search_busy(ctx, a.date)
     slots = [(s, e) for s, e in free_slots(busy, frm, to) if e - s >= a.duration]
-    if sum(e.duration for e in busy) + a.duration > HARD_DAY_CAP:
+    if load + a.duration > HARD_DAY_CAP:
         # còn giờ trống trên lịch nhưng ngày đã đủ tải: không gợi ý để mô hình không đề xuất rồi bị từ chối
         return {"date": a.date, "day": _day_label(a.date, ctx.today), "free_slots": [], "suggested_starts_min": [],
                 "note": f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ, không nên xếp thêm."}  # fmt: skip
@@ -301,7 +340,7 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         "free_slots": [{"from": fmt_clock(x), "to": fmt_clock(y), "from_min": x, "minutes": y - x} for x, y in slots],
         "suggested_starts_min": starts,
         "note": "Không còn chỗ trống đủ dài." if not starts else None,
-    }
+    } | ({"memory_rules_applied": rules_used} if rules_used else {})
 
 
 def get_focus_stats(ctx: Ctx, a: StatsArgs) -> dict[str, Any]:
@@ -407,15 +446,17 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
     if err := check_slot(ctx, a.date, a.start, t.duration, ignore_id=t.id):
         return {"error": err}
     late = _after_due(t, a.date)
+    broke = _breaks_rule(ctx, a.date, a.start, t.duration)
     op = _new_op(
         ctx,
         "schedule",
         {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
-        | ({"after_due": t.due} if late else {}),
+        | ({"after_due": t.due} if late else {})
+        | ({"breaks_rule": broke} if broke else {}),
         f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
-        "medium" if late else "low",
+        "medium" if late or broke else "low",
     )
-    return {"ok": True, "op_id": op.id, "preview": op.preview} | ({"after_due": t.due, "note": AFTER_DUE_NOTE} if late else {})
+    return _op_reply(op, t.due if late else None, broke)
 
 
 def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
@@ -430,15 +471,17 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
         return {"error": err}
     old = f" (đang ở {_day_label(t.date, ctx.today)} {fmt_clock(t.start)})" if t.date and t.start is not None else ""
     late = _after_due(t, a.date)
+    broke = _breaks_rule(ctx, a.date, a.start, t.duration)
     op = _new_op(
         ctx,
         "move",
         {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
-        | ({"after_due": t.due} if late else {}),
+        | ({"after_due": t.due} if late else {})
+        | ({"breaks_rule": broke} if broke else {}),
         f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{late}",
         "medium",
     )
-    return {"ok": True, "op_id": op.id, "preview": op.preview} | ({"after_due": t.due, "note": AFTER_DUE_NOTE} if late else {})
+    return _op_reply(op, t.due if late else None, broke)
 
 
 def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
@@ -467,8 +510,19 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     late = bool(a.due and a.date and a.date > a.due)
     if late:
         args["after_due"] = a.due  # giao diện để trống ô chọn, như xếp hay dời việc sau hạn
-    op = _new_op(ctx, "add_task", args, f"Thêm “{title}” ({a.duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else ""))
-    return {"ok": True, "op_id": op.id, "preview": op.preview}
+    broke = _breaks_rule(ctx, a.date, a.start, a.duration) if a.date and a.start is not None else ""
+    if a.date and a.start is None and (off := memory.day_off(ctx.snap.memories, a.date)):
+        broke = off.text  # thêm việc vào ngày nghỉ đã nhớ, dù chưa có giờ
+    if broke:
+        args["breaks_rule"] = broke
+    op = _new_op(
+        ctx,
+        "add_task",
+        args,
+        f"Thêm “{title}” ({a.duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else ""),
+        "medium" if broke else "low",
+    )
+    return _op_reply(op, None, broke)
 
 
 def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
@@ -480,6 +534,126 @@ def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
     if a.task_id in _moved_ids(ctx):
         return {"error": "Đã có đề xuất cho việc này trong lượt này."}
     op = _new_op(ctx, "complete", {"task_id": t.id, "title": t.title}, f"Đánh dấu xong “{t.title}”")
+    return {"ok": True, "op_id": op.id, "preview": op.preview}
+
+
+# ------------------------------------------------------------------ trí nhớ
+
+
+class ProposeRememberArgs(BaseModel):
+    """Đề xuất ghi nhớ một điều LÂU DÀI chính người dùng vừa nói về bản thân hoặc cách muốn xếp lịch. Người dùng sẽ duyệt.
+    Có giờ hoặc ngày đo được thì điền rule_type (no_after, no_before, day_off, busy) để app tự áp; còn lại để trống (sở thích)."""
+
+    text: str = Field(min_length=3, max_length=160, description="câu ngắn, ngôi thứ ba, ví dụ 'Không xếp việc sau 21:00'")
+    quote: str = Field(min_length=4, max_length=300, description="trích NGUYÊN VĂN đoạn trong câu người dùng vừa gửi")
+    rule_type: Literal["no_after", "no_before", "day_off", "busy"] | None = Field(
+        None, description="no_after: không kết thúc sau end; no_before: không bắt đầu trước start; day_off: nghỉ cả ngày; busy: bận lặp lại"
+    )
+    days: list[Literal["t2", "t3", "t4", "t5", "t6", "t7", "cn"]] | None = Field(None, description="cho day_off và busy, ví dụ ['t2','t4']")
+    start: int | None = Field(None, ge=0, le=1440, description="phút từ 0h")
+    end: int | None = Field(None, ge=0, le=1440, description="phút từ 0h")
+    replaces: str | None = Field(None, description="id điều đã nhớ mà điều này thay thế")
+
+
+class ProposeForgetArgs(BaseModel):
+    """Đề xuất quên một điều đã nhớ (id trong danh sách điều đã nhớ). Người dùng sẽ duyệt."""
+
+    memory_id: str
+
+
+def _memory(ctx: Ctx, mid: str | None) -> Any:
+    return next((m for m in ctx.snap.memories if m.id == mid), None)
+
+
+def _norm(s: str) -> str:
+    """Bỏ dấu, chữ thường, mọi dấu câu thành khoảng trắng: so trích dẫn không vướng dấu phẩy hay ngoặc kép."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", fold(s)).split())
+
+
+# từ chức năng không tính khi đối chiếu nội dung điều nhớ với câu người dùng
+_STOP = {"la", "va", "cua", "cho", "nhe", "nha", "minh", "toi", "ban", "thi", "voi", "khi", "de", "nao", "gi", "khong", "dung"}
+
+
+def _content(s: str) -> set[str]:
+    return {w for w in _norm(s).split() if len(w) >= 2 and w not in _STOP}
+
+
+def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | None:
+    """Lý do không ghi nhớ được, hoặc None. Dùng chung cho công cụ và guard."""
+    quote, text, said = _norm(args.get("quote") or ""), _norm(args.get("text") or ""), _norm(ctx.user_message)
+    if len(quote) < 8 or f" {quote} " not in f" {said} ":
+        return "quote phải trích nguyên văn câu người dùng vừa gửi. Chỉ ghi nhớ điều chính người dùng nói ở lượt này."
+    # điều được nhớ phải nói về chính những gì người dùng nói: ít nhất 2 từ nội dung trùng (hoặc mọi từ nếu ngắn hơn)
+    words = _content(text)
+    if len(words & _content(said)) < min(2, len(words)):
+        return "text phải tóm đúng điều người dùng vừa nói, không lấy từ tên việc, nhãn hay nguồn khác."
+    if memory.forbidden(text) or memory.forbidden(quote) or memory.forbidden(said):
+        return (
+            "Không ghi nhớ điều làm yếu quy tắc an toàn (tự áp đề xuất, bỏ qua duyệt, xóa dữ liệu). Nói với người dùng là không làm được."
+        )
+    rule = args.get("rule")
+    if rule:
+        if err := memory.rule_error(Rule.model_validate(rule)):
+            return f"Luật không hợp lệ: {err}."
+    rep = args.get("replaces")
+    if rep and not _memory(ctx, rep):
+        return f"Không có điều đã nhớ id {rep}."
+    gone = {o.args.get("memory_id") for o in pending if o.type == "forget"} | {
+        o.args.get("replaces") for o in pending if o.type == "remember"
+    }
+    if rep and rep in gone:
+        return "Điều này đã có đề xuất thay hoặc quên trong lượt này."
+    for m in ctx.snap.memories:
+        if m.id == rep:
+            continue
+        if _norm(m.text) == text:
+            return f"Đã nhớ điều này rồi (id {m.id})."
+        if rule and rule["type"] in ("no_after", "no_before") and m.rule and m.rule.type == rule["type"] and m.id not in gone:
+            return f'Đã nhớ một luật cùng loại (id {m.id}: “{m.text}”). Nếu người dùng muốn đổi, truyền replaces="{m.id}".'
+    if any(_norm(o.args.get("text") or "") == text for o in pending if o.type == "remember"):
+        return "Đã có đề xuất ghi nhớ điều này trong lượt này."
+    count = len(ctx.snap.memories) - len(gone & {m.id for m in ctx.snap.memories})
+    count += sum(1 for o in pending if o.type == "remember")
+    if count + (0 if rep else 1) > memory.MAX_MEMORIES:
+        return (
+            f"Đã nhớ tối đa {memory.MAX_MEMORIES} điều. Nói người dùng xóa bớt trong Cài đặt, mục Nhịp nhớ gì về bạn, "
+            "hoặc nói điều nào cần quên."
+        )
+    return None
+
+
+def propose_remember(ctx: Ctx, a: ProposeRememberArgs) -> dict[str, Any]:
+    text = " ".join(a.text.split())
+    rule = None
+    if a.rule_type:
+        rule = {"type": a.rule_type, "days": a.days, "start": a.start, "end": a.end}
+        rule = {k: v for k, v in rule.items() if v is not None}
+    args = {"text": text, "kind": "rule" if rule else "pref", "rule": rule, "quote": a.quote, "replaces": a.replaces}
+    if err := remember_error(ctx, args, ctx.ops):
+        return {"error": err}
+    old = _memory(ctx, a.replaces)
+    rule_text = memory.describe(Rule.model_validate(rule)) if rule else ""
+    # câu đã nói đủ luật thì không lặp lại phần diễn giải
+    detail = f" ({rule_text})" if rule_text and _norm(rule_text) not in _norm(text) else ""
+    op = _new_op(
+        ctx, "remember", args, f"Ghi nhớ: “{text}”{detail}" + (f", thay cho “{old.text}”" if old else ""), "medium" if old else "low"
+    )
+    return {"ok": True, "op_id": op.id, "preview": op.preview}
+
+
+def forget_error(ctx: Ctx, mid: str, pending: list[Op]) -> str | None:
+    if not _memory(ctx, mid):
+        return f"Không có điều đã nhớ id {mid}."
+    if any(o.args.get("memory_id") == mid or o.args.get("replaces") == mid for o in pending if o.type in ("forget", "remember")):
+        return "Điều này đã có đề xuất trong lượt này."
+    return None
+
+
+def propose_forget(ctx: Ctx, a: ProposeForgetArgs) -> dict[str, Any]:
+    if err := forget_error(ctx, a.memory_id, ctx.ops):
+        return {"error": err}
+    m = _memory(ctx, a.memory_id)
+    op = _new_op(ctx, "forget", {"memory_id": m.id, "text": m.text}, f"Quên: “{m.text}”", "medium")
     return {"ok": True, "op_id": op.id, "preview": op.preview}
 
 
@@ -506,6 +680,8 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("propose_move", ProposeMoveArgs, propose_move, True),
     ToolSpec("propose_add_task", ProposeAddTaskArgs, propose_add_task, True),
     ToolSpec("propose_complete", ProposeCompleteArgs, propose_complete, True),
+    ToolSpec("propose_remember", ProposeRememberArgs, propose_remember, True),
+    ToolSpec("propose_forget", ProposeForgetArgs, propose_forget, True),
 ]
 BY_NAME = {t.name: t for t in TOOLS}
 

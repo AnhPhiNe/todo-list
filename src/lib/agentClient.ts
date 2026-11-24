@@ -5,7 +5,7 @@ const BASE: string = (import.meta.env.VITE_AGENT_URL as string | undefined) ?? '
 
 export interface AgentOp {
   id: string;
-  type: 'schedule' | 'add_task' | 'move' | 'complete';
+  type: 'schedule' | 'add_task' | 'move' | 'complete' | 'remember' | 'forget';
   args: Record<string, unknown>;
   preview: string;
   risk: 'low' | 'medium';
