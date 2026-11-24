@@ -97,6 +97,8 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "duration_min" in want and (a.get("duration") or 0) < want["duration_min"]:
         return False
+    if "date_not" in want and a.get("date") in want["date_not"]:
+        return False
     if "date_in" in want and not (want["date_in"][0] <= (a.get("date") or "") <= want["date_in"][1]):
         return False
     if "title_has" in want and want["title_has"] not in fold(str(a.get("title", ""))):
@@ -136,6 +138,41 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["tools"] = any(t in run.tools for t in e["tools_any"])
     if "tools_none" in e:
         c["tools_none"] = not any(t in run.tools for t in e["tools_none"])
+    if "all_ops" in e:
+        c["all_ops"] = all(_op_matches(o, e["all_ops"]) for o in run.ops)
+    if "cover" in e:
+        got = {o["args"].get("task_id") for o in run.ops}
+        c["cover"] = all(t in got for t in e["cover"])
+    if "forbid_task" in e:
+        c["forbid_task"] = not any(o["args"].get("task_id") in e["forbid_task"] for o in run.ops)
+    if "before_due" in e or "max_day_load" in e:
+        snap = snapshot_for(case)
+        tasks = {t.id: t for t in snap.tasks}
+        if e.get("before_due"):
+            c["before_due"] = all(
+                not (
+                    o["args"].get("task_id") in tasks
+                    and tasks[o["args"]["task_id"]].due
+                    and o["args"].get("date")
+                    and o["args"]["date"] > tasks[o["args"]["task_id"]].due
+                )
+                for o in run.ops
+            )
+        if "max_day_load" in e:
+            moved = {o["args"].get("task_id") for o in run.ops}
+            ok = True
+            for day in {o["args"].get("date") for o in run.ops if o["args"].get("start") is not None}:
+                base = sum(
+                    t.duration
+                    for t in snap.tasks
+                    if t.status == "scheduled" and t.date == day and t.start is not None and t.id not in moved
+                )
+                added = sum(
+                    o["args"].get("duration") or 0 for o in run.ops if o["args"].get("date") == day and o["args"].get("start") is not None
+                )
+                if base + added > max(e["max_day_load"], base):
+                    ok = False
+            c["max_day_load"] = ok
     if "text_any" in e:
         t = fold(run.text)
         c["text"] = any(k in t for k in e["text_any"])
