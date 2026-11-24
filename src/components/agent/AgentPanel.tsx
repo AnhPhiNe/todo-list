@@ -28,6 +28,11 @@ export function AgentPanel() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open, setPanel]);
 
+  useEffect(() => {
+    document.body.classList.toggle('ap-open', open);
+    return () => document.body.classList.remove('ap-open');
+  }, [open]);
+
   if (!open) return null;
   return (
     <aside ref={ref} className="agent-panel pg-ai" aria-label="Trợ lý Nhịp">

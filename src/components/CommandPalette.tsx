@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { isRealEnter } from '../lib/keys';
@@ -39,11 +39,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  // focus ngay khi bảng mở (trước khi trình duyệt vẽ), để chữ gõ liền sau Ctrl K không rơi xuống trang bên dưới
+  useLayoutEffect(() => {
     if (open) {
       setQ('');
       setIdx(0);
-      setTimeout(() => inputRef.current?.focus(), 30);
+      inputRef.current?.focus();
     }
   }, [open]);
 
