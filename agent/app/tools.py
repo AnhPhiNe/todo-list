@@ -20,6 +20,7 @@ from .schemas import Op, Snapshot, Task
 from .timeparse import WEEKDAY_LONG, fold, resolve_when
 
 MAX_LIST = 40
+HARD_DAY_CAP = 600  # không ngày nào bận quá 10 giờ vì đề xuất của Trợ lý
 DEFAULT_EARLIEST = 480  # tìm giờ trống từ 8:00 nếu người dùng không nói khác; 6:00 quá sớm với đa số
 
 
@@ -113,10 +114,27 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
             f"Ngoài khung người dùng yêu cầu ({shown}). Chọn giờ trong khung; "
             "nếu khung đã kín thì nói rõ và đề xuất khung khác hoặc hỏi lại, đừng tự chuyển sang buổi khác."
         )
-    for e in _busy(ctx, day, ignore_id):
+    busy = _busy(ctx, day, ignore_id)
+    if sum(e.duration for e in busy) + duration > HARD_DAY_CAP:
+        return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ. Chọn ngày khác, hoặc nói rõ với người dùng."
+    for e in busy:
         if overlaps(e.start, e.duration, start, duration):
             return f"Trùng giờ với “{e.title}” ({fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)})."
     return None
+
+
+AFTER_DUE_NOTE = (
+    "Đề xuất này sau hạn chót: giao diện để trống ô chọn, người dùng phải tự tích nếu đồng ý. "
+    "Hãy nói rõ trong câu trả lời và gợi ý một giờ còn kịp hạn nếu có (gọi find_free_slots cho ngày hạn)."
+)
+
+
+def _after_due(t: Task, day: str) -> str:
+    """Cảnh báo gắn vào đề xuất khi xếp hay dời việc sang sau hạn chót (người dùng vẫn có thể muốn vậy)."""
+    if t.due and day > t.due:
+        d = date.fromisoformat(t.due)
+        return f" · sau hạn chót {d.day}/{d.month}"
+    return ""
 
 
 def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str = "low") -> Op:
@@ -268,6 +286,10 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     to = min(DAY_END, latest or DAY_END)
     busy = _busy(ctx, a.date)
     slots = [(s, e) for s, e in free_slots(busy, frm, to) if e - s >= a.duration]
+    if sum(e.duration for e in busy) + a.duration > HARD_DAY_CAP:
+        # còn giờ trống trên lịch nhưng ngày đã đủ tải: không gợi ý để mô hình không đề xuất rồi bị từ chối
+        return {"date": a.date, "day": _day_label(a.date, ctx.today), "free_slots": [], "suggested_starts_min": [],
+                "note": f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ, không nên xếp thêm."}  # fmt: skip
     starts: list[int] = []
     s = next_free_start(busy, frm, a.duration, to=to)
     while s is not None and len(starts) < 6:
@@ -384,13 +406,16 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
         return {"error": "Đã có đề xuất cho việc này trong lượt này."}
     if err := check_slot(ctx, a.date, a.start, t.duration, ignore_id=t.id):
         return {"error": err}
+    late = _after_due(t, a.date)
     op = _new_op(
         ctx,
         "schedule",
-        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration},
-        f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}",
+        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
+        | ({"after_due": t.due} if late else {}),
+        f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
+        "medium" if late else "low",
     )
-    return {"ok": True, "op_id": op.id, "preview": op.preview}
+    return {"ok": True, "op_id": op.id, "preview": op.preview} | ({"after_due": t.due, "note": AFTER_DUE_NOTE} if late else {})
 
 
 def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
@@ -404,14 +429,16 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
     if err := check_slot(ctx, a.date, a.start, t.duration, ignore_id=t.id):
         return {"error": err}
     old = f" (đang ở {_day_label(t.date, ctx.today)} {fmt_clock(t.start)})" if t.date and t.start is not None else ""
+    late = _after_due(t, a.date)
     op = _new_op(
         ctx,
         "move",
-        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration},
-        f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}",
+        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
+        | ({"after_due": t.due} if late else {}),
+        f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{late}",
         "medium",
     )
-    return {"ok": True, "op_id": op.id, "preview": op.preview}
+    return {"ok": True, "op_id": op.id, "preview": op.preview} | ({"after_due": t.due, "note": AFTER_DUE_NOTE} if late else {})
 
 
 def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
@@ -437,6 +464,9 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         except ValueError:
             return {"error": "Hạn chót không hợp lệ, dùng YYYY-MM-DD."}
     args = {"title": title, "duration": a.duration, "label_id": label, "date": a.date, "start": a.start, "due": a.due}
+    late = bool(a.due and a.date and a.date > a.due)
+    if late:
+        args["after_due"] = a.due  # giao diện để trống ô chọn, như xếp hay dời việc sau hạn
     op = _new_op(ctx, "add_task", args, f"Thêm “{title}” ({a.duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else ""))
     return {"ok": True, "op_id": op.id, "preview": op.preview}
 
@@ -501,3 +531,14 @@ def openai_tool_schemas() -> list[dict[str, Any]]:
         schema.pop("description", None)
         out.append({"type": "function", "function": {"name": t.name, "description": desc, "parameters": schema}})
     return out
+
+
+# Khả năng 4 (xếp cả tuần, sắp lại khi lỡ kế hoạch) nằm ở week.py; đăng ký ở cuối để tránh nhập vòng.
+from .week import MissedArgs, WeekLoadArgs, WeekPlanArgs, get_missed, get_week_load, propose_week_plan  # noqa: E402
+
+TOOLS += [
+    ToolSpec("get_week_load", WeekLoadArgs, get_week_load),
+    ToolSpec("get_missed", MissedArgs, get_missed),
+    ToolSpec("propose_week_plan", WeekPlanArgs, propose_week_plan, True),
+]
+BY_NAME.update({t.name: t for t in TOOLS})

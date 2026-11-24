@@ -60,7 +60,8 @@ def test_thoi_quen_va_muc_tieu(snap):
 
 def test_resolve_when_cong_cu(snap):
     r = run_tool(ctx(snap), "resolve_when", {"text": "thứ 6 tuần sau 9h"})
-    assert r == {"date": "2026-11-27", "start": 540, "window": None, "weekday": "Thứ 6"}
+    assert (r["date"], r["start"], r["window"], r["weekday"]) == ("2026-11-27", 540, None, "Thứ 6")
+    assert "ambiguous" not in r  # luật Chủ nhật nằm ở lời nhắc, không ở công cụ
 
 
 # ---------------- công cụ đề xuất: không ghi, chỉ thêm đề xuất hợp lệ

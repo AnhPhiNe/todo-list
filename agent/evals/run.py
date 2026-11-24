@@ -60,6 +60,7 @@ async def main() -> None:
     ap.add_argument("--models", default="")
     ap.add_argument("--fake", action="store_true")
     ap.add_argument("--only", default="")
+    ap.add_argument("--group", default="", help="chỉ chạy các nhóm này, cách nhau dấu phẩy (ví dụ tuan,lo-ke-hoach)")
     ap.add_argument("--price", action="append", default=[])
     ap.add_argument("--concurrency", type=int, default=4)
     args = ap.parse_args()
@@ -68,6 +69,9 @@ async def main() -> None:
     if args.only:
         keep = set(args.only.split(","))
         cases = [c for c in cases if c["id"] in keep]
+    if args.group:
+        groups = set(args.group.split(","))
+        cases = [c for c in cases if c["group"] in groups]
     prices = {p.split("=")[0]: tuple(map(float, p.split("=")[1].split(":"))) for p in args.price}
 
     settings = get_settings()

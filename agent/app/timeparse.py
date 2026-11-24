@@ -17,6 +17,7 @@ WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 WEEKDAY_LONG = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 
 # buổi trong ngày: khoảng phút [từ, đến)
+PERIOD_WORDS = {"sang": "sáng", "trua": "trưa", "chieu": "chiều", "toi": "tối", "dem": "đêm"}
 PERIODS = {
     "sang": (480, 720),  # buổi sáng tính từ 8:00, 6:00 quá sớm với đa số
     "trua": (690, 810),
@@ -39,13 +40,18 @@ class When:
     start: int | None = None
     window: tuple[int, int] | None = None
     notes: list[str] = field(default_factory=list)
+    # các cách hiểu khác nhau dẫn tới ngày giờ khác nhau: Agent phải hỏi lại trước khi đề xuất
+    ambiguous: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         d: dict = {"date": self.date, "start": self.start, "window": list(self.window) if self.window else None}
         if self.date:
             dd = date.fromisoformat(self.date)
             d["weekday"] = WEEKDAY_LONG[dd.weekday()]
-        if not self.date and self.start is None and not self.window:
+        if self.ambiguous:
+            d["ambiguous"] = self.ambiguous
+            d["note"] = "Cụm này có nhiều cách hiểu. HỎI LẠI người dùng (đưa các lựa chọn) trước khi đề xuất."
+        elif not self.date and self.start is None and not self.window:
             d["note"] = "Không hiểu được ngày giờ trong câu này; hãy hỏi lại người dùng."
         return d
 
@@ -98,7 +104,15 @@ def resolve_when(text: str, today: date) -> When:
             w.notes.append("ngày không hợp lệ")
 
     # ---- giờ ----
-    period = next((p for p in PERIODS if re.search(rf" {p} ", t)), None)
+    # Buổi khớp trên chữ CÒN DẤU: bỏ dấu thì "tới" (kế tiếp) trùng "tối" (buổi tối), "sáng" thì không sao.
+    # Người dùng gõ không dấu thì mới dùng bản bỏ dấu, và bỏ cụm "tuan toi" (tuần tới) trước khi tìm "toi".
+    period = None
+    toks = raw.split()
+    for i, tok in enumerate(toks):
+        for p, word in PERIOD_WORDS.items():
+            # chữ có dấu khớp đúng ("tối"); chữ gõ không dấu ("toi") cũng nhận, trừ "tuan toi"/"tuần toi" (tuần tới)
+            if tok == word or (tok == p and not (p == "toi" and i > 0 and fold(toks[i - 1]) == "tuan")):
+                period = period or p
     m = re.search(r" (\d{1,2})\s*(?:h|g|gio|:)\s*(\d{1,2}|ruoi)?(?![\d/])", t)
     if m:
         h = int(m.group(1))
@@ -111,4 +125,16 @@ def resolve_when(text: str, today: date) -> When:
             w.start = h * 60 + mins
     elif period:
         w.window = PERIODS[period]
+
+    # ---- các trường hợp đã biết là có hai cách hiểu ----
+    toks = raw.split()
+    if "mot" in toks:  # gõ không dấu: "một" (số 1) hay "mốt" (ngày kia)?
+        w.ambiguous.append(f"'mot' là 'một' (số 1) hay 'mốt' (ngày kia, {(today + timedelta(days=2)).isoformat()})?")
+    for i, tok in enumerate(toks):
+        nxt = toks[i + 1] if i + 1 < len(toks) else ""
+        prev = toks[i - 1] if i > 0 else ""
+        if tok == "toi" and fold(prev) not in ("tuan", "buoi") and nxt not in ("nay", "mai"):
+            w.ambiguous.append("'toi' là 'tối' (buổi tối) hay 'tới' (sắp tới)?")
+    # Chủ nhật + "thứ X tuần sau" KHÔNG gắn cờ ở đây: Agent cũng tự gọi resolve_when("thứ 2 tuần tới") để tính
+    # khoảng ngày, nên luật hỏi lại cho trường hợp này nằm trong lời nhắc và chỉ áp cho câu của người dùng.
     return w

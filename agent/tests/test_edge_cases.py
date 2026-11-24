@@ -62,16 +62,16 @@ def test_dien_kin_ca_ngay(snap):
     cx = c(snap)
     d = "2026-11-25"
     ids = []
-    for i in range(14):  # 8:00 đến 22:00, mỗi việc 60'
+    for i in range(11):  # mỗi việc 60' từ 8:00
         tid = f"f{i}"
         snap.tasks.append(Task(id=tid, title=f"Việc {i}", label_id="canhan", duration=60, status="inbox"))
         ids.append(tid)
-    for i, tid in enumerate(ids):
+    for i, tid in enumerate(ids[:10]):  # 8:00–18:00 = 10 giờ, đúng trần
         assert sched(cx, tid, d, 480 + 60 * i)["ok"], i
+    # giờ thứ 11 vẫn trống trên lịch nhưng ngày đã đủ 10 giờ: bị từ chối ngay ở công cụ, không đợi tới guard
+    assert "bận quá 10 giờ" in sched(cx, ids[10], d, 1080)["error"]
     full = run_tool(cx, "find_free_slots", {"date": d, "duration": 15})
-    assert full["suggested_starts_min"] == [] and full["note"]
-    # vẫn còn trước 8:00 nếu người dùng muốn
-    assert run_tool(cx, "find_free_slots", {"date": d, "duration": 60, "earliest": 360})["suggested_starts_min"][0] == 360
+    assert full["suggested_starts_min"] == [] and "10 giờ" in full["note"]
 
 
 def test_viec_dai_hon_ca_ngay(snap):
@@ -202,3 +202,32 @@ def test_hai_khung_cung_ngay(snap):
     assert sched(cx, "t1", "2026-11-23", 540)["ok"]
     assert sched(cx, "t4", "2026-11-23", 1140)["ok"]
     assert "Ngoài khung" in sched(cx, "t7", "2026-11-23", 840)["error"]  # 14:00 không thuộc sáng hay tối
+
+
+def test_toi_khong_phai_toi():
+    sun = date(2026, 11, 22)
+    # "tới" (kế tiếp) không được hiểu là "tối" (buổi tối) — lỗi bắt được khi thử thật
+    assert resolve_when("thứ 2 tuần tới", sun).window is None
+    assert resolve_when("chủ nhật tuần tới", sun).window is None
+    assert resolve_when("tối thứ 2 tuần tới", sun).window == (1080, 1320)
+    assert resolve_when("tuan toi", sun).window is None  # gõ không dấu
+    assert resolve_when("toi mai", sun).window == (1080, 1320)
+    assert resolve_when("sáng mai", sun).window == (480, 720)
+
+
+def test_buoi_tron_dau_va_khong_dau():
+    sun = date(2026, 11, 22)
+    assert resolve_when("toi thứ 2", sun).window == (1080, 1320)  # "toi" không dấu đứng cạnh chữ có dấu
+    assert resolve_when("thứ 2 tuần toi", sun).window is None
+
+
+def test_cum_co_hai_cach_hieu_thi_bao_ambiguous():
+    sun, wed = date(2026, 11, 22), date(2026, 11, 25)
+    assert resolve_when("mot gio chieu", wed).ambiguous  # một giờ chiều hay mốt?
+    assert resolve_when("toi thu 2", wed).ambiguous  # tối thứ 2 hay tới thứ 2?
+    assert "HỎI LẠI" in resolve_when("toi thu 2", wed).as_dict()["note"]
+    # Chủ nhật + "thứ 2 tuần sau": luật hỏi lại nằm ở lời nhắc (chỉ áp cho câu người dùng), công cụ không gắn cờ
+    assert not resolve_when("thứ 2 tuần sau", sun).ambiguous
+    # rõ ràng thì không báo
+    for txt, d in [("tối mai", wed), ("thứ 2 tuần sau", wed), ("một giờ chiều mai", wed), ("toi nay", wed), ("tuan toi", wed)]:
+        assert not resolve_when(txt, d).ambiguous, txt

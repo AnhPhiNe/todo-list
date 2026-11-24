@@ -43,3 +43,9 @@
 .pg-ai .composer textarea::placeholder{color:var(--tx3)}
 .pg-ai .composer:focus-within{border-color:rgba(255,255,255,.4)}
 @media (prefers-reduced-motion:reduce){.pg-ai .steps span.run,.pg-ai .dots{animation:none}}
+.pg-ai .pday{display:flex;align-items:center;gap:10px;margin:8px 0 2px;font:700 13px var(--fb);color:#fff;cursor:pointer}
+.pg-ai .pday input{width:16px;height:16px;accent-color:#7CE3B0}
+.pg-ai .pday small{font-weight:500;color:var(--tx3)}
+.pg-ai .prop .pday+ul{margin-left:6px}
+.pg-ai .prop em.late{background:rgba(255,138,138,.2);color:#FFC2C2}
+.pg-ai .acts .b:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}

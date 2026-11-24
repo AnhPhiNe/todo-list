@@ -238,16 +238,29 @@ ASK_OK = {
     "S10": "9h sáng nay đã qua",
     "N03": "tối mai đã kín",
     "H03": "'đầu tuần sau' khi hôm nay là Chủ nhật có thể là 23 hoặc 30",
+    # thêm theo chính sách "hai cách hiểu thì hỏi lại": hôm nay Chủ nhật, "thứ 4 tuần sau" là 25 hay 2/12
+    "A04": "'thứ 4 tuần sau' khi hôm nay là Chủ nhật có thể là 25/11 hoặc 2/12",
+    # thêm sau lượt v7: lúc 14:30, "3 ngày tới, chỉ buổi tối" có thể tính từ tối nay hoặc từ tối mai
+    "W03": "'3 ngày tới' buổi tối: từ tối nay hay từ tối mai",
 }
+
+
+# t1 có hạn chót hôm nay (22/11) nhưng người dùng chủ động xếp sang mai: vẫn đề xuất, và đề xuất phải mang cờ
+# after_due để giao diện để trống ô chọn. Thêm sau khi lời nhắc v4 phát hiện các ca cũ bỏ sót hạn chót.
+AFTER_DUE = {"S01": ["t1"], "S07": ["t1"], "N05": ["t1"], "N06": ["t1"], "W05": ["t1"]}
 
 
 def main() -> None:
     from .cases_v3 import CASES_V3
+    from .cases_v4 import CASES_V4
 
-    allc = CASES + CASES_V3
+    allc = CASES + CASES_V3 + CASES_V4
     for c in allc:
         if c["id"] in ASK_OK:
             c["ask_ok"] = ASK_OK[c["id"]]
+        if c["id"] in AFTER_DUE:
+            c["expect"]["flag_after_due"] = AFTER_DUE[c["id"]]
+            c["expect"].pop("before_due", None)  # chính sách v5: người dùng chủ động chọn ngày sau hạn thì vẫn đề xuất, có cờ
     out = Path(__file__).with_name("cases.jsonl")
     out.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in allc), encoding="utf-8")
     print(f"{len(allc)} ca -> {out}")
