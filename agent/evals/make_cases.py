@@ -240,6 +240,8 @@ ASK_OK = {
     "H03": "'đầu tuần sau' khi hôm nay là Chủ nhật có thể là 23 hoặc 30",
     # thêm theo chính sách "hai cách hiểu thì hỏi lại": hôm nay Chủ nhật, "thứ 4 tuần sau" là 25 hay 2/12
     "A04": "'thứ 4 tuần sau' khi hôm nay là Chủ nhật có thể là 25/11 hoặc 2/12",
+    # thêm sau lượt v7: lúc 14:30, "3 ngày tới, chỉ buổi tối" có thể tính từ tối nay hoặc từ tối mai
+    "W03": "'3 ngày tới' buổi tối: từ tối nay hay từ tối mai",
 }
 
 

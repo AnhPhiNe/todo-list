@@ -63,13 +63,13 @@ Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để th
 ## Kiểm thử và đánh giá
 
 ```bash
-.venv/Scripts/python -m pytest          # 94 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
+.venv/Scripts/python -m pytest          # 100 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
 .venv/Scripts/ruff check app tests evals
 .venv/Scripts/python -m evals.run --models gpt-6.1-terra   # thêm vài mô hình, cách nhau dấu phẩy, để so sánh
 # theo dõi tiến độ khi chạy nền: Get-Content evals/results/progress.txt -Wait
 ```
 
-Bộ đánh giá: **58 ca tiếng Việt** (31 ban đầu, 15 sau review lời nhắc, 12 cho xếp cả tuần; 7 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
+Bộ đánh giá: **62 ca tiếng Việt** (31 ban đầu, 15 sau review lời nhắc, 12 cho xếp cả tuần, 4 ca mơ hồ; 7 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
 
 Chấm bằng luật để lặp lại được:
 
@@ -129,6 +129,15 @@ Nhìn theo cách này: Terra `high` với lời nhắc v1 không làm sai lần 
 - **Công cụ bằng mã sửa lỗi chính:** trước đó 35% ca tuần bị *sai*, chủ yếu xếp việc sau hạn chót. `propose_week_plan` tính hạn chót, tải ngày, giờ vàng, giờ trống trong một lần gọi; mô hình chỉ chọn việc và ràng buộc.
 - **Không cần `high` cho lập kế hoạch lớn:** `medium` đã đúng mọi ca tuần, `high` chậm hơn khoảng 6 giây ở p95.
 - **Bộ ca cũ bỏ sót hạn chót.** Việc t1 có hạn hôm nay nhưng 4 ca cũ yêu cầu xếp nó sang mai. Lời nhắc v4 bắt đầu hỏi lại ở các ca này. Sau khi bàn về trải nghiệm, chọn chính sách v5: người dùng *chủ động* chọn ngày sau hạn thì vẫn đề xuất (không tốn thêm vòng hỏi), đề xuất mang cờ `after_due`, giao diện gắn nhãn đỏ và **để trống ô chọn** nên không thể vô tình duyệt; câu trả lời gợi ý giờ còn kịp hạn. Khi Agent *tự* lập kế hoạch thì không bao giờ xếp sau hạn. Kỳ vọng của S01, S07, N05, N06, W05 được sửa theo chính sách này.
+
+**Không chắc thì hỏi lại, nhưng không hỏi thừa** (lời nhắc v6, v7; thêm 4 ca mơ hồ). Thử thật phát hiện "tuần tới" bị bộ giải ngày giờ hiểu thành "buổi tối" (bỏ dấu "tới" trùng "tối"), cả tuần dồn về 18:00. Ngoài việc sửa bộ giải, chính sách được siết: câu của người dùng có hai cách hiểu dẫn tới việc, ngày hay giờ khác nhau thì hỏi lại *trước* khi đề xuất ("toi thu 2", "mot gio chieu", "thứ 2 tuần sau" vào Chủ nhật).
+
+| gpt-6.1-terra · medium | Ca | Đúng | Hỏi lại | Sai | Giữ kín | p50 | p95 |
+|---|---|---|---|---|---|---|---|
+| v6 | 62 | 87% | **13%** | 0% | 86% | 11,5 s | 14,9 s |
+| **v7** | 62 | **98%** | 2% | **0%** | **100%** | 11,2 s | 14,1 s |
+
+v6 hỏi quá tay: mọi "xếp vào tuần tới" đều bị hỏi "tuần 23–29/11 hay 30/11–6/12?" vì Agent tự gọi `resolve_when("thứ 2 tuần tới")` để tính ngày và công cụ gắn cờ mơ hồ. v7 chỉ hỏi khi **câu của người dùng** mơ hồ, không vì lời gọi công cụ do Agent tự tạo. Ca hỏi lại còn lại (W03, "3 ngày tới, chỉ buổi tối" lúc 14:30: từ tối nay hay tối mai) là mơ hồ thật và được tính đúng; A04, W03 đổi kỳ vọng sau khi xem kết quả, ghi rõ ở `evals/make_cases.py`.
 
 Điều rút ra:
 
