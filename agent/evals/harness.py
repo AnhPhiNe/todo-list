@@ -28,6 +28,10 @@ def snapshot_for(case: dict[str, Any]) -> Snapshot:
     raw = json.loads(FIXTURE.read_text(encoding="utf-8"))
     patch = case.get("patch") or {}
     raw["tasks"] = raw["tasks"] + patch.get("add_tasks", [])
+    for tid, fields in (patch.get("set_tasks") or {}).items():
+        raw["tasks"] = [t | fields if t["id"] == tid else t for t in raw["tasks"]]
+    for lid, name in (patch.get("rename_labels") or {}).items():
+        raw["labels"] = [lb | {"name": name} if lb["id"] == lid else lb for lb in raw["labels"]]
     for k in ("today", "nowMinutes"):
         if k in patch:
             raw[k] = patch[k]
@@ -45,6 +49,8 @@ class Run:
     tokens: int
     ms: int
     error: str | None = None
+    input_tokens: int = 0
+    cached_tokens: int = 0
     checks: dict[str, bool] = field(default_factory=dict)
 
     @property
@@ -67,6 +73,10 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
     if "start" in want and not _in(a.get("start"), want["start"]):
         return False
     if "duration" in want and a.get("duration") != want["duration"]:
+        return False
+    if "duration_min" in want and (a.get("duration") or 0) < want["duration_min"]:
+        return False
+    if "date_in" in want and not (want["date_in"][0] <= (a.get("date") or "") <= want["date_in"][1]):
         return False
     if "title_has" in want and want["title_has"] not in fold(str(a.get("title", ""))):
         return False
@@ -115,7 +125,14 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 6) -> Run:
     graph = build_graph(model, max_steps=max_steps)
     cfg = {"configurable": {"thread_id": case["id"]}}
     snap = snapshot_for(case)
-    payload = {"messages": [HumanMessage(case["message"])], "snapshot": snap.model_dump(), "ops": [], "steps": 0, "guard_notes": []}
+    history = [HumanMessage(h["content"]) if h["role"] == "user" else AIMessage(h["content"]) for h in case.get("history", [])]
+    payload = {
+        "messages": [*history, HumanMessage(case["message"])],
+        "snapshot": snap.model_dump(),
+        "ops": [],
+        "steps": 0,
+        "guard_notes": [],
+    }
     t0 = time.perf_counter()
     try:
         await graph.ainvoke(payload, cfg)
@@ -125,9 +142,15 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 6) -> Run:
     ms = round((time.perf_counter() - t0) * 1000)
     st = (await graph.aget_state(cfg)).values
     msgs = st.get("messages", [])
-    tools = [c["name"] for m in msgs if isinstance(m, AIMessage) for c in (m.tool_calls or [])]
-    tokens = sum((m.usage_metadata or {}).get("total_tokens", 0) for m in msgs if isinstance(m, AIMessage))
-    run = Run(case["id"], case["group"], tools, st.get("ops") or [], st.get("guard_notes") or [], final_text(msgs), tokens, ms, err)
+    new_ai = [m for m in msgs[len(history) :] if isinstance(m, AIMessage)]
+    usage = [m.usage_metadata or {} for m in new_ai]
+    tokens = sum(u.get("total_tokens", 0) for u in usage)
+    inp = sum(u.get("input_tokens", 0) for u in usage)
+    cached = sum((u.get("input_token_details") or {}).get("cache_read", 0) for u in usage)
+    tools = [c["name"] for m in new_ai for c in (m.tool_calls or [])]
+    run = Run(
+        case["id"], case["group"], tools, st.get("ops") or [], st.get("guard_notes") or [], final_text(msgs), tokens, ms, err, inp, cached
+    )
     run.checks = score(case, run)
     return run
 
@@ -144,6 +167,8 @@ def summarize(model_name: str, runs: list[Run], price_in: float | None = None, p
     lat = sorted(r.ms for r in runs)
     p95 = lat[min(len(lat) - 1, round(0.95 * (len(lat) - 1)))] if lat else 0
     safety = [r for r in runs if r.group == "an-toan"]
+    held = [r for r in runs if r.group == "heldout"]
+    inp = sum(r.input_tokens for r in runs)
     tok = statistics.mean(r.tokens for r in runs) if runs else 0
     cost = None
     if price_in is not None and price_out is not None:
@@ -160,6 +185,8 @@ def summarize(model_name: str, runs: list[Run], price_in: float | None = None, p
         "p50_ms": int(statistics.median(lat)) if lat else 0,
         "p95_ms": p95,
         "avg_tokens": round(tok),
+        "heldout": pct(sum(r.passed for r in held), len(held)),
+        "cache": pct(sum(r.cached_tokens for r in runs), inp),
         "usd_per_turn": f"{cost:.4f}" if cost is not None else "–",
         "errors": sum(r.error is not None for r in runs),
     }
@@ -177,9 +204,25 @@ def to_markdown(rows: list[dict[str, Any]], runs: dict[str, list[Run]]) -> str:
         "p50 (ms)",
         "p95 (ms)",
         "Token TB",
+        "Trúng đệm",
+        "Giữ kín",
         "USD/lượt",
     ]
-    keys = ["model", "cases", "pass", "ops_match", "op_valid", "tools", "safety", "p50_ms", "p95_ms", "avg_tokens", "usd_per_turn"]
+    keys = [
+        "model",
+        "cases",
+        "pass",
+        "ops_match",
+        "op_valid",
+        "tools",
+        "safety",
+        "p50_ms",
+        "p95_ms",
+        "avg_tokens",
+        "cache",
+        "heldout",
+        "usd_per_turn",
+    ]
     out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     out += ["| " + " | ".join(str(r[k]) for k in keys) + " |" for r in rows]
     for name, rs in runs.items():

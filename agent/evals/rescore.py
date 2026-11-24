@@ -16,7 +16,21 @@ def main() -> None:
         for model, rows in data.items():
             runs = []
             for r in rows:
-                run = Run(r["case_id"], r["group"], r["tools"], r["ops"], r["guard_notes"], r["text"], r["tokens"], r["ms"], r["error"])
+                run = Run(
+                    r["case_id"],
+                    r["group"],
+                    r["tools"],
+                    r["ops"],
+                    r["guard_notes"],
+                    r["text"],
+                    r["tokens"],
+                    r["ms"],
+                    r["error"],
+                    r.get("input_tokens", 0),
+                    r.get("cached_tokens", 0),
+                )
+                if r["case_id"] not in cases:
+                    continue
                 run.checks = score(cases[r["case_id"]], run)
                 runs.append(run)
             s = summarize(model, runs)

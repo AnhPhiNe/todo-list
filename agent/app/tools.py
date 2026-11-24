@@ -27,6 +27,8 @@ DEFAULT_EARLIEST = 480  # tìm giờ trống từ 8:00 nếu người dùng khô
 class Ctx:
     snap: Snapshot
     ops: list[Op] = field(default_factory=list)
+    # khung giờ người dùng đã nói cho từng ngày ("tối mai" -> {"2026-11-23": [[1080, 1320]]})
+    windows: dict[str, list[list[int]]] = field(default_factory=dict)
 
     @property
     def today(self) -> date:
@@ -104,6 +106,13 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
         return f"Quá sớm: sớm nhất là {fmt_clock(_earliest_today(ctx, day))}."
     if start + duration > DAY_END:
         return f"Kết thúc sau {fmt_clock(DAY_END)}, quá muộn."
+    wins = ctx.windows.get(day)
+    if wins and not any(w0 <= start and start + duration <= w1 for w0, w1 in wins):
+        shown = ", ".join(f"{fmt_clock(w0)}–{fmt_clock(w1)}" for w0, w1 in wins)
+        return (
+            f"Ngoài khung người dùng yêu cầu ({shown}). Chọn giờ trong khung; "
+            "nếu khung đã kín thì nói rõ và đề xuất khung khác hoặc hỏi lại, đừng tự chuyển sang buổi khác."
+        )
     for e in _busy(ctx, day, ignore_id):
         if overlaps(e.start, e.duration, start, duration):
             return f"Trùng giờ với “{e.title}” ({fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)})."
@@ -137,7 +146,9 @@ class GetCalendarArgs(BaseModel):
 
 
 class FindFreeSlotsArgs(BaseModel):
-    """Tìm giờ trống trong một ngày cho việc dài `duration` phút. Đã tính cả các đề xuất đang chờ."""
+    """Tìm giờ trống trong một ngày cho việc dài `duration` phút. Đã tính các đề xuất đang chờ.
+    Nếu trước đó resolve_when đã trả về khung (sáng, chiều, tối) cho ngày này và bạn không truyền earliest/latest,
+    công cụ tự tìm trong khung đó."""
 
     date: str = Field(description="YYYY-MM-DD")
     duration: int = Field(ge=5, le=480)
@@ -246,8 +257,15 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         return {"error": "Ngày không hợp lệ, dùng YYYY-MM-DD."}
     if d < ctx.today:
         return {"error": "Ngày đã qua."}
-    frm = max(_earliest_today(ctx, a.date), ceil15(DEFAULT_EARLIEST if a.earliest is None else a.earliest))
-    to = min(DAY_END, a.latest or DAY_END)
+    wins = ctx.windows.get(a.date)
+    window_used = None
+    earliest, latest = a.earliest, a.latest
+    if earliest is None and latest is None and wins:
+        # người dùng đã nói buổi cho ngày này: tìm trong khung đó
+        window_used = [min(w[0] for w in wins), max(w[1] for w in wins)]
+        earliest, latest = window_used
+    frm = max(_earliest_today(ctx, a.date), ceil15(DEFAULT_EARLIEST if earliest is None else earliest))
+    to = min(DAY_END, latest or DAY_END)
     busy = _busy(ctx, a.date)
     slots = [(s, e) for s, e in free_slots(busy, frm, to) if e - s >= a.duration]
     starts: list[int] = []
@@ -340,7 +358,15 @@ def get_goals(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
 
 
 def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
-    return resolve_when(a.text, ctx.today).as_dict()
+    w = resolve_when(a.text, ctx.today)
+    if w.date and w.window:
+        day = ctx.windows.setdefault(w.date, [])
+        if list(w.window) not in day:
+            day.append(list(w.window))
+    out = w.as_dict()
+    if w.window:
+        out["hint"] = "find_free_slots cho ngày này sẽ tự tìm trong khung; đề xuất ngoài khung sẽ bị từ chối."
+    return out
 
 
 # ------------------------------------------------------------------ công cụ đề xuất

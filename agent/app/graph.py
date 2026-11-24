@@ -32,6 +32,7 @@ class State(TypedDict, total=False):
     ops: list[dict[str, Any]]
     steps: int
     guard_notes: list[str]
+    windows: dict[str, list[list[int]]]
     decisions: list[dict[str, Any]] | None
 
 
@@ -39,12 +40,12 @@ def _snap(state: State) -> Snapshot:
     return Snapshot.model_validate(state["snapshot"])
 
 
-def guard_ops(snap: Snapshot, ops: list[Op]) -> tuple[list[Op], list[str]]:
+def guard_ops(snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]] | None = None) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
     Phát lại từng đề xuất trên một ảnh chụp sạch; cái nào sai (loại lạ, id không có, trùng giờ, trùng việc) bị bỏ kèm lý do.
     """
-    ctx = Ctx(snap=snap)
+    ctx = Ctx(snap=snap, windows=windows or {})
     kept: list[Op] = []
     notes: list[str] = []
     seen_tasks: set[str] = set()
@@ -92,13 +93,13 @@ def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None =
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}
 
     def tools(state: State) -> dict[str, Any]:
-        ctx = Ctx(snap=_snap(state), ops=[Op.model_validate(o) for o in state.get("ops", [])])
+        ctx = Ctx(snap=_snap(state), ops=[Op.model_validate(o) for o in state.get("ops", [])], windows=dict(state.get("windows") or {}))
         last = state["messages"][-1]
         out: list[ToolMessage] = []
         for call in getattr(last, "tool_calls", []) or []:
             result = run_tool(ctx, call["name"], call.get("args") or {})
             out.append(ToolMessage(content=json.dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=call["name"]))
-        return {"messages": out, "ops": [o.model_dump() for o in ctx.ops]}
+        return {"messages": out, "ops": [o.model_dump() for o in ctx.ops], "windows": ctx.windows}
 
     def route(state: State) -> str:
         last = state["messages"][-1]
@@ -108,7 +109,7 @@ def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None =
 
     def guard(state: State) -> dict[str, Any]:
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
-        kept, notes = guard_ops(_snap(state), ops)
+        kept, notes = guard_ops(_snap(state), ops, state.get("windows"))
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
         last = state["messages"][-1]
         if isinstance(last, AIMessage) and last.tool_calls:

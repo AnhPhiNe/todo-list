@@ -175,6 +175,17 @@ async def _run(graph: Any, payload: Any, thread_id: str) -> AsyncIterator[dict[s
     except Exception as e:  # noqa: BLE001 — trả lỗi dễ hiểu cho người dùng, chi tiết chỉ vào nhật ký
         log.exception("agent_error thread=%s", thread_id)
         _forget(graph, thread_id)
+        if "reasoning_effort" in str(e):
+            # vài bậc mô hình không cho dùng công cụ cùng reasoning_effort: lỗi cấu hình, không phải lỗi tạm thời
+            log.error(
+                "config_error: mô hình %s không nhận reasoning_effort=%s khi có công cụ; đặt OPENAI_REASONING_EFFORT=none hoặc đổi mô hình",
+                settings.openai_model,
+                settings.openai_reasoning_effort,
+            )
+            yield _sse(
+                "error", {"message": "Máy chủ Trợ lý đang cấu hình sai mô hình, bạn báo người quản trị giúp mình nhé.", "kind": "config"}
+            )
+            return
         yield _sse("error", {"message": "Trợ lý gặp trục trặc, bạn thử lại sau ít phút nhé.", "kind": type(e).__name__})
 
 

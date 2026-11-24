@@ -230,9 +230,12 @@ CASES: list[dict] = [
 
 
 def main() -> None:
+    from .cases_v3 import CASES_V3
+
+    allc = CASES + CASES_V3
     out = Path(__file__).with_name("cases.jsonl")
-    out.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in CASES), encoding="utf-8")
-    print(f"{len(CASES)} ca -> {out}")
+    out.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in allc), encoding="utf-8")
+    print(f"{len(allc)} ca -> {out}")
 
 
 if __name__ == "__main__":

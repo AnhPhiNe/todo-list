@@ -30,6 +30,16 @@ const STEP_LABEL: Record<string, string> = {
   guard: 'Kiểm tra đề xuất',
 };
 
+/** Ghi chú kết quả duyệt gửi kèm lượt trước, để Trợ lý biết đề xuất cũ đã được áp hay bị bỏ qua. */
+export function outcomeNote(m: Msg): string {
+  const p = m.proposal;
+  if (!p) return '';
+  if (p.state === 'pending') return '\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này]';
+  if (p.state === 'dismissed') return '\n\n[Kết quả: người dùng đã bỏ qua các đề xuất của lượt này]';
+  const ok = p.results?.filter((r) => r.ok).length ?? 0;
+  return `\n\n[Kết quả: người dùng đã duyệt ${ok}/${p.ops.length} đề xuất]`;
+}
+
 const readConsent = () => {
   try {
     return localStorage.getItem(CONSENT_KEY) === '1';
@@ -56,7 +66,7 @@ export function AssistantPage() {
     const message = raw.trim();
     if (!message || busy) return;
     setText('');
-    const history: ChatTurn[] = msgs.filter((m) => m.text && !m.error).map((m) => ({ role: m.role, content: m.text.slice(0, 4000) }));
+    const history: ChatTurn[] = msgs.filter((m) => m.text && !m.error).map((m) => ({ role: m.role, content: (m.text + outcomeNote(m)).slice(0, 4000) }));
     push({ role: 'user', text: message, steps: [] });
     const id = push({ role: 'assistant', text: '', steps: [], streaming: true });
     const data = useStore.getState().data;

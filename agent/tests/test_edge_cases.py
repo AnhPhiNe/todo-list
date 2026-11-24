@@ -170,3 +170,35 @@ def test_khong_them_viec_vao_ngay_da_qua(snap):
     assert "đã qua" in run_tool(c(snap), "propose_add_task", {"title": "X", "date": "2026-11-21"})["error"]
     kept, notes = guard_ops(snap, [Op(id="o", type="add_task", args={"title": "X", "duration": 15, "date": "2026-11-21"}, preview="x")])
     assert not kept and notes
+
+
+# ---------------- khung giờ người dùng nói ("tối mai") được ép
+
+
+def test_khung_gio_duoc_ghi_va_tu_ap_dung(snap):
+    cx = c(snap)
+    r = run_tool(cx, "resolve_when", {"text": "tối mai"})
+    assert r["window"] == [1080, 1320] and cx.windows == {"2026-11-23": [[1080, 1320]]}
+    s = run_tool(cx, "find_free_slots", {"date": "2026-11-23", "duration": 60})
+    assert s["suggested_starts_min"][0] == 1080  # tự tìm trong khung tối, không phải 8:00
+    assert "Ngoài khung" in sched(cx, "t4", "2026-11-23", 480)["error"]
+    assert sched(cx, "t4", "2026-11-23", 1140)["ok"]
+    # ngày khác không bị ràng buộc
+    assert sched(cx, "t1", "2026-11-24", 480)["ok"]
+
+
+def test_guard_ep_khung_gio(snap):
+    op = Op(id="o", type="schedule", args={"task_id": "t1", "date": "2026-11-23", "start": 480, "duration": 60}, preview="x")
+    kept, notes = guard_ops(snap, [op], {"2026-11-23": [[1080, 1320]]})
+    assert not kept and "Ngoài khung" in notes[0]
+    kept, _ = guard_ops(snap, [op])  # không có khung thì vẫn hợp lệ
+    assert kept
+
+
+def test_hai_khung_cung_ngay(snap):
+    cx = c(snap)
+    run_tool(cx, "resolve_when", {"text": "sáng mai"})
+    run_tool(cx, "resolve_when", {"text": "tối mai"})
+    assert sched(cx, "t1", "2026-11-23", 540)["ok"]
+    assert sched(cx, "t4", "2026-11-23", 1140)["ok"]
+    assert "Ngoài khung" in sched(cx, "t7", "2026-11-23", 840)["error"]  # 14:00 không thuộc sáng hay tối
