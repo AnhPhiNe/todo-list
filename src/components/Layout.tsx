@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { CommandPalette } from './CommandPalette';
 import { Rail } from './Rail';
@@ -25,28 +25,33 @@ export function Layout() {
   const [help, setHelp] = useState(false);
   useFocusWatcher();
   const [welcomed, setWelcomed] = useState(isWelcomed);
+  const stateRef = useRef({ palette, settings, help, welcomed });
+  stateRef.current = { palette, settings, help, welcomed };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const cur = stateRef.current;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (!cur.welcomed) return;
         e.preventDefault();
         setPalette((v) => !v);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping(e.target)) {
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !isTyping(e.target)) {
         e.preventDefault();
         useStore.getState().undo();
       } else if (e.key === '?' && !isTyping(e.target)) {
+        if (!cur.welcomed) return;
         e.preventDefault();
         setHelp(true);
-      } else if (e.key === 'Escape') {
-        // Esc đóng hộp thoại trên cùng thôi: báo cho khung Trợ lý đừng đóng theo (React có thể đã gỡ hộp thoại trước khi khung nghe)
-        if (document.querySelector('[aria-modal="true"]')) e.preventDefault();
+      } else if (e.key === 'Escape' && !e.isComposing) {
+        // Chỉ chặn lan truyền khi hộp thoại của chính Layout đang mở; hộp thoại riêng của trang con (vd GoalForm) tự xử lý Esc
+        if (cur.palette || cur.settings || cur.help) e.preventDefault();
         setPalette(false);
         setSettings(false);
         setHelp(false);
       }
     };
-    const onHelp = () => setHelp(true);
-    const onAsk = () => setPalette(true);
+    const onHelp = () => stateRef.current.welcomed && setHelp(true);
+    const onAsk = () => stateRef.current.welcomed && setPalette(true);
     document.addEventListener('keydown', onKey);
     window.addEventListener('nhip:help', onHelp);
     window.addEventListener('nhip:ask', onAsk);

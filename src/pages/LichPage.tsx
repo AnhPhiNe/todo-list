@@ -37,6 +37,7 @@ import {
 } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { makeId } from '../store/seed';
+import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
 import type { Label, Task } from '../store/types';
 import { DayColumn } from './lich/DayColumn';
@@ -306,7 +307,7 @@ export function LichPage() {
           e.preventDefault();
         }
       } else if (col) {
-        dragRef.current = { k: 'new', date: col.dataset.day ?? '', s0: snap15(minAt(col, e.clientY) - 7), sx: e.clientX, sy: e.clientY, moved: false };
+        dragRef.current = { k: 'new', date: col.dataset.day ?? '', s0: clampStart(snap15(minAt(col, e.clientY) - 7), 15), sx: e.clientX, sy: e.clientY, moved: false };
         e.preventDefault();
       }
     };
@@ -332,15 +333,22 @@ export function LichPage() {
       } else if (d.k === 'new') {
         const c = colOf(d.date);
         if (!c) return;
-        setPreview({ id: NEW_ID, date: d.date, start: d.s0, duration: Math.max(15, snap15(minAt(c, e.clientY)) - d.s0), title: 'Việc mới' });
+        setPreview({ id: NEW_ID, date: d.date, start: d.s0, duration: Math.max(15, Math.min(1440 - d.s0, snap15(minAt(c, e.clientY)) - d.s0)), title: 'Việc mới' });
       } else if (d.k === 'tr') {
         setGhost({ x: e.clientX, y: e.clientY, text: `${d.task.title} · ${fmtDuration(d.task.duration)}` });
         if (col) {
-          const date = col.dataset.day ?? td;
+          const date = col.dataset.day ?? st.current.td;
           setPreview({ id: d.task.id, date, start: clampStart(snap15(minAt(col, e.clientY) - 15), d.task.duration), duration: d.task.duration, fromTray: true });
           setGhost((g) => (g ? { ...g, text: '' } : g));
         } else setPreview(null);
       }
+    };
+
+    const onCancel = () => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      setGhost(null);
+      setPreview(null);
     };
 
     const onUp = (e: PointerEvent) => {
@@ -375,7 +383,7 @@ export function LichPage() {
       if (!t.closest('.pg-cal') || t.closest('.ev') || t.closest('.pop')) return;
       const col = t.closest<HTMLElement>('.dcol');
       if (!col) return;
-      const date = col.dataset.day ?? td;
+      const date = col.dataset.day ?? st.current.td;
       const start = clampStart(snap15(minAt(col, e.clientY) - 7), 30);
       setPreview({ id: NEW_ID, date, start, duration: 30, title: 'Việc mới' });
       setPop({ kind: 'new', date, start, duration: 30, x: Math.min(innerWidth - 300, e.clientX + 12), y: Math.min(innerHeight - 260, Math.max(10, e.clientY - 40)) });
@@ -384,11 +392,13 @@ export function LichPage() {
     document.addEventListener('pointerdown', onDown);
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
     document.addEventListener('dblclick', onDbl);
     return () => {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onCancel);
       document.removeEventListener('dblclick', onDbl);
     };
     // các hàm commitMove và say đọc dữ liệu mới nhất qua st.current
@@ -398,9 +408,23 @@ export function LichPage() {
   /* phím tắt: N thêm việc mới ở giờ trống tiếp theo, Delete xóa việc đang chọn */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        !el ||
+        el.tagName === 'INPUT' ||
+        el.tagName === 'TEXTAREA' ||
+        el.isContentEditable ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        Boolean(document.querySelector('[aria-modal="true"]')) ||
+        useAssistant.getState().panelOpen
+      )
+        return;
       if (e.key === 'Escape') {
+        if (pop || preview?.id === NEW_ID) e.preventDefault();
         setPop(null);
         setPreview((p) => (p?.id === NEW_ID ? null : p));
       } else if (e.key.toLowerCase() === 'n' && view !== 'm') {
@@ -409,7 +433,7 @@ export function LichPage() {
         const s = nextFreeStart(allOn(day), day === td ? Math.max(ceilTo(now + 5, 15), 480) : 480, 30);
         if (s !== null) {
           setPreview({ id: NEW_ID, date: day, start: s, duration: 30, title: 'Việc mới' });
-          setPop({ kind: 'new', date: day, start: s, duration: 30, x: Math.max(300, innerWidth / 2 - 150), y: 160 });
+          setPop({ kind: 'new', date: day, start: s, duration: 30, x: Math.max(12, Math.min(innerWidth - 304, innerWidth / 2 - 150)), y: 160 });
         }
       } else if (e.key === 'Delete' && selId && el.tagName !== 'BUTTON') {
         e.preventDefault();
