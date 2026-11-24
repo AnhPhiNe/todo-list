@@ -63,4 +63,36 @@ describe('áp đề xuất của Trợ lý', () => {
       { event: 'final', data: '{"text":"x"}' },
     ]);
   });
+
+  it('ghi nhớ, thay điều cũ và quên', () => {
+    const d = seedData(TODAY);
+    const rule = { type: 'no_after', end: 1260 };
+    const first = applyOps(d, [op({ type: 'remember', args: { text: 'Không xếp việc sau 21:00', kind: 'rule', rule } })], TODAY, id);
+    expect(first.results[0].ok).toBe(true);
+    const m = first.data.memories[0];
+    expect(m).toMatchObject({ kind: 'rule', rule, createdAt: TODAY });
+    // trùng thì không thêm; thay điều cũ thì điều cũ mất
+    const again = applyOps(first.data, [op({ type: 'remember', args: { text: 'không xếp việc sau 21:00' } })], TODAY, id);
+    expect(again.results[0]).toMatchObject({ ok: false, reason: 'đã nhớ điều này rồi' });
+    const replaced = applyOps(
+      first.data,
+      [op({ type: 'remember', args: { text: 'Không xếp việc sau 20:00', rule: { type: 'no_after', end: 1200 }, replaces: m.id } })],
+      TODAY,
+      id,
+    );
+    expect(replaced.data.memories.map((x) => x.text)).toEqual(['Không xếp việc sau 20:00']);
+    const gone = applyOps(replaced.data, [op({ type: 'forget', args: { memory_id: replaced.data.memories[0].id } })], TODAY, id);
+    expect(gone.data.memories).toEqual([]);
+    expect(applyOps(gone.data, [op({ type: 'forget', args: { memory_id: 'zz' } })], TODAY, id).results[0].ok).toBe(false);
+  });
+
+  it('luật hỏng hoặc trí nhớ đầy thì không ghi', () => {
+    const d = seedData(TODAY);
+    const bad = applyOps(d, [op({ type: 'remember', args: { text: 'x', rule: { type: 'ngu', end: 'a' } } })], TODAY, id);
+    expect(bad.results[0].ok).toBe(false);
+    const full = { ...d, memories: Array.from({ length: 30 }, (_, i) => ({ id: `f${i}`, text: `Điều ${i}`, kind: 'pref' as const, createdAt: TODAY })) };
+    const r = applyOps(full, [op({ type: 'remember', args: { text: 'Thêm nữa' } })], TODAY, id);
+    expect(r.results[0].ok).toBe(false);
+    expect(r.data.memories).toHaveLength(30);
+  });
 });

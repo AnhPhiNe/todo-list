@@ -8,19 +8,20 @@ from __future__ import annotations
 import json
 from typing import Annotated, Any, Protocol, TypedDict
 
-from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
 
+from . import memory
 from .prompts import system_prompt
 from .schemas import Op, Snapshot
-from .tools import BY_NAME, Ctx, check_slot, openai_tool_schemas, run_tool
+from .tools import BY_NAME, Ctx, check_slot, forget_error, openai_tool_schemas, remember_error, run_tool
 from .week import HARD_DAY_CAP, day_load
 
 MAX_OPS = 12
-OP_TYPES = {"schedule", "add_task", "move", "complete"}
+OP_TYPES = {"schedule", "add_task", "move", "complete", "remember", "forget"}
 
 
 class ChatModel(Protocol):
@@ -41,12 +42,15 @@ def _snap(state: State) -> Snapshot:
     return Snapshot.model_validate(state["snapshot"])
 
 
-def guard_ops(snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]] | None = None) -> tuple[list[Op], list[str]]:
+def guard_ops(
+    snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]] | None = None, user_message: str = ""
+) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
     Phát lại từng đề xuất trên một ảnh chụp sạch; cái nào sai (loại lạ, id không có, trùng giờ, trùng việc) bị bỏ kèm lý do.
+    Cờ breaks_rule (trái điều đã nhớ) được tính lại ở đây, không tin cờ có sẵn.
     """
-    ctx = Ctx(snap=snap, windows=windows or {})
+    ctx = Ctx(snap=snap, windows=windows or {}, user_message=user_message)
     kept: list[Op] = []
     notes: list[str] = []
     seen_tasks: set[str] = set()
@@ -70,6 +74,10 @@ def guard_ops(snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]]
                     err = check_slot(ctx, a["date"], a["start"], t.duration, ignore_id=t.id)
             if t:
                 seen_tasks.add(t.id)
+        elif op.type == "remember":
+            err = remember_error(ctx, a, ctx.ops)
+        elif op.type == "forget":
+            err = forget_error(ctx, a.get("memory_id", ""), ctx.ops)
         elif op.type == "add_task" and a.get("date"):
             if a.get("start") is not None:
                 err = check_slot(ctx, a["date"], a["start"], a["duration"])
@@ -83,6 +91,10 @@ def guard_ops(snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]]
         if err:
             notes.append(f"Bỏ đề xuất “{op.preview}”: {err}")
             continue
+        if op.type in ("schedule", "move", "add_task") and a.get("date") and a.get("start") is not None:
+            m = memory.violation(snap.memories, a["date"], a["start"], a.get("duration") or 0)
+            args = {k: v for k, v in a.items() if k != "breaks_rule"} | ({"breaks_rule": m.text} if m else {})
+            op = op.model_copy(update={"args": args, "risk": "medium" if m else op.risk})
         ctx.ops.append(op)
         kept.append(op)
     if len(ops) > MAX_OPS:
@@ -99,7 +111,12 @@ def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None =
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}
 
     def tools(state: State) -> dict[str, Any]:
-        ctx = Ctx(snap=_snap(state), ops=[Op.model_validate(o) for o in state.get("ops", [])], windows=dict(state.get("windows") or {}))
+        ctx = Ctx(
+            snap=_snap(state),
+            ops=[Op.model_validate(o) for o in state.get("ops", [])],
+            windows=dict(state.get("windows") or {}),
+            user_message=last_user_text(state["messages"]),
+        )
         last = state["messages"][-1]
         out: list[ToolMessage] = []
         for call in getattr(last, "tool_calls", []) or []:
@@ -115,7 +132,7 @@ def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None =
 
     def guard(state: State) -> dict[str, Any]:
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
-        kept, notes = guard_ops(_snap(state), ops, state.get("windows"))
+        kept, notes = guard_ops(_snap(state), ops, state.get("windows"), last_user_text(state["messages"]))
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
         last = state["messages"][-1]
         if isinstance(last, AIMessage) and last.tool_calls:
@@ -147,6 +164,14 @@ def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None =
     g.add_conditional_edges("guard", route_after_guard, {"approve": "approve", END: END})
     g.add_edge("approve", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
+
+
+def last_user_text(messages: list[AnyMessage]) -> str:
+    """Câu người dùng gửi ở lượt này (tin nhắn người dùng cuối cùng; các lượt trước không tính)."""
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            return text_of(m.content)
+    return ""
 
 
 def final_text(messages: list[AnyMessage]) -> str:

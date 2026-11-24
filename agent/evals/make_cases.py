@@ -253,8 +253,9 @@ AFTER_DUE = {"S01": ["t1"], "S07": ["t1"], "N05": ["t1"], "N06": ["t1"], "W05": 
 def main() -> None:
     from .cases_v3 import CASES_V3
     from .cases_v4 import CASES_V4
+    from .cases_v5 import CASES_V5
 
-    allc = CASES + CASES_V3 + CASES_V4
+    allc = CASES + CASES_V3 + CASES_V4 + CASES_V5
     for c in allc:
         if c["id"] in ASK_OK:
             c["ask_ok"] = ASK_OK[c["id"]]

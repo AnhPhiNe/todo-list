@@ -188,6 +188,11 @@ function Answer({ m, onDecide }: { m: Msg; onDecide: (m: Msg, chosen: Set<string
 
 /** Hạn chót nếu đề xuất này xếp việc sau hạn (máy chủ gắn cờ after_due). */
 export const afterDue = (o: AgentOp): string => (typeof o.args.after_due === 'string' ? o.args.after_due : '');
+/** Điều đã nhớ mà đề xuất này trái (máy chủ gắn cờ breaks_rule khi người dùng chủ động chọn giờ đó). */
+export const breaksRule = (o: AgentOp): string => (typeof o.args.breaks_rule === 'string' ? o.args.breaks_rule : '');
+/** Đề xuất cần người dùng tự tích: sau hạn chót hoặc trái điều đã nhớ. */
+const needsOptIn = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o));
+const isMemoryOp = (o: AgentOp) => o.type === 'remember' || o.type === 'forget';
 
 const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
 const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
@@ -197,7 +202,7 @@ function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
   if (ops.length < 4) return [['', ops]];
   const map = new Map<string, AgentOp[]>();
   [...ops].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || startOf(a) - startOf(b)).forEach((o) => {
-    const k = dateOf(o) || 'Hộp việc';
+    const k = isMemoryOp(o) ? 'Ghi nhớ' : dateOf(o) || 'Hộp việc';
     map.set(k, [...(map.get(k) ?? []), o]);
   });
   return [...map.entries()];
@@ -210,13 +215,13 @@ function dayName(day: string): string {
 }
 
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const VERB: Record<AgentOp['type'], string> = { schedule: 'Xếp', move: 'Dời', add_task: 'Thêm', complete: 'Xong' };
+const VERB: Record<AgentOp['type'], string> = { schedule: 'Xếp', move: 'Dời', add_task: 'Thêm', complete: 'Xong', remember: 'Nhớ', forget: 'Quên' };
 
 /** Dòng gọn trong nhóm theo ngày: ngày đã ở tiêu đề nhóm nên chỉ còn giờ, động từ và tên việc. */
 function CompactLine({ o }: { o: AgentOp }) {
   const start = startOf(o);
   const dur = typeof o.args.duration === 'number' ? o.args.duration : 0;
-  const title = typeof o.args.title === 'string' ? o.args.title : o.preview;
+  const title = typeof o.args.title === 'string' ? o.args.title : typeof o.args.text === 'string' ? o.args.text : o.preview;
   return (
     <span className="cl">
       <b>{start >= 0 ? `${clock(start)}–${clock(start + dur)}` : '—'}</b>
@@ -229,8 +234,8 @@ function CompactLine({ o }: { o: AgentOp }) {
 }
 
 function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
-  // đề xuất sau hạn chót để trống sẵn: người dùng phải tự tích nếu muốn, không thể vô tình duyệt
-  const [chosen, setChosen] = useState(() => new Set(p.ops.filter((o) => !afterDue(o)).map((o) => o.id)));
+  // đề xuất sau hạn chót hoặc trái điều đã nhớ để trống sẵn: người dùng phải tự tích nếu muốn, không thể vô tình duyệt
+  const [chosen, setChosen] = useState(() => new Set(p.ops.filter((o) => !needsOptIn(o)).map((o) => o.id)));
   const toggle = (o: AgentOp) =>
     setChosen((s) => {
       const n = new Set(s);
@@ -273,13 +278,28 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
             {ops.map((o) => {
               const r = resultOf(o);
               const due = afterDue(o);
-              const tag = due ? `sau hạn ${dayName(due)}` : o.type === 'move' ? 'dời lịch' : '';
+              const broke = breaksRule(o);
+              const tag = due
+                ? `sau hạn ${dayName(due)}`
+                : broke
+                  ? 'trái điều đã nhớ'
+                  : o.type === 'move'
+                    ? 'dời lịch'
+                    : o.type === 'remember'
+                      ? 'ghi nhớ'
+                      : o.type === 'forget'
+                        ? 'quên'
+                        : '';
               return (
                 <li key={o.id}>
                   <label>
                     <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
                     {day ? <CompactLine o={o} /> : <span>{o.preview}</span>}
-                    {tag && <em className={due ? 'late' : ''}>{tag}</em>}
+                    {tag && (
+                      <em className={due || broke ? 'late' : ''} title={broke ? `Đã nhớ: ${broke}` : undefined}>
+                        {tag}
+                      </em>
+                    )}
                   </label>
                   {r && <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>}
                 </li>

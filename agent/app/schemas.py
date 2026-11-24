@@ -84,6 +84,28 @@ class SnapshotSettings(Camel):
     focus_goal_minutes: int = 120
 
 
+DayCode = Literal["t2", "t3", "t4", "t5", "t6", "t7", "cn"]
+
+
+class Rule(Camel):
+    """Luật đo được của một điều nhớ. Phút tính từ 0h."""
+
+    type: Literal["no_after", "no_before", "day_off", "busy"]
+    days: list[DayCode] | None = None
+    start: int | None = Field(default=None, ge=0, le=1440)
+    end: int | None = Field(default=None, ge=0, le=1440)
+
+
+class Memory(Camel):
+    """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
+
+    id: str
+    text: str = Field(min_length=1, max_length=200)
+    kind: Literal["rule", "pref"] = "pref"
+    rule: Rule | None = None
+    created_at: str | None = None
+
+
 class Snapshot(Camel):
     """Ảnh chụp dữ liệu tối thiểu trình duyệt gửi kèm mỗi câu hỏi. Không có Nhật ký."""
 
@@ -96,9 +118,10 @@ class Snapshot(Camel):
     goals: list[Goal] = Field(default_factory=list)
     focus: list[FocusSession] = Field(default_factory=list)
     settings: SnapshotSettings = Field(default_factory=SnapshotSettings)
+    memories: list[Memory] = Field(default_factory=list, max_length=50)
 
 
-OpType = Literal["schedule", "add_task", "move", "complete"]
+OpType = Literal["schedule", "add_task", "move", "complete", "remember", "forget"]
 
 
 class Op(Camel):

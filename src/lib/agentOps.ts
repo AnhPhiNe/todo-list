@@ -1,7 +1,7 @@
 import { GRID_START, eventsOf, overlaps } from './calendar';
 import type { IsoDate } from './time';
 import type { AgentOp } from './agentClient';
-import type { AppData, Task } from '../store/types';
+import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Memory, type Task } from '../store/types';
 
 export interface OpResult {
   op: AgentOp;
@@ -26,11 +26,54 @@ function slotError(d: AppData, date: IsoDate, start: number, duration: number, t
  */
 export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string): { data: AppData; results: OpResult[] } {
   let tasks = d.tasks;
+  let memories = d.memories;
   const results: OpResult[] = [];
-  const cur = (): AppData => ({ ...d, tasks });
+  const cur = (): AppData => ({ ...d, tasks, memories });
   for (const op of ops) {
     const a = op.args;
     const fail = (reason: string) => results.push({ op, ok: false, reason });
+    if (op.type === 'remember') {
+      const text = str(a.text)?.trim().slice(0, 200);
+      const rule = a.rule ? memoryRuleSchema.safeParse(a.rule) : null;
+      const replaces = str(a.replaces);
+      if (!text || (rule && !rule.success)) {
+        fail('điều cần nhớ không hợp lệ');
+        continue;
+      }
+      if (replaces && !memories.some((m) => m.id === replaces)) {
+        fail('điều cũ cần thay không còn nữa');
+        continue;
+      }
+      const rest = replaces ? memories.filter((m) => m.id !== replaces) : memories;
+      if (rest.some((m) => m.text.toLowerCase() === text.toLowerCase())) {
+        fail('đã nhớ điều này rồi');
+        continue;
+      }
+      if (rest.length >= MAX_MEMORIES) {
+        fail(`đã nhớ đủ ${MAX_MEMORIES} điều, xóa bớt trong Cài đặt`);
+        continue;
+      }
+      const mem: Memory = {
+        id: 'm' + makeId(),
+        text,
+        kind: rule?.success ? 'rule' : 'pref',
+        ...(rule?.success ? { rule: rule.data } : {}),
+        createdAt: today,
+      };
+      memories = [...rest, mem];
+      results.push({ op, ok: true });
+      continue;
+    }
+    if (op.type === 'forget') {
+      const id = str(a.memory_id);
+      if (!memories.some((m) => m.id === id)) {
+        fail('điều này không còn trong trí nhớ');
+        continue;
+      }
+      memories = memories.filter((m) => m.id !== id);
+      results.push({ op, ok: true });
+      continue;
+    }
     if (op.type === 'add_task') {
       const title = str(a.title)?.trim().slice(0, 120);
       const duration = num(a.duration) ?? 30;

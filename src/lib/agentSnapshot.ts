@@ -12,6 +12,8 @@ export interface AgentSnapshot {
   goals: AppData['goals'];
   focus: Array<{ date: IsoDate; start: number; minutes: number; title: string; labelId: string }>;
   settings: { focusGoalMinutes: number };
+  /** điều người dùng đã duyệt cho Trợ lý nhớ */
+  memories: AppData['memories'];
 }
 
 const WINDOW_DAYS = 14;
@@ -47,5 +49,6 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number): A
     goals: d.goals,
     focus: d.focus.filter((f) => f.date >= addDays(today, -29) && f.date <= today).map(({ date, start, minutes, title, labelId }) => ({ date, start, minutes, title, labelId })),
     settings: { focusGoalMinutes: d.settings.focusGoalMinutes },
+    memories: d.memories,
   };
 }

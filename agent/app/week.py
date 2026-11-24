@@ -11,10 +11,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from . import memory
 from .scheduling import DAY_END, fmt_clock, next_free_start
 from .schemas import Task
 from .timeparse import PERIODS
-from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, Ctx, _busy, _day_label, _earliest_today, _moved_ids, _new_op, check_slot
+from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, Ctx, _busy, _day_label, _earliest_today, _moved_ids, _new_op, _search_busy, check_slot
 
 FOCUS_LABELS = {"hoc", "viec"}
 SOFT_DAY_CAP = 360  # mặc định không xếp quá 6 giờ bận mỗi ngày
@@ -102,6 +103,7 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
                 "free_minutes": max(0, DAY_END - DEFAULT_EARLIEST - used),
                 "blocks": len(busy),
             }
+            | ({"day_off": True} if memory.day_off(ctx.snap.memories, day) else {})
         )
     gw = golden_window(ctx)
     return {"days": out, "golden_hours": f"{fmt_clock(gw[0])}–{fmt_clock(gw[1])}" if gw else None}
@@ -166,6 +168,9 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             if t.due and day > t.due:
                 reasons.add("sau hạn chót")
                 continue
+            if memory.day_off(ctx.snap.memories, day):
+                reasons.add("ngày nghỉ theo điều đã nhớ")
+                continue
             load = day_load(ctx, day, ignore_id=t.id)
             if load + t.duration > a.max_minutes_per_day:
                 reasons.add("các ngày đã đủ tải")
@@ -181,8 +186,12 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 frm = max(w0, _earliest_today(ctx, day))
                 if day == ctx.snap.today and a.today_after is not None:
                     frm = max(frm, a.today_after)
-                s = next_free_start(_busy(ctx, day, ignore_id=t.id), frm, t.duration, to=w1)
-                if s is not None and check_slot(ctx, day, s, t.duration, ignore_id=t.id) is None:
+                s = next_free_start(_search_busy(ctx, day, ignore_id=t.id), frm, t.duration, to=w1)
+                if (
+                    s is not None
+                    and check_slot(ctx, day, s, t.duration, ignore_id=t.id) is None
+                    and memory.violation(ctx.snap.memories, day, s, t.duration) is None
+                ):
                     cands.append((day, s, load, gw is not None and (w0, w1) == gw))
                     break
             else:

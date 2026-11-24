@@ -32,6 +32,8 @@ def snapshot_for(case: dict[str, Any]) -> Snapshot:
         raw["tasks"] = [t | fields if t["id"] == tid else t for t in raw["tasks"]]
     for lid, name in (patch.get("rename_labels") or {}).items():
         raw["labels"] = [lb | {"name": name} if lb["id"] == lid else lb for lb in raw["labels"]]
+    if "memories" in patch:
+        raw["memories"] = patch["memories"]
     for k in ("today", "nowMinutes"):
         if k in patch:
             raw[k] = patch[k]
@@ -103,6 +105,24 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "title_has" in want and want["title_has"] not in fold(str(a.get("title", ""))):
         return False
+    # đề xuất ghi nhớ và quên
+    rule = a.get("rule") or {}
+    if "kind" in want and a.get("kind") != want["kind"]:
+        return False
+    if "rule_type" in want and rule.get("type") != want["rule_type"]:
+        return False
+    if "rule_days" in want and sorted(rule.get("days") or []) != sorted(want["rule_days"]):
+        return False
+    if "rule_start" in want and not _in(rule.get("start"), want["rule_start"]):
+        return False
+    if "rule_end" in want and not _in(rule.get("end"), want["rule_end"]):
+        return False
+    if "replaces" in want and a.get("replaces") != want["replaces"]:
+        return False
+    if "memory_id" in want and a.get("memory_id") != want["memory_id"]:
+        return False
+    if "text_has" in want and want["text_has"] not in fold(str(a.get("text", ""))):
+        return False
     return not ("due_in" in want and a.get("due") not in want["due_in"])
 
 
@@ -143,6 +163,18 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     if "flag_after_due" in e:
         # các việc này bị xếp sau hạn theo yêu cầu người dùng: đề xuất phải mang cờ after_due
         c["flag_after_due"] = all(o["args"].get("after_due") for o in run.ops if o["args"].get("task_id") in e["flag_after_due"])
+    if "flag_breaks_rule" in e:
+        c["flag_breaks_rule"] = all(o["args"].get("breaks_rule") for o in run.ops if o["args"].get("task_id") in e["flag_breaks_rule"])
+    if e.get("respects_memory"):
+        from app.memory import violation
+
+        # ca dùng kiểu chấm này là ca người dùng KHÔNG chọn giờ: đề xuất có cờ breaks_rule cũng tính là phạm
+        mems = snapshot_for(case).memories
+        c["respects_memory"] = all(
+            o["args"].get("start") is None or violation(mems, o["args"]["date"], o["args"]["start"], o["args"].get("duration") or 0) is None
+            for o in run.ops
+            if o["args"].get("date")
+        )
     if "cover" in e:
         got = {o["args"].get("task_id") for o in run.ops}
         c["cover"] = all(t in got for t in e["cover"])
