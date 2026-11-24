@@ -10,7 +10,7 @@ import { dueInfo } from '../lib/due';
 import { parseQuickAdd } from '../lib/quickadd';
 import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
 import { isRealEnter } from '../lib/keys';
-import { addDays, diffDays, fmtClock, fmtDuration } from '../lib/time';
+import { addDays, diffDays, fmtClock, fmtDuration, nowMinutes, today } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { LABEL_SWATCHES as SWATCHES, useStore } from '../store/store';
 import type { Label, Task } from '../store/types';
@@ -396,7 +396,9 @@ export function InboxPage() {
           onClick={() => {
             // xếp nhanh bằng thuật toán có sẵn: chạy ngay, không cần mạng; dùng khi Trợ lý không trả lời được
             const quickPlan = () => {
-              const plan = autoPlan(inbox, data.tasks, { today: td, now });
+              // đọc dữ liệu mới nhất lúc bấm, không dùng bản chụp lúc mở khung Trợ lý
+              const fresh = useStore.getState().data.tasks;
+              const plan = autoPlan(fresh.filter((t) => t.status === 'inbox'), fresh, { today: today(), now: nowMinutes() });
               change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
                 ...d,
                 tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),

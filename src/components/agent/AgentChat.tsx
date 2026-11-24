@@ -101,7 +101,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         ) : (
           msgs.map((m) => (m.role === 'user' ? <div key={m.id} className="u">{m.text}</div> : <Answer key={m.id} m={m} onDecide={decideProposal} />))
         )}
-        {fallback && last?.error && !busy && (
+        {fallback && last?.error && last.id === fallback.msgId && !busy && (
           <button
             className="b sm fb"
             type="button"

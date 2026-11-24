@@ -3,6 +3,8 @@ import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
 import { askAgent, CONSENT_KEY, decideProposal, hasConsent } from './agentActions';
 
+afterEach(() => vi.restoreAllMocks());
+
 beforeEach(() => {
   localStorage.clear();
   useStore.getState().resetDemo();
@@ -15,7 +17,7 @@ describe('Hỏi Nhịp từ Ctrl K', () => {
       expect(looksLikeAsk(q)).toBe(true);
   });
   it('tên việc ngắn hay chữ thường thì vẫn là thêm việc', () => {
-    for (const q of ['Mua sữa', 'Nhóm học Giải tích', 'gọi mẹ', 'Mai sinh nhật'])
+    for (const q of ['Mua sữa', 'Nhóm học Giải tích', 'gọi mẹ', 'Mai sinh nhật', 'Xếp quần áo vào tủ', 'Chuẩn bị quà sinh nhật cho mẹ'])
       expect(looksLikeAsk(q)).toBe(false);
   });
 });
@@ -29,13 +31,24 @@ describe('askAgent', () => {
     expect(hasConsent()).toBe(false);
   });
 
-  it('ở trang Trợ lý thì không mở khung trượt, và giữ phương án dự phòng', () => {
+  it('đang trả lời câu trước thì báo, không lặng lẽ bỏ yêu cầu', () => {
     localStorage.setItem(CONSENT_KEY, '1');
-    const run = vi.fn();
-    useAssistant.setState({ busy: true }); // đang bận: không gửi thêm, nhưng vẫn ghi nhận lựa chọn
-    askAgent('Xếp giúp', { onAssistantPage: true, fallback: { label: 'Xếp nhanh', run } });
-    expect(useAssistant.getState().panelOpen).toBe(false);
-    expect(useAssistant.getState().fallback?.label).toBe('Xếp nhanh');
+    useAssistant.setState({ busy: true });
+    askAgent('Xếp giúp', { fallback: { label: 'Xếp nhanh', run: vi.fn() } });
+    expect(useAssistant.getState().msgs).toHaveLength(0);
+    expect(useStore.getState().toast?.message).toContain('đang trả lời');
+  });
+
+  it('ở trang Trợ lý thì không mở khung; phương án dự phòng gắn đúng câu trả lời bị lỗi', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    askAgent('Xếp giúp', { onAssistantPage: true, fallback: { label: 'Xếp nhanh', run: vi.fn() } });
+    await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false));
+    const st = useAssistant.getState();
+    const answer = st.msgs[st.msgs.length - 1];
+    expect(st.panelOpen).toBe(false);
+    expect(answer.error).toBeTruthy();
+    expect(st.fallback?.msgId).toBe(answer.id);
   });
 });
 
@@ -49,7 +62,7 @@ describe('duyệt đề xuất', () => {
       proposal: { threadId: 'th', ops: [op], version: 'v', state: 'pending' },
     });
     const msg = () => useAssistant.getState().msgs.find((m) => m.id === id)!;
-    globalThis.fetch = vi.fn().mockResolvedValue(new Response('{}')) as unknown as typeof fetch;
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
     decideProposal(msg(), new Set(['op1']));
     expect(useStore.getState().data.tasks.find((t) => t.id === 't1')).toMatchObject({ date: '2099-01-05', start: 540 });
     expect(msg().proposal?.state).toBe('applied');

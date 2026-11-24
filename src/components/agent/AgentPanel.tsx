@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../Icon';
+import { cancelPending } from '../../lib/agentActions';
 import { useAssistant } from '../../store/assistant';
 import { AgentChat } from './AgentChat';
 
@@ -9,8 +10,19 @@ export function AgentPanel() {
   const { panelOpen, setPanel, msgs, busy, clear } = useAssistant();
   const onAssistantPage = useLocation().pathname.startsWith('/tro-ly');
   const nav = useNavigate();
-  const ref = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const open = panelOpen && !onAssistantPage;
+
+  // nhớ chỗ con trỏ trước khi mở, trả về khi đóng; đóng thì bỏ câu hỏi đang chờ bật Trợ lý
+  useEffect(() => {
+    if (open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      return;
+    }
+    cancelPending();
+    opener.current?.focus?.();
+    opener.current = null;
+  }, [open]);
 
   useEffect(() => {
     if (onAssistantPage && panelOpen) setPanel(false);
@@ -35,7 +47,7 @@ export function AgentPanel() {
 
   if (!open) return null;
   return (
-    <aside ref={ref} className="agent-panel pg-ai" aria-label="Trợ lý Nhịp">
+    <aside className="agent-panel pg-ai" aria-label="Trợ lý Nhịp">
       <header className="ap-h">
         <Icon name="spark" size={17} style={{ color: '#FFD27A' }} />
         <b>Trợ lý Nhịp</b>

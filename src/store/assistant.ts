@@ -33,6 +33,8 @@ export interface Msg {
 export interface Fallback {
   label: string;
   run: () => void;
+  /** câu trả lời mà phương án này thuộc về; chỉ hiện dưới đúng câu đó */
+  msgId?: number;
 }
 
 interface AssistantState {

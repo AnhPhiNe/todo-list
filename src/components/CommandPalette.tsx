@@ -24,10 +24,13 @@ interface Item {
 const ASK_START = /^(xep|doi|sap|len lich|lap ke hoach|chuan bi|giup|nho|tuan nay|tuan toi|tuan sau|hom nay|ngay mai|chieu nay|toi nay|toi mai|nhung viec|viec nao|bao nhieu|minh)(\s|$)/;
 
 
+// "Xếp quần áo vào tủ", "Chuẩn bị quà cho mẹ" là việc vặt, không phải yêu cầu xếp lịch: cần có mốc thời gian
+const TIME_WORD = /(^|\s)(hom nay|mai|tuan|thang|thu [2-7]|chu nhat|cn|sang|trua|chieu|toi|gio|lich|ke hoach|tap trung|bao nhieu)(\s|$)/;
+
 /** Câu có dáng một yêu cầu cho Trợ lý: có dấu hỏi, hoặc bắt đầu bằng động từ sắp xếp hay mốc thời gian. */
 export function looksLikeAsk(raw: string): boolean {
   const t = foldVi(raw.trim());
-  return t.endsWith('?') || (t.split(/\s+/).length >= 3 && ASK_START.test(t));
+  return t.endsWith('?') || (t.split(/\s+/).length >= 3 && ASK_START.test(t) && TIME_WORD.test(t));
 }
 
 /** Hỏi Nhịp (Ctrl K): tìm trang, việc, thói quen; gõ chữ mới để thêm việc hoặc hỏi trợ lý. */

@@ -28,6 +28,8 @@ import {
   fmtClock,
   fmtDuration,
   fromIso,
+  nowMinutes,
+  today,
   weekday,
   WEEKDAY_LONG,
   WEEKDAY_SHORT,
@@ -222,6 +224,21 @@ export function LichPage() {
     }
     const plan = autoPlan(trayTasks, data.tasks, { today: td, now });
     change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
+    }));
+  };
+
+  /** Như placeAll nhưng đọc dữ liệu mới nhất lúc bấm (dùng làm phương án dự phòng của Trợ lý). */
+  const placeAllFresh = () => {
+    const fresh = useStore.getState().data.tasks;
+    const tray = fresh.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.date !== undefined && t.start === undefined));
+    if (!tray.length) {
+      say('Hộp việc đang trống, không có gì cần xếp');
+      return;
+    }
+    const plan = autoPlan(tray, fresh, { today: today(), now: nowMinutes() });
+    useStore.getState().change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
       ...d,
       tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
     }));
@@ -500,7 +517,7 @@ export function LichPage() {
           type="button"
           onClick={() =>
             askAgent('Xếp các việc chưa có giờ vào lịch mấy ngày tới giúp mình', {
-              fallback: { label: 'Xếp nhanh (không cần Trợ lý)', run: placeAll },
+              fallback: { label: 'Xếp nhanh (không cần Trợ lý)', run: placeAllFresh },
             })
           }
         >

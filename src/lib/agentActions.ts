@@ -52,7 +52,10 @@ export async function sendToAgent(raw: string): Promise<void> {
     .map((m) => ({ role: m.role, content: (m.text + outcomeNote(m)).slice(0, 4000) }));
   st.push({ role: 'user', text: message, steps: [] });
   const id = st.push({ role: 'assistant', text: '', steps: [], streaming: true });
-  const { patch, setBusy } = useAssistant.getState();
+  const { patch, setBusy, setFallback } = useAssistant.getState();
+  // phương án dự phòng chỉ thuộc về câu này; câu gõ tay thì không có
+  setFallback(nextFallback ? { ...nextFallback, msgId: id } : null);
+  nextFallback = null;
   const snapshot = buildSnapshot(useStore.getState().data, today(), nowMinutes());
   setBusy(true);
   abort = new AbortController();
@@ -114,13 +117,27 @@ export function decideProposal(m: Msg, chosen: Set<string>): void {
  */
 export function askAgent(message: string, opts: { fallback?: Fallback; onAssistantPage?: boolean } = {}): void {
   const st = useAssistant.getState();
-  st.setFallback(opts.fallback ?? null);
   if (!opts.onAssistantPage) st.setPanel(true);
+  if (st.busy) {
+    // không lặng lẽ bỏ yêu cầu: nói rõ để người dùng hỏi lại sau
+    useStore.getState().say('Trợ lý đang trả lời câu trước, bạn đợi chút rồi hỏi lại nhé.');
+    return;
+  }
+  nextFallback = opts.fallback ?? null;
   if (!hasConsent()) {
     pendingAsk = message;
     return;
   }
   void sendToAgent(message);
+}
+
+/** Phương án dự phòng cho câu sắp gửi; sendToAgent gắn nó vào đúng câu trả lời. */
+let nextFallback: Fallback | null = null;
+
+/** Đóng khung khi chưa bật Trợ lý thì bỏ câu hỏi đang chờ, để nó không bị gửi bất ngờ về sau. */
+export function cancelPending(): void {
+  pendingAsk = null;
+  nextFallback = null;
 }
 
 /** Câu hỏi chờ người dùng bật Trợ lý. */
