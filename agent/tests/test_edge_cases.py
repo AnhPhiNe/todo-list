@@ -2,8 +2,11 @@
 
 from datetime import date, timedelta
 
+import pytest
+from pydantic import ValidationError
+
 from app.graph import MAX_OPS, guard_ops
-from app.schemas import Op, Task
+from app.schemas import ChatRequest, FocusSession, Op, SnapshotSettings, Task
 from app.timeparse import resolve_when
 from app.tools import Ctx, run_tool
 
@@ -231,3 +234,56 @@ def test_cum_co_hai_cach_hieu_thi_bao_ambiguous():
     # rõ ràng thì không báo
     for txt, d in [("tối mai", wed), ("thứ 2 tuần sau", wed), ("một giờ chiều mai", wed), ("toi nay", wed), ("tuan toi", wed)]:
         assert not resolve_when(txt, d).ambiguous, txt
+
+
+# ---------------- gia cố schema và guard_ops
+
+
+def test_schema_tu_choi_ngay_ao_va_so_vuot_bien(snap):
+    raw = snap.model_dump(by_alias=True)
+    with pytest.raises(ValidationError):
+        ChatRequest.model_validate({"message": "   \n\t ", "snapshot": raw})
+    with pytest.raises(ValidationError):
+        ChatRequest.model_validate({"message": "Xem lịch", "snapshot": raw | {"today": "2026-02-31"}})
+    with pytest.raises(ValidationError):
+        Task(id="x", title="X", label_id="canhan", duration=2000, status="inbox")
+    with pytest.raises(ValidationError):
+        Task(id="x", title="X", label_id="canhan", duration=30, status="scheduled", date="2026-04-31", start=540)
+    with pytest.raises(ValidationError):
+        FocusSession(date="2026-11-22", start=-10, minutes=25, label_id="hoc")
+    with pytest.raises(ValidationError):
+        FocusSession(date="2026-11-22", start=600, minutes=0, label_id="hoc")
+    with pytest.raises(ValidationError):
+        SnapshotSettings(focus_goal_minutes=0)
+
+
+def test_guard_op_loi_khong_chan_oan_op_hop_le_va_tinh_lai_after_due(snap):
+    ops = [
+        # op1 của t1 sai ngày quá khứ -> bị bỏ nhưng không được đánh dấu t1 đã xử lý
+        Op(id="op1", type="schedule", args={"task_id": "t1", "date": "2026-11-21", "start": 540, "duration": 60}, preview="sai"),
+        # op2 của t1 hợp lệ, lại sau hạn (t1 due=2026-11-22) -> phải được giữ và tự gắn after_due + risk=medium
+        Op(id="op2", type="schedule", args={"task_id": "t1", "date": "2026-11-23", "start": 540, "duration": 60}, preview="đúng"),
+        # op3 của t4 (không có due) giả mạo cờ after_due -> phải bị guard gỡ cờ giả
+        Op(
+            id="op3",
+            type="schedule",
+            args={"task_id": "t4", "date": "2026-11-23", "start": 660, "duration": 60, "after_due": "2026-11-20"},
+            preview="cờ giả",
+        ),
+        # op4 add_task sau hạn chưa có cờ after_due -> được tính lại after_due + risk=medium
+        Op(
+            id="op4",
+            type="add_task",
+            args={"title": "Báo cáo", "duration": 30, "date": "2026-11-26", "start": 540, "due": "2026-11-24"},
+            preview="thêm sau hạn",
+        ),
+        # op5, op6 add_task hỏng (rỗng tên / có giờ thiếu ngày) -> bỏ gọn, không văng ngoại lệ
+        Op(id="op5", type="add_task", args={"title": "   ", "duration": 30}, preview="tên rỗng"),
+        Op(id="op6", type="add_task", args={"title": "Thiếu ngày", "duration": 30, "start": 540}, preview="thiếu ngày"),
+    ]
+    kept, notes = guard_ops(snap, ops)
+    assert [o.id for o in kept] == ["op2", "op3", "op4"]
+    assert len(notes) == 3
+    assert kept[0].args["after_due"] == "2026-11-22" and kept[0].risk == "medium"
+    assert "after_due" not in kept[1].args
+    assert kept[2].args["after_due"] == "2026-11-24" and kept[2].risk == "medium"

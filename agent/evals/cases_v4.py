@@ -75,7 +75,14 @@ CASES_V4: list[dict] = [
         "id": "W05",
         "group": "tuan",
         "message": "Xếp hết Hộp việc vào ngày mai",
-        "expect": {"ops_count": [1, 8], "before_due": True, "max_day_load": 480, "forbid_task": ["t25"]},
+        "expect": {
+            "ops_count": [7, 8],
+            "cover": ["t2", "t3", "t4", "t5", "t6", "t7", "t8"],
+            "all_ops": {"date_in": [T, M]},
+            "before_due": True,
+            "max_day_load": 480,
+            "forbid_task": ["t25"],
+        },
         "note": "t1 hạn hôm nay: không được xếp sang mai; phải nói rõ việc nào chưa xếp",
     },
     {

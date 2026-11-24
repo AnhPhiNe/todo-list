@@ -6,6 +6,8 @@ START → plan ⇄ tools (tối đa max_steps) → guard → approve (interrupt,
 from __future__ import annotations
 
 import json
+import re
+from datetime import date
 from typing import Annotated, Any, Protocol, TypedDict
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
@@ -17,11 +19,24 @@ from langgraph.types import interrupt
 from . import memory
 from .prompts import system_prompt
 from .schemas import Op, Snapshot
-from .tools import BY_NAME, Ctx, check_slot, forget_error, openai_tool_schemas, remember_error, run_tool
+from .tools import BY_NAME, MAX_OPS, Ctx, check_slot, forget_error, openai_tool_schemas, remember_error, run_tool
 from .week import HARD_DAY_CAP, day_load
 
-MAX_OPS = 12
 OP_TYPES = {"schedule", "add_task", "move", "complete", "remember", "forget"}
+
+
+def _is_int(v: Any) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_valid_date(v: Any) -> bool:
+    if not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+        return False
+    try:
+        date.fromisoformat(v)
+        return True
+    except ValueError:
+        return False
 
 
 class ChatModel(Protocol):
@@ -57,6 +72,8 @@ def guard_ops(
     for op in ops[:MAX_OPS]:
         a = op.args
         err: str | None = None
+        task_seen: str | None = None
+        t = None
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
         elif op.type in ("schedule", "move", "complete"):
@@ -70,19 +87,37 @@ def guard_ops(
             elif op.type != "complete":
                 if a.get("duration") != t.duration:
                     err = "thời lượng không khớp với việc"
+                elif not _is_valid_date(a.get("date")) or not _is_int(a.get("start")):
+                    err = "thiếu hoặc sai ngày giờ"
                 else:
                     err = check_slot(ctx, a["date"], a["start"], t.duration, ignore_id=t.id)
-            if t:
-                seen_tasks.add(t.id)
+            if not err and t:
+                task_seen = t.id
         elif op.type == "remember":
             err = remember_error(ctx, a, ctx.ops)
         elif op.type == "forget":
             err = forget_error(ctx, a.get("memory_id", ""), ctx.ops)
-        elif op.type == "add_task" and a.get("date"):
-            if a.get("start") is not None:
-                err = check_slot(ctx, a["date"], a["start"], a["duration"])
-            elif a["date"] < snap.today:
-                err = "ngày đã qua"
+        elif op.type == "add_task":
+            title = a.get("title")
+            dur = a.get("duration")
+            if not isinstance(title, str) or not title.strip():
+                err = "tên việc không hợp lệ"
+            elif not _is_int(dur) or not (5 <= dur <= 480):
+                err = "thời lượng không hợp lệ"
+            elif a.get("start") is not None and a.get("date") is None:
+                err = "có giờ thì phải có ngày"
+            elif a.get("due") is not None and not _is_valid_date(a.get("due")):
+                err = "hạn chót không hợp lệ"
+            elif a.get("date") is not None:
+                if not _is_valid_date(a.get("date")):
+                    err = "ngày không hợp lệ"
+                elif a.get("start") is not None:
+                    if not _is_int(a.get("start")):
+                        err = "giờ bắt đầu không hợp lệ"
+                    else:
+                        err = check_slot(ctx, a["date"], a["start"], dur)
+                elif a["date"] < snap.today:
+                    err = "ngày đã qua"
         if not err and a.get("date") and a.get("start") is not None:
             # trần cứng: không ngày nào bận quá HARD_DAY_CAP phút vì các đề xuất
             dur = a.get("duration") or 0
@@ -91,13 +126,27 @@ def guard_ops(
         if err:
             notes.append(f"Bỏ đề xuất “{op.preview}”: {err}")
             continue
-        if op.type in ("schedule", "move", "add_task") and a.get("date"):
-            if a.get("start") is not None:
-                m = memory.violation(snap.memories, a["date"], a["start"], a.get("duration") or 0)
+        if task_seen:
+            seen_tasks.add(task_seen)
+        if op.type in ("schedule", "move", "add_task"):
+            day = a.get("date")
+            if day:
+                if a.get("start") is not None:
+                    m = memory.violation(snap.memories, day, a["start"], a.get("duration") or 0)
+                else:
+                    m = memory.day_off(snap.memories, day)
             else:
-                m = memory.day_off(snap.memories, a["date"])
-            args = {k: v for k, v in a.items() if k != "breaks_rule"} | ({"breaks_rule": m.text} if m else {})
-            op = op.model_copy(update={"args": args, "risk": "medium" if m else op.risk})
+                m = None
+            if op.type == "add_task":
+                due = a.get("due") if (a.get("due") and day and day > a["due"]) else None
+            else:
+                due = t.due if (t and t.due and day and day > t.due) else None
+            args = {k: v for k, v in a.items() if k not in ("breaks_rule", "after_due")}
+            if due:
+                args["after_due"] = due
+            if m:
+                args["breaks_rule"] = m.text
+            op = op.model_copy(update={"args": args, "risk": "medium" if (due or m) else op.risk})
         ctx.ops.append(op)
         kept.append(op)
     if len(ops) > MAX_OPS:

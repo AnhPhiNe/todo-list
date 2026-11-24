@@ -12,10 +12,22 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from . import memory
-from .scheduling import DAY_END, fmt_clock, next_free_start
+from .scheduling import DAY_END, fmt_clock, free_slots, next_free_start
 from .schemas import Task
 from .timeparse import PERIODS
-from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, Ctx, _busy, _day_label, _earliest_today, _moved_ids, _new_op, _search_busy, check_slot
+from .tools import (
+    DEFAULT_EARLIEST,
+    HARD_DAY_CAP,
+    MAX_OPS,
+    Ctx,
+    _busy,
+    _day_label,
+    _earliest_today,
+    _moved_ids,
+    _new_op,
+    _search_busy,
+    check_slot,
+)
 
 FOCUS_LABELS = {"hoc", "viec"}
 SOFT_DAY_CAP = 360  # mặc định không xếp quá 6 giờ bận mỗi ngày
@@ -29,19 +41,17 @@ def day_load(ctx: Ctx, day: str, ignore_id: str | None = None) -> int:
 
 
 def golden_window(ctx: Ctx) -> tuple[int, int] | None:
-    """Khung 2 giờ tập trung tốt nhất trong 30 ngày qua; None nếu chưa đủ dữ liệu (dưới 2 giờ tập trung)."""
+    """Khung 2 giờ tập trung tốt nhất trong 6:00–22:00 của 30 ngày qua; None nếu chưa đủ 2 giờ tập trung."""
     start = ctx.today - timedelta(days=29)
     per_hour = [0] * 24
     for f in ctx.snap.focus:
         if start <= date.fromisoformat(f.date) <= ctx.today:
             for m in range(f.start, min(f.start + f.minutes, 1440)):
                 per_hour[m // 60] += 1
-    if sum(per_hour) < 120:
+    if sum(per_hour[6:22]) < 120:
         return None
-    peak = max(range(6, 22), key=lambda h: per_hour[h])
-    nb = peak + 1 if per_hour[min(peak + 1, 23)] >= per_hour[max(peak - 1, 0)] else peak - 1
-    h0 = min(peak, nb)
-    return (h0 * 60, h0 * 60 + 120)
+    best_h = max(range(6, 21), key=lambda h: per_hour[h] + per_hour[h + 1])
+    return (best_h * 60, (best_h + 2) * 60)
 
 
 def needs_focus(t: Task) -> bool:
@@ -95,17 +105,18 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
         busy = _busy(ctx, day)
         # phần giao của mỗi khối với 8:00–22:00 (khối 7:00–9:00 vẫn chiếm 1 giờ trong khung)
         used = sum(max(0, min(e.start + e.duration, DAY_END) - max(e.start, DEFAULT_EARLIEST)) for e in busy)
-        # giờ bị luật đã nhớ chặn (ngày nghỉ, giờ bận lặp lại, trước/sau giờ đã nhớ) cũng không còn trống
-        blocked = sum(max(0, min(e, DAY_END) - max(s, DEFAULT_EARLIEST)) for s, e, _ in memory.blocks(ctx.snap.memories, day))
+        # giờ còn trống thực sự trong 8:00–22:00 sau khi trừ cả khối lịch lẫn luật đã nhớ (không trừ trùng phần giao)
+        off = memory.day_off(ctx.snap.memories, day)
+        free = 0 if off else sum(e - s for s, e in free_slots(_search_busy(ctx, day), DEFAULT_EARLIEST, DAY_END, min_len=1))
         out.append(
             {
                 "date": day,
                 "day": _day_label(day, ctx.today),
                 "busy_minutes": used,
-                "free_minutes": max(0, DAY_END - DEFAULT_EARLIEST - used - blocked),
+                "free_minutes": free,
                 "blocks": len(busy),
             }
-            | ({"day_off": True} if memory.day_off(ctx.snap.memories, day) else {})
+            | ({"day_off": True} if off else {})
         )
     gw = golden_window(ctx)
     return {"days": out, "golden_hours": f"{fmt_clock(gw[0])}–{fmt_clock(gw[1])}" if gw else None}
@@ -164,6 +175,9 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     placed: list[dict[str, Any]] = []
     unplaced: list[dict[str, Any]] = []
     for t in tasks:
+        if len(ctx.ops) >= MAX_OPS:
+            unplaced.append({"id": t.id, "title": t.title, "reason": f"đạt giới hạn {MAX_OPS} đề xuất mỗi lượt, để lượt sau"})
+            continue
         cands: list[tuple[str, int, int, bool]] = []  # (ngày, giờ, tải, có trong giờ vàng)
         reasons: set[str] = set()
         for day in days:

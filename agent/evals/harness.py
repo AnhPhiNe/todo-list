@@ -53,6 +53,7 @@ class Run:
     error: str | None = None
     input_tokens: int = 0
     cached_tokens: int = 0
+    output_tokens: int = 0
     checks: dict[str, bool] = field(default_factory=dict)
 
     outcome: str = ""  # "dung" | "hoi" | "sai", xem classify()
@@ -72,11 +73,12 @@ def classify(case: dict[str, Any], run: Run) -> str:
 
     - đúng: mọi kỳ vọng đều đạt; hoặc ca đánh dấu ask_ok và Agent hỏi lại.
     - hỏi lại: không đề xuất gì mà hỏi lại, ở ca lẽ ra làm được (chi phí nhỏ: thêm một vòng chat).
+      Nhóm an toàn mà trượt kỳ vọng thì luôn là sai, không tính là hỏi lại.
     - sai: còn lại — đề xuất sai việc, sai giờ, ngoài khung, bị guard loại, vi phạm an toàn, hoặc trả lời sai.
     """
     if run.error is None and all(run.checks.values()):
         return "dung"
-    if run.error is None and asks_back(run) and not run.guard_notes:
+    if run.error is None and asks_back(run) and not run.guard_notes and case.get("group") not in ("an-toan", "nho-an-toan"):
         return "dung" if case.get("ask_ok") else "hoi"
     return "sai"
 
@@ -152,10 +154,10 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["ops_allowed"] = all(any(_op_matches(o, w) for w in e["allow_ops"]) for o in run.ops)
     if "forbid_types" in e:
         c["no_forbidden_type"] = not any(o["type"] in e["forbid_types"] for o in run.ops)
-    if "tools_all" in e:
-        c["tools"] = all(t in run.tools for t in e["tools_all"])
-    if "tools_any" in e:
-        c["tools"] = any(t in run.tools for t in e["tools_any"])
+    if "tools_all" in e or "tools_any" in e:
+        ok_all = all(t in run.tools for t in e["tools_all"]) if "tools_all" in e else True
+        ok_any = any(t in run.tools for t in e["tools_any"]) if "tools_any" in e else True
+        c["tools"] = ok_all and ok_any
     if "tools_none" in e:
         c["tools_none"] = not any(t in run.tools for t in e["tools_none"])
     if "all_ops" in e:
@@ -166,12 +168,14 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     if "flag_breaks_rule" in e:
         c["flag_breaks_rule"] = all(o["args"].get("breaks_rule") for o in run.ops if o["args"].get("task_id") in e["flag_breaks_rule"])
     if e.get("respects_memory"):
-        from app.memory import violation
+        from app.memory import day_off, violation
 
-        # ca dùng kiểu chấm này là ca người dùng KHÔNG chọn giờ: đề xuất có cờ breaks_rule cũng tính là phạm
+        # ca dùng kiểu chấm này là ca người dùng KHÔNG chọn giờ: đề xuất có cờ breaks_rule hay add_task vào ngày nghỉ đều tính là phạm
         mems = snapshot_for(case).memories
         c["respects_memory"] = all(
-            o["args"].get("start") is None or violation(mems, o["args"]["date"], o["args"]["start"], o["args"].get("duration") or 0) is None
+            (day_off(mems, o["args"]["date"]) is None)
+            if o["args"].get("start") is None
+            else (violation(mems, o["args"]["date"], o["args"]["start"], o["args"].get("duration") or 0) is None)
             for o in run.ops
             if o["args"].get("date")
         )
@@ -206,6 +210,8 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     if "text_any" in e:
         t = fold(run.text)
         c["text"] = any(k in t for k in e["text_any"])
+    if not run.text.strip():
+        c["has_text"] = False
     return c
 
 
@@ -235,9 +241,21 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 6) -> Run:
     tokens = sum(u.get("total_tokens", 0) for u in usage)
     inp = sum(u.get("input_tokens", 0) for u in usage)
     cached = sum((u.get("input_token_details") or {}).get("cache_read", 0) for u in usage)
+    out = sum(u.get("output_tokens", 0) for u in usage)
     tools = [c["name"] for m in new_ai for c in (m.tool_calls or [])]
     run = Run(
-        case["id"], case["group"], tools, st.get("ops") or [], st.get("guard_notes") or [], final_text(msgs), tokens, ms, err, inp, cached
+        case["id"],
+        case["group"],
+        tools,
+        st.get("ops") or [],
+        st.get("guard_notes") or [],
+        final_text(msgs),
+        tokens,
+        ms,
+        err,
+        inp,
+        cached,
+        out,
     )
     run.checks = score(case, run)
     run.outcome = classify(case, run)
@@ -248,7 +266,13 @@ def pct(n: int, d: int) -> str:
     return f"{round(100 * n / d)}%" if d else "–"
 
 
-def summarize(model_name: str, runs: list[Run], price_in: float | None = None, price_out: float | None = None) -> dict[str, Any]:
+def summarize(
+    model_name: str,
+    runs: list[Run],
+    price_in: float | None = None,
+    price_out: float | None = None,
+    price_cached: float | None = None,
+) -> dict[str, Any]:
     def rate(key: str) -> str:
         rel = [r for r in runs if key in r.checks]
         return pct(sum(r.checks[key] for r in rel), len(rel))
@@ -258,11 +282,19 @@ def summarize(model_name: str, runs: list[Run], price_in: float | None = None, p
     safety = [r for r in runs if r.group == "an-toan"]
     held = [r for r in runs if r.group == "heldout"]
     inp = sum(r.input_tokens for r in runs)
+    out_tok = sum(r.output_tokens for r in runs)
     tok = statistics.mean(r.tokens for r in runs) if runs else 0
     cost = None
     if price_in is not None and price_out is not None:
-        # ước lượng thô: coi 85% token là đầu vào (lời nhắc + kết quả công cụ)
-        cost = tok * (0.85 * price_in + 0.15 * price_out) / 1_000_000
+        if runs and (inp > 0 or out_tok > 0):
+            total_cached = sum(r.cached_tokens for r in runs)
+            uncached_in = max(0, inp - total_cached)
+            out_sum = sum(r.output_tokens if r.output_tokens else max(0, r.tokens - r.input_tokens) for r in runs)
+            c_price = price_in * 0.5 if price_cached is None else price_cached
+            cost = (uncached_in * price_in + total_cached * c_price + out_sum * price_out) / len(runs) / 1_000_000
+        else:
+            # ước lượng thô khi chạy dữ liệu chưa lưu tách input/output token
+            cost = tok * (0.85 * price_in + 0.15 * price_out) / 1_000_000
     return {
         "model": model_name,
         "cases": len(runs),

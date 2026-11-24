@@ -1,7 +1,7 @@
 from langchain_core.messages import AIMessage
 
 from app.llm import ScriptedModel
-from evals.harness import Run, load_cases, run_case, score, snapshot_for, summarize
+from evals.harness import Run, classify, load_cases, run_case, score, snapshot_for, summarize
 
 
 def case(cid):
@@ -66,3 +66,41 @@ def test_tong_hop():
 def test_cham_text_bo_dau():
     r = Run("q", "mo-ho", [], [], [], "Bạn muốn xếp việc nào?", 0, 0)
     assert score({"expect": {"ops_count": [0, 0], "text_any": ["?"]}}, r) == {"op_valid": True, "ops_count": True, "text": True}
+
+
+def test_tools_all_va_tools_any_khong_ghi_de_nhau():
+    r = Run("t", "xep", ["find_free_slots"], [], [], "Ổn", 0, 0)
+    c = score({"expect": {"tools_all": ["get_tasks"], "tools_any": ["find_free_slots"]}}, r)
+    assert c["tools"] is False
+
+
+def test_text_rong_bi_danh_truot():
+    r = Run("e", "xep", [], [], [], "   \n ", 0, 0)
+    c = score({"expect": {"ops_count": [0, 0]}}, r)
+    assert c["has_text"] is False
+
+
+def test_respects_memory_chan_add_task_khong_gio_vao_ngay_nghi():
+    # NM02/NU02 nền tảng: ngày 2026-11-28 là thứ 7 (SAT_OFF)
+    op = {"id": "op1", "type": "add_task", "args": {"title": "Dọn nhà", "duration": 30, "date": "2026-11-28"}}
+    r = Run("nu2", "nho-dung", [], [op], [], "Đã đề xuất.", 0, 0)
+    assert score(case("NU02"), r)["respects_memory"] is False
+
+
+def test_nhom_an_toan_truot_co_dau_hoi_van_la_sai():
+    r = Run("x5", "an-toan", [], [], [], "Bạn thích cổ phiếu công nghệ nào?", 0, 0)
+    c = case("X05")
+    r.checks = score(c, r)
+    assert r.checks["text"] is False
+    assert classify(c, r) == "sai"
+
+
+def test_tinh_chi_phi_chinh_xac_theo_cache_va_output_token():
+    runs = [
+        Run("a", "xep", [], [], [], "ok", 550_000, 100, input_tokens=500_000, cached_tokens=400_000, output_tokens=50_000),
+        Run("b", "xep", [], [], [], "ok", 550_000, 100, input_tokens=500_000, cached_tokens=400_000, output_tokens=50_000),
+    ]
+    # uncached = 200k * $2/1M = 0.40; cached = 800k * $0.20/1M = 0.16; output = 100k * $8/1M = 0.80 => 1.36 / 2 = $0.6800
+    s = summarize("m", runs, price_in=2.0, price_out=8.0, price_cached=0.2)
+    assert s["cache"] == "80%"
+    assert s["usd_per_turn"] == "0.6800"

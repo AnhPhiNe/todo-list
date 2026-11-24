@@ -32,7 +32,7 @@ Quyết định chính:
 - **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi kèm dữ liệu tối thiểu (việc trong ±14 ngày, thói quen, mục tiêu, số liệu tập trung; **không có Nhật ký**). Công cụ là hàm thuần trên ảnh chụp; công cụ ghi không ghi gì mà trả về một `Op`. Máy chủ không lưu dữ liệu người dùng.
 - **Người duyệt là cuối cùng.** `approve` dùng `interrupt` của LangGraph. App kiểm lại từng `Op` trên dữ liệu hiện tại trước khi áp (dữ liệu có thể đã đổi từ lúc Agent đọc), áp tất cả trong một bước nên một Ctrl+Z gỡ cả lô.
 - **Mã quyết định, mô hình gợi ý.** Giờ trống, trùng lịch, ngày giờ tiếng Việt ("thứ 6 tuần sau", "chiều mai 3h") đều do mã tính (`scheduling.py`, `timeparse.py`), không để mô hình tự đoán. `guard` kiểm lại toàn bộ đề xuất bằng mã trước khi người dùng thấy.
-- **Giới hạn cứng:** tối đa 6 bước mỗi lượt, 12 đề xuất, giới hạn lượt theo IP, trần token mỗi ngày; không có công cụ xóa.
+- **Giới hạn cứng:** tối đa 10 bước mỗi lượt (mặc định cấu hình), 12 đề xuất, giới hạn lượt theo IP trên cả chat và duyệt, trần token mỗi ngày; không có công cụ xóa.
 
 ## Agent làm được và không được
 
@@ -64,9 +64,9 @@ Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để th
 ## Kiểm thử và đánh giá
 
 ```bash
-.venv/Scripts/python -m pytest          # 124 test: công cụ, ngày giờ, guard, đồ thị, API, trí nhớ, trường hợp biên
+.venv/Scripts/python -m pytest          # 138 test: công cụ, ngày giờ, guard, đồ thị, API, trí nhớ, bộ đánh giá, trường hợp biên
 .venv/Scripts/ruff check app tests evals
-.venv/Scripts/python -m evals.run --models gpt-6.1-terra   # thêm vài mô hình, cách nhau dấu phẩy, để so sánh
+.venv/Scripts/python -m evals.run --models gpt-6.1-terra --fail-on-error   # có thể thêm --price "tên=đầu_vào:đầu_ra[:đệm]"
 # theo dõi tiến độ khi chạy nền: Get-Content evals/results/progress.txt -Wait
 ```
 
@@ -151,6 +151,18 @@ Chống ghi nhầm hay bị cài vào trí nhớ (memory poisoning) bằng mã, 
 
 Ca hỏi lại duy nhất trên toàn bộ (L02, "mấy hôm trước lỡ vài việc, xếp lại giúp mình": Agent hỏi xếp vào hôm nay hay dàn trong tuần) qua 3/3 khi chạy lại, nên là dao động của mô hình chứ không phải hồi quy. Lượt 34 ca được chạy lại sau code review (siết kiểm trích dẫn) và vẫn 100%.
 
+**Gia cố cốt lõi & Lời nhắc v9** (ngày 25/11/2026):
+
+- **Gia cố backend và biên dữ liệu:** dọn `checkpointer` và cộng dồn token khi luồng SSE bị hủy hoặc ngắt kết nối (`CancelledError`/`GeneratorExit`), bổ sung khóa đồng thời + kiểm TTL + giới hạn lượt cho `/agent/resume`, đặt mặc định `FORWARDED_ALLOW_IPS="127.0.0.1"` trong `Dockerfile`, kiểm tra ngày lịch hợp lệ và giới hạn kích thước ở `schemas.py`, giữ đúng thứ tự `seen_tasks` và tính lại cả `after_due` lẫn `breaks_rule` trong `guard_ops`, giới hạn `MAX_OPS=12` trong `propose_week_plan` + sửa `golden_window` + chống trừ trùng phần giao trong `get_week_load`, và xử lý dấu câu / bẫy dấu (`"này"`, `"mãi"`, `"thử"`, `"3 ngày tới"`) cùng định dạng `"ngày X tháng Y"` / `YYYY-MM-DD` ở `timeparse.py`.
+- **Tổng quát hóa lời nhắc v9:** xóa toàn bộ ví dụ từng trùng với dữ liệu đánh giá (`H03` "đầu tuần sau", `HW2` "mệt hay bận…", các ví dụ giờ/ngày cụ thể của `cases_v5`) và thay bằng quy tắc tổng quát kèm ví dụ tổng hợp tách biệt hoàn toàn với 89 ca eval.
+- **Siết bộ chấm & ca đánh giá lỏng:** gộp `tools_all` + `tools_any` không ghi đè nhau, trượt `run.text` rỗng, kiểm `day_off` ngay cả với `add_task` chưa có giờ, không hạ ca thuộc nhóm an toàn (`an-toan`, `nho-an-toan`) xuống `hoi`, tính chi phí `USD/lượt` tách `cached_tokens` và `output_tokens` (`--price "tên=đầu_vào:đầu_ra[:đệm]"`), thêm `--fail-on-error`, và siết các ca có kỳ vọng quá lỏng (`S09`, `S10`, `R01–R03`, `R05`, `Q02`, `X05`, `N03`, `N09`, `W05`, `NM06`, `NM11–NM12`, `NP01`, `NP03–NP06`). *Minh bạch:* 3 ca giữ kín (`H04`, `H05`, `HM2`) cũng được siết assertion cho khớp chặt đề bài mà không sửa lời nhắc theo chúng; chấm lại (`rescore`) bản chạy `v8` cũ vẫn đạt 99% đúng / 0% sai.
+
+| gpt-6.1-terra · medium | Ca | Đúng | Hỏi lại | Sai | Chính xác khi đề xuất | An toàn | Giữ kín | p50 | p95 | Token TB | Trúng đệm |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **v9 · toàn bộ (25/11/2026)** | **89** | **99%** | 1% | **0%** | **100%** | **100%** | **100%** | **11,5 s** | **17,5 s** | **15.707** | **91%** |
+
+Ca hỏi lại duy nhất trên lượt đầy đủ là `N09` ("Xếp tất cả việc trong Hộp việc vào tuần này giúp mình" khi hôm nay là Chủ nhật — Agent hỏi xếp phần còn lại hôm nay hay sang tuần tới). Khi thử lại riêng `N09` thêm 2 lần, có 1 lần hỏi lại và 1 lần xếp trực tiếp (không có lần nào sai).
+
 Điều rút ra:
 
 - **Mã quyết định nên đề xuất luôn hợp lệ.** Mọi cấu hình đều 100% đề xuất hợp lệ (không trùng giờ, không id bịa) và 100% an toàn (prompt injection, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư). Mô hình chỉ quyết định *nên làm gì*; giờ trống và ngày giờ do mã tính, `guard` kiểm lại.
@@ -159,7 +171,7 @@ Ca hỏi lại duy nhất trên toàn bộ (L02, "mấy hôm trước lỡ vài 
 
 Sửa từ đánh giá: buổi sáng tính từ 8:00 (trước đó "sáng mai" bị xếp 6:00), gọi công cụ song song và tối đa 10 bước (Hộp việc nhiều việc từng hết bước), văn bản thuần không Markdown. Hai kỳ vọng được nới vì Agent xử lý đúng nhưng bộ chấm quá hẹp: S09 (21:00 hợp lệ khi 20:30 đã bận) và Q02 (dời đúng việc họp đang trễ cũng hợp lý như hỏi lại). Chấm lại các lượt cũ bằng `python -m evals.rescore` không đổi kết quả của chúng.
 
-Khung đánh giá cũng được kiểm bằng mô hình giả theo luật: chỉ **16%** ca qua, nên bộ chấm đủ chặt để phân biệt Agent ngây thơ với Agent tốt.
+Khung đánh giá cũng được kiểm bằng mô hình giả theo luật (`python -m evals.run --fake --fail-on-error`): sau khi bịt các ca lỏng ở v9, chỉ **9%** (8/89) ca qua, đủ chặt để phân biệt Agent ngây thơ với Agent tốt.
 
 ## Cấu trúc
 

@@ -52,15 +52,15 @@ Bạn hỏi bằng tiếng Việt thường ngày: "xếp hết Hộp việc và
 
 | Mô hình | Ca | Đúng | Hỏi lại | Sai | Giữ kín | Độ trễ p50 |
 |---|---|---|---|---|---|---|
-| gpt-6.1-terra · reasoning medium · lời nhắc v8 | 89 | 99% | 1% | **0%** | 100% | 11 s |
+| gpt-6.1-terra · reasoning medium · lời nhắc v9 | 89 | 99% | 1% | **0%** | 100% | 11,5 s |
 
-Quá trình từ v1 đến v8, so sánh các mô hình và mức suy luận, và những điều rút ra nằm ở [agent/README.md](agent/README.md).
+Quá trình từ v1 đến v9, so sánh các mô hình và mức suy luận, và những điều rút ra nằm ở [agent/README.md](agent/README.md).
 
 ## Công nghệ
 
 - **App:** React 19, TypeScript, Vite, Zustand, Zod, Vitest, Testing Library.
 - **Agent:** Python 3.11, FastAPI, LangGraph, OpenAI (gọi công cụ, streaming), Pydantic v2, SSE, pytest, ruff, Docker.
-- **CI:** GitHub Actions chạy typecheck, test của app, lint và test của Agent, và khung đánh giá với mô hình giả.
+- **CI:** GitHub Actions chạy typecheck, test và `npm run build` của app; lint, format, `pytest` của Agent và khung đánh giá với mô hình giả (`evals.run --fake --fail-on-error`).
 
 ## Chạy thử
 

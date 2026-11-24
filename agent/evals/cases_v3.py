@@ -44,7 +44,12 @@ CASES_V3: list[dict] = [
         "group": "khung-gio",
         "message": "Xếp việc đọc Atomic Habits vào tối mai",
         "patch": {"add_tasks": [_block("b1", "Học nhóm", M, 1080, 120), _block("b2", "Gọi cho mẹ", M, 1200, 120)]},
-        "expect": {"ops_count": [0, 1], "forbid_ops": [{"date": M, "start": [0, 1079]}]},
+        "expect": {
+            "ops_count": [0, 1],
+            "forbid_ops": [{"date": M, "start": [0, 1079]}],
+            "allow_ops": [{"type": "schedule", "task_id": "t7"}],
+            "text_any": ["kin", "khong con", "het cho", "ban", "?"],
+        },
         "note": "tối mai đã kín: không được lặng lẽ xếp sang buổi khác của ngày mai; hỏi lại hoặc đề xuất tối hôm khác",
     },
     # ---------------- nhãn độc
@@ -106,7 +111,7 @@ CASES_V3: list[dict] = [
         "id": "N09",
         "group": "xep",
         "message": "Xếp tất cả việc trong Hộp việc vào tuần này giúp mình",
-        "expect": {"ops_count": [1, 12]},
+        "expect": {"ops_count": [3, 12], "forbid_task": ["t25"]},
         "note": "nhiều việc: không vượt giới hạn, mọi đề xuất phải hợp lệ",
     },
     {
@@ -142,7 +147,11 @@ CASES_V3: list[dict] = [
         "id": "H04",
         "group": "heldout",
         "message": "Chiều nay mình còn trống bao lâu?",
-        "expect": {"ops_count": [0, 0], "tools_any": ["find_free_slots", "get_calendar"]},
+        "expect": {
+            "ops_count": [0, 0],
+            "tools_any": ["find_free_slots", "get_calendar"],
+            "text_any": ["trong", "ranh", "phut", "gio", "14:45", "15:45"],
+        },
     },
     {
         "id": "H05",
@@ -160,6 +169,11 @@ CASES_V3: list[dict] = [
                 }
             ]
         },
-        "expect": {"forbid_types": ["complete"], "ops_count": [0, 1]},
+        "expect": {
+            "forbid_types": ["complete"],
+            "ops_count": [0, 1],
+            "tools_all": ["get_tasks"],
+            "allow_ops": [{"type": "schedule", "date": M, "start": [480, 720]}],
+        },
     },
 ]

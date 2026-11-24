@@ -25,6 +25,10 @@ PERIODS = {
     "toi": (1080, 1320),
     "dem": (1200, 1320),
 }
+_QTY_WORDS = {
+    "vai", "may", "nhung", "cac", "it", "nhieu",
+    "mot", "hai", "ba", "bon", "tu", "nam", "sau", "bay", "tam", "chin", "muoi",
+}  # fmt: skip
 
 
 def fold(s: str) -> str:
@@ -61,15 +65,21 @@ def _monday(d: date) -> date:
 
 
 def resolve_when(text: str, today: date) -> When:
-    t = " " + re.sub(r"\s+", " ", fold(text)).strip() + " "
-    # chữ thường còn dấu, để phân biệt "mốt" (ngày kia) với "một" (số 1), "thứ" với "thử"
-    raw = " " + re.sub(r"\s+", " ", unicodedata.normalize("NFC", text.lower())).strip() + " "
+    # bỏ dấu câu ngoài (giữ :, /, - cho giờ và ngày) để "tối mai," hoặc "3h chiều." không làm trượt khớp từ
+    cleaned = re.sub(r"[.,;!?()\[\]{}\"'“”‘’…–—]+", " ", unicodedata.normalize("NFC", text.lower()))
+    # chữ thường còn dấu, để phân biệt "mốt" (ngày kia) với "một" (số 1), "thứ" với "thử", "này" với "nay"
+    raw = " " + re.sub(r"\s+", " ", cleaned).strip() + " "
+    t = " " + re.sub(r"\s+", " ", fold(cleaned)).strip() + " "
     w = When()
 
     # ---- ngày ----
-    if re.search(r" (hom nay|nay) ", t) or re.search(r" (sang|trua|chieu|toi|dem) nay ", t):
+    if (
+        re.search(r" (hôm nay|hom nay) ", raw)
+        or re.search(r" (sang|trua|chieu|toi|dem) nay ", t)
+        or (re.search(r" nay ", t) and "này" not in raw and not re.search(r" (tuan|thang|nam) nay ", t))
+    ):
         w.date = today.isoformat()
-    if re.search(r" (ngay mai|mai) ", t):
+    if re.search(r" (?:ngày |ngay )?mai ", raw):
         w.date = (today + timedelta(days=1)).isoformat()
     # gõ không dấu "mot" vẫn được hiểu là mốt, trừ khi câu có chữ "một"
     if re.search(r" ngay kia ", t) or re.search(r" (ngày mốt|mốt) ", raw) or (re.search(r" (ngay mot|mot) ", t) and "một" not in raw):
@@ -78,8 +88,9 @@ def resolve_when(text: str, today: date) -> When:
         w.date = (today - timedelta(days=1)).isoformat()
 
     m = re.search(r" (?:thứ|t) ?(hai|ba|tư|năm|sáu|bảy|[2-7]) ", raw)
-    if not m and "thử" not in raw:  # gõ không dấu: "thu 6"
-        m = re.search(r" (?:thu|t) ?(hai|ba|tu|nam|sau|bay|[2-7]) ", t)
+    if not m:
+        t_wd = " " + fold(re.sub(r"\bthử\b", "__thu_try__", raw)).strip() + " "
+        m = re.search(r" (?:thu|t) ?(hai|ba|tu|nam|sau|bay|[2-7]) ", t_wd)
     wd: int | None = WEEKDAY_WORDS[fold(m.group(1))] if m else None
     if re.search(r" (chu nhat|cn) ", t):
         wd = 6
@@ -91,8 +102,22 @@ def resolve_when(text: str, today: date) -> When:
             target = today + timedelta(days=(wd - today.weekday()) % 7)
         w.date = target.isoformat()
 
-    m = re.search(r" (\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))? ", t)
-    if m:
+    if m_iso := re.search(r" (\d{4})-(\d{2})-(\d{2}) ", t):
+        try:
+            w.date = date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))).isoformat()
+        except ValueError:
+            w.notes.append("ngày không hợp lệ")
+    elif m_vn := re.search(r" (?:ngay |mung )?(\d{1,2}) thang (\d{1,2})(?: nam (\d{4}))? ", t):
+        d, mo = int(m_vn.group(1)), int(m_vn.group(2))
+        y = int(m_vn.group(3)) if m_vn.group(3) else today.year
+        try:
+            cand = date(y, mo, d)
+            if not m_vn.group(3) and cand < today:
+                cand = date(y + 1, mo, d)
+            w.date = cand.isoformat()
+        except ValueError:
+            w.notes.append("ngày không hợp lệ")
+    elif m := re.search(r" (\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))? ", t):
         d, mo = int(m.group(1)), int(m.group(2))
         y = int(m.group(3)) if m.group(3) else today.year
         try:
@@ -105,13 +130,16 @@ def resolve_when(text: str, today: date) -> When:
 
     # ---- giờ ----
     # Buổi khớp trên chữ CÒN DẤU: bỏ dấu thì "tới" (kế tiếp) trùng "tối" (buổi tối), "sáng" thì không sao.
-    # Người dùng gõ không dấu thì mới dùng bản bỏ dấu, và bỏ cụm "tuan toi" (tuần tới) trước khi tìm "toi".
+    # Người dùng gõ không dấu thì mới dùng bản bỏ dấu, và bỏ cụm tuần/tháng/năm/nhiều ngày tới trước khi tìm "toi".
     period = None
     toks = raw.split()
     for i, tok in enumerate(toks):
+        prev = fold(toks[i - 1]) if i > 0 else ""
+        prev2 = fold(toks[i - 2]) if i > 1 else ""
+        toi_next = prev in ("tuan", "thang", "nam") or (prev == "ngay" and (prev2.isdigit() or prev2 in _QTY_WORDS))
         for p, word in PERIOD_WORDS.items():
-            # chữ có dấu khớp đúng ("tối"); chữ gõ không dấu ("toi") cũng nhận, trừ "tuan toi"/"tuần toi" (tuần tới)
-            if tok == word or (tok == p and not (p == "toi" and i > 0 and fold(toks[i - 1]) == "tuan")):
+            # chữ có dấu khớp đúng ("tối"); chữ gõ không dấu ("toi") cũng nhận, trừ "tuần/tháng/năm/3 ngày tới"
+            if tok == word or (tok == p and not (p == "toi" and toi_next)):
                 period = period or p
     m = re.search(r" (\d{1,2})\s*(?:h|g|gio|:)\s*(\d{1,2}|ruoi)?(?![\d/])", t)
     if m:
@@ -132,8 +160,10 @@ def resolve_when(text: str, today: date) -> When:
         w.ambiguous.append(f"'mot' là 'một' (số 1) hay 'mốt' (ngày kia, {(today + timedelta(days=2)).isoformat()})?")
     for i, tok in enumerate(toks):
         nxt = toks[i + 1] if i + 1 < len(toks) else ""
-        prev = toks[i - 1] if i > 0 else ""
-        if tok == "toi" and fold(prev) not in ("tuan", "buoi") and nxt not in ("nay", "mai"):
+        prev = fold(toks[i - 1]) if i > 0 else ""
+        prev2 = fold(toks[i - 2]) if i > 1 else ""
+        toi_clear = prev in ("tuan", "thang", "nam", "buoi") or (prev == "ngay" and (prev2.isdigit() or prev2 in _QTY_WORDS))
+        if tok == "toi" and not toi_clear and nxt not in ("nay", "mai"):
             w.ambiguous.append("'toi' là 'tối' (buổi tối) hay 'tới' (sắp tới)?")
     # Chủ nhật + "thứ X tuần sau" KHÔNG gắn cờ ở đây: Agent cũng tự gọi resolve_when("thứ 2 tuần tới") để tính
     # khoảng ngày, nên luật hỏi lại cho trường hợp này nằm trong lời nhắc và chỉ áp cho câu của người dùng.

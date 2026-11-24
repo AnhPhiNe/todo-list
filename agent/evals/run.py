@@ -4,7 +4,7 @@
     python -m evals.run --fake            # chạy thử khung đánh giá bằng mô hình giả, không tốn tiền
     python -m evals.run --only S01,X01    # chỉ vài ca
 
-Giá (USD mỗi triệu token) truyền qua --price "tên=đầu_vào:đầu_ra" nếu muốn ước chi phí.
+Giá (USD mỗi triệu token) truyền qua --price "tên=đầu_vào:đầu_ra[:đệm]" nếu muốn ước chi phí.
 """
 
 from __future__ import annotations
@@ -63,6 +63,7 @@ async def main() -> None:
     ap.add_argument("--group", default="", help="chỉ chạy các nhóm này, cách nhau dấu phẩy (ví dụ tuan,lo-ke-hoach)")
     ap.add_argument("--price", action="append", default=[])
     ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--fail-on-error", action="store_true")
     args = ap.parse_args()
 
     cases = load_cases()
@@ -72,7 +73,18 @@ async def main() -> None:
     if args.group:
         groups = set(args.group.split(","))
         cases = [c for c in cases if c["group"] in groups]
-    prices = {p.split("=")[0]: tuple(map(float, p.split("=")[1].split(":"))) for p in args.price}
+    prices: dict[str, tuple[float, float, float | None]] = {}
+    for p in args.price:
+        if "=" not in p:
+            ap.error(f"--price không hợp lệ: {p}")
+        model_key, vals = p.split("=", 1)
+        parts = [float(x) for x in vals.split(":")]
+        if len(parts) == 2:
+            prices[model_key] = (parts[0], parts[1], None)
+        elif len(parts) == 3:
+            prices[model_key] = (parts[0], parts[1], parts[2])
+        else:
+            ap.error(f"--price không hợp lệ: {p}")
 
     settings = get_settings()
     names = ["fake"] if args.fake else [m for m in args.models.split(",") if m] or [settings.openai_model]
@@ -93,8 +105,8 @@ async def main() -> None:
             runs.append(r)
             progress.tick(r)
         runs.sort(key=lambda r: order[r.case_id])
-        pin, pout = prices.get(name, (None, None))
-        rows.append(summarize(name, runs, pin, pout))
+        pin, pout, pcached = prices.get(name, (None, None, None))
+        rows.append(summarize(name, runs, pin, pout, pcached))
         all_runs[name] = runs
         print(f"{name}: {rows[-1]['pass']} qua ({len(runs)} ca)")
 
@@ -106,6 +118,10 @@ async def main() -> None:
         json.dumps({n: dump(r) for n, r in all_runs.items()}, ensure_ascii=False, indent=1), encoding="utf-8"
     )
     (RESULTS / "latest.md").write_text(md, encoding="utf-8")
+    if args.fail_on_error:
+        bad = sum(r["errors"] for r in rows)
+        if bad:
+            raise SystemExit(f"Có {bad} ca lỗi khi chạy đánh giá.")
 
 
 if __name__ == "__main__":
