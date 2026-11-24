@@ -452,8 +452,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
         {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
         | ({"after_due": t.due} if late else {})
         | ({"breaks_rule": broke} if broke else {}),
-        f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}"
-        + (" · trái điều đã nhớ" if broke else ""),
+        f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
         "medium" if late or broke else "low",
     )
     return _op_reply(op, t.due if late else None, broke)
@@ -478,7 +477,7 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
         {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
         | ({"after_due": t.due} if late else {})
         | ({"breaks_rule": broke} if broke else {}),
-        f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{late}" + (" · trái điều đã nhớ" if broke else ""),
+        f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{late}",
         "medium",
     )
     return _op_reply(op, t.due if late else None, broke)
@@ -517,7 +516,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         ctx,
         "add_task",
         args,
-        f"Thêm “{title}” ({a.duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else "") + (" · trái điều đã nhớ" if broke else ""),
+        f"Thêm “{title}” ({a.duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else ""),
         "medium" if broke else "low",
     )
     return _op_reply(op, None, broke)
@@ -617,7 +616,9 @@ def propose_remember(ctx: Ctx, a: ProposeRememberArgs) -> dict[str, Any]:
     if err := remember_error(ctx, args, ctx.ops):
         return {"error": err}
     old = _memory(ctx, a.replaces)
-    detail = f" ({memory.describe(Rule.model_validate(rule))})" if rule else ""
+    rule_text = memory.describe(Rule.model_validate(rule)) if rule else ""
+    # câu đã nói đủ luật thì không lặp lại phần diễn giải
+    detail = f" ({rule_text})" if rule_text and _norm(rule_text) not in _norm(text) else ""
     op = _new_op(
         ctx, "remember", args, f"Ghi nhớ: “{text}”{detail}" + (f", thay cho “{old.text}”" if old else ""), "medium" if old else "low"
     )

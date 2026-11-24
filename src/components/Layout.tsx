@@ -38,6 +38,8 @@ export function Layout() {
         e.preventDefault();
         setHelp(true);
       } else if (e.key === 'Escape') {
+        // Esc đóng hộp thoại trên cùng thôi: báo cho khung Trợ lý đừng đóng theo (React có thể đã gỡ hộp thoại trước khi khung nghe)
+        if (document.querySelector('[aria-modal="true"]')) e.preventDefault();
         setPalette(false);
         setSettings(false);
         setHelp(false);

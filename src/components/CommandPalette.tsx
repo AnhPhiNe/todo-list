@@ -21,7 +21,7 @@ interface Item {
   run: () => void;
 }
 
-const ASK_START = /^(xep|doi|sap|len lich|lap ke hoach|chuan bi|giup|nho|tuan nay|tuan toi|tuan sau|hom nay|ngay mai|chieu nay|toi nay|toi mai|nhung viec|viec nao|bao nhieu|minh)(\s|$)/;
+const ASK_START = /^(xep|tu gio|tu nay|doi|sap|len lich|lap ke hoach|chuan bi|giup|nho|tuan nay|tuan toi|tuan sau|hom nay|ngay mai|chieu nay|toi nay|toi mai|nhung viec|viec nao|bao nhieu|minh)(\s|$)/;
 
 
 // "Xếp quần áo vào tủ", "Chuẩn bị quà cho mẹ" là việc vặt, không phải yêu cầu xếp lịch: cần có mốc thời gian
