@@ -33,4 +33,4 @@ jobs:
       - run: ruff format --check app tests evals
       - run: pytest -q
       # Đánh giá thật tốn tiền nên chỉ chạy tay; ở đây chạy thử khung đánh giá bằng mô hình giả
-      - run: python -m evals.run --fake
+      - run: python -m evals.run --fake --fail-on-error
