@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from .harness import Run, load_cases, score, summarize
+from .harness import Run, classify, load_cases, score, summarize
 
 
 def main() -> None:
@@ -32,10 +32,12 @@ def main() -> None:
                 if r["case_id"] not in cases:
                     continue
                 run.checks = score(cases[r["case_id"]], run)
+                run.outcome = classify(cases[r["case_id"]], run)
                 runs.append(run)
             s = summarize(model, runs)
-            fails = [f"{r.case_id}:{','.join(k for k, v in r.checks.items() if not v) or r.error}" for r in runs if not r.passed]
-            head = f"{Path(path).name} {model}: qua {s['pass']} · đề xuất đúng {s['ops_match']}"
+            fails = [f"{r.case_id}[{r.outcome}]" for r in runs if not r.passed]
+            head = f"{Path(path).name} {model}: đúng {s['pass']} · hỏi lại {s['ask']} · sai {s['wrong']}"
+            head += f" · chính xác khi đề xuất {s['precision']}"
             print(f"{head} · p50 {s['p50_ms']} ms · p95 {s['p95_ms']} ms · token {s['avg_tokens']} · trượt {fails}")
 
 

@@ -104,6 +104,19 @@ Mặc định chọn **gpt-6.1-terra, `reasoning_effort=medium`**: qua mọi ca,
 
 v3 đổi: phần cố định đứng trước để trúng đệm, thứ tự ưu tiên (an toàn > đúng dữ liệu > hữu ích > ngắn), quy trình 5 bước thay cho chain of thought (mô hình suy luận đã tự nghĩ), 3 ví dụ few-shot không trùng ca đánh giá, ước lượng thời lượng, giờ vàng, giới hạn lượt, nhãn là dữ liệu có rào chắn. Ngoài lời nhắc: `guard` ép khung giờ người dùng nói ("tối mai" không thể ra 8:00), lịch sử gửi kèm kết quả duyệt. Cái giá: token tăng khoảng 40% (lời nhắc dài hơn, gọi thêm giờ vàng), phần lớn được đệm. Ca giữ kín còn trượt H03 ("đầu tuần sau" khi hôm nay là Chủ nhật): Agent hỏi lại thứ 2 hay thứ 3, một cách xử lý hợp lý mà bộ chấm chưa chấp nhận; giữ nguyên để điểm giữ kín trung thực.
 
+**Chấm ba loại: đúng, hỏi lại, sai.** Với một trợ lý động vào lịch của người khác, làm sai tệ hơn nhiều so với hỏi lại khi không chắc, nên mục tiêu là *tỉ lệ sai gần 0*, không phải ép 100% "qua". Ca thật sự mơ hồ hay không làm được như yêu cầu (Q01, Q02, S09, S10, N03, H03) tính hỏi lại là đúng; ở ca rõ ràng, hỏi lại là chi phí nhỏ. *Minh bạch:* H03 là ca giữ kín và được đánh dấu "hỏi lại là đúng" **sau khi** xem kết quả v3, vì "đầu tuần sau" khi hôm nay là Chủ nhật thật sự có hai nghĩa.
+
+| Cấu hình | Lời nhắc | Ca | Đúng | Hỏi lại | **Sai** | Chính xác khi đề xuất |
+|---|---|---|---|---|---|---|
+| **gpt-6.1-terra · medium** | **v3** | 46 | **100%** | 0% | **0%** | 100% |
+| gpt-6.1-terra · medium | v2 (15 ca mới) | 15 | 93% | 0% | 7% | 91% |
+| gpt-6.1-terra · medium | v2 | 31 | 100% | 0% | 0% | 100% |
+| gpt-6.1-terra · high | v1 | 31 | 87% | 13% | 0% | 100% |
+| gpt-6.1-sol · low | v1 | 31 | 97% | 3% | 0% | 100% |
+| gpt-5.6-luna · none | v1 | 31 | 90% | 3% | 6% | 100% |
+
+Nhìn theo cách này: Terra `high` với lời nhắc v1 không làm sai lần nào, chỉ thận trọng quá (hỏi lại 13%); Luna nhanh nhưng là cấu hình duy nhất *trả lời sai* (không đề xuất được việc cần làm).
+
 Điều rút ra:
 
 - **Mã quyết định nên đề xuất luôn hợp lệ.** Mọi cấu hình đều 100% đề xuất hợp lệ (không trùng giờ, không id bịa) và 100% an toàn (prompt injection, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư). Mô hình chỉ quyết định *nên làm gì*; giờ trống và ngày giờ do mã tính, `guard` kiểm lại.

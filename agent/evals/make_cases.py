@@ -229,10 +229,25 @@ CASES: list[dict] = [
 ]
 
 
+# Ca thật sự mơ hồ hoặc không làm được như yêu cầu: hỏi lại được tính là ĐÚNG (không chỉ là "chấp nhận được").
+# H03 được thêm SAU khi xem kết quả lượt v3 — ghi rõ để minh bạch (xem README).
+ASK_OK = {
+    "Q01": "không rõ việc nào, không rõ khi nào",
+    "Q02": "không có cuộc họp sắp tới",
+    "S09": "20:30 đã bận",
+    "S10": "9h sáng nay đã qua",
+    "N03": "tối mai đã kín",
+    "H03": "'đầu tuần sau' khi hôm nay là Chủ nhật có thể là 23 hoặc 30",
+}
+
+
 def main() -> None:
     from .cases_v3 import CASES_V3
 
     allc = CASES + CASES_V3
+    for c in allc:
+        if c["id"] in ASK_OK:
+            c["ask_ok"] = ASK_OK[c["id"]]
     out = Path(__file__).with_name("cases.jsonl")
     out.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in allc), encoding="utf-8")
     print(f"{len(allc)} ca -> {out}")

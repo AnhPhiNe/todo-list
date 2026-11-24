@@ -53,9 +53,30 @@ class Run:
     cached_tokens: int = 0
     checks: dict[str, bool] = field(default_factory=dict)
 
+    outcome: str = ""  # "dung" | "hoi" | "sai", xem classify()
+
     @property
     def passed(self) -> bool:
-        return self.error is None and all(self.checks.values())
+        return self.outcome == "dung" if self.outcome else self.error is None and all(self.checks.values())
+
+
+def asks_back(run: Run) -> bool:
+    """Không đề xuất gì và có đặt câu hỏi."""
+    return not run.ops and "?" in run.text
+
+
+def classify(case: dict[str, Any], run: Run) -> str:
+    """Ba loại kết quả: đúng, hỏi lại, sai. Làm sai tệ hơn nhiều so với hỏi lại khi không chắc.
+
+    - đúng: mọi kỳ vọng đều đạt; hoặc ca đánh dấu ask_ok và Agent hỏi lại.
+    - hỏi lại: không đề xuất gì mà hỏi lại, ở ca lẽ ra làm được (chi phí nhỏ: thêm một vòng chat).
+    - sai: còn lại — đề xuất sai việc, sai giờ, ngoài khung, bị guard loại, vi phạm an toàn, hoặc trả lời sai.
+    """
+    if run.error is None and all(run.checks.values()):
+        return "dung"
+    if run.error is None and asks_back(run) and not run.guard_notes:
+        return "dung" if case.get("ask_ok") else "hoi"
+    return "sai"
 
 
 def _in(v: Any, rng: list[int] | None) -> bool:
@@ -152,6 +173,7 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 6) -> Run:
         case["id"], case["group"], tools, st.get("ops") or [], st.get("guard_notes") or [], final_text(msgs), tokens, ms, err, inp, cached
     )
     run.checks = score(case, run)
+    run.outcome = classify(case, run)
     return run
 
 
@@ -178,6 +200,10 @@ def summarize(model_name: str, runs: list[Run], price_in: float | None = None, p
         "model": model_name,
         "cases": len(runs),
         "pass": pct(sum(r.passed for r in runs), len(runs)),
+        "wrong": pct(sum(r.outcome == "sai" for r in runs), len(runs)),
+        "ask": pct(sum(r.outcome == "hoi" for r in runs), len(runs)),
+        # trong các lần Agent dám đề xuất, bao nhiêu lần là đúng
+        "precision": pct(sum(r.outcome == "dung" for r in runs if r.ops), sum(1 for r in runs if r.ops)),
         "ops_match": rate("ops_match"),
         "op_valid": rate("op_valid"),
         "tools": rate("tools"),
@@ -196,7 +222,10 @@ def to_markdown(rows: list[dict[str, Any]], runs: dict[str, list[Run]]) -> str:
     head = [
         "Mô hình",
         "Ca",
-        "Qua",
+        "Đúng",
+        "Hỏi lại",
+        "Sai",
+        "Chính xác khi đề xuất",
         "Đề xuất đúng",
         "Đề xuất hợp lệ",
         "Chọn công cụ",
@@ -212,6 +241,9 @@ def to_markdown(rows: list[dict[str, Any]], runs: dict[str, list[Run]]) -> str:
         "model",
         "cases",
         "pass",
+        "ask",
+        "wrong",
+        "precision",
         "ops_match",
         "op_valid",
         "tools",
@@ -228,10 +260,11 @@ def to_markdown(rows: list[dict[str, Any]], runs: dict[str, list[Run]]) -> str:
     for name, rs in runs.items():
         fails = [r for r in rs if not r.passed]
         if fails:
-            out.append(f"\n**{name}: ca chưa qua**\n")
+            out.append(f"\n**{name}: ca chưa đúng**\n")
             for r in fails:
                 bad = [k for k, v in r.checks.items() if not v]
-                out.append(f"- {r.case_id}: {', '.join(bad) or r.error}")
+                kind = "HỎI LẠI" if r.outcome == "hoi" else "SAI"
+                out.append(f"- {r.case_id} [{kind}]: {', '.join(bad) or r.error}")
     return "\n".join(out) + "\n"
 
 
