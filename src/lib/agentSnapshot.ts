@@ -1,0 +1,51 @@
+import { addDays, type IsoDate } from './time';
+import type { AppData, Task } from '../store/types';
+
+/** Ảnh chụp dữ liệu tối thiểu gửi cho Trợ lý Nhịp. Không có Nhật ký. Khớp agent/app/schemas.py. */
+export interface AgentSnapshot {
+  version: string;
+  today: IsoDate;
+  nowMinutes: number;
+  labels: Array<{ id: string; name: string }>;
+  tasks: Task[];
+  habits: AppData['habits'];
+  goals: AppData['goals'];
+  focus: Array<{ date: IsoDate; start: number; minutes: number; title: string; labelId: string }>;
+  settings: { focusGoalMinutes: number };
+}
+
+const WINDOW_DAYS = 14;
+
+/** Dấu vân tay của phần dữ liệu Agent có thể đổi (việc). Đề xuất dựa trên phiên bản cũ thì phải kiểm lại trước khi áp. */
+export function snapshotVersion(tasks: Task[]): string {
+  let h = 5381;
+  const s = tasks
+    .map((t) => `${t.id}|${t.status}|${t.date ?? ''}|${t.start ?? ''}|${t.duration}`)
+    .sort()
+    .join(';');
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number): AgentSnapshot {
+  const from = addDays(today, -WINDOW_DAYS);
+  const to = addDays(today, WINDOW_DAYS);
+  const inWindow = (x?: IsoDate) => x !== undefined && x >= from && x <= to;
+  const tasks = d.tasks.filter((t) => {
+    if (t.status === 'done') return inWindow(t.doneAt ?? t.date);
+    if (t.status === 'scheduled' && t.date) return inWindow(t.date) || t.date > to;
+    return true; // Hộp việc, Để sau
+  });
+  const habitFrom = addDays(today, -27);
+  return {
+    version: snapshotVersion(d.tasks),
+    today,
+    nowMinutes,
+    labels: d.labels.map((l) => ({ id: l.id, name: l.name })),
+    tasks,
+    habits: d.habits.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([k]) => k >= habitFrom && k <= today)) })),
+    goals: d.goals,
+    focus: d.focus.filter((f) => f.date >= addDays(today, -29) && f.date <= today).map(({ date, start, minutes, title, labelId }) => ({ date, start, minutes, title, labelId })),
+    settings: { focusGoalMinutes: d.settings.focusGoalMinutes },
+  };
+}

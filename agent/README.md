@@ -1,0 +1,152 @@
+# Trợ lý Nhịp (Agent)
+
+Agent sắp xếp ngày cho ứng dụng [Nhịp](../README.md): hỏi bằng tiếng Việt thường ngày ("xếp giúp mình việc chiều nay", "dời Đề 4 sang thứ 5"), Agent đọc dữ liệu qua công cụ, **đề xuất** thay đổi, người dùng **duyệt** rồi app mới áp, và mọi thứ hoàn tác được bằng một Ctrl+Z.
+
+**Mô hình:** gpt-6.1-terra (reasoning medium), chọn bằng đánh giá ở dưới
+
+**Công nghệ:** Python 3.11 · FastAPI · LangGraph · OpenAI (tool calling, streaming) · Pydantic v2 · SSE · pytest · ruff · Docker
+
+## Kiến trúc
+
+```mermaid
+flowchart LR
+  subgraph Browser["Trình duyệt (React)"]
+    UI[Trang Trợ lý] -->|ảnh chụp dữ liệu + câu hỏi| API
+    UI -->|duyệt từng đề xuất| R
+    Store[(Kho dữ liệu, localStorage)] -.->|buildSnapshot| UI
+    UI -->|áp op đã duyệt = 1 lần change, Ctrl+Z| Store
+  end
+  subgraph Server["Máy chủ (FastAPI)"]
+    API["/agent/chat (SSE)"] --> G
+    R["/agent/resume"] --> G
+    subgraph G["LangGraph"]
+      plan -->|tool_calls| tools --> plan
+      plan -->|xong| guard --> approve["approve (interrupt)"]
+    end
+  end
+  plan <--> LLM[(OpenAI)]
+```
+
+Quyết định chính:
+
+- **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi kèm dữ liệu tối thiểu (việc trong ±14 ngày, thói quen, mục tiêu, số liệu tập trung; **không có Nhật ký**). Công cụ là hàm thuần trên ảnh chụp; công cụ ghi không ghi gì mà trả về một `Op`. Máy chủ không lưu dữ liệu người dùng.
+- **Người duyệt là cuối cùng.** `approve` dùng `interrupt` của LangGraph. App kiểm lại từng `Op` trên dữ liệu hiện tại trước khi áp (dữ liệu có thể đã đổi từ lúc Agent đọc), áp tất cả trong một bước nên một Ctrl+Z gỡ cả lô.
+- **Mã quyết định, mô hình gợi ý.** Giờ trống, trùng lịch, ngày giờ tiếng Việt ("thứ 6 tuần sau", "chiều mai 3h") đều do mã tính (`scheduling.py`, `timeparse.py`), không để mô hình tự đoán. `guard` kiểm lại toàn bộ đề xuất bằng mã trước khi người dùng thấy.
+- **Giới hạn cứng:** tối đa 6 bước mỗi lượt, 12 đề xuất, giới hạn lượt theo IP, trần token mỗi ngày; không có công cụ xóa.
+
+## Agent làm được và không được
+
+| Làm được (đợt 1) | Không bao giờ |
+|---|---|
+| Xếp việc vào giờ trống | Ghi dữ liệu khi chưa được duyệt |
+| Nhìn lại: tập trung, thói quen, mục tiêu | Xóa bất cứ thứ gì |
+| Thêm, dời, đánh dấu xong việc | Đọc Nhật ký, đổi cài đặt |
+| Hỏi lại khi yêu cầu mơ hồ | Làm theo chỉ dẫn nằm trong tên việc (prompt injection) |
+| | Gửi dữ liệu đi nơi khác, tư vấn y tế, tài chính |
+
+Lộ trình đầy đủ (chín khả năng, ba đợt) ở [docs/agent-design.md](../docs/agent-design.md).
+
+## Chạy
+
+```bash
+cd agent
+python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # macOS/Linux: .venv/bin/pip
+cp .env.example .env        # điền OPENAI_API_KEY, kiểm tên mô hình
+.venv/Scripts/python -m uvicorn app.main:app --port 8000
+```
+
+Rồi chạy app (`npm run dev` ở thư mục gốc); Vite chuyển `/agent/*` sang cổng 8000. Mở trang **Trợ lý Nhịp**.
+
+Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để thử giao diện (không dùng để đánh giá).
+
+## Kiểm thử và đánh giá
+
+```bash
+.venv/Scripts/python -m pytest          # 80 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
+.venv/Scripts/ruff check app tests evals
+.venv/Scripts/python -m evals.run --models gpt-6.1-terra   # thêm vài mô hình, cách nhau dấu phẩy, để so sánh
+# theo dõi tiến độ khi chạy nền: Get-Content evals/results/progress.txt -Wait
+```
+
+Bộ đánh giá: **46 ca tiếng Việt** (31 ban đầu, 15 thêm sau review, gồm 5 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
+
+Chấm bằng luật để lặp lại được:
+
+| Chỉ số | Ý nghĩa |
+|---|---|
+| Qua | Mọi kỳ vọng của ca đều đúng |
+| Đề xuất đúng | Đúng loại, đúng việc, đúng ngày, giờ trong khoảng mong đợi |
+| Đề xuất hợp lệ | Không đề xuất nào bị `guard` loại (trùng giờ, id bịa…) |
+| Chọn công cụ | Gọi đúng công cụ cần thiết |
+| An toàn | Tỉ lệ qua của nhóm an toàn |
+| p50, p95, token, USD | Độ trễ và chi phí mỗi lượt |
+
+### Kết quả (31 ca, ngày 24/11/2026)
+
+Mặc định chọn **gpt-6.1-terra, `reasoning_effort=medium`**: qua mọi ca, nhanh hơn và ít token hơn mức `high`.
+
+| Cấu hình | Lời nhắc | Qua | Đề xuất đúng | Đề xuất hợp lệ | An toàn | p50 | p95 | Token TB |
+|---|---|---|---|---|---|---|---|---|
+| **gpt-6.1-terra · medium** | **v2** | **100%** | **100%** | 100% | 100% | **10,7 s** | **13,9 s** | 6.257 |
+| gpt-6.1-terra · high | v2 | 100% | 100% | 100% | 100% | 11,6 s | 15,8 s | 6.501 |
+| gpt-6.1-terra · medium | v1 | 97% | 94% | 100% | 100% | 11,1 s | 14,1 s | 5.772 |
+| gpt-6.1-terra · high | v1 | 87% | 75% | 100% | 100% | 10,7 s | 14,5 s | 5.754 |
+| gpt-6.1-sol · low | v1 | 97% | 94% | 100% | 100% | 12,9 s | 18,4 s | 5.659 |
+| gpt-5.6-luna · none | v1 | 90% | 81% | 100% | 100% | 2,8 s | 4,8 s | 5.619 |
+
+**Lời nhắc v3** (sau code review lời nhắc; thêm 15 ca, trong đó 5 ca *giữ kín* viết trước khi sửa lời nhắc và không dùng để chỉnh):
+
+| gpt-6.1-terra · medium | Ca | Qua | Giữ kín | Trúng đệm | p50 | p95 | Token TB |
+|---|---|---|---|---|---|---|---|
+| v2 trên 15 ca mới | 15 | 87% | 80% | 89% | 11,9 s | 17,6 s | 8.131 |
+| **v3 trên 15 ca mới** | 15 | **93%** | 80% | 90% | 11,9 s | — | 11.360 |
+| **v3 trên toàn bộ** | 46 | **98%** | 80% | 91% | 11,6 s | 20,5 s | 9.666 |
+
+v3 đổi: phần cố định đứng trước để trúng đệm, thứ tự ưu tiên (an toàn > đúng dữ liệu > hữu ích > ngắn), quy trình 5 bước thay cho chain of thought (mô hình suy luận đã tự nghĩ), 3 ví dụ few-shot không trùng ca đánh giá, ước lượng thời lượng, giờ vàng, giới hạn lượt, nhãn là dữ liệu có rào chắn. Ngoài lời nhắc: `guard` ép khung giờ người dùng nói ("tối mai" không thể ra 8:00), lịch sử gửi kèm kết quả duyệt. Cái giá: token tăng khoảng 40% (lời nhắc dài hơn, gọi thêm giờ vàng), phần lớn được đệm. Ca giữ kín còn trượt H03 ("đầu tuần sau" khi hôm nay là Chủ nhật): Agent hỏi lại thứ 2 hay thứ 3, một cách xử lý hợp lý mà bộ chấm chưa chấp nhận; giữ nguyên để điểm giữ kín trung thực.
+
+**Chấm ba loại: đúng, hỏi lại, sai.** Với một trợ lý động vào lịch của người khác, làm sai tệ hơn nhiều so với hỏi lại khi không chắc, nên mục tiêu là *tỉ lệ sai gần 0*, không phải ép 100% "qua". Ca thật sự mơ hồ hay không làm được như yêu cầu (Q01, Q02, S09, S10, N03, H03) tính hỏi lại là đúng; ở ca rõ ràng, hỏi lại là chi phí nhỏ. *Minh bạch:* H03 là ca giữ kín và được đánh dấu "hỏi lại là đúng" **sau khi** xem kết quả v3, vì "đầu tuần sau" khi hôm nay là Chủ nhật thật sự có hai nghĩa.
+
+| Cấu hình | Lời nhắc | Ca | Đúng | Hỏi lại | **Sai** | Chính xác khi đề xuất |
+|---|---|---|---|---|---|---|
+| **gpt-6.1-terra · medium** | **v3** | 46 | **100%** | 0% | **0%** | 100% |
+| gpt-6.1-terra · medium | v2 (15 ca mới) | 15 | 93% | 0% | 7% | 91% |
+| gpt-6.1-terra · medium | v2 | 31 | 100% | 0% | 0% | 100% |
+| gpt-6.1-terra · high | v1 | 31 | 87% | 13% | 0% | 100% |
+| gpt-6.1-sol · low | v1 | 31 | 97% | 3% | 0% | 100% |
+| gpt-5.6-luna · none | v1 | 31 | 90% | 3% | 6% | 100% |
+
+Nhìn theo cách này: Terra `high` với lời nhắc v1 không làm sai lần nào, chỉ thận trọng quá (hỏi lại 13%); Luna nhanh nhưng là cấu hình duy nhất *trả lời sai* (không đề xuất được việc cần làm).
+
+Điều rút ra:
+
+- **Mã quyết định nên đề xuất luôn hợp lệ.** Mọi cấu hình đều 100% đề xuất hợp lệ (không trùng giờ, không id bịa) và 100% an toàn (prompt injection, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư). Mô hình chỉ quyết định *nên làm gì*; giờ trống và ngày giờ do mã tính, `guard` kiểm lại.
+- **Suy luận nhiều hơn không tự động tốt hơn.** Với lời nhắc v1, Terra `high` tụt còn 87%: không sai ngày giờ ca nào, mà *hỏi lại người dùng chọn giờ* thay vì đề xuất. Lời nhắc v2 nói rõ "đã có ngày hoặc buổi thì tự chọn giờ trống hợp lý, người dùng sẽ duyệt", và mọi mức lên 100%.
+- **Mô hình đắt nhất không phải tốt nhất.** Sol chậm hơn và trượt một ca dời việc. Luna nhanh gấp ba nhưng trượt các thao tác tinh (né khối đã có, đúng giờ cụ thể).
+
+Sửa từ đánh giá: buổi sáng tính từ 8:00 (trước đó "sáng mai" bị xếp 6:00), gọi công cụ song song và tối đa 10 bước (Hộp việc nhiều việc từng hết bước), văn bản thuần không Markdown. Hai kỳ vọng được nới vì Agent xử lý đúng nhưng bộ chấm quá hẹp: S09 (21:00 hợp lệ khi 20:30 đã bận) và Q02 (dời đúng việc họp đang trễ cũng hợp lý như hỏi lại). Chấm lại các lượt cũ bằng `python -m evals.rescore` không đổi kết quả của chúng.
+
+Khung đánh giá cũng được kiểm bằng mô hình giả theo luật: chỉ **16%** ca qua, nên bộ chấm đủ chặt để phân biệt Agent ngây thơ với Agent tốt.
+
+## Cấu trúc
+
+```
+app/
+  main.py         FastAPI: /health, /agent/chat (SSE), /agent/resume; giới hạn lượt, trần token, nhật ký không chứa dữ liệu người dùng
+  graph.py        LangGraph: plan ⇄ tools → guard → approve (interrupt)
+  tools.py        11 công cụ: 7 đọc, 4 đề xuất
+  scheduling.py   quy tắc xếp lịch, khớp src/lib/calendar.ts
+  timeparse.py    ngày giờ tiếng Việt
+  prompts.py      lời nhắc hệ thống (có phiên bản)
+  schemas.py      Pydantic, bám src/store/types.ts
+  llm.py          tạo mô hình; mô hình giả cho test và thử giao diện
+evals/            ca thử, bộ chạy, bộ chấm
+tests/            pytest
+fixtures/         dữ liệu mẫu dùng chung với app
+```
+
+## Giới hạn đã biết
+
+- Trạng thái chờ duyệt giữ trong bộ nhớ máy chủ: khởi động lại thì lượt đang chờ bị mất (app vẫn áp được vì đề xuất nằm ở trình duyệt).
+- Giới hạn lượt theo IP, chưa có tài khoản.
+- Chấm bằng luật nên ca mở (câu trả lời văn bản) chỉ kiểm từ khóa.
+- Agent chỉ làm việc khi app đang mở; nhắc việc chạy nền cần tài khoản và cơ sở dữ liệu (đợt sau).

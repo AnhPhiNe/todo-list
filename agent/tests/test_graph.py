@@ -1,0 +1,159 @@
+import json
+
+from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langgraph.types import Command
+
+from app import main
+from app.graph import build_graph, final_text, guard_ops
+from app.llm import ScriptedModel
+from app.schemas import Op
+
+TOMORROW = "2026-11-23"
+
+
+def call(name, args, i=1):
+    return {"name": name, "args": args, "id": f"c{i}", "type": "tool_call"}
+
+
+def xep_t1_script():
+    return [
+        AIMessage("", tool_calls=[call("get_tasks", {"status": "unscheduled"}, 1)]),
+        AIMessage("", tool_calls=[call("find_free_slots", {"date": TOMORROW, "duration": 60}, 2)]),
+        AIMessage("", tool_calls=[call("propose_schedule", {"task_id": "t1", "date": TOMORROW, "start": 540}, 3)]),
+        AIMessage("Mình đề xuất xếp “Sửa lỗi đăng nhập trên app” vào 9:00 mai, bạn duyệt nhé."),
+    ]
+
+
+def start(snap, msg="Xếp việc sửa lỗi đăng nhập vào sáng mai"):
+    return {"messages": [HumanMessage(msg)], "snapshot": snap.model_dump(), "ops": [], "steps": 0, "guard_notes": [], "decisions": None}
+
+
+async def test_vong_lap_de_xuat_roi_cho_duyet(snap):
+    model = ScriptedModel(xep_t1_script())
+    g = build_graph(model)
+    cfg = {"configurable": {"thread_id": "a"}}
+    await g.ainvoke(start(snap), cfg)
+    st = await g.aget_state(cfg)
+    assert st.next == ("approve",)  # dừng chờ người dùng
+    ops = st.values["ops"]
+    assert len(ops) == 1 and ops[0]["type"] == "schedule" and ops[0]["args"]["start"] == 540
+    assert "đề xuất" in final_text(st.values["messages"])
+    # mô hình nhận lời nhắc hệ thống có ngày hôm nay và luật về dữ liệu không đáng tin
+    sys = model.seen[0][0]
+    assert isinstance(sys, SystemMessage) and "2026-11-22" in sys.content and "DỮ LIỆU" in sys.content
+    # kết quả công cụ quay lại mô hình dưới dạng JSON
+    assert any(getattr(m, "name", None) == "get_tasks" for m in model.seen[1])
+    await g.ainvoke(Command(resume=[{"op_id": "op1", "accept": True}]), cfg)
+    st = await g.aget_state(cfg)
+    assert not st.next and st.values["decisions"] == [{"op_id": "op1", "accept": True}]
+
+
+async def test_chi_doc_thi_khong_cho_duyet(snap):
+    model = ScriptedModel([AIMessage("", tool_calls=[call("get_focus_stats", {"days": 7})]), AIMessage("Tuần này bạn tập trung khá đều.")])
+    g = build_graph(model)
+    cfg = {"configurable": {"thread_id": "b"}}
+    await g.ainvoke(start(snap, "Tuần này mình tập trung thế nào?"), cfg)
+    st = await g.aget_state(cfg)
+    assert not st.next and not st.values["ops"]
+
+
+async def test_loi_cong_cu_tra_ve_de_mo_hinh_tu_sua(snap):
+    model = ScriptedModel(
+        [
+            AIMessage("", tool_calls=[call("propose_schedule", {"task_id": "t1", "date": "2026-11-22", "start": 900})]),  # trùng giờ
+            AIMessage("", tool_calls=[call("propose_schedule", {"task_id": "t1", "date": "2026-11-22", "start": 945}, 2)]),
+            AIMessage("Xong."),
+        ]
+    )
+    g = build_graph(model)
+    cfg = {"configurable": {"thread_id": "c"}}
+    await g.ainvoke(start(snap), cfg)
+    err = json.loads(model.seen[1][-1].content)
+    assert "Trùng giờ" in err["error"]
+    st = await g.aget_state(cfg)
+    assert [o["args"]["start"] for o in st.values["ops"]] == [945]
+
+
+async def test_gioi_han_so_buoc(snap):
+    loop = [AIMessage("", tool_calls=[call("get_habits", {}, i)]) for i in range(10)]
+    g = build_graph(ScriptedModel(loop), max_steps=3)
+    cfg = {"configurable": {"thread_id": "d"}}
+    await g.ainvoke(start(snap), cfg)
+    st = await g.aget_state(cfg)
+    assert st.values["steps"] == 3
+    assert "nhiều bước hơn" in final_text(st.values["messages"])
+
+
+def test_guard_bo_de_xuat_sai(snap):
+    ops = [
+        Op(id="op1", type="schedule", args={"task_id": "t1", "date": TOMORROW, "start": 540, "duration": 60}, preview="a"),
+        Op(id="op2", type="schedule", args={"task_id": "t4", "date": TOMORROW, "start": 570, "duration": 60}, preview="b"),  # trùng op1
+        Op(id="op3", type="move", args={"task_id": "t1", "date": TOMORROW, "start": 720, "duration": 60}, preview="c"),  # cùng việc
+        Op(
+            id="op4", type="schedule", args={"task_id": "t2", "date": TOMORROW, "start": 720, "duration": 999}, preview="d"
+        ),  # sai thời lượng
+        Op(id="op5", type="complete", args={"task_id": "t22"}, preview="e"),  # đã xong
+        Op(id="op6", type="add_task", args={"title": "X", "duration": 30, "date": TOMORROW, "start": 600}, preview="f"),
+    ]
+    kept, notes = guard_ops(snap, ops)
+    assert [o.id for o in kept] == ["op1", "op6"]
+    assert len(notes) == 4
+
+
+# ------------------------------------------------------------------ máy chủ
+
+
+def sse_events(text):
+    out = []
+    for block in text.replace("\r\n", "\n").split("\n\n"):
+        ev = data = None
+        for line in block.split("\n"):
+            if line.startswith("event:"):
+                ev = line[6:].strip()
+            elif line.startswith("data:"):
+                data = json.loads(line[5:].strip())
+        if ev:
+            out.append((ev, data))
+    return out
+
+
+def test_api_chat_va_duyet(snap):
+    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    client = TestClient(main.app)
+    body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
+    r = client.post("/agent/chat", json=body)
+    assert r.status_code == 200
+    evs = sse_events(r.text)
+    kinds = [e for e, _ in evs]
+    assert kinds.count("step") >= 6  # 3 công cụ, mỗi cái bắt đầu và kết thúc
+    proposal = next(d for e, d in evs if e == "proposal")
+    final = next(d for e, d in evs if e == "final")
+    assert proposal["ops"][0]["type"] == "schedule"
+    assert final["pending"] is True and "đề xuất" in final["text"]
+    r2 = client.post("/agent/resume", json={"thread_id": final["thread_id"], "decisions": [{"op_id": "op1", "accept": True}]})
+    assert r2.json() == {"ok": True, "accepted": 1}
+    r3 = client.post("/agent/resume", json={"thread_id": final["thread_id"], "decisions": []})
+    assert r3.json()["ok"] is False  # không duyệt hai lần
+
+
+def test_api_tu_choi_du_lieu_sai(snap):
+    client = TestClient(main.app)
+    assert client.post("/agent/chat", json={"message": "", "snapshot": {}}).status_code == 422
+
+
+def test_luot_xong_hoac_qua_han_bi_xoa_khoi_bo_nho(snap):
+    from app.llm import ScriptedModel as SM
+
+    main.app.state.graph = build_graph(SM([AIMessage("Chào bạn!")]))
+    client = TestClient(main.app)
+    body = {"message": "Chào", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
+    final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
+    saver = main.app.state.graph.checkpointer
+    assert not saver.storage.get(final["thread_id"])  # lượt không chờ duyệt: xóa ngay
+    # lượt chờ duyệt quá hạn bị dọn khi có lượt mới
+    main.app.state.graph = build_graph(SM(xep_t1_script() + [AIMessage("ok")]))
+    final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
+    assert final["thread_id"] in main.pending_threads
+    main._purge_expired(main.app.state.graph, now=main.pending_threads[final["thread_id"]] + main.PENDING_TTL_S + 1)
+    assert final["thread_id"] not in main.pending_threads

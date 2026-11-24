@@ -29,3 +29,13 @@ desktop.ini
 # Ảnh chụp nháp khi làm mockup; chỉ giữ bộ ảnh chuẩn cuối cùng
 mockups/anh/*
 !mockups/anh/ban-cuoi/
+
+# Agent (Python)
+agent/.venv/
+agent/.env
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
