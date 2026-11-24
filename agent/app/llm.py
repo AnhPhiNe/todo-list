@@ -77,6 +77,11 @@ class RuleModel:
             r = results[0]
             return AIMessage(f"7 ngày qua bạn tập trung {r['total_minutes']} phút, trung bình {r['avg_minutes_per_day']} phút mỗi ngày.")
         tomorrow = (today + timedelta(days=1)).isoformat()
+        if "tuần" in question:
+            if not results:
+                end = (today + timedelta(days=7)).isoformat()
+                return call("propose_week_plan", {"date_from": tomorrow, "date_to": end})
+            return AIMessage(f"Mình đề xuất {len(results[0].get('placed', []))} việc cho tuần tới. Bạn duyệt nhé.")
         if not results:
             return call("get_tasks", {"status": "unscheduled"})
         tasks = results[0].get("tasks", [])

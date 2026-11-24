@@ -284,6 +284,25 @@ function dayName(day: string): string {
   return `${WEEKDAY_SHORT[weekday(day)]} ${d.getDate()}/${d.getMonth() + 1}`;
 }
 
+const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const VERB: Record<AgentOp['type'], string> = { schedule: 'Xếp', move: 'Dời', add_task: 'Thêm', complete: 'Xong' };
+
+/** Dòng gọn trong nhóm theo ngày: ngày đã ở tiêu đề nhóm nên chỉ còn giờ, động từ và tên việc. */
+function CompactLine({ o }: { o: AgentOp }) {
+  const start = startOf(o);
+  const dur = typeof o.args.duration === 'number' ? o.args.duration : 0;
+  const title = typeof o.args.title === 'string' ? o.args.title : o.preview;
+  return (
+    <span className="cl">
+      <b>{start >= 0 ? `${clock(start)}–${clock(start + dur)}` : '—'}</b>
+      <span>
+        {o.type !== 'schedule' && <i>{VERB[o.type]} </i>}
+        {title}
+      </span>
+    </span>
+  );
+}
+
 function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
   // đề xuất sau hạn chót để trống sẵn: người dùng phải tự tích nếu muốn, không thể vô tình duyệt
   const [chosen, setChosen] = useState(() => new Set(p.ops.filter((o) => !afterDue(o)).map((o) => o.id)));
@@ -325,7 +344,7 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
               <small>{ops.length} việc</small>
             </label>
           )}
-          <ul>
+          <ul className={day ? 'grouped' : ''}>
             {ops.map((o) => {
               const r = resultOf(o);
               const due = afterDue(o);
@@ -334,7 +353,7 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
                 <li key={o.id}>
                   <label>
                     <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
-                    <span>{o.preview}</span>
+                    {day ? <CompactLine o={o} /> : <span>{o.preview}</span>}
                     {tag && <em className={due ? 'late' : ''}>{tag}</em>}
                   </label>
                   {r && <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>}
