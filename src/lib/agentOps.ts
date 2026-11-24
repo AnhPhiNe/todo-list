@@ -1,5 +1,5 @@
 import { GRID_START, eventsOf, overlaps } from './calendar';
-import type { IsoDate } from './time';
+import { fromIso, toIso, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Memory, type Task } from '../store/types';
 
@@ -9,9 +9,9 @@ export interface OpResult {
   reason?: string;
 }
 
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) ? v : undefined);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
-const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && toIso(fromIso(v)) === v;
 
 function slotError(d: AppData, date: IsoDate, start: number, duration: number, today: IsoDate, ignoreId?: string): string | null {
   if (date < today) return 'ngày đã qua';
@@ -73,13 +73,29 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
     }
     if (op.type === 'add_task') {
       const title = str(a.title)?.trim().slice(0, 120);
-      const duration = num(a.duration) ?? 30;
-      if (!title || duration <= 0 || duration > 480) {
+      const duration = a.duration === undefined ? 30 : num(a.duration);
+      if (!title || duration === undefined || duration <= 0 || duration > 480) {
         fail('thông tin việc không hợp lệ');
         continue;
       }
+      if (a.date !== undefined && a.date !== null && !isDate(a.date)) {
+        fail('ngày giờ không hợp lệ');
+        continue;
+      }
       const date = isDate(a.date) ? a.date : undefined;
+      if (a.start !== undefined && a.start !== null && (!date || num(a.start) === undefined)) {
+        fail('ngày giờ không hợp lệ');
+        continue;
+      }
+      if (a.due !== undefined && a.due !== null && !isDate(a.due)) {
+        fail('hạn chót không hợp lệ');
+        continue;
+      }
       const start = date ? num(a.start) : undefined;
+      if (date && start === undefined && date < today) {
+        fail('ngày đã qua');
+        continue;
+      }
       if (date && start !== undefined) {
         const err = slotError(cur(), date, start, duration, today);
         if (err) {
@@ -101,6 +117,10 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       };
       tasks = [task, ...tasks];
       results.push({ op, ok: true });
+      continue;
+    }
+    if (op.type !== 'complete' && op.type !== 'schedule' && op.type !== 'move') {
+      fail('loại đề xuất không hợp lệ');
       continue;
     }
     const id = str(a.task_id);

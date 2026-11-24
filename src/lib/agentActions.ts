@@ -49,7 +49,10 @@ export async function sendToAgent(raw: string): Promise<void> {
   if (!message || st.busy) return;
   const history: ChatTurn[] = st.msgs
     .filter((m) => m.text && !m.error)
-    .map((m) => ({ role: m.role, content: (m.text + outcomeNote(m)).slice(0, 4000) }));
+    .map((m) => {
+      const note = outcomeNote(m);
+      return { role: m.role, content: m.text.slice(0, Math.max(0, 4000 - note.length)) + note };
+    });
   st.push({ role: 'user', text: message, steps: [] });
   const id = st.push({ role: 'assistant', text: '', steps: [], streaming: true });
   const { patch, setBusy, setFallback } = useAssistant.getState();

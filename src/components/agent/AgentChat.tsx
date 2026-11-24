@@ -7,6 +7,7 @@ import { isRealEnter } from '../../lib/keys';
 import { WEEKDAY_SHORT, fromIso, weekday } from '../../lib/time';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { useStore } from '../../store/store';
+import { MAX_MEMORIES } from '../../store/types';
 import '../../pages/assistant.css';
 
 const EXAMPLES = ['Xếp giúp mình việc trong Hộp việc vào chiều nay', 'Tuần này mình tập trung được bao nhiêu?', 'Thêm việc gọi nha sĩ thứ 6 lúc 9h'];
@@ -26,6 +27,8 @@ const STEP_LABEL: Record<string, string> = {
   get_week_load: 'Xem tải các ngày',
   get_missed: 'Tìm việc bị lỡ',
   propose_week_plan: 'Lập kế hoạch nhiều ngày',
+  propose_remember: 'Soạn đề xuất ghi nhớ',
+  propose_forget: 'Soạn đề xuất quên điều đã nhớ',
   guard: 'Kiểm tra đề xuất',
 };
 
@@ -39,12 +42,17 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const wasBusy = useRef(busy);
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
-  }, [msgs]);
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
+  }, [msgs, busy]);
   useEffect(() => {
-    if (!busy) requestAnimationFrame(() => inputRef.current?.focus());
+    if (wasBusy.current && !busy) {
+      const ae = document.activeElement;
+      if (!ae || ae === document.body || ae.closest('.pg-ai')) requestAnimationFrame(() => inputRef.current?.focus());
+    }
+    wasBusy.current = busy;
   }, [busy]);
 
   const send = (raw: string) => {
@@ -219,15 +227,22 @@ const VERB: Record<AgentOp['type'], string> = { schedule: 'Xếp', move: 'Dời'
 
 /** Dòng gọn trong nhóm theo ngày: ngày đã ở tiêu đề nhóm nên chỉ còn giờ, động từ và tên việc. */
 function CompactLine({ o }: { o: AgentOp }) {
+  if (isMemoryOp(o)) {
+    return (
+      <span className="cl">
+        <span>{o.preview}</span>
+      </span>
+    );
+  }
   const start = startOf(o);
   const dur = typeof o.args.duration === 'number' ? o.args.duration : 0;
-  const title = typeof o.args.title === 'string' ? o.args.title : typeof o.args.text === 'string' ? o.args.text : o.preview;
+  const label = o.type === 'move' ? o.preview : typeof o.args.title === 'string' ? o.args.title : o.preview;
   return (
     <span className="cl">
       <b>{start >= 0 ? `${clock(start)}–${clock(start + dur)}` : '—'}</b>
       <span>
-        {o.type !== 'schedule' && <i>{VERB[o.type]} </i>}
-        {title}
+        {o.type !== 'schedule' && o.type !== 'move' && <i>{VERB[o.type]} </i>}
+        {label}
       </span>
     </span>
   );
@@ -236,6 +251,8 @@ function CompactLine({ o }: { o: AgentOp }) {
 function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
   // đề xuất sau hạn chót hoặc trái điều đã nhớ để trống sẵn: người dùng phải tự tích nếu muốn, không thể vô tình duyệt
   const [chosen, setChosen] = useState(() => new Set(p.ops.filter((o) => !needsOptIn(o)).map((o) => o.id)));
+  const tasks = useStore((s) => s.data.tasks);
+  const memories = useStore((s) => s.data.memories);
   const toggle = (o: AgentOp) =>
     setChosen((s) => {
       const n = new Set(s);
@@ -243,15 +260,17 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
       else n.add(o.id);
       return n;
     });
-  const stale = p.state === 'pending' && p.version !== snapshotVersion(useStore.getState().data.tasks);
+  const stale = p.state === 'pending' && p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES));
   const resultOf = (o: AgentOp) => p.results?.find((r) => r.op.id === o.id);
-  const toggleMany = (ops: AgentOp[]) =>
+  const toggleMany = (safeOps: AgentOp[]) => {
+    if (!safeOps.length) return;
     setChosen((s) => {
       const n = new Set(s);
-      const all = ops.every((o) => n.has(o.id));
-      ops.forEach((o) => (all ? n.delete(o.id) : n.add(o.id)));
+      const all = safeOps.every((o) => n.has(o.id));
+      safeOps.forEach((o) => (all ? n.delete(o.id) : n.add(o.id)));
       return n;
     });
+  };
   const groups = groupByDay(p.ops);
   return (
     <div className={'prop ' + p.state}>
@@ -259,55 +278,62 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
         {p.state === 'pending' ? `${p.ops.length} đề xuất chờ bạn duyệt` : p.state === 'applied' ? 'Đã áp đề xuất' : 'Đã bỏ qua'}
       </div>
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
-      {groups.map(([day, ops]) => (
-        <div key={day || 'all'}>
-          {day && (
-            <label className="pday">
-              <input
-                type="checkbox"
-                checked={ops.every((o) => chosen.has(o.id))}
-                disabled={p.state !== 'pending'}
-                onChange={() => toggleMany(ops)}
-                aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
-              />
-              {dayName(day)}
-              <small>{ops.length} việc</small>
-            </label>
-          )}
-          <ul className={day ? 'grouped' : ''}>
-            {ops.map((o) => {
-              const r = resultOf(o);
-              const due = afterDue(o);
-              const broke = breaksRule(o);
-              const tag = due
-                ? `sau hạn ${dayName(due)}`
-                : broke
-                  ? 'trái điều đã nhớ'
-                  : o.type === 'move'
-                    ? 'dời lịch'
-                    : o.type === 'remember'
-                      ? 'ghi nhớ'
-                      : o.type === 'forget'
-                        ? 'quên'
-                        : '';
-              return (
-                <li key={o.id}>
-                  <label>
-                    <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
-                    {day ? <CompactLine o={o} /> : <span>{o.preview}</span>}
-                    {tag && (
-                      <em className={due || broke ? 'late' : ''} title={broke ? `Đã nhớ: ${broke}` : undefined}>
-                        {tag}
-                      </em>
-                    )}
-                  </label>
-                  {r && <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      {groups.map(([day, ops]) => {
+        const safeOps = ops.filter((o) => !needsOptIn(o));
+        const allSafe = safeOps.length > 0 && safeOps.every((o) => chosen.has(o.id));
+        const someSafe = safeOps.some((o) => chosen.has(o.id));
+        return (
+          <div key={day || 'all'}>
+            {day && (
+              <label className="pday">
+                <input
+                  type="checkbox"
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSafe && !allSafe;
+                  }}
+                  checked={allSafe}
+                  disabled={p.state !== 'pending' || safeOps.length === 0}
+                  onChange={() => toggleMany(safeOps)}
+                  aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
+                />
+                {dayName(day)}
+                <small>
+                  {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
+                </small>
+              </label>
+            )}
+            <ul className={day ? 'grouped' : ''}>
+              {ops.map((o) => {
+                const r = resultOf(o);
+                const due = afterDue(o);
+                const broke = breaksRule(o);
+                const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'remember' ? 'ghi nhớ' : o.type === 'forget' ? 'quên' : '';
+                return (
+                  <li key={o.id}>
+                    <label>
+                      <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
+                      {day ? <CompactLine o={o} /> : <span>{o.preview}</span>}
+                      {(due || broke || kindTag) && (
+                        <span className="tags">
+                          {due && <em className="late">sau hạn {dayName(due)}</em>}
+                          {broke && (
+                            <em className="late" title={`Đã nhớ: ${broke}`}>
+                              trái điều đã nhớ
+                            </em>
+                          )}
+                          {!due && !broke && kindTag && <em>{kindTag}</em>}
+                        </span>
+                      )}
+                    </label>
+                    {broke && <small className="rule-note">Trái điều đã nhớ: {broke}</small>}
+                    {r && <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
       {p.state === 'pending' && (
         <div className="acts">
           <button className="b sm" type="button" onClick={() => onDecide(m, new Set())}>

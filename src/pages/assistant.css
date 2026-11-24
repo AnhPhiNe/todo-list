@@ -34,7 +34,10 @@
 .pg-ai .prop label{display:flex;align-items:flex-start;gap:10px;font-size:14.5px;line-height:1.45;cursor:pointer}
 .pg-ai .prop input{margin-top:3px;width:16px;height:16px;accent-color:#7CE3B0;flex:none}
 .pg-ai .prop em{font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,210,122,.18);color:#FFD27A;flex:none;margin-left:auto}
+.pg-ai .prop .tags{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.pg-ai .prop .tags em{margin-left:0}
 .pg-ai .prop small{display:block;margin:2px 0 0 26px;font-size:12.5px}
+.pg-ai .prop small.rule-note{color:#FFD27A}
 .pg-ai .prop small.ok{color:#9BF0C6}
 .pg-ai .prop small.bad{color:#FFC2C2}
 .pg-ai .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}

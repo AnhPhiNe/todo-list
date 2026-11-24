@@ -11,12 +11,18 @@ export function AgentPanel() {
   const onAssistantPage = useLocation().pathname.startsWith('/tro-ly');
   const nav = useNavigate();
   const opener = useRef<HTMLElement | null>(null);
+  const toFull = useRef(false);
   const open = panelOpen && !onAssistantPage;
 
-  // nhớ chỗ con trỏ trước khi mở, trả về khi đóng; đóng thì bỏ câu hỏi đang chờ bật Trợ lý
+  // nhớ chỗ con trỏ trước khi mở, trả về khi đóng; đóng thì bỏ câu hỏi đang chờ bật Trợ lý (trừ khi mở Toàn trang)
   useEffect(() => {
     if (open) {
       opener.current = document.activeElement as HTMLElement | null;
+      return;
+    }
+    if (toFull.current) {
+      toFull.current = false;
+      opener.current = null;
       return;
     }
     cancelPending();
@@ -34,6 +40,7 @@ export function AgentPanel() {
       if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
       // hộp thoại khác (Ctrl K, Cài đặt) đang mở thì Esc thuộc về hộp thoại đó
       if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
       setPanel(false);
     };
     document.addEventListener('keydown', onKey);
@@ -57,7 +64,15 @@ export function AgentPanel() {
               Mới
             </button>
           )}
-          <button type="button" className="ap-btn" onClick={() => nav('/tro-ly')} title="Mở toàn trang">
+          <button
+            type="button"
+            className="ap-btn"
+            onClick={() => {
+              toFull.current = true;
+              nav('/tro-ly');
+            }}
+            title="Mở toàn trang"
+          >
             Toàn trang
           </button>
           <button type="button" className="ap-x" onClick={() => setPanel(false)} aria-label="Đóng khung Trợ lý">

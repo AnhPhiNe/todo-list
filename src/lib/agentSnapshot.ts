@@ -18,13 +18,16 @@ export interface AgentSnapshot {
 
 const WINDOW_DAYS = 14;
 
-/** Dấu vân tay của phần dữ liệu Agent có thể đổi (việc). Đề xuất dựa trên phiên bản cũ thì phải kiểm lại trước khi áp. */
-export function snapshotVersion(tasks: Task[]): string {
+/** Dấu vân tay của phần dữ liệu Agent có thể đổi (việc và trí nhớ). Đề xuất dựa trên phiên bản cũ thì phải kiểm lại trước khi áp. */
+export function snapshotVersion(tasks: Task[], memories: AppData['memories'] = []): string {
   let h = 5381;
-  const s = tasks
+  const taskStr = tasks
     .map((t) => `${t.id}|${t.status}|${t.date ?? ''}|${t.start ?? ''}|${t.duration}`)
     .sort()
     .join(';');
+  // Chỉ nối thêm trí nhớ khi có dữ liệu để giữ nguyên dấu vân tay gốc của seed-snapshot (memories rỗng)
+  const memStr = memories.length ? '||' + memories.map((m) => `${m.id}|${m.text}`).sort().join(';') : '';
+  const s = taskStr + memStr;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 }
@@ -39,8 +42,9 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number): A
     return true; // Hộp việc, Để sau
   });
   const habitFrom = addDays(today, -27);
+  const memories = d.memories.slice(0, MAX_MEMORIES);
   return {
-    version: snapshotVersion(d.tasks),
+    version: snapshotVersion(d.tasks, memories),
     today,
     nowMinutes,
     labels: d.labels.map((l) => ({ id: l.id, name: l.name })),
@@ -49,6 +53,6 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number): A
     goals: d.goals,
     focus: d.focus.filter((f) => f.date >= addDays(today, -29) && f.date <= today).map(({ date, start, minutes, title, labelId }) => ({ date, start, minutes, title, labelId })),
     settings: { focusGoalMinutes: d.settings.focusGoalMinutes },
-    memories: d.memories.slice(0, MAX_MEMORIES),
+    memories,
   };
 }
