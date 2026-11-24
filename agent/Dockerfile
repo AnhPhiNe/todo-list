@@ -2,9 +2,9 @@ FROM python:3.11-slim
 
 WORKDIR /srv
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-# Sau proxy của nền tảng (Render, Fly…) cần tin X-Forwarded-For để giới hạn lượt theo người dùng thật.
-# Đặt thành địa chỉ proxy cụ thể nếu nền tảng cho biết; "*" chỉ an toàn khi máy chủ không lộ trực tiếp ra Internet.
-ENV FORWARDED_ALLOW_IPS="*"
+# Mặc định 127.0.0.1 chống giả mạo X-Forwarded-For khi lộ trực tiếp ra Internet.
+# Khi triển khai sau proxy tin cậy (Render, Fly, Railway…), ghi đè FORWARDED_ALLOW_IPS bằng địa chỉ/dải proxy qua biến môi trường.
+ENV FORWARDED_ALLOW_IPS="127.0.0.1"
 
 COPY pyproject.toml ./
 COPY app ./app

@@ -2,37 +2,46 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+import re
+from datetime import date
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 
-IsoDate = str  # "YYYY-MM-DD", kiểm bằng pattern ở trường
+DATE = r"^\d{4}-\d{2}-\d{2}$"
+MAX_MEMORIES = 30  # trần số điều Nhịp nhớ, khớp MAX_MEMORIES của app
+
+
+def _valid_iso_date(v: str) -> str:
+    if not re.fullmatch(DATE, v):
+        raise ValueError("Ngày phải có dạng YYYY-MM-DD")
+    date.fromisoformat(v)
+    return v
+
+
+IsoDate = Annotated[str, AfterValidator(_valid_iso_date)]
 
 
 class Camel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="ignore")
 
 
-DATE = r"^\d{4}-\d{2}-\d{2}$"
-MAX_MEMORIES = 30  # trần số điều Nhịp nhớ, khớp MAX_MEMORIES của app
-
-
 class Label(Camel):
     id: str
-    name: str
+    name: str = Field(min_length=1, max_length=200)
 
 
 class Task(Camel):
     id: str
-    title: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=300)
     label_id: str
-    duration: int = Field(gt=0)
+    duration: int = Field(gt=0, le=1440)
     status: Literal["inbox", "scheduled", "done", "later"]
-    date: str | None = Field(default=None, pattern=DATE)
+    date: IsoDate | None = None
     start: int | None = Field(default=None, ge=0, le=1439)
-    due: str | None = Field(default=None, pattern=DATE)
-    due_time: int | None = None
+    due: IsoDate | None = None
+    due_time: int | None = Field(default=None, ge=0, le=1439)
     urgent: bool | None = None
     created_at: str | None = None
     done_at: str | None = None
@@ -74,15 +83,15 @@ class Goal(Camel):
 
 
 class FocusSession(Camel):
-    date: str = Field(pattern=DATE)
-    start: int
-    minutes: int
+    date: IsoDate
+    start: int = Field(ge=0, le=1439)
+    minutes: int = Field(gt=0, le=1440)
     title: str = ""
     label_id: str
 
 
 class SnapshotSettings(Camel):
-    focus_goal_minutes: int = 120
+    focus_goal_minutes: int = Field(default=120, ge=1, le=1440)
 
 
 DayCode = Literal["t2", "t3", "t4", "t5", "t6", "t7", "cn"]
@@ -111,13 +120,13 @@ class Snapshot(Camel):
     """Ảnh chụp dữ liệu tối thiểu trình duyệt gửi kèm mỗi câu hỏi. Không có Nhật ký."""
 
     version: str
-    today: str = Field(pattern=DATE)
+    today: IsoDate
     now_minutes: int = Field(ge=0, le=1439)
-    labels: list[Label] = Field(default_factory=list)
-    tasks: list[Task] = Field(default_factory=list)
-    habits: list[Habit] = Field(default_factory=list)
-    goals: list[Goal] = Field(default_factory=list)
-    focus: list[FocusSession] = Field(default_factory=list)
+    labels: list[Label] = Field(default_factory=list, max_length=100)
+    tasks: list[Task] = Field(default_factory=list, max_length=500)
+    habits: list[Habit] = Field(default_factory=list, max_length=100)
+    goals: list[Goal] = Field(default_factory=list, max_length=100)
+    focus: list[FocusSession] = Field(default_factory=list, max_length=1000)
     settings: SnapshotSettings = Field(default_factory=SnapshotSettings)
     memories: list[Memory] = Field(default_factory=list)
 
@@ -151,12 +160,19 @@ class ChatRequest(BaseModel):
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
     snapshot: Snapshot
 
+    @field_validator("message")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Câu hỏi không được để trống.")
+        return v
+
 
 class Decision(BaseModel):
-    op_id: str
+    op_id: str = Field(min_length=1, max_length=32)
     accept: bool
 
 
 class ResumeRequest(BaseModel):
-    thread_id: str
-    decisions: list[Decision]
+    thread_id: str = Field(min_length=1, max_length=64)
+    decisions: list[Decision] = Field(max_length=24)

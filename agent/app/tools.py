@@ -22,6 +22,7 @@ from .schemas import Op, Rule, Snapshot, Task
 from .timeparse import WEEKDAY_LONG, fold, resolve_when
 
 MAX_LIST = 40
+MAX_OPS = 12
 HARD_DAY_CAP = 600  # không ngày nào bận quá 10 giờ vì đề xuất của Trợ lý
 DEFAULT_EARLIEST = 480  # tìm giờ trống từ 8:00 nếu người dùng không nói khác; 6:00 quá sớm với đa số
 
@@ -486,6 +487,8 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
 
 def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     title = " ".join(a.title.split())
+    if not title:
+        return {"error": "Tên việc không được để trống."}
     label = a.label_id if a.label_id and any(lb.id == a.label_id for lb in ctx.snap.labels) else "canhan"
     if a.start is not None and a.date is None:
         return {"error": "Có giờ thì phải có ngày."}
@@ -520,9 +523,9 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         "add_task",
         args,
         f"Thêm “{title}” ({a.duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else ""),
-        "medium" if broke else "low",
+        "medium" if late or broke else "low",
     )
-    return _op_reply(op, None, broke)
+    return _op_reply(op, a.due if late else None, broke)
 
 
 def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
@@ -585,7 +588,7 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
         return "quote phải trích nguyên văn câu người dùng vừa gửi. Chỉ ghi nhớ điều chính người dùng nói ở lượt này."
     # điều được nhớ phải nói về chính những gì người dùng nói: ít nhất 2 từ nội dung trùng (hoặc mọi từ nếu ngắn hơn)
     words = _content(text)
-    if len(words & _content(said)) < min(2, len(words)):
+    if not words or len(words & _content(said)) < min(2, len(words)):
         return "text phải tóm đúng điều người dùng vừa nói, không lấy từ tên việc, nhãn hay nguồn khác."
     if memory.forbidden(text) or memory.forbidden(quote) or memory.forbidden(said):
         return (

@@ -57,3 +57,27 @@ def test_giua_tuan():
     assert resolve_when("thứ 2 tuần sau", wed).date == "2026-11-30"
     assert resolve_when("thứ 6", wed).date == "2026-11-27"
     assert resolve_when("thứ 2", wed).date == "2026-11-30"  # thứ đã qua trong tuần thì hiểu là lần tới
+
+
+def test_dau_cau_bay_dau_va_dinh_dang_ngay_moi():
+    assert resolve_when("tối mai,", TODAY).date == "2026-11-23"
+    assert resolve_when("tối mai,", TODAY).window == (1080, 1320)
+    assert resolve_when("chiều thứ 5?", TODAY).date == "2026-11-26"
+    assert resolve_when("3h chiều.", TODAY).start == 900
+    assert (resolve_when("thứ 6, 9h", TODAY).date, resolve_when("thứ 6, 9h", TODAY).start) == ("2026-11-27", 540)
+
+    assert resolve_when("tuần này", TODAY).date is None
+    assert resolve_when("tuan nay", TODAY).date is None
+    assert resolve_when("cái này", TODAY).date is None
+    assert resolve_when("mãi", TODAY).date is None
+
+    assert resolve_when("thử xếp vào thứ 6", TODAY).date == "2026-11-27"
+    assert resolve_when("thử xếp vào thu 6", TODAY).date == "2026-11-27"
+
+    for phrase in ("3 ngay toi", "vai ngay toi"):
+        w = resolve_when(phrase, TODAY)
+        assert w.window is None and not w.ambiguous
+
+    assert resolve_when("ngày 5 tháng 12", TODAY).date == "2026-12-05"
+    assert resolve_when("5 tháng 12", TODAY).date == "2026-12-05"
+    assert resolve_when("2026-11-25", TODAY).date == "2026-11-25"

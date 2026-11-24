@@ -1,5 +1,8 @@
+import asyncio
 import json
+import time
 
+import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.types import Command
@@ -157,3 +160,81 @@ def test_luot_xong_hoac_qua_han_bi_xoa_khoi_bo_nho(snap):
     assert final["thread_id"] in main.pending_threads
     main._purge_expired(main.app.state.graph, now=main.pending_threads[final["thread_id"]] + main.PENDING_TTL_S + 1)
     assert final["thread_id"] not in main.pending_threads
+
+
+async def test_huy_luong_sse_xoa_checkpointer_va_van_cong_token(snap):
+    waiting = asyncio.Event()
+
+    class HangingModel:
+        def __init__(self):
+            self.n = 0
+
+        def bind_tools(self, tools):
+            return self
+
+        async def ainvoke(self, messages):
+            self.n += 1
+            if self.n == 1:
+                return AIMessage(
+                    "",
+                    tool_calls=[call("get_tasks", {"status": "unscheduled"}, 1)],
+                    usage_metadata={"input_tokens": 30, "output_tokens": 12, "total_tokens": 42},
+                )
+            waiting.set()
+            await asyncio.sleep(10)
+            return AIMessage("ok")
+
+    g = build_graph(HangingModel())
+    tid = "tid-cancel"
+    old_tokens = main.usage.tokens
+
+    async def consume():
+        async for _ in main._run(g, start(snap), tid):
+            pass
+
+    task = asyncio.create_task(consume())
+    try:
+        await waiting.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert main.usage.tokens == old_tokens + 42
+        assert not g.checkpointer.storage.get(tid)
+        assert tid not in main.pending_threads
+    finally:
+        if not task.done():
+            task.cancel()
+        main.usage.tokens = old_tokens
+        main.pending_threads.pop(tid, None)
+
+
+def test_api_resume_het_han_khoa_dong_thoi_va_gioi_han_luot(snap):
+    main.limiter._storage.reset()
+    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    client = TestClient(main.app)
+    try:
+        body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
+        final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
+        tid = final["thread_id"]
+        assert tid in main.pending_threads
+
+        # hết hạn TTL thì resume phải từ chối và dọn checkpointer
+        main.pending_threads[tid] = time.time() - main.PENDING_TTL_S - 5
+        expired = client.post("/agent/resume", json={"thread_id": tid, "decisions": [{"op_id": "op1", "accept": True}]})
+        assert expired.status_code == 200 and expired.json()["ok"] is False
+        assert tid not in main.pending_threads and not main.app.state.graph.checkpointer.storage.get(tid)
+
+        # cùng thread đang được xử lý thì chặn gọi trùng
+        main.resuming_threads.add("tid-busy")
+        try:
+            busy = client.post("/agent/resume", json={"thread_id": "tid-busy", "decisions": []})
+            assert busy.status_code == 200 and "đang được xử lý" in busy.json()["error"]
+        finally:
+            main.resuming_threads.discard("tid-busy")
+
+        # vượt rate_limit trên /agent/resume bị chặn 429
+        cap = int(main.settings.rate_limit.split("/")[0])
+        statuses = [client.post("/agent/resume", json={"thread_id": "none", "decisions": []}).status_code for _ in range(cap + 1)]
+        assert 429 in statuses
+    finally:
+        main.limiter._storage.reset()

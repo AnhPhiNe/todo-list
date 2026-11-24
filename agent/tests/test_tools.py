@@ -150,3 +150,18 @@ def test_gio_trong_mac_dinh_tu_8h(snap):
     assert r["suggested_starts_min"][0] == 480
     r = run_tool(ctx(snap), "find_free_slots", {"date": "2026-11-23", "duration": 60, "earliest": 360})
     assert r["suggested_starts_min"][0] == 360  # người dùng muốn sớm thì vẫn được
+
+
+def test_them_viec_sau_han_co_risk_medium_va_ghi_chu(snap):
+    cx = ctx(snap)
+    assert "trống" in run_tool(cx, "propose_add_task", {"title": "   ", "duration": 30})["error"]
+    r = run_tool(cx, "propose_add_task", {"title": "Nộp bài", "duration": 30, "date": "2026-11-26", "start": 540, "due": "2026-11-24"})
+    assert r["ok"] and r["after_due"] == "2026-11-24" and "kịp hạn" in r["note"]
+    assert cx.ops[0].risk == "medium"
+
+
+def test_nho_khong_nhan_cau_chi_toan_tu_dung(snap):
+    cx = ctx(snap)
+    cx.user_message = "Mình thích làm việc buổi tối nhé"
+    r = run_tool(cx, "propose_remember", {"text": "của cho nhé", "quote": "buổi tối nhé"})
+    assert "error" in r and not cx.ops

@@ -145,3 +145,43 @@ def test_tai_tuan_tinh_phan_giao_voi_8h(snap):
     snap.tasks.append(Task(id="early", title="Sớm", label_id="viec", duration=120, status="scheduled", date="2026-11-25", start=420))
     r = run_tool(Ctx(snap=snap), "get_week_load", {"date_from": "2026-11-25", "days": 1})
     assert r["days"][0]["busy_minutes"] == 60  # 7:00–9:00 chỉ chiếm 8:00–9:00 trong khung
+
+
+def test_ke_hoach_tuan_dung_dung_max_ops_va_khong_bi_guard_cat(snap):
+    for i in range(15):
+        snap.tasks.append(Task(id=f"extra{i}", title=f"Việc thêm {i}", label_id="canhan", duration=15, status="inbox"))
+    cx = Ctx(snap=snap)
+    assert run_tool(cx, "propose_add_task", {"title": "Việc sẵn", "duration": 15})["ok"]
+    r = run_tool(cx, "propose_week_plan", {"date_from": M, "date_to": "2026-11-29"})
+    assert len(cx.ops) == 12 and len(r["placed"]) == 11
+    assert any("giới hạn 12" in u["reason"] for u in r["unplaced"])
+    kept, notes = guard_ops(snap, cx.ops)
+    assert len(kept) == 12 and not notes
+
+
+def test_gio_vang_gioi_han_trong_luoi_va_tai_tuan_khong_tru_trung(snap):
+    from app.schemas import FocusSession, Memory
+
+    night_snap = snap.model_copy(update={"focus": [FocusSession(date=T, start=1320, minutes=120, label_id="hoc")]})
+    assert golden_window(Ctx(snap=night_snap)) is None
+
+    late_snap = snap.model_copy(
+        update={
+            "focus": [
+                FocusSession(date="2026-11-20", start=1260, minutes=60, label_id="hoc"),
+                FocusSession(date="2026-11-21", start=1260, minutes=60, label_id="hoc"),
+                FocusSession(date=T, start=1260, minutes=60, label_id="hoc"),
+            ]
+        }
+    )
+    gw = golden_window(Ctx(snap=late_snap))
+    assert gw == (1200, 1320)
+
+    # 20:30–21:00 hôm nay đã bận Tổng kết tuần (t28), cộng thêm luật bận 20:00–21:00: chỉ trừ thêm 30 phút chưa bị chiếm (20:00–20:30)
+    base_free = run_tool(Ctx(snap=snap), "get_week_load", {"date_from": T, "days": 1})["days"][0]["free_minutes"]
+    busy_mem = Memory.model_validate(
+        {"id": "mb", "text": "Bận tối CN 20:00–21:00", "kind": "rule", "rule": {"type": "busy", "days": ["cn"], "start": 1200, "end": 1260}}
+    )
+    snap2 = snap.model_copy(update={"memories": [busy_mem]})
+    r = run_tool(Ctx(snap=snap2), "get_week_load", {"date_from": T, "days": 1})
+    assert base_free == 570 and r["days"][0]["free_minutes"] == base_free - 30

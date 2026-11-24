@@ -6,6 +6,7 @@ POST /agent/resume người dùng duyệt hay từ chối từng đề xuất
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -67,7 +68,9 @@ usage = Usage()
 
 # Lượt đang chờ duyệt: thread_id -> thời điểm tạo. Lượt xong hoặc quá hạn bị xóa khỏi bộ nhớ để máy chủ không phình mãi.
 PENDING_TTL_S = 30 * 60
+MAX_PENDING_THREADS = 1000
 pending_threads: dict[str, float] = {}
+resuming_threads: set[str] = set()
 
 
 def _forget(graph: Any, thread_id: str) -> None:
@@ -75,6 +78,13 @@ def _forget(graph: Any, thread_id: str) -> None:
     saver = getattr(graph, "checkpointer", None)
     if saver is not None:
         saver.delete_thread(thread_id)
+
+
+def _remember_pending(graph: Any, thread_id: str) -> None:
+    if thread_id not in pending_threads and len(pending_threads) >= MAX_PENDING_THREADS:
+        oldest = min(pending_threads, key=lambda k: pending_threads[k])
+        _forget(graph, oldest)
+    pending_threads[thread_id] = time.time()
 
 
 def _purge_expired(graph: Any, now: float | None = None) -> None:
@@ -122,6 +132,8 @@ async def _run(graph: Any, payload: Any, thread_id: str) -> AsyncIterator[dict[s
     config = {"configurable": {"thread_id": thread_id}}
     t0 = time.perf_counter()
     tools_used: list[str] = []
+    plan_tokens = 0
+    completed = False
     try:
         async for mode, chunk in graph.astream(payload, config, stream_mode=["messages", "updates"]):
             if mode == "messages":
@@ -137,6 +149,8 @@ async def _run(graph: Any, payload: Any, thread_id: str) -> AsyncIterator[dict[s
                     yield _sse("proposal", {"thread_id": thread_id, "ops": ops})
                 elif node == "plan" and update:
                     for m in update.get("messages", []):
+                        if isinstance(m, AIMessage):
+                            plan_tokens += (getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0)
                         for call in getattr(m, "tool_calls", []) or []:
                             tools_used.append(call["name"])
                             yield _sse("step", {"tool": call["name"], "args": call.get("args", {}), "phase": "start"})
@@ -148,8 +162,9 @@ async def _run(graph: Any, payload: Any, thread_id: str) -> AsyncIterator[dict[s
                     yield _sse("step", {"tool": "guard", "phase": "end", "ok": False, "notes": update["guard_notes"]})
         state = await graph.aget_state(config)
         msgs = state.values.get("messages", [])
-        tokens = sum((getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0) for m in msgs if isinstance(m, AIMessage))
-        usage.add(tokens)
+        tokens = (
+            sum((getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0) for m in msgs if isinstance(m, AIMessage)) or plan_tokens
+        )
         ms = round((time.perf_counter() - t0) * 1000)
         pending = bool(state.next)
         log.info(
@@ -167,14 +182,24 @@ async def _run(graph: Any, payload: Any, thread_id: str) -> AsyncIterator[dict[s
                 }
             )
         )
+        usage.add(tokens)
         if pending:
-            pending_threads[thread_id] = time.time()
+            _remember_pending(graph, thread_id)
         else:
             _forget(graph, thread_id)
+        completed = True
         yield _sse("final", {"text": final_text(msgs), "thread_id": thread_id, "tokens": tokens, "ms": ms, "pending": pending})
+    except asyncio.CancelledError:
+        log.info(
+            json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens, "ms": round((time.perf_counter() - t0) * 1000)})
+        )
+        raise
     except Exception as e:  # noqa: BLE001 — trả lỗi dễ hiểu cho người dùng, chi tiết chỉ vào nhật ký
         log.exception("agent_error thread=%s", thread_id)
+        if plan_tokens:
+            usage.add(plan_tokens)
         _forget(graph, thread_id)
+        completed = True
         if "reasoning_effort" in str(e):
             # vài bậc mô hình không cho dùng công cụ cùng reasoning_effort: lỗi cấu hình, không phải lỗi tạm thời
             log.error(
@@ -187,6 +212,11 @@ async def _run(graph: Any, payload: Any, thread_id: str) -> AsyncIterator[dict[s
             )
             return
         yield _sse("error", {"message": "Trợ lý gặp trục trặc, bạn thử lại sau ít phút nhé.", "kind": type(e).__name__})
+    finally:
+        if not completed:
+            if plan_tokens:
+                usage.add(plan_tokens)
+            _forget(graph, thread_id)
 
 
 @app.post("/agent/chat")
@@ -212,14 +242,26 @@ async def chat(request: Request, body: ChatRequest):  # noqa: ARG001 — slowapi
 
 
 @app.post("/agent/resume")
-async def resume(body: ResumeRequest) -> dict:
-    graph = get_graph()
-    config = {"configurable": {"thread_id": body.thread_id}}
-    state = await graph.aget_state(config)
-    if not state.next:
-        return {"ok": False, "error": "Lượt này không còn chờ duyệt."}
-    await graph.ainvoke(Command(resume=[d.model_dump() for d in body.decisions]), config)
-    _forget(graph, body.thread_id)
-    accepted = sum(d.accept for d in body.decisions)
-    log.info(json.dumps({"ev": "decision", "thread": body.thread_id, "accepted": accepted, "total": len(body.decisions)}))
-    return {"ok": True, "accepted": accepted}
+@limiter.limit(settings.rate_limit)
+async def resume(request: Request, body: ResumeRequest):  # noqa: ARG001 — slowapi cần tham số request
+    try:
+        graph = get_graph()
+    except RuntimeError as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=503)
+    if body.thread_id in resuming_threads:
+        return {"ok": False, "error": "Lượt này đang được xử lý."}
+    resuming_threads.add(body.thread_id)
+    try:
+        _purge_expired(graph)
+        config = {"configurable": {"thread_id": body.thread_id}}
+        state = await graph.aget_state(config)
+        if not state.next:
+            _forget(graph, body.thread_id)
+            return {"ok": False, "error": "Lượt này không còn chờ duyệt."}
+        await graph.ainvoke(Command(resume=[d.model_dump() for d in body.decisions]), config)
+        _forget(graph, body.thread_id)
+        accepted = sum(d.accept for d in body.decisions)
+        log.info(json.dumps({"ev": "decision", "thread": body.thread_id, "accepted": accepted, "total": len(body.decisions)}))
+        return {"ok": True, "accepted": accepted}
+    finally:
+        resuming_threads.discard(body.thread_id)
