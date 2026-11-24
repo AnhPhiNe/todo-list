@@ -27,6 +27,9 @@ const STEP_LABEL: Record<string, string> = {
   propose_move: 'Soạn đề xuất dời việc',
   propose_add_task: 'Soạn đề xuất thêm việc',
   propose_complete: 'Soạn đề xuất đánh dấu xong',
+  get_week_load: 'Xem tải các ngày',
+  get_missed: 'Tìm việc bị lỡ',
+  propose_week_plan: 'Lập kế hoạch nhiều ngày',
   guard: 'Kiểm tra đề xuất',
 };
 
@@ -347,7 +350,7 @@ function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: M
             Bỏ qua
           </button>
           <button className="b w sm" type="button" disabled={chosen.size === 0} onClick={() => onDecide(m, chosen)}>
-            Duyệt {chosen.size === p.ops.length ? 'tất cả' : `${chosen.size} đề xuất`}
+            {chosen.size === 0 ? 'Chưa chọn đề xuất nào' : chosen.size === p.ops.length ? 'Duyệt tất cả' : `Duyệt ${chosen.size} đề xuất`}
           </button>
         </div>
       )}

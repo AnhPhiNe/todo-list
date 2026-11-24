@@ -17,6 +17,7 @@ WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 WEEKDAY_LONG = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 
 # buổi trong ngày: khoảng phút [từ, đến)
+PERIOD_WORDS = {"sang": "sáng", "trua": "trưa", "chieu": "chiều", "toi": "tối", "dem": "đêm"}
 PERIODS = {
     "sang": (480, 720),  # buổi sáng tính từ 8:00, 6:00 quá sớm với đa số
     "trua": (690, 810),
@@ -98,7 +99,14 @@ def resolve_when(text: str, today: date) -> When:
             w.notes.append("ngày không hợp lệ")
 
     # ---- giờ ----
-    period = next((p for p in PERIODS if re.search(rf" {p} ", t)), None)
+    # Buổi khớp trên chữ CÒN DẤU: bỏ dấu thì "tới" (kế tiếp) trùng "tối" (buổi tối), "sáng" thì không sao.
+    # Người dùng gõ không dấu thì mới dùng bản bỏ dấu, và bỏ cụm "tuan toi" (tuần tới) trước khi tìm "toi".
+    accented = fold(text) != text.lower()
+    if accented:
+        period = next((p for p, word in PERIOD_WORDS.items() if re.search(rf" {word} ", raw)), None)
+    else:
+        bare = re.sub(r" tuan toi ", " ", t)
+        period = next((p for p in PERIODS if re.search(rf" {p} ", bare)), None)
     m = re.search(r" (\d{1,2})\s*(?:h|g|gio|:)\s*(\d{1,2}|ruoi)?(?![\d/])", t)
     if m:
         h = int(m.group(1))

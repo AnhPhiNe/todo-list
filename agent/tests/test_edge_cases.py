@@ -202,3 +202,14 @@ def test_hai_khung_cung_ngay(snap):
     assert sched(cx, "t1", "2026-11-23", 540)["ok"]
     assert sched(cx, "t4", "2026-11-23", 1140)["ok"]
     assert "Ngoài khung" in sched(cx, "t7", "2026-11-23", 840)["error"]  # 14:00 không thuộc sáng hay tối
+
+
+def test_toi_khong_phai_toi():
+    sun = date(2026, 11, 22)
+    # "tới" (kế tiếp) không được hiểu là "tối" (buổi tối) — lỗi bắt được khi thử thật
+    assert resolve_when("thứ 2 tuần tới", sun).window is None
+    assert resolve_when("chủ nhật tuần tới", sun).window is None
+    assert resolve_when("tối thứ 2 tuần tới", sun).window == (1080, 1320)
+    assert resolve_when("tuan toi", sun).window is None  # gõ không dấu
+    assert resolve_when("toi mai", sun).window == (1080, 1320)
+    assert resolve_when("sáng mai", sun).window == (480, 720)

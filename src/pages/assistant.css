@@ -48,3 +48,4 @@
 .pg-ai .pday small{font-weight:500;color:var(--tx3)}
 .pg-ai .prop .pday+ul{margin-left:6px}
 .pg-ai .prop em.late{background:rgba(255,138,138,.2);color:#FFC2C2}
+.pg-ai .acts .b:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}

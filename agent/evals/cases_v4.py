@@ -46,6 +46,8 @@ CASES_V4: list[dict] = [
             "before_due": True,
             "max_day_load": 480,
             "forbid_task": ["t25"],
+            # thêm sau khi thử thật: "tuần tới" từng bị hiểu là "buổi tối" (bỏ dấu tới = tối), cả tuần dồn về 18:00
+            "ops": [{"task_id": "t3", "start": [540, 720]}],
         },
     },
     {
