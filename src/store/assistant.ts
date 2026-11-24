@@ -29,21 +29,34 @@ export interface Msg {
   meta?: { tokens: number; ms: number };
 }
 
+/** Phương án dự phòng khi Trợ lý không trả lời được, ví dụ xếp nhanh bằng thuật toán có sẵn. */
+export interface Fallback {
+  label: string;
+  run: () => void;
+}
+
 interface AssistantState {
   msgs: Msg[];
   busy: boolean;
+  /** khung Trợ lý trượt ra ở các trang khác trang Trợ lý */
+  panelOpen: boolean;
+  fallback: Fallback | null;
   push: (m: Omit<Msg, 'id'>) => number;
   patch: (id: number, fn: (m: Msg) => Msg) => void;
   setBusy: (b: boolean) => void;
   clear: () => void;
+  setPanel: (open: boolean) => void;
+  setFallback: (f: Fallback | null) => void;
 }
 
 let seq = 0;
 
-/** Cuộc trò chuyện của phiên này. Không lưu lại khi tải trang: Trợ lý không giữ lịch sử của bạn. */
+/** Cuộc trò chuyện của phiên này, dùng chung cho trang Trợ lý và khung trượt. Không lưu lại khi tải trang. */
 export const useAssistant = create<AssistantState>()((set) => ({
   msgs: [],
   busy: false,
+  panelOpen: false,
+  fallback: null,
   push: (m) => {
     const id = ++seq;
     set((s) => ({ msgs: [...s.msgs, { ...m, id }] }));
@@ -51,5 +64,7 @@ export const useAssistant = create<AssistantState>()((set) => ({
   },
   patch: (id, fn) => set((s) => ({ msgs: s.msgs.map((m) => (m.id === id ? fn(m) : m)) })),
   setBusy: (busy) => set({ busy }),
-  clear: () => set({ msgs: [], busy: false }),
+  clear: () => set({ msgs: [], busy: false, fallback: null }),
+  setPanel: (panelOpen) => set({ panelOpen }),
+  setFallback: (fallback) => set({ fallback }),
 }));

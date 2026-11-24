@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
 import { autoPlan } from '../lib/autoplan';
+import { askAgent } from '../lib/agentActions';
 import {
   addMonths,
   monthGrid,
@@ -494,7 +495,15 @@ export function LichPage() {
             </button>
           ))}
         </div>
-        <button className="b ai" type="button" onClick={placeAll}>
+        <button
+          className="b ai"
+          type="button"
+          onClick={() =>
+            askAgent('Xếp các việc chưa có giờ vào lịch mấy ngày tới giúp mình', {
+              fallback: { label: 'Xếp nhanh (không cần Trợ lý)', run: placeAll },
+            })
+          }
+        >
           <Icon name="spark" />
           Nhịp xếp giúp
         </button>

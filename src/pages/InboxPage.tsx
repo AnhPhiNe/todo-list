@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
 import { autoPlan } from '../lib/autoplan';
+import { askAgent } from '../lib/agentActions';
 import { dropPatch, type Column } from '../lib/board';
 import { dueInfo } from '../lib/due';
 import { parseQuickAdd } from '../lib/quickadd';
@@ -393,12 +394,18 @@ export function InboxPage() {
           className="b ai"
           disabled={!inbox.length}
           onClick={() => {
-            const plan = autoPlan(inbox, data.tasks, { today: td, now });
-            change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
-              ...d,
-              tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
-            }));
-            setSel(null);
+            // xếp nhanh bằng thuật toán có sẵn: chạy ngay, không cần mạng; dùng khi Trợ lý không trả lời được
+            const quickPlan = () => {
+              const plan = autoPlan(inbox, data.tasks, { today: td, now });
+              change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
+                ...d,
+                tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
+              }));
+              setSel(null);
+            };
+            askAgent('Xếp các việc trong Hộp việc vào giờ trống mấy ngày tới giúp mình', {
+              fallback: { label: 'Xếp nhanh (không cần Trợ lý)', run: quickPlan },
+            });
           }}
         >
           <Icon name="spark" />
