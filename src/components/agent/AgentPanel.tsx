@@ -1,0 +1,71 @@
+import { useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Icon } from '../Icon';
+import { cancelPending } from '../../lib/agentActions';
+import { useAssistant } from '../../store/assistant';
+import { AgentChat } from './AgentChat';
+
+/** Khung Trợ lý trượt ra từ bên phải, mở được ở mọi trang (trừ trang Trợ lý, nơi chat đã chiếm cả trang). */
+export function AgentPanel() {
+  const { panelOpen, setPanel, msgs, busy, clear } = useAssistant();
+  const onAssistantPage = useLocation().pathname.startsWith('/tro-ly');
+  const nav = useNavigate();
+  const opener = useRef<HTMLElement | null>(null);
+  const open = panelOpen && !onAssistantPage;
+
+  // nhớ chỗ con trỏ trước khi mở, trả về khi đóng; đóng thì bỏ câu hỏi đang chờ bật Trợ lý
+  useEffect(() => {
+    if (open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      return;
+    }
+    cancelPending();
+    opener.current?.focus?.();
+    opener.current = null;
+  }, [open]);
+
+  useEffect(() => {
+    if (onAssistantPage && panelOpen) setPanel(false);
+  }, [onAssistantPage, panelOpen, setPanel]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+      // hộp thoại khác (Ctrl K, Cài đặt) đang mở thì Esc thuộc về hộp thoại đó
+      if (document.querySelector('[aria-modal="true"]')) return;
+      setPanel(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, setPanel]);
+
+  useEffect(() => {
+    document.body.classList.toggle('ap-open', open);
+    return () => document.body.classList.remove('ap-open');
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <aside className="agent-panel pg-ai" aria-label="Trợ lý Nhịp">
+      <header className="ap-h">
+        <Icon name="spark" size={17} style={{ color: '#FFD27A' }} />
+        <b>Trợ lý Nhịp</b>
+        <span className="ap-acts">
+          {msgs.length > 0 && (
+            <button type="button" className="ap-btn" disabled={busy} onClick={clear} title="Cuộc trò chuyện mới">
+              Mới
+            </button>
+          )}
+          <button type="button" className="ap-btn" onClick={() => nav('/tro-ly')} title="Mở toàn trang">
+            Toàn trang
+          </button>
+          <button type="button" className="ap-x" onClick={() => setPanel(false)} aria-label="Đóng khung Trợ lý">
+            <Icon name="x" size={16} />
+          </button>
+        </span>
+      </header>
+      <AgentChat compact />
+    </aside>
+  );
+}

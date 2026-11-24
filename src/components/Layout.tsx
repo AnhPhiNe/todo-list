@@ -7,6 +7,8 @@ import { SettingsModal } from './SettingsModal';
 import { ShortcutsModal } from './ShortcutsModal';
 import { useStore } from '../store/store';
 import { Toast } from './Toast';
+import { AgentNudge } from './agent/AgentNudge';
+import { AgentPanel } from './agent/AgentPanel';
 import { useFocusWatcher } from './useFocusWatcher';
 import { isWelcomed, Welcome } from './Welcome';
 
@@ -65,6 +67,8 @@ export function Layout() {
         </main>
       )}
       <Toast />
+      <AgentPanel />
+      <AgentNudge />
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />

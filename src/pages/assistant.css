@@ -55,3 +55,30 @@
 .pg-ai .prop .cl{display:flex;gap:12px;min-width:0}
 .pg-ai .prop .cl b{flex:none;width:96px;font-weight:600;color:var(--tx2);font-variant-numeric:tabular-nums}
 .pg-ai .prop .cl i{font-style:normal;color:var(--tx3)}
+
+/* khung Trợ lý trượt ra ở mọi trang */
+.agent-panel{position:fixed;top:16px;right:16px;bottom:16px;width:min(440px,calc(100vw - 32px));z-index:100;display:flex;flex-direction:column;border-radius:24px;background:rgba(16,25,46,.94);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 80px -20px rgba(0,0,0,.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:apin .28s var(--spring,ease-out)}
+@keyframes apin{from{transform:translateX(24px);opacity:0}}
+.agent-panel .ap-h{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.agent-panel .ap-h b{font:800 15px var(--fd)}
+.agent-panel .ap-acts{margin-left:auto;display:flex;align-items:center;gap:4px}
+.agent-panel .ap-btn{font-size:12.5px;font-weight:600;color:var(--tx2);padding:5px 9px;border-radius:9px}
+.agent-panel .ap-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+.agent-panel .ap-x{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--tx2)}
+.agent-panel .ap-x:hover{background:rgba(255,255,255,.1);color:#fff}
+.agent-panel .chat{padding:10px 14px 12px}
+.agent-panel .chat>*{max-width:none}
+.agent-panel .u{margin:0 0 0 auto!important;max-width:85%!important}
+.agent-panel .hello h2{font-size:19px}
+.agent-panel .composer{width:calc(100% - 24px);margin:0 12px 12px}
+
+.pg-ai .fb{align-self:flex-start;width:auto!important;margin:0!important}
+@media (prefers-reduced-motion:reduce){.agent-panel{animation:none}}
+/* gợi ý nhỏ ở Hôm nay */
+.agent-nudge{position:fixed;right:24px;bottom:64px;z-index:60;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:99px;background:rgba(16,25,46,.82);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:13.5px;color:#fff;box-shadow:0 14px 40px -16px rgba(0,0,0,.6)}
+.agent-nudge .nx{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--tx2)}
+.agent-nudge .nx:hover{background:rgba(255,255,255,.12);color:#fff}
+.pg-ai .prop .cl b{white-space:nowrap;width:auto;min-width:96px}
+.agent-panel .prop .cl b{min-width:0}
+/* màn hình rộng: trang nhường chỗ cho khung Trợ lý thay vì bị che (nút ở góc phải trang vẫn bấm được) */
+@media (min-width:1180px){body.ap-open .page{right:472px;transition:right .25s ease}}

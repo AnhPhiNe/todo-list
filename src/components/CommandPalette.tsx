@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { isRealEnter } from '../lib/keys';
 import { parseQuickAdd } from '../lib/quickadd';
 import { today, fmtDuration } from '../lib/time';
+import { askAgent } from '../lib/agentActions';
+import { foldVi } from '../lib/fold';
 import { Icon } from './Icon';
 import { ROUTES } from './routes';
 import type { IconName } from './icons';
@@ -19,6 +21,18 @@ interface Item {
   run: () => void;
 }
 
+const ASK_START = /^(xep|doi|sap|len lich|lap ke hoach|chuan bi|giup|nho|tuan nay|tuan toi|tuan sau|hom nay|ngay mai|chieu nay|toi nay|toi mai|nhung viec|viec nao|bao nhieu|minh)(\s|$)/;
+
+
+// "Xếp quần áo vào tủ", "Chuẩn bị quà cho mẹ" là việc vặt, không phải yêu cầu xếp lịch: cần có mốc thời gian
+const TIME_WORD = /(^|\s)(hom nay|mai|tuan|thang|thu [2-7]|chu nhat|cn|sang|trua|chieu|toi|gio|lich|ke hoach|tap trung|bao nhieu)(\s|$)/;
+
+/** Câu có dáng một yêu cầu cho Trợ lý: có dấu hỏi, hoặc bắt đầu bằng động từ sắp xếp hay mốc thời gian. */
+export function looksLikeAsk(raw: string): boolean {
+  const t = foldVi(raw.trim());
+  return t.endsWith('?') || (t.split(/\s+/).length >= 3 && ASK_START.test(t) && TIME_WORD.test(t));
+}
+
 /** Hỏi Nhịp (Ctrl K): tìm trang, việc, thói quen; gõ chữ mới để thêm việc hoặc hỏi trợ lý. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const nav = useNavigate();
@@ -28,11 +42,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  // focus ngay khi bảng mở (trước khi trình duyệt vẽ), để chữ gõ liền sau Ctrl K không rơi xuống trang bên dưới
+  useLayoutEffect(() => {
     if (open) {
       setQ('');
       setIdx(0);
-      setTimeout(() => inputRef.current?.focus(), 30);
+      inputRef.current?.focus();
     }
   }, [open]);
 
@@ -44,7 +59,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     if (!raw) {
       out.push(
         { key: 'qa1', section: 'Thao tác nhanh', label: 'Bắt đầu phiên tập trung 25 phút', hint: 'Tập trung', icon: 'timer', quick: true, run: go('/tap-trung?min=25&go=1') },
-        { key: 'qa2', section: 'Thao tác nhanh', label: 'Nhờ Nhịp tự xếp lịch hôm nay', hint: 'Lịch', icon: 'spark', quick: true, run: go('/lich?ai=1') },
+        {
+          key: 'qa2',
+          section: 'Thao tác nhanh',
+          label: 'Nhờ Nhịp xếp các việc chưa có giờ',
+          hint: 'Trợ lý',
+          icon: 'spark',
+          quick: true,
+          run: () => askAgent('Xếp các việc chưa có giờ vào hôm nay và mấy ngày tới giúp mình'),
+        },
         { key: 'qa3', section: 'Thao tác nhanh', label: 'Khép lại ngày với Nhật ký', hint: '1 phút', icon: 'book', quick: true, run: go('/nhat-ky') },
         { key: 'qa4', section: 'Thao tác nhanh', label: 'Xem phím tắt', hint: '?', icon: 'spark', run: () => window.dispatchEvent(new Event('nhip:help')) },
       );
@@ -86,8 +109,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             addQuickTask(parsed.title ? parsed : { title: raw.charAt(0).toUpperCase() + raw.slice(1) });
           },
         },
-        { key: 'ask', section: 'Tạo nhanh', label: `Hỏi Nhịp “${raw}”`, hint: 'Trợ lý', icon: 'spark', run: go(`/tro-ly?q=${encodeURIComponent(raw)}`) },
       );
+      const ask: Item = { key: 'ask', section: 'Hỏi Trợ lý', label: `Hỏi Nhịp “${raw}”`, hint: 'Enter', icon: 'spark', quick: true, run: () => askAgent(raw) };
+      // câu giống một yêu cầu hay câu hỏi thì đưa "Hỏi Nhịp" lên đầu để Enter là gửi cho Trợ lý
+      if (looksLikeAsk(raw)) out.unshift(ask);
+      else out.push({ ...ask, section: 'Tạo nhanh', hint: 'Trợ lý' });
     }
     return out;
   }, [q, data, nav, addQuickTask]);
