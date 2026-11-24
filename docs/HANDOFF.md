@@ -22,7 +22,7 @@ Tài liệu chính:
 - **Chính xác và cẩn thận quan trọng hơn ép 100%.** Chấm eval theo 3 loại: đúng, hỏi lại, sai. Mục tiêu là tỉ lệ sai gần 0.
 - **Yêu cầu không rõ thì hỏi lại trước khi làm.** Áp dụng cho cả chủ dự án lẫn người dùng của Agent. Câu đã rõ thì làm luôn, không hỏi thừa.
 - **Không đọc, in hay nhập khóa OpenAI** trong `agent/.env`. Chủ dự án tự đặt khóa.
-- **Không có remote, không push.** Thao tác phá hủy thì xác nhận trước.
+- **Remote:** `origin` là `https://github.com/AnhPhiNe/todo-list.git`, nhánh `main` đã push ngày 24/11/2026. Chỉ push khi chủ dự án bảo. Trước khi push, kiểm không có `.env` hay khóa trong lịch sử. Thao tác phá hủy thì xác nhận trước.
 - Commit message viết bằng tiếng Việt, mô tả cụ thể. Cuối message có dòng `Co-Authored-By` theo hướng dẫn của môi trường.
 
 ## 3. Trạng thái hiện tại
