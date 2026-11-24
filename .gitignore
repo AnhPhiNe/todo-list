@@ -26,9 +26,12 @@ desktop.ini
 # Worktree của các agent chạy song song
 .claude/worktrees/
 
-# Ảnh chụp nháp khi làm mockup; chỉ giữ bộ ảnh chuẩn cuối cùng
-mockups/anh/*
-!mockups/anh/ban-cuoi/
+# Tư liệu thiết kế và mã cũ: chỉ giữ trên máy, không đưa lên repo
+mockups/
+legacy-src/
+13-lich.html
+scripts/scope-css.py
+docs/page-port-guide.md
 
 # Agent (Python)
 agent/.venv/

@@ -1,6 +1,6 @@
 # Tiêu chí UX cho mọi trang của Nhịp
 
-Một trang chỉ được coi là xong khi đạt các mục dưới đây, ngoài việc giống ảnh mockup.
+Một trang chỉ được coi là xong khi đạt các mục dưới đây, ngoài việc giống bản thiết kế.
 
 ## Thao tác chung
 

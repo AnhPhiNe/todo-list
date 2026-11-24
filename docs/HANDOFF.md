@@ -11,7 +11,7 @@ Viết ngày 24/11/2026 để một agent khác tiếp tục công việc. Đọ
 Tài liệu chính:
 - [agent/README.md](../agent/README.md): cách chạy, kiến trúc, **bảng kết quả eval từ v1 đến v8** và các bài học.
 - [docs/agent-design.md](agent-design.md): thiết kế đầy đủ. Mục 17 là kế hoạch đợt 2 và 3, kèm điều kiện gộp nhánh.
-- Các tài liệu khác của app: `docs/today-engine.md`, `docs/ux-checklist.md`, `docs/page-port-guide.md`.
+- Các tài liệu khác của app: `docs/today-engine.md`, `docs/ux-checklist.md`. Mockup thiết kế, mã cũ và hướng dẫn chuyển mockup thành trang (`mockups/`, `legacy-src/`, `docs/page-port-guide.md`) chỉ nằm trên máy chủ dự án, đã gitignore.
 
 ## 2. Cách chủ dự án muốn làm việc (bắt buộc giữ)
 

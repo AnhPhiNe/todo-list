@@ -1,6 +1,6 @@
 # Cảnh Hôm nay (src/pages/today)
 
-`engine.ts`, `markup.ts` và `today.css` được chuyển cơ học từ mockup `mockups/11-quang-canh.html`
+`engine.ts`, `markup.ts` và `today.css` được chuyển cơ học từ bản mockup HTML “Quang cảnh” (tư liệu thiết kế, chỉ giữ trên máy, không có trong repo)
 để giữ nguyên hình và chuyển động (bầu trời canvas, mặt trời kéo được, mây, hoa, bụi cây).
 
 - Dữ liệu vào ra qua đối tượng `host` do `TodayPage.tsx` dựng (đọc việc đã xếp giờ hôm nay và thói quen từ kho chung,
