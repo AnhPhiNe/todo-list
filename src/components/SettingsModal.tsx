@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { today } from '../lib/time';
 import { useStore } from '../store/store';
 import { appDataSchema } from '../store/types';
@@ -16,6 +16,12 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
   const [sure, setSure] = useState(false);
   const [clearSure, setClearSure] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!open) {
+      setSure(false);
+      setClearSure(false);
+    }
+  }, [open]);
   if (!open) return <div className="nscrim" />;
 
   const goal = data.settings.focusGoalMinutes;

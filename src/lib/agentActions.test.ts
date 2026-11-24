@@ -13,7 +13,16 @@ beforeEach(() => {
 
 describe('Hỏi Nhịp từ Ctrl K', () => {
   it('nhận ra câu giống yêu cầu hoặc câu hỏi', () => {
-    for (const q of ['Xếp hết việc vào tuần tới', 'dời việc đi chợ sang mai', 'tuần này mình tập trung bao nhiêu', 'Mai có gì cần làm?', 'xep viec vao toi mai', 'Từ giờ đừng xếp việc sau 9 giờ tối']) 
+    for (const q of [
+      'Xếp hết việc vào tuần tới',
+      'dời việc đi chợ sang mai',
+      'tuần này mình tập trung bao nhiêu',
+      'Mai có gì cần làm?',
+      'xep viec vao toi mai',
+      'Từ giờ đừng xếp việc sau 9 giờ tối',
+      'Từ nay đừng xếp việc sau 21:00',
+      'Xếp việc gọi nha sĩ 9h',
+    ])
       expect(looksLikeAsk(q)).toBe(true);
   });
   it('tên việc ngắn hay chữ thường thì vẫn là thêm việc', () => {
@@ -49,6 +58,34 @@ describe('askAgent', () => {
     expect(st.panelOpen).toBe(false);
     expect(answer.error).toBeTruthy();
     expect(st.fallback?.msgId).toBe(answer.id);
+  });
+
+  it('luồng SSE đứt ngang không có final vẫn báo lỗi và giữ phương án dự phòng', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('event: token\ndata: {"text":"Đang..."}\n\n'));
+        c.close();
+      },
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }));
+    askAgent('Xếp giúp', { onAssistantPage: true, fallback: { label: 'Xếp nhanh', run: vi.fn() } });
+    await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false));
+    const st = useAssistant.getState();
+    const answer = st.msgs[st.msgs.length - 1];
+    expect(answer.error).toContain('Mất kết nối');
+    expect(st.fallback?.msgId).toBe(answer.id);
+  });
+
+  it('hủy ngay lúc fetch vẫn ghi “Đã dừng.” và không báo lỗi', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const err = new DOMException('Aborted', 'AbortError');
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(err);
+    askAgent('Xếp giúp', { onAssistantPage: true });
+    await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false));
+    const answer = useAssistant.getState().msgs[useAssistant.getState().msgs.length - 1];
+    expect(answer.text).toBe('Đã dừng.');
+    expect(answer.error).toBeUndefined();
   });
 });
 

@@ -102,4 +102,39 @@ describe('áp đề xuất của Trợ lý', () => {
     expect(r.results[0].ok).toBe(true);
     expect(r.data.memories.map((m) => m.text)).toEqual(['Không xếp việc sau 20:00']);
   });
+
+  it('từ chối số thập phân, ngày không có thật, add_task quá khứ và loại đề xuất lạ', () => {
+    const d = seedData(TODAY);
+    const { results } = applyOps(
+      d,
+      [
+        op({ type: 'schedule', args: { task_id: 't1', date: '2026-11-23', start: 540.5 } }),
+        op({ type: 'add_task', args: { title: 'Test lẻ', duration: 30.5 } }),
+        op({ type: 'schedule', args: { task_id: 't2', date: '2026-02-31', start: 600 } }),
+        op({ type: 'add_task', args: { title: 'Việc hôm qua', date: '2026-11-21', duration: 30 } }),
+        op({ type: 'la_lam' as AgentOp['type'], args: { task_id: 't1' } }),
+      ],
+      TODAY,
+      id,
+    );
+    expect(results.map((r) => r.ok)).toEqual([false, false, false, false, false]);
+    expect(results[3].reason).toBe('ngày đã qua');
+    expect(results[4].reason).toBe('loại đề xuất không hợp lệ');
+  });
+
+  it('readSse xử lý đúng CRLF cắt ngang chunk và khối cuối không có dòng trống kết thúc', async () => {
+    const parts = ['event: token\r\ndata: {"text":"A"}\r', '\n\r\nevent: final\r\ndata: {"text":"B"}'];
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        parts.forEach((p) => c.enqueue(new TextEncoder().encode(p)));
+        c.close();
+      },
+    });
+    const out = [];
+    for await (const e of readSse(body)) out.push(e);
+    expect(out).toEqual([
+      { event: 'token', data: '{"text":"A"}' },
+      { event: 'final', data: '{"text":"B"}' },
+    ]);
+  });
 });

@@ -25,7 +25,7 @@ const ASK_START = /^(xep|tu gio|tu nay|doi|sap|len lich|lap ke hoach|chuan bi|gi
 
 
 // "Xếp quần áo vào tủ", "Chuẩn bị quà cho mẹ" là việc vặt, không phải yêu cầu xếp lịch: cần có mốc thời gian
-const TIME_WORD = /(^|\s)(hom nay|mai|tuan|thang|thu [2-7]|chu nhat|cn|sang|trua|chieu|toi|gio|lich|ke hoach|tap trung|bao nhieu)(\s|$)/;
+const TIME_WORD = /(^|\s)(hom nay|mai|tuan|thang|thu [2-7]|chu nhat|cn|sang|trua|chieu|toi|gio|lich|ke hoach|tap trung|bao nhieu|\d{1,2}(:\d{2}|h(\d{2})?))(\s|$)/;
 
 /** Câu có dáng một yêu cầu cho Trợ lý: có dấu hỏi, hoặc bắt đầu bằng động từ sắp xếp hay mốc thời gian. */
 export function looksLikeAsk(raw: string): boolean {
@@ -53,7 +53,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const items = useMemo<Item[]>(() => {
     const raw = q.trim();
-    const lq = raw.toLowerCase();
+    const fq = foldVi(raw);
     const go = (path: string) => () => nav(path);
     const out: Item[] = [];
     if (!raw) {
@@ -72,12 +72,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         { key: 'qa4', section: 'Thao tác nhanh', label: 'Xem phím tắt', hint: '?', icon: 'spark', run: () => window.dispatchEvent(new Event('nhip:help')) },
       );
     }
-    ROUTES.filter((r) => !raw || r.label.toLowerCase().includes(lq) || r.hint.toLowerCase().includes(lq)).forEach((r) =>
+    ROUTES.filter((r) => !raw || foldVi(r.label).includes(fq) || foldVi(r.hint).includes(fq)).forEach((r) =>
       out.push({ key: 'r' + r.key, section: 'Đi tới', label: r.label, icon: r.icon, run: go(r.path) }),
     );
     const labelOf = (id: string) => data.labels.find((l) => l.id === id);
     data.tasks
-      .filter((t) => t.status !== 'done' && (!raw || t.title.toLowerCase().includes(lq)))
+      .filter((t) => t.status !== 'done' && (!raw || foldVi(t.title).includes(fq)))
       .slice(0, raw ? 5 : 3)
       .forEach((t) =>
         out.push({
@@ -86,12 +86,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           label: t.title,
           hint: fmtDuration(t.duration),
           dot: labelOf(t.labelId)?.color,
-          run: go(t.status === 'inbox' ? `/hop-viec?sel=${t.id}` : '/lich'),
+          run: go(t.status === 'inbox' ? `/hop-viec?sel=${t.id}` : t.status === 'later' ? '/hop-viec?y=c' : '/lich'),
         }),
       );
     const td = today();
     data.habits
-      .filter((h) => !raw || h.name.toLowerCase().includes(lq))
+      .filter((h) => !raw || foldVi(h.name).includes(fq))
       .slice(0, raw ? 4 : 2)
       .forEach((h) =>
         out.push({ key: 'h' + h.id, section: 'Thói quen hôm nay', label: h.name, hint: h.log[td] ? 'Đã xong ✓' : 'Chưa tick', icon: 'leaf', run: go('/thoi-quen') }),
@@ -155,6 +155,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           <input
             ref={inputRef}
             value={q}
+            maxLength={2000}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}
             placeholder="Tìm trang, việc… hoặc gõ để thêm việc mới"

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { dueInfo } from '../lib/due';
 import { diffDays, fmtDuration } from '../lib/time';
+import { useAssistant } from '../store/assistant';
 import type { Label, Task } from '../store/types';
 
 export type CardAction = 'today' | 'later' | 'sched' | 'gone';
@@ -73,8 +74,21 @@ export function InboxCards({ tasks, today, labelOf, hint, onAct, total, summary 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (el.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        !el ||
+        el.tagName === 'INPUT' ||
+        el.tagName === 'TEXTAREA' ||
+        el.isContentEditable ||
+        Boolean(document.querySelector('[aria-modal="true"]')) ||
+        useAssistant.getState().panelOpen
+      )
+        return;
       const map: Record<string, CardAction> = { ArrowRight: 'today', ArrowLeft: 'later', ArrowUp: 'sched', ArrowDown: 'gone' };
       if (map[e.key]) {
         e.preventDefault();

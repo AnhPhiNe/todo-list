@@ -28,22 +28,42 @@ export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator
   const reader = body.getReader();
   const dec = new TextDecoder();
   let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+  const parseBlock = (block: string) => {
+    let event = 'message';
+    const data: string[] = [];
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+    }
+    return data.length ? { event, data: data.join('\n') } : null;
+  };
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) {
+        buf = (buf + dec.decode()).replace(/\r\n/g, '\n');
+        break;
+      }
+      buf = (buf + dec.decode(value, { stream: true })).replace(/\r\n/g, '\n');
+      let i: number;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const item = parseBlock(buf.slice(0, i));
+        buf = buf.slice(i + 2);
+        if (item) yield item;
+      }
+    }
     let i: number;
     while ((i = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, i);
+      const item = parseBlock(buf.slice(0, i));
       buf = buf.slice(i + 2);
-      let event = 'message';
-      const data: string[] = [];
-      for (const line of block.split('\n')) {
-        if (line.startsWith('event:')) event = line.slice(6).trim();
-        else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
-      }
-      if (data.length) yield { event, data: data.join('\n') };
+      if (item) yield item;
     }
+    if (buf.trim()) {
+      const item = parseBlock(buf);
+      if (item) yield item;
+    }
+  } finally {
+    reader.releaseLock();
   }
 }
 
@@ -57,7 +77,7 @@ export async function* chat(message: string, history: ChatTurn[], snapshot: Agen
       signal,
     });
   } catch (e) {
-    if ((e as Error).name === 'AbortError') return;
+    if ((e as Error).name === 'AbortError') throw e;
     yield { type: 'error', message: 'Chưa kết nối được máy chủ Trợ lý. Kiểm tra máy chủ đang chạy rồi thử lại nhé.' };
     return;
   }
@@ -79,12 +99,18 @@ export async function* chat(message: string, history: ChatTurn[], snapshot: Agen
     yield { type: 'error', message: msg };
     return;
   }
+  let terminated = false;
   for await (const { event, data } of readSse(res.body)) {
     try {
-      yield { type: event, ...JSON.parse(data) } as AgentEvent;
+      const ev = { type: event, ...JSON.parse(data) } as AgentEvent;
+      if (ev.type === 'final' || ev.type === 'error') terminated = true;
+      yield ev;
     } catch {
       /* bỏ qua sự kiện hỏng */
     }
+  }
+  if (!terminated && !signal?.aborted) {
+    yield { type: 'error', message: 'Mất kết nối với Trợ lý giữa chừng. Bạn thử lại nhé.' };
   }
 }
 

@@ -13,6 +13,7 @@ import { isRealEnter } from '../lib/keys';
 import { addDays, diffDays, fmtClock, fmtDuration, nowMinutes, today } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { LABEL_SWATCHES as SWATCHES, useStore } from '../store/store';
+import { useAssistant } from '../store/assistant';
 import type { Label, Task } from '../store/types';
 import { InboxBoard } from './InboxBoard';
 import { InboxCards, type CardAction } from './InboxCards';
@@ -78,12 +79,17 @@ export function InboxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  // mở từ nút "Thêm việc" ở Hôm nay: đưa con trỏ vào ô gõ nhanh
+  // mở từ nút "Thêm việc" ở Hôm nay (?n=1) hoặc chọn việc từ Hỏi Nhịp (?sel=...)
   useEffect(() => {
     if (sp.get('n')) inputRef.current?.focus();
-    // chỉ khi mở trang
+    const pickId = sp.get('sel');
+    if (pickId && useStore.getState().data.tasks.some((t) => t.id === pickId && t.status === 'inbox')) {
+      setLabelFilter(null);
+      setSel(pickId);
+    }
+    // theo dõi sp để điều hướng từ Ctrl K khi đang đứng sẵn ở Hộp việc cũng chọn đúng việc
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [sp]);
 
   useEffect(() => {
     if (labelFilter && !labels.some((l) => l.id === labelFilter)) setLabelFilter(null);
@@ -126,9 +132,21 @@ export function InboxPage() {
   })();
 
   /* ---------- hành động ---------- */
+  const leavingRef = useRef<string | null>(null);
+  const leaveTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (leaveTimer.current !== null) clearTimeout(leaveTimer.current);
+    },
+    [],
+  );
   const leave = (id: string, fn: () => void) => {
+    if (leavingRef.current) return;
+    leavingRef.current = id;
     setLeaving(id);
-    setTimeout(() => {
+    leaveTimer.current = window.setTimeout(() => {
+      leavingRef.current = null;
+      leaveTimer.current = null;
       setLeaving(null);
       fn();
     }, 260);
@@ -169,14 +187,29 @@ export function InboxPage() {
   /* ---------- phím tắt ---------- */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        !el ||
+        el.tagName === 'INPUT' ||
+        el.tagName === 'TEXTAREA' ||
+        el.isContentEditable ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        Boolean(document.querySelector('[aria-modal="true"]')) ||
+        useAssistant.getState().panelOpen
+      )
+        return;
       const k = e.key.toLowerCase();
       const cur = ordered.find((t) => t.id === sel);
       if (pop) {
         // menu đang mở: phím 1-4 chọn nhanh giờ, Esc đóng
-        if (k === 'escape') setPop(null);
-        else if (pop.kind === 'sched' && /^[1-4]$/.test(k)) {
+        if (k === 'escape') {
+          e.preventDefault();
+          setPop(null);
+        } else if (pop.kind === 'sched' && /^[1-4]$/.test(k)) {
           const t = data.tasks.find((x) => x.id === pop.id);
           const o = t && schedOptions(t)[+k - 1];
           if (t && o) {
@@ -367,6 +400,10 @@ export function InboxPage() {
     else if (a === 'gone') drop(t);
     else {
       const o = schedOptions(t)[0];
+      if (!o) {
+        useStore.getState().say('Ba ngày tới đã kín lịch, thử để sau hoặc xếp trên Lịch nhé.');
+        return;
+      }
       schedule(t, o.date, o.start);
     }
   };
@@ -398,7 +435,12 @@ export function InboxPage() {
             const quickPlan = () => {
               // đọc dữ liệu mới nhất lúc bấm, không dùng bản chụp lúc mở khung Trợ lý
               const fresh = useStore.getState().data.tasks;
-              const plan = autoPlan(fresh.filter((t) => t.status === 'inbox'), fresh, { today: today(), now: nowMinutes() });
+              const pending = fresh.filter((t) => t.status === 'inbox');
+              if (!pending.length) {
+                useStore.getState().say('Hộp việc đã trống rồi.');
+                return;
+              }
+              const plan = autoPlan(pending, fresh, { today: today(), now: nowMinutes() });
               change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
                 ...d,
                 tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
