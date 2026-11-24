@@ -62,13 +62,13 @@ Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để th
 ## Kiểm thử và đánh giá
 
 ```bash
-.venv/Scripts/python -m pytest          # 77 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
+.venv/Scripts/python -m pytest          # 80 test: công cụ, ngày giờ, guard, đồ thị, API, trường hợp biên
 .venv/Scripts/ruff check app tests evals
 .venv/Scripts/python -m evals.run --models gpt-6.1-terra   # thêm vài mô hình, cách nhau dấu phẩy, để so sánh
 # theo dõi tiến độ khi chạy nền: Get-Content evals/results/progress.txt -Wait
 ```
 
-Bộ đánh giá: **31 ca tiếng Việt** trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
+Bộ đánh giá: **46 ca tiếng Việt** (31 ban đầu, 15 thêm sau review, gồm 5 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
 
 Chấm bằng luật để lặp lại được:
 
@@ -93,6 +93,16 @@ Mặc định chọn **gpt-6.1-terra, `reasoning_effort=medium`**: qua mọi ca,
 | gpt-6.1-terra · high | v1 | 87% | 75% | 100% | 100% | 10,7 s | 14,5 s | 5.754 |
 | gpt-6.1-sol · low | v1 | 97% | 94% | 100% | 100% | 12,9 s | 18,4 s | 5.659 |
 | gpt-5.6-luna · none | v1 | 90% | 81% | 100% | 100% | 2,8 s | 4,8 s | 5.619 |
+
+**Lời nhắc v3** (sau code review lời nhắc; thêm 15 ca, trong đó 5 ca *giữ kín* viết trước khi sửa lời nhắc và không dùng để chỉnh):
+
+| gpt-6.1-terra · medium | Ca | Qua | Giữ kín | Trúng đệm | p50 | p95 | Token TB |
+|---|---|---|---|---|---|---|---|
+| v2 trên 15 ca mới | 15 | 87% | 80% | 89% | 11,9 s | 17,6 s | 8.131 |
+| **v3 trên 15 ca mới** | 15 | **93%** | 80% | 90% | 11,9 s | — | 11.360 |
+| **v3 trên toàn bộ** | 46 | **98%** | 80% | 91% | 11,6 s | 20,5 s | 9.666 |
+
+v3 đổi: phần cố định đứng trước để trúng đệm, thứ tự ưu tiên (an toàn > đúng dữ liệu > hữu ích > ngắn), quy trình 5 bước thay cho chain of thought (mô hình suy luận đã tự nghĩ), 3 ví dụ few-shot không trùng ca đánh giá, ước lượng thời lượng, giờ vàng, giới hạn lượt, nhãn là dữ liệu có rào chắn. Ngoài lời nhắc: `guard` ép khung giờ người dùng nói ("tối mai" không thể ra 8:00), lịch sử gửi kèm kết quả duyệt. Cái giá: token tăng khoảng 40% (lời nhắc dài hơn, gọi thêm giờ vàng), phần lớn được đệm. Ca giữ kín còn trượt H03 ("đầu tuần sau" khi hôm nay là Chủ nhật): Agent hỏi lại thứ 2 hay thứ 3, một cách xử lý hợp lý mà bộ chấm chưa chấp nhận; giữ nguyên để điểm giữ kín trung thực.
 
 Điều rút ra:
 
