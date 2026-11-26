@@ -51,6 +51,13 @@ interface Tip {
   text: string;
 }
 
+/** Nhãn gọn cho biểu đồ hẹp: 1g40, 45p. */
+function fmtShort(m: number): string {
+  if (m < 60) return `${m}p`;
+  const r = m % 60;
+  return `${Math.floor(m / 60)}g${r ? String(r).padStart(2, '0') : ''}`;
+}
+
 /** Thanh có góc trên bo tròn. */
 function roundedBar(x: number, y: number, w: number, h: number): string {
   const r = Math.min(8, h, w / 2);
@@ -73,6 +80,7 @@ export function StatsPage() {
     );
   const [table, setTable] = useState(false);
   const [tip, setTip] = useState<Tip | null>(null);
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const [chartRef, size] = useSize<HTMLDivElement>();
 
   const goal = data.settings.focusGoalMinutes;
@@ -98,8 +106,9 @@ export function StatsPage() {
   /* ----- biểu đồ chính ----- */
   const W = size.w;
   const H = Math.max(150, size.h - 4);
-  const L = 44;
-  const PR = W - 68;
+  const compact = W > 0 && W < 460;
+  const L = compact ? 38 : 44;
+  const PR = W - (compact ? 14 : 68);
   const T = 26;
   const B = 26;
   const n = series.length;
@@ -123,12 +132,20 @@ export function StatsPage() {
     const goalLine = (
       <g>
         <line className="goal" x1={L} x2={PR} y1={yGoal} y2={yGoal} />
-        <text x={PR + 10} y={yGoal - 1} style={{ fill: '#FFD684', fontWeight: 700 }}>
-          Mục tiêu
-        </text>
-        <text x={PR + 10} y={yGoal + 14} style={{ fill: 'rgba(255,214,132,.92)' }}>
-          {fmtDuration(goal)}
-        </text>
+        {compact ? (
+          <text x={PR - 2} y={yGoal - 5} textAnchor="end" style={{ fill: '#FFD684', fontWeight: 700, fontSize: 11 }}>
+            Mục tiêu {fmtDuration(goal)}
+          </text>
+        ) : (
+          <>
+            <text x={PR + 10} y={yGoal - 1} style={{ fill: '#FFD684', fontWeight: 700 }}>
+              Mục tiêu
+            </text>
+            <text x={PR + 10} y={yGoal + 14} style={{ fill: 'rgba(255,214,132,.92)' }}>
+              {fmtDuration(goal)}
+            </text>
+          </>
+        )}
       </g>
     );
     const defs = (
@@ -175,8 +192,9 @@ export function StatsPage() {
             const fill = isBest ? 'url(#gbPeak)' : isHit ? 'url(#gbHit)' : p.isToday ? 'url(#gbToday)' : 'url(#gbSub)';
             const cx = x + w / 2;
             const ly = y - 10 - (p.isToday && !isHit ? 15 : 0);
-            const lbl = (isHit ? '✓ ' : '') + fmtDuration(p.minutes);
-            const nearGoal = Math.abs(ly - 4 - yGoal) < 11;
+            const lbl = (isHit ? '✓ ' : '') + (compact ? fmtShort(p.minutes) : fmtDuration(p.minutes));
+            const showLbl = !compact || isBest || p.isToday || activeIdx === i;
+            const nearGoal = showLbl && Math.abs(ly - 4 - yGoal) < 11;
             const pw = Math.max(46, lbl.length * 6.6 + 12);
             return (
               <g key={p.date}>
@@ -186,10 +204,12 @@ export function StatsPage() {
                   <line x1={x + 6} x2={x + w - 6} y1={y + 1} y2={y + 1} stroke={p.isToday ? 'rgba(190,218,255,.8)' : 'rgba(186,212,255,.45)'} strokeWidth="1.6" strokeLinecap="round" />
                 )}
                 {nearGoal && <rect x={cx - pw / 2} y={ly - 13} width={pw} height={18} rx={6} fill="rgba(18,30,52,.92)" stroke="rgba(255,255,255,.12)" strokeWidth="1" />}
-                <text className="vl" x={cx} y={ly} textAnchor="middle" style={{ fill: isBest ? '#FFF0B8' : isHit ? '#FFE29A' : p.isToday ? '#D6E7FF' : 'rgba(255,255,255,.82)' }}>
-                  {lbl}
-                </text>
-                {p.isToday && !isHit && (
+                {showLbl && (
+                  <text className="vl" x={cx} y={ly} textAnchor="middle" style={{ fill: isBest ? '#FFF0B8' : isHit ? '#FFE29A' : p.isToday ? '#D6E7FF' : 'rgba(255,255,255,.82)' }}>
+                    {lbl}
+                  </text>
+                )}
+                {p.isToday && !isHit && !compact && (
                   <text x={cx} y={y - 10} textAnchor="middle" style={{ fill: '#BFD8FF', fontSize: 12, fontWeight: 600 }}>
                     còn {fmtDuration(goal - p.minutes)}
                   </text>
@@ -212,6 +232,11 @@ export function StatsPage() {
                     showTip(r.left + cx, r.top + Math.max(18, y - 26), p.label, `${fmtDuration(p.minutes)} · ${isHit ? 'Đạt mục tiêu' : `Còn thiếu ${fmtDuration(goal - p.minutes)}`}`);
                   }}
                   onMouseLeave={hideTip}
+                  onClick={() => {
+                    setActiveIdx(i);
+                    const r = (document.querySelector('.pg-stats .cv svg') as SVGSVGElement | null)?.getBoundingClientRect();
+                    if (r) showTip(r.left + cx, r.top + Math.max(18, y - 26), p.label, `${fmtDuration(p.minutes)} · ${isHit ? 'Đạt mục tiêu' : `Còn thiếu ${fmtDuration(goal - p.minutes)}`}`);
+                  }}
                 />
               </g>
             );

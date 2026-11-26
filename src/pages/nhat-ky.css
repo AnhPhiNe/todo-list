@@ -115,3 +115,11 @@
 @media (prefers-reduced-motion:reduce){.pg-journal .moods.nudge{animation:none}
 }
 .pg-journal .ro .foot .del{margin-left:auto}
+
+/* ===== điện thoại: viết trang hôm nay trước, ký ức và tâm trạng nằm dưới ===== */
+@media (max-width:900px){
+  .pg-journal .body{padding:0 12px 18px!important}
+  .pg-journal .main{order:-1;padding-right:0;align-items:stretch}
+  .pg-journal .past{border-right:0!important;padding-right:0;border-top:1px solid var(--line);padding-top:16px;margin-top:8px}
+  .pg-journal .mstrip{gap:8px}
+}

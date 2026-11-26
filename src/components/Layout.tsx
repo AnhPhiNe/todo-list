@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { CommandPalette } from './CommandPalette';
-import { Rail } from './Rail';
+import { MobileTabs, Rail } from './Rail';
 import { Scene } from './Scene';
 import { SettingsModal } from './SettingsModal';
 import { ShortcutsModal } from './ShortcutsModal';
@@ -66,6 +66,7 @@ export function Layout() {
     <>
       <Scene />
       <Rail onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
+      <MobileTabs onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
       {full ? (
         <Outlet />
       ) : (

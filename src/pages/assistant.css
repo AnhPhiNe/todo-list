@@ -85,3 +85,12 @@
 .agent-panel .prop .cl b{min-width:0}
 /* màn hình rộng: trang nhường chỗ cho khung Trợ lý thay vì bị che (nút ở góc phải trang vẫn bấm được) */
 @media (min-width:1180px){body.ap-open .page{right:472px;transition:right .25s ease}}
+
+/* ===== điện thoại: khung Trợ lý thành bảng trượt từ đáy ===== */
+@media (max-width:900px){
+  .agent-panel{left:0;right:0;top:auto;bottom:0;width:100%;height:88dvh;border-radius:24px 24px 0 0;padding-bottom:env(safe-area-inset-bottom);z-index:100}
+  .agent-panel .ap-btn,.agent-panel .ap-x{min-height:44px;min-width:44px;display:inline-grid;place-items:center;padding:0 12px}
+  .pg-ai .ex button{min-height:44px}
+  .pg-ai .composer{width:calc(100% - 24px);margin-bottom:12px}
+  .pg-ai .composer .b{min-height:44px}
+}

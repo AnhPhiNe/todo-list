@@ -12,6 +12,7 @@ import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/sc
 import { isRealEnter } from '../lib/keys';
 import { addDays, diffDays, fmtClock, fmtDuration, nowMinutes, today } from '../lib/time';
 import { useClock } from '../lib/useClock';
+import { useMedia } from '../lib/useMedia';
 import { LABEL_SWATCHES as SWATCHES, useStore } from '../store/store';
 import { useAssistant } from '../store/assistant';
 import type { Label, Task } from '../store/types';
@@ -36,7 +37,11 @@ export function InboxPage() {
   const addQuickTask = useStore((s) => s.addQuickTask);
 
   const [sp, setSp] = useSearchParams();
-  const mode: Mode = sp.get('y') === 'b' ? 'b' : sp.get('y') === 'c' ? 'c' : 'a';
+  const mobile = useMedia();
+  const [tdOpen, setTdOpen] = useState(false);
+  const rawMode: Mode = sp.get('y') === 'b' ? 'b' : sp.get('y') === 'c' ? 'c' : 'a';
+  // điện thoại không có chế độ Bảng 4 cột: rơi về Danh sách
+  const mode: Mode = mobile && rawMode === 'c' ? 'a' : rawMode;
   const setMode = (m: Mode) =>
     setSp(
       (prev) => {
@@ -420,7 +425,7 @@ export function InboxPage() {
               ['b', 'Từng việc'],
               ['c', 'Bảng'],
             ] as const
-          ).map(([m, label]) => (
+          ).filter(([m]) => !(mobile && m === 'c')).map(([m, label]) => (
             <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
               {label}
             </button>
@@ -639,7 +644,12 @@ export function InboxPage() {
             )}
           </div>
 
-          <aside className="td" aria-label="Hôm nay">
+          <aside className={'td' + (tdOpen ? ' open' : '')} aria-label="Hôm nay">
+            <button type="button" className="tdt" aria-expanded={tdOpen} onClick={() => setTdOpen((v) => !v)}>
+              <Icon name="clock" size={16} />
+              Giờ trống hôm nay · còn {fmtDuration(freeTotal)}
+              <span>{tdOpen ? 'Thu gọn' : 'Xem'}</span>
+            </button>
             <h3>
               Hôm nay<span>còn {fmtDuration(freeTotal)} trống</span>
             </h3>

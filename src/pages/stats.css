@@ -66,3 +66,9 @@
 .pg-stats .tip{position:fixed;z-index:90;pointer-events:none;background:rgba(10,16,30,.96);border:1px solid rgba(255,255,255,.18);padding:7px 11px;border-radius:11px;font-size:12.5px;font-weight:600;line-height:1.45;opacity:0;transform:translate(-50%,-100%);transition:opacity .12s;white-space:nowrap;box-shadow:0 14px 30px -10px rgba(0,0,0,.7)}
 .pg-stats .tip b{font:700 13px var(--fd);display:block;color:#fff}
 .pg-stats .tip span{color:var(--tx2)}
+
+/* ===== điện thoại ===== */
+@media (max-width:900px){
+  .pg-stats .body{padding:0 12px 18px}
+  .pg-stats .cv{height:240px!important;min-height:240px!important}
+}

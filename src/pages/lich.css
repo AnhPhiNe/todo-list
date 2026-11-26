@@ -371,3 +371,39 @@ html[data-kinh="trong"] .ev:not(:hover):not(.sel):not(.drag):not(.prev){box-shad
 /* việc đã qua giờ mà chưa đánh dấu xong: mờ nhẹ, viền nét đứt, khác hẳn việc đã xong */
 .pg-cal .ev.miss{opacity:.82;border-style:dashed}
 .pg-cal .ev:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+
+/* ===== điện thoại: lịch ưu tiên lưới giờ, khay chưa xếp nằm dưới ===== */
+.pg-cal .mnew{display:none}
+@media (max-width:900px){
+  .pg-cal .mnew{display:inline-flex}
+  .pg-cal .ph{padding:14px 14px 8px}
+  .pg-cal .ph .acts{width:100%;display:flex;flex-wrap:wrap;gap:8px}
+  .pg-cal .navb{width:100%;margin-right:0!important;flex-wrap:nowrap}
+  .pg-cal .navb .rg{margin-left:6px;font-size:15.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .pg-cal .ph .seg{flex:1 1 100%;display:flex}
+  .pg-cal .ph .seg button{flex:1;justify-content:center;height:38px}
+  .pg-cal .ph .acts>.b{flex:1;height:42px;justify-content:center}
+  .pg-cal .subb{padding:0 14px 10px;overflow-x:auto;scrollbar-width:none}
+  .pg-cal .subb>*,.pg-cal .lchips{flex:none}
+  .pg-cal .lchips{display:flex;gap:6px}
+  .pg-cal .dside{order:0;padding-left:0}
+  .pg-cal .view{padding:0 10px 16px}
+  .pg-cal .view.w{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:10px}
+  .pg-cal .view.w .tray{display:none}
+  .pg-cal.trayon .view.w .tray{display:flex;max-height:240px;order:2}
+  .pg-cal .wk{min-width:0}
+  .pg-cal .wb{flex:none;height:min(560px,62dvh);overflow:auto}
+  .pg-cal .wh .dh{flex-direction:column;align-items:center;gap:0;padding:6px 2px;border-left:1px solid var(--line)}
+  .pg-cal .wh .dh .ld{display:none}
+  .pg-cal .wh .dh .dn{width:32px;height:32px;font-size:18px}
+  .pg-cal .gut .hr{right:6px;font-size:11px}
+  .pg-cal .dtrack{height:min(580px,64dvh)!important;overflow:auto}
+  .pg-cal .strip{gap:5px}
+  .pg-cal .strip button{min-height:56px}
+  .pg-cal .dtrack .ev .dacts{position:static;transform:none}
+  .pg-cal .dtrack .ev:not(.sh) .et{padding-right:8px}
+  .pg-cal .dtrack .ev .dqa{opacity:1}
+  .pg-cal .dtrack .ev .dqa:not(.ic){display:none}
+  .pg-cal .dtrack .ev .dqa{height:32px}
+  .pg-cal .dtrack .ev .dqa.ic{width:32px}
+}

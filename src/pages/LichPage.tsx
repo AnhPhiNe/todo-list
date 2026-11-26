@@ -36,6 +36,7 @@ import {
   type IsoDate,
 } from '../lib/time';
 import { useClock } from '../lib/useClock';
+import { useMedia } from '../lib/useMedia';
 import { makeId } from '../store/seed';
 import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
@@ -83,7 +84,11 @@ export function LichPage() {
   const [sp, setSp] = useSearchParams();
 
   const { today: td, now } = useClock();
-  const view: View = sp.get('v') === 'd' ? 'd' : sp.get('v') === 'm' ? 'm' : 'w';
+  const mobile = useMedia();
+  const weekN = mobile ? 3 : 7;
+  const vp = sp.get('v');
+  // điện thoại mở thẳng xem Ngày khi chưa chọn kiểu xem
+  const view: View = vp === 'd' ? 'd' : vp === 'm' ? 'm' : vp === 'w' ? 'w' : mobile ? 'd' : 'w';
   const setView = (v: View) =>
     setSp(
       (p) => {
@@ -149,7 +154,7 @@ export function LichPage() {
   };
 
   /* ---------- điều hướng ---------- */
-  const weekStart = addDays(td, -1 + off * 7);
+  const weekStart = addDays(td, -1 + off * weekN);
   const monthAnchor = addMonths(td, mOff);
   const stripStart = (() => {
     const inWeek = diffDays(selDay, weekStart);
@@ -179,7 +184,7 @@ export function LichPage() {
       return `${WEEKDAY_LONG[weekday(selDay)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
     }
     const a = fromIso(weekStart);
-    const b = fromIso(addDays(weekStart, 6));
+    const b = fromIso(addDays(weekStart, weekN - 1));
     return `${a.getDate()}${a.getMonth() !== b.getMonth() ? ` tháng ${a.getMonth() + 1}` : ''} – ${b.getDate()} tháng ${b.getMonth() + 1}`;
   })();
 
@@ -489,7 +494,19 @@ export function LichPage() {
     onOpen: (e: Ev) => openDetail(e.id),
   });
 
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekDays = Array.from({ length: weekN }, (_, i) => addDays(weekStart, i));
+  const wCols = mobile ? { gridTemplateColumns: `44px repeat(${weekN}, minmax(0,1fr))` } : undefined;
+  /** Nút "+ Thêm" trên điện thoại: mở khung tạo việc ở giờ trống kế tiếp (thay cho bấm đúp). */
+  const quickNew = () => {
+    const day = view === 'd' ? selDay : td;
+    const s = nextFreeStart(allOn(day), day === td ? Math.max(ceilTo(now + 5, 15), 480) : 480, 30);
+    if (s === null) {
+      say('Ngày này không còn giờ trống đủ 30 phút');
+      return;
+    }
+    setPreview({ id: NEW_ID, date: day, start: s, duration: 30, title: 'Việc mới' });
+    setPop({ kind: 'new', date: day, start: s, duration: 30, x: Math.max(12, Math.min(innerWidth - 304, innerWidth / 2 - 150)), y: 140 });
+  };
   const stripDays = Array.from({ length: 7 }, (_, i) => addDays(stripStart, i));
 
   // thanh tổng kết ngày
@@ -527,7 +544,7 @@ export function LichPage() {
           {(
             [
               ['d', 'Ngày'],
-              ['w', '7 ngày'],
+              ['w', mobile ? '3 ngày' : '7 ngày'],
               ['m', 'Tháng'],
             ] as const
           ).map(([v, label]) => (
@@ -536,6 +553,12 @@ export function LichPage() {
             </button>
           ))}
         </div>
+        {view !== 'm' && (
+          <button className="b w mnew" type="button" onClick={quickNew}>
+            <Icon name="plus" />
+            Thêm
+          </button>
+        )}
         <button
           className="b ai"
           type="button"
@@ -592,12 +615,12 @@ export function LichPage() {
             role="note"
             style={{ position: 'absolute', left: '50%', bottom: 22, transform: 'translateX(-50%)', zIndex: 5, padding: '9px 16px', borderRadius: 99, background: 'rgba(16,25,46,.88)', border: '1px solid var(--line2)', color: 'var(--tx2)', fontSize: 13.5, pointerEvents: 'none', whiteSpace: 'nowrap' }}
           >
-            Bấm đúp vào một ô giờ để tạo việc đầu tiên
+            {mobile ? 'Bấm “+ Thêm” để tạo việc đầu tiên' : 'Bấm đúp vào một ô giờ để tạo việc đầu tiên'}
           </div>
         )}
         {/* 7 NGÀY */}
         {view === 'w' && (
-          <section className="view w" aria-label="7 ngày">
+          <section className="view w" aria-label={mobile ? '3 ngày' : '7 ngày'}>
             <aside className="tray scroll" aria-label="Việc chưa xếp lịch">
               <div className="sec">
                 <h3>
@@ -608,7 +631,7 @@ export function LichPage() {
               </div>
             </aside>
             <div className="wk">
-              <div className="wh">
+              <div className="wh" style={wCols}>
                 <div />
                 {weekDays.map((d) => (
                   <div
@@ -625,7 +648,7 @@ export function LichPage() {
                 ))}
               </div>
               <div className="wb scroll" ref={weekBodyRef}>
-                <div className="wg">
+                <div className="wg" style={wCols}>
                   <div className="gut" style={{ height: GRID_HOURS * HH_WEEK }}>
                     <span className="skyb" style={{ background: sky }} />
                     {hourLabels(HH_WEEK, weekDays.includes(td) && now >= GRID_START)}

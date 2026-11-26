@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { useClock } from '../lib/useClock';
 import { Icon } from './Icon';
@@ -58,5 +59,77 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
         </div>
       </button>
     </nav>
+  );
+}
+
+const TAB_KEYS = ['today', 'inbox', 'cal', 'ai'];
+const SHEET_KEYS = ['focus', 'habit', 'goal', 'stats', 'journal'];
+
+/** Thanh tab dưới đáy cho điện thoại: 4 trang chính và "Thêm" mở bảng chứa phần còn lại. */
+export function MobileTabs({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
+  const [more, setMore] = useState(false);
+  const loc = useLocation();
+  const inbox = useStore((s) => s.data.tasks.filter((t) => t.status === 'inbox').length);
+  useEffect(() => setMore(false), [loc.pathname]);
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [more]);
+  const short: Record<string, string> = { ai: 'Trợ lý' };
+  const moreOn = SHEET_KEYS.some((k) => ROUTES.find((r) => r.key === k)?.path === loc.pathname);
+  return (
+    <>
+      {more && <div className="msheet-scrim" onClick={() => setMore(false)} />}
+      {more && (
+        <div className="msheet" role="dialog" aria-label="Thêm">
+          <div className="msheet-grip" aria-hidden="true" />
+          <div className="msheet-top">
+            <button type="button" onClick={() => { setMore(false); onAsk(); }}>
+              <Icon name="spark" size={20} style={{ color: '#FFD27A' }} />
+              Tìm nhanh / Hỏi Nhịp
+            </button>
+            <button type="button" onClick={() => { setMore(false); onSettings(); }}>
+              <Icon name="gear" size={20} />
+              Cài đặt
+            </button>
+          </div>
+          <div className="msheet-grid">
+            {SHEET_KEYS.map((k) => {
+              const r = ROUTES.find((x) => x.key === k);
+              if (!r) return null;
+              return (
+                <NavLink key={r.key} to={r.path} className={({ isActive }) => (isActive ? 'on' : '')}>
+                  <Icon name={r.icon} size={24} />
+                  {r.label}
+                </NavLink>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <nav className="mtab" aria-label="Điều hướng chính">
+        {TAB_KEYS.map((k) => {
+          const r = ROUTES.find((x) => x.key === k);
+          if (!r) return null;
+          return (
+            <NavLink key={r.key} to={r.path} className={({ isActive }) => (isActive ? 'on' : '')}>
+              <Icon name={r.icon} />
+              {short[r.key] ?? r.label}
+              {r.key === 'inbox' && inbox > 0 && <em>{inbox}</em>}
+            </NavLink>
+          );
+        })}
+        <button type="button" className={more || moreOn ? 'on' : ''} aria-expanded={more} onClick={() => setMore((v) => !v)}>
+          <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.4" />
+            <circle cx="12" cy="12" r="1.4" />
+            <circle cx="19" cy="12" r="1.4" />
+          </svg>
+          Thêm
+        </button>
+      </nav>
+    </>
   );
 }

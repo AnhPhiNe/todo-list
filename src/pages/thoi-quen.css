@@ -166,3 +166,17 @@
   .pg-habits .left{overflow:visible;padding-right:0}
   .pg-habits .dt{border-left:0;border-top:1px solid var(--line);padding:16px 6px 0;overflow:visible}
 }
+
+/* ===== điện thoại: mỗi thói quen là một thẻ hai hàng ===== */
+@media (max-width:900px){
+  .pg-habits .gh{display:none!important}
+  .pg-habits .hr{grid-template-columns:44px minmax(0,1fr) auto!important;grid-template-areas:"ck nm sk" "wk wk wk";gap:8px 12px!important;padding:14px 12px!important}
+  .pg-habits .hr>.ck{grid-area:ck;width:44px;height:44px}
+  .pg-habits .hr>div:not(.wk7):not(.sk){grid-area:nm;min-width:0}
+  .pg-habits .hr>.sk{grid-area:sk}
+  .pg-habits .hr>.wk7{grid-area:wk;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:100%}
+  .pg-habits .hr>.wk7>*{width:auto!important;min-width:0;height:36px!important;border-radius:10px!important;display:grid;place-items:center;position:relative}
+  .pg-habits .hr>.wk7>*::after{content:attr(data-wd);font:700 11px var(--fb);color:rgba(255,255,255,.72)}
+  .pg-habits .hr>.wk7>.d::after{color:#13221A}
+  .pg-habits .hr+.hr::before{left:12px}
+}
