@@ -4,7 +4,7 @@ import { resetDraftsFromStorage } from '../store/journal';
 import { emptyData } from '../store/seed';
 import { readGuestData, switchWorkspace, useStore } from '../store/store';
 import { appDataSchema, type AppData } from '../store/types';
-import { workspaceAccount } from '../store/workspace';
+import { clearAccountStorage, workspaceAccount } from '../store/workspace';
 import { resetAgentWorkspace } from './agentActions';
 import { supabase } from './supabase';
 
@@ -204,6 +204,18 @@ export async function keepLocalVersion(): Promise<KeepLocalResult> {
   await syncAccount(account, undefined, true);
   const state = useAuth.getState().syncState;
   return state === 'synced' ? 'ok' : state === 'conflict' ? 'conflict' : 'error';
+}
+
+/**
+ * Sau khi máy chủ đã xóa tài khoản: đăng xuất, đợi app chuyển về chế độ khách rồi dọn dữ liệu tài khoản đó trên máy.
+ * Dọn sau khi chuyển, nếu không kho của tài khoản có thể bị ghi lại.
+ */
+export async function finishAccountDeletion(userId: string): Promise<void> {
+  const signedOut = await useAuth.getState().signOut();
+  // tài khoản đã mất trên máy chủ nên lệnh đăng xuất có thể báo lỗi; vẫn xóa phiên trên máy này
+  if (!signedOut && supabase) await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  for (let i = 0; i < 40 && workspaceAccount() === userId; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+  clearAccountStorage(userId);
 }
 
 export function canImportGuestData(data: AppData) {

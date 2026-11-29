@@ -9,6 +9,8 @@ export interface UserProfile {
   aiCredits: number;
   aiUsed: number;
   aiTrialExempt?: boolean;
+  /** đã nhận lượt tặng khi gửi góp ý đầu tiên; chưa biết (cột chưa có) thì để trống */
+  feedbackBonusGranted?: boolean;
 }
 
 export interface QuotaUpdate {
@@ -20,7 +22,10 @@ export interface QuotaUpdate {
 }
 
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
-export const FREE_BETA_CREDITS = 2;
+export const FREE_BETA_CREDITS = 10;
+/** Số lượt tặng thêm một lần cho góp ý đầu tiên có nội dung, và độ dài tối thiểu của nội dung đó. */
+export const FEEDBACK_BONUS_CREDITS = 5;
+export const FEEDBACK_BONUS_MIN_CHARS = 20;
 
 export const SYNC_LABEL: Record<SyncState, string> = {
   idle: 'Chờ đồng bộ',
@@ -80,6 +85,13 @@ export function remainingCredits(profile: UserProfile | null): number {
 }
 
 export function trialQuotaLabel(profile: UserProfile | null): string {
+  if (profile?.aiTrialExempt) return 'Miễn lượt thử AI';
+  if (profile?.plan === 'pro') return 'Gói Pro';
+  return `Còn ${remainingCredits(profile)}/${profile?.aiCredits ?? FREE_BETA_CREDITS} lượt · duyệt đề xuất không tốn lượt`;
+}
+
+/** Bản ngắn của nhãn lượt, cho chỗ hẹp như chip ở đầu khung Trợ lý. */
+export function trialQuotaShort(profile: UserProfile | null): string {
   if (profile?.aiTrialExempt) return 'Miễn lượt thử AI';
   if (profile?.plan === 'pro') return 'Gói Pro';
   return `Còn ${remainingCredits(profile)}/${profile?.aiCredits ?? FREE_BETA_CREDITS} lượt AI`;
@@ -150,12 +162,13 @@ export const useAuth = create<AuthState>()((set, get) => ({
   refreshProfile: async () => {
     const { user } = get();
     if (!supabase || !user) return;
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('display_name,avatar_url,plan,ai_credits,ai_used,ai_trial_exempt')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    if (error || !data || get().user?.id !== user.id) return;
+    const columns = 'display_name,avatar_url,plan,ai_credits,ai_used,ai_trial_exempt';
+    const read = (list: string) => supabase!.from('profiles').select(list).eq('user_id', user.id).maybeSingle();
+    let result = await read(`${columns},feedback_bonus_granted`);
+    // cột feedback_bonus_granted chưa có trên máy chủ thì đọc phần còn lại như cũ
+    if (result.error) result = await read(columns);
+    const data = result.data as Record<string, unknown> | null;
+    if (result.error || !data || get().user?.id !== user.id) return;
     set({
       profile: {
         displayName: (data.display_name as string | null) ?? fallbackName(user),
@@ -164,6 +177,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
         aiCredits: typeof data.ai_credits === 'number' ? data.ai_credits : FREE_BETA_CREDITS,
         aiUsed: typeof data.ai_used === 'number' ? data.ai_used : 0,
         aiTrialExempt: data.ai_trial_exempt === true,
+        ...(typeof data.feedback_bonus_granted === 'boolean' ? { feedbackBonusGranted: data.feedback_bonus_granted } : {}),
       },
     });
   },
