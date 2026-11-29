@@ -806,8 +806,23 @@ def get_goals(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
     return {"goals": out}
 
 
+def _carry_raw_ambiguity(ctx: Ctx, text: str, w: Any) -> None:
+    """Mô hình hay tự thêm dấu ("toi thu 2" -> "tối thứ 2") làm mất chỗ mơ hồ của chữ gõ không dấu.
+    Nếu câu gốc người dùng gõ có chữ mơ hồ ('toi' tối/tới, 'mot' một/mốt) và cụm mô hình gửi chứa chữ đó
+    (sau khi bỏ dấu), giữ lại cảnh báo mơ hồ để mô hình hỏi lại thay vì đoán."""
+    if not ctx.user_message:
+        return
+    raw = resolve_when(ctx.user_message, ctx.today)
+    phrase = f" {fold(text)} "
+    for note in raw.ambiguous:
+        m = re.match(r"'(\w+)'", note)
+        if m and f" {m.group(1)} " in phrase and note not in w.ambiguous:
+            w.ambiguous.append(note)
+
+
 def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
     w = resolve_when(a.text, ctx.today)
+    _carry_raw_ambiguity(ctx, a.text, w)
     if w.date and w.window:
         day = ctx.windows.setdefault(w.date, [])
         if list(w.window) not in day:

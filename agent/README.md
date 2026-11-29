@@ -183,7 +183,7 @@ Sửa từ đánh giá: buổi sáng tính từ 8:00 (trước đó "sáng mai" 
 | **v12 · toàn bộ (29/11/2026)** | **115** | **97%** | 2% | **1%** | **99%** | 100% | **100%** | **100%** | **11,4 s** | **16,4 s** | **22.962** | **93%** |
 
 - **Chạy thử theo bước:** 36 ca mới và giữ kín trước (35/36), rồi cả bộ. Lần chạy cả bộ đầu tiên: 96% đúng, 3% sai.
-- **Ca sai còn lại: `Q03`** ("xep viec doc atomic habits vao toi thu 2"): "toi" không dấu là "tối" hoặc "tới", kỳ vọng hỏi lại. Sau khi thêm nguyên tắc chung, lượt chạy theo nhóm qua, nhưng lượt cả bộ và một lượt riêng vẫn tự hiểu là "tối" và đề xuất (đề xuất hợp lệ, người dùng vẫn phải duyệt). Đây là hồi quy so với v9, cần xử lý ở lượt sau. Các lượt chạy lại khác bị dừng vì hết tiền API.
+- **Ca sai còn lại: `Q03`** ("xep viec doc atomic habits vao toi thu 2", "toi" là "tối" hay "tới"): mô hình tự thêm dấu khi gọi `resolve_when("tối thứ 2")` nên mất chỗ mơ hồ. **Đã sửa bằng code** ("code tính, mô hình chọn"): `resolve_when` đối chiếu câu gốc người dùng gõ và giữ cảnh báo mơ hồ của chữ không dấu. Chạy lại có chọn lọc 51 ca liên quan ngày giờ (mơ hồ, khung giờ, xếp, thêm, dời, thứ 4, thứ 7, giữ kín): **100% đúng, 0% sai**; `Q03` qua thêm 2/2 lần chạy riêng.
 - **Hai ca hỏi lại** (`N09`, `L02`) giống v8/v9: xếp hôm nay hay tuần sau khi hôm nay là Chủ nhật; xếp lại hôm nay hay dàn trong tuần.
 - *Minh bạch:* ba ca đọc (`H04` giữ kín, `R04`, `R05`) được nới để chấp nhận `get_day_brief`: công cụ này trả khung giờ trống và là công cụ lời nhắc chỉ định cho câu hỏi về một ngày. Câu trả lời của Agent ở cả ba ca đều đúng nội dung; lời nhắc không đổi theo các ca này.
 - Token trung bình tăng khoảng 46% so với v9 (lời nhắc và mô tả công cụ dài hơn), phần lớn trúng đệm.
