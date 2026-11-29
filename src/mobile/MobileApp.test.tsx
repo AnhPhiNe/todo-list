@@ -97,6 +97,47 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(within(searchDlg).getByRole('button', { name: 'Thói quen' })).toBeInTheDocument();
   });
 
+  it('phím Back (popstate) đóng bảng đáy và nút đóng không đóng kép', async () => {
+    // chờ các lần back tự dọn của bài trước hết hạn
+    await new Promise((r) => setTimeout(r, 450));
+    renderMobile('/hom-nay');
+    const moreBtn = screen.getByRole('button', { name: 'Thêm' });
+
+    fireEvent.click(moreBtn);
+    expect(screen.getByRole('dialog', { name: 'Thêm' })).toBeInTheDocument();
+    expect(window.history.state).toMatchObject({ sheet: 1 });
+
+    // Back của hệ điều hành: popstate đóng bảng
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(screen.queryByRole('dialog', { name: 'Thêm' })).not.toBeInTheDocument();
+
+    // Mở bảng khác bằng nút rồi đóng bằng Escape: không còn bảng nào bị đóng thêm
+    fireEvent.click(moreBtn);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Thêm' })).not.toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 30));
+    fireEvent.click(moreBtn);
+    expect(screen.getByRole('dialog', { name: 'Thêm' })).toBeInTheDocument();
+  });
+
+  it('Hôm nay mobile: tab đang chọn có aria-current, chấm Trợ lý chỉ hiện khi đã bật, hoa có vùng chạm rộng', () => {
+    const { container } = renderMobile('/hom-nay');
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
+    expect(container.querySelector('.m-ai-dot')).toBeNull();
+    expect(container.querySelectorAll('.m-cloud').length).toBeGreaterThanOrEqual(3);
+    container.querySelectorAll('g[role="button"]').forEach((g) => {
+      expect(g).toHaveAttribute('aria-pressed', 'false');
+      expect(g.querySelector('rect[pointer-events="all"]')).not.toBeNull();
+    });
+  });
+
+  it('chấm Trợ lý hiện khi đã bật Trợ lý', () => {
+    localStorage.setItem('nhip-agent-consent', '1');
+    const { container } = renderMobile('/hom-nay');
+    expect(container.querySelector('.m-ai-dot')).not.toBeNull();
+  });
+
   it('cho phép chỉnh mục tiêu tập trung trong Cài đặt mobile', () => {
     renderMobile('/hom-nay');
     fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));

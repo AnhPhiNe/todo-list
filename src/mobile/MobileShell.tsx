@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
@@ -65,7 +65,15 @@ export function MobileShell() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
+
+  // Tab ẩn thì tạm dừng mọi chuyển động nền cho đỡ tốn pin
+  useEffect(() => {
+    const on = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
 
   useEffect(() => {
     setMoreOpen(false);
@@ -80,7 +88,7 @@ export function MobileShell() {
   const isToday = pathname.startsWith('/hom-nay');
   const isAiPage = pathname.startsWith('/tro-ly');
   const inMore = MORE_PATHS.has(pathname);
-  const sky = computeSky(now);
+  const sky = useMemo(() => computeSky(now), [now]);
   const sceneBg: React.CSSProperties = {
     background: `linear-gradient(180deg, ${sky.vars['--s0']}, ${sky.vars['--s1']} 62%, ${sky.vars['--s2']})`,
   };
@@ -115,7 +123,7 @@ export function MobileShell() {
   const ctx: MobileOutletCtx = { openSearch: () => setSearchOpen(true) };
 
   return (
-    <div className="m-root">
+    <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className={`m-stage${!isToday ? ' m-stage--work' : ''}`}>
         {!isToday && (
           <div className="m-scene-wrap" style={sceneBg} aria-hidden="true">
@@ -148,7 +156,7 @@ export function MobileShell() {
         ].map((t) => {
           const on = !moreOpen && pathname.startsWith(t.path);
           return (
-            <button key={t.path} type="button" className={`m-tab${on ? ' on' : ''}`} onClick={() => navigate(t.path)}>
+            <button key={t.path} type="button" className={`m-tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => navigate(t.path)}>
               <MIcon name={t.icon} size={20} />
               <span>{t.label}</span>
               {t.badge ? <em className="m-tab-badge m-num">{t.badge}</em> : null}
@@ -208,7 +216,7 @@ export function MobileShell() {
                 >
                   <MIcon name={it.icon} size={20} />
                   <div className="m-display" style={{ fontSize: 14.5, fontWeight: 800, marginTop: 8 }}>{it.name}</div>
-                  <div className="m-num" style={{ fontSize: 11, marginTop: 2, color: active ? '#5B6A60' : 'rgba(255,255,255,0.6)' }}>
+                  <div className="m-num" style={{ fontSize: 11.5, marginTop: 2, color: active ? '#5B6A60' : 'rgba(255,255,255,0.6)' }}>
                     {it.sub}
                   </div>
                 </button>
@@ -259,7 +267,7 @@ export function MobileShell() {
       </BottomSheet>
 
       {toast && (
-        <div className="m-toast" role="status" aria-live="polite">
+        <div className={`m-toast${isToday ? ' m-toast--today' : ''}`} role="status" aria-live="polite">
           <span>{toast.message}</span>
           {toast.undoable && (
             <button type="button" onClick={undo}>
@@ -458,7 +466,7 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
             <button
               type="button"
               className="m-btn"
-              style={{ height: 38, padding: '0 12px' }}
+              style={{ height: 44, padding: '0 12px' }}
               onClick={() => void signOut().then((ok) => { if (!ok) say('Chưa đăng xuất được. Bạn thử lại nhé.'); })}
             >
               Đăng xuất
@@ -467,7 +475,7 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
             <button
               type="button"
               className="m-btn m-btn--primary"
-              style={{ height: 38, padding: '0 12px' }}
+              style={{ height: 44, padding: '0 12px' }}
               onClick={() => {
                 onClose();
                 openAuth();
@@ -509,7 +517,7 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
             </p>
           ) : (
             data.memories.map((m) => (
-              <div key={m.id} className="m-card" style={{ padding: '6px 6px 6px 12px', minHeight: 46, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+              <div key={m.id} className="m-card" style={{ padding: '4px 4px 4px 12px', minHeight: 52, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
                 <span style={{ padding: '3px 8px', borderRadius: 999, background: 'rgba(255,210,122,0.16)', color: '#FFD27A', fontWeight: 700, flexShrink: 0 }}>
                   {m.kind === 'rule' ? 'Luật' : 'Thói quen'}
                 </span>
@@ -517,7 +525,7 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 <button
                   type="button"
                   className="m-icon-btn"
-                  style={{ width: 40, height: 40, background: 'transparent' }}
+                  style={{ width: 44, height: 44, background: 'transparent' }}
                   aria-label={`Quên “${m.text}”`}
                   onClick={() => change(`Đã quên “${m.text}”`, (d) => ({ ...d, memories: d.memories.filter((x) => x.id !== m.id) }))}
                 >
