@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   GOLD_FIRST_HOUR,
   buildSeries,
@@ -10,6 +10,7 @@ import {
   tasksDone,
   type Range,
 } from '../lib/stats';
+import { useFirstViewToday } from '../lib/feedback';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
@@ -18,6 +19,14 @@ const BUCKETS = [6, 8, 10, 12, 14, 16, 18, 20];
 
 export function MobileStats() {
   const { today } = useClock();
+  // cột mọc lên 400ms, chỉ lần xem đầu tiên trong ngày
+  const firstView = useFirstViewToday('stats', today);
+  const [rise, setRise] = useState(firstView);
+  useEffect(() => {
+    if (!rise) return;
+    const id = setTimeout(() => setRise(false), 900);
+    return () => clearTimeout(id);
+  }, [rise]);
   const data = useStore((s) => s.data);
 
   const [range, setRange] = useState<Range>(7);
@@ -153,7 +162,7 @@ export function MobileStats() {
                       <span className="m-num" style={{ fontSize: 11.5, fontWeight: 700, color: on ? '#fff' : 'rgba(220,230,246,0.86)' }}>
                         {on && pt.minutes > 0 ? `${pt.minutes}p` : ''}
                       </span>
-                      <div style={{ width: '100%', maxWidth: 30, height: hPx, borderRadius: '8px 8px 3px 3px', background: bg, border: on ? '1.5px solid #fff' : pt.isToday ? '1px dashed rgba(226,234,248,0.55)' : undefined }} />
+                      <div className={rise ? 'm-bar-rise' : undefined} style={{ width: '100%', maxWidth: 30, height: hPx, borderRadius: '8px 8px 3px 3px', background: bg, border: on ? '1.5px solid #fff' : pt.isToday ? '1px dashed rgba(226,234,248,0.55)' : undefined }} />
                       <span style={{ fontSize: 11, fontWeight: 700, padding: pt.isToday ? '1px 6px' : 0, borderRadius: 999, background: pt.isToday ? 'rgba(255,255,255,0.18)' : 'transparent', color: pt.isToday ? '#fff' : 'rgba(220,230,246,0.78)' }}>
                         {pt.isToday ? 'Nay' : pt.label.split(' ')[0]}
                       </span>

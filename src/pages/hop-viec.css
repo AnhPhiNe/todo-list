@@ -81,9 +81,14 @@
 .pg-inbox .ra button.t1{background:#fff;color:#13221A;padding:0 12px;border-radius:99px}
 .pg-inbox .ra button.t1:hover{background:#F4F8F5;color:#13221A}
 .pg-inbox .ra button.x:hover{color:#FFB4A4}
-.pg-inbox .row.out{opacity:0;transform:translateX(36px);max-height:0;padding-top:0;padding-bottom:0}
-.pg-inbox .row.new{animation:rin .6s var(--spring) both}
-@keyframes rin{from{opacity:0;transform:translateY(-12px)}}
+/* dòng xong việc thu lại trong 180ms; dòng mới mọc 200ms rồi highlight vàng nhạt mờ dần 1.2s */
+.pg-inbox .row.out{opacity:0;transform:translateX(24px) scale(.97);max-height:0;padding-top:0;padding-bottom:0;pointer-events:none;transition:opacity .18s var(--ease),transform .18s var(--ease),max-height .18s var(--ease),padding .18s var(--ease)}
+.pg-inbox .row.new{animation:rowGrow .2s var(--ease) backwards}
+.pg-inbox .row.new::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(255,210,122,.2);pointer-events:none;animation:hlFade 1.2s var(--ease) forwards}
+@media (prefers-reduced-motion:reduce){
+  @keyframes pop{from{opacity:0}}
+  .pg-inbox .row.out{transform:none;max-height:84px;padding-top:11px;padding-bottom:11px}
+}
 .pg-inbox .zero{padding:40px 12px;text-align:center;color:var(--tx2)}
 .pg-inbox .zero b{display:block;font:800 22px var(--fd);color:#fff;margin-bottom:6px}
 

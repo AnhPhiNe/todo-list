@@ -5,6 +5,7 @@ import { autoPlan } from '../lib/autoplan';
 import { busyEventsOn, eventsOf, nextFreeStart } from '../lib/calendar';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { dueInfo } from '../lib/due';
+import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { ceilTo, diffDays, fmtClock, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
@@ -33,6 +34,7 @@ export function MobileInbox() {
   const [quickOpen, setQuickOpen] = useState(false);
 
   const inboxAll = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
+  const freshIds = useFreshKeys(inboxAll.map((t) => t.id));
   const baseCountRef = useRef(inboxAll.length || 1);
   if (inboxAll.length > baseCountRef.current) baseCountRef.current = inboxAll.length;
 
@@ -70,7 +72,7 @@ export function MobileInbox() {
 
   const ageOf = (t: Task) => Math.max(0, diffDays(today, t.createdAt));
 
-  const cardAct = (act: 'today' | 'later' | 'sched' | 'gone') => {
+  const cardAct = (act: 'today' | 'later' | 'sched' | 'gone', from?: Element | null) => {
     const top = filtered[0];
     if (!top) return;
     if (act === 'gone') {
@@ -82,6 +84,7 @@ export function MobileInbox() {
       return;
     }
     const at = nextFreeStart(todayEvs, fromNow, top.duration);
+    flyToToday(from);
     if (act === 'sched' || at !== null) {
       patchTask(top.id, { status: 'scheduled', date: today, ...(at !== null ? { start: at } : {}) }, at !== null ? `Đã xếp lúc ${fmtClock(at)}` : `Đã đưa “${top.title}” vào Hôm nay`);
     } else {
@@ -183,7 +186,7 @@ export function MobileInbox() {
                       <button
                         key={t.id}
                         type="button"
-                        className="m-list-row"
+                        className={'m-list-row' + (freshIds.has(t.id) ? ' m-fresh' : '')}
                         onClick={() => setActiveId(t.id)}
                       >
                         <span
@@ -287,9 +290,9 @@ export function MobileInbox() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, paddingTop: 8, flexShrink: 0 }}>
-              <button type="button" className="m-btn m-btn--primary m-btn--tall" onClick={() => cardAct('today')} disabled={!filtered.length}><MIcon name="sun" size={16} /> Hôm nay</button>
+              <button type="button" className="m-btn m-btn--primary m-btn--tall" onClick={(e) => cardAct('today', e.currentTarget)} disabled={!filtered.length}><MIcon name="sun" size={16} /> Hôm nay</button>
               <button type="button" className="m-btn m-btn--tall" onClick={() => cardAct('later')} disabled={!filtered.length}><MIcon name="moon" size={16} /> Để sau</button>
-              <button type="button" className="m-btn m-btn--tall" onClick={() => cardAct('sched')} disabled={!filtered.length}><MIcon name="cal" size={16} /> Lên lịch</button>
+              <button type="button" className="m-btn m-btn--tall" onClick={(e) => cardAct('sched', e.currentTarget)} disabled={!filtered.length}><MIcon name="cal" size={16} /> Lên lịch</button>
               <button type="button" className="m-btn m-btn--coral m-btn--tall" onClick={() => cardAct('gone')} disabled={!filtered.length}><MIcon name="trash" size={16} /> Bỏ</button>
             </div>
           </div>
@@ -324,7 +327,8 @@ export function MobileInbox() {
                     type="button"
                     className="m-btn m-slot-mint m-num"
                     style={{ color: '#CFFCE4', borderRadius: 14 }}
-                    onClick={() => {
+                    onClick={(e) => {
+                      flyToToday(e.currentTarget);
                       patchTask(selectedTask.id, { status: 'scheduled', date: today, start: slot1 }, `Đã xếp lúc ${fmtClock(slot1)}`);
                       setActiveId(null);
                     }}
@@ -341,7 +345,8 @@ export function MobileInbox() {
                     type="button"
                     className="m-btn m-num"
                     style={{ borderRadius: 14 }}
-                    onClick={() => {
+                    onClick={(e) => {
+                      flyToToday(e.currentTarget);
                       patchTask(selectedTask.id, { status: 'scheduled', date: today, start: slot2 }, `Đã xếp lúc ${fmtClock(slot2)}`);
                       setActiveId(null);
                     }}
@@ -374,7 +379,8 @@ export function MobileInbox() {
                 type="button"
                 className="m-btn m-btn--primary"
                 style={{ borderRadius: 14, height: 48 }}
-                onClick={() => {
+                onClick={(e) => {
+                  flyToToday(e.currentTarget);
                   patchTask(selectedTask.id, { status: 'scheduled', date: today, ...(slot1 !== null ? { start: slot1 } : {}) }, 'Đã đưa vào Hôm nay');
                   setActiveId(null);
                 }}

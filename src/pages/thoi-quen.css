@@ -145,3 +145,14 @@
   .pg-habits .left{overflow:visible;padding-right:0}
   .pg-habits .dt{border-left:0;border-top:1px solid var(--line);padding:16px 6px 0;overflow:visible}
 }
+
+/* tưới thói quen: ô tuần đổ màu từ dưới lên 240ms, số chuỗi lật */
+.pg-habits .wk7 button.d.fill{background:rgba(255,255,255,.07)}
+.pg-habits .wk7 button.fill::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--c);animation:fillUp .24s var(--ease) forwards}
+@keyframes fillUp{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
+.pg-habits .sk .flipn{display:inline-block;animation:numFlip .24s var(--ease)}
+@keyframes numFlip{from{opacity:0;transform:translateY(45%) rotateX(-70deg)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  @keyframes fillUp{from{opacity:0}to{opacity:1}}
+  @keyframes numFlip{from{opacity:0}to{opacity:1}}
+}

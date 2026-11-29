@@ -1,6 +1,18 @@
 .pg-cal .body{flex:1;min-height:0;position:relative}
 .pg-cal .view{position:absolute;inset:0;display:none;padding:0 24px 18px;gap:18px}
-.pg-cal.vw .view.w,.pg-cal.vd .view.d,.pg-cal.vm .view.m{display:grid;animation:viewIn .22s var(--out)}
+.pg-cal.vw .view.w,.pg-cal.vd .view.d,.pg-cal.vm .view.m{display:grid;animation:viewFade .26s var(--ease)}
+/* trình duyệt có View Transition thì để nó crossfade, không chạy thêm hiệu ứng CSS */
+.pg-cal.vt.vw .view.w,.pg-cal.vt.vd .view.d,.pg-cal.vt.vm .view.m{animation:none}
+@keyframes viewFade{from{opacity:0}to{opacity:1}}
+::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:.26s;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+/* việc vừa vào lịch mọc lên rồi highlight vàng nhạt mờ dần; việc vừa xong thu lại 180ms */
+.pg-cal .ev.fresh{animation:rowGrow .2s var(--ease) backwards}
+.pg-cal .ev.fresh::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(255,210,122,.24);pointer-events:none;animation:hlFade 1.2s var(--ease) forwards}
+.pg-cal .ev.settle{animation:evSettle .18s var(--ease)}
+@keyframes evSettle{from{transform:scale(.95);opacity:.55}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  @keyframes evSettle{from{opacity:.55}to{opacity:1}}
+}
 
 /* đầu trang & thanh lọc nhãn */
 .pg-cal .navb{display:flex;align-items:center;gap:6px}

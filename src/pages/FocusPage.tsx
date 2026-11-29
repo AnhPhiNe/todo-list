@@ -24,6 +24,7 @@ import {
   EXTRA_MIN,
   type FocusRun,
 } from '../lib/focus';
+import { useJustChanged } from '../lib/feedback';
 import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -219,6 +220,8 @@ export function FocusPage() {
   const ended = !!run?.ended;
   const paused = !!run && isPaused(run);
   const isBrk = run?.phase === 'break';
+  // hết giờ một phiên làm việc đủ thời lượng: vòng sáng tỏa một lần
+  const burstOn = useJustChanged(ended && !isBrk, 800) && ended && !isBrk;
   const left = run ? leftSeconds(run, now) : work * 60;
   const frac = run ? fractionLeft(run, now) : 1;
   const running = active && !ended && !paused;
@@ -326,6 +329,7 @@ export function FocusPage() {
 
           <div className={'ring' + (isBrk && active ? ' brk' : '')}>
             <Dial frac={frac} brk={!!isBrk && active} />
+            {burstOn && <i className="burst" aria-hidden="true" />}
             <div className="tx">
               <div className="phase">{phaseTxt}</div>
               <div className="tm" role="timer" aria-live="off">

@@ -19,6 +19,7 @@ import {
   suggestBreak,
   type FocusRun,
 } from '../lib/focus';
+import { useJustChanged } from '../lib/feedback';
 import { fmtClock, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { Dial } from '../pages/focus/Dial';
@@ -122,6 +123,8 @@ export function MobileFocus() {
 
   const nowMs = Date.now();
   const isBreak = run?.phase === 'break';
+  // hết giờ một phiên làm việc đủ thời lượng: vòng sáng tỏa một lần
+  const burstOn = useJustChanged(Boolean(run?.ended) && !isBreak, 800) && Boolean(run?.ended) && !isBreak;
   const secsLeft = run ? leftSeconds(run, nowMs) : work * 60;
   const frac = run ? (run.ended ? 0 : fractionLeft(run, nowMs)) : 1;
   const paused = run ? isPaused(run) : false;
@@ -191,6 +194,7 @@ export function MobileFocus() {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
           <div className="m-focus-dial-wrap">
             <Dial frac={frac} brk={isBreak} />
+            {burstOn && <i className="m-ring-burst" aria-hidden="true" />}
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 24px' }}>
               <span style={{ fontSize: 12.5, fontWeight: 700, color: isBreak ? '#9BF0C6' : '#FFE4A6' }}>
                 {statusLabel}

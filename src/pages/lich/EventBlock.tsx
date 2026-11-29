@@ -16,6 +16,10 @@ export interface EventBlockProps {
   dragging: boolean;
   preview: boolean;
   selected: boolean;
+  /** vừa thêm vào lịch: mọc lên rồi highlight vàng nhạt mờ dần */
+  fresh?: boolean;
+  /** vừa đánh dấu xong: thu lại 180ms */
+  settle?: boolean;
   onFocus: (e: Laid) => void;
   onToggleDone: (e: Laid) => void;
   onOpen: (e: Laid) => void;
@@ -24,7 +28,7 @@ export interface EventBlockProps {
 const GRID_START = 360;
 
 /** Một khối việc trên lịch. */
-export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragging, preview, selected, onFocus, onToggleDone, onOpen }: EventBlockProps) {
+export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragging, preview, selected, fresh, settle, onFocus, onToggleDone, onOpen }: EventBlockProps) {
   const sh = big ? e.duration < 60 : e.duration <= 30;
   const ov = e.lanes > 1;
   const c = label.color;
@@ -35,7 +39,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
   const t1 = fmtClock(e.start);
   const t2 = fmtClock(e.start + e.duration);
 
-  const cls = ['ev', past && 'done', missed && 'miss', live && 'live', sh && 'sh', ov && 'ov', clash && 'cf', tight && 'tight', dragging && 'drag', preview && 'prev', selected && 'sel']
+  const cls = ['ev', past && 'done', missed && 'miss', live && 'live', sh && 'sh', ov && 'ov', clash && 'cf', tight && 'tight', dragging && 'drag', preview && 'prev', selected && 'sel', fresh && 'fresh', settle && 'settle']
     .filter(Boolean)
     .join(' ');
 
