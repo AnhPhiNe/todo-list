@@ -682,8 +682,9 @@ export function LichPage() {
                       setView('d');
                     }}
                   >
-                    <span className="wn">{WEEKDAY_SHORT[weekday(d)]}</span>
-                    <span className="dn">{fromIso(d).getDate()}</span>
+                    <span className="dhw">
+                      <span className="wn">{WEEKDAY_SHORT[weekday(d)]}</span> <span className="dn">{fromIso(d).getDate()}</span>
+                    </span>
                   </div>
                 ))}
               </div>

@@ -45,9 +45,16 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace }: Props) 
           >
             <div className="nm">
               <span className="tt">{t.title}</span>
-              {dueText && <span className={'due' + (left !== null && left <= 0 ? ' hot' : '')}>{dueText}</span>}
+              <span className="due">
+                <span className="d">{fmtDuration(t.duration)}</span>
+                {dueText && (
+                  <>
+                    {' · '}
+                    <span className={left !== null && left <= 0 ? 'hot' : undefined}>{dueText}</span>
+                  </>
+                )}
+              </span>
             </div>
-            <span className="d">{fmtDuration(t.duration)}</span>
             {pendingId !== t.id && (
               <button type="button" className="qput" title="Đặt vào giờ trống gần nhất trong ngày" onClick={() => onQuickPlace(t)}>
                 + Xếp

@@ -62,6 +62,12 @@ export function MobileHabits() {
           <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
             <div style={{ height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #7CE3B0, #FFD27A)', width: `${Math.min(100, wp.pct)}%` }} />
           </div>
+          {/* tên thứ chỉ ghi một lần ở đây; ô tuần của từng thói quen bên dưới thẳng cột với hàng này */}
+          <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, textAlign: 'center', fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.8)' }}>
+            {WEEKDAY_SHORT.map((w, idx) => (
+              <span key={w} style={{ color: idx === weekday(today) ? '#FFD27A' : undefined }}>{w}</span>
+            ))}
+          </div>
         </div>
 
         {data.habits.length === 0 ? (
@@ -107,9 +113,9 @@ export function MobileHabits() {
                     style={{ flex: 1, minWidth: 0, minHeight: 44, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'left' }}
                   >
                     <div className="m-trunc" style={{ fontSize: 15.5, fontWeight: 700 }}>{h.name}</div>
-                    <div aria-hidden="true" title={lb?.name ?? 'Cá nhân'} style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <i style={{ width: 8, height: 8, borderRadius: 999, background: col, flexShrink: 0 }} />
-                      {h.at ? <span className="m-num">{h.at}</span> : null}
+                    <div aria-hidden="true" title={lb?.name ?? 'Cá nhân'} style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)', marginTop: 2 }}>
+                      <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 999, background: col, marginRight: 6 }} />
+                      {h.at ? <span className="m-num">{h.at} </span> : null}
                       <span style={{ color: 'rgba(255,255,255,0.9)' }}>›</span>
                     </div>
                   </button>
@@ -148,7 +154,6 @@ export function MobileHabits() {
                           ...({ '--c': col } as CSSProperties),
                         }}
                       >
-                        <span>{WEEKDAY_SHORT[idx]}</span>
                       </button>
                     );
                   })}

@@ -225,9 +225,9 @@ export function GoalsPage() {
   return (
     <div className="pg-goals" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <PageHeader title="Mục tiêu" sub={`${activeGoalCount(goals)} đang theo đuổi`}>
-        <button className="b w" type="button" id="addG" onClick={() => openForm(null)}>
+        <button className="b w" type="button" id="addG" title="Thêm mục tiêu (phím N)" onClick={() => openForm(null)}>
           <Icon name="plus" />
-          Mục tiêu <kbd style={{ background: 'rgba(0,0,0,.12)', color: '#13221A' }}>N</kbd>
+          Mục tiêu
         </button>
       </PageHeader>
       <div className="body">
@@ -459,7 +459,6 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
           <h2 title={`Nhãn: ${lab.name}`}>
             <i className="dot" style={{ background: c }} aria-hidden="true" />
             {g.title}
-            <span className="sr-only"> (nhãn {lab.name})</span>
           </h2>
           {g.why && <div className="why">{g.why}</div>}
         </div>
@@ -551,7 +550,6 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
         </div>
         <aside className="cprops">
           <div className="p">
-            <small>Tiến độ</small>
             <div className="prog-top">
               <b>{Math.round(p * 100)}%</b>
               {!g.done && <span className={'pace-pill ' + pc.tone}>{pc.text}</span>}
@@ -560,20 +558,15 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
               <i style={{ width: `${Math.round(p * 100)}%`, background: `linear-gradient(90deg, ${c}, #7CE3B0)` }} />
             </div>
           </div>
-          <div className="p">
-            <small>Đích</small>
-            <b>{g.doneWhen}</b>
+          <div className="p pl">
+            <small>Đích</small> <b>{g.doneWhen}</b>
           </div>
-          <div className="p pgrid">
-            <div>
-              <small>Hạn</small>
-              <b>{dm(g.due)}</b>
-              {g.due && diffDays(g.due, td) > 0 && <span className="psub">còn {diffDays(g.due, td)} ngày</span>}
-            </div>
-            <div>
-              <small>Mỗi tuần</small>
-              <b>{g.hours} giờ</b>
-            </div>
+          <div className="p pl">
+            <small>Hạn</small> <b>{dm(g.due)}</b>
+            {g.due && diffDays(g.due, td) > 0 ? ` · còn ${diffDays(g.due, td)} ngày` : ''}
+          </div>
+          <div className="p pl">
+            <small>Mỗi tuần</small> <b>{g.hours} giờ</b>
           </div>
           <button className="done-btn" type="button" onClick={() => toggleGoalDone(g.id)}>
             {g.done ? 'Mở lại mục tiêu' : '✓ Đánh dấu hoàn thành'}

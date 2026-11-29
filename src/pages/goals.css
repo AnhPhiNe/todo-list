@@ -48,6 +48,9 @@
 .pg-goals .cprops .pbar{height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:10px}
 .pg-goals .cprops .pbar i{display:block;height:100%;border-radius:99px;transition:width .45s var(--out)}
 .pg-goals .cprops .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pg-goals .cprops .pl small{display:inline;margin:0 4px 0 0}
+.pg-goals .cprops .pl b{font-weight:700}
+.pg-goals .cprops .prog-top{margin-top:0}
 .pg-goals .cprops .psub{display:block;font-size:12px;color:var(--tx3);margin-top:2px;font-weight:500}
 .pg-goals .cprops .p-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pg-goals .cprops .p-row small{margin-bottom:0}
