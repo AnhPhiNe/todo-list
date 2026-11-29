@@ -57,7 +57,7 @@ export function MobileHabits() {
         <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
             <span className="m-num" style={{ fontWeight: 700 }}>Tuần này · {wp.got}/{wp.total}</span>
-            <span className="m-num" style={{ color: 'rgba(255,255,255,0.8)' }}>{wp.daysLeft ? `còn ${wp.daysLeft} ngày` : 'ngày cuối tuần'}</span>
+            <span className="m-num" style={{ color: 'rgba(255,255,255,0.8)' }}>{wp.daysLeft ? `còn ${wp.daysLeft} ngày` : 'hôm nay chốt tuần'}</span>
           </div>
           <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
             <div style={{ height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #7CE3B0, #FFD27A)', width: `${Math.min(100, wp.pct)}%` }} />

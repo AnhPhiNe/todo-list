@@ -156,7 +156,7 @@ export function GoalsPage() {
     const c = labelOf(x.labelId).color;
     const pc = pace(x, tasksIdx, td);
     const p = progress(x, tasksIdx);
-    // mục tiêu đang xem: tên, % và hạn đã có ở khung chi tiết nên thanh chọn chỉ giữ vòng tiến độ
+    // mục tiêu đang xem: % và hạn đã có ở khung chi tiết nên chip chỉ giữ vòng tiến độ + tên (để nhận ra đang chọn gì)
     const cur = x.id === g?.id;
     return (
       <div
@@ -181,7 +181,7 @@ export function GoalsPage() {
         }}
       >
         <Pie p={p} color={c} />
-        {!cur && <span className="nm">{x.title}</span>}
+        <span className="nm">{x.title}</span>
         {!cur && <span className="pp">{x.done ? '✓' : `${Math.round(p * 100)}%`}</span>}
         {!cur && <span className={'dd' + (!x.done && pc.tone === 'lag' ? ' lag' : '')}>{dm(x.due)}</span>}
       </div>

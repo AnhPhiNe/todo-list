@@ -187,7 +187,7 @@ export function HabitsPage() {
                   <i style={{ width: prog.pct + '%' }} />
                 </div>
                 <span>
-                  {prog.daysLeft ? `còn ${prog.daysLeft} ngày` : 'ngày cuối tuần'}
+                  {prog.daysLeft ? `còn ${prog.daysLeft} ngày` : 'hôm nay chốt tuần'}
                 </span>
               </div>
               <div className="filts" role="group" aria-label="Lọc theo nhãn">
