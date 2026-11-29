@@ -16,6 +16,36 @@ describe('useMedia', () => {
     expect(result.current).toBe(false);
   });
 
+  it('MOBILE_Q gồm cả điện thoại lớn xoay ngang (chạm thô, màn thấp)', () => {
+    expect(MOBILE_Q).toContain('(max-width: 900px)');
+    expect(MOBILE_Q).toContain('(pointer: coarse) and (max-height: 520px)');
+  });
+
+  it('dự phòng addListener/removeListener cho Safari đời cũ', () => {
+    let fn: ((e: MediaQueryListEvent) => void) | undefined;
+    const removeListener = vi.fn();
+    const mql = {
+      matches: true,
+      media: MOBILE_Q,
+      onchange: null,
+      addListener: vi.fn((cb: (e: MediaQueryListEvent) => void) => {
+        fn = cb;
+      }),
+      removeListener,
+    };
+    window.matchMedia = vi.fn(() => mql) as unknown as typeof window.matchMedia;
+    const { result, unmount } = renderHook(() => useMedia(MOBILE_Q));
+    expect(result.current).toBe(true);
+    expect(mql.addListener).toHaveBeenCalledTimes(1);
+    act(() => {
+      mql.matches = false;
+      fn?.({ matches: false } as MediaQueryListEvent);
+    });
+    expect(result.current).toBe(false);
+    unmount();
+    expect(removeListener).toHaveBeenCalledWith(fn);
+  });
+
   it('theo dõi sự kiện change và gỡ listener khi unmount', () => {
     let matches = true;
     const listeners = new Set<(e: MediaQueryListEvent) => void>();

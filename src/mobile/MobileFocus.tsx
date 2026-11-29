@@ -22,8 +22,8 @@ import {
 import { fmtClock, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { Dial } from '../pages/focus/Dial';
-import { SOUNDS, chime, setVolume, startSound, stopAllAudio, stopSound, type Sound } from '../pages/focus/audio';
-import { RUN_EVENT, captureTask, finishRun, loadPrefs, loadRun, savePrefs, saveRun, stopRun } from '../store/focus';
+import { SOUNDS, setVolume, startSound, stopAllAudio, stopSound, type Sound } from '../pages/focus/audio';
+import { RUN_EVENT, captureTask, loadPrefs, loadRun, savePrefs, saveRun, stopRun } from '../store/focus';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
@@ -80,20 +80,19 @@ export function MobileFocus() {
     };
   }, []);
 
-  // 1s ticker when actively counting down
+  // Chỉ vẽ lại khi đang đếm ngược. Hết giờ (ghi phiên, chuông) do useFocusWatcher ở khung chung xử lý,
+  // trang chỉ theo trạng thái đã lưu qua RUN_EVENT, giống FocusPage.
   useEffect(() => {
     if (!run || isPaused(run) || run.ended) return;
-    const id = setInterval(() => {
-      const cur = loadRun();
-      if (cur && !isPaused(cur) && !cur.ended && leftSeconds(cur, Date.now()) <= 0) {
-        const done = finishRun(cur, Date.now());
-        setRun(done);
-        chime();
-      } else {
-        setTick((n) => n + 1);
-      }
-    }, 500);
-    return () => clearInterval(id);
+    const id = setInterval(() => setTick((n) => n + 1), 500);
+    const wake = () => {
+      if (document.visibilityState === 'visible') setTick((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', wake);
+    };
   }, [run]);
 
   useEffect(() => {
