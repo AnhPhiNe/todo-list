@@ -23,3 +23,9 @@ describe('greetingName', () => {
     expect(greetingName({ displayName: 'a'.repeat(30) }, null)).toHaveLength(20);
   });
 });
+
+it('tên Việt không dấu vẫn lấy tên gọi ở cuối', () => {
+  expect(greetingName(undefined, { displayName: 'Nguyen Van An' })).toBe('An');
+  expect(greetingName(undefined, { displayName: 'Tran Minh' })).toBe('Minh');
+  expect(greetingName(undefined, { displayName: 'John Smith' })).toBe('John');
+});

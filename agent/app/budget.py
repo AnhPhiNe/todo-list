@@ -21,8 +21,10 @@ PROVIDER_OVERHEAD_TOKENS = 4096
 TURN_TIMEOUT_S = 90
 # Dự trù một bước không được vượt phần này của trần ngày, để nhiều lượt chạy song song được.
 MAX_STEP_SHARE_OF_DAILY_CAP = Decimal("0.25")
+# Bị từ chối gia hạn vì chạm trần chi phí hoặc vì chủ dự án vừa tạm tắt AI: câu trả lời không khẳng định lý do nào.
 BUDGET_STOP_TEXT = (
-    "Trợ lý đã chạm giới hạn chi phí hôm nay nên dừng ở đây. Đề xuất đã soạn (nếu có) nằm bên dưới, bạn thử lại vào ngày mai nhé."
+    "Trợ lý tạm dừng ở đây vì bản dùng thử đã chạm giới hạn hoặc đang được tạm nghỉ. "
+    "Đề xuất đã soạn (nếu có) nằm bên dưới, bạn thử lại sau nhé."
 )
 
 
@@ -103,7 +105,14 @@ class _MeteredRunnable:
         meter = current_meter.get()
         if meter is not None and not await meter.before_model_call():
             return AIMessage(BUDGET_STOP_TEXT)
-        return await self._inner.ainvoke(messages, *args, **kwargs)
+        try:
+            return await self._inner.ainvoke(messages, *args, **kwargs)
+        except ValueError as e:
+            # Yêu cầu bị chặn ngay trên máy (quá cỡ) chưa tới nhà cung cấp: không tính là một lần gọi model,
+            # để lượt được hoàn và sổ không ghi một bước không tốn tiền.
+            if meter is not None and "input_too_large" in str(e):
+                meter.model_calls = max(0, meter.model_calls - 1)
+            raise
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._inner, name)

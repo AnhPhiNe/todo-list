@@ -316,3 +316,28 @@ async def test_chat_reserves_only_one_step_so_parallel_turns_fit_daily_cap(price
     assert reserved == [STEP]
     assert STEP * 4 <= main.settings.beta_daily_cap_micros
     assert any(ev == "final" for ev, _ in _events(r.text))
+
+
+async def test_input_too_large_khong_tinh_buoc_va_duoc_hoan():
+    from app.budget import MeteredModel, current_meter
+
+    class TooBig:
+        def bind_tools(self, tools):
+            return self
+
+        async def ainvoke(self, messages):
+            raise ValueError("input_too_large")
+
+    meter = TurnMeter()
+    token = current_meter.set(meter)
+    try:
+        bound = MeteredModel(TooBig()).bind_tools([])
+        try:
+            await bound.ainvoke([])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("phải ném lại lỗi")
+    finally:
+        current_meter.reset(token)
+    assert meter.model_calls == 0

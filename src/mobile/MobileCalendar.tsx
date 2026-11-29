@@ -228,7 +228,7 @@ export function MobileCalendar() {
                     }}
                   >
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="m-trunc" style={{ fontSize: 13, fontWeight: 700, textDecoration: ev.done ? 'line-through' : 'none', opacity: ev.done ? 0.5 : 1 }}>{ev.title}</div>
+                      <div className={`m-trunc${ev.done ? ' m-trunc--done' : ''}`} style={{ fontSize: 13, fontWeight: 700, textDecoration: ev.done ? 'line-through' : 'none' }}>{ev.title}</div>
                       <div className="m-num" style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>{fmtClock(ev.start)} – {fmtClock(ev.start + ev.duration)}</div>
                     </div>
                     <button
@@ -343,7 +343,7 @@ export function MobileCalendar() {
                             overflow: 'hidden',
                           }}
                         >
-                          <b className="m-trunc" style={{ display: 'block', fontSize: 11.5, textDecoration: ev.done ? 'line-through' : 'none', opacity: ev.done ? 0.5 : 1 }}>{ev.title}</b>
+                          <b className={`m-trunc${ev.done ? ' m-trunc--done' : ''}`} style={{ display: 'block', fontSize: 11.5, textDecoration: ev.done ? 'line-through' : 'none' }}>{ev.title}</b>
                           <span className="m-num" style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>{fmtClock(ev.start)}</span>
                         </button>
                       );
@@ -406,7 +406,7 @@ export function MobileCalendar() {
                     >
                       <span style={{ width: 9, height: 9, borderRadius: 999, background: labelsById.get(ev.labelId)?.color ?? '#FF9AC6', flexShrink: 0 }} />
                       <span className="m-num" style={{ fontWeight: 700, color: 'rgba(255,255,255,0.75)' }}>{fmtClock(ev.start)}</span>
-                      <span className="m-trunc" style={{ flex: 1, fontWeight: 600, textDecoration: ev.done ? 'line-through' : 'none', opacity: ev.done ? 0.5 : 1 }}>{ev.title}</span>
+                      <span className={`m-trunc${ev.done ? ' m-trunc--done' : ''}`} style={{ flex: 1, fontWeight: 600, textDecoration: ev.done ? 'line-through' : 'none' }}>{ev.title}</span>
                       <span className="m-num" style={{ color: 'rgba(255,255,255,0.5)' }}>{ev.duration}p</span>
                     </button>
                   ))}

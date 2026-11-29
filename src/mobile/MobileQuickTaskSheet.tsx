@@ -28,7 +28,10 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
     if (parsed.dueTime !== undefined && timeMode === 'at') {
       // Hẹn giờ: xếp vào lịch ngày đã gõ (hoặc hôm nay) bắt đầu đúng giờ đó, không đặt hạn chót
       const { due, dueTime, ...rest } = parsed;
-      addQuickTask(rest, due ?? today, dueTime);
+      // giờ bắt đầu theo lưới 15 phút và không cho khối lấn sang ngày hôm sau
+      const duration = rest.duration ?? 30;
+      const start = Math.min(Math.round(dueTime / 15) * 15, Math.max(0, 1440 - duration));
+      addQuickTask(rest, due ?? today, start);
     } else {
       addQuickTask(parsed, forToday ? today : undefined);
     }
