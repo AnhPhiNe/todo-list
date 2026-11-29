@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDays, clockOverride, fromIso, nowMinutes, toIso, today } from '../lib/time';
 import { toggleHabitDay } from '../store/habits';
+import { streak } from '../lib/habits';
+import { bushLabel, bushStage } from '../lib/insights';
 import { greetingName } from '../lib/greetingName';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
@@ -9,6 +11,9 @@ import type { AppData } from '../store/types';
 import { mountToday } from './today/engine';
 import { TODAY_MARKUP } from './today/markup';
 import { ReplanDialog } from '../components/ReplanDialog';
+import { useClock } from '../lib/useClock';
+import { useWeekCard } from '../lib/useWeekCard';
+import { WeekCard } from './today/WeekCard';
 import './today/today.css';
 
 /** Cảnh Hôm nay đếm ngày theo số nguyên quanh mốc này (mã cảnh cũ làm việc với "số thứ tự ngày"). */
@@ -35,6 +40,7 @@ export function TodayPage() {
   const [version, setVersion] = useState(0);
   const [replanning, setReplanning] = useState(false);
   const name = greetingName(useStore((s) => s.data.settings), useAuth((s) => s.profile));
+  const week = useWeekCard(useClock().today);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -97,7 +103,14 @@ export function TodayPage() {
           }
           lastSig = signature(store.getState().data, td);
         },
-        loadHabits: () => store.getState().data.habits.map((h) => ({ id: h.id, n: h.name, p: h.labelId, log: Object.fromEntries(Object.keys(h.log).map((k) => [k, 1])) })),
+        loadHabits: () => store.getState().data.habits.map((h) => ({ id: h.id, n: h.name, p: h.labelId, sk: streak(h, td), log: Object.fromEntries(Object.keys(h.log).map((k) => [k, 1])) })),
+        /** chuỗi ngày hiện tại của một thói quen, đọc lại từ kho sau mỗi lần tưới */
+        streakOf: (id: string) => {
+          const h = store.getState().data.habits.find((x) => x.id === id);
+          return h ? streak(h, td) : 0;
+        },
+        stageOf: bushStage,
+        bushLabel,
         saveHabits: (all: Array<{ id: string; log: Record<string, number> }>) => {
           const s = store.getState();
           writing = true;
@@ -147,5 +160,5 @@ export function TodayPage() {
     };
   }, [version, nav, name]);
 
-  return <><div className="pg-today" ref={rootRef} />{replanning && <ReplanDialog date={today()} onClose={() => setReplanning(false)} />}</>;
+  return <><div className="pg-today" ref={rootRef} />{week.visible && <WeekCard summary={week.summary} onDismiss={week.dismiss} />}{replanning && <ReplanDialog date={today()} onClose={() => setReplanning(false)} />}</>;
 }

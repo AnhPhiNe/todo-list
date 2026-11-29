@@ -7,6 +7,10 @@ import { WEEKDAY_LONG, fmtClock, fromIso, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant } from '../store/assistant';
 import { toggleHabitDay } from '../store/habits';
+import { streak } from '../lib/habits';
+import { bushLabel, bushStage, fmtCompact, focusDeltaText } from '../lib/insights';
+import { useWeekCard } from '../lib/useWeekCard';
+import { DeltaArrow } from '../components/DeltaArrow';
 import { greetingName } from '../lib/greetingName';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
@@ -48,6 +52,8 @@ export function MobileToday() {
   const [listOpen, setListOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [bloomedId, setBloomedId] = useState<string | null>(null);
+  const [weekOpen, setWeekOpen] = useState(false);
+  const week = useWeekCard(today);
 
   const sky = useMemo(() => computeSky(now), [now]);
   const panelOpen = useAssistant((s) => s.panelOpen);
@@ -306,7 +312,19 @@ export function MobileToday() {
           <em className="m-serif" style={{ fontWeight: 500, color: '#FFF3C4', fontSize: name.length > 10 ? '0.85em' : undefined }}>{name}.</em>
         </h1>
         <div className="m-today-sub">
-          {todayTasks.length > 0 && <p>Còn {todayTasks.length - doneCnt} việc hôm nay</p>}
+          {week.visible ? (
+            // thẻ Tuần qua thay chỗ dòng "Còn N việc" (số này vẫn có ở thanh dưới: x/y hoa)
+            <button type="button" className="m-week-pill" onClick={() => setWeekOpen(true)} aria-label={`Tuần qua: ${week.summary.bloomed} hoa nở. Mở chi tiết`}>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 21v-9" />
+                <circle cx="12" cy="8" r="3" />
+                <path d="M12 5c0-2 1.2-3 2.6-3 0 1.8-.8 3-2.6 3zM9 8c-2 0-3 1.2-3 2.6 1.8 0 3-.8 3-2.6zM15 8c2 0 3 1.2 3 2.6-1.8 0-3-.8-3-2.6z" />
+              </svg>
+              Tuần qua · <b className="m-num">{week.summary.bloomed}</b> hoa nở
+            </button>
+          ) : (
+            todayTasks.length > 0 && <p>Còn {todayTasks.length - doneCnt} việc hôm nay</p>
+          )}
           <ReplanButton date={today} />
         </div>
       </div>
@@ -318,12 +336,40 @@ export function MobileToday() {
             {habShow.map((h) => {
               const on = Boolean(h.log[today]);
               const col = labelsById.get(h.labelId)?.color ?? '#7CE3B0';
+              const run = streak(h, today);
+              const stage = bushStage(run);
               return (
-                <button key={h.id} type="button" aria-pressed={on} onClick={() => toggleHabitDay(h.id, today, today)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
+                <button key={h.id} type="button" aria-pressed={on} aria-label={bushLabel(h.name, on, run)} onClick={() => toggleHabitDay(h.id, today, today)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
                   <svg viewBox="-26 -24 52 38" style={{ width: 62, height: 44, overflow: 'visible' }} aria-hidden="true">
                     <ellipse cx="0" cy="10" rx="20" ry="4" fill="rgba(0,0,0,0.2)" />
                     <circle cx="-11" cy="1" r="9.5" fill="#357C44" /><circle cx="11" cy="1" r="9.5" fill="#357C44" />
                     <circle cx="0" cy="-7" r="12" fill="#459753" /><circle cx="-6" cy="4" r="8" fill="#53AD5F" /><circle cx="7" cy="4" r="8" fill="#53AD5F" />
+                    {/* lớn dần theo chuỗi ngày: thêm lá (3+), nụ (7+), hoa nở (21+); chỉ là nét vẽ, không đổi dữ liệu */}
+                    <g className={`m-bush-x${on ? ' on' : ''}`} data-stage={stage}>
+                      <g className="m-bx-leaf">
+                        {[[-17, -2, -40], [18, -1, 40], [-1, -17, 5]].map(([lx, ly, rot], li) => (
+                          <path key={li} transform={`translate(${lx},${ly}) rotate(${rot})`} d="M0 0C-3.4 -3.4 -2.8 -9 0 -12C2.8 -9 3.4 -3.4 0 0Z" fill={li === 2 ? '#7FD488' : '#4FAE5C'} />
+                        ))}
+                      </g>
+                      <g className="m-bx-bud">
+                        {[[-6, -14], [8, -11], [-15, -2]].map(([bx, by], bi) => (
+                          <g key={bi} transform={`translate(${bx},${by})`}>
+                            <path d="M0 -5.4C2.7 -2.7 3 0 0 2C-3 0 -2.7 -2.7 0 -5.4Z" fill={col} />
+                            <path d="M-2.4 1Q0 3 2.4 1L0 -0.7Z" fill="#3F8F4E" />
+                          </g>
+                        ))}
+                      </g>
+                      <g className="m-bx-bloom">
+                        {[[-6, -14], [8, -11], [-15, -2]].map(([bx, by], bi) => (
+                          <g key={bi} transform={`translate(${bx},${by - 1})`}>
+                            {[0, 60, 120, 180, 240, 300].map((a) => (
+                              <ellipse key={a} cx="0" cy="-3.4" rx="2.2" ry="3.6" fill={col} transform={`rotate(${a})`} />
+                            ))}
+                            <circle r="2" fill="#FFE27A" />
+                          </g>
+                        ))}
+                      </g>
+                    </g>
                     {on
                       ? [[-10,-6],[2,-12],[11,-4],[-2,1],[8,3]].map(([bx,by], bi) => (
                           <g key={bi}><circle cx={bx} cy={by} r="2.8" fill={col} /><circle cx={bx} cy={by} r="1.2" fill="#FFE27A" /></g>
@@ -492,6 +538,57 @@ export function MobileToday() {
           )}
         </div>
       </div>
+
+      {/* Tuần qua: ba con số tính bằng code */}
+      <BottomSheet open={weekOpen} onClose={() => setWeekOpen(false)} label="Tuần qua">
+        <div className="m-sheet-body">
+          <div className="m-sheet-head">
+            <h3>Tuần qua</h3>
+            <button type="button" className="m-icon-btn" onClick={() => setWeekOpen(false)} aria-label="Đóng">
+              <MIcon name="x" size={17} />
+            </button>
+          </div>
+          <ul className="m-week-list">
+            <li>
+              <b className="m-num m-display">{week.summary.bloomed}</b>
+              <span>hoa nở<small>việc xong trong 7 ngày qua</small></span>
+            </li>
+            <li>
+              <b className="m-num m-display">{fmtCompact(week.summary.focusMinutes)}</b>
+              <span>
+                tập trung
+                {week.summary.focusDelta !== null && (
+                  <small className={`m-week-d${week.summary.focusDelta > 0 ? ' up' : week.summary.focusDelta < 0 ? ' dn' : ''}`}>
+                    {week.summary.focusDelta !== 0 && <DeltaArrow up={week.summary.focusDelta > 0} />}
+                    {focusDeltaText(week.summary.focusDelta)}
+                  </small>
+                )}
+              </span>
+            </li>
+            {week.summary.bestHabit && (
+              <li>
+                <b className="m-num m-display">{week.summary.bestHabit.days}/7</b>
+                <span>ngày giữ {week.summary.bestHabit.name}<small>thói quen giữ tốt nhất</small></span>
+              </li>
+            )}
+          </ul>
+          <div className="m-week-actions">
+            <button type="button" className="m-btn m-btn--primary" onClick={() => navigate('/thong-ke?r=7', { replace: true })}>
+              Xem chi tiết
+            </button>
+            <button
+              type="button"
+              className="m-btn"
+              onClick={() => {
+                week.dismiss();
+                setWeekOpen(false);
+              }}
+            >
+              Ẩn đến tuần sau
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
 
       {/* Today Schedule Sheet */}
       <BottomSheet open={listOpen} onClose={() => setListOpen(false)} label="Lịch trình hôm nay">

@@ -352,7 +352,7 @@ function drawSides(){if(drawSides.d)return;drawSides.d=1;
 
 /* ===== thói quen = bụi cây trong vườn ===== */
 var HAB=NN.loadHabits(),HX=[.285,.335,.755,.805,.24,.855];
-var HS=HAB.slice(0,6).map(function(h,i){return{id:h.id,n:h.n,c:(LBL[h.p]||LBL.canhan).c,on:h.log[NN.iso(TD)]?1:0,x:HX[i]};});
+var HS=HAB.slice(0,6).map(function(h,i){return{id:h.id,n:h.n,c:(LBL[h.p]||LBL.canhan).c,on:h.log[NN.iso(TD)]?1:0,x:HX[i],sk:h.sk||0};});
 function syncNavHab(){var e=document.getElementById('navHabit2');if(e){var all=NN.loadHabits(),k=NN.iso(TD),d=all.filter(function(x){return x.log[k];}).length;e.textContent=all.length&&d===all.length?'✓':d+'/'+all.length;}updateGardenHint();}
 function saveHab(){var all=NN.loadHabits(),k=NN.iso(TD);HS.forEach(function(s){var h=all.find(function(q){return q.id===s.id;});if(!h)return;if(s.on)h.log[k]=1;else delete h.log[k];});NN.saveHabits(all);syncNavHab();}
 stats();drawClouds();si(drawClouds,15000);
@@ -367,15 +367,26 @@ function buildHabits(){
     [[-18,-13,14.5,'#357C44'],[18,-13,14.5,'#357C44'],[0,-26,18.5,'#459753'],[-10,-9,12.5,'#53AD5F'],[10,-8,12.5,'#53AD5F'],[-4,-33,9.5,'#64BE6E'],[7,-26,7,'#5EB869']].forEach(function(c){el('circle',{cx:c[0],cy:c[1],r:c[2],fill:c[3]},lf)});
     [[-15,-24],[4,-37],[17,-21],[-4,-14],[11,-9]].forEach(function(p,j){var b=el('g',{class:'bs',style:'transition-delay:'+(j*70)+'ms'},g);
       for(var a=0;a<5;a++)el('circle',{cx:p[0]+Math.cos(a*1.2566)*3.8,cy:p[1]+Math.sin(a*1.2566)*3.8,r:3.2,fill:h.c},b);el('circle',{cx:p[0],cy:p[1],r:2.3,fill:'#FFE27A'},b);});
+    /* bụi lớn dần theo chuỗi ngày: <3 bụi thường, 3-6 thêm lá, 7-20 có nụ, >=21 nở hoa. Chỉ là trạng thái vẽ, mọi lớp luôn có sẵn và CSS bật/tắt theo lớp stN */
+    var xs=el('g',{class:'xs'},g);
+    var xl=el('g',{class:'x-leaf'},xs);
+    [[-26,-15,-38],[27,-13,38],[-4,-46,6]].forEach(function(l,j){var lg=el('g',{transform:'translate('+l[0]+','+l[1]+') rotate('+l[2]+')'},xl);el('path',{d:'M0 0C-5 -5 -4 -13 0 -17C4 -13 5 -5 0 0Z',fill:j===2?'#7FD488':'#4FAE5C'},lg);el('path',{d:'M0 -1V-13',stroke:'rgba(255,255,255,.35)','stroke-width':1,'stroke-linecap':'round'},lg);});
+    var BX=[[-9,-35],[12,-31],[-22,-12]];
+    var xb=el('g',{class:'x-bud'},xs);
+    BX.forEach(function(p){var bg=el('g',{transform:'translate('+p[0]+','+p[1]+')'},xb);el('path',{d:'M0 -10C5 -5 5.6 0 0 3.6C-5.6 0 -5 -5 0 -10Z',fill:h.c},bg);el('path',{d:'M-4.4 2Q0 5.6 4.4 2L0 -1.4Z',fill:'#3F8F4E'},bg);});
+    var xf=el('g',{class:'x-bloom'},xs);
+    BX.forEach(function(p){var fg=el('g',{transform:'translate('+p[0]+','+(p[1]-2)+')'},xf);for(var a=0;a<6;a++)el('ellipse',{cx:0,cy:-5.2,rx:3.3,ry:5.4,fill:h.c,transform:'rotate('+(a*60)+')'},fg);el('circle',{r:3,fill:'#FFE27A'},fg);});
     var dp=el('g',{class:'dp'},g);el('path',{d:'M0 -68c4.2 6.2 6.2 9.4 6.2 12.6a6.2 6.2 0 01-12.4 0c0-3.2 2-6.4 6.2-12.6z',fill:'#8BD2FF',stroke:'#fff','stroke-width':1.5},dp);
     el('circle',{cx:-1.8,cy:-54,r:1.4,fill:'#fff',opacity:.7},dp);
     var tx=el('text',{x:0,y:21,'text-anchor':'middle'},g);tx.textContent=h.n;
+    function look(){var st=NN.stageOf(h.sk);for(var k=1;k<4;k++)g.classList.toggle('stg'+k,k===st);g.setAttribute('aria-label',NN.bushLabel(h.n,h.on,h.sk));}
     function water(){h.on=h.on?0:1;
       if(h.on){for(var d=0;d<5;d++){var w=el('ellipse',{cx:-12+d*6,cy:-58,rx:2,ry:3.5,fill:'#7EC8FF',class:'wd',style:'animation-delay:'+(d*70)+'ms'},g);sto(function(n){return function(){n.remove()}}(w),900);}
         sto(function(){g.classList.add('on')},350);toast('Đã tưới “'+h.n+'”');}
       else g.classList.remove('on');
-      g.setAttribute('aria-label',(h.on?'Đã tưới ':'Tưới ')+h.n);
-      $('sh').textContent=HS.filter(function(x){return x.on}).length+'/'+HS.length;saveHab();}
+      $('sh').textContent=HS.filter(function(x){return x.on}).length+'/'+HS.length;saveHab();
+      h.sk=NN.streakOf(h.id);look();}
+    look();
     g.addEventListener('click',water);g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();water();}});
   });
 }

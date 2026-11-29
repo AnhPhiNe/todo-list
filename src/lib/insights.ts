@@ -23,6 +23,12 @@ export function fmtCompact(min: number): string {
   return r ? `${h}g${String(r).padStart(2, '0')}` : `${h}g`;
 }
 
+/** Chênh lệch giờ tập trung, đọc được cả khi không thấy mũi tên: "1g10 nhiều hơn 7 ngày trước". */
+export function focusDeltaText(delta: number): string {
+  if (delta === 0) return 'bằng 7 ngày trước';
+  return `${fmtCompact(Math.abs(delta))} ${delta > 0 ? 'nhiều hơn' : 'ít hơn'} 7 ngày trước`;
+}
+
 /* ---------- 1. Bụi cây lớn dần theo chuỗi ngày ---------- */
 
 /** 0 bụi thường, 1 ra thêm lá, 2 có nụ, 3 nở hoa. */
