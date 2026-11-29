@@ -8,7 +8,7 @@
 .pg-today svg.i{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 /* rail */
 /* stage */
-.pg-today .stage{position:relative;overflow:hidden;cursor:default}
+.pg-today .stage{position:relative;overflow:clip;cursor:default}
 .pg-today .stage::before{content:"";position:absolute;z-index:4;inset:0 0 auto;height:min(57vh,500px);pointer-events:none;background:linear-gradient(180deg,rgba(11,30,54,.25),rgba(11,30,54,.64) 37%,rgba(11,30,54,.62) 56%,transparent)}
 .pg-today canvas#sky{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pg-today .rays{position:absolute;width:900px;height:900px;margin:-450px 0 0 -450px;border-radius:50%;pointer-events:none;mix-blend-mode:screen;

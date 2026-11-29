@@ -1,7 +1,7 @@
 /* Khung chung cho các trang con của Nhịp: bầu trời theo giờ + đồi + sidebar kính + tấm kính nội dung */
 :root{--fd:'Bricolage Grotesque',sans-serif;--fb:'DM Sans',sans-serif;--spring:cubic-bezier(.34,1.45,.5,1);--out:cubic-bezier(.2,.8,.2,1);
   --gold:#FFD27A;--ai:#8F7BFF;--hoc:#7CE3B0;--viec:#FFB45C;--canhan:#FF9AC6;--sk:#9EC2FF;
-  --line:rgba(255,255,255,.11);--line2:rgba(255,255,255,.2);--tx2:rgba(255,255,255,.86);--tx3:rgba(255,255,255,.72)}
+  --line:rgba(255,255,255,.11);--line2:rgba(255,255,255,.2);--tx2:rgba(255,255,255,.86);--tx3:rgba(255,255,255,.76)}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden}
