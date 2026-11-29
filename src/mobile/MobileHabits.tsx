@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { useFreshKeys } from '../lib/feedback';
 import { MATRIX_WEEKS, longestStreak, matrix12, mondayOf, rate30, streak, weekProgress, weekStates } from '../lib/habits';
 import { WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -24,6 +25,9 @@ export function MobileHabits() {
   const wp = weekProgress(data.habits, today);
   const doneToday = data.habits.filter((h) => h.log[today]).length;
   const detailHabit = data.habits.find((h) => h.id === detailId) ?? null;
+  // ô tuần vừa tưới đổ màu từ dưới lên 240ms; số chuỗi lật khi đổi
+  const filled = useFreshKeys(data.habits.flatMap((h) => weekStates(h, mon, today).filter((c) => c.state === 'done').map((c) => h.id + '|' + c.date)), 450, 2);
+  const flipped = useFreshKeys(data.habits.map((h) => h.id + '|' + streak(h, today)), 400, 2);
 
   const submitNew = () => {
     const res = addHabit({ name: newName, perWeek: newPerWeek, at: newAt, labelId: newLabelId });
@@ -107,7 +111,7 @@ export function MobileHabits() {
 
                   <div className="m-num" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 14, fontWeight: 800, flexShrink: 0 }}>
                     <MIcon name="flame" size={15} />
-                    <span>{curStreak}</span>
+                    <span className={flipped.has(h.id + '|' + curStreak) ? 'm-flip' : undefined}>{curStreak}</span>
                   </div>
                 </div>
 
@@ -115,11 +119,13 @@ export function MobileHabits() {
                   {cells.map((c, idx) => {
                     const done = c.state === 'done';
                     const future = c.state === 'future';
+                    const filling = filled.has(h.id + '|' + c.date);
                     return (
                       <button
                         key={c.date}
                         type="button"
                         disabled={future}
+                        className={filling ? 'm-fillup' : undefined}
                         aria-label={`${h.name} ${WEEKDAY_SHORT[idx]}`}
                         onClick={() => toggleHabitDay(h.id, c.date, today)}
                         style={{
@@ -130,13 +136,14 @@ export function MobileHabits() {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          background: done ? col : future ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.1)',
+                          background: done && !filling ? col : future ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.1)',
                           color: done ? '#13221A' : future ? 'rgba(255,255,255,0.5)' : '#fff',
                           border: !done && c.isToday ? '2px solid #fff' : future ? '1px dashed rgba(255,255,255,0.16)' : 'none',
                           transition: 'transform 0.35s var(--spring), background-color 0.2s',
+                          ...({ '--c': col } as CSSProperties),
                         }}
                       >
-                        {WEEKDAY_SHORT[idx]}
+                        <span>{WEEKDAY_SHORT[idx]}</span>
                       </button>
                     );
                   })}

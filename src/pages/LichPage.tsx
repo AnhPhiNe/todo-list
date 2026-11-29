@@ -23,6 +23,7 @@ import {
 } from '../lib/calendar';
 import { freeSlots } from '../lib/schedule';
 import { currentGoogleBusy, useGoogleBusy } from '../lib/googleCalendar';
+import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { skyAt, mix } from '../lib/sky';
 import {
   addDays,
@@ -88,15 +89,50 @@ export function LichPage() {
   const { today: td, now } = useClock();
   const busy = useGoogleBusy();
   const view: View = sp.get('v') === 'd' ? 'd' : sp.get('v') === 'm' ? 'm' : 'w';
-  const setView = (v: View) =>
-    setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        n.set('v', v);
-        return n;
-      },
-      { replace: true },
+  // đổi Ngày / 7 ngày / Tháng: View Transition (crossfade 260ms) nếu trình duyệt hỗ trợ, không thì crossfade CSS
+  const canVT = typeof document !== 'undefined' && typeof document.startViewTransition === 'function';
+  const vtBusy = useRef(false);
+  const wantedView = useRef<View>(view);
+  const setView = (v: View) => {
+    wantedView.current = v;
+    const apply = () =>
+      setSp(
+        (p) => {
+          const n = new URLSearchParams(p);
+          n.set('v', wantedView.current);
+          return n;
+        },
+        { replace: true },
+      );
+    if (!canVT || v === view || vtBusy.current) {
+      apply();
+      return;
+    }
+    // BrowserRouter cập nhật trong transition nên chờ giao diện thật sự đổi sang chế độ mới rồi mới chốt ảnh "sau" (dùng timer: khung hình bị giữ lại nên rAF không chạy)
+    const vt = document.startViewTransition(
+      () =>
+        new Promise<void>((resolve) => {
+          apply();
+          const t0 = performance.now();
+          const check = () => {
+            if (document.querySelector('.pg-cal')?.classList.contains('v' + wantedView.current) || performance.now() - t0 > 400) resolve();
+            else setTimeout(check, 16);
+          };
+          setTimeout(check, 16);
+        }),
     );
+    // bấm đổi chế độ liên tiếp làm lượt trước bị bỏ qua: không coi đó là lỗi
+    const ignore = () => undefined;
+    vt.ready.catch(ignore);
+    vtBusy.current = true;
+    vt.finished.then(ignore, ignore).then(() => {
+      vtBusy.current = false;
+    });
+    vt.updateCallbackDone.catch(ignore);
+  };
+  // việc vừa vào lịch mọc lên rồi highlight; việc vừa xong thu lại 180ms
+  const freshEv = useFreshKeys(data.tasks.filter((t) => t.status === 'scheduled' && t.start !== undefined).map((t) => t.id));
+  const settleEv = useFreshKeys(data.tasks.filter((t) => t.status === 'done' && t.start !== undefined).map((t) => t.id), 500);
 
   const [selDay, setSelDay] = useState<IsoDate>(td);
   const [off, setOff] = useState(0);
@@ -275,6 +311,7 @@ export function LichPage() {
   };
 
   const toggleDone = (e: Ev) => {
+    if (!e.done) flyToToday(document.querySelector(`.pg-cal .ev[data-id="${e.id}"]`));
     patchTask(e.id, { status: e.done ? 'scheduled' : 'done' }, e.done ? `Đã bỏ dấu xong “${e.title}”` : `Đã xong “${e.title}”`);
   };
   const startFocus = (e: Ev) => nav(`/tap-trung?task=${encodeURIComponent(e.title)}&min=${e.duration}&p=${e.labelId}`);
@@ -504,6 +541,8 @@ export function LichPage() {
     previewId: preview?.id ?? null,
     draggingId: preview && preview.id !== NEW_ID ? preview.id : null,
     selectedId: selId,
+    freshIds: freshEv,
+    settleIds: settleEv,
     labelOf,
     slots: slots ? slotsOn(date) : undefined,
     onFocus: startFocus,
@@ -532,7 +571,7 @@ export function LichPage() {
   ).length;
 
   return (
-    <div className={'pg-cal v' + view + (trayOpen ? ' trayon' : '')} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+    <div className={'pg-cal v' + view + (trayOpen ? ' trayon' : '') + (canVT ? ' vt' : '')} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <PageHeader title="Lịch">
         <div className="navb" style={{ marginRight: 'auto' }}>
           <button className="b ic" type="button" aria-label="Trước" onClick={() => go(-1)}>

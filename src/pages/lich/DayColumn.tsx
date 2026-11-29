@@ -15,6 +15,8 @@ interface Props {
   previewId: string | null;
   draggingId: string | null;
   selectedId: string | null;
+  freshIds?: ReadonlySet<string>;
+  settleIds?: ReadonlySet<string>;
   labelOf: (id: string) => Label;
   /** các khoảng trống (chỉ hiện ở chế độ Ngày) */
   slots?: Slot[];
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** Một cột ngày trên lưới giờ, dùng cho cả chế độ Ngày và 7 ngày. */
-export function DayColumn({ date, hh, big, today, now, events, previewId, draggingId, selectedId, labelOf, slots, onFocus, onToggleDone, onOpen }: Props) {
+export function DayColumn({ date, hh, big, today, now, events, previewId, draggingId, selectedId, freshIds, settleIds, labelOf, slots, onFocus, onToggleDone, onOpen }: Props) {
   const isToday = date === today;
   const height = GRID_HOURS * hh;
   const pastH = isToday && now >= GRID_START ? Math.min(height, ((now - GRID_START) / 60) * hh) : 0;
@@ -70,6 +72,8 @@ export function DayColumn({ date, hh, big, today, now, events, previewId, draggi
           dragging={draggingId === e.id}
           preview={previewId === e.id}
           selected={selectedId === e.id}
+          fresh={freshIds?.has(e.id)}
+          settle={settleIds?.has(e.id)}
           onFocus={onFocus}
           onToggleDone={onToggleDone}
           onOpen={onOpen}

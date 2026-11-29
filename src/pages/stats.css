@@ -36,8 +36,10 @@
 .pg-stats .cv svg .goal{stroke:rgba(196,184,255,.42);stroke-width:1.25;stroke-dasharray:4 5}
 .pg-stats .cv svg .vl{font-size:11.5px;font-weight:700}
 .pg-stats .cv svg .hit{fill:transparent;cursor:pointer}
-.pg-stats .cv svg .bar{transition:opacity .18s,filter .18s;transform-box:fill-box;transform-origin:bottom;animation:barRise .38s var(--out) backwards}
+.pg-stats .cv svg .bar{transition:opacity .18s,filter .18s;transform-box:fill-box;transform-origin:bottom}
+.pg-stats .cv.rise svg .bar{animation:barRise .4s var(--ease) backwards}
 @keyframes barRise{from{transform:scaleY(0);opacity:.2}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){@keyframes barRise{from{opacity:.2}to{opacity:1}}}
 .pg-stats .tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .pg-stats .tbl th,.pg-stats .tbl td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 .pg-stats .tbl th:first-child,.pg-stats .tbl td:first-child{text-align:left}

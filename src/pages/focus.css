@@ -119,4 +119,10 @@ body.nhip-focus-pg.nhip-zen .page{left:16px}
 body.nhip-focus-pg.nhip-zen .toast{left:50%}
 @media (prefers-reduced-motion:reduce){
   body.nhip-focus-pg .rail,body.nhip-focus-pg .page{transition:none}
+  .pg-focus.run .aura,.pg-focus.run .aura2{animation:none}
+}
+/* vòng sáng tỏa một lần (600ms) khi xong phiên đủ giờ */
+.pg-focus .ring .burst{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,226,150,.9);box-shadow:0 0 34px 8px rgba(255,210,122,.45),inset 0 0 26px rgba(255,210,122,.25);pointer-events:none;z-index:1;animation:ringBurst .6s var(--ease) forwards}
+@media (prefers-reduced-motion:reduce){
+  .pg-focus .ring .burst{box-shadow:none}
 }

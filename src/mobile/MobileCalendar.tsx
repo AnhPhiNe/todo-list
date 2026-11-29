@@ -4,6 +4,7 @@ import { MoveRepeatEditor, RepeatPicker, validRepeat } from '../components/Repea
 import { GoogleBusyNotice } from '../components/GoogleBusyNotice';
 import { askAgent } from '../lib/agentActions';
 import { DAY_END, GRID_HOURS, GRID_START, addMonths, busyEventsOn, eventsOf, layoutLanes, monthGrid, nextFreeStart, weekFrom, type Ev } from '../lib/calendar';
+import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { freeSlots } from '../lib/schedule';
 import { WEEKDAY_SHORT, addDays, fmtClock, fmtDuration, fromIso, startOfWeek, weekday } from '../lib/time';
@@ -50,6 +51,8 @@ export function MobileCalendar() {
 
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
   const inbox = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
+  // việc vừa vào lịch mọc lên rồi highlight vàng nhạt
+  const freshIds = useFreshKeys(data.tasks.filter((t) => t.status === 'scheduled' && t.start !== undefined).map((t) => t.id));
   const stripDates = useMemo(() => weekFrom(startOfWeek(selDate)), [selDate]);
 
   const dObj = fromIso(selDate);
@@ -71,7 +74,8 @@ export function MobileCalendar() {
   const detailEv = data.tasks.find((t) => t.id === detailId) ?? null;
   const detailSeries = data.taskSeries?.find((s) => s.id === detailEv?.repeatSeriesId);
 
-  const toggleEvDone = (ev: Ev) => {
+  const toggleEvDone = (ev: Ev, from?: Element | null) => {
+    if (!ev.done) flyToToday(from);
     const next = ev.done ? 'scheduled' : 'done';
     patchTask(ev.id, { status: next }, next === 'done' ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
   };
@@ -204,6 +208,7 @@ export function MobileCalendar() {
                 return (
                   <div
                     key={ev.id}
+                    className={freshIds.has(ev.id) ? 'm-fresh' : undefined}
                     onClick={() => setDetailId(ev.id)}
                     style={{
                       position: 'absolute',
@@ -233,7 +238,7 @@ export function MobileCalendar() {
                       aria-label={`${ev.done ? 'Mở lại' : 'Xong'}: ${ev.title}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleEvDone(ev);
+                        toggleEvDone(ev, e.currentTarget);
                       }}
                     >
                       <span style={{ width: 32, height: 32, borderRadius: 999, border: '1px solid rgba(255,255,255,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: ev.done ? '#fff' : 'rgba(255,255,255,0.1)', color: ev.done ? '#13221A' : '#fff' }}>
@@ -321,6 +326,7 @@ export function MobileCalendar() {
                         <button
                           key={ev.id}
                           type="button"
+                          className={freshIds.has(ev.id) ? 'm-fresh' : undefined}
                           onClick={() => setDetailId(ev.id)}
                           style={{
                             position: 'absolute',
@@ -394,7 +400,7 @@ export function MobileCalendar() {
                     <button
                       key={ev.id}
                       type="button"
-                      className="m-list-row"
+                      className={'m-list-row' + (freshIds.has(ev.id) ? ' m-fresh' : '')}
                       style={{ minHeight: 46, padding: '10px 14px', fontSize: 12.5 }}
                       onClick={() => setDetailId(ev.id)}
                     >

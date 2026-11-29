@@ -8,6 +8,7 @@ import { askAgent } from '../lib/agentActions';
 import { currentGoogleBusy } from '../lib/googleCalendar';
 import { dropPatch, type Column } from '../lib/board';
 import { dueInfo } from '../lib/due';
+import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { parseQuickAdd } from '../lib/quickadd';
 import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
 import { isRealEnter } from '../lib/keys';
@@ -67,6 +68,7 @@ export function InboxPage() {
   const age = (t: Task) => diffDays(td, t.createdAt);
 
   const inbox = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
+  const freshIds = useFreshKeys(inbox.map((t) => t.id));
   const visible = labelFilter ? inbox.filter((t) => t.labelId === labelFilter) : inbox;
   const fresh = visible.filter((t) => age(t) < DRY_DAYS);
   const dry = visible.filter((t) => age(t) >= DRY_DAYS);
@@ -152,13 +154,15 @@ export function InboxPage() {
       leaveTimer.current = null;
       setLeaving(null);
       fn();
-    }, 260);
+    }, 180);
   };
   const advanceSel = (id: string) => {
     const i = ordered.findIndex((t) => t.id === id);
     setSel(ordered[i + 1]?.id ?? ordered[i - 1]?.id ?? null);
   };
   const toToday = (t: Task) => {
+    // hạt sáng bay từ dòng (hoặc thẻ đang bay đi) về biểu tượng Hôm nay
+    flyToToday(document.querySelector(`.pg-inbox [data-id="${t.id}"], .pg-inbox .tc.top`));
     advanceSel(t.id);
     patchTask(t.id, { status: 'scheduled', date: td }, `Đã đưa “${t.title}” vào Hôm nay`);
   };
@@ -171,6 +175,7 @@ export function InboxPage() {
     removeTask(t.id);
   };
   const schedule = (t: Task, date: string, start: number) => {
+    if (date === td) flyToToday(document.querySelector(`.pg-inbox [data-id="${t.id}"]`));
     advanceSel(t.id);
     const when = date === td ? fmtClock(start) : date === addDays(td, 1) ? `mai ${fmtClock(start)}` : `${date.slice(8)}/${date.slice(5, 7)} ${fmtClock(start)}`;
     patchTask(t.id, { status: 'scheduled', date, start }, `Đã xếp “${t.title}”: ${when}`);
@@ -188,7 +193,7 @@ export function InboxPage() {
     setSel(id);
     setFreshId(id);
     setLabelFilter(null);
-    setTimeout(() => setFreshId(null), 900);
+    setTimeout(() => setFreshId(null), 1300);
   };
 
   /* ---------- phím tắt ---------- */
@@ -317,7 +322,7 @@ export function InboxPage() {
     return (
       <div
         key={t.id}
-        className={'row' + (dry_ ? ' dry' : '') + (t.id === sel ? ' sel' : '') + (t.id === freshId ? ' new' : '') + (t.id === leaving ? ' out' : '')}
+        className={'row' + (dry_ ? ' dry' : '') + (t.id === sel ? ' sel' : '') + (t.id === freshId || freshIds.has(t.id) ? ' new' : '') + (t.id === leaving ? ' out' : '')}
         draggable
         data-id={t.id}
         style={{ ['--c' as string]: dry_ ? '#9C8466' : lb.color }}

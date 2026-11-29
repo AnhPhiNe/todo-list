@@ -339,7 +339,7 @@ function updateGardenHint(){
     '<span><b>'+d+'/'+T.length+'</b> việc nở hoa</span><i></i><span><b>'+hd+'/'+HS.length+'</b> thói quen</span><i></i><span class="sub">Chạm vào hoa hoặc bụi cây để chăm sóc thói quen</span>';
 }
 var wasAll=null;
-function celebrate(){if(reduce)return;var cols=['#FF9AC6','#FFE27A','#9EC2FF','#7CE3B0','#C9B6FF'];for(var k=0;k<30;k++){var q=document.createElement('i');q.className='cf';q.style.left=(Math.random()*100)+'%';q.style.background=cols[k%5];q.style.animationDelay=(Math.random()*1.3)+'s';q.style.setProperty('--dx',(Math.random()*160-80)+'px');stage.appendChild(q);(function(n){sto(function(){n.remove()},4800)})(q);}}
+function celebrate(){if(reduce)return;var cols=['#FF9AC6','#FFE27A','#9EC2FF','#7CE3B0','#C9B6FF'];for(var k=0;k<12;k++){var q=document.createElement('i');q.className='cf';q.style.left=(Math.random()*100)+'%';q.style.background=cols[k%5];q.style.animationDelay=(Math.random()*.4)+'s';q.style.setProperty('--dx',(Math.random()*160-80)+'px');stage.appendChild(q);(function(n){sto(function(){n.remove()},2300)})(q);}}
 function stats(){saveDone();var d=T.filter(function(x){return x.x}).length,n=T.length-d;var allNow=T.length>0&&n===0;if(wasAll===null)wasAll=allNow;else{if(allNow&&!wasAll&&introDone)celebrate();wasAll=allNow;}cloudy=T.length?n/T.length:0;
   $('sd').textContent=d+'/'+T.length;
   $('lead').textContent=n?('Còn '+n+' việc hôm nay. Xong một việc là một bông hoa nở trên đồi.'):(T.length?'Trời quang rồi! Bạn đã xong mọi việc hôm nay.':'Hôm nay chưa có việc nào. Thêm một việc để gieo hạt đầu tiên.');

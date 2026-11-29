@@ -17,6 +17,7 @@ import {
   type SeriesPoint,
 } from '../lib/stats';
 import { fmtDuration } from '../lib/time';
+import { useFirstViewToday } from '../lib/feedback';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import './stats.css';
@@ -71,6 +72,14 @@ function roundedBar(x: number, y: number, w: number, h: number): string {
 export function StatsPage() {
   const data = useStore((s) => s.data);
   const { today } = useClock();
+  // cột mọc lên 400ms, chỉ lần xem đầu tiên trong ngày
+  const firstView = useFirstViewToday('stats', today);
+  const [rise, setRise] = useState(firstView);
+  useEffect(() => {
+    if (!rise) return;
+    const id = setTimeout(() => setRise(false), 900);
+    return () => clearTimeout(id);
+  }, [rise]);
   const [sp, setSp] = useSearchParams();
   const range: Range = sp.get('r') === '30' ? 30 : sp.get('r') === '90' ? 90 : 7;
   const setRange = (r: Range) =>
@@ -353,7 +362,7 @@ export function StatsPage() {
               </button>
             )}
           </div>
-          <div className={'cv' + (table ? ' tb' : '')} ref={chartRef} onMouseLeave={hideTip}>
+          <div className={'cv' + (table ? ' tb' : '') + (rise ? ' rise' : '')} ref={chartRef} onMouseLeave={hideTip}>
             {empty ? (
               <div style={{ height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center', color: 'var(--tx2)', padding: 24 }}>
                 <div>
