@@ -24,6 +24,8 @@ import { MAX_MEMORIES, appDataSchema } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
 import { BottomSheet } from './BottomSheet';
 import { MIcon, type MIconName } from './MobileIcons';
+import { NotifySettings } from '../components/NotifySettings';
+import { SupportSection } from '../components/SupportSection';
 import { MobileAssistantContent } from './MobileAssistant';
 import './mobile.css';
 
@@ -250,6 +252,8 @@ export function MobileShell() {
             <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>Góp ý cho bản Beta</span>
             <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.78)' }}>15 giây</span>
           </button>
+
+          <SupportSection variant="mobile" onBeforeOpen={() => setMoreOpen(false)} />
         </div>
       </BottomSheet>
 
@@ -543,6 +547,10 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </div>
         </div>
 
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
+          <NotifySettings variant="mobile" />
+        </div>
+
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 12.5, fontWeight: 700 }}>
             Nhịp nhớ gì về bạn ({data.memories.length}/{MAX_MEMORIES})
@@ -614,6 +622,10 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
           >
             {sureReset ? 'Xác nhận đặt lại' : 'Đặt lại mẫu'}
           </button>
+        </div>
+
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
+          <SupportSection variant="mobile" onBeforeOpen={onClose} />
         </div>
 
         <button

@@ -8,6 +8,8 @@ import { workspaceAccount } from '../store/workspace';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { Icon } from './Icon';
 import { MemorySection } from './MemorySection';
+import { NotifySettings } from './NotifySettings';
+import { SupportSection } from './SupportSection';
 import { useDialogFocus } from './useDialogFocus';
 import { SyncActions } from './SyncActions';
 import { GoogleCalendarSettings } from './GoogleCalendarSettings';
@@ -195,7 +197,15 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           </div>
 
           <div className="nset-card">
+            <NotifySettings variant="desktop" />
+          </div>
+
+          <div className="nset-card">
             <MemorySection />
+          </div>
+
+          <div className="nset-card">
+            <SupportSection variant="desktop" onBeforeOpen={onClose} />
           </div>
 
           <div className="nset-card">

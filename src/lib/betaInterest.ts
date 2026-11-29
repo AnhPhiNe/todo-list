@@ -39,3 +39,22 @@ export function shouldAskPlanInterest(userId: string) {
 export function dismissPlanInterest(userId: string) {
   saveProgress(userId, { ...readProgress(userId), dismissed: true });
 }
+
+const CONTACT_KEY = 'nhip-plan-contact-click';
+
+/**
+ * Ghi nhận một lần bấm "Liên hệ mua gói" (mở Threads) qua cơ chế góp ý sẵn có, đúng một lần cho mỗi tài khoản.
+ * Lời ghi cố ý ngắn (dưới 20 ký tự) để không kích hoạt lượt tặng của góp ý đầu tiên và không ăn hạn mức góp ý trong ngày.
+ */
+export const PLAN_CLICK_MESSAGE = '[Mua gói] Threads';
+
+export function recordPlanContactClick(userId: string, send: (message: string) => unknown) {
+  try {
+    const key = workspaceKey(CONTACT_KEY, userId);
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, String(Date.now()));
+  } catch {
+    return;
+  }
+  void send(PLAN_CLICK_MESSAGE);
+}
