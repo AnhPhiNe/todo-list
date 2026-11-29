@@ -277,7 +277,7 @@
 .pg-today .focus #fdone:hover{background:rgba(155,240,198,.26);border-color:#9BF0C6;color:#9BF0C6}
 .pg-today .focus #fdone svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .pg-today .focus .btn{height:44px!important}
-.pg-today .fl text.tl{opacity:.65;transition:opacity .25s}
+.pg-today .fl text.tl{opacity:.88;transition:opacity .25s}
 .pg-today .fl:hover text.tl,.pg-today .fl.cur text.tl{opacity:1}
 .pg-today .hab text{opacity:0;transition:opacity .25s}
 .pg-today .hab:hover text,.pg-today .hab:focus-visible text{opacity:1}

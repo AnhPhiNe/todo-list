@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { ReplanButton } from '../components/ReplanDialog';
+import { greetFor } from '../lib/greeting';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { hasConsent } from '../lib/agentActions';
 import { computeSky, mix } from '../lib/sky';
@@ -19,14 +20,6 @@ import { MIcon } from './MobileIcons';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
 import type { MobileOutletCtx } from './MobileShell';
 
-function greetFor(now: number): string {
-  if (now < 300) return 'Đêm muộn an yên';
-  if (now < 540) return 'Bình minh an lành';
-  if (now < 720) return 'Chào buổi sáng';
-  if (now < 1020) return 'Chiều tốt lành';
-  if (now < 1140) return 'Hoàng hôn dịu êm';
-  return 'Buổi tối an lành';
-}
 
 /** Mây trôi qua lại: dx là quãng trôi (đơn vị viewBox), dur giây, ph lệch pha ban đầu. */
 const CLOUDS = [

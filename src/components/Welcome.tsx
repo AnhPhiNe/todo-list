@@ -74,7 +74,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         </div>
         <div className="wl-goal">
           <label htmlFor="wl-name">Mình gọi bạn là gì?</label>
-          <input id="wl-name" type="text" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} placeholder="Để trống cũng được" autoComplete="nickname" style={{ width: '100%', minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--line, #d8d8d0)', background: 'transparent', color: 'inherit', font: 'inherit' }} />
+          <input id="wl-name" type="text" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} placeholder="Để trống cũng được" autoComplete="nickname" className="wl-input" />
         </div>
         <div className="wl-goal">
           <span>Mỗi ngày bạn muốn tập trung</span>

@@ -4,6 +4,8 @@
  * Cảnh "Hôm nay": bầu trời canvas, mặt trời kéo được, mây, hoa, bụi cây thói quen.
  * Mã chuyển từ mockup 11-quang-canh.html, giữ nguyên hình và chuyển động; dữ liệu vào ra qua `host`.
  */
+import { greetFor } from '../../lib/greeting';
+
 export function mountToday(host) {
   var alive = true;
   var timers = [];
@@ -193,7 +195,7 @@ function focusTask(){var cur=live?NOW:t,idx=-1,k='Sắp tới';
 $('fdone').onclick=function(){if(fi>=0)toggle(fi)};
 
 /* ===== lời chào ===== */
-function greet(m){return m<300?'Đêm khuya rồi':m<660?'Chào buổi sáng':m<780?'Chào buổi trưa':m<1080?'Chiều tốt lành':m<1290?'Buổi tối an lành':'Đêm khuya rồi';}
+function greet(m){return greetFor(m);}
 function greetNow(m){return (T.length&&T.every(function(x){return x.x}))?'Trọn vẹn rồi':greet(m);}
 function nameDot(){return (host.name||'bạn')+'.';}
 function fitName(el){if((host.name||'').length>10)el.style.fontSize='0.85em';}
