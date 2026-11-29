@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { canImportGuestData, importGuestData, reloadCloudVersion, retryCloudSync } from '../lib/cloudSync';
+import { canImportGuestData, importGuestData, keepLocalVersion, reloadCloudVersion, retryCloudSync } from '../lib/cloudSync';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 
@@ -8,13 +8,14 @@ export function SyncActions({ buttonClass, exportData }: { buttonClass: string; 
   const user = useAuth((s) => s.user);
   const data = useStore((s) => s.data);
   const say = useStore((s) => s.say);
-  const [confirm, setConfirm] = useState<'guest' | 'cloud' | null>(null);
+  const [confirm, setConfirm] = useState<'guest' | 'cloud' | 'local' | null>(null);
+  const [busy, setBusy] = useState(false);
   if (!user) return null;
 
   if (sync === 'conflict') {
     return (
       <div className="sync-actions" role="status">
-        <p>Thiết bị này và bản đồng bộ có thay đổi khác nhau. Bản trên máy vẫn được giữ.</p>
+        <p>Thiết bị này và bản đồng bộ có thay đổi khác nhau. Bản trên máy vẫn được giữ; chọn bản nào sẽ dùng cho tài khoản.</p>
         <button type="button" className={buttonClass} onClick={exportData}>Tải bản sao trên máy</button>
         {confirm === 'cloud' ? (
           <>
@@ -25,8 +26,26 @@ export function SyncActions({ buttonClass, exportData }: { buttonClass: string; 
             }}>Xác nhận nạp bản đồng bộ</button>
             <button type="button" className={buttonClass} onClick={() => setConfirm(null)}>Giữ bản trên máy</button>
           </>
+        ) : confirm === 'local' ? (
+          <>
+            <p>Bản đang lưu trên cloud sẽ bị thay bằng bản trên máy này, kể cả trên các thiết bị khác. Những thay đổi chỉ có ở bản cloud sẽ mất. Hãy tải bản sao trước nếu chưa chắc.</p>
+            <button type="button" className={buttonClass} disabled={busy} onClick={async () => {
+              setBusy(true);
+              const result = await keepLocalVersion();
+              setBusy(false);
+              setConfirm(null);
+              if (result === 'ok') say('Đã dùng bản trên máy cho tài khoản.');
+              else if (result === 'conflict') say('Bản trên cloud vừa thay đổi lần nữa nên chưa ghi đè. Hãy xem lại rồi chọn tiếp.');
+              else if (result === 'busy') say('Nhịp đang đồng bộ, hãy thử lại sau giây lát.');
+              else say('Chưa ghi đè được bản trên cloud. Hãy thử lại sau.');
+            }}>{busy ? 'Đang ghi…' : 'Xác nhận dùng bản trên máy'}</button>
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => setConfirm(null)}>Hủy</button>
+          </>
         ) : (
-          <button type="button" className={buttonClass} onClick={() => setConfirm('cloud')}>Nạp bản đồng bộ…</button>
+          <>
+            <button type="button" className={buttonClass} onClick={() => setConfirm('cloud')}>Nạp bản đồng bộ…</button>
+            <button type="button" className={buttonClass} onClick={() => setConfirm('local')}>Dùng bản trên máy…</button>
+          </>
         )}
       </div>
     );

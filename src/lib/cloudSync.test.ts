@@ -4,7 +4,7 @@ import { getDrafts, resetDraftsFromStorage, setDraft } from '../store/journal';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
-import { importGuestData, initAuthAndSync, reloadCloudVersion, retryCloudSync } from './cloudSync';
+import { importGuestData, initAuthAndSync, keepLocalVersion, reloadCloudVersion, retryCloudSync } from './cloudSync';
 
 interface Row { data: AppData; version: number }
 
@@ -12,6 +12,8 @@ const db = vi.hoisted(() => ({
   rows: new Map<string, Row>(),
   onAuth: undefined as ((event: string, session: Session | null) => void) | undefined,
   beforeWrite: undefined as (() => void) | undefined,
+  /** giả lập trigger phía máy chủ: bỏ qua version client gửi, tự đặt version mới = cũ + bước này */
+  serverStep: undefined as number | undefined,
 }));
 
 vi.mock('./supabase', () => ({
@@ -39,8 +41,9 @@ vi.mock('./supabase', () => ({
               maybeSingle: async () => {
                 db.beforeWrite?.();
                 if (db.rows.get(uid)?.version !== version) return { data: null, error: null };
-                db.rows.set(uid, next);
-                return { data: { version: next.version }, error: null };
+                const stored = db.serverStep ? { ...next, version: version + db.serverStep } : next;
+                db.rows.set(uid, stored);
+                return { data: { version: stored.version }, error: null };
               },
             }),
           }),
@@ -74,6 +77,7 @@ beforeEach(async () => {
   resetDraftsFromStorage();
   db.rows.clear();
   db.beforeWrite = undefined;
+  db.serverStep = undefined;
   useStore.setState({ data: emptyData(), history: [], toast: null, cloudVersion: null, cloudPending: false });
 });
 
@@ -160,4 +164,79 @@ it('xác nhận lại khi mất phản hồi ghi, không tăng phiên bản lầ
   expect(useAuth.getState().syncState).toBe('synced');
   expect(useStore.getState().cloudPending).toBe(false);
   expect(db.rows.get('a')?.version).toBe(2);
+});
+
+it('so sánh nội dung không phụ thuộc thứ tự khóa khi mất phản hồi ghi', async () => {
+  const habit = (log: Record<string, true>) => ({ id: 'h1', name: 'Đọc', labelId: 'canhan', perWeek: 3, log });
+  const base = { ...withTask('Việc ban đầu'), habits: [habit({ '2026-11-26': true, '2026-11-27': true })] };
+  db.rows.set('a', { version: 1, data: base });
+  await login('a');
+  db.beforeWrite = () => {
+    // máy chủ đã lưu bản mới nhưng khóa của Nhật ký thói quen nằm thứ tự khác
+    db.rows.set('a', { version: 2, data: { ...withTask('Tên đã đổi'), habits: [habit({ '2026-11-27': true, '2026-11-26': true })] } });
+    throw new Error('timeout');
+  };
+  useStore.getState().patchTask('t1', { title: 'Tên đã đổi' }, 'Đổi tên');
+  await vi.runAllTimersAsync();
+  db.beforeWrite = undefined;
+  retryCloudSync();
+  await vi.runAllTimersAsync();
+  expect(useAuth.getState().syncState).toBe('synced');
+  expect(db.rows.get('a')?.version).toBe(2);
+});
+
+it('lấy phiên bản máy chủ trả về thay vì tự tính', async () => {
+  db.rows.set('a', { version: 1, data: withTask('Việc ban đầu') });
+  await login('a');
+  db.serverStep = 5;
+  useStore.getState().patchTask('t1', { title: 'Tên mới' }, 'Đổi tên');
+  await vi.runAllTimersAsync();
+  expect(db.rows.get('a')?.version).toBe(6);
+  expect(useStore.getState().cloudVersion).toBe(6);
+  expect(useAuth.getState().syncState).toBe('synced');
+});
+
+describe('dùng bản trên máy khi xung đột', () => {
+  async function makeConflict() {
+    db.rows.set('a', { version: 1, data: withTask('Việc ban đầu') });
+    await login('a');
+    db.rows.set('a', { version: 4, data: withTask('Bản điện thoại') });
+    useStore.getState().patchTask('t1', { title: 'Bản máy tính' }, 'Đổi tên');
+    await vi.runAllTimersAsync();
+    expect(useAuth.getState().syncState).toBe('conflict');
+  }
+
+  it('ghi đè bản cloud bằng bản trên máy rồi trở lại trạng thái đã đồng bộ', async () => {
+    await makeConflict();
+    expect(await keepLocalVersion()).toBe('ok');
+    expect(db.rows.get('a')).toMatchObject({ version: 5, data: { tasks: [{ title: 'Bản máy tính' }] } });
+    expect(useStore.getState().data.tasks[0].title).toBe('Bản máy tính');
+    expect(useStore.getState().cloudVersion).toBe(5);
+    expect(useStore.getState().cloudPending).toBe(false);
+    expect(useAuth.getState().syncState).toBe('synced');
+  });
+
+  it('dùng phiên bản máy chủ trả về khi ghi đè', async () => {
+    await makeConflict();
+    db.serverStep = 3;
+    expect(await keepLocalVersion()).toBe('ok');
+    expect(useStore.getState().cloudVersion).toBe(7);
+  });
+
+  it('cloud lại đổi giữa lúc ghi đè thì dừng, không mất bản nào', async () => {
+    await makeConflict();
+    db.beforeWrite = () => db.rows.set('a', { version: 9, data: withTask('Bản thứ ba') });
+    expect(await keepLocalVersion()).toBe('conflict');
+    expect(useAuth.getState().syncState).toBe('conflict');
+    expect(db.rows.get('a')?.data.tasks[0].title).toBe('Bản thứ ba');
+    expect(useStore.getState().data.tasks[0].title).toBe('Bản máy tính');
+    expect(useStore.getState().cloudPending).toBe(true);
+  });
+
+  it('không làm gì khi không ở trạng thái xung đột', async () => {
+    db.rows.set('a', { version: 1, data: withTask('Việc ban đầu') });
+    await login('a');
+    expect(await keepLocalVersion()).toBe('error');
+    expect(db.rows.get('a')?.version).toBe(1);
+  });
 });
