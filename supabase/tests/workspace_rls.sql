@@ -214,6 +214,10 @@ begin
   if exists (select 1 from public.feedback where user_id = a) then
     raise exception 'feedback still linked after deletion';
   end if;
+  if exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.ai_device_claims'::regclass and contype = 'f'
+  ) then raise exception 'device claims still cascade with the account'; end if;
 end;
 $$;
 

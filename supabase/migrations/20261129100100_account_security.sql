@@ -145,4 +145,8 @@ $$;
 revoke all on function public.prepare_account_deletion(uuid) from public, anon, authenticated;
 grant execute on function public.prepare_account_deletion(uuid) to service_role;
 
+-- 5. Giữ dấu thiết bị đã nhận lượt thử sau khi tài khoản bị xóa. Nếu cascade xóa theo user, người dùng có thể
+-- xóa rồi đăng nhập lại cùng thiết bị để nhận lại lượt thử; giữ lại thì vẫn tính vào trần tài khoản mỗi thiết bị.
+alter table public.ai_device_claims drop constraint if exists ai_device_claims_user_id_fkey;
+
 commit;
