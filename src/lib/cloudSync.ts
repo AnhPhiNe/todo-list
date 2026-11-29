@@ -4,7 +4,7 @@ import { resetDraftsFromStorage } from '../store/journal';
 import { emptyData } from '../store/seed';
 import { readGuestData, switchWorkspace, useStore } from '../store/store';
 import { appDataSchema, type AppData } from '../store/types';
-import { workspaceAccount } from '../store/workspace';
+import { clearAccountStorage, workspaceAccount } from '../store/workspace';
 import { resetAgentWorkspace } from './agentActions';
 import { supabase } from './supabase';
 
@@ -47,6 +47,15 @@ function applyRemote(data: AppData, version: number) {
   }
 }
 
+/** JSON không phụ thuộc thứ tự khóa, để so hai bản dữ liệu có cùng nội dung hay không. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
 function hasContent(data: AppData) {
   return (
     data.tasks.length > 0 ||
@@ -60,7 +69,11 @@ function hasContent(data: AppData) {
   );
 }
 
-async function syncAccount(account: AccountSync, discard?: AppData): Promise<void> {
+/**
+ * discard: bỏ bản trên máy (đúng bản này) để nạp bản đồng bộ.
+ * keepLocal: ngược lại, ghi đè bản đồng bộ bằng bản trên máy dù đã lệch phiên bản.
+ */
+async function syncAccount(account: AccountSync, discard?: AppData, keepLocal = false): Promise<void> {
   if (!supabase || account !== active) return;
   if (account.running) {
     account.refreshRequested = true;
@@ -88,20 +101,20 @@ async function syncAccount(account: AccountSync, discard?: AppData): Promise<voi
       return;
     }
 
-    if (!local.cloudPending) {
+    if (!local.cloudPending && !keepLocal) {
       if (local.cloudVersion !== version) applyRemote(remote, version);
       setStatus('synced');
       return;
     }
 
     // Nếu phản hồi lần ghi trước bị mất, bản ghi đã lưu vẫn là xác nhận thành công.
-    if (row && JSON.stringify(remote) === JSON.stringify(appDataSchema.parse(local.data))) {
+    if (row && canonical(remote) === canonical(appDataSchema.parse(local.data))) {
       useStore.setState({ cloudVersion: version, cloudPending: false });
       setStatus('synced');
       return;
     }
 
-    if (version !== local.cloudVersion && !(version === 0 && local.cloudVersion === null)) {
+    if (!keepLocal && version !== local.cloudVersion && !(version === 0 && local.cloudVersion === null)) {
       setStatus('conflict');
       return;
     }
@@ -125,8 +138,11 @@ async function syncAccount(account: AccountSync, discard?: AppData): Promise<voi
     }
     if (write.error) throw write.error;
 
+    // Máy chủ tự tăng phiên bản (trigger), nên lấy phiên bản nó trả về thay vì tự tính.
+    const returned = Number((write.data as { version?: unknown } | null | undefined)?.version);
+    const written = Number.isSafeInteger(returned) && returned >= 1 ? returned : next.version;
     const pending = useStore.getState().data !== local.data;
-    useStore.setState({ cloudVersion: next.version, cloudPending: pending });
+    useStore.setState({ cloudVersion: written, cloudPending: pending });
     if (pending) scheduleSync(account);
     else setStatus('synced');
   } catch {
@@ -173,6 +189,33 @@ export function retryCloudSync() {
 
 export function reloadCloudVersion(): Promise<void> | undefined {
   if (active && useAuth.getState().syncState === 'conflict') return syncAccount(active, useStore.getState().data);
+}
+
+export type KeepLocalResult = 'ok' | 'conflict' | 'busy' | 'error';
+
+/**
+ * Xung đột đồng bộ: ghi đè bản trên cloud bằng bản trên máy. Chỉ ghi nếu phiên bản trên cloud vẫn đúng như vừa đọc;
+ * nếu thiết bị khác lại ghi trong lúc đó thì dừng, giữ nguyên cả hai bản và vẫn ở trạng thái xung đột.
+ */
+export async function keepLocalVersion(): Promise<KeepLocalResult> {
+  const account = active;
+  if (!account || useAuth.getState().syncState !== 'conflict') return 'error';
+  if (account.running) return 'busy';
+  await syncAccount(account, undefined, true);
+  const state = useAuth.getState().syncState;
+  return state === 'synced' ? 'ok' : state === 'conflict' ? 'conflict' : 'error';
+}
+
+/**
+ * Sau khi máy chủ đã xóa tài khoản: đăng xuất, đợi app chuyển về chế độ khách rồi dọn dữ liệu tài khoản đó trên máy.
+ * Dọn sau khi chuyển, nếu không kho của tài khoản có thể bị ghi lại.
+ */
+export async function finishAccountDeletion(userId: string): Promise<void> {
+  const signedOut = await useAuth.getState().signOut();
+  // tài khoản đã mất trên máy chủ nên lệnh đăng xuất có thể báo lỗi; vẫn xóa phiên trên máy này
+  if (!signedOut && supabase) await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  for (let i = 0; i < 40 && workspaceAccount() === userId; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+  clearAccountStorage(userId);
 }
 
 export function canImportGuestData(data: AppData) {

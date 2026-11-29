@@ -9,7 +9,7 @@ export const GOOGLE_CALENDAR_PREVIEW = import.meta.env.VITE_GOOGLE_CALENDAR_PREV
 const SCOPE = 'https://www.googleapis.com/auth/calendar.freebusy';
 const CONNECTED = 'nhip-google-calendar-preview';
 const PENDING = 'nhip-google-calendar-pending';
-const WINDOW_DAYS = 7;
+const WINDOW_DAYS = 14;
 const NO_BLOCKS: BusyBlock[] = [];
 
 interface CalendarState {

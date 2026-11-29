@@ -5,7 +5,7 @@ import { dismissPlanInterest } from '../lib/betaInterest';
 import { submitFeedback, type FeedbackKind } from '../lib/supabase';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { MoodFace } from '../pages/journal/parts';
-import { useAuth } from '../store/auth';
+import { FEEDBACK_BONUS_CREDITS, FEEDBACK_BONUS_MIN_CHARS, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { Icon } from './Icon';
 import { useDialogFocus } from './useDialogFocus';
@@ -26,6 +26,7 @@ export function FeedbackModal() {
   const close = useAuth((s) => s.closeFeedbackModal);
   const openAuth = useAuth((s) => s.openAuthModal);
   const user = useAuth((s) => s.user);
+  const profile = useAuth((s) => s.profile);
   const say = useStore((s) => s.say);
   const { pathname } = useLocation();
   const isMobile = useMedia(MOBILE_Q);
@@ -39,6 +40,7 @@ export function FeedbackModal() {
   const [done, setDone] = useState(false);
   const [interest, setInterest] = useState<InterestAnswer | null>(null);
   const [interestDetail, setInterestDetail] = useState('');
+  const [bonus, setBonus] = useState(0);
   const dialog = useDialogFocus(open, close);
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export function FeedbackModal() {
       setBusy(false);
       setInterest(null);
       setInterestDetail('');
+      setBonus(0);
     }
   }, [open]);
 
@@ -55,6 +58,8 @@ export function FeedbackModal() {
 
   const activeKind = KINDS.find((k) => k.id === kind) ?? KINDS[1];
   const canSend = (!configured || Boolean(user)) && (interestMode ? interest !== null && Boolean(user) : message.trim().length >= 3);
+  // lời mời chỉ cho tài khoản thường chưa nhận lượt tặng; cột chưa có thì coi như chưa nhận
+  const offersBonus = !interestMode && Boolean(user) && profile?.feedbackBonusGranted !== true && !profile?.aiTrialExempt && profile?.plan !== 'pro';
   const title = interestMode ? 'Góp ý cách xếp lại lịch' : 'Góp ý cho Nhịp';
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -81,6 +86,12 @@ export function FeedbackModal() {
       setErr(res.error ?? 'Chưa gửi được lúc này, bạn thử lại nhé.');
       return;
     }
+    // máy chủ có thể vừa tặng lượt: đọc lại hồ sơ để nhãn lượt và lời mời cập nhật
+    const creditsBefore = profile?.aiCredits ?? 0;
+    await useAuth.getState().refreshProfile();
+    if (user?.id !== useAuth.getState().user?.id) return;
+    const creditsAfter = useAuth.getState().profile?.aiCredits ?? creditsBefore;
+    setBonus(Math.max(0, creditsAfter - creditsBefore));
     setDone(true);
     setMessage('');
     setMood(null);
@@ -118,7 +129,7 @@ export function FeedbackModal() {
               <Icon name="spark" size={24} />
             </span>
             <b>Cảm ơn bạn nhiều!</b>
-            <p>Nhịp đã ghi nhận góp ý này rồi.</p>
+            <p>Nhịp đã ghi nhận góp ý này rồi.{bonus > 0 ? ` Bạn được tặng thêm ${bonus} lượt Trợ lý.` : ''}</p>
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)}>
@@ -196,6 +207,11 @@ export function FeedbackModal() {
                       }}
                     />
                   </div>
+                  {offersBonus && (
+                    <div className="fb-meta" role="note">
+                      Góp ý đầu tiên (từ {FEEDBACK_BONUS_MIN_CHARS} ký tự) được tặng thêm {FEEDBACK_BONUS_CREDITS} lượt Trợ lý.
+                    </div>
+                  )}
                   <div className="fb-field">
                     <input
                       type="text"
@@ -206,6 +222,7 @@ export function FeedbackModal() {
                       onChange={(e) => setContact(e.target.value)}
                     />
                   </div>
+                  <div className="fb-meta">Nếu bạn nhập email hoặc @Threads, Nhịp lưu thông tin này cùng góp ý để phản hồi. Bạn có thể bỏ trống.</div>
                 </>
               )}
 

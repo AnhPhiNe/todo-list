@@ -38,6 +38,22 @@ it('đọc lịch chính bằng quyền Google và giữ giờ bận theo đúng
   expect(googleBusyFor('calendar-owner')).toEqual([]);
 });
 
+it('hỏi giờ bận 14 ngày, khớp tầm lập kế hoạch của Trợ lý', async () => {
+  const session = { user: { id: 'calendar-owner' }, provider_token: 'preview-test-token' } as Session;
+  useAuth.getState().setSession(session);
+  const far = new Date();
+  far.setDate(far.getDate() + 12);
+  far.setHours(10, 0, 0, 0);
+  const fetchBusy = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({ calendars: { primary: { busy: [{ start: far.toISOString(), end: new Date(far.getTime() + 3600000).toISOString() }] } } }),
+  );
+  vi.stubGlobal('fetch', fetchBusy);
+  await refreshGoogleCalendar(session);
+  const body = JSON.parse(String(fetchBusy.mock.calls[0][1].body)) as { timeMin: string; timeMax: string };
+  expect((Date.parse(body.timeMax) - Date.parse(body.timeMin)) / 86400000).toBeCloseTo(14, 1);
+  expect(googleBusyFor('calendar-owner')).toMatchObject([{ start: 600, duration: 60 }]);
+});
+
 it('xếp nhanh tránh giờ bận thay vì tạo một việc Google có thể sửa', () => {
   const date = '2026-11-27';
   const result = autoPlan([{ id: 't', title: 'Ôn đề', labelId: 'hoc', duration: 15, status: 'inbox', createdAt: date }], [], {

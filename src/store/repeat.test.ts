@@ -1,6 +1,6 @@
 import { addDays, today } from '../lib/time';
 import { emptyData } from './seed';
-import { createSeries, extendRepeatingTasks, moveSeriesFrom, recurrenceConflict } from './repeat';
+import { createSeries, extendRepeatingTasks, moveSeriesFrom, moveSeriesIssue, recurrenceConflict } from './repeat';
 import { useStore } from './store';
 import { appDataSchema } from './types';
 
@@ -69,4 +69,46 @@ it('bỏ qua một kỳ và dừng chuỗi mà vẫn giữ lịch sử đã hoà
   useStore.getState().stopRepeat(pending.repeatSeriesId!);
   expect(useStore.getState().data.tasks).toMatchObject([{ id, status: 'done' }]);
   expect(useStore.getState().data.taskSeries).toEqual([]);
+});
+
+describe('dời chuỗi không sinh buổi trùng', () => {
+  const week = () => extendRepeatingTasks(createSeries(emptyData(), classSeries), '2026-12-01', '2026-12-31');
+
+  it('dời thứ Năm sang thứ Ba cùng giờ thì gộp vào thứ Ba, không còn buổi thứ Năm', () => {
+    const data = week();
+    const merged = moveSeriesFrom(data, 'toeic:2026-12-10', '2026-12-08', 1140, 'moi');
+    expect(merged).not.toBe(data);
+    expect(merged.taskSeries?.some((s) => s.id === 'moi')).toBe(false);
+    const restored = extendRepeatingTasks(appDataSchema.parse(merged), '2026-12-01', '2026-12-31');
+    // mọi buổi sau mốc đều là thứ Ba, mỗi ngày đúng một buổi
+    const dates = restored.tasks.filter((t) => t.date! >= '2026-12-10').map((t) => t.date);
+    expect(dates).toEqual(['2026-12-15']);
+    expect(restored.tasks.filter((t) => t.date === '2026-12-08')).toHaveLength(1);
+    expect(restored.tasks.filter((t) => t.date === '2026-12-03')).toHaveLength(1); // thứ Năm trước mốc giữ nguyên
+    expect(restored.tasks.some((t) => t.date === '2026-12-17')).toBe(false);
+  });
+
+  it('dời sang thứ đã có nhưng khác giờ thì báo lỗi và không đổi dữ liệu', () => {
+    const data = week();
+    expect(moveSeriesIssue(data, 'toeic:2026-12-10', '2026-12-08', 1020)).toContain('Thứ ba');
+    expect(moveSeriesFrom(data, 'toeic:2026-12-10', '2026-12-08', 1020, 'moi')).toBe(data);
+  });
+
+  it('chuỗi hằng ngày không dời lùi về trước buổi được chọn', () => {
+    const daily = extendRepeatingTasks(createSeries(emptyData(), {
+      id: 'ngay', title: 'Đọc sách', labelId: 'hoc', start: 1260, duration: 30, firstDate: '2026-12-01', cadence: 'daily', skipped: [],
+    }), '2026-12-01', '2026-12-10');
+    expect(moveSeriesIssue(daily, 'ngay:2026-12-05', '2026-12-03', 1260)).toContain('hằng ngày');
+    expect(moveSeriesFrom(daily, 'ngay:2026-12-05', '2026-12-03', 1260, 'moi')).toBe(daily);
+    // dời tiến vẫn được
+    expect(moveSeriesIssue(daily, 'ngay:2026-12-05', '2026-12-06', 1260)).toBeUndefined();
+    expect(moveSeriesFrom(daily, 'ngay:2026-12-05', '2026-12-06', 1260, 'moi')).not.toBe(daily);
+  });
+
+  it('dời thứ Năm sang một thứ chưa có vẫn tách chuỗi như trước', () => {
+    const data = week();
+    const moved = moveSeriesFrom(data, 'toeic:2026-12-10', '2026-12-11', 1140, 'moi');
+    expect(moved.taskSeries?.some((s) => s.id === 'moi')).toBe(true);
+    expect(moveSeriesIssue(data, 'toeic:2026-12-10', '2026-12-11', 1140)).toBeUndefined();
+  });
 });

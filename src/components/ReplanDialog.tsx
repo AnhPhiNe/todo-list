@@ -9,8 +9,11 @@ import { workspaceAccount } from '../store/workspace';
 import { useDialogFocus } from './useDialogFocus';
 import './replan.css';
 
-function plan(date: string) {
-  return planDayChanges(useStore.getState().data, currentGoogleBusy(), date, date === today() ? nowMinutes() : 0);
+const GOOGLE_WARNING = 'Không đọc được Google Calendar, Nhịp xếp lại không tính giờ bận Google.';
+
+/** Google lỗi thì vẫn xếp lại được, chỉ là không biết giờ bận Google (busy rỗng). */
+function plan(date: string, ignoreGoogle: boolean) {
+  return planDayChanges(useStore.getState().data, ignoreGoogle ? [] : currentGoogleBusy(), date, date === today() ? nowMinutes() : 0);
 }
 
 function calendarFailure(owner: string | null) {
@@ -34,6 +37,7 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [degraded, setDegraded] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -44,12 +48,10 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
     void refreshConnectedCalendar().then(() => {
       if (!current || initialOwner !== (useAuth.getState().user?.id ?? null)) return;
       const problem = calendarFailure(initialOwner);
-      if (problem) setError(problem);
-      else {
-        const next = plan(date);
-        setMoves(next);
-        setSelected(new Set(next.filter((m) => m.to !== null).map((m) => m.id)));
-      }
+      setDegraded(Boolean(problem));
+      const next = plan(date, Boolean(problem));
+      setMoves(next);
+      setSelected(new Set(next.filter((m) => m.to !== null).map((m) => m.id)));
       setBusy(false);
     });
     return () => { mounted.current = false; current = false; };
@@ -65,12 +67,8 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
       return;
     }
     const problem = calendarFailure(owner);
-    if (problem) {
-      setError(problem);
-      setBusy(false);
-      return;
-    }
-    const next = plan(date);
+    setDegraded(Boolean(problem));
+    const next = plan(date, Boolean(problem));
     const chosen = moves.filter((m) => selected.has(m.id) && m.to !== null);
     if (!chosen.every((m) => matches(m, next.find((item) => item.id === m.id)))) {
       setNotice('Lịch vừa thay đổi. Hãy xem lại các giờ được đề xuất.');
@@ -95,8 +93,12 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
         : busy ? <p role="status">Đang kiểm tra lịch…</p>
         : error ? <><p role="alert">{error}</p><button type="button" onClick={() => setAttempt((n) => n + 1)}>Thử lại</button></>
         : <>
+          {degraded && <div className="day-replan-warning" role="alert">
+            <p>{GOOGLE_WARNING}</p>
+            <button type="button" onClick={() => setAttempt((n) => n + 1)}>Thử đọc lại Google</button>
+          </div>}
           {notice && <p role="status">{notice}</p>}
-          {!moves.length && <p>Không có việc đã lỡ hoặc trùng giờ bận trong ngày này.</p>}
+          {!moves.length && <p>{degraded ? 'Không có việc đã lỡ trong ngày này.' : 'Không có việc đã lỡ hoặc trùng giờ bận trong ngày này.'}</p>}
           {moves.map((m) => <label key={m.id} className="day-replan-row">
             <input type="checkbox" disabled={m.to === null} checked={selected.has(m.id)} onChange={(e) => {
               const next = new Set(selected);

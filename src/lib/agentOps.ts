@@ -2,7 +2,7 @@ import { GRID_START, busyEventsOn, eventsOf, overlaps, type BusyBlock } from './
 import { addDays, fromIso, toIso, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Memory, type Task, type TaskSeries } from '../store/types';
-import { createSeries, extendRepeatingTasks, moveSeriesFrom, recurrenceConflict, repeatDates } from '../store/repeat';
+import { createSeries, extendRepeatingTasks, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates } from '../store/repeat';
 
 export interface OpResult {
   op: AgentOp;
@@ -80,9 +80,13 @@ function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => s
       JSON.stringify(source.weekdays ?? null) !== JSON.stringify(a.source_weekdays ?? null)) return 'chuỗi hoặc buổi được chọn đã thay đổi';
     if (start + source.duration > 1440) return 'ngoài khung giờ';
     next = moveSeriesFrom(expanded, task.id, a.date, start, seriesId);
-    if (next === expanded) return 'không thể dời chuỗi đến ngày đã chọn';
+    if (next === expanded) {
+      const issue = moveSeriesIssue(expanded, task.id, a.date, start);
+      return issue ? issue.charAt(0).toLowerCase() + issue.slice(1).replace(/\.$/, '') : 'không thể dời chuỗi đến ngày đã chọn';
+    }
   }
-  const series = next.taskSeries?.find(s => s.id === seriesId);
+  // dời sang một thứ chuỗi đã có thì gộp: chỉ còn chuỗi giữ lại, không có chuỗi mới
+  const series = next.taskSeries?.find(s => s.id === seriesId) ?? next.taskSeries?.find(s => s.id === seriesId + ':keep');
   if (!series || next === data) return 'không thể tạo chuỗi';
   return firstSeriesConflict(next, series, busy) ?? next;
 }
@@ -97,6 +101,15 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
   let memories = d.memories;
   const results: OpResult[] = [];
   const cur = (): AppData => ({ ...d, tasks, memories, ...(taskSeries ? { taskSeries } : {}) });
+  /**
+   * Buổi lặp ảo (id "chuỗi:ngày") chưa có bản ghi thật; tạo bản ghi cho ngày đó trước khi tìm việc.
+   * Trả về danh sách việc để tìm và sửa; việc thường thì giữ nguyên.
+   */
+  const withOccurrence = (id: string | undefined, sourceDate?: unknown): Task[] => {
+    const match = id ? /^(.+):(\d{4}-\d{2}-\d{2})$/.exec(id) : null;
+    const date = isDate(sourceDate) ? sourceDate : match && isDate(match[2]) && taskSeries?.some((s) => s.id === match[1]) ? match[2] : undefined;
+    return date ? extendRepeatingTasks(cur(), date, date).tasks : tasks;
+  };
   for (const op of ops) {
     const a = op.args;
     const fail = (reason: string) => results.push({ op, ok: false, reason });
@@ -199,7 +212,8 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
     }
     if (op.type === 'update_task') {
       const id = str(a.task_id);
-      const t = tasks.find((x) => x.id === id);
+      const base = withOccurrence(id);
+      const t = base.find((x) => x.id === id);
       if (!t) {
         fail('việc không còn nữa');
         continue;
@@ -299,7 +313,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
           fail('ngoài khung giờ');
           continue;
         }
-        const candidates = [...eventsOf(tasks, next.date).filter((e) => e.id !== t.id), ...busyEventsOn(busy, next.date)];
+        const candidates = [...eventsOf(base, next.date).filter((e) => e.id !== t.id), ...busyEventsOn(busy, next.date)];
         const clash = candidates.find((e) => overlaps(e, { start: next.start!, duration: next.duration }));
         if (clash) {
           fail(`trùng giờ với “${clash.title}”`);
@@ -307,7 +321,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         }
       }
 
-      tasks = tasks.map((x) => (x.id === t.id ? next : x));
+      tasks = base.map((x) => (x.id === t.id ? next : x));
       results.push({ op, ok: true });
       continue;
     }
@@ -316,8 +330,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       continue;
     }
     const id = str(a.task_id);
-    const available = op.type === 'move' && isDate(a.source_date) && a.source_series_id
-      ? extendRepeatingTasks(cur(), a.source_date, a.source_date).tasks : tasks;
+    const available = withOccurrence(id, op.type === 'move' && a.source_series_id ? a.source_date : undefined);
     const t = available.find((x) => x.id === id);
     if (!t) {
       fail('việc không còn nữa');
@@ -328,7 +341,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       continue;
     }
     if (op.type === 'complete') {
-      tasks = tasks.map((x) => (x.id === t.id ? { ...x, status: 'done' as const } : x));
+      tasks = available.map((x) => (x.id === t.id ? { ...x, status: 'done' as const } : x));
       results.push({ op, ok: true });
       continue;
     }

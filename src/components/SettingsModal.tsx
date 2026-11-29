@@ -5,6 +5,7 @@ import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import { appDataSchema } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
+import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { Icon } from './Icon';
 import { MemorySection } from './MemorySection';
 import { useDialogFocus } from './useDialogFocus';
@@ -157,6 +158,11 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
 
           <div className="nset-card">
             <MemorySection />
+          </div>
+
+          <div className="nset-card">
+            <PrivacyNote />
+            <DeleteAccount buttonClass="b sm" onDone={onClose} />
           </div>
 
           <div className="nset-card">

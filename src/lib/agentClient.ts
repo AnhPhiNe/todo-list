@@ -14,6 +14,34 @@ function authHeaders(): Record<string, string> {
   return h;
 }
 
+/** Lý do từ chối lượt dùng thử mà máy chủ không kèm câu giải thích. */
+const REFUSAL_FALLBACK: Record<string, string> = {
+  trial_full: 'Hôm nay đã hết suất dùng thử Trợ lý, mai bạn quay lại nhé. Phần còn lại của Nhịp vẫn dùng bình thường.',
+  device_required: 'Trình duyệt chưa gửi được mã thiết bị nên chưa mở được lượt dùng thử. Hãy tải lại trang rồi thử lại.',
+};
+
+/**
+ * Xóa tài khoản đang đăng nhập (máy chủ Trợ lý dùng quyền quản trị, bắt buộc có JWT).
+ * Chỉ báo kết quả; dọn dữ liệu trên máy do finishAccountDeletion lo.
+ */
+export async function deleteAccount(): Promise<{ ok: boolean; error?: string }> {
+  if (!useAuth.getState().session?.access_token) return { ok: false, error: 'Bạn cần đăng nhập để xóa tài khoản.' };
+  try {
+    const res = await fetch(`${BASE}/account/delete`, { method: 'POST', headers: authHeaders() });
+    if (res.ok) return { ok: true };
+    let error: string | undefined;
+    try {
+      const j = (await res.json()) as { error?: unknown };
+      if (typeof j.error === 'string' && j.error) error = j.error;
+    } catch {
+      /* giữ câu mặc định */
+    }
+    return { ok: false, error: error ?? 'Chưa xóa được tài khoản. Tài khoản của bạn vẫn còn nguyên, bạn thử lại sau nhé.' };
+  } catch {
+    return { ok: false, error: 'Chưa kết nối được máy chủ nên tài khoản chưa bị xóa. Bạn thử lại sau nhé.' };
+  }
+}
+
 let lastWarmMs = 0;
 
 /** Đánh thức máy chủ Trợ lý (nếu ngủ trên HF/Render) bằng 1 ping /health nhẹ, tối đa 1 lần mỗi 2 phút. */
@@ -140,6 +168,7 @@ export async function* chat(message: string, history: ChatTurn[], snapshot: Agen
       msg = 'Chưa kết nối được máy chủ Trợ lý. Gửi lại cùng câu để Nhịp kiểm tra lượt cũ.';
     }
     if (res.status === 429 && !fromServer) msg = 'Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.';
+    if (!fromServer && code && REFUSAL_FALLBACK[code]) msg = REFUSAL_FALLBACK[code];
     yield { type: 'error', message: msg, code, quota };
     return;
   }
