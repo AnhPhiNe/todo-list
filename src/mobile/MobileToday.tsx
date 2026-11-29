@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { ReplanButton } from '../components/ReplanDialog';
 import { useNavigate, useOutletContext } from 'react-router-dom';
+import { hasConsent } from '../lib/agentActions';
 import { computeSky, mix } from '../lib/sky';
 import { WEEKDAY_LONG, fmtClock, fromIso, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -21,6 +22,18 @@ function greetFor(now: number): string {
   return 'Buổi tối an lành';
 }
 
+/** Mây trôi qua lại: dx là quãng trôi (đơn vị viewBox), dur giây, ph lệch pha ban đầu. */
+const CLOUDS = [
+  { x: -6, y: 246, s: 0.72, dx: 72, dur: 24, ph: 0.2 },
+  { x: 228, y: 288, s: 0.58, dx: -64, dur: 28, ph: 0.55 },
+  { x: 118, y: 226, s: 0.46, dx: 54, dur: 32, ph: 0.8 },
+  { x: 296, y: 244, s: 0.62, dx: -48, dur: 36, ph: 0.4 },
+];
+
+const GLINTS: Array<[number, number]> = [[48, 690], [150, 716], [250, 700], [320, 744], [70, 776], [276, 792]];
+
+const cssVars = (v: Record<string, string>) => v as CSSProperties;
+
 export function MobileToday() {
   const navigate = useNavigate();
   const { openSearch } = useOutletContext<MobileOutletCtx>();
@@ -35,12 +48,13 @@ export function MobileToday() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [bloomedId, setBloomedId] = useState<string | null>(null);
 
-  const sky = computeSky(now);
+  const sky = useMemo(() => computeSky(now), [now]);
+  const panelOpen = useAssistant((s) => s.panelOpen);
+  const agentOn = panelOpen || hasConsent();
   const dObj = fromIso(today);
   const datePill = `${WEEKDAY_LONG[weekday(today)]} · ${dObj.getDate()} thg ${dObj.getMonth() + 1} · ${fmtClock(now)}`;
 
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
-  const inboxCount = data.tasks.filter((t) => t.status === 'inbox').length;
   const todayTasks = data.tasks
     .filter((t) => t.date === today && (t.status === 'scheduled' || t.status === 'done'))
     .sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
@@ -145,7 +159,7 @@ export function MobileToday() {
               r={(i % 3) * 0.45 + 0.65}
               fill="#fff"
               opacity={0.35 + (i % 5) * 0.12}
-              style={{ animationDelay: `${-((i % 7) * 0.5).toFixed(1)}s` }}
+              style={{ animationDelay: `${-((i % 7) * 0.5).toFixed(1)}s`, animationDuration: `${2.2 + (i % 4) * 0.7}s` }}
             />
           ))}
 
@@ -165,19 +179,39 @@ export function MobileToday() {
           </g>
         )}
 
-        <g className="m-cloud-drift" fill="#fff" opacity={sky.isMoon ? 0.16 : 0.84}>
-          <g transform="translate(20,246) scale(0.72)">
-            <circle cx="28" cy="24" r="14" /><circle cx="48" cy="18" r="18" /><circle cx="68" cy="24" r="13" /><rect x="16" y="24" width="62" height="14" rx="7" />
-          </g>
-          <g transform="translate(228,286) scale(0.58)">
-            <circle cx="28" cy="24" r="14" /><circle cx="48" cy="18" r="18" /><circle cx="68" cy="24" r="13" /><rect x="16" y="24" width="62" height="14" rx="7" />
-          </g>
+        <g fill="#fff" opacity={sky.isMoon ? 0.16 : 0.84}>
+          {CLOUDS.map((c, i) => (
+            <g key={i} className="m-cloud" style={{ ...cssVars({ '--dx': `${c.dx}px` }), animationDuration: `${c.dur}s`, animationDelay: `${-(c.dur * c.ph).toFixed(1)}s` }}>
+              <g transform={`translate(${c.x},${c.y}) scale(${c.s})`}>
+                <circle cx="28" cy="24" r="14" /><circle cx="48" cy="18" r="18" /><circle cx="68" cy="24" r="13" /><rect x="16" y="24" width="62" height="14" rx="7" />
+              </g>
+            </g>
+          ))}
         </g>
 
-        <g transform="translate(54,296) scale(0.54)" opacity={sky.isMoon ? 0.45 : 0.94}>
-          <path d="M25 2C11 2 3 13 3 25c0 12 8 21 15 27h14c7-6 15-15 15-27C47 13 39 2 25 2z" fill="#FF8A6B" />
-          <path d="M25 2c-6 6-9 14-9 23 0 12 4 21 8 27h2c4-6 8-15 8-27 0-9-3-17-9-23z" fill="#FFE27A" />
-          <rect x="20" y="60" width="10" height="8" rx="2" fill="#8C6A47" />
+        {/* Chim bay đập cánh (ban ngày) */}
+        {sky.day > 0.5 &&
+          [0, 1].map((f) => (
+            <g key={`birds-${f}`} transform={`translate(0,${318 + f * 38})`} opacity="0.72">
+              <g className="m-birds" style={{ animationDuration: `${26 + f * 10}s`, animationDelay: `${-(f * 14 + 5)}s` }}>
+                {[0, 1, 2].map((b) => (
+                  <g key={b} transform={`translate(${b * 17},${(b % 2) * 8})`}>
+                    <g className="m-flap" style={{ animationDelay: `${-(b * 0.14 + f * 0.1).toFixed(2)}s` }}>
+                      <path d="M-5.5 0 Q-2.7 -4.2 0 0 Q2.7 -4.2 5.5 0" stroke="#2B3445" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+                    </g>
+                  </g>
+                ))}
+              </g>
+            </g>
+          ))}
+
+        {/* Khinh khí cầu bay lơ lửng */}
+        <g className="m-balloon">
+          <g transform="translate(54,296) scale(0.54)" opacity={sky.isMoon ? 0.45 : 0.94}>
+            <path d="M25 2C11 2 3 13 3 25c0 12 8 21 15 27h14c7-6 15-15 15-27C47 13 39 2 25 2z" fill="#FF8A6B" />
+            <path d="M25 2c-6 6-9 14-9 23 0 12 4 21 8 27h2c4-6 8-15 8-27 0-9-3-17-9-23z" fill="#FFE27A" />
+            <rect x="20" y="60" width="10" height="8" rx="2" fill="#8C6A47" />
+          </g>
         </g>
 
         <path d="M0 386 Q85 352 180 376 T390 366 V668 H0 Z" fill="url(#m-h0)" />
@@ -189,9 +223,23 @@ export function MobileToday() {
 
         {/* Calm Reflective Lake at Bottom */}
         <rect x="0" y="658" width="390" height="186" fill="url(#m-lake)" opacity="0.92" />
-        {[672, 694, 720, 750].map((ly, li) => (
-          <line key={ly} x1="0" y1={ly} x2="390" y2={ly} stroke="rgba(255,255,255,0.1)" strokeWidth={li === 0 ? 1.5 : 1} />
+        <g className="m-wave">
+          {[672, 694, 720, 750, 780, 808].map((ly, li) => (
+            <line key={ly} x1="-24" y1={ly} x2="414" y2={ly} stroke="rgba(255,255,255,0.1)" strokeWidth={li === 0 ? 1.5 : 1} />
+          ))}
+        </g>
+        {GLINTS.map(([gx, gy], gi) => (
+          <rect key={gi} className="m-glint" x={gx} y={gy} width="15" height="1.7" rx="0.85" fill={sky.isMoon ? '#DCE8FF' : '#FFF6D2'} style={{ animationDelay: `${-(gi * 0.8).toFixed(1)}s` }} />
         ))}
+        <g transform="translate(26,764)">
+          <g className="m-sail">
+            <g className="m-bobx" opacity={sky.isMoon ? 0.6 : 0.96}>
+              <path d="M-10 0h20l-4 5.5h-12z" fill="#7A5A3B" />
+              <path d="M0.8 -15v14h9z" fill="#fff" />
+              <path d="M-0.8 -12v11h-6.5z" fill="#FFE8A6" />
+            </g>
+          </g>
+        </g>
         <g transform={`translate(${sunX}, 662)`}>
           <g className="m-refl">
             {[
@@ -215,7 +263,13 @@ export function MobileToday() {
 
         <g transform="translate(274,404) scale(0.74)">
           <rect x="-18" y="-20" width="36" height="22" rx="3" fill={sky.hills[2]} stroke={sky.isMoon ? 'rgba(210,224,255,0.2)' : 'none'} strokeWidth="1" />
+          <rect x="8" y="-38" width="7" height="14" rx="1" fill={sky.hills[3]} />
           <path d="M-23 -18L0 -36L23 -18Z" fill={sky.hills[3]} stroke={sky.isMoon ? 'rgba(210,224,255,0.24)' : 'none'} strokeWidth="1" />
+          <g fill="#fff" opacity={sky.isMoon ? 0.5 : 0.85}>
+            {[0, 1, 2].map((p) => (
+              <circle key={p} className="m-smoke" cx="11.5" cy="-40" r="3.4" style={{ animationDelay: `${-(p * 1.7).toFixed(1)}s` }} />
+            ))}
+          </g>
           {sky.isMoon && <circle cx="-6" cy="-10" r="22" fill="url(#m-winHalo)" />}
           <rect x="-10" y="-14" width="8" height="8" rx="1.5" fill={sky.isMoon ? '#FFD978' : 'rgba(255,255,255,0.48)'} />
         </g>
@@ -232,6 +286,19 @@ export function MobileToday() {
               style={{ animationDelay: `${-((i % 5) * 1.1).toFixed(1)}s` }}
             />
           ))}
+
+        {/* Bướm lượn quanh vườn (ban ngày) */}
+        {sky.day > 0.5 && (
+          <g transform="translate(150,586)">
+            <g className="m-flit">
+              <g className="m-wing">
+                <ellipse cx="-3.2" cy="-1.6" rx="3.6" ry="2.8" fill="#FF9AC6" />
+                <ellipse cx="3.2" cy="-1.6" rx="3.6" ry="2.8" fill="#FFB36B" />
+              </g>
+              <rect x="-0.5" y="-4" width="1" height="7" rx="0.5" fill="#3B2F46" />
+            </g>
+          </g>
+        )}
       </svg>
 
       {/* Header */}
@@ -243,11 +310,7 @@ export function MobileToday() {
           </button>
           <button type="button" className="m-icon-btn m-icon-btn--scrim" style={{ position: 'relative', color: '#FFD27A' }} onClick={() => setAgentPanel(true)} aria-label="Trợ lý Nhịp">
             <MIcon name="spark" size={17} />
-            {inboxCount > 0 && (
-              <em className="m-num" style={{ fontStyle: 'normal', position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, padding: '0 4px', borderRadius: 999, background: '#C83E25', color: '#fff', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {inboxCount}
-              </em>
-            )}
+            {agentOn && <i className="m-ai-dot" aria-hidden="true" />}
           </button>
         </div>
       </header>
@@ -266,11 +329,11 @@ export function MobileToday() {
       <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 8px 6px' }}>
         {habShow.length > 0 && (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${habShow.length}, 1fr)`, gap: 2, padding: '0 4px', marginBottom: 6 }}>
-            {habShow.map((h) => {
+            {habShow.map((h, hi) => {
               const on = Boolean(h.log[today]);
               const col = labelsById.get(h.labelId)?.color ?? '#7CE3B0';
               return (
-                <button key={h.id} type="button" onClick={() => toggleHabitDay(h.id, today, today)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
+                <button key={h.id} type="button" aria-pressed={on} onClick={() => toggleHabitDay(h.id, today, today)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
                   <svg viewBox="-26 -24 52 38" style={{ width: 62, height: 44, overflow: 'visible' }} aria-hidden="true">
                     <ellipse cx="0" cy="10" rx="20" ry="4" fill="rgba(0,0,0,0.2)" />
                     <circle cx="-11" cy="1" r="9.5" fill="#357C44" /><circle cx="11" cy="1" r="9.5" fill="#357C44" />
@@ -279,7 +342,11 @@ export function MobileToday() {
                       ? [[-10,-6],[2,-12],[11,-4],[-2,1],[8,3]].map(([bx,by], bi) => (
                           <g key={bi}><circle cx={bx} cy={by} r="2.8" fill={col} /><circle cx={bx} cy={by} r="1.2" fill="#FFE27A" /></g>
                         ))
-                      : <path d="M0 -24 C3.5 -19 5 -16 5 -13.5 A5 5 0 0 1 -5 -13.5 C-5 -16 -3.5 -19 0 -24 Z" fill="#8BD2FF" stroke="#fff" strokeWidth="1.2" />}
+                      : (
+                        <g className="m-drop" style={{ animationDelay: `${-(hi * 0.45).toFixed(2)}s` }}>
+                          <path d="M0 -24 C3.5 -19 5 -16 5 -13.5 A5 5 0 0 1 -5 -13.5 C-5 -16 -3.5 -19 0 -24 Z" fill="#8BD2FF" stroke="#fff" strokeWidth="1.2" />
+                        </g>
+                      )}
                   </svg>
                   <span className="m-today-habit-name">{h.name.replace(/ \d+ (phút|trang)$/i, '')}</span>
                 </button>
@@ -292,7 +359,7 @@ export function MobileToday() {
           <div className="m-flower-tip">
             {picked.start !== undefined && <span className="m-num" style={{ fontWeight: 700, color: '#FFD27A', flexShrink: 0 }}>{fmtClock(picked.start)}</span>}
             <span className="m-trunc" style={{ fontWeight: 600, flex: 1 }}>{picked.title}</span>
-            <button type="button" className="m-btn m-btn--mint" style={{ height: 40, padding: '0 14px' }} onClick={() => toggleDone(picked.id)}>
+            <button type="button" className="m-btn m-btn--mint" style={{ height: 44, padding: '0 14px' }} onClick={() => toggleDone(picked.id)}>
               {picked.status === 'done' ? 'Mở lại' : 'Xong'}
             </button>
             <span className="m-flower-caret" style={{ left: `calc(${arrowLeftPct}% - 6px)` }} aria-hidden="true" />
@@ -314,6 +381,7 @@ export function MobileToday() {
                 role="button"
                 tabIndex={0}
                 aria-label={t.title}
+                aria-pressed={sel}
                 onClick={() => setPickedId((cur) => (cur === t.id ? null : t.id))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -322,6 +390,8 @@ export function MobileToday() {
                   }
                 }}
               >
+                {/* vùng chạm rộng (62×72) cho ngón tay */}
+                <rect x="-31" y="-42" width="62" height="72" fill="transparent" pointerEvents="all" />
                 <ellipse cx="0" cy="24" rx="10" ry="2.8" fill="rgba(0,0,0,0.2)" />
                 <g className="m-fl-sway" style={{ animationDelay: `${-(i * 0.7).toFixed(1)}s` }}>
                   <path d="M0 24 C-1.5 14 1.5 7 0 0" stroke="#47A258" strokeWidth="3" fill="none" strokeLinecap="round" />
@@ -343,6 +413,24 @@ export function MobileToday() {
                     </g>
                   )}
                 </g>
+                {done && bloomedId === t.id &&
+                  Array.from({ length: 9 }, (_, k) => {
+                    const ang = (k / 9) * Math.PI * 2 + 0.3;
+                    const dist = 26 + (k % 3) * 9;
+                    return (
+                      <rect
+                        key={`cf-${k}`}
+                        className="m-confetti"
+                        x="-1.5"
+                        y="-8"
+                        width="3"
+                        height="5"
+                        rx="0.8"
+                        fill={k % 3 === 0 ? col : k % 3 === 1 ? '#FFE27A' : '#fff'}
+                        style={cssVars({ '--dx': `${(Math.cos(ang) * dist).toFixed(1)}px`, '--dy': `${(Math.sin(ang) * dist * 0.8 + 10).toFixed(1)}px`, animationDelay: `${(k % 3) * 40}ms` })}
+                      />
+                    );
+                  })}
                 {sel && <circle cx="0" cy="-2" r="21" fill="none" stroke="#fff" strokeWidth="1.8" strokeDasharray="3 3" />}
                 {focusCandidate && t.id === focusCandidate.id && t.start !== undefined && (
                   <text x="0" y="37" textAnchor="middle" fontSize="10" fontWeight="700" fill="#FFE8A6">{fmtClock(t.start)}</text>

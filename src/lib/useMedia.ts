@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-/** Điện thoại và máy tính bảng hẹp: khớp với điểm gãy trong khung.css. */
-export const MOBILE_Q = '(max-width: 900px)';
+/** Điện thoại và máy tính bảng hẹp, kể cả điện thoại lớn xoay ngang (màn thấp, chạm thô). */
+export const MOBILE_Q = '(max-width: 900px), (pointer: coarse) and (max-height: 520px)';
 
 export const isMobileNow = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(MOBILE_Q).matches;
 
@@ -14,8 +14,13 @@ export function useMedia(query: string = MOBILE_Q): boolean {
     const mq = window.matchMedia(query);
     const on = () => setM(mq.matches);
     on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', on);
+      return () => mq.removeEventListener('change', on);
+    }
+    // Safari đời cũ (< 14) chỉ có addListener/removeListener
+    mq.addListener(on);
+    return () => mq.removeListener(on);
   }, [query]);
   return m;
 }

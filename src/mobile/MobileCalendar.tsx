@@ -111,7 +111,7 @@ export function MobileCalendar() {
 
         <div className="m-seg">
           {([['d', 'Ngày'], ['w', '3N'], ['m', 'Tháng']] as const).map(([k, lbl]) => (
-            <button key={k} type="button" className={view === k ? 'on' : ''} onClick={() => setView(k)}>{lbl}</button>
+            <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{lbl}</button>
           ))}
         </div>
 
@@ -155,7 +155,7 @@ export function MobileCalendar() {
                     transition: 'transform 0.35s var(--spring), background-color 0.2s',
                   }}
                 >
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: active ? '#5B6A60' : isTd ? '#FFD27A' : 'rgba(255,255,255,0.68)' }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: active ? '#5B6A60' : isTd ? '#FFD27A' : 'rgba(255,255,255,0.68)' }}>
                     {isTd ? 'Nay' : WEEKDAY_SHORT[weekday(iso)]}
                   </span>
                   <span className="m-num" style={{ fontSize: 14, fontWeight: 800 }}>{dt.getDate()}</span>
@@ -177,7 +177,7 @@ export function MobileCalendar() {
                 const hideTxt = selDate === today && Math.abs(h * 60 - now) <= 16;
                 return (
                   <div key={h} style={{ position: 'absolute', left: 8, right: 0, top: idx * PX_DAY + 10, borderTop: '1px solid rgba(255,255,255,0.09)' }}>
-                    <span className="m-num" style={{ position: 'absolute', left: -56, top: -9, fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', opacity: hideTxt ? 0 : 1 }}>
+                    <span className="m-num" style={{ position: 'absolute', left: -56, top: -9, fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,0.5)', opacity: hideTxt ? 0 : 1 }}>
                       {h}:00
                     </span>
                   </div>
@@ -188,7 +188,7 @@ export function MobileCalendar() {
                 <>
                   <div style={{ position: 'absolute', left: 0, right: 0, top: ((now - GRID_START) / 60) * PX_DAY + 10, height: 1.5, background: 'rgba(255, 210, 122, 0.82)', zIndex: 2, pointerEvents: 'none' }} />
                   <div style={{ position: 'absolute', left: 0, top: ((now - GRID_START) / 60) * PX_DAY + 10, zIndex: 12, pointerEvents: 'none' }}>
-                    <span className="m-num" style={{ position: 'absolute', left: -48, top: -10, padding: '2px 6px', borderRadius: 999, background: '#FFD27A', color: '#3A2A08', fontSize: 10, fontWeight: 800 }}>
+                    <span className="m-num" style={{ position: 'absolute', left: -48, top: -10, padding: '2px 6px', borderRadius: 999, background: '#FFD27A', color: '#3A2A08', fontSize: 11.5, fontWeight: 800 }}>
                       {fmtClock(now)}
                     </span>
                   </div>
@@ -224,13 +224,13 @@ export function MobileCalendar() {
                   >
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="m-trunc" style={{ fontSize: 13, fontWeight: 700, textDecoration: ev.done ? 'line-through' : 'none', opacity: ev.done ? 0.5 : 1 }}>{ev.title}</div>
-                      <div className="m-num" style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>{fmtClock(ev.start)} – {fmtClock(ev.start + ev.duration)}</div>
+                      <div className="m-num" style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>{fmtClock(ev.start)} – {fmtClock(ev.start + ev.duration)}</div>
                     </div>
                     <button
                       type="button"
                       className="m-icon-btn"
                       style={{ background: 'transparent' }}
-                      aria-label="Xong"
+                      aria-label={`${ev.done ? 'Mở lại' : 'Xong'}: ${ev.title}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleEvDone(ev);
@@ -287,7 +287,7 @@ export function MobileCalendar() {
               const isTd = iso === today;
               return (
                 <button key={iso} type="button" onClick={() => setSelDate(iso)} className={isTd ? 'm-today-cell' : undefined} style={{ borderRadius: 12, padding: '6px 2px' }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: isTd ? '#FFD27A' : 'rgba(255,255,255,0.6)' }}>{WEEKDAY_SHORT[weekday(iso)]}</div>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: isTd ? '#FFD27A' : 'rgba(255,255,255,0.6)' }}>{WEEKDAY_SHORT[weekday(iso)]}</div>
                   <div className="m-num" style={{ fontSize: 14, fontWeight: 800, color: isTd ? '#FFD27A' : '#fff' }}>{dt.getDate()}</div>
                 </button>
               );
@@ -298,7 +298,7 @@ export function MobileCalendar() {
               {hours.map((h, idx) => (
                 <div key={h} style={{ position: 'absolute', left: 44, right: 0, top: idx * PX_3D + 6, borderTop: '1px solid rgba(255,255,255,0.09)', pointerEvents: 'none' }} />
               ))}
-              <div className="m-num" style={{ position: 'relative', fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>
+              <div className="m-num" style={{ position: 'relative', fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>
                 {hours.map((h, idx) => (
                   <span key={h} style={{ position: 'absolute', left: 0, top: idx * PX_3D - 1 }}>{h}:00</span>
                 ))}
@@ -337,8 +337,8 @@ export function MobileCalendar() {
                             overflow: 'hidden',
                           }}
                         >
-                          <b className="m-trunc" style={{ display: 'block', fontSize: 11, textDecoration: ev.done ? 'line-through' : 'none', opacity: ev.done ? 0.5 : 1 }}>{ev.title}</b>
-                          <span className="m-num" style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>{fmtClock(ev.start)}</span>
+                          <b className="m-trunc" style={{ display: 'block', fontSize: 11.5, textDecoration: ev.done ? 'line-through' : 'none', opacity: ev.done ? 0.5 : 1 }}>{ev.title}</b>
+                          <span className="m-num" style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>{fmtClock(ev.start)}</span>
                         </button>
                       );
                     })}
@@ -353,7 +353,7 @@ export function MobileCalendar() {
       {view === 'm' && (
         <div className="m-scroll-area m-no-sb" style={{ paddingBottom: 140 }}>
           <div className="m-card" style={{ padding: 10 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.5)', paddingBottom: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.5)', paddingBottom: 6 }}>
               {WEEKDAY_SHORT.map((w) => <span key={w}>{w}</span>)}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
@@ -372,7 +372,7 @@ export function MobileCalendar() {
                     className={`m-cal-plant${isTd || isSel ? ' m-today-cell' : ''}`}
                     style={{ height: 52, borderRadius: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', opacity: inMonth ? 1 : 0.35 }}
                   >
-                    <span className="m-num" style={{ fontSize: 11, fontWeight: 700, color: isTd ? '#FFD27A' : '#fff' }}>{dt.getDate()}</span>
+                    <span className="m-num" style={{ fontSize: 11.5, fontWeight: 700, color: isTd ? '#FFD27A' : '#fff' }}>{dt.getDate()}</span>
                     {isTd ? <TodayPlant /> : <Plant p={doneRatio} flower={FLOWERS[idx % FLOWERS.length]} />}
                   </button>
                 );
@@ -423,7 +423,7 @@ export function MobileCalendar() {
           >
             <MIcon name="inbox" size={15} />
             <span>Chưa xếp</span>
-            <span className="m-num" style={{ padding: '1px 6px', borderRadius: 999, background: '#C83E25', color: '#fff', fontSize: 10.5, fontWeight: 800 }}>{inbox.length}</span>
+            <span className="m-num" style={{ padding: '1px 6px', borderRadius: 999, background: '#C83E25', color: '#fff', fontSize: 11.5, fontWeight: 800 }}>{inbox.length}</span>
           </button>
         ) : (
           <span />
@@ -489,7 +489,7 @@ export function MobileCalendar() {
               <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
             </div>
           </div>
-          <input autoFocus className="m-input" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Tên việc mới..." aria-label="Tên việc mới" />
+          <input autoFocus className="m-input" value={newTitle} maxLength={300} onChange={(e) => setNewTitle(e.target.value)} placeholder="Tên việc mới..." aria-label="Tên việc mới" />
           <RepeatPicker date={selDate} start={Math.min(newStart, DAY_END - newDur)} duration={newDur} rule={repeat} onChange={setRepeat} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
             {[15, 30, 45, 60, 90].map((d) => (
