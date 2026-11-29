@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { Icon } from '../components/Icon';
 import { DeltaArrow } from '../components/DeltaArrow';
-import { HabitWeeksChart, PlanActualChart } from '../components/StatsCharts';
+import { HabitWeeksChart, PlanActualChart, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
 import {
   buildSeries,
   byLabel,
@@ -110,6 +110,7 @@ export function StatsPage() {
       },
       { replace: true },
     );
+  const [tab, setTab] = useStatsTab();
   const [table, setTable] = useState(false);
   const [tip, setTip] = useState<Tip | null>(null);
   const [chartRef, size] = useSize<HTMLDivElement>();
@@ -329,6 +330,10 @@ export function StatsPage() {
         </div>
       </PageHeader>
       <div className="body">
+        <StatsTabs tab={tab} onTab={setTab} className="st-tabs" />
+        <StatsPanel tab={tab} className="st-panel st-fade">
+        {tab === 'tap-trung' && (
+          <>
         {/* Tầng tổng kết gọn mắt: ít chữ, tương phản mềm đồng đều */}
         <div className="st-top">
           <div className="st-lead">
@@ -528,24 +533,35 @@ export function StatsPage() {
           </section>
         </div>
 
-        {/* Nhìn lại kỹ hơn: kế hoạch so với thực tế, thói quen theo tuần, việc hay bị dời và bị lỡ */}
-        <div className="ins">
-          {range === 7 && (
-            <section className="lsec" aria-label="Kế hoạch so với thực tế">
+          </>
+        )}
+
+        {tab === 'ke-hoach' && (
+          <div className="ins">
+          <section className="lsec" aria-label="Kế hoạch so với thực tế">
               <div className="sec">
                 Kế hoạch so với thực tế
-                <div className="ckey">
-                  <span>
-                    <i className="k-plan" />
-                    Đã xếp lịch
-                  </span>
-                  <span>
-                    <i className="k-act" />
-                    Tập trung thực tế
-                  </span>
-                </div>
+                {range === 7 && (
+                  <div className="ckey">
+                    <span>
+                      <i className="k-plan" />
+                      Đã xếp lịch
+                    </span>
+                    <span>
+                      <i className="k-act" />
+                      Tập trung thực tế
+                    </span>
+                  </div>
+                )}
               </div>
-              {planTotal === 0 && actualTotal === 0 ? (
+              {range !== 7 ? (
+                <p className="note">
+                  Kế hoạch so với thực tế chỉ xem theo 7 ngày.{' '}
+                  <button type="button" className="st-link" onClick={() => setRange(7)}>
+                    Xem 7 ngày
+                  </button>
+                </p>
+              ) : planTotal === 0 && actualTotal === 0 ? (
                 <p className="note">Chưa có việc xếp lịch hay phiên tập trung nào trong 7 ngày qua.</p>
               ) : (
                 <>
@@ -555,18 +571,8 @@ export function StatsPage() {
                   </p>
                 </>
               )}
-            </section>
-          )}
-          <section className={'lsec' + (range === 7 ? '' : ' wide')} aria-label="Giữ thói quen theo tuần">
-            <div className="sec">
-              Giữ thói quen theo tuần<span>8 tuần gần nhất</span>
-            </div>
-            {habitWeeks.every((w) => w.pct === null) ? (
-              <p className="note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
-            ) : (
-              <HabitWeeksChart weeks={habitWeeks} rise={rise} />
-            )}
           </section>
+            <div className="ins-two">
           <section className="lsec" aria-label="Việc hay bị dời">
             <div className="sec">
               Việc hay bị dời<span>{moved.length ? `${moved.length} việc` : ''}</span>
@@ -607,7 +613,36 @@ export function StatsPage() {
               <p className="note">Không có việc nào quá giờ mà chưa xong trong {rangeName} qua.</p>
             )}
           </section>
-        </div>
+            </div>
+          </div>
+        )}
+
+        {tab === 'thoi-quen' && (
+          <div className="ins hab">
+            <section className="lsec" aria-label="Duy trì thói quen">
+              <div className="sec">
+                Duy trì thói quen<span>{rangeName}</span>
+              </div>
+              <div className="hab-rate">
+                <b style={{ color: '#9BF0C6' }}>{hRate}%</b>
+                <span className="kbar">
+                  <i style={{ width: `${hRate}%` }} />
+                </span>
+              </div>
+            </section>
+          <section className="lsec" aria-label="Giữ thói quen theo tuần">
+            <div className="sec">
+              Giữ thói quen theo tuần<span>8 tuần gần nhất</span>
+            </div>
+            {habitWeeks.every((w) => w.pct === null) ? (
+              <p className="note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
+            ) : (
+              <HabitWeeksChart weeks={habitWeeks} rise={rise} />
+            )}
+          </section>
+          </div>
+        )}
+        </StatsPanel>
       </div>
       {tip &&
         createPortal(

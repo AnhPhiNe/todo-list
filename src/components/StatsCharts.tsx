@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { fmtCompact, type HabitWeek, type PlanDay } from '../lib/insights';
 import { monotonePath } from '../lib/stats';
 import './stats-charts.css';
@@ -208,6 +209,79 @@ export function HabitWeeksChart({ weeks, rise, compact = false }: HabitProps) {
           )}
         </svg>
       )}
+    </div>
+  );
+}
+
+/* ----- Tab của trang Thống kê (dùng chung desktop và mobile), lưu trên URL ?tab= ----- */
+export type StatsTab = 'tap-trung' | 'ke-hoach' | 'thoi-quen';
+export const STATS_TABS: Array<[StatsTab, string]> = [
+  ['tap-trung', 'Tập trung'],
+  ['ke-hoach', 'Kế hoạch'],
+  ['thoi-quen', 'Thói quen'],
+];
+
+/** Tab hiện tại đọc từ ?tab=, mặc định "tap-trung"; đổi tab giữ nguyên các tham số khác (như r). */
+export function useStatsTab() {
+  const [sp, setSp] = useSearchParams();
+  const raw = sp.get('tab');
+  const tab: StatsTab = STATS_TABS.some(([k]) => k === raw) ? (raw as StatsTab) : 'tap-trung';
+  const setTab = (t: StatsTab) =>
+    setSp(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.set('tab', t);
+        return n;
+      },
+      { replace: true },
+    );
+  return [tab, setTab] as const;
+}
+
+/** Thanh tab dạng phân đoạn: role tablist, mũi tên trái/phải, Home/End. */
+export function StatsTabs({ tab, onTab, className }: { tab: StatsTab; onTab: (t: StatsTab) => void; className: string }) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = STATS_TABS.findIndex(([k]) => k === tab);
+    let j = i;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (i + 1) % STATS_TABS.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = (i - 1 + STATS_TABS.length) % STATS_TABS.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = STATS_TABS.length - 1;
+    else return;
+    e.preventDefault();
+    onTab(STATS_TABS[j][0]);
+    refs.current[j]?.focus();
+  };
+  return (
+    <div className={className} role="tablist" aria-label="Nhóm thống kê" onKeyDown={onKey}>
+      {STATS_TABS.map(([k, label], i) => (
+        <button
+          key={k}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="button"
+          role="tab"
+          id={`st-tab-${k}`}
+          aria-selected={tab === k}
+          aria-controls={`st-panel-${k}`}
+          tabIndex={tab === k ? 0 : -1}
+          className={tab === k ? 'on' : ''}
+          onClick={() => onTab(k)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Khung nội dung của một tab; gắn key theo tab để mờ dần vào 200ms khi đổi. */
+export function StatsPanel({ tab, className, children }: { tab: StatsTab; className: string; children: ReactNode }) {
+  return (
+    <div key={tab} className={className} role="tabpanel" id={`st-panel-${tab}`} aria-labelledby={`st-tab-${tab}`}>
+      {children}
     </div>
   );
 }
