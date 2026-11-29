@@ -69,9 +69,27 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
      - `IP_DAILY_AI_LIMIT` = `40`
      - `MAX_ACCOUNTS_PER_DEVICE` = `2`
      - `INPUT_USD_PER_MILLION` và `OUTPUT_USD_PER_MILLION` = giá Standard USD cho mỗi triệu token của model đang dùng. Ví dụ giá GPT‑6.1 Terra là `1` và `5` theo [trang model OpenAI](https://developers.openai.com/api/docs/models/gpt-6.1-terra). Kiểm lại giá khi đổi model hoặc trước khi mở beta.
+     - `CACHED_USD_PER_MILLION` = giá token đầu vào trúng bộ nhớ đệm (ví dụ `0.05` hoặc `0.1`, kiểm trên trang giá). Để trống thì sổ tính token đệm theo giá đầy đủ, ghi cao hơn chi thực khoảng 2 lần.
+     - `BETA_DAILY_CAP_MICROS` = trần ngày đang đặt ở `beta_ai_switch.daily_cap_micros` (mặc định `2000000`). Backend từ chối khởi động nếu dự trù 1 bước model lớn hơn 25% số này.
 5. Kiểm tra endpoint sống: `https://<user>-<space>.hf.space/health` phải trả `{"ok": true, "auth": true, ...}`.
 6. Dùng một tiến trình backend cho phiên duyệt LangGraph. Ngân sách và lượt dùng nằm trong Postgres nên giữ qua restart. Phiên duyệt đang mở trong bộ nhớ hết hiệu lực nếu tiến trình khởi động lại.
-7. Chạy kiểm thử DB preview với AI giả trước. Khi thử model thật, dùng project OpenAI riêng cho pilot và cùng sổ ngân sách dùng cho vòng thử. Sổ kiểm trần 1 USD theo ngày Việt Nam và 5 USD tổng cộng trước khi gọi model. Phần hoàn lượt của người dùng độc lập với chi phí API đã phát sinh. Yêu cầu không đo được chi phí giữ nguyên khoản dự trù trong sổ.
+7. Chạy kiểm thử DB preview với AI giả trước. Khi thử model thật, dùng project OpenAI riêng cho pilot và cùng sổ ngân sách dùng cho vòng thử.
+
+### Sổ ngân sách beta (từ migration `20261129100000_beta_ai_step_reserve.sql`)
+
+**Áp migration `20261129100000_beta_ai_step_reserve.sql` và `20261129100100_account_security.sql` trước khi deploy backend mới.** Backend mới gọi `extend_beta_ai_turn`, `prepare_account_deletion` và gửi số token khi đối soát. Backend cũ vẫn chạy được sau migration.
+
+- **Dự trù theo bước.** Khi nhận lượt, sổ chỉ giữ chỗ cho 1 bước model: đầu vào tối đa `MAX_MODEL_INPUT_BYTES` + 4096 token theo giá đầy đủ, cộng `MAX_MODEL_OUTPUT_TOKENS` token ra. Với giá 1/5 USD, mỗi bước khoảng 0,08 USD. Từ bước thứ 2, backend xin thêm 1 bước (`extend_beta_ai_turn`) ngay trước khi gọi model. Bị từ chối thì Trợ lý dừng gọn, báo "Trợ lý đã chạm giới hạn chi phí hôm nay" và vẫn giữ các đề xuất đã soạn.
+- **Đối soát.** Lượt xong thì ghi chi phí đo từ token, token đệm tính theo `CACHED_USD_PER_MILLION`. Nếu không đo đủ mọi bước, hoặc lượt bị hủy, lỗi hay hết giờ, sổ ghi theo số bước đã gọi model nhân dự trù một bước. Chưa gọi model lần nào thì ghi 0. **Chỉ hoàn lượt dùng thử khi chưa gọi model.**
+- **Trần trong Table Editor → `beta_ai_switch`.** Sửa trực tiếp, không cần migration:
+  - `daily_cap_micros`: trần theo ngày Việt Nam, mặc định `2000000` = 2 USD. Đổi số này thì đổi cả `BETA_DAILY_CAP_MICROS` của Space.
+  - `total_cap_micros`: trần cả đợt beta, mặc định `20000000` = 20 USD.
+  - `new_trial_accounts_per_day`: số tài khoản mới được nhận lượt dùng thử mỗi ngày, mặc định `30`. Người đến sau vẫn dùng app bình thường; Trợ lý báo `trial_full`.
+  - `enabled`: công tắc AI. Tắt thì lượt mới bị từ chối và lượt đang chạy dừng ở bước kế tiếp.
+- **Xem chi phí:** view `beta_ai_daily_cost` (chỉ service role/quản trị đọc được) có số lượt, lượt đang mở, lượt hoàn, `spent_micros`/`spent_usd`, số bước model và token vào/đệm/ra theo ngày. Sau 2–3 ngày đầu, đo lại và chỉnh trần.
+- **Lượt dùng thử:** tài khoản mới có 10 lượt (`profiles.ai_credits`). Góp ý đầu tiên dài từ 20 ký tự được cộng 5 lượt một lần (`profiles.feedback_bonus_granted`). Không có header `X-Nhip-Device` thì không cấp lượt thử (`device_required`). Duyệt đề xuất không tốn lượt.
+- **Xóa tài khoản:** `POST /agent/account/delete` kèm Bearer JWT. Backend gỡ liên hệ trong `feedback`, ẩn danh `beta_ai_turns` (giữ chi phí để trần không bị nới), rồi xóa auth user bằng Admin API. `user_states` và `profiles` bị xóa theo.
+- Mỗi tài khoản giới hạn 3 góp ý mỗi ngày, toàn hệ thống tối đa 300 góp ý mỗi ngày.
 8. Sau khi xác nhận ca OAuth, trừ và hoàn lượt, đồng thời và khôi phục, quản trị viên bật AI ở hàng `public.beta_ai_switch`. Tắt lại hàng này để từ chối lượt AI mới. Kiểm thêm giới hạn chi tiêu cấp project OpenAI làm lớp dự phòng.
 
 ---
@@ -86,7 +104,7 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
 3. Deploy và kiểm tra:
    - Mở thử bằng khách (không cần đăng nhập) → dùng mượt `Hôm nay`, `Hộp việc`, `Lịch`, `Nhật ký`.
    - Đăng nhập Google rồi gửi **Góp ý** ở đáy Sidebar hoặc Hub Mobile. Kiểm bảng `feedback`, và xác nhận gửi lại ngay bị giới hạn.
-   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, hai lượt AI ban đầu và từ chối khi hết lượt. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
+   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 10 lượt AI ban đầu và từ chối khi hết lượt. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
 
 ## 4. Thử đọc giờ bận Google Calendar trên preview
 
