@@ -187,11 +187,12 @@ def guard_ops(
     return kept, notes
 
 
-def build_graph(model: ChatModel, max_steps: int = 6, checkpointer: Any | None = None):
+def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None = None):
+    """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này."""
     bound = model.bind_tools(openai_tool_schemas())
 
     async def plan(state: State) -> dict[str, Any]:
-        msgs = [SystemMessage(system_prompt(_snap(state))), *state["messages"]]
+        msgs = [SystemMessage(system_prompt(_snap(state), max_steps=max_steps)), *state["messages"]]
         resp = await bound.ainvoke(msgs)
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}
 

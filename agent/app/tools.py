@@ -7,6 +7,7 @@ Sai thì trả `{"error": ...}` để mô hình tự sửa.
 
 from __future__ import annotations
 
+import inspect
 import re
 from collections import defaultdict
 from collections.abc import Callable
@@ -25,6 +26,9 @@ MAX_LIST = 40
 MAX_OPS = 12
 HARD_DAY_CAP = 600  # không ngày nào bận quá 10 giờ vì đề xuất của Trợ lý
 DEFAULT_EARLIEST = 480  # tìm giờ trống từ 8:00 nếu người dùng không nói khác; 6:00 quá sớm với đa số
+# mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
+TASK_ID_DESC = "id việc từ get_tasks; buổi lặp có id dạng <series_id>:YYYY-MM-DD"
+START_DESC = "phút từ 0h (540 = 9:00), bội số của 15"
 
 
 @dataclass
@@ -127,6 +131,17 @@ def _moved_ids(ctx: Ctx) -> set[str]:
     return {op.args["task_id"] for op in ctx.ops if op.type in ("schedule", "move", "complete", "update_task", "move_series")}
 
 
+def day_tasks(ctx: Ctx, day: str) -> list[Task]:
+    """Việc của một ngày: bản ghi thật cộng các buổi lặp ảo chưa có bản ghi (id dạng series:YYYY-MM-DD).
+    Mọi công cụ đọc lịch và tính tải dùng chung hàm này để thấy cùng một lịch như app."""
+    return [t for t in ctx.snap.tasks if t.date == day] + ctx.virtual_on(day)
+
+
+def day_events(ctx: Ctx, day: str) -> list[Ev]:
+    """Khối đã có giờ trong ngày (gồm việc đã xong và buổi lặp ảo), sắp theo giờ."""
+    return events_of(day_tasks(ctx, day), day)
+
+
 def _busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
     # chỉ việc được xếp, dời, đổi thời lượng hay gỡ khỏi lịch mới rời khối cũ; việc đánh dấu xong vẫn chiếm chỗ
     moved = {
@@ -135,9 +150,34 @@ def _busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
         if op.type in ("schedule", "move")
         or (op.type == "update_task" and (op.args.get("status") in ("later", "inbox") or op.args.get("duration") is not None))
     }
-    base = [e for e in events_of(ctx.snap.tasks, day) if e.id not in moved and e.id != ignore_id]
-    base += [e for e in events_of(ctx.virtual_on(day), day) if e.id not in moved and e.id != ignore_id]
+    base = [e for e in day_events(ctx, day) if e.id not in moved and e.id != ignore_id]
     return base + [e for e in _pending_events(ctx, day) if e.id != ignore_id]
+
+
+def _merge(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    for s, e in sorted(intervals):
+        if out and s <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], e))
+        elif e > s:
+            out.append((s, e))
+    return out
+
+
+def external_minutes(ctx: Ctx, day: str, cover: list[Ev], lo: int = 0, hi: int = 1440) -> int:
+    """Phút bận Google Calendar trong [lo, hi) mà các khối `cover` chưa chiếm (để chỗ trùng không bị cộng hai lần)."""
+    taken = _merge([(max(e.start, lo), min(e.start + e.duration, hi)) for e in cover])
+    total = 0
+    for s, e in _merge([(max(b.start, lo), min(b.start + b.duration, hi)) for b in _calendar_busy(ctx, day)]):
+        total += e - s - sum(max(0, min(e, te) - max(s, ts)) for ts, te in taken)
+    return total
+
+
+def day_load(ctx: Ctx, day: str, ignore_id: str | None = None) -> int:
+    """Phút bận trong ngày: khối sẵn có (trừ việc đang được dời đi), các đề xuất đang chờ và giờ bận Google.
+    Trần HARD_DAY_CAP ở check_slot, guard và trần mềm của propose_week_plan đều đo bằng hàm này."""
+    busy = _busy(ctx, day, ignore_id)
+    return sum(e.duration for e in busy) + external_minutes(ctx, day, busy)
 
 
 def _search_busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
@@ -191,8 +231,8 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
             "nếu khung đã kín thì nói rõ và đề xuất khung khác hoặc hỏi lại, đừng tự chuyển sang buổi khác."
         )
     busy = _busy(ctx, day, ignore_id)
-    if sum(e.duration for e in busy) + duration > HARD_DAY_CAP:
-        return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ. Chọn ngày khác, hoặc nói rõ với người dùng."
+    if day_load(ctx, day, ignore_id) + duration > HARD_DAY_CAP:
+        return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ (tính cả giờ bận Google). Chọn ngày khác, hoặc nói rõ với người dùng."
     for e in busy + _calendar_busy(ctx, day):
         if overlaps(e.start, e.duration, start, duration):
             return f"Trùng giờ với “{e.title}” ({fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)})."
@@ -232,23 +272,24 @@ def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str 
 
 
 class AddSeriesArgs(BaseModel):
-    """Đề xuất một chuỗi hằng tuần theo ngày bắt đầu, ngày kết thúc và các thứ (thứ hai=0, chủ nhật=6)."""
+    """Đề xuất một chuỗi lịch lặp hằng tuần (một hay nhiều thứ, cùng giờ) từ first_date đến until. Người dùng sẽ duyệt."""
 
-    title: str = Field(min_length=1, max_length=120)
-    first_date: IsoDate
-    until: IsoDate
-    weekdays: list[int] = Field(min_length=1, max_length=7)
-    start: int = Field(ge=0, le=1439)
-    duration: int = Field(ge=5, le=480)
-    label_id: str | None = None
+    title: str = Field(min_length=1, max_length=120, description="tên các buổi trong chuỗi")
+    first_date: IsoDate = Field(description="ngày bắt đầu chuỗi, YYYY-MM-DD, không trước hôm nay")
+    until: IsoDate = Field(description="ngày kết thúc chuỗi (tính cả ngày này), YYYY-MM-DD; thiếu thì hỏi người dùng")
+    weekdays: list[int] = Field(min_length=1, max_length=7, description="các thứ lặp lại: 0 = thứ 2, 1 = thứ 3, …, 5 = thứ 7, 6 = Chủ nhật")
+    start: int = Field(ge=0, le=1439, description=START_DESC)
+    duration: int = Field(ge=5, le=480, description="thời lượng mỗi buổi, tính bằng phút")
+    label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
 
 
 class MoveSeriesArgs(BaseModel):
-    """Dời buổi được chỉ định và các buổi cùng thứ sau đó; chỉ dùng nếu người dùng yêu cầu phạm vi từ buổi này trở đi."""
+    """Dời buổi được chỉ định VÀ các buổi cùng thứ sau đó (chuỗi hằng ngày thì mọi buổi sau đó).
+    Chỉ dùng khi người dùng muốn đổi từ buổi này trở đi; dời riêng một buổi thì dùng propose_move."""
 
-    task_id: str
-    date: IsoDate
-    start: int = Field(ge=0, le=1439)
+    task_id: str = Field(description="id buổi đầu tiên cần đổi, dạng <series_id>:YYYY-MM-DD (lấy từ get_tasks với date)")
+    date: IsoDate = Field(description="ngày mới của buổi này, YYYY-MM-DD; các buổi sau theo thứ của ngày mới")
+    start: int = Field(ge=0, le=1439, description=START_DESC)
 
 
 def _review_series(ctx: Ctx, args: dict[str, Any], source: TaskSeries | None = None, selected: Task | None = None) -> dict[str, Any]:
@@ -375,37 +416,46 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
 
 
 class GetTasksArgs(BaseModel):
-    """Liệt kê việc. Dùng để tìm id việc trước khi đề xuất."""
+    """Liệt kê việc (cả buổi lặp của ngày `date` nếu truyền). Dùng để tìm id việc trước khi đề xuất."""
 
     status: Literal["inbox", "scheduled", "done", "later", "all", "unscheduled"] = Field(
-        "all", description="unscheduled = trong Hộp việc hoặc có ngày nhưng chưa có giờ"
+        "all",
+        description=(
+            "inbox = Hộp việc; scheduled = đã có ngày (có hoặc chưa có giờ); done = đã xong; "
+            "later = Để sau (không tự xếp); unscheduled = Hộp việc hoặc có ngày nhưng chưa có giờ; all = mọi trạng thái"
+        ),
     )
     date: str | None = Field(None, description="Chỉ việc của ngày này, YYYY-MM-DD")
-    query: str | None = Field(None, description="Lọc theo chữ trong tên việc")
+    query: str | None = Field(None, description="Lọc theo chữ trong tên việc (không cần đúng dấu)")
+    label_id: str | None = Field(None, description="Chỉ việc có nhãn này (id trong danh sách Nhãn)")
 
 
 class GetCalendarArgs(BaseModel):
-    """Các khối đã xếp trên lịch theo ngày (tối đa 14 ngày)."""
+    """Danh sách khối đã xếp giờ theo từng ngày (tối đa 14 ngày), gồm buổi lặp và giờ bận Google (external_busy).
+    Dùng khi cần biết việc nào ở giờ nào trong một khoảng ngày. Cần tổng quan một ngày thì dùng get_day_brief;
+    chỉ cần biết ngày nào thoáng để xếp nhiều việc thì dùng get_week_load."""
 
     date_from: str = Field(description="YYYY-MM-DD")
-    date_to: str = Field(description="YYYY-MM-DD")
+    date_to: str = Field(description="YYYY-MM-DD, cách date_from tối đa 13 ngày")
 
 
 class FindFreeSlotsArgs(BaseModel):
-    """Tìm giờ trống trong một ngày cho việc dài `duration` phút. Đã tính các đề xuất đang chờ.
+    """Tìm giờ trống trong một ngày cho việc dài `duration` phút. Đã né lịch, giờ bận Google, luật đã nhớ và các đề xuất đang chờ.
     Nếu trước đó resolve_when đã trả về khung (sáng, chiều, tối) cho ngày này và bạn không truyền earliest/latest,
     công cụ tự tìm trong khung đó."""
 
     date: str = Field(description="YYYY-MM-DD")
-    duration: int = Field(ge=5, le=480)
-    earliest: int | None = Field(None, description="phút từ 0h, ví dụ 780 = 13:00; mặc định 480 (8:00)")
-    latest: int | None = Field(None, description="phút từ 0h, giờ kết thúc muộn nhất")
+    duration: int = Field(ge=5, le=480, description="thời lượng việc, tính bằng phút")
+    earliest: int | None = Field(None, description=f"phút từ 0h, ví dụ 780 = 13:00; mặc định {DEFAULT_EARLIEST} (8:00)")
+    latest: int | None = Field(None, description=f"phút từ 0h, giờ kết thúc muộn nhất; mặc định {DAY_END} (22:00)")
 
 
 class StatsArgs(BaseModel):
-    """Số liệu tập trung: tổng, trung bình mỗi ngày, theo nhãn, giờ vàng, số ngày đạt mục tiêu."""
+    """Số liệu tập trung: tổng, trung bình mỗi ngày, theo nhãn, số ngày đạt mục tiêu.
+    golden_hours là giờ vàng (khung 2 giờ tập trung tốt nhất 30 ngày qua), đúng khung propose_week_plan dùng;
+    best_hour chỉ là giờ đỉnh trong `days` ngày."""
 
-    days: Literal[7, 30] = 7
+    days: Literal[7, 30] = Field(7, description="số ngày nhìn lại")
 
 
 class EmptyArgs(BaseModel):
@@ -422,38 +472,40 @@ class ResolveWhenArgs(BaseModel):
 class ProposeScheduleArgs(BaseModel):
     """Đề xuất xếp một việc CÓ SẴN (chưa có giờ) vào lịch. Người dùng sẽ duyệt."""
 
-    task_id: str
+    task_id: str = Field(description=TASK_ID_DESC)
     date: str = Field(description="YYYY-MM-DD")
-    start: int = Field(description="phút từ 0h, bội số của 15")
+    start: int = Field(description=START_DESC)
 
 
 class ProposeMoveArgs(BaseModel):
-    """Đề xuất dời một việc đã có giờ sang ngày giờ khác. Người dùng sẽ duyệt."""
+    """Đề xuất dời một việc đã có giờ sang ngày giờ khác; với buổi lặp thì chỉ dời riêng buổi đó. Người dùng sẽ duyệt."""
 
-    task_id: str
+    task_id: str = Field(description=TASK_ID_DESC)
     date: str = Field(description="YYYY-MM-DD")
-    start: int = Field(description="phút từ 0h, bội số của 15")
+    start: int = Field(description=START_DESC)
 
 
 class ProposeAddTaskArgs(BaseModel):
-    """Đề xuất thêm một việc mới. Có date+start thì đặt lên lịch, không thì vào Hộp việc. Người dùng sẽ duyệt."""
+    """Đề xuất thêm một việc mới. Có date+start thì đặt lên lịch; chỉ có date thì việc thuộc ngày đó nhưng chưa có giờ
+    (hiện ở Hôm nay/Lịch, không vào Hộp việc); không có date thì vào Hộp việc. Người dùng sẽ duyệt."""
 
-    title: str = Field(min_length=1, max_length=120)
-    duration: int = Field(30, ge=5, le=480)
+    title: str = Field(min_length=1, max_length=120, description="tên việc ngắn gọn, giữ đúng dấu tiếng Việt")
+    duration: int = Field(30, ge=5, le=480, description="thời lượng, tính bằng phút; mặc định 30")
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
-    date: str | None = None
-    start: int | None = None
+    date: str | None = Field(None, description="ngày làm việc, YYYY-MM-DD")
+    start: int | None = Field(None, description=START_DESC + "; cần có date")
     due: str | None = Field(None, description="hạn chót YYYY-MM-DD")
 
 
 class ProposeCompleteArgs(BaseModel):
     """Đề xuất đánh dấu một việc là đã xong. Người dùng sẽ duyệt."""
 
-    task_id: str
+    task_id: str = Field(description=TASK_ID_DESC)
 
 
 class GetDayBriefArgs(BaseModel):
-    """Tổng quan một ngày (lịch, trùng giờ, hạn chót, thói quen, khoảng trống) trong một lần gọi."""
+    """Tổng quan MỘT ngày trong một lần gọi: lịch, trùng giờ (cả với giờ bận Google: google_conflicts), hạn chót,
+    quá hạn, việc chưa có giờ, thói quen, khoảng trống và sức chứa còn lại. Dùng khi chuẩn bị hay hỏi về một ngày cụ thể."""
 
     date: str = Field(description="YYYY-MM-DD (ví dụ ngày mai hoặc hôm nay)")
 
@@ -461,7 +513,7 @@ class GetDayBriefArgs(BaseModel):
 class ProposeUpdateTaskArgs(BaseModel):
     """Đề xuất sửa thuộc tính an toàn của một việc CÓ SẴN (thời lượng, hạn chót, nhãn, độ gấp, tên, hoặc chuyển sang Để sau / Hộp việc)."""
 
-    task_id: str
+    task_id: str = Field(description=TASK_ID_DESC)
     duration: int | None = Field(None, ge=5, le=480, description="Thời lượng mới tính bằng phút (5..480)")
     due: str | None = Field(None, description="Hạn chót mới YYYY-MM-DD, hoặc chuỗi rỗng '' để bỏ hạn")
     label_id: str | None = Field(None, description="id nhãn mới (trong danh sách Nhãn)")
@@ -483,6 +535,8 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
             continue
         if a.date and t.date != a.date:
             continue
+        if a.label_id and t.label_id != a.label_id:
+            continue
         if a.query and fold(a.query) not in fold(t.title):
             continue
         out.append(_task_view(ctx, t))
@@ -499,13 +553,15 @@ def get_calendar(ctx: Ctx, a: GetCalendarArgs) -> dict[str, Any]:
     days = []
     for i in range((d1 - d0).days + 1):
         iso = (d0 + timedelta(days=i)).isoformat()
-        evs = events_of(ctx.snap.tasks, iso)
+        evs = day_events(ctx, iso)
         external = _calendar_busy(ctx, iso)
+        open_evs = [e for e in evs if not e.done]
         days.append(
             {
                 "date": iso,
                 "day": _day_label(iso, ctx.today),
-                "busy_minutes": sum(e.duration for e in evs if not e.done),
+                # phút bận của việc chưa xong cộng giờ bận Google không trùng với chúng
+                "busy_minutes": sum(e.duration for e in open_evs) + external_minutes(ctx, iso, open_evs),
                 "blocks": [
                     {"id": e.id, "title": e.title, "start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration), "done": e.done}
                     for e in evs
@@ -541,13 +597,13 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         return {"date": a.date, "day": _day_label(a.date, ctx.today), "free_slots": [], "suggested_starts_min": [],
                 "note": f"Ngày nghỉ theo điều đã nhớ (“{off.text}”). Chọn ngày khác, trừ khi chính người dùng muốn ngày này."}  # fmt: skip
     rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.snap.memories, a.date)})
-    load = sum(e.duration for e in _busy(ctx, a.date))
+    load = day_load(ctx, a.date)
     busy = _search_busy(ctx, a.date)
     slots = [(s, e) for s, e in free_slots(busy, frm, to) if e - s >= a.duration]
     if load + a.duration > HARD_DAY_CAP:
         # còn giờ trống trên lịch nhưng ngày đã đủ tải: không gợi ý để mô hình không đề xuất rồi bị từ chối
         return {"date": a.date, "day": _day_label(a.date, ctx.today), "free_slots": [], "suggested_starts_min": [],
-                "note": f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ, không nên xếp thêm."}  # fmt: skip
+                "note": f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ (tính cả giờ bận Google), không nên xếp thêm."}  # fmt: skip
     starts: list[int] = []
     s = next_free_start(busy, frm, a.duration, to=to)
     while s is not None and len(starts) < 6:
@@ -568,8 +624,9 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         d = date.fromisoformat(a.date)
     except ValueError:
         return {"error": "Ngày không hợp lệ, dùng YYYY-MM-DD."}
-    evs = events_of(ctx.snap.tasks, a.date)
-    task_map = {t.id: t for t in ctx.snap.tasks}
+    on_day = day_tasks(ctx, a.date)
+    evs = events_of(on_day, a.date)
+    task_map = {t.id: t for t in on_day}
     blocks = [
         {
             "id": e.id,
@@ -589,14 +646,30 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         for eb in evs[i + 1 :]:
             if not eb.done and overlaps(ea.start, ea.duration, eb.start, eb.duration):
                 conflicts.append({"a": ea.title, "b": eb.title, "at": fmt_clock(max(ea.start, eb.start))})
-    busy_minutes = sum(e.duration for e in evs if not e.done)
+    external = _calendar_busy(ctx, a.date)
+    # việc chưa xong trùng giờ bận Google (như lý do "google" khi Xếp lại trong app): nên dời
+    open_evs = [e for e in evs if not e.done]
+    google_conflicts: list[dict[str, str]] = []
+    for e in open_evs:
+        hit = next((b for b in external if overlaps(b.start, b.duration, e.start, e.duration)), None)
+        if hit:
+            google_conflicts.append(
+                {
+                    "id": e.id,
+                    "title": e.title,
+                    "start": fmt_clock(e.start),
+                    "end": fmt_clock(e.start + e.duration),
+                    "google_busy": f"{fmt_clock(hit.start)}–{fmt_clock(hit.start + hit.duration)}",
+                }
+            )
+    busy_minutes = sum(e.duration for e in open_evs) + external_minutes(ctx, a.date, open_evs)
     due_on_day = [_task_view(ctx, t) for t in ctx.snap.tasks if t.status != "done" and t.due == a.date]
     overdue_tasks = sorted(
         (t for t in ctx.snap.tasks if t.status != "done" and t.due and t.due < a.date),
         key=lambda x: x.due or "",
     )
     overdue = [_task_view(ctx, t) for t in overdue_tasks[:10]]
-    unscheduled_for_day = [_task_view(ctx, t) for t in ctx.snap.tasks if t.status != "done" and t.date == a.date and t.start is None]
+    unscheduled_for_day = [_task_view(ctx, t) for t in on_day if t.status != "done" and t.start is None]
     habits = [{"id": h.id, "name": h.name, "at": h.at, "done_on_day": bool(h.log.get(a.date))} for h in ctx.snap.habits]
     frm = max(_earliest_today(ctx, a.date), ceil15(DEFAULT_EARLIEST))
     off = memory.day_off(ctx.snap.memories, a.date)
@@ -615,7 +688,8 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         "weekday": WEEKDAY_LONG[d.weekday()],
         "blocks": blocks,
         "busy_minutes": busy_minutes,
-        "remaining_capacity_minutes": max(0, HARD_DAY_CAP - busy_minutes),
+        # cùng thước đo với trần HARD_DAY_CAP của check_slot: tính cả việc đã xong và giờ bận Google
+        "remaining_capacity_minutes": max(0, HARD_DAY_CAP - day_load(ctx, a.date)),
         "conflicts": conflicts,
         "due_on_day": due_on_day,
         "overdue": overdue,
@@ -624,14 +698,36 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         "free_slots": slots,
         "inbox_count": sum(1 for t in ctx.snap.tasks if t.status == "inbox"),
     }
-    external = _calendar_busy(ctx, a.date)
     if external:
         out["external_busy"] = [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in external]
+    if google_conflicts:
+        out["google_conflicts"] = google_conflicts
+        out["google_note"] = "Các việc này trùng giờ bận Google Calendar: báo người dùng và gợi ý dời (propose_move)."
     if off:
         out["day_off"] = off.text
     if rules_used:
         out["memory_rules_applied"] = rules_used
     return out
+
+
+def golden_window(ctx: Ctx) -> tuple[int, int] | None:
+    """Giờ vàng: khung 2 giờ tập trung tốt nhất trong 6:00–22:00 của 30 ngày qua; None nếu chưa đủ 2 giờ tập trung.
+    Một định nghĩa duy nhất cho get_focus_stats, get_week_load và propose_week_plan."""
+    start = ctx.today - timedelta(days=29)
+    per_hour = [0] * 24
+    for f in ctx.snap.focus:
+        if start <= date.fromisoformat(f.date) <= ctx.today:
+            for m in range(f.start, min(f.start + f.minutes, 1440)):
+                per_hour[m // 60] += 1
+    if sum(per_hour[6:22]) < 120:
+        return None
+    best_h = max(range(6, 21), key=lambda h: per_hour[h] + per_hour[h + 1])
+    return (best_h * 60, (best_h + 2) * 60)
+
+
+def golden_label(ctx: Ctx) -> str | None:
+    gw = golden_window(ctx)
+    return f"{fmt_clock(gw[0])}–{fmt_clock(gw[1])}" if gw else None
 
 
 def get_focus_stats(ctx: Ctx, a: StatsArgs) -> dict[str, Any]:
@@ -662,6 +758,7 @@ def get_focus_stats(ctx: Ctx, a: StatsArgs) -> dict[str, Any]:
         ],
         "by_label": dict(sorted(per_label.items(), key=lambda kv: -kv[1])),
         "best_hour": f"{peak}:00–{peak + 1}:00" if peak is not None else None,
+        "golden_hours": golden_label(ctx),
     }
 
 
@@ -794,8 +891,11 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         if err := check_slot(ctx, a.date, a.start, a.duration):
             return {"error": err}
         where = f"{_day_label(a.date, ctx.today)} {fmt_clock(a.start)}"
+    elif a.date:
+        # app đặt việc có ngày mà chưa có giờ là "scheduled" không có start (agentOps.ts): nằm trong ngày đó, không vào Hộp việc
+        where = f"{_day_label(a.date, ctx.today)}, chưa có giờ"
     else:
-        where = "Hộp việc" + (f", ngày {_day_label(a.date, ctx.today)}" if a.date else "")
+        where = "Hộp việc"
     if a.due:
         try:
             date.fromisoformat(a.due)
@@ -909,8 +1009,8 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
             if t.start + new_dur > DAY_END:
                 return f"Kết thúc sau {fmt_clock(DAY_END)}, quá muộn.", t
             busy = _busy(ctx, t.date, ignore_id=t.id)
-            if sum(e.duration for e in busy) + new_dur > HARD_DAY_CAP:
-                return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ.", t
+            if day_load(ctx, t.date, ignore_id=t.id) + new_dur > HARD_DAY_CAP:
+                return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ (tính cả giờ bận Google).", t
             for e in busy + _calendar_busy(ctx, t.date):
                 if overlaps(e.start, e.duration, t.start, new_dur):
                     return (
@@ -1147,7 +1247,10 @@ def openai_tool_schemas() -> list[dict[str, Any]]:
     for t in TOOLS:
         schema = t.args.model_json_schema()
         schema.pop("title", None)
-        desc = (t.args.__doc__ or t.name).strip()
+        # "title" của từng tham số chỉ lặp lại tên tham số: bỏ cho gọn phần đầu lời gọi (được đệm nhưng vẫn tính token)
+        for prop in schema.get("properties", {}).values():
+            prop.pop("title", None)
+        desc = inspect.cleandoc(t.args.__doc__ or t.name)
         schema.pop("description", None)
         out.append({"type": "function", "function": {"name": t.name, "description": desc, "parameters": schema}})
     return out

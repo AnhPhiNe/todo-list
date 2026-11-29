@@ -12,6 +12,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage
 
 from app.graph import build_graph, final_text
+from app.prompts import PROMPT_VERSION
 from app.schemas import Snapshot
 from app.timeparse import fold
 
@@ -34,6 +35,10 @@ def snapshot_for(case: dict[str, Any]) -> Snapshot:
         raw["labels"] = [lb | {"name": name} if lb["id"] == lid else lb for lb in raw["labels"]]
     if "memories" in patch:
         raw["memories"] = patch["memories"]
+    # giờ bận Google Calendar và chuỗi lặp (dạng camelCase như app gửi)
+    for k in ("externalBusy", "taskSeries"):
+        if k in patch:
+            raw[k] = patch[k]
     for k in ("today", "nowMinutes"):
         if k in patch:
             raw[k] = patch[k]
@@ -125,6 +130,15 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "text_has" in want and want["text_has"] not in fold(str(a.get("text", ""))):
         return False
+    # chuỗi lặp và sửa việc
+    if "weekdays" in want and sorted(a.get("weekdays") or []) != sorted(want["weekdays"]):
+        return False
+    if "until" in want and a.get("until") != want["until"]:
+        return False
+    if "first_date_in" in want and not (want["first_date_in"][0] <= (a.get("first_date") or "") <= want["first_date_in"][1]):
+        return False
+    if "status" in want and a.get("status") != want["status"]:
+        return False
     return not ("due_in" in want and a.get("due") not in want["due_in"])
 
 
@@ -210,12 +224,15 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     if "text_any" in e:
         t = fold(run.text)
         c["text"] = any(k in t for k in e["text_any"])
+    if "text_all" in e:
+        t = fold(run.text)
+        c["text_all"] = all(k in t for k in e["text_all"])
     if not run.text.strip():
         c["has_text"] = False
     return c
 
 
-async def run_case(model: Any, case: dict[str, Any], max_steps: int = 6) -> Run:
+async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10) -> Run:
     graph = build_graph(model, max_steps=max_steps)
     cfg = {"configurable": {"thread_id": case["id"]}}
     snap = snapshot_for(case)
@@ -297,6 +314,7 @@ def summarize(
             cost = tok * (0.85 * price_in + 0.15 * price_out) / 1_000_000
     return {
         "model": model_name,
+        "prompt": PROMPT_VERSION,
         "cases": len(runs),
         "pass": pct(sum(r.passed for r in runs), len(runs)),
         "wrong": pct(sum(r.outcome == "sai" for r in runs), len(runs)),
@@ -320,6 +338,7 @@ def summarize(
 def to_markdown(rows: list[dict[str, Any]], runs: dict[str, list[Run]]) -> str:
     head = [
         "Mô hình",
+        "Lời nhắc",
         "Ca",
         "Đúng",
         "Hỏi lại",
@@ -338,6 +357,7 @@ def to_markdown(rows: list[dict[str, Any]], runs: dict[str, list[Run]]) -> str:
     ]
     keys = [
         "model",
+        "prompt",
         "cases",
         "pass",
         "ask",
@@ -368,4 +388,5 @@ def to_markdown(rows: list[dict[str, Any]], runs: dict[str, list[Run]]) -> str:
 
 
 def dump(runs: list[Run]) -> list[dict[str, Any]]:
-    return [asdict(r) | {"passed": r.passed} for r in runs]
+    # ghi phiên bản lời nhắc vào từng dòng: tệp kết quả cũ vẫn chấm lại được bằng rescore (khóa trên cùng vẫn là tên mô hình)
+    return [asdict(r) | {"passed": r.passed, "prompt_version": PROMPT_VERSION} for r in runs]
