@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import type { AgentOp } from '../../lib/agentClient';
+import { snapshotVersion } from '../../lib/agentSnapshot';
+import { useGoogleBusy } from '../../lib/googleCalendar';
+import type { Msg, Proposal } from '../../store/assistant';
+import { useStore } from '../../store/store';
+import { MAX_MEMORIES } from '../../store/types';
+import {
+  APPROVE_HINT,
+  CompactLine,
+  ProposalTags,
+  ResultNote,
+  RuleNote,
+  approveLabel,
+  dayName,
+  groupByDay,
+  isMemoryOp,
+  needsOptIn,
+  proposalHeading,
+} from './proposalParts';
+
+/** Thẻ đề xuất của bản desktop và khung trượt. Bản mobile ở src/mobile/MobileAssistant.tsx dùng cùng các phần ở proposalParts. */
+export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
+  // đề xuất sau hạn chót hoặc trái điều đã nhớ để trống sẵn: người dùng phải tự tích nếu muốn, không thể vô tình duyệt
+  const [chosen, setChosen] = useState(() => new Set(p.ops.filter((o) => !needsOptIn(o)).map((o) => o.id)));
+  const tasks = useStore((s) => s.data.tasks);
+  const labels = useStore((s) => s.data.labels);
+  const memories = useStore((s) => s.data.memories);
+  const series = useStore((s) => s.data.taskSeries);
+  const labelColorOf = (o: AgentOp): string | null => {
+    if (isMemoryOp(o)) return null;
+    const direct = typeof o.args.labelId === 'string' ? o.args.labelId : typeof o.args.label_id === 'string' ? o.args.label_id : '';
+    const taskId = typeof o.args.task_id === 'string' ? o.args.task_id : '';
+    const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
+    return labels.find((l) => l.id === lid)?.color ?? null;
+  };
+  const toggle = (o: AgentOp) =>
+    setChosen((s) => {
+      const n = new Set(s);
+      if (n.has(o.id)) n.delete(o.id);
+      else n.add(o.id);
+      return n;
+    });
+  const busy = useGoogleBusy();
+  const stale = p.state === 'pending' && p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busy, series);
+  const toggleMany = (safeOps: AgentOp[]) => {
+    if (!safeOps.length) return;
+    setChosen((s) => {
+      const n = new Set(s);
+      const all = safeOps.every((o) => n.has(o.id));
+      safeOps.forEach((o) => (all ? n.delete(o.id) : n.add(o.id)));
+      return n;
+    });
+  };
+  const groups = groupByDay(p.ops);
+  return (
+    <div className={'prop ' + p.state}>
+      <div className="ph2">{proposalHeading(p)}</div>
+      {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
+      {groups.map(([day, ops]) => {
+        const safeOps = ops.filter((o) => !needsOptIn(o));
+        const allSafe = safeOps.length > 0 && safeOps.every((o) => chosen.has(o.id));
+        const someSafe = safeOps.some((o) => chosen.has(o.id));
+        return (
+          <div key={day || 'all'}>
+            {day && (
+              <label className="pday">
+                <input
+                  type="checkbox"
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSafe && !allSafe;
+                  }}
+                  checked={allSafe}
+                  disabled={p.state !== 'pending' || safeOps.length === 0}
+                  onChange={() => toggleMany(safeOps)}
+                  aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
+                />
+                {dayName(day)}
+                <small>
+                  {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
+                </small>
+              </label>
+            )}
+            <ul className={day ? 'grouped' : ''}>
+              {ops.map((o) => {
+                const dotColor = labelColorOf(o);
+                return (
+                  <li key={o.id}>
+                    <label>
+                      <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
+                      {dotColor && <i className="pdot" style={{ background: dotColor }} aria-hidden="true" />}
+                      {day ? <CompactLine o={o} /> : <span>{o.preview}</span>}
+                      <ProposalTags o={o} />
+                    </label>
+                    <RuleNote o={o} />
+                    <ResultNote p={p} o={o} />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+      {p.state === 'pending' && (
+        <div className="acts">
+          {chosen.size === 0 && <span className="acts-hint">{APPROVE_HINT}</span>}
+          <button className="b sm" type="button" onClick={() => onDecide(m, new Set())}>
+            Bỏ qua
+          </button>
+          <button className="b w sm" type="button" disabled={chosen.size === 0} onClick={() => onDecide(m, chosen)}>
+            {approveLabel(chosen.size, p.ops.length)}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

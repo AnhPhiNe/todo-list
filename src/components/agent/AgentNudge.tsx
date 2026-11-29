@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { askAgent } from '../../lib/agentActions';
+import { askAgent, hasConsent } from '../../lib/agentActions';
 import { today } from '../../lib/time';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
@@ -62,7 +62,7 @@ export function AgentNudge() {
         title="Trợ lý Nhịp"
       >
         <Icon name="spark" size={20} />
-        {n >= MIN_UNSCHEDULED && <em className="agent-fab-badge">{n}</em>}
+        {n >= MIN_UNSCHEDULED && hasConsent() && <i className="agent-fab-dot" aria-hidden="true" />}
       </button>
     </div>
   );

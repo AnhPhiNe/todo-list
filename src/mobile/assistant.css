@@ -1,0 +1,318 @@
+/* Trợ lý trên điện thoại. Dùng lại lớp của bản desktop (.hello, .ex-card, .a, .prop...) qua .pg-ai.m-ai,
+   chỉ chỉnh cỡ vùng chạm và bố cục cho màn hẹp. Màu theo token trong DESIGN.md; tím Dusk Iris chỉ cho AI. */
+.pg-ai.m-ai {
+  display: contents;
+}
+
+.pg-ai.m-ai .m-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pg-ai.m-ai .m-ai-head.sheet {
+  padding: 4px 16px 10px;
+}
+
+.m-ai-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.m-ai-gold {
+  display: inline-flex;
+  color: #FFD27A;
+}
+
+.m-ai-h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.m-ai-quota {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 210, 122, 0.16);
+  color: #FFE5A6;
+  white-space: nowrap;
+}
+
+.m-ai-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.m-ai-new {
+  padding: 0 14px;
+}
+
+/* màn Bật Trợ lý và Đăng nhập: ở giữa, dễ chạm */
+.m-ai-center {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  text-align: center;
+}
+
+.pg-ai.m-ai .ic {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  margin: 0 auto 14px;
+}
+
+.pg-ai.m-ai h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.m-ai-center > p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tx2, rgba(255, 255, 255, 0.86));
+}
+
+.m-ai-center .ai-example {
+  margin-top: 16px;
+}
+
+.m-ai-center .ai-pledge {
+  margin: 14px 0 16px;
+}
+
+.m-ai-center .m-btn--tall {
+  width: 100%;
+}
+
+.m-ai-center .ai-why summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+/* danh sách hội thoại */
+.m-ai-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pg-ai.m-ai .hello {
+  margin: auto;
+  width: 100%;
+  padding: 8px 0 16px;
+}
+
+.pg-ai.m-ai .hello h2 {
+  font-size: 19px;
+}
+
+.pg-ai.m-ai .ex {
+  grid-template-columns: 1fr;
+  margin-top: 4px;
+}
+
+.pg-ai.m-ai .ex-card {
+  min-height: 56px;
+}
+
+.pg-ai.m-ai .u {
+  max-width: 86% !important;
+  font-size: 14px;
+}
+
+.pg-ai.m-ai .a .tx {
+  font-size: 14px;
+}
+
+.pg-ai.m-ai .ai-err {
+  font-size: 13px;
+}
+
+.pg-ai.m-ai .ai-retry {
+  min-height: 44px;
+  padding: 0 18px;
+}
+
+.pg-ai.m-ai .trace summary {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+}
+
+.m-ai-fb {
+  align-self: flex-start;
+}
+
+/* thẻ đề xuất: cùng nội dung với desktop, hàng chọn cao 44px */
+.pg-ai.m-ai .m-prop {
+  padding: 12px;
+}
+
+.pg-ai.m-ai .m-prop li {
+  padding: 2px 4px;
+}
+
+.pg-ai.m-ai .m-prop .m-row {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #fff;
+}
+
+.pg-ai.m-ai .m-prop .m-row:disabled {
+  opacity: 0.85;
+}
+
+.pg-ai.m-ai .m-prop .m-row .cl {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.pg-ai.m-ai .m-prop .m-ln {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.pg-ai.m-ai .m-prop .m-day {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.pg-ai.m-ai .m-prop .tags {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  margin-left: 0;
+}
+
+.pg-ai.m-ai .m-prop small {
+  margin-left: 40px;
+}
+
+.pg-ai.m-ai .m-pday {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 2px;
+  padding: 0 4px;
+  text-align: left;
+  font: 700 13.5px var(--fb);
+  color: #fff;
+}
+
+.pg-ai.m-ai .m-pday small {
+  margin: 0;
+  font-weight: 500;
+  color: var(--tx3, rgba(255, 255, 255, 0.72));
+}
+
+.pg-ai.m-ai .m-pday:disabled .m-chk:not(.on) {
+  opacity: 0.5;
+}
+
+.pg-ai.m-ai .m-prop .acts .m-btn {
+  min-width: 84px;
+}
+
+.pg-ai.m-ai .m-prop .acts .m-btn:disabled {
+  opacity: 0.45;
+}
+
+/* ô nhắn tin */
+.m-ai-dock {
+  padding: 4px 12px calc(max(10px, env(safe-area-inset-bottom)) + 72px);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-ai-dock.sheet {
+  padding: 8px 12px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.m-ai-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 4px 6px 4px 16px;
+}
+
+.m-ai-form input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 14px;
+}
+
+.m-ai-form input::placeholder {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.m-ai-out {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.m-ai-out b {
+  display: block;
+  color: #fff;
+}
+
+.m-ai-out-acts {
+  display: grid;
+  gap: 6px;
+  flex-shrink: 0;
+}

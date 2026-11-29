@@ -1,23 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { GoogleMark } from '../AuthModal';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../Icon';
 import type { IconName } from '../icons';
-import { warmAgent, type AgentOp } from '../../lib/agentClient';
+import { warmAgent } from '../../lib/agentClient';
 import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../../lib/agentActions';
-import { snapshotVersion } from '../../lib/agentSnapshot';
-import { useGoogleBusy } from '../../lib/googleCalendar';
 import { PlanInterestPrompt } from './PlanInterestPrompt';
-import { AssistantDataNotice } from './AssistantDataNotice';
 import { isRealEnter } from '../../lib/keys';
-import { WEEKDAY_SHORT, fmtDuration, fromIso, weekday } from '../../lib/time';
+import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { FREE_BETA_CREDITS, remainingCredits, trialQuotaLabel, useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
-import { MAX_MEMORIES } from '../../store/types';
+import { EnableAssistant, SignInAssistant } from './AssistantIntro';
+import { ProposalCard } from './ProposalCard';
+import { ErrorNote } from './proposalParts';
 import '../../pages/assistant.css';
 
-interface ExampleCard {
+export interface ExampleCard {
   icon: IconName;
   tone: 'ai' | 'gold' | 'mint' | 'rose';
   title: string;
@@ -25,7 +23,7 @@ interface ExampleCard {
   prompt: string;
 }
 
-const EXAMPLE_CARDS: ExampleCard[] = [
+export const EXAMPLE_CARDS: ExampleCard[] = [
   {
     icon: 'moon',
     tone: 'ai',
@@ -148,7 +146,6 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const configured = useAuth((s) => s.configured);
   const user = useAuth((s) => s.user);
   const profile = useAuth((s) => s.profile);
-  const openAuth = useAuth((s) => s.openAuthModal);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
@@ -191,20 +188,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   if (configured && !user) {
     return (
       <div className="consent">
-        <div className="ic">
-          <Icon name="spark" size={28} />
-        </div>
-        <h2>Đăng nhập để dùng Trợ lý Nhịp</h2>
-        <p>Đăng nhập Google 1 chạm để nhận ngay <b>{FREE_BETA_CREDITS} lượt trải nghiệm AI miễn phí</b> và đồng bộ dữ liệu giữa máy tính & điện thoại.</p>
-        <ul>
-          <li>Trợ lý đọc việc, lịch, thói quen và đề xuất sắp xếp — bạn luôn duyệt trước khi thay đổi.</li>
-          <li>Nhật ký không bao giờ được gửi tới AI.</li>
-          <li>Các tính năng Lịch, Hộp việc, Tập trung, Thói quen, Nhật ký vẫn miễn phí hoàn toàn.</li>
-        </ul>
-        <button className="b w" type="button" onClick={openAuth}>
-          <GoogleMark />
-          Tiếp tục với Google
-        </button>
+        <SignInAssistant icon={<Icon name="spark" size={28} />} buttonClass="b w" />
       </div>
     );
   }
@@ -212,22 +196,14 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   if (!consent) {
     return (
       <div className="consent">
-        <div className="ic">
-          <Icon name="spark" size={28} />
-        </div>
-        <h2>Bật Trợ lý Nhịp</h2>
-        <p>Hỏi bằng lời thường, Trợ lý xem việc, lịch, thói quen và đề xuất cách sắp xếp. Bạn duyệt trước khi có gì thay đổi, và luôn hoàn tác được.</p>
-        <AssistantDataNotice />
-        <button
-          className="b w"
-          type="button"
-          onClick={() => {
+        <EnableAssistant
+          icon={<Icon name="spark" size={28} />}
+          buttonClass="b w"
+          onEnable={() => {
             setConsent(true);
             consentAndSendPending();
           }}
-        >
-          Bật Trợ lý
-        </button>
+        />
       </div>
     );
   }
@@ -278,7 +254,15 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
             </div>
           </div>
         ) : (
-          msgs.map((m) => (m.role === 'user' ? <div key={m.id} className="u">{m.text}</div> : <Answer key={m.id} m={m} onDecide={decideProposal} />))
+          msgs.map((m, i) =>
+            m.role === 'user' ? (
+              <div key={m.id} className="u">
+                {m.text}
+              </div>
+            ) : (
+              <Answer key={m.id} m={m} onDecide={decideProposal} canRetry={i === msgs.length - 1 && !busy} />
+            ),
+          )
         )}
         {fallback && last?.error && last.id === fallback.msgId && !busy && (
           <button
@@ -362,7 +346,18 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function Answer({ m, onDecide }: { m: Msg; onDecide: (m: Msg, chosen: Set<string>) => void }) {
+/** Một câu trả lời của Trợ lý. Bản mobile dùng lại và chỉ thay thẻ đề xuất qua `renderProposal`. */
+export function Answer({
+  m,
+  onDecide,
+  canRetry,
+  renderProposal,
+}: {
+  m: Msg;
+  onDecide: (m: Msg, chosen: Set<string>) => void;
+  canRetry: boolean;
+  renderProposal?: (m: Msg, p: Proposal) => ReactNode;
+}) {
   const done = m.steps.filter((s) => s.done).length;
   return (
     <div className="a">
@@ -405,185 +400,10 @@ function Answer({ m, onDecide }: { m: Msg; onDecide: (m: Msg, chosen: Set<string
             <span>Đang xem dữ liệu của bạn…</span>
           </div>
         )}
-        {m.error && <div className="err">{m.error}</div>}
-        {m.proposal && <ProposalCard m={m} p={m.proposal} onDecide={onDecide} />}
+        {m.error && <ErrorNote m={m} canRetry={canRetry} />}
+        {m.proposal && (renderProposal ? renderProposal(m, m.proposal) : <ProposalCard m={m} p={m.proposal} onDecide={onDecide} />)}
       </div>
     </div>
   );
 }
 
-/** Hạn chót nếu đề xuất này xếp việc sau hạn (máy chủ gắn cờ after_due). */
-export const afterDue = (o: AgentOp): string => (typeof o.args.after_due === 'string' ? o.args.after_due : '');
-/** Điều đã nhớ mà đề xuất này trái (máy chủ gắn cờ breaks_rule khi người dùng chủ động chọn giờ đó). */
-export const breaksRule = (o: AgentOp): string => (typeof o.args.breaks_rule === 'string' ? o.args.breaks_rule : '');
-/** Đề xuất cần người dùng tự tích: sau hạn chót hoặc trái điều đã nhớ. */
-const needsOptIn = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o));
-const isMemoryOp = (o: AgentOp) => o.type === 'remember' || o.type === 'forget';
-
-const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
-const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
-
-/** Từ 4 đề xuất trở lên thì nhóm theo ngày (sắp theo giờ) để dễ duyệt cả ngày một lúc. */
-function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
-  if (ops.length < 4) return [['', ops]];
-  const map = new Map<string, AgentOp[]>();
-  [...ops].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || startOf(a) - startOf(b)).forEach((o) => {
-    const k = isMemoryOp(o) ? 'Ghi nhớ' : dateOf(o) || 'Hộp việc';
-    map.set(k, [...(map.get(k) ?? []), o]);
-  });
-  return [...map.entries()];
-}
-
-function dayName(day: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
-  const d = fromIso(day);
-  return `${WEEKDAY_SHORT[weekday(day)]} ${d.getDate()}/${d.getMonth() + 1}`;
-}
-
-const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const VERB: Record<AgentOp['type'], string> = {
-  schedule: 'Xếp',
-  move: 'Dời',
-  add_task: 'Thêm',
-  complete: 'Xong',
-  update_task: 'Sửa',
-  add_series: 'Tạo chuỗi',
-  move_series: 'Dời chuỗi',
-  remember: 'Nhớ',
-  forget: 'Quên',
-};
-
-/** Dòng gọn trong nhóm theo ngày: ngày đã ở tiêu đề nhóm nên chỉ còn giờ, động từ và tên việc. */
-function CompactLine({ o }: { o: AgentOp }) {
-  if (isMemoryOp(o) || o.type === 'add_series' || o.type === 'move_series') {
-    return (
-      <span className="cl">
-        <span>{o.preview}</span>
-      </span>
-    );
-  }
-  const start = startOf(o);
-  const dur = typeof o.args.duration === 'number' ? o.args.duration : 0;
-  const label = o.type === 'move' || o.type === 'update_task' ? o.preview : typeof o.args.title === 'string' ? o.args.title : o.preview;
-  return (
-    <span className="cl">
-      <b>{start >= 0 ? `${clock(start)}–${clock(start + dur)}` : '—'}</b>
-      <span>
-        {o.type !== 'schedule' && o.type !== 'move' && <i>{VERB[o.type]} </i>}
-        {label}
-      </span>
-    </span>
-  );
-}
-
-function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
-  // đề xuất sau hạn chót hoặc trái điều đã nhớ để trống sẵn: người dùng phải tự tích nếu muốn, không thể vô tình duyệt
-  const [chosen, setChosen] = useState(() => new Set(p.ops.filter((o) => !needsOptIn(o)).map((o) => o.id)));
-  const tasks = useStore((s) => s.data.tasks);
-  const labels = useStore((s) => s.data.labels);
-  const memories = useStore((s) => s.data.memories);
-  const series = useStore((s) => s.data.taskSeries);
-  const labelColorOf = (o: AgentOp): string | null => {
-    if (isMemoryOp(o)) return null;
-    const direct = typeof o.args.labelId === 'string' ? o.args.labelId : typeof o.args.label_id === 'string' ? o.args.label_id : '';
-    const taskId = typeof o.args.task_id === 'string' ? o.args.task_id : '';
-    const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
-    return labels.find((l) => l.id === lid)?.color ?? null;
-  };
-  const toggle = (o: AgentOp) =>
-    setChosen((s) => {
-      const n = new Set(s);
-      if (n.has(o.id)) n.delete(o.id);
-      else n.add(o.id);
-      return n;
-    });
-  const busy = useGoogleBusy();
-  const stale = p.state === 'pending' && p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busy, series);
-  const resultOf = (o: AgentOp) => p.results?.find((r) => r.op.id === o.id);
-  const toggleMany = (safeOps: AgentOp[]) => {
-    if (!safeOps.length) return;
-    setChosen((s) => {
-      const n = new Set(s);
-      const all = safeOps.every((o) => n.has(o.id));
-      safeOps.forEach((o) => (all ? n.delete(o.id) : n.add(o.id)));
-      return n;
-    });
-  };
-  const groups = groupByDay(p.ops);
-  return (
-    <div className={'prop ' + p.state}>
-      <div className="ph2">
-        {p.state === 'pending' ? `${p.ops.length} đề xuất chờ bạn duyệt` : p.state === 'applied' ? 'Đã áp đề xuất' : 'Đã bỏ qua'}
-      </div>
-      {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
-      {groups.map(([day, ops]) => {
-        const safeOps = ops.filter((o) => !needsOptIn(o));
-        const allSafe = safeOps.length > 0 && safeOps.every((o) => chosen.has(o.id));
-        const someSafe = safeOps.some((o) => chosen.has(o.id));
-        return (
-          <div key={day || 'all'}>
-            {day && (
-              <label className="pday">
-                <input
-                  type="checkbox"
-                  ref={(el) => {
-                    if (el) el.indeterminate = someSafe && !allSafe;
-                  }}
-                  checked={allSafe}
-                  disabled={p.state !== 'pending' || safeOps.length === 0}
-                  onChange={() => toggleMany(safeOps)}
-                  aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
-                />
-                {dayName(day)}
-                <small>
-                  {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
-                </small>
-              </label>
-            )}
-            <ul className={day ? 'grouped' : ''}>
-              {ops.map((o) => {
-                const r = resultOf(o);
-                const due = afterDue(o);
-                const broke = breaksRule(o);
-                const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'remember' ? 'ghi nhớ' : o.type === 'forget' ? 'quên' : '';
-                const dotColor = labelColorOf(o);
-                return (
-                  <li key={o.id}>
-                    <label>
-                      <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
-                      {dotColor && <i className="pdot" style={{ background: dotColor }} aria-hidden="true" />}
-                      {day ? <CompactLine o={o} /> : <span>{o.preview}</span>}
-                      {(due || broke || kindTag) && (
-                        <span className="tags">
-                          {due && <em className="late">sau hạn {dayName(due)}</em>}
-                          {broke && (
-                            <em className="late" title={`Đã nhớ: ${broke}`}>
-                              trái điều đã nhớ
-                            </em>
-                          )}
-                          {!due && !broke && kindTag && <em>{kindTag}</em>}
-                        </span>
-                      )}
-                    </label>
-                    {broke && <small className="rule-note">Trái điều đã nhớ: {broke}</small>}
-                    {r && <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
-      {p.state === 'pending' && (
-        <div className="acts">
-          <button className="b sm" type="button" onClick={() => onDecide(m, new Set())}>
-            Bỏ qua
-          </button>
-          <button className="b w sm" type="button" disabled={chosen.size === 0} onClick={() => onDecide(m, chosen)}>
-            {chosen.size === 0 ? 'Chưa chọn đề xuất nào' : chosen.size === p.ops.length ? 'Duyệt tất cả' : `Duyệt ${chosen.size} đề xuất`}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
