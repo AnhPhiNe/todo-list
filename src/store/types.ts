@@ -70,6 +70,8 @@ export const taskSchema = z.object({
   habitId: z.string().optional(),
   repeatSeriesId: z.string().optional(),
   repeatOn: isoDate.optional(),
+  /** số lần việc đã có ngày giờ bị dời sang ngày giờ khác (chỉ đếm từ khi có tính năng này; không gửi cho Trợ lý) */
+  moves: z.number().int().min(0).optional(),
 });
 export type Task = z.infer<typeof taskSchema>;
 

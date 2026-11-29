@@ -49,6 +49,13 @@
 .pg-today .hab:hover .lf,.pg-today .hab:focus-visible .lf{filter:brightness(1.12)}
 .pg-today .hab .bs{transform-box:fill-box;transform-origin:center;transform:scale(0);transition:transform .8s var(--spring)}
 .pg-today .hab.on .bs{transform:scale(1)}
+/* bụi lớn dần theo chuỗi ngày: các lớp có sẵn trong SVG, lớp stgN của bụi bật lớp tương ứng */
+.pg-today .hab .xs{transition:filter .7s}
+.pg-today .hab:not(.on) .xs{filter:saturate(.7) brightness(.92)}
+.pg-today .hab .xs>g{transform-box:fill-box;transform-origin:50% 100%;transform:scale(0);opacity:0;transition:transform .6s var(--spring),opacity .4s}
+.pg-today .hab.stg1 .x-leaf,.pg-today .hab.stg2 .x-leaf,.pg-today .hab.stg3 .x-leaf,
+.pg-today .hab.stg2 .x-bud,.pg-today .hab.stg3 .x-bloom{transform:none;opacity:1;transition-delay:.35s}
+.pg-today .hab:hover .xs{filter:brightness(1.1)}
 .pg-today .hab .dp{animation:dbob 1.4s ease-in-out infinite alternate}
 .pg-today .hab.on .dp{opacity:0}
 @keyframes dbob{to{transform:translateY(-5px)}}
@@ -348,6 +355,7 @@
   .pg-today .fl.on .bl,.pg-today .hb.on .bl{transform:none;opacity:1}
   .pg-today .fl .bu,.pg-today .hb .bu{transition:opacity .3s}
   .pg-today .fl.on .bu,.pg-today .hb.on .bu{transform:none;opacity:0}
+  .pg-today .hab .xs>g{transform:none;transition:none}
   .pg-today .hab .bs{transform:none;opacity:0;transition:opacity .3s}
   .pg-today .hab.on .bs{transform:none;opacity:1}
   .pg-today .toast,.pg-today .toast.show{transform:translate(-50%,0)}
@@ -384,3 +392,29 @@
 .pg-today .bf .wg{transform-box:fill-box;transform-origin:center;animation:flap .45s ease-in-out infinite alternate}
 @keyframes flap{from{transform:scaleX(1)}to{transform:scaleX(.35)}}
 @keyframes flit{0%{transform:translate(0,0)}25%{transform:translate(90px,-34px)}50%{transform:translate(36px,-70px)}75%{transform:translate(-64px,-24px)}100%{transform:translate(8px,6px)}}
+
+/* ===== thẻ Tuần qua (góc trên trái cảnh, cạnh thanh bên; không vướng lời chào, mặt trời, hàng cây) ===== */
+.wk-card{position:fixed;z-index:2;left:268px;top:20px;width:min(244px,calc(100vw - 300px));padding:12px 14px 10px;border-radius:20px;color:#fff;font-family:var(--fb);background:rgba(10,18,34,.62);backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);border:1px solid rgba(255,255,255,.2);animation:wkIn .35s cubic-bezier(.16,1,.3,1) backwards}
+@keyframes wkIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.wk-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.wk-h h2{font:700 16px/1.2 var(--fd);letter-spacing:-.01em}
+.wk-x{width:32px;height:32px;margin:-6px -8px -6px 0;border:0;border-radius:99px;background:none;display:grid;place-items:center;color:rgba(255,255,255,.82);cursor:pointer;transition:background .18s,color .18s}
+.wk-x:hover{background:rgba(255,255,255,.14);color:#fff}
+.wk-x svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.wk-list{list-style:none;margin:0;padding:0}
+.wk-list li{display:flex;align-items:flex-start;gap:10px;padding:6px 0;font-size:13.5px;line-height:1.3;border-top:1px solid rgba(255,255,255,.12)}
+.wk-list li:first-child{border-top:0}
+.wk-list b{font:800 16px var(--fd);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.wk-list small{display:flex;align-items:center;gap:4px;margin-top:2px;font-size:12px;font-weight:500;color:rgba(255,255,255,.82);font-variant-numeric:tabular-nums}
+.wk-list small.wk-d.up{color:#9BF0C6}
+.wk-list small.wk-d.dn{color:#FFCE8A}
+.wk-grow{min-width:0;flex:1}
+.wk-nm{min-width:0}
+.wk-nm span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-best{flex:none;white-space:nowrap}
+.wk-best::before{content:"· "}
+.wk-ic{flex:none;width:22px;height:22px;margin-top:1px;display:grid;place-items:center;color:#FFE29E}
+.wk-ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wk-more{display:flex;align-items:center;justify-content:center;min-height:36px;margin-top:4px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:13px;font-weight:700;text-decoration:none;transition:background .18s}
+.wk-more:hover{background:rgba(255,255,255,.2)}
+@media (prefers-reduced-motion:reduce){@keyframes wkIn{from{opacity:0}to{opacity:1}}}

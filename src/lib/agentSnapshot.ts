@@ -47,6 +47,8 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     if (t.status === 'scheduled' && t.date) return inWindow(t.date) || t.date > to;
     return true; // Hộp việc, Để sau
   });
+  // `moves` là số đếm riêng của app để thống kê, không gửi cho Trợ lý
+  const forAgent = tasks.map(({ moves: _moves, ...rest }) => rest);
   const habitFrom = addDays(today, -27);
   const memories = d.memories.slice(0, MAX_MEMORIES);
   return {
@@ -54,7 +56,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     today,
     nowMinutes,
     labels: d.labels.map((l) => ({ id: l.id, name: l.name })),
-    tasks,
+    tasks: forAgent,
     habits: d.habits.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([k]) => k >= habitFrom && k <= today)) })),
     goals: d.goals,
     focus: d.focus.filter((f) => f.date >= addDays(today, -29) && f.date <= today).map(({ date, start, minutes, title, labelId }) => ({ date, start, minutes, title, labelId })),

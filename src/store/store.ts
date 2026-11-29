@@ -6,6 +6,7 @@ import { setWorkspaceAccount, workspaceAccount, workspaceKey } from './workspace
 import { fold, type QuickAddResult } from '../lib/quickadd';
 import { appDataSchema, MAX_SERIES_TITLE, type AppData, type Task, type Label, type RepeatCadence, type RepeatRule, type TaskSeries } from './types';
 import { createSeries, extendRepeatingTasks, repeatDates } from './repeat';
+import { stampMoves } from '../lib/insights';
 
 /** Màu gợi ý cho nhãn mới. */
 export const LABEL_SWATCHES = ['#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E36B', '#FF9AE0'];
@@ -93,7 +94,8 @@ export const useStore = create<State>()(
 
       change: (message, mutate) => {
         const before = get().data;
-        const after = stampDone(before, mutate(before));
+        // stampMoves ở chung một chỗ nên mọi đường đổi lịch (kéo thả, sửa, Xếp lại, Trợ lý) đều được đếm
+        const after = stampMoves(before, stampDone(before, mutate(before)));
         const id = ++toastSeq;
         set((s) => ({
           data: after,
@@ -195,7 +197,7 @@ export const useStore = create<State>()(
         }));
       },
       updateTask: (id, patch) =>
-        set((s) => ({ data: stampDone(s.data, { ...s.data, tasks: s.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }) })),
+        set((s) => ({ data: stampMoves(s.data, stampDone(s.data, { ...s.data, tasks: s.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) })) })),
       patchTask: (id, patch, message) => {
         get().change(message, (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
       },

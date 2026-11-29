@@ -1,4 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import './stats-m.css';
+import { DeltaArrow } from '../components/DeltaArrow';
+import { HabitWeeksChart, PlanActualChart } from '../components/StatsCharts';
+import { compareRanges, fmtCompact, habitRateByWeek, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
 import {
   GOLD_FIRST_HOUR,
   buildSeries,
@@ -11,14 +16,38 @@ import {
   type Range,
 } from '../lib/stats';
 import { useFirstViewToday } from '../lib/feedback';
-import { fmtDuration } from '../lib/time';
+import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 
 const BUCKETS = [6, 8, 10, 12, 14, 16, 18, 20];
 
+/** Một mục của dải "So với kỳ trước": mũi tên SVG, chênh lệch và tên chỉ số. */
+function CmpItem({ value, fmt, unit }: { value: number | null; fmt: (n: number) => string; unit: string }) {
+  if (value === null) return null;
+  if (value === 0) {
+    return (
+      <span className="m-cmp">
+        <b>Bằng kỳ trước</b> {unit}
+      </span>
+    );
+  }
+  const up = value > 0;
+  return (
+    <span className={`m-cmp ${up ? 'up' : 'dn'}`}>
+      <DeltaArrow up={up} size={12} />
+      <b>
+        <span className="m-sr">{up ? 'Tăng ' : 'Giảm '}</span>
+        {up ? '+' : '−'}
+        {fmt(Math.abs(value))}
+      </b>{' '}
+      {unit}
+    </span>
+  );
+}
+
 export function MobileStats() {
-  const { today } = useClock();
+  const { today, now } = useClock();
   // cột mọc lên 400ms, chỉ lần xem đầu tiên trong ngày
   const firstView = useFirstViewToday('stats', today);
   const [rise, setRise] = useState(firstView);
@@ -29,7 +58,9 @@ export function MobileStats() {
   }, [rise]);
   const data = useStore((s) => s.data);
 
-  const [range, setRange] = useState<Range>(7);
+  const [sp] = useSearchParams();
+  const [range, setRange] = useState<Range>(() => (sp.get('r') === '30' ? 30 : sp.get('r') === '90' ? 90 : 7));
+  const [selPlan, setSelPlan] = useState(6);
   const [selBar, setSelBar] = useState(6);
   const [selBucket, setSelBucket] = useState<number | null>(null);
 
@@ -42,6 +73,11 @@ export function MobileStats() {
   const series = useMemo(() => buildSeries(range, today, data.focus), [range, today, data.focus]);
   const dist = useMemo(() => byLabel(data.focus, today, range), [data.focus, today, range]);
   const gh = useMemo(() => goldenHours(data.focus, today, range), [data.focus, today, range]);
+  const cmp = useMemo(() => compareRanges(data, today, range), [data, today, range]);
+  const plan = useMemo(() => planVsActual(data.tasks, data.focus, today), [data.tasks, data.focus, today]);
+  const habitWeeks = useMemo(() => habitRateByWeek(data.habits, today), [data.habits, today]);
+  const moved = useMemo(() => mostMoved(data.tasks, today, range), [data.tasks, today, range]);
+  const missed = useMemo(() => missedTasks(data.tasks, today, now, range), [data.tasks, today, now, range]);
 
   const bucketStats = useMemo(() => {
     const raw = BUCKETS.map((h) => {
@@ -65,6 +101,8 @@ export function MobileStats() {
   const barSelected = series[Math.min(selBar, Math.max(0, series.length - 1))];
   const maxBar = Math.max(goalMin, 120, ...series.map((s) => s.minutes));
   const rangeName = range === 7 ? '7 ngày' : range === 30 ? '30 ngày' : '3 tháng';
+  const planTotal = plan.reduce((a, d) => a + d.planned, 0);
+  const actualTotal = plan.reduce((a, d) => a + d.actual, 0);
   const daysSpan = range === 90 ? 84 : range;
   const distTotal = Math.max(1, dist.reduce((a, d) => a + d.minutes, 0));
 
@@ -97,14 +135,6 @@ export function MobileStats() {
                 Tổng {fmtDuration(summary.totalMinutes)} · {daysSpan} ngày qua
               </div>
             </div>
-            {summary.deltaMinutes !== null && (
-              <span
-                className={`m-num ${summary.deltaMinutes >= 0 ? 'm-slot-mint' : 'm-slot-coral'}`}
-                style={{ padding: '5px 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, color: summary.deltaMinutes >= 0 ? '#BFFBE0' : '#FFCE8A', flexShrink: 0 }}
-              >
-                {summary.deltaMinutes >= 0 ? '+' : ''}{summary.deltaMinutes} phút
-              </span>
-            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
@@ -125,6 +155,20 @@ export function MobileStats() {
                 <div style={{ height: '100%', width: `${habPct}%`, background: '#7CE3B0', borderRadius: 999 }} />
               </div>
             </div>
+          </div>
+
+          {/* So với khoảng cùng độ dài liền trước */}
+          <div className="m-cmp-row" role="group" aria-label={`So với ${rangeName} liền trước`}>
+            <span className="m-cmp-h">So với {rangeName} trước</span>
+            {cmp.focusAvg === null && cmp.done === null && cmp.habit === null ? (
+              <span className="m-cmp-none">Chưa có dữ liệu của kỳ trước để so sánh.</span>
+            ) : (
+              <>
+                <CmpItem value={cmp.focusAvg === null ? null : Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="tập trung mỗi ngày" />
+                <CmpItem value={cmp.done} fmt={(n) => `${n} việc`} unit="xong" />
+                <CmpItem value={cmp.habit} fmt={(n) => `${n}%`} unit="tỉ lệ thói quen" />
+              </>
+            )}
           </div>
         </div>
 
@@ -275,6 +319,88 @@ export function MobileStats() {
               })}
             </div>
             <div style={{ fontSize: 12, color: 'rgba(226,234,248,0.82)' }}>Phù hợp nhất cho việc cần tập trung sâu</div>
+          </div>
+        </div>
+
+        {/* Kế hoạch so với thực tế (chế độ 7 ngày) */}
+        {range === 7 && (
+          <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Kế hoạch so với thực tế</div>
+            <div className="m-key">
+              <span><i className="m-k-plan" />Đã xếp lịch</span>
+              <span><i className="m-k-act" />Tập trung thực tế</span>
+            </div>
+            {planTotal === 0 && actualTotal === 0 ? (
+              <p className="m-note">Chưa có việc xếp lịch hay phiên tập trung nào trong 7 ngày qua.</p>
+            ) : (
+              <>
+                <PlanActualChart days={plan} rise={rise} compact selected={selPlan} onSelect={setSelPlan} />
+                {plan[selPlan] && (
+                  <p className="m-note m-num" aria-live="polite">
+                    {plan[selPlan].label}: xếp <strong>{fmtDuration(plan[selPlan].planned)}</strong> · tập trung <strong>{fmtDuration(plan[selPlan].actual)}</strong>
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Giữ thói quen theo tuần */}
+        <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Giữ thói quen theo tuần</div>
+            <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>8 tuần gần nhất</span>
+          </div>
+          {habitWeeks.every((w) => w.pct === null) ? (
+            <p className="m-note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
+          ) : (
+            <HabitWeeksChart weeks={habitWeeks} rise={rise} compact />
+          )}
+        </div>
+
+        {/* Việc hay bị dời, việc bị lỡ */}
+        <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+              <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Việc hay bị dời</div>
+              {moved.length > 0 && <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>{moved.length} việc</span>}
+            </div>
+            {moved.length > 0 ? (
+              <ul className="m-rowlist">
+                {moved.map((t) => (
+                  <li key={t.id}>
+                    <i aria-hidden="true" style={{ background: labelsById.get(t.labelId)?.color ?? '#888' }} />
+                    <span className="m-trunc">{t.title}</span>
+                    <b className="m-num">{t.moves} lần</b>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-note">{hasMoveData(data.tasks) ? 'Chưa có việc nào bị dời từ 2 lần trở lên.' : 'Chưa có dữ liệu. Nhịp đếm số lần dời việc từ hôm nay trở đi.'}</p>
+            )}
+          </div>
+          <div style={{ paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+              <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Việc bị lỡ</div>
+              {missed.length > 0 && <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>{missed.length} việc</span>}
+            </div>
+            {missed.length > 0 ? (
+              <ul className="m-rowlist">
+                {missed.slice(0, 5).map((t) => (
+                  <li key={t.id}>
+                    <i aria-hidden="true" style={{ background: labelsById.get(t.labelId)?.color ?? '#888' }} />
+                    <span className="m-trunc">{t.title}</span>
+                    <span className="m-num m-rl-d">
+                      {WEEKDAY_SHORT[weekday(t.date!)]} {fmtDayMonth(t.date!)}
+                      {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
+                    </span>
+                  </li>
+                ))}
+                {missed.length > 5 && <li className="m-rl-more">và {missed.length - 5} việc khác</li>}
+              </ul>
+            ) : (
+              <p className="m-note">Không có việc nào quá giờ mà chưa xong trong {rangeName} qua.</p>
+            )}
           </div>
         </div>
       </div>

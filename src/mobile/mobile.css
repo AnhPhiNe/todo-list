@@ -141,6 +141,92 @@
   font-weight: 600;
 }
 
+/* bụi thói quen lớn dần theo chuỗi ngày: lớp có sẵn, data-stage bật lớp tương ứng */
+.m-bush-x > g {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s;
+}
+.m-bush-x:not(.on) {
+  filter: saturate(0.5) brightness(0.9);
+}
+.m-bush-x[data-stage='1'] .m-bx-leaf,
+.m-bush-x[data-stage='2'] .m-bx-leaf,
+.m-bush-x[data-stage='3'] .m-bx-leaf,
+.m-bush-x[data-stage='2'] .m-bx-bud,
+.m-bush-x[data-stage='3'] .m-bx-bloom {
+  transform: none;
+  opacity: 1;
+}
+
+/* viên thuốc Tuần qua thay dòng "Còn N việc" khi thẻ hiện (thứ hai, thứ ba) */
+.m-week-pill {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(10, 26, 46, 0.52);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.m-week-pill svg {
+  color: #FFE29E;
+}
+.m-week-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.m-week-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+  font-weight: 600;
+}
+.m-week-list li:first-child {
+  border-top: 0;
+}
+.m-week-list b {
+  min-width: 56px;
+  font-size: 24px;
+  font-weight: 800;
+}
+.m-week-list small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.82);
+}
+.m-week-list small.up {
+  color: #9BF0C6;
+}
+.m-week-list small.dn {
+  color: #FFCE8A;
+}
+.m-week-actions {
+  display: flex;
+  gap: 8px;
+}
+.m-week-actions .m-btn {
+  flex: 1;
+}
+
 .m-today-habit-name {
   max-width: 88px;
   padding: 2px 5px;
@@ -1220,6 +1306,10 @@ button.m-card:active {
 
 /* giảm chuyển động: tắt vòng lặp trang trí, bỏ dịch chuyển không gian; phản hồi thao tác (hoa nở, toast, dòng mới, chấm Hôm nay...) còn lại dưới dạng crossfade opacity */
 @media (prefers-reduced-motion: reduce) {
+  .m-bush-x > g {
+    transform: none;
+    transition-duration: 0s !important;
+  }
   .m-root *,
   .m-root *::before,
   .m-root *::after {
