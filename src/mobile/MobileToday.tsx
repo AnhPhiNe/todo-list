@@ -320,12 +320,12 @@ export function MobileToday() {
                 <circle cx="12" cy="8" r="3" />
                 <path d="M12 5c0-2 1.2-3 2.6-3 0 1.8-.8 3-2.6 3zM9 8c-2 0-3 1.2-3 2.6 1.8 0 3-.8 3-2.6zM15 8c2 0 3 1.2 3 2.6-1.8 0-3-.8-3-2.6z" />
               </svg>
-              Tuần qua · <b className="m-num">{week.summary.bloomed}</b> hoa nở
+              Tuần qua · <b className="m-num">{week.summary.bloomed}</b> hoa
             </button>
           ) : (
             todayTasks.length > 0 && <p>Còn {todayTasks.length - doneCnt} việc hôm nay</p>
           )}
-          <ReplanButton date={today} />
+          <ReplanButton date={today} short />
         </div>
       </div>
 

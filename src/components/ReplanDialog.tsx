@@ -114,9 +114,11 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
     </div>, document.body);
 }
 
-export function ReplanButton({ date = today() }: { date?: string }) {
+/** `short`: nhãn gọn "Xếp lại" cho chỗ hẹp (hàng dưới lời chào trên mobile); tên đầy đủ vẫn có qua aria-label. */
+export function ReplanButton({ date = today(), short = false }: { date?: string; short?: boolean }) {
   const [open, setOpen] = useState(false);
-  return <><button type="button" className="day-replan-trigger" onClick={() => setOpen(true)}>
-    {date === today() ? 'Xếp lại hôm nay' : 'Xếp lại ngày này'}
+  const full = date === today() ? 'Xếp lại hôm nay' : 'Xếp lại ngày này';
+  return <><button type="button" className="day-replan-trigger" aria-label={short ? full : undefined} onClick={() => setOpen(true)}>
+    {short ? 'Xếp lại' : full}
   </button>{open && <ReplanDialog date={date} onClose={() => setOpen(false)} />}</>;
 }
