@@ -25,7 +25,7 @@ import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import './stats.css';
 
-/* Thang tím oải hương hoàng hôn dịu (Twilight Lavender) — êm mắt, tuyệt đối không trùng màu 4 nhãn cam/xanh lá/xanh dương/hồng */
+/* Thang xanh trời dịu (Clear Sky; tím Dusk Iris dành riêng cho AI) — êm mắt, tuyệt đối không trùng màu 4 nhãn cam/xanh lá/xanh dương/hồng */
 // biểu đồ tập trung dùng xanh trời trung tính; tím Dusk Iris dành riêng cho AI (DESIGN.md)
 const IRIS = '#9EC2FF';
 const RANGES: Array<[Range, string]> = [
@@ -173,7 +173,7 @@ export function StatsPage() {
     const goalLine = (
       <g>
         <line className="goal" x1={L} x2={PR} y1={yGoal} y2={yGoal} />
-        <rect x={PR + 8} y={yGoal - 11} width={72} height={22} rx={11} fill="rgba(184,168,255,.14)" stroke="rgba(184,168,255,.3)" />
+        <rect x={PR + 8} y={yGoal - 11} width={72} height={22} rx={11} fill="rgba(158,194,255,.14)" stroke="rgba(158,194,255,.3)" />
         <text x={PR + 44} y={yGoal + 3.5} textAnchor="middle" style={{ fill: '#E5DEFF', fontSize: 11, fontWeight: 700 }}>
           {goalText}
         </text>
@@ -227,7 +227,7 @@ export function StatsPage() {
               <g key={p.date}>
                 {p.isToday && !isHit ? (
                   <>
-                    <path d={roundedBar(x, yGoal, w, base - yGoal)} fill="rgba(184,168,255,.04)" stroke="rgba(196,184,255,.46)" strokeWidth="1.25" strokeDasharray="4 3" />
+                    <path d={roundedBar(x, yGoal, w, base - yGoal)} fill="rgba(158,194,255,.04)" stroke="rgba(190,214,255,.46)" strokeWidth="1.25" strokeDasharray="4 3" />
                     {h > 0 && <path className="bar" d={roundedBar(x, y, w, h)} fill="url(#gbToday)" />}
                   </>
                 ) : (
@@ -237,7 +237,7 @@ export function StatsPage() {
                         className="bar"
                         d={roundedBar(x, y, w, h)}
                         fill={isBest ? 'url(#gbPeak)' : isHit ? 'url(#gbHit)' : 'url(#gbSub)'}
-                        stroke={!isHit ? 'rgba(196,184,255,.24)' : undefined}
+                        stroke={!isHit ? 'rgba(190,214,255,.24)' : undefined}
                         strokeWidth={!isHit ? 1 : undefined}
                       />
                     )}
@@ -255,7 +255,7 @@ export function StatsPage() {
                     {lbl}
                   </text>
                 )}
-                {p.isToday && <rect x={cx - 33} y={H - 22} width={66} height={20} rx={10} fill="rgba(184,168,255,.18)" />}
+                {p.isToday && <rect x={cx - 33} y={H - 22} width={66} height={20} rx={10} fill="rgba(158,194,255,.18)" />}
                 <text x={cx} y={H - 8} textAnchor="middle" style={p.isToday ? { fill: '#EFEAFF', fontWeight: 700 } : undefined}>
                   {p.isToday ? 'Hôm nay' : p.label.split(' ')[0]}
                 </text>
@@ -392,7 +392,7 @@ export function StatsPage() {
                 Đạt mục tiêu
               </span>
               <span>
-                <i style={{ background: 'rgba(184,168,255,.24)', border: '1px solid rgba(196,184,255,.32)' }} />
+                <i style={{ background: 'rgba(158,194,255,.24)', border: '1px solid rgba(190,214,255,.32)' }} />
                 Chưa đạt
               </span>
             </div>
@@ -680,7 +680,7 @@ function HoverLine({ xv, yv, series, range, L, PR, T, H, B, showTip, hideTip }: 
     <g>
       {i !== null && (
         <>
-          <line x1={xv(i)} x2={xv(i)} y1={T} y2={H - B} stroke="rgba(184,168,255,.35)" />
+          <line x1={xv(i)} x2={xv(i)} y1={T} y2={H - B} stroke="rgba(158,194,255,.35)" />
           <circle cx={xv(i)} cy={yv(series[i].minutes)} r={5} fill={IRIS} stroke="#16233C" strokeWidth="2" />
         </>
       )}

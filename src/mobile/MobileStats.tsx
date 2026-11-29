@@ -188,7 +188,7 @@ export function MobileStats() {
                   : `Cao nhất: ${fmtDuration(Math.max(0, ...series.map((s) => s.minutes)))} · Mục tiêu ${fmtDuration(goalMin)}`}
               </div>
             </div>
-            <span className="m-num" style={{ fontSize: 11.5, padding: '4px 10px', borderRadius: 999, background: 'rgba(184,168,255,0.14)', border: '1px solid rgba(184,168,255,0.28)', color: '#E2DBFF', fontWeight: 600, flexShrink: 0 }}>
+            <span className="m-num" style={{ fontSize: 11.5, padding: '4px 10px', borderRadius: 999, background: 'rgba(158,194,255,0.14)', border: '1px solid rgba(158,194,255,0.28)', color: '#DCEBFF', fontWeight: 600, flexShrink: 0 }}>
               Mục tiêu {Math.round(goalMin / 60)}g
             </span>
           </div>
@@ -296,10 +296,10 @@ export function MobileStats() {
                 const peak = idx === bucketStats.bestIdx && gh.enough;
                 const hBar = slot.min === 0 ? 2 : Math.max(8, Math.round(Math.pow(slot.min / bucketStats.maxMin, 0.72) * 32));
                 const barBg = slot.min === 0
-                  ? 'rgba(184,168,255,0.22)'
+                  ? 'rgba(158,194,255,0.22)'
                   : peak
                     ? 'linear-gradient(180deg, #FFE49E, rgba(255,210,122,0.52))'
-                    : `rgba(184,168,255,${(0.32 + (slot.min / bucketStats.maxMin) * 0.32).toFixed(2)})`;
+                    : `rgba(158,194,255,${(0.32 + (slot.min / bucketStats.maxMin) * 0.32).toFixed(2)})`;
                 return (
                   <button
                     key={slot.h}
