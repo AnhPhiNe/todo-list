@@ -216,10 +216,16 @@
   color: #fff;
 }
 
+.pg-ai.m-ai .m-prop .m-row {
+  flex-wrap: wrap;
+}
+
+/* tag xuống dòng riêng, thẳng hàng với tên việc (bỏ qua ô chọn + chấm nhãn) */
 .pg-ai.m-ai .m-prop .tags {
-  flex-basis: 100%;
+  flex: 1 0 100%;
   justify-content: flex-start;
   margin-left: 0;
+  padding-left: 52px;
 }
 
 .pg-ai.m-ai .m-prop small {
