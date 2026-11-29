@@ -89,11 +89,11 @@
 
 /* dòng thời gian Hôm nay bên phải: phân tách rõ khối lịch thật vs không gian trống thoáng */
 .pg-inbox .td{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);padding-left:22px}
-.pg-inbox .td h3{font:700 15.5px var(--fd);display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
-.pg-inbox .td h3 span{margin-left:auto;font:600 12.5px var(--fb);color:#9BF0C6;font-variant-numeric:tabular-nums}
+.pg-inbox .td h2,.pg-inbox .td h3{font:700 15.5px var(--fd);display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
+.pg-inbox .td h2 span,.pg-inbox .td h3 span{margin-left:auto;font:600 12.5px var(--fb);color:#9BF0C6;font-variant-numeric:tabular-nums}
 .pg-inbox .tl{position:relative;flex:1;min-height:0;margin:0 0 6px 44px;border-radius:16px;border:1px solid rgba(255,255,255,.07);
   background:linear-gradient(180deg,rgba(162,196,230,.09) 0,rgba(244,217,182,.07) 28%,rgba(216,112,106,.09) 56%,rgba(20,34,68,.22) 100%)}
-.pg-inbox .tl .hr{position:absolute;left:-44px;transform:translateY(-50%);font-size:11px;font-weight:600;color:var(--tx3);font-variant-numeric:tabular-nums}
+.pg-inbox .tl .hr{position:absolute;left:-44px;transform:translateY(-50%);font-size:11px;font-weight:600;color:#F5F8FC;font-variant-numeric:tabular-nums}
 .pg-inbox .tl .ln{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.08)}
 .pg-inbox .tl .ln.sub{background:rgba(255,255,255,.035)}
 /* khối việc thật: nền kín che được đường Bây giờ + viền màu nhãn (không thanh sọc cạnh, không bullet thừa) */

@@ -12,7 +12,7 @@ import { FREE_BETA_CREDITS, remainingCredits, trialQuotaShort, useAuth } from '.
 import { useStore } from '../../store/store';
 import { EnableAssistant, SignInAssistant } from './AssistantIntro';
 import { ProposalCard } from './ProposalCard';
-import { ErrorNote } from './proposalParts';
+import { ErrorNote, elapsedLabel } from './proposalParts';
 import '../../pages/assistant.css';
 
 export interface ExampleCard {
@@ -377,7 +377,7 @@ export function Answer({
           ) : (
             <details className="trace">
               <summary>
-                Đã dùng {done} bước{m.meta ? ` · ${(m.meta.ms / 1000).toFixed(1).replace('.', ',')} giây` : ''}
+                Đã dùng {done} bước{m.meta ? elapsedLabel(m.meta.ms) : ''}
               </summary>
               <ol>
                 {m.steps.map((s, i) => (

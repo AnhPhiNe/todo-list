@@ -88,10 +88,24 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   );
 }
 
-/** Dòng giải thích vì sao đề xuất trái điều đã nhớ (cho bàn phím và cảm ứng, không chỉ tooltip). */
+/** Dòng giải thích vì sao đề xuất cần tự tích: sau hạn chót hoặc trái điều đã nhớ (cho bàn phím và cảm ứng, không chỉ tooltip). */
 export function RuleNote({ o }: { o: AgentOp }) {
   const broke = breaksRule(o);
-  return broke ? <small className="rule-note">Trái điều đã nhớ: {broke}</small> : null;
+  const due = afterDue(o);
+  if (!broke && !due) return null;
+  return (
+    <>
+      {due && <small className="rule-note">{AFTER_DUE_NOTE}</small>}
+      {broke && <small className="rule-note">Trái điều đã nhớ: {broke}</small>}
+    </>
+  );
+}
+
+export const AFTER_DUE_NOTE = 'Giờ này nằm sau hạn chót, tích nếu bạn vẫn muốn xếp vào đây.';
+
+/** "· 2,4 giây" hoặc rỗng khi dưới 1 giây (tránh hiện "0,0 giây"). */
+export function elapsedLabel(ms: number): string {
+  return ms < 1000 ? '' : ` · ${(ms / 1000).toFixed(1).replace('.', ',')} giây`;
 }
 
 /** Kết quả từng dòng sau khi áp. */

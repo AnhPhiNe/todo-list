@@ -66,10 +66,10 @@
 .pg-goals .dsum:hover{color:#fff}
 .pg-goals .sx{border-top:1px solid var(--line)}
 .pg-goals .sh{display:flex;align-items:baseline;gap:12px;padding:13px 0;cursor:pointer}
-.pg-goals .sn{font:600 15.5px var(--fb);color:var(--tx2)}
+.pg-goals .sn{font:600 15.5px var(--fb);color:#F5F8FC}
 .pg-goals .sh:hover .sn{color:#fff}
 .pg-goals .sx.cur .sn{font:700 16px var(--fd);color:#fff}
-.pg-goals .sx.dn .sn{color:var(--tx3)}
+.pg-goals .sx.dn .sn{color:#F0F4FA}
 .pg-goals .sm2{margin-left:auto;font-size:13px;color:var(--tx3);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pg-goals .tk{display:flex;flex-direction:column;gap:2px;padding-bottom:12px}
 .pg-goals .t{display:flex;align-items:center;gap:12px;padding:8px;border-radius:10px;font-size:14.5px;cursor:pointer;transition:background .15s}
@@ -140,7 +140,7 @@
 .pg-goals .sx:not(.cur){background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:0 16px;margin-bottom:8px;transition:background .18s,border-color .18s}
 .pg-goals .sx:not(.cur):hover{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.16)}
 .pg-goals .sx:not(.cur) .sh{padding:13px 0}
-.pg-goals .sx:not(.cur) .sn{color:rgba(255,255,255,.9)}
+.pg-goals .sx:not(.cur) .sn{color:#F5F8FC}
 .pg-goals .sm2{color:var(--tx2);font-size:12.5px}
 .pg-goals .addt{height:40px;margin-top:4px;border-top:1px solid rgba(255,255,255,.08);padding:4px 6px 0;border-radius:0}
 .pg-goals .tk-acts{padding-top:8px}

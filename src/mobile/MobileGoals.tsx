@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  activeGoalCount,
   addMonthsKeepDay,
   currentMilestone,
   goalTaskDone,
@@ -63,7 +64,7 @@ export function MobileGoals() {
     <>
       <header className="m-topbar">
         <h1 className="m-topbar-title">
-          Mục tiêu <span className="m-topbar-sub m-num">{data.goals.length}</span>
+          Mục tiêu <span className="m-topbar-sub m-num">{activeGoalCount(data.goals)}</span>
         </h1>
         <button type="button" className="m-btn m-btn--primary" onClick={() => setNewOpen(true)}>
           <MIcon name="plus" size={14} /> Mục tiêu

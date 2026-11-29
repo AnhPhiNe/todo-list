@@ -67,7 +67,7 @@
 .pg-ai .prop .tags{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none;flex-wrap:wrap;justify-content:flex-end}
 .pg-ai .prop .tags em{margin-left:0}
 .pg-ai .prop small{display:block;margin:4px 0 0 29px;font-size:12px}
-.pg-ai .prop small.rule-note{color:#FFD699}
+.pg-ai .prop small.rule-note{color:#FFB8A6}
 .pg-ai .prop small.ok{color:#9BF0C6}
 .pg-ai .prop small.bad{color:#FFC2C2}
 .pg-ai .acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px}
@@ -95,7 +95,7 @@
 @media (prefers-reduced-motion:reduce){.pg-ai .steps span.run,.pg-ai .dots{animation:none}}
 .pg-ai .pday{display:flex;align-items:center;gap:10px;margin:10px 0 6px;padding:0 2px;font:700 13px var(--fb);color:#fff;cursor:pointer}
 .pg-ai .pday small{font-weight:500;color:var(--tx3)}
-.pg-ai .prop em.late{background:rgba(255,138,138,.2);color:#FFC2C2}
+.pg-ai .prop em.late{background:rgba(255,122,92,.24);color:#FFB8A6;box-shadow:inset 0 0 0 1px rgba(255,122,92,.6)}
 .pg-ai .acts .b:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
 /* nhóm theo ngày: ô chọn thẳng hàng, việc trong ngày thụt vào với vạch dọc, giờ dạng chip dễ quét */
 .pg-ai .prop ul.grouped{margin:0 0 4px 9px;padding-left:14px;border-left:1.5px solid rgba(255,255,255,.14)}
