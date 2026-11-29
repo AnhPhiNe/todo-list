@@ -26,7 +26,8 @@ import { useStore } from '../store/store';
 import './stats.css';
 
 /* Thang tím oải hương hoàng hôn dịu (Twilight Lavender) — êm mắt, tuyệt đối không trùng màu 4 nhãn cam/xanh lá/xanh dương/hồng */
-const IRIS = '#B8A8FF';
+// biểu đồ tập trung dùng xanh trời trung tính; tím Dusk Iris dành riêng cho AI (DESIGN.md)
+const IRIS = '#9EC2FF';
 const RANGES: Array<[Range, string]> = [
   [7, '7 ngày'],
   [30, '30 ngày'],
@@ -180,15 +181,15 @@ export function StatsPage() {
     const defs = (
       <defs>
         <linearGradient id="gbHit" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#B8A8FF" stopOpacity=".86" />
-          <stop offset="1" stopColor="#6D5CE0" stopOpacity=".22" />
+          <stop offset="0" stopColor="#9EC2FF" stopOpacity=".86" />
+          <stop offset="1" stopColor="#4F95DC" stopOpacity=".22" />
         </linearGradient>
         <linearGradient id="gbPeak" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#CFC3FF" stopOpacity=".95" />
           <stop offset="1" stopColor="#7C6AE8" stopOpacity=".3" />
         </linearGradient>
         <linearGradient id="gbSub" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#B8A8FF" stopOpacity=".24" />
+          <stop offset="0" stopColor="#9EC2FF" stopOpacity=".24" />
           <stop offset="1" stopColor="#8E7CE6" stopOpacity=".06" />
         </linearGradient>
         <linearGradient id="gbToday" x1="0" y1="0" x2="0" y2="1">

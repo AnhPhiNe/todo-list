@@ -91,7 +91,7 @@ export function MobileToday() {
   // Giữ mặt trời / trăng ở khoảng trời giữa (y = 224..278) hoàn toàn tách khỏi tiêu đề lời chào
   const sunX = Math.round(42 + sky.arc * 306);
   // mặt trời đi dưới khối lời chào (đáy khối ≈ 210 đơn vị viewBox) để không đè chữ và nút Xếp lại
-  const sunY = Math.round(256 + (1 - Math.sin(sky.arc * Math.PI)) * 46);
+  const sunY = Math.round(296 + (1 - Math.sin(sky.arc * Math.PI)) * 40);
   const sunColor = sky.isMoon ? '#E8F0FF' : sky.warm > 0.35 ? '#FFAB6B' : '#FFE180';
   const hillTopMix = 0.14 * sky.day + 0.1 * sky.warm;
   const mistOpacity = 0.14 + 0.38 * sky.warm + 0.16 * sky.day;

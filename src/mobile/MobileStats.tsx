@@ -227,8 +227,8 @@ export function MobileStats() {
                 <svg viewBox="0 0 336 138" style={{ width: '100%', height: 138 }}>
                   <defs>
                     <linearGradient id="m-st-area" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#B8A8FF" stopOpacity="0.34" />
-                      <stop offset="100%" stopColor="#B8A8FF" stopOpacity="0" />
+                      <stop offset="0%" stopColor="#9EC2FF" stopOpacity="0.34" />
+                      <stop offset="100%" stopColor="#9EC2FF" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   <text x="2" y="24" fontSize="9.5" fill="rgba(220,230,246,0.65)">{Math.round(topY / 60)}g</text>
