@@ -150,7 +150,7 @@ export function MobileStats() {
                       : 'rgba(184, 168, 255, 0.14)';
                   return (
                     <button key={pt.date} type="button" onClick={() => setSelBar(idx)} style={{ minHeight: 44, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
-                      <span className="m-num" style={{ fontSize: 10.5, fontWeight: 700, color: on ? '#fff' : 'rgba(220,230,246,0.75)' }}>
+                      <span className="m-num" style={{ fontSize: 11.5, fontWeight: 700, color: on ? '#fff' : 'rgba(220,230,246,0.86)' }}>
                         {on && pt.minutes > 0 ? `${pt.minutes}p` : ''}
                       </span>
                       <div style={{ width: '100%', maxWidth: 30, height: hPx, borderRadius: '8px 8px 3px 3px', background: bg, border: on ? '1.5px solid #fff' : pt.isToday ? '1px dashed rgba(226,234,248,0.55)' : undefined }} />
@@ -187,7 +187,7 @@ export function MobileStats() {
                     <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={i === pts.length - 1 ? 4 : 2.2} fill="#EFEAFF" stroke="#1B2B48" strokeWidth="1.4" />
                   ))}
                 </svg>
-                <div className="m-num" style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: 28, fontSize: 10.5, fontWeight: 600, color: 'rgba(220,230,246,0.7)' }}>
+                <div className="m-num" style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: 28, fontSize: 11.5, fontWeight: 600, color: 'rgba(220,230,246,0.82)' }}>
                   {picks.map((p, idx) => <span key={idx}>{p.isToday ? 'Nay' : p.short}</span>)}
                 </div>
               </div>
@@ -260,7 +260,7 @@ export function MobileStats() {
                     }}
                   >
                     <span style={{ width: '100%', height: hBar, borderRadius: 3, background: barBg }} />
-                    <span className="m-num" style={{ fontSize: 10.5, fontWeight: 700, color: on ? '#FFE49E' : 'rgba(220,230,246,0.75)' }}>{slot.label}</span>
+                    <span className="m-num" style={{ fontSize: 11.5, fontWeight: 700, color: on ? '#FFE49E' : 'rgba(220,230,246,0.86)' }}>{slot.label}</span>
                   </button>
                 );
               })}
