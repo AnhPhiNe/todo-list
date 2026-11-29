@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None
     ip_hash_salt: SecretStr | None = None
-    free_ai_credits: int = 2
+    free_ai_credits: int = 10
     max_accounts_per_device: int = Field(default=2, ge=1, le=2)
     ip_daily_ai_limit: int = Field(default=40, ge=1, le=40)
     require_auth: bool = False
@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     max_model_output_tokens: int = Field(default=2500, ge=256, le=5000)
     input_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     output_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+    # Giá token đầu vào trúng bộ nhớ đệm; để trống thì tính như giá đầu vào đầy đủ.
+    cached_usd_per_million: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
+    # Trần ngày dùng để kiểm cấu hình lúc khởi động; đặt khớp beta_ai_switch.daily_cap_micros trong Supabase.
+    beta_daily_cap_micros: int = Field(default=2_000_000, gt=0)
 
     @property
     def beta(self) -> bool:
@@ -66,6 +70,18 @@ class Settings(BaseSettings):
             raise RuntimeError("Beta cần ALLOWED_ORIGINS là địa chỉ HTTPS của frontend.")
         if not self.agent_fake and (not self.openai_api_key or self.input_usd_per_million is None or self.output_usd_per_million is None):
             raise RuntimeError("Beta chạy model thật cần khóa OpenAI và giá token đã kiểm của model.")
+        if not self.agent_fake:
+            from .budget import MAX_STEP_SHARE_OF_DAILY_CAP, step_reserve_micros
+
+            if self.cached_usd_per_million is not None and self.input_usd_per_million is not None:
+                if self.cached_usd_per_million > self.input_usd_per_million:
+                    raise RuntimeError("CACHED_USD_PER_MILLION không được cao hơn INPUT_USD_PER_MILLION.")
+            step = step_reserve_micros(self)
+            if step > self.beta_daily_cap_micros * MAX_STEP_SHARE_OF_DAILY_CAP:
+                raise RuntimeError(
+                    f"Dự trù một bước model ({step} micro-USD) vượt 25% trần ngày ({self.beta_daily_cap_micros}). "
+                    "Giảm MAX_MODEL_INPUT_BYTES/MAX_MODEL_OUTPUT_TOKENS hoặc tăng trần ngày."
+                )
 
 
 @lru_cache

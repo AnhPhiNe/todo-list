@@ -10,11 +10,13 @@ import hashlib
 import json
 import logging
 import time
+import uuid
 from dataclasses import dataclass
 
 import httpx
 
 from .config import Settings
+from .telemetry import UsageBreakdown
 
 log = logging.getLogger("nhip.auth")
 
@@ -67,6 +69,13 @@ class AuthUnavailable(RuntimeError):
 
 def clear_token_cache() -> None:
     _token_cache.clear()
+
+
+def forget_user_tokens(user_id: str) -> None:
+    """Bỏ mọi token đã cache của một tài khoản, dùng sau khi xóa tài khoản."""
+    for key, (user, _) in list(_token_cache.items()):
+        if user.user_id == user_id:
+            _token_cache.pop(key, None)
 
 
 def effective_salt(settings: Settings) -> str:
@@ -261,11 +270,55 @@ async def reserve_turn(ticket: TurnTicket, device_hash: str, ip_hash: str, reser
     return ConsumeResult(False, reason if isinstance(reason, str) else "unavailable", quota)
 
 
-async def settle_turn(ticket: TurnTicket, usage_micros: int | None, refund: bool, settings: Settings) -> QuotaInfo | None:
-    return _read_quota(
-        await _budget_rpc(
-            "settle_beta_ai_turn",
-            {**_ticket_payload(ticket), "p_used_micros": usage_micros, "p_refund": refund},
-            settings,
-        )
-    )
+async def extend_turn(ticket: TurnTicket, extra_micros: int, settings: Settings) -> bool:
+    """Xin thêm dự trù cho một bước model. Không xác nhận được (từ chối, lỗi mạng) thì coi như bị từ chối."""
+    data = await _budget_rpc("extend_beta_ai_turn", {**_ticket_payload(ticket), "p_extra_micros": extra_micros}, settings)
+    if isinstance(data, dict) and data.get("ok") is True:
+        return True
+    reason = data.get("reason") if isinstance(data, dict) else "unavailable"
+    log.info("beta_extend_rejected reason=%s", reason if isinstance(reason, str) else "unavailable")
+    return False
+
+
+async def settle_turn(
+    ticket: TurnTicket,
+    usage_micros: int | None,
+    refund: bool,
+    settings: Settings,
+    *,
+    model_calls: int | None = None,
+    usage: UsageBreakdown | None = None,
+) -> QuotaInfo | None:
+    payload: dict[str, object] = {**_ticket_payload(ticket), "p_used_micros": usage_micros, "p_refund": refund}
+    if model_calls is not None:
+        payload["p_model_calls"] = model_calls
+    if usage is not None:
+        payload["p_input_tokens"] = usage.input_tokens
+        payload["p_cached_tokens"] = min(usage.cached_tokens, usage.input_tokens)
+        payload["p_output_tokens"] = usage.output_tokens
+    return _read_quota(await _budget_rpc("settle_beta_ai_turn", payload, settings))
+
+
+async def delete_account(user_id: str, settings: Settings) -> bool:
+    """Gỡ liên hệ trong góp ý, ẩn danh sổ lượt AI rồi xóa auth user bằng Admin API (kéo theo user_states, profiles)."""
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise AuthUnavailable()
+    try:
+        uid = str(uuid.UUID(user_id))
+    except ValueError:
+        return False
+    if await _budget_rpc("prepare_account_deletion", {"p_user_id": uid}, settings) is not True:
+        return False
+    url = f"{_base_url(settings)}/auth/v1/admin/users/{uid}"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.delete(url, headers=_service_headers(settings))
+    except httpx.HTTPError as exc:
+        log.warning("supabase_delete_user_err err=%s", type(exc).__name__)
+        return False
+    # 404: tài khoản đã bị xóa từ trước, coi như xong.
+    if not resp.is_success and resp.status_code != 404:
+        log.warning("supabase_delete_user_failed status=%s", resp.status_code)
+        return False
+    forget_user_tokens(uid)
+    return True
