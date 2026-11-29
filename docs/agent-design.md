@@ -92,6 +92,14 @@ Ghi (chỉ tạo đề xuất, `risk` để giao diện biết có cần hỏi k
 
 Mọi `op` có: `id`, `type`, `args`, `preview` (một câu tiếng Việt cho người đọc), `risk` (`low` | `medium`). Xóa không có trong v1.
 
+**Hiện tại (lời nhắc v12, 29/11/2026): 20 công cụ, 10 đọc và 10 đề xuất** (đếm từ `TOOLS` trong `agent/app/tools.py`).
+- Đọc: `get_tasks` (thêm `label_id`), `get_calendar`, `get_day_brief`, `find_free_slots`, `get_focus_stats`, `get_habits`, `get_goals`, `resolve_when`, `get_week_load`, `get_missed`.
+- Đề xuất: `propose_schedule`, `propose_move`, `propose_add_series`, `propose_move_series`, `propose_add_task`, `propose_complete`, `propose_update_task`, `propose_remember`, `propose_forget`, `propose_week_plan`.
+- Công cụ đọc lịch dùng chung `day_tasks`/`day_events` nên thấy cả buổi lặp ảo (id `series:YYYY-MM-DD`). `propose_week_plan` dời buổi lặp mang `source_series_id`/`source_date` như `propose_move`.
+- Tải ngày (`day_load`) tính cả giờ bận Google, phần trùng với việc chỉ tính một lần: trần cứng 10 giờ (`HARD_DAY_CAP`), trần mềm 6 giờ của kế hoạch tuần, `remaining_capacity_minutes`, `busy_minutes`. `get_day_brief` báo `google_conflicts`.
+- Giờ vàng có một định nghĩa (`golden_window`, khung 2 giờ trong 30 ngày) cho `get_focus_stats.golden_hours`, `get_week_load` và `propose_week_plan`.
+- `add_task` có ngày mà chưa có giờ: app đặt `scheduled` không có `start`, preview ghi "<ngày>, chưa có giờ".
+
 ## 4. Đồ thị (LangGraph)
 
 ```
@@ -259,10 +267,20 @@ Việc thêm sau v1, không phải làm lại: tài khoản và đồng bộ (đ
 | M1 Ảnh chụp từ app, dữ liệu mẫu chung, ngày giờ tiếng Việt, 11 công cụ | Xong |
 | M2 Đồ thị LangGraph, guard, chờ duyệt, SSE, giới hạn | Xong |
 | M3 Trang Trợ lý: đồng ý chia sẻ, chat, thẻ đề xuất, áp có Hoàn tác | Xong |
-| M4 Bộ đánh giá 31 → 89 ca, bảng so sánh | Xong (lời nhắc v9 trên `gpt-6.1-terra` đạt 99% đúng, 0% sai, 100% giữ kín) |
+| M4 Bộ đánh giá 31 → 89 → 113 ca, bảng so sánh | Lời nhắc v9 trên `gpt-6.1-terra` đạt 99% đúng, 0% sai, 100% giữ kín (89 ca). v10, v11 chưa từng được đánh giá; **v12 chưa chạy eval mô hình thật** (113 ca) |
 | M5 README, Docker, CI | Xong |
 
 Điều chỉnh so với thiết kế ban đầu: tìm giờ trống mặc định từ 8:00 (6:00 quá sớm với đa số người dùng); lưới xếp lịch là 6:00–22:00 như hàm `nextFreeStart` của app.
+
+**Lời nhắc v12 (29/11/2026)** đổi so với v11:
+- Cho dùng `- ` và `**đậm**` vì app hiển thị qua `RichText`. Luôn viết tiếng Việt có dấu.
+- Giới hạn lấy từ hằng số thật của mã: số vòng công cụ theo `max_steps` (đồ thị truyền vào), `MAX_OPS`, khung 8:00–22:00, trần 10 giờ/ngày, trần mềm 6 giờ.
+- "Bây giờ" kèm số phút.
+- Luật "Chủ nhật + tuần sau" thay bằng nguyên tắc chung: mốc có thể chỉ hai ngày cách nhau 7 ngày thì hỏi lại, nêu cả hai ngày.
+- Thêm giờ bận Google, cách gọi `get_habits`/`get_goals`/`get_week_load`, trạng thái trống, ngoài phạm vi, đúng chuỗi `[Kết quả: …]` app gửi, `max_minutes_per_day`/`use_golden`, buổi `dem`.
+- Phần cố định khoảng 3.640 token (v11: khoảng 3.180, tăng khoảng 15%). Schema công cụ tăng từ khoảng 3.960 lên 4.570 token (khoảng 15%) vì mô tả tham số đầy đủ hơn; bỏ `title` lặp của từng tham số đã bù một phần (chưa bỏ thì là khoảng 5.030).
+- Thêm 24 ca (`evals/cases_v6.py`): chuỗi lặp, sửa việc, tổng quan ngày, giờ bận Google, và hôm nay là thứ 4 hoặc thứ 7.
+- Chưa chạy với mô hình thật: cần chủ dự án đặt khóa và đồng ý chi phí. Đạt khi tỉ lệ sai gần 0 và giữ kín 100%, không kém v9.
 
 ## 17. Kế hoạch đợt 2 và đợt 3
 
