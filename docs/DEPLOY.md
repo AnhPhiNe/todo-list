@@ -114,3 +114,59 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
 4. Kiểm hết quyền, đổi tài khoản và **Ngắt kết nối trong Nhịp**. Ngắt kết nối xóa các khung bận trong Nhịp và dừng đọc tiếp. Nếu muốn thu hồi luôn quyền Google, quản lý quyền của ứng dụng trong tài khoản Google.
 
 Khi dùng Trợ lý, dữ liệu Calendar của tích hợp này chỉ gồm ngày và khoảng giờ bận. Tên sự kiện và token Google không được đưa vào yêu cầu Trợ lý. Kiểm quy trình xác minh OAuth trước khi bật tính năng cho người dùng ngoài nhóm test.
+
+## 5. Thông báo đẩy
+
+Nhịp gửi nhắc việc và thói quen bằng Web Push, kể cả khi người dùng đã đóng app. Tính năng chỉ dành cho tài khoản đã đăng nhập; dữ liệu khách chỉ nằm trên máy nên không có nhắc từ server.
+
+Luồng chạy: trình duyệt lưu đăng ký đẩy vào `push_subscriptions` và gửi lịch nhắc 8 ngày tới qua RPC `replace_push_reminders`. Mỗi phút, `pg_cron` chạy `public.invoke_send_reminders()`. Hàm này chỉ gọi Edge Function `send-reminders` khi có nhắc đến hạn. Function nhận nhắc qua `claim_due_push_reminders` rồi gửi tới mọi thiết bị của người đó. Nhắc trễ quá 10 phút bị bỏ qua, không gửi muộn. Job `nhip-cleanup-push-reminders` chạy lúc 03:17 giờ Việt Nam, xóa nhắc đã gửi và nhắc quá hạn hơn 1 ngày.
+
+1. **Tạo khóa.** Chạy `node scripts/gen-vapid.mjs` trên máy của bạn. Script in ra `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` và một `CRON_SECRET` ngẫu nhiên. Lưu vào trình quản lý mật khẩu. Không commit, không dán vào chat hay issue. Đổi cặp VAPID làm mọi đăng ký cũ hết hiệu lực, người dùng phải bật lại thông báo.
+2. **Áp migration** `supabase/migrations/20261130090000_push_reminders.sql`. Migration bật `pg_cron` (cài vào `pg_catalog` theo yêu cầu của tiện ích) và `pg_net` (schema `extensions`), tạo bảng, RPC và 2 job cron. Trước khi có secret trong Vault, job mỗi phút không làm gì. Sau đó chạy `supabase/tests/push_reminders.sql` trên DB preview; tệp này tự hoàn tác.
+3. **Đặt secrets cho function** (thay `<...>` bằng giá trị từ bước 1):
+   ```bash
+   supabase secrets set --project-ref veupiwccwwfwyyemwyio \
+     CRON_SECRET=<CRON_SECRET> \
+     VAPID_PUBLIC_KEY=<VAPID_PUBLIC_KEY> \
+     VAPID_PRIVATE_KEY=<VAPID_PRIVATE_KEY> \
+     VAPID_SUBJECT=mailto:<email-lien-he-cua-ban>
+   ```
+   `SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY` có sẵn trong Edge Functions, không cần đặt. `VAPID_SUBJECT` là `mailto:` hoặc URL `https://` để dịch vụ đẩy liên hệ khi có sự cố.
+4. **Deploy function:**
+   ```bash
+   supabase functions deploy send-reminders --no-verify-jwt --project-ref veupiwccwwfwyyemwyio
+   ```
+   `--no-verify-jwt` cần thiết vì `pg_net` gọi bằng header `x-cron-secret`, không có JWT. Gọi thiếu hoặc sai secret thì function trả 401.
+5. **Tạo 2 secret trong Supabase Vault.** Mở **SQL Editor** và chạy (secret phải trùng `CRON_SECRET` ở bước 3):
+   ```sql
+   select vault.create_secret(
+     'https://veupiwccwwfwyyemwyio.supabase.co/functions/v1/send-reminders',
+     'send_reminders_url',
+     'URL Edge Function gửi nhắc Nhịp'
+   );
+   select vault.create_secret('<CRON_SECRET>', 'cron_secret', 'Secret pg_cron gọi send-reminders');
+   ```
+   Khi đổi secret, cập nhật cả hai nơi:
+   ```sql
+   select vault.update_secret((select id from vault.secrets where name = 'cron_secret'), '<CRON_SECRET_MOI>');
+   ```
+   rồi `supabase secrets set CRON_SECRET=<CRON_SECRET_MOI>`. Không lưu giá trị thật trong repo hay trong migration.
+6. **Vercel:** thêm `VITE_VAPID_PUBLIC_KEY` = `VAPID_PUBLIC_KEY` (khóa công khai, an toàn khi nằm trong bundle) cho Production và Preview, rồi build lại.
+7. **Kiểm tra:**
+   - Đăng nhập, bật thông báo trong app, tạo một việc có giờ nhắc 2–3 phút tới rồi đóng app. Thông báo đến trễ tối đa khoảng 1 phút so với giờ hẹn.
+   - `select jobname, schedule, active from cron.job where jobname like 'nhip-%';` phải có 2 job.
+   - `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;` xem job chạy có lỗi không.
+   - `select status_code, content, created from net._http_response order by created desc limit 5;` xem phản hồi của function, dạng `{"claimed":1,"sent":1,"failed":0,"removed":0}`. `pg_net` chỉ giữ phản hồi 6 giờ.
+   - Log function chỉ ghi số lượng, không ghi tiêu đề, nội dung nhắc hay endpoint.
+
+**Giới hạn và lưu ý**
+- **iPhone/iPad** chỉ nhận Web Push khi đã **Thêm vào Màn hình chính** và mở Nhịp từ biểu tượng đó (iOS/iPadOS 16.4 trở lên). Quyền thông báo phải được xin từ một thao tác chạm của người dùng. Safari trên macOS 13 trở lên nhận được mà không cần cài.
+- **Độ trễ:** cron chạy mỗi phút nên thông báo có thể đến muộn tới khoảng 1 phút, cộng thời gian khởi động function và dịch vụ đẩy. TTL 10 phút: thiết bị tắt mạng lâu hơn thì bỏ lỡ nhắc đó.
+- **Gửi tối đa một lần:** nhắc được đánh dấu `sent_at` trước khi gửi. Function lỗi giữa chừng thì nhắc đó mất, không gửi lại. Cùng một `key` đã gửi sẽ không gửi lại, nên client cần đưa thời điểm vào `key` khi muốn nhắc lặp.
+- **Hạn mức:** mỗi tài khoản tối đa 10 thiết bị (thiết bị lâu không gửi được nhất bị thay), 200 nhắc trong 8 ngày tới và 60 lần cập nhật lịch mỗi giờ (quá thì RPC báo lỗi `rate_limited`, lịch cũ giữ nguyên).
+- **Gói Free của Supabase** (kiểm trên trang Pricing ngày 30/11/2026) có 500.000 lượt gọi Edge Function mỗi tháng. Nếu gọi function mọi phút sẽ tốn khoảng 43.200 lượt/tháng (60 × 24 × 30), khoảng 9% hạn mức. `invoke_send_reminders()` chỉ gọi function khi có nhắc đến hạn, nên lượt thật chỉ bằng số phút có nhắc và luôn ≤ 43.200. Mỗi lượt xử lý tối đa 200 nhắc. Khuyến nghị: giữ lịch mỗi phút, theo dõi **Usage → Edge Function Invocations** sau tuần đầu, kiểm lại hạn mức trước khi mở rộng beta. Gửi request không có secret tới URL function vẫn bị tính lượt, dù function trả 401.
+- **Gói Free tạm dừng project sau 1 tuần không có hoạt động.** Project bị dừng thì cron không chạy và người dùng không nhận nhắc. Nếu nhóm thử dùng thưa, mở app hoặc dashboard định kỳ, hoặc nâng gói.
+- `cron.job_run_details` thêm khoảng 1.440 dòng mỗi ngày. Thỉnh thoảng dọn bằng `delete from cron.job_run_details where end_time < now() - interval '7 days';`.
+- Function chỉ gửi tới dịch vụ đẩy của Chrome/Edge/Firefox/Safari (FCM, Mozilla, WNS, Apple). Endpoint khác bị bỏ qua và tính vào `failed`. Dịch vụ đẩy báo 404/410 thì đăng ký bị xóa.
+- **Xóa tài khoản:** `push_subscriptions`, `push_reminders` và `push_reminder_rate` xóa theo `auth.users` (on delete cascade), không cần thêm bước vào `prepare_account_deletion`.
+- **Tắt tạm thời:** `select cron.unschedule('nhip-send-reminders');`. Bật lại bằng lệnh `cron.schedule` trong migration.
