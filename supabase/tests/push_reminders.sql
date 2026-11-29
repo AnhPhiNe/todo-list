@@ -219,8 +219,9 @@ begin
   end;
 
   -- Mảng rỗng xóa lịch chưa gửi.
-  if public.replace_push_reminders('[]'::jsonb) <> 0
-     or exists (select 1 from public.push_reminders where user_id = a) then
+  -- gọi trước rồi mới kiểm: trong cùng một điều kiện, Postgres có thể chạy subquery exists trước hàm
+  v_n := public.replace_push_reminders('[]'::jsonb);
+  if v_n <> 0 or exists (select 1 from public.push_reminders where user_id = a) then
     raise exception 'empty list did not clear reminders';
   end if;
 end;
