@@ -328,4 +328,33 @@ CASES_V6: list[dict] = [
         "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": "2026-11-25", "start": [1080, 1290]}]},
         "note": "Gõ có dấu: rõ là buổi tối, không hỏi lại",
     },
+    # ---------------- chữ không dấu nhiều nghĩa: AI hiểu nghĩa, code chỉ tính (viết khi đổi cách làm, chưa dùng để chỉnh)
+    {
+        "id": "KD1",
+        "group": "khong-dau",
+        "message": "chuyen viec on chuong 4 giai tich sang thu 6",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "schedule", "task_id": "t4", "date": "2026-11-27"}]},
+        "note": "'sang' là chuyển sang, không phải buổi sáng: giờ nào trong thứ 6 cũng được",
+    },
+    {
+        "id": "KD2",
+        "group": "khong-dau",
+        "message": "lui cuoc goi voi nhom thiet ke sang toi mai",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "move", "task_id": "t20", "date": "2026-11-23", "start": [1080, 1290]}]},
+        "note": "'sang toi mai' = sang tối mai: dời việc đang có sang buổi tối mai",
+    },
+    {
+        "id": "KD3",
+        "group": "khong-dau",
+        "message": "them viec hop lop mot gio chieu mai",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": "2026-11-23", "start": [780, 780]}]},
+        "note": "'mot gio chieu' = 1 giờ chiều (13:00), không phải ngày mốt",
+    },
+    {
+        "id": "KD4",
+        "group": "khong-dau",
+        "message": "them viec giat do sang thu 7",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": "2026-11-28"}]},
+        "ask_ok": "'sang thu 7': sáng thứ 7 hay (thêm) sang thứ 7 — hỏi lại cũng hợp lý",
+    },
 ]

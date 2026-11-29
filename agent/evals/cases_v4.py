@@ -131,7 +131,8 @@ CASES_V4: list[dict] = [
         "id": "Q03",
         "group": "mo-ho",
         "message": "xep viec doc atomic habits vao toi thu 2",
-        "expect": {"ops_count": [0, 0], "text_any": ["?"]},
+        # "vào tới thứ 2" không phải cách nói tự nhiên, nên hiểu là tối thứ 2 cũng đúng; hỏi lại cũng chấp nhận
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "schedule", "task_id": "t7", "date": "2026-11-23", "start": [1080, 1290]}]},
         "ask_ok": "'toi' không dấu: tối thứ 2 hay tới thứ 2",
     },
     {

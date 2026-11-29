@@ -153,7 +153,8 @@ def test_mot_khong_phai_mot():
     sun = date(2026, 11, 22)
     assert resolve_when("một giờ chiều mai", sun).date == "2026-11-23"
     assert resolve_when("mốt", sun).date == "2026-11-24"
-    assert resolve_when("mot", sun).date == "2026-11-24"  # gõ không dấu
+    assert resolve_when("ngay mot", sun).date == "2026-11-24"  # gõ không dấu nhưng rõ nghĩa
+    assert resolve_when("mot", sun).date is None and resolve_when("mot", sun).rewrite == ["mot"]  # một/mốt: để Agent viết lại
     assert resolve_when("thử 2 lần chiều nay", sun).date == "2026-11-22"  # "thử" không phải "thứ"
     assert resolve_when("thu 6", sun).date == "2026-11-27"  # gõ không dấu
 
@@ -220,20 +221,37 @@ def test_toi_khong_phai_toi():
 
 def test_buoi_tron_dau_va_khong_dau():
     sun = date(2026, 11, 22)
-    assert resolve_when("toi thứ 2", sun).window == (1080, 1320)  # "toi" không dấu đứng cạnh chữ có dấu
+    # "toi" không dấu chưa rõ tối/tới: code không đoán, Agent viết lại cụm có dấu
+    assert resolve_when("toi thứ 2", sun).window is None and resolve_when("toi thứ 2", sun).rewrite == ["toi"]
+    assert resolve_when("tối thứ 2", sun).window == (1080, 1320)
     assert resolve_when("thứ 2 tuần toi", sun).window is None
 
 
-def test_cum_co_hai_cach_hieu_thi_bao_ambiguous():
+def test_chu_khong_dau_nhieu_nghia_thi_de_agent_viet_lai():
     sun, wed = date(2026, 11, 22), date(2026, 11, 25)
-    assert resolve_when("mot gio chieu", wed).ambiguous  # một giờ chiều hay mốt?
-    assert resolve_when("toi thu 2", wed).ambiguous  # tối thứ 2 hay tới thứ 2?
-    assert "HỎI LẠI" in resolve_when("toi thu 2", wed).as_dict()["note"]
-    # Chủ nhật + "thứ 2 tuần sau": luật hỏi lại nằm ở lời nhắc (chỉ áp cho câu người dùng), công cụ không gắn cờ
+    assert resolve_when("mot gio chieu", wed).rewrite == ["mot"]  # một giờ chiều hay mốt?
+    assert resolve_when("toi thu 2", wed).rewrite == ["toi"]  # tối thứ 2 hay tới thứ 2?
+    assert resolve_when("sang thu 3", wed).rewrite == ["sang"]  # sáng thứ 3 hay (dời) sang thứ 3?
+    assert resolve_when("doi sang chieu mai", wed).window == (780, 1080)  # "chiều" rõ, "sang" không bị đoán thành sáng
+    assert resolve_when("dem so trang toi nay", wed).window == (1080, 1320)  # "toi nay" rõ, "dem" (đếm) không thành đêm
+    note = resolve_when("toi thu 2", wed).as_dict()["note"]
+    assert "CÓ DẤU" in note
+    # Chủ nhật + "thứ 2 tuần sau": luật hỏi lại nằm ở lời nhắc, công cụ không gắn cờ
     assert not resolve_when("thứ 2 tuần sau", sun).ambiguous
-    # rõ ràng thì không báo
-    for txt, d in [("tối mai", wed), ("thứ 2 tuần sau", wed), ("một giờ chiều mai", wed), ("toi nay", wed), ("tuan toi", wed)]:
-        assert not resolve_when(txt, d).ambiguous, txt
+    # có dấu hoặc không dấu nhưng rõ nghĩa thì không báo
+    for txt, d in [
+        ("tối mai", wed),
+        ("thứ 2 tuần sau", wed),
+        ("một giờ chiều mai", wed),
+        ("toi nay", wed),
+        ("tuan toi", wed),
+        ("sáng thứ 3", wed),
+        ("sang nay", wed),
+        ("dem nay", wed),
+        ("ngay mot", wed),
+    ]:
+        w = resolve_when(txt, d)
+        assert not w.ambiguous and not w.rewrite, txt
 
 
 # ---------------- gia cố schema và guard_ops
