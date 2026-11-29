@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import './stats-m.css';
 import { DeltaArrow } from '../components/DeltaArrow';
-import { HabitWeeksChart, PlanActualChart } from '../components/StatsCharts';
+import { HabitWeeksChart, PlanActualChart, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
 import { compareRanges, fmtCompact, habitRateByWeek, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
 import {
   GOLD_FIRST_HOUR,
@@ -60,6 +60,7 @@ export function MobileStats() {
 
   const [sp] = useSearchParams();
   const [range, setRange] = useState<Range>(() => (sp.get('r') === '30' ? 30 : sp.get('r') === '90' ? 90 : 7));
+  const [tab, setTab] = useStatsTab();
   const [selPlan, setSelPlan] = useState(6);
   const [selBar, setSelBar] = useState(6);
   const [selBucket, setSelBucket] = useState<number | null>(null);
@@ -120,6 +121,10 @@ export function MobileStats() {
       </header>
 
       <div className="m-scroll-area m-no-sb">
+        <StatsTabs tab={tab} onTab={setTab} className="m-seg m-st-tabs" />
+        <StatsPanel tab={tab} className="m-st-panel st-fade">
+        {tab === 'tap-trung' && (
+          <>
         {/* Tóm tắt hợp nhất — bỏ 3 hộp lồng nhau, đồng bộ st-top / ledger của Desktop */}
         <div className="m-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -322,15 +327,29 @@ export function MobileStats() {
           </div>
         </div>
 
+          </>
+        )}
+
+        {tab === 'ke-hoach' && (
+          <>
         {/* Kế hoạch so với thực tế (chế độ 7 ngày) */}
-        {range === 7 && (
+        {(
           <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Kế hoạch so với thực tế</div>
+            {range === 7 && (
             <div className="m-key">
               <span><i className="m-k-plan" />Đã xếp lịch</span>
               <span><i className="m-k-act" />Tập trung thực tế</span>
             </div>
-            {planTotal === 0 && actualTotal === 0 ? (
+            )}
+            {range !== 7 ? (
+              <p className="m-note">
+                Kế hoạch so với thực tế chỉ xem theo 7 ngày.{' '}
+                <button type="button" className="m-st-link" onClick={() => setRange(7)}>
+                  Xem 7 ngày
+                </button>
+              </p>
+            ) : planTotal === 0 && actualTotal === 0 ? (
               <p className="m-note">Chưa có việc xếp lịch hay phiên tập trung nào trong 7 ngày qua.</p>
             ) : (
               <>
@@ -344,19 +363,6 @@ export function MobileStats() {
             )}
           </div>
         )}
-
-        {/* Giữ thói quen theo tuần */}
-        <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Giữ thói quen theo tuần</div>
-            <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>8 tuần gần nhất</span>
-          </div>
-          {habitWeeks.every((w) => w.pct === null) ? (
-            <p className="m-note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
-          ) : (
-            <HabitWeeksChart weeks={habitWeeks} rise={rise} compact />
-          )}
-        </div>
 
         {/* Việc hay bị dời, việc bị lỡ */}
         <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -403,6 +409,38 @@ export function MobileStats() {
             )}
           </div>
         </div>
+          </>
+        )}
+
+        {tab === 'thoi-quen' && (
+          <>
+        <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Duy trì thói quen</div>
+            <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>{rangeName}</span>
+          </div>
+          <div className="m-num m-display" style={{ fontSize: 28, fontWeight: 800, color: '#9BF0C6' }}>{habPct}%</div>
+          <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${habPct}%`, background: '#7CE3B0', borderRadius: 999 }} />
+          </div>
+        </div>
+
+        {/* Giữ thói quen theo tuần */}
+        <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Giữ thói quen theo tuần</div>
+            <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>8 tuần gần nhất</span>
+          </div>
+          {habitWeeks.every((w) => w.pct === null) ? (
+            <p className="m-note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
+          ) : (
+            <HabitWeeksChart weeks={habitWeeks} rise={rise} compact />
+          )}
+        </div>
+
+          </>
+        )}
+        </StatsPanel>
       </div>
     </>
   );

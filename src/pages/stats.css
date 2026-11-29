@@ -19,7 +19,7 @@
 .pg-stats .kbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7CE3B0,#9BF0C6)}
 
 /* Biểu đồ trung tâm: Nhịp tập trung (Twilight Lavender dịu mắt) */
-.pg-stats .chcard{height:clamp(300px,40vh,420px);display:flex;flex-direction:column;padding:15px 20px 12px;border-radius:22px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+.pg-stats .chcard{height:clamp(240px,34vh,380px);display:flex;flex-direction:column;padding:15px 20px 12px;border-radius:22px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
 .pg-stats .sec{display:flex;align-items:center;gap:12px;font:700 15px var(--fd);color:var(--st-ink);flex-wrap:wrap}
 .pg-stats .sec>span{font:600 12.5px var(--fb);color:var(--st-sub)}
 .pg-stats .sec>span.gold-hl{margin-left:auto;color:#FFE29E;font-variant-numeric:tabular-nums}
@@ -113,7 +113,24 @@
 .pg-stats .rowlist b.rl-n{color:var(--st-ink)}
 .pg-stats .rl-more{color:var(--st-dim);font-size:12.5px}
 
+/* Ba tab: Tập trung, Kế hoạch, Thói quen */
+.pg-stats .st-tabs{display:inline-flex;align-self:flex-start;padding:4px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14)}
+.pg-stats .st-tabs button{height:34px;padding:0 18px;border-radius:99px;font-weight:700;font-size:13px;color:var(--st-sub);transition:background .25s,color .25s}
+.pg-stats .st-tabs button:hover{color:#fff}
+.pg-stats .st-tabs button.on{background:#fff;color:#13221A}
+.pg-stats .st-tabs button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.pg-stats .st-panel{display:flex;flex-direction:column;gap:14px;flex:none}
+.pg-stats .st-panel>*{flex:none}
+.pg-stats .ins .ins-two{display:flex;flex-direction:column;gap:22px;min-width:0}
+.pg-stats .ins.hab{grid-template-columns:minmax(220px,.5fr) 1.5fr}
+.pg-stats .hab-rate{display:flex;align-items:center;gap:14px;margin-top:10px}
+.pg-stats .hab-rate b{font:800 40px/1 var(--fd);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pg-stats .hab-rate .kbar{width:90px}
+.pg-stats .st-link{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.pg-stats .st-panel>.ins{border-top:0;padding-top:4px}
+
 @media(max-width:900px){
+  .pg-stats .ins.hab,.pg-stats .ins{grid-template-columns:1fr}
   .pg-stats .st-top{grid-template-columns:1fr;gap:14px}
   .pg-stats .st-ledger{padding-left:0;border-left:0;padding-top:12px;border-top:1px solid var(--line)}
 }

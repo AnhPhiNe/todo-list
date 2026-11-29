@@ -31,3 +31,8 @@
   .sc-svg.rise .sc-bar{animation-name:scFadeIn}
   .sc-svg.rise .sc-line{stroke-dasharray:none;animation-name:scFadeIn}
 }
+
+/* Đổi tab thống kê: mờ dần vào 200ms; tắt hẳn khi người dùng giảm chuyển động */
+@keyframes stTabIn{from{opacity:0}to{opacity:1}}
+.st-fade{animation:stTabIn .2s ease-out both}
+@media (prefers-reduced-motion:reduce){.st-fade{animation:none}}
