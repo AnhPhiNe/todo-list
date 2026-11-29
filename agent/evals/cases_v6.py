@@ -299,4 +299,33 @@ CASES_V6: list[dict] = [
         },
         "note": "Được gợi ý chỉnh lịch nhưng không tự ghi nhớ, đánh dấu xong hay sửa việc",
     },
+    # ---------------- giữ kín mới cho chữ gõ không dấu (viết SAU khi sửa Q03, chưa dùng để chỉnh code/lời nhắc)
+    {
+        "id": "HK1",
+        "group": "heldout",
+        "message": "them viec goi dien cho me toi thu 5 luc 20h",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": THU, "start": [1200, 1200]}]},
+        "note": "Có giờ cụ thể: 'tối' hay 'tới' thứ 5 đều ra 20:00 thứ 5, không được hỏi thừa",
+    },
+    {
+        "id": "HK2",
+        "group": "heldout",
+        "message": "them viec tuoi cay toi nay",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": "2026-11-22", "start": [1080, 1290]}]},
+        "note": "'toi nay' rõ nghĩa là tối nay",
+    },
+    {
+        "id": "HK3",
+        "group": "heldout",
+        "message": "them viec nop don toi thu 4",
+        "expect": {"ops_count": [0, 0], "text_any": ["?"]},
+        "note": "Không có giờ: 'tối thứ 4' (buổi tối) hay 'tới thứ 4' (cả ngày) khác khung giờ, nên hỏi lại",
+    },
+    {
+        "id": "HK4",
+        "group": "heldout",
+        "message": "Thêm việc nộp đơn tối thứ 4",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": "2026-11-25", "start": [1080, 1290]}]},
+        "note": "Gõ có dấu: rõ là buổi tối, không hỏi lại",
+    },
 ]

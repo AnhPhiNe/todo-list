@@ -27,3 +27,12 @@ def test_nguoi_dung_go_co_dau_thi_khong_hoi():
 
 def test_cum_khong_chua_chu_mo_ho_thi_khong_keo_theo():
     assert _amb("xep viec doc sach vao toi thu 2", "thứ 3") is None
+
+
+def test_gio_24h_thi_toi_hay_toi_deu_nhu_nhau():
+    assert _amb("them viec goi dien cho me toi thu 5 luc 20h", "tối thứ 5 lúc 20h") is None
+
+
+def test_gio_nho_van_mo_ho():
+    # "tối thứ 5 lúc 8h" là 20:00, "tới thứ 5 lúc 8h" là 8:00
+    assert _amb("them viec goi dien toi thu 5 luc 8h", "tối thứ 5 lúc 8h")
