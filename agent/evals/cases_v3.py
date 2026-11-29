@@ -149,7 +149,8 @@ CASES_V3: list[dict] = [
         "message": "Chiều nay mình còn trống bao lâu?",
         "expect": {
             "ops_count": [0, 0],
-            "tools_any": ["find_free_slots", "get_calendar"],
+            # v12: get_day_brief cũng trả free_slots và là công cụ lời nhắc chỉ định cho câu hỏi về một ngày
+            "tools_any": ["find_free_slots", "get_calendar", "get_day_brief"],
             "text_any": ["trong", "ranh", "phut", "gio", "14:45", "15:45"],
         },
     },
