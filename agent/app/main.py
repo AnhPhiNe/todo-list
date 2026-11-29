@@ -2,6 +2,7 @@
 
 POST /agent/chat   câu hỏi + ảnh chụp dữ liệu → luồng SSE: token, step, proposal, final, error
 POST /agent/resume người dùng duyệt hay từ chối từng đề xuất
+POST /agent/account/delete xóa tài khoản đang đăng nhập (Supabase Admin API)
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
 from typing import Any
@@ -19,7 +20,7 @@ from typing import Any
 import anyio
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langgraph.types import Command
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -27,7 +28,16 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sse_starlette.sse import EventSourceResponse
 
-from .budget import TURN_TIMEOUT_S, reserve_micros, used_micros
+from .budget import (
+    TURN_TIMEOUT_S,
+    MeteredModel,
+    TurnMeter,
+    current_meter,
+    estimated_micros,
+    reserve_micros,
+    step_reserve_micros,
+    used_micros,
+)
 from .config import get_settings
 from .graph import build_graph, final_text, text_of
 from .llm import RuleModel, make_model
@@ -35,16 +45,19 @@ from .prompts import PROMPT_VERSION
 from .schemas import ChatRequest, ResumeRequest
 from .supabase_auth import (
     AuthUnavailable,
+    QuotaInfo,
     TurnTicket,
     VerifiedUser,
+    delete_account,
     effective_salt,
+    extend_turn,
     get_user_quota,
     hash_identifier,
     reserve_turn,
     settle_turn,
     verify_user_token,
 )
-from .telemetry import estimate_cost_usd, extract_usage, record_event
+from .telemetry import UsageBreakdown, estimate_cost_usd, extract_usage, record_event
 
 log = logging.getLogger("nhip.agent")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -143,12 +156,17 @@ def _purge_expired(graph: Any, now: float | None = None) -> None:
             _forget(graph, tid)
 
 
+def build_agent_graph(model: Any) -> Any:
+    """Đồ thị với mô hình đã bọc `MeteredModel`: mọi lần gọi model đều qua bộ đếm bước và gia hạn ngân sách của lượt."""
+    return build_graph(MeteredModel(model), max_steps=settings.max_steps)
+
+
 def get_graph() -> Any:
     """Đồ thị dùng chung (giữ trạng thái các lượt đang chờ duyệt). Kiểm thử gán sẵn app.state.graph với mô hình giả."""
     graph = getattr(app.state, "graph", None)
     if graph is None:
         model = RuleModel() if settings.agent_fake else make_model(settings, bounded=settings.auth_enabled)
-        graph = build_graph(model, max_steps=settings.max_steps)
+        graph = build_agent_graph(model)
         app.state.graph = graph
     return graph
 
@@ -214,6 +232,22 @@ def _short(result: str) -> dict[str, Any]:
     return {"ok": "error" not in r, "error": r.get("error")}
 
 
+def _turn_cost(meter: TurnMeter, msgs: list[Any], steps: int) -> tuple[int, int, UsageBreakdown]:
+    """Chi phí của lượt đã chạy xong: đo bằng token nếu mọi bước đều có số đo, nếu không thì ước theo số bước."""
+    calls = meter.model_calls or steps  # đồ thị không bọc MeteredModel vẫn tính theo số bước của đồ thị
+    usage_info = extract_usage(msgs)
+    measured_calls = sum(bool(getattr(m, "usage_metadata", None)) for m in msgs if isinstance(m, AIMessage))
+    measured = calls > 0 and measured_calls == calls and usage_info.total_tokens > 0
+    cost = used_micros(settings, usage_info, measured)
+    return (estimated_micros(settings, calls) if cost is None else cost), calls, usage_info
+
+
+async def _settle_unfinished(ticket: TurnTicket, meter: TurnMeter) -> QuotaInfo | None:
+    """Đối soát lượt dừng giữa chừng: ghi theo số bước đã gọi model, chỉ hoàn lượt khi chưa gọi model lần nào."""
+    calls = meter.model_calls
+    return await settle_turn(ticket, estimated_micros(settings, calls), calls == 0, settings, model_calls=calls)
+
+
 async def _run(
     graph: Any,
     payload: Any,
@@ -222,13 +256,20 @@ async def _run(
     quota_info: dict[str, Any] | None = None,
     ticket: TurnTicket | None = None,
     owner_id: str | None = None,
+    meter: TurnMeter | None = None,
 ) -> AsyncIterator[dict[str, str]]:
-    """Chạy đồ thị, trả từng sự kiện và đối soát lượt theo mã đã giữ chỗ."""
+    """Chạy đồ thị, trả từng sự kiện và đối soát lượt theo mã đã giữ chỗ.
+
+    Hủy, lỗi hay hết giờ thì ghi chi phí theo số bước đã gọi model (0 bước ghi 0) và chỉ hoàn lượt khi chưa gọi model.
+    """
+    meter = meter or TurnMeter()
+    # Node của LangGraph chạy trong task con, chép ngữ cảnh này nên MeteredModel thấy đúng bộ đếm của lượt.
+    current_meter.set(meter)
     config = {"configurable": {"thread_id": thread_id}}
     t0 = time.perf_counter()
     tools_used: list[str] = []
     plan_tokens = 0
-    completed = settled = yielded_output = False
+    completed = settled = False
     proposal: list[dict] | None = None
     try:
         if quota_info is not None:
@@ -240,7 +281,6 @@ async def _run(
                     if meta.get("langgraph_node") == "plan" and isinstance(msg, AIMessageChunk):
                         text = text_of(msg.content)
                         if text:
-                            yielded_output = True
                             yield _sse("token", {"text": text})
                     continue
                 for node, update in chunk.items():
@@ -263,12 +303,10 @@ async def _run(
             state = await graph.aget_state(config)
         msgs = state.values.get("messages", [])
         steps = state.values.get("steps") or 0
-        usage_info = extract_usage(msgs)
+        cost, calls, usage_info = _turn_cost(meter, msgs, steps)
         tokens = usage_info.total_tokens or plan_tokens
         if ticket:
-            measured_steps = sum(bool(getattr(m, "usage_metadata", None)) for m in msgs if isinstance(m, AIMessage))
-            cost = used_micros(settings, usage_info, measured_steps == steps and steps > 0 and tokens > 0)
-            await settle_turn(ticket, cost, False, settings)
+            await settle_turn(ticket, cost, False, settings, model_calls=calls, usage=usage_info)
             settled = True
         model_name = "fake" if settings.agent_fake else settings.openai_model
         ms = round((time.perf_counter() - t0) * 1000)
@@ -280,6 +318,8 @@ async def _run(
             "prompt_version": PROMPT_VERSION,
             "latency_ms": ms,
             "steps": steps,
+            "model_calls": calls,
+            "budget_stopped": meter.budget_stopped,
             "tools_called": tools_used,
             "ops_proposed": len(state.values.get("ops") or []),
             "guard_dropped": len(state.values.get("guard_notes") or []),
@@ -289,6 +329,7 @@ async def _run(
             "cached_tokens": usage_info.cached_tokens,
             "total_tokens": tokens,
             "estimated_usd": estimate_cost_usd(model_name, usage_info),
+            "settled_micros": cost if ticket else None,
         }
         log.info(json.dumps(turn_rec, ensure_ascii=False))
         record_event(settings.telemetry_path, turn_rec)
@@ -300,19 +341,22 @@ async def _run(
         completed = True
         if pending:
             yield _sse("proposal", {"thread_id": thread_id, "ops": proposal})
-        yield _sse("final", {"text": final_text(msgs), "thread_id": thread_id, "tokens": tokens, "ms": ms, "pending": pending})
+        final: dict[str, Any] = {"text": final_text(msgs), "thread_id": thread_id, "tokens": tokens, "ms": ms, "pending": pending}
+        if meter.budget_stopped:
+            final["budget_stopped"] = True
+        yield _sse("final", final)
     except asyncio.CancelledError:
-        log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens}))
+        log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens, "model_calls": meter.model_calls}))
         raise
     except Exception as e:  # noqa: BLE001 — máy chủ chỉ gửi thông báo gọn qua SSE
-        log.error("agent_error thread=%s error_type=%s", thread_id, type(e).__name__)
+        log.error("agent_error thread=%s error_type=%s model_calls=%s", thread_id, type(e).__name__, meter.model_calls)
         _forget(graph, thread_id)
         if plan_tokens:
             usage.add(plan_tokens)
         completed = True
         if ticket and not settled:
-            updated = await settle_turn(ticket, 0 if settings.agent_fake else None, not yielded_output, settings)
             settled = True
+            updated = await _settle_unfinished(ticket, meter)
             if updated:
                 yield _sse("quota", updated.to_dict())
         if isinstance(e, TimeoutError):
@@ -330,9 +374,10 @@ async def _run(
                 usage.add(plan_tokens)
             _forget(graph, thread_id)
         if ticket and not settled:
-            # Hoàn lượt nếu chưa trả nội dung. Chi phí chưa biết vẫn giữ dự trù.
+            # Hủy hoặc ngắt luồng giữa chừng: đối soát trong vùng chắn hủy để sổ không giữ trọn khoản dự trù.
             with anyio.CancelScope(shield=True):
-                await settle_turn(ticket, 0 if settings.agent_fake else None, not yielded_output, settings)
+                await _settle_unfinished(ticket, meter)
+        current_meter.set(None)
 
 
 TURN_REJECTIONS: dict[str, tuple[int, str]] = {
@@ -345,6 +390,8 @@ TURN_REJECTIONS: dict[str, tuple[int, str]] = {
     "daily_budget": (429, "Lượt dùng AI hôm nay đang chạm trần chi phí. Bạn thử lại sau nhé."),
     "beta_budget": (429, "Nhịp đã dùng hết ngân sách AI của đợt beta."),
     "ai_paused": (503, "Trợ lý đang tạm dừng. Bạn vẫn dùng được Hộp việc và Lịch."),
+    "trial_full": (429, "Hôm nay đã hết suất dùng thử Trợ lý, mai quay lại nhé."),
+    "device_required": (403, "Nhịp chưa nhận diện được thiết bị này nên chưa cấp lượt dùng thử. Bạn tải lại trang rồi thử lại nhé."),
 }
 
 
@@ -362,6 +409,7 @@ async def chat(request: Request, body: ChatRequest):
     quota_dict: dict[str, Any] | None = None
     ticket: TurnTicket | None = None
     owner_id: str | None = None
+    step_micros = 0
     if settings.auth_enabled:
         user = await _authenticated_user(request)
         if isinstance(user, JSONResponse):
@@ -370,6 +418,7 @@ async def chat(request: Request, body: ChatRequest):
             return JSONResponse({"error": "Thiếu mã nhận diện lượt AI.", "code": "request_id_required"}, status_code=422)
         try:
             reservation = reserve_micros(settings)
+            step_micros = step_reserve_micros(settings)
         except RuntimeError as exc:
             return JSONResponse({"error": str(exc), "code": "budget_config"}, status_code=503)
         owner_id = user.user_id
@@ -403,10 +452,20 @@ async def chat(request: Request, body: ChatRequest):
         "guard_notes": [],
         "decisions": None,
     }
+    meter = TurnMeter(_extender(ticket, step_micros) if ticket else None)
     return EventSourceResponse(
-        _run(graph, payload, uuid.uuid4().hex, quota_info=quota_dict, ticket=ticket, owner_id=owner_id),
+        _run(graph, payload, uuid.uuid4().hex, quota_info=quota_dict, ticket=ticket, owner_id=owner_id, meter=meter),
         send_timeout=15,
     )
+
+
+def _extender(ticket: TurnTicket, step_micros: int) -> Callable[[], Awaitable[bool]]:
+    """Gia hạn dự trù thêm một bước cho lượt; tra `extend_turn` lúc gọi để kiểm thử thay được."""
+
+    async def extend() -> bool:
+        return await extend_turn(ticket, step_micros, settings)
+
+    return extend
 
 
 @app.post("/agent/resume")
@@ -442,3 +501,31 @@ async def resume(request: Request, body: ResumeRequest):
         return {"ok": True, "accepted": accepted}
     finally:
         resuming_threads.discard(body.thread_id)
+
+
+@app.post("/agent/account/delete")
+@limiter.limit("3/minute")
+async def account_delete(request: Request):
+    """Xóa tài khoản đang đăng nhập. Bắt buộc Bearer JWT; user_id lấy từ Supabase Auth, không bao giờ từ client."""
+    if not settings.auth_enabled:
+        return JSONResponse({"error": "Máy chủ này chưa bật tài khoản.", "code": "auth_disabled"}, status_code=404)
+    user = await _authenticated_user(request)
+    if isinstance(user, JSONResponse):
+        return user
+    try:
+        deleted = await delete_account(user.user_id, settings)
+    except AuthUnavailable:
+        deleted = False
+    if not deleted:
+        return JSONResponse({"error": "Chưa xóa được tài khoản. Bạn thử lại sau ít phút nhé.", "code": "delete_failed"}, status_code=503)
+    graph = getattr(app.state, "graph", None)
+    for tid, owner in list(thread_owners.items()):
+        if owner != user.user_id:
+            continue
+        if graph is not None:
+            _forget(graph, tid)
+        else:
+            pending_threads.pop(tid, None)
+            thread_owners.pop(tid, None)
+    log.info(json.dumps({"ev": "account_deleted"}))
+    return Response(status_code=204)
