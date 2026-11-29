@@ -109,7 +109,7 @@ export function MobileGoals() {
                         }}
                       >
                         <span>{x.title}</span>
-                        <span className="m-num" style={{ opacity: 0.75 }}>· {xp}%</span>
+                        {!on && <span className="m-num" style={{ opacity: 0.8 }}>· {xp}%</span>}
                       </button>
                     );
                   })}
@@ -127,13 +127,13 @@ export function MobileGoals() {
                         <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="4" />
                         <circle cx="22" cy="22" r="18" fill="none" stroke={col} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${((cRing * pct) / 100).toFixed(1)} ${cRing.toFixed(1)}`} />
                       </svg>
-                      <span className="m-num" style={{ position: 'absolute', fontSize: 11, fontWeight: 800 }}>{pct}%</span>
+                      <span className="m-num" style={{ position: 'absolute', fontSize: 11.5, fontWeight: 800 }}>{pct}%</span>
                     </div>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 14px', paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 12 }}>
                     <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Đích</span><b style={{ fontSize: 13.5 }}>{g.doneWhen || 'Hoàn thành'}</b></div>
-                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Mỗi tuần</span><b style={{ fontSize: 13.5 }}>{g.hours ?? 4} giờ / tuần</b></div>
+                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Mỗi tuần</span><b style={{ fontSize: 13.5 }}>{g.hours ?? 4} giờ</b></div>
                     <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Hạn</span><b className="m-num" style={{ fontSize: 13 }}>{dueLabel}</b></div>
                     <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Nhịp độ</span><b style={{ fontSize: 13.5, color: pInfo.tone === 'ok' ? '#9BF0C6' : '#FFD27A' }}>{pInfo.text}</b></div>
                   </div>
@@ -193,7 +193,8 @@ export function MobileGoals() {
 
                           {visibleTasks.map((item) => {
                             const done = goalTaskDone(item, taskIndex);
-                            const when = goalTaskWhen(item, taskIndex, today);
+                            // việc tiếp theo đã có giờ ở thẻ phía trên
+                            const when = next?.task.id === item.id ? '' : goalTaskWhen(item, taskIndex, today);
                             return (
                               <button
                                 key={item.id}

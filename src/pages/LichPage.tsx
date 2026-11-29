@@ -39,6 +39,7 @@ import {
   WEEKDAY_SHORT,
   type IsoDate,
 } from '../lib/time';
+import { useHint } from '../lib/hint';
 import { useClock } from '../lib/useClock';
 import { makeId } from '../store/seed';
 import { useAssistant } from '../store/assistant';
@@ -87,6 +88,7 @@ export function LichPage() {
   const [sp, setSp] = useSearchParams();
 
   const { today: td, now } = useClock();
+  const trayHint = useHint('lich-tray');
   const busy = useGoogleBusy();
   const view: View = sp.get('v') === 'd' ? 'd' : sp.get('v') === 'm' ? 'm' : 'w';
   // đổi Ngày / 7 ngày / Tháng: View Transition (crossfade 260ms) nếu trình duyệt hỗ trợ, không thì crossfade CSS
@@ -518,9 +520,10 @@ export function LichPage() {
   const activeRepeat = data.taskSeries?.find((series) => series.id === repeatId);
 
   /* ---------- hiển thị ---------- */
-  const hourLabels = (hh: number, nowShown: boolean) => {
+  const hourLabels = (hh: number, nowShown: boolean, every = 1) => {
     const out: React.ReactNode[] = [];
     for (let h = 7; h < 24; h++) {
+      if (h % every !== 0) continue;
       if (nowShown && Math.abs(h * 60 - now) < 20) continue;
       out.push(
         <span key={h} className="hr" style={{ top: (h - 6) * hh }}>
@@ -620,7 +623,6 @@ export function LichPage() {
           {trayTasks.length > 0 && <span className="tcnt">{trayTasks.length}</span>}
         </button>
         <span className="vsep" aria-hidden="true" />
-        <span className="lead2">Nhãn</span>
         <div className="lchips" role="group" aria-label="Lọc theo nhãn">
           {labels.map((l) => {
             const off = hidden.has(l.id);
@@ -663,11 +665,9 @@ export function LichPage() {
           <section className="view w" aria-label="7 ngày">
             <aside className="tray scroll" aria-label="Việc chưa xếp lịch">
               <div className="sec">
-                <h2>
-                  Chưa xếp lịch <span>{trayTasks.length}</span>
-                </h2>
+                <h2>Chưa xếp lịch</h2>
                 <Tray {...trayProps} />
-                <div className="trh">Kéo một việc vào ô giờ</div>
+                {trayHint.open && <div className="trh">Kéo một việc vào ô giờ</div>}
               </div>
             </aside>
             <div className="wk">
@@ -682,8 +682,9 @@ export function LichPage() {
                       setView('d');
                     }}
                   >
-                    <span className="wn">{WEEKDAY_SHORT[weekday(d)]}</span>
-                    <span className="dn">{fromIso(d).getDate()}</span>
+                    <span className="dhw">
+                      <span className="wn">{WEEKDAY_SHORT[weekday(d)]}</span> <span className="dn">{fromIso(d).getDate()}</span>
+                    </span>
                   </div>
                 ))}
               </div>
@@ -691,7 +692,8 @@ export function LichPage() {
                 <div className="wg">
                   <div className="gut" style={{ height: GRID_HOURS * HH_WEEK }}>
                     <span className="skyb" style={{ background: sky }} />
-                    {hourLabels(HH_WEEK, weekDays.includes(td) && now >= GRID_START)}
+                    {/* lưới 7 ngày chỉ ghi các giờ chẵn; đường kẻ mỗi giờ vẫn đủ */}
+                    {hourLabels(HH_WEEK, weekDays.includes(td) && now >= GRID_START, 2)}
                     {weekDays.includes(td) && now >= GRID_START && (
                       <span className="nowt" style={{ top: ((now - GRID_START) / 60) * HH_WEEK }}>
                         {fmtClock(now)}
@@ -799,11 +801,9 @@ export function LichPage() {
                 )}
               </div>
               <div className="sec">
-                <h2>
-                  Chưa xếp lịch <span>{trayTasks.length}</span>
-                </h2>
+                <h2>Chưa xếp lịch</h2>
                 <Tray {...trayProps} />
-                <div className="trh">Bấm “+ Xếp” để đặt vào giờ trống gần nhất, hoặc kéo thả vào lịch</div>
+                {trayHint.open && <div className="trh">Bấm “+ Xếp” để đặt vào giờ trống gần nhất, hoặc kéo thả vào lịch</div>}
               </div>
             </aside>
           </section>

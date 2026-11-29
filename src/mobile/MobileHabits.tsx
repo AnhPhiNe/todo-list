@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useFreshKeys } from '../lib/feedback';
+import { useHint } from '../lib/hint';
 import { MATRIX_WEEKS, longestStreak, matrix12, mondayOf, rate30, streak, weekProgress, weekStates } from '../lib/habits';
 import { WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -19,6 +20,7 @@ export function MobileHabits() {
   const [newAt, setNewAt] = useState('08:00');
   const [newLabelId, setNewLabelId] = useState(data.labels[0]?.id ?? 'canhan');
   const [formErr, setFormErr] = useState<string | null>(null);
+  const hint = useHint('m-habits-matrix');
 
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
   const mon = mondayOf(today);
@@ -54,11 +56,17 @@ export function MobileHabits() {
       <div className="m-scroll-area m-no-sb">
         <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-            <span className="m-num" style={{ fontWeight: 700 }}>Tuần này · {wp.got}/{wp.total} lần</span>
-            <span className="m-num" style={{ color: 'rgba(255,255,255,0.7)' }}>{wp.pct}% · còn {wp.daysLeft} ngày</span>
+            <span className="m-num" style={{ fontWeight: 700 }}>Tuần này · {wp.got}/{wp.total}</span>
+            <span className="m-num" style={{ color: 'rgba(255,255,255,0.8)' }}>{wp.daysLeft ? `còn ${wp.daysLeft} ngày` : 'ngày cuối tuần'}</span>
           </div>
           <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
             <div style={{ height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #7CE3B0, #FFD27A)', width: `${Math.min(100, wp.pct)}%` }} />
+          </div>
+          {/* tên thứ chỉ ghi một lần ở đây; ô tuần của từng thói quen bên dưới thẳng cột với hàng này */}
+          <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, textAlign: 'center', fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.8)' }}>
+            {WEEKDAY_SHORT.map((w, idx) => (
+              <span key={w} style={{ color: idx === weekday(today) ? '#FFD27A' : undefined }}>{w}</span>
+            ))}
           </div>
         </div>
 
@@ -101,11 +109,14 @@ export function MobileHabits() {
                   <button
                     type="button"
                     onClick={() => setDetailId(h.id)}
+                    aria-label={`${h.name}, ${lb?.name ?? 'Cá nhân'}${h.at ? `, ${h.at}` : ''}, xem 12 tuần`}
                     style={{ flex: 1, minWidth: 0, minHeight: 44, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'left' }}
                   >
                     <div className="m-trunc" style={{ fontSize: 15.5, fontWeight: 700 }}>{h.name}</div>
-                    <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
-                      {lb?.name ?? 'Cá nhân'}{h.at ? ` · ${h.at}` : ''} · <span style={{ color: 'rgba(255,255,255,0.9)' }}>12 tuần ›</span>
+                    <div aria-hidden="true" title={lb?.name ?? 'Cá nhân'} style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)', marginTop: 2 }}>
+                      <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 999, background: col, marginRight: 6 }} />
+                      {h.at ? <span className="m-num">{h.at} </span> : null}
+                      <span style={{ color: 'rgba(255,255,255,0.9)' }}>›</span>
                     </div>
                   </button>
 
@@ -131,7 +142,7 @@ export function MobileHabits() {
                         style={{
                           height: 40,
                           borderRadius: 999,
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: 700,
                           display: 'flex',
                           alignItems: 'center',
@@ -143,7 +154,6 @@ export function MobileHabits() {
                           ...({ '--c': col } as CSSProperties),
                         }}
                       >
-                        <span>{WEEKDAY_SHORT[idx]}</span>
                       </button>
                     );
                   })}
@@ -164,25 +174,25 @@ export function MobileHabits() {
             <div className="m-sheet-body">
               <div className="m-sheet-head">
                 <div>
-                  <div className="m-sheet-kicker">{lb?.name ?? 'Cá nhân'}{detailHabit.at ? ` · ${detailHabit.at}` : ''} · {detailHabit.perWeek} ngày/tuần</div>
+                  <div className="m-sheet-kicker">{lb?.name ?? 'Cá nhân'}{detailHabit.at ? ` · ${detailHabit.at}` : ''} · {detailHabit.perWeek}/tuần</div>
                   <h3 style={{ fontSize: 19, marginTop: 4 }}>{detailHabit.name}</h3>
                 </div>
                 <button type="button" className="m-icon-btn" onClick={() => setDetailId(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center' }}>
-                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{streak(detailHabit, today)} ngày</b><span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Hiện tại</span></div>
-                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{longestStreak(detailHabit, today)} ngày</b><span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Dài nhất</span></div>
-                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{rate30(detailHabit, today)}%</b><span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>30 ngày qua</span></div>
+                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{streak(detailHabit, today)} ngày</b><span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>Hiện tại</span></div>
+                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{longestStreak(detailHabit, today)} ngày</b><span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>Dài nhất</span></div>
+                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{rate30(detailHabit, today)}%</b><span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>30 ngày qua</span></div>
               </div>
 
               <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ fontWeight: 700, color: 'rgba(255,255,255,0.8)' }}>12 tuần gần nhất ({MATRIX_WEEKS * 7} ngày)</span>
-                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Chạm ô để đánh dấu</span>
+                  <span style={{ fontWeight: 700, color: 'rgba(255,255,255,0.8)' }}>12 tuần gần nhất</span>
+                  {hint.open && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>Chạm ô để đánh dấu</span>}
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontSize: 9.5, fontWeight: 700, color: 'rgba(255,255,255,0.5)', padding: '2px 0' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.7)', padding: '2px 0' }}>
                     <span>T2</span><span>T5</span><span>CN</span>
                   </div>
                   <div style={{ flex: 1, display: 'grid', gridTemplateRows: 'repeat(7, 18px)', gridTemplateColumns: `repeat(${MATRIX_WEEKS}, 1fr)`, gap: 4 }}>

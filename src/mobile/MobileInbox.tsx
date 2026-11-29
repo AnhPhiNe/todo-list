@@ -4,7 +4,8 @@ import { askAgent } from '../lib/agentActions';
 import { autoPlan } from '../lib/autoplan';
 import { busyEventsOn, eventsOf, nextFreeStart } from '../lib/calendar';
 import { useGoogleBusy } from '../lib/googleCalendar';
-import { dueInfo } from '../lib/due';
+import { dueInfo, dueIsSoon } from '../lib/due';
+import { useHint } from '../lib/hint';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { ceilTo, diffDays, fmtClock, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -32,6 +33,7 @@ export function MobileInbox() {
   const [filter, setFilter] = useState<string>('all');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
+  const cardsHint = useHint('m-inbox-cards');
 
   const inboxAll = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
   const freshIds = useFreshKeys(inboxAll.map((t) => t.id));
@@ -126,16 +128,18 @@ export function MobileInbox() {
                 className={`m-btn m-num${filter === 'all' ? ' m-btn--primary' : ''}`}
                 onClick={() => setFilter('all')}
               >
-                Tất cả <b style={{ opacity: 0.7 }}>{inboxAll.length}</b>
+                Tất cả <b style={{ opacity: 0.8 }}>{inboxAll.length}</b>
               </button>
               {data.labels.map((l) => {
                 const cnt = inboxAll.filter((t) => t.labelId === l.id).length;
                 const on = filter === l.id;
+                // nhãn không có việc nào thì không hiện chip (trừ khi đang được chọn)
+                if (cnt === 0 && !on) return null;
                 return (
-                  <button key={l.id} type="button" className={`m-btn m-num${on ? ' m-btn--primary' : ''}`} onClick={() => setFilter(l.id)}>
+                  <button key={l.id} type="button" className={`m-btn m-num${on ? ' m-btn--primary' : ''}`} aria-pressed={on} onClick={() => setFilter(l.id)}>
                     <i style={{ width: 8, height: 8, borderRadius: 999, background: l.color }} />
                     {l.name}
-                    <b style={{ opacity: 0.7 }}>{cnt}</b>
+                    {cnt > 0 && <b style={{ opacity: 0.8 }}>{cnt}</b>}
                   </button>
                 );
               })}
@@ -187,6 +191,7 @@ export function MobileInbox() {
                         key={t.id}
                         type="button"
                         className={'m-list-row' + (freshIds.has(t.id) ? ' m-fresh' : '')}
+                        aria-label={[t.title, t.urgent ? 'gấp' : '', lb?.name ?? 'Cá nhân', fmtDuration(t.duration), dInfo?.text, age >= 7 ? `để ${age} ngày` : ''].filter(Boolean).join(', ')}
                         onClick={() => setActiveId(t.id)}
                       >
                         <span
@@ -203,13 +208,12 @@ export function MobileInbox() {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: age >= 7 ? 'rgba(255,255,255,0.75)' : '#fff' }}>
                             {t.title}
-                            {t.urgent && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, color: '#FF9C80' }}>Gấp</span>}
+                            {t.urgent && <span style={{ marginLeft: 6, fontSize: 11.5, fontWeight: 800, color: '#FF9C80' }}>Gấp</span>}
                           </div>
-                          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                            <span>{lb?.name ?? 'Cá nhân'}</span>
-                            <span>·</span>
+                          {/* nhãn là chấm màu bên trái; hạn chót chỉ hiện khi ≤ 3 ngày hoặc đã trễ (đủ chữ trong tên đọc của dòng) */}
+                          <div title={[lb?.name ?? 'Cá nhân', dInfo?.text].filter(Boolean).join(' · ')} style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                             <span>{fmtDuration(t.duration)}</span>
-                            {dInfo && (
+                            {dInfo && dueIsSoon(t.due, today) && (
                               <>
                                 <span>·</span>
                                 <span style={{ color: dInfo.level === 'due0' ? '#FF9C80' : '#FFD27A', fontWeight: 600 }}>{dInfo.text}</span>
@@ -276,7 +280,7 @@ export function MobileInbox() {
                               : 'Hôm nay lịch khá kín, có thể chọn Để sau hoặc Lên lịch ngày mai.'}
                           </span>
                         </div>
-                        <div style={{ textAlign: 'center', fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Chọn 1 hành động bên dưới để dọn gọn thẻ này</div>
+                        {cardsHint.open && <div style={{ textAlign: 'center', fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>Chọn 1 hành động bên dưới để dọn gọn thẻ này</div>}
                       </div>
                     </div>
                   );

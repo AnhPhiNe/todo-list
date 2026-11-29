@@ -156,15 +156,18 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
         <div className="et">
           <span className="et-tx">{e.title}</span>
         </div>
-        <div className="tm">
-          <b>{t1}</b>
-          {!ov && (
-            <span className="t2">
-              <i>–</i>
-              {t2}
-            </span>
-          )}
-        </div>
+        {/* khối từ 1 giờ trở xuống: giờ đã nằm trên trục giờ, tooltip và tên đọc vẫn có đủ */}
+        {e.duration > 60 && (
+          <div className="tm">
+            <b>{t1}</b>
+            {!ov && (
+              <span className="t2">
+                <i>–</i>
+                {t2}
+              </span>
+            )}
+          </div>
+        )}
       </>
     );
   }

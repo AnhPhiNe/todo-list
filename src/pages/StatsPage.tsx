@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
+import { HintToggle } from '../components/HintToggle';
 import { Icon } from '../components/Icon';
 import { DeltaArrow } from '../components/DeltaArrow';
 import { HabitWeeksChart, PlanActualChart, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
@@ -21,6 +22,7 @@ import {
 import { compareRanges, fmtCompact, habitRateByWeek, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
 import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useFirstViewToday } from '../lib/feedback';
+import { useHint } from '../lib/hint';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import './stats.css';
@@ -65,25 +67,22 @@ function roundedBar(x: number, y: number, w: number, h: number): string {
 }
 
 /** Một mục của dải "So với kỳ trước": mũi tên lên/xuống vẽ bằng SVG, chênh lệch và tên chỉ số. */
-function CmpItem({ value, fmt, unit }: { value: number | null; fmt: (n: number) => string; unit: string }) {
+/** unit là chữ ngắn hiện trên màn hình; ull là câu đầy đủ cho trình đọc màn hình (mũi tên đã nói tăng hay giảm). */
+function CmpItem({ value, fmt, unit, full }: { value: number | null; fmt: (n: number) => string; unit: string; full: string }) {
   if (value === null) return null;
   if (value === 0) {
     return (
-      <span className="cmp">
-        <b>Bằng kỳ trước</b> {unit}
+      <span className="cmp" role="img" aria-label={`Bằng kỳ trước, ${full}`}>
+        <b>= kỳ trước</b> {unit}
       </span>
     );
   }
   const up = value > 0;
   return (
-    <span className={'cmp ' + (up ? 'up' : 'dn')}>
+    <span className={'cmp ' + (up ? 'up' : 'dn')} role="img" aria-label={`${up ? 'Tăng' : 'Giảm'} ${fmt(Math.abs(value))} ${full}`}>
       <DeltaArrow up={up} />
-      <b>
-        <span className="sr">{up ? 'Tăng ' : 'Giảm '}</span>
-        {up ? '+' : '−'}
-        {fmt(Math.abs(value))}
-      </b>{' '}
-      {unit}
+      <b>{fmt(Math.abs(value))}</b>
+      {unit ? ` ${unit}` : ''}
     </span>
   );
 }
@@ -91,6 +90,8 @@ function CmpItem({ value, fmt, unit }: { value: number | null; fmt: (n: number) 
 export function StatsPage() {
   const data = useStore((s) => s.data);
   const { today, now } = useClock();
+  const keyHint = useHint('stats-key');
+  const goldHint = useHint('stats-gold');
   // cột mọc lên 400ms, chỉ lần xem đầu tiên trong ngày
   const firstView = useFirstViewToday('stats', today);
   const [rise, setRise] = useState(firstView);
@@ -362,7 +363,6 @@ export function StatsPage() {
                 <span className="kbar">
                   <i style={{ width: `${hRate}%` }} />
                 </span>
-                <span>{days} ngày</span>
               </div>
             </div>
           </div>
@@ -375,9 +375,9 @@ export function StatsPage() {
             <span className="st-cmp-none">Chưa có dữ liệu của kỳ trước để so sánh.</span>
           ) : (
             <>
-              <CmpItem value={cmp.focusAvg === null ? null : Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="tập trung mỗi ngày" />
-              <CmpItem value={cmp.done} fmt={(n) => `${n} việc`} unit="xong" />
-              <CmpItem value={cmp.habit} fmt={(n) => `${n}%`} unit="tỉ lệ thói quen" />
+              <CmpItem value={cmp.focusAvg === null ? null : Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="tập trung/ngày" full="tập trung mỗi ngày" />
+              <CmpItem value={cmp.done} fmt={(n) => `${n} việc`} unit="" full="việc xong" />
+              <CmpItem value={cmp.habit} fmt={(n) => `${n}%`} unit="thói quen" full="tỉ lệ thói quen" />
             </>
           )}
         </div>
@@ -387,14 +387,19 @@ export function StatsPage() {
           <div className="sec">
             Nhịp tập trung
             <div className="ckey" style={{ display: range === 7 && !table && !empty ? 'inline-flex' : 'none' }}>
-              <span>
-                <i style={{ background: 'linear-gradient(180deg,#B8D4FF,#4F95DC)' }} />
-                Đạt mục tiêu
-              </span>
-              <span>
-                <i style={{ background: 'rgba(158,194,255,.24)', border: '1px solid rgba(190,214,255,.32)' }} />
-                Chưa đạt
-              </span>
+              {keyHint.open && (
+                <>
+                  <span>
+                    <i style={{ background: 'linear-gradient(180deg,#B8D4FF,#4F95DC)' }} />
+                    Đạt mục tiêu
+                  </span>
+                  <span>
+                    <i style={{ background: 'rgba(158,194,255,.24)', border: '1px solid rgba(190,214,255,.32)' }} />
+                    Chưa đạt
+                  </span>
+                </>
+              )}
+              <HintToggle open={keyHint.open} onToggle={keyHint.toggle} label="Chú giải màu cột: đạt mục tiêu và chưa đạt" />
             </div>
             {!empty && (
               <button className="tbtn" type="button" onClick={() => setTable((v) => !v)}>
@@ -444,7 +449,7 @@ export function StatsPage() {
         <div className="low">
           <section className="lsec" aria-label="Giờ tập trung theo nhãn">
             <div className="sec">
-              Phân bổ theo nhãn<span>{shares.length ? `${shares.length} nhãn` : ''}</span>
+              Phân bổ theo nhãn
             </div>
             {shares.length === 0 ? (
               <p style={{ color: 'var(--tx2)', fontSize: 13.5, marginTop: 8 }}>Chưa có giờ tập trung trong khoảng này.</p>
@@ -522,10 +527,12 @@ export function StatsPage() {
                     </span>
                   ))}
                 </div>
-                <p className="coach-note">
-                  <Icon name="spark" />
-                  <span>Phù hợp nhất cho việc cần tập trung sâu</span>
-                </p>
+                {goldHint.open && (
+                  <p className="coach-note">
+                    <Icon name="spark" />
+                    <span>Phù hợp nhất cho việc cần tập trung sâu</span>
+                  </p>
+                )}
               </>
             ) : (
               <p style={{ color: 'var(--tx2)', fontSize: 13.5, marginTop: 8 }}>Cần thêm vài phiên tập trung để Nhịp tìm ra khung giờ bạn làm tốt nhất.</p>

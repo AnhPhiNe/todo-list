@@ -156,13 +156,18 @@ export function GoalsPage() {
     const c = labelOf(x.labelId).color;
     const pc = pace(x, tasksIdx, td);
     const p = progress(x, tasksIdx);
+    // mục tiêu đang xem: tên, % và hạn đã có ở khung chi tiết nên thanh chọn chỉ giữ vòng tiến độ
+    const cur = x.id === g?.id;
     return (
       <div
         key={x.id}
-        className={'go' + (x.id === g?.id ? ' sel' : '') + (x.done ? ' dn' : '')}
+        className={'go' + (cur ? ' sel' : '') + (x.done ? ' dn' : '')}
         style={{ ['--c' as string]: c }}
         role="button"
         tabIndex={0}
+        aria-label={`${x.title}, ${x.done ? 'đã xong' : Math.round(p * 100) + '%'}${x.due ? ', hạn ' + dm(x.due) : ''}`}
+        aria-current={cur ? 'true' : undefined}
+        title={x.title}
         onClick={() => {
           setSel(x.id);
           setMore(false);
@@ -176,9 +181,9 @@ export function GoalsPage() {
         }}
       >
         <Pie p={p} color={c} />
-        <span className="nm">{x.title}</span>
-        <span className="pp">{x.done ? '✓' : `${Math.round(p * 100)}%`}</span>
-        <span className={'dd' + (!x.done && pc.tone === 'lag' ? ' lag' : '')}>{dm(x.due)}</span>
+        {!cur && <span className="nm">{x.title}</span>}
+        {!cur && <span className="pp">{x.done ? '✓' : `${Math.round(p * 100)}%`}</span>}
+        {!cur && <span className={'dd' + (!x.done && pc.tone === 'lag' ? ' lag' : '')}>{dm(x.due)}</span>}
       </div>
     );
   };
@@ -220,9 +225,9 @@ export function GoalsPage() {
   return (
     <div className="pg-goals" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <PageHeader title="Mục tiêu" sub={`${activeGoalCount(goals)} đang theo đuổi`}>
-        <button className="b w" type="button" id="addG" onClick={() => openForm(null)}>
+        <button className="b w" type="button" id="addG" title="Thêm mục tiêu (phím N)" onClick={() => openForm(null)}>
           <Icon name="plus" />
-          Mục tiêu <kbd style={{ background: 'rgba(0,0,0,.12)', color: '#13221A' }}>N</kbd>
+          Mục tiêu
         </button>
       </PageHeader>
       <div className="body">
@@ -322,10 +327,11 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
     if (isActiveStage && !seenCur) {
       seenCur = true;
       sections.push(
-        <div className="eb" key={`eb${i}`}>
-          <span>Đang làm</span>
-          {dsBtn}
-        </div>,
+        dsBtn && (
+          <div className="eb" key={`eb${i}`}>
+            {dsBtn}
+          </div>
+        ),
       );
       dsBtn = null;
     }
@@ -395,7 +401,8 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                   </div>
                 );
               if (tDone && !showX) return null;
-              const when = goalTaskWhen(t, tasksIdx, td);
+              // việc tiếp theo đã có giờ ở thẻ phía trên, không lặp lại ở danh sách
+              const when = nx?.task.id === t.id ? '' : goalTaskWhen(t, tasksIdx, td);
               return (
                 <div
                   className={'t' + (tDone ? ' x' : '')}
@@ -449,7 +456,10 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
     <>
       <div className="hd" style={{ ['--c' as string]: c }}>
         <div style={{ minWidth: 0 }}>
-          <h2>{g.title}</h2>
+          <h2 title={`Nhãn: ${lab.name}`}>
+            <i className="dot" style={{ background: c }} aria-hidden="true" />
+            {g.title}
+          </h2>
           {g.why && <div className="why">{g.why}</div>}
         </div>
         <button className="b sm" type="button" onClick={onEdit}>
@@ -463,7 +473,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
               <div style={{ minWidth: 0 }}>
                 <small>
                   <i className="dot" style={{ background: c }} aria-hidden="true" />
-                  Việc tiếp theo · {g.milestones[nx.milestone].title}
+                  Việc tiếp theo{nx.milestone !== ci ? ` · ${g.milestones[nx.milestone].title}` : ''}
                 </small>
                 <div className="next-row">
                   <strong>{nx.task.title}</strong>
@@ -540,7 +550,6 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
         </div>
         <aside className="cprops">
           <div className="p">
-            <small>Tiến độ</small>
             <div className="prog-top">
               <b>{Math.round(p * 100)}%</b>
               {!g.done && <span className={'pace-pill ' + pc.tone}>{pc.text}</span>}
@@ -549,28 +558,15 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
               <i style={{ width: `${Math.round(p * 100)}%`, background: `linear-gradient(90deg, ${c}, #7CE3B0)` }} />
             </div>
           </div>
-          <div className="p">
-            <small>Đích</small>
-            <b>{g.doneWhen}</b>
+          <div className="p pl">
+            <small>Đích</small> <b>{g.doneWhen}</b>
           </div>
-          <div className="p pgrid">
-            <div>
-              <small>Hạn</small>
-              <b>{dm(g.due)}</b>
-              {g.due && diffDays(g.due, td) > 0 && <span className="psub">còn {diffDays(g.due, td)} ngày</span>}
-            </div>
-            <div>
-              <small>Mỗi tuần</small>
-              <b>{g.hours} giờ</b>
-              <span className="psub">giữ nhịp</span>
-            </div>
+          <div className="p pl">
+            <small>Hạn</small> <b>{dm(g.due)}</b>
+            {g.due && diffDays(g.due, td) > 0 ? ` · còn ${diffDays(g.due, td)} ngày` : ''}
           </div>
-          <div className="p p-row">
-            <small>Nhãn</small>
-            <span className="p-lab">
-              <i className="dot" style={{ background: c }} />
-              {lab.name}
-            </span>
+          <div className="p pl">
+            <small>Mỗi tuần</small> <b>{g.hours} giờ</b>
           </div>
           <button className="done-btn" type="button" onClick={() => toggleGoalDone(g.id)}>
             {g.done ? 'Mở lại mục tiêu' : '✓ Đánh dấu hoàn thành'}

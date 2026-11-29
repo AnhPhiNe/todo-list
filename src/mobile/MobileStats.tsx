@@ -16,6 +16,7 @@ import {
   type Range,
 } from '../lib/stats';
 import { useFirstViewToday } from '../lib/feedback';
+import { useHint } from '../lib/hint';
 import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
@@ -23,31 +24,28 @@ import { useStore } from '../store/store';
 const BUCKETS = [6, 8, 10, 12, 14, 16, 18, 20];
 
 /** Một mục của dải "So với kỳ trước": mũi tên SVG, chênh lệch và tên chỉ số. */
-function CmpItem({ value, fmt, unit }: { value: number | null; fmt: (n: number) => string; unit: string }) {
+function CmpItem({ value, fmt, unit, full }: { value: number | null; fmt: (n: number) => string; unit: string; full: string }) {
   if (value === null) return null;
   if (value === 0) {
     return (
-      <span className="m-cmp">
-        <b>Bằng kỳ trước</b> {unit}
+      <span className="m-cmp" role="img" aria-label={`Bằng kỳ trước, ${full}`}>
+        <b>= kỳ trước</b> {unit}
       </span>
     );
   }
   const up = value > 0;
   return (
-    <span className={`m-cmp ${up ? 'up' : 'dn'}`}>
+    <span className={`m-cmp ${up ? 'up' : 'dn'}`} role="img" aria-label={`${up ? 'Tăng' : 'Giảm'} ${fmt(Math.abs(value))} ${full}`}>
       <DeltaArrow up={up} size={12} />
-      <b>
-        <span className="m-sr">{up ? 'Tăng ' : 'Giảm '}</span>
-        {up ? '+' : '−'}
-        {fmt(Math.abs(value))}
-      </b>{' '}
-      {unit}
+      <b>{fmt(Math.abs(value))}</b>
+      {unit ? ` ${unit}` : ''}
     </span>
   );
 }
 
 export function MobileStats() {
   const { today, now } = useClock();
+  const goldHint = useHint('m-stats-gold');
   // cột mọc lên 400ms, chỉ lần xem đầu tiên trong ngày
   const firstView = useFirstViewToday('stats', today);
   const [rise, setRise] = useState(firstView);
@@ -137,7 +135,7 @@ export function MobileStats() {
                 <span style={{ fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--fb)', letterSpacing: 0, color: 'rgba(226,234,248,0.82)' }}>/ ngày</span>
               </div>
               <div className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)', marginTop: 2 }}>
-                Tổng {fmtDuration(summary.totalMinutes)} · {daysSpan} ngày qua
+                Tổng {fmtDuration(summary.totalMinutes)}
               </div>
             </div>
           </div>
@@ -169,9 +167,9 @@ export function MobileStats() {
               <span className="m-cmp-none">Chưa có dữ liệu của kỳ trước để so sánh.</span>
             ) : (
               <>
-                <CmpItem value={cmp.focusAvg === null ? null : Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="tập trung mỗi ngày" />
-                <CmpItem value={cmp.done} fmt={(n) => `${n} việc`} unit="xong" />
-                <CmpItem value={cmp.habit} fmt={(n) => `${n}%`} unit="tỉ lệ thói quen" />
+                <CmpItem value={cmp.focusAvg === null ? null : Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="tập trung/ngày" full="tập trung mỗi ngày" />
+                <CmpItem value={cmp.done} fmt={(n) => `${n} việc`} unit="" full="việc xong" />
+                <CmpItem value={cmp.habit} fmt={(n) => `${n}%`} unit="thói quen" full="tỉ lệ thói quen" />
               </>
             )}
           </div>
@@ -185,7 +183,7 @@ export function MobileStats() {
               <div className="m-num" style={{ fontSize: 12, color: '#BFD9FF', fontWeight: 600, marginTop: 2 }}>
                 {range === 7 && barSelected
                   ? `${barSelected.label}: ${fmtDuration(barSelected.minutes)} · ${barSelected.minutes >= goalMin ? 'Đạt mục tiêu' : 'Chưa đạt'}`
-                  : `Cao nhất: ${fmtDuration(Math.max(0, ...series.map((s) => s.minutes)))} · Mục tiêu ${fmtDuration(goalMin)}`}
+                  : `Cao nhất: ${fmtDuration(Math.max(0, ...series.map((s) => s.minutes)))}`}
               </div>
             </div>
             <span className="m-num" style={{ fontSize: 11.5, padding: '4px 10px', borderRadius: 999, background: 'rgba(158,194,255,0.14)', border: '1px solid rgba(158,194,255,0.28)', color: '#DCEBFF', fontWeight: 600, flexShrink: 0 }}>
@@ -236,8 +234,8 @@ export function MobileStats() {
                       <stop offset="100%" stopColor="#9EC2FF" stopOpacity="0" />
                     </linearGradient>
                   </defs>
-                  <text x="2" y="24" fontSize="9.5" fill="rgba(220,230,246,0.65)">{Math.round(topY / 60)}g</text>
-                  <text x="2" y={goalY} fontSize="9.5" fill="rgba(255,210,122,0.8)">{Math.round(goalMin / 60)}g</text>
+                  <text x="2" y="24" fontSize="11.5" fill="rgba(220,230,246,0.8)">{Math.round(topY / 60)}g</text>
+                  <text x="2" y={goalY} fontSize="11.5" fill="rgba(255,210,122,0.9)">{Math.round(goalMin / 60)}g</text>
                   <line x1="28" x2="328" y1={goalY} y2={goalY} stroke="rgba(255,210,122,0.45)" strokeDasharray="4 4" />
                   {areaD && <path d={areaD} fill="url(#m-st-area)" />}
                   {pathD && <path d={pathD} fill="none" stroke="#B5D2FF" strokeWidth="2.5" strokeLinecap="round" />}
@@ -257,7 +255,6 @@ export function MobileStats() {
         <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
             <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Phân bổ theo nhãn</div>
-            {dist.length > 0 && <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>{dist.length} nhãn</span>}
           </div>
           {dist.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
@@ -323,7 +320,7 @@ export function MobileStats() {
                 );
               })}
             </div>
-            <div style={{ fontSize: 12, color: 'rgba(226,234,248,0.82)' }}>Phù hợp nhất cho việc cần tập trung sâu</div>
+            {goldHint.open && <div style={{ fontSize: 12, color: 'rgba(226,234,248,0.82)' }}>Phù hợp nhất cho việc cần tập trung sâu</div>}
           </div>
         </div>
 
@@ -369,7 +366,6 @@ export function MobileStats() {
           <div>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
               <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Việc hay bị dời</div>
-              {moved.length > 0 && <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>{moved.length} việc</span>}
             </div>
             {moved.length > 0 ? (
               <ul className="m-rowlist">
@@ -388,7 +384,6 @@ export function MobileStats() {
           <div style={{ paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
               <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Việc bị lỡ</div>
-              {missed.length > 0 && <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>{missed.length} việc</span>}
             </div>
             {missed.length > 0 ? (
               <ul className="m-rowlist">
