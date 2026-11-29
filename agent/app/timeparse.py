@@ -142,6 +142,7 @@ def resolve_when(text: str, today: date) -> When:
             if tok == word or (tok == p and not (p == "toi" and toi_next)):
                 period = period or p
     m = re.search(r" (\d{1,2})\s*(?:h|g|gio|:)\s*(\d{1,2}|ruoi)?(?![\d/])", t)
+    raw_hour = int(m.group(1)) if m else None
     if m:
         h = int(m.group(1))
         mins = 30 if m.group(2) == "ruoi" else int(m.group(2) or 0)
@@ -163,7 +164,10 @@ def resolve_when(text: str, today: date) -> When:
         prev = fold(toks[i - 1]) if i > 0 else ""
         prev2 = fold(toks[i - 2]) if i > 1 else ""
         toi_clear = prev in ("tuan", "thang", "nam", "buoi") or (prev == "ngay" and (prev2.isdigit() or prev2 in _QTY_WORDS))
-        if tok == "toi" and not toi_clear and nxt not in ("nay", "mai"):
+        # Giờ viết kiểu 24 giờ (13h trở lên): "tối" hay "tới" đều ra cùng ngày cùng giờ, không còn mơ hồ.
+        # Giờ nhỏ hơn thì vẫn mơ hồ: "tối thứ 5 lúc 8h" là 20:00, "tới thứ 5 lúc 8h" là 8:00.
+        same_either_way = raw_hour is not None and raw_hour >= 13
+        if tok == "toi" and not toi_clear and nxt not in ("nay", "mai") and not same_either_way:
             w.ambiguous.append("'toi' là 'tối' (buổi tối) hay 'tới' (sắp tới)?")
     # Chủ nhật + "thứ X tuần sau" KHÔNG gắn cờ ở đây: Agent cũng tự gọi resolve_when("thứ 2 tuần tới") để tính
     # khoảng ngày, nên luật hỏi lại cho trường hợp này nằm trong lời nhắc và chỉ áp cho câu của người dùng.
