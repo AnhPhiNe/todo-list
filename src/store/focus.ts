@@ -3,6 +3,7 @@ import { fmtDuration, nowMinutes, today } from '../lib/time';
 import { makeId } from './seed';
 import { useStore } from './store';
 import type { FocusSession, Task } from './types';
+import { workspaceKey } from './workspace';
 
 /** Phiên đang chạy nằm riêng khỏi kho chính: nó là trạng thái tạm, không có Hoàn tác. */
 export const RUN_KEY = 'nhip-focus-run';
@@ -12,7 +13,7 @@ const PREFS_KEY = 'nhip-focus-prefs';
 
 export function loadRun(): FocusRun | null {
   try {
-    const raw = localStorage.getItem(RUN_KEY);
+    const raw = localStorage.getItem(workspaceKey(RUN_KEY));
     return raw ? parseStoredRun(JSON.parse(raw)) : null;
   } catch {
     return null;
@@ -21,8 +22,8 @@ export function loadRun(): FocusRun | null {
 
 export function saveRun(run: FocusRun | null): void {
   try {
-    if (run) localStorage.setItem(RUN_KEY, JSON.stringify(run));
-    else localStorage.removeItem(RUN_KEY);
+    if (run) localStorage.setItem(workspaceKey(RUN_KEY), JSON.stringify(run));
+    else localStorage.removeItem(workspaceKey(RUN_KEY));
   } catch {
     /* hết chỗ lưu hoặc bị chặn thì vẫn chạy, chỉ không nhớ được khi tải lại */
   }
@@ -36,7 +37,7 @@ export interface FocusPrefs {
 
 export function loadPrefs(): FocusPrefs {
   try {
-    const o = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null') as Partial<Record<keyof FocusPrefs, unknown>> | null;
+    const o = JSON.parse(localStorage.getItem(workspaceKey(PREFS_KEY)) ?? 'null') as Partial<Record<keyof FocusPrefs, unknown>> | null;
     const work = parseMinutes(String(o?.work), WORK_MIN, WORK_MAX);
     const brk = parseMinutes(String(o?.brk), BREAK_MIN, BREAK_MAX);
     if (work !== null && brk !== null) return { work, brk };
@@ -48,7 +49,7 @@ export function loadPrefs(): FocusPrefs {
 
 export function savePrefs(p: FocusPrefs): void {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    localStorage.setItem(workspaceKey(PREFS_KEY), JSON.stringify(p));
   } catch {
     /* bỏ qua */
   }

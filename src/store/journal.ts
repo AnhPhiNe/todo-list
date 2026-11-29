@@ -12,6 +12,7 @@ import { addDays, diffDays, fmtClock, type IsoDate } from '../lib/time';
 import { makeId } from './seed';
 import { useStore } from './store';
 import type { JournalEntry, Task } from './types';
+import { workspaceKey } from './workspace';
 
 const DRAFT_KEY = 'nhip-journal-drafts';
 /** nháp của ngày đã quá lâu thì bỏ, khỏi chất đống */
@@ -28,7 +29,7 @@ export type Drafts = Record<IsoDate, Draft>;
 
 function readDrafts(): Drafts {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = localStorage.getItem(workspaceKey(DRAFT_KEY));
     if (!raw) return {};
     // kiểm từng nháp: một nháp hỏng chỉ bỏ riêng nó, không kéo theo các nháp còn tốt
     const obj = JSON.parse(raw) as Record<string, unknown>;
@@ -49,8 +50,8 @@ const listeners = new Set<() => void>();
 function commit(next: Drafts) {
   drafts = next;
   try {
-    if (Object.keys(next).length) localStorage.setItem(DRAFT_KEY, JSON.stringify(next));
-    else localStorage.removeItem(DRAFT_KEY);
+    if (Object.keys(next).length) localStorage.setItem(workspaceKey(DRAFT_KEY), JSON.stringify(next));
+    else localStorage.removeItem(workspaceKey(DRAFT_KEY));
   } catch {
     /* hết chỗ lưu thì nháp chỉ còn trong phiên này */
   }

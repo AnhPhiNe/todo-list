@@ -20,6 +20,12 @@ export const ICONS = {
   arrow: "<path d=\"M5 12h14M13 6l6 6-6 6\"/>",
   chevL: "<path d=\"M15 6l-6 6 6 6\"/>",
   chevR: "<path d=\"M9 6l6 6-6 6\"/>",
+  chat: "<path d=\"M21 11.5a8.5 8.5 0 01-8.5 8.5 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1121 11.5z\"/>",
+  cloud: "<path d=\"M17.5 19H9a5 5 0 01-.5-9.98A6 6 0 0120 11a4 4 0 01-2.5 8z\"/>",
+  logout: "<path d=\"M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9\"/>",
+  login: "<path d=\"M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3\"/>",
+  send: "<path d=\"M12 19V5M5 12l7-7 7 7\"/>",
+  stop: "<rect x=\"6.5\" y=\"6.5\" width=\"11\" height=\"11\" rx=\"2.5\" fill=\"currentColor\" stroke=\"none\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -73,6 +73,9 @@ export function computeSky(t: number): SkyScene {
   const surf = hex(mix('#0B1427', sk[1], 0.12)).map(Math.round);
   const s2 = hex(sk[2]).map(Math.round);
   const s1 = hex(sk[1]).map(Math.round);
+  // Nền thanh điều hướng tự động đậm hơn vào ban ngày sáng để đảm bảo độ tương phản WCAG AA (>= 4.5:1)
+  const railAlpha1 = (0.52 + day * 0.22).toFixed(2);
+  const railAlpha2 = (0.36 + day * 0.24).toFixed(2);
   const vars: Record<string, string> = {
     '--s0': sk[0],
     '--s1': sk[1],
@@ -81,8 +84,10 @@ export function computeSky(t: number): SkyScene {
     '--pg2': `rgba(${pg.join(',')},.72)`,
     '--deep': `rgb(${deep.join(',')})`,
     '--surf': `rgb(${surf.join(',')})`,
-    '--hz': `rgba(${s2.join(',')},.2)`,
+    '--hz': `rgba(${s2.join(',')},.22)`,
     '--hz2': `rgba(${s1.join(',')},.16)`,
+    '--rail1': `rgba(12,22,42,${railAlpha1})`,
+    '--rail2': `rgba(10,18,36,${railAlpha2})`,
   };
   const hills = HN.map((n, i) => {
     let c = mixA(hex(n), hex(HD[i]), day);

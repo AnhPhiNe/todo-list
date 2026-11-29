@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { HintToggle } from '../components/HintToggle';
 import { Icon } from '../components/Icon';
+import { useHint } from '../lib/hint';
 import { PageHeader } from '../components/PageHeader';
 import { periodOf, weekProgress, weekdayOf, type Period } from '../lib/habits';
 import { isRealEnter } from '../lib/keys';
@@ -34,6 +36,7 @@ export function HabitsPage() {
   const [selId, setSelId] = useState<string | null>(null);
   const [pop, setPop] = useState<Pop>(null);
   const [quick, setQuick] = useState('');
+  const hint = useHint('habits-legend');
   const addBtn = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -178,13 +181,13 @@ export function HabitsPage() {
             <div className="wtop">
               <div className="wtop-l">
                 <b>
-                  Tuần này · {prog.got}/{prog.total} lần
+                  Tuần này · {prog.got}/{prog.total}
                 </b>
                 <div className="wbar" role="progressbar" aria-label="Tiến độ tuần này" aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog.pct}>
                   <i style={{ width: prog.pct + '%' }} />
                 </div>
                 <span>
-                  {prog.pct}% · {prog.daysLeft ? `còn ${prog.daysLeft} ngày` : 'ngày cuối tuần'}
+                  {prog.daysLeft ? `còn ${prog.daysLeft} ngày` : 'hôm nay chốt tuần'}
                 </span>
               </div>
               <div className="filts" role="group" aria-label="Lọc theo nhãn">
@@ -202,7 +205,7 @@ export function HabitsPage() {
 
             <div className="gh">
               <span />
-              <span>Thói quen</span>
+              <span aria-hidden="true" />
               <span className="wk">
                 {WN.map((w, i) => (
                   <span key={w} style={weekHead(i)}>
@@ -215,13 +218,10 @@ export function HabitsPage() {
 
             <div className="list" ref={listRef} onKeyDown={onListKey}>
               {groups.map((g) => (
-                <div key={g.key}>
+                <div key={g.key} role="group" aria-label={`${g.title}, ${g.items.filter((h) => h.log[td]).length}/${g.items.length} xong`}>
                   <div className="grp-h">
                     <Icon name={g.icon} />
                     {g.title}
-                    <span>
-                      {g.items.filter((h) => h.log[td]).length}/{g.items.length} xong
-                    </span>
                   </div>
                   {g.items.map((h) => (
                     <HabitRow key={h.id} habit={h} label={labelOf(h.labelId)} today={td} selected={sel?.id === h.id} onSelect={setSelId} onToggle={tick} />
@@ -231,23 +231,28 @@ export function HabitsPage() {
             </div>
 
             <div className="legend" style={sel ? colorVar(labelOf(sel.labelId).color) : undefined}>
-              <span>
-                <b style={{ background: 'var(--c, #9BF0C6)' }} />
-                Đã làm
-              </span>
-              <span>
-                <b style={{ boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,.26)' }} />
-                Nghỉ hợp lệ
-              </span>
-              <span>
-                <b style={{ background: 'rgba(255,255,255,.07)' }} />
-                Chưa làm
-              </span>
-              <span>
-                <b style={{ boxShadow: 'inset 0 0 0 2px #fff' }} />
-                Hôm nay
-              </span>
-              <span className="hint-k">Bấm ô để tick bù · Phím N: thêm mới</span>
+              {hint.open && (
+                <>
+                  <span>
+                    <b style={{ background: 'var(--c, #9BF0C6)' }} />
+                    Đã làm
+                  </span>
+                  <span>
+                    <b style={{ boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,.26)' }} />
+                    Nghỉ hợp lệ
+                  </span>
+                  <span>
+                    <b style={{ background: 'rgba(255,255,255,.07)' }} />
+                    Chưa làm
+                  </span>
+                  <span>
+                    <b style={{ boxShadow: 'inset 0 0 0 2px #fff' }} />
+                    Hôm nay
+                  </span>
+                  <span className="hint-k">Bấm ô để tick bù · Phím N: thêm mới</span>
+                </>
+              )}
+              <HintToggle open={hint.open} onToggle={hint.toggle} label="Chú giải ô màu và phím tắt" />
             </div>
 
             <div className="qadd">

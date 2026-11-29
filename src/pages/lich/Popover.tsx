@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { MoveRepeatEditor, RepeatPicker, validRepeat } from '../../components/RepeatPicker';
 import { clashes, type Ev } from '../../lib/calendar';
 import { isRealEnter } from '../../lib/keys';
 import { fmtClock, fmtDuration, fromIso, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
-import type { Label } from '../../store/types';
+import type { Label, RepeatRule } from '../../store/types';
 
 export type PopState =
-  | { kind: 'detail'; id: string; x: number; y: number }
+  | { kind: 'detail'; id: string; x: number; y: number; moveTo?: { date: string; start: number } }
   | { kind: 'new'; date: IsoDate; start: number; duration: number; x: number; y: number }
   | null;
 
@@ -25,12 +26,15 @@ interface DetailProps {
   onUnschedule: () => void;
   /** có khi việc đã qua giờ mà chưa xong */
   onReschedule?: () => void;
+  onStopRepeat?: () => void;
+  onMoved?: () => void;
+  moveTo?: { date: string; start: number };
 }
 
 function Shell({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
   return createPortal(
     <div className="pg-cal" style={{ display: 'contents' }}>
-      <div className="pop show" style={{ left: x, top: y }}>
+      <div className="pop show" style={{ left: x, top: y, '--repeat-pop-y': y + 'px' } as React.CSSProperties}>
         {children}
       </div>
     </div>,
@@ -39,7 +43,7 @@ function Shell({ x, y, children }: { x: number; y: number; children: React.React
 }
 
 /** Chi tiết một khối việc: tên, giờ, cảnh báo trùng giờ và các thao tác nhanh. */
-export function DetailPopover({ ev, all, label, x, y, onFocus, onMoveFree, onDuplicate, onDelete, onUnschedule, onReschedule }: DetailProps) {
+export function DetailPopover({ ev, all, label, x, y, onFocus, onMoveFree, onDuplicate, onDelete, onUnschedule, onReschedule, onStopRepeat, onMoved, moveTo }: DetailProps) {
   const cl = clashes(ev, all);
   return (
     <Shell x={x} y={y}>
@@ -84,8 +88,10 @@ export function DetailPopover({ ev, all, label, x, y, onFocus, onMoveFree, onDup
           Bỏ giờ
         </button>
         <button className="b sm" type="button" style={{ color: '#FFB4A4' }} onClick={onDelete}>
-          Xóa
+          {onStopRepeat && !ev.done ? 'Bỏ qua kỳ này' : 'Xóa'}
         </button>
+        {onStopRepeat && <MoveRepeatEditor key={`${ev.id}:${moveTo?.date}:${moveTo?.start}`} initial={moveTo} taskId={ev.id} onDone={() => onMoved?.()} />}
+        {onStopRepeat && <button className="b sm" type="button" onClick={onStopRepeat}>Dừng lặp</button>}
       </div>
     </Shell>
   );
@@ -98,7 +104,7 @@ interface NewProps {
   labels: Label[];
   x: number;
   y: number;
-  onSave: (title: string, labelId: string) => void;
+  onSave: (title: string, labelId: string, repeat?: RepeatRule) => void;
   onCancel: () => void;
 }
 
@@ -106,6 +112,7 @@ interface NewProps {
 export function NewPopover({ date, start, duration, labels, x, y, onSave, onCancel }: NewProps) {
   const [title, setTitle] = useState('');
   const [labelId, setLabelId] = useState('canhan');
+  const [repeat, setRepeat] = useState<RepeatRule>();
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const id = setTimeout(() => ref.current?.focus(), 30);
@@ -119,12 +126,14 @@ export function NewPopover({ date, start, duration, labels, x, y, onSave, onCanc
       <input
         ref={ref}
         id="nt"
+        aria-label="Tên việc mới"
         value={title}
         placeholder="Tên việc…"
+        maxLength={300}
         autoComplete="off"
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
-          if (isRealEnter(e)) onSave(title.trim() || 'Việc mới', labelId);
+          if (isRealEnter(e) && validRepeat(repeat, date)) onSave(title.trim() || 'Việc mới', labelId, repeat || undefined);
           if (e.key === 'Escape') onCancel();
         }}
       />
@@ -136,8 +145,9 @@ export function NewPopover({ date, start, duration, labels, x, y, onSave, onCanc
           </button>
         ))}
       </div>
+      <RepeatPicker date={date} start={start} duration={duration} rule={repeat} onChange={setRepeat} />
       <div className="pa">
-        <button className="b sm w" type="button" onClick={() => onSave(title.trim() || 'Việc mới', labelId)}>
+        <button className="b sm w" type="button" disabled={!validRepeat(repeat, date)} onClick={() => onSave(title.trim() || 'Việc mới', labelId, repeat || undefined)}>
           Lưu
         </button>
         <button className="b sm" type="button" onClick={onCancel}>

@@ -15,6 +15,8 @@ interface Props {
   previewId: string | null;
   draggingId: string | null;
   selectedId: string | null;
+  freshIds?: ReadonlySet<string>;
+  settleIds?: ReadonlySet<string>;
   labelOf: (id: string) => Label;
   /** các khoảng trống (chỉ hiện ở chế độ Ngày) */
   slots?: Slot[];
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** Một cột ngày trên lưới giờ, dùng cho cả chế độ Ngày và 7 ngày. */
-export function DayColumn({ date, hh, big, today, now, events, previewId, draggingId, selectedId, labelOf, slots, onFocus, onToggleDone, onOpen }: Props) {
+export function DayColumn({ date, hh, big, today, now, events, previewId, draggingId, selectedId, freshIds, settleIds, labelOf, slots, onFocus, onToggleDone, onOpen }: Props) {
   const isToday = date === today;
   const height = GRID_HOURS * hh;
   const pastH = isToday && now >= GRID_START ? Math.min(height, ((now - GRID_START) / 60) * hh) : 0;
@@ -35,23 +37,27 @@ export function DayColumn({ date, hh, big, today, now, events, previewId, draggi
   return (
     <div className={'dcol' + (isToday ? ' td' : '')} data-day={date} data-hh={hh} style={{ ['--hh' as string]: `${hh}px`, height }}>
       {pastH > 0 && <div className="past" style={{ height: pastH }} />}
-      {slots?.map((s) => (
-        <div
-          key={s.start}
-          className="slot"
-          data-s={s.start}
-          data-e={s.end}
-          style={{ top: ((s.start - GRID_START) / 60) * hh + 3, height: ((s.end - s.start) / 60) * hh - 6 }}
-        >
-          <svg className="i" viewBox="0 0 24 24" style={{ width: 14, height: 14 }}>
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Trống {fmtDuration(s.end - s.start)}
-          <span>
-            {fmtClock(s.start)} – {fmtClock(s.end)}
-          </span>
-        </div>
-      ))}
+      {slots?.map((s) => {
+        const rawH = ((s.end - s.start) / 60) * hh;
+        const inset = rawH >= 36 ? 6 : 3;
+        return (
+          <div
+            key={s.start}
+            className="slot"
+            data-s={s.start}
+            data-e={s.end}
+            style={{ top: ((s.start - GRID_START) / 60) * hh + inset, height: Math.max(22, rawH - inset * 2) }}
+          >
+            <svg className="i" viewBox="0 0 24 24" style={{ width: 13, height: 13 }}>
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Khoảng trống {fmtDuration(s.end - s.start)}
+            <span>
+              {fmtClock(s.start)} – {fmtClock(s.end)}
+            </span>
+          </div>
+        );
+      })}
       {laid.map((e) => (
         <EventBlock
           key={e.id}
@@ -66,6 +72,8 @@ export function DayColumn({ date, hh, big, today, now, events, previewId, draggi
           dragging={draggingId === e.id}
           preview={previewId === e.id}
           selected={selectedId === e.id}
+          fresh={freshIds?.has(e.id)}
+          settle={settleIds?.has(e.id)}
           onFocus={onFocus}
           onToggleDone={onToggleDone}
           onOpen={onOpen}

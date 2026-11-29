@@ -77,7 +77,7 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
         </div>
         <div className="nmod-b">
           {GROUPS.map((g) => (
-            <div key={g.title} style={{ display: 'contents' }}>
+            <div key={g.title} className="nmod-sec">
               <div className="nmod-k">{g.title}</div>
               {g.rows.map(([k, d]) => (
                 <div key={k + d} className="nset-row" style={{ padding: '7px 8px' }}>

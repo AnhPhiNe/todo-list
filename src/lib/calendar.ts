@@ -18,6 +18,22 @@ export interface Ev {
   done: boolean;
 }
 
+export interface BusyBlock {
+  date: IsoDate;
+  start: number;
+  duration: number;
+}
+
+export function busyEventsOn(blocks: readonly BusyBlock[], date: IsoDate): Ev[] {
+  return blocks.filter((block) => block.date === date).map((block, index) => ({
+    ...block,
+    id: `google-busy:${date}:${index}`,
+    title: 'Bận (Google Calendar)',
+    labelId: 'canhan',
+    done: false,
+  }));
+}
+
 export function toEv(t: Task): Ev | null {
   if (t.date === undefined || t.start === undefined) return null;
   if (t.status !== 'scheduled' && t.status !== 'done') return null;

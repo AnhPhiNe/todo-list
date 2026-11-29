@@ -1,6 +1,7 @@
-import { useStore } from './store';
+import { switchWorkspace, useStore } from './store';
 import { appDataSchema } from './types';
-import { seedData } from './seed';
+import { emptyData, seedData } from './seed';
+import { workspaceKey } from './workspace';
 
 beforeEach(() => {
   localStorage.clear();
@@ -86,5 +87,59 @@ describe('dữ liệu lưu hỏng', () => {
     const backups = Object.keys(localStorage).filter((k) => k.startsWith('nhip-v2-hong-'));
     expect(backups.length).toBe(1);
     expect(useStore.getState().toast?.message).toContain('bản sao');
+  });
+});
+
+describe('chuỗi lặp và tiêu đề dài', () => {
+  it('cắt tiêu đề quá 300 ký tự khi tạo chuỗi để dữ liệu vẫn hợp lệ', () => {
+    useStore.getState().addTask({ title: 'x'.repeat(400), date: '2026-11-30', start: 540, status: 'scheduled' }, 'weekly');
+    const { data } = useStore.getState();
+    expect(data.taskSeries?.[0].title).toHaveLength(300);
+    expect(appDataSchema.safeParse(data).success).toBe(true);
+  });
+
+  it('đọc khoan dung: bỏ chuỗi hỏng, cắt tiêu đề dài, giữ nguyên phần dữ liệu còn lại', () => {
+    const good = { id: 's1', title: 'Học', labelId: 'hoc', duration: 60, firstDate: '2026-11-30', cadence: 'daily', skipped: [] };
+    const parsed = appDataSchema.safeParse({
+      ...emptyData(),
+      tasks: [{ id: 't1', title: 'Việc', labelId: 'canhan', duration: 30, status: 'inbox', createdAt: '2026-11-29' }],
+      taskSeries: [good, { ...good, id: 's2', title: 'y'.repeat(500) }, { id: 's3' }, 'rác'],
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.tasks).toHaveLength(1);
+    expect(parsed.data.taskSeries?.map((s) => s.id)).toEqual(['s1', 's2']);
+    expect(parsed.data.taskSeries?.[1].title).toHaveLength(300);
+  });
+});
+
+describe('hai tab cùng mở', () => {
+  const stored = (title: string) =>
+    JSON.stringify({
+      state: { data: { ...emptyData(), tasks: [{ id: 'x', title, labelId: 'canhan', duration: 30, status: 'inbox', createdAt: '2026-11-29' }] }, cloudVersion: null, cloudPending: false },
+      version: 1,
+    });
+
+  afterEach(() => switchWorkspace(null));
+
+  it('tab khác ghi vào kho của tài khoản đang đăng nhập thì nạp lại', async () => {
+    switchWorkspace('u1');
+    await vi.waitFor(() => expect(useStore.getState().data.tasks).toEqual([]));
+    const key = workspaceKey('nhip-v2');
+    expect(key).toContain('account:u1');
+    const value = stored('Từ tab khác');
+    localStorage.setItem(key, value);
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
+    await vi.waitFor(() => expect(useStore.getState().data.tasks[0]?.title).toBe('Từ tab khác'));
+  });
+
+  it('bỏ qua thay đổi ở kho của chế độ khách khi đang đăng nhập', async () => {
+    switchWorkspace('u1');
+    await vi.waitFor(() => expect(useStore.getState().data.tasks).toEqual([]));
+    const value = stored('Của khách');
+    localStorage.setItem('nhip-v2', value);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'nhip-v2', newValue: value }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(useStore.getState().data.tasks).toEqual([]);
   });
 });

@@ -1,0 +1,65 @@
+/* Đề xuất gói khi hết lượt, Hỗ trợ, Thông báo và thanh báo bản mới */
+
+/* ---- Công tắc ---- */
+.nsw{flex:none;position:relative;width:46px;height:28px;border-radius:99px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);transition:background .2s,border-color .2s;padding:0}
+.nsw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .25s var(--spring,ease)}
+.nsw.on{background:#7CE3B0;border-color:#7CE3B0}
+.nsw.on i{transform:translateX(18px);background:#0E2417}
+.nsw:disabled{opacity:.45;cursor:not-allowed}
+.nsw::after{content:'';position:absolute;inset:-8px -4px}
+.nsw:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+/* ---- Thông báo ---- */
+.notify-sec{display:flex;flex-direction:column;gap:12px}
+.notify-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.notify-row>div:first-child{min-width:0;flex:1 1 200px}
+.notify-sec b{display:block;font-size:14px}
+.notify-row span{display:block;font-size:12.5px;line-height:1.45;color:var(--tx3,rgba(255,255,255,.76));margin-top:2px}
+.notify-status,.notify-hint,.notify-install{margin:0;font-size:12px;line-height:1.5;color:var(--tx3,rgba(255,255,255,.76))}
+.notify-status{color:#FFD27A}
+.notify-leads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:1 1 100%}
+.notify-leads .m-btn{padding:0 4px}
+.notify-sec--mobile .nsw{width:52px;height:32px}
+.notify-sec--mobile .nsw i{width:24px;height:24px}
+.notify-sec--mobile .nsw.on i{transform:translateX(20px)}
+.notify-sec--mobile .notify-row span{font-size:12px}
+
+/* ---- Hỗ trợ ---- */
+.support-sec{display:flex;flex-direction:column;gap:10px}
+.support-h b{display:block;font-size:14px}
+.support-h span{display:block;font-size:12.5px;line-height:1.45;color:var(--tx3,rgba(255,255,255,.76));margin-top:2px}
+.support-acts{display:flex;flex-wrap:wrap;gap:8px}
+.support-sec--mobile .support-h b{font-size:12.5px}
+.support-sec--mobile .support-h span{font-size:12px}
+.support-sec--mobile .support-acts>*{flex:1 1 140px}
+.support-sec a.m-btn,.support-sec a.b{text-decoration:none;color:#fff}
+
+/* ---- Mã tài khoản ---- */
+.acct-code{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--tx2,rgba(255,255,255,.86))}
+.acct-code b{font:700 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:#fff}
+
+/* ---- Đề xuất gói khi hết lượt ---- */
+.plan-offer{display:flex;flex-direction:column;gap:10px;flex:1 1 100%;min-width:0}
+.po-plans{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.po-plans li{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.plan-offer .po-plans li b{font-size:14px;color:#fff;display:block}
+.plan-offer .po-plans li span{display:block;margin:0}
+.plan-offer .po-plans .po-price{font:800 17px var(--fd,inherit);color:#FFD27A;letter-spacing:-.01em}
+.plan-offer .po-plans .po-price small{font-size:12px;font-weight:700;color:rgba(255,255,255,.78);margin-left:2px}
+.plan-offer .po-plans .po-credits{font-size:12px;line-height:1.4;color:rgba(255,255,255,.86)}
+.plan-offer .po-note{margin:0;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.86)}
+.po-code{display:flex;flex-direction:column;gap:6px;font-size:12px;color:rgba(255,255,255,.78)}
+.po-acts{display:flex;flex-wrap:wrap;gap:8px}
+.ai-out .plan-offer{margin-top:4px}
+.plan-offer--mobile .po-acts>.m-btn{flex:1 1 120px}
+.plan-offer--mobile .po-acts>.m-btn--primary{flex-basis:100%}
+.plan-offer--mobile .po-plans li{padding:9px 10px}
+.plan-offer--mobile .po-plans .po-price{font-size:15px}
+@media (max-width:360px){.po-plans{grid-template-columns:1fr}}
+
+.m-ai-out{flex-direction:column!important;align-items:stretch!important;max-height:min(66dvh,520px);overflow-y:auto;overscroll-behavior:contain}
+
+/* ---- Thanh "Có bản mới — Tải lại" ---- */
+.pwa-update{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:99px;background:#0D162A;color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:0 16px 40px -16px rgba(0,0,0,.7);font:700 13.5px var(--fb,inherit)}
+.pwa-update button{height:36px;min-width:44px;padding:0 16px;border-radius:99px;background:#fff;color:#13221A;font:800 13px var(--fb,inherit)}
+@media (max-width:767px){.pwa-update{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}

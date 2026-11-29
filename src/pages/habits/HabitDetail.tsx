@@ -49,69 +49,57 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
   };
 
   const { now, best, rate, rest, worst } = stats;
-  const start = rows[0][0].date;
   return (
-    <aside className="dt" aria-label={`Chi tiết thói quen ${h.name}`}>
+    <aside className="dt" aria-label={`Chi tiết thói quen ${h.name}, ${label.name}, ${h.perWeek} lần mỗi tuần${h.at ? `, ${h.at}` : ''}, chuỗi hiện tại ${now} ngày`}>
       <div>
         <h2>{h.name}</h2>
-        <div className="sub">
-          {label.name} · {h.perWeek} lần/tuần{h.at ? ` · ${h.at}` : ''}
-        </div>
       </div>
       <div className="st3">
-        <div>
-          <b>{now} ngày</b>
-          <span>hiện tại</span>
-        </div>
         <div>
           <b>{best} ngày</b>
           <span>dài nhất</span>
         </div>
         <div>
-          <b>{rate}%</b>
-          <span>đạt 30 ngày</span>
+          <b className={rate >= 70 ? 'hi' : undefined}>{rate}%</b>
+          <span>30 ngày qua</span>
         </div>
       </div>
-      <div className="rest">
-        {h.perWeek === 7 ? (
-          'Mỗi ngày, không có ngày nghỉ.'
-        ) : streak(h, today) === 0 ? (
-          'Làm hôm nay để bắt đầu một chuỗi mới.'
-        ) : rest > 0 ? (
-          <>
-            Còn <b>{rest} ngày nghỉ</b> tuần này mà không mất chuỗi.
-          </>
-        ) : (
-          'Đã dùng hết ngày nghỉ tuần này, lỡ thêm một ngày là đứt chuỗi.'
-        )}
-      </div>
+      {h.perWeek !== 7 && (
+        <div className="rest">
+          {now === 0 ? (
+            'Làm hôm nay để bắt đầu một chuỗi mới.'
+          ) : rest > 0 ? (
+            <>
+              Còn <b>{rest} ngày nghỉ</b> tuần này mà không mất chuỗi.
+            </>
+          ) : (
+            'Đã dùng hết ngày nghỉ tuần này, lỡ thêm một ngày là đứt chuỗi.'
+          )}
+        </div>
+      )}
       <div className="hmbox" style={colorVar(label.color)}>
-        <div className="k" style={{ marginBottom: 10 }}>
-          12 tuần gần nhất
+        <div className="hm-top">
+          <div className="k">12 tuần gần nhất</div>
         </div>
         <div className="hm" ref={gridRef} role="group" aria-label="12 tuần gần nhất, bấm một ô để tick bù" onKeyDown={onGridKey}>
           {rows.map((row, r) => (
             <HmRow key={r} r={r} row={row} name={h.name} tabStop={tabStop} onToggleDay={onToggleDay} onFocusCell={setTabDate} />
           ))}
         </div>
-        <div className="hmh">
-          <span>{dm(start)}</span>
-          <span>Hôm nay</span>
-        </div>
       </div>
       {worst && (
         <div className="tip2">
           <Icon name="spark" />
           <div>
-            Hay lỡ vào <b>{WL[worst.weekday]}</b> ({worst.misses} lần trong {worst.weeks} tuần). Đặt khối nhắc trên Lịch?
+            Hay lỡ <b>{WL[worst.weekday]}</b> ({worst.misses}/{worst.weeks} tuần)
             <br />
             <button className="b sm w" type="button" onClick={() => onReminder(worst.weekday)}>
-              Đặt khối nhắc
+              Đặt nhắc trên Lịch
             </button>
           </div>
         </div>
       )}
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div className="dt-acts">
         <button className="b sm" type="button" data-hpop-opener onClick={onEdit}>
           Sửa
         </button>

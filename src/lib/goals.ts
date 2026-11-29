@@ -164,3 +164,8 @@ const SPLIT: Record<string, string[]> = {
 export function splitSuggestions(milestoneTitle: string): string[] {
   return SPLIT[milestoneTitle] ?? [`Xác định việc đầu tiên cho “${milestoneTitle}”`, 'Đặt hạn nhỏ cho từng phần', 'Xem lại cuối tuần'];
 }
+
+/** Số mục tiêu đang theo đuổi (chưa xong): một định nghĩa dùng chung cho desktop, thanh bên và mobile. */
+export function activeGoalCount(goals: ReadonlyArray<Pick<Goal, 'done'>>): number {
+  return goals.filter((g) => !g.done).length;
+}

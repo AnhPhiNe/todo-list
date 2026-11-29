@@ -1,0 +1,309 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  activeGoalCount,
+  addMonthsKeepDay,
+  currentMilestone,
+  goalTaskDone,
+  goalTaskWhen,
+  indexTasks,
+  nextTask,
+  pace,
+  progress,
+  validateGoalForm,
+} from '../lib/goals';
+import { diffDays, fromIso } from '../lib/time';
+import { useClock } from '../lib/useClock';
+import { addGoalTask, createGoal, sendMilestoneToInbox, toggleGoalTask } from '../store/goals';
+import { useStore } from '../store/store';
+import { BottomSheet } from './BottomSheet';
+import { MIcon } from './MobileIcons';
+
+export function MobileGoals() {
+  const navigate = useNavigate();
+  const { today } = useClock();
+
+  const data = useStore((s) => s.data);
+  const say = useStore((s) => s.say);
+
+  const [goalIdx, setGoalIdx] = useState(0);
+  const [msOpen, setMsOpen] = useState(true);
+  const [showDoneSteps, setShowDoneSteps] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
+  const [stepMsId, setStepMsId] = useState<string | null>(null);
+  const [stepDraft, setStepDraft] = useState('');
+
+  const [gTitle, setGTitle] = useState('');
+  const [gDoneWhen, setGDoneWhen] = useState('');
+  const [gHours, setGHours] = useState(4);
+  const [gDue, setGDue] = useState(() => addMonthsKeepDay(today, 3));
+  const [gWhy, setGWhy] = useState('');
+  const [gLabelId, setGLabelId] = useState(data.labels[0]?.id ?? 'hoc');
+
+  const taskIndex = useMemo(() => indexTasks(data.tasks), [data.tasks]);
+  const labelsById = new Map(data.labels.map((l) => [l.id, l]));
+
+  const safeIdx = Math.min(goalIdx, Math.max(0, data.goals.length - 1));
+  const g = data.goals[safeIdx] ?? null;
+
+  const formHints = validateGoalForm({ title: gTitle, doneWhen: gDoneWhen, due: gDue, hours: gHours }, today);
+
+  const submitGoal = () => {
+    if (!formHints.valid) return;
+    createGoal({ title: gTitle, doneWhen: gDoneWhen, hours: gHours, due: gDue, why: gWhy, labelId: gLabelId });
+    setGoalIdx(0);
+    setGTitle('');
+    setGDoneWhen('');
+    setGWhy('');
+    setNewOpen(false);
+  };
+
+  const cRing = 2 * Math.PI * 18;
+
+  return (
+    <>
+      <header className="m-topbar">
+        <h1 className="m-topbar-title">
+          Mục tiêu <span className="m-topbar-sub m-num">{activeGoalCount(data.goals)}</span>
+        </h1>
+        <button type="button" className="m-btn m-btn--primary" onClick={() => setNewOpen(true)}>
+          <MIcon name="plus" size={14} /> Mục tiêu
+        </button>
+      </header>
+
+      <div className="m-scroll-area m-no-sb">
+        {data.goals.length === 0 ? (
+          <div className="m-card" style={{ padding: 28, textAlign: 'center' }}>
+            <b>Chưa có mục tiêu nào</b>
+            <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>Bấm “+ Mục tiêu” để đặt đích dài hạn và chia thành từng bước nhỏ.</p>
+          </div>
+        ) : (
+          g && (() => {
+            const lb = labelsById.get(g.labelId);
+            const col = lb?.color ?? '#7CE3B0';
+            const pct = Math.round(progress(g, taskIndex) * 100);
+            const pInfo = pace(g, taskIndex, today);
+            const next = nextTask(g, taskIndex);
+            const msIndex = Math.min(currentMilestone(g, taskIndex), Math.max(0, g.milestones.length - 1));
+            const curMs = g.milestones[msIndex];
+            const dueObj = g.due ? fromIso(g.due) : null;
+            const daysLeft = g.due ? diffDays(g.due, today) : null;
+            const dueLabel = dueObj ? `${String(dueObj.getDate()).padStart(2, '0')}/${String(dueObj.getMonth() + 1).padStart(2, '0')} · còn ${Math.max(0, daysLeft ?? 0)} ngày` : 'Chưa đặt hạn';
+
+            return (
+              <>
+                {/* Horizontal Goal Switcher */}
+                <div className="m-no-sb m-scroll-fade-r" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingRight: 28, flexShrink: 0 }}>
+                  {data.goals.map((x, idx) => {
+                    const xp = Math.round(progress(x, taskIndex) * 100);
+                    const on = idx === safeIdx;
+                    return (
+                      <button
+                        key={x.id}
+                        type="button"
+                        className={`m-btn${on ? ' m-btn--primary' : ' m-glass-soft'}`}
+                        onClick={() => {
+                          setGoalIdx(idx);
+                          setMsOpen(true);
+                          setShowDoneSteps(false);
+                        }}
+                      >
+                        <span>{x.title}</span>
+                        {!on && <span className="m-num" style={{ opacity: 0.8 }}>· {xp}%</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Goal Hero Card */}
+                <div style={{ borderRadius: 26, padding: 16, border: '1px solid rgba(255,255,255,0.15)', background: `linear-gradient(150deg, color-mix(in srgb, ${col} 18%, rgba(16,28,52,0.56)), rgba(14,22,42,0.62))`, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+                    <div>
+                      <h2 className="m-display" style={{ margin: 0, fontSize: 21, fontWeight: 800, lineHeight: 1.2 }}>{g.title}</h2>
+                      {g.why && <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{g.why}</p>}
+                    </div>
+                    <div style={{ position: 'relative', width: 48, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg viewBox="0 0 44 44" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }} aria-hidden="true">
+                        <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="4" />
+                        <circle cx="22" cy="22" r="18" fill="none" stroke={col} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${((cRing * pct) / 100).toFixed(1)} ${cRing.toFixed(1)}`} />
+                      </svg>
+                      <span className="m-num" style={{ position: 'absolute', fontSize: 11.5, fontWeight: 800 }}>{pct}%</span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 14px', paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 12 }}>
+                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Đích</span><b style={{ fontSize: 13.5 }}>{g.doneWhen || 'Hoàn thành'}</b></div>
+                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Mỗi tuần</span><b style={{ fontSize: 13.5 }}>{g.hours ?? 4} giờ</b></div>
+                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Hạn</span><b className="m-num" style={{ fontSize: 13 }}>{dueLabel}</b></div>
+                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Nhịp độ</span><b style={{ fontSize: 13.5, color: pInfo.tone === 'ok' ? '#9BF0C6' : '#FFD27A' }}>{pInfo.text}</b></div>
+                  </div>
+                </div>
+
+                {/* Next Action Card — chấm màu thay thanh dọc trái */}
+                {next && (
+                  <div style={{ borderRadius: 22, padding: 14, border: `1px solid color-mix(in srgb, ${col} 38%, rgba(255,255,255,0.12))`, background: `color-mix(in srgb, ${col} 15%, rgba(16,28,52,0.56))`, display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.78)' }}>
+                        <i aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: col, flexShrink: 0 }} />
+                        <span>Việc tiếp theo</span>
+                      </div>
+                      <div className="m-trunc" style={{ fontSize: 14.5, fontWeight: 700, marginTop: 3 }}>{next.task.title}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="m-btn m-btn--primary"
+                      onClick={() => navigate(`/tap-trung?task=${encodeURIComponent(next.task.title)}&p=${encodeURIComponent(g.labelId)}`)}
+                    >
+                      <MIcon name="play" size={11} /> Tập trung
+                    </button>
+                  </div>
+                )}
+
+                {/* Current Milestone Card — thu gọn được & ẩn bước đã xong */}
+                {curMs && (() => {
+                  const realTasks = curMs.tasks.filter((t) => !t.suggested);
+                  const doneCount = realTasks.filter((t) => goalTaskDone(t, taskIndex)).length;
+                  const visibleTasks = showDoneSteps ? realTasks : realTasks.filter((t) => !goalTaskDone(t, taskIndex));
+                  return (
+                    <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <button
+                        type="button"
+                        aria-expanded={msOpen}
+                        onClick={() => setMsOpen((v) => !v)}
+                        style={{ width: '100%', minHeight: 36, display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: msOpen ? 6 : 0, textAlign: 'left' }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13.5, fontWeight: 700, color: '#fff' }}>
+                          <MIcon name={msOpen ? 'chevD' : 'chevR'} size={14} style={{ color: col }} />
+                          <span>{curMs.title}</span>
+                        </span>
+                        <span className="m-num" style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.68)' }}>{doneCount}/{realTasks.length}</span>
+                      </button>
+
+                      {msOpen && (
+                        <>
+                          {doneCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowDoneSteps((v) => !v)}
+                              style={{ alignSelf: 'flex-start', padding: '4px 0 6px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.68)' }}
+                            >
+                              {showDoneSteps ? `Ẩn ${doneCount} việc đã xong` : `Xem ${doneCount} việc đã xong`}
+                            </button>
+                          )}
+
+                          {visibleTasks.map((item) => {
+                            const done = goalTaskDone(item, taskIndex);
+                            // việc tiếp theo đã có giờ ở thẻ phía trên
+                            const when = next?.task.id === item.id ? '' : goalTaskWhen(item, taskIndex, today);
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => toggleGoalTask(g.id, curMs.id, item.id)}
+                                style={{ width: '100%', minHeight: 46, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', fontSize: 14, fontWeight: 500 }}
+                              >
+                                <span className={`m-chk${done ? ' on' : ''}`}><MIcon name="check" size={14} /></span>
+                                <span style={{ flex: 1, textDecoration: done ? 'line-through' : 'none', color: done ? 'rgba(255,255,255,0.54)' : '#fff' }}>{item.title}</span>
+                                {when && <span style={{ fontSize: 11.5, color: '#FFD27A', fontWeight: 600 }}>{when}</span>}
+                              </button>
+                            );
+                          })}
+
+                          <div style={{ display: 'flex', gap: 8, paddingTop: 10 }}>
+                            <button
+                              type="button"
+                              className="m-btn"
+                              style={{ flex: 1, borderRadius: 999, border: '1px dashed rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.05)' }}
+                              onClick={() => {
+                                setStepDraft('');
+                                setStepMsId(curMs.id);
+                              }}
+                            >
+                              <MIcon name="plus" size={14} /> Thêm bước nhỏ
+                            </button>
+                            <button
+                              type="button"
+                              className="m-btn"
+                              style={{ borderRadius: 999 }}
+                              onClick={() => {
+                                const moved = sendMilestoneToInbox(g.id, curMs.id);
+                                if (moved === 0) say('Các bước của chặng này đều đã ở Hộp việc hoặc đã xong.');
+                              }}
+                            >
+                              Vào Hộp việc
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
+              </>
+            );
+          })()
+        )}
+      </div>
+
+      {/* Add Step Sheet */}
+      <BottomSheet open={Boolean(stepMsId)} onClose={() => setStepMsId(null)} label="Thêm bước nhỏ mới">
+        <div className="m-sheet-body">
+          <div className="m-sheet-head">
+            <h3>Thêm bước nhỏ mới</h3>
+            <button type="button" className="m-icon-btn" onClick={() => setStepMsId(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+          </div>
+          <input autoFocus className="m-input" value={stepDraft} onChange={(e) => setStepDraft(e.target.value)} placeholder="vd: Làm đề 7 Listening phần 1–2" aria-label="Tên bước mới" />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setStepMsId(null)}>Hủy</button>
+            <button
+              type="button"
+              className="m-btn m-btn--primary"
+              style={{ flex: 2 }}
+              disabled={!stepDraft.trim() || !g || !stepMsId}
+              onClick={() => {
+                if (!g || !stepMsId || !stepDraft.trim()) return;
+                addGoalTask(g.id, stepMsId, stepDraft);
+                setStepMsId(null);
+              }}
+            >
+              Lưu
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* New Goal Sheet */}
+      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Tạo mục tiêu mới">
+        <div className="m-sheet-body">
+          <div className="m-sheet-head">
+            <h3>Tạo mục tiêu mới</h3>
+            <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+          </div>
+          <input autoFocus className="m-input" value={gTitle} onChange={(e) => setGTitle(e.target.value)} placeholder="Tên mục tiêu (vd: IELTS 7.0)" aria-label="Tên mục tiêu" />
+          <input className="m-input" value={gDoneWhen} onChange={(e) => setGDoneWhen(e.target.value)} placeholder="Đích cụ thể (vd: 7.0 overall)" aria-label="Đích" />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
+              Giờ / tuần
+              <input type="number" min={1} max={60} className="m-input m-num" style={{ marginTop: 4 }} value={gHours} onChange={(e) => setGHours(Number(e.target.value))} />
+            </label>
+            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
+              Hạn chót
+              <input type="date" className="m-input m-num" style={{ marginTop: 4 }} value={gDue} onChange={(e) => setGDue(e.target.value)} />
+            </label>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {data.labels.map((l) => (
+              <button key={l.id} type="button" className={`m-btn${gLabelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setGLabelId(l.id)}>
+                <i style={{ width: 8, height: 8, borderRadius: 999, background: l.color }} /> {l.name}
+              </button>
+            ))}
+          </div>
+          <div style={{ fontSize: 12, color: formHints.time.tone === 'ok' ? '#9BF0C6' : '#FFB4A4' }}>{formHints.time.text}</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setNewOpen(false)}>Hủy</button>
+            <button type="button" className="m-btn m-btn--primary" style={{ flex: 2 }} disabled={!formHints.valid} onClick={submitGoal}>Tạo mục tiêu</button>
+          </div>
+        </div>
+      </BottomSheet>
+    </>
+  );
+}

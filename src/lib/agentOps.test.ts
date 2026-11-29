@@ -1,4 +1,4 @@
-import { seedData } from '../store/seed';
+import { emptyData, seedData } from '../store/seed';
 import type { AgentOp } from './agentClient';
 import { readSse } from './agentClient';
 import { applyOps } from './agentOps';
@@ -9,6 +9,15 @@ const id = () => `new${++n}`;
 const op = (o: Partial<AgentOp> & Pick<AgentOp, 'type' | 'args'>): AgentOp => ({ id: `op${++n}`, preview: 'x', risk: 'low', ...o });
 
 describe('áp đề xuất của Trợ lý', () => {
+  it('kiểm lại giờ bận mới đọc từ Google trước khi áp đề xuất cũ', () => {
+    const d = seedData(TODAY);
+    const date = '2026-11-27';
+    const suggestion = op({ type: 'add_task', args: { title: 'Ôn đề', duration: 30, date, start: 540 } });
+    const { data, results } = applyOps(d, [suggestion], TODAY, id, [{ date, start: 555, duration: 30 }]);
+    expect(results[0]).toMatchObject({ ok: false, reason: expect.stringContaining('Google Calendar') });
+    expect(data.tasks).toEqual(d.tasks);
+  });
+
   it('xếp, thêm, đánh dấu xong trong một lần', () => {
     const d = seedData(TODAY);
     const { data, results } = applyOps(
@@ -136,5 +145,91 @@ describe('áp đề xuất của Trợ lý', () => {
       { event: 'token', data: '{"text":"A"}' },
       { event: 'final', data: '{"text":"B"}' },
     ]);
+  });
+
+  it('update_task sửa thời lượng, hạn chót, nhãn, gấp, bỏ hạn, chuyển Để sau và kiểm trùng giờ', () => {
+    const d = seedData(TODAY);
+    const { data, results } = applyOps(
+      d,
+      [
+        op({
+          type: 'update_task',
+          args: { task_id: 't1', duration: 90, due: '2026-11-29', label_id: 'hoc', urgent: false, title: '  Sửa   lỗi app  ' },
+        }),
+        op({ type: 'update_task', args: { task_id: 't21', status: 'later' } }),
+        op({ type: 'update_task', args: { task_id: 't20', duration: 60 } }), // t20: 14:00->15:00, t21 đã chuyển Để sau nên không còn đè
+      ],
+      TODAY,
+      id,
+    );
+    expect(results.map((r) => r.ok)).toEqual([true, true, true]);
+    expect(data.tasks.find((t) => t.id === 't1')).toMatchObject({
+      title: 'Sửa lỗi app',
+      duration: 90,
+      due: '2026-11-29',
+      labelId: 'hoc',
+    });
+    expect(data.tasks.find((t) => t.id === 't1')?.urgent).toBeUndefined();
+    const t21 = data.tasks.find((t) => t.id === 't21');
+    expect(t21?.status).toBe('later');
+    expect(t21?.date).toBeUndefined();
+    expect(t21?.start).toBeUndefined();
+
+    // Bỏ hạn chót bằng ""
+    const cleared = applyOps(data, [op({ type: 'update_task', args: { task_id: 't1', due: '' } })], TODAY, id);
+    expect(cleared.results[0].ok).toBe(true);
+    expect(cleared.data.tasks.find((t) => t.id === 't1')?.due).toBeUndefined();
+
+    // Tăng thời lượng gây trùng giờ trên lịch gốc (t20 đụng t21 lúc 15:15) hoặc nhãn lạ -> từ chối
+    const bad = applyOps(
+      d,
+      [
+        op({ type: 'update_task', args: { task_id: 't20', duration: 90 } }),
+        op({ type: 'update_task', args: { task_id: 't2', label_id: 'la-lam' } }),
+      ],
+      TODAY,
+      id,
+    );
+    expect(bad.results.map((r) => r.ok)).toEqual([false, false]);
+    expect(bad.results[0].reason).toContain('trùng giờ');
+    expect(bad.results[1].reason).toContain('nhãn');
+  });
+});
+
+describe('đề xuất trên buổi lặp chưa có bản ghi', () => {
+  const series = { id: 'toeic', title: 'Ôn TOEIC', labelId: 'hoc', start: 1140, duration: 60, firstDate: '2026-11-30', weekdays: [1, 3], cadence: 'weekly' as const, skipped: [] };
+  const virtual = () => ({ ...emptyData(), taskSeries: [series] });
+
+  it('đánh dấu xong một buổi lặp ảo', () => {
+    const d = virtual();
+    const { data, results } = applyOps(d, [op({ type: 'complete', args: { task_id: 'toeic:2026-12-01' } })], TODAY, id);
+    expect(results[0]).toMatchObject({ ok: true });
+    expect(data.tasks.find((t) => t.id === 'toeic:2026-12-01')).toMatchObject({ status: 'done', repeatSeriesId: 'toeic', repeatOn: '2026-12-01' });
+    // không tạo thêm bản ghi cho ngày khác
+    expect(data.tasks.every((t) => t.repeatOn === '2026-12-01')).toBe(true);
+  });
+
+  it('sửa việc (update_task) trên buổi lặp ảo', () => {
+    const { data, results } = applyOps(virtual(), [op({ type: 'update_task', args: { task_id: 'toeic:2026-12-03', duration: 90 } })], TODAY, id);
+    expect(results[0]).toMatchObject({ ok: true });
+    expect(data.tasks.find((t) => t.id === 'toeic:2026-12-03')).toMatchObject({ duration: 90, date: '2026-12-03' });
+  });
+
+  it('xếp lại (schedule) một buổi lặp không có giờ cố định', () => {
+    const d = { ...emptyData(), taskSeries: [{ ...series, start: undefined }] };
+    const { data, results } = applyOps(d, [op({ type: 'schedule', args: { task_id: 'toeic:2026-12-01', date: '2026-12-02', start: 600 } })], TODAY, id);
+    expect(results[0]).toMatchObject({ ok: true });
+    expect(data.tasks.find((t) => t.id === 'toeic:2026-12-01')).toMatchObject({ date: '2026-12-02', start: 600, repeatOn: '2026-12-01' });
+  });
+
+  it('buổi không tồn tại (ngoài thứ lặp hoặc đã bỏ qua) vẫn báo không còn nữa', () => {
+    const d = { ...virtual(), taskSeries: [{ ...series, skipped: ['2026-12-01'] }] };
+    const { results } = applyOps(d, [
+      op({ type: 'complete', args: { task_id: 'toeic:2026-12-02' } }),
+      op({ type: 'complete', args: { task_id: 'toeic:2026-12-01' } }),
+      op({ type: 'complete', args: { task_id: 'khac:2026-12-01' } }),
+    ], TODAY, id);
+    expect(results.map((r) => r.ok)).toEqual([false, false, false]);
+    expect(results[0].reason).toContain('không còn');
   });
 });

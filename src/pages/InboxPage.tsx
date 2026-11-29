@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
 import { autoPlan } from '../lib/autoplan';
 import { askAgent } from '../lib/agentActions';
+import { currentGoogleBusy } from '../lib/googleCalendar';
 import { dropPatch, type Column } from '../lib/board';
-import { dueInfo } from '../lib/due';
+import { dueInfo, dueIsSoon } from '../lib/due';
+import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { parseQuickAdd } from '../lib/quickadd';
 import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
 import { isRealEnter } from '../lib/keys';
@@ -34,8 +36,10 @@ export function InboxPage() {
   const placeTask = useStore((s) => s.placeTask);
   const { today: td, now } = useClock();
   const addQuickTask = useStore((s) => s.addQuickTask);
+  const navigate = useNavigate();
 
   const [sp, setSp] = useSearchParams();
+  const plantToday = sp.get('n') === 'today';
   const mode: Mode = sp.get('y') === 'b' ? 'b' : sp.get('y') === 'c' ? 'c' : 'a';
   const setMode = (m: Mode) =>
     setSp(
@@ -64,6 +68,7 @@ export function InboxPage() {
   const age = (t: Task) => diffDays(td, t.createdAt);
 
   const inbox = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
+  const freshIds = useFreshKeys(inbox.map((t) => t.id));
   const visible = labelFilter ? inbox.filter((t) => t.labelId === labelFilter) : inbox;
   const fresh = visible.filter((t) => age(t) < DRY_DAYS);
   const dry = visible.filter((t) => age(t) >= DRY_DAYS);
@@ -149,13 +154,15 @@ export function InboxPage() {
       leaveTimer.current = null;
       setLeaving(null);
       fn();
-    }, 260);
+    }, 180);
   };
   const advanceSel = (id: string) => {
     const i = ordered.findIndex((t) => t.id === id);
     setSel(ordered[i + 1]?.id ?? ordered[i - 1]?.id ?? null);
   };
   const toToday = (t: Task) => {
+    // hạt sáng bay từ dòng (hoặc thẻ đang bay đi) về biểu tượng Hôm nay
+    flyToToday(document.querySelector(`.pg-inbox [data-id="${t.id}"], .pg-inbox .tc.top`));
     advanceSel(t.id);
     patchTask(t.id, { status: 'scheduled', date: td }, `Đã đưa “${t.title}” vào Hôm nay`);
   };
@@ -168,6 +175,7 @@ export function InboxPage() {
     removeTask(t.id);
   };
   const schedule = (t: Task, date: string, start: number) => {
+    if (date === td) flyToToday(document.querySelector(`.pg-inbox [data-id="${t.id}"]`));
     advanceSel(t.id);
     const when = date === td ? fmtClock(start) : date === addDays(td, 1) ? `mai ${fmtClock(start)}` : `${date.slice(8)}/${date.slice(5, 7)} ${fmtClock(start)}`;
     patchTask(t.id, { status: 'scheduled', date, start }, `Đã xếp “${t.title}”: ${when}`);
@@ -175,13 +183,17 @@ export function InboxPage() {
 
   const addFromInput = () => {
     if (!parsed || !parsed.title) return;
-    const id = addQuickTask(parsed);
+    const id = addQuickTask(parsed, plantToday ? td : undefined);
     if (!id) return;
+    if (plantToday) {
+      navigate('/hom-nay', { replace: true });
+      return;
+    }
     setText('');
     setSel(id);
     setFreshId(id);
     setLabelFilter(null);
-    setTimeout(() => setFreshId(null), 900);
+    setTimeout(() => setFreshId(null), 1300);
   };
 
   /* ---------- phím tắt ---------- */
@@ -276,7 +288,7 @@ export function InboxPage() {
   const best = selTask ? smartSlot(selTask) : null;
   const freeTotal = slots.reduce((a, s) => a + s.end - s.start, 0);
   const hoursLines: number[] = [];
-  for (let h = Math.ceil(TLS / 120) * 2; h <= 22; h += 2) hoursLines.push(h);
+  for (let h = Math.ceil(TLS / 60); h <= 22; h++) hoursLines.push(h);
   const placeIn = (t: Task, s: Slot) => {
     if (t.duration > s.end - s.start) {
       useStore.getState().say(`Việc này cần ${fmtDuration(t.duration)}, khoảng trống chỉ ${fmtDuration(s.end - s.start)}`);
@@ -307,10 +319,13 @@ export function InboxPage() {
     const lb = labelOf(t.labelId);
     const dry_ = age(t) >= DRY_DAYS;
     const di = dueInfo(t.due, t.dueTime, td);
+    // hạn chót chỉ hiện trên dòng khi ≤ 3 ngày hoặc đã trễ; xa hơn nằm trong tooltip và tên đọc cho trình đọc màn hình
+    const soon = dueIsSoon(t.due, td);
     return (
       <div
         key={t.id}
-        className={'row' + (dry_ ? ' dry' : '') + (t.id === sel ? ' sel' : '') + (t.id === freshId ? ' new' : '') + (t.id === leaving ? ' out' : '')}
+        aria-label={[t.title, t.urgent ? 'gấp' : '', lb.name, fmtDuration(t.duration), di?.text].filter(Boolean).join(', ')}
+        className={'row' + (dry_ ? ' dry' : '') + (t.id === sel ? ' sel' : '') + (t.id === freshId || freshIds.has(t.id) ? ' new' : '') + (t.id === leaving ? ' out' : '')}
         draggable
         data-id={t.id}
         style={{ ['--c' as string]: dry_ ? '#9C8466' : lb.color }}
@@ -326,35 +341,43 @@ export function InboxPage() {
       >
         <span
           className="seed"
-          title={lb.name}
+          title={`${lb.name} · bấm để đổi nhãn hoặc kéo để xếp lịch`}
           onClick={(e) => {
             e.stopPropagation();
             openLabel(t.id, e.currentTarget);
           }}
         >
-          <i className="rg" />
+          <svg className="grip" viewBox="0 0 8 14" aria-hidden="true">
+            <circle cx="2" cy="2.5" r="1.15" fill="currentColor" />
+            <circle cx="6" cy="2.5" r="1.15" fill="currentColor" />
+            <circle cx="2" cy="7" r="1.15" fill="currentColor" />
+            <circle cx="6" cy="7" r="1.15" fill="currentColor" />
+            <circle cx="2" cy="11.5" r="1.15" fill="currentColor" />
+            <circle cx="6" cy="11.5" r="1.15" fill="currentColor" />
+          </svg>
+          <i className="sdot" />
         </span>
         <div style={{ minWidth: 0 }}>
           <div className="nm">
             {t.title}
             {t.urgent && <span className="gap">Gấp</span>}
           </div>
-          <div className="mt">
+          <div className="mt" title={[lb.name, fmtDuration(t.duration), di?.text].filter(Boolean).join(' · ')}>
             <button
               type="button"
               className="lb"
-              title="Đổi nhãn"
+              title={`Nhãn ${lb.name}, bấm để đổi`}
+              aria-label={`Nhãn ${lb.name}, đổi nhãn`}
               onClick={(e) => {
                 e.stopPropagation();
                 openLabel(t.id, e.currentTarget);
               }}
             >
               <i style={{ background: lb.color }} />
-              {lb.name}
             </button>
             <em className="sp">·</em>
             {fmtDuration(t.duration)}
-            {di && (
+            {di && soon && (
               <>
                 <em className="sp">·</em>
                 <span className={di.level}>{di.text}</span>
@@ -440,7 +463,7 @@ export function InboxPage() {
                 useStore.getState().say('Hộp việc đã trống rồi.');
                 return;
               }
-              const plan = autoPlan(pending, fresh, { today: today(), now: nowMinutes() });
+              const plan = autoPlan(pending, fresh, { today: today(), now: nowMinutes(), busy: currentGoogleBusy() });
               change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
                 ...d,
                 tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
@@ -474,8 +497,8 @@ export function InboxPage() {
               }
             }}
             autoComplete="off"
-            aria-label="Thêm việc mới"
-            placeholder="Thêm việc… ví dụ: nộp báo cáo thứ 6 lúc 9h #công-việc"
+            aria-label={plantToday ? 'Gieo một việc hôm nay' : 'Thêm việc mới'}
+            placeholder={plantToday ? 'Gieo một việc hôm nay… ví dụ: Ôn đề 30p' : 'Thêm việc… ví dụ: nộp báo cáo thứ 6 lúc 9h #công-việc'}
           />
           <kbd>N</kbd>
         </label>
@@ -523,12 +546,14 @@ export function InboxPage() {
           <button type="button" className={'lc' + (!labelFilter ? ' on' : '')} onClick={() => setLabelFilter(null)}>
             Tất cả <b>{counts(null)}</b>
           </button>
-          {labels.map((l) => (
-            <button key={l.id} type="button" className={'lc' + (labelFilter === l.id ? ' on' : '')} onClick={() => setLabelFilter(labelFilter === l.id ? null : l.id)}>
-              <i style={{ background: l.color }} />
-              {l.name} <b>{counts(l.id)}</b>
-            </button>
-          ))}
+          {labels
+            .filter((l) => counts(l.id) > 0 || labelFilter === l.id)
+            .map((l) => (
+              <button key={l.id} type="button" className={'lc' + (labelFilter === l.id ? ' on' : '')} aria-pressed={labelFilter === l.id} onClick={() => setLabelFilter(labelFilter === l.id ? null : l.id)}>
+                <i style={{ background: l.color }} />
+                {l.name} {counts(l.id) > 0 && <b>{counts(l.id)}</b>}
+              </button>
+            ))}
           <button
             type="button"
             className="lc add"
@@ -612,12 +637,14 @@ export function InboxPage() {
             {dry.length > 0 && (
               <>
                 <div className="grp">
-                  Để lâu rồi<i />
+                  Để lâu ({dry.length})<i />
                   <button
                     type="button"
+                    aria-label={`Để sau cả ${dry.length} việc để lâu`}
+                    title={`Để sau cả ${dry.length} việc để lâu`}
                     onClick={() => patchTasks(dry.map((t) => t.id), { status: 'later' }, `Đã để ${dry.length} việc cũ lại sau`)}
                   >
-                    Để sau cả {dry.length}
+                    Để sau hết
                   </button>
                 </div>
                 {dry.map(rowFor)}
@@ -640,26 +667,37 @@ export function InboxPage() {
           </div>
 
           <aside className="td" aria-label="Hôm nay">
-            <h3>
+            <h2>
               Hôm nay<span>còn {fmtDuration(freeTotal)} trống</span>
-            </h3>
+            </h2>
             <div className={'tl' + (selTask ? ' pick' : '')}>
-              {hoursLines.map((h) => (
-                <div key={h} style={{ display: 'contents' }}>
-                  <div className="ln" style={{ top: pos(h * 60) }} />
-                  <span className="hr" style={{ top: pos(h * 60) }}>{h}:00</span>
-                </div>
-              ))}
+              {hoursLines.map((h) => {
+                const major = h % 2 === 0;
+                return (
+                  <div key={h} style={{ display: 'contents' }}>
+                    <div className={'ln' + (major ? '' : ' sub')} style={{ top: pos(h * 60) }} />
+                    {major && <span className="hr" style={{ top: pos(h * 60) }}>{h}:00</span>}
+                  </div>
+                );
+              })}
               {selTask &&
                 fits.map((s, i) => {
                   const isBest = s === best;
+                  // Gợi ý AI chỉ cao đúng bằng thời lượng việc đang chọn để phần giờ trống còn lại giữ sự thoáng mắt
+                  const previewDur = isBest ? Math.min(selTask.duration, s.end - s.start) : s.end - s.start;
                   return (
                     <div
                       key={s.start}
-                      className={'fr' + (isBest ? ' best' : '') + (dragOver === i ? ' over' : '')}
-                      style={{ top: pos(s.start), height: `calc(${(((s.end - s.start) / (TLE - TLS)) * 100).toFixed(2)}% - 3px)` }}
+                      className={'fr' + (isBest ? ' best' : ' quiet') + (dragOver === i ? ' over' : '')}
+                      style={{
+                        top: `calc(${pos(s.start)} + 4px)`,
+                        height: isBest
+                          ? `max(30px, calc(${((previewDur / (TLE - TLS)) * 100).toFixed(2)}% - 6px))`
+                          : `calc(${((previewDur / (TLE - TLS)) * 100).toFixed(2)}% - 10px)`,
+                      }}
                       role="button"
                       tabIndex={0}
+                      title={isBest ? `Gợi ý xếp “${selTask.title}” (${fmtDuration(selTask.duration)}) lúc ${fmtClock(s.start)}` : `Xếp vào khoảng trống ${fmtClock(s.start)} – ${fmtClock(s.end)}`}
                       onClick={() => placeIn(selTask, s)}
                       onKeyDown={(e) => e.key === 'Enter' && placeIn(selTask, s)}
                       onDragOver={(e) => {
@@ -674,31 +712,34 @@ export function InboxPage() {
                         if (t) placeIn(t, s);
                       }}
                     >
-                      {isBest ? '✦ Nhịp gợi ý' : `Trống ${fmtDuration(s.end - s.start)}`}
-                      <span>{fmtClock(s.start)}</span>
+                      <span className="fr-lb">{isBest ? '✦ Gợi ý xếp vào' : `+ Xếp vào · trống ${fmtDuration(s.end - s.start)}`}</span>
+                      <span className="fr-tm">{fmtClock(s.start)}</span>
                     </div>
                   );
                 })}
               {selTask && !fits.length && (
                 <div className="nofit">Hôm nay không còn khoảng trống đủ {fmtDuration(selTask.duration)}. Thử xếp sang ngày mai.</div>
               )}
+              {now >= TLS && now <= TLE && <div className="nw" style={{ top: pos(now) }} />}
               {scheduledToday
                 .filter((t) => (t.start as number) + t.duration > TLS)
                 .map((t) => {
                   const c = labelOf(t.labelId).color;
                   const s0 = Math.max(t.start as number, TLS);
                   const e0 = Math.min((t.start as number) + t.duration, TLE);
+                  const dur = e0 - s0;
                   return (
                     <div
                       key={t.id}
-                      className={'bk' + (t.status === 'done' || (t.start as number) + t.duration <= now ? ' done' : '')}
-                      style={{ top: pos(s0), height: `calc(${(((e0 - s0) / (TLE - TLS)) * 100).toFixed(2)}% - 2px)`, ['--c' as string]: c, background: `color-mix(in srgb, ${c} 26%, transparent)` }}
+                      className={'bk' + (t.status === 'done' || (t.start as number) + t.duration <= now ? ' done' : '') + (dur >= 60 ? ' tall' : '')}
+                      style={{ top: pos(s0), height: `calc(${(((e0 - s0) / (TLE - TLS)) * 100).toFixed(2)}% - 2px)`, ['--c' as string]: c }}
+                      title={`${t.title} · ${fmtClock(t.start as number)} – ${fmtClock((t.start as number) + t.duration)}`}
                     >
-                      {t.title}
+                      <span className="bnm">{t.title}</span>
+                      <em className="btm">{fmtClock(t.start as number)}</em>
                     </div>
                   );
                 })}
-              {now >= TLS && now <= TLE && <div className="nw" style={{ top: pos(now) }} />}
             </div>
           </aside>
         </section>

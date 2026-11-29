@@ -1,9 +1,12 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { fmtTimer, isOver, isPaused, leftSeconds } from '../lib/focus';
+import { showLocalNotification } from '../lib/notify';
+import { notifyOf } from '../lib/reminders';
 import { chime } from '../pages/focus/audio';
 import { finishRun, loadRun, RUN_EVENT, RUN_KEY } from '../store/focus';
 import { useStore } from '../store/store';
+import { workspaceKey } from '../store/workspace';
 
 /** Quá ngưỡng này thì coi như người dùng không còn ở đó nữa, không đổ chuông muộn. */
 const CHIME_WINDOW_MS = 120000;
@@ -42,6 +45,13 @@ export function useFocusWatcher(): void {
         window.dispatchEvent(new Event(RUN_EVENT));
         if (now - run.end < CHIME_WINDOW_MS) {
           chime();
+          if (notifyOf(useStore.getState().data).enabled) {
+            void showLocalNotification(
+              run.phase === 'break'
+                ? { title: 'Hết giờ nghỉ', body: 'Sẵn sàng phiên tiếp theo.', url: '/tap-trung', tag: 'focus-end' }
+                : { title: 'Hết phiên Tập trung', body: run.title ? `Bạn đã xong “${run.title}”.` : 'Bạn đã xong một phiên. Nghỉ chút nhé.', url: '/tap-trung', tag: 'focus-end' },
+            );
+          }
           if (run.phase === 'break') useStore.getState().say('Hết giờ nghỉ. Sẵn sàng phiên tiếp theo.');
         }
         resetTitle();
@@ -63,7 +73,7 @@ export function useFocusWatcher(): void {
     };
 
     const onStorage = (e: StorageEvent) => {
-      if (e.key === RUN_KEY || e.key === null) check();
+      if (e.key === workspaceKey(RUN_KEY) || e.key === null) check();
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') check();

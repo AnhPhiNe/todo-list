@@ -1,0 +1,324 @@
+"""Xác thực Supabase JWT và kiểm tra/trừ lượt dùng thử AI atomic phía server.
+
+Không bao giờ ghi IP thô, device ID thô hay access token vào log.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import logging
+import time
+import uuid
+from dataclasses import dataclass
+
+import httpx
+
+from .config import Settings
+from .telemetry import UsageBreakdown
+
+log = logging.getLogger("nhip.auth")
+
+_TOKEN_TTL_S = 60.0
+_TOKEN_CACHE_MAX = 500
+_token_cache: dict[str, tuple[VerifiedUser, float]] = {}
+
+
+@dataclass(frozen=True)
+class VerifiedUser:
+    user_id: str
+    email: str | None = None
+
+
+@dataclass(frozen=True)
+class QuotaInfo:
+    plan: str
+    credits: int
+    used: int
+    remaining: int
+    trial_exempt: bool = False
+
+    def to_dict(self) -> dict[str, str | int | bool]:
+        return {
+            "plan": self.plan,
+            "credits": self.credits,
+            "used": self.used,
+            "remaining": self.remaining,
+            "trial_exempt": self.trial_exempt,
+        }
+
+
+@dataclass(frozen=True)
+class ConsumeResult:
+    ok: bool
+    reason: str | None
+    quota: QuotaInfo | None = None
+
+
+@dataclass(frozen=True)
+class TurnTicket:
+    user_id: str
+    request_id: str
+    lease_id: str
+
+
+class AuthUnavailable(RuntimeError):
+    pass
+
+
+def clear_token_cache() -> None:
+    _token_cache.clear()
+
+
+def forget_user_tokens(user_id: str) -> None:
+    """Bỏ mọi token đã cache của một tài khoản, dùng sau khi xóa tài khoản."""
+    for key, (user, _) in list(_token_cache.items()):
+        if user.user_id == user_id:
+            _token_cache.pop(key, None)
+
+
+def effective_salt(settings: Settings) -> str:
+    if settings.ip_hash_salt is not None:
+        return settings.ip_hash_salt.get_secret_value()
+    if settings.supabase_service_role_key is not None:
+        key = settings.supabase_service_role_key.get_secret_value()
+        return hashlib.sha256(key.encode()).hexdigest()[:32]
+    return "nhip-local-salt"
+
+
+def hash_identifier(value: str, salt: str) -> str:
+    """Băm SHA-256 kèm salt cho IP hoặc device_id; chuỗi rỗng trả chuỗi rỗng."""
+    clean = value.strip()
+    if not clean:
+        return ""
+    return hashlib.sha256(f"{salt}:{clean}".encode()).hexdigest()
+
+
+def _base_url(settings: Settings) -> str:
+    return (settings.supabase_url or "").rstrip("/")
+
+
+def _service_headers(settings: Settings) -> dict[str, str]:
+    key = settings.supabase_service_role_key.get_secret_value() if settings.supabase_service_role_key else ""
+    headers = {
+        "apikey": key,
+        "Content-Type": "application/json",
+    }
+    # The Supabase gateway translates secret API keys from the apikey header.
+    if not key.startswith("sb_secret_"):
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
+async def verify_user_token(token: str, settings: Settings) -> VerifiedUser | None:
+    """Xác thực access token của người dùng với Supabase Auth (/auth/v1/user), có cache ngắn 60 giây."""
+    if not token or len(token) > 8192:
+        return None
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise AuthUnavailable()
+
+    now = time.monotonic()
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    cached = _token_cache.get(token_hash)
+    if cached and cached[1] > now:
+        return cached[0]
+
+    url = f"{_base_url(settings)}/auth/v1/user"
+    headers = {
+        "apikey": settings.supabase_service_role_key.get_secret_value(),
+        "Authorization": f"Bearer {token}",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(url, headers=headers)
+    except httpx.HTTPError as exc:
+        log.warning("supabase_auth_network_err err=%s", type(exc).__name__)
+        raise AuthUnavailable() from exc
+
+    if resp.status_code in (401, 403):
+        _token_cache.pop(token_hash, None)
+        return None
+    if resp.status_code != 200:
+        raise AuthUnavailable()
+    try:
+        data = resp.json()
+    except ValueError as exc:
+        raise AuthUnavailable() from exc
+    if not isinstance(data, dict):
+        raise AuthUnavailable()
+    uid = data.get("id")
+    if not isinstance(uid, str) or not uid:
+        return None
+    app_metadata = data.get("app_metadata")
+    if not isinstance(app_metadata, dict):
+        app_metadata = {}
+    providers = app_metadata.get("providers")
+    is_google = app_metadata.get("provider") == "google" or (isinstance(providers, list) and "google" in providers)
+    if settings.beta and (not is_google or not data.get("email_confirmed_at")):
+        return None
+
+    user = VerifiedUser(user_id=uid, email=data.get("email") if isinstance(data.get("email"), str) else None)
+    if len(_token_cache) >= _TOKEN_CACHE_MAX:
+        # Dọn các mục hết hạn trước; nếu vẫn đầy thì bỏ bớt mục cũ nhất
+        expired = [k for k, (_, exp) in _token_cache.items() if exp <= now]
+        for k in expired:
+            _token_cache.pop(k, None)
+        if len(_token_cache) >= _TOKEN_CACHE_MAX:
+            _token_cache.clear()
+    # Chỉ dùng exp để rút ngắn cache sau khi chính Auth đã xác thực token.
+    try:
+        payload = token.split(".")[1]
+        exp = int(json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["exp"])
+        ttl = min(_TOKEN_TTL_S, exp - time.time())
+        if ttl > 0:
+            _token_cache[token_hash] = (user, time.monotonic() + ttl)
+    except (IndexError, KeyError, ValueError, TypeError):
+        pass
+    return user
+
+
+def _read_quota(data: object) -> QuotaInfo | None:
+    if not isinstance(data, dict):
+        return None
+    plan = data.get("plan")
+    credits, used = data.get("credits"), data.get("used")
+    if plan not in ("free", "pro") or type(credits) is not int or type(used) is not int or credits < 0 or used < 0:
+        return None
+    exempt = data.get("trial_exempt") is True
+    return QuotaInfo(
+        plan=plan,
+        credits=credits,
+        used=used,
+        remaining=999 if exempt or plan == "pro" else max(0, credits - used),
+        trial_exempt=exempt,
+    )
+
+
+async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
+    """Đọc số lượt AI hiện tại của tài khoản từ bảng profiles."""
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise AuthUnavailable()
+
+    url = f"{_base_url(settings)}/rest/v1/profiles"
+    params = {"user_id": f"eq.{user_id}", "select": "plan,ai_credits,ai_used,ai_trial_exempt"}
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(url, headers=_service_headers(settings), params=params)
+        resp.raise_for_status()
+        rows = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        log.warning("supabase_quota_read_err err=%s", type(exc).__name__)
+        raise AuthUnavailable() from exc
+    if not isinstance(rows, list):
+        raise AuthUnavailable()
+    if not rows:
+        return QuotaInfo("free", settings.free_ai_credits, 0, settings.free_ai_credits)
+    row = rows[0]
+    if not isinstance(row, dict):
+        raise AuthUnavailable()
+    quota = _read_quota(
+        {"plan": row.get("plan"), "credits": row.get("ai_credits"), "used": row.get("ai_used"), "trial_exempt": row.get("ai_trial_exempt")}
+    )
+    if not quota:
+        raise AuthUnavailable()
+    return quota
+
+
+async def _budget_rpc(name: str, payload: dict, settings: Settings) -> object:
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        return None
+    url = f"{_base_url(settings)}/rest/v1/rpc/{name}"
+    async with httpx.AsyncClient(timeout=4.0) as client:
+        for _ in range(2):
+            try:
+                resp = await client.post(url, headers=_service_headers(settings), json=payload)
+                if resp.is_success:
+                    return resp.json()
+                if resp.status_code < 500:
+                    log.warning("beta_rpc_failed name=%s status=%s", name, resp.status_code)
+                    return None
+            except (httpx.HTTPError, ValueError) as exc:
+                log.warning("beta_rpc_retry name=%s err=%s", name, type(exc).__name__)
+    log.error("beta_rpc_unavailable name=%s", name)
+    return None
+
+
+def _ticket_payload(ticket: TurnTicket) -> dict[str, str]:
+    return {"p_user_id": ticket.user_id, "p_request_id": ticket.request_id, "p_lease_id": ticket.lease_id}
+
+
+async def reserve_turn(ticket: TurnTicket, device_hash: str, ip_hash: str, reserved_micros: int, settings: Settings) -> ConsumeResult:
+    data = await _budget_rpc(
+        "reserve_beta_ai_turn",
+        {
+            **_ticket_payload(ticket),
+            "p_device_hash": device_hash,
+            "p_ip_hash": ip_hash,
+            "p_reserved_micros": reserved_micros,
+            "p_max_accounts_per_device": settings.max_accounts_per_device,
+            "p_ip_daily_limit": settings.ip_daily_ai_limit,
+        },
+        settings,
+    )
+    if not isinstance(data, dict):
+        return ConsumeResult(False, "unavailable")
+    quota = _read_quota(data.get("quota"))
+    if data.get("ok") is True:
+        return ConsumeResult(True, None, quota) if quota else ConsumeResult(False, "unavailable")
+    reason = data.get("reason")
+    return ConsumeResult(False, reason if isinstance(reason, str) else "unavailable", quota)
+
+
+async def extend_turn(ticket: TurnTicket, extra_micros: int, settings: Settings) -> bool:
+    """Xin thêm dự trù cho một bước model. Không xác nhận được (từ chối, lỗi mạng) thì coi như bị từ chối."""
+    data = await _budget_rpc("extend_beta_ai_turn", {**_ticket_payload(ticket), "p_extra_micros": extra_micros}, settings)
+    if isinstance(data, dict) and data.get("ok") is True:
+        return True
+    reason = data.get("reason") if isinstance(data, dict) else "unavailable"
+    log.info("beta_extend_rejected reason=%s", reason if isinstance(reason, str) else "unavailable")
+    return False
+
+
+async def settle_turn(
+    ticket: TurnTicket,
+    usage_micros: int | None,
+    refund: bool,
+    settings: Settings,
+    *,
+    model_calls: int | None = None,
+    usage: UsageBreakdown | None = None,
+) -> QuotaInfo | None:
+    payload: dict[str, object] = {**_ticket_payload(ticket), "p_used_micros": usage_micros, "p_refund": refund}
+    if model_calls is not None:
+        payload["p_model_calls"] = model_calls
+    if usage is not None:
+        payload["p_input_tokens"] = usage.input_tokens
+        payload["p_cached_tokens"] = min(usage.cached_tokens, usage.input_tokens)
+        payload["p_output_tokens"] = usage.output_tokens
+    return _read_quota(await _budget_rpc("settle_beta_ai_turn", payload, settings))
+
+
+async def delete_account(user_id: str, settings: Settings) -> bool:
+    """Gỡ liên hệ trong góp ý, ẩn danh sổ lượt AI rồi xóa auth user bằng Admin API (kéo theo user_states, profiles)."""
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise AuthUnavailable()
+    try:
+        uid = str(uuid.UUID(user_id))
+    except ValueError:
+        return False
+    if await _budget_rpc("prepare_account_deletion", {"p_user_id": uid}, settings) is not True:
+        return False
+    url = f"{_base_url(settings)}/auth/v1/admin/users/{uid}"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.delete(url, headers=_service_headers(settings))
+    except httpx.HTTPError as exc:
+        log.warning("supabase_delete_user_err err=%s", type(exc).__name__)
+        return False
+    # 404: tài khoản đã bị xóa từ trước, coi như xong.
+    if not resp.is_success and resp.status_code != 404:
+        log.warning("supabase_delete_user_failed status=%s", resp.status_code)
+        return False
+    forget_user_tokens(uid)
+    return True

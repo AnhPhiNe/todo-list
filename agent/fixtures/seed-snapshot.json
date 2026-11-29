@@ -1972,5 +1972,6 @@
   "settings": {
     "focusGoalMinutes": 120
   },
-  "memories": []
+  "memories": [],
+  "supportsSeries": true
 }

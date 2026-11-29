@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useFreshKeys, useJustChanged } from '../../lib/feedback';
 import { mondayOf, streak, weekCount, weekStates, type DayState } from '../../lib/habits';
 import type { Habit, Label } from '../../store/types';
 import { Check, colorVar, dm, Flame, WL } from './parts';
@@ -28,8 +29,18 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
   const on = !!h.log[today];
   const wn = weekCount(h, today);
   const ok = wn >= h.perWeek;
+  // ô tuần vừa tưới đổ màu từ dưới lên, số chuỗi lật khi đổi
+  const filled = useFreshKeys(cells.filter((c) => c.state === 'done').map((c) => c.date), 450, 2);
+  const flip = useJustChanged(s, 400);
   return (
-    <div className={'hr' + (on ? ' done' : '') + (selected ? ' sel' : '')} style={colorVar(label.color)} data-id={h.id} onClick={() => onSelect(h.id)}>
+    <div
+      className={'hr' + (on ? ' done' : '') + (selected ? ' sel' : '')}
+      style={colorVar(label.color)}
+      data-id={h.id}
+      role="group"
+      aria-label={`${h.name}, ${label.name}${h.at ? `, ${h.at}` : ''}, ${wn} trên ${h.perWeek} lần tuần này`}
+      onClick={() => onSelect(h.id)}
+    >
       <button
         type="button"
         className="ck"
@@ -47,21 +58,14 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
           <button type="button" className="nmb" data-nm={h.id} aria-current={selected ? 'true' : undefined} onClick={() => onSelect(h.id)}>
             {h.name}
           </button>
-          <span className={'wkc' + (ok ? ' ok' : '')} title="Tiến độ tuần này">
+          <span className={'wkc' + (ok ? ' ok' : '')} title={`${wn}/${h.perWeek} lần tuần này`}>
             {wn}/{h.perWeek}
             {ok ? ' ✓' : ''}
           </span>
         </div>
-        <div className="mt">
-          {label.name}
-          <em>·</em>
-          {h.perWeek} lần/tuần
-          {h.at && (
-            <>
-              <em>·</em>
-              {h.at}
-            </>
-          )}
+        <div className="mt" title={label.name}>
+          <i aria-hidden="true" />
+          {h.at ?? ''}
         </div>
       </div>
       <div
@@ -86,7 +90,7 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
             <button
               key={c.date}
               type="button"
-              className={CLS[c.state] + (c.isToday ? ' t' : '')}
+              className={CLS[c.state] + (c.isToday ? ' t' : '') + (filled.has(c.date) ? ' fill' : '')}
               title={title}
               aria-label={`${h.name}, ${title}`}
               aria-pressed={c.state === 'done'}
@@ -101,7 +105,7 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
       </div>
       <div className="sk" title="Chuỗi hiện tại">
         <Flame dim={s === 0} />
-        {s} <small>ngày</small>
+        <span className={flip ? 'flipn' : undefined}>{s}</span> <small>ngày</small>
       </div>
     </div>
   );

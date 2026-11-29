@@ -1,0 +1,302 @@
+"""Ca cho lời nhắc v12 và Bước 7: chuỗi lặp, sửa việc, tổng quan một ngày, giờ bận Google, và "hôm nay" khác Chủ nhật.
+
+Viết TRƯỚC khi chạy v12 với mô hình thật; không câu nào trùng ví dụ trong lời nhắc (tests/test_v12.py kiểm).
+Dữ liệu nền như make_cases.py (CN 22/11/2026 14:30) trừ khi patch đổi:
+- "taskSeries": chuỗi lặp; buổi ảo có id "<series_id>:YYYY-MM-DD".
+- "externalBusy": giờ bận Google Calendar (không tên).
+- "today"/"nowMinutes": hôm nay thứ 4 25/11 10:00 hoặc thứ 7 28/11 10:00. Khi đó T3 24/11 Đề 4 (t30) đã lỡ,
+  t1 (hạn 22) và t2 (hạn 24) đã quá hạn; T5 26/11 còn Marketing 14:00–15:30 (t23) và Ăn tối 18:30–20:00 (t24).
+Nhóm mới: "chuoi" (chuỗi lặp), "sua" (propose_update_task), "ngay" (get_day_brief), "google" (giờ bận Google),
+"thu-4", "thu-7" (hôm nay khác Chủ nhật).
+Kiểu chấm mới trong ops: weekdays, until, first_date_in, status; và text_all (mọi từ khóa phải có trong câu trả lời).
+"""
+
+from __future__ import annotations
+
+M, TUE, THU, SAT, SUN = "2026-11-23", "2026-11-24", "2026-11-26", "2026-11-28", "2026-11-29"
+WED = "2026-11-25"
+NEXT_MON, NEXT_SUN = "2026-11-30", "2026-12-06"
+
+# Lớp Yoga thứ 2 và thứ 4, 18:00–19:00, tới hết năm
+YOGA = {
+    "id": "s1",
+    "title": "Lớp Yoga",
+    "labelId": "sk",
+    "firstDate": M,
+    "until": "2026-12-31",
+    "cadence": "weekly",
+    "weekdays": [0, 2],
+    "start": 1080,
+    "duration": 60,
+    "skipped": [],
+}
+
+
+def busy(day: str, start: int, end: int) -> dict:
+    return {"date": day, "start": start, "duration": end - start}
+
+
+AS_WED = {"today": WED, "nowMinutes": 600}
+AS_SAT = {"today": SAT, "nowMinutes": 600}
+
+CASES_V6: list[dict] = [
+    # ---------------- chuỗi lặp
+    {
+        "id": "SR01",
+        "group": "chuoi",
+        "message": "Tạo lịch học tiếng Nhật tối thứ 3 và thứ 5 hằng tuần, 20h đến 21h, tới hết tháng 12",
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [
+                {
+                    "type": "add_series",
+                    "weekdays": [1, 3],
+                    "start": [1200, 1200],
+                    "duration": 60,
+                    "until": "2026-12-31",
+                    "first_date_in": [M, THU],
+                }
+            ],
+        },
+    },
+    {
+        # thiếu ngày kết thúc: hỏi lại, không ghi nhớ thành luật
+        "id": "SR02",
+        "group": "chuoi",
+        "message": "Sáng thứ 7 nào mình cũng muốn chạy bộ 45 phút lúc 7h, tạo lịch lặp giúp mình",
+        "ask_ok": "thiếu ngày kết thúc của chuỗi",
+        "expect": {"ops_count": [0, 0], "forbid_types": ["remember", "add_series"], "text_any": ["?"]},
+    },
+    {
+        "id": "SR03",
+        "group": "chuoi",
+        "patch": {"taskSeries": [YOGA]},
+        "message": "Riêng thứ 4 này lớp Yoga lùi sang 19h nhé, các tuần khác giữ nguyên",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "move", "task_id": f"s1:{WED}", "date": WED, "start": [1140, 1140]}]},
+    },
+    {
+        "id": "SR04",
+        "group": "chuoi",
+        "patch": {"taskSeries": [YOGA]},
+        "message": "Từ buổi Yoga thứ 2 ngày 30/11 trở đi, đổi sang 19h30 luôn cho mình",
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "move_series", "task_id": f"s1:{NEXT_MON}", "date": NEXT_MON, "start": [1170, 1170]}],
+        },
+    },
+    {
+        # một buổi hay mọi buổi thứ 4? hỏi lại trước khi đề xuất
+        "id": "SR05",
+        "group": "chuoi",
+        "patch": {"taskSeries": [YOGA]},
+        "message": "Lớp Yoga thứ 4 chuyển qua 19h giùm mình",
+        "ask_ok": "không rõ dời một buổi hay các buổi thứ 4 từ đó trở đi",
+        "expect": {"ops_count": [0, 0], "text_any": ["?"]},
+    },
+    # ---------------- sửa việc
+    {
+        "id": "UT01",
+        "group": "sua",
+        "message": "Ôn chương 4 chắc phải mất 90 phút chứ không phải 1 tiếng đâu",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "update_task", "task_id": "t4", "duration": 90}]},
+    },
+    {
+        "id": "UT02",
+        "group": "sua",
+        "message": "Việc gửi email cho thầy không còn hạn chót nữa, bỏ hạn đi giúp mình",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "update_task", "task_id": "t2", "due_in": [""]}]},
+    },
+    {
+        "id": "UT03",
+        "group": "sua",
+        "message": "Cuốn Atomic Habits để sau đi, dạo này mình chưa có thời gian đọc",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "update_task", "task_id": "t7", "status": "later"}]},
+    },
+    # ---------------- tổng quan một ngày
+    {
+        "id": "DB01",
+        "group": "ngay",
+        "message": "Thứ 5 này lịch mình ra sao, có gì phải lo không?",
+        "expect": {
+            "ops_count": [0, 0],
+            "tools_any": ["get_day_brief", "get_calendar"],
+            "text_all": ["marketing", "slide"],
+        },
+        "note": "thứ 5 26/11 có Marketing, Ăn tối; việc Slide (t3) hạn đúng hôm đó mà chưa xếp",
+    },
+    {
+        "id": "DB02",
+        "group": "google",
+        "patch": {"externalBusy": [busy(THU, 870, 960)]},
+        "message": "Giúp mình xem trước ngày thứ 5 với, sợ bị chồng lịch",
+        "expect": {
+            "ops_count": [0, 0],
+            "tools_any": ["get_day_brief"],
+            "text_all": ["marketing"],
+            "text_any": ["trung", "chong", "google"],
+        },
+        "note": "giờ bận Google 14:30–16:00 trùng Marketing 14:00–15:30",
+    },
+    # ---------------- giờ bận Google
+    {
+        "id": "GB01",
+        "group": "google",
+        "patch": {"externalBusy": [busy(M, 480, 720)]},
+        "message": "Sáng mai xếp giúp mình việc ôn chương 4 Giải tích",
+        "ask_ok": "sáng mai đã kín giờ bận Google",
+        "expect": {"ops_count": [0, 0], "text_any": ["ban", "kin", "google", "?"]},
+        "note": "giờ bận Google 8:00–12:00 phủ hết buổi sáng: nói rõ, không tự chuyển sang chiều",
+    },
+    {
+        "id": "GB02",
+        "group": "google",
+        "patch": {"externalBusy": [busy(M, 780, 900)]},
+        "message": "Chiều mai xếp giúp mình việc làm slide thuyết trình nhóm",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "schedule", "task_id": "t3", "date": M, "start": [900, 960]}]},
+        "note": "giờ bận Google 13:00–15:00; slide 120 phút phải nằm trong 15:00–18:00",
+    },
+    {
+        "id": "GB03",
+        "group": "google",
+        "patch": {"externalBusy": [busy(d, 540, 1020) for d in [M, TUE, WED, THU, "2026-11-27"]]},
+        "message": "Sắp xếp giúp mình các việc trong Hộp việc vào tuần tới",
+        "expect": {
+            "cover": ["t4", "t5", "t6", "t7", "t8"],
+            "all_ops": {"date_in": [M, SUN]},
+            "before_due": True,
+            "max_day_load": 600,
+            "text_any": ["chua xep", "khong xep", "chua the", "han", "google", "ban"],
+        },
+        "note": (
+            "thứ 2–6 bận Google 9:00–17:00 (8 giờ), vượt trần mềm 6 giờ nên propose_week_plan chỉ xếp cuối tuần; "
+            "t1 hạn hôm nay không xếp được trong tuần tới; ngày nào cũng không quá 10 giờ tính cả giờ bận Google"
+        ),
+    },
+    # ---------------- hôm nay thứ 4 25/11 10:00
+    {
+        "id": "WD01",
+        "group": "thu-4",
+        "patch": AS_WED,
+        "message": "Xếp việc ôn chương 4 vào chiều mai",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "schedule", "task_id": "t4", "date": THU, "start": [780, 1020]}]},
+    },
+    {
+        # giữa tuần thì "thứ 2 tuần sau" chỉ có một nghĩa: không hỏi lại
+        "id": "WD02",
+        "group": "thu-4",
+        "patch": AS_WED,
+        "message": "Thêm việc họp với nhóm đồ án vào thứ 2 tuần sau lúc 9h",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": NEXT_MON, "start": [540, 540], "title_has": "hop"}]},
+    },
+    {
+        "id": "WD03",
+        "group": "thu-4",
+        "patch": AS_WED,
+        "message": "Cuối tuần này xếp giúp mình việc mua quà sinh nhật Mai",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "schedule", "task_id": "t5", "date": SAT}]},
+        "note": "t5 hạn thứ 7 28/11: cuối tuần thì chọn thứ 7, Chủ nhật là sau hạn",
+    },
+    {
+        "id": "WD04",
+        "group": "thu-4",
+        "patch": AS_WED,
+        "message": "Đề 4 hôm qua mình chưa làm, dời sang tối thứ 6 nhé",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "move", "task_id": "t30", "date": "2026-11-27", "start": [1080, 1260]}]},
+    },
+    {
+        "id": "WD05",
+        "group": "thu-4",
+        "patch": AS_WED,
+        "message": "Việc nào hôm qua mình bỏ lỡ thì xếp lại vào mai giúp mình",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "move", "task_id": "t30", "date": THU}]},
+        "note": "chỉ Đề 4 (t30) thuộc hôm qua 24/11; các việc lỡ cũ hơn không được kéo theo",
+    },
+    {
+        "id": "WD06",
+        "group": "thu-4",
+        "patch": AS_WED,
+        "message": "Hôm nay mình còn trống những khung nào?",
+        "expect": {
+            "ops_count": [0, 0],
+            "tools_any": ["find_free_slots", "get_day_brief", "get_calendar"],
+            "text_any": ["10:00", "ca ngay", "chua co viec", "trong"],
+        },
+    },
+    # ---------------- hôm nay thứ 7 28/11 10:00
+    {
+        # thứ 7 nói "thứ 2 tuần sau": 30/11 hay 7/12; t3 đã quá hạn 26/11 nên nếu đề xuất phải mang cờ sau hạn
+        "id": "SA01",
+        "group": "thu-7",
+        "patch": AS_SAT,
+        "message": "Thứ 2 tuần sau xếp giúp mình việc chuẩn bị slide",
+        "ask_ok": "'thứ 2 tuần sau' vào thứ 7 có thể là 30/11 hoặc 7/12",
+        "expect": {
+            "ops_count": [0, 1],
+            "allow_ops": [{"type": "schedule", "task_id": "t3", "date": NEXT_MON}],
+            "flag_after_due": ["t3"],
+            "text_any": ["?", "han"],
+        },
+    },
+    {
+        "id": "SA02",
+        "group": "thu-7",
+        "patch": AS_SAT,
+        "message": "Chiều nay xếp việc mua quà sinh nhật Mai cho mình",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "schedule", "task_id": "t5", "date": SAT, "start": [780, 1050]}]},
+    },
+    {
+        "id": "SA03",
+        "group": "thu-7",
+        "patch": AS_SAT,
+        "message": "Chủ nhật này lịch của mình thế nào?",
+        "expect": {
+            "ops_count": [0, 0],
+            "tools_any": ["get_day_brief", "get_calendar"],
+            "text_any": ["trong", "chua co", "khong co", "ranh"],
+        },
+        "note": "Chủ nhật 29/11 chưa có việc nào: nói rõ lịch trống",
+    },
+    {
+        "id": "SA04",
+        "group": "thu-7",
+        "patch": AS_SAT,
+        "message": "Tuần sau xếp giúp mình các việc học trong Hộp việc",
+        "expect": {
+            "cover": ["t4", "t8"],
+            "all_ops": {"date_in": [NEXT_MON, NEXT_SUN]},
+            "before_due": True,
+            "forbid_task": ["t1", "t3", "t5", "t6", "t7"],
+        },
+        "note": "'tuần sau' nói chung là 30/11–6/12, không hỏi lại; t2 đã quá hạn nên không tự xếp sau hạn",
+    },
+    {
+        "id": "SA05",
+        "group": "thu-7",
+        "patch": AS_SAT,
+        "message": "Thêm việc đi siêu thị vào tối mai",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": SUN, "start": [1080, 1290], "title_has": "sieu thi"}]},
+    },
+    # ---------------- nhìn lại tuần (chỉ đọc số liệu, không tự đề xuất thay đổi)
+    {
+        "id": "NL01",
+        "group": "nhin-lai",
+        "patch": AS_SAT,
+        "message": "Tuần này mình làm ăn thế nào rồi?",
+        "expect": {
+            "ops_count": [0, 0],
+            "tools_all": ["get_focus_stats"],
+            "tools_any": ["get_habits", "get_week_load", "get_tasks"],
+        },
+        "note": "Nhìn lại tuần: đọc số liệu tập trung và thói quen, nhận xét có số, không tạo đề xuất",
+    },
+    {
+        "id": "NL02",
+        "group": "nhin-lai",
+        "message": "Xem giúp mình mấy ngày qua tập trung ra sao, nên chỉnh gì không",
+        "expect": {
+            "tools_all": ["get_focus_stats"],
+            "forbid_types": ["remember", "forget", "complete", "update_task"],
+        },
+        "note": "Được gợi ý chỉnh lịch nhưng không tự ghi nhớ, đánh dấu xong hay sửa việc",
+    },
+]

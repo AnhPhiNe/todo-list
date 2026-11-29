@@ -1,0 +1,172 @@
+# Hướng dẫn triển khai Nhịp (Vercel + Supabase + Hugging Face Spaces)
+
+Kiến trúc sản phẩm sử dụng 3 nền tảng miễn phí/chi phí thấp:
+- **Frontend & PWA (`src/`)**: **Vercel**
+- **Auth (Google OAuth) + Database + Realtime + Feedback**: **Supabase** (`nhip` — `https://veupiwccwwfwyyemwyio.supabase.co`)
+- **AI Agent FastAPI + LangGraph SSE (`agent/`)**: **Hugging Face Spaces (Docker)**
+
+---
+
+## 1. Cấu hình Google OAuth trên Supabase
+
+1. Tạo OAuth Client trong [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials):
+   - Application type: **Web application**
+   - Authorized redirect URI:
+     ```
+     https://veupiwccwwfwyyemwyio.supabase.co/auth/v1/callback
+     ```
+2. Vào **Supabase Dashboard → Authentication → Providers → Google**:
+   - Bật **Enable Sign in with Google** và dán `Client ID` + `Client Secret`.
+3. Vào **Supabase Dashboard → Authentication → URL Configuration**:
+   - **Site URL**: `https://<domain-vercel-cua-ban>.vercel.app`
+   - **Redirect URLs**: thêm:
+     - `https://<domain-vercel-cua-ban>.vercel.app/**`
+     - `http://localhost:5173/**`
+     - `http://127.0.0.1:5173/**`
+
+> Kiểm trạng thái migration trên DB preview trước khi cấu hình backend. Migration `20261127132403_beta_ai_budget.sql` thêm sổ lượt, công tắc AI và giới hạn góp ý. Sau khi áp migration này, dùng backend mới vì hai hàm trừ và hoàn lượt cũ đã bị rút quyền thực thi. Công tắc AI mặc định tắt.
+
+**Trạng thái preview của project `nhip`.** Lịch sử Supabase ghi bản nền `nhip_auth_sync_quota` ở phiên bản `20261127040830` và bản `beta_ai_budget` ở `20261127182401`. Chúng tương ứng với hai tệp migration hiện có trong repo. Đối chiếu các phiên bản đã áp trước khi dùng lệnh đồng bộ migration để tránh chạy lại cùng thay đổi.
+
+Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nhip`. Dữ liệu thử được hoàn tác và AI vẫn tắt. Google OAuth đang tắt tại lần kiểm tra, cần cấu hình trước khi kiểm luồng đăng nhập thật.
+>
+> Để tăng lượt AI cho một người dùng cụ thể, mở **Table Editor → `profiles`** và tăng cột `ai_credits` (hoặc đổi `plan` thành `pro`). Để đọc góp ý người dùng Threads, mở **Table Editor → `feedback`**.
+>
+> Sau khi áp migration beta, chủ dự án có thể miễn lượt thử cho tài khoản của mình. Lấy đúng `User UID` trong **Authentication → Users**, tìm hàng tương ứng trong `profiles` rồi đặt `ai_trial_exempt` thành `true`. Các lượt đó vẫn tính chi phí vào ngân sách chung và chịu giới hạn tần suất. Quyền này chỉ tác động đến lượt thử AI. RLS vẫn giới hạn dữ liệu theo tài khoản.
+
+---
+
+## 2. Triển khai Backend Trợ lý (`agent/`) lên Hugging Face Spaces (Docker)
+
+1. Tạo một Space mới trên Hugging Face:
+   - SDK: **Docker** (Blank)
+   - Visibility: **Public** *(trình duyệt trên Vercel cần gọi được API; mọi khóa bí mật được giữ kín trong Space Secrets)*
+2. Tạo file `README.md` ở root của HF Space với frontmatter:
+   ```yaml
+   ---
+   title: Nhip Agent
+   emoji: 🌱
+   colorFrom: indigo
+   colorTo: green
+   sdk: docker
+   app_port: 7860
+   ---
+   ```
+3. Push nội dung bên trong thư mục `agent/` (`Dockerfile`, `pyproject.toml`, `app/`) lên Space repo (tuyệt đối **không** push `agent/.env`!).
+4. Vào **Space Settings → Variables and secrets**:
+   - **Secrets** (bảo mật tuyệt đối):
+     - `OPENAI_API_KEY` = khóa OpenAI / nhà cung cấp model của bạn
+     - `SUPABASE_SERVICE_ROLE_KEY` = Service Role key trong Supabase Project Settings → API
+     - `IP_HASH_SALT` = chuỗi ngẫu nhiên bất kỳ dài >= 24 ký tự
+   - **Variables**:
+     - `OPENAI_MODEL` = `gpt-6.1-terra` *(hoặc model bạn muốn)*
+     - `OPENAI_REASONING_EFFORT` = `medium` *(hoặc `low` để nhanh và rẻ hơn)*
+     - `SUPABASE_URL` = `https://veupiwccwwfwyyemwyio.supabase.co`
+     - `ALLOWED_ORIGINS` = `https://<domain-vercel-cua-ban>.vercel.app`
+     - `DEPLOYMENT` = `beta`
+     - `FORWARDED_ALLOW_IPS` = chỉ các địa chỉ proxy mà nhà cung cấp xác nhận. Không dùng `*`.
+     - `RATE_LIMIT` = `10/minute`
+     - `IP_DAILY_AI_LIMIT` = `40`
+     - `MAX_ACCOUNTS_PER_DEVICE` = `2`
+     - `INPUT_USD_PER_MILLION` và `OUTPUT_USD_PER_MILLION` = giá Standard USD cho mỗi triệu token của model đang dùng. Ví dụ giá GPT‑6.1 Terra là `1` và `5` theo [trang model OpenAI](https://developers.openai.com/api/docs/models/gpt-6.1-terra). Kiểm lại giá khi đổi model hoặc trước khi mở beta.
+     - `CACHED_USD_PER_MILLION` = giá token đầu vào trúng bộ nhớ đệm (ví dụ `0.05` hoặc `0.1`, kiểm trên trang giá). Để trống thì sổ tính token đệm theo giá đầy đủ, ghi cao hơn chi thực khoảng 2 lần.
+     - `BETA_DAILY_CAP_MICROS` = trần ngày đang đặt ở `beta_ai_switch.daily_cap_micros` (mặc định `2000000`). Backend từ chối khởi động nếu dự trù 1 bước model lớn hơn 25% số này.
+5. Kiểm tra endpoint sống: `https://<user>-<space>.hf.space/health` phải trả `{"ok": true, "auth": true, ...}`.
+6. Dùng một tiến trình backend cho phiên duyệt LangGraph. Ngân sách và lượt dùng nằm trong Postgres nên giữ qua restart. Phiên duyệt đang mở trong bộ nhớ hết hiệu lực nếu tiến trình khởi động lại.
+7. Chạy kiểm thử DB preview với AI giả trước. Khi thử model thật, dùng project OpenAI riêng cho pilot và cùng sổ ngân sách dùng cho vòng thử.
+
+### Sổ ngân sách beta (từ migration `20261129100000_beta_ai_step_reserve.sql`)
+
+**Áp migration `20261129100000_beta_ai_step_reserve.sql` và `20261129100100_account_security.sql` trước khi deploy backend mới.** Backend mới gọi `extend_beta_ai_turn`, `prepare_account_deletion` và gửi số token khi đối soát. Backend cũ vẫn chạy được sau migration.
+
+- **Dự trù theo bước.** Khi nhận lượt, sổ chỉ giữ chỗ cho 1 bước model: đầu vào tối đa `MAX_MODEL_INPUT_BYTES` + 4096 token theo giá đầy đủ, cộng `MAX_MODEL_OUTPUT_TOKENS` token ra. Với giá 1/5 USD, mỗi bước khoảng 0,08 USD. Từ bước thứ 2, backend xin thêm 1 bước (`extend_beta_ai_turn`) ngay trước khi gọi model. Bị từ chối thì Trợ lý dừng gọn, báo "Trợ lý đã chạm giới hạn chi phí hôm nay" và vẫn giữ các đề xuất đã soạn.
+- **Đối soát.** Lượt xong thì ghi chi phí đo từ token, token đệm tính theo `CACHED_USD_PER_MILLION`. Nếu không đo đủ mọi bước, hoặc lượt bị hủy, lỗi hay hết giờ, sổ ghi theo số bước đã gọi model nhân dự trù một bước. Chưa gọi model lần nào thì ghi 0. **Chỉ hoàn lượt dùng thử khi chưa gọi model.**
+- **Trần trong Table Editor → `beta_ai_switch`.** Sửa trực tiếp, không cần migration:
+  - `daily_cap_micros`: trần theo ngày Việt Nam, mặc định `2000000` = 2 USD. Đổi số này thì đổi cả `BETA_DAILY_CAP_MICROS` của Space.
+  - `total_cap_micros`: trần cả đợt beta, mặc định `20000000` = 20 USD.
+  - `new_trial_accounts_per_day`: số tài khoản mới được nhận lượt dùng thử mỗi ngày, mặc định `30`. Người đến sau vẫn dùng app bình thường; Trợ lý báo `trial_full`.
+  - `enabled`: công tắc AI. Tắt thì lượt mới bị từ chối và lượt đang chạy dừng ở bước kế tiếp.
+- **Xem chi phí:** view `beta_ai_daily_cost` (chỉ service role/quản trị đọc được) có số lượt, lượt đang mở, lượt hoàn, `spent_micros`/`spent_usd`, số bước model và token vào/đệm/ra theo ngày. Sau 2–3 ngày đầu, đo lại và chỉnh trần.
+- **Lượt dùng thử:** tài khoản mới có 10 lượt (`profiles.ai_credits`). Góp ý đầu tiên dài từ 20 ký tự được cộng 5 lượt một lần (`profiles.feedback_bonus_granted`). Không có header `X-Nhip-Device` thì không cấp lượt thử (`device_required`). Duyệt đề xuất không tốn lượt.
+- **Xóa tài khoản:** `POST /agent/account/delete` kèm Bearer JWT. Backend gỡ liên hệ trong `feedback`, ẩn danh `beta_ai_turns` (giữ chi phí để trần không bị nới), rồi xóa auth user bằng Admin API. `user_states` và `profiles` bị xóa theo.
+- Mỗi tài khoản giới hạn 3 góp ý mỗi ngày, toàn hệ thống tối đa 300 góp ý mỗi ngày.
+8. Sau khi xác nhận ca OAuth, trừ và hoàn lượt, đồng thời và khôi phục, quản trị viên bật AI ở hàng `public.beta_ai_switch`. Tắt lại hàng này để từ chối lượt AI mới. Kiểm thêm giới hạn chi tiêu cấp project OpenAI làm lớp dự phòng.
+
+---
+
+## 3. Triển khai Frontend lên Vercel
+
+1. Kết nối repo trên [Vercel](https://vercel.com), Framework Preset: **Vite**, Build Command: `npm run build`, Output Directory: `dist` (`vercel.json` ở root đã cấu hình sẵn SPA rewrite).
+2. Thêm 3 biến môi trường trong **Vercel → Project Settings → Environment Variables**:
+   - `VITE_SUPABASE_URL` = `https://veupiwccwwfwyyemwyio.supabase.co`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` = `sb_publishable_u1eq65KUErVPtrU9tQYS_Q_Rl8qbJXA`
+   - `VITE_AGENT_URL` = `https://<user>-<space>.hf.space`
+3. Deploy và kiểm tra:
+   - Mở thử bằng khách (không cần đăng nhập) → dùng mượt `Hôm nay`, `Hộp việc`, `Lịch`, `Nhật ký`.
+   - Đăng nhập Google rồi gửi **Góp ý** ở đáy Sidebar hoặc Hub Mobile. Kiểm bảng `feedback`, và xác nhận gửi lại ngay bị giới hạn.
+   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 10 lượt AI ban đầu và từ chối khi hết lượt. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
+
+## 4. Thử đọc giờ bận Google Calendar trên preview
+
+1. Bật Google Calendar API trong project Google Cloud dùng cho OAuth preview. Dùng URL preview ổn định và thêm đường dẫn `/lich` của URL đó vào danh sách redirect được phép trong Supabase.
+2. Chỉ đặt `VITE_GOOGLE_CALENDAR_PREVIEW=true` ở môi trường Preview của Vercel và build lại. Trong Nhịp, đăng nhập Google, mở Cài đặt và chọn **Kết nối Google Calendar**. Bước này xin quyền `calendar.freebusy` riêng để đọc giờ bận của lịch chính.
+3. Kiểm một khung qua nửa đêm, khung trùng nhau và khung bận đúng lúc đề xuất xếp việc. Xác nhận cả Xếp nhanh và Trợ lý tránh các khung đó, kể cả khi dữ liệu mới được đọc sau lúc tạo đề xuất.
+4. Kiểm hết quyền, đổi tài khoản và **Ngắt kết nối trong Nhịp**. Ngắt kết nối xóa các khung bận trong Nhịp và dừng đọc tiếp. Nếu muốn thu hồi luôn quyền Google, quản lý quyền của ứng dụng trong tài khoản Google.
+
+Khi dùng Trợ lý, dữ liệu Calendar của tích hợp này chỉ gồm ngày và khoảng giờ bận. Tên sự kiện và token Google không được đưa vào yêu cầu Trợ lý. Kiểm quy trình xác minh OAuth trước khi bật tính năng cho người dùng ngoài nhóm test.
+
+## 5. Thông báo đẩy
+
+Nhịp gửi nhắc việc và thói quen bằng Web Push, kể cả khi người dùng đã đóng app. Tính năng chỉ dành cho tài khoản đã đăng nhập; dữ liệu khách chỉ nằm trên máy nên không có nhắc từ server.
+
+Luồng chạy: trình duyệt lưu đăng ký đẩy vào `push_subscriptions` và gửi lịch nhắc 8 ngày tới qua RPC `replace_push_reminders`. Mỗi phút, `pg_cron` chạy `public.invoke_send_reminders()`. Hàm này chỉ gọi Edge Function `send-reminders` khi có nhắc đến hạn. Function nhận nhắc qua `claim_due_push_reminders` rồi gửi tới mọi thiết bị của người đó. Nhắc trễ quá 10 phút bị bỏ qua, không gửi muộn. Job `nhip-cleanup-push-reminders` chạy lúc 03:17 giờ Việt Nam, xóa nhắc đã gửi và nhắc quá hạn hơn 1 ngày.
+
+1. **Tạo khóa.** Chạy `node scripts/gen-vapid.mjs` trên máy của bạn. Script in ra `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` và một `CRON_SECRET` ngẫu nhiên. Lưu vào trình quản lý mật khẩu. Không commit, không dán vào chat hay issue. Đổi cặp VAPID làm mọi đăng ký cũ hết hiệu lực, người dùng phải bật lại thông báo.
+2. **Áp migration** `supabase/migrations/20261130090000_push_reminders.sql`. Migration bật `pg_cron` (cài vào `pg_catalog` theo yêu cầu của tiện ích) và `pg_net` (schema `extensions`), tạo bảng, RPC và 2 job cron. Trước khi có secret trong Vault, job mỗi phút không làm gì. Sau đó chạy `supabase/tests/push_reminders.sql` trên DB preview; tệp này tự hoàn tác.
+3. **Đặt secrets cho function** (thay `<...>` bằng giá trị từ bước 1):
+   ```bash
+   supabase secrets set --project-ref veupiwccwwfwyyemwyio \
+     CRON_SECRET=<CRON_SECRET> \
+     VAPID_PUBLIC_KEY=<VAPID_PUBLIC_KEY> \
+     VAPID_PRIVATE_KEY=<VAPID_PRIVATE_KEY> \
+     VAPID_SUBJECT=mailto:<email-lien-he-cua-ban>
+   ```
+   `SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY` có sẵn trong Edge Functions, không cần đặt. `VAPID_SUBJECT` là `mailto:` hoặc URL `https://` để dịch vụ đẩy liên hệ khi có sự cố.
+4. **Deploy function:**
+   ```bash
+   supabase functions deploy send-reminders --no-verify-jwt --project-ref veupiwccwwfwyyemwyio
+   ```
+   `--no-verify-jwt` cần thiết vì `pg_net` gọi bằng header `x-cron-secret`, không có JWT. Gọi thiếu hoặc sai secret thì function trả 401.
+5. **Tạo 2 secret trong Supabase Vault.** Mở **SQL Editor** và chạy (secret phải trùng `CRON_SECRET` ở bước 3):
+   ```sql
+   select vault.create_secret(
+     'https://veupiwccwwfwyyemwyio.supabase.co/functions/v1/send-reminders',
+     'send_reminders_url',
+     'URL Edge Function gửi nhắc Nhịp'
+   );
+   select vault.create_secret('<CRON_SECRET>', 'cron_secret', 'Secret pg_cron gọi send-reminders');
+   ```
+   Khi đổi secret, cập nhật cả hai nơi:
+   ```sql
+   select vault.update_secret((select id from vault.secrets where name = 'cron_secret'), '<CRON_SECRET_MOI>');
+   ```
+   rồi `supabase secrets set CRON_SECRET=<CRON_SECRET_MOI>`. Không lưu giá trị thật trong repo hay trong migration.
+6. **Vercel:** thêm `VITE_VAPID_PUBLIC_KEY` = `VAPID_PUBLIC_KEY` (khóa công khai, an toàn khi nằm trong bundle) cho Production và Preview, rồi build lại.
+7. **Kiểm tra:**
+   - Đăng nhập, bật thông báo trong app, tạo một việc có giờ nhắc 2–3 phút tới rồi đóng app. Thông báo đến trễ tối đa khoảng 1 phút so với giờ hẹn.
+   - `select jobname, schedule, active from cron.job where jobname like 'nhip-%';` phải có 2 job.
+   - `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;` xem job chạy có lỗi không.
+   - `select status_code, content, created from net._http_response order by created desc limit 5;` xem phản hồi của function, dạng `{"claimed":1,"sent":1,"failed":0,"removed":0}`. `pg_net` chỉ giữ phản hồi 6 giờ.
+   - Log function chỉ ghi số lượng, không ghi tiêu đề, nội dung nhắc hay endpoint.
+
+**Giới hạn và lưu ý**
+- **iPhone/iPad** chỉ nhận Web Push khi đã **Thêm vào Màn hình chính** và mở Nhịp từ biểu tượng đó (iOS/iPadOS 16.4 trở lên). Quyền thông báo phải được xin từ một thao tác chạm của người dùng. Safari trên macOS 13 trở lên nhận được mà không cần cài.
+- **Độ trễ:** cron chạy mỗi phút nên thông báo có thể đến muộn tới khoảng 1 phút, cộng thời gian khởi động function và dịch vụ đẩy. TTL 10 phút: thiết bị tắt mạng lâu hơn thì bỏ lỡ nhắc đó.
+- **Gửi tối đa một lần:** nhắc được đánh dấu `sent_at` trước khi gửi. Function lỗi giữa chừng thì nhắc đó mất, không gửi lại. Cùng một `key` đã gửi sẽ không gửi lại, nên client cần đưa thời điểm vào `key` khi muốn nhắc lặp.
+- **Hạn mức:** mỗi tài khoản tối đa 10 thiết bị (thiết bị lâu không gửi được nhất bị thay), 200 nhắc trong 8 ngày tới và 60 lần cập nhật lịch mỗi giờ (quá thì RPC báo lỗi `rate_limited`, lịch cũ giữ nguyên).
+- **Gói Free của Supabase** (kiểm trên trang Pricing ngày 30/11/2026) có 500.000 lượt gọi Edge Function mỗi tháng. Nếu gọi function mọi phút sẽ tốn khoảng 43.200 lượt/tháng (60 × 24 × 30), khoảng 9% hạn mức. `invoke_send_reminders()` chỉ gọi function khi có nhắc đến hạn, nên lượt thật chỉ bằng số phút có nhắc và luôn ≤ 43.200. Mỗi lượt xử lý tối đa 200 nhắc. Khuyến nghị: giữ lịch mỗi phút, theo dõi **Usage → Edge Function Invocations** sau tuần đầu, kiểm lại hạn mức trước khi mở rộng beta. Gửi request không có secret tới URL function vẫn bị tính lượt, dù function trả 401.
+- **Gói Free tạm dừng project sau 1 tuần không có hoạt động.** Project bị dừng thì cron không chạy và người dùng không nhận nhắc. Nếu nhóm thử dùng thưa, mở app hoặc dashboard định kỳ, hoặc nâng gói.
+- `cron.job_run_details` thêm khoảng 1.440 dòng mỗi ngày. Thỉnh thoảng dọn bằng `delete from cron.job_run_details where end_time < now() - interval '7 days';`.
+- Function chỉ gửi tới dịch vụ đẩy của Chrome/Edge/Firefox/Safari (FCM, Mozilla, WNS, Apple). Endpoint khác bị bỏ qua và tính vào `failed`. Dịch vụ đẩy báo 404/410 thì đăng ký bị xóa.
+- **Xóa tài khoản:** `push_subscriptions`, `push_reminders` và `push_reminder_rate` xóa theo `auth.users` (on delete cascade), không cần thêm bước vào `prepare_account_deletion`.
+- **Tắt tạm thời:** `select cron.unschedule('nhip-send-reminders');`. Bật lại bằng lệnh `cron.schedule` trong migration.

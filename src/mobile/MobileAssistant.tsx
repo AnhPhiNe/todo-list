@@ -1,0 +1,362 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Answer, EXAMPLE_CARDS } from '../components/agent/AgentChat';
+import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
+import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
+import { PlanOffer } from '../components/agent/PlanOffer';
+import {
+  APPROVE_HINT,
+  CompactLine,
+  ProposalTags,
+  ResultNote,
+  RuleNote,
+  approveLabel,
+  dateOf,
+  dayName,
+  groupByDay,
+  isMemoryOp,
+  needsOptIn,
+  proposalHeading,
+  startOf,
+} from '../components/agent/proposalParts';
+import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../lib/agentActions';
+import { warmAgent, type AgentOp } from '../lib/agentClient';
+import { snapshotVersion } from '../lib/agentSnapshot';
+import { useGoogleBusy } from '../lib/googleCalendar';
+import { isRealEnter } from '../lib/keys';
+import { fmtDuration } from '../lib/time';
+import { useClock } from '../lib/useClock';
+import { useAssistant, type Msg, type Proposal } from '../store/assistant';
+import { FREE_BETA_CREDITS, remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
+import { useStore } from '../store/store';
+import { MAX_MEMORIES } from '../store/types';
+import { MIcon } from './MobileIcons';
+import './assistant.css';
+
+export function MobileAssistant() {
+  return <MobileAssistantContent isSheet={false} />;
+}
+
+export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
+  const [consent, setConsent] = useState(hasConsent);
+  const { msgs, busy, fallback, clear, setPanel, setFallback } = useAssistant();
+  const data = useStore((s) => s.data);
+  const { today } = useClock();
+  const configured = useAuth((s) => s.configured);
+  const user = useAuth((s) => s.user);
+  const profile = useAuth((s) => s.profile);
+  const openFeedback = useAuth((s) => s.openFeedbackModal);
+  const [text, setText] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const pulse = useMemo(() => {
+    const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
+    const habitsTotal = data.habits.length;
+    const habitsDone = data.habits.filter((h) => h.log[today]).length;
+    const focusMin = data.focus.filter((f) => f.date === today).reduce((a, f) => a + f.minutes, 0);
+    return { inbox, habitsTotal, habitsDone, focusMin };
+  }, [data.tasks, data.habits, data.focus, today]);
+
+  useEffect(() => {
+    warmAgent();
+  }, []);
+
+  useEffect(() => {
+    listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
+  }, [msgs, busy]);
+
+  const left = remainingCredits(profile);
+  const outOfCredits = configured && Boolean(user) && left <= 0;
+
+  const send = (raw: string) => {
+    if (!raw.trim() || busy || outOfCredits) return;
+    setText('');
+    void sendToAgent(raw);
+  };
+
+  const last = msgs[msgs.length - 1];
+  const icon = <MIcon name="spark" size={24} />;
+
+  return (
+    <div className="pg-ai m-ai">
+      <header className={'m-ai-head ' + (isSheet ? 'sheet' : 'm-topbar')}>
+        <div className="m-ai-title">
+          <span className="m-ai-gold"><MIcon name="spark" size={18} /></span>
+          <h1 className={isSheet ? 'm-display m-ai-h1' : 'm-topbar-title'}>Trợ lý Nhịp</h1>
+          {configured && user && <span className="m-num m-ai-quota">{trialQuotaShort(profile)}</span>}
+        </div>
+        <div className="m-ai-tools">
+          {msgs.length > 0 && (
+            <button type="button" className="m-btn m-ai-new" disabled={busy} onClick={clear}>
+              Mới
+            </button>
+          )}
+          {isSheet && (
+            <button type="button" className="m-icon-btn" onClick={() => setPanel(false)} aria-label="Đóng">
+              <MIcon name="x" size={17} />
+            </button>
+          )}
+        </div>
+      </header>
+
+      {configured && !user ? (
+        <div className="m-ai-center">
+          <SignInAssistant icon={icon} buttonClass="m-btn m-btn--primary m-btn--tall" />
+        </div>
+      ) : !consent ? (
+        <div className="m-ai-center">
+          <EnableAssistant
+            icon={icon}
+            buttonClass="m-btn m-btn--primary m-btn--tall"
+            onEnable={() => {
+              setConsent(true);
+              consentAndSendPending();
+            }}
+          />
+        </div>
+      ) : (
+        <>
+          <div ref={listRef} className="m-ai-list m-no-sb" aria-live="polite">
+            {msgs.length === 0 && (
+              <div className="hello">
+                <div className="ic">{icon}</div>
+                <h2>Hôm nay mình giúp gì cho bạn?</h2>
+                {(pulse.inbox > 0 || pulse.habitsTotal > 0 || pulse.focusMin > 0) && (
+                  <div className="ai-pulse" aria-label="Tóm tắt hôm nay">
+                    {pulse.inbox > 0 && (
+                      <span>
+                        <b className="c-warn">{pulse.inbox}</b> việc chưa xếp
+                      </span>
+                    )}
+                    {pulse.habitsTotal > 0 && (
+                      <span>
+                        <b className="c-mint">
+                          {pulse.habitsDone}/{pulse.habitsTotal}
+                        </b>{' '}
+                        thói quen
+                      </span>
+                    )}
+                    {pulse.focusMin > 0 && (
+                      <span>
+                        <b className="c-gold">{fmtDuration(pulse.focusMin)}</b> tập trung
+                      </span>
+                    )}
+                  </div>
+                )}
+                <div className="ex">
+                  {(isSheet ? EXAMPLE_CARDS.slice(0, 3) : EXAMPLE_CARDS).map((e) => (
+                    <button key={e.prompt} type="button" className="ex-card" onClick={() => send(e.prompt)}>
+                      <span className={`ex-ic ${e.tone}`} aria-hidden="true">
+                        <MIcon name={e.icon} size={16} />
+                      </span>
+                      <span className="ex-txt">
+                        <b>{e.title}</b>
+                        <small>{e.sub}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {msgs.map((m, i) =>
+              m.role === 'user' ? (
+                <div key={m.id} className="u">
+                  {m.text}
+                </div>
+              ) : (
+                <Answer
+                  key={m.id}
+                  m={m}
+                  onDecide={decideProposal}
+                  canRetry={i === msgs.length - 1 && !busy}
+                  renderProposal={(mm, p) => <MobileProposalCard m={mm} p={p} />}
+                />
+              ),
+            )}
+
+            {fallback && last?.error && last.id === fallback.msgId && !busy && (
+              <button
+                type="button"
+                className="m-btn m-btn--primary m-ai-fb"
+                onClick={() => {
+                  fallback.run();
+                  setFallback(null);
+                }}
+              >
+                {fallback.label}
+              </button>
+            )}
+            {!busy && <PlanInterestPrompt buttonClass="m-btn" />}
+          </div>
+
+          <div className={'m-ai-dock' + (isSheet ? ' sheet' : '')}>
+            {outOfCredits ? (
+              <div className="m-card m-ai-out">
+                <div>
+                  <b>Đã hết {profile?.aiCredits ?? FREE_BETA_CREDITS} lượt trải nghiệm AI</b>
+                  Bạn vẫn dùng được các tính năng khác của Nhịp.
+                </div>
+                <PlanOffer variant="mobile">
+                  <button type="button" className="m-btn" onClick={openFeedback}>
+                    Góp ý
+                  </button>
+                  <button type="button" className="m-btn" onClick={() => void useAuth.getState().refreshProfile()}>
+                    Kiểm tra lại lượt
+                  </button>
+                </PlanOffer>
+              </div>
+            ) : (
+              <form
+                className="m-ai-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send(text);
+                }}
+              >
+                <input
+                  value={text}
+                  maxLength={2000}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (isRealEnter(e) && !e.shiftKey) {
+                      e.preventDefault();
+                      send(text);
+                    }
+                  }}
+                  placeholder="Nhắn Nhịp xếp việc, dời giờ..."
+                  aria-label="Câu hỏi cho Trợ lý"
+                />
+                {busy ? (
+                  <button type="button" className="m-btn" onClick={stopAgent}>
+                    Dừng
+                  </button>
+                ) : (
+                  <button type="submit" className="m-btn m-btn--primary" disabled={!text.trim()}>
+                    Gửi
+                  </button>
+                )}
+              </form>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Dòng đề xuất không nhóm: luôn kèm ngày để người duyệt biết việc rơi vào hôm nào. */
+function DatedLine({ o }: { o: AgentOp }) {
+  const d = dateOf(o);
+  const hasTime = startOf(o) >= 0 || isMemoryOp(o) || o.type === 'add_series' || o.type === 'move_series';
+  return (
+    <span className="m-ln">
+      {d && <span className="m-day">{dayName(d)}</span>}
+      {hasTime ? <CompactLine o={o} /> : <span className="cl">{o.preview}</span>}
+    </span>
+  );
+}
+
+function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
+  // đề xuất sau hạn chót hoặc trái điều đã nhớ để trống sẵn, giống desktop
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(p.ops.filter((o) => !needsOptIn(o)).map((o) => o.id)));
+  const tasks = useStore((s) => s.data.tasks);
+  const labels = useStore((s) => s.data.labels);
+  const memories = useStore((s) => s.data.memories);
+  const series = useStore((s) => s.data.taskSeries);
+  const busyWindows = useGoogleBusy();
+  const pending = p.state === 'pending';
+  const stale = pending && snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busyWindows, series) !== p.version;
+  const colorOf = (o: AgentOp): string | null => {
+    if (isMemoryOp(o)) return null;
+    const direct = typeof o.args.labelId === 'string' ? o.args.labelId : typeof o.args.label_id === 'string' ? o.args.label_id : '';
+    const taskId = typeof o.args.task_id === 'string' ? o.args.task_id : '';
+    const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
+    return labels.find((l) => l.id === lid)?.color ?? null;
+  };
+
+  const toggleOp = (id: string) => {
+    if (!pending) return;
+    setChosen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const toggleMany = (safeOps: AgentOp[]) => {
+    if (!pending || !safeOps.length) return;
+    setChosen((prev) => {
+      const next = new Set(prev);
+      const all = safeOps.every((o) => next.has(o.id));
+      safeOps.forEach((o) => (all ? next.delete(o.id) : next.add(o.id)));
+      return next;
+    });
+  };
+
+  const groups = groupByDay(p.ops);
+  return (
+    <div className={'prop m-prop ' + p.state}>
+      <div className="ph2">{proposalHeading(p)}</div>
+      {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
+      {groups.map(([day, ops]) => {
+        const safeOps = ops.filter((o) => !needsOptIn(o));
+        const allSafe = safeOps.length > 0 && safeOps.every((o) => chosen.has(o.id));
+        const someSafe = safeOps.some((o) => chosen.has(o.id));
+        return (
+          <div key={day || 'all'}>
+            {day && (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={allSafe ? true : someSafe ? 'mixed' : false}
+                aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
+                className="m-pday"
+                disabled={!pending || safeOps.length === 0}
+                onClick={() => toggleMany(safeOps)}
+              >
+                <span className={`m-chk${allSafe || someSafe ? ' on' : ''}`} aria-hidden="true">
+                  <MIcon name="check" size={14} />
+                </span>
+                {dayName(day)}
+                <small>
+                  {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
+                </small>
+              </button>
+            )}
+            <ul className={day ? 'grouped' : ''}>
+              {ops.map((o) => {
+                const checked = chosen.has(o.id);
+                const dot = colorOf(o);
+                return (
+                  <li key={o.id}>
+                    <button type="button" role="checkbox" aria-checked={checked} className="m-row" disabled={!pending} onClick={() => toggleOp(o.id)}>
+                      <span className={`m-chk${checked ? ' on' : ''}`} aria-hidden="true">
+                        <MIcon name="check" size={14} />
+                      </span>
+                      {dot && <i className="pdot" style={{ background: dot }} aria-hidden="true" />}
+                      {day ? <CompactLine o={o} /> : <DatedLine o={o} />}
+                      <ProposalTags o={o} />
+                    </button>
+                    <RuleNote o={o} />
+                    <ResultNote p={p} o={o} />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+      {pending && (
+        <div className="acts">
+          {chosen.size === 0 && <span className="acts-hint">{APPROVE_HINT}</span>}
+          <button type="button" className="m-btn" onClick={() => decideProposal(m, new Set())}>
+            Bỏ qua
+          </button>
+          <button type="button" className="m-btn m-btn--primary" disabled={chosen.size === 0} onClick={() => decideProposal(m, chosen)}>
+            {approveLabel(chosen.size, p.ops.length)}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

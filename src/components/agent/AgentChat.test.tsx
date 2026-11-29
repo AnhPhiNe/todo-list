@@ -118,4 +118,22 @@ describe('AgentChat & ProposalCard', () => {
     });
     expect(screen.getByText(/Dữ liệu đã đổi từ lúc Trợ lý đọc/)).toBeInTheDocument();
   });
+
+  it('hiển thị chữ in đậm và danh sách gạch đầu dòng thay vì xóa dấu sao', () => {
+    useAssistant.setState({
+      msgs: [
+        {
+          id: 4,
+          role: 'assistant',
+          text: 'Hôm nay bạn có:\n- **Ôn thi** vào 09:00\n- Đọc sách 20 trang',
+          steps: [],
+        },
+      ],
+    });
+    const { container } = render(<AgentChat />);
+    const strong = container.querySelector('.tx strong');
+    expect(strong?.textContent).toBe('Ôn thi');
+    expect(container.querySelectorAll('.tx ul li')).toHaveLength(2);
+    expect(screen.queryByText(/\*\*Ôn thi\*\*/)).not.toBeInTheDocument();
+  });
 });

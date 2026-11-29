@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { askAgent } from '../../lib/agentActions';
+import { askAgent, hasConsent } from '../../lib/agentActions';
 import { today } from '../../lib/time';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
@@ -17,15 +17,16 @@ const dismissedToday = () => {
   }
 };
 
-/** Gợi ý nhỏ ở Hôm nay khi còn nhiều việc chưa có giờ. Tắt được trong ngày, không chặn gì. */
+/** Nút bong bóng chat Trợ lý ở góc dưới phải màn Hôm nay + lời nhắc gọn khi còn nhiều việc chưa có giờ. */
 export function AgentNudge() {
   const onToday = useLocation().pathname.startsWith('/hom-nay');
   const tasks = useStore((s) => s.data.tasks);
   const panelOpen = useAssistant((s) => s.panelOpen);
   const [off, setOff] = useState(dismissedToday);
   const n = tasks.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.start === undefined)).length;
-  if (!onToday || off || panelOpen || n < MIN_UNSCHEDULED) return null;
+  if (!onToday || panelOpen) return null;
 
+  const showTip = !off && n >= MIN_UNSCHEDULED;
   const dismiss = () => {
     try {
       localStorage.setItem(KEY, today());
@@ -35,14 +36,33 @@ export function AgentNudge() {
     setOff(true);
   };
   return (
-    <div className="agent-nudge" role="status">
-      <Icon name="spark" size={16} style={{ color: '#FFD27A' }} />
-      <span>Còn {n} việc chưa có giờ.</span>
-      <button type="button" className="b w sm" onClick={() => askAgent('Xếp các việc chưa có giờ vào hôm nay và mấy ngày tới giúp mình')}>
-        Nhờ Nhịp xếp
-      </button>
-      <button type="button" className="nx" onClick={dismiss} aria-label="Ẩn gợi ý hôm nay">
-        <Icon name="x" size={14} />
+    <div className="agent-fab-wrap">
+      {showTip && (
+        <div className="agent-bubble" role="status">
+          <span>
+            Còn <b>{n}</b> việc chưa có giờ
+          </span>
+          <button
+            type="button"
+            className="ab-go"
+            onClick={() => askAgent('Xếp các việc chưa có giờ vào hôm nay và mấy ngày tới giúp mình')}
+          >
+            Nhờ Nhịp xếp →
+          </button>
+          <button type="button" className="nx" onClick={dismiss} aria-label="Ẩn gợi ý hôm nay">
+            <Icon name="x" size={13} />
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        className="agent-fab"
+        onClick={() => useAssistant.getState().setPanel(true)}
+        aria-label="Mở Trợ lý Nhịp"
+        title="Trợ lý Nhịp"
+      >
+        <Icon name="spark" size={20} />
+        {n >= MIN_UNSCHEDULED && hasConsent() && <i className="agent-fab-dot" aria-hidden="true" />}
       </button>
     </div>
   );

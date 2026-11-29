@@ -19,6 +19,7 @@ from .tools import (
     DEFAULT_EARLIEST,
     HARD_DAY_CAP,
     MAX_OPS,
+    TASK_ID_DESC,
     Ctx,
     _busy,
     _day_label,
@@ -27,31 +28,18 @@ from .tools import (
     _new_op,
     _search_busy,
     check_slot,
+    day_load,
+    day_tasks,
+    external_minutes,
+    golden_label,
+    golden_window,
 )
 
 FOCUS_LABELS = {"hoc", "viec"}
-SOFT_DAY_CAP = 360  # mặc định không xếp quá 6 giờ bận mỗi ngày
+SOFT_DAY_CAP = 360  # mặc định không xếp quá 6 giờ bận mỗi ngày (tính cả giờ bận Google, như day_load)
 # trần cứng 10 giờ bận mỗi ngày nằm ở tools.HARD_DAY_CAP (check_slot và guard cùng dùng)
 MAX_PLAN_DAYS = 14
-
-
-def day_load(ctx: Ctx, day: str, ignore_id: str | None = None) -> int:
-    """Phút bận trong ngày: khối sẵn có (trừ việc đang được dời đi) cộng các đề xuất đang chờ."""
-    return sum(e.duration for e in _busy(ctx, day, ignore_id))
-
-
-def golden_window(ctx: Ctx) -> tuple[int, int] | None:
-    """Khung 2 giờ tập trung tốt nhất trong 6:00–22:00 của 30 ngày qua; None nếu chưa đủ 2 giờ tập trung."""
-    start = ctx.today - timedelta(days=29)
-    per_hour = [0] * 24
-    for f in ctx.snap.focus:
-        if start <= date.fromisoformat(f.date) <= ctx.today:
-            for m in range(f.start, min(f.start + f.minutes, 1440)):
-                per_hour[m // 60] += 1
-    if sum(per_hour[6:22]) < 120:
-        return None
-    best_h = max(range(6, 21), key=lambda h: per_hour[h] + per_hour[h + 1])
-    return (best_h * 60, (best_h + 2) * 60)
+PERIOD_DESC = "chỉ xếp trong buổi này: " + ", ".join(f"{k} {fmt_clock(s)}–{fmt_clock(e)}" for k, (s, e) in PERIODS.items())
 
 
 def needs_focus(t: Task) -> bool:
@@ -63,16 +51,18 @@ def needs_focus(t: Task) -> bool:
 
 
 class WeekLoadArgs(BaseModel):
-    """Tải từng ngày: phút đã bận, phút còn trống (8:00–22:00), số khối. Dùng để biết ngày nào thoáng trước khi xếp nhiều việc."""
+    """Chỉ số tải từng ngày (không liệt kê việc): phút bận (gồm giờ bận Google), phút còn trống trong 8:00–22:00, số khối,
+    và giờ vàng. Dùng khi hỏi về cả tuần hoặc cần biết ngày nào thoáng trước khi xếp nhiều việc;
+    muốn biết việc cụ thể thì dùng get_calendar, tổng quan một ngày thì dùng get_day_brief."""
 
     date_from: str = Field(description="YYYY-MM-DD")
-    days: int = Field(7, ge=1, le=MAX_PLAN_DAYS)
+    days: int = Field(7, ge=1, le=MAX_PLAN_DAYS, description="số ngày tính từ date_from")
 
 
 class MissedArgs(BaseModel):
-    """Các việc đã có giờ nhưng đã qua mà chưa xong (lỡ kế hoạch), trong `days` ngày gần nhất, kể cả hôm nay."""
+    """Các việc (cả buổi lặp) đã có giờ nhưng đã qua mà chưa xong (lỡ kế hoạch), trong `days` ngày gần nhất, kể cả hôm nay."""
 
-    days: int = Field(7, ge=1, le=14)
+    days: int = Field(7, ge=1, le=14, description="số ngày nhìn lại, kể cả hôm nay")
 
 
 class WeekPlanArgs(BaseModel):
@@ -83,12 +73,19 @@ class WeekPlanArgs(BaseModel):
 
     date_from: str = Field(description="ngày đầu, YYYY-MM-DD")
     date_to: str = Field(description="ngày cuối, YYYY-MM-DD (tối đa 14 ngày)")
-    task_ids: list[str] | None = Field(None, description="việc cần xếp; bỏ trống = mọi việc chưa có giờ (không gồm Để sau)")
-    avoid_dates: list[str] = Field(default_factory=list, description="ngày không xếp gì")
-    period: Literal["sang", "trua", "chieu", "toi"] | None = Field(None, description="chỉ xếp trong buổi này")
+    task_ids: list[str] | None = Field(
+        None, description=f"việc cần xếp ({TASK_ID_DESC}); bỏ trống = mọi việc chưa có giờ (không gồm Để sau)"
+    )
+    avoid_dates: list[str] = Field(default_factory=list, description="ngày không xếp gì, YYYY-MM-DD")
+    period: Literal["sang", "trua", "chieu", "toi", "dem"] | None = Field(None, description=PERIOD_DESC)
     today_after: int | None = Field(None, description="hôm nay chỉ xếp sau mốc này (phút từ 0h), ví dụ bây giờ + 60 khi trễ 1 tiếng")
-    max_minutes_per_day: int = Field(SOFT_DAY_CAP, ge=60, le=HARD_DAY_CAP, description="trần phút bận mỗi ngày")
-    use_golden: bool = Field(True, description="đặt việc cần tập trung vào giờ vàng nếu còn trống")
+    max_minutes_per_day: int = Field(
+        SOFT_DAY_CAP,
+        ge=60,
+        le=HARD_DAY_CAP,
+        description=f"trần phút bận mỗi ngày (gồm giờ bận Google); tăng tới {HARD_DAY_CAP} khi người dùng muốn xếp dày hơn",
+    )
+    use_golden: bool = Field(True, description="đặt việc cần tập trung vào giờ vàng nếu còn trống; false khi người dùng không cần giờ vàng")
 
 
 # ------------------------------------------------------------------ công cụ
@@ -105,6 +102,8 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
         busy = _busy(ctx, day)
         # phần giao của mỗi khối với 8:00–22:00 (khối 7:00–9:00 vẫn chiếm 1 giờ trong khung)
         used = sum(max(0, min(e.start + e.duration, DAY_END) - max(e.start, DEFAULT_EARLIEST)) for e in busy)
+        # giờ bận Google trong khung, phần không trùng với khối của Nhịp
+        google = external_minutes(ctx, day, busy, DEFAULT_EARLIEST, DAY_END)
         # giờ còn trống thực sự trong 8:00–22:00 sau khi trừ cả khối lịch lẫn luật đã nhớ (không trừ trùng phần giao)
         off = memory.day_off(ctx.snap.memories, day)
         free = 0 if off else sum(e - s for s, e in free_slots(_search_busy(ctx, day), DEFAULT_EARLIEST, DAY_END, min_len=1))
@@ -112,24 +111,28 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
             {
                 "date": day,
                 "day": _day_label(day, ctx.today),
-                "busy_minutes": used,
+                "busy_minutes": used + google,
                 "free_minutes": free,
                 "blocks": len(busy),
             }
+            | ({"google_busy_minutes": google} if google else {})
             | ({"day_off": True} if off else {})
         )
-    gw = golden_window(ctx)
-    return {"days": out, "golden_hours": f"{fmt_clock(gw[0])}–{fmt_clock(gw[1])}" if gw else None}
+    return {"days": out, "golden_hours": golden_label(ctx)}
 
 
 def get_missed(ctx: Ctx, a: MissedArgs) -> dict[str, Any]:
-    start = (ctx.today - timedelta(days=a.days - 1)).isoformat()
     out = []
-    for t in ctx.snap.tasks:
-        if t.status != "scheduled" or t.date is None or t.start is None or t.date < start:
-            continue
-        if t.date < ctx.snap.today or (t.date == ctx.snap.today and t.start + t.duration <= ctx.snap.now_minutes):
-            out.append({"id": t.id, "title": t.title, "date": t.date, "start": fmt_clock(t.start), "duration": t.duration, "due": t.due})
+    for i in range(a.days - 1, -1, -1):
+        day = (ctx.today - timedelta(days=i)).isoformat()
+        for t in day_tasks(ctx, day):  # gồm cả buổi lặp ảo, như lịch của app
+            if t.status != "scheduled" or t.start is None:
+                continue
+            if day < ctx.snap.today or t.start + t.duration <= ctx.snap.now_minutes:
+                item = {"id": t.id, "title": t.title, "date": day, "start": fmt_clock(t.start), "duration": t.duration, "due": t.due}
+                if t.repeat_series_id:
+                    item["series_id"] = t.repeat_series_id
+                out.append(item)
     out.sort(key=lambda x: (x["date"], x["start"]))
     return {"count": len(out), "missed": out}
 
@@ -225,10 +228,14 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         day, s, _, golden = pick
         moving = t.status == "scheduled" and t.start is not None
         old = f" (đang ở {_day_label(t.date, ctx.today)} {fmt_clock(t.start)})" if moving and t.date and t.start is not None else ""
+        args = {"task_id": t.id, "title": t.title, "date": day, "start": s, "duration": t.duration}
+        if t.repeat_series_id and t.repeat_on:
+            # như propose_move: app cần hai trường này để tạo bản ghi riêng cho buổi lặp trước khi dời
+            args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}
         op = _new_op(
             ctx,
             "move" if moving else "schedule",
-            {"task_id": t.id, "title": t.title, "date": day, "start": s, "duration": t.duration},
+            args,
             f"{'Dời' if moving else 'Xếp'} “{t.title}” {'sang' if moving else 'vào'} {_day_label(day, ctx.today)} "
             f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}{old}",
             "medium" if moving else "low",

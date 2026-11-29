@@ -1,0 +1,468 @@
+"""Kiểm thử luồng xác thực Supabase JWT, trừ lượt AI atomic, hoàn lượt khi lỗi và chống spam 4 lớp."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from app import main, supabase_auth
+from app.config import Settings
+from app.graph import build_graph
+from app.llm import RuleModel
+from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser, _service_headers, clear_token_cache, hash_identifier
+from app.telemetry import UsageBreakdown
+
+REQUEST_ID = "397d6800-85af-483a-9430-a14926681fde"
+
+
+@pytest.mark.parametrize(
+    ("key", "expected_authorization"),
+    [("sb_secret_test_key", None), ("legacy-service-role-jwt", "Bearer legacy-service-role-jwt")],
+)
+def test_service_headers_support_current_and_legacy_supabase_keys(key, expected_authorization):
+    headers = _service_headers(Settings(supabase_service_role_key=key))
+
+    assert headers["apikey"] == key
+    assert headers.get("Authorization") == expected_authorization
+
+
+def _parse_sse(raw: str) -> list[tuple[str, dict]]:
+    out: list[tuple[str, dict]] = []
+    for block in raw.replace("\r\n", "\n").split("\n\n"):
+        if not block.strip():
+            continue
+        ev, data = "message", ""
+        for line in block.splitlines():
+            if line.startswith("event:"):
+                ev = line[6:].strip()
+            elif line.startswith("data:"):
+                data += line[5:].strip()
+        if data:
+            out.append((ev, json.loads(data)))
+    return out
+
+
+@pytest.fixture
+def auth_app(monkeypatch):
+    clear_token_cache()
+    main.limiter.reset()
+    monkeypatch.setattr(main.settings, "require_auth", True)
+    monkeypatch.setattr(main.settings, "supabase_url", "https://example.supabase.co")
+    prev_graph = getattr(main.app.state, "graph", None)
+    main.app.state.graph = build_graph(RuleModel())
+    monkeypatch.setattr(main.usage, "tokens", 0)
+    main.pending_threads.clear()
+    main.thread_owners.clear()
+    yield main.app
+    main.app.state.graph = prev_graph
+    main.pending_threads.clear()
+    main.thread_owners.clear()
+
+
+async def test_chat_requires_auth_when_enabled(auth_app, snap):
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post("/agent/chat", json={"message": "Chào Nhịp", "history": [], "snapshot": snap.model_dump()})
+    assert r.status_code == 401
+    assert r.json()["code"] == "auth_required"
+
+
+@pytest.mark.parametrize(
+    ("origin", "status", "code"),
+    [
+        ("https://nhip-preview.example", 401, "auth_required"),
+        ("https://other.example", 403, "origin_not_allowed"),
+        ("null", 403, "origin_not_allowed"),
+        (None, 401, "auth_required"),
+    ],
+)
+async def test_beta_checks_browser_origin_before_auth(auth_app, monkeypatch, origin, status, code):
+    monkeypatch.setattr(main.settings, "deployment", "beta")
+    monkeypatch.setattr(main.settings, "allowed_origins", "https://nhip-preview.example")
+    headers = {"Origin": origin} if origin is not None else {}
+
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/agent/quota", headers=headers)
+
+    assert response.status_code == status
+    assert response.json()["code"] == code
+
+
+async def test_quota_endpoint_requires_and_returns_user_quota(auth_app, monkeypatch):
+    async def fake_verify(token, _settings):
+        return VerifiedUser(user_id="u-1", email="a@example.com") if token == "good-tok" else None
+
+    async def fake_quota(uid, _settings):
+        assert uid == "u-1"
+        return QuotaInfo(plan="free", credits=5, used=2, remaining=3)
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "get_user_quota", fake_quota)
+
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r_no = await client.get("/agent/quota")
+        r_ok = await client.get("/agent/quota", headers={"Authorization": "Bearer good-tok"})
+
+    assert r_no.status_code == 401
+    assert r_ok.status_code == 200
+    assert r_ok.json() == {"plan": "free", "credits": 5, "used": 2, "remaining": 3, "trial_exempt": False, "auth_required": True}
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected_status"),
+    [
+        ("no_credits", 402),
+        ("device_limit", 429),
+        ("ip_limit", 429),
+        ("trial_full", 429),
+        ("device_required", 403),
+    ],
+)
+async def test_chat_rejects_when_quota_or_anti_abuse_blocks(auth_app, snap, monkeypatch, reason, expected_status):
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="u-2")
+
+    async def fake_reserve(_ticket, _dev, _ip, _reserved, _settings):
+        return ConsumeResult(ok=False, reason=reason, quota=QuotaInfo(plan="free", credits=5, used=5, remaining=0))
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "reserve_turn", fake_reserve)
+
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post(
+            "/agent/chat",
+            headers={"Authorization": "Bearer tok", "X-Nhip-Device": "dev-abc"},
+            json={"request_id": REQUEST_ID, "message": "Hôm nay còn mấy giờ trống?", "history": [], "snapshot": snap.model_dump()},
+        )
+    assert r.status_code == expected_status
+    assert r.json()["code"] == reason
+
+
+async def test_chat_emits_quota_event_and_passes_hashed_ids(auth_app, snap, monkeypatch):
+    seen: dict[str, str] = {}
+
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="u-3")
+
+    async def fake_reserve(ticket: TurnTicket, dev_hash, ip_hash, reserved, _settings):
+        seen["uid"] = ticket.user_id
+        seen["request_id"] = ticket.request_id
+        seen["dev_hash"] = dev_hash
+        seen["ip_hash"] = ip_hash
+        assert reserved == 0
+        return ConsumeResult(ok=True, reason=None, quota=QuotaInfo(plan="free", credits=5, used=1, remaining=4))
+
+    async def fake_settle(ticket, used, refund, _settings, **_kw):
+        assert ticket.request_id == REQUEST_ID and used == 0 and not refund
+        return QuotaInfo("free", 5, 1, 4)
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "reserve_turn", fake_reserve)
+    monkeypatch.setattr(main, "settle_turn", fake_settle)
+
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post(
+            "/agent/chat",
+            headers={"Authorization": "Bearer tok", "X-Nhip-Device": "raw-device-xyz"},
+            json={"request_id": REQUEST_ID, "message": "Hôm nay còn mấy giờ trống?", "history": [], "snapshot": snap.model_dump()},
+        )
+
+    assert r.status_code == 200
+    events = _parse_sse(r.text)
+    assert events[0][0] == "quota"
+    assert events[0][1] == {"plan": "free", "credits": 5, "used": 1, "remaining": 4, "trial_exempt": False}
+    assert any(ev == "final" for ev, _ in events)
+    assert seen["uid"] == "u-3"
+    assert seen["request_id"] == REQUEST_ID
+    assert seen["dev_hash"] != "raw-device-xyz"
+    assert len(seen["dev_hash"]) == 64
+
+
+async def test_chat_refunds_credit_when_graph_crashes_before_output(auth_app, snap, monkeypatch):
+    refunded: list[tuple[str, str, bool]] = []
+
+    class BoomGraph:
+        async def astream(self, *_a, **_kw):
+            raise RuntimeError("boom")
+            yield  # pragma: no cover
+
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="u-err")
+
+    async def fake_reserve(_ticket, _dev, _ip, _reserved, _settings):
+        return ConsumeResult(ok=True, reason=None, quota=QuotaInfo(plan="free", credits=5, used=1, remaining=4))
+
+    async def fake_settle(ticket, used, refund, _settings, **_kw):
+        assert used == 0
+        refunded.append((ticket.user_id, ticket.request_id, refund))
+        return QuotaInfo("free", 5, 0, 5)
+
+    main.app.state.graph = BoomGraph()
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "reserve_turn", fake_reserve)
+    monkeypatch.setattr(main, "settle_turn", fake_settle)
+
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post(
+            "/agent/chat",
+            headers={"Authorization": "Bearer tok"},
+            json={"request_id": REQUEST_ID, "message": "Xếp lịch", "history": [], "snapshot": snap.model_dump()},
+        )
+
+    assert r.status_code == 200
+    events = _parse_sse(r.text)
+    assert any(ev == "error" for ev, _ in events)
+    assert refunded == [("u-err", REQUEST_ID, True)]
+    assert [d["used"] for event, d in events if event == "quota"] == [1, 0]
+
+
+def test_beta_missing_config_fails_closed():
+    settings = Settings(_env_file=None, deployment="beta")
+    assert settings.auth_enabled
+    with pytest.raises(RuntimeError, match="SUPABASE_URL"):
+        settings.validate_deployment()
+
+
+async def test_beta_resume_accepts_only_registered_owner(auth_app, monkeypatch):
+    async def fake_verify(token, _settings):
+        return VerifiedUser(user_id=token)
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    main.thread_owners["pending"] = "owner"
+    main.pending_threads["pending"] = 0
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        for thread_id in ("pending", "not-registered"):
+            response = await client.post(
+                "/agent/resume", headers={"Authorization": "Bearer member"}, json={"thread_id": thread_id, "decisions": []}
+            )
+            assert response.status_code == 403
+
+
+async def test_beta_reuses_client_request_id_for_retries(auth_app, snap, monkeypatch):
+    calls = []
+
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="owner")
+
+    async def fake_reserve(ticket, *_args):
+        calls.append(ticket)
+        if len(calls) == 1:
+            return ConsumeResult(False, "unavailable")
+        return ConsumeResult(False, "turn_in_progress", QuotaInfo("free", 2, 1, 1))
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "reserve_turn", fake_reserve)
+    body = {"request_id": REQUEST_ID, "message": "Xếp lịch", "snapshot": snap.model_dump()}
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        first = await client.post("/agent/chat", headers={"Authorization": "Bearer good"}, json=body)
+        retry = await client.post("/agent/chat", headers={"Authorization": "Bearer good"}, json=body)
+    assert (first.status_code, retry.status_code) == (503, 409)
+    assert {ticket.request_id for ticket in calls} == {REQUEST_ID}
+    assert len({ticket.lease_id for ticket in calls}) == 2
+
+
+def test_hash_identifier_is_deterministic_and_salted():
+    assert hash_identifier("", "salt") == ""
+    h1 = hash_identifier("1.2.3.4", "salt-a")
+    h2 = hash_identifier("1.2.3.4", "salt-b")
+    assert h1 == hash_identifier("1.2.3.4", "salt-a")
+    assert h1 != h2
+    assert len(h1) == 64
+
+
+def test_trial_full_message_matches_product_copy():
+    assert main.TURN_REJECTIONS["trial_full"] == (429, "Hôm nay đã hết suất dùng thử Trợ lý, mai quay lại nhé.")
+
+
+async def _true(*_args) -> bool:
+    return True
+
+
+async def test_successful_chat_never_refunds_and_reports_model_calls(auth_app, snap, monkeypatch):
+    settled: list[tuple[int, bool, int | None]] = []
+
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="u-ok")
+
+    async def fake_reserve(*_args):
+        return ConsumeResult(ok=True, reason=None, quota=QuotaInfo(plan="free", credits=10, used=1, remaining=9))
+
+    async def fake_settle(_ticket, used, refund, _settings, *, model_calls=None, usage=None):
+        settled.append((used, refund, model_calls))
+        return QuotaInfo("free", 10, 1, 9)
+
+    main.app.state.graph = main.build_agent_graph(RuleModel())
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "reserve_turn", fake_reserve)
+    monkeypatch.setattr(main, "settle_turn", fake_settle)
+    monkeypatch.setattr(main, "extend_turn", _true)
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post(
+            "/agent/chat",
+            headers={"Authorization": "Bearer tok", "X-Nhip-Device": "dev"},
+            json={"request_id": REQUEST_ID, "message": "Tập trung tuần này thế nào?", "snapshot": snap.model_dump()},
+        )
+    assert r.status_code == 200
+    # Câu hỏi tập trung: 2 lần gọi model (gọi công cụ, rồi trả lời). Lượt thành công không bao giờ hoàn.
+    assert settled == [(0, False, 2)]
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer bad"}])
+async def test_account_delete_requires_valid_jwt(auth_app, monkeypatch, headers):
+    called: list[str] = []
+
+    async def fake_verify(token, _settings):
+        return VerifiedUser(user_id="u-del") if token == "good" else None
+
+    async def fake_delete(uid, _settings):
+        called.append(uid)
+        return True
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "delete_account", fake_delete)
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post("/agent/account/delete", headers=headers)
+    assert r.status_code == 401
+    assert called == []
+
+
+async def test_account_delete_uses_verified_user_and_returns_204(auth_app, monkeypatch):
+    called: list[str] = []
+
+    async def fake_verify(token, _settings):
+        return VerifiedUser(user_id="u-del") if token == "good" else None
+
+    async def fake_delete(uid, _settings):
+        called.append(uid)
+        return True
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "delete_account", fake_delete)
+    main.thread_owners["t-del"] = "u-del"
+    main.pending_threads["t-del"] = 0
+    main.thread_owners["t-other"] = "someone"
+    main.pending_threads["t-other"] = 0
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post("/agent/account/delete", headers={"Authorization": "Bearer good"}, json={"user_id": "someone"})
+    assert r.status_code == 204 and r.content == b""
+    assert called == ["u-del"]
+    assert "t-del" not in main.thread_owners and "t-other" in main.thread_owners
+
+
+async def test_account_delete_reports_failure(auth_app, monkeypatch):
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="u-del")
+
+    async def fake_delete(_uid, _settings):
+        return False
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "delete_account", fake_delete)
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post("/agent/account/delete", headers={"Authorization": "Bearer good"})
+    assert r.status_code == 503 and r.json()["code"] == "delete_failed"
+
+
+async def test_account_delete_is_rate_limited(auth_app, monkeypatch):
+    async def fake_verify(_token, _settings):
+        return None
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        codes = [(await client.post("/agent/account/delete", headers={"Authorization": "Bearer x"})).status_code for _ in range(4)]
+    assert codes == [401, 401, 401, 429]
+
+
+async def test_account_delete_unavailable_without_auth():
+    main.limiter.reset()
+    transport = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post("/agent/account/delete", headers={"Authorization": "Bearer good"})
+    assert r.status_code == 404
+
+
+def _mock_supabase(monkeypatch, handler):
+    real = httpx.AsyncClient
+    monkeypatch.setattr(supabase_auth.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+
+
+async def test_delete_account_anonymizes_then_deletes_auth_user(monkeypatch):
+    uid = "5d3b1f4e-1111-4222-8333-944455556666"
+    seen: list[tuple[str, str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content) if request.content else None
+        seen.append((request.method, request.url.path, body))
+        assert request.headers["apikey"] == "sb_secret_test"
+        if request.url.path.endswith("/rpc/prepare_account_deletion"):
+            return httpx.Response(200, json=True)
+        return httpx.Response(200, json={})
+
+    _mock_supabase(monkeypatch, handler)
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    supabase_auth._token_cache["h"] = (VerifiedUser(uid), 1e18)
+    assert await supabase_auth.delete_account(uid, settings) is True
+    assert seen == [
+        ("POST", "/rest/v1/rpc/prepare_account_deletion", {"p_user_id": uid}),
+        ("DELETE", f"/auth/v1/admin/users/{uid}", None),
+    ]
+    assert "h" not in supabase_auth._token_cache
+    assert await supabase_auth.delete_account("../../etc", settings) is False
+
+
+async def test_delete_account_stops_when_ledger_step_fails(monkeypatch):
+    methods: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        methods.append(request.method)
+        return httpx.Response(400, json={"message": "nope"})
+
+    _mock_supabase(monkeypatch, handler)
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    assert await supabase_auth.delete_account("5d3b1f4e-1111-4222-8333-944455556666", settings) is False
+    assert methods == ["POST"]
+
+
+async def test_extend_and_settle_send_step_and_token_fields(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+    replies = {"extend_beta_ai_turn": {"ok": False, "reason": "daily_budget"}, "settle_beta_ai_turn": None}
+
+    async def fake_rpc(name, payload, _settings):
+        calls.append((name, payload))
+        return replies[name]
+
+    monkeypatch.setattr(supabase_auth, "_budget_rpc", fake_rpc)
+    ticket = TurnTicket("u", REQUEST_ID, "lease")
+    settings = Settings(_env_file=None)
+    assert await supabase_auth.extend_turn(ticket, 123, settings) is False
+    usage = UsageBreakdown(input_tokens=10, output_tokens=3, cached_tokens=40, total_tokens=13)
+    await supabase_auth.settle_turn(ticket, 50, False, settings, model_calls=2, usage=usage)
+    assert calls[0] == ("extend_beta_ai_turn", {"p_user_id": "u", "p_request_id": REQUEST_ID, "p_lease_id": "lease", "p_extra_micros": 123})
+    assert calls[1] == (
+        "settle_beta_ai_turn",
+        {
+            "p_user_id": "u",
+            "p_request_id": REQUEST_ID,
+            "p_lease_id": "lease",
+            "p_used_micros": 50,
+            "p_refund": False,
+            "p_model_calls": 2,
+            "p_input_tokens": 10,
+            "p_cached_tokens": 10,
+            "p_output_tokens": 3,
+        },
+    )

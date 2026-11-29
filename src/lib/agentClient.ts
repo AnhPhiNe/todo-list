@@ -1,22 +1,83 @@
 import type { AgentSnapshot } from './agentSnapshot';
+import { getDeviceId } from './supabase';
+import { useAuth } from '../store/auth';
 
 /** Địa chỉ máy chủ Trợ lý. Khi chạy dev, Vite chuyển /agent sang cổng 8000 (vite.config.ts). */
-const BASE: string = (import.meta.env.VITE_AGENT_URL as string | undefined) ?? '';
+const BASE: string = ((import.meta.env.VITE_AGENT_URL as string | undefined) ?? '').replace(/\/+$/, '');
+
+function authHeaders(): Record<string, string> {
+  const h: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = useAuth.getState().session?.access_token;
+  if (token) h.Authorization = `Bearer ${token}`;
+  const devId = getDeviceId();
+  if (devId) h['X-Nhip-Device'] = devId;
+  return h;
+}
+
+/** Lý do từ chối lượt dùng thử mà máy chủ không kèm câu giải thích. */
+const REFUSAL_FALLBACK: Record<string, string> = {
+  trial_full: 'Hôm nay đã hết suất dùng thử Trợ lý, mai bạn quay lại nhé. Phần còn lại của Nhịp vẫn dùng bình thường.',
+  device_required: 'Trình duyệt chưa gửi được mã thiết bị nên chưa mở được lượt dùng thử. Hãy tải lại trang rồi thử lại.',
+};
+
+/**
+ * Xóa tài khoản đang đăng nhập (máy chủ Trợ lý dùng quyền quản trị, bắt buộc có JWT).
+ * Chỉ báo kết quả; dọn dữ liệu trên máy do finishAccountDeletion lo.
+ */
+export async function deleteAccount(): Promise<{ ok: boolean; error?: string }> {
+  if (!useAuth.getState().session?.access_token) return { ok: false, error: 'Bạn cần đăng nhập để xóa tài khoản.' };
+  try {
+    const res = await fetch(`${BASE}/agent/account/delete`, { method: 'POST', headers: authHeaders() });
+    if (res.ok) return { ok: true };
+    let error: string | undefined;
+    try {
+      const j = (await res.json()) as { error?: unknown };
+      if (typeof j.error === 'string' && j.error) error = j.error;
+    } catch {
+      /* giữ câu mặc định */
+    }
+    return { ok: false, error: error ?? 'Chưa xóa được tài khoản. Tài khoản của bạn vẫn còn nguyên, bạn thử lại sau nhé.' };
+  } catch {
+    return { ok: false, error: 'Chưa kết nối được máy chủ nên tài khoản chưa bị xóa. Bạn thử lại sau nhé.' };
+  }
+}
+
+let lastWarmMs = 0;
+
+/** Đánh thức máy chủ Trợ lý (nếu ngủ trên HF/Render) bằng 1 ping /health nhẹ, tối đa 1 lần mỗi 2 phút. */
+export function warmAgent(): void {
+  if (!BASE) return;
+  const now = Date.now();
+  if (now - lastWarmMs < 120_000) return;
+  lastWarmMs = now;
+  void fetch(`${BASE}/health`, { method: 'GET' }).catch(() => {
+    /* im lặng */
+  });
+}
 
 export interface AgentOp {
   id: string;
-  type: 'schedule' | 'add_task' | 'move' | 'complete' | 'remember' | 'forget';
+  type: 'schedule' | 'add_task' | 'move' | 'complete' | 'update_task' | 'remember' | 'forget' | 'add_series' | 'move_series';
   args: Record<string, unknown>;
   preview: string;
   risk: 'low' | 'medium';
 }
 
+export interface AgentQuota {
+  plan: string;
+  credits: number;
+  used: number;
+  remaining: number;
+  trial_exempt?: boolean;
+}
+
 export type AgentEvent =
+  | ({ type: 'quota' } & AgentQuota)
   | { type: 'token'; text: string }
   | { type: 'step'; tool: string; phase: 'start' | 'end'; ok?: boolean; error?: string | null; notes?: string[]; args?: Record<string, unknown> }
   | { type: 'proposal'; thread_id: string; ops: AgentOp[] }
   | { type: 'final'; text: string; thread_id: string; tokens: number; ms: number; pending: boolean }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; code?: string; quota?: AgentQuota };
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
@@ -67,36 +128,48 @@ export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator
   }
 }
 
-export async function* chat(message: string, history: ChatTurn[], snapshot: AgentSnapshot, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+export async function* chat(message: string, history: ChatTurn[], snapshot: AgentSnapshot, requestId: string, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+  if (snapshot.taskSeries && (snapshot.taskSeries.length > 128 || snapshot.taskSeries.some(s => s.skipped.length > 512))) {
+    yield { type: 'error', code: 'series_context_limit', message: 'Lịch có quá nhiều chuỗi hoặc buổi đã bỏ qua để Trợ lý kiểm tra an toàn. Bạn vẫn có thể chỉnh chuỗi trong Lịch.' };
+    return;
+  }
   let res: Response;
   try {
     res = await fetch(`${BASE}/agent/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, history, snapshot }),
+      headers: authHeaders(),
+      body: JSON.stringify({ request_id: requestId, message, history, snapshot }),
       signal,
     });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    yield { type: 'error', message: 'Chưa kết nối được máy chủ Trợ lý. Kiểm tra máy chủ đang chạy rồi thử lại nhé.' };
+    yield { type: 'error', code: 'network_uncertain', message: 'Chưa kết nối được máy chủ Trợ lý. Gửi lại cùng câu để Nhịp kiểm tra lượt cũ.' };
     return;
   }
   if (!res.ok || !res.body) {
     let msg = 'Trợ lý đang bận, bạn thử lại sau ít phút nhé.';
     let fromServer = false;
+    let code: string | undefined;
+    let quota: AgentQuota | undefined;
     try {
-      const j = (await res.json()) as { error?: string };
+      const j = (await res.json()) as { error?: string; code?: string; quota?: AgentQuota };
       if (j.error) {
         msg = j.error;
         fromServer = true;
       }
+      code = j.code;
+      quota = j.quota;
     } catch {
       /* giữ câu mặc định */
     }
     // không có phản hồi từ máy chủ Trợ lý (máy chủ tắt, proxy báo lỗi)
-    if (!fromServer && res.status >= 500) msg = 'Chưa kết nối được máy chủ Trợ lý. Kiểm tra máy chủ đang chạy rồi thử lại nhé.';
-    if (res.status === 429 && !msg.includes('hạn mức')) msg = 'Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.';
-    yield { type: 'error', message: msg };
+    if (!fromServer && res.status >= 500) {
+      code = 'network_uncertain';
+      msg = 'Chưa kết nối được máy chủ Trợ lý. Gửi lại cùng câu để Nhịp kiểm tra lượt cũ.';
+    }
+    if (res.status === 429 && !fromServer) msg = 'Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.';
+    if (!fromServer && code && REFUSAL_FALLBACK[code]) msg = REFUSAL_FALLBACK[code];
+    yield { type: 'error', message: msg, code, quota };
     return;
   }
   let terminated = false;
@@ -110,7 +183,7 @@ export async function* chat(message: string, history: ChatTurn[], snapshot: Agen
     }
   }
   if (!terminated && !signal?.aborted) {
-    yield { type: 'error', message: 'Mất kết nối với Trợ lý giữa chừng. Bạn thử lại nhé.' };
+    yield { type: 'error', code: 'network_uncertain', message: 'Mất kết nối với Trợ lý giữa chừng. Gửi lại cùng câu để Nhịp kiểm tra lượt cũ.' };
   }
 }
 
@@ -118,7 +191,7 @@ export async function resume(threadId: string, decisions: Array<{ op_id: string;
   try {
     await fetch(`${BASE}/agent/resume`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(),
       body: JSON.stringify({ thread_id: threadId, decisions }),
     });
   } catch {

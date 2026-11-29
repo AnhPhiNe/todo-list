@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { today } from '../lib/time';
-import { makeId, seedData } from './seed';
+import { addDays, today } from '../lib/time';
+import { emptyData, makeId, seedData } from './seed';
+import { setWorkspaceAccount, workspaceAccount, workspaceKey } from './workspace';
 import { fold, type QuickAddResult } from '../lib/quickadd';
-import { appDataSchema, type AppData, type Task, type Label } from './types';
+import { appDataSchema, MAX_SERIES_TITLE, type AppData, type Task, type Label, type RepeatCadence, type RepeatRule, type TaskSeries } from './types';
+import { createSeries, extendRepeatingTasks, repeatDates } from './repeat';
+import { stampMoves } from '../lib/insights';
 
 /** Màu gợi ý cho nhãn mới. */
 export const LABEL_SWATCHES = ['#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E36B', '#FF9AE0'];
@@ -22,6 +25,8 @@ const HISTORY_LIMIT = 30;
 
 interface State {
   data: AppData;
+  cloudVersion: number | null;
+  cloudPending: boolean;
   toast: Toast | null;
   /** các bản dữ liệu trước mỗi thay đổi, để hoàn tác nhiều bước (không lưu lại khi tải trang) */
   history: AppData[];
@@ -36,9 +41,12 @@ interface State {
   /** Đặt lại dữ liệu mẫu nhưng cho phép hoàn tác. Dùng cho nút trong Cài đặt. */
   resetDemoUndoable: () => void;
   /** Thêm việc từ một câu gõ nhanh đã phân tích; tạo luôn nhãn mới nếu cần, chỉ một bước hoàn tác. */
-  addQuickTask: (parsed: QuickAddResult) => string | null;
+  /** scheduledDate: xếp thẳng vào lịch ngày đó; start (kèm scheduledDate): giờ bắt đầu, phút từ 0h. */
+  addQuickTask: (parsed: QuickAddResult, scheduledDate?: string, start?: number) => string | null;
 
-  addTask: (input: Pick<Task, 'title'> & Partial<Task>) => string;
+  addTask: (input: Pick<Task, 'title'> & Partial<Task>, rule?: RepeatCadence | RepeatRule) => string;
+  refreshRepeats: (day: string, last?: string) => void;
+  stopRepeat: (seriesId: string) => void;
   updateTask: (id: string, patch: Partial<Task>) => void;
   /** Sửa một việc và cho phép hoàn tác kèm thông báo. */
   patchTask: (id: string, patch: Partial<Task>, message: string) => void;
@@ -79,12 +87,15 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       data: seedData(today()),
+      cloudVersion: null,
+      cloudPending: false,
       toast: null,
       history: [],
 
       change: (message, mutate) => {
         const before = get().data;
-        const after = stampDone(before, mutate(before));
+        // stampMoves ở chung một chỗ nên mọi đường đổi lịch (kéo thả, sửa, Xếp lại, Trợ lý) đều được đếm
+        const after = stampMoves(before, stampDone(before, mutate(before)));
         const id = ++toastSeq;
         set((s) => ({
           data: after,
@@ -105,7 +116,7 @@ export const useStore = create<State>()(
       resetDemo: () => set({ data: seedData(today()), toast: null, history: [] }),
       // điều Trợ lý đã nhớ là của người dùng, không phải dữ liệu mẫu: giữ lại
       resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', (d) => ({ ...seedData(today()), memories: d.memories })),
-      addQuickTask: (parsed) => {
+      addQuickTask: (parsed, scheduledDate, start) => {
         if (!parsed.title) return null;
         const id = makeId('t');
         get().change(`Đã thêm “${parsed.title}”`, (d) => {
@@ -125,7 +136,9 @@ export const useStore = create<State>()(
             title: parsed.title,
             labelId,
             duration: parsed.duration ?? 30,
-            status: 'inbox',
+            status: scheduledDate ? 'scheduled' : 'inbox',
+            ...(scheduledDate ? { date: scheduledDate } : {}),
+            ...(scheduledDate && start !== undefined ? { start } : {}),
             createdAt: today(),
             ...(parsed.due ? { due: parsed.due } : {}),
             ...(parsed.dueTime !== undefined ? { dueTime: parsed.dueTime } : {}),
@@ -136,7 +149,7 @@ export const useStore = create<State>()(
         return id;
       },
 
-      addTask: (input) => {
+      addTask: (input, rule) => {
         const id = makeId('t');
         const task: Task = {
           id,
@@ -146,11 +159,45 @@ export const useStore = create<State>()(
           createdAt: today(),
           ...input,
         };
+        if (rule && task.date && task.status === 'scheduled') {
+          const series: TaskSeries = {
+            id: makeId('repeat'),
+            title: task.title.slice(0, MAX_SERIES_TITLE),
+            labelId: task.labelId,
+            duration: task.duration,
+            start: task.start,
+            firstDate: task.date,
+            ...(typeof rule === 'string' ? { cadence: rule } : rule),
+            skipped: [],
+          };
+          const [first] = repeatDates(series, task.date, addDays(task.date, 7), 1);
+          if (!first) return '';
+          get().change(`Đã tạo việc lặp “${task.title}”`, (d) =>
+            createSeries(d, series),
+          );
+          return `${series.id}:${first}`;
+        }
         get().change(`Đã thêm “${task.title}”`, (d) => ({ ...d, tasks: [task, ...d.tasks] }));
         return id;
       },
+      refreshRepeats: (day, last) => {
+        const data = get().data;
+        const next = extendRepeatingTasks(data, day, last);
+        if (next !== data) set({ data: next });
+      },
+      stopRepeat: (seriesId) => {
+        const series = get().data.taskSeries?.find((item) => item.id === seriesId);
+        if (!series) return;
+        get().change(`Đã dừng lặp “${series.title}”`, (d) => ({
+          ...d,
+          taskSeries: d.taskSeries?.filter((item) => item.id !== seriesId),
+          tasks: d.tasks.filter((t) =>
+            t.repeatSeriesId !== seriesId || t.status === 'done' || (t.repeatOn ?? '') <= today(),
+          ),
+        }));
+      },
       updateTask: (id, patch) =>
-        set((s) => ({ data: stampDone(s.data, { ...s.data, tasks: s.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }) })),
+        set((s) => ({ data: stampMoves(s.data, stampDone(s.data, { ...s.data, tasks: s.data.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) })) })),
       patchTask: (id, patch, message) => {
         get().change(message, (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
       },
@@ -187,11 +234,23 @@ export const useStore = create<State>()(
           habits: d.habits.map(to),
           goals: d.goals.map(to),
           focus: d.focus.map(to),
+          taskSeries: d.taskSeries?.map(to),
         }));
       },
       removeTask: (id) => {
         const t = get().data.tasks.find((x) => x.id === id);
         if (!t) return;
+        const repeatOn = t.repeatOn;
+        if (repeatOn && get().data.taskSeries?.some((series) => series.id === t.repeatSeriesId)) {
+          get().change(`Đã bỏ qua kỳ “${t.title}”`, (d) => ({
+            ...d,
+            tasks: d.tasks.filter((x) => x.id !== id),
+            taskSeries: d.taskSeries?.map((series) =>
+              series.id === t.repeatSeriesId ? { ...series, skipped: [...new Set([...series.skipped, repeatOn])] } : series,
+            ),
+          }));
+          return;
+        }
         get().change(`Đã xóa “${t.title}”`, (d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== id) }));
       },
       toggleHabit: (habitId, date) =>
@@ -221,27 +280,67 @@ export const useStore = create<State>()(
     {
       name: STORAGE_KEY,
       version: VERSION,
-      partialize: (s) => ({ data: s.data }),
+      partialize: (s) => ({ data: s.data, cloudVersion: s.cloudVersion, cloudPending: s.cloudPending }),
       /**
        * Dữ liệu lưu không hợp lệ thì dùng dữ liệu mẫu để app vẫn mở được, nhưng trước đó chép bản cũ sang
        * một khóa dự phòng và báo cho người dùng, để không mất dữ liệu trong im lặng.
        */
       merge: (persisted, current) => {
-        const raw = (persisted as { data?: unknown } | undefined)?.data;
-        if (raw === undefined) return current;
+        const saved = persisted as { data?: unknown; cloudVersion?: unknown; cloudPending?: unknown } | undefined;
+        const raw = saved?.data;
+        const version = saved?.cloudVersion;
+        const base = {
+          ...current,
+          data: workspaceAccount() ? emptyData() : seedData(today()),
+          history: [],
+          toast: null,
+          cloudVersion: null,
+          cloudPending: false,
+        };
+        if (raw === undefined) return base;
         const parsed = appDataSchema.safeParse(raw);
-        if (parsed.success) return { ...current, data: parsed.data };
+        if (parsed.success) {
+          return {
+            ...base,
+            data: parsed.data,
+            cloudVersion: typeof version === 'number' && Number.isSafeInteger(version) && version >= 0 ? version : null,
+            cloudPending: saved?.cloudPending === true,
+          };
+        }
         try {
-          localStorage.setItem(`${STORAGE_KEY}-hong-${Date.now()}`, JSON.stringify(raw));
+          localStorage.setItem(`${workspaceKey(STORAGE_KEY)}-hong-${Date.now()}`, JSON.stringify(raw));
         } catch {
           /* hết chỗ lưu thì thôi */
         }
-        return { ...current, toast: { id: ++toastSeq, message: 'Dữ liệu đã lưu không đọc được. Mình giữ một bản sao và dùng dữ liệu mẫu.' } };
+        return { ...base, toast: { id: ++toastSeq, message: 'Dữ liệu đã lưu không đọc được. Nhịp đã giữ một bản sao trên máy.' } };
       },
       migrate: (state) => state as State,
     },
   ),
 );
+
+/** Tách dữ liệu khách khỏi từng tài khoản, kể cả dữ liệu chưa kịp đồng bộ. */
+export function switchWorkspace(userId: string | null) {
+  if (workspaceAccount() === userId) return;
+  setWorkspaceAccount(userId);
+  if (!useStore.persist) {
+    useStore.setState({ data: userId ? emptyData() : seedData(today()), history: [], toast: null, cloudVersion: null, cloudPending: false });
+    return;
+  }
+  useStore.persist.setOptions({ name: workspaceKey(STORAGE_KEY) });
+  void useStore.persist.rehydrate();
+}
+
+export function readGuestData(): AppData | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = appDataSchema.safeParse(JSON.parse(raw)?.state?.data);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Hai tab cùng mở: tab này ghi thì tab kia nạp lại, để lần ghi kế tiếp ở tab kia không đè mất thay đổi vừa rồi.
@@ -249,7 +348,7 @@ export const useStore = create<State>()(
  */
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    if (e.key !== workspaceKey(STORAGE_KEY) || !e.newValue) return;
     void Promise.resolve(useStore.persist.rehydrate()).then(() => useStore.setState({ history: [] }));
   });
 }

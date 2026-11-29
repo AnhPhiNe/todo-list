@@ -48,7 +48,7 @@ export function Side({
           ))}
         </div>
         <div className="gnote">
-          {total >= goal ? `Đã vượt mục tiêu ${fmtDuration(goal)} hôm nay ✓` : `Còn ${fmtDuration(goal - total)} nữa để chạm mục tiêu · mỗi chấm là một phiên 25 phút`}
+          {total >= goal ? `Đã vượt mục tiêu ${fmtDuration(goal)} hôm nay ✓` : `Còn ${fmtDuration(goal - total)} nữa để chạm mục tiêu`}
         </div>
       </section>
 
@@ -82,12 +82,12 @@ export function Side({
       <section className="blk" style={{ flex: 1, minHeight: 0, borderBottom: 0 }}>
         <div className="k">
           <span>Các phiên</span>
-          <span>{sessions.length} phiên</span>
         </div>
         {sessions.length ? (
           <div className="ses">
             {sessions.map((s) => (
-              <div className="se" key={s.id} style={{ ['--c' as string]: colorOf(s.labelId) }}>
+              <div className="se" key={s.id}>
+                <i className="sdot" style={{ background: colorOf(s.labelId) }} aria-hidden="true" />
                 <b>{fmtClock(s.start)}</b>
                 <span title={s.title}>{s.title}</span>
                 <small>{s.minutes} phút</small>

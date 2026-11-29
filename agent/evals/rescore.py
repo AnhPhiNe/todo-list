@@ -37,7 +37,8 @@ def main() -> None:
                 runs.append(run)
             s = summarize(model, runs)
             fails = [f"{r.case_id}[{r.outcome}]" for r in runs if not r.passed]
-            head = f"{Path(path).name} {model}: đúng {s['pass']} · hỏi lại {s['ask']} · sai {s['wrong']}"
+            version = next((r.get("prompt_version") for r in rows if r.get("prompt_version")), "chưa ghi")
+            head = f"{Path(path).name} {model} (lời nhắc {version}): đúng {s['pass']} · hỏi lại {s['ask']} · sai {s['wrong']}"
             head += f" · chính xác khi đề xuất {s['precision']}"
             print(f"{head} · p50 {s['p50_ms']} ms · p95 {s['p95_ms']} ms · token {s['avg_tokens']} · trượt {fails}")
 

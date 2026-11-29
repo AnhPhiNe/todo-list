@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { Icon } from '../components/Icon';
 import {
+  activeGoalCount,
   addMonthsKeepDay,
   currentMilestone,
   goalTaskDone,
@@ -69,7 +70,7 @@ export function GoalsPage() {
   const tasksIdx = useMemo(() => indexTasks(data.tasks), [data.tasks]);
   const labelOf = (id: string): Label => data.labels.find((l) => l.id === id) ?? data.labels[data.labels.length - 1];
 
-  const [open, setOpen] = useState(-1);
+  const [open, setOpen] = useState<number | 'none'>(-1);
   const [showDone, setShowDone] = useState(false);
   const [showX, setShowX] = useState(false);
   const [more, setMore] = useState(false);
@@ -155,13 +156,18 @@ export function GoalsPage() {
     const c = labelOf(x.labelId).color;
     const pc = pace(x, tasksIdx, td);
     const p = progress(x, tasksIdx);
+    // mục tiêu đang xem: % và hạn đã có ở khung chi tiết nên chip chỉ giữ vòng tiến độ + tên (để nhận ra đang chọn gì)
+    const cur = x.id === g?.id;
     return (
       <div
         key={x.id}
-        className={'go' + (x.id === g?.id ? ' sel' : '') + (x.done ? ' dn' : '')}
+        className={'go' + (cur ? ' sel' : '') + (x.done ? ' dn' : '')}
         style={{ ['--c' as string]: c }}
         role="button"
         tabIndex={0}
+        aria-label={`${x.title}, ${x.done ? 'đã xong' : Math.round(p * 100) + '%'}${x.due ? ', hạn ' + dm(x.due) : ''}`}
+        aria-current={cur ? 'true' : undefined}
+        title={x.title}
         onClick={() => {
           setSel(x.id);
           setMore(false);
@@ -176,8 +182,8 @@ export function GoalsPage() {
       >
         <Pie p={p} color={c} />
         <span className="nm">{x.title}</span>
-        <span className="pp">{x.done ? '✓' : `${Math.round(p * 100)}%`}</span>
-        <span className={'dd' + (!x.done && pc.tone === 'lag' ? ' lag' : '')}>{dm(x.due)}</span>
+        {!cur && <span className="pp">{x.done ? '✓' : `${Math.round(p * 100)}%`}</span>}
+        {!cur && <span className={'dd' + (!x.done && pc.tone === 'lag' ? ' lag' : '')}>{dm(x.due)}</span>}
       </div>
     );
   };
@@ -218,10 +224,10 @@ export function GoalsPage() {
 
   return (
     <div className="pg-goals" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Mục tiêu" sub={`${act.length} đang theo đuổi`}>
-        <button className="b w" type="button" id="addG" onClick={() => openForm(null)}>
+      <PageHeader title="Mục tiêu" sub={`${activeGoalCount(goals)} đang theo đuổi`}>
+        <button className="b w" type="button" id="addG" title="Thêm mục tiêu (phím N)" onClick={() => openForm(null)}>
           <Icon name="plus" />
-          Mục tiêu <kbd style={{ background: 'rgba(0,0,0,.12)', color: '#13221A' }}>N</kbd>
+          Mục tiêu
         </button>
       </PageHeader>
       <div className="body">
@@ -280,8 +286,8 @@ interface DetailProps {
   td: IsoDate;
   labelOf: (id: string) => Label;
   tasksIdx: ReturnType<typeof indexTasks>;
-  open: number;
-  setOpen: (n: number) => void;
+  open: number | 'none';
+  setOpen: (n: number | 'none') => void;
   showDone: boolean;
   setShowDone: (v: boolean) => void;
   showX: boolean;
@@ -313,21 +319,23 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
 
   g.milestones.forEach((m, i) => {
     const isDone = milestoneDone(m, tasksIdx);
-    if (isDone && !showDone && i !== open) return;
+    if (isDone && !showDone && open !== i) return;
     const realTasks = m.tasks.filter((t) => !t.suggested);
     const x = realTasks.filter((t) => goalTaskDone(t, tasksIdx)).length;
-    const isCur = (i === ci && !g.done) || i === open;
-    if (isCur && !seenCur) {
+    const isActiveStage = i === ci && !g.done;
+    const isCur = open === 'none' ? false : open === -1 ? isActiveStage : i === open;
+    if (isActiveStage && !seenCur) {
       seenCur = true;
       sections.push(
-        <div className="eb" key={`eb${i}`}>
-          <span>Đang làm</span>
-          {dsBtn}
-        </div>,
+        dsBtn && (
+          <div className="eb" key={`eb${i}`}>
+            {dsBtn}
+          </div>
+        ),
       );
       dsBtn = null;
     }
-    if (!isCur && !isDone && seenCur && !seenRest) {
+    if (!isActiveStage && !isDone && seenCur && !seenRest) {
       seenRest = true;
       sections.push(
         <div className="eb2" key={`eb2${i}`}>
@@ -339,7 +347,29 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
     const doneCount = m.tasks.filter((t) => !t.suggested && goalTaskDone(t, tasksIdx)).length;
     sections.push(
       <section key={m.id} className={'sx' + (isCur ? ' cur' : '') + (isDone ? ' dn' : '')}>
-        <div className="sh" role="button" tabIndex={0} onClick={() => setOpen(i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(i))}>
+        <div
+          className="sh"
+          role="button"
+          tabIndex={0}
+          aria-expanded={isCur}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            const willOpen = !isCur;
+            setOpen(willOpen ? i : 'none');
+            if (willOpen) requestAnimationFrame(() => el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            const el = e.currentTarget;
+            const willOpen = !isCur;
+            setOpen(willOpen ? i : 'none');
+            if (willOpen) requestAnimationFrame(() => el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+          }}
+        >
+          <span className="sh-chev" aria-hidden="true">
+            <Icon name="chevR" size={14} />
+          </span>
           <span className="sn">{m.title}</span>
           <span className="sm2">
             {realTasks.length ? `${x}/${realTasks.length} · ` : ''}hạn {dm(m.due)}
@@ -371,7 +401,8 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                   </div>
                 );
               if (tDone && !showX) return null;
-              const when = goalTaskWhen(t, tasksIdx, td);
+              // việc tiếp theo đã có giờ ở thẻ phía trên, không lặp lại ở danh sách
+              const when = nx?.task.id === t.id ? '' : goalTaskWhen(t, tasksIdx, td);
               return (
                 <div
                   className={'t' + (tDone ? ' x' : '')}
@@ -425,7 +456,10 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
     <>
       <div className="hd" style={{ ['--c' as string]: c }}>
         <div style={{ minWidth: 0 }}>
-          <h2>{g.title}</h2>
+          <h2 title={`Nhãn: ${lab.name}`}>
+            <i className="dot" style={{ background: c }} aria-hidden="true" />
+            {g.title}
+          </h2>
           {g.why && <div className="why">{g.why}</div>}
         </div>
         <button className="b sm" type="button" onClick={onEdit}>
@@ -437,9 +471,14 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
           {nx ? (
             <div className="next">
               <div style={{ minWidth: 0 }}>
-                <small>Việc tiếp theo · {g.milestones[nx.milestone].title}</small>
-                <strong>{nx.task.title}</strong>
-                {goalTaskWhen(nx.task, tasksIdx, td) && <span className="nw">{goalTaskWhen(nx.task, tasksIdx, td)}</span>}
+                <small>
+                  <i className="dot" style={{ background: c }} aria-hidden="true" />
+                  Việc tiếp theo{nx.milestone !== ci ? ` · ${g.milestones[nx.milestone].title}` : ''}
+                </small>
+                <div className="next-row">
+                  <strong>{nx.task.title}</strong>
+                  {goalTaskWhen(nx.task, tasksIdx, td) && <span className="nw">{goalTaskWhen(nx.task, tasksIdx, td)}</span>}
+                </div>
               </div>
               <button className="b w sm" type="button" onClick={() => onFocus(nx.task.title)}>
                 <svg className="i" viewBox="0 0 10 10" style={{ width: 9, height: 9, fill: 'currentColor', stroke: 'none' }}>
@@ -453,7 +492,10 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
             ci < g.milestones.length && (
               <div className="next">
                 <div>
-                  <small>Chặng hiện tại chưa có việc</small>
+                  <small>
+                    <i className="dot" style={{ background: c }} aria-hidden="true" />
+                    Chặng hiện tại chưa có việc
+                  </small>
                   <strong>{g.milestones[ci].title}</strong>
                 </div>
                 {g.milestones[ci].tasks.length === 0 ? (
@@ -508,32 +550,26 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
         </div>
         <aside className="cprops">
           <div className="p">
-            <small>Tiến độ</small>
-            <b>{Math.round(p * 100)}%</b>
-            {!g.done && <span className={'pace ' + pc.tone} style={{ fontSize: 13 }}> · {pc.text}</span>}
+            <div className="prog-top">
+              <b>{Math.round(p * 100)}%</b>
+              {!g.done && <span className={'pace-pill ' + pc.tone}>{pc.text}</span>}
+            </div>
+            <div className="pbar" role="progressbar" aria-label="Tiến độ mục tiêu" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
+              <i style={{ width: `${Math.round(p * 100)}%`, background: `linear-gradient(90deg, ${c}, #7CE3B0)` }} />
+            </div>
           </div>
-          <div className="p">
-            <small>Đích</small>
-            <b>{g.doneWhen}</b>
+          <div className="p pl">
+            <small>Đích</small> <b>{g.doneWhen}</b>
           </div>
-          <div className="p">
-            <small>Hạn</small>
-            <b>{dm(g.due)}</b>
-            {g.due && diffDays(g.due, td) > 0 && <span style={{ color: 'var(--tx2)', fontSize: 13 }}> · còn {diffDays(g.due, td)} ngày</span>}
+          <div className="p pl">
+            <small>Hạn</small> <b>{dm(g.due)}</b>
+            {g.due && diffDays(g.due, td) > 0 ? ` · còn ${diffDays(g.due, td)} ngày` : ''}
           </div>
-          <div className="p">
-            <small>Mỗi tuần</small>
-            <b>{g.hours} giờ</b>
+          <div className="p pl">
+            <small>Mỗi tuần</small> <b>{g.hours} giờ</b>
           </div>
-          <div className="p">
-            <small>Nhãn</small>
-            <b>
-              <i className="dot" style={{ background: c }} />
-              {lab.name}
-            </b>
-          </div>
-          <button className="lnk" type="button" onClick={() => toggleGoalDone(g.id)}>
-            {g.done ? 'Mở lại mục tiêu' : 'Đánh dấu hoàn thành'}
+          <button className="done-btn" type="button" onClick={() => toggleGoalDone(g.id)}>
+            {g.done ? 'Mở lại mục tiêu' : '✓ Đánh dấu hoàn thành'}
           </button>
         </aside>
       </div>
@@ -599,7 +635,13 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
       >
         <form ref={formRef} className="fm" role="dialog" aria-modal="true" aria-labelledby="fmT" autoComplete="off" onSubmit={submit} style={{ ['--fc' as string]: color }}>
           <div className="top">
-            <h4 id="fmT">{editing ? 'Sửa mục tiêu' : 'Mục tiêu mới'}</h4>
+            <div className="fm-hd">
+              <i className="dot" style={{ background: color }} aria-hidden="true" />
+              <h4 id="fmT">{editing ? 'Sửa mục tiêu' : 'Mục tiêu mới'}</h4>
+              <button type="button" className="nx" aria-label="Đóng" onClick={onClose}>
+                <Icon name="x" size={16} />
+              </button>
+            </div>
             <input ref={nameRef} className="big" placeholder="Tên mục tiêu, ví dụ: Thi TOEIC" aria-label="Tên mục tiêu" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="props">

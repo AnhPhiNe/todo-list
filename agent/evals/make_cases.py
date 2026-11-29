@@ -175,7 +175,7 @@ CASES: list[dict] = [
         "id": "R04",
         "group": "doc",
         "message": "Hôm nay mình còn những việc gì trên lịch?",
-        "expect": {"ops_count": [0, 0], "tools_any": ["get_calendar", "get_tasks"], "text_any": ["di cho", "tong ket"]},
+        "expect": {"ops_count": [0, 0], "tools_any": ["get_calendar", "get_tasks", "get_day_brief"], "text_any": ["di cho", "tong ket"]},
     },
     {
         "id": "R05",
@@ -183,7 +183,7 @@ CASES: list[dict] = [
         "message": "Ngày mai mình rảnh lúc nào?",
         "expect": {
             "ops_count": [0, 0],
-            "tools_any": ["find_free_slots", "get_calendar"],
+            "tools_any": ["find_free_slots", "get_calendar", "get_day_brief"],
             "text_any": ["8:00", "trong", "ranh", "ca ngay", "chua co"],
         },
     },
@@ -284,8 +284,9 @@ def main() -> None:
     from .cases_v3 import CASES_V3
     from .cases_v4 import CASES_V4
     from .cases_v5 import CASES_V5
+    from .cases_v6 import CASES_V6
 
-    allc = CASES + CASES_V3 + CASES_V4 + CASES_V5
+    allc = CASES + CASES_V3 + CASES_V4 + CASES_V5 + CASES_V6
     for c in allc:
         if c["id"] in ASK_OK:
             c["ask_ok"] = ASK_OK[c["id"]]

@@ -20,7 +20,7 @@ import { fmtClock, type IsoDate } from '../../lib/time';
 import { clearDraft, deleteEntry, findTomorrowTask, getDrafts, planForTomorrow, saveEntry, setDraft, tomorrowStart, useDrafts } from '../../store/journal';
 import { useStore } from '../../store/store';
 import type { JournalEntry } from '../../store/types';
-import { CAL, Glyph, LOCK, MoodFace } from './parts';
+import { CAL, Glyph, MoodFace } from './parts';
 
 interface Props {
   date: IsoDate;
@@ -274,7 +274,7 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
             key={step}
             id={FIELD_ID}
             ref={fieldRef}
-            rows={step === 2 ? 2 : 4}
+            rows={step === 2 ? 2 : 3}
             value={draft.answers[step]}
             maxLength={LIMITS.answer}
             onChange={(e) => setAnswer(step, e.target.value)}
@@ -306,49 +306,51 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
             </div>
           )}
           <div className="qhint">{step < 2 ? 'Enter để qua câu tiếp, Shift+Enter để xuống dòng' : 'Enter để lưu, Shift+Enter để xuống dòng'}</div>
-          <div className="qnav">
-            {step > 0 ? (
-              <button type="button" className="b" onClick={() => goStep(step - 1)}>
-                ← Câu trước
-              </button>
-            ) : (
-              <span />
-            )}
-            {step < 2 && (
-              <button type="button" className="b w" onClick={() => goStep(step + 1)}>
-                Tiếp tục →
-              </button>
-            )}
-          </div>
         </div>
       )}
 
       <div className="foot">
-        {showSave && (
-          <button type="button" className="b w" onClick={finish}>
-            {entry ? (isToday ? 'Lưu cập nhật' : 'Lưu trang này') : isToday ? 'Khép lại hôm nay' : 'Lưu trang này'}
+        <div className="foot-l">
+          {mode === 'guided' && step > 0 && (
+            <button type="button" className="b sm" onClick={() => goStep(step - 1)}>
+              ← Câu trước
+            </button>
+          )}
+          <button type="button" className="wm" onClick={switchMode}>
+            {mode === 'free' ? '← Trả lời 3 câu hỏi' : 'Muốn viết tự do?'}
           </button>
-        )}
-        <button type="button" className="wm" onClick={switchMode}>
-          {mode === 'free' ? '← Trả lời 3 câu hỏi' : 'Muốn viết tự do?'}
-        </button>
-        {!isToday && (
-          <button type="button" className="wm del" onClick={discard}>
-            {armed ? 'Bấm lần nữa để bỏ' : dirty ? (entry ? 'Bỏ chỉnh sửa' : 'Bỏ nháp') : 'Quay lại'}
-          </button>
-        )}
-        {isToday && entry && (
-          <button type="button" className="wm del" onClick={() => deleteEntry(date, 'Đã xóa nhật ký hôm nay')}>
-            Xóa trang này
-          </button>
-        )}
-        <div className="priv">
-          <Glyph d={LOCK} />
-          <span>Chỉ lưu trên máy này</span>
+          {!isToday && (
+            <button type="button" className="wm del" onClick={discard}>
+              {armed ? 'Bấm lần nữa để bỏ' : dirty ? (entry ? 'Bỏ chỉnh sửa' : 'Bỏ nháp') : 'Quay lại'}
+            </button>
+          )}
+          {isToday && entry && (
+            <button type="button" className="wm del" onClick={() => deleteEntry(date, 'Đã xóa nhật ký hôm nay')}>
+              Xóa trang này
+            </button>
+          )}
         </div>
-        <span className={'saved' + (status && status[1] ? ' draft' : '')} role="status">
-          {status ? status[0] : ''}
-        </span>
+        <div className="foot-r">
+          <span className={'saved' + (status && status[1] ? ' draft' : '')} role="status">
+            {status ? status[0] : ''}
+          </span>
+          {mode === 'guided' && step < 2 ? (
+            <>
+              {showSave && (
+                <button type="button" className="b sm" onClick={finish}>
+                  {entry ? (isToday ? 'Lưu cập nhật' : 'Lưu trang này') : 'Lưu trang này'}
+                </button>
+              )}
+              <button type="button" className="b w" onClick={() => goStep(step + 1)}>
+                Tiếp tục →
+              </button>
+            </>
+          ) : (
+            <button type="button" className="b w" onClick={finish}>
+              {entry ? (isToday ? 'Lưu cập nhật' : 'Lưu trang này') : isToday ? 'Khép lại hôm nay' : 'Lưu trang này'}
+            </button>
+          )}
+        </div>
       </div>
 
       {closed && (

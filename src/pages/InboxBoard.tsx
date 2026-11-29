@@ -56,8 +56,11 @@ export function InboxBoard({ tasks, today, now, labelOf, onMove }: Props) {
               }}
             >
               <div className="nm">
-                {t.title}
-                {t.urgent && <span className="gap"> Gấp</span>}
+                <i className="kdot" aria-hidden="true" />
+                <span>
+                  {t.title}
+                  {t.urgent && <span className="gap"> Gấp</span>}
+                </span>
               </div>
               <div className="mt">
                 {fmtDuration(t.duration)}
@@ -76,7 +79,7 @@ export function InboxBoard({ tasks, today, now, labelOf, onMove }: Props) {
         return (
           <div
             key={c.id}
-            className={'col' + (c.id === 'inbox' ? ' inb' : '') + (over?.col === c.id ? ' over' : '')}
+            className={'col' + (c.id === 'inbox' ? ' inb' : '') + (c.id === 'today' ? ' td' : '') + (over?.col === c.id ? ' over' : '')}
             onDragOver={(e) => {
               if (!dragId) return;
               e.preventDefault();

@@ -18,6 +18,15 @@ describe('ảnh chụp cho Trợ lý Nhịp', () => {
     expect(snap.habits.every((h) => Object.keys(h.log).every((k) => k <= TODAY))).toBe(true);
   });
 
+  it('không gửi số lần dời (moves) cho Trợ lý và không đổi dấu vân tay', () => {
+    const d = seedData(TODAY);
+    const marked = { ...d, tasks: d.tasks.map((t, i) => (i === 0 ? { ...t, moves: 3 } : t)) };
+    const withMoves = buildSnapshot(marked, TODAY, NOW);
+    expect(JSON.stringify(withMoves)).not.toContain('moves');
+    expect(withMoves).toEqual(snap);
+    expect(snapshotVersion(marked.tasks)).toBe(snapshotVersion(d.tasks));
+  });
+
   it('phiên bản đổi khi việc đổi, không đổi khi thứ tự đổi', () => {
     const d = seedData(TODAY);
     const v = snapshotVersion(d.tasks);

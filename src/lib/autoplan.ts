@@ -1,6 +1,7 @@
 import { addDays, type IsoDate } from './time';
 import { ceil15, earliestStart } from './schedule';
 import type { Task } from '../store/types';
+import type { BusyBlock } from './calendar';
 
 export interface PlanResult {
   /** thay đổi cho từng việc, theo id */
@@ -18,11 +19,13 @@ const DAY_START = 540;
  * - việc gấp, hạn hôm nay hoặc rất ngắn xếp vào khoảng trống sớm nhất hôm nay
  * - còn lại xếp vào ngày mai từ 9 giờ, mỗi việc cách nhau 10 phút
  */
-export function autoPlan(inbox: Task[], all: Task[], ctx: { today: IsoDate; now: number; dryDays?: number }): PlanResult {
+export function autoPlan(inbox: Task[], all: Task[], ctx: { today: IsoDate; now: number; dryDays?: number; busy?: readonly BusyBlock[] }): PlanResult {
   const dry = ctx.dryDays ?? 7;
   const tomorrowIso = addDays(ctx.today, 1);
-  const blocksOn = (date: IsoDate) =>
-    all.filter((t) => t.date === date && t.start !== undefined && t.status !== 'inbox').map((t) => ({ start: t.start as number, duration: t.duration }));
+  const blocksOn = (date: IsoDate) => [
+    ...all.filter((t) => t.date === date && t.start !== undefined && t.status !== 'inbox').map((t) => ({ start: t.start as number, duration: t.duration })),
+    ...(ctx.busy ?? []).filter((block) => block.date === date),
+  ];
   const todayBlocks = blocksOn(ctx.today);
   const tomorrowBlocks = blocksOn(tomorrowIso);
   const out: PlanResult = { patches: new Map(), today: 0, tomorrow: 0, later: 0 };

@@ -9,6 +9,7 @@ import { foldVi } from '../lib/fold';
 import { Icon } from './Icon';
 import { ROUTES } from './routes';
 import type { IconName } from './icons';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Item {
   key: string;
@@ -17,7 +18,7 @@ interface Item {
   hint?: string;
   icon?: IconName;
   dot?: string;
-  quick?: boolean;
+  tone?: 'gold' | 'ai' | 'rose' | 'mint';
   run: () => void;
 }
 
@@ -41,13 +42,13 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialog = useDialogFocus(open, onClose, inputRef);
 
   // focus ngay khi bảng mở (trước khi trình duyệt vẽ), để chữ gõ liền sau Ctrl K không rơi xuống trang bên dưới
   useLayoutEffect(() => {
     if (open) {
       setQ('');
       setIdx(0);
-      inputRef.current?.focus();
     }
   }, [open]);
 
@@ -58,18 +59,17 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const out: Item[] = [];
     if (!raw) {
       out.push(
-        { key: 'qa1', section: 'Thao tác nhanh', label: 'Bắt đầu phiên tập trung 25 phút', hint: 'Tập trung', icon: 'timer', quick: true, run: go('/tap-trung?min=25&go=1') },
+        { key: 'qa1', section: 'Thao tác nhanh', label: 'Bắt đầu phiên tập trung 25 phút', hint: 'Tập trung', icon: 'timer', tone: 'gold', run: go('/tap-trung?min=25&go=1') },
         {
           key: 'qa2',
           section: 'Thao tác nhanh',
           label: 'Nhờ Nhịp xếp các việc chưa có giờ',
           hint: 'Trợ lý',
           icon: 'spark',
-          quick: true,
+          tone: 'ai',
           run: () => askAgent('Xếp các việc chưa có giờ vào hôm nay và mấy ngày tới giúp mình'),
         },
-        { key: 'qa3', section: 'Thao tác nhanh', label: 'Khép lại ngày với Nhật ký', hint: '1 phút', icon: 'book', quick: true, run: go('/nhat-ky') },
-        { key: 'qa4', section: 'Thao tác nhanh', label: 'Xem phím tắt', hint: '?', icon: 'spark', run: () => window.dispatchEvent(new Event('nhip:help')) },
+        { key: 'qa3', section: 'Thao tác nhanh', label: 'Khép lại ngày với Nhật ký', hint: '1 phút', icon: 'book', tone: 'rose', run: go('/nhat-ky') },
       );
     }
     ROUTES.filter((r) => !raw || foldVi(r.label).includes(fq) || foldVi(r.hint).includes(fq)).forEach((r) =>
@@ -89,13 +89,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           run: go(t.status === 'inbox' ? `/hop-viec?sel=${t.id}` : t.status === 'later' ? '/hop-viec?y=c' : '/lich'),
         }),
       );
-    const td = today();
-    data.habits
-      .filter((h) => !raw || foldVi(h.name).includes(fq))
-      .slice(0, raw ? 4 : 2)
-      .forEach((h) =>
-        out.push({ key: 'h' + h.id, section: 'Thói quen hôm nay', label: h.name, hint: h.log[td] ? 'Đã xong ✓' : 'Chưa tick', icon: 'leaf', run: go('/thoi-quen') }),
-      );
+    if (raw) {
+      const td = today();
+      data.habits
+        .filter((h) => foldVi(h.name).includes(fq))
+        .slice(0, 4)
+        .forEach((h) =>
+          out.push({ key: 'h' + h.id, section: 'Thói quen hôm nay', label: h.name, hint: h.log[td] ? 'Đã xong ✓' : 'Chưa tick', icon: 'leaf', run: go('/thoi-quen') }),
+        );
+    }
     if (raw) {
       out.push(
         {
@@ -103,14 +105,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           section: 'Tạo nhanh',
           label: `Thêm việc “${raw}” vào Hộp việc`,
           hint: 'Enter',
-          quick: true,
+          icon: 'plus',
+          tone: 'mint',
           run: () => {
             const parsed = parseQuickAdd(raw, { today: today(), labels: data.labels });
             addQuickTask(parsed.title ? parsed : { title: raw.charAt(0).toUpperCase() + raw.slice(1) });
           },
         },
       );
-      const ask: Item = { key: 'ask', section: 'Hỏi Trợ lý', label: `Hỏi Nhịp “${raw}”`, hint: 'Enter', icon: 'spark', quick: true, run: () => askAgent(raw) };
+      const ask: Item = { key: 'ask', section: 'Hỏi Trợ lý', label: `Hỏi Nhịp “${raw}”`, hint: 'Enter', icon: 'spark', tone: 'ai', run: () => askAgent(raw) };
       // câu giống một yêu cầu hay câu hỏi thì đưa "Hỏi Nhịp" lên đầu để Enter là gửi cho Trợ lý
       if (looksLikeAsk(raw)) out.unshift(ask);
       else out.push({ ...ask, section: 'Tạo nhanh', hint: 'Trợ lý' });
@@ -149,7 +152,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="nmod" role="dialog" aria-modal="true" aria-label="Hỏi Nhịp">
+      <div ref={dialog} className="nmod" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Hỏi Nhịp">
         <div className="nmod-in">
           <Icon name="spark" style={{ color: '#FFD27A' }} />
           <input
@@ -162,7 +165,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             autoComplete="off"
             aria-label="Tìm hoặc hỏi Nhịp"
           />
-          <kbd>ESC</kbd>
+          <button type="button" className="nmod-esc" onClick={onClose} aria-label="Đóng">
+            Esc
+          </button>
         </div>
         <div className="nmod-b">
           {sections.map((sec) => {
@@ -174,18 +179,28 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 <button
                   key={it.key}
                   type="button"
-                  className={'nmod-row' + (it.quick ? ' qa' : '') + (i === idx ? ' on' : '')}
+                  className={'nmod-row' + (i === idx ? ' on' : '')}
                   onMouseMove={() => setIdx(i)}
                   onClick={() => choose(it)}
                 >
-                  {it.dot ? <i className="ndot" style={{ background: it.dot }} /> : it.icon ? <Icon name={it.icon} /> : null}
+                  {it.dot ? (
+                    <i className="ndot" style={{ background: it.dot }} />
+                  ) : it.icon ? (
+                    grid ? (
+                      <Icon name={it.icon} />
+                    ) : (
+                      <span className={'nmod-ic' + (it.tone ? ` ${it.tone}` : '')}>
+                        <Icon name={it.icon} size={15} />
+                      </span>
+                    )
+                  ) : null}
                   <span>{it.label}</span>
                   {it.hint && <small>{it.hint}</small>}
                 </button>
               );
             });
             return (
-              <div key={sec} style={{ display: 'contents' }}>
+              <div key={sec} className="nmod-sec">
                 <div className="nmod-k">{sec}</div>
                 {grid ? <div className="nmod-grid">{list}</div> : list}
               </div>
@@ -194,7 +209,19 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         </div>
         <div className="nmod-f">
           <span>↑ ↓ chọn · Enter thực hiện</span>
-          <span>Ctrl + K</span>
+          <div className="nmod-f-r">
+            <button
+              type="button"
+              className="nmod-fbtn"
+              onClick={() => {
+                onClose();
+                window.dispatchEvent(new Event('nhip:help'));
+              }}
+            >
+              ? Phím tắt
+            </button>
+            <span>Ctrl + K</span>
+          </div>
         </div>
       </div>
     </div>

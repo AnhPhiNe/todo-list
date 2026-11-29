@@ -4,6 +4,7 @@ import { dayLabel, draftDiffers, draftIsEmpty, streak } from '../lib/journal';
 import { addDays, type IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { deleteEntry, resetDraftsFromStorage, useDrafts } from '../store/journal';
+import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { Compose } from './journal/Compose';
 import { Glyph, LOCK } from './journal/parts';
@@ -14,6 +15,7 @@ import './nhat-ky.css';
 /** Trang Nhật ký: khép lại ngày bằng một cảm xúc và vài dòng, xem lại và sửa các ngày đã viết. */
 export function JournalPage() {
   const entries = useStore((s) => s.data.journal);
+  const signedIn = useAuth((s) => Boolean(s.user));
   const { today: clockToday, now } = useClock();
   // trước 4 giờ sáng vẫn là ngày hôm qua (đang khuya, chưa đi ngủ), để chữ đang gõ không bị đổi sang trang mới
   const td = now < 240 ? addDays(clockToday, -1) : clockToday;
@@ -69,9 +71,9 @@ export function JournalPage() {
   return (
     <div className="pg-journal" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <PageHeader title="Nhật ký" sub={shown ? dayLabel(shown) : 'góc lặng cuối ngày'}>
-        <span className="chip" title="Nhật ký chỉ lưu trên máy của bạn">
+        <span className="chip" title={signedIn ? 'Nhật ký được đồng bộ riêng tư trong tài khoản của bạn' : 'Nhật ký chỉ lưu trên máy của bạn'}>
           <Glyph d={LOCK} />
-          Riêng tư trên máy
+          {signedIn ? 'Đồng bộ riêng tư' : 'Riêng tư trên máy'}
         </span>
       </PageHeader>
       <div className="body">

@@ -16,6 +16,10 @@ export interface EventBlockProps {
   dragging: boolean;
   preview: boolean;
   selected: boolean;
+  /** vừa thêm vào lịch: mọc lên rồi highlight vàng nhạt mờ dần */
+  fresh?: boolean;
+  /** vừa đánh dấu xong: thu lại 180ms */
+  settle?: boolean;
   onFocus: (e: Laid) => void;
   onToggleDone: (e: Laid) => void;
   onOpen: (e: Laid) => void;
@@ -24,7 +28,7 @@ export interface EventBlockProps {
 const GRID_START = 360;
 
 /** Một khối việc trên lịch. */
-export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragging, preview, selected, onFocus, onToggleDone, onOpen }: EventBlockProps) {
+export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragging, preview, selected, fresh, settle, onFocus, onToggleDone, onOpen }: EventBlockProps) {
   const sh = big ? e.duration < 60 : e.duration <= 30;
   const ov = e.lanes > 1;
   const c = label.color;
@@ -35,7 +39,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
   const t1 = fmtClock(e.start);
   const t2 = fmtClock(e.start + e.duration);
 
-  const cls = ['ev', past && 'done', missed && 'miss', live && 'live', sh && 'sh', ov && 'ov', clash && 'cf', tight && 'tight', dragging && 'drag', preview && 'prev', selected && 'sel']
+  const cls = ['ev', past && 'done', missed && 'miss', live && 'live', sh && 'sh', ov && 'ov', clash && 'cf', tight && 'tight', dragging && 'drag', preview && 'prev', selected && 'sel', fresh && 'fresh', settle && 'settle']
     .filter(Boolean)
     .join(' ');
 
@@ -83,6 +87,12 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
     </>
   );
   const liveBadge = live ? <span className="liveb">Đang diễn ra</span> : null;
+  const clashBadge =
+    big && clash ? (
+      <span className="cfb" aria-hidden="true">
+        ! Trùng giờ
+      </span>
+    ) : null;
 
   let body: React.ReactNode;
   if (sh && big) {
@@ -93,6 +103,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
             {t1} – {t2}
           </b>
           <span className="tnm">{e.title}</span>
+          {clashBadge}
           <span className="cat">
             <i />
             {label.name}
@@ -109,7 +120,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
     body = (
       <div className="et">
         <b className="ts">{t1}</b>
-        {e.title}
+        <span className="et-tx">{e.title}</span>
       </div>
     );
   } else if (big) {
@@ -117,6 +128,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
       <>
         <div className="et">
           <span className="tnm">{e.title}</span>
+          {clashBadge}
           {liveBadge}
         </div>
         <div className="tm">
@@ -141,16 +153,21 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
   } else {
     body = (
       <>
-        <div className="et">{e.title}</div>
-        <div className="tm">
-          <b>{t1}</b>
-          {!ov && (
-            <span className="t2">
-              <i>–</i>
-              {t2}
-            </span>
-          )}
+        <div className="et">
+          <span className="et-tx">{e.title}</span>
         </div>
+        {/* khối từ 1 giờ trở xuống: giờ đã nằm trên trục giờ, tooltip và tên đọc vẫn có đủ */}
+        {e.duration > 60 && (
+          <div className="tm">
+            <b>{t1}</b>
+            {!ov && (
+              <span className="t2">
+                <i>–</i>
+                {t2}
+              </span>
+            )}
+          </div>
+        )}
       </>
     );
   }
@@ -162,8 +179,8 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
       style={style}
       role="button"
       tabIndex={0}
-      aria-label={`${e.title}, ${t1} đến ${t2}${e.done ? ', đã xong' : missed ? ', chưa xong' : ''}. Nhấn Enter để xem chi tiết`}
-      title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}`}
+      aria-label={`${e.title}, ${t1} đến ${t2}${clash ? ', đang trùng giờ' : ''}${e.done ? ', đã xong' : missed ? ', chưa xong' : ''}. Nhấn Enter để xem chi tiết`}
+      title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}${clash ? ' · Trùng giờ' : ''}`}
       onKeyDown={(ev) => {
         if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) {
           ev.preventDefault();

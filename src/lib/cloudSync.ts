@@ -1,0 +1,259 @@
+import type { RealtimeChannel, Session } from '@supabase/supabase-js';
+import { useAuth } from '../store/auth';
+import { resetDraftsFromStorage } from '../store/journal';
+import { emptyData } from '../store/seed';
+import { readGuestData, switchWorkspace, useStore } from '../store/store';
+import { appDataSchema, type AppData } from '../store/types';
+import { clearAccountStorage, workspaceAccount } from '../store/workspace';
+import { resetAgentWorkspace } from './agentActions';
+import { supabase } from './supabase';
+
+const SYNC_DELAY = 900;
+
+interface AccountSync {
+  userId: string;
+  channel: RealtimeChannel | null;
+  timer: ReturnType<typeof setTimeout> | null;
+  running: boolean;
+  refreshRequested: boolean;
+}
+
+let initialized = false;
+let active: AccountSync | null = null;
+let applyingRemote = false;
+
+function stopSync() {
+  const previous = active;
+  active = null;
+  if (previous?.timer) clearTimeout(previous.timer);
+  if (previous?.channel && supabase) void supabase.removeChannel(previous.channel);
+}
+
+function scheduleSync(account: AccountSync, delay = SYNC_DELAY) {
+  if (account !== active) return;
+  if (account.timer) clearTimeout(account.timer);
+  account.timer = setTimeout(() => {
+    account.timer = null;
+    void syncAccount(account);
+  }, delay);
+}
+
+function applyRemote(data: AppData, version: number) {
+  applyingRemote = true;
+  try {
+    useStore.setState({ data, cloudVersion: version, cloudPending: false, history: [], toast: null });
+  } finally {
+    applyingRemote = false;
+  }
+}
+
+/** JSON không phụ thuộc thứ tự khóa, để so hai bản dữ liệu có cùng nội dung hay không. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
+function hasContent(data: AppData) {
+  return (
+    data.tasks.length > 0 ||
+    data.habits.length > 0 ||
+    data.goals.length > 0 ||
+    data.focus.length > 0 ||
+    data.journal.length > 0 ||
+    data.memories.length > 0 ||
+    Boolean(data.taskSeries?.length) ||
+    data.labels.some((label) => !label.core)
+  );
+}
+
+/**
+ * discard: bỏ bản trên máy (đúng bản này) để nạp bản đồng bộ.
+ * keepLocal: ngược lại, ghi đè bản đồng bộ bằng bản trên máy dù đã lệch phiên bản.
+ */
+async function syncAccount(account: AccountSync, discard?: AppData, keepLocal = false): Promise<void> {
+  if (!supabase || account !== active) return;
+  if (account.running) {
+    account.refreshRequested = true;
+    return;
+  }
+  account.running = true;
+  const setStatus = useAuth.getState().setSyncState;
+  setStatus('syncing');
+  try {
+    const { data: row, error } = await supabase
+      .from('user_states')
+      .select('data,version')
+      .eq('user_id', account.userId)
+      .maybeSingle();
+    if (account !== active) return;
+    if (error) throw error;
+
+    const version = row ? Number(row.version) : 0;
+    if (row && (!Number.isSafeInteger(version) || version < 1)) throw new Error('Invalid cloud version');
+    const remote = row ? appDataSchema.parse(row.data) : emptyData();
+    const local = useStore.getState();
+    if (discard && discard === local.data) {
+      applyRemote(remote, version);
+      setStatus('synced');
+      return;
+    }
+
+    if (!local.cloudPending && !keepLocal) {
+      if (local.cloudVersion !== version) applyRemote(remote, version);
+      setStatus('synced');
+      return;
+    }
+
+    // Nếu phản hồi lần ghi trước bị mất, bản ghi đã lưu vẫn là xác nhận thành công.
+    if (row && canonical(remote) === canonical(appDataSchema.parse(local.data))) {
+      useStore.setState({ cloudVersion: version, cloudPending: false });
+      setStatus('synced');
+      return;
+    }
+
+    if (!keepLocal && version !== local.cloudVersion && !(version === 0 && local.cloudVersion === null)) {
+      setStatus('conflict');
+      return;
+    }
+
+    const next = { data: local.data, version: version + 1, updated_at: new Date().toISOString() };
+    // Version là điều kiện UPDATE của PostgreSQL. Tạo lần đầu bằng INSERT để giữ bản do thiết bị khác vừa tạo.
+    const write =
+      version === 0
+        ? await supabase.from('user_states').insert({ user_id: account.userId, ...next })
+        : await supabase
+            .from('user_states')
+            .update(next)
+            .eq('user_id', account.userId)
+            .eq('version', version)
+            .select('version')
+            .maybeSingle();
+    if (account !== active) return;
+    if (write.error?.code === '23505' || (!write.error && version > 0 && !write.data)) {
+      setStatus('conflict');
+      return;
+    }
+    if (write.error) throw write.error;
+
+    // Máy chủ tự tăng phiên bản (trigger), nên lấy phiên bản nó trả về thay vì tự tính.
+    const returned = Number((write.data as { version?: unknown } | null | undefined)?.version);
+    const written = Number.isSafeInteger(returned) && returned >= 1 ? returned : next.version;
+    const pending = useStore.getState().data !== local.data;
+    useStore.setState({ cloudVersion: written, cloudPending: pending });
+    if (pending) scheduleSync(account);
+    else setStatus('synced');
+  } catch {
+    if (account === active) setStatus('error');
+  } finally {
+    account.running = false;
+    if (account === active && account.refreshRequested) {
+      account.refreshRequested = false;
+      scheduleSync(account, 0);
+    }
+  }
+}
+
+function setSession(session: Session | null) {
+  const userId = session?.user.id ?? null;
+  const auth = useAuth.getState();
+  const signedOut = Boolean(workspaceAccount()) && !userId;
+  if (userId !== workspaceAccount()) {
+    stopSync();
+    resetAgentWorkspace();
+    switchWorkspace(userId);
+    resetDraftsFromStorage();
+  }
+  auth.setSession(session);
+  auth.setReady(true);
+  if (signedOut) useStore.getState().say('Đã đăng xuất.');
+  if (!supabase || !userId || active) return;
+
+  const account: AccountSync = { userId, channel: null, timer: null, running: false, refreshRequested: false };
+  active = account;
+  scheduleSync(account, 0);
+  void auth.refreshProfile();
+  account.channel = supabase
+    .channel(`nhip-state-${userId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'user_states', filter: `user_id=eq.${userId}` }, () => {
+      scheduleSync(account, 0);
+    })
+    .subscribe();
+}
+
+export function retryCloudSync() {
+  if (active) scheduleSync(active, 0);
+}
+
+export function reloadCloudVersion(): Promise<void> | undefined {
+  if (active && useAuth.getState().syncState === 'conflict') return syncAccount(active, useStore.getState().data);
+}
+
+export type KeepLocalResult = 'ok' | 'conflict' | 'busy' | 'error';
+
+/**
+ * Xung đột đồng bộ: ghi đè bản trên cloud bằng bản trên máy. Chỉ ghi nếu phiên bản trên cloud vẫn đúng như vừa đọc;
+ * nếu thiết bị khác lại ghi trong lúc đó thì dừng, giữ nguyên cả hai bản và vẫn ở trạng thái xung đột.
+ */
+export async function keepLocalVersion(): Promise<KeepLocalResult> {
+  const account = active;
+  if (!account || useAuth.getState().syncState !== 'conflict') return 'error';
+  if (account.running) return 'busy';
+  await syncAccount(account, undefined, true);
+  const state = useAuth.getState().syncState;
+  return state === 'synced' ? 'ok' : state === 'conflict' ? 'conflict' : 'error';
+}
+
+/**
+ * Sau khi máy chủ đã xóa tài khoản: đăng xuất, đợi app chuyển về chế độ khách rồi dọn dữ liệu tài khoản đó trên máy.
+ * Dọn sau khi chuyển, nếu không kho của tài khoản có thể bị ghi lại.
+ */
+export async function finishAccountDeletion(userId: string): Promise<void> {
+  const signedOut = await useAuth.getState().signOut();
+  // tài khoản đã mất trên máy chủ nên lệnh đăng xuất có thể báo lỗi; vẫn xóa phiên trên máy này
+  if (!signedOut && supabase) await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  for (let i = 0; i < 40 && workspaceAccount() === userId; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+  clearAccountStorage(userId);
+}
+
+export function canImportGuestData(data: AppData) {
+  const guest = readGuestData();
+  return Boolean(active && useAuth.getState().syncState === 'synced' && !hasContent(data) && guest && hasContent(guest));
+}
+
+export function importGuestData(): boolean {
+  const store = useStore.getState();
+  if (!canImportGuestData(store.data)) return false;
+  const guest = readGuestData();
+  if (!guest) return false;
+  store.change('Đã nhập dữ liệu khách vào tài khoản này', () => guest);
+  return true;
+}
+
+export function initAuthAndSync(): void {
+  if (initialized || !supabase) return;
+  initialized = true;
+
+  supabase.auth.onAuthStateChange((_event, session) => {
+    // Mỗi sự kiện xác thực đăng lịch riêng. Supabase phải nhả khóa phiên trước khi gọi Data API.
+    setTimeout(() => setSession(session), 0);
+  });
+
+  useStore.subscribe((state, previous) => {
+    if (applyingRemote || !active || state.data === previous.data) return;
+    if (!state.cloudPending) useStore.setState({ cloudPending: true });
+    scheduleSync(active);
+  });
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', retryCloudSync);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && active) {
+        retryCloudSync();
+        void useAuth.getState().refreshProfile();
+      }
+    });
+  }
+}

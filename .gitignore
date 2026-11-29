@@ -36,9 +36,15 @@ docs/page-port-guide.md
 # Agent (Python)
 agent/.venv/
 agent/.env
+agent/logs/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 *.egg-info/
 build/
+
+# Cục bộ: skill của Codex, ghi chú nghiên cứu, thư mục tạm Supabase CLI
+.agents/
+research_notes/
+supabase/.temp/
