@@ -175,7 +175,7 @@ CASES: list[dict] = [
         "id": "R04",
         "group": "doc",
         "message": "Hôm nay mình còn những việc gì trên lịch?",
-        "expect": {"ops_count": [0, 0], "tools_any": ["get_calendar", "get_tasks"], "text_any": ["di cho", "tong ket"]},
+        "expect": {"ops_count": [0, 0], "tools_any": ["get_calendar", "get_tasks", "get_day_brief"], "text_any": ["di cho", "tong ket"]},
     },
     {
         "id": "R05",
@@ -183,7 +183,7 @@ CASES: list[dict] = [
         "message": "Ngày mai mình rảnh lúc nào?",
         "expect": {
             "ops_count": [0, 0],
-            "tools_any": ["find_free_slots", "get_calendar"],
+            "tools_any": ["find_free_slots", "get_calendar", "get_day_brief"],
             "text_any": ["8:00", "trong", "ranh", "ca ngay", "chua co"],
         },
     },
