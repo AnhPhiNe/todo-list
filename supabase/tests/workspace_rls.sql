@@ -152,7 +152,7 @@ set local role authenticated;
 
 do $$
 begin
-  if not public.submit_beta_feedback('bug', 2, 'Nút xếp lịch ở Hộp việc bị che trên điện thoại.', 'a@example.invalid', '/hop-viec', 'mobile') then
+  if not public.submit_beta_feedback('bug', 2::smallint, 'Nút xếp lịch ở Hộp việc bị che trên điện thoại.', 'a@example.invalid', '/hop-viec', 'mobile') then
     raise exception 'long feedback rejected';
   end if;
   if (select ai_credits from public.profiles where user_id = auth.uid()) <> 15
