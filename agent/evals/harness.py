@@ -215,7 +215,7 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     return c
 
 
-async def run_case(model: Any, case: dict[str, Any], max_steps: int = 6) -> Run:
+async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10) -> Run:
     graph = build_graph(model, max_steps=max_steps)
     cfg = {"configurable": {"thread_id": case["id"]}}
     snap = snapshot_for(case)
