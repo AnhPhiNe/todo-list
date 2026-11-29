@@ -332,11 +332,13 @@ function toggle(i){
   else{flowers[i].classList.remove('on');stats();focusTask();}
   drawClouds();
 }
+// lời nhắc cách chơi chỉ hiện ở 3 lần mở đầu (đếm trong localStorage, lỗi bộ nhớ thì cứ hiện)
+var gardenTip=(function(){try{var k='nhip.hint.today-garden',n=parseInt(localStorage.getItem(k)||'0',10)||0;if(n>=3)return false;localStorage.setItem(k,String(n+1));return true;}catch(e){return true;}})();
 function updateGardenHint(){
   var gh=$('ghint');if(!gh||!HS)return;
   var d=T.filter(function(x){return x.x}).length,hd=HS.filter(function(x){return x.on}).length;
   gh.innerHTML=!T.length?'<b>Chưa có việc hôm nay</b><i></i><span class="sub">Thêm việc, hoặc xếp việc từ Hộp việc vào lịch</span>':(d===T.length&&hd===HS.length&&T.length)?'<b>Trời quang rồi!</b><i></i><span>Khu vườn hôm nay đã nở trọn</span>':
-    '<span><b>'+d+'/'+T.length+'</b> việc nở hoa</span><i></i><span><b>'+hd+'/'+HS.length+'</b> thói quen</span><i></i><span class="sub">Chạm vào hoa hoặc bụi cây để chăm sóc thói quen</span>';
+    '<span><b>'+d+'/'+T.length+'</b> việc nở hoa</span><i></i><span><b>'+hd+'/'+HS.length+'</b> thói quen</span>'+(gardenTip?'<i></i><span class="sub">Chạm vào hoa hoặc bụi cây để chăm sóc thói quen</span>':'');
 }
 var wasAll=null;
 function celebrate(){if(reduce)return;var cols=['#FF9AC6','#FFE27A','#9EC2FF','#7CE3B0','#C9B6FF'];for(var k=0;k<12;k++){var q=document.createElement('i');q.className='cf';q.style.left=(Math.random()*100)+'%';q.style.background=cols[k%5];q.style.animationDelay=(Math.random()*.4)+'s';q.style.setProperty('--dx',(Math.random()*160-80)+'px');stage.appendChild(q);(function(n){sto(function(){n.remove()},2300)})(q);}}

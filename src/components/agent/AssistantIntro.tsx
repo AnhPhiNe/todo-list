@@ -27,7 +27,8 @@ export function ExamplePreview() {
           ))}
         </ul>
       )}
-      <small>{ex.real ? 'Chỉ là gợi ý, chưa có gì thay đổi trong lịch của bạn.' : 'Mình tìm khung giờ trống, không trùng lịch, rồi đề xuất cho bạn duyệt.'}</small>
+      {/* với dữ liệu thật: câu cam kết "Bạn duyệt trước khi có gì thay đổi" bên dưới đã nói đủ, không lặp lại */}
+      {!ex.real && <small>Mình tìm khung giờ trống, không trùng lịch, rồi đề xuất cho bạn duyệt.</small>}
     </div>
   );
 }

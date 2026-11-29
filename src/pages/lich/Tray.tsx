@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { dueIsSoon } from '../../lib/due';
 import { diffDays, fmtDayMonth, fmtDuration, weekday, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import type { Label, Task } from '../../store/types';
 
@@ -20,17 +21,28 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace }: Props) 
       {shown.map((t) => {
         const left = t.due ? diffDays(t.due, today) : null;
         const loose = t.status === 'scheduled' && t.date !== undefined;
-        const dueText = loose
-          ? `${t.date === today ? 'Hôm nay' : `${WEEKDAY_SHORT[weekday(t.date as string)]} ${fmtDayMonth(t.date as string)}`} · chưa có giờ`
-          : t.due === undefined || left === null
+        const dueFull =
+          t.due === undefined || left === null
             ? null
             : left === 0
               ? 'Hạn hôm nay'
               : left < 0
                 ? `Quá hạn ${-left} ngày`
                 : `Hạn ${WEEKDAY_SHORT[weekday(t.due)]} ${fmtDayMonth(t.due)}`;
+        // hạn chót chỉ hiện trên dòng khi ≤ 3 ngày hoặc đã trễ; xa hơn nằm trong tooltip
+        const dueText = loose
+          ? `${t.date === today ? 'Hôm nay' : `${WEEKDAY_SHORT[weekday(t.date as string)]} ${fmtDayMonth(t.date as string)}`} · chưa có giờ`
+          : dueIsSoon(t.due, today)
+            ? dueFull
+            : null;
         return (
-          <div key={t.id} className={'tri' + (pendingId === t.id ? ' pend' : '')} data-tid={t.id} style={{ ['--c' as string]: labelOf(t.labelId).color }}>
+          <div
+            key={t.id}
+            className={'tri' + (pendingId === t.id ? ' pend' : '')}
+            data-tid={t.id}
+            title={[t.title, labelOf(t.labelId).name, fmtDuration(t.duration), dueFull].filter(Boolean).join(' · ')}
+            style={{ ['--c' as string]: labelOf(t.labelId).color }}
+          >
             <div className="nm">
               <span className="tt">{t.title}</span>
               {dueText && <span className={'due' + (left !== null && left <= 0 ? ' hot' : '')}>{dueText}</span>}
