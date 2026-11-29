@@ -12,10 +12,12 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date
 from typing import Any
 
-from fastapi import FastAPI, Request
+import anyio
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
@@ -25,25 +27,68 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sse_starlette.sse import EventSourceResponse
 
+from .budget import TURN_TIMEOUT_S, reserve_micros, used_micros
 from .config import get_settings
 from .graph import build_graph, final_text, text_of
 from .llm import RuleModel, make_model
 from .prompts import PROMPT_VERSION
 from .schemas import ChatRequest, ResumeRequest
+from .supabase_auth import (
+    AuthUnavailable,
+    TurnTicket,
+    VerifiedUser,
+    effective_salt,
+    get_user_quota,
+    hash_identifier,
+    reserve_turn,
+    settle_turn,
+    verify_user_token,
+)
+from .telemetry import estimate_cost_usd, extract_usage, record_event
 
 log = logging.getLogger("nhip.agent")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 settings = get_settings()
 limiter = Limiter(key_func=get_remote_address)
-app = FastAPI(title="Trợ lý Nhịp", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings.validate_deployment()
+    yield
+
+
+class ChatBodyLimit:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path") != "/agent/chat":
+            await self.app(scope, receive, send)
+            return
+        size = 0
+
+        async def limited_receive():
+            nonlocal size
+            msg = await receive()
+            size += len(msg.get("body", b""))
+            if size > 300_000:
+                raise HTTPException(status_code=413, detail="Dữ liệu gửi tới Trợ lý quá lớn.")
+            return msg
+
+        await self.app(scope, limited_receive, send)
+
+
+app = FastAPI(title="Trợ lý Nhịp", version="0.1.0", lifespan=lifespan)
+app.add_middleware(ChatBodyLimit)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization", "X-Nhip-Device"],
 )
 
 
@@ -70,21 +115,25 @@ usage = Usage()
 PENDING_TTL_S = 30 * 60
 MAX_PENDING_THREADS = 1000
 pending_threads: dict[str, float] = {}
+thread_owners: dict[str, str] = {}
 resuming_threads: set[str] = set()
 
 
 def _forget(graph: Any, thread_id: str) -> None:
     pending_threads.pop(thread_id, None)
+    thread_owners.pop(thread_id, None)
     saver = getattr(graph, "checkpointer", None)
     if saver is not None:
         saver.delete_thread(thread_id)
 
 
-def _remember_pending(graph: Any, thread_id: str) -> None:
+def _remember_pending(graph: Any, thread_id: str, owner_id: str | None) -> None:
     if thread_id not in pending_threads and len(pending_threads) >= MAX_PENDING_THREADS:
         oldest = min(pending_threads, key=lambda k: pending_threads[k])
         _forget(graph, oldest)
     pending_threads[thread_id] = time.time()
+    if owner_id:
+        thread_owners[thread_id] = owner_id
 
 
 def _purge_expired(graph: Any, now: float | None = None) -> None:
@@ -98,7 +147,7 @@ def get_graph() -> Any:
     """Đồ thị dùng chung (giữ trạng thái các lượt đang chờ duyệt). Kiểm thử gán sẵn app.state.graph với mô hình giả."""
     graph = getattr(app.state, "graph", None)
     if graph is None:
-        model = RuleModel() if settings.agent_fake else make_model(settings)
+        model = RuleModel() if settings.agent_fake else make_model(settings, bounded=settings.auth_enabled)
         graph = build_graph(model, max_steps=settings.max_steps)
         app.state.graph = graph
     return graph
@@ -112,7 +161,45 @@ def health() -> dict:
         "model": "fake" if settings.agent_fake else settings.openai_model,
         "has_key": settings.openai_api_key is not None,
         "prompt": PROMPT_VERSION,
+        "auth": settings.auth_enabled,
     }
+
+
+def _bearer_token(request: Request) -> str | None:
+    raw = request.headers.get("Authorization", "")
+    if not raw.lower().startswith("bearer "):
+        return None
+    token = raw[7:].strip()
+    return token or None
+
+
+async def _authenticated_user(request: Request) -> VerifiedUser | JSONResponse:
+    origin = request.headers.get("origin")
+    # The hosting proxy can add CORS headers after the application responds.
+    if settings.beta and origin is not None and origin not in settings.origins:
+        return JSONResponse({"error": "Địa chỉ này chưa được phép dùng Trợ lý Nhịp.", "code": "origin_not_allowed"}, status_code=403)
+    try:
+        user = await verify_user_token(_bearer_token(request) or "", settings)
+    except AuthUnavailable:
+        return JSONResponse({"error": "Chưa kết nối được dịch vụ đăng nhập.", "code": "auth_unavailable"}, status_code=503)
+    if not user:
+        return JSONResponse({"error": "Hãy đăng nhập bằng Google để dùng Trợ lý Nhịp.", "code": "auth_required"}, status_code=401)
+    return user
+
+
+@app.get("/agent/quota")
+async def quota(request: Request):
+    """Trả số lượt dùng thử AI còn lại của tài khoản đang đăng nhập."""
+    if not settings.auth_enabled:
+        return {"plan": "local", "credits": 999, "used": 0, "remaining": 999, "auth_required": False}
+    user = await _authenticated_user(request)
+    if isinstance(user, JSONResponse):
+        return user
+    try:
+        q = await get_user_quota(user.user_id, settings)
+    except AuthUnavailable:
+        return JSONResponse({"error": "Chưa đọc được lượt dùng Trợ lý.", "code": "quota_unavailable"}, status_code=503)
+    return {**q.to_dict(), "auth_required": True}
 
 
 def _sse(event: str, data: dict[str, Any]) -> dict[str, str]:
@@ -127,107 +214,185 @@ def _short(result: str) -> dict[str, Any]:
     return {"ok": "error" not in r, "error": r.get("error")}
 
 
-async def _run(graph: Any, payload: Any, thread_id: str) -> AsyncIterator[dict[str, str]]:
-    """Chạy đồ thị và đổi các bước thành sự kiện SSE. Không ghi nội dung người dùng vào nhật ký, chỉ số đo."""
+async def _run(
+    graph: Any,
+    payload: Any,
+    thread_id: str,
+    *,
+    quota_info: dict[str, Any] | None = None,
+    ticket: TurnTicket | None = None,
+    owner_id: str | None = None,
+) -> AsyncIterator[dict[str, str]]:
+    """Chạy đồ thị, trả từng sự kiện và đối soát lượt theo mã đã giữ chỗ."""
     config = {"configurable": {"thread_id": thread_id}}
     t0 = time.perf_counter()
     tools_used: list[str] = []
     plan_tokens = 0
-    completed = False
+    completed = settled = yielded_output = False
+    proposal: list[dict] | None = None
     try:
-        async for mode, chunk in graph.astream(payload, config, stream_mode=["messages", "updates"]):
-            if mode == "messages":
-                msg, meta = chunk
-                if meta.get("langgraph_node") == "plan" and isinstance(msg, AIMessageChunk):
-                    text = text_of(msg.content)
-                    if text:
-                        yield _sse("token", {"text": text})
-                continue
-            for node, update in chunk.items():
-                if node == "__interrupt__":
-                    ops = update[0].value["ops"]
-                    yield _sse("proposal", {"thread_id": thread_id, "ops": ops})
-                elif node == "plan" and update:
-                    for m in update.get("messages", []):
-                        if isinstance(m, AIMessage):
-                            plan_tokens += (getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0)
-                        for call in getattr(m, "tool_calls", []) or []:
-                            tools_used.append(call["name"])
-                            yield _sse("step", {"tool": call["name"], "args": call.get("args", {}), "phase": "start"})
-                elif node == "tools" and update:
-                    for m in update.get("messages", []):
-                        if isinstance(m, ToolMessage):
-                            yield _sse("step", {"tool": m.name, "phase": "end", **_short(str(m.content))})
-                elif node == "guard" and update and update.get("guard_notes"):
-                    yield _sse("step", {"tool": "guard", "phase": "end", "ok": False, "notes": update["guard_notes"]})
-        state = await graph.aget_state(config)
+        if quota_info is not None:
+            yield _sse("quota", quota_info)
+        async with asyncio.timeout(TURN_TIMEOUT_S):
+            async for mode, chunk in graph.astream(payload, config, stream_mode=["messages", "updates"]):
+                if mode == "messages":
+                    msg, meta = chunk
+                    if meta.get("langgraph_node") == "plan" and isinstance(msg, AIMessageChunk):
+                        text = text_of(msg.content)
+                        if text:
+                            yielded_output = True
+                            yield _sse("token", {"text": text})
+                    continue
+                for node, update in chunk.items():
+                    if node == "__interrupt__":
+                        # Công bố sau khi checkpoint đã xong và chủ phiên đã được ghi nhận.
+                        proposal = update[0].value["ops"]
+                    elif node == "plan" and update:
+                        for m in update.get("messages", []):
+                            if isinstance(m, AIMessage):
+                                plan_tokens += (getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0)
+                            for call in getattr(m, "tool_calls", []) or []:
+                                tools_used.append(call["name"])
+                                yield _sse("step", {"tool": call["name"], "args": call.get("args", {}), "phase": "start"})
+                    elif node == "tools" and update:
+                        for m in update.get("messages", []):
+                            if isinstance(m, ToolMessage):
+                                yield _sse("step", {"tool": m.name, "phase": "end", **_short(str(m.content))})
+                    elif node == "guard" and update and update.get("guard_notes"):
+                        yield _sse("step", {"tool": "guard", "phase": "end", "ok": False, "notes": update["guard_notes"]})
+            state = await graph.aget_state(config)
         msgs = state.values.get("messages", [])
-        tokens = (
-            sum((getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0) for m in msgs if isinstance(m, AIMessage)) or plan_tokens
-        )
+        steps = state.values.get("steps") or 0
+        usage_info = extract_usage(msgs)
+        tokens = usage_info.total_tokens or plan_tokens
+        if ticket:
+            measured_steps = sum(bool(getattr(m, "usage_metadata", None)) for m in msgs if isinstance(m, AIMessage))
+            cost = used_micros(settings, usage_info, measured_steps == steps and steps > 0 and tokens > 0)
+            await settle_turn(ticket, cost, False, settings)
+            settled = True
+        model_name = "fake" if settings.agent_fake else settings.openai_model
         ms = round((time.perf_counter() - t0) * 1000)
-        pending = bool(state.next)
-        log.info(
-            json.dumps(
-                {
-                    "ev": "turn",
-                    "thread": thread_id,
-                    "steps": state.values.get("steps"),
-                    "tools": tools_used,
-                    "ops": len(state.values.get("ops") or []),
-                    "guard": len(state.values.get("guard_notes") or []),
-                    "tokens": tokens,
-                    "ms": ms,
-                    "pending": pending,
-                }
-            )
-        )
+        pending = bool(state.next) and proposal is not None
+        turn_rec = {
+            "ev": "turn",
+            "thread_id": thread_id,
+            "model": model_name,
+            "prompt_version": PROMPT_VERSION,
+            "latency_ms": ms,
+            "steps": steps,
+            "tools_called": tools_used,
+            "ops_proposed": len(state.values.get("ops") or []),
+            "guard_dropped": len(state.values.get("guard_notes") or []),
+            "pending": pending,
+            "input_tokens": usage_info.input_tokens,
+            "output_tokens": usage_info.output_tokens,
+            "cached_tokens": usage_info.cached_tokens,
+            "total_tokens": tokens,
+            "estimated_usd": estimate_cost_usd(model_name, usage_info),
+        }
+        log.info(json.dumps(turn_rec, ensure_ascii=False))
+        record_event(settings.telemetry_path, turn_rec)
         usage.add(tokens)
         if pending:
-            _remember_pending(graph, thread_id)
+            _remember_pending(graph, thread_id, owner_id)
         else:
             _forget(graph, thread_id)
         completed = True
+        if pending:
+            yield _sse("proposal", {"thread_id": thread_id, "ops": proposal})
         yield _sse("final", {"text": final_text(msgs), "thread_id": thread_id, "tokens": tokens, "ms": ms, "pending": pending})
     except asyncio.CancelledError:
-        log.info(
-            json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens, "ms": round((time.perf_counter() - t0) * 1000)})
-        )
+        log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens}))
         raise
-    except Exception as e:  # noqa: BLE001 — trả lỗi dễ hiểu cho người dùng, chi tiết chỉ vào nhật ký
-        log.exception("agent_error thread=%s", thread_id)
+    except Exception as e:  # noqa: BLE001 — máy chủ chỉ gửi thông báo gọn qua SSE
+        log.error("agent_error thread=%s error_type=%s", thread_id, type(e).__name__)
+        _forget(graph, thread_id)
         if plan_tokens:
             usage.add(plan_tokens)
-        _forget(graph, thread_id)
         completed = True
-        if "reasoning_effort" in str(e):
-            # vài bậc mô hình không cho dùng công cụ cùng reasoning_effort: lỗi cấu hình, không phải lỗi tạm thời
-            log.error(
-                "config_error: mô hình %s không nhận reasoning_effort=%s khi có công cụ; đặt OPENAI_REASONING_EFFORT=none hoặc đổi mô hình",
-                settings.openai_model,
-                settings.openai_reasoning_effort,
-            )
-            yield _sse(
-                "error", {"message": "Máy chủ Trợ lý đang cấu hình sai mô hình, bạn báo người quản trị giúp mình nhé.", "kind": "config"}
-            )
-            return
-        yield _sse("error", {"message": "Trợ lý gặp trục trặc, bạn thử lại sau ít phút nhé.", "kind": type(e).__name__})
+        if ticket and not settled:
+            updated = await settle_turn(ticket, 0 if settings.agent_fake else None, not yielded_output, settings)
+            settled = True
+            if updated:
+                yield _sse("quota", updated.to_dict())
+        if isinstance(e, TimeoutError):
+            info = {"message": "Trợ lý xử lý lâu hơn dự kiến. Bạn thử hỏi cụ thể hơn nhé.", "code": "turn_timeout"}
+        elif "input_too_large" in str(e):
+            info = {"message": "Dữ liệu của lượt này quá lớn để Trợ lý xử lý.", "code": "input_too_large"}
+        elif "reasoning_effort" in str(e):
+            info = {"message": "Máy chủ Trợ lý đang cấu hình sai mô hình.", "code": "model_config"}
+        else:
+            info = {"message": "Trợ lý gặp trục trặc, bạn thử lại sau ít phút nhé.", "code": "agent_error"}
+        yield _sse("error", info)
     finally:
         if not completed:
             if plan_tokens:
                 usage.add(plan_tokens)
             _forget(graph, thread_id)
+        if ticket and not settled:
+            # Hoàn lượt nếu chưa trả nội dung. Chi phí chưa biết vẫn giữ dự trù.
+            with anyio.CancelScope(shield=True):
+                await settle_turn(ticket, 0 if settings.agent_fake else None, not yielded_output, settings)
+
+
+TURN_REJECTIONS: dict[str, tuple[int, str]] = {
+    "no_credits": (402, "Bạn đã dùng hết lượt trải nghiệm Trợ lý Nhịp."),
+    "device_limit": (429, "Thiết bị này đã đạt giới hạn số tài khoản nhận lượt dùng thử."),
+    "ip_limit": (429, "Mạng hiện tại đã đạt giới hạn dùng Trợ lý hôm nay."),
+    "account_rate": (429, "Bạn hỏi hơi nhanh. Hãy thử lại sau một phút."),
+    "turn_in_progress": (409, "Một lượt của tài khoản này đang được xử lý. Bạn thử lại sau nhé."),
+    "turn_already_seen": (409, "Lượt này đã được ghi nhận. Nhịp giữ nguyên số lượt của bạn."),
+    "daily_budget": (429, "Lượt dùng AI hôm nay đang chạm trần chi phí. Bạn thử lại sau nhé."),
+    "beta_budget": (429, "Nhịp đã dùng hết ngân sách AI của đợt beta."),
+    "ai_paused": (503, "Trợ lý đang tạm dừng. Bạn vẫn dùng được Hộp việc và Lịch."),
+}
 
 
 @app.post("/agent/chat")
 @limiter.limit(settings.rate_limit)
-async def chat(request: Request, body: ChatRequest):  # noqa: ARG001 — slowapi cần tham số request
-    if usage.over(settings.daily_token_cap):
-        return JSONResponse({"error": "Trợ lý đã dùng hết hạn mức hôm nay, mai quay lại nhé."}, status_code=429)
+async def chat(request: Request, body: ChatRequest):
+    if not settings.auth_enabled:
+        if not settings.agent_fake and not (
+            settings.allow_local_paid_ai and request.client and request.client.host in ("127.0.0.1", "::1")
+        ):
+            return JSONResponse({"error": "Trợ lý cần xác thực hoặc chế độ thử local.", "code": "auth_required"}, status_code=401)
+        if usage.over(settings.daily_token_cap):
+            return JSONResponse({"error": "Trợ lý local đã dùng hết hạn mức hôm nay.", "code": "daily_cap"}, status_code=429)
+
+    quota_dict: dict[str, Any] | None = None
+    ticket: TurnTicket | None = None
+    owner_id: str | None = None
+    if settings.auth_enabled:
+        user = await _authenticated_user(request)
+        if isinstance(user, JSONResponse):
+            return user
+        if body.request_id is None:
+            return JSONResponse({"error": "Thiếu mã nhận diện lượt AI.", "code": "request_id_required"}, status_code=422)
+        try:
+            reservation = reserve_micros(settings)
+        except RuntimeError as exc:
+            return JSONResponse({"error": str(exc), "code": "budget_config"}, status_code=503)
+        owner_id = user.user_id
+        ticket = TurnTicket(owner_id, str(body.request_id), str(uuid.uuid4()))
+
     try:
         graph = get_graph()
     except RuntimeError as e:
-        return JSONResponse({"error": str(e)}, status_code=503)
+        return JSONResponse({"error": str(e), "code": "model_config"}, status_code=503)
+    if ticket:
+        salt = effective_salt(settings)
+        device_hash = hash_identifier(request.headers.get("X-Nhip-Device", "")[:128], salt)
+        ip_hash = hash_identifier(get_remote_address(request) or "", salt)
+        reserved = await reserve_turn(ticket, device_hash, ip_hash, reservation, settings)
+        if not reserved.ok:
+            code = reserved.reason or "quota_unavailable"
+            status, message = TURN_REJECTIONS.get(code, (503, "Chưa kiểm tra được lượt AI. Bạn thử lại sau nhé."))
+            info: dict[str, Any] = {"error": message, "code": code if code in TURN_REJECTIONS else "quota_unavailable"}
+            if reserved.quota:
+                info["quota"] = reserved.quota.to_dict()
+            return JSONResponse(info, status_code=status)
+        quota_dict = reserved.quota.to_dict() if reserved.quota else None
+
     _purge_expired(graph)
     history = [HumanMessage(t.content) if t.role == "user" else AIMessage(t.content) for t in body.history[-10:]]
     payload = {
@@ -238,12 +403,22 @@ async def chat(request: Request, body: ChatRequest):  # noqa: ARG001 — slowapi
         "guard_notes": [],
         "decisions": None,
     }
-    return EventSourceResponse(_run(graph, payload, uuid.uuid4().hex))
+    return EventSourceResponse(
+        _run(graph, payload, uuid.uuid4().hex, quota_info=quota_dict, ticket=ticket, owner_id=owner_id),
+        send_timeout=15,
+    )
 
 
 @app.post("/agent/resume")
 @limiter.limit(settings.rate_limit)
-async def resume(request: Request, body: ResumeRequest):  # noqa: ARG001 — slowapi cần tham số request
+async def resume(request: Request, body: ResumeRequest):
+    if settings.auth_enabled:
+        user = await _authenticated_user(request)
+        if isinstance(user, JSONResponse):
+            return user
+        owner = thread_owners.get(body.thread_id)
+        if owner != user.user_id or body.thread_id not in pending_threads:
+            return JSONResponse({"ok": False, "error": "Không có quyền duyệt lượt này."}, status_code=403)
     try:
         graph = get_graph()
     except RuntimeError as e:
@@ -261,7 +436,9 @@ async def resume(request: Request, body: ResumeRequest):  # noqa: ARG001 — slo
         await graph.ainvoke(Command(resume=[d.model_dump() for d in body.decisions]), config)
         _forget(graph, body.thread_id)
         accepted = sum(d.accept for d in body.decisions)
-        log.info(json.dumps({"ev": "decision", "thread": body.thread_id, "accepted": accepted, "total": len(body.decisions)}))
+        dec_rec = {"ev": "decision", "thread_id": body.thread_id, "accepted": accepted, "total": len(body.decisions)}
+        log.info(json.dumps(dec_rec, ensure_ascii=False))
+        record_event(settings.telemetry_path, dec_rec)
         return {"ok": True, "accepted": accepted}
     finally:
         resuming_threads.discard(body.thread_id)

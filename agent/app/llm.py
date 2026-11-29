@@ -4,24 +4,42 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 from langchain_core.messages import AIMessage
 
 from .config import Settings
 
 
-def make_model(settings: Settings, model: str | None = None) -> Any:
+def make_model(settings: Settings, model: str | None = None, *, bounded: bool = False) -> Any:
     from langchain_openai import ChatOpenAI
 
     if settings.openai_api_key is None:
         raise RuntimeError("Máy chủ chưa có OPENAI_API_KEY.")
+    limits: dict[str, Any] = {}
+    if bounded:
+
+        async def check_payload(request: httpx.Request) -> None:
+            if len(await request.aread()) > settings.max_model_input_bytes:
+                raise ValueError("input_too_large")
+
+        limits = {
+            "base_url": "https://api.openai.com/v1",
+            "max_completion_tokens": settings.max_model_output_tokens,
+            "service_tier": "default",
+            "use_responses_api": True,
+            "store": False,
+            "use_previous_response_id": False,
+            "http_async_client": httpx.AsyncClient(event_hooks={"request": [check_payload]}, trust_env=False),
+        }
     return ChatOpenAI(
         model=model or settings.openai_model,
         api_key=settings.openai_api_key,
         streaming=True,
         stream_usage=True,
         **({"reasoning_effort": settings.openai_reasoning_effort} if settings.openai_reasoning_effort else {}),
-        max_retries=2,
+        max_retries=0 if bounded else 2,
         timeout=60,
+        **limits,
     )
 
 
@@ -77,6 +95,16 @@ class RuleModel:
             r = results[0]
             return AIMessage(f"7 ngày qua bạn tập trung {r['total_minutes']} phút, trung bình {r['avg_minutes_per_day']} phút mỗi ngày.")
         tomorrow = (today + timedelta(days=1)).isoformat()
+        if "chuẩn bị" in question or ("ngày mai" in question and "xếp" not in question and "dời" not in question):
+            if not results:
+                return call("get_day_brief", {"date": tomorrow})
+            r = results[0]
+            blocks = r.get("blocks", [])
+            slots = r.get("free_slots", [])
+            return AIMessage(
+                f"Ngày mai ({r.get('date')}) bạn có {len(blocks)} việc đã xếp"
+                + (f", còn trống {len(slots)} khung giờ từ {slots[0]['from']}." if slots else ".")
+            )
         if "tuần" in question:
             if not results:
                 end = (today + timedelta(days=7)).isoformat()

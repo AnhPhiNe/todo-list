@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { mondayOf, streak, weekCount, weekStates, type DayState } from '../../lib/habits';
 import type { Habit, Label } from '../../store/types';
-import { Check, colorVar, dm, Flame, WL, WN } from './parts';
+import { Check, colorVar, dm, Flame, WL } from './parts';
 
 const STATE_TEXT: Record<DayState, string> = {
   done: 'đã làm (bấm để bỏ)',
@@ -81,12 +81,11 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
       >
         {cells.map((c, i) => {
           const title = `${WL[i]} ${dm(c.date)}: ${STATE_TEXT[c.state]}`;
-          if (c.state === 'future') return <b key={c.date} className="f" data-wd={WN[i]} title={title} />;
+          if (c.state === 'future') return <b key={c.date} className="f" title={title} />;
           return (
             <button
               key={c.date}
               type="button"
-              data-wd={WN[i]}
               className={CLS[c.state] + (c.isToday ? ' t' : '')}
               title={title}
               aria-label={`${h.name}, ${title}`}

@@ -4,6 +4,7 @@ import { fmtTimer, isOver, isPaused, leftSeconds } from '../lib/focus';
 import { chime } from '../pages/focus/audio';
 import { finishRun, loadRun, RUN_EVENT, RUN_KEY } from '../store/focus';
 import { useStore } from '../store/store';
+import { workspaceKey } from '../store/workspace';
 
 /** Quá ngưỡng này thì coi như người dùng không còn ở đó nữa, không đổ chuông muộn. */
 const CHIME_WINDOW_MS = 120000;
@@ -63,7 +64,7 @@ export function useFocusWatcher(): void {
     };
 
     const onStorage = (e: StorageEvent) => {
-      if (e.key === RUN_KEY || e.key === null) check();
+      if (e.key === workspaceKey(RUN_KEY) || e.key === null) check();
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') check();

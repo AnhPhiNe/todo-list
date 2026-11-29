@@ -9,6 +9,19 @@ export const CORE_LABELS: Label[] = [
   { id: 'canhan', name: 'Cá nhân', color: '#FF9AC6', core: true },
 ];
 
+export function emptyData(): AppData {
+  return {
+    labels: CORE_LABELS,
+    tasks: [],
+    habits: [],
+    goals: [],
+    focus: [],
+    journal: [],
+    settings: { glass: 'canbang', focusGoalMinutes: 120 },
+    memories: [],
+  };
+}
+
 /** số giả ngẫu nhiên cố định để dữ liệu mẫu giống nhau mỗi lần */
 function rnd(n: number): number {
   const x = Math.sin(n * 12.9898) * 43758.5453;

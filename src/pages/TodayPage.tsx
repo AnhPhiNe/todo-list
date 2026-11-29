@@ -6,6 +6,7 @@ import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
 import { mountToday } from './today/engine';
 import { TODAY_MARKUP } from './today/markup';
+import { ReplanDialog } from '../components/ReplanDialog';
 import './today/today.css';
 
 /** Cảnh Hôm nay đếm ngày theo số nguyên quanh mốc này (mã cảnh cũ làm việc với "số thứ tự ngày"). */
@@ -14,7 +15,7 @@ const BASE = 1000;
 /** Chữ ký của phần dữ liệu mà cảnh hiển thị, để biết khi nào dữ liệu đổi từ bên ngoài. */
 function signature(d: AppData, td: string): string {
   const tasks = d.tasks
-    .filter((t) => t.date === td && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'))
+    .filter((t) => t.date === td && (t.status === 'scheduled' || t.status === 'done'))
     .map((t) => `${t.id}:${t.status}:${t.start}:${t.duration}:${t.title}:${t.labelId}`)
     .join('|');
   const habits = d.habits.map((h) => `${h.id}:${h.log[td] ? 1 : 0}:${h.name}:${h.labelId}`).join('|');
@@ -30,6 +31,7 @@ export function TodayPage() {
   const rootRef = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
   const [version, setVersion] = useState(0);
+  const [replanning, setReplanning] = useState(false);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -41,8 +43,14 @@ export function TodayPage() {
     let writing = false;
 
     const labelsMap = () => {
-      const out: Record<string, { n: string; c: string }> = {};
-      store.getState().data.labels.forEach((l) => (out[l.id] = { n: l.name, c: l.color }));
+      const out: Record<string, { n: string; c: string }> = Object.create(null);
+      out.canhan = { n: 'Cá nhân', c: '#FF9AC6' };
+      const style = document.createElement('span').style;
+      store.getState().data.labels.forEach((l) => {
+        style.color = '';
+        style.color = l.color;
+        out[l.id] = { n: l.name, c: style.color || '#7CE3B0' };
+      });
       return out;
     };
     const dateOf = (dn: number) => fromIso(addDays(td, dn - BASE));
@@ -63,11 +71,11 @@ export function TodayPage() {
           return `${d.getDate()}/${d.getMonth() + 1}`;
         },
         iso: (dn: number) => toIso(dateOf(dn)),
-        /** Việc đã xếp giờ trong hôm nay, theo hình dạng mà mã cảnh mong đợi. */
+        /** Việc của hôm nay, theo hình dạng mà mã cảnh mong đợi. */
         loadTasks: () =>
           store
             .getState()
-            .data.tasks.filter((t) => t.date === td && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'))
+            .data.tasks.filter((t) => t.date === td && (t.status === 'scheduled' || t.status === 'done'))
             .map((t) => ({ id: t.id, t: t.title, p: t.labelId, d: t.duration, b: 'today', dn: BASE, s: t.start, ...(t.status === 'done' ? { fin: 1 } : {}) })),
         saveTasks: (arr: Array<{ id?: string; fin?: number }>) => {
           const s = store.getState();
@@ -76,7 +84,9 @@ export function TodayPage() {
             arr.forEach((it) => {
               if (!it.id) return;
               const cur = s.data.tasks.find((t) => t.id === it.id);
-              if (cur && (cur.status === 'done') !== !!it.fin) s.updateTask(it.id, { status: it.fin ? 'done' : 'scheduled' });
+              if (cur && (cur.status === 'done') !== !!it.fin) {
+                s.patchTask(it.id, { status: it.fin ? 'done' : 'scheduled' }, it.fin ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
+              }
             });
           } finally {
             writing = false;
@@ -108,10 +118,11 @@ export function TodayPage() {
       if (t.closest('.focus .btn.w')) {
         const name = root.querySelector('#fn')?.textContent ?? '';
         const kind = root.querySelector('#fk')?.textContent ?? '';
-        if (kind === 'Gieo hạt đầu tiên') nav('/hop-viec?n=1');
+        if (kind === 'Gieo hạt đầu tiên') nav('/hop-viec?n=today');
         else if (kind === 'Tuyệt vời') nav('/nhat-ky');
         else nav(!name ? '/tap-trung' : `/tap-trung?task=${encodeURIComponent(name)}`);
       } else if (t.closest('.addb')) nav('/hop-viec?n=1');
+      else if (t.closest('.day-replan-trigger')) setReplanning(true);
     };
     root.addEventListener('click', onClick);
 
@@ -132,5 +143,5 @@ export function TodayPage() {
     };
   }, [version, nav]);
 
-  return <div className="pg-today" ref={rootRef} />;
+  return <><div className="pg-today" ref={rootRef} />{replanning && <ReplanDialog date={today()} onClose={() => setReplanning(false)} />}</>;
 }

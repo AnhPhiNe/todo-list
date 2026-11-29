@@ -1,0 +1,72 @@
+import { addDays, today } from '../lib/time';
+import { emptyData } from './seed';
+import { createSeries, extendRepeatingTasks, moveSeriesFrom, recurrenceConflict } from './repeat';
+import { useStore } from './store';
+import { appDataSchema } from './types';
+
+beforeEach(() => useStore.setState({ data: emptyData(), history: [] }));
+
+it('tạo kỳ lặp có mã ổn định và giữ mã kể cả khi dời một kỳ', () => {
+  const day = today();
+  const id = useStore.getState().addTask({ title: 'Học tiếng Anh', date: day, start: 540, status: 'scheduled' }, 'daily');
+  const first = useStore.getState().data;
+  expect(first.tasks).toHaveLength(8);
+  expect(new Set(first.tasks.map((task) => task.id)).size).toBe(8);
+  expect(extendRepeatingTasks(appDataSchema.parse(first), day).tasks.map((task) => task.id)).toEqual(first.tasks.map((task) => task.id));
+  useStore.getState().patchTask(id, { date: addDays(day, 2), start: 600 }, 'Dời một kỳ');
+  useStore.getState().refreshRepeats(day);
+  expect(useStore.getState().data.tasks.filter((task) => task.repeatOn === day)).toMatchObject([{ id, date: addDays(day, 2), start: 600 }]);
+});
+
+const classSeries = {
+  id: 'toeic', title: 'Ôn TOEIC', labelId: 'hoc', start: 1140, duration: 60, firstDate: '2026-11-30',
+  weekdays: [1, 3], until: '2026-12-18', cadence: 'weekly' as const, skipped: [],
+};
+
+it('sinh các buổi đúng thứ từ ngày bắt đầu tới hết học kỳ, kể cả khi mở tháng tương lai', () => {
+  const data = createSeries(emptyData(), classSeries);
+  const next = extendRepeatingTasks(data, '2026-11-30', '2026-12-31');
+  expect(next.tasks.map((t) => t.date)).toEqual([
+    '2026-12-01', '2026-12-03', '2026-12-08', '2026-12-10', '2026-12-15', '2026-12-17',
+  ]);
+  expect(extendRepeatingTasks(next, '2026-12-01', '2026-12-31')).toBe(next);
+  expect(appDataSchema.parse(next).taskSeries).toEqual([classSeries]);
+});
+
+it('kiểm tra trùng với buổi tương lai chưa hiển thị, ngoại lệ đã dời và giờ bận Google', () => {
+  const data = createSeries(emptyData(), classSeries);
+  expect(recurrenceConflict(data, '2026-12-17', 1140, 60)).toBe('Ôn TOEIC');
+  const thursday = data.tasks.find((t) => t.date === '2026-12-03')!;
+  thursday.date = '2026-12-04';
+  expect(recurrenceConflict(data, '2026-12-03', 1140, 60)).toBeUndefined();
+  expect(recurrenceConflict(data, '2026-12-04', 1140, 60)).toBe('Ôn TOEIC');
+  expect(recurrenceConflict(data, '2026-12-04', 1200, 60, [{ date: '2026-12-04', start: 1230, duration: 60 }])).toBe('Google Calendar');
+});
+
+it('dời các buổi thứ Năm từ một mốc, giữ thứ Ba và ngoại lệ bỏ qua', () => {
+  const data = extendRepeatingTasks(createSeries(emptyData(), {
+    ...classSeries, skipped: ['2026-12-17'],
+  }), '2026-12-01', '2026-12-31');
+  const moved = moveSeriesFrom(data, 'toeic:2026-12-10', '2026-12-11', 1020, 'new-branch');
+  const restored = extendRepeatingTasks(appDataSchema.parse(moved), '2026-12-01', '2026-12-31');
+  expect(restored.tasks.map((t) => t.date).sort()).toEqual([
+    '2026-12-01', '2026-12-03', '2026-12-08', '2026-12-11', '2026-12-15',
+  ]);
+  expect(restored.tasks.find((t) => t.id === 'toeic:2026-12-10')).toMatchObject({ date: '2026-12-11', start: 1020 });
+  expect(restored.tasks.find((t) => t.date === '2026-12-15')).toMatchObject({ start: 1140 });
+});
+
+it('bỏ qua một kỳ và dừng chuỗi mà vẫn giữ lịch sử đã hoàn thành', () => {
+  const day = today();
+  const id = useStore.getState().addTask({ title: 'Đi chợ', date: day, start: 540, status: 'scheduled' }, 'weekly');
+  const pending = useStore.getState().data.tasks.find((task) => task.id !== id)!;
+  useStore.getState().patchTask(id, { status: 'done' }, 'Xong');
+  useStore.getState().removeTask(pending.id);
+  useStore.getState().refreshRepeats(day);
+  expect(useStore.getState().data.tasks.map((task) => task.id)).toEqual([id]);
+  useStore.getState().refreshRepeats(addDays(day, 7));
+  expect(useStore.getState().data.tasks.map((task) => task.repeatOn)).toEqual([day, addDays(day, 14)]);
+  useStore.getState().stopRepeat(pending.repeatSeriesId!);
+  expect(useStore.getState().data.tasks).toMatchObject([{ id, status: 'done' }]);
+  expect(useStore.getState().data.taskSeries).toEqual([]);
+});

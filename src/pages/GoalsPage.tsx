@@ -69,7 +69,7 @@ export function GoalsPage() {
   const tasksIdx = useMemo(() => indexTasks(data.tasks), [data.tasks]);
   const labelOf = (id: string): Label => data.labels.find((l) => l.id === id) ?? data.labels[data.labels.length - 1];
 
-  const [open, setOpen] = useState(-1);
+  const [open, setOpen] = useState<number | 'none'>(-1);
   const [showDone, setShowDone] = useState(false);
   const [showX, setShowX] = useState(false);
   const [more, setMore] = useState(false);
@@ -280,8 +280,8 @@ interface DetailProps {
   td: IsoDate;
   labelOf: (id: string) => Label;
   tasksIdx: ReturnType<typeof indexTasks>;
-  open: number;
-  setOpen: (n: number) => void;
+  open: number | 'none';
+  setOpen: (n: number | 'none') => void;
   showDone: boolean;
   setShowDone: (v: boolean) => void;
   showX: boolean;
@@ -313,11 +313,12 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
 
   g.milestones.forEach((m, i) => {
     const isDone = milestoneDone(m, tasksIdx);
-    if (isDone && !showDone && i !== open) return;
+    if (isDone && !showDone && open !== i) return;
     const realTasks = m.tasks.filter((t) => !t.suggested);
     const x = realTasks.filter((t) => goalTaskDone(t, tasksIdx)).length;
-    const isCur = (i === ci && !g.done) || i === open;
-    if (isCur && !seenCur) {
+    const isActiveStage = i === ci && !g.done;
+    const isCur = open === 'none' ? false : open === -1 ? isActiveStage : i === open;
+    if (isActiveStage && !seenCur) {
       seenCur = true;
       sections.push(
         <div className="eb" key={`eb${i}`}>
@@ -327,7 +328,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
       );
       dsBtn = null;
     }
-    if (!isCur && !isDone && seenCur && !seenRest) {
+    if (!isActiveStage && !isDone && seenCur && !seenRest) {
       seenRest = true;
       sections.push(
         <div className="eb2" key={`eb2${i}`}>
@@ -339,7 +340,29 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
     const doneCount = m.tasks.filter((t) => !t.suggested && goalTaskDone(t, tasksIdx)).length;
     sections.push(
       <section key={m.id} className={'sx' + (isCur ? ' cur' : '') + (isDone ? ' dn' : '')}>
-        <div className="sh" role="button" tabIndex={0} onClick={() => setOpen(i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(i))}>
+        <div
+          className="sh"
+          role="button"
+          tabIndex={0}
+          aria-expanded={isCur}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            const willOpen = !isCur;
+            setOpen(willOpen ? i : 'none');
+            if (willOpen) requestAnimationFrame(() => el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            const el = e.currentTarget;
+            const willOpen = !isCur;
+            setOpen(willOpen ? i : 'none');
+            if (willOpen) requestAnimationFrame(() => el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+          }}
+        >
+          <span className="sh-chev" aria-hidden="true">
+            <Icon name="chevR" size={14} />
+          </span>
           <span className="sn">{m.title}</span>
           <span className="sm2">
             {realTasks.length ? `${x}/${realTasks.length} · ` : ''}hạn {dm(m.due)}
@@ -437,9 +460,14 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
           {nx ? (
             <div className="next">
               <div style={{ minWidth: 0 }}>
-                <small>Việc tiếp theo · {g.milestones[nx.milestone].title}</small>
-                <strong>{nx.task.title}</strong>
-                {goalTaskWhen(nx.task, tasksIdx, td) && <span className="nw">{goalTaskWhen(nx.task, tasksIdx, td)}</span>}
+                <small>
+                  <i className="dot" style={{ background: c }} aria-hidden="true" />
+                  Việc tiếp theo · {g.milestones[nx.milestone].title}
+                </small>
+                <div className="next-row">
+                  <strong>{nx.task.title}</strong>
+                  {goalTaskWhen(nx.task, tasksIdx, td) && <span className="nw">{goalTaskWhen(nx.task, tasksIdx, td)}</span>}
+                </div>
               </div>
               <button className="b w sm" type="button" onClick={() => onFocus(nx.task.title)}>
                 <svg className="i" viewBox="0 0 10 10" style={{ width: 9, height: 9, fill: 'currentColor', stroke: 'none' }}>
@@ -453,7 +481,10 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
             ci < g.milestones.length && (
               <div className="next">
                 <div>
-                  <small>Chặng hiện tại chưa có việc</small>
+                  <small>
+                    <i className="dot" style={{ background: c }} aria-hidden="true" />
+                    Chặng hiện tại chưa có việc
+                  </small>
                   <strong>{g.milestones[ci].title}</strong>
                 </div>
                 {g.milestones[ci].tasks.length === 0 ? (
@@ -509,31 +540,39 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
         <aside className="cprops">
           <div className="p">
             <small>Tiến độ</small>
-            <b>{Math.round(p * 100)}%</b>
-            {!g.done && <span className={'pace ' + pc.tone} style={{ fontSize: 13 }}> · {pc.text}</span>}
+            <div className="prog-top">
+              <b>{Math.round(p * 100)}%</b>
+              {!g.done && <span className={'pace-pill ' + pc.tone}>{pc.text}</span>}
+            </div>
+            <div className="pbar" role="progressbar" aria-label="Tiến độ mục tiêu" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
+              <i style={{ width: `${Math.round(p * 100)}%`, background: `linear-gradient(90deg, ${c}, #7CE3B0)` }} />
+            </div>
           </div>
           <div className="p">
             <small>Đích</small>
             <b>{g.doneWhen}</b>
           </div>
-          <div className="p">
-            <small>Hạn</small>
-            <b>{dm(g.due)}</b>
-            {g.due && diffDays(g.due, td) > 0 && <span style={{ color: 'var(--tx2)', fontSize: 13 }}> · còn {diffDays(g.due, td)} ngày</span>}
+          <div className="p pgrid">
+            <div>
+              <small>Hạn</small>
+              <b>{dm(g.due)}</b>
+              {g.due && diffDays(g.due, td) > 0 && <span className="psub">còn {diffDays(g.due, td)} ngày</span>}
+            </div>
+            <div>
+              <small>Mỗi tuần</small>
+              <b>{g.hours} giờ</b>
+              <span className="psub">giữ nhịp</span>
+            </div>
           </div>
-          <div className="p">
-            <small>Mỗi tuần</small>
-            <b>{g.hours} giờ</b>
-          </div>
-          <div className="p">
+          <div className="p p-row">
             <small>Nhãn</small>
-            <b>
+            <span className="p-lab">
               <i className="dot" style={{ background: c }} />
               {lab.name}
-            </b>
+            </span>
           </div>
-          <button className="lnk" type="button" onClick={() => toggleGoalDone(g.id)}>
-            {g.done ? 'Mở lại mục tiêu' : 'Đánh dấu hoàn thành'}
+          <button className="done-btn" type="button" onClick={() => toggleGoalDone(g.id)}>
+            {g.done ? 'Mở lại mục tiêu' : '✓ Đánh dấu hoàn thành'}
           </button>
         </aside>
       </div>
@@ -599,7 +638,13 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
       >
         <form ref={formRef} className="fm" role="dialog" aria-modal="true" aria-labelledby="fmT" autoComplete="off" onSubmit={submit} style={{ ['--fc' as string]: color }}>
           <div className="top">
-            <h4 id="fmT">{editing ? 'Sửa mục tiêu' : 'Mục tiêu mới'}</h4>
+            <div className="fm-hd">
+              <i className="dot" style={{ background: color }} aria-hidden="true" />
+              <h4 id="fmT">{editing ? 'Sửa mục tiêu' : 'Mục tiêu mới'}</h4>
+              <button type="button" className="nx" aria-label="Đóng" onClick={onClose}>
+                <Icon name="x" size={16} />
+              </button>
+            </div>
             <input ref={nameRef} className="big" placeholder="Tên mục tiêu, ví dụ: Thi TOEIC" aria-label="Tên mục tiêu" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="props">

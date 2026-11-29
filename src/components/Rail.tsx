@@ -1,22 +1,73 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import { useStore } from '../store/store';
+import { NavLink } from 'react-router-dom';
+import { askAgent } from '../lib/agentActions';
+import { dayStats, fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
 import { useClock } from '../lib/useClock';
+import { RUN_EVENT, loadRun } from '../store/focus';
+import { SYNC_LABEL, useAuth } from '../store/auth';
+import { useStore } from '../store/store';
 import { Icon } from './Icon';
 import { GROUPS, ROUTES } from './routes';
 
+const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
+
 export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
   const data = useStore((s) => s.data);
-  const { today: td } = useClock();
+  const user = useAuth((s) => s.user);
+  const profile = useAuth((s) => s.profile);
+  const syncState = useAuth((s) => s.syncState);
+  const openFeedback = useAuth((s) => s.openFeedbackModal);
+  const { today: td, now } = useClock();
+  const [run, setRun] = useState<FocusRun | null>(() => loadRun());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const sync = () => {
+      setRun(loadRun());
+      setNowMs(Date.now());
+    };
+    window.addEventListener(RUN_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(RUN_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const liveRun = run && !run.ended ? run : null;
+  const livePaused = liveRun ? isPaused(liveRun) : false;
+
+  useEffect(() => {
+    if (!liveRun || livePaused) return;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [liveRun, livePaused]);
+
   const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
   const goals = data.goals.filter((g) => !g.done).length;
   const hDone = data.habits.filter((h) => h.log[td]).length;
+  const focusToday = dayStats(data.focus, td).total;
+  const goalMin = data.settings.focusGoalMinutes;
+  const pct = Math.min(100, Math.round((focusToday / Math.max(1, goalMin)) * 100));
+  const focusLabel = `${fmtShort(focusToday)}/${fmtShort(goalMin)}`;
+  const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
+  const avatarChar = (displayName.trim()[0] || 'B').toUpperCase();
+  const subLabel = user
+    ? syncState === 'synced' && data.habits.length
+      ? `${hDone}/${data.habits.length} thói quen · đã đồng bộ`
+      : SYNC_LABEL[syncState]
+    : data.habits.length
+      ? `${hDone}/${data.habits.length} thói quen hôm nay`
+      : 'Hồ sơ & Cài đặt';
 
   const extra = (key: string) => {
     if (key === 'inbox' && inbox) return <em>{inbox}</em>;
     if (key === 'goal' && goals) return <span className="ct">{goals}</span>;
     if (key === 'habit' && data.habits.length)
       return <span className="ct">{hDone === data.habits.length ? '✓' : `${hDone}/${data.habits.length}`}</span>;
+    if (key === 'focus' && liveRun) {
+      return <span className={`fbadge${livePaused ? ' p' : ''}`}>{fmtTimer(leftSeconds(liveRun, nowMs))}</span>;
+    }
     return null;
   };
 
@@ -47,89 +98,41 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
         </div>
       ))}
       <div className="sp" />
-      <button type="button" className="nv" onClick={onSettings}>
-        <Icon name="gear" />
-        Cài đặt
-      </button>
+      {now >= 19 * 60 && (
+        <button type="button" className="rail-eve" onClick={() => askAgent('Chuẩn bị cho ngày mai')}>
+          <Icon name="spark" size={15} style={{ color: '#FFD27A' }} />
+          <span>Chuẩn bị ngày mai</span>
+          <small>→</small>
+        </button>
+      )}
+      <div className="rail-util">
+        <button type="button" className="nv" onClick={onSettings}>
+          <Icon name="gear" />
+          Cài đặt
+        </button>
+        <button type="button" className="nv rail-fb" onClick={openFeedback}>
+          <Icon name="chat" />
+          Góp ý
+        </button>
+      </div>
       <button type="button" className="me" onClick={onSettings} aria-label="Hồ sơ và cài đặt">
-        <span className="av">B</span>
+        <span className="av">
+          {profile?.avatarUrl ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" /> : avatarChar}
+          {user && <i className={`sync-dot ${syncState}`} aria-hidden="true" />}
+        </span>
         <div>
-          <b>Bạn</b>
-          <small>Nhịp của bạn</small>
+          <div className="me-top">
+            <b>{displayName}</b>
+            <em className="me-stat">{focusLabel}</em>
+          </div>
+          <small>{subLabel}</small>
+          {focusToday > 0 && (
+            <span className="me-bar" aria-hidden="true">
+              <i style={{ width: `${pct}%` }} />
+            </span>
+          )}
         </div>
       </button>
     </nav>
-  );
-}
-
-const TAB_KEYS = ['today', 'inbox', 'cal', 'ai'];
-const SHEET_KEYS = ['focus', 'habit', 'goal', 'stats', 'journal'];
-
-/** Thanh tab dưới đáy cho điện thoại: 4 trang chính và "Thêm" mở bảng chứa phần còn lại. */
-export function MobileTabs({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
-  const [more, setMore] = useState(false);
-  const loc = useLocation();
-  const inbox = useStore((s) => s.data.tasks.filter((t) => t.status === 'inbox').length);
-  useEffect(() => setMore(false), [loc.pathname]);
-  useEffect(() => {
-    if (!more) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false);
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [more]);
-  const short: Record<string, string> = { ai: 'Trợ lý' };
-  const moreOn = SHEET_KEYS.some((k) => ROUTES.find((r) => r.key === k)?.path === loc.pathname);
-  return (
-    <>
-      {more && <div className="msheet-scrim" onClick={() => setMore(false)} />}
-      {more && (
-        <div className="msheet" role="dialog" aria-label="Thêm">
-          <div className="msheet-grip" aria-hidden="true" />
-          <div className="msheet-top">
-            <button type="button" onClick={() => { setMore(false); onAsk(); }}>
-              <Icon name="spark" size={20} style={{ color: '#FFD27A' }} />
-              Tìm nhanh / Hỏi Nhịp
-            </button>
-            <button type="button" onClick={() => { setMore(false); onSettings(); }}>
-              <Icon name="gear" size={20} />
-              Cài đặt
-            </button>
-          </div>
-          <div className="msheet-grid">
-            {SHEET_KEYS.map((k) => {
-              const r = ROUTES.find((x) => x.key === k);
-              if (!r) return null;
-              return (
-                <NavLink key={r.key} to={r.path} className={({ isActive }) => (isActive ? 'on' : '')}>
-                  <Icon name={r.icon} size={24} />
-                  {r.label}
-                </NavLink>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      <nav className="mtab" aria-label="Điều hướng chính">
-        {TAB_KEYS.map((k) => {
-          const r = ROUTES.find((x) => x.key === k);
-          if (!r) return null;
-          return (
-            <NavLink key={r.key} to={r.path} className={({ isActive }) => (isActive ? 'on' : '')}>
-              <Icon name={r.icon} />
-              {short[r.key] ?? r.label}
-              {r.key === 'inbox' && inbox > 0 && <em>{inbox}</em>}
-            </NavLink>
-          );
-        })}
-        <button type="button" className={more || moreOn ? 'on' : ''} aria-expanded={more} onClick={() => setMore((v) => !v)}>
-          <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="5" cy="12" r="1.4" />
-            <circle cx="12" cy="12" r="1.4" />
-            <circle cx="19" cy="12" r="1.4" />
-          </svg>
-          Thêm
-        </button>
-      </nav>
-    </>
   );
 }

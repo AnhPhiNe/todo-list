@@ -87,7 +87,8 @@ export function Side({
         {sessions.length ? (
           <div className="ses">
             {sessions.map((s) => (
-              <div className="se" key={s.id} style={{ ['--c' as string]: colorOf(s.labelId) }}>
+              <div className="se" key={s.id}>
+                <i className="sdot" style={{ background: colorOf(s.labelId) }} aria-hidden="true" />
                 <b>{fmtClock(s.start)}</b>
                 <span title={s.title}>{s.title}</span>
                 <small>{s.minutes} phút</small>

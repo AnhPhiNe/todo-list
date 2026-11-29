@@ -83,6 +83,12 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
     </>
   );
   const liveBadge = live ? <span className="liveb">Đang diễn ra</span> : null;
+  const clashBadge =
+    big && clash ? (
+      <span className="cfb" aria-hidden="true">
+        ! Trùng giờ
+      </span>
+    ) : null;
 
   let body: React.ReactNode;
   if (sh && big) {
@@ -93,6 +99,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
             {t1} – {t2}
           </b>
           <span className="tnm">{e.title}</span>
+          {clashBadge}
           <span className="cat">
             <i />
             {label.name}
@@ -109,7 +116,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
     body = (
       <div className="et">
         <b className="ts">{t1}</b>
-        {e.title}
+        <span className="et-tx">{e.title}</span>
       </div>
     );
   } else if (big) {
@@ -117,6 +124,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
       <>
         <div className="et">
           <span className="tnm">{e.title}</span>
+          {clashBadge}
           {liveBadge}
         </div>
         <div className="tm">
@@ -141,7 +149,9 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
   } else {
     body = (
       <>
-        <div className="et">{e.title}</div>
+        <div className="et">
+          <span className="et-tx">{e.title}</span>
+        </div>
         <div className="tm">
           <b>{t1}</b>
           {!ov && (
@@ -162,8 +172,8 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
       style={style}
       role="button"
       tabIndex={0}
-      aria-label={`${e.title}, ${t1} đến ${t2}${e.done ? ', đã xong' : missed ? ', chưa xong' : ''}. Nhấn Enter để xem chi tiết`}
-      title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}`}
+      aria-label={`${e.title}, ${t1} đến ${t2}${clash ? ', đang trùng giờ' : ''}${e.done ? ', đã xong' : missed ? ', chưa xong' : ''}. Nhấn Enter để xem chi tiết`}
+      title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}${clash ? ' · Trùng giờ' : ''}`}
       onKeyDown={(ev) => {
         if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) {
           ev.preventDefault();

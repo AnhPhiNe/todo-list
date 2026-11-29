@@ -1,0 +1,265 @@
+import { useState } from 'react';
+import { MATRIX_WEEKS, longestStreak, matrix12, mondayOf, rate30, streak, weekProgress, weekStates } from '../lib/habits';
+import { WEEKDAY_SHORT, weekday } from '../lib/time';
+import { useClock } from '../lib/useClock';
+import { addHabit, addReminderBlock, removeHabit, toggleHabitDay } from '../store/habits';
+import { useStore } from '../store/store';
+import { BottomSheet } from './BottomSheet';
+import { MIcon } from './MobileIcons';
+
+export function MobileHabits() {
+  const { today } = useClock();
+  const data = useStore((s) => s.data);
+
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPerWeek, setNewPerWeek] = useState(5);
+  const [newAt, setNewAt] = useState('08:00');
+  const [newLabelId, setNewLabelId] = useState(data.labels[0]?.id ?? 'canhan');
+  const [formErr, setFormErr] = useState<string | null>(null);
+
+  const labelsById = new Map(data.labels.map((l) => [l.id, l]));
+  const mon = mondayOf(today);
+  const wp = weekProgress(data.habits, today);
+  const doneToday = data.habits.filter((h) => h.log[today]).length;
+  const detailHabit = data.habits.find((h) => h.id === detailId) ?? null;
+
+  const submitNew = () => {
+    const res = addHabit({ name: newName, perWeek: newPerWeek, at: newAt, labelId: newLabelId });
+    if (!res.ok) {
+      setFormErr(res.error);
+      return;
+    }
+    setFormErr(null);
+    setNewName('');
+    setNewOpen(false);
+  };
+
+  return (
+    <>
+      <header className="m-topbar">
+        <h1 className="m-topbar-title">
+          Thói quen <span className="m-topbar-sub m-num">{doneToday}/{data.habits.length} hôm nay</span>
+        </h1>
+        <button type="button" className="m-btn m-btn--primary" onClick={() => setNewOpen(true)}>
+          <MIcon name="plus" size={14} /> Mới
+        </button>
+      </header>
+
+      <div className="m-scroll-area m-no-sb">
+        <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+            <span className="m-num" style={{ fontWeight: 700 }}>Tuần này · {wp.got}/{wp.total} lần</span>
+            <span className="m-num" style={{ color: 'rgba(255,255,255,0.7)' }}>{wp.pct}% · còn {wp.daysLeft} ngày</span>
+          </div>
+          <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+            <div style={{ height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, #7CE3B0, #FFD27A)', width: `${Math.min(100, wp.pct)}%` }} />
+          </div>
+        </div>
+
+        {data.habits.length === 0 ? (
+          <div className="m-card" style={{ padding: 28, textAlign: 'center' }}>
+            <b>Chưa có thói quen nào</b>
+            <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>Bấm “+ Mới” để bắt đầu một thói quen nhỏ hằng ngày.</p>
+          </div>
+        ) : (
+          data.habits.map((h) => {
+            const lb = labelsById.get(h.labelId);
+            const col = lb?.color ?? '#7CE3B0';
+            const cells = weekStates(h, mon, today);
+            const curStreak = streak(h, today);
+            const checkedToday = Boolean(h.log[today]);
+            return (
+              <div key={h.id} className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <button
+                    type="button"
+                    aria-label={`Đánh dấu ${h.name} hôm nay`}
+                    onClick={() => toggleHabitDay(h.id, today, today)}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 999,
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: checkedToday ? '2px solid transparent' : '2px solid rgba(255,255,255,0.38)',
+                      background: checkedToday ? col : 'transparent',
+                      color: checkedToday ? '#13221A' : 'transparent',
+                      boxShadow: checkedToday ? 'inset 0 1px 0 rgba(255,255,255,0.35)' : undefined,
+                    }}
+                  >
+                    <MIcon name="check" size={18} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDetailId(h.id)}
+                    style={{ flex: 1, minWidth: 0, minHeight: 44, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'left' }}
+                  >
+                    <div className="m-trunc" style={{ fontSize: 15.5, fontWeight: 700 }}>{h.name}</div>
+                    <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
+                      {lb?.name ?? 'Cá nhân'}{h.at ? ` · ${h.at}` : ''} · <span style={{ color: 'rgba(255,255,255,0.9)' }}>12 tuần ›</span>
+                    </div>
+                  </button>
+
+                  <div className="m-num" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 14, fontWeight: 800, flexShrink: 0 }}>
+                    <MIcon name="flame" size={15} />
+                    <span>{curStreak}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
+                  {cells.map((c, idx) => {
+                    const done = c.state === 'done';
+                    const future = c.state === 'future';
+                    return (
+                      <button
+                        key={c.date}
+                        type="button"
+                        disabled={future}
+                        aria-label={`${h.name} ${WEEKDAY_SHORT[idx]}`}
+                        onClick={() => toggleHabitDay(h.id, c.date, today)}
+                        style={{
+                          height: 40,
+                          borderRadius: 999,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: done ? col : future ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.1)',
+                          color: done ? '#13221A' : future ? 'rgba(255,255,255,0.5)' : '#fff',
+                          border: !done && c.isToday ? '2px solid #fff' : future ? '1px dashed rgba(255,255,255,0.16)' : 'none',
+                          transition: 'transform 0.35s var(--spring), background-color 0.2s',
+                        }}
+                      >
+                        {WEEKDAY_SHORT[idx]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* 12-Week Detail Sheet */}
+      <BottomSheet open={Boolean(detailHabit)} onClose={() => setDetailId(null)} label={detailHabit?.name ?? 'Chi tiết thói quen'}>
+        {detailHabit && (() => {
+          const lb = labelsById.get(detailHabit.labelId);
+          const col = lb?.color ?? '#7CE3B0';
+          const mat = matrix12(detailHabit, today);
+          return (
+            <div className="m-sheet-body">
+              <div className="m-sheet-head">
+                <div>
+                  <div className="m-sheet-kicker">{lb?.name ?? 'Cá nhân'}{detailHabit.at ? ` · ${detailHabit.at}` : ''} · {detailHabit.perWeek} ngày/tuần</div>
+                  <h3 style={{ fontSize: 19, marginTop: 4 }}>{detailHabit.name}</h3>
+                </div>
+                <button type="button" className="m-icon-btn" onClick={() => setDetailId(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center' }}>
+                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{streak(detailHabit, today)} ngày</b><span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Hiện tại</span></div>
+                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{longestStreak(detailHabit, today)} ngày</b><span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Dài nhất</span></div>
+                <div className="m-card" style={{ padding: 10 }}><b className="m-num" style={{ fontSize: 17, display: 'block' }}>{rate30(detailHabit, today)}%</b><span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>30 ngày qua</span></div>
+              </div>
+
+              <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                  <span style={{ fontWeight: 700, color: 'rgba(255,255,255,0.8)' }}>12 tuần gần nhất ({MATRIX_WEEKS * 7} ngày)</span>
+                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Chạm ô để đánh dấu</span>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontSize: 9.5, fontWeight: 700, color: 'rgba(255,255,255,0.5)', padding: '2px 0' }}>
+                    <span>T2</span><span>T5</span><span>CN</span>
+                  </div>
+                  <div style={{ flex: 1, display: 'grid', gridTemplateRows: 'repeat(7, 18px)', gridTemplateColumns: `repeat(${MATRIX_WEEKS}, 1fr)`, gap: 4 }}>
+                    {mat.map((row, ri) =>
+                      row.map((cell, ci) => (
+                        <button
+                          key={`${ri}-${ci}`}
+                          type="button"
+                          disabled={cell.state === 'future'}
+                          aria-label={cell.date}
+                          onClick={() => toggleHabitDay(detailHabit.id, cell.date, today)}
+                          style={{
+                            width: '100%',
+                            height: 18,
+                            borderRadius: 4,
+                            background: cell.state === 'done' ? col : cell.state === 'future' ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.1)',
+                            boxShadow: cell.isToday ? 'inset 0 0 0 1.5px #fff' : undefined,
+                          }}
+                        />
+                      )),
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 8 }}>
+                <button
+                  type="button"
+                  className="m-btn m-btn--primary"
+                  onClick={() => {
+                    addReminderBlock(detailHabit.id, weekday(today), today);
+                    setDetailId(null);
+                  }}
+                >
+                  <MIcon name="spark" size={14} /> Đặt nhắc vào Lịch
+                </button>
+                <button
+                  type="button"
+                  className="m-btn m-btn--coral"
+                  onClick={() => {
+                    removeHabit(detailHabit.id);
+                    setDetailId(null);
+                  }}
+                >
+                  Xóa
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </BottomSheet>
+
+      {/* New Habit Sheet */}
+      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Thêm thói quen mới">
+        <div className="m-sheet-body">
+          <div className="m-sheet-head">
+            <h3>Thêm thói quen mới</h3>
+            <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+          </div>
+          <input autoFocus className="m-input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="vd: Uống đủ 2 lít nước" aria-label="Tên thói quen" />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
+              Số buổi / tuần
+              <input type="number" min={1} max={7} className="m-input m-num" style={{ marginTop: 4 }} value={newPerWeek} onChange={(e) => setNewPerWeek(Number(e.target.value))} />
+            </label>
+            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
+              Giờ nhắc (tùy chọn)
+              <input className="m-input m-num" style={{ marginTop: 4 }} value={newAt} onChange={(e) => setNewAt(e.target.value)} placeholder="08:00" />
+            </label>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {data.labels.map((l) => (
+              <button key={l.id} type="button" className={`m-btn${newLabelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setNewLabelId(l.id)}>
+                <i style={{ width: 8, height: 8, borderRadius: 999, background: l.color }} /> {l.name}
+              </button>
+            ))}
+          </div>
+          {formErr && <div style={{ fontSize: 12, color: '#FFB4A4' }}>{formErr}</div>}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setNewOpen(false)}>Hủy</button>
+            <button type="button" className="m-btn m-btn--primary" style={{ flex: 2 }} onClick={submitNew}>Lưu</button>
+          </div>
+        </div>
+      </BottomSheet>
+    </>
+  );
+}

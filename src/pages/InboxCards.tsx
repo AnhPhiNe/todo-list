@@ -125,7 +125,7 @@ export function InboxCards({ tasks, today, labelOf, hint, onAct, total, summary 
                 key={t.id}
                 ref={isTop ? ref : undefined}
                 className={'tc ' + (isTop ? 'top' : 'n' + k)}
-                style={{ zIndex: 3 - k }}
+                style={{ zIndex: 3 - k, ['--c' as string]: lb.color }}
                 onPointerDown={
                   isTop
                     ? (e) => {

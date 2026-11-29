@@ -1,10 +1,15 @@
-import { chat, resume, type ChatTurn } from './agentClient';
+import { chat, resume, warmAgent, type ChatTurn } from './agentClient';
 import { applyOps } from './agentOps';
 import { buildSnapshot } from './agentSnapshot';
 import { nowMinutes, today } from './time';
 import { useAssistant, type Fallback, type Msg, type Proposal } from '../store/assistant';
+import { useAuth } from '../store/auth';
 import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
+import { workspaceKey } from '../store/workspace';
+import { currentGoogleBusy } from './googleCalendar';
+import { recordAppliedReplan } from './betaInterest';
+import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
 
 /** Hành động của Trợ lý dùng chung cho trang Trợ lý, khung trượt, Ctrl K và các nút trong app (không phụ thuộc React). */
 
@@ -12,7 +17,7 @@ export const CONSENT_KEY = 'nhip-agent-consent';
 
 export function hasConsent(): boolean {
   try {
-    return localStorage.getItem(CONSENT_KEY) === '1';
+    return localStorage.getItem(workspaceKey(CONSENT_KEY)) === '1';
   } catch {
     return false;
   }
@@ -20,7 +25,7 @@ export function hasConsent(): boolean {
 
 export function giveConsent(): void {
   try {
-    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(workspaceKey(CONSENT_KEY), '1');
   } catch {
     /* bỏ qua */
   }
@@ -42,11 +47,20 @@ export function stopAgent(): void {
   abort?.abort();
 }
 
+export function resetAgentWorkspace() {
+  stopAgent();
+  abort = null;
+  cancelPending();
+  useAssistant.getState().clear();
+  useAssistant.getState().setPanel(false);
+}
+
 /** Gửi một câu cho Trợ lý và cập nhật cuộc trò chuyện theo luồng sự kiện. */
 export async function sendToAgent(raw: string): Promise<void> {
   const message = raw.trim();
   const st = useAssistant.getState();
   if (!message || st.busy) return;
+  const scope = useAuth.getState().user?.id ?? 'guest';
   const history: ChatTurn[] = st.msgs
     .filter((m) => m.text && !m.error)
     .map((m) => {
@@ -59,12 +73,19 @@ export async function sendToAgent(raw: string): Promise<void> {
   // phương án dự phòng chỉ thuộc về câu này; câu gõ tay thì không có
   setFallback(nextFallback ? { ...nextFallback, msgId: id } : null);
   nextFallback = null;
-  const snapshot = buildSnapshot(useStore.getState().data, today(), nowMinutes());
+  const snapshot = buildSnapshot(useStore.getState().data, today(), nowMinutes(), currentGoogleBusy());
   setBusy(true);
-  abort = new AbortController();
+  const controller = new AbortController();
+  abort = controller;
   try {
-    for await (const ev of chat(message, history.slice(-10), snapshot, abort.signal)) {
-      if (ev.type === 'token') patch(id, (m) => ({ ...m, text: m.text + ev.text }));
+    const request = await beginAgentRequest(scope, message);
+    if (controller !== abort || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === message) history.pop();
+    for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal)) {
+      if (controller !== abort) return;
+      if (ev.type === 'quota') {
+        useAuth.getState().setQuota(ev);
+      } else if (ev.type === 'token') patch(id, (m) => ({ ...m, text: m.text + ev.text }));
       else if (ev.type === 'step') {
         patch(id, (m) => {
           const steps = [...m.steps];
@@ -79,8 +100,13 @@ export async function sendToAgent(raw: string): Promise<void> {
       } else if (ev.type === 'proposal') {
         patch(id, (m) => ({ ...m, proposal: { threadId: ev.thread_id, ops: ev.ops, version: snapshot.version, state: 'pending' } }));
       } else if (ev.type === 'final') {
+        request.finish();
         patch(id, (m) => ({ ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms } }));
       } else if (ev.type === 'error') {
+        if (!shouldKeepAgentRequest(ev.code)) request.finish();
+        if (ev.quota) useAuth.getState().setQuota(ev.quota);
+        else if (shouldKeepAgentRequest(ev.code)) void useAuth.getState().refreshProfile();
+        if (ev.code === 'auth_required') useAuth.getState().openAuthModal();
         patch(id, (m) => ({ ...m, error: ev.message, streaming: false }));
       }
     }
@@ -89,9 +115,11 @@ export async function sendToAgent(raw: string): Promise<void> {
     if ((e as Error).name === 'AbortError') patch(id, (m) => ({ ...m, text: m.text || 'Đã dừng.' }));
     else patch(id, (m) => ({ ...m, error: 'Mất kết nối với Trợ lý giữa chừng. Bạn thử lại nhé.' }));
   } finally {
-    patch(id, (m) => ({ ...m, streaming: false }));
-    setBusy(false);
-    abort = null;
+    if (abort === controller) {
+      patch(id, (m) => ({ ...m, streaming: false }));
+      setBusy(false);
+      abort = null;
+    }
   }
 }
 
@@ -103,11 +131,13 @@ export function decideProposal(m: Msg, chosen: Set<string>): void {
   let results: Proposal['results'] = [];
   if (accepted.length) {
     const st = useStore.getState();
-    const out = applyOps(st.data, accepted, today(), () => makeId('t'));
+    const out = applyOps(st.data, accepted, today(), () => makeId('t'), currentGoogleBusy());
     results = out.results;
     const ok = results.filter((r) => r.ok).length;
     if (ok) st.change(`Trợ lý đã áp ${ok} đề xuất. Ctrl Z để hoàn tác.`, () => out.data);
     else st.say('Không áp được đề xuất nào vì dữ liệu đã đổi.');
+    const userId = useAuth.getState().user?.id;
+    if (userId && results.some((r) => r.ok && r.op.type === 'move')) recordAppliedReplan(userId, p.threadId);
   }
   useAssistant.getState().patch(m.id, (x) => ({ ...x, proposal: { ...p, state: accepted.length ? 'applied' : 'dismissed', results } }));
   void resume(p.threadId, p.ops.map((o) => ({ op_id: o.id, accept: chosen.has(o.id) })));
@@ -119,6 +149,7 @@ export function decideProposal(m: Msg, chosen: Set<string>): void {
  * `fallback` là phương án làm ngay không cần Trợ lý, hiện khi Trợ lý không trả lời được.
  */
 export function askAgent(message: string, opts: { fallback?: Fallback; onAssistantPage?: boolean } = {}): void {
+  warmAgent();
   const st = useAssistant.getState();
   if (!opts.onAssistantPage) st.setPanel(true);
   if (st.busy) {
@@ -127,6 +158,11 @@ export function askAgent(message: string, opts: { fallback?: Fallback; onAssista
     return;
   }
   nextFallback = opts.fallback ?? null;
+  const auth = useAuth.getState();
+  if (auth.configured && !auth.user) {
+    pendingAsk = message;
+    return;
+  }
   if (!hasConsent()) {
     pendingAsk = message;
     return;

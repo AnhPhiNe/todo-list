@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from . import memory
 from .scheduling import DAY_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
-from .schemas import Op, Rule, Snapshot, Task
+from .schemas import IsoDate, Op, Rule, Snapshot, Task, TaskSeries
 from .timeparse import WEEKDAY_LONG, fold, resolve_when
 
 MAX_LIST = 40
@@ -41,7 +41,38 @@ class Ctx:
         return date.fromisoformat(self.snap.today)
 
     def task(self, task_id: str) -> Task | None:
-        return next((t for t in self.snap.tasks if t.id == task_id), None)
+        saved = next((t for t in self.snap.tasks if t.id == task_id), None)
+        if saved or not isinstance(task_id, str):
+            return saved
+        _, _, day = task_id.rpartition(":")
+        return next((t for t in self.virtual_on(day) if t.id == task_id), None)
+
+    def virtual_on(self, day: str) -> list[Task]:
+        try:
+            weekday = date.fromisoformat(day).weekday()
+        except ValueError:
+            return []
+        covered = {t.repeat_series_id for t in self.snap.tasks if t.repeat_on == day}
+        out = []
+        for s in self.snap.task_series:
+            if s.id in covered or day < s.first_date or (s.until and day > s.until) or day in s.skipped:
+                continue
+            if s.cadence == "weekly" and weekday not in (s.weekdays or [date.fromisoformat(s.first_date).weekday()]):
+                continue
+            out.append(
+                Task(
+                    id=f"{s.id}:{day}",
+                    title=s.title,
+                    label_id=s.label_id,
+                    duration=s.duration,
+                    status="scheduled",
+                    date=day,
+                    start=s.start,
+                    repeat_series_id=s.id,
+                    repeat_on=day,
+                )
+            )
+        return out
 
     def label_name(self, label_id: str) -> str:
         return next((lb.name for lb in self.snap.labels if lb.id == label_id), label_id)
@@ -69,6 +100,8 @@ def _task_view(ctx: Ctx, t: Task) -> dict[str, Any]:
         v["due"] = t.due
     if t.urgent:
         v["urgent"] = True
+    if t.repeat_series_id and t.repeat_on:
+        v.update(series_id=t.repeat_series_id, occurrence_date=t.repeat_on)
     return v
 
 
@@ -77,27 +110,48 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
     out: list[Ev] = []
     for op in ctx.ops:
         a = op.args
-        if op.type in ("schedule", "move", "add_task") and a.get("date") == day and a.get("start") is not None:
+        if op.type in ("add_series", "move_series"):
+            if a["first_date"] <= day and (not a.get("until") or day <= a["until"]) and date.fromisoformat(day).weekday() in a["weekdays"]:
+                out.append(Ev(op.id, a["title"], day, a["start"], a["duration"], False))
+        elif op.type in ("schedule", "move", "add_task") and a.get("date") == day and a.get("start") is not None:
             out.append(Ev(a.get("task_id") or op.id, a.get("title", ""), day, a["start"], a["duration"], False))
+        elif op.type == "update_task" and a.get("duration") is not None and a.get("status") not in ("later", "inbox"):
+            t = ctx.task(a.get("task_id", ""))
+            if t and t.status == "scheduled" and t.date == day and t.start is not None:
+                out.append(Ev(t.id, a.get("title") or t.title, day, t.start, a["duration"], False))
     return out
 
 
 def _moved_ids(ctx: Ctx) -> set[str]:
     """Việc đã có đề xuất trong lượt này (để không đề xuất hai lần cho cùng một việc)."""
-    return {op.args["task_id"] for op in ctx.ops if op.type in ("schedule", "move", "complete")}
+    return {op.args["task_id"] for op in ctx.ops if op.type in ("schedule", "move", "complete", "update_task", "move_series")}
 
 
 def _busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
-    # chỉ việc được xếp hay dời mới rời chỗ cũ; việc đánh dấu xong vẫn là một khối trên lịch (như eventsOf của app)
-    moved = {op.args["task_id"] for op in ctx.ops if op.type in ("schedule", "move")}
+    # chỉ việc được xếp, dời, đổi thời lượng hay gỡ khỏi lịch mới rời khối cũ; việc đánh dấu xong vẫn chiếm chỗ
+    moved = {
+        op.args["task_id"]
+        for op in ctx.ops
+        if op.type in ("schedule", "move")
+        or (op.type == "update_task" and (op.args.get("status") in ("later", "inbox") or op.args.get("duration") is not None))
+    }
     base = [e for e in events_of(ctx.snap.tasks, day) if e.id not in moved and e.id != ignore_id]
+    base += [e for e in events_of(ctx.virtual_on(day), day) if e.id not in moved and e.id != ignore_id]
     return base + [e for e in _pending_events(ctx, day) if e.id != ignore_id]
 
 
 def _search_busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
     """Như _busy, cộng các khoảng bị luật đã nhớ chặn. Chỉ dùng để TÌM giờ, không dùng để tính tải ngày."""
     extra = [Ev(f"rule:{m.id}", m.text, day, s, e - s, False) for s, e, m in memory.blocks(ctx.snap.memories, day)]
-    return sorted(_busy(ctx, day, ignore_id) + extra, key=lambda e: (e.start, -e.duration))
+    return sorted(_busy(ctx, day, ignore_id) + _calendar_busy(ctx, day) + extra, key=lambda e: (e.start, -e.duration))
+
+
+def _calendar_busy(ctx: Ctx, day: str) -> list[Ev]:
+    return [
+        Ev(f"google-busy:{i}", "Bận (Google Calendar)", day, block.start, block.duration, False)
+        for i, block in enumerate(ctx.snap.external_busy)
+        if block.date == day
+    ]
 
 
 BREAKS_RULE_NOTE = (
@@ -139,7 +193,7 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
     busy = _busy(ctx, day, ignore_id)
     if sum(e.duration for e in busy) + duration > HARD_DAY_CAP:
         return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ. Chọn ngày khác, hoặc nói rõ với người dùng."
-    for e in busy:
+    for e in busy + _calendar_busy(ctx, day):
         if overlaps(e.start, e.duration, start, duration):
             return f"Trùng giờ với “{e.title}” ({fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)})."
     return None
@@ -175,6 +229,146 @@ def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str 
     op = Op(id=f"op{len(ctx.ops) + 1}", type=type_, args=args, preview=preview, risk=risk)  # type: ignore[arg-type]
     ctx.ops.append(op)
     return op
+
+
+class AddSeriesArgs(BaseModel):
+    """Đề xuất một chuỗi hằng tuần theo ngày bắt đầu, ngày kết thúc và các thứ (thứ hai=0, chủ nhật=6)."""
+
+    title: str = Field(min_length=1, max_length=120)
+    first_date: IsoDate
+    until: IsoDate
+    weekdays: list[int] = Field(min_length=1, max_length=7)
+    start: int = Field(ge=0, le=1439)
+    duration: int = Field(ge=5, le=480)
+    label_id: str | None = None
+
+
+class MoveSeriesArgs(BaseModel):
+    """Dời buổi được chỉ định và các buổi cùng thứ sau đó; chỉ dùng nếu người dùng yêu cầu phạm vi từ buổi này trở đi."""
+
+    task_id: str
+    date: IsoDate
+    start: int = Field(ge=0, le=1439)
+
+
+def _review_series(ctx: Ctx, args: dict[str, Any], source: TaskSeries | None = None, selected: Task | None = None) -> dict[str, Any]:
+    if not ctx.snap.supports_series:
+        return {"error": "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp."}
+    first = date.fromisoformat(args["first_date"])
+    end = date.fromisoformat(args["until"]) if args.get("until") else date.max
+    weekdays = args["weekdays"]
+    if first < ctx.today or end < first or any(d not in range(7) for d in weekdays):
+        return {"error": "Kiểm tra lại ngày bắt đầu, ngày kết thúc và các thứ đã chọn."}
+    # Weekly occupancy repeats between known changes. Check a full week on either side of
+    # each boundary instead of iterating over every day in a potentially open-ended rule.
+    anchors = {
+        first,
+        *(date.fromisoformat(t.date) for t in ctx.snap.tasks if t.date),
+        *(date.fromisoformat(b.date) for b in ctx.snap.external_busy),
+    }
+    for series in ctx.snap.task_series:
+        anchors.add(date.fromisoformat(series.first_date))
+        anchors.update(date.fromisoformat(value) for value in series.skipped)
+        if series.until:
+            anchors.add(date.fromisoformat(series.until))
+    anchors.update(date.fromisoformat(t.repeat_on) for t in ctx.snap.tasks if t.repeat_on)
+    for op in ctx.ops:
+        for key in ("date", "first_date", "until"):
+            if op.args.get(key):
+                anchors.add(date.fromisoformat(op.args[key]))
+    cutoff = date.fromisoformat(selected.repeat_on) if selected and selected.repeat_on else None
+    delta = first - cutoff if cutoff else timedelta(0)
+    exceptions = {}
+    skipped = set()
+    if selected and source:
+        skipped = set(source.skipped)
+        exceptions = {t.repeat_on: t for t in ctx.snap.tasks if t.repeat_series_id == source.id and t.repeat_on}
+        anchors.update(
+            date.fromordinal(d)
+            for value in [*exceptions, *skipped]
+            if 0 < (d := date.fromisoformat(value).toordinal() + delta.days) <= date.max.toordinal()
+        )
+    dates = set()
+    work_per_day = 1 + len(ctx.snap.tasks) + len(ctx.snap.external_busy) + sum(1 + len(s.skipped) for s in ctx.snap.task_series)
+    for anchor in anchors:
+        for i in range(max(first.toordinal(), anchor.toordinal()), min(end.toordinal(), anchor.toordinal() + 7) + 1):
+            candidate = date.fromordinal(i)
+            if candidate.weekday() in weekdays:
+                dates.add(candidate)
+        if len(dates) * work_per_day > 500_000:
+            return {"error": "Có quá nhiều buổi cần kiểm tra trùng giờ. Hãy chia chuỗi thành khoảng ngắn hơn."}
+    rule = ""
+    for day in sorted(dates):
+        iso = day.isoformat()
+        ignore = None
+        if source and selected and cutoff:
+            nominal_day = day.toordinal() - delta.days
+            if not 1 <= nominal_day <= date.max.toordinal():
+                continue
+            nominal = date.fromordinal(nominal_day).isoformat()
+            previous = exceptions.get(nominal)
+            if nominal in skipped or (
+                previous
+                and previous.id != selected.id
+                and (previous.status != "scheduled" or previous.date != nominal or previous.start != source.start)
+            ):
+                continue
+            if day >= cutoff and (source.cadence == "daily" or day.weekday() == cutoff.weekday()):
+                old = exceptions.get(iso)
+                if old is None or old.id == selected.id or (old.status == "scheduled" and old.date == iso and old.start == source.start):
+                    ignore = old.id if old else f"{source.id}:{iso}"
+        if err := check_slot(ctx, iso, args["start"], args["duration"], ignore):
+            return {"error": f"Buổi {iso}: {err}"}
+        rule = rule or _breaks_rule(ctx, iso, args["start"], args["duration"])
+    upcoming = [
+        date.fromordinal(i).isoformat()
+        for i in range(first.toordinal(), min(end.toordinal(), first.toordinal() + 27) + 1)
+        if date.fromordinal(i).weekday() in weekdays
+    ][:3]
+    if not upcoming:
+        return {"error": "Không có buổi nào trong khoảng ngày đã chọn."}
+    if rule:
+        args["breaks_rule"] = rule
+    times = f"{fmt_clock(args['start'])}–{fmt_clock(args['start'] + args['duration'])}"
+    days = ", ".join(WEEKDAY_LONG[d] for d in sorted(weekdays))
+    ending = f" đến hết {end.isoformat()}" if args.get("until") else ""
+    action = "Dời từ buổi " + selected.repeat_on if selected else "Tạo chuỗi"
+    preview = f"{action} · {args['title']} · {days}, {times}{ending}. Các buổi đầu: {', '.join(upcoming)}."
+    op = _new_op(ctx, "move_series" if source else "add_series", args, preview, "medium" if rule else "low")
+    return _op_reply(op, None, rule)
+
+
+def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
+    args = a.model_dump()
+    args["weekdays"] = sorted(set(a.weekdays))
+    args["title"] = a.title.strip()
+    if not args["title"]:
+        return {"error": "Cần tên cho chuỗi lịch."}
+    return _review_series(ctx, args)
+
+
+def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
+    selected = ctx.task(a.task_id)
+    if not selected or selected.status != "scheduled" or not selected.repeat_on or a.task_id in _moved_ids(ctx):
+        return {"error": "Chọn một buổi đang xếp lịch trong chuỗi bằng get_tasks."}
+    source = next((s for s in ctx.snap.task_series if s.id == selected.repeat_series_id), None)
+    if not source:
+        return {"error": "Chuỗi không còn trong lịch."}
+    args = a.model_dump() | {
+        "source_series_id": source.id,
+        "source_date": selected.repeat_on,
+        "first_date": a.date,
+        "until": source.until,
+        "weekdays": list(range(7)) if source.cadence == "daily" else [date.fromisoformat(a.date).weekday()],
+        "duration": source.duration,
+        "title": source.title,
+        "original_date": selected.date,
+        "original_start": selected.start,
+        "source_weekdays": source.weekdays,
+        "source_first_date": source.first_date,
+        "source_start": source.start,
+    }
+    return _review_series(ctx, args, source, selected)
 
 
 # ------------------------------------------------------------------ tham số
@@ -258,12 +452,30 @@ class ProposeCompleteArgs(BaseModel):
     task_id: str
 
 
+class GetDayBriefArgs(BaseModel):
+    """Tổng quan một ngày (lịch, trùng giờ, hạn chót, thói quen, khoảng trống) trong một lần gọi."""
+
+    date: str = Field(description="YYYY-MM-DD (ví dụ ngày mai hoặc hôm nay)")
+
+
+class ProposeUpdateTaskArgs(BaseModel):
+    """Đề xuất sửa thuộc tính an toàn của một việc CÓ SẴN (thời lượng, hạn chót, nhãn, độ gấp, tên, hoặc chuyển sang Để sau / Hộp việc)."""
+
+    task_id: str
+    duration: int | None = Field(None, ge=5, le=480, description="Thời lượng mới tính bằng phút (5..480)")
+    due: str | None = Field(None, description="Hạn chót mới YYYY-MM-DD, hoặc chuỗi rỗng '' để bỏ hạn")
+    label_id: str | None = Field(None, description="id nhãn mới (trong danh sách Nhãn)")
+    urgent: bool | None = Field(None, description="Đặt hoặc bỏ cờ gấp")
+    status: Literal["later", "inbox"] | None = Field(None, description="'later' để chuyển sang Để sau, 'inbox' để đưa về Hộp việc")
+    title: str | None = Field(None, min_length=1, max_length=120, description="Tên việc mới nếu cần sửa")
+
+
 # ------------------------------------------------------------------ công cụ đọc
 
 
 def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     out = []
-    for t in ctx.snap.tasks:
+    for t in [*ctx.snap.tasks, *(ctx.virtual_on(a.date) if a.date else [])]:
         if a.status == "unscheduled":
             if not (t.status == "inbox" or (t.status == "scheduled" and t.start is None)):
                 continue
@@ -288,6 +500,7 @@ def get_calendar(ctx: Ctx, a: GetCalendarArgs) -> dict[str, Any]:
     for i in range((d1 - d0).days + 1):
         iso = (d0 + timedelta(days=i)).isoformat()
         evs = events_of(ctx.snap.tasks, iso)
+        external = _calendar_busy(ctx, iso)
         days.append(
             {
                 "date": iso,
@@ -297,6 +510,11 @@ def get_calendar(ctx: Ctx, a: GetCalendarArgs) -> dict[str, Any]:
                     {"id": e.id, "title": e.title, "start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration), "done": e.done}
                     for e in evs
                 ],
+                **(
+                    {"external_busy": [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in external]}
+                    if external
+                    else {}
+                ),
             }
         )
     return {"days": days}
@@ -342,6 +560,78 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         "suggested_starts_min": starts,
         "note": "Không còn chỗ trống đủ dài." if not starts else None,
     } | ({"memory_rules_applied": rules_used} if rules_used else {})
+
+
+def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
+    """Gom lịch, xung đột giờ, hạn chót, quá hạn, thói quen và khoảng trống của 1 ngày trong 1 lần gọi."""
+    try:
+        d = date.fromisoformat(a.date)
+    except ValueError:
+        return {"error": "Ngày không hợp lệ, dùng YYYY-MM-DD."}
+    evs = events_of(ctx.snap.tasks, a.date)
+    task_map = {t.id: t for t in ctx.snap.tasks}
+    blocks = [
+        {
+            "id": e.id,
+            "title": e.title,
+            "label": ctx.label_name(task_map[e.id].label_id) if e.id in task_map else "",
+            "start": fmt_clock(e.start),
+            "end": fmt_clock(e.start + e.duration),
+            "duration": e.duration,
+            "done": e.done,
+        }
+        for e in evs
+    ]
+    conflicts: list[dict[str, str]] = []
+    for i, ea in enumerate(evs):
+        if ea.done:
+            continue
+        for eb in evs[i + 1 :]:
+            if not eb.done and overlaps(ea.start, ea.duration, eb.start, eb.duration):
+                conflicts.append({"a": ea.title, "b": eb.title, "at": fmt_clock(max(ea.start, eb.start))})
+    busy_minutes = sum(e.duration for e in evs if not e.done)
+    due_on_day = [_task_view(ctx, t) for t in ctx.snap.tasks if t.status != "done" and t.due == a.date]
+    overdue_tasks = sorted(
+        (t for t in ctx.snap.tasks if t.status != "done" and t.due and t.due < a.date),
+        key=lambda x: x.due or "",
+    )
+    overdue = [_task_view(ctx, t) for t in overdue_tasks[:10]]
+    unscheduled_for_day = [_task_view(ctx, t) for t in ctx.snap.tasks if t.status != "done" and t.date == a.date and t.start is None]
+    habits = [{"id": h.id, "name": h.name, "at": h.at, "done_on_day": bool(h.log.get(a.date))} for h in ctx.snap.habits]
+    frm = max(_earliest_today(ctx, a.date), ceil15(DEFAULT_EARLIEST))
+    off = memory.day_off(ctx.snap.memories, a.date)
+    rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.snap.memories, a.date)})
+    if off or d < ctx.today:
+        slots: list[dict[str, Any]] = []
+    else:
+        slots = [
+            {"from": fmt_clock(x), "to": fmt_clock(y), "from_min": x, "minutes": y - x}
+            for x, y in free_slots(_search_busy(ctx, a.date), frm, DAY_END)
+            if y - x >= 30
+        ]
+    out: dict[str, Any] = {
+        "date": a.date,
+        "day": _day_label(a.date, ctx.today),
+        "weekday": WEEKDAY_LONG[d.weekday()],
+        "blocks": blocks,
+        "busy_minutes": busy_minutes,
+        "remaining_capacity_minutes": max(0, HARD_DAY_CAP - busy_minutes),
+        "conflicts": conflicts,
+        "due_on_day": due_on_day,
+        "overdue": overdue,
+        "unscheduled_for_day": unscheduled_for_day,
+        "habits": habits,
+        "free_slots": slots,
+        "inbox_count": sum(1 for t in ctx.snap.tasks if t.status == "inbox"),
+    }
+    external = _calendar_busy(ctx, a.date)
+    if external:
+        out["external_busy"] = [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in external]
+    if off:
+        out["day_off"] = off.text
+    if rules_used:
+        out["memory_rules_applied"] = rules_used
+    return out
 
 
 def get_focus_stats(ctx: Ctx, a: StatsArgs) -> dict[str, Any]:
@@ -452,6 +742,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
         ctx,
         "schedule",
         {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
+        | ({"source_series_id": t.repeat_series_id, "source_date": t.repeat_on} if t.repeat_series_id and t.repeat_on else {})
         | ({"after_due": t.due} if late else {})
         | ({"breaks_rule": broke} if broke else {}),
         f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
@@ -477,6 +768,7 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
         ctx,
         "move",
         {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
+        | ({"source_series_id": t.repeat_series_id, "source_date": t.repeat_on} if t.repeat_series_id and t.repeat_on else {})
         | ({"after_due": t.due} if late else {})
         | ({"breaks_rule": broke} if broke else {}),
         f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{late}",
@@ -538,6 +830,151 @@ def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
         return {"error": "Đã có đề xuất cho việc này trong lượt này."}
     op = _new_op(ctx, "complete", {"task_id": t.id, "title": t.title}, f"Đánh dấu xong “{t.title}”")
     return {"ok": True, "op_id": op.id, "preview": op.preview}
+
+
+def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | None]:
+    """Kiểm tra hợp lệ cho đề xuất sửa việc; dùng chung giữa propose_update_task và guard_ops."""
+    tid = a.get("task_id")
+    t = ctx.task(tid if isinstance(tid, str) else "")
+    if not t:
+        return f"Không có việc id {tid}. Dùng get_tasks để tìm id.", None
+    if t.status == "done":
+        return "Việc đã xong, không sửa.", t
+    if t.id in _moved_ids(ctx):
+        return "Đã có đề xuất cho việc này trong lượt này.", t
+
+    changed = False
+    if "title" in a and a["title"] is not None:
+        raw_t = a["title"]
+        if not isinstance(raw_t, str):
+            return "Tên việc không hợp lệ.", t
+        cleaned = " ".join(raw_t.split())
+        if not cleaned or len(cleaned) > 120:
+            return "Tên việc phải từ 1 đến 120 ký tự.", t
+        if cleaned != t.title:
+            changed = True
+
+    new_dur = t.duration
+    if "duration" in a and a["duration"] is not None:
+        dv = a["duration"]
+        if not isinstance(dv, int) or isinstance(dv, bool) or not (5 <= dv <= 480):
+            return "Thời lượng phải là số nguyên từ 5 đến 480 phút.", t
+        new_dur = dv
+        if dv != t.duration:
+            changed = True
+
+    if "due" in a and a["due"] is not None:
+        du = a["due"]
+        if not isinstance(du, str):
+            return "Hạn chót không hợp lệ.", t
+        if du == "":
+            if t.due is not None:
+                changed = True
+        else:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", du):
+                return f"Hạn chót {du} không hợp lệ, dùng YYYY-MM-DD.", t
+            try:
+                date.fromisoformat(du)
+            except ValueError:
+                return f"Hạn chót {du} không hợp lệ, dùng YYYY-MM-DD.", t
+            if du != t.due:
+                changed = True
+
+    if "label_id" in a and a["label_id"] is not None:
+        lb_id = a["label_id"]
+        if not isinstance(lb_id, str) or not any(lb.id == lb_id for lb in ctx.snap.labels):
+            return f"Không có nhãn id {lb_id}.", t
+        if lb_id != t.label_id:
+            changed = True
+
+    if "urgent" in a and a["urgent"] is not None:
+        ug = a["urgent"]
+        if not isinstance(ug, bool):
+            return "Cờ gấp phải là true/false.", t
+        if ug != bool(t.urgent):
+            changed = True
+
+    new_status = a.get("status")
+    if new_status is not None:
+        if new_status not in ("later", "inbox"):
+            return "Trạng thái mới chỉ có thể là 'later' hoặc 'inbox'.", t
+        if new_status != t.status:
+            changed = True
+
+    if not changed:
+        return "Chưa có thay đổi nào so với việc hiện tại.", t
+
+    if "duration" in a and a["duration"] is not None and new_status not in ("later", "inbox"):
+        if t.status == "scheduled" and t.date and t.start is not None and new_dur != t.duration:
+            if t.start + new_dur > DAY_END:
+                return f"Kết thúc sau {fmt_clock(DAY_END)}, quá muộn.", t
+            busy = _busy(ctx, t.date, ignore_id=t.id)
+            if sum(e.duration for e in busy) + new_dur > HARD_DAY_CAP:
+                return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ.", t
+            for e in busy + _calendar_busy(ctx, t.date):
+                if overlaps(e.start, e.duration, t.start, new_dur):
+                    return (
+                        f"Tăng thời lượng bị trùng giờ với “{e.title}” "
+                        f"({fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)}). Dùng propose_move để đổi giờ trước."
+                    ), t
+
+    return None, t
+
+
+def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
+    t = ctx.task(a.task_id)
+    if not t:
+        return {"error": f"Không có việc id {a.task_id}. Dùng get_tasks để tìm id."}
+    args: dict[str, Any] = {"task_id": t.id}
+    if a.title is not None:
+        cleaned = " ".join(a.title.split())
+        if cleaned != t.title:
+            args["title"] = cleaned
+    if a.duration is not None and a.duration != t.duration:
+        args["duration"] = a.duration
+    if a.due is not None:
+        if a.due == "" and t.due is not None:
+            args["due"] = ""
+        elif a.due != "" and a.due != t.due:
+            args["due"] = a.due
+    if a.label_id is not None and a.label_id != t.label_id:
+        args["label_id"] = a.label_id
+    if a.urgent is not None and a.urgent != bool(t.urgent):
+        args["urgent"] = a.urgent
+    if a.status is not None and a.status != t.status:
+        args["status"] = a.status
+
+    err, _ = update_task_error(ctx, args)
+    if err:
+        return {"error": err}
+
+    parts: list[str] = []
+    if "status" in args:
+        parts.append("chuyển sang Để sau" if args["status"] == "later" else "đưa về Hộp việc")
+    if "duration" in args:
+        parts.append(f"thời lượng {args['duration']} phút")
+    if "due" in args:
+        parts.append("bỏ hạn chót" if args["due"] == "" else f"hạn {_day_label(args['due'], ctx.today)}")
+    if "label_id" in args:
+        parts.append(f"nhãn {ctx.label_name(args['label_id'])}")
+    if "urgent" in args:
+        parts.append("đánh dấu gấp" if args["urgent"] else "bỏ đánh dấu gấp")
+    if "title" in args:
+        parts.append(f"đổi tên thành “{args['title']}”")
+
+    if len(parts) == 1 and "status" in args:
+        preview = f"Chuyển “{t.title}” sang Để sau" if args["status"] == "later" else f"Đưa “{t.title}” về Hộp việc"
+    else:
+        preview = f"Sửa “{t.title}”: " + ", ".join(parts)
+
+    broke = ""
+    if t.status == "scheduled" and t.date and t.start is not None and "duration" in args and args.get("status") not in ("later", "inbox"):
+        broke = _breaks_rule(ctx, t.date, t.start, args["duration"])
+        if broke:
+            args["breaks_rule"] = broke
+    risk = "medium" if broke or any(k in args for k in ("status", "due", "title")) else "low"
+    op = _new_op(ctx, "update_task", args, preview, risk)
+    return _op_reply(op, None, broke)
 
 
 # ------------------------------------------------------------------ trí nhớ
@@ -674,6 +1111,7 @@ class ToolSpec:
 TOOLS: list[ToolSpec] = [
     ToolSpec("get_tasks", GetTasksArgs, get_tasks),
     ToolSpec("get_calendar", GetCalendarArgs, get_calendar),
+    ToolSpec("get_day_brief", GetDayBriefArgs, get_day_brief),
     ToolSpec("find_free_slots", FindFreeSlotsArgs, find_free_slots_tool),
     ToolSpec("get_focus_stats", StatsArgs, get_focus_stats),
     ToolSpec("get_habits", EmptyArgs, get_habits),
@@ -681,8 +1119,11 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("resolve_when", ResolveWhenArgs, resolve_when_tool),
     ToolSpec("propose_schedule", ProposeScheduleArgs, propose_schedule, True),
     ToolSpec("propose_move", ProposeMoveArgs, propose_move, True),
+    ToolSpec("propose_add_series", AddSeriesArgs, propose_add_series, True),
+    ToolSpec("propose_move_series", MoveSeriesArgs, propose_move_series, True),
     ToolSpec("propose_add_task", ProposeAddTaskArgs, propose_add_task, True),
     ToolSpec("propose_complete", ProposeCompleteArgs, propose_complete, True),
+    ToolSpec("propose_update_task", ProposeUpdateTaskArgs, propose_update_task, True),
     ToolSpec("propose_remember", ProposeRememberArgs, propose_remember, True),
     ToolSpec("propose_forget", ProposeForgetArgs, propose_forget, True),
 ]

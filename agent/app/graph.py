@@ -19,10 +19,10 @@ from langgraph.types import interrupt
 from . import memory
 from .prompts import system_prompt
 from .schemas import Op, Snapshot
-from .tools import BY_NAME, MAX_OPS, Ctx, check_slot, forget_error, openai_tool_schemas, remember_error, run_tool
+from .tools import BY_NAME, MAX_OPS, Ctx, check_slot, forget_error, openai_tool_schemas, remember_error, run_tool, update_task_error
 from .week import HARD_DAY_CAP, day_load
 
-OP_TYPES = {"schedule", "add_task", "move", "complete", "remember", "forget"}
+OP_TYPES = {"schedule", "add_task", "move", "complete", "update_task", "remember", "forget", "add_series", "move_series"}
 
 
 def _is_int(v: Any) -> bool:
@@ -76,6 +76,17 @@ def guard_ops(
         t = None
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
+        elif op.type in ("add_series", "move_series"):
+            trial = Ctx(snap=snap, ops=list(ctx.ops), windows=ctx.windows, user_message=user_message)
+            result = run_tool(trial, f"propose_{op.type}", a)
+            if not result.get("ok"):
+                err = result.get("error", "chuỗi không hợp lệ")
+            else:
+                op = trial.ops[-1].model_copy(update={"id": op.id})
+                a = op.args
+                task_seen = a.get("task_id")
+                if task_seen in seen_tasks:
+                    err = "hai đề xuất cho cùng một việc"
         elif op.type in ("schedule", "move", "complete"):
             t = ctx.task(a.get("task_id", ""))
             if not t:
@@ -91,6 +102,12 @@ def guard_ops(
                     err = "thiếu hoặc sai ngày giờ"
                 else:
                     err = check_slot(ctx, a["date"], a["start"], t.duration, ignore_id=t.id)
+            if not err and t:
+                task_seen = t.id
+        elif op.type == "update_task":
+            err, t = update_task_error(ctx, a)
+            if not err and t and t.id in seen_tasks:
+                err = "hai đề xuất cho cùng một việc"
             if not err and t:
                 task_seen = t.id
         elif op.type == "remember":
@@ -147,6 +164,22 @@ def guard_ops(
             if m:
                 args["breaks_rule"] = m.text
             op = op.model_copy(update={"args": args, "risk": "medium" if (due or m) else op.risk})
+        elif op.type == "update_task" and t:
+            m = None
+            if (
+                t.status == "scheduled"
+                and t.date
+                and t.start is not None
+                and a.get("duration") is not None
+                and a.get("status") not in ("later", "inbox")
+            ):
+                m = memory.violation(snap.memories, t.date, t.start, a["duration"])
+            args = {k: v for k, v in a.items() if k != "breaks_rule"}
+            if m:
+                args["breaks_rule"] = m.text
+                op = op.model_copy(update={"args": args, "risk": "medium"})
+            else:
+                op = op.model_copy(update={"args": args})
         ctx.ops.append(op)
         kept.append(op)
     if len(ops) > MAX_OPS:

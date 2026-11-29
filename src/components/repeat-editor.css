@@ -1,0 +1,15 @@
+.repeat-editor { display:grid; gap:8px; min-width:0; margin-block:8px; color:inherit; }
+.repeat-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
+.repeat-days button,.repeat-field input,.repeat-field select,.repeat-picker select { border:1px solid rgba(255,255,255,.22); border-radius:9px; color:inherit; background:#29374a; font:inherit; }
+.repeat-days button { padding:0; min-height:36px; font-size:12px; font-weight:700; cursor:pointer; }
+.repeat-days button[aria-pressed="true"] { background:#ffd27a; color:#30220d; }
+.repeat-field { display:grid; gap:4px; font-size:13px; }
+.repeat-field input,.repeat-field select,.repeat-picker select { padding:6px 8px; min-height:36px; color-scheme:dark; }
+.repeat-field input:focus-visible,.repeat-editor button:focus-visible,.repeat-editor select:focus-visible { outline:2px solid #ffd27a; outline-offset:1px; }
+.repeat-note,.repeat-warning { margin:0; font-size:13px; line-height:1.45; }
+.repeat-warning { color:#ffcfaa; }
+.repeat-warning ul { padding-inline-start:18px; max-height:110px; overflow:auto; }
+.repeat-warning summary { cursor:pointer; }
+.repeat-move { width:100%; }
+.pg-cal .pop:has(.repeat-editor) { max-height:min(72vh,calc(100dvh - var(--repeat-pop-y,10px) - 10px)); overflow-y:auto; }
+@media (pointer:coarse) { .repeat-days button { min-height:44px; } }

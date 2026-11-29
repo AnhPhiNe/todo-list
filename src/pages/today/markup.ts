@@ -45,17 +45,20 @@ export const TODAY_MARKUP = `  <aside class="panel" id="panel" aria-label="Hôm 
     <div class="light" id="light" aria-hidden="true"></div>
 
     <div class="ui">
-      <div class="head">
-        <div class="kick"><span id="dname">Chủ nhật · 22 tháng 11</span><span>·</span><b id="clock">14:20</b></div>
-        <h1 class="title" id="title" aria-label="Lời chào"></h1>
-        <p class="lead" id="lead">Bầu trời còn 6 đám mây. Xong một việc, mây tan và một bông hoa nở.</p>
+      <div class="hero-stack">
+        <div class="head">
+          <div class="kick"><span id="dname">Chủ nhật · 22 tháng 11</span><span>·</span><b id="clock">14:20</b></div>
+          <h1 class="title" id="title"></h1>
+          <p class="lead" id="lead">Bầu trời còn 6 đám mây. Xong một việc, mây tan và một bông hoa nở.</p>
+        </div>
+        <section class="focus" id="focus" aria-label="Việc đang làm">
+          <div class="ring"><svg viewBox="0 0 66 66"><circle cx="33" cy="33" r="28" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="6"/><circle id="fring" cx="33" cy="33" r="28" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 176" style="transition:stroke-dasharray .8s"/></svg><b id="fleft">25p</b></div>
+          <div class="tx"><div class="k" id="fk">Đang diễn ra · 14:00 – 14:45</div><div class="n" id="fn">Gọi điện chốt tiến độ với nhóm thiết kế</div></div>
+          <button class="btn g" type="button" id="fdone" title="Đánh dấu xong việc này" aria-label="Đánh dấu xong việc này"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+          <button class="btn w" type="button"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>Tập trung</button>
+        </section>
+        <button type="button" class="day-replan-trigger">Xếp lại hôm nay</button>
       </div>
-      <section class="focus" id="focus" aria-label="Việc đang làm">
-        <div class="ring"><svg viewBox="0 0 66 66"><circle cx="33" cy="33" r="28" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="6"/><circle id="fring" cx="33" cy="33" r="28" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 176" style="transition:stroke-dasharray .8s"/></svg><b id="fleft">25p</b></div>
-        <div class="tx"><div class="k" id="fk">Đang diễn ra · 14:00 – 14:45</div><div class="n" id="fn">Gọi điện chốt tiến độ với nhóm thiết kế</div></div>
-        <button class="btn g" type="button" id="fdone" title="Đánh dấu xong việc này" aria-label="Đánh dấu xong việc này"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-        <button class="btn w" type="button"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>Tập trung</button>
-      </section>
       <div class="ghint" id="ghint"></div>
       <section class="side l" id="sideL" aria-label="Tuần này"><h3>Thời tiết tuần này <span id="nxc">8g tập trung</span></h3><div id="nxl"></div></section>
       <section class="side r" id="sideR" aria-label="Thói quen và gợi ý"><h3>Thói quen hôm nay <span id="hbc">2/4</span></h3><div class="habs" id="habs"></div>

@@ -1,6 +1,23 @@
 import { z } from 'zod';
 
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const repeatCadenceSchema = z.enum(['daily', 'weekly']);
+export type RepeatCadence = z.infer<typeof repeatCadenceSchema>;
+
+const taskSeriesSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1).max(300),
+  labelId: z.string(),
+  duration: z.number().int().min(1).max(1440),
+  start: z.number().int().min(0).max(1439).optional(),
+  firstDate: isoDate,
+  cadence: repeatCadenceSchema,
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
+  until: isoDate.optional(),
+  skipped: z.array(isoDate),
+});
+export type TaskSeries = z.infer<typeof taskSeriesSchema>;
+export type RepeatRule = Pick<TaskSeries, 'cadence' | 'weekdays' | 'until'>;
 
 export const labelSchema = z.object({
   id: z.string(),
@@ -33,6 +50,8 @@ export const taskSchema = z.object({
   doneAt: isoDate.optional(),
   /** khối nhắc này đến từ thói quen nào */
   habitId: z.string().optional(),
+  repeatSeriesId: z.string().optional(),
+  repeatOn: isoDate.optional(),
 });
 export type Task = z.infer<typeof taskSchema>;
 
@@ -141,5 +160,6 @@ export const appDataSchema = z.object({
   settings: settingsSchema,
   /** điều Trợ lý nhớ; bản lưu cũ chưa có thì là danh sách rỗng. Trần MAX_MEMORIES kiểm khi thêm, không kiểm khi đọc để không mất dữ liệu */
   memories: z.array(memorySchema).default([]),
+  taskSeries: z.array(taskSeriesSchema).optional(),
 });
 export type AppData = z.infer<typeof appDataSchema>;

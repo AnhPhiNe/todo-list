@@ -68,8 +68,8 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
           <span>dài nhất</span>
         </div>
         <div>
-          <b>{rate}%</b>
-          <span>đạt 30 ngày</span>
+          <b className={rate >= 70 ? 'hi' : undefined}>{rate}%</b>
+          <span>30 ngày qua</span>
         </div>
       </div>
       <div className="rest">
@@ -86,17 +86,14 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
         )}
       </div>
       <div className="hmbox" style={colorVar(label.color)}>
-        <div className="k" style={{ marginBottom: 10 }}>
-          12 tuần gần nhất
+        <div className="hm-top">
+          <div className="k">12 tuần gần nhất</div>
+          <span className="hm-rng">{dm(start)} → Hôm nay</span>
         </div>
         <div className="hm" ref={gridRef} role="group" aria-label="12 tuần gần nhất, bấm một ô để tick bù" onKeyDown={onGridKey}>
           {rows.map((row, r) => (
             <HmRow key={r} r={r} row={row} name={h.name} tabStop={tabStop} onToggleDay={onToggleDay} onFocusCell={setTabDate} />
           ))}
-        </div>
-        <div className="hmh">
-          <span>{dm(start)}</span>
-          <span>Hôm nay</span>
         </div>
       </div>
       {worst && (
@@ -111,7 +108,7 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
           </div>
         </div>
       )}
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div className="dt-acts">
         <button className="b sm" type="button" data-hpop-opener onClick={onEdit}>
           Sửa
         </button>

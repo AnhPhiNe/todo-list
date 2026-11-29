@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { AuthModal } from './AuthModal';
 import { CommandPalette } from './CommandPalette';
-import { MobileTabs, Rail } from './Rail';
+import { FeedbackModal } from './FeedbackModal';
+import { Rail } from './Rail';
 import { Scene } from './Scene';
 import { SettingsModal } from './SettingsModal';
 import { ShortcutsModal } from './ShortcutsModal';
 import { useStore } from '../store/store';
+import { useAuth } from '../store/auth';
 import { Toast } from './Toast';
 import { AgentNudge } from './agent/AgentNudge';
 import { AgentPanel } from './agent/AgentPanel';
@@ -19,12 +22,13 @@ const isTyping = (t: EventTarget | null) => {
 
 /** Khung chung: cảnh nền, thanh bên, tấm kính nội dung, thông báo, Hỏi Nhịp và Cài đặt. */
 export function Layout() {
-  const full = useLocation().pathname.startsWith('/hom-nay');
+  const { pathname } = useLocation();
+  const full = pathname.startsWith('/hom-nay');
   const [palette, setPalette] = useState(false);
   const [settings, setSettings] = useState(false);
   const [help, setHelp] = useState(false);
   useFocusWatcher();
-  const [welcomed, setWelcomed] = useState(isWelcomed);
+  const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const stateRef = useRef({ palette, settings, help, welcomed });
   stateRef.current = { palette, settings, help, welcomed };
 
@@ -66,12 +70,19 @@ export function Layout() {
     <>
       <Scene />
       <Rail onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
-      <MobileTabs onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
       {full ? (
         <Outlet />
       ) : (
         <main className="page">
-          <Outlet />
+          <div className="page-horizon" aria-hidden="true">
+            <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+              <path d="M0 92 Q280 42 620 74 T1200 58 L1200 120 L0 120 Z" fill="var(--s2)" opacity=".14" />
+              <path d="M0 104 Q380 68 780 90 T1200 80 L1200 120 L0 120 Z" fill="var(--s1)" opacity=".1" />
+            </svg>
+          </div>
+          <div key={pathname} className="page-anim">
+            <Outlet />
+          </div>
         </main>
       )}
       <Toast />
@@ -80,6 +91,8 @@ export function Layout() {
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />
+      <AuthModal />
+      <FeedbackModal />
       {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
     </>
   );

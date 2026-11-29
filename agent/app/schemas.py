@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 from datetime import date
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 DATE = r"^\d{4}-\d{2}-\d{2}$"
@@ -46,6 +47,21 @@ class Task(Camel):
     created_at: str | None = None
     done_at: str | None = None
     habit_id: str | None = None
+    repeat_series_id: str | None = None
+    repeat_on: IsoDate | None = None
+
+
+class TaskSeries(Camel):
+    id: str
+    title: str
+    label_id: str
+    first_date: IsoDate
+    until: IsoDate | None = None
+    cadence: Literal["daily", "weekly"]
+    weekdays: list[Annotated[int, Field(ge=0, le=6)]] | None = Field(default=None, max_length=7)
+    skipped: list[IsoDate] = Field(default_factory=list, max_length=512)
+    start: int | None = Field(default=None, ge=0, le=1439)
+    duration: int = Field(ge=1, le=1440)
 
 
 class Habit(Camel):
@@ -116,6 +132,18 @@ class Memory(Camel):
     created_at: str | None = None
 
 
+class BusyBlock(Camel):
+    date: IsoDate
+    start: int = Field(ge=0, le=1439)
+    duration: int = Field(gt=0, le=1440)
+
+    @model_validator(mode="after")
+    def _within_day(self) -> BusyBlock:
+        if self.start + self.duration > 1440:
+            raise ValueError("Khung bận phải nằm trong một ngày")
+        return self
+
+
 class Snapshot(Camel):
     """Ảnh chụp dữ liệu tối thiểu trình duyệt gửi kèm mỗi câu hỏi. Không có Nhật ký."""
 
@@ -129,6 +157,9 @@ class Snapshot(Camel):
     focus: list[FocusSession] = Field(default_factory=list, max_length=1000)
     settings: SnapshotSettings = Field(default_factory=SnapshotSettings)
     memories: list[Memory] = Field(default_factory=list)
+    external_busy: list[BusyBlock] = Field(default_factory=list, max_length=500)
+    task_series: list[TaskSeries] = Field(default_factory=list, max_length=128)
+    supports_series: bool = False
 
     @field_validator("memories")
     @classmethod
@@ -137,7 +168,7 @@ class Snapshot(Camel):
         return v[:MAX_MEMORIES]
 
 
-OpType = Literal["schedule", "add_task", "move", "complete", "remember", "forget"]
+OpType = Literal["schedule", "add_task", "move", "complete", "update_task", "remember", "forget", "add_series", "move_series"]
 
 
 class Op(Camel):
@@ -156,6 +187,7 @@ class ChatTurn(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    request_id: UUID | None = None
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
     snapshot: Snapshot

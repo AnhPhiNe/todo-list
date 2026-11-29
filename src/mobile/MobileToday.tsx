@@ -1,0 +1,458 @@
+import { useState } from 'react';
+import { ReplanButton } from '../components/ReplanDialog';
+import { useNavigate, useOutletContext } from 'react-router-dom';
+import { computeSky, mix } from '../lib/sky';
+import { WEEKDAY_LONG, fmtClock, fromIso, weekday } from '../lib/time';
+import { useClock } from '../lib/useClock';
+import { useAssistant } from '../store/assistant';
+import { toggleHabitDay } from '../store/habits';
+import { useStore } from '../store/store';
+import { BottomSheet } from './BottomSheet';
+import { MIcon } from './MobileIcons';
+import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
+import type { MobileOutletCtx } from './MobileShell';
+
+function greetFor(now: number): string {
+  if (now < 300) return 'Đêm muộn an yên';
+  if (now < 540) return 'Bình minh an lành';
+  if (now < 720) return 'Chào buổi sáng';
+  if (now < 1020) return 'Chiều tốt lành';
+  if (now < 1140) return 'Hoàng hôn dịu êm';
+  return 'Buổi tối an lành';
+}
+
+export function MobileToday() {
+  const navigate = useNavigate();
+  const { openSearch } = useOutletContext<MobileOutletCtx>();
+  const { today, now } = useClock();
+
+  const data = useStore((s) => s.data);
+  const patchTask = useStore((s) => s.patchTask);
+  const setAgentPanel = useAssistant((s) => s.setPanel);
+
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [bloomedId, setBloomedId] = useState<string | null>(null);
+
+  const sky = computeSky(now);
+  const dObj = fromIso(today);
+  const datePill = `${WEEKDAY_LONG[weekday(today)]} · ${dObj.getDate()} thg ${dObj.getMonth() + 1} · ${fmtClock(now)}`;
+
+  const labelsById = new Map(data.labels.map((l) => [l.id, l]));
+  const inboxCount = data.tasks.filter((t) => t.status === 'inbox').length;
+  const todayTasks = data.tasks
+    .filter((t) => t.date === today && (t.status === 'scheduled' || t.status === 'done'))
+    .sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
+
+  const gardenTasks = todayTasks.slice(0, 6);
+  const doneCnt = todayTasks.filter((t) => t.status === 'done').length;
+  const habShow = data.habits.slice(0, 4);
+  const habDone = data.habits.filter((h) => h.log[today]).length;
+
+  const activeTask = todayTasks.find((t) => t.status !== 'done' && t.start !== undefined && now >= t.start && now <= t.start + t.duration);
+  const upcomingTask = todayTasks.find((t) => t.status !== 'done' && t.start !== undefined && t.start > now);
+  const focusCandidate = activeTask ?? upcomingTask ?? todayTasks.find((t) => t.status !== 'done') ?? todayTasks[0] ?? null;
+
+  let focusStatus = 'Cần hoàn tất';
+  if (focusCandidate?.start !== undefined) {
+    if (now >= focusCandidate.start && now <= focusCandidate.start + focusCandidate.duration) focusStatus = 'Đang diễn ra';
+    else if (now < focusCandidate.start) focusStatus = 'Sắp tới';
+  }
+  const focusProgress = focusCandidate?.start !== undefined && focusCandidate.duration > 0
+    ? Math.max(0.1, Math.min(1, (now - focusCandidate.start) / focusCandidate.duration))
+    : 0.42;
+
+  const pickedIdx = gardenTasks.findIndex((t) => t.id === pickedId);
+  const picked = pickedIdx >= 0 ? gardenTasks[pickedIdx] : null;
+  const arrowLeftPct = pickedIdx >= 0 ? Math.min(88, Math.max(10, Math.round(((36 + pickedIdx * 63) / 390) * 100))) : 50;
+
+  // Giữ mặt trời / trăng ở khoảng trời giữa (y = 224..278) hoàn toàn tách khỏi tiêu đề lời chào
+  const sunX = Math.round(42 + sky.arc * 306);
+  const sunY = Math.round(224 + (1 - Math.sin(sky.arc * Math.PI)) * 52);
+  const sunColor = sky.isMoon ? '#E8F0FF' : sky.warm > 0.35 ? '#FFAB6B' : '#FFE180';
+  const hillTopMix = 0.14 * sky.day + 0.1 * sky.warm;
+  const mistOpacity = 0.14 + 0.38 * sky.warm + 0.16 * sky.day;
+  const hillTops = sky.hills.map((h) => mix(h, '#FFFFFF', hillTopMix));
+  const hillBots = sky.hills.map((h) => mix(h, '#050A18', 0.22));
+  const reflColor = sky.isMoon ? 'rgba(225,236,255,0.52)' : 'rgba(255,226,150,0.68)';
+
+  const toggleDone = (id: string) => {
+    const t = data.tasks.find((x) => x.id === id);
+    if (!t) return;
+    const next = t.status === 'done' ? 'scheduled' : 'done';
+    patchTask(id, { status: next }, next === 'done' ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
+    setBloomedId(next === 'done' ? id : null);
+  };
+
+  return (
+    <div
+      className="m-today"
+      style={{ background: `linear-gradient(180deg, ${sky.vars['--s0']} 0%, ${sky.vars['--s1']} 52%, ${sky.vars['--s2']} 100%)` }}
+    >
+      {/* Living Sky, Mist, Hills & Reflective Lake SVG Scene */}
+      <svg viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+        <defs>
+          <radialGradient id="m-sunGlow">
+            <stop offset="0%" stopColor={sunColor} stopOpacity={sky.isMoon ? '0.45' : '0.78'} />
+            <stop offset="55%" stopColor={sunColor} stopOpacity="0.16" />
+            <stop offset="100%" stopColor={sunColor} stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="m-sunFill" cx="38%" cy="35%">
+            <stop offset="0%" stopColor="#FFF8DF" />
+            <stop offset="48%" stopColor="#FFD873" />
+            <stop offset="100%" stopColor="#F7A93A" />
+          </radialGradient>
+          <radialGradient id="m-moonFill" cx="38%" cy="36%">
+            <stop offset="0%" stopColor="#FDFCF2" />
+            <stop offset="58%" stopColor="#E7E9DA" />
+            <stop offset="100%" stopColor="#BFC4B4" />
+          </radialGradient>
+          <radialGradient id="m-flyGlow">
+            <stop offset="0%" stopColor="#FFF0A0" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#FFF0A0" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="m-winHalo">
+            <stop offset="0%" stopColor="#FFD982" stopOpacity="0.72" />
+            <stop offset="50%" stopColor="#FFB85C" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#FFB85C" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="m-mist" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#fff" stopOpacity="0" />
+            <stop offset="55%" stopColor="#fff" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          {[0, 1, 2, 3].map((idx) => (
+            <linearGradient key={idx} id={`m-h${idx}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={hillTops[idx]} />
+              <stop offset="72%" stopColor={hillBots[idx]} />
+            </linearGradient>
+          ))}
+          <linearGradient id="m-lake" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={sky.vars['--s2']} />
+            <stop offset="68%" stopColor={sky.vars['--s1']} />
+            <stop offset="100%" stopColor={sky.vars['--s0']} />
+          </linearGradient>
+        </defs>
+
+        {sky.day < 0.6 &&
+          Array.from({ length: 32 }, (_, i) => (
+            <circle
+              key={i}
+              className="m-star"
+              cx={(i * 41 + 19) % 380}
+              cy={(i * 53 + 22) % 276}
+              r={(i % 3) * 0.45 + 0.65}
+              fill="#fff"
+              opacity={0.35 + (i % 5) * 0.12}
+              style={{ animationDelay: `${-((i % 7) * 0.5).toFixed(1)}s` }}
+            />
+          ))}
+
+        <circle cx={sunX} cy={sunY} r="105" fill="url(#m-sunGlow)" />
+        {sky.isMoon ? (
+          <g>
+            <circle cx={sunX} cy={sunY} r="28" fill="rgba(225,236,255,0.12)" />
+            <circle cx={sunX} cy={sunY} r="22" fill="url(#m-moonFill)" />
+            <circle cx={sunX - 7} cy={sunY + 5} r="3.2" fill="rgba(0,0,0,0.065)" />
+            <circle cx={sunX + 6} cy={sunY - 6} r="2.5" fill="rgba(0,0,0,0.055)" />
+            <circle cx={sunX + 5} cy={sunY + 8} r="1.9" fill="rgba(0,0,0,0.05)" />
+          </g>
+        ) : (
+          <g>
+            <circle cx={sunX} cy={sunY} r="32" fill="rgba(255,220,140,0.22)" />
+            <circle cx={sunX} cy={sunY} r="24" fill="url(#m-sunFill)" />
+          </g>
+        )}
+
+        <g className="m-cloud-drift" fill="#fff" opacity={sky.isMoon ? 0.16 : 0.84}>
+          <g transform="translate(20,246) scale(0.72)">
+            <circle cx="28" cy="24" r="14" /><circle cx="48" cy="18" r="18" /><circle cx="68" cy="24" r="13" /><rect x="16" y="24" width="62" height="14" rx="7" />
+          </g>
+          <g transform="translate(228,286) scale(0.58)">
+            <circle cx="28" cy="24" r="14" /><circle cx="48" cy="18" r="18" /><circle cx="68" cy="24" r="13" /><rect x="16" y="24" width="62" height="14" rx="7" />
+          </g>
+        </g>
+
+        <g transform="translate(54,296) scale(0.54)" opacity={sky.isMoon ? 0.45 : 0.94}>
+          <path d="M25 2C11 2 3 13 3 25c0 12 8 21 15 27h14c7-6 15-15 15-27C47 13 39 2 25 2z" fill="#FF8A6B" />
+          <path d="M25 2c-6 6-9 14-9 23 0 12 4 21 8 27h2c4-6 8-15 8-27 0-9-3-17-9-23z" fill="#FFE27A" />
+          <rect x="20" y="60" width="10" height="8" rx="2" fill="#8C6A47" />
+        </g>
+
+        <path d="M0 386 Q85 352 180 376 T390 366 V668 H0 Z" fill="url(#m-h0)" />
+        <rect x="0" y="388" width="390" height="72" fill="url(#m-mist)" opacity={mistOpacity.toFixed(2)} />
+        <path d="M0 444 Q115 408 230 434 T390 424 V668 H0 Z" fill="url(#m-h1)" />
+        <rect x="0" y="450" width="390" height="68" fill="url(#m-mist)" opacity={(mistOpacity * 0.85).toFixed(2)} />
+        <path d="M0 506 Q125 476 260 500 T390 488 V668 H0 Z" fill="url(#m-h2)" />
+        <path d="M0 582 Q140 558 285 576 T390 568 V668 H0 Z" fill="url(#m-h3)" />
+
+        {/* Calm Reflective Lake at Bottom */}
+        <rect x="0" y="658" width="390" height="186" fill="url(#m-lake)" opacity="0.92" />
+        {[672, 694, 720, 750].map((ly, li) => (
+          <line key={ly} x1="0" y1={ly} x2="390" y2={ly} stroke="rgba(255,255,255,0.1)" strokeWidth={li === 0 ? 1.5 : 1} />
+        ))}
+        <g transform={`translate(${sunX}, 662)`}>
+          <g className="m-refl">
+            {[
+              [2, 46, 0.55],
+              [11, 60, 0.7],
+              [22, 48, 0.6],
+              [34, 36, 0.45],
+              [47, 24, 0.35],
+              [62, 14, 0.22],
+            ].map(([ry, rw, ro], ri) => (
+              <rect key={ri} x={-rw / 2} y={ry} width={rw} height="2.4" rx="1.2" fill={reflColor} opacity={ro} />
+            ))}
+          </g>
+        </g>
+
+        <g transform="translate(88,354) scale(0.68)">
+          <path d="M13 58l4-30h10l4 30z" fill="#6F6053" /><path d="M12 29l10-8 10 8z" fill="#4D4037" />
+          <g className="m-wm-spin"><path d="M22 20L19 0h6zM22 20L44 17v6zM22 20l3 20h-6zM22 20L0 23v-6z" fill="#EFE3CC" /></g>
+          <circle cx="22" cy="20" r="3" fill="#4D4037" />
+        </g>
+
+        <g transform="translate(274,404) scale(0.74)">
+          <rect x="-18" y="-20" width="36" height="22" rx="3" fill={sky.hills[2]} stroke={sky.isMoon ? 'rgba(210,224,255,0.2)' : 'none'} strokeWidth="1" />
+          <path d="M-23 -18L0 -36L23 -18Z" fill={sky.hills[3]} stroke={sky.isMoon ? 'rgba(210,224,255,0.24)' : 'none'} strokeWidth="1" />
+          {sky.isMoon && <circle cx="-6" cy="-10" r="22" fill="url(#m-winHalo)" />}
+          <rect x="-10" y="-14" width="8" height="8" rx="1.5" fill={sky.isMoon ? '#FFD978' : 'rgba(255,255,255,0.48)'} />
+        </g>
+
+        {sky.day < 0.45 &&
+          Array.from({ length: 10 }, (_, i) => (
+            <circle
+              key={`fly-${i}`}
+              className="m-firefly"
+              cx={34 + ((i * 67 + 23) % 322)}
+              cy={440 + ((i * 49) % 190)}
+              r="10"
+              fill="url(#m-flyGlow)"
+              style={{ animationDelay: `${-((i % 5) * 1.1).toFixed(1)}s` }}
+            />
+          ))}
+      </svg>
+
+      {/* Header */}
+      <header className="m-topbar" style={{ position: 'relative', zIndex: 10 }}>
+        <span className="m-pill-scrim m-num">{datePill}</span>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="m-icon-btn m-icon-btn--scrim" onClick={openSearch} aria-label="Tìm nhanh">
+            <MIcon name="search" size={17} />
+          </button>
+          <button type="button" className="m-icon-btn m-icon-btn--scrim" style={{ position: 'relative', color: '#FFD27A' }} onClick={() => setAgentPanel(true)} aria-label="Trợ lý Nhịp">
+            <MIcon name="spark" size={17} />
+            {inboxCount > 0 && (
+              <em className="m-num" style={{ fontStyle: 'normal', position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, padding: '0 4px', borderRadius: 999, background: '#C83E25', color: '#fff', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {inboxCount}
+              </em>
+            )}
+          </button>
+        </div>
+      </header>
+
+      {/* Greeting */}
+      <div className="m-sky-shadow m-today-greeting">
+        <h1 style={{ margin: 0, fontSize: 36, fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.025em' }}>
+          {greetFor(now)},<br />
+          <em className="m-serif" style={{ fontWeight: 500, color: '#FFF3C4' }}>bạn.</em>
+        </h1>
+        {todayTasks.length > 0 && <p>Còn {todayTasks.length - doneCnt} việc hôm nay</p>}
+        <ReplanButton date={today} />
+      </div>
+
+      {/* Interactive Garden: Bushes + Flowers + Flower Tip */}
+      <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 8px 6px' }}>
+        {habShow.length > 0 && (
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${habShow.length}, 1fr)`, gap: 2, padding: '0 4px', marginBottom: 6 }}>
+            {habShow.map((h) => {
+              const on = Boolean(h.log[today]);
+              const col = labelsById.get(h.labelId)?.color ?? '#7CE3B0';
+              return (
+                <button key={h.id} type="button" onClick={() => toggleHabitDay(h.id, today, today)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
+                  <svg viewBox="-26 -24 52 38" style={{ width: 62, height: 44, overflow: 'visible' }} aria-hidden="true">
+                    <ellipse cx="0" cy="10" rx="20" ry="4" fill="rgba(0,0,0,0.2)" />
+                    <circle cx="-11" cy="1" r="9.5" fill="#357C44" /><circle cx="11" cy="1" r="9.5" fill="#357C44" />
+                    <circle cx="0" cy="-7" r="12" fill="#459753" /><circle cx="-6" cy="4" r="8" fill="#53AD5F" /><circle cx="7" cy="4" r="8" fill="#53AD5F" />
+                    {on
+                      ? [[-10,-6],[2,-12],[11,-4],[-2,1],[8,3]].map(([bx,by], bi) => (
+                          <g key={bi}><circle cx={bx} cy={by} r="2.8" fill={col} /><circle cx={bx} cy={by} r="1.2" fill="#FFE27A" /></g>
+                        ))
+                      : <path d="M0 -24 C3.5 -19 5 -16 5 -13.5 A5 5 0 0 1 -5 -13.5 C-5 -16 -3.5 -19 0 -24 Z" fill="#8BD2FF" stroke="#fff" strokeWidth="1.2" />}
+                  </svg>
+                  <span className="m-today-habit-name">{h.name.replace(/ \d+ (phút|trang)$/i, '')}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {picked && (
+          <div className="m-flower-tip">
+            {picked.start !== undefined && <span className="m-num" style={{ fontWeight: 700, color: '#FFD27A', flexShrink: 0 }}>{fmtClock(picked.start)}</span>}
+            <span className="m-trunc" style={{ fontWeight: 600, flex: 1 }}>{picked.title}</span>
+            <button type="button" className="m-btn m-btn--mint" style={{ height: 40, padding: '0 14px' }} onClick={() => toggleDone(picked.id)}>
+              {picked.status === 'done' ? 'Mở lại' : 'Xong'}
+            </button>
+            <span className="m-flower-caret" style={{ left: `calc(${arrowLeftPct}% - 6px)` }} aria-hidden="true" />
+          </div>
+        )}
+
+        <svg viewBox="0 0 390 76" style={{ width: '100%', height: 76, overflow: 'visible' }}>
+          {gardenTasks.map((t, i) => {
+            const col = labelsById.get(t.labelId)?.color ?? '#FF9AC6';
+            const x = 36 + i * 63;
+            const y = 40 + Math.sin(i * 1.9) * 5;
+            const sel = t.id === pickedId;
+            const done = t.status === 'done';
+            return (
+              <g
+                key={t.id}
+                transform={`translate(${x},${y})`}
+                style={{ cursor: 'pointer' }}
+                role="button"
+                tabIndex={0}
+                aria-label={t.title}
+                onClick={() => setPickedId((cur) => (cur === t.id ? null : t.id))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setPickedId((cur) => (cur === t.id ? null : t.id));
+                  }
+                }}
+              >
+                <ellipse cx="0" cy="24" rx="10" ry="2.8" fill="rgba(0,0,0,0.2)" />
+                <g className="m-fl-sway" style={{ animationDelay: `${-(i * 0.7).toFixed(1)}s` }}>
+                  <path d="M0 24 C-1.5 14 1.5 7 0 0" stroke="#47A258" strokeWidth="3" fill="none" strokeLinecap="round" />
+                  <path d="M-1 14 C-9 13 -11 9 -9 6 C-5 8 -3 11 -1 14 Z" fill="#62BF6D" />
+                  <path d="M1 11 C8 10 10 7 8 4 C5 6 3 9 1 11 Z" fill="#4DA75A" />
+                  {done ? (
+                    <g transform="translate(0,-4)" className={bloomedId === t.id ? 'm-bloom' : undefined}>
+                      <circle r="16" fill={col} opacity="0.18" />
+                      {[0, 60, 120, 180, 240, 300].map((a) => (
+                        <ellipse key={a} cx="0" cy="-9" rx="5" ry="9" fill={col} opacity="0.94" transform={`rotate(${a})`} />
+                      ))}
+                      <circle r="5.4" fill="#FFE27A" />
+                      <circle r="2.8" fill="#F6B13A" />
+                    </g>
+                  ) : (
+                    <g>
+                      <path d="M0 -13 C5 -9 6 -3 3 0 C1 1.5 -1 1.5 -3 0 C-6 -3 -5 -9 0 -13 Z" fill={col} />
+                      <path d="M-3 0 Q0 2.5 3 0 L0 -2.5 Z" fill="#3F8F4E" />
+                    </g>
+                  )}
+                </g>
+                {sel && <circle cx="0" cy="-2" r="21" fill="none" stroke="#fff" strokeWidth="1.8" strokeDasharray="3 3" />}
+                {focusCandidate && t.id === focusCandidate.id && t.start !== undefined && (
+                  <text x="0" y="37" textAnchor="middle" fontSize="10" fontWeight="700" fill="#FFE8A6">{fmtClock(t.start)}</text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Single 2-Row Focus Dock */}
+      <div style={{ position: 'relative', zIndex: 20, padding: '0 12px calc(max(10px, env(safe-area-inset-bottom)) + 74px)' }}>
+        <div className="m-focus-dock">
+          {focusCandidate ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ position: 'relative', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <svg viewBox="0 0 44 44" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }} aria-hidden="true">
+                  <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="4" />
+                  <circle cx="22" cy="22" r="18" fill="none" stroke="#FFD27A" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(113 * focusProgress).toFixed(0)} 114`} />
+                </svg>
+                <span className="m-num" style={{ position: 'absolute', fontSize: 11, fontWeight: 800 }}>{focusCandidate.duration}p</span>
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="m-num" style={{ fontSize: 11.5, fontWeight: 700, color: '#FFD27A' }}>
+                  {focusStatus}{focusCandidate.start !== undefined ? ` · ${fmtClock(focusCandidate.start)} – ${fmtClock(focusCandidate.start + focusCandidate.duration)}` : ''}
+                </div>
+                <div className="m-today-task-name">{focusCandidate.title}</div>
+              </div>
+              <button
+                type="button"
+                className="m-icon-btn"
+                style={{ background: focusCandidate.status === 'done' ? '#7CE3B0' : 'rgba(255,255,255,0.15)', color: focusCandidate.status === 'done' ? '#0E2417' : '#fff', border: '1px solid rgba(255,255,255,0.25)' }}
+                onClick={() => toggleDone(focusCandidate.id)}
+                aria-label={focusCandidate.status === 'done' ? 'Mở lại việc này' : 'Đánh dấu xong việc này'}
+              >
+                <MIcon name="check" size={17} />
+              </button>
+            </div>
+          ) : (
+            <div className="m-today-empty">
+              <p>Hôm nay chưa có việc nào trên lịch.</p>
+              <button type="button" className="m-btn m-btn--primary" onClick={() => setQuickOpen(true)}>
+                <MIcon name="plus" size={16} /> {data.tasks.length === 0 ? 'Gieo việc đầu tiên' : 'Gieo việc hôm nay'}
+              </button>
+            </div>
+          )}
+
+          {focusCandidate && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.15)' }}>
+            <button
+              type="button"
+              onClick={() => setListOpen(true)}
+              aria-label="Xem việc hôm nay"
+              style={{ flex: 1, height: 44, padding: '0 14px', borderRadius: 999, background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, fontWeight: 600 }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 8, height: 8, borderRadius: 999, background: '#7CE3B0' }} />
+                <span><b>{doneCnt}/{todayTasks.length}</b> hoa · <b>{habDone}/{data.habits.length}</b> thói quen</span>
+              </span>
+              <MIcon name="chevD" size={14} style={{ color: 'rgba(255,255,255,0.6)' }} />
+            </button>
+
+            <button
+              type="button"
+              className="m-btn m-btn--primary"
+              onClick={() => {
+                navigate(`/tap-trung?task=${encodeURIComponent(focusCandidate.title)}&p=${encodeURIComponent(focusCandidate.labelId)}`);
+              }}
+            >
+              <MIcon name="play" size={12} /> Tập trung
+            </button>
+          </div>
+          )}
+        </div>
+      </div>
+
+      {/* Today Schedule Sheet */}
+      <BottomSheet open={listOpen} onClose={() => setListOpen(false)} label="Lịch trình hôm nay">
+        <div className="m-sheet-body" style={{ maxHeight: '65dvh' }}>
+          <div className="m-sheet-head">
+            <h3>Lịch trình hôm nay ({todayTasks.length})</h3>
+            <button type="button" className="m-icon-btn" onClick={() => setListOpen(false)} aria-label="Đóng">
+              <MIcon name="x" size={17} />
+            </button>
+          </div>
+          {todayTasks.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.65)' }}>Chưa có việc nào hôm nay. Mở Hộp việc hoặc Lịch để xếp nhé.</p>
+          ) : (
+            <div className="m-glass-list">
+              {todayTasks.map((t) => {
+                const done = t.status === 'done';
+                return (
+                  <button key={t.id} type="button" className="m-list-row" style={{ minHeight: 54 }} onClick={() => toggleDone(t.id)}>
+                    <span className={`m-chk${done ? ' on' : ''}`} style={{ borderRadius: 999 }}>
+                      <MIcon name="check" size={14} />
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="m-trunc" style={{ fontSize: 14, fontWeight: 600, textDecoration: done ? 'line-through' : 'none', color: done ? 'rgba(255,255,255,0.5)' : '#fff' }}>{t.title}</div>
+                      <div className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+                        {t.start !== undefined ? fmtClock(t.start) : 'Hôm nay'} · {t.duration}p
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </BottomSheet>
+      {quickOpen && <MobileQuickTaskSheet today={today} destination="today" onClose={() => setQuickOpen(false)} />}
+    </div>
+  );
+}

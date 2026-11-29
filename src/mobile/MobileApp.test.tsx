@@ -1,0 +1,184 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { App } from '../App';
+import { MOBILE_Q } from '../lib/useMedia';
+import { resetDraftsFromStorage } from '../store/journal';
+import { emptyData } from '../store/seed';
+import { useStore } from '../store/store';
+
+const origMatchMedia = window.matchMedia;
+
+function mockMobileViewport(matches: boolean) {
+  window.matchMedia = vi.fn((q: string) => ({
+    matches: q === MOBILE_Q ? matches : false,
+    media: q,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('nhip-welcomed', '1');
+  resetDraftsFromStorage();
+  useStore.getState().resetDemo();
+  mockMobileViewport(true);
+});
+
+afterEach(() => {
+  window.matchMedia = origMatchMedia;
+});
+
+function renderMobile(route = '/hom-nay') {
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+describe('Mobile-Native UI (src/mobile/)', () => {
+  it('gieo việc đầu tiên ngay trong Hôm nay và giữ Tab trong bảng thêm việc', () => {
+    useStore.setState({ data: emptyData() });
+    renderMobile();
+    const trigger = screen.getByRole('button', { name: 'Gieo việc đầu tiên' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' });
+    const input = within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' });
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: 'Ôn đề 30p' } });
+    const submit = within(dialog).getByRole('button', { name: 'Gieo việc' });
+    submit.focus();
+    fireEvent.keyDown(submit, { key: 'Tab' });
+    expect(within(dialog).getByRole('button', { name: 'Đóng' })).toHaveFocus();
+    fireEvent.click(submit);
+
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Ôn đề', status: 'scheduled' });
+    expect(screen.getByRole('button', { name: 'Ôn đề' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu xong việc này' }));
+    expect(useStore.getState().data.tasks[0].status).toBe('done');
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    expect(useStore.getState().data.tasks[0].status).toBe('scheduled');
+  });
+
+  it('render 5 tab đáy, mở Hub Thêm cân 6 thẻ và đóng bằng Escape hoặc nền mờ', () => {
+    const { container } = renderMobile('/hom-nay');
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    expect(nav).toBeInTheDocument();
+
+    const inboxCount = useStore.getState().data.tasks.filter((t) => t.status === 'inbox').length;
+    expect(within(nav).getByText(String(inboxCount))).toBeInTheDocument();
+
+    const moreBtn = screen.getByRole('button', { name: 'Thêm' });
+    fireEvent.click(moreBtn);
+    const dlg = screen.getByRole('dialog', { name: 'Thêm' });
+    expect(dlg).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: /Tập trung/i })).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: /Cài đặt/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Thêm' })).not.toBeInTheDocument();
+
+    fireEvent.click(moreBtn);
+    fireEvent.click(container.querySelector('.m-sheet-backdrop')!);
+    expect(screen.queryByRole('dialog', { name: 'Thêm' })).not.toBeInTheDocument();
+
+    fireEvent.click(moreBtn);
+    const dlg2 = screen.getByRole('dialog', { name: 'Thêm' });
+    fireEvent.click(within(dlg2).getByRole('button', { name: /Tìm nhanh/i }));
+    const searchDlg = screen.getByRole('dialog', { name: 'Tìm nhanh' });
+    const searchInput = within(searchDlg).getByLabelText('Tìm nhanh');
+    fireEvent.change(searchInput, { target: { value: 'Thói' } });
+    expect(within(searchDlg).getByRole('button', { name: 'Thói quen' })).toBeInTheDocument();
+  });
+
+  it('cho phép chỉnh mục tiêu tập trung trong Cài đặt mobile', () => {
+    renderMobile('/hom-nay');
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+    fireEvent.click(screen.getByRole('button', { name: /Cài đặt/i }));
+    expect(screen.getByRole('dialog', { name: 'Cài đặt' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '3 giờ' }));
+    expect(useStore.getState().data.settings.focusGoalMinutes).toBe(180);
+  });
+
+  it('render Hôm nay với Focus Card và cho phép đánh dấu xong việc qua hoa', () => {
+    renderMobile('/hom-nay');
+    const firstScheduled = useStore.getState().data.tasks.find((t) => t.status === 'scheduled');
+    expect(firstScheduled).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: firstScheduled!.title }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
+    const updated = useStore.getState().data.tasks.find((t) => t.id === firstScheduled!.id);
+    expect(updated?.status).toBe('done');
+  });
+
+  it('render Hộp việc, chuyển Từng việc và thêm việc qua QuickAdd NLP', () => {
+    renderMobile('/hop-viec');
+    const before = useStore.getState().data.tasks.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    const input = screen.getByLabelText('Nội dung việc mới');
+    fireEvent.change(input, { target: { value: 'Ôn đề thứ 6 9h 45p #học-tập gấp' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm vào Hộp việc' }));
+    expect(useStore.getState().data.tasks.length).toBe(before + 1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
+    expect(screen.getAllByRole('button', { name: 'Hôm nay' }).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('chuyển qua lại giữa Ngày, 3N và Tháng trên Lịch mobile', () => {
+    renderMobile('/lich');
+    expect(screen.getByRole('button', { name: /Chưa xếp/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '3N' }));
+    expect(screen.getByRole('button', { name: /Chưa xếp/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
+    expect(screen.getByRole('button', { name: /Mở ngày/i })).toBeInTheDocument();
+  });
+
+  it('tạo một việc hằng tuần từ biểu mẫu Lịch', () => {
+    useStore.setState({ data: emptyData() });
+    renderMobile('/lich');
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm lịch' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Họp nhóm' } });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Lặp lại' }), { target: { value: 'weekly' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu lên Lịch' }));
+    expect(useStore.getState().data.taskSeries).toMatchObject([{ title: 'Họp nhóm', cadence: 'weekly' }]);
+    expect(useStore.getState().data.tasks).toHaveLength(2);
+  });
+
+  it('render Tập trung, Thói quen (mở sheet 12 tuần), Mục tiêu, Thống kê và Nhật ký', () => {
+    const rFocus = renderMobile('/tap-trung');
+    expect(screen.getByRole('button', { name: 'Bắt đầu phiên' })).toBeInTheDocument();
+    rFocus.unmount();
+
+    const rHab = renderMobile('/thoi-quen');
+    const h0 = useStore.getState().data.habits[0];
+    fireEvent.click(screen.getByText(h0.name));
+    expect(screen.getByText(/12 tuần gần nhất/i)).toBeInTheDocument();
+    rHab.unmount();
+
+    const rGoals = renderMobile('/muc-tieu');
+    expect(screen.getByRole('heading', { name: /Đạt TOEIC 750/i })).toBeInTheDocument();
+    rGoals.unmount();
+
+    const rStats = renderMobile('/thong-ke');
+    fireEvent.click(screen.getByRole('button', { name: '30N' }));
+    expect(screen.getByText(/TẬP TRUNG TRUNG BÌNH · 30 NGÀY/i)).toBeInTheDocument();
+    rStats.unmount();
+
+    renderMobile('/nhat-ky');
+    const memBefore = useStore.getState().data.journal.length;
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Khép lại hôm nay/i }));
+    expect(useStore.getState().data.journal.length).toBe(memBefore);
+    expect(screen.getByText('Chọn cảm xúc hôm nay trước khi lưu nhé.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ổn' }));
+    fireEvent.click(screen.getByRole('button', { name: /Khép lại hôm nay/i }));
+    expect(useStore.getState().data.journal.length).toBe(memBefore + 1);
+  });
+});

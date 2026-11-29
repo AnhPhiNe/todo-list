@@ -28,6 +28,7 @@ import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { captureTask, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../store/focus';
+import { workspaceKey } from '../store/workspace';
 import { useStore } from '../store/store';
 import { Dial } from './focus/Dial';
 import { CustomRow } from './focus/CustomRow';
@@ -152,7 +153,7 @@ export function FocusPage() {
       setNow(Date.now());
     };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === RUN_KEY || e.key === null) sync();
+      if (e.key === workspaceKey(RUN_KEY) || e.key === null) sync();
     };
     window.addEventListener('storage', onStorage);
     window.addEventListener(RUN_EVENT, sync);

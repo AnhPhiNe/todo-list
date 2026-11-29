@@ -3,10 +3,14 @@ import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
 import { askAgent, CONSENT_KEY, decideProposal, hasConsent } from './agentActions';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   useStore.getState().resetDemo();
   useAssistant.setState({ msgs: [], busy: false, panelOpen: false, fallback: null });
 });
@@ -86,6 +90,26 @@ describe('askAgent', () => {
     const answer = useAssistant.getState().msgs[useAssistant.getState().msgs.length - 1];
     expect(answer.text).toBe('Đã dừng.');
     expect(answer.error).toBeUndefined();
+  });
+
+  it('gửi lại cùng câu sau lỗi kết nối với cùng mã lượt', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const browserCrypto = globalThis.crypto;
+    vi.stubGlobal('crypto', {
+      randomUUID: () => browserCrypto.randomUUID(),
+      subtle: { digest: async () => new Uint8Array([1, 2, 3]).buffer },
+    });
+    const fetchChat = vi.spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('Network error'))
+      .mockResolvedValueOnce(Response.json({ error: 'Đã xử lý lượt cũ', code: 'turn_already_seen' }, { status: 409 }));
+    askAgent('Xếp giúp mình ngày mai');
+    await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false));
+    askAgent('Xếp giúp mình ngày mai');
+    await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false));
+    const ids = fetchChat.mock.calls.map(([, options]) => JSON.parse(String(options?.body)).request_id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(ids[0]).toBe(ids[1]);
   });
 });
 

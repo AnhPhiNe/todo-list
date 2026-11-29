@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from '../../components/Icon';
 import { MAX_NAME, restPerWeek } from '../../lib/habits';
 import { isRealEnter } from '../../lib/keys';
 import type { HabitForm as Form, HabitResult } from '../../store/habits';
@@ -67,7 +68,12 @@ export function HabitFormPop({ habit, labels, defaultLabelId, x, y, onSubmit, on
   return createPortal(
     <div className="pg-habits" style={{ display: 'contents' }}>
       <div ref={popRef} className="pop show" style={{ left: x, top: y }} role="dialog" aria-label={habit ? 'Sửa thói quen' : 'Thói quen mới'} onKeyDown={onKey}>
-        <h4>{habit ? 'Sửa thói quen' : 'Thói quen mới'}</h4>
+        <div className="pop-hd">
+          <h4>{habit ? 'Sửa thói quen' : 'Thói quen mới'}</h4>
+          <button type="button" className="nx" aria-label="Đóng" onClick={onClose}>
+            <Icon name="x" size={15} />
+          </button>
+        </div>
         <label htmlFor="hf-name">Tên</label>
         <input
           ref={nameRef}

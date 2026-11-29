@@ -1,0 +1,231 @@
+import { useEffect, useState, type CSSProperties } from 'react';
+import { useLocation } from 'react-router-dom';
+import { MOODS } from '../lib/journal';
+import { dismissPlanInterest } from '../lib/betaInterest';
+import { submitFeedback, type FeedbackKind } from '../lib/supabase';
+import { MOBILE_Q, useMedia } from '../lib/useMedia';
+import { MoodFace } from '../pages/journal/parts';
+import { useAuth } from '../store/auth';
+import { useStore } from '../store/store';
+import { Icon } from './Icon';
+import { useDialogFocus } from './useDialogFocus';
+
+const KINDS: Array<{ id: FeedbackKind; label: string; tone: string; ph: string }> = [
+  { id: 'bug', label: 'Báo lỗi', tone: 'rose', ph: 'Bạn đang bấm ở đâu và điều gì xảy ra khác mong đợi?' },
+  { id: 'idea', label: 'Đề xuất', tone: 'ai', ph: 'Tính năng nào sẽ khiến bạn muốn mở Nhịp mỗi ngày?' },
+  { id: 'feeling', label: 'Cảm nhận', tone: 'gold', ph: 'Bạn thấy giao diện, tốc độ hay Trợ lý Nhịp thế nào?' },
+];
+const INTEREST_ANSWERS = ['Có thể trả phí', 'Cần dùng thêm', 'Chưa muốn trả phí'] as const;
+type InterestAnswer = (typeof INTEREST_ANSWERS)[number];
+
+/** Hộp thoại Góp ý cho Nhịp — dùng chung cho cả Desktop (nút đáy Sidebar) và Mobile (Hub Thêm / Cài đặt). */
+export function FeedbackModal() {
+  const open = useAuth((s) => s.feedbackModalOpen);
+  const configured = useAuth((s) => s.configured);
+  const interestMode = useAuth((s) => s.feedbackPurpose === 'plan-interest');
+  const close = useAuth((s) => s.closeFeedbackModal);
+  const openAuth = useAuth((s) => s.openAuthModal);
+  const user = useAuth((s) => s.user);
+  const say = useStore((s) => s.say);
+  const { pathname } = useLocation();
+  const isMobile = useMedia(MOBILE_Q);
+
+  const [kind, setKind] = useState<FeedbackKind>('idea');
+  const [mood, setMood] = useState<number | null>(null);
+  const [message, setMessage] = useState('');
+  const [contact, setContact] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [interest, setInterest] = useState<InterestAnswer | null>(null);
+  const [interestDetail, setInterestDetail] = useState('');
+  const dialog = useDialogFocus(open, close);
+
+  useEffect(() => {
+    if (!open) {
+      setErr(null);
+      setDone(false);
+      setBusy(false);
+      setInterest(null);
+      setInterestDetail('');
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const activeKind = KINDS.find((k) => k.id === kind) ?? KINDS[1];
+  const canSend = (!configured || Boolean(user)) && (interestMode ? interest !== null && Boolean(user) : message.trim().length >= 3);
+  const title = interestMode ? 'Góp ý cách xếp lại lịch' : 'Góp ý cho Nhịp';
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!canSend) {
+      setErr('Bạn viết thêm vài chữ giúp Nhịp hiểu rõ hơn nhé.');
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    const res = await submitFeedback({
+      kind: interestMode ? 'idea' : kind,
+      mood: interestMode ? null : mood,
+      message: interestMode ? `Ý định trả phí cho xếp lại lịch: ${interest}${interestDetail.trim() ? `\n${interestDetail.trim()}` : ''}` : message,
+      contact: interestMode ? '' : contact,
+      page: pathname,
+      viewport: isMobile ? 'mobile' : 'desktop',
+      userId: user?.id ?? null,
+    });
+    if (user?.id !== useAuth.getState().user?.id) return;
+    setBusy(false);
+    if (!res.ok) {
+      setErr(res.error ?? 'Chưa gửi được lúc này, bạn thử lại nhé.');
+      return;
+    }
+    setDone(true);
+    setMessage('');
+    setMood(null);
+    if (interestMode && user) dismissPlanInterest(user.id);
+    say('Cảm ơn bạn đã góp ý cho Nhịp!');
+    setTimeout(() => {
+      useAuth.getState().closeFeedbackModal();
+    }, 1400);
+  };
+
+  return (
+    <div
+      className="nscrim show"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div ref={dialog} className="nmod nmod-fb" role="dialog" tabIndex={-1} aria-modal="true" aria-label={title}>
+        <div className="nmod-h">
+          <span className="nmod-av">
+            <Icon name="chat" size={17} />
+          </span>
+          <div>
+            <h3>{title}</h3>
+            <span className="nsub">{interestMode ? 'Một câu hỏi về phiên bản sau beta' : 'Mình đọc từng góp ý để hoàn thiện Nhịp tốt hơn mỗi tuần'}</span>
+          </div>
+          <button type="button" className="nx" onClick={close} aria-label="Đóng">
+            <Icon name="x" />
+          </button>
+        </div>
+
+        {done ? (
+          <div className="fb-done">
+            <span className="fb-done-ic">
+              <Icon name="spark" size={24} />
+            </span>
+            <b>Cảm ơn bạn nhiều!</b>
+            <p>Nhịp đã ghi nhận góp ý này rồi.</p>
+          </div>
+        ) : (
+          <form onSubmit={(e) => void handleSubmit(e)}>
+            <div className="nmod-b" style={{ gap: 12, padding: '14px 20px 16px' }}>
+              {interestMode ? (
+                <>
+                  <div>Bạn có sẵn lòng trả phí để tiếp tục nhờ Nhịp xếp lại lịch sau beta không?</div>
+                  <div className="fb-kinds" role="group" aria-label="Ý định trả phí">
+                    {INTEREST_ANSWERS.map((answer) => (
+                      <button key={answer} type="button" className={`fb-kind ai${interest === answer ? ' on' : ''}`} aria-pressed={interest === answer} onClick={() => setInterest(answer)}>
+                        {answer}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="fb-field">
+                    <textarea
+                      rows={3}
+                      value={interestDetail}
+                      maxLength={1800}
+                      aria-label="Lợi ích đáng trả phí (tùy chọn)"
+                      placeholder="Điều gì khiến phần xếp lại lịch có giá trị với bạn?"
+                      onChange={(e) => setInterestDetail(e.target.value)}
+                    />
+                  </div>
+                  <div className="fb-meta">Gửi câu trả lời không tạo đăng ký hoặc khoản phí.</div>
+                </>
+              ) : (
+                <>
+                  <div className="fb-kinds" role="group" aria-label="Loại góp ý">
+                    {KINDS.map((k) => (
+                      <button
+                        key={k.id}
+                        type="button"
+                        className={`fb-kind ${k.tone}${kind === k.id ? ' on' : ''}`}
+                        aria-pressed={kind === k.id}
+                        onClick={() => setKind(k.id)}
+                      >
+                        {k.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="fb-mood-wrap">
+                    <span className="fb-lbl">Trải nghiệm hôm nay của bạn (tùy chọn)</span>
+                    <div className="fb-moods" role="group" aria-label="Cảm nhận trải nghiệm">
+                      {MOODS.map((m, i) => (
+                        <button
+                          key={m.name}
+                          type="button"
+                          className={`fb-m${mood === i ? ' on' : ''}${mood !== null && mood !== i ? ' dim' : ''}`}
+                          style={{ '--mc': m.color, '--mc2': m.color2 } as CSSProperties}
+                          aria-pressed={mood === i}
+                          title={m.name}
+                          onClick={() => setMood((cur) => (cur === i ? null : i))}
+                        >
+                          <span className="fb-morb">
+                            <MoodFace mood={i} />
+                          </span>
+                          <span>{m.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="fb-field">
+                    <textarea
+                      rows={3}
+                      value={message}
+                      maxLength={2000}
+                      aria-label="Nội dung góp ý"
+                      placeholder={activeKind.ph}
+                      onChange={(e) => {
+                        setMessage(e.target.value);
+                        if (err) setErr(null);
+                      }}
+                    />
+                  </div>
+                  <div className="fb-field">
+                    <input
+                      type="text"
+                      value={contact}
+                      maxLength={160}
+                      aria-label="Liên hệ (không bắt buộc)"
+                      placeholder="Email hoặc @Threads để mình phản hồi (tùy chọn)"
+                      onChange={(e) => setContact(e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+
+              {err && <div className="auth-err">{err}</div>}
+              {configured && !user && (
+                <button type="button" className="b sm" onClick={() => { close(); openAuth(); }}>Đăng nhập Google để góp ý</button>
+              )}
+            </div>
+
+            <div className="nmod-f fb-foot">
+              <span className="fb-meta">
+                Kèm trang {pathname} và loại thiết bị ({isMobile ? 'mobile' : 'desktop'}). {user ? 'Gắn với tài khoản đang đăng nhập.' : ''}
+              </span>
+              <button type="submit" className="b w sm" disabled={busy || !canSend}>
+                {busy ? 'Đang gửi…' : 'Gửi góp ý'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

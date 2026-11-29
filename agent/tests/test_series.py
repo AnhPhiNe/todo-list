@@ -1,0 +1,62 @@
+from app.graph import guard_ops
+from app.schemas import Snapshot, TaskSeries
+from app.tools import Ctx, run_tool
+
+
+def recurring_snapshot():
+    return Snapshot(today="2026-11-22", now_minutes=600, version="series", supports_series=True)
+
+
+def create_args():
+    return dict(title="Ôn TOEIC", first_date="2026-11-23", until="2026-12-31", weekdays=[1, 3], start=1140, duration=60)
+
+
+def test_agent_creates_one_reviewable_series_and_blocks_future_clashes():
+    ctx = Ctx(recurring_snapshot())
+    result = run_tool(ctx, "propose_add_series", create_args())
+    assert result["ok"]
+    assert len(ctx.ops) == 1
+    assert "2026-11-24" in result["preview"] and "2026-12-31" in result["preview"]
+    guarded, notes = guard_ops(ctx.snap, ctx.ops)
+    assert guarded == ctx.ops and not notes
+
+    occupied = TaskSeries(
+        id="existing", title="Lớp học", label_id="canhan", duration=60, start=1155, cadence="weekly", first_date="2026-12-15"
+    )
+    ctx.snap.task_series = [occupied]
+    kept, notes = guard_ops(ctx.snap, ctx.ops)
+    assert not kept and any("Lớp học" in note for note in notes)
+
+
+def test_series_move_discovers_virtual_sessions_and_scopes_to_one_weekday():
+    ctx = Ctx(recurring_snapshot())
+    ctx.snap.task_series = [
+        TaskSeries(
+            id="l",
+            title="Ôn TOEIC",
+            label_id="canhan",
+            duration=60,
+            start=1140,
+            first_date="2026-11-23",
+            cadence="weekly",
+            weekdays=[1, 3],
+            until="2026-12-31",
+        )
+    ]
+    session = run_tool(ctx, "get_tasks", {"query": "toeic", "date": "2026-12-10"})["tasks"][0]
+    assert session["occurrence_date"] == "2026-12-10"
+    move = {"task_id": session["id"], "date": "2026-12-11", "start": 1140}
+    assert run_tool(ctx, "propose_move_series", move)["ok"]
+    assert ctx.ops[0].args["weekdays"] == [4]
+    assert guard_ops(ctx.snap, ctx.ops)[0] == ctx.ops
+    single = Ctx(ctx.snap)
+    assert run_tool(single, "propose_move", move)["ok"]
+    assert single.ops[0].type == "move" and single.ops[0].args["source_date"] == "2026-12-10"
+
+
+def test_series_proposals_require_capable_client_and_nonempty_period():
+    ctx = Ctx(recurring_snapshot())
+    assert "error" in run_tool(ctx, "propose_add_series", create_args() | {"until": "2026-11-23"})
+    ctx.snap.supports_series = False
+    assert "error" in run_tool(ctx, "propose_add_series", create_args())
+    assert not ctx.ops
