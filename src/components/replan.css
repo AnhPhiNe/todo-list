@@ -13,7 +13,6 @@
 .day-replan-dialog button:disabled{opacity:.55;cursor:default}
 @media(max-width:600px){.day-replan-backdrop{align-items:end;padding:0}.day-replan-dialog{width:100%;border-radius:22px 22px 0 0;padding-bottom:max(20px,env(safe-area-inset-bottom))}}
 .pg-today .hero-stack .day-replan-trigger{pointer-events:auto}
-.m-today-greeting .day-replan-trigger{margin-top:8px}
 .calendar-connection{margin:8px 0;padding:8px 12px;border-left:2px solid #7eb89e;font-size:.9rem;color:inherit;overflow-wrap:anywhere}
 .calendar-connection summary,.calendar-connection button{cursor:pointer}
 .calendar-connection p{margin:6px 0}
