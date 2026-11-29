@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { Icon } from '../components/Icon';
+import { DeltaArrow } from '../components/DeltaArrow';
+import { HabitWeeksChart, PlanActualChart } from '../components/StatsCharts';
 import {
   buildSeries,
   byLabel,
@@ -16,7 +18,8 @@ import {
   type Range,
   type SeriesPoint,
 } from '../lib/stats';
-import { fmtDuration } from '../lib/time';
+import { compareRanges, fmtCompact, habitRateByWeek, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
+import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useFirstViewToday } from '../lib/feedback';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
@@ -29,15 +32,6 @@ const RANGES: Array<[Range, string]> = [
   [30, '30 ngày'],
   [90, '3 tháng'],
 ];
-
-/** Rút gọn thời lượng trên đầu cột để biểu đồ thoáng mắt (vd: 1g40, 2g05, 45p). */
-function fmtCompact(min: number): string {
-  const m = Math.max(0, Math.round(min));
-  if (m < 60) return `${m}p`;
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  return r ? `${h}g${String(r).padStart(2, '0')}` : `${h}g`;
-}
 
 /** Đo kích thước một phần tử và cập nhật khi nó đổi. */
 function useSize<T extends HTMLElement>() {
@@ -69,9 +63,33 @@ function roundedBar(x: number, y: number, w: number, h: number): string {
   return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`;
 }
 
+/** Một mục của dải "So với kỳ trước": mũi tên lên/xuống vẽ bằng SVG, chênh lệch và tên chỉ số. */
+function CmpItem({ value, fmt, unit }: { value: number | null; fmt: (n: number) => string; unit: string }) {
+  if (value === null) return null;
+  if (value === 0) {
+    return (
+      <span className="cmp">
+        <b>Bằng kỳ trước</b> {unit}
+      </span>
+    );
+  }
+  const up = value > 0;
+  return (
+    <span className={'cmp ' + (up ? 'up' : 'dn')}>
+      <DeltaArrow up={up} />
+      <b>
+        <span className="sr">{up ? 'Tăng ' : 'Giảm '}</span>
+        {up ? '+' : '−'}
+        {fmt(Math.abs(value))}
+      </b>{' '}
+      {unit}
+    </span>
+  );
+}
+
 export function StatsPage() {
   const data = useStore((s) => s.data);
-  const { today } = useClock();
+  const { today, now } = useClock();
   // cột mọc lên 400ms, chỉ lần xem đầu tiên trong ngày
   const firstView = useFirstViewToday('stats', today);
   const [rise, setRise] = useState(firstView);
@@ -105,6 +123,14 @@ export function StatsPage() {
   const hRate = useMemo(() => habitRate(data.habits, today, range), [data.habits, today, range]);
   const shares = useMemo(() => byLabel(data.focus, today, range), [data.focus, today, range]);
   const gold = useMemo(() => goldenHours(data.focus, today, range), [data.focus, today, range]);
+  const cmp = useMemo(() => compareRanges(data, today, range), [data, today, range]);
+  const plan = useMemo(() => planVsActual(data.tasks, data.focus, today), [data.tasks, data.focus, today]);
+  const habitWeeks = useMemo(() => habitRateByWeek(data.habits, today), [data.habits, today]);
+  const moved = useMemo(() => mostMoved(data.tasks, today, range), [data.tasks, today, range]);
+  const missed = useMemo(() => missedTasks(data.tasks, today, now, range), [data.tasks, today, now, range]);
+  const planTotal = plan.reduce((a, d) => a + d.planned, 0);
+  const actualTotal = plan.reduce((a, d) => a + d.actual, 0);
+  const rangeName = range === 90 ? '3 tháng' : `${range} ngày`;
   const best = series.reduce<SeriesPoint | null>((a, p) => (!a || p.minutes > a.minutes ? p : a), null);
   const hit = series.filter((p) => p.minutes >= goal).length;
   const empty = summary.totalMinutes === 0;
@@ -307,12 +333,6 @@ export function StatsPage() {
           <div className="st-lead">
             <div className="st-lead-val">
               <b>{fmtDuration(summary.avgMinutes)}</b>
-              {summary.deltaMinutes !== null && Math.abs(summary.deltaMinutes) >= 5 && (
-                <span className={'pill-d ' + (summary.deltaMinutes > 0 ? 'up' : 'dn')}>
-                  {summary.deltaMinutes > 0 ? '▲ +' : '▼ −'}
-                  {fmtCompact(Math.abs(summary.deltaMinutes))}
-                </span>
-              )}
             </div>
             <div className="st-story">
               Trung bình mỗi ngày · Tổng <strong>{fmtDuration(summary.totalMinutes)}</strong>
@@ -340,6 +360,20 @@ export function StatsPage() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* So với khoảng cùng độ dài liền trước */}
+        <div className="st-cmp" role="group" aria-label={`So với ${rangeName} liền trước`}>
+          <span className="st-cmp-h">So với {rangeName} trước</span>
+          {cmp.focusAvg === null && cmp.done === null && cmp.habit === null ? (
+            <span className="st-cmp-none">Chưa có dữ liệu của kỳ trước để so sánh.</span>
+          ) : (
+            <>
+              <CmpItem value={cmp.focusAvg === null ? null : Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="tập trung mỗi ngày" />
+              <CmpItem value={cmp.done} fmt={(n) => `${n} việc`} unit="xong" />
+              <CmpItem value={cmp.habit} fmt={(n) => `${n}%`} unit="tỉ lệ thói quen" />
+            </>
+          )}
         </div>
 
         {/* Biểu đồ trung tâm: Nhịp tập trung */}
@@ -489,6 +523,87 @@ export function StatsPage() {
               </>
             ) : (
               <p style={{ color: 'var(--tx2)', fontSize: 13.5, marginTop: 8 }}>Cần thêm vài phiên tập trung để Nhịp tìm ra khung giờ bạn làm tốt nhất.</p>
+            )}
+          </section>
+        </div>
+
+        {/* Nhìn lại kỹ hơn: kế hoạch so với thực tế, thói quen theo tuần, việc hay bị dời và bị lỡ */}
+        <div className="ins">
+          {range === 7 && (
+            <section className="lsec" aria-label="Kế hoạch so với thực tế">
+              <div className="sec">
+                Kế hoạch so với thực tế
+                <div className="ckey">
+                  <span>
+                    <i className="k-plan" />
+                    Đã xếp lịch
+                  </span>
+                  <span>
+                    <i className="k-act" />
+                    Tập trung thực tế
+                  </span>
+                </div>
+              </div>
+              {planTotal === 0 && actualTotal === 0 ? (
+                <p className="note">Chưa có việc xếp lịch hay phiên tập trung nào trong 7 ngày qua.</p>
+              ) : (
+                <>
+                  <PlanActualChart days={plan} rise={rise} />
+                  <p className="note">
+                    Cả tuần: xếp lịch <strong>{fmtDuration(planTotal)}</strong>, tập trung thực tế <strong>{fmtDuration(actualTotal)}</strong>.
+                  </p>
+                </>
+              )}
+            </section>
+          )}
+          <section className={'lsec' + (range === 7 ? '' : ' wide')} aria-label="Giữ thói quen theo tuần">
+            <div className="sec">
+              Giữ thói quen theo tuần<span>8 tuần gần nhất</span>
+            </div>
+            {habitWeeks.every((w) => w.pct === null) ? (
+              <p className="note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
+            ) : (
+              <HabitWeeksChart weeks={habitWeeks} rise={rise} />
+            )}
+          </section>
+          <section className="lsec" aria-label="Việc hay bị dời">
+            <div className="sec">
+              Việc hay bị dời<span>{moved.length ? `${moved.length} việc` : ''}</span>
+            </div>
+            {moved.length > 0 ? (
+              <ul className="rowlist">
+                {moved.map((t) => (
+                  <li key={t.id}>
+                    <i style={{ background: labelOf(t.labelId)?.color ?? '#888' }} aria-hidden="true" />
+                    <span className="rl-nm">{t.title}</span>
+                    <b className="rl-n">{t.moves} lần</b>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="note">{hasMoveData(data.tasks) ? 'Chưa có việc nào bị dời từ 2 lần trở lên.' : 'Chưa có dữ liệu. Nhịp đếm số lần dời việc từ hôm nay trở đi.'}</p>
+            )}
+          </section>
+          <section className="lsec" aria-label="Việc bị lỡ">
+            <div className="sec">
+              Việc bị lỡ<span>{missed.length ? `${missed.length} việc` : ''}</span>
+            </div>
+            {missed.length > 0 ? (
+              <ul className="rowlist">
+                {missed.slice(0, 5).map((t) => (
+                  <li key={t.id}>
+                    <i style={{ background: labelOf(t.labelId)?.color ?? '#888' }} aria-hidden="true" />
+                    <span className="rl-nm">{t.title}</span>
+                    <span className="rl-n">
+                      {WEEKDAY_SHORT[weekday(t.date!)]} {fmtDayMonth(t.date!)}
+                      {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
+                    </span>
+                  </li>
+                ))}
+                {missed.length > 5 && <li className="rl-more">và {missed.length - 5} việc khác</li>}
+              </ul>
+            ) : (
+              <p className="note">Không có việc nào quá giờ mà chưa xong trong {rangeName} qua.</p>
             )}
           </section>
         </div>

@@ -1,0 +1,33 @@
+/* Biểu đồ thống kê dùng chung desktop và mobile. Màu theo DESIGN.md: Sun Gold cho giờ tập trung, Meadow Mint cho thói quen,
+   sương mờ trung tính cho kế hoạch; không dùng tím Dusk Iris và không dùng 4 màu nhãn. */
+.sc{width:100%;position:relative}
+.sc-svg{display:block;overflow:visible}
+.sc-svg text{font-family:var(--fb,'DM Sans',sans-serif);font-variant-numeric:tabular-nums}
+.sc-gl{stroke:rgba(255,255,255,.1)}
+.sc-gl.base{stroke:rgba(255,255,255,.22)}
+.sc-ax{font-size:12px;font-weight:600;fill:rgba(226,234,248,.86)}
+.sc-ax.x.today{fill:#fff;font-weight:700}
+.sc-vl{font-size:12px;font-weight:700;fill:rgba(255,255,255,.88)}
+.sc-vl.act{fill:#FFE29E}
+.sc-vl.hab{fill:#B9F5D6}
+.sc-plan{fill:rgba(255,255,255,.2);stroke:rgba(255,255,255,.62);stroke-width:1}
+.sc-act{fill:#FFD27A}
+.sc-sel{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.2)}
+.sc-hit{fill:transparent;cursor:pointer;outline:none}
+.sc-hit:focus-visible{stroke:#FFD27A;stroke-width:2}
+.sc-line{fill:none;stroke:#7CE3B0;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.sc-dot{fill:#7CE3B0;stroke:#0E2A24;stroke-width:1.6}
+.sc-dot.now{fill:#CFFBE4;stroke:#0E2A24;stroke-width:2}
+@media (max-width:900px){.sc-ax,.sc-vl{font-size:11.5px}}
+
+/* mọc 400ms, chỉ lần xem đầu tiên trong ngày (lớp .rise do trang đặt) */
+.sc-svg.rise .sc-bar{transform-box:fill-box;transform-origin:bottom;animation:scBarRise .4s cubic-bezier(.16,1,.3,1) backwards}
+.sc-svg.rise .sc-line{stroke-dasharray:1;animation:scLineIn .4s cubic-bezier(.16,1,.3,1) backwards}
+.sc-svg.rise .sc-dot-g{animation:scFadeIn .4s cubic-bezier(.16,1,.3,1) backwards}
+@keyframes scBarRise{from{transform:scaleY(0);opacity:.2}to{transform:none;opacity:1}}
+@keyframes scLineIn{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes scFadeIn{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .sc-svg.rise .sc-bar{animation-name:scFadeIn}
+  .sc-svg.rise .sc-line{stroke-dasharray:none;animation-name:scFadeIn}
+}
