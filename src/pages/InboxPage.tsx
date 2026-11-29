@@ -7,7 +7,7 @@ import { autoPlan } from '../lib/autoplan';
 import { askAgent } from '../lib/agentActions';
 import { currentGoogleBusy } from '../lib/googleCalendar';
 import { dropPatch, type Column } from '../lib/board';
-import { dueInfo } from '../lib/due';
+import { dueInfo, dueIsSoon } from '../lib/due';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { parseQuickAdd } from '../lib/quickadd';
 import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
@@ -319,9 +319,12 @@ export function InboxPage() {
     const lb = labelOf(t.labelId);
     const dry_ = age(t) >= DRY_DAYS;
     const di = dueInfo(t.due, t.dueTime, td);
+    // hạn chót chỉ hiện trên dòng khi ≤ 3 ngày hoặc đã trễ; xa hơn nằm trong tooltip và tên đọc cho trình đọc màn hình
+    const soon = dueIsSoon(t.due, td);
     return (
       <div
         key={t.id}
+        aria-label={[t.title, t.urgent ? 'gấp' : '', lb.name, fmtDuration(t.duration), di?.text].filter(Boolean).join(', ')}
         className={'row' + (dry_ ? ' dry' : '') + (t.id === sel ? ' sel' : '') + (t.id === freshId || freshIds.has(t.id) ? ' new' : '') + (t.id === leaving ? ' out' : '')}
         draggable
         data-id={t.id}
@@ -359,21 +362,22 @@ export function InboxPage() {
             {t.title}
             {t.urgent && <span className="gap">Gấp</span>}
           </div>
-          <div className="mt">
+          <div className="mt" title={[lb.name, fmtDuration(t.duration), di?.text].filter(Boolean).join(' · ')}>
             <button
               type="button"
               className="lb"
-              title="Đổi nhãn"
+              title={`Nhãn ${lb.name}, bấm để đổi`}
+              aria-label={`Nhãn ${lb.name}, đổi nhãn`}
               onClick={(e) => {
                 e.stopPropagation();
                 openLabel(t.id, e.currentTarget);
               }}
             >
-              {lb.name}
+              <i style={{ background: lb.color }} />
             </button>
             <em className="sp">·</em>
             {fmtDuration(t.duration)}
-            {di && (
+            {di && soon && (
               <>
                 <em className="sp">·</em>
                 <span className={di.level}>{di.text}</span>
@@ -542,12 +546,14 @@ export function InboxPage() {
           <button type="button" className={'lc' + (!labelFilter ? ' on' : '')} onClick={() => setLabelFilter(null)}>
             Tất cả <b>{counts(null)}</b>
           </button>
-          {labels.map((l) => (
-            <button key={l.id} type="button" className={'lc' + (labelFilter === l.id ? ' on' : '')} onClick={() => setLabelFilter(labelFilter === l.id ? null : l.id)}>
-              <i style={{ background: l.color }} />
-              {l.name} <b>{counts(l.id)}</b>
-            </button>
-          ))}
+          {labels
+            .filter((l) => counts(l.id) > 0 || labelFilter === l.id)
+            .map((l) => (
+              <button key={l.id} type="button" className={'lc' + (labelFilter === l.id ? ' on' : '')} aria-pressed={labelFilter === l.id} onClick={() => setLabelFilter(labelFilter === l.id ? null : l.id)}>
+                <i style={{ background: l.color }} />
+                {l.name} {counts(l.id) > 0 && <b>{counts(l.id)}</b>}
+              </button>
+            ))}
           <button
             type="button"
             className="lc add"
@@ -631,12 +637,14 @@ export function InboxPage() {
             {dry.length > 0 && (
               <>
                 <div className="grp">
-                  Để lâu rồi<i />
+                  Để lâu ({dry.length})<i />
                   <button
                     type="button"
+                    aria-label={`Để sau cả ${dry.length} việc để lâu`}
+                    title={`Để sau cả ${dry.length} việc để lâu`}
                     onClick={() => patchTasks(dry.map((t) => t.id), { status: 'later' }, `Đã để ${dry.length} việc cũ lại sau`)}
                   >
-                    Để sau cả {dry.length}
+                    Để sau hết
                   </button>
                 </div>
                 {dry.map(rowFor)}

@@ -6,6 +6,12 @@ export interface DueInfo {
   level: 'due0' | 'due1' | 'due2';
 }
 
+/** Hạn chót chỉ đáng hiện trên dòng việc khi sắp tới (≤ 3 ngày) hoặc đã trễ; xa hơn thì để trong tooltip. */
+export const DUE_SOON_DAYS = 3;
+export function dueIsSoon(due: IsoDate | undefined, today: IsoDate): boolean {
+  return !!due && diffDays(due, today) <= DUE_SOON_DAYS;
+}
+
 /** "hạn hôm nay", "quá hạn 2 ngày", "hạn Thứ ba (2 ngày)" */
 export function dueInfo(due: IsoDate | undefined, dueTime: number | undefined, today: IsoDate): DueInfo | null {
   if (!due) return null;

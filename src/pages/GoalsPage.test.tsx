@@ -24,7 +24,9 @@ describe('GoalsPage', () => {
     fireEvent.click(header);
     expect(header).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByPlaceholderText('Thêm việc…')).not.toBeInTheDocument();
-    expect(screen.getByText('Đang làm')).toBeInTheDocument();
+    // nhãn "Đang làm" đã bỏ (chặng đang làm tự mở sẵn); các chặng sau vẫn có tiêu đề riêng
+    expect(screen.queryByText('Đang làm')).not.toBeInTheDocument();
+    expect(screen.getByText('Các chặng sau')).toBeInTheDocument();
 
     fireEvent.click(header);
     expect(header).toHaveAttribute('aria-expanded', 'true');

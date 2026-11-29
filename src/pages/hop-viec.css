@@ -67,7 +67,9 @@
 .pg-inbox .row .mt .due1,.pg-inbox .kc .mt .due1,.pg-inbox .tc .mt .due1{color:var(--gold);font-weight:600}
 .pg-inbox .gap{display:inline-block;font:800 11px var(--fb);padding:2px 7px;border-radius:99px;background:rgba(255,122,92,.2);color:#FFC0B0;margin-left:8px;vertical-align:1px}
 .pg-inbox .lb{display:inline-flex;align-items:center;gap:6px;color:var(--tx2);font:inherit;padding:0;vertical-align:baseline}
-.pg-inbox .lb i{width:7px;height:7px;border-radius:50%;flex:none}
+.pg-inbox .lb{position:relative}
+.pg-inbox .lb::after{content:"";position:absolute;inset:-10px -6px}
+.pg-inbox .lb i{width:8px;height:8px;border-radius:50%;flex:none}
 .pg-inbox .lb:hover{color:#fff}
 .pg-inbox .lb:hover i{box-shadow:0 0 0 3px rgba(255,255,255,.18)}
 .pg-inbox em.sp{font-style:normal;margin:0 6px;opacity:.5}
