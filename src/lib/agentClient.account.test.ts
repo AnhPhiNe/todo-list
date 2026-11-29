@@ -8,13 +8,13 @@ afterEach(() => {
   useAuth.getState().setSession(null);
 });
 
-it('xóa tài khoản: gọi /account/delete với Bearer token của phiên', async () => {
+it('xóa tài khoản: gọi /agent/account/delete với Bearer token của phiên', async () => {
   useAuth.getState().setSession({ user: { id: 'u1' }, access_token: 'jwt-test' } as Session);
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}', { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
   expect(await deleteAccount()).toEqual({ ok: true });
   const [url, init] = fetchMock.mock.calls[0];
-  expect(url).toMatch(/\/account\/delete$/);
+  expect(url).toMatch(/\/agent\/account\/delete$/);
   expect(init.method).toBe('POST');
   expect((init.headers as Record<string, string>).Authorization).toBe('Bearer jwt-test');
 });

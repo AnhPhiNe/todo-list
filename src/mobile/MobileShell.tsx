@@ -15,7 +15,8 @@ import { habitRate } from '../lib/stats';
 import { today as isoToday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant } from '../store/assistant';
-import { SYNC_LABEL, trialQuotaLabel, useAuth } from '../store/auth';
+import { DeleteAccount, PrivacyNote } from '../components/AccountPrivacy';
+import { SYNC_LABEL, trialQuotaShort, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import { MAX_MEMORIES, appDataSchema } from '../store/types';
@@ -458,7 +459,7 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
             </div>
             <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.68)', marginTop: 2 }}>
               {user
-                ? `${SYNC_LABEL[syncState]} · ${trialQuotaLabel(profile)}`
+                ? `${SYNC_LABEL[syncState]} · ${trialQuotaShort(profile)}`
                 : 'Đăng nhập Google để đồng bộ và dùng thử Trợ lý'}
             </div>
           </div>
@@ -592,6 +593,9 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
           <MIcon name="chat" size={15} style={{ color: '#FFD27A' }} />
           Góp ý cho Nhịp
         </button>
+
+        <PrivacyNote />
+        {user && <DeleteAccount buttonClass="m-btn" onDone={onClose} />}
       </div>
     </BottomSheet>
   );

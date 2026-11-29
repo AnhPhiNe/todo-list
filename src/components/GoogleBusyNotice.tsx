@@ -26,7 +26,7 @@ export function GoogleBusyNotice({ date, blocks }: { date: string; blocks: reado
     && matching.some((block) => overlaps({ start: t.start!, duration: t.duration }, block)));
   if (!connected) return <details className="calendar-connection">
     <summary>Kết nối Google Calendar</summary>
-    <p>Đọc giờ bận của lịch chính trong 7 ngày tới để tránh xếp trùng. Khi dùng Trợ lý AI, các khung giờ này được gửi cùng lịch Nhịp.</p>
+    <p>Đọc giờ bận của lịch chính trong 14 ngày tới để tránh xếp trùng. Khi dùng Trợ lý AI, các khung giờ này được gửi cùng lịch Nhịp.</p>
     <button type="button" onClick={() => void connectGoogleCalendar().then(setError)}>Cho phép đọc giờ bận</button>
     {error && <p role="alert">{error}</p>}
   </details>;

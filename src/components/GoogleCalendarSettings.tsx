@@ -25,7 +25,7 @@ export function GoogleCalendarSettings({ buttonClass }: { buttonClass: string })
   return (
     <section className="sync-actions" aria-label="Google Calendar">
       <b>Giờ bận từ Google Calendar</b>
-      <p>Nhịp đọc khung giờ bận của lịch chính trong 7 ngày tới. Khi bạn hỏi Trợ lý, các khung giờ bận này được gửi tới máy chủ Trợ lý và OpenAI, cùng với dữ liệu dùng để xếp lịch.</p>
+      <p>Nhịp đọc khung giờ bận của lịch chính trong 14 ngày tới. Khi bạn hỏi Trợ lý, các khung giờ bận này được gửi tới máy chủ Trợ lý và OpenAI, cùng với dữ liệu dùng để xếp lịch.</p>
       {connected && calendar.status === 'ready' && <p role="status">Đã đọc {calendar.blocks.length} khung giờ bận.</p>}
       {connected && calendar.status === 'loading' && <p role="status">Đang đọc giờ bận…</p>}
       {(error || (connected && calendar.error)) && <p role="alert">{error || calendar.error}</p>}

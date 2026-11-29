@@ -8,7 +8,7 @@ import { isRealEnter } from '../../lib/keys';
 import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
-import { FREE_BETA_CREDITS, remainingCredits, trialQuotaLabel, useAuth } from '../../store/auth';
+import { FREE_BETA_CREDITS, remainingCredits, trialQuotaShort, useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
 import { EnableAssistant, SignInAssistant } from './AssistantIntro';
 import { ProposalCard } from './ProposalCard';
@@ -280,7 +280,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
       </div>
       {configured && user && (
         <div className="ai-qbar">
-          <span>✦ {trialQuotaLabel(profile)}</span>
+          <span>✦ {trialQuotaShort(profile)}</span>
           <button type="button" className="ai-qlk" onClick={openFeedback}>
             Góp ý
           </button>

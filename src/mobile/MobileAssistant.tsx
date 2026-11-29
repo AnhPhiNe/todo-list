@@ -25,7 +25,7 @@ import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant, type Msg, type Proposal } from '../store/assistant';
-import { FREE_BETA_CREDITS, remainingCredits, trialQuotaLabel, useAuth } from '../store/auth';
+import { FREE_BETA_CREDITS, remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { MAX_MEMORIES } from '../store/types';
 import { MIcon } from './MobileIcons';
@@ -81,7 +81,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
         <div className="m-ai-title">
           <span className="m-ai-gold"><MIcon name="spark" size={18} /></span>
           <h1 className={isSheet ? 'm-display m-ai-h1' : 'm-topbar-title'}>Trợ lý Nhịp</h1>
-          {configured && user && <span className="m-num m-ai-quota">{trialQuotaLabel(profile)}</span>}
+          {configured && user && <span className="m-num m-ai-quota">{trialQuotaShort(profile)}</span>}
         </div>
         <div className="m-ai-tools">
           {msgs.length > 0 && (

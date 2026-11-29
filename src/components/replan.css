@@ -17,3 +17,4 @@
 .calendar-connection{margin:8px 0;padding:8px 12px;border-left:2px solid #7eb89e;font-size:.9rem;color:inherit;overflow-wrap:anywhere}
 .calendar-connection summary,.calendar-connection button{cursor:pointer}
 .calendar-connection p{margin:6px 0}
+.day-replan-warning{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,210,122,.12);border:1px solid rgba(255,210,122,.4);color:#FFE2A6;font-size:14px;line-height:1.45}

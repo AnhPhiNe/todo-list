@@ -27,7 +27,7 @@ const REFUSAL_FALLBACK: Record<string, string> = {
 export async function deleteAccount(): Promise<{ ok: boolean; error?: string }> {
   if (!useAuth.getState().session?.access_token) return { ok: false, error: 'Bạn cần đăng nhập để xóa tài khoản.' };
   try {
-    const res = await fetch(`${BASE}/account/delete`, { method: 'POST', headers: authHeaders() });
+    const res = await fetch(`${BASE}/agent/account/delete`, { method: 'POST', headers: authHeaders() });
     if (res.ok) return { ok: true };
     let error: string | undefined;
     try {
