@@ -462,7 +462,7 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  animation: mViewIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: mViewIn 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Unified 1-Row Top Bar */
@@ -930,8 +930,8 @@ button.m-card:active {
 }
 
 @keyframes mViewIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes mBackdropIn {
@@ -1036,44 +1036,9 @@ button.m-card:active {
   animation-delay: -12s;
 }
 
-@keyframes mBobX {
-  from { transform: translateY(-1.2px) rotate(-2deg); }
-  to { transform: translateY(1.4px) rotate(2deg); }
-}
-.m-bobx {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-  animation: mBobX 2.6s ease-in-out infinite alternate;
-}
 
-@keyframes mFlit {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(62px, -26px); }
-  50% { transform: translate(28px, -52px); }
-  75% { transform: translate(-46px, -20px); }
-  100% { transform: translate(0, 0); }
-}
-.m-flit {
-  animation: mFlit 17s ease-in-out infinite;
-}
 
-@keyframes mWing {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0.3); }
-}
-.m-wing {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mWing 0.24s ease-in-out infinite alternate;
-}
 
-@keyframes mDrop {
-  from { transform: translateY(0); }
-  to { transform: translateY(-4px); }
-}
-.m-drop {
-  animation: mDrop 1.5s ease-in-out infinite alternate;
-}
 
 @keyframes mWave {
   from { transform: translateX(-8px); }
@@ -1083,16 +1048,6 @@ button.m-card:active {
   animation: mWave 7s ease-in-out infinite alternate;
 }
 
-@keyframes mGlint {
-  0%, 100% { opacity: 0; transform: scaleX(0.4); }
-  50% { opacity: 0.85; transform: scaleX(1); }
-}
-.m-glint {
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mGlint 3.4s ease-in-out infinite;
-}
 
 @keyframes mConfetti {
   0% { opacity: 1; transform: translate(0, 0) scale(0.6) rotate(0deg); }
@@ -1113,12 +1068,11 @@ button.m-card:active {
 }
 
 @keyframes mBloom {
-  0% { transform: scale(0.82); }
-  60% { transform: scale(1.12); }
-  100% { transform: scale(1); }
+  0% { transform: scale(0.8); opacity: 0.4; }
+  100% { transform: scale(1); opacity: 1; }
 }
 .m-bloom {
-  animation: mBloom 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: mBloom 0.42s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes mTwinkle {
@@ -1137,15 +1091,6 @@ button.m-card:active {
   animation: mFirefly 5.2s ease-in-out infinite;
 }
 
-@keyframes mSway {
-  0%, 100% { transform: rotate(-2.5deg); }
-  50% { transform: rotate(2.5deg); }
-}
-.m-fl-sway {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-  animation: mSway 5s ease-in-out infinite;
-}
 
 @keyframes mReflWobble {
   from { transform: scaleX(0.84); }
@@ -1157,13 +1102,151 @@ button.m-card:active {
   animation: mReflWobble 2.8s ease-in-out infinite alternate;
 }
 
+/* ===== Phản hồi thao tác (chạy theo thao tác, một lần): chạm vào, dòng mới mọc, chấm Hôm nay, ô thói quen, số chuỗi, vòng sáng, cột thống kê ===== */
+@keyframes mRowGrow {
+  from { opacity: 0; transform: translateY(-8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mHlFade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.m-fresh {
+  position: relative;
+  animation: mRowGrow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.m-fresh::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(255, 210, 122, 0.2);
+  pointer-events: none;
+  animation: mHlFade 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* chấm trên tab Hôm nay nảy khi hạt sáng bay tới */
+.m-tab:first-child::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: calc(50% + 8px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #FFD27A;
+  border: 1.5px solid #101A30;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.m-tab.land::after {
+  opacity: 1;
+  animation: mDotLand 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes mDotLand {
+  0% { transform: scale(0.3); }
+  55% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+/* ô tuần thói quen đổ màu từ dưới lên (clip-path), số chuỗi lật */
+.m-fillup {
+  position: relative;
+  overflow: hidden;
+}
+.m-fillup::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--c);
+  animation: mFillUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.m-fillup > span {
+  position: relative;
+}
+@keyframes mFillUp {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes mFlip {
+  from { opacity: 0; transform: translateY(45%) rotateX(-70deg); }
+  to { opacity: 1; transform: none; }
+}
+.m-flip {
+  display: inline-block;
+  animation: mFlip 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* vòng sáng tỏa một lần khi xong phiên tập trung đủ giờ */
+@keyframes mRingBurst {
+  from { opacity: 0.75; transform: scale(0.7); }
+  to { opacity: 0; transform: scale(1.55); }
+}
+.m-ring-burst {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 226, 150, 0.9);
+  box-shadow: 0 0 28px 6px rgba(255, 210, 122, 0.45);
+  pointer-events: none;
+  animation: mRingBurst 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* cột thống kê mọc lên, chỉ lần xem đầu tiên trong ngày */
+@keyframes mBarRise {
+  from { transform: scaleY(0); opacity: 0.2; }
+  to { transform: none; opacity: 1; }
+}
+.m-bar-rise {
+  transform-origin: bottom;
+  animation: mBarRise 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Dải trời ở đầu các trang phụ: màu theo giờ lấy từ biến --s0..--s2 do Scene đặt */
+.m-horizon {
+  height: 120px;
+  background: linear-gradient(180deg, var(--s0, #2F84DD) 0%, var(--s1, #7DBDF0) 58%, var(--s2, #D6EDF9) 100%);
+  opacity: 0.44;
+}
+.m-horizon svg path {
+  opacity: 0.7;
+}
+
+/* giảm chuyển động: tắt vòng lặp trang trí, bỏ dịch chuyển không gian; phản hồi thao tác (hoa nở, toast, dòng mới, chấm Hôm nay...) còn lại dưới dạng crossfade opacity */
 @media (prefers-reduced-motion: reduce) {
   .m-root *,
   .m-root *::before,
   .m-root *::after {
-    animation: none !important;
-    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color, border-color, box-shadow, fill, stroke, filter, width !important;
   }
+  .m-wm-spin,
+  .m-cloud,
+  .m-birds,
+  .m-flap,
+  .m-balloon,
+  .m-smoke,
+  .m-sail,
+  .m-wave,
+  .m-refl,
+  .m-star,
+  .m-firefly {
+    animation: none;
+  }
+  @keyframes mPageIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mViewIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mToastIn { from { opacity: 0; transform: translate(-50%, 0); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes mChkPop { from { opacity: 0.55; } to { opacity: 1; } }
+  @keyframes mTabPop { from { opacity: 0.55; } to { opacity: 1; } }
+  @keyframes mCardIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mSheetIn { from { opacity: 0.15; } to { opacity: 1; } }
+  @keyframes mBloom { from { opacity: 0.4; } to { opacity: 1; } }
+  @keyframes mRowGrow { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mDotLand { from { opacity: 0.35; } to { opacity: 1; } }
+  @keyframes mFillUp { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mFlip { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mRingBurst { from { opacity: 0.6; } to { opacity: 0; } }
+  @keyframes mBarRise { from { opacity: 0.2; } to { opacity: 1; } }
   /* Phần tử chỉ có nghĩa khi chuyển động thì ẩn hẳn */
   .m-birds,
   .m-smoke,

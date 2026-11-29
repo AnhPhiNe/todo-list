@@ -30,8 +30,6 @@ const CLOUDS = [
   { x: 296, y: 244, s: 0.62, dx: -48, dur: 36, ph: 0.4 },
 ];
 
-const GLINTS: Array<[number, number]> = [[48, 690], [150, 716], [250, 700], [320, 744], [70, 776], [276, 792]];
-
 const cssVars = (v: Record<string, string>) => v as CSSProperties;
 
 export function MobileToday() {
@@ -154,7 +152,7 @@ export function MobileToday() {
           Array.from({ length: 32 }, (_, i) => (
             <circle
               key={i}
-              className="m-star"
+              className={i % 11 === 0 ? 'm-star' : undefined}
               cx={(i * 41 + 19) % 380}
               cy={(i * 53 + 22) % 276}
               r={(i % 3) * 0.45 + 0.65}
@@ -190,21 +188,18 @@ export function MobileToday() {
           ))}
         </g>
 
-        {/* Chim bay đập cánh (ban ngày) */}
-        {sky.day > 0.5 &&
-          [0, 1].map((f) => (
-            <g key={`birds-${f}`} transform={`translate(0,${318 + f * 38})`} opacity="0.72">
-              <g className="m-birds" style={{ animationDuration: `${26 + f * 10}s`, animationDelay: `${-(f * 14 + 5)}s` }}>
+        {/* Một đàn chim bay đập cánh (ban ngày), cả đàn dùng chung một nhịp vỗ cánh */}
+        {sky.day > 0.5 && (
+          <g transform="translate(0,318)" opacity="0.72">
+            <g className="m-birds" style={{ animationDuration: '28s', animationDelay: '-5s' }}>
+              <g className="m-flap">
                 {[0, 1, 2].map((b) => (
-                  <g key={b} transform={`translate(${b * 17},${(b % 2) * 8})`}>
-                    <g className="m-flap" style={{ animationDelay: `${-(b * 0.14 + f * 0.1).toFixed(2)}s` }}>
-                      <path d="M-5.5 0 Q-2.7 -4.2 0 0 Q2.7 -4.2 5.5 0" stroke="#2B3445" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-                    </g>
-                  </g>
+                  <path key={b} transform={`translate(${b * 17},${(b % 2) * 8})`} d="M-5.5 0 Q-2.7 -4.2 0 0 Q2.7 -4.2 5.5 0" stroke="#2B3445" strokeWidth="1.4" fill="none" strokeLinecap="round" />
                 ))}
               </g>
             </g>
-          ))}
+          </g>
+        )}
 
         {/* Khinh khí cầu bay lơ lửng */}
         <g className="m-balloon">
@@ -229,12 +224,9 @@ export function MobileToday() {
             <line key={ly} x1="-24" y1={ly} x2="414" y2={ly} stroke="rgba(255,255,255,0.1)" strokeWidth={li === 0 ? 1.5 : 1} />
           ))}
         </g>
-        {GLINTS.map(([gx, gy], gi) => (
-          <rect key={gi} className="m-glint" x={gx} y={gy} width="15" height="1.7" rx="0.85" fill={sky.isMoon ? '#DCE8FF' : '#FFF6D2'} style={{ animationDelay: `${-(gi * 0.8).toFixed(1)}s` }} />
-        ))}
         <g transform="translate(26,764)">
           <g className="m-sail">
-            <g className="m-bobx" opacity={sky.isMoon ? 0.6 : 0.96}>
+            <g opacity={sky.isMoon ? 0.6 : 0.96}>
               <path d="M-10 0h20l-4 5.5h-12z" fill="#7A5A3B" />
               <path d="M0.8 -15v14h9z" fill="#fff" />
               <path d="M-0.8 -12v11h-6.5z" fill="#FFE8A6" />
@@ -267,8 +259,8 @@ export function MobileToday() {
           <rect x="8" y="-38" width="7" height="14" rx="1" fill={sky.hills[3]} />
           <path d="M-23 -18L0 -36L23 -18Z" fill={sky.hills[3]} stroke={sky.isMoon ? 'rgba(210,224,255,0.24)' : 'none'} strokeWidth="1" />
           <g fill="#fff" opacity={sky.isMoon ? 0.5 : 0.85}>
-            {[0, 1, 2].map((p) => (
-              <circle key={p} className="m-smoke" cx="11.5" cy="-40" r="3.4" style={{ animationDelay: `${-(p * 1.7).toFixed(1)}s` }} />
+            {[0, 1].map((p) => (
+              <circle key={p} className="m-smoke" cx="11.5" cy="-40" r="3.4" style={{ animationDelay: `${-(p * 2.5).toFixed(1)}s` }} />
             ))}
           </g>
           {sky.isMoon && <circle cx="-6" cy="-10" r="22" fill="url(#m-winHalo)" />}
@@ -276,7 +268,7 @@ export function MobileToday() {
         </g>
 
         {sky.day < 0.45 &&
-          Array.from({ length: 10 }, (_, i) => (
+          Array.from({ length: 3 }, (_, i) => (
             <circle
               key={`fly-${i}`}
               className="m-firefly"
@@ -288,18 +280,6 @@ export function MobileToday() {
             />
           ))}
 
-        {/* Bướm lượn quanh vườn (ban ngày) */}
-        {sky.day > 0.5 && (
-          <g transform="translate(150,586)">
-            <g className="m-flit">
-              <g className="m-wing">
-                <ellipse cx="-3.2" cy="-1.6" rx="3.6" ry="2.8" fill="#FF9AC6" />
-                <ellipse cx="3.2" cy="-1.6" rx="3.6" ry="2.8" fill="#FFB36B" />
-              </g>
-              <rect x="-0.5" y="-4" width="1" height="7" rx="0.5" fill="#3B2F46" />
-            </g>
-          </g>
-        )}
       </svg>
 
       {/* Header */}
@@ -332,7 +312,7 @@ export function MobileToday() {
       <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 8px 6px' }}>
         {habShow.length > 0 && (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${habShow.length}, 1fr)`, gap: 2, padding: '0 4px', marginBottom: 6 }}>
-            {habShow.map((h, hi) => {
+            {habShow.map((h) => {
               const on = Boolean(h.log[today]);
               const col = labelsById.get(h.labelId)?.color ?? '#7CE3B0';
               return (
@@ -346,7 +326,7 @@ export function MobileToday() {
                           <g key={bi}><circle cx={bx} cy={by} r="2.8" fill={col} /><circle cx={bx} cy={by} r="1.2" fill="#FFE27A" /></g>
                         ))
                       : (
-                        <g className="m-drop" style={{ animationDelay: `${-(hi * 0.45).toFixed(2)}s` }}>
+                        <g>
                           <path d="M0 -24 C3.5 -19 5 -16 5 -13.5 A5 5 0 0 1 -5 -13.5 C-5 -16 -3.5 -19 0 -24 Z" fill="#8BD2FF" stroke="#fff" strokeWidth="1.2" />
                         </g>
                       )}
@@ -396,7 +376,7 @@ export function MobileToday() {
                 {/* vùng chạm rộng (62×72) cho ngón tay */}
                 <rect x="-31" y="-42" width="62" height="72" fill="transparent" pointerEvents="all" />
                 <ellipse cx="0" cy="24" rx="10" ry="2.8" fill="rgba(0,0,0,0.2)" />
-                <g className="m-fl-sway" style={{ animationDelay: `${-(i * 0.7).toFixed(1)}s` }}>
+                <g>
                   <path d="M0 24 C-1.5 14 1.5 7 0 0" stroke="#47A258" strokeWidth="3" fill="none" strokeLinecap="round" />
                   <path d="M-1 14 C-9 13 -11 9 -9 6 C-5 8 -3 11 -1 14 Z" fill="#62BF6D" />
                   <path d="M1 11 C8 10 10 7 8 4 C5 6 3 9 1 11 Z" fill="#4DA75A" />

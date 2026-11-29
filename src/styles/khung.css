@@ -1,5 +1,5 @@
 /* Khung chung cho các trang con của Nhịp: bầu trời theo giờ + đồi + sidebar kính + tấm kính nội dung */
-:root{--fd:'Bricolage Grotesque',sans-serif;--fb:'DM Sans',sans-serif;--spring:cubic-bezier(.34,1.45,.5,1);--out:cubic-bezier(.2,.8,.2,1);
+:root{--fd:'Bricolage Grotesque',sans-serif;--fb:'DM Sans',sans-serif;--spring:cubic-bezier(.34,1.45,.5,1);--ease:cubic-bezier(.16,1,.3,1);--out:cubic-bezier(.2,.8,.2,1);
   --gold:#FFD27A;--ai:#8F7BFF;--hoc:#7CE3B0;--viec:#FFB45C;--canhan:#FF9AC6;--sk:#9EC2FF;
   --line:rgba(255,255,255,.11);--line2:rgba(255,255,255,.2);--tx2:rgba(255,255,255,.86);--tx3:rgba(255,255,255,.76)}
 *{box-sizing:border-box;margin:0}
@@ -123,11 +123,14 @@ kbd{font:700 12px var(--fb);background:rgba(255,255,255,.16);border-radius:6px;p
 
 /* ===== kiểu nền thử nghiệm ===== */
 .page>*:not(.band):not(.page-horizon){position:relative;z-index:1}
-.page-horizon{position:absolute!important;left:0;right:0;top:0;height:124px;z-index:0;pointer-events:none;overflow:hidden;
-  background:linear-gradient(180deg,var(--hz,rgba(255,210,122,.16)) 0,transparent 100%);
-  mask-image:linear-gradient(180deg,#000 0,rgba(0,0,0,.65) 55%,transparent 100%);
-  -webkit-mask-image:linear-gradient(180deg,#000 0,rgba(0,0,0,.65) 55%,transparent 100%)}
-.page-horizon svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:96px;display:block}
+.page-horizon{position:absolute!important;left:0;right:0;top:0;height:132px;z-index:0;pointer-events:none;overflow:hidden;
+  mask-image:linear-gradient(180deg,#000 0,#000 62%,transparent 100%);
+  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 62%,transparent 100%);animation:skyIn .42s var(--ease)}
+.page-horizon::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--s0,#2F84DD) 0,var(--s1,#7DBDF0) 58%,var(--s2,#D6EDF9) 100%);opacity:.5}
+.page-horizon svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:84px;display:block}
+.page-horizon .sb-orb{position:absolute;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#FFF8DF 0,#FFD873 50%,#F7A93A 100%);box-shadow:0 0 22px 8px rgba(255,200,110,.45)}
+.page-horizon .sb-orb.moon{background:radial-gradient(circle at 40% 38%,#FDFCF2 0,#E7E9DA 60%,#BFC4B4 100%);box-shadow:0 0 18px 5px rgba(200,220,255,.3)}
+.page-horizon .sb-sprout{position:absolute;right:5%;bottom:1px;width:22px;height:26px}
 html[data-nen="dai"] .page{background:var(--surf);backdrop-filter:none;-webkit-backdrop-filter:none}
 .band{position:absolute!important;left:0;right:0;top:0;height:150px;z-index:0;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,var(--s0),var(--s1) 85%)}
 .band svg{position:absolute;left:0;bottom:0;width:100%;height:72px}
@@ -269,11 +272,43 @@ html[data-nen="lai"] .page::before{content:"";position:absolute;inset:0;z-index:
 @keyframes chkPop{0%{transform:scale(.78)}55%{transform:scale(1.16)}100%{transform:none}}
 @keyframes navPop{0%{transform:scale(.84)}55%{transform:scale(1.14)}100%{transform:none}}
 @keyframes cardRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes skyIn{from{opacity:0}to{opacity:1}}
+
+/* phản hồi thao tác: hạt sáng bay về biểu tượng Hôm nay, chấm trên biểu tượng nảy, dòng mới mọc rồi mờ highlight vàng */
+.fly-spark{position:fixed;left:0;top:0;width:12px;height:12px;border-radius:50%;z-index:200;pointer-events:none;background:radial-gradient(circle,#FFF8DF 0,#FFD873 55%,rgba(255,200,110,0) 100%);box-shadow:0 0 14px 5px rgba(255,214,120,.55);will-change:transform,opacity}
+.rail a[href="/hom-nay"]{position:relative}
+.rail a[href="/hom-nay"]::after{content:"";position:absolute;left:29px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--gold);border:1.5px solid #101A30;opacity:0;transition:opacity .3s}
+.rail a[href="/hom-nay"].land::after{opacity:1;animation:dotLand .42s var(--ease)}
+@keyframes dotLand{0%{transform:scale(.3)}55%{transform:scale(1.3)}100%{transform:scale(1)}}
+.hl-fresh{position:relative}
+.hl-fresh::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(255,210,122,.2);pointer-events:none;animation:hlFade 1.2s var(--ease) forwards}
+@keyframes hlFade{0%{opacity:1}100%{opacity:0}}
+@keyframes rowGrow{from{opacity:0;transform:translateY(-8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes ringBurst{from{opacity:.75;transform:scale(.7)}to{opacity:0;transform:scale(1.55)}}
 
 /* vòng sáng cho người dùng bàn phím */
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:12px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+/* giảm chuyển động: tắt vòng lặp trang trí, bỏ dịch chuyển không gian; phản hồi thao tác (hoa nở, tưới, toast, chuyển trang) vẫn còn dưới dạng crossfade opacity */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke,filter,width!important}
+  .scene .st{animation:none}
+  @keyframes pageShellIn{from{opacity:0}to{opacity:1}}
+  @keyframes pageIn{from{opacity:0}to{opacity:1}}
+  @keyframes railIn{from{opacity:0}to{opacity:1}}
+  @keyframes nmodIn{from{opacity:0}to{opacity:1}}
+  @keyframes viewIn{from{opacity:0}to{opacity:1}}
+  @keyframes chkPop{from{opacity:.55}to{opacity:1}}
+  @keyframes navPop{from{opacity:.55}to{opacity:1}}
+  @keyframes cardRise{from{opacity:0}to{opacity:1}}
+  @keyframes skyIn{from{opacity:0}to{opacity:1}}
+  @keyframes dotLand{from{opacity:.35}to{opacity:1}}
+  @keyframes rowGrow{from{opacity:0}to{opacity:1}}
+  @keyframes ringBurst{from{opacity:.6}to{opacity:0}}
+  .nmod,.nscrim.show .nmod{transform:none}
+  .toast,.toast.show{transform:translate(-50%,0)}
+  .nv:hover,.nv:active,.b:hover,.b:active,.askb:active,.rail-eve:hover{transform:none}
+}
 
 /* điện thoại và màn hình hẹp: thanh điều hướng xuống đáy, trang chiếm hết bề ngang */
 @media (max-width:900px){

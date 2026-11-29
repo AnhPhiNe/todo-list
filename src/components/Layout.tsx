@@ -5,6 +5,7 @@ import { CommandPalette } from './CommandPalette';
 import { FeedbackModal } from './FeedbackModal';
 import { Rail } from './Rail';
 import { Scene } from './Scene';
+import { SkyBand } from './SkyBand';
 import { SettingsModal } from './SettingsModal';
 import { ShortcutsModal } from './ShortcutsModal';
 import { useStore } from '../store/store';
@@ -74,12 +75,7 @@ export function Layout() {
         <Outlet />
       ) : (
         <main className="page">
-          <div className="page-horizon" aria-hidden="true">
-            <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
-              <path d="M0 92 Q280 42 620 74 T1200 58 L1200 120 L0 120 Z" fill="var(--s2)" opacity=".14" />
-              <path d="M0 104 Q380 68 780 90 T1200 80 L1200 120 L0 120 Z" fill="var(--s1)" opacity=".1" />
-            </svg>
-          </div>
+          <SkyBand />
           <div key={pathname} className="page-anim">
             <Outlet />
           </div>

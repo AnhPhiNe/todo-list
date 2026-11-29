@@ -339,7 +339,18 @@
 .pg-today .nmod .seg button{height:30px;padding:0 11px;border:0;background:none;border-radius:99px;font-weight:700;font-size:12px;color:rgba(255,255,255,.76);white-space:nowrap}
 .pg-today .nmod .seg button.on{background:#fff;color:#13221A}
 .pg-today .nmod-f{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-top:1px solid rgba(255,255,255,.11);font-size:12px;color:rgba(255,255,255,.55);background:rgba(255,255,255,.03)}
+/* giảm chuyển động: vòng lặp trang trí tắt hẳn; hoa nở, tưới, toast còn lại dưới dạng crossfade opacity (không scale, không bật nảy) */
 @media (prefers-reduced-motion:reduce){
+  .pg-today .rays,.pg-today .bead .halo,.pg-today .hab .dp,.pg-today .cl .bd,.pg-today .lake::before,.pg-today .lake .refl,.pg-today .fl .sw,
+  .pg-today .birds,.pg-today .birds path,.pg-today #flora .seedring,.pg-today .dc,.pg-today .balloon,.pg-today .wmb,.pg-today .sm,.pg-today .boat,.pg-today .bf,.pg-today .bf .wg{animation:none}
+  .pg-today .cf,.pg-today .petal,.pg-today .rain,.pg-today .wd{display:none}
+  .pg-today .fl .bl,.pg-today .hb .bl{transform:none;opacity:0;transition:opacity .3s}
+  .pg-today .fl.on .bl,.pg-today .hb.on .bl{transform:none;opacity:1}
+  .pg-today .fl .bu,.pg-today .hb .bu{transition:opacity .3s}
+  .pg-today .fl.on .bu,.pg-today .hb.on .bu{transform:none;opacity:0}
+  .pg-today .hab .bs{transform:none;opacity:0;transition:opacity .3s}
+  .pg-today .hab.on .bs{transform:none;opacity:1}
+  .pg-today .toast,.pg-today .toast.show{transform:translate(-50%,0)}
 }
 .pg-today #fdone[style*="none"]{display:none!important}
 .pg-today #flora .seedcta{pointer-events:auto;cursor:pointer}
@@ -347,7 +358,7 @@
 .pg-today #flora .seedring{transform-box:fill-box;transform-origin:center;animation:seedspin 20s linear infinite}
 @keyframes seedspin{to{transform:rotate(360deg)}}
 .pg-today #flora .seedtx{fill:#fff;font:700 13.5px var(--fb);paint-order:stroke;stroke:rgba(10,20,10,.45);stroke-width:3px;stroke-linejoin:round}
-.pg-today .cf{position:absolute;top:-24px;width:9px;height:14px;border-radius:55% 45% 55% 45%/65% 65% 35% 35%;z-index:12;pointer-events:none;opacity:.95;animation:cfall 3.4s ease-in forwards}
+.pg-today .cf{position:absolute;top:-24px;width:9px;height:14px;border-radius:55% 45% 55% 45%/65% 65% 35% 35%;z-index:12;pointer-events:none;opacity:.95;animation:cfall 1.6s cubic-bezier(.3,.1,.5,1) forwards}
 @keyframes cfall{to{transform:translate(var(--dx),105vh) rotate(560deg);opacity:.15}}
 .pg-today .toast{bottom:auto;right:auto;display:block;width:max-content;max-width:86%;text-align:center}
 
