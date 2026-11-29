@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
@@ -382,6 +382,34 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
   );
 }
 
+/** Ô "Tên gọi": lưu khi rời ô hoặc nhấn Enter (một lần Hoàn tác cho cả lần sửa). */
+function NameField({ value, onSave, className, style }: { value: string; onSave: (v: string) => void; className?: string; style?: CSSProperties }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const commit = () => {
+    const t = v.trim().slice(0, 20);
+    if (t !== value) onSave(t);
+    else setV(value);
+  };
+  return (
+    <input
+      type="text"
+      className={className}
+      style={style}
+      aria-label="Tên gọi"
+      maxLength={20}
+      value={v}
+      placeholder="Để trống cũng được"
+      autoComplete="nickname"
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+      }}
+    />
+  );
+}
+
 function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const data = useStore((s) => s.data);
   const change = useStore((s) => s.change);
@@ -489,6 +517,11 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
 
         <SyncActions buttonClass="m-btn" exportData={exportData} />
         <GoogleCalendarSettings buttonClass="m-btn" />
+
+        <div>
+          <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>Tên gọi</div>
+          <NameField value={data.settings.displayName ?? ''} onSave={(t) => change(t ? `Đã đặt tên gọi là ${t}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: t || undefined } }))} style={{ width: '100%', minHeight: 44, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(128,128,128,.35)', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 16 }} />
+        </div>
 
         <div>
           <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>Mục tiêu tập trung mỗi ngày</div>

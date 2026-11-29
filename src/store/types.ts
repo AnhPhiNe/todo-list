@@ -141,6 +141,7 @@ export type Goal = z.infer<typeof goalSchema>;
 export const settingsSchema = z.object({
   glass: z.enum(['trong', 'canbang', 'dam']),
   focusGoalMinutes: z.number().int().positive(),
+  displayName: z.string().trim().max(20).optional(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

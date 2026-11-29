@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { today } from '../lib/time';
 import { SYNC_LABEL, trialQuotaLabel, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
@@ -14,6 +14,34 @@ import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 
 const GOALS = [60, 90, 120, 180, 240];
 const fmtGoal = (m: number) => (m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)} giờ ${m % 60}`);
+
+/** Ô "Tên gọi": lưu khi rời ô hoặc nhấn Enter (một lần Hoàn tác cho cả lần sửa). */
+function NameField({ value, onSave, className, style }: { value: string; onSave: (v: string) => void; className?: string; style?: CSSProperties }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const commit = () => {
+    const t = v.trim().slice(0, 20);
+    if (t !== value) onSave(t);
+    else setV(value);
+  };
+  return (
+    <input
+      type="text"
+      className={className}
+      style={style}
+      aria-label="Tên gọi"
+      maxLength={20}
+      value={v}
+      placeholder="Để trống cũng được"
+      autoComplete="nickname"
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+      }}
+    />
+  );
+}
 
 export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const data = useStore((s) => s.data);
@@ -130,6 +158,16 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             </div>
             <SyncActions buttonClass="b sm" exportData={exportData} />
             <GoogleCalendarSettings buttonClass="b sm" />
+          </div>
+
+          <div className="nset-card">
+            <div className="nset-row" style={{ flexWrap: 'wrap' }}>
+              <div>
+                <b>Tên gọi</b>
+                <span>Nhịp dùng tên này khi chào bạn ở trang Hôm nay.</span>
+              </div>
+              <NameField value={data.settings.displayName ?? ''} onSave={(t) => change(t ? `Đã đặt tên gọi là ${t}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: t || undefined } }))} style={{ minHeight: 36, padding: '0 10px', borderRadius: 8, border: '1px solid var(--line, #d8d8d0)', background: 'transparent', color: 'inherit', font: 'inherit', width: 160 }} />
+            </div>
           </div>
 
           <div className="nset-card">

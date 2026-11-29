@@ -195,8 +195,10 @@ $('fdone').onclick=function(){if(fi>=0)toggle(fi)};
 /* ===== lời chào ===== */
 function greet(m){return m<300?'Đêm khuya rồi':m<660?'Chào buổi sáng':m<780?'Chào buổi trưa':m<1080?'Chiều tốt lành':m<1290?'Buổi tối an lành':'Đêm khuya rồi';}
 function greetNow(m){return (T.length&&T.every(function(x){return x.x}))?'Trọn vẹn rồi':greet(m);}
+function nameDot(){return (host.name||'bạn')+'.';}
+function fitName(el){if((host.name||'').length>10)el.style.fontSize='0.85em';}
 function setTitle(m){
-  var accent=document.createElement('span');accent.className='w nm';accent.textContent='bạn.';
+  var accent=document.createElement('span');accent.className='w nm';accent.textContent=nameDot();fitName(accent);
   $('title').replaceChildren(greetNow(m)+', ',accent);
 }
 var lastG='';
@@ -411,7 +413,7 @@ var tick='<svg viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></svg>';
 function renderPanel(){
   var cur=live?NOW:t,g=greet(cur);
   $('pdate').textContent=$('dname').textContent+' · '+fmt(cur);
-  $('ptitle').innerHTML=g+', <em>bạn.</em>';
+  var pe=document.createElement('em');pe.textContent=nameDot();fitName(pe);$('ptitle').replaceChildren(g+', ',pe);
   var n=T.filter(function(x){return !x.x}).length,od=T.filter(function(x){return !x.x&&!x.unslotted&&x.s+x.d<cur}).length;
   $('plead').textContent=n?('Còn '+n+' việc'+(od?', trong đó '+od+' việc tồn từ trước':'')+'. Mỗi việc xong là một bông hoa nở trong vườn.'):'Xong hết rồi! Vườn của bạn đã nở trọn.';
   $('pn').textContent=$('fn').textContent;$('pk2').textContent=$('fk').textContent;$('pleft').textContent=$('fleft').textContent;

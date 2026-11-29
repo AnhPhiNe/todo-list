@@ -25,6 +25,7 @@ const GOALS = [60, 120, 180];
 export function Welcome({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<'blank' | 'demo'>('blank');
   const [goal, setGoal] = useState(120);
+  const [name, setName] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const dialog = useDialogFocus(true, undefined, title);
 
@@ -33,7 +34,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       data: {
         ...s.data,
         ...(mode === 'blank' ? { tasks: [], habits: [], goals: [], focus: [], journal: [] } : {}),
-        settings: { ...s.data.settings, focusGoalMinutes: goal },
+        settings: { ...s.data.settings, focusGoalMinutes: goal, ...(name.trim() ? { displayName: name.trim().slice(0, 20) } : {}) },
       },
       history: [],
       toast: null,
@@ -70,6 +71,10 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <div className="wl-sec" role="radiogroup" aria-label="Cách bắt đầu">
           {opt('blank', 'Bắt đầu từ trang trắng', 'Sạch sẽ, thêm việc đầu tiên')}
           {opt('demo', 'Xem thử với dữ liệu mẫu', 'Có sẵn việc & nhật ký mẫu')}
+        </div>
+        <div className="wl-goal">
+          <label htmlFor="wl-name">Mình gọi bạn là gì?</label>
+          <input id="wl-name" type="text" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} placeholder="Để trống cũng được" autoComplete="nickname" style={{ width: '100%', minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--line, #d8d8d0)', background: 'transparent', color: 'inherit', font: 'inherit' }} />
         </div>
         <div className="wl-goal">
           <span>Mỗi ngày bạn muốn tập trung</span>
