@@ -7,6 +7,8 @@ import { WEEKDAY_LONG, fmtClock, fromIso, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant } from '../store/assistant';
 import { toggleHabitDay } from '../store/habits';
+import { greetingName } from '../lib/greetingName';
+import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
@@ -41,6 +43,7 @@ export function MobileToday() {
 
   const data = useStore((s) => s.data);
   const patchTask = useStore((s) => s.patchTask);
+  const name = greetingName(data.settings, useAuth((s) => s.profile));
   const setAgentPanel = useAssistant((s) => s.setPanel);
 
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -320,7 +323,7 @@ export function MobileToday() {
       <div className="m-sky-shadow m-today-greeting">
         <h1 style={{ margin: 0, fontSize: 36, fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.025em' }}>
           {greetFor(now)},<br />
-          <em className="m-serif" style={{ fontWeight: 500, color: '#FFF3C4' }}>bạn.</em>
+          <em className="m-serif" style={{ fontWeight: 500, color: '#FFF3C4', fontSize: name.length > 10 ? '0.85em' : undefined }}>{name}.</em>
         </h1>
         <div className="m-today-sub">
           {todayTasks.length > 0 && <p>Còn {todayTasks.length - doneCnt} việc hôm nay</p>}

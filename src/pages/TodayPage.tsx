@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDays, clockOverride, fromIso, nowMinutes, toIso, today } from '../lib/time';
 import { toggleHabitDay } from '../store/habits';
+import { greetingName } from '../lib/greetingName';
+import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
 import { mountToday } from './today/engine';
@@ -32,6 +34,7 @@ export function TodayPage() {
   const nav = useNavigate();
   const [version, setVersion] = useState(0);
   const [replanning, setReplanning] = useState(false);
+  const name = greetingName(useStore((s) => s.data.settings), useAuth((s) => s.profile));
 
   useEffect(() => {
     const root = rootRef.current;
@@ -59,6 +62,7 @@ export function TodayPage() {
       root,
       nowMinutes,
       pinnedMinute: clockOverride().minute,
+      name,
       onAdd: () => nav('/hop-viec?n=1'),
       nhip: {
         P: labelsMap(),
@@ -141,7 +145,7 @@ export function TodayPage() {
       dispose();
       root.innerHTML = '';
     };
-  }, [version, nav]);
+  }, [version, nav, name]);
 
   return <><div className="pg-today" ref={rootRef} />{replanning && <ReplanDialog date={today()} onClose={() => setReplanning(false)} />}</>;
 }
