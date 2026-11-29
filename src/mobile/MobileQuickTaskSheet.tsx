@@ -49,6 +49,7 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
           }}
           placeholder="VD: Ôn đề 30p #học-tập"
           aria-label="Nội dung việc mới"
+          maxLength={300}
         />
         {parsed && (
           <div className="m-quick-details" aria-live="polite">

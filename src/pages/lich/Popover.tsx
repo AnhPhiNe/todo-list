@@ -129,6 +129,7 @@ export function NewPopover({ date, start, duration, labels, x, y, onSave, onCanc
         aria-label="Tên việc mới"
         value={title}
         placeholder="Tên việc…"
+        maxLength={300}
         autoComplete="off"
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {

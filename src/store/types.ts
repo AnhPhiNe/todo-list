@@ -4,9 +4,11 @@ export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const repeatCadenceSchema = z.enum(['daily', 'weekly']);
 export type RepeatCadence = z.infer<typeof repeatCadenceSchema>;
 
+export const MAX_SERIES_TITLE = 300;
+
 const taskSeriesSchema = z.object({
   id: z.string(),
-  title: z.string().min(1).max(300),
+  title: z.string().min(1).max(MAX_SERIES_TITLE),
   labelId: z.string(),
   duration: z.number().int().min(1).max(1440),
   start: z.number().int().min(0).max(1439).optional(),
@@ -17,6 +19,22 @@ const taskSeriesSchema = z.object({
   skipped: z.array(isoDate),
 });
 export type TaskSeries = z.infer<typeof taskSeriesSchema>;
+
+/**
+ * Khi đọc, một chuỗi lặp hỏng chỉ bị bỏ chứ không làm hỏng cả AppData (việc, Nhật ký... vẫn còn).
+ * Tiêu đề quá dài (bản cũ từng cho nhập dài hơn) được cắt thay vì bỏ cả chuỗi.
+ */
+const tolerantSeriesList = z.unknown().transform((value): TaskSeries[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((item): TaskSeries[] => {
+    const candidate =
+      item && typeof item === 'object' && typeof (item as { title?: unknown }).title === 'string'
+        ? { ...item, title: (item as { title: string }).title.slice(0, MAX_SERIES_TITLE) }
+        : item;
+    const parsed = taskSeriesSchema.safeParse(candidate);
+    return parsed.success ? [parsed.data] : [];
+  });
+});
 export type RepeatRule = Pick<TaskSeries, 'cadence' | 'weekdays' | 'until'>;
 
 export const labelSchema = z.object({
@@ -160,6 +178,6 @@ export const appDataSchema = z.object({
   settings: settingsSchema,
   /** điều Trợ lý nhớ; bản lưu cũ chưa có thì là danh sách rỗng. Trần MAX_MEMORIES kiểm khi thêm, không kiểm khi đọc để không mất dữ liệu */
   memories: z.array(memorySchema).default([]),
-  taskSeries: z.array(taskSeriesSchema).optional(),
+  taskSeries: tolerantSeriesList.optional(),
 });
 export type AppData = z.infer<typeof appDataSchema>;

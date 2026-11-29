@@ -1,5 +1,5 @@
 import type { BusyBlock } from '../lib/calendar';
-import { addDays, diffDays, weekday, type IsoDate } from '../lib/time';
+import { addDays, diffDays, weekday, WEEKDAY_LONG, type IsoDate } from '../lib/time';
 import type { AppData, Task, TaskSeries } from './types';
 
 export function occurrence(series: TaskSeries, date: IsoDate): Task {
@@ -57,12 +57,38 @@ export function createSeries(data: AppData, series: TaskSeries): AppData {
   return extendRepeatingTasks({ ...data, taskSeries: [...(data.taskSeries ?? []), series] }, series.firstDate);
 }
 
-/** Split at the original recurrence date. Other weekdays and independently moved sessions keep their slots. */
-export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, start: number, newSeriesId: string): AppData {
+/**
+ * Lý do không thể dời chuỗi từ một buổi tới (date, start), hoặc undefined nếu dời được.
+ * Dùng chung cho moveSeriesFrom (bỏ qua yêu cầu), trình soạn dời lịch lặp (hiện thông báo) và Trợ lý.
+ */
+export function moveSeriesIssue(data: AppData, taskId: string, date: IsoDate, start: number): string | undefined {
   const selected = data.tasks.find((t) => t.id === taskId);
   const source = data.taskSeries?.find((s) => s.id === selected?.repeatSeriesId);
   const cutoff = selected?.repeatOn;
-  if (!selected || !source || !cutoff || selected.status !== 'scheduled' || (source.until && date > source.until)) return data;
+  if (!selected || !source || !cutoff || selected.status !== 'scheduled') return 'Buổi này không còn nằm trong chuỗi lặp.';
+  if (source.until && date > source.until) return 'Ngày mới nằm sau ngày kết thúc của chuỗi lặp.';
+  if (source.cadence === 'daily' && date < cutoff) {
+    return 'Chuỗi hằng ngày không dời lùi được về trước buổi này, vì sẽ trùng các buổi đã có. Hãy chọn từ ngày này trở đi hoặc dời riêng buổi này.';
+  }
+  const oldDay = weekday(cutoff);
+  const newDay = weekday(date);
+  if (source.cadence === 'weekly' && newDay !== oldDay && (source.weekdays ?? [weekday(source.firstDate)]).includes(newDay)
+      && start !== source.start) {
+    return `${WEEKDAY_LONG[newDay]} đã có buổi lặp trong chuỗi này ở giờ khác. Hãy chọn đúng giờ của chuỗi để gộp, hoặc dời riêng buổi này.`;
+  }
+  return undefined;
+}
+
+/**
+ * Split at the original recurrence date. Other weekdays and independently moved sessions keep their slots.
+ * Dời sang một thứ mà chuỗi vốn đã có (cùng giờ) thì gộp vào đó, không tạo chuỗi trùng.
+ * Không dời được thì trả nguyên dữ liệu; xem moveSeriesIssue để biết lý do.
+ */
+export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, start: number, newSeriesId: string): AppData {
+  if (moveSeriesIssue(data, taskId, date, start)) return data;
+  const selected = data.tasks.find((t) => t.id === taskId)!;
+  const source = data.taskSeries!.find((s) => s.id === selected.repeatSeriesId)!;
+  const cutoff = selected.repeatOn!;
   if (data.taskSeries?.some((s) => s.id === newSeriesId || s.id === newSeriesId + ':keep')) return data;
   const oldDay = weekday(cutoff);
   const shift = diffDays(date, cutoff);
@@ -70,26 +96,37 @@ export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, sta
   const remainingDays = source.cadence === 'weekly'
     ? (source.weekdays ?? [weekday(source.firstDate)]).filter((day) => day !== oldDay)
     : [];
+  const merge = source.cadence === 'weekly' && weekday(date) !== oldDay && remainingDays.includes(weekday(date));
   const futureSkipped = source.skipped.filter((day) => day >= cutoff);
+  const followsTemplate = (t: Task) => t.status === 'scheduled' && t.date === t.repeatOn && t.start === source.start;
+  const keep: TaskSeries = {
+    ...source, id: newSeriesId + ':keep', firstDate: cutoff, weekdays: remainingDays,
+    skipped: futureSkipped.filter((day) => !isMovedDay(day)),
+  };
+  const closed: TaskSeries = { ...source, until: addDays(cutoff, -1), skipped: source.skipped.filter((day) => day < cutoff) };
+  if (merge) {
+    // Thứ mới đã có trong chuỗi: bỏ thứ cũ, các buổi theo mẫu của thứ cũ đã được thứ mới thay.
+    const taskSeries = data.taskSeries!.flatMap((s) => (s.id !== source.id ? [s] : [closed, keep]));
+    const tasks = data.tasks.flatMap((t): Task[] => {
+      if (t.repeatSeriesId !== source.id || !t.repeatOn || t.repeatOn < cutoff) return [t];
+      if (isMovedDay(t.repeatOn) && followsTemplate(t)) return [];
+      return [{ ...t, repeatSeriesId: keep.id }];
+    });
+    return extendRepeatingTasks({ ...data, tasks, taskSeries }, date);
+  }
   const moved: TaskSeries = {
     ...source, id: newSeriesId, firstDate: date, start,
     weekdays: source.cadence === 'weekly' ? [weekday(date)] : undefined,
     skipped: futureSkipped.filter(isMovedDay).map((day) => addDays(day, shift)),
   };
-  const keep: TaskSeries = {
-    ...source, id: newSeriesId + ':keep', firstDate: cutoff, weekdays: remainingDays,
-    skipped: futureSkipped.filter((day) => !isMovedDay(day)),
-  };
-  const taskSeries = (data.taskSeries ?? []).flatMap((s) => s.id !== source.id ? [s] : [
-    { ...source, until: addDays(cutoff, -1), skipped: source.skipped.filter((day) => day < cutoff) },
-    ...(remainingDays.length ? [keep] : []), moved,
+  const taskSeries = data.taskSeries!.flatMap((s) => s.id !== source.id ? [s] : [
+    closed, ...(remainingDays.length ? [keep] : []), moved,
   ]);
   const tasks = data.tasks.flatMap((t): Task[] => {
     if (t.repeatSeriesId !== source.id || !t.repeatOn || t.repeatOn < cutoff) return [t];
     if (!isMovedDay(t.repeatOn)) return [{ ...t, repeatSeriesId: keep.id }];
     const repeatOn = addDays(t.repeatOn, shift);
-    const followsTemplate = t.status === 'scheduled' && t.date === t.repeatOn && t.start === source.start;
-    if (t.id !== selected.id && !followsTemplate) return [{ ...t, repeatSeriesId: moved.id, repeatOn }];
+    if (t.id !== selected.id && !followsTemplate(t)) return [{ ...t, repeatSeriesId: moved.id, repeatOn }];
     if (moved.until && repeatOn > moved.until) return [];
     return [{ ...t, repeatSeriesId: moved.id, repeatOn, date: repeatOn, start }];
   });

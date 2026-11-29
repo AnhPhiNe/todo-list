@@ -4,7 +4,7 @@ import { addDays, today } from '../lib/time';
 import { emptyData, makeId, seedData } from './seed';
 import { setWorkspaceAccount, workspaceAccount, workspaceKey } from './workspace';
 import { fold, type QuickAddResult } from '../lib/quickadd';
-import { appDataSchema, type AppData, type Task, type Label, type RepeatCadence, type RepeatRule, type TaskSeries } from './types';
+import { appDataSchema, MAX_SERIES_TITLE, type AppData, type Task, type Label, type RepeatCadence, type RepeatRule, type TaskSeries } from './types';
 import { createSeries, extendRepeatingTasks, repeatDates } from './repeat';
 
 /** Màu gợi ý cho nhãn mới. */
@@ -158,7 +158,7 @@ export const useStore = create<State>()(
         if (rule && task.date && task.status === 'scheduled') {
           const series: TaskSeries = {
             id: makeId('repeat'),
-            title: task.title,
+            title: task.title.slice(0, MAX_SERIES_TITLE),
             labelId: task.labelId,
             duration: task.duration,
             start: task.start,
@@ -344,7 +344,7 @@ export function readGuestData(): AppData | null {
  */
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (workspaceAccount() || e.key !== STORAGE_KEY || !e.newValue) return;
+    if (e.key !== workspaceKey(STORAGE_KEY) || !e.newValue) return;
     void Promise.resolve(useStore.persist.rehydrate()).then(() => useStore.setState({ history: [] }));
   });
 }
