@@ -1,6 +1,6 @@
 # Bàn giao: Nhịp và Trợ lý Nhịp
 
-Cập nhật ngày 25/11/2026 (sau hoàn tất gia cố hai phía `agent/gia-co-app` và `agent/gia-co-core`). Đọc hết file này trước khi làm gì.
+Cập nhật ngày 29/11/2026 (đợt sửa trước khi public beta trên nhánh `ux/mobile`). Đọc hết file này trước khi làm gì.
 
 ## 1. Dự án là gì
 
@@ -26,6 +26,19 @@ Tài liệu chính:
 - Commit message viết bằng tiếng Việt, mô tả cụ thể. Cuối message có dòng `Co-Authored-By` theo hướng dẫn của môi trường.
 
 ## 3. Trạng thái hiện tại
+
+### Đợt sửa 29/11/2026 trên `ux/mobile` (chưa gộp `main`, chưa push)
+
+- **Mốc:** `2abe1ca` gom phần Codex làm (tách mobile `src/mobile/`, Supabase auth + đồng bộ đám mây, ngân sách beta AI, Google Calendar, lặp việc, Xếp lại, Góp ý). Sau đó 6 gói sửa A–F (kế hoạch và báo cáo rà soát trong `reports/review-ux-mobile-2026-11-29.md`, `reports/critique-2026-11-29/`).
+- **Kiểm tra tự động:** `pytest` **198** đạt, `vitest` **355** đạt, `tsc -b` sạch, `npm run build` đạt, `ruff check`/`ruff format --check` sạch, `evals.run --fake --fail-on-error` chạy không lỗi (đặt `PYTHONIOENCODING=utf-8` trên Windows).
+- **Lời nhắc v12** (113 ca eval, thêm 24 ca: chuỗi lặp, update_task, day_brief, giờ bận Google, hôm nay thứ 4/thứ 7). **Chưa chạy eval mô hình thật** — kết quả bên dưới vẫn là v9.
+- **Ngân sách beta:** dự trù theo từng bước model (`MeteredModel`/`TurnMeter` trong `agent/app/budget.py`, gia hạn bằng `extend_beta_ai_turn`), hủy/lỗi tính theo số bước đã gọi, chỉ hoàn lượt khi chưa gọi model; token đệm tính giá `CACHED_USD_PER_MILLION`; trần ngày/tổng/số tài khoản mới mỗi ngày là cột trong `beta_ai_switch` (sửa trong Table Editor). Mỗi tài khoản 10 lượt, +5 một lần khi góp ý đầu tiên ≥ 20 ký tự.
+- **Phân quyền:** `user_states.data` < 2MB, version/updated_at do trigger server quyết định, chặn tài khoản ẩn danh; góp ý 3/người/ngày, 300/ngày toàn hệ thống; `POST /agent/account/delete` xóa tài khoản (ẩn danh sổ lượt, gỡ liên hệ góp ý).
+- **Quyền riêng tư:** khi đăng nhập, toàn bộ dữ liệu app **kể cả Nhật ký** được đồng bộ lên Supabase (`user_states.data`), không mã hóa đầu-cuối. Nhật ký vẫn không bao giờ gửi tới AI.
+- **Cần chủ dự án trước khi deploy:** (1) chạy thử 2 migration mới `20261129100000_*`, `20261129100100_*` (chưa chạy trên Postgres nào) rồi áp lên Supabase `nhip`; (2) tắt công tắc AI cho tới khi backend mới chạy — hiện đang **bật**; (3) tắt provider Email/Anonymous, gỡ redirect localhost; (4) đặt `CACHED_USD_PER_MILLION`, `BETA_DAILY_CAP_MICROS` trên HF Space; (5) đo IP thật sau proxy HF; (6) chạy eval v12 với mô hình thật; (7) code review mức high rồi gộp `main`.
+- **Còn lại cho đợt sau:** tương phản chữ phụ trên nền trời trưa ở Hộp việc/Lịch/Thống kê desktop còn 3,6–3,9:1; P2/P3 trong các báo cáo; năng lực mới cho Agent (sắp lại hôm nay, thói quen, mục tiêu → việc).
+
+### Trước đợt sửa 29/11
 
 - Nhánh `main` sạch sau khi gộp `agent/gia-co-app` (`016530b`) và đang hoàn tất gộp `agent/gia-co-core` (lời nhắc v9). Nhánh `agent/tri-nho` vẫn giữ nguyên theo yêu cầu chủ dự án.
 - **Kiểm tra tự động:** `pytest` **138** test đạt, `vitest` **269** test (26 file) đạt, `tsc -b` sạch, `npm run build` đạt, `ruff check` & `ruff format --check` sạch, `evals.run --fake --fail-on-error` đạt (**9%** = 8/89 ca qua, 0 lỗi).
