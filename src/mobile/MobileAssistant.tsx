@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Answer, EXAMPLE_CARDS } from '../components/agent/AgentChat';
 import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
 import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
+import { PlanOffer } from '../components/agent/PlanOffer';
 import {
   APPROVE_HINT,
   CompactLine,
@@ -195,14 +196,14 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                   <b>Đã hết {profile?.aiCredits ?? FREE_BETA_CREDITS} lượt trải nghiệm AI</b>
                   Bạn vẫn dùng được các tính năng khác của Nhịp.
                 </div>
-                <div className="m-ai-out-acts">
-                  <button type="button" className="m-btn m-btn--primary" onClick={openFeedback}>
+                <PlanOffer variant="mobile">
+                  <button type="button" className="m-btn" onClick={openFeedback}>
                     Góp ý
                   </button>
                   <button type="button" className="m-btn" onClick={() => void useAuth.getState().refreshProfile()}>
                     Kiểm tra lại lượt
                   </button>
-                </div>
+                </PlanOffer>
               </div>
             ) : (
               <form

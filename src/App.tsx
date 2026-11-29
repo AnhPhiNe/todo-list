@@ -1,6 +1,7 @@
 import { Fragment, useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { PwaUpdateBanner, ReminderEngine } from './components/ReminderEngine';
 import { initAuthAndSync } from './lib/cloudSync';
 import { MOBILE_Q, useMedia } from './lib/useMedia';
 import { MobileRoutes } from './mobile/MobileRoutes';
@@ -42,6 +43,8 @@ export function App() {
   return (
     <Fragment key={scope}>
       <RepeatClock />
+      <ReminderEngine />
+      <PwaUpdateBanner />
       {isMobile ? <MobileRoutes /> : (
         <Routes>
           <Route element={<Layout />}>

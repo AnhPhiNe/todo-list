@@ -1,5 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { create } from 'zustand';
+import { unsubscribePush } from '../lib/push';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export interface UserProfile {
@@ -21,6 +22,7 @@ export interface QuotaUpdate {
   trial_exempt?: boolean;
 }
 
+export type FeedbackPurpose = 'general' | 'plan-interest' | 'urgent-bug' | 'buy-plan';
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
 export const FREE_BETA_CREDITS = 10;
 /** Số lượt tặng thêm một lần cho góp ý đầu tiên có nội dung, và độ dài tối thiểu của nội dung đó. */
@@ -45,7 +47,7 @@ interface AuthState {
   lastSyncedAt: number | null;
   authModalOpen: boolean;
   feedbackModalOpen: boolean;
-  feedbackPurpose: 'general' | 'plan-interest';
+  feedbackPurpose: FeedbackPurpose;
 
   setSession: (session: Session | null) => void;
   setReady: (ready: boolean) => void;
@@ -56,6 +58,8 @@ interface AuthState {
   closeAuthModal: () => void;
   openFeedbackModal: () => void;
   openPlanInterest: () => void;
+  openUrgentBug: () => void;
+  openBuyPlan: () => void;
   closeFeedbackModal: () => void;
   refreshProfile: () => Promise<void>;
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
@@ -157,6 +161,8 @@ export const useAuth = create<AuthState>()((set, get) => ({
   closeAuthModal: () => set({ authModalOpen: false }),
   openFeedbackModal: () => set({ feedbackModalOpen: true, feedbackPurpose: 'general' }),
   openPlanInterest: () => set({ feedbackModalOpen: true, feedbackPurpose: 'plan-interest' }),
+  openUrgentBug: () => set({ feedbackModalOpen: true, feedbackPurpose: 'urgent-bug' }),
+  openBuyPlan: () => set({ feedbackModalOpen: true, feedbackPurpose: 'buy-plan' }),
   closeFeedbackModal: () => set({ feedbackModalOpen: false, feedbackPurpose: 'general' }),
 
   refreshProfile: async () => {
@@ -198,6 +204,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
 
   signOut: async () => {
     if (!supabase) return false;
+    await unsubscribePush();
     const { error } = await supabase.auth.signOut();
     return !error;
   },

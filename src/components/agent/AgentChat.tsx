@@ -3,6 +3,7 @@ import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 import { warmAgent } from '../../lib/agentClient';
 import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../../lib/agentActions';
+import { PlanOffer } from './PlanOffer';
 import { PlanInterestPrompt } from './PlanInterestPrompt';
 import { isRealEnter } from '../../lib/keys';
 import { fmtDuration } from '../../lib/time';
@@ -292,12 +293,14 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
             <b>Bạn đã dùng hết {profile?.aiCredits ?? FREE_BETA_CREDITS} lượt trải nghiệm Trợ lý Nhịp.</b>
             <span>Bạn vẫn dùng được Lịch, Hộp việc, Tập trung, Thói quen và Nhật ký.</span>
           </div>
-          <button type="button" className="b w sm" onClick={openFeedback}>
-            Góp ý cho Nhịp
-          </button>
-          <button type="button" className="b sm" onClick={() => void useAuth.getState().refreshProfile()}>
-            Kiểm tra lại lượt
-          </button>
+          <PlanOffer variant="desktop">
+            <button type="button" className="b sm" onClick={openFeedback}>
+              Góp ý cho Nhịp
+            </button>
+            <button type="button" className="b sm" onClick={() => void useAuth.getState().refreshProfile()}>
+              Kiểm tra lại lượt
+            </button>
+          </PlanOffer>
         </div>
       ) : (
         <div className="composer-wrap">

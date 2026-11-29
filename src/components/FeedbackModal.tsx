@@ -2,11 +2,13 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MOODS } from '../lib/journal';
 import { dismissPlanInterest } from '../lib/betaInterest';
+import { PLAN_PERIOD, PLANS, accountCode, fmtVnd, type Plan } from '../lib/plans';
 import { submitFeedback, type FeedbackKind } from '../lib/supabase';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { MoodFace } from '../pages/journal/parts';
 import { FEEDBACK_BONUS_CREDITS, FEEDBACK_BONUS_MIN_CHARS, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
+import { AccountCode } from './AccountCode';
 import { Icon } from './Icon';
 import { useDialogFocus } from './useDialogFocus';
 
@@ -22,7 +24,10 @@ type InterestAnswer = (typeof INTEREST_ANSWERS)[number];
 export function FeedbackModal() {
   const open = useAuth((s) => s.feedbackModalOpen);
   const configured = useAuth((s) => s.configured);
-  const interestMode = useAuth((s) => s.feedbackPurpose === 'plan-interest');
+  const purpose = useAuth((s) => s.feedbackPurpose);
+  const interestMode = purpose === 'plan-interest';
+  const urgentMode = purpose === 'urgent-bug';
+  const buyMode = purpose === 'buy-plan';
   const close = useAuth((s) => s.closeFeedbackModal);
   const openAuth = useAuth((s) => s.openAuthModal);
   const user = useAuth((s) => s.user);
@@ -41,6 +46,7 @@ export function FeedbackModal() {
   const [interest, setInterest] = useState<InterestAnswer | null>(null);
   const [interestDetail, setInterestDetail] = useState('');
   const [bonus, setBonus] = useState(0);
+  const [planId, setPlanId] = useState<Plan['id'] | null>(null);
   const dialog = useDialogFocus(open, close);
 
   useEffect(() => {
@@ -51,16 +57,35 @@ export function FeedbackModal() {
       setInterest(null);
       setInterestDetail('');
       setBonus(0);
+      setPlanId(null);
     }
   }, [open]);
 
   if (!open) return null;
 
   const activeKind = KINDS.find((k) => k.id === kind) ?? KINDS[1];
-  const canSend = (!configured || Boolean(user)) && (interestMode ? interest !== null && Boolean(user) : message.trim().length >= 3);
+  const chosenPlan = PLANS.find((p) => p.id === planId) ?? null;
+  const code = accountCode(user?.id);
+  const canSend =
+    (!configured || Boolean(user)) &&
+    (interestMode ? interest !== null && Boolean(user) : buyMode ? chosenPlan !== null && contact.trim().length >= 3 : message.trim().length >= 3);
   // lời mời chỉ cho tài khoản thường chưa nhận lượt tặng; cột chưa có thì coi như chưa nhận
-  const offersBonus = !interestMode && Boolean(user) && profile?.feedbackBonusGranted !== true && !profile?.aiTrialExempt && profile?.plan !== 'pro';
-  const title = interestMode ? 'Góp ý cách xếp lại lịch' : 'Góp ý cho Nhịp';
+  const offersBonus = purpose === 'general' && Boolean(user) && profile?.feedbackBonusGranted !== true && !profile?.aiTrialExempt && profile?.plan !== 'pro';
+  const title = interestMode ? 'Góp ý cách xếp lại lịch' : urgentMode ? 'Báo lỗi gấp' : buyMode ? 'Liên hệ mua gói' : 'Góp ý cho Nhịp';
+  const subtitle = interestMode
+    ? 'Một câu hỏi về phiên bản sau beta'
+    : urgentMode
+      ? 'Mình xem lỗi này trước các góp ý khác'
+      : buyMode
+        ? 'Mình sẽ nhắn lại để hướng dẫn bạn'
+        : 'Mình đọc từng góp ý để hoàn thiện Nhịp tốt hơn mỗi tuần';
+  const device = isMobile ? 'mobile' : 'desktop';
+  const buildMessage = () => {
+    if (interestMode) return `Ý định trả phí cho xếp lại lịch: ${interest}${interestDetail.trim() ? `\n${interestDetail.trim()}` : ''}`;
+    if (buyMode && chosenPlan) return `[Mua gói] Gói ${chosenPlan.name} (${fmtVnd(chosenPlan.priceVnd)}/${PLAN_PERIOD}, ${chosenPlan.credits} lượt). Mã tài khoản: ${code || 'chưa đăng nhập'}`;
+    if (urgentMode) return `[Khẩn] ${message.trim()}\nTrang: ${pathname} · Thiết bị: ${device} · Mã tài khoản: ${code || 'chưa đăng nhập'}`;
+    return message;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,12 +97,12 @@ export function FeedbackModal() {
     setBusy(true);
     setErr(null);
     const res = await submitFeedback({
-      kind: interestMode ? 'idea' : kind,
-      mood: interestMode ? null : mood,
-      message: interestMode ? `Ý định trả phí cho xếp lại lịch: ${interest}${interestDetail.trim() ? `\n${interestDetail.trim()}` : ''}` : message,
+      kind: urgentMode ? 'bug' : interestMode || buyMode ? 'idea' : kind,
+      mood: interestMode || urgentMode || buyMode ? null : mood,
+      message: buildMessage(),
       contact: interestMode ? '' : contact,
       page: pathname,
-      viewport: isMobile ? 'mobile' : 'desktop',
+      viewport: device,
       userId: user?.id ?? null,
     });
     if (user?.id !== useAuth.getState().user?.id) return;
@@ -116,7 +141,7 @@ export function FeedbackModal() {
           </span>
           <div>
             <h3>{title}</h3>
-            <span className="nsub">{interestMode ? 'Một câu hỏi về phiên bản sau beta' : 'Mình đọc từng góp ý để hoàn thiện Nhịp tốt hơn mỗi tuần'}</span>
+            <span className="nsub">{subtitle}</span>
           </div>
           <button type="button" className="nx" onClick={close} aria-label="Đóng">
             <Icon name="x" />
@@ -129,14 +154,14 @@ export function FeedbackModal() {
               <Icon name="spark" size={24} />
             </span>
             <b>Cảm ơn bạn nhiều!</b>
-            <p>Nhịp đã ghi nhận góp ý này rồi.{bonus > 0 ? ` Bạn được tặng thêm ${bonus} lượt Trợ lý.` : ''}</p>
+            <p>{buyMode ? 'Mình đã nhận và sẽ nhắn lại bạn sớm.' : urgentMode ? 'Mình đã nhận báo lỗi và sẽ xem sớm.' : 'Nhịp đã ghi nhận góp ý này rồi.'}{bonus > 0 ? ` Bạn được tặng thêm ${bonus} lượt Trợ lý.` : ''}</p>
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)}>
             <div className="nmod-b" style={{ gap: 12, padding: '14px 20px 16px' }}>
               {interestMode ? (
                 <>
-                  <div>Bạn có sẵn lòng trả phí để tiếp tục nhờ Nhịp xếp lại lịch sau beta không?</div>
+                  <div>Sau beta, Trợ lý dự kiến có hai gói: {PLANS.map((p) => `${p.name} ${fmtVnd(p.priceVnd)}/${PLAN_PERIOD}`).join(' và ')}. Bạn có sẵn lòng trả phí để tiếp tục nhờ Nhịp xếp lại lịch không?</div>
                   <div className="fb-kinds" role="group" aria-label="Ý định trả phí">
                     {INTEREST_ANSWERS.map((answer) => (
                       <button key={answer} type="button" className={`fb-kind ai${interest === answer ? ' on' : ''}`} aria-pressed={interest === answer} onClick={() => setInterest(answer)}>
@@ -155,6 +180,58 @@ export function FeedbackModal() {
                     />
                   </div>
                   <div className="fb-meta">Gửi câu trả lời không tạo đăng ký hoặc khoản phí.</div>
+                </>
+              ) : buyMode ? (
+                <>
+                  <div>Bạn quan tâm gói nào?</div>
+                  <div className="fb-kinds" role="group" aria-label="Chọn gói">
+                    {PLANS.map((p) => (
+                      <button key={p.id} type="button" className={`fb-kind gold${planId === p.id ? ' on' : ''}`} aria-pressed={planId === p.id} onClick={() => setPlanId(p.id)}>
+                        {p.name} · {fmtVnd(p.priceVnd)}/{PLAN_PERIOD}
+                      </button>
+                    ))}
+                  </div>
+                  {chosenPlan && <div className="fb-meta">{chosenPlan.credits} lượt mỗi {PLAN_PERIOD}, {chosenPlan.note}.</div>}
+                  <AccountCode userId={user?.id} buttonClass="b sm" />
+                  <div className="fb-field">
+                    <input
+                      type="text"
+                      value={contact}
+                      maxLength={160}
+                      aria-label="Cách để mình nhắn lại"
+                      placeholder="Email hoặc @Threads để mình nhắn lại"
+                      onChange={(e) => setContact(e.target.value)}
+                    />
+                  </div>
+                  <div className="fb-meta">Gửi yêu cầu này không tạo đăng ký hoặc khoản phí. Mình sẽ nhắn để hướng dẫn thanh toán.</div>
+                </>
+              ) : urgentMode ? (
+                <>
+                  <div className="fb-field">
+                    <textarea
+                      rows={4}
+                      value={message}
+                      maxLength={1700}
+                      aria-label="Mô tả lỗi gấp"
+                      placeholder="Bạn đang bấm ở đâu và điều gì xảy ra? Lỗi này đang chặn bạn làm gì?"
+                      onChange={(e) => {
+                        setMessage(e.target.value);
+                        if (err) setErr(null);
+                      }}
+                    />
+                  </div>
+                  <AccountCode userId={user?.id} buttonClass="b sm" />
+                  <div className="fb-field">
+                    <input
+                      type="text"
+                      value={contact}
+                      maxLength={160}
+                      aria-label="Liên hệ (không bắt buộc)"
+                      placeholder="Email hoặc @Threads để mình phản hồi (tùy chọn)"
+                      onChange={(e) => setContact(e.target.value)}
+                    />
+                  </div>
+                  <div className="fb-meta">Tin nhắn được đánh dấu [Khẩn] và tự kèm trang bạn đang mở, loại thiết bị và mã tài khoản.</div>
                 </>
               ) : (
                 <>
@@ -237,7 +314,7 @@ export function FeedbackModal() {
                 Kèm trang {pathname} và loại thiết bị ({isMobile ? 'mobile' : 'desktop'}). {user ? 'Gắn với tài khoản đang đăng nhập.' : ''}
               </span>
               <button type="submit" className="b w sm" disabled={busy || !canSend}>
-                {busy ? 'Đang gửi…' : 'Gửi góp ý'}
+                {busy ? 'Đang gửi…' : buyMode ? 'Gửi yêu cầu' : urgentMode ? 'Gửi báo lỗi' : 'Gửi góp ý'}
               </button>
             </div>
           </form>
