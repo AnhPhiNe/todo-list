@@ -182,7 +182,7 @@ export function MobileStats() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div>
               <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Nhịp tập trung</div>
-              <div className="m-num" style={{ fontSize: 12, color: '#CFC3FF', fontWeight: 600, marginTop: 2 }}>
+              <div className="m-num" style={{ fontSize: 12, color: '#BFD9FF', fontWeight: 600, marginTop: 2 }}>
                 {range === 7 && barSelected
                   ? `${barSelected.label}: ${fmtDuration(barSelected.minutes)} · ${barSelected.minutes >= goalMin ? 'Đạt mục tiêu' : 'Chưa đạt'}`
                   : `Cao nhất: ${fmtDuration(Math.max(0, ...series.map((s) => s.minutes)))} · Mục tiêu ${fmtDuration(goalMin)}`}
@@ -202,10 +202,10 @@ export function MobileStats() {
                   const on = idx === selBar;
                   const hit = pt.minutes >= goalMin;
                   const bg = hit
-                    ? 'linear-gradient(180deg, #DBD1FF, #9B8CFF)'
+                    ? 'linear-gradient(180deg, #D3E6FF, #7DB4F0)'
                     : pt.minutes > 0
-                      ? 'rgba(184, 168, 255, 0.34)'
-                      : 'rgba(184, 168, 255, 0.14)';
+                      ? 'rgba(158, 194, 255, 0.34)'
+                      : 'rgba(158, 194, 255, 0.14)';
                   return (
                     <button key={pt.date} type="button" onClick={() => setSelBar(idx)} style={{ minHeight: 44, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
                       <span className="m-num" style={{ fontSize: 11.5, fontWeight: 700, color: on ? '#fff' : 'rgba(220,230,246,0.86)' }}>
@@ -240,7 +240,7 @@ export function MobileStats() {
                   <text x="2" y={goalY} fontSize="9.5" fill="rgba(255,210,122,0.8)">{Math.round(goalMin / 60)}g</text>
                   <line x1="28" x2="328" y1={goalY} y2={goalY} stroke="rgba(255,210,122,0.45)" strokeDasharray="4 4" />
                   {areaD && <path d={areaD} fill="url(#m-st-area)" />}
-                  {pathD && <path d={pathD} fill="none" stroke="#C4B5FF" strokeWidth="2.5" strokeLinecap="round" />}
+                  {pathD && <path d={pathD} fill="none" stroke="#B5D2FF" strokeWidth="2.5" strokeLinecap="round" />}
                   {pts.map(([x, y], i) => (
                     <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={i === pts.length - 1 ? 4 : 2.2} fill="#EFEAFF" stroke="#1B2B48" strokeWidth="1.4" />
                   ))}

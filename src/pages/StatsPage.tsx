@@ -174,7 +174,7 @@ export function StatsPage() {
       <g>
         <line className="goal" x1={L} x2={PR} y1={yGoal} y2={yGoal} />
         <rect x={PR + 8} y={yGoal - 11} width={72} height={22} rx={11} fill="rgba(158,194,255,.14)" stroke="rgba(158,194,255,.3)" />
-        <text x={PR + 44} y={yGoal + 3.5} textAnchor="middle" style={{ fill: '#E5DEFF', fontSize: 11, fontWeight: 700 }}>
+        <text x={PR + 44} y={yGoal + 3.5} textAnchor="middle" style={{ fill: '#DCEBFF', fontSize: 11, fontWeight: 700 }}>
           {goalText}
         </text>
       </g>
@@ -186,16 +186,16 @@ export function StatsPage() {
           <stop offset="1" stopColor="#4F95DC" stopOpacity=".22" />
         </linearGradient>
         <linearGradient id="gbPeak" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#CFC3FF" stopOpacity=".95" />
-          <stop offset="1" stopColor="#7C6AE8" stopOpacity=".3" />
+          <stop offset="0" stopColor="#BFD9FF" stopOpacity=".95" />
+          <stop offset="1" stopColor="#4F95DC" stopOpacity=".3" />
         </linearGradient>
         <linearGradient id="gbSub" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#9EC2FF" stopOpacity=".24" />
-          <stop offset="1" stopColor="#8E7CE6" stopOpacity=".06" />
+          <stop offset="1" stopColor="#5E9FE0" stopOpacity=".06" />
         </linearGradient>
         <linearGradient id="gbToday" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#C4B6FF" stopOpacity=".66" />
-          <stop offset="1" stopColor="#7A68E6" stopOpacity=".18" />
+          <stop offset="0" stopColor="#B5D2FF" stopOpacity=".66" />
+          <stop offset="1" stopColor="#4F95DC" stopOpacity=".18" />
         </linearGradient>
         <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={IRIS} stopOpacity=".28" />
@@ -241,7 +241,7 @@ export function StatsPage() {
                         strokeWidth={!isHit ? 1 : undefined}
                       />
                     )}
-                    {isHit && <line x1={x + 6} x2={x + w - 6} y1={y + 1.5} y2={y + 1.5} stroke="#E8E1FF" strokeWidth="2" strokeLinecap="round" />}
+                    {isHit && <line x1={x + 6} x2={x + w - 6} y1={y + 1.5} y2={y + 1.5} stroke="#E1EEFF" strokeWidth="2" strokeLinecap="round" />}
                   </>
                 )}
                 {p.minutes > 0 && (
@@ -250,7 +250,7 @@ export function StatsPage() {
                     x={cx}
                     y={labelY}
                     textAnchor="middle"
-                    style={{ fill: isBest ? '#F4F0FF' : isHit ? '#E5DEFF' : p.isToday ? '#DCD3FF' : 'rgba(218,224,242,.76)' }}
+                    style={{ fill: isBest ? '#F4F0FF' : isHit ? '#DCEBFF' : p.isToday ? '#D3E6FF' : 'rgba(218,224,242,.76)' }}
                   >
                     {lbl}
                   </text>
@@ -306,7 +306,7 @@ export function StatsPage() {
         {best && bi >= 0 && best.minutes > 0 && (
           <g>
             <circle cx={xv(bi)} cy={yv(best.minutes)} r={9} fill={IRIS} opacity=".2" />
-            <circle cx={xv(bi)} cy={yv(best.minutes)} r={4.5} fill="#EAE4FF" stroke="#16233C" strokeWidth="2" />
+            <circle cx={xv(bi)} cy={yv(best.minutes)} r={4.5} fill="#E4F0FF" stroke="#16233C" strokeWidth="2" />
             <text x={Math.max(L + 36, Math.min(PR - 36, xv(bi)))} y={Math.max(14, yv(best.minutes) - 11)} textAnchor="middle" style={{ fill: '#ECE6FF', fontSize: 11.5, fontWeight: 700 }}>
               {fmtCompact(best.minutes)}
             </text>
@@ -388,7 +388,7 @@ export function StatsPage() {
             Nhịp tập trung
             <div className="ckey" style={{ display: range === 7 && !table && !empty ? 'inline-flex' : 'none' }}>
               <span>
-                <i style={{ background: 'linear-gradient(180deg,#C5B8FF,#7A68E6)' }} />
+                <i style={{ background: 'linear-gradient(180deg,#B8D4FF,#4F95DC)' }} />
                 Đạt mục tiêu
               </span>
               <span>
@@ -496,7 +496,7 @@ export function StatsPage() {
                     const bg = isPeak
                       ? 'linear-gradient(180deg,#FFE49E 0%,rgba(255,210,122,.44) 100%)'
                       : v > 0
-                        ? `linear-gradient(180deg,rgba(198,186,255,${(0.32 + a * 0.44).toFixed(2)}) 0%,rgba(148,132,232,${(0.14 + a * 0.24).toFixed(2)}) 100%)`
+                        ? `linear-gradient(180deg,rgba(178,210,255,${(0.32 + a * 0.44).toFixed(2)}) 0%,rgba(94,159,224,${(0.14 + a * 0.24).toFixed(2)}) 100%)`
                         : undefined;
                     return (
                       <span

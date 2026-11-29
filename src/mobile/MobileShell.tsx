@@ -241,13 +241,14 @@ export function MobileShell() {
               borderRadius: 18,
               width: '100%',
               textAlign: 'left',
-              background: 'linear-gradient(135deg, rgba(143,123,255,0.14), rgba(255,210,122,0.08))',
-              border: '1px solid rgba(196,184,255,0.22)',
+              // góp ý không phải AI: dùng vàng nắng thay tím Dusk Iris (DESIGN.md)
+              background: 'linear-gradient(135deg, rgba(255,210,122,0.14), rgba(255,255,255,0.05))',
+              border: '1px solid rgba(255,210,122,0.28)',
             }}
           >
             <MIcon name="chat" size={17} style={{ color: '#FFD27A' }} />
             <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>Góp ý cho bản Beta</span>
-            <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.65)' }}>15 giây ›</span>
+            <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.78)' }}>15 giây</span>
           </button>
         </div>
       </BottomSheet>
