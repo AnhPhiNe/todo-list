@@ -32,18 +32,18 @@ export function makeId(prefix = 'i'): string {
   return `${prefix}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 }
 
-/** Nhật ký mẫu: khoảng ba phần tư số ngày trong 26 ngày qua có một trang (hôm nay chưa viết). */
-const JOURNAL_SAMPLES: Array<[string, string, string]> = [
-  ['Làm xong bản nháp slide trước giờ hẹn, cảm giác rất nhẹ đầu.', 'Lướt điện thoại mất 40 phút đầu giờ chiều.', 'Ôn chương 4 Giải tích'],
-  ['Chạy liền được 3 km buổi chiều mát mà không cần dừng lại.', 'Ngủ hơi muộn nên sáng khởi động hơi chậm.', 'Gửi email đề cương cho thầy'],
-  ['Buổi họp nhóm chốt được hướng đi rõ ràng, mọi người đều vui.', 'Bị gián đoạn nhiều bởi tin nhắn nhỏ lẻ.', 'Sửa lỗi màn hình đăng nhập'],
-  ['Đọc trọn vẹn 35 trang sách trong tiếng mưa rất yên tĩnh.', 'Chưa uống đủ nước trong ngày.', 'Chuẩn bị đồ ăn cho tuần mới'],
-  ['Thuyết trình trôi chảy, tự tin hơn lần trước rất nhiều.', 'Ăn trưa muộn nên chiều hơi uể oải.', 'Nghỉ ngơi, đi dạo công viên'],
-  ['Tập trung sâu trọn vẹn 2 phiên sáng, xong việc khó nhất sớm.', 'Hơi phân tán khi chuyển giữa hai đầu việc.', 'Hoàn tất rà soát biểu đồ báo cáo'],
-  ['Dọn góc làm việc gọn gàng, tối ngồi vào bàn thấy dễ chịu hẳn.', 'Trời mưa làm lỡ buổi chạy bộ chiều.', 'Tập giãn cơ 20 phút tại nhà'],
-  ['Giải xong trọn bộ bài tập Xác suất tưởng khó mà lại mượt.', 'Hơi ôm nhiều việc nhỏ cùng lúc.', 'Chọn tối đa 3 việc chính cho ngày mai'],
-  ['Giữ được thói quen thiền sáng rất đều, tâm trí sáng hẳn.', 'Mất nhịp sau cuộc gọi kéo dài.', 'Viết xong dàn ý báo cáo thực tập'],
-  ['Nấu bữa tối ngon và gọi về nói chuyện lâu với gia đình.', 'Chưa kịp xem lại ghi chú bài học.', 'Luyện đề Listening TOEIC số 4'],
+/** Nhật ký mẫu (số đầu là tâm trạng khớp nội dung, 0 mệt ... 4 tuyệt): khoảng ba phần tư số ngày trong 26 ngày qua có một trang (hôm nay chưa viết). */
+const JOURNAL_SAMPLES: Array<[number, string, string, string]> = [
+  [3, 'Làm xong bản nháp slide trước giờ hẹn, cảm giác rất nhẹ đầu.', 'Lướt điện thoại mất 40 phút đầu giờ chiều.', 'Ôn chương 4 Giải tích'],
+  [4, 'Chạy liền được 3 km buổi chiều mát mà không cần dừng lại.', 'Ngủ hơi muộn nên sáng khởi động hơi chậm.', 'Gửi email đề cương cho thầy'],
+  [4, 'Buổi họp nhóm chốt được hướng đi rõ ràng, mọi người đều vui.', 'Bị gián đoạn nhiều bởi tin nhắn nhỏ lẻ.', 'Sửa lỗi màn hình đăng nhập'],
+  [3, 'Đọc trọn vẹn 35 trang sách trong tiếng mưa rất yên tĩnh.', 'Chưa uống đủ nước trong ngày.', 'Chuẩn bị đồ ăn cho tuần mới'],
+  [4, 'Thuyết trình trôi chảy, tự tin hơn lần trước rất nhiều.', 'Ăn trưa muộn nên chiều hơi uể oải.', 'Nghỉ ngơi, đi dạo công viên'],
+  [4, 'Tập trung sâu trọn vẹn 2 phiên sáng, xong việc khó nhất sớm.', 'Hơi phân tán khi chuyển giữa hai đầu việc.', 'Hoàn tất rà soát biểu đồ báo cáo'],
+  [3, 'Dọn góc làm việc gọn gàng, tối ngồi vào bàn thấy dễ chịu hẳn.', 'Trời mưa làm lỡ buổi chạy bộ chiều.', 'Tập giãn cơ 20 phút tại nhà'],
+  [4, 'Giải xong trọn bộ bài tập Xác suất tưởng khó mà lại mượt.', 'Hơi ôm nhiều việc nhỏ cùng lúc.', 'Chọn tối đa 3 việc chính cho ngày mai'],
+  [3, 'Giữ được thói quen thiền sáng rất đều, tâm trí sáng hẳn.', 'Mất nhịp sau cuộc gọi kéo dài.', 'Viết xong dàn ý báo cáo thực tập'],
+  [3, 'Nấu bữa tối ngon và gọi về nói chuyện lâu với gia đình.', 'Chưa kịp xem lại ghi chú bài học.', 'Luyện đề Listening TOEIC số 4'],
 ];
 
 function seedJournal(today: IsoDate): JournalEntry[] {
@@ -55,7 +55,8 @@ function seedJournal(today: IsoDate): JournalEntry[] {
   let si = 0;
   for (let k = 1; k <= 26; k++) {
     if (r(k) < 0.26) continue;
-    out.push({ date: addDays(today, -k), mood: Math.min(4, Math.floor(r(k * 2.7 + 1) * 5)), answers: [...JOURNAL_SAMPLES[si % JOURNAL_SAMPLES.length]] });
+    const [mood, ...answers] = JOURNAL_SAMPLES[si % JOURNAL_SAMPLES.length];
+    out.push({ date: addDays(today, -k), mood, answers: answers as [string, string, string] });
     si++;
   }
   return out.reverse();

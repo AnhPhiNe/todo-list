@@ -1,3 +1,4 @@
+import { activeGoalCount } from '../lib/goals';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
@@ -104,7 +105,7 @@ export function MobileShell() {
   const focusToday = dayStats(data.focus, today).total;
   const habDoneToday = data.habits.filter((h) => h.log[today]).length;
   const bestStreak = data.habits.reduce((m, h) => Math.max(m, streak(h, today)), 0);
-  const activeGoals = data.goals.filter((g) => !g.done).length;
+  const activeGoals = activeGoalCount(data.goals);
   const weekHabitPct = habitRate(data.habits, today, 7);
 
   const closeMore = () => {
@@ -203,7 +204,7 @@ export function MobileShell() {
                   onClick={() => {
                     setMoreOpen(false);
                     if (it.isSettings) setSettingsOpen(true);
-                    else if (it.path) navigate(it.path);
+                    else if (it.path) navigate(it.path, { replace: true }); // thay mục lịch sử của bảng, Back không lùi về trang cũ qua một bước thừa
                   }}
                   style={{
                     minHeight: 82,

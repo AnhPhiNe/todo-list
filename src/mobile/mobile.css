@@ -198,6 +198,11 @@
   border-radius: 50%;
 }
 
+/* việc đã xong gạch ngang vẫn giữ chữ đủ tương phản (≥4.5:1) trên nền chip */
+.m-trunc[style*="line-through"] {
+  opacity: 0.8 !important;
+}
+
 .m-trunc {
   overflow: hidden;
   text-overflow: ellipsis;

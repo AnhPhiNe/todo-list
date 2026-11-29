@@ -654,9 +654,9 @@ export function InboxPage() {
           </div>
 
           <aside className="td" aria-label="Hôm nay">
-            <h3>
+            <h2>
               Hôm nay<span>còn {fmtDuration(freeTotal)} trống</span>
-            </h3>
+            </h2>
             <div className={'tl' + (selTask ? ' pick' : '')}>
               {hoursLines.map((h) => {
                 const major = h % 2 === 0;

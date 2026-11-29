@@ -40,7 +40,8 @@ interface State {
   /** Đặt lại dữ liệu mẫu nhưng cho phép hoàn tác. Dùng cho nút trong Cài đặt. */
   resetDemoUndoable: () => void;
   /** Thêm việc từ một câu gõ nhanh đã phân tích; tạo luôn nhãn mới nếu cần, chỉ một bước hoàn tác. */
-  addQuickTask: (parsed: QuickAddResult, scheduledDate?: string) => string | null;
+  /** scheduledDate: xếp thẳng vào lịch ngày đó; start (kèm scheduledDate): giờ bắt đầu, phút từ 0h. */
+  addQuickTask: (parsed: QuickAddResult, scheduledDate?: string, start?: number) => string | null;
 
   addTask: (input: Pick<Task, 'title'> & Partial<Task>, rule?: RepeatCadence | RepeatRule) => string;
   refreshRepeats: (day: string, last?: string) => void;
@@ -113,7 +114,7 @@ export const useStore = create<State>()(
       resetDemo: () => set({ data: seedData(today()), toast: null, history: [] }),
       // điều Trợ lý đã nhớ là của người dùng, không phải dữ liệu mẫu: giữ lại
       resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', (d) => ({ ...seedData(today()), memories: d.memories })),
-      addQuickTask: (parsed, scheduledDate) => {
+      addQuickTask: (parsed, scheduledDate, start) => {
         if (!parsed.title) return null;
         const id = makeId('t');
         get().change(`Đã thêm “${parsed.title}”`, (d) => {
@@ -135,6 +136,7 @@ export const useStore = create<State>()(
             duration: parsed.duration ?? 30,
             status: scheduledDate ? 'scheduled' : 'inbox',
             ...(scheduledDate ? { date: scheduledDate } : {}),
+            ...(scheduledDate && start !== undefined ? { start } : {}),
             createdAt: today(),
             ...(parsed.due ? { due: parsed.due } : {}),
             ...(parsed.dueTime !== undefined ? { dueTime: parsed.dueTime } : {}),

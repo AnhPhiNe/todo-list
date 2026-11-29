@@ -624,9 +624,9 @@ export function LichPage() {
           <section className="view w" aria-label="7 ngày">
             <aside className="tray scroll" aria-label="Việc chưa xếp lịch">
               <div className="sec">
-                <h3>
+                <h2>
                   Chưa xếp lịch <span>{trayTasks.length}</span>
-                </h3>
+                </h2>
                 <Tray {...trayProps} />
                 <div className="trh">Kéo một việc vào ô giờ</div>
               </div>
@@ -760,9 +760,9 @@ export function LichPage() {
                 )}
               </div>
               <div className="sec">
-                <h3>
+                <h2>
                   Chưa xếp lịch <span>{trayTasks.length}</span>
-                </h3>
+                </h2>
                 <Tray {...trayProps} />
                 <div className="trh">Bấm “+ Xếp” để đặt vào giờ trống gần nhất, hoặc kéo thả vào lịch</div>
               </div>

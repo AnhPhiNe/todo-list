@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { Icon } from '../components/Icon';
 import {
+  activeGoalCount,
   addMonthsKeepDay,
   currentMilestone,
   goalTaskDone,
@@ -218,7 +219,7 @@ export function GoalsPage() {
 
   return (
     <div className="pg-goals" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Mục tiêu" sub={`${act.length} đang theo đuổi`}>
+      <PageHeader title="Mục tiêu" sub={`${activeGoalCount(goals)} đang theo đuổi`}>
         <button className="b w" type="button" id="addG" onClick={() => openForm(null)}>
           <Icon name="plus" />
           Mục tiêu <kbd style={{ background: 'rgba(0,0,0,.12)', color: '#13221A' }}>N</kbd>

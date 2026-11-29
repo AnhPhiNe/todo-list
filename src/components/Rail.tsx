@@ -1,3 +1,4 @@
+import { activeGoalCount } from '../lib/goals';
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
@@ -44,7 +45,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
   }, [liveRun, livePaused]);
 
   const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
-  const goals = data.goals.filter((g) => !g.done).length;
+  const goals = activeGoalCount(data.goals);
   const hDone = data.habits.filter((h) => h.log[td]).length;
   const focusToday = dayStats(data.focus, td).total;
   const goalMin = data.settings.focusGoalMinutes;

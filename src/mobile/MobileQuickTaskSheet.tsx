@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { isRealEnter } from '../lib/keys';
 import { parseQuickAdd } from '../lib/quickadd';
-import { fmtClock, fmtDuration } from '../lib/time';
+import { WEEKDAY_SHORT, fmtClock, fmtDayMonth, fmtDuration, weekday } from '../lib/time';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
@@ -16,6 +16,7 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
   const labels = useStore((s) => s.data.labels);
   const addQuickTask = useStore((s) => s.addQuickTask);
   const [draft, setDraft] = useState('');
+  const [timeMode, setTimeMode] = useState<'due' | 'at'>('due');
   const input = useRef<HTMLInputElement>(null);
   const parsed = draft.trim() ? parseQuickAdd(draft, { today, labels }) : null;
   const label = labels.find((item) => item.id === parsed?.labelId);
@@ -24,7 +25,13 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
 
   const submit = () => {
     if (!parsed?.title) return;
-    addQuickTask(parsed, forToday ? today : undefined);
+    if (parsed.dueTime !== undefined && timeMode === 'at') {
+      // Hẹn giờ: xếp vào lịch ngày đã gõ (hoặc hôm nay) bắt đầu đúng giờ đó, không đặt hạn chót
+      const { due, dueTime, ...rest } = parsed;
+      addQuickTask(rest, due ?? today, dueTime);
+    } else {
+      addQuickTask(parsed, forToday ? today : undefined);
+    }
     onClose();
   };
 
@@ -53,11 +60,21 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
         />
         {parsed && (
           <div className="m-quick-details" aria-live="polite">
-            {parsed.due && <span><MIcon name="cal" size={12} /> {parsed.due}</span>}
+            {parsed.due && <span><MIcon name="cal" size={12} /> {WEEKDAY_SHORT[weekday(parsed.due)]}, {fmtDayMonth(parsed.due)}</span>}
             {parsed.dueTime !== undefined && <span><MIcon name="clock" size={12} /> {fmtClock(parsed.dueTime)}</span>}
             {parsed.duration !== undefined && <span>{fmtDuration(parsed.duration)}</span>}
             {label && <span><i style={{ background: label.color }} />{label.name}</span>}
             {parsed.urgent && <span className="m-slot-coral">Gấp</span>}
+          </div>
+        )}
+        {parsed?.dueTime !== undefined && (
+          <div className="m-seg" role="group" aria-label="Ý nghĩa của giờ">
+            <button type="button" className={timeMode === 'due' ? 'on' : ''} aria-pressed={timeMode === 'due'} onClick={() => setTimeMode('due')}>
+              Hạn chót
+            </button>
+            <button type="button" className={timeMode === 'at' ? 'on' : ''} aria-pressed={timeMode === 'at'} onClick={() => setTimeMode('at')}>
+              Hẹn giờ
+            </button>
           </div>
         )}
         <button type="button" className="m-btn m-btn--primary m-btn--tall" disabled={!parsed?.title} onClick={submit}>

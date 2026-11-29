@@ -80,8 +80,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .ph h1 .rg{font:700 18px var(--fd);color:var(--tx3);margin-left:12px;letter-spacing:-.01em}
 .sec{padding:2px 4px}
 .sec+.sec{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
-.sec h3{font:700 14.5px var(--fd);display:flex;align-items:center;gap:8px}
-.sec h3 span{margin-left:auto;font:700 12px var(--fb);color:var(--tx3)}
+.sec h2,.sec h3{font:700 14.5px var(--fd);display:flex;align-items:center;gap:8px}
+.sec h2 span,.sec h3 span{margin-left:auto;font:700 12px var(--fb);color:var(--tx3)}
 .ph p{color:var(--tx2);font-size:14.5px;margin-top:8px}
 .ph .acts{margin-left:auto;display:flex;gap:8px;align-items:center}
 .b{height:40px;padding:0 16px;border-radius:99px;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:#fff;text-decoration:none;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.17);transition:transform .4s var(--spring),background .2s,border-color .2s;white-space:nowrap}

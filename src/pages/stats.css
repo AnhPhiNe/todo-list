@@ -52,12 +52,12 @@
 .pg-stats .lrow:hover{background:rgba(255,255,255,.055)}
 .pg-stats .lrow-nm{display:flex;align-items:center;gap:7px;min-width:0;font-size:13px;font-weight:600;color:var(--st-sub)}
 .pg-stats .lrow-nm i{width:8px;height:8px;border-radius:50%;flex:none}
-.pg-stats .lrow-nm em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-stats .lrow-nm em{color:#F5F8FC;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pg-stats .lrow-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;display:block}
 .pg-stats .lrow-bar i{display:block;height:100%;border-radius:99px;transition:width .4s var(--out),filter .16s}
 .pg-stats .lrow:hover .lrow-bar i{filter:brightness(1.12)}
 .pg-stats .lrow-t{text-align:right;font-size:13px;font-weight:700;color:var(--st-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pg-stats .lrow-p{text-align:right;font-size:12.5px;font-weight:600;color:var(--st-sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg-stats .lrow-p{text-align:right;font-size:12.5px;font-weight:600;color:#F5F8FC;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* Dải nhịp Giờ vàng 19 khung giờ: phân tách sạch giờ 0p và khung giờ vàng tỏa nắng của Hôm nay */
 .pg-stats .strip{display:grid;grid-template-columns:repeat(19,1fr);gap:5px;height:46px;align-items:stretch;margin-top:8px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,.09)}
@@ -68,9 +68,10 @@
 .pg-stats .gcol i.pk{box-shadow:inset 0 1px 0 rgba(255,250,224,.75)}
 .pg-stats .gcol:hover i.act,.pg-stats .gcol:hover i.pk{transform:scaleY(1.08);filter:brightness(1.1)}
 .pg-stats .gcol:hover i.z{background:rgba(184,168,255,.45)}
-.pg-stats .sl{display:grid;grid-template-columns:repeat(19,1fr);gap:5px;margin-top:6px;font-size:11.5px;font-weight:600;color:var(--st-dim);font-variant-numeric:tabular-nums}
-.pg-stats .sl span{grid-row:1;text-align:center;white-space:nowrap;overflow:visible}
-.pg-stats .coach-note{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:12.5px;color:var(--st-sub);font-weight:500}
+.pg-stats .sl{display:grid;grid-template-columns:repeat(19,1fr);gap:5px;margin-top:6px;font-size:11.5px;font-weight:600;color:#F5F8FC;font-variant-numeric:tabular-nums}
+.pg-stats .sl span{color:#F5F8FC;grid-row:1;text-align:center;white-space:nowrap;overflow:visible}
+.pg-stats .coach-note{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:12.5px;color:#F5F8FC;font-weight:500}
+.pg-stats .coach-note span{color:#F5F8FC}
 .pg-stats .coach-note svg{width:14px;height:14px;color:#FFD27A;flex:none}
 
 /* tooltip neo sát cột/điểm */
