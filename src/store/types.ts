@@ -140,10 +140,22 @@ export const goalSchema = z.object({
 });
 export type Goal = z.infer<typeof goalSchema>;
 
+export const NOTIFY_LEADS = [5, 10, 15, 30] as const;
+export type NotifyLead = (typeof NOTIFY_LEADS)[number];
+
+/** Thông báo nhắc việc và thói quen. Không có thì coi như tắt, báo trước 10 phút, nhắc cả thói quen. */
+export const notifySchema = z.object({
+  enabled: z.boolean(),
+  leadMinutes: z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(30)]),
+  habits: z.boolean(),
+});
+export type NotifySettings = z.infer<typeof notifySchema>;
+
 export const settingsSchema = z.object({
   glass: z.enum(['trong', 'canbang', 'dam']),
   focusGoalMinutes: z.number().int().positive(),
   displayName: z.string().trim().max(20).optional(),
+  notify: notifySchema.optional(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

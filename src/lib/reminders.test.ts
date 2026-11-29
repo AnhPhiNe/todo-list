@@ -1,0 +1,97 @@
+import { emptyData } from '../store/seed';
+import type { AppData, Habit, Task, TaskSeries } from '../store/types';
+import { computeReminders, dueReminders, MAX_REMINDERS, notifyOf } from './reminders';
+
+// 10/12/2026, 09:00 giờ máy
+const NOW = new Date(2026, 11, 10, 9, 0, 0);
+
+const task = (over: Partial<Task>): Task => ({
+  id: 't1', title: 'Gọi điện', labelId: 'viec', duration: 30, status: 'scheduled', date: '2026-12-10', start: 14 * 60, createdAt: '2026-12-01', ...over,
+});
+const habit = (over: Partial<Habit> = {}): Habit => ({ id: 'h1', name: 'Tập yoga', labelId: 'suckhoe', perWeek: 5, at: '07:30', log: {}, ...over });
+const withData = (patch: Partial<AppData>): AppData => ({ ...emptyData(), tasks: [], habits: [], ...patch });
+const on = { enabled: true, leadMinutes: 10 as const, habits: true };
+
+describe('computeReminders', () => {
+  it('báo trước giờ bắt đầu việc đúng leadMinutes, kèm khóa và nội dung', () => {
+    const [r] = computeReminders(withData({ tasks: [task({})] }), NOW, on);
+    expect(r.key).toBe('task:t1:2026-12-10:840');
+    expect(new Date(r.fire_at).getTime()).toBe(new Date(2026, 11, 10, 13, 50).getTime());
+    expect(r.title).toBe('Gọi điện');
+    expect(r.body).toBe('Bắt đầu lúc 14:00 · còn 10 phút');
+    expect(r.url).toBe('/hom-nay');
+  });
+
+  it('leadMinutes đổi thì giờ báo và lời báo đổi theo', () => {
+    const [r] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 30 });
+    expect(new Date(r.fire_at).getTime()).toBe(new Date(2026, 11, 10, 13, 30).getTime());
+    expect(r.body).toContain('còn 30 phút');
+  });
+
+  it('bỏ việc đã xong, chưa có giờ hoặc ở hộp việc', () => {
+    const data = withData({
+      tasks: [task({ status: 'done' }), task({ id: 'a', start: undefined }), task({ id: 'b', status: 'inbox', date: undefined, start: undefined })],
+    });
+    expect(computeReminders(data, NOW, on)).toEqual([]);
+  });
+
+  it('bỏ mốc đã qua, kể cả việc bắt đầu chưa tới nhưng giờ báo đã qua', () => {
+    const data = withData({ tasks: [task({ id: 'past', start: 8 * 60 }), task({ id: 'soon', start: 9 * 60 + 5 })] });
+    expect(computeReminders(data, NOW, on)).toEqual([]);
+  });
+
+  it('sinceMs lùi mốc cắt để thấy nhắc vừa đến hạn', () => {
+    const data = withData({ tasks: [task({ start: 9 * 60 + 8 })] });
+    const list = computeReminders(data, NOW, on, NOW.getTime() - 5 * 60000);
+    expect(list).toHaveLength(1);
+    expect(dueReminders(list, NOW.getTime(), new Set())).toHaveLength(1);
+    expect(dueReminders(list, NOW.getTime(), new Set([list[0].key]))).toHaveLength(0);
+  });
+
+  it('chỉ tính 7 ngày tới', () => {
+    const data = withData({ tasks: [task({ id: 'in', date: '2026-12-16' }), task({ id: 'out', date: '2026-12-17' })] });
+    expect(computeReminders(data, NOW, on).map((r) => r.key)).toEqual(['task:in:2026-12-16:840']);
+  });
+
+  it('cắt tên việc dài và giới hạn 200 phần tử theo thứ tự thời gian', () => {
+    const tasks = Array.from({ length: 260 }, (_, i) => task({ id: `t${i}`, date: '2026-12-11', start: i % 1000 === 0 ? 600 : 600 + (i % 400), title: 'x'.repeat(300) }));
+    const list = computeReminders(withData({ tasks }), NOW, on);
+    expect(list).toHaveLength(MAX_REMINDERS);
+    expect(list[0].title.length).toBeLessThanOrEqual(120);
+    const times = list.map((r) => r.fire_at);
+    expect([...times].sort()).toEqual(times);
+  });
+
+  it('buổi lặp ảo của chuỗi cũng được nhắc', () => {
+    const series: TaskSeries = { id: 's1', title: 'Ôn TOEIC', labelId: 'hoc', duration: 60, start: 19 * 60, firstDate: '2026-12-01', cadence: 'daily', skipped: ['2026-12-12'] };
+    const list = computeReminders(withData({ taskSeries: [series] }), NOW, on);
+    const days = list.map((r) => r.key.split(':')[2]);
+    expect(days).toEqual(['2026-12-10', '2026-12-11', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']);
+  });
+
+  it('thói quen có giờ: nhắc đúng giờ mỗi ngày, bỏ ngày đã tick và giờ đã qua', () => {
+    const data = withData({ habits: [habit({ log: { '2026-12-11': true } })] });
+    const list = computeReminders(data, NOW, on);
+    // 10/12 07:30 đã qua, 11/12 đã tick
+    expect(list.map((r) => r.key)).toEqual(['habit:h1:2026-12-12', 'habit:h1:2026-12-13', 'habit:h1:2026-12-14', 'habit:h1:2026-12-15', 'habit:h1:2026-12-16']);
+    expect(list[0].body).toBe('Đến giờ Tập yoga');
+    expect(new Date(list[0].fire_at).getTime()).toBe(new Date(2026, 11, 12, 7, 30).getTime());
+  });
+
+  it('thói quen không giờ hoặc tắt nhắc thói quen thì không có nhắc', () => {
+    expect(computeReminders(withData({ habits: [habit({ at: undefined })] }), NOW, on)).toEqual([]);
+    expect(computeReminders(withData({ habits: [habit()] }), NOW, { ...on, habits: false })).toEqual([]);
+  });
+
+  it('thói quen đã có khối riêng trên lịch hôm đó thì không nhắc đôi', () => {
+    const data = withData({ habits: [habit({ at: '18:00' })], tasks: [task({ id: 'blk', habitId: 'h1', title: 'Tập yoga', date: '2026-12-10', start: 18 * 60 })] });
+    const keys = computeReminders(data, NOW, on).map((r) => r.key);
+    expect(keys).toContain('task:blk:2026-12-10:1080');
+    expect(keys).not.toContain('habit:h1:2026-12-10');
+    expect(keys).toContain('habit:h1:2026-12-11');
+  });
+
+  it('notifyOf dùng mặc định khi chưa cài đặt', () => {
+    expect(notifyOf(emptyData())).toEqual({ enabled: false, leadMinutes: 10, habits: true });
+  });
+});
