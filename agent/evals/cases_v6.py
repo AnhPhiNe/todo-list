@@ -276,4 +276,27 @@ CASES_V6: list[dict] = [
         "message": "Thêm việc đi siêu thị vào tối mai",
         "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": SUN, "start": [1080, 1290], "title_has": "sieu thi"}]},
     },
+    # ---------------- nhìn lại tuần (chỉ đọc số liệu, không tự đề xuất thay đổi)
+    {
+        "id": "NL01",
+        "group": "nhin-lai",
+        "patch": AS_SAT,
+        "message": "Tuần này mình làm ăn thế nào rồi?",
+        "expect": {
+            "ops_count": [0, 0],
+            "tools_all": ["get_focus_stats"],
+            "tools_any": ["get_habits", "get_week_load", "get_tasks"],
+        },
+        "note": "Nhìn lại tuần: đọc số liệu tập trung và thói quen, nhận xét có số, không tạo đề xuất",
+    },
+    {
+        "id": "NL02",
+        "group": "nhin-lai",
+        "message": "Xem giúp mình mấy ngày qua tập trung ra sao, nên chỉnh gì không",
+        "expect": {
+            "tools_all": ["get_focus_stats"],
+            "forbid_types": ["remember", "forget", "complete", "update_task"],
+        },
+        "note": "Được gợi ý chỉnh lịch nhưng không tự ghi nhớ, đánh dấu xong hay sửa việc",
+    },
 ]
