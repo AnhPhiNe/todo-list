@@ -46,12 +46,24 @@ class When:
     notes: list[str] = field(default_factory=list)
     # các cách hiểu khác nhau dẫn tới ngày giờ khác nhau: Agent phải hỏi lại trước khi đề xuất
     ambiguous: list[str] = field(default_factory=list)
+    # chữ gõ không dấu trùng nhiều nghĩa (toi/sang/dem/mot) mà ngữ cảnh trong cụm không phân định:
+    # code không tự đoán; Agent gọi lại với cụm có dấu theo nghĩa nó hiểu, hoặc hỏi người dùng nếu chính nó không chắc
+    rewrite: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         d: dict = {"date": self.date, "start": self.start, "window": list(self.window) if self.window else None}
         if self.date:
             dd = date.fromisoformat(self.date)
             d["weekday"] = WEEKDAY_LONG[dd.weekday()]
+        if self.rewrite:
+            d["rewrite"] = self.rewrite
+            d["note"] = (
+                "Cụm có chữ gõ không dấu mang nhiều nghĩa ("
+                + ", ".join(f"'{x}'" for x in self.rewrite)
+                + "), chưa dùng để tính. Gọi lại resolve_when với cụm CÓ DẤU đúng ý người dùng "
+                "(ví dụ 'sáng thứ 3' hoặc chỉ 'thứ 3' nếu là 'dời sang thứ 3'); nếu chính bạn không chắc thì hỏi lại."
+            )
+            return d
         if self.ambiguous:
             d["ambiguous"] = self.ambiguous
             d["note"] = "Cụm này có nhiều cách hiểu. HỎI LẠI người dùng (đưa các lựa chọn) trước khi đề xuất."
@@ -72,6 +84,32 @@ def resolve_when(text: str, today: date) -> When:
     t = " " + re.sub(r"\s+", " ", fold(cleaned)).strip() + " "
     w = When()
 
+    # ---- chữ gõ không dấu trùng nhiều nghĩa: chỉ dùng khi chính cụm đã phân định, không thì để Agent viết lại có dấu ----
+    toks0 = raw.split()
+    unclear: set[str] = set()
+    for i, tok in enumerate(toks0):
+        nxt = toks0[i + 1] if i + 1 < len(toks0) else ""
+        prev = fold(toks0[i - 1]) if i > 0 else ""
+        prev2 = fold(toks0[i - 2]) if i > 1 else ""
+        if tok == "toi":  # tối / tới
+            clear = (
+                nxt in ("nay", "mai")
+                or prev in ("tuan", "thang", "nam", "buoi")
+                or (prev == "ngay" and (prev2.isdigit() or prev2 in _QTY_WORDS))
+            )
+        elif tok == "sang":  # sáng / sang ("dời sang thứ 3")
+            clear = nxt == "nay"
+        elif tok == "dem":  # đêm / đếm
+            clear = nxt in ("nay", "mai", "qua", "khuya")
+        elif tok == "mot":  # mốt / một
+            clear = prev == "ngay"  # "ngay mot" = ngày mốt; còn lại ("mot gio chieu") để Agent viết lại có dấu
+        else:
+            continue
+        if not clear:
+            unclear.add(tok)
+    if unclear:
+        w.rewrite = sorted(unclear)
+
     # ---- ngày ----
     if (
         re.search(r" (hôm nay|hom nay) ", raw)
@@ -82,7 +120,11 @@ def resolve_when(text: str, today: date) -> When:
     if re.search(r" (?:ngày |ngay )?mai ", raw):
         w.date = (today + timedelta(days=1)).isoformat()
     # gõ không dấu "mot" vẫn được hiểu là mốt, trừ khi câu có chữ "một"
-    if re.search(r" ngay kia ", t) or re.search(r" (ngày mốt|mốt) ", raw) or (re.search(r" (ngay mot|mot) ", t) and "một" not in raw):
+    if (
+        re.search(r" ngay kia ", t)
+        or re.search(r" (ngày mốt|mốt) ", raw)
+        or (re.search(r" (ngay mot|mot) ", t) and "một" not in raw and "mot" not in unclear)
+    ):
         w.date = (today + timedelta(days=2)).isoformat()
     if re.search(r" hom qua ", t):
         w.date = (today - timedelta(days=1)).isoformat()
@@ -139,10 +181,9 @@ def resolve_when(text: str, today: date) -> When:
         toi_next = prev in ("tuan", "thang", "nam") or (prev == "ngay" and (prev2.isdigit() or prev2 in _QTY_WORDS))
         for p, word in PERIOD_WORDS.items():
             # chữ có dấu khớp đúng ("tối"); chữ gõ không dấu ("toi") cũng nhận, trừ "tuần/tháng/năm/3 ngày tới"
-            if tok == word or (tok == p and not (p == "toi" and toi_next)):
+            if tok == word or (tok == p and tok not in unclear and not (p == "toi" and toi_next)):
                 period = period or p
     m = re.search(r" (\d{1,2})\s*(?:h|g|gio|:)\s*(\d{1,2}|ruoi)?(?![\d/])", t)
-    raw_hour = int(m.group(1)) if m else None
     if m:
         h = int(m.group(1))
         mins = 30 if m.group(2) == "ruoi" else int(m.group(2) or 0)
@@ -155,20 +196,6 @@ def resolve_when(text: str, today: date) -> When:
     elif period:
         w.window = PERIODS[period]
 
-    # ---- các trường hợp đã biết là có hai cách hiểu ----
-    toks = raw.split()
-    if "mot" in toks:  # gõ không dấu: "một" (số 1) hay "mốt" (ngày kia)?
-        w.ambiguous.append(f"'mot' là 'một' (số 1) hay 'mốt' (ngày kia, {(today + timedelta(days=2)).isoformat()})?")
-    for i, tok in enumerate(toks):
-        nxt = toks[i + 1] if i + 1 < len(toks) else ""
-        prev = fold(toks[i - 1]) if i > 0 else ""
-        prev2 = fold(toks[i - 2]) if i > 1 else ""
-        toi_clear = prev in ("tuan", "thang", "nam", "buoi") or (prev == "ngay" and (prev2.isdigit() or prev2 in _QTY_WORDS))
-        # Giờ viết kiểu 24 giờ (13h trở lên): "tối" hay "tới" đều ra cùng ngày cùng giờ, không còn mơ hồ.
-        # Giờ nhỏ hơn thì vẫn mơ hồ: "tối thứ 5 lúc 8h" là 20:00, "tới thứ 5 lúc 8h" là 8:00.
-        same_either_way = raw_hour is not None and raw_hour >= 13
-        if tok == "toi" and not toi_clear and nxt not in ("nay", "mai") and not same_either_way:
-            w.ambiguous.append("'toi' là 'tối' (buổi tối) hay 'tới' (sắp tới)?")
     # Chủ nhật + "thứ X tuần sau" KHÔNG gắn cờ ở đây: Agent cũng tự gọi resolve_when("thứ 2 tuần tới") để tính
     # khoảng ngày, nên luật hỏi lại cho trường hợp này nằm trong lời nhắc và chỉ áp cho câu của người dùng.
     return w
