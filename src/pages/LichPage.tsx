@@ -439,7 +439,7 @@ export function LichPage() {
 
     const onDbl = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
-      if (!t.closest('.pg-cal') || t.closest('.ev') || t.closest('.pop')) return;
+      if (!t.closest('.pg-cal') || t.closest('.ev') || t.closest('.pop') || t.closest('.mbl')) return;
       const col = t.closest<HTMLElement>('.dcol');
       if (!col) return;
       const date = col.dataset.day ?? st.current.td;

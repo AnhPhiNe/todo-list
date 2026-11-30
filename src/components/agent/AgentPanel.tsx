@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../Icon';
 import { cancelPending } from '../../lib/agentActions';
 import { useAssistant } from '../../store/assistant';
+import { MemoryButton } from '../MemoryDialog';
 import { AgentChat } from './AgentChat';
 
 /** Khung Trợ lý trượt ra từ bên phải, mở được ở mọi trang (trừ trang Trợ lý, nơi chat đã chiếm cả trang). */
@@ -59,6 +60,7 @@ export function AgentPanel() {
         <Icon name="spark" size={17} style={{ color: '#FFD27A' }} />
         <b>Trợ lý Nhịp</b>
         <span className="ap-acts">
+          <MemoryButton />
           {msgs.length > 0 && (
             <button type="button" className="ap-btn" disabled={busy} onClick={clear} title="Cuộc trò chuyện mới">
               Mới

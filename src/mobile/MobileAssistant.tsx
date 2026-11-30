@@ -29,6 +29,7 @@ import { Link } from 'react-router-dom';
 import { remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { MAX_MEMORIES } from '../store/types';
+import { MemoryButton } from '../components/MemoryDialog';
 import { MIcon } from './MobileIcons';
 import './assistant.css';
 
@@ -85,6 +86,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
           {configured && user && <span className="m-num m-ai-quota">{trialQuotaShort(profile)}</span>}
         </div>
         <div className="m-ai-tools">
+          <MemoryButton mobile />
           {msgs.length > 0 && (
             <button type="button" className="m-btn m-ai-new" disabled={busy} onClick={clear}>
               Mới
@@ -191,19 +193,18 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
 
           <div className={'m-ai-dock' + (isSheet ? ' sheet' : '')}>
             {outOfCredits ? (
-              <div className="m-card m-ai-out">
-                <div>
+              <div className="m-card m-ai-out compact">
+                <div className="m-ai-out-row">
                   <b>Đã hết lượt Trợ lý</b>
-                  Bạn vẫn dùng được các tính năng khác của Nhịp.
-                </div>
-                <div className="po-acts">
-                  <Link to="/goi" className="m-btn m-btn--primary" style={{ flexBasis: '100%' }} onClick={() => useAssistant.getState().setPanel(false)}>
+                  <Link to="/goi" className="m-btn m-btn--primary" onClick={() => useAssistant.getState().setPanel(false)}>
                     Xem gói
                   </Link>
-                  <button type="button" className="m-btn" onClick={openFeedback}>
+                </div>
+                <div className="m-ai-out-sub">
+                  <button type="button" onClick={openFeedback}>
                     Góp ý
                   </button>
-                  <button type="button" className="m-btn" onClick={() => void useAuth.getState().refreshProfile()}>
+                  <button type="button" onClick={() => void useAuth.getState().refreshProfile()}>
                     Kiểm tra lại lượt
                   </button>
                 </div>
