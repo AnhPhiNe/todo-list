@@ -16,9 +16,35 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&display=swap" rel="stylesheet" />
+    <style>
+      html,body{margin:0;background:#0B1427}
+      .boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;color:#fff;background:linear-gradient(180deg,var(--boot-top,#070F24) 0%,var(--boot-hor,#22325C) 100%);font-family:"Bricolage Grotesque",system-ui,sans-serif;z-index:1}
+      .boot::after{content:"";position:absolute;inset:0;background:rgba(7,15,36,.42);pointer-events:none}
+      .boot>*{position:relative;z-index:1}
+      .boot-sun{width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 50% 45%,#FFE3A6,#FFD27A 62%,rgba(255,210,122,0) 72%);box-shadow:0 0 42px 8px rgba(255,210,122,.28);animation:boot-breathe 2.6s ease-in-out infinite}
+      .boot-word{font-size:2.25rem;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+      .boot-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+      @keyframes boot-breathe{0%,100%{transform:scale(.88);opacity:.72}50%{transform:scale(1.06);opacity:1}}
+      @media (prefers-reduced-motion:reduce){.boot-sun{animation:none}}
+    </style>
+    <script>
+      /* Sắc trời theo giờ cho màn chờ, chạy trước bundle */
+      (function () {
+        try {
+          var h = new Date().getHours(), c;
+          if (h >= 5 && h < 9) c = ['#4F95DC', '#F6E3C2'];
+          else if (h >= 9 && h < 16) c = ['#2F84DD', '#D6EDF9'];
+          else if (h >= 16 && h < 19) c = ['#33478A', '#FFB46B'];
+          else c = ['#070F24', '#22325C'];
+          var r = document.documentElement.style;
+          r.setProperty('--boot-top', c[0]);
+          r.setProperty('--boot-hor', c[1]);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status"><div class="boot-sun" aria-hidden="true"></div><div class="boot-word" aria-hidden="true">Nhịp</div><span class="boot-sr">Đang mở Nhịp…</span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

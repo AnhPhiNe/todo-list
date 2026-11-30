@@ -112,7 +112,7 @@ export function AuthModal() {
           {err && <div className="auth-err">{err}</div>}
 
           {configured ? (
-            <button type="button" className="b w auth-google" disabled={busy} onClick={() => void handleGoogle()}>
+            <button type="button" className="b w auth-google" disabled={busy} aria-busy={busy} onClick={() => void handleGoogle()}>
               <GoogleMark />
               <span>{busy ? 'Đang chuyển tới Google…' : 'Tiếp tục với Google'}</span>
             </button>

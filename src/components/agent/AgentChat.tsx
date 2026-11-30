@@ -4,6 +4,7 @@ import type { IconName } from '../icons';
 import { warmAgent } from '../../lib/agentClient';
 import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../../lib/agentActions';
 import { PlanInterestPrompt } from './PlanInterestPrompt';
+import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 import { isRealEnter } from '../../lib/keys';
 import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
@@ -76,6 +77,16 @@ export const STEP_LABEL: Record<string, string> = {
   propose_forget: 'Soạn đề xuất quên điều đã nhớ',
   guard: 'Kiểm tra đề xuất',
 };
+
+/** Tên bước đã xong; công cụ lạ thì không lộ tên kỹ thuật. */
+const stepLabel = (tool: string) => (Object.prototype.hasOwnProperty.call(STEP_LABEL, tool) ? STEP_LABEL[tool]! : 'Một bước xử lý');
+
+/** Dòng chờ khi chưa có chữ trả lời: nói bước đang chạy, chưa có bước nào thì nói đang xem dữ liệu. */
+function thinkingLabel(steps: Msg['steps']): string {
+  const running = steps.find((s) => !s.done);
+  if (running) return runningLabel(running.tool);
+  return steps.length > 0 ? UNKNOWN_RUNNING : 'Đang xem dữ liệu của bạn…';
+}
 
 function renderInlineBold(line: string) {
   return line.split(/(\*\*[^*]+?\*\*)/g).map((part, i) =>
@@ -376,7 +387,7 @@ export function Answer({
             <div className="steps">
               {m.steps.map((s, i) => (
                 <span key={i} className={s.done ? (s.ok === false ? 'bad' : 'ok') : 'run'}>
-                  {STEP_LABEL[s.tool] ?? s.tool}
+                  {s.done ? stepLabel(s.tool) : runningLabel(s.tool)}
                 </span>
               ))}
             </div>
@@ -388,7 +399,7 @@ export function Answer({
               <ol>
                 {m.steps.map((s, i) => (
                   <li key={i} className={s.ok === false ? 'bad' : ''}>
-                    {STEP_LABEL[s.tool] ?? s.tool}
+                    {stepLabel(s.tool)}
                     {s.error ? `: ${s.error}` : ''}
                   </li>
                 ))}
@@ -403,7 +414,7 @@ export function Answer({
         {m.streaming && !m.text && (
           <div className="thinking" aria-label="Đang nghĩ">
             <span className="dots" aria-hidden="true" />
-            <span>Đang xem dữ liệu của bạn…</span>
+            <span>{thinkingLabel(m.steps)}</span>
           </div>
         )}
         {m.error && <ErrorNote m={m} canRetry={canRetry} />}

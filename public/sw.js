@@ -1,5 +1,8 @@
-const CACHE_NAME = 'nhip-pwa-v5';
+const CACHE_NAME = 'nhip-pwa-v6';
+// Vite thay giá trị này bằng mã băm của bản build, để mỗi lần phát hành sw.js đổi byte và trình duyệt cài lại (cache sẵn chunk mới)
+const BUILD_ID = 'dev';
 const CORE_ASSETS = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png'];
+const ASSET_MANIFEST = '/asset-manifest.json';
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';
 
@@ -8,23 +11,52 @@ function assetsOf(html) {
   return [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
 }
 
+/** Danh sách mọi tệp /assets/ của bản build (cả chunk lazy) do plugin Vite sinh; thiếu thì trả mảng rỗng. */
+async function manifestAssets(cache) {
+  try {
+    const res = await cache.match(ASSET_MANIFEST);
+    if (!res) return [];
+    const json = await res.json();
+    return Array.isArray(json.assets) ? json.assets.filter((p) => typeof p === 'string' && p.startsWith('/assets/')) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
 /**
  * Lần mở đầu tiên tải JS/CSS trước khi SW điều khiển trang, nên phải tự cache chúng ở đây,
- * nếu không thì tắt mạng là trang trắng.
+ * nếu không thì tắt mạng là trang trắng. Tệp index.html tham chiếu là bắt buộc (addAll);
+ * các chunk lazy trong asset-manifest.json cache theo khả năng, từng tệp một, lỗi một tệp không làm hỏng việc cài.
  */
 async function precache() {
   const cache = await caches.open(CACHE_NAME);
   await cache.addAll(CORE_ASSETS);
   const index = await cache.match('/index.html');
   if (index) await cache.addAll(assetsOf(await index.text()));
+  try {
+    await cache.add(new Request(ASSET_MANIFEST, { cache: 'reload' }));
+  } catch (e) {
+    return;
+  }
+  const extra = await manifestAssets(cache);
+  await Promise.all(
+    extra.map(async (path) => {
+      if (await cache.match(path)) return;
+      try {
+        await cache.add(path);
+      } catch (e) {
+        /* chunk này sẽ được cache khi dùng lần đầu */
+      }
+    })
+  );
 }
 
-/** Bỏ các tệp /assets/ của bản cũ không còn được index.html đang cache tham chiếu. */
+/** Bỏ các tệp /assets/ của bản cũ không còn được index.html hay asset-manifest đang cache tham chiếu. */
 async function pruneAssets() {
   const cache = await caches.open(CACHE_NAME);
   const index = await cache.match('/index.html');
   if (!index) return;
-  const keep = new Set(assetsOf(await index.text()));
+  const keep = new Set([...assetsOf(await index.text()), ...(await manifestAssets(cache))]);
   const keys = await cache.keys();
   await Promise.all(
     keys

@@ -7,6 +7,7 @@ import { useClock } from '../lib/useClock';
 import { RUN_EVENT, loadRun } from '../store/focus';
 import { SYNC_LABEL, remainingCredits, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
+import { prefetchRoute } from '../lib/routeChunks';
 import { Icon } from './Icon';
 import { GROUPS, ROUTES } from './routes';
 
@@ -107,7 +108,13 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
         <div key={g} style={{ display: 'contents' }}>
           <div className="gl2">{g}</div>
           {ROUTES.filter((r) => r.group === g).map((r) => (
-            <NavLink key={r.key} to={r.path} className={({ isActive }) => 'nv' + (isActive ? ' on' : '')}>
+            <NavLink
+              key={r.key}
+              to={r.path}
+              className={({ isActive }) => 'nv' + (isActive ? ' on' : '')}
+              onMouseEnter={() => prefetchRoute(r.path)}
+              onFocus={() => prefetchRoute(r.path)}
+            >
               <Icon name={r.icon} />
               {r.label}
               {extra(r.key)}

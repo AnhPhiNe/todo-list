@@ -1,10 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../Icon';
 import { cancelPending } from '../../lib/agentActions';
 import { useAssistant } from '../../store/assistant';
 import { MemoryButton } from '../MemoryDialog';
-import { AgentChat } from './AgentChat';
+import { DelayedSkeleton, lazyPage } from '../../lib/lazyRoute';
+
+// khối chat nặng nên chỉ tải khi mở khung
+const AgentChat = lazyPage(() => import('./AgentChat').then((m) => ({ default: m.AgentChat })));
 
 /** Khung Trợ lý trượt ra từ bên phải, mở được ở mọi trang (trừ trang Trợ lý, nơi chat đã chiếm cả trang). */
 export function AgentPanel() {
@@ -82,7 +85,9 @@ export function AgentPanel() {
           </button>
         </span>
       </header>
-      <AgentChat compact />
+      <Suspense fallback={<DelayedSkeleton />}>
+        <AgentChat compact />
+      </Suspense>
     </aside>
   );
 }

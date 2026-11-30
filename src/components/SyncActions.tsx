@@ -29,7 +29,7 @@ export function SyncActions({ buttonClass, exportData }: { buttonClass: string; 
         ) : confirm === 'local' ? (
           <>
             <p>Bản đang lưu trên cloud sẽ bị thay bằng bản trên máy này, kể cả trên các thiết bị khác. Những thay đổi chỉ có ở bản cloud sẽ mất. Hãy tải bản sao trước nếu chưa chắc.</p>
-            <button type="button" className={buttonClass} disabled={busy} onClick={async () => {
+            <button type="button" className={buttonClass} disabled={busy} aria-busy={busy} onClick={async () => {
               setBusy(true);
               const result = await keepLocalVersion();
               setBusy(false);

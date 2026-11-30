@@ -1,5 +1,5 @@
 import { activeGoalCount } from '../lib/goals';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
@@ -26,7 +26,10 @@ import { BottomSheet } from './BottomSheet';
 import { MIcon, type MIconName } from './MobileIcons';
 import { NotifySettings } from '../components/NotifySettings';
 import { SupportSection } from '../components/SupportSection';
-import { MobileAssistantContent } from './MobileAssistant';
+import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
+import { prefetchRoute } from '../lib/routeChunks';
+
+const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
 import './mobile.css';
 
@@ -184,7 +187,7 @@ export function MobileShell() {
         ].map((t) => {
           const on = !moreOpen && pathname.startsWith(t.path);
           return (
-            <button key={t.path} type="button" className={`m-tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => navigate(t.path)}>
+            <button key={t.path} type="button" className={`m-tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onPointerDown={() => prefetchRoute(t.path)} onClick={() => navigate(t.path)}>
               <MIcon name={t.icon} size={20} />
               <span>{t.label}</span>
               {t.badge ? <em className="m-tab-badge m-num">{t.badge}</em> : null}
@@ -227,6 +230,7 @@ export function MobileShell() {
                 <button
                   key={it.name}
                   type="button"
+                  onPointerDown={() => it.path && prefetchRoute(it.path)}
                   onClick={() => {
                     setMoreOpen(false);
                     if (it.isSettings) setSettingsOpen(true);
@@ -296,7 +300,9 @@ export function MobileShell() {
         label="Trợ lý Nhịp"
         tall
       >
-        <MobileAssistantContent isSheet />
+        <Suspense fallback={<DelayedSkeleton />}>
+          <MobileAssistantContent isSheet />
+        </Suspense>
       </BottomSheet>
 
       {toast && (
@@ -454,6 +460,7 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const openAuth = useAuth((s) => s.openAuthModal);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const signOut = useAuth((s) => s.signOut);
+  const [signingOut, setSigningOut] = useState(false);
   const [sureReset, setSureReset] = useState(false);
   const [sureClear, setSureClear] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -529,9 +536,16 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
               type="button"
               className="m-btn"
               style={{ height: 44, padding: '0 12px' }}
-              onClick={() => void signOut().then((ok) => { if (!ok) say('Chưa đăng xuất được. Bạn thử lại nhé.'); })}
+              disabled={signingOut}
+              aria-busy={signingOut}
+              onClick={() => {
+                setSigningOut(true);
+                void signOut()
+                  .then((ok) => { if (!ok) say('Chưa đăng xuất được. Bạn thử lại nhé.'); })
+                  .finally(() => setSigningOut(false));
+              }}
             >
-              Đăng xuất
+              {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
             </button>
           ) : (
             <button

@@ -341,6 +341,7 @@ export function InboxPage() {
       >
         <span
           className="seed"
+          aria-hidden="true" /* bàn phím và trình đọc màn hình dùng nút nhãn .lb bên dưới */
           title={`${lb.name} · bấm để đổi nhãn hoặc kéo để xếp lịch`}
           onClick={(e) => {
             e.stopPropagation();

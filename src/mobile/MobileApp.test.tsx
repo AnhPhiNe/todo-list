@@ -33,18 +33,21 @@ afterEach(() => {
   window.matchMedia = origMatchMedia;
 });
 
-function renderMobile(route = '/hom-nay') {
-  return render(
+async function renderMobile(route = '/hom-nay') {
+  const view = render(
     <MemoryRouter initialEntries={[route]}>
       <App />
     </MemoryRouter>,
   );
+  // nhánh mobile được tải lười: chờ khung điều hướng hiện ra rồi mới kiểm
+  await screen.findByRole('navigation', { name: 'Điều hướng chính' });
+  return view;
 }
 
 describe('Mobile-Native UI (src/mobile/)', () => {
-  it('gieo việc đầu tiên ngay trong Hôm nay và giữ Tab trong bảng thêm việc', () => {
+  it('gieo việc đầu tiên ngay trong Hôm nay và giữ Tab trong bảng thêm việc', async () => {
     useStore.setState({ data: emptyData() });
-    renderMobile();
+    await renderMobile();
     const trigger = screen.getByRole('button', { name: 'Gieo việc đầu tiên' });
     trigger.focus();
     fireEvent.click(trigger);
@@ -66,8 +69,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks[0].status).toBe('scheduled');
   });
 
-  it('render 5 tab đáy, mở Hub Thêm cân 6 thẻ và đóng bằng Escape hoặc nền mờ', () => {
-    const { container } = renderMobile('/hom-nay');
+  it('render 5 tab đáy, mở Hub Thêm cân 6 thẻ và đóng bằng Escape hoặc nền mờ', async () => {
+    const { container } = await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(nav).toBeInTheDocument();
 
@@ -100,7 +103,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
   it('phím Back (popstate) đóng bảng đáy và nút đóng không đóng kép', async () => {
     // chờ các lần back tự dọn của bài trước hết hạn
     await new Promise((r) => setTimeout(r, 450));
-    renderMobile('/hom-nay');
+    await renderMobile('/hom-nay');
     const moreBtn = screen.getByRole('button', { name: 'Thêm' });
 
     fireEvent.click(moreBtn);
@@ -120,8 +123,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Thêm' })).toBeInTheDocument();
   });
 
-  it('Hôm nay mobile: tab đang chọn có aria-current, chấm Trợ lý chỉ hiện khi đã bật, hoa có vùng chạm rộng', () => {
-    const { container } = renderMobile('/hom-nay');
+  it('Hôm nay mobile: tab đang chọn có aria-current, chấm Trợ lý chỉ hiện khi đã bật, hoa có vùng chạm rộng', async () => {
+    const { container } = await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
     expect(container.querySelector('.m-ai-dot')).toBeNull();
@@ -132,14 +135,14 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     });
   });
 
-  it('chấm Trợ lý hiện khi đã bật Trợ lý', () => {
+  it('chấm Trợ lý hiện khi đã bật Trợ lý', async () => {
     localStorage.setItem('nhip-agent-consent', '1');
-    const { container } = renderMobile('/hom-nay');
+    const { container } = await renderMobile('/hom-nay');
     expect(container.querySelector('.m-ai-dot')).not.toBeNull();
   });
 
-  it('cho phép chỉnh mục tiêu tập trung trong Cài đặt mobile', () => {
-    renderMobile('/hom-nay');
+  it('cho phép chỉnh mục tiêu tập trung trong Cài đặt mobile', async () => {
+    await renderMobile('/hom-nay');
     fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
     fireEvent.click(screen.getByRole('button', { name: /Cài đặt/i }));
     expect(screen.getByRole('dialog', { name: 'Cài đặt' })).toBeInTheDocument();
@@ -147,8 +150,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.settings.focusGoalMinutes).toBe(180);
   });
 
-  it('render Hôm nay với Focus Card và cho phép đánh dấu xong việc qua hoa', () => {
-    renderMobile('/hom-nay');
+  it('render Hôm nay với Focus Card và cho phép đánh dấu xong việc qua hoa', async () => {
+    await renderMobile('/hom-nay');
     const firstScheduled = useStore.getState().data.tasks.find((t) => t.status === 'scheduled');
     expect(firstScheduled).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: firstScheduled!.title }));
@@ -157,8 +160,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(updated?.status).toBe('done');
   });
 
-  it('render Hộp việc, chuyển Từng việc và thêm việc qua QuickAdd NLP', () => {
-    renderMobile('/hop-viec');
+  it('render Hộp việc, chuyển Từng việc và thêm việc qua QuickAdd NLP', async () => {
+    await renderMobile('/hop-viec');
     const before = useStore.getState().data.tasks.length;
     fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
     const input = screen.getByLabelText('Nội dung việc mới');
@@ -170,8 +173,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getAllByRole('button', { name: 'Hôm nay' }).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('chuyển qua lại giữa Ngày, 3N và Tháng trên Lịch mobile', () => {
-    renderMobile('/lich');
+  it('chuyển qua lại giữa Ngày, 3N và Tháng trên Lịch mobile', async () => {
+    await renderMobile('/lich');
     expect(screen.getByRole('button', { name: /Chưa xếp/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '3N' }));
     expect(screen.getByRole('button', { name: /Chưa xếp/i })).toBeInTheDocument();
@@ -179,9 +182,9 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('button', { name: /Mở ngày/i })).toBeInTheDocument();
   });
 
-  it('tạo một việc hằng tuần từ biểu mẫu Lịch', () => {
+  it('tạo một việc hằng tuần từ biểu mẫu Lịch', async () => {
     useStore.setState({ data: emptyData() });
-    renderMobile('/lich');
+    await renderMobile('/lich');
     fireEvent.click(screen.getByRole('button', { name: 'Thêm lịch' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Họp nhóm' } });
@@ -191,29 +194,29 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks).toHaveLength(2);
   });
 
-  it('render Tập trung, Thói quen (mở sheet 12 tuần), Mục tiêu, Thống kê và Nhật ký', () => {
-    const rFocus = renderMobile('/tap-trung');
-    expect(screen.getByRole('button', { name: 'Bắt đầu phiên' })).toBeInTheDocument();
+  it('render Tập trung, Thói quen (mở sheet 12 tuần), Mục tiêu, Thống kê và Nhật ký', async () => {
+    const rFocus = await renderMobile('/tap-trung');
+    expect(await screen.findByRole('button', { name: 'Bắt đầu phiên' })).toBeInTheDocument();
     rFocus.unmount();
 
-    const rHab = renderMobile('/thoi-quen');
+    const rHab = await renderMobile('/thoi-quen');
     const h0 = useStore.getState().data.habits[0];
-    fireEvent.click(screen.getByText(h0.name));
+    fireEvent.click(await screen.findByText(h0.name));
     expect(screen.getByText(/12 tuần gần nhất/i)).toBeInTheDocument();
     rHab.unmount();
 
-    const rGoals = renderMobile('/muc-tieu');
-    expect(screen.getByRole('heading', { name: /Đạt TOEIC 750/i })).toBeInTheDocument();
+    const rGoals = await renderMobile('/muc-tieu');
+    expect(await screen.findByRole('heading', { name: /Đạt TOEIC 750/i })).toBeInTheDocument();
     rGoals.unmount();
 
-    const rStats = renderMobile('/thong-ke');
-    fireEvent.click(screen.getByRole('button', { name: '30N' }));
+    const rStats = await renderMobile('/thong-ke');
+    fireEvent.click(await screen.findByRole('button', { name: '30N' }));
     expect(screen.getByText(/TẬP TRUNG TRUNG BÌNH · 30 NGÀY/i)).toBeInTheDocument();
     rStats.unmount();
 
-    renderMobile('/nhat-ky');
+    await renderMobile('/nhat-ky');
     const memBefore = useStore.getState().data.journal.length;
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục/i }));
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
     fireEvent.click(screen.getByRole('button', { name: /Khép lại hôm nay/i }));
     expect(useStore.getState().data.journal.length).toBe(memBefore);

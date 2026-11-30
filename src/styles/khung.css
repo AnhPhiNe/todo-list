@@ -391,3 +391,17 @@ html[data-nen="lai"] .page::before{content:"";position:absolute;inset:0;z-index:
 /* ô tên ở màn chào: đủ vùng chạm và placeholder đủ tương phản trên nền tối */
 .wl-input{width:100%;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line2,rgba(255,255,255,.2));background:rgba(255,255,255,.06);color:inherit;font:inherit}
 .wl-input::placeholder{color:rgba(255,255,255,.72)}
+
+/* khung chờ: trang lazy, dữ liệu đám mây đang kéo về lần đầu */
+.skel-page{display:grid;gap:12px;padding:28px 6px;align-content:start}
+.skel-list{display:grid;gap:10px;padding:4px 0}
+.skel{border-radius:16px;background:linear-gradient(90deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.14) 50%,rgba(255,255,255,.07) 100%);background-size:200% 100%;animation:skelSweep 1.5s ease-in-out infinite}
+.skel-title{height:34px;width:42%;max-width:320px}
+.skel-row{height:58px}
+@keyframes skelSweep{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.chunk-fail{justify-items:start;color:var(--tx2)}
+.chunk-retry{height:40px;padding:0 18px;border-radius:99px;background:#fff;color:#13221A;font-weight:700}
+.cloud-gate{display:grid;gap:12px;align-content:start;padding:8px 0}
+.cloud-gate--full{min-height:100dvh;padding:44px 40px 40px 292px}
+@media (max-width:900px){.cloud-gate--full{padding:calc(env(safe-area-inset-top,0px) + 28px) 20px 100px}}

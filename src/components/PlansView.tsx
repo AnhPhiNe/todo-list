@@ -126,7 +126,7 @@ export function PlansView({ variant }: { variant: Variant }) {
                   spellCheck={false}
                   aria-describedby={hintId}
                 />
-                <button type="submit" className={primary} disabled={busy || !code.trim()}>
+                <button type="submit" className={primary} disabled={busy || !code.trim()} aria-busy={busy}>
                   {busy ? 'Đang kiểm tra…' : 'Thêm lượt'}
                 </button>
               </div>
