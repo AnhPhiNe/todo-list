@@ -1,11 +1,44 @@
-const CACHE_NAME = 'nhip-pwa-v3';
+const CACHE_NAME = 'nhip-pwa-v5';
 const CORE_ASSETS = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png'];
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';
 
+/** Các tệp /assets/ (JS, CSS đã băm tên) mà index.html tham chiếu. */
+function assetsOf(html) {
+  return [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
+}
+
+/**
+ * Lần mở đầu tiên tải JS/CSS trước khi SW điều khiển trang, nên phải tự cache chúng ở đây,
+ * nếu không thì tắt mạng là trang trắng.
+ */
+async function precache() {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll(CORE_ASSETS);
+  const index = await cache.match('/index.html');
+  if (index) await cache.addAll(assetsOf(await index.text()));
+}
+
+/** Bỏ các tệp /assets/ của bản cũ không còn được index.html đang cache tham chiếu. */
+async function pruneAssets() {
+  const cache = await caches.open(CACHE_NAME);
+  const index = await cache.match('/index.html');
+  if (!index) return;
+  const keep = new Set(assetsOf(await index.text()));
+  const keys = await cache.keys();
+  await Promise.all(
+    keys
+      .filter((req) => {
+        const path = new URL(req.url).pathname;
+        return path.startsWith('/assets/') && !keep.has(path);
+      })
+      .map((req) => cache.delete(req))
+  );
+}
+
 self.addEventListener('install', (event) => {
   // Không skipWaiting ở đây: bản mới chờ đến khi người dùng bấm "Tải lại" (thông điệp SKIP_WAITING).
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)));
+  event.waitUntil(precache());
 });
 
 self.addEventListener('activate', (event) => {
@@ -13,6 +46,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => pruneAssets().catch(() => undefined))
       .then(() => self.clients.claim())
   );
 });
@@ -52,7 +86,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
+    // ignoreVary: bản cache lúc cài không có header Origin, còn script module của trang thì có
+    caches.match(req, { ignoreVary: true }).then((cached) => {
       const networkFetch = fetch(req)
         .then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
