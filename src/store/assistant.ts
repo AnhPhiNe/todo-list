@@ -43,12 +43,15 @@ interface AssistantState {
   /** khung Trợ lý trượt ra ở các trang khác trang Trợ lý */
   panelOpen: boolean;
   fallback: Fallback | null;
+  /** danh sách "Điều Nhịp nhớ" đang mở (hộp thoại desktop hoặc bảng trượt mobile) */
+  memoryOpen: boolean;
   push: (m: Omit<Msg, 'id'>) => number;
   patch: (id: number, fn: (m: Msg) => Msg) => void;
   setBusy: (b: boolean) => void;
   clear: () => void;
   setPanel: (open: boolean) => void;
   setFallback: (f: Fallback | null) => void;
+  setMemoryOpen: (open: boolean) => void;
 }
 
 let seq = 0;
@@ -59,6 +62,7 @@ export const useAssistant = create<AssistantState>()((set) => ({
   busy: false,
   panelOpen: false,
   fallback: null,
+  memoryOpen: false,
   push: (m) => {
     const id = ++seq;
     set((s) => ({ msgs: [...s.msgs, { ...m, id }] }));
@@ -69,4 +73,5 @@ export const useAssistant = create<AssistantState>()((set) => ({
   clear: () => set({ msgs: [], busy: false, fallback: null }),
   setPanel: (panelOpen) => set({ panelOpen }),
   setFallback: (fallback) => set({ fallback }),
+  setMemoryOpen: (memoryOpen) => set({ memoryOpen }),
 }));

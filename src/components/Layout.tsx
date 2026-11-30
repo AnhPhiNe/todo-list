@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { AuthModal } from './AuthModal';
 import { CommandPalette } from './CommandPalette';
 import { FeedbackModal } from './FeedbackModal';
+import { MemoryDialog } from './MemoryDialog';
 import { Rail } from './Rail';
 import { Scene } from './Scene';
 import { SkyBand } from './SkyBand';
@@ -89,6 +90,7 @@ export function Layout() {
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />
       <AuthModal />
       <FeedbackModal />
+      <MemoryDialog />
       {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
     </>
   );

@@ -62,3 +62,12 @@
 .pwa-update{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:99px;background:#0D162A;color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:0 16px 40px -16px rgba(0,0,0,.7);font:700 13.5px var(--fb,inherit)}
 .pwa-update button{height:36px;min-width:44px;padding:0 16px;border-radius:99px;background:#fff;color:#13221A;font:800 13px var(--fb,inherit)}
 @media (max-width:767px){.pwa-update{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+
+/* Thẻ hết lượt trên mobile: dải gọn 2 dòng để không che đề xuất phía trên */
+.m-ai-out.compact{padding:8px 12px;gap:2px;max-height:none;overflow:visible}
+.m-ai-out.compact .m-ai-out-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.m-ai-out.compact .m-ai-out-row b{display:block;font-size:14px}
+.m-ai-out.compact .m-ai-out-row .m-btn{flex:none;min-height:44px;padding:0 18px}
+.m-ai-out.compact .m-ai-out-sub{display:flex;gap:6px;flex-wrap:wrap}
+.m-ai-out.compact .m-ai-out-sub button{min-height:44px;padding:0 10px;font:700 12.5px var(--fb,inherit);color:#DCD4FF;text-decoration:underline;text-underline-offset:3px}
+.m-ai-out.compact .m-ai-out-sub button:hover{color:#fff}

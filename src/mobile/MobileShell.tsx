@@ -27,6 +27,7 @@ import { MIcon, type MIconName } from './MobileIcons';
 import { NotifySettings } from '../components/NotifySettings';
 import { SupportSection } from '../components/SupportSection';
 import { MobileAssistantContent } from './MobileAssistant';
+import { MobileMemorySheet } from './MobileMemorySheet';
 import './mobile.css';
 
 const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
@@ -312,6 +313,7 @@ export function MobileShell() {
       {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
       <AuthModal />
       <FeedbackModal />
+      <MobileMemorySheet />
     </div>
   );
 }

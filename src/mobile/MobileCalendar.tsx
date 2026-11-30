@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { MoveRepeatEditor, RepeatPicker, validRepeat } from '../components/RepeatPicker';
 import { GoogleBusyNotice } from '../components/GoogleBusyNotice';
 import { askAgent } from '../lib/agentActions';
+import { MemoryBlocks } from '../components/MemoryBlocks';
 import { DAY_END, GRID_HOURS, GRID_START, addMonths, busyEventsOn, eventsOf, layoutLanes, monthGrid, nextFreeStart, weekFrom, type Ev } from '../lib/calendar';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { useGoogleBusy } from '../lib/googleCalendar';
@@ -202,6 +203,8 @@ export function MobileCalendar() {
                 </>
               )}
 
+              <MemoryBlocks date={selDate} hh={PX_DAY} top0={10} left={8} />
+
               {dayLaid.map((ev) => {
                 const col = labelsById.get(ev.labelId)?.color ?? '#FFB45C';
                 const top = ((ev.start - GRID_START) / 60) * PX_DAY + 10;
@@ -323,6 +326,7 @@ export function MobileCalendar() {
                         <span style={{ position: 'absolute', left: -3, top: -2.25, width: 6, height: 6, borderRadius: 999, background: '#FFD27A' }} />
                       </div>
                     )}
+                    <MemoryBlocks date={iso} hh={PX_3D} top0={6} />
                     {evs.map((ev) => {
                       const col = labelsById.get(ev.labelId)?.color ?? '#FFB45C';
                       const top = ((ev.start - GRID_START) / 60) * PX_3D + 6;

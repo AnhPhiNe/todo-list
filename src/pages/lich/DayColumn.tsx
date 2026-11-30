@@ -2,6 +2,7 @@ import { clashes, GRID_HOURS, GRID_START, layoutLanes, type Ev } from '../../lib
 import type { Slot } from '../../lib/schedule';
 import { fmtClock, fmtDuration, type IsoDate } from '../../lib/time';
 import type { Label } from '../../store/types';
+import { MemoryBlocks } from '../../components/MemoryBlocks';
 import { EventBlock } from './EventBlock';
 
 interface Props {
@@ -37,6 +38,7 @@ export function DayColumn({ date, hh, big, today, now, events, previewId, draggi
   return (
     <div className={'dcol' + (isToday ? ' td' : '')} data-day={date} data-hh={hh} style={{ ['--hh' as string]: `${hh}px`, height }}>
       {pastH > 0 && <div className="past" style={{ height: pastH }} />}
+      <MemoryBlocks date={date} hh={hh} />
       {slots?.map((s) => {
         const rawH = ((s.end - s.start) / 60) * hh;
         const inset = rawH >= 36 ? 6 : 3;
