@@ -5,7 +5,6 @@ from datetime import date
 from app.graph import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC
 from app.schemas import Snapshot, Task, TaskSeries
-from app.timeparse import resolve_when
 from app.tools import SERIES_DEFAULT_WEEKS, Ctx, default_series_until, run_tool
 
 SUN, MON, TUE, WED = "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25"
@@ -90,14 +89,16 @@ def test_doi_lich_chuoi_kiem_trung_gio_va_giu_buoi_sua_rieng():
     meeting = Task(id="m", title="Họp phụ huynh", label_id="viec", duration=60, status="scheduled", date="2026-11-30", start=1110)
     ctx = Ctx(snap(task_series=[class_357()], tasks=[meeting]))
     r = run_tool(ctx, "propose_reschedule_series", {"series_id": "day", "weekdays": [0, 2, 4]})
-    assert "2026-11-30" in r["error"] and "Họp phụ huynh" in r["error"]
+    # v14: trùng một buổi không bác cả chuỗi, đề xuất liệt kê buổi trùng
+    assert r["ok"] and ctx.ops[0].args["conflicts"] == [{"date": "2026-11-30", "title": "Họp phụ huynh", "time": "18:30–19:30"}]
     # buổi thứ 3 đã dời riêng sang 20:00 vẫn giữ chỗ; buổi còn đúng mẫu thì nhường chỗ
     moved = Task(id="x", title="Dạy lớp 10A", label_id="viec", duration=90, status="scheduled", date=TUE, start=1200,
                  repeat_series_id="day", repeat_on=TUE)  # fmt: skip
     templ = Task(id="y", title="Dạy lớp 10A", label_id="viec", duration=90, status="scheduled", date="2026-11-26", start=1080,
                  repeat_series_id="day", repeat_on="2026-11-26")  # fmt: skip
     ctx = Ctx(snap(task_series=[class_357()], tasks=[moved, templ]))
-    assert "error" in run_tool(ctx, "propose_reschedule_series", {"series_id": "day", "weekdays": [1, 3], "start": 1170})
+    kept = run_tool(ctx, "propose_reschedule_series", {"series_id": "day", "weekdays": [1, 3], "start": 1170})
+    assert kept["ok"] and {c["date"] for c in ctx.ops[0].args["conflicts"]} == {TUE}  # buổi dời riêng 20:00 vẫn giữ chỗ
     ctx = Ctx(snap(task_series=[class_357()], tasks=[moved, templ]))
     ok = run_tool(ctx, "propose_reschedule_series", {"series_id": "day", "weekdays": [1, 3], "start": 1080, "from_date": MON})
     assert ok["ok"], ok  # buổi đúng mẫu thứ 5 18:00 nhường chỗ cho chính lịch mới
@@ -135,7 +136,7 @@ def test_gio_muon_nguoi_dung_chon_duoc_de_xuat_kem_nhac():
 def test_khung_toi_khong_chan_gio_muon_nguoi_dung_noi_ro():
     books = Task(id="b", title="Đọc sách", label_id="canhan", duration=30, status="inbox")
     ctx = Ctx(snap(tasks=[books]))
-    run_tool(ctx, "resolve_when", {"text": "tối mai"})
+    run_tool(ctx, "resolve_when", {"days_ahead": 1, "period": "toi"})
     # tự tìm thì vẫn trong 18:00–22:00
     slots = run_tool(ctx, "find_free_slots", {"date": MON, "duration": 30})
     assert max(slots["suggested_starts_min"]) <= 1290
@@ -146,18 +147,11 @@ def test_khung_toi_khong_chan_gio_muon_nguoi_dung_noi_ro():
     assert late["suggested_starts_min"][0] == 1320
 
 
-def test_buoi_dem_toi_nua_dem():
-    today = date(2026, 11, 22)
-    assert resolve_when("11h đêm nay", today).start == 1380
-    assert resolve_when("12h đêm nay", today).start == 0
-    assert resolve_when("đêm nay", today).window == (1260, 1440)
-
-
 # ------------------------------------------------------------------ lời nhắc v13
 
 
 def test_loi_nhac_v13():
-    assert PROMPT_VERSION == "v13"
+    assert PROMPT_VERSION == "v14"
     assert "propose_reschedule_series" in STATIC and f"{SERIES_DEFAULT_WEEKS} tuần" in STATIC
     assert "chưa duyệt" in STATIC and "MỘT lần" in STATIC
     assert "6:00–24:00" in STATIC and "8:00–22:00" in STATIC

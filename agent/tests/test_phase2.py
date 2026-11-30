@@ -72,14 +72,20 @@ def test_propose_update_task_doi_thoi_luong_han_nhan_va_de_sau(snap):
     # Đổi thời lượng, hạn chót, nhãn và cờ gấp cho t2 (t2 đang là hoc, 15p, urgent=True)
     r = run_tool(c, "propose_update_task", {"task_id": "t2", "duration": 90, "due": "2026-11-28", "label_id": "viec", "urgent": False})
     assert r["ok"] and c.ops[0].type == "update_task" and c.ops[0].risk == "medium"
-    assert c.ops[0].args == {"task_id": "t2", "duration": 90, "due": "2026-11-28", "label_id": "viec", "urgent": False}
+    args = dict(c.ops[0].args)
+    # điều kiện tiên quyết: giá trị cũ để app từ chối nếu việc đã đổi từ lúc Trợ lý đọc
+    assert args.pop("original") == {
+        "status": "inbox", "date": None, "start": None, "duration": 15, "due": "2026-11-24",
+        "title": "Gửi email cho thầy hướng dẫn về đề cương", "label_id": "hoc", "urgent": True,
+    }  # fmt: skip
+    assert args == {"task_id": "t2", "duration": 90, "due": "2026-11-28", "label_id": "viec", "urgent": False}
 
     # Không được sửa cùng việc 2 lần trong một lượt
     assert "Đã có đề xuất" in run_tool(c, "propose_update_task", {"task_id": "t2", "status": "later"})["error"]
 
     # Bỏ hạn ("") và chuyển sang Để sau cho t3 / t21
     r_clear = run_tool(c, "propose_update_task", {"task_id": "t3", "due": ""})
-    assert r_clear["ok"] and c.ops[1].args == {"task_id": "t3", "due": ""}
+    assert r_clear["ok"] and {k: v for k, v in c.ops[1].args.items() if k != "original"} == {"task_id": "t3", "due": ""}
     r2 = run_tool(c, "propose_update_task", {"task_id": "t21", "status": "later"})
     assert r2["ok"] and "Để sau" in r2["preview"]
 
@@ -98,10 +104,12 @@ def test_propose_update_task_va_guard_ops_kiem_trung_gio_va_luat(snap):
     ok = run_tool(c, "propose_update_task", {"task_id": "t20", "duration": 60})
     assert ok["ok"]
 
-    # Tăng t20 lên 90p (14:00–15:30) đụng t21 (15:15–15:45) -> từ chối
+    # Tăng t20 lên 90p (14:00–15:30) đụng t21 (15:15–15:45): người dùng yêu cầu nên không chặn, đề xuất mang cờ trùng giờ
     c2 = Ctx(snap=snap)
-    bad = run_tool(c2, "propose_update_task", {"task_id": "t20", "duration": 90})
-    assert "trùng giờ" in bad["error"] and not c2.ops
+    flagged = run_tool(c2, "propose_update_task", {"task_id": "t20", "duration": 90})
+    assert flagged["ok"] and c2.ops[0].args["conflicts"][0]["title"] == "Rà soát biểu đồ báo cáo" and c2.ops[0].risk == "medium"
+    # qua nửa đêm vẫn là vi phạm thật
+    assert "24:00" in run_tool(Ctx(snap=snap), "propose_update_task", {"task_id": "t28", "duration": 240})["error"]
 
     # guard_ops giữ op hợp lệ, lọc op trùng giờ và gắn breaks_rule khi đụng luật nhớ
     s = snap.model_copy(deep=True)
@@ -110,10 +118,13 @@ def test_propose_update_task_va_guard_ops_kiem_trung_gio_va_luat(snap):
         Op(id="op1", type="update_task", args={"task_id": "t20", "duration": 60}, preview="kéo dài t20"),
         Op(id="op2", type="update_task", args={"task_id": "t20", "urgent": True}, preview="trùng t20"),
         Op(id="op3", type="update_task", args={"task_id": "t20", "duration": 90}, preview="đè t21"),
+        Op(id="op4", type="update_task", args={"task_id": "t21", "duration": 90, "conflicts": []}, preview="cờ giả"),
     ]
     kept, notes = guard_ops(s, ops)
-    assert len(kept) == 1 and kept[0].id == "op1"
+    assert [k.id for k in kept] == ["op1", "op4"]
     assert kept[0].args["breaks_rule"] == "Nghỉ từ 14:45" and kept[0].risk == "medium"
+    # cờ được tính lại, không tin cờ có sẵn: t21 15:15–16:45 đụng Đi chợ 17:00? không; cờ rỗng bị bỏ
+    assert "conflicts" not in kept[1].args
     assert len(notes) == 2
 
 

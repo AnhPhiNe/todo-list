@@ -7,7 +7,7 @@ export const RUNNING_LABEL: Record<string, string> = {
   get_focus_stats: 'Đang xem số liệu tập trung…',
   get_habits: 'Đang xem thói quen…',
   get_goals: 'Đang xem mục tiêu…',
-  resolve_when: 'Đang hiểu ngày giờ bạn nói…',
+  resolve_when: 'Đang tính ngày giờ…',
   get_week_load: 'Đang xem tải các ngày…',
   get_missed: 'Đang tìm việc bị lỡ…',
   propose_schedule: 'Đang soạn đề xuất xếp lịch…',
@@ -18,6 +18,10 @@ export const RUNNING_LABEL: Record<string, string> = {
   propose_week_plan: 'Đang lập kế hoạch nhiều ngày…',
   propose_remember: 'Đang soạn đề xuất ghi nhớ…',
   propose_forget: 'Đang soạn đề xuất quên điều đã nhớ…',
+  propose_add_series: 'Đang soạn đề xuất lịch lặp…',
+  propose_move_series: 'Đang soạn đề xuất dời lịch lặp…',
+  propose_reschedule_series: 'Đang soạn đề xuất đổi lịch lặp…',
+  withdraw_pending: 'Đang rút lại đề xuất chưa duyệt…',
   guard: 'Đang kiểm tra đề xuất…',
 };
 

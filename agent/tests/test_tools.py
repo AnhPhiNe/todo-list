@@ -59,9 +59,18 @@ def test_thoi_quen_va_muc_tieu(snap):
 
 
 def test_resolve_when_cong_cu(snap):
-    r = run_tool(ctx(snap), "resolve_when", {"text": "thứ 6 tuần sau 9h"})
-    assert (r["date"], r["start"], r["window"], r["weekday"]) == ("2026-11-27", 540, None, "Thứ 6")
-    assert "ambiguous" not in r  # luật Chủ nhật nằm ở lời nhắc, không ở công cụ
+    # mô hình hiểu "thứ 6 tuần sau 9h" thành cấu trúc; mã tính ngày, phút và ghi chú Chủ nhật
+    r = run_tool(ctx(snap), "resolve_when", {"weekday": 4, "weeks_ahead": 1, "start": "09:00"})
+    assert (r["date"], r["start_min"], r["day"]) == ("2026-11-27", 540, "Thứ 6 27/11/2026")
+    assert "window" not in r and any("Chủ nhật" in n for n in r["notes"])
+    span = run_tool(ctx(snap), "resolve_when", {"weekday": 1, "weeks_ahead": 2, "start": "19:00", "end": "21:00"})
+    assert (span["date"], span["duration"], span["end"]) == ("2026-12-01", 120, "21:00")
+    assert "error" in run_tool(ctx(snap), "resolve_when", {"days_ahead": 1, "start": "21:00", "end": "19:00"})
+    assert "error" in run_tool(ctx(snap), "resolve_when", {"weekday": 1, "days_ahead": 1})
+    late = run_tool(ctx(snap), "resolve_when", {"days_ahead": 1, "start": "23:00", "end": "24:00"})
+    assert late["end"] == "24:00" and late["duration"] == 60 and any("muộn" in n for n in late["notes"])
+    wk = run_tool(ctx(snap), "resolve_when", {"span": "weekend", "weeks_ahead": 1, "period": "sang"})
+    assert (wk["date_from"], wk["date_to"]) == ("2026-11-28", "2026-11-29")
 
 
 # ---------------- công cụ đề xuất: không ghi, chỉ thêm đề xuất hợp lệ
@@ -97,7 +106,7 @@ def test_khong_xep_vao_qua_khu_hoac_ngoai_luoi(snap):
     assert "ngày đã qua" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-21", "start": 600})["error"]
     assert "24:00" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 1410})["error"]
     assert "06:00" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 300})["error"]
-    assert "bội số" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 545})["error"]
+    assert "chẵn 15" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 545})["error"]
 
 
 def test_id_bia_bi_tu_choi(snap):

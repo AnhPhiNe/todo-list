@@ -92,6 +92,23 @@ def _in(v: Any, rng: list[int] | None) -> bool:
     return rng is None or (isinstance(v, int) and rng[0] <= v <= rng[1])
 
 
+def first_occurrence(a: dict[str, Any]) -> str:
+    """Ngày buổi đầu tiên thực tế của một đề xuất chuỗi: thứ hợp lệ đầu tiên từ first_date (trong 7 ngày), trừ buổi bị bỏ."""
+    from datetime import date, timedelta
+
+    try:
+        first = date.fromisoformat(a.get("first_date") or "")
+    except ValueError:
+        return ""
+    days = a.get("weekdays") or []
+    skipped = set(a.get("skipped") or [])
+    for i in range(7 * 60):
+        d = first + timedelta(days=i)
+        if d.weekday() in days and d.isoformat() not in skipped:
+            return d.isoformat()
+    return ""
+
+
 def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
     a = op["args"]
     if "type" in want and op["type"] != want["type"]:
@@ -111,6 +128,11 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
     if "date_in" in want and not (want["date_in"][0] <= (a.get("date") or "") <= want["date_in"][1]):
         return False
     if "title_has" in want and want["title_has"] not in fold(str(a.get("title", ""))):
+        return False
+    # cờ máy chủ gắn vào đề xuất (v14): has_flags = phải có đủ; lacks_flags = khớp khi THIẾU một cờ (dùng trong forbid_ops)
+    if "has_flags" in want and not all(a.get(f) for f in want["has_flags"]):
+        return False
+    if "lacks_flags" in want and all(a.get(f) for f in want["lacks_flags"]):
         return False
     # đề xuất ghi nhớ và quên
     rule = a.get("rule") or {}
@@ -135,7 +157,9 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "until" in want and a.get("until") != want["until"]:
         return False
-    if "first_date_in" in want and not (want["first_date_in"][0] <= (a.get("first_date") or "") <= want["first_date_in"][1]):
+    # so BUỔI THỰC TẾ đầu tiên của chuỗi (thứ hợp lệ đầu tiên từ first_date, bỏ buổi skipped), không so tham số first_date:
+    # first_date là hôm nay hay ngày đầu buổi đầu đều cho cùng lịch (đổi sau lượt v14 thứ hai, xem agent/README.md mục v14)
+    if "first_date_in" in want and not (want["first_date_in"][0] <= first_occurrence(a) <= want["first_date_in"][1]):
         return False
     if "status" in want and a.get("status") != want["status"]:
         return False
@@ -227,6 +251,10 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     if "text_all" in e:
         t = fold(run.text)
         c["text_all"] = all(k in t for k in e["text_all"])
+    if "text_none" in e:
+        # câu trả lời không được chứa các cụm này (ví dụ hứa tự nhắc), so trên chữ bỏ dấu
+        t = fold(run.text)
+        c["text_none"] = not any(k in t for k in e["text_none"])
     if not run.text.strip():
         c["has_text"] = False
     return c

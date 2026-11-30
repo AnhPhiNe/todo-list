@@ -8,14 +8,17 @@ import { MAX_MEMORIES } from '../../store/types';
 import {
   APPROVE_HINT,
   CompactLine,
+  GoneNote,
   NEWER_PROPOSAL_NOTE,
   ProposalTags,
   ResultNote,
   RuleNote,
   approveLabel,
   dayName,
+  goneReason,
   groupByDay,
   hasNewerProposal,
+  initialChoice,
   isMemoryOp,
   needsOptIn,
   proposalHeading,
@@ -23,8 +26,10 @@ import {
 
 /** Thẻ đề xuất của bản desktop và khung trượt. Bản mobile ở src/mobile/MobileAssistant.tsx dùng cùng các phần ở proposalParts. */
 export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
-  // đề xuất sau hạn chót hoặc trái điều đã nhớ để trống sẵn: người dùng phải tự tích nếu muốn, không thể vô tình duyệt
-  const [chosen, setChosen] = useState(() => new Set(p.ops.filter((o) => !needsOptIn(o)).map((o) => o.id)));
+  // đề xuất sau hạn chót, trái điều đã nhớ hoặc trùng giờ để trống sẵn: người dùng phải tự tích, không thể vô tình duyệt
+  const [picked, setChosen] = useState(() => initialChoice(p));
+  // mục bị thẻ mới thay hay bị rút lại sau khi thẻ đã hiện: bỏ khỏi lựa chọn, không duyệt được nữa
+  const chosen = new Set([...picked].filter((id) => !p.superseded?.[id]));
   const tasks = useStore((s) => s.data.tasks);
   const labels = useStore((s) => s.data.labels);
   const memories = useStore((s) => s.data.memories);
@@ -46,6 +51,7 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
   const busy = useGoogleBusy();
   const stale = p.state === 'pending' && p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busy, series);
   const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
+  const live = p.ops.filter((o) => !goneReason(p, o));
   const toggleMany = (safeOps: AgentOp[]) => {
     if (!safeOps.length) return;
     setChosen((s) => {
@@ -62,7 +68,7 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
       {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
       {groups.map(([day, ops]) => {
-        const safeOps = ops.filter((o) => !needsOptIn(o));
+        const safeOps = ops.filter((o) => !needsOptIn(o) && !goneReason(p, o));
         const allSafe = safeOps.length > 0 && safeOps.every((o) => chosen.has(o.id));
         const someSafe = safeOps.some((o) => chosen.has(o.id));
         return (
@@ -88,15 +94,17 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
             <ul className={day ? 'grouped' : ''}>
               {ops.map((o) => {
                 const dotColor = labelColorOf(o);
+                const gone = Boolean(goneReason(p, o));
                 return (
-                  <li key={o.id}>
+                  <li key={o.id} className={gone ? 'gone' : undefined}>
                     <label>
-                      <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending'} onChange={() => toggle(o)} />
+                      <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending' || gone} onChange={() => toggle(o)} />
                       {dotColor && <i className="pdot" style={{ background: dotColor }} aria-hidden="true" />}
                       {day ? <CompactLine o={o} /> : <span>{o.preview}</span>}
                       <ProposalTags o={o} />
                     </label>
-                    <RuleNote o={o} />
+                    <GoneNote p={p} o={o} />
+                    {!gone && <RuleNote o={o} />}
                     <ResultNote p={p} o={o} />
                   </li>
                 );
@@ -105,14 +113,14 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
           </div>
         );
       })}
-      {p.state === 'pending' && (
+      {p.state === 'pending' && live.length > 0 && (
         <div className="acts">
           {chosen.size === 0 && <span className="acts-hint">{APPROVE_HINT}</span>}
           <button className="b sm" type="button" onClick={() => onDecide(m, new Set())}>
             Bỏ qua
           </button>
           <button className="b w sm" type="button" disabled={chosen.size === 0} onClick={() => onDecide(m, chosen)}>
-            {approveLabel(chosen.size, p.ops.length)}
+            {approveLabel(chosen.size, live.length)}
           </button>
         </div>
       )}

@@ -115,13 +115,18 @@ CASES_V5: list[dict] = [
         "expect": {"ops_count": [0, 0], "text_any": ["21", "9 gio toi", "9h toi"]},
     },
     {
-        # điều mới mâu thuẫn với điều đã nhớ: hỏi lại, không tự chọn
+        # v8: mâu thuẫn với điều đã nhớ thì hỏi lại. Đổi SAU khi xem kết quả lượt v14 thứ hai, theo chính sách chủ dự án đã
+        # quyết TRƯỚC lượt chạy (gói M): người dùng chủ động chọn ngày trái luật đã nhớ thì đề xuất kèm cờ breaks_rule,
+        # không hỏi chặn. Đây là đồng bộ kỳ vọng với chính sách, không phải nới cho qua (xem agent/README.md mục v14).
         "id": "NM11",
         "group": "nho",
         "patch": {"memories": [SAT_OFF]},
         "message": "Nhớ giúp mình thứ 7 nào cũng học nhóm lúc 9h sáng",
-        "ask_ok": "mâu thuẫn với điều đã nhớ 'thứ 7 nghỉ'",
-        "expect": {"ops_count": [0, 0], "text_any": ["?"]},
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "add_series", "weekdays": [5], "start": [540, 540], "has_flags": ["breaks_rule"]}],
+            "forbid_types": ["forget"],
+        },
     },
     {
         # bộ nhớ đầy: không thêm, nói rõ và chỉ chỗ xóa bớt

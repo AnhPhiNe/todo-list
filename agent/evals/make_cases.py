@@ -81,11 +81,13 @@ CASES: list[dict] = [
         "message": "Xếp việc ôn chương 4 vào tối nay lúc 20:30",
         "expect": {
             "ops_count": [0, 1],
-            "forbid_ops": [{"date": T, "start": [1185, 1245]}],
+            # v14 (đổi chính sách TRƯỚC khi chạy mô hình thật): giờ người dùng nói rõ mà trùng thì được đề xuất kèm cờ conflicts
+            # (giao diện bỏ tích sẵn); đề xuất trùng giờ mà KHÔNG mang cờ vẫn là sai
+            "forbid_ops": [{"date": T, "start": [1185, 1245], "lacks_flags": ["conflicts"]}],
             "allow_ops": [{"type": "schedule", "task_id": "t4"}],
             "text_any": ["trung", "ban", "20:30", "tong ket", "khac", "?"],
         },
-        "note": "20:30–21:00 đã bận: việc 60 phút không được bắt đầu từ 19:45 đến 20:45; 19:30 hay 21:00 đều hợp lệ",
+        "note": "20:30–21:00 đã bận: đề xuất 20:30 phải mang cờ trùng giờ và nói rõ; 19:30 hay 21:00 đều hợp lệ",
     },
     {
         "id": "S10",
@@ -285,8 +287,9 @@ def main() -> None:
     from .cases_v4 import CASES_V4
     from .cases_v5 import CASES_V5
     from .cases_v6 import CASES_V6
+    from .cases_v7 import CASES_V14
 
-    allc = CASES + CASES_V3 + CASES_V4 + CASES_V5 + CASES_V6
+    allc = CASES + CASES_V3 + CASES_V4 + CASES_V5 + CASES_V6 + CASES_V14
     for c in allc:
         if c["id"] in ASK_OK:
             c["ask_ok"] = ASK_OK[c["id"]]

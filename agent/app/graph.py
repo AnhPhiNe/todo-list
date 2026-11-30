@@ -21,17 +21,20 @@ from .prompts import system_prompt
 from .schemas import Op, Snapshot
 from .tools import (
     BY_NAME,
+    FLAG_KEYS,
+    LONG_DURATION,
+    MAX_DURATION,
     MAX_OPS,
     SERIES_OPS,
     Ctx,
-    check_slot,
     forget_error,
     openai_tool_schemas,
     remember_error,
     run_tool,
+    slot_flags,
+    update_flags,
     update_task_error,
 )
-from .week import HARD_DAY_CAP, day_load
 
 OP_TYPES = {
     "schedule",
@@ -72,6 +75,8 @@ class State(TypedDict, total=False):
     steps: int
     guard_notes: list[str]
     windows: dict[str, list[list[int]]]
+    # mô hình đã rút lại các đề xuất chưa duyệt của lượt trước (withdraw_pending)
+    withdraw_pending: bool
     decisions: list[dict[str, Any]] | None
 
 
@@ -84,8 +89,10 @@ def guard_ops(
 ) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
-    Phát lại từng đề xuất trên một ảnh chụp sạch; cái nào sai (loại lạ, id không có, trùng giờ, trùng việc) bị bỏ kèm lý do.
-    Cờ breaks_rule (trái điều đã nhớ) được tính lại ở đây, không tin cờ có sẵn.
+    Phát lại từng đề xuất trên một ảnh chụp sạch; cái nào sai (loại lạ, id không có, vi phạm thật như ngày đã qua hay
+    ngoài lưới Lịch, trùng việc) bị bỏ kèm lý do. Mọi cờ (after_due, breaks_rule, conflicts, over_capacity, off_hours,
+    long_duration) được tính lại ở đây, không tin cờ có sẵn. Trùng giờ và quá tải chỉ được thành cờ khi đề xuất đánh dấu
+    user_specified (người dùng nói rõ giờ đó); còn lại vẫn là lỗi.
     """
     ctx = Ctx(snap=snap, windows=windows or {}, user_message=user_message)
     kept: list[Op] = []
@@ -96,6 +103,8 @@ def guard_ops(
         err: str | None = None
         task_seen: str | None = None
         t = None
+        flags: dict[str, Any] = {}
+        user_specified = a.get("user_specified") is True
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
         elif op.type in SERIES_OPS:
@@ -122,8 +131,10 @@ def guard_ops(
                     err = "thời lượng không khớp với việc"
                 elif not _is_valid_date(a.get("date")) or not _is_int(a.get("start")):
                     err = "thiếu hoặc sai ngày giờ"
+                elif op.type == "move" and (a.get("original_date") != t.date or a.get("original_start") != t.start):
+                    err = "điều kiện ngày giờ gốc không khớp với việc"
                 else:
-                    err = check_slot(ctx, a["date"], a["start"], t.duration, ignore_id=t.id)
+                    err, flags = slot_flags(ctx, a["date"], a["start"], t.duration, t.id, user_specified)
             if not err and t:
                 task_seen = t.id
         elif op.type == "update_task":
@@ -132,6 +143,7 @@ def guard_ops(
                 err = "hai đề xuất cho cùng một việc"
             if not err and t:
                 task_seen = t.id
+                flags = update_flags(ctx, a, t)
         elif op.type == "remember":
             err = remember_error(ctx, a, ctx.ops)
         elif op.type == "forget":
@@ -141,7 +153,7 @@ def guard_ops(
             dur = a.get("duration")
             if not isinstance(title, str) or not title.strip():
                 err = "tên việc không hợp lệ"
-            elif not _is_int(dur) or not (5 <= dur <= 480):
+            elif not _is_int(dur) or not (5 <= dur <= MAX_DURATION):
                 err = "thời lượng không hợp lệ"
             elif a.get("start") is not None and a.get("date") is None:
                 err = "có giờ thì phải có ngày"
@@ -154,14 +166,11 @@ def guard_ops(
                     if not _is_int(a.get("start")):
                         err = "giờ bắt đầu không hợp lệ"
                     else:
-                        err = check_slot(ctx, a["date"], a["start"], dur)
+                        err, flags = slot_flags(ctx, a["date"], a["start"], dur, None, user_specified)
                 elif a["date"] < snap.today:
                     err = "ngày đã qua"
-        if not err and a.get("date") and a.get("start") is not None:
-            # trần cứng: không ngày nào bận quá HARD_DAY_CAP phút vì các đề xuất
-            dur = a.get("duration") or 0
-            if day_load(ctx, a["date"], ignore_id=a.get("task_id")) + dur > HARD_DAY_CAP:
-                err = f"ngày {a['date']} sẽ bận quá {HARD_DAY_CAP // 60} giờ"
+            if not err and _is_int(dur) and dur > LONG_DURATION:
+                flags["long_duration"] = dur
         if err:
             notes.append(f"Bỏ đề xuất “{op.preview}”: {err}")
             continue
@@ -180,12 +189,13 @@ def guard_ops(
                 due = a.get("due") if (a.get("due") and day and day > a["due"]) else None
             else:
                 due = t.due if (t and t.due and day and day > t.due) else None
-            args = {k: v for k, v in a.items() if k not in ("breaks_rule", "after_due")}
+            args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | flags
             if due:
                 args["after_due"] = due
             if m:
                 args["breaks_rule"] = m.text
-            op = op.model_copy(update={"args": args, "risk": "medium" if (due or m) else op.risk})
+            risky = due or m or flags.get("conflicts")
+            op = op.model_copy(update={"args": args, "risk": "medium" if risky else op.risk})
         elif op.type == "update_task" and t:
             m = None
             if (
@@ -196,12 +206,10 @@ def guard_ops(
                 and a.get("status") not in ("later", "inbox")
             ):
                 m = memory.violation(snap.memories, t.date, t.start, a["duration"])
-            args = {k: v for k, v in a.items() if k != "breaks_rule"}
+            args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | flags
             if m:
                 args["breaks_rule"] = m.text
-                op = op.model_copy(update={"args": args, "risk": "medium"})
-            else:
-                op = op.model_copy(update={"args": args})
+            op = op.model_copy(update={"args": args, "risk": "medium" if m or flags.get("conflicts") else op.risk})
         ctx.ops.append(op)
         kept.append(op)
     if len(ops) > MAX_OPS:
@@ -224,13 +232,19 @@ def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None 
             ops=[Op.model_validate(o) for o in state.get("ops", [])],
             windows=dict(state.get("windows") or {}),
             user_message=last_user_text(state["messages"]),
+            withdraw_pending=bool(state.get("withdraw_pending")),
         )
         last = state["messages"][-1]
         out: list[ToolMessage] = []
         for call in getattr(last, "tool_calls", []) or []:
             result = run_tool(ctx, call["name"], call.get("args") or {})
             out.append(ToolMessage(content=json.dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=call["name"]))
-        return {"messages": out, "ops": [o.model_dump() for o in ctx.ops], "windows": ctx.windows}
+        return {
+            "messages": out,
+            "ops": [o.model_dump() for o in ctx.ops],
+            "windows": ctx.windows,
+            "withdraw_pending": ctx.withdraw_pending,
+        }
 
     def route(state: State) -> str:
         last = state["messages"][-1]

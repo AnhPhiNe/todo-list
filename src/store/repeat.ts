@@ -161,17 +161,23 @@ export function rescheduleSeriesFrom(data: AppData, seriesId: string, from: IsoD
 }
 
 export function recurrenceConflict(data: AppData, date: IsoDate, start: number, duration: number, busy: readonly BusyBlock[] = [], ignoreTaskId?: string): string | undefined {
+  return recurrenceConflicts(data, date, start, duration, busy, ignoreTaskId)[0];
+}
+
+/** Mọi khối trùng giờ (tên việc, tên chuỗi, hoặc 'Google Calendar'), để so với các chỗ trùng người dùng đã chấp nhận. */
+export function recurrenceConflicts(data: AppData, date: IsoDate, start: number, duration: number, busy: readonly BusyBlock[] = [], ignoreTaskId?: string): string[] {
   const overlaps = (other: number, length: number) => start < other + length && other < start + duration;
   const occupied = new Set<string>();
+  const out: string[] = [];
   for (const task of data.tasks) {
     if (task.repeatOn === date && task.repeatSeriesId) occupied.add(task.repeatSeriesId);
     if (task.id !== ignoreTaskId && task.date === date && task.start !== undefined
-        && (task.status === 'scheduled' || task.status === 'done') && overlaps(task.start, task.duration)) return task.title;
+        && (task.status === 'scheduled' || task.status === 'done') && overlaps(task.start, task.duration)) out.push(task.title);
   }
   for (const series of data.taskSeries ?? []) {
     if (!occupied.has(series.id) && `${series.id}:${date}` !== ignoreTaskId && seriesOccursOn(series, date)
-        && series.start !== undefined && overlaps(series.start, series.duration)) return series.title;
+        && series.start !== undefined && overlaps(series.start, series.duration)) out.push(series.title);
   }
-  if (busy.some((block) => block.date === date && overlaps(block.start, block.duration))) return 'Google Calendar';
-  return undefined;
+  if (busy.some((block) => block.date === date && overlaps(block.start, block.duration))) out.push('Google Calendar');
+  return out;
 }

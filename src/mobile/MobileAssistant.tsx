@@ -5,6 +5,7 @@ import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
 import {
   APPROVE_HINT,
   CompactLine,
+  GoneNote,
   NEWER_PROPOSAL_NOTE,
   ProposalTags,
   ResultNote,
@@ -12,8 +13,10 @@ import {
   approveLabel,
   dateOf,
   dayName,
+  goneReason,
   groupByDay,
   hasNewerProposal,
+  initialChoice,
   isMemoryOp,
   isSeriesOp,
   needsOptIn,
@@ -265,8 +268,11 @@ function DatedLine({ o }: { o: AgentOp }) {
 }
 
 function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
-  // đề xuất sau hạn chót hoặc trái điều đã nhớ để trống sẵn, giống desktop
-  const [chosen, setChosen] = useState<Set<string>>(() => new Set(p.ops.filter((o) => !needsOptIn(o)).map((o) => o.id)));
+  // đề xuất sau hạn chót, trái điều đã nhớ hoặc trùng giờ để trống sẵn, giống desktop
+  const [picked, setChosen] = useState<Set<string>>(() => initialChoice(p));
+  // mục bị thẻ mới thay hay bị rút lại: bỏ khỏi lựa chọn, không duyệt được nữa
+  const chosen = new Set([...picked].filter((id) => !p.superseded?.[id]));
+  const live = p.ops.filter((o) => !goneReason(p, o));
   const tasks = useStore((s) => s.data.tasks);
   const labels = useStore((s) => s.data.labels);
   const memories = useStore((s) => s.data.memories);
@@ -284,7 +290,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
   };
 
   const toggleOp = (id: string) => {
-    if (!pending) return;
+    if (!pending || p.superseded?.[id]) return;
     setChosen((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -309,7 +315,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
       {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
       {groups.map(([day, ops]) => {
-        const safeOps = ops.filter((o) => !needsOptIn(o));
+        const safeOps = ops.filter((o) => !needsOptIn(o) && !goneReason(p, o));
         const allSafe = safeOps.length > 0 && safeOps.every((o) => chosen.has(o.id));
         const someSafe = safeOps.some((o) => chosen.has(o.id));
         return (
@@ -337,9 +343,10 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
               {ops.map((o) => {
                 const checked = chosen.has(o.id);
                 const dot = colorOf(o);
+                const gone = Boolean(goneReason(p, o));
                 return (
-                  <li key={o.id}>
-                    <button type="button" role="checkbox" aria-checked={checked} className="m-row" disabled={!pending} onClick={() => toggleOp(o.id)}>
+                  <li key={o.id} className={gone ? 'gone' : undefined}>
+                    <button type="button" role="checkbox" aria-checked={checked} className="m-row" disabled={!pending || gone} onClick={() => toggleOp(o.id)}>
                       <span className={`m-chk${checked ? ' on' : ''}`} aria-hidden="true">
                         <MIcon name="check" size={14} />
                       </span>
@@ -347,7 +354,8 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
                       {day ? <CompactLine o={o} /> : <DatedLine o={o} />}
                       <ProposalTags o={o} />
                     </button>
-                    <RuleNote o={o} />
+                    <GoneNote p={p} o={o} />
+                    {!gone && <RuleNote o={o} />}
                     <ResultNote p={p} o={o} />
                   </li>
                 );
@@ -356,14 +364,14 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
           </div>
         );
       })}
-      {pending && (
+      {pending && live.length > 0 && (
         <div className="acts">
           {chosen.size === 0 && <span className="acts-hint">{APPROVE_HINT}</span>}
           <button type="button" className="m-btn" onClick={() => decideProposal(m, new Set())}>
             Bỏ qua
           </button>
           <button type="button" className="m-btn m-btn--primary" disabled={chosen.size === 0} onClick={() => decideProposal(m, chosen)}>
-            {approveLabel(chosen.size, p.ops.length)}
+            {approveLabel(chosen.size, live.length)}
           </button>
         </div>
       )}

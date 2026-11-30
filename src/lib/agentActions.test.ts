@@ -1,7 +1,9 @@
 import { looksLikeAsk } from '../components/CommandPalette';
 import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
-import { askAgent, CONSENT_KEY, decideProposal, hasConsent } from './agentActions';
+import { askAgent, closeOlderProposals, CONSENT_KEY, decideProposal, hasConsent, outcomeNote } from './agentActions';
+import { SUPERSEDED, WITHDRAWN } from './agentOps';
+import type { AgentOp } from './agentClient';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -131,5 +133,53 @@ describe('duyệt đề xuất', () => {
     useStore.getState().updateTask('t1', { start: 600 });
     decideProposal(msg(), new Set(['op1']));
     expect(useStore.getState().data.tasks.find((t) => t.id === 't1')?.start).toBe(600);
+  });
+
+  it('thẻ mới thay mục cùng việc ở thẻ cũ; mục còn lại vẫn duyệt được, mục bị thay không áp', () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+    const call = { id: 'a', type: 'add_task' as const, args: { title: 'Gọi mẹ', duration: 15, date: '2099-01-05', start: 540 }, preview: 'Gọi mẹ 9:00', risk: 'low' as const };
+    const shop = { id: 'b', type: 'add_task' as const, args: { title: 'Đi chợ', duration: 30, date: '2099-01-05', start: 1020 }, preview: 'Đi chợ', risk: 'low' as const };
+    const oldId = useAssistant.getState().push({ role: 'assistant', text: 'cũ', steps: [], proposal: { threadId: 'th1', ops: [call, shop], version: 'v', state: 'pending' } });
+    const newer = { ...call, id: 'n1', args: { ...call.args, start: 600 } };
+    const newId = useAssistant.getState().push({ role: 'assistant', text: 'mới', steps: [], proposal: { threadId: 'th2', ops: [newer], version: 'v', state: 'pending' } });
+    closeOlderProposals(newId, [newer], SUPERSEDED);
+    const old = () => useAssistant.getState().msgs.find((m) => m.id === oldId)!;
+    expect(old().proposal?.superseded).toEqual({ a: SUPERSEDED });
+    const before = useStore.getState().data.tasks.length;
+    decideProposal(old(), new Set(['a', 'b']));
+    const titles = useStore.getState().data.tasks.slice(0, useStore.getState().data.tasks.length - before).map((t) => t.title);
+    expect(titles).toEqual(['Đi chợ']);
+    expect(old().proposal?.state).toBe('applied');
+  });
+
+  it('khớp theo tên chỉ với thẻ của lượt ngay trước; thẻ xa hơn chỉ khớp theo id việc', () => {
+    const add = (id: string, title: string) => ({ id, type: 'add_task' as const, args: { title, duration: 15 }, preview: title, risk: 'low' as const });
+    const move = { id: 'mv', type: 'move' as const, args: { task_id: 't1', date: '2099-01-05', start: 540, duration: 60 }, preview: 'dời', risk: 'low' as const };
+    const push = (text: string, ops?: AgentOp[]) => {
+      useAssistant.getState().push({ role: 'user', text: 'hỏi', steps: [] });
+      return useAssistant.getState().push({
+        role: 'assistant', text, steps: [], ...(ops ? { proposal: { threadId: text, ops, version: 'v', state: 'pending' as const } } : {}),
+      });
+    };
+    const far = push('xa', [add('a', 'Gọi mẹ'), move]);
+    const near = push('gần', [add('b', 'Gọi mẹ')]);
+    const fresh: AgentOp[] = [add('n', 'gọi mẹ'), { ...move, id: 'n2' }];
+    const newId = push('mới', fresh);
+    closeOlderProposals(newId, fresh, SUPERSEDED);
+    const sup = (id: number) => useAssistant.getState().msgs.find((m) => m.id === id)!.proposal?.superseded;
+    // thẻ xa: chỉ mục cùng task_id bị thay, mục cùng tên vẫn duyệt được
+    expect(sup(far)).toEqual({ mv: SUPERSEDED });
+    // thẻ lượt ngay trước: cùng tên (bỏ dấu, hoa thường) là cùng việc
+    expect(sup(near)).toEqual({ b: SUPERSEDED });
+  });
+
+  it('Trợ lý rút lại: mọi mục còn chờ ở thẻ cũ đóng lại, lượt sau biết thẻ đã thay', () => {
+    const op = { id: 'x', type: 'add_task' as const, args: { title: 'Bơi', duration: 60 }, preview: 'Bơi', risk: 'low' as const };
+    const oldId = useAssistant.getState().push({ role: 'assistant', text: 'cũ', steps: [], proposal: { threadId: 'th', ops: [op], version: 'v', state: 'pending' } });
+    const newId = useAssistant.getState().push({ role: 'assistant', text: 'mới', steps: [] });
+    closeOlderProposals(newId, null, WITHDRAWN);
+    const old = useAssistant.getState().msgs.find((m) => m.id === oldId)!;
+    expect(old.proposal?.superseded).toEqual({ x: WITHDRAWN });
+    expect(outcomeNote(old)).toContain('đã được thay bằng đề xuất sau hoặc rút lại');
   });
 });

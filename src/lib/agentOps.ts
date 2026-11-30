@@ -3,7 +3,8 @@ import { addDays, fromIso, toIso, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Memory, type Task, type TaskSeries } from '../store/types';
 import {
-  createSeries, defaultSeriesUntil, extendRepeatingTasks, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates, rescheduleSeriesFrom,
+  createSeries, defaultSeriesUntil, extendRepeatingTasks, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, recurrenceConflicts, repeatDates,
+  rescheduleSeriesFrom,
 } from '../store/repeat';
 
 export interface OpResult {
@@ -16,15 +17,29 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' && Number
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && toIso(fromIso(v)) === v;
 
-function slotError(d: AppData, date: IsoDate, start: number, duration: number, today: IsoDate, busy: readonly BusyBlock[], ignoreId?: string): string | null {
+/** Thời lượng tối đa: việc người dùng chỉ định dài tới hết lưới Lịch 6:00–24:00 (khớp MAX_DURATION ở agent/app/tools.py). */
+export const MAX_DURATION = 1440 - GRID_START;
+
+/** Tên chỗ trùng máy chủ đã gắn cờ (người dùng chủ động chọn giờ đó). Giờ bận Google mang tên khác nhau ở hai bên nên quy về một. */
+function flaggedTitles(a: Record<string, unknown>): Set<string> {
+  const list = Array.isArray(a.conflicts) ? a.conflicts : [];
+  return new Set(list.flatMap((c) => (c && typeof c === 'object' && typeof (c as { title?: unknown }).title === 'string' ? [norm((c as { title: string }).title)] : [])));
+}
+const norm = (title: string) => (/google calendar/i.test(title) ? 'google calendar' : title.trim().toLowerCase());
+
+/**
+ * Vi phạm thật (ngày đã qua, ngoài lưới Lịch) luôn bị từ chối. Trùng giờ chỉ được chấp nhận khi đúng các chỗ trùng máy chủ đã gắn
+ * cờ lúc đề xuất (người dùng chủ động chọn và tự tích); chỗ trùng mới xuất hiện sau đó nghĩa là dữ liệu đã đổi.
+ */
+function slotError(d: AppData, date: IsoDate, start: number, duration: number, today: IsoDate, busy: readonly BusyBlock[], ignoreId?: string, allowed: Set<string> = new Set()): string | null {
   if (date < today) return 'ngày đã qua';
   if (start < GRID_START || start + duration > 1440) return 'ngoài khung giờ';
-  const clash = recurrenceConflict(d, date, start, duration, busy, ignoreId);
+  const clash = recurrenceConflicts(d, date, start, duration, busy, ignoreId).find((title) => !allowed.has(norm(title)));
   return clash ? `trùng giờ với “${clash}”` : null;
 }
 
 // Between changes to weekly rules every seven-day window has the same overlap pattern.
-function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly BusyBlock[]): string | undefined {
+function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly BusyBlock[], allowedDates: ReadonlySet<string> = new Set()): string | undefined {
   const anchors = new Set([series.firstDate]);
   for (const s of data.taskSeries ?? []) {
     anchors.add(s.firstDate);
@@ -40,7 +55,7 @@ function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly B
   for (const anchor of [...anchors].sort()) {
     if (anchor < series.firstDate || (series.until && anchor > series.until)) continue;
     for (const day of repeatDates(series, anchor, addDays(anchor, 7))) {
-      if (checked.has(day)) continue;
+      if (checked.has(day) || allowedDates.has(day)) continue;
       checked.add(day);
       const item = data.tasks.find(t => t.repeatSeriesId === series.id && t.repeatOn === day);
       if (item && (item.status !== 'scheduled' || item.date !== day || item.start !== series.start)) continue;
@@ -75,13 +90,17 @@ function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => s
     // bản máy chủ cũ có thể gửi chuỗi không ngày kết thúc: dùng cùng mặc định với Trợ lý
     const until = a.until === undefined || a.until === null ? (isDate(a.first_date) ? defaultSeriesUntil(a.first_date) : undefined) : a.until;
     if (!isDate(a.first_date) || !isDate(until) || a.first_date < today || until < a.first_date) return 'khoảng ngày không hợp lệ';
-    if (!title || title.length > 120 || !duration || duration < 5 || duration > 480 || start + duration > 1440) return 'thông tin chuỗi không hợp lệ';
+    if (!title || title.length > 120 || !duration || duration < 5 || duration > MAX_DURATION || start + duration > 1440) return 'thông tin chuỗi không hợp lệ';
     if (!Array.isArray(a.weekdays) || !a.weekdays.length || a.weekdays.length > 7 ||
       !a.weekdays.every(day => Number.isInteger(day) && day >= 0 && day <= 6)) return 'các thứ trong tuần không hợp lệ';
+    // các buổi trùng người dùng muốn bỏ qua (skip_conflicts): chỉ nhận ngày hợp lệ trong khoảng của chuỗi
+    const skipped = Array.isArray(a.skipped)
+      ? [...new Set(a.skipped.filter((day): day is IsoDate => isDate(day) && day >= a.first_date! && day <= until))].sort().slice(0, 512)
+      : [];
     const series: TaskSeries = {
       id: seriesId, title, duration, start, firstDate: a.first_date, until,
       labelId: data.labels.find(label => label.id === a.label_id)?.id ?? 'canhan',
-      cadence: 'weekly', weekdays: [...new Set<number>(a.weekdays)], skipped: [],
+      cadence: 'weekly', weekdays: [...new Set<number>(a.weekdays)], skipped,
     };
     if (!repeatDates(series, series.firstDate, addDays(series.firstDate, 6), 1).length) return 'không có buổi nào trong khoảng đã chọn';
     next = createSeries(data, series);
@@ -105,7 +124,12 @@ function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => s
   // dời sang một thứ chuỗi đã có thì gộp: chỉ còn chuỗi giữ lại, không có chuỗi mới
   const series = next.taskSeries?.find(s => s.id === seriesId) ?? next.taskSeries?.find(s => s.id === seriesId + ':keep');
   if (!series || next === data) return 'không thể tạo chuỗi';
-  return firstSeriesConflict(next, series, busy) ?? next;
+  // người dùng chủ động chọn lịch lặp và tự tích đề xuất có cờ trùng giờ: các buổi đã báo trùng được chấp nhận
+  if (a.conflicts_all === true && Array.isArray(a.conflicts) && a.conflicts.length) return next;
+  const allowed = new Set(
+    (Array.isArray(a.conflicts) ? a.conflicts : []).flatMap((c) => (c && typeof c === 'object' && isDate((c as { date?: unknown }).date) ? [(c as { date: string }).date] : [])),
+  );
+  return firstSeriesConflict(next, series, busy, allowed) ?? next;
 }
 
 /**
@@ -182,7 +206,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
     if (op.type === 'add_task') {
       const title = str(a.title)?.trim().slice(0, 120);
       const duration = a.duration === undefined ? 30 : num(a.duration);
-      if (!title || duration === undefined || duration <= 0 || duration > 480) {
+      if (!title || duration === undefined || duration <= 0 || duration > MAX_DURATION) {
         fail('thông tin việc không hợp lệ');
         continue;
       }
@@ -205,7 +229,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         continue;
       }
       if (date && start !== undefined) {
-        const err = slotError(cur(), date, start, duration, today, busy);
+        const err = slotError(cur(), date, start, duration, today, busy, undefined, flaggedTitles(a));
         if (err) {
           fail(err);
           continue;
@@ -239,6 +263,11 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         fail('việc đã xong');
         continue;
       }
+      // điều kiện tiên quyết: việc phải còn như lúc Trợ lý đọc (thẻ cũ duyệt muộn không ghi đè thay đổi người dùng đã làm)
+      if (!sameAsOriginal(t, a.original)) {
+        fail('việc đã thay đổi từ lúc Trợ lý đọc');
+        continue;
+      }
       const next: Task = { ...t };
       let changed = false;
 
@@ -256,7 +285,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
 
       if (a.duration !== undefined && a.duration !== null) {
         const dur = num(a.duration);
-        if (dur === undefined || dur < 5 || dur > 480) {
+        if (dur === undefined || dur < 5 || dur > MAX_DURATION) {
           fail('thời lượng không hợp lệ');
           continue;
         }
@@ -330,8 +359,9 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
           fail('ngoài khung giờ');
           continue;
         }
+        const allowed = flaggedTitles(a);
         const candidates = [...eventsOf(base, next.date).filter((e) => e.id !== t.id), ...busyEventsOn(busy, next.date)];
-        const clash = candidates.find((e) => overlaps(e, { start: next.start!, duration: next.duration }));
+        const clash = candidates.find((e) => overlaps(e, { start: next.start!, duration: next.duration }) && !allowed.has(norm(e.title)));
         if (clash) {
           fail(`trùng giờ với “${clash.title}”`);
           continue;
@@ -372,7 +402,12 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       fail('việc đã được xếp giờ khác');
       continue;
     }
-    const err = slotError({ ...cur(), tasks: available }, date, start, t.duration, today, busy, t.id);
+    // điều kiện tiên quyết của dời: việc còn ở ngày giờ lúc Trợ lý đọc (thẻ cũ duyệt muộn không lặng lẽ dời về giờ cũ)
+    if (op.type === 'move' && 'original_date' in a && ((t.date ?? null) !== (a.original_date ?? null) || (t.start ?? null) !== (a.original_start ?? null))) {
+      fail('việc đã được dời từ lúc Trợ lý đọc');
+      continue;
+    }
+    const err = slotError({ ...cur(), tasks: available }, date, start, t.duration, today, busy, t.id, flaggedTitles(a));
     if (err) {
       fail(err);
       continue;
@@ -383,8 +418,24 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
   return { data: cur(), results };
 }
 
-/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. */
-const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule']);
+/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools.py. */
+const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified']);
+
+const ORIGINAL_FIELDS: Record<string, keyof Task> = {
+  status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent',
+};
+
+/** Việc còn đúng các giá trị máy chủ ghi lại lúc đề xuất (bản máy chủ cũ không gửi `original` thì bỏ qua). */
+function sameAsOriginal(t: Task, original: unknown): boolean {
+  if (!original || typeof original !== 'object') return true;
+  return Object.entries(original as Record<string, unknown>).every(([k, v]) => {
+    const field = ORIGINAL_FIELDS[k];
+    if (!field) return true;
+    const now = t[field];
+    if (k === 'urgent') return Boolean(now) === Boolean(v);
+    return (now ?? null) === (v ?? null);
+  });
+}
 
 /** Khóa so trùng của một đề xuất: cùng loại và cùng tham số (chuẩn hóa thứ tự khóa, khoảng trắng và hoa thường của chữ). */
 export function opKey(op: AgentOp): string {
@@ -416,4 +467,45 @@ export function splitAlreadyApplied(ops: AgentOp[], appliedBefore: readonly Agen
     else fresh.push(op);
   }
   return { fresh, repeats };
+}
+
+/** Chuẩn hóa tên để so: bỏ dấu, chữ thường, gộp khoảng trắng ("Gọi  Mẹ" và "goi me" là một). */
+function foldName(v: unknown): string {
+  return typeof v === 'string'
+    ? v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').replace(/\s+/g, ' ').trim().toLowerCase()
+    : '';
+}
+
+/**
+ * Thực thể mà một đề xuất đụng tới: cùng việc (task_id), cùng chuỗi, cùng điều nhớ, hoặc cùng loại thêm mới với tên chuẩn hóa.
+ * Hai thẻ có đề xuất chung thực thể thì thẻ mới thay mục đó ở thẻ cũ.
+ */
+export function entityKeys(op: AgentOp): string[] {
+  const a = op.args;
+  const keys: string[] = [];
+  if (typeof a.task_id === 'string') keys.push(`task:${a.task_id}`);
+  const series = op.type === 'reschedule_series' ? a.series_id : op.type === 'move_series' ? a.source_series_id : undefined;
+  if (typeof series === 'string') keys.push(`series:${series}`);
+  if ((op.type === 'add_task' || op.type === 'add_series') && foldName(a.title)) keys.push(`${op.type}:${foldName(a.title)}`);
+  if (op.type === 'remember' && foldName(a.text)) keys.push(`remember:${foldName(a.text)}`);
+  const memoryId = op.type === 'forget' ? a.memory_id : op.type === 'remember' ? a.replaces : undefined;
+  if (typeof memoryId === 'string' && memoryId) keys.push(`memory:${memoryId}`);
+  return keys;
+}
+
+export const SUPERSEDED = 'đã thay bằng đề xuất mới bên dưới';
+export const WITHDRAWN = 'Trợ lý đã rút lại theo yêu cầu của bạn';
+export const APPLIED_MEANWHILE = 'mục cùng việc đã được áp ở thẻ trước trong lúc Trợ lý trả lời';
+
+/** Khóa theo id thật (việc, chuỗi, điều nhớ); còn lại là khóa theo tên chuẩn hóa của mục thêm mới. */
+const isIdKey = (k: string) => k.startsWith('task:') || k.startsWith('series:') || k.startsWith('memory:');
+
+/**
+ * Mục nào trong `ops` đụng cùng thực thể với một đề xuất trong `others`. Khớp theo tên (việc hay chuỗi thêm mới, điều nhớ)
+ * chỉ tính khi `byName` (thẻ mới đến ngay lượt kế tiếp, tức là người dùng đang bổ sung hay sửa chính thẻ đó); lượt xa hơn
+ * thì chỉ khớp theo id, để thêm một việc cùng tên ở chuyện khác không khóa nhầm mục cũ.
+ */
+export function sharedEntity(ops: readonly AgentOp[], others: readonly AgentOp[], byName = true): string[] {
+  const keys = new Set(others.flatMap(entityKeys).filter((k) => byName || isIdKey(k)));
+  return ops.filter((o) => entityKeys(o).some((k) => keys.has(k))).map((o) => o.id);
 }
