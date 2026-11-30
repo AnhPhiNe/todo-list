@@ -64,7 +64,7 @@
 .pg-cal .view.w .tray{overflow:hidden auto;min-width:0}
 .pg-cal .wk{display:flex;flex-direction:column;min-height:0;border-radius:20px;background:rgba(255,255,255,.035);border:1px solid var(--line);overflow:hidden;position:relative}
 .pg-cal .wh{display:grid;grid-template-columns:60px repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line);flex:none}
-.pg-cal .wh .dh{padding:9px 8px;display:flex;align-items:center;justify-content:center;gap:7px;border-left:1px solid var(--line);cursor:pointer;transition:background .18s}
+.pg-cal .wh .dh{width:100%;padding:9px 8px;display:flex;align-items:center;justify-content:center;gap:7px;border-left:1px solid var(--line);cursor:pointer;transition:background .18s}
 .pg-cal .wh .dh:hover{background:rgba(255,255,255,.06)}
 .pg-cal .wh .dh .wn{font-size:12px;font-weight:700;color:var(--tx3)}
 .pg-cal .wh .dh .dn{font:800 18px var(--fd);width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-variant-numeric:tabular-nums}

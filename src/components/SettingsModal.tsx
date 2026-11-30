@@ -56,6 +56,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
   const openAuth = useAuth((s) => s.openAuthModal);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const signOut = useAuth((s) => s.signOut);
+  const [signingOut, setSigningOut] = useState(false);
   const [sure, setSure] = useState(false);
   const [clearSure, setClearSure] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -136,12 +137,17 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                   <button
                     type="button"
                     className="b sm"
+                    disabled={signingOut}
+                    aria-busy={signingOut}
                     onClick={() => {
-                      void signOut().then((ok) => { if (!ok) say('Chưa đăng xuất được. Bạn thử lại nhé.'); });
+                      setSigningOut(true);
+                      void signOut()
+                        .then((ok) => { if (!ok) say('Chưa đăng xuất được. Bạn thử lại nhé.'); })
+                        .finally(() => setSigningOut(false));
                     }}
                   >
                     <Icon name="logout" size={14} />
-                    Đăng xuất
+                    {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
                   </button>
                 ) : (
                   <button

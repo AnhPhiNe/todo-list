@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('Thêm nhanh trên mobile', () => {
-  it('hiện ngày dạng "T6, ..." và cho chọn Hẹn giờ để tạo việc đã xếp lịch, không đặt hạn chót', () => {
+  it('hiện ngày dạng "T6, ..." và cho chọn Hẹn giờ để tạo việc đã xếp lịch, không đặt hạn chót', async () => {
     useStore.setState({ data: emptyData() });
     render(
       <BrowserRouter>
@@ -38,7 +38,7 @@ describe('Thêm nhanh trên mobile', () => {
       </BrowserRouter>,
     );
     window.history.replaceState(null, '', '/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Gieo việc đầu tiên' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Gieo việc đầu tiên' }));
     const dialog = screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Họp nhóm thứ 6 lúc 9h' } });
     expect(within(dialog).getByText(/^(T\d|CN), \d{1,2}\/\d{1,2}$/)).toBeInTheDocument();
@@ -54,15 +54,16 @@ describe('Thêm nhanh trên mobile', () => {
 });
 
 describe('Phím Back với hub Thêm', () => {
-  it('mở một mục trong Thêm không để lại bước lịch sử thừa', () => {
+  it('mở một mục trong Thêm không để lại bước lịch sử thừa', async () => {
     window.history.replaceState(null, '', '/hom-nay');
     render(
       <BrowserRouter>
         <App />
       </BrowserRouter>,
     );
+    const moreBtn = await screen.findByRole('button', { name: 'Thêm' });
     const before = window.history.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+    fireEvent.click(moreBtn);
     expect(window.history.length).toBe(before + 1);
     const dlg = screen.getByRole('dialog', { name: 'Thêm' });
     fireEvent.click(within(dlg).getByRole('button', { name: /Mục tiêu/ }));

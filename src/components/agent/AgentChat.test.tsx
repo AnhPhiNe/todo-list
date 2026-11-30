@@ -31,7 +31,7 @@ describe('AgentChat & ProposalCard', () => {
     });
     render(<AgentChat />);
     expect(screen.getByText('Soạn đề xuất ghi nhớ')).toBeInTheDocument();
-    expect(screen.getByText('Soạn đề xuất quên điều đã nhớ')).toBeInTheDocument();
+    expect(screen.getAllByText('Đang soạn đề xuất quên điều đã nhớ…').length).toBeGreaterThan(0);
     expect(screen.queryByText('propose_remember')).not.toBeInTheDocument();
     expect(screen.queryByText('propose_forget')).not.toBeInTheDocument();
   });

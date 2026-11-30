@@ -674,9 +674,12 @@ export function LichPage() {
               <div className="wh">
                 <div />
                 {weekDays.map((d) => (
-                  <div
+                  <button
                     key={d}
+                    type="button"
                     className={'dh' + (d === td ? ' td' : '')}
+                    aria-label={`Xem ngày ${WEEKDAY_LONG[weekday(d)].toLowerCase()} ${fromIso(d).getDate()}/${fromIso(d).getMonth() + 1}${d === td ? ', hôm nay' : ''}`}
+                    aria-current={d === td ? 'date' : undefined}
                     onClick={() => {
                       setSelDay(d);
                       setView('d');
@@ -685,7 +688,7 @@ export function LichPage() {
                     <span className="dhw">
                       <span className="wn">{WEEKDAY_SHORT[weekday(d)]}</span> <span className="dn">{fromIso(d).getDate()}</span>
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
               <div className="wb scroll" ref={weekBodyRef}>

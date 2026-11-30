@@ -96,7 +96,7 @@ export function DeleteAccount({ buttonClass = 'b sm', onDone }: { buttonClass?: 
       </label>
       {error && <div className="auth-err" role="alert">{error}</div>}
       <div className="nset-acts">
-        <button type="button" className={buttonClass} style={{ color: '#FFB4A4' }} disabled={step === 'busy' || !matchesDeleteWord(word)} onClick={() => void confirmDelete()}>
+        <button type="button" className={buttonClass} style={{ color: '#FFB4A4' }} disabled={step === 'busy' || !matchesDeleteWord(word)} aria-busy={step === 'busy'} onClick={() => void confirmDelete()}>
           {step === 'busy' ? 'Đang xóa…' : 'Xóa vĩnh viễn'}
         </button>
         <button type="button" className={buttonClass} disabled={step === 'busy'} onClick={cancel}>

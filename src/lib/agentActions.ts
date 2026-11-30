@@ -1,3 +1,4 @@
+import { CONSENT_KEY, hasConsent } from './agentConsent';
 import { chat, resume, warmAgent, type ChatTurn } from './agentClient';
 import { applyOps, splitAlreadyApplied } from './agentOps';
 import { buildSnapshot } from './agentSnapshot';
@@ -13,15 +14,7 @@ import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
 
 /** Hành động của Trợ lý dùng chung cho trang Trợ lý, khung trượt, Ctrl K và các nút trong app (không phụ thuộc React). */
 
-export const CONSENT_KEY = 'nhip-agent-consent';
-
-export function hasConsent(): boolean {
-  try {
-    return localStorage.getItem(workspaceKey(CONSENT_KEY)) === '1';
-  } catch {
-    return false;
-  }
-}
+export { CONSENT_KEY, hasConsent };
 
 export function giveConsent(): void {
   try {

@@ -313,7 +313,7 @@ export function FeedbackModal() {
               <span className="fb-meta">
                 Kèm trang {pathname} và loại thiết bị ({isMobile ? 'mobile' : 'desktop'}). {user ? 'Gắn với tài khoản đang đăng nhập.' : ''}
               </span>
-              <button type="submit" className="b w sm" disabled={busy || !canSend}>
+              <button type="submit" className="b w sm" disabled={busy || !canSend} aria-busy={busy}>
                 {busy ? 'Đang gửi…' : buyMode ? 'Gửi yêu cầu' : urgentMode ? 'Gửi báo lỗi' : 'Gửi góp ý'}
               </button>
             </div>

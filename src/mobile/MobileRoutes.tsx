@@ -1,31 +1,24 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { MobileAssistant } from './MobileAssistant';
+import { CloudGate } from '../components/CloudGate';
+import { Lazy } from '../lib/lazyRoute';
+import { mobilePages } from '../lib/routeChunks';
 import { MobileCalendar } from './MobileCalendar';
-import { MobileFocus } from './MobileFocus';
-import { MobileGoals } from './MobileGoals';
-import { MobileHabits } from './MobileHabits';
 import { MobileInbox } from './MobileInbox';
-import { MobileJournal } from './MobileJournal';
-import { MobilePlans } from './MobilePlans';
 import { MobileShell } from './MobileShell';
-import { MobileStats } from './MobileStats';
 import { MobileToday } from './MobileToday';
 
+/** Cây giao diện điện thoại. Hôm nay, Hộp việc, Lịch nằm sẵn; các trang còn lại tải khi cần. */
 export function MobileRoutes() {
   return (
     <Routes>
       <Route element={<MobileShell />}>
         <Route index element={<Navigate to="/hom-nay" replace />} />
-        <Route path="/hom-nay" element={<MobileToday />} />
-        <Route path="/hop-viec" element={<MobileInbox />} />
-        <Route path="/lich" element={<MobileCalendar />} />
-        <Route path="/muc-tieu" element={<MobileGoals />} />
-        <Route path="/thoi-quen" element={<MobileHabits />} />
-        <Route path="/tap-trung" element={<MobileFocus />} />
-        <Route path="/thong-ke" element={<MobileStats />} />
-        <Route path="/nhat-ky" element={<MobileJournal />} />
-        <Route path="/tro-ly" element={<MobileAssistant />} />
-        <Route path="/goi" element={<MobilePlans />} />
+        <Route path="/hom-nay" element={<CloudGate full><MobileToday /></CloudGate>} />
+        <Route path="/hop-viec" element={<CloudGate><MobileInbox /></CloudGate>} />
+        <Route path="/lich" element={<CloudGate><MobileCalendar /></CloudGate>} />
+        {Object.entries(mobilePages).map(([path, Page]) => (
+          <Route key={path} path={path} element={<Lazy page={Page} />} />
+        ))}
         <Route path="*" element={<Navigate to="/hom-nay" replace />} />
       </Route>
     </Routes>

@@ -30,13 +30,13 @@ export function GoogleCalendarSettings({ buttonClass }: { buttonClass: string })
       {connected && calendar.status === 'loading' && <p role="status">Đang đọc giờ bận…</p>}
       {(error || (connected && calendar.error)) && <p role="alert">{error || calendar.error}</p>}
       {(!connected || calendar.status === 'error') && (
-        <button type="button" className={buttonClass} disabled={connecting} onClick={() => void connect()}>
-          {connected ? 'Kết nối lại' : 'Kết nối Google Calendar'}
+        <button type="button" className={buttonClass} disabled={connecting} aria-busy={connecting} onClick={() => void connect()}>
+          {connecting ? 'Đang kết nối…' : connected ? 'Kết nối lại' : 'Kết nối Google Calendar'}
         </button>
       )}
       {connected && (
         <>
-          {calendar.status === 'ready' && <button type="button" className={buttonClass} onClick={() => void refreshGoogleCalendar(session)}>Cập nhật giờ bận</button>}
+          {(calendar.status === 'ready' || calendar.status === 'loading') && <button type="button" className={buttonClass} disabled={calendar.status === 'loading'} aria-busy={calendar.status === 'loading'} onClick={() => void refreshGoogleCalendar(session)}>{calendar.status === 'loading' ? 'Đang cập nhật…' : 'Cập nhật giờ bận'}</button>}
           <button type="button" className={buttonClass} onClick={() => {
             disconnectGoogleCalendar();
             setError(null);
