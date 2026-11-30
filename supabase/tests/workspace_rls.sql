@@ -146,6 +146,23 @@ begin
 end;
 $$;
 
+-- Tin app dựng sẵn khi liên hệ mua gói không phải góp ý: không được tặng lượt.
+reset role;
+delete from public.feedback where user_id = '61000000-0000-0000-0000-000000000001';
+set local role authenticated;
+
+do $$
+begin
+  if not public.submit_beta_feedback('idea', null, '[Mua gói] Gói Nhẹ (29.000đ/tháng, 60 lượt). Mã tài khoản: 6100-0000', 'a@example.invalid', '/tro-ly', 'desktop') then
+    raise exception 'buy-plan request rejected';
+  end if;
+  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 10
+     or (select feedback_bonus_granted from public.profiles where user_id = auth.uid()) then
+    raise exception 'buy-plan request earned the feedback bonus';
+  end if;
+end;
+$$;
+
 reset role;
 update public.feedback set created_at = created_at - interval '2 minutes' where user_id = '61000000-0000-0000-0000-000000000001';
 set local role authenticated;

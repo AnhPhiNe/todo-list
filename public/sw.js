@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nhip-pwa-v2';
+const CACHE_NAME = 'nhip-pwa-v3';
 const CORE_ASSETS = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png'];
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';
@@ -99,11 +99,15 @@ self.addEventListener('notificationclick', (event) => {
   }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      const mine = list.find((c) => new URL(c.url).origin === self.location.origin);
-      if (mine) {
-        return mine.focus().then((c) => (c && 'navigate' in c ? c.navigate(target.href) : undefined));
-      }
-      return self.clients.openWindow(target.href);
+      const own = list.filter((c) => new URL(c.url).origin === self.location.origin);
+      // navigate() từ chối với cửa sổ chưa do SW này điều khiển: khi đó mở cửa sổ mới tới đúng trang
+      const mine = own.find((c) => c.focused) || own[0];
+      if (!mine) return self.clients.openWindow(target.href);
+      return mine
+        .focus()
+        .then((c) => (c && 'navigate' in c ? c.navigate(target.href) : null))
+        .catch(() => null)
+        .then((c) => (c ? c : self.clients.openWindow(target.href)));
     })
   );
 });

@@ -253,9 +253,9 @@ begin
 end;
 $$;
 
--- Giới hạn tần suất: quá 60 lần mỗi giờ thì bị từ chối và lịch cũ được giữ.
+-- Giới hạn tần suất: quá 120 lần mỗi giờ thì bị từ chối và lịch cũ được giữ.
 reset role;
-update public.push_reminder_rate set calls = 60 where user_id = '62000000-0000-0000-0000-000000000001';
+update public.push_reminder_rate set calls = 120 where user_id = '62000000-0000-0000-0000-000000000001';
 set local role authenticated;
 
 do $$

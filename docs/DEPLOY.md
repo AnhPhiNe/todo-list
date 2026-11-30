@@ -119,7 +119,7 @@ Khi dùng Trợ lý, dữ liệu Calendar của tích hợp này chỉ gồm ng�
 
 Nhịp gửi nhắc việc và thói quen bằng Web Push, kể cả khi người dùng đã đóng app. Tính năng chỉ dành cho tài khoản đã đăng nhập; dữ liệu khách chỉ nằm trên máy nên không có nhắc từ server.
 
-Luồng chạy: trình duyệt lưu đăng ký đẩy vào `push_subscriptions` và gửi lịch nhắc 8 ngày tới qua RPC `replace_push_reminders`. Mỗi phút, `pg_cron` chạy `public.invoke_send_reminders()`. Hàm này chỉ gọi Edge Function `send-reminders` khi có nhắc đến hạn. Function nhận nhắc qua `claim_due_push_reminders` rồi gửi tới mọi thiết bị của người đó. Nhắc trễ quá 10 phút bị bỏ qua, không gửi muộn. Job `nhip-cleanup-push-reminders` chạy lúc 03:17 giờ Việt Nam, xóa nhắc đã gửi và nhắc quá hạn hơn 1 ngày.
+Luồng chạy: trình duyệt lưu đăng ký đẩy vào `push_subscriptions`. Mọi thiết bị đã đăng nhập và đã đồng bộ xong (kể cả máy không nhận đẩy) gửi lịch nhắc 8 ngày tới qua RPC `replace_push_reminders`, nên việc sửa trên laptop vẫn đến điện thoại. Mỗi phút, `pg_cron` chạy `public.invoke_send_reminders()`. Hàm này chỉ gọi Edge Function `send-reminders` khi có nhắc đến hạn. Function nhận nhắc qua `claim_due_push_reminders` rồi gửi tới mọi thiết bị của người đó. Nhắc trễ quá 10 phút bị bỏ qua, không gửi muộn. Job `nhip-cleanup-push-reminders` chạy lúc 03:17 giờ Việt Nam, xóa nhắc đã gửi và nhắc quá hạn hơn 1 ngày.
 
 1. **Tạo khóa.** Chạy `node scripts/gen-vapid.mjs` trên máy của bạn. Script in ra `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` và một `CRON_SECRET` ngẫu nhiên. Lưu vào trình quản lý mật khẩu. Không commit, không dán vào chat hay issue. Đổi cặp VAPID làm mọi đăng ký cũ hết hiệu lực, người dùng phải bật lại thông báo.
 2. **Áp migration** `supabase/migrations/20261130090000_push_reminders.sql`. Migration bật `pg_cron` (cài vào `pg_catalog` theo yêu cầu của tiện ích) và `pg_net` (schema `extensions`), tạo bảng, RPC và 2 job cron. Trước khi có secret trong Vault, job mỗi phút không làm gì. Sau đó chạy `supabase/tests/push_reminders.sql` trên DB preview; tệp này tự hoàn tác.
@@ -151,7 +151,7 @@ Luồng chạy: trình duyệt lưu đăng ký đẩy vào `push_subscriptions` 
    select vault.update_secret((select id from vault.secrets where name = 'cron_secret'), '<CRON_SECRET_MOI>');
    ```
    rồi `supabase secrets set CRON_SECRET=<CRON_SECRET_MOI>`. Không lưu giá trị thật trong repo hay trong migration.
-6. **Vercel:** thêm `VITE_VAPID_PUBLIC_KEY` = `VAPID_PUBLIC_KEY` (khóa công khai, an toàn khi nằm trong bundle) cho Production và Preview, rồi build lại.
+6. **Vercel (làm sau cùng):** chỉ làm bước này khi bước 3–5 đã xong và gọi thử function trả `200`. Khi thiết bị đã đăng ký đẩy, nhắc trong app tự im để không báo đôi; nếu server chưa gửi được thì người dùng không nhận nhắc nào. Thêm `VITE_VAPID_PUBLIC_KEY` = `VAPID_PUBLIC_KEY` (khóa công khai, an toàn khi nằm trong bundle) cho Production và Preview, rồi build lại.
 7. **Kiểm tra:**
    - Đăng nhập, bật thông báo trong app, tạo một việc có giờ nhắc 2–3 phút tới rồi đóng app. Thông báo đến trễ tối đa khoảng 1 phút so với giờ hẹn.
    - `select jobname, schedule, active from cron.job where jobname like 'nhip-%';` phải có 2 job.
@@ -163,7 +163,7 @@ Luồng chạy: trình duyệt lưu đăng ký đẩy vào `push_subscriptions` 
 - **iPhone/iPad** chỉ nhận Web Push khi đã **Thêm vào Màn hình chính** và mở Nhịp từ biểu tượng đó (iOS/iPadOS 16.4 trở lên). Quyền thông báo phải được xin từ một thao tác chạm của người dùng. Safari trên macOS 13 trở lên nhận được mà không cần cài.
 - **Độ trễ:** cron chạy mỗi phút nên thông báo có thể đến muộn tới khoảng 1 phút, cộng thời gian khởi động function và dịch vụ đẩy. TTL 10 phút: thiết bị tắt mạng lâu hơn thì bỏ lỡ nhắc đó.
 - **Gửi tối đa một lần:** nhắc được đánh dấu `sent_at` trước khi gửi. Function lỗi giữa chừng thì nhắc đó mất, không gửi lại. Cùng một `key` đã gửi sẽ không gửi lại, nên client cần đưa thời điểm vào `key` khi muốn nhắc lặp.
-- **Hạn mức:** mỗi tài khoản tối đa 10 thiết bị (thiết bị lâu không gửi được nhất bị thay), 200 nhắc trong 8 ngày tới và 60 lần cập nhật lịch mỗi giờ (quá thì RPC báo lỗi `rate_limited`, lịch cũ giữ nguyên).
+- **Hạn mức:** mỗi tài khoản tối đa 10 thiết bị (thiết bị lâu không gửi được nhất bị thay), 200 nhắc trong 8 ngày tới và 120 lần cập nhật lịch mỗi giờ (quá thì RPC báo lỗi `rate_limited`, lịch cũ giữ nguyên).
 - **Gói Free của Supabase** (kiểm trên trang Pricing ngày 30/11/2026) có 500.000 lượt gọi Edge Function mỗi tháng. Nếu gọi function mọi phút sẽ tốn khoảng 43.200 lượt/tháng (60 × 24 × 30), khoảng 9% hạn mức. `invoke_send_reminders()` chỉ gọi function khi có nhắc đến hạn, nên lượt thật chỉ bằng số phút có nhắc và luôn ≤ 43.200. Mỗi lượt xử lý tối đa 200 nhắc. Khuyến nghị: giữ lịch mỗi phút, theo dõi **Usage → Edge Function Invocations** sau tuần đầu, kiểm lại hạn mức trước khi mở rộng beta. Gửi request không có secret tới URL function vẫn bị tính lượt, dù function trả 401.
 - **Gói Free tạm dừng project sau 1 tuần không có hoạt động.** Project bị dừng thì cron không chạy và người dùng không nhận nhắc. Nếu nhóm thử dùng thưa, mở app hoặc dashboard định kỳ, hoặc nâng gói.
 - `cron.job_run_details` thêm khoảng 1.440 dòng mỗi ngày. Thỉnh thoảng dọn bằng `delete from cron.job_run_details where end_time < now() - interval '7 days';`.

@@ -24,11 +24,8 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const patch = (message: string, next: Partial<NotifyValue>) =>
     change(message, (d) => ({ ...d, settings: { ...d.settings, notify: { ...notifyOf(d), ...next } } }));
 
-  const toggle = async () => {
-    if (active) {
-      patch('Đã tắt thông báo', { enabled: false });
-      return;
-    }
+  /** Xin quyền của trình duyệt trên máy này rồi bật nhắc (nếu chưa bật). */
+  const allow = async () => {
     const result = await requestNotifyPermission();
     setPerm(result);
     if (result === 'granted') {
@@ -36,6 +33,12 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
       return;
     }
     say(result === 'denied' ? 'Trình duyệt đang chặn thông báo. Bạn cho phép Nhịp trong cài đặt trang web nhé.' : result === 'unsupported' ? 'Trình duyệt này chưa hỗ trợ thông báo.' : 'Bạn chưa cho phép thông báo nên Nhịp chưa bật được.');
+  };
+
+  // Công tắc theo cài đặt của tài khoản: đã bật (kể cả bật từ máy khác) thì bấm là tắt, dù máy này chưa cho phép.
+  const toggle = () => {
+    if (notify.enabled) patch('Đã tắt thông báo', { enabled: false });
+    else void allow();
   };
 
   const status =
@@ -60,11 +63,11 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
         <button
           type="button"
           role="switch"
-          aria-checked={active}
+          aria-checked={notify.enabled}
           aria-label="Bật thông báo"
-          className={`nsw${active ? ' on' : ''}`}
+          className={`nsw${notify.enabled ? ' on' : ''}`}
           disabled={!notify.enabled && (perm === 'unsupported' || perm === 'denied')}
-          onClick={() => void toggle()}
+          onClick={toggle}
         >
           <i />
         </button>
@@ -72,7 +75,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
 
       {status && <p className="notify-status" role="status">{status}</p>}
       {notify.enabled && perm === 'default' && (
-        <button type="button" className={btn} onClick={() => void toggle()}>
+        <button type="button" className={btn} onClick={() => void allow()}>
           Cho phép
         </button>
       )}

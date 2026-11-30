@@ -105,7 +105,10 @@ begin
   insert into public.feedback (user_id, kind, mood, message, contact, page, viewport, created_at)
   values (v_user, p_kind, p_mood, p_message, p_contact, p_page, p_viewport, v_now);
 
-  if char_length(trim(p_message)) >= 20 then
+  -- Tin do app dựng sẵn (yêu cầu mua gói, câu trả lời ý định trả phí) không phải góp ý nên không được tặng lượt.
+  if char_length(trim(p_message)) >= 20
+      and left(trim(p_message), 9) <> '[Mua gói]'
+      and left(trim(p_message), 14) <> 'Ý định trả phí' then
     insert into public.profiles (user_id) values (v_user) on conflict (user_id) do nothing;
     update public.profiles
     set ai_credits = ai_credits + 5, feedback_bonus_granted = true, updated_at = v_now

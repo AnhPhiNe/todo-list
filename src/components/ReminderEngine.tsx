@@ -21,6 +21,8 @@ export function ReminderEngine() {
   const series = useStore((s) => s.data.taskSeries);
   const rawNotify = useStore((s) => s.data.settings.notify);
   const userId = useAuth((s) => s.user?.id ?? null);
+  // đã kéo dữ liệu đám mây ít nhất một lần và không đang xung đột: dữ liệu trên máy đủ tin để thay lịch nhắc của tài khoản
+  const cloudReady = useAuth((s) => s.lastSyncedAt !== null && s.syncState !== 'conflict');
   const pushActive = usePushState((s) => s.active);
   const setPushActive = usePushState((s) => s.set);
   const enabled = rawNotify?.enabled === true;
@@ -60,9 +62,10 @@ export function ReminderEngine() {
     };
   }, [userId, enabled, perm, setPushActive]);
 
-  // mức B: đồng bộ lịch nhắc lên máy chủ (khi mở app ngay, sau đó gộp thay đổi trong 5 giây)
+  // mức B: đồng bộ lịch nhắc lên máy chủ (khi mở app ngay, sau đó gộp thay đổi trong 5 giây).
+  // Mọi thiết bị đã đăng nhập đều gửi, kể cả máy không nhận đẩy: việc sửa trên laptop vẫn đến được điện thoại.
   useEffect(() => {
-    if (!userId || !pushActive || !enabled) {
+    if (!userId || !VAPID_PUBLIC_KEY || !enabled || !cloudReady) {
       firstSync.current = true;
       sentSig.current = '';
       return;
@@ -79,7 +82,7 @@ export function ReminderEngine() {
     const id = window.setTimeout(() => void send(), firstSync.current ? 0 : SYNC_DEBOUNCE_MS);
     firstSync.current = false;
     return () => window.clearTimeout(id);
-  }, [userId, pushActive, enabled, tasks, habits, series, rawNotify]);
+  }, [userId, enabled, cloudReady, tasks, habits, series, rawNotify]);
 
   // mức A: hẹn giờ trong app
   useEffect(() => {

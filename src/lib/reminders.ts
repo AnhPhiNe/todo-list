@@ -21,6 +21,7 @@ export const DEFAULT_NOTIFY: NotifySettings = { enabled: false, leadMinutes: 10,
 export const REMINDER_DAYS = 7;
 export const MAX_REMINDERS = 200;
 const MAX_TITLE = 120;
+const MAX_BODY = 200;
 const URL_TODAY = '/hom-nay';
 
 export function notifyOf(data: Pick<AppData, 'settings'>): NotifySettings {
@@ -81,7 +82,7 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
           key: `habit:${h.id}:${day}`,
           fire_at: new Date(fire).toISOString(),
           title: cut(h.name),
-          body: `Đến giờ ${h.name}`,
+          body: cut(`Đến giờ ${h.name}`, MAX_BODY),
           url: URL_TODAY,
         });
       }

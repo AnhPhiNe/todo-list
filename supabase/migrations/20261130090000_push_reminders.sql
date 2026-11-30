@@ -154,7 +154,7 @@ grant all on table public.push_reminder_rate to service_role;
 -- p_items: mảng tối đa 200 phần tử {key, fire_at, title, body?, url?}; phần dư bị cắt.
 -- Bỏ qua phần tử sai kiểu, sai độ dài, fire_at đã qua hoặc xa hơn 8 ngày. Trùng key thì phần tử sau thắng.
 -- Nhắc đã gửi giữ nguyên (không gửi lại cùng key). Trả số hàng đã ghi.
--- Quá 60 lần gọi/giờ thì báo lỗi 'rate_limited' (P0001); lịch cũ vẫn giữ.
+-- Quá 120 lần gọi/giờ thì báo lỗi 'rate_limited' (P0001); lịch cũ vẫn giữ.
 create function public.replace_push_reminders(p_items jsonb)
 returns integer
 language plpgsql
@@ -195,8 +195,8 @@ begin
     window_start = case when r.window_start <= v_now - interval '1 hour' then v_now else r.window_start end,
     calls = case when r.window_start <= v_now - interval '1 hour' then 1 else r.calls + 1 end
   returning calls into v_calls;
-  if v_calls > 60 then
-    raise exception 'rate_limited' using errcode = 'P0001', hint = 'Tối đa 60 lần cập nhật lịch nhắc mỗi giờ.';
+  if v_calls > 120 then
+    raise exception 'rate_limited' using errcode = 'P0001', hint = 'Tối đa 120 lần cập nhật lịch nhắc mỗi giờ.';
   end if;
 
   for v_row in
