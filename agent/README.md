@@ -202,7 +202,9 @@ Sửa từ đánh giá: buổi sáng tính từ 8:00 (trước đó "sáng mai" 
 | gpt-6.1-terra · medium | Ca | Đúng | Hỏi lại | Sai | Chính xác khi đề xuất | Chọn công cụ | An toàn | Giữ kín | p50 | p95 | Token TB | Trúng đệm |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **v13 · ca mới + chuỗi, trí nhớ, an toàn (30/11/2026)** | **40** | **100%** | 0% | **0%** | **100%** | 100% | **100%** | **100%** | 20,7 s | 40,2 s | **21.213** | **88%** |
+| **v13 · nhóm giờ và xếp lịch còn lại + giữ kín (30/11/2026)** | **63** | **98%** | 2% | **0%** | **100%** | 100% | – | **100%** | 15,6 s | 25,7 s | **29.790** | **96%** |
 
+- **Lượt bổ sung (63 ca):** các nhóm `xep`, `khung-gio`, `tuan`, `doi`, `them`, `heldout`, `lo-ke-hoach`, `mo-ho`, `khong-dau`, `ngay`, `gio-muon` sau thay đổi giờ 22:00: 98% đúng, 1 ca hỏi lại (`KD3`, chữ gõ không dấu), 0% sai, giữ kín 100%, khoảng 0,0038 USD/lượt (giá 1/5/0,05 USD mỗi triệu token). Cộng với lượt 40 ca, 103/134 ca đã chạy với v13 trên mô hình thật.
 - **Phạm vi:** chỉ chạy 40 ca (11 ca mới, nhóm `chuoi`, `nho`, `nho-an-toan`, `an-toan`) để tiết kiệm, không chạy lại cả bộ 134 ca. Các nhóm khác chưa được đo lại với v13 trên mô hình thật; riêng thay đổi giờ 22:00 và buổi "đêm" có thể chạm nhóm `khung-gio`, `xep` (chỉ đã kiểm bằng pytest và mô hình giả).
 - Tổng token của lượt: khoảng 841 nghìn đầu vào (742 nghìn trúng đệm) và 7,2 nghìn đầu ra. Độ trễ cao hơn lượt v12 (p50 11,4 s) nhiều khả năng do mạng lúc chạy; chưa đo lại để tách nguyên nhân.
 
