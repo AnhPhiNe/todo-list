@@ -109,7 +109,15 @@ async def test_quota_endpoint_requires_and_returns_user_quota(auth_app, monkeypa
 
     assert r_no.status_code == 401
     assert r_ok.status_code == 200
-    assert r_ok.json() == {"plan": "free", "credits": 5, "used": 2, "remaining": 3, "trial_exempt": False, "auth_required": True}
+    assert r_ok.json() == {
+        "plan": "free",
+        "credits": 5,
+        "paid_credits": 0,
+        "used": 2,
+        "remaining": 3,
+        "trial_exempt": False,
+        "auth_required": True,
+    }
 
 
 @pytest.mark.parametrize(
@@ -120,6 +128,7 @@ async def test_quota_endpoint_requires_and_returns_user_quota(auth_app, monkeypa
         ("ip_limit", 429),
         ("trial_full", 429),
         ("device_required", 403),
+        ("paid_daily_budget", 429),
     ],
 )
 async def test_chat_rejects_when_quota_or_anti_abuse_blocks(auth_app, snap, monkeypatch, reason, expected_status):
@@ -176,7 +185,7 @@ async def test_chat_emits_quota_event_and_passes_hashed_ids(auth_app, snap, monk
     assert r.status_code == 200
     events = _parse_sse(r.text)
     assert events[0][0] == "quota"
-    assert events[0][1] == {"plan": "free", "credits": 5, "used": 1, "remaining": 4, "trial_exempt": False}
+    assert events[0][1] == {"plan": "free", "credits": 5, "paid_credits": 0, "used": 1, "remaining": 4, "trial_exempt": False}
     assert any(ev == "final" for ev, _ in events)
     assert seen["uid"] == "u-3"
     assert seen["request_id"] == REQUEST_ID
@@ -466,3 +475,91 @@ async def test_extend_and_settle_send_step_and_token_fields(monkeypatch):
             "p_output_tokens": 3,
         },
     )
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        # Lượt thử dùng trước rồi tới lượt mua: còn lại = lượt thử + lượt mua - đã dùng.
+        ({"plan": "free", "credits": 5, "paid_credits": 60, "used": 7}, QuotaInfo("free", 5, 7, 58, paid_credits=60)),
+        ({"plan": "free", "credits": 5, "paid_credits": 2, "used": 9}, QuotaInfo("free", 5, 9, 0, paid_credits=2)),
+        # Hàm SQL cũ chưa trả paid_credits.
+        ({"plan": "free", "credits": 5, "used": 1}, QuotaInfo("free", 5, 1, 4)),
+        ({"plan": "free", "credits": 5, "paid_credits": 3, "used": 9, "trial_exempt": True}, QuotaInfo("free", 5, 9, 999, True, 3)),
+        ({"plan": "free", "credits": 5, "paid_credits": -1, "used": 0}, None),
+        ({"plan": "free", "credits": 5, "paid_credits": None, "used": 0}, None),
+        ({"plan": "free", "credits": 5, "paid_credits": True, "used": 0}, None),
+        ({"plan": "free", "credits": 5, "paid_credits": "60", "used": 0}, None),
+    ],
+)
+def test_read_quota_counts_paid_credits(data, expected):
+    assert supabase_auth._read_quota(data) == expected
+
+
+async def test_get_user_quota_reads_paid_credits(monkeypatch):
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params["select"])
+        return httpx.Response(200, json=[{"plan": "free", "ai_credits": 5, "ai_paid_credits": 60, "ai_used": 6, "ai_trial_exempt": False}])
+
+    _mock_supabase(monkeypatch, handler)
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    quota = await supabase_auth.get_user_quota("u-paid", settings)
+    assert seen == ["plan,ai_credits,ai_paid_credits,ai_used,ai_trial_exempt"]
+    assert quota.to_dict() == {"plan": "free", "credits": 5, "paid_credits": 60, "used": 6, "remaining": 59, "trial_exempt": False}
+
+
+async def test_get_user_quota_without_profile_uses_default_trial(monkeypatch):
+    _mock_supabase(monkeypatch, lambda _request: httpx.Response(200, json=[]))
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    assert settings.free_ai_credits == 5
+    assert await supabase_auth.get_user_quota("u-new", settings) == QuotaInfo("free", 5, 0, 5)
+
+
+async def test_reserve_turn_parses_paid_quota_and_paid_cap_reason(monkeypatch):
+    async def fake_rpc(_name, _payload, _settings):
+        return {
+            "ok": False,
+            "reason": "paid_daily_budget",
+            "quota": {"plan": "free", "credits": 5, "paid_credits": 60, "used": 5, "remaining": 60, "trial_exempt": False},
+        }
+
+    monkeypatch.setattr(supabase_auth, "_budget_rpc", fake_rpc)
+    result = await supabase_auth.reserve_turn(TurnTicket("u", REQUEST_ID, "lease"), "", "", 0, Settings(_env_file=None))
+    assert result == ConsumeResult(False, "paid_daily_budget", QuotaInfo("free", 5, 5, 60, paid_credits=60))
+
+
+async def test_paid_cap_rejection_returns_friendly_message_and_quota(auth_app, snap, monkeypatch):
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="u-paid")
+
+    async def fake_reserve(*_args):
+        return ConsumeResult(False, "paid_daily_budget", QuotaInfo("free", 5, 5, 60, paid_credits=60))
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "reserve_turn", fake_reserve)
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post(
+            "/agent/chat",
+            headers={"Authorization": "Bearer tok"},
+            json={"request_id": REQUEST_ID, "message": "Xếp lịch", "snapshot": snap.model_dump()},
+        )
+    assert r.status_code == 429
+    body = r.json()
+    assert body["code"] == "paid_daily_budget"
+    assert "Lượt đã mua của bạn vẫn còn nguyên" in body["error"]
+    assert body["quota"]["paid_credits"] == 60 and body["quota"]["remaining"] == 60
+
+
+async def test_local_quota_includes_paid_credits(monkeypatch):
+    monkeypatch.setattr(main.settings, "require_auth", False)
+    monkeypatch.setattr(main.settings, "supabase_url", None)
+    monkeypatch.setattr(main.settings, "supabase_service_role_key", None)
+    monkeypatch.setattr(main.settings, "deployment", "local")
+    monkeypatch.setattr(main.settings, "space_id", None)
+    transport = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.get("/agent/quota")
+    assert r.json()["paid_credits"] == 0

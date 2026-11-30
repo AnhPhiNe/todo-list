@@ -23,8 +23,7 @@ TURN_TIMEOUT_S = 90
 MAX_STEP_SHARE_OF_DAILY_CAP = Decimal("0.25")
 # Bị từ chối gia hạn vì chạm trần chi phí hoặc vì chủ dự án vừa tạm tắt AI: câu trả lời không khẳng định lý do nào.
 BUDGET_STOP_TEXT = (
-    "Trợ lý tạm dừng ở đây vì bản dùng thử đã chạm giới hạn hoặc đang được tạm nghỉ. "
-    "Đề xuất đã soạn (nếu có) nằm bên dưới, bạn thử lại sau nhé."
+    "Trợ lý tạm dừng ở đây vì đã chạm giới hạn chi phí hoặc đang được tạm nghỉ. Đề xuất đã soạn (nếu có) nằm bên dưới, bạn thử lại sau nhé."
 )
 
 

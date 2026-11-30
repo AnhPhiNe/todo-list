@@ -131,7 +131,7 @@ class Ledger:
 
     async def settle(self, ticket: TurnTicket, used, refund, _settings, *, model_calls=None, usage=None):
         self.settles.append({"request_id": ticket.request_id, "used": used, "refund": refund, "model_calls": model_calls, "usage": usage})
-        return QuotaInfo("free", 10, 0 if refund else 1, 10 if refund else 9)
+        return QuotaInfo("free", 5, 0 if refund else 1, 5 if refund else 4)
 
 
 @pytest.fixture
@@ -296,7 +296,7 @@ async def test_chat_reserves_only_one_step_so_parallel_turns_fit_daily_cap(price
 
     async def fake_reserve(_ticket, _dev, _ip, micros, _settings):
         reserved.append(micros)
-        return ConsumeResult(True, None, QuotaInfo("free", 10, 1, 9))
+        return ConsumeResult(True, None, QuotaInfo("free", 5, 1, 4))
 
     monkeypatch.setattr(main, "verify_user_token", fake_verify)
     monkeypatch.setattr(main, "reserve_turn", fake_reserve)

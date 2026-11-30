@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None
     ip_hash_salt: SecretStr | None = None
-    free_ai_credits: int = 10
+    free_ai_credits: int = 5  # lượt thử của tài khoản mới, khớp mặc định profiles.ai_credits
     max_accounts_per_device: int = Field(default=2, ge=1, le=2)
     ip_daily_ai_limit: int = Field(default=40, ge=1, le=40)
     require_auth: bool = False

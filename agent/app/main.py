@@ -209,7 +209,7 @@ async def _authenticated_user(request: Request) -> VerifiedUser | JSONResponse:
 async def quota(request: Request):
     """Trả số lượt dùng thử AI còn lại của tài khoản đang đăng nhập."""
     if not settings.auth_enabled:
-        return {"plan": "local", "credits": 999, "used": 0, "remaining": 999, "auth_required": False}
+        return {"plan": "local", "credits": 999, "paid_credits": 0, "used": 0, "remaining": 999, "auth_required": False}
     user = await _authenticated_user(request)
     if isinstance(user, JSONResponse):
         return user
@@ -381,7 +381,7 @@ async def _run(
 
 
 TURN_REJECTIONS: dict[str, tuple[int, str]] = {
-    "no_credits": (402, "Bạn đã dùng hết lượt trải nghiệm Trợ lý Nhịp."),
+    "no_credits": (402, "Bạn đã dùng hết lượt Trợ lý Nhịp."),
     "device_limit": (429, "Thiết bị này đã đạt giới hạn số tài khoản nhận lượt dùng thử."),
     "ip_limit": (429, "Mạng hiện tại đã đạt giới hạn dùng Trợ lý hôm nay."),
     "account_rate": (429, "Bạn hỏi hơi nhanh. Hãy thử lại sau một phút."),
@@ -389,6 +389,11 @@ TURN_REJECTIONS: dict[str, tuple[int, str]] = {
     "turn_already_seen": (409, "Lượt này đã được ghi nhận. Nhịp giữ nguyên số lượt của bạn."),
     "daily_budget": (429, "Lượt dùng AI hôm nay đang chạm trần chi phí. Bạn thử lại sau nhé."),
     "beta_budget": (429, "Nhịp đã dùng hết ngân sách AI của đợt beta."),
+    # Trần riêng của lượt đã mua chỉ để chặn sự cố; lượt bị từ chối thì chưa bị trừ.
+    "paid_daily_budget": (
+        429,
+        "Trợ lý đang tạm nghỉ để kiểm tra chi phí hôm nay. Lượt đã mua của bạn vẫn còn nguyên, bạn thử lại sau nhé.",
+    ),
     "ai_paused": (503, "Trợ lý đang tạm dừng. Bạn vẫn dùng được Hộp việc và Lịch."),
     "trial_full": (429, "Hôm nay đã hết suất dùng thử Trợ lý, mai quay lại nhé."),
     "device_required": (403, "Nhịp chưa nhận diện được thiết bị này nên chưa cấp lượt dùng thử. Bạn tải lại trang rồi thử lại nhé."),

@@ -33,16 +33,23 @@ class VerifiedUser:
 
 @dataclass(frozen=True)
 class QuotaInfo:
+    """Lượt Trợ lý của một tài khoản. `credits` là lượt thử (kể cả lượt tặng), `paid_credits` là lượt mua bằng mã.
+
+    `used` đếm mọi lượt đã dùng; còn lại = credits + paid_credits - used (không âm), lượt thử dùng trước.
+    """
+
     plan: str
     credits: int
     used: int
     remaining: int
     trial_exempt: bool = False
+    paid_credits: int = 0
 
     def to_dict(self) -> dict[str, str | int | bool]:
         return {
             "plan": self.plan,
             "credits": self.credits,
+            "paid_credits": self.paid_credits,
             "used": self.used,
             "remaining": self.remaining,
             "trial_exempt": self.trial_exempt,
@@ -183,15 +190,18 @@ def _read_quota(data: object) -> QuotaInfo | None:
         return None
     plan = data.get("plan")
     credits, used = data.get("credits"), data.get("used")
-    if plan not in ("free", "pro") or type(credits) is not int or type(used) is not int or credits < 0 or used < 0:
+    # Hàm SQL trước migration gói lượt không trả khóa này: coi như chưa mua lượt nào.
+    paid = data.get("paid_credits", 0)
+    if plan not in ("free", "pro") or any(type(n) is not int or n < 0 for n in (credits, used, paid)):
         return None
     exempt = data.get("trial_exempt") is True
     return QuotaInfo(
         plan=plan,
         credits=credits,
         used=used,
-        remaining=999 if exempt or plan == "pro" else max(0, credits - used),
+        remaining=999 if exempt or plan == "pro" else max(0, credits + paid - used),
         trial_exempt=exempt,
+        paid_credits=paid,
     )
 
 
@@ -201,7 +211,7 @@ async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
         raise AuthUnavailable()
 
     url = f"{_base_url(settings)}/rest/v1/profiles"
-    params = {"user_id": f"eq.{user_id}", "select": "plan,ai_credits,ai_used,ai_trial_exempt"}
+    params = {"user_id": f"eq.{user_id}", "select": "plan,ai_credits,ai_paid_credits,ai_used,ai_trial_exempt"}
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
             resp = await client.get(url, headers=_service_headers(settings), params=params)
@@ -218,7 +228,13 @@ async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
     if not isinstance(row, dict):
         raise AuthUnavailable()
     quota = _read_quota(
-        {"plan": row.get("plan"), "credits": row.get("ai_credits"), "used": row.get("ai_used"), "trial_exempt": row.get("ai_trial_exempt")}
+        {
+            "plan": row.get("plan"),
+            "credits": row.get("ai_credits"),
+            "paid_credits": row.get("ai_paid_credits"),
+            "used": row.get("ai_used"),
+            "trial_exempt": row.get("ai_trial_exempt"),
+        }
     )
     if not quota:
         raise AuthUnavailable()
