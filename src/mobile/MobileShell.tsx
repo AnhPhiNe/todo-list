@@ -54,14 +54,15 @@ export interface MobileOutletCtx {
 function PlansRow({ onGo }: { onGo: () => void }) {
   const navigate = useNavigate();
   const profile = useAuth((s) => s.profile);
-  const unlimited = Boolean(profile?.aiTrialExempt) || profile?.plan === 'pro';
+  // hồ sơ chưa tải xong thì không đoán số lượt (tránh hiện "còn 5" với người đã mua)
+  const unlimited = !profile || Boolean(profile.aiTrialExempt) || profile.plan === 'pro';
   return (
     <button
       type="button"
       className="m-plan-row"
       onClick={() => {
         onGo();
-        navigate('/goi');
+        navigate('/goi', { replace: true }); // thay mục lịch sử của bảng, Back không lùi qua một bước thừa
       }}
     >
       <MIcon name="spark" size={17} style={{ color: '#CFC6FF' }} />

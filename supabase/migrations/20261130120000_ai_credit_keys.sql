@@ -537,7 +537,7 @@ begin
 end;
 $$;
 
-revoke all on function public.admin_create_credit_keys(integer, integer, text, timestamptz) from public, anon, authenticated;
-grant execute on function public.admin_create_credit_keys(integer, integer, text, timestamptz) to service_role;
+-- Chỉ chạy trong SQL Editor (quyền postgres). Không cho service_role: khóa đó nằm trên backend, lộ thì không in được mã.
+revoke all on function public.admin_create_credit_keys(integer, integer, text, timestamptz) from public, anon, authenticated, service_role;
 
 commit;

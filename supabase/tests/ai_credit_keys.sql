@@ -29,6 +29,7 @@ begin
   end if;
 
   if has_table_privilege('anon', 'public.ai_credit_keys', 'select')
+     or has_function_privilege('service_role', 'public.admin_create_credit_keys(integer,integer,text,timestamptz)', 'execute')
      or has_table_privilege('authenticated', 'public.ai_credit_keys', 'select')
      or has_table_privilege('authenticated', 'public.ai_credit_keys', 'insert')
      or has_table_privilege('authenticated', 'public.ai_credit_keys', 'update')
@@ -48,7 +49,6 @@ begin
   end if;
   if not has_function_privilege('authenticated', 'public.redeem_credit_key(text)', 'execute')
      or not has_function_privilege('authenticated', 'public.my_credit_keys()', 'execute')
-     or not has_function_privilege('service_role', 'public.admin_create_credit_keys(integer,integer,text,timestamptz)', 'execute')
      or not has_table_privilege('service_role', 'public.ai_credit_keys', 'select') then
     raise exception 'missing grant';
   end if;

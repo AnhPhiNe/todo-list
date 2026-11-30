@@ -15,7 +15,8 @@ const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m %
 /** Chip nhỏ ở đáy thanh bên: số lượt Trợ lý còn lại, bấm mở trang Gói và lượt. */
 export function CreditsChip() {
   const profile = useAuth((s) => s.profile);
-  const unlimited = Boolean(profile?.aiTrialExempt) || profile?.plan === 'pro';
+  // hồ sơ chưa tải xong thì không đoán số lượt (tránh hiện "Còn 5" với người đã mua)
+  const unlimited = !profile || Boolean(profile.aiTrialExempt) || profile.plan === 'pro';
   const left = remainingCredits(profile);
   return (
     <Link
