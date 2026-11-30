@@ -6,11 +6,14 @@ import { useDialogFocus } from './useDialogFocus';
 import './memory-ui.css';
 
 /** Nút "Nhịp nhớ · N" mở danh sách điều Nhịp đã nhớ. `mobile`: vùng chạm 44px. */
-export function MemoryButton({ mobile = false }: { mobile?: boolean }) {
+export function MemoryButton({ mobile = false, onBeforeOpen }: { mobile?: boolean; onBeforeOpen?: () => void }) {
   const n = useStore((s) => s.data.memories.length);
   const setOpen = useAssistant((s) => s.setMemoryOpen);
   return (
-    <button type="button" className={'mem-open' + (mobile ? ' m' : '')} onClick={() => setOpen(true)} aria-label={n ? `Nhịp nhớ, ${n} điều` : 'Nhịp nhớ'}>
+    <button type="button" className={'mem-open' + (mobile ? ' m' : '')} onClick={() => {
+        onBeforeOpen?.();
+        setOpen(true);
+      }} aria-label={n ? `Nhịp nhớ, ${n} điều` : 'Nhịp nhớ'}>
       {n ? `Nhịp nhớ · ${n}` : 'Nhịp nhớ'}
     </button>
   );

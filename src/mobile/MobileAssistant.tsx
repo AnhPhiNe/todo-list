@@ -86,7 +86,8 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
           {configured && user && <span className="m-num m-ai-quota">{trialQuotaShort(profile)}</span>}
         </div>
         <div className="m-ai-tools">
-          <MemoryButton mobile />
+          {/* trong sheet Trợ lý: đóng sheet trước để không chồng hai bảng (Back đóng cả hai) */}
+          <MemoryButton mobile onBeforeOpen={isSheet ? () => useAssistant.getState().setPanel(false) : undefined} />
           {msgs.length > 0 && (
             <button type="button" className="m-btn m-ai-new" disabled={busy} onClick={clear}>
               Mới
