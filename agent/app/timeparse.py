@@ -23,7 +23,7 @@ PERIODS = {
     "trua": (690, 810),
     "chieu": (780, 1080),
     "toi": (1080, 1320),
-    "dem": (1200, 1320),
+    "dem": (1260, 1440),  # đêm 21:00–24:00: người dùng nói "đêm" là chủ động chọn giờ muộn, tới cuối lưới Lịch
 }
 _QTY_WORDS = {
     "vai", "may", "nhung", "cac", "it", "nhieu",
@@ -187,7 +187,9 @@ def resolve_when(text: str, today: date) -> When:
     if m:
         h = int(m.group(1))
         mins = 30 if m.group(2) == "ruoi" else int(m.group(2) or 0)
-        if period in ("chieu", "toi", "dem") and h < 12:
+        if period == "dem" and (h == 12 or h <= 4):
+            h = 0 if h == 12 else h  # "12h đêm" là nửa đêm, "1h đêm" là 1:00 sáng (ngoài lưới Lịch, công cụ sẽ báo)
+        elif period in ("chieu", "toi", "dem") and h < 12:
             h += 12
         if period == "trua" and h < 6:
             h += 12

@@ -1,5 +1,5 @@
 import { chat, resume, warmAgent, type ChatTurn } from './agentClient';
-import { applyOps } from './agentOps';
+import { applyOps, splitAlreadyApplied } from './agentOps';
 import { buildSnapshot } from './agentSnapshot';
 import { nowMinutes, today } from './time';
 import { useAssistant, type Fallback, type Msg, type Proposal } from '../store/assistant';
@@ -131,10 +131,16 @@ export function decideProposal(m: Msg, chosen: Set<string>): void {
   let results: Proposal['results'] = [];
   if (accepted.length) {
     const st = useStore.getState();
-    const out = applyOps(st.data, accepted, today(), () => makeId('t'), currentGoogleBusy());
-    results = out.results;
+    // đề xuất đã áp ở một thẻ khác trong cuộc trò chuyện (Trợ lý đề xuất lại khi người dùng bổ sung) thì không áp lần hai
+    const appliedBefore = useAssistant
+      .getState()
+      .msgs.flatMap((x) => (x.id !== m.id && x.proposal?.state === 'applied' ? (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op) : []));
+    const { fresh, repeats } = splitAlreadyApplied(accepted, appliedBefore);
+    const out = applyOps(st.data, fresh, today(), () => makeId('t'), currentGoogleBusy());
+    results = p.ops.flatMap((o) => [...out.results, ...repeats].filter((r) => r.op.id === o.id));
     const ok = results.filter((r) => r.ok).length;
     if (ok) st.change(`Trợ lý đã áp ${ok} đề xuất. Ctrl Z để hoàn tác.`, () => out.data);
+    else if (!fresh.length) st.say('Các đề xuất đã chọn đều đã áp ở đề xuất trước.');
     else st.say('Không áp được đề xuất nào vì dữ liệu đã đổi.');
     const userId = useAuth.getState().user?.id;
     if (userId && results.some((r) => r.ok && r.op.type === 'move')) recordAppliedReplan(userId, p.threadId);

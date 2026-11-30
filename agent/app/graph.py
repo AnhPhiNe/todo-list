@@ -19,10 +19,32 @@ from langgraph.types import interrupt
 from . import memory
 from .prompts import system_prompt
 from .schemas import Op, Snapshot
-from .tools import BY_NAME, MAX_OPS, Ctx, check_slot, forget_error, openai_tool_schemas, remember_error, run_tool, update_task_error
+from .tools import (
+    BY_NAME,
+    MAX_OPS,
+    SERIES_OPS,
+    Ctx,
+    check_slot,
+    forget_error,
+    openai_tool_schemas,
+    remember_error,
+    run_tool,
+    update_task_error,
+)
 from .week import HARD_DAY_CAP, day_load
 
-OP_TYPES = {"schedule", "add_task", "move", "complete", "update_task", "remember", "forget", "add_series", "move_series"}
+OP_TYPES = {
+    "schedule",
+    "add_task",
+    "move",
+    "complete",
+    "update_task",
+    "remember",
+    "forget",
+    "add_series",
+    "move_series",
+    "reschedule_series",
+}
 
 
 def _is_int(v: Any) -> bool:
@@ -76,7 +98,7 @@ def guard_ops(
         t = None
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
-        elif op.type in ("add_series", "move_series"):
+        elif op.type in SERIES_OPS:
             trial = Ctx(snap=snap, ops=list(ctx.ops), windows=ctx.windows, user_message=user_message)
             result = run_tool(trial, f"propose_{op.type}", a)
             if not result.get("ok"):

@@ -54,6 +54,7 @@
 .pg-ai .ph2{font:700 13px var(--fb);color:#9BF0C6;margin-bottom:10px}
 .pg-ai .prop.dismissed .ph2{color:var(--tx3)}
 .pg-ai .warn{font-size:12.5px;color:#FFD699;background:rgba(255,210,122,.1);border:1px solid rgba(255,210,122,.24);border-radius:10px;padding:7px 10px;margin-bottom:10px}
+.pg-ai .newer-note{font-size:12.5px;color:var(--tx2);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 10px;margin-bottom:10px}
 .pg-ai .prop ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .pg-ai .prop li{padding:8px 11px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);transition:background .15s,border-color .15s}
 .pg-ai .prop li:hover{background:rgba(255,255,255,.095);border-color:rgba(255,255,255,.16)}

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { CONSENT_KEY, sendToAgent } from '../../lib/agentActions';
+import { CONSENT_KEY, decideProposal, sendToAgent } from '../../lib/agentActions';
 import type { AgentOp } from '../../lib/agentClient';
 import { snapshotVersion } from '../../lib/agentSnapshot';
+import { addDays, today } from '../../lib/time';
 import { MobileAssistantContent } from '../../mobile/MobileAssistant';
 import { useAssistant, type Msg } from '../../store/assistant';
 import { useStore } from '../../store/store';
@@ -81,6 +82,27 @@ describe('Thẻ đề xuất mobile', () => {
     expect(screen.getByRole('checkbox', { name: 'Chọn mọi đề xuất T3 24/11' })).toBeInTheDocument();
     expect(screen.getByText('Đã áp 3/4')).toBeInTheDocument();
     expect(screen.getByText('Không áp: việc không còn nữa')).toBeInTheDocument();
+  });
+
+  it('thẻ cũ chưa duyệt ghi chú có đề xuất mới, vẫn duyệt được; mục trùng thẻ đã áp không áp lần hai', () => {
+    const add = (id: string, title: string, start: number): AgentOp => ({
+      id, type: 'add_task', args: { title, date: addDays(today(), 1), start, duration: 30 }, preview: `Thêm ${title}`, risk: 'low',
+    });
+    const oldCard = proposalMsg([add('o1', 'Soạn bài', 420)], { id: 10 });
+    const newCard = proposalMsg([add('n1', 'Soạn bài', 420), add('n2', 'Đá banh', 1260)], { id: 12 });
+    useAssistant.setState({ msgs: [oldCard, newCard] });
+    render(<MobileAssistantContent isSheet />);
+    expect(screen.getAllByText('Có đề xuất mới bên dưới')).toHaveLength(1);
+    // duyệt thẻ cũ trước, rồi thẻ mới: "Soạn bài" chỉ được tạo một lần
+    decideProposal(useAssistant.getState().msgs[0], new Set(['o1']));
+    decideProposal(useAssistant.getState().msgs[1], new Set(['n1', 'n2']));
+    const titles = useStore.getState().data.tasks.map((t) => t.title);
+    expect(titles.filter((t) => t === 'Soạn bài')).toHaveLength(1);
+    expect(titles).toContain('Đá banh');
+    expect(useAssistant.getState().msgs[1].proposal?.results).toEqual([
+      expect.objectContaining({ ok: false, reason: 'đã áp ở đề xuất trước' }),
+      expect.objectContaining({ ok: true }),
+    ]);
   });
 
   it('ẩn nút Mới khi chưa có hội thoại và hiện thẻ gợi ý ở màn chào', () => {

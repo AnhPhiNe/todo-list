@@ -5,6 +5,7 @@ import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
 import {
   APPROVE_HINT,
   CompactLine,
+  NEWER_PROPOSAL_NOTE,
   ProposalTags,
   ResultNote,
   RuleNote,
@@ -12,7 +13,9 @@ import {
   dateOf,
   dayName,
   groupByDay,
+  hasNewerProposal,
   isMemoryOp,
+  isSeriesOp,
   needsOptIn,
   proposalHeading,
   startOf,
@@ -252,7 +255,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
 /** Dòng đề xuất không nhóm: luôn kèm ngày để người duyệt biết việc rơi vào hôm nào. */
 function DatedLine({ o }: { o: AgentOp }) {
   const d = dateOf(o);
-  const hasTime = startOf(o) >= 0 || isMemoryOp(o) || o.type === 'add_series' || o.type === 'move_series';
+  const hasTime = startOf(o) >= 0 || isMemoryOp(o) || isSeriesOp(o);
   return (
     <span className="m-ln">
       {d && <span className="m-day">{dayName(d)}</span>}
@@ -271,6 +274,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
   const busyWindows = useGoogleBusy();
   const pending = p.state === 'pending';
   const stale = pending && snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busyWindows, series) !== p.version;
+  const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
   const colorOf = (o: AgentOp): string | null => {
     if (isMemoryOp(o)) return null;
     const direct = typeof o.args.labelId === 'string' ? o.args.labelId : typeof o.args.label_id === 'string' ? o.args.label_id : '';
@@ -302,6 +306,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
   return (
     <div className={'prop m-prop ' + p.state}>
       <div className="ph2">{proposalHeading(p)}</div>
+      {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
       {groups.map(([day, ops]) => {
         const safeOps = ops.filter((o) => !needsOptIn(o));

@@ -2,7 +2,9 @@ import { GRID_START, busyEventsOn, eventsOf, overlaps, type BusyBlock } from './
 import { addDays, fromIso, toIso, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Memory, type Task, type TaskSeries } from '../store/types';
-import { createSeries, extendRepeatingTasks, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates } from '../store/repeat';
+import {
+  createSeries, defaultSeriesUntil, extendRepeatingTasks, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates, rescheduleSeriesFrom,
+} from '../store/repeat';
 
 export interface OpResult {
   op: AgentOp;
@@ -54,15 +56,30 @@ function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => s
   if (start === undefined || start < GRID_START || start % 15) return 'giờ bắt đầu không hợp lệ';
   const seriesId = makeId();
   let next: AppData;
-  if (op.type === 'add_series') {
+  if (op.type === 'reschedule_series') {
+    const source = data.taskSeries?.find(s => s.id === a.series_id);
+    if (!isDate(a.from_date) || a.from_date < today) return 'ngày bắt đầu lịch mới không hợp lệ';
+    if (!Array.isArray(a.weekdays) || !a.weekdays.length || a.weekdays.length > 7 ||
+      !a.weekdays.every(day => Number.isInteger(day) && day >= 0 && day <= 6)) return 'các thứ trong tuần không hợp lệ';
+    // điều kiện tiên quyết: chuỗi phải còn đúng như lúc Trợ lý đọc
+    if (!source || source.cadence !== a.source_cadence || source.duration !== a.source_duration ||
+      source.firstDate !== a.source_first_date || (source.until ?? null) !== (a.source_until ?? null) ||
+      (source.start ?? null) !== (a.source_start ?? null) ||
+      JSON.stringify(source.weekdays ?? null) !== JSON.stringify(a.source_weekdays ?? null)) return 'chuỗi đã thay đổi từ lúc Trợ lý đọc';
+    if (start + source.duration > 1440) return 'ngoài khung giờ';
+    next = rescheduleSeriesFrom(data, source.id, a.from_date, a.weekdays as number[], start, seriesId);
+    if (next === data) return 'không thể đổi lịch chuỗi từ ngày đã chọn';
+  } else if (op.type === 'add_series') {
     const title = str(a.title)?.trim();
     const duration = num(a.duration);
-    if (!isDate(a.first_date) || !isDate(a.until) || a.first_date < today || a.until < a.first_date) return 'khoảng ngày không hợp lệ';
+    // bản máy chủ cũ có thể gửi chuỗi không ngày kết thúc: dùng cùng mặc định với Trợ lý
+    const until = a.until === undefined || a.until === null ? (isDate(a.first_date) ? defaultSeriesUntil(a.first_date) : undefined) : a.until;
+    if (!isDate(a.first_date) || !isDate(until) || a.first_date < today || until < a.first_date) return 'khoảng ngày không hợp lệ';
     if (!title || title.length > 120 || !duration || duration < 5 || duration > 480 || start + duration > 1440) return 'thông tin chuỗi không hợp lệ';
     if (!Array.isArray(a.weekdays) || !a.weekdays.length || a.weekdays.length > 7 ||
       !a.weekdays.every(day => Number.isInteger(day) && day >= 0 && day <= 6)) return 'các thứ trong tuần không hợp lệ';
     const series: TaskSeries = {
-      id: seriesId, title, duration, start, firstDate: a.first_date, until: a.until,
+      id: seriesId, title, duration, start, firstDate: a.first_date, until,
       labelId: data.labels.find(label => label.id === a.label_id)?.id ?? 'canhan',
       cadence: 'weekly', weekdays: [...new Set<number>(a.weekdays)], skipped: [],
     };
@@ -113,7 +130,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
   for (const op of ops) {
     const a = op.args;
     const fail = (reason: string) => results.push({ op, ok: false, reason });
-    if (op.type === 'add_series' || op.type === 'move_series') {
+    if (op.type === 'add_series' || op.type === 'move_series' || op.type === 'reschedule_series') {
       const next = applySeries(cur(), op, today, makeId, busy);
       if (typeof next === 'string') fail(next);
       else {
@@ -364,4 +381,39 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
     results.push({ op, ok: true });
   }
   return { data: cur(), results };
+}
+
+/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. */
+const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule']);
+
+/** Khóa so trùng của một đề xuất: cùng loại và cùng tham số (chuẩn hóa thứ tự khóa, khoảng trắng và hoa thường của chữ). */
+export function opKey(op: AgentOp): string {
+  const norm = (v: unknown): unknown => {
+    if (typeof v === 'string') return v.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (Array.isArray(v)) return v.map(norm);
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      return Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined && o[k] !== null).sort().map((k) => [k, norm(o[k])]));
+    }
+    return v;
+  };
+  const args = Object.fromEntries(Object.entries(op.args).filter(([k]) => !DISPLAY_ARGS.has(k)));
+  return op.type + ':' + JSON.stringify(norm(args));
+}
+
+export const ALREADY_APPLIED = 'đã áp ở đề xuất trước';
+
+/**
+ * Người dùng bổ sung khi thẻ cũ chưa duyệt thì Trợ lý đề xuất lại cả mục cũ ở thẻ mới. Nếu thẻ cũ vẫn được duyệt sau đó,
+ * mục trùng hệt một đề xuất đã áp ở thẻ trước không được áp lần hai (tránh tạo bản sao việc hay chuỗi).
+ */
+export function splitAlreadyApplied(ops: AgentOp[], appliedBefore: readonly AgentOp[]): { fresh: AgentOp[]; repeats: OpResult[] } {
+  const seen = new Set(appliedBefore.map(opKey));
+  const fresh: AgentOp[] = [];
+  const repeats: OpResult[] = [];
+  for (const op of ops) {
+    if (seen.has(opKey(op))) repeats.push({ op, ok: false, reason: ALREADY_APPLIED });
+    else fresh.push(op);
+  }
+  return { fresh, repeats };
 }

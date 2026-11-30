@@ -57,7 +57,9 @@ export function warmAgent(): void {
 
 export interface AgentOp {
   id: string;
-  type: 'schedule' | 'add_task' | 'move' | 'complete' | 'update_task' | 'remember' | 'forget' | 'add_series' | 'move_series';
+  type:
+    | 'schedule' | 'add_task' | 'move' | 'complete' | 'update_task' | 'remember' | 'forget'
+    | 'add_series' | 'move_series' | 'reschedule_series';
   args: Record<string, unknown>;
   preview: string;
   risk: 'low' | 'medium';

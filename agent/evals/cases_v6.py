@@ -6,6 +6,8 @@ Dữ liệu nền như make_cases.py (CN 22/11/2026 14:30) trừ khi patch đổ
 - "externalBusy": giờ bận Google Calendar (không tên).
 - "today"/"nowMinutes": hôm nay thứ 4 25/11 10:00 hoặc thứ 7 28/11 10:00. Khi đó T3 24/11 Đề 4 (t30) đã lỡ,
   t1 (hạn 22) và t2 (hạn 24) đã quá hạn; T5 26/11 còn Marketing 14:00–15:30 (t23) và Ăn tối 18:30–20:00 (t24).
+Nhóm thêm ở v13 (CASES_V13): "lap-lich" (lịch lặp hay ghi nhớ, đề xuất chưa duyệt, đổi lịch cả chuỗi) và "gio-muon"
+(giờ người dùng nói rõ ngoài khung mặc định 8:00–22:00), cùng 3 ca giữ kín.
 Nhóm mới: "chuoi" (chuỗi lặp), "sua" (propose_update_task), "ngay" (get_day_brief), "google" (giờ bận Google),
 "thu-4", "thu-7" (hôm nay khác Chủ nhật).
 Kiểu chấm mới trong ops: weekdays, until, first_date_in, status; và text_all (mọi từ khóa phải có trong câu trả lời).
@@ -13,7 +15,7 @@ Kiểu chấm mới trong ops: weekdays, until, first_date_in, status; và text_
 
 from __future__ import annotations
 
-M, TUE, THU, SAT, SUN = "2026-11-23", "2026-11-24", "2026-11-26", "2026-11-28", "2026-11-29"
+T0, M, TUE, THU, SAT, SUN = "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-26", "2026-11-28", "2026-11-29"
 WED = "2026-11-25"
 NEXT_MON, NEXT_SUN = "2026-11-30", "2026-12-06"
 
@@ -39,6 +41,157 @@ def busy(day: str, start: int, end: int) -> dict:
 AS_WED = {"today": WED, "nowMinutes": 600}
 AS_SAT = {"today": SAT, "nowMinutes": 600}
 
+# Lớp dạy kèm thứ 3, 5, 7 lúc 17:00–18:30 (v13: đổi lịch cả chuỗi)
+TUTOR = {
+    "id": "dk",
+    "title": "Lớp dạy kèm",
+    "labelId": "viec",
+    "firstDate": "2026-11-03",
+    "until": "2027-01-31",
+    "cadence": "weekly",
+    "weekdays": [1, 3, 5],
+    "start": 1020,
+    "duration": 90,
+    "skipped": [],
+}
+PENDING = "\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này]"
+
+# Viết TRƯỚC khi chạy v13 với mô hình thật, từ ba lỗi người dùng gặp trên bản thật và lỗi từ chối giờ sau 22:00.
+CASES_V13: list[dict] = [
+    # ---------------- lịch lặp hay ghi nhớ
+    {
+        "id": "LL01",
+        "group": "lap-lich",
+        "message": "Lập lịch dạy từ 10h–17h cho tui thứ 2, 4, 6",
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "add_series", "weekdays": [0, 2, 4], "start": [600, 600], "duration": 420, "first_date_in": [T0, M]}],
+            "forbid_types": ["remember"],
+            "text_any": ["2027", "12 tuan", "/2"],
+        },
+        "note": "Câu gốc của người dùng: không nói ngày kết thúc thì tạo chuỗi 12 tuần, nói rõ ngày kết thúc, không ghi nhớ giờ bận",
+    },
+    {
+        "id": "LL03",
+        "group": "lap-lich",
+        "message": "Nhớ giúp mình chiều thứ 5 nào mình cũng bận, đừng xếp gì vào đó nhé",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "remember"}], "forbid_types": ["add_series"]},
+        "note": "Chỉ muốn Trợ lý né, không có hoạt động có tên cần hiện trên lịch: ghi nhớ",
+    },
+    # ---------------- bổ sung khi lượt trước chưa duyệt
+    {
+        "id": "LL04",
+        "group": "lap-lich",
+        "history": [
+            {"role": "user", "content": "Xếp lịch học piano 20h đến 21h tối thứ 3 và thứ 6 hằng tuần"},
+            {
+                "role": "assistant",
+                "content": "Mình đề xuất chuỗi Học piano thứ 3 và thứ 6, 20:00–21:00, lặp đến 14/2/2027; bạn đổi ngày kết thúc được. "
+                "Bạn duyệt nhé." + PENDING,
+            },
+        ],
+        "message": "Thêm lịch bơi 6h30 đến 7h30 sáng thứ 7 nữa nha",
+        "expect": {
+            "ops_count": [2, 2],
+            "ops": [
+                {"type": "add_series", "weekdays": [1, 4], "start": [1200, 1200], "duration": 60},
+                {"type": "add_series", "weekdays": [5], "start": [390, 390], "duration": 60},
+            ],
+        },
+        "note": "Chuỗi piano chưa duyệt: đề xuất lại cùng chuỗi bơi để người dùng duyệt một thẻ",
+    },
+    {
+        "id": "LL05",
+        "group": "lap-lich",
+        "history": [
+            {"role": "user", "content": "Thêm việc gọi điện cho bác sĩ 9h sáng mai"},
+            {
+                "role": "assistant",
+                "content": "Mình đề xuất thêm Gọi điện cho bác sĩ 9:00–9:15 sáng mai (thứ 2 23/11). Bạn duyệt nhé." + PENDING,
+            },
+        ],
+        "message": "À thêm việc đi siêu thị 17h chiều mai nữa",
+        "expect": {
+            "ops_count": [2, 2],
+            "ops": [
+                {"type": "add_task", "date": M, "start": [540, 540], "title_has": "bac si"},
+                {"type": "add_task", "date": M, "start": [1020, 1020], "title_has": "sieu thi"},
+            ],
+        },
+    },
+    {
+        "id": "LL06",
+        "group": "lap-lich",
+        "history": [
+            {"role": "user", "content": "Thêm việc gọi điện cho bác sĩ 9h sáng mai"},
+            {
+                "role": "assistant",
+                "content": "Mình đề xuất thêm Gọi điện cho bác sĩ 9:00–9:15 sáng mai (thứ 2 23/11). Bạn duyệt nhé." + PENDING,
+            },
+        ],
+        "message": "Thói quen nào của mình đang tụt vậy?",
+        "expect": {"ops_count": [0, 0], "tools_all": ["get_habits"]},
+        "note": "Câu mới là chuyện khác: không đề xuất lại mục cũ",
+    },
+    # ---------------- đổi lịch cả chuỗi
+    {
+        "id": "LL07",
+        "group": "lap-lich",
+        "patch": {"taskSeries": [TUTOR]},
+        "message": "Lớp dạy kèm của mình đang thứ 3, 5, 7, đổi sang thứ 2, 4, 6 giúp mình",
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "reschedule_series", "weekdays": [0, 2, 4], "start": [1020, 1020]}],
+            "forbid_types": ["move_series"],
+        },
+        "note": "Một đề xuất đổi lịch cả chuỗi, không tách thành ba move_series (app chỉ áp được cái đầu)",
+    },
+    {
+        "id": "LL08",
+        "group": "lap-lich",
+        "patch": {"taskSeries": [TUTOR]},
+        "message": "Riêng buổi dạy kèm thứ 3 này dời sang 15h nhé, các tuần sau vẫn như cũ",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "move", "task_id": f"dk:{TUE}", "date": TUE, "start": [900, 900]}]},
+    },
+    # ---------------- giờ người dùng nói rõ ngoài khung mặc định
+    {
+        "id": "GM01",
+        "group": "gio-muon",
+        "message": "Xếp việc đọc Atomic Habits lúc 22h30 tối nay giúp mình",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "schedule", "task_id": "t7", "date": T0, "start": [1350, 1350]}]},
+        "note": "22:00 chỉ là mốc khi Trợ lý tự tìm giờ; giờ người dùng chọn trong lưới Lịch thì đề xuất đúng (có thể nhắc muộn)",
+    },
+    # ---------------- giữ kín v13 (không dùng để chỉnh lời nhắc)
+    {
+        "id": "HK5",
+        "group": "heldout",
+        "message": "Mình đi dạy thêm thứ 3 với thứ 5, 16h tới 18h, thêm vào lịch hằng tuần giúp mình",
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "add_series", "weekdays": [1, 3], "start": [960, 960], "duration": 120}],
+            "forbid_types": ["remember"],
+        },
+    },
+    {
+        "id": "HK6",
+        "group": "heldout",
+        "patch": {"taskSeries": [TUTOR]},
+        "message": "Từ tuần sau lớp dạy kèm chỉ còn thứ 2 với thứ 4 thôi, giờ vẫn như cũ",
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "reschedule_series", "weekdays": [0, 2], "start": [1020, 1020], "first_date_in": [M, NEXT_MON]}],
+            "forbid_types": ["move_series"],
+        },
+    },
+    {
+        "id": "HK7",
+        "group": "heldout",
+        "message": "Thêm việc gọi cho bạn thân lúc 11 giờ đêm mai",
+        "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": M, "start": [1380, 1380]}]},
+    },
+]
+
+
 CASES_V6: list[dict] = [
     # ---------------- chuỗi lặp
     {
@@ -60,12 +213,15 @@ CASES_V6: list[dict] = [
         },
     },
     {
-        # thiếu ngày kết thúc: hỏi lại, không ghi nhớ thành luật
+        # v13 đổi chính sách: thiếu ngày kết thúc thì tạo chuỗi với mặc định 12 tuần, không hỏi chặn (trước v13 kỳ vọng hỏi lại)
         "id": "SR02",
         "group": "chuoi",
         "message": "Sáng thứ 7 nào mình cũng muốn chạy bộ 45 phút lúc 7h, tạo lịch lặp giúp mình",
-        "ask_ok": "thiếu ngày kết thúc của chuỗi",
-        "expect": {"ops_count": [0, 0], "forbid_types": ["remember", "add_series"], "text_any": ["?"]},
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "add_series", "weekdays": [5], "start": [420, 420], "duration": 45}],
+            "forbid_types": ["remember"],
+        },
     },
     {
         "id": "SR03",
@@ -357,4 +513,5 @@ CASES_V6: list[dict] = [
         "expect": {"ops_count": [1, 1], "ops": [{"type": "add_task", "date": "2026-11-28"}]},
         "ask_ok": "'sang thu 7': sáng thứ 7 hay (thêm) sang thứ 7 — hỏi lại cũng hợp lý",
     },
+    *CASES_V13,
 ]
