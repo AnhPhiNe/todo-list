@@ -6,6 +6,7 @@ import { MobileGoals } from './MobileGoals';
 import { MobileHabits } from './MobileHabits';
 import { MobileInbox } from './MobileInbox';
 import { MobileJournal } from './MobileJournal';
+import { MobilePlans } from './MobilePlans';
 import { MobileShell } from './MobileShell';
 import { MobileStats } from './MobileStats';
 import { MobileToday } from './MobileToday';
@@ -24,6 +25,7 @@ export function MobileRoutes() {
         <Route path="/thong-ke" element={<MobileStats />} />
         <Route path="/nhat-ky" element={<MobileJournal />} />
         <Route path="/tro-ly" element={<MobileAssistant />} />
+        <Route path="/goi" element={<MobilePlans />} />
         <Route path="*" element={<Navigate to="/hom-nay" replace />} />
       </Route>
     </Routes>

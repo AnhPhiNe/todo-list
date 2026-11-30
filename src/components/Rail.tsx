@@ -1,16 +1,32 @@
 import { activeGoalCount } from '../lib/goals';
 import { useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
 import { dayStats, fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
 import { useClock } from '../lib/useClock';
 import { RUN_EVENT, loadRun } from '../store/focus';
-import { SYNC_LABEL, useAuth } from '../store/auth';
+import { SYNC_LABEL, remainingCredits, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { Icon } from './Icon';
 import { GROUPS, ROUTES } from './routes';
 
 const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
+
+/** Chip nhỏ ở đáy thanh bên: số lượt Trợ lý còn lại, bấm mở trang Gói và lượt. */
+export function CreditsChip() {
+  const profile = useAuth((s) => s.profile);
+  const unlimited = Boolean(profile?.aiTrialExempt) || profile?.plan === 'pro';
+  const left = remainingCredits(profile);
+  return (
+    <Link
+      to="/goi"
+      className="rail-credits"
+      aria-label={unlimited ? 'Gói và lượt Trợ lý. Mở trang Gói và lượt' : `Còn ${left} lượt Trợ lý. Mở trang Gói và lượt`}
+    >
+      <span aria-hidden="true">✦ {unlimited ? 'Gói và lượt' : `Còn ${left} lượt`}</span>
+    </Link>
+  );
+}
 
 export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
   const data = useStore((s) => s.data);
@@ -106,6 +122,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
           <small>→</small>
         </button>
       )}
+      {user && <CreditsChip />}
       <div className="rail-util">
         <button type="button" className="nv" onClick={onSettings}>
           <Icon name="gear" />

@@ -69,6 +69,7 @@ export interface AgentQuota {
   used: number;
   remaining: number;
   trial_exempt?: boolean;
+  paid_credits?: number;
 }
 
 export type AgentEvent =
