@@ -18,7 +18,7 @@ declare
   v_day date := (clock_timestamp() at time zone 'Asia/Ho_Chi_Minh')::date;
 begin
   insert into auth.users (id, email) values (a, 'a@example.invalid'), (b, 'b@example.invalid'), (owner_account, 'owner@example.invalid');
-  if (select ai_credits from public.profiles where user_id = a) <> 10 then raise exception 'trial default'; end if;
+  if (select ai_credits from public.profiles where user_id = a) <> 5 then raise exception 'trial default'; end if;
   if (select daily_cap_micros from public.beta_ai_switch) is null
      or (select total_cap_micros from public.beta_ai_switch) is null
      or (select new_trial_accounts_per_day from public.beta_ai_switch) is null then

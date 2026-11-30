@@ -130,17 +130,17 @@ $$;
 select set_config('request.jwt.claims', '', true);
 select set_config('request.jwt.claim.sub', '61000000-0000-0000-0000-000000000001', true);
 
--- Góp ý: câu ngắn không có thưởng; góp ý đầu tiên từ 20 ký tự được +5 lượt, chỉ một lần.
+-- Góp ý: câu ngắn không có thưởng; góp ý đầu tiên từ 20 ký tự được +3 lượt, chỉ một lần.
 do $$
 begin
-  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 10
+  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 5
      or (select feedback_bonus_granted from public.profiles where user_id = auth.uid()) then
     raise exception 'test setup: fresh profile';
   end if;
   if not public.submit_beta_feedback('idea', null, 'Ngắn quá', null, null, 'desktop') then
     raise exception 'short feedback rejected';
   end if;
-  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 10 then
+  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 5 then
     raise exception 'short feedback earned the bonus';
   end if;
 end;
@@ -156,7 +156,7 @@ begin
   if not public.submit_beta_feedback('idea', null, '[Mua gói] Gói Nhẹ (29.000đ/tháng, 60 lượt). Mã tài khoản: 6100-0000', 'a@example.invalid', '/tro-ly', 'desktop') then
     raise exception 'buy-plan request rejected';
   end if;
-  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 10
+  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 5
      or (select feedback_bonus_granted from public.profiles where user_id = auth.uid()) then
     raise exception 'buy-plan request earned the feedback bonus';
   end if;
@@ -172,7 +172,7 @@ begin
   if not public.submit_beta_feedback('bug', 2::smallint, 'Nút xếp lịch ở Hộp việc bị che trên điện thoại.', 'a@example.invalid', '/hop-viec', 'mobile') then
     raise exception 'long feedback rejected';
   end if;
-  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 15
+  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 8
      or not (select feedback_bonus_granted from public.profiles where user_id = auth.uid()) then
     raise exception 'first long feedback did not earn the bonus';
   end if;
@@ -188,7 +188,7 @@ begin
   if not public.submit_beta_feedback('idea', null, 'Thêm chế độ tối cho trang Nhật ký nữa nhé.', null, null, 'desktop') then
     raise exception 'third feedback rejected';
   end if;
-  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 15 then
+  if (select ai_credits from public.profiles where user_id = auth.uid()) <> 8 then
     raise exception 'feedback bonus granted twice';
   end if;
   -- Đã đủ 3 góp ý trong ngày.

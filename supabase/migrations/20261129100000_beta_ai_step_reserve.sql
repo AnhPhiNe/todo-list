@@ -7,7 +7,7 @@ begin;
 alter table public.beta_ai_switch
   add column daily_cap_micros bigint not null default 2000000 check (daily_cap_micros >= 0),
   add column total_cap_micros bigint not null default 20000000 check (total_cap_micros >= 0),
-  add column new_trial_accounts_per_day integer not null default 30 check (new_trial_accounts_per_day >= 0);
+  add column new_trial_accounts_per_day integer not null default 60 check (new_trial_accounts_per_day >= 0);
 
 -- 2. Sổ lượt: dự trù cộng dần theo từng bước nên không còn trần 1 USD cho mỗi lượt; ghi token thật khi đối soát.
 alter table public.beta_ai_turns drop constraint if exists beta_ai_turns_reserved_micros_check;
@@ -18,11 +18,11 @@ alter table public.beta_ai_turns
   add column cached_tokens bigint check (cached_tokens >= 0),
   add column output_tokens bigint check (output_tokens >= 0);
 
--- 3. Lượt dùng thử: 10 lượt cho tài khoản mới; ngày nhận lượt thử đầu tiên để giới hạn số tài khoản mới mỗi ngày.
-alter table public.profiles alter column ai_credits set default 10;
+-- 3. Lượt dùng thử: 5 lượt cho tài khoản mới; ngày nhận lượt thử đầu tiên để giới hạn số tài khoản mới mỗi ngày.
+alter table public.profiles alter column ai_credits set default 5;
 alter table public.profiles add column trial_claimed_on date;
 update public.profiles
-set ai_credits = 10, updated_at = now()
+set ai_credits = 5, updated_at = now()
 where plan = 'free' and ai_credits = 2 and ai_used = 0;
 -- Tài khoản đã dùng lượt thử trước migration được coi là đã nhận suất vào ngày tạo tài khoản.
 update public.profiles

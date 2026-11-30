@@ -30,7 +30,7 @@ Kiến trúc sản phẩm sử dụng 3 nền tảng miễn phí/chi phí thấp
 
 Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nhip`. Dữ liệu thử được hoàn tác và AI vẫn tắt. Google OAuth đang tắt tại lần kiểm tra, cần cấu hình trước khi kiểm luồng đăng nhập thật.
 >
-> Để tăng lượt AI cho một người dùng cụ thể, mở **Table Editor → `profiles`** và tăng cột `ai_credits` (hoặc đổi `plan` thành `pro`). Để đọc góp ý người dùng Threads, mở **Table Editor → `feedback`**.
+> Để tặng thêm lượt thử cho một người dùng cụ thể, mở **Table Editor → `profiles`** và tăng cột `ai_credits` (hoặc đổi `plan` thành `pro`). Lượt bán cho người dùng thì cấp bằng mã, xem mục **Bán gói lượt bằng mã** bên dưới. Để đọc góp ý người dùng Threads, mở **Table Editor → `feedback`**.
 >
 > Sau khi áp migration beta, chủ dự án có thể miễn lượt thử cho tài khoản của mình. Lấy đúng `User UID` trong **Authentication → Users**, tìm hàng tương ứng trong `profiles` rồi đặt `ai_trial_exempt` thành `true`. Các lượt đó vẫn tính chi phí vào ngân sách chung và chịu giới hạn tần suất. Quyền này chỉ tác động đến lượt thử AI. RLS vẫn giới hạn dữ liệu theo tài khoản.
 
@@ -77,19 +77,50 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
 
 ### Sổ ngân sách beta (từ migration `20261129100000_beta_ai_step_reserve.sql`)
 
-**Áp migration `20261129100000_beta_ai_step_reserve.sql` và `20261129100100_account_security.sql` trước khi deploy backend mới.** Backend mới gọi `extend_beta_ai_turn`, `prepare_account_deletion` và gửi số token khi đối soát. Backend cũ vẫn chạy được sau migration.
+**Áp lần lượt `20261129100000_beta_ai_step_reserve.sql`, `20261129100100_account_security.sql`, `20261130090000_push_reminders.sql` và `20261130120000_ai_credit_keys.sql` trước khi deploy backend mới.** Backend mới gọi `extend_beta_ai_turn`, `prepare_account_deletion`, gửi số token khi đối soát và đọc cột `profiles.ai_paid_credits` (thiếu cột này thì `/agent/quota` trả 503). Backend cũ vẫn chạy được sau migration.
 
 - **Dự trù theo bước.** Khi nhận lượt, sổ chỉ giữ chỗ cho 1 bước model: đầu vào tối đa `MAX_MODEL_INPUT_BYTES` + 4096 token theo giá đầy đủ, cộng `MAX_MODEL_OUTPUT_TOKENS` token ra. Với giá 1/5 USD, mỗi bước khoảng 0,08 USD. Từ bước thứ 2, backend xin thêm 1 bước (`extend_beta_ai_turn`) ngay trước khi gọi model. Bị từ chối thì Trợ lý dừng gọn, báo "Trợ lý đã chạm giới hạn chi phí hôm nay" và vẫn giữ các đề xuất đã soạn.
 - **Đối soát.** Lượt xong thì ghi chi phí đo từ token, token đệm tính theo `CACHED_USD_PER_MILLION`. Nếu không đo đủ mọi bước, hoặc lượt bị hủy, lỗi hay hết giờ, sổ ghi theo số bước đã gọi model nhân dự trù một bước. Chưa gọi model lần nào thì ghi 0. **Chỉ hoàn lượt dùng thử khi chưa gọi model.**
 - **Trần trong Table Editor → `beta_ai_switch`.** Sửa trực tiếp, không cần migration:
   - `daily_cap_micros`: trần theo ngày Việt Nam, mặc định `2000000` = 2 USD. Đổi số này thì đổi cả `BETA_DAILY_CAP_MICROS` của Space.
   - `total_cap_micros`: trần cả đợt beta, mặc định `20000000` = 20 USD.
-  - `new_trial_accounts_per_day`: số tài khoản mới được nhận lượt dùng thử mỗi ngày, mặc định `30`. Người đến sau vẫn dùng app bình thường; Trợ lý báo `trial_full`.
-  - `enabled`: công tắc AI. Tắt thì lượt mới bị từ chối và lượt đang chạy dừng ở bước kế tiếp.
-- **Xem chi phí:** view `beta_ai_daily_cost` (chỉ service role/quản trị đọc được) có số lượt, lượt đang mở, lượt hoàn, `spent_micros`/`spent_usd`, số bước model và token vào/đệm/ra theo ngày. Sau 2–3 ngày đầu, đo lại và chỉnh trần.
-- **Lượt dùng thử:** tài khoản mới có 10 lượt (`profiles.ai_credits`). Góp ý đầu tiên dài từ 20 ký tự được cộng 5 lượt một lần (`profiles.feedback_bonus_granted`). Không có header `X-Nhip-Device` thì không cấp lượt thử (`device_required`). Duyệt đề xuất không tốn lượt.
+  - `new_trial_accounts_per_day`: số tài khoản mới được nhận lượt dùng thử mỗi ngày, mặc định `60`. Người đến sau vẫn dùng app bình thường; Trợ lý báo `trial_full`.
+  - `paid_daily_cap_micros`: trần riêng theo ngày cho lượt trả phí, mặc định `10000000` = 10 USD. Lượt trả phí không tính vào `daily_cap_micros` và `total_cap_micros`. Chạm trần này thì Trợ lý báo `paid_daily_budget` và không trừ lượt.
+  - `enabled`: công tắc AI (áp cho mọi lượt, kể cả lượt trả phí). Tắt thì lượt mới bị từ chối và lượt đang chạy dừng ở bước kế tiếp.
+- **Xem chi phí:** view `beta_ai_daily_cost` (chỉ service role/quản trị đọc được) có số lượt, lượt đang mở, lượt hoàn, `spent_micros`/`spent_usd`, số bước model và token vào/đệm/ra theo ngày. Hai cột `paid_turns`, `paid_spent_micros` là phần của lượt trả phí. Sau 2–3 ngày đầu, đo lại và chỉnh trần.
+- **Lượt dùng thử:** tài khoản mới có 5 lượt (`profiles.ai_credits`, khớp `FREE_AI_CREDITS` của backend, mặc định `5`). Tài khoản đã có giữ nguyên số lượt. Góp ý đầu tiên dài từ 20 ký tự được cộng 3 lượt một lần (`profiles.feedback_bonus_granted`); tin dựng sẵn bắt đầu bằng `[Mua gói]` hoặc `Ý định trả phí` không được tặng. Không có header `X-Nhip-Device` thì không cấp lượt thử (`device_required`). Duyệt đề xuất không tốn lượt.
 - **Xóa tài khoản:** `POST /agent/account/delete` kèm Bearer JWT. Backend gỡ liên hệ trong `feedback`, ẩn danh `beta_ai_turns` (giữ chi phí để trần không bị nới), rồi xóa auth user bằng Admin API. `user_states` và `profiles` bị xóa theo.
 - Mỗi tài khoản giới hạn 3 góp ý mỗi ngày, toàn hệ thống tối đa 300 góp ý mỗi ngày.
+
+### Bán gói lượt bằng mã (từ migration `20261130120000_ai_credit_keys.sql`)
+
+Người dùng trả tiền xong, chủ dự án gửi một mã `NHIP-XXXX-XXXX-XXXX`. Người dùng nhập mã trong app (RPC `redeem_credit_key`) để cộng lượt mua vào `profiles.ai_paid_credits`. **Lượt mua không hết hạn.**
+
+- **Cách tính lượt.** `ai_credits` là lượt thử (kể cả lượt tặng), `ai_paid_credits` là lượt mua, `ai_used` đếm mọi lượt đã dùng. Còn lại = `ai_credits + ai_paid_credits - ai_used`. Lượt thử dùng trước, hết lượt thử mới trừ vào lượt mua. Người dùng không tự sửa được các cột này.
+- **Lượt trả phí** là lượt nhận khi lượt thử đã hết và còn lượt mua (cột `beta_ai_turns.paid`). Lượt này không bị chặn bởi trần ngày/tổng của lượt thử, `device_required`, `device_limit`, `trial_full`. Giới hạn tần suất theo tài khoản/IP và công tắc `enabled` vẫn áp. Người đã nạp mã nhưng còn lượt thử mà đường lượt thử bị chặn (ví dụ trần ngày lượt thử đã đầy) cũng được nhận lượt, tính vào nhóm trả phí. Lượt hoàn (chưa gọi model) trả về đúng nhóm đã trừ.
+- **Tạo mã** trong **SQL Editor** (chạy bằng quyền chủ DB; app và người dùng không gọi được hàm này):
+  ```sql
+  select * from public.admin_create_credit_keys(5, 60, 'Gói Nhẹ');
+  -- tham số: số mã (1..100), số lượt mỗi mã (1..1000), tên gói, hạn dùng (tùy chọn, null = không hết hạn)
+  select * from public.admin_create_credit_keys(1, 200, 'Gói Đầy', now() + interval '30 days');
+  ```
+  **Mã gốc chỉ hiện một lần ở kết quả câu lệnh này.** DB chỉ lưu băm SHA-256 và 4 ký tự cuối, không ai (kể cả chủ dự án) đọc lại được mã gốc. Sao mã vào trình quản lý mật khẩu hoặc tệp riêng ngoài repo, ghi kèm đơn hàng và người mua. Tuyệt đối không commit mã vào repo hay dán vào kênh công khai. Mất mã chưa gửi thì vô hiệu mã đó (xem bên dưới) và tạo mã mới.
+- **Nhập mã.** Bỏ khoảng trắng, không phân biệt hoa thường, gõ liền không gạch nối cũng được. Mỗi mã dùng đúng một lần. Mã sai, đã dùng hay hết hạn đều trả `invalid`. Mỗi tài khoản tối đa 5 lần nhập sai trong 1 giờ, quá thì `rate_limited` (kể cả mã đúng) cho tới khi lần sai cũ nhất qua 1 giờ. Phiên ẩn danh hoặc chưa đăng nhập nhận `not_signed_in`. Người dùng xem các mã mình đã nạp qua RPC `my_credit_keys`.
+- **Tra ai đã nạp:**
+  ```sql
+  select k.label, k.credits, k.code_tail, k.created_at, k.redeemed_at, u.email
+  from public.ai_credit_keys k
+  left join auth.users u on u.id = k.redeemed_by
+  order by k.created_at desc;
+  -- tra một mã cụ thể
+  select * from public.ai_credit_keys
+  where code_hash = encode(extensions.digest('NHIP-XXXX-XXXX-XXXX', 'sha256'), 'hex');
+  ```
+  Hàng có `redeemed_at` mà `redeemed_by` trống là mã đã dùng bởi tài khoản sau đó bị xóa.
+- **Vô hiệu một mã chưa dùng** (lộ mã, khách hủy đơn): `update public.ai_credit_keys set expires_at = now() where code_tail = 'XXXX' and redeemed_at is null;` (kiểm lại số hàng bị ảnh hưởng là 1). Mã đã nạp thì chỉnh trực tiếp `profiles.ai_paid_credits` của người đó.
+- **Đổi trần chi phí lượt trả phí:** `update public.beta_ai_switch set paid_daily_cap_micros = 20000000;` (20 USD/ngày), hoặc sửa trong Table Editor. Trần này chỉ để chặn sự cố; đặt cao hơn chi phí dự kiến của người mua trong một ngày.
+- **Hoàn tiền:** giảm `profiles.ai_paid_credits` của người đó đúng số lượt mua chưa dùng (cột không nhận số âm; `remaining` tự về 0 nếu giảm quá).
+
 8. Sau khi xác nhận ca OAuth, trừ và hoàn lượt, đồng thời và khôi phục, quản trị viên bật AI ở hàng `public.beta_ai_switch`. Tắt lại hàng này để từ chối lượt AI mới. Kiểm thêm giới hạn chi tiêu cấp project OpenAI làm lớp dự phòng.
 
 ---
@@ -104,7 +135,7 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
 3. Deploy và kiểm tra:
    - Mở thử bằng khách (không cần đăng nhập) → dùng mượt `Hôm nay`, `Hộp việc`, `Lịch`, `Nhật ký`.
    - Đăng nhập Google rồi gửi **Góp ý** ở đáy Sidebar hoặc Hub Mobile. Kiểm bảng `feedback`, và xác nhận gửi lại ngay bị giới hạn.
-   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 10 lượt AI ban đầu và từ chối khi hết lượt. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
+   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 5 lượt AI ban đầu và từ chối khi hết lượt. Nạp thử một mã gói lượt và kiểm số lượt còn lại tăng đúng. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
 
 ## 4. Thử đọc giờ bận Google Calendar trên preview
 

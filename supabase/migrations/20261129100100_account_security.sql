@@ -75,7 +75,7 @@ create policy user_states_delete_own
   );
 
 -- 3. Góp ý: 3 lượt mỗi người mỗi ngày, tối đa 300 lượt toàn hệ thống mỗi ngày.
--- Góp ý đầu tiên có nội dung (từ 20 ký tự) được cộng một lần 5 lượt dùng thử Trợ lý.
+-- Góp ý đầu tiên có nội dung (từ 20 ký tự) được cộng một lần 3 lượt dùng thử Trợ lý.
 alter table public.profiles add column feedback_bonus_granted boolean not null default false;
 
 create or replace function public.submit_beta_feedback(
@@ -111,7 +111,7 @@ begin
       and left(trim(p_message), 14) <> 'Ý định trả phí' then
     insert into public.profiles (user_id) values (v_user) on conflict (user_id) do nothing;
     update public.profiles
-    set ai_credits = ai_credits + 5, feedback_bonus_granted = true, updated_at = v_now
+    set ai_credits = ai_credits + 3, feedback_bonus_granted = true, updated_at = v_now
     where user_id = v_user and not feedback_bonus_granted;
   end if;
   return true;
