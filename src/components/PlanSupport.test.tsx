@@ -1,13 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
-import { accountCode, fmtVnd, PLANS } from '../lib/plans';
+import { accountCode, fmtVnd, PLANS, planLine } from '../lib/plans';
 import { useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import { FeedbackModal } from './FeedbackModal';
 import { NotifySettings } from './NotifySettings';
-import { PlanOffer } from './agent/PlanOffer';
 import { SupportSection } from './SupportSection';
 
 const USER = { id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' } as User;
@@ -24,30 +23,7 @@ it('định dạng giá và mã tài khoản', () => {
   expect(accountCode(USER.id)).toBe('A1B2-C3D4');
   expect(accountCode(null)).toBe('');
   expect(PLANS.map((p) => p.id)).toEqual(['nhe', 'pro']);
-});
-
-describe('PlanOffer khi hết lượt', () => {
-  it('hiện hai gói, quy tắc lượt, mã tài khoản và mở hộp liên hệ khi chưa có liên kết Threads', () => {
-    render(<PlanOffer variant="desktop" />);
-    expect(screen.getByText('Nhẹ')).toBeInTheDocument();
-    expect(screen.getByText('Pro')).toBeInTheDocument();
-    expect(screen.getByText('29.000đ')).toBeInTheDocument();
-    expect(screen.getByText('59.000đ')).toBeInTheDocument();
-    expect(screen.getByText(/Duyệt đề xuất không tốn lượt/)).toBeInTheDocument();
-    expect(screen.getByText(/không cộng dồn sang tháng sau/)).toBeInTheDocument();
-    expect(screen.getByText('A1B2-C3D4')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Liên hệ mua gói' }));
-    expect(useAuth.getState()).toMatchObject({ feedbackModalOpen: true, feedbackPurpose: 'buy-plan' });
-  });
-
-  it('sao chép mã tài khoản', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    render(<PlanOffer variant="mobile" />);
-    fireEvent.click(screen.getByRole('button', { name: /Sao chép mã tài khoản/ }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('A1B2-C3D4'));
-    expect(await screen.findByText('Đã chép')).toBeInTheDocument();
-  });
+  expect(planLine(PLANS[0]!)).toBe('29.000đ/tháng · 60 lượt · khoảng 2 lần/ngày trong 1 tháng');
 });
 
 describe('Hộp góp ý theo mục đích', () => {

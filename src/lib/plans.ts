@@ -9,8 +9,8 @@ export interface Plan {
 }
 
 export const PLANS: readonly Plan[] = [
-  { id: 'nhe', name: 'Nhẹ', priceVnd: 29000, credits: 60, note: 'khoảng 2 lần/ngày' },
-  { id: 'pro', name: 'Pro', priceVnd: 59000, credits: 150, note: 'khoảng 5 lần/ngày' },
+  { id: 'nhe', name: 'Nhẹ', priceVnd: 29000, credits: 60, note: 'khoảng 2 lần/ngày trong 1 tháng' },
+  { id: 'pro', name: 'Pro', priceVnd: 59000, credits: 150, note: 'khoảng 5 lần/ngày trong 1 tháng' },
 ];
 
 export const PLAN_PERIOD = 'tháng';
@@ -18,7 +18,10 @@ export const PLAN_PERIOD = 'tháng';
 /** Liên kết Threads để người dùng nhắn mua gói và báo lỗi. Để trống thì mở hộp góp ý trong app thay thế. */
 export const CONTACT_THREADS_URL: string = '';
 
-export const PLAN_RULE = 'Lượt không cộng dồn sang tháng sau.';
+/** Lượt mua không hết hạn. */
+export const PLAN_KEEP_NOTE = 'Lượt mua không hết hạn.';
+/** Chính sách hoàn tiền do chủ dự án tự viết; để trống thì trang Gói và lượt không hiện dòng này. */
+export const REFUND_NOTE: string = '';
 export const PLAN_FREE_NOTE = 'Duyệt đề xuất không tốn lượt.';
 export const SUPPORT_PLEDGE = 'Nhịp do một bạn sinh viên làm. Mình thường trả lời trong 24 giờ.';
 

@@ -1,0 +1,57 @@
+/* Gói và lượt: một cột kính tối, tím Dusk Iris chỉ cho phần lượt AI */
+.pg-plans .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 26px 24px}
+.pl{display:flex;flex-direction:column;gap:0;max-width:720px;color:#fff}
+.pl-sec{display:flex;flex-direction:column;gap:10px;padding:18px 0;border-top:1px solid rgba(255,255,255,.11)}
+.pl-sec:first-child{border-top:0;padding-top:4px}
+.pl-h{margin:0;font:700 15px/1.3 var(--fd,inherit);color:#fff;letter-spacing:-.01em}
+.pl-note,.pl-hint{margin:0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.86)}
+.pl-hint{font-size:12.5px;color:rgba(255,255,255,.78)}
+
+/* Số dư */
+.pl-balance{position:relative}
+.pl-big{margin:0;font:700 17px/1.2 var(--fb,inherit);color:#fff}
+.pl-big b{font:800 40px/1 var(--fd,inherit);letter-spacing:-.03em;color:#fff}
+.pl-big span[aria-hidden]{color:#CFC6FF;font-size:22px}
+.pl-big--text{font:800 24px/1.2 var(--fd,inherit);color:#DCD4FF}
+.pl-sub{margin:0;font-size:14px;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
+
+/* Nhập mã */
+.pl-redeem{display:flex;flex-direction:column;gap:8px}
+.pl-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.pl-input{flex:1 1 220px;min-width:0;height:44px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);color:#fff;font:700 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;outline:none;text-transform:uppercase}
+.pl-input::placeholder{color:rgba(255,255,255,.62);text-transform:none}
+.pl-input:focus-visible{border-color:#FFD27A;box-shadow:0 0 0 3px rgba(255,210,122,.28)}
+.pl--desktop .pl-row .b{height:44px}
+.pl-row button:disabled{opacity:.55;cursor:not-allowed}
+.pl-result{margin:0;min-height:20px;font-size:13px;font-weight:700;line-height:1.45}
+.pl-result--ok{color:#9BF0C6}
+.pl-result--err{color:#FFB3A1}
+
+/* Các gói */
+.pl-plans{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pl-plans li{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.pl-plans li b{font-size:14px}
+.pl-plans li span{display:block}
+.pl-price{font:800 20px var(--fd,inherit);color:#FFD27A;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.pl-price small{font-size:12px;font-weight:700;color:rgba(255,255,255,.8);margin-left:2px}
+.pl-credits{font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.88)}
+.pl-acts{display:flex;flex-wrap:wrap;gap:8px}
+.pl--mobile .pl-acts>*{flex:1 1 100%}
+
+/* Lịch sử */
+.pl-history{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.pl-history li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13.5px}
+.pl-history li:first-child{border-top:0}
+.pl-history li span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pl-history li small{font-size:12px;color:rgba(255,255,255,.78)}
+.pl-history li b{flex:none;color:#9BF0C6;font-variant-numeric:tabular-nums}
+
+/* Hỏi nhanh */
+.pl-faq{margin:0;display:flex;flex-direction:column;gap:10px}
+.pl-faq dt{font-size:13.5px;font-weight:700}
+.pl-faq dd{margin:2px 0 0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.86)}
+
+.pl--mobile .pl-plans{grid-template-columns:1fr}
+.pl--mobile .pl-input{height:48px}
+.pl--mobile .pl-sec{padding:16px 2px}
+.pl--mobile .pl-sec:first-child{padding-top:6px}

@@ -191,7 +191,7 @@ export function FeedbackModal() {
                       </button>
                     ))}
                   </div>
-                  {chosenPlan && <div className="fb-meta">{chosenPlan.credits} lượt mỗi {PLAN_PERIOD}, {chosenPlan.note}.</div>}
+                  {chosenPlan && <div className="fb-meta">{chosenPlan.credits} lượt, {chosenPlan.note}.</div>}
                   <AccountCode userId={user?.id} buttonClass="b sm" />
                   <div className="fb-field">
                     <input

@@ -3,13 +3,13 @@ import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 import { warmAgent } from '../../lib/agentClient';
 import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../../lib/agentActions';
-import { PlanOffer } from './PlanOffer';
 import { PlanInterestPrompt } from './PlanInterestPrompt';
 import { isRealEnter } from '../../lib/keys';
 import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
-import { FREE_BETA_CREDITS, remainingCredits, trialQuotaShort, useAuth } from '../../store/auth';
+import { Link } from 'react-router-dom';
+import { remainingCredits, trialQuotaShort, useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
 import { EnableAssistant, SignInAssistant } from './AssistantIntro';
 import { ProposalCard } from './ProposalCard';
@@ -290,17 +290,20 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
       {outOfCredits ? (
         <div className="ai-out">
           <div>
-            <b>Bạn đã dùng hết {profile?.aiCredits ?? FREE_BETA_CREDITS} lượt trải nghiệm Trợ lý Nhịp.</b>
+            <b>Bạn đã dùng hết lượt Trợ lý Nhịp.</b>
             <span>Bạn vẫn dùng được Lịch, Hộp việc, Tập trung, Thói quen và Nhật ký.</span>
           </div>
-          <PlanOffer variant="desktop">
+          <div className="po-acts">
+            <Link to="/goi" className="b w sm" onClick={() => useAssistant.getState().setPanel(false)}>
+              Xem gói
+            </Link>
             <button type="button" className="b sm" onClick={openFeedback}>
               Góp ý cho Nhịp
             </button>
             <button type="button" className="b sm" onClick={() => void useAuth.getState().refreshProfile()}>
               Kiểm tra lại lượt
             </button>
-          </PlanOffer>
+          </div>
         </div>
       ) : (
         <div className="composer-wrap">

@@ -64,31 +64,31 @@ describe('FeedbackModal', () => {
     expect(saved).toMatchObject([{ kind: 'idea', user_id: 'beta-user', message: 'Ý định trả phí cho xếp lại lịch: Cần dùng thêm\nBớt phải xếp lịch lại.' }]);
   });
 
-  const free = { displayName: null, avatarUrl: null, plan: 'free' as const, aiCredits: 10, aiUsed: 1 };
+  const free = { displayName: null, avatarUrl: null, plan: 'free' as const, aiCredits: 5, aiUsed: 1 };
 
-  it('mời nhận 5 lượt cho góp ý đầu tiên và nói rõ thông tin liên hệ được lưu', () => {
+  it('mời nhận 3 lượt cho góp ý đầu tiên và nói rõ thông tin liên hệ được lưu', () => {
     useAuth.setState({ user: { id: 'beta-user' } as User, profile: free });
     render(<MemoryRouter><FeedbackModal /></MemoryRouter>);
-    expect(screen.getByText('Góp ý đầu tiên (từ 20 ký tự) được tặng thêm 5 lượt Trợ lý.')).toBeInTheDocument();
+    expect(screen.getByText('Góp ý đầu tiên (từ 20 ký tự) được tặng thêm 3 lượt Trợ lý.')).toBeInTheDocument();
     expect(screen.getByText(/Nhịp lưu thông tin này cùng góp ý/)).toBeInTheDocument();
   });
 
   it('ẩn lời mời khi đã nhận lượt tặng', () => {
     useAuth.setState({ user: { id: 'beta-user' } as User, profile: { ...free, feedbackBonusGranted: true } });
     render(<MemoryRouter><FeedbackModal /></MemoryRouter>);
-    expect(screen.queryByText(/được tặng thêm 5 lượt/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/được tặng thêm 3 lượt/)).not.toBeInTheDocument();
   });
 
   it('đọc lại hồ sơ sau khi gửi và báo lượt vừa được tặng', async () => {
     const original = useAuth.getState().refreshProfile;
-    const refresh = vi.fn(async () => useAuth.getState().setQuota({ credits: 15 }));
+    const refresh = vi.fn(async () => useAuth.getState().setQuota({ credits: 8 }));
     useAuth.setState({ user: { id: 'beta-user' } as User, profile: free, refreshProfile: refresh });
     render(<MemoryRouter><FeedbackModal /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText('Nội dung góp ý'), { target: { value: 'Mong có nhắc lịch trước giờ học 15 phút.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Gửi góp ý' }));
     await waitFor(() => expect(screen.getByText('Cảm ơn bạn nhiều!')).toBeInTheDocument());
     expect(refresh).toHaveBeenCalledOnce();
-    expect(screen.getByText(/Bạn được tặng thêm 5 lượt Trợ lý/)).toBeInTheDocument();
+    expect(screen.getByText(/Bạn được tặng thêm 3 lượt Trợ lý/)).toBeInTheDocument();
     useAuth.setState({ refreshProfile: original });
   });
 });

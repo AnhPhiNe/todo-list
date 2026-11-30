@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Answer, EXAMPLE_CARDS } from '../components/agent/AgentChat';
 import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
 import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
-import { PlanOffer } from '../components/agent/PlanOffer';
 import {
   APPROVE_HINT,
   CompactLine,
@@ -26,7 +25,8 @@ import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant, type Msg, type Proposal } from '../store/assistant';
-import { FREE_BETA_CREDITS, remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
+import { Link } from 'react-router-dom';
+import { remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { MAX_MEMORIES } from '../store/types';
 import { MIcon } from './MobileIcons';
@@ -193,17 +193,20 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
             {outOfCredits ? (
               <div className="m-card m-ai-out">
                 <div>
-                  <b>Đã hết {profile?.aiCredits ?? FREE_BETA_CREDITS} lượt trải nghiệm AI</b>
+                  <b>Đã hết lượt Trợ lý</b>
                   Bạn vẫn dùng được các tính năng khác của Nhịp.
                 </div>
-                <PlanOffer variant="mobile">
+                <div className="po-acts">
+                  <Link to="/goi" className="m-btn m-btn--primary" style={{ flexBasis: '100%' }} onClick={() => useAssistant.getState().setPanel(false)}>
+                    Xem gói
+                  </Link>
                   <button type="button" className="m-btn" onClick={openFeedback}>
                     Góp ý
                   </button>
                   <button type="button" className="m-btn" onClick={() => void useAuth.getState().refreshProfile()}>
                     Kiểm tra lại lượt
                   </button>
-                </PlanOffer>
+                </div>
               </div>
             ) : (
               <form

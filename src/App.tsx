@@ -12,6 +12,7 @@ import { HabitsPage } from './pages/HabitsPage';
 import { InboxPage } from './pages/InboxPage';
 import { JournalPage } from './pages/JournalPage';
 import { LichPage } from './pages/LichPage';
+import { PlansPage } from './pages/PlansPage';
 import { StatsPage } from './pages/StatsPage';
 import { TodayPage } from './pages/TodayPage';
 import { useAuth } from './store/auth';
@@ -58,6 +59,7 @@ export function App() {
             <Route path="/thong-ke" element={<StatsPage />} />
             <Route path="/nhat-ky" element={<JournalPage />} />
             <Route path="/tro-ly" element={<AssistantPage />} />
+            <Route path="/goi" element={<PlansPage />} />
             <Route path="*" element={<Navigate to="/hom-nay" replace />} />
           </Route>
         </Routes>

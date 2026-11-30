@@ -17,7 +17,7 @@ import { today as isoToday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant } from '../store/assistant';
 import { DeleteAccount, PrivacyNote } from '../components/AccountPrivacy';
-import { SYNC_LABEL, trialQuotaShort, useAuth } from '../store/auth';
+import { SYNC_LABEL, remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import { MAX_MEMORIES, appDataSchema } from '../store/types';
@@ -41,13 +41,34 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/nhat-ky', name: 'Nhật ký', icon: 'book' },
 ];
 
-const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky']);
+const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi']);
 const GOALS = [60, 90, 120, 180, 240];
 const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
 const fmtGoal = (m: number) => (m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)} giờ ${m % 60}`);
 
 export interface MobileOutletCtx {
   openSearch: () => void;
+}
+
+/** Dòng "Gói và lượt · còn N" ở hub Thêm và sheet Cài đặt, dẫn tới /goi. */
+function PlansRow({ onGo }: { onGo: () => void }) {
+  const navigate = useNavigate();
+  const profile = useAuth((s) => s.profile);
+  const unlimited = Boolean(profile?.aiTrialExempt) || profile?.plan === 'pro';
+  return (
+    <button
+      type="button"
+      className="m-plan-row"
+      onClick={() => {
+        onGo();
+        navigate('/goi');
+      }}
+    >
+      <MIcon name="spark" size={17} style={{ color: '#CFC6FF' }} />
+      <b>Gói và lượt{unlimited ? '' : ` · còn ${remainingCredits(profile)}`}</b>
+      <span aria-hidden="true">›</span>
+    </button>
+  );
 }
 
 export function MobileShell() {
@@ -64,6 +85,7 @@ export function MobileShell() {
   const panelOpen = useAssistant((s) => s.panelOpen);
   const setPanel = useAssistant((s) => s.setPanel);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
+  const user = useAuth((s) => s.user);
 
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const [moreOpen, setMoreOpen] = useState(false);
@@ -252,6 +274,8 @@ export function MobileShell() {
             <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>Góp ý cho bản Beta</span>
             <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.78)' }}>15 giây</span>
           </button>
+
+          {user && <PlansRow onGo={() => setMoreOpen(false)} />}
 
           <SupportSection variant="mobile" onBeforeOpen={() => setMoreOpen(false)} />
         </div>
@@ -623,6 +647,8 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
             {sureReset ? 'Xác nhận đặt lại' : 'Đặt lại mẫu'}
           </button>
         </div>
+
+        {user && <PlansRow onGo={onClose} />}
 
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
           <SupportSection variant="mobile" onBeforeOpen={onClose} />
