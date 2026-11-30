@@ -168,7 +168,9 @@ class Snapshot(Camel):
         return v[:MAX_MEMORIES]
 
 
-OpType = Literal["schedule", "add_task", "move", "complete", "update_task", "remember", "forget", "add_series", "move_series"]
+OpType = Literal[
+    "schedule", "add_task", "move", "complete", "update_task", "remember", "forget", "add_series", "move_series", "reschedule_series"
+]
 
 
 class Op(Camel):

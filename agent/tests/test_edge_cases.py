@@ -79,7 +79,9 @@ def test_dien_kin_ca_ngay(snap):
 
 def test_viec_dai_hon_ca_ngay(snap):
     snap.tasks.append(Task(id="long", title="Dài", label_id="canhan", duration=480, status="inbox"))
-    assert "quá muộn" in sched(c(snap), "long", "2026-11-23", 900)["error"]
+    # kết thúc sau nửa đêm: ngoài lưới Lịch 6:00–24:00 (khung 8:00–22:00 chỉ là mặc định khi Trợ lý tự tìm giờ)
+    assert "24:00" in sched(c(snap), "long", "2026-11-23", 1020)["error"]
+    assert sched(c(snap), "long", "2026-11-23", 900)["off_hours"] == "muộn"
     assert "Tham số" in run_tool(c(snap), "find_free_slots", {"date": "2026-11-23", "duration": 900})["error"]
 
 

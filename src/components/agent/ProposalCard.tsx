@@ -2,18 +2,20 @@ import { useState } from 'react';
 import type { AgentOp } from '../../lib/agentClient';
 import { snapshotVersion } from '../../lib/agentSnapshot';
 import { useGoogleBusy } from '../../lib/googleCalendar';
-import type { Msg, Proposal } from '../../store/assistant';
+import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { MAX_MEMORIES } from '../../store/types';
 import {
   APPROVE_HINT,
   CompactLine,
+  NEWER_PROPOSAL_NOTE,
   ProposalTags,
   ResultNote,
   RuleNote,
   approveLabel,
   dayName,
   groupByDay,
+  hasNewerProposal,
   isMemoryOp,
   needsOptIn,
   proposalHeading,
@@ -43,6 +45,7 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
     });
   const busy = useGoogleBusy();
   const stale = p.state === 'pending' && p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busy, series);
+  const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
   const toggleMany = (safeOps: AgentOp[]) => {
     if (!safeOps.length) return;
     setChosen((s) => {
@@ -56,6 +59,7 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
   return (
     <div className={'prop ' + p.state}>
       <div className="ph2">{proposalHeading(p)}</div>
+      {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
       {groups.map(([day, ops]) => {
         const safeOps = ops.filter((o) => !needsOptIn(o));

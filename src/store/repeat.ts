@@ -133,6 +133,33 @@ export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, sta
   return extendRepeatingTasks({ ...data, tasks, taskSeries }, date);
 }
 
+/** Chuỗi Trợ lý tạo mà người dùng không nói ngày kết thúc: lặp 12 tuần (khớp SERIES_DEFAULT_WEEKS ở agent/app/tools.py). */
+export const SERIES_DEFAULT_WEEKS = 12;
+
+export function defaultSeriesUntil(firstDate: IsoDate): IsoDate {
+  return addDays(firstDate, SERIES_DEFAULT_WEEKS * 7 - 1);
+}
+
+/**
+ * Đổi lịch cả chuỗi từ `from` trở đi: chuỗi cũ dừng trước `from` (buổi quá khứ giữ nguyên), chuỗi mới cùng tên, thời lượng,
+ * nhãn, ngày kết thúc chạy theo các thứ và giờ mới. Buổi còn đúng mẫu cũ từ `from` được bỏ để lịch mới thay;
+ * buổi đã sửa riêng (dời, đổi giờ, đã xong) giữ nguyên.
+ */
+export function rescheduleSeriesFrom(data: AppData, seriesId: string, from: IsoDate, weekdays: number[], start: number, newSeriesId: string): AppData {
+  const source = data.taskSeries?.find((s) => s.id === seriesId);
+  if (!source || !weekdays.length || data.taskSeries!.some((s) => s.id === newSeriesId)) return data;
+  if (source.until && from > source.until) return data;
+  const followsTemplate = (t: Task) => t.status === 'scheduled' && t.date === t.repeatOn && t.start === source.start;
+  const closed: TaskSeries = { ...source, until: addDays(from, -1), skipped: source.skipped.filter((day) => day < from) };
+  const next: TaskSeries = {
+    ...source, id: newSeriesId, firstDate: from, start, cadence: 'weekly',
+    weekdays: [...new Set(weekdays)].sort((a, b) => a - b), skipped: [],
+  };
+  const taskSeries = data.taskSeries!.flatMap((s) => (s.id !== source.id ? [s] : [closed, next]));
+  const tasks = data.tasks.filter((t) => !(t.repeatSeriesId === source.id && t.repeatOn && t.repeatOn >= from && followsTemplate(t)));
+  return extendRepeatingTasks({ ...data, tasks, taskSeries }, from);
+}
+
 export function recurrenceConflict(data: AppData, date: IsoDate, start: number, duration: number, busy: readonly BusyBlock[] = [], ignoreTaskId?: string): string | undefined {
   const overlaps = (other: number, length: number) => start < other + length && other < start + duration;
   const occupied = new Set<string>();

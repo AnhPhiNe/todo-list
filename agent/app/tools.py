@@ -18,14 +18,23 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from . import memory
-from .scheduling import DAY_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
+from .scheduling import DAY_END, GRID_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
 from .schemas import IsoDate, Op, Rule, Snapshot, Task, TaskSeries
 from .timeparse import WEEKDAY_LONG, fold, resolve_when
 
 MAX_LIST = 40
 MAX_OPS = 12
 HARD_DAY_CAP = 600  # không ngày nào bận quá 10 giờ vì đề xuất của Trợ lý
-DEFAULT_EARLIEST = 480  # tìm giờ trống từ 8:00 nếu người dùng không nói khác; 6:00 quá sớm với đa số
+DEFAULT_EARLIEST = 480  # Trợ lý TỰ tìm giờ trống từ 8:00; giờ người dùng nói rõ thì được sớm tới GRID_START
+# Chuỗi lặp người dùng không nói ngày kết thúc: lặp 12 tuần rồi để họ đổi (khớp SERIES_DEFAULT_WEEKS ở src/store/repeat.ts)
+SERIES_DEFAULT_WEEKS = 12
+
+
+def default_series_until(first_date: str) -> str:
+    """Ngày kết thúc mặc định: hết tuần thứ SERIES_DEFAULT_WEEKS tính từ first_date (gồm cả ngày này)."""
+    return (date.fromisoformat(first_date) + timedelta(weeks=SERIES_DEFAULT_WEEKS, days=-1)).isoformat()
+
+
 # mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
 TASK_ID_DESC = "id việc từ get_tasks; buổi lặp có id dạng <series_id>:YYYY-MM-DD"
 START_DESC = "phút từ 0h (540 = 9:00), bội số của 15"
@@ -61,6 +70,8 @@ class Ctx:
         for s in self.snap.task_series:
             if s.id in covered or day < s.first_date or (s.until and day > s.until) or day in s.skipped:
                 continue
+            if (cut := self.rescheduled_from(s.id)) and day >= cut:
+                continue  # chuỗi đang có đề xuất đổi lịch từ ngày này: các buổi theo lịch cũ nhường chỗ cho lịch mới
             if s.cadence == "weekly" and weekday not in (s.weekdays or [date.fromisoformat(s.first_date).weekday()]):
                 continue
             out.append(
@@ -77,6 +88,12 @@ class Ctx:
                 )
             )
         return out
+
+    def rescheduled_from(self, series_id: str | None) -> str | None:
+        """Ngày bắt đầu lịch mới nếu chuỗi này đã có đề xuất reschedule_series trong lượt."""
+        return next(
+            (op.args["first_date"] for op in self.ops if op.type == "reschedule_series" and op.args.get("series_id") == series_id), None
+        )
 
     def label_name(self, label_id: str) -> str:
         return next((lb.name for lb in self.snap.labels if lb.id == label_id), label_id)
@@ -114,7 +131,7 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
     out: list[Ev] = []
     for op in ctx.ops:
         a = op.args
-        if op.type in ("add_series", "move_series"):
+        if op.type in SERIES_OPS:
             if a["first_date"] <= day and (not a.get("until") or day <= a["until"]) and date.fromisoformat(day).weekday() in a["weekdays"]:
                 out.append(Ev(op.id, a["title"], day, a["start"], a["duration"], False))
         elif op.type in ("schedule", "move", "add_task") and a.get("date") == day and a.get("start") is not None:
@@ -124,6 +141,20 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
             if t and t.status == "scheduled" and t.date == day and t.start is not None:
                 out.append(Ev(t.id, a.get("title") or t.title, day, t.start, a["duration"], False))
     return out
+
+
+SERIES_OPS = ("add_series", "move_series", "reschedule_series")
+
+
+def _follows_template(t: Task, s: TaskSeries) -> bool:
+    """Bản ghi của buổi lặp còn đúng mẫu chuỗi (chưa dời, chưa đổi giờ, chưa xong): đổi lịch chuỗi thì nó đi theo lịch mới."""
+    return t.status == "scheduled" and t.date == t.repeat_on and t.start == s.start
+
+
+def _follows_rescheduled(ctx: Ctx, t: Task) -> bool:
+    cut = ctx.rescheduled_from(t.repeat_series_id) if t.repeat_series_id and t.repeat_on else None
+    s = next((x for x in ctx.snap.task_series if x.id == t.repeat_series_id), None) if cut else None
+    return bool(cut and s and t.repeat_on and t.repeat_on >= cut and _follows_template(t, s))
 
 
 def _moved_ids(ctx: Ctx) -> set[str]:
@@ -150,6 +181,7 @@ def _busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
         if op.type in ("schedule", "move")
         or (op.type == "update_task" and (op.args.get("status") in ("later", "inbox") or op.args.get("duration") is not None))
     }
+    moved |= {t.id for t in ctx.snap.tasks if t.date == day and _follows_rescheduled(ctx, t)}
     base = [e for e in day_events(ctx, day) if e.id not in moved and e.id != ignore_id]
     return base + [e for e in _pending_events(ctx, day) if e.id != ignore_id]
 
@@ -219,11 +251,20 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
         return "Không xếp vào ngày đã qua."
     if start % 15:
         return "Giờ bắt đầu phải là bội số của 15 phút."
+    # Lưới Lịch của app (6:00–24:00) là giới hạn cứng; khung 8:00–22:00 chỉ là mặc định khi Trợ lý TỰ tìm giờ,
+    # nên giờ người dùng nói rõ ngoài khung đó vẫn đặt được (xem OFF_HOURS_NOTE).
     if start < _earliest_today(ctx, day):
-        return f"Quá sớm: sớm nhất là {fmt_clock(_earliest_today(ctx, day))}."
-    if start + duration > DAY_END:
-        return f"Kết thúc sau {fmt_clock(DAY_END)}, quá muộn."
-    wins = ctx.windows.get(day)
+        earliest = _earliest_today(ctx, day)
+        if earliest > GRID_START:
+            return f"Giờ này hôm nay đã qua: sớm nhất là {fmt_clock(earliest)}."
+        return (
+            f"Lịch chỉ hiển thị từ {fmt_clock(GRID_START)} đến 24:00: chọn giờ từ {fmt_clock(GRID_START)} trở đi và nói rõ với người dùng."
+        )
+    if start + duration > GRID_END:
+        return f"Lịch chỉ hiển thị từ {fmt_clock(GRID_START)} đến 24:00: việc phải kết thúc trước nửa đêm. Nói rõ với người dùng."
+    # khung buổi người dùng nói ("tối mai") kết thúc ở mốc mặc định 22:00 chỉ giới hạn việc TỰ tìm giờ,
+    # không chặn giờ muộn hơn mà người dùng chọn trong cùng buổi
+    wins = [(w0, GRID_END if w1 >= DAY_END else w1) for w0, w1 in ctx.windows.get(day, [])]
     if wins and not any(w0 <= start and start + duration <= w1 for w0, w1 in wins):
         shown = ", ".join(f"{fmt_clock(w0)}–{fmt_clock(w1)}" for w0, w1 in wins)
         return (
@@ -253,7 +294,22 @@ def _after_due(t: Task, day: str) -> str:
     return ""
 
 
-def _op_reply(op: Op, after_due: str | None, broke: str) -> dict[str, Any]:
+OFF_HOURS_NOTE = (
+    f"Giờ này ngoài khung {fmt_clock(DEFAULT_EARLIEST).lstrip('0')}–{fmt_clock(DAY_END)} mà Trợ lý tự tìm. Chỉ dùng khi chính người dùng "
+    "nói giờ này: đề xuất đúng như họ nói, nhắc nhẹ một câu (khá muộn hoặc khá sớm), không hỏi lại."
+)
+
+
+def off_hours(start: int | None, duration: int) -> str:
+    """'muộn' / 'sớm' khi khối nằm ngoài khung mặc định Trợ lý tự tìm giờ; rỗng nếu trong khung."""
+    if start is None:
+        return ""
+    if start + duration > DAY_END:
+        return "muộn"
+    return "sớm" if start < DEFAULT_EARLIEST else ""
+
+
+def _op_reply(op: Op, after_due: str | None, broke: str, odd_hours: str = "") -> dict[str, Any]:
     out: dict[str, Any] = {"ok": True, "op_id": op.id, "preview": op.preview}
     notes = []
     if after_due:
@@ -262,6 +318,9 @@ def _op_reply(op: Op, after_due: str | None, broke: str) -> dict[str, Any]:
     if broke:
         out["breaks_rule"] = broke
         notes.append(BREAKS_RULE_NOTE)
+    if odd_hours:
+        out["off_hours"] = odd_hours
+        notes.append(OFF_HOURS_NOTE)
     return out | ({"note": " ".join(notes)} if notes else {})
 
 
@@ -272,11 +331,17 @@ def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str 
 
 
 class AddSeriesArgs(BaseModel):
-    """Đề xuất một chuỗi lịch lặp hằng tuần (một hay nhiều thứ, cùng giờ) từ first_date đến until. Người dùng sẽ duyệt."""
+    """Đề xuất một chuỗi lịch lặp hằng tuần (một hay nhiều thứ, cùng giờ) từ first_date đến until: hoạt động có tên, có giờ,
+    lặp lại và hiện trên lịch (lịch dạy, lịch học, tập luyện…). Người dùng sẽ duyệt."""
 
     title: str = Field(min_length=1, max_length=120, description="tên các buổi trong chuỗi")
     first_date: IsoDate = Field(description="ngày bắt đầu chuỗi, YYYY-MM-DD, không trước hôm nay")
-    until: IsoDate = Field(description="ngày kết thúc chuỗi (tính cả ngày này), YYYY-MM-DD; thiếu thì hỏi người dùng")
+    until: IsoDate | None = Field(
+        None,
+        description=(
+            f"ngày kết thúc chuỗi (tính cả ngày này), YYYY-MM-DD; người dùng không nói thì bỏ trống: mặc định {SERIES_DEFAULT_WEEKS} tuần"
+        ),
+    )
     weekdays: list[int] = Field(min_length=1, max_length=7, description="các thứ lặp lại: 0 = thứ 2, 1 = thứ 3, …, 5 = thứ 7, 6 = Chủ nhật")
     start: int = Field(ge=0, le=1439, description=START_DESC)
     duration: int = Field(ge=5, le=480, description="thời lượng mỗi buổi, tính bằng phút")
@@ -292,7 +357,32 @@ class MoveSeriesArgs(BaseModel):
     start: int = Field(ge=0, le=1439, description=START_DESC)
 
 
-def _review_series(ctx: Ctx, args: dict[str, Any], source: TaskSeries | None = None, selected: Task | None = None) -> dict[str, Any]:
+class RescheduleSeriesArgs(BaseModel):
+    """Đổi lịch CẢ một chuỗi lặp từ một ngày trở đi trong MỘT đề xuất: đổi tập thứ trong tuần và/hoặc giờ bắt đầu
+    (ví dụ chuỗi thứ 3, 5, 7 đổi sang thứ 2, 4, 6). Buổi trước from_date và buổi đã sửa riêng giữ nguyên; tên, thời lượng,
+    nhãn và ngày kết thúc giữ như cũ. Dời riêng một buổi dùng propose_move; chỉ dời các buổi của MỘT thứ từ một buổi
+    trở đi dùng propose_move_series. Người dùng sẽ duyệt."""
+
+    series_id: str = Field(description="id chuỗi: series_id trong kết quả get_tasks (mục series hoặc buổi lặp)")
+    from_date: IsoDate | None = Field(None, description="áp lịch mới từ ngày này, YYYY-MM-DD; bỏ trống = từ hôm nay")
+    weekdays: list[int] | None = Field(
+        None, min_length=1, max_length=7, description="TOÀN BỘ các thứ mới: 0 = thứ 2, …, 6 = Chủ nhật; bỏ trống = giữ các thứ cũ"
+    )
+    start: int | None = Field(None, ge=0, le=1439, description=START_DESC + "; giờ bắt đầu mới, bỏ trống = giữ giờ cũ")
+
+
+def _days_text(weekdays: list[int]) -> str:
+    return ", ".join(WEEKDAY_LONG[d] for d in sorted(weekdays))
+
+
+def _review_series(
+    ctx: Ctx,
+    args: dict[str, Any],
+    source: TaskSeries | None = None,
+    selected: Task | None = None,
+    kind: str | None = None,
+    action: str | None = None,
+) -> dict[str, Any]:
     if not ctx.snap.supports_series:
         return {"error": "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp."}
     first = date.fromisoformat(args["first_date"])
@@ -371,12 +461,11 @@ def _review_series(ctx: Ctx, args: dict[str, Any], source: TaskSeries | None = N
     if rule:
         args["breaks_rule"] = rule
     times = f"{fmt_clock(args['start'])}–{fmt_clock(args['start'] + args['duration'])}"
-    days = ", ".join(WEEKDAY_LONG[d] for d in sorted(weekdays))
     ending = f" đến hết {end.isoformat()}" if args.get("until") else ""
-    action = "Dời từ buổi " + selected.repeat_on if selected else "Tạo chuỗi"
-    preview = f"{action} · {args['title']} · {days}, {times}{ending}. Các buổi đầu: {', '.join(upcoming)}."
-    op = _new_op(ctx, "move_series" if source else "add_series", args, preview, "medium" if rule else "low")
-    return _op_reply(op, None, rule)
+    action = action or ("Dời từ buổi " + selected.repeat_on if selected else "Tạo chuỗi")
+    preview = f"{action} · {args['title']} · {_days_text(weekdays)}, {times}{ending}. Các buổi đầu: {', '.join(upcoming)}."
+    op = _new_op(ctx, kind or ("move_series" if source else "add_series"), args, preview, "medium" if rule else "low")
+    return _op_reply(op, None, rule, off_hours(args["start"], args["duration"]))
 
 
 def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
@@ -385,7 +474,34 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
     args["title"] = a.title.strip()
     if not args["title"]:
         return {"error": "Cần tên cho chuỗi lịch."}
-    return _review_series(ctx, args)
+    defaulted = a.until is None
+    if defaulted:
+        args["until"] = default_series_until(a.first_date)
+    out = _review_series(ctx, args)
+    if defaulted and out.get("ok"):
+        until = date.fromisoformat(args["until"])
+        out["until"] = args["until"]
+        out["note"] = (
+            f"Người dùng chưa nói ngày kết thúc: chuỗi lặp đến {until.day}/{until.month}/{until.year} "
+            f"(mặc định {SERIES_DEFAULT_WEEKS} tuần). "
+            "Nói rõ trong câu trả lời là lặp đến ngày này và họ đổi được. " + out.get("note", "")
+        ).strip()
+    return out
+
+
+def _series_pending(ctx: Ctx, series_id: str) -> bool:
+    """Chuỗi đã có đề xuất đổi mẫu lặp (dời nhánh, đổi lịch) trong lượt: đề xuất thứ hai sẽ lệch điều kiện khi app áp."""
+    return any(
+        op.type in ("move_series", "reschedule_series") and (op.args.get("source_series_id") or op.args.get("series_id")) == series_id
+        for op in ctx.ops
+    )
+
+
+SERIES_ONCE = (
+    "Chuỗi này đã có một đề xuất đổi lịch trong lượt; app chỉ áp được một thay đổi mẫu lặp cho mỗi chuỗi mỗi lần duyệt. "
+    "Đổi thứ hoặc giờ của cả chuỗi thì dùng MỘT propose_reschedule_series (thay cho nhiều propose_move_series); "
+    "các nhánh cần giờ khác nhau thì đề xuất một nhánh và nói phần còn lại để lượt sau."
+)
 
 
 def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
@@ -395,6 +511,8 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
     source = next((s for s in ctx.snap.task_series if s.id == selected.repeat_series_id), None)
     if not source:
         return {"error": "Chuỗi không còn trong lịch."}
+    if _series_pending(ctx, source.id):
+        return {"error": SERIES_ONCE}
     args = a.model_dump() | {
         "source_series_id": source.id,
         "source_date": selected.repeat_on,
@@ -412,11 +530,83 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
     return _review_series(ctx, args, source, selected)
 
 
+def _series_days(s: TaskSeries) -> list[int]:
+    if s.cadence == "daily":
+        return list(range(7))
+    return sorted(set(s.weekdays or [date.fromisoformat(s.first_date).weekday()]))
+
+
+def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, Any]:
+    if not ctx.snap.supports_series:
+        return {"error": "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp."}
+    source = next((s for s in ctx.snap.task_series if s.id == a.series_id), None)
+    if not source:
+        return {"error": f"Không có chuỗi id {a.series_id}. Dùng get_tasks (mục series) để tìm id chuỗi."}
+    if _series_pending(ctx, source.id):
+        return {"error": SERIES_ONCE}
+    # chuỗi chưa bắt đầu thì lịch mới cũng không bắt đầu sớm hơn chuỗi cũ
+    frm = max(a.from_date or ctx.snap.today, source.first_date)
+    if frm < ctx.snap.today:
+        return {"error": "Không đổi lịch từ một ngày đã qua."}
+    if source.until and frm > source.until:
+        return {"error": f"Chuỗi đã kết thúc ngày {source.until}, không còn buổi nào để đổi."}
+    old_days = _series_days(source)
+    weekdays = sorted(set(a.weekdays)) if a.weekdays else old_days
+    start = a.start if a.start is not None else source.start
+    if start is None:
+        return {"error": "Chuỗi này chưa có giờ; cần giờ bắt đầu mới (start)."}
+    if any(d not in range(7) for d in weekdays):
+        return {"error": "Các thứ phải từ 0 (thứ 2) đến 6 (Chủ nhật)."}
+    if weekdays == old_days and start == source.start:
+        return {"error": "Lịch mới giống hệt lịch cũ: cần đổi các thứ hoặc giờ bắt đầu."}
+    # Kiểm trùng giờ trên lịch như sau khi áp: chuỗi cũ dừng trước frm, các buổi còn đúng mẫu của nó từ frm nhường chỗ;
+    # buổi đã sửa riêng vẫn giữ chỗ. Đề xuất ghi vào cùng danh sách ops của lượt.
+    closed = (
+        [source.model_copy(update={"until": (date.fromisoformat(frm) - timedelta(days=1)).isoformat()})] if frm > source.first_date else []
+    )
+    trial = Ctx(
+        snap=ctx.snap.model_copy(
+            update={
+                "task_series": [x for s in ctx.snap.task_series for x in (closed if s.id == source.id else [s])],
+                "tasks": [
+                    t
+                    for t in ctx.snap.tasks
+                    if not (t.repeat_series_id == source.id and t.repeat_on and t.repeat_on >= frm and _follows_template(t, source))
+                ],
+            }
+        ),
+        ops=ctx.ops,
+        windows=ctx.windows,
+        user_message=ctx.user_message,
+    )
+    args = {
+        "series_id": source.id,
+        "from_date": frm,
+        "first_date": frm,
+        "until": source.until,
+        "weekdays": weekdays,
+        "start": start,
+        "duration": source.duration,
+        "title": source.title,
+        "label_id": source.label_id,
+        # điều kiện tiên quyết: app từ chối nếu chuỗi đã đổi từ lúc Trợ lý đọc
+        "source_weekdays": source.weekdays,
+        "source_start": source.start,
+        "source_first_date": source.first_date,
+        "source_until": source.until,
+        "source_cadence": source.cadence,
+        "source_duration": source.duration,
+    }
+    before = f"{_days_text(old_days)}, {fmt_clock(source.start)}" if source.start is not None else _days_text(old_days)
+    return _review_series(trial, args, kind="reschedule_series", action=f"Đổi lịch chuỗi từ {frm} (trước: {before})")
+
+
 # ------------------------------------------------------------------ tham số
 
 
 class GetTasksArgs(BaseModel):
-    """Liệt kê việc (cả buổi lặp của ngày `date` nếu truyền). Dùng để tìm id việc trước khi đề xuất."""
+    """Liệt kê việc (cả buổi lặp của ngày `date` nếu truyền). Dùng để tìm id việc trước khi đề xuất.
+    Có chuỗi lặp khớp bộ lọc thì kèm mục series (series_id, các thứ, giờ, ngày kết thúc) để đổi lịch cả chuỗi."""
 
     status: Literal["inbox", "scheduled", "done", "later", "all", "unscheduled"] = Field(
         "all",
@@ -446,8 +636,14 @@ class FindFreeSlotsArgs(BaseModel):
 
     date: str = Field(description="YYYY-MM-DD")
     duration: int = Field(ge=5, le=480, description="thời lượng việc, tính bằng phút")
-    earliest: int | None = Field(None, description=f"phút từ 0h, ví dụ 780 = 13:00; mặc định {DEFAULT_EARLIEST} (8:00)")
-    latest: int | None = Field(None, description=f"phút từ 0h, giờ kết thúc muộn nhất; mặc định {DAY_END} (22:00)")
+    earliest: int | None = Field(
+        None,
+        description=f"phút từ 0h, ví dụ 780 = 13:00; mặc định {DEFAULT_EARLIEST} (8:00), sớm nhất {GRID_START} (6:00) nếu người dùng muốn",
+    )
+    latest: int | None = Field(
+        None,
+        description=f"phút từ 0h, giờ kết thúc muộn nhất; mặc định {DAY_END} (22:00), muộn nhất {GRID_END} (24:00) nếu người dùng muốn",
+    )
 
 
 class StatsArgs(BaseModel):
@@ -540,7 +736,33 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
         if a.query and fold(a.query) not in fold(t.title):
             continue
         out.append(_task_view(ctx, t))
-    return {"count": len(out), "tasks": out[:MAX_LIST], "truncated": len(out) > MAX_LIST}
+    res: dict[str, Any] = {"count": len(out), "tasks": out[:MAX_LIST], "truncated": len(out) > MAX_LIST}
+    if a.status in ("all", "scheduled"):
+        series = [
+            _series_view(s)
+            for s in ctx.snap.task_series
+            if (not s.until or s.until >= ctx.snap.today)
+            and (not a.query or fold(a.query) in fold(s.title))
+            and (not a.label_id or s.label_id == a.label_id)
+        ]
+        if series:
+            res["series"] = series[:MAX_LIST]
+    return res
+
+
+def _series_view(s: TaskSeries) -> dict[str, Any]:
+    v: dict[str, Any] = {
+        "series_id": s.id,
+        "title": s.title,
+        "weekdays": _series_days(s),
+        "days": _days_text(_series_days(s)),
+        "duration": s.duration,
+        "first_date": s.first_date,
+        "until": s.until,
+    }
+    if s.start is not None:
+        v["start"] = fmt_clock(s.start)
+    return v
 
 
 def get_calendar(ctx: Ctx, a: GetCalendarArgs) -> dict[str, Any]:
@@ -591,7 +813,8 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         window_used = [min(w[0] for w in wins), max(w[1] for w in wins)]
         earliest, latest = window_used
     frm = max(_earliest_today(ctx, a.date), ceil15(DEFAULT_EARLIEST if earliest is None else earliest))
-    to = min(DAY_END, latest or DAY_END)
+    # 22:00 chỉ là mặc định; khung người dùng nói (truyền latest hoặc buổi đêm) được tới cuối lưới Lịch
+    to = DAY_END if latest is None else min(GRID_END, latest)
     off = memory.day_off(ctx.snap.memories, a.date)
     if off:
         return {"date": a.date, "day": _day_label(a.date, ctx.today), "free_slots": [], "suggested_starts_min": [],
@@ -845,7 +1068,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
         f"Xếp “{t.title}” vào {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
         "medium" if late or broke else "low",
     )
-    return _op_reply(op, t.due if late else None, broke)
+    return _op_reply(op, t.due if late else None, broke, off_hours(a.start, t.duration))
 
 
 def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
@@ -871,7 +1094,7 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
         f"Dời “{t.title}” sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{old}{late}",
         "medium",
     )
-    return _op_reply(op, t.due if late else None, broke)
+    return _op_reply(op, t.due if late else None, broke, off_hours(a.start, t.duration))
 
 
 def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
@@ -917,7 +1140,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         f"Thêm “{title}” ({a.duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else ""),
         "medium" if late or broke else "low",
     )
-    return _op_reply(op, a.due if late else None, broke)
+    return _op_reply(op, a.due if late else None, broke, off_hours(a.start, a.duration))
 
 
 def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
@@ -1006,8 +1229,8 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
 
     if "duration" in a and a["duration"] is not None and new_status not in ("later", "inbox"):
         if t.status == "scheduled" and t.date and t.start is not None and new_dur != t.duration:
-            if t.start + new_dur > DAY_END:
-                return f"Kết thúc sau {fmt_clock(DAY_END)}, quá muộn.", t
+            if t.start + new_dur > GRID_END:
+                return "Lịch chỉ hiển thị tới 24:00: thời lượng mới làm việc kết thúc sau nửa đêm.", t
             busy = _busy(ctx, t.date, ignore_id=t.id)
             if day_load(ctx, t.date, ignore_id=t.id) + new_dur > HARD_DAY_CAP:
                 return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ (tính cả giờ bận Google).", t
@@ -1221,6 +1444,7 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("propose_move", ProposeMoveArgs, propose_move, True),
     ToolSpec("propose_add_series", AddSeriesArgs, propose_add_series, True),
     ToolSpec("propose_move_series", MoveSeriesArgs, propose_move_series, True),
+    ToolSpec("propose_reschedule_series", RescheduleSeriesArgs, propose_reschedule_series, True),
     ToolSpec("propose_add_task", ProposeAddTaskArgs, propose_add_task, True),
     ToolSpec("propose_complete", ProposeCompleteArgs, propose_complete, True),
     ToolSpec("propose_update_task", ProposeUpdateTaskArgs, propose_update_task, True),

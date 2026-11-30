@@ -12,6 +12,8 @@ export const breaksRule = (o: AgentOp): string => (typeof o.args.breaks_rule ===
 /** Đề xuất cần người dùng tự tích: sau hạn chót hoặc trái điều đã nhớ. */
 export const needsOptIn = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o));
 export const isMemoryOp = (o: AgentOp) => o.type === 'remember' || o.type === 'forget';
+/** Đề xuất về cả một chuỗi lặp: hiển thị bằng câu preview của máy chủ (thứ, giờ, các buổi đầu). */
+export const isSeriesOp = (o: AgentOp) => o.type === 'add_series' || o.type === 'move_series' || o.type === 'reschedule_series';
 
 export const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
 export const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
@@ -42,13 +44,14 @@ const VERB: Record<AgentOp['type'], string> = {
   update_task: 'Sửa',
   add_series: 'Tạo chuỗi',
   move_series: 'Dời chuỗi',
+  reschedule_series: 'Đổi lịch chuỗi',
   remember: 'Nhớ',
   forget: 'Quên',
 };
 
 /** Dòng gọn trong nhóm theo ngày: ngày đã ở tiêu đề nhóm nên chỉ còn giờ, động từ và tên việc. */
 export function CompactLine({ o }: { o: AgentOp }) {
-  if (isMemoryOp(o) || o.type === 'add_series' || o.type === 'move_series') {
+  if (isMemoryOp(o) || isSeriesOp(o)) {
     return (
       <span className="cl">
         <span>{o.preview}</span>
@@ -113,6 +116,13 @@ export function ResultNote({ p, o }: { p: Proposal; o: AgentOp }) {
   const r = p.results?.find((x) => x.op.id === o.id);
   if (!r) return null;
   return <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>;
+}
+
+export const NEWER_PROPOSAL_NOTE = 'Có đề xuất mới bên dưới';
+
+/** Thẻ còn chờ duyệt mà sau nó trong cuộc trò chuyện đã có thẻ đề xuất mới (thường gồm cả các mục của thẻ này). */
+export function hasNewerProposal(msgs: readonly Msg[], m: Msg): boolean {
+  return m.proposal?.state === 'pending' && msgs.some((x) => x.id > m.id && x.proposal);
 }
 
 /** Tiêu đề thẻ đề xuất theo trạng thái; sau khi áp báo đúng số đã áp. */
