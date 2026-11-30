@@ -27,7 +27,9 @@ export const REDEEM_MESSAGES: Record<FailReason, string> = {
 
 /** Bỏ khoảng trắng và viết hoa: " nhip-ab12-cd34-ef56 " -> "NHIP-AB12-CD34-EF56". */
 export function normalizeCreditCode(raw: string): string {
-  return raw.replace(/\s+/g, '').toUpperCase();
+  const code = raw.replace(/\s+/g, '').toUpperCase();
+  // gõ liền không gạch nối ("NHIP7KQ2XM9D4TFA") cũng nhận, giống máy chủ
+  return /^NHIP[A-Z0-9]{12}$/.test(code) ? `NHIP-${code.slice(4, 8)}-${code.slice(8, 12)}-${code.slice(12)}` : code;
 }
 
 export function isCreditCode(code: string): boolean {
