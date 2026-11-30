@@ -13,7 +13,6 @@ export const PLANS: readonly Plan[] = [
   { id: 'pro', name: 'Pro', priceVnd: 59000, credits: 150, note: 'khoảng 5 lần/ngày trong 1 tháng' },
 ];
 
-export const PLAN_PERIOD = 'tháng';
 
 /** Liên kết Threads để người dùng nhắn mua gói và báo lỗi. Để trống thì mở hộp góp ý trong app thay thế. */
 export const CONTACT_THREADS_URL: string = '';
@@ -30,9 +29,9 @@ export function fmtVnd(n: number): string {
   return `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
 }
 
-/** "29.000đ/tháng · 60 lượt · khoảng 2 lần/ngày" */
+/** "29.000đ · 60 lượt · khoảng 2 lần/ngày" */
 export function planLine(p: Plan): string {
-  return `${fmtVnd(p.priceVnd)}/${PLAN_PERIOD} · ${p.credits} lượt · ${p.note}`;
+  return `${fmtVnd(p.priceVnd)} · ${p.credits} lượt · ${p.note}`;
 }
 
 /** "XXXX-XXXX": 8 ký tự đầu của mã người dùng, để người dùng gửi kèm khi liên hệ. */

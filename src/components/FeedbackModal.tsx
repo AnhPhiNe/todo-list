@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MOODS } from '../lib/journal';
 import { dismissPlanInterest } from '../lib/betaInterest';
-import { PLAN_PERIOD, PLANS, accountCode, fmtVnd, type Plan } from '../lib/plans';
+import { PLANS, accountCode, fmtVnd, type Plan } from '../lib/plans';
 import { submitFeedback, type FeedbackKind } from '../lib/supabase';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { MoodFace } from '../pages/journal/parts';
@@ -82,7 +82,7 @@ export function FeedbackModal() {
   const device = isMobile ? 'mobile' : 'desktop';
   const buildMessage = () => {
     if (interestMode) return `Ý định trả phí cho xếp lại lịch: ${interest}${interestDetail.trim() ? `\n${interestDetail.trim()}` : ''}`;
-    if (buyMode && chosenPlan) return `[Mua gói] Gói ${chosenPlan.name} (${fmtVnd(chosenPlan.priceVnd)}/${PLAN_PERIOD}, ${chosenPlan.credits} lượt). Mã tài khoản: ${code || 'chưa đăng nhập'}`;
+    if (buyMode && chosenPlan) return `[Mua gói] Gói ${chosenPlan.name} (${fmtVnd(chosenPlan.priceVnd)}, ${chosenPlan.credits} lượt). Mã tài khoản: ${code || 'chưa đăng nhập'}`;
     if (urgentMode) return `[Khẩn] ${message.trim()}\nTrang: ${pathname} · Thiết bị: ${device} · Mã tài khoản: ${code || 'chưa đăng nhập'}`;
     return message;
   };
@@ -161,7 +161,7 @@ export function FeedbackModal() {
             <div className="nmod-b" style={{ gap: 12, padding: '14px 20px 16px' }}>
               {interestMode ? (
                 <>
-                  <div>Sau beta, Trợ lý dự kiến có hai gói: {PLANS.map((p) => `${p.name} ${fmtVnd(p.priceVnd)}/${PLAN_PERIOD}`).join(' và ')}. Bạn có sẵn lòng trả phí để tiếp tục nhờ Nhịp xếp lại lịch không?</div>
+                  <div>Sau beta, Trợ lý dự kiến có hai gói: {PLANS.map((p) => `${p.name} ${fmtVnd(p.priceVnd)} cho ${p.credits} lượt`).join(' và ')}. Bạn có sẵn lòng trả phí để tiếp tục nhờ Nhịp xếp lại lịch không?</div>
                   <div className="fb-kinds" role="group" aria-label="Ý định trả phí">
                     {INTEREST_ANSWERS.map((answer) => (
                       <button key={answer} type="button" className={`fb-kind ai${interest === answer ? ' on' : ''}`} aria-pressed={interest === answer} onClick={() => setInterest(answer)}>
@@ -187,7 +187,7 @@ export function FeedbackModal() {
                   <div className="fb-kinds" role="group" aria-label="Chọn gói">
                     {PLANS.map((p) => (
                       <button key={p.id} type="button" className={`fb-kind gold${planId === p.id ? ' on' : ''}`} aria-pressed={planId === p.id} onClick={() => setPlanId(p.id)}>
-                        {p.name} · {fmtVnd(p.priceVnd)}/{PLAN_PERIOD}
+                        {p.name} · {fmtVnd(p.priceVnd)} · {p.credits} lượt
                       </button>
                     ))}
                   </div>

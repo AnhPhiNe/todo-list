@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { listMyCreditKeys, redeemCreditKey, type CreditKeyRecord } from '../lib/credits';
-import { PLAN_KEEP_NOTE, PLAN_FREE_NOTE, PLAN_PERIOD, PLANS, REFUND_NOTE, fmtVnd } from '../lib/plans';
+import { PLAN_KEEP_NOTE, PLAN_FREE_NOTE, PLANS, REFUND_NOTE, fmtVnd } from '../lib/plans';
 import { usePlanContact } from '../lib/usePlanContact';
 import { FREE_BETA_CREDITS, creditBreakdown, useAuth } from '../store/auth';
 import { AccountCode } from './AccountCode';
@@ -70,7 +70,6 @@ export function PlansView({ variant }: { variant: Variant }) {
           <b>{p.name}</b>
           <span className="pl-price">
             {fmtVnd(p.priceVnd)}
-            <small>/{PLAN_PERIOD}</small>
           </span>
           <span className="pl-credits">
             {p.credits} lượt · {p.note}
