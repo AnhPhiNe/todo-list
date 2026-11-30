@@ -46,7 +46,7 @@ describe('Trang Gói và lượt', () => {
     expect(screen.getByText('59.000đ')).toBeInTheDocument();
     expect(screen.getByText(/60 lượt · khoảng 2 lần\/ngày trong 1 tháng/)).toBeInTheDocument();
     expect(screen.getByText('A1B2-C3D4')).toBeInTheDocument();
-    expect(screen.getByText('Lượt thử khi đăng ký')).toBeInTheDocument();
+    expect(screen.getByText('Lượt thử và lượt tặng')).toBeInTheDocument();
     expect(await screen.findByText('Bạn chưa nạp mã nào.')).toBeInTheDocument();
     expect(screen.queryByText(/hoàn tiền/i)).toBeNull();
     expect(document.body.textContent).not.toMatch(/cộng dồn/);

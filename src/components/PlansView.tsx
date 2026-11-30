@@ -172,8 +172,8 @@ export function PlansView({ variant }: { variant: Variant }) {
           </h2>
           <ul className="pl-history">
             <li>
-              <span>Lượt thử khi đăng ký</span>
-              <b className="m-num">+{FREE_BETA_CREDITS} lượt</b>
+              <span>Lượt thử và lượt tặng</span>
+              <b className="m-num">+{profile?.aiCredits ?? FREE_BETA_CREDITS} lượt</b>
             </li>
             {(history ?? []).map((r, i) => (
               <li key={`${r.codeTail}-${r.redeemedAt}-${i}`}>
