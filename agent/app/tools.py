@@ -491,6 +491,13 @@ class RescheduleSeriesArgs(BaseModel):
         None, min_length=1, max_length=7, description="TOÀN BỘ các thứ mới: 0 = thứ 2, …, 6 = Chủ nhật; bỏ trống = giữ các thứ cũ"
     )
     start: Clock | None = Field(None, description=START_DESC + "; giờ bắt đầu mới, bỏ trống = giữ giờ cũ")
+    all_weekdays: bool = Field(
+        False,
+        description=(
+            "chỉ đổi giờ (giữ các thứ) cho chuỗi có nhiều thứ: true khi người dùng muốn đổi MỌI thứ (cả lớp, cả chuỗi, mọi buổi); "
+            "họ chỉ nói một thứ thì dùng propose_move_series cho buổi đầu tiên của thứ đó"
+        ),
+    )
 
 
 def _days_text(weekdays: list[int]) -> str:
@@ -773,6 +780,15 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
         return {"error": "Các thứ phải từ 0 (thứ 2) đến 6 (Chủ nhật)."}
     if weekdays == old_days and start == source.start:
         return {"error": "Lịch mới giống hệt lịch cũ: cần đổi các thứ hoặc giờ bắt đầu."}
+    if len(old_days) > 1 and weekdays == old_days and not a.all_weekdays:
+        # Chỉ đổi giờ của chuỗi nhiều thứ: phạm vi là quyết định của mô hình (mọi thứ hay một thứ), mã bắt nó nói rõ.
+        return {
+            "error": (
+                f"Chuỗi “{source.title}” lặp {_days_text(old_days)}; đề xuất này sẽ đổi giờ của MỌI thứ đó. "
+                "Người dùng muốn đổi cả chuỗi (mọi buổi) thì gọi lại với all_weekdays=true; họ chỉ nói một thứ thì dùng "
+                "propose_move_series trên buổi đầu tiên cần đổi của thứ đó (id series:ngày, tìm bằng get_tasks với date)."
+            )
+        }
     # Kiểm trùng giờ trên lịch như sau khi áp: chuỗi cũ dừng trước frm, các buổi còn đúng mẫu của nó từ frm nhường chỗ;
     # buổi đã sửa riêng vẫn giữ chỗ. Đề xuất ghi vào cùng danh sách ops của lượt.
     closed = (
@@ -810,7 +826,7 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
         "source_until": source.until,
         "source_cadence": source.cadence,
         "source_duration": source.duration,
-    }
+    } | ({"all_weekdays": True} if a.all_weekdays else {})
     before = f"{_days_text(old_days)}, {fmt_clock(source.start)}" if source.start is not None else _days_text(old_days)
     return _review_series(trial, args, kind="reschedule_series", action=f"Đổi lịch chuỗi từ {frm} (trước: {before})")
 

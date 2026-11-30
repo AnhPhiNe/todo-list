@@ -497,8 +497,15 @@ export const SUPERSEDED = 'đã thay bằng đề xuất mới bên dưới';
 export const WITHDRAWN = 'Trợ lý đã rút lại theo yêu cầu của bạn';
 export const APPLIED_MEANWHILE = 'mục cùng việc đã được áp ở thẻ trước trong lúc Trợ lý trả lời';
 
-/** Mục nào trong `ops` đụng cùng thực thể với một đề xuất trong `others`. */
-export function sharedEntity(ops: readonly AgentOp[], others: readonly AgentOp[]): string[] {
-  const keys = new Set(others.flatMap(entityKeys));
+/** Khóa theo id thật (việc, chuỗi, điều nhớ); còn lại là khóa theo tên chuẩn hóa của mục thêm mới. */
+const isIdKey = (k: string) => k.startsWith('task:') || k.startsWith('series:') || k.startsWith('memory:');
+
+/**
+ * Mục nào trong `ops` đụng cùng thực thể với một đề xuất trong `others`. Khớp theo tên (việc hay chuỗi thêm mới, điều nhớ)
+ * chỉ tính khi `byName` (thẻ mới đến ngay lượt kế tiếp, tức là người dùng đang bổ sung hay sửa chính thẻ đó); lượt xa hơn
+ * thì chỉ khớp theo id, để thêm một việc cùng tên ở chuyện khác không khóa nhầm mục cũ.
+ */
+export function sharedEntity(ops: readonly AgentOp[], others: readonly AgentOp[], byName = true): string[] {
+  const keys = new Set(others.flatMap(entityKeys).filter((k) => byName || isIdKey(k)));
   return ops.filter((o) => entityKeys(o).some((k) => keys.has(k))).map((o) => o.id);
 }

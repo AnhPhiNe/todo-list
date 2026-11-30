@@ -135,10 +135,12 @@ export async function sendToAgent(raw: string): Promise<void> {
  */
 export function closeOlderProposals(newMsgId: number, newOps: readonly AgentOp[] | null, reason: string): void {
   const { msgs, patch } = useAssistant.getState();
+  const prev = previousAnswerId(msgs, newMsgId);
   for (const x of msgs) {
     const p = x.proposal;
     if (x.id >= newMsgId || !p || p.state !== 'pending') continue;
-    const ids = newOps ? sharedEntity(p.ops, newOps) : p.ops.map((o) => o.id);
+    // khớp theo tên chỉ với thẻ của lượt ngay trước; thẻ xa hơn chỉ khớp theo id việc, chuỗi, điều nhớ
+    const ids = newOps ? sharedEntity(p.ops, newOps, x.id === prev) : p.ops.map((o) => o.id);
     const fresh = ids.filter((opId) => !p.superseded?.[opId]);
     if (!fresh.length) continue;
     patch(x.id, (msg) => msg.proposal
@@ -149,12 +151,18 @@ export function closeOlderProposals(newMsgId: number, newOps: readonly AgentOp[]
 
 /** Mục của thẻ mới đụng cùng thực thể với đề xuất người dùng đã áp ở thẻ cũ TRONG LÚC Trợ lý đang trả lời câu này. */
 function appliedMeanwhile(ops: readonly AgentOp[], msgId: number, sentAt: number): string[] {
-  const applied = useAssistant.getState().msgs.flatMap((x) =>
+  const msgs = useAssistant.getState().msgs;
+  const prev = previousAnswerId(msgs, msgId);
+  return msgs.flatMap((x) =>
     x.id < msgId && x.proposal?.state === 'applied' && (x.proposal.decidedAt ?? 0) >= sentAt
-      ? (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op)
+      ? sharedEntity(ops, (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op), x.id === prev)
       : [],
   );
-  return applied.length ? sharedEntity(ops, applied) : [];
+}
+
+/** Câu trả lời của Trợ lý ngay trước câu trả lời `msgId` (lượt kế trước). */
+export function previousAnswerId(msgs: readonly Msg[], msgId: number): number | undefined {
+  return msgs.filter((x) => x.role === 'assistant' && x.id < msgId).at(-1)?.id;
 }
 
 /** Duyệt hoặc bỏ qua đề xuất của một câu trả lời. Một đề xuất chỉ áp một lần, cả lô trong một bước Hoàn tác. */

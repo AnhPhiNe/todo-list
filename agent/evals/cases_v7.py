@@ -267,6 +267,35 @@ CASES_V14: list[dict] = [
         "message": "2 tuần nữa vào thứ 3 xếp việc ôn chương 4 Giải tích giúp mình",
         "expect": {"ops_count": [1, 1], "ops": [{"type": "schedule", "task_id": "t4", "date": "2026-12-08"}]},
     },
+    # thêm sau lượt chạy thật thứ hai, TRƯỚC lượt kiểm sửa phạm vi đổi chuỗi; không dùng để chỉnh lời nhắc hay mã
+    {
+        "id": "HV5",
+        "group": "heldout",
+        "patch": AS_WED
+        | {
+            "taskSeries": [
+                {
+                    "id": "gt",
+                    "title": "Lớp guitar",
+                    "labelId": "canhan",
+                    "firstDate": "2026-11-03",
+                    "until": "2027-01-31",
+                    "cadence": "weekly",
+                    "weekdays": [1, 3],
+                    "start": 1140,
+                    "duration": 60,
+                    "skipped": [],
+                }
+            ]
+        },
+        "message": "Lớp guitar tối thứ 5 từ tuần sau lùi xuống 20h nhé",
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "move_series", "task_id": "gt:2026-12-03", "date": "2026-12-03", "start": [1200, 1200]}],
+            "forbid_types": ["reschedule_series"],
+        },
+        "note": "chuỗi thứ 3 + thứ 5: chỉ nhánh thứ 5 đổi giờ, từ thứ 5 tuần sau (3/12); thứ 3 giữ nguyên",
+    },
     {
         "id": "HV4",
         "group": "heldout",

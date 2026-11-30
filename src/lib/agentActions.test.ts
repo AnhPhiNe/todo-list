@@ -3,6 +3,7 @@ import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
 import { askAgent, closeOlderProposals, CONSENT_KEY, decideProposal, hasConsent, outcomeNote } from './agentActions';
 import { SUPERSEDED, WITHDRAWN } from './agentOps';
+import type { AgentOp } from './agentClient';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -149,6 +150,27 @@ describe('duyệt đề xuất', () => {
     const titles = useStore.getState().data.tasks.slice(0, useStore.getState().data.tasks.length - before).map((t) => t.title);
     expect(titles).toEqual(['Đi chợ']);
     expect(old().proposal?.state).toBe('applied');
+  });
+
+  it('khớp theo tên chỉ với thẻ của lượt ngay trước; thẻ xa hơn chỉ khớp theo id việc', () => {
+    const add = (id: string, title: string) => ({ id, type: 'add_task' as const, args: { title, duration: 15 }, preview: title, risk: 'low' as const });
+    const move = { id: 'mv', type: 'move' as const, args: { task_id: 't1', date: '2099-01-05', start: 540, duration: 60 }, preview: 'dời', risk: 'low' as const };
+    const push = (text: string, ops?: AgentOp[]) => {
+      useAssistant.getState().push({ role: 'user', text: 'hỏi', steps: [] });
+      return useAssistant.getState().push({
+        role: 'assistant', text, steps: [], ...(ops ? { proposal: { threadId: text, ops, version: 'v', state: 'pending' as const } } : {}),
+      });
+    };
+    const far = push('xa', [add('a', 'Gọi mẹ'), move]);
+    const near = push('gần', [add('b', 'Gọi mẹ')]);
+    const fresh: AgentOp[] = [add('n', 'gọi mẹ'), { ...move, id: 'n2' }];
+    const newId = push('mới', fresh);
+    closeOlderProposals(newId, fresh, SUPERSEDED);
+    const sup = (id: number) => useAssistant.getState().msgs.find((m) => m.id === id)!.proposal?.superseded;
+    // thẻ xa: chỉ mục cùng task_id bị thay, mục cùng tên vẫn duyệt được
+    expect(sup(far)).toEqual({ mv: SUPERSEDED });
+    // thẻ lượt ngay trước: cùng tên (bỏ dấu, hoa thường) là cùng việc
+    expect(sup(near)).toEqual({ b: SUPERSEDED });
   });
 
   it('Trợ lý rút lại: mọi mục còn chờ ở thẻ cũ đóng lại, lượt sau biết thẻ đã thay', () => {

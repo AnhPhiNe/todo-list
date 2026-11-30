@@ -216,6 +216,34 @@ def test_khong_de_xuat_them_moi_hai_lan_trong_mot_luot():
     assert run_tool(have, "propose_add_task", {"title": "Đi chợ", "date": WED})["ok"]  # việc đã xong không tính
 
 
+def test_doi_gio_chuoi_nhieu_thu_phai_noi_ro_pham_vi():
+    yoga = TaskSeries(id="y", title="Yoga", label_id="sk", duration=60, start=1080, cadence="weekly", weekdays=[0, 2], first_date=MON)
+    ctx = Ctx(snap(task_series=[yoga]))
+    # chỉ đổi giờ của chuỗi nhiều thứ mà chưa nói phạm vi: mã bắt mô hình chọn (mọi thứ hay một thứ), không đoán
+    err = run_tool(ctx, "propose_reschedule_series", {"series_id": "y", "start": "19:30"})["error"]
+    assert "all_weekdays=true" in err and "propose_move_series" in err and not ctx.ops
+    ok = run_tool(ctx, "propose_reschedule_series", {"series_id": "y", "start": "19:30", "all_weekdays": True})
+    assert ok["ok"] and ctx.ops[0].args["all_weekdays"] is True
+    assert guard_ops(ctx.snap, ctx.ops)[1] == []
+    # đổi tập thứ (hay chuỗi một thứ) là phạm vi rõ, không cần cờ
+    assert run_tool(Ctx(snap(task_series=[yoga])), "propose_reschedule_series", {"series_id": "y", "weekdays": [1, 3]})["ok"]
+    one = yoga.model_copy(update={"weekdays": [0]})
+    assert run_tool(Ctx(snap(task_series=[one])), "propose_reschedule_series", {"series_id": "y", "start": "19:30"})["ok"]
+    # chỉ nhánh thứ 4 từ 2/12: move_series
+    branch = run_tool(
+        Ctx(snap(task_series=[yoga])), "propose_move_series", {"task_id": "y:2026-12-02", "date": "2026-12-02", "start": "20:00"}
+    )
+    assert branch["ok"]
+
+
+def test_cham_buoi_dau_thuc_te_cua_chuoi():
+    from evals.harness import first_occurrence
+
+    assert first_occurrence({"first_date": SUN, "weekdays": [1, 3]}) == TUE
+    assert first_occurrence({"first_date": TUE, "weekdays": [1, 3], "skipped": [TUE]}) == "2026-11-26"
+    assert first_occurrence({"first_date": "x", "weekdays": [1]}) == ""
+
+
 def test_loi_nhac_ngay_nguoi_dung_chon_va_tuan_sau_vao_chu_nhat():
     assert "Ngày họ nói vẫn là lựa chọn của họ" in STATIC
     assert '"tuần sau", "tuần tới" nói chung' in STATIC and '"thứ X tuần sau" nói vào Chủ nhật' in STATIC

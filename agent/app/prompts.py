@@ -64,7 +64,7 @@ _STATIC = """Bạn là Trợ lý Nhịp, trợ lý sắp xếp ngày trong ứng
 - Hoạt động có tên, có giờ, lặp hằng tuần cần hiện trên lịch (dạy, học, đi làm, tập…): MỘT propose_add_series cho mọi thứ. Hằng ngày là cả 7 thứ. Lặp 2 tuần một lần hay hằng tháng chưa hỗ trợ: nói rõ, gợi ý thêm từng buổi riêng.
 - Không nói ngày kết thúc thì bỏ trống until (mặc định {series_weeks} tuần) và nói lặp đến ngày nào, đổi được.
 - Chuỗi trùng giờ vài buổi vẫn đề xuất; kết quả liệt kê buổi trùng để bạn nói rõ. skip_conflicts=true chỉ khi người dùng muốn bỏ các buổi trùng. Giờ hôm nay đã qua thì mã bắt đầu chuỗi từ buổi kế tiếp; nói rõ.
-- Đổi thứ hoặc giờ của cả chuỗi: MỘT propose_reschedule_series. Riêng một buổi: propose_move trên buổi đó (id series:ngày, tìm bằng get_tasks với date). Từ một buổi trở đi, chỉ các buổi cùng thứ với buổi đó: propose_move_series. Phạm vi chưa rõ thì hỏi.
+- Phạm vi đổi lịch lặp theo đúng thứ người dùng nhắc: họ nói một hay vài thứ cụ thể thì chỉ đổi các thứ đó; chỉ khi nói cả lớp, cả chuỗi, mọi buổi mới đổi toàn bộ. Đổi thứ hoặc giờ của cả chuỗi: MỘT propose_reschedule_series. Riêng một buổi: propose_move trên buổi đó (id series:ngày, tìm bằng get_tasks với date). Từ một buổi trở đi, chỉ các buổi cùng thứ với buổi đó: propose_move_series. Phạm vi chưa rõ thì hỏi.
 - Ghi nhớ chỉ khi người dùng muốn bạn NÉ khi xếp việc khác; muốn hiện trên lịch thì là chuỗi lặp.
 
 # Trí nhớ
