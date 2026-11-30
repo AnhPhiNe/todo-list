@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from app.graph import MAX_OPS, guard_ops
 from app.schemas import ChatRequest, FocusSession, Op, SnapshotSettings, Task
-from app.timeparse import resolve_when
+from app.timeparse import WhenError, resolve_day
 from app.tools import Ctx, run_tool
 
 T = "2026-11-22"  # CN, 14:30
@@ -82,7 +82,7 @@ def test_viec_dai_hon_ca_ngay(snap):
     # kết thúc sau nửa đêm: ngoài lưới Lịch 6:00–24:00 (khung 8:00–22:00 chỉ là mặc định khi Trợ lý tự tìm giờ)
     assert "24:00" in sched(c(snap), "long", "2026-11-23", 1020)["error"]
     assert sched(c(snap), "long", "2026-11-23", 900)["off_hours"] == "muộn"
-    assert "Tham số" in run_tool(c(snap), "find_free_slots", {"date": "2026-11-23", "duration": 900})["error"]
+    assert "Tham số" in run_tool(c(snap), "find_free_slots", {"date": "2026-11-23", "duration": 1100})["error"]
 
 
 # ---------------- nhiều ngày, nhiều tuần
@@ -122,9 +122,12 @@ def test_ngay_khong_co_that(snap):
 
 def test_tuan_sau_qua_nam():
     wed = date(2026, 12, 30)
-    assert resolve_when("thứ 2 tuần sau", wed).date == "2027-01-04"
-    assert resolve_when("ngày mai", date(2026, 12, 31)).date == "2027-01-01"
-    assert resolve_when("29/2", date(2027, 3, 1)).date is None  # 2027, 2028 không phải năm nhuận ngày 29/2/2027; báo không hợp lệ
+    assert resolve_day(wed, weekday=0, weeks_ahead=1).day == date(2027, 1, 4)
+    assert resolve_day(date(2026, 12, 31), days_ahead=1).day == date(2027, 1, 1)
+    # 29/2 nói vào 1/3/2027: 2027 không có, lần tới là năm nhuận 2028
+    assert resolve_day(date(2027, 3, 1), day_of_month=29, month=2).day == date(2028, 2, 29)
+    with pytest.raises(WhenError):
+        resolve_day(date(2026, 11, 22), day_of_month=31, month_offset=0)  # tháng 11 không có ngày 31
 
 
 # ---------------- guard với dữ liệu lạ
@@ -151,16 +154,6 @@ def test_viec_den_han_hom_nay_van_xep_duoc_toi_nay(snap):
 # ---------------- sửa sau code review
 
 
-def test_mot_khong_phai_mot():
-    sun = date(2026, 11, 22)
-    assert resolve_when("một giờ chiều mai", sun).date == "2026-11-23"
-    assert resolve_when("mốt", sun).date == "2026-11-24"
-    assert resolve_when("ngay mot", sun).date == "2026-11-24"  # gõ không dấu nhưng rõ nghĩa
-    assert resolve_when("mot", sun).date is None and resolve_when("mot", sun).rewrite == ["mot"]  # một/mốt: để Agent viết lại
-    assert resolve_when("thử 2 lần chiều nay", sun).date == "2026-11-22"  # "thử" không phải "thứ"
-    assert resolve_when("thu 6", sun).date == "2026-11-27"  # gõ không dấu
-
-
 def test_danh_dau_xong_van_giu_cho_tren_lich(snap):
     cx = c(snap)
     assert run_tool(cx, "propose_complete", {"task_id": "t21"})["ok"]  # 15:15–15:45
@@ -183,8 +176,8 @@ def test_khong_them_viec_vao_ngay_da_qua(snap):
 
 def test_khung_gio_duoc_ghi_va_tu_ap_dung(snap):
     cx = c(snap)
-    r = run_tool(cx, "resolve_when", {"text": "tối mai"})
-    assert r["window"] == [1080, 1320] and cx.windows == {"2026-11-23": [[1080, 1320]]}
+    r = run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi"})
+    assert r["window"] == ["18:00", "22:00"] and cx.windows == {"2026-11-23": [[1080, 1320]]}
     s = run_tool(cx, "find_free_slots", {"date": "2026-11-23", "duration": 60})
     assert s["suggested_starts_min"][0] == 1080  # tự tìm trong khung tối, không phải 8:00
     assert "Ngoài khung" in sched(cx, "t4", "2026-11-23", 480)["error"]
@@ -203,57 +196,11 @@ def test_guard_ep_khung_gio(snap):
 
 def test_hai_khung_cung_ngay(snap):
     cx = c(snap)
-    run_tool(cx, "resolve_when", {"text": "sáng mai"})
-    run_tool(cx, "resolve_when", {"text": "tối mai"})
+    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "sang"})
+    run_tool(cx, "find_free_slots", {"date": "2026-11-23", "duration": 30, "period": "toi"})
     assert sched(cx, "t1", "2026-11-23", 540)["ok"]
     assert sched(cx, "t4", "2026-11-23", 1140)["ok"]
     assert "Ngoài khung" in sched(cx, "t7", "2026-11-23", 840)["error"]  # 14:00 không thuộc sáng hay tối
-
-
-def test_toi_khong_phai_toi():
-    sun = date(2026, 11, 22)
-    # "tới" (kế tiếp) không được hiểu là "tối" (buổi tối) — lỗi bắt được khi thử thật
-    assert resolve_when("thứ 2 tuần tới", sun).window is None
-    assert resolve_when("chủ nhật tuần tới", sun).window is None
-    assert resolve_when("tối thứ 2 tuần tới", sun).window == (1080, 1320)
-    assert resolve_when("tuan toi", sun).window is None  # gõ không dấu
-    assert resolve_when("toi mai", sun).window == (1080, 1320)
-    assert resolve_when("sáng mai", sun).window == (480, 720)
-
-
-def test_buoi_tron_dau_va_khong_dau():
-    sun = date(2026, 11, 22)
-    # "toi" không dấu chưa rõ tối/tới: code không đoán, Agent viết lại cụm có dấu
-    assert resolve_when("toi thứ 2", sun).window is None and resolve_when("toi thứ 2", sun).rewrite == ["toi"]
-    assert resolve_when("tối thứ 2", sun).window == (1080, 1320)
-    assert resolve_when("thứ 2 tuần toi", sun).window is None
-
-
-def test_chu_khong_dau_nhieu_nghia_thi_de_agent_viet_lai():
-    sun, wed = date(2026, 11, 22), date(2026, 11, 25)
-    assert resolve_when("mot gio chieu", wed).rewrite == ["mot"]  # một giờ chiều hay mốt?
-    assert resolve_when("toi thu 2", wed).rewrite == ["toi"]  # tối thứ 2 hay tới thứ 2?
-    assert resolve_when("sang thu 3", wed).rewrite == ["sang"]  # sáng thứ 3 hay (dời) sang thứ 3?
-    assert resolve_when("doi sang chieu mai", wed).window == (780, 1080)  # "chiều" rõ, "sang" không bị đoán thành sáng
-    assert resolve_when("dem so trang toi nay", wed).window == (1080, 1320)  # "toi nay" rõ, "dem" (đếm) không thành đêm
-    note = resolve_when("toi thu 2", wed).as_dict()["note"]
-    assert "CÓ DẤU" in note
-    # Chủ nhật + "thứ 2 tuần sau": luật hỏi lại nằm ở lời nhắc, công cụ không gắn cờ
-    assert not resolve_when("thứ 2 tuần sau", sun).ambiguous
-    # có dấu hoặc không dấu nhưng rõ nghĩa thì không báo
-    for txt, d in [
-        ("tối mai", wed),
-        ("thứ 2 tuần sau", wed),
-        ("một giờ chiều mai", wed),
-        ("toi nay", wed),
-        ("tuan toi", wed),
-        ("sáng thứ 3", wed),
-        ("sang nay", wed),
-        ("dem nay", wed),
-        ("ngay mot", wed),
-    ]:
-        w = resolve_when(txt, d)
-        assert not w.ambiguous and not w.rewrite, txt
 
 
 # ---------------- gia cố schema và guard_ops

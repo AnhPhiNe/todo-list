@@ -9,8 +9,34 @@ import { friendlyError, isConnectionError, retryAgent } from './agentErrors';
 export const afterDue = (o: AgentOp): string => (typeof o.args.after_due === 'string' ? o.args.after_due : '');
 /** Điều đã nhớ mà đề xuất này trái (máy chủ gắn cờ breaks_rule khi người dùng chủ động chọn giờ đó). */
 export const breaksRule = (o: AgentOp): string => (typeof o.args.breaks_rule === 'string' ? o.args.breaks_rule : '');
-/** Đề xuất cần người dùng tự tích: sau hạn chót hoặc trái điều đã nhớ. */
-export const needsOptIn = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o));
+export interface Conflict {
+  date?: string;
+  title: string;
+  time?: string;
+}
+/** Chỗ trùng giờ máy chủ gắn khi người dùng chủ động chọn giờ đó (chuỗi lặp: có ngày của từng buổi). */
+export const conflictsOf = (o: AgentOp): Conflict[] =>
+  Array.isArray(o.args.conflicts)
+    ? o.args.conflicts.filter((c): c is Conflict => Boolean(c) && typeof c === 'object' && typeof (c as Conflict).title === 'string')
+    : [];
+/** Đề xuất cần người dùng tự tích: sau hạn chót, trái điều đã nhớ, hoặc trùng giờ việc khác. */
+export const needsOptIn = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o) || conflictsOf(o).length);
+/** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
+export const goneReason = (p: Proposal, o: AgentOp): string => p.superseded?.[o.id] ?? '';
+/** Các mục được tích sẵn khi thẻ hiện ra: không gồm mục cần tự tích hay đã bị thay. */
+export const initialChoice = (p: Proposal): Set<string> => new Set(p.ops.filter((o) => !needsOptIn(o) && !goneReason(p, o)).map((o) => o.id));
+
+/** Cảnh báo không cần bỏ tích: ngày quá tải, giờ ngoài khung thường, thời lượng dài. */
+function warnings(o: AgentOp): string[] {
+  const a = o.args;
+  const out: string[] = [];
+  if (Array.isArray(a.over_capacity) ? a.over_capacity.length : typeof a.over_capacity === 'number') out.push('ngày quá tải');
+  if (a.off_hours === 'muộn') out.push('khá muộn');
+  if (a.off_hours === 'sớm') out.push('khá sớm');
+  if (typeof a.long_duration === 'number') out.push(`dài ${hoursText(a.long_duration)}`);
+  return out;
+}
+const hoursText = (m: number) => `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ''}`;
 export const isMemoryOp = (o: AgentOp) => o.type === 'remember' || o.type === 'forget';
 /** Đề xuất về cả một chuỗi lặp: hiển thị bằng câu preview của máy chủ (thứ, giờ, các buổi đầu). */
 export const isSeriesOp = (o: AgentOp) => o.type === 'add_series' || o.type === 'move_series' || o.type === 'reschedule_series';
@@ -72,12 +98,16 @@ export function CompactLine({ o }: { o: AgentOp }) {
   );
 }
 
-/** Thẻ nhỏ cuối dòng: sau hạn, trái điều đã nhớ, hoặc loại thao tác. */
+/** Thẻ nhỏ cuối dòng: sau hạn, trái điều đã nhớ, trùng giờ (cần tự tích), cảnh báo, hoặc loại thao tác. */
 export function ProposalTags({ o }: { o: AgentOp }) {
   const due = afterDue(o);
   const broke = breaksRule(o);
+  const clash = conflictsOf(o);
+  const warn = warnings(o);
   const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'remember' ? 'ghi nhớ' : o.type === 'forget' ? 'quên' : '';
-  if (!due && !broke && !kindTag) return null;
+  const optIn = Boolean(due || broke || clash.length);
+  if (!optIn && !warn.length && !kindTag) return null;
+  const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;
   return (
     <span className="tags">
       {due && <em className="late">sau hạn {dayName(due)}</em>}
@@ -86,25 +116,54 @@ export function ProposalTags({ o }: { o: AgentOp }) {
           trái điều đã nhớ
         </em>
       )}
-      {!due && !broke && kindTag && <em>{kindTag}</em>}
+      {clash.length > 0 && <em className="late">{clashDays > 0 ? `trùng ${clashDays} buổi` : 'trùng giờ'}</em>}
+      {warn.map((w) => (
+        <em key={w}>{w}</em>
+      ))}
+      {!optIn && !warn.length && kindTag && <em>{kindTag}</em>}
     </span>
   );
 }
 
-/** Dòng giải thích vì sao đề xuất cần tự tích: sau hạn chót hoặc trái điều đã nhớ (cho bàn phím và cảm ứng, không chỉ tooltip). */
+/** Dòng giải thích dưới đề xuất (cho bàn phím và cảm ứng, không chỉ tooltip): vì sao cần tự tích, và cảnh báo nhẹ. */
 export function RuleNote({ o }: { o: AgentOp }) {
   const broke = breaksRule(o);
   const due = afterDue(o);
-  if (!broke && !due) return null;
+  const clash = conflictsOf(o);
+  const a = o.args;
+  const overDays = Array.isArray(a.over_capacity) ? a.over_capacity.length : 0;
+  const notes: string[] = [];
+  if (overDays) notes.push(`${overDays} ngày sẽ bận hơn 10 giờ.`);
+  else if (typeof a.over_capacity === 'number') notes.push(`Ngày này sẽ bận khoảng ${hoursText(a.over_capacity)}.`);
+  if (typeof a.long_duration === 'number') notes.push(`Mỗi lần dài ${hoursText(a.long_duration)}, kiểm lại nếu thấy lạ.`);
+  if (!broke && !due && !clash.length && !notes.length) return null;
   return (
     <>
       {due && <small className="rule-note">{AFTER_DUE_NOTE}</small>}
       {broke && <small className="rule-note">Trái điều đã nhớ: {broke}</small>}
+      {clash.length > 0 && <small className="rule-note">{conflictText(clash)}</small>}
+      {notes.length > 0 && <small className="warn-note">{notes.join(' ')}</small>}
     </>
   );
 }
 
 export const AFTER_DUE_NOTE = 'Giờ này nằm sau hạn chót, tích nếu bạn vẫn muốn xếp vào đây.';
+
+/** "Trùng giờ với Họp nhóm 10:00–11:00" hoặc, với chuỗi lặp, "Trùng 3 buổi: T2 30/11 Họp phụ huynh, …". */
+export function conflictText(clash: Conflict[]): string {
+  const dated = clash.filter((c) => c.date);
+  if (!dated.length) return `Trùng giờ với ${clash.map((c) => `${c.title}${c.time ? ` ${c.time}` : ''}`).join(', ')}. Tích nếu bạn vẫn muốn.`;
+  const days = [...new Set(dated.map((c) => c.date!))];
+  const shown = dated.slice(0, 3).map((c) => `${dayName(c.date!)} ${c.title}`);
+  const more = dated.length > 3 ? `, và ${dated.length - 3} chỗ khác` : '';
+  return `Trùng ${days.length} buổi: ${shown.join(', ')}${more}. Tích nếu bạn vẫn muốn tạo chuỗi.`;
+}
+
+/** Mục không còn duyệt được ở thẻ cũ. */
+export function GoneNote({ p, o }: { p: Proposal; o: AgentOp }) {
+  const why = goneReason(p, o);
+  return why && p.state === 'pending' ? <small className="gone-note">Không duyệt được: {why}.</small> : null;
+}
 
 /** "· 2,4 giây" hoặc rỗng khi dưới 1 giây (tránh hiện "0,0 giây"). */
 export function elapsedLabel(ms: number): string {
@@ -127,7 +186,9 @@ export function hasNewerProposal(msgs: readonly Msg[], m: Msg): boolean {
 
 /** Tiêu đề thẻ đề xuất theo trạng thái; sau khi áp báo đúng số đã áp. */
 export function proposalHeading(p: Proposal): string {
-  if (p.state === 'pending') return `${p.ops.length} đề xuất chờ bạn duyệt`;
+  const gone = p.ops.filter((o) => goneReason(p, o)).length;
+  if (p.state === 'pending' && gone === p.ops.length) return 'Không còn đề xuất chờ duyệt';
+  if (p.state === 'pending') return `${p.ops.length - gone} đề xuất chờ bạn duyệt`;
   if (p.state === 'dismissed') return 'Đã bỏ qua';
   const ok = p.results?.filter((r) => r.ok).length ?? 0;
   return `Đã áp ${ok}/${p.ops.length}`;

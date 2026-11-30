@@ -11,7 +11,7 @@ def create_args():
     return dict(title="Ôn TOEIC", first_date="2026-11-23", until="2026-12-31", weekdays=[1, 3], start=1140, duration=60)
 
 
-def test_agent_creates_one_reviewable_series_and_blocks_future_clashes():
+def test_agent_creates_one_reviewable_series_and_flags_future_clashes():
     ctx = Ctx(recurring_snapshot())
     result = run_tool(ctx, "propose_add_series", create_args())
     assert result["ok"]
@@ -25,7 +25,14 @@ def test_agent_creates_one_reviewable_series_and_blocks_future_clashes():
     )
     ctx.snap.task_series = [occupied]
     kept, notes = guard_ops(ctx.snap, ctx.ops)
-    assert not kept and any("Lớp học" in note for note in notes)
+    # trùng vài buổi không bác cả chuỗi: đề xuất liệt kê đúng các buổi trùng để giao diện bỏ tích sẵn
+    assert not notes and len(kept) == 1
+    clash = kept[0].args["conflicts"]
+    assert {c["date"] for c in clash} == {"2026-12-15", "2026-12-22", "2026-12-29"} and clash[0]["title"] == "Lớp học"
+    assert kept[0].risk == "medium" and "conflicts_all" not in kept[0].args
+    skip = Ctx(ctx.snap)
+    r = run_tool(skip, "propose_add_series", create_args() | {"skip_conflicts": True})
+    assert r["ok"] and r["skipped"] == ["2026-12-15", "2026-12-22", "2026-12-29"] and "conflicts" not in skip.ops[0].args
 
 
 def test_series_move_discovers_virtual_sessions_and_scopes_to_one_weekday():

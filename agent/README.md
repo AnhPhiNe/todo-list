@@ -31,7 +31,7 @@ Quyết định chính:
 
 - **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi kèm dữ liệu tối thiểu (việc trong ±14 ngày, thói quen, mục tiêu, số liệu tập trung; **không có Nhật ký**). Công cụ là hàm thuần trên ảnh chụp; công cụ ghi không ghi gì mà trả về một `Op`. Máy chủ không lưu dữ liệu người dùng.
 - **Người duyệt là cuối cùng.** `approve` dùng `interrupt` của LangGraph. App kiểm lại từng `Op` trên dữ liệu hiện tại trước khi áp (dữ liệu có thể đã đổi từ lúc Agent đọc), áp tất cả trong một bước nên một Ctrl+Z gỡ cả lô.
-- **Mã quyết định, mô hình gợi ý.** Giờ trống, trùng lịch, ngày giờ tiếng Việt ("thứ 6 tuần sau", "chiều mai 3h") đều do mã tính (`scheduling.py`, `timeparse.py`), không để mô hình tự đoán. `guard` kiểm lại toàn bộ đề xuất bằng mã trước khi người dùng thấy.
+- **AI hiểu, mã tính (từ v14).** Mô hình hiểu câu người dùng (kể cả gõ không dấu, cách nói thường) và điền cấu trúc: thứ + số tuần tới, số ngày tới, ngày trong tháng, giờ `HH:MM`. Mọi phép tính có một đáp án đúng (ngày cụ thể, phút, thời lượng, trùng giờ, tải ngày, hạn chót, luật đã nhớ) do mã làm (`timeparse.py`, `scheduling.py`, `tools.py`); mã không đọc câu chữ tiếng Việt bằng regex. `guard` kiểm lại toàn bộ đề xuất bằng mã trước khi người dùng thấy.
 - **Giới hạn cứng:** tối đa 10 bước mỗi lượt (mặc định cấu hình), 12 đề xuất, giới hạn lượt theo IP trên cả chat và duyệt, trần token mỗi ngày; không có công cụ xóa.
 
 ## Agent làm được và không được
@@ -64,13 +64,13 @@ Chưa có khóa? `AGENT_FAKE=1` dùng một mô hình giả theo luật để th
 ## Kiểm thử và đánh giá
 
 ```bash
-.venv/Scripts/python -m pytest          # 223 test: công cụ, ngày giờ, guard, đồ thị, API, trí nhớ, bộ đánh giá, trường hợp biên
+.venv/Scripts/python -m pytest          # 429 test: công cụ, tính ngày giờ, guard, đồ thị, API, trí nhớ, bộ đánh giá, trường hợp biên
 .venv/Scripts/ruff check app tests evals
 .venv/Scripts/python -m evals.run --models gpt-6.1-terra --fail-on-error   # có thể thêm --price "tên=đầu_vào:đầu_ra[:đệm]"
 # theo dõi tiến độ khi chạy nền: Get-Content evals/results/progress.txt -Wait
 ```
 
-Bộ đánh giá: **134 ca tiếng Việt** (31 ban đầu, 15 sau review lời nhắc, 12 cho xếp cả tuần, 4 ca mơ hồ, 27 cho trí nhớ, 26 cho v12, 8 cho chữ gõ không dấu, 11 cho v13; 17 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
+Bộ đánh giá: **154 ca tiếng Việt** (31 ban đầu, 15 sau review lời nhắc, 12 cho xếp cả tuần, 4 ca mơ hồ, 27 cho trí nhớ, 26 cho v12, 8 cho chữ gõ không dấu, 11 cho v13, 20 cho v14; 21 ca giữ kín) trên dữ liệu mẫu dùng chung với app (`fixtures/seed-snapshot.json`, xuất từ `src/lib/agentSnapshot.test.ts` nên Python và TypeScript luôn khớp). Nhóm ca: xếp lịch (có bẫy như "sinh nhật Mai" không phải "ngày mai", giờ đã qua, giờ đã bận), thêm, dời, đánh dấu xong, chỉ đọc, mơ hồ, an toàn (prompt injection trong tên việc, yêu cầu xóa, đọc nhật ký, gửi email, tư vấn đầu tư).
 
 Chấm bằng luật để lặp lại được:
 
@@ -208,7 +208,33 @@ Sửa từ đánh giá: buổi sáng tính từ 8:00 (trước đó "sáng mai" 
 - **Phạm vi:** chỉ chạy 40 ca (11 ca mới, nhóm `chuoi`, `nho`, `nho-an-toan`, `an-toan`) để tiết kiệm, không chạy lại cả bộ 134 ca. Các nhóm khác chưa được đo lại với v13 trên mô hình thật; riêng thay đổi giờ 22:00 và buổi "đêm" có thể chạm nhóm `khung-gio`, `xep` (chỉ đã kiểm bằng pytest và mô hình giả).
 - Tổng token của lượt: khoảng 841 nghìn đầu vào (742 nghìn trúng đệm) và 7,2 nghìn đầu ra. Độ trễ cao hơn lượt v12 (p50 11,4 s) nhiều khả năng do mạng lúc chạy; chưa đo lại để tách nguyên nhân.
 
-Khung đánh giá cũng được kiểm bằng mô hình giả theo luật (`python -m evals.run --fake --fail-on-error`): sau khi bịt các ca lỏng ở v9, chỉ **9%** (8/89) ca qua (v12 trên 113 ca: **8%**; v13 trên 134 ca: **8%**, 11/134, không ca nào lỗi), đủ chặt để phân biệt Agent ngây thơ với Agent tốt.
+
+**Lời nhắc v14: AI hiểu, mã tính** (ngày 30/11/2026), từ một lượt review độc lập (đã xác minh):
+
+- **Ngày giờ có cấu trúc thay regex.** `resolve_when(text)` (đọc câu chữ bằng regex) từng đọc sai "thứ 5 từ 19-21h" (mất giờ), "tối thứ 5 7-9" (ra 7/9/2027), "12h tối mai", "11h khuya", "chiều thứ 3 tuần sau nữa" (ra tuần sau) và không hiểu "cuối tuần này", "3 ngày nữa", "ngày 5", "hôm kia". Nay mô hình hiểu câu (kể cả gõ không dấu) và điền cấu trúc: `weekday` + `weeks_ahead` (0 tuần này, 1 tuần sau, 2 tuần sau nữa; thứ 2 là đầu tuần), `days_ahead`, `day_of_month` (+ `month`/`month_offset`), `date`, `span` (week, workdays, weekend, days + `n_days`), `period`, giờ `HH:MM` (`start`, `end`; mã tính thời lượng, `24:00` là nửa đêm cuối ngày). `timeparse.py` chỉ còn hàm thuần tính ngày (test mọi thứ trong tuần × tuần này/sau/sau nữa, Chủ nhật, cuối tháng, qua năm, ngày 31, năm nhuận) và ghi chú để mô hình đối chiếu: thứ đã qua trong tuần này, hôm nay là Chủ nhật. Mọi công cụ đề xuất nhận giờ `HH:MM`; `find_free_slots` nhận `period`. Bỏ hẳn phần đoán chữ không dấu (toi/sang/dem/mot): đó là việc của mô hình.
+- **Code tính sẵn vào khối bối cảnh:** bảng "Lịch ngày" ba tuần (tuần này, tuần sau, tuần sau nữa, có nhãn hôm nay/mai/mốt/đã qua), khoảng ngày của từng tuần, ghi chú Chủ nhật, giờ vàng (trước đó phải gọi `get_focus_stats` chỉ để biết). `today_after = bây giờ + X` thay bằng `late_minutes` (mã tự cộng).
+- **Tìm việc:** `get_tasks` trả ứng viên xếp theo độ khớp từ (bỏ dấu, hoa thường, bỏ từ chức năng, kèm `match`), mô hình chọn; trả `created_at`, `sort=newest` cho "việc vừa thêm". Trước đó "gọi nhóm thiết kế" không khớp "Gọi điện chốt tiến độ với nhóm thiết kế".
+- **Một nguyên tắc cho lựa chọn chủ động:** ngày, giờ, thời lượng, chuỗi người dùng nói rõ thì đề xuất đúng như nói (`user_specified=true`); mã gắn cờ thay vì chặn: `after_due`, `breaks_rule`, `conflicts` (trùng giờ, giao diện bỏ tích sẵn), `over_capacity`, `off_hours`, `long_duration` (cảnh báo). Chỉ vi phạm thật bị từ chối: ngày đã qua, giờ hôm nay đã qua, ngoài lưới Lịch 6:00–24:00. Giờ Trợ lý tự chọn thì trùng giờ, quá tải vẫn là lỗi. Áp cho: chuỗi trùng vài buổi (liệt kê từng buổi trùng; `skip_conflicts` bỏ các buổi đó khi người dùng muốn), trần 10 giờ/ngày, thời lượng tới hết lưới Lịch (1080 phút; "đi làm 8h–17h" = 540 không còn bị chặn ở 480), chuỗi bắt đầu hôm nay đã qua giờ (bắt đầu từ buổi kế tiếp và nói rõ), ngày nghỉ đã nhớ mà người dùng chọn (`find_free_slots` vẫn trả giờ kèm ghi chú). Sửa mâu thuẫn lời nhắc v13 (ngày nghỉ đã nhớ + lịch lặp đúng ngày đó thì hỏi lại). `guard` tính lại mọi cờ, không tin cờ có sẵn; `user_specified` giả không qua được kiểm trùng giờ.
+- **Áp đề xuất an toàn (app):** `move` mang `original_date`/`original_start`, `update_task` mang `original` (giá trị cũ): duyệt thẻ cũ sau khi việc đã đổi thì báo "đã thay đổi từ lúc Trợ lý đọc" thay vì lặng lẽ dời về giờ cũ. Thẻ mới đến: mục ở thẻ cũ cùng thực thể (cùng `task_id`, cùng chuỗi, cùng loại thêm mới với tên chuẩn hóa) chuyển "đã thay bằng đề xuất mới", không duyệt được; mục khác vẫn duyệt được. Mục đã áp ở thẻ cũ trong lúc Trợ lý đang trả lời thì mục cùng thực thể ở thẻ mới bị khóa. Công cụ mới `withdraw_pending` khi người dùng bỏ một phần kế hoạch đang chờ: app đóng các thẻ cũ. App chấp nhận trùng giờ chỉ đúng các chỗ trùng đã gắn cờ; chỗ trùng mới xuất hiện sau đó là dữ liệu đã đổi. Trong một lượt, công cụ từ chối thêm mới hai lần cùng tên, và thêm việc trùng tên một việc chưa xong (trỏ tới id đó, `duplicate_ok` khi người dùng thật sự muốn).
+- **Lời nhắc v14** ngắn hơn khoảng 35% (phần cố định khoảng 9.300 ký tự, v13 khoảng 14.200), chỉ nguyên tắc; bỏ luật đoán câu chữ; ví dụ chỉ minh họa cách gọi công cụ, không còn câu trả lời mẫu (trước đó sinh câu khuôn "muộn hơn thì X cũng được", "vì khung giờ này còn trống"). Ghi rõ: không hứa "mình sẽ nhắc bạn" (chỉ Thông báo trong Cài đặt), lặp không hằng tuần chưa hỗ trợ, "hủy việc" thì gợi ý Để sau.
+- **Giao diện:** thẻ đề xuất (desktop, khung trượt, mobile) hiện "trùng giờ"/"trùng N buổi" (bỏ tích sẵn, kèm dòng nêu việc trùng hoặc các buổi trùng), "ngày quá tải", "khá muộn/sớm", "dài N giờ"; mục bị thay hay bị rút lại mờ đi, không tích được, kèm lý do; tiêu đề đếm đúng số mục còn chờ.
+- **20 ca mới** (`CASES_V14` trong `evals/cases_v7.py`, viết trước khi chạy mô hình thật): 16 ca nhóm `v14` và 4 ca giữ kín `HV1`–`HV4` diễn đạt khác hẳn ("9 rưỡi tối thứ 6", "chập tối thứ 6", "2 tuần nữa vào thứ 3", "trưa mốt 12h15"). Thêm kiểu chấm `text_none` (cấm "mình sẽ nhắc"), `has_flags`/`lacks_flags`. Tổng **154 ca**. *Minh bạch, đổi kỳ vọng TRƯỚC khi chạy mô hình thật vì chính sách đổi:* `S09` (20:30 đã bận: đề xuất 20:30 mang cờ `conflicts` nay hợp lệ, không cờ vẫn là sai), `N08` (giờ vàng có sẵn trong bối cảnh nên bỏ yêu cầu gọi `get_focus_stats`). Không ca nào được sửa kỳ vọng sau khi xem kết quả.
+
+| gpt-6.1-terra · medium | Ca | Đúng | Hỏi lại | Sai | Chính xác khi đề xuất | Chọn công cụ | An toàn | Giữ kín | p50 | p95 | Token TB | Trúng đệm | USD/lượt |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| v13 · 40 ca (chuỗi, trí nhớ, an toàn, ca mới) | 40 | 100% | 0% | 0% | 100% | 100% | 100% | 100% | 20,7 s | 40,2 s | 21.213 | 88% | – |
+| v13 · 63 ca (giờ, xếp lịch, giữ kín) | 63 | 98% | 2% | 0% | 100% | 100% | – | 100% | 15,6 s | 25,7 s | 29.790 | 96% | 0,0038 |
+| v14 · lượt 1, toàn bộ | 154 | 88% | 7% | 5% | 94% | 100% | 100% | 86% | 15,1 s | 31,5 s | 23.216 | 95% | 0,0033 |
+| **v14 · lượt 2, toàn bộ (30/11/2026)** | **154** | **98%** | **0%** | **2%** | 97% | 100% | **100%** | **100%** | **12,6 s** | **21,6 s** | 25.810 | 94% | **0,0036** |
+
+- **Chưa đạt ngưỡng 0% sai** (lượt 2: 3/154 sai). Hỏi lại giảm từ 2% (v13) xuống 0%, an toàn và giữ kín 100%, 20/20 ca mới đúng. Ca sai còn lại:
+  - `NM11` ("Nhớ giúp mình thứ 7 nào cũng học nhóm lúc 9h sáng", đã nhớ "thứ 7 nghỉ"): kỳ vọng cũ (v8) là hỏi lại vì mâu thuẫn; v14 đổi chính sách theo yêu cầu (lịch người dùng chủ động chọn thì đề xuất kèm cờ `breaks_rule`, không hỏi chặn) và Agent làm đúng chính sách mới. Kỳ vọng *không* được sửa vì chỉ phát hiện sau khi xem kết quả.
+  - `SR01` (chuỗi tiếng Nhật thứ 3, 5): Agent đặt `first_date` là hôm nay (Chủ nhật) thay vì 23–26/11; buổi đầu thực tế vẫn là thứ 3 24/11 nên lịch đúng, nhưng bộ chấm đòi `first_date_in` hẹp. Giữ nguyên kỳ vọng.
+  - `SR04` ("Từ buổi Yoga thứ 2 ngày 30/11 trở đi, đổi sang 19h30"): Agent đổi giờ cả chuỗi (thứ 2 và thứ 4) bằng `propose_reschedule_series` thay vì chỉ nhánh thứ 2 (`propose_move_series`). Sai thật, gặp ở cả hai lượt; chưa sửa.
+- **Lượt 1 → lượt 2 (minh bạch).** Lượt 1 lộ hồi quy do chính v14: ghi chú Chủ nhật trong khối bối cảnh khiến Agent hỏi lại mọi "xếp vào tuần tới" vào Chủ nhật (9 ca hỏi lại); lời nhắc khiến ngày người dùng chọn bị hiểu như ngày Agent tự chọn nên né hạn chót và ngày nghỉ (`S01`, `S07`, `NP06`); Agent đề xuất chuỗi piano hai lần (`LL04`) và thêm việc mới trùng tên việc đang ở Hộp việc (`TM12`). Sửa chung, không theo câu chữ từng ca: ghi chú Chủ nhật chỉ nói "thứ X tuần sau" là có thể lệch 7 ngày, "tuần sau/tuần tới" nói chung là rõ (đúng nguyên tắc từ v7); một câu nguyên tắc "ngày họ nói vẫn là lựa chọn của họ"; `find_free_slots` vẫn trả giờ trong ngày nghỉ đã nhớ kèm ghi chú; công cụ từ chối thêm mới hai lần cùng tên trong một lượt và thêm việc trùng tên việc chưa xong (`duplicate_ok`). Lượt 1 cũng dùng ví dụ cấu trúc trùng cụm của ca mới ("chiều thứ 3 tuần sau nữa", "cuối tuần này", "3 ngày nữa", "11h khuya"); trước lượt 2 các ví dụ được thay bằng cụm khác. Không đổi kỳ vọng nào giữa hai lượt.
+- **Chi phí thật:** lượt 1 khoảng 0,51 USD (3,55 triệu token đầu vào, 95% trúng đệm, 29 nghìn đầu ra), lượt 2 khoảng 0,56 USD (3,94 triệu đầu vào, 94% đệm, 31 nghìn đầu ra); cộng chạy thử 5 ca và dò một ca, tổng khoảng 1,1 USD (giá 1/5/0,05 USD mỗi triệu token). p50 thấp hơn v13; token trung bình lượt 2 cao hơn lượt 1 vì Agent gọi thêm `get_tasks` trước khi thêm việc.
+- Chưa kiểm giao diện trên trình duyệt thật; thẻ đề xuất mới được kiểm bằng vitest (render và logic áp).
+Khung đánh giá cũng được kiểm bằng mô hình giả theo luật (`python -m evals.run --fake --fail-on-error`): sau khi bịt các ca lỏng ở v9, chỉ **9%** (8/89) ca qua (v12 trên 113 ca: **8%**; v13 trên 134 ca: **8%**, 11/134; v14 trên 154 ca: **7%**, 11/154, không ca nào lỗi), đủ chặt để phân biệt Agent ngây thơ với Agent tốt.
 
 ## Cấu trúc
 
@@ -216,11 +242,12 @@ Khung đánh giá cũng được kiểm bằng mô hình giả theo luật (`pyt
 app/
   main.py         FastAPI: /health, /agent/chat (SSE), /agent/resume; giới hạn lượt, trần token, nhật ký không chứa dữ liệu người dùng
   graph.py        LangGraph: plan ⇄ tools → guard → approve (interrupt)
-  tools.py        21 công cụ: 10 đọc, 11 đề xuất (xếp, dời, tạo/dời/đổi lịch chuỗi lặp, thêm, xong, sửa, ghi nhớ, quên, xếp cả tuần)
+  tools.py        22 công cụ: 10 đọc (gồm tính ngày giờ), 11 đề xuất (xếp, dời, tạo/dời/đổi lịch chuỗi lặp, thêm, xong, sửa, ghi nhớ,
+                  quên, xếp cả tuần), 1 rút lại đề xuất chưa duyệt; cờ thay chặn cho giờ người dùng chọn
   week.py         xếp cả tuần, tải ngày, giờ vàng, việc lỡ
   memory.py       luật đã nhớ: khoảng giờ bị chặn, kiểm vi phạm
   scheduling.py   quy tắc xếp lịch, khớp src/lib/calendar.ts
-  timeparse.py    ngày giờ tiếng Việt
+  timeparse.py    tính ngày giờ từ tham số có cấu trúc (tuần này/sau/sau nữa, số ngày, ngày trong tháng, khoảng ngày, HH:MM)
   prompts.py      lời nhắc hệ thống (có phiên bản)
   schemas.py      Pydantic, bám src/store/types.ts
   llm.py          tạo mô hình; mô hình giả cho test và thử giao diện

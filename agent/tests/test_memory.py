@@ -54,9 +54,13 @@ def test_tim_gio_trong_ne_luat(snap):
     assert r["memory_rules_applied"]
 
 
-def test_ngay_nghi_khong_goi_y_gio(snap):
+def test_ngay_nghi_van_tra_gio_kem_ghi_chu(snap):
+    # v14: người dùng chủ động chọn ngày nghỉ thì vẫn đề xuất được (cờ breaks_rule), nên công cụ vẫn trả giờ trống kèm ghi chú
     r = run_tool(ctx(snap, SAT_OFF), "find_free_slots", {"date": SAT, "duration": 30})
-    assert r["suggested_starts_min"] == [] and "nghỉ" in r["note"]
+    assert r["suggested_starts"][0] == "08:00" and r["day_off"] == SAT_OFF.text and "CHÍNH người dùng" in r["note"]
+    # Trợ lý tự lập kế hoạch thì vẫn né ngày nghỉ
+    plan = run_tool(ctx(snap, SAT_OFF), "propose_week_plan", {"date_from": SAT, "date_to": SAT, "task_ids": ["t8"]})
+    assert not plan["placed"] and "ngày nghỉ" in plan["unplaced"][0]["reason"]
 
 
 def test_nguoi_dung_chon_gio_trai_luat_thi_co_co(snap):

@@ -64,7 +64,7 @@ export const STEP_LABEL: Record<string, string> = {
   get_focus_stats: 'Xem số liệu tập trung',
   get_habits: 'Xem thói quen',
   get_goals: 'Xem mục tiêu',
-  resolve_when: 'Hiểu ngày giờ',
+  resolve_when: 'Tính ngày giờ',
   propose_schedule: 'Soạn đề xuất xếp lịch',
   propose_move: 'Soạn đề xuất dời việc',
   propose_add_task: 'Soạn đề xuất thêm việc',
@@ -75,6 +75,10 @@ export const STEP_LABEL: Record<string, string> = {
   propose_week_plan: 'Lập kế hoạch nhiều ngày',
   propose_remember: 'Soạn đề xuất ghi nhớ',
   propose_forget: 'Soạn đề xuất quên điều đã nhớ',
+  propose_add_series: 'Soạn đề xuất lịch lặp',
+  propose_move_series: 'Soạn đề xuất dời lịch lặp',
+  propose_reschedule_series: 'Soạn đề xuất đổi lịch lặp',
+  withdraw_pending: 'Rút lại đề xuất chưa duyệt',
   guard: 'Kiểm tra đề xuất',
 };
 

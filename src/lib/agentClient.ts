@@ -79,7 +79,7 @@ export type AgentEvent =
   | { type: 'token'; text: string }
   | { type: 'step'; tool: string; phase: 'start' | 'end'; ok?: boolean; error?: string | null; notes?: string[]; args?: Record<string, unknown> }
   | { type: 'proposal'; thread_id: string; ops: AgentOp[] }
-  | { type: 'final'; text: string; thread_id: string; tokens: number; ms: number; pending: boolean }
+  | { type: 'final'; text: string; thread_id: string; tokens: number; ms: number; pending: boolean; withdraw_pending?: boolean }
   | { type: 'error'; message: string; code?: string; quota?: AgentQuota };
 
 export interface ChatTurn {

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { RuleNote, ProposalTags, elapsedLabel, AFTER_DUE_NOTE, hasNewerProposal } from './proposalParts';
+import { RuleNote, ProposalTags, elapsedLabel, AFTER_DUE_NOTE, hasNewerProposal, initialChoice, needsOptIn, proposalHeading } from './proposalParts';
 import type { AgentOp } from '../../lib/agentClient';
 
 const op = (args: Record<string, unknown>): AgentOp => ({ id: 'a', type: 'schedule', preview: 'x', args }) as AgentOp;
@@ -32,5 +32,33 @@ describe('proposalParts', () => {
   it('đề xuất thường không có câu giải thích', () => {
     const { container } = render(<RuleNote o={op({})} />);
     expect(container.textContent).toBe('');
+  });
+  it('trùng giờ cần tự tích và nêu việc trùng; quá tải, dài, muộn chỉ cảnh báo', () => {
+    const clash = op({ conflicts: [{ title: 'Họp nhóm', time: '10:00–11:00' }], user_specified: true });
+    expect(needsOptIn(clash)).toBe(true);
+    const { container } = render(
+      <>
+        <ProposalTags o={clash} />
+        <RuleNote o={clash} />
+      </>,
+    );
+    expect(container.querySelector('em.late')?.textContent).toBe('trùng giờ');
+    expect(screen.getByText(/Trùng giờ với Họp nhóm 10:00–11:00/)).toBeInTheDocument();
+    const warn = op({ over_capacity: 660, long_duration: 540, off_hours: 'muộn' });
+    expect(needsOptIn(warn)).toBe(false);
+    render(<ProposalTags o={warn} />);
+    expect(screen.getByText('dài 9 giờ')).toBeInTheDocument();
+    expect(screen.getByText('khá muộn')).toBeInTheDocument();
+    expect(screen.getByText('ngày quá tải')).toBeInTheDocument();
+  });
+  it('chuỗi trùng vài buổi liệt kê ngày; mục bị thay không tích sẵn và không tính là chờ duyệt', () => {
+    const series = { id: 's', type: 'add_series', preview: 'x', risk: 'low', args: { conflicts: [{ date: '2026-11-26', title: 'Marketing', time: '14:00–15:30' }] } } as AgentOp;
+    render(<RuleNote o={series} />);
+    expect(screen.getByText(/Trùng 1 buổi: T5 26\/11 Marketing/)).toBeInTheDocument();
+    const plain = op({});
+    const p = { threadId: 't', ops: [plain, { ...plain, id: 'b' }], version: 'v', state: 'pending' as const, superseded: { a: 'đã thay' } };
+    expect([...initialChoice(p)]).toEqual(['b']);
+    expect(proposalHeading(p)).toBe('1 đề xuất chờ bạn duyệt');
+    expect(proposalHeading({ ...p, superseded: { a: 'x', b: 'y' } })).toBe('Không còn đề xuất chờ duyệt');
   });
 });

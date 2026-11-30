@@ -78,7 +78,9 @@ class WeekPlanArgs(BaseModel):
     )
     avoid_dates: list[str] = Field(default_factory=list, description="ngày không xếp gì, YYYY-MM-DD")
     period: Literal["sang", "trua", "chieu", "toi", "dem"] | None = Field(None, description=PERIOD_DESC)
-    today_after: int | None = Field(None, description="hôm nay chỉ xếp sau mốc này (phút từ 0h), ví dụ bây giờ + 60 khi trễ 1 tiếng")
+    late_minutes: int | None = Field(
+        None, ge=0, le=720, description="người dùng đang trễ bao nhiêu phút: hôm nay chỉ xếp từ bây giờ + số phút này (mã tự cộng)"
+    )
     max_minutes_per_day: int = Field(
         SOFT_DAY_CAP,
         ge=60,
@@ -203,8 +205,8 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 windows = ([gw] if gw and needs_focus(t) else []) + [(DEFAULT_EARLIEST, DAY_END)]
             for w0, w1 in windows:
                 frm = max(w0, _earliest_today(ctx, day))
-                if day == ctx.snap.today and a.today_after is not None:
-                    frm = max(frm, a.today_after)
+                if day == ctx.snap.today and a.late_minutes:
+                    frm = max(frm, ctx.snap.now_minutes + a.late_minutes)
                 s = next_free_start(_search_busy(ctx, day, ignore_id=t.id), frm, t.duration, to=w1)
                 if (
                     s is not None
@@ -229,6 +231,8 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         moving = t.status == "scheduled" and t.start is not None
         old = f" (đang ở {_day_label(t.date, ctx.today)} {fmt_clock(t.start)})" if moving and t.date and t.start is not None else ""
         args = {"task_id": t.id, "title": t.title, "date": day, "start": s, "duration": t.duration}
+        if moving:
+            args |= {"original_date": t.date, "original_start": t.start}  # điều kiện tiên quyết như propose_move
         if t.repeat_series_id and t.repeat_on:
             # như propose_move: app cần hai trường này để tạo bản ghi riêng cho buổi lặp trước khi dời
             args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}

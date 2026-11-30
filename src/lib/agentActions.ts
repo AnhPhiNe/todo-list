@@ -1,6 +1,6 @@
 import { CONSENT_KEY, hasConsent } from './agentConsent';
-import { chat, resume, warmAgent, type ChatTurn } from './agentClient';
-import { applyOps, splitAlreadyApplied } from './agentOps';
+import { chat, resume, warmAgent, type AgentOp, type ChatTurn } from './agentClient';
+import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, sharedEntity, splitAlreadyApplied } from './agentOps';
 import { buildSnapshot } from './agentSnapshot';
 import { nowMinutes, today } from './time';
 import { useAssistant, type Fallback, type Msg, type Proposal } from '../store/assistant';
@@ -28,6 +28,9 @@ export function giveConsent(): void {
 export function outcomeNote(m: Msg): string {
   const p = m.proposal;
   if (!p) return '';
+  if (p.state === 'pending' && p.ops.every((o) => p.superseded?.[o.id])) {
+    return '\n\n[Kết quả: các đề xuất của lượt này đã được thay bằng đề xuất sau hoặc rút lại]';
+  }
   if (p.state === 'pending') return '\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này]';
   if (p.state === 'dismissed') return '\n\n[Kết quả: người dùng đã bỏ qua các đề xuất của lượt này]';
   const ok = p.results?.filter((r) => r.ok).length ?? 0;
@@ -67,6 +70,7 @@ export async function sendToAgent(raw: string): Promise<void> {
   setFallback(nextFallback ? { ...nextFallback, msgId: id } : null);
   nextFallback = null;
   const snapshot = buildSnapshot(useStore.getState().data, today(), nowMinutes(), currentGoogleBusy());
+  const sentAt = Date.now();
   setBusy(true);
   const controller = new AbortController();
   abort = controller;
@@ -91,9 +95,18 @@ export async function sendToAgent(raw: string): Promise<void> {
           return { ...m, steps };
         });
       } else if (ev.type === 'proposal') {
-        patch(id, (m) => ({ ...m, proposal: { threadId: ev.thread_id, ops: ev.ops, version: snapshot.version, state: 'pending' } }));
+        const meanwhile = appliedMeanwhile(ev.ops, id, sentAt);
+        patch(id, (m) => ({
+          ...m,
+          proposal: {
+            threadId: ev.thread_id, ops: ev.ops, version: snapshot.version, state: 'pending',
+            ...(meanwhile.length ? { superseded: Object.fromEntries(meanwhile.map((x) => [x, APPLIED_MEANWHILE])) } : {}),
+          },
+        }));
+        closeOlderProposals(id, ev.ops, SUPERSEDED);
       } else if (ev.type === 'final') {
         request.finish();
+        if (ev.withdraw_pending) closeOlderProposals(id, null, WITHDRAWN);
         patch(id, (m) => ({ ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms } }));
       } else if (ev.type === 'error') {
         if (!shouldKeepAgentRequest(ev.code)) request.finish();
@@ -116,11 +129,41 @@ export async function sendToAgent(raw: string): Promise<void> {
   }
 }
 
+/**
+ * Thẻ mới đến: các mục còn chờ ở thẻ cũ đụng cùng thực thể (cùng việc, cùng chuỗi, cùng tên việc mới) không duyệt được nữa,
+ * để duyệt thẻ cũ sau đó không tạo việc thứ hai hay dời về giờ cũ. `newOps` null: Trợ lý rút lại mọi mục còn chờ ở thẻ cũ.
+ */
+export function closeOlderProposals(newMsgId: number, newOps: readonly AgentOp[] | null, reason: string): void {
+  const { msgs, patch } = useAssistant.getState();
+  for (const x of msgs) {
+    const p = x.proposal;
+    if (x.id >= newMsgId || !p || p.state !== 'pending') continue;
+    const ids = newOps ? sharedEntity(p.ops, newOps) : p.ops.map((o) => o.id);
+    const fresh = ids.filter((opId) => !p.superseded?.[opId]);
+    if (!fresh.length) continue;
+    patch(x.id, (msg) => msg.proposal
+      ? { ...msg, proposal: { ...msg.proposal, superseded: { ...msg.proposal.superseded, ...Object.fromEntries(fresh.map((opId) => [opId, reason])) } } }
+      : msg);
+  }
+}
+
+/** Mục của thẻ mới đụng cùng thực thể với đề xuất người dùng đã áp ở thẻ cũ TRONG LÚC Trợ lý đang trả lời câu này. */
+function appliedMeanwhile(ops: readonly AgentOp[], msgId: number, sentAt: number): string[] {
+  const applied = useAssistant.getState().msgs.flatMap((x) =>
+    x.id < msgId && x.proposal?.state === 'applied' && (x.proposal.decidedAt ?? 0) >= sentAt
+      ? (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op)
+      : [],
+  );
+  return applied.length ? sharedEntity(ops, applied) : [];
+}
+
 /** Duyệt hoặc bỏ qua đề xuất của một câu trả lời. Một đề xuất chỉ áp một lần, cả lô trong một bước Hoàn tác. */
 export function decideProposal(m: Msg, chosen: Set<string>): void {
-  const p = m.proposal;
+  // đọc lại thẻ trong kho: thẻ mới có thể vừa thay vài mục sau lần vẽ cuối
+  const p = useAssistant.getState().msgs.find((x) => x.id === m.id)?.proposal ?? m.proposal;
   if (!p || p.state !== 'pending') return;
-  const accepted = p.ops.filter((o) => chosen.has(o.id));
+  // mục đã bị thay hoặc rút lại không áp, kể cả khi giao diện cũ còn tích
+  const accepted = p.ops.filter((o) => chosen.has(o.id) && !p.superseded?.[o.id]);
   let results: Proposal['results'] = [];
   if (accepted.length) {
     const st = useStore.getState();
@@ -138,8 +181,12 @@ export function decideProposal(m: Msg, chosen: Set<string>): void {
     const userId = useAuth.getState().user?.id;
     if (userId && results.some((r) => r.ok && r.op.type === 'move')) recordAppliedReplan(userId, p.threadId);
   }
-  useAssistant.getState().patch(m.id, (x) => ({ ...x, proposal: { ...p, state: accepted.length ? 'applied' : 'dismissed', results } }));
-  void resume(p.threadId, p.ops.map((o) => ({ op_id: o.id, accept: chosen.has(o.id) })));
+  useAssistant.getState().patch(m.id, (x) => ({
+    ...x,
+    proposal: { ...p, superseded: x.proposal?.superseded ?? p.superseded, state: accepted.length ? 'applied' : 'dismissed', results, decidedAt: Date.now() },
+  }));
+  const acceptedIds = new Set(accepted.map((o) => o.id));
+  void resume(p.threadId, p.ops.map((o) => ({ op_id: o.id, accept: acceptedIds.has(o.id) })));
 }
 
 /**

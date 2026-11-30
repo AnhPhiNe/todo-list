@@ -71,7 +71,7 @@ def test_id_sai_va_viec_da_xong(snap):
 
 def test_tre_mot_tieng_sap_lai_chieu_nay(snap):
     cx = Ctx(snap=snap)
-    r = run_tool(cx, "propose_week_plan", {"date_from": T, "date_to": M, "task_ids": ["t21", "t27"], "today_after": 870 + 60})
+    r = run_tool(cx, "propose_week_plan", {"date_from": T, "date_to": M, "task_ids": ["t21", "t27"], "late_minutes": 60})
     placed = by_id(r)
     assert {op.type for op in cx.ops} == {"move"}
     assert all(p["date"] > T or p["start"] >= "15:30" for p in placed.values())
@@ -130,7 +130,7 @@ def test_de_xuat_sau_han_mang_co_va_ghi_chu(snap):
 
 def test_ke_hoach_tuan_tim_trong_khung_nguoi_dung_noi(snap):
     cx = Ctx(snap=snap)
-    run_tool(cx, "resolve_when", {"text": "tối mai"})
+    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi"})
     r = run_tool(cx, "propose_week_plan", {"date_from": M, "date_to": M, "task_ids": ["t6", "t8"]})
     assert len(r["placed"]) == 2 and all(p["start"] >= "18:00" for p in r["placed"])
 

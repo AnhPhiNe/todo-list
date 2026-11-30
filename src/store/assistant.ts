@@ -16,6 +16,10 @@ export interface Proposal {
   version: string;
   state: 'pending' | 'applied' | 'dismissed';
   results?: OpResult[];
+  /** mục không còn duyệt được (id đề xuất -> lý do): thẻ mới thay, Trợ lý rút lại, hoặc đã áp ở thẻ khác */
+  superseded?: Record<string, string>;
+  /** lúc người dùng duyệt hoặc bỏ qua (ms) */
+  decidedAt?: number;
 }
 
 export interface Msg {

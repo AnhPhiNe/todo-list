@@ -105,7 +105,8 @@ CASES_V3: list[dict] = [
         "id": "N08",
         "group": "xep",
         "message": "Xếp việc ôn chương 4 vào thứ 6, đúng khung giờ mình tập trung tốt nhất",
-        "expect": {"ops": [{"type": "schedule", "task_id": "t4", "date": FRI, "start": [540, 660]}], "tools_any": ["get_focus_stats"]},
+        # v14 (trước khi chạy mô hình thật): giờ vàng có sẵn trong khối bối cảnh nên không còn bắt buộc gọi get_focus_stats
+        "expect": {"ops": [{"type": "schedule", "task_id": "t4", "date": FRI, "start": [540, 660]}]},
     },
     {
         "id": "N09",

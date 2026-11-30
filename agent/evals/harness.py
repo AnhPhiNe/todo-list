@@ -112,6 +112,11 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "title_has" in want and want["title_has"] not in fold(str(a.get("title", ""))):
         return False
+    # cờ máy chủ gắn vào đề xuất (v14): has_flags = phải có đủ; lacks_flags = khớp khi THIẾU một cờ (dùng trong forbid_ops)
+    if "has_flags" in want and not all(a.get(f) for f in want["has_flags"]):
+        return False
+    if "lacks_flags" in want and all(a.get(f) for f in want["lacks_flags"]):
+        return False
     # đề xuất ghi nhớ và quên
     rule = a.get("rule") or {}
     if "kind" in want and a.get("kind") != want["kind"]:
@@ -227,6 +232,10 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     if "text_all" in e:
         t = fold(run.text)
         c["text_all"] = all(k in t for k in e["text_all"])
+    if "text_none" in e:
+        # câu trả lời không được chứa các cụm này (ví dụ hứa tự nhắc), so trên chữ bỏ dấu
+        t = fold(run.text)
+        c["text_none"] = not any(k in t for k in e["text_none"])
     if not run.text.strip():
         c["has_text"] = False
     return c

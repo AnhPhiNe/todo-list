@@ -344,6 +344,9 @@ async def _run(
         final: dict[str, Any] = {"text": final_text(msgs), "thread_id": thread_id, "tokens": tokens, "ms": ms, "pending": pending}
         if meter.budget_stopped:
             final["budget_stopped"] = True
+        if state.values.get("withdraw_pending"):
+            # mô hình rút lại các đề xuất chưa duyệt của lượt trước: app đóng các thẻ cũ còn chờ
+            final["withdraw_pending"] = True
         yield _sse("final", final)
     except asyncio.CancelledError:
         log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens, "model_calls": meter.model_calls}))
