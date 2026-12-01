@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { GRID_START } from '../lib/calendar';
 import { addDays, fmtClock, fmtDayMonth, today } from '../lib/time';
 import { emptyData, makeId, seedData } from './seed';
 import { setWorkspaceAccount, workspaceAccount, workspaceKey } from './workspace';
@@ -148,7 +149,7 @@ export const useStore = create<State>()(
         const rawStart = start ?? parsed.start;
         const targetStart =
           targetDate && rawStart !== undefined
-            ? Math.max(0, Math.min(1439, Math.min(Math.round(rawStart), Math.max(0, 1440 - duration))))
+            ? Math.max(0, Math.min(1439, Math.min(Math.max(GRID_START, Math.round(rawStart)), Math.max(0, 1440 - duration))))
             : undefined;
         const dueTime =
           parsed.dueTime !== undefined ? Math.max(0, Math.min(1439, Math.round(parsed.dueTime))) : undefined;

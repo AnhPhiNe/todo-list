@@ -190,7 +190,10 @@ declare
   v_spend record;
   exempt uuid := '40000000-0000-0000-0000-0000000000ee';
 begin
-  select count(*) into v_already from public.profiles where trial_claimed_on = v_day;
+  select greatest(
+    (select count(*)::integer from public.profiles where trial_claimed_on = v_day),
+    coalesce((select claimed from public.beta_ai_trial_slots_daily where day = v_day), 0)
+  ) into v_already;
   select * into v_spend from public.beta_ai_spend(v_day);
   update public.beta_ai_switch
   set new_trial_accounts_per_day = v_already + 30,

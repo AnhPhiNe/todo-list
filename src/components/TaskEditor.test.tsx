@@ -344,6 +344,24 @@ describe('TaskEditor: buổi của việc lặp', () => {
     expect(r.errors.date).toMatch(/Buổi lặp/);
   });
 
+  it('cho phép Dừng lặp ngay trong trình sửa việc (kể cả việc lặp chưa gán giờ) và hoàn tác được', async () => {
+    const untimedSeries: TaskSeries = { ...series, id: 'rp-untimed', start: undefined };
+    const occ = occurrence(untimedSeries, '2026-12-02');
+    load([occ], { taskSeries: [untimedSeries] });
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(<TaskEditor taskId={occ.id} variant="dialog" onClose={onClose} />);
+
+    await user.click(screen.getByRole('button', { name: 'Dừng lặp' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(useStore.getState().data.taskSeries).toEqual([]);
+
+    act(() => {
+      useStore.getState().undo();
+    });
+    expect(useStore.getState().data.taskSeries).toEqual([untimedSeries]);
+  });
+
   it('buổi của chuỗi lặp đã Dừng lặp được sửa và bỏ ngày bình thường', async () => {
     const stopped = occurrence(series, '2026-12-02');
     load([stopped], { taskSeries: [] });

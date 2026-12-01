@@ -145,7 +145,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
 
       {inActiveSeries && (
         <p className="te-hint" role="note">
-          Đây là một buổi của việc lặp. Tên, nhãn, ngày và giờ bạn sửa chỉ áp dụng cho buổi này. Muốn dời cả chuỗi hoặc dừng lặp, mở việc này trong Lịch.
+          Đây là một buổi của việc lặp. Tên, nhãn, ngày và giờ bạn sửa chỉ áp dụng cho buổi này. Muốn dời cả chuỗi, mở việc này trong Lịch; hoặc bấm Dừng lặp bên dưới.
         </p>
       )}
 
@@ -189,6 +189,18 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
         {draft.time && (
           <button type="button" className="te-link" onClick={() => set('time', '')}>
             Bỏ giờ
+          </button>
+        )}
+        {inActiveSeries && task.repeatSeriesId && (
+          <button
+            type="button"
+            className="te-link"
+            onClick={() => {
+              useStore.getState().stopRepeat(task.repeatSeriesId!);
+              onClose();
+            }}
+          >
+            Dừng lặp
           </button>
         )}
       </div>

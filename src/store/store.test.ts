@@ -116,7 +116,14 @@ describe('addQuickTask tích hợp P3 (lịch hẹn, hạn chót, lặp lại)',
     expect(useStore.getState().toast?.message).toContain('09:30');
     expect(appDataSchema.safeParse(useStore.getState().data).success).toBe(true);
 
-    // Kẹp start sao cho start + duration <= 1440 và nằm trong 0..1439
+    // Kẹp start trong khung Lịch [06:00 .. 24:00 - duration] để không bị trôi khỏi lưới giờ
+    const earlyId = useStore.getState().addQuickTask({ title: 'Dậy sớm', date: '2026-12-01', start: 300, duration: 30 });
+    expect(useStore.getState().data.tasks.find((t) => t.id === earlyId)).toMatchObject({
+      status: 'scheduled',
+      date: '2026-12-01',
+      start: 360,
+      duration: 30,
+    });
     const lateId = useStore.getState().addQuickTask({ title: 'Trực tối', date: '2026-12-01', start: 1425, duration: 60 });
     const late = useStore.getState().data.tasks.find((t) => t.id === lateId);
     expect(late).toMatchObject({ status: 'scheduled', date: '2026-12-01', start: 1380, duration: 60 });
