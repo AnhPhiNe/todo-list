@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom';
 
-/** Máy tính đã có Hộp việc và Lịch cho các việc này, nên /de-sau chuyển về Hộp việc. */
+/** Máy tính đã có chế độ Bảng trong Hộp việc (gồm cột Để sau), nên /de-sau chuyển thẳng tới đó. */
 export function LaterRedirect() {
-  return <Navigate to="/hop-viec" replace />;
+  return <Navigate to="/hop-viec?y=c" replace />;
 }
