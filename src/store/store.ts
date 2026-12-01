@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { addDays, today } from '../lib/time';
 import { emptyData, makeId, seedData } from './seed';
 import { setWorkspaceAccount, workspaceAccount, workspaceKey } from './workspace';
@@ -13,6 +13,31 @@ export const LABEL_SWATCHES = ['#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E
 
 const STORAGE_KEY = 'nhip-v2';
 const VERSION = 1;
+
+/** Bọc localStorage trong try/catch để trình duyệt đầy dung lượng hoặc chế độ riêng tư không làm rơi lỗi khi gọi say()/change(). */
+const safeLocalStorage: StateStorage = {
+  getItem: (name) => {
+    try {
+      return localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    try {
+      localStorage.setItem(name, value);
+    } catch {
+      /* hết chỗ lưu hoặc bị chặn lưu trữ: vẫn giữ trạng thái trong bộ nhớ phiên hiện tại */
+    }
+  },
+  removeItem: (name) => {
+    try {
+      localStorage.removeItem(name);
+    } catch {
+      /* bỏ qua */
+    }
+  },
+};
 
 interface Toast {
   id: number;
@@ -280,6 +305,7 @@ export const useStore = create<State>()(
     {
       name: STORAGE_KEY,
       version: VERSION,
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (s) => ({ data: s.data, cloudVersion: s.cloudVersion, cloudPending: s.cloudPending }),
       /**
        * Dữ liệu lưu không hợp lệ thì dùng dữ liệu mẫu để app vẫn mở được, nhưng trước đó chép bản cũ sang

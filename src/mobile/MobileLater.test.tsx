@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from '../App';
 import { MOBILE_Q } from '../lib/useMedia';
@@ -6,7 +6,7 @@ import { resetDraftsFromStorage } from '../store/journal';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
-import { today } from '../lib/time';
+import { addDays, today } from '../lib/time';
 
 const origMatchMedia = window.matchMedia;
 
@@ -62,18 +62,20 @@ describe('Để sau & Đã xong', () => {
     expect(get('b')?.date).toBe(today());
     fireEvent.click(screen.getByRole('button', { name: 'Xóa: Việc C' }));
     expect(get('c')).toBeUndefined();
-    useStore.getState().undo();
+    act(() => useStore.getState().undo());
     expect(get('c')?.status).toBe('later');
   });
 
-  it('mở lại việc đã xong: có ngày thì về lịch, không thì về Hộp việc', async () => {
+  it('mở lại việc đã xong: có ngày hiện tại/có giờ thì về lịch, quá khứ không giờ hoặc không ngày thì về Hộp việc', async () => {
     const d = today();
+    const past = addDays(d, -5);
     useStore.setState({
       data: {
         ...emptyData(),
         tasks: [
           mk({ id: 'x', title: 'Xong X', status: 'done', doneAt: d, date: d }),
           mk({ id: 'y', title: 'Xong Y', status: 'done', doneAt: d }),
+          mk({ id: 'z', title: 'Xong quá khứ không giờ', status: 'done', doneAt: past, date: past }),
         ],
       },
     });
@@ -81,17 +83,21 @@ describe('Để sau & Đã xong', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Đã xong' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mở lại: Xong X' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mở lại: Xong Y' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại: Xong quá khứ không giờ' }));
     expect(get('x')?.status).toBe('scheduled');
     expect(get('y')?.status).toBe('inbox');
+    expect(get('z')?.status).toBe('inbox');
+    expect(get('z')?.date).toBeUndefined();
   });
 
-  it('tìm không dấu thấy việc có dấu, kể cả việc đã xong, và mở đúng trang', async () => {
+  it('tìm không dấu thấy việc có dấu, kể cả việc đã xong cũ hơn 30 ngày, và mở thẳng tab Đã xong', async () => {
+    const oldDone = addDays(today(), -45);
     useStore.setState({
       data: {
         ...emptyData(),
         tasks: [
           mk({ id: 'p', title: 'Ôn chương 3', status: 'inbox' }),
-          mk({ id: 'q', title: 'Ôn chương 1', status: 'done', doneAt: today() }),
+          mk({ id: 'q', title: 'Ôn chương 1', status: 'done', doneAt: oldDone }),
         ],
       },
     });
@@ -106,5 +112,7 @@ describe('Để sau & Đã xong', () => {
     expect(rows[1]).toHaveTextContent('Đã xong');
     fireEvent.click(rows[1]);
     expect(window.location.pathname).toBe('/de-sau');
+    expect(window.location.search).toContain('tab=done');
+    expect(await screen.findByRole('button', { name: 'Mở lại: Ôn chương 1' })).toBeInTheDocument();
   });
 });
