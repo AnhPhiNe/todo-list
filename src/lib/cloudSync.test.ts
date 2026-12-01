@@ -240,3 +240,163 @@ describe('dùng bản trên máy khi xung đột', () => {
     expect(db.rows.get('a')?.version).toBe(1);
   });
 });
+
+describe('tương thích dữ liệu (P6)', () => {
+  const LONG_NAME = 'Nguyễn Hoàng Minh Quân dài hơn 20 ký tự';
+
+  function futureAppData(taskTitle = 'Việc bản mới', overrides?: { reverseKeys?: boolean; extraTask?: string }): AppData {
+    const habitLog: Record<string, true> = overrides?.reverseKeys
+      ? { '2026-11-27': true, '2026-11-26': true }
+      : { '2026-11-26': true, '2026-11-27': true };
+    const base = {
+      ...emptyData(),
+      extraRoot: { schemaHint: 'v2', flag: true },
+      labels: [
+        ...emptyData().labels.slice(0, 1).map((l) => ({ ...l, extraLabel: 'lbl-v2' })),
+        ...emptyData().labels.slice(1),
+      ],
+      tasks: [
+        {
+          id: 't1',
+          title: taskTitle,
+          labelId: 'canhan',
+          duration: 30,
+          status: 'inbox' as const,
+          createdAt: noteDate,
+          extraTask: overrides?.extraTask ?? 'task-v2',
+        },
+      ],
+      habits: [{ id: 'h1', name: 'Đọc', labelId: 'canhan', perWeek: 3, log: habitLog, extraHabit: 'habit-v2' }],
+      goals: [
+        {
+          id: 'g1',
+          title: 'Học đàn',
+          labelId: 'canhan',
+          extraGoal: 'goal-v2',
+          milestones: [
+            {
+              id: 'ms1',
+              title: 'Chặng 1',
+              extraMilestone: 'ms-v2',
+              tasks: [{ id: 'gt1', title: 'Tập gam', done: false, extraGoalTask: 'gt-v2' }],
+            },
+          ],
+        },
+      ],
+      focus: [{ id: 'f1', date: noteDate, start: 540, minutes: 25, title: 'Tập trung', labelId: 'canhan', extraFocus: 'focus-v2' }],
+      journal: [{ date: noteDate, mood: 3, answers: ['Tốt'], free: 'Ổn', extraJournal: 'journal-v2' }],
+      settings: {
+        glass: 'moi',
+        focusGoalMinutes: 120,
+        displayName: LONG_NAME,
+        notify: { enabled: true, leadMinutes: 60, habits: true, extraNotify: 'notify-v2' },
+        extraSettings: 'settings-v2',
+      },
+      memories: [
+        {
+          id: 'mem1',
+          text: 'Không xếp sau 21h',
+          kind: 'rule' as const,
+          createdAt: noteDate,
+          rule: { type: 'no_after' as const, end: 21 * 60, extraRule: 'rule-v2' },
+          extraMemory: 'mem-v2',
+        },
+      ],
+      taskSeries: [
+        {
+          id: 's1',
+          title: 'Ôn bài',
+          labelId: 'hoc',
+          duration: 45,
+          firstDate: noteDate,
+          cadence: 'daily' as const,
+          skipped: [],
+          extraSeries: 'series-v2',
+        },
+      ],
+    };
+    if (overrides?.reverseKeys) {
+      return Object.fromEntries(Object.entries(base).reverse()) as unknown as AppData;
+    }
+    return base as unknown as AppData;
+  }
+
+  function expectAllExtrasPreserved(data: unknown, expectedTitle: string) {
+    const d = data as Record<string, unknown>;
+    expect(d.extraRoot).toEqual({ schemaHint: 'v2', flag: true });
+    expect((d.labels as Array<Record<string, unknown>>)[0].extraLabel).toBe('lbl-v2');
+    expect((d.tasks as Array<Record<string, unknown>>)[0]).toMatchObject({ title: expectedTitle, extraTask: 'task-v2' });
+    expect((d.habits as Array<Record<string, unknown>>)[0].extraHabit).toBe('habit-v2');
+    const goal = (d.goals as Array<Record<string, unknown>>)[0];
+    expect(goal.extraGoal).toBe('goal-v2');
+    const milestone = (goal.milestones as Array<Record<string, unknown>>)[0];
+    expect(milestone.extraMilestone).toBe('ms-v2');
+    expect((milestone.tasks as Array<Record<string, unknown>>)[0].extraGoalTask).toBe('gt-v2');
+    expect((d.focus as Array<Record<string, unknown>>)[0].extraFocus).toBe('focus-v2');
+    expect((d.journal as Array<Record<string, unknown>>)[0].extraJournal).toBe('journal-v2');
+    const settings = d.settings as Record<string, unknown>;
+    expect(settings.glass).toBe('moi');
+    expect(settings.displayName).toBe(LONG_NAME);
+    expect(settings.extraSettings).toBe('settings-v2');
+    expect(settings.notify).toMatchObject({ enabled: true, leadMinutes: 60, habits: true, extraNotify: 'notify-v2' });
+    const memory = (d.memories as Array<Record<string, unknown>>)[0];
+    expect(memory.extraMemory).toBe('mem-v2');
+    expect((memory.rule as Record<string, unknown>).extraRule).toBe('rule-v2');
+    expect((d.taskSeries as Array<Record<string, unknown>>)[0].extraSeries).toBe('series-v2');
+  }
+
+  it('pull, sửa và push giữ nguyên trường lạ ở mọi cấp dữ liệu, leadMinutes=60, glass lạ và displayName > 20 ký tự', async () => {
+    db.rows.set('a', { version: 1, data: futureAppData() });
+    await login('a');
+    expectAllExtrasPreserved(useStore.getState().data, 'Việc bản mới');
+
+    useStore.getState().patchTask('t1', { title: 'Việc đã sửa' }, 'Đổi tên');
+    await vi.runAllTimersAsync();
+
+    expect(useAuth.getState().syncState).toBe('synced');
+    expect(db.rows.get('a')?.version).toBe(2);
+    expectAllExtrasPreserved(db.rows.get('a')?.data, 'Việc đã sửa');
+  });
+
+  it('nhánh canonical khi mất phản hồi ghi khớp được cả trường lạ ở mọi cấp và không tạo xung đột giả', async () => {
+    db.rows.set('a', { version: 1, data: futureAppData() });
+    await login('a');
+
+    db.beforeWrite = () => {
+      db.rows.set('a', { version: 2, data: futureAppData('Việc đã sửa', { reverseKeys: true }) });
+      throw new Error('timeout');
+    };
+    useStore.getState().patchTask('t1', { title: 'Việc đã sửa' }, 'Đổi tên');
+    await vi.runAllTimersAsync();
+    expect(useAuth.getState().syncState).toBe('error');
+
+    db.beforeWrite = undefined;
+    retryCloudSync();
+    await vi.runAllTimersAsync();
+
+    expect(useAuth.getState().syncState).toBe('synced');
+    expect(useStore.getState().cloudPending).toBe(false);
+    expect(db.rows.get('a')?.version).toBe(2);
+    expectAllExtrasPreserved(useStore.getState().data, 'Việc đã sửa');
+    expectAllExtrasPreserved(db.rows.get('a')?.data, 'Việc đã sửa');
+  });
+
+  it('nhánh canonical phát hiện xung đột khi máy chủ đổi giá trị trường lạ', async () => {
+    db.rows.set('a', { version: 1, data: futureAppData() });
+    await login('a');
+
+    db.beforeWrite = () => {
+      db.rows.set('a', { version: 2, data: futureAppData('Việc đã sửa', { extraTask: 'task-v3' }) });
+      throw new Error('timeout');
+    };
+    useStore.getState().patchTask('t1', { title: 'Việc đã sửa' }, 'Đổi tên');
+    await vi.runAllTimersAsync();
+    expect(useAuth.getState().syncState).toBe('error');
+
+    db.beforeWrite = undefined;
+    retryCloudSync();
+    await vi.runAllTimersAsync();
+
+    expect(useAuth.getState().syncState).toBe('conflict');
+  });
+});

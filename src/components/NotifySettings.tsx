@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { needsHomeScreenInstall, notifyPermission, requestNotifyPermission, type NotifyPermission } from '../lib/notify';
-import { notifyOf } from '../lib/reminders';
+import { DEFAULT_NOTIFY, notifyOf } from '../lib/reminders';
 import { useStore } from '../store/store';
-import { NOTIFY_LEADS, type NotifyLead, type NotifySettings as NotifyValue } from '../store/types';
+import { NOTIFY_LEADS, type NotifySettings as NotifyValue } from '../store/types';
+
+const fmtLead = (m: number) => (m === 0 ? 'Đúng giờ' : m % 60 === 0 ? `${m / 60} giờ` : `${m} phút`);
 
 /** Mục "Thông báo" trong Cài đặt (desktop và mobile): bật tắt, báo trước bao lâu, nhắc cả thói quen. */
 export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
@@ -12,6 +14,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const [perm, setPerm] = useState<NotifyPermission>(notifyPermission);
   const mobile = variant === 'mobile';
   const notify = notifyOf(data);
+  const leads = [...new Set([...NOTIFY_LEADS, notify.leadMinutes])].sort((a, b) => a - b);
   const install = needsHomeScreenInstall();
   const active = notify.enabled && perm === 'granted';
 
@@ -22,7 +25,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   }, []);
 
   const patch = (message: string, next: Partial<NotifyValue>) =>
-    change(message, (d) => ({ ...d, settings: { ...d.settings, notify: { ...notifyOf(d), ...next } } }));
+    change(message, (d) => ({ ...d, settings: { ...d.settings, notify: { ...DEFAULT_NOTIFY, ...d.settings.notify, ...next } } }));
 
   /** Xin quyền của trình duyệt trên máy này rồi bật nhắc (nếu chưa bật). */
   const allow = async () => {
@@ -87,16 +90,19 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
               <b>Báo trước</b>
               <span>Áp dụng cho việc đã xếp giờ.</span>
             </div>
-            <div className={mobile ? 'notify-leads' : 'seg'} role="group" aria-label="Báo trước bao nhiêu phút">
-              {NOTIFY_LEADS.map((m: NotifyLead) => (
+            <div className={mobile ? 'notify-leads' : 'seg notify-leads-seg'} role="group" aria-label="Báo trước bao nhiêu phút">
+              {leads.map((m) => (
                 <button
                   key={m}
                   type="button"
                   className={mobile ? `m-btn m-num${notify.leadMinutes === m ? ' m-btn--primary' : ''}` : notify.leadMinutes === m ? 'on' : ''}
                   aria-pressed={notify.leadMinutes === m}
-                  onClick={() => notify.leadMinutes !== m && patch(`Đã đổi thời gian báo trước thành ${m} phút`, { leadMinutes: m })}
+                  onClick={() =>
+                    notify.leadMinutes !== m &&
+                    patch(m === 0 ? 'Đã đổi sang báo đúng giờ' : `Đã đổi thời gian báo trước thành ${fmtLead(m)}`, { leadMinutes: m })
+                  }
                 >
-                  {m} phút
+                  {fmtLead(m)}
                 </button>
               ))}
             </div>
