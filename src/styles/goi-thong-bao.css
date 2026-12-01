@@ -17,8 +17,10 @@
 .notify-row span{display:block;font-size:12.5px;line-height:1.45;color:var(--tx3,rgba(255,255,255,.76));margin-top:2px}
 .notify-status,.notify-hint,.notify-install{margin:0;font-size:12px;line-height:1.5;color:var(--tx3,rgba(255,255,255,.76))}
 .notify-status{color:#FFD27A}
-.notify-leads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:1 1 100%}
-.notify-leads .m-btn{padding:0 4px}
+.notify-leads{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:6px;flex:1 1 100%}
+.notify-leads .m-btn{min-height:44px;padding:0 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.notify-leads-seg{flex-wrap:wrap;max-width:100%}
+.notify-leads-seg button{font-variant-numeric:tabular-nums}
 .notify-sec--mobile .nsw{width:52px;height:32px}
 .notify-sec--mobile .nsw i{width:24px;height:24px}
 .notify-sec--mobile .nsw.on i{transform:translateX(20px)}

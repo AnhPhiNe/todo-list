@@ -143,6 +143,21 @@ describe('nháp và nhật ký', () => {
     expect(r).toHaveLength(3);
     expect(r[1].mood).toBe(0);
   });
+  it('upsert giữ trường lạ của entry cũ cùng ngày và vẫn xóa free khi để trống', () => {
+    const prev = { ...e('2026-11-21', 2, { answers: ['cũ'], free: 'ghi chú cũ' }), extraJournal: 'giu-lai', tags: ['v2'] } as JournalEntry;
+    const cleared = upsertEntry([prev], e('2026-11-21', 4, { answers: ['mới'] }));
+    expect(cleared).toHaveLength(1);
+    expect(cleared[0]).toMatchObject({ date: '2026-11-21', mood: 4, answers: ['mới'], extraJournal: 'giu-lai', tags: ['v2'] });
+    expect(cleared[0].free).toBeUndefined();
+    expect('free' in cleared[0]).toBe(false);
+
+    const explicitUndef = upsertEntry([prev], { date: '2026-11-21', mood: 1, answers: [], free: undefined });
+    expect(explicitUndef[0]).toMatchObject({ extraJournal: 'giu-lai', tags: ['v2'] });
+    expect('free' in explicitUndef[0]).toBe(false);
+
+    const withNewFree = upsertEntry([prev], e('2026-11-21', 3, { free: 'ghi chú mới' }));
+    expect(withNewFree[0]).toMatchObject({ mood: 3, free: 'ghi chú mới', extraJournal: 'giu-lai', tags: ['v2'] });
+  });
   it('xóa nhật ký một ngày', () => expect(removeEntry([e('a'), e('b')], 'a').map((x) => x.date)).toEqual(['b']));
 });
 

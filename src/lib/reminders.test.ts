@@ -102,4 +102,33 @@ describe('computeReminders', () => {
   it('notifyOf dùng mặc định khi chưa cài đặt', () => {
     expect(notifyOf(emptyData())).toEqual({ enabled: false, leadMinutes: 10, habits: true });
   });
+
+  it('notifyOf giữ nguyên số phút nguyên hợp lệ (0..1440) và chỉ fallback về 10 khi không hợp lệ', () => {
+    const withLead = (leadMinutes: number) =>
+      notifyOf({ settings: { ...emptyData().settings, notify: { enabled: true, leadMinutes, habits: true } } }).leadMinutes;
+    expect(withLead(0)).toBe(0);
+    expect(withLead(60)).toBe(60);
+    expect(withLead(1440)).toBe(1440);
+    expect(withLead(-5)).toBe(10);
+    expect(withLead(Number.NaN)).toBe(10);
+    expect(withLead(12.5)).toBe(10);
+    expect(withLead(9999)).toBe(10);
+  });
+
+  it('computeReminders với leadMinutes = 0 báo đúng giờ và không viết "còn 0 phút"', () => {
+    const [r] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 0 });
+    expect(new Date(r.fire_at).getTime()).toBe(new Date(2026, 11, 10, 14, 0).getTime());
+    expect(r.body).toBe('Bắt đầu lúc 14:00');
+    expect(r.body).not.toContain('còn 0 phút');
+  });
+
+  it('computeReminders với leadMinutes = 60 và guard khi leadMinutes không hợp lệ', () => {
+    const [r60] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 60 });
+    expect(new Date(r60.fire_at).getTime()).toBe(new Date(2026, 11, 10, 13, 0).getTime());
+    expect(r60.body).toBe('Bắt đầu lúc 14:00 · còn 60 phút');
+
+    const [rInvalid] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 9999 });
+    expect(new Date(rInvalid.fire_at).getTime()).toBe(new Date(2026, 11, 10, 13, 50).getTime());
+    expect(rInvalid.body).toBe('Bắt đầu lúc 14:00 · còn 10 phút');
+  });
 });

@@ -24,8 +24,21 @@ const MAX_TITLE = 120;
 const MAX_BODY = 200;
 const URL_TODAY = '/hom-nay';
 
+/** Số phút báo trước hợp lệ (0..1440); không hợp lệ thì về mặc định. */
+function validLead(minutes: unknown): number {
+  return typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440
+    ? minutes
+    : DEFAULT_NOTIFY.leadMinutes;
+}
+
+/** Cài đặt thông báo để ĐỌC dùng; giữ nguyên số phút hợp lệ (0..1440), chỉ dùng mặc định khi thiếu hoặc không hợp lệ. */
 export function notifyOf(data: Pick<AppData, 'settings'>): NotifySettings {
-  return { ...DEFAULT_NOTIFY, ...data.settings.notify };
+  const stored = data.settings.notify;
+  return {
+    enabled: stored?.enabled ?? DEFAULT_NOTIFY.enabled,
+    leadMinutes: validLead(stored?.leadMinutes),
+    habits: stored?.habits ?? DEFAULT_NOTIFY.habits,
+  };
 }
 
 /** Ngày giờ địa phương (ngày + số phút từ 0h) thành mili giây. */
@@ -44,6 +57,7 @@ const cut = (text: string, max = MAX_TITLE) => (text.length > max ? `${text.slic
  * - Mốc đã qua thì bỏ (`sinceMs` cho phép lùi mốc cắt, để bộ hẹn giờ trong app còn thấy nhắc vừa đến hạn).
  */
 export function computeReminders(data: AppData, now: Date, notify: NotifySettings = notifyOf(data), sinceMs: number = now.getTime()): Reminder[] {
+  const lead = validLead(notify.leadMinutes);
   const first = toIso(new Date(sinceMs));
   const last = addDays(toIso(now), REMINDER_DAYS - 1);
   const nowMs = sinceMs;
@@ -59,13 +73,13 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
   for (const t of withRepeats.tasks) {
     if (t.status !== 'scheduled' || !t.date || t.start === undefined) continue;
     if (t.date < first || t.date > last) continue;
-    const fire = atMs(t.date, t.start) - notify.leadMinutes * 60000;
+    const fire = atMs(t.date, t.start) - lead * 60000;
     if (fire <= nowMs) continue;
     out.push({
       key: `task:${t.id}:${t.date}:${t.start}`,
       fire_at: new Date(fire).toISOString(),
       title: cut(t.title),
-      body: `Bắt đầu lúc ${fmtClock(t.start)} · còn ${notify.leadMinutes} phút`,
+      body: lead === 0 ? `Bắt đầu lúc ${fmtClock(t.start)}` : `Bắt đầu lúc ${fmtClock(t.start)} · còn ${lead} phút`,
       url: URL_TODAY,
     });
   }

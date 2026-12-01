@@ -7,6 +7,7 @@ import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import { FeedbackModal } from './FeedbackModal';
 import { NotifySettings } from './NotifySettings';
+import { SettingsModal } from './SettingsModal';
 import { SupportSection } from './SupportSection';
 
 const USER = { id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' } as User;
@@ -110,5 +111,93 @@ describe('Cài đặt thông báo', () => {
     expect(screen.getByRole('switch', { name: 'Bật thông báo' })).toBeDisabled();
     expect(screen.getByText(/đang chặn thông báo/)).toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  it('giữ nguyên leadMinutes=60 và trường lạ khi mở hoặc đổi công tắc; bấm 30 phút đổi được từ 60 sang 30', async () => {
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'granted', requestPermission }));
+    const notifyWithExtra = { enabled: true, leadMinutes: 60, habits: true, extraNotify: 'v2-flag' };
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        settings: { ...emptyData().settings, notify: notifyWithExtra },
+      },
+    });
+
+    try {
+      render(<NotifySettings variant="desktop" />);
+      // Mở không ghi đè dữ liệu đã lưu
+      expect(useStore.getState().data.settings.notify).toEqual(notifyWithExtra);
+      expect(screen.getByRole('button', { name: '1 giờ' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: '30 phút' })).toHaveAttribute('aria-pressed', 'false');
+
+      // Bật/tắt Nhắc thói quen giữ nguyên leadMinutes=60 và trường lạ
+      fireEvent.click(screen.getByRole('switch', { name: 'Nhắc thói quen' }));
+      expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 60, habits: false, extraNotify: 'v2-flag' });
+
+      // Tắt rồi bật lại Bật thông báo giữ nguyên leadMinutes=60 và trường lạ
+      fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+      expect(useStore.getState().data.settings.notify).toEqual({ enabled: false, leadMinutes: 60, habits: false, extraNotify: 'v2-flag' });
+      fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+      await waitFor(() =>
+        expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 60, habits: false, extraNotify: 'v2-flag' }),
+      );
+
+      // Bấm 30 phút đổi được từ 60 -> 30 và vẫn giữ trường lạ
+      fireEvent.click(screen.getByRole('button', { name: '30 phút' }));
+      expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 30, habits: false, extraNotify: 'v2-flag' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('giữ nguyên leadMinutes=0 (Đúng giờ) và trường lạ khi đổi công tắc; bấm 30 phút đổi được sang 30', async () => {
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'granted', requestPermission }));
+    const notifyWithExtra = { enabled: true, leadMinutes: 0, habits: true, extraNotify: 'v2-zero' };
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        settings: { ...emptyData().settings, notify: notifyWithExtra },
+      },
+    });
+
+    try {
+      render(<NotifySettings variant="mobile" />);
+      expect(useStore.getState().data.settings.notify).toEqual(notifyWithExtra);
+      expect(screen.getByRole('button', { name: 'Đúng giờ' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: '30 phút' })).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Nhắc thói quen' }));
+      expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 0, habits: false, extraNotify: 'v2-zero' });
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+      expect(useStore.getState().data.settings.notify).toEqual({ enabled: false, leadMinutes: 0, habits: false, extraNotify: 'v2-zero' });
+      fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+      await waitFor(() =>
+        expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 0, habits: false, extraNotify: 'v2-zero' }),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: '30 phút' }));
+      expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 30, habits: false, extraNotify: 'v2-zero' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('ô Tên gọi trong Cài đặt không cắt displayName > 20 ký tự khi chỉ blur không sửa', () => {
+    const longName = 'Nguyễn Hoàng Minh Quân dài hơn 20';
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        settings: { ...emptyData().settings, displayName: longName },
+      },
+    });
+    render(<SettingsModal open onClose={vi.fn()} />);
+    const input = screen.getByLabelText('Tên gọi');
+    expect(input).toHaveValue(longName);
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(useStore.getState().data.settings.displayName).toBe(longName);
   });
 });

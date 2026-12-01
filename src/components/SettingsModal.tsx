@@ -22,7 +22,12 @@ function NameField({ value, onSave, className, style }: { value: string; onSave:
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   const commit = () => {
-    const t = v.trim().slice(0, 20);
+    const trimmed = v.trim();
+    if (trimmed === value) {
+      if (v !== value) setV(value);
+      return;
+    }
+    const t = trimmed.slice(0, 20);
     if (t !== value) onSave(t);
     else setV(value);
   };
