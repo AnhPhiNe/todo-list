@@ -378,6 +378,7 @@ html[data-nen="lai"] .page::before{content:"";position:absolute;inset:0;z-index:
 .workspace-loading{min-height:100dvh;display:grid;place-items:center;color:#fff;background:#101b2e}
 .sync-actions{display:grid;gap:8px;justify-items:start}
 .sync-actions p{margin:0;color:var(--tx2);font-size:14px}
+.nmod-card.guest-import .b{height:44px}
 .repeat-picker{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block:8px;font-size:14px;font-weight:600}
 .repeat-picker select{min-height:44px;padding:0 10px;border:1px solid var(--line2);border-radius:10px;background:var(--deep,#111c30);color:#fff;font:inherit}
 .plan-interest{align-self:flex-start;display:grid;gap:8px;max-width:380px;padding:12px 14px;border:1px solid var(--line2);border-radius:14px;background:rgba(13,24,43,.76);color:#fff}

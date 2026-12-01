@@ -56,7 +56,7 @@ function canonical(value: unknown): string {
   );
 }
 
-function hasContent(data: AppData) {
+export function hasContent(data: AppData) {
   return (
     data.tasks.length > 0 ||
     data.habits.length > 0 ||
