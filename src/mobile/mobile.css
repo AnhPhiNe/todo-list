@@ -1297,8 +1297,17 @@ button.m-card:active {
 /* Dải trời ở đầu các trang phụ: màu theo giờ lấy từ biến --s0..--s2 do Scene đặt */
 .m-horizon {
   height: 120px;
-  background: linear-gradient(180deg, var(--s0, #2F84DD) 0%, var(--s1, #7DBDF0) 58%, var(--s2, #D6EDF9) 100%);
-  opacity: 0.44;
+  background: linear-gradient(180deg, var(--band0, var(--s0, #2F84DD)) 0%, var(--band1, var(--s1, #7DBDF0)) 58%, var(--band2, var(--s2, #D6EDF9)) 100%);
+  opacity: calc(0.44 + var(--night, 0) * 0.36);
+}
+.m-horizon .night-decor--mobile .nd-moon {
+  right: 5%;
+  top: 3px;
+  width: 9px;
+  height: 9px;
+}
+html[data-night] .m-scene-wrap::after {
+  background: linear-gradient(180deg, rgba(10, 16, 44, 0.12), rgba(10, 16, 44, 0.26));
 }
 .m-horizon svg path {
   opacity: 0.7;

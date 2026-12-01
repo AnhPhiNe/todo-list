@@ -30,6 +30,15 @@ export function Layout() {
   const [settings, setSettings] = useState(false);
   const [help, setHelp] = useState(false);
   useFocusWatcher();
+  // trang Hôm nay giữ nguyên màu thanh bên và nền ban đêm riêng của nó
+  useEffect(() => {
+    const root = document.documentElement;
+    if (full) root.dataset.today = '1';
+    else delete root.dataset.today;
+    return () => {
+      delete root.dataset.today;
+    };
+  }, [full]);
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const stateRef = useRef({ palette, settings, help, welcomed });
   stateRef.current = { palette, settings, help, welcomed };

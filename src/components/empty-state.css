@@ -1,0 +1,17 @@
+/* Trạng thái rỗng dùng chung (EmptyState): hình vườn nhỏ + tiêu đề + mô tả + hành động */
+.es{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;max-width:340px;margin:0 auto;color:#fff}
+.es-art{width:132px;height:110px;flex:none;margin-bottom:4px;overflow:visible}
+.es-title{margin:0;font:800 20px/1.2 var(--fd,inherit);letter-spacing:-.02em;color:#fff}
+.es-desc{margin:0;font-size:14px;line-height:1.55;color:rgba(255,255,255,.86)}
+.es-act{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+.es-grow{transform-box:fill-box;transform-origin:50% 100%;animation:esGrow .7s var(--spring,cubic-bezier(.34,1.45,.5,1)) .08s both}
+.es-flag{transform-box:fill-box;transform-origin:0 50%;animation:esFlag .5s var(--spring,cubic-bezier(.34,1.45,.5,1)) .5s both}
+@keyframes esGrow{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:none}}
+@keyframes esFlag{from{opacity:0;transform:scaleX(.1)}to{opacity:1;transform:none}}
+/* giảm chuyển động: hình hiện sẵn, không nảy */
+@media (prefers-reduced-motion:reduce){.es-grow,.es-flag{animation:none}}
+/* trong thẻ trên điện thoại */
+.m-card .es{padding:10px 0}
+.m-card .es-art{width:112px;height:94px}
+.m-card .es-title{font-size:17px}
+.m-card .es-desc{font-size:13px}

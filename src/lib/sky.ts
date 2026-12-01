@@ -49,6 +49,16 @@ export function warmAt(t: number): number {
   return Math.max(Math.exp(-(((t - 400) / 60) ** 2)), Math.exp(-(((t - 1090) / 60) ** 2)));
 }
 
+/** Mức "đêm sâu" 0..1 cho các trang phụ: 1 từ ~21h30 đến 5h, mượt dần ra hai phía (20h → 21h30 và 5h → 6h30). */
+export function nightAt(t: number): number {
+  const m = ((t % 1440) + 1440) % 1440;
+  const ss = (x: number) => x * x * (3 - 2 * x);
+  if (m >= 1290 || m <= 300) return 1;
+  if (m > 1200) return ss((m - 1200) / 90);
+  if (m < 390) return ss((390 - m) / 90);
+  return 0;
+}
+
 const HD = ['#A7CFA0', '#86BC7E', '#5F9F5C', '#3F7E45'];
 const HN = ['#1D2D47', '#16263B', '#0F1C2D', '#0A1520'];
 const HW = ['#E9A890', '#B98F7E', '#6E8A5E', '#456F42'];
@@ -59,6 +69,8 @@ export interface SkyScene {
   hills: string[];
   day: number;
   warm: number;
+  /** 0 ban ngày, 1 đêm sâu: các trang phụ chuyển từ gần đen sang xanh chàm */
+  night: number;
   isMoon: boolean;
   /** vị trí mặt trời hoặc trăng theo tỉ lệ 0..1 trên cung bầu trời */
   arc: number;
@@ -68,14 +80,18 @@ export function computeSky(t: number): SkyScene {
   const sk = skyAt(t);
   const day = dayAt(t);
   const warm = warmAt(t);
-  const pg = hex(mix('#0B1427', sk[1], 0.2)).map(Math.round);
-  const deep = hex(mix(sk[0], '#060B18', 0.7)).map(Math.round);
-  const surf = hex(mix('#0B1427', sk[1], 0.12)).map(Math.round);
-  const s2 = hex(sk[2]).map(Math.round);
-  const s1 = hex(sk[1]).map(Math.round);
+  const night = nightAt(t);
+  // ban đêm các trang phụ dùng xanh chàm (navy hơi tím) thay cho gần đen để khối nền, thanh bên và thẻ tách nhau rõ
+  const pg = hex(mix(mix('#0B1427', sk[1], 0.2), '#18224A', night)).map(Math.round);
+  const deep = hex(mix(mix(sk[0], '#060B18', 0.7), '#1B2652', night)).map(Math.round);
+  const surf = hex(mix(mix('#0B1427', sk[1], 0.12), '#1A2552', night)).map(Math.round);
+  const s2 = hex(mix(sk[2], '#7B7FE0', night * 0.6)).map(Math.round);
+  const s1 = hex(mix(sk[1], '#3F52B5', night * 0.7)).map(Math.round);
   // Nền thanh điều hướng tự động đậm hơn vào ban ngày sáng để đảm bảo độ tương phản WCAG AA (>= 4.5:1)
-  const railAlpha1 = (0.52 + day * 0.22).toFixed(2);
-  const railAlpha2 = (0.36 + day * 0.24).toFixed(2);
+  const railAlpha1 = (0.52 + day * 0.22 + night * 0.12).toFixed(2);
+  const railAlpha2 = (0.36 + day * 0.24 + night * 0.16).toFixed(2);
+  const rail1 = hex(mix('#0C162A', '#202C5E', night)).join(',');
+  const rail2 = hex(mix('#0A1224', '#1A2452', night)).join(',');
   const vars: Record<string, string> = {
     '--s0': sk[0],
     '--s1': sk[1],
@@ -84,10 +100,16 @@ export function computeSky(t: number): SkyScene {
     '--pg2': `rgba(${pg.join(',')},.72)`,
     '--deep': `rgb(${deep.join(',')})`,
     '--surf': `rgb(${surf.join(',')})`,
-    '--hz': `rgba(${s2.join(',')},.22)`,
-    '--hz2': `rgba(${s1.join(',')},.16)`,
+    '--hz': `rgba(${s2.join(',')},${(0.22 + night * 0.04).toFixed(2)})`,
+    '--hz2': `rgba(${s1.join(',')},${(0.16 + night * 0.06).toFixed(2)})`,
     '--rail1': `rgba(12,22,42,${railAlpha1})`,
     '--rail2': `rgba(10,18,36,${railAlpha2})`,
+    '--rail1n': `rgba(${rail1},${railAlpha1})`,
+    '--rail2n': `rgba(${rail2},${railAlpha2})`,
+    '--band0': mix(sk[0], '#2D3C8C', night),
+    '--band1': mix(sk[1], '#202C66', night),
+    '--band2': mix(sk[2], '#161F50', night),
+    '--night': night.toFixed(2),
   };
   const hills = HN.map((n, i) => {
     let c = mixA(hex(n), hex(HD[i]), day);
@@ -97,5 +119,5 @@ export function computeSky(t: number): SkyScene {
   });
   const isMoon = day < 0.35;
   const arc = Math.max(0, Math.min(1, isMoon ? ((t < 720 ? t + 1440 : t) - 1170) / (1770 - 1170) : (t - 330) / (1170 - 330)));
-  return { vars, hills, day, warm, isMoon, arc };
+  return { vars, hills, day, warm, night, isMoon, arc };
 }

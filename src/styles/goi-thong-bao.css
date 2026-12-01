@@ -39,11 +39,6 @@
 .acct-code b{font:700 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:#fff}
 
 
-/* Chip lượt ở đáy thanh bên */
-.rail-credits{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;margin-top:6px;padding:0 12px;border-radius:99px;font:700 12.5px var(--fb,inherit);color:#EBE6FF;background:rgba(143,123,255,.14);border:1px solid rgba(196,184,255,.26);text-decoration:none;font-variant-numeric:tabular-nums;transition:background .2s,border-color .2s}
-.rail-credits:hover{background:rgba(143,123,255,.26);border-color:rgba(196,184,255,.4);color:#fff}
-.rail-credits:focus-visible{outline:2px solid #FFD27A;outline-offset:2px}
-
 /* Dòng "Gói và lượt" trong hub Thêm và Cài đặt trên điện thoại */
 .m-plan-row{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 14px;border-radius:18px;text-align:left;background:rgba(143,123,255,.13);border:1px solid rgba(196,184,255,.26);color:#fff}
 .m-plan-row b{flex:1;font-size:13.5px;font-weight:700}

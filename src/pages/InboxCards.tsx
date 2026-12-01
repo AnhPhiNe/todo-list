@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { dueInfo } from '../lib/due';
 import { diffDays, fmtDuration } from '../lib/time';
@@ -213,18 +214,17 @@ export function InboxCards({ tasks, today, labelOf, hint, onAct, total, summary 
           })}
         </div>
         <div className="empty">
-          <svg viewBox="0 0 140 140" aria-hidden="true">
-            <ellipse cx="70" cy="122" rx="44" ry="8" fill="rgba(0,0,0,.2)" />
-            <path d="M70 120V64" stroke="#5FAE6A" strokeWidth="5" strokeLinecap="round" />
-            <path d="M70 96c-14-2-22-10-22-22 12 0 22 8 22 22zM70 86c10-2 18-8 20-20-10 0-18 8-20 20z" fill="#7CCB78" />
-            <circle cx="70" cy="56" r="14" fill="#FFB0D2" />
-            <circle cx="70" cy="56" r="5" fill="#FFD27A" />
-          </svg>
-          <h2>Hộp việc trống trơn</h2>
-          <p>{summary || 'Mọi hạt giống đã có chỗ. Đầu óc nhẹ hẳn rồi.'}</p>
-          <Link className="b w" to="/hom-nay">
-            Về Hôm nay
-          </Link>
+          <EmptyState
+            art="inbox"
+            as="h2"
+            title="Hộp việc trống trơn"
+            description={summary || 'Mọi hạt giống đã có chỗ. Đầu óc nhẹ hẳn rồi.'}
+            action={
+              <Link className="b w" to="/hom-nay">
+                Về Hôm nay
+              </Link>
+            }
+          />
         </div>
       </div>
       <div className="bb">

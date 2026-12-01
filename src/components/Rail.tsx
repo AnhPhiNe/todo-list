@@ -1,41 +1,18 @@
 import { activeGoalCount } from '../lib/goals';
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
-import { dayStats, fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
+import { fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
 import { useClock } from '../lib/useClock';
 import { RUN_EVENT, loadRun } from '../store/focus';
-import { SYNC_LABEL, remainingCredits, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { prefetchRoute } from '../lib/routeChunks';
+import { AccountMenu } from './AccountMenu';
 import { Icon } from './Icon';
 import { GROUPS, ROUTES } from './routes';
 
-const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
-
-/** Chip nhỏ ở đáy thanh bên: số lượt Trợ lý còn lại, bấm mở trang Gói và lượt. */
-export function CreditsChip() {
-  const profile = useAuth((s) => s.profile);
-  // hồ sơ chưa tải xong thì không đoán số lượt (tránh hiện "Còn 5" với người đã mua)
-  const unlimited = !profile || Boolean(profile.aiTrialExempt) || profile.plan === 'pro';
-  const left = remainingCredits(profile);
-  return (
-    <Link
-      to="/goi"
-      className="rail-credits"
-      aria-label={unlimited ? 'Gói và lượt Trợ lý. Mở trang Gói và lượt' : `Còn ${left} lượt Trợ lý. Mở trang Gói và lượt`}
-    >
-      <span aria-hidden="true">✦ {unlimited ? 'Gói và lượt' : `Còn ${left} lượt`}</span>
-    </Link>
-  );
-}
-
 export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
   const data = useStore((s) => s.data);
-  const user = useAuth((s) => s.user);
-  const profile = useAuth((s) => s.profile);
-  const syncState = useAuth((s) => s.syncState);
-  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const { today: td, now } = useClock();
   const [run, setRun] = useState<FocusRun | null>(() => loadRun());
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -65,19 +42,6 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
   const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
   const goals = activeGoalCount(data.goals);
   const hDone = data.habits.filter((h) => h.log[td]).length;
-  const focusToday = dayStats(data.focus, td).total;
-  const goalMin = data.settings.focusGoalMinutes;
-  const pct = Math.min(100, Math.round((focusToday / Math.max(1, goalMin)) * 100));
-  const focusLabel = `${fmtShort(focusToday)}/${fmtShort(goalMin)}`;
-  const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
-  const avatarChar = (displayName.trim()[0] || 'B').toUpperCase();
-  const subLabel = user
-    ? syncState === 'synced' && data.habits.length
-      ? `${hDone}/${data.habits.length} thói quen · đã đồng bộ`
-      : SYNC_LABEL[syncState]
-    : data.habits.length
-      ? `${hDone}/${data.habits.length} thói quen hôm nay`
-      : 'Hồ sơ & Cài đặt';
 
   const extra = (key: string) => {
     if (key === 'inbox' && inbox) return <em>{inbox}</em>;
@@ -125,40 +89,12 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
       <div className="sp" />
       {now >= 19 * 60 && (
         <button type="button" className="rail-eve" onClick={() => askAgent('Chuẩn bị cho ngày mai')}>
-          <Icon name="spark" size={15} style={{ color: '#FFD27A' }} />
+          <Icon name="spark" size={14} style={{ color: '#FFD27A' }} />
           <span>Chuẩn bị ngày mai</span>
-          <small>→</small>
+          <Icon name="arrow" size={14} />
         </button>
       )}
-      {user && <CreditsChip />}
-      <div className="rail-util">
-        <button type="button" className="nv" onClick={onSettings}>
-          <Icon name="gear" />
-          Cài đặt
-        </button>
-        <button type="button" className="nv rail-fb" onClick={openFeedback}>
-          <Icon name="chat" />
-          Góp ý
-        </button>
-      </div>
-      <button type="button" className="me" onClick={onSettings} aria-label="Hồ sơ và cài đặt">
-        <span className="av">
-          {profile?.avatarUrl ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" /> : avatarChar}
-          {user && <i className={`sync-dot ${syncState}`} aria-hidden="true" />}
-        </span>
-        <div>
-          <div className="me-top">
-            <b>{displayName}</b>
-            <em className="me-stat">{focusLabel}</em>
-          </div>
-          <small>{subLabel}</small>
-          {focusToday > 0 && (
-            <span className="me-bar" aria-hidden="true">
-              <i style={{ width: `${pct}%` }} />
-            </span>
-          )}
-        </div>
-      </button>
+      <AccountMenu onSettings={onSettings} />
     </nav>
   );
 }

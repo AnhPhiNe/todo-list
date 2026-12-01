@@ -19,6 +19,8 @@ export function Scene() {
     const root = document.documentElement;
     Object.entries(sky.vars).forEach(([k, v]) => root.style.setProperty(k, v));
     root.dataset.nen = 'lai';
+    if (sky.night >= 0.5) root.dataset.night = '1';
+    else delete root.dataset.night;
     root.classList.toggle('static', fixed);
   }, [sky, fixed]);
 

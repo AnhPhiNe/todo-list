@@ -182,9 +182,6 @@
 .pg-inbox .bb button.main.hot{background:#fff}
 .pg-inbox .bb .main kbd{background:rgba(0,0,0,.08);color:inherit}
 .pg-inbox .empty{display:none;flex-direction:column;align-items:center;text-align:center;gap:10px}
-.pg-inbox .empty svg{width:130px;height:130px}
-.pg-inbox .empty h2{font:800 28px var(--fd);letter-spacing:-.02em}
-.pg-inbox .empty p{color:var(--tx2);font-size:15px;max-width:380px;line-height:1.5}
 .pg-inbox .mb.done .deck,.pg-inbox .mb.done .bb{display:none}
 .pg-inbox .mb.done .empty{display:flex}
 

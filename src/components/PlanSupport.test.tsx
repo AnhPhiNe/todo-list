@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
-import { accountCode, fmtVnd, PLANS, planLine } from '../lib/plans';
+import { accountCode, CONTACT_THREADS_URL, fmtVnd, PLANS, planLine } from '../lib/plans';
 import { useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
@@ -15,6 +15,10 @@ beforeEach(() => {
   localStorage.clear();
   useAuth.setState({ feedbackModalOpen: false, feedbackPurpose: 'general', user: USER, profile: null });
   useStore.setState({ data: emptyData(), history: [] });
+});
+
+it('đường liên hệ chính là Threads của chủ dự án (không có ?hl)', () => {
+  expect(CONTACT_THREADS_URL).toBe('https://www.threads.com/@a.fee_1011');
 });
 
 it('định dạng giá và mã tài khoản', () => {
@@ -65,11 +69,14 @@ describe('Hộp góp ý theo mục đích', () => {
   });
 });
 
-it('mục Hỗ trợ: có câu cam kết, mở báo lỗi gấp, ẩn Threads khi chưa có liên kết', () => {
+it('mục Hỗ trợ: có câu cam kết, mở báo lỗi gấp, hiện Nhắn qua Threads (mở tab mới) vì đã có liên kết', () => {
   const before = vi.fn();
   render(<SupportSection variant="desktop" onBeforeOpen={before} />);
   expect(screen.getByText('Nhịp do một bạn sinh viên làm. Mình thường trả lời trong 24 giờ.')).toBeInTheDocument();
-  expect(screen.queryByText('Nhắn qua Threads')).toBeNull();
+  const threads = screen.getByRole('link', { name: 'Nhắn qua Threads' });
+  expect(threads).toHaveAttribute('href', 'https://www.threads.com/@a.fee_1011');
+  expect(threads).toHaveAttribute('target', '_blank');
+  expect(threads.getAttribute('rel')).toContain('noopener');
   fireEvent.click(screen.getByRole('button', { name: 'Báo lỗi gấp' }));
   expect(before).toHaveBeenCalled();
   expect(useAuth.getState().feedbackPurpose).toBe('urgent-bug');
