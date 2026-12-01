@@ -1,6 +1,16 @@
-import { addDays, fromIso, startOfWeek, toIso, type IsoDate } from './time';
+import { addDays, fromIso, startOfWeek, toIso, weekday, type IsoDate } from './time';
 import type { Label } from '../store/types';
 
+export interface QuickAddRepeat {
+  cadence: 'daily' | 'weekly';
+  /** 0 = thứ hai ... 6 = chủ nhật; bỏ trống với 'daily' */
+  weekdays?: number[];
+}
+
+/**
+ * Giờ gõ trong câu là GIỜ HẸN (việc có ngày và giờ bắt đầu, lên lịch), không phải hạn chót.
+ * Chỉ khi câu có chữ "hạn", "hạn chót", "trước", "deadline" ngay trước ngày giờ thì mới là hạn (`due`, `dueTime`).
+ */
 export interface QuickAddResult {
   title: string;
   labelId?: string;
@@ -9,11 +19,18 @@ export interface QuickAddResult {
   /** tên nhãn mới người dùng gõ nhưng chưa tồn tại */
   newLabel?: string;
   urgent?: boolean;
+  /** ngày hẹn / ngày làm; có thể không kèm giờ bắt đầu */
+  date?: IsoDate;
+  /** giờ bắt đầu của lịch hẹn, phút từ 0h (luôn kèm `date`) */
+  start?: number;
+  /** thời lượng, phút */
+  duration?: number;
+  /** hạn chót, chỉ khi câu nói rõ là hạn */
   due?: IsoDate;
   /** giờ của hạn, phút từ 0h */
   dueTime?: number;
-  /** thời lượng, phút */
-  duration?: number;
+  /** lặp lại; chỉ tạo được chuỗi khi có cả `date` và `start` */
+  repeat?: QuickAddRepeat;
 }
 
 /** Bỏ dấu từng ký tự nhưng giữ nguyên độ dài chuỗi để cắt đúng vị trí. */
@@ -31,13 +48,114 @@ export function fold(s: string): string {
 /** Việc dài hơn 12 giờ coi như gõ nhầm, bỏ qua thời lượng. */
 const MAX_DURATION = 720;
 
-const WD: Record<string, number> = { '2': 0, hai: 0, '3': 1, ba: 1, '4': 2, tu: 2, '5': 3, nam: 3, '6': 4, sau: 4, '7': 5, bay: 5 };
-
 const KEYWORDS: Array<[string, RegExp]> = [
   ['hoc', / (on|hoc|bai tap|thi|giai tich|thay|co giao|de cuong|thu vien|luan van) /],
   ['viec', / (bao cao|hop|slide|du an|khach|sep|cong ty|thuc tap|code|loi|deadline) /],
   ['sk', / (chay|gym|yoga|boi|bong|the duc|cau long|da bong) /],
 ];
+
+type Buoi = 'sang' | 'trua' | 'chieu' | 'toi' | 'dem';
+const BUOI_CANON: Record<Buoi, string> = { sang: 'sáng', trua: 'trưa', chieu: 'chiều', toi: 'tối', dem: 'đêm' };
+/** Nơi buổi xuất hiện, quyết định có nhận dạng không dấu hay không ("toi" dễ là "tôi", "sang" dễ là "sang nhà"). */
+type BuoiCtx = 'clock' | 'preclock' | 'nay' | 'mai' | 'date';
+
+function buoiOk(b: Buoi, orig: string, ctx: BuoiCtx, atStart: boolean): boolean {
+  const lower = orig.toLowerCase();
+  // viết hoa giữa câu là tên riêng ("Chiều")
+  if (orig !== lower && !atStart) return false;
+  if (b === 'dem') return ctx === 'clock' && lower === 'đêm';
+  if (lower !== fold(lower)) return lower === BUOI_CANON[b];
+  if (b === 'chieu' || b === 'trua') return true;
+  if (b === 'sang') return ctx === 'clock' || ctx === 'nay' || ctx === 'mai';
+  return ctx === 'clock' || ctx === 'nay';
+}
+
+const CLK_WORD_OK: Record<string, string[]> = {
+  luc: ['lúc', 'luc'],
+  gio: ['giờ', 'gio'],
+  tieng: ['tiếng', 'tieng'],
+  ruoi: ['rưỡi', 'ruoi'],
+  kem: ['kém', 'kem'],
+  phut: ['phút', 'phut'],
+  nua: ['nửa', 'nua'],
+};
+
+function clkOrigOk(origSlice: string): boolean {
+  const ws = origSlice.match(/\p{L}+/gu);
+  if (!ws) return true;
+  for (const w of ws) {
+    const low = w.toLowerCase();
+    const allowed = CLK_WORD_OK[fold(low)];
+    if (allowed && !allowed.includes(low)) return false;
+  }
+  return true;
+}
+
+/** Một cụm thứ trong tuần (đã bỏ dấu) và chỉ số 0 = thứ hai. Tên chữ dễ nhầm (tư, năm, sáu) chỉ nhận khi có dấu. */
+const WD = '(?:thu\\s*(?:2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)|t[2-7]|chu\\s*nhat|cn)';
+const WD_UNIT_GUARD = '(?!\\s+(?:trieu|nghin|ngan|ty|tr|k|cai|nguoi|lan|usd|vnd|dong)(?![a-z]))';
+
+function weekdayOf(orig: string): number {
+  const o = orig.toLowerCase().replace(/\s+/g, ' ').trim();
+  const fo = fold(o);
+  if (fo === 'cn') return o === 'cn' ? 6 : -1;
+  if (/^chu ?nhat$/.test(fo)) return o === fo || o === 'chủ nhật' || o === 'chủnhật' ? 6 : -1;
+  let m = /^t([2-7])$/.exec(o);
+  if (m) return +m[1] - 2;
+  m = /^(?:thu|thứ)\s*([2-7])$/.exec(o);
+  if (m) return +m[1] - 2;
+  m = /^(thu|thứ) (hai|ba|bay|bảy)$/.exec(o);
+  if (m) return { hai: 0, ba: 1, bay: 5, bảy: 5 }[m[2]] as number;
+  m = /^thứ (tư|năm|sáu)$/.exec(o);
+  if (m) return { tư: 2, năm: 3, sáu: 4 }[m[1]] as number;
+  return -1;
+}
+
+const END = '(?=$|[\\s,.;!?)])';
+const SP = '(^|\\s)';
+
+/** Đồng hồ: "9h", "9h30", "3h30p", "9:30", "9 giờ", "9h rưỡi", "9h kém 15", "5 rưỡi", kèm "lúc" phía trước. */
+const CLK =
+  '(?:(luc)\\s+)?(\\d{1,2})(?:\\s*(h|gio)(?:(\\d{2})(?!\\d)(?:\\s*(?:phut|ph|p)(?![a-z]))?(?!\\s*(?:tieng|gio\\b|h\\b))|\\s+(\\d{2})(?!\\d)(?!\\s*(?:p\\b|ph\\b|phut|tieng|gio\\b|h\\b))|\\s*(ruoi)|\\s*kem\\s*(\\d{1,2})(?:\\s*(?:phut|ph|p)(?![a-z]))?)?|:(\\d{2})|\\s+(ruoi))';
+const CLK_GROUPS = (new RegExp(CLK + '|').exec('') as RegExpExecArray).length - 1;
+const CLK_ANCHORED = new RegExp('^()' + CLK + '$');
+const RANGE =
+  SP +
+  '(?:(tu)\\s+)?(' +
+  CLK +
+  ')(?:\\s*(sang|trua|chieu|toi|dem))?\\s*(-|–|—|den|toi)\\s*(' +
+  CLK +
+  ')(?:\\s*(sang|trua|chieu|toi|dem))?' +
+  '(?=$|[\\s,.;!?)])';
+
+/** Đổi một khớp đồng hồ (nhóm chuẩn của CLK, lệch 1 vì có nhóm tiền tố) thành phút từ 0h. */
+function clockMinutes(g: ArrayLike<string | undefined>, buoi?: Buoi): number | null {
+  let h = +(g[3] as string);
+  let mi = 0;
+  let kem: number | undefined;
+  if (g[4]) {
+    if (g[5]) mi = +g[5];
+    else if (g[6]) mi = +g[6];
+    else if (g[7]) mi = 30;
+    else if (g[8]) kem = +g[8];
+  } else if (g[9]) mi = +g[9];
+  else if (g[10]) mi = 30;
+  if (h > 23) return null;
+  if (buoi === 'chieu' || buoi === 'toi') {
+    if (h < 12) h += 12;
+  } else if (buoi === 'trua' && h >= 1 && h <= 4) h += 12;
+  else if (buoi === 'dem') {
+    if (h === 12) h = 0;
+    else if (h >= 7 && h <= 11) h += 12;
+  }
+  if (kem !== undefined) {
+    if (kem < 1 || kem > 59) return null;
+    mi = 60 - kem;
+    h = h === 0 ? 23 : h - 1;
+  }
+  if (h > 23 || mi > 59) return null;
+  return h * 60 + mi;
+}
 
 /** Ngày gần nhất của một thứ (0 = thứ hai) tính từ ngày mai trở đi, không trả về hôm nay. */
 function nextWeekday(today: IsoDate, wd: number): IsoDate {
@@ -47,23 +165,63 @@ function nextWeekday(today: IsoDate, wd: number): IsoDate {
   return d;
 }
 
+function realDate(y: number, mo: number, d: number): IsoDate | undefined {
+  const c = new Date(y, mo - 1, d);
+  return c.getFullYear() === y && c.getMonth() === mo - 1 && c.getDate() === d ? toIso(c) : undefined;
+}
+
+/** Ngày "d" của tháng này, hoặc các tháng sau nếu đã qua. */
+function dayOfMonth(today: IsoDate, d: number): IsoDate | undefined {
+  const t = fromIso(today);
+  for (let k = 0; k < 13; k++) {
+    const c = new Date(t.getFullYear(), t.getMonth() + k, d);
+    if (c.getDate() === d && toIso(c) >= today) return toIso(c);
+  }
+  return undefined;
+}
+
+/** Biến lịch hẹn thành hạn chót (dùng cho nút "Hạn chót" ở bản di động). Việc lặp thì bỏ lặp. */
+export function asDeadline(p: QuickAddResult, today: IsoDate): QuickAddResult {
+  if (p.date === undefined && p.start === undefined) return p;
+  const { date, start, repeat: _repeat, ...rest } = p;
+  return { ...rest, due: date ?? today, ...(start !== undefined ? { dueTime: start } : {}) };
+}
+
 /**
  * Hiểu một câu gõ nhanh kiểu "Nộp báo cáo thứ 6 lúc 9h 30p #công-việc !cao".
- * Phần nào đọc được thì tách ra, phần còn lại là tên việc.
+ * Phần nào đọc được thì tách ra, phần còn lại là tên việc. `now` (phút từ 0h) chỉ dùng để chọn lần lặp kế tiếp.
  */
-export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Label[] }): QuickAddResult {
+export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Label[]; now?: number }): QuickAddResult {
   const text = input.normalize('NFC');
   const f = fold(text);
   const removed = new Array<boolean>(text.length).fill(false);
+  const temporalRemoved = new Array<boolean>(text.length).fill(false);
   const res: QuickAddResult = { title: '' };
+  const firstChar = text.search(/\S/);
 
   const cur = () => f.split('').map((c, i) => (removed[i] ? ' ' : c)).join('');
-  const take = (re: RegExp) => {
-    const m = re.exec(cur());
-    if (!m) return null;
-    for (let i = m.index; i < m.index + m[0].length; i++) removed[i] = true;
-    return m;
+  const mark = (a: number, e: number) => {
+    for (let i = a; i < e; i++) removed[i] = true;
   };
+  const markTemporal = (a: number, e: number) => {
+    for (let i = a; i < e; i++) {
+      removed[i] = true;
+      temporalRemoved[i] = true;
+    }
+  };
+  /** Mọi mẫu bắt đầu bằng nhóm 1 là tiền tố (khoảng trắng hoặc rỗng); phần cần cắt là từ cuối nhóm 1. */
+  const spanOf = (m: RegExpExecArray): [number, number] => [m.index + m[1].length, m.index + m[0].length];
+  const find = (src: string, pred?: (m: RegExpExecArray) => boolean): RegExpExecArray | null => {
+    const re = new RegExp(src, 'g');
+    const s = cur();
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(s))) {
+      if (!pred || pred(m)) return m;
+      re.lastIndex = m.index + 1;
+    }
+    return null;
+  };
+  const wordOk = (m: RegExpExecArray, allowed: string[]) => allowed.includes(text.slice(...spanOf(m)).toLowerCase().split(/\s+/)[0]);
 
   // nhãn: #công-việc
   const reTag = /#([a-z0-9][a-z0-9-]*)/g;
@@ -72,7 +230,7 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
   const tags: Array<{ raw: string; folded: string; at: number; len: number }> = [];
   while ((tag = reTag.exec(snapshot))) tags.push({ raw: text.slice(tag.index + 1, tag.index + tag[0].length), folded: tag[1], at: tag.index, len: tag[0].length });
   for (const t of tags) {
-    for (let i = t.at; i < t.at + t.len; i++) removed[i] = true;
+    mark(t.at, t.at + t.len);
     const a = t.folded.replace(/-/g, ' ');
     const hit = ctx.labels.find((l) => {
       const n = fold(l.name);
@@ -85,68 +243,672 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
     else if (!hit && !aliasId && !res.newLabel) res.newLabel = t.raw.replace(/-/g, ' ');
   }
 
-  if (take(/(!cao|!!|\bgap\b)/)) res.urgent = true;
+  // gấp: "gap" không dấu hay là "gặp" nên chỉ nhận "!cao", "!!" và "gấp" có dấu
+  const urgentBang = find('()(!cao|!!)');
+  if (urgentBang) {
+    mark(...spanOf(urgentBang));
+    res.urgent = true;
+  }
+  const urgentWord = find(SP + 'gap' + END, (m) => text.slice(...spanOf(m)).toLowerCase() === 'gấp');
+  if (urgentWord) {
+    mark(...spanOf(urgentWord));
+    res.urgent = true;
+  }
 
-  // ngày
-  let pm = false;
-  let m = take(/(^|\s)(hom nay|sang nay|trua nay|chieu nay|toi nay|ngay mai)(?=\s|$)/);
-  if (!m) {
-    // "mai" trần chỉ tính là ngày mai khi viết thường; "Mai" viết hoa là tên người
-    const re = /(^|\s)(mai)(?=\s|$)/g;
-    const now = cur();
-    let hit: RegExpExecArray | null;
-    while ((hit = re.exec(now))) {
-      const at = hit.index + hit[1].length;
-      if (text.slice(at, at + 3) === 'mai') {
-        for (let i = at; i < at + 3; i++) removed[i] = true;
-        m = hit;
-        break;
+  /* ---------- tìm và nuốt buổi (sáng, trưa, chiều, tối, đêm) đứng sát một cụm ngày giờ ---------- */
+  const buoiBefore = (a: number, leftCtx: BuoiCtx): { b: Buoi; a: number; e: number } | undefined => {
+    const s = cur();
+    const l = /(^|\s)(sang|trua|chieu|toi)\s*$/.exec(s.slice(0, a));
+    if (l) {
+      const a2 = l.index + l[1].length;
+      if (buoiOk(l[2] as Buoi, text.slice(a2, a2 + l[2].length), leftCtx, a2 === firstChar)) return { b: l[2] as Buoi, a: a2, e: a2 + l[2].length };
+    }
+    return undefined;
+  };
+
+  const buoiAround = (a: number, e: number, rightCtx: BuoiCtx, leftCtx: BuoiCtx): { b: Buoi; a: number; e: number } | undefined => {
+    const s = cur();
+    const r = /^(\s*)(sang|trua|chieu|toi|dem)(?=$|[\s,.;!?)])/.exec(s.slice(e));
+    if (r) {
+      const a2 = e + r[1].length;
+      if (buoiOk(r[2] as Buoi, text.slice(a2, a2 + r[2].length), rightCtx, a2 === firstChar)) return { b: r[2] as Buoi, a: a2, e: a2 + r[2].length };
+    }
+    return buoiBefore(a, leftCtx);
+  };
+
+  const spans: Array<[number, number]> = [];
+  let part = undefined as Buoi | undefined;
+  /** Nuốt cụm [a, e) cùng buổi sát bên (nếu có) và ghi nhớ vùng để dò chữ "hạn" phía trước. */
+  const cover = (a: number, e: number, rightCtx: BuoiCtx | null, leftCtx: BuoiCtx | null) => {
+    markTemporal(a, e);
+    let lo = a;
+    let hi = e;
+    if (rightCtx && leftCtx) {
+      const b = buoiAround(a, e, rightCtx, leftCtx);
+      if (b) {
+        markTemporal(b.a, b.e);
+        lo = Math.min(lo, b.a);
+        hi = Math.max(hi, b.e);
+        part = b.b;
+      }
+    }
+    spans.push([lo, hi]);
+  };
+
+  /* ---------- lặp lại ---------- */
+  let repeat: QuickAddRepeat | undefined;
+  let weeklyGeneric = false;
+  const moiWords = ['mỗi', 'moi', 'mọi'];
+  const hangWords = ['hằng', 'hàng', 'hang'];
+  const dailyM = find(SP + '(?:moi|hang)\\s+ngay' + END, (mm) => {
+    const [a, e] = spanOf(mm);
+    const [w0, w1] = text.slice(a, e).toLowerCase().split(/\s+/);
+    if (![...moiWords, ...hangWords].includes(w0)) return false;
+    if (w1 !== 'ngày' && !(w1 === 'ngay' && w0 !== 'hàng')) return false;
+    // tránh bẫy "giao hàng ngày 15/12", "nhập hàng ngày mai", "giao hàng ngày 20" (nhưng vẫn nhận "đọc sách hàng ngày 20h")
+    if (w0 === 'hàng' || w0 === 'hang') {
+      const after = cur().slice(e);
+      if (
+        /^\s+(?:(?:mai|mot|kia|hom|mung|mong|cuoi\s+tuan|t[2-7]|cn|chu\s*nhat|thu\s*(?:[2-7]|hai|ba|tu|nam|sau|bay))(?=$|[\s,.;!?)])|\d{1,2}\s*(?:\/\s*\d{1,2}|thang\s*\d{1,2})|\d{1,2}(?![a-z\d:]|[.,]\d)(?=$|[\s,.;!?)])(?!\s*(?:h\b|gio\b|ruoi\b|tieng\b|phut\b|ph\b|p\b)))/.test(
+          after,
+        )
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+  if (dailyM) {
+    markTemporal(...spanOf(dailyM));
+    repeat = { cadence: 'daily' };
+  }
+  if (!repeat) {
+    const m = find(SP + 'moi\\s+cuoi\\s+tuan' + END, (m) => wordOk(m, moiWords));
+    if (m) {
+      markTemporal(...spanOf(m));
+      repeat = { cadence: 'weekly', weekdays: [5] };
+    }
+  }
+  if (!repeat) {
+    let days: number[] = [];
+    let endAt = 0;
+    const shortWdOf = (orig: string): number => {
+      const o = orig.toLowerCase().trim();
+      if (/^[2-7]$/.test(o)) return +o - 2;
+      if (o === 'hai') return 0;
+      if (o === 'ba') return 1;
+      if (o === 'tư') return 2;
+      if (o === 'năm') return 3;
+      if (o === 'sáu') return 4;
+      if (o === 'bảy' || o === 'bay') return 5;
+      return -1;
+    };
+    const sepRe = new RegExp(
+      '^\\s*(,|va|&|/)\\s*(?:(' +
+        WD +
+        ')' +
+        WD_UNIT_GUARD +
+        '|([2-7](?![a-z\\d:])(?!\\s*(?:h|gio|ruoi|tieng|phut|ph|p|thang|trieu|nghin|ngan|ty|tr|k|cai|nguoi|lan|usd|vnd|dong|bai|cuon|tap|trang|ky|kg|g|l|ml|ly|chai|phan|goi)(?![a-z]))|(?:hai|ba|tu|nam|sau|bay)(?![a-z])' +
+        WD_UNIT_GUARD +
+        '))(?=$|[\\s,.;!?)&/])',
+    );
+    const tailRe = /^\s+((hang|moi)\s+tuan)(?=$|[\s,.;!?)])(?!\s+khi)/;
+    const m = find(SP + '(?:(moi)\\s+)?(' + WD + ')' + WD_UNIT_GUARD + '(?=$|[\\s,.;!?)&/])', (mm) => {
+      const [a, e0] = spanOf(mm);
+      const lead = mm[2] ? moiWords.includes(text.slice(a, a + mm[2].length).toLowerCase()) : false;
+      if (mm[2] && !lead) return false;
+      const wd0Start = e0 - mm[3].length;
+      const wd0 = weekdayOf(text.slice(wd0Start, e0));
+      if (wd0 < 0) return false;
+
+      const s = cur();
+      const found: number[] = [wd0];
+      let pos = e0;
+      while (true) {
+        const nx = sepRe.exec(s.slice(pos));
+        if (!nx) break;
+        const sep = nx[1];
+        if (sep === 'va') {
+          const sepOff = pos + nx[0].indexOf('va');
+          const rawSep = text.slice(sepOff, sepOff + 2).toLowerCase();
+          if (rawSep !== 'và' && rawSep !== 'va') break;
+        }
+        const itemEnd = pos + nx[0].length;
+        if (nx[2]) {
+          const itemStart = itemEnd - nx[2].length;
+          const wd = weekdayOf(text.slice(itemStart, itemEnd));
+          if (wd < 0) break;
+          found.push(wd);
+          pos = itemEnd;
+        } else {
+          const item = nx[3];
+          const itemStart = itemEnd - item.length;
+          if (/^[2-7]$/.test(item)) {
+            if (sep !== '/' && /^\s*\/\s*\d/.test(s.slice(itemEnd))) break;
+            if (sep === '/' && /^\s*\/\s*(?:\d{2}|[0189])/.test(s.slice(itemEnd))) break;
+          }
+          const wd = shortWdOf(text.slice(itemStart, itemEnd));
+          if (wd < 0) break;
+          found.push(wd);
+          pos = itemEnd;
+        }
+      }
+
+      let trail = false;
+      const tl = tailRe.exec(s.slice(pos));
+      if (tl) {
+        const tlEnd = pos + tl[0].length;
+        const tlStart = tlEnd - tl[1].length;
+        const [w0, w1] = text.slice(tlStart, tlEnd).toLowerCase().split(/\s+/);
+        const w1Ok = w1 === 'tuần' || (w1 === 'tuan' && w0 !== 'hàng');
+        const hangTrap = (w0 === 'hàng' || w0 === 'hang') && /^\s+(?:sau|toi|nay|truoc)(?=$|[\s,.;!?)])/.test(s.slice(tlEnd));
+        if ([...moiWords, ...hangWords].includes(w0) && w1Ok && !hangTrap) {
+          trail = true;
+          pos = tlEnd;
+        }
+      }
+
+      if (!lead && !trail) return false;
+      days = [...new Set(found)].sort((x, y) => x - y);
+      endAt = pos;
+      return true;
+    });
+    if (m) {
+      const [a] = spanOf(m);
+      markTemporal(a, endAt);
+      repeat = { cadence: 'weekly', weekdays: days };
+    }
+  }
+  if (!repeat) {
+    const m = find(SP + '(?:moi|hang)\\s+tuan' + END + '(?!\\s+khi)', (mm) => {
+      const [a, e] = spanOf(mm);
+      const [w0, w1] = text.slice(a, e).toLowerCase().split(/\s+/);
+      if (![...moiWords, ...hangWords].includes(w0)) return false;
+      if (w1 !== 'tuần' && !(w1 === 'tuan' && w0 !== 'hàng')) return false;
+      // tránh bẫy "bán hàng tuần sau", "nhập hàng tuần tới", "kiểm hàng tuần này", "tuần trước"
+      if ((w0 === 'hàng' || w0 === 'hang') && /^\s+(?:sau|toi|nay|truoc)(?=$|[\s,.;!?)])/.test(cur().slice(e))) return false;
+      return true;
+    });
+    if (m) {
+      markTemporal(...spanOf(m));
+      repeat = { cadence: 'weekly' };
+      weeklyGeneric = true;
+    }
+  }
+
+  /* ---------- ngày ---------- */
+  let dExplicit: IsoDate | undefined;
+  let dRel: IsoDate | undefined;
+  let dWd: IsoDate | undefined;
+  const thisYear = fromIso(ctx.today).getFullYear();
+
+  const rollDM = (d: number, mo: number, yRaw?: string): IsoDate | undefined => {
+    if (yRaw !== undefined) {
+      const y = yRaw.length === 2 ? 2000 + +yRaw : +yRaw;
+      return y >= 1000 && y <= 9999 ? realDate(y, mo, d) : undefined;
+    }
+    const c = realDate(thisYear, mo, d);
+    if (c && c >= ctx.today) return c;
+    return realDate(thisYear + 1, mo, d);
+  };
+  const FRACTION_UNIT_RE =
+    /^\s*(?:kg|g|l|ml|cai|ly|chai|phan|tieng|gio|phut|p|h|cm|m|quyen|to|goi|ky|bai|chuong|sao|viec|muc|cuon|tap|trang)(?![a-z])/;
+
+  // 15/12, ngày 15/12, 15/12/2027 (năm chỉ nhận 2 hoặc 4 chữ số)
+  {
+    let val: IsoDate | undefined;
+    const m = find(SP + '(?:(ngay)\\s+)?(\\d{1,2})\\s*/\\s*(\\d{1,2})(?:\\s*/\\s*(\\d{2}(?:\\d{2})?(?!\\d)))?' + END, (mm) => {
+      const [a, e] = spanOf(mm);
+      if (!mm[5] && /^\s*\/\s*\d/.test(cur().slice(e))) return false;
+      if (mm[2]) {
+        const kw = text.slice(a, a + 4).toLowerCase();
+        if (kw !== 'ngày' && kw !== 'ngay') return false;
+      } else if (FRACTION_UNIT_RE.test(cur().slice(e))) {
+        return false;
+      }
+      val = rollDM(+mm[3], +mm[4], mm[5]);
+      return val !== undefined;
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      cover(a, e, 'date', 'date');
+      dExplicit = val;
+    }
+  }
+  // 15 tháng 12, ngày 15 tháng 12, mùng 5 tháng 1
+  if (!dExplicit) {
+    let val: IsoDate | undefined;
+    const m = find(SP + '(?:(ngay|mung|mong)\\s+)?(\\d{1,2})\\s*thang\\s*(\\d{1,2})(?:\\s*(?:nam\\s*)?(\\d{4}))?' + END, (mm) => {
+      if (mm[2]) {
+        const kw = text.slice(mm.index + mm[1].length, mm.index + mm[1].length + 4).toLowerCase();
+        if (mm[2] === 'ngay' ? kw !== 'ngày' && kw !== 'ngay' : !['mùng', 'mồng'].includes(kw)) return false;
+      }
+      val = rollDM(+mm[3], +mm[4], mm[5]);
+      return val !== undefined;
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      cover(a, e, 'date', 'date');
+      dExplicit = val;
+    }
+  }
+  // ngày 15, mùng 5 (ngày, mùng, mồng đều đòi có dấu để tránh "trả ngay 20 triệu")
+  if (!dExplicit) {
+    let val: IsoDate | undefined;
+    const m = find(SP + '(ngay|mung|mong)\\s+(\\d{1,2})' + END + '(?!\\s+(?:tuan|nguoi|cai|lan|buoi|tieng|phut|gio))', (mm) => {
+      const kw = text.slice(mm.index + mm[1].length, mm.index + mm[1].length + 4).toLowerCase();
+      if (mm[2] === 'ngay' ? kw !== 'ngày' : !['mùng', 'mồng'].includes(kw)) return false;
+      const d = +mm[3];
+      if (d < 1 || d > 31) return false;
+      val = dayOfMonth(ctx.today, d);
+      return val !== undefined;
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      cover(a, e, 'date', 'date');
+      dExplicit = val;
+    }
+  }
+
+  // hôm nay, sáng nay, chiều nay, tối nay
+  {
+    const m = find(SP + '(hom\\s+nay|(sang|trua|chieu|toi)\\s+nay)' + END, (mm) => {
+      if (!mm[3]) return true;
+      const a = mm.index + mm[1].length;
+      return buoiOk(mm[3] as Buoi, text.slice(a, a + mm[3].length), 'nay', a === firstChar);
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      markTemporal(a, e);
+      spans.push([a, e]);
+      if (m[3]) part = m[3] as Buoi;
+      dRel = ctx.today;
+    }
+  }
+  // ngày mai, mai, mốt, ngày mốt, ngày kia (mai phải viết thường, mốt phải có dấu)
+  if (!dRel) {
+    const m = find(SP + '((?:ngay\\s+)?mai|(?:ngay\\s+)?mot|ngay\\s+kia)' + END, (mm) => {
+      const [a, e] = spanOf(mm);
+      const last = text.slice(a, e).split(/\s+/).pop() as string;
+      return mm[2].endsWith('mai') ? last === 'mai' : mm[2].endsWith('mot') ? last === 'mốt' : true;
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      cover(a, e, 'mai', 'mai');
+      dRel = addDays(ctx.today, m[2].endsWith('mai') ? 1 : 2);
+    }
+  }
+
+  // thứ 6, t6, chủ nhật, cn; kèm "tuần sau", "tuần này", "tới", "này"
+  {
+    const m = find(SP + '(' + WD + ')' + WD_UNIT_GUARD + END, (mm) => weekdayOf(text.slice(...spanOf(mm))) >= 0);
+    if (m) {
+      const [a, e] = spanOf(m);
+      const wd = weekdayOf(text.slice(a, e));
+      let lo = a;
+      let hi = e;
+      let mod: 'next' | 'this' | undefined;
+      const s = cur();
+      const weekWord = (at: number, len: number) => text.slice(at, at + len).toLowerCase();
+      const r = /^(\s*)(tuan\s+(sau|toi|nay))(?=$|[\s,.;!?)])(?!\s+khi)/.exec(s.slice(e));
+      const l = /(^|\s)(tuan\s+(sau|toi|nay))\s*$/.exec(s.slice(0, a));
+      const okWeek = (at: number, whole: string, w: string) => {
+        const o = weekWord(at + whole.length - w.length, w.length);
+        return w === 'sau' ? o === 'sau' : w === 'toi' ? o === 'tới' || o === 'toi' : o === 'này' || o === 'nay';
+      };
+      if (r && okWeek(e + r[1].length, r[2], r[3])) {
+        hi = e + r[1].length + r[2].length;
+        mod = r[3] === 'nay' ? 'this' : 'next';
+      } else if (l && okWeek(l.index + l[1].length, l[2], l[3])) {
+        lo = l.index + l[1].length;
+        mod = l[3] === 'nay' ? 'this' : 'next';
+      } else {
+        const q = /^(\s*)(toi|nay)(?=$|[\s,.;!?)])/.exec(s.slice(e));
+        if (q) {
+          const at = e + q[1].length;
+          const o = weekWord(at, 3);
+          if (o === 'tới' || o === 'này') {
+            hi = at + 3;
+            if (o === 'này') mod = 'this';
+          }
+        }
+      }
+      cover(lo, hi, 'date', 'date');
+      const monday = startOfWeek(ctx.today);
+      if (mod === 'next') dWd = addDays(addDays(monday, 7), wd);
+      else if (mod === 'this') {
+        const d = addDays(monday, wd);
+        dWd = d < ctx.today ? addDays(d, 7) : d;
+      } else dWd = nextWeekday(ctx.today, wd);
+    }
+  }
+
+  let dWeek: IsoDate | undefined;
+  if (!dExplicit && !dRel && !dWd) {
+    // cuối tuần = thứ bảy (chủ nhật gõ "cuối tuần" thì hiểu là thứ bảy tuần tới)
+    const m = find(SP + 'cuoi\\s+tuan' + END, (mm) => {
+      const o = text.slice(...spanOf(mm)).toLowerCase();
+      return o === 'cuối tuần' || o === 'cuoi tuan';
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      cover(a, e, 'date', 'date');
+      const sat = addDays(startOfWeek(ctx.today), 5);
+      dWeek = sat < ctx.today ? addDays(sat, 7) : sat;
+    }
+  }
+  if (!dExplicit && !dRel && !dWd && !dWeek) {
+    // "tuần sau" một mình: thứ hai của tuần sau
+    const m = find(SP + 'tuan\\s+(sau|toi)' + END + '(?!\\s+khi)', (mm) => {
+      const [a, e] = spanOf(mm);
+      const w = text.slice(a, e).toLowerCase().split(/\s+/);
+      if (w[0] !== 'tuần' && w[0] !== 'tuan') return false;
+      if (w[1] === 'sau' || w[1] === 'tới') return true;
+      // "tuan toi" không dấu có thể là "tuần tôi": chỉ nhận khi là chữ cuối hoặc đứng trước một con số
+      return w[1] === 'toi' && /^\s*(\d|$)/.test(cur().slice(e));
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      cover(a, e, 'date', 'date');
+      dWeek = addDays(startOfWeek(ctx.today), 7);
+    }
+  }
+
+  let date: IsoDate | undefined = dExplicit ?? dRel ?? dWd ?? dWeek;
+
+  /* ---------- giờ và thời lượng ---------- */
+  let start: number | undefined;
+  let duration: number | undefined;
+  let rangeDur = false;
+  const rejectedRanges: Array<[number, number]> = [];
+  const inRejectedRange = (a: number, e: number) => rejectedRanges.some(([ra, re]) => a < re && e > ra);
+  const prevEndWord = (a: number): boolean => {
+    const pm = /(^|\s)(\S+)(?:\s+(?:lúc|luc))?\s*$/i.exec(text.slice(0, a));
+    if (!pm) return false;
+    const pa = pm.index + pm[1].length;
+    if (removed[pa]) return false;
+    const pw = pm[2].toLowerCase();
+    return pw === 'đến' || pw === 'tới';
+  };
+
+  // khoảng giờ: từ 17h30 đến 19h30, 9h-10h, chiều 3h-5h, tối từ 7h đến 9h
+  {
+    let out = undefined as { s: number; d: number; pre?: { b: Buoi; a: number; e: number } } | undefined;
+    const m = find(RANGE, (mm) => {
+      const g1 = CLK_ANCHORED.exec(mm[3]);
+      const g2 = CLK_ANCHORED.exec(mm[6 + CLK_GROUPS]);
+      if (!g1 || !g2) return false;
+      const b1 = (mm[4 + CLK_GROUPS] || undefined) as Buoi | undefined;
+      const b2 = (mm[7 + 2 * CLK_GROUPS] || undefined) as Buoi | undefined;
+      const conn = mm[5 + CLK_GROUPS];
+      const [sa, se] = spanOf(mm);
+      if (mm[2]) {
+        const tw = text.slice(sa, sa + mm[2].length).toLowerCase();
+        if (tw !== 'từ' && tw !== 'tu') return false;
+      }
+      if (!clkOrigOk(text.slice(sa, se))) return false;
+      if (conn === 'den') {
+        const dens = (text.slice(sa, se).match(/\p{L}+/gu) ?? []).filter((w) => fold(w) === 'den');
+        if (!dens.length || !dens.every((w) => ['đến', 'den'].includes(w.toLowerCase()))) return false;
+      }
+      // các chữ buổi (và "tới"/"toi" làm liên từ khi có "từ"/"tu" trước) trong câu gốc, theo thứ tự, phải đúng dấu
+      const want: Array<Buoi | 'toi-conn'> = [];
+      if (b1) want.push(b1);
+      if (conn === 'toi') want.push('toi-conn');
+      if (b2) want.push(b2);
+      const words = (text.slice(sa, se).match(/\p{L}+/gu) ?? []).filter((w) => ['sang', 'trua', 'chieu', 'toi', 'dem'].includes(fold(w)));
+      if (words.length !== want.length) return false;
+      for (let i = 0; i < want.length; i++) {
+        if (want[i] === 'toi-conn') {
+          const lw = words[i].toLowerCase();
+          if (lw !== 'tới' && !(lw === 'toi' && mm[2])) return false;
+        } else if (!buoiOk(want[i] as Buoi, words[i], 'clock', false)) return false;
+      }
+      const preCand = !b1 ? buoiBefore(sa, 'preclock') : undefined;
+      const pre = preCand && preCand.b !== b2 ? preCand : undefined;
+      const effB1 = b1 ?? pre?.b ?? part;
+      const effB2 = b2 ?? pre?.b ?? part;
+      let c1 = clockMinutes(g1, effB1);
+      if (c1 === null) return false;
+      let c2 = clockMinutes(g2, effB2);
+      if (c2 === null) return false;
+      const h2 = +(g2[3] as string);
+      if (effB1 && !b2 && c2 <= c1 && h2 >= 1 && (h2 < 12 || (h2 === 12 && c2 === 720)) && c2 + 720 > c1) {
+        c2 += 720;
+      }
+      if (!effB1 && c1 < 720 && (c2 <= c1 || c2 - c1 > MAX_DURATION) && c1 + 720 < c2) c1 += 720;
+      const d = c2 - c1;
+      if (d <= 0 || d > MAX_DURATION) {
+        rejectedRanges.push([sa, se]);
+        return false;
+      }
+      out = { s: c1, d, pre };
+      return true;
+    });
+    if (m && out) {
+      const [a, e] = spanOf(m);
+      markTemporal(a, e);
+      let lo = a;
+      if (out.pre) {
+        markTemporal(out.pre.a, out.pre.e);
+        lo = Math.min(lo, out.pre.a);
+        part = out.pre.b;
+      }
+      spans.push([lo, e]);
+      start = out.s;
+      duration = out.d;
+      rangeDur = true;
+    }
+  }
+
+  // thời lượng dính liền: 1g30, 1h30p
+  if (duration === undefined) {
+    let mins = 0;
+    const m = find(SP + '(?:(\\d{1,2})g(\\d{2})|([1-5])h(\\d{2})\\s*(?:phut|ph|p))(?![a-z\\d])' + END, (mm) => {
+      const [a, e] = spanOf(mm);
+      if (inRejectedRange(a, e)) return false;
+      if (!clkOrigOk(text.slice(a, e))) return false;
+      const hVal = mm[2] ? +mm[2] : +mm[4];
+      const mVal = mm[2] ? +mm[3] : +mm[5];
+      if (mVal >= 60) return false;
+      mins = hVal * 60 + mVal;
+      if (mins < 5 || mins > MAX_DURATION) return false;
+      if (mm[4]) {
+        const prev = /(?:^|\s)(\S+)\s*$/.exec(text.slice(0, a));
+        if (prev) {
+          const pa = prev.index + prev[0].indexOf(prev[1]);
+          const pw = prev[1].toLowerCase();
+          if (!removed[pa] && (pw === 'lúc' || pw === 'luc' || pw === 'đêm')) return false;
+        }
+        if (buoiAround(a, e, 'clock', 'preclock')) return false;
+      }
+      return true;
+    });
+    if (m) {
+      mark(...spanOf(m));
+      duration = mins;
+    }
+  }
+
+  // một mốc giờ
+  if (start === undefined) {
+    const m = find(SP + CLK + '(?=$|[\\s,.;!?)\\-–—])', (mm) => {
+      const [a, e] = spanOf(mm);
+      if (inRejectedRange(a, e)) return false;
+      if (!clkOrigOk(text.slice(a, e))) return false;
+      // "đến 9h" / "tới 9h" là mốc kết thúc, không phải giờ hẹn: để nguyên trong tên
+      if (prevEndWord(a)) return false;
+      // "2 giờ" trơn (< 13) là thời lượng; 13..23 giờ hoặc có "lúc", phút, rưỡi, kém, buổi là giờ hẹn
+      if (mm[4] === 'gio' && +mm[3] < 13 && !mm[2] && !mm[5] && !mm[6] && !mm[7] && !mm[8] && !part && !buoiAround(a, e, 'clock', 'preclock')) return false;
+      const b = buoiAround(a, e, 'clock', 'preclock');
+      return clockMinutes(mm, b?.b ?? part) !== null;
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      const b = buoiAround(a, e, 'clock', 'preclock');
+      start = clockMinutes(m, b?.b ?? part) as number;
+      cover(a, e, 'clock', 'preclock');
+    }
+  }
+  // "lúc 9", "lúc 9 30", "lúc 1 trưa"
+  if (start === undefined) {
+    const m = find(
+      SP + 'luc\\s+(\\d{1,2})(?:\\s+(\\d{2}))?(?![\\d:])' + END + '(?!\\s*(?:p\\b|ph\\b|phut|tieng|gio\\b|h\\b|ngay|tuan|thang|nguoi|cai|lan|tr\\b|k\\b))',
+      (mm) => {
+        const [a, e] = spanOf(mm);
+        if (inRejectedRange(a, e) || prevEndWord(a)) return false;
+        if (!wordOk(mm, ['lúc', 'luc'])) return false;
+        return +mm[2] < 24 && (!mm[3] || +mm[3] < 60);
+      },
+    );
+    if (m) {
+      const [a, e] = spanOf(m);
+      const b = buoiAround(a, e, 'clock', 'preclock');
+      let h = +m[2];
+      const mi = m[3] ? +m[3] : 0;
+      const bu = b?.b ?? part;
+      if ((bu === 'chieu' || bu === 'toi') && h < 12) h += 12;
+      else if (bu === 'trua' && h >= 1 && h <= 4) h += 12;
+      else if (bu === 'dem') {
+        if (h === 12) h = 0;
+        else if (h >= 7 && h <= 11) h += 12;
+      }
+      start = h * 60 + mi;
+      cover(a, e, 'clock', 'preclock');
+    }
+  }
+
+  if (duration === undefined) {
+    // nửa tiếng
+    const half = find(SP + 'nua\\s+(?:tieng|gio)' + END, (mm) => {
+      const [a, e] = spanOf(mm);
+      return !inRejectedRange(a, e) && clkOrigOk(text.slice(a, e));
+    });
+    if (half) {
+      mark(...spanOf(half));
+      duration = 30;
+    } else {
+      // 2 tiếng, 1.5 tiếng, 2 tiếng 30, 1 tiếng rưỡi, 2 giờ
+      let mins = 0;
+      const h = find(SP + '(\\d+(?:[.,]\\d)?)\\s*(?:tieng|gio)(?:\\s*(ruoi)|\\s+(\\d{1,2})(?:\\s*(?:phut|ph|p)(?![a-z]))?)?' + END, (mm) => {
+        const [a, e] = spanOf(mm);
+        if (inRejectedRange(a, e) || !clkOrigOk(text.slice(a, e))) return false;
+        if (mm[4] && +mm[4] >= 60) return false;
+        mins = Math.round(parseFloat(mm[2].replace(',', '.')) * 60) + (mm[3] ? 30 : mm[4] ? +mm[4] : 0);
+        return mins >= 5 && mins <= MAX_DURATION;
+      });
+      if (h) {
+        mark(...spanOf(h));
+        duration = mins;
+      } else {
+        const p = find(SP + '(\\d+)\\s*(?:phut|ph|p)(?![a-z])' + END, (mm) => {
+          const [a, e] = spanOf(mm);
+          if (inRejectedRange(a, e) || !clkOrigOk(text.slice(a, e))) return false;
+          const v = +mm[2];
+          return v >= 5 && v <= MAX_DURATION;
+        });
+        if (p) {
+          mark(...spanOf(p));
+          duration = +p[2];
+        }
       }
     }
   }
-  if (m) {
-    const w = m[2];
-    pm = /^(chieu|toi)/.test(w);
-    res.due = /nay$/.test(w) ? ctx.today : addDays(ctx.today, 1);
-  } else if ((m = take(/(^|\s)(thu\s*(2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)|t([2-7])|chu nhat|cn)(?=\s|$)/))) {
-    const key = m[3] ?? m[4];
-    res.due = nextWeekday(ctx.today, key ? WD[key] : 6);
-  } else if ((m = take(/\b(\d{1,2})\/(\d{1,2})\b/))) {
-    const d = +m[1];
-    const mo = +m[2];
-    if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) {
-      const y = fromIso(ctx.today).getFullYear();
-      let cand = toIso(new Date(y, mo - 1, d));
-      if (cand < ctx.today) cand = toIso(new Date(y + 1, mo - 1, d));
-      res.due = cand;
+
+  /* ---------- hạn chót: "hạn", "hạn chót", "hạn trước", "hạn là", "trước", "deadline" ngay trước ngày giờ ---------- */
+  let deadline = false;
+  if (!repeat && spans.length) {
+    const DEADLINE_WORD_OK: Record<string, string[]> = {
+      han: ['hạn', 'han'],
+      chot: ['chót', 'chot'],
+      nop: ['nộp', 'nop'],
+      cuoi: ['cuối', 'cuoi'],
+      xong: ['xong'],
+      deadline: ['deadline'],
+      la: ['là', 'la'],
+      truoc: ['trước', 'truoc'],
+    };
+    const deadlineOk = (orig: string, folded: string) => {
+      const ow = orig.toLowerCase().split(/\s+/);
+      const fw = folded.split(/\s+/);
+      return ow.length === fw.length && fw.every((w, i) => DEADLINE_WORD_OK[w]?.includes(ow[i]));
+    };
+    for (const [a] of spans) {
+      const before = cur().slice(0, a);
+      let m = /(^|\s)((?:han(?:\s+(?:chot|nop|cuoi|xong))?|deadline)(?:\s+(?:la|truoc))?(?:\s+truoc)?|truoc)\s*:?\s*(?:(?:luc|vao|ngay)\s+)*$/.exec(before);
+      if (m) {
+        const at = m.index + m[1].length;
+        if (!deadlineOk(text.slice(at, at + m[2].length), m[2])) {
+          m = /(^|\s)(truoc)\s*:?\s*(?:(?:luc|vao|ngay)\s+)*$/.exec(before);
+          if (m && !deadlineOk(text.slice(m.index + m[1].length, m.index + m[1].length + m[2].length), m[2])) m = null;
+        }
+      }
+      if (!m) continue;
+      const at = m.index + m[1].length;
+      markTemporal(at, a);
+      deadline = true;
+      break;
     }
   }
 
-  // giờ
-  let tm = take(/(?:luc\s*)?\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?(?:\s*(sang|trua|chieu|toi))?(?=\s|$)/);
-  if (!tm) tm = take(/luc\s*(\d{1,2})(?:\s*gio)?(?:\s*(\d{2}))?(?:\s*(sang|trua|chieu|toi))?(?=\s|$)/);
-  if (tm) {
-    let h = +tm[1];
-    const mi = tm[2] ? +tm[2] : 0;
-    const part = tm[3] ?? '';
-    if ((part === 'chieu' || part === 'toi' || pm) && h < 12) h += 12;
-    if (h < 24 && mi < 60) res.dueTime = h * 60 + mi;
+  if (deadline) {
+    res.due = date ?? ctx.today;
+    if (start !== undefined) res.dueTime = start;
+    if (rangeDur) duration = undefined;
+    date = undefined;
+    start = undefined;
+  } else {
+    if (repeat) {
+      const passed = (d: IsoDate) => d === ctx.today && ctx.now !== undefined && start !== undefined && start <= ctx.now;
+      if (repeat.cadence === 'daily') {
+        if (!date) date = passed(ctx.today) ? addDays(ctx.today, 1) : ctx.today;
+      } else if (weeklyGeneric) {
+        if (!date) date = passed(ctx.today) ? addDays(ctx.today, 7) : ctx.today;
+        repeat = { cadence: 'weekly', weekdays: [weekday(date)] };
+      } else {
+        const wds = repeat.weekdays as number[];
+        let d = date ?? ctx.today;
+        for (let i = 0; i < 8; i++) {
+          if (wds.includes(weekday(d)) && !passed(d)) break;
+          d = addDays(d, 1);
+        }
+        date = d;
+      }
+    }
+    if (start !== undefined && date === undefined) date = ctx.today;
+    if (date !== undefined) res.date = date;
+    if (start !== undefined) res.start = start;
+    if (repeat) res.repeat = repeat;
   }
-  // "9h chiều" tách rời buổi
-  const part2 = res.dueTime !== undefined ? take(/(^|\s)(sang|trua|chieu|toi)(?=\s|$)/) : null;
-  if (part2 && res.dueTime !== undefined && /^(chieu|toi)/.test(part2[2]) && res.dueTime < 720) res.dueTime += 720;
+  if (duration !== undefined) res.duration = duration;
 
-  // thời lượng
-  let dm = take(/\b(\d+)\s*(?:p|ph|phut)(?=\s|$)/);
-  if (dm) res.duration = +dm[1];
-  else if ((dm = take(/\b(\d+(?:[.,]5)?)\s*(?:tieng|gio)(?=\s|$)/))) res.duration = Math.round(parseFloat(dm[1].replace(',', '.')) * 60);
-  if (res.duration !== undefined && (res.duration <= 0 || res.duration > MAX_DURATION)) delete res.duration;
-  // có giờ mà không nói ngày: hiểu là hạn trong hôm nay
-  if (res.dueTime !== undefined && res.due === undefined) res.due = ctx.today;
+  /* ---------- tên việc: bỏ liên từ còn sót sát cụm đã nhận ---------- */
+  const connectorOk = (orig: string): boolean => {
+    const lower = orig.toLowerCase();
+    if (lower === 'lúc' || lower === 'luc' || lower === 'vào' || lower === 'vao') return true;
+    return lower === 'từ' || lower === 'đến' || lower === 'ngày';
+  };
+  for (let guard = 0; guard < 6; guard++) {
+    let changed = false;
+    const re = /\S+/g;
+    let w: RegExpExecArray | null;
+    while ((w = re.exec(text))) {
+      const a = w.index;
+      const e = a + w[0].length;
+      if (removed[a] || !connectorOk(w[0])) continue;
+      const next = /\S/.exec(text.slice(e));
+      const nextAt = next ? e + next.index : -1;
+      if (nextAt !== -1 && temporalRemoved[nextAt]) {
+        markTemporal(a, e);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
 
   let title = '';
   for (let i = 0; i < text.length; i++) if (!removed[i]) title += text[i];
-  title = title.replace(/\s+luc\s*$/i, '').replace(/\s{2,}/g, ' ').trim();
+  title = title.replace(/\s{2,}/g, ' ').replace(/^[\s,;:\-–]+|[\s,;:\-–]+$/g, '');
   res.title = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
 
   if (!res.labelId && !res.newLabel && res.title) {
