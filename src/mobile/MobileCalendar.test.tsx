@@ -1,0 +1,441 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { emptyData } from '../store/seed';
+import { useStore } from '../store/store';
+import type { Task } from '../store/types';
+import { MobileCalendar } from './MobileCalendar';
+import {
+  LONG_PRESS_MS,
+  calcMovedStart,
+  calcResizedDuration,
+  detectHorizontalSwipe,
+  fmtEndClock,
+  laneBox,
+} from './calendar/useTouchSchedule';
+
+const DEC_1 = '2026-12-01';
+
+const makeTask = (over: Partial<Task> = {}): Task => ({
+  id: 't1',
+  title: 'Viết báo cáo',
+  labelId: 'viec',
+  duration: 60,
+  status: 'scheduled',
+  date: DEC_1,
+  start: 540, // 09:00
+  createdAt: '2026-11-30',
+  ...over,
+});
+
+function loadTasks(tasks: Task[]) {
+  useStore.setState({ data: { ...emptyData(), tasks }, history: [], toast: null });
+}
+
+function renderCal() {
+  return render(
+    <MemoryRouter initialEntries={['/lich']}>
+      <MobileCalendar />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(new Date(2026, 11, 1, 10, 30)); // Thứ ba 01/12/2026 10:30
+  loadTasks([]);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('useTouchSchedule helpers', () => {
+  it('calcMovedStart làm tròn 15 phút, cộng độ cuộn và kẹp trong [06:00 .. 24:00 - duration]', () => {
+    // 84px/giờ -> 42px = 30 phút
+    expect(calcMovedStart(540, 42, 0, 84, 60)).toBe(570);
+    expect(calcMovedStart(540, 21, 21, 84, 60)).toBe(570);
+    // kẹp đầu ngày 06:00 (360)
+    expect(calcMovedStart(420, -200, 0, 84, 60)).toBe(360);
+    // kẹp cuối ngày 24:00 (1440 - 90 = 1350)
+    expect(calcMovedStart(1260, 400, 0, 84, 90)).toBe(1350);
+  });
+
+  it('calcResizedDuration làm tròn 15 phút và kẹp trong [15 .. min(1080, 24:00 - start)]', () => {
+    expect(calcResizedDuration(540, 60, 42, 0, 84)).toBe(90);
+    expect(calcResizedDuration(540, 30, -100, 0, 84)).toBe(15);
+    expect(calcResizedDuration(1380, 30, 300, 0, 84)).toBe(60); // 23:00 -> tối đa 60p tới 24:00
+    expect(calcResizedDuration(360, 60, 5000, 0, 84)).toBe(1080);
+  });
+
+  it('detectHorizontalSwipe chỉ kích hoạt khi |dx| >= 56 và |dx| > 1.8 * |dy|', () => {
+    expect(detectHorizontalSwipe(-80, 10)).toBe(1);
+    expect(detectHorizontalSwipe(80, -15)).toBe(-1);
+    expect(detectHorizontalSwipe(-55, 0)).toBe(0);
+    expect(detectHorizontalSwipe(-60, 40)).toBe(0);
+    expect(detectHorizontalSwipe(10, -140)).toBe(0);
+  });
+
+  it('laneBox chia làn đều với khe 2px và fmtEndClock giữ 24:00', () => {
+    expect(laneBox(0, 2)).toEqual({ left: 'calc(0% + 1px)', width: 'calc(50% - 2px)' });
+    expect(laneBox(1, 2)).toEqual({ left: 'calc(50% + 1px)', width: 'calc(50% - 2px)' });
+    expect(fmtEndClock(1440)).toBe('24:00');
+    expect(fmtEndClock(600)).toBe('10:00');
+  });
+});
+
+describe('MobileCalendar (P2)', () => {
+  it('lùi/tới tháng (Thg 12 → Thg 11 → Thg 12 → Thg 1/2027), lùi/tới ngày, tuần, 3N và nút Hôm nay', () => {
+    renderCal();
+
+    // Chế độ Tháng: lùi và tới đầy đủ
+    fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
+    expect(screen.getByRole('button', { name: 'Thg 12' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lùi' }));
+    expect(screen.getByRole('button', { name: /Thg 11/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hôm nay' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
+    expect(screen.getByRole('button', { name: 'Thg 12' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
+    expect(screen.getByRole('button', { name: /Thg 1\/2027/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }));
+    expect(screen.getByRole('button', { name: 'Thg 12' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hôm nay' })).not.toBeInTheDocument();
+
+    // Chế độ Ngày: ±1 ngày và ±7 ngày
+    fireEvent.click(screen.getByRole('button', { name: 'Ngày' }));
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
+    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hôm nay' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tuần sau' }));
+    expect(screen.getByText('Thứ tư, 9/12')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tuần trước' }));
+    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lùi' }));
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+
+    // Chế độ 3N: ±3 ngày và nút Hôm nay
+    fireEvent.click(screen.getByRole('button', { name: '3N' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
+    expect(screen.getByText('3/12 – 5/12')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }));
+    expect(screen.queryByRole('button', { name: 'Hôm nay' })).not.toBeInTheDocument();
+  });
+
+  it('vuốt ngang đổi ngày/tháng, không đổi khi vuốt dọc hoặc bắt đầu trên nút', () => {
+    loadTasks([makeTask({ id: 't1', title: 'Họp sáng' })]);
+    renderCal();
+    const region = screen.getByRole('region', { name: 'Lịch ngày' });
+
+    // Vuốt dọc không đổi ngày
+    fireEvent.pointerDown(region, { pointerId: 1, clientX: 160, clientY: 320, button: 0, isPrimary: true });
+    fireEvent.pointerUp(region, { pointerId: 1, clientX: 175, clientY: 160 });
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+
+    // Bắt đầu trên nút khối việc không kích hoạt vuốt ngang
+    const evBtn = screen.getByRole('button', { name: /^Họp sáng,/ });
+    fireEvent.pointerDown(evBtn, { pointerId: 2, clientX: 240, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(evBtn, { pointerId: 2, clientX: 100, clientY: 205 });
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+
+    // Vuốt sang trái trên vùng lịch -> tiến 1 ngày
+    fireEvent.pointerDown(region, { pointerId: 3, clientX: 260, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(region, { pointerId: 3, clientX: 170, clientY: 210 });
+    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+
+    // Vuốt sang phải -> lùi 1 ngày
+    fireEvent.pointerDown(region, { pointerId: 4, clientX: 120, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(region, { pointerId: 4, clientX: 210, clientY: 208 });
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+
+    // Chế độ Tháng: vuốt sang trái ngay trên ô ngày (.m-cal-plant) -> sang Thg 1/2027
+    fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
+    const mRegion = screen.getByRole('region', { name: 'Lịch tháng' });
+    const plantCell = mRegion.querySelector('.m-cal-plant') as HTMLElement;
+    expect(plantCell).toBeTruthy();
+    fireEvent.pointerDown(plantCell, { pointerId: 5, clientX: 260, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(plantCell, { pointerId: 5, clientX: 140, clientY: 205 });
+    expect(screen.getByRole('button', { name: /Thg 1\/2027/ })).toBeInTheDocument();
+  });
+
+  it('chế độ 3N: hai việc trùng giờ chia thành 2 làn riêng biệt, không chồng khít', () => {
+    loadTasks([
+      makeTask({ id: 'a', title: 'Họp sản phẩm', start: 540, duration: 60 }),
+      makeTask({ id: 'b', title: 'Đọc tài liệu', start: 570, duration: 60 }),
+    ]);
+    renderCal();
+    fireEvent.click(screen.getByRole('button', { name: '3N' }));
+
+    const btnA = screen.getByRole('button', { name: /Họp sản phẩm/ });
+    const btnB = screen.getByRole('button', { name: /Đọc tài liệu/ });
+    expect(btnA.style.width).toBe('calc(50% - 2px)');
+    expect(btnB.style.width).toBe('calc(50% - 2px)');
+    expect(btnA.style.left).toBe('calc(0% + 1px)');
+    expect(btnB.style.left).toBe('calc(50% + 1px)');
+  });
+
+  it('chế độ Ngày: khối việc là button focus được và không có button lồng nhau', () => {
+    loadTasks([makeTask({ id: 't1', title: 'Thiết kế màn hình' })]);
+    const { container } = renderCal();
+
+    const evBtn = screen.getByRole('button', { name: /Thiết kế màn hình, 09:00 – 10:00/ });
+    expect(evBtn.tagName).toBe('BUTTON');
+    evBtn.focus();
+    expect(evBtn).toHaveFocus();
+
+    // Không bao giờ có <button> lồng trong <button>
+    expect(container.querySelectorAll('button button')).toHaveLength(0);
+
+    // Nút tick hoàn thành là anh em và vẫn hoạt động bình thường
+    fireEvent.click(screen.getByRole('button', { name: 'Xong: Thiết kế màn hình' }));
+    expect(useStore.getState().data.tasks[0].status).toBe('done');
+  });
+
+  it('sheet Chi tiết mở TaskEditor embedded, sửa tên/giờ lưu 1 bước và Hoàn tác được', () => {
+    loadTasks([
+      makeTask({ id: 't1', title: 'Ôn đề cũ', start: 540, duration: 45 }),
+      makeTask({ id: 't2', title: 'Việc thứ hai', start: 660, duration: 30 }),
+    ]);
+    renderCal();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Ôn đề cũ,/ }));
+    const detailDlg = screen.getByRole('dialog', { name: 'Chi tiết việc' });
+    fireEvent.click(within(detailDlg).getByRole('button', { name: 'Sửa tên, ngày, giờ, hạn chót' }));
+
+    const editDlg = screen.getByRole('dialog', { name: 'Sửa việc' });
+    fireEvent.change(within(editDlg).getByLabelText('Tên việc'), { target: { value: 'Ôn đề mới' } });
+    fireEvent.change(within(editDlg).getByLabelText('Giờ bắt đầu'), { target: { value: '14:30' } });
+    fireEvent.click(within(editDlg).getByRole('button', { name: 'Lưu' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Sửa việc' })).not.toBeInTheDocument();
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')).toMatchObject({ title: 'Ôn đề mới', start: 870 });
+    expect(useStore.getState().history).toHaveLength(1);
+
+    act(() => {
+      useStore.getState().undo();
+    });
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')).toMatchObject({ title: 'Ôn đề cũ', start: 540 });
+
+    // Mở việc khác sau khi sửa không bị kẹt ở chế độ Sửa
+    fireEvent.click(screen.getByRole('button', { name: /^Việc thứ hai,/ }));
+    expect(screen.getByRole('dialog', { name: 'Chi tiết việc' })).toBeInTheDocument();
+  });
+
+  it('khay Chưa xếp hiện cả việc có ngày chưa có giờ (lên trước) lẫn Hộp việc và mở được TaskEditor', () => {
+    loadTasks([
+      makeTask({ id: 'inb', title: 'Mua sổ tay', status: 'inbox', date: undefined, start: undefined, duration: 30 }),
+      makeTask({ id: 'td-no-time', title: 'Gọi điện xác nhận', status: 'scheduled', date: DEC_1, start: undefined, duration: 30 }),
+      makeTask({ id: 'fri-no-time', title: 'Gửi hợp đồng', status: 'scheduled', date: '2026-12-04', start: undefined, duration: 45 }),
+    ]);
+    renderCal();
+
+    const trayBtn = screen.getByRole('button', { name: /Chưa xếp/ });
+    expect(trayBtn).toHaveTextContent('3');
+    fireEvent.click(trayBtn);
+
+    const dlg = screen.getByRole('dialog', { name: 'Chưa xếp lịch' });
+    expect(within(dlg).getByText('Hôm nay · chưa có giờ')).toBeInTheDocument();
+    expect(within(dlg).getByText('T6 04/12 · chưa có giờ')).toBeInTheDocument();
+    expect(within(dlg).getByText('Mua sổ tay')).toBeInTheDocument();
+
+    // Thứ tự: việc đã có ngày lên trước việc inbox
+    const mainBtns = within(dlg).getAllByRole('button', { name: /^Sửa / });
+    expect(mainBtns.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Sửa Gọi điện xác nhận',
+      'Sửa Gửi hợp đồng',
+      'Sửa Mua sổ tay',
+    ]);
+
+    // Bấm thân việc mở TaskEditor để đặt giờ
+    fireEvent.click(mainBtns[0]);
+    const editDlg = screen.getByRole('dialog', { name: 'Sửa việc' });
+    fireEvent.change(within(editDlg).getByLabelText('Giờ bắt đầu'), { target: { value: '15:00' } });
+    fireEvent.click(within(editDlg).getByRole('button', { name: 'Lưu' }));
+
+    expect(useStore.getState().data.tasks.find((t) => t.id === 'td-no-time')).toMatchObject({ date: DEC_1, start: 900 });
+  });
+
+  it('giữ-rồi-kéo 280ms dời giờ theo bước 15 phút (kèm ghi chú trùng giờ), chặn mở chi tiết và Hoàn tác được', () => {
+    loadTasks([
+      makeTask({ id: 't1', title: 'Thiết kế giao diện', start: 540, duration: 60 }),
+      makeTask({ id: 't2', title: 'Họp nhanh', start: 600, duration: 30 }),
+    ]);
+    renderCal();
+
+    const evBtn = screen.getByRole('button', { name: /^Thiết kế giao diện,/ });
+
+    // Trượt > 8px trước 280ms -> hủy giữ-kéo, không đổi giờ
+    fireEvent.pointerDown(evBtn, { pointerId: 1, clientX: 120, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 120, clientY: 220 });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 120, clientY: 260 });
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')?.start).toBe(540);
+
+    // Giữ đủ 280ms rồi kéo xuống +42px (+30p ở 84px/giờ -> 09:30, trùng với Họp nhanh 10:00)
+    fireEvent.pointerDown(evBtn, { pointerId: 2, clientX: 120, clientY: 200, button: 0, isPrimary: true });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 120, clientY: 242 });
+    expect(screen.getAllByText('09:30 – 10:30').length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.pointerUp(window, { pointerId: 2, clientX: 120, clientY: 242 });
+    // Click phát sinh ngay sau khi thả bị chặn, không mở sheet chi tiết
+    fireEvent.click(evBtn);
+    expect(screen.queryByRole('dialog', { name: 'Chi tiết việc' })).not.toBeInTheDocument();
+
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')?.start).toBe(570);
+    expect(useStore.getState().toast?.message).toContain('trùng với “Họp nhanh”');
+    expect(useStore.getState().history).toHaveLength(1);
+
+    act(() => {
+      useStore.getState().undo();
+    });
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')?.start).toBe(540);
+
+    // pointercancel giữa chừng: hủy sạch, không lưu
+    fireEvent.pointerDown(evBtn, { pointerId: 3, clientX: 120, clientY: 200, button: 0, isPrimary: true });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    fireEvent.pointerMove(window, { pointerId: 3, clientX: 120, clientY: 284 });
+    fireEvent.pointerCancel(window, { pointerId: 3 });
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')?.start).toBe(540);
+  });
+
+  it('chế độ 3N: giữ-rồi-kéo sang cột ngày bên cạnh đổi cả ngày và giờ', () => {
+    loadTasks([makeTask({ id: 't1', title: 'Đọc sách', date: DEC_1, start: 540, duration: 60 })]);
+    const { container } = renderCal();
+    fireEvent.click(screen.getByRole('button', { name: '3N' }));
+
+    const cols = container.querySelectorAll<HTMLElement>('.m-cal-3d-col');
+    expect(cols).toHaveLength(3);
+    cols.forEach((col, i) => {
+      col.getBoundingClientRect = () =>
+        ({ left: 50 + i * 100, right: 150 + i * 100, top: 100, bottom: 1300, width: 100, height: 1200, x: 50 + i * 100, y: 100, toJSON: () => ({}) }) as DOMRect;
+    });
+
+    const evBtn = screen.getByRole('button', { name: /Đọc sách/ });
+    fireEvent.pointerDown(evBtn, { pointerId: 1, clientX: 200, clientY: 300, button: 0, isPrimary: true });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    // Kéo sang cột thứ 3 (2026-12-02, clientX = 300) và xuống 34px (+30p ở 68px/giờ)
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 300, clientY: 334 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 300, clientY: 334 });
+
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')).toMatchObject({ date: '2026-12-02', start: 570 });
+  });
+
+  it('kéo tay nắm .m-cal-rz đổi thời lượng theo bước 15 phút và Hoàn tác được', () => {
+    loadTasks([makeTask({ id: 't1', title: 'Luyện nghe', start: 540, duration: 60 })]);
+    const { container } = renderCal();
+
+    const rz = container.querySelector<HTMLElement>('.m-cal-rz')!;
+    expect(rz).toHaveAttribute('aria-label', 'Kéo để đổi thời lượng');
+
+    fireEvent.pointerDown(rz, { pointerId: 1, clientX: 120, clientY: 300, button: 0, isPrimary: true });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 120, clientY: 342 }); // +42px = +30p
+    expect(screen.getByText('09:00 – 10:30 · 1 giờ 30')).toBeInTheDocument();
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 120, clientY: 342 });
+
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')?.duration).toBe(90);
+    expect(useStore.getState().history).toHaveLength(1);
+
+    act(() => {
+      useStore.getState().undo();
+    });
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')?.duration).toBe(60);
+
+    // pointercancel không lưu
+    fireEvent.pointerDown(rz, { pointerId: 2, clientX: 120, clientY: 300, button: 0, isPrimary: true });
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 120, clientY: 384 });
+    fireEvent.pointerCancel(window, { pointerId: 2 });
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't1')?.duration).toBe(60);
+  });
+
+  it('sheet Thêm lịch mới cho nhập giờ 22:30 + 90p (tới 24:00), 120p và báo lỗi khi vượt 24:00', () => {
+    renderCal();
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm lịch' }));
+
+    const dlg = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
+    const titleInput = within(dlg).getByRole('textbox', { name: 'Tên việc mới' });
+    const timeInput = within(dlg).getByLabelText('Giờ bắt đầu') as HTMLInputElement;
+    const durInput = within(dlg).getByLabelText('Thời lượng (phút)') as HTMLInputElement;
+    const saveBtn = within(dlg).getByRole('button', { name: 'Lưu lên Lịch' });
+
+    // Quá 24:00 -> báo lỗi và khóa nút Lưu
+    fireEvent.change(timeInput, { target: { value: '23:00' } });
+    fireEvent.change(durInput, { target: { value: '90' } });
+    expect(within(dlg).getByRole('alert')).toHaveTextContent('24:00');
+    expect(saveBtn).toBeDisabled();
+
+    // Thời lượng < 5p -> báo lỗi
+    fireEvent.change(durInput, { target: { value: '3' } });
+    expect(within(dlg).getByRole('alert')).toHaveTextContent('5 đến 1080');
+    expect(saveBtn).toBeDisabled();
+
+    // Nhập 22:30 và 90 phút -> kết thúc 24:00, lưu thành công
+    fireEvent.change(titleInput, { target: { value: 'Đọc sách tối' } });
+    fireEvent.change(timeInput, { target: { value: '22:30' } });
+    fireEvent.change(durInput, { target: { value: '90' } });
+    expect(saveBtn).toBeEnabled();
+    fireEvent.click(saveBtn);
+
+    expect(useStore.getState().data.tasks[0]).toMatchObject({
+      title: 'Đọc sách tối',
+      date: DEC_1,
+      start: 1350,
+      duration: 90,
+      status: 'scheduled',
+    });
+
+    // Mở lại và chọn 22:00 + chip 120p -> lưu thành công
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm lịch' }));
+    const dlg2 = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
+    fireEvent.change(within(dlg2).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Học sâu' } });
+    fireEvent.change(within(dlg2).getByLabelText('Giờ bắt đầu'), { target: { value: '22:00' } });
+    fireEvent.click(within(dlg2).getByRole('button', { name: '120p' }));
+    fireEvent.click(within(dlg2).getByRole('button', { name: 'Lưu lên Lịch' }));
+
+    expect(useStore.getState().data.tasks[0]).toMatchObject({
+      title: 'Học sâu',
+      date: DEC_1,
+      start: 1320,
+      duration: 120,
+      status: 'scheduled',
+    });
+  });
+
+  it('chế độ Tháng giữ danh sách việc (gồm cả việc chưa có giờ) và mở chi tiết sửa được', () => {
+    loadTasks([
+      makeTask({ id: 't1', title: 'Chạy bộ sáng', date: DEC_1, start: 420, duration: 30 }),
+      makeTask({ id: 't2', title: 'Đóng tiền điện', date: DEC_1, start: undefined, duration: 15 }),
+    ]);
+    renderCal();
+    fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
+
+    expect(screen.getByText('Chạy bộ sáng')).toBeInTheDocument();
+    expect(screen.getByText('Đóng tiền điện')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Đóng tiền điện/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Chi tiết việc' });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Sửa tên, ngày, giờ, hạn chót' }));
+    const editDlg = screen.getByRole('dialog', { name: 'Sửa việc' });
+    fireEvent.change(within(editDlg).getByLabelText('Giờ bắt đầu'), { target: { value: '19:00' } });
+    fireEvent.click(within(editDlg).getByRole('button', { name: 'Lưu' }));
+
+    expect(useStore.getState().data.tasks.find((t) => t.id === 't2')).toMatchObject({ date: DEC_1, start: 1140 });
+  });
+});
