@@ -12,6 +12,7 @@ import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { BottomSheet } from './BottomSheet';
+import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
 
@@ -176,9 +177,8 @@ export function MobileInbox() {
               )}
 
               {filtered.length === 0 ? (
-                <div className="m-card" style={{ padding: 28, textAlign: 'center' }}>
-                  <div className="m-display" style={{ fontSize: 16, fontWeight: 800 }}>Hộp việc trống trơn</div>
-                  <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>Chạm nút + bên dưới để ghi nhanh việc mới.</p>
+                <div className="m-card">
+                  <EmptyState art="inbox" title="Hộp việc trống trơn" description="Chạm nút + bên dưới để ghi nhanh việc mới." />
                 </div>
               ) : (
                 <div className="m-glass-list">
@@ -286,8 +286,7 @@ export function MobileInbox() {
                   );
                 })() : (
                   <div className="m-card" style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24 }}>
-                    <b style={{ fontSize: 18 }}>Hộp việc trống trơn</b>
-                    <span style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.65)', marginTop: 4 }}>Đầu óc nhẹ hẳn rồi.</span>
+                    <EmptyState art="inbox" title="Hộp việc trống trơn" description="Đầu óc nhẹ hẳn rồi." />
                   </div>
                 )}
               </div>

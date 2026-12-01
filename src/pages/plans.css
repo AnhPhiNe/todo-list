@@ -2,21 +2,60 @@
 .pg-plans .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 26px 24px}
 .pl{display:flex;flex-direction:column;gap:0;max-width:720px;color:#fff}
 .pl-sec{display:flex;flex-direction:column;gap:10px;padding:18px 0;border-top:1px solid rgba(255,255,255,.11)}
-.pl-sec:first-child{border-top:0;padding-top:4px}
 .pl-h{margin:0;font:700 15px/1.3 var(--fd,inherit);color:#fff;letter-spacing:-.01em}
 .pl-note,.pl-hint{margin:0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.86)}
+.pl-note--c{text-align:center;text-wrap:balance}
 .pl-hint{font-size:12.5px;color:rgba(255,255,255,.78)}
 
-/* Số dư */
-.pl-balance{position:relative}
-.pl-big{margin:0;font:700 17px/1.2 var(--fb,inherit);color:#fff}
-.pl-big b{font:800 40px/1 var(--fd,inherit);letter-spacing:-.03em;color:#fff}
-.pl-big span[aria-hidden]{color:#CFC6FF;font-size:22px}
-.pl-big--text{font:800 24px/1.2 var(--fd,inherit);color:#DCD4FF}
-.pl-sub{margin:0;font-size:14px;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
+/* Thẻ số dư: số lượt lớn và vòng tiến độ */
+.pl-hero{display:flex;align-items:center;gap:18px;padding:16px 20px;border-radius:22px;background:linear-gradient(135deg,rgba(143,123,255,.22),rgba(108,140,255,.08)),rgba(255,255,255,.04);border:1px solid rgba(180,168,255,.32)}
+.pl-ring{width:76px;height:76px;flex:none}
+.pl-ring circle{fill:none;stroke-width:7}
+.pl-ring-track{stroke:rgba(255,255,255,.14)}
+.pl-ring-bar{stroke:#A596FF;stroke-linecap:round}
+.pl-ring-spark{fill:#D8D0FF}
+.pl-hero-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pl-hero-txt .pl-h{font-size:13px;color:rgba(255,255,255,.86);font-weight:600}
+.pl-big{margin:0;font:700 17px/1.15 var(--fb,inherit);color:#fff}
+.pl-big b{font:800 44px/1 var(--fd,inherit);letter-spacing:-.03em;color:#fff;margin-right:2px}
+.pl-big--text{font:800 26px/1.2 var(--fd,inherit);color:#E4DEFF}
+.pl-sub{margin:0;font-size:13.5px;color:rgba(255,255,255,.86);font-variant-numeric:tabular-nums}
+.pl-hero+.pl-sec,.pl-login+.pl-sec{border-top:0;padding-top:16px}
 
-/* Nhập mã */
-.pl-redeem{display:flex;flex-direction:column;gap:8px}
+/* Chưa đăng nhập: băng gọn */
+.pl-login{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:18px;background:rgba(255,255,255,.08)}
+.pl-login p{margin:0;flex:1 1 240px;font-size:13px;line-height:1.5;color:rgba(255,255,255,.9)}
+.pl-login button{flex:none}
+
+/* Hai gói cạnh nhau, kể cả ở 375px */
+.pl-plans{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pl-plan{position:relative;display:flex;flex-direction:column;gap:2px;padding:14px 14px 12px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.pl-plan--best{border-color:rgba(255,210,122,.6);background:rgba(255,210,122,.08)}
+.pl-plan b{font-size:14px}
+.pl-plan span{display:block}
+.pl-badge{position:absolute;top:-10px;right:12px;padding:2px 10px;border-radius:99px;background:#FFD27A;color:#3A2A00;font:800 11.5px/1.5 var(--fb,inherit);font-style:normal}
+.pl-price{font:800 22px/1.2 var(--fd,inherit);color:#FFD27A;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.pl-credits{font-size:14px;font-weight:700;color:#fff}
+.pl-save{margin-top:2px;font-size:12.5px;font-weight:800;color:#FFD27A;font-variant-numeric:tabular-nums}
+.pl-pnote{font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.86)}
+.pl-acts{display:flex;flex-wrap:wrap;gap:8px}
+.pl--desktop .pl-acts .b.w{height:44px;padding:0 26px}
+.pl--mobile .pl-acts>*{flex:1 1 100%}
+.pl-acts a.m-btn{display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none}
+.pl-acts a.b{text-decoration:none}
+
+/* Dòng mở rộng: "Đã có mã?", Lịch sử nạp, Hỏi nhanh */
+.pl-redeem-sec{padding:4px 0 8px;gap:0}
+.pl-link,.pl-fold>summary{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0 2px;font:600 14px var(--fb,inherit);color:rgba(255,255,255,.9);text-align:left;cursor:pointer;list-style:none}
+.pl-fold>summary::-webkit-details-marker{display:none}
+.pl-link span{font-weight:800;color:#fff;text-decoration:underline;text-underline-offset:3px}
+.pl-link i,.pl-fold>summary::after{margin-left:auto;font-style:normal;font-size:18px;line-height:1;color:rgba(255,255,255,.78);transition:transform .2s}
+.pl-fold>summary::after{content:"›"}
+.pl-link[aria-expanded="true"] i,.pl-fold[open]>summary::after{transform:rotate(90deg)}
+.pl-fold{border-top:1px solid rgba(255,255,255,.11)}
+.pl-fold>summary{font-weight:700}
+.pl-fold[open]{padding-bottom:12px}
+.pl-redeem{display:flex;flex-direction:column;gap:8px;padding:4px 0 10px}
 .pl-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
 .pl-input{flex:1 1 220px;min-width:0;height:44px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);color:#fff;font:700 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;outline:none;text-transform:uppercase}
 .pl-input::placeholder{color:rgba(255,255,255,.62);text-transform:none}
@@ -27,16 +66,8 @@
 .pl-result--ok{color:#9BF0C6}
 .pl-result--err{color:#FFB3A1}
 
-/* Các gói */
-.pl-plans{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.pl-plans li{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
-.pl-plans li b{font-size:14px}
-.pl-plans li span{display:block}
-.pl-price{font:800 20px var(--fd,inherit);color:#FFD27A;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.pl-price small{font-size:12px;font-weight:700;color:rgba(255,255,255,.8);margin-left:2px}
-.pl-credits{font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.88)}
-.pl-acts{display:flex;flex-wrap:wrap;gap:8px}
-.pl--mobile .pl-acts>*{flex:1 1 100%}
+/* Cần thêm lượt thử */
+.pl-trial{gap:8px}
 
 /* Lịch sử */
 .pl-history{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -51,7 +82,13 @@
 .pl-faq dt{font-size:13.5px;font-weight:700}
 .pl-faq dd{margin:2px 0 0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.86)}
 
-.pl--mobile .pl-plans{grid-template-columns:1fr}
 .pl--mobile .pl-input{height:48px}
-.pl--mobile .pl-sec{padding:16px 2px}
-.pl--mobile .pl-sec:first-child{padding-top:6px}
+.pl--mobile .pl-hero{padding:14px 16px;gap:14px}
+.pl--mobile .pl-big b{font-size:40px}
+.pl--mobile .pl-plan{padding:14px 12px 12px}
+.pl--mobile .pl-price{font-size:20px}
+.pl--mobile .pl-sec{padding:14px 2px}
+.pl--mobile .pl-hero+.pl-sec,.pl--mobile .pl-login+.pl-sec{padding-top:16px}
+.pl--mobile .pl-redeem-sec{padding:2px 2px 6px}
+
+@media (prefers-reduced-motion:reduce){.pl-link i,.pl-fold>summary::after{transition:none}}

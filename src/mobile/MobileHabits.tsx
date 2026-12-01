@@ -7,6 +7,7 @@ import { useClock } from '../lib/useClock';
 import { addHabit, addReminderBlock, removeHabit, toggleHabitDay } from '../store/habits';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
+import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
 
 export function MobileHabits() {
@@ -71,9 +72,8 @@ export function MobileHabits() {
         </div>
 
         {data.habits.length === 0 ? (
-          <div className="m-card" style={{ padding: 28, textAlign: 'center' }}>
-            <b>Chưa có thói quen nào</b>
-            <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>Bấm “+ Mới” để bắt đầu một thói quen nhỏ hằng ngày.</p>
+          <div className="m-card">
+            <EmptyState art="habit" title="Chưa có thói quen nào" description="Bấm “+ Mới” để bắt đầu một thói quen nhỏ hằng ngày." />
           </div>
         ) : (
           data.habits.map((h) => {

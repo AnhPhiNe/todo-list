@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { HintToggle } from '../components/HintToggle';
+import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { useHint } from '../lib/hint';
 import { PageHeader } from '../components/PageHeader';
@@ -168,12 +169,17 @@ export function HabitsPage() {
 
       {habits.length === 0 ? (
         <div className="empty">
-          <Icon name="leaf" size={44} />
-          <p>Chưa có thói quen nào. Gieo một thói quen nhỏ rồi tick mỗi ngày để lên chuỗi.</p>
-          <button className="b w" type="button" data-hpop-opener onClick={(e) => openPop(null, e.currentTarget)}>
-            <Icon name="plus" />
-            Thêm thói quen
-          </button>
+          <EmptyState
+            art="habit"
+            title="Chưa có thói quen nào"
+            description="Gieo một thói quen nhỏ rồi tick mỗi ngày để lên chuỗi."
+            action={
+              <button className="b w" type="button" data-hpop-opener onClick={(e) => openPop(null, e.currentTarget)}>
+                <Icon name="plus" />
+                Thêm thói quen
+              </button>
+            }
+          />
         </div>
       ) : (
         <div className="body">

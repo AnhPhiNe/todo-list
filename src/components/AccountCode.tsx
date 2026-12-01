@@ -26,14 +26,14 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /** "Mã tài khoản: XXXX-XXXX" kèm nút sao chép, để người dùng gửi cho mình khi liên hệ. */
-export function AccountCode({ userId, buttonClass }: { userId: string | null | undefined; buttonClass: string }) {
+export function AccountCode({ userId, buttonClass, label = 'Mã tài khoản' }: { userId: string | null | undefined; buttonClass: string; label?: string }) {
   const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle');
   const code = accountCode(userId);
   if (!code) return null;
   return (
     <div className="acct-code">
       <span>
-        Mã tài khoản: <b>{code}</b>
+        {label}: <b>{code}</b>
       </span>
       <button
         type="button"

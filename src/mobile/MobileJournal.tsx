@@ -22,6 +22,7 @@ import { useStore } from '../store/store';
 import { useAuth } from '../store/auth';
 import type { JournalEntry } from '../store/types';
 import { BottomSheet } from './BottomSheet';
+import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
 
 const QUESTIONS = [
@@ -278,8 +279,12 @@ export function MobileJournal() {
           </div>
 
           {entries.length === 0 ? (
-            <div className="m-card" style={{ padding: 24, textAlign: 'center', color: 'rgba(255,255,255,0.65)', fontSize: 13 }}>
-              Chưa có trang ký ức nào khớp bộ lọc.
+            <div className="m-card">
+              <EmptyState
+                art="journal"
+                title={filterMood === null ? 'Chưa có trang ký ức nào' : 'Không có trang nào khớp'}
+                description={filterMood === null ? 'Trang đầu tiên bắt đầu từ hôm nay.' : 'Thử bỏ bộ lọc cảm xúc để xem lại tất cả.'}
+              />
             </div>
           ) : (
             <div className="m-glass-list">

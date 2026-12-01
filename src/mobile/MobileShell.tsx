@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } fr
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
+import { NightDecor } from '../components/NightDecor';
 import { Scene } from '../components/Scene';
 import { SyncActions } from '../components/SyncActions';
 import { GoogleCalendarSettings } from '../components/GoogleCalendarSettings';
@@ -121,13 +122,15 @@ export function MobileShell() {
   const inMore = MORE_PATHS.has(pathname);
   const sky = useMemo(() => computeSky(now), [now]);
   const sceneBg: React.CSSProperties = {
-    background: `linear-gradient(180deg, ${sky.vars['--s0']}, ${sky.vars['--s1']} 62%, ${sky.vars['--s2']})`,
+    background: `linear-gradient(180deg, ${sky.vars['--band0']}, ${sky.vars['--band1']} 62%, ${sky.vars['--band2']})`,
   };
 
   useEffect(() => {
     const root = document.documentElement;
     Object.entries(sky.vars).forEach(([k, v]) => root.style.setProperty(k, v));
     root.dataset.nen = 'lai';
+    if (sky.night >= 0.5) root.dataset.night = '1';
+    else delete root.dataset.night;
   }, [sky]);
 
   const inboxCount = data.tasks.filter((t) => t.status === 'inbox').length;
@@ -163,6 +166,7 @@ export function MobileShell() {
         )}
         {!isToday && (
           <div className="m-horizon" aria-hidden="true">
+            <NightDecor night={sky.night} />
             <svg viewBox="0 0 600 90" preserveAspectRatio="none">
               <path d="M0 70 Q160 32 330 56 T600 44 L600 90 L0 90 Z" fill="var(--s2)" opacity=".14" />
               <path d="M0 78 Q210 50 410 68 T600 58 L600 90 L0 90 Z" fill="var(--s1)" opacity=".1" />

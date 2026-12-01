@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { computeSky } from '../lib/sky';
 import { useClock } from '../lib/useClock';
+import { NightDecor } from './NightDecor';
 
 /** Dải trời ở đầu các trang phụ: màu theo giờ (biến --s0..--s2 do Scene đặt), đồi và một mầm nhỏ (không vẽ mặt trời: hàng tiêu đề không có chỗ trống ổn định, quả cầu sẽ đè nút). */
 export function SkyBand() {
@@ -8,6 +9,7 @@ export function SkyBand() {
   const sky = useMemo(() => computeSky(now), [now]);
   return (
     <div className="page-horizon" aria-hidden="true">
+      <NightDecor night={sky.night} />
       <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
         <path d="M0 92 Q280 42 620 74 T1200 58 L1200 120 L0 120 Z" fill={sky.hills[1]} opacity=".7" />
         <path d="M0 104 Q380 68 780 90 T1200 80 L1200 120 L0 120 Z" fill={sky.hills[2]} opacity=".85" />

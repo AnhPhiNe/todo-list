@@ -3,7 +3,7 @@ import { dayLabel, dayShort, draftDiffers, draftHasText, entryQuote, listEntries
 import { WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import type { Drafts } from '../../store/journal';
 import type { JournalEntry } from '../../store/types';
-import { BOOK, Glyph } from './parts';
+import { EmptyState } from '../../components/EmptyState';
 
 interface Props {
   entries: JournalEntry[];
@@ -137,11 +137,16 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
         })}
         {!items.length && total === 0 && (
           <div className="nil">
-            <Glyph d={BOOK} size={28} />
-            <p>Chưa có trang nào. Trang đầu tiên bắt đầu từ hôm nay.</p>
-            <button type="button" className="b sm w" onClick={onWriteFirst}>
-              Viết trang đầu tiên
-            </button>
+            <EmptyState
+              art="journal"
+              title="Chưa có trang nào"
+              description="Trang đầu tiên bắt đầu từ hôm nay."
+              action={
+                <button type="button" className="b sm w" onClick={onWriteFirst}>
+                  Viết trang đầu tiên
+                </button>
+              }
+            />
           </div>
         )}
         {!items.length && total > 0 && (

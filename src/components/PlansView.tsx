@@ -1,9 +1,9 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { listMyCreditKeys, redeemCreditKey, type CreditKeyRecord } from '../lib/credits';
-import { PLAN_KEEP_NOTE, PLAN_FREE_NOTE, PLANS, REFUND_NOTE, fmtVnd } from '../lib/plans';
+import { CONTACT_THREADS_URL, PLAN_NO_EXPIRY, PLAN_UNIT_NOTE, PLANS, REFUND_NOTE, bestValuePlanId, fmtVnd, savingsPct } from '../lib/plans';
 import { usePlanContact } from '../lib/usePlanContact';
-import { FREE_BETA_CREDITS, creditBreakdown, useAuth } from '../store/auth';
 import { AccountCode } from './AccountCode';
+import { FREE_BETA_CREDITS, creditBreakdown, totalCredits, useAuth } from '../store/auth';
 import '../pages/plans.css';
 
 type Variant = 'desktop' | 'mobile';
@@ -15,18 +15,36 @@ function fmtDate(iso: string): string {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 }
 
+/** Vòng tiến độ số lượt còn lại (tím Dusk Iris vì đây là lượt của Trợ lý); `frac` 0..1. */
+function CreditRing({ frac, unlimited }: { frac: number; unlimited: boolean }) {
+  const r = 30;
+  const c = 2 * Math.PI * r;
+  const f = unlimited ? 1 : Math.max(0, Math.min(1, frac));
+  return (
+    <svg className="pl-ring" viewBox="0 0 76 76" aria-hidden="true">
+      <circle cx="38" cy="38" r={r} className="pl-ring-track" />
+      <circle cx="38" cy="38" r={r} className="pl-ring-bar" strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 38 38)" />
+      <path className="pl-ring-spark" d="M38 27l2.6 7.4L48 37l-7.4 2.6L38 47l-2.6-7.4L28 37l7.4-2.6z" />
+    </svg>
+  );
+}
+
 /** Phần thân trang "Gói và lượt", dùng chung cho desktop và điện thoại. */
 export function PlansView({ variant }: { variant: Variant }) {
   const mobile = variant === 'mobile';
   const user = useAuth((s) => s.user);
   const profile = useAuth((s) => s.profile);
   const openAuth = useAuth((s) => s.openAuthModal);
+  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const contact = usePlanContact(variant);
   const primary = mobile ? 'm-btn m-btn--primary' : 'b w';
   const ghost = mobile ? 'm-btn' : 'b sm';
   const inputId = useId();
   const hintId = useId();
+  const redeemPanelId = useId();
+  const codeRef = useRef<HTMLInputElement>(null);
 
+  const [redeemOpen, setRedeemOpen] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -42,6 +60,11 @@ export function PlansView({ variant }: { variant: Variant }) {
       alive = false;
     };
   }, [userId]);
+
+  // mở ô nhập mã thì đưa con trỏ vào ô ngay
+  useEffect(() => {
+    if (redeemOpen) codeRef.current?.focus();
+  }, [redeemOpen]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -61,38 +84,28 @@ export function PlansView({ variant }: { variant: Variant }) {
 
   const exempt = Boolean(profile?.aiTrialExempt);
   const isPro = profile?.plan === 'pro';
+  const unlimited = exempt || isPro;
   const { trial, paid, total } = creditBreakdown(profile);
-
-  const planList = (
-    <ul className="pl-plans" aria-label="Các gói Trợ lý">
-      {PLANS.map((p) => (
-        <li key={p.id}>
-          <b>{p.name}</b>
-          <span className="pl-price">
-            {fmtVnd(p.priceVnd)}
-          </span>
-          <span className="pl-credits">
-            {p.credits} lượt · {p.note}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
+  const granted = totalCredits(profile);
+  const best = bestValuePlanId();
 
   return (
     <div className={`pl pl--${variant}`}>
       {user ? (
-        <>
-          <section className="pl-sec pl-balance" aria-labelledby={`${inputId}-bal`}>
+        <section className="pl-hero" aria-labelledby={`${inputId}-bal`}>
+          <CreditRing frac={granted > 0 ? total / granted : 0} unlimited={unlimited} />
+          <div className="pl-hero-txt">
             <h2 id={`${inputId}-bal`} className="pl-h">
               Lượt Trợ lý của bạn
             </h2>
-            {exempt || isPro ? (
-              <p className="pl-big pl-big--text">{exempt ? 'Miễn lượt thử AI' : 'Gói Pro'}</p>
+            {unlimited ? (
+              <>
+                <p className="pl-big pl-big--text">Không giới hạn</p>
+                <p className="pl-sub">{exempt ? 'Miễn lượt thử AI' : 'Gói Pro'}</p>
+              </>
             ) : (
               <>
                 <p className="pl-big">
-                  <span aria-hidden="true">✦ </span>
                   <b className="m-num">{total}</b> lượt còn lại
                 </p>
                 <p className="pl-sub m-num">
@@ -100,53 +113,14 @@ export function PlansView({ variant }: { variant: Variant }) {
                 </p>
               </>
             )}
-            <p className="pl-note">
-              {PLAN_FREE_NOTE} {PLAN_KEEP_NOTE}
-            </p>
-          </section>
-
-          <section className="pl-sec">
-            <form className="pl-redeem" onSubmit={(e) => void submit(e)} noValidate>
-              <label htmlFor={inputId} className="pl-h">
-                Nhập mã
-              </label>
-              <div className="pl-row">
-                <input
-                  id={inputId}
-                  className={mobile ? 'm-input pl-input' : 'pl-input'}
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value);
-                    if (feedback) setFeedback(null);
-                  }}
-                  placeholder="NHIP-XXXX-XXXX-XXXX"
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  aria-describedby={hintId}
-                />
-                <button type="submit" className={primary} disabled={busy || !code.trim()} aria-busy={busy}>
-                  {busy ? 'Đang kiểm tra…' : 'Thêm lượt'}
-                </button>
-              </div>
-              <p id={hintId} className="pl-hint">
-                Mã nhận được sau khi mua gói. Mỗi mã dùng một lần.
-              </p>
-              <p className={`pl-result${feedback ? ` pl-result--${feedback.tone}` : ''}`} role="status" aria-live="polite">
-                {feedback?.text ?? ''}
-              </p>
-            </form>
-          </section>
-        </>
-      ) : (
-        <section className="pl-sec" aria-label="Đăng nhập">
-          <p className="pl-note">Đăng nhập để xem số lượt còn lại và nhập mã nạp lượt. Bạn nhận {FREE_BETA_CREDITS} lượt thử khi đăng ký.</p>
-          <div className="pl-acts">
-            <button type="button" className={primary} onClick={openAuth}>
-              Đăng nhập
-            </button>
           </div>
+        </section>
+      ) : (
+        <section className="pl-login" aria-label="Đăng nhập">
+          <p>Đăng nhập để xem số lượt còn lại. Bạn nhận {FREE_BETA_CREDITS} lượt thử khi đăng ký.</p>
+          <button type="button" className={ghost} onClick={openAuth}>
+            Đăng nhập
+          </button>
         </section>
       )}
 
@@ -154,21 +128,94 @@ export function PlansView({ variant }: { variant: Variant }) {
         <h2 id={`${inputId}-plans`} className="pl-h">
           Các gói
         </h2>
-        {planList}
-        <p className="pl-note">Gửi kèm mã tài khoản khi liên hệ để mình cộng lượt đúng người.</p>
-        {user && <AccountCode userId={user.id} buttonClass={ghost} />}
+        <ul className="pl-plans" aria-label="Các gói Trợ lý">
+          {PLANS.map((p) => (
+            <li key={p.id} className={p.id === best ? 'pl-plan pl-plan--best' : 'pl-plan'}>
+              {p.id === best && <em className="pl-badge">Lợi hơn</em>}
+              <b>{p.name}</b>
+              <span className="pl-price">{fmtVnd(p.priceVnd)}</span>
+              <span className="pl-credits">{p.credits} lượt Trợ lý</span>
+              <span className="pl-pnote">{PLAN_NO_EXPIRY}</span>
+              {p.id === best && savingsPct(p) > 0 && <span className="pl-save m-num">Tiết kiệm ~{savingsPct(p)}%</span>}
+            </li>
+          ))}
+        </ul>
         <div className="pl-acts">
-          <button type="button" className={user ? primary : ghost} onClick={contact}>
+          <button type="button" className={primary} onClick={contact}>
             Liên hệ mua gói
           </button>
         </div>
+        <p className="pl-note pl-note--c">{PLAN_UNIT_NOTE}</p>
+        {user && <AccountCode userId={user.id} buttonClass={ghost} label="Gửi kèm mã tài khoản" />}
       </section>
 
       {user && (
-        <section className="pl-sec" aria-labelledby={`${inputId}-his`}>
-          <h2 id={`${inputId}-his`} className="pl-h">
-            Lịch sử nạp
-          </h2>
+        <section className="pl-sec pl-redeem-sec">
+          <button
+            type="button"
+            className="pl-link"
+            aria-expanded={redeemOpen}
+            aria-controls={redeemPanelId}
+            onClick={() => setRedeemOpen((v) => !v)}
+          >
+            Đã có mã? <span>Nhập mã</span>
+            <i aria-hidden="true">›</i>
+          </button>
+          <form id={redeemPanelId} className="pl-redeem" hidden={!redeemOpen} onSubmit={(e) => void submit(e)} noValidate>
+            <div className="pl-row">
+              <input
+                id={inputId}
+                ref={codeRef}
+                className={mobile ? 'm-input pl-input' : 'pl-input'}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  if (feedback) setFeedback(null);
+                }}
+                aria-label="Nhập mã"
+                placeholder="NHIP-XXXX-XXXX-XXXX"
+                autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-describedby={hintId}
+              />
+              <button type="submit" className={primary} disabled={busy || !code.trim()} aria-busy={busy}>
+                {busy ? 'Đang kiểm tra…' : 'Thêm lượt'}
+              </button>
+            </div>
+            <p id={hintId} className="pl-hint">
+              Mã nhận được sau khi mua gói. Mỗi mã dùng một lần.
+            </p>
+            <p className={`pl-result${feedback ? ` pl-result--${feedback.tone}` : ''}`} role="status" aria-live="polite">
+              {feedback?.text ?? ''}
+            </p>
+          </form>
+        </section>
+      )}
+
+      <section className="pl-sec pl-trial" aria-labelledby={`${inputId}-trial`}>
+        <h2 id={`${inputId}-trial`} className="pl-h">
+          Muốn thử thêm?
+        </h2>
+        <p className="pl-note">Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.</p>
+        <div className="pl-acts">
+          {CONTACT_THREADS_URL ? (
+            <a className={ghost} href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
+              Nhắn mình qua Threads
+            </a>
+          ) : (
+            <button type="button" className={ghost} onClick={openFeedback}>
+              Nhắn mình
+            </button>
+          )}
+        </div>
+        {user && <AccountCode userId={user.id} buttonClass={ghost} label="Gửi kèm mã tài khoản" />}
+      </section>
+
+      {user && (
+        <details className="pl-fold">
+          <summary>Lịch sử nạp</summary>
           <ul className="pl-history">
             <li>
               <span>Lượt thử và lượt tặng</span>
@@ -188,13 +235,11 @@ export function PlansView({ variant }: { variant: Variant }) {
           </ul>
           {history === null && <p className="pl-hint">Chưa đọc được lịch sử nạp lúc này.</p>}
           {history && history.length === 0 && <p className="pl-hint">Bạn chưa nạp mã nào.</p>}
-        </section>
+        </details>
       )}
 
-      <section className="pl-sec" aria-labelledby={`${inputId}-faq`}>
-        <h2 id={`${inputId}-faq`} className="pl-h">
-          Hỏi nhanh
-        </h2>
+      <details className="pl-fold">
+        <summary>Hỏi nhanh</summary>
         <dl className="pl-faq">
           <div>
             <dt>Thanh toán thế nào?</dt>
@@ -211,7 +256,7 @@ export function PlansView({ variant }: { variant: Variant }) {
             </div>
           )}
         </dl>
-      </section>
+      </details>
     </div>
   );
 }

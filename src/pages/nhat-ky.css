@@ -132,3 +132,4 @@
 .pg-journal .ro .foot .del{margin-left:auto}
 
 @media (prefers-reduced-motion:reduce){.pg-journal .moods.nudge{animation:none}}
+.pg-journal .nil .es{margin:8px auto 0}

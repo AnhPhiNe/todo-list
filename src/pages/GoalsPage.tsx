@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
+import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import {
   activeGoalCount,
@@ -237,12 +238,16 @@ export function GoalsPage() {
         <section className="dt" aria-label="Chi tiết mục tiêu">
           {!g ? (
             <div className="empty">
-              <div className="eic" />
-              <h3>Chưa có mục tiêu nào</h3>
-              <p>Một mục tiêu tốt có con số và hạn chót. Nhịp sẽ giữ chỗ trong Lịch cho bạn.</p>
-              <button className="b w" type="button" onClick={() => openForm(null)}>
-                Tạo mục tiêu <kbd style={{ background: 'rgba(0,0,0,.12)', color: '#13221A' }}>N</kbd>
-              </button>
+              <EmptyState
+                art="goal"
+                title="Chưa có mục tiêu nào"
+                description="Một mục tiêu tốt có con số và hạn chót. Nhịp sẽ giữ chỗ trong Lịch cho bạn."
+                action={
+                  <button className="b w" type="button" onClick={() => openForm(null)}>
+                    Tạo mục tiêu <kbd style={{ background: 'rgba(0,0,0,.12)', color: '#13221A' }}>N</kbd>
+                  </button>
+                }
+              />
             </div>
           ) : (
             <Detail

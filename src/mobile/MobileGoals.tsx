@@ -17,6 +17,7 @@ import { useClock } from '../lib/useClock';
 import { addGoalTask, createGoal, sendMilestoneToInbox, toggleGoalTask } from '../store/goals';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
+import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
 
 export function MobileGoals() {
@@ -73,9 +74,8 @@ export function MobileGoals() {
 
       <div className="m-scroll-area m-no-sb">
         {data.goals.length === 0 ? (
-          <div className="m-card" style={{ padding: 28, textAlign: 'center' }}>
-            <b>Chưa có mục tiêu nào</b>
-            <p style={{ margin: '6px 0 0', fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>Bấm “+ Mục tiêu” để đặt đích dài hạn và chia thành từng bước nhỏ.</p>
+          <div className="m-card">
+            <EmptyState art="goal" title="Chưa có mục tiêu nào" description="Bấm “+ Mục tiêu” để đặt đích dài hạn và chia thành từng bước nhỏ." />
           </div>
         ) : (
           g && (() => {
