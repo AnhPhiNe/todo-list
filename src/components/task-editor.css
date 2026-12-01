@@ -1,0 +1,60 @@
+/* Trình sửa việc dùng chung: hộp thoại (máy tính) và bảng trượt (điện thoại) */
+.te-dialog { width: min(480px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 32px)); }
+.te-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.te-dialog-body { flex: 1 1 auto; min-height: 0; gap: 0; }
+.te-dialog-foot { flex-shrink: 0; }
+.te-form { display: grid; gap: 12px; min-width: 0; padding: 4px 4px 2px; }
+.te-field { display: grid; gap: 6px; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--tx2, rgba(255, 255, 255, 0.74)); }
+.te-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.te-body .te-input {
+  width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.09);
+  color: #fff; font: inherit; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+  outline: none; color-scheme: dark;
+}
+.te-body .te-input:focus-visible { border-color: #ffd27a; box-shadow: 0 0 0 3px rgba(255, 210, 122, 0.22); }
+.te-body .te-input:disabled { opacity: 0.45; }
+.te-body .te-input[aria-invalid="true"] { border-color: #ff9c80; }
+.te-inline { display: flex; align-items: center; gap: 8px; }
+.te-inline .te-input { max-width: 120px; }
+.te-unit { font-size: 13px; color: var(--tx2, rgba(255, 255, 255, 0.74)); font-weight: 600; }
+.te-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.te-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff;
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.te-chip i { width: 8px; height: 8px; border-radius: 999px; }
+.te-chip.on { background: #fff; color: #13221a; border-color: #fff; }
+.te-chip:focus-visible, .te-link:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.te-checks { display: flex; gap: 18px; flex-wrap: wrap; }
+.te-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; }
+.te-check input { width: 20px; height: 20px; accent-color: #7ce3b0; }
+.te-links { display: flex; gap: 14px; flex-wrap: wrap; margin-top: -6px; }
+.te-links:empty { display: none; }
+.te-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 4px 0;
+  font-size: 12.5px; font-weight: 700; color: #ffd27a; background: none;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.te-hint, .te-warn, .te-err { margin: 0; font-size: 12.5px; line-height: 1.45; font-weight: 600; }
+.te-hint { color: var(--tx2, rgba(255, 255, 255, 0.74)); padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
+.te-warn { color: #ffd27a; }
+.te-err { color: #ffb4a4; }
+.te-foot { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
+.te-foot button:disabled { opacity: 0.45; cursor: not-allowed; }
+.te-dialog-foot .te-foot .b { height: 38px; }
+.te-dialog .te-chip { min-height: 34px; }
+.te-dialog .te-link { min-height: 28px; }
+.te-dialog .te-check { min-height: 32px; }
+
+/* bảng trượt: đầu và chân cố định, thân cuộn */
+.te-sheet-head { padding: 6px 16px 0; align-items: center; flex-shrink: 0; }
+.te-sheet-body { flex: 1 1 auto; min-height: 0; }
+.te-sheet-foot { padding: 10px 16px 12px; border-top: 1px solid rgba(255, 255, 255, 0.1); flex-shrink: 0; }
+.te-sheet-foot .te-foot .m-btn { min-width: 96px; }
+.te-sheet-foot .te-foot .m-btn--primary { flex: 1; }
+
+@media (max-width: 380px) {
+  .te-row { grid-template-columns: 1fr; }
+}

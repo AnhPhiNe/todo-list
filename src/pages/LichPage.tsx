@@ -48,6 +48,7 @@ import type { Label, RepeatRule, Task } from '../store/types';
 import { DayColumn } from './lich/DayColumn';
 import { MonthView, dayProgress } from './lich/MonthView';
 import { Plant } from './lich/Plant';
+import { TaskEditor } from '../components/TaskEditor';
 import { DetailPopover, NewPopover, type PopState } from './lich/Popover';
 import { Tray } from './lich/Tray';
 import './lich.css';
@@ -143,6 +144,8 @@ export function LichPage() {
   const [trayOpen, setTrayOpen] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [pop, setPop] = useState<PopState>(null);
+  /** việc đang mở trong trình sửa */
+  const [editId, setEditId] = useState<string | null>(null);
   const previewRef = useRef<Preview | null>(null);
   const [preview, setPreviewState] = useState<Preview | null>(null);
   /** Đặt bản xem trước và ghi ngay vào ref để thao tác thả chuột luôn thấy giá trị mới nhất. */
@@ -434,11 +437,24 @@ export function LichPage() {
       } else if (d.k === 'tr') {
         setPreview(null);
         if (d.moved && pv && pv.id === d.task.id) commitRef.current(d.task.id, pv.date, pv.start, pv.duration, 'Đã đặt');
+        else if (!d.moved && (e.target as HTMLElement)?.closest('.tri .nm')) setEditId(d.task.id);
       }
     };
 
     const onDbl = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
+      if (t.closest('.rz')) return;
+      // bấm đúp vào khối việc: mở trình sửa (hai lần bấm đơn trước đó đã mở chi tiết, đóng đi)
+      const evEl = t.closest<HTMLElement>('.ev[data-id]');
+      if (evEl && t.closest('.pg-cal') && !t.closest('.pop') && !t.closest('button') && !document.querySelector('[aria-modal="true"]')) {
+        const id = evEl.dataset.id ?? '';
+        if (taskOf(id)) {
+          setPop(null);
+          setSelId(id);
+          setEditId(id);
+        }
+        return;
+      }
       if (!t.closest('.pg-cal') || t.closest('.ev') || t.closest('.pop') || t.closest('.mbl')) return;
       const col = t.closest<HTMLElement>('.dcol');
       if (!col) return;
@@ -493,6 +509,14 @@ export function LichPage() {
         if (s !== null) {
           setPreview({ id: NEW_ID, date: day, start: s, duration: 30, title: 'Việc mới' });
           setPop({ kind: 'new', date: day, start: s, duration: 30, x: Math.max(12, Math.min(innerWidth - 304, innerWidth / 2 - 150)), y: 160 });
+        }
+      } else if (e.key.toLowerCase() === 'e' && el.tagName !== 'BUTTON') {
+        const id = el.closest<HTMLElement>('.ev[data-id]')?.dataset.id ?? selId;
+        if (id && data.tasks.some((t) => t.id === id)) {
+          e.preventDefault();
+          setPop(null);
+          setSelId(id);
+          setEditId(id);
         }
       } else if (e.key === 'Delete' && selId && el.tagName !== 'BUTTON') {
         e.preventDefault();
@@ -566,7 +590,7 @@ export function LichPage() {
   const nextEv = dayEvents.filter((e) => e.start > nowRef && !e.done).sort((a, b) => a.start - b.start)[0];
   const clashEvents = dayEvents.filter((e) => clashes(e, dayEvents).length > 0);
 
-  const trayProps = { tasks: trayTasks, today: td, labelOf, pendingId: preview?.fromTray ? preview.id : null, onQuickPlace: quickPlace };
+  const trayProps = { tasks: trayTasks, today: td, labelOf, pendingId: preview?.fromTray ? preview.id : null, onQuickPlace: quickPlace, onEdit: (id: string) => setEditId(id) };
 
   const monthDayEvents = eventsOn(selDay);
   const bloomDays = monthGrid(monthAnchor).days.filter(
@@ -850,12 +874,19 @@ export function LichPage() {
                 </h3>
                 <div className="agl">
                   {monthDayEvents.map((e) => (
-                    <div key={e.id} className={'agi' + (e.done || (selDay < td) ? ' done' : '')} style={{ ['--c' as string]: labelOf(e.labelId).color }}>
+                    <button
+                      key={e.id}
+                      type="button"
+                      className={'agi' + (e.done || selDay < td ? ' done' : '')}
+                      style={{ ['--c' as string]: labelOf(e.labelId).color }}
+                      title={`Sửa “${e.title}”`}
+                      onClick={() => setEditId(e.id)}
+                    >
                       <b>
                         {fmtClock(e.start)} – {fmtClock(e.start + e.duration)}
                       </b>
                       <span>{e.title}</span>
-                    </div>
+                    </button>
                   ))}
                   {!monthDayEvents.length && <p style={{ fontSize: 13, color: 'var(--tx2)' }}>Ngày trống. Mở ngày này để kéo việc vào.</p>}
                 </div>
@@ -892,6 +923,10 @@ export function LichPage() {
           x={pop.x}
           y={pop.y}
           onFocus={() => startFocus(popEvent)}
+          onEdit={() => {
+            setPop(null);
+            setEditId(popEvent.id);
+          }}
           onMoveFree={() => {
             const others = blockedOn(popEvent.date).filter((o) => o.id !== popEvent.id);
             const cl = clashes(popEvent, others);
@@ -938,6 +973,7 @@ export function LichPage() {
           } : undefined}
         />
       )}
+      {editId && <TaskEditor key={editId} taskId={editId} variant="dialog" onClose={() => setEditId(null)} />}
       {pop?.kind === 'new' && (
         <NewPopover
           date={pop.date}

@@ -10,10 +10,11 @@ interface Props {
   now: number;
   labelOf: (id: string) => Label;
   onMove: (t: Task, to: Column, beforeId: string | null) => void;
+  onEdit: (id: string) => void;
 }
 
 /** Chế độ "Bảng": bốn cột, kéo thả việc giữa các cột. */
-export function InboxBoard({ tasks, today, now, labelOf, onMove }: Props) {
+export function InboxBoard({ tasks, today, now, labelOf, onMove, onEdit }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<{ col: Column; before: string | null } | null>(null);
 
@@ -44,7 +45,12 @@ export function InboxBoard({ tasks, today, now, labelOf, onMove }: Props) {
               data-id={t.id}
               className={'kc' + (t.status === 'done' ? ' dn' : '') + (t.id === dragId ? ' dragging' : '')}
               draggable
+              title="Bấm đúp để sửa"
               style={{ ['--c' as string]: lb.color }}
+              onDoubleClick={(e) => {
+                if ((e.target as HTMLElement).closest('button')) return;
+                onEdit(t.id);
+              }}
               onDragStart={(e) => {
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', t.id);
@@ -71,6 +77,18 @@ export function InboxBoard({ tasks, today, now, labelOf, onMove }: Props) {
                   </>
                 ) : null}
               </div>
+              <button
+                type="button"
+                className="ked"
+                aria-label={`Sửa “${t.title}”`}
+                title="Sửa việc"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit(t.id);
+                }}
+              >
+                Sửa
+              </button>
             </div>,
           );
         });
