@@ -1,18 +1,27 @@
+import { useRef, useState } from 'react';
 import { FLOWERS, Plant, TodayPlant } from './Plant';
 import { hexA } from '../../lib/color';
 import { monthGrid, type Ev } from '../../lib/calendar';
-import { fmtDuration, fromIso, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+import { fmtClock, fmtDuration, fromIso, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import type { Label } from '../../store/types';
+
+export const MAX_CELL_TASKS = 3;
 
 interface Props {
   anchor: IsoDate;
   today: IsoDate;
   now: number;
   selDay: IsoDate;
+  selTaskId?: string | null;
+  dragTaskId?: string | null;
   eventsOn: (d: IsoDate) => Ev[];
   labelOf: (id: string) => Label;
   onSelect: (d: IsoDate) => void;
   onOpenDay: (d: IsoDate) => void;
+  onEditTask: (id: string) => void;
+  onContextTask: (id: string, x: number, y: number, anchorEl: HTMLElement) => void;
+  onMoveDay: (taskId: string, targetDate: IsoDate) => void;
+  onDragTaskChange: (taskId: string | null) => void;
 }
 
 /** Mức "nở hoa" của một ngày: tỉ lệ việc đã xong. -1 là đất trống (chưa có việc hoặc chưa tới ngày). */
@@ -26,8 +35,26 @@ export function dayProgress(events: Ev[], date: IsoDate, today: IsoDate, now: nu
 
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-export function MonthView({ anchor, today, now, selDay, eventsOn, labelOf, onSelect, onOpenDay }: Props) {
+export function MonthView({
+  anchor,
+  today,
+  now,
+  selDay,
+  selTaskId = null,
+  dragTaskId = null,
+  eventsOn,
+  labelOf,
+  onSelect,
+  onOpenDay,
+  onEditTask,
+  onContextTask,
+  onMoveDay,
+  onDragTaskChange,
+}: Props) {
   const { month, days } = monthGrid(anchor);
+  const [overDay, setOverDay] = useState<IsoDate | null>(null);
+  const draggingRef = useRef(false);
+
   return (
     <div className="mm">
       <div className="mwh">
@@ -42,26 +69,127 @@ export function MonthView({ anchor, today, now, selDay, eventsOn, labelOf, onSel
           const dm = fromIso(d);
           const other = dm.getMonth() + 1 !== month;
           const isToday = d === today;
-          const future = d > today;
+          const hasTasks = xs.length > 0;
+          const visible = xs.length > MAX_CELL_TASKS ? xs.slice(0, MAX_CELL_TASKS - 1) : xs;
+          const extra = xs.length - visible.length;
+
           return (
             <div
               key={d}
-              className={'mcell' + (other ? ' o' : '') + (d < today ? ' pst' : '') + (isToday ? ' td' : '') + (d === selDay ? ' sel' : '')}
+              className={
+                'mcell' +
+                (other ? ' o' : '') +
+                (d < today ? ' pst' : '') +
+                (isToday ? ' td' : '') +
+                (d === selDay ? ' sel' : '') +
+                (hasTasks ? ' has' : '') +
+                (overDay === d ? ' over' : '')
+              }
               data-dn={d}
               title={`${dm.getDate()}/${dm.getMonth() + 1} · ${xs.length} việc · ${fmtDuration(xs.reduce((a, e) => a + e.duration, 0))}`}
-              onClick={() => onSelect(d)}
-              onDoubleClick={() => onOpenDay(d)}
+              onClick={() => {
+                if (draggingRef.current) return;
+                onSelect(d);
+              }}
+              onDoubleClick={() => {
+                if (draggingRef.current) return;
+                onOpenDay(d);
+              }}
+              onDragEnter={(ev) => {
+                ev.preventDefault();
+                if (overDay !== d) setOverDay(d);
+              }}
+              onDragOver={(ev) => {
+                ev.preventDefault();
+                if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+                if (overDay !== d) setOverDay(d);
+              }}
+              onDragLeave={(ev) => {
+                if (ev.relatedTarget instanceof Node && ev.currentTarget.contains(ev.relatedTarget)) return;
+                if (overDay === d) setOverDay(null);
+              }}
+              onDrop={(ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                draggingRef.current = false;
+                setOverDay(null);
+                const droppedId = ev.dataTransfer?.getData('text/plain') || dragTaskId || '';
+                onDragTaskChange(null);
+                onMoveDay(droppedId, d);
+              }}
             >
-              <span className="dn">{dm.getDate()}</span>
-              {isToday ? <TodayPlant /> : <Plant p={p} flower={FLOWERS[hash(d) % FLOWERS.length]} />}
-              {future && xs.length > 0 && (
-                <div className="fdots">
-                  {xs.slice(0, 5).map((e) => (
-                    <i key={e.id} style={{ background: labelOf(e.labelId).color }} />
-                  ))}
+              <div className="mhead">
+                <span className="dn">{dm.getDate()}</span>
+              </div>
+              {hasTasks && (
+                <div className="mevs" role="list" aria-label={`Việc ngày ${dm.getDate()}/${dm.getMonth() + 1}`}>
+                  {visible.map((e) => {
+                    const c = labelOf(e.labelId).color;
+                    return (
+                      <div
+                        key={e.id}
+                        role="listitem"
+                        tabIndex={0}
+                        draggable
+                        data-id={e.id}
+                        data-day={d}
+                        className={'mev' + (e.done ? ' done' : '') + (selTaskId === e.id ? ' sel' : '') + (dragTaskId === e.id ? ' dragging' : '')}
+                        style={{ ['--c' as string]: c }}
+                        title={`${fmtClock(e.start)} – ${fmtClock(e.start + e.duration)} · ${e.title}`}
+                        aria-label={`${e.title}, ${fmtClock(e.start)} đến ${fmtClock(e.start + e.duration)}${e.done ? ', đã xong' : ''}`}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          if (draggingRef.current) return;
+                          onSelect(d);
+                          onEditTask(e.id);
+                        }}
+                        onDoubleClick={(ev) => {
+                          ev.stopPropagation();
+                        }}
+                        onKeyDown={(ev) => {
+                          if (ev.key === 'Enter' || ev.key === ' ') {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            onSelect(d);
+                            onEditTask(e.id);
+                          }
+                        }}
+                        onContextMenu={(ev) => {
+                          ev.preventDefault();
+                          ev.stopPropagation();
+                          onSelect(d);
+                          onContextTask(e.id, ev.clientX, ev.clientY, ev.currentTarget);
+                        }}
+                        onDragStart={(ev) => {
+                          ev.stopPropagation();
+                          draggingRef.current = true;
+                          if (ev.dataTransfer) {
+                            ev.dataTransfer.effectAllowed = 'move';
+                            ev.dataTransfer.setData('text/plain', e.id);
+                          }
+                          onDragTaskChange(e.id);
+                        }}
+                        onDragEnd={(ev) => {
+                          ev.stopPropagation();
+                          draggingRef.current = false;
+                          setOverDay(null);
+                          onDragTaskChange(null);
+                        }}
+                      >
+                        <i className="mev-d" style={{ background: c }} aria-hidden="true" />
+                        <span className="mev-t">{fmtClock(e.start)}</span>
+                        <span className="mev-n">{e.title}</span>
+                      </div>
+                    );
+                  })}
+                  {extra > 0 && (
+                    <span className="mmore" title={`Còn ${extra} việc nữa`}>
+                      +{extra}
+                    </span>
+                  )}
                 </div>
               )}
-              {d >= today && xs.length > 0 && <span className="mc">{xs.length} việc</span>}
+              {isToday ? <TodayPlant /> : <Plant p={p} flower={FLOWERS[hash(d) % FLOWERS.length]} />}
             </div>
           );
         })}

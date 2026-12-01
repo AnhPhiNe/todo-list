@@ -189,7 +189,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
       }}
     >
       {body}
-      <i className="rz" aria-hidden="true" />
+      <i className="rz" aria-hidden="true" title="Kéo để đổi thời lượng" />
     </div>
   );
 }
