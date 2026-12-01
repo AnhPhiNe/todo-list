@@ -46,6 +46,7 @@ import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
 import type { Label, RepeatRule, Task } from '../store/types';
 import { DayColumn } from './lich/DayColumn';
+import { ContextMenu } from './lich/ContextMenu';
 import { MonthView, dayProgress } from './lich/MonthView';
 import { Plant } from './lich/Plant';
 import { TaskEditor } from '../components/TaskEditor';
@@ -66,6 +67,13 @@ interface Preview {
   title?: string;
   labelId?: string;
   fromTray?: boolean;
+}
+
+interface CtxState {
+  id: string;
+  x: number;
+  y: number;
+  anchor: HTMLElement | null;
 }
 
 type Drag =
@@ -97,6 +105,8 @@ export function LichPage() {
   const vtBusy = useRef(false);
   const wantedView = useRef<View>(view);
   const setView = (v: View) => {
+    ctxRef.current = null;
+    setCtx(null);
     wantedView.current = v;
     const apply = () =>
       setSp(
@@ -144,6 +154,10 @@ export function LichPage() {
   const [trayOpen, setTrayOpen] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [pop, setPop] = useState<PopState>(null);
+  const [ctx, setCtx] = useState<CtxState | null>(null);
+  const ctxRef = useRef<CtxState | null>(null);
+  const [monthDragId, setMonthDragId] = useState<string | null>(null);
+  const monthDragRef = useRef<string | null>(null);
   /** việc đang mở trong trình sửa */
   const [editId, setEditId] = useState<string | null>(null);
   const previewRef = useRef<Preview | null>(null);
@@ -210,12 +224,16 @@ export function LichPage() {
   })();
   const go = (dir: -1 | 1) => {
     setPop(null);
+    ctxRef.current = null;
+    setCtx(null);
     setPreview(null);
     if (view === 'd') setSelDay((d) => addDays(d, dir));
     else if (view === 'w') setOff((o) => o + dir);
     else setMOff((m) => m + dir);
   };
   const goToday = () => {
+    ctxRef.current = null;
+    setCtx(null);
     setSelDay(td);
     setOff(0);
     setMOff(0);
@@ -251,12 +269,57 @@ export function LichPage() {
   };
 
   const openDetail = (id: string, moveTo?: { date: string; start: number }) => {
+    ctxRef.current = null;
+    setCtx(null);
     setSelId(id);
-    const el = document.querySelector<HTMLElement>(`.pg-cal .ev[data-id="${id}"]`);
+    const el = document.querySelector<HTMLElement>(`.pg-cal .ev[data-id="${id}"], .pg-cal .mev[data-id="${id}"]`);
     const r = el?.getBoundingClientRect();
     const x = r ? (r.right + 310 > innerWidth ? Math.max(10, r.left - 310) : r.right + 10) : 300;
     const y = r ? Math.max(10, Math.min(innerHeight - 300, r.top)) : 200;
     setPop({ kind: 'detail', id, x, y, moveTo });
+  };
+
+  const openContext = (id: string, x: number, y: number, anchor: HTMLElement | null) => {
+    if (id === NEW_ID) return;
+    const task = data.tasks.find((t) => t.id === id);
+    if (!task || !toEv(task)) return;
+    setPop(null);
+    setPreview((p) => (p?.id === NEW_ID ? null : p));
+    setSelId(id);
+    const next: CtxState = { id, x, y, anchor };
+    ctxRef.current = next;
+    setCtx(next);
+  };
+
+  const closeContext = (restoreFocus = false) => {
+    const cur = ctxRef.current;
+    ctxRef.current = null;
+    setCtx(null);
+    if (restoreFocus && cur) {
+      const target =
+        cur.anchor && cur.anchor.isConnected
+          ? cur.anchor
+          : document.querySelector<HTMLElement>(`.pg-cal .ev[data-id="${cur.id}"], .pg-cal .mev[data-id="${cur.id}"]`);
+      target?.focus({ preventScroll: true });
+    }
+  };
+
+  const setMonthDrag = (id: string | null) => {
+    monthDragRef.current = id;
+    setMonthDragId(id);
+  };
+
+  const moveTaskToDay = (rawId: string, targetDate: IsoDate) => {
+    const taskId = rawId || monthDragRef.current || '';
+    setMonthDrag(null);
+    if (!taskId) return;
+    const task = data.tasks.find((x) => x.id === taskId);
+    if (!task || task.date === undefined || task.start === undefined || task.date === targetDate) return;
+    const isActiveSeries =
+      task.status === 'scheduled' && Boolean(data.taskSeries?.some((series) => series.id === task.repeatSeriesId));
+    commitMove(task.id, targetDate, task.start, task.duration, 'Đã dời');
+    if (!isActiveSeries) setSelDay(targetDate);
+    setSelId(task.id);
   };
 
   const quickPlace = (t: Task) => {
@@ -316,10 +379,24 @@ export function LichPage() {
   };
 
   const toggleDone = (e: Ev) => {
-    if (!e.done) flyToToday(document.querySelector(`.pg-cal .ev[data-id="${e.id}"]`));
+    if (!e.done) flyToToday(document.querySelector(`.pg-cal .ev[data-id="${e.id}"], .pg-cal .mev[data-id="${e.id}"]`));
     patchTask(e.id, { status: e.done ? 'scheduled' : 'done' }, e.done ? `Đã bỏ dấu xong “${e.title}”` : `Đã xong “${e.title}”`);
   };
   const startFocus = (e: Ev) => nav(`/tap-trung?task=${encodeURIComponent(e.title)}&min=${e.duration}&p=${e.labelId}`);
+  const duplicateTask = (e: Ev) => {
+    const src = data.tasks.find((t) => t.id === e.id);
+    if (!src) return;
+    const id = makeId('t');
+    const nextDate = addDays(e.date, 1);
+    const { repeatSeriesId: _r, repeatOn: _o, doneAt: _d, ...rest } = src;
+    change(`Đã nhân bản sang ${WEEKDAY_SHORT[weekday(nextDate)]}`, (d) => ({
+      ...d,
+      tasks: [{ ...rest, id, status: 'scheduled', date: nextDate }, ...d.tasks],
+    }));
+  };
+  const unscheduleTask = (e: Ev) => {
+    patchTask(e.id, { status: 'inbox', date: undefined, start: undefined }, `Đã đưa “${e.title}” về Hộp việc`);
+  };
 
   /* ---------- kéo thả ---------- */
   const commitRef = useRef(commitMove);
@@ -338,14 +415,14 @@ export function LichPage() {
 
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
-      if (!t.closest('.pop')) {
+      if (!t.closest('.pop') && !t.closest('.ctx-menu')) {
         setPop((p) => {
           if (p) setPreview((pv) => (pv?.id === NEW_ID ? null : pv));
           return null;
         });
       }
       setTip(null);
-      if (e.button !== 0 || t.closest('button') || t.closest('.pop') || !t.closest('.pg-cal')) return;
+      if (e.button !== 0 || t.closest('button') || t.closest('.pop') || t.closest('.ctx-menu') || !t.closest('.pg-cal')) return;
       const evEl = t.closest<HTMLElement>('.ev');
       const tri = t.closest<HTMLElement>('.tri');
       const col = t.closest<HTMLElement>('.dcol');
@@ -443,7 +520,7 @@ export function LichPage() {
 
     const onDbl = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest('.rz')) return;
+      if (t.closest('.rz') || t.closest('.ctx-menu')) return;
       // bấm đúp vào khối việc: mở trình sửa (hai lần bấm đơn trước đó đã mở chi tiết, đóng đi)
       const evEl = t.closest<HTMLElement>('.ev[data-id]');
       if (evEl && t.closest('.pg-cal') && !t.closest('.pop') && !t.closest('button') && !document.querySelector('[aria-modal="true"]')) {
@@ -480,6 +557,16 @@ export function LichPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const ctxTask = ctx ? data.tasks.find((t) => t.id === ctx.id) : undefined;
+  const ctxEvent = ctxTask ? toEv(ctxTask) : null;
+  const ctxActiveRepeat = Boolean(ctxTask?.repeatSeriesId && data.taskSeries?.some((series) => series.id === ctxTask.repeatSeriesId));
+  useEffect(() => {
+    if (ctx && !ctxEvent) {
+      ctxRef.current = null;
+      setCtx(null);
+    }
+  }, [ctx, ctxEvent]);
+
   /* phím tắt: N thêm việc mới ở giờ trống tiếp theo, Delete xóa việc đang chọn */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -494,6 +581,7 @@ export function LichPage() {
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
+        Boolean(ctx && ctxEvent) ||
         Boolean(document.querySelector('[aria-modal="true"]')) ||
         useAssistant.getState().panelOpen
       )
@@ -511,7 +599,7 @@ export function LichPage() {
           setPop({ kind: 'new', date: day, start: s, duration: 30, x: Math.max(12, Math.min(innerWidth - 304, innerWidth / 2 - 150)), y: 160 });
         }
       } else if (e.key.toLowerCase() === 'e' && el.tagName !== 'BUTTON') {
-        const id = el.closest<HTMLElement>('.ev[data-id]')?.dataset.id ?? selId;
+        const id = el.closest<HTMLElement>('.ev[data-id], .mev[data-id]')?.dataset.id ?? selId;
         if (id && data.tasks.some((t) => t.id === id)) {
           e.preventDefault();
           setPop(null);
@@ -598,7 +686,22 @@ export function LichPage() {
   ).length;
 
   return (
-    <div className={'pg-cal v' + view + (trayOpen ? ' trayon' : '') + (canVT ? ' vt' : '')} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+    <div
+      className={'pg-cal v' + view + (trayOpen ? ' trayon' : '') + (canVT ? ' vt' : '')}
+      style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
+      onContextMenu={(e) => {
+        const t = e.target as HTMLElement;
+        if (t.closest('.pop') || t.closest('.ctx-menu') || document.querySelector('[aria-modal="true"]')) return;
+        const evEl = t.closest<HTMLElement>('.ev[data-id]');
+        if (evEl) {
+          const id = evEl.dataset.id ?? '';
+          if (id && id !== NEW_ID) {
+            e.preventDefault();
+            openContext(id, e.clientX, e.clientY, evEl);
+          }
+        }
+      }}
+    >
       <PageHeader title="Lịch">
         <div className="navb" style={{ marginRight: 'auto' }}>
           <button className="b ic" type="button" aria-label="Trước" onClick={() => go(-1)}>
@@ -844,6 +947,8 @@ export function LichPage() {
               today={td}
               now={now}
               selDay={selDay}
+              selTaskId={selId}
+              dragTaskId={monthDragId}
               eventsOn={(d) => eventsOf(data.tasks, d, hidden)}
               labelOf={labelOf}
               onSelect={setSelDay}
@@ -851,6 +956,13 @@ export function LichPage() {
                 setSelDay(d);
                 setView('d');
               }}
+              onEditTask={(id) => {
+                setSelId(id);
+                setEditId(id);
+              }}
+              onContextTask={(id, x, y, anchorEl) => openContext(id, x, y, anchorEl)}
+              onMoveDay={moveTaskToDay}
+              onDragTaskChange={setMonthDrag}
             />
             <aside className="dside scroll">
               <div className="sec big">
@@ -877,10 +989,24 @@ export function LichPage() {
                     <button
                       key={e.id}
                       type="button"
-                      className={'agi' + (e.done || selDay < td ? ' done' : '')}
+                      draggable
+                      className={'agi' + (e.done || selDay < td ? ' done' : '') + (monthDragId === e.id ? ' dragging' : '')}
                       style={{ ['--c' as string]: labelOf(e.labelId).color }}
-                      title={`Sửa “${e.title}”`}
+                      title={`Sửa “${e.title}” · kéo sang ô ngày để dời`}
                       onClick={() => setEditId(e.id)}
+                      onContextMenu={(ev) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        openContext(e.id, ev.clientX, ev.clientY, ev.currentTarget);
+                      }}
+                      onDragStart={(ev) => {
+                        if (ev.dataTransfer) {
+                          ev.dataTransfer.effectAllowed = 'move';
+                          ev.dataTransfer.setData('text/plain', e.id);
+                        }
+                        setMonthDrag(e.id);
+                      }}
+                      onDragEnd={() => setMonthDrag(null)}
                     >
                       <b>
                         {fmtClock(e.start)} – {fmtClock(e.start + e.duration)}
@@ -937,18 +1063,12 @@ export function LichPage() {
             else commitMove(popEvent.id, popEvent.date, s, popEvent.duration, 'Nhịp đã dời');
           }}
           onDuplicate={() => {
-            const src = data.tasks.find((t) => t.id === popEvent.id);
-            if (!src) return;
-            const id = makeId('t');
             setPop(null);
-            change(`Đã nhân bản sang ${WEEKDAY_SHORT[weekday(addDays(popEvent.date, 1))]}`, (d) => ({
-              ...d,
-              tasks: [{ ...src, id, status: 'scheduled', date: addDays(popEvent.date, 1), repeatSeriesId: undefined, repeatOn: undefined }, ...d.tasks],
-            }));
+            duplicateTask(popEvent);
           }}
           onUnschedule={() => {
             setPop(null);
-            patchTask(popEvent.id, { status: 'inbox', date: undefined, start: undefined }, `Đã đưa “${popEvent.title}” về Hộp việc`);
+            unscheduleTask(popEvent);
           }}
           onReschedule={
             !popEvent.done && popEvent.date < td
@@ -971,6 +1091,25 @@ export function LichPage() {
             setPop(null);
             useStore.getState().stopRepeat(activeRepeat.id);
           } : undefined}
+        />
+      )}
+      {ctx && ctxEvent && (
+        <ContextMenu
+          ev={ctxEvent}
+          label={labelOf(ctxEvent.labelId)}
+          x={ctx.x}
+          y={ctx.y}
+          isActiveRepeat={ctxActiveRepeat}
+          onClose={closeContext}
+          onEdit={() => setEditId(ctxEvent.id)}
+          onToggleDone={() => toggleDone(ctxEvent)}
+          onFocus={() => startFocus(ctxEvent)}
+          onDuplicate={() => duplicateTask(ctxEvent)}
+          onUnschedule={ctxActiveRepeat ? undefined : () => unscheduleTask(ctxEvent)}
+          onDelete={() => {
+            if (selId === ctxEvent.id) setSelId(null);
+            removeTask(ctxEvent.id);
+          }}
         />
       )}
       {editId && <TaskEditor key={editId} taskId={editId} variant="dialog" onClose={() => setEditId(null)} />}
