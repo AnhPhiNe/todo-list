@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState';
+import { TaskEditor } from '../components/TaskEditor';
 import { dueInfo } from '../lib/due';
 import { addDays, diffDays, fmtDayMonth, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -24,6 +25,7 @@ export function MobileLater() {
   const paramTab = params.get('tab') === 'done' ? 'done' : 'later';
   const focusId = params.get('id');
   const [tab, setTab] = useState<'later' | 'done'>(paramTab);
+  const [editId, setEditId] = useState<string | null>(null);
 
   useEffect(() => {
     if (params.get('tab') === 'done') setTab('done');
@@ -114,6 +116,15 @@ export function MobileLater() {
                         type="button"
                         className="m-btn"
                         style={{ minHeight: 44 }}
+                        aria-label={`Sửa: ${t.title}`}
+                        onClick={() => setEditId(t.id)}
+                      >
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        className="m-btn"
+                        style={{ minHeight: 44 }}
                         aria-label={`Đưa về Hộp việc: ${t.title}`}
                         onClick={() => patchTask(t.id, { status: 'inbox', date: undefined, start: undefined }, `Đã đưa “${t.title}” về Hộp việc`)}
                       >
@@ -158,23 +169,34 @@ export function MobileLater() {
                           <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: 'rgba(255,255,255,0.8)' }}>{t.title}</div>
                           <div className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>{fmtDuration(t.duration)}</div>
                         </div>
-                        <button
-                          type="button"
-                          className="m-btn"
-                          style={{ minHeight: 44 }}
-                          aria-label={`Mở lại: ${t.title}`}
-                          onClick={() => {
-                            // việc xong từ ngày quá khứ không có giờ mở lại về Hộp việc để không bị lạc khỏi Hôm nay và Lịch
-                            const keepOnCalendar = Boolean(t.date && (t.start !== undefined || t.date >= today));
-                            patchTask(
-                              t.id,
-                              keepOnCalendar ? { status: 'scheduled' } : { status: 'inbox', date: undefined, start: undefined },
-                              `Đã mở lại “${t.title}”`,
-                            );
-                          }}
-                        >
-                          Mở lại
-                        </button>
+                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            className="m-btn"
+                            style={{ minHeight: 44 }}
+                            aria-label={`Sửa: ${t.title}`}
+                            onClick={() => setEditId(t.id)}
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            className="m-btn"
+                            style={{ minHeight: 44 }}
+                            aria-label={`Mở lại: ${t.title}`}
+                            onClick={() => {
+                              // việc xong từ ngày quá khứ không có giờ mở lại về Hộp việc để không bị lạc khỏi Hôm nay và Lịch
+                              const keepOnCalendar = Boolean(t.date && (t.start !== undefined || t.date >= today));
+                              patchTask(
+                                t.id,
+                                keepOnCalendar ? { status: 'scheduled' } : { status: 'inbox', date: undefined, start: undefined },
+                                `Đã mở lại “${t.title}”`,
+                              );
+                            }}
+                          >
+                            Mở lại
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -184,6 +206,7 @@ export function MobileLater() {
             </>
           ))}
       </div>
+      {editId && <TaskEditor taskId={editId} variant="sheet" onClose={() => setEditId(null)} />}
     </>
   );
 }

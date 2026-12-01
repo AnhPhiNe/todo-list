@@ -115,4 +115,26 @@ describe('Để sau & Đã xong', () => {
     expect(window.location.search).toContain('tab=done');
     expect(await screen.findByRole('button', { name: 'Mở lại: Ôn chương 1' })).toBeInTheDocument();
   });
+
+  it('mở trình sửa việc từ cả tab Để sau và tab Đã xong', async () => {
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        tasks: [
+          mk({ id: 'a', title: 'Việc để sau', status: 'later' }),
+          mk({ id: 'b', title: 'Việc đã xong', status: 'done', doneAt: today() }),
+        ],
+      },
+    });
+    open('/de-sau');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa: Việc để sau' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Sửa việc' });
+    fireEvent.change(within(dlg).getByLabelText('Tên việc'), { target: { value: 'Việc đã đổi tên' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+    expect(get('a')?.title).toBe('Việc đã đổi tên');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đã xong' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa: Việc đã xong' }));
+    expect(await screen.findByRole('dialog', { name: 'Sửa việc' })).toBeInTheDocument();
+  });
 });
