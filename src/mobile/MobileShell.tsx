@@ -166,7 +166,7 @@ export function MobileShell() {
         )}
         {!isToday && (
           <div className="m-horizon" aria-hidden="true">
-            <NightDecor night={sky.night} />
+            <NightDecor night={sky.night} variant="mobile" />
             <svg viewBox="0 0 600 90" preserveAspectRatio="none">
               <path d="M0 70 Q160 32 330 56 T600 44 L600 90 L0 90 Z" fill="var(--s2)" opacity=".14" />
               <path d="M0 78 Q210 50 410 68 T600 58 L600 90 L0 90 Z" fill="var(--s1)" opacity=".1" />

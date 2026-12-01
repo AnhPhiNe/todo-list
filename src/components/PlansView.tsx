@@ -3,7 +3,7 @@ import { listMyCreditKeys, redeemCreditKey, type CreditKeyRecord } from '../lib/
 import { CONTACT_THREADS_URL, PLAN_NO_EXPIRY, PLAN_UNIT_NOTE, PLANS, REFUND_NOTE, bestValuePlanId, fmtVnd, savingsPct } from '../lib/plans';
 import { usePlanContact } from '../lib/usePlanContact';
 import { AccountCode } from './AccountCode';
-import { FREE_BETA_CREDITS, creditBreakdown, totalCredits, useAuth } from '../store/auth';
+import { FREE_BETA_CREDITS, creditBreakdown, useAuth } from '../store/auth';
 import '../pages/plans.css';
 
 type Variant = 'desktop' | 'mobile';
@@ -13,20 +13,6 @@ function fmtDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-}
-
-/** Vòng tiến độ số lượt còn lại (tím Dusk Iris vì đây là lượt của Trợ lý); `frac` 0..1. */
-function CreditRing({ frac, unlimited }: { frac: number; unlimited: boolean }) {
-  const r = 30;
-  const c = 2 * Math.PI * r;
-  const f = unlimited ? 1 : Math.max(0, Math.min(1, frac));
-  return (
-    <svg className="pl-ring" viewBox="0 0 76 76" aria-hidden="true">
-      <circle cx="38" cy="38" r={r} className="pl-ring-track" />
-      <circle cx="38" cy="38" r={r} className="pl-ring-bar" strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 38 38)" />
-      <path className="pl-ring-spark" d="M38 27l2.6 7.4L48 37l-7.4 2.6L38 47l-2.6-7.4L28 37l7.4-2.6z" />
-    </svg>
-  );
 }
 
 /** Phần thân trang "Gói và lượt", dùng chung cho desktop và điện thoại. */
@@ -86,14 +72,12 @@ export function PlansView({ variant }: { variant: Variant }) {
   const isPro = profile?.plan === 'pro';
   const unlimited = exempt || isPro;
   const { trial, paid, total } = creditBreakdown(profile);
-  const granted = totalCredits(profile);
   const best = bestValuePlanId();
 
   return (
     <div className={`pl pl--${variant}`}>
       {user ? (
         <section className="pl-hero" aria-labelledby={`${inputId}-bal`}>
-          <CreditRing frac={granted > 0 ? total / granted : 0} unlimited={unlimited} />
           <div className="pl-hero-txt">
             <h2 id={`${inputId}-bal`} className="pl-h">
               Lượt Trợ lý của bạn
@@ -131,22 +115,33 @@ export function PlansView({ variant }: { variant: Variant }) {
         <ul className="pl-plans" aria-label="Các gói Trợ lý">
           {PLANS.map((p) => (
             <li key={p.id} className={p.id === best ? 'pl-plan pl-plan--best' : 'pl-plan'}>
-              {p.id === best && <em className="pl-badge">Lợi hơn</em>}
+              {p.id === best && <em className="pl-badge">{savingsPct(p) > 0 ? `Lợi hơn · −${savingsPct(p)}%` : 'Lợi hơn'}</em>}
               <b>{p.name}</b>
               <span className="pl-price">{fmtVnd(p.priceVnd)}</span>
               <span className="pl-credits">{p.credits} lượt Trợ lý</span>
               <span className="pl-pnote">{PLAN_NO_EXPIRY}</span>
-              {p.id === best && savingsPct(p) > 0 && <span className="pl-save m-num">Tiết kiệm ~{savingsPct(p)}%</span>}
             </li>
           ))}
         </ul>
+        <p className="pl-note">{PLAN_UNIT_NOTE}</p>
         <div className="pl-acts">
           <button type="button" className={primary} onClick={contact}>
             Liên hệ mua gói
           </button>
         </div>
-        <p className="pl-note pl-note--c">{PLAN_UNIT_NOTE}</p>
-        {user && <AccountCode userId={user.id} buttonClass={ghost} label="Gửi kèm mã tài khoản" />}
+        <p className="pl-alt">
+          <b>Muốn thử thêm?</b> Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.{' '}
+          {CONTACT_THREADS_URL ? (
+            <a className="pl-mini" href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
+              Nhắn mình qua Threads
+            </a>
+          ) : (
+            <button type="button" className="pl-mini" onClick={openFeedback}>
+              Nhắn mình
+            </button>
+          )}
+        </p>
+        {user && <AccountCode userId={user.id} buttonClass="pl-mini" />}
       </section>
 
       {user && (
@@ -193,25 +188,6 @@ export function PlansView({ variant }: { variant: Variant }) {
           </form>
         </section>
       )}
-
-      <section className="pl-sec pl-trial" aria-labelledby={`${inputId}-trial`}>
-        <h2 id={`${inputId}-trial`} className="pl-h">
-          Muốn thử thêm?
-        </h2>
-        <p className="pl-note">Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.</p>
-        <div className="pl-acts">
-          {CONTACT_THREADS_URL ? (
-            <a className={ghost} href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
-              Nhắn mình qua Threads
-            </a>
-          ) : (
-            <button type="button" className={ghost} onClick={openFeedback}>
-              Nhắn mình
-            </button>
-          )}
-        </div>
-        {user && <AccountCode userId={user.id} buttonClass={ghost} label="Gửi kèm mã tài khoản" />}
-      </section>
 
       {user && (
         <details className="pl-fold">

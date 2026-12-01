@@ -9,7 +9,7 @@ export function SkyBand() {
   const sky = useMemo(() => computeSky(now), [now]);
   return (
     <div className="page-horizon" aria-hidden="true">
-      <NightDecor night={sky.night} />
+      <NightDecor night={sky.night} variant="desktop" />
       <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
         <path d="M0 92 Q280 42 620 74 T1200 58 L1200 120 L0 120 Z" fill={sky.hills[1]} opacity=".7" />
         <path d="M0 104 Q380 68 780 90 T1200 80 L1200 120 L0 120 Z" fill={sky.hills[2]} opacity=".85" />

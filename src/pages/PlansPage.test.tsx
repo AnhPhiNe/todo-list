@@ -46,10 +46,11 @@ describe('Trang Gói và lượt', () => {
     expect(screen.getByText('60 lượt Trợ lý')).toBeInTheDocument();
     expect(screen.getByText('150 lượt Trợ lý')).toBeInTheDocument();
     expect(screen.getAllByText('Không hết hạn')).toHaveLength(2);
-    expect(screen.getByText('Tiết kiệm ~19%')).toBeInTheDocument();
+    expect(screen.getByText('Lợi hơn · −19%')).toBeInTheDocument();
+    expect(screen.queryByText(/Tiết kiệm/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/khoảng \d lần|đ\/lượt/);
-    expect(screen.getAllByText('Lợi hơn')).toHaveLength(1);
-    expect(screen.getByText('Lợi hơn').closest('li')).toHaveTextContent('Pro');
+    expect(screen.getAllByText(/^Lợi hơn/)).toHaveLength(1);
+    expect(screen.getByText(/^Lợi hơn/).closest('li')).toHaveTextContent('Pro');
     expect(screen.getByText('Lượt thử và lượt tặng')).toBeInTheDocument();
     expect(await screen.findByText('Bạn chưa nạp mã nào.')).toBeInTheDocument();
     // lịch sử nạp và hỏi nhanh là mục bấm để mở, mặc định đóng
@@ -69,17 +70,18 @@ describe('Trang Gói và lượt', () => {
     open.mockRestore();
   });
 
-  it('khối "Muốn thử thêm?" là liên kết Threads tab mới; mã tài khoản kèm dòng nhỏ khi đã đăng nhập', () => {
+  it('dòng "Muốn thử thêm?" là một dòng phụ có liên kết Threads tab mới; chỉ một dòng mã tài khoản dùng chung', () => {
     setup();
-    expect(screen.getByRole('heading', { name: 'Muốn thử thêm?' })).toBeInTheDocument();
-    expect(screen.getByText('Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.')).toBeInTheDocument();
+    expect(screen.getByText('Muốn thử thêm?')).toBeInTheDocument();
+    expect(screen.getByText(/Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé\./)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Muốn thử thêm?' })).toBeNull();
     const link = screen.getByRole('link', { name: 'Nhắn mình qua Threads' });
     expect(link).toHaveAttribute('href', 'https://www.threads.com/@a.fee_1011');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
-    expect(screen.getAllByText(/Gửi kèm mã tài khoản/)).toHaveLength(2);
-    expect(screen.getAllByText('A1B2-C3D4')).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: /Sao chép mã tài khoản A1B2-C3D4/ })).toHaveLength(2);
+    expect(screen.getAllByText('A1B2-C3D4')).toHaveLength(1);
+    expect(screen.getAllByText(/Mã tài khoản/)).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Sao chép mã tài khoản A1B2-C3D4/ })).toHaveLength(1);
   });
 
   it('ô nhập mã thu gọn thành dòng "Đã có mã?", bấm mới mở và đưa con trỏ vào ô', () => {
@@ -159,7 +161,7 @@ describe('Trang Gói và lượt', () => {
     setup();
     expect(screen.getByText('29.000đ')).toBeInTheDocument();
     expect(screen.queryByLabelText('Nhập mã')).toBeNull();
-    expect(screen.queryByText(/Gửi kèm mã tài khoản/)).toBeNull();
+    expect(screen.queryByText(/Mã tài khoản/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Nhắn mình qua Threads' })).toBeInTheDocument();
     expect(screen.queryByText('Lịch sử nạp')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));

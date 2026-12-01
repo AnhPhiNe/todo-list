@@ -146,8 +146,8 @@ kbd{font:700 12px var(--fb);background:rgba(255,255,255,.16);border-radius:6px;p
 .page-horizon::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--band0,var(--s0,#2F84DD)) 0,var(--band1,var(--s1,#7DBDF0)) 58%,var(--band2,var(--s2,#D6EDF9)) 100%);opacity:calc(.5 + var(--night,0)*.3)}
 /* đêm sâu: ánh trăng nhạt và sao tĩnh ở dải trời (không chuyển động) */
 .night-decor{position:absolute;inset:0;pointer-events:none}
-.night-decor .nd-star{position:absolute;border-radius:50%;background:#EAF0FF;margin:-1px 0 0 -1px}
-.night-decor .nd-moon{position:absolute;left:58%;top:16px;width:15px;height:15px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 40% 38%,#FDFCF2 0,#E7E9DA 60%,#BFC4B4 100%);opacity:.8;box-shadow:0 0 22px 9px rgba(190,205,255,.2),0 0 64px 26px rgba(150,170,255,.1)}
+.night-decor .nd-star{position:absolute;border-radius:50%;background:#EAF0FF}
+.night-decor .nd-moon{position:absolute;right:5%;top:6px;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 40% 38%,#FDFCF2 0,#E7E9DA 60%,#BFC4B4 100%);opacity:.75;box-shadow:0 0 16px 6px rgba(190,205,255,.15),0 0 44px 16px rgba(150,170,255,.08)}
 /* thanh bên các trang phụ sáng hơn nền một bậc khi trời khuya; trang Hôm nay giữ nguyên */
 html:not([data-today]) .rail{background:linear-gradient(170deg,var(--rail1n,var(--rail1,rgba(12,22,42,.58))),var(--rail2n,var(--rail2,rgba(10,18,36,.44))))}
 html[data-night]:not([data-today]) .rail{border-color:rgba(190,200,255,.2)}
