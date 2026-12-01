@@ -65,4 +65,6 @@ it('đoạn Quyền riêng tư nói rõ dữ liệu nào lên đám mây', () =>
   expect(note).toHaveTextContent('chưa được mã hóa đầu-cuối');
   expect(note).toHaveTextContent('Nhật ký không được gửi cho Trợ lý AI');
   expect(note).toHaveTextContent('thông tin liên hệ');
+  expect(note).toHaveTextContent('mã băm một chiều');
+  expect(note).toHaveTextContent('lượt dùng thử');
 });

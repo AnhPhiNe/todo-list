@@ -1,5 +1,21 @@
-import { switchWorkspace, useStore } from './store';
-import { appDataSchema } from './types';
+import { readGuestData, switchWorkspace, useStore } from './store';
+import {
+  appDataSchema,
+  type AppData,
+  type FocusSession,
+  type Goal,
+  type GoalMilestone,
+  type GoalTask,
+  type Habit,
+  type JournalEntry,
+  type Label,
+  type Memory,
+  type MemoryRule,
+  type NotifySettings,
+  type Settings,
+  type Task,
+  type TaskSeries,
+} from './types';
 import { emptyData, seedData } from './seed';
 import { workspaceKey } from './workspace';
 
@@ -110,6 +126,94 @@ describe('chuỗi lặp và tiêu đề dài', () => {
     expect(parsed.data.tasks).toHaveLength(1);
     expect(parsed.data.taskSeries?.map((s) => s.id)).toEqual(['s1', 's2']);
     expect(parsed.data.taskSeries?.[1].title).toHaveLength(300);
+    expect('_unread' in parsed.data).toBe(false);
+  });
+
+  it('tolerantSeriesList giữ trường lạ trên chuỗi lặp hợp lệ (kể cả khi cắt tiêu đề dài) và không tạo _unread', () => {
+    const good = { id: 's1', title: 'Học', labelId: 'hoc', duration: 60, firstDate: '2026-11-30', cadence: 'daily', skipped: [], extraSeries: 'giu-s1' };
+    const long = { ...good, id: 's2', title: 'z'.repeat(400), extraSeries: 'giu-s2' };
+    const parsed = appDataSchema.safeParse({
+      ...emptyData(),
+      taskSeries: [good, long, { id: 's3' }, 'rác'],
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    const assigned: AppData = parsed.data;
+    expect(assigned.taskSeries?.map((s) => s.id)).toEqual(['s1', 's2']);
+    expect((assigned.taskSeries?.[0] as unknown as Record<string, unknown>).extraSeries).toBe('giu-s1');
+    expect(assigned.taskSeries?.[1].title).toHaveLength(300);
+    expect((assigned.taskSeries?.[1] as unknown as Record<string, unknown>).extraSeries).toBe('giu-s2');
+    expect('_unread' in (parsed.data as Record<string, unknown>)).toBe(false);
+  });
+});
+
+describe('tương thích dữ liệu qua localStorage (P6)', () => {
+  type AssertFalse<T extends false> = T;
+  type HasStringIndex<T> = string extends keyof T ? true : false;
+  type _CleanTypes = [
+    AssertFalse<HasStringIndex<AppData>>,
+    AssertFalse<HasStringIndex<Label>>,
+    AssertFalse<HasStringIndex<Task>>,
+    AssertFalse<HasStringIndex<Habit>>,
+    AssertFalse<HasStringIndex<Goal>>,
+    AssertFalse<HasStringIndex<GoalMilestone>>,
+    AssertFalse<HasStringIndex<GoalTask>>,
+    AssertFalse<HasStringIndex<FocusSession>>,
+    AssertFalse<HasStringIndex<JournalEntry>>,
+    AssertFalse<HasStringIndex<Settings>>,
+    AssertFalse<HasStringIndex<NotifySettings>>,
+    AssertFalse<HasStringIndex<Memory>>,
+    AssertFalse<HasStringIndex<MemoryRule>>,
+    AssertFalse<HasStringIndex<TaskSeries>>,
+  ];
+
+  it('rehydrate và readGuestData giữ nguyên trường lạ ở các cấp, leadMinutes lạ, glass lạ và displayName dài', async () => {
+    const _typeCheck: _CleanTypes | undefined = undefined;
+    expect(_typeCheck).toBeUndefined();
+
+    const longName = 'Nguyễn Hoàng Minh Quân dài hơn 20 ký tự';
+    const raw = {
+      ...emptyData(),
+      extraRoot: 'root-v2',
+      tasks: [{ id: 't1', title: 'Việc 1', labelId: 'canhan', duration: 30, status: 'inbox', createdAt: '2026-11-29', extraTask: 'task-v2' }],
+      settings: {
+        glass: 'moi',
+        focusGoalMinutes: 120,
+        displayName: longName,
+        notify: { enabled: true, leadMinutes: 60, habits: true, extraNotify: 'notify-v2' },
+        extraSettings: 'settings-v2',
+      },
+      taskSeries: [{ id: 's1', title: 'Đọc sách', labelId: 'hoc', duration: 30, firstDate: '2026-11-29', cadence: 'daily', skipped: [], extraSeries: 'series-v2' }],
+    };
+    localStorage.setItem('nhip-v2', JSON.stringify({ state: { data: raw, cloudVersion: null, cloudPending: false }, version: 1 }));
+
+    const guest = readGuestData() as unknown as Record<string, unknown>;
+    expect(guest).not.toBeNull();
+    expect(guest.extraRoot).toBe('root-v2');
+    expect((guest.tasks as Array<Record<string, unknown>>)[0].extraTask).toBe('task-v2');
+    expect((guest.settings as Record<string, unknown>).extraSettings).toBe('settings-v2');
+    expect((guest.settings as Record<string, unknown>).glass).toBe('moi');
+    expect((guest.settings as Record<string, unknown>).displayName).toBe(longName);
+    expect(((guest.settings as Record<string, unknown>).notify as Record<string, unknown>).leadMinutes).toBe(60);
+    expect(((guest.settings as Record<string, unknown>).notify as Record<string, unknown>).extraNotify).toBe('notify-v2');
+    expect((guest.taskSeries as Array<Record<string, unknown>>)[0].extraSeries).toBe('series-v2');
+
+    await useStore.persist.rehydrate();
+    const loaded = useStore.getState().data as unknown as Record<string, unknown>;
+    expect(loaded.extraRoot).toBe('root-v2');
+    expect((loaded.tasks as Array<Record<string, unknown>>)[0].extraTask).toBe('task-v2');
+    expect(((loaded.settings as Record<string, unknown>).notify as Record<string, unknown>).extraNotify).toBe('notify-v2');
+    expect((loaded.taskSeries as Array<Record<string, unknown>>)[0].extraSeries).toBe('series-v2');
+
+    useStore.getState().patchTask('t1', { title: 'Việc 1 đã sửa' }, 'Đổi tên');
+    const persisted = JSON.parse(localStorage.getItem('nhip-v2') ?? '{}') as { state?: { data?: Record<string, unknown> } };
+    expect(persisted.state?.data?.extraRoot).toBe('root-v2');
+    expect((persisted.state?.data?.tasks as Array<Record<string, unknown>>)[0]).toMatchObject({ title: 'Việc 1 đã sửa', extraTask: 'task-v2' });
+    expect(((persisted.state?.data?.settings as Record<string, unknown>).notify as Record<string, unknown>)).toMatchObject({
+      leadMinutes: 60,
+      extraNotify: 'notify-v2',
+    });
+    expect((persisted.state?.data?.taskSeries as Array<Record<string, unknown>>)[0].extraSeries).toBe('series-v2');
   });
 });
 

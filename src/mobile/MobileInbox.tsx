@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
 import { autoPlan } from '../lib/autoplan';
@@ -13,6 +13,7 @@ import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { BottomSheet } from './BottomSheet';
 import { EmptyState } from '../components/EmptyState';
+import { TaskEditor } from '../components/TaskEditor';
 import { MIcon } from './MobileIcons';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
 
@@ -34,6 +35,10 @@ export function MobileInbox() {
   const [filter, setFilter] = useState<string>('all');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
+  /** đang sửa việc trong cùng bảng thao tác (không chồng hai bảng) */
+  const [editing, setEditing] = useState(false);
+  /** việc đang mở bảng sửa từ chế độ Từng việc */
+  const [cardEditId, setCardEditId] = useState<string | null>(null);
   const cardsHint = useHint('m-inbox-cards');
 
   const inboxAll = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
@@ -69,6 +74,10 @@ export function MobileInbox() {
   };
 
   const selectedTask = inboxAll.find((t) => t.id === activeId) ?? null;
+
+  useEffect(() => {
+    if (!selectedTask) setEditing(false);
+  }, [selectedTask]);
 
   const slot1 = selectedTask ? nextFreeStart(todayEvs, fromNow, selectedTask.duration) : null;
   const slot2 = selectedTask && slot1 !== null ? nextFreeStart(todayEvs, slot1 + selectedTask.duration + 15, selectedTask.duration) : null;
@@ -192,7 +201,10 @@ export function MobileInbox() {
                         type="button"
                         className={'m-list-row' + (freshIds.has(t.id) ? ' m-fresh' : '')}
                         aria-label={[t.title, t.urgent ? 'gấp' : '', lb?.name ?? 'Cá nhân', fmtDuration(t.duration), dInfo?.text, age >= 7 ? `để ${age} ngày` : ''].filter(Boolean).join(', ')}
-                        onClick={() => setActiveId(t.id)}
+                        onClick={() => {
+                          setEditing(false);
+                          setActiveId(t.id);
+                        }}
                       >
                         <span
                           aria-hidden="true"
@@ -258,17 +270,25 @@ export function MobileInbox() {
                   return (
                     <div style={{ position: 'relative', height: '100%', borderRadius: 28, padding: 20, background: 'linear-gradient(135deg, #334D7A, #203254)', border: '1px solid rgba(255,255,255,0.25)', boxShadow: '0 22px 44px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>
-                        <span style={{ width: 10, height: 10, borderRadius: 999, background: lb?.color ?? '#FF9AC6' }} />
-                        <span>{lb?.name ?? 'Cá nhân'}</span>
+                        <span style={{ width: 10, height: 10, borderRadius: 999, background: lb?.color ?? '#FF9AC6', flexShrink: 0 }} />
+                        <span className="m-trunc">{lb?.name ?? 'Cá nhân'}</span>
                         {top.urgent ? (
-                          <span className="m-slot-coral" style={{ marginLeft: 'auto', padding: '2px 10px', borderRadius: 999, color: '#FFB4A4', fontWeight: 700 }}>Gấp</span>
+                          <span className="m-slot-coral" style={{ padding: '2px 10px', borderRadius: 999, color: '#FFB4A4', fontWeight: 700, flexShrink: 0 }}>Gấp</span>
                         ) : age >= 7 ? (
-                          <span style={{ marginLeft: 'auto', color: '#FFD27A' }}>để {age} ngày</span>
+                          <span className="m-num" style={{ color: '#FFD27A', flexShrink: 0 }}>để {age} ngày</span>
                         ) : null}
+                        <button
+                          type="button"
+                          className="m-btn"
+                          style={{ marginLeft: 'auto', padding: '0 14px' }}
+                          onClick={() => setCardEditId(top.id)}
+                        >
+                          Sửa
+                        </button>
                       </div>
                       <h2 style={{ margin: '16px 0 0', fontSize: 24, fontWeight: 800, lineHeight: 1.25 }}>{top.title}</h2>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, fontSize: 12 }}>
-                        <span style={{ padding: '4px 12px', borderRadius: 999, background: 'rgba(255,255,255,0.1)', fontWeight: 600 }}>{fmtDuration(top.duration)}</span>
+                        <span className="m-num" style={{ padding: '4px 12px', borderRadius: 999, background: 'rgba(255,255,255,0.1)', fontWeight: 600 }}>{fmtDuration(top.duration)}</span>
                         {dInfo && <span className="m-slot-coral" style={{ padding: '4px 12px', borderRadius: 999, color: '#FFB4A4', fontWeight: 700 }}>{dInfo.text}</span>}
                       </div>
                       <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -309,8 +329,11 @@ export function MobileInbox() {
       )}
 
       {/* Task Action Bottom Sheet */}
-      <BottomSheet open={Boolean(selectedTask)} onClose={() => setActiveId(null)} label="Thao tác việc">
-        {selectedTask && (
+      <BottomSheet open={Boolean(selectedTask)} onClose={() => { setActiveId(null); setEditing(false); }} label={editing ? 'Sửa việc' : 'Thao tác việc'} tall={editing}>
+        {selectedTask && editing && (
+          <TaskEditor taskId={selectedTask.id} variant="sheet" embedded onClose={() => setEditing(false)} onSaved={() => setActiveId(null)} />
+        )}
+        {selectedTask && !editing && (
           <div className="m-sheet-body">
             <div className="m-sheet-head">
               <div>
@@ -377,6 +400,10 @@ export function MobileInbox() {
               </div>
             </div>
 
+            <button type="button" className="m-btn" style={{ borderRadius: 14, height: 48 }} onClick={() => setEditing(true)}>
+              Sửa tên, ngày, giờ, hạn chót
+            </button>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               <button
                 type="button"
@@ -417,6 +444,7 @@ export function MobileInbox() {
         )}
       </BottomSheet>
 
+      {cardEditId && <TaskEditor taskId={cardEditId} variant="sheet" onClose={() => setCardEditId(null)} />}
       {quickOpen && <MobileQuickTaskSheet today={today} onClose={() => setQuickOpen(false)} />}
     </>
   );

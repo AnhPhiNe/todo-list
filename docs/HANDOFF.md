@@ -79,6 +79,7 @@ Ca hỏi lại duy nhất trên lượt đầy đủ (`N09`, hỏi xác nhận p
 - **Code tính, mô hình chọn.** Giờ trống, tải ngày, hạn chót, ngày giờ tiếng Việt (`timeparse.py`) và luật đã nhớ (`memory.py`) đều do code tính. Mô hình chỉ quyết định nên làm gì.
 - **Cờ để trống ô chọn.** Đề xuất mang cờ `after_due` (sau hạn chót) hoặc `breaks_rule` (trái điều đã nhớ) chỉ được tạo khi chính người dùng chọn ngày giờ đó. Giao diện để trống ô chọn để không thể vô tình duyệt; checkbox nhóm ngày cũng chỉ tự tích các thao tác an toàn.
 - **Lời nhắc hệ thống** ở `agent/app/prompts.py`, phiên bản **v9** (đã gỡ ví dụ trùng bộ đánh giá; phần cố định đứng trước để OpenAI lưu đệm, trúng đệm **91%**; dữ liệu người dùng nằm trong khối DỮ LIỆU ở cuối).
+- **Tương thích dữ liệu (P6):** mọi schema đối tượng trong `src/store/types.ts` dùng `z.looseObject` để giữ trường lạ ở mọi cấp dữ liệu, `settings.notify.leadMinutes` nhận mọi số phút nguyên `0..1440` và không bị ghi đè khi đổi công tắc khác. **Quy tắc nâng cấp schema:** chỉ thêm trường mới tùy chọn; **không** thêm giá trị enum mới (hay đổi kiểu trường cũ) cho tới khi mọi máy đã cập nhật bản có P6 (không dùng cơ chế cách ly giá trị enum lạ).
 - **Hợp đồng dữ liệu giữa hai phía:** `agent/fixtures/seed-snapshot.json` được sinh từ test của app. Khi đổi kiểu dữ liệu thì cập nhật bằng:
 
 ```powershell

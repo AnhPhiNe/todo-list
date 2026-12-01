@@ -29,6 +29,7 @@ import { NotifySettings } from '../components/NotifySettings';
 import { SupportSection } from '../components/SupportSection';
 import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
+import { foldVi } from '../lib/fold';
 
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
@@ -44,9 +45,10 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/muc-tieu', name: 'Mục tiêu', icon: 'goal' },
   { path: '/thong-ke', name: 'Thống kê', icon: 'chart' },
   { path: '/nhat-ky', name: 'Nhật ký', icon: 'book' },
+  { path: '/de-sau', name: 'Để sau & Đã xong', icon: 'inbox' },
 ];
 
-const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi']);
+const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi', '/de-sau']);
 const GOALS = [60, 90, 120, 180, 240];
 const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
 const fmtGoal = (m: number) => (m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)} giờ ${m % 60}`);
@@ -151,6 +153,7 @@ export function MobileShell() {
     { path: '/muc-tieu', name: 'Mục tiêu', sub: `${activeGoals} đang theo`, icon: 'goal' },
     { path: '/thong-ke', name: 'Thống kê', sub: `${weekHabitPct}% duy trì tuần`, icon: 'chart' },
     { path: '/nhat-ky', name: 'Nhật ký', sub: `${data.journal.length} ký ức`, icon: 'book' },
+    { path: '/de-sau', name: 'Để sau & Đã xong', sub: `${data.tasks.filter((t) => t.status === 'later').length} việc để sau`, icon: 'inbox' },
     { name: 'Cài đặt', sub: `${data.memories.length} quy tắc · ${fmtShort(data.settings.focusGoalMinutes)}`, icon: 'gear', isSettings: true },
   ];
 
@@ -228,8 +231,9 @@ export function MobileShell() {
           </button>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            {hubItems.map((it) => {
+            {hubItems.map((it, idx) => {
               const active = Boolean(it.path && pathname.startsWith(it.path));
+              const fullRow = hubItems.length % 2 === 1 && idx === hubItems.length - 1;
               return (
                 <button
                   key={it.name}
@@ -241,19 +245,25 @@ export function MobileShell() {
                     else if (it.path) navigate(it.path, { replace: true }); // thay mục lịch sử của bảng, Back không lùi về trang cũ qua một bước thừa
                   }}
                   style={{
-                    minHeight: 82,
+                    gridColumn: fullRow ? '1 / -1' : undefined,
+                    minHeight: fullRow ? 62 : 82,
                     borderRadius: 22,
                     padding: '13px 14px',
                     textAlign: 'left',
+                    display: fullRow ? 'flex' : undefined,
+                    alignItems: fullRow ? 'center' : undefined,
+                    gap: fullRow ? 12 : undefined,
                     border: active ? '1px solid #fff' : '1px solid rgba(255,255,255,0.12)',
                     background: active ? '#fff' : 'rgba(255,255,255,0.07)',
                     color: active ? '#13221A' : '#fff',
                   }}
                 >
                   <MIcon name={it.icon} size={20} />
-                  <div className="m-display" style={{ fontSize: 14.5, fontWeight: 800, marginTop: 8 }}>{it.name}</div>
-                  <div className="m-num" style={{ fontSize: 11.5, marginTop: 2, color: active ? '#5B6A60' : 'rgba(255,255,255,0.6)' }}>
-                    {it.sub}
+                  <div>
+                    <div className="m-display" style={{ fontSize: 14.5, fontWeight: 800, marginTop: fullRow ? 0 : 8 }}>{it.name}</div>
+                    <div className="m-num" style={{ fontSize: 11.5, marginTop: 2, color: active ? '#5B6A60' : 'rgba(255,255,255,0.6)' }}>
+                      {it.sub}
+                    </div>
                   </div>
                 </button>
               );
@@ -342,9 +352,15 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
 
-  const norm = q.trim().toLowerCase();
-  const matchedRoutes = SUB_ROUTES.filter((r) => !norm || r.name.toLowerCase().includes(norm));
-  const matchedTasks = norm ? data.tasks.filter((t) => t.status !== 'done' && t.title.toLowerCase().includes(norm)).slice(0, 5) : [];
+  const norm = foldVi(q.trim());
+  const matchedRoutes = SUB_ROUTES.filter((r) => !norm || foldVi(r.name).includes(norm));
+  // việc đang mở lên trước, việc đã xong xếp sau
+  const matchedTasks = norm
+    ? [
+        ...data.tasks.filter((t) => t.status !== 'done' && foldVi(t.title).includes(norm)),
+        ...data.tasks.filter((t) => t.status === 'done' && foldVi(t.title).includes(norm)),
+      ].slice(0, 6)
+    : [];
 
   return (
     <BottomSheet open={open} onClose={onClose} label="Tìm nhanh">
@@ -381,7 +397,7 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
 
         {matchedTasks.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="m-sheet-kicker">Việc đang chờ</div>
+            <div className="m-sheet-kicker">Việc tìm thấy</div>
             {matchedTasks.map((t) => {
               const lb = data.labels.find((l) => l.id === t.labelId);
               return (
@@ -392,11 +408,21 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
                   style={{ padding: '10px 12px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
                   onClick={() => {
                     onClose();
-                    navigate(t.status === 'scheduled' ? '/lich' : '/hop-viec');
+                    const dest =
+                      t.status === 'scheduled'
+                        ? '/lich'
+                        : t.status === 'inbox'
+                          ? '/hop-viec'
+                          : t.status === 'done'
+                            ? `/de-sau?tab=done&id=${encodeURIComponent(t.id)}`
+                            : '/de-sau?tab=later';
+                    navigate(dest, { replace: true });
                   }}
                 >
                   <i style={{ width: 8, height: 8, borderRadius: 999, background: lb?.color ?? '#FF9AC6', flexShrink: 0 }} />
-                  <span className="m-trunc" style={{ fontSize: 13, fontWeight: 700 }}>{t.title}</span>
+                  <span className="m-trunc" style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{t.title}</span>
+                  {t.status === 'done' && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>Đã xong</span>}
+                  {t.status === 'later' && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>Để sau</span>}
                 </button>
               );
             })}
@@ -412,7 +438,7 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
               style={{ padding: '10px 12px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700 }}
               onClick={() => {
                 onClose();
-                navigate(r.path);
+                navigate(r.path, { replace: true });
               }}
             >
               <MIcon name={r.icon} size={15} />
@@ -430,7 +456,12 @@ function NameField({ value, onSave, className, style }: { value: string; onSave:
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   const commit = () => {
-    const t = v.trim().slice(0, 20);
+    const trimmed = v.trim();
+    if (trimmed === value) {
+      setV(value);
+      return;
+    }
+    const t = trimmed.slice(0, 20);
     if (t !== value) onSave(t);
     else setV(value);
   };

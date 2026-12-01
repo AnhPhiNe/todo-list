@@ -43,13 +43,14 @@ interface Props {
   labelOf: (id: string) => Label;
   hint: (t: Task) => string;
   onAct: (t: Task, a: CardAction) => void;
+  onEdit: (id: string) => void;
   /** tổng số việc lúc bắt đầu phiên phân loại, để hiện tiến độ */
   total: number;
   summary: string;
 }
 
 /** Chế độ "Từng việc": mỗi lần một thẻ, vuốt hoặc dùng phím mũi tên để phân loại. */
-export function InboxCards({ tasks, today, labelOf, hint, onAct, total, summary }: Props) {
+export function InboxCards({ tasks, today, labelOf, hint, onAct, onEdit, total, summary }: Props) {
   const top = tasks[0];
   const ref = useRef<HTMLDivElement>(null);
   const stampRef = useRef<HTMLSpanElement>(null);
@@ -94,6 +95,9 @@ export function InboxCards({ tasks, today, labelOf, hint, onAct, total, summary 
       if (map[e.key]) {
         e.preventDefault();
         fly(map[e.key]);
+      } else if (e.key.toLowerCase() === 'e' && top && !busy.current) {
+        e.preventDefault();
+        onEdit(top.id);
       }
     };
     document.addEventListener('keydown', onKey);
@@ -240,6 +244,10 @@ export function InboxCards({ tasks, today, labelOf, hint, onAct, total, summary 
             {label}
           </button>
         ))}
+        <button type="button" onClick={() => top && onEdit(top.id)} disabled={!top}>
+          <kbd>E</kbd>
+          Sửa
+        </button>
         <button type="button" className={'main' + (hot === 'today' ? ' hot' : '')} onClick={() => fly('today')}>
           Hôm nay<kbd>→</kbd>
         </button>

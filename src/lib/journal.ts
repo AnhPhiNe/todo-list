@@ -220,9 +220,16 @@ export function addChip(current: string, chip: string): string {
   return v + (/[.!?…]$/.test(v) ? ' ' : ' · ') + chip;
 }
 
-/** Thêm hoặc thay nhật ký của một ngày; danh sách luôn xếp theo ngày tăng dần. */
+/** Thêm hoặc thay nhật ký của một ngày; giữ trường lạ của bản cũ cùng ngày và xếp theo ngày tăng dần. */
 export function upsertEntry(list: ReadonlyArray<JournalEntry>, entry: JournalEntry): JournalEntry[] {
-  return [...list.filter((e) => e.date !== entry.date), entry].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const prev = list.find((e) => e.date === entry.date);
+  let merged: JournalEntry = entry;
+  if (prev) {
+    const { free: _prevFree, ...restPrev } = prev;
+    merged = { ...restPrev, ...entry };
+    if (entry.free === undefined) delete merged.free;
+  }
+  return [...list.filter((e) => e.date !== entry.date), merged].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
 export function removeEntry(list: ReadonlyArray<JournalEntry>, date: IsoDate): JournalEntry[] {

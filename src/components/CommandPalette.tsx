@@ -76,17 +76,26 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       out.push({ key: 'r' + r.key, section: 'Đi tới', label: r.label, icon: r.icon, run: go(r.path) }),
     );
     const labelOf = (id: string) => data.labels.find((l) => l.id === id);
-    data.tasks
-      .filter((t) => t.status !== 'done' && (!raw || foldVi(t.title).includes(fq)))
-      .slice(0, raw ? 5 : 3)
+    const openTasks = data.tasks.filter((t) => t.status !== 'done' && (!raw || foldVi(t.title).includes(fq)));
+    const doneTasks = raw ? data.tasks.filter((t) => t.status === 'done' && foldVi(t.title).includes(fq)) : [];
+    [...openTasks, ...doneTasks]
+      .slice(0, raw ? 6 : 3)
       .forEach((t) =>
         out.push({
           key: 't' + t.id,
           section: 'Công việc',
           label: t.title,
-          hint: fmtDuration(t.duration),
+          hint: t.status === 'done' ? 'Đã xong' : fmtDuration(t.duration),
           dot: labelOf(t.labelId)?.color,
-          run: go(t.status === 'inbox' ? `/hop-viec?sel=${t.id}` : t.status === 'later' ? '/hop-viec?y=c' : '/lich'),
+          run: go(
+            t.status === 'inbox'
+              ? `/hop-viec?sel=${t.id}`
+              : t.status === 'later'
+                ? '/hop-viec?y=c'
+                : t.date
+                  ? '/lich'
+                  : '/hop-viec?y=c',
+          ),
         }),
       );
     if (raw) {

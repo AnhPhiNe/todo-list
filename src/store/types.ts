@@ -1,12 +1,22 @@
 import { z } from 'zod';
 
+/**
+ * Tương thích tiến (P6): mọi đối tượng của AppData dùng `z.looseObject` để KHÔNG xóa trường lạ do bản mới hơn thêm.
+ * Các kiểu chứa object lồng nhau được khai báo tường minh từ kiểu sạch (không rò `[x: string]: unknown`), nên phần còn lại của app giữ kiểu chặt.
+ *
+ * QUY TẮC TƯƠNG THÍCH DỮ LIỆU cho các bản sau:
+ * - Chỉ thêm trường mới tùy chọn; không đổi kiểu hay xóa nghĩa của trường cũ.
+ * - KHÔNG thêm giá trị enum mới cho tới khi mọi máy đã cập nhật bản có P6 (không xây cơ chế cách ly cho giá trị enum lạ).
+ */
+type Shape<S extends z.ZodRawShape> = z.infer<z.ZodObject<S>>;
+
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const repeatCadenceSchema = z.enum(['daily', 'weekly']);
 export type RepeatCadence = z.infer<typeof repeatCadenceSchema>;
 
 export const MAX_SERIES_TITLE = 300;
 
-const taskSeriesSchema = z.object({
+const taskSeriesShape = {
   id: z.string(),
   title: z.string().min(1).max(MAX_SERIES_TITLE),
   labelId: z.string(),
@@ -17,36 +27,38 @@ const taskSeriesSchema = z.object({
   weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
   until: isoDate.optional(),
   skipped: z.array(isoDate),
-});
-export type TaskSeries = z.infer<typeof taskSeriesSchema>;
+};
+const taskSeriesSchema = z.looseObject(taskSeriesShape);
+export type TaskSeries = Shape<typeof taskSeriesShape>;
+export type RepeatRule = Pick<TaskSeries, 'cadence' | 'weekdays' | 'until'>;
 
 /**
  * Khi đọc, một chuỗi lặp hỏng chỉ bị bỏ chứ không làm hỏng cả AppData (việc, Nhật ký... vẫn còn).
- * Tiêu đề quá dài (bản cũ từng cho nhập dài hơn) được cắt thay vì bỏ cả chuỗi.
+ * Tiêu đề quá dài (bản cũ từng cho nhập dài hơn) được cắt thay vì bỏ cả chuỗi; mọi trường lạ trên chuỗi hợp lệ vẫn được giữ nguyên.
  */
 const tolerantSeriesList = z.unknown().transform((value): TaskSeries[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   return value.flatMap((item): TaskSeries[] => {
     const candidate =
-      item && typeof item === 'object' && typeof (item as { title?: unknown }).title === 'string'
+      item && typeof item === 'object' && !Array.isArray(item) && typeof (item as { title?: unknown }).title === 'string'
         ? { ...item, title: (item as { title: string }).title.slice(0, MAX_SERIES_TITLE) }
         : item;
     const parsed = taskSeriesSchema.safeParse(candidate);
     return parsed.success ? [parsed.data] : [];
   });
 });
-export type RepeatRule = Pick<TaskSeries, 'cadence' | 'weekdays' | 'until'>;
 
-export const labelSchema = z.object({
+const labelShape = {
   id: z.string(),
   name: z.string().min(1),
   color: z.string(),
   /** nhãn gốc không xóa được */
   core: z.boolean().optional(),
-});
-export type Label = z.infer<typeof labelSchema>;
+};
+export const labelSchema = z.looseObject(labelShape);
+export type Label = Shape<typeof labelShape>;
 
-export const taskSchema = z.object({
+const taskShape = {
   id: z.string(),
   title: z.string().min(1),
   labelId: z.string(),
@@ -72,10 +84,11 @@ export const taskSchema = z.object({
   repeatOn: isoDate.optional(),
   /** số lần việc đã có ngày giờ bị dời sang ngày giờ khác (chỉ đếm từ khi có tính năng này; không gửi cho Trợ lý) */
   moves: z.number().int().min(0).optional(),
-});
-export type Task = z.infer<typeof taskSchema>;
+};
+export const taskSchema = z.looseObject(taskShape);
+export type Task = Shape<typeof taskShape>;
 
-export const habitSchema = z.object({
+const habitShape = {
   id: z.string(),
   name: z.string().min(1),
   labelId: z.string(),
@@ -84,29 +97,66 @@ export const habitSchema = z.object({
   /** giờ nhắc "HH:MM" */
   at: z.string().optional(),
   log: z.record(z.string(), z.literal(true)),
-});
-export type Habit = z.infer<typeof habitSchema>;
+};
+export const habitSchema = z.looseObject(habitShape);
+export type Habit = Shape<typeof habitShape>;
 
-export const focusSessionSchema = z.object({
+const focusSessionShape = {
   id: z.string(),
   date: isoDate,
   start: z.number().int().min(0).max(1439),
   minutes: z.number().int().positive(),
   title: z.string(),
   labelId: z.string(),
-});
-export type FocusSession = z.infer<typeof focusSessionSchema>;
+};
+export const focusSessionSchema = z.looseObject(focusSessionShape);
+export type FocusSession = Shape<typeof focusSessionShape>;
 
-export const journalEntrySchema = z.object({
+const journalEntryShape = {
   date: isoDate,
   /** 0 mệt, 1 hơi chán, 2 bình thường, 3 ổn, 4 tuyệt */
   mood: z.number().int().min(0).max(4),
   answers: z.array(z.string()),
   free: z.string().optional(),
-});
-export type JournalEntry = z.infer<typeof journalEntrySchema>;
+};
+export const journalEntrySchema = z.looseObject(journalEntryShape);
+export type JournalEntry = Shape<typeof journalEntryShape>;
 
-export const goalSchema = z.object({
+const goalTaskShape = {
+  id: z.string(),
+  title: z.string(),
+  done: z.boolean(),
+  date: isoDate.optional(),
+  /** việc thật trong kho khi đã đưa vào Hộp việc; xong theo việc thật */
+  taskId: z.string().optional(),
+  /** Nhịp mới đề xuất, chưa được nhận */
+  suggested: z.boolean().optional(),
+};
+export const goalTaskSchema = z.looseObject(goalTaskShape);
+export type GoalTask = {
+  id: string;
+  title: string;
+  done: boolean;
+  date?: string;
+  taskId?: string;
+  suggested?: boolean;
+};
+
+const goalMilestoneShape = {
+  id: z.string(),
+  title: z.string(),
+  due: isoDate.optional(),
+  tasks: z.array(goalTaskSchema),
+};
+export const goalMilestoneSchema = z.looseObject(goalMilestoneShape);
+export type GoalMilestone = {
+  id: string;
+  title: string;
+  due?: string;
+  tasks: GoalTask[];
+};
+
+const goalShape = {
   id: z.string(),
   title: z.string().min(1),
   why: z.string().optional(),
@@ -118,72 +168,85 @@ export const goalSchema = z.object({
   /** số giờ mỗi tuần dành cho mục tiêu */
   hours: z.number().positive().optional(),
   done: z.boolean().optional(),
-  milestones: z.array(
-    z.object({
-      id: z.string(),
-      title: z.string(),
-      due: isoDate.optional(),
-      tasks: z.array(
-        z.object({
-          id: z.string(),
-          title: z.string(),
-          done: z.boolean(),
-          date: isoDate.optional(),
-          /** việc thật trong kho khi đã đưa vào Hộp việc; xong theo việc thật */
-          taskId: z.string().optional(),
-          /** Nhịp mới đề xuất, chưa được nhận */
-          suggested: z.boolean().optional(),
-        }),
-      ),
-    }),
-  ),
-});
-export type Goal = z.infer<typeof goalSchema>;
+  milestones: z.array(goalMilestoneSchema),
+};
+export const goalSchema = z.looseObject(goalShape);
+export type Goal = {
+  id: string;
+  title: string;
+  why?: string;
+  doneWhen?: string;
+  labelId: string;
+  start?: string;
+  due?: string;
+  hours?: number;
+  done?: boolean;
+  milestones: GoalMilestone[];
+};
 
 export const NOTIFY_LEADS = [5, 10, 15, 30] as const;
 export type NotifyLead = (typeof NOTIFY_LEADS)[number];
 
-/** Thông báo nhắc việc và thói quen. Không có thì coi như tắt, báo trước 10 phút, nhắc cả thói quen. */
-export const notifySchema = z.object({
+/**
+ * Thông báo nhắc việc và thói quen. Không có thì coi như tắt, báo trước 10 phút, nhắc cả thói quen.
+ * `leadMinutes` nhận mọi số phút nguyên hợp lệ (`0..1440`), kể cả mức ngoài danh sách chọn nhanh `NOTIFY_LEADS`.
+ */
+const notifyShape = {
   enabled: z.boolean(),
-  leadMinutes: z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(30)]),
+  leadMinutes: z.number().int().min(0).max(1440),
   habits: z.boolean(),
-});
-export type NotifySettings = z.infer<typeof notifySchema>;
+};
+export const notifySchema = z.looseObject(notifyShape);
+export type NotifySettings = Shape<typeof notifyShape>;
 
-export const settingsSchema = z.object({
-  glass: z.enum(['trong', 'canbang', 'dam']),
+const settingsShape = {
+  /** app chưa đọc trường này ở đâu; giữ nguyên chuỗi để bản mới thêm kiểu kính khác vẫn không làm hỏng dữ liệu */
+  glass: z.string(),
   focusGoalMinutes: z.number().int().positive(),
-  displayName: z.string().trim().max(20).optional(),
+  displayName: z.string().trim().optional(),
   notify: notifySchema.optional(),
-});
-export type Settings = z.infer<typeof settingsSchema>;
+};
+export const settingsSchema = z.looseObject(settingsShape);
+export type Settings = {
+  glass: string;
+  focusGoalMinutes: number;
+  displayName?: string;
+  notify?: NotifySettings;
+};
 
 export const DAY_CODES = ['t2', 't3', 't4', 't5', 't6', 't7', 'cn'] as const;
 
 /** Luật đo được của một điều Nhịp nhớ. Phút tính từ 0h. Khớp agent/app/schemas.py (Rule). */
-export const memoryRuleSchema = z.object({
+const memoryRuleShape = {
   /** no_after: không kết thúc sau end; no_before: không bắt đầu trước start; day_off: nghỉ cả ngày; busy: bận lặp lại */
   type: z.enum(['no_after', 'no_before', 'day_off', 'busy']),
   days: z.array(z.enum(DAY_CODES)).optional(),
   start: z.number().int().min(0).max(1440).optional(),
   end: z.number().int().min(0).max(1440).optional(),
-});
-export type MemoryRule = z.infer<typeof memoryRuleSchema>;
+};
+export const memoryRuleSchema = z.looseObject(memoryRuleShape);
+export type MemoryRule = Shape<typeof memoryRuleShape>;
 
 /** Một điều Trợ lý nhớ về người dùng; chỉ có khi người dùng duyệt. */
-export const memorySchema = z.object({
+const memoryShape = {
   id: z.string(),
   text: z.string().min(1).max(200),
   /** rule: app và Trợ lý tự áp; pref: sở thích Trợ lý cân nhắc */
   kind: z.enum(['rule', 'pref']),
   rule: memoryRuleSchema.optional(),
   createdAt: isoDate,
-});
-export type Memory = z.infer<typeof memorySchema>;
+};
+export const memorySchema = z.looseObject(memoryShape);
+export type Memory = {
+  id: string;
+  text: string;
+  kind: 'rule' | 'pref';
+  rule?: MemoryRule;
+  createdAt: string;
+};
 export const MAX_MEMORIES = 30;
 
-export const appDataSchema = z.object({
+const appDataShape = {
   labels: z.array(labelSchema),
   tasks: z.array(taskSchema),
   habits: z.array(habitSchema),
@@ -194,5 +257,16 @@ export const appDataSchema = z.object({
   /** điều Trợ lý nhớ; bản lưu cũ chưa có thì là danh sách rỗng. Trần MAX_MEMORIES kiểm khi thêm, không kiểm khi đọc để không mất dữ liệu */
   memories: z.array(memorySchema).default([]),
   taskSeries: tolerantSeriesList.optional(),
-});
-export type AppData = z.infer<typeof appDataSchema>;
+};
+export const appDataSchema = z.looseObject(appDataShape);
+export type AppData = {
+  labels: Label[];
+  tasks: Task[];
+  habits: Habit[];
+  goals: Goal[];
+  focus: FocusSession[];
+  journal: JournalEntry[];
+  settings: Settings;
+  memories: Memory[];
+  taskSeries?: TaskSeries[];
+};

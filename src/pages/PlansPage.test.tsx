@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { MobilePlans } from '../mobile/MobilePlans';
@@ -20,8 +20,12 @@ function profile(over: Partial<NonNullable<ReturnType<typeof useAuth.getState>['
   return { displayName: null, avatarUrl: null, plan: 'free' as const, aiCredits: 5, aiUsed: 3, aiPaidCredits: 60, ...over };
 }
 
-function setup(node = <PlansPage />) {
-  return render(<MemoryRouter>{node}</MemoryRouter>);
+async function setup(node = <PlansPage />, waitHistory = true) {
+  const view = render(<MemoryRouter>{node}</MemoryRouter>);
+  if (waitHistory && useAuth.getState().user) {
+    await screen.findByText(/Bạn chưa nạp mã nào\.|Gói Nhẹ|Chưa tải được/);
+  }
+  return view;
 }
 
 beforeEach(() => {
@@ -31,12 +35,13 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   useAuth.setState({ user: null, profile: null });
 });
 
 describe('Trang Gói và lượt', () => {
   it('hiện số dư, hai gói, giá mỗi lượt, nhãn Lợi hơn và lời nhắn lượt không hết hạn', async () => {
-    setup();
+    await setup();
     expect(screen.getByRole('heading', { level: 1, name: 'Gói và lượt' })).toBeInTheDocument();
     expect(screen.getByText('62')).toBeInTheDocument();
     expect(screen.getByText('2 lượt thử · 60 lượt đã mua')).toBeInTheDocument();
@@ -52,7 +57,7 @@ describe('Trang Gói và lượt', () => {
     expect(screen.getAllByText(/^Lợi hơn/)).toHaveLength(1);
     expect(screen.getByText(/^Lợi hơn/).closest('li')).toHaveTextContent('Pro');
     expect(screen.getByText('Lượt thử và lượt tặng')).toBeInTheDocument();
-    expect(await screen.findByText('Bạn chưa nạp mã nào.')).toBeInTheDocument();
+    expect(screen.getByText('Bạn chưa nạp mã nào.')).toBeInTheDocument();
     // lịch sử nạp và hỏi nhanh là mục bấm để mở, mặc định đóng
     const folds = Array.from(document.querySelectorAll('details.pl-fold'));
     expect(folds.map((d) => d.querySelector('summary')?.textContent)).toEqual(['Lịch sử nạp', 'Hỏi nhanh']);
@@ -61,17 +66,17 @@ describe('Trang Gói và lượt', () => {
     expect(document.body.textContent).not.toMatch(/cộng dồn/);
   });
 
-  it('liên hệ mua gói mở Threads ở tab mới, không mở hộp form trong app', () => {
+  it('liên hệ mua gói mở Threads ở tab mới, không mở hộp form trong app', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    setup();
+    await setup();
     fireEvent.click(screen.getByRole('button', { name: 'Liên hệ mua gói' }));
     expect(open).toHaveBeenCalledWith('https://www.threads.com/@a.fee_1011', '_blank', 'noopener,noreferrer');
     expect(useAuth.getState().feedbackModalOpen).toBe(false);
     open.mockRestore();
   });
 
-  it('dòng "Muốn thử thêm?" là một dòng phụ có liên kết Threads tab mới; chỉ một dòng mã tài khoản dùng chung', () => {
-    setup();
+  it('dòng "Muốn thử thêm?" là một dòng phụ có liên kết Threads tab mới; chỉ một dòng mã tài khoản dùng chung', async () => {
+    await setup();
     expect(screen.getByText('Muốn thử thêm?')).toBeInTheDocument();
     expect(screen.getByText(/Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé\./)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Muốn thử thêm?' })).toBeNull();
@@ -84,8 +89,8 @@ describe('Trang Gói và lượt', () => {
     expect(screen.getAllByRole('button', { name: /Sao chép mã tài khoản A1B2-C3D4/ })).toHaveLength(1);
   });
 
-  it('ô nhập mã thu gọn thành dòng "Đã có mã?", bấm mới mở và đưa con trỏ vào ô', () => {
-    setup();
+  it('ô nhập mã thu gọn thành dòng "Đã có mã?", bấm mới mở và đưa con trỏ vào ô', async () => {
+    await setup();
     const toggle = screen.getByRole('button', { name: /Đã có mã/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByLabelText('Nhập mã')).not.toBeVisible();
@@ -97,17 +102,16 @@ describe('Trang Gói và lượt', () => {
     expect(screen.getByLabelText('Nhập mã')).not.toBeVisible();
   });
 
-  it('miễn lượt thì thẻ số dư ghi Không giới hạn', () => {
+  it('miễn lượt thì thẻ số dư ghi Không giới hạn', async () => {
     useAuth.setState({ profile: profile({ aiTrialExempt: true }) });
-    setup();
+    await setup();
     expect(screen.getByText('Không giới hạn')).toBeInTheDocument();
     expect(screen.getByText('Miễn lượt thử AI')).toBeInTheDocument();
   });
 
   it('mã sai định dạng không gọi RPC và báo ngay', async () => {
-    setup();
+    await setup();
     fireEvent.click(screen.getByRole('button', { name: /Đã có mã/ }));
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('my_credit_keys'));
     rpc.mockClear();
     fireEvent.change(screen.getByLabelText('Nhập mã'), { target: { value: 'abc-123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Thêm lượt' }));
@@ -121,7 +125,7 @@ describe('Trang Gói và lượt', () => {
         ? { data: { ok: true, credits_added: 60, label: 'Gói Nhẹ', paid_credits: 60, remaining: 62 }, error: null }
         : { data: [{ label: 'Gói Nhẹ', credits: 60, code_tail: 'EF56', redeemed_at: '2026-11-30T03:00:00Z' }], error: null },
     );
-    setup();
+    await setup();
     fireEvent.click(screen.getByRole('button', { name: /Đã có mã/ }));
     fireEvent.change(screen.getByLabelText('Nhập mã'), { target: { value: ` ${CODE.toLowerCase()} ` } });
     fireEvent.click(screen.getByRole('button', { name: 'Thêm lượt' }));
@@ -137,7 +141,7 @@ describe('Trang Gói và lượt', () => {
     rpc.mockImplementation(async (name: string) =>
       name === 'redeem_credit_key' ? { data: { ok: false, reason: 'invalid' }, error: null } : { data: [], error: null },
     );
-    setup();
+    await setup();
     fireEvent.click(screen.getByRole('button', { name: /Đã có mã/ }));
     fireEvent.change(screen.getByLabelText('Nhập mã'), { target: { value: CODE } });
     fireEvent.click(screen.getByRole('button', { name: 'Thêm lượt' }));
@@ -149,16 +153,16 @@ describe('Trang Gói và lượt', () => {
     rpc.mockImplementation(async (name: string) =>
       name === 'redeem_credit_key' ? { data: { ok: false, reason: 'rate_limited' }, error: null } : { data: [], error: null },
     );
-    setup();
+    await setup();
     fireEvent.click(screen.getByRole('button', { name: /Đã có mã/ }));
     fireEvent.change(screen.getByLabelText('Nhập mã'), { target: { value: CODE } });
     fireEvent.click(screen.getByRole('button', { name: 'Thêm lượt' }));
     expect(await screen.findByText('Bạn nhập sai nhiều lần, thử lại sau 1 giờ.')).toBeInTheDocument();
   });
 
-  it('khách chưa đăng nhập thấy các gói và nút đăng nhập, không có số dư hay ô nhập mã', () => {
+  it('khách chưa đăng nhập thấy các gói và nút đăng nhập, không có số dư hay ô nhập mã', async () => {
     useAuth.setState({ user: null, profile: null, authModalOpen: false });
-    setup();
+    await setup(<PlansPage />, false);
     expect(screen.getByText('29.000đ')).toBeInTheDocument();
     expect(screen.queryByLabelText('Nhập mã')).toBeNull();
     expect(screen.queryByText(/Mã tài khoản/)).toBeNull();
@@ -169,8 +173,8 @@ describe('Trang Gói và lượt', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('bản điện thoại dùng cùng nội dung', () => {
-    setup(<MobilePlans />);
+  it('bản điện thoại dùng cùng nội dung', async () => {
+    await setup(<MobilePlans />);
     expect(screen.getByRole('heading', { level: 1, name: 'Gói và lượt' })).toBeInTheDocument();
     expect(screen.getByText('2 lượt thử · 60 lượt đã mua')).toBeInTheDocument();
   });

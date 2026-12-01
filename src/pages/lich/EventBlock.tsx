@@ -179,7 +179,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
       style={style}
       role="button"
       tabIndex={0}
-      aria-label={`${e.title}, ${t1} đến ${t2}${clash ? ', đang trùng giờ' : ''}${e.done ? ', đã xong' : missed ? ', chưa xong' : ''}. Nhấn Enter để xem chi tiết`}
+      aria-label={`${e.title}, ${t1} đến ${t2}${clash ? ', đang trùng giờ' : ''}${e.done ? ', đã xong' : missed ? ', chưa xong' : ''}. Nhấn Enter để xem chi tiết, E để sửa`}
       title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}${clash ? ' · Trùng giờ' : ''}`}
       onKeyDown={(ev) => {
         if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) {
@@ -189,7 +189,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
       }}
     >
       {body}
-      <i className="rz" />
+      <i className="rz" aria-hidden="true" />
     </div>
   );
 }

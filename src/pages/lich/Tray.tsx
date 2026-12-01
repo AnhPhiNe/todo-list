@@ -9,10 +9,11 @@ interface Props {
   labelOf: (id: string) => Label;
   pendingId: string | null;
   onQuickPlace: (t: Task) => void;
+  onEdit: (id: string) => void;
 }
 
 /** Khay "Chưa xếp lịch": các việc trong Hộp việc, kéo vào lịch hoặc bấm "+ Xếp". */
-export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace }: Props) {
+export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }: Props) {
   const [all, setAll] = useState(false);
   const shown = all ? tasks : tasks.slice(0, 3);
   if (!tasks.length) return <p style={{ fontSize: 13, color: 'var(--tx2)' }}>Mọi việc đã có giờ. Tuyệt!</p>;
@@ -56,9 +57,14 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace }: Props) 
               </span>
             </div>
             {pendingId !== t.id && (
-              <button type="button" className="qput" title="Đặt vào giờ trống gần nhất trong ngày" onClick={() => onQuickPlace(t)}>
-                + Xếp
-              </button>
+              <div className="tracts">
+                <button type="button" className="qput" title="Đặt vào giờ trống gần nhất trong ngày" onClick={() => onQuickPlace(t)}>
+                  + Xếp
+                </button>
+                <button type="button" className="qedit" title="Sửa việc" aria-label={`Sửa “${t.title}”`} onClick={() => onEdit(t.id)}>
+                  Sửa
+                </button>
+              </div>
             )}
           </div>
         );
