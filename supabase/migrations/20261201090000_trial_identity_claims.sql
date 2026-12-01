@@ -1,22 +1,26 @@
 -- Chống "xóa tài khoản rồi đăng nhập lại" để nhận lại lượt dùng thử, lượt tặng góp ý và suất tài khoản mới trong ngày.
 -- Đăng nhập lại cùng tài khoản Google sau khi xóa tạo auth.users mới (id mới), nên mọi thứ gắn theo user_id đều mất.
--- Migration này giữ dấu danh tính đã băm (không khóa ngoại tới auth.users), sống qua lần xóa tài khoản.
+-- Migration này giữ dấu danh tính đã băm (không khóa ngoại tới auth.users) và bộ đếm suất thử theo ngày bất biến,
+-- sống qua lần xóa tài khoản.
 --
 -- Băm gì: sub Google (auth.identities.provider_id, provider = 'google') và email viết thường. Mỗi tài khoản có 1–3 băm.
---   HMAC-SHA256 với secret 'trial_identity_salt' trong Vault. Thiếu secret thì dùng SHA-256 không salt có tiền tố miền:
---   vẫn chặn được farm nhưng ai có bản dump DB và danh sách email có thể dò ra email nào từng dùng thử. TẠO SECRET TRƯỚC
---   khi áp migration và KHÔNG đổi về sau (đổi salt làm mọi băm cũ không khớp nữa). Xem docs/DEPLOY.md.
--- Ghi khi nào: lần nhận lượt thử đầu tiên (reserve_beta_ai_turn) và trước khi xóa tài khoản (prepare_account_deletion).
---   Lượt thử còn lại, ngày nhận suất và cờ lượt tặng được chốt lúc hồ sơ bị xóa (trigger trên profiles), user_id bỏ trống.
+--   HMAC-SHA256 với secret 'trial_identity_salt' trong Vault. Migration tự sinh salt ngẫu nhiên 256-bit trong Vault
+--   nếu chưa có (idempotent) TRƯỚC khi backfill, và KHÔNG đổi về sau (đổi salt làm mọi băm cũ không khớp nữa).
+--   Nhánh dự phòng SHA-256 có tiền tố miền chỉ chạy nếu môi trường thiếu secret. Xem docs/DEPLOY.md.
+-- Ghi khi nào: lần nhận lượt thử đầu tiên (reserve_beta_ai_turn), lần nhận thưởng góp ý (submit_beta_feedback)
+--   và trước khi xóa tài khoản (prepare_account_deletion). Lượt thử còn lại, ngày nhận suất và cờ lượt tặng được chốt
+--   lúc hồ sơ bị xóa (trigger trên profiles), user_id bỏ trống.
 -- Người quay lại nhận: đúng số lượt thử còn lại lúc xóa (thường là 0), giữ cờ lượt tặng góp ý và ngày nhận suất cũ
 --   (không chiếm suất mới trong new_trial_accounts_per_day). Lượt mua (ai_paid_credits) không bao giờ bị đụng tới;
 --   mã đã nạp vẫn ở lại với tài khoản đã xóa như trước.
+-- Thứ tự khóa thống nhất: [beta_ai_switch | advisory(feedback)] -> profiles -> trial_identity_claims (theo identity_hash)
+--   -> [beta_ai_trial_slots_daily].
 -- Áp SAU 20261130120000_ai_credit_keys.sql. Không cần đổi backend.
 begin;
 
 create extension if not exists pgcrypto with schema extensions;
 
--- 1. Sổ danh tính đã băm. Chỉ các hàm bên dưới và chủ DB đọc ghi.
+-- 1. Sổ danh tính đã băm và bộ đếm suất tài khoản thử mới theo ngày. Chỉ các hàm bên dưới và chủ DB đọc ghi.
 create table if not exists public.trial_identity_claims (
   identity_hash text primary key check (identity_hash ~ '^[0-9a-f]{64}$'),
   -- Tài khoản đang sống giữ danh tính này; bỏ trống khi tài khoản bị xóa. Không khóa ngoại để hàng sống qua lần xóa.
@@ -35,6 +39,15 @@ create index if not exists trial_identity_claims_user_id_idx
 
 alter table public.trial_identity_claims enable row level security;
 revoke all on table public.trial_identity_claims from public, anon, authenticated, service_role;
+
+-- Bộ đếm suất tài khoản mới nhận lượt thử mỗi ngày (giờ Việt Nam). Xóa tài khoản không làm giảm số đếm này.
+create table if not exists public.beta_ai_trial_slots_daily (
+  day date primary key,
+  claimed integer not null default 0 check (claimed >= 0)
+);
+
+alter table public.beta_ai_trial_slots_daily enable row level security;
+revoke all on table public.beta_ai_trial_slots_daily from public, anon, authenticated, service_role;
 
 -- 2. Băm một định danh. p_kind: 'google' (sub) hoặc 'email'. Chuẩn hóa: bỏ khoảng trắng hai đầu, viết thường.
 -- Chủ DB tra cứu trong SQL Editor: select public.trial_identity_hash('email', 'ten@gmail.com');
@@ -63,8 +76,8 @@ $$;
 -- 3. Mọi băm của một tài khoản, đã sắp xếp, không trùng.
 -- Nguồn tin cậy: email đã xác nhận, identity Google (sub và email do Google trả). Người dùng không tự sửa được các nguồn này.
 -- p_at_signup: lúc trigger tạo hồ sơ chạy, Supabase Auth chưa chèn auth.identities và có thể chưa đặt email_confirmed_at.
--- Khi đó dùng thêm email và sub trong metadata, nhưng chỉ khi raw_app_meta_data.provider = 'google' (Auth đặt, người dùng
--- không sửa được) nên đều do Google trả về.
+-- Khi đó dùng thêm email và provider_id/sub trong metadata, nhưng chỉ khi raw_app_meta_data.provider = 'google' (Auth đặt,
+-- người dùng không sửa được) và giá trị sub khác với u.id::text (tránh băm nhầm Supabase UUID tạm thời).
 create or replace function public.trial_identity_hashes(p_user_id uuid, p_at_signup boolean)
 returns text[]
 language sql
@@ -88,15 +101,26 @@ as $$
     from auth.identities i
     where i.user_id = p_user_id and i.provider = 'google'
     union all
-    select public.trial_identity_hash('google', u.raw_user_meta_data ->> 'sub')
+    select public.trial_identity_hash('google', v.sub)
     from auth.users u
-    where p_at_signup and u.id = p_user_id and u.raw_app_meta_data ->> 'provider' = 'google'
+    cross join lateral (
+      select coalesce(
+        nullif(btrim(u.raw_user_meta_data ->> 'provider_id'), ''),
+        nullif(btrim(u.raw_user_meta_data ->> 'sub'), '')
+      ) as sub
+    ) v
+    where p_at_signup
+      and u.id = p_user_id
+      and u.raw_app_meta_data ->> 'provider' = 'google'
+      and v.sub is not null
+      and lower(v.sub) is distinct from u.id::text
   ) s
   where s.h is not null;
 $$;
 
 -- 4. Ghi (hoặc nhận lại) các băm cho tài khoản đang sống. Giữ ngày nhận suất sớm nhất.
--- Người gọi phải chạy trial_identity_apply trước để hàng của tài khoản đã xóa được áp vào hồ sơ trước khi bị ghi đè.
+-- Người gọi phải khóa public.profiles của p_user_id và chạy trial_identity_apply trước để hàng của tài khoản đã xóa
+-- được áp vào hồ sơ trước khi bị ghi đè.
 create or replace function public.trial_identity_register(p_user_id uuid, p_claimed_on date, p_hashes text[] default null)
 returns integer
 language plpgsql
@@ -111,7 +135,10 @@ begin
     return 0;
   end if;
   insert into public.trial_identity_claims as c (identity_hash, user_id, trial_claimed_on)
-  select h, p_user_id, p_claimed_on from unnest(v_hashes) as h order by h
+  select distinct h, p_user_id, p_claimed_on
+  from unnest(v_hashes) as h
+  where h is not null
+  order by h
   on conflict (identity_hash) do update
   set user_id = excluded.user_id,
       trial_claimed_on = least(c.trial_claimed_on, excluded.trial_claimed_on),
@@ -123,9 +150,10 @@ end;
 $$;
 
 -- 5. Tài khoản có danh tính đã gặp ở tài khoản khác (đã xóa, hoặc chưa chốt được) thì áp trạng thái cũ vào hồ sơ:
--- ai_credits = lượt thử còn lại lúc xóa (lúc đăng ký đặt đúng số đó; về sau chỉ giảm, không tăng), giữ cờ lượt tặng và
--- ngày nhận suất. Hàng chưa chốt (user_id khác, trigger xóa chưa chạy) coi như còn 0 lượt và đã nhận lượt tặng.
--- Không đụng ai_paid_credits, ai_used. Trả true nếu là người quay lại.
+-- ai_credits = lượt thử còn lại lúc xóa (hồ sơ mới tinh giữ đúng v_remaining kể cả khi > 5 do từng nhận thưởng góp ý
+-- mà chưa dùng lượt nào; các trường hợp khác chỉ giảm bằng least(ai_credits, v_remaining) để không tăng lượt hay đè
+-- điều chỉnh của quản trị), giữ cờ lượt tặng và ngày nhận suất. Hàng chưa chốt (user_id khác, trigger xóa chưa chạy)
+-- coi như còn 0 lượt và đã nhận lượt tặng. Không đụng ai_paid_credits, ai_used. Trả true nếu là người quay lại.
 create or replace function public.trial_identity_apply(p_user_id uuid, p_at_signup boolean)
 returns boolean
 language plpgsql
@@ -142,6 +170,13 @@ begin
   if p_user_id is null then
     return false;
   end if;
+
+  -- Khóa profiles trước (thống nhất thứ tự profiles -> trial_identity_claims) và thoát sớm nếu hồ sơ đã bị xóa.
+  perform 1 from public.profiles where user_id = p_user_id for update;
+  if not found then
+    return false;
+  end if;
+
   v_hashes := public.trial_identity_hashes(p_user_id, coalesce(p_at_signup, false));
   if cardinality(v_hashes) = 0 then
     return false;
@@ -166,11 +201,22 @@ begin
   end if;
 
   update public.profiles
-  set ai_credits = case when p_at_signup and ai_used = 0 then v_remaining else least(ai_credits, v_remaining) end,
+  set ai_credits = case
+        when ai_used = 0
+         and not feedback_bonus_granted
+         and trial_claimed_on is null
+         and ai_credits = 5
+        then v_remaining
+        else least(ai_credits, v_remaining)
+      end,
       feedback_bonus_granted = feedback_bonus_granted or v_bonus,
       trial_claimed_on = least(trial_claimed_on, v_claimed),
       updated_at = now()
-  where user_id = p_user_id;
+  where user_id = p_user_id
+  returning trial_claimed_on into v_claimed;
+  if not found then
+    return false;
+  end if;
 
   -- Gom mọi băm (cũ và mới, ví dụ email đổi) về tài khoản này để lần xóa sau chốt đủ.
   perform public.trial_identity_register(p_user_id, v_claimed, v_hashes);
@@ -188,6 +234,12 @@ set search_path = ''
 as $$
 begin
   begin
+    -- Khóa theo thứ tự identity_hash (profiles đã bị khóa bởi lệnh DELETE) để tránh deadlock với apply/register.
+    perform 1 from public.trial_identity_claims
+    where user_id = old.user_id
+    order by identity_hash
+    for update;
+
     update public.trial_identity_claims
     set user_id = null,
         trial_remaining = greatest(0, old.ai_credits - old.ai_used),
@@ -208,7 +260,7 @@ create trigger trial_identity_profile_deleted
   for each row execute function public.trial_identity_profile_deleted();
 
 -- 7. Tạo hồ sơ khi đăng nhập lần đầu: như cũ, thêm bước nhận diện người quay lại để app hiện đúng số lượt ngay.
--- Lỗi ở bước nhận diện không được chặn đăng ký; reserve_beta_ai_turn kiểm lại trước lượt thử đầu tiên.
+-- Lỗi ở bước nhận diện không được chặn đăng ký; reserve_beta_ai_turn và submit_beta_feedback kiểm lại sau.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -247,13 +299,16 @@ begin
 end;
 $$;
 
--- 8. Trước khi backend xóa auth user: như cũ, thêm ghi dấu danh tính. Lỗi ở bước ghi dấu không chặn việc xóa tài khoản.
+-- 8. Trước khi backend xóa auth user: như cũ, thêm ghi dấu danh tính sau khi khóa profiles.
+-- Nếu hồ sơ không còn (ví dụ giao dịch xóa đồng thời vừa xong), bỏ qua bước ghi dấu để không tạo user_id mồ côi.
 create or replace function public.prepare_account_deletion(p_user_id uuid)
 returns boolean
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_claimed date;
 begin
   if p_user_id is null then
     return false;
@@ -261,11 +316,17 @@ begin
   perform 1 from public.beta_ai_switch where singleton for update;
 
   begin
-    perform public.trial_identity_apply(p_user_id, false);
-    perform public.trial_identity_register(
-      p_user_id,
-      (select trial_claimed_on from public.profiles where user_id = p_user_id)
-    );
+    select trial_claimed_on into v_claimed
+    from public.profiles
+    where user_id = p_user_id
+    for update;
+    if found then
+      perform public.trial_identity_apply(p_user_id, false);
+      select trial_claimed_on into v_claimed
+      from public.profiles
+      where user_id = p_user_id;
+      perform public.trial_identity_register(p_user_id, v_claimed);
+    end if;
   exception when others then
     raise warning 'trial identity at account deletion failed: %', sqlstate;
   end;
@@ -281,9 +342,61 @@ begin
 end;
 $$;
 
--- 9. Nhận lượt: như bản 20261130120000, thêm hai bước (đánh dấu "-- [P5]").
--- Chưa nhận suất thử thì kiểm danh tính trước khi xét lượt; nhận suất thử lần đầu thì ghi dấu danh tính.
--- Lỗi ở hai bước này làm hàm báo lỗi (đóng an toàn về tiền), không âm thầm cấp lượt thử.
+-- 9. Góp ý beta: giữ nguyên chống spam và điều kiện thưởng từ 20261129100100, thêm bước áp dấu danh tính cũ
+-- trước khi cộng +3 lượt thưởng để người quay lại theo đường muộn không nhận thưởng hai lần hay bị cộng ảo.
+create or replace function public.submit_beta_feedback(
+  p_kind text, p_mood smallint, p_message text, p_contact text, p_page text, p_viewport text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_now timestamptz;
+  v_start timestamptz;
+  v_claimed date;
+begin
+  if v_user is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then
+    return false;
+  end if;
+  perform pg_advisory_xact_lock(38910263);
+  v_now := clock_timestamp();
+  v_start := date_trunc('day', v_now at time zone 'Asia/Ho_Chi_Minh') at time zone 'Asia/Ho_Chi_Minh';
+  if exists (select 1 from public.feedback where user_id = v_user and created_at > v_now - interval '1 minute')
+      or (select count(*) from public.feedback where user_id = v_user and created_at >= v_start) >= 3
+      or (select count(*) from public.feedback where created_at >= v_start) >= 300 then
+    return false;
+  end if;
+  insert into public.feedback (user_id, kind, mood, message, contact, page, viewport, created_at)
+  values (v_user, p_kind, p_mood, p_message, p_contact, p_page, p_viewport, v_now);
+
+  -- Tin do app dựng sẵn (yêu cầu mua gói, câu trả lời ý định trả phí) không phải góp ý nên không được tặng lượt.
+  if char_length(trim(p_message)) >= 20
+      and left(trim(p_message), 9) <> '[Mua gói]'
+      and left(trim(p_message), 14) <> 'Ý định trả phí' then
+    insert into public.profiles (user_id) values (v_user) on conflict (user_id) do nothing;
+    -- [P5] Khóa profiles rồi áp trạng thái cũ trước khi xét cộng +3 lượt thưởng góp ý.
+    perform 1 from public.profiles where user_id = v_user for update;
+    perform public.trial_identity_apply(v_user, false);
+    update public.profiles
+    set ai_credits = ai_credits + 3, feedback_bonus_granted = true, updated_at = v_now
+    where user_id = v_user and not feedback_bonus_granted
+    returning trial_claimed_on into v_claimed;
+    -- [P5] Ghi dấu danh tính khi nhận thưởng góp ý để xóa trực tiếp không làm mất cờ/lượt thưởng.
+    if found then
+      perform public.trial_identity_register(v_user, v_claimed);
+    end if;
+  end if;
+  return true;
+end;
+$$;
+
+-- 10. Nhận lượt: như bản 20261130120000, thêm các bước (đánh dấu "-- [P5]").
+-- Chưa nhận suất thử thì kiểm danh tính trước khi xét lượt; suất tài khoản mới mỗi ngày đếm bất biến trên
+-- beta_ai_trial_slots_daily (xóa tài khoản không giải phóng suất); nhận suất thử lần đầu thì ghi dấu danh tính.
+-- Lỗi ở các bước này làm hàm báo lỗi (đóng an toàn về tiền), không âm thầm cấp lượt thử.
 create or replace function public.reserve_beta_ai_turn(
   p_user_id uuid,
   p_request_id uuid,
@@ -310,6 +423,7 @@ declare
   v_paid boolean;
   v_trial boolean;
   v_first_claim boolean;
+  v_slots_claimed integer;
   v_reason text;
   v_quota jsonb;
 begin
@@ -384,10 +498,18 @@ begin
       select 1 from public.ai_device_claims where device_hash = p_device_hash and user_id = p_user_id
     ) and (select count(*) from public.ai_device_claims where device_hash = p_device_hash) >= p_max_accounts_per_device then
       v_reason := 'device_limit';
-    elsif v_profile.trial_claimed_on is null and (
-      select count(*) from public.profiles where trial_claimed_on = v_day
-    ) >= v_switch.new_trial_accounts_per_day then
-      v_reason := 'trial_full';
+    elsif v_profile.trial_claimed_on is null then
+      -- [P5] Bộ đếm suất ngày bất biến: khóa hàng ngày trước khi kiểm trần new_trial_accounts_per_day.
+      insert into public.beta_ai_trial_slots_daily (day, claimed)
+      values (v_day, 0)
+      on conflict (day) do nothing;
+      select claimed into v_slots_claimed
+      from public.beta_ai_trial_slots_daily
+      where day = v_day
+      for update;
+      if v_slots_claimed >= v_switch.new_trial_accounts_per_day then
+        v_reason := 'trial_full';
+      end if;
     end if;
   end if;
 
@@ -428,6 +550,15 @@ begin
       insert into public.ai_device_claims (device_hash, user_id) values (p_device_hash, p_user_id) on conflict do nothing;
     end if;
     v_first_claim := v_trial and v_profile.trial_claimed_on is null;
+    if v_first_claim then
+      -- [P5] Cộng nguyên tử suất ngày đã khóa; xóa tài khoản về sau không làm giảm số đếm này.
+      update public.beta_ai_trial_slots_daily
+      set claimed = claimed + 1
+      where day = v_day and claimed < v_switch.new_trial_accounts_per_day;
+      if not found then
+        raise exception 'beta_ai_trial_slots_daily limit exceeded';
+      end if;
+    end if;
     update public.profiles
     set ai_used = ai_used + 1,
         trial_claimed_on = case when v_trial then coalesce(trial_claimed_on, v_day) else trial_claimed_on end,
@@ -443,39 +574,65 @@ begin
 end;
 $$;
 
--- 10. Quyền. Hàm mới chỉ chạy bên trong các hàm SECURITY DEFINER (quyền chủ DB) hoặc trong SQL Editor.
+-- 11. Quyền. Hàm mới chỉ chạy bên trong các hàm SECURITY DEFINER (quyền chủ DB) hoặc trong SQL Editor.
 revoke all on function public.trial_identity_hash(text, text) from public, anon, authenticated, service_role;
 revoke all on function public.trial_identity_hashes(uuid, boolean) from public, anon, authenticated, service_role;
 revoke all on function public.trial_identity_register(uuid, date, text[]) from public, anon, authenticated, service_role;
 revoke all on function public.trial_identity_apply(uuid, boolean) from public, anon, authenticated, service_role;
 revoke all on function public.trial_identity_profile_deleted() from public, anon, authenticated, service_role;
-revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.handle_new_user() from public, anon, authenticated, service_role;
+revoke all on function public.submit_beta_feedback(text, smallint, text, text, text, text) from public, anon;
+grant execute on function public.submit_beta_feedback(text, smallint, text, text, text, text) to authenticated;
 revoke all on function public.prepare_account_deletion(uuid) from public, anon, authenticated;
 revoke all on function public.reserve_beta_ai_turn(uuid, uuid, uuid, text, text, bigint, integer, integer) from public, anon, authenticated;
 grant execute on function public.prepare_account_deletion(uuid) to service_role;
 grant execute on function public.reserve_beta_ai_turn(uuid, uuid, uuid, text, text, bigint, integer, integer) to service_role;
 
--- 11. Ghi dấu cho tài khoản hiện có đã đụng tới lượt thử, lượt tặng hoặc đã dùng lượt (chạy lại không tạo trùng).
+-- 12. Backfill suất ngày bất biến, khởi tạo Vault salt idempotent và ghi dấu cho tài khoản hiện có.
 -- Tài khoản bị xóa TRƯỚC migration này không còn dấu nên có thể nhận lại lượt thử một lần.
+insert into public.beta_ai_trial_slots_daily (day, claimed)
+select trial_claimed_on, count(*)::integer
+from public.profiles
+where trial_claimed_on is not null
+group by trial_claimed_on
+on conflict (day) do update
+set claimed = greatest(public.beta_ai_trial_slots_daily.claimed, excluded.claimed);
+
 do $$
 declare
   r record;
+  v_claimed date;
 begin
+  if not exists (select 1 from vault.secrets where name = 'trial_identity_salt') then
+    perform vault.create_secret(
+      encode(extensions.gen_random_bytes(32), 'hex'),
+      'trial_identity_salt',
+      'Salt băm danh tính dùng thử Nhịp'
+    );
+  end if;
   if not exists (
     select 1 from vault.decrypted_secrets where name = 'trial_identity_salt' and coalesce(decrypted_secret, '') <> ''
   ) then
     raise warning 'Chưa có secret trial_identity_salt trong Vault: băm danh tính dùng SHA-256 không salt. Xem docs/DEPLOY.md.';
   end if;
   for r in
-    select user_id, trial_claimed_on
+    select user_id
     from public.profiles
     where trial_claimed_on is not null or feedback_bonus_granted or ai_used > 0
+    order by user_id
   loop
-    -- Lần áp đầu chưa có hàng của tài khoản đã xóa nên apply không đổi gì; chạy lại về sau thì không ghi đè hàng đã chốt.
-    perform public.trial_identity_apply(r.user_id, false);
-    perform public.trial_identity_register(
-      r.user_id, (select p.trial_claimed_on from public.profiles p where p.user_id = r.user_id)
-    );
+    select p.trial_claimed_on into v_claimed
+    from public.profiles p
+    where p.user_id = r.user_id
+    for update;
+    if found then
+      -- Lần áp đầu chưa có hàng của tài khoản đã xóa nên apply không đổi gì; chạy lại về sau thì không ghi đè hàng đã chốt.
+      perform public.trial_identity_apply(r.user_id, false);
+      select p.trial_claimed_on into v_claimed
+      from public.profiles p
+      where p.user_id = r.user_id;
+      perform public.trial_identity_register(r.user_id, v_claimed);
+    end if;
   end loop;
 end;
 $$;

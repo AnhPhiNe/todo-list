@@ -77,7 +77,7 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
 
 ### Sổ ngân sách beta (từ migration `20261129100000_beta_ai_step_reserve.sql`)
 
-**Áp lần lượt `20261129100000_beta_ai_step_reserve.sql`, `20261129100100_account_security.sql`, `20261130090000_push_reminders.sql` và `20261130120000_ai_credit_keys.sql` trước khi deploy backend mới.** Backend mới gọi `extend_beta_ai_turn`, `prepare_account_deletion`, gửi số token khi đối soát và đọc cột `profiles.ai_paid_credits` (thiếu cột này thì `/agent/quota` trả 503). Backend cũ vẫn chạy được sau migration. Sau đó áp `20261201090000_trial_identity_claims.sql` (tạo salt Vault trước, xem mục **Chống nhận lại lượt thử khi xóa tài khoản**); migration này không cần đổi backend.
+**Áp lần lượt `20261129100000_beta_ai_step_reserve.sql`, `20261129100100_account_security.sql`, `20261130090000_push_reminders.sql` và `20261130120000_ai_credit_keys.sql` trước khi deploy backend mới.** Backend mới gọi `extend_beta_ai_turn`, `prepare_account_deletion`, gửi số token khi đối soát và đọc cột `profiles.ai_paid_credits` (thiếu cột này thì `/agent/quota` trả 503). Backend cũ vẫn chạy được sau migration. Sau đó áp `20261201090000_trial_identity_claims.sql` (migration tự tạo salt trong Vault nếu chưa có, xem mục **Chống nhận lại lượt thử khi xóa tài khoản**); migration này không cần đổi backend.
 
 - **Dự trù theo bước.** Khi nhận lượt, sổ chỉ giữ chỗ cho 1 bước model: đầu vào tối đa `MAX_MODEL_INPUT_BYTES` + 4096 token theo giá đầy đủ, cộng `MAX_MODEL_OUTPUT_TOKENS` token ra. Với giá 1/5 USD, mỗi bước khoảng 0,08 USD. Từ bước thứ 2, backend xin thêm 1 bước (`extend_beta_ai_turn`) ngay trước khi gọi model. Bị từ chối thì Trợ lý dừng gọn, báo "Trợ lý đã chạm giới hạn chi phí hôm nay" và vẫn giữ các đề xuất đã soạn.
 - **Đối soát.** Lượt xong thì ghi chi phí đo từ token, token đệm tính theo `CACHED_USD_PER_MILLION`. Nếu không đo đủ mọi bước, hoặc lượt bị hủy, lỗi hay hết giờ, sổ ghi theo số bước đã gọi model nhân dự trù một bước. Chưa gọi model lần nào thì ghi 0. **Chỉ hoàn lượt dùng thử khi chưa gọi model.**
@@ -123,28 +123,26 @@ Người dùng trả tiền xong, chủ dự án gửi một mã `NHIP-XXXX-XXXX
 
 ### Chống nhận lại lượt thử khi xóa tài khoản (migration `20261201090000_trial_identity_claims.sql`)
 
-Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `auth.users` mới. Trước migration này, tài khoản mới nhận lại 5 lượt thử, 3 lượt tặng góp ý và một suất trong `new_trial_accounts_per_day`. Migration giữ dấu danh tính trong bảng `trial_identity_claims`. Bảng không có khóa ngoại tới `auth.users` nên còn lại sau khi xóa tài khoản. Không cần đổi backend.
+Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `auth.users` mới. Trước migration này, tài khoản mới nhận lại 5 lượt thử, 3 lượt tặng góp ý và giải phóng một suất trong `new_trial_accounts_per_day`. Migration giữ dấu danh tính trong bảng `trial_identity_claims` (không có khóa ngoại tới `auth.users` nên còn lại sau khi xóa tài khoản) và đếm suất tài khoản mới theo ngày trên bảng bất biến `beta_ai_trial_slots_daily` (xóa tài khoản không làm giảm số đếm ngày). Không cần đổi backend.
 
-- **Lưu gì.** Chỉ lưu băm của sub Google (`auth.identities.provider_id`) và email viết thường. Mỗi tài khoản có 1–3 băm. Bảng không có email, tên hay sub thô. Mỗi hàng giữ ngày nhận suất thử đầu tiên, số lượt thử còn lại lúc xóa và cờ đã nhận lượt tặng. `user_id` bị xóa trắng khi tài khoản bị xóa. Hàm `trial_identity_hash(kind, value)` băm bằng HMAC-SHA256 với secret `trial_identity_salt` trong Vault. Nếu thiếu secret, hàm dùng SHA-256 không salt. Cách này vẫn chặn được farm, nhưng ai có bản dump DB và danh sách email có thể dò ra email nào từng dùng thử. RLS bật, không role nào (`anon`, `authenticated`, `service_role`) đọc được bảng hay gọi các hàm `trial_identity_*`.
-- **Ghi khi nào.** Dấu được ghi ở lượt thử đầu tiên (`reserve_beta_ai_turn`) và trong `prepare_account_deletion`. Trigger trên `profiles` chốt số lượt còn lại lúc hồ sơ bị xóa, nên xóa từ Dashboard cũng được tính. Migration ghi sẵn dấu cho tài khoản hiện có đã nhận suất thử, đã nhận lượt tặng hoặc đã dùng lượt. Tài khoản bị xóa **trước** migration không còn dấu nên có thể nhận lại lượt thử một lần.
+- **Lưu gì.** Chỉ lưu băm của sub Google (`auth.identities.provider_id`) và email viết thường. Mỗi tài khoản có 1–3 băm. Bảng không có email, tên hay sub thô. Mỗi hàng giữ ngày nhận suất thử đầu tiên, số lượt thử còn lại lúc xóa và cờ đã nhận lượt tặng. `user_id` bị xóa trắng khi tài khoản bị xóa. Hàm `trial_identity_hash(kind, value)` băm bằng HMAC-SHA256 với secret `trial_identity_salt` trong Vault (migration tự sinh salt 256-bit nếu chưa có trước khi backfill; nhánh dự phòng SHA-256 có tiền tố miền chỉ chạy nếu môi trường thiếu secret). RLS bật trên cả `trial_identity_claims` và `beta_ai_trial_slots_daily`; không role nào (`anon`, `authenticated`, `service_role`) đọc được hai bảng này hay gọi các hàm `trial_identity_*`.
+- **Ghi khi nào.** Dấu được ghi ở lượt thử đầu tiên (`reserve_beta_ai_turn`), lần nhận thưởng góp ý (`submit_beta_feedback`) và trong `prepare_account_deletion`. Trigger trên `profiles` chốt số lượt còn lại lúc hồ sơ bị xóa, nên xóa trực tiếp từ Dashboard cũng được tính. Migration ghi sẵn dấu cho tài khoản hiện có đã nhận suất thử, đã nhận lượt tặng hoặc đã dùng lượt và backfill bộ đếm `beta_ai_trial_slots_daily`. Tài khoản bị xóa **trước** migration không còn dấu nên có thể nhận lại lượt thử một lần.
 - **Người quay lại nhận gì.**
-  - Đúng số lượt thử còn lại lúc xóa, thường là 0. Người chưa dùng lượt nào nhận lại đủ 5 lượt.
+  - Đúng số lượt thử còn lại lúc xóa, thường là 0. Người chưa dùng lượt nào nhận lại đủ 5 lượt (hoặc 8 lượt nếu đã nhận thưởng góp ý mà chưa dùng lượt nào).
   - Không nhận lượt tặng góp ý lần nữa nếu đã nhận.
-  - Giữ ngày nhận suất cũ nên không chiếm thêm suất trong `new_trial_accounts_per_day`.
+  - Giữ ngày nhận suất cũ nên không chiếm thêm suất trong `new_trial_accounts_per_day`; ngược lại, xóa tài khoản đã nhận suất hôm nay cũng không giải phóng suất cho tài khoản mới.
   - Lượt mua (`ai_paid_credits`) không bị đụng tới. Mã đã nạp ở tài khoản cũ vẫn ở lại với tài khoản đã xóa như trước. Người quay lại vẫn nạp mã mới bình thường.
   - Hết lượt thì Trợ lý báo `no_credits`. Cờ `ai_trial_exempt` của chủ dự án không được chuyển sang tài khoản mới; đặt lại bằng tay.
-- **Nhận diện.** Trigger tạo hồ sơ nhận ra người quay lại ngay lúc đăng nhập, bằng email và sub Google trong metadata do Auth đặt. Nếu chưa nhận ra được, `reserve_beta_ai_turn` kiểm lại bằng `auth.identities` trước lượt thử đầu tiên. Trường hợp này gồm Google đổi email kèm metadata thiếu, hoặc liên kết Google vào tài khoản email.
+- **Nhận diện.** Trigger tạo hồ sơ nhận ra người quay lại ngay lúc đăng nhập, bằng email và `provider_id`/sub Google trong metadata do Auth đặt (bỏ qua nếu `sub` trùng Supabase UUID). Nếu chưa nhận ra được (ví dụ Google đổi email kèm metadata thiếu, hoặc liên kết Google vào tài khoản email), cả `reserve_beta_ai_turn` và `submit_beta_feedback` đều kiểm lại bằng `auth.identities` trước khi trừ lượt hay cộng thưởng góp ý.
 
 **Áp (theo đúng thứ tự):**
 
-1. **Tạo salt trong Vault TRƯỚC khi áp migration.** Mở **SQL Editor** và chạy lệnh dưới. Giá trị ngẫu nhiên sinh ngay trong DB, không đi qua máy hay chat:
+1. Áp `supabase/migrations/20261201090000_trial_identity_claims.sql`, sau `20261130120000_ai_credit_keys.sql`. Nếu Vault chưa có secret `trial_identity_salt`, migration tự sinh salt ngẫu nhiên 256-bit ngay trong DB (`extensions.gen_random_bytes(32)`) và lưu vào Vault **trước** bước backfill (idempotent: chạy lại không tạo trùng hay ghi đè salt cũ). Kiểm lại sau khi áp:
    ```sql
-   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'trial_identity_salt', 'Salt băm danh tính dùng thử Nhịp');
    select count(*) from vault.decrypted_secrets where name = 'trial_identity_salt';  -- phải là 1
    ```
-   **Không đổi hay xóa secret này về sau.** Đổi salt làm mọi băm cũ không khớp, nên mọi tài khoản đã xóa có thể nhận lại lượt thử. Nếu lỡ áp migration trước khi có salt, migration in cảnh báo. Khi đó các dấu ghi trước lúc tạo salt sẽ không khớp nữa. Tài khoản đang sống được ghi lại bằng băm mới khi xóa.
-2. Áp `supabase/migrations/20261201090000_trial_identity_claims.sql`, sau `20261130120000_ai_credit_keys.sql`.
-3. Chạy `supabase/tests/trial_identity_claims.sql` (tệp tự hoàn tác), rồi chạy lại `beta_ai_budget.sql`, `ai_credit_keys.sql`, `workspace_rls.sql`, `push_reminders.sql` để kiểm các hàm đã thay (`handle_new_user`, `prepare_account_deletion`, `reserve_beta_ai_turn`).
+   **Không đổi hay xóa secret này về sau.** Đổi salt làm mọi băm cũ không khớp, nên mọi tài khoản đã xóa có thể nhận lại lượt thử. *(Nếu muốn chủ động tạo salt trước khi áp migration, vẫn có thể chạy `select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'trial_identity_salt', 'Salt băm danh tính dùng thử Nhịp');`.)*
+2. Chạy `supabase/tests/trial_identity_claims.sql` (tệp tự hoàn tác), rồi chạy lại `beta_ai_budget.sql`, `ai_credit_keys.sql`, `workspace_rls.sql`, `push_reminders.sql` để kiểm các hàm đã thay (`handle_new_user`, `submit_beta_feedback`, `prepare_account_deletion`, `reserve_beta_ai_turn`).
 
 **Việc của chủ dự án:**
 
@@ -159,12 +157,21 @@ Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `aut
   ```sql
   select * from public.trial_identity_claims where identity_hash = public.trial_identity_hash('email', 'ten@gmail.com');
   ```
-- **Xóa hẳn dấu của một người đã xóa tài khoản** (ví dụ theo yêu cầu xóa dữ liệu). Các hàng của cùng một lần xóa có chung `updated_at`:
+- **Xóa hẳn dấu của một người đã xóa tài khoản** (ví dụ theo yêu cầu xóa dữ liệu). Các hàng chốt trong cùng lần xóa gần nhất có chung `updated_at`:
   ```sql
   delete from public.trial_identity_claims
   where user_id is null
     and updated_at = (select updated_at from public.trial_identity_claims
                       where identity_hash = public.trial_identity_hash('email', 'ten@gmail.com'));
+  ```
+  *Lưu ý khi người dùng từng đổi email Google:* các băm của email cũ giữ `updated_at` của lần xóa trước nên lệnh trên không xóa hết. Nếu người dùng từng đổi email, xóa thêm theo từng email cũ (và theo Google `sub` nếu có):
+  ```sql
+  delete from public.trial_identity_claims
+  where user_id is null
+    and identity_hash in (
+      public.trial_identity_hash('email', 'email-cu@gmail.com'),
+      public.trial_identity_hash('google', '<google-sub>')
+    );
   ```
 - **Hạn giữ (tùy chọn, sau beta):** `delete from public.trial_identity_claims where user_id is null and updated_at < now() - interval '180 days';`. Nêu việc giữ băm danh tính để chống lạm dụng lượt dùng thử trong chính sách quyền riêng tư.
 
