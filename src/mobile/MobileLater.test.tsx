@@ -1,0 +1,110 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { BrowserRouter } from 'react-router-dom';
+import { App } from '../App';
+import { MOBILE_Q } from '../lib/useMedia';
+import { resetDraftsFromStorage } from '../store/journal';
+import { emptyData } from '../store/seed';
+import { useStore } from '../store/store';
+import type { Task } from '../store/types';
+import { today } from '../lib/time';
+
+const origMatchMedia = window.matchMedia;
+
+const mk = (over: Partial<Task> & { id: string; title: string }): Task => ({
+  labelId: 'canhan',
+  duration: 30,
+  status: 'inbox',
+  createdAt: today(),
+  ...over,
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('nhip-welcomed', '1');
+  resetDraftsFromStorage();
+  useStore.getState().resetDemo();
+  window.matchMedia = vi.fn((q: string) => ({
+    matches: q === MOBILE_Q,
+    media: q,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+});
+afterEach(() => {
+  window.matchMedia = origMatchMedia;
+});
+
+function open(path: string) {
+  window.history.replaceState(null, '', path);
+  render(
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>,
+  );
+}
+
+const get = (id: string) => useStore.getState().data.tasks.find((t) => t.id === id);
+
+describe('Để sau & Đã xong', () => {
+  it('đưa việc để sau về Hộp việc, xếp vào hôm nay, xóa; hoàn tác được', async () => {
+    useStore.setState({
+      data: { ...emptyData(), tasks: [mk({ id: 'a', title: 'Việc A', status: 'later' }), mk({ id: 'b', title: 'Việc B', status: 'later' }), mk({ id: 'c', title: 'Việc C', status: 'later' })] },
+    });
+    open('/de-sau');
+    fireEvent.click(await screen.findByRole('button', { name: 'Đưa về Hộp việc: Việc A' }));
+    expect(get('a')?.status).toBe('inbox');
+    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay: Việc B' }));
+    expect(get('b')?.status).toBe('scheduled');
+    expect(get('b')?.date).toBe(today());
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa: Việc C' }));
+    expect(get('c')).toBeUndefined();
+    useStore.getState().undo();
+    expect(get('c')?.status).toBe('later');
+  });
+
+  it('mở lại việc đã xong: có ngày thì về lịch, không thì về Hộp việc', async () => {
+    const d = today();
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        tasks: [
+          mk({ id: 'x', title: 'Xong X', status: 'done', doneAt: d, date: d }),
+          mk({ id: 'y', title: 'Xong Y', status: 'done', doneAt: d }),
+        ],
+      },
+    });
+    open('/de-sau');
+    fireEvent.click(await screen.findByRole('button', { name: 'Đã xong' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại: Xong X' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại: Xong Y' }));
+    expect(get('x')?.status).toBe('scheduled');
+    expect(get('y')?.status).toBe('inbox');
+  });
+
+  it('tìm không dấu thấy việc có dấu, kể cả việc đã xong, và mở đúng trang', async () => {
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        tasks: [
+          mk({ id: 'p', title: 'Ôn chương 3', status: 'inbox' }),
+          mk({ id: 'q', title: 'Ôn chương 1', status: 'done', doneAt: today() }),
+        ],
+      },
+    });
+    open('/hom-nay');
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm' }));
+    const more = screen.getByRole('dialog', { name: 'Thêm' });
+    fireEvent.click(within(more).getByRole('button', { name: /Tìm nhanh/i }));
+    const dlg = screen.getByRole('dialog', { name: 'Tìm nhanh' });
+    fireEvent.change(within(dlg).getByLabelText('Tìm nhanh'), { target: { value: 'on chuong' } });
+    const rows = within(dlg).getAllByRole('button', { name: /Ôn chương/ });
+    expect(rows[0]).toHaveTextContent('Ôn chương 3');
+    expect(rows[1]).toHaveTextContent('Đã xong');
+    fireEvent.click(rows[1]);
+    expect(window.location.pathname).toBe('/de-sau');
+  });
+});
