@@ -73,7 +73,7 @@ describe('computeReminders', () => {
     const data = withData({ habits: [habit({ log: { '2026-12-11': true } })] });
     const list = computeReminders(data, NOW, on);
     // 10/12 07:30 đã qua, 11/12 đã tick
-    expect(list.map((r) => r.key)).toEqual(['habit:h1:2026-12-12', 'habit:h1:2026-12-13', 'habit:h1:2026-12-14', 'habit:h1:2026-12-15', 'habit:h1:2026-12-16']);
+    expect(list.map((r) => r.key)).toEqual(['12', '13', '14', '15', '16'].map((d) => `habit:h1:2026-12-${d}:450`));
     expect(list[0].body).toBe('Đến giờ Tập yoga');
     expect(new Date(list[0].fire_at).getTime()).toBe(new Date(2026, 11, 12, 7, 30).getTime());
   });
@@ -87,8 +87,16 @@ describe('computeReminders', () => {
     const data = withData({ habits: [habit({ at: '18:00' })], tasks: [task({ id: 'blk', habitId: 'h1', title: 'Tập yoga', date: '2026-12-10', start: 18 * 60 })] });
     const keys = computeReminders(data, NOW, on).map((r) => r.key);
     expect(keys).toContain('task:blk:2026-12-10:1080');
-    expect(keys).not.toContain('habit:h1:2026-12-10');
-    expect(keys).toContain('habit:h1:2026-12-11');
+    expect(keys).not.toContain('habit:h1:2026-12-10:1080');
+    expect(keys).toContain('habit:h1:2026-12-11:1080');
+  });
+
+  it('đổi giờ nhắc thói quen thì khóa đổi theo, để máy chủ không coi là nhắc đã gửi', () => {
+    const keyToday = (at: string) => computeReminders(withData({ habits: [habit({ at })] }), NOW, on)[0].key;
+    expect(keyToday('10:00')).toBe('habit:h1:2026-12-10:600');
+    expect(keyToday('20:00')).toBe('habit:h1:2026-12-10:1200');
+    // giữ nguyên giờ thì khóa giữ nguyên, không gửi lại
+    expect(keyToday('10:00')).toBe(keyToday('10:00'));
   });
 
   it('notifyOf dùng mặc định khi chưa cài đặt', () => {

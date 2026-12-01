@@ -79,7 +79,8 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
         const fire = atMs(day, at);
         if (fire <= nowMs) continue;
         out.push({
-          key: `habit:${h.id}:${day}`,
+          // khóa gồm cả giờ: đổi giờ nhắc sau khi nhắc cũ đã gửi thì máy chủ coi là nhắc mới
+          key: `habit:${h.id}:${day}:${at}`,
           fire_at: new Date(fire).toISOString(),
           title: cut(h.name),
           body: cut(`Đến giờ ${h.name}`, MAX_BODY),
