@@ -20,7 +20,9 @@
 **Trải nghiệm chung**
 - **Ctrl K** để tìm, thêm việc hoặc hỏi Trợ lý từ bất cứ đâu.
 - Ctrl+Z hoàn tác mọi thay đổi.
-- Dữ liệu chỉ lưu trên trình duyệt của bạn, có sao lưu và nhập lại bằng tệp.
+- Dùng thử không cần tài khoản: dữ liệu khách chỉ lưu trên trình duyệt, có sao lưu và nhập lại bằng tệp.
+- Đăng nhập Google để đồng bộ giữa các thiết bị: toàn bộ dữ liệu, **kể cả Nhật ký**, được lưu trên máy chủ Supabase của Nhịp (có phân quyền theo tài khoản, chưa mã hóa đầu-cuối). Nhật ký không bao giờ được gửi cho Trợ lý.
+- Nhắc việc và thói quen bằng thông báo đẩy, kể cả khi đã đóng app (cần đăng nhập; iPhone cần thêm Nhịp vào Màn hình chính).
 
 | Hộp việc | Lịch |
 |---|---|
@@ -48,13 +50,14 @@ Bạn hỏi bằng tiếng Việt thường ngày: "xếp hết Hộp việc và
 - **An toàn.** Chữ trong tên việc, nhãn hay điều đã nhớ chỉ là dữ liệu, không phải lệnh. Điều được ghi nhớ phải trích từ chính câu bạn nói, và code kiểm lại điều này.
 - **Không chắc thì hỏi lại**, nhưng không hỏi thừa khi câu đã rõ.
 
-**Kết quả đánh giá:** chấm bằng luật trên 89 ca tiếng Việt, theo 3 loại đúng / hỏi lại / sai. Có 10 ca giữ kín, không dùng để chỉnh lời nhắc.
+**Kết quả đánh giá:** chấm bằng luật trên bộ ca tiếng Việt, theo 3 loại đúng / hỏi lại / sai. Ca giữ kín không dùng để chỉnh lời nhắc.
 
 | Mô hình | Ca | Đúng | Hỏi lại | Sai | Giữ kín | Độ trễ p50 |
 |---|---|---|---|---|---|---|
-| gpt-6.1-terra · reasoning medium · lời nhắc v9 | 89 | 99% | 1% | **0%** | 100% | 11,5 s |
+| gpt-6.1-terra · reasoning medium · lời nhắc v14, toàn bộ (lượt 2, 30/11/2026) | 154 | 98% | 0% | 2% | 100% | 12,6 s |
+| Cùng cấu hình, chạy lại 8 nhóm sau khi sửa (lượt 3) | 80 | 100% | 0% | **0%** | 100% | 11,7 s |
 
-Quá trình từ v1 đến v9, so sánh các mô hình và mức suy luận, và những điều rút ra nằm ở [agent/README.md](agent/README.md).
+Lượt 3 chỉ chạy lại 80 ca của các nhóm bị ảnh hưởng, không phải toàn bộ bộ ca. Quá trình từ v1 đến v14, so sánh các mô hình và mức suy luận, và những điều rút ra nằm ở [agent/README.md](agent/README.md).
 
 ## Công nghệ
 

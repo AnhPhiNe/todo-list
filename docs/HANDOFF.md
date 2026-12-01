@@ -1,5 +1,13 @@
 # Bàn giao: Nhịp và Trợ lý Nhịp
 
+> **Cập nhật 01/12/2026, đọc trước.** Phần "Trạng thái" bên dưới viết ngày 29–30/11 và đã cũ ở nhiều chỗ:
+> - Nhánh `ux/mobile` và các gói J–N đã vào `main`; lời nhắc Trợ lý là **v14**.
+> - 6 migration đã áp lên Supabase `nhip`.
+> - Thông báo đẩy đã chạy thật trên Android (cron → Edge Function → FCM).
+> - Đã rà bảo mật: RLS 12/12 bảng, không lộ khóa ở git/web/Space, giới hạn IP qua proxy HF đúng.
+> - Kế hoạch đang làm: `reports/ke-hoach-public-2026-12-01.md` (gói P0–P7, chia subagent theo worktree). Đánh giá UX: `reports/ux-audit-2026-12-01/`.
+> - Quyết định tạm (chủ dự án có thể đổi): giờ gõ trong thêm nhanh là **giờ hẹn**; lịch tháng giữ khu vườn và thêm tên việc.
+
 Cập nhật ngày 29/11/2026 (đợt sửa trước khi public beta trên nhánh `ux/mobile`). Đọc hết file này trước khi làm gì.
 
 ## 1. Dự án là gì
