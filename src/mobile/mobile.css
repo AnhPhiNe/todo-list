@@ -267,6 +267,7 @@
   flex-wrap: wrap;
   gap: 6px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .m-quick-details > span {
@@ -276,6 +277,21 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(255,255,255,0.1);
+}
+
+.m-quick-details > span.m-chip-sched {
+  background: rgba(124, 227, 176, 0.16);
+  color: #CFFCE4;
+}
+
+.m-quick-details > span.m-chip-rep {
+  background: rgba(158, 194, 255, 0.16);
+  color: #DCEAFF;
+}
+
+.m-quick-details > span.m-chip-due {
+  background: rgba(255, 180, 92, 0.18);
+  color: #FFE1B8;
 }
 
 .m-quick-details i {

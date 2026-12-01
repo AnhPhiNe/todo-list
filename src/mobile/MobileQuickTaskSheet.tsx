@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { isRealEnter } from '../lib/keys';
-import { parseQuickAdd } from '../lib/quickadd';
+import { asDeadline, parseQuickAdd, type QuickAddRepeat } from '../lib/quickadd';
 import { WEEKDAY_SHORT, fmtClock, fmtDayMonth, fmtDuration, weekday } from '../lib/time';
+import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
@@ -12,29 +13,48 @@ interface Props {
   onClose: () => void;
 }
 
+function fmtRepeatChip(r: QuickAddRepeat): string {
+  if (r.cadence === 'daily') return 'Hằng ngày';
+  if (r.weekdays?.length) return `Mỗi ${r.weekdays.map((w) => WEEKDAY_SHORT[w]).join(', ')}`;
+  return 'Mỗi tuần';
+}
+
 export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: Props) {
+  const { now } = useClock();
   const labels = useStore((s) => s.data.labels);
   const addQuickTask = useStore((s) => s.addQuickTask);
   const [draft, setDraft] = useState('');
-  const [timeMode, setTimeMode] = useState<'due' | 'at'>('due');
+  const [timeMode, setTimeMode] = useState<'at' | 'due'>('at');
   const input = useRef<HTMLInputElement>(null);
-  const parsed = draft.trim() ? parseQuickAdd(draft, { today, labels }) : null;
-  const label = labels.find((item) => item.id === parsed?.labelId);
+  const parsed = draft.trim() ? parseQuickAdd(draft, { today, now, labels }) : null;
+  const canSwitchTime = Boolean(parsed && parsed.start !== undefined && !parsed.repeat);
+  const effective = parsed && canSwitchTime && timeMode === 'due' ? asDeadline(parsed, today) : parsed;
+  const label = labels.find((item) => item.id === effective?.labelId);
   const forToday = destination === 'today';
   const heading = forToday ? 'Gieo một việc hôm nay' : 'Thêm việc nhanh';
+  const hasDetails = Boolean(
+    effective &&
+      (effective.repeat ||
+        effective.date ||
+        effective.start !== undefined ||
+        effective.due ||
+        effective.dueTime !== undefined ||
+        effective.duration !== undefined ||
+        label ||
+        effective.newLabel ||
+        effective.urgent),
+  );
+  const submitLabel = effective?.repeat
+    ? 'Tạo việc lặp'
+    : effective?.date
+      ? 'Lưu vào Lịch'
+      : forToday
+        ? 'Gieo việc'
+        : 'Thêm vào Hộp việc';
 
   const submit = () => {
-    if (!parsed?.title) return;
-    if (parsed.dueTime !== undefined && timeMode === 'at') {
-      // Hẹn giờ: xếp vào lịch ngày đã gõ (hoặc hôm nay) bắt đầu đúng giờ đó, không đặt hạn chót
-      const { due, dueTime, ...rest } = parsed;
-      // giờ bắt đầu theo lưới 15 phút và không cho khối lấn sang ngày hôm sau
-      const duration = rest.duration ?? 30;
-      const start = Math.min(Math.round(dueTime / 15) * 15, Math.max(0, 1440 - duration));
-      addQuickTask(rest, due ?? today, start);
-    } else {
-      addQuickTask(parsed, forToday ? today : undefined);
-    }
+    if (!effective?.title) return;
+    addQuickTask(effective, forToday && !effective.date && !effective.repeat ? today : undefined);
     onClose();
   };
 
@@ -51,7 +71,11 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
           ref={input}
           className="m-input"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            const v = e.target.value;
+            setDraft(v);
+            if (!v.trim()) setTimeMode('at');
+          }}
           onKeyDown={(e) => {
             if (!isRealEnter(e)) return;
             e.preventDefault();
@@ -61,27 +85,56 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
           aria-label="Nội dung việc mới"
           maxLength={300}
         />
-        {parsed && (
-          <div className="m-quick-details" aria-live="polite">
-            {parsed.due && <span><MIcon name="cal" size={12} /> {WEEKDAY_SHORT[weekday(parsed.due)]}, {fmtDayMonth(parsed.due)}</span>}
-            {parsed.dueTime !== undefined && <span><MIcon name="clock" size={12} /> {fmtClock(parsed.dueTime)}</span>}
-            {parsed.duration !== undefined && <span>{fmtDuration(parsed.duration)}</span>}
-            {label && <span><i style={{ background: label.color }} />{label.name}</span>}
-            {parsed.urgent && <span className="m-slot-coral">Gấp</span>}
+        {effective && hasDetails && (
+          <div className="m-quick-details m-num" aria-live="polite">
+            {effective.repeat && (
+              <span className="m-chip-rep">
+                <MIcon name="repeat" size={12} /> {fmtRepeatChip(effective.repeat)}
+              </span>
+            )}
+            {effective.date && (
+              <span className="m-chip-sched">
+                <MIcon name="cal" size={12} /> {WEEKDAY_SHORT[weekday(effective.date)]}, {fmtDayMonth(effective.date)}
+              </span>
+            )}
+            {effective.start !== undefined && (
+              <span className="m-chip-sched">
+                <MIcon name="clock" size={12} /> {fmtClock(effective.start)}
+              </span>
+            )}
+            {effective.due && (
+              <span className="m-chip-due">
+                <MIcon name="cal" size={12} /> Hạn {WEEKDAY_SHORT[weekday(effective.due)]}, {fmtDayMonth(effective.due)}
+              </span>
+            )}
+            {effective.dueTime !== undefined && (
+              <span className="m-chip-due">
+                <MIcon name="clock" size={12} /> {fmtClock(effective.dueTime)}
+              </span>
+            )}
+            {effective.duration !== undefined && <span>{fmtDuration(effective.duration)}</span>}
+            {label && (
+              <span>
+                <i style={{ background: label.color }} />
+                {label.name}
+              </span>
+            )}
+            {!label && effective.newLabel && <span>Nhãn mới: {effective.newLabel}</span>}
+            {effective.urgent && <span className="m-slot-coral">Gấp</span>}
           </div>
         )}
-        {parsed?.dueTime !== undefined && (
+        {canSwitchTime && (
           <div className="m-seg" role="group" aria-label="Ý nghĩa của giờ">
-            <button type="button" className={timeMode === 'due' ? 'on' : ''} aria-pressed={timeMode === 'due'} onClick={() => setTimeMode('due')}>
-              Hạn chót
-            </button>
             <button type="button" className={timeMode === 'at' ? 'on' : ''} aria-pressed={timeMode === 'at'} onClick={() => setTimeMode('at')}>
               Hẹn giờ
             </button>
+            <button type="button" className={timeMode === 'due' ? 'on' : ''} aria-pressed={timeMode === 'due'} onClick={() => setTimeMode('due')}>
+              Hạn chót
+            </button>
           </div>
         )}
-        <button type="button" className="m-btn m-btn--primary m-btn--tall" disabled={!parsed?.title} onClick={submit}>
-          {forToday ? 'Gieo việc' : 'Thêm vào Hộp việc'}
+        <button type="button" className="m-btn m-btn--primary m-btn--tall" disabled={!effective?.title} onClick={submit}>
+          {submitLabel}
         </button>
       </div>
     </BottomSheet>

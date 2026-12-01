@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from '../App';
 import { MOBILE_Q } from '../lib/useMedia';
 import { activeGoalCount } from '../lib/goals';
+import { addDays, today } from '../lib/time';
 import { resetDraftsFromStorage } from '../store/journal';
 import { emptyData, seedData } from '../store/seed';
 import { useStore } from '../store/store';
@@ -29,30 +30,6 @@ afterEach(() => {
   window.matchMedia = origMatchMedia;
 });
 
-describe('Thêm nhanh trên mobile', () => {
-  it('hiện ngày dạng "T6, ..." và cho chọn Hẹn giờ để tạo việc đã xếp lịch, không đặt hạn chót', async () => {
-    useStore.setState({ data: emptyData() });
-    render(
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>,
-    );
-    window.history.replaceState(null, '', '/hom-nay');
-    fireEvent.click(await screen.findByRole('button', { name: 'Gieo việc đầu tiên' }));
-    const dialog = screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Họp nhóm thứ 6 lúc 9h' } });
-    expect(within(dialog).getByText(/^(T\d|CN), \d{1,2}\/\d{1,2}$/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Hạn chót' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Hẹn giờ' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Gieo việc' }));
-    const t = useStore.getState().data.tasks.find((x) => x.title.startsWith('Họp nhóm'));
-    expect(t?.status).toBe('scheduled');
-    expect(t?.start).toBe(9 * 60);
-    expect(t?.date).toBeTruthy();
-    expect(t?.dueTime).toBeUndefined();
-  });
-});
-
 describe('Phím Back với hub Thêm', () => {
   it('mở một mục trong Thêm không để lại bước lịch sử thừa', async () => {
     window.history.replaceState(null, '', '/hom-nay');
@@ -70,6 +47,84 @@ describe('Phím Back với hub Thêm', () => {
     expect(window.location.pathname).toBe('/muc-tieu');
     expect(window.history.length).toBe(before + 1);
     expect((window.history.state as { sheet?: number } | null)?.sheet).toBeUndefined();
+  });
+});
+
+describe('Thêm nhanh trên mobile', () => {
+  it('"Họp 9h mai" mặc định là Hẹn giờ, hiện chip ngày "T..., d/m" và lưu thành việc đã xếp lịch', async () => {
+    useStore.setState({ data: emptyData() });
+    window.history.replaceState(null, '', '/hop-viec');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm việc nhanh' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Họp 9h mai' } });
+    expect(within(dialog).getByText(/^(T\d|CN), \d{1,2}\/\d{1,2}$/)).toBeInTheDocument();
+    expect(within(dialog).getByText('09:00')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Hẹn giờ' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Hạn chót' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu vào Lịch' }));
+    const t = useStore.getState().data.tasks.find((x) => x.title === 'Họp');
+    expect(t).toMatchObject({
+      status: 'scheduled',
+      date: addDays(today(), 1),
+      start: 9 * 60,
+    });
+    expect(t?.due).toBeUndefined();
+    expect(t?.dueTime).toBeUndefined();
+  });
+
+  it('bật công tắc "Hạn chót" cho "Họp 9h mai" thì lưu vào Hộp việc với due và dueTime', async () => {
+    useStore.setState({ data: emptyData() });
+    window.history.replaceState(null, '', '/hop-viec');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm việc nhanh' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Họp 9h mai' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hạn chót' }));
+    expect(within(dialog).getByRole('button', { name: 'Hạn chót' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByText(/^Hạn (T\d|CN), \d{1,2}\/\d{1,2}$/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thêm vào Hộp việc' }));
+    const t = useStore.getState().data.tasks.find((x) => x.title === 'Họp');
+    expect(t).toMatchObject({
+      status: 'inbox',
+      due: addDays(today(), 1),
+      dueTime: 9 * 60,
+    });
+    expect(t?.date).toBeUndefined();
+    expect(t?.start).toBeUndefined();
+  });
+
+  it('"Học mỗi ngày 20h" hiện chip lặp, ẩn công tắc Hẹn giờ/Hạn chót và tạo chuỗi lặp', async () => {
+    useStore.setState({ data: emptyData() });
+    window.history.replaceState(null, '', '/hop-viec');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm việc nhanh' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Học mỗi ngày 20h' } });
+    expect(within(dialog).getByText('Hằng ngày')).toBeInTheDocument();
+    expect(within(dialog).getByText('20:00')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Hạn chót' })).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tạo việc lặp' }));
+    const { data } = useStore.getState();
+    expect(data.taskSeries).toHaveLength(1);
+    expect(data.taskSeries?.[0]).toMatchObject({
+      title: 'Học',
+      cadence: 'daily',
+      start: 20 * 60,
+    });
+    expect(data.tasks.filter((t) => t.repeatSeriesId === data.taskSeries?.[0].id).length).toBeGreaterThanOrEqual(7);
   });
 });
 

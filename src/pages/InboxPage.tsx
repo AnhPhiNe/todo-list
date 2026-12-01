@@ -10,10 +10,10 @@ import { currentGoogleBusy } from '../lib/googleCalendar';
 import { dropPatch, type Column } from '../lib/board';
 import { dueInfo, dueIsSoon } from '../lib/due';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
-import { parseQuickAdd } from '../lib/quickadd';
+import { parseQuickAdd, type QuickAddRepeat } from '../lib/quickadd';
 import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
 import { isRealEnter } from '../lib/keys';
-import { addDays, diffDays, fmtClock, fmtDuration, nowMinutes, today } from '../lib/time';
+import { WEEKDAY_SHORT, addDays, diffDays, fmtClock, fmtDayMonth, fmtDuration, nowMinutes, today, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { LABEL_SWATCHES as SWATCHES, useStore } from '../store/store';
 import { useAssistant } from '../store/assistant';
@@ -24,6 +24,18 @@ import './hop-viec.css';
 
 const DRY_DAYS = 7;
 const DAY_END = 1320;
+
+function fmtRepeatChip(r: QuickAddRepeat): string {
+  if (r.cadence === 'daily') return 'Hằng ngày';
+  if (r.weekdays?.length) return `Mỗi ${r.weekdays.map((w) => WEEKDAY_SHORT[w]).join(', ')}`;
+  return 'Mỗi tuần';
+}
+
+function fmtDateChip(date: string, td: string): string {
+  if (date === td) return 'Hôm nay';
+  if (date === addDays(td, 1)) return 'Ngày mai';
+  return `${WEEKDAY_SHORT[weekday(date)]}, ${fmtDayMonth(date)}`;
+}
 
 type Pop = { kind: 'sched' | 'label' | 'newlabel' | 'manage'; id: string | null; x: number; y: number } | null;
 type Mode = 'a' | 'b' | 'c';
@@ -102,7 +114,7 @@ export function InboxPage() {
     if (labelFilter && !labels.some((l) => l.id === labelFilter)) setLabelFilter(null);
   }, [labels, labelFilter]);
 
-  const parsed = useMemo(() => (text.trim() ? parseQuickAdd(text, { today: td, labels }) : null), [text, td, labels]);
+  const parsed = useMemo(() => (text.trim() ? parseQuickAdd(text, { today: td, now, labels }) : null), [text, td, now, labels]);
 
   // chọn việc đầu tiên khi mở trang hoặc khi việc đang chọn không còn
   useEffect(() => {
@@ -185,17 +197,20 @@ export function InboxPage() {
 
   const addFromInput = () => {
     if (!parsed || !parsed.title) return;
-    const id = addQuickTask(parsed, plantToday ? td : undefined);
+    const scheduledInText = Boolean(parsed.date || parsed.repeat);
+    const id = addQuickTask(parsed, plantToday && !scheduledInText ? td : undefined);
     if (!id) return;
     if (plantToday) {
       navigate('/hom-nay', { replace: true });
       return;
     }
     setText('');
-    setSel(id);
-    setFreshId(id);
-    setLabelFilter(null);
-    setTimeout(() => setFreshId(null), 1300);
+    if (!scheduledInText) {
+      setSel(id);
+      setFreshId(id);
+      setLabelFilter(null);
+      setTimeout(() => setFreshId(null), 1300);
+    }
   };
 
   /* ---------- phím tắt ---------- */
@@ -513,44 +528,66 @@ export function InboxPage() {
           <kbd>N</kbd>
         </label>
         <div className="cchips" aria-live="polite">
-          {parsed && (parsed.due || parsed.dueTime !== undefined || parsed.duration || parsed.labelId || parsed.newLabel || parsed.urgent) && (
-            <>
-              <span className="tip">Nhịp hiểu là</span>
-              {parsed.due && (
-                <span className="chip">
-                  <Icon name="cal" size={13} />
-                  {parsed.due === td ? 'Hôm nay' : parsed.due === addDays(td, 1) ? 'Ngày mai' : `${parsed.due.slice(8)}/${parsed.due.slice(5, 7)}`}
+          {parsed &&
+            (parsed.repeat ||
+              parsed.date ||
+              parsed.start !== undefined ||
+              parsed.due ||
+              parsed.dueTime !== undefined ||
+              parsed.duration ||
+              parsed.labelId ||
+              parsed.newLabel ||
+              parsed.urgent) && (
+              <>
+                <span className="tip">Nhịp hiểu là</span>
+                {parsed.repeat && (
+                  <span className="chip rep">
+                    <Icon name="repeat" size={13} />
+                    {fmtRepeatChip(parsed.repeat)}
+                  </span>
+                )}
+                {(parsed.date || parsed.start !== undefined) && (
+                  <span className="chip sched">
+                    <Icon name={parsed.start !== undefined ? 'clock' : 'cal'} size={13} />
+                    {parsed.start !== undefined
+                      ? `Hẹn ${fmtDateChip(parsed.date ?? td, td)} · ${fmtClock(parsed.start)}`
+                      : parsed.date === td || parsed.date === addDays(td, 1)
+                        ? fmtDateChip(parsed.date, td)
+                        : `Ngày ${fmtDateChip(parsed.date!, td)}`}
+                  </span>
+                )}
+                {(parsed.due || parsed.dueTime !== undefined) && (
+                  <span className="chip due">
+                    <Icon name="cal" size={13} />
+                    Hạn {fmtDateChip(parsed.due ?? td, td)}
+                    {parsed.dueTime !== undefined ? ` · ${fmtClock(parsed.dueTime)}` : ''}
+                  </span>
+                )}
+                {parsed.duration && (
+                  <span className="chip">
+                    <Icon name="hg" size={13} />
+                    {fmtDuration(parsed.duration)}
+                  </span>
+                )}
+                {parsed.labelId && (
+                  <span className={'chip' + (parsed.guessed ? ' g' : '')}>
+                    <i className="dot" style={{ background: labelOf(parsed.labelId).color }} />
+                    {labelOf(parsed.labelId).name}
+                    {parsed.guessed ? ' · Nhịp đoán' : ''}
+                  </span>
+                )}
+                {!parsed.labelId && parsed.newLabel && <span className="chip">Nhãn mới: {parsed.newLabel}</span>}
+                {parsed.urgent && (
+                  <span className="chip pr">
+                    <Icon name="flag" size={13} />
+                    Gấp
+                  </span>
+                )}
+                <span className="tip" style={{ marginLeft: 'auto' }}>
+                  {parsed.repeat ? 'Enter để tạo việc lặp' : parsed.date ? 'Enter để xếp lịch' : 'Enter để thêm'}
                 </span>
-              )}
-              {parsed.dueTime !== undefined && (
-                <span className="chip">
-                  <Icon name="clock" size={13} />
-                  {fmtClock(parsed.dueTime)}
-                </span>
-              )}
-              {parsed.duration && (
-                <span className="chip">
-                  <Icon name="hg" size={13} />
-                  {fmtDuration(parsed.duration)}
-                </span>
-              )}
-              {parsed.labelId && (
-                <span className={'chip' + (parsed.guessed ? ' g' : '')}>
-                  <i className="dot" style={{ background: labelOf(parsed.labelId).color }} />
-                  {labelOf(parsed.labelId).name}
-                  {parsed.guessed ? ' · Nhịp đoán' : ''}
-                </span>
-              )}
-              {!parsed.labelId && parsed.newLabel && <span className="chip g">Nhãn mới: {parsed.newLabel}</span>}
-              {parsed.urgent && (
-                <span className="chip pr">
-                  <Icon name="flag" size={13} />
-                  Gấp
-                </span>
-              )}
-              <span className="tip" style={{ marginLeft: 'auto' }}>Enter để thêm</span>
-            </>
-          )}
+              </>
+            )}
         </div>
         <div className="lbar" role="group" aria-label="Lọc theo nhãn">
           <button type="button" className={'lc' + (!labelFilter ? ' on' : '')} onClick={() => setLabelFilter(null)}>

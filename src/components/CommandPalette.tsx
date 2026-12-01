@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { isRealEnter } from '../lib/keys';
 import { parseQuickAdd } from '../lib/quickadd';
-import { today, fmtDuration } from '../lib/time';
+import { today, nowMinutes, fmtDuration } from '../lib/time';
 import { askAgent } from '../lib/agentActions';
 import { foldVi } from '../lib/fold';
 import { Icon } from './Icon';
@@ -106,22 +106,25 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         .forEach((h) =>
           out.push({ key: 'h' + h.id, section: 'Thói quen hôm nay', label: h.name, hint: h.log[td] ? 'Đã xong ✓' : 'Chưa tick', icon: 'leaf', run: go('/thoi-quen') }),
         );
-    }
-    if (raw) {
-      out.push(
-        {
-          key: 'add',
-          section: 'Tạo nhanh',
-          label: `Thêm việc “${raw}” vào Hộp việc`,
-          hint: 'Enter',
-          icon: 'plus',
-          tone: 'mint',
-          run: () => {
-            const parsed = parseQuickAdd(raw, { today: today(), labels: data.labels });
-            addQuickTask(parsed.title ? parsed : { title: raw.charAt(0).toUpperCase() + raw.slice(1) });
-          },
+      const parsed = parseQuickAdd(raw, { today: td, now: nowMinutes(), labels: data.labels });
+      const addLabel =
+        parsed.title && parsed.repeat
+          ? `Tạo việc lặp “${parsed.title}”`
+          : parsed.title && parsed.date
+            ? `Xếp lịch “${parsed.title}”`
+            : `Thêm việc “${raw}” vào Hộp việc`;
+      out.push({
+        key: 'add',
+        section: 'Tạo nhanh',
+        label: addLabel,
+        hint: 'Enter',
+        icon: parsed.title && parsed.repeat ? 'repeat' : 'plus',
+        tone: 'mint',
+        run: () => {
+          const fresh = parseQuickAdd(raw, { today: today(), now: nowMinutes(), labels: data.labels });
+          addQuickTask(fresh.title ? fresh : { title: raw.charAt(0).toUpperCase() + raw.slice(1) });
         },
-      );
+      });
       const ask: Item = { key: 'ask', section: 'Hỏi Trợ lý', label: `Hỏi Nhịp “${raw}”`, hint: 'Enter', icon: 'spark', tone: 'ai', run: () => askAgent(raw) };
       // câu giống một yêu cầu hay câu hỏi thì đưa "Hỏi Nhịp" lên đầu để Enter là gửi cho Trợ lý
       if (looksLikeAsk(raw)) out.unshift(ask);

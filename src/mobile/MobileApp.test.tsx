@@ -166,7 +166,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
     const input = screen.getByLabelText('Nội dung việc mới');
     fireEvent.change(input, { target: { value: 'Ôn đề thứ 6 9h 45p #học-tập gấp' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm vào Hộp việc' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu vào Lịch' }));
     expect(useStore.getState().data.tasks.length).toBe(before + 1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
