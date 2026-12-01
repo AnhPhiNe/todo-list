@@ -1,5 +1,6 @@
 import { Fragment, Suspense, lazy, useEffect } from 'react';
 import { BootSplash } from './components/BootSplash';
+import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { PwaUpdateBanner, ReminderEngine } from './components/ReminderEngine';
 import { initAuthAndSync } from './lib/cloudSync';
 import { warmAgent } from './lib/agentClient';
@@ -53,6 +54,7 @@ export function App() {
       <RepeatClock />
       <ReminderEngine />
       <PwaUpdateBanner />
+      <GuestImportPrompt />
       <ChunkBoundary>
         <Suspense fallback={<BootSplash />}>{isMobile ? <MobileRoutes /> : <DesktopRoutes />}</Suspense>
       </ChunkBoundary>
