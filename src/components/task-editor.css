@@ -19,20 +19,20 @@
 .te-inline .te-input { max-width: 120px; }
 .te-unit { font-size: 13px; color: var(--tx2, rgba(255, 255, 255, 0.74)); font-weight: 600; }
 .te-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.te-chip {
+.te-body .te-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff;
   font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.te-chip i { width: 8px; height: 8px; border-radius: 999px; }
-.te-chip.on { background: #fff; color: #13221a; border-color: #fff; }
-.te-chip:focus-visible, .te-link:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.te-body .te-chip i { width: 8px; height: 8px; border-radius: 999px; }
+.te-body .te-chip.on { background: #fff; color: #13221a; border-color: #fff; }
+.te-body .te-chip:focus-visible, .te-body .te-link:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
 .te-checks { display: flex; gap: 18px; flex-wrap: wrap; }
 .te-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; }
 .te-check input { width: 20px; height: 20px; accent-color: #7ce3b0; }
 .te-links { display: flex; gap: 14px; flex-wrap: wrap; margin-top: -6px; }
 .te-links:empty { display: none; }
-.te-link {
+.te-body .te-link {
   display: inline-flex; align-items: center; min-height: 44px; padding: 4px 0;
   font-size: 12.5px; font-weight: 700; color: #ffd27a; background: none;
   text-decoration: underline; text-underline-offset: 3px;
@@ -44,8 +44,8 @@
 .te-foot { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
 .te-foot button:disabled { opacity: 0.45; cursor: not-allowed; }
 .te-dialog-foot .te-foot .b { height: 38px; }
-.te-dialog .te-chip { min-height: 34px; }
-.te-dialog .te-link { min-height: 28px; }
+.te-dialog .te-body .te-chip { min-height: 34px; }
+.te-dialog .te-body .te-link { min-height: 28px; }
 .te-dialog .te-check { min-height: 32px; }
 
 /* bảng trượt: đầu và chân cố định, thân cuộn */
@@ -54,7 +54,10 @@
 .te-sheet-foot { padding: 10px 16px 12px; border-top: 1px solid rgba(255, 255, 255, 0.1); flex-shrink: 0; }
 .te-sheet-foot .te-foot .m-btn { min-width: 96px; }
 .te-sheet-foot .te-foot .m-btn--primary { flex: 1; }
+.te-sheet-foot .te-foot .m-btn--primary:disabled {
+  background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.48); opacity: 1;
+}
 
-@media (max-width: 380px) {
+@media (max-width: 340px) {
   .te-row { grid-template-columns: 1fr; }
 }

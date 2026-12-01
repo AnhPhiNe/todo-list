@@ -827,7 +827,7 @@ button.m-card:active {
   background: rgba(255, 255, 255, 0.09);
   border: 1px solid rgba(255, 255, 255, 0.18);
   padding: 0 14px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   outline: none;
   transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;

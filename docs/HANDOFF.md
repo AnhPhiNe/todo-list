@@ -1,12 +1,18 @@
 # Bàn giao: Nhịp và Trợ lý Nhịp
 
-> **Cập nhật 01/12/2026, đọc trước.** Phần "Trạng thái" bên dưới viết ngày 29–30/11 và đã cũ ở nhiều chỗ:
-> - Nhánh `ux/mobile` và các gói J–N đã vào `main`; lời nhắc Trợ lý là **v14**.
-> - 6 migration đã áp lên Supabase `nhip`.
-> - Thông báo đẩy đã chạy thật trên Android (cron → Edge Function → FCM).
-> - Đã rà bảo mật: RLS 12/12 bảng, không lộ khóa ở git/web/Space, giới hạn IP qua proxy HF đúng.
-> - Kế hoạch đang làm: `reports/ke-hoach-public-2026-12-01.md` (gói P0–P7, chia subagent theo worktree). Đánh giá UX: `reports/ux-audit-2026-12-01/`.
-> - Quyết định tạm (chủ dự án có thể đổi): giờ gõ trong thêm nhanh là **giờ hẹn**; lịch tháng giữ khu vườn và thêm tên việc.
+> **Cập nhật 02/12/2026, đọc trước.** Phần "Trạng thái" bên dưới viết ngày 29–30/11 và đã cũ ở nhiều chỗ:
+> - Nhánh `ux/mobile`, các gói J–N và **trọn bộ lộ trình trước public beta (`Phase 0` + `P0–P7` theo `reports/ke-hoach-public-2026-12-01.md`)** đã hoàn tất, qua review độc lập mức High và gộp vào `main` (**chưa push**); lời nhắc Trợ lý là **v14**.
+> - **Tóm tắt P0–P7 đã vào `main`:**
+>   - **P0:** tắt `/docs`, `/redoc`, `/openapi.json` ở beta; `/health` beta chỉ trả `{"ok": true, "auth": ...}`.
+>   - **P1:** `TaskEditor` dùng chung (hộp thoại desktop + bottom sheet/embedded mobile) gắn vào Lịch, Khay, Hộp việc (danh sách/bảng/thẻ) và `Để sau & Đã xong`; hỗ trợ `Dừng lặp`, lưu nguyên tử 1 bước `Ctrl+Z`.
+>   - **P2:** Lịch Mobile hỗ trợ giữ-kéo (280ms) đổi giờ và đổi ngày ở `3N`, kéo mép đổi thời lượng, vuốt ngang đổi ngày/cụm/tháng, khay `Chưa xếp` (ưu tiên việc có ngày chưa giờ) và cỡ chữ input `16px` chống iOS auto-zoom.
+>   - **P3:** bộ đọc tiếng Việt `parseQuickAdd` (89 ca test) nối đủ 4 điểm gọi (`store.addQuickTask`, `InboxPage`, `MobileQuickTaskSheet`, `CommandPalette`); mặc định giờ gõ là **giờ hẹn** (kẹp trong khung `06:00–24:00`), chỉ là hạn chót khi nói rõ hạn, tạo chuỗi lặp nguyên tử 1 bước hoàn tác.
+>   - **P4 & Phase 0:** bọc an toàn `safeLocalStorage` cho store; trang `Để sau & Đã xong` (`/de-sau`) trên mobile; tìm kiếm không dấu (`đ/Đ`) gồm cả việc đã xong ở mobile và `Ctrl+K`.
+>   - **P5:** migration `20261201090000_trial_identity_claims.sql` + `supabase/tests/trial_identity_claims.sql` chống xóa tài khoản nhận lại lượt thử / thưởng góp ý / suất mới trong ngày (HMAC-SHA256 với secret `'trial_identity_salt'` trong Vault, thứ tự khóa chống race/deadlock nhất quán, bộ đếm ngày bất biến `beta_ai_trial_slots_daily`), kèm giao diện `Quyền riêng tư` & `Xóa tài khoản` (`AccountPrivacy.tsx`). **Chưa áp lên Supabase `nhip`:** trước khi mở beta cần áp migration này (sau `20261130120000_ai_credit_keys.sql`) và chạy kiểm tra cả 5 tệp `supabase/tests/*.sql`.
+>   - **P6:** `z.looseObject` ở toàn bộ 14 schema trong `src/store/types.ts` để giữ nguyên trường lạ qua đọc/ghi/đồng bộ; `leadMinutes` nhận mọi số phút nguyên `0..1440`; `upsertEntry` giữ trường lạ Nhật ký.
+>   - **P7:** Lịch Desktop có tay nắm đổi thời lượng `.rz` rõ hơn, `ContextMenu` chuột phải đầy đủ điều hướng bàn phím, và `MonthView` giữ khu vườn thực vật kèm tên việc (`.mev`) + kéo thả dời việc giữa các ngày.
+> - **Kiểm tra tự động mới nhất trên `main`:** `tsc -b` sạch, `vitest` **72/72 tệp (681 test đạt)**, `npm run build` đạt, `ruff check`/`ruff format --check` sạch, `pytest` **435 test đạt**, `evals.run --fake --fail-on-error` **155/155 ca hợp lệ (0 lỗi)**.
+> - 6 migration trước P5 đã áp lên Supabase `nhip`; thông báo đẩy đã chạy thật trên Android (cron → Edge Function → FCM); RLS 12/12 bảng (+ 2 bảng khóa kín của P5 sau khi áp migration thứ 7).
 
 Cập nhật ngày 29/11/2026 (đợt sửa trước khi public beta trên nhánh `ux/mobile`). Đọc hết file này trước khi làm gì.
 
