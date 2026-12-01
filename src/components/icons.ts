@@ -26,6 +26,7 @@ export const ICONS = {
   login: "<path d=\"M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3\"/>",
   send: "<path d=\"M12 19V5M5 12l7-7 7 7\"/>",
   stop: "<rect x=\"6.5\" y=\"6.5\" width=\"11\" height=\"11\" rx=\"2.5\" fill=\"currentColor\" stroke=\"none\"/>",
+  repeat: "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a4 4 0 014-4h14\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a4 4 0 01-4 4H3\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

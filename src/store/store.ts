@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
-import { addDays, today } from '../lib/time';
+import { addDays, fmtClock, fmtDayMonth, today } from '../lib/time';
 import { emptyData, makeId, seedData } from './seed';
 import { setWorkspaceAccount, workspaceAccount, workspaceKey } from './workspace';
 import { fold, type QuickAddResult } from '../lib/quickadd';
@@ -143,10 +143,18 @@ export const useStore = create<State>()(
       resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', (d) => ({ ...seedData(today()), memories: d.memories })),
       addQuickTask: (parsed, scheduledDate, start) => {
         if (!parsed.title) return null;
-        const id = makeId('t');
-        get().change(`Đã thêm “${parsed.title}”`, (d) => {
+        const duration = Math.max(1, Math.min(1440, Math.round(parsed.duration ?? 30)));
+        const targetDate = scheduledDate ?? parsed.date;
+        const rawStart = start ?? parsed.start;
+        const targetStart =
+          targetDate && rawStart !== undefined
+            ? Math.max(0, Math.min(1439, Math.min(Math.round(rawStart), Math.max(0, 1440 - duration))))
+            : undefined;
+        const dueTime =
+          parsed.dueTime !== undefined ? Math.max(0, Math.min(1439, Math.round(parsed.dueTime))) : undefined;
+        const resolveLabel = (existingLabels: Label[]) => {
           let labelId = parsed.labelId ?? 'canhan';
-          let labels = d.labels;
+          let labels = existingLabels;
           if (!parsed.labelId && parsed.newLabel) {
             const name = parsed.newLabel.charAt(0).toUpperCase() + parsed.newLabel.slice(1);
             const existing = labels.find((l) => fold(l.name) === fold(name));
@@ -156,17 +164,66 @@ export const useStore = create<State>()(
               labels = [...labels, { id: labelId, name, color: LABEL_SWATCHES[(labels.length - 4 + LABEL_SWATCHES.length) % LABEL_SWATCHES.length] }];
             }
           }
+          return { labelId, labels };
+        };
+
+        if (parsed.repeat && targetDate) {
+          const seriesId = makeId('repeat');
+          const weekdays = parsed.repeat.weekdays?.length ? parsed.repeat.weekdays : undefined;
+          const [first] = repeatDates(
+            { cadence: parsed.repeat.cadence, ...(weekdays ? { weekdays } : {}), firstDate: targetDate, skipped: [] },
+            targetDate,
+            addDays(targetDate, 7),
+            1,
+          );
+          if (first) {
+            get().change(`Đã tạo việc lặp “${parsed.title}”`, (d) => {
+              const { labelId, labels } = resolveLabel(d.labels);
+              const series: TaskSeries = {
+                id: seriesId,
+                title: parsed.title.slice(0, MAX_SERIES_TITLE),
+                labelId,
+                duration,
+                ...(targetStart !== undefined ? { start: targetStart } : {}),
+                firstDate: targetDate,
+                cadence: parsed.repeat!.cadence,
+                ...(weekdays ? { weekdays } : {}),
+                skipped: [],
+              };
+              return createSeries({ ...d, labels }, series);
+            });
+            return `${seriesId}:${first}`;
+          }
+        }
+
+        const id = makeId('t');
+        const td = today();
+        const dayText =
+          targetDate === td
+            ? 'Hôm nay'
+            : targetDate === addDays(td, 1)
+              ? 'Ngày mai'
+              : targetDate
+                ? fmtDayMonth(targetDate)
+                : '';
+        const toastMsg = targetDate
+          ? targetStart !== undefined
+            ? `Đã xếp “${parsed.title}” vào ${dayText} lúc ${fmtClock(targetStart)}`
+            : `Đã xếp “${parsed.title}” vào ${dayText}`
+          : `Đã thêm “${parsed.title}”`;
+        get().change(toastMsg, (d) => {
+          const { labelId, labels } = resolveLabel(d.labels);
           const task: Task = {
             id,
             title: parsed.title,
             labelId,
-            duration: parsed.duration ?? 30,
-            status: scheduledDate ? 'scheduled' : 'inbox',
-            ...(scheduledDate ? { date: scheduledDate } : {}),
-            ...(scheduledDate && start !== undefined ? { start } : {}),
-            createdAt: today(),
+            duration,
+            status: targetDate ? 'scheduled' : 'inbox',
+            ...(targetDate ? { date: targetDate } : {}),
+            ...(targetStart !== undefined ? { start: targetStart } : {}),
+            createdAt: td,
             ...(parsed.due ? { due: parsed.due } : {}),
-            ...(parsed.dueTime !== undefined ? { dueTime: parsed.dueTime } : {}),
+            ...(dueTime !== undefined ? { dueTime } : {}),
             ...(parsed.urgent ? { urgent: true } : {}),
           };
           return { ...d, labels, tasks: [task, ...d.tasks] };

@@ -15,6 +15,9 @@
 .pg-inbox .cchips .chip{animation:pop .4s var(--spring) both;font-variant-numeric:tabular-nums}
 .pg-inbox .cchips .chip svg{width:13px;height:13px}
 .pg-inbox .cchips .chip.g{background:rgba(143,123,255,.22);color:#E4DEFF}
+.pg-inbox .cchips .chip.sched{background:rgba(124,227,176,.16);color:#CFFCE4}
+.pg-inbox .cchips .chip.rep{background:rgba(158,194,255,.16);color:#DCEAFF}
+.pg-inbox .cchips .chip.due{background:rgba(255,180,92,.18);color:#FFE1B8}
 .pg-inbox .cchips .chip.pr{background:rgba(255,107,74,.2);color:#FFC3B4}
 .pg-inbox .cchips .tip{font-size:12px;color:var(--tx3);font-weight:600}
 @keyframes pop{from{opacity:0;transform:scale(.82) translateY(3px)}}

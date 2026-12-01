@@ -1,3 +1,4 @@
+import { parseQuickAdd } from '../lib/quickadd';
 import { readGuestData, switchWorkspace, useStore } from './store';
 import {
   appDataSchema,
@@ -16,7 +17,7 @@ import {
   type Task,
   type TaskSeries,
 } from './types';
-import { emptyData, seedData } from './seed';
+import { CORE_LABELS, emptyData, seedData } from './seed';
 import { workspaceKey } from './workspace';
 
 beforeEach(() => {
@@ -93,6 +94,121 @@ describe('kho dữ liệu', () => {
     const id = useStore.getState().addLabel('học tập', '#000000');
     expect(id).toBe('hoc');
     expect(useStore.getState().data.labels.length).toBe(before);
+  });
+});
+
+describe('addQuickTask tích hợp P3 (lịch hẹn, hạn chót, lặp lại)', () => {
+  it('lịch hẹn có ngày + giờ + thời lượng xếp thẳng vào Lịch và kẹp giờ an toàn trong ngày', () => {
+    const parsed = parseQuickAdd('Đi khám răng 9h30 thứ 6 tuần sau 45p', { today: '2026-12-01', labels: CORE_LABELS });
+    const id = useStore.getState().addQuickTask(parsed);
+    expect(id).toBeTruthy();
+    const task = useStore.getState().data.tasks.find((t) => t.id === id);
+    expect(task).toMatchObject({
+      title: 'Đi khám răng',
+      status: 'scheduled',
+      date: '2026-12-11',
+      start: 570,
+      duration: 45,
+    });
+    expect(task?.due).toBeUndefined();
+    expect(task?.dueTime).toBeUndefined();
+    expect(useStore.getState().toast?.message).toContain('Đã xếp “Đi khám răng” vào');
+    expect(useStore.getState().toast?.message).toContain('09:30');
+    expect(appDataSchema.safeParse(useStore.getState().data).success).toBe(true);
+
+    // Kẹp start sao cho start + duration <= 1440 và nằm trong 0..1439
+    const lateId = useStore.getState().addQuickTask({ title: 'Trực tối', date: '2026-12-01', start: 1425, duration: 60 });
+    const late = useStore.getState().data.tasks.find((t) => t.id === lateId);
+    expect(late).toMatchObject({ status: 'scheduled', date: '2026-12-01', start: 1380, duration: 60 });
+    expect(appDataSchema.safeParse(useStore.getState().data).success).toBe(true);
+  });
+
+  it('hạn chót rõ ràng lưu vào Hộp việc với due, không tự xếp lên Lịch', () => {
+    const parsed = parseQuickAdd('Nộp báo cáo hạn 15/12', { today: '2026-12-01', labels: CORE_LABELS });
+    const id = useStore.getState().addQuickTask(parsed);
+    expect(id).toBeTruthy();
+    const task = useStore.getState().data.tasks.find((t) => t.id === id);
+    expect(task).toMatchObject({
+      title: 'Nộp báo cáo',
+      status: 'inbox',
+      due: '2026-12-15',
+    });
+    expect(task?.date).toBeUndefined();
+    expect(task?.start).toBeUndefined();
+    expect(useStore.getState().toast?.message).toBe('Đã thêm “Nộp báo cáo”');
+    expect(appDataSchema.safeParse(useStore.getState().data).success).toBe(true);
+  });
+
+  it('lịch lặp hằng ngày tạo taskSeries + các buổi lặp cùng nhãn mới, 1 lần undo() hoàn nguyên tất cả', () => {
+    const labelsBefore = useStore.getState().data.labels.length;
+    const tasksBefore = useStore.getState().data.tasks.length;
+    const seriesBefore = useStore.getState().data.taskSeries?.length ?? 0;
+
+    const parsed = parseQuickAdd('Học tiếng Anh mỗi ngày 20h #ngoại-ngữ', {
+      today: '2026-12-01',
+      now: 9 * 60,
+      labels: useStore.getState().data.labels,
+    });
+    const firstId = useStore.getState().addQuickTask(parsed);
+
+    const after = useStore.getState().data;
+    expect(after.labels).toHaveLength(labelsBefore + 1);
+    const createdLabel = after.labels[labelsBefore];
+    expect(createdLabel.name).toBe('Ngoại ngữ');
+    expect(after.taskSeries).toHaveLength(seriesBefore + 1);
+    const series = after.taskSeries![seriesBefore];
+    expect(series).toMatchObject({
+      title: 'Học tiếng Anh',
+      cadence: 'daily',
+      firstDate: '2026-12-01',
+      start: 20 * 60,
+      labelId: createdLabel.id,
+    });
+    expect(firstId).toBe(`${series.id}:2026-12-01`);
+    const occs = after.tasks.filter((t) => t.repeatSeriesId === series.id);
+    expect(occs).toHaveLength(8);
+    expect(occs[0]).toMatchObject({ status: 'scheduled', date: '2026-12-01', start: 20 * 60, labelId: createdLabel.id });
+    expect(useStore.getState().toast?.message).toBe('Đã tạo việc lặp “Học tiếng Anh”');
+    expect(appDataSchema.safeParse(after).success).toBe(true);
+
+    useStore.getState().undo();
+    const reverted = useStore.getState().data;
+    expect(reverted.labels).toHaveLength(labelsBefore);
+    expect(reverted.taskSeries?.length ?? 0).toBe(seriesBefore);
+    expect(reverted.tasks).toHaveLength(tasksBefore);
+  });
+
+  it('lịch lặp nhiều thứ trong tuần tạo đúng weekdays, các buổi tương ứng và undo 1 bước', () => {
+    const tasksBefore = useStore.getState().data.tasks.length;
+    const seriesBefore = useStore.getState().data.taskSeries?.length ?? 0;
+
+    const parsed = parseQuickAdd('Tập yoga thứ 2, 4, 6 hằng tuần 18h', {
+      today: '2026-12-01',
+      now: 9 * 60,
+      labels: useStore.getState().data.labels,
+    });
+    const firstId = useStore.getState().addQuickTask(parsed);
+
+    const after = useStore.getState().data;
+    expect(after.taskSeries).toHaveLength(seriesBefore + 1);
+    const series = after.taskSeries![seriesBefore];
+    expect(series).toMatchObject({
+      title: 'Tập yoga',
+      cadence: 'weekly',
+      weekdays: [0, 2, 4],
+      firstDate: '2026-12-02',
+      start: 18 * 60,
+      labelId: 'sk',
+    });
+    expect(firstId).toBe(`${series.id}:2026-12-02`);
+    const occDates = after.tasks.filter((t) => t.repeatSeriesId === series.id).map((t) => t.date);
+    expect(occDates).toEqual(['2026-12-02', '2026-12-04', '2026-12-07', '2026-12-09']);
+    expect(appDataSchema.safeParse(after).success).toBe(true);
+
+    useStore.getState().undo();
+    const reverted = useStore.getState().data;
+    expect(reverted.taskSeries?.length ?? 0).toBe(seriesBefore);
+    expect(reverted.tasks).toHaveLength(tasksBefore);
   });
 });
 
