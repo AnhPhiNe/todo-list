@@ -71,7 +71,7 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
      - `INPUT_USD_PER_MILLION` và `OUTPUT_USD_PER_MILLION` = giá Standard USD cho mỗi triệu token của model đang dùng. Ví dụ giá GPT‑6.1 Terra là `1` và `5` theo [trang model OpenAI](https://developers.openai.com/api/docs/models/gpt-6.1-terra). Kiểm lại giá khi đổi model hoặc trước khi mở beta.
      - `CACHED_USD_PER_MILLION` = giá token đầu vào trúng bộ nhớ đệm (ví dụ `0.05` hoặc `0.1`, kiểm trên trang giá). Để trống thì sổ tính token đệm theo giá đầy đủ, ghi cao hơn chi thực khoảng 2 lần.
      - `BETA_DAILY_CAP_MICROS` = trần ngày đang đặt ở `beta_ai_switch.daily_cap_micros` (mặc định `2000000`). Backend từ chối khởi động nếu dự trù 1 bước model lớn hơn 25% số này.
-5. Kiểm tra endpoint sống: `https://<user>-<space>.hf.space/health` phải trả `{"ok": true, "auth": true, ...}`.
+5. Kiểm tra endpoint sống: `https://<user>-<space>.hf.space/health` phải trả đúng `{"ok": true, "auth": true}` (bản beta không lộ model, khóa hay phiên bản lời nhắc). `/docs`, `/redoc` và `/openapi.json` bị tắt ở beta, truy cập phải trả 404.
 6. Dùng một tiến trình backend cho phiên duyệt LangGraph. Ngân sách và lượt dùng nằm trong Postgres nên giữ qua restart. Phiên duyệt đang mở trong bộ nhớ hết hiệu lực nếu tiến trình khởi động lại.
 7. Chạy kiểm thử DB preview với AI giả trước. Khi thử model thật, dùng project OpenAI riêng cho pilot và cùng sổ ngân sách dùng cho vòng thử.
 

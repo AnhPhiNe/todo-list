@@ -93,7 +93,12 @@ class ChatBodyLimit:
         await self.app(scope, limited_receive, send)
 
 
-app = FastAPI(title="Trợ lý Nhịp", version="0.1.0", lifespan=lifespan)
+def docs_kwargs(beta: bool) -> dict[str, None]:
+    """Beta công khai: tắt /docs, /redoc, /openapi.json. Local/dev giữ nguyên để phát triển."""
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None} if beta else {}
+
+
+app = FastAPI(title="Trợ lý Nhịp", version="0.1.0", lifespan=lifespan, **docs_kwargs(settings.beta))
 app.add_middleware(ChatBodyLimit)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
@@ -173,7 +178,9 @@ def get_graph() -> Any:
 
 @app.get("/health")
 def health() -> dict:
-    """Máy chủ sống không, đã có khóa chưa, đang dùng mô hình nào. Không bao giờ trả khóa."""
+    """Máy chủ sống không. Beta chỉ lộ ok và auth; local trả thêm model/prompt. Không bao giờ trả khóa."""
+    if settings.beta:
+        return {"ok": True, "auth": settings.auth_enabled}
     return {
         "ok": True,
         "model": "fake" if settings.agent_fake else settings.openai_model,
