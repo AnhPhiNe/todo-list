@@ -48,3 +48,6 @@ build/
 .agents/
 research_notes/
 supabase/.temp/
+
+# khóa VAPID tạo bằng scripts/gen-vapid.mjs, không commit
+vapid.local.txt
