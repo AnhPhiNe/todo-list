@@ -1365,3 +1365,504 @@ html[data-night] .m-scene-wrap::after {
 .m-ai-rich p + p, .m-ai-rich p + ul, .m-ai-rich ul + p { margin-top: 7px; }
 .m-ai-rich ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .m-ai-rich strong { color: #fff; font-weight: 700; }
+
+/* ==========================================================================
+   Lịch mobile (P2): điều hướng, vuốt ngang, chia làn, giữ-rồi-kéo, đổi thời lượng
+   ========================================================================== */
+.m-topbar--cal {
+  padding-inline: 10px;
+  gap: 4px;
+}
+
+.m-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.m-cal-nav-btn {
+  min-width: 40px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.86);
+  flex-shrink: 0;
+  transition: background-color 0.18s, transform 0.25s var(--spring);
+}
+
+.m-cal-nav-btn:active {
+  background: rgba(255, 255, 255, 0.12);
+  transform: scale(0.94);
+}
+
+.m-cal-title {
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 12px;
+  font-family: var(--fd);
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.m-cal-title--yr {
+  font-size: 14.5px;
+}
+
+.m-cal-seg button {
+  min-width: 42px;
+  padding: 0 9px;
+}
+
+@media (min-width: 390px) {
+  .m-topbar--cal {
+    padding-inline: 14px;
+    gap: 6px;
+  }
+  .m-cal-seg button {
+    min-width: 44px;
+    padding: 0 12px;
+  }
+}
+
+.m-cal-subbar {
+  padding: 0 12px 4px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.m-cal-subbar--flush {
+  padding: 0;
+}
+
+.m-cal-subdate-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.m-cal-subdate {
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+}
+
+.m-cal-today-btn {
+  min-height: 44px;
+  padding: 6px 0;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.m-cal-today-btn span {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 210, 122, 0.16);
+  border: 1px solid rgba(255, 210, 122, 0.44);
+  color: #FFD27A;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.m-cal-wk-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.m-cal-wk-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.88);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.18s, transform 0.25s var(--spring);
+}
+
+.m-cal-wk-btn:active {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(0.94);
+}
+
+.m-cal-swipe-area {
+  touch-action: pan-y;
+}
+
+.m-cal-dragging,
+.m-cal-dragging * {
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.m-cal-strip {
+  padding: 0 12px 8px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.m-cal-strip-day {
+  min-height: 54px;
+  border-radius: 20px;
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  transition: transform 0.35s var(--spring), background-color 0.2s;
+}
+
+.m-cal-strip-day.on {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: #fff;
+  color: #13221A;
+}
+
+.m-cal-strip-wd {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.m-cal-strip-num {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.m-cal-strip-dots {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  align-items: center;
+}
+
+.m-cal-strip-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.m-cal-3d-sel {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Khối việc chế độ Ngày (wrapper định vị tuyệt đối, KHÔNG lồng button trong button) */
+.m-cal-ev {
+  position: absolute;
+  z-index: 8;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ev-col, #FFB45C) 46%, rgba(255, 255, 255, 0.14));
+  background: color-mix(in srgb, var(--ev-col, #FFB45C) 22%, #111D35);
+  display: flex;
+  align-items: center;
+}
+
+.m-cal-ev--ghost {
+  opacity: 0.38;
+  border-style: dashed;
+  pointer-events: none;
+}
+
+.m-cal-ev--active {
+  z-index: 20;
+  border: 1.5px solid #FFD27A;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
+}
+
+.m-cal-ev-main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 6px 4px 6px 12px;
+  border-radius: 13px 0 0 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  text-align: left;
+  -webkit-touch-callout: none;
+}
+
+.m-cal-ev-title {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.m-cal-ev-time {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.8);
+  margin-top: 1px;
+}
+
+.m-cal-ev-chk {
+  background: transparent;
+  margin-right: 2px;
+}
+
+.m-cal-ev-chk-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.m-cal-ev-chk-dot.on {
+  background: #fff;
+  border-color: #fff;
+  color: #13221A;
+}
+
+/* Tay nắm đổi thời lượng ở cạnh dưới khối việc (vùng chạm cao 22px, không đè nút tick) */
+.m-cal-rz {
+  position: absolute;
+  left: 8px;
+  right: 48px;
+  bottom: -7px;
+  height: 22px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: ns-resize;
+  border-radius: 999px;
+  -webkit-touch-callout: none;
+}
+
+.m-cal-rz-bar {
+  width: 32px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+  transition: background-color 0.15s, width 0.15s;
+}
+
+.m-cal-ev--active .m-cal-rz-bar,
+.m-cal-rz:focus-visible .m-cal-rz-bar {
+  background: #FFD27A;
+  width: 42px;
+}
+
+/* Khối việc chế độ 3N */
+.m-cal-ev-3d {
+  position: absolute;
+  z-index: 3;
+  border-radius: 10px;
+  padding: 4px 6px;
+  text-align: left;
+  border: 1px solid color-mix(in srgb, var(--ev-col, #FFB45C) 44%, rgba(255, 255, 255, 0.12));
+  background: color-mix(in srgb, var(--ev-col, #FFB45C) 22%, #111D35);
+  overflow: hidden;
+  -webkit-touch-callout: none;
+}
+
+/* Khối xem trước nổi khi giữ-rồi-kéo dời việc */
+.m-cal-preview {
+  position: absolute;
+  z-index: 22;
+  border-radius: 14px;
+  padding: 6px 12px;
+  border: 1.5px solid #FFD27A;
+  background: color-mix(in srgb, var(--ev-col, #FFB45C) 32%, #111D35);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.54);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none;
+  transform: scale(1.015);
+}
+
+.m-cal-preview--3d {
+  border-radius: 10px;
+  padding: 4px 6px;
+}
+
+.m-cal-live-pill {
+  position: absolute;
+  left: 8px;
+  top: -26px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #FFD27A;
+  color: #1F1806;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  z-index: 25;
+}
+
+.m-cal-free-slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 14px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.76);
+}
+
+/* Khay Chưa xếp & Chi tiết việc */
+.m-tray-row {
+  padding: 6px 10px 6px 6px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-tray-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.m-tray-main:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.m-tray-tag {
+  color: #FFD27A;
+  font-weight: 700;
+}
+
+.m-cal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.m-cal-detail-meta {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #FFD27A;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Biểu mẫu Thêm lịch mới (16px chống auto-zoom trên iOS) */
+.m-cal-form .m-cal-input {
+  font-size: 16px;
+  color-scheme: dark;
+}
+
+.m-cal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-cal-field-lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.m-cal-time-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.m-cal-time-row .m-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+}
+
+.m-cal-dur-chips {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.m-cal-dur-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-cal-dur-inline .m-input {
+  max-width: 116px;
+  height: 44px;
+}
+
+.m-cal-dur-unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.m-cal-err {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #FFB4A4;
+}
+
+/* Vòng focus rõ cho điều khiển Lịch bằng bàn phím */
+.m-cal-nav-btn:focus-visible,
+.m-cal-title:focus-visible,
+.m-cal-today-btn:focus-visible,
+.m-cal-wk-btn:focus-visible,
+.m-cal-strip-day:focus-visible,
+.m-cal-ev-main:focus-visible,
+.m-cal-ev-chk:focus-visible,
+.m-cal-ev-3d:focus-visible,
+.m-cal-rz:focus-visible,
+.m-tray-main:focus-visible {
+  outline: 2px solid #FFD27A;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-cal-preview {
+    transform: none;
+  }
+}
