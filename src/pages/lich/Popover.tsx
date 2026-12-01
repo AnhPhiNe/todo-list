@@ -20,6 +20,7 @@ interface DetailProps {
   x: number;
   y: number;
   onFocus: () => void;
+  onEdit: () => void;
   onMoveFree: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -43,7 +44,7 @@ function Shell({ x, y, children }: { x: number; y: number; children: React.React
 }
 
 /** Chi tiết một khối việc: tên, giờ, cảnh báo trùng giờ và các thao tác nhanh. */
-export function DetailPopover({ ev, all, label, x, y, onFocus, onMoveFree, onDuplicate, onDelete, onUnschedule, onReschedule, onStopRepeat, onMoved, moveTo }: DetailProps) {
+export function DetailPopover({ ev, all, label, x, y, onFocus, onEdit, onMoveFree, onDuplicate, onDelete, onUnschedule, onReschedule, onStopRepeat, onMoved, moveTo }: DetailProps) {
   const cl = clashes(ev, all);
   return (
     <Shell x={x} y={y}>
@@ -80,6 +81,9 @@ export function DetailPopover({ ev, all, label, x, y, onFocus, onMoveFree, onDup
       <div className="pa">
         <button className="b sm w" type="button" onClick={onFocus}>
           Bắt đầu tập trung
+        </button>
+        <button className="b sm" type="button" onClick={onEdit} title="Sửa tên, ngày, giờ, thời lượng, hạn chót (E)">
+          Sửa
         </button>
         <button className="b sm" type="button" onClick={onDuplicate}>
           Nhân bản

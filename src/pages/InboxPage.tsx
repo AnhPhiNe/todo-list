@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { TaskEditor } from '../components/TaskEditor';
 import { PageHeader } from '../components/PageHeader';
 import { autoPlan } from '../lib/autoplan';
 import { askAgent } from '../lib/agentActions';
@@ -58,6 +59,7 @@ export function InboxPage() {
   const [labelFilter, setLabelFilter] = useState<string | null>(null);
   const [nudgeOff, setNudgeOff] = useState(false);
   const [pop, setPop] = useState<Pop>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -247,7 +249,11 @@ export function InboxPage() {
         e.preventDefault();
         setSel(ordered[Math.max(0, i - 1)]?.id ?? null);
       } else if (cur && k === 't') toToday(cur);
-      else if (cur && k === 's') toLater(cur);
+      else if (cur && k === 'e') {
+        e.preventDefault();
+        setPop(null);
+        setEditId(cur.id);
+      } else if (cur && k === 's') toLater(cur);
       else if (cur && k === 'x') drop(cur);
       else if (cur && k === 'l') {
         const btn = document.querySelector<HTMLElement>('.pg-inbox .row.sel [data-act="sched"]');
@@ -359,7 +365,7 @@ export function InboxPage() {
           <i className="sdot" />
         </span>
         <div style={{ minWidth: 0 }}>
-          <div className="nm">
+          <div className="nm" onDoubleClick={() => { setPop(null); setSel(t.id); setEditId(t.id); }} title="Bấm đúp để sửa">
             {t.title}
             {t.urgent && <span className="gap">Gấp</span>}
           </div>
@@ -391,6 +397,9 @@ export function InboxPage() {
           <button type="button" className="t1" title="Đưa vào Hôm nay (T)" onClick={(e) => { e.stopPropagation(); leave(t.id, () => toToday(t)); }}>
             <Icon name="sun" size={15} />
             Hôm nay
+          </button>
+          <button type="button" className="ed" title="Sửa việc (E)" aria-label={`Sửa “${t.title}”`} onClick={(e) => { e.stopPropagation(); setPop(null); setSel(t.id); setEditId(t.id); }}>
+            Sửa
           </button>
           <button type="button" data-act="sched" title="Lên lịch (L)" aria-label="Lên lịch" onClick={(e) => { e.stopPropagation(); openSched(t.id, e.currentTarget); }}>
             <Icon name="cal" size={16} />
@@ -592,6 +601,10 @@ export function InboxPage() {
             hint={cardHint}
             summary={`${cardCounts.today} việc vào Hôm nay, ${cardCounts.sched} đã lên lịch, ${cardCounts.later} để sau.`}
             onAct={(t, a) => cardAct(t, a)}
+            onEdit={(id) => {
+              setPop(null);
+              setEditId(id);
+            }}
           />
         )}
         {mode === 'c' && (
@@ -603,6 +616,10 @@ export function InboxPage() {
             onMove={(t, to, before) => {
               const names: Record<Column, string> = { inbox: 'Hộp việc', today: 'Hôm nay', week: 'Tuần này', later: 'Để sau' };
               placeTask(t.id, dropPatch(t, to, td), before, `Đã chuyển “${t.title}” sang ${names[to]}`);
+            }}
+            onEdit={(id) => {
+              setPop(null);
+              setEditId(id);
             }}
           />
         )}
@@ -747,6 +764,7 @@ export function InboxPage() {
         )}
       </div>
 
+      {editId && <TaskEditor key={editId} taskId={editId} variant="dialog" onClose={() => setEditId(null)} />}
       {pop &&
         createPortal(
           <div className="pg-inbox" style={{ display: 'contents' }}>

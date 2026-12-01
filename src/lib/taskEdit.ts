@@ -1,0 +1,210 @@
+import { MAX_DURATION } from './agentOps';
+import { busyEventsOn, eventsOf, GRID_START, overlaps, type BusyBlock, type Ev } from './calendar';
+import { fmtClock, fromIso, parseClock, toIso } from './time';
+import { seriesOccursOn } from '../store/repeat';
+import { useStore } from '../store/store';
+import type { Task, TaskSeries } from '../store/types';
+
+/** Giới hạn khớp với trợ lý (agentOps) và lưới Lịch. */
+export const TITLE_MAX = 300;
+export const DURATION_MIN = 5;
+export { MAX_DURATION };
+export const TIME_SNAP = 5;
+
+/** Bản nháp trong trình sửa việc: mọi ô đều là chữ, rỗng nghĩa là không đặt. */
+export interface TaskDraft {
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:MM */
+  time: string;
+  /** phút, dạng chữ để gõ dở không bị ép số */
+  duration: string;
+  due: string;
+  dueTime: string;
+  labelId: string;
+  urgent: boolean;
+  done: boolean;
+  /** việc đang đặt ở Để sau (chỉ có nghĩa khi chưa có ngày và chưa xong) */
+  later: boolean;
+}
+
+export type DraftField = 'title' | 'date' | 'time' | 'duration' | 'due' | 'dueTime';
+
+export interface DraftResult {
+  errors: Partial<Record<DraftField, string>>;
+  /** chỉ có khi không có lỗi; khóa mang giá trị undefined nghĩa là xóa trường */
+  patch?: Partial<Record<keyof Task, unknown>>;
+  /** bản vá có làm đổi gì so với việc hiện tại */
+  dirty: boolean;
+  /** ngày, giờ và thời lượng sau khi lưu, để kiểm trùng giờ */
+  placed?: { date: string; start: number; duration: number };
+  warnings: string[];
+  message?: string;
+}
+
+export const snap5 = (m: number) => Math.round(m / TIME_SNAP) * TIME_SNAP;
+
+const isIso = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && toIso(fromIso(v)) === v;
+
+/** Buổi có đang thuộc một chuỗi lặp còn hoạt động trong taskSeries hay không. */
+export function isTaskInActiveSeries(task: Pick<Task, 'repeatSeriesId'>, taskSeries?: readonly TaskSeries[]): boolean {
+  return Boolean(task.repeatSeriesId && taskSeries?.some((s) => s.id === task.repeatSeriesId));
+}
+
+export function draftFromTask(t: Task): TaskDraft {
+  return {
+    title: t.title,
+    date: t.date ?? '',
+    time: t.start !== undefined ? fmtClock(t.start) : '',
+    duration: String(t.duration),
+    due: t.due ?? '',
+    dueTime: t.dueTime !== undefined ? fmtClock(t.dueTime) : '',
+    labelId: t.labelId,
+    urgent: Boolean(t.urgent),
+    done: t.status === 'done',
+    later: t.status === 'later',
+  };
+}
+
+/** Giờ gõ vào -> phút làm tròn 5 phút; giữ nguyên giá trị cũ nếu người dùng không đổi chữ. */
+function readTime(text: string, original: number | undefined): number | null | 'bad' {
+  if (!text.trim()) return null;
+  if (original !== undefined && text === fmtClock(original)) return original;
+  const m = parseClock(text);
+  if (m === null) return 'bad';
+  return snap5(m) >= 1440 ? 1435 : snap5(m);
+}
+
+/** Làm tròn giờ đang gõ theo 5 phút để hiển thị lại khi rời ô; trả null nếu rỗng hoặc sai định dạng. */
+export function snapTimeText(text: string, original?: number): string | null {
+  const m = readTime(text, original);
+  return typeof m === 'number' ? fmtClock(m) : null;
+}
+
+/** Trạng thái mới theo luật: tích xong -> done; có ngày -> scheduled; không có ngày -> later hoặc inbox. */
+export function nextStatus(task: Task, draft: Pick<TaskDraft, 'date' | 'done'> & { later?: boolean }): Task['status'] {
+  if (draft.done) return 'done';
+  if (draft.date) return 'scheduled';
+  if (draft.later !== undefined) return draft.later ? 'later' : 'inbox';
+  return task.status === 'later' ? 'later' : 'inbox';
+}
+
+/** Kiểm tra bản nháp và dựng bản vá cho việc. Không ghi gì. */
+export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = false): DraftResult {
+  const errors: DraftResult['errors'] = {};
+  const warnings: string[] = [];
+
+  const title = draft.title.trim();
+  if (!title) errors.title = 'Hãy đặt tên cho việc.';
+  else if (title.length > TITLE_MAX) errors.title = `Tên tối đa ${TITLE_MAX} ký tự.`;
+
+  const date = draft.date;
+  if (date && !isIso(date)) errors.date = 'Ngày chưa hợp lệ.';
+  if (!date && inActiveSeries) errors.date = 'Buổi lặp luôn có ngày. Muốn bỏ buổi này, dùng “Bỏ qua kỳ này” trong Lịch.';
+
+  let start: number | undefined;
+  if (draft.time && !date) errors.time = 'Chọn ngày trước khi chọn giờ.';
+  else if (draft.time) {
+    const s = readTime(draft.time, task.start);
+    if (s === 'bad' || s === null) errors.time = 'Giờ chưa hợp lệ.';
+    else start = s;
+  }
+
+  const durText = draft.duration.trim();
+  const durNum = Number(durText);
+  let duration = task.duration;
+  if (!durText || !Number.isInteger(durNum)) errors.duration = 'Nhập số phút, ví dụ 30.';
+  else if (durNum !== task.duration && (durNum < DURATION_MIN || durNum > MAX_DURATION)) {
+    errors.duration = `Thời lượng từ ${DURATION_MIN} đến ${MAX_DURATION} phút.`;
+  } else duration = durNum;
+
+  // việc cũ nằm ngoài khung vẫn sửa được tên, nhãn...: chỉ kiểm khung giờ khi giờ hoặc thời lượng đổi
+  const timeChanged = start !== task.start || duration !== task.duration;
+  if (start !== undefined && !errors.time && !errors.duration && timeChanged) {
+    if (start < GRID_START) errors.time = `Giờ bắt đầu từ ${fmtClock(GRID_START)}.`;
+    else if (start + duration > 1440) errors.time = 'Việc phải kết thúc chậm nhất lúc 24:00.';
+  }
+
+  let due: string | undefined;
+  let dueTime: number | undefined;
+  if (draft.due && !isIso(draft.due)) errors.due = 'Hạn chót chưa hợp lệ.';
+  else if (draft.due) due = draft.due;
+  if (draft.dueTime && !draft.due) errors.dueTime = 'Chọn ngày hạn trước khi chọn giờ hạn.';
+  else if (draft.dueTime) {
+    const s = readTime(draft.dueTime, task.dueTime);
+    if (s === 'bad' || s === null) errors.dueTime = 'Giờ hạn chưa hợp lệ.';
+    else dueTime = s;
+  }
+
+  if (due && date && date > due) warnings.push('Ngày làm nằm sau hạn chót.');
+
+  if (Object.keys(errors).length) return { errors, dirty: false, warnings };
+
+  const status = nextStatus(task, draft);
+  const patch: NonNullable<DraftResult['patch']> = {
+    title,
+    labelId: draft.labelId,
+    duration,
+    status,
+    date: date || undefined,
+    start: date ? start : undefined,
+    due,
+    dueTime: due ? dueTime : undefined,
+    urgent: draft.urgent ? true : undefined,
+  };
+  const dirty = (Object.keys(patch) as Array<keyof Task>).some((k) =>
+    k === 'urgent' ? Boolean(task.urgent) !== Boolean(patch.urgent) : task[k] !== patch[k],
+  );
+
+  let message: string | undefined;
+  if (dirty) {
+    if (status === 'done' && task.status !== 'done') message = `Đã xong “${title}”`;
+    else if (status !== 'done' && task.status === 'done') message = `Đã bỏ dấu xong “${title}”`;
+    else message = `Đã lưu “${title}”`;
+  }
+  const placed = date && start !== undefined ? { date, start, duration } : undefined;
+  return { errors, patch, dirty, placed, warnings, message };
+}
+
+/** Áp bản vá lên việc; khóa mang giá trị undefined bị xóa hẳn khỏi việc. */
+export function applyTaskPatch(task: Task, patch: Partial<Record<keyof Task, unknown>>): Task {
+  const next: Record<string, unknown> = { ...task };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) delete next[k];
+    else next[k] = v;
+  }
+  return next as unknown as Task;
+}
+
+/** Lưu trong đúng một lần change, nên một Ctrl+Z hoàn tác cả lần sửa. */
+export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string) {
+  useStore.getState().change(message, (d) => ({
+    ...d,
+    tasks: d.tasks.map((t) => (t.id === taskId ? applyTaskPatch(t, patch) : t)),
+  }));
+}
+
+/** Các việc (gồm cả buổi lặp chưa mở trên lịch và giờ bận Google) trùng với khoảng giờ sắp lưu, không tính chính việc này. */
+export function clashesFor(
+  taskId: string,
+  placed: { date: string; start: number; duration: number },
+  tasks: Task[],
+  busy: readonly BusyBlock[] = [],
+  taskSeries: readonly TaskSeries[] = [],
+): Ev[] {
+  const occupiedSeries = new Set<string>();
+  const materializedIds = new Set<string>();
+  for (const t of tasks) {
+    materializedIds.add(t.id);
+    if (t.repeatOn === placed.date && t.repeatSeriesId) occupiedSeries.add(t.repeatSeriesId);
+  }
+  const virtual: Ev[] = [];
+  for (const s of taskSeries) {
+    const vid = `${s.id}:${placed.date}`;
+    if (occupiedSeries.has(s.id) || materializedIds.has(vid) || vid === taskId || s.start === undefined || !seriesOccursOn(s, placed.date)) continue;
+    virtual.push({ id: vid, title: s.title, labelId: s.labelId, date: placed.date, start: s.start, duration: s.duration, done: false });
+  }
+  const others = [...eventsOf(tasks, placed.date), ...virtual, ...busyEventsOn(busy, placed.date)].filter((e) => e.id !== taskId && !e.done);
+  return others.filter((e) => overlaps(e, placed));
+}

@@ -50,8 +50,12 @@
 .pg-cal .tri .due{display:block;font-size:11.5px;color:#FFE2A6;font-weight:600;margin-top:2px}
 .pg-cal .tri .due .hot{color:#FFB4A4;font-weight:700}
 .pg-cal .tri .due .d{color:var(--tx3)}
+.pg-cal .tri .tracts{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .pg-cal .tri .qput{height:24px;padding:0 8px;border-radius:99px;background:rgba(255,255,255,.08);font-size:11.5px;font-weight:700;color:var(--tx2);white-space:nowrap;flex:none;transition:background .18s,color .18s}
 .pg-cal .tri:hover .qput{background:#fff;color:#13221A}
+.pg-cal .tri .qedit{height:22px;padding:0 8px;border-radius:99px;background:rgba(255,255,255,.06);font-size:11px;font-weight:700;color:var(--tx3);white-space:nowrap;transition:background .18s,color .18s}
+.pg-cal .tri:hover .qedit,.pg-cal .tri .qedit:focus-visible{background:rgba(255,255,255,.14);color:#fff}
+.pg-cal .tri .qedit:hover{background:rgba(255,255,255,.22);color:#fff}
 .pg-cal .tri.pend{opacity:.42}
 .pg-cal .trmore{font:700 12.5px var(--fb);color:var(--tx2);padding:8px 4px 2px;text-align:left}
 .pg-cal .trmore:hover{color:#fff}
@@ -231,7 +235,9 @@
 .pg-cal #ags{display:block;font-size:13.5px;color:var(--tx2);margin-top:6px;font-variant-numeric:tabular-nums}
 .pg-cal #ags b{color:#fff}
 .pg-cal .agl{display:flex;flex-direction:column;gap:4px;margin-top:8px}
-.pg-cal .agi{display:flex;align-items:center;gap:9px;padding:7px 6px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
+.pg-cal .agi{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:10px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600;text-align:left;transition:background .16s}
+.pg-cal .agi:hover{background:rgba(255,255,255,.075)}
+.pg-cal .agi:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 .pg-cal .agi::before{content:"";display:block;flex:none;width:7px;height:7px;border-radius:50%;background:var(--c)}
 .pg-cal .agi b{min-width:86px;font:700 12px var(--fb);color:var(--tx2);font-variant-numeric:tabular-nums;flex:none}
 .pg-cal .agi span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
