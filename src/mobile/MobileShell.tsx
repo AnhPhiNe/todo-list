@@ -29,6 +29,7 @@ import { NotifySettings } from '../components/NotifySettings';
 import { SupportSection } from '../components/SupportSection';
 import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
+import { foldVi } from '../lib/fold';
 
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
@@ -46,7 +47,7 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/nhat-ky', name: 'Nhật ký', icon: 'book' },
 ];
 
-const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi']);
+const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi', '/de-sau']);
 const GOALS = [60, 90, 120, 180, 240];
 const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
 const fmtGoal = (m: number) => (m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)} giờ ${m % 60}`);
@@ -151,6 +152,7 @@ export function MobileShell() {
     { path: '/muc-tieu', name: 'Mục tiêu', sub: `${activeGoals} đang theo`, icon: 'goal' },
     { path: '/thong-ke', name: 'Thống kê', sub: `${weekHabitPct}% duy trì tuần`, icon: 'chart' },
     { path: '/nhat-ky', name: 'Nhật ký', sub: `${data.journal.length} ký ức`, icon: 'book' },
+    { path: '/de-sau', name: 'Để sau & Đã xong', sub: `${data.tasks.filter((t) => t.status === 'later').length} việc để sau`, icon: 'inbox' },
     { name: 'Cài đặt', sub: `${data.memories.length} quy tắc · ${fmtShort(data.settings.focusGoalMinutes)}`, icon: 'gear', isSettings: true },
   ];
 
@@ -342,9 +344,15 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
 
-  const norm = q.trim().toLowerCase();
-  const matchedRoutes = SUB_ROUTES.filter((r) => !norm || r.name.toLowerCase().includes(norm));
-  const matchedTasks = norm ? data.tasks.filter((t) => t.status !== 'done' && t.title.toLowerCase().includes(norm)).slice(0, 5) : [];
+  const norm = foldVi(q.trim());
+  const matchedRoutes = SUB_ROUTES.filter((r) => !norm || foldVi(r.name).includes(norm));
+  // việc đang mở lên trước, việc đã xong xếp sau
+  const matchedTasks = norm
+    ? [
+        ...data.tasks.filter((t) => t.status !== 'done' && foldVi(t.title).includes(norm)),
+        ...data.tasks.filter((t) => t.status === 'done' && foldVi(t.title).includes(norm)),
+      ].slice(0, 6)
+    : [];
 
   return (
     <BottomSheet open={open} onClose={onClose} label="Tìm nhanh">
@@ -381,7 +389,7 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
 
         {matchedTasks.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="m-sheet-kicker">Việc đang chờ</div>
+            <div className="m-sheet-kicker">Việc tìm thấy</div>
             {matchedTasks.map((t) => {
               const lb = data.labels.find((l) => l.id === t.labelId);
               return (
@@ -392,11 +400,13 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
                   style={{ padding: '10px 12px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
                   onClick={() => {
                     onClose();
-                    navigate(t.status === 'scheduled' ? '/lich' : '/hop-viec');
+                    navigate(t.status === 'scheduled' ? '/lich' : t.status === 'inbox' ? '/hop-viec' : '/de-sau');
                   }}
                 >
                   <i style={{ width: 8, height: 8, borderRadius: 999, background: lb?.color ?? '#FF9AC6', flexShrink: 0 }} />
-                  <span className="m-trunc" style={{ fontSize: 13, fontWeight: 700 }}>{t.title}</span>
+                  <span className="m-trunc" style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{t.title}</span>
+                  {t.status === 'done' && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>Đã xong</span>}
+                  {t.status === 'later' && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>Để sau</span>}
                 </button>
               );
             })}
