@@ -168,11 +168,15 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
     if (fire <= nowMs) continue;
     const lb = labelsById.get(t.labelId);
     const slug = iconSlugForLabel(t.labelId);
+    const endMin = t.start + t.duration;
+    const endClock = endMin >= 1440 ? '24:00' : fmtClock(endMin);
+    const countdown = lead === 0 ? 'đến giờ bắt đầu' : lead % 60 === 0 ? `còn ${lead / 60} giờ` : `còn ${lead} phút`;
+    const bodyText = `${fmtClock(t.start)} – ${endClock}${lb ? ` · ${lb.name}` : ''} · ${countdown}`;
     out.push({
       key: `task:${t.id}:${t.date}:${t.start}`,
       fire_at: new Date(fire).toISOString(),
       title: cut(t.title),
-      body: lead === 0 ? `Bắt đầu lúc ${fmtClock(t.start)}` : `Bắt đầu lúc ${fmtClock(t.start)} · còn ${lead} phút`,
+      body: cut(bodyText, MAX_BODY),
       url: URL_TODAY,
       kind: 'task',
       pushUrl: `/hom-nay?n=task&p=${slug}&m=${Math.max(5, Math.min(720, Math.round(t.duration)))}`,
@@ -201,7 +205,7 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
           key: `habit:${h.id}:${day}:${at}`,
           fire_at: new Date(fire).toISOString(),
           title: cut(h.name),
-          body: cut(`Đến giờ ${h.name}`, MAX_BODY),
+          body: cut(`${fmtClock(at)} · Thói quen hôm nay · chạm để tưới mầm`, MAX_BODY),
           url: URL_TODAY,
           kind: 'habit',
           pushUrl: '/hom-nay?n=habit',

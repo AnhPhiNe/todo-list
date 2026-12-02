@@ -18,7 +18,7 @@ describe('computeReminders', () => {
     expect(r.key).toBe('task:t1:2026-12-10:840');
     expect(new Date(r.fire_at).getTime()).toBe(new Date(2026, 11, 10, 13, 50).getTime());
     expect(r.title).toBe('Gọi điện');
-    expect(r.body).toBe('Bắt đầu lúc 14:00 · còn 10 phút');
+    expect(r.body).toBe('14:00 – 14:30 · Công việc · còn 10 phút');
     expect(r.url).toBe('/hom-nay');
   });
 
@@ -74,7 +74,7 @@ describe('computeReminders', () => {
     const list = computeReminders(data, NOW, on);
     // 10/12 07:30 đã qua, 11/12 đã tick
     expect(list.map((r) => r.key)).toEqual(['12', '13', '14', '15', '16'].map((d) => `habit:h1:2026-12-${d}:450`));
-    expect(list[0].body).toBe('Đến giờ Tập yoga');
+    expect(list[0].body).toBe('07:30 · Thói quen hôm nay · chạm để tưới mầm');
     expect(new Date(list[0].fire_at).getTime()).toBe(new Date(2026, 11, 12, 7, 30).getTime());
   });
 
@@ -118,18 +118,18 @@ describe('computeReminders', () => {
   it('computeReminders với leadMinutes = 0 báo đúng giờ và không viết "còn 0 phút"', () => {
     const [r] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 0 });
     expect(new Date(r.fire_at).getTime()).toBe(new Date(2026, 11, 10, 14, 0).getTime());
-    expect(r.body).toBe('Bắt đầu lúc 14:00');
+    expect(r.body).toBe('14:00 – 14:30 · Công việc · đến giờ bắt đầu');
     expect(r.body).not.toContain('còn 0 phút');
   });
 
   it('computeReminders với leadMinutes = 60 và guard khi leadMinutes không hợp lệ', () => {
     const [r60] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 60 });
     expect(new Date(r60.fire_at).getTime()).toBe(new Date(2026, 11, 10, 13, 0).getTime());
-    expect(r60.body).toBe('Bắt đầu lúc 14:00 · còn 60 phút');
+    expect(r60.body).toBe('14:00 – 14:30 · Công việc · còn 1 giờ');
 
     const [rInvalid] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 9999 });
     expect(new Date(rInvalid.fire_at).getTime()).toBe(new Date(2026, 11, 10, 13, 50).getTime());
-    expect(rInvalid.body).toBe('Bắt đầu lúc 14:00 · còn 10 phút');
+    expect(rInvalid.body).toBe('14:00 – 14:30 · Công việc · còn 10 phút');
   });
 
   it('gắn icon theo nhãn, pushUrl <= 200 ký tự và dựng nút thao tác màn hình khóa + ảnh bầu trời theo giờ', () => {

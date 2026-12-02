@@ -86,11 +86,12 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
       };
     }
     const lead = notify.leadMinutes;
+    const countdown = lead === 0 ? 'đến giờ bắt đầu' : `còn ${fmtLead(lead)}`;
     return {
       key: `task:preview:${Date.now()}`,
       fire_at: new Date().toISOString(),
       title: 'Hoàn thiện bản thiết kế khu vườn',
-      body: lead === 0 ? 'Bắt đầu lúc 09:00' : `Bắt đầu lúc 09:00 · còn ${fmtLead(lead)}`,
+      body: `09:00 – 09:45 · Công việc · ${countdown}`,
       url: '/hom-nay',
       kind: 'task',
       icon: reminderIconFor('task', 'viec'),
@@ -122,7 +123,9 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
 
   const btn = mobile ? 'm-btn' : 'b sm';
   const sampleBody =
-    notify.leadMinutes === 0 ? 'Bắt đầu lúc 09:00' : `Bắt đầu lúc 09:00 · còn ${fmtLead(notify.leadMinutes)}`;
+    notify.leadMinutes === 0
+      ? '09:00 – 09:45 · Công việc · đến giờ bắt đầu'
+      : `09:00 – 09:45 · Công việc · còn ${fmtLead(notify.leadMinutes)}`;
 
   return (
     <section className={`notify-sec notify-sec--${variant}`} aria-label="Thông báo">
@@ -265,7 +268,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
             <span>
               {notify.morningDigest
                 ? '08:30 Họp đầu ngày · 14:00 Viết báo cáo · Mầm hôm nay'
-                : `Công việc · ${sampleBody}`}
+                : sampleBody}
             </span>
             <div className="notify-preview-pills">
               <i>{notify.morningDigest ? 'Mở Hôm nay' : '▶ Tập trung 45p'}</i>

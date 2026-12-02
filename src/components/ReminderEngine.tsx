@@ -187,9 +187,9 @@ function LiveReminderItem({ item }: { item: Reminder }) {
             </button>
           </div>
           <p className={`lrem-body${kind === 'digest' ? ' lrem-body--digest' : ''}`}>
-            {item.labelName && kind !== 'digest' && (
+            {kind !== 'digest' && <span className="lrem-dot" style={{ background: accent }} aria-hidden="true" />}
+            {item.labelName && kind !== 'digest' && !item.body.includes(item.labelName) && (
               <>
-                <span className="lrem-dot" style={{ background: accent }} aria-hidden="true" />
                 <span className="lrem-lbl">{item.labelName}</span>
                 <span aria-hidden="true"> · </span>
               </>
