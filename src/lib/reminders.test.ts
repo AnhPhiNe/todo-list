@@ -141,7 +141,7 @@ describe('computeReminders', () => {
 
     const payload = noticePayloadForReminder(r, 17);
     expect(payload.icon).toBe('/notify/icon-hoc.png');
-    expect(payload.image).toBe('/notify/sky-sunset.png');
+    expect(payload.image).toBeUndefined();
     expect(payload.actions).toEqual([
       { action: 'focus', title: 'Tập trung 45p' },
       { action: 'calendar', title: 'Xem Lịch' },
@@ -150,6 +150,7 @@ describe('computeReminders', () => {
     expect(payload.actionUrls.focus).toContain('min=45');
     expect(skyBannerForHour(7)).toBe('/notify/sky-morning.png');
     expect(skyBannerForHour(12)).toBe('/notify/sky-day.png');
+    expect(skyBannerForHour(17)).toBe('/notify/sky-sunset.png');
     expect(skyBannerForHour(22)).toBe('/notify/sky-night.png');
   });
 
@@ -177,6 +178,7 @@ describe('computeReminders', () => {
 
     const notice = noticePayloadForReminder(d11!, 7);
     expect(notice.tag).toBe('nhip-today-digest');
+    expect(notice.image).toBe('/notify/sky-morning.png');
     expect(notice.actions[0]).toEqual({ action: 'today', title: 'Mở Hôm nay' });
   });
 });

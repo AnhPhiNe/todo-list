@@ -37,13 +37,20 @@ export interface LocalNotice {
   silent?: boolean;
 }
 
+function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
 /** Hiện thông báo ngay trên máy: qua Service Worker nếu có (chạy được cả khi tab nền), không thì Notification thường. */
 export async function showLocalNotification(n: LocalNotice): Promise<boolean> {
   if (notifyPermission() !== 'granted') return false;
   const tag = n.tag?.startsWith('digest:') ? 'nhip-today-digest' : n.tag;
+  const mobile = isMobileDevice();
   const baseOptions: NotificationOptions = {
     body: n.body,
-    icon: n.icon ?? '/icon-192.png',
+    // Trên điện thoại (Android/One UI): không truyền options.icon để tránh lặp thêm ô vuông thứ 2 bên phải
+    ...(!mobile ? { icon: n.icon ?? '/icon-192.png' } : {}),
     badge: '/badge-96.png',
     tag,
     silent: n.silent,

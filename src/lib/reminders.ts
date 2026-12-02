@@ -260,13 +260,12 @@ export function noticePayloadForReminder(
   url: string;
   tag: string;
   icon: string;
-  image: string;
+  image?: string;
   actions: Array<{ action: string; title: string }>;
   actionUrls: Record<string, string>;
 } {
   const kind: ReminderKind = r.kind ?? (r.key.startsWith('digest:') ? 'digest' : r.key.startsWith('habit:') ? 'habit' : 'task');
   const icon = r.icon ?? reminderIconFor(kind, r.labelId);
-  const image = skyBannerForHour(hour);
   if (kind === 'habit') {
     return {
       title: r.title,
@@ -274,7 +273,6 @@ export function noticePayloadForReminder(
       url: r.url || URL_TODAY,
       tag: r.key,
       icon,
-      image,
       actions: [
         { action: 'habits', title: 'Tưới thói quen' },
         { action: 'today', title: 'Mở Hôm nay' },
@@ -289,7 +287,7 @@ export function noticePayloadForReminder(
       url: r.url || URL_TODAY,
       tag: 'nhip-today-digest',
       icon,
-      image,
+      image: skyBannerForHour(hour),
       actions: [
         { action: 'today', title: 'Mở Hôm nay' },
         { action: 'calendar', title: 'Xem Lịch ngày' },
@@ -307,7 +305,6 @@ export function noticePayloadForReminder(
     url: r.url || URL_TODAY,
     tag: r.key,
     icon,
-    image,
     actions: [
       { action: 'focus', title: durLabel },
       { action: 'calendar', title: 'Xem Lịch' },

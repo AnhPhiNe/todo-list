@@ -150,6 +150,14 @@ function fmtShortMinutes(min) {
   return r ? h + 'g' + (r < 10 ? '0' : '') + r : h + 'g';
 }
 
+function isMobileUa() {
+  try {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test((self.navigator && self.navigator.userAgent) || '');
+  } catch (e) {
+    return false;
+  }
+}
+
 /** Suy icon thực vật, ảnh bầu trời và nút thao tác nhanh trên màn hình khóa từ {title, body, url, tag}. */
 function buildRichPushOptions(payload, title) {
   const rawUrl = (payload && payload.url) || '/hom-nay';
@@ -181,8 +189,9 @@ function buildRichPushOptions(payload, title) {
   parsedUrl.searchParams.delete('m');
   const cleanUrl = parsedUrl.pathname + (parsedUrl.search || '');
 
+  const mobile = isMobileUa();
   const validSlug = ['hoc', 'viec', 'sk', 'canhan'].indexOf(pSlug) >= 0 ? pSlug : 'canhan';
-  const icon =
+  const desktopIcon =
     (payload && payload.icon) ||
     (kind === 'digest'
       ? '/notify/icon-sun.png'
@@ -191,7 +200,9 @@ function buildRichPushOptions(payload, title) {
         : kind === 'task'
           ? '/notify/icon-' + validSlug + '.png'
           : ICON);
-  const image = (payload && payload.image) || skyImageForNow();
+  // Trên điện thoại (Android/One UI): bỏ options.icon để không sinh thêm ô vuông thứ 2 bên phải (chỉ giữ 1 icon Nhịp bên trái cho rộng chữ).
+  // Riêng Bản tin nhịp sáng (1 lần/ngày) kèm ảnh bầu trời đồi hoa khi mở rộng.
+  const image = (payload && payload.image) || (kind === 'digest' ? skyImageForNow() : undefined);
   const tag = rawTag.indexOf('digest:') === 0 ? 'nhip-today-digest' : rawTag || undefined;
 
   let actions = [];
@@ -221,13 +232,13 @@ function buildRichPushOptions(payload, title) {
 
   const base = {
     body: (payload && payload.body) || '',
-    icon,
     badge: BADGE,
     tag,
     renotify: false,
     data: { url: cleanUrl || '/hom-nay', actionUrls },
   };
-  const rich = Object.assign({}, base, { image }, actions.length ? { actions } : {});
+  if (!mobile && desktopIcon) base.icon = desktopIcon;
+  const rich = Object.assign({}, base, image ? { image } : {}, actions.length ? { actions } : {});
   return { rich, base };
 }
 
