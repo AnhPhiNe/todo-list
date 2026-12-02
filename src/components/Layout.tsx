@@ -79,7 +79,7 @@ export function Layout() {
 
   return (
     <>
-      <Scene />
+      <Scene hidden={full} />
       <Rail onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
       {full ? (
         <Outlet />

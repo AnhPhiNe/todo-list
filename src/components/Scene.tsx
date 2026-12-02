@@ -3,7 +3,7 @@ import { computeSky } from '../lib/sky';
 import { clockOverride, nowMinutes } from '../lib/time';
 
 /** Bầu trời và đồi phía sau toàn bộ app, đổi theo giờ. ?t=870 ghim giờ để chụp ảnh. */
-export function Scene() {
+export function Scene({ hidden = false }: { hidden?: boolean }) {
   const fixed = clockOverride().minute !== null;
   const [t, setT] = useState(nowMinutes());
 
@@ -26,25 +26,28 @@ export function Scene() {
 
   const [size, setSize] = useState({ w: typeof innerWidth === 'number' ? innerWidth : 1440, h: typeof innerHeight === 'number' ? innerHeight : 900 });
   useEffect(() => {
+    if (hidden) return;
     const onResize = () => setSize({ w: innerWidth, h: innerHeight });
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, []);
+  }, [hidden]);
   const W = size.w;
   const H = size.h;
   const ox = 280 + (W - 320) * sky.arc;
   const oy = H * (0.62 - Math.sin(sky.arc * Math.PI) * 0.48);
   const stars = useMemo(() => {
-    if (sky.day >= 0.6) return [];
+    if (hidden || sky.day >= 0.6) return [];
     return Array.from({ length: 70 }, (_, s) => ({
       x: ((s * 37 + 13) % 99) + 0.5,
       y: ((s * 23 + 7) % 60) + 1,
       o: ((1 - sky.day) * (0.3 + ((s * 17) % 70) / 100)).toFixed(2),
       d: ((s % 9) * 0.35).toFixed(2),
     }));
-  }, [sky.day]);
+  }, [hidden, sky.day]);
   const haze = 0.12 + 0.4 * sky.warm * sky.day + 0.1 * sky.day;
   const h = sky.hills;
+
+  if (hidden) return null;
 
   return (
     <div className="scene" aria-hidden="true">

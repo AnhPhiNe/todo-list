@@ -167,7 +167,7 @@
 @keyframes birds{from{transform:translateX(-120px)}to{transform:translateX(110vw) translateY(-40px)}}
 .pg-today .birds path{fill:none;stroke:rgba(20,30,45,.55);stroke-width:2;stroke-linecap:round;animation:flap .7s ease-in-out infinite alternate}
 @keyframes flap{to{transform:scaleY(.4)}}
-.pg-today .light{position:absolute;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;pointer-events:none;z-index:8;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 62%);mix-blend-mode:soft-light;transition:opacity .4s}
+.pg-today .light{position:absolute;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;pointer-events:none;z-index:8;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 62%);mix-blend-mode:soft-light;transition:opacity .4s}
 /* UI */
 .pg-today .ui{position:absolute;inset:0;z-index:10;pointer-events:none}
 .pg-today .ui>*{pointer-events:auto}
@@ -179,7 +179,7 @@
 .pg-today .title .nm{color:#FFF0BC}
 .pg-today .lead{margin-top:16px;font-size:clamp(16px,1.35vw,20px);font-weight:500;text-shadow:0 2px 16px rgba(10,20,40,.35)}
 .pg-today .focus{position:absolute;left:50%;top:47%;width:min(660px,90%);transform:translateX(-50%);
-  background:linear-gradient(150deg,rgba(14,24,44,.78),rgba(14,24,44,.64));backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border:1px solid rgba(255,255,255,.28);border-radius:30px;padding:18px 18px 18px 20px;display:flex;align-items:center;gap:18px;box-shadow:0 40px 80px -40px rgba(5,10,25,.7),inset 0 1px 0 rgba(255,255,255,.35)}
+  background:linear-gradient(150deg,rgba(14,24,44,.82),rgba(14,24,44,.68));backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);border:1px solid rgba(255,255,255,.28);border-radius:30px;padding:18px 18px 18px 20px;display:flex;align-items:center;gap:18px;box-shadow:0 40px 80px -40px rgba(5,10,25,.7),inset 0 1px 0 rgba(255,255,255,.35)}
 .pg-today .ring{position:relative;width:66px;height:66px;flex:none}
 .pg-today .ring svg{width:66px;height:66px;transform:rotate(-90deg)}
 .pg-today .ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 15px var(--fd);font-variant-numeric:tabular-nums}
@@ -289,9 +289,9 @@
 .pg-today .ghint span.sub{color:rgba(255,255,255,.9);font-weight:500}
 .pg-today .ghint .sub::before{content:"";}
 /* modal hệ thống dùng chung từ khung.js */
-.pg-today .nscrim{position:fixed;inset:0;z-index:110;background:rgba(4,9,20,.54);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.pg-today .nscrim{position:fixed;inset:0;z-index:110;background:rgba(4,9,20,.66);display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .2s}
 .pg-today .nscrim.show{opacity:1;pointer-events:auto}
-.pg-today .nmod{width:580px;max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);display:flex;flex-direction:column;border-radius:28px;background:radial-gradient(120% 70% at 88% -20%,rgba(143,123,255,.14),transparent 56%),radial-gradient(90% 60% at 10% 110%,rgba(255,210,122,.08),transparent 55%),rgba(13,22,42,.8);backdrop-filter:blur(32px) saturate(1.4);-webkit-backdrop-filter:blur(32px) saturate(1.4);border:1px solid rgba(255,255,255,.18);box-shadow:0 36px 90px -20px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.22);overflow:hidden;transform:translateY(10px) scale(.97);transition:transform .35s var(--spring)}
+.pg-today .nmod{width:580px;max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);display:flex;flex-direction:column;border-radius:28px;background:radial-gradient(120% 70% at 88% -20%,rgba(143,123,255,.14),transparent 56%),radial-gradient(90% 60% at 10% 110%,rgba(255,210,122,.08),transparent 55%),rgba(13,22,42,.88);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);border:1px solid rgba(255,255,255,.18);box-shadow:0 36px 90px -20px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.22);overflow:hidden;transform:translateY(10px) scale(.97);transition:transform .35s var(--spring)}
 .pg-today .nscrim.show .nmod{transform:none}
 .pg-today .nmod-h{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.12)}
 .pg-today .nmod-h h3{font:800 18px var(--fd);letter-spacing:-.015em;display:flex;align-items:center;gap:10px}

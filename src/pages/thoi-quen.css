@@ -91,7 +91,7 @@
 .pg-habits .tip2 .b{margin-top:9px}
 .pg-habits .dt-acts{display:flex;gap:8px;margin-top:2px}
 /* popup thêm/sửa — đồng bộ chuẩn kính đêm */
-.pg-habits .pop{position:fixed;z-index:70;width:330px;padding:16px;border-radius:22px;background:radial-gradient(120% 70% at 88% -20%,rgba(143,123,255,.14),transparent 56%),rgba(13,22,42,.88);backdrop-filter:blur(28px) saturate(1.38);-webkit-backdrop-filter:blur(28px) saturate(1.38);border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 70px -20px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.2);opacity:0;transform:scale(.96);pointer-events:none;transition:opacity .2s,transform .35s var(--spring)}
+.pg-habits .pop{position:fixed;z-index:70;width:330px;padding:16px;border-radius:22px;background:radial-gradient(120% 70% at 88% -20%,rgba(143,123,255,.14),transparent 56%),rgba(13,22,42,.92);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 70px -20px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.2);opacity:0;transform:scale(.96);pointer-events:none;transition:opacity .2s,transform .35s var(--spring)}
 .pg-habits .pop.show{opacity:1;transform:none;pointer-events:auto}
 .pg-habits .pop-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .pg-habits .pop h4{font:700 17px var(--fd);margin:0}
