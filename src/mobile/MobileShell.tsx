@@ -1,12 +1,11 @@
 import { activeGoalCount } from '../lib/goals';
-import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { NightDecor } from '../components/NightDecor';
 import { Scene } from '../components/Scene';
-import { SyncActions } from '../components/SyncActions';
-import { GoogleCalendarSettings } from '../components/GoogleCalendarSettings';
+import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/SettingsModal';
 import { Welcome, isWelcomed } from '../components/Welcome';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
@@ -14,19 +13,12 @@ import { dayStats } from '../lib/focus';
 import { streak } from '../lib/habits';
 import { computeSky } from '../lib/sky';
 import { habitRate } from '../lib/stats';
-import { today as isoToday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant } from '../store/assistant';
-import { DeleteAccount, PrivacyNote } from '../components/AccountPrivacy';
-import { FocusGoalPicker, fmtGoalLong } from '../components/FocusGoalPicker';
-import { SYNC_LABEL, remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
-import { emptyData } from '../store/seed';
+import { remainingCredits, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
-import { MAX_MEMORIES, appDataSchema } from '../store/types';
-import { workspaceAccount } from '../store/workspace';
 import { BottomSheet } from './BottomSheet';
 import { MIcon, type MIconName } from './MobileIcons';
-import { NotifySettings } from '../components/NotifySettings';
 import { SupportSection } from '../components/SupportSection';
 import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
@@ -145,6 +137,7 @@ export function MobileShell() {
     setMoreOpen(false);
     requestAnimationFrame(() => moreBtnRef.current?.focus());
   };
+  const closeSettings = () => setSettingsOpen(false);
 
   const hubItems: Array<{ path?: string; name: string; sub: string; icon: MIconName; isSettings?: boolean }> = [
     { path: '/tap-trung', name: 'Tập trung', sub: `${fmtShort(focusToday)} / ${fmtShort(data.settings.focusGoalMinutes)}`, icon: 'timer' },
@@ -301,7 +294,11 @@ export function MobileShell() {
       </BottomSheet>
 
       <MobileSearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <MobileSettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <BottomSheet open={settingsOpen} onClose={closeSettings} label="Cài đặt" surfaceClassName="settings-shell">
+        <SettingsHeader onClose={closeSettings} />
+        <SettingsContent variant="mobile" onClose={closeSettings} plans={<PlansRow onGo={closeSettings} />} />
+        <SettingsStatus />
+      </BottomSheet>
 
       {/* Slide-up AI Bottom Sheet */}
       <BottomSheet
@@ -318,9 +315,9 @@ export function MobileShell() {
         </Suspense>
       </BottomSheet>
 
-      {toast && (
+      {toast && !settingsOpen && (
         <div
-          className={`m-toast${isToday && !moreOpen && !searchOpen && !settingsOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}`}
+          className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}`}
           role="status"
           aria-live="polite"
         >
@@ -448,301 +445,6 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
               <span className="m-trunc">{r.name}</span>
             </button>
           ))}
-        </div>
-      </div>
-    </BottomSheet>
-  );
-}
-
-/** Ô "Tên gọi": lưu khi rời ô hoặc nhấn Enter (một lần Hoàn tác cho cả lần sửa). */
-function NameField({ value, onSave, className, style }: { value: string; onSave: (v: string) => void; className?: string; style?: CSSProperties }) {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-  const commit = () => {
-    const trimmed = v.trim();
-    if (trimmed === value) {
-      setV(value);
-      return;
-    }
-    const t = trimmed.slice(0, 20);
-    if (t !== value) onSave(t);
-    else setV(value);
-  };
-  return (
-    <input
-      type="text"
-      className={className}
-      style={style}
-      aria-label="Tên gọi"
-      maxLength={20}
-      value={v}
-      placeholder="Để trống cũng được"
-      autoComplete="nickname"
-      onChange={(e) => setV(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-      }}
-    />
-  );
-}
-
-function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const data = useStore((s) => s.data);
-  const change = useStore((s) => s.change);
-  const say = useStore((s) => s.say);
-  const resetDemo = useStore((s) => s.resetDemoUndoable);
-  const user = useAuth((s) => s.user);
-  const profile = useAuth((s) => s.profile);
-  const syncState = useAuth((s) => s.syncState);
-  const openAuth = useAuth((s) => s.openAuthModal);
-  const signOut = useAuth((s) => s.signOut);
-  const [signingOut, setSigningOut] = useState(false);
-  const [sureReset, setSureReset] = useState(false);
-  const [sureClear, setSureClear] = useState(false);
-  const [memOpen, setMemOpen] = useState(false);
-  const [dataOpen, setDataOpen] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) {
-      setSureReset(false);
-      setSureClear(false);
-      setMemOpen(false);
-      setDataOpen(false);
-    }
-  }, [open]);
-
-  const goal = data.settings.focusGoalMinutes;
-
-  const exportData = () => {
-    const blob = new Blob([JSON.stringify({ app: 'nhip', version: 1, data }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nhip-sao-luu-${isoToday()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    say('Đã tải bản sao lưu về máy.');
-  };
-
-  const importData = async (f: File | undefined) => {
-    if (!f) return;
-    const account = workspaceAccount();
-    try {
-      const json = JSON.parse(await f.text()) as { data?: unknown };
-      if (account !== workspaceAccount()) return;
-      const parsed = appDataSchema.safeParse(json.data ?? json);
-      if (!parsed.success) {
-        say('Tệp này không phải bản sao lưu của Nhịp.');
-        return;
-      }
-      change('Đã nhập dữ liệu từ bản sao lưu', () => parsed.data);
-      onClose();
-    } catch {
-      say('Không đọc được tệp này.');
-    } finally {
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  };
-
-  return (
-    <BottomSheet open={open} onClose={onClose} label="Cài đặt">
-      <div className="m-sheet-body" style={{ maxHeight: '78dvh' }}>
-        <div className="m-sheet-head m-sheet-head--sticky">
-          <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <MIcon name="gear" size={18} />
-            Cài đặt
-          </h3>
-          <button type="button" className="m-icon-btn" onClick={onClose} aria-label="Đóng">
-            <MIcon name="x" size={17} />
-          </button>
-        </div>
-
-        <div className="m-card" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 800 }}>
-              {user ? profile?.displayName || user.email || 'Tài khoản Google' : 'Tài khoản & Đồng bộ'}
-            </div>
-            <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.68)', marginTop: 2 }}>
-              {user
-                ? `${SYNC_LABEL[syncState]} · ${trialQuotaShort(profile)}`
-                : 'Đăng nhập Google để đồng bộ và dùng thử Trợ lý'}
-            </div>
-          </div>
-          {user ? (
-            <button
-              type="button"
-              className="m-btn"
-              style={{ height: 44, padding: '0 12px' }}
-              disabled={signingOut}
-              aria-busy={signingOut}
-              onClick={() => {
-                setSigningOut(true);
-                void signOut()
-                  .then((ok) => { if (!ok) say('Chưa đăng xuất được. Bạn thử lại nhé.'); })
-                  .finally(() => setSigningOut(false));
-              }}
-            >
-              {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="m-btn m-btn--primary"
-              style={{ height: 44, padding: '0 12px' }}
-              onClick={() => {
-                onClose();
-                openAuth();
-              }}
-            >
-              Đăng nhập
-            </button>
-          )}
-        </div>
-
-        {user && <PlansRow onGo={onClose} />}
-
-        <SyncActions buttonClass="m-btn" exportData={exportData} />
-        <GoogleCalendarSettings buttonClass="m-btn" />
-
-        <div>
-          <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>Tên gọi</div>
-          <NameField value={data.settings.displayName ?? ''} onSave={(t) => change(t ? `Đã đặt tên gọi là ${t}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: t || undefined } }))} style={{ width: '100%', minHeight: 44, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.05)', color: 'inherit', font: 'inherit', fontSize: 16 }} />
-        </div>
-
-        <div>
-          <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>Mục tiêu tập trung mỗi ngày</div>
-          <FocusGoalPicker
-            variant="mobile"
-            value={goal}
-            onChange={(m) => change(`Đã đổi mục tiêu tập trung thành ${fmtGoalLong(m)} mỗi ngày`, (d) => ({ ...d, settings: { ...d.settings, focusGoalMinutes: m } }))}
-          />
-        </div>
-
-        <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
-          <NotifySettings variant="mobile" />
-        </div>
-
-        <div className="set-disc" style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
-          <button type="button" className="set-disc-btn" aria-expanded={memOpen} onClick={() => setMemOpen((v) => !v)}>
-            <div className="set-disc-copy">
-              <b>
-                Nhịp nhớ gì về bạn
-                <span className="set-disc-ct">{data.memories.length}/{MAX_MEMORIES}</span>
-              </b>
-              <span>Quy tắc và thói quen Trợ lý ghi nhớ khi bạn duyệt.</span>
-            </div>
-            <span className={`set-disc-chev${memOpen ? ' open' : ''}`} aria-hidden="true">
-              <MIcon name="chevD" size={18} />
-            </span>
-          </button>
-          {memOpen && (
-            <div className="set-disc-body">
-              {data.memories.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 12, color: 'rgba(255,255,255,0.68)' }}>
-                  Chưa nhớ điều nào. Nói với Trợ lý rồi duyệt để Nhịp ghi nhớ.
-                </p>
-              ) : (
-                data.memories.map((m) => (
-                  <div key={m.id} className="m-card" style={{ padding: '4px 4px 4px 12px', minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-                    <span style={{ padding: '3px 8px', borderRadius: 999, background: 'rgba(255,210,122,0.16)', color: '#FFD27A', fontWeight: 700, flexShrink: 0 }}>
-                      {m.kind === 'rule' ? 'Luật' : 'Thói quen'}
-                    </span>
-                    <span style={{ flex: 1 }}>{m.text}</span>
-                    <button
-                      type="button"
-                      className="m-icon-btn"
-                      style={{ width: 44, height: 44, background: 'transparent' }}
-                      aria-label={`Quên “${m.text}”`}
-                      onClick={() => change(`Đã quên “${m.text}”`, (d) => ({ ...d, memories: d.memories.filter((x) => x.id !== m.id) }))}
-                    >
-                      <MIcon name="x" size={14} />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="set-disc" style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
-          <button
-            type="button"
-            className="set-disc-btn"
-            aria-expanded={dataOpen}
-            onClick={() => {
-              setDataOpen((v) => !v);
-              setSureClear(false);
-              setSureReset(false);
-            }}
-          >
-            <div className="set-disc-copy">
-              <b>Dữ liệu &amp; Quyền riêng tư</b>
-              <span>Sao lưu JSON, làm mới dữ liệu, quyền riêng tư{user ? ' và xóa tài khoản' : ''}.</span>
-            </div>
-            <span className={`set-disc-chev${dataOpen ? ' open' : ''}`} aria-hidden="true">
-              <MIcon name="chevD" size={18} />
-            </span>
-          </button>
-          {dataOpen && (
-            <div className="set-disc-body">
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.78)' }}>Sao lưu</div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" className="m-btn" style={{ flex: 1 }} onClick={exportData}>
-                  Tải sao lưu
-                </button>
-                <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => fileRef.current?.click()}>
-                  Nhập tệp
-                </button>
-                <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
-              </div>
-
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.78)', marginTop: 4 }}>Làm mới dữ liệu</div>
-              {sureClear && user && (
-                <div className="sync-actions">
-                  <p>Dữ liệu đã lưu của tài khoản sẽ được xóa trên các thiết bị khi đồng bộ.</p>
-                </div>
-              )}
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  className="m-btn"
-                  style={{ flex: 1 }}
-                  onClick={() => {
-                    if (!sureClear) return setSureClear(true);
-                    setSureClear(false);
-                    change('Đã xóa dữ liệu đã lưu', (d) => ({ ...emptyData(), settings: d.settings }));
-                    onClose();
-                  }}
-                >
-                  {sureClear ? 'Xác nhận xóa' : 'Trang trắng'}
-                </button>
-                <button
-                  type="button"
-                  className="m-btn m-btn--coral"
-                  style={{ flex: 1 }}
-                  onClick={() => {
-                    if (!sureReset) return setSureReset(true);
-                    setSureReset(false);
-                    resetDemo();
-                    onClose();
-                  }}
-                >
-                  {sureReset ? 'Xác nhận đặt lại' : 'Đặt lại mẫu'}
-                </button>
-              </div>
-
-              <PrivacyNote />
-              {user && <DeleteAccount buttonClass="m-btn" onDone={onClose} />}
-            </div>
-          )}
-        </div>
-
-        <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
-          <SupportSection variant="mobile" showFeedback onBeforeOpen={onClose} />
         </div>
       </div>
     </BottomSheet>

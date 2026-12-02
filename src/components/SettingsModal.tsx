@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { isRealEnter } from '../lib/keys';
+import { notifyOf } from '../lib/reminders';
 import { today } from '../lib/time';
 import { SYNC_LABEL, trialQuotaLabel, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
@@ -7,16 +9,16 @@ import { appDataSchema } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
+import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { Icon } from './Icon';
+import type { IconName } from './icons';
 import { MemorySection } from './MemorySection';
 import { NotifySettings } from './NotifySettings';
 import { SupportSection } from './SupportSection';
-import { useDialogFocus } from './useDialogFocus';
 import { SyncActions } from './SyncActions';
-import { GoogleCalendarSettings } from './GoogleCalendarSettings';
+import { useDialogFocus } from './useDialogFocus';
 
-/** Ô "Tên gọi": lưu khi rời ô hoặc nhấn Enter (một lần Hoàn tác cho cả lần sửa). */
-function NameField({ value, onSave, className, style }: { value: string; onSave: (v: string) => void; className?: string; style?: CSSProperties }) {
+function NameField({ value, onSave }: { value: string; onSave: (v: string) => void }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   const commit = () => {
@@ -25,30 +27,101 @@ function NameField({ value, onSave, className, style }: { value: string; onSave:
       if (v !== value) setV(value);
       return;
     }
-    const t = trimmed.slice(0, 20);
-    if (t !== value) onSave(t);
+    const next = trimmed.slice(0, 20);
+    if (next !== value) onSave(next);
     else setV(value);
   };
   return (
-    <input
-      type="text"
-      className={className}
-      style={style}
-      aria-label="Tên gọi"
-      maxLength={20}
-      value={v}
-      placeholder="Để trống cũng được"
-      autoComplete="nickname"
-      onChange={(e) => setV(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-      }}
-    />
+    <label className="settings-field">
+      <b>Tên gọi</b>
+      <input
+        type="text"
+        maxLength={20}
+        value={v}
+        placeholder="Để trống cũng được"
+        autoComplete="nickname"
+        onChange={(e) => setV(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (isRealEnter(e)) e.currentTarget.blur();
+        }}
+      />
+    </label>
   );
 }
 
-export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SettingsHeader({ onClose }: { onClose: () => void }) {
+  return (
+    <header className="settings-head">
+      <h2>Cài đặt</h2>
+      <button type="button" className="settings-close" onClick={onClose} aria-label="Đóng">
+        <Icon name="x" size={20} />
+      </button>
+    </header>
+  );
+}
+
+export function SettingsStatus() {
+  const toast = useStore((s) => s.toast);
+  const undo = useStore((s) => s.undo);
+  if (!toast) return null;
+  return (
+    <footer className="settings-status">
+      <span role="status">{toast.message}</span>
+      {toast.undoable && <button type="button" onClick={undo}>Hoàn tác</button>}
+    </footer>
+  );
+}
+
+interface SettingsGroupProps {
+  title: string;
+  summary?: string;
+  icon: IconName;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+function SettingsGroup({ title, summary, icon, open, onToggle, children }: SettingsGroupProps) {
+  const id = useId();
+  return (
+    <section className="settings-group">
+      <h3>
+        <button
+          type="button"
+          className="settings-group-toggle"
+          aria-labelledby={`${id}-title`}
+          aria-describedby={summary ? `${id}-summary` : undefined}
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={onToggle}
+        >
+          <Icon name={icon} size={19} />
+          <span className="settings-group-title">
+            <b id={`${id}-title`}>{title}</b>
+            {summary && <span id={`${id}-summary`}>{summary}</span>}
+          </span>
+          <Icon name="chevR" size={16} />
+        </button>
+      </h3>
+      <div className="settings-panel" id={id} hidden={!open}>
+        {open && children}
+      </div>
+    </section>
+  );
+}
+
+type Panel = 'account' | 'personal' | 'notifications' | 'memory' | 'data' | 'support';
+
+export function SettingsContent({
+  variant,
+  onClose,
+  plans,
+}: {
+  variant: 'desktop' | 'mobile';
+  onClose: () => void;
+  plans?: ReactNode;
+}) {
   const data = useStore((s) => s.data);
   const change = useStore((s) => s.change);
   const say = useStore((s) => s.say);
@@ -57,24 +130,25 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
   const profile = useAuth((s) => s.profile);
   const syncState = useAuth((s) => s.syncState);
   const openAuth = useAuth((s) => s.openAuthModal);
-  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const signOut = useAuth((s) => s.signOut);
+  const [panel, setPanel] = useState<Panel | null>(() => syncState === 'conflict' || syncState === 'error' ? 'account' : null);
   const [signingOut, setSigningOut] = useState(false);
-  const [sure, setSure] = useState(false);
-  const [clearSure, setClearSure] = useState(false);
-  const [dataOpen, setDataOpen] = useState(false);
+  const [confirm, setConfirm] = useState<'clear' | 'reset' | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const dialog = useDialogFocus(open, onClose);
-  useEffect(() => {
-    if (!open) {
-      setSure(false);
-      setClearSure(false);
-      setDataOpen(false);
-    }
-  }, [open]);
-  if (!open) return <div className="nscrim" />;
-
+  const mobile = variant === 'mobile';
+  const btn = mobile ? 'm-btn' : 'b sm';
+  const primary = mobile ? 'm-btn m-btn--primary' : 'b sm w';
   const goal = data.settings.focusGoalMinutes;
+  const notify = notifyOf(data);
+  const accountName = user ? profile?.displayName || user.email || 'Tài khoản Google' : undefined;
+
+  const group = (key: Panel) => ({
+    open: panel === key,
+    onToggle: () => {
+      setConfirm(null);
+      setPanel((current) => current === key ? null : key);
+    },
+  });
 
   const exportData = () => {
     const blob = new Blob([JSON.stringify({ app: 'nhip', version: 1, data }, null, 2)], { type: 'application/json' });
@@ -97,10 +171,10 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
       if (account !== workspaceAccount()) return;
       const parsed = appDataSchema.safeParse(json.data ?? json);
       if (!parsed.success) {
-        say('Tệp này không phải bản sao lưu của Nhịp, nên mình chưa nhập.');
+        say('Tệp này không phải bản sao lưu của Nhịp.');
         return;
       }
-      change('Đã nhập dữ liệu từ bản sao lưu. Hoàn tác được bằng Ctrl Z.', () => parsed.data);
+      change('Đã nhập dữ liệu từ bản sao lưu', () => parsed.data);
       onClose();
     } catch {
       say('Không đọc được tệp này.');
@@ -109,207 +183,122 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
     }
   };
 
+  const reset = (mode: 'clear' | 'reset') => {
+    if (confirm !== mode) {
+      setConfirm(mode);
+      return;
+    }
+    if (mode === 'clear') change('Đã xóa dữ liệu đã lưu', (d) => ({ ...emptyData(), settings: d.settings }));
+    else resetDemo();
+    onClose();
+  };
+
   return (
-    <div
-      className="nscrim show"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div ref={dialog} className="nmod" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Cài đặt">
-        <div className="nmod-h">
-          <h3>
-            <Icon name="gear" />
-            Cài đặt
-          </h3>
-          <button type="button" className="nx" onClick={onClose} aria-label="Đóng">
-            <Icon name="x" />
-          </button>
-        </div>
-        <div className="nmod-b" style={{ gap: 10 }}>
-          <div className="nset-card">
-            <div className="nset-row">
-              <div>
-                <b>{user ? profile?.displayName || user.email || 'Tài khoản Google' : 'Tài khoản & Đồng bộ'}</b>
-                <span>
-                  {user
-                    ? `${SYNC_LABEL[syncState]} · ${trialQuotaLabel(profile)}`
-                    : 'Đăng nhập Google để đồng bộ đa thiết bị và dùng thử Trợ lý Nhịp.'}
-                </span>
-              </div>
-              <div className="nset-acts">
-                {user ? (
-                  <button
-                    type="button"
-                    className="b sm"
-                    disabled={signingOut}
-                    aria-busy={signingOut}
-                    onClick={() => {
-                      setSigningOut(true);
-                      void signOut()
-                        .then((ok) => { if (!ok) say('Chưa đăng xuất được. Bạn thử lại nhé.'); })
-                        .finally(() => setSigningOut(false));
-                    }}
-                  >
-                    <Icon name="logout" size={14} />
-                    {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="b w sm"
-                    onClick={() => {
-                      onClose();
-                      openAuth();
-                    }}
-                  >
-                    <Icon name="login" size={14} />
-                    Đăng nhập Google
-                  </button>
-                )}
-              </div>
+    <div className={`settings-body settings-body--${variant}`}>
+      <SettingsGroup
+        title="Tài khoản & đồng bộ"
+        summary={accountName ? `${accountName} · ${SYNC_LABEL[syncState]}` : 'Đang dùng trên trình duyệt này'}
+        icon="cloud"
+        {...group('account')}
+      >
+        {user ? (
+          <>
+            <div className="settings-account">
+              <p>{trialQuotaLabel(profile)}</p>
+              <button type="button" className={btn} disabled={signingOut} aria-busy={signingOut} onClick={async () => {
+                setSigningOut(true);
+                try {
+                  if (!(await signOut())) say('Chưa đăng xuất được. Bạn thử lại nhé.');
+                } finally {
+                  setSigningOut(false);
+                }
+              }}>
+                {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+              </button>
             </div>
-            <SyncActions buttonClass="b sm" exportData={exportData} />
-            <GoogleCalendarSettings buttonClass="b sm" />
-          </div>
-
-          <div className="nset-card">
-            <div className="nset-row" style={{ flexWrap: 'wrap' }}>
-              <div>
-                <b>Tên gọi</b>
-                <span>Nhịp dùng tên này khi chào bạn ở trang Hôm nay.</span>
-              </div>
-              <NameField value={data.settings.displayName ?? ''} onSave={(t) => change(t ? `Đã đặt tên gọi là ${t}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: t || undefined } }))} style={{ minHeight: 36, padding: '0 10px', borderRadius: 10, border: '1px solid var(--line2, rgba(255,255,255,.2))', background: 'rgba(255,255,255,.05)', color: 'inherit', font: 'inherit', width: 170 }} />
-            </div>
-            <div className="nset-div" />
-            <div className="nset-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-              <div>
-                <b>Mục tiêu tập trung mỗi ngày</b>
-                <span>Dùng để chấm ngày đạt ở Tập trung và Thống kê.</span>
-              </div>
-              <FocusGoalPicker
-                variant="desktop"
-                value={goal}
-                onChange={(m) => change(`Đã đổi mục tiêu tập trung thành ${fmtGoalLong(m)} mỗi ngày`, (d) => ({ ...d, settings: { ...d.settings, focusGoalMinutes: m } }))}
-              />
-            </div>
-          </div>
-
-          <div className="nset-card">
-            <NotifySettings variant="desktop" />
-          </div>
-
-          <div className="nset-card">
-            <MemorySection />
-          </div>
-
-          <div className="nset-card">
-            <SupportSection variant="desktop" onBeforeOpen={onClose} />
-          </div>
-
-          <div className="nset-card set-disc">
-            <button
-              type="button"
-              className="set-disc-btn"
-              aria-expanded={dataOpen}
-              onClick={() => {
-                setDataOpen((v) => !v);
-                setClearSure(false);
-                setSure(false);
-              }}
-            >
-              <div className="set-disc-copy">
-                <b>Dữ liệu &amp; Quyền riêng tư</b>
-                <span>Sao lưu JSON, làm mới dữ liệu, quyền riêng tư{user ? ' và xóa tài khoản' : ''}.</span>
-              </div>
-              <span className={`set-disc-chev${dataOpen ? ' open' : ''}`} aria-hidden="true">
-                <svg className="i" viewBox="0 0 24 24" width="16" height="16">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </span>
+            {plans}
+          </>
+        ) : (
+          <div className="settings-account">
+            <p>Đăng nhập để đồng bộ trên các thiết bị.</p>
+            <button type="button" className={primary} onClick={() => { onClose(); openAuth(); }}>
+              Đăng nhập Google
             </button>
+          </div>
+        )}
+        <SyncActions buttonClass={btn} exportData={exportData} />
+        <GoogleCalendarSettings buttonClass={btn} />
+      </SettingsGroup>
 
-            {dataOpen && (
-              <div className="set-disc-body">
-                <div className="nset-div" />
-                <div className="nset-row">
-                  <div>
-                    <b>Sao lưu dữ liệu</b>
-                    <span>Tải về tệp JSON để cất giữ hoặc mang sang máy khác.</span>
-                  </div>
-                  <div className="nset-acts">
-                    <button type="button" className="b sm" onClick={exportData}>
-                      Tải về
-                    </button>
-                    <button type="button" className="b sm" onClick={() => file.current?.click()}>
-                      Nhập từ tệp
-                    </button>
-                    <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
-                  </div>
-                </div>
-                <div className="nset-div" />
-                <div className="nset-row">
-                  <div>
-                    <b>Làm mới dữ liệu</b>
-                    <span>{user ? 'Thay đổi dữ liệu đã lưu của tài khoản sẽ đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Đưa về trang trắng hoặc dữ liệu mẫu. Có thể hoàn tác.'}</span>
-                  </div>
-                  <div className="nset-acts">
-                    <button
-                      type="button"
-                      className="b sm"
-                      onClick={() => {
-                        if (!clearSure) {
-                          setClearSure(true);
-                          return;
-                        }
-                        setClearSure(false);
-                        change('Đã xóa dữ liệu đã lưu', (d) => ({ ...emptyData(), settings: d.settings }));
-                        onClose();
-                      }}
-                      onBlur={() => setClearSure(false)}
-                    >
-                      {clearSure ? 'Xác nhận xóa?' : 'Trang trắng'}
-                    </button>
-                    <button
-                      type="button"
-                      className="b sm"
-                      style={{ color: '#FFB4A4' }}
-                      onClick={() => {
-                        if (!sure) {
-                          setSure(true);
-                          return;
-                        }
-                        setSure(false);
-                        resetDemo();
-                        onClose();
-                      }}
-                      onBlur={() => setSure(false)}
-                    >
-                      {sure ? 'Xác nhận đặt lại?' : 'Dữ liệu mẫu'}
-                    </button>
-                  </div>
-                </div>
-                <div className="nset-div" />
-                <PrivacyNote />
-                <DeleteAccount buttonClass="b sm" onDone={onClose} />
-              </div>
-            )}
+      <SettingsGroup title="Cá nhân" summary={`Tập trung ${fmtGoalLong(goal)} mỗi ngày`} icon="leaf" {...group('personal')}>
+        <NameField value={data.settings.displayName ?? ''} onSave={(name) =>
+          change(name ? `Đã đặt tên gọi là ${name}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: name || undefined } }))
+        } />
+        <div className="settings-field">
+          <b>Mục tiêu tập trung mỗi ngày</b>
+          <FocusGoalPicker variant={variant} value={goal} onChange={(minutes) =>
+            change(`Đã đổi mục tiêu tập trung thành ${fmtGoalLong(minutes)} mỗi ngày`, (d) => ({
+              ...d, settings: { ...d.settings, focusGoalMinutes: minutes },
+            }))
+          } />
+        </div>
+      </SettingsGroup>
+
+      <SettingsGroup title="Thông báo" summary={notify.enabled ? 'Đang bật' : 'Đang tắt'} icon="bell" {...group('notifications')}>
+        <NotifySettings variant={variant} />
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Nhịp nhớ gì về bạn"
+        summary={data.memories.length ? `${data.memories.length} điều đã nhớ` : 'Chưa có điều đã nhớ'}
+        icon="spark"
+        {...group('memory')}
+      >
+        <MemorySection showTitle={false} />
+      </SettingsGroup>
+
+      <SettingsGroup title="Dữ liệu & Quyền riêng tư" summary="Sao lưu, nhập tệp và đặt lại" icon="inbox" {...group('data')}>
+        <div className="settings-field">
+          <b>Sao lưu</b>
+          <p>Tải tệp JSON hoặc dùng bản sao lưu để thay dữ liệu hiện tại.</p>
+          <div className="settings-actions">
+            <button type="button" className={btn} onClick={exportData}>Tải bản sao</button>
+            <button type="button" className={btn} onClick={() => file.current?.click()}>Nhập từ tệp</button>
+            <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
           </div>
         </div>
-        <div className="nmod-f">
-          <span>{user ? 'Đồng bộ đám mây · riêng tư theo tài khoản' : 'Lưu trên trình duyệt này'}</span>
-          <button
-            type="button"
-            className="nmod-flnk"
-            onClick={() => {
-              onClose();
-              openFeedback();
-            }}
-          >
-            <Icon name="chat" size={13} />
-            Góp ý cho Nhịp
-          </button>
+        <div className="settings-field">
+          <b>Làm mới dữ liệu</b>
+          <p>{user ? 'Thay đổi đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Có thể hoàn tác sau khi làm mới.'}</p>
+          <div className="settings-actions">
+            <button type="button" className={btn} onClick={() => reset('clear')} onBlur={() => setConfirm(null)}>
+              {confirm === 'clear' ? 'Xác nhận xóa' : 'Trang trắng'}
+            </button>
+            <button type="button" className={btn} onClick={() => reset('reset')} onBlur={() => setConfirm(null)}>
+              {confirm === 'reset' ? 'Xác nhận đặt lại' : 'Đặt lại mẫu'}
+            </button>
+          </div>
         </div>
+        <PrivacyNote />
+        <DeleteAccount buttonClass={btn} onDone={onClose} />
+      </SettingsGroup>
+
+      <SettingsGroup title="Hỗ trợ" icon="chat" {...group('support')}>
+        <SupportSection variant={variant} showHeading={false} showFeedback onBeforeOpen={onClose} />
+      </SettingsGroup>
+    </div>
+  );
+}
+
+export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const dialog = useDialogFocus(open, onClose);
+  if (!open) return null;
+  return (
+    <div className="nscrim show" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={dialog} className="nmod settings-shell" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Cài đặt">
+        <SettingsHeader onClose={onClose} />
+        <SettingsContent variant="desktop" onClose={onClose} />
+        <SettingsStatus />
       </div>
     </div>
   );

@@ -1,13 +1,13 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
+import { showLocalNotification } from '../lib/notify';
 import { accountCode, CONTACT_THREADS_URL, fmtVnd, PLANS, planLine } from '../lib/plans';
 import { useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import { FeedbackModal } from './FeedbackModal';
 import { NotifySettings } from './NotifySettings';
-import { LiveReminderStack, useLiveReminders } from './ReminderEngine';
 import { SettingsModal } from './SettingsModal';
 import { SupportSection } from './SupportSection';
 
@@ -85,7 +85,7 @@ it('mục Hỗ trợ: có câu cam kết, mở báo lỗi gấp, hiện Nhắn q
 });
 
 describe('Cài đặt thông báo', () => {
-  it('bật xin quyền rồi lưu cài đặt; đổi số phút, tắt nhắc thói quen và hiện rõ Đang tắt / Đang bật', async () => {
+  it('bật xin quyền rồi lưu cài đặt, đổi số phút và tắt nhắc thói quen', async () => {
     useAuth.setState({ user: null });
     const requestPermission = vi.fn().mockImplementation(async () => {
       Object.defineProperty(Notification, 'permission', { value: 'granted', configurable: true });
@@ -94,11 +94,12 @@ describe('Cài đặt thông báo', () => {
     vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'default', requestPermission }));
     render(<NotifySettings variant="desktop" />);
     expect(screen.getByText(/cần đăng nhập/)).toBeInTheDocument();
-    expect(screen.getByText('Đang tắt')).toBeInTheDocument();
+    const notificationSwitch = screen.getByRole('switch', { name: 'Bật thông báo' });
+    expect(notificationSwitch).not.toBeChecked();
     expect(screen.queryByRole('button', { name: 'Gửi thử thông báo' })).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
     await waitFor(() => expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 10, habits: true }));
-    expect(screen.getByText('Đang bật')).toBeInTheDocument();
+    expect(notificationSwitch).toBeChecked();
     expect(requestPermission).toHaveBeenCalled();
 
     fireEvent.click(await screen.findByRole('button', { name: '30 phút' }));
@@ -108,6 +109,22 @@ describe('Cài đặt thông báo', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
     expect(useStore.getState().data.settings.notify?.enabled).toBe(false);
     vi.unstubAllGlobals();
+  });
+
+  it('Android nhận icon lớn trong suốt và vẫn giữ badge Nhịp', async () => {
+    const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Chrome Mobile Android');
+    const notification = vi.fn(function Notification() {});
+    vi.stubGlobal('Notification', Object.assign(notification, { permission: 'granted' }));
+    try {
+      await expect(showLocalNotification({ title: 'Viết báo cáo', body: 'Bắt đầu 09:00 · còn 5 phút' })).resolves.toBe(true);
+      expect(notification).toHaveBeenCalledWith('Viết báo cáo', expect.objectContaining({
+        icon: '/notify/transparent.png',
+        badge: '/badge-96.png',
+      }));
+    } finally {
+      ua.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('trình duyệt chặn thông báo thì không bật được và giải thích', async () => {
@@ -190,9 +207,9 @@ describe('Cài đặt thông báo', () => {
     }
   });
 
-  it('bật Bản tin nhịp sáng, chọn giờ gửi giữ nguyên trường lạ và nút Gửi thử thông báo dựng thẻ nhắc Online', async () => {
-    useLiveReminders.getState().clear();
-    vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'granted', requestPermission: vi.fn() }));
+  it('đổi giờ bản tin sáng, giữ trường lạ và gửi thử ngay trong Cài đặt', async () => {
+    const notification = vi.fn(function Notification() {});
+    vi.stubGlobal('Notification', Object.assign(notification, { permission: 'granted' }));
     const notifyWithExtra = { enabled: true, leadMinutes: 10, habits: true, extraNotify: 'giu-nguyen' };
     useStore.setState({
       data: {
@@ -201,18 +218,13 @@ describe('Cài đặt thông báo', () => {
       },
     });
     try {
-      render(
-        <MemoryRouter>
-          <NotifySettings variant="desktop" />
-          <LiveReminderStack />
-        </MemoryRouter>,
-      );
+      render(<NotifySettings variant="desktop" />);
 
-      // Bấm Gửi thử thông báo -> thẻ nhắc Online hiện ngay kèm nút Tập trung
       fireEvent.click(screen.getByRole('button', { name: 'Gửi thử thông báo' }));
-      const liveRegion = await screen.findByRole('region', { name: 'Nhắc việc đến hạn' });
-      expect(liveRegion).toHaveTextContent('Hoàn thiện bản thiết kế khu vườn');
-      expect(liveRegion).toHaveTextContent('Tập trung');
+      expect(await screen.findByText('Đã gửi thông báo thử.')).toBeVisible();
+      expect(notification).toHaveBeenLastCalledWith('Viết báo cáo', expect.objectContaining({
+        body: 'Bắt đầu 09:00 · còn 10 phút',
+      }));
 
       // Bật Bản tin nhịp sáng & đổi sang 07:00 giữ nguyên extraNotify
       fireEvent.click(screen.getByRole('switch', { name: 'Bản tin nhịp sáng' }));
@@ -231,13 +243,12 @@ describe('Cài đặt thông báo', () => {
         extraNotify: 'giu-nguyen',
       });
 
-      // Gửi thử ở chế độ Bản tin sáng -> ghi đè gọn thẻ xem thử cũ và đóng được
       fireEvent.click(screen.getByRole('button', { name: 'Gửi thử thông báo' }));
-      expect(liveRegion).toHaveTextContent('Nhịp ngày mới');
-      fireEvent.click(screen.getByRole('button', { name: /Đóng nhắc/ }));
+      expect(await screen.findByText('Đã gửi thông báo thử.')).toBeVisible();
+      expect(notification).toHaveBeenLastCalledWith(expect.stringContaining('Nhịp ngày mới'), expect.objectContaining({
+        tag: 'nhip-today-digest',
+      }));
     } finally {
-      cleanup();
-      act(() => useLiveReminders.getState().clear());
       vi.unstubAllGlobals();
     }
   });
@@ -251,6 +262,7 @@ describe('Cài đặt thông báo', () => {
       },
     });
     render(<SettingsModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Cá nhân/ }));
     const input = screen.getByLabelText('Tên gọi');
     expect(input).toHaveValue(longName);
     fireEvent.focus(input);
@@ -275,6 +287,7 @@ describe('Cài đặt thông báo', () => {
       expect(screen.queryByText(/cần đăng nhập/)).toBeNull();
 
       // 1. Mục tiêu tập trung -> chọn Khác -> nhập 2 giờ 15 phút (135p)
+      fireEvent.click(screen.getByRole('button', { name: /Cá nhân/ }));
       fireEvent.click(screen.getByRole('button', { name: /nhập mục tiêu tùy chỉnh/i }));
       fireEvent.change(screen.getByLabelText('Số giờ mục tiêu'), { target: { value: '2' } });
       fireEvent.change(screen.getByLabelText('Số phút mục tiêu'), { target: { value: '15' } });
@@ -283,6 +296,9 @@ describe('Cài đặt thông báo', () => {
       expect(screen.getByRole('button', { name: /2 giờ 15/i })).toHaveAttribute('aria-pressed', 'true');
 
       // 2. Báo trước -> chọn Khác -> nhập 20 phút, giữ trường lạ
+      const notifications = screen.getByRole('button', { name: 'Thông báo' });
+      expect(notifications).toHaveAccessibleDescription('Đang bật');
+      fireEvent.click(notifications);
       fireEvent.click(screen.getByRole('button', { name: /nhập số phút báo trước/i }));
       fireEvent.change(screen.getByLabelText('Số phút báo trước tùy chỉnh'), { target: { value: '20' } });
       fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));

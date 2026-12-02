@@ -1,7 +1,7 @@
 const CACHE_NAME = 'nhip-pwa-v7';
 // Vite thay giá trị này bằng mã băm của bản build, để mỗi lần phát hành sw.js đổi byte và trình duyệt cài lại (cache sẵn chunk mới)
 const BUILD_ID = 'dev';
-const CORE_ASSETS = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/badge-96.png'];
+const CORE_ASSETS = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/badge-96.png', '/notify/transparent.png'];
 const ASSET_MANIFEST = '/asset-manifest.json';
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';
@@ -200,7 +200,7 @@ function buildRichPushOptions(payload, title) {
         : kind === 'task'
           ? '/notify/icon-' + validSlug + '.png'
           : ICON);
-  // Trên điện thoại (Android/One UI): bỏ options.icon để không sinh thêm ô vuông thứ 2 bên phải (chỉ giữ 1 icon Nhịp bên trái cho rộng chữ).
+  // Chrome Android sinh icon chữ cái khi không có icon lớn; dùng bitmap trong suốt cho vị trí đó.
   // Riêng Bản tin nhịp sáng (1 lần/ngày) kèm ảnh bầu trời đồi hoa khi mở rộng.
   const image = (payload && payload.image) || (kind === 'digest' ? skyImageForNow() : undefined);
   const tag = rawTag.indexOf('digest:') === 0 ? 'nhip-today-digest' : rawTag || undefined;
@@ -237,7 +237,8 @@ function buildRichPushOptions(payload, title) {
     renotify: false,
     data: { url: cleanUrl || '/hom-nay', actionUrls },
   };
-  if (!mobile && desktopIcon) base.icon = desktopIcon;
+  if (/Android/i.test(self.navigator?.userAgent || '')) base.icon = '/notify/transparent.png';
+  else if (!mobile) base.icon = desktopIcon;
   const rich = Object.assign({}, base, image ? { image } : {}, actions.length ? { actions } : {});
   return { rich, base };
 }

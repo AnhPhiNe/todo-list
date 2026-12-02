@@ -14,6 +14,7 @@ export const ICONS = {
   moon: "<path d=\"M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z\"/>",
   trash: "<path d=\"M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3\"/>",
   clock: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>",
+  bell: "<path d=\"M18 8a6 6 0 0 0-12 0c0 6-2 7-2 8h16c0-1-2-2-2-8M10 20h4\"/>",
   hg: "<path d=\"M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9\"/>",
   flag: "<path d=\"M5 21V4h11l-2 4 2 4H5\"/>",
   plus: "<path d=\"M12 5v14M5 12h14\"/>",

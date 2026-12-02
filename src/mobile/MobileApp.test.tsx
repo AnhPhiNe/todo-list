@@ -148,6 +148,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     const dlg = screen.getByRole('dialog', { name: 'Cài đặt' });
     expect(dlg).toBeInTheDocument();
 
+    fireEvent.click(within(dlg).getByRole('button', { name: /Cá nhân/ }));
     fireEvent.click(within(dlg).getByRole('button', { name: '3 giờ' }));
     expect(useStore.getState().data.settings.focusGoalMinutes).toBe(180);
 

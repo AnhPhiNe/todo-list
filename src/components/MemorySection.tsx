@@ -1,12 +1,14 @@
 import { useState } from 'react';
+import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { MAX_MEMORIES } from '../store/types';
 import { Icon } from './Icon';
 
 /** Mục "Nhịp nhớ gì về bạn" trong Cài đặt: xem và quên từng điều Trợ lý đã nhớ. Mọi thay đổi hoàn tác được. */
-export function MemorySection() {
+export function MemorySection({ showTitle = true }: { showTitle?: boolean }) {
   const memories = useStore((s) => s.data.memories);
   const change = useStore((s) => s.change);
+  const signedIn = useAuth((s) => Boolean(s.user));
   const [sure, setSure] = useState(false);
   const n = memories.length;
 
@@ -16,10 +18,10 @@ export function MemorySection() {
   return (
     <div className="nset-row mem-row">
       <div>
-        <b>Nhịp nhớ gì về bạn</b>
+        {showTitle && <b>Nhịp nhớ gì về bạn</b>}
         <span>
           {n
-            ? `${n}/${MAX_MEMORIES} điều. Luật luôn được giữ khi Trợ lý xếp lịch; sở thích được cân nhắc. Chỉ lưu trên trình duyệt này.`
+            ? `${n}/${MAX_MEMORIES} điều. ${signedIn ? 'Đồng bộ theo tài khoản.' : 'Lưu trên trình duyệt này.'}`
             : 'Chưa nhớ gì. Nói với Trợ lý, ví dụ “từ giờ đừng xếp việc sau 9 giờ tối”, rồi duyệt để Nhịp nhớ.'}
         </span>
         {n > 0 && (

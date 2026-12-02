@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   needsHomeScreenInstall,
   notifyPermission,
@@ -13,6 +13,7 @@ import {
   noticePayloadForReminder,
   notifyOf,
   reminderIconFor,
+  taskReminderBody,
   validDigestMinutes,
   type Reminder,
 } from '../lib/reminders';
@@ -22,9 +23,10 @@ import { extendRepeatingTasks } from '../store/repeat';
 import { useStore } from '../store/store';
 import { DIGEST_TIMES, NOTIFY_LEADS, type NotifySettings as NotifyValue } from '../store/types';
 import { PresetBarWithCustom } from './PresetBarWithCustom';
-import { useLiveReminders } from './ReminderEngine';
 
 const fmtLead = (m: number) => (m === 0 ? 'Đúng giờ' : m % 60 === 0 ? `${m / 60} giờ` : `${m} phút`);
+const PREVIEW_TASK_TITLE = 'Viết báo cáo';
+const PREVIEW_DIGEST = { title: 'Nhịp ngày mới · 2 việc', body: '08:30 Họp nhóm\n14:00 Viết báo cáo' };
 
 const fmtLeadShort = (min: number) => {
   if (min === 0) return 'Đúng giờ';
@@ -69,6 +71,9 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const [digestCustomOpen, setDigestCustomOpen] = useState(false);
   const [digestInput, setDigestInput] = useState(() => fmtClock(digestMin));
   const [digestErr, setDigestErr] = useState('');
+  const [testing, setTesting] = useState(false);
+  const [testStatus, setTestStatus] = useState('');
+  const preview = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     const refresh = () => setPerm(notifyPermission());
@@ -137,14 +142,12 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
     }
   };
 
+  const sampleBody = taskReminderBody(9 * 60, notify.leadMinutes);
   const previewSample = (): Reminder => {
     const td = today();
     if (notify.morningDigest) {
       const withRepeats = extendRepeatingTasks(data, td, td);
-      const built = buildMorningDigest(withRepeats, td) ?? {
-        title: 'Nhịp ngày mới · 3 việc · 2 thói quen',
-        body: '08:30 Họp nhóm đầu ngày (45p)\n14:00 Hoàn thiện bản thiết kế (1g)\nMầm hôm nay: Uống nước ấm, Đọc 10 trang',
-      };
+      const built = buildMorningDigest(withRepeats, td) ?? PREVIEW_DIGEST;
       return {
         key: `digest:preview:${Date.now()}`,
         fire_at: new Date().toISOString(),
@@ -158,13 +161,11 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
         labelColor: '#FFD27A',
       };
     }
-    const lead = notify.leadMinutes;
-    const countdown = lead === 0 ? 'đến giờ bắt đầu' : `còn ${fmtLead(lead)}`;
     return {
       key: `task:preview:${Date.now()}`,
       fire_at: new Date().toISOString(),
-      title: 'Hoàn thiện bản thiết kế khu vườn',
-      body: `09:00 – 09:45 · Công việc · ${countdown}`,
+      title: PREVIEW_TASK_TITLE,
+      body: sampleBody,
       url: '/hom-nay',
       kind: 'task',
       icon: reminderIconFor('task', 'viec'),
@@ -176,11 +177,12 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   };
 
   const sendTestNotice = async () => {
-    const sample = previewSample();
-    useLiveReminders.getState().push(sample);
-    if (perm === 'granted') {
-      await showLocalNotification(noticePayloadForReminder(sample));
-    }
+    setTesting(true);
+    setTestStatus('');
+    const sent = await showLocalNotification(noticePayloadForReminder(previewSample()));
+    setTesting(false);
+    setTestStatus(sent ? 'Đã gửi thông báo thử.' : 'Thiết bị chưa hiện được thông báo. Bạn có thể xem mẫu ở đây.');
+    if (!sent && preview.current) preview.current.open = true;
   };
 
   const status =
@@ -204,34 +206,24 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
           : '';
 
   const btn = mobile ? 'm-btn' : 'b sm';
-  const sampleBody =
-    notify.leadMinutes === 0
-      ? '09:00 – 09:45 · Công việc · đến giờ bắt đầu'
-      : `09:00 – 09:45 · Công việc · còn ${fmtLead(notify.leadMinutes)}`;
-
   return (
     <section className={`notify-sec notify-sec--${variant}`} aria-label="Thông báo">
       <div className="notify-row">
         <div>
-          <b>Thông báo</b>
-          <span>Nhắc việc có giờ, thói quen và khi hết phiên Tập trung.</span>
+          <b>Cho phép nhắc</b>
+          <span>Việc có giờ, thói quen và phiên Tập trung.</span>
         </div>
-        <div className="nsw-wrap">
-          <span className={`nsw-state${notify.enabled ? ' on' : ''}`} aria-hidden="true">
-            {notify.enabled ? 'Đang bật' : 'Đang tắt'}
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={notify.enabled}
-            aria-label="Bật thông báo"
-            className={`nsw${notify.enabled ? ' on' : ''}`}
-            disabled={!notify.enabled && (perm === 'unsupported' || perm === 'denied')}
-            onClick={toggle}
-          >
-            <i />
-          </button>
-        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={notify.enabled}
+          aria-label="Bật thông báo"
+          className={`nsw${notify.enabled ? ' on' : ''}`}
+          disabled={!notify.enabled && (perm === 'unsupported' || perm === 'denied')}
+          onClick={toggle}
+        >
+          <i />
+        </button>
       </div>
 
       {status && (
@@ -249,8 +241,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
         <>
           <div className="notify-row notify-row--stack">
             <div>
-              <b>Báo trước</b>
-              <span>Áp dụng cho việc đã xếp giờ.</span>
+              <b>Nhắc trước giờ bắt đầu</b>
             </div>
             <PresetBarWithCustom
               variant={variant}
@@ -300,7 +291,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
           <div className="notify-row">
             <div>
               <b>Nhắc thói quen</b>
-              <span>Báo đúng giờ nhắc, tự bỏ qua ngày đã đánh dấu xong.</span>
+              <span>Bỏ qua khi đã đánh dấu xong.</span>
             </div>
             <button
               type="button"
@@ -317,7 +308,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
           <div className="notify-row">
             <div>
               <b>Bản tin nhịp sáng</b>
-              <span>Gửi 1 thẻ tóm tắt lịch trình trong ngày mỗi sáng.</span>
+              <span>Tóm tắt lịch trình mỗi sáng.</span>
             </div>
             <button
               type="button"
@@ -344,7 +335,6 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
             <div className="notify-row notify-row--stack">
               <div>
                 <b>Giờ gửi bản tin sáng</b>
-                <span>Tự ghi đè thẻ hôm trước, không làm đầy màn hình khóa.</span>
               </div>
               <PresetBarWithCustom
                 variant={variant}
@@ -389,35 +379,22 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
             </div>
           )}
 
-          {/* Xem trước thiết kế thẻ thông báo màn hình khóa & online (chỉ hiện khi Thông báo đang bật) */}
-          <div className="notify-preview" aria-label="Xem trước thông báo">
-            <div className="notify-preview-art" aria-hidden="true">
-              <img
-                src={notify.morningDigest ? '/notify/icon-sun.png' : '/notify/icon-viec.png'}
-                alt=""
-                width={38}
-                height={38}
-                className="notify-preview-ic"
-              />
-              <div className="notify-preview-copy">
-                <strong>
-                  {notify.morningDigest ? `Nhịp ngày mới · ${fmtClock(digestMin)}` : 'Hoàn thiện bản thiết kế khu vườn'}
-                </strong>
-                <span>
-                  {notify.morningDigest
-                    ? '08:30 Họp đầu ngày · 14:00 Viết báo cáo · Mầm hôm nay'
-                    : sampleBody}
-                </span>
-                <div className="notify-preview-pills">
-                  <i>{notify.morningDigest ? 'Mở Hôm nay' : '▶ Tập trung 45p'}</i>
-                  <i>{notify.morningDigest ? 'Xem Lịch ngày' : 'Xem Lịch'}</i>
+          <div className="notify-demo">
+            <details ref={preview}>
+              <summary>Xem mẫu</summary>
+              <div className="notify-demo-copy">
+                <img src="/icon-192.png" alt="" width={32} height={32} />
+                <div>
+                  <b>{notify.morningDigest ? PREVIEW_DIGEST.title : PREVIEW_TASK_TITLE}</b>
+                  <p>{notify.morningDigest ? PREVIEW_DIGEST.body : sampleBody}</p>
                 </div>
               </div>
-            </div>
-            <button type="button" className={btn} onClick={() => void sendTestNotice()}>
-              Gửi thử thông báo
+            </details>
+            <button type="button" className={btn} disabled={testing} onClick={() => void sendTestNotice()}>
+              {testing ? 'Đang gửi thử…' : 'Gửi thử thông báo'}
             </button>
           </div>
+          {testStatus && <p className="notify-hint" role="status">{testStatus}</p>}
         </>
       )}
 

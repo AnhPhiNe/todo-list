@@ -6,6 +6,7 @@ interface BottomSheetProps {
   onClose: () => void;
   label: string;
   tall?: boolean;
+  surfaceClassName?: string;
   initialFocus?: RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }
@@ -25,7 +26,7 @@ function backFromSheet() {
 }
 
 /** Bảng trượt từ đáy màn hình thống nhất cho mọi menu, bộ chọn và chi tiết trên mobile. */
-export function BottomSheet({ open, onClose, label, tall = false, initialFocus, children }: BottomSheetProps) {
+export function BottomSheet({ open, onClose, label, tall = false, surfaceClassName, initialFocus, children }: BottomSheetProps) {
   const dialog = useDialogFocus(open, onClose, initialFocus);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -78,7 +79,7 @@ export function BottomSheet({ open, onClose, label, tall = false, initialFocus, 
       <div className="m-sheet-backdrop" onClick={onClose} aria-hidden="true" />
       <div
         ref={dialog}
-        className={`m-sheet-surface${tall ? ' m-sheet-surface--tall' : ''}`}
+        className={`m-sheet-surface${tall ? ' m-sheet-surface--tall' : ''}${surfaceClassName ? ` ${surfaceClassName}` : ''}`}
         role="dialog"
         tabIndex={-1}
         aria-modal="true"

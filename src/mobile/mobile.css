@@ -1436,6 +1436,34 @@ html[data-night] .m-scene-wrap::after {
   padding: 0 9px;
 }
 
+@media (max-width: 420px) {
+  .m-topbar--cal:has(.m-cal-title--yr) {
+    flex-wrap: wrap;
+  }
+  .m-topbar--cal:has(.m-cal-title--yr) .m-cal-nav {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 359px) {
+  .m-topbar--cal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .m-topbar--cal .m-cal-nav {
+    grid-column: 1 / -1;
+  }
+  .m-topbar--cal .m-cal-seg {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+  .m-topbar--cal .m-icon-btn--ai {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
 @media (min-width: 390px) {
   .m-topbar--cal {
     padding-inline: 14px;

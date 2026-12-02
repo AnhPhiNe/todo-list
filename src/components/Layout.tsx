@@ -91,7 +91,7 @@ export function Layout() {
           </div>
         </main>
       )}
-      <Toast />
+      <Toast hidden={settings} />
       <AgentPanel />
       <AgentNudge />
       <CommandPalette open={palette} onClose={() => setPalette(false)} />

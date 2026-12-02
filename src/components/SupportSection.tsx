@@ -7,10 +7,12 @@ export function SupportSection({
   variant,
   onBeforeOpen,
   showFeedback = false,
+  showHeading = true,
 }: {
   variant: 'desktop' | 'mobile';
   onBeforeOpen?: () => void;
   showFeedback?: boolean;
+  showHeading?: boolean;
 }) {
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
@@ -19,7 +21,7 @@ export function SupportSection({
   return (
     <section className={`support-sec support-sec--${variant}`} aria-label="Hỗ trợ">
       <div className="support-h">
-        <b>Hỗ trợ</b>
+        {showHeading && <b>Hỗ trợ</b>}
         <span>{SUPPORT_PLEDGE}</span>
       </div>
       <div className="support-acts">

@@ -1,6 +1,6 @@
 import { extendRepeatingTasks } from '../store/repeat';
 import type { AppData, NotifySettings } from '../store/types';
-import { addDays, fmtClock, fromIso, parseClock, toIso, type IsoDate } from './time';
+import { addDays, fmtClock, fmtDuration, fromIso, parseClock, toIso, type IsoDate } from './time';
 
 /**
  * Tính lịch nhắc từ dữ liệu việc và thói quen. Hàm thuần: dùng chung cho nhắc trong app (mức A)
@@ -72,6 +72,11 @@ export function validDigestMinutes(minutes: unknown): number {
   return typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 1439
     ? minutes
     : DEFAULT_DIGEST_MINUTES;
+}
+
+export function taskReminderBody(start: number, lead: number): string {
+  const clock = fmtClock(start);
+  return lead === 0 ? `Đến giờ bắt đầu · ${clock}` : `Bắt đầu ${clock} · còn ${fmtDuration(lead)}`;
 }
 
 /** Cài đặt thông báo để ĐỌC dùng; giữ nguyên số phút hợp lệ (0..1440), chỉ dùng mặc định khi thiếu hoặc không hợp lệ. */
@@ -168,15 +173,11 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
     if (fire <= nowMs) continue;
     const lb = labelsById.get(t.labelId);
     const slug = iconSlugForLabel(t.labelId);
-    const endMin = t.start + t.duration;
-    const endClock = endMin >= 1440 ? '24:00' : fmtClock(endMin);
-    const countdown = lead === 0 ? 'đến giờ bắt đầu' : lead % 60 === 0 ? `còn ${lead / 60} giờ` : `còn ${lead} phút`;
-    const bodyText = `${fmtClock(t.start)} – ${endClock}${lb ? ` · ${lb.name}` : ''} · ${countdown}`;
     out.push({
       key: `task:${t.id}:${t.date}:${t.start}`,
       fire_at: new Date(fire).toISOString(),
       title: cut(t.title),
-      body: cut(bodyText, MAX_BODY),
+      body: taskReminderBody(t.start, lead),
       url: URL_TODAY,
       kind: 'task',
       pushUrl: `/hom-nay?n=task&p=${slug}&m=${Math.max(5, Math.min(720, Math.round(t.duration)))}`,
@@ -205,7 +206,7 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
           key: `habit:${h.id}:${day}:${at}`,
           fire_at: new Date(fire).toISOString(),
           title: cut(h.name),
-          body: cut(`${fmtClock(at)} · Thói quen hôm nay · chạm để tưới mầm`, MAX_BODY),
+          body: `Đến giờ thực hiện · ${fmtClock(at)}`,
           url: URL_TODAY,
           kind: 'habit',
           pushUrl: '/hom-nay?n=habit',

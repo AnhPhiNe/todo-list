@@ -37,20 +37,17 @@ export interface LocalNotice {
   silent?: boolean;
 }
 
-function isMobileDevice(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-}
-
 /** Hiện thông báo ngay trên máy: qua Service Worker nếu có (chạy được cả khi tab nền), không thì Notification thường. */
 export async function showLocalNotification(n: LocalNotice): Promise<boolean> {
   if (notifyPermission() !== 'granted') return false;
   const tag = n.tag?.startsWith('digest:') ? 'nhip-today-digest' : n.tag;
-  const mobile = isMobileDevice();
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  const icon = /Android/i.test(ua) ? '/notify/transparent.png' : mobile ? undefined : n.icon ?? '/icon-192.png';
   const baseOptions: NotificationOptions = {
     body: n.body,
-    // Trên điện thoại (Android/One UI): không truyền options.icon để tránh lặp thêm ô vuông thứ 2 bên phải
-    ...(!mobile ? { icon: n.icon ?? '/icon-192.png' } : {}),
+    // Chrome Android tự tạo icon chữ cái khi thiếu icon lớn. Badge/PWA vẫn nhận diện Nhịp.
+    ...(icon ? { icon } : {}),
     badge: '/badge-96.png',
     tag,
     silent: n.silent,
