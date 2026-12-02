@@ -18,23 +18,24 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Chỉ chặn bôi chọn ở nút và thanh điều hướng; nội dung (tiêu đề việc, ghi chú, nhật ký) vẫn chọn/sao chép được */
+/* Chỉ chặn bôi chọn ở nút và thanh điều hướng; nội dung (tiêu đề việc, ghi chú, nhật ký) vẫn chọn/sao chép được.
+   Dùng :where(.m-root ...) để độ ưu tiên (0,0,0), không đè lên các lớp nút dùng chung như .nsw, .m-plan-row, .te-chip. */
 .m-nav,
-.m-root :where(button) {
+:where(.m-root button) {
   user-select: none;
   -webkit-user-select: none;
 }
 
-.m-root :where(*, *::before, *::after) {
+:where(.m-root *, .m-root *::before, .m-root *::after) {
   box-sizing: border-box;
 }
 
-.m-root :where(button, input, textarea) {
+:where(.m-root button, .m-root input, .m-root textarea) {
   font: inherit;
   color: inherit;
 }
 
-.m-root :where(button) {
+:where(.m-root button) {
   background: none;
   border: 0;
   padding: 0;
@@ -42,7 +43,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.m-root :where(button:disabled) {
+:where(.m-root button:disabled) {
   opacity: 0.45;
   cursor: default;
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store/store';
+import { FocusGoalPicker } from './FocusGoalPicker';
 import { useDialogFocus } from './useDialogFocus';
 
 export const WELCOMED_KEY = 'nhip-welcomed';
@@ -78,13 +79,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         </div>
         <div className="wl-goal">
           <span>Mỗi ngày bạn muốn tập trung</span>
-          <div className="seg" role="group" aria-label="Mục tiêu tập trung mỗi ngày">
-            {GOALS.map((m) => (
-              <button key={m} type="button" aria-pressed={goal === m} className={goal === m ? 'on' : ''} onClick={() => setGoal(m)}>
-                {m / 60} giờ
-              </button>
-            ))}
-          </div>
+          <FocusGoalPicker value={goal} onChange={setGoal} variant="desktop" presets={GOALS} />
         </div>
         <div className="wl-ft">
           <small>

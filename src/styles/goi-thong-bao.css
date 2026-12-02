@@ -1,29 +1,66 @@
 /* Đề xuất gói khi hết lượt, Hỗ trợ, Thông báo và thanh báo bản mới */
 
-/* ---- Công tắc ---- */
-.nsw{flex:none;position:relative;width:46px;height:28px;border-radius:99px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.26);transition:background .2s,border-color .2s;padding:0}
-.nsw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .25s var(--spring,ease)}
-.nsw.on{background:#7CE3B0;border-color:#7CE3B0}
-.nsw.on i{transform:translateX(18px);background:#0E2417}
-.nsw:disabled{opacity:.45;cursor:not-allowed}
+/* ---- Công tắc (rõ trạng thái TẮT và BẬT trên mọi nền sáng/tối) ---- */
+.nsw-wrap{display:inline-flex;align-items:center;gap:9px;flex:none}
+.nsw-state{font-size:12px;font-weight:700;color:rgba(255,255,255,.58);letter-spacing:.01em;min-width:48px;text-align:right;transition:color .2s}
+.nsw-state.on{color:#9CF2C7}
+.nsw{flex:none;position:relative;width:48px;height:28px;border-radius:99px;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 3px rgba(0,0,0,.35);transition:background .2s,border-color .2s,box-shadow .2s;padding:0;cursor:pointer}
+.nsw i{position:absolute;top:2.5px;left:3px;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 2px 6px rgba(0,0,0,.42);transition:transform .24s var(--spring,cubic-bezier(.34,1.45,.5,1)),background .2s}
+.nsw.on{background:#7CE3B0;border-color:#7CE3B0;box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+.nsw.on i{transform:translateX(19px);background:#0E2417}
+.nsw:disabled{opacity:.42;cursor:not-allowed}
 .nsw::after{content:'';position:absolute;inset:-8px -4px}
-.nsw:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.nsw:focus-visible{outline:2px solid #FFD27A;outline-offset:3px}
+
+/* ---- Thanh chọn 1 hàng + ô "Khác" nhập tự do (dùng chung Mobile & Desktop) ---- */
+.nseg-field{display:flex;flex-direction:column;gap:8px;width:100%}
+.nseg-bar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);width:100%}
+.nseg-btn{min-height:34px;padding:0 6px;border-radius:999px;font:700 12.5px/1 var(--fb,inherit);font-variant-numeric:tabular-nums;color:rgba(255,255,255,.82);display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .18s,color .18s,transform .16s;cursor:pointer}
+.nseg-btn:hover{color:#fff;background:rgba(255,255,255,.06)}
+.nseg-btn:active{transform:scale(.96)}
+.nseg-btn.on{background:#fff;color:#13221A;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+.nseg-btn:focus-visible{outline:2px solid #FFD27A;outline-offset:2px}
+.nseg-field--mobile .nseg-btn{min-height:42px;font-size:12.5px}
+.nseg-custom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.nseg-custom-inputs{display:flex;align-items:center;gap:6px;flex:1 1 160px;min-width:0}
+.nseg-custom label{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.82);white-space:nowrap}
+.nseg-num{width:58px;min-height:36px;padding:0 8px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(11,20,39,.72);color:#fff;text-align:center;font:700 14px var(--fb,inherit);font-variant-numeric:tabular-nums;outline:none}
+.nseg-time{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(11,20,39,.72);color:#fff;font:700 14px var(--fb,inherit);font-variant-numeric:tabular-nums;color-scheme:dark;outline:none}
+.nseg-num:focus,.nseg-time:focus{border-color:#FFD27A;box-shadow:0 0 0 2px rgba(255,210,122,.22)}
+.nseg-field--mobile .nseg-num,.nseg-field--mobile .nseg-time{min-height:44px;font-size:16px}
+.nseg-field--mobile .nseg-num{width:64px}
+.nseg-apply{min-height:36px;padding:0 14px;border-radius:999px;background:#fff;color:#13221A;font:700 12.5px var(--fb,inherit);white-space:nowrap;cursor:pointer;transition:transform .16s,opacity .16s}
+.nseg-apply:active{transform:scale(.96)}
+.nseg-field--mobile .nseg-apply{min-height:44px;padding:0 16px;font-size:13px}
+.nseg-err{width:100%;margin:0;font-size:11.5px;color:#FFB4A4}
+
+/* ---- Ngăn thu gọn cho Cài đặt (Mobile & Desktop) ---- */
+.set-disc{display:flex;flex-direction:column;gap:10px}
+.set-disc-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:4px 0;text-align:left;color:#fff;cursor:pointer}
+.set-disc-btn:focus-visible{outline:2px solid #FFD27A;outline-offset:3px;border-radius:10px}
+.set-disc-copy{min-width:0;display:flex;flex-direction:column;gap:2px}
+.set-disc-copy b{font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+.set-disc-copy span{font-size:12px;color:rgba(255,255,255,.68);line-height:1.35}
+.set-disc-ct{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.82);font-variant-numeric:tabular-nums}
+.set-disc-chev{flex:none;color:rgba(255,255,255,.65);transition:transform .2s ease;display:inline-flex}
+.set-disc-chev.open{transform:rotate(180deg)}
+.set-disc-body{display:flex;flex-direction:column;gap:10px;padding-top:2px}
+
+/* ---- Thanh tiêu đề Cài đặt bám đỉnh khi cuộn trên Mobile ---- */
+.m-sheet-head--sticky{position:sticky;top:-12px;z-index:4;margin:-12px -16px 0;padding:12px 16px 10px;background:rgba(13,22,42,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.08)}
 
 /* ---- Thông báo ---- */
 .notify-sec{display:flex;flex-direction:column;gap:12px}
-.notify-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.notify-row>div:first-child{min-width:0;flex:1 1 200px}
+.notify-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.notify-row--stack{flex-direction:column;align-items:stretch;gap:8px}
+.notify-row>div:first-child{min-width:0;flex:1 1 180px}
 .notify-sec b{display:block;font-size:14px}
-.notify-row span{display:block;font-size:12.5px;line-height:1.45;color:var(--tx3,rgba(255,255,255,.76));margin-top:2px}
-.notify-status,.notify-hint,.notify-install{margin:0;font-size:12px;line-height:1.5;color:var(--tx3,rgba(255,255,255,.76))}
+.notify-row span{display:block;font-size:12.5px;line-height:1.42;color:var(--tx3,rgba(255,255,255,.74));margin-top:2px}
+.notify-status,.notify-hint,.notify-install{margin:0;font-size:12px;line-height:1.45;color:var(--tx3,rgba(255,255,255,.72))}
 .notify-status{color:#FFD27A}
-.notify-leads{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:6px;flex:1 1 100%}
-.notify-leads .m-btn{min-height:44px;padding:0 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.notify-leads-seg{flex-wrap:wrap;max-width:100%}
-.notify-leads-seg button{font-variant-numeric:tabular-nums}
-.notify-sec--mobile .nsw{width:52px;height:32px}
-.notify-sec--mobile .nsw i{width:24px;height:24px}
-.notify-sec--mobile .nsw.on i{transform:translateX(20px)}
+.notify-sec--mobile .nsw{width:54px;height:32px}
+.notify-sec--mobile .nsw i{top:2.5px;left:3px;width:24px;height:24px}
+.notify-sec--mobile .nsw.on i{transform:translateX(21px)}
 .notify-sec--mobile .notify-row span{font-size:12px}
 
 /* ---- Hỗ trợ ---- */

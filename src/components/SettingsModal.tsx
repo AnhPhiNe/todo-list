@@ -6,6 +6,7 @@ import { useStore } from '../store/store';
 import { appDataSchema } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
+import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
 import { Icon } from './Icon';
 import { MemorySection } from './MemorySection';
 import { NotifySettings } from './NotifySettings';
@@ -13,9 +14,6 @@ import { SupportSection } from './SupportSection';
 import { useDialogFocus } from './useDialogFocus';
 import { SyncActions } from './SyncActions';
 import { GoogleCalendarSettings } from './GoogleCalendarSettings';
-
-const GOALS = [60, 90, 120, 180, 240];
-const fmtGoal = (m: number) => (m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)} giờ ${m % 60}`);
 
 /** Ô "Tên gọi": lưu khi rời ô hoặc nhấn Enter (một lần Hoàn tác cho cả lần sửa). */
 function NameField({ value, onSave, className, style }: { value: string; onSave: (v: string) => void; className?: string; style?: CSSProperties }) {
@@ -64,12 +62,14 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
   const [signingOut, setSigningOut] = useState(false);
   const [sure, setSure] = useState(false);
   const [clearSure, setClearSure] = useState(false);
+  const [dataOpen, setDataOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const dialog = useDialogFocus(open, onClose);
   useEffect(() => {
     if (!open) {
       setSure(false);
       setClearSure(false);
+      setDataOpen(false);
     }
   }, [open]);
   if (!open) return <div className="nscrim" />;
@@ -179,31 +179,19 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                 <b>Tên gọi</b>
                 <span>Nhịp dùng tên này khi chào bạn ở trang Hôm nay.</span>
               </div>
-              <NameField value={data.settings.displayName ?? ''} onSave={(t) => change(t ? `Đã đặt tên gọi là ${t}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: t || undefined } }))} style={{ minHeight: 36, padding: '0 10px', borderRadius: 8, border: '1px solid var(--line, #d8d8d0)', background: 'transparent', color: 'inherit', font: 'inherit', width: 160 }} />
+              <NameField value={data.settings.displayName ?? ''} onSave={(t) => change(t ? `Đã đặt tên gọi là ${t}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: t || undefined } }))} style={{ minHeight: 36, padding: '0 10px', borderRadius: 10, border: '1px solid var(--line2, rgba(255,255,255,.2))', background: 'rgba(255,255,255,.05)', color: 'inherit', font: 'inherit', width: 170 }} />
             </div>
-          </div>
-
-          <div className="nset-card">
-            <div className="nset-row" style={{ flexWrap: 'wrap' }}>
+            <div className="nset-div" />
+            <div className="nset-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
               <div>
                 <b>Mục tiêu tập trung mỗi ngày</b>
                 <span>Dùng để chấm ngày đạt ở Tập trung và Thống kê.</span>
               </div>
-              <div className="seg" role="group" aria-label="Mục tiêu tập trung mỗi ngày">
-                {[...new Set([...GOALS, goal])]
-                  .sort((a, b) => a - b)
-                  .map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      className={goal === m ? 'on' : ''}
-                      aria-pressed={goal === m}
-                      onClick={() => goal !== m && change(`Đã đổi mục tiêu tập trung thành ${fmtGoal(m)} mỗi ngày`, (d) => ({ ...d, settings: { ...d.settings, focusGoalMinutes: m } }))}
-                    >
-                      {fmtGoal(m)}
-                    </button>
-                  ))}
-              </div>
+              <FocusGoalPicker
+                variant="desktop"
+                value={goal}
+                onChange={(m) => change(`Đã đổi mục tiêu tập trung thành ${fmtGoalLong(m)} mỗi ngày`, (d) => ({ ...d, settings: { ...d.settings, focusGoalMinutes: m } }))}
+              />
             </div>
           </div>
 
@@ -219,69 +207,93 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             <SupportSection variant="desktop" onBeforeOpen={onClose} />
           </div>
 
-          <div className="nset-card">
-            <PrivacyNote />
-            <DeleteAccount buttonClass="b sm" onDone={onClose} />
-          </div>
+          <div className="nset-card set-disc">
+            <button
+              type="button"
+              className="set-disc-btn"
+              aria-expanded={dataOpen}
+              onClick={() => {
+                setDataOpen((v) => !v);
+                setClearSure(false);
+                setSure(false);
+              }}
+            >
+              <div className="set-disc-copy">
+                <b>Dữ liệu &amp; Quyền riêng tư</b>
+                <span>Sao lưu JSON, làm mới dữ liệu, quyền riêng tư{user ? ' và xóa tài khoản' : ''}.</span>
+              </div>
+              <span className={`set-disc-chev${dataOpen ? ' open' : ''}`} aria-hidden="true">
+                <svg className="i" viewBox="0 0 24 24" width="16" height="16">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </span>
+            </button>
 
-          <div className="nset-card">
-            <div className="nset-row">
-              <div>
-                <b>Sao lưu dữ liệu</b>
-                <span>Tải về tệp JSON để cất giữ hoặc mang sang máy khác.</span>
+            {dataOpen && (
+              <div className="set-disc-body">
+                <div className="nset-div" />
+                <div className="nset-row">
+                  <div>
+                    <b>Sao lưu dữ liệu</b>
+                    <span>Tải về tệp JSON để cất giữ hoặc mang sang máy khác.</span>
+                  </div>
+                  <div className="nset-acts">
+                    <button type="button" className="b sm" onClick={exportData}>
+                      Tải về
+                    </button>
+                    <button type="button" className="b sm" onClick={() => file.current?.click()}>
+                      Nhập từ tệp
+                    </button>
+                    <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
+                  </div>
+                </div>
+                <div className="nset-div" />
+                <div className="nset-row">
+                  <div>
+                    <b>Làm mới dữ liệu</b>
+                    <span>{user ? 'Thay đổi dữ liệu đã lưu của tài khoản sẽ đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Đưa về trang trắng hoặc dữ liệu mẫu. Có thể hoàn tác.'}</span>
+                  </div>
+                  <div className="nset-acts">
+                    <button
+                      type="button"
+                      className="b sm"
+                      onClick={() => {
+                        if (!clearSure) {
+                          setClearSure(true);
+                          return;
+                        }
+                        setClearSure(false);
+                        change('Đã xóa dữ liệu đã lưu', (d) => ({ ...emptyData(), settings: d.settings }));
+                        onClose();
+                      }}
+                      onBlur={() => setClearSure(false)}
+                    >
+                      {clearSure ? 'Xác nhận xóa?' : 'Trang trắng'}
+                    </button>
+                    <button
+                      type="button"
+                      className="b sm"
+                      style={{ color: '#FFB4A4' }}
+                      onClick={() => {
+                        if (!sure) {
+                          setSure(true);
+                          return;
+                        }
+                        setSure(false);
+                        resetDemo();
+                        onClose();
+                      }}
+                      onBlur={() => setSure(false)}
+                    >
+                      {sure ? 'Xác nhận đặt lại?' : 'Dữ liệu mẫu'}
+                    </button>
+                  </div>
+                </div>
+                <div className="nset-div" />
+                <PrivacyNote />
+                <DeleteAccount buttonClass="b sm" onDone={onClose} />
               </div>
-              <div className="nset-acts">
-                <button type="button" className="b sm" onClick={exportData}>
-                  Tải về
-                </button>
-                <button type="button" className="b sm" onClick={() => file.current?.click()}>
-                  Nhập từ tệp
-                </button>
-                <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
-              </div>
-            </div>
-            <div className="nset-div" />
-            <div className="nset-row">
-              <div>
-                <b>Làm mới dữ liệu</b>
-                <span>{user ? 'Thay đổi dữ liệu đã lưu của tài khoản sẽ đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Đưa về trang trắng hoặc dữ liệu mẫu. Có thể hoàn tác.'}</span>
-              </div>
-              <div className="nset-acts">
-                <button
-                  type="button"
-                  className="b sm"
-                  onClick={() => {
-                    if (!clearSure) {
-                      setClearSure(true);
-                      return;
-                    }
-                    setClearSure(false);
-                    change('Đã xóa dữ liệu đã lưu', (d) => ({ ...emptyData(), settings: d.settings }));
-                    onClose();
-                  }}
-                  onBlur={() => setClearSure(false)}
-                >
-                  {clearSure ? 'Xác nhận xóa?' : 'Trang trắng'}
-                </button>
-                <button
-                  type="button"
-                  className="b sm"
-                  style={{ color: '#FFB4A4' }}
-                  onClick={() => {
-                    if (!sure) {
-                      setSure(true);
-                      return;
-                    }
-                    setSure(false);
-                    resetDemo();
-                    onClose();
-                  }}
-                  onBlur={() => setSure(false)}
-                >
-                  {sure ? 'Xác nhận đặt lại?' : 'Dữ liệu mẫu'}
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
         <div className="nmod-f">

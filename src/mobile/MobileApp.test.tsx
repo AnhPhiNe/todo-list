@@ -141,13 +141,28 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(container.querySelector('.m-ai-dot')).not.toBeNull();
   });
 
-  it('cho phép chỉnh mục tiêu tập trung trong Cài đặt mobile', async () => {
+  it('cho phép chỉnh mục tiêu tập trung (có ô Khác) và mở ngăn thu gọn trong Cài đặt mobile', async () => {
     await renderMobile('/hom-nay');
     fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
     fireEvent.click(screen.getByRole('button', { name: /Cài đặt/i }));
-    expect(screen.getByRole('dialog', { name: 'Cài đặt' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '3 giờ' }));
+    const dlg = screen.getByRole('dialog', { name: 'Cài đặt' });
+    expect(dlg).toBeInTheDocument();
+
+    fireEvent.click(within(dlg).getByRole('button', { name: '3 giờ' }));
     expect(useStore.getState().data.settings.focusGoalMinutes).toBe(180);
+
+    // Mở ô "Khác" nhập tự do 2 giờ 45 phút (165p)
+    fireEvent.click(within(dlg).getByRole('button', { name: /nhập mục tiêu tùy chỉnh/i }));
+    fireEvent.change(within(dlg).getByLabelText('Số giờ mục tiêu'), { target: { value: '2' } });
+    fireEvent.change(within(dlg).getByLabelText('Số phút mục tiêu'), { target: { value: '45' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Áp dụng' }));
+    expect(useStore.getState().data.settings.focusGoalMinutes).toBe(165);
+    expect(within(dlg).getByRole('button', { name: /2 giờ 45/i })).toHaveTextContent('2g45');
+
+    // Ngăn Dữ liệu & Quyền riêng tư mặc định đóng gọn, bấm vào mới hiện nút Đặt lại mẫu
+    expect(within(dlg).queryByRole('button', { name: 'Đặt lại mẫu' })).toBeNull();
+    fireEvent.click(within(dlg).getByRole('button', { name: /Dữ liệu & Quyền riêng tư/i }));
+    expect(within(dlg).getByRole('button', { name: 'Đặt lại mẫu' })).toBeInTheDocument();
   });
 
   it('render Hôm nay với Focus Card và cho phép đánh dấu xong việc qua hoa', async () => {

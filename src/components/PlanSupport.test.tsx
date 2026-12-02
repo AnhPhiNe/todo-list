@@ -85,7 +85,8 @@ it('mục Hỗ trợ: có câu cam kết, mở báo lỗi gấp, hiện Nhắn q
 });
 
 describe('Cài đặt thông báo', () => {
-  it('bật xin quyền rồi lưu cài đặt; đổi số phút và tắt nhắc thói quen', async () => {
+  it('bật xin quyền rồi lưu cài đặt; đổi số phút, tắt nhắc thói quen và hiện rõ Đang tắt / Đang bật', async () => {
+    useAuth.setState({ user: null });
     const requestPermission = vi.fn().mockImplementation(async () => {
       Object.defineProperty(Notification, 'permission', { value: 'granted', configurable: true });
       return 'granted';
@@ -93,8 +94,11 @@ describe('Cài đặt thông báo', () => {
     vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'default', requestPermission }));
     render(<NotifySettings variant="desktop" />);
     expect(screen.getByText(/cần đăng nhập/)).toBeInTheDocument();
+    expect(screen.getByText('Đang tắt')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gửi thử thông báo' })).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
     await waitFor(() => expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 10, habits: true }));
+    expect(screen.getByText('Đang bật')).toBeInTheDocument();
     expect(requestPermission).toHaveBeenCalled();
 
     fireEvent.click(await screen.findByRole('button', { name: '30 phút' }));
@@ -252,5 +256,52 @@ describe('Cài đặt thông báo', () => {
     fireEvent.focus(input);
     fireEvent.blur(input);
     expect(useStore.getState().data.settings.displayName).toBe(longName);
+  });
+
+  it('ô Khác cho phép nhập tự do Mục tiêu tập trung, Báo trước, Giờ bản tin sáng và ẩn gợi ý thừa khi đã đăng nhập', () => {
+    vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'granted', requestPermission: vi.fn() }));
+    const notifyWithExtra = { enabled: true, leadMinutes: 10, habits: true, morningDigest: true, digestMinutes: 450, extraNotify: 'custom-ok' };
+    useAuth.setState({ user: { id: 'u-custom', email: 'test@nhip.vn' } as never });
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        settings: { ...emptyData().settings, focusGoalMinutes: 120, notify: notifyWithExtra },
+      },
+    });
+    try {
+      render(<SettingsModal open onClose={vi.fn()} />);
+
+      // Đã đăng nhập trên máy thường -> ẩn dòng "cần đăng nhập"
+      expect(screen.queryByText(/cần đăng nhập/)).toBeNull();
+
+      // 1. Mục tiêu tập trung -> chọn Khác -> nhập 2 giờ 15 phút (135p)
+      fireEvent.click(screen.getByRole('button', { name: /nhập mục tiêu tùy chỉnh/i }));
+      fireEvent.change(screen.getByLabelText('Số giờ mục tiêu'), { target: { value: '2' } });
+      fireEvent.change(screen.getByLabelText('Số phút mục tiêu'), { target: { value: '15' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+      expect(useStore.getState().data.settings.focusGoalMinutes).toBe(135);
+      expect(screen.getByRole('button', { name: /2 giờ 15/i })).toHaveAttribute('aria-pressed', 'true');
+
+      // 2. Báo trước -> chọn Khác -> nhập 20 phút, giữ trường lạ
+      fireEvent.click(screen.getByRole('button', { name: /nhập số phút báo trước/i }));
+      fireEvent.change(screen.getByLabelText('Số phút báo trước tùy chỉnh'), { target: { value: '20' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+      expect(useStore.getState().data.settings.notify).toMatchObject({ leadMinutes: 20, extraNotify: 'custom-ok' });
+      expect(screen.getByRole('button', { name: '20 phút' })).toHaveAttribute('aria-pressed', 'true');
+
+      // 3. Giờ gửi bản tin sáng -> chọn Khác -> nhập 06:15
+      fireEvent.click(screen.getByRole('button', { name: /chọn giờ gửi bản tin sáng/i }));
+      fireEvent.change(screen.getByLabelText('Giờ gửi bản tin sáng tùy chỉnh'), { target: { value: '06:15' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+      expect(useStore.getState().data.settings.notify).toMatchObject({ digestMinutes: 375, extraNotify: 'custom-ok' });
+      expect(screen.getByRole('button', { name: '06:15' })).toHaveAttribute('aria-pressed', 'true');
+
+      // 4. Ngăn Dữ liệu & Quyền riêng tư mặc định thu gọn, mở ra mới thấy nút phá hủy
+      expect(screen.queryByRole('button', { name: 'Trang trắng' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /Dữ liệu & Quyền riêng tư/i }));
+      expect(screen.getByRole('button', { name: 'Trang trắng' })).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

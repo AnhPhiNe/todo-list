@@ -18,6 +18,7 @@ import { today as isoToday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant } from '../store/assistant';
 import { DeleteAccount, PrivacyNote } from '../components/AccountPrivacy';
+import { FocusGoalPicker, fmtGoalLong } from '../components/FocusGoalPicker';
 import { SYNC_LABEL, remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
@@ -49,9 +50,7 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
 ];
 
 const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi', '/de-sau']);
-const GOALS = [60, 90, 120, 180, 240];
 const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
-const fmtGoal = (m: number) => (m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)} giờ ${m % 60}`);
 
 export interface MobileOutletCtx {
   openSearch: () => void;
@@ -320,7 +319,11 @@ export function MobileShell() {
       </BottomSheet>
 
       {toast && (
-        <div className={`m-toast${isToday ? ' m-toast--today' : ''}`} role="status" aria-live="polite">
+        <div
+          className={`m-toast${isToday && !moreOpen && !searchOpen && !settingsOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
           <span>{toast.message}</span>
           {toast.undoable && (
             <button type="button" onClick={undo}>
@@ -493,17 +496,20 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const profile = useAuth((s) => s.profile);
   const syncState = useAuth((s) => s.syncState);
   const openAuth = useAuth((s) => s.openAuthModal);
-  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const signOut = useAuth((s) => s.signOut);
   const [signingOut, setSigningOut] = useState(false);
   const [sureReset, setSureReset] = useState(false);
   const [sureClear, setSureClear] = useState(false);
+  const [memOpen, setMemOpen] = useState(false);
+  const [dataOpen, setDataOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) {
       setSureReset(false);
       setSureClear(false);
+      setMemOpen(false);
+      setDataOpen(false);
     }
   }, [open]);
 
@@ -544,8 +550,8 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
 
   return (
     <BottomSheet open={open} onClose={onClose} label="Cài đặt">
-      <div className="m-sheet-body" style={{ maxHeight: '76dvh' }}>
-        <div className="m-sheet-head">
+      <div className="m-sheet-body" style={{ maxHeight: '78dvh' }}>
+        <div className="m-sheet-head m-sheet-head--sticky">
           <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <MIcon name="gear" size={18} />
             Cài đặt
@@ -597,130 +603,147 @@ function MobileSettingsSheet({ open, onClose }: { open: boolean; onClose: () => 
           )}
         </div>
 
+        {user && <PlansRow onGo={onClose} />}
+
         <SyncActions buttonClass="m-btn" exportData={exportData} />
         <GoogleCalendarSettings buttonClass="m-btn" />
 
         <div>
           <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>Tên gọi</div>
-          <NameField value={data.settings.displayName ?? ''} onSave={(t) => change(t ? `Đã đặt tên gọi là ${t}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: t || undefined } }))} style={{ width: '100%', minHeight: 44, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(128,128,128,.35)', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 16 }} />
+          <NameField value={data.settings.displayName ?? ''} onSave={(t) => change(t ? `Đã đặt tên gọi là ${t}` : 'Đã xóa tên gọi', (d) => ({ ...d, settings: { ...d.settings, displayName: t || undefined } }))} style={{ width: '100%', minHeight: 44, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.05)', color: 'inherit', font: 'inherit', fontSize: 16 }} />
         </div>
 
         <div>
           <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>Mục tiêu tập trung mỗi ngày</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {[...new Set([...GOALS, goal])]
-              .sort((a, b) => a - b)
-              .map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`m-btn m-num${goal === m ? ' m-btn--primary' : ''}`}
-                  onClick={() => goal !== m && change(`Đã đổi mục tiêu tập trung thành ${fmtGoal(m)} mỗi ngày`, (d) => ({ ...d, settings: { ...d.settings, focusGoalMinutes: m } }))}
-                >
-                  {fmtGoal(m)}
-                </button>
-              ))}
-          </div>
+          <FocusGoalPicker
+            variant="mobile"
+            value={goal}
+            onChange={(m) => change(`Đã đổi mục tiêu tập trung thành ${fmtGoalLong(m)} mỗi ngày`, (d) => ({ ...d, settings: { ...d.settings, focusGoalMinutes: m } }))}
+          />
         </div>
 
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
           <NotifySettings variant="mobile" />
         </div>
 
-        <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 700 }}>
-            Nhịp nhớ gì về bạn ({data.memories.length}/{MAX_MEMORIES})
-          </div>
-          {data.memories.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
-              Chưa nhớ điều nào. Nói với Trợ lý rồi duyệt để Nhịp ghi nhớ.
-            </p>
-          ) : (
-            data.memories.map((m) => (
-              <div key={m.id} className="m-card" style={{ padding: '4px 4px 4px 12px', minHeight: 52, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-                <span style={{ padding: '3px 8px', borderRadius: 999, background: 'rgba(255,210,122,0.16)', color: '#FFD27A', fontWeight: 700, flexShrink: 0 }}>
-                  {m.kind === 'rule' ? 'Luật' : 'Thói quen'}
-                </span>
-                <span style={{ flex: 1 }}>{m.text}</span>
-                <button
-                  type="button"
-                  className="m-icon-btn"
-                  style={{ width: 44, height: 44, background: 'transparent' }}
-                  aria-label={`Quên “${m.text}”`}
-                  onClick={() => change(`Đã quên “${m.text}”`, (d) => ({ ...d, memories: d.memories.filter((x) => x.id !== m.id) }))}
-                >
-                  <MIcon name="x" size={14} />
-                </button>
-              </div>
-            ))
+        <div className="set-disc" style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
+          <button type="button" className="set-disc-btn" aria-expanded={memOpen} onClick={() => setMemOpen((v) => !v)}>
+            <div className="set-disc-copy">
+              <b>
+                Nhịp nhớ gì về bạn
+                <span className="set-disc-ct">{data.memories.length}/{MAX_MEMORIES}</span>
+              </b>
+              <span>Quy tắc và thói quen Trợ lý ghi nhớ khi bạn duyệt.</span>
+            </div>
+            <span className={`set-disc-chev${memOpen ? ' open' : ''}`} aria-hidden="true">
+              <MIcon name="chevD" size={18} />
+            </span>
+          </button>
+          {memOpen && (
+            <div className="set-disc-body">
+              {data.memories.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 12, color: 'rgba(255,255,255,0.68)' }}>
+                  Chưa nhớ điều nào. Nói với Trợ lý rồi duyệt để Nhịp ghi nhớ.
+                </p>
+              ) : (
+                data.memories.map((m) => (
+                  <div key={m.id} className="m-card" style={{ padding: '4px 4px 4px 12px', minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                    <span style={{ padding: '3px 8px', borderRadius: 999, background: 'rgba(255,210,122,0.16)', color: '#FFD27A', fontWeight: 700, flexShrink: 0 }}>
+                      {m.kind === 'rule' ? 'Luật' : 'Thói quen'}
+                    </span>
+                    <span style={{ flex: 1 }}>{m.text}</span>
+                    <button
+                      type="button"
+                      className="m-icon-btn"
+                      style={{ width: 44, height: 44, background: 'transparent' }}
+                      aria-label={`Quên “${m.text}”`}
+                      onClick={() => change(`Đã quên “${m.text}”`, (d) => ({ ...d, memories: d.memories.filter((x) => x.id !== m.id) }))}
+                    >
+                      <MIcon name="x" size={14} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </div>
 
-        <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12, display: 'flex', gap: 8 }}>
-          <button type="button" className="m-btn" style={{ flex: 1 }} onClick={exportData}>
-            Tải sao lưu
-          </button>
-          <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => fileRef.current?.click()}>
-            Nhập tệp
-          </button>
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
-        </div>
-
-        {sureClear && user && (
-          <div className="sync-actions">
-            <p>Dữ liệu đã lưu của tài khoản sẽ được xóa trên các thiết bị khi đồng bộ.</p>
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="set-disc" style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 8 }}>
           <button
             type="button"
-            className="m-btn"
-            style={{ flex: 1 }}
+            className="set-disc-btn"
+            aria-expanded={dataOpen}
             onClick={() => {
-              if (!sureClear) return setSureClear(true);
+              setDataOpen((v) => !v);
               setSureClear(false);
-              change('Đã xóa dữ liệu đã lưu', (d) => ({ ...emptyData(), settings: d.settings }));
-              onClose();
-            }}
-          >
-            {sureClear ? 'Xác nhận xóa' : 'Trang trắng'}
-          </button>
-          <button
-            type="button"
-            className="m-btn m-btn--coral"
-            style={{ flex: 1 }}
-            onClick={() => {
-              if (!sureReset) return setSureReset(true);
               setSureReset(false);
-              resetDemo();
-              onClose();
             }}
           >
-            {sureReset ? 'Xác nhận đặt lại' : 'Đặt lại mẫu'}
+            <div className="set-disc-copy">
+              <b>Dữ liệu &amp; Quyền riêng tư</b>
+              <span>Sao lưu JSON, làm mới dữ liệu, quyền riêng tư{user ? ' và xóa tài khoản' : ''}.</span>
+            </div>
+            <span className={`set-disc-chev${dataOpen ? ' open' : ''}`} aria-hidden="true">
+              <MIcon name="chevD" size={18} />
+            </span>
           </button>
-        </div>
+          {dataOpen && (
+            <div className="set-disc-body">
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.78)' }}>Sao lưu</div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="m-btn" style={{ flex: 1 }} onClick={exportData}>
+                  Tải sao lưu
+                </button>
+                <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => fileRef.current?.click()}>
+                  Nhập tệp
+                </button>
+                <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
+              </div>
 
-        {user && <PlansRow onGo={onClose} />}
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.78)', marginTop: 4 }}>Làm mới dữ liệu</div>
+              {sureClear && user && (
+                <div className="sync-actions">
+                  <p>Dữ liệu đã lưu của tài khoản sẽ được xóa trên các thiết bị khi đồng bộ.</p>
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="m-btn"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    if (!sureClear) return setSureClear(true);
+                    setSureClear(false);
+                    change('Đã xóa dữ liệu đã lưu', (d) => ({ ...emptyData(), settings: d.settings }));
+                    onClose();
+                  }}
+                >
+                  {sureClear ? 'Xác nhận xóa' : 'Trang trắng'}
+                </button>
+                <button
+                  type="button"
+                  className="m-btn m-btn--coral"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    if (!sureReset) return setSureReset(true);
+                    setSureReset(false);
+                    resetDemo();
+                    onClose();
+                  }}
+                >
+                  {sureReset ? 'Xác nhận đặt lại' : 'Đặt lại mẫu'}
+                </button>
+              </div>
+
+              <PrivacyNote />
+              {user && <DeleteAccount buttonClass="m-btn" onDone={onClose} />}
+            </div>
+          )}
+        </div>
 
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 12 }}>
-          <SupportSection variant="mobile" onBeforeOpen={onClose} />
+          <SupportSection variant="mobile" showFeedback onBeforeOpen={onClose} />
         </div>
-
-        <button
-          type="button"
-          className="m-btn"
-          style={{ width: '100%' }}
-          onClick={() => {
-            onClose();
-            openFeedback();
-          }}
-        >
-          <MIcon name="chat" size={15} style={{ color: '#FFD27A' }} />
-          Góp ý cho Nhịp
-        </button>
-
-        <PrivacyNote />
-        {user && <DeleteAccount buttonClass="m-btn" onDone={onClose} />}
       </div>
     </BottomSheet>
   );

@@ -2,9 +2,18 @@ import { CONTACT_THREADS_URL, SUPPORT_PLEDGE } from '../lib/plans';
 import { useAuth } from '../store/auth';
 import { Icon } from './Icon';
 
-/** Mục "Hỗ trợ" trong Cài đặt: báo lỗi gấp, nhắn qua Threads (khi có liên kết) và lời cam kết phản hồi. */
-export function SupportSection({ variant, onBeforeOpen }: { variant: 'desktop' | 'mobile'; onBeforeOpen?: () => void }) {
+/** Mục "Hỗ trợ" trong Cài đặt: báo lỗi gấp, nhắn qua Threads (khi có liên kết), góp ý tùy chọn và lời cam kết phản hồi. */
+export function SupportSection({
+  variant,
+  onBeforeOpen,
+  showFeedback = false,
+}: {
+  variant: 'desktop' | 'mobile';
+  onBeforeOpen?: () => void;
+  showFeedback?: boolean;
+}) {
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
+  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const mobile = variant === 'mobile';
   const btn = mobile ? 'm-btn' : 'b sm';
   return (
@@ -29,6 +38,19 @@ export function SupportSection({ variant, onBeforeOpen }: { variant: 'desktop' |
           <a className={btn} href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
             Nhắn qua Threads
           </a>
+        )}
+        {showFeedback && (
+          <button
+            type="button"
+            className={btn}
+            onClick={() => {
+              onBeforeOpen?.();
+              openFeedback();
+            }}
+          >
+            <Icon name="chat" size={14} />
+            Góp ý cho Nhịp
+          </button>
         )}
       </div>
     </section>
