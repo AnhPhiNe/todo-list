@@ -1,7 +1,7 @@
-const CACHE_NAME = 'nhip-pwa-v6';
+const CACHE_NAME = 'nhip-pwa-v7';
 // Vite thay giá trị này bằng mã băm của bản build, để mỗi lần phát hành sw.js đổi byte và trình duyệt cài lại (cache sẵn chunk mới)
 const BUILD_ID = 'dev';
-const CORE_ASSETS = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png'];
+const CORE_ASSETS = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/badge-96.png'];
 const ASSET_MANIFEST = '/asset-manifest.json';
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';
@@ -30,7 +30,7 @@ async function manifestAssets(cache) {
  */
 async function precache() {
   const cache = await caches.open(CACHE_NAME);
-  await cache.addAll(CORE_ASSETS);
+  await cache.addAll(CORE_ASSETS.map((u) => new Request(u, { cache: 'reload' })));
   const index = await cache.match('/index.html');
   if (index) await cache.addAll(assetsOf(await index.text()));
   try {
