@@ -186,6 +186,7 @@ export type Goal = {
 
 export const NOTIFY_LEADS = [5, 10, 15, 30] as const;
 export type NotifyLead = (typeof NOTIFY_LEADS)[number];
+export const DIGEST_TIMES = [390, 420, 450, 480] as const;
 
 /**
  * Thông báo nhắc việc và thói quen. Không có thì coi như tắt, báo trước 10 phút, nhắc cả thói quen.
@@ -195,6 +196,10 @@ const notifyShape = {
   enabled: z.boolean(),
   leadMinutes: z.number().int().min(0).max(1440),
   habits: z.boolean(),
+  /** gửi thẻ tóm tắt lịch trình trong ngày ra màn hình khóa mỗi sáng */
+  morningDigest: z.boolean().optional(),
+  /** giờ gửi tóm tắt buổi sáng, phút từ 0h (mặc định 450 = 07:30) */
+  digestMinutes: z.number().int().min(0).max(1439).optional(),
 };
 export const notifySchema = z.looseObject(notifyShape);
 export type NotifySettings = Shape<typeof notifyShape>;

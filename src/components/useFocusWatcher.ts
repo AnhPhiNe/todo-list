@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { fmtTimer, isOver, isPaused, leftSeconds } from '../lib/focus';
 import { showLocalNotification } from '../lib/notify';
-import { notifyOf } from '../lib/reminders';
+import { notifyOf, reminderIconFor, skyBannerForHour } from '../lib/reminders';
 import { chime } from '../pages/focus/audio';
 import { finishRun, loadRun, RUN_EVENT, RUN_KEY } from '../store/focus';
 import { useStore } from '../store/store';
@@ -46,10 +46,29 @@ export function useFocusWatcher(): void {
         if (now - run.end < CHIME_WINDOW_MS) {
           chime();
           if (notifyOf(useStore.getState().data).enabled) {
+            const img = skyBannerForHour(new Date(now).getHours());
             void showLocalNotification(
               run.phase === 'break'
-                ? { title: 'Hết giờ nghỉ', body: 'Sẵn sàng phiên tiếp theo.', url: '/tap-trung', tag: 'focus-end' }
-                : { title: 'Hết phiên Tập trung', body: run.title ? `Bạn đã xong “${run.title}”.` : 'Bạn đã xong một phiên. Nghỉ chút nhé.', url: '/tap-trung', tag: 'focus-end' },
+                ? {
+                    title: 'Hết giờ nghỉ',
+                    body: 'Khu vườn đã sẵn sàng cho phiên tập trung tiếp theo.',
+                    url: '/tap-trung',
+                    tag: 'focus-end',
+                    icon: reminderIconFor('focus'),
+                    image: img,
+                    actions: [{ action: 'focus', title: 'Bắt đầu phiên mới' }],
+                    actionUrls: { focus: '/tap-trung' },
+                  }
+                : {
+                    title: 'Hết phiên Tập trung',
+                    body: run.title ? `Bạn đã hoàn thành phiên “${run.title}”. Nghỉ ngơi vài phút nhé.` : 'Bạn đã xong một phiên trọn vẹn. Nghỉ chút nhé.',
+                    url: '/tap-trung',
+                    tag: 'focus-end',
+                    icon: reminderIconFor('focus'),
+                    image: img,
+                    actions: [{ action: 'focus', title: 'Nghỉ giải lao' }, { action: 'today', title: 'Về Hôm nay' }],
+                    actionUrls: { focus: '/tap-trung', today: '/hom-nay' },
+                  },
             );
           }
           if (run.phase === 'break') useStore.getState().say('Hết giờ nghỉ. Sẵn sàng phiên tiếp theo.');

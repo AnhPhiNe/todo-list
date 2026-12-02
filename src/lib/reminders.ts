@@ -7,6 +7,8 @@ import { addDays, fmtClock, fromIso, parseClock, toIso, type IsoDate } from './t
  * và đồng bộ lên máy chủ để đẩy khi đã đóng app (mức B).
  */
 
+export type ReminderKind = 'task' | 'habit' | 'digest';
+
 export interface Reminder {
   /** khóa ổn định, trùng khóa thì máy chủ coi là cùng một nhắc */
   key: string;
@@ -15,20 +17,61 @@ export interface Reminder {
   title: string;
   body: string;
   url: string;
+  /** loại nhắc để hiển thị thẻ online và thông báo PWA giàu ngữ cảnh */
+  kind?: ReminderKind;
+  /** đường dẫn gửi lên Web Push kèm tham số ngữ cảnh (?n=...&p=...&m=...) trong giới hạn 200 ký tự */
+  pushUrl?: string;
+  icon?: string;
+  taskId?: string;
+  habitId?: string;
+  date?: IsoDate;
+  start?: number;
+  duration?: number;
+  labelId?: string;
+  labelName?: string;
+  labelColor?: string;
 }
 
 export const DEFAULT_NOTIFY: NotifySettings = { enabled: false, leadMinutes: 10, habits: true };
+export const DEFAULT_DIGEST_MINUTES = 450;
 export const REMINDER_DAYS = 7;
 export const MAX_REMINDERS = 200;
 const MAX_TITLE = 120;
 const MAX_BODY = 200;
 const URL_TODAY = '/hom-nay';
 
+export function iconSlugForLabel(labelId?: string): 'hoc' | 'viec' | 'sk' | 'canhan' {
+  if (labelId === 'hoc') return 'hoc';
+  if (labelId === 'viec') return 'viec';
+  if (labelId === 'sk' || labelId === 'suckhoe') return 'sk';
+  return 'canhan';
+}
+
+export function reminderIconFor(kind: ReminderKind | 'focus', labelId?: string): string {
+  if (kind === 'digest' || kind === 'focus') return '/notify/icon-sun.png';
+  if (kind === 'habit') return '/notify/icon-habit.png';
+  return `/notify/icon-${iconSlugForLabel(labelId)}.png`;
+}
+
+export function skyBannerForHour(hour: number): string {
+  if (hour >= 5 && hour < 10) return '/notify/sky-morning.png';
+  if (hour >= 10 && hour < 16) return '/notify/sky-day.png';
+  if (hour >= 16 && hour < 19) return '/notify/sky-sunset.png';
+  return '/notify/sky-night.png';
+}
+
 /** Số phút báo trước hợp lệ (0..1440); không hợp lệ thì về mặc định. */
 function validLead(minutes: unknown): number {
   return typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440
     ? minutes
     : DEFAULT_NOTIFY.leadMinutes;
+}
+
+/** Giờ gửi tóm tắt sáng hợp lệ (0..1439); không hợp lệ thì về 07:30 (450). */
+export function validDigestMinutes(minutes: unknown): number {
+  return typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 1439
+    ? minutes
+    : DEFAULT_DIGEST_MINUTES;
 }
 
 /** Cài đặt thông báo để ĐỌC dùng; giữ nguyên số phút hợp lệ (0..1440), chỉ dùng mặc định khi thiếu hoặc không hợp lệ. */
@@ -38,6 +81,8 @@ export function notifyOf(data: Pick<AppData, 'settings'>): NotifySettings {
     enabled: stored?.enabled ?? DEFAULT_NOTIFY.enabled,
     leadMinutes: validLead(stored?.leadMinutes),
     habits: stored?.habits ?? DEFAULT_NOTIFY.habits,
+    ...(stored?.morningDigest !== undefined ? { morningDigest: Boolean(stored.morningDigest) } : {}),
+    ...(stored?.digestMinutes !== undefined ? { digestMinutes: validDigestMinutes(stored.digestMinutes) } : {}),
   };
 }
 
@@ -50,10 +95,55 @@ function atMs(date: IsoDate, minutes: number): number {
 
 const cut = (text: string, max = MAX_TITLE) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
+function fmtShortDur(min: number): string {
+  const m = Math.max(1, Math.round(min));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (!h) return `${r}p`;
+  return r ? `${h}g${r < 10 ? '0' : ''}${r}` : `${h}g`;
+}
+
+/** Dựng nội dung thẻ "Bản tin nhịp sáng" cho một ngày (tối đa 120 ký tự tiêu đề, 200 ký tự nội dung nhiều dòng). */
+export function buildMorningDigest(withRepeats: AppData, day: IsoDate): { title: string; body: string } | null {
+  const timed = withRepeats.tasks
+    .filter((t) => t.status === 'scheduled' && t.date === day && t.start !== undefined)
+    .sort((a, b) => (a.start as number) - (b.start as number) || a.duration - b.duration);
+  const untimed = withRepeats.tasks.filter((t) => t.status === 'scheduled' && t.date === day && t.start === undefined);
+  const undoneHabits = withRepeats.habits.filter((h) => !h.log[day]);
+  const taskTotal = timed.length + untimed.length;
+  if (taskTotal === 0 && undoneHabits.length === 0) return null;
+
+  const title =
+    taskTotal > 0 && undoneHabits.length > 0
+      ? `Nhịp ngày mới · ${taskTotal} việc · ${undoneHabits.length} thói quen`
+      : taskTotal > 0
+        ? `Nhịp ngày mới · ${taskTotal} việc trong ngày`
+        : `Nhịp ngày mới · ${undoneHabits.length} thói quen chờ tưới`;
+
+  const lines: string[] = [];
+  for (const t of timed.slice(0, 3)) {
+    lines.push(`${fmtClock(t.start as number)} ${cut(t.title, 34)} (${fmtShortDur(t.duration)})`);
+  }
+  if (timed.length === 0 && untimed.length > 0) {
+    for (const t of untimed.slice(0, 2)) lines.push(`• ${cut(t.title, 40)}`);
+  }
+  if (timed.length > 3) {
+    lines.push(`+${timed.length - 3} việc khác trên lịch`);
+  } else if (timed.length > 0 && untimed.length > 0 && lines.length < 3) {
+    lines.push(`+${untimed.length} việc chưa gán giờ`);
+  }
+  if (undoneHabits.length > 0 && lines.length < 3) {
+    const names = cut(undoneHabits.slice(0, 2).map((h) => h.name).join(', '), 38);
+    lines.push(`Mầm hôm nay: ${names}${undoneHabits.length > 2 ? ` (+${undoneHabits.length - 2})` : ''}`);
+  }
+  return { title: cut(title, MAX_TITLE), body: cut(lines.join('\n'), MAX_BODY) };
+}
+
 /**
  * Danh sách nhắc cho `REMINDER_DAYS` ngày kể từ `now`, theo thứ tự thời gian, tối đa `MAX_REMINDERS`.
  * - Việc đã có ngày giờ, chưa xong: báo trước giờ bắt đầu `leadMinutes` phút. Buổi lặp của chuỗi cũng tính.
  * - Thói quen có giờ nhắc `at` (khi bật nhắc thói quen): báo đúng giờ đó, bỏ ngày đã tick.
+ * - Tóm tắt buổi sáng (khi bật `morningDigest`): báo lịch trình trong ngày vào giờ đã chọn, 1 thẻ duy nhất.
  * - Mốc đã qua thì bỏ (`sinceMs` cho phép lùi mốc cắt, để bộ hẹn giờ trong app còn thấy nhắc vừa đến hạn).
  */
 export function computeReminders(data: AppData, now: Date, notify: NotifySettings = notifyOf(data), sinceMs: number = now.getTime()): Reminder[] {
@@ -62,6 +152,7 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
   const last = addDays(toIso(now), REMINDER_DAYS - 1);
   const nowMs = sinceMs;
   const out: Reminder[] = [];
+  const labelsById = new Map(data.labels.map((l) => [l.id, l]));
 
   const withRepeats = extendRepeatingTasks(data, first, last);
   // thói quen đã có khối riêng trên lịch hôm đó thì khối ấy tự nhắc, không nhắc đôi
@@ -75,12 +166,24 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
     if (t.date < first || t.date > last) continue;
     const fire = atMs(t.date, t.start) - lead * 60000;
     if (fire <= nowMs) continue;
+    const lb = labelsById.get(t.labelId);
+    const slug = iconSlugForLabel(t.labelId);
     out.push({
       key: `task:${t.id}:${t.date}:${t.start}`,
       fire_at: new Date(fire).toISOString(),
       title: cut(t.title),
       body: lead === 0 ? `Bắt đầu lúc ${fmtClock(t.start)}` : `Bắt đầu lúc ${fmtClock(t.start)} · còn ${lead} phút`,
       url: URL_TODAY,
+      kind: 'task',
+      pushUrl: `/hom-nay?n=task&p=${slug}&m=${Math.max(5, Math.min(720, Math.round(t.duration)))}`,
+      icon: reminderIconFor('task', t.labelId),
+      taskId: t.id,
+      date: t.date,
+      start: t.start,
+      duration: t.duration,
+      labelId: t.labelId,
+      labelName: lb?.name,
+      labelColor: lb?.color,
     });
   }
 
@@ -88,6 +191,7 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
     for (const h of data.habits) {
       const at = h.at ? parseClock(h.at) : null;
       if (at === null) continue;
+      const lb = labelsById.get(h.labelId);
       for (let day = first; day <= last; day = addDays(day, 1)) {
         if (h.log[day] || habitBlocks.has(`${h.id}:${day}`)) continue;
         const fire = atMs(day, at);
@@ -99,8 +203,40 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
           title: cut(h.name),
           body: cut(`Đến giờ ${h.name}`, MAX_BODY),
           url: URL_TODAY,
+          kind: 'habit',
+          pushUrl: '/hom-nay?n=habit',
+          icon: reminderIconFor('habit', h.labelId),
+          habitId: h.id,
+          date: day,
+          start: at,
+          labelId: h.labelId,
+          labelName: lb?.name,
+          labelColor: lb?.color ?? '#7CE3B0',
         });
       }
+    }
+  }
+
+  if (notify.morningDigest) {
+    const digestMin = validDigestMinutes(notify.digestMinutes);
+    for (let day = first; day <= last; day = addDays(day, 1)) {
+      const fire = atMs(day, digestMin);
+      if (fire <= nowMs) continue;
+      const digest = buildMorningDigest(withRepeats, day);
+      if (!digest) continue;
+      out.push({
+        key: `digest:${day}:${digestMin}`,
+        fire_at: new Date(fire).toISOString(),
+        title: digest.title,
+        body: digest.body,
+        url: URL_TODAY,
+        kind: 'digest',
+        pushUrl: '/hom-nay?n=digest',
+        icon: reminderIconFor('digest'),
+        date: day,
+        start: digestMin,
+        labelColor: '#FFD27A',
+      });
     }
   }
 
@@ -108,6 +244,72 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
   const seen = new Set<string>();
   const unique = out.filter((r) => (seen.has(r.key) ? false : (seen.add(r.key), true)));
   return unique.slice(0, MAX_REMINDERS);
+}
+
+/** Dựng cấu hình thông báo cục bộ giàu hình ảnh & nút thao tác nhanh từ một `Reminder` (khớp logic `public/sw.js`). */
+export function noticePayloadForReminder(
+  r: Reminder,
+  hour: number = new Date().getHours(),
+): {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+  icon: string;
+  image: string;
+  actions: Array<{ action: string; title: string }>;
+  actionUrls: Record<string, string>;
+} {
+  const kind: ReminderKind = r.kind ?? (r.key.startsWith('digest:') ? 'digest' : r.key.startsWith('habit:') ? 'habit' : 'task');
+  const icon = r.icon ?? reminderIconFor(kind, r.labelId);
+  const image = skyBannerForHour(hour);
+  if (kind === 'habit') {
+    return {
+      title: r.title,
+      body: r.body,
+      url: r.url || URL_TODAY,
+      tag: r.key,
+      icon,
+      image,
+      actions: [
+        { action: 'habits', title: 'Tưới thói quen' },
+        { action: 'today', title: 'Mở Hôm nay' },
+      ],
+      actionUrls: { habits: '/thoi-quen', today: '/hom-nay' },
+    };
+  }
+  if (kind === 'digest') {
+    return {
+      title: r.title,
+      body: r.body,
+      url: r.url || URL_TODAY,
+      tag: 'nhip-today-digest',
+      icon,
+      image,
+      actions: [
+        { action: 'today', title: 'Mở Hôm nay' },
+        { action: 'calendar', title: 'Xem Lịch ngày' },
+      ],
+      actionUrls: { today: '/hom-nay', calendar: '/lich' },
+    };
+  }
+  const focusParams = new URLSearchParams({ task: r.title });
+  if (r.duration && r.duration >= 5) focusParams.set('min', String(Math.round(r.duration)));
+  if (r.labelId) focusParams.set('p', r.labelId);
+  const durLabel = r.duration && r.duration >= 5 ? `Tập trung ${fmtShortDur(r.duration)}` : 'Bắt đầu tập trung';
+  return {
+    title: r.title,
+    body: r.body,
+    url: r.url || URL_TODAY,
+    tag: r.key,
+    icon,
+    image,
+    actions: [
+      { action: 'focus', title: durLabel },
+      { action: 'calendar', title: 'Xem Lịch' },
+    ],
+    actionUrls: { focus: `/tap-trung?${focusParams.toString()}`, calendar: '/lich' },
+  };
 }
 
 /** Các nhắc đã đến hạn trong khoảng `windowMs` gần đây (cho bộ hẹn giờ trong app, không báo lại nhắc quá cũ). */

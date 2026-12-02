@@ -19,29 +19,56 @@ export async function requestNotifyPermission(): Promise<NotifyPermission> {
   }
 }
 
+export interface NoticeAction {
+  action: string;
+  title: string;
+}
+
 export interface LocalNotice {
   title: string;
   body: string;
   url?: string;
   /** cùng tag thì thay thông báo cũ, tránh báo đôi khi mở nhiều tab */
   tag?: string;
+  icon?: string;
+  image?: string;
+  actions?: NoticeAction[];
+  actionUrls?: Record<string, string>;
+  silent?: boolean;
 }
 
 /** Hiện thông báo ngay trên máy: qua Service Worker nếu có (chạy được cả khi tab nền), không thì Notification thường. */
 export async function showLocalNotification(n: LocalNotice): Promise<boolean> {
   if (notifyPermission() !== 'granted') return false;
-  const options: NotificationOptions = { body: n.body, icon: '/icon-192.png', badge: '/badge-96.png', tag: n.tag, data: { url: n.url ?? '/hom-nay' } };
+  const tag = n.tag?.startsWith('digest:') ? 'nhip-today-digest' : n.tag;
+  const baseOptions: NotificationOptions = {
+    body: n.body,
+    icon: n.icon ?? '/icon-192.png',
+    badge: '/badge-96.png',
+    tag,
+    silent: n.silent,
+    data: { url: n.url ?? '/hom-nay', actionUrls: n.actionUrls },
+  };
   try {
     const reg = await getRegistration();
     if (reg) {
-      await reg.showNotification(n.title, options);
+      const richOptions: NotificationOptions & { image?: string; actions?: NoticeAction[] } = {
+        ...baseOptions,
+        ...(n.image ? { image: n.image } : {}),
+        ...(n.actions?.length ? { actions: n.actions } : {}),
+      };
+      try {
+        await reg.showNotification(n.title, richOptions);
+      } catch {
+        await reg.showNotification(n.title, baseOptions);
+      }
       return true;
     }
   } catch {
     /* thử cách thường bên dưới */
   }
   try {
-    new Notification(n.title, options);
+    new Notification(n.title, baseOptions);
     return true;
   } catch {
     return false;

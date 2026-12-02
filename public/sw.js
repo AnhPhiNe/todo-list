@@ -134,6 +134,103 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+function skyImageForNow() {
+  const hr = new Date().getHours();
+  if (hr >= 5 && hr < 10) return '/notify/sky-morning.png';
+  if (hr >= 10 && hr < 16) return '/notify/sky-day.png';
+  if (hr >= 16 && hr < 19) return '/notify/sky-sunset.png';
+  return '/notify/sky-night.png';
+}
+
+function fmtShortMinutes(min) {
+  const m = Math.max(1, Math.round(min));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (!h) return r + 'p';
+  return r ? h + 'g' + (r < 10 ? '0' : '') + r : h + 'g';
+}
+
+/** Suy icon thực vật, ảnh bầu trời và nút thao tác nhanh trên màn hình khóa từ {title, body, url, tag}. */
+function buildRichPushOptions(payload, title) {
+  const rawUrl = (payload && payload.url) || '/hom-nay';
+  const rawTag = (payload && payload.tag) || '';
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl, self.location.origin);
+    if (parsedUrl.origin !== self.location.origin) parsedUrl = new URL('/hom-nay', self.location.origin);
+  } catch (e) {
+    parsedUrl = new URL('/hom-nay', self.location.origin);
+  }
+
+  const nParam = parsedUrl.searchParams.get('n') || '';
+  const pSlug = parsedUrl.searchParams.get('p') || '';
+  const durMin = Number(parsedUrl.searchParams.get('m') || 0);
+  const kind =
+    nParam ||
+    (rawTag.indexOf('digest:') === 0
+      ? 'digest'
+      : rawTag.indexOf('habit:') === 0
+        ? 'habit'
+        : rawTag.indexOf('task:') === 0
+          ? 'task'
+          : '');
+
+  // Dọn các tham số nội bộ khỏi URL đích khi người dùng chạm thẳng vào thẻ thông báo
+  parsedUrl.searchParams.delete('n');
+  parsedUrl.searchParams.delete('p');
+  parsedUrl.searchParams.delete('m');
+  const cleanUrl = parsedUrl.pathname + (parsedUrl.search || '');
+
+  const validSlug = ['hoc', 'viec', 'sk', 'canhan'].indexOf(pSlug) >= 0 ? pSlug : 'canhan';
+  const icon =
+    (payload && payload.icon) ||
+    (kind === 'digest'
+      ? '/notify/icon-sun.png'
+      : kind === 'habit'
+        ? '/notify/icon-habit.png'
+        : kind === 'task'
+          ? '/notify/icon-' + validSlug + '.png'
+          : ICON);
+  const image = (payload && payload.image) || skyImageForNow();
+  const tag = rawTag.indexOf('digest:') === 0 ? 'nhip-today-digest' : rawTag || undefined;
+
+  let actions = [];
+  let actionUrls = {};
+  if (kind === 'task') {
+    const fp = new URLSearchParams({ task: title });
+    if (durMin >= 5 && durMin <= 720) fp.set('min', String(Math.round(durMin)));
+    if (pSlug) fp.set('p', validSlug);
+    actions = [
+      { action: 'focus', title: durMin >= 5 ? 'Tập trung ' + fmtShortMinutes(durMin) : 'Bắt đầu tập trung' },
+      { action: 'calendar', title: 'Xem Lịch' },
+    ];
+    actionUrls = { focus: '/tap-trung?' + fp.toString(), calendar: '/lich' };
+  } else if (kind === 'habit') {
+    actions = [
+      { action: 'habits', title: 'Tưới thói quen' },
+      { action: 'today', title: 'Mở Hôm nay' },
+    ];
+    actionUrls = { habits: '/thoi-quen', today: '/hom-nay' };
+  } else if (kind === 'digest') {
+    actions = [
+      { action: 'today', title: 'Mở Hôm nay' },
+      { action: 'calendar', title: 'Xem Lịch ngày' },
+    ];
+    actionUrls = { today: '/hom-nay', calendar: '/lich' };
+  }
+
+  const base = {
+    body: (payload && payload.body) || '',
+    icon,
+    badge: BADGE,
+    tag,
+    renotify: false,
+    data: { url: cleanUrl || '/hom-nay', actionUrls },
+  };
+  const rich = Object.assign({}, base, { image }, actions.length ? { actions } : {});
+  return { rich, base };
+}
+
 /** Thông báo đẩy: {title, body, url, tag} */
 self.addEventListener('push', (event) => {
   let payload = {};
@@ -143,20 +240,19 @@ self.addEventListener('push', (event) => {
     payload = { body: event.data ? event.data.text() : '' };
   }
   const title = (payload && payload.title) || 'Nhịp';
-  const options = {
-    body: (payload && payload.body) || '',
-    icon: ICON,
-    badge: BADGE,
-    tag: (payload && payload.tag) || undefined,
-    renotify: false,
-    data: { url: (payload && payload.url) || '/hom-nay' },
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
+  const built = buildRichPushOptions(payload, title);
+  event.waitUntil(
+    self.registration
+      .showNotification(title, built.rich)
+      .catch(() => self.registration.showNotification(title, built.base))
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const raw = (event.notification.data && event.notification.data.url) || '/hom-nay';
+  const data = (event.notification && event.notification.data) || {};
+  const actionUrls = data.actionUrls || {};
+  const raw = (event.action && actionUrls[event.action]) || data.url || '/hom-nay';
   let target;
   try {
     target = new URL(raw, self.location.origin);

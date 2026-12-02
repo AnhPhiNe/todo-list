@@ -68,3 +68,47 @@
 .m-ai-out.compact .m-ai-out-sub{display:flex;gap:6px;flex-wrap:wrap}
 .m-ai-out.compact .m-ai-out-sub button{min-height:44px;padding:0 10px;font:700 12.5px var(--fb,inherit);color:#DCD4FF;text-decoration:underline;text-underline-offset:3px}
 .m-ai-out.compact .m-ai-out-sub button:hover{color:#fff}
+
+/* ---- Xem trước thông báo trong Cài đặt ---- */
+.notify-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 13px;border-radius:18px;background:radial-gradient(120% 100% at 92% 0%,rgba(255,210,122,.14),transparent 62%),rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.12)}
+.notify-preview-art{display:flex;align-items:flex-start;gap:11px;min-width:0;flex:1 1 220px}
+.notify-preview-ic{width:38px;height:38px;border-radius:12px;flex:none;box-shadow:0 6px 16px rgba(0,0,0,.32)}
+.notify-preview-copy{min-width:0;display:flex;flex-direction:column;gap:2px}
+.notify-preview-copy strong{font:700 13.5px/1.3 var(--fb,inherit);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notify-preview-copy span{font-size:12px;line-height:1.4;color:rgba(255,255,255,.78);font-variant-numeric:tabular-nums}
+.notify-preview-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.notify-preview-pills i{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.88);font-variant-numeric:tabular-nums}
+.notify-sec--mobile .notify-preview>button{flex:1 1 100%;min-height:44px}
+
+/* ---- Thẻ nhắc việc Online nổi trong ứng dụng (LiveReminderStack) ---- */
+.lrem-stack{position:fixed;top:20px;right:20px;z-index:85;width:min(368px,calc(100vw - 24px));display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.lrem-card{pointer-events:auto;padding:13px 14px;border-radius:22px;background:radial-gradient(120% 95% at 94% -8%,color-mix(in srgb,var(--rem-c,#FFB45C) 24%,transparent),transparent 62%),rgba(11,19,36,.92);backdrop-filter:blur(28px) saturate(1.35);-webkit-backdrop-filter:blur(28px) saturate(1.35);border:1px solid rgba(255,255,255,.17);box-shadow:0 26px 56px -18px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.2);color:#fff;display:flex;flex-direction:column;gap:11px;animation:lremIn .26s var(--spring,cubic-bezier(.22,1,.36,1))}
+@keyframes lremIn{from{opacity:0;transform:translateY(-10px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.lrem-card{animation:none}}
+.lrem-top{display:flex;align-items:flex-start;gap:11px;min-width:0}
+.lrem-badge{width:42px;height:42px;border-radius:14px;flex:none;display:grid;place-items:center;background:color-mix(in srgb,var(--rem-c,#FFB45C) 16%,rgba(255,255,255,.06));border:1px solid color-mix(in srgb,var(--rem-c,#FFB45C) 36%,rgba(255,255,255,.12))}
+.lrem-svg{width:30px;height:30px;display:block}
+.lrem-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.lrem-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.lrem-title{font:700 15px/1.3 var(--fd,'Bricolage Grotesque',sans-serif);letter-spacing:-.015em;color:#fff;min-width:0;overflow-wrap:anywhere}
+.lrem-close{flex:none;width:28px;height:28px;margin:-3px -4px 0 0;border-radius:99px;display:grid;place-items:center;color:rgba(255,255,255,.65);background:transparent;border:0;cursor:pointer;transition:background .16s,color .16s}
+.lrem-close:hover,.lrem-close:focus-visible{background:rgba(255,255,255,.12);color:#fff}
+.lrem-close:focus-visible,.lrem-btn:focus-visible{outline:2px solid #FFD27A;outline-offset:2px}
+.lrem-body{margin:0;font:500 12.5px/1.45 var(--fb,inherit);color:rgba(255,255,255,.84);font-variant-numeric:tabular-nums}
+.lrem-body--digest{white-space:pre-line;line-height:1.5}
+.lrem-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.lrem-lbl{font-weight:700;color:#fff}
+.lrem-acts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.lrem-card .lrem-btn{min-height:36px;padding:0 14px;border-radius:999px;font:700 12.5px var(--fb,inherit);font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.09);color:#fff;transition:transform .16s,background .16s}
+.lrem-card .lrem-btn:hover{background:rgba(255,255,255,.16)}
+.lrem-card .lrem-btn:active{transform:scale(.97)}
+.lrem-card .lrem-btn--primary{background:#fff;color:#13221A;border-color:#fff}
+.lrem-card .lrem-btn--primary:hover{background:#F3F7F4}
+.lrem-card .lrem-btn--mint{background:rgba(124,227,176,.16);border-color:rgba(124,227,176,.42);color:#CFFCE4}
+.lrem-card .lrem-btn--mint:hover{background:rgba(124,227,176,.26)}
+.lrem-card .lrem-btn--ghost{margin-left:auto;color:rgba(255,255,255,.82)}
+@media (max-width:900px){
+  .lrem-stack{top:calc(max(10px,env(safe-area-inset-top)) + 6px);left:12px;right:12px;width:auto;max-width:420px;margin:0 auto}
+  .lrem-card .lrem-close{width:44px;height:44px;margin:-8px -8px 0 0}
+  .lrem-card .lrem-btn{min-height:44px;padding:0 16px;font-size:13px}
+}

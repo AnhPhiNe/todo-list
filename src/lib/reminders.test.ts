@@ -1,6 +1,6 @@
 import { emptyData } from '../store/seed';
 import type { AppData, Habit, Task, TaskSeries } from '../store/types';
-import { computeReminders, dueReminders, MAX_REMINDERS, notifyOf } from './reminders';
+import { computeReminders, dueReminders, MAX_REMINDERS, noticePayloadForReminder, notifyOf, skyBannerForHour } from './reminders';
 
 // 10/12/2026, 09:00 giờ máy
 const NOW = new Date(2026, 11, 10, 9, 0, 0);
@@ -130,5 +130,53 @@ describe('computeReminders', () => {
     const [rInvalid] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 9999 });
     expect(new Date(rInvalid.fire_at).getTime()).toBe(new Date(2026, 11, 10, 13, 50).getTime());
     expect(rInvalid.body).toBe('Bắt đầu lúc 14:00 · còn 10 phút');
+  });
+
+  it('gắn icon theo nhãn, pushUrl <= 200 ký tự và dựng nút thao tác màn hình khóa + ảnh bầu trời theo giờ', () => {
+    const [r] = computeReminders(withData({ tasks: [task({ labelId: 'hoc', duration: 45, title: 'Ôn giải tích chương 3' })] }), NOW, on);
+    expect(r.kind).toBe('task');
+    expect(r.icon).toBe('/notify/icon-hoc.png');
+    expect(r.pushUrl).toBe('/hom-nay?n=task&p=hoc&m=45');
+    expect(r.pushUrl!.length).toBeLessThanOrEqual(200);
+
+    const payload = noticePayloadForReminder(r, 17);
+    expect(payload.icon).toBe('/notify/icon-hoc.png');
+    expect(payload.image).toBe('/notify/sky-sunset.png');
+    expect(payload.actions).toEqual([
+      { action: 'focus', title: 'Tập trung 45p' },
+      { action: 'calendar', title: 'Xem Lịch' },
+    ]);
+    expect(payload.actionUrls.focus).toContain('/tap-trung?');
+    expect(payload.actionUrls.focus).toContain('min=45');
+    expect(skyBannerForHour(7)).toBe('/notify/sky-morning.png');
+    expect(skyBannerForHour(12)).toBe('/notify/sky-day.png');
+    expect(skyBannerForHour(22)).toBe('/notify/sky-night.png');
+  });
+
+  it('Bản tin nhịp sáng: tóm tắt nhiều dòng <= 200 ký tự, bỏ ngày trống, đổi khóa theo giờ và dùng chung tag nhip-today-digest', () => {
+    // Ngày hoàn toàn trống -> không sinh thông báo rác
+    expect(computeReminders(withData({}), NOW, { ...on, morningDigest: true, digestMinutes: 600 })).toEqual([]);
+
+    const data = withData({
+      tasks: [
+        task({ id: 't1', date: '2026-12-11', start: 510, duration: 45, title: 'Họp sản phẩm' }),
+        task({ id: 't2', date: '2026-12-11', start: 840, duration: 60, title: 'Viết báo cáo tuần' }),
+      ],
+      habits: [habit({ at: undefined, name: 'Uống nước ấm' })],
+    });
+    const list = computeReminders(data, NOW, { ...on, morningDigest: true, digestMinutes: 450 });
+    const d11 = list.find((r) => r.key === 'digest:2026-12-11:450');
+    expect(d11).toBeDefined();
+    expect(d11!.kind).toBe('digest');
+    expect(d11!.icon).toBe('/notify/icon-sun.png');
+    expect(d11!.title).toContain('Nhịp ngày mới · 2 việc · 1 thói quen');
+    expect(d11!.body).toContain('08:30 Họp sản phẩm (45p)');
+    expect(d11!.body).toContain('14:00 Viết báo cáo tuần (1g)');
+    expect(d11!.body).toContain('Mầm hôm nay: Uống nước ấm');
+    expect(d11!.body.length).toBeLessThanOrEqual(200);
+
+    const notice = noticePayloadForReminder(d11!, 7);
+    expect(notice.tag).toBe('nhip-today-digest');
+    expect(notice.actions[0]).toEqual({ action: 'today', title: 'Mở Hôm nay' });
   });
 });

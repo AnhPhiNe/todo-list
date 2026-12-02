@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { accountCode, CONTACT_THREADS_URL, fmtVnd, PLANS, planLine } from '../lib/plans';
@@ -7,6 +7,7 @@ import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import { FeedbackModal } from './FeedbackModal';
 import { NotifySettings } from './NotifySettings';
+import { LiveReminderStack, useLiveReminders } from './ReminderEngine';
 import { SettingsModal } from './SettingsModal';
 import { SupportSection } from './SupportSection';
 
@@ -181,6 +182,58 @@ describe('Cài đặt thông báo', () => {
       fireEvent.click(screen.getByRole('button', { name: '30 phút' }));
       expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 30, habits: false, extraNotify: 'v2-zero' });
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('bật Bản tin nhịp sáng, chọn giờ gửi giữ nguyên trường lạ và nút Gửi thử thông báo dựng thẻ nhắc Online', async () => {
+    useLiveReminders.getState().clear();
+    vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'granted', requestPermission: vi.fn() }));
+    const notifyWithExtra = { enabled: true, leadMinutes: 10, habits: true, extraNotify: 'giu-nguyen' };
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        settings: { ...emptyData().settings, notify: notifyWithExtra },
+      },
+    });
+    try {
+      render(
+        <MemoryRouter>
+          <NotifySettings variant="desktop" />
+          <LiveReminderStack />
+        </MemoryRouter>,
+      );
+
+      // Bấm Gửi thử thông báo -> thẻ nhắc Online hiện ngay kèm nút Tập trung
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi thử thông báo' }));
+      const liveRegion = await screen.findByRole('region', { name: 'Nhắc việc đến hạn' });
+      expect(liveRegion).toHaveTextContent('Hoàn thiện bản thiết kế khu vườn');
+      expect(liveRegion).toHaveTextContent('Tập trung');
+
+      // Bật Bản tin nhịp sáng & đổi sang 07:00 giữ nguyên extraNotify
+      fireEvent.click(screen.getByRole('switch', { name: 'Bản tin nhịp sáng' }));
+      expect(useStore.getState().data.settings.notify).toEqual({
+        enabled: true,
+        leadMinutes: 10,
+        habits: true,
+        morningDigest: true,
+        digestMinutes: 450,
+        extraNotify: 'giu-nguyen',
+      });
+      fireEvent.click(screen.getByRole('button', { name: '07:00' }));
+      expect(useStore.getState().data.settings.notify).toMatchObject({
+        morningDigest: true,
+        digestMinutes: 420,
+        extraNotify: 'giu-nguyen',
+      });
+
+      // Gửi thử ở chế độ Bản tin sáng -> ghi đè gọn thẻ xem thử cũ và đóng được
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi thử thông báo' }));
+      expect(liveRegion).toHaveTextContent('Nhịp ngày mới');
+      fireEvent.click(screen.getByRole('button', { name: /Đóng nhắc/ }));
+    } finally {
+      cleanup();
+      act(() => useLiveReminders.getState().clear());
       vi.unstubAllGlobals();
     }
   });

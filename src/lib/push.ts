@@ -73,7 +73,14 @@ export async function unsubscribePush(): Promise<void> {
 export async function pushReminders(items: readonly Reminder[]): Promise<boolean> {
   if (!supabase) return false;
   try {
-    const { error } = await supabase.rpc('replace_push_reminders', { p_items: items });
+    const payload = items.map((r) => ({
+      key: r.key,
+      fire_at: r.fire_at,
+      title: r.title,
+      body: r.body,
+      url: r.pushUrl ?? r.url,
+    }));
+    const { error } = await supabase.rpc('replace_push_reminders', { p_items: payload });
     return !error;
   } catch {
     return false;
