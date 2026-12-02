@@ -144,6 +144,27 @@
 .settings-field > input::placeholder { color: var(--settings-muted); }
 .settings-account, .settings-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .settings-account { justify-content: space-between; }
+.settings-import-preview {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--settings-line);
+}
+.settings-import-preview h4 { margin: 0; font-size: 14px; }
+.settings-import-name { overflow-wrap: anywhere; }
+.settings-import-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.settings-import-preview :is(th, td) {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--settings-line);
+  text-align: right;
+}
+.settings-import-preview :is(th, td):first-child { padding-left: 0; text-align: left; }
+.settings-import-preview th[scope="row"] { color: var(--settings-muted); font-weight: 500; }
 .settings-panel .mem-list { max-height: none; overflow: visible; }
 .settings-body--mobile { padding-inline: 16px; }
 .settings-body--mobile .settings-panel:not([hidden]) { padding-inline: 2px; }

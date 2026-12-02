@@ -1,10 +1,9 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
-import { GRID_START } from '../lib/calendar';
 import { addDays, fmtClock, fmtDayMonth, today } from '../lib/time';
 import { emptyData, makeId, seedData } from './seed';
 import { setWorkspaceAccount, workspaceAccount, workspaceKey } from './workspace';
-import { fold, type QuickAddResult } from '../lib/quickadd';
+import { fold, quickTaskSchedule, type QuickAddResult } from '../lib/quickadd';
 import { appDataSchema, MAX_SERIES_TITLE, type AppData, type Task, type Label, type RepeatCadence, type RepeatRule, type TaskSeries } from './types';
 import { createSeries, extendRepeatingTasks, repeatDates } from './repeat';
 import { stampMoves } from '../lib/insights';
@@ -49,16 +48,21 @@ interface Toast {
 
 const HISTORY_LIMIT = 30;
 
+interface HistoryEntry {
+  data: AppData;
+  onUndo?: () => void;
+}
+
 interface State {
   data: AppData;
   cloudVersion: number | null;
   cloudPending: boolean;
   toast: Toast | null;
   /** các bản dữ liệu trước mỗi thay đổi, để hoàn tác nhiều bước (không lưu lại khi tải trang) */
-  history: AppData[];
+  history: HistoryEntry[];
 
   /** Chạy một thay đổi, lưu bản trước đó để hoàn tác và hiện thông báo. */
-  change: (message: string, mutate: (d: AppData) => AppData) => void;
+  change: (message: string, mutate: (d: AppData) => AppData, onUndo?: () => void) => void;
   /** Hoàn tác thay đổi gần nhất, dùng được cả khi thông báo đã tắt. */
   undo: () => void;
   say: (message: string) => void;
@@ -118,24 +122,26 @@ export const useStore = create<State>()(
       toast: null,
       history: [],
 
-      change: (message, mutate) => {
+      change: (message, mutate, onUndo) => {
         const before = get().data;
         // stampMoves ở chung một chỗ nên mọi đường đổi lịch (kéo thả, sửa, Xếp lại, Trợ lý) đều được đếm
         const after = stampMoves(before, stampDone(before, mutate(before)));
         const id = ++toastSeq;
         set((s) => ({
           data: after,
-          history: [...s.history, before].slice(-HISTORY_LIMIT),
+          history: [...s.history, { data: before, onUndo }].slice(-HISTORY_LIMIT),
           toast: { id, message, undoable: true },
         }));
       },
       undo: () => {
         const { history } = get();
-        if (!history.length) {
+        const entry = history.at(-1);
+        if (!entry) {
           set({ toast: { id: ++toastSeq, message: 'Không còn gì để hoàn tác' } });
           return;
         }
-        set({ data: history[history.length - 1], history: history.slice(0, -1), toast: { id: ++toastSeq, message: 'Đã hoàn tác' } });
+        set({ data: entry.data, history: history.slice(0, -1), toast: { id: ++toastSeq, message: 'Đã hoàn tác' } });
+        entry.onUndo?.();
       },
       say: (message) => set({ toast: { id: ++toastSeq, message } }),
       dismissToast: () => set({ toast: null }),
@@ -144,13 +150,11 @@ export const useStore = create<State>()(
       resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', (d) => ({ ...seedData(today()), memories: d.memories })),
       addQuickTask: (parsed, scheduledDate, start) => {
         if (!parsed.title) return null;
-        const duration = Math.max(1, Math.min(1440, Math.round(parsed.duration ?? 30)));
-        const targetDate = scheduledDate ?? parsed.date;
-        const rawStart = start ?? parsed.start;
-        const targetStart =
-          targetDate && rawStart !== undefined
-            ? Math.max(0, Math.min(1439, Math.min(Math.max(GRID_START, Math.round(rawStart)), Math.max(0, 1440 - duration))))
-            : undefined;
+        const { date: targetDate, start: targetStart, duration, issue } = quickTaskSchedule(parsed, scheduledDate, start);
+        if (issue) {
+          get().say(issue);
+          return null;
+        }
         const dueTime =
           parsed.dueTime !== undefined ? Math.max(0, Math.min(1439, Math.round(parsed.dueTime))) : undefined;
         const resolveLabel = (existingLabels: Label[]) => {

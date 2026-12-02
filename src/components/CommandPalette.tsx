@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { isRealEnter } from '../lib/keys';
-import { parseQuickAdd } from '../lib/quickadd';
+import { parseQuickAdd, quickTaskSchedule } from '../lib/quickadd';
 import { today, nowMinutes, fmtDuration } from '../lib/time';
 import { askAgent } from '../lib/agentActions';
 import { foldVi } from '../lib/fold';
@@ -19,6 +19,7 @@ interface Item {
   icon?: IconName;
   dot?: string;
   tone?: 'gold' | 'ai' | 'rose' | 'mint';
+  issue?: string;
   run: () => void;
 }
 
@@ -107,6 +108,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           out.push({ key: 'h' + h.id, section: 'Thói quen hôm nay', label: h.name, hint: h.log[td] ? 'Đã xong ✓' : 'Chưa tick', icon: 'leaf', run: go('/thoi-quen') }),
         );
       const parsed = parseQuickAdd(raw, { today: td, now: nowMinutes(), labels: data.labels });
+      const issue = parsed.title ? quickTaskSchedule(parsed).issue : undefined;
       const addLabel =
         parsed.title && parsed.repeat
           ? `Tạo việc lặp “${parsed.title}”`
@@ -117,7 +119,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         key: 'add',
         section: 'Tạo nhanh',
         label: addLabel,
-        hint: 'Enter',
+        hint: issue ? undefined : 'Enter',
+        issue,
         icon: parsed.title && parsed.repeat ? 'repeat' : 'plus',
         tone: 'mint',
         run: () => {
@@ -138,6 +141,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   if (!open) return <div className="nscrim" />;
 
   const choose = (it: Item) => {
+    if (it.issue) return;
     onClose();
     it.run();
   };
@@ -156,6 +160,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const sections: string[] = [];
   items.forEach((i) => !sections.includes(i.section) && sections.push(i.section));
+  const quickAddIssue = items.find((item) => item.issue)?.issue;
 
   return (
     <div
@@ -181,6 +186,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             Esc
           </button>
         </div>
+        {quickAddIssue && (
+          <p className="quick-add-error nmod-quick-error" role="status">{quickAddIssue}</p>
+        )}
         <div className="nmod-b">
           {sections.map((sec) => {
             const rows = items.filter((i) => i.section === sec);
@@ -192,6 +200,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   key={it.key}
                   type="button"
                   className={'nmod-row' + (i === idx ? ' on' : '')}
+                  aria-disabled={it.issue ? true : undefined}
                   onMouseMove={() => setIdx(i)}
                   onClick={() => choose(it)}
                 >

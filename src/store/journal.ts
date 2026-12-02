@@ -103,8 +103,12 @@ export function saveEntry(entry: JournalEntry, message: string) {
 }
 
 export function deleteEntry(date: IsoDate, message: string) {
+  const removedDraft = drafts[date];
   clearDraft(date);
-  useStore.getState().change(message, (d) => ({ ...d, journal: removeEntry(d.journal, date) }));
+  useStore.getState().change(message, (d) => ({ ...d, journal: removeEntry(d.journal, date) }), () => {
+    // Nếu đã viết nháp mới sau khi xóa, giữ phần vừa nhập.
+    if (removedDraft && !drafts[date]) setDraft(date, removedDraft);
+  });
 }
 
 /* ---------- đặt việc quan trọng nhất vào ngày mai ---------- */

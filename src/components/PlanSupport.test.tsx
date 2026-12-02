@@ -85,6 +85,31 @@ it('mục Hỗ trợ: có câu cam kết, mở báo lỗi gấp, hiện Nhắn q
 });
 
 describe('Cài đặt thông báo', () => {
+  it('xem trước và hủy nhập được, chỉ thay dữ liệu sau khi bấm xác nhận', async () => {
+    useAuth.setState({ user: null });
+    const store = useStore.getState();
+    store.addTask({ title: 'Việc đang có' });
+    const existing = useStore.getState().data;
+    const onClose = vi.fn();
+    const { container } = render(<SettingsModal open onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dữ liệu & Quyền riêng tư' }));
+    const picker = container.querySelector('input[type="file"]')!;
+    const backup = new File([], 'nhip-test.json', { type: 'application/json' });
+    Object.defineProperty(backup, 'text', { value: async () => JSON.stringify({ app: 'nhip', version: 1, data: emptyData() }) });
+    fireEvent.change(picker, { target: { files: [backup] } });
+    expect(await screen.findByRole('heading', { name: 'Xem trước bản sao lưu' })).toHaveFocus();
+    expect(screen.getByRole('row', { name: 'Việc 1 0' })).toBeVisible();
+    expect(useStore.getState().data).toBe(existing);
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy nhập' }));
+    expect(useStore.getState().data).toBe(existing);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.change(picker, { target: { files: [backup] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Thay dữ liệu' }));
+    expect(useStore.getState().data.tasks).toEqual([]);
+    expect(onClose).toHaveBeenCalledOnce();
+    useStore.getState().undo();
+    expect(useStore.getState().data).toBe(existing);
+  });
   it('bật xin quyền rồi lưu cài đặt, đổi số phút và tắt nhắc thói quen', async () => {
     useAuth.setState({ user: null });
     const requestPermission = vi.fn().mockImplementation(async () => {

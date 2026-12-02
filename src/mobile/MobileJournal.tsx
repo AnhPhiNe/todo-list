@@ -336,7 +336,6 @@ export function MobileJournal() {
               onClick={() => {
                 deleteEntry(readEntry.date, 'Đã xóa trang nhật ký');
                 setReadEntry(null);
-                say('Đã xóa trang nhật ký.');
               }}
             >
               <MIcon name="trash" size={14} /> Xóa trang nhật ký này

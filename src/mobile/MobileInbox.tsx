@@ -73,10 +73,14 @@ export function MobileInbox() {
     });
   };
 
-  const selectedTask = inboxAll.find((t) => t.id === activeId) ?? null;
+  // Giữ form đang sửa nếu đồng bộ đã chuyển việc khỏi Hộp việc.
+  const selectedTask = (editing ? data.tasks : inboxAll).find((t) => t.id === activeId) ?? null;
 
   useEffect(() => {
-    if (!selectedTask) setEditing(false);
+    if (!selectedTask) {
+      setEditing(false);
+      setActiveId(null);
+    }
   }, [selectedTask]);
 
   const slot1 = selectedTask ? nextFreeStart(todayEvs, fromNow, selectedTask.duration) : null;

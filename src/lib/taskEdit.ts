@@ -67,6 +67,17 @@ export function draftFromTask(t: Task): TaskDraft {
   };
 }
 
+export function mergeTaskDraft(base: TaskDraft, edited: TaskDraft, latest: TaskDraft) {
+  const draft = { ...latest };
+  const conflicts: Array<keyof TaskDraft> = [];
+  for (const field of Object.keys(edited) as Array<keyof TaskDraft>) {
+    if (edited[field] === base[field]) continue;
+    Object.assign(draft, { [field]: edited[field] });
+    if (latest[field] !== base[field] && latest[field] !== edited[field]) conflicts.push(field);
+  }
+  return { draft, conflicts };
+}
+
 /** Giờ gõ vào -> phút làm tròn 5 phút; giữ nguyên giá trị cũ nếu người dùng không đổi chữ. */
 function readTime(text: string, original: number | undefined): number | null | 'bad' {
   if (!text.trim()) return null;
@@ -94,10 +105,11 @@ export function nextStatus(task: Task, draft: Pick<TaskDraft, 'date' | 'done'> &
 export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = false): DraftResult {
   const errors: DraftResult['errors'] = {};
   const warnings: string[] = [];
+  const original = draftFromTask(task);
 
   const title = draft.title.trim();
   if (!title) errors.title = 'Hãy đặt tên cho việc.';
-  else if (title.length > TITLE_MAX) errors.title = `Tên tối đa ${TITLE_MAX} ký tự.`;
+  else if (draft.title !== original.title && title.length > TITLE_MAX) errors.title = `Tên tối đa ${TITLE_MAX} ký tự.`;
 
   const date = draft.date;
   if (date && !isIso(date)) errors.date = 'Ngày chưa hợp lệ.';
@@ -142,25 +154,22 @@ export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = fal
   if (Object.keys(errors).length) return { errors, dirty: false, warnings };
 
   const status = nextStatus(task, draft);
-  const patch: NonNullable<DraftResult['patch']> = {
-    title,
-    labelId: draft.labelId,
-    duration,
-    status,
-    date: date || undefined,
-    start: date ? start : undefined,
-    due,
-    dueTime: due ? dueTime : undefined,
-    urgent: draft.urgent ? true : undefined,
-  };
-  const dirty = (Object.keys(patch) as Array<keyof Task>).some((k) =>
-    k === 'urgent' ? Boolean(task.urgent) !== Boolean(patch.urgent) : task[k] !== patch[k],
-  );
+  const patch: NonNullable<DraftResult['patch']> = {};
+  if (draft.title !== original.title && title !== task.title) patch.title = title;
+  if (draft.labelId !== task.labelId) patch.labelId = draft.labelId;
+  if (duration !== task.duration) patch.duration = duration;
+  if (draft.date !== original.date) patch.date = date || undefined;
+  if ((draft.date !== original.date || draft.time !== original.time) && start !== task.start) patch.start = start;
+  if (draft.due !== original.due) patch.due = due;
+  if ((draft.due !== original.due || draft.dueTime !== original.dueTime) && dueTime !== task.dueTime) patch.dueTime = dueTime;
+  if (draft.urgent !== original.urgent) patch.urgent = draft.urgent ? true : undefined;
+  if (status !== task.status && (draft.date !== original.date || draft.done !== original.done || draft.later !== original.later)) patch.status = status;
+  const dirty = Object.keys(patch).length > 0;
 
   let message: string | undefined;
   if (dirty) {
-    if (status === 'done' && task.status !== 'done') message = `Đã xong “${title}”`;
-    else if (status !== 'done' && task.status === 'done') message = `Đã bỏ dấu xong “${title}”`;
+    if (patch.status === 'done') message = `Đã xong “${title}”`;
+    else if (patch.status && task.status === 'done') message = `Đã bỏ dấu xong “${title}”`;
     else message = `Đã lưu “${title}”`;
   }
   const placed = date && start !== undefined ? { date, start, duration } : undefined;

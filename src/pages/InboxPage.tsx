@@ -10,7 +10,7 @@ import { currentGoogleBusy } from '../lib/googleCalendar';
 import { dropPatch, type Column } from '../lib/board';
 import { dueInfo, dueIsSoon } from '../lib/due';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
-import { parseQuickAdd, type QuickAddRepeat } from '../lib/quickadd';
+import { parseQuickAdd, quickTaskSchedule, type QuickAddRepeat } from '../lib/quickadd';
 import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
 import { isRealEnter } from '../lib/keys';
 import { WEEKDAY_SHORT, addDays, diffDays, fmtClock, fmtDayMonth, fmtDuration, nowMinutes, today, weekday } from '../lib/time';
@@ -115,6 +115,7 @@ export function InboxPage() {
   }, [labels, labelFilter]);
 
   const parsed = useMemo(() => (text.trim() ? parseQuickAdd(text, { today: td, now, labels }) : null), [text, td, now, labels]);
+  const quickScheduleIssue = parsed ? quickTaskSchedule(parsed, plantToday && !parsed.date && !parsed.repeat ? td : undefined).issue : undefined;
 
   // chọn việc đầu tiên khi mở trang hoặc khi việc đang chọn không còn
   useEffect(() => {
@@ -196,7 +197,7 @@ export function InboxPage() {
   };
 
   const addFromInput = () => {
-    if (!parsed || !parsed.title) return;
+    if (!parsed || !parsed.title || quickScheduleIssue) return;
     const scheduledInText = Boolean(parsed.date || parsed.repeat);
     const id = addQuickTask(parsed, plantToday && !scheduledInText ? td : undefined);
     if (!id) return;
@@ -523,6 +524,8 @@ export function InboxPage() {
             }}
             autoComplete="off"
             aria-label={plantToday ? 'Gieo một việc hôm nay' : 'Thêm việc mới'}
+            aria-invalid={quickScheduleIssue ? true : undefined}
+            aria-describedby={quickScheduleIssue ? 'inbox-time-issue' : undefined}
             placeholder={plantToday ? 'Gieo một việc hôm nay… ví dụ: Ôn đề 30p' : 'Thêm việc… ví dụ: nộp báo cáo thứ 6 lúc 9h #công-việc'}
           />
           <kbd>N</kbd>
@@ -583,12 +586,13 @@ export function InboxPage() {
                     Gấp
                   </span>
                 )}
-                <span className="tip" style={{ marginLeft: 'auto' }}>
+                {!quickScheduleIssue && <span className="tip" style={{ marginLeft: 'auto' }}>
                   {parsed.repeat ? 'Enter để tạo việc lặp' : parsed.date ? 'Enter để xếp lịch' : 'Enter để thêm'}
-                </span>
+                </span>}
               </>
             )}
         </div>
+        {quickScheduleIssue && <p className="quick-add-error" id="inbox-time-issue" role="status">{quickScheduleIssue}</p>}
         <div className="lbar" role="group" aria-label="Lọc theo nhãn">
           <button type="button" className={'lc' + (!labelFilter ? ' on' : '')} onClick={() => setLabelFilter(null)}>
             Tất cả <b>{counts(null)}</b>

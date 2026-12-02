@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { isRealEnter } from '../lib/keys';
-import { asDeadline, parseQuickAdd, type QuickAddRepeat } from '../lib/quickadd';
+import { asDeadline, parseQuickAdd, quickTaskSchedule, type QuickAddRepeat } from '../lib/quickadd';
 import { WEEKDAY_SHORT, fmtClock, fmtDayMonth, fmtDuration, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
@@ -31,6 +31,8 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
   const effective = parsed && canSwitchTime && timeMode === 'due' ? asDeadline(parsed, today) : parsed;
   const label = labels.find((item) => item.id === effective?.labelId);
   const forToday = destination === 'today';
+  const targetDate = forToday && !effective?.date && !effective?.repeat ? today : undefined;
+  const issue = effective ? quickTaskSchedule(effective, targetDate).issue : undefined;
   const heading = forToday ? 'Gieo một việc hôm nay' : 'Thêm việc nhanh';
   const hasDetails = Boolean(
     effective &&
@@ -53,9 +55,8 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
         : 'Thêm vào Hộp việc';
 
   const submit = () => {
-    if (!effective?.title) return;
-    addQuickTask(effective, forToday && !effective.date && !effective.repeat ? today : undefined);
-    onClose();
+    if (!effective?.title || issue) return;
+    if (addQuickTask(effective, targetDate)) onClose();
   };
 
   return (
@@ -83,6 +84,8 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
           }}
           placeholder="VD: Ôn đề 30p #học-tập"
           aria-label="Nội dung việc mới"
+          aria-invalid={issue ? true : undefined}
+          aria-describedby={issue ? 'quick-task-time-issue' : undefined}
           maxLength={300}
         />
         {effective && hasDetails && (
@@ -133,7 +136,8 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
             </button>
           </div>
         )}
-        <button type="button" className="m-btn m-btn--primary m-btn--tall" disabled={!effective?.title} onClick={submit}>
+        {issue && <p className="quick-add-error" id="quick-task-time-issue" role="status">{issue}</p>}
+        <button type="button" className="m-btn m-btn--primary m-btn--tall" disabled={!effective?.title || Boolean(issue)} onClick={submit}>
           {submitLabel}
         </button>
       </div>

@@ -1,6 +1,6 @@
 import { addDays, today } from '../lib/time';
 import { emptyData } from './seed';
-import { createSeries, extendRepeatingTasks, moveSeriesFrom, moveSeriesIssue, recurrenceConflict } from './repeat';
+import { createSeries, extendRepeatingTasks, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, rescheduleSeriesFrom } from './repeat';
 import { useStore } from './store';
 import { appDataSchema } from './types';
 
@@ -92,6 +92,30 @@ describe('dời chuỗi không sinh buổi trùng', () => {
     const data = week();
     expect(moveSeriesIssue(data, 'toeic:2026-12-10', '2026-12-08', 1020)).toContain('Thứ ba');
     expect(moveSeriesFrom(data, 'toeic:2026-12-10', '2026-12-08', 1020, 'moi')).toBe(data);
+  });
+
+  it('gộp thứ Năm vào thứ Ba vẫn giữ buổi thứ Năm đã đổi tên riêng', () => {
+    const data = week();
+    data.tasks = data.tasks.map((t) => t.repeatOn === '2026-12-17' ? { ...t, title: 'Ôn riêng bài khó' } : t);
+    const merged = moveSeriesFrom(data, 'toeic:2026-12-10', '2026-12-15', 1140, 'moi');
+    const restored = extendRepeatingTasks(appDataSchema.parse(merged), '2026-12-01', '2026-12-31');
+    expect(restored.tasks.filter((t) => t.date === '2026-12-17')).toMatchObject([
+      { title: 'Ôn riêng bài khó', start: 1140 },
+    ]);
+    expect(restored.tasks.filter((t) => t.date === '2026-12-15')).toHaveLength(1);
+  });
+
+  it('đổi cả chuỗi giữ buổi tùy chỉnh, một kỳ đã bỏ qua và không tạo trùng kỳ', () => {
+    const source = { ...classSeries, skipped: ['2026-12-15'] };
+    const data = extendRepeatingTasks(createSeries(emptyData(), source), '2026-12-01', '2026-12-31');
+    data.tasks = data.tasks.map((t) => t.repeatOn === '2026-12-17' ? { ...t, duration: 90, urgent: true, note: 'Ghi chú riêng' } : t);
+    const changed = rescheduleSeriesFrom(data, source.id, '2026-12-10', [1, 3], 1020, 'moi');
+    const restored = extendRepeatingTasks(appDataSchema.parse(changed), '2026-12-01', '2026-12-31');
+    expect(restored.tasks.filter((t) => t.date === '2026-12-17')).toMatchObject([
+      { duration: 90, urgent: true, note: 'Ghi chú riêng', start: 1140 },
+    ]);
+    expect(restored.tasks.find((t) => t.date === '2026-12-10')?.start).toBe(1020);
+    expect(restored.tasks.some((t) => t.date === '2026-12-15')).toBe(false);
   });
 
   it('chuỗi hằng ngày không dời lùi về trước buổi được chọn', () => {

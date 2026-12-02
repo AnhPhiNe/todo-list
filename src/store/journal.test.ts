@@ -71,14 +71,19 @@ describe('lưu, sửa, xóa nhật ký', () => {
     expect(same).toHaveLength(1);
     expect(same[0].mood).toBe(0);
   });
-  it('xóa rồi hoàn tác khôi phục nguyên trang', () => {
+  it('xóa rồi hoàn tác khôi phục trang đã lưu và nháp đang viết', () => {
     saveEntry({ date: TODAY, mood: 2, answers: ['a', 'b', 'c'] }, 'x');
-    setDraft(TODAY, { mood: 2, answers: ['a', 'b', 'c'], free: '' });
+    setDraft(TODAY, { mood: 4, answers: ['nháp đang viết', '', ''], free: '' });
     deleteEntry(TODAY, 'xóa');
     expect(useStore.getState().data.journal.some((e) => e.date === TODAY)).toBe(false);
     expect(getDrafts()[TODAY]).toBeUndefined();
+    useStore.getState().addTask({ title: 'Việc thêm sau khi xóa' });
+    useStore.getState().undo();
+    expect(getDrafts()[TODAY]).toBeUndefined();
     useStore.getState().undo();
     expect(useStore.getState().data.journal.find((e) => e.date === TODAY)?.answers[0]).toBe('a');
+    resetDraftsFromStorage();
+    expect(getDrafts()[TODAY]).toMatchObject({ mood: 4, answers: ['nháp đang viết', '', ''] });
   });
 });
 

@@ -82,8 +82,8 @@ describe('taskEdit: kiểm tra hợp lệ', () => {
     const legacy = base({ start: 300, duration: 3 });
     const r = evalWith(legacy, { title: 'Đổi tên' });
     expect(r.errors).toEqual({});
-    expect(r.patch?.start).toBe(300);
-    expect(r.patch?.duration).toBe(3);
+    expect(r.patch).toEqual({ title: 'Đổi tên' });
+    expect(applyTaskPatch(legacy, r.patch!)).toMatchObject({ start: 300, duration: 3 });
   });
 
   it('không đổi gì thì không bẩn (kể cả khi task.urgent === false)', () => {
@@ -141,6 +141,27 @@ describe('taskEdit: trạng thái', () => {
 });
 
 describe('TaskEditor (hộp thoại)', () => {
+  it('lưu tên đã sửa cùng với giờ mới nhận được trong lúc form đang mở', () => {
+    load([base()]);
+    render(<TaskEditor taskId="t1" variant="dialog" onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Tên việc'), { target: { value: 'Chuẩn bị slide' } });
+    act(() => useStore.getState().updateTask('t1', { start: 660 }));
+    expect(screen.getByLabelText('Giờ bắt đầu')).toHaveValue('11:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(taskOf()).toMatchObject({ title: 'Chuẩn bị slide', start: 660 });
+  });
+
+  it('báo khi cả hai nơi sửa cùng trường và chỉ bỏ phần trùng nếu chọn bản mới', () => {
+    load([base()]);
+    render(<TaskEditor taskId="t1" variant="dialog" onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Tên việc'), { target: { value: 'Tên tại đây' } });
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '12:00' } });
+    act(() => useStore.getState().updateTask('t1', { start: 660 }));
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Dùng bản mới' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(taskOf()).toMatchObject({ title: 'Tên tại đây', start: 660 });
+  });
   it('lưu mọi thay đổi trong một lần hoàn tác', async () => {
     load([base({ due: '2026-12-10' })]);
     const before = taskOf();

@@ -17,6 +17,20 @@ export function occurrence(series: TaskSeries, date: IsoDate): Task {
   };
 }
 
+/** Buổi có thay đổi riêng cần được giữ khi thay mẫu của chuỗi, kể cả trường từ bản app mới hơn. */
+export function followsSeriesTemplate(task: Task, series: TaskSeries): boolean {
+  if (!task.repeatOn) return false;
+  const current: Record<string, unknown> = task;
+  const template: Record<string, unknown> = occurrence(series, task.repeatOn);
+  const fields = new Set([...Object.keys(current), ...Object.keys(template)]);
+  for (const field of fields) {
+    if (field === 'id' || field === 'createdAt' || field === 'moves') continue;
+    if (field === 'urgent' && !current.urgent) continue;
+    if (current[field] !== template[field]) return false;
+  }
+  return true;
+}
+
 type Pattern = Pick<TaskSeries, 'cadence' | 'firstDate' | 'until' | 'weekdays' | 'skipped'>;
 
 export function seriesOccursOn(series: Pattern, day: IsoDate): boolean {
@@ -98,7 +112,6 @@ export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, sta
     : [];
   const merge = source.cadence === 'weekly' && weekday(date) !== oldDay && remainingDays.includes(weekday(date));
   const futureSkipped = source.skipped.filter((day) => day >= cutoff);
-  const followsTemplate = (t: Task) => t.status === 'scheduled' && t.date === t.repeatOn && t.start === source.start;
   const keep: TaskSeries = {
     ...source, id: newSeriesId + ':keep', firstDate: cutoff, weekdays: remainingDays,
     skipped: futureSkipped.filter((day) => !isMovedDay(day)),
@@ -109,7 +122,7 @@ export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, sta
     const taskSeries = data.taskSeries!.flatMap((s) => (s.id !== source.id ? [s] : [closed, keep]));
     const tasks = data.tasks.flatMap((t): Task[] => {
       if (t.repeatSeriesId !== source.id || !t.repeatOn || t.repeatOn < cutoff) return [t];
-      if (isMovedDay(t.repeatOn) && followsTemplate(t)) return [];
+      if (isMovedDay(t.repeatOn) && followsSeriesTemplate(t, source)) return [];
       return [{ ...t, repeatSeriesId: keep.id }];
     });
     return extendRepeatingTasks({ ...data, tasks, taskSeries }, date);
@@ -126,7 +139,7 @@ export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, sta
     if (t.repeatSeriesId !== source.id || !t.repeatOn || t.repeatOn < cutoff) return [t];
     if (!isMovedDay(t.repeatOn)) return [{ ...t, repeatSeriesId: keep.id }];
     const repeatOn = addDays(t.repeatOn, shift);
-    if (t.id !== selected.id && !followsTemplate(t)) return [{ ...t, repeatSeriesId: moved.id, repeatOn }];
+    if (t.id !== selected.id && !followsSeriesTemplate(t, source)) return [{ ...t, repeatSeriesId: moved.id, repeatOn }];
     if (moved.until && repeatOn > moved.until) return [];
     return [{ ...t, repeatSeriesId: moved.id, repeatOn, date: repeatOn, start }];
   });
@@ -143,20 +156,24 @@ export function defaultSeriesUntil(firstDate: IsoDate): IsoDate {
 /**
  * Đổi lịch cả chuỗi từ `from` trở đi: chuỗi cũ dừng trước `from` (buổi quá khứ giữ nguyên), chuỗi mới cùng tên, thời lượng,
  * nhãn, ngày kết thúc chạy theo các thứ và giờ mới. Buổi còn đúng mẫu cũ từ `from` được bỏ để lịch mới thay;
- * buổi đã sửa riêng (dời, đổi giờ, đã xong) giữ nguyên.
+ * các buổi đã sửa riêng hoặc đã xong giữ nguyên.
  */
 export function rescheduleSeriesFrom(data: AppData, seriesId: string, from: IsoDate, weekdays: number[], start: number, newSeriesId: string): AppData {
   const source = data.taskSeries?.find((s) => s.id === seriesId);
   if (!source || !weekdays.length || data.taskSeries!.some((s) => s.id === newSeriesId)) return data;
   if (source.until && from > source.until) return data;
-  const followsTemplate = (t: Task) => t.status === 'scheduled' && t.date === t.repeatOn && t.start === source.start;
   const closed: TaskSeries = { ...source, until: addDays(from, -1), skipped: source.skipped.filter((day) => day < from) };
   const next: TaskSeries = {
     ...source, id: newSeriesId, firstDate: from, start, cadence: 'weekly',
-    weekdays: [...new Set(weekdays)].sort((a, b) => a - b), skipped: [],
+    weekdays: [...new Set(weekdays)].sort((a, b) => a - b), skipped: source.skipped.filter((day) => day >= from),
   };
   const taskSeries = data.taskSeries!.flatMap((s) => (s.id !== source.id ? [s] : [closed, next]));
-  const tasks = data.tasks.filter((t) => !(t.repeatSeriesId === source.id && t.repeatOn && t.repeatOn >= from && followsTemplate(t)));
+  const tasks = data.tasks.flatMap((t) => {
+    if (t.repeatSeriesId !== source.id || !t.repeatOn || t.repeatOn < from) return [t];
+    if (followsSeriesTemplate(t, source)) return [];
+    // Nếu lịch mới vẫn có kỳ này, dùng buổi đã sửa thay cho buổi theo mẫu.
+    return [seriesOccursOn(next, t.repeatOn) ? { ...t, repeatSeriesId: next.id } : t];
+  });
   return extendRepeatingTasks({ ...data, tasks, taskSeries }, from);
 }
 

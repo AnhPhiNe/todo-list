@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { addDays, fmtClock, fromIso, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../lib/time';
 import { makeId } from '../store/seed';
-import { moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates } from '../store/repeat';
+import { followsSeriesTemplate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates } from '../store/repeat';
 import { useStore } from '../store/store';
 import type { RepeatRule, TaskSeries } from '../store/types';
 import './repeat-editor.css';
@@ -75,6 +75,7 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
   const [time, setTime] = useState(initialStart === undefined ? '' : fmtClock(initialStart));
   const [scope, setScope] = useState('one');
   if (!task?.repeatOn || !source || task.status !== 'scheduled') return null;
+  const cutoff = task.repeatOn;
   if (!open) return <button type="button" className="b sm repeat-move-toggle" onClick={() => setOpen(true)}>Dời lịch lặp</button>;
   const [hour, minute] = time.split(':').map(Number);
   const start = hour * 60 + minute;
@@ -95,11 +96,20 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
   const preview = valid && !issue && scope === 'future' ? moveSeriesFrom(data, taskId, date, start, previewId) : data;
   const future: TaskSeries | undefined = preview.taskSeries?.find((s) => s.id === previewId);
   const merged = Boolean(scope === 'future' && valid && !issue && !future);
-  const dates = future ? repeatDates(future, date, addDays(date, 365)) : valid && !merged ? [date] : [];
+  const preserved = scope === 'future' && valid && !issue ? data.tasks.filter((t) =>
+    t.repeatSeriesId === source.id && t.repeatOn && t.repeatOn >= cutoff
+      && (source.cadence === 'daily' || weekday(t.repeatOn) === weekday(cutoff))
+      && (merged || t.id !== taskId) && !followsSeriesTemplate(t, source),
+  ) : [];
+  const preservedIds = new Set(preserved.map((t) => t.id));
+  const previewedSessions = new Map(preview.tasks.filter((t) => future && t.repeatSeriesId === future.id).map((t) => [t.repeatOn, t]));
+  const dates = future
+    ? repeatDates(future, date, addDays(date, 365)).filter((day) => !preservedIds.has(previewedSessions.get(day)?.id ?? ''))
+    : valid && !merged ? [date] : [];
   const conflicts = dates.flatMap((day) => {
-    const session = future ? preview.tasks.find((t) => t.repeatSeriesId === future.id && t.repeatOn === day) : task;
+    const session = future ? previewedSessions.get(day) : task;
     if (future && session && (session.status !== 'scheduled' || session.date !== day || session.start !== start)) return [];
-    const clash = recurrenceConflict(preview, day, start, task.duration, busy, session?.id ?? `${previewId}:${day}`);
+    const clash = recurrenceConflict(preview, day, start, session?.duration ?? future?.duration ?? task.duration, busy, session?.id ?? `${previewId}:${day}`);
     return clash ? [`${dayLabel(day)} · ${clash}`] : [];
   });
   return <div className="repeat-editor repeat-move">
@@ -112,7 +122,11 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
     {!valid && <p className="repeat-warning" role="alert">Kiểm tra ngày, giờ mới và ngày kết thúc chuỗi.</p>}
     {issue && <p className="repeat-warning" role="alert">{issue}</p>}
     {merged && <p className="repeat-note">Chuỗi đã có {WEEKDAY_LONG[weekday(date)].toLowerCase()}, nên các buổi dời sẽ gộp vào đó và không tạo buổi trùng.</p>}
-    {dates.length > 1 && <p className="repeat-note">Các buổi sau khi dời · {dates.slice(0, 4).map(dayLabel).join(' · ')}</p>}
+    {future && dates.length > 0 && <p className="repeat-note">Các buổi theo lịch mới · {dates.slice(0, 4).map(dayLabel).join(' · ')}{dates.length > 4 ? '…' : ''}</p>}
+    {preserved.length > 0 && <details className="repeat-note">
+      <summary>Giữ nguyên {preserved.length} buổi đã sửa riêng hoặc đã xong</summary>
+      <ul>{preserved.map((t) => <li key={t.id}>{dayLabel(t.date ?? t.repeatOn!)} · {t.title}</li>)}</ul>
+    </details>}
     {conflicts.length > 0 && <details className="repeat-warning"><summary>{conflicts.length} buổi trùng lịch{future ? ' trong năm tới' : ''}</summary>
       <ul>{conflicts.map((text, i) => <li key={i}>{text}</li>)}</ul></details>}
     <button type="button" className="b sm w" disabled={!valid || Boolean(issue)} onClick={apply}>Lưu thay đổi</button>

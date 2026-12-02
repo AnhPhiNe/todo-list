@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
 import { MOBILE_Q } from '../lib/useMedia';
-import { resetDraftsFromStorage } from '../store/journal';
+import { getDrafts, resetDraftsFromStorage, setDraft } from '../store/journal';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 
@@ -45,6 +45,34 @@ async function renderMobile(route = '/hom-nay') {
 }
 
 describe('Mobile-Native UI (src/mobile/)', () => {
+  it('giữ form sửa Hộp việc nếu nhận được lịch của việc từ nơi khác', async () => {
+    const task = { id: 'inbox-edit', title: 'Chuẩn bị bản nháp', labelId: 'canhan', duration: 30, status: 'inbox' as const, createdAt: '2026-12-01' };
+    useStore.setState({ data: { ...emptyData(), tasks: [task] } });
+    await renderMobile('/hop-viec');
+    fireEvent.click(await screen.findByRole('button', { name: /Chuẩn bị bản nháp/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Sửa/ }));
+    const edit = within(screen.getByRole('dialog', { name: 'Sửa việc' }));
+    fireEvent.change(edit.getByLabelText('Tên việc'), { target: { value: 'Tên mới' } });
+    act(() => useStore.getState().updateTask(task.id, { status: 'scheduled', date: '2026-12-03', start: 660 }));
+    expect(edit.getByLabelText('Giờ bắt đầu')).toHaveValue('11:00');
+    fireEvent.click(edit.getByRole('button', { name: 'Lưu' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Tên mới', status: 'scheduled', date: '2026-12-03', start: 660 });
+  });
+  it('hiện Hoàn tác sau khi xóa Ký ức và khôi phục nội dung nháp', async () => {
+    const date = '2026-12-01';
+    const saved = { date, mood: 2, answers: ['Trang cần khôi phục'] };
+    useStore.setState({ data: { ...emptyData(), journal: [saved] } });
+    const draft = { mood: 3, answers: ['Bản đang viết', '', ''] as [string, string, string], free: '' };
+    setDraft(date, draft);
+    await renderMobile('/nhat-ky');
+    fireEvent.click(await screen.findByRole('button', { name: /Ký ức/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Trang cần khôi phục/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa trang nhật ký này' }));
+    expect(useStore.getState().data.journal).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    expect(useStore.getState().data.journal).toEqual([saved]);
+    expect(getDrafts()[date]).toEqual(draft);
+  });
   it('gieo việc đầu tiên ngay trong Hôm nay và giữ Tab trong bảng thêm việc', async () => {
     useStore.setState({ data: emptyData() });
     await renderMobile();

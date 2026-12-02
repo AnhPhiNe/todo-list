@@ -186,6 +186,9 @@ html[data-nen="lai"] .page{background:rgba(14,24,44,.76);background:radial-gradi
 .nmod-in{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
 .nmod-in input{flex:1;border:0;background:transparent;outline:none;font-size:15.5px;font-weight:500;color:#fff}
 .nmod-in input::placeholder{color:var(--tx3)}
+.quick-add-error{margin:0;color:#FFCEC2;font-size:13px;line-height:1.45}
+.cap>.quick-add-error{padding-top:6px}
+.nmod-quick-error{padding:8px 18px 0}
 .nmod-esc{font:700 11.5px var(--fb);color:var(--tx2);padding:4px 9px;border-radius:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);transition:background .15s,color .15s}
 .nmod-esc:hover{background:rgba(255,255,255,.18);color:#fff}
 .nmod-b{padding:12px 16px 14px;overflow:auto;display:flex;flex-direction:column;gap:4px}

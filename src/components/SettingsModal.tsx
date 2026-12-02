@@ -5,7 +5,7 @@ import { today } from '../lib/time';
 import { SYNC_LABEL, trialQuotaLabel, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
-import { appDataSchema } from '../store/types';
+import { appDataSchema, type AppData } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
@@ -113,6 +113,12 @@ function SettingsGroup({ title, summary, icon, open, onToggle, children }: Setti
 
 type Panel = 'account' | 'personal' | 'notifications' | 'memory' | 'data' | 'support';
 
+interface BackupPreview {
+  account: string | null;
+  name: string;
+  data: AppData;
+}
+
 export function SettingsContent({
   variant,
   onClose,
@@ -134,7 +140,14 @@ export function SettingsContent({
   const [panel, setPanel] = useState<Panel | null>(() => syncState === 'conflict' || syncState === 'error' ? 'account' : null);
   const [signingOut, setSigningOut] = useState(false);
   const [confirm, setConfirm] = useState<'clear' | 'reset' | null>(null);
+  const [backup, setBackup] = useState<BackupPreview | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const importRequest = useRef(0);
+  const backupHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => () => { importRequest.current += 1; }, []);
+  useEffect(() => {
+    if (backup) backupHeading.current?.focus();
+  }, [backup]);
   const mobile = variant === 'mobile';
   const btn = mobile ? 'm-btn' : 'b sm';
   const primary = mobile ? 'm-btn m-btn--primary' : 'b sm w';
@@ -142,10 +155,16 @@ export function SettingsContent({
   const notify = notifyOf(data);
   const accountName = user ? profile?.displayName || user.email || 'Tài khoản Google' : undefined;
 
+  const cancelImport = () => {
+    importRequest.current += 1;
+    setBackup(null);
+  };
+
   const group = (key: Panel) => ({
     open: panel === key,
     onToggle: () => {
       setConfirm(null);
+      cancelImport();
       setPanel((current) => current === key ? null : key);
     },
   });
@@ -163,24 +182,33 @@ export function SettingsContent({
     say('Đã tải bản sao lưu về máy.');
   };
 
-  const importData = async (f: File | undefined) => {
+  const inspectBackup = async (f: File | undefined) => {
     if (!f) return;
+    const request = ++importRequest.current;
+    setBackup(null);
     const account = workspaceAccount();
     try {
       const json = JSON.parse(await f.text()) as { data?: unknown };
-      if (account !== workspaceAccount()) return;
+      if (account !== workspaceAccount() || request !== importRequest.current) return;
       const parsed = appDataSchema.safeParse(json.data ?? json);
       if (!parsed.success) {
         say('Tệp này không phải bản sao lưu của Nhịp.');
         return;
       }
-      change('Đã nhập dữ liệu từ bản sao lưu', () => parsed.data);
-      onClose();
+      setBackup({ account, name: f.name, data: parsed.data });
     } catch {
-      say('Không đọc được tệp này.');
-    } finally {
-      if (file.current) file.current.value = '';
+      if (account === workspaceAccount() && request === importRequest.current) say('Không đọc được tệp này.');
     }
+  };
+
+  const restoreBackup = (preview: BackupPreview) => {
+    if (preview.account !== workspaceAccount()) {
+      cancelImport();
+      say('Tài khoản đã thay đổi. Hãy chọn lại tệp sao lưu.');
+      return;
+    }
+    change('Đã nhập dữ liệu từ bản sao lưu', () => preview.data);
+    onClose();
   };
 
   const reset = (mode: 'clear' | 'reset') => {
@@ -264,8 +292,42 @@ export function SettingsContent({
           <div className="settings-actions">
             <button type="button" className={btn} onClick={exportData}>Tải bản sao</button>
             <button type="button" className={btn} onClick={() => file.current?.click()}>Nhập từ tệp</button>
-            <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => void importData(e.target.files?.[0])} />
+            <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => {
+              const selected = e.currentTarget.files?.[0];
+              e.currentTarget.value = '';
+              void inspectBackup(selected);
+            }} />
           </div>
+          {backup && (
+            <section className="settings-import-preview" aria-label="Xem trước bản sao lưu">
+              <h4 tabIndex={-1} ref={backupHeading}>Xem trước bản sao lưu</h4>
+              <p className="settings-import-name">{backup.name}</p>
+              <p>{user
+                ? 'Tệp này sẽ thay dữ liệu đang lưu của tài khoản. Thay đổi sẽ cập nhật trên các thiết bị khi đồng bộ.'
+                : 'Tệp này sẽ thay dữ liệu hiện tại trong trình duyệt này.'}</p>
+              <table>
+                <thead><tr><th scope="col">Dữ liệu</th><th scope="col">Hiện tại</th><th scope="col">Trong tệp</th></tr></thead>
+                <tbody>
+                  {([
+                    ['Việc', data.tasks.length, backup.data.tasks.length],
+                    ['Chuỗi lặp', data.taskSeries?.length ?? 0, backup.data.taskSeries?.length ?? 0],
+                    ['Thói quen', data.habits.length, backup.data.habits.length],
+                    ['Mục tiêu', data.goals.length, backup.data.goals.length],
+                    ['Trang nhật ký', data.journal.length, backup.data.journal.length],
+                    ['Phiên tập trung', data.focus.length, backup.data.focus.length],
+                    ['Nhãn', data.labels.length, backup.data.labels.length],
+                    ['Trí nhớ', data.memories.length, backup.data.memories.length],
+                  ] as const).map(([label, current, incoming]) => (
+                    <tr key={label}><th scope="row">{label}</th><td>{current}</td><td>{incoming}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="settings-actions">
+                <button type="button" className={btn} onClick={cancelImport}>Hủy nhập</button>
+                <button type="button" className={primary} onClick={() => restoreBackup(backup)}>Thay dữ liệu</button>
+              </div>
+            </section>
+          )}
         </div>
         <div className="settings-field">
           <b>Làm mới dữ liệu</b>

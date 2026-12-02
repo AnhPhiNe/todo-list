@@ -1,4 +1,5 @@
-import { addDays, fromIso, startOfWeek, toIso, weekday, type IsoDate } from './time';
+import { GRID_START } from './calendar';
+import { addDays, fmtClock, fromIso, startOfWeek, toIso, weekday, type IsoDate } from './time';
 import type { Label } from '../store/types';
 
 export interface QuickAddRepeat {
@@ -31,6 +32,21 @@ export interface QuickAddResult {
   dueTime?: number;
   /** lặp lại; chỉ tạo được chuỗi khi có cả `date` và `start` */
   repeat?: QuickAddRepeat;
+}
+
+/** Giữ nguyên giờ đã hiểu từ câu gõ. Nếu nằm ngoài khung của Lịch, để người dùng sửa câu trước khi lưu. */
+export function quickTaskSchedule(parsed: QuickAddResult, scheduledDate?: IsoDate, overrideStart?: number) {
+  const date = scheduledDate ?? parsed.date;
+  const start = overrideStart ?? parsed.start;
+  const duration = Math.max(1, Math.min(1440, Math.round(parsed.duration ?? 30)));
+  let issue: string | undefined;
+  if (start !== undefined) {
+    if (!date) issue = 'Chọn ngày trước khi hẹn giờ.';
+    else if (!Number.isInteger(start) || start >= 1440) issue = 'Giờ bắt đầu chưa hợp lệ.';
+    else if (start < GRID_START) issue = `Lịch bắt đầu từ ${fmtClock(GRID_START)}. Hãy chọn giờ hẹn khác.`;
+    else if (start + duration > 1440) issue = 'Việc phải kết thúc trước hoặc đúng 24:00. Hãy đổi giờ hẹn hoặc thời lượng.';
+  }
+  return { date, start, duration, issue };
 }
 
 /** Bỏ dấu từng ký tự nhưng giữ nguyên độ dài chuỗi để cắt đúng vị trí. */

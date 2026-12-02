@@ -10,6 +10,7 @@ import {
   draftFromTask,
   evaluateDraft,
   isTaskInActiveSeries,
+  mergeTaskDraft,
   MAX_DURATION,
   saveTaskEdit,
   snapTimeText,
@@ -96,7 +97,19 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
     return () => cancelAnimationFrame(raf);
   }, [embedded, resolvedTitleRef]);
 
-  const [draft, setDraft] = useState<TaskDraft>(() => draftFromTask(task));
+  const latest = useMemo(() => draftFromTask(task), [task]);
+  const [{ base, edited }, setEdit] = useState(() => ({ base: latest, edited: latest }));
+  const { draft, conflicts } = useMemo(() => mergeTaskDraft(base, edited, latest), [base, edited, latest]);
+  const setDraft = (update: (current: TaskDraft) => TaskDraft) => {
+    const next = update(draft);
+    const nextBase = { ...latest };
+    for (const field of Object.keys(edited) as Array<keyof TaskDraft>) {
+      if (edited[field] !== base[field] && next[field] !== latest[field]) {
+        Object.assign(nextBase, { [field]: base[field] });
+      }
+    }
+    setEdit({ base: nextBase, edited: next });
+  };
   const set = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const inActiveSeries = isTaskInActiveSeries(task, taskSeries);
@@ -106,15 +119,22 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
     [result.placed, draft.done, task.id, tasks, busy, taskSeries],
   );
   const hasErrors = Object.keys(result.errors).length > 0;
-  const canSave = !hasErrors && result.dirty;
+  const canSave = !hasErrors && conflicts.length === 0 && result.dirty;
   const sheet = variant === 'sheet';
   const inp = sheet ? 'te-input m-input' : 'te-input';
   const btn = sheet ? 'm-btn' : 'b sm';
   const btnPrimary = sheet ? 'm-btn m-btn--primary m-btn--tall' : 'b sm w';
 
   const save = () => {
-    if (!canSave || !result.patch || !result.message) return;
-    saveTaskEdit(task.id, result.patch, result.message);
+    if (!canSave) return;
+    const currentData = useStore.getState().data;
+    const current = currentData.tasks.find((t) => t.id === taskId);
+    if (!current) return;
+    const merged = mergeTaskDraft(base, edited, draftFromTask(current));
+    if (merged.conflicts.length) return;
+    const checked = evaluateDraft(current, merged.draft, isTaskInActiveSeries(current, currentData.taskSeries));
+    if (!checked.patch || !checked.message) return;
+    saveTaskEdit(current.id, checked.patch, checked.message);
     onSaved?.();
     onClose();
   };
@@ -129,6 +149,20 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
 
   const body = (
     <div className="te-form">
+      {conflicts.length > 0 && (
+        <div className="te-warn">
+          <p role="status">Việc này vừa được cập nhật ở nơi khác. Bạn muốn dùng giá trị nào cho các trường đã sửa ở cả hai nơi?</p>
+          <div className="te-links">
+            <button type="button" className="te-link" onClick={() => setEdit({ base: latest, edited: {
+              ...draft,
+              ...Object.fromEntries(conflicts.map((field) => [field, latest[field]])),
+            } })}>Dùng bản mới</button>
+            <button type="button" className="te-link" onClick={() => setEdit({ base: latest, edited: draft })}>
+              Giữ phần đang sửa
+            </button>
+          </div>
+        </div>
+      )}
       <label className="te-field">
         <span>Tên việc</span>
         <input
