@@ -110,7 +110,7 @@ export function busyMinutes(events: Ev[]): number {
 /** Tìm giờ trống gần nhất để đặt `duration` phút, bắt đầu từ `from`, bỏ qua việc `ignoreId`. */
 export function nextFreeStart(events: Ev[], from: number, duration: number, ignoreId?: string): number | null {
   const others = events.filter((e) => e.id !== ignoreId);
-  for (let s = Math.ceil(from / SNAP) * SNAP; s + duration <= DAY_END; s += SNAP) {
+  for (let s = Math.ceil(Math.max(from, GRID_START) / SNAP) * SNAP; s + duration <= DAY_END; s += SNAP) {
     if (!others.some((o) => overlaps(o, { start: s, duration }))) return s;
   }
   return null;

@@ -31,6 +31,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   window.matchMedia = origMatchMedia;
 });
 
@@ -218,7 +219,9 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('button', { name: 'Lên lịch' })).toBeVisible();
   });
 
-  it('Hôm nay kín thì Lên lịch mở form ngày mai và đợi xác nhận', async () => {
+  it('trước 06:00, nếu hôm nay kín thì Lên lịch mở form ngày mai và đợi xác nhận', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3, 0, 40));
     const td = today();
     useStore.setState({ data: { ...emptyData(), tasks: [
       { id: 'in', title: 'Việc đang chờ', labelId: 'canhan', duration: 30, status: 'inbox', createdAt: td },
@@ -276,6 +279,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByText(/TẬP TRUNG TRUNG BÌNH · 30 NGÀY/i)).toBeInTheDocument();
     rStats.unmount();
 
+    useStore.setState(({ data }) => ({ data: { ...data, journal: [] } }));
     await renderMobile('/nhat-ky');
     const memBefore = useStore.getState().data.journal.length;
     fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục/i }));
