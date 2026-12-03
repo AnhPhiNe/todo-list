@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { HintToggle } from '../components/HintToggle';
 import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
@@ -28,6 +29,7 @@ const isTyping = (el: HTMLElement | null) => !!el && (el.tagName === 'INPUT' || 
 
 /** Trang Thói quen: danh sách có tick và tick bù, chuỗi ngày, bảng 12 tuần và chi tiết thói quen đang chọn. */
 export function HabitsPage() {
+  const [params, setParams] = useSearchParams();
   const habits = useStore((s) => s.data.habits);
   const labels = useStore((s) => s.data.labels);
   const say = useStore((s) => s.say);
@@ -115,6 +117,13 @@ export function HabitsPage() {
   // phím N: thêm thói quen mới (dùng bản mới nhất của hàm qua ref)
   const openNew = useRef<() => void>(() => {});
   openNew.current = () => openPop(null, addBtn.current);
+  useEffect(() => {
+    if (params.get('them') !== '1') return;
+    openNew.current();
+    const next = new URLSearchParams(params);
+    next.delete('them');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.key.toLowerCase() !== 'n' || isTyping(e.target as HTMLElement)) return;

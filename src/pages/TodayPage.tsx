@@ -40,12 +40,12 @@ export function TodayPage() {
   const [version, setVersion] = useState(0);
   const [replanning, setReplanning] = useState(false);
   const name = greetingName(useStore((s) => s.data.settings), useAuth((s) => s.profile));
-  const week = useWeekCard(useClock().today);
+  const { today: td } = useClock();
+  const week = useWeekCard(td);
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const td = today();
     const store = useStore;
     let lastSig = signature(store.getState().data, td);
     /** đang tự ghi dữ liệu: thay đổi do chính cảnh gây ra thì không dựng lại cảnh */
@@ -88,6 +88,7 @@ export function TodayPage() {
             .data.tasks.filter((t) => t.date === td && (t.status === 'scheduled' || t.status === 'done'))
             .map((t) => ({ id: t.id, t: t.title, p: t.labelId, d: t.duration, b: 'today', dn: BASE, s: t.start, ...(t.status === 'done' ? { fin: 1 } : {}) })),
         saveTasks: (arr: Array<{ id?: string; fin?: number }>) => {
+          if (today() !== td) return;
           const s = store.getState();
           writing = true;
           try {
@@ -112,6 +113,7 @@ export function TodayPage() {
         stageOf: bushStage,
         bushLabel,
         saveHabits: (all: Array<{ id: string; log: Record<string, number> }>) => {
+          if (today() !== td) return;
           const s = store.getState();
           writing = true;
           try {
@@ -158,7 +160,7 @@ export function TodayPage() {
       dispose();
       root.innerHTML = '';
     };
-  }, [version, nav, name]);
+  }, [version, nav, name, td]);
 
-  return <><div className="pg-today" ref={rootRef} />{week.visible && <WeekCard summary={week.summary} onDismiss={week.dismiss} />}{replanning && <ReplanDialog date={today()} onClose={() => setReplanning(false)} />}</>;
+  return <><div className="pg-today" ref={rootRef} />{week.visible && <WeekCard summary={week.summary} onDismiss={week.dismiss} />}{replanning && <ReplanDialog date={td} onClose={() => setReplanning(false)} />}</>;
 }

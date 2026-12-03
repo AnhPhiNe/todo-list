@@ -7,6 +7,7 @@ import { occurrence } from '../../store/repeat';
 import { emptyData } from '../../store/seed';
 import { useStore } from '../../store/store';
 import type { AppData, Task, TaskSeries } from '../../store/types';
+import { HabitsPage } from '../HabitsPage';
 import { LichPage } from '../LichPage';
 
 class RO {
@@ -49,6 +50,80 @@ afterEach(() => {
 });
 
 describe('Lịch desktop: tay nắm đổi thời lượng và menu chuột phải', () => {
+  it('Tạo mới trên thanh bên mở đúng biểu mẫu Hộp việc, Lịch hoặc Thói quen', async () => {
+    localStorage.setItem('nhip-welcomed', '1');
+    load([]);
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/hom-nay']}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/hom-nay" element={<h1>Hôm nay</h1>} />
+            <Route path="/lich" element={<LichPage />} />
+            <Route path="/thoi-quen" element={<HabitsPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    const create = screen.getByRole('button', { name: 'Tạo mới' });
+    await user.click(create);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Việc trong Hộp việc' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(create).toHaveFocus();
+    expect(create).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(create);
+    await user.click(screen.getByRole('button', { name: 'Việc trong Hộp việc' }));
+    const inbox = within(screen.getByRole('dialog', { name: 'Thêm vào Hộp việc' }));
+    expect(inbox.queryByLabelText('Giờ bắt đầu')).toBeNull();
+    await user.type(inbox.getByLabelText('Tên việc mới'), 'Gọi cửa hàng');
+    await user.click(inbox.getByRole('button', { name: 'Lưu vào Hộp việc' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Gọi cửa hàng', status: 'inbox' });
+    expect(screen.getByRole('heading', { name: 'Hôm nay' })).toBeInTheDocument();
+
+    await user.click(create);
+    await user.click(screen.getByRole('link', { name: 'Việc trên Lịch' }));
+    const schedule = within(await screen.findByRole('dialog', { name: 'Thêm lịch mới' }));
+    expect(schedule.getByLabelText('Giờ bắt đầu')).toBeInTheDocument();
+    await user.click(schedule.getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(create);
+    await user.click(screen.getByRole('link', { name: 'Thói quen mới' }));
+    expect(await screen.findByRole('dialog', { name: 'Thói quen mới' })).toBeInTheDocument();
+  });
+
+  it('nhấp một lần vào ô trống, nhập giờ kết thúc và lưu đúng thời lượng', async () => {
+    load([]);
+    const { container } = renderLich('/lich?v=d');
+    const column = container.querySelector<HTMLElement>('.dcol')!;
+    const user = userEvent.setup();
+    await user.click(column);
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Thêm lịch mới' }));
+    expect(dialog.getByLabelText('Giờ bắt đầu')).toHaveValue('06:00');
+    expect(dialog.getByRole('button', { name: 'Lưu vào Lịch' })).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText('Tên việc mới'), { target: { value: 'Đọc tài liệu' } });
+    fireEvent.change(dialog.getByLabelText('Giờ kết thúc'), { target: { value: '06:45' } });
+    expect(dialog.getByText(/45 phút/)).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Lưu vào Lịch' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc tài liệu', start: 360, duration: 45 });
+  });
+
+  it('thêm việc chưa xếp từ nút trên thanh lịch', async () => {
+    load([]);
+    renderLich('/lich?v=m');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Thêm lịch mới' }));
+    fireEvent.change(dialog.getByLabelText('Tên việc mới'), { target: { value: 'Việc chưa đặt giờ' } });
+    await user.click(dialog.getByText('Tùy chọn lịch'));
+    await user.click(dialog.getByRole('button', { name: 'Lưu vào Hộp việc' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Việc chưa đặt giờ', status: 'inbox' });
+    expect(useStore.getState().data.tasks[0]?.date).toBeUndefined();
+  });
+
   it('tay nắm .rz có tooltip đổi thời lượng và khối việc được chọn mang class sel', () => {
     load([makeTask({ id: 't1', title: 'Họp nhóm sáng' })]);
     renderLich('/lich?v=w');

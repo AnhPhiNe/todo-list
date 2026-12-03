@@ -4,7 +4,7 @@ import { getDrafts, resetDraftsFromStorage, setDraft } from '../store/journal';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
-import { importGuestData, initAuthAndSync, keepLocalVersion, reloadCloudVersion, retryCloudSync } from './cloudSync';
+import { importGuestData, initAuthAndSync, keepLocalVersion, reloadCloudVersion, resolveCloudReview, retryCloudSync, useCloudReview } from './cloudSync';
 
 interface Row { data: AppData; version: number }
 
@@ -146,6 +146,50 @@ it('gửi tiếp thay đổi xảy ra trong lúc lượt ghi trước đang ch�
   await vi.runAllTimersAsync();
   expect(db.rows.get('a')).toMatchObject({ version: 3, data: { tasks: [{ title: 'Tên mới', duration: 45 }] } });
   expect(useAuth.getState().syncState).toBe('synced');
+});
+
+it('tự ghép việc đổi riêng trên máy và cloud kể cả khi máy đã đóng rồi mở lại', async () => {
+  const original = withTask('Việc ban đầu');
+  db.rows.set('a', { version: 1, data: original });
+  await login('a');
+  useStore.getState().patchTask('t1', { title: 'Tên trên laptop' }, 'Đổi tên');
+  // Thoát trước timer gửi, bản chờ và bản nền phải còn trong kho của A.
+  await login(null);
+  const remoteTask = { ...original.tasks[0], id: 't2', title: 'Việc trên điện thoại' };
+  db.rows.set('a', { version: 2, data: { ...original, tasks: [...original.tasks, remoteTask] } });
+  await login('a');
+  expect(db.rows.get('a')?.data.tasks.map((t) => t.title)).toEqual(['Tên trên laptop', 'Việc trên điện thoại']);
+  expect(useAuth.getState().syncState).toBe('synced');
+  expect(useStore.getState().cloudBase).toBeNull();
+});
+
+it('chỉ yêu cầu chọn mục trùng thay đổi và giữ nguyên các mục độc lập', async () => {
+  const original = withTask('Việc ban đầu');
+  db.rows.set('a', { version: 1, data: original });
+  await login('a');
+  const other = { ...original.tasks[0], id: 'new-from-cloud', title: 'Một việc mới' };
+  db.rows.set('a', { version: 2, data: { ...original, tasks: [{ ...original.tasks[0], title: 'Tên trên cloud' }, other] } });
+  useStore.getState().patchTask('t1', { title: 'Tên trên máy' }, 'Đổi tên');
+  await vi.runAllTimersAsync();
+  const review = useCloudReview.getState().review!;
+  expect(review.conflicts).toEqual([expect.objectContaining({ local: expect.stringContaining('Tên trên máy'), remote: expect.stringContaining('Tên trên cloud') })]);
+  expect(await resolveCloudReview(review, new Map())).toBe('conflict');
+  expect(db.rows.get('a')?.version).toBe(2);
+  expect(await resolveCloudReview(review, new Map([[review.conflicts[0].key, 'local']]))).toBe('ok');
+  expect(db.rows.get('a')?.data.tasks.map((t) => t.title)).toEqual(['Tên trên máy', 'Một việc mới']);
+});
+
+it('không áp lựa chọn cũ nếu cloud đã đổi thêm', async () => {
+  db.rows.set('a', { version: 1, data: withTask('Ban đầu') });
+  await login('a');
+  db.rows.set('a', { version: 2, data: withTask('Cloud lần hai') });
+  useStore.getState().patchTask('t1', { title: 'Tên trên máy' }, 'Đổi tên');
+  await vi.runAllTimersAsync();
+  const review = useCloudReview.getState().review!;
+  db.rows.set('a', { version: 3, data: withTask('Cloud lần ba') });
+  expect(await resolveCloudReview(review, new Map([[review.conflicts[0].key, 'local']]))).toBe('conflict');
+  expect(db.rows.get('a')?.version).toBe(3);
+  expect(useCloudReview.getState().review?.conflicts[0]?.remote).toContain('Cloud lần ba');
 });
 
 it('xác nhận lại khi mất phản hồi ghi, không tăng phiên bản lần hai', async () => {

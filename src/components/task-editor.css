@@ -58,6 +58,26 @@
   background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.48); opacity: 1;
 }
 
+.te-heading h3 { margin: 0; }
+.te-subtle { margin: 3px 0 0; color: #c1cbdd; font-size: 13px; line-height: 1.4; }
+.te-body .te-input::placeholder { color: #adbbcf; opacity: 1; }
+.te-time-fields, .te-disclosure-body { display: grid; gap: 8px; min-width: 0; }
+.te-disclosure { border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.te-duration { border-top: 0; }
+.te-disclosure > summary {
+  display: list-item; min-height: 44px; padding: 12px 3px;
+  color: #e3ebf7; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.te-duration-value { color: #c1cbdd; font-variant-numeric: tabular-nums; }
+.te-disclosure > summary:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; border-radius: 6px; }
+.te-disclosure[open] > .te-disclosure-body { padding: 0 0 10px; }
+.te-disclosure-body > .te-link { justify-self: start; }
+.te-disclosure-body > .te-link:disabled { opacity: 0.55; cursor: not-allowed; }
+.te-body select.te-input { color-scheme: dark; }
+.te-quick .te-form { gap: 12px; }
+
 @media (max-width: 340px) {
   .te-row { grid-template-columns: 1fr; }
+  .te-clock-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .te-clock-row .te-input { padding-inline: 6px; }
 }

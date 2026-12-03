@@ -209,7 +209,7 @@ describe('MobileCalendar (P2)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Ôn đề cũ,/ }));
     const detailDlg = screen.getByRole('dialog', { name: 'Chi tiết việc' });
-    fireEvent.click(within(detailDlg).getByRole('button', { name: 'Sửa tên, ngày, giờ, hạn chót' }));
+    fireEvent.click(within(detailDlg).getByRole('button', { name: 'Sửa việc' }));
 
     const editDlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     fireEvent.change(within(editDlg).getByLabelText('Tên việc'), { target: { value: 'Ôn đề mới' } });
@@ -367,13 +367,14 @@ describe('MobileCalendar (P2)', () => {
 
   it('sheet Thêm lịch mới cho nhập giờ 22:30 + 90p (tới 24:00), 120p và báo lỗi khi vượt 24:00', () => {
     renderCal();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm lịch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
 
     const dlg = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     const titleInput = within(dlg).getByRole('textbox', { name: 'Tên việc mới' });
     const timeInput = within(dlg).getByLabelText('Giờ bắt đầu') as HTMLInputElement;
+    fireEvent.click(within(dlg).getByText('Thời lượng', { exact: false, selector: 'summary > span' }));
     const durInput = within(dlg).getByLabelText('Thời lượng (phút)') as HTMLInputElement;
-    const saveBtn = within(dlg).getByRole('button', { name: 'Lưu lên Lịch' });
+    const saveBtn = within(dlg).getByRole('button', { name: 'Lưu vào Lịch' });
 
     // Quá 24:00 -> báo lỗi và khóa nút Lưu
     fireEvent.change(timeInput, { target: { value: '23:00' } });
@@ -383,7 +384,7 @@ describe('MobileCalendar (P2)', () => {
 
     // Thời lượng < 5p -> báo lỗi
     fireEvent.change(durInput, { target: { value: '3' } });
-    expect(within(dlg).getByRole('alert')).toHaveTextContent('5 đến 1080');
+    expect(within(dlg).getByRole('alert')).toHaveTextContent('ít nhất 5 phút');
     expect(saveBtn).toBeDisabled();
 
     // Nhập 22:30 và 90 phút -> kết thúc 24:00, lưu thành công
@@ -402,12 +403,13 @@ describe('MobileCalendar (P2)', () => {
     });
 
     // Mở lại và chọn 22:00 + chip 120p -> lưu thành công
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm lịch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
     const dlg2 = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     fireEvent.change(within(dlg2).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Học sâu' } });
     fireEvent.change(within(dlg2).getByLabelText('Giờ bắt đầu'), { target: { value: '22:00' } });
+    fireEvent.click(within(dlg2).getByText('Thời lượng', { exact: false, selector: 'summary > span' }));
     fireEvent.click(within(dlg2).getByRole('button', { name: '120p' }));
-    fireEvent.click(within(dlg2).getByRole('button', { name: 'Lưu lên Lịch' }));
+    fireEvent.click(within(dlg2).getByRole('button', { name: 'Lưu vào Lịch' }));
 
     expect(useStore.getState().data.tasks[0]).toMatchObject({
       title: 'Học sâu',
@@ -416,6 +418,20 @@ describe('MobileCalendar (P2)', () => {
       duration: 120,
       status: 'scheduled',
     });
+  });
+
+  it('chạm một lần lên giờ trống mở biểu mẫu, còn kéo để cuộn thì không mở', () => {
+    const { container } = renderCal();
+    const column = container.querySelector<HTMLElement>('.m-cal-col')!;
+    fireEvent.pointerDown(column, { pointerType: 'touch', clientX: 40, clientY: 24 });
+    fireEvent.pointerMove(column, { pointerType: 'touch', clientX: 40, clientY: 70 });
+    fireEvent.click(column, { clientX: 40, clientY: 70 });
+    expect(screen.queryByRole('dialog', { name: 'Thêm lịch mới' })).not.toBeInTheDocument();
+    fireEvent.pointerDown(column, { pointerType: 'touch', clientX: 40, clientY: 24 });
+    fireEvent.click(column, { clientX: 40, clientY: 24 });
+    const dialog = within(screen.getByRole('dialog', { name: 'Thêm lịch mới' }));
+    expect(dialog.getByLabelText('Giờ bắt đầu')).toHaveValue('06:15');
+    expect(dialog.getByLabelText('Giờ kết thúc')).toHaveValue('06:45');
   });
 
   it('chế độ Tháng giữ danh sách việc (gồm cả việc chưa có giờ) và mở chi tiết sửa được', () => {
@@ -431,7 +447,7 @@ describe('MobileCalendar (P2)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Đóng tiền điện/ }));
     const dlg = screen.getByRole('dialog', { name: 'Chi tiết việc' });
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Sửa tên, ngày, giờ, hạn chót' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Sửa việc' }));
     const editDlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     fireEvent.change(within(editDlg).getByLabelText('Giờ bắt đầu'), { target: { value: '19:00' } });
     fireEvent.click(within(editDlg).getByRole('button', { name: 'Lưu' }));

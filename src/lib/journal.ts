@@ -2,6 +2,11 @@
 import type { JournalEntry } from '../store/types';
 import { addDays, startOfWeek, fromIso, weekday, type IsoDate } from './time';
 
+/** Sau nửa đêm vẫn khép ngày cũ cho đến 04:00. */
+export function journalDay(calendarDay: IsoDate, minute: number): IsoDate {
+  return minute < 240 ? addDays(calendarDay, -1) : calendarDay;
+}
+
 export interface MoodDef {
   name: string;
   color: string;

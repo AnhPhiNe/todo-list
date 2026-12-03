@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CalendarQuickAdd, type CalendarSlot } from '../components/CalendarQuickAdd';
 import { GoogleBusyNotice } from '../components/GoogleBusyNotice';
 import { MemoryBlocks } from '../components/MemoryBlocks';
-import { MoveRepeatEditor, RepeatPicker, validRepeat } from '../components/RepeatPicker';
+import { MoveRepeatEditor } from '../components/RepeatPicker';
 import { TaskEditor } from '../components/TaskEditor';
 import { askAgent } from '../lib/agentActions';
-import { isRealEnter } from '../lib/keys';
+import { taskLinkDate } from '../lib/taskLink';
 import {
   DAY_END,
   GRID_HOURS,
@@ -17,6 +18,7 @@ import {
   layoutLanes,
   monthGrid,
   nextFreeStart,
+  snap15,
   weekFrom,
   type Ev,
 } from '../lib/calendar';
@@ -31,7 +33,6 @@ import {
   fmtDayMonth,
   fmtDuration,
   fromIso,
-  parseClock,
   startOfWeek,
   weekday,
   type IsoDate,
@@ -39,7 +40,6 @@ import {
 import { useClock } from '../lib/useClock';
 import { FLOWERS, Plant, TodayPlant } from '../pages/lich/Plant';
 import { useStore } from '../store/store';
-import type { RepeatRule } from '../store/types';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
 import {
@@ -55,7 +55,6 @@ import {
 
 const PX_DAY = 84;
 const PX_3D = 68;
-const NEW_DUR_CHIPS = [15, 30, 45, 60, 90, 120] as const;
 
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
@@ -70,6 +69,7 @@ function untimedDateLabel(date: IsoDate | undefined, todayIso: IsoDate): string 
 
 export function MobileCalendar() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { today, now } = useClock();
   const busy = useGoogleBusy();
 
@@ -79,23 +79,24 @@ export function MobileCalendar() {
   const removeTask = useStore((s) => s.removeTask);
 
   const [view, setView] = useState<'d' | 'w' | 'm'>('d');
-  const [selDate, setSelDate] = useState<IsoDate>(today);
+  const linkedDay = taskLinkDate(params);
+  const linkedTask = params.get('editTask');
+  const [selDate, setSelDate] = useState<IsoDate>(linkedDay ?? today);
+  useEffect(() => {
+    if (linkedDay) {
+      setSelDate(linkedDay);
+      setView('d');
+    }
+  }, [linkedDay, linkedTask]);
   const [trayOpen, setTrayOpen] = useState(false);
   const [trayEditId, setTrayEditId] = useState<string | null>(null);
-  const [newOpen, setNewOpen] = useState(false);
+  const [newSlot, setNewSlot] = useState<CalendarSlot | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-
-  const defaultStart = Math.min(GRID_END - 45, Math.max(GRID_START, Math.ceil((now + 15) / 15) * 15));
-  const [newTime, setNewTime] = useState(() => fmtClock(defaultStart));
-  const [newDurText, setNewDurText] = useState('45');
-  const [newTitle, setNewTitle] = useState('');
-  const [newLabelId, setNewLabelId] = useState(data.labels[0]?.id ?? 'viec');
-  const [repeat, setRepeat] = useState<RepeatRule>();
+  const [editing, setEditing] = useState<false | 'time' | 'all'>(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const newTitleRef = useRef<HTMLInputElement>(null);
+  const blankPress = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   useEffect(() => {
     if (view === 'm') return;
@@ -222,72 +223,29 @@ export function MobileCalendar() {
     patchTask(ev.id, { status: next }, next === 'done' ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
   };
 
-  const openNewAt = (startMin: number, dur = 45) => {
-    const safeDur = Math.max(5, Math.min(MAX_RESIZE_DURATION, dur));
-    const safeStart = Math.min(GRID_END - safeDur, Math.max(GRID_START, startMin));
-    setNewTime(fmtClock(safeStart));
-    setNewDurText(String(safeDur));
-    setNewTitle('');
-    setRepeat(undefined);
-    setNewOpen(true);
+  const openNewAt = (start: number, duration = 30, date = selDate) => {
+    const safeStart = Math.min(GRID_END - 15, Math.max(GRID_START, start));
+    setNewSlot({ date, start: safeStart, duration: Math.min(duration, GRID_END - safeStart) });
   };
 
-  const newForm = useMemo(() => {
-    const parsedStart = parseClock(newTime);
-    const trimmedDur = newDurText.trim();
-    const parsedDur = Number(trimmedDur);
-    let timeErr: string | null = null;
-    let durErr: string | null = null;
-
-    if (parsedStart === null) timeErr = 'Chọn giờ bắt đầu hợp lệ (06:00 – 23:55).';
-    else if (parsedStart < GRID_START) timeErr = 'Giờ bắt đầu từ 06:00.';
-    else if (parsedStart > 1435) timeErr = 'Giờ bắt đầu muộn nhất là 23:55.';
-
-    if (!trimmedDur || !Number.isInteger(parsedDur)) durErr = 'Nhập số phút, ví dụ 45.';
-    else if (parsedDur < 5 || parsedDur > MAX_RESIZE_DURATION) durErr = `Thời lượng từ 5 đến ${MAX_RESIZE_DURATION} phút.`;
-
-    if (!timeErr && !durErr && parsedStart !== null && parsedStart + parsedDur > GRID_END) {
-      timeErr = 'Việc phải kết thúc chậm nhất lúc 24:00.';
-    }
-
-    const validStart = !timeErr && parsedStart !== null ? parsedStart : null;
-    const validDur = !durErr ? parsedDur : null;
-    return {
-      parsedStart,
-      parsedDur: Number.isInteger(parsedDur) ? parsedDur : null,
-      validStart,
-      validDur,
-      timeErr,
-      durErr,
-      canSave: validStart !== null && validDur !== null && validRepeat(repeat, selDate),
-    };
-  }, [newDurText, newTime, repeat, selDate]);
-
-  const nudgeNewTime = (delta: number) => {
-    const cur = parseClock(newTime) ?? GRID_START;
-    const dur = newForm.parsedDur && newForm.parsedDur >= 5 ? newForm.parsedDur : 15;
-    const maxStart = Math.min(1435, Math.max(GRID_START, GRID_END - dur));
-    const next = Math.max(GRID_START, Math.min(maxStart, cur + delta));
-    setNewTime(fmtClock(next));
-  };
-
-  const saveNew = () => {
-    if (!newForm.canSave || newForm.validStart === null || newForm.validDur === null) return;
-    const resolvedLabel = data.labels.some((l) => l.id === newLabelId) ? newLabelId : (data.labels[0]?.id ?? 'viec');
-    addTask(
-      {
-        title: newTitle.trim() || 'Việc mới',
-        labelId: resolvedLabel,
-        duration: newForm.validDur,
-        status: 'scheduled',
-        date: selDate,
-        start: newForm.validStart,
-      },
-      repeat || undefined,
-    );
-    setNewOpen(false);
-    setNewTitle('');
-  };
+  const blankSlotHandlers = (date: IsoDate, pixelsPerHour: number, top = 0) => ({
+    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+      blankPress.current = e.target === e.currentTarget ? { x: e.clientX, y: e.clientY, moved: false } : null;
+    },
+    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+      const press = blankPress.current;
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) press.moved = true;
+    },
+    onPointerCancel: () => { blankPress.current = null; },
+    onClick: (e: MouseEvent<HTMLDivElement>) => {
+      const press = blankPress.current;
+      blankPress.current = null;
+      if (e.target !== e.currentTarget || touch.isActive || press?.moved) return;
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return;
+      const y = e.clientY - e.currentTarget.getBoundingClientRect().top - top;
+      if (y >= 0) openNewAt(snap15(GRID_START + y * 60 / pixelsPerHour - 7), 30, date);
+    },
+  });
 
   const onResizeKeyDown = (e: ReactKeyboardEvent<HTMLElement>, ev: Ev) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -486,7 +444,7 @@ export function MobileCalendar() {
 
                 <MemoryBlocks date={selDate} hh={PX_DAY} top0={10} left={8} />
 
-                <div ref={gridRef} className="m-cal-col" data-day={selDate} style={{ position: 'absolute', left: 12, right: 0, top: 10, height: GRID_HOURS * PX_DAY }}>
+                <div ref={gridRef} className="m-cal-col" data-day={selDate} {...blankSlotHandlers(selDate, PX_DAY)} style={{ position: 'absolute', left: 12, right: 0, top: 10, height: GRID_HOURS * PX_DAY }}>
                   {dayLaid.map((ev) => {
                     const col = labelsById.get(ev.labelId)?.color ?? '#FFB45C';
                     const isMoving = touch.preview?.kind === 'move' && touch.preview.id === ev.id;
@@ -672,6 +630,7 @@ export function MobileCalendar() {
                       key={iso}
                       data-day={iso}
                       className="m-cal-3d-col"
+                      {...blankSlotHandlers(iso, PX_3D, 6)}
                       style={{ position: 'relative', borderLeft: '1px solid rgba(255,255,255,0.1)', background: isTd ? 'rgba(255,210,122,0.04)' : undefined }}
                     >
                       {isTd && now >= GRID_START && now <= GRID_END && (
@@ -871,11 +830,11 @@ export function MobileCalendar() {
         )}
         <button
           type="button"
-          onClick={() => openNewAt(Math.min(GRID_END - 45, Math.max(GRID_START, Math.ceil((now + 15) / 15) * 15)))}
-          aria-label="Thêm lịch"
-          style={{ pointerEvents: 'auto', width: 48, height: 48, borderRadius: 999, background: '#fff', color: '#13221A', boxShadow: '0 14px 32px rgba(0,0,0,0.48)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          onClick={() => openNewAt(selDate === today ? Math.ceil((now + 15) / 15) * 15 : 9 * 60)}
+          className="m-btn m-btn--primary m-cal-add"
         >
-          <MIcon name="plus" size={22} />
+          <MIcon name="plus" size={19} />
+          Thêm việc
         </button>
       </div>
 
@@ -955,117 +914,25 @@ export function MobileCalendar() {
         )}
       </BottomSheet>
 
-      {/* New Calendar Event Sheet */}
-      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Thêm lịch mới" initialFocus={newTitleRef}>
-        <div className="m-sheet-body m-cal-form">
-          <div className="m-sheet-head" style={{ alignItems: 'center' }}>
-            <div>
-              <h3>Thêm lịch mới</h3>
-              <div className="m-num" style={{ fontSize: 12.5, fontWeight: 700, color: '#FFD27A', marginTop: 2 }}>
-                {WEEKDAY_SHORT[weekday(selDate)]} {dObj.getDate()}/{dObj.getMonth() + 1}
-                {newForm.validStart !== null && newForm.validDur !== null
-                  ? ` · ${fmtClock(newForm.validStart)} – ${fmtEndClock(newForm.validStart + newForm.validDur)}`
-                  : ''}
-              </div>
-            </div>
-            <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng">
-              <MIcon name="x" size={17} />
-            </button>
-          </div>
-
-          <input
-            ref={newTitleRef}
-            className="m-input m-cal-input"
-            value={newTitle}
-            maxLength={300}
-            onChange={(e) => setNewTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (!isRealEnter(e)) return;
-              e.preventDefault();
-              saveNew();
-            }}
-            placeholder="Tên việc mới..."
-            aria-label="Tên việc mới"
-          />
-
-          <div className="m-cal-field">
-            <label htmlFor="m-cal-new-time" className="m-cal-field-lbl">Giờ bắt đầu</label>
-            <div className="m-cal-time-row">
-              <input
-                id="m-cal-new-time"
-                type="time"
-                step={300}
-                min="06:00"
-                max="23:55"
-                className="m-input m-cal-input m-num"
-                value={newTime}
-                aria-invalid={Boolean(newForm.timeErr)}
-                onChange={(e) => setNewTime(e.target.value)}
-              />
-              <button type="button" className="m-btn m-num" onClick={() => nudgeNewTime(-15)}>-15p</button>
-              <button type="button" className="m-btn m-num" onClick={() => nudgeNewTime(15)}>+15p</button>
-            </div>
-            {newForm.timeErr && <p className="m-cal-err" role="alert">{newForm.timeErr}</p>}
-          </div>
-
-          <div className="m-cal-field">
-            <span className="m-cal-field-lbl">Thời lượng</span>
-            <div className="m-cal-dur-chips">
-              {NEW_DUR_CHIPS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`m-btn m-num${newDurText.trim() === String(d) ? ' m-btn--primary' : ''}`}
-                  aria-pressed={newDurText.trim() === String(d)}
-                  style={{ padding: 0 }}
-                  onClick={() => setNewDurText(String(d))}
-                >
-                  {d}p
-                </button>
-              ))}
-            </div>
-            <div className="m-cal-dur-inline">
-              <input
-                type="number"
-                inputMode="numeric"
-                min={5}
-                max={MAX_RESIZE_DURATION}
-                step={5}
-                className="m-input m-cal-input m-num"
-                value={newDurText}
-                aria-label="Thời lượng (phút)"
-                aria-invalid={Boolean(newForm.durErr)}
-                onChange={(e) => setNewDurText(e.target.value)}
-              />
-              <span className="m-cal-dur-unit">phút</span>
-            </div>
-            {newForm.durErr && <p className="m-cal-err" role="alert">{newForm.durErr}</p>}
-          </div>
-
-          <RepeatPicker
-            date={selDate}
-            start={newForm.validStart ?? GRID_START}
-            duration={newForm.validDur ?? 45}
-            rule={repeat}
-            onChange={setRepeat}
-          />
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {data.labels.map((l) => (
-              <button key={l.id} type="button" className={`m-btn${newLabelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setNewLabelId(l.id)}>
-                <i style={{ width: 8, height: 8, borderRadius: 999, background: l.color }} /> {l.name}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setNewOpen(false)}>Hủy</button>
-            <button type="button" className="m-btn m-btn--primary" style={{ flex: 2 }} disabled={!newForm.canSave} onClick={saveNew}>
-              Lưu lên Lịch
-            </button>
-          </div>
-        </div>
-      </BottomSheet>
+      {newSlot && (
+        <CalendarQuickAdd
+          slot={newSlot}
+          labels={data.labels}
+          variant="sheet"
+          onSave={({ title, labelId, duration, slot, repeat }) => {
+            addTask({
+              title, labelId, duration,
+              ...(slot ? { date: slot.date, start: slot.start, status: 'scheduled' } : {}),
+            }, repeat);
+            if (slot) {
+              setSelDate(slot.date);
+              if (slot.date !== newSlot.date) setView('d');
+            }
+            setNewSlot(null);
+          }}
+          onClose={() => setNewSlot(null)}
+        />
+      )}
 
       {/* Event Detail Sheet */}
       <BottomSheet
@@ -1075,13 +942,14 @@ export function MobileCalendar() {
           setEditing(false);
         }}
         label={editing ? 'Sửa việc' : 'Chi tiết việc'}
-        tall={editing}
+        tall={Boolean(editing)}
       >
         {detailEv && editing && (
           <TaskEditor
             taskId={detailEv.id}
             variant="sheet"
             embedded
+            focusSchedule={editing === 'time'}
             onClose={() => setEditing(false)}
             onSaved={() => setDetailId(null)}
           />
@@ -1108,61 +976,51 @@ export function MobileCalendar() {
                 <MIcon name="x" size={17} />
               </button>
             </div>
-            <button
-              type="button"
-              className="m-btn m-btn--primary"
-              onClick={() => {
-                setDetailId(null);
-                navigate(`/tap-trung?task=${encodeURIComponent(detailEv.title)}&min=${detailEv.duration}&p=${encodeURIComponent(detailEv.labelId)}`);
-              }}
-            >
-              <MIcon name="play" size={12} /> Bắt đầu tập trung
-            </button>
-            <button
-              type="button"
-              className="m-btn"
-              style={{ borderRadius: 14, height: 48 }}
-              onClick={() => setEditing(true)}
-            >
-              Sửa tên, ngày, giờ, hạn chót
-            </button>
-            <div style={{ display: 'grid', gridTemplateColumns: detailSeries ? '1fr' : '1fr 1fr', gap: 8 }}>
-              {!detailSeries && (
-                <button
-                  type="button"
-                  className="m-btn"
-                  onClick={() => {
-                    patchTask(detailEv.id, { status: 'inbox', date: undefined, start: undefined }, 'Đã đưa về Hộp việc');
-                    setDetailId(null);
-                  }}
-                >
-                  Bỏ giờ (về Hộp việc)
-                </button>
-              )}
-              <button
-                type="button"
-                className="m-btn m-btn--coral"
-                onClick={() => {
-                  removeTask(detailEv.id);
-                  setDetailId(null);
-                }}
-              >
-                {detailSeries && detailEv.status !== 'done' ? 'Bỏ qua kỳ này' : 'Xóa việc'}
-              </button>
-            </div>
-            {detailSeries && <MoveRepeatEditor key={detailEv.id} taskId={detailEv.id} onDone={() => setDetailId(null)} />}
-            {detailSeries && (
-              <button
-                type="button"
-                className="m-btn"
-                onClick={() => {
-                  useStore.getState().stopRepeat(detailSeries.id);
-                  setDetailId(null);
-                }}
-              >
-                Dừng lặp
+            {detailEv.date && (
+              <button type="button" className="m-btn m-btn--primary m-cal-change-time" onClick={() => setEditing('time')}>
+                <span>{detailEv.start === undefined ? 'Chọn giờ' : 'Đổi giờ'}</span>
+                <MIcon name="chevR" size={16} />
               </button>
             )}
+            <div className="m-cal-detail-options">
+              <button type="button" className="m-btn" onClick={() => setEditing('all')}>Sửa việc</button>
+              <button type="button" className="m-btn" onClick={() => {
+                setDetailId(null);
+                navigate(`/tap-trung?task=${encodeURIComponent(detailEv.title)}&min=${detailEv.duration}&p=${encodeURIComponent(detailEv.labelId)}`);
+              }}>
+                <MIcon name="play" size={12} /> Bắt đầu tập trung
+              </button>
+            </div>
+            <details className="te-disclosure">
+              <summary>Thao tác khác</summary>
+              <div className="te-disclosure-body m-cal-detail-options">
+                {detailEv.start !== undefined && (
+                  <button type="button" className="m-btn" onClick={() => {
+                    patchTask(detailEv.id, { start: undefined }, 'Đã bỏ giờ, vẫn giữ ngày làm');
+                    setDetailId(null);
+                  }}>Bỏ giờ, giữ ngày</button>
+                )}
+                {!detailSeries && (
+                  <button type="button" className="m-btn" onClick={() => {
+                    patchTask(detailEv.id, { status: 'inbox', date: undefined, start: undefined }, 'Đã đưa về Hộp việc');
+                    setDetailId(null);
+                  }}>Đưa về Hộp việc</button>
+                )}
+                {detailSeries && <MoveRepeatEditor key={detailEv.id} taskId={detailEv.id} onDone={() => setDetailId(null)} />}
+                {detailSeries && (
+                  <button type="button" className="m-btn" onClick={() => {
+                    useStore.getState().stopRepeat(detailSeries.id);
+                    setDetailId(null);
+                  }}>Dừng lặp</button>
+                )}
+                <button type="button" className="m-btn m-btn--coral" onClick={() => {
+                  removeTask(detailEv.id);
+                  setDetailId(null);
+                }}>
+                  {detailSeries && detailEv.status !== 'done' ? 'Bỏ qua kỳ này' : 'Xóa việc'}
+                </button>
+              </div>
+            </details>
           </div>
         )}
       </BottomSheet>

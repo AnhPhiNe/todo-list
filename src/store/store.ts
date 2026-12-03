@@ -57,6 +57,8 @@ interface State {
   data: AppData;
   cloudVersion: number | null;
   cloudPending: boolean;
+  /** Bản đã đọc trước khi bắt đầu sửa cục bộ, lưu cùng phiên bản để còn so sau khi đóng app. */
+  cloudBase: AppData | null;
   toast: Toast | null;
   /** các bản dữ liệu trước mỗi thay đổi, để hoàn tác nhiều bước (không lưu lại khi tải trang) */
   history: HistoryEntry[];
@@ -119,6 +121,7 @@ export const useStore = create<State>()(
       data: seedData(today()),
       cloudVersion: null,
       cloudPending: false,
+      cloudBase: null,
       toast: null,
       history: [],
 
@@ -368,13 +371,13 @@ export const useStore = create<State>()(
       name: STORAGE_KEY,
       version: VERSION,
       storage: createJSONStorage(() => safeLocalStorage),
-      partialize: (s) => ({ data: s.data, cloudVersion: s.cloudVersion, cloudPending: s.cloudPending }),
+      partialize: (s) => ({ data: s.data, cloudVersion: s.cloudVersion, cloudPending: s.cloudPending, ...(s.cloudPending && s.cloudBase ? { cloudBase: s.cloudBase } : {}) }),
       /**
        * Dữ liệu lưu không hợp lệ thì dùng dữ liệu mẫu để app vẫn mở được, nhưng trước đó chép bản cũ sang
        * một khóa dự phòng và báo cho người dùng, để không mất dữ liệu trong im lặng.
        */
       merge: (persisted, current) => {
-        const saved = persisted as { data?: unknown; cloudVersion?: unknown; cloudPending?: unknown } | undefined;
+        const saved = persisted as { data?: unknown; cloudVersion?: unknown; cloudPending?: unknown; cloudBase?: unknown } | undefined;
         const raw = saved?.data;
         const version = saved?.cloudVersion;
         const base = {
@@ -384,15 +387,18 @@ export const useStore = create<State>()(
           toast: null,
           cloudVersion: null,
           cloudPending: false,
+          cloudBase: null,
         };
         if (raw === undefined) return base;
         const parsed = appDataSchema.safeParse(raw);
         if (parsed.success) {
+          const baseline = saved?.cloudPending === true ? appDataSchema.safeParse(saved.cloudBase) : null;
           return {
             ...base,
             data: parsed.data,
             cloudVersion: typeof version === 'number' && Number.isSafeInteger(version) && version >= 0 ? version : null,
             cloudPending: saved?.cloudPending === true,
+            cloudBase: baseline?.success ? baseline.data : null,
           };
         }
         try {
@@ -412,7 +418,7 @@ export function switchWorkspace(userId: string | null) {
   if (workspaceAccount() === userId) return;
   setWorkspaceAccount(userId);
   if (!useStore.persist) {
-    useStore.setState({ data: userId ? emptyData() : seedData(today()), history: [], toast: null, cloudVersion: null, cloudPending: false });
+    useStore.setState({ data: userId ? emptyData() : seedData(today()), history: [], toast: null, cloudVersion: null, cloudPending: false, cloudBase: null });
     return;
   }
   useStore.persist.setOptions({ name: workspaceKey(STORAGE_KEY) });

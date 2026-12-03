@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BootSplash } from './components/BootSplash';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { PwaUpdateBanner, ReminderEngine } from './components/ReminderEngine';
@@ -16,6 +17,7 @@ import { restoreGoogleCalendar } from './lib/googleCalendar';
 // Mỗi thiết bị chỉ tải nhánh giao diện của mình
 const DesktopRoutes = lazy(() => import('./DesktopRoutes').then((m) => ({ default: m.DesktopRoutes })));
 const MobileRoutes = lazy(() => import('./mobile/MobileRoutes').then((m) => ({ default: m.MobileRoutes })));
+const LinkedTaskEditor = lazy(() => import('./components/LinkedTaskEditor'));
 
 function RepeatClock() {
   const { today } = useClock();
@@ -31,6 +33,7 @@ export function App() {
     initAuthAndSync();
   }, []);
   const isMobile = useMedia(MOBILE_Q);
+  const [params] = useSearchParams();
   const ready = useAuth((s) => s.ready);
   const scope = useAuth((s) => s.user?.id ?? 'guest');
   const session = useAuth((s) => s.session);
@@ -57,6 +60,7 @@ export function App() {
       <GuestImportPrompt />
       <ChunkBoundary>
         <Suspense fallback={<BootSplash />}>{isMobile ? <MobileRoutes /> : <DesktopRoutes />}</Suspense>
+        {params.has('editTask') && <Suspense fallback={null}><LinkedTaskEditor mobile={isMobile} /></Suspense>}
       </ChunkBoundary>
     </Fragment>
   );

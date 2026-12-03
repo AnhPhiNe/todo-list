@@ -114,6 +114,8 @@ describe('Để sau & Đã xong', () => {
     expect(window.location.pathname).toBe('/de-sau');
     expect(window.location.search).toContain('tab=done');
     expect(await screen.findByRole('button', { name: 'Mở lại: Ôn chương 1' })).toBeInTheDocument();
+    const editor = await screen.findByRole('dialog', { name: 'Sửa việc' });
+    expect(within(editor).getByLabelText('Tên việc')).toHaveValue('Ôn chương 1');
   });
 
   it('mở trình sửa việc từ cả tab Để sau và tab Đã xong', async () => {

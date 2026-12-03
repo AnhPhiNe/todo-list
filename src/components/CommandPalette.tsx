@@ -6,6 +6,7 @@ import { parseQuickAdd, quickTaskSchedule } from '../lib/quickadd';
 import { today, nowMinutes, fmtDuration } from '../lib/time';
 import { askAgent } from '../lib/agentActions';
 import { foldVi } from '../lib/fold';
+import { taskLink } from '../lib/taskLink';
 import { Icon } from './Icon';
 import { ROUTES } from './routes';
 import type { IconName } from './icons';
@@ -88,15 +89,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           label: t.title,
           hint: t.status === 'done' ? 'Đã xong' : fmtDuration(t.duration),
           dot: labelOf(t.labelId)?.color,
-          run: go(
-            t.status === 'inbox'
-              ? `/hop-viec?sel=${t.id}`
-              : t.status === 'later'
-                ? '/hop-viec?y=c'
-                : t.date
-                  ? '/lich'
-                  : '/hop-viec?y=c',
-          ),
+          run: go(taskLink(t)),
         }),
       );
     if (raw) {

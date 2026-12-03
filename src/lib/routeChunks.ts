@@ -9,7 +9,7 @@ export const desktopPages = {
   '/nhat-ky': lazyPage(() => import('../pages/JournalPage').then((m) => ({ default: m.JournalPage }))),
   '/tro-ly': lazyPage(() => import('../pages/AssistantPage').then((m) => ({ default: m.AssistantPage }))),
   '/goi': lazyPage(() => import('../pages/PlansPage').then((m) => ({ default: m.PlansPage }))),
-  '/de-sau': lazyPage(() => import('../mobile/LaterRedirect').then((m) => ({ default: m.LaterRedirect }))),
+  '/de-sau': lazyPage(() => import('../mobile/MobileLater').then((m) => ({ default: m.DesktopLater }))),
 } satisfies Record<string, LazyPage>;
 
 /** Tương tự cho giao diện điện thoại. */

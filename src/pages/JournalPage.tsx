@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
-import { dayLabel, draftDiffers, draftIsEmpty, streak } from '../lib/journal';
-import { addDays, type IsoDate } from '../lib/time';
+import { dayLabel, draftDiffers, draftIsEmpty, journalDay, streak } from '../lib/journal';
+import type { IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { deleteEntry, resetDraftsFromStorage, useDrafts } from '../store/journal';
 import { useAuth } from '../store/auth';
@@ -18,7 +18,7 @@ export function JournalPage() {
   const signedIn = useAuth((s) => Boolean(s.user));
   const { today: clockToday, now } = useClock();
   // trước 4 giờ sáng vẫn là ngày hôm qua (đang khuya, chưa đi ngủ), để chữ đang gõ không bị đổi sang trang mới
-  const td = now < 240 ? addDays(clockToday, -1) : clockToday;
+  const td = journalDay(clockToday, now);
   const drafts = useDrafts();
 
   /** ngày đang xem hoặc sửa; null là trang hôm nay */

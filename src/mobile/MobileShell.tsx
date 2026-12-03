@@ -23,6 +23,7 @@ import { SupportSection } from '../components/SupportSection';
 import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
 import { foldVi } from '../lib/fold';
+import { taskLink } from '../lib/taskLink';
 
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
@@ -317,7 +318,7 @@ export function MobileShell() {
 
       {toast && !settingsOpen && (
         <div
-          className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}`}
+          className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}`}
           role="status"
           aria-live="polite"
         >
@@ -408,15 +409,7 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
                   style={{ padding: '10px 12px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
                   onClick={() => {
                     onClose();
-                    const dest =
-                      t.status === 'scheduled'
-                        ? '/lich'
-                        : t.status === 'inbox'
-                          ? '/hop-viec'
-                          : t.status === 'done'
-                            ? `/de-sau?tab=done&id=${encodeURIComponent(t.id)}`
-                            : '/de-sau?tab=later';
-                    navigate(dest, { replace: true });
+                    navigate(taskLink(t), { replace: true });
                   }}
                 >
                   <i style={{ width: 8, height: 8, borderRadius: 999, background: lb?.color ?? '#FF9AC6', flexShrink: 0 }} />

@@ -909,6 +909,11 @@ button.m-card:active {
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 232px);
 }
 
+.m-toast--calendar {
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 130px);
+  z-index: 45;
+}
+
 /* Today Sky Screen */
 .m-today {
   position: relative;
@@ -1831,65 +1836,21 @@ html[data-night] .m-scene-wrap::after {
   gap: 6px;
 }
 
-/* Biểu mẫu Thêm lịch mới (16px chống auto-zoom trên iOS) */
-.m-cal-form .m-cal-input {
-  font-size: 16px;
-  color-scheme: dark;
+.m-btn.m-cal-add {
+  pointer-events: auto;
+  min-height: 48px;
+  padding-inline: 16px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
 }
-
-.m-cal-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.m-cal-col, .m-cal-3d-col { cursor: pointer; }
+.m-btn.m-cal-change-time {
+  margin-top: 2px;
+  min-height: 48px;
+  justify-content: space-between;
+  border-radius: 14px;
 }
-
-.m-cal-field-lbl {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.m-cal-time-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.m-cal-time-row .m-input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-}
-
-.m-cal-dur-chips {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-}
-
-.m-cal-dur-inline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.m-cal-dur-inline .m-input {
-  max-width: 116px;
-  height: 44px;
-}
-
-.m-cal-dur-unit {
-  font-size: 13px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.m-cal-err {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #FFB4A4;
-}
+.m-cal-detail-options { display: grid; gap: 8px; }
+.m-cal-detail-options > .m-btn { justify-content: flex-start; }
 
 /* Vòng focus rõ cho điều khiển Lịch bằng bàn phím */
 .m-cal-nav-btn:focus-visible,
@@ -1911,3 +1872,4 @@ html[data-night] .m-scene-wrap::after {
     transform: none;
   }
 }
+.m-journal-answer::placeholder { color: #ced9eb; opacity: 1; }

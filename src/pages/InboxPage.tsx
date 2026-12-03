@@ -629,6 +629,7 @@ export function InboxPage() {
           >
             Quản lý
           </button>
+          <Link className="lc add" to="/de-sau?tab=done">Đã xong</Link>
         </div>
       </div>
 

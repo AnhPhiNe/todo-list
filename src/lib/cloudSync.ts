@@ -1,4 +1,5 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js';
+import { create } from 'zustand';
 import { useAuth } from '../store/auth';
 import { resetDraftsFromStorage } from '../store/journal';
 import { emptyData } from '../store/seed';
@@ -6,6 +7,7 @@ import { readGuestData, switchWorkspace, useStore } from '../store/store';
 import { appDataSchema, type AppData } from '../store/types';
 import { clearAccountStorage, workspaceAccount } from '../store/workspace';
 import { resetAgentWorkspace } from './agentActions';
+import { canonical, mergeCloudData, type CloudChoice, type CloudConflict } from './cloudMerge';
 import { supabase } from './supabase';
 
 const SYNC_DELAY = 900;
@@ -22,9 +24,19 @@ let initialized = false;
 let active: AccountSync | null = null;
 let applyingRemote = false;
 
+export interface CloudReview {
+  local: AppData;
+  remote: AppData;
+  version: number;
+  conflicts: CloudConflict[];
+}
+
+export const useCloudReview = create<{ review: CloudReview | null }>()(() => ({ review: null }));
+
 function stopSync() {
   const previous = active;
   active = null;
+  useCloudReview.setState({ review: null });
   if (previous?.timer) clearTimeout(previous.timer);
   if (previous?.channel && supabase) void supabase.removeChannel(previous.channel);
 }
@@ -41,19 +53,10 @@ function scheduleSync(account: AccountSync, delay = SYNC_DELAY) {
 function applyRemote(data: AppData, version: number) {
   applyingRemote = true;
   try {
-    useStore.setState({ data, cloudVersion: version, cloudPending: false, history: [], toast: null });
+    useStore.setState({ data, cloudVersion: version, cloudPending: false, cloudBase: null, history: [], toast: null });
   } finally {
     applyingRemote = false;
   }
-}
-
-/** JSON không phụ thuộc thứ tự khóa, để so hai bản dữ liệu có cùng nội dung hay không. */
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, v) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
-  );
 }
 
 export function hasContent(data: AppData) {
@@ -73,7 +76,12 @@ export function hasContent(data: AppData) {
  * discard: bỏ bản trên máy (đúng bản này) để nạp bản đồng bộ.
  * keepLocal: ngược lại, ghi đè bản đồng bộ bằng bản trên máy dù đã lệch phiên bản.
  */
-async function syncAccount(account: AccountSync, discard?: AppData, keepLocal = false): Promise<void> {
+async function syncAccount(
+  account: AccountSync,
+  discard?: AppData,
+  keepLocal = false,
+  selection?: { review: CloudReview; choices: ReadonlyMap<string, CloudChoice> },
+): Promise<void> {
   if (!supabase || account !== active) return;
   if (account.running) {
     account.refreshRequested = true;
@@ -97,29 +105,50 @@ async function syncAccount(account: AccountSync, discard?: AppData, keepLocal = 
     const local = useStore.getState();
     if (discard && discard === local.data) {
       applyRemote(remote, version);
+      useCloudReview.setState({ review: null });
       setStatus('synced');
       return;
     }
 
     if (!local.cloudPending && !keepLocal) {
       if (local.cloudVersion !== version) applyRemote(remote, version);
+      useCloudReview.setState({ review: null });
       setStatus('synced');
       return;
     }
 
     // Nếu phản hồi lần ghi trước bị mất, bản ghi đã lưu vẫn là xác nhận thành công.
-    if (row && canonical(remote) === canonical(appDataSchema.parse(local.data))) {
-      useStore.setState({ cloudVersion: version, cloudPending: false });
+    const remoteJson = canonical(remote);
+    if (row && remoteJson === canonical(appDataSchema.parse(local.data))) {
+      useStore.setState({ cloudVersion: version, cloudPending: false, cloudBase: null });
+      useCloudReview.setState({ review: null });
       setStatus('synced');
       return;
     }
 
+    let nextData = local.data;
     if (!keepLocal && version !== local.cloudVersion && !(version === 0 && local.cloudVersion === null)) {
-      setStatus('conflict');
-      return;
+      // Chỉ ghép nếu có bản nền. Các bản lưu trước khi tính năng này ra mắt vẫn giữ luồng xác nhận cũ.
+      const choices = selection?.review.version === version && selection.review.local === local.data ? selection.choices : undefined;
+      const merged = local.cloudBase && row ? mergeCloudData(local.cloudBase, local.data, remote, choices) : null;
+      if (!merged || merged.conflicts.length) {
+        const previous = useCloudReview.getState().review;
+        if (!merged || previous?.version !== version || previous.local !== local.data) {
+          useCloudReview.setState({ review: merged ? { local: local.data, remote, version, conflicts: merged.conflicts } : null });
+        }
+        setStatus('conflict');
+        return;
+      }
+      nextData = merged.data;
+      if (canonical(nextData) === remoteJson) {
+        applyRemote(remote, version);
+        useCloudReview.setState({ review: null });
+        setStatus('synced');
+        return;
+      }
     }
 
-    const next = { data: local.data, version: version + 1, updated_at: new Date().toISOString() };
+    const next = { data: nextData, version: version + 1, updated_at: new Date().toISOString() };
     // Version là điều kiện UPDATE của PostgreSQL. Tạo lần đầu bằng INSERT để giữ bản do thiết bị khác vừa tạo.
     const write =
       version === 0
@@ -134,6 +163,7 @@ async function syncAccount(account: AccountSync, discard?: AppData, keepLocal = 
     if (account !== active) return;
     if (write.error?.code === '23505' || (!write.error && version > 0 && !write.data)) {
       setStatus('conflict');
+      if (local.cloudBase && !keepLocal && !discard) account.refreshRequested = true;
       return;
     }
     if (write.error) throw write.error;
@@ -142,7 +172,14 @@ async function syncAccount(account: AccountSync, discard?: AppData, keepLocal = 
     const returned = Number((write.data as { version?: unknown } | null | undefined)?.version);
     const written = Number.isSafeInteger(returned) && returned >= 1 ? returned : next.version;
     const pending = useStore.getState().data !== local.data;
-    useStore.setState({ cloudVersion: written, cloudPending: pending });
+    useCloudReview.setState({ review: null });
+    if (!pending && nextData !== local.data) applyRemote(nextData, written);
+    else if (pending && nextData !== local.data) {
+      // Dữ liệu vừa sửa tiếp bắt nguồn từ bản tại thời điểm bắt đầu ghi.
+      useStore.setState({ cloudVersion: version, cloudPending: true, cloudBase: local.data });
+    } else {
+      useStore.setState({ cloudVersion: written, cloudPending: pending, cloudBase: pending ? nextData : null });
+    }
     if (pending) scheduleSync(account);
     else setStatus('synced');
   } catch {
@@ -192,6 +229,16 @@ export function reloadCloudVersion(): Promise<void> | undefined {
 }
 
 export type KeepLocalResult = 'ok' | 'conflict' | 'busy' | 'error';
+
+export async function resolveCloudReview(review: CloudReview, choices: ReadonlyMap<string, CloudChoice>): Promise<KeepLocalResult> {
+  const account = active;
+  if (!account || useAuth.getState().syncState !== 'conflict') return 'error';
+  if (account.running) return 'busy';
+  if (useCloudReview.getState().review !== review || review.conflicts.some(({ key }) => !choices.has(key))) return 'conflict';
+  await syncAccount(account, undefined, false, { review, choices });
+  const state = useAuth.getState().syncState;
+  return state === 'synced' ? 'ok' : state === 'conflict' ? 'conflict' : 'error';
+}
 
 /**
  * Xung đột đồng bộ: ghi đè bản trên cloud bằng bản trên máy. Chỉ ghi nếu phiên bản trên cloud vẫn đúng như vừa đọc;
@@ -243,7 +290,10 @@ export function initAuthAndSync(): void {
 
   useStore.subscribe((state, previous) => {
     if (applyingRemote || !active || state.data === previous.data) return;
-    if (!state.cloudPending) useStore.setState({ cloudPending: true });
+    if (!state.cloudPending) {
+      if (state.cloudVersion !== previous.cloudVersion) return;
+      useStore.setState({ cloudPending: true, cloudBase: previous.cloudVersion !== null ? previous.data : null });
+    }
     scheduleSync(active);
   });
 

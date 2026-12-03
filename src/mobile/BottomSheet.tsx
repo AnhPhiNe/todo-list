@@ -13,6 +13,8 @@ interface BottomSheetProps {
 
 /** Các lần back do chính bảng gọi khi đóng bằng nút; popstate sinh ra từ đó không được tính là phím Back. */
 const selfBacks: object[] = [];
+let sheetKey = 0;
+let pendingClose: { key: number } | null = null;
 
 function backFromSheet() {
   const token = {};
@@ -34,21 +36,33 @@ export function BottomSheet({ open, onClose, label, tall = false, surfaceClassNa
   // Phím Back của Android đóng bảng thay vì rời trang: mở thì đẩy một mục lịch sử, popstate thì đóng.
   useEffect(() => {
     if (!open) return;
-    window.history.pushState({ ...(window.history.state as object | null), sheet: 1 }, '');
+    const current = window.history.state as { sheetKey?: number } | null;
+    const reuse = pendingClose && current?.sheetKey === pendingClose.key ? pendingClose : null;
+    if (reuse) pendingClose = null;
+    const key = reuse?.key ?? ++sheetKey;
+    if (!reuse) window.history.pushState({ ...(window.history.state as object | null), sheet: 1, sheetKey: key }, '');
     let popped = false;
-    const onPop = () => {
+    const onPop = (event: PopStateEvent) => {
       if (selfBacks.length) {
         selfBacks.shift();
         return;
       }
+      if ((event.state as { sheetKey?: number } | null)?.sheetKey === key) return;
       popped = true;
       closeRef.current();
     };
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('popstate', onPop);
-      // đóng bằng nút/nền/Esc: dọn mục lịch sử đã đẩy (nếu đã chuyển trang thì mục hiện tại không còn dấu sheet)
-      if (!popped && (window.history.state as { sheet?: number } | null)?.sheet === 1) backFromSheet();
+      if (popped || (window.history.state as { sheetKey?: number } | null)?.sheetKey !== key) return;
+      // Khi đổi bảng trong cùng lượt render, nhường mục lịch sử cho bảng mới trước khi gọi Back.
+      const closing = { key };
+      pendingClose = closing;
+      queueMicrotask(() => {
+        if (pendingClose !== closing) return;
+        pendingClose = null;
+        if ((window.history.state as { sheetKey?: number } | null)?.sheetKey === key) backFromSheet();
+      });
     };
   }, [open]);
 

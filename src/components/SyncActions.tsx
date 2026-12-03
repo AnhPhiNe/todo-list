@@ -1,18 +1,73 @@
 import { useState } from 'react';
-import { canImportGuestData, importGuestData, keepLocalVersion, reloadCloudVersion, retryCloudSync } from '../lib/cloudSync';
+import { canImportGuestData, importGuestData, keepLocalVersion, reloadCloudVersion, resolveCloudReview, retryCloudSync, useCloudReview, type CloudReview } from '../lib/cloudSync';
+import type { CloudChoice } from '../lib/cloudMerge';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
+import type { AppData } from '../store/types';
 
-export function SyncActions({ buttonClass, exportData }: { buttonClass: string; exportData: () => void }) {
+function ReviewChoices({ review, buttonClass, exportData, exportRemote }: {
+  review: CloudReview;
+  buttonClass: string;
+  exportData: () => void;
+  exportRemote: (data: AppData) => void;
+}) {
+  const [selection, setSelection] = useState<{ review: CloudReview; values: Map<string, CloudChoice> }>();
+  const [busy, setBusy] = useState(false);
+  const say = useStore((s) => s.say);
+  const values = selection?.review === review ? selection.values : new Map<string, CloudChoice>();
+  const apply = async () => {
+    setBusy(true);
+    const result = await resolveCloudReview(review, values);
+    setBusy(false);
+    if (result === 'ok') say('Đã đồng bộ các thay đổi.');
+    else if (result === 'conflict') say('Dữ liệu vừa đổi. Hãy xem lại các mục cần chọn.');
+    else if (result === 'busy') say('Nhịp đang đồng bộ. Hãy thử lại sau giây lát.');
+    else say('Chưa đồng bộ được. Hãy thử lại sau.');
+  };
+  return (
+    <div className="sync-actions sync-review">
+      <p role="status">Có {review.conflicts.length} mục đã thay đổi ở cả hai nơi. Những thay đổi độc lập sẽ được giữ.</p>
+      <div className="settings-actions">
+        <button type="button" className={buttonClass} onClick={exportData}>Tải bản trên máy</button>
+        <button type="button" className={buttonClass} onClick={() => exportRemote(review.remote)}>Tải bản đồng bộ</button>
+      </div>
+      {review.conflicts.map((item) => (
+        <fieldset key={item.key} className="sync-review-item">
+          <legend>{item.title}</legend>
+          {(['local', 'remote'] as const).map((choice) => (
+            <label key={choice} className="sync-review-choice">
+              <input
+                type="radio"
+                name={item.key}
+                value={choice}
+                checked={values.get(item.key) === choice}
+                disabled={busy}
+                onChange={() => setSelection({ review, values: new Map(values).set(item.key, choice) })}
+              />
+              <span><b>{choice === 'local' ? 'Trên máy' : 'Bản đồng bộ'}</b>{item[choice]}</span>
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <button type="button" className={buttonClass} onClick={() => void apply()} disabled={busy || values.size !== review.conflicts.length}>
+        {busy ? 'Đang đồng bộ…' : 'Đồng bộ lựa chọn'}
+      </button>
+    </div>
+  );
+}
+
+export function SyncActions({ buttonClass, exportData, exportRemote }: { buttonClass: string; exportData: () => void; exportRemote: (data: AppData) => void }) {
   const sync = useAuth((s) => s.syncState);
   const user = useAuth((s) => s.user);
   const data = useStore((s) => s.data);
   const say = useStore((s) => s.say);
+  const review = useCloudReview((s) => s.review);
   const [confirm, setConfirm] = useState<'guest' | 'cloud' | 'local' | null>(null);
   const [busy, setBusy] = useState(false);
   if (!user) return null;
 
   if (sync === 'conflict') {
+    if (review) return <ReviewChoices review={review} buttonClass={buttonClass} exportData={exportData} exportRemote={exportRemote} />;
     return (
       <div className="sync-actions" role="status">
         <p>Thiết bị này và bản đồng bộ có thay đổi khác nhau. Bản trên máy vẫn được giữ; chọn bản nào sẽ dùng cho tài khoản.</p>

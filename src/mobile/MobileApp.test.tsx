@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
+import { addDays, today } from '../lib/time';
 import { MOBILE_Q } from '../lib/useMedia';
 import { getDrafts, resetDraftsFromStorage, setDraft } from '../store/journal';
 import { emptyData } from '../store/seed';
@@ -214,7 +215,23 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks.length).toBe(before + 1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
-    expect(screen.getAllByRole('button', { name: 'Hôm nay' }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('button', { name: 'Lên lịch' })).toBeVisible();
+  });
+
+  it('Hôm nay kín thì Lên lịch mở form ngày mai và đợi xác nhận', async () => {
+    const td = today();
+    useStore.setState({ data: { ...emptyData(), tasks: [
+      { id: 'in', title: 'Việc đang chờ', labelId: 'canhan', duration: 30, status: 'inbox', createdAt: td },
+      { id: 'busy', title: 'Kín hôm nay', labelId: 'canhan', duration: 1080, status: 'scheduled', date: td, start: 360, createdAt: td },
+    ] } });
+    await renderMobile('/hop-viec');
+    fireEvent.click(await screen.findByRole('button', { name: 'Từng việc' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lên lịch' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Lên lịch' }));
+    expect(dialog.getByLabelText('Ngày làm')).toHaveValue(addDays(td, 1));
+    expect(useStore.getState().data.tasks[0].status).toBe('inbox');
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu vào Lịch' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ status: 'scheduled', date: addDays(td, 1), start: 360 });
   });
 
   it('chuyển qua lại giữa Ngày, 3N và Tháng trên Lịch mobile', async () => {
@@ -229,11 +246,12 @@ describe('Mobile-Native UI (src/mobile/)', () => {
   it('tạo một việc hằng tuần từ biểu mẫu Lịch', async () => {
     useStore.setState({ data: emptyData() });
     await renderMobile('/lich');
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm lịch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Họp nhóm' } });
+    fireEvent.click(within(dialog).getByText('Tùy chọn lịch'));
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Lặp lại' }), { target: { value: 'weekly' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu lên Lịch' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu vào Lịch' }));
     expect(useStore.getState().data.taskSeries).toMatchObject([{ title: 'Họp nhóm', cadence: 'weekly' }]);
     expect(useStore.getState().data.tasks).toHaveLength(2);
   });

@@ -9,6 +9,7 @@ import { useStore } from '../store/store';
 import { prefetchRoute } from '../lib/routeChunks';
 import { AccountMenu } from './AccountMenu';
 import { Icon } from './Icon';
+import { RailCreate } from './RailCreate';
 import { GROUPS, ROUTES } from './routes';
 
 export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
@@ -64,6 +65,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
         </svg>
         Nhịp
       </div>
+      <RailCreate />
       <button type="button" className="askb" onClick={onAsk}>
         <Icon name="spark" size={17} style={{ color: '#FFD27A' }} />
         Hỏi Nhịp…<kbd>Ctrl K</kbd>

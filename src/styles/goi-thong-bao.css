@@ -144,6 +144,21 @@
 .settings-field > input::placeholder { color: var(--settings-muted); }
 .settings-account, .settings-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .settings-account { justify-content: space-between; }
+.sync-actions.sync-review { display: grid; gap: 10px; }
+.sync-review-item {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--settings-line);
+  border-radius: 12px;
+}
+.sync-review-item legend { padding: 0 4px; font-size: 13px; overflow-wrap: anywhere; }
+.sync-review-choice { display: flex; align-items: start; min-height: 44px; gap: 8px; padding: 5px 0; font-size: 13px; }
+.sync-review-choice input { margin-top: 4px; accent-color: var(--gold); }
+.sync-review-choice span { display: grid; gap: 2px; color: var(--settings-muted); overflow-wrap: anywhere; }
+.sync-review-choice b { color: var(--settings-text); }
 .settings-import-preview {
   display: grid;
   gap: 8px;

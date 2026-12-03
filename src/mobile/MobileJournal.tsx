@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   LIMITS,
   MOODS,
   addChip,
   dayFull,
+  draftDiffers,
   draftToEntry,
   emptyDraft,
   entryQuote,
   entryToDraft,
   greeting,
+  journalDay,
   listEntries,
   moodDef,
   moodMatrix,
@@ -68,30 +70,43 @@ function MoodOrb({ idx, size = 46, uid }: { idx: number; size?: number; uid: str
 }
 
 export function MobileJournal() {
-  const { today, now } = useClock();
+  const { today: clockToday, now } = useClock();
+  const today = journalDay(clockToday, now);
   const data = useStore((s) => s.data);
   const say = useStore((s) => s.say);
   const signedIn = useAuth((s) => Boolean(s.user));
   const drafts = useDrafts();
   const moods = useRef<HTMLDivElement>(null);
 
-  const savedToday = data.journal.find((e) => e.date === today);
-  const draft = drafts[today] ?? (savedToday ? entryToDraft(savedToday) : emptyDraft());
-
   const [tab, setTab] = useState<'today' | 'memories'>('today');
   const [qStep, setQStep] = useState(0);
+  const [writingDate, setWritingDate] = useState<string | null>(null);
   const [filterMood, setFilterMood] = useState<number | null>(null);
   const [readEntry, setReadEntry] = useState<JournalEntry | null>(null);
+  const questionId = useId();
+  const date = writingDate ?? today;
+  const saved = data.journal.find((e) => e.date === date);
+  const draft = drafts[date] ?? (saved ? entryToDraft(saved) : emptyDraft());
+  const older = date !== today;
 
   const moodObj = draft.mood === null ? null : moodDef(draft.mood);
   const jStreak = streak(data.journal, today);
   const matrix = moodMatrix(data.journal, today);
   const entries = listEntries(data.journal, filterMood);
+  const pastDrafts = Object.entries(drafts)
+    .filter(([day, value]) => day < today && draftDiffers(value, data.journal.find((entry) => entry.date === day), day))
+    .sort(([a], [b]) => b.localeCompare(a));
 
   const updateDraft = (patch: Partial<typeof draft>) => {
-    setDraft(today, { ...draft, ...patch });
+    setWritingDate(date);
+    setDraft(date, { ...draft, ...patch });
   };
 
+  const openDraft = (day: string | null) => {
+    setWritingDate(day);
+    setQStep(0);
+    setTab('today');
+  };
   const setAnswer = (idx: number, val: string) => {
     const next: [string, string, string] = [...draft.answers] as [string, string, string];
     next[idx] = val.slice(0, LIMITS.answer);
@@ -99,16 +114,17 @@ export function MobileJournal() {
   };
 
   const handleSaveToday = () => {
-    const entry = draftToEntry(today, draft);
+    const entry = draftToEntry(date, draft);
     if (draft.mood === null) {
-      say('Chọn cảm xúc hôm nay trước khi lưu nhé.');
+      say(older ? 'Chọn cảm xúc của ngày này trước khi lưu nhé.' : 'Chọn cảm xúc hôm nay trước khi lưu nhé.');
       moods.current?.querySelector('button')?.focus();
       return;
     }
     if (!entry) return;
-    saveEntry(entry, 'Đã lưu trang nhật ký hôm nay');
-    clearDraft(today);
+    saveEntry(entry, 'Đã lưu trang nhật ký');
+    clearDraft(date);
     setQStep(0);
+    setWritingDate(null);
     setTab('memories');
   };
 
@@ -120,7 +136,7 @@ export function MobileJournal() {
       <header className="m-topbar">
         <h1 className="m-topbar-title">Nhật ký</h1>
         <div className="m-seg">
-          <button type="button" className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}>Hôm nay</button>
+          <button type="button" className={tab === 'today' ? 'on' : ''} onClick={() => openDraft(null)}>Hôm nay</button>
           <button type="button" className={tab === 'memories' ? 'on' : ''} onClick={() => setTab('memories')}>Ký ức ({data.journal.length})</button>
         </div>
       </header>
@@ -131,14 +147,15 @@ export function MobileJournal() {
 
           <div style={{ position: 'relative', paddingTop: 4 }}>
             <div style={{ fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.78)' }}>
-              {dayFull(today)} · Chuỗi {jStreak} ngày
+              {dayFull(date)}{!older && ` · Chuỗi ${jStreak} ngày`}
             </div>
             <h2 className="m-serif" style={{ margin: '6px 0 0', fontSize: 25, fontWeight: 700, lineHeight: 1.2, color: '#FBF7EE' }}>
-              {greeting(now)}
+              {older ? 'Tiếp tục trang đang viết' : greeting(now)}
             </h2>
+            {older && <button type="button" className="m-btn" style={{ marginTop: 8 }} onClick={() => openDraft(null)}>Về hôm nay</button>}
           </div>
 
-          <div ref={moods} role="group" aria-label="Cảm xúc hôm nay" style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4 }}>
+          <div ref={moods} role="group" aria-label={older ? 'Cảm xúc ngày đó' : 'Cảm xúc hôm nay'} style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4 }}>
             {MOODS.map((item, idx) => {
               const selected = draft.mood === idx;
               return (
@@ -168,14 +185,16 @@ export function MobileJournal() {
               <span className="m-num" style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginLeft: 4 }}>Câu {qStep + 1}/3</span>
             </div>
 
-            <p className="m-serif" style={{ margin: 0, fontSize: 21, lineHeight: 1.32, color: '#FBF7EE' }}>{QUESTIONS[qStep]}</p>
+            <p id={questionId} className="m-serif" style={{ margin: 0, fontSize: 21, lineHeight: 1.32, color: '#FBF7EE' }}>{QUESTIONS[qStep]}</p>
 
             <textarea
+              aria-labelledby={questionId}
+              className="m-journal-answer"
               rows={4}
               value={draft.answers[qStep]}
               onChange={(e) => setAnswer(qStep, e.target.value)}
               placeholder="Viết vài dòng thật ngắn, chỉ mình bạn đọc..."
-              style={{ width: '100%', borderRadius: 18, background: 'rgba(0,0,0,0.18)', border: '1px solid rgba(255,255,255,0.14)', padding: '13px 14px', fontFamily: "'Newsreader', Georgia, serif", fontSize: 16, lineHeight: 1.65, color: '#FBF7EE', outline: 'none' }}
+              style={{ width: '100%', borderRadius: 18, background: 'rgba(0,0,0,0.18)', border: '1px solid rgba(255,255,255,0.14)', padding: '13px 14px', fontFamily: "'Newsreader', Georgia, serif", fontSize: 16, lineHeight: 1.65, color: '#FBF7EE' }}
             />
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -192,7 +211,7 @@ export function MobileJournal() {
               ))}
             </div>
 
-            {qStep === 2 && tomorrowPlanTitle.trim() && (
+            {!older && qStep === 2 && tomorrowPlanTitle.trim() && (
               <button
                 type="button"
                 className="m-btn m-slot-mint"
@@ -211,7 +230,7 @@ export function MobileJournal() {
               {qStep < 2 ? (
                 <button type="button" className="m-btn m-btn--primary" style={{ flex: 1 }} onClick={() => setQStep((s) => s + 1)}>Tiếp tục →</button>
               ) : (
-                <button type="button" className="m-btn m-btn--mint" style={{ flex: 1 }} onClick={handleSaveToday}>Khép lại hôm nay ✓</button>
+                <button type="button" className="m-btn m-btn--mint" style={{ flex: 1 }} onClick={handleSaveToday}>{older ? 'Lưu trang này' : 'Khép lại hôm nay ✓'}</button>
               )}
             </div>
           </div>
@@ -223,6 +242,15 @@ export function MobileJournal() {
         </div>
       ) : (
         <div key="memories" className="m-scroll-area m-no-sb m-view-anim">
+          {pastDrafts.length > 0 && (
+            <section className="m-glass-list" aria-label="Nháp đang viết">
+              {pastDrafts.map(([day]) => (
+                <button key={day} type="button" className="m-list-row" onClick={() => openDraft(day)}>
+                  <MIcon name="book" size={16} /> Tiếp tục nháp · {dayFull(day)}
+                </button>
+              ))}
+            </section>
+          )}
           <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: 12.5, fontWeight: 700, color: 'rgba(255,255,255,0.78)' }}>Tâm trạng 4 tuần</span>

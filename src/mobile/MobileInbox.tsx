@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
 import { autoPlan } from '../lib/autoplan';
-import { busyEventsOn, eventsOf, nextFreeStart } from '../lib/calendar';
+import { GRID_START, busyEventsOn, eventsOf, nextFreeStart } from '../lib/calendar';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { dueInfo, dueIsSoon } from '../lib/due';
 import { useHint } from '../lib/hint';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
-import { ceilTo, diffDays, fmtClock, fmtDuration } from '../lib/time';
+import { addDays, ceilTo, diffDays, fmtClock, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
@@ -38,13 +38,11 @@ export function MobileInbox() {
   /** đang sửa việc trong cùng bảng thao tác (không chồng hai bảng) */
   const [editing, setEditing] = useState(false);
   /** việc đang mở bảng sửa từ chế độ Từng việc */
-  const [cardEditId, setCardEditId] = useState<string | null>(null);
+  const [cardEdit, setCardEdit] = useState<{ id: string; schedule?: { date: string; start?: number } } | null>(null);
   const cardsHint = useHint('m-inbox-cards');
 
   const inboxAll = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
   const freshIds = useFreshKeys(inboxAll.map((t) => t.id));
-  const baseCountRef = useRef(inboxAll.length || 1);
-  if (inboxAll.length > baseCountRef.current) baseCountRef.current = inboxAll.length;
 
   const filtered = filter === 'all' ? inboxAll : inboxAll.filter((t) => t.labelId === filter);
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
@@ -87,6 +85,8 @@ export function MobileInbox() {
   const slot2 = selectedTask && slot1 !== null ? nextFreeStart(todayEvs, slot1 + selectedTask.duration + 15, selectedTask.duration) : null;
 
   const ageOf = (t: Task) => Math.max(0, diffDays(today, t.createdAt));
+  const topCard = filtered[0];
+  const todayStart = topCard ? nextFreeStart(todayEvs, fromNow, topCard.duration) : null;
 
   const cardAct = (act: 'today' | 'later' | 'sched' | 'gone', from?: Element | null) => {
     const top = filtered[0];
@@ -99,13 +99,22 @@ export function MobileInbox() {
       patchTask(top.id, { status: 'later' }, `Đã chuyển “${top.title}” sang Để sau`);
       return;
     }
-    const at = nextFreeStart(todayEvs, fromNow, top.duration);
-    flyToToday(from);
-    if (act === 'sched' || at !== null) {
-      patchTask(top.id, { status: 'scheduled', date: today, ...(at !== null ? { start: at } : {}) }, at !== null ? `Đã xếp lúc ${fmtClock(at)}` : `Đã đưa “${top.title}” vào Hôm nay`);
-    } else {
-      patchTask(top.id, { status: 'scheduled', date: today }, `Đã đưa “${top.title}” vào Hôm nay`);
+    if (act === 'sched') {
+      const date = todayStart === null ? addDays(today, 1) : today;
+      const start = todayStart ?? nextFreeStart(
+        [...eventsOf(data.tasks, date), ...busyEventsOn(busy, date)],
+        GRID_START,
+        top.duration,
+      );
+      setCardEdit({ id: top.id, schedule: { date, ...(start === null ? {} : { start }) } });
+      return;
     }
+    flyToToday(from);
+    patchTask(
+      top.id,
+      { status: 'scheduled', date: today, start: todayStart ?? undefined },
+      todayStart === null ? `Đã đưa “${top.title}” vào Hôm nay · chưa có giờ` : `Đã xếp lúc ${fmtClock(todayStart)}`,
+    );
   };
 
   return (
@@ -255,10 +264,7 @@ export function MobileInbox() {
           /* Từng việc mode */
           <div style={{ flex: 1, minHeight: 0, padding: '4px 16px calc(max(10px, env(safe-area-inset-bottom)) + 74px)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div className="m-num" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: 'rgba(255,255,255,0.6)', flexShrink: 0 }}>
-              <span>{Math.max(0, baseCountRef.current - filtered.length)}/{baseCountRef.current} đã xử lý</span>
-              <div style={{ flex: 1, height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-                <div style={{ height: '100%', background: 'linear-gradient(90deg, #7CE3B0, #FFD27A)', width: `${Math.max(10, Math.round(((baseCountRef.current - filtered.length) / Math.max(1, baseCountRef.current)) * 100))}%` }} />
-              </div>
+              <span>{filtered.length} việc chờ xếp{filter !== 'all' ? ` · ${labelsById.get(filter)?.name ?? 'Nhãn đã chọn'}` : ''}</span>
             </div>
 
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 0' }}>
@@ -285,7 +291,7 @@ export function MobileInbox() {
                           type="button"
                           className="m-btn"
                           style={{ marginLeft: 'auto', padding: '0 14px' }}
-                          onClick={() => setCardEditId(top.id)}
+                          onClick={() => setCardEdit({ id: top.id })}
                         >
                           Sửa
                         </button>
@@ -301,7 +307,7 @@ export function MobileInbox() {
                           <span>
                             {freeAt !== null
                               ? <>Khung <b>{fmtClock(freeAt)} – {fmtClock(freeAt + top.duration)}</b> hôm nay đang trống, xếp vào rất vừa vặn.</>
-                              : 'Hôm nay lịch khá kín, có thể chọn Để sau hoặc Lên lịch ngày mai.'}
+                              : 'Hôm nay không còn giờ đủ dài. Chọn Lên lịch để kiểm tra ngày mai.'}
                           </span>
                         </div>
                         {cardsHint.open && <div style={{ textAlign: 'center', fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>Chọn 1 hành động bên dưới để dọn gọn thẻ này</div>}
@@ -317,7 +323,7 @@ export function MobileInbox() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, paddingTop: 8, flexShrink: 0 }}>
-              <button type="button" className="m-btn m-btn--primary m-btn--tall" onClick={(e) => cardAct('today', e.currentTarget)} disabled={!filtered.length}><MIcon name="sun" size={16} /> Hôm nay</button>
+              <button type="button" className="m-btn m-btn--primary m-btn--tall" style={{ whiteSpace: 'normal' }} onClick={(e) => cardAct('today', e.currentTarget)} disabled={!filtered.length}><MIcon name="sun" size={16} /> {todayStart === null && topCard ? 'Hôm nay · chưa có giờ' : 'Hôm nay'}</button>
               <button type="button" className="m-btn m-btn--tall" onClick={() => cardAct('later')} disabled={!filtered.length}><MIcon name="moon" size={16} /> Để sau</button>
               <button type="button" className="m-btn m-btn--tall" onClick={(e) => cardAct('sched', e.currentTarget)} disabled={!filtered.length}><MIcon name="cal" size={16} /> Lên lịch</button>
               <button type="button" className="m-btn m-btn--coral m-btn--tall" onClick={() => cardAct('gone')} disabled={!filtered.length}><MIcon name="trash" size={16} /> Bỏ</button>
@@ -448,7 +454,7 @@ export function MobileInbox() {
         )}
       </BottomSheet>
 
-      {cardEditId && <TaskEditor taskId={cardEditId} variant="sheet" onClose={() => setCardEditId(null)} />}
+      {cardEdit && <TaskEditor taskId={cardEdit.id} variant="sheet" schedule={cardEdit.schedule} onClose={() => setCardEdit(null)} />}
       {quickOpen && <MobileQuickTaskSheet today={today} onClose={() => setQuickOpen(false)} />}
     </>
   );

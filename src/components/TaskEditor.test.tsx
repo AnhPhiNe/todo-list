@@ -174,7 +174,9 @@ describe('TaskEditor (hộp thoại)', () => {
     await user.type(title, 'Soạn slide mới');
     fireEvent.change(screen.getByLabelText('Ngày làm'), { target: { value: '2026-12-04' } });
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '14:00' } });
-    await user.click(screen.getByRole('button', { name: '1 giờ 30' }));
+    await user.click(screen.getByText('Thời lượng', { exact: false, selector: 'summary > span' }));
+    await user.click(screen.getByRole('button', { name: '90p' }));
+    await user.click(screen.getByText('Hạn chót và trạng thái'));
     await user.click(screen.getByRole('checkbox', { name: 'Gấp' }));
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
 
@@ -193,6 +195,7 @@ describe('TaskEditor (hộp thoại)', () => {
     load([base()]);
     const user = userEvent.setup();
     render(<TaskEditor taskId="t1" variant="dialog" onClose={() => undefined} />);
+    await user.click(screen.getByText('Tùy chọn khác'));
     await user.click(screen.getByRole('checkbox', { name: 'Đã xong' }));
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(taskOf().status).toBe('done');
@@ -208,7 +211,7 @@ describe('TaskEditor (hộp thoại)', () => {
     load([base({ status: 'later', date: '2026-12-02', start: undefined })]);
     const user = userEvent.setup();
     render(<TaskEditor taskId="t1" variant="dialog" onClose={() => undefined} />);
-    await user.click(screen.getByRole('button', { name: /Bỏ ngày/ }));
+    await user.click(screen.getByRole('button', { name: 'Đưa về Hộp việc' }));
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
     const t = taskOf();
     expect(t.status).toBe('inbox');
@@ -256,7 +259,8 @@ describe('TaskEditor (hộp thoại)', () => {
     expect(composing.defaultPrevented).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
 
-    const dur = screen.getByLabelText('Thời lượng, tính bằng phút');
+    await user.click(screen.getByText('Thời lượng', { exact: false, selector: 'summary > span' }));
+    const dur = screen.getByLabelText('Thời lượng (phút)');
     await user.clear(dur);
     await user.type(dur, '60{Enter}');
     expect(onClose).toHaveBeenCalled();
@@ -275,7 +279,7 @@ describe('TaskEditor (hộp thoại)', () => {
     rerender(<TaskEditor taskId="t2" variant="dialog" onClose={() => undefined} />);
     const title2 = screen.getByLabelText('Tên việc') as HTMLInputElement;
     expect(title2.value).toBe('Việc B');
-    expect((screen.getByLabelText('Thời lượng, tính bằng phút') as HTMLInputElement).value).toBe('90');
+    expect((screen.getByLabelText('Thời lượng (phút)') as HTMLInputElement).value).toBe('90');
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
   });
 
@@ -286,7 +290,7 @@ describe('TaskEditor (hộp thoại)', () => {
     await user.clear(screen.getByLabelText('Tên việc'));
     expect(screen.getByRole('alert')).toHaveTextContent('Hãy đặt tên');
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Thời lượng, tính bằng phút'), { target: { value: '2000' } });
+    fireEvent.change(screen.getByLabelText('Thời lượng (phút)'), { target: { value: '2000' } });
     expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
     expect(useStore.getState().history).toHaveLength(0);
   });
@@ -343,7 +347,7 @@ describe('TaskEditor: buổi của việc lặp', () => {
     const user = userEvent.setup();
     render(<TaskEditor taskId={a.id} variant="dialog" onClose={() => undefined} />);
     expect(screen.getByRole('note')).toHaveTextContent('chỉ áp dụng cho buổi này');
-    expect(screen.queryByRole('button', { name: /Bỏ ngày/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Đưa về Hộp việc' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Ngày làm'), { target: { value: '2026-12-02' } });
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '18:30' } });
@@ -390,7 +394,7 @@ describe('TaskEditor: buổi của việc lặp', () => {
     render(<TaskEditor taskId={stopped.id} variant="dialog" onClose={() => undefined} />);
 
     expect(screen.queryByRole('note')).toBeNull();
-    await user.click(screen.getByRole('button', { name: /Bỏ ngày/ }));
+    await user.click(screen.getByRole('button', { name: 'Đưa về Hộp việc' }));
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
 
     const saved = taskOf(stopped.id);

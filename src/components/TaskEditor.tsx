@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BottomSheet } from '../mobile/BottomSheet';
 import { Icon } from './Icon';
+import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { useDialogFocus } from './useDialogFocus';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { isRealEnter } from '../lib/keys';
@@ -11,14 +12,13 @@ import {
   evaluateDraft,
   isTaskInActiveSeries,
   mergeTaskDraft,
-  MAX_DURATION,
   saveTaskEdit,
   snapTimeText,
   TITLE_MAX,
   type DraftField,
   type TaskDraft,
 } from '../lib/taskEdit';
-import { fmtDuration } from '../lib/time';
+import { fmtClock } from '../lib/time';
 import { useStore } from '../store/store';
 import './task-editor.css';
 
@@ -29,32 +29,32 @@ interface Props {
   /** dialog: hộp thoại giữa màn hình (máy tính); sheet: bảng trượt từ đáy (điện thoại) */
   variant: TaskEditorVariant;
   onClose: () => void;
+  schedule?: { date: string; start?: number };
   /** gọi ngay sau khi lưu thành công, trước onClose */
   onSaved?: () => void;
   /** chỉ với variant sheet: chỉ vẽ phần ruột, người gọi tự có BottomSheet bao ngoài (để không chồng hai bảng) */
   embedded?: boolean;
+  focusSchedule?: boolean;
 }
 
-const DURATION_CHIPS = [15, 30, 45, 60, 90, 120];
-
 /** Trình sửa việc dùng chung: tên, ngày, giờ, thời lượng, hạn chót, nhãn, gấp, để sau, xong. Lưu một lần, hoàn tác một lần. */
-export function TaskEditor({ taskId, variant, onClose, onSaved, embedded }: Props) {
+export function TaskEditor({ taskId, variant, onClose, onSaved, embedded, schedule, focusSchedule }: Props) {
   const task = useStore((s) => s.data.tasks.find((t) => t.id === taskId));
   useEffect(() => {
     if (!task) onClose();
   }, [task, onClose]);
   if (!task) return null;
   if (variant === 'sheet' && embedded) {
-    return <EditorBody key={task.id} taskId={task.id} variant="sheet" embedded onClose={onClose} onSaved={onSaved} />;
+    return <EditorBody key={task.id} taskId={task.id} variant="sheet" embedded focusSchedule={focusSchedule} onClose={onClose} onSaved={onSaved} schedule={schedule} />;
   }
   return variant === 'sheet' ? (
-    <SheetEditor taskId={task.id} onClose={onClose} onSaved={onSaved} />
+    <SheetEditor taskId={task.id} onClose={onClose} onSaved={onSaved} schedule={schedule} />
   ) : (
-    <DialogEditor taskId={task.id} onClose={onClose} onSaved={onSaved} />
+    <DialogEditor taskId={task.id} onClose={onClose} onSaved={onSaved} schedule={schedule} />
   );
 }
 
-function DialogEditor({ taskId, onClose, onSaved }: Omit<Props, 'variant' | 'embedded'>) {
+function DialogEditor({ taskId, onClose, onSaved, schedule }: Omit<Props, 'variant' | 'embedded'>) {
   const titleRef = useRef<HTMLInputElement>(null);
   const dialog = useDialogFocus(true, onClose, titleRef);
   return createPortal(
@@ -64,24 +64,24 @@ function DialogEditor({ taskId, onClose, onSaved }: Omit<Props, 'variant' | 'emb
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div ref={dialog} className="nmod te-dialog" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Sửa việc">
-        <EditorBody key={taskId} taskId={taskId} variant="dialog" onClose={onClose} onSaved={onSaved} titleRef={titleRef} />
+      <div ref={dialog} className="nmod te-dialog" role="dialog" tabIndex={-1} aria-modal="true" aria-label={schedule ? 'Lên lịch' : 'Sửa việc'}>
+        <EditorBody key={taskId} taskId={taskId} variant="dialog" onClose={onClose} onSaved={onSaved} titleRef={titleRef} schedule={schedule} />
       </div>
     </div>,
     document.body,
   );
 }
 
-function SheetEditor({ taskId, onClose, onSaved }: Omit<Props, 'variant' | 'embedded'>) {
+function SheetEditor({ taskId, onClose, onSaved, schedule }: Omit<Props, 'variant' | 'embedded'>) {
   const titleRef = useRef<HTMLInputElement>(null);
   return (
-    <BottomSheet open onClose={onClose} label="Sửa việc" tall initialFocus={titleRef}>
-      <EditorBody key={taskId} taskId={taskId} variant="sheet" onClose={onClose} onSaved={onSaved} titleRef={titleRef} />
+    <BottomSheet open onClose={onClose} label={schedule ? 'Lên lịch' : 'Sửa việc'} tall initialFocus={titleRef}>
+      <EditorBody key={taskId} taskId={taskId} variant="sheet" onClose={onClose} onSaved={onSaved} titleRef={titleRef} schedule={schedule} />
     </BottomSheet>
   );
 }
 
-function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: Props & { titleRef?: React.RefObject<HTMLInputElement | null> }) {
+function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, schedule, focusSchedule }: Props & { titleRef?: React.RefObject<HTMLInputElement | null> }) {
   const task = useStore((s) => s.data.tasks.find((t) => t.id === taskId))!;
   const tasks = useStore((s) => s.data.tasks);
   const taskSeries = useStore((s) => s.data.taskSeries);
@@ -90,15 +90,20 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
   const uid = useId();
   const ownTitleRef = useRef<HTMLInputElement>(null);
   const resolvedTitleRef = titleRef ?? ownTitleRef;
+  const startRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!embedded && document.activeElement === resolvedTitleRef.current) return;
-    const raf = requestAnimationFrame(() => resolvedTitleRef.current?.focus({ preventScroll: true }));
+    const target = focusSchedule && startRef.current && !startRef.current.disabled ? startRef.current : resolvedTitleRef.current;
+    if (!embedded && document.activeElement === target) return;
+    const raf = requestAnimationFrame(() => target?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(raf);
-  }, [embedded, resolvedTitleRef]);
+  }, [embedded, focusSchedule, resolvedTitleRef]);
 
   const latest = useMemo(() => draftFromTask(task), [task]);
-  const [{ base, edited }, setEdit] = useState(() => ({ base: latest, edited: latest }));
+  const [{ base, edited }, setEdit] = useState(() => ({
+    base: latest,
+    edited: schedule ? { ...latest, date: schedule.date, time: schedule.start === undefined ? '' : fmtClock(schedule.start), later: false } : latest,
+  }));
   const { draft, conflicts } = useMemo(() => mergeTaskDraft(base, edited, latest), [base, edited, latest]);
   const setDraft = (update: (current: TaskDraft) => TaskDraft) => {
     const next = update(draft);
@@ -119,7 +124,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
     [result.placed, draft.done, task.id, tasks, busy, taskSeries],
   );
   const hasErrors = Object.keys(result.errors).length > 0;
-  const canSave = !hasErrors && conflicts.length === 0 && result.dirty;
+  const canSave = !hasErrors && conflicts.length === 0 && result.dirty && (!schedule || Boolean(draft.date && draft.time));
   const sheet = variant === 'sheet';
   const inp = sheet ? 'te-input m-input' : 'te-input';
   const btn = sheet ? 'm-btn' : 'b sm';
@@ -132,6 +137,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
     if (!current) return;
     const merged = mergeTaskDraft(base, edited, draftFromTask(current));
     if (merged.conflicts.length) return;
+    if (schedule && (!merged.draft.date || !merged.draft.time)) return;
     const checked = evaluateDraft(current, merged.draft, isTaskInActiveSeries(current, currentData.taskSeries));
     if (!checked.patch || !checked.message) return;
     saveTaskEdit(current.id, checked.patch, checked.message);
@@ -183,46 +189,31 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
         </p>
       )}
 
-      <div className="te-row">
-        <label className="te-field">
-          <span>Ngày làm</span>
-          <input
-            type="date"
-            className={inp}
-            value={draft.date}
-            onChange={(e) => setDraft((d) => ({ ...d, date: e.target.value, time: e.target.value ? d.time : '', later: e.target.value ? false : d.later }))}
-            {...ariaFor('date')}
-          />
-          {err('date')}
-        </label>
-        <label className="te-field">
-          <span>Giờ bắt đầu</span>
-          <input
-            type="time"
-            step={300}
-            className={inp}
-            value={draft.time}
-            disabled={!draft.date}
-            onChange={(e) => set('time', e.target.value)}
-            onBlur={(e) => {
-              // làm tròn theo 5 phút khi rời ô, để người dùng thấy đúng giờ sẽ lưu
-              const snapped = snapTimeText(e.currentTarget.value, task.start);
-              if (snapped && snapped !== e.currentTarget.value) set('time', snapped);
-            }}
-            {...ariaFor('time')}
-          />
-          {err('time')}
-        </label>
-      </div>
+      <label className="te-field">
+        <span>Ngày làm</span>
+        <input type="date" className={inp} value={draft.date}
+          onChange={(e) => setDraft((d) => ({ ...d, date: e.target.value, time: e.target.value ? d.time : '', later: e.target.value ? false : d.later }))}
+          {...ariaFor('date')} />
+        {err('date')}
+      </label>
+      <ScheduleTimeFields
+        start={draft.time} duration={draft.duration} disabled={!draft.date} startRef={startRef}
+        onStart={(value) => set('time', value)} onDuration={(value) => set('duration', value)}
+        onStartBlur={(value) => {
+          const snapped = snapTimeText(value, task.start);
+          if (snapped && snapped !== value) set('time', snapped);
+        }}
+        startError={result.errors.time} durationError={result.errors.duration}
+      />
       <div className="te-links">
-        {draft.date && !inActiveSeries && (
+        {draft.date && !inActiveSeries && !schedule && (
           <button type="button" className="te-link" onClick={() => setDraft((d) => ({ ...d, date: '', time: '', later: false }))}>
-            Bỏ ngày (về Hộp việc)
+            Đưa về Hộp việc
           </button>
         )}
-        {draft.time && (
+        {draft.time && !schedule && (
           <button type="button" className="te-link" onClick={() => set('time', '')}>
-            Bỏ giờ
+            Bỏ giờ, giữ ngày
           </button>
         )}
         {inActiveSeries && task.repeatSeriesId && (
@@ -240,70 +231,6 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
       </div>
 
       <div className="te-field">
-        <span id={`${uid}-dur`}>Thời lượng</span>
-        <div className="te-chips" role="group" aria-labelledby={`${uid}-dur`}>
-          {DURATION_CHIPS.map((m) => (
-            <button key={m} type="button" className={`te-chip${draft.duration === String(m) ? ' on' : ''}`} aria-pressed={draft.duration === String(m)} onClick={() => set('duration', String(m))}>
-              {fmtDuration(m)}
-            </button>
-          ))}
-        </div>
-        <div className="te-inline">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={5}
-            max={MAX_DURATION}
-            step={5}
-            className={inp}
-            value={draft.duration}
-            aria-label="Thời lượng, tính bằng phút"
-            onChange={(e) => set('duration', e.target.value)}
-            {...ariaFor('duration')}
-          />
-          <span className="te-unit">phút</span>
-        </div>
-        {err('duration')}
-      </div>
-
-      <div className="te-row">
-        <label className="te-field">
-          <span>Hạn chót</span>
-          <input type="date" className={inp} value={draft.due} onChange={(e) => setDraft((d) => ({ ...d, due: e.target.value, dueTime: e.target.value ? d.dueTime : '' }))} {...ariaFor('due')} />
-          {err('due')}
-        </label>
-        <label className="te-field">
-          <span>Giờ hạn</span>
-          <input
-            type="time"
-            step={300}
-            className={inp}
-            value={draft.dueTime}
-            disabled={!draft.due}
-            onChange={(e) => set('dueTime', e.target.value)}
-            onBlur={(e) => {
-              const snapped = snapTimeText(e.currentTarget.value, task.dueTime);
-              if (snapped && snapped !== e.currentTarget.value) set('dueTime', snapped);
-            }}
-            {...ariaFor('dueTime')}
-          />
-          {err('dueTime')}
-        </label>
-      </div>
-      <div className="te-links">
-        {draft.due && (
-          <button type="button" className="te-link" onClick={() => setDraft((d) => ({ ...d, due: '', dueTime: '' }))}>
-            Bỏ hạn
-          </button>
-        )}
-        {draft.dueTime && (
-          <button type="button" className="te-link" onClick={() => set('dueTime', '')}>
-            Bỏ giờ hạn
-          </button>
-        )}
-      </div>
-
-      <div className="te-field">
         <span id={`${uid}-lb`}>Nhãn</span>
         <div className="te-chips" role="group" aria-labelledby={`${uid}-lb`}>
           {labels.map((l) => (
@@ -315,36 +242,78 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
         </div>
       </div>
 
-      <div className="te-checks">
-        <label className="te-check">
-          <input type="checkbox" checked={draft.urgent} onChange={(e) => set('urgent', e.target.checked)} />
-          <span>Gấp</span>
-        </label>
-        {!inActiveSeries && (
-          <label className="te-check">
-            <input
-              type="checkbox"
-              checked={draft.later}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setDraft((d) => ({ ...d, later: checked, ...(checked ? { date: '', time: '', done: false } : {}) }));
-              }}
-            />
-            <span>Để sau</span>
-          </label>
-        )}
-        <label className="te-check">
-          <input
-            type="checkbox"
-            checked={draft.done}
-            onChange={(e) => {
-              const checked = e.target.checked;
-              setDraft((d) => ({ ...d, done: checked, ...(checked ? { later: false } : {}) }));
-            }}
-          />
-          <span>Đã xong</span>
-        </label>
-      </div>
+      <details className="te-disclosure">
+        <summary>{draft.due ? 'Hạn chót và trạng thái' : 'Tùy chọn khác'}</summary>
+        <div className="te-disclosure-body">
+          <div className="te-row">
+            <label className="te-field">
+              <span>Hạn chót</span>
+              <input type="date" className={inp} value={draft.due} onChange={(e) => setDraft((d) => ({ ...d, due: e.target.value, dueTime: e.target.value ? d.dueTime : '' }))} {...ariaFor('due')} />
+              {err('due')}
+            </label>
+            <label className="te-field">
+              <span>Giờ hạn</span>
+              <input
+                type="time"
+                step={300}
+                className={inp}
+                value={draft.dueTime}
+                disabled={!draft.due}
+                onChange={(e) => set('dueTime', e.target.value)}
+                onBlur={(e) => {
+                  const snapped = snapTimeText(e.currentTarget.value, task.dueTime);
+                  if (snapped && snapped !== e.currentTarget.value) set('dueTime', snapped);
+                }}
+                {...ariaFor('dueTime')}
+              />
+              {err('dueTime')}
+            </label>
+          </div>
+          <div className="te-links">
+            {draft.due && (
+              <button type="button" className="te-link" onClick={() => setDraft((d) => ({ ...d, due: '', dueTime: '' }))}>
+                Bỏ hạn
+              </button>
+            )}
+            {draft.dueTime && (
+              <button type="button" className="te-link" onClick={() => set('dueTime', '')}>
+                Bỏ giờ hạn
+              </button>
+            )}
+          </div>
+
+          <div className="te-checks">
+            <label className="te-check">
+              <input type="checkbox" checked={draft.urgent} onChange={(e) => set('urgent', e.target.checked)} />
+              <span>Gấp</span>
+            </label>
+            {!inActiveSeries && !schedule && (
+              <label className="te-check">
+                <input
+                  type="checkbox"
+                  checked={draft.later}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setDraft((d) => ({ ...d, later: checked, ...(checked ? { date: '', time: '', done: false } : {}) }));
+                  }}
+                />
+                <span>Để sau</span>
+              </label>
+            )}
+            {!schedule && <label className="te-check">
+              <input
+                type="checkbox"
+                checked={draft.done}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setDraft((d) => ({ ...d, done: checked, ...(checked ? { later: false } : {}) }));
+                }}
+              />
+              <span>Đã xong</span>
+            </label>}
+          </div>
+        </div>
+      </details>
 
       {result.warnings.map((w) => (
         <p key={w} className="te-warn" role="status">
@@ -366,7 +335,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
         Hủy
       </button>
       <button type="submit" className={btnPrimary} disabled={!canSave}>
-        Lưu
+        {schedule ? 'Lưu vào Lịch' : 'Lưu'}
       </button>
     </div>
   );
@@ -385,7 +354,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
     return (
       <form className="te-body" noValidate onKeyDown={onFormKeyDown} onSubmit={onFormSubmit}>
         <div className="m-sheet-head te-sheet-head">
-          <h3>Sửa việc</h3>
+          <h3>{schedule ? 'Lên lịch' : 'Sửa việc'}</h3>
           <button type="button" className="m-icon-btn" onClick={onClose} aria-label="Đóng">
             <Icon name="x" size={17} />
           </button>
@@ -398,7 +367,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef }: P
   return (
     <form className="te-body" noValidate onKeyDown={onFormKeyDown} onSubmit={onFormSubmit}>
       <div className="nmod-h">
-        <h3>Sửa việc</h3>
+        <h3>{schedule ? 'Lên lịch' : 'Sửa việc'}</h3>
         <button type="button" className="nx" onClick={onClose} aria-label="Đóng">
           <Icon name="x" />
         </button>

@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 const openDialogs: HTMLElement[] = [];
-const focusable = 'button, a[href], input, textarea, select, [tabindex]';
+const focusable = 'button, a[href], input, textarea, select, summary, [tabindex]';
 
 function controls(dialog: HTMLElement) {
   return [...dialog.querySelectorAll<HTMLElement>(focusable)].filter((el) => {
     if (el.tabIndex < 0 || el.matches(':disabled, input[type="hidden"]') || el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+    const closedDetails = el.closest('details:not([open])');
+    if (closedDetails && !closedDetails.querySelector(':scope > summary')?.contains(el)) return false;
     const style = getComputedStyle(el);
     return style.display !== 'none' && style.visibility !== 'hidden';
   });

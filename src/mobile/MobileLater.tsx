@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState';
+import { PageHeader } from '../components/PageHeader';
 import { TaskEditor } from '../components/TaskEditor';
 import { dueInfo } from '../lib/due';
 import { addDays, diffDays, fmtDayMonth, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
+import './task-archive.css';
 
 const DONE_DAYS = 30;
 const DONE_MAX = 200;
@@ -15,7 +17,7 @@ const DONE_MAX = 200;
 const doneKey = (t: Task) => t.doneAt ?? t.date ?? t.createdAt;
 
 /** Trang "Để sau & Đã xong" cho điện thoại: việc để sau và việc đã xong trong 30 ngày qua. */
-export function MobileLater() {
+function TaskArchive({ desktop }: { desktop: boolean }) {
   const [params, setParams] = useSearchParams();
   const { today } = useClock();
   const tasks = useStore((s) => s.data.tasks);
@@ -26,6 +28,7 @@ export function MobileLater() {
   const focusId = params.get('id');
   const [tab, setTab] = useState<'later' | 'done'>(paramTab);
   const [editId, setEditId] = useState<string | null>(null);
+  const btn = desktop ? 'b sm' : 'm-btn';
 
   useEffect(() => {
     if (params.get('tab') === 'done') setTab('done');
@@ -69,20 +72,25 @@ export function MobileLater() {
   const dot = (t: Task) => (
     <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 999, background: labels.find((l) => l.id === t.labelId)?.color ?? '#FF9AC6', flexShrink: 0 }} />
   );
+  const tabs = (
+    <div className={desktop ? 'seg' : 'm-seg'} role="group" aria-label="Chọn danh sách">
+      <button type="button" className={tab === 'later' ? 'on' : ''} aria-pressed={tab === 'later'} onClick={() => chooseTab('later')}>
+        Để sau (<span className="m-num">{later.length}</span>)
+      </button>
+      <button type="button" className={tab === 'done' ? 'on' : ''} aria-pressed={tab === 'done'} onClick={() => chooseTab('done')}>
+        Đã xong
+      </button>
+    </div>
+  );
 
   return (
-    <>
-      <header className="m-topbar" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <h1 className="m-topbar-title">Để sau &amp; Đã xong</h1>
-        <div className="m-seg" role="group" aria-label="Chọn danh sách">
-          <button type="button" className={tab === 'later' ? 'on' : ''} aria-pressed={tab === 'later'} onClick={() => chooseTab('later')}>
-            Để sau (<span className="m-num">{later.length}</span>)
-          </button>
-          <button type="button" className={tab === 'done' ? 'on' : ''} aria-pressed={tab === 'done'} onClick={() => chooseTab('done')}>
-            Đã xong
-          </button>
-        </div>
-      </header>
+    <div className={desktop ? 'task-archive task-archive--desktop' : 'task-archive'}>
+      {desktop ? <PageHeader title="Để sau & Đã xong">{tabs}</PageHeader> : (
+        <header className="m-topbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <h1 className="m-topbar-title">Để sau &amp; Đã xong</h1>
+          {tabs}
+        </header>
+      )}
 
       <div className="m-scroll-area m-no-sb">
         {tab === 'later' &&
@@ -114,7 +122,7 @@ export function MobileLater() {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       <button
                         type="button"
-                        className="m-btn"
+                        className={btn}
                         style={{ minHeight: 44 }}
                         aria-label={`Sửa: ${t.title}`}
                         onClick={() => setEditId(t.id)}
@@ -123,7 +131,7 @@ export function MobileLater() {
                       </button>
                       <button
                         type="button"
-                        className="m-btn"
+                        className={btn}
                         style={{ minHeight: 44 }}
                         aria-label={`Đưa về Hộp việc: ${t.title}`}
                         onClick={() => patchTask(t.id, { status: 'inbox', date: undefined, start: undefined }, `Đã đưa “${t.title}” về Hộp việc`)}
@@ -132,14 +140,14 @@ export function MobileLater() {
                       </button>
                       <button
                         type="button"
-                        className="m-btn"
+                        className={btn}
                         style={{ minHeight: 44 }}
                         aria-label={`Hôm nay: ${t.title}`}
                         onClick={() => patchTask(t.id, { status: 'scheduled', date: today, start: undefined }, `Đã xếp “${t.title}” vào hôm nay`)}
                       >
                         Hôm nay
                       </button>
-                      <button type="button" className="m-btn m-btn--coral" style={{ minHeight: 44 }} aria-label={`Xóa: ${t.title}`} onClick={() => removeTask(t.id)}>
+                      <button type="button" className={`${btn} task-archive-delete`} style={{ minHeight: 44 }} aria-label={`Xóa: ${t.title}`} onClick={() => removeTask(t.id)}>
                         Xóa
                       </button>
                     </div>
@@ -163,16 +171,16 @@ export function MobileLater() {
                   </div>
                   <div className="m-glass-list">
                     {g.items.map((t) => (
-                      <div key={t.id} className="m-list-row">
+                      <div key={t.id} className="m-list-row task-archive-done">
                         {dot(t)}
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: 'rgba(255,255,255,0.8)' }}>{t.title}</div>
                           <div className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>{fmtDuration(t.duration)}</div>
                         </div>
-                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <div className="task-archive-actions">
                           <button
                             type="button"
-                            className="m-btn"
+                            className={btn}
                             style={{ minHeight: 44 }}
                             aria-label={`Sửa: ${t.title}`}
                             onClick={() => setEditId(t.id)}
@@ -181,7 +189,7 @@ export function MobileLater() {
                           </button>
                           <button
                             type="button"
-                            className="m-btn"
+                            className={btn}
                             style={{ minHeight: 44 }}
                             aria-label={`Mở lại: ${t.title}`}
                             onClick={() => {
@@ -196,6 +204,9 @@ export function MobileLater() {
                           >
                             Mở lại
                           </button>
+                          <button type="button" className={`${btn} task-archive-delete`} style={{ minHeight: 44 }} aria-label={`Xóa: ${t.title}`} onClick={() => removeTask(t.id)}>
+                            Xóa
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -206,7 +217,15 @@ export function MobileLater() {
             </>
           ))}
       </div>
-      {editId && <TaskEditor taskId={editId} variant="sheet" onClose={() => setEditId(null)} />}
-    </>
+      {editId && <TaskEditor taskId={editId} variant={desktop ? 'dialog' : 'sheet'} onClose={() => setEditId(null)} />}
+    </div>
   );
+}
+
+export function MobileLater() {
+  return <TaskArchive desktop={false} />;
+}
+
+export function DesktopLater() {
+  return <TaskArchive desktop />;
 }

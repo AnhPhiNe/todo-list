@@ -169,18 +169,19 @@ export function SettingsContent({
     },
   });
 
-  const exportData = () => {
-    const blob = new Blob([JSON.stringify({ app: 'nhip', version: 1, data }, null, 2)], { type: 'application/json' });
+  const exportSnapshot = (snapshot: AppData, suffix = '') => {
+    const blob = new Blob([JSON.stringify({ app: 'nhip', version: 1, data: snapshot }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `nhip-sao-luu-${today()}.json`;
+    a.download = `nhip-sao-luu${suffix}-${today()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     say('Đã tải bản sao lưu về máy.');
   };
+  const exportData = () => exportSnapshot(data);
 
   const inspectBackup = async (f: File | undefined) => {
     if (!f) return;
@@ -254,7 +255,7 @@ export function SettingsContent({
             </button>
           </div>
         )}
-        <SyncActions buttonClass={btn} exportData={exportData} />
+        <SyncActions buttonClass={btn} exportData={exportData} exportRemote={(snapshot) => exportSnapshot(snapshot, '-dong-bo')} />
         <GoogleCalendarSettings buttonClass={btn} />
       </SettingsGroup>
 

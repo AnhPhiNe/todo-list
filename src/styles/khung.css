@@ -27,6 +27,14 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .rail::-webkit-scrollbar{display:none}
 .brand2{display:flex;align-items:center;gap:10px;padding:0 10px 14px;font:800 22px var(--fd);letter-spacing:-.02em;flex:none}
 .brand2 svg{width:34px;height:34px}
+.rail-create{position:relative;flex:none;margin:0 2px 5px;z-index:1}
+.rail-create-trigger{display:flex;align-items:center;gap:9px;width:100%;min-height:40px;padding:0 12px;border-radius:13px;background:#fff;color:#13221A;font:700 14px var(--fb);text-align:left}
+.rail-create-trigger:hover,.rail-create-trigger[aria-expanded=true]{background:#ebfff3}
+.rail-create-trigger svg:last-child{width:14px;height:14px;margin-left:auto;transform:rotate(90deg)}
+.rail-create-trigger[aria-expanded=true] svg:last-child{transform:rotate(-90deg)}
+.rail-create-trigger:focus-visible,.rail-create-menu .acct-menu-item:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.rail-create-menu{position:absolute;inset:calc(100% + 5px) 0 auto;display:grid;gap:2px;padding:6px;border-radius:14px;background:#121e33;box-shadow:0 12px 26px rgba(0,0,0,.38)}
+.rail-create-menu .acct-menu-item{text-decoration:none}
 .askb{display:flex;align-items:center;gap:10px;height:42px;margin:0 2px 4px;padding:0 12px;border-radius:14px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.9);font-size:14px;font-weight:500;cursor:pointer;flex:none;transition:background .2s,border-color .2s,transform .32s var(--spring)}
 .askb:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.32)}
 .askb:active{transform:scale(.98)}
@@ -341,7 +349,7 @@ html[data-nen="lai"] .page{background:rgba(14,24,44,.76);background:radial-gradi
 /* điện thoại và màn hình hẹp: thanh điều hướng xuống đáy, trang chiếm hết bề ngang */
 @media (max-width:900px){
   .rail{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:62px;flex-direction:row;align-items:center;gap:2px;padding:6px 8px;border-radius:22px;overflow-x:auto;overflow-y:hidden}
-  .rail .brand2,.rail .askb,.rail .gl2,.rail .sp,.rail .me,.rail .rail-eve{display:none}
+  .rail .brand2,.rail .rail-create,.rail .askb,.rail .gl2,.rail .sp,.rail .me,.rail .rail-eve{display:none}
   .nv{position:relative;flex-direction:column;justify-content:center;gap:0;width:48px;height:48px;padding:0;font-size:0;border-radius:14px}
   .nv .i{width:22px;height:22px}
   .nv em,.nv .ct{position:absolute;top:2px;right:2px;margin:0;font-size:10px;padding:1px 5px}
