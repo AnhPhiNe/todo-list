@@ -87,13 +87,13 @@ export function DetailPopover({ ev, all, label, x, y, onFocus, onEdit, onMoveFre
         <button className="b sm" type="button" onClick={onDuplicate}>
           Nhân bản
         </button>
+        <button className="b sm" type="button" style={{ color: '#FFB4A4' }} onClick={onDelete}>
+          {onStopRepeat && !ev.done ? 'Bỏ qua kỳ này' : 'Xóa'}
+        </button>
         <button className="b sm" type="button" onClick={onClearTime}>
           Bỏ giờ, giữ ngày
         </button>
         {onUnschedule && <button className="b sm" type="button" onClick={onUnschedule}>Đưa về Hộp việc</button>}
-        <button className="b sm" type="button" style={{ color: '#FFB4A4' }} onClick={onDelete}>
-          {onStopRepeat && !ev.done ? 'Bỏ qua kỳ này' : 'Xóa'}
-        </button>
         {onStopRepeat && <MoveRepeatEditor key={`${ev.id}:${moveTo?.date}:${moveTo?.start}`} initial={moveTo} taskId={ev.id} onDone={() => onMoved?.()} />}
         {onStopRepeat && <button className="b sm" type="button" onClick={onStopRepeat}>Dừng lặp</button>}
       </div>

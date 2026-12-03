@@ -187,6 +187,7 @@ function focusTask(){var cur=live?NOW:t,idx=-1,k='Sắp tới';
   if(idx<0)for(i=0;i<T.length;i++){if(!T[i].x&&!T[i].unslotted&&T[i].s>=cur){idx=i;break;}}
   if(idx<0)for(i=0;i<T.length;i++){if(!T[i].x){idx=i;k=T[i].unslotted?'Hôm nay':'Còn tồn';break;}}
   var wb=document.querySelector('.focus .btn.w');if(wb&&wb.lastChild)wb.lastChild.nodeValue=T.length?(T.every(function(x){return x.x})?'Khép lại ngày':'Tập trung'):'Gieo việc đầu tiên';
+  var rb=document.querySelector('.day-replan-trigger');if(rb)rb.hidden=!T.some(function(x){return !x.x});
   fi=idx;if(idx<0){if(!T.length){$('fn').textContent='Hôm nay chưa có việc nào';$('fk').textContent='Gieo hạt đầu tiên';$('fleft').textContent='+';}else{$('fn').textContent='Hôm nay bạn đã làm trọn '+T.length+' việc';$('fk').textContent='Tuyệt vời';$('fleft').textContent='✓';}$('fdone').style.display='none';return;}
   $('fdone').style.display='';
   var task=T[idx];$('fn').textContent=task.n;$('fk').textContent=k+' · '+taskTime(task)+(task.unslotted?'':' – '+fmt(task.s+task.d));

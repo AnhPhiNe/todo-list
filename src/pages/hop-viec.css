@@ -14,7 +14,7 @@
 .pg-inbox .cchips:empty{display:none}
 .pg-inbox .cchips .chip{animation:pop .4s var(--spring) both;font-variant-numeric:tabular-nums}
 .pg-inbox .cchips .chip svg{width:13px;height:13px}
-.pg-inbox .cchips .chip.g{background:rgba(143,123,255,.22);color:#E4DEFF}
+.pg-inbox .cchips .chip.g{background:rgba(255,210,122,.16);color:#FFE2A6}
 .pg-inbox .cchips .chip.sched{background:rgba(124,227,176,.16);color:#CFFCE4}
 .pg-inbox .cchips .chip.rep{background:rgba(158,194,255,.16);color:#DCEAFF}
 .pg-inbox .cchips .chip.due{background:rgba(255,180,92,.18);color:#FFE1B8}
@@ -36,7 +36,10 @@
 .pg-inbox .lc.add:hover{border-color:rgba(255,255,255,.45);color:#fff}
 
 /* ===== A · DANH SÁCH ===== */
-.pg-inbox .ma{grid-template-columns:minmax(0,1fr) 326px;gap:26px;padding:0 26px 18px}
+.pg-inbox .ma{grid-template-columns:minmax(0,1fr) minmax(260px,326px);gap:clamp(14px,2vw,26px);padding:0 26px 18px}
+body.ap-open .pg-inbox .ma{grid-template-columns:minmax(0,1fr)}
+body.ap-open .pg-inbox .td{display:none}
+@media (max-width:1100px){.pg-inbox .ma{grid-template-columns:minmax(0,1fr)}.pg-inbox .td{display:none}}
 .pg-inbox .list{min-height:0;padding-right:6px}
 
 .pg-inbox .grp{display:flex;align-items:center;gap:10px;font:700 12.5px var(--fb);color:var(--tx3);padding:14px 12px 6px}

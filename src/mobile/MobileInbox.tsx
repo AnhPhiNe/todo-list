@@ -142,8 +142,8 @@ export function MobileInbox() {
         </h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {mode === 'cards' && historyLen > 0 && (
-            <button type="button" className="m-btn" style={{ height: 44, padding: '0 12px', color: '#FFD27A' }} onClick={undo}>
-              <MIcon name="undo" size={14} /> Hoàn tác
+            <button type="button" className="m-btn" aria-label="Hoàn tác" style={{ height: 44, minWidth: 44, padding: '0 12px', color: '#FFD27A' }} onClick={undo}>
+              <MIcon name="undo" size={14} /> <span className="m-undo-label">Hoàn tác</span>
             </button>
           )}
           <div className="m-seg">

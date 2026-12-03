@@ -207,7 +207,10 @@ describe('MobileCalendar (P2)', () => {
     ]);
     renderCal();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Ôn đề cũ,/ }));
+    const firstEvent = screen.getByRole('button', { name: /^Ôn đề cũ,/ });
+    expect(firstEvent).toHaveTextContent('09:00 – 09:45');
+    expect(screen.getByRole('button', { name: /^Việc thứ hai,/ })).toHaveTextContent('11:00 – 11:30');
+    fireEvent.click(firstEvent);
     const detailDlg = screen.getByRole('dialog', { name: 'Chi tiết việc' });
     fireEvent.click(within(detailDlg).getByRole('button', { name: 'Sửa việc' }));
 

@@ -40,7 +40,7 @@
   color: var(--settings-text);
   color-scheme: dark;
 }
-.nmod.settings-shell { width: 540px; background: #111c30; }
+.nmod.settings-shell { width: 540px; background: rgba(13, 22, 42, .94); }
 .m-sheet-surface.settings-shell {
   width: min(520px, calc(100% - 16px));
   margin-inline: auto;

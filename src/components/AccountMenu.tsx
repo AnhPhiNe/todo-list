@@ -50,7 +50,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
 
   const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
   const avatarChar = (displayName.trim()[0] || 'B').toUpperCase();
-  const credits = user ? accountSubline(profile, syncState) : 'Lưu và đồng bộ dữ liệu';
+  const credits = user ? accountSubline(profile, syncState) : 'Lưu và đồng bộ';
 
   const close = (restoreFocus = true) => {
     setOpen(false);

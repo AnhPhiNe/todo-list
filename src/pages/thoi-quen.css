@@ -85,13 +85,13 @@
 .pg-habits .hm i.d{background:var(--c)}
 .pg-habits .hm i.f{background:transparent}
 .pg-habits .hm i.t{box-shadow:inset 0 0 0 1.5px #fff}
-.pg-habits .tip2{display:flex;gap:10px;align-items:flex-start;padding:12px 13px;border-radius:16px;background:linear-gradient(135deg,rgba(143,123,255,.16),rgba(108,140,255,.06));border:1px solid rgba(180,168,255,.28);font-size:13px;line-height:1.45;color:var(--tx2)}
+.pg-habits .tip2{display:flex;gap:10px;align-items:flex-start;padding:12px 13px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);font-size:13px;line-height:1.45;color:var(--tx2)}
 .pg-habits .tip2 svg{color:#D4CAFF;flex:none;margin-top:2px;width:15px;height:15px}
 .pg-habits .tip2 b{color:#fff}
 .pg-habits .tip2 .b{margin-top:9px}
 .pg-habits .dt-acts{display:flex;gap:8px;margin-top:2px}
 /* popup thêm/sửa — đồng bộ chuẩn kính đêm */
-.pg-habits .pop{position:fixed;z-index:70;width:330px;padding:16px;border-radius:22px;background:radial-gradient(120% 70% at 88% -20%,rgba(143,123,255,.14),transparent 56%),rgba(13,22,42,.92);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 70px -20px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.2);opacity:0;transform:scale(.96);pointer-events:none;transition:opacity .2s,transform .35s var(--spring)}
+.pg-habits .pop{position:fixed;z-index:70;width:330px;padding:16px;border-radius:22px;background:radial-gradient(120% 70% at 88% -20%,rgba(190,210,255,.1),transparent 56%),rgba(13,22,42,.92);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 70px -20px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.2);opacity:0;transform:scale(.96);pointer-events:none;transition:opacity .2s,transform .35s var(--spring)}
 .pg-habits .pop.show{opacity:1;transform:none;pointer-events:auto}
 .pg-habits .pop-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .pg-habits .pop h4{font:700 17px var(--fd);margin:0}

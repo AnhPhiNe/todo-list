@@ -136,7 +136,7 @@ export function MobileCalendar() {
     [data.tasks, selDate],
   );
   const dayBlocks = useMemo(() => [...dayEvs, ...busyEventsOn(busy, selDate)], [dayEvs, busy, selDate]);
-  const dayLaid = useMemo(() => layoutLanes(dayEvs, 30), [dayEvs]);
+  const dayLaid = useMemo(() => layoutLanes(dayEvs, 36), [dayEvs]);
   const dayFreeSlots = useMemo(
     () => freeSlots(dayBlocks, selDate === today ? Math.max(GRID_START, Math.ceil(now / 15) * 15) : GRID_START, DAY_END, 45).slice(0, 3),
     [dayBlocks, now, selDate, today],
@@ -491,9 +491,9 @@ export function MobileCalendar() {
                           <span className={`m-trunc m-cal-ev-title${ev.done ? ' m-trunc--done' : ''}`} style={{ textDecoration: ev.done ? 'line-through' : 'none' }}>
                             {ev.title}
                           </span>
-                          {(shownDur > 60 || isResizing) && (
-                            <span className="m-num m-cal-ev-time">{timeSpan}</span>
-                          )}
+                          <span className="m-num m-cal-ev-time">
+                            {fmtClock(ev.start)}<span className="m-cal-ev-end"> – {fmtEndClock(ev.start + shownDur)}</span>
+                          </span>
                         </button>
                         <button
                           type="button"
@@ -626,7 +626,7 @@ export function MobileCalendar() {
                 </div>
                 {colDates.map((iso) => {
                   const evs = eventsOf(data.tasks, iso);
-                  const laid = layoutLanes(evs, 30);
+                  const laid = layoutLanes(evs, 37);
                   const isTd = iso === today;
                   return (
                     <div
@@ -812,7 +812,7 @@ export function MobileCalendar() {
       </div>
 
       {/* Thumb Controls */}
-      <div style={{ position: 'fixed', left: 16, right: 16, bottom: 'calc(max(10px, env(safe-area-inset-bottom)) + 72px)', zIndex: 25, display: 'flex', alignItems: 'center', justifyContent: 'space-between', pointerEvents: 'none' }}>
+      <div style={{ position: 'fixed', left: view === 'm' ? 16 : 64, right: 16, bottom: 'calc(max(10px, env(safe-area-inset-bottom)) + 72px)', zIndex: 25, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, pointerEvents: 'none' }}>
         {view !== 'm' ? (
           <button
             type="button"

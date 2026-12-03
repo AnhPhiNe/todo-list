@@ -883,7 +883,7 @@ button.m-card:active {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px);
-  z-index: 45;
+  z-index: 52;
   width: max-content;
   max-width: calc(100vw - 28px);
   padding: 10px 14px;
@@ -922,6 +922,13 @@ button.m-card:active {
 
 .m-toast--calendar {
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 130px);
+}
+
+/* Trên Hộp việc: neo dưới thanh tiêu đề để không che nút Từng việc (Lên lịch / Bỏ) và nút + */
+.m-toast--inbox {
+  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  bottom: auto;
+  animation: mToastTopIn 0.28s var(--spring);
 }
 
 /* Today Sky Screen */
@@ -1064,6 +1071,11 @@ button.m-card:active {
 
 @keyframes mToastIn {
   from { opacity: 0; transform: translate(-50%, 14px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes mToastTopIn {
+  from { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
@@ -1372,6 +1384,7 @@ html[data-night] .m-scene-wrap::after {
   @keyframes mPageIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mViewIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mToastIn { from { opacity: 0; transform: translate(-50%, 0); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes mToastTopIn { from { opacity: 0; transform: translate(-50%, 0); } to { opacity: 1; transform: translate(-50%, 0); } }
   @keyframes mChkPop { from { opacity: 0.55; } to { opacity: 1; } }
   @keyframes mTabPop { from { opacity: 0.55; } to { opacity: 1; } }
   @keyframes mCardIn { from { opacity: 0; } to { opacity: 1; } }
@@ -1656,6 +1669,8 @@ html[data-night] .m-scene-wrap::after {
 
 .m-cal-ev-main {
   flex: 1;
+  container-type: inline-size;
+  container-name: calendar-event-text;
   min-width: 0;
   height: 100%;
   padding: 6px 4px 6px 12px;
@@ -1677,8 +1692,17 @@ html[data-night] .m-scene-wrap::after {
 
 .m-cal-ev-time {
   font-size: 11.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: rgba(255, 255, 255, 0.8);
   margin-top: 1px;
+}
+
+@container calendar-event-text (max-width: 112px) {
+  .m-cal-ev-end { display: none; }
 }
 
 .m-cal-ev-chk {
@@ -1883,3 +1907,8 @@ html[data-night] .m-scene-wrap::after {
   }
 }
 .m-journal-answer::placeholder { color: #ced9eb; opacity: 1; }
+
+/* Hộp việc · Từng việc: nút Hoàn tác chỉ còn biểu tượng trên màn hẹp để thanh trên không tràn ngang */
+@media (max-width: 400px) {
+  .m-undo-label { display: none; }
+}
