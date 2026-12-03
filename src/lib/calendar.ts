@@ -7,6 +7,12 @@ export const GRID_HOURS = 18;
 export const SNAP = 15;
 export const DAY_END = 1320;
 
+export interface CalendarSlot {
+  date: IsoDate;
+  start: number;
+  duration: number;
+}
+
 /** Một khối trên lịch = một việc đã có ngày và giờ. */
 export interface Ev {
   id: string;

@@ -29,13 +29,14 @@ const GRID_START = 360;
 
 /** Một khối việc trên lịch. */
 export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragging, preview, selected, fresh, settle, onFocus, onToggleDone, onOpen }: EventBlockProps) {
-  const sh = big ? e.duration < 60 : e.duration <= 30;
   const ov = e.lanes > 1;
   const c = label.color;
   const top = ((e.start - GRID_START) / 60) * hh;
   const h = Math.max(30, (e.duration / 60) * hh - 2);
+  // A week block needs room for both the title and a separate time row.
+  const sh = big ? e.duration < 60 : h < 42;
   const gap = ov ? 3 : 0;
-  const tight = !sh && (e.duration / 60) * hh - 2 < 52;
+  const tight = !sh && h < 56;
   const t1 = fmtClock(e.start);
   const t2 = fmtClock(e.start + e.duration);
 
@@ -156,18 +157,15 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
         <div className="et">
           <span className="et-tx">{e.title}</span>
         </div>
-        {/* khối từ 1 giờ trở xuống: giờ đã nằm trên trục giờ, tooltip và tên đọc vẫn có đủ */}
-        {e.duration > 60 && (
-          <div className="tm">
-            <b>{t1}</b>
-            {!ov && (
-              <span className="t2">
-                <i>–</i>
-                {t2}
-              </span>
-            )}
-          </div>
-        )}
+        <div className="tm">
+          <b>{t1}</b>
+          {!ov && (
+            <span className="t2">
+              <i>–</i>
+              {t2}
+            </span>
+          )}
+        </div>
       </>
     );
   }

@@ -99,7 +99,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks[0].status).toBe('scheduled');
   });
 
-  it('render 5 tab đáy, mở Hub Thêm cân 6 thẻ và đóng bằng Escape hoặc nền mờ', async () => {
+  it('render 5 tab đáy, mở menu phụ cân 6 thẻ và đóng bằng Escape hoặc nền mờ', async () => {
     const { container } = await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(nav).toBeInTheDocument();
@@ -107,22 +107,22 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     const inboxCount = useStore.getState().data.tasks.filter((t) => t.status === 'inbox').length;
     expect(within(nav).getByText(String(inboxCount))).toBeInTheDocument();
 
-    const moreBtn = screen.getByRole('button', { name: 'Thêm' });
+    const moreBtn = screen.getByRole('button', { name: 'Menu' });
     fireEvent.click(moreBtn);
-    const dlg = screen.getByRole('dialog', { name: 'Thêm' });
+    const dlg = screen.getByRole('dialog', { name: 'Menu' });
     expect(dlg).toBeInTheDocument();
     expect(within(dlg).getByRole('button', { name: /Tập trung/i })).toBeInTheDocument();
     expect(within(dlg).getByRole('button', { name: /Cài đặt/i })).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Thêm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
 
     fireEvent.click(moreBtn);
     fireEvent.click(container.querySelector('.m-sheet-backdrop')!);
-    expect(screen.queryByRole('dialog', { name: 'Thêm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
 
     fireEvent.click(moreBtn);
-    const dlg2 = screen.getByRole('dialog', { name: 'Thêm' });
+    const dlg2 = screen.getByRole('dialog', { name: 'Menu' });
     fireEvent.click(within(dlg2).getByRole('button', { name: /Tìm nhanh/i }));
     const searchDlg = screen.getByRole('dialog', { name: 'Tìm nhanh' });
     const searchInput = within(searchDlg).getByLabelText('Tìm nhanh');
@@ -134,23 +134,23 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     // chờ các lần back tự dọn của bài trước hết hạn
     await new Promise((r) => setTimeout(r, 450));
     await renderMobile('/hom-nay');
-    const moreBtn = screen.getByRole('button', { name: 'Thêm' });
+    const moreBtn = screen.getByRole('button', { name: 'Menu' });
 
     fireEvent.click(moreBtn);
-    expect(screen.getByRole('dialog', { name: 'Thêm' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
     expect(window.history.state).toMatchObject({ sheet: 1 });
 
     // Back của hệ điều hành: popstate đóng bảng
     fireEvent(window, new PopStateEvent('popstate'));
-    expect(screen.queryByRole('dialog', { name: 'Thêm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
 
     // Mở bảng khác bằng nút rồi đóng bằng Escape: không còn bảng nào bị đóng thêm
     fireEvent.click(moreBtn);
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Thêm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 30));
     fireEvent.click(moreBtn);
-    expect(screen.getByRole('dialog', { name: 'Thêm' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
   });
 
   it('Hôm nay mobile: tab đang chọn có aria-current, chấm Trợ lý chỉ hiện khi đã bật, hoa có vùng chạm rộng', async () => {
@@ -173,7 +173,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
   it('cho phép chỉnh mục tiêu tập trung (có ô Khác) và mở ngăn thu gọn trong Cài đặt mobile', async () => {
     await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: /Cài đặt/i }));
     const dlg = screen.getByRole('dialog', { name: 'Cài đặt' });
     expect(dlg).toBeInTheDocument();
@@ -204,6 +204,64 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     const updated = useStore.getState().data.tasks.find((t) => t.id === firstScheduled!.id);
     expect(updated?.status).toBe('done');
+  });
+
+  it('vẫn có thể thêm việc từ Hôm nay khi đã có lịch', async () => {
+    await renderMobile('/hom-nay');
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' }));
+    fireEvent.change(dialog.getByLabelText('Nội dung việc mới'), { target: { value: 'Đọc báo cáo thử' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Gieo việc' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc báo cáo thử', status: 'scheduled', date: today() });
+  });
+
+  it('cho xem từng giờ xếp trước khi lưu cả nhóm và ẩn đề xuất khi lọc nhãn', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    const td = today();
+    useStore.setState({ data: { ...emptyData(), tasks: [
+      { id: 'short-a', title: 'Đọc một trang', labelId: 'hoc', duration: 10, status: 'inbox', createdAt: td },
+      { id: 'short-b', title: 'Gọi cửa hàng', labelId: 'canhan', duration: 15, status: 'inbox', createdAt: td },
+      { id: 'long-a', title: 'Sửa bản trình bày', labelId: 'viec', duration: 90, status: 'inbox', createdAt: td },
+    ] } });
+    await renderMobile('/hop-viec');
+    await screen.findByText('Sửa bản trình bày');
+    fireEvent.click(screen.getByRole('button', { name: /^Công việc\s*1$/ }));
+    expect(screen.queryByText('Xem trước 2 việc ngắn')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Tất cả/ }));
+    fireEvent.click(screen.getByText('Xem trước 2 việc ngắn'));
+    const preview = within(screen.getByRole('list', { name: 'Khung giờ đề xuất hôm nay' }));
+    expect(preview.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Đọc một trang12:15–12:25', 'Gọi cửa hàng12:25–12:40',
+    ]);
+    expect(useStore.getState().data.tasks.every((task) => task.status === 'inbox')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Xếp 2 việc vào hôm nay' }));
+    expect(useStore.getState().data.tasks).toMatchObject([
+      { id: 'short-a', status: 'scheduled', start: 735 },
+      { id: 'short-b', status: 'scheduled', start: 745 },
+      { id: 'long-a', status: 'inbox' },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    expect(useStore.getState().data.tasks.every((task) => task.status === 'inbox')).toBe(true);
+  });
+
+  it('phân biệt xếp vào một khung giờ và đưa sang Hôm nay mà chưa đặt giờ', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    const td = today();
+    useStore.setState({ data: { ...emptyData(), tasks: [
+      { id: 'plan', title: 'Chuẩn bị tài liệu', labelId: 'canhan', duration: 45, status: 'inbox', createdAt: td },
+    ] } });
+    await renderMobile('/hop-viec');
+    fireEvent.click(await screen.findByRole('button', { name: /Chuẩn bị tài liệu/ }));
+    const panel = within(screen.getByRole('dialog', { name: 'Thao tác việc' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Xếp 12:15–13:00' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ date: td, start: 735, status: 'scheduled' });
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    fireEvent.click(screen.getByRole('button', { name: /Chuẩn bị tài liệu/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Thao tác việc' })).getByRole('button', { name: 'Hôm nay, chưa đặt giờ' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ date: td, status: 'scheduled' });
+    expect(useStore.getState().data.tasks[0].start).toBeUndefined();
   });
 
   it('render Hộp việc, chuyển Từng việc và thêm việc qua QuickAdd NLP', async () => {

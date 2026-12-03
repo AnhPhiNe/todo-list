@@ -318,6 +318,11 @@ export function MobileToday() {
           ) : (
             todayTasks.length > 0 && <p>Còn {todayTasks.length - doneCnt} việc hôm nay</p>
           )}
+          {focusCandidate && (
+            <button type="button" className="m-btn m-btn--primary" onClick={() => setQuickOpen(true)}>
+              <MIcon name="plus" size={16} /> Thêm việc
+            </button>
+          )}
           <ReplanButton date={today} short />
         </div>
       </div>

@@ -97,7 +97,8 @@ describe('Cài đặt thông báo', () => {
     const backup = new File([], 'nhip-test.json', { type: 'application/json' });
     Object.defineProperty(backup, 'text', { value: async () => JSON.stringify({ app: 'nhip', version: 1, data: emptyData() }) });
     fireEvent.change(picker, { target: { files: [backup] } });
-    expect(await screen.findByRole('heading', { name: 'Xem trước bản sao lưu' })).toHaveFocus();
+    const previewHeading = await screen.findByRole('heading', { name: 'Xem trước bản sao lưu' });
+    await waitFor(() => expect(previewHeading).toHaveFocus());
     expect(screen.getByRole('row', { name: 'Việc 1 0' })).toBeVisible();
     expect(useStore.getState().data).toBe(existing);
     fireEvent.click(screen.getByRole('button', { name: 'Hủy nhập' }));

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BatchSchedulePreview } from '../components/BatchSchedulePreview';
 import { Icon } from '../components/Icon';
 import { TaskEditor } from '../components/TaskEditor';
 import { PageHeader } from '../components/PageHeader';
@@ -141,12 +142,12 @@ export function InboxPage() {
   /** Kế hoạch xếp các việc ngắn vào khoảng trống hôm nay, mỗi việc một chỗ không trùng. */
   const shortPlan = (() => {
     const blocks = scheduledToday.map((t) => ({ start: t.start as number, duration: t.duration }));
-    const out: Array<{ id: string; start: number }> = [];
+    const out: Array<{ id: string; title: string; start: number; duration: number }> = [];
     for (const t of shorts) {
       const at = earliestStart(blocks, slotFrom, t.duration);
       if (at === null) continue;
       blocks.push({ start: at, duration: t.duration + 5 });
-      out.push({ id: t.id, start: at });
+      out.push({ id: t.id, title: t.title, start: at, duration: t.duration });
     }
     return out;
   })();
@@ -669,29 +670,13 @@ export function InboxPage() {
         <section className="mode ma" aria-label="Danh sách">
           <div className="list scroll" role="listbox" aria-label="Các việc trong hộp">
             {shortPlan.length >= 2 && !nudgeOff && !labelFilter && (
-              <div className="nudge">
-                <Icon name="spark" size={17} />
-                <span>
-                  <b>{shortPlan.length} việc ngắn</b> vừa khít khoảng trống {fmtClock(shortPlan[0].start)} hôm nay.
-                </span>
-                <span className="sp" />
-                <button
-                  className="b sm w"
-                  type="button"
-                  onClick={() => {
-                    const at = new Map(shortPlan.map((p) => [p.id, p.start]));
-                    change(`Đã xếp ${shortPlan.length} việc ngắn vào ${fmtClock(shortPlan[0].start)}`, (d) => ({
-                      ...d,
-                      tasks: d.tasks.map((t) => (at.has(t.id) ? { ...t, status: 'scheduled', date: td, start: at.get(t.id) } : t)),
-                    }));
-                  }}
-                >
-                  Xếp vào
-                </button>
-                <button className="x" type="button" aria-label="Ẩn gợi ý" onClick={() => setNudgeOff(true)}>
-                  <Icon name="x" size={15} />
-                </button>
-              </div>
+              <BatchSchedulePreview rows={shortPlan} onDismiss={() => setNudgeOff(true)} onConfirm={() => {
+                const at = new Map(shortPlan.map((p) => [p.id, p.start]));
+                change(`Đã xếp ${shortPlan.length} việc ngắn vào Hôm nay`, (d) => ({
+                  ...d,
+                  tasks: d.tasks.map((t) => at.has(t.id) ? { ...t, status: 'scheduled', date: td, start: at.get(t.id) } : t),
+                }));
+              }} />
             )}
             {fresh.map(rowFor)}
             {dry.length > 0 && (

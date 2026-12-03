@@ -99,16 +99,21 @@ describe('Lịch desktop: tay nắm đổi thời lượng và menu chuột ph�
     const { container } = renderLich('/lich?v=d');
     const column = container.querySelector<HTMLElement>('.dcol')!;
     const user = userEvent.setup();
-    await user.click(column);
+    fireEvent.pointerDown(column, { button: 0 });
+    fireEvent.pointerUp(column, { button: 0 });
 
-    const dialog = within(screen.getByRole('dialog', { name: 'Thêm lịch mới' }));
+    expect(column.querySelector('[data-calendar-draft]')).toHaveTextContent('06:00–06:30');
+    expect(screen.queryByRole('dialog', { name: 'Thêm lịch mới' })).not.toBeInTheDocument();
+    const dialog = within(await screen.findByRole('dialog', { name: 'Thêm lịch mới' }));
     expect(dialog.getByLabelText('Giờ bắt đầu')).toHaveValue('06:00');
     expect(dialog.getByRole('button', { name: 'Lưu vào Lịch' })).toBeDisabled();
     fireEvent.change(dialog.getByLabelText('Tên việc mới'), { target: { value: 'Đọc tài liệu' } });
     fireEvent.change(dialog.getByLabelText('Giờ kết thúc'), { target: { value: '06:45' } });
+    expect(column.querySelector('[data-calendar-draft]')).toHaveTextContent('06:00–06:45');
     expect(dialog.getByText(/45 phút/)).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Lưu vào Lịch' }));
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc tài liệu', start: 360, duration: 45 });
+    expect(column.querySelector('[data-calendar-draft]')).not.toBeInTheDocument();
   });
 
   it('thêm việc chưa xếp từ nút trên thanh lịch', async () => {
@@ -155,7 +160,7 @@ describe('Lịch desktop: tay nắm đổi thời lượng và menu chuột ph�
       expect(within(menu).getByRole('menuitem', { name: 'Đánh dấu đã xong' })).toBeInTheDocument();
       expect(within(menu).getByRole('menuitem', { name: 'Bắt đầu tập trung' })).toBeInTheDocument();
       expect(within(menu).getByRole('menuitem', { name: 'Nhân bản sang ngày mai' })).toBeInTheDocument();
-      expect(within(menu).getByRole('menuitem', { name: 'Bỏ giờ (về Hộp việc)' })).toBeInTheDocument();
+      expect(within(menu).getByRole('menuitem', { name: 'Đưa về Hộp việc' })).toBeInTheDocument();
       expect(within(menu).getByRole('menuitem', { name: 'Xóa việc' })).toBeInTheDocument();
 
       const left = Number.parseFloat(menu.style.left);
@@ -222,9 +227,15 @@ describe('Lịch desktop: tay nắm đổi thời lượng và menu chuột ph�
     act(() => useStore.getState().undo());
     expect(useStore.getState().data.tasks).toHaveLength(1);
 
-    // 3. Bỏ giờ (về Hộp việc) -> hoàn tác
     fireEvent.contextMenu(screen.getByRole('button', { name: /Kiểm thử API/ }), { clientX: 200, clientY: 180 });
-    await user.click(screen.getByRole('menuitem', { name: 'Bỏ giờ (về Hộp việc)' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Bỏ giờ, giữ ngày' }));
+    expect(taskOf('t1')).toMatchObject({ date: td, status: 'scheduled' });
+    expect(taskOf('t1')?.start).toBeUndefined();
+    act(() => useStore.getState().undo());
+
+    // 3. Đưa về Hộp việc -> hoàn tác
+    fireEvent.contextMenu(screen.getByRole('button', { name: /Kiểm thử API/ }), { clientX: 200, clientY: 180 });
+    await user.click(screen.getByRole('menuitem', { name: 'Đưa về Hộp việc' }));
     expect(taskOf('t1')?.status).toBe('inbox');
     expect(taskOf('t1')?.date).toBeUndefined();
     expect(taskOf('t1')?.start).toBeUndefined();
@@ -282,7 +293,7 @@ describe('Lịch desktop: tay nắm đổi thời lượng và menu chuột ph�
 
     const occEl = container.querySelector<HTMLElement>(`.ev[data-id="${occ.id}"]`)!;
     fireEvent.contextMenu(occEl, { clientX: 220, clientY: 180 });
-    expect(screen.queryByRole('menuitem', { name: 'Bỏ giờ (về Hộp việc)' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Đưa về Hộp việc' })).toBeNull();
     await user.click(screen.getByRole('menuitem', { name: 'Bỏ qua kỳ này' }));
 
     expect(taskOf(occ.id)).toBeUndefined();

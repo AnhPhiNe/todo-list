@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from '../App';
 import { MOBILE_Q } from '../lib/useMedia';
@@ -30,23 +30,43 @@ afterEach(() => {
   window.matchMedia = origMatchMedia;
 });
 
-describe('Phím Back với hub Thêm', () => {
-  it('mở một mục trong Thêm không để lại bước lịch sử thừa', async () => {
+describe('Phím Back với menu phụ', () => {
+  it('mở một mục trong Menu không để lại bước lịch sử thừa', async () => {
     window.history.replaceState(null, '', '/hom-nay');
     render(
       <BrowserRouter>
         <App />
       </BrowserRouter>,
     );
-    const moreBtn = await screen.findByRole('button', { name: 'Thêm' });
+    const moreBtn = await screen.findByRole('button', { name: 'Menu' });
     const before = window.history.length;
     fireEvent.click(moreBtn);
     expect(window.history.length).toBe(before + 1);
-    const dlg = screen.getByRole('dialog', { name: 'Thêm' });
+    const dlg = screen.getByRole('dialog', { name: 'Menu' });
     fireEvent.click(within(dlg).getByRole('button', { name: /Mục tiêu/ }));
     expect(window.location.pathname).toBe('/muc-tieu');
     expect(window.history.length).toBe(before + 1);
     expect((window.history.state as { sheet?: number } | null)?.sheet).toBeUndefined();
+  });
+
+  it('Back vẫn đóng bảng mới ngay sau khi bảng trước tự lùi lịch sử khi hủy', async () => {
+    window.history.replaceState(null, '', '/lich');
+    render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>,
+    );
+    const add = await screen.findByRole('button', { name: 'Thêm việc' });
+    fireEvent.click(add);
+    const form = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(window.history.state?.sheetKey).toBeUndefined());
+
+    fireEvent.click(screen.getByRole('button', { name: /^Chưa xếp/ }));
+    expect(screen.getByRole('dialog', { name: 'Chưa xếp lịch' })).toBeInTheDocument();
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chưa xếp lịch' })).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/lich');
   });
 });
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarQuickAdd, type CalendarSlot } from '../components/CalendarQuickAdd';
+import { CalendarQuickAdd } from '../components/CalendarQuickAdd';
+import { CalendarSlotDraft } from '../components/CalendarSlotDraft';
 import { GoogleBusyNotice } from '../components/GoogleBusyNotice';
 import { MemoryBlocks } from '../components/MemoryBlocks';
 import { MoveRepeatEditor } from '../components/RepeatPicker';
@@ -38,6 +39,7 @@ import {
   type IsoDate,
 } from '../lib/time';
 import { useClock } from '../lib/useClock';
+import { useCalendarDraft } from '../lib/useCalendarDraft';
 import { FLOWERS, Plant, TodayPlant } from '../pages/lich/Plant';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
@@ -90,7 +92,7 @@ export function MobileCalendar() {
   }, [linkedDay, linkedTask]);
   const [trayOpen, setTrayOpen] = useState(false);
   const [trayEditId, setTrayEditId] = useState<string | null>(null);
-  const [newSlot, setNewSlot] = useState<CalendarSlot | null>(null);
+  const { slot: newSlot, preview: newSlotPreview, open: openDraft, close: closeDraft, setPreview: setDraftPreview } = useCalendarDraft();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editing, setEditing] = useState<false | 'time' | 'all'>(false);
 
@@ -223,9 +225,9 @@ export function MobileCalendar() {
     patchTask(ev.id, { status: next }, next === 'done' ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
   };
 
-  const openNewAt = (start: number, duration = 30, date = selDate) => {
+  const openNewAt = (start: number, duration = 30, date = selDate, previewFirst = false) => {
     const safeStart = Math.min(GRID_END - 15, Math.max(GRID_START, start));
-    setNewSlot({ date, start: safeStart, duration: Math.min(duration, GRID_END - safeStart) });
+    openDraft({ date, start: safeStart, duration: Math.min(duration, GRID_END - safeStart) }, previewFirst);
   };
 
   const blankSlotHandlers = (date: IsoDate, pixelsPerHour: number, top = 0) => ({
@@ -243,7 +245,7 @@ export function MobileCalendar() {
       if (e.target !== e.currentTarget || touch.isActive || press?.moved) return;
       if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return;
       const y = e.clientY - e.currentTarget.getBoundingClientRect().top - top;
-      if (y >= 0) openNewAt(snap15(GRID_START + y * 60 / pixelsPerHour - 7), 30, date);
+      if (y >= 0) openNewAt(snap15(GRID_START + y * 60 / pixelsPerHour - 7), 30, date, true);
     },
   });
 
@@ -556,7 +558,7 @@ export function MobileCalendar() {
                           key={sl.start}
                           type="button"
                           className="m-cal-free-slot"
-                          onClick={() => openNewAt(sl.start, dur)}
+                          onClick={() => openNewAt(sl.start, dur, selDate, true)}
                           style={{
                             top: ((sl.start - GRID_START) / 60) * PX_DAY + 2,
                             height: Math.max(46, (dur / 60) * PX_DAY - 8),
@@ -567,6 +569,7 @@ export function MobileCalendar() {
                         </button>
                       );
                     })}
+                  {newSlotPreview?.date === selDate && <CalendarSlotDraft slot={newSlotPreview} pixelsPerHour={PX_DAY} />}
                 </div>
               </div>
             </div>
@@ -639,6 +642,7 @@ export function MobileCalendar() {
                         </div>
                       )}
                       <MemoryBlocks date={iso} hh={PX_3D} top0={6} />
+                      {newSlotPreview?.date === iso && <CalendarSlotDraft slot={newSlotPreview} pixelsPerHour={PX_3D} offset={6} />}
                       {laid.map((ev) => {
                         const col = labelsById.get(ev.labelId)?.color ?? '#FFB45C';
                         const isMoving = touch.preview?.kind === 'move' && touch.preview.id === ev.id;
@@ -919,6 +923,7 @@ export function MobileCalendar() {
           slot={newSlot}
           labels={data.labels}
           variant="sheet"
+          onSlotPreview={setDraftPreview}
           onSave={({ title, labelId, duration, slot, repeat }) => {
             addTask({
               title, labelId, duration,
@@ -928,9 +933,9 @@ export function MobileCalendar() {
               setSelDate(slot.date);
               if (slot.date !== newSlot.date) setView('d');
             }
-            setNewSlot(null);
+            closeDraft();
           }}
-          onClose={() => setNewSlot(null)}
+          onClose={closeDraft}
         />
       )}
 

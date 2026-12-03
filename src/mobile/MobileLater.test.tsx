@@ -102,8 +102,8 @@ describe('Để sau & Đã xong', () => {
       },
     });
     open('/hom-nay');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm' }));
-    const more = screen.getByRole('dialog', { name: 'Thêm' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+    const more = screen.getByRole('dialog', { name: 'Menu' });
     fireEvent.click(within(more).getByRole('button', { name: /Tìm nhanh/i }));
     const dlg = screen.getByRole('dialog', { name: 'Tìm nhanh' });
     fireEvent.change(within(dlg).getByLabelText('Tìm nhanh'), { target: { value: 'on chuong' } });

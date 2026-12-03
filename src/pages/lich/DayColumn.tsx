@@ -1,8 +1,9 @@
-import { clashes, GRID_HOURS, GRID_START, layoutLanes, type Ev } from '../../lib/calendar';
+import { clashes, GRID_HOURS, GRID_START, layoutLanes, type CalendarSlot, type Ev } from '../../lib/calendar';
 import type { Slot } from '../../lib/schedule';
 import { fmtClock, fmtDuration, type IsoDate } from '../../lib/time';
 import type { Label } from '../../store/types';
 import { MemoryBlocks } from '../../components/MemoryBlocks';
+import { CalendarSlotDraft } from '../../components/CalendarSlotDraft';
 import { EventBlock } from './EventBlock';
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
   today: IsoDate;
   now: number;
   events: Ev[];
+  draftSlot?: CalendarSlot;
   /** việc đang kéo hoặc đang xem trước */
   previewId: string | null;
   draggingId: string | null;
@@ -27,7 +29,7 @@ interface Props {
 }
 
 /** Một cột ngày trên lưới giờ, dùng cho cả chế độ Ngày và 7 ngày. */
-export function DayColumn({ date, hh, big, today, now, events, previewId, draggingId, selectedId, freshIds, settleIds, labelOf, slots, onFocus, onToggleDone, onOpen }: Props) {
+export function DayColumn({ date, hh, big, today, now, events, draftSlot, previewId, draggingId, selectedId, freshIds, settleIds, labelOf, slots, onFocus, onToggleDone, onOpen }: Props) {
   const isToday = date === today;
   const height = GRID_HOURS * hh;
   const pastH = isToday && now >= GRID_START ? Math.min(height, ((now - GRID_START) / 60) * hh) : 0;
@@ -81,6 +83,7 @@ export function DayColumn({ date, hh, big, today, now, events, previewId, draggi
           onOpen={onOpen}
         />
       ))}
+      {draftSlot && <CalendarSlotDraft slot={draftSlot} pixelsPerHour={hh} />}
       {now >= GRID_START &&
         (isToday ? (
           <div className="nowl" style={{ top: ((now - GRID_START) / 60) * hh - 1 }} />

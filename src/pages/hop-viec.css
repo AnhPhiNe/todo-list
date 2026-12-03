@@ -38,12 +38,6 @@
 /* ===== A · DANH SÁCH ===== */
 .pg-inbox .ma{grid-template-columns:minmax(0,1fr) 326px;gap:26px;padding:0 26px 18px}
 .pg-inbox .list{min-height:0;padding-right:6px}
-.pg-inbox .nudge{display:flex;align-items:center;gap:11px;padding:9px 10px 9px 14px;margin:0 0 8px;border-radius:14px;background:rgba(143,123,255,.14);border:1px solid rgba(180,168,255,.26);font-size:13.5px;color:var(--tx2);animation:pop .42s var(--spring) both}
-.pg-inbox .nudge svg{color:#D8CEFF}
-.pg-inbox .nudge b{color:#fff;font-weight:700}
-.pg-inbox .nudge .sp{flex:1}
-.pg-inbox .nudge .x{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:var(--tx3)}
-.pg-inbox .nudge .x:hover{background:rgba(255,255,255,.1);color:#fff}
 
 .pg-inbox .grp{display:flex;align-items:center;gap:10px;font:700 12.5px var(--fb);color:var(--tx3);padding:14px 12px 6px}
 .pg-inbox .grp i{flex:1;height:1px;background:var(--line)}

@@ -804,6 +804,17 @@ button.m-card:active {
   border: 1px solid rgba(124, 227, 176, 0.52);
 }
 
+.m-inbox-detail-meta {
+  margin-top: 4px;
+  color: var(--tx2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.m-inbox-detail-label { margin: 0 0 8px; font-size: 13px; color: var(--tx2); }
+.m-inbox-slot-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.m-inbox-slot-options .m-btn { padding-inline: 8px; border-radius: 14px; white-space: nowrap; }
+.m-btn.m-inbox-day-only { justify-content: flex-start; margin-top: 8px; background: transparent; padding-inline: 2px; }
+
 .m-slot-coral {
   background: rgba(255, 122, 92, 0.18);
   border: 1px solid rgba(255, 122, 92, 0.35);
@@ -872,7 +883,7 @@ button.m-card:active {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px);
-  z-index: 60;
+  z-index: 45;
   width: max-content;
   max-width: calc(100vw - 28px);
   padding: 10px 14px;
@@ -911,7 +922,6 @@ button.m-card:active {
 
 .m-toast--calendar {
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 130px);
-  z-index: 45;
 }
 
 /* Today Sky Screen */
@@ -1842,7 +1852,7 @@ html[data-night] .m-scene-wrap::after {
   padding-inline: 16px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
 }
-.m-cal-col, .m-cal-3d-col { cursor: pointer; }
+.m-cal-col, .m-cal-3d-col { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .m-btn.m-cal-change-time {
   margin-top: 2px;
   min-height: 48px;

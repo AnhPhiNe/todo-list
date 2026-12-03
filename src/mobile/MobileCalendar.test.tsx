@@ -420,18 +420,26 @@ describe('MobileCalendar (P2)', () => {
     });
   });
 
-  it('chạm một lần lên giờ trống mở biểu mẫu, còn kéo để cuộn thì không mở', () => {
+  it('chạm một lần tô khung giờ trước khi mở biểu mẫu, còn kéo để cuộn thì không mở', () => {
     const { container } = renderCal();
     const column = container.querySelector<HTMLElement>('.m-cal-col')!;
     fireEvent.pointerDown(column, { pointerType: 'touch', clientX: 40, clientY: 24 });
     fireEvent.pointerMove(column, { pointerType: 'touch', clientX: 40, clientY: 70 });
     fireEvent.click(column, { clientX: 40, clientY: 70 });
     expect(screen.queryByRole('dialog', { name: 'Thêm lịch mới' })).not.toBeInTheDocument();
+    expect(column.querySelector('[data-calendar-draft]')).not.toBeInTheDocument();
     fireEvent.pointerDown(column, { pointerType: 'touch', clientX: 40, clientY: 24 });
     fireEvent.click(column, { clientX: 40, clientY: 24 });
+    expect(column.querySelector('[data-calendar-draft]')).toHaveTextContent('06:15–06:45');
+    expect(screen.queryByRole('dialog', { name: 'Thêm lịch mới' })).not.toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(100); });
     const dialog = within(screen.getByRole('dialog', { name: 'Thêm lịch mới' }));
     expect(dialog.getByLabelText('Giờ bắt đầu')).toHaveValue('06:15');
     expect(dialog.getByLabelText('Giờ kết thúc')).toHaveValue('06:45');
+    fireEvent.change(dialog.getByLabelText('Giờ kết thúc'), { target: { value: '07:00' } });
+    expect(column.querySelector('[data-calendar-draft]')).toHaveTextContent('06:15–07:00');
+    fireEvent.click(dialog.getByRole('button', { name: 'Hủy' }));
+    expect(column.querySelector('[data-calendar-draft]')).not.toBeInTheDocument();
   });
 
   it('chế độ Tháng giữ danh sách việc (gồm cả việc chưa có giờ) và mở chi tiết sửa được', () => {

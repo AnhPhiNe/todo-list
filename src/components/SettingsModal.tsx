@@ -333,14 +333,22 @@ export function SettingsContent({
         <div className="settings-field">
           <b>Làm mới dữ liệu</b>
           <p>{user ? 'Thay đổi đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Có thể hoàn tác sau khi làm mới.'}</p>
-          <div className="settings-actions">
-            <button type="button" className={btn} onClick={() => reset('clear')} onBlur={() => setConfirm(null)}>
-              {confirm === 'clear' ? 'Xác nhận xóa' : 'Trang trắng'}
-            </button>
-            <button type="button" className={btn} onClick={() => reset('reset')} onBlur={() => setConfirm(null)}>
-              {confirm === 'reset' ? 'Xác nhận đặt lại' : 'Đặt lại mẫu'}
-            </button>
-          </div>
+          {confirm ? (
+            <>
+              <p role="status">{confirm === 'clear' ? 'Xóa dữ liệu để bắt đầu lại?' : 'Thay dữ liệu hiện tại bằng dữ liệu mẫu?'}</p>
+              <div className="settings-actions">
+                <button type="button" className={btn} autoFocus onClick={() => setConfirm(null)}>Hủy</button>
+                <button type="button" className={btn} onClick={() => reset(confirm)}>
+                  {confirm === 'clear' ? 'Xóa dữ liệu' : 'Thay bằng dữ liệu mẫu'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="settings-actions">
+              <button type="button" className={btn} onClick={() => reset('clear')}>Trang trắng</button>
+              <button type="button" className={btn} onClick={() => reset('reset')}>Đặt lại mẫu</button>
+            </div>
+          )}
         </div>
         <PrivacyNote />
         <DeleteAccount buttonClass={btn} onDone={onClose} />

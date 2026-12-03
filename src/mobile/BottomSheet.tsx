@@ -11,20 +11,19 @@ interface BottomSheetProps {
   children: React.ReactNode;
 }
 
-/** Các lần back do chính bảng gọi khi đóng bằng nút; popstate sinh ra từ đó không được tính là phím Back. */
-const selfBacks: object[] = [];
+/** Chỉ bỏ qua đúng sự kiện popstate sinh ra khi bảng tự lùi lịch sử sau khi đóng. */
+const selfBackEvents = new WeakSet<PopStateEvent>();
 let sheetKey = 0;
 let pendingClose: { key: number } | null = null;
 
 function backFromSheet() {
-  const token = {};
-  selfBacks.push(token);
+  const markBack = (event: PopStateEvent) => {
+    window.clearTimeout(timeout);
+    selfBackEvents.add(event);
+  };
+  window.addEventListener('popstate', markBack, { capture: true, once: true });
+  const timeout = window.setTimeout(() => window.removeEventListener('popstate', markBack, true), 400);
   window.history.back();
-  // nếu trình duyệt không bắn popstate thì thôi đừng giữ thẻ mãi
-  setTimeout(() => {
-    const i = selfBacks.indexOf(token);
-    if (i >= 0) selfBacks.splice(i, 1);
-  }, 400);
 }
 
 /** Bảng trượt từ đáy màn hình thống nhất cho mọi menu, bộ chọn và chi tiết trên mobile. */
@@ -43,10 +42,7 @@ export function BottomSheet({ open, onClose, label, tall = false, surfaceClassNa
     if (!reuse) window.history.pushState({ ...(window.history.state as object | null), sheet: 1, sheetKey: key }, '');
     let popped = false;
     const onPop = (event: PopStateEvent) => {
-      if (selfBacks.length) {
-        selfBacks.shift();
-        return;
-      }
+      if (selfBackEvents.has(event)) return;
       if ((event.state as { sheetKey?: number } | null)?.sheetKey === key) return;
       popped = true;
       closeRef.current();

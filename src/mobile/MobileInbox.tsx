@@ -12,6 +12,7 @@ import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { BottomSheet } from './BottomSheet';
+import { BatchSchedulePreview } from '../components/BatchSchedulePreview';
 import { EmptyState } from '../components/EmptyState';
 import { TaskEditor } from '../components/TaskEditor';
 import { MIcon } from './MobileIcons';
@@ -51,7 +52,15 @@ export function MobileInbox() {
 
   const shortBatch = inboxAll.filter((t) => t.duration <= 25).slice(0, 2);
   const batchDur = shortBatch.reduce((s, t) => s + t.duration, 0);
-  const batchSlot = shortBatch.length ? nextFreeStart(todayEvs, fromNow, Math.max(15, batchDur)) : null;
+  const batchSlot = filter === 'all' && shortBatch.length >= 2
+    ? nextFreeStart(todayEvs, fromNow, Math.max(15, batchDur))
+    : null;
+  let nextBatchStart = batchSlot ?? 0;
+  const batchPlan = batchSlot === null ? [] : shortBatch.map(({ id, title, duration }) => {
+    const start = nextBatchStart;
+    nextBatchStart += duration;
+    return { id, title, duration, start };
+  });
 
   const runFallbackAutoPlan = () => {
     const res = autoPlan(inboxAll, data.tasks, { today, now, busy });
@@ -83,6 +92,14 @@ export function MobileInbox() {
 
   const slot1 = selectedTask ? nextFreeStart(todayEvs, fromNow, selectedTask.duration) : null;
   const slot2 = selectedTask && slot1 !== null ? nextFreeStart(todayEvs, slot1 + selectedTask.duration + 15, selectedTask.duration) : null;
+
+  const scheduleSelected = (from: Element, start?: number) => {
+    if (!selectedTask) return;
+    flyToToday(from);
+    const message = start === undefined ? 'Đã đưa vào Hôm nay, chưa đặt giờ' : `Đã xếp lúc ${fmtClock(start)}`;
+    patchTask(selectedTask.id, { status: 'scheduled', date: today, start }, message);
+    setActiveId(null);
+  };
 
   const ageOf = (t: Task) => Math.max(0, diffDays(today, t.createdAt));
   const topCard = filtered[0];
@@ -169,33 +186,14 @@ export function MobileInbox() {
             </div>
 
             <div className="m-scroll-area m-no-sb" style={{ paddingBottom: 144, gap: 8 }}>
-              {batchSlot !== null && shortBatch.length > 0 && (
-                <div className="m-ai-card" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
-                  <MIcon name="spark" size={15} style={{ color: '#D4CAFF' }} />
-                  <span style={{ flex: 1, color: 'rgba(255,255,255,0.92)' }}>
-                    <b>{shortBatch.length} việc ngắn</b> vừa khít <b>{fmtClock(batchSlot)}</b> hôm nay.
-                  </span>
-                  <button
-                    type="button"
-                    className="m-btn m-btn--primary"
-                    style={{ padding: '0 14px' }}
-                    onClick={() => {
-                      let cur = batchSlot;
-                      change(`Đã xếp ${shortBatch.length} việc ngắn lúc ${fmtClock(batchSlot)}`, (d) => ({
-                        ...d,
-                        tasks: d.tasks.map((t) => {
-                          const idx = shortBatch.findIndex((s) => s.id === t.id);
-                          if (idx < 0) return t;
-                          const sAt = cur;
-                          cur += t.duration;
-                          return { ...t, status: 'scheduled', date: today, start: sAt };
-                        }),
-                      }));
-                    }}
-                  >
-                    Xếp vào
-                  </button>
-                </div>
+              {batchPlan.length > 0 && (
+                <BatchSchedulePreview rows={batchPlan} mobile onConfirm={() => {
+                  const starts = new Map(batchPlan.map(({ id, start }) => [id, start]));
+                  change(`Đã xếp ${batchPlan.length} việc ngắn vào Hôm nay`, (d) => ({
+                    ...d,
+                    tasks: d.tasks.map((t) => starts.has(t.id) ? { ...t, status: 'scheduled', date: today, start: starts.get(t.id) } : t),
+                  }));
+                }} />
               )}
 
               {filtered.length === 0 ? (
@@ -347,8 +345,8 @@ export function MobileInbox() {
           <div className="m-sheet-body">
             <div className="m-sheet-head">
               <div>
-                <div className="m-sheet-kicker">{labelsById.get(selectedTask.labelId)?.name ?? 'Cá nhân'} · {fmtDuration(selectedTask.duration)}</div>
-                <h3 style={{ marginTop: 4 }}>{selectedTask.title}</h3>
+                <h3>{selectedTask.title}</h3>
+                <div className="m-inbox-detail-meta">{labelsById.get(selectedTask.labelId)?.name ?? 'Cá nhân'} · {fmtDuration(selectedTask.duration)}</div>
               </div>
               <button type="button" className="m-icon-btn" onClick={() => setActiveId(null)} aria-label="Đóng">
                 <MIcon name="x" size={17} />
@@ -356,51 +354,35 @@ export function MobileInbox() {
             </div>
 
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>Xếp nhanh vào giờ trống hôm nay</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {slot1 !== null ? (
-                  <button
-                    type="button"
-                    className="m-btn m-slot-mint m-num"
-                    style={{ color: '#CFFCE4', borderRadius: 14 }}
-                    onClick={(e) => {
-                      flyToToday(e.currentTarget);
-                      patchTask(selectedTask.id, { status: 'scheduled', date: today, start: slot1 }, `Đã xếp lúc ${fmtClock(slot1)}`);
-                      setActiveId(null);
-                    }}
-                  >
-                    <MIcon name="spark" size={13} /> Hôm nay · {fmtClock(slot1)}
-                  </button>
-                ) : (
-                  <button type="button" className="m-btn" style={{ borderRadius: 14 }} onClick={() => { setActiveId(null); navigate('/lich'); }}>
-                    Mở Lịch xếp giờ
-                  </button>
-                )}
-                {slot2 !== null && (
-                  <button
-                    type="button"
-                    className="m-btn m-num"
-                    style={{ borderRadius: 14 }}
-                    onClick={(e) => {
-                      flyToToday(e.currentTarget);
-                      patchTask(selectedTask.id, { status: 'scheduled', date: today, start: slot2 }, `Đã xếp lúc ${fmtClock(slot2)}`);
-                      setActiveId(null);
-                    }}
-                  >
-                    Hôm nay · {fmtClock(slot2)}
-                  </button>
-                )}
-              </div>
+              <h4 className="m-inbox-detail-label">Giờ trống hôm nay</h4>
+              {slot1 === null ? (
+                <button type="button" className="m-btn" onClick={() => { setActiveId(null); navigate('/lich'); }}>
+                  Mở Lịch tìm ngày khác
+                </button>
+              ) : (
+                <div className="m-inbox-slot-options">
+                  {[slot1, slot2].filter((start) => start !== null).map((start, index) => (
+                    <button key={start} type="button" className={`m-btn m-num${index === 0 ? ' m-slot-mint' : ''}`}
+                      onClick={(e) => scheduleSelected(e.currentTarget, start)}>
+                      Xếp {fmtClock(start)}–{fmtClock(start + selectedTask.duration)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button type="button" className="m-btn m-inbox-day-only" onClick={(e) => scheduleSelected(e.currentTarget)}>
+                <MIcon name="sun" size={15} /> Hôm nay, chưa đặt giờ
+              </button>
             </div>
 
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>Đổi nhãn nhanh</div>
+              <h4 className="m-inbox-detail-label">Nhãn</h4>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {data.labels.map((l) => (
                   <button
                     key={l.id}
                     type="button"
                     className={`m-btn${selectedTask.labelId === l.id ? ' m-btn--primary' : ''}`}
+                    aria-pressed={selectedTask.labelId === l.id}
                     onClick={() => patchTasks([selectedTask.id], { labelId: l.id }, `Đã đổi nhãn thành ${l.name}`)}
                   >
                     <i style={{ width: 8, height: 8, borderRadius: 999, background: l.color }} />
@@ -411,22 +393,10 @@ export function MobileInbox() {
             </div>
 
             <button type="button" className="m-btn" style={{ borderRadius: 14, height: 48 }} onClick={() => setEditing(true)}>
-              Sửa tên, ngày, giờ, hạn chót
+              Sửa việc
             </button>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-              <button
-                type="button"
-                className="m-btn m-btn--primary"
-                style={{ borderRadius: 14, height: 48 }}
-                onClick={(e) => {
-                  flyToToday(e.currentTarget);
-                  patchTask(selectedTask.id, { status: 'scheduled', date: today, ...(slot1 !== null ? { start: slot1 } : {}) }, 'Đã đưa vào Hôm nay');
-                  setActiveId(null);
-                }}
-              >
-                <MIcon name="sun" size={14} /> Hôm nay
-              </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button
                 type="button"
                 className="m-btn"
@@ -447,7 +417,7 @@ export function MobileInbox() {
                   setActiveId(null);
                 }}
               >
-                <MIcon name="trash" size={14} /> Bỏ
+                <MIcon name="trash" size={14} /> Xóa việc
               </button>
             </div>
           </div>

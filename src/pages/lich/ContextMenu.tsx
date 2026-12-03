@@ -17,6 +17,7 @@ export interface ContextMenuProps {
   onFocus: () => void;
   onDuplicate: () => void;
   onUnschedule?: () => void;
+  onClearTime: () => void;
   onDelete: () => void;
 }
 
@@ -48,6 +49,7 @@ export function ContextMenu({
   onFocus,
   onDuplicate,
   onUnschedule,
+  onClearTime,
   onDelete,
 }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -183,10 +185,14 @@ export function ContextMenu({
           <span>Nhân bản sang ngày mai</span>
         </button>
 
+        <button type="button" role="menuitem" className="ctx-item" onClick={() => run(onClearTime, false)}>
+          <Icon name="clock" size={15} />
+          <span>Bỏ giờ, giữ ngày</span>
+        </button>
         {onUnschedule && (
           <button type="button" role="menuitem" className="ctx-item" onClick={() => run(onUnschedule, false)}>
             <Icon name="inbox" size={15} />
-            <span>Bỏ giờ (về Hộp việc)</span>
+            <span>Đưa về Hộp việc</span>
           </button>
         )}
 

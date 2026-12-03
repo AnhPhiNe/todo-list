@@ -1,0 +1,53 @@
+.batch-schedule {
+  display: flex;
+  align-items: flex-start;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  background: rgba(10, 24, 43, 0.42);
+  min-width: 0;
+}
+.batch-schedule details { flex: 1; min-width: 0; padding: 0 5px; }
+.batch-schedule summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  list-style: none;
+}
+.batch-schedule summary::-webkit-details-marker { display: none; }
+.batch-schedule details[open] > summary svg { transform: rotate(90deg); }
+.batch-schedule ul {
+  display: grid;
+  padding: 0;
+  margin: 0 0 12px;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.batch-schedule li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--tx2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.batch-schedule-clock { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.batch-schedule details > button { margin-bottom: 8px; }
+.batch-schedule-dismiss { width: 40px; height: 44px; display: grid; place-items: center; color: var(--tx2); flex: none; }
+.batch-schedule summary:focus-visible, .batch-schedule-dismiss:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.pg-inbox .batch-schedule { margin-bottom: 8px; }

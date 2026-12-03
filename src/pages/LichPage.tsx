@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { CalendarQuickAdd, type CalendarSlot } from '../components/CalendarQuickAdd';
+import { CalendarQuickAdd } from '../components/CalendarQuickAdd';
 import { GoogleBusyNotice } from '../components/GoogleBusyNotice';
 import { PageHeader } from '../components/PageHeader';
 import { autoPlan } from '../lib/autoplan';
@@ -42,6 +42,7 @@ import {
 } from '../lib/time';
 import { useHint } from '../lib/hint';
 import { useClock } from '../lib/useClock';
+import { useCalendarDraft } from '../lib/useCalendarDraft';
 import { taskLinkDate } from '../lib/taskLink';
 import { makeId } from '../store/seed';
 import { useAssistant } from '../store/assistant';
@@ -161,7 +162,7 @@ export function LichPage() {
   const [trayOpen, setTrayOpen] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [pop, setPop] = useState<PopState>(null);
-  const [newSlot, setNewSlot] = useState<CalendarSlot | null>(null);
+  const { slot: newSlot, preview: newSlotPreview, open: openDraft, close: closeDraft, setPreview: setDraftPreview } = useCalendarDraft();
   const [ctx, setCtx] = useState<CtxState | null>(null);
   const ctxRef = useRef<CtxState | null>(null);
   const [monthDragId, setMonthDragId] = useState<string | null>(null);
@@ -519,9 +520,9 @@ export function LichPage() {
       } else if (d.k === 'new') {
         setPreview(null);
         if (d.moved && pv?.id === NEW_ID) {
-          setNewSlot({ date: pv.date, start: pv.start, duration: pv.duration });
+          openDraft({ date: pv.date, start: pv.start, duration: pv.duration });
         } else if (!d.moved && (e.target as HTMLElement).closest<HTMLElement>('.dcol')?.dataset.day === d.date) {
-          setNewSlot({ date: d.date, start: d.s0, duration: Math.min(30, 1440 - d.s0) });
+          openDraft({ date: d.date, start: d.s0, duration: Math.min(30, 1440 - d.s0) }, true);
         }
       } else if (d.k === 'tr') {
         setPreview(null);
@@ -622,7 +623,7 @@ export function LichPage() {
     const from = day === td ? Math.max(ceilTo(now + 5, 15), GRID_START) : 9 * 60;
     const start = nextFreeStart(blockedOn(day), from, 30) ?? clampStart(from, 30);
     setPop(null);
-    setNewSlot({ date: day, start, duration: 30 });
+    openDraft({ date: day, start, duration: 30 });
   };
 
   const openNewRef = useRef(openNew);
@@ -671,6 +672,7 @@ export function LichPage() {
     today: td,
     now,
     events: eventsOn(date),
+    draftSlot: newSlotPreview?.date === date ? newSlotPreview : undefined,
     previewId: preview?.id ?? null,
     draggingId: preview && preview.id !== NEW_ID ? preview.id : null,
     selectedId: selId,
@@ -1124,6 +1126,7 @@ export function LichPage() {
           onFocus={() => startFocus(ctxEvent)}
           onDuplicate={() => duplicateTask(ctxEvent)}
           onUnschedule={ctxActiveRepeat ? undefined : () => unscheduleTask(ctxEvent)}
+          onClearTime={() => patchTask(ctxEvent.id, { start: undefined }, 'Đã bỏ giờ, vẫn giữ ngày làm')}
           onDelete={() => {
             if (selId === ctxEvent.id) setSelId(null);
             removeTask(ctxEvent.id);
@@ -1136,6 +1139,7 @@ export function LichPage() {
           slot={newSlot}
           labels={labels}
           variant="dialog"
+          onSlotPreview={setDraftPreview}
           onSave={({ title, labelId, duration, slot, repeat }) => {
             if (slot) {
               createTask(slot.date, slot.start, duration, title, labelId, repeat);
@@ -1144,9 +1148,9 @@ export function LichPage() {
             } else {
               useStore.getState().addTask({ title, labelId, duration });
             }
-            setNewSlot(null);
+            closeDraft();
           }}
-          onClose={() => setNewSlot(null)}
+          onClose={closeDraft}
         />
       )}
       {ghost &&

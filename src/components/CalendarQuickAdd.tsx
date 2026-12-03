@@ -1,22 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BottomSheet } from '../mobile/BottomSheet';
-import { GRID_START } from '../lib/calendar';
+import { GRID_START, type CalendarSlot } from '../lib/calendar';
 import { isRealEnter } from '../lib/keys';
 import { DURATION_MIN, MAX_DURATION, TITLE_MAX } from '../lib/taskEdit';
-import { fmtClock, fmtDayMonth, parseClock, WEEKDAY_LONG, weekday, type IsoDate } from '../lib/time';
+import { fmtClock, fmtDayMonth, parseClock, WEEKDAY_LONG, weekday } from '../lib/time';
 import type { Label, RepeatRule } from '../store/types';
 import { Icon } from './Icon';
 import { RepeatPicker, validRepeat } from './RepeatPicker';
 import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { useDialogFocus } from './useDialogFocus';
 import './task-editor.css';
-
-export interface CalendarSlot {
-  date: IsoDate;
-  start: number;
-  duration: number;
-}
 
 interface NewTask {
   title: string;
@@ -30,11 +24,12 @@ interface Props {
   slot?: CalendarSlot;
   labels: Label[];
   variant: 'sheet' | 'dialog';
+  onSlotPreview?: (slot: CalendarSlot | null) => void;
   onSave: (task: NewTask) => void;
   onClose: () => void;
 }
 
-export function CalendarQuickAdd({ slot, labels, variant, onSave, onClose }: Props) {
+export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave, onClose }: Props) {
   const inbox = !slot;
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(slot?.date ?? '');
@@ -54,6 +49,13 @@ export function CalendarQuickAdd({ slot, labels, variant, onSave, onClose }: Pro
     ? 'Giờ kết thúc phải sau giờ bắt đầu ít nhất 5 phút.'
     : !validDuration ? `Nhập từ ${DURATION_MIN} đến ${MAX_DURATION} phút.`
     : startMinute !== null && startMinute + minutes > 1440 ? 'Việc phải kết thúc chậm nhất lúc 24:00.' : undefined;
+  useEffect(() => {
+    if (!inbox && onSlotPreview) {
+      onSlotPreview(date && startMinute !== null && !startError && !durationError
+        ? { date, start: startMinute, duration: minutes }
+        : null);
+    }
+  }, [date, durationError, inbox, minutes, onSlotPreview, startError, startMinute]);
   const canSave = Boolean(title.trim() && validDuration && (inbox ||
     (date && startMinute !== null && !startError && !durationError && validRepeat(repeat, date))));
   const button = sheet ? 'm-btn' : 'b';
@@ -132,10 +134,13 @@ export function CalendarQuickAdd({ slot, labels, variant, onSave, onClose }: Pro
     </form>
   );
 
-  if (sheet) return <BottomSheet open label={heading} onClose={onClose} initialFocus={titleRef}>{form}</BottomSheet>;
+  if (sheet) return (
+    <BottomSheet open label={heading} onClose={onClose} initialFocus={titleRef}
+      surfaceClassName={slot ? 'calendar-quick-sheet' : undefined}>{form}</BottomSheet>
+  );
 
   return createPortal(
-    <div className="nscrim show te-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`nscrim show te-scrim${slot ? ' calendar-quick-scrim' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={dialog} className="nmod te-dialog" role="dialog" aria-label={heading} aria-modal="true" tabIndex={-1}>
         {form}
       </div>

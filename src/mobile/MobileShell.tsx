@@ -203,12 +203,11 @@ export function MobileShell() {
           onClick={() => setMoreOpen((v) => !v)}
         >
           <MIcon name="more" size={20} />
-          <span>Thêm</span>
+          <span>Menu</span>
         </button>
       </nav>
 
-      {/* Hub Sheet: Thêm */}
-      <BottomSheet open={moreOpen} onClose={closeMore} label="Thêm">
+      <BottomSheet open={moreOpen} onClose={closeMore} label="Menu">
         <div className="m-sheet-body">
           <button
             type="button"
