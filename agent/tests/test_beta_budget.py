@@ -23,7 +23,7 @@ from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser
 from app.telemetry import UsageBreakdown
 
 REQUEST_ID = "397d6800-85af-483a-9430-a14926681fde"
-STEP = 80596  # (64000 + 4096) * 1 + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
+STEP = 144596  # (128000 + 4096) * 1 + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
 
 
 def _priced(**kw) -> Settings:
@@ -71,8 +71,9 @@ def test_validate_deployment_rejects_step_above_quarter_of_daily_cap():
 
 def test_agent_rejects_large_chat_before_running_graph():
     client = TestClient(app)
-    response = client.post("/agent/chat", json={"message": "a" * 300_001, "snapshot": {}})
+    response = client.post("/agent/chat", json={"message": "a" * 600_001, "snapshot": {}})
     assert response.status_code == 413
+    assert "quá lớn" in response.json()["detail"]
 
 
 async def test_preview_model_payload_limits_without_provider_calls():

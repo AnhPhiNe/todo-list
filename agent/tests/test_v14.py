@@ -247,5 +247,6 @@ def test_cham_buoi_dau_thuc_te_cua_chuoi():
 def test_loi_nhac_ngay_nguoi_dung_chon_va_tuan_sau_vao_chu_nhat():
     assert "Ngày họ nói vẫn là lựa chọn của họ" in STATIC
     assert '"tuần sau", "tuần tới" nói chung' in STATIC and '"thứ X tuần sau" nói vào Chủ nhật' in STATIC
+    assert "spaced_starts" in STATIC
     note = system_prompt(snap())
     assert "'tuần sau', 'tuần tới' là T2 23/11–CN 29/11" in note and "Riêng 'thứ X tuần sau'" in note

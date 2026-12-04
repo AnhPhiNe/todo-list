@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     space_id: str | None = None  # Hugging Face tự đặt cho container
     forwarded_allow_ips: str = "127.0.0.1"
     allow_local_paid_ai: bool = False
-    max_model_input_bytes: int = Field(default=64_000, ge=4096, le=100_000)
+    max_model_input_bytes: int = Field(default=128_000, ge=4096, le=200_000)
     max_model_output_tokens: int = Field(default=2500, ge=256, le=5000)
     input_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     output_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)

@@ -217,12 +217,113 @@ def guard_ops(
     return kept, notes
 
 
-def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None = None):
+_BASE_REQUEST_BYTES = len(json.dumps(openai_tool_schemas(), ensure_ascii=False).encode("utf-8")) + 4096
+
+
+def _json_bytes(value: Any) -> int:
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def _msg_bytes(message: AnyMessage) -> int:
+    # Tool outputs and call arguments are themselves JSON strings inside the provider request.
+    size = _json_bytes(message.content) + 128
+    for call in getattr(message, "tool_calls", []) or []:
+        size += _json_bytes({"name": call["name"], "call_id": call["id"], "arguments": json.dumps(call["args"], ensure_ascii=False)}) + 64
+    return size
+
+
+def _compact_tool_msg(message: ToolMessage, budget: int = 0) -> ToolMessage:
+    """Keep result rows usable and linked to their call; measure the escaped output, including multibyte text."""
+    marker = {"truncated": True, "tool": message.name or "tool"}
+
+    def replacement(payload: dict[str, Any]) -> ToolMessage:
+        return message.model_copy(update={"content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))})
+
+    summary = replacement(marker)
+    if not budget or _msg_bytes(summary) >= budget:
+        return summary
+    raw = message.content if isinstance(message.content, str) else text_of(message.content)
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return summary
+    if not isinstance(data, dict):
+        return summary
+    lists = [value for value in data.values() if isinstance(value, list)]
+    if not lists:
+        return summary
+    lo, hi = 0, max(map(len, lists))
+    best = summary
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        subset = {key: value[:mid] if isinstance(value, list) else value for key, value in data.items()}
+        candidate = replacement({**subset, **marker})
+        if _msg_bytes(candidate) <= budget:
+            best = candidate
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return best
+
+
+def _fit_messages(
+    sys_msg: SystemMessage,
+    msgs: list[AnyMessage],
+    max_input_bytes: int,
+    *,
+    overhead_bytes: int = _BASE_REQUEST_BYTES,
+) -> list[AnyMessage]:
+    out = list(msgs)
+    limit = max_input_bytes - overhead_bytes - _msg_bytes(sys_msg)
+    size = sum(map(_msg_bytes, out))
+    if size <= limit:
+        return out
+
+    # Remove prior turns as units so each retained tool output still has its assistant call.
+    while size > limit:
+        next_human = next((i for i, msg in enumerate(out) if i and isinstance(msg, HumanMessage)), None)
+        if next_human is None:
+            break
+        size -= sum(map(_msg_bytes, out[:next_human]))
+        del out[:next_human]
+
+    tail = len(out)
+    while tail and isinstance(out[tail - 1], ToolMessage):
+        tail -= 1
+    for i, msg in enumerate(out):
+        if size <= limit:
+            break
+        if not isinstance(msg, ToolMessage):
+            continue
+        old_size = _msg_bytes(msg)
+        # Preserve the newest results when possible. The budget excludes every other retained message.
+        allowance = max(0, limit - (size - old_size)) if i >= tail else 0
+        compact = _compact_tool_msg(msg, allowance)
+        saved = old_size - _msg_bytes(compact)
+        if saved > 0:
+            out[i] = compact
+            size -= saved
+
+    # Large historical call arguments may still overflow after shortening their results.
+    # Drop whole completed rounds, preserving the current question and newest tool exchange.
+    while size > limit and len(out) > 1 and isinstance(out[1], AIMessage):
+        end = 2
+        while end < len(out) and isinstance(out[end], ToolMessage):
+            end += 1
+        if end == len(out):
+            break
+        size -= sum(map(_msg_bytes, out[1:end]))
+        del out[1:end]
+    return out
+
+
+def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None = None, max_input_bytes: int = 128_000):
     """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này."""
     bound = model.bind_tools(openai_tool_schemas())
 
     async def plan(state: State) -> dict[str, Any]:
-        msgs = [SystemMessage(system_prompt(_snap(state), max_steps=max_steps)), *state["messages"]]
+        sys_msg = SystemMessage(system_prompt(_snap(state), max_steps=max_steps))
+        msgs = [sys_msg, *_fit_messages(sys_msg, list(state["messages"]), max_input_bytes)]
         resp = await bound.ainvoke(msgs)
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}
 

@@ -185,3 +185,34 @@ def test_gio_vang_gioi_han_trong_luoi_va_tai_tuan_khong_tru_trung(snap):
     snap2 = snap.model_copy(update={"memories": [busy_mem]})
     r = run_tool(Ctx(snap=snap2), "get_week_load", {"date_from": T, "days": 1})
     assert base_free == 570 and r["days"][0]["free_minutes"] == base_free - 30
+
+
+def test_ke_hoach_tuan_rai_buoi_va_chua_khoang_tho(snap):
+    day = "2026-11-24"  # thứ 3 hoàn toàn trống trong dữ liệu mẫu ngoài các việc cần test
+    clean_tasks = [t for t in snap.tasks if t.date != day] + [
+        Task(id="sp1", title="Việc 1", label_id="canhan", duration=60, status="inbox"),
+        Task(id="sp2", title="Việc 2", label_id="canhan", duration=60, status="inbox"),
+        Task(id="sp3", title="Việc 3", label_id="canhan", duration=60, status="inbox"),
+        Task(id="sp4", title="Việc 4", label_id="canhan", duration=60, status="inbox"),
+    ]
+    clean_snap = snap.model_copy(update={"tasks": clean_tasks})
+    _, r = plan(clean_snap, date_from=day, date_to=day, task_ids=["sp1", "sp2", "sp3", "sp4"], use_golden=False)
+    starts = sorted(int(p["start"].split(":")[0]) * 60 + int(p["start"].split(":")[1]) for p in r["placed"])
+    assert len(starts) == 4
+    # Ba việc đầu rải sang Sáng, Chiều, Tối chứ không dồn cục sáng; việc thứ 4 cách việc đầu ít nhất 15 phút
+    assert any(480 <= x < 720 for x in starts)
+    assert any(810 <= x < 1050 for x in starts)
+    assert any(1110 <= x < 1320 for x in starts)
+    assert all(b - (a + 60) >= 15 for a, b in zip(starts, starts[1:], strict=False))
+
+
+def test_ke_hoach_tuan_van_xep_sat_khi_lich_day(snap):
+    day = "2026-11-24"
+    clean_tasks = [t for t in snap.tasks if t.date != day] + [
+        Task(id="w1", title="Kín sáng 1", label_id="canhan", duration=120, status="scheduled", date=day, start=480),
+        Task(id="w2", title="Kín sáng 2", label_id="canhan", duration=120, status="scheduled", date=day, start=660),
+        Task(id="fit", title="Khe vừa khít", label_id="canhan", duration=60, status="inbox"),
+    ]
+    clean_snap = snap.model_copy(update={"tasks": clean_tasks})
+    _, r = plan(clean_snap, date_from=day, date_to=day, task_ids=["fit"], period="sang", use_golden=False)
+    assert [p["start"] for p in r["placed"]] == ["10:00"]

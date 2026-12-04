@@ -72,6 +72,14 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+CHAT_BODY_LIMIT_BYTES = 600_000
+
+
+class _BodyTooLarge(HTTPException):
+    def __init__(self) -> None:
+        super().__init__(status_code=413, detail="Dữ liệu gửi tới Trợ lý quá lớn.")
+
+
 class ChatBodyLimit:
     def __init__(self, app):
         self.app = app
@@ -81,16 +89,29 @@ class ChatBodyLimit:
             await self.app(scope, receive, send)
             return
         size = 0
+        started = False
 
         async def limited_receive():
             nonlocal size
             msg = await receive()
             size += len(msg.get("body", b""))
-            if size > 300_000:
-                raise HTTPException(status_code=413, detail="Dữ liệu gửi tới Trợ lý quá lớn.")
+            if size > CHAT_BODY_LIMIT_BYTES:
+                raise _BodyTooLarge
             return msg
 
-        await self.app(scope, limited_receive, send)
+        async def tracked_send(message):
+            nonlocal started
+            if message.get("type") == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracked_send)
+        except _BodyTooLarge:
+            if started:
+                raise
+            resp = JSONResponse({"detail": "Dữ liệu gửi tới Trợ lý quá lớn."}, status_code=413)
+            await resp(scope, receive, send)
 
 
 def docs_kwargs(beta: bool) -> dict[str, None]:
@@ -163,7 +184,7 @@ def _purge_expired(graph: Any, now: float | None = None) -> None:
 
 def build_agent_graph(model: Any) -> Any:
     """Đồ thị với mô hình đã bọc `MeteredModel`: mọi lần gọi model đều qua bộ đếm bước và gia hạn ngân sách của lượt."""
-    return build_graph(MeteredModel(model), max_steps=settings.max_steps)
+    return build_graph(MeteredModel(model), max_steps=settings.max_steps, max_input_bytes=settings.max_model_input_bytes)
 
 
 def get_graph() -> Any:

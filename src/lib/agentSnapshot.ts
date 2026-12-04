@@ -21,6 +21,28 @@ export interface AgentSnapshot {
 }
 
 const WINDOW_DAYS = 14;
+const MAX_AGENT_LABELS = 100;
+const MAX_AGENT_TASKS = 500;
+const MAX_AGENT_HABITS = 100;
+const MAX_AGENT_GOALS = 100;
+const MAX_AGENT_FOCUS = 1000;
+const MAX_AGENT_BUSY = 500;
+const MAX_AGENT_SERIES = 128;
+
+function capTasksForAgent(tasks: Task[]): Task[] {
+  if (tasks.length <= MAX_AGENT_TASKS) return tasks;
+  const rank = (t: Task) => (t.status === 'scheduled' ? 0 : t.status === 'inbox' ? 1 : t.status === 'later' ? 2 : 3);
+  const active = tasks.filter((t) => t.status !== 'done').sort((a, b) => {
+    const r = rank(a) - rank(b);
+    if (r !== 0) return r;
+    return (a.date ?? '9999-99-99').localeCompare(b.date ?? '9999-99-99');
+  });
+  if (active.length >= MAX_AGENT_TASKS) return active.slice(0, MAX_AGENT_TASKS);
+  const done = tasks
+    .filter((t) => t.status === 'done')
+    .sort((a, b) => (b.doneAt ?? b.date ?? '').localeCompare(a.doneAt ?? a.date ?? ''));
+  return [...active, ...done.slice(0, MAX_AGENT_TASKS - active.length)];
+}
 
 /** Dấu vân tay của phần dữ liệu Agent có thể đổi (việc và trí nhớ). Đề xuất dựa trên phiên bản cũ thì phải kiểm lại trước khi áp. */
 export function snapshotVersion(tasks: Task[], memories: AppData['memories'] = [], busy: readonly BusyBlock[] = [], series: AppData['taskSeries'] = []): string {
@@ -48,22 +70,28 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     return true; // Hộp việc, Để sau
   });
   // `moves` là số đếm riêng của app để thống kê, không gửi cho Trợ lý
-  const forAgent = tasks.map(({ moves: _moves, ...rest }) => rest);
+  const forAgent = capTasksForAgent(tasks).map(({ moves: _moves, ...rest }) => rest);
   const habitFrom = addDays(today, -27);
   const memories = d.memories.slice(0, MAX_MEMORIES);
+  const focus = d.focus
+    .filter((f) => f.date >= addDays(today, -29) && f.date <= today)
+    .map(({ date, start, minutes, title, labelId }) => ({ date, start, minutes, title, labelId }));
+  const cappedFocus = focus.length > MAX_AGENT_FOCUS ? focus.slice(-MAX_AGENT_FOCUS) : focus;
+  const cappedBusy = busy.length > MAX_AGENT_BUSY ? busy.slice(0, MAX_AGENT_BUSY) : busy;
+  const cappedSeries = d.taskSeries?.length ? d.taskSeries.slice(0, MAX_AGENT_SERIES) : [];
   return {
     version: snapshotVersion(d.tasks, memories, busy, d.taskSeries),
     today,
     nowMinutes,
-    labels: d.labels.map((l) => ({ id: l.id, name: l.name })),
+    labels: d.labels.slice(0, MAX_AGENT_LABELS).map((l) => ({ id: l.id, name: l.name })),
     tasks: forAgent,
-    habits: d.habits.map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([k]) => k >= habitFrom && k <= today)) })),
-    goals: d.goals,
-    focus: d.focus.filter((f) => f.date >= addDays(today, -29) && f.date <= today).map(({ date, start, minutes, title, labelId }) => ({ date, start, minutes, title, labelId })),
+    habits: d.habits.slice(0, MAX_AGENT_HABITS).map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([k]) => k >= habitFrom && k <= today)) })),
+    goals: d.goals.slice(0, MAX_AGENT_GOALS),
+    focus: cappedFocus,
     settings: { focusGoalMinutes: d.settings.focusGoalMinutes },
     memories,
-    ...(busy.length ? { externalBusy: busy } : {}),
-    ...(d.taskSeries?.length ? { taskSeries: d.taskSeries } : {}),
+    ...(cappedBusy.length ? { externalBusy: cappedBusy } : {}),
+    ...(cappedSeries.length ? { taskSeries: cappedSeries } : {}),
     supportsSeries: true,
   };
 }

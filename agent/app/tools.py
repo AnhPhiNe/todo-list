@@ -1146,13 +1146,27 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     slots = [(s, e) for s, e in free_slots(busy, frm, to) if e - s >= a.duration]
     if load + a.duration > HARD_DAY_CAP:
         # còn giờ trống trên lịch nhưng ngày đã đủ tải: không gợi ý để mô hình không đề xuất rồi bị từ chối
-        return {"date": a.date, "day": _day_label(a.date, ctx.today), "free_slots": [], "suggested_starts_min": [],
-                "note": f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ (tính cả giờ bận Google), không nên xếp thêm."}  # fmt: skip
+        return {
+            "date": a.date,
+            "day": _day_label(a.date, ctx.today),
+            "free_slots": [],
+            "suggested_starts": [],
+            "suggested_starts_min": [],
+            "spaced_starts": [],
+            "spaced_starts_min": [],
+            "note": f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ (tính cả giờ bận Google), không nên xếp thêm.",
+        }
     starts: list[int] = []
     s = next_free_start(busy, frm, a.duration, to=to)
     while s is not None and len(starts) < 6:
         starts.append(s)
         s = next_free_start(busy, s + 60, a.duration, to=to)
+    spaced: list[int] = []
+    sg = next_free_start(busy, frm, a.duration, to=to, gap=15)
+    step = max(90, a.duration + 30)
+    while sg is not None and len(spaced) < 6:
+        spaced.append(sg)
+        sg = next_free_start(busy, sg + step, a.duration, to=to, gap=15)
     note = "Không còn chỗ trống đủ dài." if not starts else None
     if off:
         note = (
@@ -1166,6 +1180,8 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
             "free_slots": [{"from": fmt_clock(x), "to": fmt_clock(y), "minutes": y - x} for x, y in slots],
             "suggested_starts": [fmt_clock(x) for x in starts],
             "suggested_starts_min": starts,
+            "spaced_starts": [fmt_clock(x) for x in spaced],
+            "spaced_starts_min": spaced,
             "note": note,
         }
         | ({"memory_rules_applied": rules_used} if rules_used else {})

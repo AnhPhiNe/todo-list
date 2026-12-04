@@ -175,3 +175,12 @@ def test_nho_khong_nhan_cau_chi_toan_tu_dung(snap):
     cx.user_message = "Mình thích làm việc buổi tối nhé"
     r = run_tool(cx, "propose_remember", {"text": "của cho nhé", "quote": "buổi tối nhé"})
     assert "error" in r and not cx.ops
+
+
+def test_find_free_slots_tra_them_gio_co_khoang_tho(snap):
+    c = ctx(snap)
+    assert run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 540})["ok"]
+    r = run_tool(c, "find_free_slots", {"date": "2026-11-23", "duration": 60, "earliest": 540})
+    assert r["suggested_starts_min"][0] == 600  # giữ khả năng xếp khít
+    assert r["spaced_starts_min"][0] == 615  # gợi ý mặc định chừa 15 phút nghỉ sau 09:00–10:00
+    assert r["spaced_starts_min"][1] - r["spaced_starts_min"][0] >= 90

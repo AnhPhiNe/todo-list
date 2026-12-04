@@ -4,11 +4,11 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.types import Command
 
 from app import main
-from app.graph import build_graph, final_text, guard_ops
+from app.graph import _fit_messages, build_graph, final_text, guard_ops
 from app.llm import ScriptedModel
 from app.schemas import Op
 
@@ -238,3 +238,25 @@ def test_api_resume_het_han_khoa_dong_thoi_va_gioi_han_luot(snap):
         assert 429 in statuses
     finally:
         main.limiter._storage.reset()
+
+
+def test_fit_messages_cat_lich_su_va_tool_cu_giu_luot_hien_tai():
+    sys_msg = SystemMessage("system")
+    old_h = HumanMessage("câu cũ " + "a" * 2000)
+    old_a = AIMessage("trả lời cũ " + "b" * 2000)
+    cur_h = HumanMessage("câu hiện tại")
+    call_1 = AIMessage("", tool_calls=[call("get_tasks", {}, 1)])
+    tool_1 = ToolMessage(content=json.dumps({"tasks": [{"title": "x" * 2500}]}), tool_call_id="c1", name="get_tasks")
+    call_2 = AIMessage("", tool_calls=[call("get_habits", {}, 2)])
+    tool_2 = ToolMessage(content=json.dumps({"habits": ["h1"]}), tool_call_id="c2", name="get_habits")
+
+    # Cắt lịch sử cũ trước để giữ lại câu hỏi và vòng công cụ hiện tại
+    trimmed_hist = _fit_messages(sys_msg, [old_h, old_a, cur_h], max_input_bytes=1200, overhead_bytes=0)
+    assert len(trimmed_hist) == 1 and trimmed_hist[0].content == "câu hiện tại"
+
+    # Khi chỉ còn vòng hiện tại mà vẫn dài, rút gọn ToolMessage của bước trước nhưng giữ nguyên ToolMessage vừa gọi
+    trimmed_tools = _fit_messages(sys_msg, [old_h, old_a, cur_h, call_1, tool_1, call_2, tool_2], max_input_bytes=1800, overhead_bytes=0)
+    assert trimmed_tools[0].content == "câu hiện tại"
+    compacted = json.loads(trimmed_tools[2].content)
+    assert compacted["truncated"] is True and compacted["tool"] == "get_tasks"
+    assert json.loads(trimmed_tools[-1].content) == {"habits": ["h1"]}

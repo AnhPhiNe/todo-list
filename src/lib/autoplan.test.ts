@@ -43,4 +43,30 @@ describe('Nhịp tự xếp', () => {
     const p2 = autoPlan([overdue], data.tasks, { today, now: 870 });
     expect(p2.patches.get('od')?.date).toBe(today);
   });
+
+  it('ưu tiên chừa tối thiểu 15 phút giữa các việc và vẫn lấp chỗ khi lịch dày', () => {
+    const base = { ...inbox[3], status: 'inbox' as const, urgent: false, due: undefined, createdAt: today };
+    const batch = [
+      { ...base, id: 's1', title: 'Việc A', duration: 60 },
+      { ...base, id: 's2', title: 'Việc B', duration: 60 },
+      { ...base, id: 's3', title: 'Việc C', duration: 60 },
+    ];
+    const clean = autoPlan(batch, [], { today, now: 480 });
+    const starts = ['s1', 's2', 's3'].map((id) => clean.patches.get(id)!.start!);
+    expect(starts[0]).toBeLessThan(720);
+    expect(starts[1]).toBeGreaterThanOrEqual(810);
+    expect(starts[2]).toBeGreaterThanOrEqual(1110);
+    expect(starts[1] - (starts[0] + 60)).toBeGreaterThanOrEqual(15);
+    expect(starts[2] - (starts[1] + 60)).toBeGreaterThanOrEqual(15);
+    expect(starts.every((x) => x % 15 === 0)).toBe(true);
+
+    // Nếu ngày mai chỉ còn đúng 1 khe khít 60 phút, vẫn xếp vào thay vì đẩy sang Để sau
+    const tomorrow = '2026-11-23';
+    const wall = [
+      { ...base, id: 'b1', status: 'scheduled' as const, date: tomorrow, start: 540, duration: 60 },
+      { ...base, id: 'b2', status: 'scheduled' as const, date: tomorrow, start: 660, duration: 660 },
+    ];
+    const tight = autoPlan([{ ...base, id: 'tight-1', duration: 60 }], wall, { today, now: 480 });
+    expect(tight.patches.get('tight-1')).toEqual({ status: 'scheduled', date: tomorrow, start: 600 });
+  });
 });

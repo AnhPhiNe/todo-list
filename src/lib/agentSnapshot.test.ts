@@ -41,4 +41,30 @@ describe('ảnh chụp cho Trợ lý Nhịp', () => {
     if (nodeProcess.env.UPDATE_FIXTURES) writeFileSync(FIXTURE, json);
     expect(readFileSync(FIXTURE, 'utf8').replace(/\r\n/g, '\n')).toBe(json);
   });
+
+  it('giới hạn danh sách gửi lên AI đúng ngưỡng schema khi dữ liệu lớn', () => {
+    const base = seedData(TODAY);
+    const bigTasks = Array.from({ length: 620 }, (_, i) => ({
+      ...base.tasks[0],
+      id: `bulk-${i}`,
+      title: `Việc ${i}`,
+      status: (i < 550 ? 'done' : 'inbox') as 'done' | 'inbox',
+      date: TODAY,
+      doneAt: TODAY,
+      moves: 0,
+    }));
+    const bigFocus = Array.from({ length: 1200 }, (_, i) => ({
+      id: `f-${i}`,
+      date: TODAY,
+      start: 480 + (i % 60),
+      minutes: 25,
+      title: `Phiên ${i}`,
+      labelId: base.labels[0].id,
+    }));
+    const capped = buildSnapshot({ ...base, tasks: bigTasks, focus: bigFocus }, TODAY, NOW);
+    expect(capped.tasks).toHaveLength(500);
+    // Tất cả 70 việc inbox chưa xong phải được giữ lại trước khi lấp bằng việc đã xong
+    expect(capped.tasks.filter((t) => t.status === 'inbox')).toHaveLength(70);
+    expect(capped.focus).toHaveLength(1000);
+  });
 });

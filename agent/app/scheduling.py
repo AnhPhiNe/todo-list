@@ -46,11 +46,11 @@ def ceil15(m: int) -> int:
     return math.ceil(m / SNAP) * SNAP
 
 
-def next_free_start(events: list[Ev], frm: int, duration: int, ignore_id: str | None = None, to: int = DAY_END) -> int | None:
+def next_free_start(events: list[Ev], frm: int, duration: int, ignore_id: str | None = None, to: int = DAY_END, gap: int = 0) -> int | None:
     others = [e for e in events if e.id != ignore_id]
     s = ceil15(frm)
     while s + duration <= to:
-        if not any(overlaps(o.start, o.duration, s, duration) for o in others):
+        if not any(overlaps(o.start - gap, o.duration + 2 * gap, s, duration) for o in others):
             return s
         s += SNAP
     return None

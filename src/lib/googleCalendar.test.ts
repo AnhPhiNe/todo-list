@@ -59,6 +59,7 @@ it('xếp nhanh tránh giờ bận thay vì tạo một việc Google có thể 
   const result = autoPlan([{ id: 't', title: 'Ôn đề', labelId: 'hoc', duration: 15, status: 'inbox', createdAt: date }], [], {
     today: date, now: 530, busy: [{ date, start: 540, duration: 60 }],
   });
-  expect(result.patches.get('t')).toMatchObject({ date, start: 600 });
+  // 09:00–10:00 đã bận; đề xuất tự động ưu tiên nghỉ 15 phút khi ngày còn chỗ.
+  expect(result.patches.get('t')).toMatchObject({ date, start: 615 });
   expect(result.patches.size).toBe(1);
 });

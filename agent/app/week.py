@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from pydantic import BaseModel, Field
 
 from . import memory
-from .scheduling import DAY_END, fmt_clock, free_slots, next_free_start
+from .scheduling import DAY_END, Ev, fmt_clock, free_slots, next_free_start
 from .schemas import Task
 from .timeparse import PERIODS
 from .tools import (
@@ -39,7 +39,43 @@ FOCUS_LABELS = {"hoc", "viec"}
 SOFT_DAY_CAP = 360  # mặc định không xếp quá 6 giờ bận mỗi ngày (tính cả giờ bận Google, như day_load)
 # trần cứng 10 giờ bận mỗi ngày nằm ở tools.HARD_DAY_CAP (check_slot và guard cùng dùng)
 MAX_PLAN_DAYS = 14
+PLAN_GAP = 15  # chừa tối thiểu 15 phút nghỉ giữa hai việc khi còn chỗ
+# Ba buổi chính trong ngày để rải việc tự nhiên thay vì dồn sát từ đầu buổi sáng
+DAY_BANDS: tuple[tuple[int, int], ...] = ((DEFAULT_EARLIEST, 720), (810, 1050), (1110, DAY_END))
 PERIOD_DESC = "chỉ xếp trong buổi này: " + ", ".join(f"{k} {fmt_clock(s)}–{fmt_clock(e)}" for k, (s, e) in PERIODS.items())
+
+
+class _Placement(NamedTuple):
+    day: str
+    start: int
+    load: int
+    golden: bool
+    tight: bool
+
+
+def _band_load(busy: list[Ev], window: tuple[int, int]) -> int:
+    start, end = window
+    available = free_slots(busy, start, end, min_len=1)
+    return end - start - sum(b - a for a, b in available)
+
+
+def _window_attempts(
+    busy: list[Ev],
+    t: Task,
+    gw: tuple[int, int] | None,
+    fixed: tuple[int, int] | None,
+    user_windows: list[tuple[int, int]],
+    spread: bool,
+) -> list[tuple[int, int, int, bool]]:
+    """Danh sách (w0, w1, gap, in_golden): ưu tiên chừa 15 phút và rải đều sang buổi còn thoáng; lịch dày mới sát giờ."""
+    if fixed or user_windows:
+        windows = [(start, end, False) for start, end in ([fixed] if fixed else user_windows)]
+    else:
+        windows = [(gw[0], gw[1], True)] if gw and needs_focus(t) else []
+        if spread and not t.urgent:
+            windows.extend((start, end, False) for start, end in sorted(DAY_BANDS, key=lambda band: _band_load(busy, band)))
+        windows.append((DEFAULT_EARLIEST, DAY_END, False))
+    return [(start, end, gap, golden) for gap in (PLAN_GAP, 0) for start, end, golden in windows]
 
 
 def needs_focus(t: Task) -> bool:
@@ -183,7 +219,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         if len(ctx.ops) >= MAX_OPS:
             unplaced.append({"id": t.id, "title": t.title, "reason": f"đạt giới hạn {MAX_OPS} đề xuất mỗi lượt, để lượt sau"})
             continue
-        cands: list[tuple[str, int, int, bool]] = []  # (ngày, giờ, tải, có trong giờ vàng)
+        cands: list[_Placement] = []
         reasons: set[str] = set()
         for day in days:
             if t.due and day > t.due:
@@ -196,24 +232,20 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             if load + t.duration > a.max_minutes_per_day:
                 reasons.add("các ngày đã đủ tải")
                 continue
-            user_windows = [tuple(w) for w in ctx.windows.get(day, [])]
-            if fixed:
-                windows = [fixed]
-            elif user_windows:
-                windows = user_windows  # người dùng đã nói buổi cho ngày này ("tối mai"): chỉ tìm trong đó
-            else:
-                windows = ([gw] if gw and needs_focus(t) else []) + [(DEFAULT_EARLIEST, DAY_END)]
-            for w0, w1 in windows:
+            busy = _search_busy(ctx, day, ignore_id=t.id)
+            user_windows = [(w[0], w[1]) for w in ctx.windows.get(day, [])]
+            for w0, w1, gap, in_golden in _window_attempts(busy, t, gw, fixed, user_windows, len(tasks) > 1):
                 frm = max(w0, _earliest_today(ctx, day))
                 if day == ctx.snap.today and a.late_minutes:
                     frm = max(frm, ctx.snap.now_minutes + a.late_minutes)
-                s = next_free_start(_search_busy(ctx, day, ignore_id=t.id), frm, t.duration, to=w1)
+                end = min(w1, t.due_time) if day == t.due and t.due_time is not None else w1
+                s = next_free_start(busy, frm, t.duration, to=end, gap=gap)
                 if (
                     s is not None
                     and check_slot(ctx, day, s, t.duration, ignore_id=t.id) is None
                     and memory.violation(ctx.snap.memories, day, s, t.duration) is None
                 ):
-                    cands.append((day, s, load, gw is not None and (w0, w1) == gw))
+                    cands.append(_Placement(day, s, load, in_golden, gap == 0))
                     break
             else:
                 reasons.add("không còn giờ trống phù hợp")
@@ -223,11 +255,11 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         if t.urgent:
             pick = cands[0]  # việc gấp: ngày sớm nhất còn chỗ
         elif t.due:
-            # có hạn: ngày sớm nhất có giờ vàng trước hạn, không có thì ngày sớm nhất còn chỗ
-            pick = next((c for c in cands if c[3]), cands[0])
+            # có hạn: ưu tiên giờ vàng (chừa khoảng thở trước), không có thì ngày sớm nhất có chỗ thoáng
+            pick = min(cands, key=lambda c: (c.tight, not c.golden, c.day))
         else:
-            pick = min(cands, key=lambda c: (not c[3], c[2], c[0]))  # ưu tiên giờ vàng, rồi ngày nhẹ nhất
-        day, s, _, golden = pick
+            pick = min(cands, key=lambda c: (c.tight, not c.golden, c.load, c.day))
+        day, s, _, golden, _ = pick
         moving = t.status == "scheduled" and t.start is not None
         old = f" (đang ở {_day_label(t.date, ctx.today)} {fmt_clock(t.start)})" if moving and t.date and t.start is not None else ""
         args = {"task_id": t.id, "title": t.title, "date": day, "start": s, "duration": t.duration}
