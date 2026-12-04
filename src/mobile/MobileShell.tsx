@@ -227,6 +227,8 @@ export function MobileShell() {
             <MIcon name="gear" size={18} /> Cài đặt
           </button>
 
+          <details className="m-hub-support">
+            <summary><MIcon name="chat" size={18} /> Hỗ trợ và gói <MIcon name="chevD" size={15} /></summary>
           <button
             type="button"
             className="m-card"
@@ -254,7 +256,8 @@ export function MobileShell() {
 
           {user && <PlansRow onGo={() => setMoreOpen(false)} />}
 
-          <SupportSection variant="mobile" onBeforeOpen={() => setMoreOpen(false)} />
+          <SupportSection variant="mobile" showHeading={false} onBeforeOpen={() => setMoreOpen(false)} />
+          </details>
         </div>
       </BottomSheet>
 
@@ -312,9 +315,7 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
   useEffect(() => {
     if (!open) {
       setQ('');
-      return;
     }
-    requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
 
   const norm = foldVi(q.trim());
@@ -328,7 +329,7 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
     : [];
 
   return (
-    <BottomSheet open={open} onClose={onClose} label="Tìm nhanh">
+    <BottomSheet open={open} onClose={onClose} label="Tìm nhanh" initialFocus={inputRef}>
       <div className="m-sheet-body" style={{ maxHeight: '72dvh' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: 16, padding: '0 6px 0 12px' }}>
           <MIcon name="spark" size={16} style={{ color: '#FFD27A' }} />

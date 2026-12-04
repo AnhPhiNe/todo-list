@@ -18,8 +18,26 @@ def by_id(r):
     return {p["id"]: p for p in r["placed"]}
 
 
+def test_xem_thu_hai_phuong_an_khong_tao_the(snap):
+    for style in ("compact", "spread"):
+        cx, result = plan(snap, task_ids=["t2", "t3"], preview_only=True, style=style)
+        assert result["preview_only"]
+        assert result["placed"] and all("end" in row and "op_id" not in row for row in result["placed"])
+        assert not cx.ops
+
+
 def test_gio_vang_tinh_tu_du_lieu(snap):
     assert golden_window(Ctx(snap=snap)) == (600, 720)
+
+
+def test_xep_lai_hom_nay_tranh_khoang_ban_moi(snap):
+    cx = Ctx(snap=snap)
+    result = run_tool(cx, "propose_week_plan", {"date_from": T, "date_to": T, "task_ids": ["t21", "t2"], "busy_today": [900, 975]})
+    assert set(by_id(result)) == {"t21"}
+    op = cx.ops[0]
+    assert op.type == "move" and op.args["original_start"] == 915
+    assert op.args["date"] == T and op.args["start"] >= 975
+    assert "t2" not in by_id(result)
 
 
 def test_xep_ca_tuan_dung_luat(snap):

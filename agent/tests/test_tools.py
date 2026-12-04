@@ -8,6 +8,33 @@ def ctx(snap):
     return Ctx(snap=snap)
 
 
+def test_bo_gio_giu_ngay(snap):
+    old_client = snap.model_copy(update={"supports_task_removal_actions": False})
+    assert "error" in run_tool(ctx(old_client), "propose_update_task", {"task_id": "t20", "clear_time": True})
+    snap = snap.model_copy(update={"supports_task_removal_actions": True})
+    cx = ctx(snap)
+    result = run_tool(cx, "propose_update_task", {"task_id": "t20", "clear_time": True})
+    assert "error" not in result
+    assert cx.ops[0].args["original"]["date"] == TODAY
+    assert cx.ops[0].args["original"]["start"] == 840
+    assert "giữ ngày" in cx.ops[0].preview
+    assert "error" in run_tool(ctx(snap), "propose_update_task", {"task_id": "t20", "clear_time": True, "status": "inbox"})
+
+
+def test_de_xuat_xoa_can_client_ho_tro_va_khong_gop_sua(snap):
+    args = {"task_id": "t20", "discard": "task"}
+    old_client = snap.model_copy(update={"supports_task_removal_actions": False})
+    assert "error" in run_tool(ctx(old_client), "propose_update_task", args)
+    snap = snap.model_copy(update={"supports_task_removal_actions": True})
+    cx = ctx(snap)
+    run_tool(cx, "propose_update_task", args)
+    assert cx.ops[0].args["discard"] == "task"
+    assert cx.ops[0].args["original"]["start"] == 840
+    assert "error" in run_tool(cx, "propose_update_task", {"task_id": "t21", "discard": "task"})
+    assert "error" in run_tool(ctx(snap), "propose_update_task", args | {"title": "Tên khác"})
+    assert "error" in run_tool(ctx(snap), "propose_update_task", args | {"discard": "occurrence"})
+
+
 # ---------------- quy tắc xếp lịch khớp với app (src/lib/calendar.ts nextFreeStart)
 
 

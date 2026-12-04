@@ -203,6 +203,7 @@ def guard_ops(
                 and t.date
                 and t.start is not None
                 and a.get("duration") is not None
+                and not a.get("clear_time")
                 and a.get("status") not in ("later", "inbox")
             ):
                 m = memory.violation(snap.memories, t.date, t.start, a["duration"])

@@ -6,13 +6,14 @@ Mọi phép tính (tải ngày, hạn chót, giờ vàng, giờ trống) bằng 
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any, Literal, NamedTuple
 
 from pydantic import BaseModel, Field
 
 from . import memory
-from .scheduling import DAY_END, Ev, fmt_clock, free_slots, next_free_start
+from .scheduling import DAY_END, Ev, fmt_clock, free_slots, next_free_start, overlaps
 from .schemas import Task
 from .timeparse import PERIODS
 from .tools import (
@@ -124,6 +125,11 @@ class WeekPlanArgs(BaseModel):
         description=f"trần phút bận mỗi ngày (gồm giờ bận Google); tăng tới {HARD_DAY_CAP} khi người dùng muốn xếp dày hơn",
     )
     use_golden: bool = Field(True, description="đặt việc cần tập trung vào giờ vàng nếu còn trống; false khi người dùng không cần giờ vàng")
+    busy_today: tuple[int, int] | None = Field(
+        None, description="Khoảng bận mới người dùng nêu rõ hôm nay, [phút bắt đầu, phút kết thúc]; không ghi thêm việc lên lịch"
+    )
+    style: Literal["spread", "compact"] = Field("spread", description="spread rải theo buổi; compact ưu tiên giờ còn trống sớm")
+    preview_only: bool = Field(False, description="Xem phương án để so sánh. Không tạo thẻ duyệt hay giữ giờ.")
 
 
 # ------------------------------------------------------------------ công cụ
@@ -176,6 +182,17 @@ def get_missed(ctx: Ctx, a: MissedArgs) -> dict[str, Any]:
 
 
 def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
+    if a.preview_only:
+        preview = propose_week_plan(replace(ctx, ops=list(ctx.ops)), a.model_copy(update={"preview_only": False}))
+        for row in preview.get("placed", []):
+            row.pop("op_id", None)
+        return {**preview, "preview_only": True}
+    if a.busy_today:
+        start, end = a.busy_today
+        if not 0 <= start < end <= 1440:
+            return {"error": "Khoảng bận hôm nay phải có giờ đầu trước giờ cuối và nằm trong ngày."}
+        if not a.task_ids:
+            return {"error": "Chọn rõ các việc cần dời trong khoảng bận mới trước khi xếp."}
     try:
         d0, d1 = date.fromisoformat(a.date_from), date.fromisoformat(a.date_to)
     except ValueError:
@@ -199,6 +216,13 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 errors.append(f"“{t.title}” đã xong")
             elif tid in taken:
                 errors.append(f"“{t.title}” đã có đề xuất trong lượt này")
+            elif a.busy_today and (
+                t.status != "scheduled"
+                or t.date != ctx.snap.today
+                or t.start is None
+                or not overlaps(t.start, t.duration, a.busy_today[0], a.busy_today[1] - a.busy_today[0])
+            ):
+                errors.append(f"“{t.title}” không trùng khoảng bận mới hôm nay")
             else:
                 tasks.append(t)
     else:
@@ -211,7 +235,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
 
     tasks.sort(key=lambda t: (0 if t.urgent else 1, t.due or "9999-12-31", t.date or "", t.start or 0, -t.duration))
     fixed = PERIODS[a.period] if a.period else None
-    gw = golden_window(ctx) if a.use_golden else None
+    gw = golden_window(ctx) if a.use_golden and a.style == "spread" else None
 
     placed: list[dict[str, Any]] = []
     unplaced: list[dict[str, Any]] = []
@@ -233,8 +257,11 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 reasons.add("các ngày đã đủ tải")
                 continue
             busy = _search_busy(ctx, day, ignore_id=t.id)
+            if day == ctx.snap.today and a.busy_today:
+                start, end = a.busy_today
+                busy.append(Ev("busy-today", "Bận theo yêu cầu", day, start, end - start, False))
             user_windows = [(w[0], w[1]) for w in ctx.windows.get(day, [])]
-            for w0, w1, gap, in_golden in _window_attempts(busy, t, gw, fixed, user_windows, len(tasks) > 1):
+            for w0, w1, gap, in_golden in _window_attempts(busy, t, gw, fixed, user_windows, len(tasks) > 1 and a.style == "spread"):
                 frm = max(w0, _earliest_today(ctx, day))
                 if day == ctx.snap.today and a.late_minutes:
                     frm = max(frm, ctx.snap.now_minutes + a.late_minutes)
@@ -252,7 +279,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         if not cands:
             unplaced.append({"id": t.id, "title": t.title, "reason": ", ".join(sorted(reasons)) or "không còn chỗ"})
             continue
-        if t.urgent:
+        if a.busy_today or t.urgent or a.style == "compact":
             pick = cands[0]  # việc gấp: ngày sớm nhất còn chỗ
         elif t.due:
             # có hạn: ưu tiên giờ vàng (chừa khoảng thở trước), không có thì ngày sớm nhất có chỗ thoáng
@@ -276,7 +303,17 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}{old}",
             "medium" if moving else "low",
         )
-        placed.append({"op_id": op.id, "id": t.id, "title": t.title, "date": day, "start": fmt_clock(s), "golden": golden})
+        placed.append(
+            {
+                "op_id": op.id,
+                "id": t.id,
+                "title": t.title,
+                "date": day,
+                "start": fmt_clock(s),
+                "end": fmt_clock(s + t.duration),
+                "golden": golden,
+            }
+        )
 
     loads: dict[str, int] = defaultdict(int)
     for p in placed:

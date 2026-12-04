@@ -160,6 +160,7 @@ class Snapshot(Camel):
     external_busy: list[BusyBlock] = Field(default_factory=list, max_length=500)
     task_series: list[TaskSeries] = Field(default_factory=list, max_length=128)
     supports_series: bool = False
+    supports_task_removal_actions: bool = False
 
     @field_validator("memories")
     @classmethod

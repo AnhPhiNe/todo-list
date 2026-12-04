@@ -9,6 +9,35 @@ const id = () => `new${++n}`;
 const op = (o: Partial<AgentOp> & Pick<AgentOp, 'type' | 'args'>): AgentOp => ({ id: `op${++n}`, preview: 'x', risk: 'low', ...o });
 
 describe('áp đề xuất của Trợ lý', () => {
+  it('bỏ giờ giữ ngày và chặn đề xuất cũ sau khi việc đã đổi giờ', () => {
+    const data = seedData(TODAY);
+    const task = data.tasks.find((item) => item.id === 't20')!;
+    const suggestion = op({
+      type: 'update_task',
+      args: { task_id: task.id, clear_time: true, original: { date: task.date, start: task.start } },
+    });
+    const result = applyOps(data, [suggestion], TODAY, id);
+    const changed = result.data.tasks.find((item) => item.id === task.id);
+    expect(result.results[0].ok).toBe(true);
+    expect(changed).toEqual({ ...task, start: undefined });
+    const updated = { ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, start: task.start! + 15 } : item) };
+    expect(applyOps(updated, [suggestion], TODAY, id).results[0].ok).toBe(false);
+  });
+
+  it('chỉ xóa một việc thường trong cùng lượt duyệt', () => {
+    const data = seedData(TODAY);
+    const proposals = ['t20', 't21'].map((taskId) => {
+      const task = data.tasks.find((item) => item.id === taskId)!;
+      return op({ type: 'update_task', args: {
+        task_id: taskId, discard: 'task', original: { date: task.date, start: task.start },
+      } });
+    });
+    const result = applyOps(data, proposals, TODAY, id);
+    expect(result.results.map((item) => item.ok)).toEqual([true, false]);
+    expect(result.data.tasks.some((item) => item.id === 't20')).toBe(false);
+    expect(result.data.tasks.some((item) => item.id === 't21')).toBe(true);
+  });
+
   it('kiểm lại giờ bận mới đọc từ Google trước khi áp đề xuất cũ', () => {
     const d = seedData(TODAY);
     const date = '2026-11-27';
@@ -199,6 +228,20 @@ describe('áp đề xuất của Trợ lý', () => {
 describe('đề xuất trên buổi lặp chưa có bản ghi', () => {
   const series = { id: 'toeic', title: 'Ôn TOEIC', labelId: 'hoc', start: 1140, duration: 60, firstDate: '2026-11-30', weekdays: [1, 3], cadence: 'weekly' as const, skipped: [] };
   const virtual = () => ({ ...emptyData(), taskSeries: [series] });
+
+  it('bỏ đúng một buổi và giữ các buổi khác trong chuỗi', () => {
+    const date = '2026-12-01';
+    const discard = (action: string) => op({
+      type: 'update_task',
+      args: { task_id: `toeic:${date}`, discard: action, source_series_id: series.id, source_date: date, original: { date, start: 1140 } },
+    });
+    expect(applyOps(virtual(), [discard('task')], TODAY, id).results[0].ok).toBe(false);
+    const skipped = applyOps(virtual(), [discard('occurrence')], TODAY, id);
+    expect(skipped.results[0].ok).toBe(true);
+    expect(skipped.data.taskSeries).toEqual([{ ...series, skipped: [date] }]);
+    const later = op({ type: 'complete', args: { task_id: 'toeic:2026-12-03' } });
+    expect(applyOps(skipped.data, [later], TODAY, id).results[0].ok).toBe(true);
+  });
 
   it('đánh dấu xong một buổi lặp ảo', () => {
     const d = virtual();

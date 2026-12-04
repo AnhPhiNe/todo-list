@@ -20,7 +20,9 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
     ? o.args.conflicts.filter((c): c is Conflict => Boolean(c) && typeof c === 'object' && typeof (c as Conflict).title === 'string')
     : [];
 /** Đề xuất cần người dùng tự tích: sau hạn chót, trái điều đã nhớ, hoặc trùng giờ việc khác. */
-export const needsOptIn = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o) || conflictsOf(o).length);
+export const needsOptIn = (o: AgentOp) => Boolean(
+  (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null)) || afterDue(o) || breaksRule(o) || conflictsOf(o).length,
+);
 /** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
 export const goneReason = (p: Proposal, o: AgentOp): string => p.superseded?.[o.id] ?? '';
 /** Các mục được tích sẵn khi thẻ hiện ra: không gồm mục cần tự tích hay đã bị thay. */

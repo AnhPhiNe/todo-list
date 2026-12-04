@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { useFreshKeys } from '../lib/feedback';
 import { useHint } from '../lib/hint';
 import { MATRIX_WEEKS, longestStreak, matrix12, mondayOf, rate30, streak, weekProgress, weekStates } from '../lib/habits';
@@ -16,6 +16,7 @@ export function MobileHabits() {
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+  const newHabitInput = useRef<HTMLInputElement>(null);
   const [newName, setNewName] = useState('');
   const [newPerWeek, setNewPerWeek] = useState(5);
   const [newAt, setNewAt] = useState('08:00');
@@ -246,13 +247,13 @@ export function MobileHabits() {
       </BottomSheet>
 
       {/* New Habit Sheet */}
-      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Thêm thói quen mới">
+      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Thêm thói quen mới" initialFocus={newHabitInput}>
         <div className="m-sheet-body">
           <div className="m-sheet-head">
             <h3>Thêm thói quen mới</h3>
             <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
-          <input autoFocus className="m-input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="vd: Uống đủ 2 lít nước" aria-label="Tên thói quen" />
+          <input ref={newHabitInput} className="m-input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="vd: Uống đủ 2 lít nước" aria-label="Tên thói quen" />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
               Số buổi / tuần

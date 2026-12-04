@@ -33,6 +33,8 @@ export function MobileGoals() {
   const [showDoneSteps, setShowDoneSteps] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [stepMsId, setStepMsId] = useState<string | null>(null);
+  const stepInput = useRef<HTMLInputElement>(null);
+  const goalInput = useRef<HTMLInputElement>(null);
   const [stepDraft, setStepDraft] = useState('');
 
   const [gTitle, setGTitle] = useState('');
@@ -266,13 +268,13 @@ export function MobileGoals() {
       </div>
 
       {/* Add Step Sheet */}
-      <BottomSheet open={Boolean(stepMsId)} onClose={() => setStepMsId(null)} label="Thêm bước nhỏ mới">
+      <BottomSheet open={Boolean(stepMsId)} onClose={() => setStepMsId(null)} label="Thêm bước nhỏ mới" initialFocus={stepInput}>
         <div className="m-sheet-body">
           <div className="m-sheet-head">
             <h3>Thêm bước nhỏ mới</h3>
             <button type="button" className="m-icon-btn" onClick={() => setStepMsId(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
-          <input autoFocus className="m-input" value={stepDraft} onChange={(e) => setStepDraft(e.target.value)} placeholder="vd: Làm đề 7 Listening phần 1–2" aria-label="Tên bước mới" />
+          <input ref={stepInput} className="m-input" value={stepDraft} onChange={(e) => setStepDraft(e.target.value)} placeholder="vd: Làm đề 7 Listening phần 1–2" aria-label="Tên bước mới" />
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setStepMsId(null)}>Hủy</button>
             <button
@@ -293,13 +295,13 @@ export function MobileGoals() {
       </BottomSheet>
 
       {/* New Goal Sheet */}
-      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Tạo mục tiêu mới">
+      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Tạo mục tiêu mới" initialFocus={goalInput}>
         <div className="m-sheet-body">
           <div className="m-sheet-head">
             <h3>Tạo mục tiêu mới</h3>
             <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
-          <input autoFocus className="m-input" value={gTitle} onChange={(e) => setGTitle(e.target.value)} placeholder="Tên mục tiêu (vd: IELTS 7.0)" aria-label="Tên mục tiêu" />
+          <input ref={goalInput} className="m-input" value={gTitle} onChange={(e) => setGTitle(e.target.value)} placeholder="Tên mục tiêu (vd: IELTS 7.0)" aria-label="Tên mục tiêu" />
           <input className="m-input" value={gDoneWhen} onChange={(e) => setGDoneWhen(e.target.value)} placeholder="Đích cụ thể (vd: 7.0 overall)" aria-label="Đích" />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>

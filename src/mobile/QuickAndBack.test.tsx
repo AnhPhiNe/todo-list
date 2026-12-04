@@ -40,11 +40,11 @@ describe('Phím Back với menu phụ', () => {
     );
     const moreBtn = await screen.findByRole('button', { name: 'Menu' });
     fireEvent.click(moreBtn);
-    expect(window.history.state?.sheet).toBe(1);
+    await waitFor(() => expect(window.history.state?.sheet).toBe(1));
     const withMenu = window.history.length;
     const dlg = screen.getByRole('dialog', { name: 'Menu' });
     fireEvent.click(within(dlg).getByRole('button', { name: /Mục tiêu/ }));
-    expect(window.location.pathname).toBe('/muc-tieu');
+    await waitFor(() => expect(window.location.pathname).toBe('/muc-tieu'));
     expect(window.history.length).toBe(withMenu);
     expect((window.history.state as { sheet?: number } | null)?.sheet).toBeUndefined();
   });

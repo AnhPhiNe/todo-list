@@ -18,6 +18,7 @@ export interface AgentSnapshot {
   externalBusy?: readonly BusyBlock[];
   taskSeries?: AppData['taskSeries'];
   supportsSeries?: boolean;
+  supportsTaskRemovalActions?: boolean;
 }
 
 const WINDOW_DAYS = 14;
@@ -93,5 +94,6 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     ...(cappedBusy.length ? { externalBusy: cappedBusy } : {}),
     ...(cappedSeries.length ? { taskSeries: cappedSeries } : {}),
     supportsSeries: true,
+    supportsTaskRemovalActions: true,
   };
 }

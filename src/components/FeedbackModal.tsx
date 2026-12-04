@@ -11,6 +11,7 @@ import { useStore } from '../store/store';
 import { AccountCode } from './AccountCode';
 import { Icon } from './Icon';
 import { useDialogFocus } from './useDialogFocus';
+import { useKeyboardInset } from '../mobile/BottomSheet';
 
 const KINDS: Array<{ id: FeedbackKind; label: string; tone: string; ph: string }> = [
   { id: 'bug', label: 'Báo lỗi', tone: 'rose', ph: 'Bạn đang bấm ở đâu và điều gì xảy ra khác mong đợi?' },
@@ -48,6 +49,7 @@ export function FeedbackModal() {
   const [bonus, setBonus] = useState(0);
   const [planId, setPlanId] = useState<Plan['id'] | null>(null);
   const dialog = useDialogFocus(open, close);
+  useKeyboardInset(open && isMobile, dialog);
 
   useEffect(() => {
     if (!open) {
@@ -129,7 +131,7 @@ export function FeedbackModal() {
 
   return (
     <div
-      className="nscrim show"
+      className={`nscrim show${isMobile ? ' m-feedback-scrim' : ''}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}
@@ -141,7 +143,7 @@ export function FeedbackModal() {
           </span>
           <div>
             <h3>{title}</h3>
-            <span className="nsub">{subtitle}</span>
+            {!urgentMode && <span className="nsub">{subtitle}</span>}
           </div>
           <button type="button" className="nx" onClick={close} aria-label="Đóng">
             <Icon name="x" />
@@ -213,25 +215,28 @@ export function FeedbackModal() {
                       value={message}
                       maxLength={1700}
                       aria-label="Mô tả lỗi gấp"
-                      placeholder="Bạn đang bấm ở đâu và điều gì xảy ra? Lỗi này đang chặn bạn làm gì?"
+                      placeholder="Bạn bấm gì và lỗi xảy ra thế nào?"
                       onChange={(e) => {
                         setMessage(e.target.value);
                         if (err) setErr(null);
                       }}
                     />
                   </div>
-                  <AccountCode userId={user?.id} buttonClass="b sm" />
                   <div className="fb-field">
                     <input
                       type="text"
                       value={contact}
                       maxLength={160}
                       aria-label="Liên hệ (không bắt buộc)"
-                      placeholder="Email hoặc @Threads để mình phản hồi (tùy chọn)"
+                      placeholder="Email hoặc @Threads (tùy chọn)"
                       onChange={(e) => setContact(e.target.value)}
                     />
                   </div>
-                  <div className="fb-meta">Tin nhắn được đánh dấu [Khẩn] và tự kèm trang bạn đang mở, loại thiết bị và mã tài khoản.</div>
+                  <details className="fb-meta">
+                    <summary>Thông tin kèm báo lỗi</summary>
+                    <p>Trang {pathname} · {isMobile ? 'Điện thoại' : 'Máy tính'}</p>
+                    <AccountCode userId={user?.id} buttonClass="b sm" />
+                  </details>
                 </>
               ) : (
                 <>
@@ -310,9 +315,9 @@ export function FeedbackModal() {
             </div>
 
             <div className="nmod-f fb-foot">
-              <span className="fb-meta">
+              {!urgentMode && <span className="fb-meta">
                 Kèm trang {pathname} và loại thiết bị ({isMobile ? 'mobile' : 'desktop'}). {user ? 'Gắn với tài khoản đang đăng nhập.' : ''}
-              </span>
+              </span>}
               <button type="submit" className="b w sm" disabled={busy || !canSend} aria-busy={busy}>
                 {busy ? 'Đang gửi…' : buyMode ? 'Gửi yêu cầu' : urgentMode ? 'Gửi báo lỗi' : 'Gửi góp ý'}
               </button>

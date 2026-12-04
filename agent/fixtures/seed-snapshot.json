@@ -1973,5 +1973,6 @@
     "focusGoalMinutes": 120
   },
   "memories": [],
-  "supportsSeries": true
+  "supportsSeries": true,
+  "supportsTaskRemovalActions": true
 }

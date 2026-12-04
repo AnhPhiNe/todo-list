@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { ReplanButton } from '../components/ReplanDialog';
+import { ReplanDialog } from '../components/ReplanDialog';
 import { greetFor } from '../lib/greeting';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { hasConsent } from '../lib/agentActions';
@@ -43,6 +43,7 @@ export function MobileToday() {
 
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  const [replanOpen, setReplanOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [bloomedId, setBloomedId] = useState<string | null>(null);
   const [weekOpen, setWeekOpen] = useState(false);
@@ -614,7 +615,10 @@ export function MobileToday() {
             >
               <MIcon name="plus" size={16} /> Thêm việc
             </button>
-            {todayTasks.length > 0 && <ReplanButton date={today} />}
+            {todayTasks.length > 0 && <button type="button" className="day-replan-trigger" onClick={() => {
+              setListOpen(false);
+              setReplanOpen(true);
+            }}>Xếp lại hôm nay</button>}
           </div>
           {missed.length > 0 && (
             <p className="m-today-list-note">
@@ -623,6 +627,7 @@ export function MobileToday() {
           )}
         </div>
       </BottomSheet>
+      {replanOpen && <ReplanDialog date={today} onClose={() => setReplanOpen(false)} />}
       {quickOpen && <MobileQuickTaskSheet today={today} destination="today" onClose={() => setQuickOpen(false)} />}
     </div>
   );

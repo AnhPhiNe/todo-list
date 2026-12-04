@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   PRESETS,
@@ -54,6 +54,7 @@ export function MobileFocus() {
   const [zen, setZen] = useState(false);
 
   const [sheet, setSheet] = useState<'pick' | 'custom' | 'sound' | 'log' | 'capture' | null>(null);
+  const captureInput = useRef<HTMLInputElement>(null);
   const [captureDraft, setCaptureDraft] = useState('');
 
   // Hydrate from URL query params (?task=...&min=...&p=...)
@@ -429,14 +430,14 @@ export function MobileFocus() {
       </BottomSheet>
 
       {/* Distraction Capture Sheet */}
-      <BottomSheet open={sheet === 'capture'} onClose={() => setSheet(null)} label="Ghi nhanh vào Hộp việc">
+      <BottomSheet open={sheet === 'capture'} onClose={() => setSheet(null)} label="Ghi nhanh vào Hộp việc" initialFocus={captureInput}>
         <div className="m-sheet-body">
           <div className="m-sheet-head">
             <h3>Ghi nhanh việc thoáng qua</h3>
             <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
           <input
-            autoFocus
+            ref={captureInput}
             className="m-input"
             value={captureDraft}
             onChange={(e) => setCaptureDraft(e.target.value)}

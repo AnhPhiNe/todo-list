@@ -183,7 +183,12 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
                 out.append(Ev(op.id, a["title"], day, a["start"], a["duration"], False))
         elif op.type in ("schedule", "move", "add_task") and a.get("date") == day and a.get("start") is not None:
             out.append(Ev(a.get("task_id") or op.id, a.get("title", ""), day, a["start"], a["duration"], False))
-        elif op.type == "update_task" and a.get("duration") is not None and a.get("status") not in ("later", "inbox"):
+        elif (
+            op.type == "update_task"
+            and a.get("duration") is not None
+            and not a.get("clear_time")
+            and a.get("status") not in ("later", "inbox")
+        ):
             t = ctx.task(a.get("task_id", ""))
             if t and t.status == "scheduled" and t.date == day and t.start is not None:
                 out.append(Ev(t.id, a.get("title") or t.title, day, t.start, a["duration"], False))
@@ -226,7 +231,10 @@ def _busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
         op.args["task_id"]
         for op in ctx.ops
         if op.type in ("schedule", "move")
-        or (op.type == "update_task" and (op.args.get("status") in ("later", "inbox") or op.args.get("duration") is not None))
+        or (
+            op.type == "update_task"
+            and (op.args.get("status") in ("later", "inbox") or op.args.get("duration") is not None or op.args.get("clear_time"))
+        )
     }
     moved |= {t.id for t in ctx.snap.tasks if t.date == day and _follows_rescheduled(ctx, t)}
     base = [e for e in day_events(ctx, day) if e.id not in moved and e.id != ignore_id]
@@ -982,6 +990,10 @@ class ProposeUpdateTaskArgs(BaseModel):
     label_id: str | None = Field(None, description="id nhãn mới (trong danh sách Nhãn)")
     urgent: bool | None = Field(None, description="Đặt hoặc bỏ cờ gấp")
     status: Literal["later", "inbox"] | None = Field(None, description="'later' để chuyển sang Để sau, 'inbox' để đưa về Hộp việc")
+    clear_time: bool = Field(False, description="Bỏ giờ, giữ ngày. Chỉ dùng khi người dùng yêu cầu rõ và việc không thuộc lịch lặp.")
+    discard: Literal["task", "occurrence"] | None = Field(
+        None, description="Đề xuất xóa đúng một việc thường (task) hoặc bỏ đúng một buổi lặp (occurrence), khi được yêu cầu rõ."
+    )
     title: str | None = Field(None, min_length=1, max_length=120, description="Tên việc mới nếu cần sửa")
 
 
@@ -1629,10 +1641,29 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
     t = ctx.task(tid if isinstance(tid, str) else "")
     if not t:
         return f"Không có việc id {tid}. Dùng get_tasks để tìm id.", None
-    if t.status == "done":
+    if t.status == "done" and a.get("discard") != "task":
         return "Việc đã xong, không sửa.", t
     if t.id in _moved_ids(ctx):
         return "Đã có đề xuất cho việc này trong lượt này.", t
+
+    if a.get("clear_time") or a.get("discard"):
+        if not ctx.snap.supports_task_removal_actions:
+            return "Bản Nhịp này chưa hỗ trợ thao tác. Hãy cập nhật ứng dụng.", t
+        if any(a.get(k) is not None for k in ("status", "duration", "due", "label_id", "urgent", "title")):
+            return "Hãy đề xuất riêng thao tác bỏ giờ, bỏ buổi hoặc xóa.", t
+    if a.get("discard"):
+        action = a["discard"]
+        if any(op.type == "update_task" and op.args.get("discard") for op in ctx.ops):
+            return "Mỗi thẻ chỉ được đề xuất xóa một việc hoặc bỏ một buổi lặp.", t
+        if a.get("clear_time") or action not in ("task", "occurrence"):
+            return "Chọn đúng một thao tác.", t
+        if action == "task" and t.repeat_series_id:
+            return "Việc thuộc chuỗi lặp. Chọn một buổi cụ thể để bỏ qua.", t
+        if action == "occurrence" and (
+            not t.repeat_series_id or not t.repeat_on or not any(s.id == t.repeat_series_id for s in ctx.snap.task_series)
+        ):
+            return "Không tìm thấy buổi thuộc chuỗi lặp đang hoạt động.", t
+        return None, t
 
     changed = False
     if "title" in a and a["title"] is not None:
@@ -1692,10 +1723,15 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
         if new_status != t.status:
             changed = True
 
+    if a.get("clear_time") is True:
+        if new_status is not None or t.status != "scheduled" or not t.date or t.start is None or t.repeat_series_id:
+            return "Chỉ bỏ giờ, giữ ngày cho việc có giờ, không lặp và không đổi trạng thái cùng lúc.", t
+        changed = True
+
     if not changed:
         return "Chưa có thay đổi nào so với việc hiện tại.", t
 
-    if "duration" in a and a["duration"] is not None and new_status not in ("later", "inbox"):
+    if "duration" in a and a["duration"] is not None and not a.get("clear_time") and new_status not in ("later", "inbox"):
         if t.status == "scheduled" and t.date and t.start is not None and new_dur != t.duration:
             if t.start + new_dur > GRID_END:
                 return "Lịch chỉ hiển thị tới 24:00: thời lượng mới làm việc kết thúc sau nửa đêm.", t
@@ -1706,7 +1742,12 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
 def update_flags(ctx: Ctx, a: dict[str, Any], t: Task) -> dict[str, Any]:
     """Đổi thời lượng do người dùng yêu cầu: trùng giờ hay quá tải thành cờ, không chặn (cùng nguyên tắc slot_flags)."""
     dur = a.get("duration")
-    if dur is None or a.get("status") in ("later", "inbox") or not (t.status == "scheduled" and t.date and t.start is not None):
+    if (
+        dur is None
+        or a.get("clear_time")
+        or a.get("status") in ("later", "inbox")
+        or not (t.status == "scheduled" and t.date and t.start is not None)
+    ):
         return {"long_duration": dur} if dur and dur > LONG_DURATION else {}
     # giờ bắt đầu không đổi (có thể đã qua nếu việc đang diễn ra): chỉ xét phần trùng và tải ngày
     flags: dict[str, Any] = {}
@@ -1755,11 +1796,23 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
     if a.status is not None and a.status != t.status:
         args["status"] = a.status
 
+    if a.discard:
+        args["discard"] = a.discard
+        if a.discard == "occurrence":
+            args["source_series_id"] = t.repeat_series_id
+            args["source_date"] = t.repeat_on
+    if a.clear_time:
+        args["clear_time"] = True
+        if a.status is not None:
+            args["status"] = a.status
+
     err, _ = update_task_error(ctx, args)
     if err:
         return {"error": err}
 
     parts: list[str] = []
+    if a.clear_time:
+        parts.append(f"bỏ giờ {fmt_clock(t.start)}, giữ ngày {_day_label(t.date, ctx.today)}")
     if "status" in args:
         parts.append("chuyển sang Để sau" if args["status"] == "later" else "đưa về Hộp việc")
     if "duration" in args:
@@ -1773,20 +1826,36 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
     if "title" in args:
         parts.append(f"đổi tên thành “{args['title']}”")
 
-    if len(parts) == 1 and "status" in args:
+    if a.discard:
+        date_text = f" · {_day_label(t.date, ctx.today)}" if t.date else ""
+        time_text = f" lúc {fmt_clock(t.start)}" if t.start is not None else ""
+        verb = "Bỏ qua buổi" if a.discard == "occurrence" else "Xóa"
+        preview = f"{verb} “{t.title}”{date_text}{time_text}"
+    elif len(parts) == 1 and "status" in args:
         preview = f"Chuyển “{t.title}” sang Để sau" if args["status"] == "later" else f"Đưa “{t.title}” về Hộp việc"
     else:
         preview = f"Sửa “{t.title}”: " + ", ".join(parts)
 
     broke = ""
-    if t.status == "scheduled" and t.date and t.start is not None and "duration" in args and args.get("status") not in ("later", "inbox"):
+    if (
+        t.status == "scheduled"
+        and t.date
+        and t.start is not None
+        and "duration" in args
+        and not a.clear_time
+        and args.get("status") not in ("later", "inbox")
+    ):
         broke = _breaks_rule(ctx, t.date, t.start, args["duration"])
         if broke:
             args["breaks_rule"] = broke
     flags = update_flags(ctx, args, t)
     args |= flags
     args["original"] = _original(t)
-    risk = "medium" if broke or flags.get("conflicts") or any(k in args for k in ("status", "due", "title")) else "low"
+    risk = (
+        "medium"
+        if broke or flags.get("conflicts") or any(k in args for k in ("status", "due", "title", "clear_time", "discard"))
+        else "low"
+    )
     op = _new_op(ctx, "update_task", args, preview, risk)
     return _op_reply(op, None, broke, flags)
 

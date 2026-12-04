@@ -45,6 +45,25 @@ beforeEach(() => {
 });
 
 describe('Thẻ đề xuất mobile', () => {
+  it('để trống đề xuất bỏ giờ giữ ngày cho tới khi người dùng chọn', () => {
+    const task = useStore.getState().data.tasks.find((item) => item.id === 't20')!;
+    const proposal: AgentOp = {
+      id: 'clear-time',
+      type: 'update_task',
+      preview: 'Bỏ giờ, giữ ngày',
+      risk: 'medium',
+      args: { task_id: task.id, clear_time: true, original: { date: task.date, start: task.start } },
+    };
+    useAssistant.setState({ msgs: [proposalMsg([proposal])] });
+    render(<MobileAssistantContent isSheet />);
+    const checkbox = screen.getByRole('checkbox', { name: /Bỏ giờ, giữ ngày/ });
+    expect(checkbox).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('button', { name: 'Duyệt' })).toBeDisabled();
+    fireEvent.click(checkbox);
+    expect(checkbox).toHaveAttribute('aria-checked', 'true');
+    expect(useStore.getState().data.tasks.find((item) => item.id === task.id)?.start).toBe(task.start);
+  });
+
   it('hiện ngày, tag sau hạn, ghi chú luật, và ô sau hạn để trống', () => {
     const risky = op('b', { after_due: '2026-11-22', breaks_rule: 'Không xếp sau 21:00' }, 'Việc trễ hạn');
     useAssistant.setState({ msgs: [proposalMsg([op('a', {}, 'Việc ổn'), risky])] });

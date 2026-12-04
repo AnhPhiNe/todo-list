@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { currentGoogleBusy, refreshConnectedCalendar, useGoogleCalendar } from '../lib/googleCalendar';
-import { planDayChanges, type DayMove } from '../lib/replan';
+import { planDayChanges, suggestNextDay, type DayMove } from '../lib/replan';
 import { fmtClock, nowMinutes, today } from '../lib/time';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { workspaceAccount } from '../store/workspace';
 import { useDialogFocus } from './useDialogFocus';
+import { isMobileNow } from '../lib/useMedia';
+import { TaskEditor } from './TaskEditor';
+import { BottomSheet } from '../mobile/BottomSheet';
 import './replan.css';
 
 const GOOGLE_WARNING = 'Không đọc được Google Calendar, Nhịp xếp lại không tính giờ bận Google.';
@@ -27,10 +30,13 @@ function matches(a: DayMove, b?: DayMove) {
 }
 
 export function ReplanDialog({ date, onClose }: { date: string; onClose: () => void }) {
-  const dialog = useDialogFocus(true, onClose);
+  const [manual, setManual] = useState<{ id: string; date: string; start?: number } | null>(null);
   const owner = useAuth((s) => s.user?.id ?? null);
   const updatedAt = useGoogleCalendar((s) => owner && owner === s.ownerId ? s.updatedAt : null);
   const initialOwner = useRef(owner).current;
+  const editing = owner === initialOwner ? manual : null;
+  const mobile = isMobileNow();
+  const dialog = useDialogFocus(!editing && !mobile, onClose);
   const mounted = useRef(false);
   const [moves, setMoves] = useState<DayMove[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -84,9 +90,18 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
     onClose();
   };
 
-  return createPortal(
-    <div className="day-replan-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="day-replan-dialog" role="dialog" aria-modal="true" aria-label="Xếp lại lịch" ref={dialog} tabIndex={-1}>
+  const ready = moves.filter((move): move is DayMove & { to: number } => move.to !== null);
+  const unplaced = moves.filter((move) => move.to === null);
+  const range = (start: number, duration: number) => `${fmtClock(start)}–${fmtClock(start + duration)}`;
+  const nextDay = !degraded && date === today()
+    ? suggestNextDay(useStore.getState().data, currentGoogleBusy(), date, nowMinutes(), new Set(unplaced.map((m) => m.id)))
+    : null;
+  if (editing) {
+    return <TaskEditor taskId={editing.id} variant={mobile ? 'sheet' : 'dialog'}
+      schedule={{ date: editing.date, start: editing.start }} onClose={onClose} />;
+  }
+
+  const content = <>
         <header><h2>{date === today() ? 'Xếp lại hôm nay' : 'Xếp lại lịch'}</h2><button type="button" onClick={onClose} aria-label="Đóng">×</button></header>
         {updatedAt && owner === initialOwner && <p className="day-replan-updated">Lịch Google cập nhật {new Date(updatedAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>}
         {owner !== initialOwner ? <p role="alert">Tài khoản đã thay đổi. Hãy mở lại lịch.</p>
@@ -99,18 +114,46 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
           </div>}
           {notice && <p role="status">{notice}</p>}
           {!moves.length && <p>{degraded ? 'Không có việc đã lỡ trong ngày này.' : 'Không có việc đã lỡ hoặc trùng giờ bận trong ngày này.'}</p>}
-          {moves.map((m) => <label key={m.id} className="day-replan-row">
-            <input type="checkbox" disabled={m.to === null} checked={selected.has(m.id)} onChange={(e) => {
-              const next = new Set(selected);
-              if (e.target.checked) next.add(m.id); else next.delete(m.id);
-              setSelected(next);
-            }} />
-            <span><strong>{m.title}</strong><small>{m.reason === 'google' ? 'Trùng lịch Google' : 'Đã lỡ giờ'} · {fmtClock(m.from)}–{fmtClock(m.from + m.duration)}</small>
-              {m.to === null ? <small>Chưa có giờ phù hợp trong ngày.</small> : <b>{fmtClock(m.to)}–{fmtClock(m.to + m.duration)}</b>}</span>
-          </label>)}
-          {moves.length > 0 && <button type="button" className="day-replan-apply" disabled={!selected.size} onClick={() => void apply()}>Dời {selected.size} việc đã chọn</button>}
+          {ready.length > 0 && <section aria-labelledby="replan-ready">
+            <h3 id="replan-ready">Trong ngày</h3>
+            {ready.map((m) => <label key={m.id} className="day-replan-row">
+              <input type="checkbox" checked={selected.has(m.id)} onChange={(e) => {
+                const next = new Set(selected);
+                if (e.target.checked) next.add(m.id); else next.delete(m.id);
+                setSelected(next);
+              }} />
+              <span><strong>{m.title}</strong>
+                <small>{range(m.from, m.duration)} → <b>{range(m.to, m.duration)}</b></small>
+              </span>
+            </label>)}
+            <button type="button" className="day-replan-apply" disabled={!selected.size} onClick={() => void apply()}>
+              {selected.size ? `Dời ${selected.size} việc` : 'Chọn việc cần dời'}
+            </button>
+          </section>}
+          {unplaced.length > 0 && <details className="day-replan-later" open={ready.length === 0 || undefined}>
+            <summary>Cần xếp lại · {unplaced.length}</summary>
+            {unplaced.map((m) => {
+              const next = nextDay?.get(m.id);
+              return <div key={m.id} className="day-replan-row day-replan-unplaced">
+                <span><strong>{m.title}</strong>
+                  {next && <small>Mai · <b>{range(next.start, m.duration)}</b></small>}
+                </span>
+                <button type="button" aria-label={`Chỉnh lịch ${m.title}`} onClick={() => setManual({ id: m.id, ...(next ?? { date }) })}>
+                  Chỉnh
+                </button>
+              </div>;
+            })}
+          </details>}
         </>}
-      </div>
+  </>;
+  if (mobile) {
+    return <BottomSheet open label="Xếp lại lịch" onClose={onClose}>
+      <div className="m-sheet-body day-replan-content">{content}</div>
+    </BottomSheet>;
+  }
+  return createPortal(
+    <div className="day-replan-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="day-replan-dialog day-replan-content" role="dialog" aria-modal="true" aria-label="Xếp lại lịch" ref={dialog} tabIndex={-1}>{content}</div>
     </div>, document.body);
 }
 

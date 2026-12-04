@@ -259,7 +259,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         fail('việc không còn nữa');
         continue;
       }
-      if (t.status === 'done') {
+      if (t.status === 'done' && a.discard !== 'task') {
         fail('việc đã xong');
         continue;
       }
@@ -268,8 +268,41 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         fail('việc đã thay đổi từ lúc Trợ lý đọc');
         continue;
       }
+      if (a.clear_time === true || a.discard != null) {
+        if (!a.original || typeof a.original !== 'object' || !('date' in a.original) || !('start' in a.original)
+          || ['status', 'duration', 'due', 'label_id', 'urgent', 'title'].some((key) => a[key] != null)) {
+          fail('đề xuất thiếu dữ liệu đối chiếu hoặc gộp nhiều thao tác');
+          continue;
+        }
+      }
+      if (a.discard != null) {
+        const series = taskSeries?.find((item) => item.id === t.repeatSeriesId);
+        if (a.clear_time === true || (a.discard === 'task' ? Boolean(t.repeatSeriesId)
+          : a.discard !== 'occurrence' || !series || !t.repeatOn || a.source_series_id !== series.id || a.source_date !== t.repeatOn)
+          || results.some((item) => item.ok && item.op.type === 'update_task' && item.op.args.discard != null)) {
+          fail('phạm vi xóa hoặc bỏ buổi không hợp lệ');
+          continue;
+        }
+        tasks = base.filter((item) => item.id !== id);
+        if (series && t.repeatOn) {
+          const occurrenceDay = t.repeatOn;
+          taskSeries = taskSeries?.map((item) => item.id === series.id
+            ? { ...item, skipped: [...new Set([...item.skipped, occurrenceDay])] } : item);
+        }
+        results.push({ op, ok: true });
+        continue;
+      }
       const next: Task = { ...t };
       let changed = false;
+
+      if (a.clear_time === true) {
+        if (a.status != null || t.status !== 'scheduled' || !t.date || t.start === undefined || t.repeatSeriesId) {
+          fail('chỉ bỏ giờ, giữ ngày cho việc có giờ và không lặp');
+          continue;
+        }
+        delete next.start;
+        changed = true;
+      }
 
       if (a.title !== undefined && a.title !== null) {
         const cleaned = str(a.title)?.replace(/\s+/g, ' ').trim().slice(0, 120);
