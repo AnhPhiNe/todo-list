@@ -61,8 +61,9 @@ export function MobileToday() {
 
   const gardenTasks = todayTasks.slice(0, 6);
   const doneCnt = todayTasks.filter((t) => t.status === 'done').length;
+  // việc có giờ đã trôi qua mà chưa xong: lý do để mở Xếp lại hôm nay
+  const missed = todayTasks.filter((t) => t.status === 'scheduled' && t.start !== undefined && t.start + t.duration <= now);
   const habShow = data.habits.slice(0, 4);
-  const habDone = data.habits.filter((h) => h.log[today]).length;
 
   const activeTask = todayTasks.find((t) => t.status !== 'done' && t.start !== undefined && now >= t.start && now <= t.start + t.duration);
   const upcomingTask = todayTasks.find((t) => t.status !== 'done' && t.start !== undefined && t.start > now);
@@ -304,9 +305,8 @@ export function MobileToday() {
           {greetFor(now)},<br />
           <em className="m-serif" style={{ fontWeight: 500, color: '#FFF3C4', fontSize: name.length > 10 ? '0.85em' : undefined }}>{name}.</em>
         </h1>
+        {week.visible && (
         <div className="m-today-sub">
-          {week.visible ? (
-            // thẻ Tuần qua thay chỗ dòng "Còn N việc" (số này vẫn có ở thanh dưới: x/y hoa)
             <button type="button" className="m-week-pill" onClick={() => setWeekOpen(true)} aria-label={`Tuần qua: ${week.summary.bloomed} hoa nở. Mở chi tiết`}>
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 21v-9" />
@@ -315,16 +315,8 @@ export function MobileToday() {
               </svg>
               Tuần qua · <b className="m-num">{week.summary.bloomed}</b> hoa
             </button>
-          ) : (
-            todayTasks.length > 0 && <p>Còn {todayTasks.length - doneCnt} việc hôm nay</p>
-          )}
-          {focusCandidate && (
-            <button type="button" className="m-btn m-btn--primary" onClick={() => setQuickOpen(true)}>
-              <MIcon name="plus" size={16} /> Thêm việc
-            </button>
-          )}
-          <ReplanButton date={today} short />
         </div>
+        )}
       </div>
 
       {/* Interactive Garden: Bushes + Flowers + Flower Tip */}
@@ -509,30 +501,22 @@ export function MobileToday() {
           )}
 
           {focusCandidate && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.15)' }}>
-            <button
-              type="button"
-              onClick={() => setListOpen(true)}
-              aria-label="Xem việc hôm nay"
-              style={{ flex: 1, height: 44, padding: '0 14px', borderRadius: 999, background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, fontWeight: 600 }}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 8, height: 8, borderRadius: 999, background: '#7CE3B0' }} />
-                <span><b>{doneCnt}/{todayTasks.length}</b> hoa · <b>{habDone}/{data.habits.length}</b> thói quen</span>
-              </span>
-              <MIcon name="chevD" size={14} style={{ color: 'rgba(255,255,255,0.6)' }} />
-            </button>
-
-            <button
-              type="button"
-              className="m-btn m-btn--primary"
-              onClick={() => {
-                navigate(`/tap-trung?task=${encodeURIComponent(focusCandidate.title)}&p=${encodeURIComponent(focusCandidate.labelId)}`);
-              }}
-            >
-              <MIcon name="play" size={12} /> Tập trung
-            </button>
-          </div>
+            <>
+              {missed.length > 0 && <p className="m-today-missed">{missed.length} việc đã qua giờ · Mở Lịch hôm nay để xếp lại</p>}
+              <div className="m-today-dock-actions">
+                <button type="button" className="m-btn" onClick={() => setListOpen(true)} aria-label="Xem việc hôm nay">
+                  Lịch hôm nay
+                </button>
+                <button type="button" className="m-btn" onClick={() => setQuickOpen(true)} aria-label="Thêm việc hôm nay">
+                  Thêm việc
+                </button>
+                <button type="button" className="m-btn m-btn--primary" onClick={() => {
+                  navigate(`/tap-trung?task=${encodeURIComponent(focusCandidate.title)}&p=${encodeURIComponent(focusCandidate.labelId)}`);
+                }}>
+                  Tập trung
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -618,6 +602,24 @@ export function MobileToday() {
                 );
               })}
             </div>
+          )}
+          <div className="m-today-list-actions">
+            <button
+              type="button"
+              className="m-btn"
+              onClick={() => {
+                setListOpen(false);
+                setQuickOpen(true);
+              }}
+            >
+              <MIcon name="plus" size={16} /> Thêm việc
+            </button>
+            {todayTasks.length > 0 && <ReplanButton date={today} />}
+          </div>
+          {missed.length > 0 && (
+            <p className="m-today-list-note">
+              <b className="m-num">{missed.length}</b> việc đã qua giờ mà chưa xong. Xếp lại hôm nay để dời vào giờ còn trống, bạn duyệt trước khi lưu.
+            </p>
           )}
         </div>
       </BottomSheet>

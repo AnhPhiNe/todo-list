@@ -208,11 +208,22 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
   it('vẫn có thể thêm việc từ Hôm nay khi đã có lịch', async () => {
     await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    // Lời chào không còn hàng nút riêng; Thêm việc nằm ở thanh dưới cạnh Tập trung
+    expect(screen.queryByRole('button', { name: 'Xếp lại hôm nay' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc hôm nay' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' }));
     fireEvent.change(dialog.getByLabelText('Nội dung việc mới'), { target: { value: 'Đọc báo cáo thử' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Gieo việc' }));
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc báo cáo thử', status: 'scheduled', date: today() });
+  });
+  it('bảng Lịch trình hôm nay có Thêm việc và Xếp lại hôm nay', async () => {
+    await renderMobile('/hom-nay');
+    fireEvent.click(screen.getByRole('button', { name: /^Xem việc hôm nay/ }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' }));
+    expect(sheet.getByRole('button', { name: 'Xếp lại hôm nay' })).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole('button', { name: 'Thêm việc' }));
+    expect(screen.queryByRole('dialog', { name: 'Lịch trình hôm nay' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' })).toBeInTheDocument();
   });
 
   it('cho xem từng giờ xếp trước khi lưu cả nhóm và ẩn đề xuất khi lọc nhãn', async () => {
@@ -333,7 +344,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     rGoals.unmount();
 
     const rStats = await renderMobile('/thong-ke');
-    fireEvent.click(await screen.findByRole('button', { name: '30N' }));
+    fireEvent.click(await screen.findByRole('button', { name: '30 ngày' }));
     expect(screen.getByText(/TẬP TRUNG TRUNG BÌNH · 30 NGÀY/i)).toBeInTheDocument();
     rStats.unmount();
 
@@ -348,5 +359,64 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ổn' }));
     fireEvent.click(screen.getByRole('button', { name: /Khép lại hôm nay/i }));
     expect(useStore.getState().data.journal.length).toBe(memBefore + 1);
+  });
+
+  it('cho phép vuốt ngang đổi tab ở Thống kê, Nhật ký, Mục tiêu và vuốt thẻ ở Hộp việc Từng việc', async () => {
+    const rStats = await renderMobile('/thong-ke');
+    const stPanel = await screen.findByRole('tabpanel');
+    fireEvent.pointerDown(stPanel, { pointerId: 1, clientX: 280, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(stPanel, { pointerId: 1, clientX: 160, clientY: 204 });
+    expect(screen.getByRole('tab', { name: 'Kế hoạch' })).toHaveAttribute('aria-selected', 'true');
+    const stPanel2 = screen.getByRole('tabpanel');
+    fireEvent.pointerDown(stPanel2, { pointerId: 2, clientX: 280, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(stPanel2, { pointerId: 2, clientX: 160, clientY: 205 });
+    expect(screen.getByRole('tab', { name: 'Thói quen' })).toHaveAttribute('aria-selected', 'true');
+    const stPanel3 = screen.getByRole('tabpanel');
+    fireEvent.pointerDown(stPanel3, { pointerId: 3, clientX: 120, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(stPanel3, { pointerId: 3, clientX: 240, clientY: 204 });
+    expect(screen.getByRole('tab', { name: 'Kế hoạch' })).toHaveAttribute('aria-selected', 'true');
+    rStats.unmount();
+
+    const rGoals = await renderMobile('/muc-tieu');
+    const firstTitle = (await screen.findByRole('heading', { level: 2 })).textContent ?? '';
+    const goalBody = document.querySelector('.m-goal-swipe') as HTMLElement;
+    expect(goalBody).toBeTruthy();
+    fireEvent.pointerDown(goalBody, { pointerId: 4, clientX: 280, clientY: 220, button: 0, isPrimary: true });
+    fireEvent.pointerUp(goalBody, { pointerId: 4, clientX: 160, clientY: 224 });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).not.toBe(firstTitle);
+    fireEvent.pointerDown(goalBody, { pointerId: 5, clientX: 120, clientY: 220, button: 0, isPrimary: true });
+    fireEvent.pointerUp(goalBody, { pointerId: 5, clientX: 240, clientY: 222 });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(firstTitle);
+    rGoals.unmount();
+
+    const rJournal = await renderMobile('/nhat-ky');
+    const jInput = await screen.findByPlaceholderText(/Viết vài dòng/i);
+    // Vuốt trên textarea không chuyển tab
+    fireEvent.pointerDown(jInput, { pointerId: 6, clientX: 280, clientY: 240, button: 0, isPrimary: true });
+    fireEvent.pointerUp(jInput, { pointerId: 6, clientX: 140, clientY: 242 });
+    expect(screen.getByPlaceholderText(/Viết vài dòng/i)).toBeInTheDocument();
+    // Vuốt trên phần thân ngoài chuyển sang Ký ức, rồi vuốt phải về lại Hôm nay
+    const jScroll = document.querySelector('.m-scroll-area') as HTMLElement;
+    fireEvent.pointerDown(jScroll, { pointerId: 7, clientX: 280, clientY: 160, button: 0, isPrimary: true });
+    fireEvent.pointerUp(jScroll, { pointerId: 7, clientX: 140, clientY: 164 });
+    expect(screen.getByText('Tâm trạng 4 tuần')).toBeInTheDocument();
+    const memScroll = document.querySelector('.m-scroll-area') as HTMLElement;
+    fireEvent.pointerDown(memScroll, { pointerId: 8, clientX: 120, clientY: 180, button: 0, isPrimary: true });
+    fireEvent.pointerUp(memScroll, { pointerId: 8, clientX: 250, clientY: 182 });
+    expect(screen.getByPlaceholderText(/Viết vài dòng/i)).toBeInTheDocument();
+    rJournal.unmount();
+
+    await renderMobile('/hop-viec');
+    fireEvent.click(await screen.findByRole('button', { name: 'Từng việc' }));
+    const topCard = screen.getByTestId('m-inbox-top-card');
+    const cardTitle = within(topCard).getByRole('heading', { level: 2 }).textContent ?? '';
+    fireEvent.pointerDown(topCard, { pointerId: 10, clientX: 100, clientY: 100, button: 0, isPrimary: true });
+    fireEvent.pointerMove(topCard, { pointerId: 10, clientX: 170, clientY: 180 });
+    fireEvent.pointerUp(topCard, { pointerId: 10, clientX: 170, clientY: 180 });
+    expect(useStore.getState().data.tasks.find((t) => t.title === cardTitle)?.status).toBe('inbox');
+    fireEvent.pointerDown(topCard, { pointerId: 9, clientX: 180, clientY: 280, button: 0, isPrimary: true });
+    fireEvent.pointerMove(topCard, { pointerId: 9, clientX: 80, clientY: 282 });
+    fireEvent.pointerUp(topCard, { pointerId: 9, clientX: 80, clientY: 282 });
+    expect(useStore.getState().data.tasks.find((t) => t.title === cardTitle)?.status).toBe('later');
   });
 });

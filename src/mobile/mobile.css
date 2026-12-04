@@ -120,26 +120,42 @@
   margin-top: 10px;
 }
 
-/* nút Xếp lại: viên thuốc kính, đọc được dù mặt trời hay mây ở phía sau */
-.m-today-greeting .day-replan-trigger {
+.m-today-dock-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  border-top: 1px solid var(--line2);
+  padding-top: 8px;
+}
+.m-today-dock-actions .m-btn { min-width: 0; min-height: 44px; padding: 4px; line-height: 1.15; }
+.m-today-missed { color: #ffdbd1; font-size: 12px; margin: 0; }
+/* Bảng Lịch trình hôm nay: Thêm việc và Xếp lại hôm nay ngay dưới danh sách */
+.m-today-list-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.m-today-list-actions > :only-child {
+  grid-column: 1 / -1;
+}
+.m-today-list-actions .day-replan-trigger {
   margin: 0;
   min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  background: rgba(10, 26, 46, 0.52);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
   color: #fff;
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
+  text-decoration: none;
+  text-shadow: none;
 }
-
-.m-today-greeting p {
+.m-today-list-note {
   margin: 0;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #FFD9CF;
 }
 
 /* bụi thói quen lớn dần theo chuỗi ngày: lớp có sẵn, data-stage bật lớp tương ứng */
@@ -347,19 +363,21 @@
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   overflow: hidden;
-  max-height: min(82dvh, calc(100dvh - var(--kb, 0px) - 16px));
+  max-height: min(82dvh, calc(100dvh - var(--kb, 0px) - 16px - env(safe-area-inset-top, 0px)));
   display: flex;
   flex-direction: column;
   overscroll-behavior: contain;
   animation: mSheetIn 0.28s var(--spring);
+  /* đi cùng nhịp trượt của bàn phím ảo (--kb) thay vì nhảy một bước */
+  transition: bottom 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), max-height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .m-sheet-surface--tall {
   left: 0;
   right: 0;
   bottom: var(--kb, 0px);
-  height: min(86dvh, calc(100dvh - var(--kb, 0px) - 8px));
-  max-height: min(86dvh, calc(100dvh - var(--kb, 0px) - 8px));
+  height: min(86dvh, calc(100dvh - var(--kb, 0px) - 8px - env(safe-area-inset-top, 0px)));
+  max-height: min(86dvh, calc(100dvh - var(--kb, 0px) - 8px - env(safe-area-inset-top, 0px)));
   border-radius: 32px 32px 0 0;
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -381,6 +399,27 @@
   flex-direction: column;
   gap: 14px;
 }
+
+.m-hub-body { gap: 10px; }
+.m-hub-head { align-items: center; }
+.m-hub-search, .m-hub-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 11px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+.m-hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.m-hub-item[aria-current="page"] { background: #fff; color: #13221a; }
 
 .m-sheet-head {
   display: flex;
@@ -593,6 +632,14 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
+}
+
+.m-inbox-view-controls { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 360px) {
+  .m-inbox-topbar { align-items: stretch; flex-direction: column; }
+  .m-inbox-topbar .m-topbar-title { white-space: nowrap; }
+  .m-inbox-view-controls .m-seg { flex: 1; }
+  .m-inbox-view-controls .m-seg button { flex: 1; white-space: nowrap; min-height: 44px; }
 }
 
 .m-topbar-sub {
@@ -1015,8 +1062,8 @@ button.m-card:active {
 /* Focus Dial integration */
 .m-focus-dial-wrap {
   position: relative;
-  width: clamp(188px, 27dvh, 236px);
-  height: clamp(188px, 27dvh, 236px);
+  width: min(calc(100vw - 40px), clamp(224px, 36dvh, 296px));
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1026,11 +1073,14 @@ button.m-card:active {
 .m-focus-dial-wrap .dial {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 0 22px rgba(255, 210, 122, 0.24));
+  filter: drop-shadow(0 12px 22px rgba(5, 15, 28, 0.36));
 }
 
-.m-focus-dial-wrap .dial g {
-  stroke: rgba(255, 255, 255, 0.62);
+.m-focus-time { font-size: clamp(46px, 8.5dvh, 66px); font-weight: 800; line-height: 1; margin: 4px 0; }
+@media (max-width: 380px) {
+  .m-stats-topbar { flex-wrap: wrap; }
+  .m-stats-topbar .m-seg { width: 100%; }
+  .m-stats-topbar .m-seg button { flex: 1; min-height: 44px; white-space: nowrap; }
 }
 
 /* Calendar Plant SVG integration */
@@ -1553,30 +1603,6 @@ html[data-night] .m-scene-wrap::after {
   white-space: nowrap;
 }
 
-.m-cal-wk-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.m-cal-wk-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.88);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.18s, transform 0.25s var(--spring);
-}
-
-.m-cal-wk-btn:active {
-  background: rgba(255, 255, 255, 0.16);
-  transform: scale(0.94);
-}
-
 .m-cal-swipe-area {
   touch-action: pan-y;
 }
@@ -1594,6 +1620,7 @@ html[data-night] .m-scene-wrap::after {
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
   flex-shrink: 0;
+  touch-action: pan-y;
 }
 
 .m-cal-strip-day {
@@ -1809,20 +1836,6 @@ html[data-night] .m-scene-wrap::after {
   z-index: 25;
 }
 
-.m-cal-free-slot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-radius: 14px;
-  border: 1px dashed rgba(255, 255, 255, 0.22);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 12px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.76);
-}
-
 /* Khay Chưa xếp & Chi tiết việc */
 .m-tray-row {
   padding: 6px 10px 6px 6px;
@@ -1870,6 +1883,21 @@ html[data-night] .m-scene-wrap::after {
   gap: 6px;
 }
 
+.m-cal-thumb-controls {
+  position: fixed;
+  inset-inline: 64px 16px;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 72px);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.m-cal-thumb-controls--month { inset-inline-start: 16px; }
+@media (max-width: 360px) {
+  .m-cal-thumb-controls { inset-inline-start: 16px; }
+}
 .m-btn.m-cal-add {
   pointer-events: auto;
   min-height: 48px;
@@ -1890,7 +1918,6 @@ html[data-night] .m-scene-wrap::after {
 .m-cal-nav-btn:focus-visible,
 .m-cal-title:focus-visible,
 .m-cal-today-btn:focus-visible,
-.m-cal-wk-btn:focus-visible,
 .m-cal-strip-day:focus-visible,
 .m-cal-ev-main:focus-visible,
 .m-cal-ev-chk:focus-visible,

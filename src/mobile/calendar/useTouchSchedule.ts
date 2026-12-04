@@ -445,9 +445,20 @@ export function useTouchSchedule({
  * Nhận diện vuốt ngang đổi ngày/cụm/tháng trên vùng lịch mà không cản cuộn dọc
  * và không kích hoạt khi đang giữ-kéo/đổi thời lượng hoặc bắt đầu trên nút.
  */
-export function useHorizontalSwipe({ enabled, onSwipe }: { enabled: boolean; onSwipe: (dir: -1 | 1) => void }) {
+export function useHorizontalSwipe({
+  enabled,
+  onSwipe,
+  allowSelector = '.m-cal-plant',
+  stopPropagation = false,
+}: {
+  enabled: boolean;
+  onSwipe: (dir: -1 | 1) => void;
+  allowSelector?: string;
+  stopPropagation?: boolean;
+}) {
   const trackRef = useRef<{ pointerId: number | undefined; startX: number; startY: number } | null>(null);
   const touchTrackRef = useRef<{ id: number; startX: number; startY: number } | null>(null);
+  const suppressClickUntil = useRef(0);
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
   const onSwipeRef = useRef(onSwipe);
@@ -460,62 +471,81 @@ export function useHorizontalSwipe({ enabled, onSwipe }: { enabled: boolean; onS
     }
   }, [enabled]);
 
+  const fireSwipe = (dir: -1 | 1) => {
+    suppressClickUntil.current = Date.now() + 450;
+    onSwipeRef.current(dir);
+  };
+
   const isBlockedTarget = (target: EventTarget | null) => {
     const el = target as HTMLElement | null;
     if (!el?.closest) return false;
-    // Cho phép vuốt ngang đổi tháng ngay cả khi ngón tay bắt đầu trên ô ngày (.m-cal-plant)
-    if (el.closest('.m-cal-plant')) return false;
-    return Boolean(el.closest('button, a, input, textarea, select, [role="slider"], [data-no-swipe]'));
+    if (el.closest('[data-no-swipe]')) return true;
+    // Cho phép vuốt ngang ngay cả khi ngón tay bắt đầu trên vùng cho phép (vd .m-cal-plant, .m-cal-strip-day)
+    if (allowSelector && el.closest(allowSelector)) {
+      return Boolean(el.closest('input, textarea, select, [role="slider"]'));
+    }
+    return Boolean(el.closest('button, a, input, textarea, select, [role="slider"]'));
   };
 
   return {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      if (stopPropagation) e.stopPropagation();
+      suppressClickUntil.current = 0;
       touchTrackRef.current = null;
-      if (!enabledRef.current) return;
-      if (e.isPrimary === false) return;
+      trackRef.current = null;
+      if (!enabledRef.current || e.isPrimary === false) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (isBlockedTarget(e.target)) return;
       trackRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
     },
-    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
-      if (!enabledRef.current) {
-        trackRef.current = null;
-        return;
-      }
-      const cur = trackRef.current;
-      if (!cur) return;
-      if (cur.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== cur.pointerId) return;
-    },
     onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
+      if (stopPropagation) e.stopPropagation();
       const cur = trackRef.current;
       trackRef.current = null;
       touchTrackRef.current = null;
       if (!cur || !enabledRef.current) return;
       if (cur.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== cur.pointerId) return;
       const dir = detectHorizontalSwipe(e.clientX - cur.startX, e.clientY - cur.startY);
-      if (dir !== 0) onSwipeRef.current(dir);
+      if (dir !== 0) fireSwipe(dir);
     },
-    onPointerCancel: () => {
+    onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => {
+      if (stopPropagation) e.stopPropagation();
       trackRef.current = null;
       touchTrackRef.current = null;
     },
     onTouchStart: (e: ReactTouchEvent<HTMLElement>) => {
-      if (!enabledRef.current || trackRef.current || e.touches.length !== 1) return;
+      if (stopPropagation) e.stopPropagation();
+      suppressClickUntil.current = 0;
+      if (e.touches.length !== 1) {
+        touchTrackRef.current = null;
+        trackRef.current = null;
+        return;
+      }
+      if (!enabledRef.current || trackRef.current) return;
       if (isBlockedTarget(e.target)) return;
       const t = e.touches[0];
       touchTrackRef.current = { id: t.identifier, startX: t.clientX, startY: t.clientY };
     },
     onTouchEnd: (e: ReactTouchEvent<HTMLElement>) => {
+      if (stopPropagation) e.stopPropagation();
       const cur = touchTrackRef.current;
       touchTrackRef.current = null;
       if (!cur || !enabledRef.current || trackRef.current) return;
       const t = Array.from(e.changedTouches).find((item) => item.identifier === cur.id) ?? e.changedTouches[0];
       if (!t) return;
       const dir = detectHorizontalSwipe(t.clientX - cur.startX, t.clientY - cur.startY);
-      if (dir !== 0) onSwipeRef.current(dir);
+      if (dir !== 0) fireSwipe(dir);
     },
-    onTouchCancel: () => {
+    onTouchCancel: (e: ReactTouchEvent<HTMLElement>) => {
+      if (stopPropagation) e.stopPropagation();
       touchTrackRef.current = null;
+    },
+    onClickCapture: (e: { detail: number; preventDefault: () => void; stopPropagation: () => void }) => {
+      if (e.detail > 0 && Date.now() < suppressClickUntil.current) {
+        suppressClickUntil.current = 0;
+        e.preventDefault();
+        e.stopPropagation();
+      }
     },
   };
 }

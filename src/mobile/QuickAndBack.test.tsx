@@ -39,13 +39,13 @@ describe('Phím Back với menu phụ', () => {
       </BrowserRouter>,
     );
     const moreBtn = await screen.findByRole('button', { name: 'Menu' });
-    const before = window.history.length;
     fireEvent.click(moreBtn);
-    expect(window.history.length).toBe(before + 1);
+    expect(window.history.state?.sheet).toBe(1);
+    const withMenu = window.history.length;
     const dlg = screen.getByRole('dialog', { name: 'Menu' });
     fireEvent.click(within(dlg).getByRole('button', { name: /Mục tiêu/ }));
     expect(window.location.pathname).toBe('/muc-tieu');
-    expect(window.history.length).toBe(before + 1);
+    expect(window.history.length).toBe(withMenu);
     expect((window.history.state as { sheet?: number } | null)?.sheet).toBeUndefined();
   });
 

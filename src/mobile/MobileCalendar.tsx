@@ -9,7 +9,6 @@ import { TaskEditor } from '../components/TaskEditor';
 import { askAgent } from '../lib/agentActions';
 import { taskLinkDate } from '../lib/taskLink';
 import {
-  DAY_END,
   GRID_HOURS,
   GRID_START,
   addMonths,
@@ -25,7 +24,6 @@ import {
 } from '../lib/calendar';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { useGoogleBusy } from '../lib/googleCalendar';
-import { freeSlots } from '../lib/schedule';
 import {
   WEEKDAY_LONG,
   WEEKDAY_SHORT,
@@ -137,10 +135,6 @@ export function MobileCalendar() {
   );
   const dayBlocks = useMemo(() => [...dayEvs, ...busyEventsOn(busy, selDate)], [dayEvs, busy, selDate]);
   const dayLaid = useMemo(() => layoutLanes(dayEvs, 36), [dayEvs]);
-  const dayFreeSlots = useMemo(
-    () => freeSlots(dayBlocks, selDate === today ? Math.max(GRID_START, Math.ceil(now / 15) * 15) : GRID_START, DAY_END, 45).slice(0, 3),
-    [dayBlocks, now, selDate, today],
-  );
 
   const colDates = useMemo(() => [addDays(selDate, -1), selDate, addDays(selDate, 1)], [selDate]);
 
@@ -214,6 +208,20 @@ export function MobileCalendar() {
     [touch, view],
   );
 
+  const stepWeek = useCallback(
+    (dir: -1 | 1) => {
+      touch.cancel();
+      setSelDate((prev) => addDays(prev, dir * 7));
+    },
+    [touch],
+  );
+  const stripSwipeHandlers = useHorizontalSwipe({
+    enabled: !touch.isActive,
+    onSwipe: stepWeek,
+    allowSelector: '.m-cal-strip-day',
+    stopPropagation: true,
+  });
+
   const swipeHandlers = useHorizontalSwipe({
     enabled: !touch.isActive,
     onSwipe: stepDate,
@@ -245,7 +253,9 @@ export function MobileCalendar() {
       if (e.target !== e.currentTarget || touch.isActive || press?.moved) return;
       if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return;
       const y = e.clientY - e.currentTarget.getBoundingClientRect().top - top;
-      if (y >= 0) openNewAt(snap15(GRID_START + y * 60 / pixelsPerHour - 7), 30, date, true);
+      // Mở bảng ngay trong lượt chạm: focus nằm trong cử chỉ người dùng nên iOS
+      // Safari cũng bật bàn phím, khung giờ vẫn được tô cùng lúc trên lưới.
+      if (y >= 0) openNewAt(snap15(GRID_START + y * 60 / pixelsPerHour - 7), 30, date);
     },
   });
 
@@ -348,33 +358,14 @@ export function MobileCalendar() {
                   </button>
                 )}
               </div>
-              <div className="m-cal-wk-nav">
-                <button
-                  type="button"
-                  className="m-cal-wk-btn"
-                  aria-label="Tuần trước"
-                  onClick={() => {
-                    touch.cancel();
-                    setSelDate((d) => addDays(d, -7));
-                  }}
-                >
-                  <MIcon name="chevL" size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="m-cal-wk-btn"
-                  aria-label="Tuần sau"
-                  onClick={() => {
-                    touch.cancel();
-                    setSelDate((d) => addDays(d, 7));
-                  }}
-                >
-                  <MIcon name="chevR" size={15} />
-                </button>
-              </div>
             </div>
 
-            <div className="m-cal-strip">
+            <div
+              className="m-cal-strip"
+              role="group"
+              aria-label="Chọn ngày trong tuần"
+              {...stripSwipeHandlers}
+            >
               {stripDates.map((iso) => {
                 const dt = fromIso(iso);
                 const evs = eventsOf(data.tasks, iso);
@@ -550,25 +541,6 @@ export function MobileCalendar() {
                     );
                   })()}
 
-                  {selDate === today &&
-                    dayFreeSlots.map((sl) => {
-                      const dur = Math.min(60, sl.end - sl.start);
-                      return (
-                        <button
-                          key={sl.start}
-                          type="button"
-                          className="m-cal-free-slot"
-                          onClick={() => openNewAt(sl.start, dur, selDate, true)}
-                          style={{
-                            top: ((sl.start - GRID_START) / 60) * PX_DAY + 2,
-                            height: Math.max(46, (dur / 60) * PX_DAY - 8),
-                          }}
-                        >
-                          <span>+ Trống {fmtDuration(sl.end - sl.start)}</span>
-                          <span className="m-num">{fmtClock(sl.start)} – {fmtEndClock(sl.end)}</span>
-                        </button>
-                      );
-                    })}
                   {newSlotPreview?.date === selDate && <CalendarSlotDraft slot={newSlotPreview} pixelsPerHour={PX_DAY} />}
                 </div>
               </div>
@@ -812,7 +784,7 @@ export function MobileCalendar() {
       </div>
 
       {/* Thumb Controls */}
-      <div style={{ position: 'fixed', left: view === 'm' ? 16 : 64, right: 16, bottom: 'calc(max(10px, env(safe-area-inset-bottom)) + 72px)', zIndex: 25, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, pointerEvents: 'none' }}>
+      <div className={`m-cal-thumb-controls${view === 'm' ? ' m-cal-thumb-controls--month' : ''}`}>
         {view !== 'm' ? (
           <button
             type="button"

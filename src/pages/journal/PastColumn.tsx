@@ -101,10 +101,10 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
               aria-label={`Lọc ngày ${m.name}, ${counts[i]} trang`}
               onClick={() => onFilter(filter === i ? null : i)}
             >
-              <i style={{ background: m.color }} />
+              <i style={{ background: m.color }} aria-hidden="true" />
+              {m.name}
             </button>
           ))}
-          <span className="mf-lbl">{filter === null ? '' : MOODS[filter].name}</span>
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
 import { autoPlan } from '../lib/autoplan';
@@ -17,6 +17,22 @@ import { EmptyState } from '../components/EmptyState';
 import { TaskEditor } from '../components/TaskEditor';
 import { MIcon } from './MobileIcons';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
+
+type CardDir = 'today' | 'later' | 'sched' | 'gone';
+const SWIPE_STAMP: Record<CardDir, [string, string]> = {
+  today: ['Hôm nay', '#9BF0C6'],
+  later: ['Để sau', '#C9D6FF'],
+  sched: ['Lên lịch', '#FFD27A'],
+  gone: ['Bỏ', '#FFB4A4'],
+};
+
+function pickCardSwipe(dx: number, dy: number): CardDir | null {
+  const x = Math.abs(dx);
+  const y = Math.abs(dy);
+  if (x >= 84 && x >= y * 1.4) return dx > 0 ? 'today' : 'later';
+  if (y >= 72 && y >= x * 1.4) return dy < 0 ? 'sched' : 'gone';
+  return null;
+}
 
 export function MobileInbox() {
   const navigate = useNavigate();
@@ -105,7 +121,20 @@ export function MobileInbox() {
   const topCard = filtered[0];
   const todayStart = topCard ? nextFreeStart(todayEvs, fromNow, topCard.duration) : null;
 
-  const cardAct = (act: 'today' | 'later' | 'sched' | 'gone', from?: Element | null) => {
+  const topCardRef = useRef<HTMLDivElement>(null);
+  const stampRef = useRef<HTMLSpanElement>(null);
+  const cardDragRef = useRef<{ id: number; taskId: string; x: number; y: number } | null>(null);
+  const resetCardVisual = () => {
+    const el = topCardRef.current;
+    if (el) {
+      el.style.transition = 'transform 0.28s var(--spring), opacity 0.2s';
+      el.style.transform = '';
+      el.style.opacity = '1';
+    }
+    if (stampRef.current) stampRef.current.style.opacity = '0';
+  };
+
+  const cardAct = (act: CardDir, from?: Element | null) => {
     const top = filtered[0];
     if (!top) return;
     if (act === 'gone') {
@@ -136,11 +165,11 @@ export function MobileInbox() {
 
   return (
     <>
-      <header className="m-topbar">
+      <header className="m-topbar m-inbox-topbar">
         <h1 className="m-topbar-title">
           Hộp việc <span className="m-topbar-sub m-num">{inboxAll.length}</span>
         </h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="m-inbox-view-controls">
           {mode === 'cards' && historyLen > 0 && (
             <button type="button" className="m-btn" aria-label="Hoàn tác" style={{ height: 44, minWidth: 44, padding: '0 12px', color: '#FFD27A' }} onClick={undo}>
               <MIcon name="undo" size={14} /> <span className="m-undo-label">Hoàn tác</span>
@@ -276,7 +305,56 @@ export function MobileInbox() {
                   const age = ageOf(top);
                   const freeAt = nextFreeStart(todayEvs, fromNow, top.duration);
                   return (
-                    <div style={{ position: 'relative', height: '100%', borderRadius: 28, padding: 20, background: 'linear-gradient(135deg, #334D7A, #203254)', border: '1px solid rgba(255,255,255,0.25)', boxShadow: '0 22px 44px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column' }}>
+                    <div
+                      key={top.id}
+                      ref={topCardRef}
+                      data-testid="m-inbox-top-card"
+                      onPointerDown={(e) => {
+                        if (e.isPrimary === false || e.button !== 0) return;
+                        cardDragRef.current = { id: e.pointerId, taskId: top.id, x: e.clientX, y: e.clientY };
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                        e.currentTarget.style.transition = 'none';
+                      }}
+                      onPointerMove={(e) => {
+                        const d = cardDragRef.current;
+                        if (!d || d.id !== e.pointerId || d.taskId !== top.id) return;
+                        const dx = e.clientX - d.x;
+                        const dy = e.clientY - d.y;
+                        e.currentTarget.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 22}deg)`;
+                        const dir = pickCardSwipe(dx, dy);
+                        const st = stampRef.current;
+                        if (st) {
+                          st.textContent = dir ? SWIPE_STAMP[dir][0] : '';
+                          st.style.color = dir ? SWIPE_STAMP[dir][1] : '';
+                          st.style.opacity = dir ? '1' : '0';
+                        }
+                      }}
+                      onPointerCancel={(e) => {
+                        if (cardDragRef.current?.id !== e.pointerId) return;
+                        cardDragRef.current = null;
+                        resetCardVisual();
+                      }}
+                      onLostPointerCapture={(e) => {
+                        if (cardDragRef.current?.id !== e.pointerId) return;
+                        cardDragRef.current = null;
+                        resetCardVisual();
+                      }}
+                      onPointerUp={(e) => {
+                        const d = cardDragRef.current;
+                        if (!d || d.id !== e.pointerId) return;
+                        cardDragRef.current = null;
+                        resetCardVisual();
+                        if (d.taskId !== top.id) return;
+                        const dir = pickCardSwipe(e.clientX - d.x, e.clientY - d.y);
+                        if (dir) cardAct(dir, e.currentTarget);
+                      }}
+                      style={{ position: 'relative', height: '100%', borderRadius: 28, padding: 20, background: 'linear-gradient(135deg, #334D7A, #203254)', border: '1px solid rgba(255,255,255,0.25)', boxShadow: '0 22px 44px rgba(0,0,0,0.45)', display: 'flex', flexDirection: 'column', touchAction: 'none', userSelect: 'none' }}
+                    >
+                      <span
+                        ref={stampRef}
+                        aria-hidden="true"
+                        style={{ position: 'absolute', top: 64, right: 20, padding: '4px 10px', borderRadius: 10, fontSize: 13, fontWeight: 800, border: '2px solid currentColor', transform: 'rotate(6deg)', opacity: 0, pointerEvents: 'none' }}
+                      />
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>
                         <span style={{ width: 10, height: 10, borderRadius: 999, background: lb?.color ?? '#FF9AC6', flexShrink: 0 }} />
                         <span className="m-trunc">{lb?.name ?? 'Cá nhân'}</span>
@@ -289,6 +367,7 @@ export function MobileInbox() {
                           type="button"
                           className="m-btn"
                           style={{ marginLeft: 'auto', padding: '0 14px' }}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={() => setCardEdit({ id: top.id })}
                         >
                           Sửa
@@ -308,7 +387,7 @@ export function MobileInbox() {
                               : 'Hôm nay không còn giờ đủ dài. Chọn Lên lịch để kiểm tra ngày mai.'}
                           </span>
                         </div>
-                        {cardsHint.open && <div style={{ textAlign: 'center', fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>Chọn 1 hành động bên dưới để dọn gọn thẻ này</div>}
+                        {cardsHint.open && <div style={{ textAlign: 'center', fontSize: 11.5, color: 'rgba(255,255,255,0.75)' }}>Vuốt phải để làm hôm nay, trái để sau, lên để xếp lịch, xuống để bỏ.</div>}
                       </div>
                     </div>
                   );

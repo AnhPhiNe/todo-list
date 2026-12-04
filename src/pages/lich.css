@@ -74,6 +74,10 @@
 /* ===== 7 NGÀY ===== */
 .pg-cal .view.w{grid-template-columns:0px minmax(0,1fr);gap:0;transition:grid-template-columns .42s var(--out),gap .42s}
 .pg-cal.trayon .view.w{grid-template-columns:236px minmax(0,1fr);gap:14px}
+@media (min-width:901px) and (max-width:1100px){
+  .pg-cal.trayon .view.w{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,130px) minmax(0,1fr);gap:10px}
+  .pg-cal.trayon .view.w .tray{padding-inline:4px}
+}
 .pg-cal .view.w .tray{overflow:hidden auto;min-width:0}
 .pg-cal .wk{display:flex;flex-direction:column;min-height:0;border-radius:20px;background:rgba(255,255,255,.035);border:1px solid var(--line);overflow:hidden;position:relative}
 .pg-cal .wh{display:grid;grid-template-columns:60px repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line);flex:none}
@@ -131,7 +135,7 @@
 .pg-cal .ev.sh .et{align-items:center;flex:1;min-width:0;font-weight:600}
 .pg-cal .ev.sh .et .et-tx{-webkit-line-clamp:1;flex:1}
 .pg-cal .ev.sh .tm{margin:0;padding:0;white-space:nowrap;flex:none}
-.pg-cal .ev.done{opacity:.52}
+.pg-cal .ev.done{opacity:.86}
 .pg-cal .ev.done .et-tx,.pg-cal .ev.done .tnm{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.42)}
 .pg-cal .ev.miss{opacity:.8;border-style:dashed}
 /* chế độ 7 ngày (cột hẹp): giữ chấm tròn ! gọn; chế độ Ngày dùng nhãn ! Trùng giờ rõ nghĩa */

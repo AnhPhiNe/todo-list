@@ -1,4 +1,3 @@
-import { activeGoalCount } from '../lib/goals';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
@@ -9,10 +8,7 @@ import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/S
 import { Welcome, isWelcomed } from '../components/Welcome';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
-import { dayStats } from '../lib/focus';
-import { streak } from '../lib/habits';
 import { computeSky } from '../lib/sky';
-import { habitRate } from '../lib/stats';
 import { useClock } from '../lib/useClock';
 import { useAssistant } from '../store/assistant';
 import { remainingCredits, useAuth } from '../store/auth';
@@ -43,7 +39,6 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
 ];
 
 const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi', '/de-sau']);
-const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
 
 export interface MobileOutletCtx {
   openSearch: () => void;
@@ -74,7 +69,7 @@ function PlansRow({ onGo }: { onGo: () => void }) {
 export function MobileShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { today, now } = useClock();
+  const { now } = useClock();
   useFocusWatcher();
 
   const data = useStore((s) => s.data);
@@ -128,27 +123,13 @@ export function MobileShell() {
   }, [sky]);
 
   const inboxCount = data.tasks.filter((t) => t.status === 'inbox').length;
-  const focusToday = dayStats(data.focus, today).total;
-  const habDoneToday = data.habits.filter((h) => h.log[today]).length;
-  const bestStreak = data.habits.reduce((m, h) => Math.max(m, streak(h, today)), 0);
-  const activeGoals = activeGoalCount(data.goals);
-  const weekHabitPct = habitRate(data.habits, today, 7);
-
   const closeMore = () => {
     setMoreOpen(false);
     requestAnimationFrame(() => moreBtnRef.current?.focus());
   };
   const closeSettings = () => setSettingsOpen(false);
 
-  const hubItems: Array<{ path?: string; name: string; sub: string; icon: MIconName; isSettings?: boolean }> = [
-    { path: '/tap-trung', name: 'Tập trung', sub: `${fmtShort(focusToday)} / ${fmtShort(data.settings.focusGoalMinutes)}`, icon: 'timer' },
-    { path: '/thoi-quen', name: 'Thói quen', sub: `${habDoneToday}/${data.habits.length} · ${bestStreak} ngày`, icon: 'leaf' },
-    { path: '/muc-tieu', name: 'Mục tiêu', sub: `${activeGoals} đang theo`, icon: 'goal' },
-    { path: '/thong-ke', name: 'Thống kê', sub: `${weekHabitPct}% duy trì tuần`, icon: 'chart' },
-    { path: '/nhat-ky', name: 'Nhật ký', sub: `${data.journal.length} ký ức`, icon: 'book' },
-    { path: '/de-sau', name: 'Để sau & Đã xong', sub: `${data.tasks.filter((t) => t.status === 'later').length} việc để sau`, icon: 'inbox' },
-    { name: 'Cài đặt', sub: `${data.memories.length} quy tắc · ${fmtShort(data.settings.focusGoalMinutes)}`, icon: 'gear', isSettings: true },
-  ];
+  const hubItems = SUB_ROUTES.slice(4);
 
   const ctx: MobileOutletCtx = { openSearch: () => setSearchOpen(true) };
 
@@ -208,59 +189,43 @@ export function MobileShell() {
       </nav>
 
       <BottomSheet open={moreOpen} onClose={closeMore} label="Menu">
-        <div className="m-sheet-body">
-          <button
-            type="button"
-            className="m-input"
-            style={{ display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', color: 'rgba(255,255,255,0.8)', fontWeight: 500 }}
-            onClick={() => {
-              setMoreOpen(false);
-              setSearchOpen(true);
-            }}
-          >
-            <MIcon name="spark" size={17} style={{ color: '#FFD27A' }} />
-            <span>Tìm nhanh việc, trang hoặc hỏi Nhịp...</span>
+        <div className="m-sheet-body m-hub-body">
+          <div className="m-sheet-head m-hub-head">
+            <h3>Menu</h3>
+            <button type="button" className="m-icon-btn" aria-label="Đóng Menu" onClick={closeMore}>
+              <MIcon name="x" size={17} />
+            </button>
+          </div>
+          <button type="button" className="m-hub-search" onClick={() => {
+            setMoreOpen(false);
+            setSearchOpen(true);
+          }}>
+            <MIcon name="search" size={18} />
+            Tìm nhanh việc hoặc trang
           </button>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            {hubItems.map((it, idx) => {
-              const active = Boolean(it.path && pathname.startsWith(it.path));
-              const fullRow = hubItems.length % 2 === 1 && idx === hubItems.length - 1;
+          <div className="m-hub-grid">
+            {hubItems.map(({ path, name, icon }) => {
+              const active = pathname === path;
               return (
-                <button
-                  key={it.name}
-                  type="button"
-                  onPointerDown={() => it.path && prefetchRoute(it.path)}
+                <button key={path} type="button" className="m-hub-item"
+                  aria-current={active ? 'page' : undefined}
+                  onPointerDown={() => prefetchRoute(path)}
                   onClick={() => {
                     setMoreOpen(false);
-                    if (it.isSettings) setSettingsOpen(true);
-                    else if (it.path) navigate(it.path, { replace: true }); // thay mục lịch sử của bảng, Back không lùi về trang cũ qua một bước thừa
-                  }}
-                  style={{
-                    gridColumn: fullRow ? '1 / -1' : undefined,
-                    minHeight: fullRow ? 62 : 82,
-                    borderRadius: 22,
-                    padding: '13px 14px',
-                    textAlign: 'left',
-                    display: fullRow ? 'flex' : undefined,
-                    alignItems: fullRow ? 'center' : undefined,
-                    gap: fullRow ? 12 : undefined,
-                    border: active ? '1px solid #fff' : '1px solid rgba(255,255,255,0.12)',
-                    background: active ? '#fff' : 'rgba(255,255,255,0.07)',
-                    color: active ? '#13221A' : '#fff',
-                  }}
-                >
-                  <MIcon name={it.icon} size={20} />
-                  <div>
-                    <div className="m-display" style={{ fontSize: 14.5, fontWeight: 800, marginTop: fullRow ? 0 : 8 }}>{it.name}</div>
-                    <div className="m-num" style={{ fontSize: 11.5, marginTop: 2, color: active ? '#5B6A60' : 'rgba(255,255,255,0.6)' }}>
-                      {it.sub}
-                    </div>
-                  </div>
+                    navigate(path, { replace: true });
+                  }}>
+                  <MIcon name={icon} size={18} />
+                  {name}
                 </button>
               );
             })}
           </div>
+          <button type="button" className="m-hub-item" onClick={() => {
+            setMoreOpen(false);
+            setSettingsOpen(true);
+          }}>
+            <MIcon name="gear" size={18} /> Cài đặt
+          </button>
 
           <button
             type="button"

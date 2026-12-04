@@ -8,6 +8,7 @@ import { addDays, diffDays, fmtDayMonth, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
+import { useHorizontalSwipe } from './calendar/useTouchSchedule';
 import './task-archive.css';
 
 const DONE_DAYS = 30;
@@ -39,6 +40,13 @@ function TaskArchive({ desktop }: { desktop: boolean }) {
     setTab(next);
     if (params.get('tab') !== next || focusId) setParams(next === 'done' ? { tab: 'done' } : {}, { replace: true });
   };
+  const tabSwipeHandlers = useHorizontalSwipe({
+    enabled: !desktop,
+    onSwipe: (dir) => {
+      if (dir === 1 && tab !== 'done') chooseTab('done');
+      else if (dir === -1 && tab !== 'later') chooseTab('later');
+    },
+  });
 
   const later = useMemo(() => tasks.filter((t) => t.status === 'later'), [tasks]);
   const doneAll = useMemo(
@@ -92,7 +100,7 @@ function TaskArchive({ desktop }: { desktop: boolean }) {
         </header>
       )}
 
-      <div className="m-scroll-area m-no-sb">
+      <div className="m-scroll-area m-no-sb" style={desktop ? undefined : { touchAction: 'pan-y' }} {...(desktop ? {} : tabSwipeHandlers)}>
         {tab === 'later' &&
           (later.length === 0 ? (
             <div className="m-card">

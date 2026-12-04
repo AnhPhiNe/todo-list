@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import './stats-m.css';
 import { DeltaArrow } from '../components/DeltaArrow';
-import { HabitWeeksChart, PlanActualChart, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
+import { HabitWeeksChart, PlanActualChart, STATS_TABS, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
 import { compareRanges, fmtCompact, habitRateByWeek, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
 import {
   GOLD_FIRST_HOUR,
@@ -20,6 +20,7 @@ import { useHint } from '../lib/hint';
 import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
+import { useHorizontalSwipe } from './calendar/useTouchSchedule';
 
 const BUCKETS = [6, 8, 10, 12, 14, 16, 18, 20];
 
@@ -62,6 +63,14 @@ export function MobileStats() {
   const [selPlan, setSelPlan] = useState(6);
   const [selBar, setSelBar] = useState(6);
   const [selBucket, setSelBucket] = useState<number | null>(null);
+  const tabSwipeHandlers = useHorizontalSwipe({
+    enabled: true,
+    onSwipe: (dir) => {
+      const idx = STATS_TABS.findIndex(([k]) => k === tab);
+      const next = idx + dir;
+      if (next >= 0 && next < STATS_TABS.length) setTab(STATS_TABS[next][0]);
+    },
+  });
 
   const goalMin = data.settings.focusGoalMinutes;
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
@@ -107,18 +116,18 @@ export function MobileStats() {
 
   return (
     <>
-      <header className="m-topbar">
+      <header className="m-topbar m-stats-topbar">
         <h1 className="m-topbar-title">Thống kê</h1>
         <div className="m-seg">
           {([7, 30, 90] as const).map((r) => (
-            <button key={r} type="button" className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
-              {r === 90 ? '3T' : `${r}N`}
+            <button key={r} type="button" aria-pressed={range === r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
+              {r === 90 ? '3 tháng' : `${r} ngày`}
             </button>
           ))}
         </div>
       </header>
 
-      <div className="m-scroll-area m-no-sb">
+      <div className="m-scroll-area m-no-sb" style={{ touchAction: 'pan-y' }} {...tabSwipeHandlers}>
         <StatsTabs tab={tab} onTab={setTab} className="m-seg m-st-tabs" />
         <StatsPanel tab={tab} className="m-st-panel st-fade">
         {tab === 'tap-trung' && (

@@ -1,5 +1,9 @@
 .pg-inbox .body{flex:1;min-height:0;position:relative}
 .pg-inbox .mode{position:absolute;inset:0;display:none}
+@media (min-width:901px) and (max-width:1150px){
+  .pg-inbox .ph{align-items:flex-start;flex-direction:column;gap:10px}
+  .pg-inbox .ph .acts{margin-left:0;flex-wrap:wrap}
+}
 .pg-inbox.ma .mode.ma,.pg-inbox.mb .mode.mb,.pg-inbox.mc .mode.mc{display:grid;animation:viewIn .22s var(--out)}
 
 /* ô gieo nhanh */

@@ -26,6 +26,7 @@ import type { JournalEntry } from '../store/types';
 import { BottomSheet } from './BottomSheet';
 import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
+import { useHorizontalSwipe } from './calendar/useTouchSchedule';
 
 const QUESTIONS = [
   'Điều nhỏ nào hôm nay khiến bạn thấy vui hoặc tự hào?',
@@ -107,6 +108,14 @@ export function MobileJournal() {
     setQStep(0);
     setTab('today');
   };
+  const tabSwipeHandlers = useHorizontalSwipe({
+    enabled: !readEntry,
+    allowSelector: '.m-list-row',
+    onSwipe: (dir) => {
+      if (dir === 1 && tab === 'today') setTab('memories');
+      else if (dir === -1 && tab === 'memories') openDraft(null);
+    },
+  });
   const setAnswer = (idx: number, val: string) => {
     const next: [string, string, string] = [...draft.answers] as [string, string, string];
     next[idx] = val.slice(0, LIMITS.answer);
@@ -142,7 +151,7 @@ export function MobileJournal() {
       </header>
 
       {tab === 'today' ? (
-        <div key="today" className="m-scroll-area m-no-sb m-view-anim" style={{ position: 'relative', gap: 16 }}>
+        <div key="today" className="m-scroll-area m-no-sb m-view-anim" style={{ position: 'relative', gap: 16, touchAction: 'pan-y' }} {...tabSwipeHandlers}>
           {moodObj && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 220, pointerEvents: 'none', background: `radial-gradient(ellipse at 50% 35%, ${moodObj.wash}, transparent 68%)` }} />}
 
           <div style={{ position: 'relative', paddingTop: 4 }}>
@@ -241,7 +250,7 @@ export function MobileJournal() {
           </div>
         </div>
       ) : (
-        <div key="memories" className="m-scroll-area m-no-sb m-view-anim">
+        <div key="memories" className="m-scroll-area m-no-sb m-view-anim" style={{ touchAction: 'pan-y' }} {...tabSwipeHandlers}>
           {pastDrafts.length > 0 && (
             <section className="m-glass-list" aria-label="Nháp đang viết">
               {pastDrafts.map(([day]) => (

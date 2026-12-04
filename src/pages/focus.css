@@ -109,6 +109,12 @@
 @media (max-width:1180px){.pg-focus .body{grid-template-columns:minmax(0,1fr) 250px;padding:0 20px 20px}
 .pg-focus .main{margin-right:20px}
 .pg-focus .side{padding-left:20px}
+.pg-focus .tsel{width:min(100%,410px)}
+.pg-focus .tbtn{width:100%;max-width:100%}
+.pg-focus .tbtn .n{min-width:0;text-align:left}
+.pg-focus .tlist{max-width:100%}
+.pg-focus .ctrls,.pg-focus .modes{max-width:100%}
+.pg-focus .modes{flex-wrap:wrap;justify-content:center}
 }
 
 /* Chế độ yên tĩnh: ẩn thanh bên và nới tấm nội dung. Lớp trên body chỉ có khi đang ở trang Tập trung. */

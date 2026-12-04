@@ -139,4 +139,25 @@ describe('Để sau & Đã xong', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sửa: Việc đã xong' }));
     expect(await screen.findByRole('dialog', { name: 'Sửa việc' })).toBeInTheDocument();
   });
+
+  it('vuốt ngang đổi qua lại giữa tab Để sau và Đã xong trên mobile', async () => {
+    useStore.setState({
+      data: {
+        ...emptyData(),
+        tasks: [
+          mk({ id: 'a', title: 'Việc để sau', status: 'later' }),
+          mk({ id: 'b', title: 'Việc đã xong', status: 'done', doneAt: today() }),
+        ],
+      },
+    });
+    open('/de-sau');
+    const area = (await screen.findByText('Việc để sau')).closest('.m-scroll-area') as HTMLElement;
+    fireEvent.pointerDown(area, { pointerId: 1, clientX: 280, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(area, { pointerId: 1, clientX: 140, clientY: 204 });
+    expect(await screen.findByText('Việc đã xong')).toBeInTheDocument();
+
+    fireEvent.pointerDown(area, { pointerId: 2, clientX: 120, clientY: 200, button: 0, isPrimary: true });
+    fireEvent.pointerUp(area, { pointerId: 2, clientX: 260, clientY: 204 });
+    expect(await screen.findByText('Việc để sau')).toBeInTheDocument();
+  });
 });

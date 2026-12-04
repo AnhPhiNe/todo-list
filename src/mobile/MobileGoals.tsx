@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   activeGoalCount,
@@ -19,6 +19,7 @@ import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
+import { useHorizontalSwipe } from './calendar/useTouchSchedule';
 
 export function MobileGoals() {
   const navigate = useNavigate();
@@ -46,6 +47,21 @@ export function MobileGoals() {
 
   const safeIdx = Math.min(goalIdx, Math.max(0, data.goals.length - 1));
   const g = data.goals[safeIdx] ?? null;
+  const pillRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  useEffect(() => {
+    pillRefs.current[safeIdx]?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [safeIdx]);
+  const goalSwipeHandlers = useHorizontalSwipe({
+    enabled: data.goals.length > 1,
+    onSwipe: (dir) => {
+      const next = Math.max(0, Math.min(data.goals.length - 1, safeIdx + dir));
+      if (next !== safeIdx) {
+        setGoalIdx(next);
+        setMsOpen(true);
+        setShowDoneSteps(false);
+      }
+    },
+  });
 
   const formHints = validateGoalForm({ title: gTitle, doneWhen: gDoneWhen, due: gDue, hours: gHours }, today);
 
@@ -93,13 +109,16 @@ export function MobileGoals() {
             return (
               <>
                 {/* Horizontal Goal Switcher */}
-                <div className="m-no-sb m-scroll-fade-r" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingRight: 28, flexShrink: 0 }}>
+                <div data-no-swipe className="m-no-sb m-scroll-fade-r" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingRight: 28, flexShrink: 0 }}>
                   {data.goals.map((x, idx) => {
                     const xp = Math.round(progress(x, taskIndex) * 100);
                     const on = idx === safeIdx;
                     return (
                       <button
                         key={x.id}
+                        ref={(el) => {
+                          pillRefs.current[idx] = el;
+                        }}
                         type="button"
                         className={`m-btn${on ? ' m-btn--primary' : ' m-glass-soft'}`}
                         onClick={() => {
@@ -115,6 +134,7 @@ export function MobileGoals() {
                   })}
                 </div>
 
+                <div className="m-goal-swipe" style={{ display: 'flex', flexDirection: 'column', gap: 12, touchAction: 'pan-y' }} {...goalSwipeHandlers}>
                 {/* Goal Hero Card */}
                 <div style={{ borderRadius: 26, padding: 16, border: '1px solid rgba(255,255,255,0.15)', background: `linear-gradient(150deg, color-mix(in srgb, ${col} 18%, rgba(16,28,52,0.56)), rgba(14,22,42,0.62))`, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
@@ -238,6 +258,7 @@ export function MobileGoals() {
                     </div>
                   );
                 })()}
+                </div>
               </>
             );
           })()

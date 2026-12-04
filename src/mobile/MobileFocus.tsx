@@ -199,7 +199,7 @@ export function MobileFocus() {
               <span style={{ fontSize: 12.5, fontWeight: 700, color: isBreak ? '#9BF0C6' : '#FFE4A6' }}>
                 {statusLabel}
               </span>
-              <span className="m-num m-display" style={{ fontSize: 'clamp(42px, 6.6dvh, 56px)', fontWeight: 800, lineHeight: 1, margin: '4px 0' }}>
+              <span className="m-num m-display m-focus-time" role="timer" aria-live="off">
                 {fmtTimer(secsLeft)}
               </span>
               <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
