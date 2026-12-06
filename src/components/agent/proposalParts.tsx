@@ -51,7 +51,7 @@ export const isSeriesOp = (o: AgentOp) => o.type === 'add_series' || o.type === 
 export const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
 export const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
 
-/** Nhóm các chuỗi lặp mới (thời khóa biểu): không có một ngày cụ thể nên không xếp chung nhóm Hộp việc. */
+/** Nhóm các đề xuất về chuỗi lặp (tạo, dời, đổi lịch): không có một ngày cụ thể nên không xếp chung nhóm Hộp việc. */
 export const SERIES_GROUP = 'Lịch lặp hằng tuần';
 const weekdaysOf = (o: AgentOp): number[] =>
   Array.isArray(o.args.weekdays) ? [...new Set(o.args.weekdays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
@@ -63,7 +63,7 @@ export function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
   if (ops.length < 4) return [['', ops]];
   const map = new Map<string, AgentOp[]>();
   [...ops].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || firstWeekday(a) - firstWeekday(b) || startOf(a) - startOf(b)).forEach((o) => {
-    const k = isMemoryOp(o) ? 'Ghi nhớ' : o.type === 'add_series' ? SERIES_GROUP : dateOf(o) || 'Hộp việc';
+    const k = isMemoryOp(o) ? 'Ghi nhớ' : isSeriesOp(o) ? SERIES_GROUP : dateOf(o) || 'Hộp việc';
     map.set(k, [...(map.get(k) ?? []), o]);
   });
   // điều cần nhớ để cuối (nhóm "Ghi nhớ" đã nói rõ loại, nên dòng nhớ không cần thẻ "ghi nhớ"): người dùng duyệt lịch trước, phần ghi nhớ là phụ

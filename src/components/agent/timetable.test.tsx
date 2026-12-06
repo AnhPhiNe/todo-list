@@ -41,11 +41,14 @@ describe('thời khóa biểu (nhiều chuỗi lặp)', () => {
     expect(results[0].ok).toBe(true);
   });
 
-  it('cùng lớp khác thứ là hai chuỗi riêng, không thay nhau', () => {
-    const a = entityKeys(series('Dạy 11A15', [0], 890));
-    const b = entityKeys(series('Dạy 11A15', [4], 780));
-    expect(a.some((k) => b.includes(k))).toBe(false);
-    expect(entityKeys(series('Dạy 11A15', [0], 900))).toEqual(a);
+  it('thẻ mới thay chuỗi cùng tên ở thẻ cũ, kể cả khác thứ (Trợ lý đề xuất lại mọi mục còn muốn)', () => {
+    expect(entityKeys(series('Dạy 11A15', [0], 890))).toEqual(entityKeys(series('Dạy 11A15', [1], 890)));
+  });
+
+  it('đề xuất dời hay đổi lịch chuỗi cũng vào nhóm lịch lặp, không vào Hộp việc', () => {
+    const move: AgentOp = { id: 'm', type: 'reschedule_series', preview: 'Đổi lịch', risk: 'low', args: { series_id: 'x', from_date: '2026-11-23', weekdays: [1], start: 600 } };
+    const keys = groupByDay([move, series('a', [0], 420), series('b', [1], 480), series('c', [2], 540)]).map(([k]) => k);
+    expect(keys).toEqual([SERIES_GROUP]);
   });
 
   it('gom các bước cùng công cụ thành một chip có đếm', () => {
