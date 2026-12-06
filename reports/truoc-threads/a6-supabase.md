@@ -7,7 +7,7 @@ Project `nhip` (`veupiwccwwfwyyemwyio`). Báo cáo viết ngày 06/12/2026. Mọ
 | Hạng mục | Giá trị |
 |---|---|
 | Migration đã áp (6) | `20261127040830 nhip_auth_sync_quota`, `20261127182401 beta_ai_budget`, `20261130045329 beta_ai_step_reserve`, `20261130045347 account_security`, `20261130045423 push_reminders`, `20261130045524 ai_credit_keys` |
-| Migration chưa áp | `20261201090000_trial_identity_claims.sql` (chưa có bảng `trial_identity_claims`, chưa có hàm `trial_identity_*`) và `20261206090000_guest_feedback.sql` (mới, gói A1) |
+| Migration chưa áp | `20261201090000_trial_identity_claims.sql` (chưa có bảng `trial_identity_claims`, chưa có hàm `trial_identity_*`) và `20261206090000_guest_feedback.sql` (mới, gói A1), `20261206120000_beta_ai_server_fault_refund.sql` (mới: hoàn lượt khi lỗi phía máy chủ, chỉ đổi một điều kiện trong `settle_beta_ai_turn`; áp sau cùng, trước hay sau deploy backend đều được) |
 | `beta_ai_switch` | `enabled = true`, `daily_cap_micros = 2 000 000` (2 USD), `total_cap_micros = 20 000 000` (20 USD), `new_trial_accounts_per_day = 60`, `paid_daily_cap_micros = 10 000 000` (10 USD) |
 | Đã chi cả đợt | 1,10 USD trên 45 lượt (28/11–05/12), không có lượt trả phí. Hôm nay: 0 USD |
 | Chi phí mỗi lượt | Trung bình ~0,024 USD. Phần lớn lượt dưới 0,02 USD, nhưng lượt nặng nhất tốn 0,32 USD (03/12: 3 lượt hết 0,66 USD) |
@@ -83,7 +83,7 @@ Chỉ **sau khi** áp xong migration 2 mới deploy bản client của nhánh n�
           has_table_privilege('anon', 'public.feedback_guest_log', 'select');                                                        -- false
    ```
 5. Ghi lịch sử để CLI không chạy lại về sau, theo một trong hai cách:
-   - `supabase migration repair --status applied 20261201090000 20261206090000`;
+   - `supabase migration repair --status applied 20261201090000 20261206090000 20261206120000`;
    - hoặc ở bước 1 và 3, dùng `apply_migration` của Supabase MCP với tên `trial_identity_claims` và `guest_feedback`. Cách này tự ghi lịch sử, giống 6 migration trước.
 6. Chạy `supabase/tests/guest_feedback.sql` và `trial_identity_claims.sql`. Các tệp tự `rollback`, nhưng trong lúc chạy chúng khóa `beta_ai_switch` và sổ góp ý, nên hãy chạy vào giờ vắng.
 7. Kiểm lại advisors (Dashboard → Advisors). Cảnh báo mới duy nhất được chấp nhận là `submit_guest_feedback` gọi được bằng `anon`.
