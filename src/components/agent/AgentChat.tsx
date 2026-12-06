@@ -84,6 +84,7 @@ export const STEP_LABEL: Record<string, string> = {
 };
 
 /** Tên bước đã xong; công cụ lạ thì không lộ tên kỹ thuật. */
+const visibleSteps = (m: Msg) => (m.text ? m.steps : m.steps.filter((s) => s.done));
 const stepLabel = (tool: string) => (Object.prototype.hasOwnProperty.call(STEP_LABEL, tool) ? STEP_LABEL[tool]! : 'Một bước xử lý');
 
 /** Dòng chờ khi chưa có chữ trả lời: nói bước đang chạy, chưa có bước nào thì nói đang xem dữ liệu. */
@@ -389,13 +390,16 @@ export function Answer({
       <div className="a-body">
         {m.steps.length > 0 &&
           (m.streaming ? (
+            // bước đang chạy đã hiện ở dòng "đang nghĩ" bên dưới khi chưa có chữ, nên ở đây chỉ còn các bước đã xong
+            visibleSteps(m).length > 0 && (
             <div className="steps">
-              {m.steps.map((s, i) => (
+              {visibleSteps(m).map((s, i) => (
                 <span key={i} className={s.done ? (s.ok === false ? 'bad' : 'ok') : 'run'}>
                   {s.done ? stepLabel(s.tool) : runningLabel(s.tool)}
                 </span>
               ))}
             </div>
+            )
           ) : (
             <details className="trace">
               <summary>

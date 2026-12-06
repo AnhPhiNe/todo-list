@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AgentOp } from '../../lib/agentClient';
 import { WEEKDAY_SHORT, fromIso, weekday } from '../../lib/time';
 import type { Msg, Proposal } from '../../store/assistant';
@@ -54,7 +55,8 @@ export function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
     const k = isMemoryOp(o) ? 'Ghi nhớ' : dateOf(o) || 'Hộp việc';
     map.set(k, [...(map.get(k) ?? []), o]);
   });
-  return [...map.entries()];
+  // điều cần nhớ để cuối (nhóm "Ghi nhớ" đã nói rõ loại, nên dòng nhớ không cần thẻ "ghi nhớ"): người dùng duyệt lịch trước, phần ghi nhớ là phụ
+  return [...map.entries()].sort(([a], [b]) => Number(a === 'Ghi nhớ') - Number(b === 'Ghi nhớ'));
 }
 
 export function dayName(day: string): string {
@@ -91,12 +93,34 @@ export function CompactLine({ o }: { o: AgentOp }) {
   const label = o.type === 'move' || o.type === 'update_task' ? o.preview : typeof o.args.title === 'string' ? o.args.title : o.preview;
   return (
     <span className="cl">
-      <b>{start >= 0 ? `${clock(start)}–${clock(start + dur)}` : '—'}</b>
+      <b>
+        {start >= 0 ? (
+          <>
+            {clock(start)}
+            <span>–{clock(start + dur)}</span>
+          </>
+        ) : (
+          '—'
+        )}
+      </b>
       <span>
         {o.type !== 'schedule' && o.type !== 'move' && <i>{VERB[o.type]} </i>}
         {label}
       </span>
     </span>
+  );
+}
+
+/** Vạch màu nhãn bên trái và phần chữ của một dòng đề xuất (giờ trên, tên dưới, thẻ cảnh báo cuối). Việc không có nhãn dùng vạch xám nhạt. */
+export function ProposalRowBody({ o, color, children }: { o: AgentOp; color: string | null; children: ReactNode }) {
+  return (
+    <>
+      <i className={'pbar' + (isMemoryOp(o) ? ' mem' : '')} style={color ? { background: color } : undefined} aria-hidden="true" />
+      <span className="pbody">
+        {children}
+        <ProposalTags o={o} />
+      </span>
+    </>
   );
 }
 
@@ -106,7 +130,7 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   const broke = breaksRule(o);
   const clash = conflictsOf(o);
   const warn = warnings(o);
-  const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'remember' ? 'ghi nhớ' : o.type === 'forget' ? 'quên' : '';
+  const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên' : '';
   const optIn = Boolean(due || broke || clash.length);
   if (!optIn && !warn.length && !kindTag) return null;
   const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;
@@ -137,7 +161,6 @@ export function RuleNote({ o }: { o: AgentOp }) {
   const notes: string[] = [];
   if (overDays) notes.push(`${overDays} ngày sẽ bận hơn 10 giờ.`);
   else if (typeof a.over_capacity === 'number') notes.push(`Ngày này sẽ bận khoảng ${hoursText(a.over_capacity)}.`);
-  if (typeof a.long_duration === 'number') notes.push(`Mỗi lần dài ${hoursText(a.long_duration)}, kiểm lại nếu thấy lạ.`);
   if (!broke && !due && !clash.length && !notes.length) return null;
   return (
     <>
