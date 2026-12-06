@@ -20,7 +20,7 @@ from contextvars import ContextVar
 from typing import Any
 
 IMAGE_MIMES = ("image/jpeg", "image/png", "image/webp")
-MAX_IMAGE_BYTES = 400_000
+MAX_IMAGE_BYTES = 1_500_000  # khớp SERVER_MAX_IMAGE_BYTES ở src/lib/imageAttach.ts; tiền tính theo điểm ảnh, không theo byte
 MAX_IMAGE_SIDE = 2048
 IMAGE_DETAIL = "high"
 _PREFIX_MAX = len("data:image/jpeg;base64,")

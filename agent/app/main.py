@@ -77,7 +77,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-# Phần chữ (câu hỏi, lịch sử, ảnh chụp dữ liệu) cộng đúng chỗ cho MỘT ảnh gửi kèm đã nén (data URL tối đa ~533 KB).
+# Phần chữ (câu hỏi, lịch sử, ảnh chụp dữ liệu) cộng đúng chỗ cho MỘT ảnh gửi kèm đã nén (data URL tối đa ~2 MB).
 TEXT_BODY_LIMIT_BYTES = 600_000
 CHAT_BODY_LIMIT_BYTES = TEXT_BODY_LIMIT_BYTES + MAX_IMAGE_DATA_URL_CHARS + 64
 

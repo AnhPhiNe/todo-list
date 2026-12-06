@@ -1,4 +1,4 @@
-import { compressImage, dataUrlBytes, fitSize, IMAGE_QUALITY, ImageAttachError, MAX_IMAGE_SIDE, TARGET_IMAGE_BYTES } from './imageAttach';
+import { compressImage, dataUrlBytes, fitSize, IMAGE_QUALITY, ImageAttachError, MAX_IMAGE_PIXELS, MAX_IMAGE_SIDE, TARGET_IMAGE_BYTES } from './imageAttach';
 
 /** Canvas giả: toBlob trả blob có cỡ do `sizeOf` quyết định theo kích thước canvas và chất lượng. */
 function mockCanvas(sizeOf: (w: number, h: number, q: number) => number) {
@@ -38,11 +38,20 @@ afterEach(() => {
 });
 
 describe('fitSize', () => {
-  it('thu cạnh dài về 1600 px, giữ tỉ lệ; ảnh nhỏ giữ nguyên', () => {
-    expect(fitSize(4000, 3000)).toEqual({ width: 1600, height: 1200 });
-    expect(fitSize(1080, 2400)).toEqual({ width: 720, height: 1600 });
+  it('thu theo tổng điểm ảnh và cạnh dài ≤ 2048, giữ tỉ lệ; ảnh nhỏ giữ nguyên', () => {
+    expect(fitSize(4032, 3024)).toEqual({ width: 1788, height: 1341 });
     expect(fitSize(800, 600)).toEqual({ width: 800, height: 600 });
-    expect(MAX_IMAGE_SIDE).toBe(1600);
+    expect(MAX_IMAGE_SIDE).toBe(2048);
+    for (const [w, h] of [[4032, 3024], [1080, 4000], [6000, 1000], [3000, 3000]]) {
+      const out = fitSize(w, h);
+      expect(out.width * out.height).toBeLessThanOrEqual(MAX_IMAGE_PIXELS);
+      expect(Math.max(out.width, out.height)).toBeLessThanOrEqual(MAX_IMAGE_SIDE);
+    }
+  });
+
+  it('ảnh chụp màn hình dài giữ đủ bề ngang để đọc chữ (chỉ bị chặn bởi cạnh 2048)', () => {
+    expect(fitSize(1080, 4000)).toEqual({ width: 552, height: 2048 });
+    expect(fitSize(1080, 2400)).toEqual({ width: 921, height: 2048 });
   });
 });
 
@@ -55,36 +64,36 @@ describe('dataUrlBytes', () => {
 });
 
 describe('compressImage', () => {
-  it('ảnh chụp lớn: thu về 1600 px, JPEG chất lượng 0,8, dưới mức mục tiêu', async () => {
+  it('ảnh chụp lớn: thu theo tổng điểm ảnh, JPEG chất lượng 0,85, dưới mức mục tiêu', async () => {
     const { close } = mockBitmap(4032, 3024);
     const { draws, blobs } = mockCanvas(() => 180_000);
     const url = await compressImage(photo());
     expect(url.startsWith('data:image/jpeg;base64,')).toBe(true);
     expect(dataUrlBytes(url)).toBe(180_000);
-    expect(draws).toEqual([[1600, 1200]]);
-    expect(blobs).toEqual([{ w: 1600, h: 1200, q: IMAGE_QUALITY, type: 'image/jpeg' }]);
+    expect(draws).toEqual([[1788, 1341]]);
+    expect(blobs).toEqual([{ w: 1788, h: 1341, q: IMAGE_QUALITY, type: 'image/jpeg' }]);
     expect(close).toHaveBeenCalled();
   });
 
   it('còn lớn thì giảm chất lượng rồi thu nhỏ thêm cho tới khi vừa', async () => {
     mockBitmap(3000, 2000);
-    // chỉ vừa khi cạnh dài ≤ 1280 và chất lượng 0,6
-    const { blobs } = mockCanvas((w, _h, q) => (w <= 1280 && q <= 0.6 ? TARGET_IMAGE_BYTES - 1 : TARGET_IMAGE_BYTES * 2));
+    // chỉ vừa khi cạnh dài ≤ 1600 và chất lượng 0,65
+    const { blobs } = mockCanvas((w, _h, q) => (w <= 1600 && q <= 0.65 ? TARGET_IMAGE_BYTES - 1 : TARGET_IMAGE_BYTES * 2));
     const url = await compressImage(photo());
     expect(dataUrlBytes(url)).toBeLessThanOrEqual(TARGET_IMAGE_BYTES);
     expect(blobs.map((b) => [b.w, b.q])).toEqual([
-      [1600, 0.8],
-      [1600, 0.7],
-      [1600, 0.6],
-      [1280, 0.8],
-      [1280, 0.7],
-      [1280, 0.6],
+      [1897, 0.85],
+      [1897, 0.75],
+      [1897, 0.65],
+      [1517, 0.85],
+      [1517, 0.75],
+      [1517, 0.65],
     ]);
   });
 
   it('nén mãi không vừa thì báo lỗi rõ ràng', async () => {
     mockBitmap(2000, 2000);
-    mockCanvas(() => 900_000);
+    mockCanvas(() => 2_000_000);
     await expect(compressImage(photo())).rejects.toThrow(/quá chi tiết/);
   });
 

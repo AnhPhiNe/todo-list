@@ -1,16 +1,23 @@
 /**
  * Ảnh gửi kèm câu hỏi cho Trợ lý (thời khóa biểu, lịch ca, tờ sự kiện…): thu nhỏ và nén ngay trên máy trước khi gửi.
  *
- * Cạnh dài tối đa 1600 px, JPEG chất lượng ~0,8; còn lớn hơn mức mục tiêu thì giảm chất lượng rồi thu nhỏ thêm.
- * Máy chủ nhận tối đa 400 KB và 2048 px mỗi cạnh (agent/app/images.py), nên mục tiêu ở đây thấp hơn hẳn.
+ * Thu nhỏ theo TỔNG số điểm ảnh (tối đa `MAX_IMAGE_PIXELS`) và cạnh dài ≤ 2048 px, không theo cạnh dài cố định:
+ * model tự thu ảnh về cỡ ~1,5 triệu điểm ảnh khi đọc chi tiết, nên gửi lớn hơn mức đó không thêm chữ nào cho model đọc,
+ * còn thu theo cạnh dài thì ảnh chụp màn hình rất dài (bảng cuộn) bị hẹp bề ngang tới mức mất chữ nhỏ.
+ * JPEG chất lượng ~0,85 cho chữ đen nền trắng còn nét; còn lớn hơn mức mục tiêu thì giảm chất lượng rồi thu nhỏ thêm.
+ * Máy chủ nhận tối đa 1,5 MB và 2048 px mỗi cạnh (agent/app/images.py). Tiền tính theo số điểm ảnh model đọc, không theo
+ * dung lượng tệp, nên nén chỉ để gửi nhanh và ổn định qua mạng di động.
  * Ảnh chỉ nằm trong bộ nhớ của cuộc trò chuyện đang mở, không lưu vào localStorage hay đồng bộ đám mây.
  */
 
-export const MAX_IMAGE_SIDE = 1600;
-export const IMAGE_QUALITY = 0.8;
-/** Mục tiêu sau khi nén (byte ảnh); máy chủ chặn ở 400 KB. */
-export const TARGET_IMAGE_BYTES = 300_000;
-export const SERVER_MAX_IMAGE_BYTES = 400_000;
+/** Khớp MAX_IMAGE_SIDE phía máy chủ. */
+export const MAX_IMAGE_SIDE = 2048;
+/** Trên mức model tự thu về khi đọc chi tiết (~1,5 triệu điểm ảnh), chừa biên cho model đời sau. */
+export const MAX_IMAGE_PIXELS = 2_400_000;
+export const IMAGE_QUALITY = 0.85;
+/** Mục tiêu sau khi nén (byte ảnh); máy chủ chặn ở 1,5 MB. */
+export const TARGET_IMAGE_BYTES = 900_000;
+export const SERVER_MAX_IMAGE_BYTES = 1_500_000;
 /** Ảnh gốc quá lớn thì không thử giải mã (tránh treo máy yếu). */
 export const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
 /** Đánh dấu trong lịch sử gửi lại cho Trợ lý: lượt sau chỉ biết từng có ảnh, không gửi lại ảnh. */
@@ -20,12 +27,15 @@ export const DEFAULT_IMAGE_PROMPT = 'Đọc ảnh này và thêm vào lịch gi�
 
 export class ImageAttachError extends Error {}
 
-/** Kích thước sau khi thu nhỏ để cạnh dài nhất không quá `max`; ảnh nhỏ hơn giữ nguyên. */
-export function fitSize(width: number, height: number, max = MAX_IMAGE_SIDE): { width: number; height: number } {
-  const longest = Math.max(width, height);
-  if (longest <= max) return { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) };
-  const k = max / longest;
-  return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) };
+/** Kích thước sau khi thu nhỏ (giữ tỉ lệ) để cạnh dài ≤ `maxSide` và tổng điểm ảnh ≤ `maxPixels`; ảnh nhỏ hơn giữ nguyên. */
+export function fitSize(
+  width: number,
+  height: number,
+  maxSide = MAX_IMAGE_SIDE,
+  maxPixels = MAX_IMAGE_PIXELS,
+): { width: number; height: number } {
+  const k = Math.min(1, maxSide / Math.max(width, height), Math.sqrt(maxPixels / (width * height)));
+  return { width: Math.max(1, Math.floor(width * k)), height: Math.max(1, Math.floor(height * k)) };
 }
 
 /** Số byte thật của ảnh trong data URL base64. */
@@ -88,7 +98,7 @@ export async function compressImage(file: File): Promise<string> {
   try {
     if (!src.width || !src.height) throw new ImageAttachError('Không đọc được ảnh này. Bạn thử ảnh khác nhé.');
     let { width, height } = fitSize(src.width, src.height);
-    const qualities = [IMAGE_QUALITY, 0.7, 0.6];
+    const qualities = [IMAGE_QUALITY, 0.75, 0.65];
     for (let round = 0; round < 4; round++) {
       const canvas = document.createElement('canvas');
       canvas.width = width;
@@ -105,7 +115,7 @@ export async function compressImage(file: File): Promise<string> {
         if (blob.size <= TARGET_IMAGE_BYTES) return await blobToDataUrl(blob);
         if (round === 3 && q === qualities[qualities.length - 1] && blob.size <= SERVER_MAX_IMAGE_BYTES) return await blobToDataUrl(blob);
       }
-      ({ width, height } = fitSize(width, height, Math.round(Math.max(width, height) * 0.8)));
+      ({ width, height } = fitSize(width * 0.8, height * 0.8));
     }
     throw new ImageAttachError('Ảnh quá chi tiết để gửi. Bạn cắt bớt phần không cần rồi thử lại nhé.');
   } finally {
