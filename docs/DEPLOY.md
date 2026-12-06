@@ -100,9 +100,9 @@ Người dùng trả tiền xong, chủ dự án gửi một mã `NHIP-XXXX-XXXX
 - **Lượt trả phí** là lượt nhận khi lượt thử đã hết và còn lượt mua (cột `beta_ai_turns.paid`). Lượt này không bị chặn bởi trần ngày/tổng của lượt thử, `device_required`, `device_limit`, `trial_full`. Giới hạn tần suất theo tài khoản/IP và công tắc `enabled` vẫn áp. Người đã nạp mã nhưng còn lượt thử mà đường lượt thử bị chặn (ví dụ trần ngày lượt thử đã đầy) cũng được nhận lượt, tính vào nhóm trả phí. Lượt hoàn (chưa gọi model) trả về đúng nhóm đã trừ.
 - **Tạo mã** trong **SQL Editor** (chạy bằng quyền chủ DB; app và người dùng không gọi được hàm này):
   ```sql
-  select * from public.admin_create_credit_keys(5, 60, 'Gói Nhẹ');
+  select * from public.admin_create_credit_keys(5, 40, 'Gói Nhẹ');   -- Nhẹ 29.000đ = 40 lượt, Pro 59.000đ = 100 lượt (src/lib/plans.ts)
   -- tham số: số mã (1..100), số lượt mỗi mã (1..1000), tên gói, hạn dùng (tùy chọn, null = không hết hạn)
-  select * from public.admin_create_credit_keys(1, 200, 'Gói Đầy', now() + interval '30 days');
+  select * from public.admin_create_credit_keys(1, 100, 'Gói Pro', now() + interval '30 days');
   ```
   **Mã gốc chỉ hiện một lần ở kết quả câu lệnh này.** DB chỉ lưu băm SHA-256 và 4 ký tự cuối, không ai (kể cả chủ dự án) đọc lại được mã gốc. Sao mã vào trình quản lý mật khẩu hoặc tệp riêng ngoài repo, ghi kèm đơn hàng và người mua. Tuyệt đối không commit mã vào repo hay dán vào kênh công khai. Mất mã chưa gửi thì vô hiệu mã đó (xem bên dưới) và tạo mã mới.
 - **Nhập mã.** Bỏ khoảng trắng, không phân biệt hoa thường, gõ liền không gạch nối cũng được. Mỗi mã dùng đúng một lần. Mã sai, đã dùng hay hết hạn đều trả `invalid`. Mỗi tài khoản tối đa 5 lần nhập sai trong 1 giờ, quá thì `rate_limited` (kể cả mã đúng) cho tới khi lần sai cũ nhất qua 1 giờ. Phiên ẩn danh hoặc chưa đăng nhập nhận `not_signed_in`. Người dùng xem các mã mình đã nạp qua RPC `my_credit_keys`.
