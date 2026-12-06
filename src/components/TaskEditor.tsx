@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BottomSheet } from '../mobile/BottomSheet';
+import { Disclosure } from './Disclosure';
 import { Icon } from './Icon';
+import { LabelChips } from './LabelChips';
 import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { useDialogFocus } from './useDialogFocus';
 import { useGoogleBusy } from '../lib/googleCalendar';
@@ -18,7 +20,7 @@ import {
   type DraftField,
   type TaskDraft,
 } from '../lib/taskEdit';
-import { fmtClock } from '../lib/time';
+import { fmtClock, fmtDayMonth } from '../lib/time';
 import { useStore } from '../store/store';
 import './task-editor.css';
 
@@ -117,6 +119,8 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
   };
   const set = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
+  const moreSummary = [draft.due && `Hạn ${fmtDayMonth(draft.due)}${draft.dueTime ? ' ' + draft.dueTime : ''}`, draft.urgent && 'Gấp', draft.later && 'Để sau', draft.done && 'Đã xong']
+    .filter(Boolean).join(' · ');
   const inActiveSeries = isTaskInActiveSeries(task, taskSeries);
   const result = useMemo(() => evaluateDraft(task, draft, inActiveSeries), [task, draft, inActiveSeries]);
   const clashes = useMemo(
@@ -230,21 +234,9 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
         )}
       </div>
 
-      <div className="te-field">
-        <span id={`${uid}-lb`}>Nhãn</span>
-        <div className="te-chips" role="group" aria-labelledby={`${uid}-lb`}>
-          {labels.map((l) => (
-            <button key={l.id} type="button" className={`te-chip${draft.labelId === l.id ? ' on' : ''}`} aria-pressed={draft.labelId === l.id} onClick={() => set('labelId', l.id)}>
-              <i style={{ background: l.color }} />
-              {l.name}
-            </button>
-          ))}
-        </div>
-      </div>
+      <LabelChips labels={labels} value={draft.labelId} onChange={(id) => set('labelId', id)} />
 
-      <details className="te-disclosure">
-        <summary>{draft.due ? 'Hạn chót và trạng thái' : 'Tùy chọn khác'}</summary>
-        <div className="te-disclosure-body">
+      <Disclosure title={draft.due ? 'Hạn chót và trạng thái' : 'Tùy chọn khác'} summary={moreSummary}>
           <div className="te-row">
             <label className="te-field">
               <span>Hạn chót</span>
@@ -312,8 +304,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
               <span>Đã xong</span>
             </label>}
           </div>
-        </div>
-      </details>
+      </Disclosure>
 
       {result.warnings.map((w) => (
         <p key={w} className="te-warn" role="status">

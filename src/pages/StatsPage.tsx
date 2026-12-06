@@ -358,12 +358,18 @@ export function StatsPage() {
             </div>
             <div className="st-stat">
               <small>Duy trì thói quen</small>
-              <b style={{ color: '#9BF0C6' }}>{hRate}%</b>
-              <div className="sub2">
-                <span className="kbar">
-                  <i style={{ width: `${hRate}%` }} />
-                </span>
-              </div>
+              {data.habits.length === 0 ? (
+                <div className="sub2">Chưa có thói quen nào.</div>
+              ) : (
+                <>
+                  <b style={{ color: '#9BF0C6' }}>{hRate}%</b>
+                  <div className="sub2">
+                    <span className="kbar">
+                      <i style={{ width: `${hRate}%` }} />
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
