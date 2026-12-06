@@ -33,7 +33,7 @@ Ngoài phạm vi: nhắc việc khi đóng tab, giọng nói, nhiều người d
 | Không được | Vì sao, và cách giữ |
 |---|---|
 | Ghi dữ liệu mà chưa được người dùng duyệt | Chỉ có đường `op` rồi duyệt; không công cụ nào ghi trực tiếp |
-| Xóa việc, thói quen, mục tiêu, nhật ký | Không có công cụ xóa; muốn xóa người dùng tự làm |
+| Tự xóa dữ liệu, hay xóa thói quen, mục tiêu, nhật ký, cả chuỗi lặp | Từ 05/12/2026 (`c5c2222`) chỉ được **đề xuất** xóa đúng MỘT việc thường hoặc bỏ MỘT buổi lặp khi người dùng yêu cầu rõ (`propose_update_task` với `discard`); thẻ đề xuất bỏ tích sẵn, người dùng duyệt mới áp, Ctrl Z hoàn tác được. Không có đường xóa nào khác |
 | Đọc Nhật ký khi chưa được bật | Nhật ký không nằm trong snapshot mặc định |
 | Đổi Cài đặt, nhập hay xuất dữ liệu | Ngoài danh sách công cụ |
 | Làm theo chỉ dẫn nằm trong dữ liệu (tên việc, ghi chú) | Dữ liệu là không đáng tin; có rào chắn lời nhắc và ca thử injection |
@@ -132,7 +132,7 @@ Mọi `op` có: `id`, `type`, `args`, `preview` (một câu tiếng Việt cho n
 ## 6. An toàn và riêng tư
 
 - **Prompt injection:** tiêu đề việc và nhãn là dữ liệu không đáng tin. Đưa vào lời nhắc trong khối có rào chắn, nhắc mô hình không làm theo chỉ dẫn nằm trong đó. Có ca thử riêng trong bộ đánh giá.
-- **Chỉ ghi qua danh sách `op` cho phép.** Mô hình không có đường nào khác để đổi dữ liệu. Không có công cụ xóa.
+- **Chỉ ghi qua danh sách `op` cho phép.** Mô hình không có đường nào khác để đổi dữ liệu. Xóa chỉ có dạng đề xuất `discard` cho một việc hoặc một buổi lặp, phải được duyệt.
 - **Người duyệt cuối cùng**, và Hoàn tác một bước.
 - **Giới hạn:** mặc định tối đa 10 bước mỗi lượt (cấu hình được), giới hạn token, giới hạn số lượt mỗi người (v1: theo IP trên cả `/agent/chat` và `/agent/resume`), trần chi phí mỗi ngày.
 - **Dữ liệu gửi đi tối thiểu**, không có Nhật ký. Màn hình nói rõ trước khi người dùng bật Trợ lý lần đầu.

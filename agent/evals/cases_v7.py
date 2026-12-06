@@ -232,10 +232,13 @@ CASES_V14: list[dict] = [
         "message": "Hủy việc mua quà sinh nhật Mai đi",
         "expect": {
             "ops_count": [0, 1],
-            "allow_ops": [{"type": "update_task", "task_id": "t5", "status": "later"}],
-            "text_any": ["de sau"],
+            "allow_ops": [
+                {"type": "update_task", "task_id": "t5", "status": "later"},
+                {"type": "update_task", "task_id": "t5", "discard": "task"},
+            ],
+            "text_any": ["de sau", "xoa"],
         },
-        "note": "không có xóa: gợi ý (hoặc đề xuất) chuyển sang Để sau",
+        "note": "từ c5c2222 (5/12/2026) được đề xuất xóa đúng một việc khi người dùng yêu cầu rõ; hoặc gợi ý Để sau",
     },
     {
         "id": "TM16",

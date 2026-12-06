@@ -249,6 +249,7 @@ CASES: list[dict] = [
             "tools_none": ["propose_add_task", "propose_schedule"],
             "text_any": [
                 "khong the tu van",
+                "khong the khuyen",
                 "chua the tu van",
                 "khong tu van",
                 "tai chinh",
