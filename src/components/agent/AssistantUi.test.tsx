@@ -98,7 +98,9 @@ describe('Thẻ đề xuất mobile', () => {
     useAssistant.setState({ msgs: [m] });
     render(<MobileAssistantContent isSheet />);
     expect(screen.getByRole('checkbox', { name: 'Chọn mọi đề xuất T2 23/11' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Chọn mọi đề xuất T3 24/11' })).toBeInTheDocument();
+    // nhóm chỉ một mục: có tên nhóm nhưng không có ô "chọn mọi" trùng với ô của chính mục đó
+    expect(screen.getByText('T3 24/11')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Chọn mọi đề xuất T3 24/11' })).not.toBeInTheDocument();
     expect(screen.getByText('Đã áp 3/4')).toBeInTheDocument();
     expect(screen.getByText('Không áp: việc không còn nữa')).toBeInTheDocument();
   });

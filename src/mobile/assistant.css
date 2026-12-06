@@ -347,3 +347,4 @@
 .pg-ai.m-ai .m-prop.dark .acts .m-btn { color: #C9D6EE; }
 .pg-ai.m-ai .m-prop.dark .acts .m-btn--primary { background: #22C58B; color: #0F2A3D; }
 .pg-ai.m-ai .m-prop.dark .acts .m-btn--primary:disabled { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.4); }
+.pg-ai.m-ai .m-pday.solo { min-height: 0; padding: 10px 12px 0; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); cursor: default; }

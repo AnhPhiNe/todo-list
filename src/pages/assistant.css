@@ -255,3 +255,11 @@
 .pg-ai .prop.dark .acts .b.w:not(:disabled){background:#22C58B;color:#0F2A3D;box-shadow:0 0 18px -4px rgba(54,210,155,.55)}
 .pg-ai .prop.dark .acts .b.w:not(:disabled):hover{background:#36D29B}
 .pg-ai .prop.dark .acts .b.w:disabled{background:rgba(255,255,255,.08);color:rgba(255,255,255,.4)}
+/* nhóm một mục: tên nhóm dạng nhãn nhỏ, không ô tích */
+.pg-ai .prop .pday.solo{cursor:default;padding:10px 16px 0;font:700 11.5px var(--fb);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.pg-ai .prop .pday.solo+ul li{border-top:0}
+/* việc chưa gắn nhãn: vạch bạc hà nhạt thay cho xám, để không trông như mất màu */
+.pg-ai .prop .pbar{background:#8EE3C0}
+.pg-ai .prop.dark .pbar{background:#2FA77D}
+.pg-ai .prop .pbar.mem{background:#B9A6FF}
+.pg-ai .prop.dark .pbar.mem{background:#A68CFF}
