@@ -8,6 +8,7 @@ import {
   GoneNote,
   NEWER_PROPOSAL_NOTE,
   ProposalRowBody,
+  useCardTone,
   ResultNote,
   RuleNote,
   approveLabel,
@@ -269,6 +270,7 @@ function DatedLine({ o }: { o: AgentOp }) {
 }
 
 function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
+  const tone = useCardTone();
   // đề xuất sau hạn chót, trái điều đã nhớ hoặc trùng giờ để trống sẵn, giống desktop
   const [picked, setChosen] = useState<Set<string>>(() => initialChoice(p));
   // mục bị thẻ mới thay hay bị rút lại: bỏ khỏi lựa chọn, không duyệt được nữa
@@ -311,7 +313,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
 
   const groups = groupByDay(p.ops);
   return (
-    <div className={'prop m-prop ' + p.state}>
+    <div className={`prop m-prop ${p.state} ${tone}`}>
       <div className="ph2">{proposalHeading(p)}</div>
       {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}

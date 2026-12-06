@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { dayAt } from '../../lib/sky';
+import { useClock } from '../../lib/useClock';
 import type { AgentOp } from '../../lib/agentClient';
 import { WEEKDAY_SHORT, fromIso, weekday } from '../../lib/time';
 import type { Msg, Proposal } from '../../store/assistant';
@@ -109,6 +111,12 @@ export function CompactLine({ o }: { o: AgentOp }) {
       </span>
     </span>
   );
+}
+
+/** Thẻ đề xuất đổi theo trời như đom đóm: trời sáng là tờ giấy kem, trời tối (khoảng 18h45 đến 6h30) là thẻ xanh đêm để không chói giữa khung tối. */
+export function useCardTone(): 'light' | 'dark' {
+  const { now } = useClock();
+  return dayAt(now) < 0.5 ? 'dark' : 'light';
 }
 
 /** Vạch màu nhãn bên trái và phần chữ của một dòng đề xuất (giờ trên, tên dưới, thẻ cảnh báo cuối). Việc không có nhãn dùng vạch xám nhạt. */
