@@ -375,7 +375,7 @@ export function MobileToday() {
             <MIcon name="search" size={17} />
           </button>
           <button type="button" className="m-icon-btn m-icon-btn--scrim" style={{ position: 'relative', color: '#FFD27A' }} onClick={() => setAgentPanel(true)} aria-label="Trợ lý Nhịp">
-            <MIcon name="spark" size={17} />
+            <MIcon name="firefly" size={17} />
             {agentOn && <i className="m-ai-dot" aria-hidden="true" />}
           </button>
         </div>

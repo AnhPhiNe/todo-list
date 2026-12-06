@@ -502,7 +502,7 @@ export function InboxPage() {
             });
           }}
         >
-          <Icon name="spark" />
+          <Icon name="firefly" />
           Nhịp tự xếp
         </button>
       </PageHeader>

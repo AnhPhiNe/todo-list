@@ -326,7 +326,7 @@ export function MobileCalendar() {
           onClick={() => askAgent('Xem giúp lịch hôm nay và đề xuất giờ phù hợp cho các việc còn trống nhé.')}
           aria-label="Nhịp xếp giúp"
         >
-          <MIcon name="spark" size={17} />
+          <MIcon name="firefly" size={17} />
         </button>
       </header>
       <GoogleBusyNotice date={selDate} blocks={busy} />

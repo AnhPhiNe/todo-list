@@ -5,6 +5,7 @@ import { today } from '../../lib/time';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { Icon } from '../Icon';
+import { Firefly } from './Firefly';
 
 const KEY = 'nhip-nudge-off';
 const MIN_UNSCHEDULED = 3;
@@ -61,7 +62,7 @@ export function AgentNudge() {
         aria-label="Mở Trợ lý Nhịp"
         title="Trợ lý Nhịp"
       >
-        <Icon name="spark" size={20} />
+        <Firefly size={46} />
         {n >= MIN_UNSCHEDULED && hasConsent() && <i className="agent-fab-dot" aria-hidden="true" />}
       </button>
     </div>
