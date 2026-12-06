@@ -37,7 +37,7 @@ export function getDeviceId(): string {
 
 /** Nhận diện trình duyệt nhúng trong app (Threads, Instagram, Facebook, Zalo, Line) nơi Google OAuth thường bị chặn 403. */
 export function isInAppBrowser(ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''): boolean {
-  return /(FBAN|FBAV|Instagram|Barcelona|Threads|Zalo|Line\/|MicroMessenger|; wv\))/i.test(ua);
+  return /(FBAN|FBAV|Instagram|Barcelona|Threads|Zalo|TikTok|musical_ly|Bytedance|Line\/|MicroMessenger|; wv\))/i.test(ua);
 }
 
 export type FeedbackKind = 'bug' | 'idea' | 'feeling';
