@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { NhipMark, NhipMarkShapes } from './NhipMark';
 import {
   currentInstallEnv,
   dismissInstall,
@@ -18,17 +19,6 @@ import { BottomSheet } from '../mobile/BottomSheet';
 import { useStore } from '../store/store';
 import { InAppBrowserNotice } from './InAppBrowserNotice';
 import './install.css';
-
-/** Biểu tượng Nhịp thu nhỏ (giống logo ở thanh bên). */
-function NhipMark({ size = 30 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 34 34" width={size} height={size} aria-hidden="true">
-      <rect width="34" height="34" rx="9" fill="#fff" />
-      <path d="M17 27V16" stroke="#0F7B56" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M17 17c0-4-3-6-8-6 0 4 3 6 8 6zM17 19c0-3 2-5 8-5 0 3-2 5-8 5z" fill="#F4B63F" />
-    </svg>
-  );
-}
 
 /** Nút Chia sẻ của Safari: ô vuông hở đỉnh, mũi tên đi lên. */
 function ShareGlyph({ x, y, s = 1, color = 'currentColor' }: { x: number; y: number; s?: number; color?: string }) {
@@ -93,10 +83,8 @@ function StepOpen() {
         <rect key={`${x}-${y}`} x={x + 4} y={y} width="24" height="24" rx="7" fill="rgba(255,255,255,.14)" />
       ))}
       <circle className="inst-pulse" cx="60" cy="48" r="13" fill="rgba(255,210,122,.16)" stroke="#FFD27A" strokeWidth="1.4" />
-      <g transform="translate(50,38) scale(0.5882)">
-        <rect width="34" height="34" rx="9" fill="#fff" />
-        <path d="M17 27V16" stroke="#0F7B56" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M17 17c0-4-3-6-8-6 0 4 3 6 8 6zM17 19c0-3 2-5 8-5 0 3-2 5-8 5z" fill="#F4B63F" />
+      <g transform="translate(50,38) scale(0.2)">
+        <NhipMarkShapes clipId="inst-mark" />
       </g>
       <text x="60" y="70" textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff">Nhịp</text>
     </svg>
