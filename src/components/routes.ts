@@ -5,7 +5,7 @@ export interface RouteDef {
   path: string;
   label: string;
   icon: IconName;
-  group: 'Hằng ngày' | 'Phát triển' | 'Nhìn lại' | 'Trợ lý';
+  group: 'Hằng ngày' | 'Phát triển' | 'Nhìn lại';
   hint: string;
 }
 
@@ -14,12 +14,12 @@ export const ROUTES: RouteDef[] = [
   { key: 'today', path: '/hom-nay', label: 'Hôm nay', icon: 'sun', group: 'Hằng ngày', hint: 'Bầu trời và việc hôm nay' },
   { key: 'inbox', path: '/hop-viec', label: 'Hộp việc', icon: 'inbox', group: 'Hằng ngày', hint: 'Thêm nhanh và phân loại' },
   { key: 'cal', path: '/lich', label: 'Lịch', icon: 'cal', group: 'Hằng ngày', hint: 'Xếp việc vào giờ' },
+  { key: 'ai', path: '/tro-ly', label: 'Trợ lý Nhịp', icon: 'spark', group: 'Hằng ngày', hint: 'Hỏi và nhờ Nhịp xếp giúp' },
   { key: 'goal', path: '/muc-tieu', label: 'Mục tiêu', icon: 'goal', group: 'Phát triển', hint: 'Mục tiêu và các chặng' },
   { key: 'habit', path: '/thoi-quen', label: 'Thói quen', icon: 'leaf', group: 'Phát triển', hint: 'Chuỗi ngày và 12 tuần' },
   { key: 'focus', path: '/tap-trung', label: 'Tập trung', icon: 'timer', group: 'Phát triển', hint: 'Đồng hồ và âm thanh nền' },
   { key: 'stats', path: '/thong-ke', label: 'Thống kê', icon: 'chart', group: 'Nhìn lại', hint: 'Giờ tập trung và giờ vàng' },
   { key: 'journal', path: '/nhat-ky', label: 'Nhật ký', icon: 'book', group: 'Nhìn lại', hint: 'Khép lại ngày trong 1 phút' },
-  { key: 'ai', path: '/tro-ly', label: 'Trợ lý Nhịp', icon: 'spark', group: 'Trợ lý', hint: 'Hỏi và nhờ Nhịp xếp giúp' },
 ];
 
-export const GROUPS = ['Hằng ngày', 'Phát triển', 'Nhìn lại', 'Trợ lý'] as const;
+export const GROUPS = ['Hằng ngày', 'Phát triển', 'Nhìn lại'] as const;

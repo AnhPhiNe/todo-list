@@ -620,7 +620,7 @@ export function InboxPage() {
           </button>
           <button
             type="button"
-            className="lc add"
+            className="lc ghost push"
             id="lman"
             title="Đổi tên, đổi màu, xóa nhãn"
             onClick={(e) => {
@@ -630,7 +630,7 @@ export function InboxPage() {
           >
             Quản lý
           </button>
-          <Link className="lc add" to="/de-sau?tab=done">Đã xong</Link>
+          <Link className="lc ghost" to="/de-sau?tab=done">Đã xong</Link>
         </div>
       </div>
 

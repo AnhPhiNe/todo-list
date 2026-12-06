@@ -152,7 +152,7 @@
 .pg-goals .addm:hover{background:rgba(255,255,255,.06)}
 .pg-goals .gmore{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;font:600 13.5px var(--fb);color:var(--tx2);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
 .pg-goals .gmore:hover{color:#fff;background:rgba(255,255,255,.13)}
-.pg-goals .gpop{position:absolute;right:0;top:calc(100% - 8px);width:340px;max-height:360px;overflow:auto;z-index:30;padding:8px;border-radius:18px;background:rgba(13,22,42,.94);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 60px -20px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.16)}
+.pg-goals .gpop{position:absolute;right:0;top:calc(100% - 8px);width:340px;max-height:360px;overflow:auto;z-index:30;padding:8px;border-radius:18px;background:#0D162A;backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 60px -20px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.16)}
 .pg-goals .gpop[hidden]{display:none}
 .pg-goals .gpop .go{display:grid;grid-template-columns:22px minmax(0,1fr) auto;border-radius:10px;padding:10px 12px;width:100%;background:none;border:0}
 .pg-goals .gpop .go .nm{max-width:none}

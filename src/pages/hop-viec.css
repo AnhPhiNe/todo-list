@@ -38,6 +38,10 @@
 .pg-inbox .lc.on b{color:#526158}
 .pg-inbox .lc.add{background:none;border:1px dashed rgba(255,255,255,.26);color:var(--tx3)}
 .pg-inbox .lc.add:hover{border-color:rgba(255,255,255,.45);color:#fff}
+/* thao tác phụ (không phải bộ lọc): chữ nhẹ, đẩy sang phải */
+.pg-inbox .lc.ghost{background:none;color:var(--tx3);text-decoration:none;padding:0 8px}
+.pg-inbox .lc.ghost:hover{background:rgba(255,255,255,.08);color:#fff}
+.pg-inbox .lc.push{margin-left:auto}
 
 /* ===== A · DANH SÁCH ===== */
 .pg-inbox .ma{grid-template-columns:minmax(0,1fr) minmax(260px,326px);gap:clamp(14px,2vw,26px);padding:0 26px 18px}
