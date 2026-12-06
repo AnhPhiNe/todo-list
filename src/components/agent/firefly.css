@@ -1,7 +1,10 @@
 .firefly{display:block;flex:none;border-radius:50%}
-.firefly .ff-glow,.firefly .ff-tail{transform-box:fill-box;transform-origin:center}
+.firefly .ff-glow,.firefly .ff-tail,.firefly .ff-eye{transform-box:fill-box;transform-origin:center}
+/* mắt chớp nhẹ mỗi ~6 giây */
+.firefly .ff-eye{animation:ffBlink 6s ease-in-out infinite}
 .firefly.ff-think .ff-glow{animation:ffGlow 1.1s ease-in-out infinite alternate}
 .firefly.ff-think .ff-tail{animation:ffTail 1.1s ease-in-out infinite alternate}
-@keyframes ffGlow{from{opacity:.35;transform:scale(.85)}to{opacity:1;transform:scale(1.12)}}
-@keyframes ffTail{from{filter:brightness(.9)}to{filter:brightness(1.18)}}
-@media (prefers-reduced-motion:reduce){.firefly.ff-think .ff-glow,.firefly.ff-think .ff-tail{animation:none}}
+@keyframes ffBlink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes ffGlow{from{opacity:.35;transform:scale(.88)}to{opacity:1;transform:scale(1.1)}}
+@keyframes ffTail{from{filter:brightness(.92)}to{filter:brightness(1.15)}}
+@media (prefers-reduced-motion:reduce){.firefly .ff-eye,.firefly.ff-think .ff-glow,.firefly.ff-think .ff-tail{animation:none}}
