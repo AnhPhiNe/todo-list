@@ -673,8 +673,16 @@ def _review_series(
     op = _new_op(ctx, kind or ("move_series" if source else "add_series"), args, preview, "medium" if rule or conflicts else "low")
     flags: dict[str, Any] = {}
     if conflicts:
-        shown = [f"{short_label(date.fromisoformat(c['date']))}: {c['title']} {c['time']}" for c in conflicts[:8]]
-        flags["conflicts"] = shown + ([f"… và {len(conflicts) - 8} chỗ trùng khác"] if len(conflicts) > 8 else [])
+        # Gom theo việc bị trùng: chuỗi dài thường trùng cùng một việc lặp ở mọi buổi, kể từng ngày chỉ làm phình kết quả
+        # (24 chuỗi trong một lượt thì bị cắt bớt). Mỗi việc: số buổi và buổi đầu, đủ để nói rõ với người dùng.
+        groups: dict[tuple[str, str], list[str]] = {}
+        for c in conflicts:
+            groups.setdefault((c["title"], c.get("time", "")), []).append(c["date"])
+        shown = [
+            f"{title} {time}".strip() + f": {len(days)} buổi, từ {short_label(date.fromisoformat(min(days)))}"
+            for (title, time), days in sorted(groups.items(), key=lambda kv: (-len(kv[1]), min(kv[1])))[:5]
+        ]
+        flags["conflicts"] = shown + ([f"… và {len(groups) - 5} việc trùng khác"] if len(groups) > 5 else [])
     for k in ("over_capacity", "off_hours", "long_duration"):
         if k in args:
             flags[k] = args[k]
