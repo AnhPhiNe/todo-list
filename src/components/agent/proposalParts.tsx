@@ -119,6 +119,18 @@ export function useCardTone(): 'light' | 'dark' {
   return dayAt(now) < 0.5 ? 'dark' : 'light';
 }
 
+/** Màu nhãn của một đề xuất: nhãn ghi trong đề xuất, hoặc nhãn của việc có sẵn. Việc mới không ghi nhãn được lưu là
+ *  Cá nhân (giống máy chủ và các chỗ tạo việc khác), nên tô màu Cá nhân. Ghi nhớ không có nhãn. */
+export function opLabelColor(o: AgentOp, tasks: readonly { id: string; labelId: string }[], labels: readonly { id: string; color: string }[]): string | null {
+  if (isMemoryOp(o)) return null;
+  const a = o.args;
+  const direct = typeof a.labelId === 'string' ? a.labelId : typeof a.label_id === 'string' ? a.label_id : '';
+  const taskId = typeof a.task_id === 'string' ? a.task_id : '';
+  const fallback = o.type === 'add_task' || o.type === 'add_series' ? 'canhan' : '';
+  const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || fallback;
+  return labels.find((l) => l.id === lid)?.color ?? null;
+}
+
 /** Vạch màu nhãn bên trái và phần chữ của một dòng đề xuất (giờ trên, tên dưới, thẻ cảnh báo cuối). Việc không có nhãn dùng vạch xám nhạt. */
 export function ProposalRowBody({ o, color, children }: { o: AgentOp; color: string | null; children: ReactNode }) {
   return (

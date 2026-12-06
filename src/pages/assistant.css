@@ -258,9 +258,9 @@
 /* nhóm một mục: tên nhóm dạng nhãn nhỏ, không ô tích */
 .pg-ai .prop .pday.solo{cursor:default;padding:10px 16px 0;font:700 11.5px var(--fb);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .pg-ai .prop .pday.solo+ul li{border-top:0}
-/* việc chưa gắn nhãn: vạch bạc hà nhạt thay cho xám, để không trông như mất màu */
-.pg-ai .prop .pbar{background:#8EE3C0}
-.pg-ai .prop.dark .pbar{background:#2FA77D}
+/* việc không tìm được nhãn (hiếm: việc mới không ghi nhãn đã tính là Cá nhân) thì vạch xám nhạt */
+.pg-ai .prop .pbar{background:#D5DCE6}
+.pg-ai .prop.dark .pbar{background:rgba(255,255,255,.16)}
 .pg-ai .prop .pbar.mem{background:#B9A6FF}
 .pg-ai .prop.dark .pbar.mem{background:#A68CFF}
 
