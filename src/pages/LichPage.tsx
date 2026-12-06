@@ -760,7 +760,7 @@ export function LichPage() {
             })
           }
         >
-          <Icon name="spark" />
+          <Icon name="firefly" />
           Nhịp xếp giúp
         </button>
       </PageHeader>

@@ -16,6 +16,7 @@ import { EnableAssistant, SignInAssistant } from './AssistantIntro';
 import { ProposalCard } from './ProposalCard';
 import { ErrorNote, elapsedLabel } from './proposalParts';
 import '../../pages/assistant.css';
+import { Firefly } from './Firefly';
 
 export interface ExampleCard {
   icon: IconName;
@@ -34,7 +35,7 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
     prompt: 'Chuẩn bị cho ngày mai',
   },
   {
-    icon: 'spark',
+    icon: 'firefly',
     tone: 'gold',
     title: 'Xếp việc Hộp việc vào chiều nay',
     sub: 'Tự tìm khung giờ trống không trùng lịch',
@@ -204,7 +205,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   if (configured && !user) {
     return (
       <div className="consent">
-        <SignInAssistant icon={<Icon name="spark" size={28} />} buttonClass="b w" />
+        <SignInAssistant icon={<Firefly size={56} />} buttonClass="b w" />
       </div>
     );
   }
@@ -213,7 +214,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
     return (
       <div className="consent">
         <EnableAssistant
-          icon={<Icon name="spark" size={28} />}
+          icon={<Firefly size={56} />}
           buttonClass="b w"
           onEnable={() => {
             setConsent(true);
@@ -229,8 +230,8 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
       <div className="chat" ref={listRef} aria-live="polite">
         {msgs.length === 0 ? (
           <div className="hello">
-            <div className="ic">
-              <Icon name="spark" size={26} />
+            <div className="ic ff">
+              <Firefly size={84} />
             </div>
             <h2>Hôm nay mình giúp gì cho bạn?</h2>
             {(pulse.inbox > 0 || pulse.habitsTotal > 0 || pulse.focusMin > 0) && (
@@ -382,8 +383,8 @@ export function Answer({
   const done = m.steps.filter((s) => s.done).length;
   return (
     <div className="a">
-      <div className="a-av" aria-hidden="true">
-        <Icon name="spark" size={15} />
+      <div className="a-av ff" aria-hidden="true">
+        <Firefly size={30} thinking={m.streaming} />
       </div>
       <div className="a-body">
         {m.steps.length > 0 &&

@@ -29,7 +29,7 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/hom-nay', name: 'Hôm nay', icon: 'sun' },
   { path: '/hop-viec', name: 'Hộp việc', icon: 'inbox' },
   { path: '/lich', name: 'Lịch', icon: 'cal' },
-  { path: '/tro-ly', name: 'Trợ lý Nhịp', icon: 'spark' },
+  { path: '/tro-ly', name: 'Trợ lý Nhịp', icon: 'firefly' },
   { path: '/tap-trung', name: 'Tập trung', icon: 'timer' },
   { path: '/thoi-quen', name: 'Thói quen', icon: 'leaf' },
   { path: '/muc-tieu', name: 'Mục tiêu', icon: 'goal' },
@@ -164,7 +164,7 @@ export function MobileShell() {
           { path: '/hom-nay', label: 'Hôm nay', icon: 'sun' as MIconName },
           { path: '/hop-viec', label: 'Hộp việc', icon: 'inbox' as MIconName, badge: inboxCount },
           { path: '/lich', label: 'Lịch', icon: 'cal' as MIconName },
-          { path: '/tro-ly', label: 'Trợ lý', icon: 'spark' as MIconName },
+          { path: '/tro-ly', label: 'Trợ lý', icon: 'firefly' as MIconName },
         ].map((t) => {
           const on = !moreOpen && pathname.startsWith(t.path);
           return (
@@ -332,7 +332,7 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
     <BottomSheet open={open} onClose={onClose} label="Tìm nhanh" initialFocus={inputRef}>
       <div className="m-sheet-body" style={{ maxHeight: '72dvh' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: 16, padding: '0 6px 0 12px' }}>
-          <MIcon name="spark" size={16} style={{ color: '#FFD27A' }} />
+          <MIcon name="firefly" size={16} style={{ color: '#FFD27A' }} />
           <input
             ref={inputRef}
             value={q}
@@ -356,7 +356,7 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
               askAgent(q.trim());
             }}
           >
-            <MIcon name="spark" size={16} style={{ color: '#D4CAFF' }} />
+            <MIcon name="firefly" size={16} style={{ color: '#FFD27A' }} />
             <span className="m-trunc">Hỏi Trợ lý Nhịp: “{q.trim()}”</span>
           </button>
         )}

@@ -182,7 +182,7 @@ export function MobileInbox() {
           </div>
           {mode === 'list' && (
             <button type="button" className="m-icon-btn m-icon-btn--ai" onClick={askAutoPlan} aria-label="Nhịp tự xếp">
-              <MIcon name="spark" size={17} />
+              <MIcon name="firefly" size={17} />
             </button>
           )}
         </div>

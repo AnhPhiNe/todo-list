@@ -38,6 +38,7 @@ import { MAX_MEMORIES } from '../store/types';
 import { MemoryButton } from '../components/MemoryDialog';
 import { MIcon } from './MobileIcons';
 import './assistant.css';
+import { Firefly } from '../components/agent/Firefly';
 
 export function MobileAssistant() {
   return <MobileAssistantContent isSheet={false} />;
@@ -81,13 +82,13 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   };
 
   const last = msgs[msgs.length - 1];
-  const icon = <MIcon name="spark" size={24} />;
+  const icon = <Firefly size={56} />;
 
   return (
     <div className="pg-ai m-ai">
       <header className={'m-ai-head ' + (isSheet ? 'sheet' : 'm-topbar')}>
         <div className="m-ai-title">
-          <span className="m-ai-gold"><MIcon name="spark" size={18} /></span>
+          <Firefly size={30} />
           <h1 className={isSheet ? 'm-display m-ai-h1' : 'm-topbar-title'}>Trợ lý Nhịp</h1>
           {configured && user && <span className="m-num m-ai-quota">{trialQuotaShort(profile)}</span>}
         </div>
