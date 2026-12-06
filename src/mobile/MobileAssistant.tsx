@@ -8,6 +8,7 @@ import {
   GoneNote,
   NEWER_PROPOSAL_NOTE,
   ProposalRowBody,
+  opLabelColor,
   useCardTone,
   ResultNote,
   RuleNote,
@@ -285,13 +286,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
   const pending = p.state === 'pending';
   const stale = pending && snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busyWindows, series) !== p.version;
   const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
-  const colorOf = (o: AgentOp): string | null => {
-    if (isMemoryOp(o)) return null;
-    const direct = typeof o.args.labelId === 'string' ? o.args.labelId : typeof o.args.label_id === 'string' ? o.args.label_id : '';
-    const taskId = typeof o.args.task_id === 'string' ? o.args.task_id : '';
-    const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
-    return labels.find((l) => l.id === lid)?.color ?? null;
-  };
+  const colorOf = (o: AgentOp) => opLabelColor(o, tasks, labels);
 
   const toggleOp = (id: string) => {
     if (!pending || p.superseded?.[id]) return;

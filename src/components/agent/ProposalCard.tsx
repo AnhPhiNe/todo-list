@@ -11,6 +11,7 @@ import {
   GoneNote,
   NEWER_PROPOSAL_NOTE,
   ProposalRowBody,
+  opLabelColor,
   useCardTone,
   ResultNote,
   RuleNote,
@@ -35,13 +36,7 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
   const labels = useStore((s) => s.data.labels);
   const memories = useStore((s) => s.data.memories);
   const series = useStore((s) => s.data.taskSeries);
-  const labelColorOf = (o: AgentOp): string | null => {
-    if (isMemoryOp(o)) return null;
-    const direct = typeof o.args.labelId === 'string' ? o.args.labelId : typeof o.args.label_id === 'string' ? o.args.label_id : '';
-    const taskId = typeof o.args.task_id === 'string' ? o.args.task_id : '';
-    const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
-    return labels.find((l) => l.id === lid)?.color ?? null;
-  };
+  const labelColorOf = (o: AgentOp) => opLabelColor(o, tasks, labels);
   const toggle = (o: AgentOp) =>
     setChosen((s) => {
       const n = new Set(s);
