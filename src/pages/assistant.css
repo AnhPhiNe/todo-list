@@ -294,3 +294,5 @@
 .pg-ai .prop .pday{justify-content:flex-start}
 .pg-ai .prop .pday small{margin-right:auto}
 .pg-ai .prop small{margin-left:14px}
+/* thẻ đã duyệt hoặc đã bỏ qua: không còn chọn được, kết quả đã ghi ở từng dòng ("Đã áp", "Không áp"), nên ẩn ô tích để không hiểu nhầm là đã áp */
+.pg-ai .prop:not(.pending) label>input[type="checkbox"],.pg-ai .prop:not(.pending) .pday>input[type="checkbox"]{display:none}
