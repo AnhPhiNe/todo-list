@@ -1,0 +1,49 @@
+/* Hộp Góp ý: chữ xuống dòng thay vì bị cắt cụt trên màn hẹp (320–390px). Kiểu gốc ở styles/khung.css. */
+
+.nmod-fb .fb-body { gap: 12px; padding: 14px 20px 16px; }
+
+/* Ghi chú (lưu liên hệ, "Kèm trang…", thông tin kèm báo lỗi) được đọc trọn, không cắt bằng dấu "…". */
+.nmod-fb .fb-meta {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+/* Nút chọn loại/câu trả lời/gói: cao theo nội dung, chữ dài xuống hai dòng. */
+.nmod-fb .fb-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nmod-fb .fb-kinds.fb-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nmod-fb .fb-kind {
+  height: auto;
+  min-height: 38px;
+  padding: 6px 8px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Tên cảm xúc ("Bình thường") ở cột hẹp: xuống dòng, căn giữa. */
+.nmod-fb .fb-m { min-width: 0; }
+.nmod-fb .fb-m > span:last-child { text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
+
+/* Tiêu đề và phụ đề không đẩy nút đóng ra ngoài. */
+.nmod-fb .nmod-h > div { min-width: 0; }
+.nmod-fb .nmod-h .nsub { line-height: 1.4; }
+
+/* Chân hộp: ghi chú chiếm một dòng riêng khi không đủ chỗ cạnh nút gửi. */
+.nmod-fb .fb-foot .fb-meta { flex: 1 1 180px; }
+.nmod-fb .fb-foot .b { flex: none; margin-left: auto; }
+
+/* Mã tài khoản trong phần chi tiết báo lỗi gấp. */
+.nmod-fb details.fb-meta p { margin: 6px 0; }
+
+@media (max-width: 400px) {
+  .nmod-fb .nmod-h { padding: 14px 16px; }
+  .nmod-fb .fb-body { padding: 12px 16px 14px; }
+  .nmod-fb .fb-foot { padding: 10px 16px; }
+  .nmod-fb .fb-kinds { gap: 6px; }
+  .nmod-fb .fb-kind { font-size: 13px; padding: 6px; }
+  .nmod-fb .fb-moods { gap: 2px; }
+  .nmod-fb .fb-m { font-size: 11px; }
+}

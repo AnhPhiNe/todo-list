@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from app.graph import build_graph, final_text
 from app.prompts import PROMPT_VERSION
 from app.schemas import Snapshot
+from app.telemetry import CACHE_WRITE_MULTIPLIER
 from app.timeparse import fold
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +60,7 @@ class Run:
     input_tokens: int = 0
     cached_tokens: int = 0
     output_tokens: int = 0
+    cache_write_tokens: int = 0  # token ghi đệm, tính 1,25 × giá đầu vào với gpt-5.6 trở lên
     checks: dict[str, bool] = field(default_factory=dict)
 
     outcome: str = ""  # "dung" | "hoi" | "sai", xem classify()
@@ -162,6 +164,8 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
     if "first_date_in" in want and not (want["first_date_in"][0] <= first_occurrence(a) <= want["first_date_in"][1]):
         return False
     if "status" in want and a.get("status") != want["status"]:
+        return False
+    if "discard" in want and a.get("discard") != want["discard"]:
         return False
     return not ("due_in" in want and a.get("due") not in want["due_in"])
 
@@ -287,6 +291,7 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10) -> Run
     inp = sum(u.get("input_tokens", 0) for u in usage)
     cached = sum((u.get("input_token_details") or {}).get("cache_read", 0) for u in usage)
     out = sum(u.get("output_tokens", 0) for u in usage)
+    written = sum((u.get("input_token_details") or {}).get("cache_creation", 0) or 0 for u in usage)
     tools = [c["name"] for m in new_ai for c in (m.tool_calls or [])]
     run = Run(
         case["id"],
@@ -301,6 +306,7 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10) -> Run
         inp,
         cached,
         out,
+        written,
     )
     run.checks = score(case, run)
     run.outcome = classify(case, run)
@@ -333,10 +339,15 @@ def summarize(
     if price_in is not None and price_out is not None:
         if runs and (inp > 0 or out_tok > 0):
             total_cached = sum(r.cached_tokens for r in runs)
-            uncached_in = max(0, inp - total_cached)
+            total_written = sum(r.cache_write_tokens for r in runs)
+            uncached_in = max(0, inp - total_cached - total_written)
             out_sum = sum(r.output_tokens if r.output_tokens else max(0, r.tokens - r.input_tokens) for r in runs)
             c_price = price_in * 0.5 if price_cached is None else price_cached
-            cost = (uncached_in * price_in + total_cached * c_price + out_sum * price_out) / len(runs) / 1_000_000
+            w_price = price_in * next(
+                (v for k, v in CACHE_WRITE_MULTIPLIER.items() if model_name == k or model_name.startswith(k + "-")), 1.0
+            )
+            cost = uncached_in * price_in + total_cached * c_price + total_written * w_price + out_sum * price_out
+            cost = cost / len(runs) / 1_000_000
         else:
             # ước lượng thô khi chạy dữ liệu chưa lưu tách input/output token
             cost = tok * (0.85 * price_in + 0.15 * price_out) / 1_000_000

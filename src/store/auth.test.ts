@@ -14,13 +14,13 @@ it('hiển thị và gỡ miễn lượt theo quota trả về từ máy chủ',
   useAuth.getState().setProfile(null);
 });
 
-it('tài khoản mới có 5 lượt, nhãn nói rõ duyệt đề xuất không tốn lượt', () => {
-  expect(FREE_BETA_CREDITS).toBe(5);
+it('tài khoản mới có 3 lượt, nhãn nói rõ duyệt đề xuất không tốn lượt', () => {
+  expect(FREE_BETA_CREDITS).toBe(3);
   expect(FEEDBACK_BONUS_CREDITS).toBe(3);
   const profile = { displayName: null, avatarUrl: null, plan: 'free' as const, aiCredits: 5, aiUsed: 2 };
   expect(trialQuotaLabel(profile)).toBe('Còn 3/5 lượt · duyệt đề xuất không tốn lượt');
   expect(trialQuotaShort(profile)).toBe('Còn 3/5 lượt AI');
-  expect(trialQuotaLabel(null)).toBe('Còn 5/5 lượt · duyệt đề xuất không tốn lượt');
+  expect(trialQuotaLabel(null)).toBe('Còn 3/3 lượt · duyệt đề xuất không tốn lượt');
 });
 
 it('lượt đã mua cộng vào số còn lại và nhãn chỉ nói số còn lại', () => {

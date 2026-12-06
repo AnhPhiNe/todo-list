@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None
     ip_hash_salt: SecretStr | None = None
-    free_ai_credits: int = 5  # lượt thử của tài khoản mới, khớp mặc định profiles.ai_credits
+    free_ai_credits: int = 3  # lượt thử của tài khoản mới, khớp mặc định profiles.ai_credits
     max_accounts_per_device: int = Field(default=2, ge=1, le=2)
     ip_daily_ai_limit: int = Field(default=40, ge=1, le=40)
     require_auth: bool = False
@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     output_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     # Giá token đầu vào trúng bộ nhớ đệm; để trống thì tính như giá đầu vào đầy đủ.
     cached_usd_per_million: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
+    # Giá token đầu vào được ghi vào bộ nhớ đệm (gpt-5.6 trở lên, kể cả gpt-6.1-terra: 1,25 × giá đầu vào với đệm 30 phút).
+    # Để trống thì tính 1,25 × giá đầu vào (an toàn cho mọi model: model cũ không thu phí ghi thì chỉ ước cao hơn).
+    cache_write_usd_per_million: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
     # Trần ngày dùng để kiểm cấu hình lúc khởi động; đặt khớp beta_ai_switch.daily_cap_micros trong Supabase.
     beta_daily_cap_micros: int = Field(default=2_000_000, gt=0)
 

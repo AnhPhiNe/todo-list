@@ -23,7 +23,7 @@ from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser
 from app.telemetry import UsageBreakdown
 
 REQUEST_ID = "397d6800-85af-483a-9430-a14926681fde"
-STEP = 144596  # (128000 + 4096) * 1 + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
+STEP = 177620  # (128000 + 4096) * 1,25 (giá ghi đệm, cao nhất) + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
 
 
 def _priced(**kw) -> Settings:
@@ -58,6 +58,39 @@ def test_cost_reserves_one_step_and_prices_cached_tokens():
     assert used_micros(cached, UsageBreakdown(input_tokens=10, output_tokens=0, cached_tokens=50), True) == 1
     fake = Settings(_env_file=None, agent_fake=True)
     assert reserve_micros(fake) == 0 and estimated_micros(fake, 5) == 0
+
+
+def test_cache_write_tokens_priced_at_write_rate():
+    settings = _priced(cached_usd_per_million=Decimal("0.05"))
+    # 1000 vào: 600 trúng đệm * 0,05 + 300 ghi đệm * 1,25 + 100 thường * 1; 100 ra * 5
+    usage = UsageBreakdown(input_tokens=1000, output_tokens=100, cached_tokens=600, cache_write_tokens=300)
+    assert used_micros(settings, usage, True) == 30 + 375 + 100 + 500
+    # Khai giá ghi đệm riêng thì dùng giá đó.
+    custom = _priced(cached_usd_per_million=Decimal("0.05"), cache_write_usd_per_million=Decimal(2))
+    assert used_micros(custom, usage, True) == 30 + 600 + 100 + 500
+    # Số ghi đệm vượt phần còn lại bị chặn, không tính trùng token.
+    over = UsageBreakdown(input_tokens=100, output_tokens=0, cached_tokens=80, cache_write_tokens=500)
+    assert used_micros(settings, over, True) == 4 + 25
+
+
+def test_extract_usage_reads_cache_creation():
+    from langchain_core.messages import AIMessage
+
+    from app.telemetry import estimate_cost_usd, extract_usage
+
+    msg = AIMessage(
+        "",
+        usage_metadata={
+            "input_tokens": 1000,
+            "output_tokens": 100,
+            "total_tokens": 1100,
+            "input_token_details": {"cache_read": 600, "cache_creation": 300},
+        },
+    )
+    u = extract_usage([msg, msg])
+    assert (u.input_tokens, u.cached_tokens, u.cache_write_tokens) == (2000, 1200, 600)
+    # gpt-6.1-terra: 200 thường * 1 + 1200 * 0,05 + 600 * 1,25 + 200 ra * 5 = 2010 micro-USD
+    assert estimate_cost_usd("gpt-6.1-terra", u) == 0.00201
 
 
 def test_validate_deployment_rejects_step_above_quarter_of_daily_cap():
@@ -205,7 +238,7 @@ async def test_cancel_after_two_model_steps_settles_two_steps_without_refund(pri
     assert ledger.settles == [{"request_id": REQUEST_ID, "used": 2 * STEP, "refund": False, "model_calls": 2, "usage": None}]
 
 
-async def test_error_after_model_call_keeps_trial_and_charges_steps(priced, ledger, snap):
+async def test_server_error_after_model_call_refunds_and_charges_unmeasured_steps(priced, ledger, snap):
     class Boom(ScriptedModel):
         async def ainvoke(self, messages):
             self.seen.append(messages)
@@ -216,7 +249,8 @@ async def test_error_after_model_call_keeps_trial_and_charges_steps(priced, ledg
     ticket = _ticket()
     events = await _drain(main._run(main.build_agent_graph(Boom([])), _payload(snap), "t-err", ticket=ticket, meter=_meter(ticket)))
     assert any(ev == "error" for ev, _ in events)
-    assert ledger.settles[0]["used"] == 2 * STEP and ledger.settles[0]["refund"] is False and ledger.settles[0]["model_calls"] == 2
+    # Hai bước không có số đo (mô hình giả không trả token) nên tính mức xấu nhất; lỗi phía máy chủ nên hoàn lượt.
+    assert ledger.settles[0]["used"] == 2 * STEP and ledger.settles[0]["refund"] is True and ledger.settles[0]["model_calls"] == 2
 
 
 async def test_rejected_extension_stops_cleanly_and_keeps_proposals(priced, ledger, snap):
@@ -252,12 +286,14 @@ async def test_success_settles_measured_cost_with_cached_tokens(priced, ledger, 
     assert ledger.extends == []
 
 
-async def test_partially_measured_turn_falls_back_to_step_estimate(priced, ledger, snap):
+async def test_partially_measured_turn_charges_worst_case_only_for_unmeasured_step(priced, ledger, snap):
     usage = {"input_tokens": 1000, "output_tokens": 100, "total_tokens": 1100}
     model = ScriptedModel([_call("get_tasks", {"status": "unscheduled"}, "c1"), AIMessage("Xong.", usage_metadata=usage)])
     ticket = _ticket()
     await _drain(main._run(main.build_agent_graph(model), _payload(snap), "t-part", ticket=ticket, meter=_meter(ticket)))
-    assert ledger.settles[0]["used"] == 2 * STEP and ledger.settles[0]["model_calls"] == 2
+    # Bước 1 không có số đo: mức xấu nhất. Bước 2 đo được: 1000 * 1 + 100 * 5.
+    assert ledger.settles[0]["used"] == STEP + 1500 and ledger.settles[0]["model_calls"] == 2
+    assert ledger.settles[0]["refund"] is False
 
 
 async def test_two_parallel_turns_are_both_admitted_and_metered_separately(priced, ledger, snap):
@@ -342,3 +378,152 @@ async def test_input_too_large_khong_tinh_buoc_va_duoc_hoan():
     finally:
         current_meter.reset(token)
     assert meter.model_calls == 0
+
+
+# ---- lượt dừng giữa chừng: tính theo số đo từng bước ----
+
+U1 = {"input_tokens": 2000, "output_tokens": 100, "total_tokens": 2100, "input_token_details": {"cache_read": 1000}}
+U2 = {"input_tokens": 3000, "output_tokens": 200, "total_tokens": 3200, "input_token_details": {"cache_read": 0}}
+# Giá 1 / 5 USD mỗi triệu token, chưa khai giá đệm: token đệm tính giá đầu vào đầy đủ.
+MEASURED_1 = 2000 * 1 + 100 * 5
+MEASURED_2 = (2000 + 3000) * 1 + (100 + 200) * 5
+USAGE_1 = UsageBreakdown(input_tokens=2000, output_tokens=100, cached_tokens=1000, total_tokens=2100)
+USAGE_2 = UsageBreakdown(input_tokens=5000, output_tokens=300, cached_tokens=1000, total_tokens=5300)
+
+
+def _measured_call(name: str, args: dict, call_id: str, usage: dict) -> AIMessage:
+    return AIMessage("", tool_calls=[{"name": name, "args": args, "id": call_id, "type": "tool_call"}], usage_metadata=usage)
+
+
+class TwoMeasuredThen(ScriptedModel):
+    """Hai bước đầu trả tool call kèm số token, bước 3 chạy `third` (ném lỗi hoặc treo)."""
+
+    def __init__(self, third) -> None:
+        super().__init__([])
+        self._third = third
+
+    async def ainvoke(self, messages):
+        self.seen.append(messages)
+        n = len(self.seen)
+        if n == 1:
+            return _measured_call("get_tasks", {"status": "unscheduled"}, "c1", U1)
+        if n == 2:
+            return _measured_call("get_tasks", {"status": "all"}, "c2", U2)
+        return await self._third()
+
+
+def _turn(model, snap, ticket: TurnTicket, thread_id: str):
+    return main._run(main.build_agent_graph(model), _payload(snap), thread_id, ticket=ticket, meter=_meter(ticket))
+
+
+async def _hang():
+    await asyncio.sleep(30)
+    return AIMessage("không tới")
+
+
+def test_turn_meter_sums_measured_steps_and_counts_unmeasured(priced):
+    from app.budget import turn_micros
+
+    meter = TurnMeter()
+    meter.model_calls = 3
+    meter.record_result(AIMessage("", usage_metadata=U1))
+    meter.record_result(AIMessage("", usage_metadata=U2))
+    meter.record_result(AIMessage("không có số đo"))
+    assert meter.measured_calls == 2 and meter.unmeasured_calls == 1
+    assert meter.usage == USAGE_2
+    assert turn_micros(priced, meter) == MEASURED_2 + STEP
+    # Chưa gọi model thì 0; mô hình giả luôn 0.
+    assert turn_micros(priced, TurnMeter()) == 0
+    assert turn_micros(Settings(_env_file=None, agent_fake=True), meter) == 0
+
+
+async def test_error_at_step_three_charges_measured_steps_plus_one_worst_case(priced, ledger, snap):
+    async def boom():
+        raise RuntimeError("provider down")
+
+    ticket = _ticket()
+    events = await _drain(_turn(TwoMeasuredThen(boom), snap, ticket, "t-err-3"))
+    assert next(d for ev, d in events if ev == "error")["code"] == "agent_error"
+    # Trước đây sổ ghi 3 * STEP; giờ chỉ bước 3 (đã gửi, chưa đo) bị tính mức xấu nhất.
+    assert ledger.settles == [{"request_id": REQUEST_ID, "used": MEASURED_2 + STEP, "refund": True, "model_calls": 3, "usage": USAGE_2}]
+    assert ledger.extends == [(REQUEST_ID, STEP), (REQUEST_ID, STEP)]
+    # Lỗi phía máy chủ: client nhận số lượt đã hoàn.
+    assert [d for ev, d in events if ev == "quota"][-1]["remaining"] == 5
+
+
+async def test_input_too_large_after_measured_steps_charges_only_measured_and_refunds(priced, ledger, snap):
+    async def too_big():
+        raise ValueError("input_too_large")
+
+    ticket = _ticket()
+    events = await _drain(_turn(TwoMeasuredThen(too_big), snap, ticket, "t-big"))
+    assert next(d for ev, d in events if ev == "error")["code"] == "input_too_large"
+    # Bước 3 bị chặn trên máy trước khi gửi: không tính bước, không ước mức xấu nhất.
+    assert ledger.settles == [{"request_id": REQUEST_ID, "used": MEASURED_2, "refund": True, "model_calls": 2, "usage": USAGE_2}]
+
+
+async def test_input_too_large_on_first_step_settles_zero_and_refunds(priced, ledger, snap):
+    class TooBig(ScriptedModel):
+        async def ainvoke(self, messages):
+            raise ValueError("input_too_large")
+
+    ticket = _ticket()
+    events = await _drain(_turn(TooBig([]), snap, ticket, "t-big-0"))
+    assert next(d for ev, d in events if ev == "error")["code"] == "input_too_large"
+    assert ledger.settles == [{"request_id": REQUEST_ID, "used": 0, "refund": True, "model_calls": 0, "usage": None}]
+
+
+async def test_timeout_charges_measured_steps_plus_inflight_and_refunds(priced, ledger, snap, monkeypatch):
+    monkeypatch.setattr(main, "TURN_TIMEOUT_S", 0.3)
+    ticket = _ticket()
+    events = await asyncio.wait_for(_drain(_turn(TwoMeasuredThen(_hang), snap, ticket, "t-timeout")), timeout=10)
+    assert next(d for ev, d in events if ev == "error")["code"] == "turn_timeout"
+    assert ledger.settles == [{"request_id": REQUEST_ID, "used": MEASURED_2 + STEP, "refund": True, "model_calls": 3, "usage": USAGE_2}]
+
+
+async def test_client_disconnect_mid_step_charges_inflight_and_keeps_turn(priced, ledger, snap):
+    model = TwoMeasuredThen(_hang)
+    ticket = _ticket()
+    task = asyncio.create_task(_drain(_turn(model, snap, ticket, "t-sse-cut")))
+    for _ in range(300):
+        if len(model.seen) == 3:
+            break
+        await asyncio.sleep(0.01)
+    assert len(model.seen) == 3
+    task.cancel()  # sse_starlette hủy task khi client ngắt kết nối
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+    # Người dùng tự ngắt sau khi model đã chạy: giữ hành vi cũ, không hoàn lượt; chi phí vẫn theo số đo.
+    assert ledger.settles == [{"request_id": REQUEST_ID, "used": MEASURED_2 + STEP, "refund": False, "model_calls": 3, "usage": USAGE_2}]
+
+
+async def test_client_closes_stream_between_steps_charges_only_measured(priced, ledger, snap):
+    async def never():  # pragma: no cover - luồng bị đóng trước bước 3
+        raise AssertionError("không được gọi")
+
+    ticket = _ticket()
+    gen = _turn(TwoMeasuredThen(never), snap, ticket, "t-sse-close")
+    async for e in gen:
+        if e["event"] == "step" and json.loads(e["data"]).get("phase") == "end":
+            break  # bước 1 đã xong và đo được, client đóng luồng giữa hai bước
+    await gen.aclose()
+    assert ledger.settles == [{"request_id": REQUEST_ID, "used": MEASURED_1, "refund": False, "model_calls": 1, "usage": USAGE_1}]
+
+
+async def test_successful_multi_step_turn_settles_measured_sum_without_refund(priced, ledger, snap):
+    model = ScriptedModel([_measured_call("get_tasks", {"status": "unscheduled"}, "c1", U1), AIMessage("Xong.", usage_metadata=U2)])
+    ticket = _ticket()
+    events = await _drain(_turn(model, snap, ticket, "t-ok-2"))
+    assert next(d for ev, d in events if ev == "final")["text"] == "Xong."
+    assert ledger.settles == [{"request_id": REQUEST_ID, "used": MEASURED_2, "refund": False, "model_calls": 2, "usage": USAGE_2}]
+
+
+def test_latest_settle_migration_allows_server_fault_refund_after_model_calls():
+    from pathlib import Path
+
+    migrations = sorted((Path(__file__).resolve().parents[2] / "supabase" / "migrations").glob("*.sql"))
+    latest = [p for p in migrations if "function public.settle_beta_ai_turn(" in p.read_text(encoding="utf-8")][-1]
+    body = latest.read_text(encoding="utf-8")
+    assert "v_refund := p_refund and v_turn.trial_charged;" in body
+    # Hoàn lượt không được làm giảm sổ chi phí: used_micros vẫn ghi đúng khoản đã tiêu.
+    assert "set used_micros = p_used_micros" in body

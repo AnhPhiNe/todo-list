@@ -9,6 +9,8 @@ import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
+import { MobileHabitEditSheet } from './MobileHabitEditSheet';
+import './goals-habits-m.css';
 
 export function MobileHabits() {
   const { today } = useClock();
@@ -16,6 +18,8 @@ export function MobileHabits() {
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [confirmDel, setConfirmDel] = useState(false);
   const newHabitInput = useRef<HTMLInputElement>(null);
   const [newName, setNewName] = useState('');
   const [newPerWeek, setNewPerWeek] = useState(5);
@@ -29,6 +33,11 @@ export function MobileHabits() {
   const wp = weekProgress(data.habits, today);
   const doneToday = data.habits.filter((h) => h.log[today]).length;
   const detailHabit = data.habits.find((h) => h.id === detailId) ?? null;
+  const editHabit = data.habits.find((h) => h.id === editId) ?? null;
+  const closeDetail = () => {
+    setDetailId(null);
+    setConfirmDel(false);
+  };
   // ô tuần vừa tưới đổ màu từ dưới lên 240ms; số chuỗi lật khi đổi
   const filled = useFreshKeys(data.habits.flatMap((h) => weekStates(h, mon, today).filter((c) => c.state === 'done').map((c) => h.id + '|' + c.date)), 450, 2);
   const flipped = useFreshKeys(data.habits.map((h) => h.id + '|' + streak(h, today)), 400, 2);
@@ -166,7 +175,7 @@ export function MobileHabits() {
       </div>
 
       {/* 12-Week Detail Sheet */}
-      <BottomSheet open={Boolean(detailHabit)} onClose={() => setDetailId(null)} label={detailHabit?.name ?? 'Chi tiết thói quen'}>
+      <BottomSheet open={Boolean(detailHabit)} onClose={closeDetail} label={detailHabit?.name ?? 'Chi tiết thói quen'}>
         {detailHabit && (() => {
           const lb = labelsById.get(detailHabit.labelId);
           const col = lb?.color ?? '#7CE3B0';
@@ -178,7 +187,7 @@ export function MobileHabits() {
                   <div className="m-sheet-kicker">{lb?.name ?? 'Cá nhân'}{detailHabit.at ? ` · ${detailHabit.at}` : ''} · {detailHabit.perWeek}/tuần</div>
                   <h3 style={{ fontSize: 19, marginTop: 4 }}>{detailHabit.name}</h3>
                 </div>
-                <button type="button" className="m-icon-btn" onClick={() => setDetailId(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+                <button type="button" className="m-icon-btn" onClick={closeDetail} aria-label="Đóng"><MIcon name="x" size={17} /></button>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center' }}>
@@ -219,32 +228,60 @@ export function MobileHabits() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 8 }}>
-                <button
-                  type="button"
-                  className="m-btn m-btn--primary"
-                  onClick={() => {
-                    addReminderBlock(detailHabit.id, weekday(today), today);
-                    setDetailId(null);
-                  }}
-                >
-                  <MIcon name="spark" size={14} /> Đặt nhắc vào Lịch
-                </button>
-                <button
-                  type="button"
-                  className="m-btn m-btn--coral"
-                  onClick={() => {
-                    removeHabit(detailHabit.id);
-                    setDetailId(null);
-                  }}
-                >
-                  Xóa
-                </button>
-              </div>
+              {confirmDel ? (
+                <div className="m-confirm" role="alertdialog" aria-label="Xác nhận xóa thói quen">
+                  <p>
+                    Xóa thói quen “{detailHabit.name}”? Chuỗi {streak(detailHabit, today)} ngày và toàn bộ lịch sử sẽ mất, cùng các khối nhắc chưa làm trên Lịch. Bạn có thể Hoàn tác ngay sau đó.
+                  </p>
+                  <div className="m-edit-actions">
+                    <button type="button" className="m-btn" onClick={() => setConfirmDel(false)}>Giữ lại</button>
+                    <button
+                      type="button"
+                      className="m-btn m-btn--coral"
+                      onClick={() => {
+                        removeHabit(detailHabit.id);
+                        closeDetail();
+                      }}
+                    >
+                      Xóa thói quen
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="m-btn m-btn--primary"
+                    onClick={() => {
+                      addReminderBlock(detailHabit.id, weekday(today), today);
+                      closeDetail();
+                    }}
+                  >
+                    <MIcon name="spark" size={14} /> Đặt nhắc vào Lịch
+                  </button>
+                  <div className="m-edit-actions">
+                    <button
+                      type="button"
+                      className="m-btn"
+                      onClick={() => {
+                        setEditId(detailHabit.id);
+                        closeDetail();
+                      }}
+                    >
+                      Sửa
+                    </button>
+                    <button type="button" className="m-btn m-btn--coral" onClick={() => setConfirmDel(true)}>
+                      Xóa
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           );
         })()}
       </BottomSheet>
+
+      {editHabit && <MobileHabitEditSheet key={editHabit.id} habit={editHabit} labels={data.labels} onClose={() => setEditId(null)} />}
 
       {/* New Habit Sheet */}
       <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Thêm thói quen mới" initialFocus={newHabitInput}>

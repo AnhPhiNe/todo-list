@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { readInstallPref, useInstall, useInstallPref, type BeforeInstallPromptEvent } from '../lib/install';
+import { MobileInstallCard, RailInstallCard } from './InstallPrompt';
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+const CHROME = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
+const THREADS = `${IPHONE} Barcelona 330.0.0`;
+
+function useUa(ua: string) {
+  vi.stubGlobal('navigator', { ...navigator, userAgent: ua, maxTouchPoints: 5 });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  // đã mở Nhịp từ hôm trước: tính là khoảnh khắc tích cực
+  localStorage.setItem('nhip.install.firstSeen', '2020-01-01');
+  useInstall.setState({ deferred: null, installed: false });
+  useInstallPref.setState({ pref: {} });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('MobileInstallCard', () => {
+  it('iPhone Safari: mời xem cách thêm, mở bảng 3 bước', () => {
+    useUa(IPHONE);
+    render(<MobileInstallCard busy={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem cách thêm' }));
+    expect(screen.getByRole('dialog', { name: 'Thêm Nhịp vào Màn hình chính' })).toBeInTheDocument();
+    expect(screen.getByText('Chạm nút Chia sẻ')).toBeInTheDocument();
+    expect(screen.getByText('Mở Nhịp từ biểu tượng mới')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mình đã thêm rồi' }));
+    expect(readInstallPref().off).toBe(true);
+  });
+
+  it('Chrome có sự kiện cài: nút Cài Nhịp gọi prompt()', () => {
+    useUa(CHROME);
+    const prompt = vi.fn(() => Promise.resolve());
+    const e = Object.assign(new Event('beforeinstallprompt'), { prompt, userChoice: Promise.resolve({ outcome: 'dismissed' as const }) });
+    useInstall.setState({ deferred: e as BeforeInstallPromptEvent });
+    render(<MobileInstallCard busy={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cài Nhịp' }));
+    expect(prompt).toHaveBeenCalledOnce();
+  });
+
+  it('Chrome chưa có sự kiện cài thì không hiện gì', () => {
+    useUa(CHROME);
+    const { container } = render(<MobileInstallCard busy={false} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('Để sau thì ẩn ngay; đang bận thì chưa hiện', () => {
+    useUa(IPHONE);
+    const { rerender } = render(<MobileInstallCard busy />);
+    expect(screen.queryByRole('region', { name: 'Cài Nhịp lên màn hình chính' })).toBeNull();
+    rerender(<MobileInstallCard busy={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Để sau' }));
+    expect(screen.queryByRole('region', { name: 'Cài Nhịp lên màn hình chính' })).toBeNull();
+    expect(readInstallPref().snoozedUntil).toBeGreaterThan(Date.now());
+  });
+
+  it('trong Threads: không mời cài mà nhắc mở bằng Safari/Chrome', () => {
+    useUa(THREADS);
+    render(<MobileInstallCard busy={false} />);
+    expect(screen.getByRole('note')).toHaveTextContent('Mở bằng Safari / Chrome');
+    expect(screen.queryByRole('button', { name: /Cài Nhịp|Xem cách thêm/ })).toBeNull();
+  });
+
+  it('chưa có khoảnh khắc tích cực thì chưa mời', () => {
+    localStorage.removeItem('nhip.install.firstSeen');
+    useUa(IPHONE);
+    const { container } = render(<MobileInstallCard busy={false} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('RailInstallCard', () => {
+  it('máy tính chỉ hiện khi có sự kiện cài', () => {
+    useUa('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36');
+    const { container, rerender } = render(<RailInstallCard busy={false} />);
+    expect(container).toBeEmptyDOMElement();
+    const e = Object.assign(new Event('beforeinstallprompt'), { prompt: vi.fn(), userChoice: Promise.resolve({ outcome: 'accepted' as const }) });
+    useInstall.setState({ deferred: e as unknown as BeforeInstallPromptEvent });
+    rerender(<RailInstallCard busy={false} />);
+    expect(screen.getByRole('button', { name: 'Cài Nhịp' })).toBeInTheDocument();
+  });
+});

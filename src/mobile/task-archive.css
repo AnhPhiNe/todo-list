@@ -2,9 +2,13 @@
 .task-archive-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .task-archive-delete { color: #ffb4a4; }
 .task-archive-done { flex-wrap: wrap; }
-@media (max-width: 360px) {
-  .task-archive-done .task-archive-actions { flex-basis: 100%; }
+/* điện thoại: không để nút rớt dòng ở 320-390px */
+.task-archive:not(.task-archive--desktop) .task-archive-actions { flex-wrap: nowrap; gap: 6px; }
+.task-archive:not(.task-archive--desktop) .task-archive-actions .m-btn {
+  flex: 1 1 auto; min-width: 0; padding-inline: 8px; font-size: 13px; white-space: nowrap;
 }
+.task-archive:not(.task-archive--desktop) .task-archive-done .task-archive-actions { flex-basis: 100%; }
+.task-archive:not(.task-archive--desktop) .task-archive-done .task-archive-actions .m-btn { flex: 1 1 0; }
 .task-archive--desktop .m-scroll-area {
   display: flex;
   flex-direction: column;

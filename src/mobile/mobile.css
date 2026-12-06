@@ -368,6 +368,8 @@
   flex-direction: column;
   overscroll-behavior: contain;
   animation: mSheetIn 0.28s var(--spring);
+  /* thả tay chưa đủ ngưỡng thì bật về chỗ cũ (không nảy quá đà để khỏi hở đáy ở bảng tall) */
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .m-hub-support > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
@@ -390,14 +392,52 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* Thanh nắm: nhìn vẫn là viên thuốc 40x4, nhưng vùng chạm rộng hết bảng và cao ~28px để vuốt xuống dễ trúng. */
 .m-sheet-grip {
+  position: relative;
+  width: 100%;
+  height: 18px;
+  flex-shrink: 0;
+  touch-action: none;
+}
+.m-sheet-grip::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 50%;
   width: 40px;
   height: 4px;
+  margin-left: -20px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.3);
-  margin: 10px auto 4px;
-  flex-shrink: 0;
+  transition: background-color 0.2s;
 }
+.m-sheet-grip::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -10px;
+}
+.m-sheet-surface.is-dragging .m-sheet-grip::before { background: rgba(255, 255, 255, 0.5); }
+
+/* Đóng bảng: trượt xuống + mờ trong 0.2s (khớp CLOSE_MS trong BottomSheet.tsx). Đang đóng thì không nhận thao tác. */
+.m-sheet-backdrop.is-closing {
+  animation: mBackdropOut 0.2s ease-in forwards;
+  pointer-events: none;
+}
+.m-sheet-surface.is-closing {
+  animation: mSheetOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+@keyframes mSheetOut {
+  from { transform: translateY(var(--drag-y, 0px)); opacity: 1; }
+  to { transform: translateY(calc(100% + 24px)); opacity: 0; }
+}
+@keyframes mBackdropOut {
+  from { opacity: var(--drag-o, 1); }
+  to { opacity: 0; }
+}
+/* Đang kéo thì bám sát ngón tay, không trễ theo transition */
+.m-sheet-surface.is-dragging { transition: none !important; }
 
 .m-sheet-body {
   padding: 12px 16px 18px;
@@ -971,8 +1011,11 @@ button.m-card:active {
 }
 
 /* Trên Hôm nay: nằm ngay phía trên thẻ "Sắp tới" để không che nút Tập trung */
+/* Trên Hôm nay: neo dưới thanh tiêu đề để không che hàng hoa lúc đang nở */
 .m-toast--today {
-  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 232px);
+  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  bottom: auto;
+  animation: mToastTopIn 0.28s var(--spring);
 }
 
 .m-toast--calendar {
@@ -1295,6 +1338,85 @@ button.m-card:active {
   animation: mReflWobble 2.8s ease-in-out infinite alternate;
 }
 
+/* Vườn Hôm nay: cây lắc theo gió, mọc lên khi mở, nảy khi chạm, bướm lượn */
+@keyframes mSway {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+.m-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mSway 3.4s ease-in-out infinite alternate;
+}
+.m-sway--bush { animation-name: mSwayBush; }
+@keyframes mSwayBush {
+  from { transform: skewX(-2.5deg); }
+  to { transform: skewX(2.5deg); }
+}
+
+@keyframes mGrow {
+  from { transform: scale(0.2); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.m-grow,
+.m-poke,
+.m-press {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.m-grow { animation: mGrow 0.55s var(--spring) backwards; }
+
+@keyframes mPoke {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.22, 0.82); }
+  60% { transform: scale(0.9, 1.14); }
+  100% { transform: scale(1); }
+}
+.m-poke { animation: mPoke 0.5s ease-out; }
+
+.m-press { transition: transform 0.18s var(--spring); }
+.m-flower:active .m-press { transform: scale(0.84); }
+.m-today-bush svg { transition: transform 0.25s var(--spring); transform-origin: 50% 100%; }
+.m-today-bush:active svg { transform: scale(0.86); }
+
+@keyframes mDropBob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-3.5px); }
+}
+.m-drop { animation: mDropBob 1.1s ease-in-out infinite alternate; }
+
+@keyframes mRaindrop {
+  0% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(30px); }
+}
+.m-raindrop { opacity: 0; animation: mRaindrop 0.55s ease-in forwards; }
+
+@keyframes mFlit {
+  0% { transform: translate(0, 0) rotate(8deg); }
+  25% { transform: translate(46px, -30px) rotate(-12deg); }
+  50% { transform: translate(14px, -58px) rotate(10deg); }
+  75% { transform: translate(-40px, -22px) rotate(-8deg); }
+  100% { transform: translate(0, 0) rotate(8deg); }
+}
+.m-butterfly {
+  position: absolute;
+  pointer-events: none;
+  line-height: 0;
+  animation: mFlit 15s ease-in-out infinite;
+}
+@keyframes mWingBeat {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0.35); }
+}
+.m-bfly-wings {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mWingBeat 0.22s ease-in-out infinite alternate;
+}
+
+.m-flower-tip { animation: mCardIn 0.24s var(--spring); }
+
 /* ===== Phản hồi thao tác (chạy theo thao tác, một lần): chạm vào, dòng mới mọc, chấm Hôm nay, ô thói quen, số chuỗi, vòng sáng, cột thống kê ===== */
 @keyframes mRowGrow {
   from { opacity: 0; transform: translateY(-8px) scale(0.985); }
@@ -1436,8 +1558,17 @@ html[data-night] .m-scene-wrap::after {
   .m-wave,
   .m-refl,
   .m-star,
-  .m-firefly {
+  .m-firefly,
+  .m-sway,
+  .m-grow,
+  .m-poke,
+  .m-drop,
+  .m-flower-tip {
     animation: none;
+  }
+  .m-flower:active .m-press,
+  .m-today-bush:active svg {
+    transform: none;
   }
   @keyframes mPageIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mViewIn { from { opacity: 0; } to { opacity: 1; } }
@@ -1447,6 +1578,10 @@ html[data-night] .m-scene-wrap::after {
   @keyframes mTabPop { from { opacity: 0.55; } to { opacity: 1; } }
   @keyframes mCardIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mSheetIn { from { opacity: 0.15; } to { opacity: 1; } }
+  /* Đóng bảng chỉ mờ dần (vị trí giữ nguyên, kể cả khi vừa vuốt xuống); thả tay chưa đủ ngưỡng thì về chỗ cũ không nảy */
+  @keyframes mSheetOut { from { opacity: 1; } to { opacity: 0; } }
+  .m-sheet-surface { transition: transform 0.18s ease-out !important; }
+  .m-sheet-surface.is-dragging { transition: none !important; }
   @keyframes mBloom { from { opacity: 0.4; } to { opacity: 1; } }
   @keyframes mRowGrow { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mDotLand { from { opacity: 0.35; } to { opacity: 1; } }
@@ -1458,6 +1593,8 @@ html[data-night] .m-scene-wrap::after {
   .m-birds,
   .m-smoke,
   .m-sail,
+  .m-butterfly,
+  .m-raindrop,
   .m-confetti {
     display: none;
   }
@@ -1946,4 +2083,34 @@ html[data-night] .m-scene-wrap::after {
 /* Hộp việc · Từng việc: nút Hoàn tác chỉ còn biểu tượng trên màn hẹp để thanh trên không tràn ngang */
 @media (max-width: 400px) {
   .m-undo-label { display: none; }
+}
+
+/* Phản hồi nhấn thống nhất cho mọi thứ bấm được trong .m-root và trong bảng trượt.
+   Nền tảng dùng :where() (độ ưu tiên 0) nên không đè các :active riêng đã có (.m-tab, .m-btn, .m-fab, .m-chk...);
+   vườn Hôm nay (.m-scene-wrap) giữ nguyên. Chỉ dùng transform/box-shadow nên không làm xô lệch layout. */
+:where(.m-root, .m-sheet-surface) :where(button, summary, [role="button"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="tab"]) {
+  transition: transform 0.3s var(--spring);
+}
+:where(.m-root, .m-sheet-surface) :where(button, summary, [role="button"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="tab"]):where(:active:not(:disabled, [aria-disabled="true"], .m-scene-wrap *)) {
+  transform: scale(0.96);
+}
+/* Dòng/khối rộng: lún rất nhẹ và sáng nền thay vì co 4% (co hẳn sẽ trông như cả khối bị thu nhỏ) */
+.m-hub-item:active,
+.m-hub-search:active,
+.m-cal-ev-main:active,
+.m-plan-row:active,
+.m-row:active,
+.m-list-row:active,
+.m-tray-main:active,
+.mem-open:active,
+.m-hub-support > summary:active {
+  transform: scale(0.99);
+}
+.m-hub-item:not([aria-current="page"]):active,
+.m-hub-search:active,
+.m-cal-ev-main:active,
+.m-plan-row:active,
+.m-row:active,
+.m-hub-support > summary:active {
+  box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.07);
 }

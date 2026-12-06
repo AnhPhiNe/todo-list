@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { MOODS } from '../lib/journal';
 import { dismissPlanInterest } from '../lib/betaInterest';
 import { PLANS, accountCode, fmtVnd, type Plan } from '../lib/plans';
-import { submitFeedback, type FeedbackKind } from '../lib/supabase';
+import { GUEST_FEEDBACK_MAX_CHARS, submitFeedback, type FeedbackKind } from '../lib/supabase';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { MoodFace } from '../pages/journal/parts';
 import { FEEDBACK_BONUS_CREDITS, FEEDBACK_BONUS_MIN_CHARS, useAuth } from '../store/auth';
@@ -12,6 +12,7 @@ import { AccountCode } from './AccountCode';
 import { Icon } from './Icon';
 import { useDialogFocus } from './useDialogFocus';
 import { useKeyboardInset } from '../mobile/BottomSheet';
+import './FeedbackModal.css';
 
 const KINDS: Array<{ id: FeedbackKind; label: string; tone: string; ph: string }> = [
   { id: 'bug', label: 'Báo lỗi', tone: 'rose', ph: 'Bạn đang bấm ở đâu và điều gì xảy ra khác mong đợi?' },
@@ -68,8 +69,12 @@ export function FeedbackModal() {
   const activeKind = KINDS.find((k) => k.id === kind) ?? KINDS[1];
   const chosenPlan = PLANS.find((p) => p.id === planId) ?? null;
   const code = accountCode(user?.id);
+  // Góp ý và báo lỗi gửi được khi chưa đăng nhập (RPC submit_guest_feedback, có chặn spam ở máy chủ).
+  // Ý định trả phí và mua gói vẫn cần tài khoản để biết cộng lượt cho ai.
+  const needsAccount = configured && (interestMode || buyMode);
+  const guest = configured && !user;
   const canSend =
-    (!configured || Boolean(user)) &&
+    (!needsAccount || Boolean(user)) &&
     (interestMode ? interest !== null && Boolean(user) : buyMode ? chosenPlan !== null && contact.trim().length >= 3 : message.trim().length >= 3);
   // lời mời chỉ cho tài khoản thường chưa nhận lượt tặng; cột chưa có thì coi như chưa nhận
   const offersBonus = purpose === 'general' && Boolean(user) && profile?.feedbackBonusGranted !== true && !profile?.aiTrialExempt && profile?.plan !== 'pro';
@@ -160,7 +165,7 @@ export function FeedbackModal() {
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)}>
-            <div className="nmod-b" style={{ gap: 12, padding: '14px 20px 16px' }}>
+            <div className="nmod-b fb-body">
               {interestMode ? (
                 <>
                   <div>Sau beta, Trợ lý dự kiến có hai gói: {PLANS.map((p) => `${p.name} ${fmtVnd(p.priceVnd)} cho ${p.credits} lượt`).join(' và ')}. Bạn có sẵn lòng trả phí để tiếp tục nhờ Nhịp xếp lại lịch không?</div>
@@ -186,7 +191,7 @@ export function FeedbackModal() {
               ) : buyMode ? (
                 <>
                   <div>Bạn quan tâm gói nào?</div>
-                  <div className="fb-kinds" role="group" aria-label="Chọn gói">
+                  <div className="fb-kinds fb-plans" role="group" aria-label="Chọn gói">
                     {PLANS.map((p) => (
                       <button key={p.id} type="button" className={`fb-kind gold${planId === p.id ? ' on' : ''}`} aria-pressed={planId === p.id} onClick={() => setPlanId(p.id)}>
                         {p.name} · {fmtVnd(p.priceVnd)} · {p.credits} lượt
@@ -201,7 +206,7 @@ export function FeedbackModal() {
                       value={contact}
                       maxLength={160}
                       aria-label="Cách để mình nhắn lại"
-                      placeholder="Email hoặc @Threads để mình nhắn lại"
+                      placeholder="Email hoặc @Threads"
                       onChange={(e) => setContact(e.target.value)}
                     />
                   </div>
@@ -213,7 +218,7 @@ export function FeedbackModal() {
                     <textarea
                       rows={4}
                       value={message}
-                      maxLength={1700}
+                      maxLength={guest ? GUEST_FEEDBACK_MAX_CHARS - 200 : 1700}
                       aria-label="Mô tả lỗi gấp"
                       placeholder="Bạn bấm gì và lỗi xảy ra thế nào?"
                       onChange={(e) => {
@@ -280,7 +285,7 @@ export function FeedbackModal() {
                     <textarea
                       rows={3}
                       value={message}
-                      maxLength={2000}
+                      maxLength={guest ? GUEST_FEEDBACK_MAX_CHARS : 2000}
                       aria-label="Nội dung góp ý"
                       placeholder={activeKind.ph}
                       onChange={(e) => {
@@ -300,7 +305,7 @@ export function FeedbackModal() {
                       value={contact}
                       maxLength={160}
                       aria-label="Liên hệ (không bắt buộc)"
-                      placeholder="Email hoặc @Threads để mình phản hồi (tùy chọn)"
+                      placeholder="Email hoặc @Threads (tùy chọn)"
                       onChange={(e) => setContact(e.target.value)}
                     />
                   </div>
@@ -309,14 +314,14 @@ export function FeedbackModal() {
               )}
 
               {err && <div className="auth-err">{err}</div>}
-              {configured && !user && (
-                <button type="button" className="b sm" onClick={() => { close(); openAuth(); }}>Đăng nhập Google để góp ý</button>
+              {needsAccount && !user && (
+                <button type="button" className="b sm" onClick={() => { close(); openAuth(); }}>Đăng nhập Google để gửi</button>
               )}
             </div>
 
             <div className="nmod-f fb-foot">
               {!urgentMode && <span className="fb-meta">
-                Kèm trang {pathname} và loại thiết bị ({isMobile ? 'mobile' : 'desktop'}). {user ? 'Gắn với tài khoản đang đăng nhập.' : ''}
+                Kèm trang {pathname} và loại thiết bị ({isMobile ? 'mobile' : 'desktop'}).{user ? ' Gắn với tài khoản đang đăng nhập.' : guest ? ' Không cần đăng nhập.' : ''}
               </span>}
               <button type="submit" className="b w sm" disabled={busy || !canSend} aria-busy={busy}>
                 {busy ? 'Đang gửi…' : buyMode ? 'Gửi yêu cầu' : urgentMode ? 'Gửi báo lỗi' : 'Gửi góp ý'}

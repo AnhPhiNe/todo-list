@@ -174,7 +174,7 @@ describe('TaskEditor (hộp thoại)', () => {
     await user.type(title, 'Soạn slide mới');
     fireEvent.change(screen.getByLabelText('Ngày làm'), { target: { value: '2026-12-04' } });
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '14:00' } });
-    await user.click(screen.getByText('Thời lượng', { exact: false, selector: 'summary > span' }));
+    await user.click(screen.getByRole('button', { name: 'Khác' }));
     await user.click(screen.getByRole('button', { name: '90p' }));
     await user.click(screen.getByText('Hạn chót và trạng thái'));
     await user.click(screen.getByRole('checkbox', { name: 'Gấp' }));
@@ -259,7 +259,7 @@ describe('TaskEditor (hộp thoại)', () => {
     expect(composing.defaultPrevented).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
 
-    await user.click(screen.getByText('Thời lượng', { exact: false, selector: 'summary > span' }));
+    await user.click(screen.getByRole('button', { name: 'Khác' }));
     const dur = screen.getByLabelText('Thời lượng (phút)');
     await user.clear(dur);
     await user.type(dur, '60{Enter}');
@@ -290,6 +290,7 @@ describe('TaskEditor (hộp thoại)', () => {
     await user.clear(screen.getByLabelText('Tên việc'));
     expect(screen.getByRole('alert')).toHaveTextContent('Hãy đặt tên');
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Khác' }));
     fireEvent.change(screen.getByLabelText('Thời lượng (phút)'), { target: { value: '2000' } });
     expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
     expect(useStore.getState().history).toHaveLength(0);

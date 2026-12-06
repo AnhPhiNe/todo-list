@@ -4,6 +4,10 @@
 -- Trần được đặt tương đối với chi tiêu và số suất sẵn có nên không phụ thuộc dữ liệu cũ.
 begin;
 
+-- Các số trong tệp này viết theo mặc định 5 lượt thử cũ. Mặc định hiện là 3 (20261206130000_trial_credits_3.sql);
+-- đặt lại 5 trong giao dịch này (bị rollback ở cuối) để giữ nguyên các kiểm tra.
+alter table public.profiles alter column ai_credits set default 5;
+
 -- Đăng nhập Google lần đầu. p_meta = false mô phỏng trường hợp xấu nhất: lúc trigger chạy chưa có provider và email
 -- chưa xác nhận, nên chỉ nhận diện được ở lượt thử đầu tiên hoặc lần gửi góp ý đầu tiên.
 create function pg_temp.signup(p_id uuid, p_sub text, p_email text, p_meta boolean)

@@ -29,7 +29,7 @@ it('định dạng giá và mã tài khoản', () => {
   expect(accountCode(USER.id)).toBe('A1B2-C3D4');
   expect(accountCode(null)).toBe('');
   expect(PLANS.map((p) => p.id)).toEqual(['nhe', 'pro']);
-  expect(planLine(PLANS[0]!)).toBe('29.000đ · 60 lượt · khoảng 2 lần/ngày trong 1 tháng');
+  expect(planLine(PLANS[0]!)).toBe('29.000đ · 40 lượt · khoảng 1–2 lần/ngày trong 1 tháng');
 });
 
 describe('Hộp góp ý theo mục đích', () => {
@@ -66,7 +66,7 @@ describe('Hộp góp ý theo mục đích', () => {
     await waitFor(() => expect(screen.getByText('Cảm ơn bạn nhiều!')).toBeInTheDocument());
     const [row] = saved();
     expect(row.kind).toBe('idea');
-    expect(row.message).toBe('[Mua gói] Gói Pro (59.000đ, 150 lượt). Mã tài khoản: A1B2-C3D4');
+    expect(row.message).toBe('[Mua gói] Gói Pro (59.000đ, 100 lượt). Mã tài khoản: A1B2-C3D4');
     expect(row.contact).toBe('@tester');
   });
 });

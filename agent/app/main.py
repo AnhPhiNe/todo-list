@@ -36,6 +36,7 @@ from .budget import (
     estimated_micros,
     reserve_micros,
     step_reserve_micros,
+    turn_micros,
     used_micros,
 )
 from .config import get_settings
@@ -261,8 +262,14 @@ def _short(result: str) -> dict[str, Any]:
 
 
 def _turn_cost(meter: TurnMeter, msgs: list[Any], steps: int) -> tuple[int, int, UsageBreakdown]:
-    """Chi phí của lượt đã chạy xong: đo bằng token nếu mọi bước đều có số đo, nếu không thì ước theo số bước."""
-    calls = meter.model_calls or steps  # đồ thị không bọc MeteredModel vẫn tính theo số bước của đồ thị
+    """Chi phí của lượt đã chạy xong.
+
+    Đồ thị bọc `MeteredModel`: lấy số đo từng bước của `TurnMeter` (bước thiếu số đo tính mức xấu nhất).
+    Đồ thị không bọc: đo bằng token nếu mọi bước đều có số đo, nếu không thì ước theo số bước của đồ thị.
+    """
+    if meter.model_calls:
+        return turn_micros(settings, meter), meter.model_calls, meter.usage
+    calls = steps
     usage_info = extract_usage(msgs)
     measured_calls = sum(bool(getattr(m, "usage_metadata", None)) for m in msgs if isinstance(m, AIMessage))
     measured = calls > 0 and measured_calls == calls and usage_info.total_tokens > 0
@@ -270,10 +277,17 @@ def _turn_cost(meter: TurnMeter, msgs: list[Any], steps: int) -> tuple[int, int,
     return (estimated_micros(settings, calls) if cost is None else cost), calls, usage_info
 
 
-async def _settle_unfinished(ticket: TurnTicket, meter: TurnMeter) -> QuotaInfo | None:
-    """Đối soát lượt dừng giữa chừng: ghi theo số bước đã gọi model, chỉ hoàn lượt khi chưa gọi model lần nào."""
+async def _settle_unfinished(ticket: TurnTicket, meter: TurnMeter, *, server_fault: bool) -> QuotaInfo | None:
+    """Đối soát lượt dừng giữa chừng.
+
+    Chi phí = token đo được của các bước đã xong + mức xấu nhất cho bước đã gửi mà chưa đo được (đang chạy dở).
+    Sổ chi phí ngày luôn ghi khoản này, kể cả khi hoàn lượt. Lỗi phía máy chủ (quá cỡ, hết giờ, lỗi model)
+    thì hoàn lượt cho người dùng; người dùng tự ngắt thì chỉ hoàn khi chưa gọi model lần nào.
+    """
     calls = meter.model_calls
-    return await settle_turn(ticket, estimated_micros(settings, calls), calls == 0, settings, model_calls=calls)
+    usage_info = meter.usage if meter.measured_calls else None
+    refund = server_fault or calls == 0
+    return await settle_turn(ticket, turn_micros(settings, meter), refund, settings, model_calls=calls, usage=usage_info)
 
 
 async def _run(
@@ -288,7 +302,8 @@ async def _run(
 ) -> AsyncIterator[dict[str, str]]:
     """Chạy đồ thị, trả từng sự kiện và đối soát lượt theo mã đã giữ chỗ.
 
-    Hủy, lỗi hay hết giờ thì ghi chi phí theo số bước đã gọi model (0 bước ghi 0) và chỉ hoàn lượt khi chưa gọi model.
+    Hủy, lỗi hay hết giờ thì ghi token đo được của các bước đã xong cộng mức xấu nhất cho bước đang dở (0 bước ghi 0).
+    Lỗi phía máy chủ thì hoàn lượt; người dùng ngắt luồng thì chỉ hoàn khi chưa gọi model.
     """
     meter = meter or TurnMeter()
     # Node của LangGraph chạy trong task con, chép ngữ cảnh này nên MeteredModel thấy đúng bộ đếm của lượt.
@@ -380,14 +395,20 @@ async def _run(
         log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens, "model_calls": meter.model_calls}))
         raise
     except Exception as e:  # noqa: BLE001 — máy chủ chỉ gửi thông báo gọn qua SSE
-        log.error("agent_error thread=%s error_type=%s model_calls=%s", thread_id, type(e).__name__, meter.model_calls)
+        log.error(
+            "agent_error thread=%s error_type=%s model_calls=%s measured_calls=%s",
+            thread_id,
+            type(e).__name__,
+            meter.model_calls,
+            meter.measured_calls,
+        )
         _forget(graph, thread_id)
         if plan_tokens:
             usage.add(plan_tokens)
         completed = True
         if ticket and not settled:
             settled = True
-            updated = await _settle_unfinished(ticket, meter)
+            updated = await _settle_unfinished(ticket, meter, server_fault=True)
             if updated:
                 yield _sse("quota", updated.to_dict())
         if isinstance(e, TimeoutError):
@@ -407,7 +428,7 @@ async def _run(
         if ticket and not settled:
             # Hủy hoặc ngắt luồng giữa chừng: đối soát trong vùng chắn hủy để sổ không giữ trọn khoản dự trù.
             with anyio.CancelScope(shield=True):
-                await _settle_unfinished(ticket, meter)
+                await _settle_unfinished(ticket, meter, server_fault=False)
         current_meter.set(None)
 
 

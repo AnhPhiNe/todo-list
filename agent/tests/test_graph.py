@@ -42,9 +42,11 @@ async def test_vong_lap_de_xuat_roi_cho_duyet(snap):
     ops = st.values["ops"]
     assert len(ops) == 1 and ops[0]["type"] == "schedule" and ops[0]["args"]["start"] == 540
     assert "đề xuất" in final_text(st.values["messages"])
-    # mô hình nhận lời nhắc hệ thống có ngày hôm nay và luật về dữ liệu không đáng tin
-    sys = model.seen[0][0]
-    assert isinstance(sys, SystemMessage) and "2026-11-22" in sys.content and "DỮ LIỆU" in sys.content
+    # mô hình nhận lời nhắc cố định (luật về dữ liệu không đáng tin, không có ngày) rồi khối bối cảnh có ngày hôm nay
+    # đứng ngay trước câu người dùng (v16)
+    sys, ctx, human = model.seen[0]
+    assert isinstance(sys, SystemMessage) and "DỮ LIỆU" in sys.content and "2026-11-22" not in sys.content
+    assert isinstance(ctx, SystemMessage) and "2026-11-22" in ctx.content and isinstance(human, HumanMessage)
     # kết quả công cụ quay lại mô hình dưới dạng JSON
     assert any(getattr(m, "name", None) == "get_tasks" for m in model.seen[1])
     await g.ainvoke(Command(resume=[{"op_id": "op1", "accept": True}]), cfg)

@@ -27,7 +27,7 @@ export interface QuotaUpdate {
 
 export type FeedbackPurpose = 'general' | 'plan-interest' | 'urgent-bug' | 'buy-plan';
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
-export const FREE_BETA_CREDITS = 5;
+export const FREE_BETA_CREDITS = 3;
 /** Số lượt tặng thêm một lần cho góp ý đầu tiên có nội dung, và độ dài tối thiểu của nội dung đó. */
 export const FEEDBACK_BONUS_CREDITS = 3;
 export const FEEDBACK_BONUS_MIN_CHARS = 20;
@@ -104,7 +104,7 @@ export function creditBreakdown(profile: UserProfile | null): { trial: number; p
   return { trial, paid: total - trial, total };
 }
 
-/** "Còn 3/5 lượt" khi chỉ có lượt thử; có lượt mua thì chỉ nói số còn lại ("Còn 62 lượt"). */
+/** "Còn 2/3 lượt" khi chỉ có lượt thử; có lượt mua thì chỉ nói số còn lại ("Còn 62 lượt"). */
 function creditsPhrase(profile: UserProfile | null): string {
   return (profile?.aiPaidCredits ?? 0) > 0 ? `Còn ${remainingCredits(profile)} lượt` : `Còn ${remainingCredits(profile)}/${totalCredits(profile)} lượt`;
 }

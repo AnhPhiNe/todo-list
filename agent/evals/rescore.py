@@ -29,6 +29,7 @@ def main() -> None:
                     r.get("input_tokens", 0),
                     r.get("cached_tokens", 0),
                     r.get("output_tokens", 0),
+                    r.get("cache_write_tokens", 0),
                 )
                 if r["case_id"] not in cases:
                     continue

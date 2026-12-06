@@ -37,7 +37,7 @@ export function getDeviceId(): string {
 
 /** Nhận diện trình duyệt nhúng trong app (Threads, Instagram, Facebook, Zalo, Line) nơi Google OAuth thường bị chặn 403. */
 export function isInAppBrowser(ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''): boolean {
-  return /(FBAN|FBAV|Instagram|Barcelona|Threads|Zalo|Line\/|MicroMessenger|; wv\))/i.test(ua);
+  return /(FBAN|FBAV|Instagram|Barcelona|Threads|Zalo|TikTok|musical_ly|Bytedance|Line\/|MicroMessenger|; wv\))/i.test(ua);
 }
 
 export type FeedbackKind = 'bug' | 'idea' | 'feeling';
@@ -53,6 +53,41 @@ export interface FeedbackPayload {
 }
 
 const LOCAL_FB_KEY = 'nhip-local-feedback';
+
+/** Trần độ dài góp ý của khách chưa đăng nhập; khớp với submit_guest_feedback (migration 20261206090000). */
+export const GUEST_FEEDBACK_MAX_CHARS = 1500;
+/** Số liên kết tối đa trong một góp ý của khách (máy chủ từ chối nếu nhiều hơn). */
+export const GUEST_FEEDBACK_MAX_LINKS = 2;
+
+const GUEST_ERRORS: Record<string, string> = {
+  slow_down: 'Bạn vừa gửi góp ý gần đây. Hãy thử lại sau ít phút nhé.',
+  busy: 'Hộp góp ý cho khách đang tạm đầy. Bạn thử lại sau, hoặc đăng nhập để gửi ngay nhé.',
+  invalid: `Góp ý chưa gửi được: tối đa ${GUEST_FEEDBACK_MAX_CHARS} ký tự và ${GUEST_FEEDBACK_MAX_LINKS} liên kết.`,
+};
+
+/**
+ * Khách chưa đăng nhập: gọi RPC submit_guest_feedback (chỉ ghi, không đọc lại). Máy chủ kiểm nội dung và chặn spam theo
+ * IP, mã thiết bị và trần chung; client kiểm trước độ dài và số liên kết để báo lỗi sớm.
+ */
+async function submitGuestFeedback(
+  client: SupabaseClient,
+  row: { kind: FeedbackKind; mood: number | null; message: string; contact: string | null; page: string | null; viewport: string | null },
+): Promise<{ ok: boolean; error?: string }> {
+  const links = row.message.match(/(https?:\/\/|www\.)/gi)?.length ?? 0;
+  if (row.message.length > GUEST_FEEDBACK_MAX_CHARS || links > GUEST_FEEDBACK_MAX_LINKS) return { ok: false, error: GUEST_ERRORS.invalid };
+  const { data, error } = await client.rpc('submit_guest_feedback', {
+    p_kind: row.kind,
+    p_mood: row.mood,
+    p_message: row.message,
+    p_contact: row.contact,
+    p_page: row.page,
+    p_viewport: row.viewport,
+    p_device: getDeviceId() || null,
+  });
+  if (error) return { ok: false, error: 'Chưa gửi được lúc này, bạn thử lại sau giây lát nhé.' };
+  if (data === 'ok') return { ok: true };
+  return { ok: false, error: (typeof data === 'string' && GUEST_ERRORS[data]) || 'Chưa gửi được lúc này, bạn thử lại sau giây lát nhé.' };
+}
 
 /** Gửi góp ý lên bảng public.feedback của Supabase (hoặc lưu tạm cục bộ khi chạy local chưa gắn Supabase). */
 export async function submitFeedback(payload: FeedbackPayload): Promise<{ ok: boolean; error?: string; localOnly?: boolean }> {
@@ -79,7 +114,7 @@ export async function submitFeedback(payload: FeedbackPayload): Promise<{ ok: bo
     return { ok: true, localOnly: true };
   }
 
-  if (!payload.userId) return { ok: false, error: 'Hãy đăng nhập Google để gửi góp ý cho bản beta.' };
+  if (!payload.userId) return submitGuestFeedback(supabase, row);
   const { data, error } = await supabase.rpc('submit_beta_feedback', {
     p_kind: row.kind,
     p_mood: row.mood,

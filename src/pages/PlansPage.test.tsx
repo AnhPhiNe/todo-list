@@ -48,8 +48,8 @@ describe('Trang Gói và lượt', () => {
     expect(screen.getByText('Mỗi lượt là một lần nhờ Trợ lý. Duyệt đề xuất không tốn lượt.')).toBeInTheDocument();
     expect(screen.getByText('29.000đ')).toBeInTheDocument();
     expect(screen.getByText('59.000đ')).toBeInTheDocument();
-    expect(screen.getByText('60 lượt Trợ lý')).toBeInTheDocument();
-    expect(screen.getByText('150 lượt Trợ lý')).toBeInTheDocument();
+    expect(screen.getByText('40 lượt Trợ lý')).toBeInTheDocument();
+    expect(screen.getByText('100 lượt Trợ lý')).toBeInTheDocument();
     expect(screen.getAllByText('Không hết hạn')).toHaveLength(2);
     expect(screen.getByText('Lợi hơn · −19%')).toBeInTheDocument();
     expect(screen.queryByText(/Tiết kiệm/)).toBeNull();

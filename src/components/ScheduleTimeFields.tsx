@@ -1,8 +1,9 @@
-import { useId, type RefObject } from 'react';
+import { useId, useState, type RefObject } from 'react';
 import { fmtClock, fmtDuration, parseClock } from '../lib/time';
 import { DURATION_MIN, MAX_DURATION } from '../lib/taskEdit';
 
-const PRESETS = [15, 30, 45, 60, 90, 120];
+const BASE = [15, 30, 45, 60];
+const MORE = [90, 120];
 
 interface Props {
   start: string;
@@ -20,6 +21,7 @@ export function ScheduleTimeFields({
   start, duration, onStart, onDuration, onStartBlur, startRef, disabled, startError, durationError,
 }: Props) {
   const id = useId();
+  const [more, setMore] = useState(false);
   const startMinute = parseClock(start);
   const minutes = Number(duration);
   const endMinute = startMinute === null || !duration || !Number.isInteger(minutes)
@@ -27,6 +29,12 @@ export function ScheduleTimeFields({
     : startMinute + minutes;
   const end = endMinute !== null && endMinute >= 0 && endMinute <= 1440 ? fmtClock(endMinute) : '';
   const durationLabel = Number.isInteger(minutes) && minutes > 0 ? fmtDuration(minutes) : '';
+  const custom = !BASE.includes(minutes);
+  const expanded = more || custom;
+  const chip = (value: number) => (
+    <button key={value} type="button" className={`te-chip${minutes === value ? ' on' : ''}`}
+      aria-pressed={minutes === value} disabled={disabled} onClick={() => onDuration(String(value))}>{value}p</button>
+  );
 
   return (
     <div className="te-time-fields">
@@ -50,26 +58,28 @@ export function ScheduleTimeFields({
       </div>
       {startError && <p className="te-err" id={id + '-start'} role="alert">{startError}</p>}
       {endMinute === 1440 && <p className="te-subtle" id={id + '-midnight'}>Kết thúc lúc 24:00 cùng ngày</p>}
-      <details className="te-disclosure te-duration">
-        <summary>
-          <span>Thời lượng{durationLabel && <span className="te-duration-value"> · {durationLabel}</span>}</span>
-        </summary>
-        <div className="te-disclosure-body">
-          <div className="te-chips" role="group" aria-label="Thời lượng có sẵn">
-            {PRESETS.map((value) => (
-              <button key={value} type="button" className={`te-chip${minutes === value ? ' on' : ''}`}
-                aria-pressed={minutes === value} onClick={() => onDuration(String(value))}>{value}p</button>
-            ))}
-          </div>
-          <label className="te-inline te-field">
-            <input type="number" inputMode="numeric" min={DURATION_MIN} max={MAX_DURATION} className="te-input"
-              value={duration} aria-label="Thời lượng (phút)" aria-invalid={Boolean(durationError)}
-              aria-describedby={durationError ? id + '-duration' : undefined}
-              onChange={(e) => onDuration(e.currentTarget.value)} />
-            <span className="te-unit">phút</span>
-          </label>
+      <div className="te-field te-duration">
+        <span className="te-duration-head" id={id + '-dl'}>
+          Thời lượng{durationLabel && <span className="te-duration-value"> · {durationLabel}</span>}
+        </span>
+        <div className="te-chips" role="group" aria-labelledby={id + '-dl'}>
+          {BASE.map(chip)}
+          <button type="button" className={`te-chip${custom ? ' on' : expanded ? ' open' : ''}`} aria-pressed={custom} aria-expanded={expanded}
+            disabled={disabled} onClick={() => { if (!custom) setMore((v) => !v); }}>Khác</button>
         </div>
-      </details>
+        {expanded && (
+          <div className="te-chips te-duration-more">
+            {MORE.map(chip)}
+            <label className="te-inline">
+              <input type="number" inputMode="numeric" min={DURATION_MIN} max={MAX_DURATION} className="te-input"
+                value={duration} disabled={disabled} aria-label="Thời lượng (phút)" aria-invalid={Boolean(durationError)}
+                aria-describedby={durationError ? id + '-duration' : undefined}
+                onChange={(e) => onDuration(e.currentTarget.value)} />
+              <span className="te-unit">phút</span>
+            </label>
+          </div>
+        )}
+      </div>
       {durationError && <p className="te-err" id={id + '-duration'} role="alert">{durationError}</p>}
     </div>
   );

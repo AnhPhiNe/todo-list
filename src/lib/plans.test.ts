@@ -2,7 +2,7 @@ import { PLANS, bestValuePlanId, perCreditVnd, savingsPct } from './plans';
 
 describe('giá mỗi lượt', () => {
   it('làm tròn đến chục đồng từ PLANS', () => {
-    expect(PLANS.map(perCreditVnd)).toEqual([480, 390]);
+    expect(PLANS.map(perCreditVnd)).toEqual([730, 590]);
   });
   it('tiết kiệm tính từ PLANS: Pro ~19%, Nhẹ không tiết kiệm', () => {
     expect(savingsPct(PLANS[1]!)).toBe(19);

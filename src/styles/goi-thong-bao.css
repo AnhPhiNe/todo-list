@@ -194,7 +194,7 @@
 .notify-row--stack + .notify-row{margin-top:3px}
 .notify-sec b{display:block;font-size:14px}
 .notify-row span{display:block;font-size:12.5px;line-height:1.42;color:var(--tx3,rgba(255,255,255,.74));margin-top:2px}
-.notify-status,.notify-hint,.notify-install{margin:5px 0 0;font-size:12.5px;line-height:1.45;color:var(--tx3,rgba(255,255,255,.78))}
+.notify-status,.notify-hint{margin:5px 0 0;font-size:12.5px;line-height:1.45;color:var(--tx3,rgba(255,255,255,.78))}
 .notify-status{color:#FFD27A}
 .notify-sec--mobile .nsw{width:54px;height:32px}
 .notify-sec--mobile .nsw i{top:2.5px;left:3px;width:24px;height:24px}
