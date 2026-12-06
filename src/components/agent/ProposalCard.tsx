@@ -75,7 +75,13 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
         const someSafe = safeOps.some((o) => chosen.has(o.id));
         return (
           <div key={day || 'all'}>
-            {day && (
+            {day && ops.length === 1 && (
+              // nhóm một mục: chỉ ghi tên nhóm, ô tích của chính mục đó là đủ
+              <div className="pday solo">
+                {dayName(day)}
+              </div>
+            )}
+            {day && ops.length > 1 && (
               <label className="pday">
                 <input
                   type="checkbox"
