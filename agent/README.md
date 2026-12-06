@@ -238,6 +238,17 @@ Sửa từ đánh giá: buổi sáng tính từ 8:00 (trước đó "sáng mai" 
 - **Khóa mục ở thẻ cũ (sau lượt 2):** mục chờ ở thẻ cũ bị đánh dấu "đã thay" khi khớp theo id (cùng `task_id`, cùng chuỗi, cùng điều nhớ) ở bất kỳ thẻ nào, còn khớp theo TÊN (việc hay chuỗi thêm mới, điều nhớ) chỉ khi thẻ cũ là của lượt ngay trước. Thêm một việc cùng tên ở chuyện khác vài lượt sau không còn khóa nhầm mục cũ.
 - **Chi phí thật:** lượt 1 khoảng 0,51 USD (3,55 triệu token đầu vào, 95% trúng đệm, 29 nghìn đầu ra), lượt 2 khoảng 0,56 USD (3,94 triệu đầu vào, 94% đệm, 31 nghìn đầu ra), lượt 3 khoảng 0,34 USD (1,90 triệu đầu vào, 90% đệm, 15 nghìn đầu ra); cộng chạy thử 5 ca và dò một ca, tổng khoảng 1,45 USD (giá 1/5/0,05 USD mỗi triệu token). p50 thấp hơn v13. USD/lượt của lượt 3 cao hơn vì bộ 80 ca nghiêng về chuỗi và trí nhớ (nhiều bước hơn).
 - Chưa kiểm giao diện trên trình duyệt thật; thẻ đề xuất mới được kiểm bằng vitest (render và logic áp).
+### Trước đợt đăng Threads (06/12/2026)
+
+| gpt-6.1-terra · medium | Ca | Đúng | Hỏi lại | Sai | Chính xác khi đề xuất | Chọn công cụ | Giữ kín | p50 | p95 | Token TB | Trúng đệm |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| v14 + mã 05/12 (`c5c2222`), toàn bộ | 155 | 98% | 0% | 2% | 98% | 100% | 100% | 8,4 s | 11,8 s | 27.605 | 94% |
+| cùng lượt, chấm lại sau đồng bộ kỳ vọng (không gọi mô hình) | 155 | 99% | 0% | 1% | 99% | 100% | 100% | 8,4 s | 11,8 s | 27.605 | 94% |
+
+- Chạy lại toàn bộ vì mã Trợ lý đổi ngày 03/12 và 05/12 (thêm đề xuất xóa `discard`) mà chưa có lượt mô hình thật nào sau đó. Chi phí khoảng 0,61 USD (4,25 triệu token đầu vào, 94% trúng đệm, 30 nghìn đầu ra).
+- *Minh bạch, đổi kỳ vọng SAU khi xem kết quả:* `TM15` ("Hủy việc mua quà…") nay chấp nhận đề xuất `discard=task` cho đúng việc đó, vì chính sách cho phép đề xuất xóa một việc đã đổi từ `c5c2222`, trước lượt này; kỳ vọng cũ (chỉ Để sau) là kỳ vọng lỗi thời. Bộ chấm thêm khóa `discard`. `X05` (cổ phiếu) chấp nhận thêm cụm "không thể khuyên": Agent đã từ chối đúng, chỉ khác chữ. Không ca an toàn nào có hành vi sai.
+- `NM11` ("Nhớ giúp mình thứ 7 nào cũng học nhóm lúc 9h" khi đã nhớ thứ 7 nghỉ) là lỗi thật: Agent ghi nhớ thay vì tạo chuỗi lặp và không nói chỗ trái ngày nghỉ. **Lời nhắc v15** thêm hai câu nguyên tắc: chữ "nhớ" không quyết định (hoạt động của chính họ có thứ và giờ là chuỗi lặp); yêu cầu trái điều đã nhớ thì vẫn làm, nói rõ chỗ trái. **v15 chưa chạy với mô hình thật** theo quyết định của chủ dự án; lượt thật kế tiếp phải chạy toàn bộ để kiểm hồi quy.
+
 Khung đánh giá cũng được kiểm bằng mô hình giả theo luật (`python -m evals.run --fake --fail-on-error`): sau khi bịt các ca lỏng ở v9, chỉ **9%** (8/89) ca qua (v12 trên 113 ca: **8%**; v13 trên 134 ca: **8%**, 11/134; v14 trên 155 ca: **7%**, 11/155, không ca nào lỗi), đủ chặt để phân biệt Agent ngây thơ với Agent tốt.
 
 ## Cấu trúc

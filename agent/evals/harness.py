@@ -163,6 +163,8 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "status" in want and a.get("status") != want["status"]:
         return False
+    if "discard" in want and a.get("discard") != want["discard"]:
+        return False
     return not ("due_in" in want and a.get("due") not in want["due_in"])
 
 
