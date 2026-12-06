@@ -46,6 +46,7 @@ export function MobileAssistant() {
 }
 
 export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
+  const tone = useCardTone();
   const [consent, setConsent] = useState(hasConsent);
   const { msgs, busy, fallback, clear, setPanel, setFallback } = useAssistant();
   const data = useStore((s) => s.data);
@@ -86,7 +87,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const icon = <Firefly size={56} />;
 
   return (
-    <div className="pg-ai m-ai">
+    <div className={`pg-ai m-ai ${tone === 'light' ? 'day' : ''}`}>
       <header className={'m-ai-head ' + (isSheet ? 'sheet' : 'm-topbar')}>
         <div className="m-ai-title">
           <Firefly size={30} />

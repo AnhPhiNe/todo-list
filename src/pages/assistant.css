@@ -263,3 +263,24 @@
 .pg-ai .prop.dark .pbar{background:#2FA77D}
 .pg-ai .prop .pbar.mem{background:#B9A6FF}
 .pg-ai .prop.dark .pbar.mem{background:#A68CFF}
+
+/* ===== Một tông theo trời. Ban ngày: khung xanh trời, mọi thứ bên trong (bong bóng, thẻ, ô nhập) sáng.
+   Trời tối: khung tối, bong bóng và thẻ xanh đêm. Không còn trộn khung xanh + bong bóng đen + thẻ trắng. ===== */
+.agent-panel.day{background:linear-gradient(180deg,rgba(64,122,196,.9),rgba(46,96,164,.92));border-color:rgba(255,255,255,.3)}
+.agent-panel.day .ap-h{border-bottom-color:rgba(255,255,255,.18)}
+.pg-ai.day .a .tx{background:rgba(255,255,255,.94);border-color:rgba(255,255,255,.7);color:#16263F;box-shadow:0 8px 20px -14px rgba(10,30,70,.55)}
+.pg-ai.day .a .tx strong{color:#0F2A3D}
+.pg-ai.day .trace summary{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.3);color:#fff}
+.pg-ai.day .trace ol{color:rgba(255,255,255,.88)}
+.pg-ai.day .steps span{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.3);color:#fff}
+.pg-ai.day .thinking{background:#FFF6D6;border-color:#F3DC98;color:#7A5200}
+.pg-ai.day .dots{background-image:radial-gradient(circle,#D99A00 2.5px,transparent 3px)}
+.pg-ai.day .composer{background:rgba(255,255,255,.94);border-color:rgba(255,255,255,.7);box-shadow:0 8px 20px -14px rgba(10,30,70,.5)}
+.pg-ai.day .composer:focus-within{background:#fff;border-color:#9CC8F5}
+.pg-ai.day .composer textarea{color:#16263F}
+.pg-ai.day .composer textarea::placeholder{color:#64748B}
+.pg-ai.day .composer .send-btn:not(:disabled){background:#22C58B;color:#0F2A3D;border-color:transparent}
+.pg-ai.day .composer .send-btn:disabled{background:#E3E7EE;color:#94A3B8;opacity:1}
+.pg-ai.day .ai-foot .ai-priv{color:#fff}
+/* trang Trợ lý toàn màn hình ban ngày: phủ cùng màu xanh trời với khung trượt, để nội dung sáng không nằm trên nền xanh đen */
+.pg-ai.day:not(.agent-panel):not(.m-ai){border-radius:inherit;background:linear-gradient(180deg,rgba(64,122,196,.35),rgba(52,106,178,.82) 30%,rgba(46,96,164,.9))}
