@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store/store';
+import { InAppBrowserNotice } from './InAppBrowserNotice';
 import { FocusGoalPicker } from './FocusGoalPicker';
 import { useDialogFocus } from './useDialogFocus';
 
@@ -69,6 +70,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
             <p>Gieo một việc hôm nay. Khi bạn làm xong, hoa sẽ nở trên đồi.</p>
           </div>
         </div>
+        <InAppBrowserNotice />
         <div className="wl-sec" role="radiogroup" aria-label="Cách bắt đầu">
           {opt('blank', 'Bắt đầu từ trang trắng', 'Sạch sẽ, thêm việc đầu tiên')}
           {opt('demo', 'Xem thử với dữ liệu mẫu', 'Có sẵn việc & nhật ký mẫu')}

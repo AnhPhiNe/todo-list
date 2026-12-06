@@ -4,6 +4,7 @@ import { useGoogleBusy } from '../../lib/googleCalendar';
 import { useClock } from '../../lib/useClock';
 import { FREE_BETA_CREDITS, useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
+import { InAppBrowserNotice } from '../InAppBrowserNotice';
 import { AssistantDataNotice } from './AssistantDataNotice';
 import { buildExample } from './previewExample';
 
@@ -47,6 +48,7 @@ export function DataNoticeDetails() {
 export function EnableAssistant({ icon, buttonClass, onEnable }: { icon: ReactNode; buttonClass: string; onEnable: () => void }) {
   return (
     <>
+      <InAppBrowserNotice />
       <div className="ic">{icon}</div>
       <h2>Bật Trợ lý Nhịp</h2>
       <ExamplePreview />
@@ -64,6 +66,7 @@ export function SignInAssistant({ icon, buttonClass }: { icon: ReactNode; button
   const openAuth = useAuth((s) => s.openAuthModal);
   return (
     <>
+      <InAppBrowserNotice />
       <div className="ic">{icon}</div>
       <h2>Đăng nhập để dùng Trợ lý Nhịp</h2>
       <p>
