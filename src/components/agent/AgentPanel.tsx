@@ -5,6 +5,7 @@ import { cancelPending } from '../../lib/agentActions';
 import { useAssistant } from '../../store/assistant';
 import { MemoryButton } from '../MemoryDialog';
 import { DelayedSkeleton, lazyPage } from '../../lib/lazyRoute';
+import { Firefly } from './Firefly';
 
 // khối chat nặng nên chỉ tải khi mở khung
 const AgentChat = lazyPage(() => import('./AgentChat').then((m) => ({ default: m.AgentChat })));
@@ -60,7 +61,7 @@ export function AgentPanel() {
   return (
     <aside className="agent-panel pg-ai" aria-label="Trợ lý Nhịp">
       <header className="ap-h">
-        <Icon name="spark" size={17} style={{ color: '#FFD27A' }} />
+        <Firefly size={24} />
         <b>Trợ lý Nhịp</b>
         <span className="ap-acts">
           <MemoryButton />

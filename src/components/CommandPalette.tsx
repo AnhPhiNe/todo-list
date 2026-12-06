@@ -67,7 +67,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           section: 'Thao tác nhanh',
           label: 'Nhờ Nhịp xếp các việc chưa có giờ',
           hint: 'Trợ lý',
-          icon: 'spark',
+          icon: 'firefly',
           tone: 'ai',
           run: () => askAgent('Xếp các việc chưa có giờ vào hôm nay và mấy ngày tới giúp mình'),
         },
@@ -164,7 +164,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     >
       <div ref={dialog} className="nmod" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Hỏi Nhịp">
         <div className="nmod-in">
-          <Icon name="spark" style={{ color: '#FFD27A' }} />
+          <Icon name="firefly" style={{ color: '#FFD27A' }} />
           <input
             ref={inputRef}
             value={q}

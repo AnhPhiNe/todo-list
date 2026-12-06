@@ -69,7 +69,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
       </div>
       <RailCreate />
       <button type="button" className="askb" onClick={onAsk}>
-        <Icon name="spark" size={17} style={{ color: '#FFD27A' }} />
+        <Icon name="firefly" size={17} style={{ color: '#FFD27A' }} />
         Hỏi Nhịp…<kbd>Ctrl K</kbd>
       </button>
       {GROUPS.map((g) => (
@@ -94,7 +94,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
       <RailInstallCard busy={authOpen || !(user || isWelcomed())} />
       {now >= 19 * 60 && (
         <button type="button" className="rail-eve" onClick={() => askAgent('Chuẩn bị cho ngày mai')}>
-          <Icon name="spark" size={14} style={{ color: '#FFD27A' }} />
+          <Icon name="firefly" size={14} style={{ color: '#FFD27A' }} />
           <span>Chuẩn bị ngày mai</span>
           <Icon name="arrow" size={14} />
         </button>

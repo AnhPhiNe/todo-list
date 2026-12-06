@@ -175,3 +175,17 @@
 .ai-retry:hover{background:rgba(255,255,255,.22)}
 .ai-retry:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.ai-retry{transition:none}}
+
+/* ===== Trợ lý đom đóm: avatar đổi theo giờ, màu bạc hà theo logo, vàng đom đóm cho trạng thái đang nghĩ ===== */
+.pg-ai .ic:has(>.firefly){width:auto;height:auto;background:none;border:0;box-shadow:none;border-radius:50%;filter:drop-shadow(0 12px 22px rgba(0,0,0,.4))}
+.pg-ai .a-av.ff{width:30px;height:30px;padding:0;background:none;border:0;border-radius:50%;box-shadow:0 6px 14px -4px rgba(0,0,0,.5),0 0 0 1.5px rgba(255,255,255,.16)}
+.pg-ai .u{background:linear-gradient(135deg,#2E8BFF,#5B6CFF);border-color:rgba(255,255,255,.18);color:#fff;box-shadow:0 10px 24px -14px rgba(70,110,255,.9)}
+.pg-ai .thinking{background:rgba(255,210,122,.12);border-color:rgba(255,210,122,.28);color:#FFE6A8}
+.pg-ai .dots{background-image:radial-gradient(circle,#FFD27A 2.5px,transparent 3px)}
+.pg-ai .steps span.run{background:rgba(255,210,122,.16);border-color:rgba(255,210,122,.34)}
+.pg-ai .prop{border-color:rgba(111,240,190,.32);background:linear-gradient(160deg,rgba(34,197,139,.15),rgba(255,255,255,.035))}
+.pg-ai .acts .b.w:not(:disabled){background:#22C58B;color:#0F2A3D;border-color:transparent;box-shadow:0 10px 22px -12px rgba(34,197,139,.95)}
+.pg-ai .acts .b.w:not(:disabled):hover{background:#36D29B}
+.agent-panel .ap-h .firefly{box-shadow:0 0 0 1.5px rgba(255,255,255,.16)}
+.agent-fab:has(>.firefly){background:none;padding:0;overflow:visible;border:0;box-shadow:0 14px 30px -8px rgba(0,0,0,.6),0 0 0 2px rgba(255,255,255,.32)}
+.agent-fab:has(>.firefly):hover{box-shadow:0 18px 36px -8px rgba(0,0,0,.65),0 0 0 2px rgba(255,255,255,.5)}

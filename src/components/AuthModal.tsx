@@ -85,7 +85,7 @@ export function AuthModal() {
         <div className="nmod-b" style={{ gap: 12, padding: '16px 20px 20px' }}>
           <ul className="auth-perks">
             <li>
-              <Icon name="spark" size={15} style={{ color: '#FFD27A' }} />
+              <Icon name="firefly" size={15} style={{ color: '#FFD27A' }} />
               <span>Dùng thử <b>Trợ lý Nhịp</b> để xếp lịch và chuẩn bị ngày mới</span>
             </li>
             <li>

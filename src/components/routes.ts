@@ -14,7 +14,7 @@ export const ROUTES: RouteDef[] = [
   { key: 'today', path: '/hom-nay', label: 'Hôm nay', icon: 'sun', group: 'Hằng ngày', hint: 'Bầu trời và việc hôm nay' },
   { key: 'inbox', path: '/hop-viec', label: 'Hộp việc', icon: 'inbox', group: 'Hằng ngày', hint: 'Thêm nhanh và phân loại' },
   { key: 'cal', path: '/lich', label: 'Lịch', icon: 'cal', group: 'Hằng ngày', hint: 'Xếp việc vào giờ' },
-  { key: 'ai', path: '/tro-ly', label: 'Trợ lý Nhịp', icon: 'spark', group: 'Hằng ngày', hint: 'Hỏi và nhờ Nhịp xếp giúp' },
+  { key: 'ai', path: '/tro-ly', label: 'Trợ lý Nhịp', icon: 'firefly', group: 'Hằng ngày', hint: 'Hỏi và nhờ Nhịp xếp giúp' },
   { key: 'goal', path: '/muc-tieu', label: 'Mục tiêu', icon: 'goal', group: 'Phát triển', hint: 'Mục tiêu và các chặng' },
   { key: 'habit', path: '/thoi-quen', label: 'Thói quen', icon: 'leaf', group: 'Phát triển', hint: 'Chuỗi ngày và 12 tuần' },
   { key: 'focus', path: '/tap-trung', label: 'Tập trung', icon: 'timer', group: 'Phát triển', hint: 'Đồng hồ và âm thanh nền' },
