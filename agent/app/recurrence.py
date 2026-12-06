@@ -47,6 +47,14 @@ def monthly_date(index: int, day: int) -> date:
     return date(year, month0 + 1, min(day, last))
 
 
+def moved_month_day(month_day: int, frm: date, to: date) -> int:
+    """Ngày trong tháng của chuỗi hằng tháng sau khi dời từ buổi frm (ngày lặp gốc) sang to. Giữ month_day khi to vẫn là buổi
+    của mẫu cũ trong tháng đó và hoặc ngày không đổi, hoặc buổi gốc là ngày cuối của tháng thiếu ngày (31 → 30/4); còn lại
+    theo ngày của to. Khớp movedMonthDay ở src/store/repeat.ts."""
+    on_pattern = to == monthly_date(month_index(to), month_day)
+    return month_day if on_pattern and (to.day == frm.day or frm.day < month_day) else to.day
+
+
 def occurs(anchor: date, d: date, weekdays: list[int], every_weeks: int = 1, month_day: int | None = None) -> bool:
     """Mẫu lặp có buổi vào ngày d (chưa xét ngày bắt đầu, kết thúc, ngày bỏ). anchor là ngày bắt đầu của chuỗi."""
     if month_day:

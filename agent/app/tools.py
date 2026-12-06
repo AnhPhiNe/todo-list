@@ -25,6 +25,7 @@ from .recurrence import (
     default_series_until,
     month_index,
     monthly_date,
+    moved_month_day,
     occurs,
     phase_start,
     rule_text,
@@ -901,11 +902,12 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
         "source_first_date": source.first_date,
         "source_start": source.start,
     }
-    # mẫu cách tuần / hằng tháng đi theo nhánh mới (hằng tháng: lặp vào ngày trong tháng của ngày mới); app so lại mẫu cũ
+    # mẫu cách tuần / hằng tháng đi theo nhánh mới (hằng tháng: ngày trong tháng theo moved_month_day, khớp app); app so lại mẫu cũ
     if every > 1:
         args |= {"every_weeks": every, "source_every_weeks": every}
     if month_day:
-        args |= {"monthly": True, "month_day": new_day.day, "source_month_day": month_day}
+        moved_day = moved_month_day(month_day, date.fromisoformat(selected.repeat_on), new_day)
+        args |= {"monthly": True, "month_day": moved_day, "source_month_day": month_day}
     return _review_series(ctx, args, source, selected)
 
 

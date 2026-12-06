@@ -78,8 +78,23 @@ async def lifespan(_app: FastAPI):
 
 
 # Phần chữ (câu hỏi, lịch sử, ảnh chụp dữ liệu) cộng đúng chỗ cho MỘT ảnh gửi kèm đã nén (data URL tối đa ~2 MB).
+# Trần tổng chặn khi đang nhận; phần chữ (thân trừ data URL của ảnh) vẫn chỉ tới TEXT_BODY_LIMIT_BYTES, kể cả khi không có ảnh.
 TEXT_BODY_LIMIT_BYTES = 600_000
 CHAT_BODY_LIMIT_BYTES = TEXT_BODY_LIMIT_BYTES + MAX_IMAGE_DATA_URL_CHARS + 64
+
+
+def text_part_too_large(body: bytes) -> bool:
+    """Phần chữ của thân /agent/chat (cả thân trừ data URL ảnh gửi kèm) vượt TEXT_BODY_LIMIT_BYTES. Thân không phải JSON
+    thì cả thân tính là chữ."""
+    if len(body) <= TEXT_BODY_LIMIT_BYTES:
+        return False
+    try:
+        parsed = json.loads(body)
+    except ValueError:
+        return True
+    image = parsed.get("image") if isinstance(parsed, dict) else None
+    image_len = len(image) if isinstance(image, str) else 0
+    return len(body) - image_len > TEXT_BODY_LIMIT_BYTES
 
 
 class _BodyTooLarge(HTTPException):
@@ -97,12 +112,20 @@ class ChatBodyLimit:
             return
         size = 0
         started = False
+        chunks: list[bytes] = []
 
         async def limited_receive():
             nonlocal size
             msg = await receive()
-            size += len(msg.get("body", b""))
+            if msg.get("type") != "http.request":
+                return msg
+            chunk = msg.get("body", b"")
+            size += len(chunk)
             if size > CHAT_BODY_LIMIT_BYTES:
+                raise _BodyTooLarge
+            chunks.append(chunk)
+            # đã nhận đủ: phần chữ (không tính ảnh) quá lớn thì chặn trước khi kiểm thân yêu cầu, giữ chỗ lượt hay ngân sách
+            if not msg.get("more_body", False) and size > TEXT_BODY_LIMIT_BYTES and text_part_too_large(b"".join(chunks)):
                 raise _BodyTooLarge
             return msg
 

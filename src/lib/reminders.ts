@@ -171,11 +171,19 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
   const leadOf = (t: Task) => validRemind(t.remindBefore) ?? (t.repeatSeriesId ? seriesRemind.get(t.repeatSeriesId) : undefined) ?? globalLead;
   const first = toIso(new Date(sinceMs));
   const last = addDays(toIso(now), REMINDER_DAYS - 1);
+  /** hết ngày `last`: nhắc báo trong cửa sổ, kể cả nhắc của việc ở ngày sau đó (nhắc trước tới 1440 phút) */
+  const windowEndMs = atMs(addDays(last, 1), 0);
+  const maxLead = Math.max(
+    globalLead,
+    ...[...seriesRemind.values()].map((m) => m ?? 0),
+    ...data.tasks.map((t) => validRemind(t.remindBefore) ?? 0),
+  );
+  const lastTaskDay = addDays(last, Math.ceil(maxLead / 1440));
   const nowMs = sinceMs;
   const out: Reminder[] = [];
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
 
-  const withRepeats = extendRepeatingTasks(data, first, last);
+  const withRepeats = extendRepeatingTasks(data, first, lastTaskDay);
   // thói quen đã có khối riêng trên lịch hôm đó thì khối ấy tự nhắc, không nhắc đôi
   const habitBlocks = new Set<string>();
   for (const t of withRepeats.tasks) {
@@ -184,10 +192,10 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
 
   for (const t of withRepeats.tasks) {
     if (t.status !== 'scheduled' || !t.date || t.start === undefined) continue;
-    if (t.date < first || t.date > last) continue;
+    if (t.date < first || t.date > lastTaskDay) continue;
     const lead = leadOf(t);
     const fire = atMs(t.date, t.start) - lead * 60000;
-    if (fire <= nowMs) continue;
+    if (fire <= nowMs || fire >= windowEndMs) continue;
     const lb = labelsById.get(t.labelId);
     const slug = iconSlugForLabel(t.labelId);
     out.push({
