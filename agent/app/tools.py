@@ -36,7 +36,10 @@ from .timeparse import (
 )
 
 MAX_LIST = 40
-MAX_OPS = 12
+# Một thời khóa biểu cả tuần cần ~20 tiết; khớp trần 24 quyết định của /agent/resume.
+MAX_OPS = 24
+# Giờ người dùng nói rõ được lẻ tới 5 phút như ô sửa việc của app (tiết học 8:55, 14:50). Trợ lý TỰ tìm giờ vẫn theo bội 15.
+TIME_STEP = 5
 # Trần tải ngày khi Trợ lý TỰ chọn giờ. Giờ người dùng nói rõ thì không chặn: đề xuất mang cờ over_capacity.
 HARD_DAY_CAP = 600
 DEFAULT_EARLIEST = 480  # Trợ lý TỰ tìm giờ trống từ 8:00; giờ người dùng nói rõ thì được sớm tới GRID_START
@@ -75,7 +78,7 @@ def default_series_until(first_date: str) -> str:
 
 # mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
 TASK_ID_DESC = "id việc từ get_tasks; buổi lặp có id dạng <series_id>:YYYY-MM-DD"
-START_DESC = CLOCK_DESC + ", phút chẵn 15 (00, 15, 30, 45)"
+START_DESC = CLOCK_DESC + ", phút chia hết cho 5 (giữ đúng giờ người dùng nói, như 8:55)"
 
 
 @dataclass
@@ -308,8 +311,8 @@ def slot_review(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | 
         return f"Ngày {day} không hợp lệ, dùng YYYY-MM-DD.", [], None
     if d < ctx.today:
         return "Không xếp vào ngày đã qua.", [], None
-    if start % 15:
-        return "Giờ bắt đầu phải chẵn 15 phút (00, 15, 30, 45).", [], None
+    if start % TIME_STEP:
+        return f"Giờ bắt đầu phải chia hết cho {TIME_STEP} phút.", [], None
     # Lưới Lịch của app (6:00–24:00) là giới hạn cứng; khung 8:00–22:00 chỉ là mặc định khi Trợ lý TỰ tìm giờ.
     earliest = _earliest_today(ctx, day)
     if start < earliest:
@@ -578,8 +581,9 @@ def _review_series(
     weekdays = args["weekdays"]
     if first < ctx.today or end < first or any(d not in range(7) for d in weekdays):
         return {"error": "Kiểm tra lại ngày bắt đầu, ngày kết thúc và các thứ đã chọn."}
-    if args["start"] < GRID_START or args["start"] + args["duration"] > GRID_END or args["start"] % 15:
-        return {"error": f"Giờ mỗi buổi phải nằm trong lưới Lịch {fmt_clock(GRID_START)}–24:00 và chẵn 15 phút. Nói rõ với người dùng."}
+    if args["start"] < GRID_START or args["start"] + args["duration"] > GRID_END or args["start"] % TIME_STEP:
+        grid = f"{fmt_clock(GRID_START)}–24:00"
+        return {"error": f"Giờ mỗi buổi phải nằm trong lưới Lịch {grid} và chia hết cho {TIME_STEP} phút. Nói rõ với người dùng."}
     shift_note = ""
     if not selected:
         first, shift_note = _first_after_passed(ctx, first, weekdays, args["start"])
@@ -689,7 +693,10 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
     args["title"] = " ".join(a.title.split())
     if not args["title"]:
         return {"error": "Cần tên cho chuỗi lịch."}
-    if dup := _same_new(ctx, "add_series", args["title"]):
+    # cùng tên mà khác giờ là hai chuỗi thật (lớp 11A15 dạy thứ 2 lúc 14:50 và thứ 6 lúc 13:00); chỉ chặn bản trùng giờ
+    # và trùng thứ, tức gọi lại đúng chuỗi đó lần hai
+    dup = _same_new(ctx, "add_series", args["title"])
+    if dup and dup.args.get("start") == args["start"] and set(dup.args.get("weekdays") or []) & set(args["weekdays"]):
         return {"error": f"Đã có đề xuất chuỗi “{dup.args['title']}” trong lượt này ({dup.id}); không đề xuất lại lần hai."}
     if a.end is not None:
         if a.end <= a.start:
@@ -1422,10 +1429,11 @@ def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
                 raise WhenError("Giờ bắt đầu 24:00 là nửa đêm, ngoài lưới Lịch (6:00–24:00). Nói rõ với người dùng.")
             out["start"] = fmt_clock(start)
             out["start_min"] = start
-            if start % 15:
-                lo = start - start % 15
+            if start % TIME_STEP:
+                lo = start - start % TIME_STEP
                 notes.append(
-                    f"Lịch xếp theo bội 15 phút: {fmt_clock(start)} không chẵn, gần nhất là {fmt_clock(lo)} hoặc {fmt_clock(lo + 15)}."
+                    f"Lịch xếp theo bội {TIME_STEP} phút: {fmt_clock(start)} không chẵn, "
+                    f"gần nhất là {fmt_clock(lo)} hoặc {fmt_clock(lo + TIME_STEP)}."
                 )
         if end is not None:
             if start is None:

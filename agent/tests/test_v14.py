@@ -53,7 +53,8 @@ def test_vi_pham_that_van_la_loi_du_nguoi_dung_chon():
     ctx = Ctx(snap(tasks=[task("a", "Đọc sách")]))
     assert "đã qua" in run_tool(ctx, "propose_schedule", {"task_id": "a", "date": SUN, "start": "09:00", "user_specified": True})["error"]
     assert "24:00" in run_tool(ctx, "propose_schedule", {"task_id": "a", "date": MON, "start": "23:30", "user_specified": True})["error"]
-    assert "chẵn 15" in run_tool(ctx, "propose_schedule", {"task_id": "a", "date": MON, "start": "09:10", "user_specified": True})["error"]
+    odd = {"task_id": "a", "date": MON, "start": "09:07", "user_specified": True}
+    assert "chia hết cho 5" in run_tool(ctx, "propose_schedule", odd)["error"]
     assert "HH:MM" in run_tool(ctx, "propose_schedule", {"task_id": "a", "date": MON, "start": "9h"})["error"]
 
 
@@ -183,7 +184,7 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v16"
+    assert PROMPT_VERSION == "v17"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
     assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "2 tuần một lần" in STATIC
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC
