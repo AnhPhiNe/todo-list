@@ -385,7 +385,7 @@ describe('MobileCalendar (P2)', () => {
     const dlg = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     const titleInput = within(dlg).getByRole('textbox', { name: 'Tên việc mới' });
     const timeInput = within(dlg).getByLabelText('Giờ bắt đầu') as HTMLInputElement;
-    fireEvent.click(within(dlg).getByText('Thời lượng', { exact: false, selector: 'summary > span' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Khác' }));
     const durInput = within(dlg).getByLabelText('Thời lượng (phút)') as HTMLInputElement;
     const saveBtn = within(dlg).getByRole('button', { name: 'Lưu vào Lịch' });
 
@@ -420,7 +420,7 @@ describe('MobileCalendar (P2)', () => {
     const dlg2 = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     fireEvent.change(within(dlg2).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Học sâu' } });
     fireEvent.change(within(dlg2).getByLabelText('Giờ bắt đầu'), { target: { value: '22:00' } });
-    fireEvent.click(within(dlg2).getByText('Thời lượng', { exact: false, selector: 'summary > span' }));
+    fireEvent.click(within(dlg2).getByRole('button', { name: 'Khác' }));
     fireEvent.click(within(dlg2).getByRole('button', { name: '120p' }));
     fireEvent.click(within(dlg2).getByRole('button', { name: 'Lưu vào Lịch' }));
 

@@ -797,9 +797,11 @@ export function MobileCalendar() {
           >
             <MIcon name="inbox" size={15} />
             <span>Chưa xếp</span>
-            <span className="m-num" style={{ padding: '1px 6px', borderRadius: 999, background: '#C83E25', color: '#fff', fontSize: 11.5, fontWeight: 800 }}>
-              {trayTasks.length}
-            </span>
+            {trayTasks.length > 0 && (
+              <span className="m-num" style={{ padding: '1px 6px', borderRadius: 999, background: '#C83E25', color: '#fff', fontSize: 11.5, fontWeight: 800 }}>
+                {trayTasks.length}
+              </span>
+            )}
           </button>
         ) : (
           <span />

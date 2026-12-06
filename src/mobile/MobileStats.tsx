@@ -162,10 +162,16 @@ export function MobileStats() {
             </div>
             <div style={{ paddingLeft: 14, borderLeft: '1px solid rgba(255,255,255,0.1)' }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(226,234,248,0.82)' }}>Duy trì thói quen</div>
-              <div className="m-num m-display" style={{ fontSize: 22, fontWeight: 800, marginTop: 3, color: '#9BF0C6' }}>{habPct}%</div>
-              <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.12)', marginTop: 8, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${habPct}%`, background: '#7CE3B0', borderRadius: 999 }} />
-              </div>
+              {data.habits.length === 0 ? (
+                <div style={{ fontSize: 12, marginTop: 6, color: 'rgba(220,230,246,0.72)' }}>Chưa có thói quen nào.</div>
+              ) : (
+                <>
+                  <div className="m-num m-display" style={{ fontSize: 22, fontWeight: 800, marginTop: 3, color: '#9BF0C6' }}>{habPct}%</div>
+                  <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.12)', marginTop: 8, overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${habPct}%`, background: '#7CE3B0', borderRadius: 999 }} />
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -291,6 +297,11 @@ export function MobileStats() {
             <div style={{ fontSize: 12, color: 'rgba(220,230,246,0.72)' }}>Chưa có phiên tập trung nào trong khoảng này.</div>
           )}
 
+          {!gh.enough ? (
+            <div style={{ paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 12, color: 'rgba(220,230,246,0.72)' }}>
+              Giờ vàng sẽ hiện sau vài phiên tập trung.
+            </div>
+          ) : (
           <div style={{ paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 12.5 }}>
               <span style={{ fontWeight: 700 }}>Giờ vàng · <span className="m-num" style={{ color: '#FFE49E' }}>{activeSlot.rangeText}</span></span>
@@ -331,6 +342,7 @@ export function MobileStats() {
             </div>
             {goldHint.open && <div style={{ fontSize: 12, color: 'rgba(226,234,248,0.82)' }}>Phù hợp nhất cho việc cần tập trung sâu</div>}
           </div>
+          )}
         </div>
 
           </>

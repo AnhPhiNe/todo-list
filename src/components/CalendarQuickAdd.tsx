@@ -4,9 +4,11 @@ import { BottomSheet } from '../mobile/BottomSheet';
 import { GRID_START, type CalendarSlot } from '../lib/calendar';
 import { isRealEnter } from '../lib/keys';
 import { DURATION_MIN, MAX_DURATION, TITLE_MAX } from '../lib/taskEdit';
-import { fmtClock, fmtDayMonth, parseClock, WEEKDAY_LONG, weekday } from '../lib/time';
+import { fmtClock, fmtDayMonth, parseClock, today, WEEKDAY_LONG, WEEKDAY_SHORT, weekday } from '../lib/time';
 import type { Label, RepeatRule } from '../store/types';
+import { Disclosure } from './Disclosure';
 import { Icon } from './Icon';
+import { LabelChips } from './LabelChips';
 import { RepeatPicker, validRepeat } from './RepeatPicker';
 import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { useDialogFocus } from './useDialogFocus';
@@ -20,6 +22,10 @@ interface NewTask {
   repeat?: RepeatRule;
 }
 
+/** Bản nháp giữ trong phiên: chạm ra ngoài hoặc Esc không làm mất chữ đã gõ; Hủy, nút đóng hoặc Lưu thì bỏ. */
+interface Draft { inbox: boolean; title: string; labelId: string; duration: string; repeat?: RepeatRule }
+let keptDraft: Draft | null = null;
+
 interface Props {
   slot?: CalendarSlot;
   labels: Label[];
@@ -31,12 +37,21 @@ interface Props {
 
 export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave, onClose }: Props) {
   const inbox = !slot;
-  const [title, setTitle] = useState('');
+  const [restored] = useState(() => (keptDraft && keptDraft.inbox === !slot ? keptDraft : null));
+  const [title, setTitle] = useState(restored?.title ?? '');
   const [date, setDate] = useState(slot?.date ?? '');
   const [start, setStart] = useState(() => slot ? fmtClock(slot.start) : '');
-  const [duration, setDuration] = useState(String(slot?.duration ?? 30));
-  const [labelId, setLabelId] = useState(() => labels.find((label) => label.id === 'canhan')?.id ?? labels[0]?.id ?? 'canhan');
-  const [repeat, setRepeat] = useState<RepeatRule>();
+  const [duration, setDuration] = useState(() => (slot ? String(slot.duration) : restored?.duration ?? '30'));
+  const [labelId, setLabelId] = useState(() => labels.find((label) => label.id === restored?.labelId)?.id
+    ?? labels.find((label) => label.id === 'canhan')?.id ?? labels[0]?.id ?? 'canhan');
+  const [repeat, setRepeat] = useState<RepeatRule | undefined>(restored?.repeat);
+  const discard = useRef(false);
+  const latest = useRef<Draft>({ inbox: !slot, title, labelId, duration, repeat });
+  latest.current = { inbox: !slot, title, labelId, duration, repeat };
+  useEffect(() => () => {
+    keptDraft = !discard.current && latest.current.title.trim() ? latest.current : null;
+  }, []);
+  const cancel = () => { discard.current = true; onClose(); };
   const titleRef = useRef<HTMLInputElement>(null);
   const sheet = variant === 'sheet';
   const dialog = useDialogFocus(!sheet, onClose, titleRef);
@@ -60,22 +75,22 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
     (date && startMinute !== null && !startError && !durationError && validRepeat(repeat, date))));
   const button = sheet ? 'm-btn' : 'b';
   const heading = inbox ? 'Thêm vào Hộp việc' : 'Thêm lịch mới';
-  const labelField = (
-    <label className="te-field">
-      <span>Nhãn</span>
-      <select className="te-input" value={labelId} onChange={(e) => setLabelId(e.currentTarget.value)}>
-        {labels.map((label) => <option key={label.id} value={label.id}>{label.name}</option>)}
-      </select>
-    </label>
-  );
+  const labelField = <LabelChips labels={labels} value={labelId} onChange={setLabelId} />;
+  const optionsSummary = [
+    !date ? '' : date === today() ? 'Hôm nay' : `${WEEKDAY_SHORT[weekday(date)]}, ${fmtDayMonth(date)}`,
+    labels.find((label) => label.id === labelId)?.name,
+    repeat?.cadence === 'daily' ? 'Hằng ngày' : repeat?.cadence === 'weekly' ? 'Hằng tuần' : 'Không lặp',
+  ].filter(Boolean).join(' · ');
 
   const save = (toInbox: boolean) => {
     const name = title.trim();
     if (!name || !validDuration) return;
     const chosenLabel = labels.find((label) => label.id === labelId)?.id ?? labels[0]?.id ?? 'canhan';
     if (toInbox) {
+      discard.current = true;
       onSave({ title: name, labelId: chosenLabel, duration: minutes });
     } else if (canSave && startMinute !== null) {
+      discard.current = true;
       onSave({ title: name, labelId: chosenLabel, duration: minutes, slot: { date, start: startMinute, duration: minutes }, repeat });
     }
   };
@@ -88,7 +103,7 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
           <h3>{heading}</h3>
           {date && <p className="te-subtle">{WEEKDAY_LONG[weekday(date)]}, {fmtDayMonth(date)}</p>}
         </div>
-        <button type="button" className={sheet ? 'm-icon-btn' : 'nx'} onClick={onClose} aria-label="Đóng">
+        <button type="button" className={sheet ? 'm-icon-btn' : 'nx'} onClick={cancel} aria-label="Đóng">
           <Icon name="x" size={18} />
         </button>
       </div>
@@ -100,13 +115,12 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
               aria-label="Tên việc mới" autoComplete="off" placeholder="Bạn cần làm gì?"
               onChange={(e) => setTitle(e.currentTarget.value)} />
           </label>
+          {restored && <p className="te-subtle" role="status">Đã khôi phục bản nháp lần trước.</p>}
           {slot ? (
             <>
               <ScheduleTimeFields start={start} duration={duration} onStart={setStart} onDuration={setDuration}
                 startError={startError} durationError={durationError} />
-              <details className="te-disclosure">
-                <summary>Tùy chọn lịch</summary>
-                <div className="te-disclosure-body">
+              <Disclosure title="Tùy chọn lịch" summary={optionsSummary}>
                   <label className="te-field">
                     <span>Ngày làm</span>
                     <input type="date" className="te-input" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
@@ -117,15 +131,14 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
                   <button type="button" className="te-link" disabled={!title.trim() || !validDuration} onClick={() => save(true)}>
                     Lưu vào Hộp việc
                   </button>
-                </div>
-              </details>
+              </Disclosure>
             </>
           ) : labelField}
         </div>
       </div>
       <div className={sheet ? 'te-sheet-foot' : 'nmod-f te-dialog-foot'}>
         <div className="te-foot">
-          <button type="button" className={button} onClick={onClose}>Hủy</button>
+          <button type="button" className={button} onClick={cancel}>Hủy</button>
           <button type="submit" className={sheet ? 'm-btn m-btn--primary m-btn--tall' : 'b w'} disabled={!canSave}>
             {inbox ? 'Lưu vào Hộp việc' : 'Lưu vào Lịch'}
           </button>

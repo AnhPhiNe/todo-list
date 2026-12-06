@@ -127,7 +127,7 @@ function TaskArchive({ desktop }: { desktop: boolean }) {
                         </div>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <div className="task-archive-actions task-archive-actions--fit">
                       <button
                         type="button"
                         className={btn}
@@ -144,7 +144,7 @@ function TaskArchive({ desktop }: { desktop: boolean }) {
                         aria-label={`Đưa về Hộp việc: ${t.title}`}
                         onClick={() => patchTask(t.id, { status: 'inbox', date: undefined, start: undefined }, `Đã đưa “${t.title}” về Hộp việc`)}
                       >
-                        Đưa về Hộp việc
+                        Về Hộp việc
                       </button>
                       <button
                         type="button"
