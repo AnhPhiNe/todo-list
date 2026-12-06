@@ -971,8 +971,11 @@ button.m-card:active {
 }
 
 /* Trên Hôm nay: nằm ngay phía trên thẻ "Sắp tới" để không che nút Tập trung */
+/* Trên Hôm nay: neo dưới thanh tiêu đề để không che hàng hoa lúc đang nở */
 .m-toast--today {
-  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 232px);
+  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  bottom: auto;
+  animation: mToastTopIn 0.28s var(--spring);
 }
 
 .m-toast--calendar {
@@ -1295,6 +1298,85 @@ button.m-card:active {
   animation: mReflWobble 2.8s ease-in-out infinite alternate;
 }
 
+/* Vườn Hôm nay: cây lắc theo gió, mọc lên khi mở, nảy khi chạm, bướm lượn */
+@keyframes mSway {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+.m-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mSway 3.4s ease-in-out infinite alternate;
+}
+.m-sway--bush { animation-name: mSwayBush; }
+@keyframes mSwayBush {
+  from { transform: skewX(-2.5deg); }
+  to { transform: skewX(2.5deg); }
+}
+
+@keyframes mGrow {
+  from { transform: scale(0.2); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.m-grow,
+.m-poke,
+.m-press {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.m-grow { animation: mGrow 0.55s var(--spring) backwards; }
+
+@keyframes mPoke {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.22, 0.82); }
+  60% { transform: scale(0.9, 1.14); }
+  100% { transform: scale(1); }
+}
+.m-poke { animation: mPoke 0.5s ease-out; }
+
+.m-press { transition: transform 0.18s var(--spring); }
+.m-flower:active .m-press { transform: scale(0.84); }
+.m-today-bush svg { transition: transform 0.25s var(--spring); transform-origin: 50% 100%; }
+.m-today-bush:active svg { transform: scale(0.86); }
+
+@keyframes mDropBob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-3.5px); }
+}
+.m-drop { animation: mDropBob 1.1s ease-in-out infinite alternate; }
+
+@keyframes mRaindrop {
+  0% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(30px); }
+}
+.m-raindrop { opacity: 0; animation: mRaindrop 0.55s ease-in forwards; }
+
+@keyframes mFlit {
+  0% { transform: translate(0, 0) rotate(8deg); }
+  25% { transform: translate(46px, -30px) rotate(-12deg); }
+  50% { transform: translate(14px, -58px) rotate(10deg); }
+  75% { transform: translate(-40px, -22px) rotate(-8deg); }
+  100% { transform: translate(0, 0) rotate(8deg); }
+}
+.m-butterfly {
+  position: absolute;
+  pointer-events: none;
+  line-height: 0;
+  animation: mFlit 15s ease-in-out infinite;
+}
+@keyframes mWingBeat {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0.35); }
+}
+.m-bfly-wings {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mWingBeat 0.22s ease-in-out infinite alternate;
+}
+
+.m-flower-tip { animation: mCardIn 0.24s var(--spring); }
+
 /* ===== Phản hồi thao tác (chạy theo thao tác, một lần): chạm vào, dòng mới mọc, chấm Hôm nay, ô thói quen, số chuỗi, vòng sáng, cột thống kê ===== */
 @keyframes mRowGrow {
   from { opacity: 0; transform: translateY(-8px) scale(0.985); }
@@ -1436,8 +1518,17 @@ html[data-night] .m-scene-wrap::after {
   .m-wave,
   .m-refl,
   .m-star,
-  .m-firefly {
+  .m-firefly,
+  .m-sway,
+  .m-grow,
+  .m-poke,
+  .m-drop,
+  .m-flower-tip {
     animation: none;
+  }
+  .m-flower:active .m-press,
+  .m-today-bush:active svg {
+    transform: none;
   }
   @keyframes mPageIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mViewIn { from { opacity: 0; } to { opacity: 1; } }
@@ -1458,6 +1549,8 @@ html[data-night] .m-scene-wrap::after {
   .m-birds,
   .m-smoke,
   .m-sail,
+  .m-butterfly,
+  .m-raindrop,
   .m-confetti {
     display: none;
   }

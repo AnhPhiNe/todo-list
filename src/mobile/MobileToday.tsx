@@ -1,5 +1,6 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ReplanDialog } from '../components/ReplanDialog';
+import { useFirstViewToday } from '../lib/feedback';
 import { greetFor } from '../lib/greeting';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { hasConsent } from '../lib/agentActions';
@@ -31,6 +32,21 @@ const CLOUDS = [
 
 const cssVars = (v: Record<string, string>) => v as CSSProperties;
 
+/** Mỗi cây một nhịp lắc riêng để vườn không đung đưa đều tăm tắp. */
+const swayStyle = (i: number): CSSProperties => ({ animationDuration: `${(3.1 + (i % 4) * 0.45).toFixed(2)}s`, animationDelay: `${-(i * 0.7).toFixed(1)}s` });
+
+const growStyle = (i: number): CSSProperties => ({ animationDelay: `${i * 70}ms` });
+
+/** Bướm lượn quanh vườn vào ban ngày. */
+const BUTTERFLIES = [
+  { left: '16%', bottom: 96, color: '#FFE27A', dur: 13, delay: -2 },
+  { left: '62%', bottom: 132, color: '#FF9AC6', dur: 17, delay: -9 },
+  { left: '80%', bottom: 64, color: '#C9B6FF', dur: 15, delay: -5 },
+];
+
+/** Rung rất ngắn khi hoàn thành; trình duyệt không hỗ trợ (iPhone) thì bỏ qua. */
+const buzz = () => navigator.vibrate?.(12);
+
 export function MobileToday() {
   const navigate = useNavigate();
   const { openSearch } = useOutletContext<MobileOutletCtx>();
@@ -47,6 +63,14 @@ export function MobileToday() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [bloomedId, setBloomedId] = useState<string | null>(null);
   const [weekOpen, setWeekOpen] = useState(false);
+  const [wateredId, setWateredId] = useState<string | null>(null);
+  // lần đầu mở trang trong ngày: cả vườn mọc lên lần lượt
+  const growIn = useFirstViewToday('m-garden', today);
+  useEffect(() => {
+    if (!wateredId) return;
+    const id = setTimeout(() => setWateredId(null), 900);
+    return () => clearTimeout(id);
+  }, [wateredId]);
   const week = useWeekCard(today);
 
   const sky = useMemo(() => computeSky(now), [now]);
@@ -92,6 +116,10 @@ export function MobileToday() {
   const mistOpacity = 0.14 + 0.38 * sky.warm + 0.16 * sky.day;
   const hillTops = sky.hills.map((h) => mix(h, '#FFFFFF', hillTopMix));
   const hillBots = sky.hills.map((h) => mix(h, '#050A18', 0.22));
+  // nước pha màu xanh thẫm theo giờ: ban ngày xanh trong, ban đêm xanh đen, không còn bệt như màu trời
+  const waterTint = mix('#1B3F66', '#4FA3C7', sky.day);
+  const lakeTop = mix(sky.vars['--s2'], waterTint, 0.45);
+  const lakeBot = mix(sky.vars['--s0'], '#071225', 0.35);
   const reflColor = sky.isMoon ? 'rgba(225,236,255,0.52)' : 'rgba(255,226,150,0.68)';
 
   const toggleDone = (id: string) => {
@@ -100,6 +128,13 @@ export function MobileToday() {
     const next = t.status === 'done' ? 'scheduled' : 'done';
     patchTask(id, { status: next }, next === 'done' ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
     setBloomedId(next === 'done' ? id : null);
+    if (next === 'done') buzz();
+  };
+
+  const toggleBush = (id: string, wasOn: boolean) => {
+    toggleHabitDay(id, today, today);
+    setWateredId(wasOn ? null : id);
+    if (!wasOn) buzz();
   };
 
   return (
@@ -146,9 +181,13 @@ export function MobileToday() {
             </linearGradient>
           ))}
           <linearGradient id="m-lake" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={sky.vars['--s2']} />
-            <stop offset="68%" stopColor={sky.vars['--s1']} />
-            <stop offset="100%" stopColor={sky.vars['--s0']} />
+            <stop offset="0%" stopColor={lakeTop} />
+            <stop offset="60%" stopColor={mix(lakeTop, lakeBot, 0.55)} />
+            <stop offset="100%" stopColor={lakeBot} />
+          </linearGradient>
+          <linearGradient id="m-bank" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#04101C" stopOpacity="0" />
+            <stop offset="100%" stopColor="#04101C" stopOpacity="0.32" />
           </linearGradient>
         </defs>
 
@@ -214,18 +253,20 @@ export function MobileToday() {
           </g>
         </g>
 
-        <path d="M0 386 Q85 352 180 376 T390 366 V668 H0 Z" fill="url(#m-h0)" />
+        <path d="M0 386 Q85 352 180 376 T390 366 V700 H0 Z" fill="url(#m-h0)" />
         <rect x="0" y="388" width="390" height="72" fill="url(#m-mist)" opacity={mistOpacity.toFixed(2)} />
-        <path d="M0 444 Q115 408 230 434 T390 424 V668 H0 Z" fill="url(#m-h1)" />
+        <path d="M0 444 Q115 408 230 434 T390 424 V700 H0 Z" fill="url(#m-h1)" />
         <rect x="0" y="450" width="390" height="68" fill="url(#m-mist)" opacity={(mistOpacity * 0.85).toFixed(2)} />
-        <path d="M0 506 Q125 476 260 500 T390 488 V668 H0 Z" fill="url(#m-h2)" />
-        <path d="M0 582 Q140 558 285 576 T390 568 V668 H0 Z" fill="url(#m-h3)" />
+        <path d="M0 506 Q125 476 260 500 T390 488 V700 H0 Z" fill="url(#m-h2)" />
+        <path d="M0 582 Q140 558 285 576 T390 568 V700 H0 Z" fill="url(#m-h3)" />
 
         {/* Calm Reflective Lake at Bottom */}
-        <rect x="0" y="658" width="390" height="186" fill="url(#m-lake)" opacity="0.92" />
+        <rect x="0" y="624" width="390" height="30" fill="url(#m-bank)" />
+        <path d="M0 652 Q50 642 110 651 T230 648 T390 652 V844 H0 Z" fill="url(#m-lake)" />
+        <path d="M0 652 Q50 642 110 651 T230 648 T390 652" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="1.6" strokeLinecap="round" />
         <g className="m-wave">
-          {[672, 694, 720, 750, 780, 808].map((ly, li) => (
-            <line key={ly} x1="-24" y1={ly} x2="414" y2={ly} stroke="rgba(255,255,255,0.1)" strokeWidth={li === 0 ? 1.5 : 1} />
+          {[676, 700, 728, 758, 790, 820].map((ly, li) => (
+            <path key={ly} d={`M-24 ${ly} q28 -3.5 56 0 t56 0 t56 0 t56 0 t56 0 t56 0 t56 0 t56 0 t56 0`} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth={li === 0 ? 1.6 : 1.1} strokeLinecap="round" />
           ))}
         </g>
         <g transform="translate(26,764)">
@@ -322,17 +363,31 @@ export function MobileToday() {
 
       {/* Interactive Garden: Bushes + Flowers + Flower Tip */}
       <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 8px 6px' }}>
+        {sky.day > 0.5 && BUTTERFLIES.map((b, i) => (
+          <span key={i} className="m-butterfly" aria-hidden="true" style={{ left: b.left, bottom: b.bottom, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s` }}>
+            <svg viewBox="-10 -8 20 16" width="17" height="14">
+              <g className="m-bfly-wings" fill={b.color}>
+                <ellipse cx="-4.2" cy="-2" rx="4.4" ry="3.8" /><ellipse cx="4.2" cy="-2" rx="4.4" ry="3.8" />
+                <ellipse cx="-3" cy="3" rx="2.8" ry="2.4" /><ellipse cx="3" cy="3" rx="2.8" ry="2.4" />
+              </g>
+              <rect x="-0.7" y="-5" width="1.4" height="10" rx="0.7" fill="#3B2F2A" />
+            </svg>
+          </span>
+        ))}
         {habShow.length > 0 && (
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${habShow.length}, 1fr)`, gap: 2, padding: '0 4px', marginBottom: 6 }}>
-            {habShow.map((h) => {
+            {habShow.map((h, hi) => {
               const on = Boolean(h.log[today]);
               const col = labelsById.get(h.labelId)?.color ?? '#7CE3B0';
               const run = streak(h, today);
               const stage = bushStage(run);
               return (
-                <button key={h.id} type="button" aria-pressed={on} aria-label={bushLabel(h.name, on, run)} onClick={() => toggleHabitDay(h.id, today, today)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
+                <button key={h.id} type="button" className="m-today-bush" aria-pressed={on} aria-label={bushLabel(h.name, on, run)} onClick={() => toggleBush(h.id, on)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
                   <svg viewBox="-26 -24 52 38" style={{ width: 62, height: 44, overflow: 'visible' }} aria-hidden="true">
                     <ellipse cx="0" cy="10" rx="20" ry="4" fill="rgba(0,0,0,0.2)" />
+                    <g className={growIn ? 'm-grow' : undefined} style={growIn ? growStyle(hi) : undefined}>
+                    <g className={wateredId === h.id ? 'm-poke' : undefined}>
+                    <g className="m-sway m-sway--bush" style={swayStyle(hi + 1)}>
                     <circle cx="-11" cy="1" r="9.5" fill="#357C44" /><circle cx="11" cy="1" r="9.5" fill="#357C44" />
                     <circle cx="0" cy="-7" r="12" fill="#459753" /><circle cx="-6" cy="4" r="8" fill="#53AD5F" /><circle cx="7" cy="4" r="8" fill="#53AD5F" />
                     {/* lớn dần theo chuỗi ngày: thêm lá (3+), nụ (7+), hoa nở (21+); chỉ là nét vẽ, không đổi dữ liệu */}
@@ -361,12 +416,22 @@ export function MobileToday() {
                         ))}
                       </g>
                     </g>
+                    </g>
+                    </g>
+                    </g>
+                    {wateredId === h.id && [-13, -2, 10].map((dx, di) => (
+                      <circle key={`rain-${di}`} className="m-raindrop" cx={dx} cy="-26" r="2.4" fill="#8BD2FF" style={{ animationDelay: `${di * 90}ms` }} />
+                    ))}
                     {on
-                      ? [[-10,-6],[2,-12],[11,-4],[-2,1],[8,3]].map(([bx,by], bi) => (
-                          <g key={bi}><circle cx={bx} cy={by} r="2.8" fill={col} /><circle cx={bx} cy={by} r="1.2" fill="#FFE27A" /></g>
-                        ))
+                      ? (
+                        <g className="m-sway m-sway--bush" style={swayStyle(hi + 1)}>
+                          {[[-10,-6],[2,-12],[11,-4],[-2,1],[8,3]].map(([bx,by], bi) => (
+                            <g key={bi}><circle cx={bx} cy={by} r="2.8" fill={col} /><circle cx={bx} cy={by} r="1.2" fill="#FFE27A" /></g>
+                          ))}
+                        </g>
+                      )
                       : (
-                        <g>
+                        <g className="m-drop">
                           <path d="M0 -24 C3.5 -19 5 -16 5 -13.5 A5 5 0 0 1 -5 -13.5 C-5 -16 -3.5 -19 0 -24 Z" fill="#8BD2FF" stroke="#fff" strokeWidth="1.2" />
                         </g>
                       )}
@@ -399,6 +464,7 @@ export function MobileToday() {
             return (
               <g
                 key={t.id}
+                className="m-flower"
                 transform={`translate(${x},${y})`}
                 style={{ cursor: 'pointer' }}
                 role="button"
@@ -416,25 +482,29 @@ export function MobileToday() {
                 {/* vùng chạm rộng (62×72) cho ngón tay */}
                 <rect x="-31" y="-42" width="62" height="72" fill="transparent" pointerEvents="all" />
                 <ellipse cx="0" cy="24" rx="10" ry="2.8" fill="rgba(0,0,0,0.2)" />
-                <g>
+                <g className={growIn ? 'm-grow' : undefined} style={growIn ? growStyle(i + 3) : undefined}>
+                <g className={sel ? 'm-poke' : 'm-press'}>
+                <g className="m-sway" style={swayStyle(i)}>
                   <path d="M0 24 C-1.5 14 1.5 7 0 0" stroke="#47A258" strokeWidth="3" fill="none" strokeLinecap="round" />
                   <path d="M-1 14 C-9 13 -11 9 -9 6 C-5 8 -3 11 -1 14 Z" fill="#62BF6D" />
                   <path d="M1 11 C8 10 10 7 8 4 C5 6 3 9 1 11 Z" fill="#4DA75A" />
                   {done ? (
-                    <g transform="translate(0,-4)" className={bloomedId === t.id ? 'm-bloom' : undefined}>
+                    <g transform="translate(0,-4)"><g className={bloomedId === t.id ? 'm-bloom' : undefined}>
                       <circle r="16" fill={col} opacity="0.18" />
                       {[0, 60, 120, 180, 240, 300].map((a) => (
                         <ellipse key={a} cx="0" cy="-9" rx="5" ry="9" fill={col} opacity="0.94" transform={`rotate(${a})`} />
                       ))}
                       <circle r="5.4" fill="#FFE27A" />
                       <circle r="2.8" fill="#F6B13A" />
-                    </g>
+                    </g></g>
                   ) : (
                     <g>
                       <path d="M0 -13 C5 -9 6 -3 3 0 C1 1.5 -1 1.5 -3 0 C-6 -3 -5 -9 0 -13 Z" fill={col} />
                       <path d="M-3 0 Q0 2.5 3 0 L0 -2.5 Z" fill="#3F8F4E" />
                     </g>
                   )}
+                </g>
+                </g>
                 </g>
                 {done && bloomedId === t.id &&
                   Array.from({ length: 9 }, (_, k) => {
