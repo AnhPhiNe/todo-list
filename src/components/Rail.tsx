@@ -7,7 +7,10 @@ import { useClock } from '../lib/useClock';
 import { RUN_EVENT, loadRun } from '../store/focus';
 import { useStore } from '../store/store';
 import { prefetchRoute } from '../lib/routeChunks';
+import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
+import { RailInstallCard } from './InstallPrompt';
+import { isWelcomed } from './Welcome';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
 import { GROUPS, ROUTES } from './routes';
@@ -40,6 +43,8 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
     return () => clearInterval(id);
   }, [liveRun, livePaused]);
 
+  const user = useAuth((s) => s.user);
+  const authOpen = useAuth((s) => s.authModalOpen);
   const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
   const goals = activeGoalCount(data.goals);
   const hDone = data.habits.filter((h) => h.log[td]).length;
@@ -89,6 +94,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
         </div>
       ))}
       <div className="sp" />
+      <RailInstallCard busy={authOpen || !(user || isWelcomed())} />
       {now >= 19 * 60 && (
         <button type="button" className="rail-eve" onClick={() => askAgent('Chuẩn bị cho ngày mai')}>
           <Icon name="spark" size={14} style={{ color: '#FFD27A' }} />
