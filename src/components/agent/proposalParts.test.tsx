@@ -76,6 +76,7 @@ describe('opLabelColor', () => {
   });
   it('việc mới không ghi nhãn tô màu Cá nhân như khi lưu; ghi nhớ không có màu', () => {
     expect(opLabelColor(mk('add_task', { title: 'Gọi mẹ' }), tasks, labels)).toBe('#FF9AC6');
+    expect(opLabelColor(mk('add_task', { title: 'Gọi mẹ', label_id: 'khong-co' }), tasks, labels)).toBe('#FF9AC6');
     expect(opLabelColor(mk('remember', {}), tasks, labels)).toBeNull();
     expect(opLabelColor(mk('schedule', { task_id: 'khong-co' }), tasks, labels)).toBeNull();
   });

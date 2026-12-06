@@ -126,9 +126,11 @@ export function opLabelColor(o: AgentOp, tasks: readonly { id: string; labelId: 
   const a = o.args;
   const direct = typeof a.labelId === 'string' ? a.labelId : typeof a.label_id === 'string' ? a.label_id : '';
   const taskId = typeof a.task_id === 'string' ? a.task_id : '';
-  const fallback = o.type === 'add_task' || o.type === 'add_series' ? 'canhan' : '';
-  const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || fallback;
-  return labels.find((l) => l.id === lid)?.color ?? null;
+  const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
+  const color = labels.find((l) => l.id === lid)?.color;
+  if (color) return color;
+  // việc mới với nhãn trống hoặc nhãn không có thật đều được lưu là Cá nhân (xem agentOps)
+  return o.type === 'add_task' || o.type === 'add_series' ? (labels.find((l) => l.id === 'canhan')?.color ?? null) : null;
 }
 
 /** Vạch màu nhãn bên trái và phần chữ của một dòng đề xuất (giờ trên, tên dưới, thẻ cảnh báo cuối). Việc không có nhãn dùng vạch xám nhạt. */

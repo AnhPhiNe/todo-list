@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NhipMark, NhipMarkShapes } from './NhipMark';
 import {
@@ -72,6 +72,7 @@ function StepAdd() {
 }
 
 function StepOpen() {
+  const clipId = `inst${useId().replace(/:/g, '')}`;
   const tiles = [
     [14, 10], [44, 10], [74, 10],
     [14, 40], [74, 40],
@@ -84,7 +85,7 @@ function StepOpen() {
       ))}
       <circle className="inst-pulse" cx="60" cy="48" r="13" fill="rgba(255,210,122,.16)" stroke="#FFD27A" strokeWidth="1.4" />
       <g transform="translate(50,38) scale(0.2)">
-        <NhipMarkShapes clipId="inst-mark" />
+        <NhipMarkShapes clipId={clipId} />
       </g>
       <text x="60" y="70" textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff">Nhịp</text>
     </svg>
