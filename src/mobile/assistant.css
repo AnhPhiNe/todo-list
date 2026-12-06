@@ -322,3 +322,22 @@
   gap: 6px;
   flex-shrink: 0;
 }
+
+/* thẻ đề xuất giấy sáng trên điện thoại (xem phần cuối src/pages/assistant.css) */
+.pg-ai.m-ai .m-prop { padding: 0; }
+.pg-ai.m-ai .m-prop li { padding: 4px 12px; }
+.pg-ai.m-ai .m-prop .m-row { color: var(--ink); align-items: stretch; flex-wrap: nowrap; padding: 6px 0; }
+.pg-ai.m-ai .m-prop .m-row .m-chk { margin-top: 2px; }
+.pg-ai.m-ai .m-prop .m-row .cl { flex: none; }
+.pg-ai.m-ai .m-prop .tags { flex: none; padding-left: 0; }
+.pg-ai.m-ai .m-prop .m-day { background: #F1EAD6; color: var(--ink); }
+.pg-ai.m-ai .m-prop small { margin-left: 50px; }
+.pg-ai.m-ai .m-pday { margin: 0; padding: 0 12px; border-top: 1px solid var(--rule); color: var(--ink); }
+.pg-ai.m-ai .m-pday small { color: var(--ink2); }
+.pg-ai.m-ai .m-prop .m-chk { border-color: #BFC8D6; background: #fff; }
+.pg-ai.m-ai .m-prop .m-chk.on { background: #22C58B; color: #0F2A3D; }
+.pg-ai.m-ai .m-prop .acts .m-btn { background: transparent; color: #475569; }
+.pg-ai.m-ai .m-prop .acts .m-btn--primary { background: #0F2A3D; color: #fff; }
+.pg-ai.m-ai .m-prop .acts .m-btn--primary:disabled { background: #E3E7EE; color: #94A3B8; }
+.pg-ai.m-ai .m-prop .m-pday small { margin: 0; }
+.pg-ai.m-ai .m-prop .m-chk.on { border-color: transparent; }
