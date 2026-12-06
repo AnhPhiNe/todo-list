@@ -35,7 +35,8 @@ describe('manifest', () => {
   it('mọi tệp được tham chiếu đều tồn tại', () => {
     const srcs: string[] = [...m.icons, ...m.screenshots, ...m.shortcuts.flatMap((s: { icons: unknown[] }) => s.icons)].map((i) => (i as { src: string }).src);
     expect(srcs.length).toBeGreaterThan(6);
-    for (const s of srcs) expect(files.has(s), s).toBe(true);
+    // bỏ phần ?v=… (phiên bản để máy đã cài nhận biểu tượng mới) trước khi đối chiếu tệp
+    for (const s of srcs) expect(files.has(s.split('?')[0]), s).toBe(true);
   });
   it('ảnh khởi động trong index.html đều tồn tại', () => {
     const html = indexHtml;
