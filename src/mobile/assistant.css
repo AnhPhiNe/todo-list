@@ -354,3 +354,7 @@
 .pg-ai.m-ai.day .m-ai-form input::placeholder { color: #64748b; }
 .pg-ai.m-ai.day .m-ai-form .m-btn--primary:not(:disabled) { background: #22c58b; color: #0f2a3d; }
 .pg-ai.m-ai.day .m-ai-form .m-btn--primary:disabled { background: #e3e7ee; color: #94a3b8; opacity: 1; }
+/* ô tích tròn bên phải, giống desktop */
+.pg-ai.m-ai .m-prop .m-row .m-chk, .pg-ai.m-ai .m-pday .m-chk { order: 2; align-self: center; margin-left: auto; width: 26px; height: 26px; border-radius: 50%; }
+.pg-ai.m-ai .m-pday small { margin-right: auto; }
+.pg-ai.m-ai .m-prop small { margin-left: 14px; }
