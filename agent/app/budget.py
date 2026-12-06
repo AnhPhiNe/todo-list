@@ -54,20 +54,30 @@ def _ceil(cost: Decimal) -> int:
     return int(cost.to_integral_value(rounding=ROUND_CEILING))
 
 
-def step_reserve_micros(settings: Settings) -> int:
+def step_reserve_micros(settings: Settings, *, image: bool = False) -> int:
     """Dự trù cho một bước model theo trường hợp xấu nhất: đầu vào tối đa tính theo giá cao nhất (chưa đệm hoặc ghi đệm),
-    đầu ra tối đa."""
+    đầu ra tối đa.
+
+    Phần chữ bị chặn theo byte (`max_model_input_bytes`, mỗi token ít nhất một byte; byte base64 của ảnh không tính vào đây).
+    `image=True`: bước của lượt có ảnh gửi kèm (ảnh đi cùng MỌI lần gọi model của lượt đó) cộng thêm `max_image_input_tokens`.
+    Từ bước 2 ảnh thường trúng đệm prompt (giá đệm), nhưng dự trù vẫn tính giá cao nhất vì đệm không được bảo đảm."""
     if settings.agent_fake:
         return 0
     price_in, _, price_out = _prices(settings)
     worst_in = max(price_in, cache_write_price(settings))
-    tokens_in = settings.max_model_input_bytes + PROVIDER_OVERHEAD_TOKENS
+    tokens_in = settings.max_model_input_bytes + PROVIDER_OVERHEAD_TOKENS + (settings.max_image_input_tokens if image else 0)
     return _ceil(Decimal(tokens_in) * worst_in + Decimal(settings.max_model_output_tokens) * price_out)
 
 
-def reserve_micros(settings: Settings) -> int:
-    """Khoản giữ chỗ khi nhận lượt: chỉ bước đầu tiên. Các bước sau được gia hạn lần lượt."""
-    return step_reserve_micros(settings)
+def image_reserve_micros(settings: Settings) -> int:
+    """Phần dự trù thêm cho ảnh ở mỗi bước của lượt có ảnh."""
+    return step_reserve_micros(settings, image=True) - step_reserve_micros(settings)
+
+
+def reserve_micros(settings: Settings, *, image: bool = False) -> int:
+    """Khoản giữ chỗ khi nhận lượt: chỉ bước đầu tiên (kèm phần ảnh nếu lượt có ảnh). Các bước sau được gia hạn lần lượt,
+    mỗi lần cùng mức này."""
+    return step_reserve_micros(settings, image=image)
 
 
 def estimated_micros(settings: Settings, model_calls: int) -> int:
@@ -104,12 +114,16 @@ class TurnMeter:
     `measured_calls` chỉ gồm các bước đã trả kết quả kèm số token.
     """
 
-    def __init__(self, extend: Callable[[], Awaitable[bool]] | None = None) -> None:
+    def __init__(self, extend: Callable[[], Awaitable[bool]] | None = None, *, image_micros: int = 0, has_image: bool = False) -> None:
         self._extend = extend
         self.model_calls = 0
         self.measured_calls = 0
         self.usage = UsageBreakdown()
         self.budget_stopped = False
+        # Lượt có ảnh gửi kèm: mọi lần gọi model của lượt mang đúng một ảnh (llm.check_payload kiểm lại).
+        self.has_image = has_image
+        # Phần dự trù thêm cho ảnh ở mỗi bước (0 nếu lượt không có ảnh); mỗi bước không đo được tính cả phần này.
+        self.image_micros = image_micros
 
     async def before_model_call(self) -> bool:
         if self.budget_stopped:
@@ -151,7 +165,8 @@ def turn_micros(settings: Settings, meter: TurnMeter) -> int:
     if settings.agent_fake:
         return 0
     measured = used_micros(settings, meter.usage, True) if meter.measured_calls else 0
-    return (measured or 0) + estimated_micros(settings, meter.unmeasured_calls)
+    unmeasured = meter.unmeasured_calls
+    return (measured or 0) + estimated_micros(settings, unmeasured) + unmeasured * meter.image_micros
 
 
 # Lượt đang chạy trong ngữ cảnh hiện tại. LangGraph chạy node trong task con nên ngữ cảnh được chép theo,

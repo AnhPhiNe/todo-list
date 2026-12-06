@@ -5,7 +5,7 @@ import { emptyData, makeId, seedData } from './seed';
 import { setWorkspaceAccount, workspaceAccount, workspaceKey } from './workspace';
 import { fold, quickTaskSchedule, type QuickAddResult } from '../lib/quickadd';
 import { appDataSchema, MAX_SERIES_TITLE, type AppData, type Task, type Label, type RepeatCadence, type RepeatRule, type TaskSeries } from './types';
-import { createSeries, extendRepeatingTasks, repeatDates } from './repeat';
+import { createSeries, dayOfMonth, extendRepeatingTasks, firstRepeatDate, seriesMonthDay, validRemind } from './repeat';
 import { stampMoves } from '../lib/insights';
 
 /** Màu gợi ý cho nhãn mới. */
@@ -175,15 +175,16 @@ export const useStore = create<State>()(
           return { labelId, labels };
         };
 
+        const remind = validRemind(parsed.remindBefore);
         if (parsed.repeat && targetDate) {
           const seriesId = makeId('repeat');
           const weekdays = parsed.repeat.weekdays?.length ? parsed.repeat.weekdays : undefined;
-          const [first] = repeatDates(
-            { cadence: parsed.repeat.cadence, ...(weekdays ? { weekdays } : {}), firstDate: targetDate, skipped: [] },
-            targetDate,
-            addDays(targetDate, 7),
-            1,
-          );
+          const extra = {
+            ...(parsed.repeat.interval && parsed.repeat.interval > 1 ? { interval: parsed.repeat.interval } : {}),
+            // hằng tháng: ngày trong tháng người dùng nói (31 vẫn là 31 dù buổi đầu rơi vào ngày cuối của tháng ngắn hơn)
+            ...(parsed.repeat.monthDay !== undefined ? { monthDay: seriesMonthDay(parsed.repeat) ?? dayOfMonth(targetDate) } : {}),
+          };
+          const first = firstRepeatDate({ cadence: parsed.repeat.cadence, ...(weekdays ? { weekdays } : {}), ...extra, firstDate: targetDate, skipped: [] });
           if (first) {
             get().change(`Đã tạo việc lặp “${parsed.title}”`, (d) => {
               const { labelId, labels } = resolveLabel(d.labels);
@@ -196,7 +197,9 @@ export const useStore = create<State>()(
                 firstDate: targetDate,
                 cadence: parsed.repeat!.cadence,
                 ...(weekdays ? { weekdays } : {}),
+                ...extra,
                 skipped: [],
+                ...(remind !== undefined ? { remindBefore: remind } : {}),
               };
               return createSeries({ ...d, labels }, series);
             });
@@ -233,6 +236,7 @@ export const useStore = create<State>()(
             ...(parsed.due ? { due: parsed.due } : {}),
             ...(dueTime !== undefined ? { dueTime } : {}),
             ...(parsed.urgent ? { urgent: true } : {}),
+            ...(remind !== undefined ? { remindBefore: remind } : {}),
           };
           return { ...d, labels, tasks: [task, ...d.tasks] };
         });
@@ -250,6 +254,8 @@ export const useStore = create<State>()(
           ...input,
         };
         if (rule && task.date && task.status === 'scheduled') {
+          const remind = validRemind(task.remindBefore);
+          const shape = typeof rule === 'string' ? { cadence: rule } : rule;
           const series: TaskSeries = {
             id: makeId('repeat'),
             title: task.title.slice(0, MAX_SERIES_TITLE),
@@ -257,10 +263,13 @@ export const useStore = create<State>()(
             duration: task.duration,
             start: task.start,
             firstDate: task.date,
-            ...(typeof rule === 'string' ? { cadence: rule } : rule),
+            ...shape,
+            // hằng tháng: ngày trong tháng luôn theo ngày đầu tiên (ngày có thể đã đổi sau khi chọn mẫu lặp)
+            ...(seriesMonthDay(shape) !== undefined ? { monthDay: dayOfMonth(task.date) } : {}),
             skipped: [],
+            ...(remind !== undefined ? { remindBefore: remind } : {}),
           };
-          const [first] = repeatDates(series, task.date, addDays(task.date, 7), 1);
+          const first = firstRepeatDate(series);
           if (!first) return '';
           get().change(`Đã tạo việc lặp “${task.title}”`, (d) =>
             createSeries(d, series),

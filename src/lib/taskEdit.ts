@@ -1,7 +1,7 @@
 import { MAX_DURATION } from './agentOps';
 import { busyEventsOn, eventsOf, GRID_START, overlaps, type BusyBlock, type Ev } from './calendar';
 import { fmtClock, fromIso, parseClock, toIso } from './time';
-import { seriesOccursOn } from '../store/repeat';
+import { seriesOccursOn, setSeriesRemind, validRemind } from '../store/repeat';
 import { useStore } from '../store/store';
 import type { Task, TaskSeries } from '../store/types';
 
@@ -27,6 +27,8 @@ export interface TaskDraft {
   done: boolean;
   /** việc đang đặt ở Để sau (chỉ có nghĩa khi chưa có ngày và chưa xong) */
   later: boolean;
+  /** nhắc riêng, số phút dạng chữ; rỗng = theo cài đặt chung */
+  remind: string;
 }
 
 export type DraftField = 'title' | 'date' | 'time' | 'duration' | 'due' | 'dueTime';
@@ -52,7 +54,12 @@ export function isTaskInActiveSeries(task: Pick<Task, 'repeatSeriesId'>, taskSer
   return Boolean(task.repeatSeriesId && taskSeries?.some((s) => s.id === task.repeatSeriesId));
 }
 
-export function draftFromTask(t: Task): TaskDraft {
+/**
+ * Bản nháp từ việc. `seriesRemind`: nhắc riêng của chuỗi lặp đang hoạt động chứa buổi này; buổi không mang nhắc riêng thì ô
+ * nhắc hiện nhắc của chuỗi (buổi không chép nhắc của chuỗi, xem occurrence trong repeat.ts).
+ */
+export function draftFromTask(t: Task, seriesRemind?: number): TaskDraft {
+  const remind = validRemind(t.remindBefore) ?? validRemind(seriesRemind);
   return {
     title: t.title,
     date: t.date ?? '',
@@ -64,6 +71,7 @@ export function draftFromTask(t: Task): TaskDraft {
     urgent: Boolean(t.urgent),
     done: t.status === 'done',
     later: t.status === 'later',
+    remind: remind !== undefined ? String(remind) : '',
   };
 }
 
@@ -102,10 +110,10 @@ export function nextStatus(task: Task, draft: Pick<TaskDraft, 'date' | 'done'> &
 }
 
 /** Kiểm tra bản nháp và dựng bản vá cho việc. Không ghi gì. */
-export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = false): DraftResult {
+export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = false, seriesRemind?: number): DraftResult {
   const errors: DraftResult['errors'] = {};
   const warnings: string[] = [];
-  const original = draftFromTask(task);
+  const original = draftFromTask(task, inActiveSeries ? seriesRemind : undefined);
 
   const title = draft.title.trim();
   if (!title) errors.title = 'Hãy đặt tên cho việc.';
@@ -163,6 +171,7 @@ export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = fal
   if (draft.due !== original.due) patch.due = due;
   if ((draft.due !== original.due || draft.dueTime !== original.dueTime) && dueTime !== task.dueTime) patch.dueTime = dueTime;
   if (draft.urgent !== original.urgent) patch.urgent = draft.urgent ? true : undefined;
+  if (draft.remind !== original.remind) patch.remindBefore = validRemind(draft.remind === '' ? undefined : Number(draft.remind));
   if (status !== task.status && (draft.date !== original.date || draft.done !== original.done || draft.later !== original.later)) patch.status = status;
   const dirty = Object.keys(patch).length > 0;
 
@@ -186,12 +195,22 @@ export function applyTaskPatch(task: Task, patch: Partial<Record<keyof Task, unk
   return next as unknown as Task;
 }
 
-/** Lưu trong đúng một lần change, nên một Ctrl+Z hoàn tác cả lần sửa. */
-export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string) {
-  useStore.getState().change(message, (d) => ({
-    ...d,
-    tasks: d.tasks.map((t) => (t.id === taskId ? applyTaskPatch(t, patch) : t)),
-  }));
+/** Nhắc riêng của chuỗi `seriesId` (undefined nếu không có chuỗi đó hay chuỗi theo cài đặt chung). */
+export function seriesRemindOf(taskSeries: readonly TaskSeries[] | undefined, seriesId: string | undefined): number | undefined {
+  return seriesId ? validRemind(taskSeries?.find((s) => s.id === seriesId)?.remindBefore) : undefined;
+}
+
+/**
+ * Lưu trong đúng một lần change, nên một Ctrl+Z hoàn tác cả lần sửa. Buổi của chuỗi lặp đang hoạt động (`seriesId`): nhắc riêng
+ * đổi cho cả chuỗi và chỉ ghi vào chuỗi (buổi này bỏ nhắc riêng của nó để đi theo chuỗi), các trường khác chỉ cho buổi này.
+ */
+export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string, seriesId?: string) {
+  useStore.getState().change(message, (d) => {
+    const forSeries = Boolean(seriesId) && 'remindBefore' in patch;
+    const base = forSeries ? setSeriesRemind(d, seriesId!, patch.remindBefore as number | undefined) : d;
+    const own = forSeries ? { ...patch, remindBefore: undefined } : patch;
+    return { ...base, tasks: base.tasks.map((t) => (t.id === taskId ? applyTaskPatch(t, own) : t)) };
+  });
 }
 
 /** Các việc (gồm cả buổi lặp chưa mở trên lịch và giờ bận Google) trùng với khoảng giờ sắp lưu, không tính chính việc này. */

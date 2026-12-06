@@ -11,6 +11,7 @@ import { workspaceKey } from '../store/workspace';
 import { currentGoogleBusy } from './googleCalendar';
 import { recordAppliedReplan } from './betaInterest';
 import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
+import { DEFAULT_IMAGE_PROMPT, IMAGE_HISTORY_MARKER } from './imageAttach';
 
 /** Hành động của Trợ lý dùng chung cho trang Trợ lý, khung trượt, Ctrl K và các nút trong app (không phụ thuộc React). */
 
@@ -51,9 +52,17 @@ export function resetAgentWorkspace() {
   useAssistant.getState().setPanel(false);
 }
 
-/** Gửi một câu cho Trợ lý và cập nhật cuộc trò chuyện theo luồng sự kiện. */
-export async function sendToAgent(raw: string): Promise<void> {
-  const message = raw.trim();
+/** Câu người dùng trong lịch sử gửi lại Trợ lý: câu từng kèm ảnh chỉ mang dấu "[đã gửi kèm 1 ảnh]", không gửi lại ảnh. */
+function historyText(m: Pick<Msg, 'text' | 'image'>): string {
+  return m.image ? `${IMAGE_HISTORY_MARKER} ${m.text}` : m.text;
+}
+
+/**
+ * Gửi một câu cho Trợ lý và cập nhật cuộc trò chuyện theo luồng sự kiện.
+ * `image`: một ảnh đã nén (data URL) gửi kèm; chỉ chọn ảnh mà không gõ gì thì gửi kèm câu mặc định.
+ */
+export async function sendToAgent(raw: string, image?: string): Promise<void> {
+  const message = raw.trim() || (image ? DEFAULT_IMAGE_PROMPT : '');
   const st = useAssistant.getState();
   if (!message || st.busy) return;
   const scope = useAuth.getState().user?.id ?? 'guest';
@@ -61,9 +70,9 @@ export async function sendToAgent(raw: string): Promise<void> {
     .filter((m) => m.text && !m.error)
     .map((m) => {
       const note = outcomeNote(m);
-      return { role: m.role, content: m.text.slice(0, Math.max(0, 4000 - note.length)) + note };
+      return { role: m.role, content: historyText(m).slice(0, Math.max(0, 4000 - note.length)) + note };
     });
-  st.push({ role: 'user', text: message, steps: [] });
+  st.push({ role: 'user', text: message, ...(image ? { image } : {}), steps: [] });
   const id = st.push({ role: 'assistant', text: '', steps: [], streaming: true });
   const { patch, setBusy, setFallback } = useAssistant.getState();
   // phương án dự phòng chỉ thuộc về câu này; câu gõ tay thì không có
@@ -75,10 +84,12 @@ export async function sendToAgent(raw: string): Promise<void> {
   const controller = new AbortController();
   abort = controller;
   try {
-    const request = await beginAgentRequest(scope, message);
+    // cùng câu nhưng khác ảnh là lượt khác: dấu vân tay gồm cả ảnh
+    const request = await beginAgentRequest(scope, image ? `${message}\n${image}` : message);
     if (controller !== abort || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === message) history.pop();
-    for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal)) {
+    const sent = historyText({ text: message, image });
+    if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === sent) history.pop();
+    for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal, image)) {
       if (controller !== abort) return;
       if (ev.type === 'quota') {
         useAuth.getState().setQuota(ev);

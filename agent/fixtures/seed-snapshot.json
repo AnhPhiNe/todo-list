@@ -1974,5 +1974,7 @@
   },
   "memories": [],
   "supportsSeries": true,
-  "supportsTaskRemovalActions": true
+  "supportsTaskRemovalActions": true,
+  "supportsRepeatEvery": true,
+  "supportsRemindBefore": true
 }

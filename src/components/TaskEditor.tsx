@@ -15,13 +15,16 @@ import {
   isTaskInActiveSeries,
   mergeTaskDraft,
   saveTaskEdit,
+  seriesRemindOf,
   snapTimeText,
   TITLE_MAX,
   type DraftField,
   type TaskDraft,
 } from '../lib/taskEdit';
+import { fmtRemind, notifyOf, remindChip } from '../lib/reminders';
 import { fmtClock, fmtDayMonth } from '../lib/time';
 import { useStore } from '../store/store';
+import { REMIND_CHOICES } from '../store/types';
 import './task-editor.css';
 
 export type TaskEditorVariant = 'dialog' | 'sheet';
@@ -88,6 +91,8 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
   const tasks = useStore((s) => s.data.tasks);
   const taskSeries = useStore((s) => s.data.taskSeries);
   const labels = useStore((s) => s.data.labels);
+  const settings = useStore((s) => s.data.settings);
+  const notify = useMemo(() => notifyOf({ settings }), [settings]);
   const busy = useGoogleBusy();
   const uid = useId();
   const ownTitleRef = useRef<HTMLInputElement>(null);
@@ -101,7 +106,8 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
     return () => cancelAnimationFrame(raf);
   }, [embedded, focusSchedule, resolvedTitleRef]);
 
-  const latest = useMemo(() => draftFromTask(task), [task]);
+  const seriesRemind = isTaskInActiveSeries(task, taskSeries) ? seriesRemindOf(taskSeries, task.repeatSeriesId) : undefined;
+  const latest = useMemo(() => draftFromTask(task, seriesRemind), [task, seriesRemind]);
   const [{ base, edited }, setEdit] = useState(() => ({
     base: latest,
     edited: schedule ? { ...latest, date: schedule.date, time: schedule.start === undefined ? '' : fmtClock(schedule.start), later: false } : latest,
@@ -119,10 +125,14 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
   };
   const set = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
-  const moreSummary = [draft.due && `Hạn ${fmtDayMonth(draft.due)}${draft.dueTime ? ' ' + draft.dueTime : ''}`, draft.urgent && 'Gấp', draft.later && 'Để sau', draft.done && 'Đã xong']
-    .filter(Boolean).join(' · ');
+  const moreSummary = [
+    draft.due && `Hạn ${fmtDayMonth(draft.due)}${draft.dueTime ? ' ' + draft.dueTime : ''}`,
+    draft.remind !== '' && remindChip(Number(draft.remind)),
+    draft.urgent && 'Gấp', draft.later && 'Để sau', draft.done && 'Đã xong',
+  ].filter(Boolean).join(' · ');
   const inActiveSeries = isTaskInActiveSeries(task, taskSeries);
-  const result = useMemo(() => evaluateDraft(task, draft, inActiveSeries), [task, draft, inActiveSeries]);
+  const remindChoices = [...new Set([...REMIND_CHOICES, ...(draft.remind !== '' ? [Number(draft.remind)] : [])])].sort((a, b) => a - b);
+  const result = useMemo(() => evaluateDraft(task, draft, inActiveSeries, seriesRemind), [task, draft, inActiveSeries, seriesRemind]);
   const clashes = useMemo(
     () => (result.placed && !draft.done ? clashesFor(task.id, result.placed, tasks, busy, taskSeries) : []),
     [result.placed, draft.done, task.id, tasks, busy, taskSeries],
@@ -139,12 +149,14 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
     const currentData = useStore.getState().data;
     const current = currentData.tasks.find((t) => t.id === taskId);
     if (!current) return;
-    const merged = mergeTaskDraft(base, edited, draftFromTask(current));
+    const currentInSeries = isTaskInActiveSeries(current, currentData.taskSeries);
+    const currentSeriesRemind = currentInSeries ? seriesRemindOf(currentData.taskSeries, current.repeatSeriesId) : undefined;
+    const merged = mergeTaskDraft(base, edited, draftFromTask(current, currentSeriesRemind));
     if (merged.conflicts.length) return;
     if (schedule && (!merged.draft.date || !merged.draft.time)) return;
-    const checked = evaluateDraft(current, merged.draft, isTaskInActiveSeries(current, currentData.taskSeries));
+    const checked = evaluateDraft(current, merged.draft, currentInSeries, currentSeriesRemind);
     if (!checked.patch || !checked.message) return;
-    saveTaskEdit(current.id, checked.patch, checked.message);
+    saveTaskEdit(current.id, checked.patch, checked.message, currentInSeries ? current.repeatSeriesId : undefined);
     onSaved?.();
     onClose();
   };
@@ -273,6 +285,20 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
               </button>
             )}
           </div>
+
+          <label className="te-field">
+            <span>Nhắc trước</span>
+            <select className={inp} value={draft.remind} onChange={(e) => set('remind', e.target.value)}>
+              <option value="">Theo cài đặt chung ({fmtRemind(notify.leadMinutes).toLowerCase()})</option>
+              {remindChoices.map((m) => <option key={m} value={String(m)}>{fmtRemind(m)}</option>)}
+            </select>
+            {(inActiveSeries || !notify.enabled) && (
+              <small className="te-subtle">
+                {inActiveSeries ? 'Áp cho mọi buổi của chuỗi lặp. ' : ''}
+                {notify.enabled ? '' : 'Bật Thông báo trong Cài đặt để nhận nhắc.'}
+              </small>
+            )}
+          </label>
 
           <div className="te-checks">
             <label className="te-check">

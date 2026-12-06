@@ -184,9 +184,9 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v17"
+    assert PROMPT_VERSION == "v19"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
-    assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "2 tuần một lần" in STATIC
+    assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in STATIC and "monthly=true" in STATIC
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC
     # câu khuôn cũ của few-shot không còn
     assert "cũng được" not in STATIC and "còn trống" not in STATIC

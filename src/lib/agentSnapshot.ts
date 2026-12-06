@@ -19,6 +19,10 @@ export interface AgentSnapshot {
   taskSeries?: AppData['taskSeries'];
   supportsSeries?: boolean;
   supportsTaskRemovalActions?: boolean;
+  /** app hiểu chuỗi lặp cách tuần (every_weeks) và hằng tháng (monthly): Trợ lý chỉ đề xuất các mẫu này khi có cờ */
+  supportsRepeatEvery?: boolean;
+  /** app áp được nhắc riêng (remind_before); việc và chuỗi trong ảnh chụp mang remindBefore nếu có */
+  supportsRemindBefore?: boolean;
 }
 
 const WINDOW_DAYS = 14;
@@ -95,5 +99,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     ...(cappedSeries.length ? { taskSeries: cappedSeries } : {}),
     supportsSeries: true,
     supportsTaskRemovalActions: true,
+    supportsRepeatEvery: true,
+    supportsRemindBefore: true,
   };
 }

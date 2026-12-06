@@ -1,5 +1,5 @@
-import { extendRepeatingTasks } from '../store/repeat';
-import type { AppData, NotifySettings } from '../store/types';
+import { extendRepeatingTasks, validRemind } from '../store/repeat';
+import type { AppData, NotifySettings, Task } from '../store/types';
 import { addDays, fmtClock, fmtDuration, fromIso, parseClock, toIso, type IsoDate } from './time';
 
 /**
@@ -74,6 +74,18 @@ export function validDigestMinutes(minutes: unknown): number {
     : DEFAULT_DIGEST_MINUTES;
 }
 
+/** "Đúng giờ", "10 phút", "1 giờ", "1 giờ 30 phút", "1 ngày": số phút nhắc trước để hiện cho người dùng. */
+export function fmtRemind(minutes: number): string {
+  if (minutes === 0) return 'Đúng giờ';
+  if (minutes === 1440) return '1 ngày';
+  return fmtDuration(minutes);
+}
+
+/** Nhãn ngắn của nhắc riêng trên thẻ và chip: "Nhắc đúng giờ", "Nhắc trước 10 phút". */
+export function remindChip(minutes: number): string {
+  return minutes === 0 ? 'Nhắc đúng giờ' : `Nhắc trước ${fmtRemind(minutes)}`;
+}
+
 export function taskReminderBody(start: number, lead: number): string {
   const clock = fmtClock(start);
   return lead === 0 ? `Đến giờ bắt đầu · ${clock}` : `Bắt đầu ${clock} · còn ${fmtDuration(lead)}`;
@@ -146,20 +158,31 @@ export function buildMorningDigest(withRepeats: AppData, day: IsoDate): { title:
 
 /**
  * Danh sách nhắc cho `REMINDER_DAYS` ngày kể từ `now`, theo thứ tự thời gian, tối đa `MAX_REMINDERS`.
- * - Việc đã có ngày giờ, chưa xong: báo trước giờ bắt đầu `leadMinutes` phút. Buổi lặp của chuỗi cũng tính.
+ * - Việc đã có ngày giờ, chưa xong: báo trước giờ bắt đầu theo nhắc riêng của việc (`remindBefore`), của chuỗi lặp,
+ *   hoặc `leadMinutes` của cài đặt chung. Buổi lặp của chuỗi cũng tính. Chỉ gửi khi người dùng bật Thông báo (người gọi kiểm).
  * - Thói quen có giờ nhắc `at` (khi bật nhắc thói quen): báo đúng giờ đó, bỏ ngày đã tick.
  * - Tóm tắt buổi sáng (khi bật `morningDigest`): báo lịch trình trong ngày vào giờ đã chọn, 1 thẻ duy nhất.
  * - Mốc đã qua thì bỏ (`sinceMs` cho phép lùi mốc cắt, để bộ hẹn giờ trong app còn thấy nhắc vừa đến hạn).
  */
 export function computeReminders(data: AppData, now: Date, notify: NotifySettings = notifyOf(data), sinceMs: number = now.getTime()): Reminder[] {
-  const lead = validLead(notify.leadMinutes);
+  const globalLead = validLead(notify.leadMinutes);
+  const seriesRemind = new Map((data.taskSeries ?? []).map((s) => [s.id, validRemind(s.remindBefore)]));
+  /** Nhắc riêng của việc, rồi của chuỗi (buổi do bản cũ tạo chưa chép nhắc của chuỗi), rồi cài đặt chung. */
+  const leadOf = (t: Task) => validRemind(t.remindBefore) ?? (t.repeatSeriesId ? seriesRemind.get(t.repeatSeriesId) : undefined) ?? globalLead;
   const first = toIso(new Date(sinceMs));
   const last = addDays(toIso(now), REMINDER_DAYS - 1);
+  /** hết ngày `last`: nhắc báo trong cửa sổ, kể cả nhắc của việc ở ngày sau đó (nhắc trước tới 1440 phút) */
+  const windowEndMs = atMs(addDays(last, 1), 0);
+  // reduce thay vì Math.max(...): danh sách việc rất dài không làm tràn ngăn xếp đối số
+  let maxLead = globalLead;
+  for (const m of seriesRemind.values()) maxLead = Math.max(maxLead, m ?? 0);
+  for (const t of data.tasks) maxLead = Math.max(maxLead, validRemind(t.remindBefore) ?? 0);
+  const lastTaskDay = addDays(last, Math.ceil(maxLead / 1440));
   const nowMs = sinceMs;
   const out: Reminder[] = [];
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
 
-  const withRepeats = extendRepeatingTasks(data, first, last);
+  const withRepeats = extendRepeatingTasks(data, first, lastTaskDay);
   // thói quen đã có khối riêng trên lịch hôm đó thì khối ấy tự nhắc, không nhắc đôi
   const habitBlocks = new Set<string>();
   for (const t of withRepeats.tasks) {
@@ -168,9 +191,10 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
 
   for (const t of withRepeats.tasks) {
     if (t.status !== 'scheduled' || !t.date || t.start === undefined) continue;
-    if (t.date < first || t.date > last) continue;
+    if (t.date < first || t.date > lastTaskDay) continue;
+    const lead = leadOf(t);
     const fire = atMs(t.date, t.start) - lead * 60000;
-    if (fire <= nowMs) continue;
+    if (fire <= nowMs || fire >= windowEndMs) continue;
     const lb = labelsById.get(t.labelId);
     const slug = iconSlugForLabel(t.labelId);
     out.push({

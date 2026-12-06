@@ -16,14 +16,14 @@ export function friendlyError(message: string): string {
     .trim();
 }
 
-/** Gửi lại đúng câu của người dùng đứng trước câu trả lời lỗi; bỏ cặp câu hỏi/lỗi cũ để không bị lặp. */
+/** Gửi lại đúng câu (kèm ảnh nếu có) của người dùng đứng trước câu trả lời lỗi; bỏ cặp câu hỏi/lỗi cũ để không bị lặp. */
 export function retryAgent(errorMsgId: number): void {
   const { msgs, busy } = useAssistant.getState();
   if (busy) return;
   const i = msgs.findIndex((m) => m.id === errorMsgId);
   if (i < 1 || msgs[i - 1].role !== 'user') return;
-  const text = msgs[i - 1].text;
+  const { text, image } = msgs[i - 1];
   const drop = new Set([msgs[i - 1].id, msgs[i].id]);
   useAssistant.setState({ msgs: msgs.filter((m) => !drop.has(m.id)) });
-  void sendToAgent(text);
+  void (image ? sendToAgent(text, image) : sendToAgent(text));
 }

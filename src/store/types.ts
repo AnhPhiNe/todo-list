@@ -11,11 +11,35 @@ import { z } from 'zod';
 type Shape<S extends z.ZodRawShape> = z.infer<z.ZodObject<S>>;
 
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/**
+ * Trường số tùy chọn thêm sau (nhắc riêng, lặp cách tuần, hằng tháng): schema cố ý lỏng (mọi số) để một giá trị lạ từ bản
+ * mới hơn không làm cả việc / cả AppData / cả chuỗi bị bỏ khi đọc; giá trị không hợp lệ được bỏ qua lúc dùng
+ * (seriesInterval, seriesMonthDay, validRemind).
+ */
+const looseNumber = z.number().optional();
 export const repeatCadenceSchema = z.enum(['daily', 'weekly']);
 export type RepeatCadence = z.infer<typeof repeatCadenceSchema>;
 
 export const MAX_SERIES_TITLE = 300;
 
+/**
+ * Lặp cách tuần và hằng tháng KHÔNG thêm giá trị mới cho `cadence` (bản cũ đọc bằng tolerantSeriesList sẽ BỎ cả chuỗi có
+ * cadence lạ; lần lưu kế tiếp của máy cũ thiếu chuỗi đó và cloudMerge coi là "đã xóa" ở máy cũ, rồi xóa luôn ở mọi máy).
+ * Thay vào đó là trường tùy chọn trên giá trị cũ, nên máy chưa cập nhật vẫn giữ nguyên chuỗi (looseObject giữ trường lạ):
+ * - Mỗi N tuần: `cadence: 'weekly'`, `weekdays`, `interval: N` (2..4 trong giao diện). Tuần mốc là tuần (thứ 2–CN) chứa
+ *   `firstDate`; buổi chỉ rơi vào các tuần cách tuần mốc bội số của N. Máy cũ hiểu thành hằng tuần.
+ * - Hằng tháng: `cadence: 'weekly'`, `weekdays: [thứ của firstDate]`, `monthDay: D` (1..31). Mỗi tháng một buổi vào ngày D;
+ *   tháng không có ngày D (31/4, 30/2...) thì vào NGÀY CUỐI THÁNG đó, tháng sau lại về đúng ngày D. `weekdays` và `interval`
+ *   bị bỏ qua khi có `monthDay`. Máy cũ hiểu thành hằng tuần vào thứ của ngày đầu tiên.
+ * Máy cũ có thể đã tạo bản ghi buổi lặp theo cách hiểu hằng tuần; bản mới tự dọn các buổi thừa còn đúng mẫu (chưa sửa,
+ * chưa xong) khi mở lịch (xem pruneStrayOccurrences trong repeat.ts), buổi đã sửa riêng hay đã xong thì giữ, buổi đúng
+ * `firstDate` của chuỗi cũng luôn giữ.
+ * RỦI RO CÒN LẠI khi dùng lẫn bản cũ: máy cũ dời ("từ buổi này trở đi") hay đổi lịch một chuỗi cách tuần / hằng tháng thì
+ * viết lại `firstDate` / `weekdays` theo cách hiểu hằng tuần nhưng vẫn chép `interval` / `monthDay` của chuỗi gốc sang chuỗi
+ * mới (spread). Kết quả: chuỗi cách tuần đổi tuần mốc theo ngày được dời tới (có thể lệch pha so với ý người dùng), chuỗi
+ * hằng tháng giữ ngày D cũ dù người dùng đã dời sang ngày khác (buổi được dời vẫn giữ vì đúng `firstDate`, các tháng sau về
+ * ngày D). Máy mới không tự sửa được vì không phân biệt được với chuỗi tạo đúng; người dùng sửa lại sau khi cập nhật app.
+ */
 const taskSeriesShape = {
   id: z.string(),
   title: z.string().min(1).max(MAX_SERIES_TITLE),
@@ -27,10 +51,16 @@ const taskSeriesShape = {
   weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
   until: isoDate.optional(),
   skipped: z.array(isoDate),
+  /** lặp mỗi N tuần (chỉ với cadence 'weekly' khi không có monthDay), tuần mốc là tuần chứa firstDate; thiếu = mỗi tuần. Đọc qua seriesInterval */
+  interval: looseNumber,
+  /** có thì chuỗi lặp HẰNG THÁNG vào ngày này (1..31); tháng không có ngày đó thì vào ngày cuối tháng. Đọc qua seriesMonthDay */
+  monthDay: looseNumber,
+  /** nhắc trước bao nhiêu phút cho mọi buổi của chuỗi (0 = đúng giờ); thiếu = theo cài đặt chung. Đọc qua validRemind */
+  remindBefore: looseNumber,
 };
 const taskSeriesSchema = z.looseObject(taskSeriesShape);
 export type TaskSeries = Shape<typeof taskSeriesShape>;
-export type RepeatRule = Pick<TaskSeries, 'cadence' | 'weekdays' | 'until'>;
+export type RepeatRule = Pick<TaskSeries, 'cadence' | 'weekdays' | 'until' | 'interval' | 'monthDay'>;
 
 /**
  * Khi đọc, một chuỗi lặp hỏng chỉ bị bỏ chứ không làm hỏng cả AppData (việc, Nhật ký... vẫn còn).
@@ -82,6 +112,8 @@ const taskShape = {
   habitId: z.string().optional(),
   repeatSeriesId: z.string().optional(),
   repeatOn: isoDate.optional(),
+  /** nhắc trước bao nhiêu phút (0 = đúng giờ, tối đa 1440); thiếu = theo cài đặt chung `notify.leadMinutes`. Đọc qua validRemind */
+  remindBefore: looseNumber,
   /** số lần việc đã có ngày giờ bị dời sang ngày giờ khác (chỉ đếm từ khi có tính năng này; không gửi cho Trợ lý) */
   moves: z.number().int().min(0).optional(),
 };
@@ -185,6 +217,8 @@ export type Goal = {
 };
 
 export const NOTIFY_LEADS = [5, 10, 15, 30] as const;
+/** Mức chọn nhanh cho nhắc riêng từng việc / chuỗi (phút): đúng giờ, các mức của cài đặt chung, 1 giờ, 1 ngày. */
+export const REMIND_CHOICES = [0, ...NOTIFY_LEADS, 60, 1440] as const;
 export type NotifyLead = (typeof NOTIFY_LEADS)[number];
 export const DIGEST_TIMES = [390, 420, 450, 480] as const;
 

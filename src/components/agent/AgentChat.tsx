@@ -17,6 +17,7 @@ import { ProposalCard } from './ProposalCard';
 import { ErrorNote, elapsedLabel } from './proposalParts';
 import '../../pages/assistant.css';
 import { Firefly } from './Firefly';
+import { AttachButton, AttachPreview, pastedImage, UserBubble, useImageAttachment } from './ImageAttach';
 
 export interface ExampleCard {
   icon: IconName;
@@ -24,8 +25,11 @@ export interface ExampleCard {
   title: string;
   sub: string;
   prompt: string;
+  /** Câu mở đầu cần người dùng viết tiếp (dán lịch, kèm ảnh): điền vào ô nhập thay vì gửi ngay. */
+  fill?: boolean;
 }
 
+/** Thẻ gợi ý ở màn chào; thứ tự là thứ tự ưu tiên khi khung hẹp chỉ hiện vài thẻ đầu. */
 export const EXAMPLE_CARDS: ExampleCard[] = [
   {
     icon: 'moon',
@@ -33,6 +37,21 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
     title: 'Chuẩn bị cho ngày mai',
     sub: 'Gom lịch, hạn chót & việc cần xếp sớm',
     prompt: 'Chuẩn bị cho ngày mai',
+  },
+  {
+    icon: 'image',
+    tone: 'mint',
+    title: 'Nhập thời khóa biểu, lịch ca',
+    sub: 'Dán lịch hoặc gửi ảnh, mình tạo lịch lặp',
+    prompt: 'Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ',
+    fill: true,
+  },
+  {
+    icon: 'plus',
+    tone: 'rose',
+    title: 'Thêm việc bằng lời nói',
+    sub: '“Gọi nha sĩ thứ 6 lúc 9h, nhắc trước 30 phút”',
+    prompt: 'Thêm việc gọi nha sĩ thứ 6 lúc 9h, nhắc trước 30 phút',
   },
   {
     icon: 'firefly',
@@ -43,19 +62,27 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
   },
   {
     icon: 'chart',
-    tone: 'mint',
+    tone: 'ai',
     title: 'Nhìn lại tập trung tuần này',
     sub: 'Xem tổng giờ làm & nhịp các ngày',
     prompt: 'Tuần này mình tập trung được bao nhiêu?',
   },
-  {
-    icon: 'plus',
-    tone: 'rose',
-    title: 'Thêm việc bằng lời nói',
-    sub: '“Thêm việc gọi nha sĩ thứ 6 lúc 9h”',
-    prompt: 'Thêm việc gọi nha sĩ thứ 6 lúc 9h',
-  },
 ];
+
+/** Bấm thẻ gợi ý: thẻ cần viết tiếp thì điền vào ô nhập và đặt con trỏ cuối câu, còn lại gửi ngay. */
+export function pickExample(
+  e: ExampleCard,
+  send: (prompt: string) => void,
+  fill: (prompt: string) => void,
+  input: HTMLTextAreaElement | HTMLInputElement | null,
+): void {
+  if (!e.fill) return send(e.prompt);
+  fill(e.prompt);
+  requestAnimationFrame(() => {
+    input?.focus();
+    input?.setSelectionRange?.(e.prompt.length, e.prompt.length);
+  });
+}
 
 export const STEP_LABEL: Record<string, string> = {
   get_tasks: 'Xem danh sách việc',
@@ -183,6 +210,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const profile = useAuth((s) => s.profile);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const [text, setText] = useState('');
+  const attach = useImageAttachment();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const wasBusy = useRef(busy);
@@ -213,10 +241,13 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const left = remainingCredits(profile);
   const outOfCredits = configured && Boolean(user) && left <= 0;
 
-  const send = (raw: string) => {
-    if (!raw.trim() || busy || outOfCredits) return;
+  const send = (raw: string, image?: string | null) => {
+    if ((!raw.trim() && !image) || busy || outOfCredits || attach.working) return;
     setText('');
-    void sendToAgent(raw);
+    if (image) {
+      attach.clear();
+      void sendToAgent(raw, image);
+    } else void sendToAgent(raw);
   };
   const last = msgs[msgs.length - 1];
 
@@ -276,7 +307,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
             )}
             <div className="ex">
               {(compact ? EXAMPLE_CARDS.slice(0, 2) : EXAMPLE_CARDS).map((e) => (
-                <button key={e.prompt} type="button" className="ex-card" onClick={() => send(e.prompt)}>
+                <button key={e.prompt} type="button" className="ex-card" onClick={() => pickExample(e, send, setText, inputRef.current)}>
                   <span className={`ex-ic ${e.tone}`} aria-hidden="true">
                     <Icon name={e.icon} size={16} />
                   </span>
@@ -291,9 +322,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         ) : (
           msgs.map((m, i) =>
             m.role === 'user' ? (
-              <div key={m.id} className="u">
-                {m.text}
-              </div>
+              <UserBubble key={m.id} m={m} />
             ) : (
               <Answer key={m.id} m={m} onDecide={decideProposal} canRetry={i === msgs.length - 1 && !busy} />
             ),
@@ -341,13 +370,17 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         </div>
       ) : (
         <div className="composer-wrap">
+          <AttachPreview image={attach.image} working={attach.working} error={attach.error} onRemove={attach.clear} disabled={busy} />
           <form
             className="composer"
             onSubmit={(e) => {
               e.preventDefault();
-              send(text);
+              send(text, attach.image);
             }}
           >
+            <AttachButton className="attach-btn" onPick={(f) => void attach.pick(f)} disabled={busy || attach.working}>
+              <Icon name="image" size={18} />
+            </AttachButton>
             <textarea
               ref={inputRef}
               rows={1}
@@ -356,10 +389,14 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               placeholder="Hỏi Trợ lý, ví dụ: dời việc tối sang sáng mai…"
               aria-label="Câu hỏi cho Trợ lý"
               onChange={(e) => setText(e.target.value)}
+              onPaste={(e) => {
+                const file = busy ? undefined : pastedImage(e);
+                if (file) void attach.pick(file);
+              }}
               onKeyDown={(e) => {
                 if (isRealEnter(e) && !e.shiftKey) {
                   e.preventDefault();
-                  send(text);
+                  send(text, attach.image);
                 }
               }}
             />
@@ -369,7 +406,13 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
                 Dừng
               </button>
             ) : (
-              <button className="b w send-btn" type="submit" disabled={!text.trim()} aria-label="Gửi" title="Gửi (Enter)">
+              <button
+                className="b w send-btn"
+                type="submit"
+                disabled={(!text.trim() && !attach.image) || attach.working}
+                aria-label="Gửi"
+                title="Gửi (Enter)"
+              >
                 <Icon name="send" size={16} />
               </button>
             )}

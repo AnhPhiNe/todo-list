@@ -7,7 +7,9 @@ from typing import Any
 import httpx
 from langchain_core.messages import AIMessage
 
+from .budget import current_meter
 from .config import Settings
+from .images import MAX_IMAGE_DATA_URL_CHARS, request_text_bytes
 from .prompts import PROMPT_CACHE_KEY
 
 
@@ -20,7 +22,13 @@ def make_model(settings: Settings, model: str | None = None, *, bounded: bool = 
     if bounded:
 
         async def check_payload(request: httpx.Request) -> None:
-            if len(await request.aread()) > settings.max_model_input_bytes:
+            # Phần chữ bị chặn theo byte; ảnh (tối đa một, đã kiểm cỡ) có dự trù token riêng nên byte base64 không tính vào.
+            text_bytes, images = request_text_bytes(await request.aread())
+            if text_bytes > settings.max_model_input_bytes or len(images) > 1 or any(n > MAX_IMAGE_DATA_URL_CHARS for n in images):
+                raise ValueError("input_too_large")
+            # Ảnh chỉ được đi cùng lượt đã khai có ảnh (mọi bước của lượt đó đã dự trù phần ảnh).
+            meter = current_meter.get()
+            if images and meter is not None and not meter.has_image:
                 raise ValueError("input_too_large")
 
         limits = {
@@ -82,7 +90,9 @@ class RuleModel:
         from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
         last_human = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
-        question = str(messages[last_human].content).lower()
+        content = messages[last_human].content
+        # câu kèm ảnh là danh sách phần: chỉ đọc phần chữ
+        question = (content if isinstance(content, str) else " ".join(p.get("text", "") for p in content if isinstance(p, dict))).lower()
         results = [json.loads(m.content) for m in messages[last_human:] if isinstance(m, ToolMessage)]
         # ngày hôm nay nằm trong khối bối cảnh (message hệ thống thứ hai, từ v16), không ở message đầu
         context = " ".join(str(m.content) for m in messages if isinstance(m, SystemMessage))

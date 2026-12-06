@@ -131,7 +131,14 @@ export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator
   }
 }
 
-export async function* chat(message: string, history: ChatTurn[], snapshot: AgentSnapshot, requestId: string, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+export async function* chat(
+  message: string,
+  history: ChatTurn[],
+  snapshot: AgentSnapshot,
+  requestId: string,
+  signal?: AbortSignal,
+  image?: string,
+): AsyncGenerator<AgentEvent> {
   if (snapshot.taskSeries && (snapshot.taskSeries.length > 128 || snapshot.taskSeries.some(s => s.skipped.length > 512))) {
     yield { type: 'error', code: 'series_context_limit', message: 'Lịch có quá nhiều chuỗi hoặc buổi đã bỏ qua để Trợ lý kiểm tra an toàn. Bạn vẫn có thể chỉnh chuỗi trong Lịch.' };
     return;
@@ -141,7 +148,7 @@ export async function* chat(message: string, history: ChatTurn[], snapshot: Agen
     res = await fetch(`${BASE}/agent/chat`, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ request_id: requestId, message, history, snapshot }),
+      body: JSON.stringify({ request_id: requestId, message, history, snapshot, ...(image ? { image } : {}) }),
       signal,
     });
   } catch (e) {
@@ -171,6 +178,9 @@ export async function* chat(message: string, history: ChatTurn[], snapshot: Agen
       msg = 'Chưa kết nối được máy chủ Trợ lý. Gửi lại cùng câu để Nhịp kiểm tra lượt cũ.';
     }
     if (res.status === 429 && !fromServer) msg = 'Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.';
+    if (res.status === 413) {
+      msg = image ? 'Ảnh gửi kèm quá lớn. Bạn chọn ảnh nhỏ hơn hoặc cắt bớt rồi thử lại nhé.' : 'Dữ liệu gửi tới Trợ lý quá lớn.';
+    }
     if (!fromServer && code && REFUSAL_FALLBACK[code]) msg = REFUSAL_FALLBACK[code];
     yield { type: 'error', message: msg, code, quota };
     return;
