@@ -23,6 +23,8 @@ import { useAuth } from '../store/auth';
 import { extendRepeatingTasks } from '../store/repeat';
 import { useStore } from '../store/store';
 import { DIGEST_TIMES, NOTIFY_LEADS, type NotifySettings as NotifyValue } from '../store/types';
+import { dismissInstall } from '../lib/install';
+import { InstallGuide, InstallGuideSheet } from './InstallPrompt';
 import { PresetBarWithCustom } from './PresetBarWithCustom';
 
 const fmtLead = (m: number) => (m === 0 ? 'Đúng giờ' : m % 60 === 0 ? `${m / 60} giờ` : `${m} phút`);
@@ -74,6 +76,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const [digestErr, setDigestErr] = useState('');
   const [testing, setTesting] = useState(false);
   const [testStatus, setTestStatus] = useState('');
+  const [guideOpen, setGuideOpen] = useState(false);
   const preview = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -424,9 +427,33 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
 
       {contextHint && <p className="notify-hint">{contextHint}</p>}
       {install && (
-        <p className="notify-install">
-          Cách thêm: mở Nhịp bằng Safari, chạm biểu tượng Chia sẻ, chọn “Thêm vào Màn hình chính”, rồi mở Nhịp từ biểu tượng mới.
-        </p>
+        <>
+          <button
+            type="button"
+            className="notify-install-btn"
+            aria-expanded={mobile ? undefined : guideOpen}
+            aria-haspopup={mobile ? 'dialog' : undefined}
+            onClick={() => setGuideOpen((v) => !v)}
+          >
+            Xem cách thêm vào Màn hình chính
+          </button>
+          {mobile ? (
+            <InstallGuideSheet
+              open={guideOpen}
+              onClose={() => setGuideOpen(false)}
+              onDone={() => {
+                setGuideOpen(false);
+                dismissInstall();
+              }}
+            />
+          ) : (
+            guideOpen && (
+              <div className="notify-install-guide">
+                <InstallGuide />
+              </div>
+            )
+          )}
+        </>
       )}
     </section>
   );

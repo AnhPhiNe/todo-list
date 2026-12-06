@@ -17,7 +17,9 @@ import { DeltaArrow } from '../components/DeltaArrow';
 import { greetingName } from '../lib/greetingName';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet, useOpenSheets } from './BottomSheet';
+import { MobileInstallCard } from '../components/InstallPrompt';
+import { isWelcomed } from '../components/Welcome';
 import { MIcon } from './MobileIcons';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
 import type { MobileOutletCtx } from './MobileShell';
@@ -79,6 +81,13 @@ export function MobileToday() {
   const [bushTipId, setBushTipId] = useState<string | null>(null);
   const [pokedId, setPokedId] = useState<string | null>(null);
   const week = useWeekCard(today);
+  // lời mời cài chỉ hiện khi không có toast, bảng trượt, Trợ lý, màn chào hay đăng nhập đang mở
+  const toastOn = useStore((s) => Boolean(s.toast));
+  const sheetsOpen = useOpenSheets((s) => s.count > 0);
+  const user = useAuth((s) => s.user);
+  const authOpen = useAuth((s) => s.authModalOpen || s.feedbackModalOpen);
+  const assistantOpen = useAssistant((s) => s.panelOpen);
+  const inviteBusy = toastOn || sheetsOpen || authOpen || assistantOpen || !(user || isWelcomed());
 
   const sky = useMemo(() => computeSky(now), [now]);
   const panelOpen = useAssistant((s) => s.panelOpen);
@@ -391,6 +400,8 @@ export function MobileToday() {
         </div>
         )}
       </div>
+
+      <MobileInstallCard busy={inviteBusy} />
 
       {/* Interactive Garden: Bushes + Flowers + Flower Tip */}
       <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 8px 6px' }}>

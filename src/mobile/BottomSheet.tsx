@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { create } from 'zustand';
 import { useDialogFocus } from '../components/useDialogFocus';
 
 interface VirtualKeyboardLike extends EventTarget {
@@ -79,6 +80,9 @@ interface BottomSheetProps {
   initialFocus?: RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }
+
+/** Số bảng trượt đang mở, để các lời mời nhỏ (vd cài Nhịp) không chen lên khi người dùng đang thao tác trong bảng. */
+export const useOpenSheets = create<{ count: number }>()(() => ({ count: 0 }));
 
 /** Chỉ bỏ qua đúng sự kiện popstate sinh ra khi bảng tự lùi lịch sử sau khi đóng. */
 const selfBackEvents = new WeakSet<PopStateEvent>();
@@ -297,6 +301,12 @@ export function BottomSheet({ open, onClose, label, tall = false, surfaceClassNa
   if (open) lastChildren.current = children;
 
   useSheetDrag(open, generation, surfaceRef, backdropRef, openRef, closeRef);
+
+  useEffect(() => {
+    if (!open) return;
+    useOpenSheets.setState((s) => ({ count: s.count + 1 }));
+    return () => useOpenSheets.setState((s) => ({ count: Math.max(0, s.count - 1) }));
+  }, [open]);
 
   // Bị gỡ khỏi cây khi đang mở: để lại bản sao chạy hiệu ứng đóng. StrictMode giả lập gỡ rồi gắn lại ngay,
   // nên chỉ gắn bản sao nếu đến cuối tác vụ vi mô mà bảng vẫn chưa được gắn lại.
