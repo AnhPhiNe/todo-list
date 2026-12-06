@@ -68,7 +68,8 @@ function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly B
 function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string, busy: readonly BusyBlock[]): AppData | string {
   const a = op.args;
   const start = num(a.start);
-  if (start === undefined || start < GRID_START || start % 15) return 'giờ bắt đầu không hợp lệ';
+  // giờ người dùng nói được lẻ 5 phút như ô sửa việc (tiết học 8:55), khớp TIME_STEP của Trợ lý
+  if (start === undefined || start < GRID_START || start % 5) return 'giờ bắt đầu không hợp lệ';
   const seriesId = makeId();
   let next: AppData;
   if (op.type === 'reschedule_series') {
@@ -519,7 +520,12 @@ export function entityKeys(op: AgentOp): string[] {
   if (typeof a.task_id === 'string') keys.push(`task:${a.task_id}`);
   const series = op.type === 'reschedule_series' ? a.series_id : op.type === 'move_series' ? a.source_series_id : undefined;
   if (typeof series === 'string') keys.push(`series:${series}`);
-  if ((op.type === 'add_task' || op.type === 'add_series') && foldName(a.title)) keys.push(`${op.type}:${foldName(a.title)}`);
+  if (op.type === 'add_task' && foldName(a.title)) keys.push(`add_task:${foldName(a.title)}`);
+  // chuỗi mới: cùng tên mà khác thứ là chuỗi khác (lớp 11A15 thứ 2 và thứ 6); cùng tên cùng thứ đổi giờ vẫn thay mục cũ
+  if (op.type === 'add_series' && foldName(a.title)) {
+    const days = Array.isArray(a.weekdays) ? [...a.weekdays].sort().join(',') : '';
+    keys.push(`add_series:${foldName(a.title)}@${days}`);
+  }
   if (op.type === 'remember' && foldName(a.text)) keys.push(`remember:${foldName(a.text)}`);
   const memoryId = op.type === 'forget' ? a.memory_id : op.type === 'remember' ? a.replaces : undefined;
   if (typeof memoryId === 'string' && memoryId) keys.push(`memory:${memoryId}`);

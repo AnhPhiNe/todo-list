@@ -2,7 +2,7 @@
 
 from app.graph import guard_ops
 from app.schemas import Op, Task
-from app.tools import Ctx, run_tool
+from app.tools import MAX_OPS, Ctx, run_tool
 from app.week import HARD_DAY_CAP, golden_window
 
 T, M = "2026-11-22", "2026-11-23"
@@ -166,15 +166,15 @@ def test_tai_tuan_tinh_phan_giao_voi_8h(snap):
 
 
 def test_ke_hoach_tuan_dung_dung_max_ops_va_khong_bi_guard_cat(snap):
-    for i in range(15):
+    for i in range(MAX_OPS + 3):
         snap.tasks.append(Task(id=f"extra{i}", title=f"Việc thêm {i}", label_id="canhan", duration=15, status="inbox"))
     cx = Ctx(snap=snap)
     assert run_tool(cx, "propose_add_task", {"title": "Việc sẵn", "duration": 15})["ok"]
     r = run_tool(cx, "propose_week_plan", {"date_from": M, "date_to": "2026-11-29"})
-    assert len(cx.ops) == 12 and len(r["placed"]) == 11
-    assert any("giới hạn 12" in u["reason"] for u in r["unplaced"])
+    assert len(cx.ops) == MAX_OPS and len(r["placed"]) == MAX_OPS - 1
+    assert any(f"giới hạn {MAX_OPS}" in u["reason"] for u in r["unplaced"])
     kept, notes = guard_ops(snap, cx.ops)
-    assert len(kept) == 12 and not notes
+    assert len(kept) == MAX_OPS and not notes
 
 
 def test_gio_vang_gioi_han_trong_luoi_va_tai_tuan_khong_tru_trung(snap):

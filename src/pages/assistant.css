@@ -296,3 +296,8 @@
 .pg-ai .prop small{margin-left:14px}
 /* thẻ đã duyệt hoặc đã bỏ qua: không còn chọn được, kết quả đã ghi ở từng dòng ("Đã áp", "Không áp"), nên ẩn ô tích để không hiểu nhầm là đã áp */
 .pg-ai .prop:not(.pending) label>input[type="checkbox"],.pg-ai .prop:not(.pending) .pday>input[type="checkbox"]{display:none}
+/* Chip gộp các bước cùng công cụ: số đếm nhỏ cạnh tên ("3/15" khi đang chạy, "×15" khi xong) */
+.pg-ai .steps span em.n{font-style:normal;margin-left:6px;opacity:.75;font-variant-numeric:tabular-nums}
+/* Dòng chuỗi lặp: các thứ và ngày kết thúc là chữ phụ, không tô xanh như động từ "Thêm" */
+.pg-ai .prop .cl i.rep{color:#64748B;font-weight:500}
+.pg-ai .prop.dark .cl i.rep{color:#9DB0D3}

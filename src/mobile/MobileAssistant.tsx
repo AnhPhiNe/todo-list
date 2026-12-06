@@ -15,6 +15,7 @@ import {
   approveLabel,
   dateOf,
   dayName,
+  groupTitle,
   goneReason,
   groupByDay,
   hasNewerProposal,
@@ -322,7 +323,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
             {day && ops.length === 1 && (
               // nhóm một mục: chỉ ghi tên nhóm, ô tích của chính mục đó là đủ
               <div className="m-pday solo">
-                {dayName(day)}
+                {groupTitle(day, ops)}
               </div>
             )}
             {day && ops.length > 1 && (
@@ -338,7 +339,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
                 <span className={`m-chk${allSafe || someSafe ? ' on' : ''}`} aria-hidden="true">
                   <MIcon name="check" size={14} />
                 </span>
-                {dayName(day)}
+                {groupTitle(day, ops)}
                 <small>
                   {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
                 </small>
@@ -356,7 +357,7 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
                         <MIcon name="check" size={14} />
                       </span>
                       <ProposalRowBody o={o} color={dot}>
-                        {day ? <CompactLine o={o} /> : <DatedLine o={o} />}
+                        {day || o.type === 'add_series' ? <CompactLine o={o} inGroup={Boolean(day)} /> : <DatedLine o={o} />}
                       </ProposalRowBody>
                     </button>
                     <GoneNote p={p} o={o} />

@@ -85,6 +85,22 @@ export const STEP_LABEL: Record<string, string> = {
 
 /** Bước hiện ở hàng chip khi đang chạy: chưa có chữ thì bỏ bước đang chạy, vì dòng "đang nghĩ" đã nói bước đó. */
 const visibleSteps = (m: Msg) => (m.text ? m.steps : m.steps.filter((s) => s.done));
+/** Gom các bước cùng công cụ thành một chip (xếp thời khóa biểu gọi cùng công cụ 15 lần), giữ thứ tự xuất hiện. */
+export function groupSteps(steps: Msg['steps']) {
+  const groups: { tool: string; total: number; done: number; bad: number; errors: string[] }[] = [];
+  for (const s of steps) {
+    let g = groups.find((x) => x.tool === s.tool);
+    if (!g) groups.push((g = { tool: s.tool, total: 0, done: 0, bad: 0, errors: [] }));
+    g.total += 1;
+    if (s.done) g.done += 1;
+    if (s.ok === false) {
+      g.bad += 1;
+      if (s.error && !g.errors.includes(s.error)) g.errors.push(s.error);
+    }
+  }
+  return groups;
+}
+
 /** Tên bước đã xong; công cụ lạ thì không lộ tên kỹ thuật. */
 const stepLabel = (tool: string) => (Object.prototype.hasOwnProperty.call(STEP_LABEL, tool) ? STEP_LABEL[tool]! : 'Một bước xử lý');
 
@@ -394,11 +410,15 @@ export function Answer({
             // bước đang chạy đã hiện ở dòng "đang nghĩ" bên dưới khi chưa có chữ, nên ở đây chỉ còn các bước đã xong
             visibleSteps(m).length > 0 && (
             <div className="steps">
-              {visibleSteps(m).map((s, i) => (
-                <span key={i} className={s.done ? (s.ok === false ? 'bad' : 'ok') : 'run'}>
-                  {s.done ? stepLabel(s.tool) : runningLabel(s.tool)}
-                </span>
-              ))}
+              {groupSteps(visibleSteps(m)).map((g) => {
+                const running = g.done < g.total;
+                return (
+                  <span key={g.tool} className={running ? 'run' : g.bad === g.total ? 'bad' : 'ok'}>
+                    {running ? runningLabel(g.tool) : stepLabel(g.tool)}
+                    {g.total > 1 && <em className="n">{running ? `${g.done}/${g.total}` : `×${g.total}`}</em>}
+                  </span>
+                );
+              })}
             </div>
             )
           ) : (
@@ -407,10 +427,12 @@ export function Answer({
                 Đã dùng {done} bước{m.meta ? elapsedLabel(m.meta.ms) : ''}
               </summary>
               <ol>
-                {m.steps.map((s, i) => (
-                  <li key={i} className={s.ok === false ? 'bad' : ''}>
-                    {stepLabel(s.tool)}
-                    {s.error ? `: ${s.error}` : ''}
+                {groupSteps(m.steps).map((g) => (
+                  <li key={g.tool} className={g.bad === g.total ? 'bad' : ''}>
+                    {stepLabel(g.tool)}
+                    {g.total > 1 ? ` ×${g.total}` : ''}
+                    {g.bad > 0 && g.bad < g.total ? ` (${g.bad} lỗi)` : ''}
+                    {g.errors.length ? `: ${g.errors.join('; ')}` : ''}
                   </li>
                 ))}
               </ol>

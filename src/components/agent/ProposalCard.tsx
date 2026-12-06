@@ -17,6 +17,7 @@ import {
   RuleNote,
   approveLabel,
   dayName,
+  groupTitle,
   goneReason,
   groupByDay,
   hasNewerProposal,
@@ -73,7 +74,7 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
             {day && ops.length === 1 && (
               // nhóm một mục: chỉ ghi tên nhóm, ô tích của chính mục đó là đủ
               <div className="pday solo">
-                {dayName(day)}
+                {groupTitle(day, ops)}
               </div>
             )}
             {day && ops.length > 1 && (
@@ -88,7 +89,7 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
                   onChange={() => toggleMany(safeOps)}
                   aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
                 />
-                {dayName(day)}
+                {groupTitle(day, ops)}
                 <small>
                   {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
                 </small>
@@ -103,7 +104,7 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
                     <label>
                       <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending' || gone} onChange={() => toggle(o)} />
                       <ProposalRowBody o={o} color={dotColor}>
-                        {day ? <CompactLine o={o} /> : <span className="cl">{o.preview}</span>}
+                        {day || o.type === 'add_series' ? <CompactLine o={o} inGroup={Boolean(day)} /> : <span className="cl">{o.preview}</span>}
                       </ProposalRowBody>
                     </label>
                     <GoneNote p={p} o={o} />
