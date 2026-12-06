@@ -117,10 +117,11 @@ describe('nhắc riêng từng việc', () => {
 
   it('buổi lặp theo nhắc của chuỗi, kể cả buổi bản cũ sinh ra không có trường nhắc', () => {
     const s = series({ id: 'hop', firstDate: '2026-12-07', remindBefore: 30 });
-    const own = occurrence(s, '2026-12-07');
-    expect(own.remindBefore).toBe(30);
-    const { remindBefore: _drop, ...legacy } = own;
+    const legacy = occurrence(s, '2026-12-07');
+    expect(legacy).not.toHaveProperty('remindBefore'); // buổi không chép nhắc của chuỗi
     expect(followsSeriesTemplate(legacy, s)).toBe(true);
+    expect(followsSeriesTemplate({ ...legacy, remindBefore: 30 }, s)).toBe(true); // bản trước đã chép sang
+    expect(followsSeriesTemplate({ ...legacy, remindBefore: 15 }, s)).toBe(false); // nhắc riêng của buổi
     const [r] = computeReminders({ ...emptyData(), taskSeries: [s], tasks: [legacy] }, NOW, on);
     expect(new Date(r.fire_at).getTime()).toBe(new Date(2026, 11, 7, 14, 30).getTime());
   });
@@ -135,7 +136,7 @@ describe('nhắc riêng từng việc', () => {
     const data = extendRepeatingTasks(createSeries(emptyData(), s), '2026-12-07', '2026-12-21');
     const next = setSeriesRemind(data, 'hop', 5);
     expect(next.taskSeries![0].remindBefore).toBe(5);
-    expect(next.tasks.every((x) => x.remindBefore === 5)).toBe(true);
+    expect(next.tasks.every((x) => !('remindBefore' in x))).toBe(true);
   });
 });
 

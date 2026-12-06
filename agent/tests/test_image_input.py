@@ -192,6 +192,33 @@ async def test_body_limit_fits_one_max_image_but_not_more():
     assert r.status_code == 413
 
 
+async def test_text_part_has_own_limit_even_without_image(authed, snap):
+    # chỉ có chữ: 700 KB vượt TEXT_BODY_LIMIT_BYTES dù còn dưới trần tổng (chỗ dành cho ảnh), chặn trước khi giữ chỗ lượt
+    pad = "x" * 700_000
+    body = {"request_id": REQUEST_ID, "message": "Chào", "snapshot": snap.model_dump(), "pad": pad}
+    assert len(json.dumps(body)) < main.CHAT_BODY_LIMIT_BYTES
+    r = await _post(body)
+    assert r.status_code == 413 and r.json() == {"detail": "Dữ liệu gửi tới Trợ lý quá lớn."}
+    assert authed["reserved"] == []
+    # ảnh 1,4 MB không bị tính vào phần chữ
+    assert not main.text_part_too_large(json.dumps({"message": "a", "image": "d" * 1_900_000}).encode())
+    assert main.text_part_too_large(json.dumps({"message": "a", "image": "d" * 1_000, "pad": pad}).encode())
+    assert main.text_part_too_large(b"x" * 700_000)
+
+
+async def test_image_near_cap_with_small_text_is_accepted(authed, snap):
+    prev = getattr(main.app.state, "graph", None)
+    main.app.state.graph = main.build_agent_graph(ScriptedModel([AIMessage("Xong.")]))
+    big = data_url(jpeg(pad=1_400_000))
+    try:
+        r = await _post({"request_id": REQUEST_ID, "message": "Thêm thời khóa biểu", "snapshot": snap.model_dump(), "image": big})
+    finally:
+        main.app.state.graph = prev
+    assert len(big) > main.TEXT_BODY_LIMIT_BYTES
+    assert r.status_code == 200
+    assert authed["reserved"] == [STEP + IMAGE_EXTRA]
+
+
 async def test_image_turn_reserves_image_tokens_on_every_step(authed, snap):
     prev = getattr(main.app.state, "graph", None)
     model = ScriptedModel(

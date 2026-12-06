@@ -15,6 +15,7 @@ import {
   isTaskInActiveSeries,
   mergeTaskDraft,
   saveTaskEdit,
+  seriesRemindOf,
   snapTimeText,
   TITLE_MAX,
   type DraftField,
@@ -105,7 +106,8 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
     return () => cancelAnimationFrame(raf);
   }, [embedded, focusSchedule, resolvedTitleRef]);
 
-  const latest = useMemo(() => draftFromTask(task), [task]);
+  const seriesRemind = isTaskInActiveSeries(task, taskSeries) ? seriesRemindOf(taskSeries, task.repeatSeriesId) : undefined;
+  const latest = useMemo(() => draftFromTask(task, seriesRemind), [task, seriesRemind]);
   const [{ base, edited }, setEdit] = useState(() => ({
     base: latest,
     edited: schedule ? { ...latest, date: schedule.date, time: schedule.start === undefined ? '' : fmtClock(schedule.start), later: false } : latest,
@@ -130,7 +132,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
   ].filter(Boolean).join(' · ');
   const inActiveSeries = isTaskInActiveSeries(task, taskSeries);
   const remindChoices = [...new Set([...REMIND_CHOICES, ...(draft.remind !== '' ? [Number(draft.remind)] : [])])].sort((a, b) => a - b);
-  const result = useMemo(() => evaluateDraft(task, draft, inActiveSeries), [task, draft, inActiveSeries]);
+  const result = useMemo(() => evaluateDraft(task, draft, inActiveSeries, seriesRemind), [task, draft, inActiveSeries, seriesRemind]);
   const clashes = useMemo(
     () => (result.placed && !draft.done ? clashesFor(task.id, result.placed, tasks, busy, taskSeries) : []),
     [result.placed, draft.done, task.id, tasks, busy, taskSeries],
@@ -147,12 +149,14 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
     const currentData = useStore.getState().data;
     const current = currentData.tasks.find((t) => t.id === taskId);
     if (!current) return;
-    const merged = mergeTaskDraft(base, edited, draftFromTask(current));
+    const currentInSeries = isTaskInActiveSeries(current, currentData.taskSeries);
+    const currentSeriesRemind = currentInSeries ? seriesRemindOf(currentData.taskSeries, current.repeatSeriesId) : undefined;
+    const merged = mergeTaskDraft(base, edited, draftFromTask(current, currentSeriesRemind));
     if (merged.conflicts.length) return;
     if (schedule && (!merged.draft.date || !merged.draft.time)) return;
-    const checked = evaluateDraft(current, merged.draft, isTaskInActiveSeries(current, currentData.taskSeries));
+    const checked = evaluateDraft(current, merged.draft, currentInSeries, currentSeriesRemind);
     if (!checked.patch || !checked.message) return;
-    saveTaskEdit(current.id, checked.patch, checked.message, isTaskInActiveSeries(current, currentData.taskSeries) ? current.repeatSeriesId : undefined);
+    saveTaskEdit(current.id, checked.patch, checked.message, currentInSeries ? current.repeatSeriesId : undefined);
     onSaved?.();
     onClose();
   };

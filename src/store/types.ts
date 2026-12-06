@@ -32,7 +32,13 @@ export const MAX_SERIES_TITLE = 300;
  *   tháng không có ngày D (31/4, 30/2...) thì vào NGÀY CUỐI THÁNG đó, tháng sau lại về đúng ngày D. `weekdays` và `interval`
  *   bị bỏ qua khi có `monthDay`. Máy cũ hiểu thành hằng tuần vào thứ của ngày đầu tiên.
  * Máy cũ có thể đã tạo bản ghi buổi lặp theo cách hiểu hằng tuần; bản mới tự dọn các buổi thừa còn đúng mẫu (chưa sửa,
- * chưa xong) khi mở lịch (xem pruneStrayOccurrences trong repeat.ts), buổi đã sửa riêng hay đã xong thì giữ.
+ * chưa xong) khi mở lịch (xem pruneStrayOccurrences trong repeat.ts), buổi đã sửa riêng hay đã xong thì giữ, buổi đúng
+ * `firstDate` của chuỗi cũng luôn giữ.
+ * RỦI RO CÒN LẠI khi dùng lẫn bản cũ: máy cũ dời ("từ buổi này trở đi") hay đổi lịch một chuỗi cách tuần / hằng tháng thì
+ * viết lại `firstDate` / `weekdays` theo cách hiểu hằng tuần nhưng vẫn chép `interval` / `monthDay` của chuỗi gốc sang chuỗi
+ * mới (spread). Kết quả: chuỗi cách tuần đổi tuần mốc theo ngày được dời tới (có thể lệch pha so với ý người dùng), chuỗi
+ * hằng tháng giữ ngày D cũ dù người dùng đã dời sang ngày khác (buổi được dời vẫn giữ vì đúng `firstDate`, các tháng sau về
+ * ngày D). Máy mới không tự sửa được vì không phân biệt được với chuỗi tạo đúng; người dùng sửa lại sau khi cập nhật app.
  */
 const taskSeriesShape = {
   id: z.string(),

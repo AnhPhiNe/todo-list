@@ -37,6 +37,19 @@ export function monthlyDate(index: number, day: number): IsoDate {
 }
 export const dayOfMonth = (day: IsoDate) => Number(day.slice(8, 10));
 
+/**
+ * Ngày trong tháng của chuỗi hằng tháng sau khi dời từ buổi `from` (ngày lặp gốc của buổi) sang `to`.
+ * Giữ `monthDay` cũ khi `to` vẫn là buổi của mẫu cũ trong tháng đó và hoặc ngày không đổi (chỉ đổi giờ, hay sang tháng khác
+ * cùng ngày), hoặc buổi gốc là ngày cuối của tháng thiếu ngày (31 → 30/4) và `to` cũng là ngày cuối tháng. Còn lại theo ngày
+ * của `to`. Khớp moved_month_day ở agent/app/recurrence.py.
+ */
+export function movedMonthDay(monthDay: number, from: IsoDate, to: IsoDate): number {
+  const fromDay = dayOfMonth(from);
+  const toDay = dayOfMonth(to);
+  const onPattern = to === monthlyDate(monthIndex(to), monthDay);
+  return onPattern && (toDay === fromDay || fromDay < monthDay) ? monthDay : toDay;
+}
+
 /** Mô tả ngắn mẫu lặp: "Hằng ngày", "Mỗi T2, T4", "Cách tuần · T2", "3 tuần một lần · T5", "Ngày 15 hằng tháng". */
 export function repeatSummary(rule: Pick<RepeatRule, 'cadence' | 'weekdays' | 'interval' | 'monthDay'>, firstDate?: IsoDate): string {
   const md = seriesMonthDay(rule);
@@ -50,8 +63,12 @@ export function repeatSummary(rule: Pick<RepeatRule, 'cadence' | 'weekdays' | 'i
   return list ? `${every} · ${list}` : every;
 }
 
+/**
+ * Bản ghi theo mẫu của buổi `date`. KHÔNG chép `remindBefore` của chuỗi: nhắc của buổi lấy theo chuỗi lúc tính (xem
+ * computeReminders). Bản app cũ so mọi trường với mẫu (followsSeriesTemplate), nên buổi mang nhắc chép từ chuỗi bị nó coi là
+ * đã sửa riêng và bị bỏ lại thành buổi ma khi dời chuỗi.
+ */
 export function occurrence(series: TaskSeries, date: IsoDate): Task {
-  const remind = validRemind(series.remindBefore);
   return {
     id: `${series.id}:${date}`,
     title: series.title,
@@ -63,7 +80,6 @@ export function occurrence(series: TaskSeries, date: IsoDate): Task {
     createdAt: date,
     repeatSeriesId: series.id,
     repeatOn: date,
-    ...(remind !== undefined ? { remindBefore: remind } : {}),
   };
 }
 
@@ -76,11 +92,35 @@ export function followsSeriesTemplate(task: Task, series: TaskSeries): boolean {
   for (const field of fields) {
     if (field === 'id' || field === 'createdAt' || field === 'moves') continue;
     if (field === 'urgent' && !current.urgent) continue;
-    // buổi do bản app cũ tạo chưa chép nhắc riêng của chuỗi: vẫn là đúng mẫu (nhắc lấy theo chuỗi, xem computeReminders)
-    if (field === 'remindBefore' && current.remindBefore === undefined) continue;
+    // buổi không có nhắc riêng, hoặc mang đúng nhắc của chuỗi (bản trước chép sang mọi buổi): vẫn là đúng mẫu
+    if (field === 'remindBefore' && (current.remindBefore === undefined || stampedRemind(task, series))) continue;
     if (current[field] !== template[field]) return false;
   }
   return true;
+}
+
+/** Buổi mang đúng nhắc riêng của chuỗi: do bản trước chép từ chuỗi sang, không phải nhắc người dùng đặt riêng cho buổi. */
+function stampedRemind(task: Task, series: Pick<TaskSeries, 'remindBefore'>): boolean {
+  const own = validRemind(task.remindBefore);
+  return own !== undefined && own === validRemind(series.remindBefore);
+}
+
+/**
+ * Bỏ nhắc mà bản trước đã chép từ chuỗi sang buổi (cùng giá trị với chuỗi, nên giờ nhắc không đổi). Để bản app cũ (so mọi
+ * trường với mẫu) vẫn nhận các buổi đó là đúng mẫu khi dời chuỗi, không để lại buổi ma.
+ */
+function dropStampedReminds(data: AppData): AppData {
+  const series = new Map((data.taskSeries ?? []).filter((s) => validRemind(s.remindBefore) !== undefined).map((s) => [s.id, s]));
+  if (!series.size) return data;
+  let changed = false;
+  const tasks = data.tasks.map((t) => {
+    const s = t.repeatSeriesId ? series.get(t.repeatSeriesId) : undefined;
+    if (!s || !stampedRemind(t, s)) return t;
+    changed = true;
+    const { remindBefore: _r, ...plain } = t;
+    return plain;
+  });
+  return changed ? { ...data, tasks } : data;
 }
 
 type Pattern = Pick<TaskSeries, 'cadence' | 'firstDate' | 'until' | 'weekdays' | 'skipped' | 'interval' | 'monthDay'>;
@@ -113,7 +153,9 @@ export function firstRepeatDate(series: Pattern, from: IsoDate = series.firstDat
 /**
  * Bản app cũ hiểu chuỗi cách tuần / hằng tháng thành hằng tuần, nên có thể đã tạo bản ghi cho các buổi chuỗi không có.
  * Bỏ những bản ghi đó khi chúng còn đúng mẫu (chưa sửa, chưa xong, chưa dời); buổi đã sửa riêng thì giữ.
- * Chỉ xét chuỗi có interval / monthDay, nên chuỗi kiểu cũ không bị đụng tới.
+ * Chỉ xét chuỗi có interval / monthDay, nên chuỗi kiểu cũ không bị đụng tới. Không bao giờ bỏ buổi đúng ngày bắt đầu của
+ * chuỗi: bản app cũ dời chuỗi thì tạo chuỗi mới bắt đầu đúng ngày được dời tới (có thể lệch mẫu hằng tháng / cách tuần), và
+ * buổi đó là buổi người dùng vừa chủ động dời (xem ghi chú ở src/store/types.ts).
  */
 export function pruneStrayOccurrences(data: AppData): AppData {
   const special = new Map((data.taskSeries ?? [])
@@ -122,7 +164,7 @@ export function pruneStrayOccurrences(data: AppData): AppData {
   if (!special.size) return data;
   const tasks = data.tasks.filter((t) => {
     const series = t.repeatSeriesId ? special.get(t.repeatSeriesId) : undefined;
-    if (!series || !t.repeatOn || t.status !== 'scheduled') return true;
+    if (!series || !t.repeatOn || t.status !== 'scheduled' || t.repeatOn === series.firstDate) return true;
     if (seriesOccursOn(series, t.repeatOn) || !legacyOccursOn(series, t.repeatOn)) return true;
     return !followsSeriesTemplate(t, series);
   });
@@ -144,7 +186,7 @@ export function repeatDates(series: Pattern, from: IsoDate, to: IsoDate, limit =
 /** Materialize the requested calendar window; a moved occurrence keeps its original recurrence key. */
 export function extendRepeatingTasks(data: AppData, day: IsoDate, last = addDays(day, 7)): AppData {
   if (!data.taskSeries?.length) return data;
-  const base = pruneStrayOccurrences(data);
+  const base = dropStampedReminds(pruneStrayOccurrences(data));
   const ids = new Set(base.tasks.flatMap((task) => [task.id, `${task.repeatSeriesId}:${task.repeatOn}`]));
   const fresh: Task[] = [];
   for (const series of data.taskSeries) {
@@ -164,8 +206,9 @@ export function createSeries(data: AppData, series: TaskSeries): AppData {
 }
 
 /**
- * Đặt (hoặc bỏ, khi `minutes` undefined) nhắc riêng cho cả chuỗi. Các buổi còn đúng mẫu đi theo; buổi đã sửa riêng giữ
- * nhắc của nó. Không tách chuỗi: nhắc chỉ ảnh hưởng các buổi sắp tới.
+ * Đặt (hoặc bỏ, khi `minutes` undefined) nhắc riêng cho cả chuỗi. Chỉ đổi chuỗi: các buổi không mang nhắc riêng nên tự đi
+ * theo (xem occurrence). Buổi còn mang đúng nhắc cũ của chuỗi (bản trước chép sang) thì bỏ giá trị chép đó để đi theo nhắc
+ * mới; buổi có nhắc riêng khác (người dùng đặt cho riêng buổi đó) giữ nguyên. Không tách chuỗi.
  */
 export function setSeriesRemind(data: AppData, seriesId: string, minutes: number | undefined): AppData {
   const source = data.taskSeries?.find((s) => s.id === seriesId);
@@ -174,9 +217,9 @@ export function setSeriesRemind(data: AppData, seriesId: string, minutes: number
   const { remindBefore: _old, ...rest } = source;
   const next: TaskSeries = remind === undefined ? rest : { ...rest, remindBefore: remind };
   const tasks = data.tasks.map((t) => {
-    if (t.repeatSeriesId !== seriesId || !followsSeriesTemplate(t, source)) return t;
+    if (t.repeatSeriesId !== seriesId || !stampedRemind(t, source)) return t;
     const { remindBefore: _r, ...plain } = t;
-    return remind === undefined ? plain : { ...plain, remindBefore: remind };
+    return plain;
   });
   return { ...data, tasks, taskSeries: data.taskSeries!.map((s) => (s.id === seriesId ? next : s)) };
 }
@@ -212,7 +255,8 @@ export function moveSeriesIssue(data: AppData, taskId: string, date: IsoDate, st
 /**
  * Split at the original recurrence date. Other weekdays and independently moved sessions keep their slots.
  * Dời sang một thứ mà chuỗi vốn đã có (cùng giờ, cùng pha với chuỗi cách tuần) thì gộp vào đó, không tạo chuỗi trùng.
- * Chuỗi hằng tháng: mọi buổi từ buổi này dời theo, chuỗi mới lặp vào ngày (trong tháng) của ngày mới.
+ * Chuỗi hằng tháng: mọi buổi từ buổi này dời theo, chuỗi mới lặp vào ngày (trong tháng) của ngày mới; chỉ đổi giờ thì
+ * giữ ngày cũ (31 vẫn là 31 dù buổi được chọn là 30/4), xem movedMonthDay.
  * Không dời được thì trả nguyên dữ liệu; xem moveSeriesIssue để biết lý do.
  */
 export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, start: number, newSeriesId: string): AppData {
@@ -223,8 +267,9 @@ export function moveSeriesFrom(data: AppData, taskId: string, date: IsoDate, sta
   if (data.taskSeries?.some((s) => s.id === newSeriesId || s.id === newSeriesId + ':keep')) return data;
   const oldDay = weekday(cutoff);
   const shift = diffDays(date, cutoff);
-  const monthly = seriesMonthDay(source) !== undefined;
-  const newMonthDay = dayOfMonth(date);
+  const sourceMonthDay = seriesMonthDay(source);
+  const monthly = sourceMonthDay !== undefined;
+  const newMonthDay = monthly ? movedMonthDay(sourceMonthDay, cutoff, date) : dayOfMonth(date);
   // buổi thứ k từ buổi được chọn thành buổi thứ k của chuỗi mới (hằng tháng: theo tháng; còn lại: dời đúng số ngày)
   const shifted = monthly
     ? (day: IsoDate) => monthlyDate(monthIndex(date) + monthIndex(day) - monthIndex(cutoff), newMonthDay)

@@ -54,7 +54,12 @@ export function isTaskInActiveSeries(task: Pick<Task, 'repeatSeriesId'>, taskSer
   return Boolean(task.repeatSeriesId && taskSeries?.some((s) => s.id === task.repeatSeriesId));
 }
 
-export function draftFromTask(t: Task): TaskDraft {
+/**
+ * Bản nháp từ việc. `seriesRemind`: nhắc riêng của chuỗi lặp đang hoạt động chứa buổi này; buổi không mang nhắc riêng thì ô
+ * nhắc hiện nhắc của chuỗi (buổi không chép nhắc của chuỗi, xem occurrence trong repeat.ts).
+ */
+export function draftFromTask(t: Task, seriesRemind?: number): TaskDraft {
+  const remind = validRemind(t.remindBefore) ?? validRemind(seriesRemind);
   return {
     title: t.title,
     date: t.date ?? '',
@@ -66,7 +71,7 @@ export function draftFromTask(t: Task): TaskDraft {
     urgent: Boolean(t.urgent),
     done: t.status === 'done',
     later: t.status === 'later',
-    remind: validRemind(t.remindBefore) !== undefined ? String(t.remindBefore) : '',
+    remind: remind !== undefined ? String(remind) : '',
   };
 }
 
@@ -105,10 +110,10 @@ export function nextStatus(task: Task, draft: Pick<TaskDraft, 'date' | 'done'> &
 }
 
 /** Kiểm tra bản nháp và dựng bản vá cho việc. Không ghi gì. */
-export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = false): DraftResult {
+export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = false, seriesRemind?: number): DraftResult {
   const errors: DraftResult['errors'] = {};
   const warnings: string[] = [];
-  const original = draftFromTask(task);
+  const original = draftFromTask(task, inActiveSeries ? seriesRemind : undefined);
 
   const title = draft.title.trim();
   if (!title) errors.title = 'Hãy đặt tên cho việc.';
@@ -190,14 +195,21 @@ export function applyTaskPatch(task: Task, patch: Partial<Record<keyof Task, unk
   return next as unknown as Task;
 }
 
+/** Nhắc riêng của chuỗi `seriesId` (undefined nếu không có chuỗi đó hay chuỗi theo cài đặt chung). */
+export function seriesRemindOf(taskSeries: readonly TaskSeries[] | undefined, seriesId: string | undefined): number | undefined {
+  return seriesId ? validRemind(taskSeries?.find((s) => s.id === seriesId)?.remindBefore) : undefined;
+}
+
 /**
  * Lưu trong đúng một lần change, nên một Ctrl+Z hoàn tác cả lần sửa. Buổi của chuỗi lặp đang hoạt động (`seriesId`): nhắc riêng
- * đổi cho cả chuỗi (các buổi còn đúng mẫu đi theo), các trường khác chỉ cho buổi này.
+ * đổi cho cả chuỗi và chỉ ghi vào chuỗi (buổi này bỏ nhắc riêng của nó để đi theo chuỗi), các trường khác chỉ cho buổi này.
  */
 export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string, seriesId?: string) {
   useStore.getState().change(message, (d) => {
-    const base = seriesId && 'remindBefore' in patch ? setSeriesRemind(d, seriesId, patch.remindBefore as number | undefined) : d;
-    return { ...base, tasks: base.tasks.map((t) => (t.id === taskId ? applyTaskPatch(t, patch) : t)) };
+    const forSeries = Boolean(seriesId) && 'remindBefore' in patch;
+    const base = forSeries ? setSeriesRemind(d, seriesId!, patch.remindBefore as number | undefined) : d;
+    const own = forSeries ? { ...patch, remindBefore: undefined } : patch;
+    return { ...base, tasks: base.tasks.map((t) => (t.id === taskId ? applyTaskPatch(t, own) : t)) };
   });
 }
 

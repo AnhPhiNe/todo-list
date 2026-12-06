@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from app.graph import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC
-from app.recurrence import default_series_until, monthly_date, phase_start, series_occurs
+from app.recurrence import default_series_until, monthly_date, moved_month_day, phase_start, series_occurs
 from app.schemas import Snapshot, Task, TaskSeries
 from app.tools import Ctx, openai_tool_schemas, run_tool
 
@@ -196,6 +196,36 @@ def test_chuoi_hang_thang_chi_doi_gio_va_khong_doi_lui_thang():
     r = run_tool(ctx, "propose_move_series", {"task_id": "tien:2026-12-30", "date": "2027-01-05", "start": "09:00"})
     assert r["ok"], r
     assert ctx.ops[0].args["month_day"] == 5 and ctx.ops[0].args["source_month_day"] == 30  # nhánh mới lặp ngày 5
+
+
+# (ngày D của chuỗi, buổi gốc, ngày dời tới, ngày D của nhánh mới). Cùng bảng ở src/store/repeat.v18.test.ts (movedMonthDay).
+MOVED_MONTH_DAY_CASES = [
+    (31, "2027-04-30", "2027-04-30", 31),  # chỉ đổi giờ buổi 30/4 (tháng thiếu ngày 31): vẫn ngày 31
+    (31, "2027-04-30", "2027-06-30", 31),  # buổi gốc ngày cuối tháng thiếu ngày, dời tới ngày cuối tháng khác
+    (31, "2027-02-28", "2027-02-28", 31),
+    (31, "2027-04-30", "2027-05-30", 30),  # 30/5 không phải buổi của mẫu ngày 31
+    (31, "2027-02-28", "2027-03-28", 28),
+    (31, "2027-03-31", "2027-04-30", 30),  # buổi gốc đúng ngày 31: dời sang ngày khác là theo ngày mới
+    (15, "2027-04-15", "2027-04-15", 15),
+    (15, "2027-04-15", "2027-05-15", 15),
+    (15, "2027-04-15", "2027-04-20", 20),
+    (30, "2027-02-28", "2027-03-31", 31),
+]
+
+
+def test_doi_chuoi_hang_thang_giu_ngay_khi_ngay_khong_doi():
+    for month_day, frm, to, expected in MOVED_MONTH_DAY_CASES:
+        assert moved_month_day(month_day, date.fromisoformat(frm), date.fromisoformat(to)) == expected, (month_day, frm, to)
+
+    sm = series(id="tien", title="Đóng tiền", first_date="2027-01-31", weekdays=[6], month_day=31, start=480)
+    other = Task(id="x", title="Khác", label_id="viec", duration=60, status="scheduled", date="2027-05-31", start=510, created_at=SUN)
+    ctx = Ctx(snap(task_series=[sm], tasks=[other]))
+    r = run_tool(ctx, "propose_move_series", {"task_id": "tien:2027-04-30", "date": "2027-04-30", "start": "08:30", "user_specified": True})
+    assert r["ok"], r
+    assert ctx.ops[0].args["month_day"] == 31 and ctx.ops[0].args["source_month_day"] == 31
+    # xem trước và trùng giờ theo đúng mẫu ngày 31: buổi tháng 5 là 31/5, không phải 30/5
+    assert "2027-04-30, 2027-05-31, 2027-06-30" in r["preview"]
+    assert [c["date"] for c in ctx.ops[0].args["conflicts"]] == ["2027-05-31"]
 
 
 # ------------------------------------------------------------------ lời nhắc, lược đồ
