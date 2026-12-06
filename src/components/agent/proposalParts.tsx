@@ -36,8 +36,10 @@ function warnings(o: AgentOp): string[] {
   const a = o.args;
   const out: string[] = [];
   if (Array.isArray(a.over_capacity) ? a.over_capacity.length : typeof a.over_capacity === 'number') out.push('ngày quá tải');
-  if (a.off_hours === 'muộn') out.push('khá muộn');
-  if (a.off_hours === 'sớm') out.push('khá sớm');
+  // giờ người dùng tự nói (lịch dạy 7:00) thì không cần nhắc "khá sớm"
+  const own = a.user_specified === true || o.type === 'add_series';
+  if (a.off_hours === 'muộn' && !own) out.push('khá muộn');
+  if (a.off_hours === 'sớm' && !own) out.push('khá sớm');
   if (typeof a.long_duration === 'number') out.push(`dài ${hoursText(a.long_duration)}`);
   return out;
 }
@@ -49,16 +51,33 @@ export const isSeriesOp = (o: AgentOp) => o.type === 'add_series' || o.type === 
 export const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
 export const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
 
+/** Nhóm các chuỗi lặp mới (thời khóa biểu): không có một ngày cụ thể nên không xếp chung nhóm Hộp việc. */
+export const SERIES_GROUP = 'Lịch lặp hằng tuần';
+const weekdaysOf = (o: AgentOp): number[] =>
+  Array.isArray(o.args.weekdays) ? [...new Set(o.args.weekdays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
+/** Thứ đầu tiên của chuỗi để xếp thời khóa biểu theo thứ rồi theo giờ; việc thường xếp như cũ. */
+const firstWeekday = (o: AgentOp) => (o.type === 'add_series' ? (weekdaysOf(o)[0] ?? 7) : 0);
+
 /** Từ 4 đề xuất trở lên thì nhóm theo ngày (sắp theo giờ) để dễ duyệt cả ngày một lúc. */
 export function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
   if (ops.length < 4) return [['', ops]];
   const map = new Map<string, AgentOp[]>();
-  [...ops].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || startOf(a) - startOf(b)).forEach((o) => {
-    const k = isMemoryOp(o) ? 'Ghi nhớ' : dateOf(o) || 'Hộp việc';
+  [...ops].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || firstWeekday(a) - firstWeekday(b) || startOf(a) - startOf(b)).forEach((o) => {
+    const k = isMemoryOp(o) ? 'Ghi nhớ' : o.type === 'add_series' ? SERIES_GROUP : dateOf(o) || 'Hộp việc';
     map.set(k, [...(map.get(k) ?? []), o]);
   });
   // điều cần nhớ để cuối (nhóm "Ghi nhớ" đã nói rõ loại, nên dòng nhớ không cần thẻ "ghi nhớ"): người dùng duyệt lịch trước, phần ghi nhớ là phụ
   return [...map.entries()].sort(([a], [b]) => Number(a === 'Ghi nhớ') - Number(b === 'Ghi nhớ'));
+}
+
+const untilOf = (o: AgentOp) => (typeof o.args.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.args.until) ? o.args.until : '');
+
+/** Tiêu đề nhóm: tên ngày, hoặc với nhóm chuỗi lặp thì kèm ngày kết thúc chung một lần thay vì lặp ở mọi dòng. */
+export function groupTitle(day: string, ops: AgentOp[]): string {
+  if (day !== SERIES_GROUP) return dayName(day);
+  const ends = new Set(ops.map(untilOf));
+  const [end] = [...ends];
+  return ends.size === 1 && end ? `${SERIES_GROUP} · đến ${shortDate(end)}` : SERIES_GROUP;
 }
 
 export function dayName(day: string): string {
@@ -67,6 +86,10 @@ export function dayName(day: string): string {
   return `${WEEKDAY_SHORT[weekday(day)]} ${d.getDate()}/${d.getMonth() + 1}`;
 }
 
+const shortDate = (iso: string) => {
+  const d = fromIso(iso);
+  return `${d.getDate()}/${d.getMonth() + 1}`;
+};
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const VERB: Record<AgentOp['type'], string> = {
   schedule: 'Xếp',
@@ -82,7 +105,28 @@ const VERB: Record<AgentOp['type'], string> = {
 };
 
 /** Dòng gọn trong nhóm theo ngày: ngày đã ở tiêu đề nhóm nên chỉ còn giờ, động từ và tên việc. */
-export function CompactLine({ o }: { o: AgentOp }) {
+export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: boolean }) {
+  // chuỗi mới: giờ ở trên, dưới là tên kèm các thứ lặp (T2, T4), giống một dòng thời khóa biểu
+  if (o.type === 'add_series' && startOf(o) >= 0 && typeof o.args.title === 'string' && weekdaysOf(o).length) {
+    const start = startOf(o);
+    const dur = typeof o.args.duration === 'number' ? o.args.duration : 0;
+    return (
+      <span className="cl">
+        <b>
+          {clock(start)}
+          <span>–{clock(start + dur)}</span>
+        </b>
+        <span>
+          {o.args.title}{' '}
+          <i className="rep">
+            · {weekdaysOf(o).map((d) => WEEKDAY_SHORT[d]).join(', ')}
+            {/* trong nhóm, ngày kết thúc chung đã ở tiêu đề nhóm (xem groupTitle) */}
+            {!inGroup && untilOf(o) ? ` · đến ${shortDate(untilOf(o))}` : ''}
+          </i>
+        </span>
+      </span>
+    );
+  }
   if (isMemoryOp(o) || isSeriesOp(o)) {
     return (
       <span className="cl">
@@ -201,9 +245,13 @@ export function conflictText(clash: Conflict[]): string {
   const dated = clash.filter((c) => c.date);
   if (!dated.length) return `Trùng giờ với ${clash.map((c) => `${c.title}${c.time ? ` ${c.time}` : ''}`).join(', ')}. Tích nếu bạn vẫn muốn.`;
   const days = [...new Set(dated.map((c) => c.date!))];
-  const shown = dated.slice(0, 3).map((c) => `${dayName(c.date!)} ${c.title}`);
-  const more = dated.length > 3 ? `, và ${dated.length - 3} chỗ khác` : '';
-  return `Trùng ${days.length} buổi: ${shown.join(', ')}${more}. Tích nếu bạn vẫn muốn tạo chuỗi.`;
+  if (dated.length <= 2) return `Trùng ${days.length} buổi: ${dated.map((c) => `${dayName(c.date!)} ${c.title}`).join(', ')}. Tích nếu bạn vẫn muốn tạo chuỗi.`;
+  // nhiều buổi thường trùng cùng một việc lặp (Thức dậy mỗi sáng): gom theo tên thay vì kể từng ngày
+  const byTitle = new Map<string, number>();
+  dated.forEach((c) => byTitle.set(c.title, (byTitle.get(c.title) ?? 0) + 1));
+  const top = [...byTitle].sort((x, y) => y[1] - x[1]);
+  const named = top.slice(0, 2).map(([t, n]) => `${t} (${n} buổi)`).join(', ') + (top.length > 2 ? `, và ${top.length - 2} việc khác` : '');
+  return `Trùng giờ với ${named}. Tích nếu bạn vẫn muốn tạo chuỗi.`;
 }
 
 /** Mục không còn duyệt được ở thẻ cũ. */
