@@ -358,3 +358,8 @@
 .pg-ai.m-ai .m-prop .m-row .m-chk, .pg-ai.m-ai .m-pday .m-chk { order: 2; align-self: center; margin-left: auto; width: 26px; height: 26px; border-radius: 50%; }
 .pg-ai.m-ai .m-pday small { margin-right: auto; }
 .pg-ai.m-ai .m-prop small { margin-left: 14px; }
+.pg-ai.m-ai .m-prop:not(.pending) .m-row .m-chk, .pg-ai.m-ai .m-prop:not(.pending) .m-pday .m-chk { display: none; }
+/* thẻ dưới 4 việc (có chip ngày): chip ngày bên trái, giờ và tên việc xuống dòng trong phần còn lại, không tràn mép */
+.pg-ai.m-ai .m-prop .m-ln { flex-wrap: nowrap; align-items: flex-start; }
+.pg-ai.m-ai .m-prop .m-row .m-ln .cl { flex: 1 1 0; min-width: 0; }
+.pg-ai.m-ai .m-prop .m-ln .m-day { margin-top: 1px; }

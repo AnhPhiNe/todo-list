@@ -83,8 +83,9 @@ export const STEP_LABEL: Record<string, string> = {
   guard: 'Kiểm tra đề xuất',
 };
 
-/** Tên bước đã xong; công cụ lạ thì không lộ tên kỹ thuật. */
+/** Bước hiện ở hàng chip khi đang chạy: chưa có chữ thì bỏ bước đang chạy, vì dòng "đang nghĩ" đã nói bước đó. */
 const visibleSteps = (m: Msg) => (m.text ? m.steps : m.steps.filter((s) => s.done));
+/** Tên bước đã xong; công cụ lạ thì không lộ tên kỹ thuật. */
 const stepLabel = (tool: string) => (Object.prototype.hasOwnProperty.call(STEP_LABEL, tool) ? STEP_LABEL[tool]! : 'Một bước xử lý');
 
 /** Dòng chờ khi chưa có chữ trả lời: nói bước đang chạy, chưa có bước nào thì nói đang xem dữ liệu. */
