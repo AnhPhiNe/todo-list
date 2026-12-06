@@ -94,15 +94,23 @@ def test_loi_nhac_co_dinh_khong_chua_du_lieu_nguoi_dung(snap):
     assert prompt_messages(_other_user(snap), [HumanMessage("y")])[0].content[0]["text"] == static
 
 
+def test_may_chu_beta_goi_qua_responses_api():
+    """Điểm lưu đệm tường minh chỉ có ở Responses API: máy chủ có xác thực (bounded) phải luôn dùng nó."""
+    assert make_model(Settings(_env_file=None, openai_api_key=SecretStr("local-test")), bounded=True).use_responses_api is True
+
+
 def test_diem_luu_dem_tuong_minh_o_cuoi_phan_co_dinh(snap, openai_model):
     """Khi chưa có lịch sử, tin cố định và tin bối cảnh nối liền nhau ở đầu; nếu không có điểm tường minh thì điểm tra đệm
     ngầm định rơi sau bối cảnh (khác nhau giữa người dùng) và lần gọi đầu của mỗi lượt không trúng đệm."""
-    msgs = _messages(_payload(openai_model, prompt_messages(snap, [HumanMessage("x")])))
+    payload = _payload(openai_model, prompt_messages(snap, [HumanMessage("x")]))
+    msgs = _messages(payload)
     first = msgs[0]
     parts = first["content"]
     assert isinstance(parts, list) and len(parts) == 1
     assert parts[0]["text"] == static_prompt()
-    if "input" in _payload(openai_model, prompt_messages(snap, [HumanMessage("x")])):
+    # máy chủ beta luôn dùng bản có giới hạn (Responses API): phải mang điểm lưu đệm, đổi API thì test này báo đỏ
+    if openai_model.use_responses_api:
+        assert "input" in payload
         assert parts[0]["type"] == "input_text" and parts[0]["prompt_cache_breakpoint"] == STATIC_BREAKPOINT
     # chỉ một điểm tường minh: tin bối cảnh không mang điểm nào
     assert "prompt_cache_breakpoint" not in json.dumps(msgs[1:], ensure_ascii=False)

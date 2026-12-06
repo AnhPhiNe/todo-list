@@ -1,6 +1,6 @@
-import { useId } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 import { dayAt, mix, warmAt } from '../../lib/sky';
-import { useClock } from '../../lib/useClock';
+import { nowMinutes } from '../../lib/time';
 import './firefly.css';
 
 type Pal = { bg: [string, string, string]; glow: number };
@@ -21,6 +21,29 @@ export function fireflyPalette(t: number) {
   return { ...p, sun: day * (1 - warm), stars: 1 - day };
 }
 
+// Một đồng hồ chung cho mọi đom đóm: chat dài có hàng chục ảnh đại diện mà vẫn chỉ một bộ đếm 30 giây.
+const listeners = new Set<() => void>();
+let timer: ReturnType<typeof setInterval> | undefined;
+const tick = () => listeners.forEach((l) => l());
+const onVisible = () => {
+  if (document.visibilityState === 'visible') tick();
+};
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  if (!timer) {
+    timer = setInterval(tick, 30000);
+    document.addEventListener('visibilitychange', onVisible);
+  }
+  return () => {
+    listeners.delete(cb);
+    if (!listeners.size && timer) {
+      clearInterval(timer);
+      timer = undefined;
+      document.removeEventListener('visibilitychange', onVisible);
+    }
+  };
+}
+
 function Eye({ cx, cy }: { cx: number; cy: number }) {
   return (
     <g className="ff-eye">
@@ -35,7 +58,7 @@ function Eye({ cx, cy }: { cx: number; cy: number }) {
 /** Đom đóm "đèn lồng", biểu tượng của Trợ lý Nhịp: thân là quả đèn tròn có mặt cười, đội mũ xanh đậm có ăng-ten phát sáng.
  *  `thinking` cho đèn nhấp nháy khi Trợ lý đang trả lời; mắt thỉnh thoảng chớp. */
 export function Firefly({ size = 32, thinking = false, t, className }: { size?: number; thinking?: boolean; t?: number; className?: string }) {
-  const { now } = useClock();
+  const now = useSyncExternalStore(subscribe, nowMinutes);
   const id = `ff${useId().replace(/:/g, '')}`;
   const p = fireflyPalette(t ?? now);
   return (
