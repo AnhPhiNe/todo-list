@@ -356,8 +356,8 @@ def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None 
     bound = model.bind_tools(openai_tool_schemas())
 
     async def plan(state: State) -> dict[str, Any]:
-        # Ảnh gửi kèm chỉ đi cùng lần gọi đầu của lượt; các bước sau chỉ còn dòng ghi chú (không tính tiền ảnh lại).
-        turn = with_turn_image(list(state["messages"]), bool(state.get("image_turn")), state.get("steps", 0) == 0)
+        # Ảnh gửi kèm đi cùng MỌI lần gọi model của lượt, đúng vị trí cũ trong tiền tố: từ bước 2 ảnh trúng đệm prompt.
+        turn = with_turn_image(list(state["messages"]), bool(state.get("image_turn")))
         msgs = prompt_messages(_snap(state), turn, max_steps=max_steps, max_input_bytes=max_input_bytes)
         resp = await bound.ainvoke(msgs)
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}

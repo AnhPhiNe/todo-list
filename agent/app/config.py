@@ -36,9 +36,10 @@ class Settings(BaseSettings):
     allow_local_paid_ai: bool = False
     max_model_input_bytes: int = Field(default=128_000, ge=4096, le=200_000)
     max_model_output_tokens: int = Field(default=2500, ge=256, le=5000)
-    # Dự trù token cho MỘT ảnh gửi kèm (chỉ bước đầu của lượt có ảnh). Ảnh ≤ 2048 px mỗi cạnh, detail="high":
-    # công thức ô 512 px (gpt-4o/gpt-5) tối đa 85 + 170 × 8 = 1445 token; công thức mảnh 32 px tối đa 2500 mảnh (trần của
-    # detail high, model mới) hoặc 1536 mảnh × hệ số 2,46 = 3779 (model mini cũ). 6144 chừa biên cho model chưa công bố công thức.
+    # Dự trù token cho MỘT ảnh gửi kèm, ở mỗi bước của lượt có ảnh (ảnh đi cùng mọi lần gọi model của lượt đó).
+    # Ảnh ≤ 2048 px mỗi cạnh, detail="high": công thức ô 512 px (gpt-4o/gpt-5) tối đa 85 + 170 × 8 = 1445 token;
+    # công thức mảnh 32 px tối đa 2500 mảnh (trần của detail high, model mới) hoặc 1536 mảnh × hệ số 2,46 = 3779
+    # (model mini cũ). 6144 chừa biên cho model chưa công bố công thức. Từ bước 2 ảnh thường tính giá đệm prompt.
     max_image_input_tokens: int = Field(default=6144, ge=1024, le=20_000)
     input_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     output_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
@@ -83,7 +84,7 @@ class Settings(BaseSettings):
             if self.cached_usd_per_million is not None and self.input_usd_per_million is not None:
                 if self.cached_usd_per_million > self.input_usd_per_million:
                     raise RuntimeError("CACHED_USD_PER_MILLION không được cao hơn INPUT_USD_PER_MILLION.")
-            # bước đắt nhất là bước đầu của lượt có ảnh gửi kèm
+            # bước đắt nhất là một bước của lượt có ảnh gửi kèm
             step = step_reserve_micros(self, image=True)
             if step > self.beta_daily_cap_micros * MAX_STEP_SHARE_OF_DAILY_CAP:
                 raise RuntimeError(

@@ -2,9 +2,10 @@
 
 - Chỉ nhận MỘT ảnh mỗi lượt, dạng data URL JPEG/PNG/WebP, tối đa `MAX_IMAGE_BYTES` sau khi giải base64 và
   `MAX_IMAGE_SIDE` px mỗi cạnh (đọc kích thước từ phần đầu tệp, không giải mã ảnh).
-- Ảnh không nằm trong trạng thái đồ thị (checkpoint) mà đi qua `current_image` của lượt: chỉ lần gọi model ĐẦU TIÊN của lượt
-  nhận ảnh; các bước sau chỉ thấy `IMAGE_PLACEHOLDER`, nên ảnh không bị tính tiền lại ở mỗi bước và không nằm lại trong bộ nhớ
-  của lượt đang chờ duyệt.
+- Ảnh không nằm trong trạng thái đồ thị (checkpoint) mà đi qua `current_image` của lượt, nên không nằm lại trong bộ nhớ của
+  lượt đang chờ duyệt. MỌI lần gọi model của lượt có ảnh đều nhận ảnh, ở đúng vị trí cũ (câu người dùng của lượt) để tiền tố
+  giống hệt và từ bước 2 ảnh tính giá đệm prompt; mô hình đọc lại được ảnh sau các bước tra cứu. Lượt sau không còn ảnh:
+  lịch sử chỉ mang dấu "[đã gửi kèm 1 ảnh]" do app thêm.
 - Mức chi tiết cố định `IMAGE_DETAIL = "high"`: thời khóa biểu chữ nhỏ, "low" (thu về 512 px) đọc không ra; "auto" để model tự
   chọn nên chi phí không đoán trước được. Số token của ảnh bị chặn bởi kích thước tối đa và được dự trù riêng
   (`Settings.max_image_input_tokens`, xem budget.step_reserve_micros).
@@ -26,9 +27,7 @@ _PREFIX_MAX = len("data:image/jpeg;base64,")
 # Độ dài tối đa của data URL: tiền tố + base64 của MAX_IMAGE_BYTES (4 ký tự cho mỗi 3 byte, làm tròn lên).
 MAX_IMAGE_DATA_URL_CHARS = _PREFIX_MAX + 4 * -(-MAX_IMAGE_BYTES // 3)
 
-IMAGE_PLACEHOLDER = (
-    "[Ảnh người dùng gửi kèm đã được đọc ở bước đầu của lượt này và không gửi lại; dùng các lời gọi công cụ và ghi chú đã có.]"
-)
+IMAGE_PLACEHOLDER = "[Ảnh người dùng gửi kèm không còn được gửi lại; dùng các lời gọi công cụ và ghi chú đã có.]"
 
 _DECLARED = re.compile(r"data:([\w.+-]+/[\w.+-]+)[;,]")
 _DATA_URL = re.compile(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]*={0,2})")
@@ -170,10 +169,10 @@ def _text(content: Any) -> str:
     return ""
 
 
-def with_turn_image(messages: list[Any], image_turn: bool, first_step: bool) -> list[Any]:
-    """Đính ảnh của lượt vào câu người dùng mới nhất ở bước đầu; các bước sau (hoặc khi không còn ảnh) thay bằng dòng ghi chú.
+def with_turn_image(messages: list[Any], image_turn: bool) -> list[Any]:
+    """Đính ảnh của lượt vào câu người dùng mới nhất, ở mọi bước của lượt; ngữ cảnh không còn ảnh thì thay bằng dòng ghi chú.
 
-    Mọi câu người dùng cũ hơn còn phần ảnh (không xảy ra với lịch sử dạng chữ) cũng bị thay, để ảnh không bao giờ gửi lại.
+    Mọi câu người dùng cũ hơn còn phần ảnh (không xảy ra với lịch sử dạng chữ) cũng bị thay, để ảnh không gửi sang lượt khác.
     """
     from langchain_core.messages import HumanMessage
 
@@ -185,7 +184,7 @@ def with_turn_image(messages: list[Any], image_turn: bool, first_step: bool) -> 
         is_turn = i == last and image_turn
         if not is_turn and not has_image_part(msg.content):
             continue
-        url = current_image.get() if (is_turn and first_step) else None
+        url = current_image.get() if is_turn else None
         part = image_part(url) if url else {"type": "text", "text": IMAGE_PLACEHOLDER}
         out[i] = msg.model_copy(update={"content": [{"type": "text", "text": _text(msg.content)}, part]})
     return out

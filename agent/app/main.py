@@ -294,7 +294,7 @@ def _turn_cost(meter: TurnMeter, msgs: list[Any], steps: int) -> tuple[int, int,
     measured = calls > 0 and measured_calls == calls and usage_info.total_tokens > 0
     cost = used_micros(settings, usage_info, measured)
     if cost is None:
-        cost = estimated_micros(settings, calls) + (meter.image_micros if calls else 0)
+        cost = estimated_micros(settings, calls) + calls * meter.image_micros
     return cost, calls, usage_info
 
 
@@ -501,7 +501,8 @@ async def chat(request: Request, body: ChatRequest):
             return JSONResponse({"error": "Thiếu mã nhận diện lượt AI.", "code": "request_id_required"}, status_code=422)
         try:
             reservation = reserve_micros(settings, image=body.image is not None)
-            step_micros = step_reserve_micros(settings)
+            # lượt có ảnh: ảnh đi cùng mọi bước nên mỗi lần gia hạn cũng kèm phần ảnh
+            step_micros = step_reserve_micros(settings, image=body.image is not None)
         except RuntimeError as exc:
             return JSONResponse({"error": str(exc), "code": "budget_config"}, status_code=503)
         owner_id = user.user_id

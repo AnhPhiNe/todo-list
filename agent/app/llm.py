@@ -26,9 +26,9 @@ def make_model(settings: Settings, model: str | None = None, *, bounded: bool = 
             text_bytes, images = request_text_bytes(await request.aread())
             if text_bytes > settings.max_model_input_bytes or len(images) > 1 or any(n > MAX_IMAGE_DATA_URL_CHARS for n in images):
                 raise ValueError("input_too_large")
-            # Ảnh chỉ được đi cùng bước đầu của lượt đã dự trù phần ảnh; bước sau dự trù không có ảnh.
+            # Ảnh chỉ được đi cùng lượt đã khai có ảnh (mọi bước của lượt đó đã dự trù phần ảnh).
             meter = current_meter.get()
-            if images and meter is not None and (meter.model_calls != 1 or not meter.has_image):
+            if images and meter is not None and not meter.has_image:
                 raise ValueError("input_too_large")
 
         limits = {

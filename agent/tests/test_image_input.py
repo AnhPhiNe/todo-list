@@ -139,6 +139,7 @@ def authed(monkeypatch, priced):
     monkeypatch.setattr(main.settings, "supabase_url", "https://example.supabase.co")
     reserved: list[int] = []
     settles: list[int] = []
+    extends: list[int] = []
 
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="u-1")
@@ -151,14 +152,15 @@ def authed(monkeypatch, priced):
         settles.append(used)
         return QuotaInfo("free", 5, 1, 4)
 
-    async def fake_extend(_ticket, _extra, _settings):
+    async def fake_extend(_ticket, extra, _settings):
+        extends.append(extra)
         return True
 
     monkeypatch.setattr(main, "verify_user_token", fake_verify)
     monkeypatch.setattr(main, "reserve_turn", fake_reserve)
     monkeypatch.setattr(main, "settle_turn", fake_settle)
     monkeypatch.setattr(main, "extend_turn", fake_extend)
-    return reserved
+    return {"reserved": reserved, "extends": extends}
 
 
 async def _post(body: dict) -> httpx.Response:
@@ -172,13 +174,13 @@ async def test_bad_image_is_rejected_before_any_reservation(authed, snap):
     r = await _post(body)
     assert r.status_code == 422
     assert r.json() == {"error": "Chỉ gửi kèm được ảnh JPEG, PNG hoặc WebP.", "code": "invalid_image"}
-    assert authed == []
+    assert authed["reserved"] == []
 
 
 async def test_other_validation_errors_keep_default_shape(authed):
     r = await _post({"request_id": REQUEST_ID, "message": "", "snapshot": {}})
     assert r.status_code == 422 and "detail" in r.json()
-    assert authed == []
+    assert authed["reserved"] == []
 
 
 async def test_body_limit_fits_one_max_image_but_not_more():
@@ -190,7 +192,7 @@ async def test_body_limit_fits_one_max_image_but_not_more():
     assert r.status_code == 413
 
 
-async def test_image_turn_reserves_image_tokens_on_first_step_only(authed, snap):
+async def test_image_turn_reserves_image_tokens_on_every_step(authed, snap):
     prev = getattr(main.app.state, "graph", None)
     model = ScriptedModel(
         [AIMessage("", tool_calls=[{"name": "get_tasks", "args": {}, "id": "c1", "type": "tool_call"}]), AIMessage("Xong.")]
@@ -202,13 +204,15 @@ async def test_image_turn_reserves_image_tokens_on_first_step_only(authed, snap)
     finally:
         main.app.state.graph = prev
     assert r.status_code == 200 and r2.status_code == 200
-    # lượt có ảnh giữ chỗ bước đầu kèm phần ảnh; lượt thường như cũ
-    assert authed == [STEP + IMAGE_EXTRA, STEP]
+    # lượt có ảnh: giữ chỗ bước đầu và gia hạn bước 2 đều kèm phần ảnh; lượt thường như cũ
+    assert authed["reserved"] == [STEP + IMAGE_EXTRA, STEP]
+    assert authed["extends"] == [STEP + IMAGE_EXTRA]
     assert image_reserve_micros(main.settings) == IMAGE_EXTRA
-    assert any(m.type == "human" and isinstance(m.content, list) for m in model.seen[0])
+    assert all(_human_with_image(seen) for seen in model.seen[:2])
+    assert not _human_with_image(model.seen[2])  # lượt sau (không ảnh) không còn ảnh
 
 
-# ---- đồ thị: ảnh chỉ tới lần gọi model đầu tiên ----
+# ---- đồ thị: ảnh tới mọi lần gọi model của lượt, không sang lượt sau, không vào checkpoint ----
 
 
 def _human_with_image(messages) -> list:
@@ -223,10 +227,11 @@ def _has_data_url(obj) -> bool:
     return "data:image/" in json.dumps(obj, ensure_ascii=False, default=str)
 
 
-async def test_image_reaches_first_model_call_only_and_never_the_checkpoint(snap):
+async def test_image_reaches_every_model_call_of_its_turn_and_never_the_checkpoint(snap):
     model = ScriptedModel(
         [
             AIMessage("", tool_calls=[{"name": "get_tasks", "args": {"status": "unscheduled"}, "id": "c1", "type": "tool_call"}]),
+            AIMessage("", tool_calls=[{"name": "resolve_when", "args": {"weekday": 0, "weeks_ahead": 1}, "id": "c2", "type": "tool_call"}]),
             AIMessage("Mình đã đọc thời khóa biểu."),
         ]
     )
@@ -242,7 +247,7 @@ async def test_image_reaches_first_model_call_only_and_never_the_checkpoint(snap
     }
     events = [e async for e in main._run(graph, payload, "t-img", image=GOOD)]
     assert any(e["event"] == "final" for e in events)
-    assert len(model.seen) == 2
+    assert len(model.seen) == 3
 
     first = _human_with_image(model.seen[0])
     assert len(first) == 1
@@ -253,13 +258,11 @@ async def test_image_reaches_first_model_call_only_and_never_the_checkpoint(snap
     # câu cũ của lịch sử không bị đụng
     assert model.seen[0][1].content == "Trước đó"
 
-    # bước 2: không còn ảnh, chỉ còn dòng ghi chú; mô hình vẫn thấy lời gọi công cụ và kết quả của bước 1
-    second = model.seen[1]
-    assert not _human_with_image(second)
-    assert not _has_data_url([m.content for m in second])
-    last_human = [m for m in second if isinstance(m, HumanMessage)][-1]
-    assert last_human.content[1] == {"type": "text", "text": IMAGE_PLACEHOLDER}
-    assert any(isinstance(m, AIMessage) and m.tool_calls for m in second)
+    # bước 2, 3: vẫn đúng một ảnh, ở đúng vị trí cũ, nên phần đầu danh sách giống hệt bước trước (trúng đệm prompt)
+    for prev, cur in zip(model.seen, model.seen[1:], strict=False):
+        assert len(_human_with_image(cur)) == 1
+        assert cur[: len(prev)] == prev
+    assert any(isinstance(m, AIMessage) and m.tool_calls for m in model.seen[2])
 
     # trạng thái lưu của đồ thị (checkpoint) không chứa ảnh
     state = await graph.aget_state({"configurable": {"thread_id": "t-img"}})
@@ -270,11 +273,11 @@ async def test_image_reaches_first_model_call_only_and_never_the_checkpoint(snap
 def test_later_turn_or_missing_image_gets_placeholder():
     msgs = [HumanMessage("Lượt trước [đã gửi kèm 1 ảnh]"), AIMessage("Ừ."), HumanMessage("Thêm nốt thứ 7")]
     # lượt không có ảnh: giữ nguyên
-    assert with_turn_image(msgs, False, True) == msgs
-    # lượt có ảnh nhưng ngữ cảnh không còn ảnh (bước sau): dòng ghi chú
+    assert with_turn_image(msgs, False) == msgs
+    # lượt khai có ảnh nhưng ngữ cảnh không còn ảnh: dòng ghi chú, không gửi gì khác
     token = current_image.set(None)
     try:
-        out = with_turn_image(msgs, True, True)
+        out = with_turn_image(msgs, True)
     finally:
         current_image.reset(token)
     assert out[2].content == [{"type": "text", "text": "Thêm nốt thứ 7"}, {"type": "text", "text": IMAGE_PLACEHOLDER}]
@@ -282,7 +285,7 @@ def test_later_turn_or_missing_image_gets_placeholder():
     stale = [HumanMessage(content=[{"type": "text", "text": "cũ"}, {"type": "image_url", "image_url": {"url": GOOD}}]), HumanMessage("mới")]
     token = current_image.set(GOOD)
     try:
-        out = with_turn_image(stale, True, True)
+        out = with_turn_image(stale, True)
     finally:
         current_image.reset(token)
     assert out[0].content[1] == {"type": "text", "text": IMAGE_PLACEHOLDER}
@@ -322,7 +325,7 @@ def test_step_reserve_includes_image_tokens_only_when_asked():
 
 
 def test_beta_values_on_space_pass_startup_check():
-    # MAX_MODEL_INPUT_BYTES=80000, trần ngày 1,5 USD: bước đầu có ảnh (80000 + 4096 + 6144) * 1,25 + 2500 * 5
+    # MAX_MODEL_INPUT_BYTES=80000, trần ngày 1,5 USD: mỗi bước của lượt có ảnh (80000 + 4096 + 6144) * 1,25 + 2500 * 5
     s = _priced(
         deployment="beta",
         supabase_url="https://example.supabase.co",
@@ -338,18 +341,17 @@ def test_beta_values_on_space_pass_startup_check():
     s.validate_deployment()
 
 
-def test_unmeasured_first_image_step_is_charged_with_image_reserve():
+def test_every_unmeasured_image_step_is_charged_with_image_reserve():
     s = _priced()
-    meter = TurnMeter(image_micros=image_reserve_micros(s))
-    meter.model_calls = 1  # bước đầu (có ảnh) đã gửi, chưa đo được
-    assert turn_micros(s, meter) == STEP + IMAGE_EXTRA
-    # bước đầu đo được: chỉ tính token thật, bước hai chưa đo tính một bước thường
-    meter = TurnMeter(image_micros=image_reserve_micros(s))
+    meter = TurnMeter(image_micros=image_reserve_micros(s), has_image=True)
+    meter.model_calls = 2  # hai bước (đều có ảnh) đã gửi, chưa đo được
+    assert turn_micros(s, meter) == 2 * (STEP + IMAGE_EXTRA)
+    # bước 1 đo được: token thật; bước 2 chưa đo: mức xấu nhất kèm phần ảnh
+    meter = TurnMeter(image_micros=image_reserve_micros(s), has_image=True)
     meter.model_calls = 1
     meter.record_result(AIMessage("x", usage_metadata={"input_tokens": 3000, "output_tokens": 100, "total_tokens": 3100}))
     meter.model_calls = 2
-    assert meter.first_measured
-    assert turn_micros(s, meter) == 3000 + 500 + STEP
+    assert turn_micros(s, meter) == 3000 + 500 + STEP + IMAGE_EXTRA
 
 
 # ---- giới hạn byte gửi nhà cung cấp ----
@@ -384,7 +386,7 @@ async def test_provider_guard_excludes_one_image_but_bounds_text():
         with pytest.raises(ValueError, match="input_too_large"):
             await guard(Request("POST", "https://api.openai.com/v1/responses", content=spoof))
 
-        # trong một lượt: ảnh chỉ được đi cùng bước đầu của lượt đã khai có ảnh
+        # ảnh được đi cùng mọi bước của lượt đã khai có ảnh, không được đi cùng lượt không khai
         async def under(meter: TurnMeter) -> None:
             token = current_meter.set(meter)
             try:
@@ -396,9 +398,8 @@ async def test_provider_guard_excludes_one_image_but_bounds_text():
         first.model_calls = 1
         await under(first)
         later = TurnMeter(has_image=True)
-        later.model_calls = 2
-        with pytest.raises(ValueError, match="input_too_large"):
-            await under(later)
+        later.model_calls = 5
+        await under(later)
         undeclared = TurnMeter()
         undeclared.model_calls = 1
         with pytest.raises(ValueError, match="input_too_large"):

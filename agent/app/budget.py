@@ -59,7 +59,8 @@ def step_reserve_micros(settings: Settings, *, image: bool = False) -> int:
     đầu ra tối đa.
 
     Phần chữ bị chặn theo byte (`max_model_input_bytes`, mỗi token ít nhất một byte; byte base64 của ảnh không tính vào đây).
-    `image=True`: bước gửi kèm ảnh (chỉ bước đầu của lượt có ảnh) cộng thêm `max_image_input_tokens` cho ảnh."""
+    `image=True`: bước của lượt có ảnh gửi kèm (ảnh đi cùng MỌI lần gọi model của lượt đó) cộng thêm `max_image_input_tokens`.
+    Từ bước 2 ảnh thường trúng đệm prompt (giá đệm), nhưng dự trù vẫn tính giá cao nhất vì đệm không được bảo đảm."""
     if settings.agent_fake:
         return 0
     price_in, _, price_out = _prices(settings)
@@ -69,12 +70,13 @@ def step_reserve_micros(settings: Settings, *, image: bool = False) -> int:
 
 
 def image_reserve_micros(settings: Settings) -> int:
-    """Phần dự trù thêm cho ảnh ở bước đầu của lượt có ảnh."""
+    """Phần dự trù thêm cho ảnh ở mỗi bước của lượt có ảnh."""
     return step_reserve_micros(settings, image=True) - step_reserve_micros(settings)
 
 
 def reserve_micros(settings: Settings, *, image: bool = False) -> int:
-    """Khoản giữ chỗ khi nhận lượt: chỉ bước đầu tiên (kèm phần ảnh nếu có). Các bước sau được gia hạn lần lượt, không có ảnh."""
+    """Khoản giữ chỗ khi nhận lượt: chỉ bước đầu tiên (kèm phần ảnh nếu lượt có ảnh). Các bước sau được gia hạn lần lượt,
+    mỗi lần cùng mức này."""
     return step_reserve_micros(settings, image=image)
 
 
@@ -118,11 +120,10 @@ class TurnMeter:
         self.measured_calls = 0
         self.usage = UsageBreakdown()
         self.budget_stopped = False
-        # Lượt có ảnh gửi kèm: chỉ bước đầu được mang ảnh (llm.check_payload kiểm lại).
+        # Lượt có ảnh gửi kèm: mọi lần gọi model của lượt mang đúng một ảnh (llm.check_payload kiểm lại).
         self.has_image = has_image
-        # Phần dự trù thêm cho ảnh của bước đầu (0 nếu lượt không có ảnh); bước đầu không đo được thì tính cả phần này.
+        # Phần dự trù thêm cho ảnh ở mỗi bước (0 nếu lượt không có ảnh); mỗi bước không đo được tính cả phần này.
         self.image_micros = image_micros
-        self.first_measured = False
 
     async def before_model_call(self) -> bool:
         if self.budget_stopped:
@@ -140,8 +141,6 @@ class TurnMeter:
         step = extract_usage([resp])
         if step.input_tokens <= 0 and step.output_tokens <= 0:
             return
-        if self.model_calls == 1:
-            self.first_measured = True
         self.measured_calls += 1
         u = self.usage
         self.usage = UsageBreakdown(
@@ -166,8 +165,8 @@ def turn_micros(settings: Settings, meter: TurnMeter) -> int:
     if settings.agent_fake:
         return 0
     measured = used_micros(settings, meter.usage, True) if meter.measured_calls else 0
-    image = meter.image_micros if meter.model_calls and not meter.first_measured else 0
-    return (measured or 0) + estimated_micros(settings, meter.unmeasured_calls) + image
+    unmeasured = meter.unmeasured_calls
+    return (measured or 0) + estimated_micros(settings, unmeasured) + unmeasured * meter.image_micros
 
 
 # Lượt đang chạy trong ngữ cảnh hiện tại. LangGraph chạy node trong task con nên ngữ cảnh được chép theo,
