@@ -1,7 +1,8 @@
 import { looksLikeAsk } from '../components/CommandPalette';
 import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
-import { askAgent, closeOlderProposals, CONSENT_KEY, decideProposal, hasConsent, outcomeNote } from './agentActions';
+import { askAgent, closeOlderProposals, CONSENT_KEY, decideProposal, hasConsent, outcomeNote, sendToAgent } from './agentActions';
+import { DEFAULT_IMAGE_PROMPT, IMAGE_HISTORY_MARKER } from './imageAttach';
 import { SUPERSEDED, WITHDRAWN } from './agentOps';
 import type { AgentOp } from './agentClient';
 
@@ -112,6 +113,40 @@ describe('askAgent', () => {
     expect(ids).toHaveLength(2);
     expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/i);
     expect(ids[0]).toBe(ids[1]);
+  });
+});
+
+describe('gửi kèm ảnh', () => {
+  const IMG = 'data:image/jpeg;base64,/9j/AAAA';
+  const done = () =>
+    new Response('event: final\ndata: {"text":"Mình đã đọc ảnh.","thread_id":"t","tokens":1,"ms":1,"pending":false}\n\n', { status: 200 });
+
+  it('ảnh chỉ đi cùng lượt của nó; lượt sau chỉ còn dấu "[đã gửi kèm 1 ảnh]" trong lịch sử', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const fetchChat = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => done());
+    await sendToAgent('', IMG);
+    const user = useAssistant.getState().msgs[0];
+    expect(user).toMatchObject({ role: 'user', text: DEFAULT_IMAGE_PROMPT, image: IMG });
+    await sendToAgent('Thêm nốt thứ 7');
+    const [first, second] = fetchChat.mock.calls.map(([, options]) => JSON.parse(String(options?.body)));
+    expect(first.image).toBe(IMG);
+    expect(first.message).toBe(DEFAULT_IMAGE_PROMPT);
+    expect(second.image).toBeUndefined();
+    expect(second.history[0]).toEqual({ role: 'user', content: `${IMAGE_HISTORY_MARKER} ${DEFAULT_IMAGE_PROMPT}` });
+    expect(JSON.stringify(second)).not.toContain('base64');
+  });
+
+  it('cùng câu nhưng khác ảnh là lượt mới (mã lượt khác)', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const fetchChat = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('Network error'))
+      .mockImplementation(async () => done());
+    await sendToAgent('Thêm lịch này', IMG);
+    await sendToAgent('Thêm lịch này', 'data:image/jpeg;base64,/9j/BBBB');
+    const ids = fetchChat.mock.calls.map(([, options]) => JSON.parse(String(options?.body)).request_id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
   });
 });
 

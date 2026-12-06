@@ -87,6 +87,22 @@
 .pg-ai .composer .send-btn{width:36px;height:36px;padding:0;border-radius:50%;justify-content:center;flex:none}
 .pg-ai .composer .send-btn:disabled{opacity:.38;cursor:not-allowed;transform:none;box-shadow:none}
 .pg-ai .composer .stop-btn{height:36px;padding:0 13px;border-radius:99px;flex:none;background:rgba(255,122,92,.2);border-color:rgba(255,150,124,.4);color:#FFD6CC}
+.pg-ai .composer .attach-btn{width:36px;height:36px;margin-left:-10px;padding:0;border:0;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:var(--tx2);cursor:pointer;transition:background .2s,color .2s}
+.pg-ai .composer .attach-btn:hover:not(:disabled){background:rgba(255,255,255,.12);color:#fff}
+.pg-ai .composer .attach-btn:focus-visible{outline:2px solid rgba(190,178,255,.8);outline-offset:1px}
+.pg-ai .composer .attach-btn:disabled{opacity:.38;cursor:not-allowed}
+.pg-ai .ai-attach{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:0 6px;font-size:12.5px;line-height:1.4;color:var(--tx2)}
+.pg-ai .ai-attach-thumb{position:relative;width:56px;height:56px;flex:none;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08)}
+.pg-ai .ai-attach-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.pg-ai .ai-attach-thumb button{position:absolute;top:3px;right:3px;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:rgba(9,17,34,.72);color:#fff;font:600 15px/22px var(--fb);text-align:center;cursor:pointer}
+.pg-ai .ai-attach-thumb button:disabled{opacity:.5;cursor:not-allowed}
+.pg-ai .ai-attach-note{flex:1;min-width:160px}
+.pg-ai .ai-attach-err{flex-basis:100%;color:#FFB4A3;font-weight:600}
+.pg-ai .u .u-img{display:block;max-width:min(240px,100%);max-height:240px;margin:2px 0 8px;border-radius:12px;object-fit:cover}
+.pg-ai.day .composer .attach-btn{color:#475569}
+.pg-ai.day .composer .attach-btn:hover:not(:disabled){background:#EEF2F7;color:#16263F}
+.pg-ai.day .ai-attach{color:#334155}
+.pg-ai.day .ai-attach-err{color:#B42318}
 .pg-ai .ai-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;font-size:12px;color:var(--tx2)}
 .pg-ai .ai-foot .ai-priv{color:#D4CAFF;font-weight:600}
 .pg-ai .ai-qbar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:calc(100% - 52px);max-width:720px;margin:0 auto 7px;padding:0 8px;font-size:12px;font-weight:600;color:var(--tx3)}

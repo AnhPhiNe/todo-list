@@ -301,6 +301,43 @@
   color: rgba(255, 255, 255, 0.72);
 }
 
+/* nút gửi kèm ảnh: vùng chạm 44px, sát mép trái ô nhập */
+.m-ai-attach {
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.m-ai-attach:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.m-ai-attach:disabled {
+  opacity: 0.4;
+}
+
+.pg-ai.m-ai .ai-attach {
+  padding: 0 4px;
+}
+
+.pg-ai.m-ai .ai-attach-thumb button {
+  width: 26px;
+  height: 26px;
+  line-height: 26px;
+}
+
+.pg-ai.m-ai.day .m-ai-attach {
+  color: #475569;
+}
+
 .m-ai-out {
   padding: 12px 14px;
   display: flex;

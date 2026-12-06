@@ -26,6 +26,8 @@ export interface Msg {
   id: number;
   role: 'user' | 'assistant';
   text: string;
+  /** ảnh người dùng gửi kèm (data URL đã nén); chỉ trong bộ nhớ của phiên, không lưu lại */
+  image?: string;
   steps: Step[];
   streaming?: boolean;
   error?: string;
