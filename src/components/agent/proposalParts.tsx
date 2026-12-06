@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { dayAt } from '../../lib/sky';
 import { useClock } from '../../lib/useClock';
 import type { AgentOp } from '../../lib/agentClient';
+import { fmtRemind } from '../../lib/reminders';
 import { WEEKDAY_SHORT, fromIso, weekday } from '../../lib/time';
+import { repeatSummary } from '../../store/repeat';
 import type { Msg, Proposal } from '../../store/assistant';
 import { friendlyError, isConnectionError, retryAgent } from './agentErrors';
 
@@ -52,7 +54,7 @@ export const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.
 export const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
 
 /** Nhóm các đề xuất về chuỗi lặp (tạo, dời, đổi lịch): không có một ngày cụ thể nên không xếp chung nhóm Hộp việc. */
-export const SERIES_GROUP = 'Lịch lặp hằng tuần';
+export const SERIES_GROUP = 'Lịch lặp';
 const weekdaysOf = (o: AgentOp): number[] =>
   Array.isArray(o.args.weekdays) ? [...new Set(o.args.weekdays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
 /** Thứ đầu tiên của chuỗi để xếp thời khóa biểu theo thứ rồi theo giờ; việc thường xếp như cũ. */
@@ -104,6 +106,25 @@ const VERB: Record<AgentOp['type'], string> = {
   forget: 'Quên',
 };
 
+/** Mẫu lặp của đề xuất chuỗi mới: "T2, T4", "Cách tuần · T3", "Ngày 15 hằng tháng". */
+export function seriesRuleText(o: AgentOp): string {
+  const a = o.args;
+  const monthDay = a.monthly === true && typeof a.first_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.first_date)
+    ? (typeof a.month_day === 'number' ? a.month_day : Number(a.first_date.slice(8, 10)))
+    : undefined;
+  const interval = typeof a.every_weeks === 'number' ? a.every_weeks : 1;
+  if (monthDay === undefined && interval <= 1) return weekdaysOf(o).map((d) => WEEKDAY_SHORT[d]).join(', ');
+  return repeatSummary({ cadence: 'weekly', weekdays: weekdaysOf(o), interval, monthDay });
+}
+
+/** " · nhắc 10′", " · nhắc đúng giờ" khi đề xuất đặt nhắc riêng; rỗng nếu theo cài đặt chung. */
+export function remindText(o: AgentOp): string {
+  const m = o.args.remind_before;
+  if (typeof m !== 'number' || !Number.isInteger(m) || m < 0 || m > 1440) return '';
+  if (m === 0) return ' · nhắc đúng giờ';
+  return ` · nhắc ${m < 60 ? `${m}′` : fmtRemind(m)}`;
+}
+
 /** Dòng gọn trong nhóm theo ngày: ngày đã ở tiêu đề nhóm nên chỉ còn giờ, động từ và tên việc. */
 export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: boolean }) {
   // chuỗi mới: giờ ở trên, dưới là tên kèm các thứ lặp (T2, T4), giống một dòng thời khóa biểu
@@ -119,9 +140,10 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
         <span>
           {o.args.title}{' '}
           <i className="rep">
-            · {weekdaysOf(o).map((d) => WEEKDAY_SHORT[d]).join(', ')}
+            · {seriesRuleText(o)}
             {/* trong nhóm, ngày kết thúc chung đã ở tiêu đề nhóm (xem groupTitle) */}
             {!inGroup && untilOf(o) ? ` · đến ${shortDate(untilOf(o))}` : ''}
+            {remindText(o)}
           </i>
         </span>
       </span>
@@ -152,6 +174,7 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
       <span>
         {o.type !== 'schedule' && o.type !== 'move' && <i>{VERB[o.type]} </i>}
         {label}
+        {o.type === 'add_task' && remindText(o) && <i className="rep">{remindText(o)}</i>}
       </span>
     </span>
   );

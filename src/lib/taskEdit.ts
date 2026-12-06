@@ -1,7 +1,7 @@
 import { MAX_DURATION } from './agentOps';
 import { busyEventsOn, eventsOf, GRID_START, overlaps, type BusyBlock, type Ev } from './calendar';
 import { fmtClock, fromIso, parseClock, toIso } from './time';
-import { seriesOccursOn } from '../store/repeat';
+import { seriesOccursOn, setSeriesRemind, validRemind } from '../store/repeat';
 import { useStore } from '../store/store';
 import type { Task, TaskSeries } from '../store/types';
 
@@ -27,6 +27,8 @@ export interface TaskDraft {
   done: boolean;
   /** việc đang đặt ở Để sau (chỉ có nghĩa khi chưa có ngày và chưa xong) */
   later: boolean;
+  /** nhắc riêng, số phút dạng chữ; rỗng = theo cài đặt chung */
+  remind: string;
 }
 
 export type DraftField = 'title' | 'date' | 'time' | 'duration' | 'due' | 'dueTime';
@@ -64,6 +66,7 @@ export function draftFromTask(t: Task): TaskDraft {
     urgent: Boolean(t.urgent),
     done: t.status === 'done',
     later: t.status === 'later',
+    remind: validRemind(t.remindBefore) !== undefined ? String(t.remindBefore) : '',
   };
 }
 
@@ -163,6 +166,7 @@ export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = fal
   if (draft.due !== original.due) patch.due = due;
   if ((draft.due !== original.due || draft.dueTime !== original.dueTime) && dueTime !== task.dueTime) patch.dueTime = dueTime;
   if (draft.urgent !== original.urgent) patch.urgent = draft.urgent ? true : undefined;
+  if (draft.remind !== original.remind) patch.remindBefore = validRemind(draft.remind === '' ? undefined : Number(draft.remind));
   if (status !== task.status && (draft.date !== original.date || draft.done !== original.done || draft.later !== original.later)) patch.status = status;
   const dirty = Object.keys(patch).length > 0;
 
@@ -186,12 +190,15 @@ export function applyTaskPatch(task: Task, patch: Partial<Record<keyof Task, unk
   return next as unknown as Task;
 }
 
-/** Lưu trong đúng một lần change, nên một Ctrl+Z hoàn tác cả lần sửa. */
-export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string) {
-  useStore.getState().change(message, (d) => ({
-    ...d,
-    tasks: d.tasks.map((t) => (t.id === taskId ? applyTaskPatch(t, patch) : t)),
-  }));
+/**
+ * Lưu trong đúng một lần change, nên một Ctrl+Z hoàn tác cả lần sửa. Buổi của chuỗi lặp đang hoạt động (`seriesId`): nhắc riêng
+ * đổi cho cả chuỗi (các buổi còn đúng mẫu đi theo), các trường khác chỉ cho buổi này.
+ */
+export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string, seriesId?: string) {
+  useStore.getState().change(message, (d) => {
+    const base = seriesId && 'remindBefore' in patch ? setSeriesRemind(d, seriesId, patch.remindBefore as number | undefined) : d;
+    return { ...base, tasks: base.tasks.map((t) => (t.id === taskId ? applyTaskPatch(t, patch) : t)) };
+  });
 }
 
 /** Các việc (gồm cả buổi lặp chưa mở trên lịch và giờ bận Google) trùng với khoảng giờ sắp lưu, không tính chính việc này. */

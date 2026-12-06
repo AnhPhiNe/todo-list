@@ -10,6 +10,7 @@ import { Disclosure } from './Disclosure';
 import { Icon } from './Icon';
 import { LabelChips } from './LabelChips';
 import { RepeatPicker, validRepeat } from './RepeatPicker';
+import { dayOfMonth, repeatSummary } from '../store/repeat';
 import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { useDialogFocus } from './useDialogFocus';
 import './task-editor.css';
@@ -79,7 +80,7 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
   const optionsSummary = [
     !date ? '' : date === today() ? 'Hôm nay' : `${WEEKDAY_SHORT[weekday(date)]}, ${fmtDayMonth(date)}`,
     labels.find((label) => label.id === labelId)?.name,
-    repeat?.cadence === 'daily' ? 'Hằng ngày' : repeat?.cadence === 'weekly' ? 'Hằng tuần' : 'Không lặp',
+    repeat ? repeatSummary(repeat.monthDay !== undefined && date ? { ...repeat, monthDay: dayOfMonth(date) } : repeat, date || undefined) : 'Không lặp',
   ].filter(Boolean).join(' · ');
 
   const save = (toInbox: boolean) => {

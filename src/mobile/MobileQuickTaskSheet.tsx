@@ -3,6 +3,8 @@ import { isRealEnter } from '../lib/keys';
 import { asDeadline, parseQuickAdd, quickTaskSchedule, type QuickAddRepeat } from '../lib/quickadd';
 import { WEEKDAY_SHORT, fmtClock, fmtDayMonth, fmtDuration, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
+import { remindChip } from '../lib/reminders';
+import { repeatSummary } from '../store/repeat';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
@@ -14,9 +16,7 @@ interface Props {
 }
 
 function fmtRepeatChip(r: QuickAddRepeat): string {
-  if (r.cadence === 'daily') return 'Hằng ngày';
-  if (r.weekdays?.length) return `Mỗi ${r.weekdays.map((w) => WEEKDAY_SHORT[w]).join(', ')}`;
-  return 'Mỗi tuần';
+  return repeatSummary(r);
 }
 
 export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: Props) {
@@ -44,6 +44,7 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
         effective.duration !== undefined ||
         label ||
         effective.newLabel ||
+        effective.remindBefore !== undefined ||
         effective.urgent),
   );
   const submitLabel = effective?.repeat
@@ -116,6 +117,11 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
               </span>
             )}
             {effective.duration !== undefined && <span>{fmtDuration(effective.duration)}</span>}
+            {effective.remindBefore !== undefined && (
+              <span title="Cần bật Thông báo trong Cài đặt">
+                <MIcon name="bell" size={12} /> {remindChip(effective.remindBefore)}
+              </span>
+            )}
             {label && (
               <span>
                 <i style={{ background: label.color }} />

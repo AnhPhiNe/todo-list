@@ -124,7 +124,7 @@ def test_get_tasks_loc_theo_nhan_va_period_dem():
 
 def test_loi_nhac_co_gio_bang_phut_va_gioi_han_buoc_that():
     p = system_prompt(snap(now_minutes=870), max_steps=6)
-    assert PROMPT_VERSION == "v17"
+    assert PROMPT_VERSION == "v18"
     assert "Bây giờ: 14:30 (= 870 phút)" in p
     assert "tối đa 5 vòng gọi công cụ" in p and "24 đề xuất" in p
     assert "tối đa 9 vòng gọi công cụ" in STATIC and STATIC == static_prompt(10)

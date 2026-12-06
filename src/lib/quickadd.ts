@@ -1,11 +1,16 @@
 import { GRID_START } from './calendar';
 import { addDays, fmtClock, fromIso, startOfWeek, toIso, weekday, type IsoDate } from './time';
+import { dayOfMonth as monthDayOf, monthIndex, monthlyDate } from '../store/repeat';
 import type { Label } from '../store/types';
 
 export interface QuickAddRepeat {
   cadence: 'daily' | 'weekly';
   /** 0 = thứ hai ... 6 = chủ nhật; bỏ trống với 'daily' */
   weekdays?: number[];
+  /** "cách tuần", "3 tuần một lần": số tuần giữa hai buổi (2..4), chỉ với 'weekly' */
+  interval?: number;
+  /** "hằng tháng", "mỗi tháng ngày 5": ngày trong tháng (1..31); có thì là lặp hằng tháng (cadence vẫn 'weekly', xem types.ts) */
+  monthDay?: number;
 }
 
 /**
@@ -32,6 +37,8 @@ export interface QuickAddResult {
   dueTime?: number;
   /** lặp lại; chỉ tạo được chuỗi khi có cả `date` và `start` */
   repeat?: QuickAddRepeat;
+  /** "nhắc trước 15 phút", "nhắc đúng giờ": nhắc riêng (phút, 0..1440) thay cho cài đặt chung */
+  remindBefore?: number;
 }
 
 /** Giữ nguyên giờ đã hiểu từ câu gõ. Nếu nằm ngoài khung của Lịch, để người dùng sửa câu trước khi lưu. */
@@ -311,12 +318,68 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
     spans.push([lo, hi]);
   };
 
+  /* ---------- nhắc riêng: "nhắc trước 15 phút", "nhắc trước 1 tiếng", "nhắc đúng giờ" (trước khi đọc giờ và thời lượng) ---------- */
+  {
+    const unitOf = (u: string) => (u === 'ngay' ? 1440 : u === 'tieng' || u === 'gio' || u === 'h' ? 60 : 1);
+    const m = find(SP + 'nhac\\s+(?:truoc\\s+(\\d{1,4})\\s*(phut|ph|p|tieng|gio|h|ngay)|dung\\s+gio)' + END, (mm) => {
+      const first = text.slice(...spanOf(mm)).toLowerCase().split(/\s+/)[0];
+      if (first !== 'nhắc' && first !== 'nhac') return false;
+      return !mm[2] || +mm[2] * unitOf(mm[3]) <= 1440;
+    });
+    if (m) {
+      mark(...spanOf(m));
+      res.remindBefore = m[2] ? +m[2] * unitOf(m[3]) : 0;
+    }
+  }
+
   /* ---------- lặp lại ---------- */
   let repeat: QuickAddRepeat | undefined;
   let weeklyGeneric = false;
   const moiWords = ['mỗi', 'moi', 'mọi'];
   const hangWords = ['hằng', 'hàng', 'hang'];
-  const dailyM = find(SP + '(?:moi|hang)\\s+ngay' + END, (mm) => {
+  // "cách tuần", "mỗi 2 tuần", "cứ 3 tuần một lần", "2 tuần 1 lần": số tuần giữa hai buổi
+  let interval: number | undefined;
+  {
+    const NUM: Record<string, number> = { '1': 1, '2': 2, '3': 3, '4': 4, hai: 2, ba: 3, bon: 4 };
+    const m = find(
+      SP + '(?:cach\\s+(?:1\\s+)?tuan|(?:(?:moi|cu)\\s+)?([1-4]|hai|ba|bon)\\s+tuan)(?:\\s+(?:mot|1)\\s+lan)?' + END,
+      (mm) => {
+        const words = text.slice(...spanOf(mm)).toLowerCase().split(/\s+/);
+        if (!mm[2]) return words[0] === 'cách' || words[0] === 'cach';
+        // "2 tuần" trần là khoảng thời gian, không phải lặp: cần "mỗi/cứ" phía trước hoặc "một lần" phía sau
+        const lead = [...moiWords, 'cứ', 'cu'].includes(words[0]);
+        const tail = ['lần', 'lan'].includes(words[words.length - 1]);
+        const num = lead ? words[1] : words[0];
+        return (lead || tail) && num !== 'bon';
+      },
+    );
+    if (m) {
+      markTemporal(...spanOf(m));
+      interval = m[2] ? NUM[m[2]] : 2;
+    }
+  }
+  // "hằng tháng", "mỗi tháng": ngày trong tháng lấy từ ngày gõ kèm ("ngày 5") hoặc hôm nay
+  let monthly = false;
+  {
+    const m = find(SP + '(?:moi|hang)\\s+thang' + END, (mm) => {
+      const [a, e] = spanOf(mm);
+      const [w0, w1] = text.slice(a, e).toLowerCase().split(/\s+/);
+      if (![...moiWords, ...hangWords].includes(w0)) return false;
+      if (w1 !== 'tháng' && !(w1 === 'thang' && w0 !== 'hàng')) return false;
+      const after = cur().slice(e);
+      // "mỗi tháng 2 lần" là số lần trong tháng, chưa hỗ trợ
+      if (/^\s+(?:\d+|hai|ba)\s*lan(?![a-z])/.test(after)) return false;
+      // tránh bẫy "nhập hàng tháng sau", "kiểm hàng tháng 12"
+      if ((w0 === 'hàng' || w0 === 'hang') && /^\s+(?:sau|toi|nay|truoc|\d{1,2}(?![\d:]|\s*(?:h|gio|g)(?![a-z])))(?=$|[\s,.;!?)])/.test(after)) return false;
+      return true;
+    });
+    if (m) {
+      markTemporal(...spanOf(m));
+      monthly = true;
+    }
+  }
+  if (monthly) repeat = { cadence: 'weekly' };
+  const dailyM = repeat ? null : find(SP + '(?:moi|hang)\\s+ngay' + END, (mm) => {
     const [a, e] = spanOf(mm);
     const [w0, w1] = text.slice(a, e).toLowerCase().split(/\s+/);
     if (![...moiWords, ...hangWords].includes(w0)) return false;
@@ -450,6 +513,11 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
       repeat = { cadence: 'weekly' };
       weeklyGeneric = true;
     }
+  }
+  // "học nhóm thứ 3 cách tuần": thứ đọc như một ngày, lặp theo thứ của ngày đó
+  if (!repeat && interval) {
+    repeat = { cadence: 'weekly' };
+    weeklyGeneric = true;
   }
 
   /* ---------- ngày ---------- */
@@ -876,7 +944,13 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
   } else {
     if (repeat) {
       const passed = (d: IsoDate) => d === ctx.today && ctx.now !== undefined && start !== undefined && start <= ctx.now;
-      if (repeat.cadence === 'daily') {
+      if (monthly) {
+        let d = date ?? ctx.today;
+        const md = monthDayOf(d);
+        if (passed(d)) d = monthlyDate(monthIndex(d) + 1, md);
+        date = d;
+        repeat = { cadence: 'weekly', monthDay: md };
+      } else if (repeat.cadence === 'daily') {
         if (!date) date = passed(ctx.today) ? addDays(ctx.today, 1) : ctx.today;
       } else if (weeklyGeneric) {
         if (!date) date = passed(ctx.today) ? addDays(ctx.today, 7) : ctx.today;
@@ -894,6 +968,7 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
     if (start !== undefined && date === undefined) date = ctx.today;
     if (date !== undefined) res.date = date;
     if (start !== undefined) res.start = start;
+    if (repeat && repeat.cadence === 'weekly' && repeat.monthDay === undefined && interval && interval > 1) repeat = { ...repeat, interval };
     if (repeat) res.repeat = repeat;
   }
   if (duration !== undefined) res.duration = duration;
