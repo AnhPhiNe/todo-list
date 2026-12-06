@@ -284,3 +284,6 @@
 .pg-ai.day .ai-foot .ai-priv{color:#fff}
 /* trang Trợ lý toàn màn hình ban ngày: phủ cùng màu xanh trời với khung trượt, để nội dung sáng không nằm trên nền xanh đen */
 .pg-ai.day:not(.agent-panel):not(.m-ai){border-radius:inherit;background:linear-gradient(180deg,rgba(64,122,196,.35),rgba(52,106,178,.82) 30%,rgba(46,96,164,.9))}
+/* vạch màu dài cố định, chỉ cạnh giờ và dòng đầu tên việc: việc tên dài, nhiều thẻ hay ghi chú cũng không kéo vạch dài ra */
+.pg-ai .prop .pbar{align-self:flex-start;height:20px;margin-top:1px}
+.pg-ai .prop :is(label,.m-row):has(.cl>b) .pbar{height:37px}
