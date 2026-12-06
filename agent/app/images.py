@@ -32,7 +32,9 @@ IMAGE_PLACEHOLDER = (
 
 _DECLARED = re.compile(r"data:([\w.+-]+/[\w.+-]+)[;,]")
 _DATA_URL = re.compile(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]*={0,2})")
-_DATA_URL_BYTES = re.compile(rb"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+")
+# Chỉ khớp data URL là GIÁ TRỊ của khóa "image_url" trong JSON gửi đi (phần input_image). Chữ người dùng gõ giống data URL
+# nằm trong một chuỗi JSON nên dấu ngoặc kép bị thoát (\"), không khớp được và vẫn bị tính vào phần chữ.
+_DATA_URL_BYTES = re.compile(rb'"image_url":"(data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+)"')
 
 # Ảnh của lượt đang chạy. LangGraph chạy node trong task con, chép ngữ cảnh này (giống budget.current_meter).
 current_image: ContextVar[str | None] = ContextVar("nhip_turn_image", default=None)
@@ -156,7 +158,7 @@ def sized_content(content: Any) -> Any:
 
 def request_text_bytes(body: bytes) -> tuple[int, list[int]]:
     """Số byte của yêu cầu gửi nhà cung cấp khi bỏ các data URL ảnh, kèm độ dài từng data URL."""
-    lengths = [m.end() - m.start() for m in _DATA_URL_BYTES.finditer(body)]
+    lengths = [m.end(1) - m.start(1) for m in _DATA_URL_BYTES.finditer(body)]
     return len(body) - sum(lengths), lengths
 
 

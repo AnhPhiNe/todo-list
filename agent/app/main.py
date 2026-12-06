@@ -537,7 +537,7 @@ async def chat(request: Request, body: ChatRequest):
         "image_turn": body.image is not None,
     }
     image_micros = image_reserve_micros(settings) if ticket and body.image else 0
-    meter = TurnMeter(_extender(ticket, step_micros) if ticket else None, image_micros=image_micros)
+    meter = TurnMeter(_extender(ticket, step_micros) if ticket else None, image_micros=image_micros, has_image=body.image is not None)
     return EventSourceResponse(
         _run(graph, payload, uuid.uuid4().hex, quota_info=quota_dict, ticket=ticket, owner_id=owner_id, meter=meter, image=body.image),
         send_timeout=15,

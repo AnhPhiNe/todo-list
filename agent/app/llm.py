@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 from langchain_core.messages import AIMessage
 
+from .budget import current_meter
 from .config import Settings
 from .images import MAX_IMAGE_DATA_URL_CHARS, request_text_bytes
 from .prompts import PROMPT_CACHE_KEY
@@ -24,6 +25,10 @@ def make_model(settings: Settings, model: str | None = None, *, bounded: bool = 
             # Phần chữ bị chặn theo byte; ảnh (tối đa một, đã kiểm cỡ) có dự trù token riêng nên byte base64 không tính vào.
             text_bytes, images = request_text_bytes(await request.aread())
             if text_bytes > settings.max_model_input_bytes or len(images) > 1 or any(n > MAX_IMAGE_DATA_URL_CHARS for n in images):
+                raise ValueError("input_too_large")
+            # Ảnh chỉ được đi cùng bước đầu của lượt đã dự trù phần ảnh; bước sau dự trù không có ảnh.
+            meter = current_meter.get()
+            if images and meter is not None and (meter.model_calls != 1 or not meter.has_image):
                 raise ValueError("input_too_large")
 
         limits = {

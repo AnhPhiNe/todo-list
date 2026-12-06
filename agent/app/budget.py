@@ -112,12 +112,14 @@ class TurnMeter:
     `measured_calls` chỉ gồm các bước đã trả kết quả kèm số token.
     """
 
-    def __init__(self, extend: Callable[[], Awaitable[bool]] | None = None, *, image_micros: int = 0) -> None:
+    def __init__(self, extend: Callable[[], Awaitable[bool]] | None = None, *, image_micros: int = 0, has_image: bool = False) -> None:
         self._extend = extend
         self.model_calls = 0
         self.measured_calls = 0
         self.usage = UsageBreakdown()
         self.budget_stopped = False
+        # Lượt có ảnh gửi kèm: chỉ bước đầu được mang ảnh (llm.check_payload kiểm lại).
+        self.has_image = has_image
         # Phần dự trù thêm cho ảnh của bước đầu (0 nếu lượt không có ảnh); bước đầu không đo được thì tính cả phần này.
         self.image_micros = image_micros
         self.first_measured = False

@@ -15,7 +15,7 @@ from openai._utils._json import openapi_dumps
 from pydantic import SecretStr, ValidationError
 
 from app import main
-from app.budget import TurnMeter, image_reserve_micros, reserve_micros, step_reserve_micros, turn_micros
+from app.budget import TurnMeter, current_meter, image_reserve_micros, reserve_micros, step_reserve_micros, turn_micros
 from app.config import Settings
 from app.graph import _fit_messages, _msg_bytes, prompt_messages
 from app.images import (
@@ -379,5 +379,29 @@ async def test_provider_guard_excludes_one_image_but_bounds_text():
         )
         with pytest.raises(ValueError, match="input_too_large"):
             await guard(Request("POST", "https://api.openai.com/v1/responses", content=long_text))
+        # chữ người dùng giống data URL không được trừ khỏi phần chữ
+        spoof = openapi_dumps(model._get_request_payload([HumanMessage(f'"image_url":"{big}"')]))
+        with pytest.raises(ValueError, match="input_too_large"):
+            await guard(Request("POST", "https://api.openai.com/v1/responses", content=spoof))
+
+        # trong một lượt: ảnh chỉ được đi cùng bước đầu của lượt đã khai có ảnh
+        async def under(meter: TurnMeter) -> None:
+            token = current_meter.set(meter)
+            try:
+                await guard(Request("POST", "https://api.openai.com/v1/responses", content=body))
+            finally:
+                current_meter.reset(token)
+
+        first = TurnMeter(has_image=True)
+        first.model_calls = 1
+        await under(first)
+        later = TurnMeter(has_image=True)
+        later.model_calls = 2
+        with pytest.raises(ValueError, match="input_too_large"):
+            await under(later)
+        undeclared = TurnMeter()
+        undeclared.model_calls = 1
+        with pytest.raises(ValueError, match="input_too_large"):
+            await under(undeclared)
     finally:
         await client.aclose()
