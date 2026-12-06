@@ -41,7 +41,7 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
   const [title, setTitle] = useState(restored?.title ?? '');
   const [date, setDate] = useState(slot?.date ?? '');
   const [start, setStart] = useState(() => slot ? fmtClock(slot.start) : '');
-  const [duration, setDuration] = useState(() => restored?.duration ?? String(slot?.duration ?? 30));
+  const [duration, setDuration] = useState(() => (slot ? String(slot.duration) : restored?.duration ?? '30'));
   const [labelId, setLabelId] = useState(() => labels.find((label) => label.id === restored?.labelId)?.id
     ?? labels.find((label) => label.id === 'canhan')?.id ?? labels[0]?.id ?? 'canhan');
   const [repeat, setRepeat] = useState<RepeatRule | undefined>(restored?.repeat);
