@@ -348,3 +348,9 @@
 .pg-ai.m-ai .m-prop.dark .acts .m-btn--primary { background: #22C58B; color: #0F2A3D; }
 .pg-ai.m-ai .m-prop.dark .acts .m-btn--primary:disabled { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.4); }
 .pg-ai.m-ai .m-pday.solo { min-height: 0; padding: 10px 12px 0; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); cursor: default; }
+/* ban ngày: ô nhắn sáng cùng bong bóng và thẻ (xem phần "Một tông theo trời" ở src/pages/assistant.css) */
+.pg-ai.m-ai.day .m-ai-form { background: rgba(255, 255, 255, 0.94); border-color: rgba(255, 255, 255, 0.7); }
+.pg-ai.m-ai.day .m-ai-form input { color: #16263f; }
+.pg-ai.m-ai.day .m-ai-form input::placeholder { color: #64748b; }
+.pg-ai.m-ai.day .m-ai-form .m-btn--primary:not(:disabled) { background: #22c58b; color: #0f2a3d; }
+.pg-ai.m-ai.day .m-ai-form .m-btn--primary:disabled { background: #e3e7ee; color: #94a3b8; opacity: 1; }

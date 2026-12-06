@@ -6,6 +6,8 @@ import { useAssistant } from '../../store/assistant';
 import { MemoryButton } from '../MemoryDialog';
 import { DelayedSkeleton, lazyPage } from '../../lib/lazyRoute';
 import { Firefly } from './Firefly';
+import { dayAt } from '../../lib/sky';
+import { useClock } from '../../lib/useClock';
 
 // khối chat nặng nên chỉ tải khi mở khung
 const AgentChat = lazyPage(() => import('./AgentChat').then((m) => ({ default: m.AgentChat })));
@@ -18,6 +20,8 @@ export function AgentPanel() {
   const opener = useRef<HTMLElement | null>(null);
   const toFull = useRef(false);
   const open = panelOpen && !onAssistantPage;
+  // cùng mốc với useCardTone: ban ngày khung xanh trời, nội dung sáng; trời tối thì cả khung tối
+  const day = dayAt(useClock().now) >= 0.5;
 
   // nhớ chỗ con trỏ trước khi mở, trả về khi đóng; đóng thì bỏ câu hỏi đang chờ bật Trợ lý (trừ khi mở Toàn trang)
   useEffect(() => {
@@ -59,7 +63,7 @@ export function AgentPanel() {
 
   if (!open) return null;
   return (
-    <aside className="agent-panel pg-ai" aria-label="Trợ lý Nhịp">
+    <aside className={`agent-panel pg-ai${day ? ' day' : ''}`} aria-label="Trợ lý Nhịp">
       <header className="ap-h">
         <Firefly size={24} />
         <b>Trợ lý Nhịp</b>
