@@ -11,6 +11,7 @@ import {
   GoneNote,
   NEWER_PROPOSAL_NOTE,
   ProposalRowBody,
+  useCardTone,
   ResultNote,
   RuleNote,
   approveLabel,
@@ -62,8 +63,9 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
     });
   };
   const groups = groupByDay(p.ops);
+  const tone = useCardTone();
   return (
-    <div className={'prop ' + p.state}>
+    <div className={`prop ${p.state} ${tone}`}>
       <div className="ph2">{proposalHeading(p)}</div>
       {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
