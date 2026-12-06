@@ -8,6 +8,7 @@ import httpx
 from langchain_core.messages import AIMessage
 
 from .config import Settings
+from .prompts import PROMPT_CACHE_KEY
 
 
 def make_model(settings: Settings, model: str | None = None, *, bounded: bool = False) -> Any:
@@ -39,6 +40,8 @@ def make_model(settings: Settings, model: str | None = None, *, bounded: bool = 
         **({"reasoning_effort": settings.openai_reasoning_effort} if settings.openai_reasoning_effort else {}),
         max_retries=0 if bounded else 2,
         timeout=60,
+        # cùng khóa cho mọi người dùng: tiền tố (lời nhắc cố định + công cụ) giống hệt nên gom về cùng máy đệm
+        model_kwargs={"prompt_cache_key": PROMPT_CACHE_KEY},
         **limits,
     )
 
@@ -73,21 +76,18 @@ class RuleModel:
 
     async def ainvoke(self, messages: list[Any]) -> AIMessage:
         import json
+        import re
         from datetime import date, timedelta
 
-        from langchain_core.messages import HumanMessage, ToolMessage
+        from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
         last_human = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
         question = str(messages[last_human].content).lower()
         results = [json.loads(m.content) for m in messages[last_human:] if isinstance(m, ToolMessage)]
-        today = next(
-            (
-                date.fromisoformat(w)
-                for w in str(messages[0].content).replace("(", " ").replace(")", " ").split()
-                if len(w) == 10 and w[4] == "-"
-            ),
-            date.today(),
-        )
+        # ngày hôm nay nằm trong khối bối cảnh (message hệ thống thứ hai, từ v16), không ở message đầu
+        context = " ".join(str(m.content) for m in messages if isinstance(m, SystemMessage))
+        found = re.search(r"\(\d{4}-\d{2}-\d{2}\)", context)
+        today = date.fromisoformat(found.group(0)[1:-1]) if found else date.today()
         call = lambda name, args: AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"f{len(results)}", "type": "tool_call"}])  # noqa: E731
         if "tập trung" in question:
             if not results:

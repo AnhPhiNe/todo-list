@@ -17,7 +17,7 @@ from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
 
 from . import memory
-from .prompts import system_prompt
+from .prompts import DEFAULT_MAX_STEPS, context_prompt, static_prompt
 from .schemas import Op, Snapshot
 from .tools import (
     BY_NAME,
@@ -318,13 +318,35 @@ def _fit_messages(
     return out
 
 
+def prompt_messages(
+    snap: Snapshot,
+    messages: list[AnyMessage],
+    *,
+    max_steps: int = DEFAULT_MAX_STEPS,
+    max_input_bytes: int = 128_000,
+) -> list[AnyMessage]:
+    """Danh sách message gửi mô hình, xếp để tiền tố trúng đệm prompt của OpenAI (đệm theo tiền tố chính xác).
+
+    [lời nhắc cố định] + lịch sử + [khối bối cảnh] + câu người dùng của lượt + các vòng công cụ của lượt.
+    - Message đầu chỉ có phần cố định: giống hệt byte giữa mọi người dùng, mọi thời điểm (cùng định nghĩa công cụ).
+    - Khối bối cảnh (ngày giờ, lịch, nhãn, điều đã nhớ) đứng ngay trước câu người dùng mới nhất, sau lịch sử: lượt sau của
+      cùng cuộc trò chuyện còn dùng lại được phần lịch sử chung.
+    - Trong một lượt nhiều bước, ảnh chụp không đổi nên danh sách bước sau bắt đầu đúng bằng danh sách bước trước
+      (trừ khi phải cắt bớt vì quá cỡ).
+    """
+    sys_msg = SystemMessage(static_prompt(max_steps))
+    ctx_msg = SystemMessage(context_prompt(snap))
+    out = _fit_messages(sys_msg, list(messages), max_input_bytes, overhead_bytes=_BASE_REQUEST_BYTES + _msg_bytes(ctx_msg))
+    at = next((i for i in range(len(out) - 1, -1, -1) if isinstance(out[i], HumanMessage)), len(out))
+    return [sys_msg, *out[:at], ctx_msg, *out[at:]]
+
+
 def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None = None, max_input_bytes: int = 128_000):
     """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này."""
     bound = model.bind_tools(openai_tool_schemas())
 
     async def plan(state: State) -> dict[str, Any]:
-        sys_msg = SystemMessage(system_prompt(_snap(state), max_steps=max_steps))
-        msgs = [sys_msg, *_fit_messages(sys_msg, list(state["messages"]), max_input_bytes)]
+        msgs = prompt_messages(_snap(state), list(state["messages"]), max_steps=max_steps, max_input_bytes=max_input_bytes)
         resp = await bound.ainvoke(msgs)
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}
 
@@ -416,4 +438,4 @@ def text_of(content: Any) -> str:
     return ""
 
 
-__all__ = ["build_graph", "guard_ops", "final_text", "text_of", "BY_NAME"]
+__all__ = ["build_graph", "guard_ops", "final_text", "prompt_messages", "text_of", "BY_NAME"]
