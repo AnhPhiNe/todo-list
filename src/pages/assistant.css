@@ -287,3 +287,10 @@
 /* vạch màu dài cố định, chỉ cạnh giờ và dòng đầu tên việc: việc tên dài, nhiều thẻ hay ghi chú cũng không kéo vạch dài ra */
 .pg-ai .prop .pbar{align-self:flex-start;height:20px;margin-top:1px}
 .pg-ai .prop :is(label,.m-row):has(.cl>b) .pbar{height:37px}
+
+/* ô tích tròn dời sang phải dòng (như nút bật/tắt), vạch màu nhãn ở trái sát chữ: hai thứ không còn đứng cạnh nhau */
+.pg-ai .prop label{gap:10px}
+.pg-ai .prop label>input[type="checkbox"],.pg-ai .prop .pday>input[type="checkbox"]{order:2;align-self:center;width:24px;height:24px;margin:0 0 0 auto;border-radius:50%;background-size:14px 14px}
+.pg-ai .prop .pday{justify-content:flex-start}
+.pg-ai .prop .pday small{margin-right:auto}
+.pg-ai .prop small{margin-left:14px}
