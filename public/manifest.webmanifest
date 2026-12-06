@@ -11,8 +11,97 @@
   "background_color": "#0B1427",
   "theme_color": "#0B1427",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "productivity",
+    "lifestyle"
+  ],
+  "display_override": [
+    "standalone"
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "Hôm nay",
+      "short_name": "Hôm nay",
+      "description": "Bầu trời, khu vườn và việc hôm nay",
+      "url": "/hom-nay",
+      "icons": [
+        {
+          "src": "/shortcuts/today-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Thêm việc",
+      "short_name": "Thêm việc",
+      "description": "Mở ô thêm việc nhanh",
+      "url": "/hop-viec?n=1",
+      "icons": [
+        {
+          "src": "/shortcuts/add-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Tập trung",
+      "short_name": "Tập trung",
+      "description": "Bắt đầu một phiên tập trung",
+      "url": "/tap-trung",
+      "icons": [
+        {
+          "src": "/shortcuts/focus-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/hom-nay-mobile.webp",
+      "sizes": "1170x2532",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Trang Hôm nay với khu vườn, mỗi việc là một bông hoa"
+    },
+    {
+      "src": "/screenshots/tro-ly-mobile.webp",
+      "sizes": "1170x2532",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Trợ lý Nhịp giúp xếp việc vào lịch"
+    },
+    {
+      "src": "/screenshots/hom-nay-desktop.webp",
+      "sizes": "1440x900",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Hôm nay trên máy tính: việc, thói quen và bầu trời theo giờ thật"
+    }
   ]
 }

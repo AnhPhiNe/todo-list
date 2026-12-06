@@ -200,6 +200,8 @@ const notifyShape = {
   morningDigest: z.boolean().optional(),
   /** giờ gửi tóm tắt buổi sáng, phút từ 0h (mặc định 450 = 07:30) */
   digestMinutes: z.number().int().min(0).max(1439).optional(),
+  /** hiện số việc hôm nay chưa xong trên biểu tượng app (mặc định bật) */
+  badge: z.boolean().optional(),
 };
 export const notifySchema = z.looseObject(notifyShape);
 export type NotifySettings = Shape<typeof notifyShape>;

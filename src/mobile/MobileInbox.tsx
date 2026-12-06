@@ -51,7 +51,8 @@ export function MobileInbox() {
   const [mode, setMode] = useState<'list' | 'cards'>('list');
   const [filter, setFilter] = useState<string>('all');
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [quickOpen, setQuickOpen] = useState(false);
+  // mở thẳng ô thêm việc từ lối tắt trên biểu tượng app (?n=1)
+  const [quickOpen, setQuickOpen] = useState(() => new URLSearchParams(window.location.search).get('n') === '1');
   /** đang sửa việc trong cùng bảng thao tác (không chồng hai bảng) */
   const [editing, setEditing] = useState(false);
   /** việc đang mở bảng sửa từ chế độ Từng việc */
