@@ -23,7 +23,7 @@ from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser
 from app.telemetry import UsageBreakdown
 
 REQUEST_ID = "397d6800-85af-483a-9430-a14926681fde"
-STEP = 144596  # (128000 + 4096) * 1 + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
+STEP = 177620  # (128000 + 4096) * 1,25 (giá ghi đệm, cao nhất) + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
 
 
 def _priced(**kw) -> Settings:
@@ -58,6 +58,39 @@ def test_cost_reserves_one_step_and_prices_cached_tokens():
     assert used_micros(cached, UsageBreakdown(input_tokens=10, output_tokens=0, cached_tokens=50), True) == 1
     fake = Settings(_env_file=None, agent_fake=True)
     assert reserve_micros(fake) == 0 and estimated_micros(fake, 5) == 0
+
+
+def test_cache_write_tokens_priced_at_write_rate():
+    settings = _priced(cached_usd_per_million=Decimal("0.05"))
+    # 1000 vào: 600 trúng đệm * 0,05 + 300 ghi đệm * 1,25 + 100 thường * 1; 100 ra * 5
+    usage = UsageBreakdown(input_tokens=1000, output_tokens=100, cached_tokens=600, cache_write_tokens=300)
+    assert used_micros(settings, usage, True) == 30 + 375 + 100 + 500
+    # Khai giá ghi đệm riêng thì dùng giá đó.
+    custom = _priced(cached_usd_per_million=Decimal("0.05"), cache_write_usd_per_million=Decimal(2))
+    assert used_micros(custom, usage, True) == 30 + 600 + 100 + 500
+    # Số ghi đệm vượt phần còn lại bị chặn, không tính trùng token.
+    over = UsageBreakdown(input_tokens=100, output_tokens=0, cached_tokens=80, cache_write_tokens=500)
+    assert used_micros(settings, over, True) == 4 + 25
+
+
+def test_extract_usage_reads_cache_creation():
+    from langchain_core.messages import AIMessage
+
+    from app.telemetry import estimate_cost_usd, extract_usage
+
+    msg = AIMessage(
+        "",
+        usage_metadata={
+            "input_tokens": 1000,
+            "output_tokens": 100,
+            "total_tokens": 1100,
+            "input_token_details": {"cache_read": 600, "cache_creation": 300},
+        },
+    )
+    u = extract_usage([msg, msg])
+    assert (u.input_tokens, u.cached_tokens, u.cache_write_tokens) == (2000, 1200, 600)
+    # gpt-6.1-terra: 200 thường * 1 + 1200 * 0,05 + 600 * 1,25 + 200 ra * 5 = 2010 micro-USD
+    assert estimate_cost_usd("gpt-6.1-terra", u) == 0.00201
 
 
 def test_validate_deployment_rejects_step_above_quarter_of_daily_cap():

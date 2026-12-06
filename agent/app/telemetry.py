@@ -17,7 +17,7 @@ from langchain_core.messages import AIMessage
 
 log = logging.getLogger("nhip.telemetry")
 
-# Bảng giá USD / 1M token: (input, cached_input, output)
+# Bảng giá USD / 1M token: (input, cached_input, output). Ghi đệm: xem CACHE_WRITE_MULTIPLIER.
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float, float]] = {
     "gpt-6.1-terra": (1.00, 0.05, 5.00),
     "gpt-4.1-mini": (0.40, 0.10, 1.60),
@@ -31,6 +31,9 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float, float]] = {
     "o4-mini": (1.10, 0.275, 4.40),
 }
 
+# Hệ số giá ghi đệm so với giá đầu vào (gpt-5.6 trở lên, đệm 30 phút). Model không có ở đây: không thu phí ghi.
+CACHE_WRITE_MULTIPLIER: dict[str, float] = {"gpt-6.1-terra": 1.25}
+
 
 @dataclass(frozen=True)
 class UsageBreakdown:
@@ -38,6 +41,7 @@ class UsageBreakdown:
     output_tokens: int = 0
     cached_tokens: int = 0
     total_tokens: int = 0
+    cache_write_tokens: int = 0  # token ghi vào bộ nhớ đệm (usage.input_tokens_details.cache_write_tokens)
 
 
 def extract_usage(messages: list[Any]) -> UsageBreakdown:
@@ -46,6 +50,7 @@ def extract_usage(messages: list[Any]) -> UsageBreakdown:
     out = 0
     cached = 0
     tot = 0
+    written = 0
     for m in messages:
         if not isinstance(m, AIMessage):
             continue
@@ -55,6 +60,8 @@ def extract_usage(messages: list[Any]) -> UsageBreakdown:
             out += int(usage.get("output_tokens") or 0)
             tot += int(usage.get("total_tokens") or 0)
             details = usage.get("input_token_details") or {}
+            if isinstance(details, dict):
+                written += int(details.get("cache_creation") or 0)
             if isinstance(details, dict) and details.get("cache_read") is not None:
                 cached += int(details.get("cache_read") or 0)
                 continue
@@ -66,7 +73,7 @@ def extract_usage(messages: list[Any]) -> UsageBreakdown:
                 cached += int(ptd.get("cached_tokens") or 0)
     if tot == 0 and (inp or out):
         tot = inp + out
-    return UsageBreakdown(input_tokens=inp, output_tokens=out, cached_tokens=cached, total_tokens=tot)
+    return UsageBreakdown(input_tokens=inp, output_tokens=out, cached_tokens=cached, total_tokens=tot, cache_write_tokens=written)
 
 
 def _pricing_for(model: str) -> tuple[float, float, float] | None:
@@ -87,8 +94,12 @@ def estimate_cost_usd(model: str, u: UsageBreakdown) -> float | None:
     if not rates:
         return None
     r_in, r_cached, r_out = rates
-    uncached_in = max(0, u.input_tokens - u.cached_tokens)
-    usd = (uncached_in * r_in + u.cached_tokens * r_cached + u.output_tokens * r_out) / 1_000_000
+    name = model.strip().lower()
+    mult = next((v for k, v in CACHE_WRITE_MULTIPLIER.items() if name == k or name.startswith(k + "-")), 1.0)
+    cached = min(max(u.cached_tokens, 0), max(u.input_tokens, 0))
+    written = min(max(u.cache_write_tokens, 0), max(u.input_tokens, 0) - cached)
+    uncached_in = max(0, u.input_tokens - cached - written)
+    usd = (uncached_in * r_in + cached * r_cached + written * r_in * mult + u.output_tokens * r_out) / 1_000_000
     return round(usd, 6)
 
 

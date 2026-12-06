@@ -29,11 +29,24 @@ BUDGET_STOP_TEXT = (
 )
 
 
+# OpenAI tính token ghi vào bộ nhớ đệm 1,25 × giá đầu vào (gpt-5.6 trở lên, đệm mặc định 30 phút). Không cộng thêm:
+# mỗi token đầu vào chỉ thuộc một trong ba mức giá chưa đệm, trúng đệm hoặc ghi đệm.
+DEFAULT_CACHE_WRITE_MULTIPLIER = Decimal("1.25")
+
+
 def _prices(settings: Settings) -> tuple[Decimal, Decimal, Decimal]:
     if settings.input_usd_per_million is None or settings.output_usd_per_million is None:
         raise RuntimeError("Thiếu giá đầu vào hoặc đầu ra của model.")
     cached = settings.cached_usd_per_million if settings.cached_usd_per_million is not None else settings.input_usd_per_million
     return settings.input_usd_per_million, cached, settings.output_usd_per_million
+
+
+def cache_write_price(settings: Settings) -> Decimal:
+    """Giá mỗi triệu token ghi đệm; để trống thì 1,25 × giá đầu vào."""
+    price_in, _, _ = _prices(settings)
+    if settings.cache_write_usd_per_million is not None:
+        return settings.cache_write_usd_per_million
+    return price_in * DEFAULT_CACHE_WRITE_MULTIPLIER
 
 
 def _ceil(cost: Decimal) -> int:
@@ -42,12 +55,14 @@ def _ceil(cost: Decimal) -> int:
 
 
 def step_reserve_micros(settings: Settings) -> int:
-    """Dự trù cho một bước model theo trường hợp xấu nhất: đầu vào tối đa tính giá đầy đủ, đầu ra tối đa."""
+    """Dự trù cho một bước model theo trường hợp xấu nhất: đầu vào tối đa tính theo giá cao nhất (chưa đệm hoặc ghi đệm),
+    đầu ra tối đa."""
     if settings.agent_fake:
         return 0
     price_in, _, price_out = _prices(settings)
+    worst_in = max(price_in, cache_write_price(settings))
     tokens_in = settings.max_model_input_bytes + PROVIDER_OVERHEAD_TOKENS
-    return _ceil(Decimal(tokens_in) * price_in + Decimal(settings.max_model_output_tokens) * price_out)
+    return _ceil(Decimal(tokens_in) * worst_in + Decimal(settings.max_model_output_tokens) * price_out)
 
 
 def reserve_micros(settings: Settings) -> int:
@@ -63,15 +78,22 @@ def estimated_micros(settings: Settings, model_calls: int) -> int:
 
 
 def used_micros(settings: Settings, usage: UsageBreakdown, measured: bool) -> int | None:
-    """Chi phí thật từ token đo được. Token trúng bộ nhớ đệm tính theo giá đệm."""
+    """Chi phí thật từ token đo được. Token trúng đệm tính giá đệm, token ghi đệm tính giá ghi đệm, phần còn lại giá đầy đủ."""
     if settings.agent_fake:
         return 0
     if not measured:
         return None
     price_in, price_cached, price_out = _prices(settings)
-    cached = min(max(usage.cached_tokens, 0), max(usage.input_tokens, 0))
-    uncached = max(usage.input_tokens, 0) - cached
-    cost = Decimal(uncached) * price_in + Decimal(cached) * price_cached + Decimal(max(usage.output_tokens, 0)) * price_out
+    total_in = max(usage.input_tokens, 0)
+    cached = min(max(usage.cached_tokens, 0), total_in)
+    written = min(max(usage.cache_write_tokens, 0), total_in - cached)
+    uncached = total_in - cached - written
+    cost = (
+        Decimal(uncached) * price_in
+        + Decimal(cached) * price_cached
+        + Decimal(written) * cache_write_price(settings)
+        + Decimal(max(usage.output_tokens, 0)) * price_out
+    )
     return _ceil(cost)
 
 
@@ -111,6 +133,7 @@ class TurnMeter:
             input_tokens=u.input_tokens + step.input_tokens,
             output_tokens=u.output_tokens + step.output_tokens,
             cached_tokens=u.cached_tokens + step.cached_tokens,
+            cache_write_tokens=u.cache_write_tokens + step.cache_write_tokens,
             total_tokens=u.total_tokens + step.total_tokens,
         )
 
