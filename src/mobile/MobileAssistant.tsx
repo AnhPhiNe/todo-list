@@ -7,7 +7,7 @@ import {
   CompactLine,
   GoneNote,
   NEWER_PROPOSAL_NOTE,
-  ProposalTags,
+  ProposalRowBody,
   ResultNote,
   RuleNote,
   approveLabel,
@@ -351,9 +351,9 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
                       <span className={`m-chk${checked ? ' on' : ''}`} aria-hidden="true">
                         <MIcon name="check" size={14} />
                       </span>
-                      {dot && <i className="pdot" style={{ background: dot }} aria-hidden="true" />}
-                      {day ? <CompactLine o={o} /> : <DatedLine o={o} />}
-                      <ProposalTags o={o} />
+                      <ProposalRowBody o={o} color={dot}>
+                        {day ? <CompactLine o={o} /> : <DatedLine o={o} />}
+                      </ProposalRowBody>
                     </button>
                     <GoneNote p={p} o={o} />
                     {!gone && <RuleNote o={o} />}

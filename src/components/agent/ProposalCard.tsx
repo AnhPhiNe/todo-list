@@ -10,7 +10,7 @@ import {
   CompactLine,
   GoneNote,
   NEWER_PROPOSAL_NOTE,
-  ProposalTags,
+  ProposalRowBody,
   ResultNote,
   RuleNote,
   approveLabel,
@@ -99,9 +99,9 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
                   <li key={o.id} className={gone ? 'gone' : undefined}>
                     <label>
                       <input type="checkbox" checked={chosen.has(o.id)} disabled={p.state !== 'pending' || gone} onChange={() => toggle(o)} />
-                      {dotColor && <i className="pdot" style={{ background: dotColor }} aria-hidden="true" />}
-                      {day ? <CompactLine o={o} /> : <span>{o.preview}</span>}
-                      <ProposalTags o={o} />
+                      <ProposalRowBody o={o} color={dotColor}>
+                        {day ? <CompactLine o={o} /> : <span className="cl">{o.preview}</span>}
+                      </ProposalRowBody>
                     </label>
                     <GoneNote p={p} o={o} />
                     {!gone && <RuleNote o={o} />}
