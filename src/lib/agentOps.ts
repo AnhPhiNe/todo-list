@@ -520,12 +520,9 @@ export function entityKeys(op: AgentOp): string[] {
   if (typeof a.task_id === 'string') keys.push(`task:${a.task_id}`);
   const series = op.type === 'reschedule_series' ? a.series_id : op.type === 'move_series' ? a.source_series_id : undefined;
   if (typeof series === 'string') keys.push(`series:${series}`);
-  if (op.type === 'add_task' && foldName(a.title)) keys.push(`add_task:${foldName(a.title)}`);
-  // chuỗi mới: cùng tên mà khác thứ là chuỗi khác (lớp 11A15 thứ 2 và thứ 6); cùng tên cùng thứ đổi giờ vẫn thay mục cũ
-  if (op.type === 'add_series' && foldName(a.title)) {
-    const days = Array.isArray(a.weekdays) ? [...a.weekdays].sort().join(',') : '';
-    keys.push(`add_series:${foldName(a.title)}@${days}`);
-  }
+  // Theo tên, kể cả chuỗi cùng tên khác thứ: khi sửa kế hoạch chưa duyệt, Trợ lý đề xuất lại MỌI mục còn muốn (xem lời nhắc),
+  // nên thẻ mới luôn chứa đủ các chuỗi cùng tên. Khóa theo cả thứ thì đổi thứ một chuỗi sẽ để sót bản cũ, duyệt cả hai thành trùng.
+  if ((op.type === 'add_task' || op.type === 'add_series') && foldName(a.title)) keys.push(`${op.type}:${foldName(a.title)}`);
   if (op.type === 'remember' && foldName(a.text)) keys.push(`remember:${foldName(a.text)}`);
   const memoryId = op.type === 'forget' ? a.memory_id : op.type === 'remember' ? a.replaces : undefined;
   if (typeof memoryId === 'string' && memoryId) keys.push(`memory:${memoryId}`);
