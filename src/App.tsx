@@ -2,6 +2,7 @@ import { Fragment, Suspense, lazy, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BootSplash } from './components/BootSplash';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
+import { AppBadge } from './components/AppBadge';
 import { PwaUpdateBanner, ReminderEngine } from './components/ReminderEngine';
 import { initAuthAndSync } from './lib/cloudSync';
 import { warmAgent } from './lib/agentClient';
@@ -56,6 +57,7 @@ export function App() {
     <Fragment key={scope}>
       <RepeatClock />
       <ReminderEngine />
+      <AppBadge />
       <PwaUpdateBanner />
       <GuestImportPrompt />
       <ChunkBoundary>

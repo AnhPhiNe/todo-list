@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { appBadgeSupported } from '../lib/appBadge';
 import {
   needsHomeScreenInstall,
   notifyPermission,
@@ -396,6 +397,29 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
           </div>
           {testStatus && <p className="notify-hint" role="status">{testStatus}</p>}
         </>
+      )}
+
+      {appBadgeSupported() && (
+        <div className="notify-row">
+          <div>
+            <b>Số trên biểu tượng app</b>
+            <span>Hiện số việc hôm nay chưa xong.</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={notify.badge !== false}
+            aria-label="Hiện số việc trên biểu tượng app"
+            className={`nsw${notify.badge !== false ? ' on' : ''}`}
+            onClick={() =>
+              patch(notify.badge !== false ? 'Đã tắt số trên biểu tượng app' : 'Đã bật số trên biểu tượng app', {
+                badge: notify.badge === false,
+              })
+            }
+          >
+            <i />
+          </button>
+        </div>
       )}
 
       {contextHint && <p className="notify-hint">{contextHint}</p>}
