@@ -162,6 +162,10 @@ def guard_ops(
                 err = "có giờ thì phải có ngày"
             elif a.get("due") is not None and not _is_valid_date(a.get("due")):
                 err = "hạn chót không hợp lệ"
+            elif a.get("remind_before") is not None and (
+                not _is_int(a["remind_before"]) or not 0 <= a["remind_before"] <= 1440 or not snap.supports_remind_before
+            ):
+                err = "nhắc riêng không hợp lệ hoặc ứng dụng chưa hỗ trợ"
             elif a.get("date") is not None:
                 if not _is_valid_date(a.get("date")):
                     err = "ngày không hợp lệ"

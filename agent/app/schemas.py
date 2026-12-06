@@ -7,7 +7,7 @@ from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 from .images import validate_image_data_url
@@ -24,6 +24,19 @@ def _valid_iso_date(v: str) -> str:
 
 
 IsoDate = Annotated[str, AfterValidator(_valid_iso_date)]
+
+
+def _int_in(lo: int, hi: int):  # noqa: ANN202
+    """Trường số tùy chọn thêm sau (nhắc riêng, lặp cách tuần, hằng tháng): giá trị lạ thành None thay vì làm hỏng cả yêu cầu
+    (app cũng đọc lỏng các trường này, xem looseNumber ở src/store/types.ts)."""
+
+    def check(v: Any) -> int | None:
+        return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else None
+
+    return BeforeValidator(check)
+
+
+RemindMinutes = Annotated[int | None, _int_in(0, 1440)]
 
 
 class Camel(BaseModel):
@@ -51,6 +64,8 @@ class Task(Camel):
     habit_id: str | None = None
     repeat_series_id: str | None = None
     repeat_on: IsoDate | None = None
+    # nhắc riêng (phút trước giờ bắt đầu, 0 = đúng giờ); None = theo cài đặt chung của app
+    remind_before: RemindMinutes = None
 
 
 class TaskSeries(Camel):
@@ -64,6 +79,10 @@ class TaskSeries(Camel):
     skipped: list[IsoDate] = Field(default_factory=list, max_length=512)
     start: int | None = Field(default=None, ge=0, le=1439)
     duration: int = Field(ge=1, le=1440)
+    # mỗi N tuần (chỉ với cadence weekly); hằng tháng vào ngày month_day (xem app/recurrence.py)
+    interval: Annotated[int | None, _int_in(1, 52)] = None
+    month_day: Annotated[int | None, _int_in(1, 31)] = None
+    remind_before: RemindMinutes = None
 
 
 class Habit(Camel):
@@ -163,6 +182,9 @@ class Snapshot(Camel):
     task_series: list[TaskSeries] = Field(default_factory=list, max_length=128)
     supports_series: bool = False
     supports_task_removal_actions: bool = False
+    # app áp được chuỗi cách tuần / hằng tháng và nhắc riêng (bản cũ bỏ qua các trường này nên Trợ lý không đề xuất chúng)
+    supports_repeat_every: bool = False
+    supports_remind_before: bool = False
 
     @field_validator("memories")
     @classmethod

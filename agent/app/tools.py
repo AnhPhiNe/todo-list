@@ -15,9 +15,22 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, ValidationError
+from pydantic.json_schema import SkipJsonSchema
 
 from . import memory
+from .recurrence import (
+    MAX_EVERY_WEEKS,
+    clean_month_day,
+    default_series_until,
+    month_index,
+    monthly_date,
+    occurs,
+    phase_start,
+    rule_text,
+    series_occurs,
+    series_rule,
+)
 from .scheduling import DAY_END, GRID_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
 from .schemas import IsoDate, Op, Rule, Snapshot, Task, TaskSeries
 from .timeparse import (
@@ -43,7 +56,8 @@ TIME_STEP = 5
 # Trần tải ngày khi Trợ lý TỰ chọn giờ. Giờ người dùng nói rõ thì không chặn: đề xuất mang cờ over_capacity.
 HARD_DAY_CAP = 600
 DEFAULT_EARLIEST = 480  # Trợ lý TỰ tìm giờ trống từ 8:00; giờ người dùng nói rõ thì được sớm tới GRID_START
-# Chuỗi lặp người dùng không nói ngày kết thúc: lặp 12 tuần rồi để họ đổi (khớp SERIES_DEFAULT_WEEKS ở src/store/repeat.ts)
+# Chuỗi lặp người dùng không nói ngày kết thúc: lặp 12 chu kỳ (12 tuần; 12 × N tuần với chuỗi N tuần một lần; 12 tháng với
+# chuỗi hằng tháng) rồi để họ đổi (khớp SERIES_DEFAULT_WEEKS ở src/store/repeat.ts, xem app/recurrence.py)
 SERIES_DEFAULT_WEEKS = 12
 # Thời lượng: việc người dùng chỉ định dài tới hết lưới Lịch (6:00–24:00, khớp MAX_DURATION ở src/lib/agentOps.ts);
 # trên LONG_DURATION thì đề xuất mang cờ long_duration để giao diện nhắc.
@@ -71,9 +85,22 @@ USER_SPECIFIED_DESC = (
 )
 
 
-def default_series_until(first_date: str) -> str:
-    """Ngày kết thúc mặc định: hết tuần thứ SERIES_DEFAULT_WEEKS tính từ first_date (gồm cả ngày này)."""
-    return (date.fromisoformat(first_date) + timedelta(weeks=SERIES_DEFAULT_WEEKS, days=-1)).isoformat()
+REMIND_DESC = "phút nhắc trước (0 = đúng giờ), chỉ khi người dùng nói"
+REMIND_EDIT_DESC = "phút nhắc trước, -1 = theo cài đặt chung"
+
+
+def _remind_in(lo: int) -> AfterValidator:
+    def check(v: int | None) -> int | None:
+        if v is not None and not lo <= v <= 1440:
+            raise ValueError(f"nhắc trước phải từ {lo} đến 1440 phút")
+        return v
+
+    return AfterValidator(check)
+
+
+# Không ghi null, min, max vào lược đồ công cụ để giữ lời gọi mô hình gọn; vẫn kiểm khi đọc tham số.
+RemindArg = Annotated[int | SkipJsonSchema[None], _remind_in(0)]
+RemindEditArg = Annotated[int | SkipJsonSchema[None], _remind_in(-1)]
 
 
 # mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
@@ -105,18 +132,16 @@ class Ctx:
 
     def virtual_on(self, day: str) -> list[Task]:
         try:
-            weekday = date.fromisoformat(day).weekday()
+            d = date.fromisoformat(day)
         except ValueError:
             return []
         covered = {t.repeat_series_id for t in self.snap.tasks if t.repeat_on == day}
         out = []
         for s in self.snap.task_series:
-            if s.id in covered or day < s.first_date or (s.until and day > s.until) or day in s.skipped:
+            if s.id in covered or not series_occurs(s, d):
                 continue
             if (cut := self.rescheduled_from(s.id)) and day >= cut:
                 continue  # chuỗi đang có đề xuất đổi lịch từ ngày này: các buổi theo lịch cũ nhường chỗ cho lịch mới
-            if s.cadence == "weekly" and weekday not in (s.weekdays or [date.fromisoformat(s.first_date).weekday()]):
-                continue
             out.append(
                 Task(
                     id=f"{s.id}:{day}",
@@ -128,6 +153,7 @@ class Ctx:
                     start=s.start,
                     repeat_series_id=s.id,
                     repeat_on=day,
+                    remind_before=s.remind_before,
                 )
             )
         return out
@@ -166,6 +192,8 @@ def _task_view(ctx: Ctx, t: Task) -> dict[str, Any]:
         v["urgent"] = True
     if t.repeat_series_id and t.repeat_on:
         v.update(series_id=t.repeat_series_id, occurrence_date=t.repeat_on)
+    if t.remind_before is not None:
+        v["remind_before"] = t.remind_before
     if t.created_at:
         v["created_at"] = t.created_at
     return v
@@ -180,7 +208,7 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
             if (
                 a["first_date"] <= day
                 and (not a.get("until") or day <= a["until"])
-                and date.fromisoformat(day).weekday() in a["weekdays"]
+                and _op_occurs(a, date.fromisoformat(day))
                 and day not in (a.get("skipped") or [])
             ):
                 out.append(Ev(op.id, a["title"], day, a["start"], a["duration"], False))
@@ -199,6 +227,18 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
 
 
 SERIES_OPS = ("add_series", "move_series", "reschedule_series")
+
+
+def _op_rule(a: dict[str, Any]) -> tuple[list[int], int, int | None]:
+    """(các thứ, số tuần, ngày trong tháng) của một đề xuất chuỗi."""
+    month_day = clean_month_day(a.get("month_day")) if a.get("monthly") else None
+    every = a.get("every_weeks")
+    return a["weekdays"], every if isinstance(every, int) and 1 <= every <= MAX_EVERY_WEEKS else 1, month_day
+
+
+def _op_occurs(a: dict[str, Any], d: date) -> bool:
+    weekdays, every, month_day = _op_rule(a)
+    return occurs(date.fromisoformat(a["first_date"]), d, weekdays, every, month_day)
 
 
 def _follows_template(t: Task, s: TaskSeries) -> bool:
@@ -461,19 +501,26 @@ def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str 
 
 
 class AddSeriesArgs(BaseModel):
-    """Đề xuất một chuỗi lịch lặp HẰNG TUẦN (một hay nhiều thứ, cùng giờ) từ first_date đến until: hoạt động có tên, có giờ,
-    lặp lại và hiện trên lịch (lịch dạy, lịch học, đi làm, tập luyện…). Hằng ngày = cả 7 thứ. Lặp 2 tuần một lần hay
-    hằng tháng chưa hỗ trợ. Trùng giờ không chặn: đề xuất liệt kê các buổi trùng (conflicts). Người dùng sẽ duyệt."""
+    """Đề xuất một chuỗi lịch lặp (cùng giờ) từ first_date đến until: hoạt động có tên, có giờ, lặp lại và hiện trên lịch
+    (lịch dạy, lịch học, đi làm, tập luyện, họp định kỳ…). Hằng tuần: một hay nhiều thứ; hằng ngày = cả 7 thứ. Trùng giờ
+    không chặn: đề xuất liệt kê các buổi trùng (conflicts). Người dùng sẽ duyệt."""
 
     title: str = Field(min_length=1, max_length=120, description="tên các buổi trong chuỗi")
-    first_date: IsoDate = Field(description="ngày bắt đầu chuỗi, YYYY-MM-DD, không trước hôm nay")
+    first_date: IsoDate = Field(description="ngày bắt đầu chuỗi (buổi đầu tiên), YYYY-MM-DD, không trước hôm nay")
     until: IsoDate | None = Field(
         None,
         description=(
-            f"ngày kết thúc chuỗi (tính cả ngày này), YYYY-MM-DD; người dùng không nói thì bỏ trống: mặc định {SERIES_DEFAULT_WEEKS} tuần"
+            "ngày kết thúc chuỗi (tính cả ngày này), YYYY-MM-DD; người dùng không nói thì bỏ trống: mặc định "
+            f"{SERIES_DEFAULT_WEEKS} lần lặp"
         ),
     )
-    weekdays: list[int] = Field(min_length=1, max_length=7, description="các thứ lặp lại: 0 = thứ 2, 1 = thứ 3, …, 5 = thứ 7, 6 = Chủ nhật")
+    weekdays: list[int] | SkipJsonSchema[None] = Field(
+        None, min_length=1, max_length=7, description="các thứ lặp lại: 0 = thứ 2, …, 6 = Chủ nhật; bỏ trống khi monthly"
+    )
+    every_weeks: int = Field(1, ge=1, le=MAX_EVERY_WEEKS, description="2 = cách tuần, 3, 4 = N tuần một lần")
+    monthly: bool = Field(False, description="lặp hằng tháng vào ngày của first_date")
+    month_day: SkipJsonSchema[int | None] = Field(None, ge=1, le=31)  # chỉ để guard_ops dựng lại đề xuất; mô hình không thấy
+    remind_before: RemindArg = Field(None, description=REMIND_DESC)
     start: Clock = Field(description=START_DESC)
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM' nếu người dùng nói khoảng giờ (mã tự tính thời lượng)")
     duration: int | None = Field(None, ge=5, le=MAX_DURATION, description="thời lượng mỗi buổi (phút) khi không có end")
@@ -482,7 +529,7 @@ class AddSeriesArgs(BaseModel):
 
 
 class MoveSeriesArgs(BaseModel):
-    """Dời buổi được chỉ định VÀ các buổi cùng thứ sau đó (chuỗi hằng ngày thì mọi buổi sau đó).
+    """Dời buổi được chỉ định VÀ các buổi cùng thứ sau đó (chuỗi hằng ngày, hằng tháng thì mọi buổi sau đó).
     Chỉ dùng khi người dùng muốn đổi từ buổi này trở đi; dời riêng một buổi thì dùng propose_move."""
 
     task_id: str = Field(description="id buổi đầu tiên cần đổi, dạng <series_id>:YYYY-MM-DD (lấy từ get_tasks với date)")
@@ -492,8 +539,8 @@ class MoveSeriesArgs(BaseModel):
 
 class RescheduleSeriesArgs(BaseModel):
     """Đổi lịch CẢ một chuỗi lặp từ một ngày trở đi trong MỘT đề xuất: đổi tập thứ trong tuần và/hoặc giờ bắt đầu
-    (ví dụ chuỗi thứ 3, 5, 7 đổi sang thứ 2, 4, 6). Buổi trước from_date và buổi đã sửa riêng giữ nguyên; tên, thời lượng,
-    nhãn và ngày kết thúc giữ như cũ. Dời riêng một buổi dùng propose_move; chỉ dời các buổi của MỘT thứ từ một buổi
+    (ví dụ chuỗi thứ 3, 5, 7 đổi sang thứ 2, 4, 6) và/hoặc nhắc. Buổi trước from_date và buổi đã sửa riêng giữ nguyên; tên,
+    thời lượng, nhãn, ngày kết thúc, kiểu lặp giữ như cũ. Dời riêng một buổi dùng propose_move; chỉ dời các buổi của MỘT thứ từ một buổi
     trở đi dùng propose_move_series. Người dùng sẽ duyệt."""
 
     series_id: str = Field(description="id chuỗi: series_id trong kết quả get_tasks (mục series hoặc buổi lặp)")
@@ -509,33 +556,70 @@ class RescheduleSeriesArgs(BaseModel):
             "họ chỉ nói một thứ thì dùng propose_move_series cho buổi đầu tiên của thứ đó"
         ),
     )
+    remind_before: RemindEditArg = Field(None, description=REMIND_EDIT_DESC)
 
 
 def _days_text(weekdays: list[int]) -> str:
     return ", ".join(WEEKDAY_LONG[d] for d in sorted(weekdays))
 
 
+def _rule_text(weekdays: list[int], every_weeks: int = 1, month_day: int | None = None) -> str:
+    return rule_text(weekdays, every_weeks, month_day, list(WEEKDAY_LONG))
+
+
+def _remind_text(minutes: int | None) -> str:
+    if minutes is None:
+        return ""
+    if minutes == -1:
+        return " · nhắc theo cài đặt chung"
+    if minutes == 0:
+        return " · nhắc đúng giờ"
+    return f" · nhắc trước {minutes} phút" if minutes < 60 or minutes % 60 else f" · nhắc trước {minutes // 60} giờ"
+
+
+def _repeat_support_error(ctx: Ctx, args: dict[str, Any]) -> str | None:
+    """App cũ không hiểu cách tuần / hằng tháng / nhắc riêng: nó sẽ tạo chuỗi hằng tuần hoặc lặng lẽ bỏ nhắc. Không đề xuất."""
+    if (args.get("every_weeks", 1) > 1 or args.get("monthly")) and not ctx.snap.supports_repeat_every:
+        return "Phiên bản ứng dụng này chưa hỗ trợ lặp cách tuần hay hằng tháng. Hãy nhờ người dùng tải lại Nhịp."
+    if args.get("remind_before") is not None and not ctx.snap.supports_remind_before:
+        return "Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng từng việc. Hãy nhờ người dùng tải lại Nhịp, hoặc chỉnh nhắc chung."
+    return None
+
+
 FULL_SCAN_DAYS = 371  # chuỗi tới khoảng một năm: kiểm từng buổi để liệt kê đủ ngày trùng
 MAX_LISTED_CONFLICTS = 100
 
 
-def _first_after_passed(ctx: Ctx, first: date, weekdays: list[int], start: int) -> tuple[date, str]:
-    """Chuỗi bắt đầu hôm nay mà giờ hôm nay đã qua: bắt đầu từ buổi hợp lệ kế tiếp và nói rõ (không lỗi)."""
-    if first == ctx.today and first.weekday() in weekdays and start < _earliest_today(ctx, first.isoformat()):
+Occurs = Callable[[date], bool]
+SPECIAL_SCAN_DAYS = 800  # chuỗi cách tuần / hằng tháng không lặp lại kiểu trùng sau mỗi tuần: quét trọn chừng này ngày đầu
+SPECIAL_WINDOW_DAYS = 84  # 12 tuần: bội chung của chu kỳ 1..4 tuần
+
+
+def _first_after_passed(ctx: Ctx, first: date, occ: Occurs, start: int, special: bool = False) -> tuple[date, str]:
+    """Chuỗi bắt đầu hôm nay mà giờ hôm nay đã qua: bắt đầu từ buổi hợp lệ kế tiếp và nói rõ (không lỗi).
+    Chuỗi cách tuần / hằng tháng bắt đầu đúng ngày của buổi kế tiếp để giữ tuần mốc và ngày trong tháng."""
+    if first == ctx.today and occ(first) and start < _earliest_today(ctx, first.isoformat()):
         nxt = first + timedelta(days=1)
-        nxt_occ = next((nxt + timedelta(days=i) for i in range(7) if (nxt + timedelta(days=i)).weekday() in weekdays), nxt)
-        return nxt, (
+        nxt_occ = next((nxt + timedelta(days=i) for i in range(62) if occ(nxt + timedelta(days=i))), nxt)
+        return nxt_occ if special else nxt, (
             f"Giờ {fmt_clock(start)} hôm nay đã qua nên chuỗi bắt đầu từ buổi kế tiếp {short_label(nxt_occ)}. "
             "Nói rõ điều này với người dùng."
         )
     return first, ""
 
 
-def _series_dates(ctx: Ctx, first: date, end: date, weekdays: list[int], extra_anchors: list[date]) -> set[date] | None:
+def _series_dates(ctx: Ctx, first: date, end: date, occ: Occurs, extra_anchors: list[date], special: bool = False) -> set[date] | None:
     """Các buổi cần kiểm trùng giờ. Chuỗi tới khoảng một năm: mọi buổi. Dài hơn: giữa các mốc thay đổi, mỗi tuần lặp lại
-    cùng kiểu trùng giờ nên chỉ kiểm một tuần quanh mỗi mốc. None nếu quá nhiều việc để kiểm."""
+    cùng kiểu trùng giờ nên chỉ kiểm một tuần quanh mỗi mốc. Có chuỗi cách tuần / hằng tháng (chuỗi này hay chuỗi đã có) thì
+    quét trọn SPECIAL_SCAN_DAYS ngày đầu và 12 tuần quanh mỗi mốc. None nếu quá nhiều việc để kiểm."""
     if end != date.max and (end - first).days <= FULL_SCAN_DAYS:
-        return {first + timedelta(days=i) for i in range((end - first).days + 1) if (first + timedelta(days=i)).weekday() in weekdays}
+        return {first + timedelta(days=i) for i in range((end - first).days + 1) if occ(first + timedelta(days=i))}
+    special = special or any(series_rule(s)[1] > 1 or series_rule(s)[2] for s in ctx.snap.task_series)
+    window = SPECIAL_WINDOW_DAYS if special else 7
+    dates: set[date] = set()
+    if special:
+        last = min(end.toordinal(), first.toordinal() + SPECIAL_SCAN_DAYS)
+        dates.update(d for i in range(first.toordinal(), last + 1) if occ(d := date.fromordinal(i)))
     anchors = {
         first,
         *extra_anchors,
@@ -552,12 +636,11 @@ def _series_dates(ctx: Ctx, first: date, end: date, weekdays: list[int], extra_a
         for key in ("date", "first_date", "until"):
             if op.args.get(key):
                 anchors.add(date.fromisoformat(op.args[key]))
-    dates: set[date] = set()
     work_per_day = 1 + len(ctx.snap.tasks) + len(ctx.snap.external_busy) + sum(1 + len(s.skipped) for s in ctx.snap.task_series)
     for anchor in anchors:
-        for i in range(max(first.toordinal(), anchor.toordinal()), min(end.toordinal(), anchor.toordinal() + 7) + 1):
+        for i in range(max(first.toordinal(), anchor.toordinal()), min(end.toordinal(), anchor.toordinal() + window) + 1):
             candidate = date.fromordinal(i)
-            if candidate.weekday() in weekdays:
+            if occ(candidate):
                 dates.add(candidate)
         if len(dates) * work_per_day > 500_000:
             return None
@@ -576,17 +659,25 @@ def _review_series(
     (người dùng chủ động chọn lịch lặp nên không chặn cả chuỗi vì vài buổi trùng)."""
     if not ctx.snap.supports_series:
         return {"error": "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp."}
+    if err := _repeat_support_error(ctx, args):
+        return {"error": err}
     first = date.fromisoformat(args["first_date"])
     end = date.fromisoformat(args["until"]) if args.get("until") else date.max
-    weekdays = args["weekdays"]
+    weekdays, every, month_day = _op_rule(args)
     if first < ctx.today or end < first or any(d not in range(7) for d in weekdays):
         return {"error": "Kiểm tra lại ngày bắt đầu, ngày kết thúc và các thứ đã chọn."}
     if args["start"] < GRID_START or args["start"] + args["duration"] > GRID_END or args["start"] % TIME_STEP:
         grid = f"{fmt_clock(GRID_START)}–24:00"
         return {"error": f"Giờ mỗi buổi phải nằm trong lưới Lịch {grid} và chia hết cho {TIME_STEP} phút. Nói rõ với người dùng."}
+    anchor = first
+    special = every > 1 or bool(month_day)
+
+    def occ(d: date) -> bool:
+        return occurs(anchor, d, weekdays, every, month_day)
+
     shift_note = ""
     if not selected:
-        first, shift_note = _first_after_passed(ctx, first, weekdays, args["start"])
+        first, shift_note = _first_after_passed(ctx, first, occ, args["start"], special)
         if shift_note:
             if first > end:
                 return {"error": "Giờ hôm nay đã qua và chuỗi không còn buổi nào trước ngày kết thúc."}
@@ -605,9 +696,12 @@ def _review_series(
         for value in [*exceptions, *skipped]
         if 0 < (d := date.fromisoformat(value).toordinal() + delta.days) <= date.max.toordinal()
     ]
-    dates = _series_dates(ctx, first, end, weekdays, extra)
+    dates = _series_dates(ctx, first, end, occ, extra, special)
     if dates is None:
         return {"error": "Có quá nhiều buổi cần kiểm tra trùng giờ. Hãy chia chuỗi thành khoảng ngắn hơn."}
+    # chuỗi gốc hằng tháng: buổi thứ k của chuỗi mới ứng với buổi thứ k (theo tháng) của chuỗi gốc, không theo số ngày
+    source_month_day = series_rule(source)[2] if source else None
+    month_shift = month_index(first) - month_index(cutoff) if cutoff else 0
     rule = ""
     conflicts: list[dict[str, str]] = []
     over_dates: list[str] = []
@@ -615,10 +709,13 @@ def _review_series(
         iso = day.isoformat()
         ignore = None
         if source and selected and cutoff:
-            nominal_day = day.toordinal() - delta.days
-            if not 1 <= nominal_day <= date.max.toordinal():
-                continue
-            nominal = date.fromordinal(nominal_day).isoformat()
+            if source_month_day:
+                nominal = monthly_date(month_index(day) - month_shift, source_month_day).isoformat()
+            else:
+                nominal_day = day.toordinal() - delta.days
+                if not 1 <= nominal_day <= date.max.toordinal():
+                    continue
+                nominal = date.fromordinal(nominal_day).isoformat()
             previous = exceptions.get(nominal)
             if nominal in skipped or (
                 previous
@@ -626,7 +723,7 @@ def _review_series(
                 and (previous.status != "scheduled" or previous.date != nominal or previous.start != source.start)
             ):
                 continue
-            if day >= cutoff and (source.cadence == "daily" or day.weekday() == cutoff.weekday()):
+            if day >= cutoff and (source.cadence == "daily" or source_month_day or day.weekday() == cutoff.weekday()):
                 old = exceptions.get(iso)
                 if old is None or old.id == selected.id or (old.status == "scheduled" and old.date == iso and old.start == source.start):
                     ignore = old.id if old else f"{source.id}:{iso}"
@@ -642,10 +739,11 @@ def _review_series(
     if args.get("skip_conflicts") and conflicts:
         args["skipped"] = sorted({c["date"] for c in conflicts})
         conflicts = []
+    horizon = 27 if not special else 7 * every * 3 + 6 if not month_day else 100
     upcoming = [
         date.fromordinal(i).isoformat()
-        for i in range(first.toordinal(), min(end.toordinal(), first.toordinal() + 27) + 1)
-        if date.fromordinal(i).weekday() in weekdays and date.fromordinal(i).isoformat() not in (args.get("skipped") or [])
+        for i in range(first.toordinal(), min(end.toordinal(), first.toordinal() + horizon) + 1)
+        if occ(date.fromordinal(i)) and date.fromordinal(i).isoformat() not in (args.get("skipped") or [])
     ][:3]
     if not upcoming:
         return {"error": "Không có buổi nào trong khoảng ngày đã chọn."}
@@ -669,7 +767,11 @@ def _review_series(
         tail += f" Trùng giờ {len({c['date'] for c in conflicts})} buổi."
     if args.get("skipped"):
         tail += f" Bỏ {len(args['skipped'])} buổi trùng giờ."
-    preview = f"{action} · {args['title']} · {_days_text(weekdays)}, {times}{ending}. Các buổi đầu: {', '.join(upcoming)}.{tail}"
+    remind = _remind_text(args.get("remind_before"))
+    preview = (
+        f"{action} · {args['title']} · {_rule_text(weekdays, every, month_day)}, {times}{ending}{remind}. "
+        f"Các buổi đầu: {', '.join(upcoming)}.{tail}"
+    )
     op = _new_op(ctx, kind or ("move_series" if source else "add_series"), args, preview, "medium" if rule or conflicts else "low")
     flags: dict[str, Any] = {}
     if conflicts:
@@ -697,14 +799,37 @@ def _review_series(
 
 def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
     args = a.model_dump(exclude={"end"})
-    args["weekdays"] = sorted(set(a.weekdays))
+    first = date.fromisoformat(a.first_date)
+    if a.monthly:
+        # hằng tháng: thứ chỉ để bản app cũ còn đọc được chuỗi (hiểu thành hằng tuần); ngày trong tháng ghi rõ để giữ 31 khi
+        # buổi đầu rơi vào ngày cuối của tháng ngắn hơn
+        args["weekdays"] = [first.weekday()]
+        args["month_day"] = a.month_day or first.day
+        args.pop("every_weeks")
+        if monthly_date(month_index(first), args["month_day"]) != first:
+            return {"error": f"Chuỗi hằng tháng ngày {args['month_day']}: first_date phải là đúng ngày đó trong tháng."}
+    else:
+        if not a.weekdays:
+            return {"error": "Cần weekdays (các thứ lặp lại), trừ khi lặp hằng tháng (monthly=true)."}
+        args["weekdays"] = sorted(set(a.weekdays))
+        for k in ("monthly", "month_day"):
+            args.pop(k)
+        if a.every_weeks == 1:
+            args.pop("every_weeks")
+    if a.remind_before is None:
+        args.pop("remind_before")
     args["title"] = " ".join(a.title.split())
     if not args["title"]:
         return {"error": "Cần tên cho chuỗi lịch."}
     # cùng tên mà khác giờ là hai chuỗi thật (lớp 11A15 dạy thứ 2 lúc 14:50 và thứ 6 lúc 13:00); chỉ chặn bản trùng giờ
-    # và trùng thứ, tức gọi lại đúng chuỗi đó lần hai
+    # và trùng thứ (cùng ngày trong tháng với chuỗi hằng tháng), tức gọi lại đúng chuỗi đó lần hai
     dup = _same_new(ctx, "add_series", args["title"])
-    if dup and dup.args.get("start") == args["start"] and set(dup.args.get("weekdays") or []) & set(args["weekdays"]):
+    if (
+        dup
+        and dup.args.get("start") == args["start"]
+        and bool(dup.args.get("monthly")) == a.monthly
+        and (dup.args.get("month_day") == args["month_day"] if a.monthly else set(dup.args.get("weekdays") or []) & set(args["weekdays"]))
+    ):
         return {"error": f"Đã có đề xuất chuỗi “{dup.args['title']}” trong lượt này ({dup.id}); không đề xuất lại lần hai."}
     if a.end is not None:
         if a.end <= a.start:
@@ -720,14 +845,15 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
         args.pop("skip_conflicts")
     defaulted = a.until is None
     if defaulted:
-        args["until"] = default_series_until(a.first_date)
+        args["until"] = default_series_until(a.first_date, args.get("every_weeks", 1), a.monthly)
     out = _review_series(ctx, args)
     if defaulted and out.get("ok"):
         until = date.fromisoformat(args["until"])
         out["until"] = args["until"]
+        periods = f"{SERIES_DEFAULT_WEEKS} tháng" if a.monthly else f"{SERIES_DEFAULT_WEEKS * args.get('every_weeks', 1)} tuần"
         out["note"] = (
             f"Người dùng chưa nói ngày kết thúc: chuỗi lặp đến {until.day}/{until.month}/{until.year} "
-            f"(mặc định {SERIES_DEFAULT_WEEKS} tuần). "
+            f"(mặc định {periods}). "
             "Nói rõ trong câu trả lời là lặp đến ngày này và họ đổi được. " + out.get("note", "")
         ).strip()
     return out
@@ -757,12 +883,16 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
         return {"error": "Chuỗi không còn trong lịch."}
     if _series_pending(ctx, source.id):
         return {"error": SERIES_ONCE}
+    _, every, month_day = series_rule(source)
+    new_day = date.fromisoformat(a.date)
+    if month_day and month_index(new_day) < month_index(date.fromisoformat(selected.repeat_on)):
+        return {"error": "Chuỗi hằng tháng không dời lùi sang tháng trước được (tháng đó đã có buổi). Hãy dời riêng buổi này."}
     args = a.model_dump() | {
         "source_series_id": source.id,
         "source_date": selected.repeat_on,
         "first_date": a.date,
         "until": source.until,
-        "weekdays": list(range(7)) if source.cadence == "daily" else [date.fromisoformat(a.date).weekday()],
+        "weekdays": list(range(7)) if source.cadence == "daily" and not month_day else [new_day.weekday()],
         "duration": source.duration,
         "title": source.title,
         "original_date": selected.date,
@@ -771,13 +901,16 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
         "source_first_date": source.first_date,
         "source_start": source.start,
     }
+    # mẫu cách tuần / hằng tháng đi theo nhánh mới (hằng tháng: lặp vào ngày trong tháng của ngày mới); app so lại mẫu cũ
+    if every > 1:
+        args |= {"every_weeks": every, "source_every_weeks": every}
+    if month_day:
+        args |= {"monthly": True, "month_day": new_day.day, "source_month_day": month_day}
     return _review_series(ctx, args, source, selected)
 
 
 def _series_days(s: TaskSeries) -> list[int]:
-    if s.cadence == "daily":
-        return list(range(7))
-    return sorted(set(s.weekdays or [date.fromisoformat(s.first_date).weekday()]))
+    return series_rule(s)[0]
 
 
 def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, Any]:
@@ -794,16 +927,20 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
         return {"error": "Không đổi lịch từ một ngày đã qua."}
     if source.until and frm > source.until:
         return {"error": f"Chuỗi đã kết thúc ngày {source.until}, không còn buổi nào để đổi."}
-    old_days = _series_days(source)
+    old_days, every, month_day = series_rule(source)
     weekdays = sorted(set(a.weekdays)) if a.weekdays else old_days
     start = a.start if a.start is not None else source.start
     if start is None:
         return {"error": "Chuỗi này chưa có giờ; cần giờ bắt đầu mới (start)."}
     if any(d not in range(7) for d in weekdays):
         return {"error": "Các thứ phải từ 0 (thứ 2) đến 6 (Chủ nhật)."}
-    if weekdays == old_days and start == source.start:
-        return {"error": "Lịch mới giống hệt lịch cũ: cần đổi các thứ hoặc giờ bắt đầu."}
-    if len(old_days) > 1 and weekdays == old_days and not a.all_weekdays:
+    if month_day and weekdays != old_days:
+        return {"error": "Chuỗi hằng tháng chỉ đổi được giờ hay nhắc ở đây; đổi ngày thì dùng propose_move_series trên buổi kế tiếp."}
+    new_remind = None if a.remind_before == -1 else a.remind_before
+    remind_changed = a.remind_before is not None and new_remind != source.remind_before
+    if weekdays == old_days and start == source.start and not remind_changed:
+        return {"error": "Lịch mới giống hệt lịch cũ: cần đổi các thứ, giờ bắt đầu hoặc nhắc riêng."}
+    if len(old_days) > 1 and weekdays == old_days and start != source.start and not a.all_weekdays:
         # Chỉ đổi giờ của chuỗi nhiều thứ: phạm vi là quyết định của mô hình (mọi thứ hay một thứ), mã bắt nó nói rõ.
         return {
             "error": (
@@ -835,7 +972,8 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
     args = {
         "series_id": source.id,
         "from_date": frm,
-        "first_date": frm,
+        # chuỗi cách tuần giữ pha: from_date rơi vào tuần nghỉ thì lịch mới bắt đầu từ tuần có buổi (khớp phaseStart của app)
+        "first_date": phase_start(date.fromisoformat(source.first_date), date.fromisoformat(frm), every).isoformat(),
         "until": source.until,
         "weekdays": weekdays,
         "start": start,
@@ -850,7 +988,14 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
         "source_cadence": source.cadence,
         "source_duration": source.duration,
     } | ({"all_weekdays": True} if a.all_weekdays else {})
-    before = f"{_days_text(old_days)}, {fmt_clock(source.start)}" if source.start is not None else _days_text(old_days)
+    if every > 1:
+        args |= {"every_weeks": every, "source_every_weeks": every}
+    if month_day:
+        args |= {"monthly": True, "month_day": month_day, "source_month_day": month_day}
+    if remind_changed:
+        args["remind_before"] = a.remind_before
+    old_rule = _rule_text(old_days, every, month_day)
+    before = f"{old_rule}, {fmt_clock(source.start)}" if source.start is not None else old_rule
     return _review_series(trial, args, kind="reschedule_series", action=f"Đổi lịch chuỗi từ {frm} (trước: {before})")
 
 
@@ -978,6 +1123,7 @@ class ProposeAddTaskArgs(BaseModel):
     start: Clock | None = Field(None, description=START_DESC + "; cần có date")
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM' khi người dùng nói khoảng giờ (mã tự tính thời lượng)")
     due: IsoDate | None = Field(None, description="hạn chót YYYY-MM-DD")
+    remind_before: RemindArg = Field(None, description=REMIND_DESC)
     user_specified: bool = Field(False, description=USER_SPECIFIED_DESC)
     duplicate_ok: bool = Field(False, description="true chỉ khi người dùng thật sự muốn thêm việc mới trùng tên một việc chưa xong")
 
@@ -1010,6 +1156,7 @@ class ProposeUpdateTaskArgs(BaseModel):
         None, description="Đề xuất xóa đúng một việc thường (task) hoặc bỏ đúng một buổi lặp (occurrence), khi được yêu cầu rõ."
     )
     title: str | None = Field(None, min_length=1, max_length=120, description="Tên việc mới nếu cần sửa")
+    remind_before: RemindEditArg = Field(None, description=REMIND_EDIT_DESC)
 
 
 class WithdrawArgs(BaseModel):
@@ -1090,17 +1237,26 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
 
 
 def _series_view(s: TaskSeries) -> dict[str, Any]:
+    days, every, month_day = series_rule(s)
     v: dict[str, Any] = {
         "series_id": s.id,
         "title": s.title,
-        "weekdays": _series_days(s),
-        "days": _days_text(_series_days(s)),
+        "weekdays": days,
+        "days": _rule_text(days, every, month_day),
         "duration": s.duration,
         "first_date": s.first_date,
         "until": s.until,
     }
+    if every > 1:
+        v["every_weeks"] = every
+    if month_day:
+        v["monthly"] = True
+        v["month_day"] = month_day
+        del v["weekdays"]  # chuỗi hằng tháng không theo thứ
     if s.start is not None:
         v["start"] = fmt_clock(s.start)
+    if s.remind_before is not None:
+        v["remind_before"] = s.remind_before
     return v
 
 
@@ -1593,6 +1749,8 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     label = a.label_id if a.label_id and any(lb.id == a.label_id for lb in ctx.snap.labels) else "canhan"
     if a.start is not None and a.date is None:
         return {"error": "Có giờ thì phải có ngày."}
+    if err := _repeat_support_error(ctx, {"remind_before": a.remind_before}):
+        return {"error": err}
     duration = a.duration or 30
     if a.end is not None:
         if a.start is None:
@@ -1620,6 +1778,8 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     if duration > LONG_DURATION:
         flags["long_duration"] = duration
     args = {"title": title, "duration": duration, "label_id": label, "date": a.date, "start": a.start, "due": a.due}
+    if a.remind_before is not None:
+        args["remind_before"] = a.remind_before
     late = bool(a.due and a.date and a.date > a.due)
     if late:
         args["after_due"] = a.due  # giao diện để trống ô chọn, như xếp hay dời việc sau hạn
@@ -1633,7 +1793,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         ctx,
         "add_task",
         args,
-        f"Thêm “{title}” ({duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else ""),
+        f"Thêm “{title}” ({duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else "") + _remind_text(a.remind_before),
         "medium" if late or broke or flags.get("conflicts") else "low",
     )
     return _op_reply(op, a.due if late else None, broke, flags)
@@ -1665,7 +1825,7 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
     if a.get("clear_time") or a.get("discard"):
         if not ctx.snap.supports_task_removal_actions:
             return "Bản Nhịp này chưa hỗ trợ thao tác. Hãy cập nhật ứng dụng.", t
-        if any(a.get(k) is not None for k in ("status", "duration", "due", "label_id", "urgent", "title")):
+        if any(a.get(k) is not None for k in ("status", "duration", "due", "label_id", "urgent", "title", "remind_before")):
             return "Hãy đề xuất riêng thao tác bỏ giờ, bỏ buổi hoặc xóa.", t
     if a.get("discard"):
         action = a["discard"]
@@ -1730,6 +1890,15 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
         if not isinstance(ug, bool):
             return "Cờ gấp phải là true/false.", t
         if ug != bool(t.urgent):
+            changed = True
+
+    if "remind_before" in a and a["remind_before"] is not None:
+        rb = a["remind_before"]
+        if not isinstance(rb, int) or isinstance(rb, bool) or not -1 <= rb <= 1440:
+            return "Nhắc trước phải là số phút từ 0 đến 1440, hoặc -1 để theo cài đặt chung.", t
+        if not ctx.snap.supports_remind_before:
+            return "Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng từng việc. Hãy nhờ người dùng tải lại Nhịp.", t
+        if (None if rb == -1 else rb) != t.remind_before:
             changed = True
 
     new_status = a.get("status")
@@ -1811,6 +1980,8 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
         args["urgent"] = a.urgent
     if a.status is not None and a.status != t.status:
         args["status"] = a.status
+    if a.remind_before is not None and (None if a.remind_before == -1 else a.remind_before) != t.remind_before:
+        args["remind_before"] = a.remind_before
 
     if a.discard:
         args["discard"] = a.discard
@@ -1841,6 +2012,8 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
         parts.append("đánh dấu gấp" if args["urgent"] else "bỏ đánh dấu gấp")
     if "title" in args:
         parts.append(f"đổi tên thành “{args['title']}”")
+    if "remind_before" in args:
+        parts.append(_remind_text(args["remind_before"]).removeprefix(" · "))
 
     if a.discard:
         date_text = f" · {_day_label(t.date, ctx.today)}" if t.date else ""

@@ -2,14 +2,25 @@ import { useState } from 'react';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { addDays, fmtClock, fromIso, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../lib/time';
 import { makeId } from '../store/seed';
-import { followsSeriesTemplate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates } from '../store/repeat';
+import {
+  dayOfMonth, firstRepeatDate, followsSeriesTemplate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates, seriesInterval,
+  seriesMonthDay,
+} from '../store/repeat';
 import { useStore } from '../store/store';
 import type { RepeatRule, TaskSeries } from '../store/types';
 import './repeat-editor.css';
 
-export function validRepeat(rule: RepeatRule | undefined, date: string) {
-  return !rule || repeatDates({ ...rule, firstDate: date, skipped: [] }, date, addDays(date, 7), 1).length > 0;
+/** Mẫu lặp áp lên ngày đầu tiên: chuỗi hằng tháng luôn lặp vào ngày (trong tháng) của ngày đầu tiên. */
+function patternOn(rule: RepeatRule, date: string) {
+  return { ...rule, ...(seriesMonthDay(rule) !== undefined ? { monthDay: dayOfMonth(date) } : {}), firstDate: date, skipped: [] };
 }
+
+export function validRepeat(rule: RepeatRule | undefined, date: string) {
+  return !rule || firstRepeatDate(patternOn(rule, date)) !== undefined;
+}
+
+type RepeatKind = '' | 'daily' | 'weekly' | 'monthly';
+const kindOf = (rule?: RepeatRule): RepeatKind => (!rule ? '' : seriesMonthDay(rule) !== undefined ? 'monthly' : rule.cadence);
 
 function dayLabel(date: string) {
   const value = fromIso(date);
@@ -22,7 +33,9 @@ export function RepeatPicker({ rule, onChange, date, start, duration }: {
   const data = useStore((s) => s.data);
   const busy = useGoogleBusy();
   const weekdays = rule?.weekdays ?? [weekday(date)];
-  const pattern = rule && { ...rule, firstDate: date, skipped: [] };
+  const kind = kindOf(rule);
+  const interval = rule ? seriesInterval(rule) : 1;
+  const pattern = rule && patternOn(rule, date);
   const horizon = addDays(date, 365);
   const dates = pattern ? repeatDates(pattern, date, horizon) : [];
   const conflicts = dates.flatMap((day) => {
@@ -33,15 +46,34 @@ export function RepeatPicker({ rule, onChange, date, start, duration }: {
     <div className="repeat-editor">
       <label className="repeat-picker">
         <span>Lặp lại</span>
-        <select value={rule?.cadence ?? ''} onChange={(e) => {
-          const cadence = e.currentTarget.value;
-          onChange(cadence === 'daily' || cadence === 'weekly' ? { cadence, until: rule?.until } : undefined);
+        <select value={kind} onChange={(e) => {
+          const next = e.currentTarget.value as RepeatKind;
+          const until = rule?.until;
+          onChange(next === 'daily' ? { cadence: 'daily', until }
+            : next === 'weekly' ? { cadence: 'weekly', until }
+            // cadence vẫn 'weekly' để bản app cũ không bỏ chuỗi (xem types.ts)
+            : next === 'monthly' ? { cadence: 'weekly', monthDay: dayOfMonth(date), until }
+            : undefined);
         }}>
           <option value="">Không lặp</option><option value="daily">Hằng ngày</option><option value="weekly">Hằng tuần</option>
+          <option value="monthly">Hằng tháng</option>
         </select>
       </label>
       {rule && <>
-        {rule.cadence === 'weekly' && <div className="repeat-days" role="group" aria-label="Ngày lặp trong tuần">
+        {kind === 'weekly' && <label className="repeat-field repeat-every">Lặp mỗi
+          <select value={interval} onChange={(e) => {
+            const n = Number(e.currentTarget.value);
+            const { interval: _old, ...rest } = rule;
+            onChange(n > 1 ? { ...rest, interval: n } : rest);
+          }}>
+            <option value={1}>1 tuần</option><option value={2}>2 tuần (cách tuần)</option>
+            <option value={3}>3 tuần</option><option value={4}>4 tuần</option>
+          </select>
+        </label>}
+        {kind === 'monthly' && <p className="repeat-note">
+          Ngày {dayOfMonth(date)} mỗi tháng{dayOfMonth(date) > 28 ? '; tháng không có ngày này thì vào ngày cuối tháng' : ''}.
+        </p>}
+        {kind === 'weekly' && <div className="repeat-days" role="group" aria-label="Ngày lặp trong tuần">
           {WEEKDAY_SHORT.map((day, i) => <button type="button" key={day} aria-label={WEEKDAY_LONG[i]} aria-pressed={weekdays.includes(i)}
             onClick={() => {
               const next = weekdays.includes(i) ? weekdays.filter((value) => value !== i) : [...weekdays, i].sort();
@@ -76,6 +108,8 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
   const [scope, setScope] = useState('one');
   if (!task?.repeatOn || !source || task.status !== 'scheduled') return null;
   const cutoff = task.repeatOn;
+  // chuỗi hằng tuần dời theo từng thứ; hằng ngày và hằng tháng dời mọi buổi từ buổi này
+  const weeklyBranch = source.cadence === 'weekly' && seriesMonthDay(source) === undefined;
   if (!open) return <button type="button" className="b sm repeat-move-toggle" onClick={() => setOpen(true)}>Dời lịch lặp</button>;
   const [hour, minute] = time.split(':').map(Number);
   const start = hour * 60 + minute;
@@ -98,7 +132,7 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
   const merged = Boolean(scope === 'future' && valid && !issue && !future);
   const preserved = scope === 'future' && valid && !issue ? data.tasks.filter((t) =>
     t.repeatSeriesId === source.id && t.repeatOn && t.repeatOn >= cutoff
-      && (source.cadence === 'daily' || weekday(t.repeatOn) === weekday(cutoff))
+      && (!weeklyBranch || weekday(t.repeatOn) === weekday(cutoff))
       && (merged || t.id !== taskId) && !followsSeriesTemplate(t, source),
   ) : [];
   const preservedIds = new Set(preserved.map((t) => t.id));
@@ -117,7 +151,7 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
     <label className="repeat-field">Giờ mới<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
     <label className="repeat-field">Áp dụng cho<select value={scope} onChange={(e) => setScope(e.target.value)}>
       <option value="one">Chỉ buổi này</option>
-      <option value="future">{source.cadence === 'weekly' ? `Các buổi ${WEEKDAY_LONG[weekday(task.repeatOn)].toLowerCase()} từ buổi này` : 'Từ buổi này trở đi'}</option>
+      <option value="future">{weeklyBranch ? `Các buổi ${WEEKDAY_LONG[weekday(task.repeatOn)].toLowerCase()} từ buổi này` : 'Từ buổi này trở đi'}</option>
     </select></label>
     {!valid && <p className="repeat-warning" role="alert">Kiểm tra ngày, giờ mới và ngày kết thúc chuỗi.</p>}
     {issue && <p className="repeat-warning" role="alert">{issue}</p>}

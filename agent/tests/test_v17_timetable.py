@@ -24,7 +24,7 @@ TIMETABLE = [
     ("Dạy 10A11", [3], "16:30"),
     ("Dạy 10A11", [4], "14:50"),
 ]
-MAX_INPUT = 80_000  # MAX_MODEL_INPUT_BYTES trên Space
+MAX_INPUT = 90_000  # MAX_MODEL_INPUT_BYTES trên Space (80 000 → 90 000 từ v19: thêm lặp tháng, nhắc riêng, ảnh)
 
 
 def _calls(snap):

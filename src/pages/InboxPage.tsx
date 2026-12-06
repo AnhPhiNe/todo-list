@@ -12,6 +12,8 @@ import { dropPatch, type Column } from '../lib/board';
 import { dueInfo, dueIsSoon } from '../lib/due';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { parseQuickAdd, quickTaskSchedule, type QuickAddRepeat } from '../lib/quickadd';
+import { remindChip } from '../lib/reminders';
+import { repeatSummary } from '../store/repeat';
 import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
 import { isRealEnter } from '../lib/keys';
 import { WEEKDAY_SHORT, addDays, diffDays, fmtClock, fmtDayMonth, fmtDuration, nowMinutes, today, weekday } from '../lib/time';
@@ -27,9 +29,7 @@ const DRY_DAYS = 7;
 const DAY_END = 1320;
 
 function fmtRepeatChip(r: QuickAddRepeat): string {
-  if (r.cadence === 'daily') return 'Hằng ngày';
-  if (r.weekdays?.length) return `Mỗi ${r.weekdays.map((w) => WEEKDAY_SHORT[w]).join(', ')}`;
-  return 'Mỗi tuần';
+  return repeatSummary(r);
 }
 
 function fmtDateChip(date: string, td: string): string {
@@ -541,6 +541,7 @@ export function InboxPage() {
               parsed.duration ||
               parsed.labelId ||
               parsed.newLabel ||
+              parsed.remindBefore !== undefined ||
               parsed.urgent) && (
               <>
                 <span className="tip">Nhịp hiểu là</span>
@@ -571,6 +572,12 @@ export function InboxPage() {
                   <span className="chip">
                     <Icon name="hg" size={13} />
                     {fmtDuration(parsed.duration)}
+                  </span>
+                )}
+                {parsed.remindBefore !== undefined && (
+                  <span className="chip" title="Cần bật Thông báo trong Cài đặt">
+                    <Icon name="bell" size={13} />
+                    {remindChip(parsed.remindBefore)}
                   </span>
                 )}
                 {parsed.labelId && (
