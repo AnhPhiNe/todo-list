@@ -10,6 +10,7 @@ import { prefetchRoute } from '../lib/routeChunks';
 import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
 import { RailInstallCard } from './InstallPrompt';
+import { NhipMark } from './NhipMark';
 import { isWelcomed } from './Welcome';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
@@ -63,11 +64,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
   return (
     <nav className="rail" aria-label="Điều hướng">
       <div className="brand2">
-        <svg viewBox="0 0 34 34" aria-hidden="true">
-          <circle cx="17" cy="17" r="17" fill="#fff" />
-          <path d="M17 27V16" stroke="#0F7B56" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M17 17c0-4-3-6-8-6 0 4 3 6 8 6zM17 19c0-3 2-5 8-5 0 3-2 5-8 5z" fill="#F4B63F" />
-        </svg>
+        <NhipMark />
         Nhịp
       </div>
       <RailCreate />

@@ -1,11 +1,10 @@
 """Sinh ảnh khởi động iOS (public/splash/) và icon lối tắt 96x96 (public/shortcuts/).
 
 Chạy từ gốc dự án:  python scripts/gen_pwa_assets.py
-Cần Pillow. Ảnh splash: nền #0B1427, mầm cây từ public/icon-512.png ở giữa, chữ "Nhịp" nhỏ phía dưới.
+Cần Pillow. Ảnh splash: nền #0B1427, icon bo góc từ public/brand/nhip-mark-1024.png ở giữa, chữ "Nhịp" nhỏ phía dưới.
 """
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -41,26 +40,15 @@ def font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-def feathered_icon(size: int) -> Image.Image:
-    """Icon 512 thu về `size`, viền mờ dần hình tròn để hòa vào nền splash."""
-    icon = Image.open(PUBLIC / "icon-512.png").convert("RGBA").resize((size, size), Image.LANCZOS)
-    # mặt nạ tròn mờ dần: giữ nguyên 70% bán kính trong, tắt hẳn ở 98%
-    mask = Image.new("L", (size, size), 0)
-    px = mask.load()
-    c = (size - 1) / 2
-    for yy in range(size):
-        for xx in range(size):
-            r = math.hypot(xx - c, yy - c) / (size / 2)
-            t = min(1.0, max(0.0, (0.98 - r) / 0.28))
-            px[xx, yy] = int(255 * t * t * (3 - 2 * t))
-    icon.putalpha(mask)
-    return icon
+def rounded_icon(size: int) -> Image.Image:
+    """Icon Nhịp bo góc (public/brand/nhip-mark-1024.png, do gen_brand_icons.py sinh) thu về `size`."""
+    return Image.open(PUBLIC / "brand" / "nhip-mark-1024.png").convert("RGBA").resize((size, size), Image.LANCZOS)
 
 
 def make_splash(w: int, h: int) -> Image.Image:
     img = Image.new("RGB", (w, h), BG)
-    s = int(min(w, h * 0.5) * 0.42)
-    icon = feathered_icon(s)
+    s = int(min(w, h * 0.5) * 0.30)
+    icon = rounded_icon(s)
     x = (w - s) // 2
     y = int(h * 0.5 - s * 0.62)
     img.paste(icon, (x, y), icon)
@@ -69,7 +57,7 @@ def make_splash(w: int, h: int) -> Image.Image:
     text = "Nhịp"
     bbox = d.textbbox((0, 0), text, font=f)
     tw = bbox[2] - bbox[0]
-    d.text(((w - tw) / 2 - bbox[0], y + s + int(s * 0.04)), text, font=f, fill=(150, 170, 205))
+    d.text(((w - tw) / 2 - bbox[0], y + s + int(s * 0.14)), text, font=f, fill=(150, 170, 205))
     return img
 
 
