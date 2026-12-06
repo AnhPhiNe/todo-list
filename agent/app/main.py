@@ -19,6 +19,8 @@ from typing import Any
 
 import anyio
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
@@ -34,6 +36,7 @@ from .budget import (
     TurnMeter,
     current_meter,
     estimated_micros,
+    image_reserve_micros,
     reserve_micros,
     step_reserve_micros,
     turn_micros,
@@ -41,6 +44,7 @@ from .budget import (
 )
 from .config import get_settings
 from .graph import build_graph, final_text, text_of
+from .images import MAX_IMAGE_DATA_URL_CHARS, current_image
 from .llm import RuleModel, make_model
 from .prompts import PROMPT_VERSION
 from .schemas import ChatRequest, ResumeRequest
@@ -73,7 +77,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-CHAT_BODY_LIMIT_BYTES = 600_000
+# Phần chữ (câu hỏi, lịch sử, ảnh chụp dữ liệu) cộng đúng chỗ cho MỘT ảnh gửi kèm đã nén (data URL tối đa ~533 KB).
+TEXT_BODY_LIMIT_BYTES = 600_000
+CHAT_BODY_LIMIT_BYTES = TEXT_BODY_LIMIT_BYTES + MAX_IMAGE_DATA_URL_CHARS + 64
 
 
 class _BodyTooLarge(HTTPException):
@@ -130,6 +136,19 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "Authorization", "X-Nhip-Device"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid_request(request: Request, exc: RequestValidationError):
+    """Ảnh gửi kèm sai (định dạng, cỡ, base64) thì trả câu tiếng Việt rõ ràng; lỗi khác giữ dạng mặc định của FastAPI.
+
+    Kiểm tra thân yêu cầu xảy ra trước khi vào hàm xử lý, nên chưa giữ chỗ lượt hay ngân sách nào.
+    """
+    for err in exc.errors():
+        if "image" in err.get("loc", ()):
+            msg = str(err.get("msg", "")).removeprefix("Value error, ")
+            return JSONResponse({"error": msg or "Ảnh gửi kèm không hợp lệ.", "code": "invalid_image"}, status_code=422)
+    return await request_validation_exception_handler(request, exc)
 
 
 class Usage:
@@ -274,7 +293,9 @@ def _turn_cost(meter: TurnMeter, msgs: list[Any], steps: int) -> tuple[int, int,
     measured_calls = sum(bool(getattr(m, "usage_metadata", None)) for m in msgs if isinstance(m, AIMessage))
     measured = calls > 0 and measured_calls == calls and usage_info.total_tokens > 0
     cost = used_micros(settings, usage_info, measured)
-    return (estimated_micros(settings, calls) if cost is None else cost), calls, usage_info
+    if cost is None:
+        cost = estimated_micros(settings, calls) + calls * meter.image_micros
+    return cost, calls, usage_info
 
 
 async def _settle_unfinished(ticket: TurnTicket, meter: TurnMeter, *, server_fault: bool) -> QuotaInfo | None:
@@ -299,6 +320,7 @@ async def _run(
     ticket: TurnTicket | None = None,
     owner_id: str | None = None,
     meter: TurnMeter | None = None,
+    image: str | None = None,
 ) -> AsyncIterator[dict[str, str]]:
     """Chạy đồ thị, trả từng sự kiện và đối soát lượt theo mã đã giữ chỗ.
 
@@ -308,6 +330,8 @@ async def _run(
     meter = meter or TurnMeter()
     # Node của LangGraph chạy trong task con, chép ngữ cảnh này nên MeteredModel thấy đúng bộ đếm của lượt.
     current_meter.set(meter)
+    # Ảnh gửi kèm đi theo ngữ cảnh của lượt, không vào checkpoint; đồ thị chỉ đính nó vào lần gọi model đầu.
+    current_image.set(image)
     config = {"configurable": {"thread_id": thread_id}}
     t0 = time.perf_counter()
     tools_used: list[str] = []
@@ -362,6 +386,7 @@ async def _run(
             "latency_ms": ms,
             "steps": steps,
             "model_calls": calls,
+            "image": image is not None,
             "budget_stopped": meter.budget_stopped,
             "tools_called": tools_used,
             "ops_proposed": len(state.values.get("ops") or []),
@@ -430,6 +455,7 @@ async def _run(
             with anyio.CancelScope(shield=True):
                 await _settle_unfinished(ticket, meter, server_fault=False)
         current_meter.set(None)
+        current_image.set(None)
 
 
 TURN_REJECTIONS: dict[str, tuple[int, str]] = {
@@ -474,8 +500,9 @@ async def chat(request: Request, body: ChatRequest):
         if body.request_id is None:
             return JSONResponse({"error": "Thiếu mã nhận diện lượt AI.", "code": "request_id_required"}, status_code=422)
         try:
-            reservation = reserve_micros(settings)
-            step_micros = step_reserve_micros(settings)
+            reservation = reserve_micros(settings, image=body.image is not None)
+            # lượt có ảnh: ảnh đi cùng mọi bước nên mỗi lần gia hạn cũng kèm phần ảnh
+            step_micros = step_reserve_micros(settings, image=body.image is not None)
         except RuntimeError as exc:
             return JSONResponse({"error": str(exc), "code": "budget_config"}, status_code=503)
         owner_id = user.user_id
@@ -508,10 +535,12 @@ async def chat(request: Request, body: ChatRequest):
         "steps": 0,
         "guard_notes": [],
         "decisions": None,
+        "image_turn": body.image is not None,
     }
-    meter = TurnMeter(_extender(ticket, step_micros) if ticket else None)
+    image_micros = image_reserve_micros(settings) if ticket and body.image else 0
+    meter = TurnMeter(_extender(ticket, step_micros) if ticket else None, image_micros=image_micros, has_image=body.image is not None)
     return EventSourceResponse(
-        _run(graph, payload, uuid.uuid4().hex, quota_info=quota_dict, ticket=ticket, owner_id=owner_id, meter=meter),
+        _run(graph, payload, uuid.uuid4().hex, quota_info=quota_dict, ticket=ticket, owner_id=owner_id, meter=meter, image=body.image),
         send_timeout=15,
     )
 

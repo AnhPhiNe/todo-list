@@ -10,6 +10,8 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
+from .images import validate_image_data_url
+
 DATE = r"^\d{4}-\d{2}-\d{2}$"
 MAX_MEMORIES = 30  # trần số điều Nhịp nhớ, khớp MAX_MEMORIES của app
 
@@ -194,12 +196,22 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
     snapshot: Snapshot
+    # Một ảnh gửi kèm (data URL JPEG/PNG/WebP, đã nén ở trình duyệt). Kiểm chặt ở app/images.py trước khi giữ chỗ lượt.
+    image: str | None = None
 
     @field_validator("message")
     @classmethod
     def _not_blank(cls, v: str) -> str:
         if not v.strip():
             raise ValueError("Câu hỏi không được để trống.")
+        return v
+
+    @field_validator("image")
+    @classmethod
+    def _valid_image(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        validate_image_data_url(v)
         return v
 
 

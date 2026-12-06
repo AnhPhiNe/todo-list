@@ -17,6 +17,7 @@ import { ProposalCard } from './ProposalCard';
 import { ErrorNote, elapsedLabel } from './proposalParts';
 import '../../pages/assistant.css';
 import { Firefly } from './Firefly';
+import { AttachButton, AttachPreview, pastedImage, UserBubble, useImageAttachment } from './ImageAttach';
 
 export interface ExampleCard {
   icon: IconName;
@@ -183,6 +184,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const profile = useAuth((s) => s.profile);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const [text, setText] = useState('');
+  const attach = useImageAttachment();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const wasBusy = useRef(busy);
@@ -213,10 +215,13 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const left = remainingCredits(profile);
   const outOfCredits = configured && Boolean(user) && left <= 0;
 
-  const send = (raw: string) => {
-    if (!raw.trim() || busy || outOfCredits) return;
+  const send = (raw: string, image?: string | null) => {
+    if ((!raw.trim() && !image) || busy || outOfCredits || attach.working) return;
     setText('');
-    void sendToAgent(raw);
+    if (image) {
+      attach.clear();
+      void sendToAgent(raw, image);
+    } else void sendToAgent(raw);
   };
   const last = msgs[msgs.length - 1];
 
@@ -291,9 +296,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         ) : (
           msgs.map((m, i) =>
             m.role === 'user' ? (
-              <div key={m.id} className="u">
-                {m.text}
-              </div>
+              <UserBubble key={m.id} m={m} />
             ) : (
               <Answer key={m.id} m={m} onDecide={decideProposal} canRetry={i === msgs.length - 1 && !busy} />
             ),
@@ -341,13 +344,17 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         </div>
       ) : (
         <div className="composer-wrap">
+          <AttachPreview image={attach.image} working={attach.working} error={attach.error} onRemove={attach.clear} disabled={busy} />
           <form
             className="composer"
             onSubmit={(e) => {
               e.preventDefault();
-              send(text);
+              send(text, attach.image);
             }}
           >
+            <AttachButton className="attach-btn" onPick={(f) => void attach.pick(f)} disabled={busy || attach.working}>
+              <Icon name="image" size={18} />
+            </AttachButton>
             <textarea
               ref={inputRef}
               rows={1}
@@ -356,10 +363,14 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               placeholder="Hỏi Trợ lý, ví dụ: dời việc tối sang sáng mai…"
               aria-label="Câu hỏi cho Trợ lý"
               onChange={(e) => setText(e.target.value)}
+              onPaste={(e) => {
+                const file = busy ? undefined : pastedImage(e);
+                if (file) void attach.pick(file);
+              }}
               onKeyDown={(e) => {
                 if (isRealEnter(e) && !e.shiftKey) {
                   e.preventDefault();
-                  send(text);
+                  send(text, attach.image);
                 }
               }}
             />
@@ -369,7 +380,13 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
                 Dừng
               </button>
             ) : (
-              <button className="b w send-btn" type="submit" disabled={!text.trim()} aria-label="Gửi" title="Gửi (Enter)">
+              <button
+                className="b w send-btn"
+                type="submit"
+                disabled={(!text.trim() && !attach.image) || attach.working}
+                aria-label="Gửi"
+                title="Gửi (Enter)"
+              >
                 <Icon name="send" size={16} />
               </button>
             )}

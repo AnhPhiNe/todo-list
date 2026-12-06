@@ -42,6 +42,7 @@ import { MemoryButton } from '../components/MemoryDialog';
 import { MIcon } from './MobileIcons';
 import './assistant.css';
 import { Firefly } from '../components/agent/Firefly';
+import { AttachButton, AttachPreview, UserBubble, useImageAttachment } from '../components/agent/ImageAttach';
 
 export function MobileAssistant() {
   return <MobileAssistantContent isSheet={false} />;
@@ -58,6 +59,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const profile = useAuth((s) => s.profile);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const [text, setText] = useState('');
+  const attach = useImageAttachment();
   const listRef = useRef<HTMLDivElement>(null);
 
   const pulse = useMemo(() => {
@@ -79,10 +81,13 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const left = remainingCredits(profile);
   const outOfCredits = configured && Boolean(user) && left <= 0;
 
-  const send = (raw: string) => {
-    if (!raw.trim() || busy || outOfCredits) return;
+  const send = (raw: string, image?: string | null) => {
+    if ((!raw.trim() && !image) || busy || outOfCredits || attach.working) return;
     setText('');
-    void sendToAgent(raw);
+    if (image) {
+      attach.clear();
+      void sendToAgent(raw, image);
+    } else void sendToAgent(raw);
   };
 
   const last = msgs[msgs.length - 1];
@@ -174,9 +179,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
 
             {msgs.map((m, i) =>
               m.role === 'user' ? (
-                <div key={m.id} className="u">
-                  {m.text}
-                </div>
+                <UserBubble key={m.id} m={m} />
               ) : (
                 <Answer
                   key={m.id}
@@ -222,36 +225,42 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                 </div>
               </div>
             ) : (
-              <form
-                className="m-ai-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  send(text);
-                }}
-              >
-                <input
-                  value={text}
-                  maxLength={2000}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (isRealEnter(e) && !e.shiftKey) {
-                      e.preventDefault();
-                      send(text);
-                    }
+              <>
+                <AttachPreview image={attach.image} working={attach.working} error={attach.error} onRemove={attach.clear} disabled={busy} />
+                <form
+                  className="m-ai-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    send(text, attach.image);
                   }}
-                  placeholder="Nhắn Nhịp xếp việc, dời giờ..."
-                  aria-label="Câu hỏi cho Trợ lý"
-                />
-                {busy ? (
-                  <button type="button" className="m-btn" onClick={stopAgent}>
-                    Dừng
-                  </button>
-                ) : (
-                  <button type="submit" className="m-btn m-btn--primary" disabled={!text.trim()}>
-                    Gửi
-                  </button>
-                )}
-              </form>
+                >
+                  <AttachButton className="m-ai-attach" onPick={(f) => void attach.pick(f)} disabled={busy || attach.working}>
+                    <MIcon name="image" size={19} />
+                  </AttachButton>
+                  <input
+                    value={text}
+                    maxLength={2000}
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (isRealEnter(e) && !e.shiftKey) {
+                        e.preventDefault();
+                        send(text, attach.image);
+                      }
+                    }}
+                    placeholder="Nhắn Nhịp xếp việc, dời giờ..."
+                    aria-label="Câu hỏi cho Trợ lý"
+                  />
+                  {busy ? (
+                    <button type="button" className="m-btn" onClick={stopAgent}>
+                      Dừng
+                    </button>
+                  ) : (
+                    <button type="submit" className="m-btn m-btn--primary" disabled={(!text.trim() && !attach.image) || attach.working}>
+                      Gửi
+                    </button>
+                  )}
+                </form>
+              </>
             )}
           </div>
         </>

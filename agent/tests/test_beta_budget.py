@@ -24,6 +24,7 @@ from app.telemetry import UsageBreakdown
 
 REQUEST_ID = "397d6800-85af-483a-9430-a14926681fde"
 STEP = 177620  # (128000 + 4096) * 1,25 (giá ghi đệm, cao nhất) + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
+IMAGE_STEP = STEP + 7680  # bước đầu của lượt có ảnh: thêm 6144 token ảnh * 1,25
 
 
 def _priced(**kw) -> Settings:
@@ -95,16 +96,17 @@ def test_extract_usage_reads_cache_creation():
 
 def test_validate_deployment_rejects_step_above_quarter_of_daily_cap():
     _beta().validate_deployment()
+    # bước đắt nhất (bước đầu của lượt có ảnh) phải nằm trong 25% trần ngày
     with pytest.raises(RuntimeError, match="25%"):
-        _beta(beta_daily_cap_micros=4 * STEP - 1).validate_deployment()
-    _beta(beta_daily_cap_micros=4 * STEP).validate_deployment()
+        _beta(beta_daily_cap_micros=4 * IMAGE_STEP - 1).validate_deployment()
+    _beta(beta_daily_cap_micros=4 * IMAGE_STEP).validate_deployment()
     with pytest.raises(RuntimeError, match="CACHED_USD_PER_MILLION"):
         _beta(cached_usd_per_million=Decimal(2)).validate_deployment()
 
 
 def test_agent_rejects_large_chat_before_running_graph():
     client = TestClient(app)
-    response = client.post("/agent/chat", json={"message": "a" * 600_001, "snapshot": {}})
+    response = client.post("/agent/chat", json={"message": "a" * (main.CHAT_BODY_LIMIT_BYTES + 1), "snapshot": {}})
     assert response.status_code == 413
     assert "quá lớn" in response.json()["detail"]
 

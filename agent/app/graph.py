@@ -17,6 +17,7 @@ from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
 
 from . import memory
+from .images import sized_content, with_turn_image
 from .prompts import DEFAULT_MAX_STEPS, context_prompt, static_prompt
 from .schemas import Op, Snapshot
 from .tools import (
@@ -78,6 +79,8 @@ class State(TypedDict, total=False):
     # mô hình đã rút lại các đề xuất chưa duyệt của lượt trước (withdraw_pending)
     withdraw_pending: bool
     decisions: list[dict[str, Any]] | None
+    # lượt này người dùng gửi kèm một ảnh; bản thân ảnh không nằm trong trạng thái (xem images.current_image)
+    image_turn: bool
 
 
 def _snap(state: State) -> Snapshot:
@@ -227,7 +230,8 @@ def _json_bytes(value: Any) -> int:
 
 def _msg_bytes(message: AnyMessage) -> int:
     # Tool outputs and call arguments are themselves JSON strings inside the provider request.
-    size = _json_bytes(message.content) + 128
+    # Image data URLs are excluded: image tokens have their own reserve (llm.check_payload excludes them the same way).
+    size = _json_bytes(sized_content(message.content)) + 128
     for call in getattr(message, "tool_calls", []) or []:
         size += _json_bytes({"name": call["name"], "call_id": call["id"], "arguments": json.dumps(call["args"], ensure_ascii=False)}) + 64
     return size
@@ -352,7 +356,9 @@ def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None 
     bound = model.bind_tools(openai_tool_schemas())
 
     async def plan(state: State) -> dict[str, Any]:
-        msgs = prompt_messages(_snap(state), list(state["messages"]), max_steps=max_steps, max_input_bytes=max_input_bytes)
+        # Ảnh gửi kèm đi cùng MỌI lần gọi model của lượt, đúng vị trí cũ trong tiền tố: từ bước 2 ảnh trúng đệm prompt.
+        turn = with_turn_image(list(state["messages"]), bool(state.get("image_turn")))
+        msgs = prompt_messages(_snap(state), turn, max_steps=max_steps, max_input_bytes=max_input_bytes)
         resp = await bound.ainvoke(msgs)
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}
 
