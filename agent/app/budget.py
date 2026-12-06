@@ -2,6 +2,8 @@
 
 Mỗi lượt chỉ giữ chỗ cho bước đầu tiên. Từ bước thứ hai, `TurnMeter` xin thêm dự trù trước khi gọi model;
 bị từ chối thì `MeteredModel` trả câu dừng gọn thay vì gọi model, đồ thị đi tiếp tới guard như một câu trả lời thường.
+Mỗi lần gọi model trả kết quả có số token thì `TurnMeter` cộng dồn ngay, nên lượt dừng giữa chừng vẫn tính được
+chi phí thật của các bước đã xong; chỉ bước đã gửi mà chưa đo được mới bị ước theo mức xấu nhất.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from typing import Any
 from langchain_core.messages import AIMessage
 
 from .config import Settings
-from .telemetry import UsageBreakdown
+from .telemetry import UsageBreakdown, extract_usage
 
 # Bù phần khung hội thoại/tool mà nhà cung cấp tự thêm vào nội dung JSON.
 PROVIDER_OVERHEAD_TOKENS = 4096
@@ -54,7 +56,7 @@ def reserve_micros(settings: Settings) -> int:
 
 
 def estimated_micros(settings: Settings, model_calls: int) -> int:
-    """Chi phí ước theo số bước đã gọi model khi không đo được token (hủy, lỗi, hết giờ). Chưa gọi model thì 0."""
+    """Chi phí ước theo mức xấu nhất cho các bước không đo được token. 0 bước thì 0."""
     if settings.agent_fake or model_calls <= 0:
         return 0
     return model_calls * step_reserve_micros(settings)
@@ -74,11 +76,17 @@ def used_micros(settings: Settings, usage: UsageBreakdown, measured: bool) -> in
 
 
 class TurnMeter:
-    """Đếm số lần gọi model của một lượt. Từ lần thứ hai, gọi `extend` để xin dự trù trước khi gọi model."""
+    """Đếm số lần gọi model của một lượt và cộng dồn token đo được của từng lần.
+
+    Từ lần thứ hai, gọi `extend` để xin dự trù trước khi gọi model. `model_calls` gồm cả bước đang chạy dở;
+    `measured_calls` chỉ gồm các bước đã trả kết quả kèm số token.
+    """
 
     def __init__(self, extend: Callable[[], Awaitable[bool]] | None = None) -> None:
         self._extend = extend
         self.model_calls = 0
+        self.measured_calls = 0
+        self.usage = UsageBreakdown()
         self.budget_stopped = False
 
     async def before_model_call(self) -> bool:
@@ -89,6 +97,38 @@ class TurnMeter:
             return False
         self.model_calls += 1
         return True
+
+    def record_result(self, resp: Any) -> None:
+        """Cộng token của một lần gọi model đã trả kết quả. Không có số token thì bước đó vẫn tính là chưa đo."""
+        if not isinstance(resp, AIMessage):
+            return
+        step = extract_usage([resp])
+        if step.input_tokens <= 0 and step.output_tokens <= 0:
+            return
+        self.measured_calls += 1
+        u = self.usage
+        self.usage = UsageBreakdown(
+            input_tokens=u.input_tokens + step.input_tokens,
+            output_tokens=u.output_tokens + step.output_tokens,
+            cached_tokens=u.cached_tokens + step.cached_tokens,
+            total_tokens=u.total_tokens + step.total_tokens,
+        )
+
+    @property
+    def unmeasured_calls(self) -> int:
+        """Bước đã gửi tới nhà cung cấp mà chưa có số đo: đang chạy dở, lỗi giữa chừng hoặc trả về thiếu token."""
+        return max(0, self.model_calls - self.measured_calls)
+
+
+def turn_micros(settings: Settings, meter: TurnMeter) -> int:
+    """Chi phí của lượt theo số đo từng bước: token đo được của các bước đã xong cộng mức xấu nhất cho mỗi bước chưa đo.
+
+    Không bao giờ ghi 0 cho một bước đã gửi tới nhà cung cấp: bước không đo được luôn tính trọn dự trù một bước.
+    """
+    if settings.agent_fake:
+        return 0
+    measured = used_micros(settings, meter.usage, True) if meter.measured_calls else 0
+    return (measured or 0) + estimated_micros(settings, meter.unmeasured_calls)
 
 
 # Lượt đang chạy trong ngữ cảnh hiện tại. LangGraph chạy node trong task con nên ngữ cảnh được chép theo,
@@ -105,13 +145,16 @@ class _MeteredRunnable:
         if meter is not None and not await meter.before_model_call():
             return AIMessage(BUDGET_STOP_TEXT)
         try:
-            return await self._inner.ainvoke(messages, *args, **kwargs)
+            resp = await self._inner.ainvoke(messages, *args, **kwargs)
         except ValueError as e:
             # Yêu cầu bị chặn ngay trên máy (quá cỡ) chưa tới nhà cung cấp: không tính là một lần gọi model,
             # để lượt được hoàn và sổ không ghi một bước không tốn tiền.
             if meter is not None and "input_too_large" in str(e):
                 meter.model_calls = max(0, meter.model_calls - 1)
             raise
+        if meter is not None:
+            meter.record_result(resp)
+        return resp
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._inner, name)
