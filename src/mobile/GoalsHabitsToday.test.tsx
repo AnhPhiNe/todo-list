@@ -1,0 +1,244 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { streak } from '../lib/habits';
+import { addDays, today } from '../lib/time';
+import { emptyData } from '../store/seed';
+import { useStore } from '../store/store';
+import type { Habit, Task } from '../store/types';
+import { MobileGoals } from './MobileGoals';
+import { MobileHabits } from './MobileHabits';
+import { MobileToday } from './MobileToday';
+
+const TODAY = today();
+const data = () => useStore.getState().data;
+
+const task = (over: Partial<Task> = {}): Task => ({
+  id: 't1',
+  title: 'Viết báo cáo',
+  labelId: 'viec',
+  duration: 60,
+  status: 'scheduled',
+  date: TODAY,
+  start: 600,
+  createdAt: TODAY,
+  ...over,
+});
+
+const habit = (over: Partial<Habit> = {}): Habit => ({
+  id: 'h1',
+  name: 'Đọc sách',
+  labelId: 'hoc',
+  perWeek: 5,
+  at: '21:00',
+  log: { [TODAY]: true, [addDays(TODAY, -1)]: true, [addDays(TODAY, -2)]: true },
+  ...over,
+});
+
+function load(over: Partial<ReturnType<typeof emptyData>>) {
+  useStore.setState({ data: { ...emptyData(), ...over }, history: [], toast: null });
+}
+
+function renderToday() {
+  return render(
+    <MemoryRouter initialEntries={['/hom-nay']}>
+      <Routes>
+        <Route element={<Outlet context={{ openSearch: () => {} }} />}>
+          <Route path="/hom-nay" element={<MobileToday />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  load({});
+});
+
+describe('A3 · Lịch hôm nay: chỉ ô tích đánh dấu xong', () => {
+  it('chạm thân dòng mở trình sửa việc, không đổi trạng thái', () => {
+    load({ tasks: [task()] });
+    renderToday();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem việc hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa việc: Viết báo cáo' }));
+    expect(data().tasks[0].status).toBe('scheduled');
+    // trình sửa mở ngay trong bảng, có ô tên chứa tên việc
+    expect(screen.getByDisplayValue('Viết báo cáo')).toBeInTheDocument();
+    expect(useStore.getState().history).toHaveLength(0);
+  });
+
+  it('chạm ô tích tròn đánh dấu xong, chạm lại thì mở lại; ô tích có aria-pressed', () => {
+    load({ tasks: [task()] });
+    renderToday();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem việc hôm nay' }));
+    const dlg = screen.getByRole('dialog', { name: 'Lịch trình hôm nay' });
+    const chk = within(dlg).getByRole('button', { name: 'Đánh dấu xong: Viết báo cáo' });
+    expect(chk).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(chk);
+    expect(data().tasks[0].status).toBe('done');
+    const again = within(dlg).getByRole('button', { name: 'Mở lại: Viết báo cáo' });
+    expect(again).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(again);
+    expect(data().tasks[0].status).toBe('scheduled');
+  });
+});
+
+describe('B5 · Bụi cây đã tưới', () => {
+  const bush = (name: RegExp) => screen.getByRole('button', { name });
+
+  it('chạm bụi chưa tưới thì tưới, và vẫn có thể Hoàn tác', () => {
+    load({ habits: [habit({ log: {} })] });
+    renderToday();
+    const b = bush(/^Tưới Đọc sách/);
+    expect(b).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(b);
+    expect(data().habits[0].log[TODAY]).toBe(true);
+    expect(bush(/^Đã tưới Đọc sách/)).toHaveAttribute('aria-pressed', 'true');
+    act(() => useStore.getState().undo());
+    expect(data().habits[0].log[TODAY]).toBeUndefined();
+  });
+
+  it('chạm bụi đã tưới không bỏ tưới; chỉ nút Bỏ tưới mới bỏ, và Hoàn tác được', () => {
+    load({ habits: [habit()] });
+    renderToday();
+    const before = data().habits[0];
+    const b = bush(/^Đã tưới Đọc sách, chuỗi 3 ngày/);
+    fireEvent.click(b);
+    fireEvent.click(b);
+    // dữ liệu không đổi sau khi chạm (kể cả chạm nhiều lần), nhãn trợ năng vẫn đúng
+    expect(data().habits[0]).toBe(before);
+    expect(useStore.getState().history).toHaveLength(0);
+    expect(bush(/^Đã tưới Đọc sách, chuỗi 3 ngày/)).toHaveAttribute('aria-pressed', 'true');
+    const tip = screen.getByRole('status');
+    expect(tip).toHaveTextContent('Đã tưới hôm nay');
+
+    fireEvent.click(within(tip).getByRole('button', { name: 'Bỏ tưới' }));
+    expect(data().habits[0].log[TODAY]).toBeUndefined();
+    expect(data().habits[0].log[addDays(TODAY, -1)]).toBe(true);
+    expect(useStore.getState().toast?.undoable).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Bỏ tưới' })).toBeNull();
+
+    act(() => useStore.getState().undo());
+    expect(data().habits[0].log[TODAY]).toBe(true);
+  });
+});
+
+describe('A4 · Sửa và xóa Mục tiêu', () => {
+  const renderGoals = () =>
+    render(
+      <MemoryRouter>
+        <MobileGoals />
+      </MemoryRouter>,
+    );
+
+  beforeEach(() => useStore.getState().resetDemo());
+
+  it('sửa tên, đích, nhãn, giờ/tuần, hạn; giữ nguyên chặng và việc nhỏ', () => {
+    renderGoals();
+    const g0 = data().goals[0];
+    fireEvent.click(screen.getByRole('button', { name: `Sửa mục tiêu ${g0.title}` }));
+    const dlg = screen.getByRole('dialog', { name: 'Sửa mục tiêu' });
+    fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'Đạt TOEIC 800' } });
+    fireEvent.change(within(dlg).getByLabelText('Đích'), { target: { value: '800 điểm' } });
+    fireEvent.change(within(dlg).getByLabelText('Giờ / tuần'), { target: { value: '6' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: /Thể thao/ }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+
+    const g = data().goals[0];
+    expect(g).toMatchObject({ id: g0.id, title: 'Đạt TOEIC 800', doneWhen: '800 điểm', hours: 6, labelId: 'sk' });
+    expect(g.milestones).toHaveLength(g0.milestones.length);
+    expect(g.milestones.flatMap((m) => m.tasks)).toHaveLength(g0.milestones.flatMap((m) => m.tasks).length);
+    expect(screen.queryByRole('dialog', { name: 'Sửa mục tiêu' })).toBeNull();
+    // một bước, hoàn tác được
+    act(() => useStore.getState().undo());
+    expect(data().goals[0].title).toBe(g0.title);
+  });
+
+  it('không lưu được khi thiếu tên', () => {
+    renderGoals();
+    fireEvent.click(screen.getByRole('button', { name: /^Sửa mục tiêu/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Sửa mục tiêu' });
+    fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: '  ' } });
+    expect(within(dlg).getByRole('button', { name: 'Lưu' })).toBeDisabled();
+  });
+
+  it('xóa phải qua bước xác nhận; Giữ lại không xóa; xóa xong Hoàn tác được', () => {
+    renderGoals();
+    const n = data().goals.length;
+    const g0 = data().goals[0];
+    fireEvent.click(screen.getByRole('button', { name: /^Sửa mục tiêu/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Sửa mục tiêu' });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa' }));
+    expect(data().goals).toHaveLength(n);
+    const confirm = within(dlg).getByRole('alertdialog', { name: 'Xác nhận xóa mục tiêu' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Giữ lại' }));
+    expect(data().goals).toHaveLength(n);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa mục tiêu' }));
+    expect(data().goals).toHaveLength(n - 1);
+    expect(data().goals.some((g) => g.id === g0.id)).toBe(false);
+    expect(useStore.getState().toast?.undoable).toBe(true);
+    act(() => useStore.getState().undo());
+    expect(data().goals).toHaveLength(n);
+    expect(data().goals[0]).toEqual(g0);
+  });
+});
+
+describe('A4 · Sửa Thói quen', () => {
+  const renderHabits = () =>
+    render(
+      <MemoryRouter>
+        <MobileHabits />
+      </MemoryRouter>,
+    );
+
+  it('đổi tên, nhãn, số buổi, giờ nhắc nhưng giữ nguyên lịch sử và chuỗi ngày', () => {
+    load({ habits: [habit()] });
+    renderHabits();
+    const logBefore = { ...data().habits[0].log };
+    const run = streak(data().habits[0], TODAY);
+    fireEvent.click(screen.getByRole('button', { name: /xem 12 tuần/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    const dlg = screen.getByRole('dialog', { name: 'Sửa thói quen' });
+    fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: 'Đọc sách 30 trang' } });
+    fireEvent.change(within(dlg).getByLabelText('Số buổi / tuần'), { target: { value: '6' } });
+    fireEvent.change(within(dlg).getByPlaceholderText('08:00'), { target: { value: '07:30' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: /Thể thao/ }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+
+    const h = data().habits[0];
+    expect(h).toMatchObject({ id: 'h1', name: 'Đọc sách 30 trang', perWeek: 6, at: '07:30', labelId: 'sk' });
+    expect(h.log).toEqual(logBefore);
+    expect(streak(h, TODAY)).toBe(run);
+    expect(screen.queryByRole('dialog', { name: 'Sửa thói quen' })).toBeNull();
+  });
+
+  it('tên rỗng báo lỗi và không đổi gì', () => {
+    load({ habits: [habit()] });
+    renderHabits();
+    fireEvent.click(screen.getByRole('button', { name: /xem 12 tuần/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+    const dlg = screen.getByRole('dialog', { name: 'Sửa thói quen' });
+    fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: ' ' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+    expect(within(dlg).getByRole('alert')).toHaveTextContent('Cần có tên thói quen');
+    expect(data().habits[0].name).toBe('Đọc sách');
+  });
+
+  it('xóa thói quen cần xác nhận rồi mới xóa, và Hoàn tác khôi phục đủ lịch sử', () => {
+    load({ habits: [habit()] });
+    renderHabits();
+    const before = data().habits[0];
+    fireEvent.click(screen.getByRole('button', { name: /xem 12 tuần/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+    expect(data().habits).toHaveLength(1);
+    const confirm = screen.getByRole('alertdialog', { name: 'Xác nhận xóa thói quen' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Giữ lại' }));
+    expect(data().habits).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa thói quen' }));
+    expect(data().habits).toHaveLength(0);
+    act(() => useStore.getState().undo());
+    expect(data().habits[0]).toEqual(before);
+  });
+});

@@ -19,6 +19,8 @@ import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
+import { MobileGoalEditSheet } from './MobileGoalEditSheet';
+import './goals-habits-m.css';
 import { useHorizontalSwipe } from './calendar/useTouchSchedule';
 
 export function MobileGoals() {
@@ -32,6 +34,7 @@ export function MobileGoals() {
   const [msOpen, setMsOpen] = useState(true);
   const [showDoneSteps, setShowDoneSteps] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [stepMsId, setStepMsId] = useState<string | null>(null);
   const stepInput = useRef<HTMLInputElement>(null);
   const goalInput = useRef<HTMLInputElement>(null);
@@ -140,10 +143,13 @@ export function MobileGoals() {
                 {/* Goal Hero Card */}
                 <div style={{ borderRadius: 26, padding: 16, border: '1px solid rgba(255,255,255,0.15)', background: `linear-gradient(150deg, color-mix(in srgb, ${col} 18%, rgba(16,28,52,0.56)), rgba(14,22,42,0.62))`, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-                    <div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <h2 className="m-display" style={{ margin: 0, fontSize: 21, fontWeight: 800, lineHeight: 1.2 }}>{g.title}</h2>
                       {g.why && <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{g.why}</p>}
                     </div>
+                    <button type="button" className="m-btn m-goal-edit-btn" onClick={() => setEditOpen(true)} aria-label={`Sửa mục tiêu ${g.title}`}>
+                      Sửa
+                    </button>
                     <div style={{ position: 'relative', width: 48, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <svg viewBox="0 0 44 44" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }} aria-hidden="true">
                         <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="4" />
@@ -266,6 +272,9 @@ export function MobileGoals() {
           })()
         )}
       </div>
+
+      {/* Sửa / xóa mục tiêu đang xem */}
+      {editOpen && g && <MobileGoalEditSheet key={g.id} goal={g} labels={data.labels} today={today} onClose={() => setEditOpen(false)} />}
 
       {/* Add Step Sheet */}
       <BottomSheet open={Boolean(stepMsId)} onClose={() => setStepMsId(null)} label="Thêm bước nhỏ mới" initialFocus={stepInput}>

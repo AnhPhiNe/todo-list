@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ReplanDialog } from '../components/ReplanDialog';
 import { useFirstViewToday } from '../lib/feedback';
+import { TaskEditor } from '../components/TaskEditor';
 import { greetFor } from '../lib/greeting';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { hasConsent } from '../lib/agentActions';
@@ -20,6 +21,7 @@ import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
 import type { MobileOutletCtx } from './MobileShell';
+import './goals-habits-m.css';
 
 
 /** Mây trôi qua lại: dx là quãng trôi (đơn vị viewBox), dur giây, ph lệch pha ban đầu. */
@@ -71,6 +73,11 @@ export function MobileToday() {
     const id = setTimeout(() => setWateredId(null), 900);
     return () => clearTimeout(id);
   }, [wateredId]);
+  // việc đang mở trình sửa ngay trong bảng Lịch hôm nay
+  const [editId, setEditId] = useState<string | null>(null);
+  // bụi đã tưới vừa được chạm: hiện thẻ nhỏ có nút Bỏ tưới; pokedId để bụi nảy nhẹ
+  const [bushTipId, setBushTipId] = useState<string | null>(null);
+  const [pokedId, setPokedId] = useState<string | null>(null);
   const week = useWeekCard(today);
 
   const sky = useMemo(() => computeSky(now), [now]);
@@ -121,6 +128,30 @@ export function MobileToday() {
   const lakeTop = mix(sky.vars['--s2'], waterTint, 0.45);
   const lakeBot = mix(sky.vars['--s0'], '#071225', 0.35);
   const reflColor = sky.isMoon ? 'rgba(225,236,255,0.52)' : 'rgba(255,226,150,0.68)';
+
+  const bushTip = habShow.find((h) => h.id === bushTipId && h.log[today]) ?? null;
+  useEffect(() => {
+    if (!bushTipId) return;
+    const id = setTimeout(() => setBushTipId(null), 5000);
+    return () => clearTimeout(id);
+  }, [bushTipId]);
+  useEffect(() => {
+    if (!pokedId) return;
+    const id = setTimeout(() => setPokedId(null), 600);
+    return () => clearTimeout(id);
+  }, [pokedId]);
+
+  // Chưa tưới thì tưới ngay. Đã tưới thì chạm chỉ nảy nhẹ; bỏ tưới là thao tác có chủ đích qua nút trên thẻ nhỏ.
+  const onBush = (id: string, watered: boolean) => {
+    if (!watered) {
+      setBushTipId(null);
+      toggleBush(id, false);
+      return;
+    }
+    setPickedId(null);
+    setBushTipId(id);
+    setPokedId(id);
+  };
 
   const toggleDone = (id: string) => {
     const t = data.tasks.find((x) => x.id === id);
@@ -382,11 +413,11 @@ export function MobileToday() {
               const run = streak(h, today);
               const stage = bushStage(run);
               return (
-                <button key={h.id} type="button" className="m-today-bush" aria-pressed={on} aria-label={bushLabel(h.name, on, run)} onClick={() => toggleBush(h.id, on)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
+                <button key={h.id} type="button" className="m-today-bush" aria-pressed={on} aria-label={bushLabel(h.name, on, run)} onClick={() => onBush(h.id, on)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 2 }}>
                   <svg viewBox="-26 -24 52 38" style={{ width: 62, height: 44, overflow: 'visible' }} aria-hidden="true">
                     <ellipse cx="0" cy="10" rx="20" ry="4" fill="rgba(0,0,0,0.2)" />
                     <g className={growIn ? 'm-grow' : undefined} style={growIn ? growStyle(hi) : undefined}>
-                    <g className={wateredId === h.id ? 'm-poke' : undefined}>
+                    <g className={wateredId === h.id || pokedId === h.id ? 'm-poke' : undefined}>
                     <g className="m-sway m-sway--bush" style={swayStyle(hi + 1)}>
                     <circle cx="-11" cy="1" r="9.5" fill="#357C44" /><circle cx="11" cy="1" r="9.5" fill="#357C44" />
                     <circle cx="0" cy="-7" r="12" fill="#459753" /><circle cx="-6" cy="4" r="8" fill="#53AD5F" /><circle cx="7" cy="4" r="8" fill="#53AD5F" />
@@ -443,6 +474,27 @@ export function MobileToday() {
           </div>
         )}
 
+        {bushTip && !picked && (
+          <div className="m-flower-tip m-bush-tip" role="status">
+            <span className="m-bush-tip-text">
+              <span className="m-trunc" style={{ display: 'block' }}>{bushTip.name}</span>
+              <small>Đã tưới hôm nay · chuỗi {streak(bushTip, today)} ngày</small>
+            </span>
+            <button
+              type="button"
+              className="m-btn m-btn--coral"
+              style={{ height: 44, padding: '0 14px' }}
+              onClick={() => {
+                toggleBush(bushTip.id, true);
+                setBushTipId(null);
+              }}
+            >
+              Bỏ tưới
+            </button>
+            <span className="m-flower-caret" style={{ left: `calc(${(((habShow.findIndex((h) => h.id === bushTip.id) + 0.5) / habShow.length) * 100).toFixed(1)}% - 6px)` }} aria-hidden="true" />
+          </div>
+        )}
+
         {picked && (
           <div className="m-flower-tip">
             {picked.start !== undefined && <span className="m-num" style={{ fontWeight: 700, color: '#FFD27A', flexShrink: 0 }}>{fmtClock(picked.start)}</span>}
@@ -471,10 +523,14 @@ export function MobileToday() {
                 tabIndex={0}
                 aria-label={t.title}
                 aria-pressed={sel}
-                onClick={() => setPickedId((cur) => (cur === t.id ? null : t.id))}
+                onClick={() => {
+                  setBushTipId(null);
+                  setPickedId((cur) => (cur === t.id ? null : t.id));
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
+                    setBushTipId(null);
                     setPickedId((cur) => (cur === t.id ? null : t.id));
                   }
                 }}
@@ -644,7 +700,18 @@ export function MobileToday() {
       </BottomSheet>
 
       {/* Today Schedule Sheet */}
-      <BottomSheet open={listOpen} onClose={() => setListOpen(false)} label="Lịch trình hôm nay">
+      <BottomSheet
+        open={listOpen}
+        onClose={() => {
+          setListOpen(false);
+          setEditId(null);
+        }}
+        label={editId ? 'Sửa việc' : 'Lịch trình hôm nay'}
+        tall={Boolean(editId)}
+      >
+        {editId ? (
+          <TaskEditor taskId={editId} variant="sheet" embedded onClose={() => setEditId(null)} />
+        ) : (
         <div className="m-sheet-body" style={{ maxHeight: '65dvh' }}>
           <div className="m-sheet-head">
             <h3>Lịch trình hôm nay ({todayTasks.length})</h3>
@@ -659,17 +726,24 @@ export function MobileToday() {
               {todayTasks.map((t) => {
                 const done = t.status === 'done';
                 return (
-                  <button key={t.id} type="button" className="m-list-row" style={{ minHeight: 54 }} onClick={() => toggleDone(t.id)}>
-                    <span className={`m-chk${done ? ' on' : ''}`} style={{ borderRadius: 999 }}>
-                      <MIcon name="check" size={14} />
-                    </span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="m-trunc" style={{ fontSize: 14, fontWeight: 600, textDecoration: done ? 'line-through' : 'none', color: done ? 'rgba(255,255,255,0.5)' : '#fff' }}>{t.title}</div>
-                      <div className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
-                        {t.start !== undefined ? fmtClock(t.start) : 'Hôm nay'} · {t.duration}p
+                  <div key={t.id} className="m-list-row m-today-row" style={{ minHeight: 54 }}>
+                    {/* chỉ ô tích mới đánh dấu xong; vùng chạm 44px */}
+                    <button type="button" className="m-today-chk" aria-pressed={done} aria-label={`${done ? 'Mở lại' : 'Đánh dấu xong'}: ${t.title}`} onClick={() => toggleDone(t.id)}>
+                      <span className={`m-chk${done ? ' on' : ''}`} style={{ borderRadius: 999 }}>
+                        <MIcon name="check" size={14} />
+                      </span>
+                    </button>
+                    {/* chạm phần còn lại của dòng để xem và sửa việc */}
+                    <button type="button" className="m-today-row-body" aria-label={`Sửa việc: ${t.title}`} onClick={() => setEditId(t.id)}>
+                      <div>
+                        <div className="m-trunc" style={{ fontSize: 14, fontWeight: 600, textDecoration: done ? 'line-through' : 'none', color: done ? 'rgba(255,255,255,0.5)' : '#fff' }}>{t.title}</div>
+                        <div className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+                          {t.start !== undefined ? fmtClock(t.start) : 'Hôm nay'} · {t.duration}p
+                        </div>
                       </div>
-                    </div>
-                  </button>
+                      <MIcon name="chevR" size={14} style={{ color: 'rgba(255,255,255,0.45)', flexShrink: 0 }} />
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -696,6 +770,7 @@ export function MobileToday() {
             </p>
           )}
         </div>
+        )}
       </BottomSheet>
       {replanOpen && <ReplanDialog date={today} onClose={() => setReplanOpen(false)} />}
       {quickOpen && <MobileQuickTaskSheet today={today} destination="today" onClose={() => setQuickOpen(false)} />}
