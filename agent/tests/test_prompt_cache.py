@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import SecretStr
 
 from app.config import Settings
-from app.graph import build_graph, prompt_messages
+from app.graph import STATIC_BREAKPOINT, build_graph, prompt_messages, text_of
 from app.llm import ScriptedModel, make_model
 from app.prompts import PROMPT_CACHE_KEY, PROMPT_VERSION, static_prompt
 from app.schemas import Memory
@@ -90,8 +90,22 @@ def test_loi_nhac_co_dinh_khong_chua_du_lieu_nguoi_dung(snap):
     for leak in ("Bây giờ:", "Hôm nay:", "Lịch ngày (mã đã tính", "Điều đã nhớ (", snap.labels[0].name):
         assert leak not in static
     # lời nhắc cố định gửi đi đúng bằng static_prompt, không phụ thuộc ảnh chụp
-    assert prompt_messages(snap, [HumanMessage("x")])[0].content == static
-    assert prompt_messages(_other_user(snap), [HumanMessage("y")])[0].content == static
+    assert prompt_messages(snap, [HumanMessage("x")])[0].content[0]["text"] == static
+    assert prompt_messages(_other_user(snap), [HumanMessage("y")])[0].content[0]["text"] == static
+
+
+def test_diem_luu_dem_tuong_minh_o_cuoi_phan_co_dinh(snap, openai_model):
+    """Khi chưa có lịch sử, tin cố định và tin bối cảnh nối liền nhau ở đầu; nếu không có điểm tường minh thì điểm tra đệm
+    ngầm định rơi sau bối cảnh (khác nhau giữa người dùng) và lần gọi đầu của mỗi lượt không trúng đệm."""
+    msgs = _messages(_payload(openai_model, prompt_messages(snap, [HumanMessage("x")])))
+    first = msgs[0]
+    parts = first["content"]
+    assert isinstance(parts, list) and len(parts) == 1
+    assert parts[0]["text"] == static_prompt()
+    if "input" in _payload(openai_model, prompt_messages(snap, [HumanMessage("x")])):
+        assert parts[0]["type"] == "input_text" and parts[0]["prompt_cache_breakpoint"] == STATIC_BREAKPOINT
+    # chỉ một điểm tường minh: tin bối cảnh không mang điểm nào
+    assert "prompt_cache_breakpoint" not in json.dumps(msgs[1:], ensure_ascii=False)
 
 
 def _call(name, args, i):
@@ -122,7 +136,7 @@ async def test_tien_to_buoc_sau_bat_dau_bang_toan_bo_buoc_truoc(snap, openai_mod
     # lịch sử đứng trước bối cảnh: [cố định, lịch sử…, bối cảnh, câu hiện tại, …]
     first = script.seen[0]
     assert isinstance(first[0], SystemMessage) and first[1:3] == history
-    assert isinstance(first[3], SystemMessage) and "2026-11-22" in first[3].content
+    assert isinstance(first[3], SystemMessage) and "2026-11-22" in text_of(first[3].content)
     assert first[4].content.startswith("Xếp việc")
 
 

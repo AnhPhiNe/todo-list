@@ -318,6 +318,9 @@ def _fit_messages(
     return out
 
 
+STATIC_BREAKPOINT: dict[str, str] = {"mode": "explicit"}
+
+
 def prompt_messages(
     snap: Snapshot,
     messages: list[AnyMessage],
@@ -334,7 +337,10 @@ def prompt_messages(
     - Trong một lượt nhiều bước, ảnh chụp không đổi nên danh sách bước sau bắt đầu đúng bằng danh sách bước trước
       (trừ khi phải cắt bớt vì quá cỡ).
     """
-    sys_msg = SystemMessage(static_prompt(max_steps))
+    # Điểm lưu đệm tường minh ngay cuối phần cố định. Với gpt-5.6 trở lên, đệm ngầm định chỉ tra lại ở cuối tin nhắn và cuối
+    # nhóm tin hệ thống/developer liền nhau ở đầu; khi chưa có lịch sử, khối bối cảnh nối liền phía sau nên điểm ngầm định rơi
+    # sau dữ liệu riêng của từng người và lần gọi đầu mỗi lượt không bao giờ trúng đệm. Điểm này cho mọi lượt dùng lại phần cố định.
+    sys_msg = SystemMessage(content=[{"type": "text", "text": static_prompt(max_steps), "prompt_cache_breakpoint": STATIC_BREAKPOINT}])
     ctx_msg = SystemMessage(context_prompt(snap))
     out = _fit_messages(sys_msg, list(messages), max_input_bytes, overhead_bytes=_BASE_REQUEST_BYTES + _msg_bytes(ctx_msg))
     at = next((i for i in range(len(out) - 1, -1, -1) if isinstance(out[i], HumanMessage)), len(out))
