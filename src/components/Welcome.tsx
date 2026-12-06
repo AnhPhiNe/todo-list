@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import { InAppBrowserNotice } from './InAppBrowserNotice';
+import { NhipMark } from './NhipMark';
 import { FocusGoalPicker } from './FocusGoalPicker';
 import { useDialogFocus } from './useDialogFocus';
 
@@ -60,11 +61,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     <div className="nscrim show wl-scrim">
       <div ref={dialog} className="nmod wl" role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="wl-t">
         <div className="wl-hd">
-          <svg viewBox="0 0 34 34" aria-hidden="true" width="44" height="44">
-            <circle cx="17" cy="17" r="17" fill="#fff" />
-            <path d="M17 27V16" stroke="#0F7B56" strokeWidth="2.6" strokeLinecap="round" />
-            <path d="M17 17c0-4-3-6-8-6 0 4 3 6 8 6zM17 19c0-3 2-5 8-5 0 3-2 5-8 5z" fill="#F4B63F" />
-          </svg>
+          <NhipMark size={44} />
           <div>
             <h2 id="wl-t" ref={title} tabIndex={-1}>Chào bạn, mình là Nhịp</h2>
             <p>Gieo một việc hôm nay. Khi bạn làm xong, hoa sẽ nở trên đồi.</p>
