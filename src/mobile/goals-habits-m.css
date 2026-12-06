@@ -1,0 +1,105 @@
+/* Gói 3: dòng việc ở Lịch hôm nay (ô tích riêng, thân dòng mở trình sửa), bụi cây đã tưới, sửa/xóa Mục tiêu và Thói quen. */
+
+/* Dòng việc: ô tích tròn đủ 44px, phần còn lại của dòng mở trình sửa việc */
+.m-today-row {
+  padding: 3px 12px 3px 4px;
+  gap: 2px;
+}
+.m-today-row::before {
+  left: 52px;
+}
+.m-today-chk {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+.m-today-chk:active .m-chk {
+  transform: scale(0.88);
+}
+.m-today-row-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 6px;
+  text-align: left;
+}
+.m-today-row-body > div {
+  flex: 1;
+  min-width: 0;
+}
+/* Bụi cây đã tưới: chạm chỉ nảy nhẹ (dùng m-poke sẵn có) và hiện thẻ nhỏ có nút Bỏ tưới */
+.m-bush-tip .m-bush-tip-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.m-bush-tip .m-bush-tip-text small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Sửa / xóa Mục tiêu và Thói quen */
+.m-edit-label {
+  display: block;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.m-edit-label .m-input {
+  margin-top: 4px;
+}
+.m-edit-hint {
+  font-size: 12px;
+  color: #FFB4A4;
+}
+.m-edit-hint.ok {
+  color: #9BF0C6;
+}
+.m-edit-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.m-edit-labels .m-btn i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.m-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+.m-edit-actions .m-btn {
+  flex: 1;
+}
+.m-edit-actions .m-btn--primary {
+  flex: 2;
+}
+.m-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+  background: rgba(255, 122, 92, 0.12);
+  border: 1px solid rgba(255, 122, 92, 0.35);
+}
+.m-confirm p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.88);
+}
+.m-goal-edit-btn {
+  flex-shrink: 0;
+}
