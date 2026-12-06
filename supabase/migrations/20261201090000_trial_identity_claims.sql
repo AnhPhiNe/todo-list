@@ -205,7 +205,7 @@ begin
         when ai_used = 0
          and not feedback_bonus_granted
          and trial_claimed_on is null
-         and ai_credits = 5
+         and ai_credits in (3, 5)  -- hồ sơ mới tinh: mặc định 3 từ 20261206130000_trial_credits_3.sql, 5 trước đó
         then v_remaining
         else least(ai_credits, v_remaining)
       end,
