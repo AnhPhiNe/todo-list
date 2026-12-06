@@ -173,11 +173,10 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
   const last = addDays(toIso(now), REMINDER_DAYS - 1);
   /** hết ngày `last`: nhắc báo trong cửa sổ, kể cả nhắc của việc ở ngày sau đó (nhắc trước tới 1440 phút) */
   const windowEndMs = atMs(addDays(last, 1), 0);
-  const maxLead = Math.max(
-    globalLead,
-    ...[...seriesRemind.values()].map((m) => m ?? 0),
-    ...data.tasks.map((t) => validRemind(t.remindBefore) ?? 0),
-  );
+  // reduce thay vì Math.max(...): danh sách việc rất dài không làm tràn ngăn xếp đối số
+  let maxLead = globalLead;
+  for (const m of seriesRemind.values()) maxLead = Math.max(maxLead, m ?? 0);
+  for (const t of data.tasks) maxLead = Math.max(maxLead, validRemind(t.remindBefore) ?? 0);
   const lastTaskDay = addDays(last, Math.ceil(maxLead / 1440));
   const nowMs = sinceMs;
   const out: Reminder[] = [];
