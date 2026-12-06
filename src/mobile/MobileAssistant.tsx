@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Answer, EXAMPLE_CARDS } from '../components/agent/AgentChat';
+import { Answer, EXAMPLE_CARDS, pickExample } from '../components/agent/AgentChat';
 import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
 import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
 import {
@@ -61,6 +61,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const [text, setText] = useState('');
   const attach = useImageAttachment();
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const pulse = useMemo(() => {
     const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
@@ -163,7 +164,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                 )}
                 <div className="ex">
                   {(isSheet ? EXAMPLE_CARDS.slice(0, 3) : EXAMPLE_CARDS).map((e) => (
-                    <button key={e.prompt} type="button" className="ex-card" onClick={() => send(e.prompt)}>
+                    <button key={e.prompt} type="button" className="ex-card" onClick={() => pickExample(e, send, setText, inputRef.current)}>
                       <span className={`ex-ic ${e.tone}`} aria-hidden="true">
                         <MIcon name={e.icon} size={16} />
                       </span>
@@ -238,6 +239,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                     <MIcon name="image" size={19} />
                   </AttachButton>
                   <input
+                    ref={inputRef}
                     value={text}
                     maxLength={2000}
                     onChange={(e) => setText(e.target.value)}

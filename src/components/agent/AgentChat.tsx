@@ -25,8 +25,11 @@ export interface ExampleCard {
   title: string;
   sub: string;
   prompt: string;
+  /** Câu mở đầu cần người dùng viết tiếp (dán lịch, kèm ảnh): điền vào ô nhập thay vì gửi ngay. */
+  fill?: boolean;
 }
 
+/** Thẻ gợi ý ở màn chào; thứ tự là thứ tự ưu tiên khi khung hẹp chỉ hiện vài thẻ đầu. */
 export const EXAMPLE_CARDS: ExampleCard[] = [
   {
     icon: 'moon',
@@ -34,6 +37,21 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
     title: 'Chuẩn bị cho ngày mai',
     sub: 'Gom lịch, hạn chót & việc cần xếp sớm',
     prompt: 'Chuẩn bị cho ngày mai',
+  },
+  {
+    icon: 'image',
+    tone: 'mint',
+    title: 'Nhập thời khóa biểu, lịch ca',
+    sub: 'Dán lịch hoặc gửi ảnh, mình tạo lịch lặp',
+    prompt: 'Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ',
+    fill: true,
+  },
+  {
+    icon: 'plus',
+    tone: 'rose',
+    title: 'Thêm việc bằng lời nói',
+    sub: '“Gọi nha sĩ thứ 6 lúc 9h, nhắc trước 30 phút”',
+    prompt: 'Thêm việc gọi nha sĩ thứ 6 lúc 9h, nhắc trước 30 phút',
   },
   {
     icon: 'firefly',
@@ -44,19 +62,27 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
   },
   {
     icon: 'chart',
-    tone: 'mint',
+    tone: 'ai',
     title: 'Nhìn lại tập trung tuần này',
     sub: 'Xem tổng giờ làm & nhịp các ngày',
     prompt: 'Tuần này mình tập trung được bao nhiêu?',
   },
-  {
-    icon: 'plus',
-    tone: 'rose',
-    title: 'Thêm việc bằng lời nói',
-    sub: '“Thêm việc gọi nha sĩ thứ 6 lúc 9h”',
-    prompt: 'Thêm việc gọi nha sĩ thứ 6 lúc 9h',
-  },
 ];
+
+/** Bấm thẻ gợi ý: thẻ cần viết tiếp thì điền vào ô nhập và đặt con trỏ cuối câu, còn lại gửi ngay. */
+export function pickExample(
+  e: ExampleCard,
+  send: (prompt: string) => void,
+  fill: (prompt: string) => void,
+  input: HTMLTextAreaElement | HTMLInputElement | null,
+): void {
+  if (!e.fill) return send(e.prompt);
+  fill(e.prompt);
+  requestAnimationFrame(() => {
+    input?.focus();
+    input?.setSelectionRange?.(e.prompt.length, e.prompt.length);
+  });
+}
 
 export const STEP_LABEL: Record<string, string> = {
   get_tasks: 'Xem danh sách việc',
@@ -281,7 +307,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
             )}
             <div className="ex">
               {(compact ? EXAMPLE_CARDS.slice(0, 2) : EXAMPLE_CARDS).map((e) => (
-                <button key={e.prompt} type="button" className="ex-card" onClick={() => send(e.prompt)}>
+                <button key={e.prompt} type="button" className="ex-card" onClick={() => pickExample(e, send, setText, inputRef.current)}>
                   <span className={`ex-ic ${e.tone}`} aria-hidden="true">
                     <Icon name={e.icon} size={16} />
                   </span>

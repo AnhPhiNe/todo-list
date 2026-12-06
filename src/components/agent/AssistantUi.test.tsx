@@ -132,6 +132,15 @@ describe('Thẻ đề xuất mobile', () => {
     expect(screen.getByText('Chuẩn bị cho ngày mai')).toBeInTheDocument();
     expect(screen.queryByText(/Chạm một gợi ý/)).not.toBeInTheDocument();
   });
+
+  it('thẻ nhập lịch điền câu mở đầu vào ô nhập chứ không gửi; thẻ thường gửi ngay', () => {
+    render(<MobileAssistantContent isSheet={false} />);
+    fireEvent.click(screen.getByText('Nhập thời khóa biểu, lịch ca'));
+    expect(sendToAgent).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText(/Nhắn Nhịp/)).toHaveValue('Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ');
+    fireEvent.click(screen.getByText('Chuẩn bị cho ngày mai'));
+    expect(sendToAgent).toHaveBeenCalledWith('Chuẩn bị cho ngày mai');
+  });
 });
 
 describe('Lỗi mất kết nối', () => {
