@@ -20,6 +20,7 @@ import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
 import { foldVi } from '../lib/fold';
 import { taskLink } from '../lib/taskLink';
+import { pageShowsUnscheduledCount } from '../lib/labels';
 
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
@@ -35,7 +36,7 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/muc-tieu', name: 'Mục tiêu', icon: 'goal' },
   { path: '/thong-ke', name: 'Thống kê', icon: 'chart' },
   { path: '/nhat-ky', name: 'Nhật ký', icon: 'book' },
-  { path: '/de-sau', name: 'Để sau & Đã xong', icon: 'inbox' },
+  { path: '/de-sau', name: 'Để sau & Đã xong', icon: 'later' },
 ];
 
 const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi', '/de-sau']);
@@ -162,7 +163,8 @@ export function MobileShell() {
       <nav className={`m-nav${isToday ? ' m-nav--today' : ''}`} aria-label="Điều hướng chính">
         {[
           { path: '/hom-nay', label: 'Hôm nay', icon: 'sun' as MIconName },
-          { path: '/hop-viec', label: 'Hộp việc', icon: 'inbox' as MIconName, badge: inboxCount },
+          // trang đã tự hiện số việc chưa xếp giờ thì thanh dưới không lặp lại
+          { path: '/hop-viec', label: 'Hộp việc', icon: 'inbox' as MIconName, badge: pageShowsUnscheduledCount(pathname) ? 0 : inboxCount },
           { path: '/lich', label: 'Lịch', icon: 'cal' as MIconName },
           { path: '/tro-ly', label: 'Trợ lý', icon: 'firefly' as MIconName },
         ].map((t) => {

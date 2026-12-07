@@ -11,6 +11,7 @@ import { fmtDuration } from '../../lib/time';
 import { nextFrame } from '../../lib/tokenBuffer';
 import type { AppData } from '../../store/types';
 import { useClock } from '../../lib/useClock';
+import { SCHEDULE_LABEL, UNSCHEDULED } from '../../lib/labels';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { Link } from 'react-router-dom';
 import { remainingCredits, trialQuotaShort, useAuth } from '../../store/auth';
@@ -59,7 +60,7 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
   {
     icon: 'firefly',
     tone: 'gold',
-    title: 'Xếp việc Hộp việc vào chiều nay',
+    title: `${SCHEDULE_LABEL} Hộp việc vào chiều nay`,
     sub: 'Tự tìm khung giờ trống không trùng lịch',
     prompt: 'Xếp giúp mình việc trong Hộp việc vào chiều nay',
   },
@@ -71,6 +72,23 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
     prompt: 'Tuần này mình tập trung được bao nhiêu?',
   },
 ];
+
+/** Buổi còn kịp để xếp việc, theo giờ hiện tại: chiều nay (trước 17:00), tối nay (trước 21:00), sau đó là ngày mai. */
+export function scheduleWhen(now: number): string {
+  if (now < 17 * 60) return 'chiều nay';
+  if (now < 21 * 60) return 'tối nay';
+  return 'ngày mai';
+}
+
+/** Thẻ gợi ý theo giờ hiện tại (lúc 19:30 không gợi ý "chiều nay"). */
+export function exampleCards(now: number): ExampleCard[] {
+  const when = scheduleWhen(now);
+  return EXAMPLE_CARDS.map((e) =>
+    e.icon === 'firefly'
+      ? { ...e, title: `${SCHEDULE_LABEL} Hộp việc vào ${when}`, prompt: `Xếp giúp mình việc trong Hộp việc vào ${when}` }
+      : e,
+  );
+}
 
 /** Bấm thẻ gợi ý: thẻ cần viết tiếp thì điền vào ô nhập và đặt con trỏ cuối câu, còn lại gửi ngay. */
 export function pickExample(
@@ -255,7 +273,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const msgs = useAssistant((s) => s.msgs);
   const busy = useAssistant((s) => s.busy);
   const fallback = useAssistant((s) => s.fallback);
-  const { today } = useClock();
+  const { today, now } = useClock();
   const configured = useAuth((s) => s.configured);
   const user = useAuth((s) => s.user);
   const profile = useAuth((s) => s.profile);
@@ -330,7 +348,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               <div className="ai-pulse" aria-label="Tóm tắt hôm nay">
                 {pulse.inbox > 0 && (
                   <span>
-                    <b className="c-warn">{pulse.inbox}</b> việc chưa có giờ
+                    <b className="c-warn">{pulse.inbox}</b> việc {UNSCHEDULED}
                   </span>
                 )}
                 {pulse.habitsTotal > 0 && (
@@ -349,7 +367,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               </div>
             )}
             <div className="ex">
-              {(compact ? EXAMPLE_CARDS.slice(0, 2) : EXAMPLE_CARDS).map((e) => (
+              {(compact ? exampleCards(now).slice(0, 2) : exampleCards(now)).map((e) => (
                 <button key={e.prompt} type="button" className="ex-card" onClick={() => pickExample(e, send, setText, inputRef.current)}>
                   <span className={`ex-ic ${e.tone}`} aria-hidden="true">
                     <Icon name={e.icon} size={16} />

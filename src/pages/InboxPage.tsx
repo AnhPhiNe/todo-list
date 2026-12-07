@@ -16,12 +16,13 @@ import { remindChip } from '../lib/reminders';
 import { repeatSummary } from '../store/repeat';
 import { bestSlot, ceil15, earliestStart, freeSlots, type Slot } from '../lib/schedule';
 import { isRealEnter } from '../lib/keys';
-import { WEEKDAY_SHORT, addDays, diffDays, fmtClock, fmtDayMonth, fmtDuration, nowMinutes, today, weekday } from '../lib/time';
+import { addDays, diffDays, fmtClock, fmtDateShort, fmtDuration, nowMinutes, today } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { LABEL_SWATCHES as SWATCHES, useStore } from '../store/store';
 import { useAssistant } from '../store/assistant';
 import type { Label, Task } from '../store/types';
 import { InboxBoard } from './InboxBoard';
+import { SCHEDULE_LABEL } from '../lib/labels';
 import { InboxCards, type CardAction } from './InboxCards';
 import './hop-viec.css';
 
@@ -35,7 +36,7 @@ function fmtRepeatChip(r: QuickAddRepeat): string {
 function fmtDateChip(date: string, td: string): string {
   if (date === td) return 'Hôm nay';
   if (date === addDays(td, 1)) return 'Ngày mai';
-  return `${WEEKDAY_SHORT[weekday(date)]}, ${fmtDayMonth(date)}`;
+  return fmtDateShort(date, td);
 }
 
 type Pop = { kind: 'sched' | 'label' | 'newlabel' | 'manage'; id: string | null; x: number; y: number } | null;
@@ -83,6 +84,7 @@ export function InboxPage() {
   const age = (t: Task) => diffDays(td, t.createdAt);
 
   const inbox = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
+  const laterCount = useMemo(() => data.tasks.filter((t) => t.status === 'later').length, [data.tasks]);
   const freshIds = useFreshKeys(inbox.map((t) => t.id));
   const visible = labelFilter ? inbox.filter((t) => t.labelId === labelFilter) : inbox;
   const fresh = visible.filter((t) => age(t) < DRY_DAYS);
@@ -387,10 +389,10 @@ export function InboxPage() {
             {t.urgent && <span className="gap">Gấp</span>}
           </div>
           <div className="mt" title={[lb.name, fmtDuration(t.duration), di?.text].filter(Boolean).join(' · ')}>
+            {/* chấm nhãn đã có ở lề trái; nút đổi nhãn ở đây chỉ hiện khi đi bằng bàn phím */}
             <button
               type="button"
               className="lb"
-              title={`Nhãn ${lb.name}, bấm để đổi`}
               aria-label={`Nhãn ${lb.name}, đổi nhãn`}
               onClick={(e) => {
                 e.stopPropagation();
@@ -399,7 +401,6 @@ export function InboxPage() {
             >
               <i style={{ background: lb.color }} />
             </button>
-            <em className="sp">·</em>
             {fmtDuration(t.duration)}
             {di && soon && (
               <>
@@ -409,22 +410,22 @@ export function InboxPage() {
             )}
           </div>
         </div>
-        <div className="age">{dry_ ? `${age(t)} ngày` : ''}</div>
+        <div className="age" title={dry_ ? `Nằm trong Hộp việc ${age(t)} ngày chưa đụng tới` : undefined}>{dry_ ? `nằm ${age(t)} ngày` : ''}</div>
         <div className="ra">
-          <button type="button" className="t1" title="Đưa vào Hôm nay (T)" onClick={(e) => { e.stopPropagation(); leave(t.id, () => toToday(t)); }}>
-            <Icon name="sun" size={15} />
-            Hôm nay
+          <button type="button" className="t1" data-tip="Đưa vào Hôm nay (T)" onClick={(e) => { e.stopPropagation(); leave(t.id, () => toToday(t)); }}>
+            Làm hôm nay
           </button>
-          <button type="button" className="ed" title="Sửa việc (E)" aria-label={`Sửa “${t.title}”`} onClick={(e) => { e.stopPropagation(); setPop(null); setSel(t.id); setEditId(t.id); }}>
+          <button type="button" className="ed" data-tip="Sửa việc (E)" aria-label={`Sửa “${t.title}”`} onClick={(e) => { e.stopPropagation(); setPop(null); setSel(t.id); setEditId(t.id); }}>
             Sửa
           </button>
-          <button type="button" data-act="sched" title="Lên lịch (L)" aria-label="Lên lịch" onClick={(e) => { e.stopPropagation(); openSched(t.id, e.currentTarget); }}>
+          <button type="button" data-act="sched" data-tip="Lên lịch (L)" aria-label="Lên lịch" onClick={(e) => { e.stopPropagation(); openSched(t.id, e.currentTarget); }}>
             <Icon name="cal" size={16} />
           </button>
-          <button type="button" title="Để sau (S)" aria-label="Để sau" onClick={(e) => { e.stopPropagation(); leave(t.id, () => toLater(t)); }}>
-            <Icon name="moon" size={16} />
+          <button type="button" data-tip="Để sau (S)" aria-label="Để sau" onClick={(e) => { e.stopPropagation(); leave(t.id, () => toLater(t)); }}>
+            <Icon name="later" size={16} />
+            Để sau
           </button>
-          <button type="button" className="x" title="Bỏ (X)" aria-label="Bỏ" onClick={(e) => { e.stopPropagation(); leave(t.id, () => drop(t)); }}>
+          <button type="button" className="x" data-tip="Xóa (X)" aria-label="Xóa" onClick={(e) => { e.stopPropagation(); leave(t.id, () => drop(t)); }}>
             <Icon name="trash" size={16} />
           </button>
         </div>
@@ -462,7 +463,7 @@ export function InboxPage() {
 
   return (
     <div className={'pg-inbox m' + mode} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Hộp việc" sub={inbox.length ? `${inbox.length} việc chờ xếp` : 'trống trơn'}>
+      <PageHeader title="Hộp việc" sub={inbox.length ? `${inbox.length} việc chưa xếp giờ` : 'trống trơn'}>
         <div className="seg" role="tablist" aria-label="Cách xem">
           {(
             [
@@ -503,7 +504,7 @@ export function InboxPage() {
           }}
         >
           <Icon name="firefly" />
-          Nhịp tự xếp
+          {SCHEDULE_LABEL}
         </button>
       </PageHeader>
 
@@ -603,7 +604,7 @@ export function InboxPage() {
         {quickScheduleIssue && <p className="quick-add-error" id="inbox-time-issue" role="status">{quickScheduleIssue}</p>}
         <div className="lbar" role="group" aria-label="Lọc theo nhãn">
           <button type="button" className={'lc' + (!labelFilter ? ' on' : '')} onClick={() => setLabelFilter(null)}>
-            Tất cả <b>{counts(null)}</b>
+            Tất cả
           </button>
           {labels
             .filter((l) => counts(l.id) > 0 || labelFilter === l.id)
@@ -637,6 +638,7 @@ export function InboxPage() {
           >
             Quản lý
           </button>
+          <Link className="lc ghost" to="/de-sau">Để sau{laterCount ? ` (${laterCount})` : ''}</Link>
           <Link className="lc ghost" to="/de-sau?tab=done">Đã xong</Link>
         </div>
       </div>
@@ -689,14 +691,12 @@ export function InboxPage() {
             {dry.length > 0 && (
               <>
                 <div className="grp">
-                  Để lâu ({dry.length})<i />
+                  Nằm lâu chưa đụng ({dry.length})<i />
                   <button
                     type="button"
-                    aria-label={`Để sau cả ${dry.length} việc để lâu`}
-                    title={`Để sau cả ${dry.length} việc để lâu`}
-                    onClick={() => patchTasks(dry.map((t) => t.id), { status: 'later' }, `Đã để ${dry.length} việc cũ lại sau`)}
+                    onClick={() => patchTasks(dry.map((t) => t.id), { status: 'later' }, `Đã chuyển ${dry.length} việc nằm lâu sang Để sau`)}
                   >
-                    Để sau hết
+                    Chuyển cả {dry.length} sang Để sau
                   </button>
                 </div>
                 {dry.map(rowFor)}

@@ -14,7 +14,7 @@ const STAMP: Record<CardAction, [string, string]> = {
   today: ['Hôm nay', '#9BF0C6'],
   later: ['Để sau', '#C9D6FF'],
   sched: ['Lên lịch', '#FFD27A'],
-  gone: ['Bỏ', '#FFB4A4'],
+  gone: ['Xóa', '#FFB4A4'],
 };
 
 function pick(dx: number, dy: number): CardAction | null {
@@ -236,7 +236,7 @@ export function InboxCards({ tasks, today, labelOf, hint, onAct, onEdit, total, 
           [
             ['later', 'Để sau', '←'],
             ['sched', 'Lên lịch', '↑'],
-            ['gone', 'Bỏ', '↓'],
+            ['gone', 'Xóa', '↓'],
           ] as const
         ).map(([a, label, key]) => (
           <button key={a} type="button" className={hot === a ? 'hot' : ''} onClick={() => fly(a)}>
@@ -249,7 +249,7 @@ export function InboxCards({ tasks, today, labelOf, hint, onAct, onEdit, total, 
           Sửa
         </button>
         <button type="button" className={'main' + (hot === 'today' ? ' hot' : '')} onClick={() => fly('today')}>
-          Hôm nay<kbd>→</kbd>
+          Làm hôm nay<kbd>→</kbd>
         </button>
       </div>
     </section>

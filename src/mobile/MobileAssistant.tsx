@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Answer, EXAMPLE_CARDS, pickExample, useAssistantPulse, useStickToBottom } from '../components/agent/AgentChat';
+import { Answer, exampleCards, pickExample, useAssistantPulse, useStickToBottom } from '../components/agent/AgentChat';
 import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
 import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
 import {
@@ -33,6 +33,7 @@ import { useGoogleBusy } from '../lib/googleCalendar';
 import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
+import { UNSCHEDULED } from '../lib/labels';
 import { useAssistant, type Msg, type Proposal } from '../store/assistant';
 import { Link } from 'react-router-dom';
 import { remainingCredits, trialQuotaShort, trialQuotaTiny, useAuth } from '../store/auth';
@@ -57,7 +58,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const clear = useAssistant((s) => s.clear);
   const setPanel = useAssistant((s) => s.setPanel);
   const setFallback = useAssistant((s) => s.setFallback);
-  const { today } = useClock();
+  const { today, now } = useClock();
   const configured = useAuth((s) => s.configured);
   const user = useAuth((s) => s.user);
   const profile = useAuth((s) => s.profile);
@@ -144,7 +145,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                   <div className="ai-pulse" aria-label="Tóm tắt hôm nay">
                     {pulse.inbox > 0 && (
                       <span>
-                        <b className="c-warn">{pulse.inbox}</b> việc chưa xếp
+                        <b className="c-warn">{pulse.inbox}</b> việc {UNSCHEDULED}
                       </span>
                     )}
                     {pulse.habitsTotal > 0 && (
@@ -163,7 +164,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                   </div>
                 )}
                 <div className="ex">
-                  {(isSheet ? EXAMPLE_CARDS.slice(0, 3) : EXAMPLE_CARDS).map((e) => (
+                  {(isSheet ? exampleCards(now).slice(0, 3) : exampleCards(now)).map((e) => (
                     <button key={e.prompt} type="button" className="ex-card" onClick={() => pickExample(e, send, setText, inputRef.current)}>
                       <span className={`ex-ic ${e.tone}`} aria-hidden="true">
                         <MIcon name={e.icon} size={16} />
