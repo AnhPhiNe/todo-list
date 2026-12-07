@@ -19,6 +19,7 @@ import {
   progress,
   validateGoalForm,
 } from '../lib/goals';
+import { DEFAULT_GOAL_HOURS, defaultGoalLabel, exampleLabelId, GOAL_EXAMPLES, goalExtrasSummary, hasGoalExtras, type GoalExample } from '../lib/goalForm';
 import { isRealEnter } from '../lib/keys';
 import { addDays, diffDays, fromIso, type IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -37,6 +38,7 @@ import {
 } from '../store/goals';
 import { useStore } from '../store/store';
 import type { Goal, Label } from '../store/types';
+import { GoalHabits } from './goals/GoalHabits';
 import './goals.css';
 
 const dm = (iso?: IsoDate) => {
@@ -573,6 +575,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
           <div className="p pl">
             <small>Mỗi tuần</small> <b>{g.hours} giờ</b>
           </div>
+          <GoalHabits goal={g} td={td} />
           <button className="done-btn" type="button" onClick={() => toggleGoalDone(g.id)}>
             {g.done ? 'Mở lại mục tiêu' : '✓ Đánh dấu hoàn thành'}
           </button>
@@ -585,27 +588,53 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
 const PRESET_HOURS = [1, 2, 3, 5, 8];
 
 function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | null; labels: Label[]; td: IsoDate; onClose: () => void; onSaved: (id: string | null) => void }) {
+  const defLabel = defaultGoalLabel(labels);
   const [title, setTitle] = useState(editing?.title ?? '');
   const [doneWhen, setDoneWhen] = useState(editing?.doneWhen ?? '');
   const [why, setWhy] = useState(editing?.why ?? '');
   const [due, setDue] = useState<IsoDate>(editing?.due ?? addMonthsKeepDay(td, 3));
-  const [hours, setHours] = useState(editing?.hours ?? 3);
-  const [labelId, setLabelId] = useState(editing?.labelId ?? 'hoc');
-  const [hOpen, setHOpen] = useState(!PRESET_HOURS.includes(editing?.hours ?? 3));
+  const [hours, setHours] = useState(editing?.hours ?? DEFAULT_GOAL_HOURS);
+  const [labelId, setLabelId] = useState(editing?.labelId ?? defLabel);
+  const [hOpen, setHOpen] = useState(!PRESET_HOURS.includes(editing?.hours ?? DEFAULT_GOAL_HOURS));
+  // Mỗi tuần, Nhãn, Lý do gấp sau "Thêm chi tiết"; sửa mục tiêu có giá trị khác mặc định thì mở sẵn
+  const [more, setMore] = useState(() => !!editing && hasGoalExtras({ hours: editing.hours ?? DEFAULT_GOAL_HOURS, labelId: editing.labelId, why: editing.why ?? '' }, defLabel));
   const nameRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const caretToEnd = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const [hDraft, setHDraft] = useState(String(editing?.hours ?? 3));
+  const [hDraft, setHDraft] = useState(String(editing?.hours ?? DEFAULT_GOAL_HOURS));
   const hints = validateGoalForm({ title, doneWhen, due, hours }, td);
   const color = labels.find((l) => l.id === labelId)?.color ?? '#7CE3B0';
   const quickMonth = [1, 3, 6].find((m) => due === addMonthsKeepDay(td, m)) ?? null;
+  const showExamples = !editing && !title.trim() && !doneWhen.trim();
 
   // chỉ đưa con trỏ vào ô Tên một lần khi mở form
   useEffect(() => {
     const id = setTimeout(() => nameRef.current?.focus(), 50);
     return () => clearTimeout(id);
   }, []);
+
+  // sau khi bấm một ví dụ: con trỏ về cuối ô Tên để sửa tiếp ngay
+  useEffect(() => {
+    if (!caretToEnd.current) return;
+    caretToEnd.current = false;
+    const el = nameRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  });
+
+  const applyExample = (ex: GoalExample) => {
+    setTitle(ex.title);
+    setDoneWhen(ex.doneWhen);
+    setDue(addMonthsKeepDay(td, ex.months));
+    setHours(ex.hours);
+    setHDraft(String(ex.hours));
+    setHOpen(!PRESET_HOURS.includes(ex.hours));
+    setLabelId((cur) => exampleLabelId(ex, labels, cur));
+    caretToEnd.current = true;
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -648,6 +677,16 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
               </button>
             </div>
             <input ref={nameRef} className="big" placeholder="Tên mục tiêu, ví dụ: Thi TOEIC" aria-label="Tên mục tiêu" value={title} onChange={(e) => setTitle(e.target.value)} />
+            {showExamples && (
+              <div className="gex" role="group" aria-label="Ví dụ mục tiêu">
+                <span>Thử ví dụ</span>
+                {GOAL_EXAMPLES.map((ex) => (
+                  <button key={ex.title} type="button" title={`Xong khi đạt: ${ex.doneWhen}`} onClick={() => applyExample(ex)}>
+                    {ex.title}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="props">
             <div className="pr2">
@@ -657,7 +696,7 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
                 </svg>
                 Xong khi đạt
               </span>
-              <input className="tx" placeholder="750 điểm, chạy 5 km, đọc 6 cuốn…" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} />
+              <input className="tx" placeholder="750 điểm, chạy 5 km, đọc 6 cuốn…" aria-label="Xong khi đạt" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} />
               {hints.doneWhen && <div className="hint w">{hints.doneWhen}</div>}
             </div>
             <div className="pr2">
@@ -679,85 +718,97 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
                   <input type="date" aria-label="Chọn ngày" value={due} min={addDays(td, 1)} max={maxDue(td)} onChange={(e) => e.target.value && setDue(e.target.value)} />
                 </label>
               </div>
-            </div>
-            <div className="pr2">
-              <span>
-                <svg viewBox="0 0 24 24">
-                  <circle cx="12" cy="12" r="8.5" />
-                  <path d="M12 7.5V12l3 2" />
-                </svg>
-                Mỗi tuần
-              </span>
-              <div className="pls">
-                {PRESET_HOURS.map((h) => (
-                  <button
-                    key={h}
-                    type="button"
-                    className={!hOpen && hours === h ? 'on' : ''}
-                    onClick={() => {
-                      setHours(h);
-                      setHDraft(String(h));
-                      setHOpen(false);
-                    }}
-                  >
-                    {h} giờ
-                  </button>
-                ))}
-                {!hOpen && (
-                  <button type="button" onClick={() => setHOpen(true)}>
-                    Khác
-                  </button>
-                )}
-                {hOpen && (
-                  <label className="hin">
-                    <input
-                      type="number"
-                      min={1}
-                      max={MAX_HOURS_PER_WEEK}
-                      step={1}
-                      aria-label="Số giờ mỗi tuần"
-                      value={hDraft}
-                      autoFocus
-                      onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) => {
-                        setHDraft(e.target.value);
-                        const v = Math.round(+e.target.value);
-                        if (e.target.value !== '' && v >= 1 && v <= MAX_HOURS_PER_WEEK) setHours(v);
-                      }}
-                      onBlur={() => setHDraft(String(hours))}
-                    />{' '}
-                    giờ
-                  </label>
-                )}
-              </div>
+              {/* tổng giờ tính từ hạn và số giờ mỗi tuần; để ở đây nên vẫn thấy khi phần chi tiết thu gọn */}
               <div className={'hint ' + (hints.time.tone === 'ok' ? 'ok' : 'w')}>{hints.time.text}</div>
             </div>
-            <div className="pr2">
-              <span>
-                <svg viewBox="0 0 24 24">
-                  <path d="M3 12V4h8l10 10-8 8L3 12z" />
-                  <circle cx="7.5" cy="8.5" r="1.3" />
-                </svg>
-                Nhãn
+            <button type="button" className={'fmore' + (more ? ' on' : '')} aria-expanded={more} aria-controls={more ? 'fmMore' : undefined} onClick={() => setMore((v) => !v)}>
+              <span className="chev" aria-hidden="true">
+                <Icon name="chevR" size={14} />
               </span>
-              <div className="pls">
-                {labels.map((l) => (
-                  <button key={l.id} type="button" className={l.id === labelId ? 'on' : ''} onClick={() => setLabelId(l.id)}>
-                    <i style={{ background: l.color }} />
-                    {l.name}
-                  </button>
-                ))}
+              Thêm chi tiết
+              {!more && <span className="sum">{goalExtrasSummary({ hours, labelId, why }, labels)}</span>}
+            </button>
+            {more && (
+              <div id="fmMore">
+                <div className="pr2">
+                  <span>
+                    <svg viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="8.5" />
+                      <path d="M12 7.5V12l3 2" />
+                    </svg>
+                    Mỗi tuần
+                  </span>
+                  <div className="pls">
+                    {PRESET_HOURS.map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        className={!hOpen && hours === h ? 'on' : ''}
+                        onClick={() => {
+                          setHours(h);
+                          setHDraft(String(h));
+                          setHOpen(false);
+                        }}
+                      >
+                        {h} giờ
+                      </button>
+                    ))}
+                    {!hOpen && (
+                      <button type="button" onClick={() => setHOpen(true)}>
+                        Khác
+                      </button>
+                    )}
+                    {hOpen && (
+                      <label className="hin">
+                        <input
+                          type="number"
+                          min={1}
+                          max={MAX_HOURS_PER_WEEK}
+                          step={1}
+                          aria-label="Số giờ mỗi tuần"
+                          value={hDraft}
+                          autoFocus
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) => {
+                            setHDraft(e.target.value);
+                            const v = Math.round(+e.target.value);
+                            if (e.target.value !== '' && v >= 1 && v <= MAX_HOURS_PER_WEEK) setHours(v);
+                          }}
+                          onBlur={() => setHDraft(String(hours))}
+                        />{' '}
+                        giờ
+                      </label>
+                    )}
+                  </div>
+                </div>
+                <div className="pr2">
+                  <span>
+                    <svg viewBox="0 0 24 24">
+                      <path d="M3 12V4h8l10 10-8 8L3 12z" />
+                      <circle cx="7.5" cy="8.5" r="1.3" />
+                    </svg>
+                    Nhãn
+                  </span>
+                  <div className="pls">
+                    {labels.map((l) => (
+                      <button key={l.id} type="button" className={l.id === labelId ? 'on' : ''} aria-pressed={l.id === labelId} onClick={() => setLabelId(l.id)}>
+                        <i style={{ background: l.color }} />
+                        {l.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="pr2">
+                  <span>
+                    <svg viewBox="0 0 24 24">
+                      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+                    </svg>
+                    Lý do
+                  </span>
+                  <input className="tx" placeholder="Không bắt buộc — giúp bạn nhớ vì sao bắt đầu" aria-label="Lý do" value={why} onChange={(e) => setWhy(e.target.value)} />
+                </div>
               </div>
-            </div>
-            <div className="pr2">
-              <span>
-                <svg viewBox="0 0 24 24">
-                  <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
-                </svg>
-                Lý do
-              </span>
-              <input className="tx" placeholder="Không bắt buộc — giúp bạn nhớ vì sao bắt đầu" value={why} onChange={(e) => setWhy(e.target.value)} />
-            </div>
+            )}
           </div>
           <div className="fa">
             <span className="kb">

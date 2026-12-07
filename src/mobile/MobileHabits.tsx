@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { useFreshKeys } from '../lib/feedback';
 import { useHint } from '../lib/hint';
-import { MATRIX_WEEKS, longestStreak, matrix12, mondayOf, rate30, streak, weekProgress, weekStates } from '../lib/habits';
+import { goalOfHabit, MATRIX_WEEKS, longestStreak, matrix12, mondayOf, rate30, streak, weekProgress, weekStates } from '../lib/habits';
 import { WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { addHabit, addReminderBlock, removeHabit, toggleHabitDay } from '../store/habits';
@@ -92,6 +92,7 @@ export function MobileHabits() {
             const cells = weekStates(h, mon, today);
             const curStreak = streak(h, today);
             const checkedToday = Boolean(h.log[today]);
+            const goal = goalOfHabit(h, data.goals);
             return (
               <div key={h.id} className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -119,14 +120,20 @@ export function MobileHabits() {
                   <button
                     type="button"
                     onClick={() => setDetailId(h.id)}
-                    aria-label={`${h.name}, ${lb?.name ?? 'Cá nhân'}${h.at ? `, ${h.at}` : ''}, xem 12 tuần`}
+                    aria-label={`${h.name}, ${lb?.name ?? 'Cá nhân'}${h.at ? `, ${h.at}` : ''}${goal ? `, giúp đạt ${goal.title}` : ''}, xem 12 tuần`}
                     style={{ flex: 1, minWidth: 0, minHeight: 44, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'left' }}
                   >
                     <div className="m-trunc" style={{ fontSize: 15.5, fontWeight: 700 }}>{h.name}</div>
-                    <div aria-hidden="true" title={lb?.name ?? 'Cá nhân'} style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)', marginTop: 2 }}>
-                      <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 999, background: col, marginRight: 6 }} />
-                      {h.at ? <span className="m-num">{h.at} </span> : null}
-                      <span style={{ color: 'rgba(255,255,255,0.9)' }}>›</span>
+                    <div aria-hidden="true" title={lb?.name ?? 'Cá nhân'} style={{ display: 'flex', alignItems: 'center', minWidth: 0, fontSize: 12, color: 'rgba(255,255,255,0.78)', marginTop: 2 }}>
+                      <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 999, background: col, marginRight: 6, flexShrink: 0 }} />
+                      {h.at ? <span className="m-num">{h.at}&nbsp;</span> : null}
+                      {goal && (
+                        <span className="m-habit-goal" style={{ marginLeft: h.at ? 2 : 0, marginRight: 6 }}>
+                          <MIcon name="goal" size={11} />
+                          <span>{goal.title}</span>
+                        </span>
+                      )}
+                      <span style={{ color: 'rgba(255,255,255,0.9)', flexShrink: 0 }}>›</span>
                     </div>
                   </button>
 
@@ -184,7 +191,11 @@ export function MobileHabits() {
             <div className="m-sheet-body">
               <div className="m-sheet-head">
                 <div>
-                  <div className="m-sheet-kicker">{lb?.name ?? 'Cá nhân'}{detailHabit.at ? ` · ${detailHabit.at}` : ''} · {detailHabit.perWeek}/tuần</div>
+                  <div className="m-sheet-kicker">
+                    {lb?.name ?? 'Cá nhân'}
+                    {detailHabit.at ? ` · ${detailHabit.at}` : ''} · {detailHabit.perWeek}/tuần
+                    {goalOfHabit(detailHabit, data.goals) ? ` · Giúp đạt “${goalOfHabit(detailHabit, data.goals)?.title}”` : ''}
+                  </div>
                   <h3 style={{ fontSize: 19, marginTop: 4 }}>{detailHabit.name}</h3>
                 </div>
                 <button type="button" className="m-icon-btn" onClick={closeDetail} aria-label="Đóng"><MIcon name="x" size={17} /></button>
@@ -281,7 +292,7 @@ export function MobileHabits() {
         })()}
       </BottomSheet>
 
-      {editHabit && <MobileHabitEditSheet key={editHabit.id} habit={editHabit} labels={data.labels} onClose={() => setEditId(null)} />}
+      {editHabit && <MobileHabitEditSheet key={editHabit.id} habit={editHabit} labels={data.labels} goals={data.goals} onClose={() => setEditId(null)} />}
 
       {/* New Habit Sheet */}
       <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Thêm thói quen mới" initialFocus={newHabitInput}>

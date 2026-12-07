@@ -7,12 +7,15 @@ import {
   goalTaskDone,
   goalTaskWhen,
   indexTasks,
+  MAX_HOURS_PER_WEEK,
+  maxDue,
   nextTask,
   pace,
   progress,
   validateGoalForm,
 } from '../lib/goals';
-import { diffDays, fromIso } from '../lib/time';
+import { DEFAULT_GOAL_HOURS, defaultGoalLabel, exampleLabelId, GOAL_EXAMPLES, goalExtrasSummary, type GoalExample } from '../lib/goalForm';
+import { addDays, diffDays, fromIso } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { addGoalTask, createGoal, sendMilestoneToInbox, toggleGoalTask } from '../store/goals';
 import { useStore } from '../store/store';
@@ -20,6 +23,7 @@ import { BottomSheet } from './BottomSheet';
 import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
 import { MobileGoalEditSheet } from './MobileGoalEditSheet';
+import { MobileGoalHabits } from './MobileGoalHabits';
 import './goals-habits-m.css';
 import { useHorizontalSwipe } from './calendar/useTouchSchedule';
 
@@ -42,10 +46,32 @@ export function MobileGoals() {
 
   const [gTitle, setGTitle] = useState('');
   const [gDoneWhen, setGDoneWhen] = useState('');
-  const [gHours, setGHours] = useState(4);
+  const [gHours, setGHours] = useState(DEFAULT_GOAL_HOURS);
   const [gDue, setGDue] = useState(() => addMonthsKeepDay(today, 3));
   const [gWhy, setGWhy] = useState('');
-  const [gLabelId, setGLabelId] = useState(data.labels[0]?.id ?? 'hoc');
+  const [gLabelId, setGLabelId] = useState(() => defaultGoalLabel(data.labels));
+  // Giờ/tuần, Nhãn, Lý do gấp sau "Thêm chi tiết"
+  const [gMore, setGMore] = useState(false);
+  const caretToEnd = useRef(false);
+  const showExamples = !gTitle.trim() && !gDoneWhen.trim();
+
+  useEffect(() => {
+    if (!caretToEnd.current) return;
+    caretToEnd.current = false;
+    const el = goalInput.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  });
+
+  const applyExample = (ex: GoalExample) => {
+    setGTitle(ex.title);
+    setGDoneWhen(ex.doneWhen);
+    setGDue(addMonthsKeepDay(today, ex.months));
+    setGHours(ex.hours);
+    setGLabelId((cur) => exampleLabelId(ex, data.labels, cur));
+    caretToEnd.current = true;
+  };
 
   const taskIndex = useMemo(() => indexTasks(data.tasks), [data.tasks]);
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
@@ -77,6 +103,10 @@ export function MobileGoals() {
     setGTitle('');
     setGDoneWhen('');
     setGWhy('');
+    setGHours(DEFAULT_GOAL_HOURS);
+    setGDue(addMonthsKeepDay(today, 3));
+    setGLabelId(defaultGoalLabel(data.labels));
+    setGMore(false);
     setNewOpen(false);
   };
 
@@ -267,6 +297,9 @@ export function MobileGoals() {
                   );
                 })()}
                 </div>
+
+                {/* ngoài vùng vuốt đổi mục tiêu: bảng chọn/tạo thói quen nằm trong cây React của thẻ này */}
+                <MobileGoalHabits key={g.id} goal={g} today={today} />
               </>
             );
           })()
@@ -310,26 +343,45 @@ export function MobileGoals() {
             <h3>Tạo mục tiêu mới</h3>
             <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
-          <input ref={goalInput} className="m-input" value={gTitle} onChange={(e) => setGTitle(e.target.value)} placeholder="Tên mục tiêu (vd: IELTS 7.0)" aria-label="Tên mục tiêu" />
-          <input className="m-input" value={gDoneWhen} onChange={(e) => setGDoneWhen(e.target.value)} placeholder="Đích cụ thể (vd: 7.0 overall)" aria-label="Đích" />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
-              Giờ / tuần
-              <input type="number" min={1} max={60} className="m-input m-num" style={{ marginTop: 4 }} value={gHours} onChange={(e) => setGHours(Number(e.target.value))} />
-            </label>
-            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
-              Hạn chót
-              <input type="date" className="m-input m-num" style={{ marginTop: 4 }} value={gDue} onChange={(e) => setGDue(e.target.value)} />
-            </label>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {data.labels.map((l) => (
-              <button key={l.id} type="button" className={`m-btn${gLabelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setGLabelId(l.id)}>
-                <i style={{ width: 8, height: 8, borderRadius: 999, background: l.color }} /> {l.name}
-              </button>
-            ))}
-          </div>
-          <div style={{ fontSize: 12, color: formHints.time.tone === 'ok' ? '#9BF0C6' : '#FFB4A4' }}>{formHints.time.text}</div>
+          <input ref={goalInput} className="m-input" value={gTitle} onChange={(e) => setGTitle(e.target.value)} placeholder="Tên mục tiêu (vd: Thi TOEIC)" aria-label="Tên mục tiêu" />
+          {showExamples && (
+            <div className="m-goal-ex" role="group" aria-label="Ví dụ mục tiêu">
+              <span>Thử ví dụ</span>
+              {GOAL_EXAMPLES.map((ex) => (
+                <button key={ex.title} type="button" className="m-btn" onClick={() => applyExample(ex)}>
+                  {ex.title}
+                </button>
+              ))}
+            </div>
+          )}
+          <input className="m-input" value={gDoneWhen} onChange={(e) => setGDoneWhen(e.target.value)} placeholder="Xong khi đạt (vd: 750 điểm, chạy 5 km)" aria-label="Xong khi đạt" />
+          {formHints.doneWhen && <div className="m-edit-hint">{formHints.doneWhen}</div>}
+          <label className="m-edit-label">
+            Hạn chót
+            <input type="date" className="m-input m-num" min={addDays(today, 1)} max={maxDue(today)} value={gDue} onChange={(e) => e.target.value && setGDue(e.target.value)} />
+          </label>
+          <div className={`m-edit-hint${formHints.time.tone === 'ok' ? ' ok' : ''}`}>{formHints.time.text}</div>
+          <button type="button" className="m-goal-more" aria-expanded={gMore} aria-controls={gMore ? 'mGoalMore' : undefined} onClick={() => setGMore((v) => !v)}>
+            <MIcon name={gMore ? 'chevD' : 'chevR'} size={14} />
+            <span>Thêm chi tiết</span>
+            {!gMore && <span className="m-goal-more-sum">{goalExtrasSummary({ hours: gHours, labelId: gLabelId, why: gWhy }, data.labels)}</span>}
+          </button>
+          {gMore && (
+            <div id="mGoalMore" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <label className="m-edit-label">
+                Giờ / tuần
+                <input type="number" min={1} max={MAX_HOURS_PER_WEEK} className="m-input m-num" value={gHours} onChange={(e) => setGHours(Math.round(Number(e.target.value)))} />
+              </label>
+              <div className="m-edit-labels" role="group" aria-label="Nhãn">
+                {data.labels.map((l) => (
+                  <button key={l.id} type="button" aria-pressed={gLabelId === l.id} className={`m-btn${gLabelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setGLabelId(l.id)}>
+                    <i style={{ background: l.color }} aria-hidden="true" /> {l.name}
+                  </button>
+                ))}
+              </div>
+              <input className="m-input" value={gWhy} onChange={(e) => setGWhy(e.target.value)} placeholder="Lý do (không bắt buộc)" aria-label="Lý do" />
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setNewOpen(false)}>Hủy</button>
             <button type="button" className="m-btn m-btn--primary" style={{ flex: 2 }} disabled={!formHints.valid} onClick={submitGoal}>Tạo mục tiêu</button>
