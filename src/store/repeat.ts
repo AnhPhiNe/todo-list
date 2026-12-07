@@ -447,6 +447,30 @@ export function stopSeriesFrom(data: AppData, seriesId: string, from: IsoDate): 
   return { ...data, tasks, taskSeries };
 }
 
+/**
+ * Nghỉ mọi buổi của chuỗi trong các khoảng ngày (lễ, Tết, tuần nghỉ; mỗi khoảng gồm hai đầu), sau đó chuỗi lặp tiếp. Ngày chuỗi
+ * có buổi theo mẫu được thêm vào `skipped`. Bản ghi buổi chưa xong có ngày gốc và ngày đang xếp đều trong khoảng nghỉ bị bỏ, kể
+ * cả buổi đã sửa riêng (đổi giờ, đổi tên): người dùng đã nói cả khoảng đó nghỉ. Giữ nguyên buổi đã xong, buổi đã dời ra ngoài
+ * khoảng nghỉ và buổi đã gỡ khỏi lịch (Để sau, Hộp việc) vì người dùng đã tự xử lý riêng buổi đó; ngày của chúng không thêm vào
+ * `skipped`. Khớp _skip_days ở agent/app/tools.py. Không có buổi nào để nghỉ thì trả nguyên dữ liệu.
+ */
+export function skipSeriesDates(data: AppData, seriesId: string, ranges: ReadonlyArray<readonly [IsoDate, IsoDate]>): AppData {
+  const source = data.taskSeries?.find((s) => s.id === seriesId);
+  if (!source) return data;
+  const inRange = (day?: IsoDate) => day !== undefined && ranges.some(([a, b]) => a <= day && day <= b);
+  const records = data.tasks.filter((t) => t.repeatSeriesId === seriesId && inRange(t.repeatOn));
+  const dropped = new Set(records.filter((t) => t.status === 'scheduled' && inRange(t.date)).map((t) => t.id));
+  const kept = new Set(records.filter((t) => !dropped.has(t.id)).map((t) => t.repeatOn));
+  const off = ranges.flatMap(([a, b]) => repeatDates(source, a, b)).filter((day) => !kept.has(day));
+  if (!off.length && !dropped.size) return data;
+  const skipped = [...new Set([...source.skipped, ...off])];
+  return {
+    ...data,
+    tasks: dropped.size ? data.tasks.filter((t) => !dropped.has(t.id)) : data.tasks,
+    taskSeries: data.taskSeries!.map((s) => (s.id === seriesId ? { ...s, skipped } : s)),
+  };
+}
+
 export function recurrenceConflict(data: AppData, date: IsoDate, start: number, duration: number, busy: readonly BusyBlock[] = [], ignoreTaskId?: string): string | undefined {
   return recurrenceConflicts(data, date, start, duration, busy, ignoreTaskId)[0];
 }

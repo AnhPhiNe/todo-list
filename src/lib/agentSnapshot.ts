@@ -25,6 +25,8 @@ export interface AgentSnapshot {
   supportsRemindBefore?: boolean;
   /** app áp được update_series (sửa tên, thời lượng, nhãn, ngày kết thúc, nhắc hay dừng cả chuỗi từ một ngày) */
   supportsSeriesUpdate?: boolean;
+  /** app áp được update_series với skip_dates (nghỉ mọi buổi của chuỗi trong các ngày người dùng nói: lễ, Tết, tuần nghỉ) */
+  supportsSeriesSkip?: boolean;
   /** app tạo được nhãn mới (new_label) khi áp đề xuất thêm việc / chuỗi */
   supportsNewLabel?: boolean;
 }
@@ -106,6 +108,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     supportsRepeatEvery: true,
     supportsRemindBefore: true,
     supportsSeriesUpdate: true,
+    supportsSeriesSkip: true,
     supportsNewLabel: true,
   };
 }

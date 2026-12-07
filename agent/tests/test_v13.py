@@ -151,7 +151,7 @@ def test_khung_toi_khong_chan_gio_muon_nguoi_dung_noi_ro():
 
 
 def test_loi_nhac_v13():
-    assert PROMPT_VERSION == "v20"
+    assert PROMPT_VERSION == "v21"
     assert "propose_reschedule_series" in STATIC and f"{SERIES_DEFAULT_WEEKS} lần lặp" in STATIC
     assert "chưa duyệt" in STATIC and "MỘT lần" in STATIC
     assert "6:00–24:00" in STATIC and "8:00–22:00" in STATIC
