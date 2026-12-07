@@ -465,7 +465,12 @@ async def _run(
             updated = await _settle_unfinished(ticket, meter, server_fault=True)
             if updated:
                 yield _sse("quota", updated.to_dict())
-        if isinstance(e, TimeoutError):
+        if _provider_out_of_funds(e):
+            # Khóa OpenAI chạm trần chi tiêu chủ dự án đặt: lượt đã hoàn ở trên, ghi sự kiện riêng để dễ thấy.
+            log.error(json.dumps({"ev": "openai_quota_exhausted", "thread": thread_id}))
+            record_event(settings.telemetry_path, {"ev": "openai_quota_exhausted", "thread_id": thread_id})
+            info = {"message": AI_OUT_OF_FUNDS_MESSAGE, "code": "ai_out_of_funds"}
+        elif isinstance(e, TimeoutError):
             info = {"message": "Trợ lý xử lý lâu hơn dự kiến. Bạn thử hỏi cụ thể hơn nhé.", "code": "turn_timeout"}
         elif "input_too_large" in str(e):
             info = {"message": "Dữ liệu của lượt này quá lớn để Trợ lý xử lý.", "code": "input_too_large"}
@@ -485,6 +490,26 @@ async def _run(
                 await _settle_unfinished(ticket, meter, server_fault=False)
         current_meter.set(None)
         current_image.set(None)
+
+
+AI_OUT_OF_FUNDS_MESSAGE = "Trợ lý Nhịp tạm hết ngân sách AI. Lượt của bạn vẫn còn nguyên, Nhịp sẽ mở lại sớm."
+
+
+def _provider_out_of_funds(exc: BaseException) -> bool:
+    """OpenAI báo khóa hết tiền/chạm trần chi tiêu (insufficient_quota), kể cả khi lỗi báo giữa luồng."""
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        code = getattr(cur, "code", None)
+        body = getattr(cur, "body", None)
+        if code == "insufficient_quota" or (isinstance(body, dict) and body.get("code") == "insufficient_quota"):
+            return True
+        text = str(cur)
+        if "insufficient_quota" in text or "exceeded your current quota" in text:
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
 
 
 TURN_REJECTIONS: dict[str, tuple[int, str]] = {

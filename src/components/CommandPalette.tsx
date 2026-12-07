@@ -4,6 +4,7 @@ import { useStore } from '../store/store';
 import { isRealEnter } from '../lib/keys';
 import { parseQuickAdd, quickTaskSchedule } from '../lib/quickadd';
 import { today, nowMinutes, fmtDuration } from '../lib/time';
+import { SCHEDULE_LABEL, UNSCHEDULED } from '../lib/labels';
 import { askAgent } from '../lib/agentActions';
 import { foldVi } from '../lib/fold';
 import { taskLink } from '../lib/taskLink';
@@ -65,7 +66,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         {
           key: 'qa2',
           section: 'Thao tác nhanh',
-          label: 'Nhờ Nhịp xếp các việc chưa có giờ',
+          label: `${SCHEDULE_LABEL} các việc ${UNSCHEDULED}`,
           hint: 'Trợ lý',
           icon: 'firefly',
           tone: 'ai',
@@ -164,14 +165,14 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     >
       <div ref={dialog} className="nmod" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Hỏi Nhịp">
         <div className="nmod-in">
-          <Icon name="firefly" style={{ color: '#FFD27A' }} />
+          <Icon name="search" style={{ color: '#FFD27A' }} />
           <input
             ref={inputRef}
             value={q}
             maxLength={2000}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}
-            placeholder="Tìm trang, việc… hoặc gõ để thêm việc mới"
+            placeholder="Tìm, hỏi Nhịp, hoặc gõ để thêm việc mới"
             autoComplete="off"
             aria-label="Tìm hoặc hỏi Nhịp"
           />

@@ -3,9 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { HintToggle } from '../components/HintToggle';
 import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
-import { useHint } from '../lib/hint';
 import { PageHeader } from '../components/PageHeader';
 import { goalOfHabit, periodOf, weekProgress, weekdayOf, type Period } from '../lib/habits';
+import { ProgressRing } from '../components/ProgressRing';
 import { isRealEnter } from '../lib/keys';
 import { useClock } from '../lib/useClock';
 import { addHabit, addReminderBlock, removeHabit, toggleHabitDay, updateHabit, type HabitForm } from '../store/habits';
@@ -14,6 +14,7 @@ import type { Habit, Label } from '../store/types';
 import { HabitDetail } from './habits/HabitDetail';
 import { HabitFormPop } from './habits/HabitForm';
 import { HabitRow } from './habits/HabitRow';
+import { Journey } from './habits/Journey';
 import { colorVar, WN } from './habits/parts';
 import './thoi-quen.css';
 
@@ -27,7 +28,7 @@ const PERIODS: Array<{ key: Period; title: string; icon: 'sun' | 'moon' | 'clock
 
 const isTyping = (el: HTMLElement | null) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 
-/** Trang Thói quen: danh sách có tick và tick bù, chuỗi ngày, bảng 12 tuần và chi tiết thói quen đang chọn. */
+/** Trang Thói quen: tiến độ hôm nay, danh sách có tick và tick bù, chi tiết thói quen đang chọn, hành trình 26 tuần và mốc chuỗi. */
 export function HabitsPage() {
   const [params, setParams] = useSearchParams();
   const habits = useStore((s) => s.data.habits);
@@ -40,7 +41,8 @@ export function HabitsPage() {
   const [selId, setSelId] = useState<string | null>(null);
   const [pop, setPop] = useState<Pop>(null);
   const [quick, setQuick] = useState('');
-  const hint = useHint('habits-legend');
+  // chú giải chỉ hiện khi bấm "?"
+  const [legend, setLegend] = useState(false);
   const addBtn = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -70,6 +72,7 @@ export function HabitsPage() {
 
   const doneToday = habits.filter((h) => h.log[td]).length;
   const prog = useMemo(() => weekProgress(habits, td), [habits, td]);
+  const leftToday = habits.length - doneToday;
 
   /* ---------- thao tác ---------- */
   const tick = (id: string, date: string) => {
@@ -159,11 +162,9 @@ export function HabitsPage() {
     }
   };
 
-  const weekHead = (i: number) => (i === weekdayOf(td) ? { color: '#fff' } : undefined);
-
   return (
     <div className="pg-habits" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Thói quen" sub={habits.length ? `${doneToday}/${habits.length} hôm nay` : undefined}>
+      <PageHeader title="Thói quen">
         <button
           ref={addBtn}
           className="b w"
@@ -196,15 +197,16 @@ export function HabitsPage() {
           <section className="left" aria-label="Danh sách thói quen">
             <div className="wtop">
               <div className="wtop-l">
-                <b>
-                  Tuần này · {prog.got}/{prog.total}
-                </b>
-                <div className="wbar" role="progressbar" aria-label="Tiến độ tuần này" aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog.pct}>
-                  <i style={{ width: prog.pct + '%' }} />
-                </div>
-                <span>
-                  {prog.daysLeft ? `còn ${prog.daysLeft} ngày` : 'hôm nay chốt tuần'}
+                <span className="wring" role="progressbar" aria-label="Thói quen đã làm hôm nay" aria-valuemin={0} aria-valuemax={habits.length} aria-valuenow={doneToday}>
+                  <ProgressRing pct={(doneToday / habits.length) * 100} size={50} stroke={5} color={['#7CE3B0', '#CFFBE4']}>
+                    {doneToday}
+                    <small>/{habits.length}</small>
+                  </ProgressRing>
                 </span>
+                <div className="wtxt">
+                  <b>{leftToday ? `Còn ${leftToday} thói quen hôm nay` : 'Xong hết hôm nay'}</b>
+                  <span title={`Đã làm ${prog.got} trên ${prog.total} buổi đặt ra cho tuần này`}>Tuần này {prog.got}/{prog.total} buổi</span>
+                </div>
               </div>
               <div className="filts" role="group" aria-label="Lọc theo nhãn">
                 <button type="button" className={activeFilter === 'all' ? 'on' : ''} aria-pressed={activeFilter === 'all'} onClick={() => setFilter('all')}>
@@ -220,17 +222,44 @@ export function HabitsPage() {
             </div>
 
             <div className="gh">
-              <span />
+              <span className="gh-q">
+                <HintToggle open={legend} onToggle={() => setLegend((v) => !v)} label="Chú giải ô màu và phím tắt" />
+              </span>
               <span aria-hidden="true" />
               <span className="wk">
                 {WN.map((w, i) => (
-                  <span key={w} style={weekHead(i)}>
+                  <span key={w} className={i === weekdayOf(td) ? 'on' : undefined}>
                     {w}
                   </span>
                 ))}
               </span>
               <span style={{ textAlign: 'right' }}>Chuỗi</span>
             </div>
+            {legend && (
+              <div className="legend" style={colorVar(sel ? labelOf(sel.labelId).color : '#9BF0C6')}>
+                <span>
+                  <i className="lc d" />
+                  Đã làm
+                </span>
+                <span>
+                  <i className="lc r" />
+                  Nghỉ hợp lệ
+                </span>
+                <span>
+                  <i className="lc m" />
+                  Chưa làm
+                </span>
+                <span>
+                  <i className="lc t" />
+                  Hôm nay
+                </span>
+                <span>
+                  <i className="lc f" />
+                  Chưa tới
+                </span>
+                <span className="hint-k">Bấm ô để tick bù · Phím N: thêm mới</span>
+              </div>
+            )}
 
             <div className="list" ref={listRef} onKeyDown={onListKey}>
               {groups.map((g) => (
@@ -246,30 +275,6 @@ export function HabitsPage() {
               ))}
             </div>
 
-            <div className="legend" style={sel ? colorVar(labelOf(sel.labelId).color) : undefined}>
-              {hint.open && (
-                <>
-                  <span>
-                    <b style={{ background: 'var(--c, #9BF0C6)' }} />
-                    Đã làm
-                  </span>
-                  <span>
-                    <b style={{ boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,.26)' }} />
-                    Nghỉ hợp lệ
-                  </span>
-                  <span>
-                    <b style={{ background: 'rgba(255,255,255,.07)' }} />
-                    Chưa làm
-                  </span>
-                  <span>
-                    <b style={{ boxShadow: 'inset 0 0 0 2px #fff' }} />
-                    Hôm nay
-                  </span>
-                  <span className="hint-k">Bấm ô để tick bù · Phím N: thêm mới</span>
-                </>
-              )}
-              <HintToggle open={hint.open} onToggle={hint.toggle} label="Chú giải ô màu và phím tắt" />
-            </div>
 
             <div className="qadd">
               <Icon name="plus" />
@@ -309,6 +314,11 @@ export function HabitsPage() {
               onReminder={(wd) => addReminderBlock(sel.id, wd, td)}
             />
           )}
+
+          <Journey habits={habits} labelOf={labelOf} today={td} onSelect={(id) => {
+            setFilter((f) => (f === 'all' || habits.find((h) => h.id === id)?.labelId === f ? f : 'all'));
+            setSelId(id);
+          }} />
         </div>
       )}
 

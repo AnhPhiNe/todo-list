@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     forwarded_allow_ips: str = "127.0.0.1"
     allow_local_paid_ai: bool = False
     max_model_input_bytes: int = Field(default=128_000, ge=4096, le=200_000)
-    max_model_output_tokens: int = Field(default=2500, ge=256, le=5000)
+    max_model_output_tokens: int = Field(default=2500, ge=256, le=16_000)
     # Dự trù token cho MỘT ảnh gửi kèm, ở mỗi bước của lượt có ảnh (ảnh đi cùng mọi lần gọi model của lượt đó).
     # Ảnh ≤ 2048 px mỗi cạnh, detail="high": công thức ô 512 px (gpt-4o/gpt-5) tối đa 85 + 170 × 8 = 1445 token;
     # công thức mảnh 32 px tối đa 2500 mảnh (trần của detail high, model mới) hoặc 1536 mảnh × hệ số 2,46 = 3779

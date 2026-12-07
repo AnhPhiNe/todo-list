@@ -72,7 +72,8 @@ describe('nhãn mới khi áp đề xuất', () => {
 describe('thẻ đề xuất hiện tên nhãn mới', () => {
   it('nhóm chuỗi ghi nhãn mới một lần ở tiêu đề; dòng lẻ và việc mới ghi ở dòng', () => {
     const ops = [series('a', [0], 420, { new_label: 'Lịch dạy' }), series('b', [1], 480, { new_label: 'Lịch dạy' })];
-    expect(groupTitle(SERIES_GROUP, ops)).toBe('Lịch lặp · đến 14/2 · nhãn mới “Lịch dạy”');
+    // năm chỉ hiện khi khác năm hiện tại
+    expect(groupTitle(SERIES_GROUP, ops)).toMatch(/^Lịch lặp · đến 14\/2(\/2027)? · nhãn mới “Lịch dạy”$/);
     render(<><CompactLine o={ops[0]} /><CompactLine o={task('Họp', { new_label: 'Lịch dạy', date: '2026-11-28', start: 600 })} /></>);
     expect(screen.getAllByText(/nhãn mới “Lịch dạy”/)).toHaveLength(2);
   });

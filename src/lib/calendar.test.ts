@@ -47,6 +47,11 @@ describe('lịch', () => {
   it('lưới tháng 42 ngày bắt đầu từ thứ hai', () => {
     const g = monthGrid('2026-11-22');
     expect(g.days.length).toBe(42);
+    // tháng chỉ cần 5 hàng thì không thêm hàng thứ 6
+    const dec = monthGrid('2026-12-07');
+    expect(dec.weeks).toBe(5);
+    expect(dec.days.length).toBe(35);
+    expect(dec.days[0]).toBe('2026-11-30');
     expect(g.days[0]).toBe('2026-10-26'); // 1/11/2026 là chủ nhật nên lưới bắt đầu thứ hai 26/10
     expect(g.month).toBe(11);
     expect(addMonths('2026-11-22', 1)).toBe('2026-12-01');

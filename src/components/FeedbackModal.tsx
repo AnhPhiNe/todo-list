@@ -6,7 +6,7 @@ import { PLANS, accountCode, fmtVnd, type Plan } from '../lib/plans';
 import { GUEST_FEEDBACK_MAX_CHARS, submitFeedback, type FeedbackKind } from '../lib/supabase';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { MoodFace } from '../pages/journal/parts';
-import { FEEDBACK_BONUS_CREDITS, FEEDBACK_BONUS_MIN_CHARS, useAuth } from '../store/auth';
+import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { AccountCode } from './AccountCode';
 import { Icon } from './Icon';
@@ -76,8 +76,6 @@ export function FeedbackModal() {
   const canSend =
     (!needsAccount || Boolean(user)) &&
     (interestMode ? interest !== null && Boolean(user) : buyMode ? chosenPlan !== null && contact.trim().length >= 3 : message.trim().length >= 3);
-  // lời mời chỉ cho tài khoản thường chưa nhận lượt tặng; cột chưa có thì coi như chưa nhận
-  const offersBonus = purpose === 'general' && Boolean(user) && profile?.feedbackBonusGranted !== true && !profile?.aiTrialExempt && profile?.plan !== 'pro';
   const title = interestMode ? 'Góp ý cách xếp lại lịch' : urgentMode ? 'Báo lỗi gấp' : buyMode ? 'Liên hệ mua gói' : 'Góp ý cho Nhịp';
   const subtitle = interestMode
     ? 'Một câu hỏi về phiên bản sau beta'
@@ -294,11 +292,6 @@ export function FeedbackModal() {
                       }}
                     />
                   </div>
-                  {offersBonus && (
-                    <div className="fb-meta" role="note">
-                      Góp ý đầu tiên (từ {FEEDBACK_BONUS_MIN_CHARS} ký tự) được tặng thêm {FEEDBACK_BONUS_CREDITS} lượt Trợ lý.
-                    </div>
-                  )}
                   <div className="fb-field">
                     <input
                       type="text"

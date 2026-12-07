@@ -4,7 +4,8 @@ import { BottomSheet } from '../mobile/BottomSheet';
 import { GRID_START, type CalendarSlot } from '../lib/calendar';
 import { isRealEnter } from '../lib/keys';
 import { DURATION_MIN, MAX_DURATION, TITLE_MAX } from '../lib/taskEdit';
-import { fmtClock, fmtDayMonth, parseClock, today, WEEKDAY_LONG, WEEKDAY_SHORT, weekday } from '../lib/time';
+import { fmtClock, fmtDateLong, fmtDateShort, parseClock, today } from '../lib/time';
+import { DateInput } from './DateTimeFields';
 import type { Label, RepeatRule } from '../store/types';
 import { Disclosure } from './Disclosure';
 import { Icon } from './Icon';
@@ -78,7 +79,7 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
   const heading = inbox ? 'Thêm vào Hộp việc' : 'Thêm lịch mới';
   const labelField = <LabelChips labels={labels} value={labelId} onChange={setLabelId} />;
   const optionsSummary = [
-    !date ? '' : date === today() ? 'Hôm nay' : `${WEEKDAY_SHORT[weekday(date)]}, ${fmtDayMonth(date)}`,
+    !date ? '' : date === today() ? 'Hôm nay' : fmtDateShort(date),
     labels.find((label) => label.id === labelId)?.name,
     repeat ? repeatSummary(repeat.monthDay !== undefined && date ? { ...repeat, monthDay: dayOfMonth(date) } : repeat, date || undefined) : 'Không lặp',
   ].filter(Boolean).join(' · ');
@@ -102,7 +103,7 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
       <div className={sheet ? 'm-sheet-head te-sheet-head' : 'nmod-h'}>
         <div className="te-heading">
           <h3>{heading}</h3>
-          {date && <p className="te-subtle">{WEEKDAY_LONG[weekday(date)]}, {fmtDayMonth(date)}</p>}
+          {date && <p className="te-subtle">{fmtDateLong(date)}</p>}
         </div>
         <button type="button" className={sheet ? 'm-icon-btn' : 'nx'} onClick={cancel} aria-label="Đóng">
           <Icon name="x" size={18} />
@@ -124,7 +125,7 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
               <Disclosure title="Tùy chọn lịch" summary={optionsSummary}>
                   <label className="te-field">
                     <span>Ngày làm</span>
-                    <input type="date" className="te-input" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
+                    <DateInput className="te-input" value={date} onChange={setDate} />
                   </label>
                   {labelField}
                   {date && <RepeatPicker date={date} start={startMinute ?? GRID_START}

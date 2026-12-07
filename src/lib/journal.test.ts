@@ -89,9 +89,9 @@ describe('lời thì thầm và cảm xúc', () => {
 
 describe('nhãn ngày', () => {
   it('thứ và ngày/tháng', () => {
-    expect(dayLabel('2026-11-20')).toBe('Thứ 6, 20/11');
-    expect(dayLabel('2026-11-22')).toBe('Chủ nhật, 22/11');
-    expect(dayFull('2026-11-22')).toBe('Chủ nhật · 22 tháng 11');
+    expect(dayLabel('2026-11-20')).toContain('Thứ Sáu, 20 tháng 11');
+    expect(dayLabel('2026-11-22')).toContain('Chủ nhật, 22 tháng 11');
+    expect(dayFull('2026-11-22')).toContain('Chủ nhật, 22 tháng 11');
   });
 });
 

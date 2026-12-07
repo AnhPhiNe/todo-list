@@ -66,17 +66,11 @@ describe('FeedbackModal', () => {
 
   const free = { displayName: null, avatarUrl: null, plan: 'free' as const, aiCredits: 5, aiUsed: 1 };
 
-  it('mời nhận 3 lượt cho góp ý đầu tiên và nói rõ thông tin liên hệ được lưu', () => {
+  it('không còn mời nhận lượt cho góp ý, vẫn nói rõ thông tin liên hệ được lưu', () => {
     useAuth.setState({ user: { id: 'beta-user' } as User, profile: free });
     render(<MemoryRouter><FeedbackModal /></MemoryRouter>);
-    expect(screen.getByText('Góp ý đầu tiên (từ 20 ký tự) được tặng thêm 3 lượt Trợ lý.')).toBeInTheDocument();
+    expect(screen.queryByText(/được tặng thêm/)).not.toBeInTheDocument();
     expect(screen.getByText(/Nhịp lưu thông tin này cùng góp ý/)).toBeInTheDocument();
-  });
-
-  it('ẩn lời mời khi đã nhận lượt tặng', () => {
-    useAuth.setState({ user: { id: 'beta-user' } as User, profile: { ...free, feedbackBonusGranted: true } });
-    render(<MemoryRouter><FeedbackModal /></MemoryRouter>);
-    expect(screen.queryByText(/được tặng thêm 3 lượt/)).not.toBeInTheDocument();
   });
 
   it('đọc lại hồ sơ sau khi gửi và báo lượt vừa được tặng', async () => {

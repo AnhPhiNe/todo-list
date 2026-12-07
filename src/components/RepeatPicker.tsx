@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGoogleBusy } from '../lib/googleCalendar';
-import { addDays, fmtClock, fromIso, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../lib/time';
+import { addDays, fmtClock, fmtDateShort, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../lib/time';
+import { DateInput, TimeInput } from './DateTimeFields';
 import { makeId } from '../store/seed';
 import {
   dayOfMonth, firstRepeatDate, followsSeriesTemplate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates, seriesInterval,
@@ -22,10 +23,7 @@ export function validRepeat(rule: RepeatRule | undefined, date: string) {
 type RepeatKind = '' | 'daily' | 'weekly' | 'monthly';
 const kindOf = (rule?: RepeatRule): RepeatKind => (!rule ? '' : seriesMonthDay(rule) !== undefined ? 'monthly' : rule.cadence);
 
-function dayLabel(date: string) {
-  const value = fromIso(date);
-  return `${WEEKDAY_SHORT[weekday(date)]} ${value.getDate()}/${value.getMonth() + 1}`;
-}
+const dayLabel = (date: string) => fmtDateShort(date);
 
 export function RepeatPicker({ rule, onChange, date, start, duration }: {
   rule?: RepeatRule; onChange: (rule?: RepeatRule) => void; date: string; start: number; duration: number;
@@ -81,7 +79,7 @@ export function RepeatPicker({ rule, onChange, date, start, duration }: {
             }}>{day}</button>)}
         </div>}
         <label className="repeat-field">Kết thúc (tuỳ chọn)
-          <input type="date" min={date} value={rule.until ?? ''} onChange={(e) => onChange({ ...rule, until: e.target.value || undefined })} />
+          <DateInput min={date} value={rule.until ?? ''} placeholder="Không có" onChange={(v) => onChange({ ...rule, until: v || undefined })} />
         </label>
         {dates.length > 0 ? <p className="repeat-note" aria-live="polite">Buổi sắp tới · {dates.slice(0, 4).map(dayLabel).join(' · ')}</p>
           : <p className="repeat-warning" role="alert">Chọn ít nhất một buổi trong khoảng ngày này.</p>}
@@ -147,8 +145,8 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
     return clash ? [`${dayLabel(day)} · ${clash}`] : [];
   });
   return <div className="repeat-editor repeat-move">
-    <label className="repeat-field">Ngày mới<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-    <label className="repeat-field">Giờ mới<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+    <label className="repeat-field">Ngày mới<DateInput value={date} onChange={setDate} /></label>
+    <label className="repeat-field">Giờ mới<TimeInput value={time} onChange={setTime} /></label>
     <label className="repeat-field">Áp dụng cho<select value={scope} onChange={(e) => setScope(e.target.value)}>
       <option value="one">Chỉ buổi này</option>
       <option value="future">{weeklyBranch ? `Các buổi ${WEEKDAY_LONG[weekday(task.repeatOn)].toLowerCase()} từ buổi này` : 'Từ buổi này trở đi'}</option>

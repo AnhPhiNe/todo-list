@@ -18,7 +18,7 @@ import {
   validDigestMinutes,
   type Reminder,
 } from '../lib/reminders';
-import { fmtClock, today } from '../lib/time';
+import { fmtClock, fmtDurationShort, parseClockLoose, today } from '../lib/time';
 import { useAuth } from '../store/auth';
 import { extendRepeatingTasks } from '../store/repeat';
 import { useStore } from '../store/store';
@@ -31,24 +31,14 @@ const fmtLead = (m: number) => (m === 0 ? 'Đúng giờ' : m % 60 === 0 ? `${m /
 const PREVIEW_TASK_TITLE = 'Viết báo cáo';
 const PREVIEW_DIGEST = { title: 'Nhịp ngày mới · 2 việc', body: '08:30 Họp nhóm\n14:00 Viết báo cáo' };
 
-const fmtLeadShort = (min: number) => {
-  if (min === 0) return 'Đúng giờ';
-  if (min < 60) return `${min}p`;
-  const h = Math.floor(min / 60);
-  const r = min % 60;
-  return r ? `${h}g${String(r).padStart(2, '0')}` : `${h}g`;
-};
+const fmtLeadShort = (min: number) => (min === 0 ? 'Đúng giờ' : fmtDurationShort(min));
 
 const LEAD_OPTIONS = NOTIFY_LEADS.map((m) => ({ value: m, label: fmtLeadShort(m), ariaLabel: fmtLead(m) }));
 const DIGEST_OPTIONS = DIGEST_TIMES.map((m) => ({ value: m, label: fmtClock(m) }));
 
 function parseClockInput(hhmm: string): number | null {
-  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
-  if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2]);
-  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
-  return h * 60 + min;
+  // gõ tay kiểu 24 giờ: "07:30", "730", "7h30"
+  return parseClockLoose(hhmm);
 }
 
 /** Mục "Thông báo" trong Cài đặt (desktop và mobile): bật/tắt rõ ràng, chọn 1 hàng kèm ô "Khác" nhập tự do, Bản tin nhịp sáng và gửi thử. */
@@ -369,7 +359,11 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
                 <label>
                   <span>Gửi lúc</span>
                   <input
-                    type="time"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="hh:mm"
+                    maxLength={5}
+                    lang="vi"
                     className="nseg-time"
                     aria-label="Giờ gửi bản tin sáng tùy chỉnh"
                     value={digestInput}

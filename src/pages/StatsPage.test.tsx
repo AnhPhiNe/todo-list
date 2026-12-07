@@ -28,9 +28,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe.each([
-  ['desktop', () => <StatsPage />],
-  ['mobile', () => <MobileStats />],
-])('Thống kê %s', (_name, view) => {
+  ['desktop', () => <StatsPage />, 'Nhịp trong tuần'],
+  ['mobile', () => <MobileStats />, 'Giữ thói quen theo ngày'],
+])('Thống kê %s', (_name, view, habitChart) => {
   it('tab mặc định là Tập trung: có so với kỳ trước, nhãn, giờ vàng; chưa hiện kế hoạch và thói quen', () => {
     render(<MemoryRouter initialEntries={['/thong-ke?r=7']}>{view()}</MemoryRouter>);
     expect(screen.getByRole('tab', { name: 'Tập trung' })).toHaveAttribute('aria-selected', 'true');
@@ -38,7 +38,7 @@ describe.each([
     expect(screen.getByRole('group', { name: 'So với 7 ngày liền trước' })).toBeInTheDocument();
     expect(screen.getByText('Phân bổ theo nhãn')).toBeInTheDocument();
     expect(screen.queryByText('Kế hoạch so với thực tế')).not.toBeInTheDocument();
-    expect(screen.queryByText('Giữ thói quen theo tuần')).not.toBeInTheDocument();
+    expect(screen.queryByText(habitChart)).not.toBeInTheDocument();
   });
 
   it('tab Kế hoạch có kế hoạch so với thực tế, việc hay bị dời và bị lỡ', () => {
@@ -52,9 +52,9 @@ describe.each([
     expect(screen.getByText('Việc bị lỡ')).toBeInTheDocument();
   });
 
-  it('tab Thói quen có đường giữ thói quen theo tuần', () => {
+  it('tab Thói quen có biểu đồ xu hướng thói quen', () => {
     render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}>{view()}</MemoryRouter>);
-    expect(screen.getByText('Giữ thói quen theo tuần')).toBeInTheDocument();
+    expect(screen.getByText(habitChart)).toBeInTheDocument();
     expect(screen.getByText('Duy trì thói quen')).toBeInTheDocument();
   });
 
@@ -64,7 +64,7 @@ describe.each([
     expect(screen.getByText('Việc bị lỡ')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'Thói quen' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('Giữ thói quen theo tuần')).toBeInTheDocument();
+    expect(screen.getByText(habitChart)).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('tablist'), { key: 'Home' });
     expect(screen.getByRole('tab', { name: 'Tập trung' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -73,5 +73,77 @@ describe.each([
     render(<MemoryRouter initialEntries={['/thong-ke?r=30&tab=ke-hoach']}>{view()}</MemoryRouter>);
     expect(screen.queryByText('Tập trung thực tế')).not.toBeInTheDocument();
     expect(screen.getByText(/chỉ xem theo 7 ngày/)).toBeInTheDocument();
+  });
+});
+
+describe('Thống kê desktop: bản v2', () => {
+  it('Tập trung không lặp số việc xong và thói quen của hai tab kia', () => {
+    render(<MemoryRouter initialEntries={['/thong-ke?r=7']}><StatsPage /></MemoryRouter>);
+    expect(screen.queryByText('Việc hoàn thành')).not.toBeInTheDocument();
+    expect(screen.queryByText('Duy trì thói quen')).not.toBeInTheDocument();
+    expect(screen.getByText('Giờ vàng trong ngày')).toBeInTheDocument();
+  });
+
+  it('Thói quen: hai thẻ theo đúng khoảng đang chọn, không nhãn khoảng thời gian riêng', () => {
+    render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}><StatsPage /></MemoryRouter>);
+    expect(screen.queryByText('4 tuần')).not.toBeInTheDocument();
+    expect(screen.queryByText('Luôn 6 tháng')).not.toBeInTheDocument();
+    expect(screen.queryByText('Theo tháng')).not.toBeInTheDocument();
+    expect(screen.getByText(/Mạnh nhất/)).toBeInTheDocument();
+    expect(screen.getByText('Từng thói quen')).toBeInTheDocument();
+  });
+
+  it('Thói quen: không có thói quen thì hiện màn trống có lối sang tạo; nhiều thói quen thì chia hai cột', () => {
+    const d = useStore.getState().data;
+    useStore.setState({ data: { ...d, habits: [] } });
+    const { unmount } = render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}><StatsPage /></MemoryRouter>);
+    expect(screen.getByText('Chưa có thói quen nào để thống kê')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Tạo thói quen/ })).toHaveAttribute('href', '/thoi-quen');
+    expect(screen.queryByText('0%')).not.toBeInTheDocument();
+    unmount();
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...d.habits[i % d.habits.length], id: `h-many-${i}`, name: `Thói quen ${i + 1}` }));
+    useStore.setState({ data: { ...d, habits: many } });
+    const { container } = render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}><StatsPage /></MemoryRouter>);
+    expect(container.querySelectorAll('.hrows li')).toHaveLength(9);
+    expect(container.querySelector('.hrows.two')).not.toBeNull();
+  });
+
+  it('Việc bị lỡ: Xếp lại mở trình sửa việc của đúng việc đó', async () => {
+    const LinkedTaskEditor = (await import('../components/LinkedTaskEditor')).default;
+    render(
+      <MemoryRouter initialEntries={['/thong-ke?r=7&tab=ke-hoach']}>
+        <StatsPage />
+        <LinkedTaskEditor mobile={false} />
+      </MemoryRouter>,
+    );
+    const list = screen.getByRole('region', { name: 'Việc bị lỡ' });
+    const first = list.querySelector('li .rl-nm')!.textContent!;
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: `Xếp lại: ${first}` }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName(/Sửa việc|Lên lịch/);
+    expect(screen.getByDisplayValue(first)).toBeInTheDocument();
+  });
+});
+
+describe('Thống kê mobile: bộ lọc khoảng thời gian', () => {
+  it('là ô chọn riêng (không phải thanh tab) và biểu đồ thói quen chạy theo khoảng đã chọn', () => {
+    render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}><MobileStats /></MemoryRouter>);
+    const sel = screen.getByRole('combobox', { name: 'Khoảng thời gian' });
+    expect(screen.getByText('7 ngày gần nhất')).toBeInTheDocument();
+    fireEvent.change(sel, { target: { value: '30' } });
+    expect(screen.getByText('Giữ thói quen theo tuần')).toBeInTheDocument();
+    expect(screen.getByText('4 tuần gần nhất')).toBeInTheDocument();
+    fireEvent.change(sel, { target: { value: '90' } });
+    expect(screen.getByText('12 tuần gần nhất')).toBeInTheDocument();
+    expect(screen.getByText('Từng thói quen')).toBeInTheDocument();
+  });
+
+  it('Kế hoạch: chưa có việc bị dời thì không hiện mục "Việc hay bị dời"', () => {
+    const d = useStore.getState().data;
+    useStore.setState({ data: { ...d, tasks: d.tasks.map((t) => ({ ...t, moves: undefined })) } });
+    render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=ke-hoach']}><MobileStats /></MemoryRouter>);
+    expect(screen.queryByText('Việc hay bị dời')).not.toBeInTheDocument();
+    expect(screen.getByText('Việc bị lỡ')).toBeInTheDocument();
   });
 });

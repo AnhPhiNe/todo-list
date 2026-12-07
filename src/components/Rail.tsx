@@ -1,6 +1,7 @@
 import { activeGoalCount } from '../lib/goals';
 import { useEffect, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { pageShowsUnscheduledCount, UNSCHEDULED } from '../lib/labels';
 import { askAgent } from '../lib/agentActions';
 import { fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
 import { useClock } from '../lib/useClock';
@@ -48,6 +49,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
   }, [liveRun, livePaused]);
 
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   // đang có phiên tập trung thì huy hiệu ở mục Tập trung đã đủ, không hiện thêm thẻ
   const next = liveRun ? null : nextUp(data, td, now);
 
@@ -58,7 +60,8 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
   const hDone = data.habits.filter((h) => h.log[td]).length;
 
   const extra = (key: string) => {
-    if (key === 'inbox' && inbox) return <em>{inbox}</em>;
+    // trang tự hiện số việc chưa xếp giờ thì thanh bên không nhắc lại con số đó
+    if (key === 'inbox' && inbox && !pageShowsUnscheduledCount(pathname)) return <em aria-label={`${inbox} việc ${UNSCHEDULED}`}>{inbox}</em>;
     if (key === 'goal' && goals) return <span className="ct">{goals}</span>;
     if (key === 'habit' && data.habits.length)
       return <span className="ct">{hDone === data.habits.length ? '✓' : `${hDone}/${data.habits.length}`}</span>;

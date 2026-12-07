@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { overlaps, type BusyBlock } from '../lib/calendar';
 import { GOOGLE_CALENDAR_PREVIEW, connectGoogleCalendar, refreshConnectedCalendar, useGoogleCalendar } from '../lib/googleCalendar';
-import { fmtClock, today } from '../lib/time';
+import { fmtClock, today, fmtStamp } from '../lib/time';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { ReplanButton } from './ReplanDialog';
@@ -42,7 +42,7 @@ export function GoogleBusyNotice({ date, blocks }: { date: string; blocks: reado
   });
   return <section className="calendar-connection" aria-label="Giờ bận Google Calendar">
     <small role="status">{calendar.status === 'loading' ? 'Đang cập nhật Google Calendar…' : 'Google Calendar'}
-      {calendar.updatedAt && <> · Cập nhật {new Date(calendar.updatedAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</>}</small>
+      {calendar.updatedAt && <> · Cập nhật {fmtStamp(calendar.updatedAt)}</>}</small>
     {calendar.error && <p role="alert">{calendar.error} <button type="button" disabled={connecting} aria-busy={connecting} onClick={connect}>{connecting ? 'Đang kết nối…' : 'Kết nối lại'}</button></p>}
     {error && <p role="alert">{error}</p>}
     {matching.length > 0 && <p><strong>Giờ bận</strong> {shown.join(', ')}{matching.length > shown.length && ` và ${matching.length - shown.length} khung khác`}</p>}

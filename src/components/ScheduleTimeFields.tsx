@@ -1,5 +1,6 @@
 import { useId, useState, type RefObject } from 'react';
-import { fmtClock, fmtDuration, parseClock } from '../lib/time';
+import { fmtClock, fmtDuration, fmtDurationShort, parseClock } from '../lib/time';
+import { TimeInput } from './DateTimeFields';
 import { DURATION_MIN, MAX_DURATION } from '../lib/taskEdit';
 
 const BASE = [15, 30, 45, 60];
@@ -33,7 +34,7 @@ export function ScheduleTimeFields({
   const expanded = more || custom;
   const chip = (value: number) => (
     <button key={value} type="button" className={`te-chip${minutes === value ? ' on' : ''}`}
-      aria-pressed={minutes === value} disabled={disabled} onClick={() => onDuration(String(value))}>{value}p</button>
+      aria-pressed={minutes === value} onClick={() => onDuration(String(value))}>{fmtDurationShort(value)}</button>
   );
 
   return (
@@ -41,17 +42,17 @@ export function ScheduleTimeFields({
       <div className="te-row te-clock-row">
         <label className="te-field">
           <span>Bắt đầu</span>
-          <input ref={startRef} type="time" className="te-input" value={start} disabled={disabled}
+          <TimeInput ref={startRef} className="te-input" value={start} disabled={disabled}
             aria-label="Giờ bắt đầu" aria-invalid={Boolean(startError)} aria-describedby={startError ? id + '-start' : undefined}
-            onChange={(e) => onStart(e.currentTarget.value)} onBlur={(e) => onStartBlur?.(e.currentTarget.value)} />
+            onChange={onStart} onBlur={(e) => onStartBlur?.(e.currentTarget.value)} />
         </label>
         <label className="te-field">
           <span>Kết thúc</span>
-          <input type="time" className="te-input" value={end} disabled={disabled || startMinute === null}
+          <TimeInput className="te-input" value={end} disabled={disabled || startMinute === null}
             aria-label="Giờ kết thúc" aria-invalid={Boolean(durationError && startMinute !== null)}
             aria-describedby={durationError ? id + '-duration' : endMinute === 1440 ? id + '-midnight' : undefined}
-            onChange={(e) => {
-              const minute = parseClock(e.currentTarget.value);
+            onChange={(value) => {
+              const minute = parseClock(value);
               if (startMinute !== null) onDuration(minute === null ? '' : String((minute === 0 ? 1440 : minute) - startMinute));
             }} />
         </label>
@@ -65,14 +66,14 @@ export function ScheduleTimeFields({
         <div className="te-chips" role="group" aria-labelledby={id + '-dl'}>
           {BASE.map(chip)}
           <button type="button" className={`te-chip${custom ? ' on' : expanded ? ' open' : ''}`} aria-pressed={custom} aria-expanded={expanded}
-            disabled={disabled} onClick={() => { if (!custom) setMore((v) => !v); }}>Khác</button>
+            onClick={() => { if (!custom) setMore((v) => !v); }}>Khác</button>
         </div>
         {expanded && (
           <div className="te-chips te-duration-more">
             {MORE.map(chip)}
             <label className="te-inline">
               <input type="number" inputMode="numeric" min={DURATION_MIN} max={MAX_DURATION} className="te-input"
-                value={duration} disabled={disabled} aria-label="Thời lượng (phút)" aria-invalid={Boolean(durationError)}
+                value={duration} aria-label="Thời lượng (phút)" aria-invalid={Boolean(durationError)}
                 aria-describedby={durationError ? id + '-duration' : undefined}
                 onChange={(e) => onDuration(e.currentTarget.value)} />
               <span className="te-unit">phút</span>

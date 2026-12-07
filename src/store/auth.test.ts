@@ -1,4 +1,4 @@
-import { FEEDBACK_BONUS_CREDITS, FREE_BETA_CREDITS, creditBreakdown, remainingCredits, trialQuotaLabel, trialQuotaShort, trialQuotaTiny, useAuth } from './auth';
+import { FREE_BETA_CREDITS, creditBreakdown, remainingCredits, trialQuotaLabel, trialQuotaShort, trialQuotaTiny, useAuth } from './auth';
 
 it('hiển thị và gỡ miễn lượt theo quota trả về từ máy chủ', () => {
   useAuth.getState().setProfile({ displayName: null, avatarUrl: null, plan: 'free', aiCredits: 10, aiUsed: 10 });
@@ -16,7 +16,6 @@ it('hiển thị và gỡ miễn lượt theo quota trả về từ máy chủ',
 
 it('tài khoản mới có 3 lượt, nhãn nói rõ duyệt đề xuất không tốn lượt', () => {
   expect(FREE_BETA_CREDITS).toBe(3);
-  expect(FEEDBACK_BONUS_CREDITS).toBe(3);
   const profile = { displayName: null, avatarUrl: null, plan: 'free' as const, aiCredits: 5, aiUsed: 2 };
   expect(trialQuotaLabel(profile)).toBe('Còn 3/5 lượt · duyệt đề xuất không tốn lượt');
   expect(trialQuotaShort(profile)).toBe('Còn 3/5 lượt AI');

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { currentGoogleBusy, refreshConnectedCalendar, useGoogleCalendar } from '../lib/googleCalendar';
 import { planDayChanges, suggestNextDay, type DayMove } from '../lib/replan';
-import { fmtClock, nowMinutes, today } from '../lib/time';
+import { fmtClock, nowMinutes, today, fmtStamp } from '../lib/time';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { workspaceAccount } from '../store/workspace';
@@ -103,7 +103,7 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
 
   const content = <>
         <header><h2>{date === today() ? 'Xếp lại hôm nay' : 'Xếp lại lịch'}</h2><button type="button" onClick={onClose} aria-label="Đóng">×</button></header>
-        {updatedAt && owner === initialOwner && <p className="day-replan-updated">Lịch Google cập nhật {new Date(updatedAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>}
+        {updatedAt && owner === initialOwner && <p className="day-replan-updated">Lịch Google cập nhật {fmtStamp(updatedAt)}</p>}
         {owner !== initialOwner ? <p role="alert">Tài khoản đã thay đổi. Hãy mở lại lịch.</p>
         : busy ? <p role="status">Đang kiểm tra lịch…</p>
         : error ? <><p role="alert">{error}</p><button type="button" onClick={() => setAttempt((n) => n + 1)}>Thử lại</button></>

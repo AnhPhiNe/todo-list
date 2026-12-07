@@ -141,10 +141,12 @@ interface HabitProps {
   weeks: HabitWeek[];
   rise: boolean;
   compact?: boolean;
+  /** mỗi điểm là một ngày (khi xem 7 ngày), không phải một tuần */
+  byDay?: boolean;
 }
 
 /** Tỉ lệ giữ thói quen theo tuần, 8 tuần gần nhất: một đường xanh mạ non (Meadow Mint, màu của sự lớn lên). */
-export function HabitWeeksChart({ weeks, rise, compact = false }: HabitProps) {
+export function HabitWeeksChart({ weeks, rise, compact = false, byDay = false }: HabitProps) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const H = compact ? 158 : 190;
   const L = compact ? 38 : 44;
@@ -171,7 +173,7 @@ export function HabitWeeksChart({ weeks, rise, compact = false }: HabitProps) {
   return (
     <div className="sc" ref={ref}>
       {W > 0 && (
-        <svg className={'sc-svg' + (rise ? ' rise' : '')} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Tỉ lệ giữ thói quen theo tuần, ${n} tuần gần nhất. ${summary}`}>
+        <svg className={'sc-svg' + (rise ? ' rise' : '')} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Tỉ lệ giữ thói quen theo ${byDay ? 'ngày' : 'tuần'}, ${n} ${byDay ? 'ngày' : 'tuần'} gần nhất. ${summary}`}>
           {[0, 50, 100].map((g) => (
             <g key={g}>
               <line className={g === 0 ? 'sc-gl base' : 'sc-gl'} x1={L} x2={W - R} y1={yv(g)} y2={yv(g)} />

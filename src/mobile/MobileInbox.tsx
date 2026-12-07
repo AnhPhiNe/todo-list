@@ -16,6 +16,8 @@ import { BatchSchedulePreview } from '../components/BatchSchedulePreview';
 import { EmptyState } from '../components/EmptyState';
 import { TaskEditor } from '../components/TaskEditor';
 import { MIcon } from './MobileIcons';
+import { AiScheduleButton } from './AiScheduleButton';
+import { QUICK_PLAN_LABEL, TODAY_ACTION, UNSCHEDULED } from '../lib/labels';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
 
 type CardDir = 'today' | 'later' | 'sched' | 'gone';
@@ -23,7 +25,7 @@ const SWIPE_STAMP: Record<CardDir, [string, string]> = {
   today: ['Hôm nay', '#9BF0C6'],
   later: ['Để sau', '#C9D6FF'],
   sched: ['Lên lịch', '#FFD27A'],
-  gone: ['Bỏ', '#FFB4A4'],
+  gone: ['Xóa', '#FFB4A4'],
 };
 
 function pickCardSwipe(dx: number, dy: number): CardDir | null {
@@ -93,7 +95,7 @@ export function MobileInbox() {
 
   const askAutoPlan = () => {
     askAgent('Xếp giúp mình các việc trong Hộp việc vào lịch trống hợp lý nhất hôm nay và ngày mai nhé.', {
-      fallback: { label: 'Dùng Nhịp tự xếp ngay', run: runFallbackAutoPlan },
+      fallback: { label: QUICK_PLAN_LABEL, run: runFallbackAutoPlan },
     });
   };
 
@@ -160,7 +162,7 @@ export function MobileInbox() {
     patchTask(
       top.id,
       { status: 'scheduled', date: today, start: todayStart ?? undefined },
-      todayStart === null ? `Đã đưa “${top.title}” vào Hôm nay · chưa có giờ` : `Đã xếp lúc ${fmtClock(todayStart)}`,
+      todayStart === null ? `Đã đưa “${top.title}” vào Hôm nay · ${UNSCHEDULED}` : `Đã xếp lúc ${fmtClock(todayStart)}`,
     );
   };
 
@@ -181,9 +183,7 @@ export function MobileInbox() {
             <button type="button" className={mode === 'cards' ? 'on' : ''} onClick={() => setMode('cards')}>Từng việc</button>
           </div>
           {mode === 'list' && (
-            <button type="button" className="m-icon-btn m-icon-btn--ai" onClick={askAutoPlan} aria-label="Nhịp tự xếp">
-              <MIcon name="firefly" size={17} />
-            </button>
+            <AiScheduleButton onClick={askAutoPlan} />
           )}
         </div>
       </header>
@@ -198,7 +198,7 @@ export function MobileInbox() {
                 className={`m-btn m-num${filter === 'all' ? ' m-btn--primary' : ''}`}
                 onClick={() => setFilter('all')}
               >
-                Tất cả <b style={{ opacity: 0.8 }}>{inboxAll.length}</b>
+                Tất cả
               </button>
               {data.labels.map((l) => {
                 const cnt = inboxAll.filter((t) => t.labelId === l.id).length;
@@ -241,7 +241,7 @@ export function MobileInbox() {
                         key={t.id}
                         type="button"
                         className={'m-list-row' + (freshIds.has(t.id) ? ' m-fresh' : '')}
-                        aria-label={[t.title, t.urgent ? 'gấp' : '', lb?.name ?? 'Cá nhân', fmtDuration(t.duration), dInfo?.text, age >= 7 ? `để ${age} ngày` : ''].filter(Boolean).join(', ')}
+                        aria-label={[t.title, t.urgent ? 'gấp' : '', lb?.name ?? 'Cá nhân', fmtDuration(t.duration), dInfo?.text, age >= 7 ? `nằm ${age} ngày chưa đụng` : ''].filter(Boolean).join(', ')}
                         onClick={() => {
                           setEditing(false);
                           setActiveId(t.id);
@@ -275,7 +275,7 @@ export function MobileInbox() {
                             {age >= 7 && (
                               <>
                                 <span>·</span>
-                                <span style={{ color: '#FFD27A' }}>để {age} ngày</span>
+                                <span style={{ color: 'rgba(255,255,255,0.72)' }}>nằm {age} ngày</span>
                               </>
                             )}
                           </div>
@@ -292,7 +292,7 @@ export function MobileInbox() {
           /* Từng việc mode */
           <div style={{ flex: 1, minHeight: 0, padding: '4px 16px calc(max(10px, env(safe-area-inset-bottom)) + 74px)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div className="m-num" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: 'rgba(255,255,255,0.6)', flexShrink: 0 }}>
-              <span>{filtered.length} việc chờ xếp{filter !== 'all' ? ` · ${labelsById.get(filter)?.name ?? 'Nhãn đã chọn'}` : ''}</span>
+              <span>{filtered.length} việc {UNSCHEDULED}{filter !== 'all' ? ` · ${labelsById.get(filter)?.name ?? 'Nhãn đã chọn'}` : ''}</span>
             </div>
 
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 0' }}>
@@ -362,7 +362,7 @@ export function MobileInbox() {
                         {top.urgent ? (
                           <span className="m-slot-coral" style={{ padding: '2px 10px', borderRadius: 999, color: '#FFB4A4', fontWeight: 700, flexShrink: 0 }}>Gấp</span>
                         ) : age >= 7 ? (
-                          <span className="m-num" style={{ color: '#FFD27A', flexShrink: 0 }}>để {age} ngày</span>
+                          <span className="m-num" style={{ color: 'rgba(255,255,255,0.72)', flexShrink: 0 }}>nằm {age} ngày</span>
                         ) : null}
                         <button
                           type="button"
@@ -401,10 +401,10 @@ export function MobileInbox() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, paddingTop: 8, flexShrink: 0 }}>
-              <button type="button" className="m-btn m-btn--primary m-btn--tall" style={{ whiteSpace: 'normal' }} onClick={(e) => cardAct('today', e.currentTarget)} disabled={!filtered.length}><MIcon name="sun" size={16} /> {todayStart === null && topCard ? 'Hôm nay · chưa có giờ' : 'Hôm nay'}</button>
-              <button type="button" className="m-btn m-btn--tall" onClick={() => cardAct('later')} disabled={!filtered.length}><MIcon name="moon" size={16} /> Để sau</button>
+              <button type="button" className="m-btn m-btn--primary m-btn--tall" style={{ whiteSpace: 'normal' }} onClick={(e) => cardAct('today', e.currentTarget)} disabled={!filtered.length}><MIcon name="sun" size={16} /> {TODAY_ACTION}</button>
+              <button type="button" className="m-btn m-btn--tall" onClick={() => cardAct('later')} disabled={!filtered.length}><MIcon name="later" size={16} /> Để sau</button>
               <button type="button" className="m-btn m-btn--tall" onClick={(e) => cardAct('sched', e.currentTarget)} disabled={!filtered.length}><MIcon name="cal" size={16} /> Lên lịch</button>
-              <button type="button" className="m-btn m-btn--coral m-btn--tall" onClick={() => cardAct('gone')} disabled={!filtered.length}><MIcon name="trash" size={16} /> Bỏ</button>
+              <button type="button" className="m-btn m-btn--coral m-btn--tall" onClick={() => cardAct('gone')} disabled={!filtered.length}><MIcon name="trash" size={16} /> Xóa</button>
             </div>
           </div>
         )}

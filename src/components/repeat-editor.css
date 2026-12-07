@@ -13,3 +13,5 @@
 .repeat-move { width:100%; }
 .pg-cal .pop:has(.repeat-editor) { max-height:min(72vh,calc(100dvh - var(--repeat-pop-y,10px) - 10px)); overflow-y:auto; }
 @media (pointer:coarse) { .repeat-days button { min-height:44px; } }
+
+.repeat-field .vi-date { --vi-pad:9px; }

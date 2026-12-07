@@ -175,7 +175,7 @@ describe('TaskEditor (hộp thoại)', () => {
     fireEvent.change(screen.getByLabelText('Ngày làm'), { target: { value: '2026-12-04' } });
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '14:00' } });
     await user.click(screen.getByRole('button', { name: 'Khác' }));
-    await user.click(screen.getByRole('button', { name: '90p' }));
+    await user.click(screen.getByRole('button', { name: '1g30' }));
     await user.click(screen.getByText('Hạn chót và trạng thái'));
     await user.click(screen.getByRole('checkbox', { name: 'Gấp' }));
     await user.click(screen.getByRole('button', { name: 'Lưu' }));

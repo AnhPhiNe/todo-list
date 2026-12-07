@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { FLOWERS, Plant, TodayPlant } from './Plant';
 import { hexA } from '../../lib/color';
 import { monthGrid, type Ev } from '../../lib/calendar';
-import { fmtClock, fmtDuration, fromIso, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+import { fmtClock, fmtDateLong, fmtDateShort, fmtDuration, fromIso, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import type { Label } from '../../store/types';
 
 export const MAX_CELL_TASKS = 3;
@@ -51,7 +51,7 @@ export function MonthView({
   onMoveDay,
   onDragTaskChange,
 }: Props) {
-  const { month, days } = monthGrid(anchor);
+  const { month, days, weeks } = monthGrid(anchor);
   const [overDay, setOverDay] = useState<IsoDate | null>(null);
   const draggingRef = useRef(false);
 
@@ -62,7 +62,7 @@ export function MonthView({
           <span key={w}>{w}</span>
         ))}
       </div>
-      <div className="mg">
+      <div className="mg" style={{ gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` }}>
         {days.map((d) => {
           const xs = eventsOn(d);
           const p = dayProgress(xs, d, today, now);
@@ -86,7 +86,7 @@ export function MonthView({
                 (overDay === d ? ' over' : '')
               }
               data-dn={d}
-              title={`${dm.getDate()}/${dm.getMonth() + 1} · ${xs.length} việc · ${fmtDuration(xs.reduce((a, e) => a + e.duration, 0))}`}
+              title={`${fmtDateShort(d, today)} · ${xs.length} việc · ${fmtDuration(xs.reduce((a, e) => a + e.duration, 0))}`}
               onClick={() => {
                 if (draggingRef.current) return;
                 onSelect(d);
@@ -122,7 +122,7 @@ export function MonthView({
                 <span className="dn">{dm.getDate()}</span>
               </div>
               {hasTasks && (
-                <div className="mevs" role="list" aria-label={`Việc ngày ${dm.getDate()}/${dm.getMonth() + 1}`}>
+                <div className="mevs" role="list" aria-label={`Việc ${fmtDateLong(d, today)}`}>
                   {visible.map((e) => {
                     const c = labelOf(e.labelId).color;
                     return (

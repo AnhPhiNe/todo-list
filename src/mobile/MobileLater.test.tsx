@@ -57,7 +57,7 @@ describe('Để sau & Đã xong', () => {
     open('/de-sau');
     fireEvent.click(await screen.findByRole('button', { name: 'Đưa về Hộp việc: Việc A' }));
     expect(get('a')?.status).toBe('inbox');
-    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay: Việc B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Làm hôm nay: Việc B' }));
     expect(get('b')?.status).toBe('scheduled');
     expect(get('b')?.date).toBe(today());
     fireEvent.click(screen.getByRole('button', { name: 'Xóa: Việc C' }));

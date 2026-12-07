@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { longestStreak, matrix12, MATRIX_WEEKS, rate30, restLeft, streak, worstDay } from '../../lib/habits';
 import type { Habit, Label } from '../../store/types';
-import { colorVar, dm, WL, WN } from './parts';
+import { colorVar, dm, Flame, WL, WN } from './parts';
 
 interface Props {
   habit: Habit;
@@ -21,6 +21,14 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
     [h, today],
   );
   const rows = useMemo(() => matrix12(h, today), [h, today]);
+  /** độ đậm theo tuần: tuần đạt đủ số buổi đậm nhất, tuần đạt được nửa vừa, còn lại nhạt (0..2) */
+  const levels = useMemo(() => {
+    const per = Math.max(1, Math.min(7, h.perWeek));
+    return Array.from({ length: MATRIX_WEEKS }, (_, c) => {
+      const n = rows.reduce((a, row) => a + (row[c].state === 'done' ? 1 : 0), 0);
+      return n >= per ? 2 : n * 2 >= per ? 1 : 0;
+    });
+  }, [rows, h.perWeek]);
   const gridRef = useRef<HTMLDivElement>(null);
   // ô giữ tab (chỉ một ô trong cả bảng nằm trong thứ tự Tab, các ô khác dùng phím mũi tên)
   const [tabDate, setTabDate] = useState<string | null>(null);
@@ -51,17 +59,39 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
   const { now, best, rate, rest, worst } = stats;
   return (
     <aside className="dt" aria-label={`Chi tiết thói quen ${h.name}, ${label.name}, ${h.perWeek} lần mỗi tuần${h.at ? `, ${h.at}` : ''}, chuỗi hiện tại ${now} ngày`}>
-      <div>
-        <h2>{h.name}</h2>
+      <div className="dt-hd" style={colorVar(label.color)}>
+        <div className="dt-ttl">
+          <h2>{h.name}</h2>
+          <div className="sub">
+            <i aria-hidden="true" />
+            {label.name}
+            {h.at ? ` · ${h.at}` : ''} · {h.perWeek}/tuần
+          </div>
+        </div>
+        <div className="dt-tools">
+          <button className="ib" type="button" data-hpop-opener onClick={onEdit} aria-label={`Sửa thói quen ${h.name}`} title="Sửa">
+            <Icon name="pen" />
+          </button>
+          <button className="ib del" type="button" onClick={onDelete} aria-label={`Xóa thói quen ${h.name}`} title="Xóa">
+            <Icon name="trash" />
+          </button>
+        </div>
       </div>
       <div className="st3">
-        <div>
-          <b>{best} ngày</b>
+        <div className={'now' + (now >= 7 ? ' hot' : '')} title="Chuỗi hiện tại">
+          <b>
+            <Flame dim={now === 0} />
+            {now}
+          </b>
+          <span>đang giữ</span>
+        </div>
+        <div title="Chuỗi dài nhất">
+          <b>{best}</b>
           <span>dài nhất</span>
         </div>
-        <div>
+        <div title="Tỉ lệ 30 ngày qua">
           <b className={rate >= 70 ? 'hi' : undefined}>{rate}%</b>
-          <span>30 ngày qua</span>
+          <span>30 ngày</span>
         </div>
       </div>
       {h.perWeek !== 7 && (
@@ -80,33 +110,36 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
       <div className="hmbox" style={colorVar(label.color)}>
         <div className="hm-top">
           <div className="k">12 tuần gần nhất</div>
+          <div className="hm-scale" aria-hidden="true" title="Tuần đạt đủ số buổi thì ô đậm hơn">
+            <i />
+            <i className="d l0" />
+            <i className="d l1" />
+            <i className="d l2" />
+          </div>
         </div>
         <div className="hm" ref={gridRef} role="group" aria-label="12 tuần gần nhất, bấm một ô để tick bù" onKeyDown={onGridKey}>
           {rows.map((row, r) => (
-            <HmRow key={r} r={r} row={row} name={h.name} tabStop={tabStop} onToggleDay={onToggleDay} onFocusCell={setTabDate} />
+            <HmRow key={r} r={r} row={row} levels={levels} name={h.name} tabStop={tabStop} onToggleDay={onToggleDay} onFocusCell={setTabDate} />
           ))}
         </div>
       </div>
       {worst && (
         <div className="tip2">
-          <Icon name="spark" />
-          <div>
-            Hay lỡ <b>{WL[worst.weekday]}</b> ({worst.misses}/{worst.weeks} tuần)
-            <br />
-            <button className="b sm w" type="button" onClick={() => onReminder(worst.weekday)}>
-              Đặt nhắc trên Lịch
-            </button>
+          <span className="tip2-ic" aria-hidden="true">
+            <Icon name="spark" />
+          </span>
+          <div className="tip2-tx">
+            Hay lỡ <b>{WL[worst.weekday]}</b>
+            <small>
+              {worst.misses}/{worst.weeks} tuần gần đây
+            </small>
           </div>
+          <button className="tip2-b" type="button" onClick={() => onReminder(worst.weekday)} aria-label={`Đặt nhắc ${WL[worst.weekday]} trên Lịch`} title="Đặt nhắc trên Lịch">
+            <Icon name="bell" />
+            Đặt nhắc
+          </button>
         </div>
       )}
-      <div className="dt-acts">
-        <button className="b sm" type="button" data-hpop-opener onClick={onEdit}>
-          Sửa
-        </button>
-        <button className="b sm" type="button" style={{ color: '#FFB4A4' }} onClick={onDelete}>
-          Xóa
-        </button>
-      </div>
     </aside>
   );
 }
@@ -114,6 +147,7 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
 function HmRow({
   r,
   row,
+  levels,
   name,
   tabStop,
   onToggleDay,
@@ -121,6 +155,7 @@ function HmRow({
 }: {
   r: number;
   row: ReturnType<typeof matrix12>[number];
+  levels: number[];
   name: string;
   tabStop: string;
   onToggleDay: (date: string) => void;
@@ -128,7 +163,7 @@ function HmRow({
 }) {
   return (
     <>
-      <span>{r % 2 === 0 ? WN[r] : ''}</span>
+      <span>{WN[r]}</span>
       {row.map((cell, c) => {
         if (cell.state === 'future') return <i key={cell.date} className="f" />;
         const done = cell.state === 'done';
@@ -139,7 +174,7 @@ function HmRow({
             type="button"
             data-r={r}
             data-c={c}
-            className={(done ? 'd' : '') + (cell.isToday ? ' t' : '')}
+            className={(done ? `d l${levels[c]}` : '') + (cell.isToday ? ' t' : '')}
             title={title}
             aria-label={`${name}, ${title}`}
             aria-pressed={done}

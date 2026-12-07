@@ -5,6 +5,7 @@ import {
   compareRanges,
   fmtCompact,
   habitRateByWeek,
+  habitRateSeries,
   hasMoveData,
   isoWeekKey,
   missedTasks,
@@ -219,6 +220,21 @@ describe('tỉ lệ giữ thói quen theo tuần', () => {
 
   it('không có thói quen thì toàn null', () => {
     expect(habitRateByWeek([], today).every((w) => w.pct === null)).toBe(true);
+  });
+
+  it('theo đúng khoảng đang xem: 7 ngày theo ngày, 30 ngày 4 tuần, 3 tháng 12 tuần', () => {
+    // làm 5 ngày gần nhất (trừ hôm qua), bắt đầu từ 10 ngày trước
+    const log = [today, ...lastDays(4, addDays(today, -2)), addDays(today, -10)];
+    const d7 = habitRateSeries([habit('h', log)], today, 7);
+    expect(d7.byDay).toBe(true);
+    expect(d7.caption).toBe('7 ngày gần nhất');
+    expect(d7.points).toHaveLength(7);
+    expect(d7.points[6]).toMatchObject({ end: today, pct: 100, isCurrent: true, short: 'T3', label: 'T3 24/11' });
+    expect(d7.points[5].pct).toBe(0);
+    const d30 = habitRateSeries([habit('h', log)], today, 30);
+    expect(d30).toMatchObject({ byDay: false, caption: '4 tuần gần nhất' });
+    expect(d30.points).toHaveLength(4);
+    expect(habitRateSeries([], today, 90).points).toHaveLength(12);
   });
 });
 

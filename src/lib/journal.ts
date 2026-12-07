@@ -1,6 +1,6 @@
 /** Logic thuần của trang Nhật ký: cảm xúc, chuỗi ngày, ma trận 4 tuần, lời chào, nháp. */
 import type { JournalEntry } from '../store/types';
-import { addDays, startOfWeek, fromIso, weekday, type IsoDate } from './time';
+import { addDays, startOfWeek, fmtDate, fmtDateLong, type IsoDate } from './time';
 
 /** Sau nửa đêm vẫn khép ngày cũ cho đến 04:00. */
 export function journalDay(calendarDay: IsoDate, minute: number): IsoDate {
@@ -83,24 +83,19 @@ export function greeting(minutes: number): string {
   return 'Buổi tối của bạn thế nào?';
 }
 
-const DAY_NAMES = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'] as const;
-
-/** "Thứ 6, 20/11" */
+/** Dạng ngày dài dùng chung toàn app: "Thứ Sáu, 20 tháng 11" (có năm khi khác năm). */
 export function dayLabel(date: IsoDate): string {
-  const d = fromIso(date);
-  return `${DAY_NAMES[weekday(date)]}, ${d.getDate()}/${d.getMonth() + 1}`;
+  return fmtDateLong(date);
 }
 
-/** "Thứ 6 · 20 tháng 11" */
+/** Như dayLabel; giữ tên cũ cho các chỗ đang gọi. */
 export function dayFull(date: IsoDate): string {
-  const d = fromIso(date);
-  return `${DAY_NAMES[weekday(date)]} · ${d.getDate()} tháng ${d.getMonth() + 1}`;
+  return fmtDateLong(date);
 }
 
 /** "20/11" */
 export function dayShort(date: IsoDate): string {
-  const d = fromIso(date);
-  return `${d.getDate()}/${d.getMonth() + 1}`;
+  return fmtDate(date);
 }
 
 /** Số ngày liên tiếp có nhật ký. Hôm nay chưa viết thì chuỗi vẫn tính tới hôm qua (chưa bị đứt). */

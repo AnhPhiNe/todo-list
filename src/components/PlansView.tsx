@@ -1,3 +1,4 @@
+import { fmtDateFull, toIso } from '../lib/time';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { listMyCreditKeys, redeemCreditKey, type CreditKeyRecord } from '../lib/credits';
 import { CONTACT_THREADS_URL, PLAN_NO_EXPIRY, PLAN_UNIT_NOTE, PLANS, REFUND_NOTE, bestValuePlanId, fmtVnd, savingsPct } from '../lib/plans';
@@ -12,7 +13,7 @@ type Feedback = { tone: 'ok' | 'err'; text: string } | null;
 function fmtDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  return fmtDateFull(toIso(d));
 }
 
 /** Phần thân trang "Gói và lượt", dùng chung cho desktop và điện thoại. */

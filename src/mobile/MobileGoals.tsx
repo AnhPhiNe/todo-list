@@ -8,14 +8,13 @@ import {
   goalTaskWhen,
   indexTasks,
   MAX_HOURS_PER_WEEK,
-  maxDue,
   nextTask,
   pace,
   progress,
   validateGoalForm,
 } from '../lib/goals';
 import { DEFAULT_GOAL_HOURS, defaultGoalLabel, exampleLabelId, GOAL_EXAMPLES, goalExtrasSummary, type GoalExample } from '../lib/goalForm';
-import { addDays, diffDays, fromIso } from '../lib/time';
+import { diffDays, fmtDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { addGoalTask, createGoal, sendMilestoneToInbox, toggleGoalTask } from '../store/goals';
 import { useStore } from '../store/store';
@@ -24,6 +23,7 @@ import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
 import { MobileGoalEditSheet } from './MobileGoalEditSheet';
 import { MobileGoalHabits } from './MobileGoalHabits';
+import { GoalDuePicker } from '../components/GoalDuePicker';
 import './goals-habits-m.css';
 import { useHorizontalSwipe } from './useSwipeX';
 
@@ -137,9 +137,8 @@ export function MobileGoals() {
             const next = nextTask(g, taskIndex);
             const msIndex = Math.min(currentMilestone(g, taskIndex), Math.max(0, g.milestones.length - 1));
             const curMs = g.milestones[msIndex];
-            const dueObj = g.due ? fromIso(g.due) : null;
             const daysLeft = g.due ? diffDays(g.due, today) : null;
-            const dueLabel = dueObj ? `${String(dueObj.getDate()).padStart(2, '0')}/${String(dueObj.getMonth() + 1).padStart(2, '0')} · còn ${Math.max(0, daysLeft ?? 0)} ngày` : 'Chưa đặt hạn';
+            const dueLabel = g.due ? `${fmtDate(g.due, today)} (còn ${Math.max(0, daysLeft ?? 0)} ngày)` : 'Chưa đặt hạn';
 
             return (
               <>
@@ -338,10 +337,10 @@ export function MobileGoals() {
       </BottomSheet>
 
       {/* New Goal Sheet */}
-      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Tạo mục tiêu mới" initialFocus={goalInput}>
+      <BottomSheet open={newOpen} onClose={() => setNewOpen(false)} label="Mục tiêu mới" initialFocus={goalInput}>
         <div className="m-sheet-body">
           <div className="m-sheet-head">
-            <h3>Tạo mục tiêu mới</h3>
+            <h3>Mục tiêu mới</h3>
             <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
           <input ref={goalInput} className="m-input" value={gTitle} onChange={(e) => setGTitle(e.target.value)} placeholder="Tên mục tiêu (vd: Thi TOEIC)" aria-label="Tên mục tiêu" />
@@ -357,10 +356,10 @@ export function MobileGoals() {
           )}
           <input className="m-input" value={gDoneWhen} onChange={(e) => setGDoneWhen(e.target.value)} placeholder="Xong khi đạt (vd: 750 điểm, chạy 5 km)" aria-label="Xong khi đạt" />
           {formHints.doneWhen && <div className="m-edit-hint">{formHints.doneWhen}</div>}
-          <label className="m-edit-label">
+          <div className="m-edit-label">
             Hạn chót
-            <input type="date" className="m-input m-num" min={addDays(today, 1)} max={maxDue(today)} value={gDue} onChange={(e) => e.target.value && setGDue(e.target.value)} />
-          </label>
+            <GoalDuePicker value={gDue} today={today} onChange={setGDue} size="lg" />
+          </div>
           <div className={`m-edit-hint${formHints.time.tone === 'ok' ? ' ok' : ''}`}>{formHints.time.text}</div>
           <button type="button" className="m-goal-more" aria-expanded={gMore} aria-controls={gMore ? 'mGoalMore' : undefined} onClick={() => setGMore((v) => !v)}>
             <MIcon name={gMore ? 'chevD' : 'chevR'} size={14} />
