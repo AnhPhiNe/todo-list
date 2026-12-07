@@ -358,6 +358,8 @@ async def _run(
     config = {"configurable": {"thread_id": thread_id}}
     t0 = time.perf_counter()
     tools_used: list[str] = []
+    # lỗi công cụ (chuỗi do máy chủ soạn, cắt ngắn) để chẩn đoán lượt hỏng từ nhật ký mà không cần người dùng chụp màn hình
+    tool_errors: list[str] = []
     plan_tokens = 0
     completed = settled = False
     proposal: list[dict] | None = None
@@ -387,7 +389,10 @@ async def _run(
                     elif node == "tools" and update:
                         for m in update.get("messages", []):
                             if isinstance(m, ToolMessage):
-                                yield _sse("step", {"tool": m.name, "phase": "end", **_short(str(m.content))})
+                                short = _short(str(m.content))
+                                if short.get("error") and len(tool_errors) < 8:
+                                    tool_errors.append(f"{m.name}: {str(short['error'])[:120]}")
+                                yield _sse("step", {"tool": m.name, "phase": "end", **short})
                     elif node == "guard" and update and update.get("guard_notes"):
                         yield _sse("step", {"tool": "guard", "phase": "end", "ok": False, "notes": update["guard_notes"]})
             state = await graph.aget_state(config)
@@ -412,6 +417,7 @@ async def _run(
             "image": image is not None,
             "budget_stopped": meter.budget_stopped,
             "tools_called": tools_used,
+            "tool_errors": tool_errors,
             "ops_proposed": len(state.values.get("ops") or []),
             "guard_dropped": len(state.values.get("guard_notes") or []),
             "pending": pending,
