@@ -122,6 +122,13 @@ export function trialQuotaShort(profile: UserProfile | null): string {
   return `${creditsPhrase(profile)} AI`;
 }
 
+/** Nhãn lượt rất gọn cho đầu trang Trợ lý trên điện thoại (chỗ hẹp cạnh tên trang); câu đầy đủ đặt ở title. */
+export function trialQuotaTiny(profile: UserProfile | null): string {
+  if (profile?.aiTrialExempt) return '∞ lượt';
+  if (profile?.plan === 'pro') return 'Pro';
+  return `${remainingCredits(profile)} lượt`;
+}
+
 export const useAuth = create<AuthState>()((set, get) => ({
   configured: isSupabaseConfigured,
   ready: !isSupabaseConfigured,

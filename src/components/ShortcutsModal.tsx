@@ -1,11 +1,12 @@
+import { modKeyLabel } from '../lib/keys';
 import { Icon } from './Icon';
 
 const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
   {
     title: 'Mọi trang',
     rows: [
-      ['Ctrl K', 'Hỏi Nhịp, tìm trang và việc, thêm việc nhanh'],
-      ['Ctrl Z', 'Hoàn tác thay đổi gần nhất'],
+      [modKeyLabel('K'), 'Tìm trang và việc, thêm việc nhanh hoặc hỏi Trợ lý'],
+      [modKeyLabel('Z'), 'Hoàn tác thay đổi gần nhất'],
       ['?', 'Mở bảng này'],
       ['Esc', 'Đóng cửa sổ'],
     ],

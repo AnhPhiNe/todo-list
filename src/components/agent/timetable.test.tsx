@@ -3,7 +3,8 @@ import type { AgentOp } from '../../lib/agentClient';
 import { applyOps, entityKeys } from '../../lib/agentOps';
 import { emptyData } from '../../store/seed';
 import { groupSteps } from './AgentChat';
-import { CompactLine, SERIES_GROUP, conflictText, groupByDay, groupTitle } from './proposalParts';
+import { CompactLine, ProposalTags, SERIES_GROUP, conflictText, groupByDay, groupTitle, initialChoice, needsOptIn } from './proposalParts';
+import type { Proposal } from '../../store/assistant';
 
 let n = 0;
 const series = (title: string, weekdays: number[], start: number, extra: Record<string, unknown> = {}): AgentOp => ({
@@ -49,6 +50,27 @@ describe('thời khóa biểu (nhiều chuỗi lặp)', () => {
     const move: AgentOp = { id: 'm', type: 'reschedule_series', preview: 'Đổi lịch', risk: 'low', args: { series_id: 'x', from_date: '2026-11-23', weekdays: [1], start: 600 } };
     const keys = groupByDay([move, series('a', [0], 420), series('b', [1], 480), series('c', [2], 540)]).map(([k]) => k);
     expect(keys).toEqual([SERIES_GROUP]);
+  });
+
+  it('sửa hay xóa cả chuỗi: nhóm lịch lặp, một dòng ngắn, dòng xóa có thẻ và phải tự tích như mọi đề xuất xóa', () => {
+    const upd = (sid: string, preview: string, args: Record<string, unknown>): AgentOp => ({
+      id: sid, type: 'update_series', preview, risk: 'low', args: { series_id: sid, from_date: '2026-12-08', ...args },
+    });
+    const ops = [
+      upd('a', 'Cả chuỗi “10A13” từ 8/12: 45′ → 50′', { duration: 50 }),
+      upd('b', 'Xóa chuỗi “11A05”', { stop: true }),
+      upd('c', 'Dừng lặp “11A07” từ 8/12', { stop: true }),
+      upd('d', 'Cả chuỗi “10A09” từ 8/12: 45′ → 50′', { duration: 50 }),
+    ];
+    const groups = groupByDay(ops);
+    expect(groups.map(([k]) => k)).toEqual([SERIES_GROUP]);
+    expect(groupTitle(SERIES_GROUP, ops)).toBe(SERIES_GROUP);
+    render(<><CompactLine o={ops[0]} inGroup /><ProposalTags o={ops[1]} /></>);
+    expect(screen.getByText('Cả chuỗi “10A13” từ 8/12: 45′ → 50′')).toBeInTheDocument();
+    expect(screen.getByText('dừng lặp')).toBeInTheDocument();
+    const p = { ops, state: 'pending' } as unknown as Proposal;
+    expect([...initialChoice(p)]).toEqual(['a', 'd']);
+    expect(needsOptIn(ops[1])).toBe(true);
   });
 
   it('gom các bước cùng công cụ thành một chip có đếm', () => {

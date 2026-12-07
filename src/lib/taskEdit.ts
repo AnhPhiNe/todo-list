@@ -1,7 +1,8 @@
 import { MAX_DURATION } from './agentOps';
 import { busyEventsOn, eventsOf, GRID_START, overlaps, type BusyBlock, type Ev } from './calendar';
 import { fmtClock, fromIso, parseClock, toIso } from './time';
-import { seriesOccursOn, setSeriesRemind, validRemind } from '../store/repeat';
+import { seriesOccursOn, setSeriesRemind, updateSeriesFrom, validRemind, type SeriesChange } from '../store/repeat';
+import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
 import type { Task, TaskSeries } from '../store/types';
 
@@ -50,6 +51,15 @@ export const snap5 = (m: number) => Math.round(m / TIME_SNAP) * TIME_SNAP;
 const isIso = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && toIso(fromIso(v)) === v;
 
 /** Buổi có đang thuộc một chuỗi lặp còn hoạt động trong taskSeries hay không. */
+/**
+ * Chuỗi còn phủ buổi này (buổi nằm trong khoảng tới ngày kết thúc của chuỗi), nên "Buổi này và các buổi sau" có nghĩa.
+ * Buổi sửa riêng còn sót lại sau ngày kết thúc (sau khi tách hay rút ngắn chuỗi) thì chỉ sửa được riêng buổi đó.
+ */
+export function seriesCoversOccurrence(task: Pick<Task, 'repeatSeriesId' | 'repeatOn'>, taskSeries?: readonly TaskSeries[]): boolean {
+  const series = task.repeatSeriesId ? taskSeries?.find((s) => s.id === task.repeatSeriesId) : undefined;
+  return Boolean(series && task.repeatOn && (!series.until || task.repeatOn <= series.until));
+}
+
 export function isTaskInActiveSeries(task: Pick<Task, 'repeatSeriesId'>, taskSeries?: readonly TaskSeries[]): boolean {
   return Boolean(task.repeatSeriesId && taskSeries?.some((s) => s.id === task.repeatSeriesId));
 }
@@ -200,16 +210,38 @@ export function seriesRemindOf(taskSeries: readonly TaskSeries[] | undefined, se
   return seriesId ? validRemind(taskSeries?.find((s) => s.id === seriesId)?.remindBefore) : undefined;
 }
 
+/** Phạm vi khi sửa một buổi của chuỗi lặp: chỉ buổi này, hoặc buổi này và các buổi sau (tên, thời lượng, nhãn). */
+export type EditScope = 'one' | 'future';
+
+/** Bản vá có đổi trường áp được cho cả chuỗi (tên, thời lượng, nhãn). */
+export const touchesSeriesFields = (patch: DraftResult['patch']) =>
+  Boolean(patch && ('title' in patch || 'duration' in patch || 'labelId' in patch));
+
 /**
  * Lưu trong đúng một lần change, nên một Ctrl+Z hoàn tác cả lần sửa. Buổi của chuỗi lặp đang hoạt động (`seriesId`): nhắc riêng
- * đổi cho cả chuỗi và chỉ ghi vào chuỗi (buổi này bỏ nhắc riêng của nó để đi theo chuỗi), các trường khác chỉ cho buổi này.
+ * đổi cho cả chuỗi và chỉ ghi vào chuỗi (buổi này bỏ nhắc riêng của nó để đi theo chuỗi). Tên, thời lượng, nhãn: chỉ buổi này,
+ * hoặc với `scope` 'future' cho cả chuỗi từ buổi này trở đi (updateSeriesFrom; buổi đã sửa riêng giữ nguyên). Ngày, giờ, hạn,
+ * trạng thái luôn chỉ cho buổi này.
  */
-export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string, seriesId?: string) {
+export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string, seriesId?: string, scope: EditScope = 'one') {
   useStore.getState().change(message, (d) => {
     const forSeries = Boolean(seriesId) && 'remindBefore' in patch;
-    const base = forSeries ? setSeriesRemind(d, seriesId!, patch.remindBefore as number | undefined) : d;
+    let base = forSeries ? setSeriesRemind(d, seriesId!, patch.remindBefore as number | undefined) : d;
     const own = forSeries ? { ...patch, remindBefore: undefined } : patch;
-    return { ...base, tasks: base.tasks.map((t) => (t.id === taskId ? applyTaskPatch(t, own) : t)) };
+    let targetId = taskId;
+    const task = base.tasks.find((t) => t.id === taskId);
+    if (seriesId && scope === 'future' && task?.repeatOn && task.repeatSeriesId === seriesId && touchesSeriesFields(patch)) {
+      const change: SeriesChange = {};
+      if ('title' in patch) change.title = patch.title as string;
+      if ('duration' in patch) change.duration = patch.duration as number;
+      if ('labelId' in patch) change.labelId = patch.labelId as string;
+      const branchId = makeId('repeat');
+      base = updateSeriesFrom(base, seriesId, task.repeatOn, change, branchId);
+      // tách chuỗi thì buổi này mang id mới của nhánh mới; buổi đã sửa riêng giữ id cũ
+      const owner = base.taskSeries?.some((s) => s.id === branchId) ? branchId : seriesId;
+      targetId = base.tasks.find((t) => t.repeatSeriesId === owner && t.repeatOn === task.repeatOn)?.id ?? taskId;
+    }
+    return { ...base, tasks: base.tasks.map((t) => (t.id === targetId ? applyTaskPatch(t, own) : t)) };
   });
 }
 

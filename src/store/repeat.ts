@@ -1,6 +1,6 @@
 import type { BusyBlock } from '../lib/calendar';
 import { addDays, diffDays, startOfWeek, weekday, WEEKDAY_LONG, WEEKDAY_SHORT, type IsoDate } from '../lib/time';
-import type { AppData, RepeatRule, Task, TaskSeries } from './types';
+import { MAX_SERIES_TITLE, type AppData, type RepeatRule, type Task, type TaskSeries } from './types';
 
 /** Số phút nhắc trước hợp lệ của một việc hay chuỗi (số nguyên 0..1440), hoặc undefined = theo cài đặt chung. */
 export function validRemind(minutes: unknown): number | undefined {
@@ -367,6 +367,84 @@ export function rescheduleSeriesFrom(
     return [seriesOccursOn(next, t.repeatOn) ? { ...t, repeatSeriesId: next.id } : t];
   });
   return extendRepeatingTasks({ ...data, tasks, taskSeries }, from);
+}
+
+/** Chuỗi đã có buổi (theo mẫu, trừ buổi bỏ qua) trước ngày `from`: sửa hay dừng từ `from` thì phải tách, giữ phần quá khứ. */
+export function seriesHasOccurrenceBefore(series: Pattern, from: IsoDate): boolean {
+  return from > series.firstDate && repeatDates(series, series.firstDate, addDays(from, -1), 1).length > 0;
+}
+
+/** Thay đổi mẫu của cả chuỗi. Trường bỏ trống giữ như cũ; `until` / `remindBefore` là null thì bỏ (lặp mãi / theo cài đặt chung). */
+export interface SeriesChange {
+  title?: string;
+  duration?: number;
+  labelId?: string;
+  until?: IsoDate | null;
+  remindBefore?: number | null;
+}
+
+/**
+ * Sửa tên, thời lượng, nhãn, ngày kết thúc hay nhắc của chuỗi từ `from` trở đi. Chuỗi chưa có buổi nào trước `from` thì sửa
+ * ngay trên chuỗi (cùng id); còn lại tách như rescheduleSeriesFrom: chuỗi cũ dừng trước `from` (buổi quá khứ giữ nguyên), chuỗi
+ * mới `newSeriesId` cùng mẫu lặp (thứ, giờ, cách tuần, hằng tháng, buổi bỏ qua từ `from`) mang các giá trị mới. Buổi còn đúng
+ * mẫu cũ từ `from` được dựng lại theo mẫu mới; buổi đã sửa riêng hoặc đã xong giữ nguyên. Nhắc chỉ ghi trên chuỗi, không chép
+ * sang buổi (xem occurrence). Không có gì đổi, ngày kết thúc mới trước `from` hay `from` sau ngày kết thúc thì trả nguyên dữ liệu.
+ */
+export function updateSeriesFrom(data: AppData, seriesId: string, from: IsoDate, change: SeriesChange, newSeriesId: string): AppData {
+  const source = data.taskSeries?.find((s) => s.id === seriesId);
+  if (!source || (source.until && from > source.until)) return data;
+  const { remindBefore: oldRemind, until: oldUntil, ...plain } = source;
+  const title = change.title?.replace(/\s+/g, ' ').trim().slice(0, MAX_SERIES_TITLE) || source.title;
+  const d = change.duration;
+  const duration = typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= 1440 ? d : source.duration;
+  const labelId = change.labelId && data.labels.some((l) => l.id === change.labelId) ? change.labelId : source.labelId;
+  const until = change.until === undefined ? oldUntil : (change.until ?? undefined);
+  const remind = change.remindBefore === undefined ? validRemind(oldRemind) : validRemind(change.remindBefore ?? undefined);
+  if (until && until < from) return data;
+  if (title === source.title && duration === source.duration && labelId === source.labelId && until === oldUntil
+      && remind === validRemind(oldRemind)) return data;
+  const updated: TaskSeries = {
+    ...plain, title, duration, labelId, ...(until ? { until } : {}), ...(remind !== undefined ? { remindBefore: remind } : {}),
+  };
+  const inPlace = !seriesHasOccurrenceBefore(source, from);
+  let next = updated;
+  let taskSeries: TaskSeries[];
+  if (inPlace) {
+    taskSeries = data.taskSeries!.map((s) => (s.id === source.id ? updated : s));
+  } else {
+    if (data.taskSeries!.some((s) => s.id === newSeriesId)) return data;
+    const monthDay = seriesMonthDay(source);
+    const branchFirst = monthDay !== undefined ? (firstRepeatDate(source, from) ?? from) : phaseStart(source, from);
+    next = {
+      ...updated, id: newSeriesId, firstDate: branchFirst, skipped: source.skipped.filter((day) => day >= from),
+      // thứ ghi rõ: chuỗi thiếu weekdays lặp theo thứ của firstDate, mà firstDate của nhánh mới có thể khác thứ
+      ...(source.cadence === 'weekly' ? { weekdays: monthDay !== undefined ? [weekday(branchFirst)] : (source.weekdays ?? [weekday(source.firstDate)]) } : {}),
+    };
+    const closed: TaskSeries = { ...source, until: addDays(from, -1), skipped: source.skipped.filter((day) => day < from) };
+    const alive = repeatDates(next, next.firstDate, next.until ?? addDays(next.firstDate, 400), 1).length > 0;
+    taskSeries = data.taskSeries!.flatMap((s) => (s.id !== source.id ? [s] : [closed, ...(alive ? [next] : [])]));
+  }
+  const tasks = data.tasks.flatMap((t) => {
+    if (t.repeatSeriesId !== source.id || !t.repeatOn || t.repeatOn < from) return [t];
+    if (followsSeriesTemplate(t, source)) return [];
+    // buổi đã sửa riêng: thuộc nhánh mới nếu nhánh mới vẫn có kỳ này
+    return [!inPlace && taskSeries.includes(next) && seriesOccursOn(next, t.repeatOn) ? { ...t, repeatSeriesId: next.id } : t];
+  });
+  return extendRepeatingTasks({ ...data, tasks, taskSeries }, from);
+}
+
+/**
+ * Dừng chuỗi từ `from`: chuỗi kết thúc hôm trước, hoặc bị xóa hẳn nếu chưa có buổi nào trước `from` (chuỗi vừa thêm không để
+ * lại chuỗi rỗng). Như stopRepeat: các buổi chưa xong từ `from` bị bỏ, buổi đã xong và các buổi trước `from` giữ nguyên.
+ */
+export function stopSeriesFrom(data: AppData, seriesId: string, from: IsoDate): AppData {
+  const source = data.taskSeries?.find((s) => s.id === seriesId);
+  if (!source || (source.until && from > source.until)) return data;
+  const taskSeries = seriesHasOccurrenceBefore(source, from)
+    ? data.taskSeries!.map((s) => (s.id === seriesId ? { ...s, until: addDays(from, -1), skipped: s.skipped.filter((day) => day < from) } : s))
+    : data.taskSeries!.filter((s) => s.id !== seriesId);
+  const tasks = data.tasks.filter((t) => t.repeatSeriesId !== seriesId || !t.repeatOn || t.repeatOn < from || t.status === 'done');
+  return { ...data, tasks, taskSeries };
 }
 
 export function recurrenceConflict(data: AppData, date: IsoDate, start: number, duration: number, busy: readonly BusyBlock[] = [], ignoreTaskId?: string): string | undefined {

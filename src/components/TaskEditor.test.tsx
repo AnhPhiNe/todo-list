@@ -364,6 +364,61 @@ describe('TaskEditor: buổi của việc lặp', () => {
     expect(useStore.getState().history).toHaveLength(1);
   });
 
+  it('đổi tên, thời lượng, nhãn mới hỏi phạm vi; mặc định chỉ buổi này', async () => {
+    const { a, b } = setup();
+    const user = userEvent.setup();
+    render(<TaskEditor taskId={a.id} variant="dialog" onClose={() => undefined} />);
+    expect(screen.queryByRole('group', { name: 'Áp tên, thời lượng, nhãn cho' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '18:30' } });
+    expect(screen.queryByRole('group', { name: 'Áp tên, thời lượng, nhãn cho' })).toBeNull(); // giờ luôn chỉ cho buổi này
+    await user.click(screen.getByRole('button', { name: '45p' }));
+    expect(screen.getByRole('radio', { name: 'Chỉ buổi này' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+    const data = useStore.getState().data;
+    expect(data.tasks.find((t) => t.id === a.id)).toMatchObject({ duration: 45, start: 1110 });
+    expect(data.tasks.find((t) => t.id === b.id)).toEqual(b);
+    expect(data.taskSeries).toEqual([series]);
+  });
+
+  it('“Buổi này và các buổi sau” đổi cả chuỗi từ buổi này, buổi trước giữ nguyên, một lần hoàn tác', async () => {
+    const { a, b } = setup();
+    const before = useStore.getState().data;
+    const user = userEvent.setup();
+    render(<TaskEditor taskId={b.id} variant="sheet" onClose={() => undefined} />);
+    await user.click(screen.getByRole('button', { name: '45p' }));
+    const title = screen.getByLabelText('Tên việc');
+    await user.clear(title);
+    await user.type(title, 'Chạy bộ ở hồ');
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '07:30' } });
+    await user.click(screen.getByRole('radio', { name: 'Buổi này và các buổi sau' }));
+    expect(screen.getByText('Buổi đã sửa riêng hoặc đã xong giữ nguyên.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    const data = useStore.getState().data;
+    const [closed, branch] = data.taskSeries!;
+    expect(closed).toEqual({ ...series, until: '2026-12-02' });
+    expect(branch).toMatchObject({ firstDate: '2026-12-03', duration: 45, title: 'Chạy bộ ở hồ', start: 420, cadence: 'daily' });
+    expect(data.tasks.find((t) => t.id === a.id)).toEqual(a);
+    // buổi này: giá trị của chuỗi mới cộng giờ riêng của nó; các buổi sau theo chuỗi mới
+    expect(data.tasks.find((t) => t.repeatSeriesId === branch.id && t.repeatOn === '2026-12-03'))
+      .toMatchObject({ duration: 45, title: 'Chạy bộ ở hồ', start: 450 });
+    expect(data.tasks.find((t) => t.repeatSeriesId === branch.id && t.repeatOn === '2026-12-04'))
+      .toMatchObject({ duration: 45, title: 'Chạy bộ ở hồ', start: 420 });
+    expect(useStore.getState().toast?.message).toBe('Đã lưu “Chạy bộ ở hồ” cho buổi này và các buổi sau');
+    expect(useStore.getState().history).toHaveLength(1);
+    act(() => useStore.getState().undo());
+    expect(useStore.getState().data).toEqual(before);
+  });
+
+  it('buổi sửa riêng nằm sau ngày kết thúc của chuỗi: không hỏi phạm vi vì chuỗi không còn buổi sau', async () => {
+    const { b } = setup();
+    act(() => useStore.setState((st) => ({ data: { ...st.data, taskSeries: st.data.taskSeries!.map((x) => ({ ...x, until: '2026-12-02' })) } })));
+    const user = userEvent.setup();
+    render(<TaskEditor taskId={b.id} variant="dialog" onClose={() => undefined} />);
+    await user.click(screen.getByRole('button', { name: '45p' }));
+    expect(screen.queryByRole('group', { name: 'Áp tên, thời lượng, nhãn cho' })).toBeNull();
+  });
+
   it('không cho bỏ ngày của buổi thuộc chuỗi lặp đang chạy', () => {
     const { a } = setup();
     const r = evaluateDraft(a, { ...draftFromTask(a), date: '', time: '' }, true);

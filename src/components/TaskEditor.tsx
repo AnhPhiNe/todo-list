@@ -13,12 +13,15 @@ import {
   draftFromTask,
   evaluateDraft,
   isTaskInActiveSeries,
+  seriesCoversOccurrence,
   mergeTaskDraft,
   saveTaskEdit,
   seriesRemindOf,
   snapTimeText,
   TITLE_MAX,
+  touchesSeriesFields,
   type DraftField,
+  type EditScope,
   type TaskDraft,
 } from '../lib/taskEdit';
 import { fmtRemind, notifyOf, remindChip } from '../lib/reminders';
@@ -123,6 +126,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
     }
     setEdit({ base: nextBase, edited: next });
   };
+  const [scope, setScope] = useState<EditScope>('one');
   const set = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const moreSummary = [
@@ -138,6 +142,8 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
     [result.placed, draft.done, task.id, tasks, busy, taskSeries],
   );
   const hasErrors = Object.keys(result.errors).length > 0;
+  // tên, thời lượng, nhãn của một buổi lặp: hỏi áp cho riêng buổi này hay cả các buổi sau
+  const askScope = inActiveSeries && seriesCoversOccurrence(task, taskSeries) && touchesSeriesFields(result.patch);
   const canSave = !hasErrors && conflicts.length === 0 && result.dirty && (!schedule || Boolean(draft.date && draft.time));
   const sheet = variant === 'sheet';
   const inp = sheet ? 'te-input m-input' : 'te-input';
@@ -156,7 +162,9 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
     if (schedule && (!merged.draft.date || !merged.draft.time)) return;
     const checked = evaluateDraft(current, merged.draft, currentInSeries, currentSeriesRemind);
     if (!checked.patch || !checked.message) return;
-    saveTaskEdit(current.id, checked.patch, checked.message, currentInSeries ? current.repeatSeriesId : undefined);
+    const future = scope === 'future' && currentInSeries && seriesCoversOccurrence(current, currentData.taskSeries) && touchesSeriesFields(checked.patch);
+    const message = future ? `${checked.message} cho buổi này và các buổi sau` : checked.message;
+    saveTaskEdit(current.id, checked.patch, message, currentInSeries ? current.repeatSeriesId : undefined, future ? 'future' : 'one');
     onSaved?.();
     onClose();
   };
@@ -201,7 +209,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
 
       {inActiveSeries && (
         <p className="te-hint" role="note">
-          Đây là một buổi của việc lặp. Tên, nhãn, ngày và giờ bạn sửa chỉ áp dụng cho buổi này. Muốn dời cả chuỗi, mở việc này trong Lịch; hoặc bấm Dừng lặp bên dưới.
+          Đây là một buổi của việc lặp. Ngày và giờ bạn sửa chỉ áp dụng cho buổi này. Muốn dời cả chuỗi, mở việc này trong Lịch; hoặc bấm Dừng lặp bên dưới.
         </p>
       )}
 
@@ -332,6 +340,22 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
           </div>
       </Disclosure>
 
+      {askScope && (
+        <fieldset className="te-scope">
+          <legend>Áp tên, thời lượng, nhãn cho</legend>
+          <div className="te-checks">
+            <label className="te-check">
+              <input type="radio" name={`${uid}-scope`} checked={scope === 'one'} onChange={() => setScope('one')} />
+              <span>Chỉ buổi này</span>
+            </label>
+            <label className="te-check">
+              <input type="radio" name={`${uid}-scope`} checked={scope === 'future'} onChange={() => setScope('future')} />
+              <span>Buổi này và các buổi sau</span>
+            </label>
+          </div>
+          {scope === 'future' && <small className="te-subtle">Buổi đã sửa riêng hoặc đã xong giữ nguyên.</small>}
+        </fieldset>
+      )}
       {result.warnings.map((w) => (
         <p key={w} className="te-warn" role="status">
           {w}

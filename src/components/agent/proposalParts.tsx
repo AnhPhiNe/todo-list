@@ -4,6 +4,8 @@ import { useClock } from '../../lib/useClock';
 import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
 import { WEEKDAY_SHORT, fromIso, weekday } from '../../lib/time';
+import { fold } from '../../lib/quickadd';
+import { nextLabelColor } from '../../store/labelColors';
 import { repeatSummary } from '../../store/repeat';
 import type { Msg, Proposal } from '../../store/assistant';
 import { friendlyError, isConnectionError, retryAgent } from './agentErrors';
@@ -24,9 +26,14 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
   Array.isArray(o.args.conflicts)
     ? o.args.conflicts.filter((c): c is Conflict => Boolean(c) && typeof c === 'object' && typeof (c as Conflict).title === 'string')
     : [];
-/** Đề xuất cần người dùng tự tích: sau hạn chót, trái điều đã nhớ, hoặc trùng giờ việc khác. */
+/**
+ * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi hay dừng cả chuỗi), sau hạn chót, trái điều đã nhớ, hoặc trùng giờ.
+ * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp.
+ */
 export const needsOptIn = (o: AgentOp) => Boolean(
-  (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null)) || afterDue(o) || breaksRule(o) || conflictsOf(o).length,
+  (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null))
+    || (o.type === 'update_series' && o.args.stop === true)
+    || afterDue(o) || breaksRule(o) || conflictsOf(o).length,
 );
 /** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
 export const goneReason = (p: Proposal, o: AgentOp): string => p.superseded?.[o.id] ?? '';
@@ -48,7 +55,8 @@ function warnings(o: AgentOp): string[] {
 const hoursText = (m: number) => `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ''}`;
 export const isMemoryOp = (o: AgentOp) => o.type === 'remember' || o.type === 'forget';
 /** Đề xuất về cả một chuỗi lặp: hiển thị bằng câu preview của máy chủ (thứ, giờ, các buổi đầu). */
-export const isSeriesOp = (o: AgentOp) => o.type === 'add_series' || o.type === 'move_series' || o.type === 'reschedule_series';
+export const isSeriesOp = (o: AgentOp) =>
+  o.type === 'add_series' || o.type === 'move_series' || o.type === 'reschedule_series' || o.type === 'update_series';
 
 export const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
 export const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
@@ -72,6 +80,10 @@ export function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
   return [...map.entries()].sort(([a], [b]) => Number(a === 'Ghi nhớ') - Number(b === 'Ghi nhớ'));
 }
 
+/** Tên nhãn mới đề xuất tạo cho việc / chuỗi này (app tạo khi áp), hoặc rỗng. */
+export const newLabelOf = (o: AgentOp): string => (typeof o.args.new_label === 'string' ? o.args.new_label.trim() : '');
+const newLabelText = (name: string) => (name ? ` · nhãn mới “${name}”` : '');
+
 const untilOf = (o: AgentOp) => (typeof o.args.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.args.until) ? o.args.until : '');
 
 /** Tiêu đề nhóm: tên ngày, hoặc với nhóm chuỗi lặp thì kèm ngày kết thúc chung một lần thay vì lặp ở mọi dòng. */
@@ -79,7 +91,9 @@ export function groupTitle(day: string, ops: AgentOp[]): string {
   if (day !== SERIES_GROUP) return dayName(day);
   const ends = new Set(ops.map(untilOf));
   const [end] = [...ends];
-  return ends.size === 1 && end ? `${SERIES_GROUP} · đến ${shortDate(end)}` : SERIES_GROUP;
+  const names = new Set(ops.map(newLabelOf));
+  const [name] = [...names];
+  return (ends.size === 1 && end ? `${SERIES_GROUP} · đến ${shortDate(end)}` : SERIES_GROUP) + (names.size === 1 ? newLabelText(name) : '');
 }
 
 export function dayName(day: string): string {
@@ -102,6 +116,7 @@ const VERB: Record<AgentOp['type'], string> = {
   add_series: 'Tạo chuỗi',
   move_series: 'Dời chuỗi',
   reschedule_series: 'Đổi lịch chuỗi',
+  update_series: 'Sửa chuỗi',
   remember: 'Nhớ',
   forget: 'Quên',
 };
@@ -144,6 +159,8 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
             {/* trong nhóm, ngày kết thúc chung đã ở tiêu đề nhóm (xem groupTitle) */}
             {!inGroup && untilOf(o) ? ` · đến ${shortDate(untilOf(o))}` : ''}
             {remindText(o)}
+            {/* trong nhóm, nhãn mới chung cũng ghi ở tiêu đề nhóm */}
+            {!inGroup && newLabelText(newLabelOf(o))}
           </i>
         </span>
       </span>
@@ -174,7 +191,7 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
       <span>
         {o.type !== 'schedule' && o.type !== 'move' && <i>{VERB[o.type]} </i>}
         {label}
-        {o.type === 'add_task' && remindText(o) && <i className="rep">{remindText(o)}</i>}
+        {o.type === 'add_task' && (remindText(o) || newLabelOf(o)) && <i className="rep">{remindText(o)}{newLabelText(newLabelOf(o))}</i>}
       </span>
     </span>
   );
@@ -188,9 +205,12 @@ export function useCardTone(): 'light' | 'dark' {
 
 /** Màu nhãn của một đề xuất: nhãn ghi trong đề xuất, hoặc nhãn của việc có sẵn. Việc mới không ghi nhãn được lưu là
  *  Cá nhân (giống máy chủ và các chỗ tạo việc khác), nên tô màu Cá nhân. Ghi nhớ không có nhãn. */
-export function opLabelColor(o: AgentOp, tasks: readonly { id: string; labelId: string }[], labels: readonly { id: string; color: string }[]): string | null {
+export function opLabelColor(o: AgentOp, tasks: readonly { id: string; labelId: string }[], labels: readonly { id: string; color: string; name?: string }[]): string | null {
   if (isMemoryOp(o)) return null;
   const a = o.args;
+  // nhãn mới: màu của nhãn cùng tên nếu đã có, không thì màu app sẽ chọn cho nhãn mới
+  const fresh = newLabelOf(o);
+  if (fresh) return labels.find((l) => l.name !== undefined && fold(l.name.trim()) === fold(fresh))?.color ?? nextLabelColor(labels);
   const direct = typeof a.labelId === 'string' ? a.labelId : typeof a.label_id === 'string' ? a.label_id : '';
   const taskId = typeof a.task_id === 'string' ? a.task_id : '';
   const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
@@ -219,7 +239,7 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   const broke = breaksRule(o);
   const clash = conflictsOf(o);
   const warn = warnings(o);
-  const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên' : '';
+  const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên' : o.type === 'update_series' && o.args.stop === true ? 'dừng lặp' : '';
   const optIn = Boolean(due || broke || clash.length);
   if (!optIn && !warn.length && !kindTag) return null;
   const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;
