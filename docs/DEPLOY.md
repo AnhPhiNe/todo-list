@@ -119,7 +119,12 @@ Người dùng trả tiền xong, chủ dự án gửi một mã `NHIP-XXXX-XXXX
   Hàng có `redeemed_at` mà `redeemed_by` trống là mã đã dùng bởi tài khoản sau đó bị xóa.
 - **Vô hiệu một mã chưa dùng** (lộ mã, khách hủy đơn): `update public.ai_credit_keys set expires_at = now() where code_tail = 'XXXX' and redeemed_at is null;` (kiểm lại số hàng bị ảnh hưởng là 1). Mã đã nạp thì chỉnh trực tiếp `profiles.ai_paid_credits` của người đó.
 - **Đổi trần chi phí lượt trả phí:** `update public.beta_ai_switch set paid_daily_cap_micros = 20000000;` (20 USD/ngày), hoặc sửa trong Table Editor. Trần này chỉ để chặn sự cố; đặt cao hơn chi phí dự kiến của người mua trong một ngày.
-- **Hoàn tiền:** giảm `profiles.ai_paid_credits` của người đó đúng số lượt mua chưa dùng (cột không nhận số âm; `remaining` tự về 0 nếu giảm quá).
+- **Hoàn tiền** (chính sách hiện trên trang Gói và lượt, `REFUND_NOTE` trong `src/lib/plans.ts`):
+  - Chưa dùng lượt mua nào và trong 7 ngày kể từ lúc nạp mã: hoàn đủ giá gói.
+  - Đã dùng một phần, trong 30 ngày kể từ lúc nạp: hoàn `lượt mua còn lại × giá mỗi lượt` (giá gói ÷ số lượt: Nhẹ 725đ, Pro 590đ), làm tròn lên nghìn đồng. Nạp nhiều mã thì coi lượt dùng trừ vào mã nạp trước.
+  - Quá 30 ngày: không hoàn, trừ khi Nhịp ngừng Trợ lý (khi đó hoàn lượt mua còn lại theo cách tính trên, báo trước ít nhất 14 ngày).
+  - Lượt hỏng do lỗi máy chủ đã được hệ thống tự trả lại, không tính vào yêu cầu hoàn tiền.
+  - Thao tác: xem số lượt còn lại và lịch sử nạp của người đó (`ai_credit_keys` theo `redeemed_by`), chuyển khoản lại, rồi giảm `profiles.ai_paid_credits` đúng số lượt đã hoàn (cột không nhận số âm; `remaining` tự về 0 nếu giảm quá). Hẹn tiền về trong 3 ngày làm việc.
 
 ### Chống nhận lại lượt thử khi xóa tài khoản (migration `20261201090000_trial_identity_claims.sql`)
 

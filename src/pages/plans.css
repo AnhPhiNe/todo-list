@@ -78,6 +78,7 @@
 .pl-faq{margin:0;display:flex;flex-direction:column;gap:10px}
 .pl-faq dt{font-size:13.5px;font-weight:700}
 .pl-faq dd{margin:2px 0 0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.86)}
+.pl-faq .pl-line{display:block}
 
 .pl--mobile .pl-input{height:48px}
 .pl--mobile .pl-hero{padding:16px 18px}
