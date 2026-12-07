@@ -97,6 +97,7 @@ s0 = await calState();
 await swipe(320, gridY, 120, gridY + 70);
 record('lich ngay: vuot trai cheo ~20 do', s0, await calState());
 // vuốt bắt đầu trên khối việc
+await clickText('.m-cal-today-btn', 'Hôm nay'); await sleep(600);
 const evR = await visRect('.m-cal-ev-main');
 if (evR) {
   s0 = await calState();
@@ -120,6 +121,23 @@ out['lich ngay: cuon doc'] = { ok: st1 !== st0 && (await calState()) === s0, scr
 s0 = await calState();
 await swipe(8, gridY, 220, gridY);
 record('lich ngay: bat dau sat mep trai (nhuong vuot lui iOS)', s0, await calState(), false);
+// lướt nhanh ngắn (~36px trong ~50ms) vẫn đổi ngày
+s0 = await calState();
+await swipe(260, gridY, 224, gridY + 2, { steps: 3, stepMs: 16 });
+record('lich ngay: luot nhanh ngan', s0, await calState());
+// chạm (không trượt) vẫn là bấm: chạm một ngày trên dải tuần thì chọn ngày đó
+r = await rect('.m-cal-strip-day:not(.on)');
+s0 = await calState();
+await touch('touchStart', r.x + r.w / 2, r.y + r.h / 2); await sleep(60); await touch('touchEnd', r.x + r.w / 2, r.y + r.h / 2); await sleep(450);
+record('lich ngay: cham chon ngay tren dai tuan', s0, await calState());
+// chạm khối việc mở chi tiết
+await clickText('.m-cal-today-btn', 'Hôm nay'); await sleep(600);
+const tapEv = await visRect('.m-cal-ev-main');
+if (tapEv) {
+  await touch('touchStart', tapEv.x + 30, tapEv.y + 12); await sleep(60); await touch('touchEnd', tapEv.x + 30, tapEv.y + 12); await sleep(600);
+  out['lich ngay: cham khoi viec mo chi tiet'] = { ok: await ev(`!!document.querySelector('[role=dialog]')`) };
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(500);
+}
 
 // giữ-kéo dời giờ
 await clickText('.m-cal-today-btn', 'Hôm nay'); await sleep(300);
@@ -157,6 +175,12 @@ record('lich 3N: vuot trai tren luoi', s0, await calState());
 s0 = await calState();
 await swipe(110, y3, 320, y3 + 6);
 record('lich 3N: vuot phai tren luoi', s0, await calState());
+const ev3 = await visRect('.m-cal-ev-3d');
+if (ev3) {
+  s0 = await calState();
+  await swipe(Math.min(340, ev3.x + ev3.w - 6), ev3.y + 10, 90, ev3.y + 16);
+  record('lich 3N: vuot trai bat dau tren khoi viec', s0, await calState());
+}
 
 });
 // ---------- Lịch: Tháng ----------
