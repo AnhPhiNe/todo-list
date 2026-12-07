@@ -367,7 +367,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
             m.role === 'user' ? (
               <UserBubble key={m.id} m={m} />
             ) : (
-              <Answer key={m.id} m={m} onDecide={decideProposal} canRetry={i === msgs.length - 1 && !busy} latest={i === msgs.length - 1} />
+              <Answer key={m.id} m={m} onDecide={decideProposal} canRetry={i === msgs.length - 1 && !busy} />
             ),
           )
         )}
@@ -475,26 +475,23 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
 /**
  * Một câu trả lời của Trợ lý. Bản mobile dùng lại và chỉ thay thẻ đề xuất qua `renderProposal` (truyền hàm cố định để memo có tác dụng).
  * memo: khi chữ đang chảy về chỉ câu đang trả lời vẽ lại, các câu cũ giữ nguyên.
- * `latest`: câu cuối; chỉ đom đóm của câu này chớp mắt, các câu cũ đứng yên để không vẽ lại hàng chục SVG mỗi khung hình.
  */
 export const Answer = memo(function Answer({
   m,
   onDecide,
   canRetry,
   renderProposal,
-  latest = true,
 }: {
   m: Msg;
   onDecide: (m: Msg, chosen: Set<string>) => void;
   canRetry: boolean;
   renderProposal?: (m: Msg, p: Proposal) => ReactNode;
-  latest?: boolean;
 }) {
   const done = m.steps.filter((s) => s.done).length;
   return (
     <div className="a">
       <div className="a-av ff" aria-hidden="true">
-        <Firefly size={30} thinking={m.streaming} still={!latest && !m.streaming} />
+        <Firefly size={30} thinking={m.streaming} />
       </div>
       <div className="a-body">
         {m.steps.length > 0 &&

@@ -187,7 +187,6 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                   m={m}
                   onDecide={decideProposal}
                   canRetry={i === msgs.length - 1 && !busy}
-                  latest={i === msgs.length - 1}
                   renderProposal={renderMobileProposal}
                 />
               ),

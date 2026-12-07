@@ -56,9 +56,8 @@ function Eye({ cx, cy }: { cx: number; cy: number }) {
 }
 
 /** Đom đóm "đèn lồng", biểu tượng của Trợ lý Nhịp: thân là quả đèn tròn có mặt cười, đội mũ xanh đậm có ăng-ten phát sáng.
- *  `thinking` cho đèn nhấp nháy khi Trợ lý đang trả lời; mắt thỉnh thoảng chớp.
- *  `still`: mắt không chớp (ảnh đại diện của các câu trả lời cũ; mỗi SVG chớp mắt là một lần tính lại mỗi khung hình). */
-export function Firefly({ size = 32, thinking = false, still = false, t, className }: { size?: number; thinking?: boolean; still?: boolean; t?: number; className?: string }) {
+ *  `thinking` cho đèn nhấp nháy khi Trợ lý đang trả lời; mắt thỉnh thoảng chớp. */
+export function Firefly({ size = 32, thinking = false, t, className }: { size?: number; thinking?: boolean; t?: number; className?: string }) {
   const now = useSyncExternalStore(subscribe, nowMinutes);
   const id = `ff${useId().replace(/:/g, '')}`;
   const p = fireflyPalette(t ?? now);
@@ -67,7 +66,7 @@ export function Firefly({ size = 32, thinking = false, still = false, t, classNa
       viewBox="0 0 100 100"
       width={size}
       height={size}
-      className={'firefly' + (thinking ? ' ff-think' : '') + (still ? ' ff-still' : '') + (className ? ' ' + className : '')}
+      className={'firefly' + (thinking ? ' ff-think' : '') + (className ? ' ' + className : '')}
       aria-hidden="true"
     >
       <defs>

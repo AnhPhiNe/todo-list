@@ -2,7 +2,6 @@
 .firefly .ff-glow,.firefly .ff-tail,.firefly .ff-eye{transform-box:fill-box;transform-origin:center}
 /* mắt chớp nhẹ mỗi ~6 giây */
 .firefly .ff-eye{animation:ffBlink 6s ease-in-out infinite}
-.firefly.ff-still .ff-eye{animation:none}
 .firefly.ff-think .ff-glow{animation:ffGlow 1.1s ease-in-out infinite alternate}
 .firefly.ff-think .ff-tail{animation:ffTail 1.1s ease-in-out infinite alternate}
 @keyframes ffBlink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
