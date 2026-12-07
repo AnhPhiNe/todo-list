@@ -114,6 +114,17 @@
 .m-rowlist li > b {
   color: #fff;
 }
+.m-rl-toggle {
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .m-rowlist li.m-rl-more {
   font-size: 12px;
   color: rgba(220, 230, 246, 0.8);

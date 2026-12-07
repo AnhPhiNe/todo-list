@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import './stats-m.css';
 import { DeltaArrow } from '../components/DeltaArrow';
 import { HabitWeeksChart, PlanActualChart, STATS_TABS, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
-import { compareRanges, fmtCompact, habitRateSeries, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
+import { compareRanges, fmtCompact, habitRateSeries, hasMoveData, missedGroups, missedTasks, movedGroups, planVsActual } from '../lib/insights';
 import {
   GOLD_FIRST_HOUR,
   buildSeries,
@@ -90,8 +90,10 @@ export function MobileStats() {
     () => data.habits.map((h) => ({ id: h.id, name: h.name, labelId: h.labelId, pct: habitRate([h], today, range) })).sort((a, b) => b.pct - a.pct),
     [data.habits, today, range],
   );
-  const moved = useMemo(() => mostMoved(data.tasks, today, range), [data.tasks, today, range]);
+  const moved = useMemo(() => movedGroups(data.tasks, today, range), [data.tasks, today, range]);
   const missed = useMemo(() => missedTasks(data.tasks, today, now, range), [data.tasks, today, now, range]);
+  const missedG = useMemo(() => missedGroups(missed), [missed]);
+  const [showAllMissed, setShowAllMissed] = useState(false);
 
   const bucketStats = useMemo(() => {
     const raw = BUCKETS.map((h) => {
@@ -399,12 +401,12 @@ export function MobileStats() {
             <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>
               <span>Việc hay bị dời</span> <span className="m-num m-st-count">· {rangeName} qua</span>
             </div>
-            <ul className="m-rowlist">
-              {moved.map((t) => (
-                <li key={t.id}>
-                  <i aria-hidden="true" style={{ background: labelsById.get(t.labelId)?.color ?? '#888' }} />
-                  <span className="m-trunc">{t.title}</span>
-                  <b className="m-num">{t.moves} lần</b>
+            <ul className="m-rowlist" aria-label="Việc hay bị dời">
+              {moved.map((g) => (
+                <li key={g.latest.id}>
+                  <i aria-hidden="true" style={{ background: labelsById.get(g.labelId)?.color ?? '#888' }} />
+                  <span className="m-trunc">{g.title}</span>
+                  <b className="m-num">dời {g.moves} lần</b>
                 </li>
               ))}
             </ul>
@@ -419,18 +421,25 @@ export function MobileStats() {
             </span>
           </div>
           {missed.length > 0 ? (
-            <ul className="m-rowlist">
-              {missed.slice(0, 5).map((t) => (
-                <li key={t.id}>
-                  <i aria-hidden="true" style={{ background: labelsById.get(t.labelId)?.color ?? '#888' }} />
-                  <span className="m-trunc">{t.title}</span>
+            <ul className="m-rowlist" aria-label="Việc bị lỡ">
+              {(showAllMissed ? missedG : missedG.slice(0, 5)).map((g) => (
+                <li key={g.latest.id}>
+                  <i aria-hidden="true" style={{ background: labelsById.get(g.labelId)?.color ?? '#888' }} />
+                  <span className="m-trunc">{g.title}</span>
                   <span className="m-num m-rl-d">
-                    {fmtDateShort(t.date!)}
-                    {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
+                    {g.count > 1 ? `lỡ ${g.count} lần · ` : ''}
+                    {fmtDateShort(g.latest.date!)}
+                    {g.count === 1 && g.latest.start !== undefined ? ` · ${fmtClock(g.latest.start)}` : ''}
                   </span>
                 </li>
               ))}
-              {missed.length > 5 && <li className="m-rl-more">và {missed.length - 5} việc khác</li>}
+              {missedG.length > 5 && (
+                <li className="m-rl-more">
+                  <button type="button" className="m-rl-toggle" aria-expanded={showAllMissed} onClick={() => setShowAllMissed((v) => !v)}>
+                    {showAllMissed ? 'Thu gọn' : `Xem thêm ${missedG.length - 5}`}
+                  </button>
+                </li>
+              )}
             </ul>
           ) : (
             <p className="m-note">Không có việc nào quá giờ mà chưa xong trong {rangeName} qua.</p>
