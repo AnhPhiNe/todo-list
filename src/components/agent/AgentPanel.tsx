@@ -14,7 +14,12 @@ const AgentChat = lazyPage(() => import('./AgentChat').then((m) => ({ default: m
 
 /** Khung Trợ lý trượt ra từ bên phải, mở được ở mọi trang (trừ trang Trợ lý, nơi chat đã chiếm cả trang). */
 export function AgentPanel() {
-  const { panelOpen, setPanel, msgs, busy, clear } = useAssistant();
+  // chọn từng phần nhỏ: chữ đang chảy về không vẽ lại khung
+  const panelOpen = useAssistant((s) => s.panelOpen);
+  const setPanel = useAssistant((s) => s.setPanel);
+  const clear = useAssistant((s) => s.clear);
+  const hasMsgs = useAssistant((s) => s.msgs.length > 0);
+  const busy = useAssistant((s) => s.busy);
   const onAssistantPage = useLocation().pathname.startsWith('/tro-ly');
   const nav = useNavigate();
   const opener = useRef<HTMLElement | null>(null);
@@ -69,7 +74,7 @@ export function AgentPanel() {
         <b>Trợ lý Nhịp</b>
         <span className="ap-acts">
           <MemoryButton />
-          {msgs.length > 0 && (
+          {hasMsgs && (
             <button type="button" className="ap-btn" disabled={busy} onClick={clear} title="Cuộc trò chuyện mới">
               Mới
             </button>

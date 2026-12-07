@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { AgentOp } from '../../lib/agentClient';
 import { snapshotVersion } from '../../lib/agentSnapshot';
 import { useGoogleBusy } from '../../lib/googleCalendar';
@@ -27,8 +27,12 @@ import {
   proposalHeading,
 } from './proposalParts';
 
-/** Thẻ đề xuất của bản desktop và khung trượt. Bản mobile ở src/mobile/MobileAssistant.tsx dùng cùng các phần ở proposalParts. */
-export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
+/**
+ * Thẻ đề xuất của bản desktop và khung trượt. Bản mobile ở src/mobile/MobileAssistant.tsx dùng cùng các phần ở proposalParts.
+ * memo: chữ của câu trả lời đổi (đang chảy về) mà đề xuất không đổi thì thẻ không vẽ lại. Thẻ chỉ dùng `m.id` và `m.proposal`
+ * (chính là `p`), còn decideProposal đọc lại câu trả lời trong kho theo id.
+ */
+export const ProposalCard = memo(function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
   // đề xuất sau hạn chót, trái điều đã nhớ hoặc trùng giờ để trống sẵn: người dùng phải tự tích, không thể vô tình duyệt
   const [picked, setChosen] = useState(() => initialChoice(p));
   // mục bị thẻ mới thay hay bị rút lại sau khi thẻ đã hiện: bỏ khỏi lựa chọn, không duyệt được nữa
@@ -130,4 +134,4 @@ export function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide
       )}
     </div>
   );
-}
+}, (a, b) => a.p === b.p && a.m.id === b.m.id && a.onDecide === b.onDecide);

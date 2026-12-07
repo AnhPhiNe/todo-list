@@ -12,6 +12,7 @@ import { currentGoogleBusy } from './googleCalendar';
 import { recordAppliedReplan } from './betaInterest';
 import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
 import { DEFAULT_IMAGE_PROMPT, IMAGE_HISTORY_MARKER } from './imageAttach';
+import { createTokenBuffer } from './tokenBuffer';
 
 /** Hành động của Trợ lý dùng chung cho trang Trợ lý, khung trượt, Ctrl K và các nút trong app (không phụ thuộc React). */
 
@@ -83,6 +84,8 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
   setBusy(true);
   const controller = new AbortController();
   abort = controller;
+  // chữ chảy về theo từng mẩu: gom lại, mỗi khung hình ghi một lần; mọi cập nhật khác ghi phần chữ đang chờ trước
+  const tokens = createTokenBuffer((text) => patch(id, (m) => ({ ...m, text: m.text + text })));
   try {
     // cùng câu nhưng khác ảnh là lượt khác: dấu vân tay gồm cả ảnh
     const request = await beginAgentRequest(scope, image ? `${message}\n${image}` : message);
@@ -91,10 +94,14 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
     if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === sent) history.pop();
     for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal, image)) {
       if (controller !== abort) return;
+      if (ev.type === 'token') {
+        tokens.push(ev.text);
+        continue;
+      }
+      tokens.flush();
       if (ev.type === 'quota') {
         useAuth.getState().setQuota(ev);
-      } else if (ev.type === 'token') patch(id, (m) => ({ ...m, text: m.text + ev.text }));
-      else if (ev.type === 'step') {
+      } else if (ev.type === 'step') {
         patch(id, (m) => {
           const steps = [...m.steps];
           if (ev.phase === 'start') steps.push({ tool: ev.tool, done: false });
@@ -128,10 +135,12 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
       }
     }
   } catch (e) {
+    tokens.flush();
     // luồng bị đứt giữa chừng: bấm Dừng thì im lặng, còn lại báo rõ để người dùng biết thử lại
     if ((e as Error).name === 'AbortError') patch(id, (m) => ({ ...m, text: m.text || 'Đã dừng.' }));
     else patch(id, (m) => ({ ...m, error: 'Mất kết nối với Trợ lý giữa chừng. Bạn thử lại nhé.' }));
   } finally {
+    tokens.flush();
     if (abort === controller) {
       patch(id, (m) => ({ ...m, streaming: false }));
       setBusy(false);
