@@ -19,7 +19,7 @@ import {
   type Range,
   type SeriesPoint,
 } from '../lib/stats';
-import { compareRanges, fmtCompact, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
+import { compareRanges, fmtCompact, hasMoveData, missedTasks, missedGroups, movedGroups, planVsActual } from '../lib/insights';
 import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { ProgressRing } from '../components/ProgressRing';
 import { useFirstViewToday } from '../lib/feedback';
@@ -128,8 +128,10 @@ export function StatsPage() {
   const gold = useMemo(() => goldenHours(data.focus, today, range), [data.focus, today, range]);
   const cmp = useMemo(() => compareRanges(data, today, range), [data, today, range]);
   const plan = useMemo(() => planVsActual(data.tasks, data.focus, today), [data.tasks, data.focus, today]);
-  const moved = useMemo(() => mostMoved(data.tasks, today, range), [data.tasks, today, range]);
+  const moved = useMemo(() => movedGroups(data.tasks, today, range), [data.tasks, today, range]);
   const missed = useMemo(() => missedTasks(data.tasks, today, now, range), [data.tasks, today, now, range]);
+  const missedG = useMemo(() => missedGroups(missed), [missed]);
+  const [showAllMissed, setShowAllMissed] = useState(false);
   const planTotal = plan.reduce((a, d) => a + d.planned, 0);
   const actualTotal = plan.reduce((a, d) => a + d.actual, 0);
   const planPct = planTotal ? Math.min(100, Math.round((actualTotal / planTotal) * 100)) : 0;
@@ -622,47 +624,52 @@ export function StatsPage() {
               )}
             </section>
 
-            <div className={'st-pl-lists' + (moved.length && missed.length ? '' : ' one')}>
-              {moved.length > 0 && (
-                <section className="lsec" aria-label="Việc hay bị dời">
-                  <div className="sec">
-                    Việc hay bị dời<span>{moved.length} việc</span>
-                  </div>
-                  <ul className="rowlist">
-                    {moved.map((t) => (
-                      <li key={t.id}>
-                        <i style={{ background: labelOf(t.labelId)?.color ?? '#888' }} aria-hidden="true" />
-                        <span className="rl-nm">{t.title}</span>
-                        <b className="rl-n rl-pill">{t.moves} lần</b>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {missed.length > 0 && (
-                <section className="lsec" aria-label="Việc bị lỡ">
-                  <div className="sec">
-                    Việc bị lỡ<span>{missed.length} việc</span>
-                  </div>
-                  <ul className="rowlist">
-                    {missed.slice(0, 5).map((t) => (
-                      <li key={t.id}>
-                        <i style={{ background: labelOf(t.labelId)?.color ?? '#888' }} aria-hidden="true" />
-                        <span className="rl-nm">{t.title}</span>
+            {(moved.length > 0 || missedG.length > 0) && (
+              <section className="lsec st-todo" aria-label="Cần xếp lại">
+                <div className="sec">
+                  Cần xếp lại<span>{missed.length > 0 ? `${missed.length} việc bị lỡ` : ''}</span>
+                </div>
+                {missedG.length > 0 && (
+                  <ul className="rowlist" aria-label="Việc bị lỡ">
+                    {(showAllMissed ? missedG : missedG.slice(0, 5)).map((g) => (
+                      <li key={g.latest.id}>
+                        <i style={{ background: labelOf(g.labelId)?.color ?? '#888' }} aria-hidden="true" />
+                        <span className="rl-nm">{g.title}</span>
                         <span className="rl-n">
-                          {WEEKDAY_SHORT[weekday(t.date!)]} {fmtDayMonth(t.date!)}
-                          {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
+                          {g.count > 1 ? `lỡ ${g.count} lần · gần nhất ` : ''}
+                          {WEEKDAY_SHORT[weekday(g.latest.date!)]} {fmtDayMonth(g.latest.date!)}
+                          {g.count === 1 && g.latest.start !== undefined ? ` · ${fmtClock(g.latest.start)}` : ''}
                         </span>
-                        <button type="button" className="rl-act" aria-label={`Xếp lại: ${t.title}`} title="Chọn ngày giờ mới" onClick={() => reschedule(t.id)}>
+                        <button type="button" className="rl-act" aria-label={`Xếp lại: ${g.title}`} title="Chọn ngày giờ mới" onClick={() => reschedule(g.latest.id)}>
                           Xếp lại
                         </button>
                       </li>
                     ))}
-                    {missed.length > 5 && <li className="rl-more">và {missed.length - 5} việc khác</li>}
+                    {missedG.length > 5 && (
+                      <li className="rl-more">
+                        <button type="button" className="st-link" aria-expanded={showAllMissed} onClick={() => setShowAllMissed((v) => !v)}>
+                          {showAllMissed ? 'Thu gọn' : `Xem thêm ${missedG.length - 5}`}
+                        </button>
+                      </li>
+                    )}
                   </ul>
-                </section>
-              )}
-            </div>
+                )}
+                {moved.length > 0 && (
+                  <>
+                    {missedG.length > 0 && <div className="st-sub">Hay bị dời</div>}
+                    <ul className="rowlist" aria-label="Việc hay bị dời">
+                      {moved.map((g) => (
+                        <li key={g.latest.id}>
+                          <i style={{ background: labelOf(g.labelId)?.color ?? '#888' }} aria-hidden="true" />
+                          <span className="rl-nm">{g.title}</span>
+                          <span className="rl-n">dời {g.moves} lần</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </section>
+            )}
             {/* phần trống thu lại thành một dòng nhỏ, không chiếm cả khối */}
             {(!moved.length || !missed.length) && (
               <p className="st-pl-quiet">

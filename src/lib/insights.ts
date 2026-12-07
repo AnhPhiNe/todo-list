@@ -204,6 +204,51 @@ export function missedTasks(tasks: Task[], today: IsoDate, now: number, range: R
     .sort((a, b) => (a.date! < b.date! ? 1 : a.date! > b.date! ? -1 : (b.start ?? 0) - (a.start ?? 0)));
 }
 
+/** Một dòng gộp: các việc cùng tên (không phân biệt hoa thường, bỏ khoảng trắng thừa) thành một. */
+export interface TaskGroup {
+  title: string;
+  labelId: string;
+  /** số việc trong nhóm (với "bị lỡ") */
+  count: number;
+  /** tổng số lần dời (với "hay bị dời") */
+  moves: number;
+  /** việc mới nhất trong nhóm: dùng để mở trình sửa */
+  latest: Task;
+}
+
+const titleKey = (t: Task) => t.title.trim().toLowerCase();
+
+/** Gộp theo tên, giữ thứ tự xuất hiện đầu tiên; `latest` là việc có ngày muộn nhất (hoặc việc đầu tiên nếu không có ngày). */
+export function groupByTitle(tasks: Task[]): TaskGroup[] {
+  const map = new Map<string, TaskGroup>();
+  for (const t of tasks) {
+    const k = titleKey(t);
+    const g = map.get(k);
+    if (!g) {
+      map.set(k, { title: t.title.trim(), labelId: t.labelId, count: 1, moves: t.moves ?? 0, latest: t });
+      continue;
+    }
+    g.count += 1;
+    g.moves += t.moves ?? 0;
+    if ((t.date ?? '') > (g.latest.date ?? '') || ((t.date ?? '') === (g.latest.date ?? '') && (t.start ?? 0) > (g.latest.start ?? 0))) g.latest = t;
+  }
+  return [...map.values()];
+}
+
+/** Việc hay bị dời, đã gộp theo tên: tổng số lần dời, nhiều nhất trước, tối đa `limit` dòng. */
+export function movedGroups(tasks: Task[], today: IsoDate, range: Range, limit = 3): TaskGroup[] {
+  const from = addDays(today, -(windowDays(range) - 1));
+  const pool = tasks.filter((t) => (t.moves ?? 0) >= 2 && (t.status !== 'done' || (t.doneAt ?? t.date ?? today) >= from));
+  return groupByTitle(pool)
+    .sort((a, b) => b.moves - a.moves || a.title.localeCompare(b.title, 'vi'))
+    .slice(0, limit);
+}
+
+/** Việc bị lỡ, đã gộp theo tên, nhóm có việc gần nhất đứng trước (đầu vào đã mới nhất trước). */
+export function missedGroups(missed: Task[]): TaskGroup[] {
+  return groupByTitle(missed);
+}
+
 /* ---------- 3d. Tỉ lệ giữ thói quen theo tuần ---------- */
 
 export interface HabitWeek {

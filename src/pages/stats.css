@@ -228,9 +228,12 @@
 .pg-stats .kpi b small.kpi-d.up{color:#9BF0C6}
 .pg-stats .kpi b small.kpi-d svg{width:12px;height:12px}
 /* Việc bị lỡ: nút Xếp lại nhỏ, mở trình sửa việc */
-.pg-stats .rl-act{flex:none;height:28px;padding:0 12px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);font:700 12px var(--fb);color:#F5F8FC;transition:background .16s,border-color .16s}
-.pg-stats .rl-act:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3)}
+.pg-stats .rl-act{flex:none;height:28px;padding:0 8px;margin-right:-8px;border-radius:8px;background:none;border:0;font:700 12.5px var(--fb);color:#C9D6EE;transition:background .16s,color .16s}
+.pg-stats .rl-act:hover{background:rgba(255,255,255,.08);color:#fff}
 .pg-stats .rl-act:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.pg-stats .st-sub{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px;font-weight:700;color:var(--st-dim);letter-spacing:.02em}
+.pg-stats .st-sub+.rowlist{margin-top:2px}
+.pg-stats .rl-more .st-link{font-size:12.5px}
 .pg-stats .rowlist li:has(.rl-act){padding:5px 0}
 /* Thói quen: cột đứng (nhịp trong tuần và theo tháng) */
 .pg-stats .hb-line{margin:8px 0 0;font-size:13.5px;font-weight:600;color:var(--st-sub)}
