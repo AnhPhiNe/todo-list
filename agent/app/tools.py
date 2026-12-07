@@ -1565,20 +1565,36 @@ def match_score(query: str, title: str) -> float:
 MIN_MATCH = 0.5
 
 
-def _active_series(ctx: Ctx, a: GetTasksArgs) -> list[dict[str, Any]]:
+def _active_series(ctx: Ctx, a: GetTasksArgs, query: str | None) -> list[dict[str, Any]]:
+    """Chuỗi còn chạy, lọc theo nhãn và theo query khớp tên chuỗi HOẶC tên nhãn ("lịch dạy" là nhãn, tên chuỗi là mã lớp)."""
     return [
         _series_view(ctx, s)
         for s in ctx.snap.task_series
         if (not s.until or s.until >= ctx.snap.today)
-        and (not a.query or match_score(a.query, s.title) >= MIN_MATCH)
+        and (not query or max(match_score(query, s.title), match_score(query, ctx.label_name(s.label_id))) >= MIN_MATCH)
         and (not a.label_id or s.label_id == a.label_id)
     ]
 
 
+def _series_for_query(ctx: Ctx, a: GetTasksArgs) -> tuple[list[dict[str, Any]], str]:
+    """Chuỗi khớp query; không chuỗi nào khớp thì trả mọi chuỗi đang chạy kèm lời dặn. Người dùng hay gọi cả nhóm ("lịch dạy",
+    "lịch học", "ca làm") trong khi tên chuỗi là mã lớp, tên môn: không được kết luận là không có."""
+    series = _active_series(ctx, a, a.query)
+    if series or not a.query:
+        return series, ""
+    series = _active_series(ctx, a, None)
+    if not series:
+        return [], ""
+    return series, (
+        f"Không chuỗi nào có tên hay nhãn khớp “{a.query}”; đây là mọi chuỗi đang chạy. Chọn các chuỗi thuộc yêu cầu theo nhãn, "
+        "kiểu tên (mã lớp, tên môn) và ngày bắt đầu (nhập cùng lúc); chưa chắc thì liệt kê ứng viên và hỏi lại."
+    )
+
+
 def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     if a.series_only:
-        series = _active_series(ctx, a)
-        res: dict[str, Any] = {"count": len(series), "series": series[:MAX_LIST]}
+        series, note = _series_for_query(ctx, a)
+        res: dict[str, Any] = {"count": len(series), "series": series[:MAX_LIST]} | ({"note": note} if note else {})
         if len(series) > MAX_LIST:
             res |= {"truncated": True, "note": "Còn chuỗi chưa liệt kê: lọc bằng query hoặc label_id."}
         return res
@@ -1611,7 +1627,13 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     if a.query and len(out) > 1:
         res["note"] = "Nhiều ứng viên: chọn việc khớp đúng ý người dùng (match cao chưa chắc đúng); không chắc thì hỏi lại."
     if a.status in ("all", "scheduled"):
-        series = _active_series(ctx, a)
+        series = _active_series(ctx, a, a.query)
+        if a.query and not series and not out and _active_series(ctx, a, None):
+            # gọi cả nhóm ("lịch dạy") mà tên chuỗi là mã lớp: chỉ dặn, không đổ cả danh sách chuỗi vào mọi lượt tìm hụt
+            res["note"] = (
+                "Không việc hay chuỗi nào khớp tên. Nếu người dùng nói về cả một nhóm lịch lặp, "
+                "gọi get_tasks(series_only=true) để xem mọi chuỗi."
+            )
         if series:
             res["series"] = series[:MAX_LIST]
     return res

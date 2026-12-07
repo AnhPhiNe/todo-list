@@ -324,3 +324,22 @@ def test_chuoi_rong_co_nghia_van_giu():
     assert r["ok"] and ctx.ops[-1].args["until"] == ""
     # tham số bắt buộc để trống vẫn báo đúng ô sai
     assert "series_id" in run_tool(ctx, "propose_update_series", {"series_id": None, "stop": True})["error"]
+
+
+# ------------------------------------------------------------------ gọi cả nhóm bằng tên chung
+# live 07/12: "xóa toàn bộ lịch dạy" trả lời "không có lịch dạy" vì tên chuỗi là mã lớp (10A13...)
+
+
+def test_goi_ca_nhom_khong_ket_luan_la_khong_co():
+    ctx = Ctx(snap=snapshot())
+    r = run_tool(ctx, "get_tasks", {"series_only": True, "query": "lịch dạy"})
+    assert r["count"] == len(TIMETABLE) + len(other()) and "không chuỗi nào có tên hay nhãn khớp" in r["note"].lower()
+    r = run_tool(ctx, "get_tasks", {"query": "lịch dạy"})
+    assert "series" not in r and "get_tasks(series_only=true)" in r["note"]
+    # khớp tên nhãn thì chỉ trả đúng nhóm, không kèm lời dặn
+    r = run_tool(ctx, "get_tasks", {"series_only": True, "query": "Công việc"})
+    viec = [x for x in teaching() + other() if x.label_id == "viec"]
+    assert r["count"] == len(viec) >= len(TIMETABLE) and "note" not in r
+    # khớp tên chuỗi như cũ
+    r = run_tool(ctx, "get_tasks", {"series_only": True, "query": "10A13"})
+    assert [x["title"] for x in r["series"]] == ["10A13"]

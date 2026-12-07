@@ -20,7 +20,7 @@ import { useHint } from '../lib/hint';
 import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
-import { useHorizontalSwipe } from './calendar/useTouchSchedule';
+import { useHorizontalSwipe } from './useSwipeX';
 
 const BUCKETS = [6, 8, 10, 12, 14, 16, 18, 20];
 

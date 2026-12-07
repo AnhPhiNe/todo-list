@@ -178,7 +178,7 @@ export function MobileFocus() {
         </div>
       </header>
 
-      <div className="m-no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '4px 16px calc(max(10px, env(safe-area-inset-bottom)) + 78px)' }}>
+      <div className="m-no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehaviorY: 'contain', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '4px 16px calc(max(10px, env(safe-area-inset-bottom)) + 78px)' }}>
         <button
           type="button"
           onClick={() => setSheet('pick')}

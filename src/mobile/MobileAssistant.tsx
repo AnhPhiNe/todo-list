@@ -17,12 +17,12 @@ import {
   dayName,
   groupTitle,
   goneReason,
+  groupPickable,
   groupByDay,
   hasNewerProposal,
   initialChoice,
   isMemoryOp,
   isSeriesOp,
-  needsOptIn,
   proposalHeading,
   startOf,
 } from '../components/agent/proposalParts';
@@ -313,12 +313,12 @@ const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; 
       return next;
     });
   };
-  const toggleMany = (safeOps: AgentOp[]) => {
-    if (!pending || !safeOps.length) return;
+  const toggleMany = (pickable: AgentOp[]) => {
+    if (!pending || !pickable.length) return;
     setChosen((prev) => {
       const next = new Set(prev);
-      const all = safeOps.every((o) => next.has(o.id));
-      safeOps.forEach((o) => (all ? next.delete(o.id) : next.add(o.id)));
+      const all = pickable.every((o) => next.has(o.id));
+      pickable.forEach((o) => (all ? next.delete(o.id) : next.add(o.id)));
       return next;
     });
   };
@@ -330,9 +330,9 @@ const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; 
       {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
       {groups.map(([day, ops]) => {
-        const safeOps = ops.filter((o) => !needsOptIn(o) && !goneReason(p, o));
-        const allSafe = safeOps.length > 0 && safeOps.every((o) => chosen.has(o.id));
-        const someSafe = safeOps.some((o) => chosen.has(o.id));
+        const pickable = groupPickable(p, ops);
+        const allPicked = pickable.length > 0 && pickable.every((o) => chosen.has(o.id));
+        const somePicked = pickable.some((o) => chosen.has(o.id));
         return (
           <div key={day || 'all'}>
             {day && ops.length === 1 && (
@@ -345,13 +345,13 @@ const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; 
               <button
                 type="button"
                 role="checkbox"
-                aria-checked={allSafe ? true : someSafe ? 'mixed' : false}
+                aria-checked={allPicked ? true : somePicked ? 'mixed' : false}
                 aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
                 className="m-pday"
-                disabled={!pending || safeOps.length === 0}
-                onClick={() => toggleMany(safeOps)}
+                disabled={!pending || pickable.length === 0}
+                onClick={() => toggleMany(pickable)}
               >
-                <span className={`m-chk${allSafe || someSafe ? ' on' : ''}`} aria-hidden="true">
+                <span className={`m-chk${allPicked || somePicked ? ' on' : ''}`} aria-hidden="true">
                   <MIcon name="check" size={14} />
                 </span>
                 {groupTitle(day, ops)}
