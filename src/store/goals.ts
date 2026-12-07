@@ -70,7 +70,18 @@ export function updateGoal(id: string, input: GoalInput): void {
 export function deleteGoal(id: string): void {
   const g = st().data.goals.find((x) => x.id === id);
   if (!g) return;
-  st().change(`Đã xóa mục tiêu “${g.title}”`, (d) => ({ ...d, goals: d.goals.filter((x) => x.id !== id) }));
+  // thói quen đi kèm vẫn giữ (cùng lịch sử), chỉ bỏ gắn; một bước nên Hoàn tác gắn lại đủ
+  st().change(`Đã xóa mục tiêu “${g.title}”`, (d) => ({
+    ...d,
+    goals: d.goals.filter((x) => x.id !== id),
+    habits: d.habits.some((h) => h.goalId === id)
+      ? d.habits.map((h) => {
+          if (h.goalId !== id) return h;
+          const { goalId: _goalId, ...rest } = h;
+          return rest;
+        })
+      : d.habits,
+  }));
 }
 
 export function toggleGoalDone(id: string): boolean {

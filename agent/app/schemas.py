@@ -187,6 +187,8 @@ class Snapshot(Camel):
     supports_remind_before: bool = False
     # app áp được update_series (sửa tên, thời lượng, nhãn, ngày kết thúc, nhắc hay dừng cả chuỗi từ một ngày)
     supports_series_update: bool = False
+    # app áp được update_series với skip_dates (nghỉ mọi buổi của chuỗi trong các ngày người dùng nói: lễ, Tết, tuần nghỉ)
+    supports_series_skip: bool = False
     # app tạo được nhãn mới khi áp đề xuất thêm việc / chuỗi (new_label)
     supports_new_label: bool = False
 

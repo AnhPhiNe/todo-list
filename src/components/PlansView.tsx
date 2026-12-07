@@ -225,10 +225,16 @@ export function PlansView({ variant }: { variant: Variant }) {
             <dt>Lượt có hết hạn không?</dt>
             <dd>Không. Lượt mua dùng đến khi hết.</dd>
           </div>
-          {REFUND_NOTE && (
+          {REFUND_NOTE.length > 0 && (
             <div>
               <dt>Hoàn tiền?</dt>
-              <dd>{REFUND_NOTE}</dd>
+              <dd>
+                {REFUND_NOTE.map((line) => (
+                  <span key={line} className="pl-line">
+                    {line}
+                  </span>
+                ))}
+              </dd>
             </div>
           )}
         </dl>

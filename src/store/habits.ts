@@ -13,10 +13,13 @@ export type HabitResult = { ok: true; id: string } | { ok: false; error: string;
 
 export interface HabitForm extends HabitDraft {
   labelId: string;
+  /** mục tiêu thói quen giúp đạt: chuỗi = gắn, null = bỏ gắn, thiếu = giữ nguyên (khi sửa) */
+  goalId?: string | null;
 }
 
 const st = () => useStore.getState();
 const labelOr = (labelId: string) => (st().data.labels.some((l) => l.id === labelId) ? labelId : 'canhan');
+const goalById = (goalId: string | null | undefined) => (goalId ? st().data.goals.find((g) => g.id === goalId) : undefined);
 
 /** Thêm thói quen mới. Trả về lỗi (không đổi dữ liệu) nếu tên rỗng, số buổi vô lý hoặc đã đủ số lượng tối đa. */
 export function addHabit(form: HabitForm): HabitResult {
@@ -24,12 +27,21 @@ export function addHabit(form: HabitForm): HabitResult {
   if (!c.ok) return c;
   if (st().data.habits.length >= MAX_HABITS) return { ok: false, error: `Tối đa ${MAX_HABITS} thói quen. Xóa bớt một thói quen cũ nhé.` };
   const id = makeId('h');
-  const habit: Habit = { id, name: c.value.name, labelId: labelOr(form.labelId), perWeek: c.value.perWeek, log: {}, ...(c.value.at ? { at: c.value.at } : {}) };
-  st().change(`Đã thêm thói quen “${habit.name}”`, (d) => ({ ...d, habits: [...d.habits, habit] }));
+  const goal = goalById(form.goalId);
+  const habit: Habit = {
+    id,
+    name: c.value.name,
+    labelId: labelOr(form.labelId),
+    perWeek: c.value.perWeek,
+    log: {},
+    ...(c.value.at ? { at: c.value.at } : {}),
+    ...(goal ? { goalId: goal.id } : {}),
+  };
+  st().change(goal ? `Đã thêm thói quen “${habit.name}” cho “${goal.title}”` : `Đã thêm thói quen “${habit.name}”`, (d) => ({ ...d, habits: [...d.habits, habit] }));
   return { ok: true, id };
 }
 
-/** Sửa tên, nhãn, số buổi mỗi tuần, giờ nhắc. Lịch sử tick giữ nguyên. */
+/** Sửa tên, nhãn, số buổi mỗi tuần, giờ nhắc (và mục tiêu nếu form có trường này). Lịch sử tick giữ nguyên. */
 export function updateHabit(id: string, form: HabitForm): HabitResult {
   const cur = st().data.habits.find((h) => h.id === id);
   if (!cur) return { ok: false, error: 'Không tìm thấy thói quen này' };
@@ -38,6 +50,11 @@ export function updateHabit(id: string, form: HabitForm): HabitResult {
   const next: Habit = { ...cur, name: c.value.name, labelId: labelOr(form.labelId), perWeek: c.value.perWeek };
   if (c.value.at) next.at = c.value.at;
   else delete next.at;
+  if (form.goalId !== undefined) {
+    const goal = goalById(form.goalId);
+    if (goal) next.goalId = goal.id;
+    else delete next.goalId;
+  }
   st().change(`Đã lưu “${next.name}”`, (d) => ({
     ...d,
     habits: d.habits.map((h) => (h.id === id ? next : h)),
@@ -56,6 +73,37 @@ export function removeHabit(id: string): void {
     ...d,
     habits: d.habits.filter((x) => x.id !== id),
     tasks: d.tasks.filter((t) => !(t.habitId === id && t.status !== 'done')),
+  }));
+}
+
+/**
+ * Gắn thói quen vào một mục tiêu. Thói quen đang gắn với mục tiêu khác thì chuyển sang (mỗi thói quen chỉ thuộc một mục tiêu).
+ * Trả về true nếu có thay đổi.
+ */
+export function linkHabitToGoal(habitId: string, goalId: string): boolean {
+  const h = st().data.habits.find((x) => x.id === habitId);
+  const goal = goalById(goalId);
+  if (!h || !goal || h.goalId === goal.id) return false;
+  const from = goalById(h.goalId);
+  st().change(from ? `Đã chuyển “${h.name}” từ “${from.title}” sang “${goal.title}”` : `Đã gắn “${h.name}” vào “${goal.title}”`, (d) => ({
+    ...d,
+    habits: d.habits.map((x) => (x.id === habitId ? { ...x, goalId: goal.id } : x)),
+  }));
+  return true;
+}
+
+/** Bỏ gắn thói quen khỏi mục tiêu; thói quen và lịch sử giữ nguyên. */
+export function unlinkHabit(habitId: string): void {
+  const h = st().data.habits.find((x) => x.id === habitId);
+  if (!h || h.goalId === undefined) return;
+  const from = goalById(h.goalId);
+  st().change(from ? `Đã bỏ gắn “${h.name}” khỏi “${from.title}”` : `Đã bỏ gắn “${h.name}”`, (d) => ({
+    ...d,
+    habits: d.habits.map((x) => {
+      if (x.id !== habitId) return x;
+      const { goalId: _goalId, ...rest } = x;
+      return rest;
+    }),
   }));
 }
 

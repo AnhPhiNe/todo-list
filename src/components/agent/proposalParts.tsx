@@ -27,12 +27,13 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
     ? o.args.conflicts.filter((c): c is Conflict => Boolean(c) && typeof c === 'object' && typeof (c as Conflict).title === 'string')
     : [];
 /**
- * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi hay dừng cả chuỗi), sau hạn chót, trái điều đã nhớ, hoặc trùng giờ.
+ * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi, dừng cả chuỗi hay nghỉ các buổi trong khoảng ngày), sau hạn chót,
+ * trái điều đã nhớ, hoặc trùng giờ.
  * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp.
  */
 export const needsOptIn = (o: AgentOp) => Boolean(
   (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null))
-    || (o.type === 'update_series' && o.args.stop === true)
+    || (o.type === 'update_series' && (o.args.stop === true || o.args.skip_dates != null))
     || afterDue(o) || breaksRule(o) || conflictsOf(o).length,
 );
 /** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
@@ -239,7 +240,8 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   const broke = breaksRule(o);
   const clash = conflictsOf(o);
   const warn = warnings(o);
-  const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên' : o.type === 'update_series' && o.args.stop === true ? 'dừng lặp' : '';
+  const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên'
+    : o.type === 'update_series' && o.args.stop === true ? 'dừng lặp' : o.type === 'update_series' && o.args.skip_dates != null ? 'nghỉ' : '';
   const optIn = Boolean(due || broke || clash.length);
   if (!optIn && !warn.length && !kindTag) return null;
   const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;

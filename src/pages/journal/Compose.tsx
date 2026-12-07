@@ -57,6 +57,9 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
   const [step, setStep] = useState(() => (drafts[date] ? resumeStep(draft) : 0));
   const [nudge, setNudge] = useState(0);
   const [armed, setArmed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // máy cảm ứng không có bàn phím: không gợi ý phím tắt
+  const [touch] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const moodsRef = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
@@ -67,6 +70,7 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
       refocus.current = false;
       fieldRef.current?.focus();
     }
+    setFocused(document.activeElement === fieldRef.current);
   }, [step, mode]);
 
   useEffect(() => {
@@ -222,6 +226,7 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
           className={'moods' + (nudge ? ' nudge' : '')}
           role="group"
           aria-label={isToday ? 'Cảm xúc hôm nay' : 'Cảm xúc hôm đó'}
+          aria-describedby="nk-mood-desc"
           onKeyDown={onMoodKey}
         >
           {MOODS.map((m, i) => (
@@ -240,8 +245,11 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
             </button>
           ))}
         </div>
+        <span id="nk-mood-desc" className="sr-only">
+          Chọn gương mặt giống cảm giác của bạn nhất. Phím 1 đến 5 cũng chọn được.
+        </span>
         <div className="mwhisper" aria-live="polite">
-          {whisper(draft.mood)}
+          {draft.mood === null ? '' : whisper(draft.mood)}
         </div>
       </div>
 
@@ -255,9 +263,11 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
             maxLength={LIMITS.free}
             onChange={(e) => update({ free: e.target.value })}
             onKeyDown={onFieldKey}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             placeholder="Viết bất cứ điều gì đang nằm trong tâm trí bạn… không cần đúng cấu trúc, không ai khác đọc ngoài bạn."
           />
-          <div className="qhint">Ctrl+Enter để lưu</div>
+          <div className="qhint">{focused && !touch ? 'Ctrl+Enter để lưu' : ''}</div>
         </div>
       ) : (
         <div className="qstep">
@@ -265,7 +275,8 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
             {QS.map((_, i) => (
               <i key={i} className={i === step ? 'on' : i < step ? 'dn' : ''} aria-hidden="true" />
             ))}
-            <span>Câu {step + 1} trên 3</span>
+            <span aria-hidden="true">{step + 1}/3</span>
+            <span className="sr-only">Câu {step + 1} trên 3</span>
           </div>
           <label className="qq" htmlFor={FIELD_ID}>
             {q.t}
@@ -279,6 +290,8 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
             maxLength={LIMITS.answer}
             onChange={(e) => setAnswer(step, e.target.value)}
             onKeyDown={onFieldKey}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             placeholder={q.ph}
           />
           {q.chips && (
@@ -305,7 +318,7 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
               </button>
             </div>
           )}
-          <div className="qhint">{step < 2 ? 'Enter để qua câu tiếp, Shift+Enter để xuống dòng' : 'Enter để lưu, Shift+Enter để xuống dòng'}</div>
+          <div className="qhint">{focused && !touch ? (step < 2 ? 'Enter để qua câu tiếp, Shift+Enter để xuống dòng' : 'Enter để lưu, Shift+Enter để xuống dòng') : ''}</div>
         </div>
       )}
 

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
+import { goalOfHabit } from '../lib/habits';
 import { updateHabit } from '../store/habits';
-import type { Habit, Label } from '../store/types';
+import type { Goal, Habit, Label } from '../store/types';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
 import './goals-habits-m.css';
@@ -8,20 +9,24 @@ import './goals-habits-m.css';
 interface Props {
   habit: Habit;
   labels: Label[];
+  /** có thì cho chọn mục tiêu thói quen giúp đạt */
+  goals?: Goal[];
   onClose: () => void;
 }
 
-/** Sửa tên, nhãn, số buổi mỗi tuần, giờ nhắc của một thói quen. updateHabit giữ nguyên lịch sử tick và chuỗi ngày. */
-export function MobileHabitEditSheet({ habit, labels, onClose }: Props) {
+/** Sửa tên, nhãn, số buổi mỗi tuần, giờ nhắc (và mục tiêu) của một thói quen. updateHabit giữ nguyên lịch sử tick và chuỗi ngày. */
+export function MobileHabitEditSheet({ habit, labels, goals, onClose }: Props) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(habit.name);
   const [perWeek, setPerWeek] = useState(habit.perWeek);
   const [at, setAt] = useState(habit.at ?? '');
   const [labelId, setLabelId] = useState(habit.labelId);
+  const [goalId, setGoalId] = useState(() => (goals ? (goalOfHabit(habit, goals)?.id ?? '') : ''));
   const [err, setErr] = useState<string | null>(null);
+  const goalChoices = (goals ?? []).filter((g) => !g.done || g.id === goalId);
 
   const save = () => {
-    const res = updateHabit(habit.id, { name, perWeek, at, labelId });
+    const res = updateHabit(habit.id, { name, perWeek, at, labelId, ...(goalChoices.length ? { goalId: goalId || null } : {}) });
     if (!res.ok) {
       setErr(res.error);
       return;
@@ -54,6 +59,19 @@ export function MobileHabitEditSheet({ habit, labels, onClose }: Props) {
             </button>
           ))}
         </div>
+        {goalChoices.length > 0 && (
+          <label className="m-edit-label">
+            Giúp đạt mục tiêu
+            <select className="m-input" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
+              <option value="">Không gắn</option>
+              {goalChoices.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {err && <div className="m-edit-hint" role="alert">{err}</div>}
         <div className="m-edit-actions">
           <button type="button" className="m-btn" onClick={onClose}>Hủy</button>

@@ -232,7 +232,7 @@ def test_doi_chuoi_hang_thang_giu_ngay_khi_ngay_khong_doi():
 
 
 def test_loi_nhac_v18():
-    assert PROMPT_VERSION == "v20"
+    assert PROMPT_VERSION == "v21"
     assert "every_weeks" in STATIC and "monthly=true" in STATIC and "remind_before" in STATIC and "Thông báo" in STATIC
     schema = {s["function"]["name"]: s["function"]["parameters"]["properties"] for s in openai_tool_schemas()}
     assert "month_day" not in schema["propose_add_series"]  # chỉ app và guard_ops dùng

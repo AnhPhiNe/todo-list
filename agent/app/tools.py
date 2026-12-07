@@ -147,6 +147,8 @@ class Ctx:
                 continue
             if (cut := self.rescheduled_from(s.id)) and day >= cut:
                 continue  # chuỗi đang có đề xuất đổi lịch từ ngày này: các buổi theo lịch cũ nhường chỗ cho lịch mới
+            if self.skip_pending(s.id, day):
+                continue  # chuỗi đang có đề xuất nghỉ ngày này
             out.append(
                 Task(
                     id=f"{s.id}:{day}",
@@ -169,9 +171,20 @@ class Ctx:
             (
                 op.args["first_date"] if op.type == "reschedule_series" else op.args["from_date"]
                 for op in self.ops
-                if op.type in ("reschedule_series", "update_series") and op.args.get("series_id") == series_id
+                if op.type in ("reschedule_series", "update_series")
+                and op.args.get("series_id") == series_id
+                and not op.args.get("skip_dates")
             ),
             None,
+        )
+
+    def skip_pending(self, series_id: str | None, day: str | None) -> bool:
+        """Chuỗi đã có đề xuất nghỉ (update_series với skip_dates) phủ ngày này trong lượt."""
+        return bool(series_id and day) and any(
+            op.type == "update_series"
+            and op.args.get("series_id") == series_id
+            and _in_ranges(_stored_ranges(op.args.get("skip_dates")), day)
+            for op in self.ops
         )
 
     def series(self, series_id: Any) -> TaskSeries | None:
@@ -229,7 +242,7 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
             out.append(Ev(a.get("task_id") or op.id, a.get("title", ""), day, a["start"], a["duration"], False))
         elif op.type == "update_series":
             s = ctx.series(a.get("series_id"))
-            if s and not a.get("stop") and s.start is not None and _update_occurs(ctx, a, s, day):
+            if s and not a.get("stop") and not a.get("skip_dates") and s.start is not None and _update_occurs(ctx, a, s, day):
                 out.append(Ev(f"{s.id}:{day}", a.get("title") or s.title, day, s.start, a.get("duration") or s.duration, False))
         elif (
             op.type == "update_task"
@@ -287,6 +300,11 @@ def _follows_rescheduled(ctx: Ctx, t: Task) -> bool:
     return bool(cut and s and t.repeat_on and t.repeat_on >= cut and _follows_template(t, s))
 
 
+def _skip_frees(ctx: Ctx, t: Task) -> bool:
+    """Bản ghi buổi lặp mà đề xuất nghỉ đang chờ sẽ bỏ (khớp app: chưa xong, ngày gốc và ngày đang xếp đều trong khoảng nghỉ)."""
+    return t.status == "scheduled" and ctx.skip_pending(t.repeat_series_id, t.repeat_on) and ctx.skip_pending(t.repeat_series_id, t.date)
+
+
 def _moved_ids(ctx: Ctx) -> set[str]:
     """Việc đã có đề xuất trong lượt này (để không đề xuất hai lần cho cùng một việc)."""
     return {op.args["task_id"] for op in ctx.ops if op.type in ("schedule", "move", "complete", "update_task", "move_series")}
@@ -314,7 +332,7 @@ def _busy(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
             and (op.args.get("status") in ("later", "inbox") or op.args.get("duration") is not None or op.args.get("clear_time"))
         )
     }
-    moved |= {t.id for t in ctx.snap.tasks if t.date == day and _follows_rescheduled(ctx, t)}
+    moved |= {t.id for t in ctx.snap.tasks if t.date == day and (_follows_rescheduled(ctx, t) or _skip_frees(ctx, t))}
     base = [e for e in day_events(ctx, day) if e.id not in moved and e.id != ignore_id]
     return base + [e for e in _pending_events(ctx, day) if e.id != ignore_id]
 
@@ -1075,7 +1093,8 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
 
 class UpdateSeriesArgs(BaseModel):
     """Sửa CẢ một chuỗi lặp từ from_date trở đi: tên, thời lượng, nhãn, ngày kết thúc, nhắc; hoặc stop=true để dừng lặp (chuỗi
-    chưa có buổi nào đã qua thì bị xóa hẳn). Buổi trước from_date và buổi đã sửa riêng giữ nguyên."""
+    chưa có buổi nào đã qua thì bị xóa hẳn). Buổi trước from_date và buổi đã sửa riêng giữ nguyên. Hoặc skip_dates để nghỉ mọi
+    buổi trong những ngày người dùng nói (lễ, Tết, tuần nghỉ), chuỗi vẫn chạy tiếp sau đó."""
 
     series_id: str = Field(description="series_id từ get_tasks")
     from_date: IsoDate | None = Field(None, description="từ ngày này, YYYY-MM-DD; bỏ trống = hôm nay")
@@ -1085,6 +1104,9 @@ class UpdateSeriesArgs(BaseModel):
     until: str | SkipJsonSchema[None] = Field(None, description="ngày kết thúc YYYY-MM-DD, '' = lặp không ngày kết thúc")
     remind_before: RemindEditArg = Field(None, description=REMIND_EDIT_DESC)
     stop: bool = Field(False, description="dừng lặp từ from_date; chỉ khi người dùng yêu cầu rõ")
+    skip_dates: list[str] | SkipJsonSchema[None] = Field(
+        None, description="nghỉ các buổi trong các ngày này (mỗi mục YYYY-MM-DD hoặc khoảng YYYY-MM-DD/YYYY-MM-DD); không kèm sửa khác"
+    )
 
 
 def _short_date(iso: str) -> str:
@@ -1130,6 +1152,142 @@ def _update_conflicts(ctx: Ctx, args: dict[str, Any], s: TaskSeries) -> tuple[li
     return out, bool(out) and (len(out) > MAX_LISTED_CONFLICTS or last < end), rule
 
 
+# ------------------------------------------------------------------ nghỉ các buổi của chuỗi (lễ, Tết, tuần nghỉ)
+
+MAX_SKIP_ITEMS = 8
+MAX_SKIP_DAYS = 120
+MAX_SKIPPED = 512  # trần skipped của một chuỗi (schemas.TaskSeries), app cũng từ chối quá trần
+_ISO_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_RANGE_SEP = re.compile(r"\s*(?:/|\.\.|–|—|-|đến|to)?\s*")
+
+
+def _skip_ranges(items: list[str]) -> list[tuple[str, str]] | str:
+    """Các khoảng nghỉ người dùng nói (gộp khoảng chồng hay liền nhau), hoặc lỗi. Mỗi mục là một ngày hay một khoảng gồm hai đầu."""
+    if not items:
+        return "skip_dates trống: cần ít nhất một ngày nghỉ."
+    if len(items) > MAX_SKIP_ITEMS:
+        return f"Tối đa {MAX_SKIP_ITEMS} mục skip_dates; ngày liền nhau thì gộp thành một khoảng."
+    ranges: list[tuple[date, date]] = []
+    for raw in items:
+        found = _ISO_RE.findall(raw) if isinstance(raw, str) else []
+        if not 1 <= len(found) <= 2 or not _RANGE_SEP.fullmatch(_ISO_RE.sub("", raw)) or not all(_valid_date(d) for d in found):
+            return f"skip_dates “{raw}”: mỗi mục là YYYY-MM-DD hoặc khoảng YYYY-MM-DD/YYYY-MM-DD."
+        a, b = date.fromisoformat(found[0]), date.fromisoformat(found[-1])
+        if b < a:
+            return f"skip_dates “{raw}”: ngày cuối trước ngày đầu."
+        ranges.append((a, b))
+    merged: list[list[date]] = []
+    for a, b in sorted(ranges):
+        if merged and a <= merged[-1][1] + timedelta(days=1):
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    if sum((b - a).days + 1 for a, b in merged) > MAX_SKIP_DAYS:
+        return (
+            f"Nghỉ quá {MAX_SKIP_DAYS} ngày: muốn bỏ hẳn thì dừng chuỗi (stop=true) hay đổi ngày kết thúc (until); "
+            "chưa rõ thì hỏi lại người dùng."
+        )
+    return [(a.isoformat(), b.isoformat()) for a, b in merged]
+
+
+def _stored_ranges(items: Any) -> list[tuple[str, str]]:
+    """Khoảng nghỉ đã chuẩn hóa trong đề xuất ("YYYY-MM-DD" hoặc "YYYY-MM-DD/YYYY-MM-DD")."""
+    out = []
+    for item in items if isinstance(items, list) else []:
+        a, _, b = str(item).partition("/")
+        out.append((a, b or a))
+    return out
+
+
+def _in_ranges(ranges: list[tuple[str, str]], day: str | None) -> bool:
+    return day is not None and any(a <= day <= b for a, b in ranges)
+
+
+def _range_text(ranges: list[tuple[str, str]]) -> str:
+    return ", ".join(_short_date(a) if a == b else f"{_short_date(a)}–{_short_date(b)}" for a, b in ranges)
+
+
+def _skip_days(ctx: Ctx, s: TaskSeries, ranges: list[tuple[str, str]]) -> list[str]:
+    """Buổi của chuỗi sẽ nghỉ (khớp app, skipSeriesDates): ngày chuỗi có buổi theo mẫu, cộng buổi đã sửa riêng vẫn nằm trong
+    khoảng nghỉ; trừ buổi đã xong hay đã dời ra ngoài khoảng (hoặc gỡ khỏi lịch), vì người dùng đã tự xử lý buổi đó."""
+    records = [t for t in ctx.snap.tasks if t.repeat_series_id == s.id and t.repeat_on and _in_ranges(ranges, t.repeat_on)]
+    removed = {str(t.repeat_on) for t in records if t.status == "scheduled" and _in_ranges(ranges, t.date)}
+    kept = {str(t.repeat_on) for t in records} - removed
+    template: set[str] = set()
+    for a, b in ranges:
+        first, last = date.fromisoformat(a), date.fromisoformat(b)
+        template |= {d.isoformat() for i in range((last - first).days + 1) if series_occurs(s, d := first + timedelta(days=i))}
+    return sorted((template | removed) - kept)
+
+
+def _echoed_edits(a: UpdateSeriesArgs, s: TaskSeries) -> list[str]:
+    """Trường sửa THẬT gửi kèm (khác giá trị hiện tại); giá trị hiện tại được gửi lại thì bỏ qua."""
+    out = []
+    if a.title is not None and " ".join(a.title.split()) != s.title:
+        out.append("tên")
+    if a.duration is not None and a.duration != s.duration:
+        out.append("thời lượng")
+    if a.label_id is not None and a.label_id != s.label_id:
+        out.append("nhãn")
+    if a.until is not None and (a.until or None) != s.until:
+        out.append("ngày kết thúc")
+    if a.remind_before is not None and (None if a.remind_before == -1 else a.remind_before) != s.remind_before:
+        out.append("nhắc")
+    return out
+
+
+def _propose_skip(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries) -> dict[str, Any]:
+    if not ctx.snap.supports_series_skip:
+        return {"error": "Phiên bản ứng dụng này chưa hỗ trợ nghỉ nhiều buổi của chuỗi. Hãy nhờ người dùng tải lại Nhịp."}
+    ranges = _skip_ranges(a.skip_dates or [])
+    if isinstance(ranges, str):
+        return {"error": ranges}
+    if a.stop:
+        return {"error": "Nghỉ vài buổi (skip_dates) và dừng chuỗi (stop) không đi cùng nhau: chọn đúng ý người dùng."}
+    if edits := _echoed_edits(a, source):
+        return {"error": f"Nghỉ các buổi là một đề xuất riêng, không kèm sửa {', '.join(edits)}; phần sửa nói để lượt sau."}
+    today = ctx.snap.today
+    ranges = [(max(x, today), y) for x, y in ranges if y >= today]  # phần đã qua giữ nguyên
+    if not ranges:
+        return {"error": "Những ngày nghỉ này đã qua."}
+    off = _skip_days(ctx, source, ranges)
+    if not off:
+        days, every, month_day = series_rule(source)
+        end = f", đến {_short_date(source.until)}" if source.until else ""
+        return {
+            "error": (
+                f"Chuỗi “{source.title}” ({_rule_text(days, every, month_day)}, từ {_short_date(source.first_date)}{end}) "
+                f"không có buổi nào trong {_range_text(ranges)}: bỏ qua chuỗi này."
+            )
+        }
+    if len(set(source.skipped) | set(off)) > MAX_SKIPPED:
+        return {"error": f"Chuỗi “{source.title}” đã bỏ quá nhiều buổi; muốn bỏ hẳn thì dừng chuỗi hay đổi ngày kết thúc."}
+    args: dict[str, Any] = {"series_id": source.id, "skip_dates": [x if x == y else f"{x}/{y}" for x, y in ranges]}
+    args |= _series_source(source)
+    op = _new_op(ctx, "update_series", args, f"Nghỉ “{source.title}” {_range_text(ranges)} ({len(off)} buổi)", "medium")
+    return _op_reply(op)
+
+
+def _series_source(source: TaskSeries) -> dict[str, Any]:
+    """Điều kiện tiên quyết của update_series: app từ chối nếu chuỗi đã đổi từ lúc Trợ lý đọc."""
+    _, every, month_day = series_rule(source)
+    out: dict[str, Any] = {
+        "source_title": source.title,
+        "source_duration": source.duration,
+        "source_label_id": source.label_id,
+        "source_first_date": source.first_date,
+        "source_until": source.until,
+        "source_start": source.start,
+        "source_weekdays": source.weekdays,
+        "source_remind_before": source.remind_before,
+    }
+    if every > 1:
+        out["source_every_weeks"] = every
+    if month_day:
+        out["source_month_day"] = month_day
+    return out
+
+
 def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
     if not ctx.snap.supports_series_update:
         return {"error": "Phiên bản ứng dụng này chưa hỗ trợ sửa hay dừng cả chuỗi. Hãy nhờ người dùng tải lại Nhịp."}
@@ -1138,6 +1296,8 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
         return {"error": f"Không có chuỗi id {a.series_id}. Dùng get_tasks(series_only=true) để tìm id chuỗi."}
     if _series_pending(ctx, source.id):
         return {"error": SERIES_ONCE}
+    if a.skip_dates is not None:
+        return _propose_skip(ctx, a, source)
     frm = a.from_date or ctx.snap.today
     if frm < ctx.snap.today:
         return {"error": "Không sửa chuỗi từ một ngày đã qua."}
@@ -1186,22 +1346,7 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
                 parts.append(_remind_text(a.remind_before).removeprefix(" · "))
         if not parts:
             return {"error": "Chưa có thay đổi nào so với chuỗi hiện tại."}
-    _, every, month_day = series_rule(source)
-    # điều kiện tiên quyết: app từ chối nếu chuỗi đã đổi từ lúc Trợ lý đọc
-    args |= {
-        "source_title": source.title,
-        "source_duration": source.duration,
-        "source_label_id": source.label_id,
-        "source_first_date": source.first_date,
-        "source_until": source.until,
-        "source_start": source.start,
-        "source_weekdays": source.weekdays,
-        "source_remind_before": source.remind_before,
-    }
-    if every > 1:
-        args["source_every_weeks"] = every
-    if month_day:
-        args["source_month_day"] = month_day
+    args |= _series_source(source)
     if a.stop:
         preview = f"Dừng lặp “{source.title}” từ {_short_date(frm)}" if _has_past(source, frm) else f"Xóa chuỗi “{source.title}”"
     else:
