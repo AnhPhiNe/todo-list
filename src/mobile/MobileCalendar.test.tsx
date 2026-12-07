@@ -109,12 +109,12 @@ describe('MobileCalendar (P2)', () => {
 
     // Chế độ Ngày: ±1 ngày, vuốt dải tuần (±7 ngày) và nút Hôm nay (không còn khung + Trống đứt nét hay nút tuần lặp lại)
     fireEvent.click(screen.getByRole('button', { name: 'Ngày' }));
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
     expect(document.querySelector('.m-cal-free-slot')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tuần sau' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
-    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Tư, 2 tháng 12')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Về hôm nay' })).toBeInTheDocument();
 
     const strip = screen.getByRole('group', { name: 'Chọn ngày trong tuần' });
@@ -122,23 +122,23 @@ describe('MobileCalendar (P2)', () => {
     fireEvent.pointerDown(thuBaBtn, { pointerId: 10, clientX: 250, clientY: 90, button: 0, isPrimary: true });
     fireEvent.pointerUp(thuBaBtn, { pointerId: 10, clientX: 150, clientY: 94 });
     fireEvent.click(thuBaBtn, { detail: 1 }); // click tổng hợp sau vuốt phải bị chặn để không nhảy lại Thứ tư 3/12
-    expect(screen.getByText('Thứ tư, 9/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Tư, 9 tháng 12')).toBeInTheDocument();
 
     fireEvent.pointerDown(strip, { pointerId: 11, clientX: 120, clientY: 90, button: 0, isPrimary: true });
     fireEvent.pointerUp(strip, { pointerId: 11, clientX: 230, clientY: 92 });
-    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Tư, 2 tháng 12')).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(60);
     });
     fireEvent.click(within(strip).getByText('1').closest('button')!);
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
 
     // Chế độ 3N: ±3 ngày; nút Về hôm nay chỉ hiện khi hôm nay không nằm trong 3 cột đang xem
-    fireEvent.click(screen.getByRole('button', { name: '3N' }));
+    fireEvent.click(screen.getByRole('button', { name: '3 ngày' }));
     expect(screen.queryByRole('button', { name: 'Về hôm nay' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
-    expect(screen.getByText('3/12 – 5/12')).toBeInTheDocument();
+    expect(screen.getByText('T5 3/12 – T7 5/12')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Về hôm nay' }));
     expect(screen.queryByRole('button', { name: 'Về hôm nay' })).not.toBeInTheDocument();
   });
@@ -151,33 +151,33 @@ describe('MobileCalendar (P2)', () => {
     // Vuốt dọc không đổi ngày
     fireEvent.pointerDown(region, { pointerId: 1, clientX: 160, clientY: 320, button: 0, isPrimary: true });
     fireEvent.pointerUp(region, { pointerId: 1, clientX: 175, clientY: 160 });
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
 
     // Bắt đầu trên khối việc vẫn vuốt được (khối việc phủ phần lớn lưới), và không mở chi tiết việc
     const evBtn = screen.getByRole('button', { name: /^Họp sáng,/ });
     fireEvent.pointerDown(evBtn, { pointerId: 2, clientX: 240, clientY: 200, button: 0, isPrimary: true });
     fireEvent.pointerUp(evBtn, { pointerId: 2, clientX: 100, clientY: 205 });
     fireEvent.click(evBtn, { detail: 1 });
-    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Tư, 2 tháng 12')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Về hôm nay' }));
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
 
     // Thanh kéo đổi thời lượng không bao giờ là vuốt ngang
     const rz = screen.getByRole('slider', { name: 'Kéo để đổi thời lượng' });
     fireEvent.pointerDown(rz, { pointerId: 12, clientX: 240, clientY: 260, button: 0, isPrimary: true });
     fireEvent.pointerUp(rz, { pointerId: 12, clientX: 100, clientY: 262 });
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
 
     // Vuốt sang trái trên vùng lịch -> tiến 1 ngày
     fireEvent.pointerDown(region, { pointerId: 3, clientX: 260, clientY: 200, button: 0, isPrimary: true });
     fireEvent.pointerUp(region, { pointerId: 3, clientX: 170, clientY: 210 });
-    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Tư, 2 tháng 12')).toBeInTheDocument();
 
     // Vuốt sang phải -> lùi 1 ngày
     fireEvent.pointerDown(region, { pointerId: 4, clientX: 120, clientY: 200, button: 0, isPrimary: true });
     fireEvent.pointerUp(region, { pointerId: 4, clientX: 210, clientY: 208 });
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
 
     // Chế độ Tháng: vuốt sang trái ngay trên ô ngày (.m-cal-plant) -> sang Thg 1/2027
     fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
@@ -207,12 +207,12 @@ describe('MobileCalendar (P2)', () => {
     };
 
     swipeTouch(col, 300, 120);
-    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Tư, 2 tháng 12')).toBeInTheDocument();
     swipeTouch(document.querySelector('.m-cal-col')!, 100, 300);
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
     // dọc trội: là cuộn, không đổi ngày
     swipeTouch(document.querySelector('.m-cal-col')!, 200, 160, 200, 180);
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
 
     // Giữ đủ 280ms trên khối việc rồi kéo ngang: là giữ-kéo, không đổi ngày
     const evBtn = screen.getByRole('button', { name: /^Họp sáng,/ });
@@ -225,7 +225,7 @@ describe('MobileCalendar (P2)', () => {
     fireEvent.touchMove(evBtn, { touches: [tp(60, 122)], changedTouches: [tp(60, 122)] });
     fireEvent.pointerUp(window, { pointerId: 31, pointerType: 'touch', clientX: 60, clientY: 122 });
     fireEvent.touchEnd(evBtn, { touches: [], changedTouches: [tp(60, 122)] });
-    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    expect(screen.getByText('Thứ Ba, 1 tháng 12')).toBeInTheDocument();
   });
 
   it('chế độ 3N: hai việc trùng giờ chia thành 2 làn riêng biệt, không chồng khít', () => {
@@ -234,7 +234,7 @@ describe('MobileCalendar (P2)', () => {
       makeTask({ id: 'b', title: 'Đọc tài liệu', start: 570, duration: 60 }),
     ]);
     renderCal();
-    fireEvent.click(screen.getByRole('button', { name: '3N' }));
+    fireEvent.click(screen.getByRole('button', { name: '3 ngày' }));
 
     const btnA = screen.getByRole('button', { name: /Họp sản phẩm/ });
     const btnB = screen.getByRole('button', { name: /Đọc tài liệu/ });
@@ -302,13 +302,15 @@ describe('MobileCalendar (P2)', () => {
     ]);
     renderCal();
 
+    // nút khay không kèm số (thanh dưới đã có số Hộp việc); số nằm ở tiêu đề bảng
     const trayBtn = screen.getByRole('button', { name: /Chưa xếp/ });
-    expect(trayBtn).toHaveTextContent('3');
+    expect(trayBtn).not.toHaveTextContent('3');
     fireEvent.click(trayBtn);
 
-    const dlg = screen.getByRole('dialog', { name: 'Chưa xếp lịch' });
-    expect(within(dlg).getByText('Hôm nay · chưa có giờ')).toBeInTheDocument();
-    expect(within(dlg).getByText('T6 04/12 · chưa có giờ')).toBeInTheDocument();
+    const dlg = screen.getByRole('dialog', { name: 'Chưa xếp giờ' });
+    expect(within(dlg).getByRole('heading', { name: 'Chưa xếp giờ (3)' })).toBeInTheDocument();
+    expect(within(dlg).getByText('Hôm nay · chưa xếp giờ')).toBeInTheDocument();
+    expect(within(dlg).getByText('T6 4/12 · chưa xếp giờ')).toBeInTheDocument();
     expect(within(dlg).getByText('Mua sổ tay')).toBeInTheDocument();
 
     // Thứ tự: việc đã có ngày lên trước việc inbox
@@ -381,7 +383,7 @@ describe('MobileCalendar (P2)', () => {
   it('chế độ 3N: giữ-rồi-kéo sang cột ngày bên cạnh đổi cả ngày và giờ', () => {
     loadTasks([makeTask({ id: 't1', title: 'Đọc sách', date: DEC_1, start: 540, duration: 60 })]);
     const { container } = renderCal();
-    fireEvent.click(screen.getByRole('button', { name: '3N' }));
+    fireEvent.click(screen.getByRole('button', { name: '3 ngày' }));
 
     const cols = container.querySelectorAll<HTMLElement>('.m-cal-3d-col');
     expect(cols).toHaveLength(3);
@@ -472,7 +474,7 @@ describe('MobileCalendar (P2)', () => {
     fireEvent.change(within(dlg2).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Học sâu' } });
     fireEvent.change(within(dlg2).getByLabelText('Giờ bắt đầu'), { target: { value: '22:00' } });
     fireEvent.click(within(dlg2).getByRole('button', { name: 'Khác' }));
-    fireEvent.click(within(dlg2).getByRole('button', { name: '120p' }));
+    fireEvent.click(within(dlg2).getByRole('button', { name: '2g' }));
     fireEvent.click(within(dlg2).getByRole('button', { name: 'Lưu vào Lịch' }));
 
     expect(useStore.getState().data.tasks[0]).toMatchObject({

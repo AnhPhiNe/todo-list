@@ -43,6 +43,12 @@
 .te-err { color: #ffb4a4; }
 .te-foot { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
 .te-foot button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* nút chính bị khóa: viền đứt, nền trong, để không lẫn với chip đang chọn */
+.te-dialog-foot .te-foot .b.w:disabled {
+  opacity: 1; background: transparent; color: rgba(255, 255, 255, 0.7);
+  border: 1px dashed rgba(255, 255, 255, 0.38); box-shadow: none;
+}
+.te-body .vi-date { --vi-size: 16px; }
 .te-dialog-foot .te-foot .b { height: 38px; }
 .te-dialog .te-body .te-chip { min-height: 34px; }
 .te-dialog .te-body .te-link { min-height: 28px; }
@@ -83,6 +89,8 @@
 .te-duration-more { align-items: center; }
 .te-duration-more .te-inline .te-input { max-width: 96px; }
 .te-body .te-chip:disabled { opacity: 0.45; }
+/* chip đang chọn luôn nền trắng chữ tối (như nhãn), kể cả khi đang khóa */
+.te-body .te-chip.on:disabled { opacity: 0.75; }
 .te-body .te-chip.open { border-color: rgba(255, 255, 255, 0.6); }
 .te-disclosure > summary:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; border-radius: 6px; }
 .te-disclosure[open] > .te-disclosure-body { padding: 0 0 10px; }

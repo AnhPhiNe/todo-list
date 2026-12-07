@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import './stats-m.css';
 import { DeltaArrow } from '../components/DeltaArrow';
 import { HabitWeeksChart, PlanActualChart, STATS_TABS, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
-import { compareRanges, fmtCompact, habitRateByWeek, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
+import { compareRanges, fmtCompact, habitRateSeries, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
 import {
   GOLD_FIRST_HOUR,
   buildSeries,
@@ -17,7 +17,8 @@ import {
 } from '../lib/stats';
 import { useFirstViewToday } from '../lib/feedback';
 import { useHint } from '../lib/hint';
-import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
+import { fmtClock, fmtDateShort, fmtDuration } from '../lib/time';
+import { MIcon } from './MobileIcons';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import { useHorizontalSwipe } from './useSwipeX';
@@ -83,7 +84,12 @@ export function MobileStats() {
   const gh = useMemo(() => goldenHours(data.focus, today, range), [data.focus, today, range]);
   const cmp = useMemo(() => compareRanges(data, today, range), [data, today, range]);
   const plan = useMemo(() => planVsActual(data.tasks, data.focus, today), [data.tasks, data.focus, today]);
-  const habitWeeks = useMemo(() => habitRateByWeek(data.habits, today), [data.habits, today]);
+  const habitSeries = useMemo(() => habitRateSeries(data.habits, today, range), [data.habits, today, range]);
+  // từng thói quen trong khoảng đang xem, khớp thẻ "Từng thói quen" của máy tính
+  const habitRows = useMemo(
+    () => data.habits.map((h) => ({ id: h.id, name: h.name, labelId: h.labelId, pct: habitRate([h], today, range) })).sort((a, b) => b.pct - a.pct),
+    [data.habits, today, range],
+  );
   const moved = useMemo(() => mostMoved(data.tasks, today, range), [data.tasks, today, range]);
   const missed = useMemo(() => missedTasks(data.tasks, today, now, range), [data.tasks, today, now, range]);
 
@@ -118,13 +124,18 @@ export function MobileStats() {
     <>
       <header className="m-topbar m-stats-topbar">
         <h1 className="m-topbar-title">Thống kê</h1>
-        <div className="m-seg">
-          {([7, 30, 90] as const).map((r) => (
-            <button key={r} type="button" aria-pressed={range === r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
-              {r === 90 ? '3 tháng' : `${r} ngày`}
-            </button>
-          ))}
-        </div>
+        {/* Khoảng thời gian là bộ lọc, không phải tab: chip viền nhỏ có mũi tên, khác hẳn thanh tab nội dung bên dưới */}
+        <label className="m-range">
+          <span className="m-sr">Khoảng thời gian</span>
+          <select value={range} onChange={(e) => setRange(Number(e.target.value) as Range)}>
+            {([7, 30, 90] as const).map((r) => (
+              <option key={r} value={r}>
+                {r === 90 ? '3 tháng' : `${r} ngày`}
+              </option>
+            ))}
+          </select>
+          <MIcon name="chevD" size={14} />
+        </label>
       </header>
 
       <div className="m-scroll-area m-no-sb" style={{ touchAction: 'pan-y' }} {...tabSwipeHandlers}>
@@ -202,7 +213,7 @@ export function MobileStats() {
               </div>
             </div>
             <span className="m-num" style={{ fontSize: 11.5, padding: '4px 10px', borderRadius: 999, background: 'rgba(158,194,255,0.14)', border: '1px solid rgba(158,194,255,0.28)', color: '#DCEBFF', fontWeight: 600, flexShrink: 0 }}>
-              Mục tiêu {Math.round(goalMin / 60)}g
+              Mục tiêu {fmtCompact(goalMin)}
             </span>
           </div>
 
@@ -222,7 +233,7 @@ export function MobileStats() {
                   return (
                     <button key={pt.date} type="button" onClick={() => setSelBar(idx)} style={{ minHeight: 44, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
                       <span className="m-num" style={{ fontSize: 11.5, fontWeight: 700, color: on ? '#fff' : 'rgba(220,230,246,0.86)' }}>
-                        {on && pt.minutes > 0 ? `${pt.minutes}p` : ''}
+                        {on && pt.minutes > 0 ? fmtCompact(pt.minutes) : ''}
                       </span>
                       <div className={rise ? 'm-bar-rise' : undefined} style={{ width: '100%', maxWidth: 30, height: hPx, borderRadius: '8px 8px 3px 3px', background: bg, border: on ? '1.5px solid #fff' : pt.isToday ? '1px dashed rgba(226,234,248,0.55)' : undefined }} />
                       <span style={{ fontSize: 11, fontWeight: 700, padding: pt.isToday ? '1px 6px' : 0, borderRadius: 999, background: pt.isToday ? 'rgba(255,255,255,0.18)' : 'transparent', color: pt.isToday ? '#fff' : 'rgba(220,230,246,0.78)' }}>
@@ -305,7 +316,7 @@ export function MobileStats() {
           <div style={{ paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 12.5 }}>
               <span style={{ fontWeight: 700 }}>Giờ vàng · <span className="m-num" style={{ color: '#FFE49E' }}>{activeSlot.rangeText}</span></span>
-              <b className="m-num" style={{ color: 'rgba(226,234,248,0.88)' }}>{activeSlot.min}p TB/ngày</b>
+              <b className="m-num" style={{ color: 'rgba(226,234,248,0.88)' }}>{fmtCompact(activeSlot.min)} TB/ngày</b>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 5 }}>
               {bucketStats.items.map((slot, idx) => {
@@ -382,48 +393,51 @@ export function MobileStats() {
           </div>
         )}
 
-        {/* Việc hay bị dời, việc bị lỡ */}
-        <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-              <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Việc hay bị dời</div>
+        {/* Việc hay bị dời: chỉ hiện khi đã có việc bị dời, để danh sách việc bị lỡ không bị đọc nhầm là thuộc mục này */}
+        {moved.length > 0 && (
+          <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>
+              <span>Việc hay bị dời</span> <span className="m-num m-st-count">· {rangeName} qua</span>
             </div>
-            {moved.length > 0 ? (
-              <ul className="m-rowlist">
-                {moved.map((t) => (
-                  <li key={t.id}>
-                    <i aria-hidden="true" style={{ background: labelsById.get(t.labelId)?.color ?? '#888' }} />
-                    <span className="m-trunc">{t.title}</span>
-                    <b className="m-num">{t.moves} lần</b>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="m-note">{hasMoveData(data.tasks) ? 'Chưa có việc nào bị dời từ 2 lần trở lên.' : 'Chưa có dữ liệu. Nhịp đếm số lần dời việc từ hôm nay trở đi.'}</p>
-            )}
+            <ul className="m-rowlist">
+              {moved.map((t) => (
+                <li key={t.id}>
+                  <i aria-hidden="true" style={{ background: labelsById.get(t.labelId)?.color ?? '#888' }} />
+                  <span className="m-trunc">{t.title}</span>
+                  <b className="m-num">{t.moves} lần</b>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div style={{ paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-              <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Việc bị lỡ</div>
-            </div>
-            {missed.length > 0 ? (
-              <ul className="m-rowlist">
-                {missed.slice(0, 5).map((t) => (
-                  <li key={t.id}>
-                    <i aria-hidden="true" style={{ background: labelsById.get(t.labelId)?.color ?? '#888' }} />
-                    <span className="m-trunc">{t.title}</span>
-                    <span className="m-num m-rl-d">
-                      {WEEKDAY_SHORT[weekday(t.date!)]} {fmtDayMonth(t.date!)}
-                      {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
-                    </span>
-                  </li>
-                ))}
-                {missed.length > 5 && <li className="m-rl-more">và {missed.length - 5} việc khác</li>}
-              </ul>
-            ) : (
-              <p className="m-note">Không có việc nào quá giờ mà chưa xong trong {rangeName} qua.</p>
-            )}
+        )}
+
+        <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>
+            <span>Việc bị lỡ</span>{' '}
+            <span className="m-num m-st-count">
+              · {rangeName} qua{missed.length > 0 ? ` · ${missed.length} việc` : ''}
+            </span>
           </div>
+          {missed.length > 0 ? (
+            <ul className="m-rowlist">
+              {missed.slice(0, 5).map((t) => (
+                <li key={t.id}>
+                  <i aria-hidden="true" style={{ background: labelsById.get(t.labelId)?.color ?? '#888' }} />
+                  <span className="m-trunc">{t.title}</span>
+                  <span className="m-num m-rl-d">
+                    {fmtDateShort(t.date!)}
+                    {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
+                  </span>
+                </li>
+              ))}
+              {missed.length > 5 && <li className="m-rl-more">và {missed.length - 5} việc khác</li>}
+            </ul>
+          ) : (
+            <p className="m-note">Không có việc nào quá giờ mà chưa xong trong {rangeName} qua.</p>
+          )}
+          {moved.length === 0 && !hasMoveData(data.tasks) && (
+            <p className="m-note m-st-foot">Nhịp bắt đầu đếm số lần dời việc từ hôm nay; việc hay bị dời sẽ hiện ở đây khi có.</p>
+          )}
         </div>
           </>
         )}
@@ -444,15 +458,38 @@ export function MobileStats() {
         {/* Giữ thói quen theo tuần */}
         <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Giữ thói quen theo tuần</div>
-            <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>8 tuần gần nhất</span>
+            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>Giữ thói quen theo {habitSeries.byDay ? 'ngày' : 'tuần'}</div>
+            <span className="m-num" style={{ fontSize: 12, color: 'rgba(220,230,246,0.8)' }}>{habitSeries.caption}</span>
           </div>
-          {habitWeeks.every((w) => w.pct === null) ? (
+          {habitSeries.points.every((w) => w.pct === null) ? (
             <p className="m-note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
           ) : (
-            <HabitWeeksChart weeks={habitWeeks} rise={rise} compact />
+            <HabitWeeksChart weeks={habitSeries.points} rise={rise} compact byDay={habitSeries.byDay} />
           )}
         </div>
+
+        {habitRows.length > 0 && (
+          <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="m-display" style={{ fontSize: 15, fontWeight: 800 }}>
+              <span>Từng thói quen</span> <span className="m-num m-st-count">· {rangeName}</span>
+            </div>
+            <ul className="m-rowlist m-hab-rows">
+              {habitRows.map((r) => {
+                const col = labelsById.get(r.labelId)?.color ?? '#7CE3B0';
+                return (
+                  <li key={r.id}>
+                    <i aria-hidden="true" style={{ background: col }} />
+                    <span className="m-trunc">{r.name}</span>
+                    <span className="m-hab-bar" aria-hidden="true">
+                      <span style={{ width: `${Math.max(3, r.pct)}%`, background: col }} />
+                    </span>
+                    <b className="m-num">{r.pct}%</b>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
 
           </>
         )}

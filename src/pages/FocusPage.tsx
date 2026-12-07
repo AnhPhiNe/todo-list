@@ -301,7 +301,8 @@ export function FocusPage() {
 
   return (
     <div className={rootCls} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Tập trung" sub={`${fmtDuration(stats.total)} hôm nay`}>
+      {/* số giờ hôm nay đã có ở cột phải, tiêu đề không nhắc lại */}
+      <PageHeader title="Tập trung">
         <button className="b sm" type="button" aria-pressed={zen} title="Ẩn các thanh phụ để tập trung trọn vẹn (Esc để thoát)" onClick={() => setZen((z) => !z)}>
           <svg className="i" viewBox="0 0 24 24" style={{ width: 15, height: 15 }} aria-hidden="true">
             <path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3" />
@@ -443,7 +444,7 @@ export function FocusPage() {
               <Icon name="inbox" />
               <input
                 value={cap}
-                placeholder="Chợt nhớ ra việc khác? Gõ rồi Enter"
+                placeholder="Ghi nhanh việc khác… gõ rồi Enter"
                 aria-label="Ghi nhanh một việc vào Hộp việc"
                 autoComplete="off"
                 maxLength={200}

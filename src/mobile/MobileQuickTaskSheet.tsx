@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { isRealEnter } from '../lib/keys';
 import { asDeadline, parseQuickAdd, quickTaskSchedule, type QuickAddRepeat } from '../lib/quickadd';
-import { WEEKDAY_SHORT, fmtClock, fmtDayMonth, fmtDuration, weekday } from '../lib/time';
+import { fmtClock, fmtDateShort, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { remindChip } from '../lib/reminders';
 import { repeatSummary } from '../store/repeat';
@@ -98,7 +98,7 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
             )}
             {effective.date && (
               <span className="m-chip-sched">
-                <MIcon name="cal" size={12} /> {WEEKDAY_SHORT[weekday(effective.date)]}, {fmtDayMonth(effective.date)}
+                <MIcon name="cal" size={12} /> {fmtDateShort(effective.date)}
               </span>
             )}
             {effective.start !== undefined && (
@@ -108,7 +108,7 @@ export function MobileQuickTaskSheet({ today, destination = 'inbox', onClose }: 
             )}
             {effective.due && (
               <span className="m-chip-due">
-                <MIcon name="cal" size={12} /> Hạn {WEEKDAY_SHORT[weekday(effective.due)]}, {fmtDayMonth(effective.due)}
+                <MIcon name="cal" size={12} /> Hạn {fmtDateShort(effective.due)}
               </span>
             )}
             {effective.dueTime !== undefined && (

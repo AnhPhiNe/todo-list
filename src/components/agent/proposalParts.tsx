@@ -3,7 +3,7 @@ import { dayAt } from '../../lib/sky';
 import { useClock } from '../../lib/useClock';
 import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
-import { WEEKDAY_SHORT, fromIso, weekday } from '../../lib/time';
+import { WEEKDAY_SHORT, fmtDate, fmtDateShort, fromIso, weekday } from '../../lib/time';
 import { fold } from '../../lib/quickadd';
 import { nextLabelColor } from '../../store/labelColors';
 import { repeatSummary } from '../../store/repeat';
@@ -99,14 +99,10 @@ export function groupTitle(day: string, ops: AgentOp[]): string {
 
 export function dayName(day: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
-  const d = fromIso(day);
-  return `${WEEKDAY_SHORT[weekday(day)]} ${d.getDate()}/${d.getMonth() + 1}`;
+  return fmtDateShort(day);
 }
 
-const shortDate = (iso: string) => {
-  const d = fromIso(iso);
-  return `${d.getDate()}/${d.getMonth() + 1}`;
-};
+const shortDate = (iso: string) => fmtDate(iso);
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const VERB: Record<AgentOp['type'], string> = {
   schedule: 'Xếp',

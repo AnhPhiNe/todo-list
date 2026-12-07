@@ -34,12 +34,17 @@ import {
   fmtDuration,
   fromIso,
   nowMinutes,
+  startOfWeek,
   today,
   weekday,
-  WEEKDAY_LONG,
+  WEEKDAY_NAME,
   WEEKDAY_SHORT,
+  fmtDateLong,
+  fmtDateWords,
+  fmtMonthYear,
   type IsoDate,
 } from '../lib/time';
+import { QUICK_PLAN_LABEL, SCHEDULE_LABEL, UNSCHEDULED, UNSCHEDULED_TITLE } from '../lib/labels';
 import { useHint } from '../lib/hint';
 import { useClock } from '../lib/useClock';
 import { useCalendarDraft } from '../lib/useCalendarDraft';
@@ -218,18 +223,18 @@ export function LichPage() {
   };
 
   /* ---------- điều hướng ---------- */
-  const weekStart = addDays(td, -1 + off * 7);
+  // tuần T2 – CN như mọi nơi khác trong app (Tháng, Thói quen, Nhật ký, Lịch điện thoại)
+  const weekStart = addDays(startOfWeek(td), off * 7);
   const monthAnchor = addMonths(td, mOff);
   const visibleStart = view === 'm' ? monthGrid(monthAnchor).days[0] : view === 'w' ? weekStart : selDay;
-  const visibleEnd = addDays(visibleStart, view === 'm' ? 41 : view === 'w' ? 6 : 0);
+  const visibleEnd = addDays(visibleStart, view === 'm' ? monthGrid(monthAnchor).days.length - 1 : view === 'w' ? 6 : 0);
   useEffect(() => {
     if (visibleEnd >= td) useStore.getState().refreshRepeats(visibleStart < td ? td : visibleStart, visibleEnd);
   }, [visibleStart, visibleEnd, td, data.taskSeries]);
   const stripStart = (() => {
     const inWeek = diffDays(selDay, weekStart);
     if (inWeek >= 0 && inWeek < 7) return weekStart;
-    const k = (((diffDays(selDay, addDays(td, -1))) % 7) + 7) % 7;
-    return addDays(selDay, -k);
+    return startOfWeek(selDay);
   })();
   const go = (dir: -1 | 1) => {
     setPop(null);
@@ -247,17 +252,11 @@ export function LichPage() {
     setOff(0);
     setMOff(0);
   };
-  /** Hôm nay có nằm trong khoảng đang xem không (7 ngày bắt đầu từ hôm qua khi off = 0, tháng hiện tại khi mOff = 0). */
+  /** Hôm nay có nằm trong khoảng đang xem không (tuần T2 – CN chứa hôm nay khi off = 0, tháng hiện tại khi mOff = 0). */
   const todayInView = view === 'd' ? selDay === td : view === 'w' ? off === 0 : mOff === 0;
   const rangeLabel = (() => {
-    if (view === 'm') {
-      const d = fromIso(monthAnchor);
-      return `Tháng ${d.getMonth() + 1}, ${d.getFullYear()}`;
-    }
-    if (view === 'd') {
-      const d = fromIso(selDay);
-      return `${WEEKDAY_LONG[weekday(selDay)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
-    }
+    if (view === 'm') return fmtMonthYear(monthAnchor);
+    if (view === 'd') return fmtDateLong(selDay, td);
     const a = fromIso(weekStart);
     const b = fromIso(addDays(weekStart, 6));
     return `${a.getDate()}${a.getMonth() !== b.getMonth() ? ` tháng ${a.getMonth() + 1}` : ''} – ${b.getDate()} tháng ${b.getMonth() + 1}`;
@@ -762,12 +761,12 @@ export function LichPage() {
           type="button"
           onClick={() =>
             askAgent('Xếp các việc chưa có giờ vào lịch mấy ngày tới giúp mình', {
-              fallback: { label: 'Xếp nhanh (không cần Trợ lý)', run: placeAllFresh },
+              fallback: { label: QUICK_PLAN_LABEL, run: placeAllFresh },
             })
           }
         >
           <Icon name="firefly" />
-          Nhịp xếp giúp
+          {SCHEDULE_LABEL}
         </button>
       </PageHeader>
       <GoogleBusyNotice date={selDay} blocks={busy} />
@@ -775,8 +774,7 @@ export function LichPage() {
       <div className="subb">
         <button className="lc trb" type="button" aria-expanded={trayOpen} id="trayB" onClick={() => setTrayOpen((v) => !v)}>
           <Icon name="inbox" />
-          Chưa xếp
-          {trayTasks.length > 0 && <span className="tcnt">{trayTasks.length}</span>}
+          {UNSCHEDULED_TITLE}
         </button>
         {view !== 'm' && <span className="cal-slot-hint">Bấm vào giờ trống để thêm việc</span>}
         <span className="vsep" aria-hidden="true" />
@@ -812,9 +810,9 @@ export function LichPage() {
         {/* 7 NGÀY */}
         {view === 'w' && (
           <section className="view w" aria-label="7 ngày">
-            <aside className="tray scroll" aria-label="Việc chưa xếp lịch">
+            <aside className="tray scroll" aria-label={`Việc ${UNSCHEDULED}`}>
               <div className="sec">
-                <h2>Chưa xếp lịch</h2>
+                <h2>{UNSCHEDULED_TITLE}</h2>
                 <Tray {...trayProps} />
                 {trayHint.open && <div className="trh">Kéo một việc vào ô giờ</div>}
               </div>
@@ -827,7 +825,7 @@ export function LichPage() {
                     key={d}
                     type="button"
                     className={'dh' + (d === td ? ' td' : '')}
-                    aria-label={`Xem ngày ${WEEKDAY_LONG[weekday(d)].toLowerCase()} ${fromIso(d).getDate()}/${fromIso(d).getMonth() + 1}${d === td ? ', hôm nay' : ''}`}
+                    aria-label={`Xem ngày ${fmtDateLong(d, td)}${d === td ? ', hôm nay' : ''}`}
                     aria-current={d === td ? 'date' : undefined}
                     onClick={() => {
                       setSelDay(d);
@@ -896,11 +894,9 @@ export function LichPage() {
               <div className="sec big">
                 <div className="wd">
                   {selDay === td ? 'Hôm nay · ' : ''}
-                  {WEEKDAY_LONG[weekday(selDay)]}
+                  {WEEKDAY_NAME[weekday(selDay)]}
                 </div>
-                <div className="dt">
-                  {fromIso(selDay).getDate()} tháng {fromIso(selDay).getMonth() + 1}
-                </div>
+                <div className="dt">{fmtDateWords(selDay, td)}</div>
                 <div className="freeline">
                   Đã xếp <b>{fmtDuration(total)}</b> · còn trống <b>{fmtDuration(freeTotal)}</b>
                 </div>
@@ -953,9 +949,9 @@ export function LichPage() {
                 )}
               </div>
               <div className="sec">
-                <h2>Chưa xếp lịch</h2>
+                <h2>{UNSCHEDULED_TITLE}</h2>
                 <Tray {...trayProps} />
-                {trayHint.open && <div className="trh">Bấm “+ Xếp” để đặt vào giờ trống gần nhất, hoặc kéo thả vào lịch</div>}
+                {trayHint.open && <div className="trh">Kéo vào lịch hoặc bấm “+ Xếp”</div>}
               </div>
             </aside>
           </section>
@@ -990,11 +986,9 @@ export function LichPage() {
               <div className="sec big">
                 <div className="wd">
                   {selDay === td ? 'Hôm nay · ' : ''}
-                  {WEEKDAY_LONG[weekday(selDay)]}
+                  {WEEKDAY_NAME[weekday(selDay)]}
                 </div>
-                <div className="dt">
-                  {fromIso(selDay).getDate()} tháng {fromIso(selDay).getMonth() + 1}
-                </div>
+                <div className="dt">{fmtDateWords(selDay, td)}</div>
                 <div className="stats" id="ags" style={{ display: 'block' }}>
                   Đã xếp <b>{fmtDuration(busyMinutes(monthDayEvents))}</b> · còn trống <b>{fmtDuration(slotsOn(selDay).reduce((a, s) => a + s.end - s.start, 0))}</b>
                 </div>

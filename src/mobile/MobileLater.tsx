@@ -4,7 +4,8 @@ import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import { TaskEditor } from '../components/TaskEditor';
 import { dueInfo } from '../lib/due';
-import { addDays, diffDays, fmtDayMonth, fmtDuration } from '../lib/time';
+import { addDays, diffDays, fmtDateLong, fmtDuration } from '../lib/time';
+import { TODAY_ACTION, UNSCHEDULED } from '../lib/labels';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
@@ -76,14 +77,14 @@ function TaskArchive({ desktop }: { desktop: boolean }) {
     return out;
   }, [done]);
 
-  const dayLabel = (d: string) => (d === today ? 'Hôm nay' : d === addDays(today, -1) ? 'Hôm qua' : fmtDayMonth(d));
+  const dayLabel = (d: string) => (d === today ? 'Hôm nay' : d === addDays(today, -1) ? 'Hôm qua' : fmtDateLong(d, today));
   const dot = (t: Task) => (
     <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 999, background: labels.find((l) => l.id === t.labelId)?.color ?? '#FF9AC6', flexShrink: 0 }} />
   );
   const tabs = (
     <div className={desktop ? 'seg' : 'm-seg'} role="group" aria-label="Chọn danh sách">
       <button type="button" className={tab === 'later' ? 'on' : ''} aria-pressed={tab === 'later'} onClick={() => chooseTab('later')}>
-        Để sau (<span className="m-num">{later.length}</span>)
+        <span className="m-num">Để sau ({later.length})</span>
       </button>
       <button type="button" className={tab === 'done' ? 'on' : ''} aria-pressed={tab === 'done'} onClick={() => chooseTab('done')}>
         Đã xong
@@ -150,10 +151,10 @@ function TaskArchive({ desktop }: { desktop: boolean }) {
                         type="button"
                         className={btn}
                         style={{ minHeight: 44 }}
-                        aria-label={`Hôm nay: ${t.title}`}
-                        onClick={() => patchTask(t.id, { status: 'scheduled', date: today, start: undefined }, `Đã xếp “${t.title}” vào hôm nay`)}
+                        aria-label={`${TODAY_ACTION}: ${t.title}`}
+                        onClick={() => patchTask(t.id, { status: 'scheduled', date: today, start: undefined }, `Đã đưa “${t.title}” vào hôm nay · ${UNSCHEDULED}`)}
                       >
-                        Hôm nay
+                        {TODAY_ACTION}
                       </button>
                       <button type="button" className={`${btn} task-archive-delete`} style={{ minHeight: 44 }} aria-label={`Xóa: ${t.title}`} onClick={() => removeTask(t.id)}>
                         Xóa

@@ -25,7 +25,8 @@ import {
   type TaskDraft,
 } from '../lib/taskEdit';
 import { fmtRemind, notifyOf, remindChip } from '../lib/reminders';
-import { fmtClock, fmtDayMonth } from '../lib/time';
+import { fmtClock, fmtDate } from '../lib/time';
+import { DateInput, TimeInput } from './DateTimeFields';
 import { useStore } from '../store/store';
 import { REMIND_CHOICES } from '../store/types';
 import './task-editor.css';
@@ -130,7 +131,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
   const set = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const moreSummary = [
-    draft.due && `Hạn ${fmtDayMonth(draft.due)}${draft.dueTime ? ' ' + draft.dueTime : ''}`,
+    draft.due && `Hạn ${fmtDate(draft.due)}${draft.dueTime ? ' ' + draft.dueTime : ''}`,
     draft.remind !== '' && remindChip(Number(draft.remind)),
     draft.urgent && 'Gấp', draft.later && 'Để sau', draft.done && 'Đã xong',
   ].filter(Boolean).join(' · ');
@@ -215,8 +216,8 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
 
       <label className="te-field">
         <span>Ngày làm</span>
-        <input type="date" className={inp} value={draft.date}
-          onChange={(e) => setDraft((d) => ({ ...d, date: e.target.value, time: e.target.value ? d.time : '', later: e.target.value ? false : d.later }))}
+        <DateInput className={inp} value={draft.date}
+          onChange={(v) => setDraft((d) => ({ ...d, date: v, time: v ? d.time : '', later: v ? false : d.later }))}
           {...ariaFor('date')} />
         {err('date')}
       </label>
@@ -260,18 +261,16 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
           <div className="te-row">
             <label className="te-field">
               <span>Hạn chót</span>
-              <input type="date" className={inp} value={draft.due} onChange={(e) => setDraft((d) => ({ ...d, due: e.target.value, dueTime: e.target.value ? d.dueTime : '' }))} {...ariaFor('due')} />
+              <DateInput className={inp} value={draft.due} onChange={(v) => setDraft((d) => ({ ...d, due: v, dueTime: v ? d.dueTime : '' }))} {...ariaFor('due')} />
               {err('due')}
             </label>
             <label className="te-field">
               <span>Giờ hạn</span>
-              <input
-                type="time"
-                step={300}
+              <TimeInput
                 className={inp}
                 value={draft.dueTime}
                 disabled={!draft.due}
-                onChange={(e) => set('dueTime', e.target.value)}
+                onChange={(v) => set('dueTime', v)}
                 onBlur={(e) => {
                   const snapped = snapTimeText(e.currentTarget.value, task.dueTime);
                   if (snapped && snapped !== e.currentTarget.value) set('dueTime', snapped);

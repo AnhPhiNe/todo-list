@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { addDays, type IsoDate } from '../lib/time';
-import { MAX_HOURS_PER_WEEK, maxDue, validateGoalForm } from '../lib/goals';
+import { MAX_HOURS_PER_WEEK, validateGoalForm } from '../lib/goals';
+import { GoalDuePicker } from '../components/GoalDuePicker';
 import { deleteGoal, updateGoal } from '../store/goals';
 import type { Goal, Label } from '../store/types';
 import { BottomSheet } from './BottomSheet';
@@ -44,15 +45,13 @@ export function MobileGoalEditSheet({ goal, labels, today, onClose }: Props) {
         <input className="m-input" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} placeholder="Đích cụ thể (vd: 7.0 overall)" aria-label="Đích" />
         {hints.doneWhen && <div className="m-edit-hint">{hints.doneWhen}</div>}
         <input className="m-input" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Lý do (không bắt buộc)" aria-label="Lý do" />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <label className="m-edit-label">
-            Giờ / tuần
-            <input type="number" min={1} max={MAX_HOURS_PER_WEEK} className="m-input m-num" value={hours} onChange={(e) => setHours(Math.round(Number(e.target.value)))} />
-          </label>
-          <label className="m-edit-label">
-            Hạn chót
-            <input type="date" className="m-input m-num" min={addDays(today, 1)} max={maxDue(today)} value={due} onChange={(e) => e.target.value && setDue(e.target.value)} />
-          </label>
+        <label className="m-edit-label">
+          Giờ / tuần
+          <input type="number" min={1} max={MAX_HOURS_PER_WEEK} className="m-input m-num" value={hours} onChange={(e) => setHours(Math.round(Number(e.target.value)))} />
+        </label>
+        <div className="m-edit-label">
+          Hạn chót
+          <GoalDuePicker value={due} today={today} onChange={setDue} size="lg" />
         </div>
         <div className="m-edit-labels" role="group" aria-label="Nhãn">
           {labels.map((l) => (

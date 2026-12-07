@@ -38,14 +38,14 @@ export function Side({
           <span>Hôm nay</span>
           <span>Mục tiêu {fmtDuration(goal)}</span>
         </div>
-        <div className="big">
-          {fmtDuration(total)}
-          <small>{sessions.length} phiên</small>
-        </div>
-        <div className="dots" role="img" aria-label={`${dots.filled} trên ${dots.count} chấm, mỗi chấm là một phiên 25 phút`}>
-          {Array.from({ length: dots.count }, (_, i) => (
-            <i key={i} className={'dot' + (i < dots.filled ? ' on' : '')} />
-          ))}
+        <div className="big">{fmtDuration(total)}</div>
+        <div className="dots-row">
+          <div className="dots" role="img" aria-label={`${dots.filled} trên ${dots.count} phiên 25 phút hôm nay`}>
+            {Array.from({ length: dots.count }, (_, i) => (
+              <i key={i} className={'dot' + (i < dots.filled ? ' on' : '')} />
+            ))}
+          </div>
+          <span className="dots-lb" aria-hidden="true">{dots.filled}/{dots.count} phiên hôm nay</span>
         </div>
         <div className="gnote">
           {total >= goal ? `Đã vượt mục tiêu ${fmtDuration(goal)} hôm nay ✓` : `Còn ${fmtDuration(goal - total)} nữa để chạm mục tiêu`}
@@ -54,7 +54,7 @@ export function Side({
 
       <section className="blk nxcard">
         <div className="k">
-          <span>Tiếp theo trên lịch</span>
+          <span>Tiếp theo</span>
         </div>
         {next ? (
           <>

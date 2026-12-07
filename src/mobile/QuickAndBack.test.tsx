@@ -63,15 +63,15 @@ describe('Phím Back với menu phụ', () => {
     await waitFor(() => expect(window.history.state?.sheetKey).toBeUndefined());
 
     fireEvent.click(screen.getByRole('button', { name: /^Chưa xếp/ }));
-    expect(screen.getByRole('dialog', { name: 'Chưa xếp lịch' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Chưa xếp giờ' })).toBeInTheDocument();
     window.history.back();
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chưa xếp lịch' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chưa xếp giờ' })).not.toBeInTheDocument());
     expect(window.location.pathname).toBe('/lich');
   });
 });
 
 describe('Thêm nhanh trên mobile', () => {
-  it('"Họp 9h mai" mặc định là Hẹn giờ, hiện chip ngày "T..., d/m" và lưu thành việc đã xếp lịch', async () => {
+  it('"Họp 9h mai" mặc định là Hẹn giờ, hiện chip ngày "T... d/m" và lưu thành việc đã xếp lịch', async () => {
     useStore.setState({ data: emptyData() });
     window.history.replaceState(null, '', '/hop-viec');
     render(
@@ -82,7 +82,7 @@ describe('Thêm nhanh trên mobile', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm việc nhanh' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Họp 9h mai' } });
-    expect(within(dialog).getByText(/^(T\d|CN), \d{1,2}\/\d{1,2}$/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^(T\d|CN) \d{1,2}\/\d{1,2}(\/\d{4})?$/)).toBeInTheDocument();
     expect(within(dialog).getByText('09:00')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Hẹn giờ' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog).getByRole('button', { name: 'Hạn chót' })).toHaveAttribute('aria-pressed', 'false');
@@ -110,7 +110,7 @@ describe('Thêm nhanh trên mobile', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Họp 9h mai' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hạn chót' }));
     expect(within(dialog).getByRole('button', { name: 'Hạn chót' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(dialog).getByText(/^Hạn (T\d|CN), \d{1,2}\/\d{1,2}$/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Hạn (T\d|CN) \d{1,2}\/\d{1,2}(\/\d{4})?$/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Thêm vào Hộp việc' }));
     const t = useStore.getState().data.tasks.find((x) => x.title === 'Họp');
     expect(t).toMatchObject({

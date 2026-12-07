@@ -387,7 +387,13 @@
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.m-hub-support > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+/* "Hỗ trợ và gói" cùng kiểu ô như các mục khác của Menu */
+.m-hub-support > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; list-style: none;
+  padding: 8px 11px; border: 1px solid var(--line2); border-radius: 12px; background: rgba(255, 255, 255, 0.08);
+  color: #fff; font-size: 13px; font-weight: 700;
+}
+.m-hub-support > summary::-webkit-details-marker { display: none; }
 .m-hub-support > summary svg:last-child { margin-inline-start: auto; }
 .m-hub-support[open] > summary svg:last-child { transform: rotate(180deg); }
 .m-hub-support[open] > :not(summary) { margin-top: 8px; }
@@ -570,8 +576,9 @@
   height: 17px;
   padding: 0 4px;
   border-radius: 999px;
-  background: #C83E25;
-  color: #fff;
+  /* trung tính, không đỏ: đỏ chỉ dành cho lỗi / quá hạn */
+  background: #DCE4F2;
+  color: #13203A;
   font-size: 10px;
   font-weight: 800;
   display: flex;
@@ -743,6 +750,57 @@
   box-shadow: 0 8px 20px rgba(143, 123, 255, 0.38);
 }
 
+/* Nút "Nhịp xếp giúp" (AiScheduleButton): tròn khi chật, có chữ khi màn đủ rộng; bong bóng chú thích vài lần đầu */
+.m-ai-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.m-ai-btn-t {
+  display: none;
+}
+@media (min-width: 440px) {
+  .m-ai-btn {
+    width: auto;
+    padding: 0 14px 0 12px;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .m-ai-btn-t {
+    display: inline;
+  }
+}
+.m-ai-bubble {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 210px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(16, 22, 44, 0.97);
+  border: 1px solid rgba(143, 123, 255, 0.55);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.7);
+  animation: mViewIn 0.2s ease both;
+}
+.m-ai-bubble::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: 16px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border-left: 1px solid rgba(143, 123, 255, 0.55);
+  border-top: 1px solid rgba(143, 123, 255, 0.55);
+  transform: rotate(45deg);
+}
+
 .m-seg {
   display: inline-flex;
   padding: 2px;
@@ -863,7 +921,7 @@ button.m-card:active {
 }
 
 .m-scroll-area > :is(.m-card, .m-glass-list, .m-stats-hero, .m-ai-card) {
-  animation: mCardIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: mCardRise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 .m-scroll-area > :is(.m-card, .m-glass-list, .m-stats-hero, .m-ai-card):nth-child(2) { animation-delay: 30ms; }
 .m-scroll-area > :is(.m-card, .m-glass-list, .m-stats-hero, .m-ai-card):nth-child(3) { animation-delay: 60ms; }
@@ -1145,11 +1203,6 @@ button.m-card:active {
 }
 
 .m-focus-time { font-size: clamp(46px, 8.5dvh, 66px); font-weight: 800; line-height: 1; margin: 4px 0; }
-@media (max-width: 380px) {
-  .m-stats-topbar { flex-wrap: wrap; }
-  .m-stats-topbar .m-seg { width: 100%; }
-  .m-stats-topbar .m-seg button { flex: 1; min-height: 44px; white-space: nowrap; }
-}
 
 /* Calendar Plant SVG integration */
 .m-cal-plant .plant {
@@ -1212,6 +1265,12 @@ button.m-card:active {
 
 @keyframes mCardIn {
   from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* thẻ trong trang làm việc hiện ra: không bao giờ mờ dưới 0,7, để nếu chuyển động bị dừng giữa chừng thẻ vẫn đọc được */
+@keyframes mCardRise {
+  from { opacity: 0.7; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -1319,6 +1378,10 @@ button.m-card:active {
 .m-root.m-paused *::before,
 .m-root.m-paused *::after {
   animation-play-state: paused !important;
+}
+/* thẻ hiện ra (ngắn) vẫn chạy cho xong, không kẹt nửa mờ khi tab ẩn lúc đang tải */
+.m-root.m-paused .m-scroll-area > :is(.m-card, .m-glass-list, .m-stats-hero, .m-ai-card) {
+  animation-play-state: running !important;
 }
 
 @keyframes mBloom {
@@ -1595,6 +1658,7 @@ html[data-night] .m-scene-wrap::after {
   @keyframes mChkPop { from { opacity: 0.55; } to { opacity: 1; } }
   @keyframes mTabPop { from { opacity: 0.55; } to { opacity: 1; } }
   @keyframes mCardIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mCardRise { from { opacity: 0.6; } to { opacity: 1; } }
   @keyframes mSheetIn { from { opacity: 0.15; } to { opacity: 1; } }
   /* Đóng bảng chỉ mờ dần (vị trí giữ nguyên, kể cả khi vừa vuốt xuống); thả tay chưa đủ ngưỡng thì về chỗ cũ không nảy */
   @keyframes mSheetOut { from { opacity: 1; } to { opacity: 0; } }
@@ -1675,6 +1739,8 @@ html[data-night] .m-scene-wrap::after {
 .m-cal-seg button {
   min-width: 42px;
   padding: 0 9px;
+  /* "3 ngày" không được gãy thành hai dòng */
+  white-space: nowrap;
 }
 
 @media (max-width: 420px) {
@@ -1699,7 +1765,7 @@ html[data-night] .m-scene-wrap::after {
     grid-row: 2;
     justify-self: start;
   }
-  .m-topbar--cal .m-icon-btn--ai {
+  .m-topbar--cal .m-ai-wrap {
     grid-column: 2;
     grid-row: 2;
   }
@@ -1712,7 +1778,7 @@ html[data-night] .m-scene-wrap::after {
   }
   .m-cal-seg button {
     min-width: 44px;
-    padding: 0 12px;
+    padding: 0 10px;
   }
 }
 
@@ -1825,6 +1891,11 @@ html[data-night] .m-scene-wrap::after {
 .m-cal-strip-wd {
   font-size: 11.5px;
   font-weight: 700;
+}
+.m-cal-strip-wd--td {
+  font-size: 10px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .m-cal-strip-num {

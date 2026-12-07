@@ -29,7 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe.each([
   ['desktop', () => <StatsPage />, 'Nhịp trong tuần'],
-  ['mobile', () => <MobileStats />, 'Giữ thói quen theo tuần'],
+  ['mobile', () => <MobileStats />, 'Giữ thói quen theo ngày'],
 ])('Thống kê %s', (_name, view, habitChart) => {
   it('tab mặc định là Tập trung: có so với kỳ trước, nhãn, giờ vàng; chưa hiện kế hoạch và thói quen', () => {
     render(<MemoryRouter initialEntries={['/thong-ke?r=7']}>{view()}</MemoryRouter>);
@@ -123,5 +123,27 @@ describe('Thống kê desktop: bản v2', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveAccessibleName(/Sửa việc|Lên lịch/);
     expect(screen.getByDisplayValue(first)).toBeInTheDocument();
+  });
+});
+
+describe('Thống kê mobile: bộ lọc khoảng thời gian', () => {
+  it('là ô chọn riêng (không phải thanh tab) và biểu đồ thói quen chạy theo khoảng đã chọn', () => {
+    render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}><MobileStats /></MemoryRouter>);
+    const sel = screen.getByRole('combobox', { name: 'Khoảng thời gian' });
+    expect(screen.getByText('7 ngày gần nhất')).toBeInTheDocument();
+    fireEvent.change(sel, { target: { value: '30' } });
+    expect(screen.getByText('Giữ thói quen theo tuần')).toBeInTheDocument();
+    expect(screen.getByText('4 tuần gần nhất')).toBeInTheDocument();
+    fireEvent.change(sel, { target: { value: '90' } });
+    expect(screen.getByText('12 tuần gần nhất')).toBeInTheDocument();
+    expect(screen.getByText('Từng thói quen')).toBeInTheDocument();
+  });
+
+  it('Kế hoạch: chưa có việc bị dời thì không hiện mục "Việc hay bị dời"', () => {
+    const d = useStore.getState().data;
+    useStore.setState({ data: { ...d, tasks: d.tasks.map((t) => ({ ...t, moves: undefined })) } });
+    render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=ke-hoach']}><MobileStats /></MemoryRouter>);
+    expect(screen.queryByText('Việc hay bị dời')).not.toBeInTheDocument();
+    expect(screen.getByText('Việc bị lỡ')).toBeInTheDocument();
   });
 });

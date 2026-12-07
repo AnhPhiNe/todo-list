@@ -1,4 +1,4 @@
-import { addDays, diffDays, fromIso, WEEKDAY_SHORT, weekday, type IsoDate } from './time';
+import { addDays, diffDays, fmtDayMonth, WEEKDAY_SHORT, weekday, type IsoDate } from './time';
 import type { FocusSession, Habit, Task } from '../store/types';
 
 export type Range = 7 | 30 | 90;
@@ -15,10 +15,7 @@ export interface SeriesPoint {
   isToday: boolean;
 }
 
-const dmShort = (d: IsoDate) => {
-  const x = fromIso(d);
-  return `${x.getDate()}/${x.getMonth() + 1}`;
-};
+const dmShort = fmtDayMonth;
 
 /** Tổng phút tập trung theo ngày. */
 export function minutesByDay(focus: FocusSession[]): Map<IsoDate, number> {
@@ -83,7 +80,11 @@ export function tasksDone(tasks: Task[], today: IsoDate, range: Range): number {
 
 /** Tỉ lệ hoàn thành thói quen 0..100, so với số buổi mong đợi theo `perWeek`. */
 export function habitRate(habits: Habit[], today: IsoDate, range: Range): number {
-  const days = windowDays(range);
+  return habitRateOver(habits, today, windowDays(range));
+}
+
+/** Như habitRate nhưng cho một cửa sổ `days` ngày bất kỳ kết thúc ở `today` (1 = riêng ngày đó). */
+export function habitRateOver(habits: Habit[], today: IsoDate, days: number): number {
   let got = 0;
   let want = 0;
   for (const h of habits) {

@@ -9,7 +9,7 @@
 .pg-ai .ai-pulse{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
 .pg-ai .ai-pulse span{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.11);font-size:12.5px;font-weight:600;color:var(--tx2);font-variant-numeric:tabular-nums}
 .pg-ai .ai-pulse b{font-weight:800;color:#fff}
-.pg-ai .ai-pulse b.c-warn{color:#FF9C80}
+.pg-ai .ai-pulse b.c-warn{color:#fff} /* số việc chưa xếp giờ: trung tính, không đỏ (đỏ dành cho lỗi / quá hạn) */
 .pg-ai .ai-pulse b.c-mint{color:#7CE3B0}
 .pg-ai .ai-pulse b.c-gold{color:#FFD27A}
 .pg-ai .ex{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:6px}

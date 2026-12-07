@@ -29,7 +29,7 @@ describe('thời khóa biểu (nhiều chuỗi lặp)', () => {
     expect(screen.getByText(/T5, T6 · đến 28\/2/)).toBeInTheDocument();
     expect(screen.queryByText(/Tạo chuỗi/)).not.toBeInTheDocument();
     // trong nhóm, ngày kết thúc chung chỉ ghi một lần ở tiêu đề
-    expect(groupTitle(SERIES_GROUP, [series('a', [0], 420), series('b', [1], 480)])).toBe('Lịch lặp · đến 28/2');
+    expect(groupTitle(SERIES_GROUP, [series('a', [0], 420), series('b', [1], 480)])).toMatch(/^Lịch lặp · đến 28\/2(\/2027)?$/);
   });
 
   it('nhiều buổi trùng cùng một việc thì gom theo tên', () => {

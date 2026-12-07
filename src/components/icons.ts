@@ -31,6 +31,7 @@ export const ICONS = {
   stop: "<rect x=\"6.5\" y=\"6.5\" width=\"11\" height=\"11\" rx=\"2.5\" fill=\"currentColor\" stroke=\"none\"/>",
   search: "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>",
   image: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3\"/><circle cx=\"9\" cy=\"10\" r=\"1.8\"/><path d=\"M21 16l-5-5-8 9\"/>",
+  later: "<path d=\"M20 12a8 8 0 11-2.34-5.66\"/><path d=\"M20 4.5V8h-3.5\"/><path d=\"M12 8v4l2.5 1.5\"/>",
   repeat: "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a4 4 0 014-4h14\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a4 4 0 01-4 4H3\"/>",
 } as const;
 

@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 import { dayLabel, dayShort, draftDiffers, draftHasText, entryQuote, listEntries, matrixRange, MOODS, moodDef, moodMatrix } from '../../lib/journal';
-import { WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+import { fromIso, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+
+const dayNum = (d: IsoDate) => fromIso(d).getDate();
 import type { Drafts } from '../../store/journal';
 import type { JournalEntry } from '../../store/types';
 
@@ -64,11 +66,17 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
             if (c.state === 'empty') {
               // ngày đã qua chưa viết: bấm để viết bù
               return (
-                <button key={c.date} type="button" className={cls} title={`${dayLabel(c.date)} · chưa viết. Bấm để viết bù`} aria-label={`${dayLabel(c.date)}, chưa viết. Viết bù`} onClick={() => onPick(c.date)} />
+                <button key={c.date} type="button" className={cls} title={`${dayLabel(c.date)} · chưa viết. Bấm để viết bù`} aria-label={`${dayLabel(c.date)}, chưa viết. Viết bù`} onClick={() => onPick(c.date)}>
+                  <span className="dnum" aria-hidden="true">{dayNum(c.date)}</span>
+                </button>
               );
             }
             if (c.state !== 'mood') {
-              return <i key={c.date} className={cls} title={dayLabel(c.date)} />;
+              return (
+                <i key={c.date} className={cls} title={dayLabel(c.date)}>
+                  <span className="dnum" aria-hidden="true">{dayNum(c.date)}</span>
+                </i>
+              );
             }
             const md = moodDef(c.mood ?? 2);
             return (
@@ -81,7 +89,9 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
                 aria-label={`${dayLabel(c.date)}, ${md.name}`}
                 aria-current={c.date === sel ? 'date' : undefined}
                 onClick={() => onPick(c.date)}
-              />
+              >
+                <span className="dnum" aria-hidden="true">{dayNum(c.date)}</span>
+              </button>
             );
           })}
         </div>
@@ -96,7 +106,7 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
               className={'mf-dot' + (filter === i ? ' on' : '')}
               aria-pressed={filter === i}
               title={`Lọc ngày ${m.name} (${counts[i]})`}
-              aria-label={`Lọc ngày ${m.name}, ${counts[i]} trang`}
+              aria-label={`Lọc ngày ${m.name}, ${counts[i]} ngày`}
               onClick={() => onFilter(filter === i ? null : i)}
             >
               <i style={{ background: m.color }} aria-hidden="true" />
@@ -107,7 +117,7 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
       </div>
 
       <div className="pk">
-        Ký ức đã lưu<span>{filter === null ? total : items.length} trang</span>
+        Ký ức đã lưu<span>{filter === null ? total : items.length} ngày đã viết</span>
       </div>
       <div className="elist">
         {items.map((it) => {
