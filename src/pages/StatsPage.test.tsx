@@ -46,10 +46,44 @@ describe.each([
     expect(screen.getByRole('tab', { name: 'Kế hoạch' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Kế hoạch so với thực tế')).toBeInTheDocument();
     expect(screen.getByText('Tập trung thực tế')).toBeInTheDocument();
-    expect(screen.getByText('Việc hay bị dời')).toBeInTheDocument();
-    expect(screen.getByText('3 lần')).toBeInTheDocument();
-    expect(screen.getByText('2 lần')).toBeInTheDocument();
-    expect(screen.getByText('Việc bị lỡ')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Việc hay bị dời' })).toBeInTheDocument();
+    expect(screen.getByText('dời 3 lần')).toBeInTheDocument();
+    expect(screen.getByText('dời 2 lần')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Việc bị lỡ' })).toBeInTheDocument();
+  });
+
+  it('Kế hoạch: việc cùng tên gộp một dòng, "Xem thêm" mở rộng rồi "Thu gọn", phần rỗng ẩn', () => {
+    const d = useStore.getState().data;
+    const mk = (id: string, title: string, o: Record<string, unknown> = {}) => ({
+      id, title, labelId: d.labels[0].id, duration: 30, status: 'scheduled' as const, createdAt: '2020-01-01', ...o,
+    });
+    const day = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    const tasks = [
+      mk('m1', 'Học TOEIC', { moves: 3 }),
+      mk('m2', 'Học TOEIC', { moves: 3, status: 'inbox' }),
+      ...['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n, i) => mk('x' + n, 'Việc ' + n, { date: day(1), start: 600 + i })),
+      mk('w1', 'Thức dậy', { date: day(1), start: 300 }),
+      mk('w2', 'Thức dậy', { date: day(2), start: 300 }),
+    ];
+    useStore.setState({ data: { ...d, tasks } });
+    const { unmount } = render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=ke-hoach']}>{view()}</MemoryRouter>);
+    expect(screen.getAllByText('Học TOEIC')).toHaveLength(1);
+    expect(screen.getByText('dời 6 lần')).toBeInTheDocument();
+    const missedList = screen.getByRole('list', { name: 'Việc bị lỡ' });
+    expect(missedList.querySelectorAll('li:not(.rl-more):not(.m-rl-more)')).toHaveLength(5);
+    expect(screen.queryByText('Thức dậy')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 3' }));
+    expect(missedList.querySelectorAll('li:not(.rl-more):not(.m-rl-more)')).toHaveLength(8);
+    expect(screen.getAllByText('Thức dậy')).toHaveLength(1);
+    expect(screen.getByText(/lỡ 2 lần/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
+    expect(missedList.querySelectorAll('li:not(.rl-more):not(.m-rl-more)')).toHaveLength(5);
+    unmount();
+    useStore.setState({ data: { ...d, tasks: [] } });
+    render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=ke-hoach']}>{view()}</MemoryRouter>);
+    expect(screen.queryByRole('region', { name: 'Cần xếp lại' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Việc bị lỡ' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Việc hay bị dời' })).not.toBeInTheDocument();
   });
 
   it('tab Thói quen có biểu đồ xu hướng thói quen', () => {
@@ -61,7 +95,7 @@ describe.each([
   it('đổi tab bằng nhấp và phím mũi tên', () => {
     render(<MemoryRouter initialEntries={['/thong-ke?r=7']}>{view()}</MemoryRouter>);
     fireEvent.click(screen.getByRole('tab', { name: 'Kế hoạch' }));
-    expect(screen.getByText('Việc bị lỡ')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Việc bị lỡ' })).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'Thói quen' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText(habitChart)).toBeInTheDocument();
@@ -116,7 +150,7 @@ describe('Thống kê desktop: bản v2', () => {
         <LinkedTaskEditor mobile={false} />
       </MemoryRouter>,
     );
-    const list = screen.getByRole('region', { name: 'Việc bị lỡ' });
+    const list = screen.getByRole('list', { name: 'Việc bị lỡ' });
     const first = list.querySelector('li .rl-nm')!.textContent!;
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: `Xếp lại: ${first}` }));

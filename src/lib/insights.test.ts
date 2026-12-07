@@ -9,6 +9,8 @@ import {
   hasMoveData,
   isoWeekKey,
   missedTasks,
+  missedGroups,
+  movedGroups,
   mostMoved,
   planVsActual,
   stampMoves,
@@ -185,6 +187,19 @@ describe('đếm số lần dời việc', () => {
     expect(mostMoved(tasks, today, 7).map((t) => t.id)).toEqual(['b', 'd', 'c']);
     expect(hasMoveData([task('a')])).toBe(false);
     expect(hasMoveData(tasks)).toBe(true);
+  });
+
+  it('gộp theo tên: việc hay bị dời cộng số lần, việc bị lỡ đếm số lần và lấy việc mới nhất', () => {
+    const moved = [task('a', { title: 'Học TOEIC', moves: 3 }), task('b', { title: ' học toeic ', moves: 3 }), task('c', { title: 'Khác', moves: 2 })];
+    const g = movedGroups(moved, today, 7);
+    expect(g.map((x) => [x.title, x.moves])).toEqual([['Học TOEIC', 6], ['Khác', 2]]);
+    const missed = [
+      task('n1', { title: 'Thức dậy', date: addDays(today, -1), start: 300 }),
+      task('n2', { title: 'Thức dậy', date: addDays(today, -3), start: 300 }),
+      task('n3', { title: 'Đọc', date: addDays(today, -2), start: 300 }),
+    ];
+    const m = missedGroups(missed);
+    expect(m.map((x) => [x.title, x.count, x.latest.id])).toEqual([['Thức dậy', 2, 'n1'], ['Đọc', 1, 'n3']]);
   });
 
   it('việc bị lỡ: quá giờ hôm nay hoặc qua ngày mà chưa xong, bỏ khối thói quen, mới nhất trước', () => {

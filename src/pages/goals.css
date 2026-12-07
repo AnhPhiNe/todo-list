@@ -146,6 +146,8 @@
 .pg-goals .sx:not(.cur) .sn{color:#F5F8FC}
 .pg-goals .sm2{color:var(--tx2);font-size:12.5px}
 .pg-goals .addt{height:40px;margin-top:4px;border-top:1px solid rgba(255,255,255,.08);padding:4px 6px 0;border-radius:0}
+/* chặng chưa có việc nào: ô "Thêm việc" là phần tử đầu, đường kẻ của tiêu đề chặng đã đủ, không kẻ thêm đường thứ hai */
+.pg-goals .tk>.addt:first-child{border-top:0;margin-top:0;padding-top:0}
 .pg-goals .tk-acts{padding-top:8px}
 .pg-goals .tk-acts .lnk{border-radius:99px;padding:7px 13px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
 .pg-goals .tk-acts .lnk:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.22)}
