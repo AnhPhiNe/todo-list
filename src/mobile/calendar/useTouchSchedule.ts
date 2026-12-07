@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { clampStart, GRID_START, snap15, type Ev } from '../../lib/calendar';
 import { fmtClock, type IsoDate } from '../../lib/time';
 
@@ -11,10 +11,6 @@ export const MOVE_CANCEL_PX = 8;
 /** Thời lượng tối thiểu và tối đa khi kéo mép đổi thời lượng (phút). */
 export const MIN_RESIZE_DURATION = 15;
 export const MAX_RESIZE_DURATION = 1080;
-/** Ngưỡng vuốt ngang đổi ngày/cụm/tháng. */
-export const SWIPE_MIN_DX = 56;
-export const SWIPE_RATIO = 1.8;
-
 /** Định dạng giờ kết thúc: giữ "24:00" khi chạm cuối ngày thay vì "00:00". */
 export function fmtEndClock(min: number): string {
   return min >= GRID_END ? '24:00' : fmtClock(min);
@@ -70,13 +66,6 @@ export function dayFromClientX(clientX: number, container: HTMLElement | null, f
   }
   if (clientX < measured[0].rect.left) return measured[0].day;
   return measured[measured.length - 1].day;
-}
-
-/** Kiểm tra cử chỉ vuốt ngang: trả 1 nếu vuốt trái (tới), -1 nếu vuốt phải (lùi), 0 nếu bỏ qua. */
-export function detectHorizontalSwipe(dx: number, dy: number): -1 | 0 | 1 {
-  if (Math.abs(dx) < SWIPE_MIN_DX) return 0;
-  if (Math.abs(dx) <= SWIPE_RATIO * Math.abs(dy)) return 0;
-  return dx < 0 ? 1 : -1;
 }
 
 export interface SchedulePreview {
@@ -438,115 +427,6 @@ export function useTouchSchedule({
     onResizePointerDown,
     consumeSuppressClick,
     cancel: () => stopSession(true),
-  };
-}
-
-/**
- * Nhận diện vuốt ngang đổi ngày/cụm/tháng trên vùng lịch mà không cản cuộn dọc
- * và không kích hoạt khi đang giữ-kéo/đổi thời lượng hoặc bắt đầu trên nút.
- */
-export function useHorizontalSwipe({
-  enabled,
-  onSwipe,
-  allowSelector = '.m-cal-plant',
-  stopPropagation = false,
-}: {
-  enabled: boolean;
-  onSwipe: (dir: -1 | 1) => void;
-  allowSelector?: string;
-  stopPropagation?: boolean;
-}) {
-  const trackRef = useRef<{ pointerId: number | undefined; startX: number; startY: number } | null>(null);
-  const touchTrackRef = useRef<{ id: number; startX: number; startY: number } | null>(null);
-  const suppressClickUntil = useRef(0);
-  const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
-  const onSwipeRef = useRef(onSwipe);
-  onSwipeRef.current = onSwipe;
-
-  useEffect(() => {
-    if (!enabled) {
-      trackRef.current = null;
-      touchTrackRef.current = null;
-    }
-  }, [enabled]);
-
-  const fireSwipe = (dir: -1 | 1) => {
-    suppressClickUntil.current = Date.now() + 450;
-    onSwipeRef.current(dir);
-  };
-
-  const isBlockedTarget = (target: EventTarget | null) => {
-    const el = target as HTMLElement | null;
-    if (!el?.closest) return false;
-    if (el.closest('[data-no-swipe]')) return true;
-    // Cho phép vuốt ngang ngay cả khi ngón tay bắt đầu trên vùng cho phép (vd .m-cal-plant, .m-cal-strip-day)
-    if (allowSelector && el.closest(allowSelector)) {
-      return Boolean(el.closest('input, textarea, select, [role="slider"]'));
-    }
-    return Boolean(el.closest('button, a, input, textarea, select, [role="slider"]'));
-  };
-
-  return {
-    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
-      if (stopPropagation) e.stopPropagation();
-      suppressClickUntil.current = 0;
-      touchTrackRef.current = null;
-      trackRef.current = null;
-      if (!enabledRef.current || e.isPrimary === false) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (isBlockedTarget(e.target)) return;
-      trackRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
-    },
-    onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
-      if (stopPropagation) e.stopPropagation();
-      const cur = trackRef.current;
-      trackRef.current = null;
-      touchTrackRef.current = null;
-      if (!cur || !enabledRef.current) return;
-      if (cur.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== cur.pointerId) return;
-      const dir = detectHorizontalSwipe(e.clientX - cur.startX, e.clientY - cur.startY);
-      if (dir !== 0) fireSwipe(dir);
-    },
-    onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => {
-      if (stopPropagation) e.stopPropagation();
-      trackRef.current = null;
-      touchTrackRef.current = null;
-    },
-    onTouchStart: (e: ReactTouchEvent<HTMLElement>) => {
-      if (stopPropagation) e.stopPropagation();
-      suppressClickUntil.current = 0;
-      if (e.touches.length !== 1) {
-        touchTrackRef.current = null;
-        trackRef.current = null;
-        return;
-      }
-      if (!enabledRef.current || trackRef.current) return;
-      if (isBlockedTarget(e.target)) return;
-      const t = e.touches[0];
-      touchTrackRef.current = { id: t.identifier, startX: t.clientX, startY: t.clientY };
-    },
-    onTouchEnd: (e: ReactTouchEvent<HTMLElement>) => {
-      if (stopPropagation) e.stopPropagation();
-      const cur = touchTrackRef.current;
-      touchTrackRef.current = null;
-      if (!cur || !enabledRef.current || trackRef.current) return;
-      const t = Array.from(e.changedTouches).find((item) => item.identifier === cur.id) ?? e.changedTouches[0];
-      if (!t) return;
-      const dir = detectHorizontalSwipe(t.clientX - cur.startX, t.clientY - cur.startY);
-      if (dir !== 0) fireSwipe(dir);
-    },
-    onTouchCancel: (e: ReactTouchEvent<HTMLElement>) => {
-      if (stopPropagation) e.stopPropagation();
-      touchTrackRef.current = null;
-    },
-    onClickCapture: (e: { detail: number; preventDefault: () => void; stopPropagation: () => void }) => {
-      if (e.detail > 0 && Date.now() < suppressClickUntil.current) {
-        suppressClickUntil.current = 0;
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    },
   };
 }
 

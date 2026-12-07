@@ -93,6 +93,29 @@ describe('AgentChat & ProposalCard', () => {
     expect(riskyBox.checked).toBe(false);
   });
 
+  it('xóa cả lịch dạy: mục dừng chuỗi để trống sẵn, một chạm ô nhóm chọn hết, chạm lần nữa bỏ hết', () => {
+    const ops: AgentOp[] = ['10A13', '11A15', '10A09', '11A07'].map((title, i) => ({
+      id: `s${i}`,
+      type: 'update_series',
+      args: { series_id: `rp-${i}`, from_date: '2026-12-08', stop: true, source_title: title },
+      preview: `Dừng lặp “${title}” từ 8/12`,
+      risk: 'medium',
+    }));
+    const d = useStore.getState().data;
+    useAssistant.setState({
+      msgs: [{ id: 3, role: 'assistant', text: 'Mình đề xuất dừng 4 chuỗi.', steps: [], proposal: { threadId: 'th2', ops, version: snapshotVersion(d.tasks, d.memories), state: 'pending' } }],
+    });
+    render(<AgentChat />);
+    const rows = () => ops.map((o) => screen.getByLabelText(new RegExp(o.args.source_title as string)) as HTMLInputElement);
+    const groupBox = screen.getByLabelText(/Chọn mọi đề xuất/) as HTMLInputElement;
+    expect(rows().every((b) => !b.checked)).toBe(true);
+    expect(groupBox.disabled).toBe(false);
+    fireEvent.click(groupBox);
+    expect(rows().every((b) => b.checked)).toBe(true);
+    fireEvent.click(groupBox);
+    expect(rows().every((b) => !b.checked)).toBe(true);
+  });
+
   it('cảnh báo dữ liệu đã đổi tự bật khi việc hoặc trí nhớ thay đổi', () => {
     const ops: AgentOp[] = [{ id: 'op1', type: 'remember', args: { text: 'Luật mới' }, preview: 'Ghi nhớ “Luật mới”', risk: 'low' }];
     const d = useStore.getState().data;

@@ -29,7 +29,7 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
 /**
  * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi, dừng cả chuỗi hay nghỉ các buổi trong khoảng ngày), sau hạn chót,
  * trái điều đã nhớ, hoặc trùng giờ.
- * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp.
+ * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp (xem `groupPickable`).
  */
 export const needsOptIn = (o: AgentOp) => Boolean(
   (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null))
@@ -357,3 +357,11 @@ export function ErrorNote({ m, canRetry }: { m: Msg; canRetry: boolean }) {
     </div>
   );
 }
+
+/** Mục có cảnh báo về chỗ xếp (sau hạn chót, trái điều đã nhớ, trùng giờ): người dùng phải xem và tích riêng từng mục. */
+export const hasSlotWarning = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o) || conflictsOf(o).length);
+/**
+ * Mục ô "Chọn mọi đề xuất" của một nhóm chọn được: mọi mục còn duyệt được trừ mục có cảnh báo về chỗ xếp. Mục xóa, dừng hay
+ * nghỉ chuỗi vẫn để trống sẵn, nhưng tích ô nhóm là một lần đồng ý chủ động cho cả nhóm người dùng vừa yêu cầu.
+ */
+export const groupPickable = (p: Proposal, ops: readonly AgentOp[]) => ops.filter((o) => !goneReason(p, o) && !hasSlotWarning(o));

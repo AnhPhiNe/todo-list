@@ -8,10 +8,10 @@ import {
   LONG_PRESS_MS,
   calcMovedStart,
   calcResizedDuration,
-  detectHorizontalSwipe,
   fmtEndClock,
   laneBox,
 } from './calendar/useTouchSchedule';
+import { detectHorizontalSwipe } from './useSwipeX';
 
 const DEC_1 = '2026-12-01';
 
@@ -68,11 +68,12 @@ describe('useTouchSchedule helpers', () => {
     expect(calcResizedDuration(360, 60, 5000, 0, 84)).toBe(1080);
   });
 
-  it('detectHorizontalSwipe chỉ kích hoạt khi |dx| >= 56 và |dx| > 1.8 * |dy|', () => {
+  it('detectHorizontalSwipe: ngang trội và |dx| >= 50 thì đổi, dọc trội hoặc quá ngắn thì thôi', () => {
     expect(detectHorizontalSwipe(-80, 10)).toBe(1);
     expect(detectHorizontalSwipe(80, -15)).toBe(-1);
-    expect(detectHorizontalSwipe(-55, 0)).toBe(0);
-    expect(detectHorizontalSwipe(-60, 40)).toBe(0);
+    expect(detectHorizontalSwipe(-49, 0)).toBe(0);
+    expect(detectHorizontalSwipe(-60, 40)).toBe(1); // vòng cung ngón cái tự nhiên vẫn tính
+    expect(detectHorizontalSwipe(-60, 61)).toBe(0);
     expect(detectHorizontalSwipe(10, -140)).toBe(0);
   });
 
@@ -151,10 +152,20 @@ describe('MobileCalendar (P2)', () => {
     fireEvent.pointerUp(region, { pointerId: 1, clientX: 175, clientY: 160 });
     expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
 
-    // Bắt đầu trên nút khối việc không kích hoạt vuốt ngang
+    // Bắt đầu trên khối việc vẫn vuốt được (khối việc phủ phần lớn lưới), và không mở chi tiết việc
     const evBtn = screen.getByRole('button', { name: /^Họp sáng,/ });
     fireEvent.pointerDown(evBtn, { pointerId: 2, clientX: 240, clientY: 200, button: 0, isPrimary: true });
     fireEvent.pointerUp(evBtn, { pointerId: 2, clientX: 100, clientY: 205 });
+    fireEvent.click(evBtn, { detail: 1 });
+    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }));
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+
+    // Thanh kéo đổi thời lượng không bao giờ là vuốt ngang
+    const rz = screen.getByRole('slider', { name: 'Kéo để đổi thời lượng' });
+    fireEvent.pointerDown(rz, { pointerId: 12, clientX: 240, clientY: 260, button: 0, isPrimary: true });
+    fireEvent.pointerUp(rz, { pointerId: 12, clientX: 100, clientY: 262 });
     expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
 
     // Vuốt sang trái trên vùng lịch -> tiến 1 ngày
@@ -175,6 +186,45 @@ describe('MobileCalendar (P2)', () => {
     fireEvent.pointerDown(plantCell, { pointerId: 5, clientX: 260, clientY: 200, button: 0, isPrimary: true });
     fireEvent.pointerUp(plantCell, { pointerId: 5, clientX: 140, clientY: 205 });
     expect(screen.getByRole('button', { name: /Thg 1\/2027/ })).toBeInTheDocument();
+  });
+
+  it('vuốt bằng ngón tay (touch) trên lưới giờ vẫn đổi ngày dù trình duyệt đã hủy pointer; giữ-kéo thì không vuốt', () => {
+    loadTasks([makeTask({ id: 't1', title: 'Họp sáng', start: 540, duration: 60 })]);
+    renderCal();
+    const col = document.querySelector('.m-cal-col') as HTMLElement;
+    const tp = (x: number, y: number) => ({ identifier: 1, clientX: x, clientY: y, target: col });
+    const swipeTouch = (el: Element, x1: number, x2: number, y = 300, dy = 6) => {
+      fireEvent.pointerDown(el, { pointerId: 30, pointerType: 'touch', clientX: x1, clientY: y, button: 0, isPrimary: true });
+      fireEvent.touchStart(el, { touches: [tp(x1, y)], changedTouches: [tp(x1, y)] });
+      // Vùng cuộn bên trong làm trình duyệt hủy pointer ngay khi ngón tay trượt: không được nuốt cú vuốt nữa.
+      fireEvent.pointerCancel(el, { pointerId: 30, pointerType: 'touch' });
+      for (let i = 1; i <= 6; i++) {
+        const x = x1 + ((x2 - x1) * i) / 6;
+        fireEvent.touchMove(el, { touches: [tp(x, y + (dy * i) / 6)], changedTouches: [tp(x, y + (dy * i) / 6)] });
+      }
+      fireEvent.touchEnd(el, { touches: [], changedTouches: [tp(x2, y + dy)] });
+    };
+
+    swipeTouch(col, 300, 120);
+    expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
+    swipeTouch(document.querySelector('.m-cal-col')!, 100, 300);
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+    // dọc trội: là cuộn, không đổi ngày
+    swipeTouch(document.querySelector('.m-cal-col')!, 200, 160, 200, 180);
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
+
+    // Giữ đủ 280ms trên khối việc rồi kéo ngang: là giữ-kéo, không đổi ngày
+    const evBtn = screen.getByRole('button', { name: /^Họp sáng,/ });
+    fireEvent.pointerDown(evBtn, { pointerId: 31, pointerType: 'touch', clientX: 200, clientY: 120, button: 0, isPrimary: true });
+    fireEvent.touchStart(evBtn, { touches: [tp(200, 120)], changedTouches: [tp(200, 120)] });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    fireEvent.pointerMove(window, { pointerId: 31, pointerType: 'touch', clientX: 60, clientY: 122 });
+    fireEvent.touchMove(evBtn, { touches: [tp(60, 122)], changedTouches: [tp(60, 122)] });
+    fireEvent.pointerUp(window, { pointerId: 31, pointerType: 'touch', clientX: 60, clientY: 122 });
+    fireEvent.touchEnd(evBtn, { touches: [], changedTouches: [tp(60, 122)] });
+    expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
   });
 
   it('chế độ 3N: hai việc trùng giờ chia thành 2 làn riêng biệt, không chồng khít', () => {

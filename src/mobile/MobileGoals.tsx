@@ -25,7 +25,7 @@ import { MIcon } from './MobileIcons';
 import { MobileGoalEditSheet } from './MobileGoalEditSheet';
 import { MobileGoalHabits } from './MobileGoalHabits';
 import './goals-habits-m.css';
-import { useHorizontalSwipe } from './calendar/useTouchSchedule';
+import { useHorizontalSwipe } from './useSwipeX';
 
 export function MobileGoals() {
   const navigate = useNavigate();
@@ -242,6 +242,7 @@ export function MobileGoals() {
                           {doneCount > 0 && (
                             <button
                               type="button"
+                              className="m-hit"
                               onClick={() => setShowDoneSteps((v) => !v)}
                               style={{ alignSelf: 'flex-start', padding: '4px 0 6px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.68)' }}
                             >

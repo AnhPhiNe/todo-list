@@ -26,7 +26,7 @@ import type { JournalEntry } from '../store/types';
 import { BottomSheet } from './BottomSheet';
 import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
-import { useHorizontalSwipe } from './calendar/useTouchSchedule';
+import { useHorizontalSwipe } from './useSwipeX';
 
 const QUESTIONS = [
   'Điều nhỏ nào hôm nay khiến bạn thấy vui hoặc tự hào?',
@@ -110,7 +110,6 @@ export function MobileJournal() {
   };
   const tabSwipeHandlers = useHorizontalSwipe({
     enabled: !readEntry,
-    allowSelector: '.m-list-row',
     onSwipe: (dir) => {
       if (dir === 1 && tab === 'today') setTab('memories');
       else if (dir === -1 && tab === 'memories') openDraft(null);
