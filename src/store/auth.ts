@@ -27,10 +27,8 @@ export interface QuotaUpdate {
 
 export type FeedbackPurpose = 'general' | 'plan-interest' | 'urgent-bug' | 'buy-plan';
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
-export const FREE_BETA_CREDITS = 3;
-/** Số lượt tặng thêm một lần cho góp ý đầu tiên có nội dung, và độ dài tối thiểu của nội dung đó. */
-export const FEEDBACK_BONUS_CREDITS = 3;
-export const FEEDBACK_BONUS_MIN_CHARS = 20;
+/** Lượt thử của tài khoản mới (khớp mặc định profiles.ai_credits và free_ai_credits của backend). Góp ý không còn được tặng lượt (từ 08/12/2026). */
+export const FREE_BETA_CREDITS = 4;
 
 export const SYNC_LABEL: Record<SyncState, string> = {
   idle: 'Chờ đồng bộ',
