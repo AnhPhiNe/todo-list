@@ -288,13 +288,13 @@ export function conflictText(clash: Conflict[]): string {
   const dated = clash.filter((c) => c.date);
   if (!dated.length) return `Trùng giờ với ${clash.map((c) => `${c.title}${c.time ? ` ${c.time}` : ''}`).join(', ')}. Tích nếu bạn vẫn muốn.`;
   const days = [...new Set(dated.map((c) => c.date!))];
-  if (dated.length <= 2) return `Trùng ${days.length} buổi: ${dated.map((c) => `${dayName(c.date!)} ${c.title}`).join(', ')}. Tích nếu bạn vẫn muốn tạo chuỗi.`;
+  if (dated.length <= 2) return `Trùng ${days.length} buổi: ${dated.map((c) => `${dayName(c.date!)} ${c.title}`).join(', ')}. Tích nếu bạn vẫn muốn.`;
   // nhiều buổi thường trùng cùng một việc lặp (Thức dậy mỗi sáng): gom theo tên thay vì kể từng ngày
   const byTitle = new Map<string, number>();
   dated.forEach((c) => byTitle.set(c.title, (byTitle.get(c.title) ?? 0) + 1));
   const top = [...byTitle].sort((x, y) => y[1] - x[1]);
   const named = top.slice(0, 2).map(([t, n]) => `${t} (${n} buổi)`).join(', ') + (top.length > 2 ? `, và ${top.length - 2} việc khác` : '');
-  return `Trùng giờ với ${named}. Tích nếu bạn vẫn muốn tạo chuỗi.`;
+  return `Trùng giờ với ${named}. Tích nếu bạn vẫn muốn.`;
 }
 
 /** Mục không còn duyệt được ở thẻ cũ. */

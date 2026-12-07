@@ -1147,8 +1147,8 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
     args: dict[str, Any] = {"series_id": source.id, "from_date": frm}
     parts: list[str] = []
     if a.stop:
-        if any(v is not None for v in (a.title, a.duration, a.label_id, a.until, a.remind_before)):
-            return {"error": "Dừng lặp thì đề xuất riêng, không kèm sửa tên, thời lượng, nhãn, ngày kết thúc hay nhắc."}
+        # Dừng lặp bỏ qua mọi trường sửa khác: model hay gửi kèm giá trị hiện tại (tên, nhắc, ngày kết thúc) cho "đủ";
+        # dừng thì các trường đó không còn ý nghĩa, nên không báo lỗi làm hỏng cả lượt xóa hàng loạt.
         args["stop"] = True
     else:
         title = " ".join(a.title.split()) if a.title is not None else source.title

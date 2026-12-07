@@ -101,7 +101,11 @@ def test_loi_hop_le_ro_rang():
     assert "đã qua" in run(series_id="rp-tkb-0", from_date="2026-11-01", duration=50)["error"]
     assert "Chưa có thay đổi" in run(series_id="rp-tkb-0", duration=45)["error"]
     assert "Chưa có thay đổi" in run(series_id="rp-tkb-0", until="2027-02-14", title="  10A13 ")["error"]
-    assert "đề xuất riêng" in run(series_id="rp-tkb-0", stop=True, duration=50)["error"]
+    # dừng lặp bỏ qua trường sửa gửi kèm (model hay gửi lại giá trị hiện tại): không làm hỏng lượt xóa hàng loạt
+    stopped = run(series_id="rp-tkb-0", stop=True, duration=50, title="10A13", until="", remind_before=10)
+    assert stopped["ok"] and ctx.ops[-1].args["stop"] is True
+    assert not {"duration", "title", "until", "remind_before"} & set(ctx.ops[-1].args)
+    ctx.ops.clear()
     assert "từ 2026-11-23 trở đi" in run(series_id="rp-tkb-0", until="2026-11-20")["error"]
     assert "YYYY-MM-DD" in run(series_id="rp-tkb-0", until="mai")["error"]
     assert "Không có nhãn" in run(series_id="rp-tkb-0", label_id="xyz")["error"]
