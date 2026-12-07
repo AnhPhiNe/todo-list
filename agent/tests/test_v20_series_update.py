@@ -300,3 +300,27 @@ async def test_xoa_toan_bo_lich_day_chi_de_xuat_dung_13_chuoi():
 def test_loi_nhac_v20():
     assert "propose_update_series" in STATIC and "series_only=true" in STATIC and "stop=true" in STATIC
     assert "liệt kê ứng viên và hỏi" in STATIC
+
+
+# ------------------------------------------------------------------ ô tùy chọn để trống
+# live 07/12: skip_dates=[] gửi kèm làm hỏng 17 đề xuất dừng chuỗi
+
+
+def test_o_tuy_chon_de_trong_khong_phai_yeu_cau():
+    ctx = Ctx(snap=snapshot(supports_series_skip=True))
+    # dừng chuỗi kèm mọi ô rỗng model hay điền cho đủ lược đồ
+    empty = {"skip_dates": [], "title": "", "label_id": "", "from_date": None}
+    r = run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-0", "stop": True} | empty)
+    assert r["ok"] and ctx.ops[-1].args["stop"] is True and "skip_dates" not in ctx.ops[-1].args
+    # sửa thời lượng kèm tên, nhãn rỗng: chỉ đổi thời lượng
+    r = run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-1", "duration": 50, "title": " ", "label_id": "", "skip_dates": []})
+    assert r["ok"] and ctx.ops[-1].args["duration"] == 50 and "title" not in ctx.ops[-1].args and "label_id" not in ctx.ops[-1].args
+
+
+def test_chuoi_rong_co_nghia_van_giu():
+    ctx = Ctx(snap=snapshot())
+    # until='' = bỏ ngày kết thúc: vẫn là một thay đổi thật
+    r = run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-0", "until": "", "skip_dates": []})
+    assert r["ok"] and ctx.ops[-1].args["until"] == ""
+    # tham số bắt buộc để trống vẫn báo đúng ô sai
+    assert "series_id" in run_tool(ctx, "propose_update_series", {"series_id": None, "stop": True})["error"]

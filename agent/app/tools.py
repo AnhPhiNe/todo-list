@@ -2592,12 +2592,28 @@ TOOLS: list[ToolSpec] = [
 BY_NAME = {t.name: t for t in TOOLS}
 
 
+def _drop_empty(model: type[BaseModel], raw: dict[str, Any]) -> dict[str, Any]:
+    """Bỏ các tham số TÙY CHỌN model gửi kèm mà để trống (null, "", [], {}): model hay điền đủ mọi ô của lược đồ bằng giá trị
+    rỗng, như skip_dates=[] khi chỉ muốn dừng chuỗi, và một ô rỗng không được coi là một yêu cầu. Chuỗi rỗng giữ nguyên ở ô mà
+    mô tả nói '' có nghĩa (bỏ ngày kết thúc, bỏ hạn). Tham số bắt buộc giữ nguyên để lỗi kiểm tra vẫn nói đúng ô sai."""
+    out: dict[str, Any] = {}
+    for key, value in raw.items():
+        field = model.model_fields.get(key)
+        if field is not None and not field.is_required():
+            if value is None or (isinstance(value, (list, dict)) and not value):
+                continue
+            if isinstance(value, str) and not value.strip() and "''" not in (field.description or ""):
+                continue
+        out[key] = value
+    return out
+
+
 def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
     spec = BY_NAME.get(name)
     if not spec:
         return {"error": f"Không có công cụ {name}."}
     try:
-        args = spec.args.model_validate(raw_args or {})
+        args = spec.args.model_validate(_drop_empty(spec.args, raw_args or {}))
     except ValidationError as e:
         return {"error": "Tham số không hợp lệ: " + "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())}
     return spec.fn(ctx, args)
