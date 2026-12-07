@@ -51,6 +51,15 @@ export const snap5 = (m: number) => Math.round(m / TIME_SNAP) * TIME_SNAP;
 const isIso = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && toIso(fromIso(v)) === v;
 
 /** Buổi có đang thuộc một chuỗi lặp còn hoạt động trong taskSeries hay không. */
+/**
+ * Chuỗi còn phủ buổi này (buổi nằm trong khoảng tới ngày kết thúc của chuỗi), nên "Buổi này và các buổi sau" có nghĩa.
+ * Buổi sửa riêng còn sót lại sau ngày kết thúc (sau khi tách hay rút ngắn chuỗi) thì chỉ sửa được riêng buổi đó.
+ */
+export function seriesCoversOccurrence(task: Pick<Task, 'repeatSeriesId' | 'repeatOn'>, taskSeries?: readonly TaskSeries[]): boolean {
+  const series = task.repeatSeriesId ? taskSeries?.find((s) => s.id === task.repeatSeriesId) : undefined;
+  return Boolean(series && task.repeatOn && (!series.until || task.repeatOn <= series.until));
+}
+
 export function isTaskInActiveSeries(task: Pick<Task, 'repeatSeriesId'>, taskSeries?: readonly TaskSeries[]): boolean {
   return Boolean(task.repeatSeriesId && taskSeries?.some((s) => s.id === task.repeatSeriesId));
 }

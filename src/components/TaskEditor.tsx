@@ -13,6 +13,7 @@ import {
   draftFromTask,
   evaluateDraft,
   isTaskInActiveSeries,
+  seriesCoversOccurrence,
   mergeTaskDraft,
   saveTaskEdit,
   seriesRemindOf,
@@ -142,7 +143,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
   );
   const hasErrors = Object.keys(result.errors).length > 0;
   // tên, thời lượng, nhãn của một buổi lặp: hỏi áp cho riêng buổi này hay cả các buổi sau
-  const askScope = inActiveSeries && Boolean(task.repeatOn) && touchesSeriesFields(result.patch);
+  const askScope = inActiveSeries && seriesCoversOccurrence(task, taskSeries) && touchesSeriesFields(result.patch);
   const canSave = !hasErrors && conflicts.length === 0 && result.dirty && (!schedule || Boolean(draft.date && draft.time));
   const sheet = variant === 'sheet';
   const inp = sheet ? 'te-input m-input' : 'te-input';
@@ -161,7 +162,7 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
     if (schedule && (!merged.draft.date || !merged.draft.time)) return;
     const checked = evaluateDraft(current, merged.draft, currentInSeries, currentSeriesRemind);
     if (!checked.patch || !checked.message) return;
-    const future = scope === 'future' && currentInSeries && touchesSeriesFields(checked.patch);
+    const future = scope === 'future' && currentInSeries && seriesCoversOccurrence(current, currentData.taskSeries) && touchesSeriesFields(checked.patch);
     const message = future ? `${checked.message} cho buổi này và các buổi sau` : checked.message;
     saveTaskEdit(current.id, checked.patch, message, currentInSeries ? current.repeatSeriesId : undefined, future ? 'future' : 'one');
     onSaved?.();

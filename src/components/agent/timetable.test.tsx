@@ -3,7 +3,7 @@ import type { AgentOp } from '../../lib/agentClient';
 import { applyOps, entityKeys } from '../../lib/agentOps';
 import { emptyData } from '../../store/seed';
 import { groupSteps } from './AgentChat';
-import { CompactLine, ProposalTags, SERIES_GROUP, conflictText, groupByDay, groupTitle, initialChoice } from './proposalParts';
+import { CompactLine, ProposalTags, SERIES_GROUP, conflictText, groupByDay, groupTitle, initialChoice, needsOptIn } from './proposalParts';
 import type { Proposal } from '../../store/assistant';
 
 let n = 0;
@@ -52,7 +52,7 @@ describe('thời khóa biểu (nhiều chuỗi lặp)', () => {
     expect(keys).toEqual([SERIES_GROUP]);
   });
 
-  it('sửa hay xóa cả chuỗi: nhóm lịch lặp, một dòng ngắn, dòng xóa có thẻ và vẫn tích sẵn', () => {
+  it('sửa hay xóa cả chuỗi: nhóm lịch lặp, một dòng ngắn, dòng xóa có thẻ và phải tự tích như mọi đề xuất xóa', () => {
     const upd = (sid: string, preview: string, args: Record<string, unknown>): AgentOp => ({
       id: sid, type: 'update_series', preview, risk: 'low', args: { series_id: sid, from_date: '2026-12-08', ...args },
     });
@@ -69,7 +69,8 @@ describe('thời khóa biểu (nhiều chuỗi lặp)', () => {
     expect(screen.getByText('Cả chuỗi “10A13” từ 8/12: 45′ → 50′')).toBeInTheDocument();
     expect(screen.getByText('dừng lặp')).toBeInTheDocument();
     const p = { ops, state: 'pending' } as unknown as Proposal;
-    expect([...initialChoice(p)]).toEqual(['a', 'b', 'c', 'd']);
+    expect([...initialChoice(p)]).toEqual(['a', 'd']);
+    expect(needsOptIn(ops[1])).toBe(true);
   });
 
   it('gom các bước cùng công cụ thành một chip có đếm', () => {

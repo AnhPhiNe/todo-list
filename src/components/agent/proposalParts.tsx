@@ -26,9 +26,14 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
   Array.isArray(o.args.conflicts)
     ? o.args.conflicts.filter((c): c is Conflict => Boolean(c) && typeof c === 'object' && typeof (c as Conflict).title === 'string')
     : [];
-/** Đề xuất cần người dùng tự tích: sau hạn chót, trái điều đã nhớ, hoặc trùng giờ việc khác. */
+/**
+ * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi hay dừng cả chuỗi), sau hạn chót, trái điều đã nhớ, hoặc trùng giờ.
+ * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp.
+ */
 export const needsOptIn = (o: AgentOp) => Boolean(
-  (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null)) || afterDue(o) || breaksRule(o) || conflictsOf(o).length,
+  (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null))
+    || (o.type === 'update_series' && o.args.stop === true)
+    || afterDue(o) || breaksRule(o) || conflictsOf(o).length,
 );
 /** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
 export const goneReason = (p: Proposal, o: AgentOp): string => p.superseded?.[o.id] ?? '';

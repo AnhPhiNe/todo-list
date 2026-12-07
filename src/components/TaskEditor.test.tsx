@@ -410,6 +410,15 @@ describe('TaskEditor: buổi của việc lặp', () => {
     expect(useStore.getState().data).toEqual(before);
   });
 
+  it('buổi sửa riêng nằm sau ngày kết thúc của chuỗi: không hỏi phạm vi vì chuỗi không còn buổi sau', async () => {
+    const { b } = setup();
+    act(() => useStore.setState((st) => ({ data: { ...st.data, taskSeries: st.data.taskSeries!.map((x) => ({ ...x, until: '2026-12-02' })) } })));
+    const user = userEvent.setup();
+    render(<TaskEditor taskId={b.id} variant="dialog" onClose={() => undefined} />);
+    await user.click(screen.getByRole('button', { name: '45p' }));
+    expect(screen.queryByRole('group', { name: 'Áp tên, thời lượng, nhãn cho' })).toBeNull();
+  });
+
   it('không cho bỏ ngày của buổi thuộc chuỗi lặp đang chạy', () => {
     const { a } = setup();
     const r = evaluateDraft(a, { ...draftFromTask(a), date: '', time: '' }, true);
