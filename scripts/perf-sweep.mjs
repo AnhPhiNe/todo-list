@@ -5,7 +5,8 @@
 //
 // Chạy (bản dựng thật): npm run build && npm run preview   rồi
 //   node scripts/perf-sweep.mjs <chrome.exe> http://127.0.0.1:4174 [rate=4] [desktop|mobile] > ket-qua.json
-// Bảng tóm tắt in ra stderr.
+// Bảng tóm tắt in ra stderr. Chrome chạy không khóa theo vsync của màn hình (khung 60 Hz cố định), nên tắt màn hình hay
+// khóa máy giữa chừng không làm số đo sai.
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +20,7 @@ const MOBILE = MODE === 'mobile';
 const ONLY = process.env.PERF_ONLY ? new RegExp(process.env.PERF_ONLY) : null;
 const PORT = 9340 + (MOBILE ? 1 : 0);
 const dir = mkdtempSync(join(tmpdir(), 'nhipsweep-'));
-const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${dir}`, '--window-size=1440,900', '--enable-gpu-rasterization', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${dir}`, '--window-size=1440,900', '--enable-gpu-rasterization', '--disable-gpu-vsync', '--disable-frame-rate-limit', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws;
 for (let i = 0; i < 60; i++) {
@@ -70,21 +71,23 @@ window.__find=(re,sel)=>[...document.querySelectorAll(sel||'button,a,[role=butto
 window.__go=(p)=>{const a=[...document.querySelectorAll('a[href="'+p+'"]')].find(window.__vis);if(a){a.click();return 'link'}
  const tab=[...document.querySelectorAll('.m-tab')].find(b=>b.textContent.trim()===({'/hom-nay':'Hôm nay','/hop-viec':'Hộp việc','/lich':'Lịch','/tro-ly':'Trợ lý'})[p]);if(tab){tab.click();return 'tab'}
  history.pushState({},'',p);dispatchEvent(new PopStateEvent('popstate'));return 'push'};
-window.__scrollable=()=>[...document.querySelectorAll('*')].filter(el=>{if(!window.__vis(el))return false;const s=getComputedStyle(el);return /(auto|scroll)/.test(s.overflowY)&&el.scrollHeight-el.clientHeight>120}).sort((a,b)=>b.clientHeight*b.clientWidth-a.clientHeight*a.clientWidth)[0];
+window.__scrollable=()=>[...document.querySelectorAll('*')].filter(el=>{if(!window.__vis(el))return false;const s=getComputedStyle(el);return /(auto|scroll)/.test(s.overflowY)&&el.scrollHeight-el.clientHeight>120}).sort((a,b)=>b.clientHeight*b.clientWidth-a.clientHeight*a.clientWidth)[0]||(document.scrollingElement.scrollHeight-innerHeight>120?document.scrollingElement:null);
 window.__key=(key,opt={})=>{(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...opt}))};
 window.__ask=async(q)=>{const ta=document.querySelector('[aria-label="Câu hỏi cho Trợ lý"]');if(!ta)return 'no composer';
  const proto=ta.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(ta,q);ta.dispatchEvent(new Event('input',{bubbles:true}));
- await window.__sleep(30);ta.form.requestSubmit();let n=0;while(!window.__find(/^Dừng$/)&&n++<40)await window.__sleep(25);n=0;while(window.__find(/^Dừng$/)&&n++<1200)await window.__sleep(50);};
+ await window.__sleep(30);ta.form.requestSubmit();let n=0;while(!window.__find(/^\s*Dừng$/)&&n++<40)await window.__sleep(25);n=0;while(window.__find(/^\s*Dừng$/)&&n++<1200)await window.__sleep(50);};
 `;
 
 await send('Page.enable'); await send('Runtime.enable');
-if (MOBILE) {
-  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-}
 await send('Page.addScriptToEvaluateOnNewDocument', { source: INIT });
-await send('Page.navigate', { url: BASE + '/hom-nay' });
+await send('Page.navigate', { url: BASE + '/hop-viec' });
 await sleep(4000);
+// khách mới chưa có gì trong localStorage cho tới lần sửa đầu: thêm một việc thật để kho ghi xuống
+await ev(`(()=>{const el=document.querySelector('input[aria-label="Thêm việc mới"]');el?.focus();return Boolean(el)})()`);
+await send('Input.insertText', { text: 'Mua sữa' });
+await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+await sleep(800);
 
 // Thêm dữ liệu cho giống người dùng thật: 30 việc trong Hộp việc, 3 chuỗi lặp. Dữ liệu mẫu đã có ~70 việc, thói quen, mục tiêu, nhật ký.
 console.error('seed', await ev(String.raw`(()=>{const k='nhip-v2';const s=JSON.parse(localStorage.getItem(k));const d=s.state.data;const today=new Date();
@@ -95,7 +98,12 @@ console.error('seed', await ev(String.raw`(()=>{const k='nhip-v2';const s=JSON.p
   {id:'sr2',title:'Chạy bộ',labelId:'sk',duration:45,start:390,firstDate:iso(-20),cadence:'daily',skipped:[]},
   {id:'sr3',title:'Họp nhóm đồ án',labelId:'viec',duration:90,start:840,firstDate:iso(-10),cadence:'weekly',weekdays:[2],skipped:[]}];
  localStorage.setItem(k,JSON.stringify(s));return d.tasks.length+' tasks'})()`));
-await send('Page.reload');
+// dữ liệu đã gieo ở khổ máy tính (ô thêm việc của Hộp việc); giờ mới chuyển sang khổ điện thoại nếu cần
+if (MOBILE) {
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+}
+await send('Page.navigate', { url: BASE + '/hom-nay' });
 await sleep(7000);
 await send('Emulation.setCPUThrottlingRate', { rate: RATE });
 await sleep(1500);
@@ -162,12 +170,12 @@ if (!MOBILE) {
     await scenario(`Ctrl K đóng ${p}`, `window.__key('Escape')`, 1000);
   }
   await go('/hop-viec');
-  await scenario('Cài đặt mở', `(window.__find(/Bạn|Tài khoản|Mở menu|tài khoản/i,'.rail button')||{click(){}}).click();await window.__sleep(250);const b=window.__find(/^Cài đặt/);if(!b)return 'no settings';b.click()`, 1200);
+  await scenario('Cài đặt mở', `document.querySelector('.me-trigger')?.click();await window.__sleep(250);const b=window.__find(/^\\s*Cài đặt/,'[role=menuitem],button');if(!b)return 'no settings';b.click()`, 1200);
   await scenario('Cài đặt đóng', `window.__key('Escape')`, 1000);
-  await scenario('mở việc để sửa /hop-viec', `const c=[...document.querySelectorAll('.pg-inbox [role=button], .pg-inbox button, .ib-card, .card')].find(el=>window.__vis(el)&&/Viết báo cáo|Gọi điện|Sửa lỗi|Ôn chương/.test(el.textContent));if(!c)return 'no task';c.click()`, 1200);
+  await scenario('mở việc để sửa /hop-viec', `const c=document.querySelector('.row button.ed');if(!c)return 'no task';c.click()`, 1200);
   await scenario('đóng việc đang sửa', `window.__key('Escape')`, 1000);
   await go('/muc-tieu');
-  await scenario('mở form mục tiêu mới', `const b=window.__find(/Mục tiêu mới|Thêm mục tiêu|Tạo mục tiêu/);if(!b)return 'no button';b.click()`, 1200);
+  await scenario('mở form mục tiêu mới', `const b=document.getElementById('addG');if(!b)return 'no button';b.click()`, 1200);
   await scenario('đóng form mục tiêu', `window.__key('Escape')`, 1000);
   await go('/hom-nay', 1800);
   await scenario('khung Trợ lý mở trên /hom-nay', `const b=document.querySelector('.agent-fab');if(!b)return 'no fab';b.click()`, 1500);
@@ -175,7 +183,7 @@ if (!MOBILE) {
   await scenario('khung Trợ lý đóng', `document.querySelector('.ap-x')?.click()`, 1200);
 } else {
   await go('/hop-viec');
-  await scenario('mobile Menu mở', `const b=window.__find(/^Menu$/,'.m-tab');if(!b)return 'no menu';b.click()`, 1200);
+  await scenario('mobile Menu mở', `const b=window.__find(/^\\s*Menu$/,'.m-tab');if(!b)return 'no menu';b.click()`, 1200);
   await scenario('mobile Menu đóng', `window.__key('Escape')`, 1000);
 }
 // 4. cuộn danh sách dài
@@ -190,10 +198,10 @@ await typing('gõ thêm nhanh /hop-viec', '/hop-viec', `const el=[...document.qu
 await typing('gõ nhật ký /nhat-ky', '/nhat-ky', `const el=[...document.querySelectorAll('textarea')].find(window.__vis);if(!el)return 'none';el.focus();return true`, 'Hôm nay mình đã làm xong báo cáo và đi chạy bộ buổi chiều, thấy khỏe hơn.');
 // 6. tích việc / thói quen
 await go('/hop-viec');
-await scenario('tích một việc /hop-viec', `const c=[...document.querySelectorAll('button[aria-label*="xong" i],input[type=checkbox],[role=checkbox],.chk')].find(window.__vis);if(!c)return 'none';c.click()`, 1200);
+await scenario('để sau một việc /hop-viec', `const c=document.querySelector('.row button[aria-label="Để sau"]');if(!c)return 'none';c.click()`, 1200);
 await ev(`(async()=>{(window.__find(/Hoàn tác/)||{click(){}}).click();await window.__sleep(300)})()`);
 await go('/thoi-quen');
-await scenario('tích thói quen /thoi-quen', `const c=[...document.querySelectorAll('button[aria-pressed],button[aria-label*="Đánh dấu" i],[role=checkbox]')].find(window.__vis);if(!c)return 'none';c.click()`, 1200);
+await scenario('tích thói quen /thoi-quen', `const c=[...document.querySelectorAll('button[aria-label^="Đánh dấu"]')].find(window.__vis);if(!c)return 'none';c.click()`, 1200);
 await ev(`(async()=>{(window.__find(/Hoàn tác/)||{click(){}}).click();await window.__sleep(300)})()`);
 // 7. Trợ lý: 20 lượt trước (nhanh), lượt cuối 13 đề xuất, rồi đo một lượt 400 mẩu chữ cách nhau 12 ms
 if (!ONLY || ONLY.test('Trợ lý')) {
@@ -205,11 +213,11 @@ if (!ONLY || ONLY.test('Trợ lý')) {
   await sleep(1000);
   await scenario('đứng yên /tro-ly (20 lượt)', '', 2500);
   await ev(`window.__agent={delay:12,tokens:400,ops:6}`);
-  await scenario('Trợ lý trả lời 400 mẩu /tro-ly (20 lượt trước)', `await window.__ask('Xếp giúp mình chiều nay')`, 3000);
+  await scenario('Trợ lý trả lời 400 mẩu /tro-ly (20 lượt trước)', `await window.__ask('Xếp giúp mình chiều nay')`, 6500);
   if (!MOBILE) {
     await go('/hom-nay', 1800);
     await ev(`(async()=>{document.querySelector('.agent-fab')?.click();await window.__sleep(1500)})()`);
-    await scenario('Trợ lý trả lời 400 mẩu trong khung trượt trên /hom-nay', `await window.__ask('Còn gì chưa xếp?')`, 3000);
+    await scenario('Trợ lý trả lời 400 mẩu trong khung trượt trên /hom-nay', `await window.__ask('Còn gì chưa xếp?')`, 6500);
     await ev(`document.querySelector('.ap-x')?.click()`);
   }
 }

@@ -57,6 +57,9 @@ body.ap-open .pg-inbox .td{display:none}
 
 /* dòng việc: chấm nhãn đặc 9px + tay nắm kéo 6 chấm (KHÔNG dùng vòng tròn rỗng gây nhầm ô tick!) */
 .pg-inbox .row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:11px;align-items:center;padding:11px 12px;border-radius:14px;cursor:pointer;position:relative;outline:none;transition:background .18s,opacity .32s,transform .42s var(--out),max-height .38s var(--out),padding .38s;max-height:84px}
+/* dòng nằm ngoài khung cuộn thì trình duyệt bỏ qua dựng chữ và dàn trang (mở Hộp việc dài đỡ khựng);
+   38.6px = chiều cao phần ruột một dòng (chưa tính padding), trình duyệt nhớ chiều cao thật sau lần vẽ đầu */
+.pg-inbox .list .row{content-visibility:auto;contain-intrinsic-block-size:auto 38.6px}
 .pg-inbox .row[draggable="true"]{cursor:grab}
 .pg-inbox .row:hover{background:rgba(255,255,255,.065)}
 .pg-inbox .row.sel{background:rgba(255,255,255,.115)}
