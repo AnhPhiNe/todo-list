@@ -13,7 +13,7 @@ from .images import MAX_IMAGE_DATA_URL_CHARS, request_text_bytes
 from .prompts import PROMPT_CACHE_KEY
 
 
-def make_model(settings: Settings, model: str | None = None, *, bounded: bool = False, responses: bool = False) -> Any:
+def make_model(settings: Settings, model: str | None = None, *, bounded: bool = False, responses: bool = False, retries: int | None = None) -> Any:
     from langchain_openai import ChatOpenAI
 
     if settings.openai_api_key is None:
@@ -54,7 +54,7 @@ def make_model(settings: Settings, model: str | None = None, *, bounded: bool = 
         streaming=True,
         stream_usage=True,
         **({"reasoning_effort": settings.openai_reasoning_effort} if settings.openai_reasoning_effort else {}),
-        max_retries=0 if bounded else 2,
+        max_retries=0 if bounded else (2 if retries is None else retries),
         timeout=60,
         # cùng khóa cho mọi người dùng: tiền tố (lời nhắc cố định + công cụ) giống hệt nên gom về cùng máy đệm
         model_kwargs={"prompt_cache_key": PROMPT_CACHE_KEY},
