@@ -249,7 +249,7 @@ export function Compose({ date, isToday, entry, now, streakDays, onLeave }: Prop
           Chọn gương mặt giống cảm giác của bạn nhất. Phím 1 đến 5 cũng chọn được.
         </span>
         <div className="mwhisper" aria-live="polite">
-          {whisper(draft.mood)}
+          {draft.mood === null ? '' : whisper(draft.mood)}
         </div>
       </div>
 

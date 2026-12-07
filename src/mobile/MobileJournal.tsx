@@ -184,7 +184,7 @@ export function MobileJournal() {
             })}
           </div>
 
-          <p style={{ margin: 0, textAlign: 'center', fontSize: 12.5, color: '#FFEECC', fontWeight: 500 }}>{whisper(draft.mood)}</p>
+          <p style={{ margin: 0, textAlign: 'center', fontSize: 12.5, color: '#FFEECC', fontWeight: 500 }}>{draft.mood === null ? '' : whisper(draft.mood)}</p>
 
           <div className="m-card" style={{ borderRadius: 26, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
