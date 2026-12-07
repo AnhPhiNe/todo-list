@@ -453,6 +453,28 @@ async def test_error_at_step_three_charges_measured_steps_plus_one_worst_case(pr
     assert [d for ev, d in events if ev == "quota"][-1]["remaining"] == 5
 
 
+async def test_openai_out_of_funds_refunds_with_clear_message(priced, ledger, snap):
+    async def broke():
+        raise RuntimeError("Error code: 429 - {'error': {'message': 'You exceeded your current quota', 'code': 'insufficient_quota'}}")
+
+    ticket = _ticket()
+    events = await _drain(_turn(TwoMeasuredThen(broke), snap, ticket, "t-funds"))
+    err = next(d for ev, d in events if ev == "error")
+    assert err["code"] == "ai_out_of_funds" and "còn nguyên" in err["message"]
+    assert ledger.settles[-1]["refund"] is True
+    assert [d for ev, d in events if ev == "quota"][-1]["remaining"] == 5
+
+
+def test_out_of_funds_detects_code_attribute_and_cause():
+    class Err(Exception):
+        code = "insufficient_quota"
+
+    wrapped = RuntimeError("graph failed")
+    wrapped.__cause__ = Err("x")
+    assert main._provider_out_of_funds(wrapped)
+    assert not main._provider_out_of_funds(RuntimeError("Rate limit reached for requests"))
+
+
 async def test_input_too_large_after_measured_steps_charges_only_measured_and_refunds(priced, ledger, snap):
     async def too_big():
         raise ValueError("input_too_large")
