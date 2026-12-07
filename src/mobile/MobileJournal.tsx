@@ -158,7 +158,7 @@ export function MobileJournal() {
             <div style={{ fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.78)' }}>
               {dayFull(date)}{!older && ` · Chuỗi ${jStreak} ngày`}
             </div>
-            <h2 className="m-serif" style={{ margin: '6px 0 0', fontSize: 25, fontWeight: 700, lineHeight: 1.2, color: '#FBF7EE' }}>
+            <h2 className="m-display" style={{ margin: '6px 0 0', fontSize: 25, fontWeight: 700, lineHeight: 1.2, color: '#FBF7EE' }}>
               {older ? 'Tiếp tục trang đang viết' : greeting(now)}
             </h2>
             {older && <button type="button" className="m-btn" style={{ marginTop: 8 }} onClick={() => openDraft(null)}>Về hôm nay</button>}
@@ -191,10 +191,11 @@ export function MobileJournal() {
               {[0, 1, 2].map((i) => (
                 <span key={i} style={{ height: 4, flex: 1, borderRadius: 999, background: i === qStep ? '#FFD27A' : i < qStep ? 'rgba(255,210,122,0.5)' : 'rgba(255,255,255,0.16)' }} />
               ))}
-              <span className="m-num" style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginLeft: 4 }}>Câu {qStep + 1}/3</span>
+              <span className="m-num" aria-hidden="true" style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginLeft: 4 }}>{qStep + 1}/3</span>
+              <span className="sr-only">Câu {qStep + 1} trên 3</span>
             </div>
 
-            <p id={questionId} className="m-serif" style={{ margin: 0, fontSize: 21, lineHeight: 1.32, color: '#FBF7EE' }}>{QUESTIONS[qStep]}</p>
+            <p id={questionId} style={{ margin: 0, fontSize: 19, fontWeight: 600, lineHeight: 1.35, color: '#FBF7EE' }}>{QUESTIONS[qStep]}</p>
 
             <textarea
               aria-labelledby={questionId}
@@ -336,7 +337,7 @@ export function MobileJournal() {
                   <MoodOrb idx={e.mood} size={28} uid={`mem-${i}`} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.62)' }}>{dayFull(e.date)} · {moodDef(e.mood).name}</div>
-                    <p className="m-serif" style={{ margin: '4px 0 0', fontSize: 15.5, lineHeight: 1.5, color: '#FBF7EE' }}>“{entryQuote(e)}”</p>
+                    <p style={{ fontFamily: "'Newsreader', Georgia, serif", fontStyle: 'normal', margin: '4px 0 0', fontSize: 15.5, lineHeight: 1.5, color: '#FBF7EE' }}>“{entryQuote(e)}”</p>
                   </div>
                 </button>
               ))}
@@ -363,7 +364,7 @@ export function MobileJournal() {
               readEntry.answers[idx]?.trim() ? (
                 <div key={idx} className="m-card" style={{ padding: 12 }}>
                   <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>{q}</div>
-                  <p className="m-serif" style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#FBF7EE' }}>{readEntry.answers[idx]}</p>
+                  <p style={{ fontFamily: "'Newsreader', Georgia, serif", fontStyle: 'normal', margin: 0, fontSize: 15, lineHeight: 1.5, color: '#FBF7EE' }}>{readEntry.answers[idx]}</p>
                 </div>
               ) : null,
             )}

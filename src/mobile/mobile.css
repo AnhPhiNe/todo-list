@@ -2078,7 +2078,7 @@ html[data-night] .m-scene-wrap::after {
     transform: none;
   }
 }
-.m-journal-answer::placeholder { color: #ced9eb; opacity: 1; }
+.m-journal-answer::placeholder { color: #ced9eb; opacity: 1; font-family: var(--fb); font-style: normal; font-size: 15px; }
 
 /* Hộp việc · Từng việc: nút Hoàn tác chỉ còn biểu tượng trên màn hẹp để thanh trên không tràn ngang */
 @media (max-width: 400px) {
