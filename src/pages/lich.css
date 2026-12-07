@@ -19,6 +19,8 @@
 .pg-cal .navb .rg{font:700 18.5px var(--fd);color:#fff;margin-left:10px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .pg-cal .navb .b.ic{width:36px;height:36px}
 .pg-cal .navb .b{height:36px}
+.pg-cal .navb .today-jump{margin-left:6px;padding:0 14px;background:transparent;border:1px solid rgba(255,255,255,.24);color:rgba(255,255,255,.92)}
+.pg-cal .navb .today-jump:hover{background:rgba(255,255,255,.1)}
 .pg-cal .ph h1,.pg-cal .ph h1 .rg,.pg-cal .seg button,.pg-cal .b{white-space:nowrap}
 .pg-cal .ph .acts{gap:6px}
 .pg-cal .ph h1{flex:none}

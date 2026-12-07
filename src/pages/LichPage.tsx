@@ -247,6 +247,8 @@ export function LichPage() {
     setOff(0);
     setMOff(0);
   };
+  /** Hôm nay có nằm trong khoảng đang xem không (7 ngày bắt đầu từ hôm qua khi off = 0, tháng hiện tại khi mOff = 0). */
+  const todayInView = view === 'd' ? selDay === td : view === 'w' ? off === 0 : mOff === 0;
   const rangeLabel = (() => {
     if (view === 'm') {
       const d = fromIso(monthAnchor);
@@ -723,17 +725,21 @@ export function LichPage() {
       }}
     >
       <PageHeader title="Lịch">
+        {/* hai mũi tên đứng liền nhau, rồi tới khoảng đang xem; "Về hôm nay" chỉ hiện khi hôm nay nằm ngoài khoảng đó,
+            để nút không đứng giữa như một nhãn bị đọc nhầm là "khoảng này là hôm nay" */}
         <div className="navb" style={{ marginRight: 'auto' }}>
           <button className="b ic" type="button" aria-label="Trước" onClick={() => go(-1)}>
             <Icon name="chevL" />
-          </button>
-          <button className="b" type="button" onClick={goToday}>
-            Hôm nay
           </button>
           <button className="b ic" type="button" aria-label="Sau" onClick={() => go(1)}>
             <Icon name="chevR" />
           </button>
           <span className="rg">{rangeLabel}</span>
+          {!todayInView && (
+            <button className="b today-jump" type="button" onClick={goToday}>
+              Về hôm nay
+            </button>
+          )}
         </div>
         <div className="seg" role="tablist" aria-label="Kiểu xem">
           {(
