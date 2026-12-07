@@ -60,11 +60,21 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
   return (
     <aside className="dt" aria-label={`Chi tiết thói quen ${h.name}, ${label.name}, ${h.perWeek} lần mỗi tuần${h.at ? `, ${h.at}` : ''}, chuỗi hiện tại ${now} ngày`}>
       <div className="dt-hd" style={colorVar(label.color)}>
-        <h2>{h.name}</h2>
-        <div className="sub">
-          <i aria-hidden="true" />
-          {label.name}
-          {h.at ? ` · ${h.at}` : ''} · {h.perWeek}/tuần
+        <div className="dt-ttl">
+          <h2>{h.name}</h2>
+          <div className="sub">
+            <i aria-hidden="true" />
+            {label.name}
+            {h.at ? ` · ${h.at}` : ''} · {h.perWeek}/tuần
+          </div>
+        </div>
+        <div className="dt-tools">
+          <button className="ib" type="button" data-hpop-opener onClick={onEdit} aria-label={`Sửa thói quen ${h.name}`} title="Sửa">
+            <Icon name="pen" />
+          </button>
+          <button className="ib del" type="button" onClick={onDelete} aria-label={`Xóa thói quen ${h.name}`} title="Xóa">
+            <Icon name="trash" />
+          </button>
         </div>
       </div>
       <div className="st3">
@@ -115,24 +125,21 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
       </div>
       {worst && (
         <div className="tip2">
-          <Icon name="spark" />
-          <div>
-            Hay lỡ <b>{WL[worst.weekday]}</b> ({worst.misses}/{worst.weeks} tuần)
-            <br />
-            <button className="b sm w" type="button" onClick={() => onReminder(worst.weekday)}>
-              Đặt nhắc trên Lịch
-            </button>
+          <span className="tip2-ic" aria-hidden="true">
+            <Icon name="spark" />
+          </span>
+          <div className="tip2-tx">
+            Hay lỡ <b>{WL[worst.weekday]}</b>
+            <small>
+              {worst.misses}/{worst.weeks} tuần gần đây
+            </small>
           </div>
+          <button className="tip2-b" type="button" onClick={() => onReminder(worst.weekday)} aria-label={`Đặt nhắc ${WL[worst.weekday]} trên Lịch`} title="Đặt nhắc trên Lịch">
+            <Icon name="bell" />
+            Đặt nhắc
+          </button>
         </div>
       )}
-      <div className="dt-acts">
-        <button className="b sm" type="button" data-hpop-opener onClick={onEdit}>
-          Sửa
-        </button>
-        <button className="b sm" type="button" style={{ color: '#FFB4A4' }} onClick={onDelete}>
-          Xóa
-        </button>
-      </div>
     </aside>
   );
 }
