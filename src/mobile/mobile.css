@@ -1739,6 +1739,8 @@ html[data-night] .m-scene-wrap::after {
 .m-cal-seg button {
   min-width: 42px;
   padding: 0 9px;
+  /* "3 ngày" không được gãy thành hai dòng */
+  white-space: nowrap;
 }
 
 @media (max-width: 420px) {
@@ -1776,7 +1778,7 @@ html[data-night] .m-scene-wrap::after {
   }
   .m-cal-seg button {
     min-width: 44px;
-    padding: 0 12px;
+    padding: 0 10px;
   }
 }
 

@@ -36,7 +36,7 @@ export function DateInput({
   };
   return (
     // chữ hiển thị nằm ở ::after (attr(data-text)) chứ không phải nút chữ, để không lẫn vào tên nhãn <label> bao ngoài
-    <span className={'vi-date' + (value ? '' : ' ph') + (wrapClassName ? ' ' + wrapClassName : '')} data-text={value ? format(value) : placeholder}>
+    <span className={'vi-date' + (value ? '' : ' vi-ph') + (wrapClassName ? ' ' + wrapClassName : '')} data-text={value ? format(value) : placeholder}>
       <input
         {...rest}
         ref={(el) => {

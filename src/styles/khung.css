@@ -470,6 +470,6 @@ html[data-nen="lai"] .page{background:rgba(14,24,44,.76);background:radial-gradi
 .vi-date>input::-webkit-date-and-time-value{opacity:0}
 .vi-date>input::-webkit-calendar-picker-indicator{opacity:.75;cursor:pointer;position:relative;z-index:1}
 .vi-date::after{content:attr(data-text);grid-area:1/1;align-self:center;padding:0 var(--vi-pad,12px);pointer-events:none;color:var(--vi-color,#fff);font-size:var(--vi-size,inherit);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.vi-date.ph::after{color:var(--tx3);font-weight:500}
+.vi-date.vi-ph::after{color:var(--tx3);font-weight:500}
 .vi-date:has(>input:disabled)::after{opacity:.5}
 .vi-time{font-variant-numeric:tabular-nums}
