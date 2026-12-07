@@ -20,7 +20,7 @@ import {
   type FocusRun,
 } from '../lib/focus';
 import { useJustChanged } from '../lib/feedback';
-import { fmtClock, fmtDuration } from '../lib/time';
+import { fmtClock, fmtDuration, fmtDurationShort } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { Dial } from '../pages/focus/Dial';
 import { SOUNDS, setVolume, startSound, stopAllAudio, stopSound, type Sound } from '../pages/focus/audio';
@@ -29,7 +29,6 @@ import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
 
-const fmtShort = (m: number) => (m < 60 ? `${m}p` : `${Math.floor(m / 60)}g${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
 
 export function MobileFocus() {
   const [sp] = useSearchParams();
@@ -163,8 +162,13 @@ export function MobileFocus() {
       <header className="m-topbar" style={{ opacity: zen ? 0.35 : 1, transition: 'opacity 0.25s' }}>
         <h1 className="m-topbar-title">Tập trung</h1>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="m-btn m-num" onClick={() => setSheet('log')}>
-            {fmtShort(todayStats.total)} / {fmtShort(goalMin)}
+          <button
+            type="button"
+            className="m-btn m-num"
+            aria-label={`Hôm nay đã tập trung ${fmtDuration(todayStats.total)} trên mục tiêu ${fmtDuration(goalMin)}, xem các phiên`}
+            onClick={() => setSheet('log')}
+          >
+            Hôm nay {fmtDurationShort(todayStats.total)}/{fmtDurationShort(goalMin)}
           </button>
           <button
             type="button"
@@ -305,11 +309,11 @@ export function MobileFocus() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, opacity: zen ? 0.35 : 1 }}>
             <button type="button" className="m-btn m-glass" style={{ borderRadius: 16 }} onClick={() => setSheet('sound')}>
               <MIcon name="music" size={15} />
-              <span>{SOUNDS.find((s) => s.id === sound)?.label ?? 'Tắt'}</span>
+              <span>Âm nền: {SOUNDS.find((s) => s.id === sound)?.label ?? 'Tắt'}</span>
             </button>
             <button type="button" className="m-btn m-glass" style={{ borderRadius: 16 }} onClick={() => setSheet('capture')}>
               <MIcon name="inbox" size={15} />
-              <span>Ghi nhanh</span>
+              <span>Ghi nhanh việc khác</span>
             </button>
           </div>
         </div>
@@ -339,7 +343,7 @@ export function MobileFocus() {
               >
                 <i style={{ width: 10, height: 10, borderRadius: 999, background: labelsById.get(t.labelId)?.color ?? '#FF9AC6', flexShrink: 0 }} />
                 <span className="m-trunc" style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>{t.title}</span>
-                <span className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{t.duration}p</span>
+                <span className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)' }}>{fmtDuration(t.duration)}</span>
               </button>
             ))
           )}
@@ -422,7 +426,7 @@ export function MobileFocus() {
             todayStats.list.map((s) => (
               <div key={s.id} className="m-card" style={{ padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
                 <span className="m-trunc" style={{ flex: 1, marginRight: 8 }}>{s.title} <small style={{ color: 'rgba(255,255,255,0.5)' }}>· {fmtClock(s.start)}</small></span>
-                <b className="m-num">{s.minutes}p</b>
+                <b className="m-num">{fmtDuration(s.minutes)}</b>
               </div>
             ))
           )}
@@ -433,7 +437,7 @@ export function MobileFocus() {
       <BottomSheet open={sheet === 'capture'} onClose={() => setSheet(null)} label="Ghi nhanh vào Hộp việc" initialFocus={captureInput}>
         <div className="m-sheet-body">
           <div className="m-sheet-head">
-            <h3>Ghi nhanh việc thoáng qua</h3>
+            <h3>Ghi nhanh việc khác</h3>
             <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
           <input

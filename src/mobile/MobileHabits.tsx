@@ -60,7 +60,7 @@ export function MobileHabits() {
           Thói quen <span className="m-topbar-sub m-num">{doneToday}/{data.habits.length} hôm nay</span>
         </h1>
         <button type="button" className="m-btn m-btn--primary" onClick={() => setNewOpen(true)}>
-          <MIcon name="plus" size={14} /> Mới
+          <MIcon name="plus" size={14} /> Thói quen
         </button>
       </header>
 
@@ -83,7 +83,7 @@ export function MobileHabits() {
 
         {data.habits.length === 0 ? (
           <div className="m-card">
-            <EmptyState art="habit" title="Chưa có thói quen nào" description="Bấm “+ Mới” để bắt đầu một thói quen nhỏ hằng ngày." />
+            <EmptyState art="habit" title="Chưa có thói quen nào" description="Bấm “+ Thói quen” để bắt đầu một thói quen nhỏ hằng ngày." />
           </div>
         ) : (
           data.habits.map((h) => {
