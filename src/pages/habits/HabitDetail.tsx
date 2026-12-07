@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { longestStreak, matrix12, MATRIX_WEEKS, rate30, restLeft, streak, worstDay } from '../../lib/habits';
 import type { Habit, Label } from '../../store/types';
@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** Cột bên phải: số liệu, ngày nghỉ còn lại, bảng 12 tuần (bấm ô để tick bù), gợi ý ngày hay lỡ, sửa và xóa. */
-export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggleDay, onReminder }: Props) {
+export const HabitDetail = memo(function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggleDay, onReminder }: Props) {
   const stats = useMemo(
     () => ({ now: streak(h, today), best: longestStreak(h, today), rate: rate30(h, today), rest: restLeft(h, today), worst: worstDay(h, today) }),
     [h, today],
@@ -119,7 +119,7 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
         </div>
         <div className="hm" ref={gridRef} role="group" aria-label="12 tuần gần nhất, bấm một ô để tick bù" onKeyDown={onGridKey}>
           {rows.map((row, r) => (
-            <HmRow key={r} r={r} row={row} levels={levels} name={h.name} tabStop={tabStop} onToggleDay={onToggleDay} onFocusCell={setTabDate} />
+            <HmRow key={r} r={r} row={row} levels={levels} name={h.name} tabStop={row.some((c) => c.date === tabStop) ? tabStop : ''} onToggleDay={onToggleDay} onFocusCell={setTabDate} />
           ))}
         </div>
       </div>
@@ -142,9 +142,9 @@ export function HabitDetail({ habit: h, label, today, onEdit, onDelete, onToggle
       )}
     </aside>
   );
-}
+});
 
-function HmRow({
+const HmRow = memo(function HmRow({
   r,
   row,
   levels,
@@ -186,4 +186,4 @@ function HmRow({
       })}
     </>
   );
-}
+});

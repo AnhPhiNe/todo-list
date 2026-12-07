@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { HintToggle } from '../components/HintToggle';
 import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
 import { goalOfHabit, periodOf, weekProgress, weekdayOf, type Period } from '../lib/habits';
 import { ProgressRing } from '../components/ProgressRing';
-import { isRealEnter } from '../lib/keys';
 import { useClock } from '../lib/useClock';
 import { addHabit, addReminderBlock, removeHabit, toggleHabitDay, updateHabit, type HabitForm } from '../store/habits';
 import { useStore } from '../store/store';
@@ -34,19 +32,14 @@ export function HabitsPage() {
   const habits = useStore((s) => s.data.habits);
   const labels = useStore((s) => s.data.labels);
   const goals = useStore((s) => s.data.goals);
-  const say = useStore((s) => s.say);
   const { today: td } = useClock();
 
   const [filter, setFilter] = useState<string>('all');
   const [selId, setSelId] = useState<string | null>(null);
   const [pop, setPop] = useState<Pop>(null);
-  const [quick, setQuick] = useState('');
-  // chú giải chỉ hiện khi bấm "?"
-  const [legend, setLegend] = useState(false);
   const addBtn = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const quickRef = useRef<HTMLInputElement>(null);
 
   const labelOf = useCallback((id: string): Label => labels.find((l) => l.id === id) ?? labels.find((l) => l.id === 'canhan') ?? labels[0], [labels]);
 
@@ -75,23 +68,69 @@ export function HabitsPage() {
   const leftToday = habits.length - doneToday;
 
   /* ---------- thao tác ---------- */
-  const tick = (id: string, date: string) => {
-    setSelId(id);
-    toggleHabitDay(id, date, td);
-  };
+  // các hàm truyền xuống con giữ nguyên danh tính giữa các lần vẽ để React.memo của hàng/chi tiết/Hành trình có tác dụng
+  const tick = useCallback(
+    (id: string, date: string) => {
+      setSelId(id);
+      toggleHabitDay(id, date, td);
+    },
+    [td],
+  );
 
-  const openPop = (habit: Habit | null, anchor: HTMLElement | null) => {
-    opener.current = (document.activeElement as HTMLElement) ?? null;
-    const r = anchor?.getBoundingClientRect();
-    const x = r ? Math.max(10, Math.min(innerWidth - 346, r.right - 330)) : Math.max(300, innerWidth / 2 - 165);
-    const y = r ? Math.max(10, Math.min(innerHeight - (goals.length ? 540 : 470), r.bottom + 8)) : 100;
-    setPop({ habit, x, y });
-  };
+  const hasGoals = goals.length > 0;
+  const openPop = useCallback(
+    (habit: Habit | null, anchor: HTMLElement | null) => {
+      opener.current = (document.activeElement as HTMLElement) ?? null;
+      const r = anchor?.getBoundingClientRect();
+      const x = r ? Math.max(10, Math.min(innerWidth - 346, r.right - 330)) : Math.max(300, innerWidth / 2 - 165);
+      const y = r ? Math.max(10, Math.min(innerHeight - (hasGoals ? 560 : 490), r.bottom + 8)) : 100;
+      setPop({ habit, x, y });
+    },
+    [hasGoals],
+  );
   const closePop = useCallback(() => {
     setPop(null);
     const el = opener.current;
     opener.current = null;
     if (el && el !== document.body && el.isConnected) setTimeout(() => el.focus(), 0);
+  }, []);
+
+  // trạng thái mới nhất cho các hàm ổn định bên dưới (đọc lúc bấm, không cần tạo hàm mới mỗi lần vẽ)
+  const latest = useRef({ sel, pop, habits });
+  latest.current = { sel, pop, habits };
+  const onEditSel = useCallback(
+    (e: ReactMouseEvent<HTMLButtonElement>) => {
+      const { sel: s, pop: p } = latest.current;
+      if (!s) return;
+      if (p && p.habit?.id === s.id) closePop();
+      else openPop(s, e.currentTarget);
+    },
+    [closePop, openPop],
+  );
+  const onDeleteSel = useCallback(() => {
+    const s = latest.current.sel;
+    if (!s) return;
+    // bỏ con trỏ khỏi nút Xóa để Enter lần nữa không xóa nhầm thói quen kế
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    removeHabit(s.id);
+  }, []);
+  const onToggleDaySel = useCallback(
+    (date: string) => {
+      const s = latest.current.sel;
+      if (s) toggleHabitDay(s.id, date, td);
+    },
+    [td],
+  );
+  const onReminderSel = useCallback(
+    (wd: number) => {
+      const s = latest.current.sel;
+      if (s) addReminderBlock(s.id, wd, td);
+    },
+    [td],
+  );
+  const onPickJourney = useCallback((id: string) => {
+    setFilter((f) => (f === 'all' || latest.current.habits.find((h) => h.id === id)?.labelId === f ? f : 'all'));
+    setSelId(id);
   }, []);
 
   const submitForm = (form: HabitForm) => {
@@ -103,19 +142,6 @@ export function HabitsPage() {
       closePop();
     }
     return r;
-  };
-
-  const quickAdd = () => {
-    const name = quick.trim();
-    if (!name) {
-      quickRef.current?.focus();
-      return;
-    }
-    const r = addHabit({ name, labelId: activeFilter === 'all' ? 'canhan' : activeFilter, perWeek: 5, at: '08:00' });
-    if (r.ok) {
-      setSelId(r.id);
-      setQuick('');
-    } else say(r.error);
   };
 
   // phím N: thêm thói quen mới (dùng bản mới nhất của hàm qua ref)
@@ -222,9 +248,7 @@ export function HabitsPage() {
             </div>
 
             <div className="gh">
-              <span className="gh-q">
-                <HintToggle open={legend} onToggle={() => setLegend((v) => !v)} label="Chú giải ô màu và phím tắt" />
-              </span>
+              <span aria-hidden="true" />
               <span aria-hidden="true" />
               <span className="wk">
                 {WN.map((w, i) => (
@@ -235,31 +259,29 @@ export function HabitsPage() {
               </span>
               <span style={{ textAlign: 'right' }}>Chuỗi</span>
             </div>
-            {legend && (
-              <div className="legend" style={colorVar(sel ? labelOf(sel.labelId).color : '#9BF0C6')}>
-                <span>
-                  <i className="lc d" />
-                  Đã làm
-                </span>
-                <span>
-                  <i className="lc r" />
-                  Nghỉ hợp lệ
-                </span>
-                <span>
-                  <i className="lc m" />
-                  Chưa làm
-                </span>
-                <span>
-                  <i className="lc t" />
-                  Hôm nay
-                </span>
-                <span>
-                  <i className="lc f" />
-                  Chưa tới
-                </span>
-                <span className="hint-k">Bấm ô để tick bù · Phím N: thêm mới</span>
-              </div>
-            )}
+            <div className="legend" role="group" aria-label="Chú giải ô màu" style={colorVar(sel ? labelOf(sel.labelId).color : '#9BF0C6')}>
+              <span>
+                <i className="lc d" />
+                Đã làm
+              </span>
+              <span>
+                <i className="lc r" />
+                Nghỉ hợp lệ
+              </span>
+              <span>
+                <i className="lc m" />
+                Chưa làm
+              </span>
+              <span>
+                <i className="lc t" />
+                Hôm nay
+              </span>
+              <span>
+                <i className="lc f" />
+                Chưa tới
+              </span>
+              <span className="hint-k">Bấm ô để tick bù</span>
+            </div>
 
             <div className="list" ref={listRef} onKeyDown={onListKey}>
               {groups.map((g) => (
@@ -276,27 +298,17 @@ export function HabitsPage() {
             </div>
 
 
-            <div className="qadd">
+            <button
+              className="addtile"
+              type="button"
+              data-hpop-opener
+              onClick={(e) => (pop ? closePop() : openPop(null, e.currentTarget))}
+              title="Thêm thói quen (N)"
+            >
               <Icon name="plus" />
-              <input
-                ref={quickRef}
-                value={quick}
-                maxLength={60}
-                aria-label="Tên thói quen mới"
-                placeholder="Thêm thói quen mới, ví dụ: Uống đủ nước (Enter để lưu)"
-                autoComplete="off"
-                onChange={(e) => setQuick(e.target.value)}
-                onKeyDown={(e) => {
-                  if (isRealEnter(e)) {
-                    e.preventDefault();
-                    quickAdd();
-                  }
-                }}
-              />
-              <button className="b sm" type="button" onClick={quickAdd}>
-                Thêm
-              </button>
-            </div>
+              Thêm thói quen
+              <kbd aria-hidden="true">N</kbd>
+            </button>
           </section>
 
           {sel && (
@@ -304,21 +316,14 @@ export function HabitsPage() {
               habit={sel}
               label={labelOf(sel.labelId)}
               today={td}
-              onEdit={(e) => (pop && pop.habit?.id === sel.id ? closePop() : openPop(sel, e.currentTarget))}
-              onDelete={() => {
-                // bỏ con trỏ khỏi nút Xóa để Enter lần nữa không xóa nhầm thói quen kế
-                (document.activeElement as HTMLElement | null)?.blur?.();
-                removeHabit(sel.id);
-              }}
-              onToggleDay={(date) => toggleHabitDay(sel.id, date, td)}
-              onReminder={(wd) => addReminderBlock(sel.id, wd, td)}
+              onEdit={onEditSel}
+              onDelete={onDeleteSel}
+              onToggleDay={onToggleDaySel}
+              onReminder={onReminderSel}
             />
           )}
 
-          <Journey habits={habits} labelOf={labelOf} today={td} onSelect={(id) => {
-            setFilter((f) => (f === 'all' || habits.find((h) => h.id === id)?.labelId === f ? f : 'all'));
-            setSelId(id);
-          }} />
+          <Journey habits={habits} labelOf={labelOf} today={td} onSelect={onPickJourney} />
         </div>
       )}
 

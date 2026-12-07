@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent } from 'react';
+import { memo, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { JOURNEY_WEEKS, journeyGrid, milestones, type MixCell } from '../../lib/habitTrends';
 import type { Habit, Label } from '../../store/types';
@@ -30,20 +30,25 @@ const LV = ['l0', 'l1', 'l2', 'l3'] as const;
  * Thẻ "Hành trình" dưới danh sách: bản đồ ngày gộp mọi thói quen trong 26 tuần
  * và các mốc chuỗi sắp chạm. Mọi số liệu tính từ nhật ký sẵn có.
  */
-export function Journey({ habits, labelOf, today, onSelect }: Props) {
+export const Journey = memo(function Journey({ habits, labelOf, today, onSelect }: Props) {
   const cols = useMemo(() => journeyGrid(habits, today), [habits, today]);
   const ms = useMemo(() => milestones(habits, today), [habits, today]);
   const marks = useMemo(() => monthMarks(cols), [cols]);
   const [tip, setTip] = useState<{ x: number; y: number; cell: MixCell; wd: number } | null>(null);
+  // ô đang chỉ vào: rê chuột trong cùng một ô thì không tính lại, không vẽ lại
+  const hoverI = useRef(-1);
 
-  const flat = cols.flat();
-  const full = flat.filter((c) => c.level === 3).length;
-  const some = flat.filter((c) => c.done > 0).length;
+  const { full, some } = useMemo(() => {
+    const flat = cols.flat();
+    return { full: flat.filter((c) => c.level === 3).length, some: flat.filter((c) => c.done > 0).length };
+  }, [cols]);
 
   const onMove = (e: MouseEvent<HTMLDivElement>) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
+    const i = el ? +el.dataset.i! : -1;
+    if (i === hoverI.current) return;
+    hoverI.current = i;
     if (!el) return setTip(null);
-    const i = +el.dataset.i!;
     const cell = cols[Math.floor(i / 7)][i % 7];
     if (cell.future) return setTip(null);
     const box = e.currentTarget.getBoundingClientRect();
@@ -81,23 +86,12 @@ export function Journey({ habits, labelOf, today, onSelect }: Props) {
             aria-label={`${JOURNEY_WEEKS} tuần gần nhất: ${some} ngày có làm, ${full} ngày làm đủ mọi thói quen`}
             style={{ gridTemplateColumns: `22px repeat(${cols.length},auto)` }}
             onMouseMove={onMove}
-            onMouseLeave={() => setTip(null)}
+            onMouseLeave={() => {
+              hoverI.current = -1;
+              setTip(null);
+            }}
           >
-            {WN.map((w, r) => (
-              <span key={w} className="jr-wd" style={{ gridRow: r + 1 }} aria-hidden="true">
-                {r % 2 === 0 ? w : ''}
-              </span>
-            ))}
-            {cols.map((col, c) =>
-              col.map((cell, r) => (
-                <i
-                  key={cell.date}
-                  data-i={c * 7 + r}
-                  style={{ gridColumn: c + 2, gridRow: r + 1 }}
-                  className={(cell.future ? 'f' : cell.level < 0 ? 'n' : LV[cell.level as 0 | 1 | 2 | 3]) + (cell.isToday ? ' t' : '')}
-                />
-              )),
-            )}
+            <JourneyCells cols={cols} />
             {tip && (
               <div className="jr-tip" style={{ left: tip.x, top: tip.y }} role="presentation">
                 <b>{tip.cell.isToday ? 'Hôm nay' : `${WL[tip.wd]} ${dm(tip.cell.date)}`}</b>
@@ -142,4 +136,27 @@ export function Journey({ habits, labelOf, today, onSelect }: Props) {
       </div>
     </section>
   );
-}
+});
+
+/** 182 ô của bản đồ: chỉ vẽ lại khi dữ liệu 26 tuần đổi, không vẽ lại mỗi lần rê chuột đổi chú thích. */
+const JourneyCells = memo(function JourneyCells({ cols }: { cols: MixCell[][] }) {
+  return (
+    <>
+      {WN.map((w, r) => (
+        <span key={w} className="jr-wd" style={{ gridRow: r + 1 }} aria-hidden="true">
+          {r % 2 === 0 ? w : ''}
+        </span>
+      ))}
+      {cols.map((col, c) =>
+        col.map((cell, r) => (
+          <i
+            key={cell.date}
+            data-i={c * 7 + r}
+            style={{ gridColumn: c + 2, gridRow: r + 1 }}
+            className={(cell.future ? 'f' : cell.level < 0 ? 'n' : LV[cell.level as 0 | 1 | 2 | 3]) + (cell.isToday ? ' t' : '')}
+          />
+        )),
+      )}
+    </>
+  );
+});
