@@ -13,7 +13,7 @@ from .images import MAX_IMAGE_DATA_URL_CHARS, request_text_bytes
 from .prompts import PROMPT_CACHE_KEY
 
 
-def make_model(settings: Settings, model: str | None = None, *, bounded: bool = False) -> Any:
+def make_model(settings: Settings, model: str | None = None, *, bounded: bool = False, responses: bool = False) -> Any:
     from langchain_openai import ChatOpenAI
 
     if settings.openai_api_key is None:
@@ -39,6 +39,14 @@ def make_model(settings: Settings, model: str | None = None, *, bounded: bool = 
             "store": False,
             "use_previous_response_id": False,
             "http_async_client": httpx.AsyncClient(event_hooks={"request": [check_payload]}, trust_env=False),
+        }
+    elif responses:
+        # Gọi giống máy chủ thật (Responses API, cùng trần đầu ra) nhưng không chặn byte: dùng cho bộ chấm.
+        limits = {
+            "max_completion_tokens": settings.max_model_output_tokens,
+            "use_responses_api": True,
+            "store": False,
+            "use_previous_response_id": False,
         }
     return ChatOpenAI(
         model=model or settings.openai_model,
