@@ -67,6 +67,21 @@ function untimedDateLabel(date: IsoDate | undefined, todayIso: IsoDate): string 
   return `${WEEKDAY_SHORT[weekday(date)]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} · chưa có giờ`;
 }
 
+/**
+ * Nút quay về hôm nay, chỉ hiện khi hôm nay nằm ngoài khoảng đang xem. Có chữ "Về" và biểu tượng quay lại, màu trung tính,
+ * đặt ở góc phải: không đứng sát ngày đang xem như một nhãn, để khỏi bị đọc nhầm là "ngày này là hôm nay".
+ */
+function TodayJump({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="m-cal-today-btn" onClick={onClick} aria-label="Về hôm nay">
+      <span>
+        <MIcon name="undo" size={13} />
+        Về hôm nay
+      </span>
+    </button>
+  );
+}
+
 export function MobileCalendar() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -344,19 +359,15 @@ export function MobileCalendar() {
                 <span className="m-cal-subdate m-num">
                   {WEEKDAY_LONG[weekday(selDate)]}, {dObj.getDate()}/{dObj.getMonth() + 1}
                 </span>
-                {isOffToday && (
-                  <button
-                    type="button"
-                    className="m-cal-today-btn"
-                    onClick={() => {
-                      touch.cancel();
-                      setSelDate(today);
-                    }}
-                  >
-                    <span>Hôm nay</span>
-                  </button>
-                )}
               </div>
+              {isOffToday && (
+                <TodayJump
+                  onClick={() => {
+                    touch.cancel();
+                    setSelDate(today);
+                  }}
+                />
+              )}
             </div>
 
             <div
@@ -549,21 +560,17 @@ export function MobileCalendar() {
 
         {view === 'w' && (
           <>
-            {isOffToday && (
+            {!colDates.includes(today) && (
               <div className="m-cal-subbar">
                 <span className="m-cal-subdate m-num">
                   {fmtDayMonth(colDates[0])} – {fmtDayMonth(colDates[2])}
                 </span>
-                <button
-                  type="button"
-                  className="m-cal-today-btn"
+                <TodayJump
                   onClick={() => {
                     touch.cancel();
                     setSelDate(today);
                   }}
-                >
-                  <span>Hôm nay</span>
-                </button>
+                />
               </div>
             )}
             <div style={{ padding: '0 12px 8px', display: 'grid', gridTemplateColumns: '44px 1fr 1fr 1fr', gap: 4, textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', flexShrink: 0 }}>
@@ -678,18 +685,12 @@ export function MobileCalendar() {
 
         {view === 'm' && (
           <div className="m-scroll-area m-no-sb" style={{ paddingBottom: 140 }}>
-            {isOffToday && (
+            {selDate.slice(0, 7) !== today.slice(0, 7) && (
               <div className="m-cal-subbar m-cal-subbar--flush">
                 <span className="m-cal-subdate m-num">
                   Tháng {dObj.getMonth() + 1}, {dObj.getFullYear()}
                 </span>
-                <button
-                  type="button"
-                  className="m-cal-today-btn"
-                  onClick={() => setSelDate(today)}
-                >
-                  <span>Hôm nay</span>
-                </button>
+                <TodayJump onClick={() => setSelDate(today)} />
               </div>
             )}
 

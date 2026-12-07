@@ -95,7 +95,7 @@ describe('MobileCalendar (P2)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Lùi' }));
     expect(screen.getByRole('button', { name: /Thg 11/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hôm nay' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Về hôm nay' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
     expect(screen.getByRole('button', { name: 'Thg 12' })).toBeInTheDocument();
@@ -103,9 +103,9 @@ describe('MobileCalendar (P2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
     expect(screen.getByRole('button', { name: /Thg 1\/2027/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Về hôm nay' }));
     expect(screen.getByRole('button', { name: 'Thg 12' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Hôm nay' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Về hôm nay' })).not.toBeInTheDocument();
 
     // Chế độ Ngày: ±1 ngày, vuốt dải tuần (±7 ngày) và nút Hôm nay (không còn khung + Trống đứt nét hay nút tuần lặp lại)
     fireEvent.click(screen.getByRole('button', { name: 'Ngày' }));
@@ -115,7 +115,7 @@ describe('MobileCalendar (P2)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
     expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hôm nay' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Về hôm nay' })).toBeInTheDocument();
 
     const strip = screen.getByRole('group', { name: 'Chọn ngày trong tuần' });
     const thuBaBtn = within(strip).getByText('3').closest('button')!;
@@ -134,12 +134,13 @@ describe('MobileCalendar (P2)', () => {
     fireEvent.click(within(strip).getByText('1').closest('button')!);
     expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
 
-    // Chế độ 3N: ±3 ngày và nút Hôm nay
+    // Chế độ 3N: ±3 ngày; nút Về hôm nay chỉ hiện khi hôm nay không nằm trong 3 cột đang xem
     fireEvent.click(screen.getByRole('button', { name: '3N' }));
+    expect(screen.queryByRole('button', { name: 'Về hôm nay' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tới' }));
     expect(screen.getByText('3/12 – 5/12')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }));
-    expect(screen.queryByRole('button', { name: 'Hôm nay' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Về hôm nay' }));
+    expect(screen.queryByRole('button', { name: 'Về hôm nay' })).not.toBeInTheDocument();
   });
 
   it('vuốt ngang đổi ngày/tháng, không đổi khi vuốt dọc hoặc bắt đầu trên nút', () => {
@@ -159,7 +160,7 @@ describe('MobileCalendar (P2)', () => {
     fireEvent.click(evBtn, { detail: 1 });
     expect(screen.getByText('Thứ tư, 2/12')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Về hôm nay' }));
     expect(screen.getByText('Thứ ba, 1/12')).toBeInTheDocument();
 
     // Thanh kéo đổi thời lượng không bao giờ là vuốt ngang
