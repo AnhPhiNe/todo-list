@@ -106,6 +106,7 @@ export const STEP_LABEL: Record<string, string> = {
   propose_add_series: 'Soạn đề xuất lịch lặp',
   propose_move_series: 'Soạn đề xuất dời lịch lặp',
   propose_reschedule_series: 'Soạn đề xuất đổi lịch lặp',
+  propose_update_series: 'Soạn đề xuất sửa cả chuỗi lặp',
   withdraw_pending: 'Rút lại đề xuất chưa duyệt',
   guard: 'Kiểm tra đề xuất',
 };

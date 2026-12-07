@@ -23,6 +23,8 @@ export interface AgentSnapshot {
   supportsRepeatEvery?: boolean;
   /** app áp được nhắc riêng (remind_before); việc và chuỗi trong ảnh chụp mang remindBefore nếu có */
   supportsRemindBefore?: boolean;
+  /** app áp được update_series (sửa tên, thời lượng, nhãn, ngày kết thúc, nhắc hay dừng cả chuỗi từ một ngày) */
+  supportsSeriesUpdate?: boolean;
 }
 
 const WINDOW_DAYS = 14;
@@ -101,5 +103,6 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     supportsTaskRemovalActions: true,
     supportsRepeatEvery: true,
     supportsRemindBefore: true,
+    supportsSeriesUpdate: true,
   };
 }

@@ -184,7 +184,7 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v19"
+    assert PROMPT_VERSION == "v20"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
     assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in STATIC and "monthly=true" in STATIC
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC
@@ -197,8 +197,8 @@ def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
     assert "Giờ vàng" in p and "chưa có" in p
     wed = system_prompt(snap(today=WED))
     assert "Hôm nay là Chủ nhật" not in wed and "tuần này 23/11–29/11" in wed
-    # STATIC phải ngắn hơn bản v13 (khoảng 14.200 ký tự)
-    assert len(STATIC) < 13_000
+    # STATIC phải ngắn hơn bản v13 (khoảng 14.200 ký tự); v20 thêm sửa, dừng cả chuỗi
+    assert len(STATIC) < 13_500
 
 
 def test_khong_de_xuat_them_moi_hai_lan_trong_mot_luot():

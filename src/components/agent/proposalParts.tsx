@@ -48,7 +48,8 @@ function warnings(o: AgentOp): string[] {
 const hoursText = (m: number) => `${Math.floor(m / 60)} giờ${m % 60 ? ` ${m % 60} phút` : ''}`;
 export const isMemoryOp = (o: AgentOp) => o.type === 'remember' || o.type === 'forget';
 /** Đề xuất về cả một chuỗi lặp: hiển thị bằng câu preview của máy chủ (thứ, giờ, các buổi đầu). */
-export const isSeriesOp = (o: AgentOp) => o.type === 'add_series' || o.type === 'move_series' || o.type === 'reschedule_series';
+export const isSeriesOp = (o: AgentOp) =>
+  o.type === 'add_series' || o.type === 'move_series' || o.type === 'reschedule_series' || o.type === 'update_series';
 
 export const dateOf = (o: AgentOp) => (typeof o.args.date === 'string' ? o.args.date : '');
 export const startOf = (o: AgentOp) => (typeof o.args.start === 'number' ? o.args.start : -1);
@@ -102,6 +103,7 @@ const VERB: Record<AgentOp['type'], string> = {
   add_series: 'Tạo chuỗi',
   move_series: 'Dời chuỗi',
   reschedule_series: 'Đổi lịch chuỗi',
+  update_series: 'Sửa chuỗi',
   remember: 'Nhớ',
   forget: 'Quên',
 };
@@ -219,7 +221,7 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   const broke = breaksRule(o);
   const clash = conflictsOf(o);
   const warn = warnings(o);
-  const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên' : '';
+  const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên' : o.type === 'update_series' && o.args.stop === true ? 'dừng lặp' : '';
   const optIn = Boolean(due || broke || clash.length);
   if (!optIn && !warn.length && !kindTag) return null;
   const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;

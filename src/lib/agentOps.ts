@@ -4,7 +4,8 @@ import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Memory, type Task, type TaskSeries } from '../store/types';
 import {
   createSeries, dayOfMonth, defaultSeriesUntil, extendRepeatingTasks, firstRepeatDate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict,
-  recurrenceConflicts, repeatDates, rescheduleSeriesFrom, seriesInterval, seriesMonthDay, validRemind,
+  recurrenceConflicts, repeatDates, rescheduleSeriesFrom, seriesInterval, seriesMonthDay, stopSeriesFrom, updateSeriesFrom, validRemind,
+  type SeriesChange,
 } from '../store/repeat';
 
 export interface OpResult {
@@ -166,10 +167,70 @@ function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => s
   if (!series || next === data) return 'không thể tạo chuỗi';
   // người dùng chủ động chọn lịch lặp và tự tích đề xuất có cờ trùng giờ: các buổi đã báo trùng được chấp nhận
   if (a.conflicts_all === true && Array.isArray(a.conflicts) && a.conflicts.length) return next;
-  const allowed = new Set(
+  return firstSeriesConflict(next, series, busy, flaggedDates(a)) ?? next;
+}
+
+/** Ngày của các buổi trùng máy chủ đã báo (người dùng tự tích đề xuất có cờ trùng giờ). */
+function flaggedDates(a: Record<string, unknown>): Set<string> {
+  return new Set(
     (Array.isArray(a.conflicts) ? a.conflicts : []).flatMap((c) => (c && typeof c === 'object' && isDate((c as { date?: unknown }).date) ? [(c as { date: string }).date] : [])),
   );
-  return firstSeriesConflict(next, series, busy, allowed) ?? next;
+}
+
+/**
+ * Sửa hay dừng cả chuỗi từ from_date (update_series). Điều kiện tiên quyết: chuỗi còn đúng như lúc Trợ lý đọc (source_*).
+ * Thời lượng dài hơn thì kiểm trùng giờ các buổi như khi tạo chuỗi; chỗ trùng máy chủ đã báo được chấp nhận.
+ */
+function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string, busy: readonly BusyBlock[]): AppData | string {
+  const a = op.args;
+  if (!isDate(a.from_date) || a.from_date < today) return 'ngày áp dụng không hợp lệ';
+  const from = a.from_date;
+  const source = data.taskSeries?.find((s) => s.id === a.series_id);
+  if (!source || source.title !== a.source_title || source.duration !== a.source_duration || source.labelId !== a.source_label_id
+    || source.firstDate !== a.source_first_date || (source.until ?? null) !== (a.source_until ?? null)
+    || (source.start ?? null) !== (a.source_start ?? null) || !sameRepeatShape(source, a)
+    || (validRemind(source.remindBefore) ?? null) !== (num(a.source_remind_before) ?? null)
+    || JSON.stringify(source.weekdays ?? null) !== JSON.stringify(a.source_weekdays ?? null)) return 'chuỗi đã thay đổi từ lúc Trợ lý đọc';
+  const edits = ['title', 'duration', 'label_id', 'until', 'remind_before'].filter((k) => a[k] !== undefined && a[k] !== null);
+  if (a.stop === true) {
+    if (edits.length) return 'đề xuất gộp nhiều thao tác';
+    const next = stopSeriesFrom(data, source.id, from);
+    return next === data ? 'không thể dừng chuỗi từ ngày đã chọn' : next;
+  }
+  const change: SeriesChange = {};
+  if (a.title !== undefined && a.title !== null) {
+    const title = str(a.title)?.replace(/\s+/g, ' ').trim();
+    if (!title || title.length > 120) return 'tên chuỗi không hợp lệ';
+    change.title = title;
+  }
+  if (a.duration !== undefined && a.duration !== null) {
+    const dur = num(a.duration);
+    if (dur === undefined || dur < 5 || dur > MAX_DURATION) return 'thời lượng không hợp lệ';
+    if (source.start !== undefined && source.start + dur > 1440) return 'ngoài khung giờ';
+    change.duration = dur;
+  }
+  if (a.label_id !== undefined && a.label_id !== null) {
+    if (!data.labels.some((l) => l.id === a.label_id)) return 'nhãn không hợp lệ';
+    change.labelId = a.label_id as string;
+  }
+  if (a.until !== undefined && a.until !== null) {
+    if (a.until === '') change.until = null;
+    else if (isDate(a.until) && a.until >= from) change.until = a.until;
+    else return 'ngày kết thúc không hợp lệ';
+  }
+  const remind = remindArg(a.remind_before);
+  if (remind === 'bad') return 'số phút nhắc trước không hợp lệ';
+  if (remind !== undefined) change.remindBefore = remind;
+  const branchId = makeId();
+  const next = updateSeriesFrom(data, source.id, from, change, branchId);
+  if (next === data) return 'chưa có thay đổi nào';
+  if (change.duration !== undefined && change.duration > source.duration && source.start !== undefined
+    && !(a.conflicts_all === true && Array.isArray(a.conflicts) && a.conflicts.length)) {
+    const series = next.taskSeries?.find((s) => s.id === branchId) ?? next.taskSeries?.find((s) => s.id === source.id);
+    const clash = series ? firstSeriesConflict(next, series, busy, flaggedDates(a)) : undefined;
+    if (clash) return clash;
+  }
+  return next;
 }
 
 /**
@@ -194,8 +255,8 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
   for (const op of ops) {
     const a = op.args;
     const fail = (reason: string) => results.push({ op, ok: false, reason });
-    if (op.type === 'add_series' || op.type === 'move_series' || op.type === 'reschedule_series') {
-      const next = applySeries(cur(), op, today, makeId, busy);
+    if (op.type === 'add_series' || op.type === 'move_series' || op.type === 'reschedule_series' || op.type === 'update_series') {
+      const next = op.type === 'update_series' ? applyUpdateSeries(cur(), op, today, makeId, busy) : applySeries(cur(), op, today, makeId, busy);
       if (typeof next === 'string') fail(next);
       else {
         tasks = next.tasks;
@@ -574,7 +635,7 @@ export function entityKeys(op: AgentOp): string[] {
   const a = op.args;
   const keys: string[] = [];
   if (typeof a.task_id === 'string') keys.push(`task:${a.task_id}`);
-  const series = op.type === 'reschedule_series' ? a.series_id : op.type === 'move_series' ? a.source_series_id : undefined;
+  const series = op.type === 'reschedule_series' || op.type === 'update_series' ? a.series_id : op.type === 'move_series' ? a.source_series_id : undefined;
   if (typeof series === 'string') keys.push(`series:${series}`);
   // Theo tên, kể cả chuỗi cùng tên khác thứ: khi sửa kế hoạch chưa duyệt, Trợ lý đề xuất lại MỌI mục còn muốn (xem lời nhắc),
   // nên thẻ mới luôn chứa đủ các chuỗi cùng tên. Khóa theo cả thứ thì đổi thứ một chuỗi sẽ để sót bản cũ, duyệt cả hai thành trùng.

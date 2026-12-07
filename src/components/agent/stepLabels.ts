@@ -21,6 +21,7 @@ export const RUNNING_LABEL: Record<string, string> = {
   propose_add_series: 'Đang soạn đề xuất lịch lặp…',
   propose_move_series: 'Đang soạn đề xuất dời lịch lặp…',
   propose_reschedule_series: 'Đang soạn đề xuất đổi lịch lặp…',
+  propose_update_series: 'Đang soạn đề xuất sửa cả chuỗi lặp…',
   withdraw_pending: 'Đang rút lại đề xuất chưa duyệt…',
   guard: 'Đang kiểm tra đề xuất…',
 };

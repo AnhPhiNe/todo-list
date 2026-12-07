@@ -48,6 +48,7 @@ OP_TYPES = {
     "add_series",
     "move_series",
     "reschedule_series",
+    "update_series",
 }
 
 
@@ -110,7 +111,7 @@ def guard_ops(
         user_specified = a.get("user_specified") is True
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
-        elif op.type in SERIES_OPS:
+        elif op.type in SERIES_OPS or op.type == "update_series":
             trial = Ctx(snap=snap, ops=list(ctx.ops), windows=ctx.windows, user_message=user_message)
             result = run_tool(trial, f"propose_{op.type}", a)
             if not result.get("ok"):
