@@ -513,8 +513,8 @@ async def test_get_user_quota_reads_paid_credits(monkeypatch):
 async def test_get_user_quota_without_profile_uses_default_trial(monkeypatch):
     _mock_supabase(monkeypatch, lambda _request: httpx.Response(200, json=[]))
     settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
-    assert settings.free_ai_credits == 4
-    assert await supabase_auth.get_user_quota("u-new", settings) == QuotaInfo("free", 4, 0, 4)
+    assert settings.free_ai_credits == 3
+    assert await supabase_auth.get_user_quota("u-new", settings) == QuotaInfo("free", 3, 0, 3)
 
 
 async def test_reserve_turn_parses_paid_quota_and_paid_cap_reason(monkeypatch):

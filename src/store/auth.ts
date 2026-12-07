@@ -28,7 +28,7 @@ export interface QuotaUpdate {
 export type FeedbackPurpose = 'general' | 'plan-interest' | 'urgent-bug' | 'buy-plan';
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
 /** Lượt thử của tài khoản mới (khớp mặc định profiles.ai_credits và free_ai_credits của backend). Góp ý không còn được tặng lượt (từ 08/12/2026). */
-export const FREE_BETA_CREDITS = 4;
+export const FREE_BETA_CREDITS = 3;
 
 export const SYNC_LABEL: Record<SyncState, string> = {
   idle: 'Chờ đồng bộ',
