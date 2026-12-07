@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { memo, useRef, useState, type ReactNode } from 'react';
 import { compressImage, ImageAttachError } from '../../lib/imageAttach';
 import type { Msg } from '../../store/assistant';
 
@@ -126,11 +126,11 @@ export function AttachPreview({
 }
 
 /** Bong bóng câu người dùng, kèm ảnh nhỏ nếu câu đó có gửi ảnh. */
-export function UserBubble({ m }: { m: Msg }) {
+export const UserBubble = memo(function UserBubble({ m }: { m: Msg }) {
   return (
     <div className="u">
       {m.image && <img className="u-img" src={m.image} alt="Ảnh đã gửi kèm" />}
       {m.text}
     </div>
   );
-}
+});
