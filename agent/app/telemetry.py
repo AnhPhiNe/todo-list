@@ -20,6 +20,7 @@ log = logging.getLogger("nhip.telemetry")
 # Bảng giá USD / 1M token: (input, cached_input, output). Ghi đệm: xem CACHE_WRITE_MULTIPLIER.
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float, float]] = {
     "gpt-6.1-terra": (1.00, 0.05, 5.00),
+    "gpt-6-luna": (0.10, 0.01, 0.50),
     "gpt-4.1-mini": (0.40, 0.10, 1.60),
     "gpt-4.1-nano": (0.10, 0.025, 0.40),
     "gpt-4.1": (2.00, 0.50, 8.00),
@@ -32,7 +33,7 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float, float]] = {
 }
 
 # Hệ số giá ghi đệm so với giá đầu vào (gpt-5.6 trở lên, đệm 30 phút). Model không có ở đây: không thu phí ghi.
-CACHE_WRITE_MULTIPLIER: dict[str, float] = {"gpt-6.1-terra": 1.25}
+CACHE_WRITE_MULTIPLIER: dict[str, float] = {"gpt-6.1-terra": 1.25, "gpt-6-luna": 1.25}
 
 
 @dataclass(frozen=True)
