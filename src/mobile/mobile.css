@@ -1203,11 +1203,6 @@ button.m-card:active {
 }
 
 .m-focus-time { font-size: clamp(46px, 8.5dvh, 66px); font-weight: 800; line-height: 1; margin: 4px 0; }
-@media (max-width: 380px) {
-  .m-stats-topbar { flex-wrap: wrap; }
-  .m-stats-topbar .m-seg { width: 100%; }
-  .m-stats-topbar .m-seg button { flex: 1; min-height: 44px; white-space: nowrap; }
-}
 
 /* Calendar Plant SVG integration */
 .m-cal-plant .plant {
@@ -1273,9 +1268,9 @@ button.m-card:active {
   to { opacity: 1; transform: none; }
 }
 
-/* thẻ trong trang làm việc hiện ra: không bao giờ mờ dưới 0,6, để nếu chuyển động bị dừng giữa chừng thẻ vẫn đọc được */
+/* thẻ trong trang làm việc hiện ra: không bao giờ mờ dưới 0,7, để nếu chuyển động bị dừng giữa chừng thẻ vẫn đọc được */
 @keyframes mCardRise {
-  from { opacity: 0.6; transform: translateY(8px); }
+  from { opacity: 0.7; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 

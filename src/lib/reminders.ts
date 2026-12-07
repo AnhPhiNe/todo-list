@@ -1,6 +1,6 @@
 import { extendRepeatingTasks, validRemind } from '../store/repeat';
 import type { AppData, NotifySettings, Task } from '../store/types';
-import { addDays, fmtClock, fmtDuration, fromIso, parseClock, toIso, type IsoDate } from './time';
+import { addDays, fmtClock, fmtDuration, fmtDurationShort, fromIso, parseClock, toIso, type IsoDate } from './time';
 
 /**
  * Tính lịch nhắc từ dữ liệu việc và thói quen. Hàm thuần: dùng chung cho nhắc trong app (mức A)
@@ -112,13 +112,8 @@ function atMs(date: IsoDate, minutes: number): number {
 
 const cut = (text: string, max = MAX_TITLE) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
-function fmtShortDur(min: number): string {
-  const m = Math.max(1, Math.round(min));
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  if (!h) return `${r}p`;
-  return r ? `${h}g${r < 10 ? '0' : ''}${r}` : `${h}g`;
-}
+/** Thời lượng gọn trong thông báo: cùng bộ định dạng với cả app, tối thiểu 1 phút. */
+const fmtShortDur = (min: number) => fmtDurationShort(Math.max(1, min));
 
 /** Dựng nội dung thẻ "Bản tin nhịp sáng" cho một ngày (tối đa 120 ký tự tiêu đề, 200 ký tự nội dung nhiều dòng). */
 export function buildMorningDigest(withRepeats: AppData, day: IsoDate): { title: string; body: string } | null {

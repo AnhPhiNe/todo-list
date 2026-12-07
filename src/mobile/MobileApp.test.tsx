@@ -344,7 +344,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     rGoals.unmount();
 
     const rStats = await renderMobile('/thong-ke');
-    fireEvent.click(await screen.findByRole('button', { name: '30 ngày' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Khoảng thời gian' }), { target: { value: '30' } });
     expect(screen.getByText(/TẬP TRUNG TRUNG BÌNH · 30 NGÀY/i)).toBeInTheDocument();
     rStats.unmount();
 

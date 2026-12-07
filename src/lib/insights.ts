@@ -3,25 +3,16 @@
  * so với kỳ trước, kế hoạch so với thực tế, việc hay bị dời / bị lỡ, tỉ lệ giữ thói quen theo tuần.
  * Tất cả là hàm thuần, nhận dữ liệu và ngày hôm nay.
  */
-import { addDays, fromIso, weekday, WEEKDAY_SHORT, type IsoDate } from './time';
-import { habitRate, summarize, tasksDone, totalMinutes, windowDays, type Range } from './stats';
+import { addDays, fmtDateShort, fmtDayMonth, fmtDurationShort, fromIso, weekday, WEEKDAY_SHORT, type IsoDate } from './time';
+import { habitRate, habitRateOver, summarize, tasksDone, totalMinutes, windowDays, type Range } from './stats';
 import type { AppData, FocusSession, Habit, Task } from '../store/types';
 
 type Core = Pick<AppData, 'tasks' | 'focus' | 'habits'>;
 
-const dmShort = (d: IsoDate) => {
-  const x = fromIso(d);
-  return `${x.getDate()}/${x.getMonth() + 1}`;
-};
+const dmShort = fmtDayMonth;
 
-/** Rút gọn thời lượng cho chỗ hẹp: 1g40, 2g05, 45p. */
-export function fmtCompact(min: number): string {
-  const m = Math.max(0, Math.round(min));
-  if (m < 60) return `${m}p`;
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  return r ? `${h}g${String(r).padStart(2, '0')}` : `${h}g`;
-}
+/** Rút gọn thời lượng cho chỗ hẹp: 1g40, 2g05, 45p. Cùng một bộ với lib/time (fmtDurationShort). */
+export const fmtCompact = fmtDurationShort;
 
 /** Chênh lệch giờ tập trung, đọc được cả khi không thấy mũi tên: "1g10 nhiều hơn 7 ngày trước". */
 export function focusDeltaText(delta: number): string {
@@ -232,4 +223,21 @@ export function habitRateByWeek(habits: Habit[], today: IsoDate, weeks = 8): Hab
     const started = habits.some((h) => Object.keys(h.log).some((d) => h.log[d] && d <= end));
     return { end, label: `7 ngày đến ${dmShort(end)}`, short: dmShort(end), pct: started ? habitRate(habits, end, 7) : null, isCurrent: k === 0 };
   });
+}
+
+/**
+ * Tỉ lệ giữ thói quen theo đúng khoảng đang xem ở Thống kê:
+ * 7 ngày -> từng ngày, 30 ngày -> 4 tuần, 3 tháng -> 12 tuần (khớp windowDays).
+ */
+export function habitRateSeries(habits: Habit[], today: IsoDate, range: Range): { points: HabitWeek[]; byDay: boolean; caption: string } {
+  if (range === 7) {
+    const points = Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(today, -(6 - i));
+      const started = habits.some((h) => Object.keys(h.log).some((k) => h.log[k] && k <= d));
+      return { end: d, label: fmtDateShort(d), short: WEEKDAY_SHORT[weekday(d)], pct: started ? habitRateOver(habits, d, 1) : null, isCurrent: d === today };
+    });
+    return { points, byDay: true, caption: '7 ngày gần nhất' };
+  }
+  const weeks = Math.round(windowDays(range) / 7);
+  return { points: habitRateByWeek(habits, today, weeks), byDay: false, caption: `${weeks} tuần gần nhất` };
 }
