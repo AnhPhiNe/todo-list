@@ -35,7 +35,7 @@ import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useAssistant, type Msg, type Proposal } from '../store/assistant';
 import { Link } from 'react-router-dom';
-import { remainingCredits, trialQuotaShort, useAuth } from '../store/auth';
+import { remainingCredits, trialQuotaShort, trialQuotaTiny, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { MAX_MEMORIES } from '../store/types';
 import { MemoryButton } from '../components/MemoryDialog';
@@ -100,7 +100,11 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
         <div className="m-ai-title">
           <Firefly size={30} />
           <h1 className={isSheet ? 'm-display m-ai-h1' : 'm-topbar-title'}>Trợ lý Nhịp</h1>
-          {configured && user && <span className="m-num m-ai-quota">{trialQuotaShort(profile)}</span>}
+          {configured && user && (
+            <span className="m-num m-ai-quota" title={trialQuotaShort(profile)} aria-label={trialQuotaShort(profile)}>
+              {trialQuotaTiny(profile)}
+            </span>
+          )}
         </div>
         <div className="m-ai-tools">
           {/* trong sheet Trợ lý: đóng sheet trước để không chồng hai bảng (Back đóng cả hai) */}

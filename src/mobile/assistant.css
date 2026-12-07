@@ -23,6 +23,15 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* tên trang luôn một dòng; máy quá hẹp thì nhãn lượt xuống dòng dưới tên, không bẻ tên hay cắt số lượt */
+.m-ai-title h1 {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .m-ai-gold {
@@ -49,6 +58,7 @@
 .m-ai-tools {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .m-ai-new {
