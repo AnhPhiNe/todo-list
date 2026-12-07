@@ -37,7 +37,8 @@ await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, devi
 await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('nhip-welcomed','1');localStorage.setItem('nhip-agent-consent','1');localStorage.setItem('nhip-nudge-off','x')}catch{};
-window.__pc=0;addEventListener('pointercancel',()=>{window.__pc++},true);` });
+window.__pc=0;addEventListener('pointercancel',()=>{window.__pc++},true);
+window.__log=[];for(const t of ['touchstart','touchend','touchcancel','pointerdown','pointercancel','pointerup','scroll'])addEventListener(t,e=>window.__log.push(t+':'+(e.target?.className?.baseVal??e.target?.className??'').toString().split(' ')[0]),true);` });
 
 const go = async (path) => {
   await send('Page.navigate', { url: BASE + path });
@@ -57,6 +58,8 @@ async function swipe(x1, y1, x2, y2, { steps = 12, stepMs = 16, holdMs = 0, endH
   await sleep(450);
 }
 const rect = (sel) => ev(`(()=>{const el=document.querySelector(${JSON.stringify(sel)});if(!el)return null;const r=el.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height}})()`);
+/** Phần tử đầu tiên khớp mà đang nằm gọn trong khung nhìn (lưới giờ tự cuộn nên phần tử đầu có thể khuất). */
+const visRect = (sel) => ev(`(()=>{for(const el of document.querySelectorAll(${JSON.stringify(sel)})){const r=el.getBoundingClientRect();const c=r.top+Math.min(r.height,40)/2;if(r.width&&c>=200&&c<=740)return {x:r.left,y:r.top,w:r.width,h:r.height}}return null})()`);
 const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent?.trim() ?? null`);
 const clickText = (sel, t) => ev(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.textContent.trim()===${JSON.stringify(t)});b?.click();return !!b})()`);
 const out = {};
@@ -75,12 +78,17 @@ await section('Lịch: Ngày', async () => {
 await go('/lich');
 await clickText('.m-cal-seg button', 'Ngày'); await sleep(400);
 s0 = await calState();
-r = await rect('.m-cal-col');
-const gridY = Math.min(700, r.y + 300);
-await ev(`window.__pc=0`);
+// lưới giờ đã tự cuộn tới giờ hiện tại nên lấy giữa khung cuộn đang thấy, không lấy theo đỉnh lưới
+r = await rect('.m-cal-swipe-area .m-scroll-fade-b');
+const gridY = Math.round(r.y + Math.min(r.h, 844 - r.y) * 0.45);
+await ev(`window.__pc=0;window.__log=[]`);
 await swipe(300, gridY, 110, gridY + 12);
 record('lich ngay: vuot trai tren luoi trong', s0, await calState());
 out['lich ngay: vuot trai tren luoi trong'].pointercancel = await ev('window.__pc');
+if (process.env.TOUCH_DEBUG) {
+  out['lich ngay: vuot trai tren luoi trong'].log = await ev('window.__log.join(" ")');
+  out['lich ngay: vuot trai tren luoi trong'].chain = await ev(`(()=>{let e=document.elementFromPoint(300,${gridY});const o=[];while(e){const cs=getComputedStyle(e);o.push(e.tagName+'.'+String(e.className).slice(0,24)+' ta='+cs.touchAction);e=e.parentElement}return o.join(' < ')})()`);
+}
 s0 = await calState();
 await swipe(90, gridY, 290, gridY - 10);
 record('lich ngay: vuot phai tren luoi trong', s0, await calState());
@@ -89,7 +97,7 @@ s0 = await calState();
 await swipe(320, gridY, 120, gridY + 70);
 record('lich ngay: vuot trai cheo ~20 do', s0, await calState());
 // vuốt bắt đầu trên khối việc
-const evR = await rect('.m-cal-ev-main');
+const evR = await visRect('.m-cal-ev-main');
 if (evR) {
   s0 = await calState();
   const ey = evR.y + Math.min(20, evR.h / 2);
@@ -116,7 +124,7 @@ record('lich ngay: bat dau sat mep trai (nhuong vuot lui iOS)', s0, await calSta
 // giữ-kéo dời giờ
 await clickText('.m-cal-today-btn', 'Hôm nay'); await sleep(300);
 const evInfo = async () => ev(`[...document.querySelectorAll('.m-cal-ev-main')].map(b=>b.getAttribute('aria-label')).join(' / ')`);
-let er = await rect('.m-cal-ev-main');
+let er = await visRect('.m-cal-ev-main');
 if (er) {
   const b0 = await evInfo();
   await swipe(er.x + 40, er.y + 14, er.x + 40, er.y + 14 + 120, { holdMs: 420, steps: 10, stepMs: 30 });
@@ -125,7 +133,7 @@ if (er) {
   // hoàn tác để giữ dữ liệu ổn định
   await ev(`document.querySelector('.m-toast button, [class*=toast] button')?.click()`);
   await sleep(400);
-  er = await rect('.m-cal-rz');
+  er = await visRect('.m-cal-rz');
   if (er) {
     const b1 = await evInfo();
     await swipe(er.x + er.w / 2, er.y + er.h / 2, er.x + er.w / 2, er.y + er.h / 2 + 90, { steps: 8, stepMs: 30 });
@@ -142,8 +150,8 @@ await section('Lịch: 3N', async () => {
 await go('/lich');
 await clickText('.m-cal-seg button', '3N'); await sleep(500);
 s0 = await calState();
-r = await rect('.m-cal-3d-col');
-const y3 = Math.min(700, r.y + 300);
+r = await rect('.m-cal-swipe-area .m-scroll-fade-b');
+const y3 = Math.round(r.y + Math.min(r.h, 844 - r.y) * 0.45);
 await swipe(330, y3, 120, y3 + 10);
 record('lich 3N: vuot trai tren luoi', s0, await calState());
 s0 = await calState();
@@ -188,6 +196,15 @@ for (const [path, label, y] of [['/thong-ke', 'thong ke', 520], ['/nhat-ky', 'nh
   a = await tabState();
   await swipe(100, y, 310, y + 8);
   record(`${label}: vuot phai`, a, await tabState());
+  // bắt đầu ngay trên một nút/hàng trong vùng vuốt (ngón cái hay đặt trúng thẻ, hàng danh sách)
+  const b = await visRect('.m-goal-swipe button, .m-scroll-area .m-list-row, .m-scroll-area button.m-card, .m-scroll-area button:not([role=tab])');
+  if (b) {
+    const by = b.y + Math.min(b.h, 40) / 2;
+    a = await tabState();
+    await swipe(330, by, 120, by + 8);
+    record(`${label}: vuot trai bat dau tren nut`, a, await tabState());
+    await swipe(110, by, 320, by + 6);
+  }
 }
 
 });
