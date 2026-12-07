@@ -1,21 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PresetBarWithCustom } from './PresetBarWithCustom';
+import { fmtDuration, fmtDurationShort } from '../lib/time';
 
 export const DEFAULT_GOAL_PRESETS = [60, 90, 120, 180, 240] as const;
 
-export function fmtGoalShort(m: number): string {
-  if (m < 60) return `${m}p`;
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  return r ? `${h}g${String(r).padStart(2, '0')}` : `${h}g`;
-}
-
-export function fmtGoalLong(m: number): string {
-  if (m < 60) return `${m} phút`;
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  return r ? `${h} giờ ${r}` : `${h} giờ`;
-}
+/** Dạng gọn cho nút chọn ("1g30"); dùng chung bộ định dạng thời lượng của app. */
+export const fmtGoalShort = fmtDurationShort;
+/** Dạng đầy đủ ("1 giờ 30"). */
+export const fmtGoalLong = fmtDuration;
 
 interface FocusGoalPickerProps {
   value: number;

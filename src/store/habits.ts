@@ -4,7 +4,7 @@
  */
 import { eventsOf, GRID_START, DAY_END, nextFreeStart } from '../lib/calendar';
 import { checkHabit, dayNum, MAX_HABITS, nextWeekday, streak, type HabitDraft } from '../lib/habits';
-import { fmtDayMonth, parseClock, WEEKDAY_LONG, weekday, type IsoDate } from '../lib/time';
+import { fmtDateLong, parseClock, weekday, type IsoDate } from '../lib/time';
 import { makeId } from './seed';
 import { useStore } from './store';
 import type { Habit, Task } from './types';
@@ -110,7 +110,7 @@ export function unlinkHabit(habitId: string): void {
 const whenLabel = (date: IsoDate, today: IsoDate): string => {
   if (date === today) return 'hôm nay';
   if (dayNum(date) === dayNum(today) - 1) return 'hôm qua';
-  return `${WEEKDAY_LONG[weekday(date)]} ${fmtDayMonth(date)}`;
+  return fmtDateLong(date);
 };
 
 /**
@@ -139,7 +139,7 @@ export function addReminderBlock(id: string, weekdayIdx: number, today: IsoDate)
   const h = st().data.habits.find((x) => x.id === id);
   if (!h) return;
   const date = nextWeekday(today, weekdayIdx);
-  const where = `${WEEKDAY_LONG[weekdayIdx]} ${fmtDayMonth(date)}`;
+  const where = fmtDateLong(date);
   const tasks = st().data.tasks;
   if (tasks.some((t) => t.habitId === h.id && t.date === date && t.status !== 'done' && t.start !== undefined)) {
     st().say(`Đã có khối “${h.name}” vào ${where} trên Lịch`);

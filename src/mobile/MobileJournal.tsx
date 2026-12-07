@@ -145,7 +145,7 @@ export function MobileJournal() {
         <h1 className="m-topbar-title">Nhật ký</h1>
         <div className="m-seg">
           <button type="button" className={tab === 'today' ? 'on' : ''} onClick={() => openDraft(null)}>Hôm nay</button>
-          <button type="button" className={tab === 'memories' ? 'on' : ''} onClick={() => setTab('memories')}>Ký ức ({data.journal.length})</button>
+          <button type="button" className={tab === 'memories' ? 'on' : ''} onClick={() => setTab('memories')}>Ký ức · {data.journal.length} ngày</button>
         </div>
       </header>
 
@@ -276,7 +276,7 @@ export function MobileJournal() {
                 if (cell.state !== 'mood') {
                   return (
                     <div key={cell.date} style={{ height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <span style={{ width: 28, height: 28, borderRadius: 999, border: cell.isToday ? '1.5px solid #fff' : '1px dashed rgba(255,255,255,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>
+                      <span style={{ width: 28, height: 28, borderRadius: 999, border: cell.isToday ? '1.5px solid #fff' : '1px dashed rgba(255,255,255,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: 'rgba(255,255,255,0.62)' }}>
                         {dayNumText}
                       </span>
                     </div>

@@ -24,7 +24,7 @@ describe('Mobile · Mục tiêu mới gọn', () => {
   it('ví dụ điền sẵn, phần chi tiết thu gọn có tóm tắt; tạo được mục tiêu', () => {
     renderGoals();
     fireEvent.click(screen.getByRole('button', { name: /^\s*Mục tiêu\s*$/ }));
-    const dlg = screen.getByRole('dialog', { name: 'Tạo mục tiêu mới' });
+    const dlg = screen.getByRole('dialog', { name: 'Mục tiêu mới' });
     const more = within(dlg).getByRole('button', { name: /Thêm chi tiết/ });
     expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(more).toHaveTextContent('3 giờ/tuần · Học tập');

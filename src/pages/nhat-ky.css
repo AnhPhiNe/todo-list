@@ -8,7 +8,12 @@
 .pg-journal .pk span{font-weight:600;color:var(--tx3);font-variant-numeric:tabular-nums}
 .pg-journal .mstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .pg-journal .mstrip>span{font-size:11px;font-weight:700;color:var(--tx3);text-align:center;margin-bottom:2px}
-.pg-journal .mstrip .c{aspect-ratio:1;width:100%;border-radius:50%;display:block;transition:transform .22s var(--spring),box-shadow .18s,opacity .2s}
+.pg-journal .mstrip .c{aspect-ratio:1;width:100%;border-radius:50%;display:grid;place-items:center;transition:transform .22s var(--spring),box-shadow .18s,opacity .2s}
+/* số ngày trong mỗi ô, để tìm được "thứ 4 tuần trước" */
+.pg-journal .mstrip .c .dnum{font:700 10.5px var(--fb);font-style:normal;font-variant-numeric:tabular-nums;color:#13221A;line-height:1}
+.pg-journal .mstrip .c.e .dnum,.pg-journal .mstrip .c.f .dnum{color:rgba(255,255,255,.62);font-weight:600}
+.pg-journal .mstrip .c.t .dnum{color:var(--gold)}
+.pg-journal .mstrip .c.t.m .dnum{color:#13221A}
 .pg-journal .mstrip .c.m{cursor:pointer}
 .pg-journal .mstrip .c.m:hover{transform:scale(1.16);box-shadow:0 0 0 2px rgba(255,255,255,.55)}
 .pg-journal .mstrip .c.e{background:transparent;border:1px dashed rgba(255,255,255,.24);cursor:pointer}

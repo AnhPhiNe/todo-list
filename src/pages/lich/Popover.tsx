@@ -1,14 +1,14 @@
 import { createPortal } from 'react-dom';
 import { MoveRepeatEditor } from '../../components/RepeatPicker';
 import { clashes, type Ev } from '../../lib/calendar';
-import { fmtClock, fmtDuration, fromIso, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
+import { fmtClock, fmtDateLong, fmtDuration, type IsoDate } from '../../lib/time';
 import type { Label } from '../../store/types';
 
 export type PopState =
   | { kind: 'detail'; id: string; x: number; y: number; moveTo?: { date: string; start: number } }
   | null;
 
-const dayName = (d: IsoDate) => `${WEEKDAY_LONG[weekday(d)]}, ${fromIso(d).getDate()}/${fromIso(d).getMonth() + 1}`;
+const dayName = (d: IsoDate) => fmtDateLong(d);
 
 interface DetailProps {
   ev: Ev;

@@ -12,7 +12,6 @@ import {
   goalTaskWhen,
   indexTasks,
   MAX_HOURS_PER_WEEK,
-  maxDue,
   milestoneDone,
   nextTask,
   pace,
@@ -21,7 +20,7 @@ import {
 } from '../lib/goals';
 import { DEFAULT_GOAL_HOURS, defaultGoalLabel, exampleLabelId, GOAL_EXAMPLES, goalExtrasSummary, hasGoalExtras, type GoalExample } from '../lib/goalForm';
 import { isRealEnter } from '../lib/keys';
-import { addDays, diffDays, fromIso, type IsoDate } from '../lib/time';
+import { diffDays, fmtDate, type IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import {
   acceptSuggestion,
@@ -39,13 +38,10 @@ import {
 import { useStore } from '../store/store';
 import type { Goal, Label } from '../store/types';
 import { GoalHabits } from './goals/GoalHabits';
+import { GoalDuePicker } from '../components/GoalDuePicker';
 import './goals.css';
 
-const dm = (iso?: IsoDate) => {
-  if (!iso) return '';
-  const d = fromIso(iso);
-  return `${d.getDate()}/${d.getMonth() + 1}`;
-};
+const dm = (iso?: IsoDate) => (iso ? fmtDate(iso) : '');
 
 function Pie({ p, color }: { p: number; color: string }) {
   const r = 10.5;
@@ -570,7 +566,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
           </div>
           <div className="p pl">
             <small>Hạn</small> <b>{dm(g.due)}</b>
-            {g.due && diffDays(g.due, td) > 0 ? ` · còn ${diffDays(g.due, td)} ngày` : ''}
+            {g.due && diffDays(g.due, td) > 0 ? <span className="left"> (còn {diffDays(g.due, td)} ngày)</span> : null}
           </div>
           <div className="p pl">
             <small>Mỗi tuần</small> <b>{g.hours} giờ</b>
@@ -606,7 +602,6 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
   const [hDraft, setHDraft] = useState(String(editing?.hours ?? DEFAULT_GOAL_HOURS));
   const hints = validateGoalForm({ title, doneWhen, due, hours }, td);
   const color = labels.find((l) => l.id === labelId)?.color ?? '#7CE3B0';
-  const quickMonth = [1, 3, 6].find((m) => due === addMonthsKeepDay(td, m)) ?? null;
   const showExamples = !editing && !title.trim() && !doneWhen.trim();
 
   // chỉ đưa con trỏ vào ô Tên một lần khi mở form
@@ -707,17 +702,7 @@ function GoalForm({ editing, labels, td, onClose, onSaved }: { editing: Goal | n
                 </svg>
                 Hạn chót
               </span>
-              <div className="pls">
-                {[1, 3, 6].map((m) => (
-                  <button key={m} type="button" className={quickMonth === m ? 'on' : ''} onClick={() => setDue(addMonthsKeepDay(td, m))}>
-                    {m} tháng
-                  </button>
-                ))}
-                <label className={'dpick' + (quickMonth === null ? ' on' : '')}>
-                  <span>{quickMonth === null ? due.split('-').reverse().join('/') : 'Ngày khác'}</span>
-                  <input type="date" aria-label="Chọn ngày" value={due} min={addDays(td, 1)} max={maxDue(td)} onChange={(e) => e.target.value && setDue(e.target.value)} />
-                </label>
-              </div>
+              <GoalDuePicker value={due} today={td} onChange={setDue} />
               {/* tổng giờ tính từ hạn và số giờ mỗi tuần; để ở đây nên vẫn thấy khi phần chi tiết thu gọn */}
               <div className={'hint ' + (hints.time.tone === 'ok' ? 'ok' : 'w')}>{hints.time.text}</div>
             </div>

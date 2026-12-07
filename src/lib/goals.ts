@@ -1,4 +1,4 @@
-import { addDays, diffDays, fromIso, toIso, WEEKDAY_SHORT, weekday, fmtClock, type IsoDate } from './time';
+import { addDays, diffDays, fromIso, toIso, WEEKDAY_SHORT, weekday, fmtClock, fmtDate, fmtDateWords, type IsoDate } from './time';
 import type { Goal, Task } from '../store/types';
 
 type GoalTask = Goal['milestones'][number]['tasks'][number];
@@ -28,10 +28,7 @@ export function goalTaskWhen(t: GoalTask, tasks: TaskIndex, today: IsoDate): str
   if (!linked.date) return 'Hôm nay';
   const time = linked.start !== undefined ? ` ${fmtClock(linked.start)}` : '';
   if (linked.date === today) return linked.start !== undefined ? `Hôm nay${time}` : 'Hôm nay';
-  const dm = (() => {
-    const d = fromIso(linked.date);
-    return `${d.getDate()}/${d.getMonth() + 1}`;
-  })();
+  const dm = fmtDate(linked.date, today);
   const gap = diffDays(linked.date, today);
   if (gap < 0) return `Quá hạn · ${dm}`;
   if (gap > 6) return `${dm}${time}`;
@@ -143,8 +140,9 @@ export function validateGoalForm(f: GoalForm, today: IsoDate): FormHints {
   if (days <= 0) time = { tone: 'warn', text: 'Hạn chót cần sau hôm nay.' };
   else if (weeks < 2) time = { tone: 'warn', text: `Chỉ còn ${days} ngày. Cân nhắc lùi hạn hoặc thu nhỏ đích.` };
   else {
-    const d = fromIso(f.due);
-    time = { tone: 'ok', text: `Khoảng ${total} giờ đến hạn · ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}` };
+    // tổng giờ làm cho tới hạn, nói rõ là giờ làm (không phải "còn bao nhiêu giờ nữa tới hạn")
+    const w = Math.round(weeks);
+    time = { tone: 'ok', text: `Tổng ≈ ${total} giờ làm (${f.hours} giờ/tuần × ${w} tuần) · hạn ${fmtDateWords(f.due, today)}` };
   }
   const hasNumber = /\d/.test(f.doneWhen);
   return {
