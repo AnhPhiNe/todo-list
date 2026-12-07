@@ -1,9 +1,12 @@
 import { activeGoalCount } from '../lib/goals';
 import { useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
 import { fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
 import { useClock } from '../lib/useClock';
+import { modKeyLabel } from '../lib/keys';
+import { nextUp } from '../lib/nextUp';
+import { fmtClock } from '../lib/time';
 import { RUN_EVENT, loadRun } from '../store/focus';
 import { useStore } from '../store/store';
 import { prefetchRoute } from '../lib/routeChunks';
@@ -44,6 +47,10 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
     return () => clearInterval(id);
   }, [liveRun, livePaused]);
 
+  const navigate = useNavigate();
+  // đang có phiên tập trung thì huy hiệu ở mục Tập trung đã đủ, không hiện thêm thẻ
+  const next = liveRun ? null : nextUp(data, td, now);
+
   const user = useAuth((s) => s.user);
   const authOpen = useAuth((s) => s.authModalOpen);
   const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
@@ -68,9 +75,10 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
         Nhịp
       </div>
       <RailCreate />
-      <button type="button" className="askb" onClick={onAsk}>
-        <Icon name="firefly" size={17} style={{ color: '#FFD27A' }} />
-        Hỏi Nhịp…<kbd>Ctrl K</kbd>
+      <button type="button" className="askb" onClick={onAsk} title="Tìm trang, việc, thói quen; thêm việc nhanh hoặc hỏi Trợ lý">
+        <Icon name="search" size={17} />
+        <span className="askb-t">Tìm hoặc hỏi…</span>
+        <kbd>{modKeyLabel('K')}</kbd>
       </button>
       {GROUPS.map((g) => (
         <div key={g} style={{ display: 'contents' }}>
@@ -91,6 +99,29 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
         </div>
       ))}
       <div className="sp" />
+      {next && (
+        <div className={`rail-next${next.live ? ' live' : ''}`}>
+          <div className="rn-txt">
+            <span className="rn-k">
+              {next.live ? 'Đang diễn ra' : 'Tiếp theo'} · {fmtClock(next.task.start ?? 0)}
+            </span>
+            <b title={next.task.title}>{next.task.title}</b>
+          </div>
+          <button
+            type="button"
+            className="rn-go"
+            aria-label="Bắt đầu tập trung cho việc tiếp theo"
+            title="Bắt đầu tập trung cho việc này"
+            onClick={() =>
+              navigate(
+                `/tap-trung?task=${encodeURIComponent(next.task.title)}&min=${Math.min(next.task.duration, 180)}&p=${encodeURIComponent(next.task.labelId)}`,
+              )
+            }
+          >
+            <Icon name="timer" size={16} />
+          </button>
+        </div>
+      )}
       <RailInstallCard busy={authOpen || !(user || isWelcomed())} />
       {now >= 19 * 60 && (
         <button type="button" className="rail-eve" onClick={() => askAgent('Chuẩn bị cho ngày mai')}>
