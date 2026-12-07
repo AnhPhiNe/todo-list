@@ -1,5 +1,8 @@
 import { useMemo, type MouseEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { DeltaArrow } from '../components/DeltaArrow';
+import { EmptyState } from '../components/EmptyState';
+import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
 import { weekdayPattern } from '../lib/habitTrends';
 import { habitRate, windowDays, type Range } from '../lib/stats';
@@ -40,6 +43,26 @@ export function StatsHabits({ habits, labels, today, range, rangeName, rate, del
     showTip(r.left + r.width / 2, r.top - 6, title, text);
   };
   const started = pattern.days.some((d) => d.pct !== null);
+
+  if (habits.length === 0) {
+    return (
+      <div className="hb">
+        <section className="lsec hb-empty">
+          <EmptyState
+            art="habit"
+            title="Chưa có thói quen nào để thống kê"
+            description="Tạo một thói quen nhỏ, tick vài ngày là thấy nhịp của bạn ở đây."
+            action={
+              <Link className="b w" to="/thoi-quen">
+                <Icon name="plus" />
+                Tạo thói quen
+              </Link>
+            }
+          />
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="hb" onMouseLeave={hideTip}>
@@ -101,7 +124,7 @@ export function StatsHabits({ habits, labels, today, range, rangeName, rate, del
       {rows.length > 0 && (
         <section className="lsec hb-list" aria-label={`Từng thói quen, ${rangeName}`}>
           <div className="sec">Từng thói quen</div>
-          <ul className="hrows">
+          <ul className={'hrows' + (rows.length > 6 ? ' two' : '')}>
             {rows.map((r) => (
               <li key={r.id}>
                 <span className="hr-nm">
