@@ -20,7 +20,10 @@ import {
   type SeriesPoint,
 } from '../lib/stats';
 import { compareRanges, fmtCompact, habitRateByWeek, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
-import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
+import { addDays, fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
+import { streak } from '../lib/habits';
+import { Flame as FlameIcon } from './habits/parts';
+import { ProgressRing } from '../components/ProgressRing';
 import { useFirstViewToday } from '../lib/feedback';
 import { useHint } from '../lib/hint';
 import { useClock } from '../lib/useClock';
@@ -133,6 +136,23 @@ export function StatsPage() {
   const missed = useMemo(() => missedTasks(data.tasks, today, now, range), [data.tasks, today, now, range]);
   const planTotal = plan.reduce((a, d) => a + d.planned, 0);
   const actualTotal = plan.reduce((a, d) => a + d.actual, 0);
+  const planPct = planTotal ? Math.min(100, Math.round((actualTotal / planTotal) * 100)) : 0;
+  /** từng thói quen trong khoảng xem: tỉ lệ giữ, số lần làm, chuỗi hiện tại (chỉ đọc dữ liệu sẵn có) */
+  const perHabit = useMemo(() => {
+    const from = addDays(today, -(windowDays(range) - 1));
+    return data.habits
+      .map((h) => ({
+        id: h.id,
+        name: h.name,
+        perWeek: h.perWeek,
+        color: data.labels.find((l) => l.id === h.labelId)?.color ?? '#9BF0C6',
+        pct: habitRate([h], today, range),
+        got: Object.keys(h.log).filter((d) => h.log[d] && d >= from && d <= today).length,
+        streak: streak(h, today),
+      }))
+      .sort((a, b) => b.pct - a.pct || b.streak - a.streak);
+  }, [data.habits, data.labels, today, range]);
+  const topStreak = perHabit.reduce<{ n: number; name: string } | null>((a, r) => (!a || r.streak > a.n ? { n: r.streak, name: r.name } : a), null);
   const rangeName = range === 90 ? '3 tháng' : `${range} ngày`;
   const best = series.reduce<SeriesPoint | null>((a, p) => (!a || p.minutes > a.minutes ? p : a), null);
   const hit = series.filter((p) => p.minutes >= goal).length;
@@ -174,29 +194,30 @@ export function StatsPage() {
     const goalLine = (
       <g>
         <line className="goal" x1={L} x2={PR} y1={yGoal} y2={yGoal} />
-        <rect x={PR + 8} y={yGoal - 11} width={72} height={22} rx={11} fill="rgba(158,194,255,.14)" stroke="rgba(158,194,255,.3)" />
-        <text x={PR + 44} y={yGoal + 3.5} textAnchor="middle" style={{ fill: '#DCEBFF', fontSize: 11, fontWeight: 700 }}>
+        <rect x={PR + 8} y={yGoal - 11} width={72} height={22} rx={11} fill="rgba(255,210,122,.14)" stroke="rgba(255,210,122,.5)" />
+        <text x={PR + 44} y={yGoal + 3.5} textAnchor="middle" style={{ fill: '#FFE29E', fontSize: 11, fontWeight: 700 }}>
           {goalText}
         </text>
       </g>
     );
     const defs = (
       <defs>
+        {/* đạt mục tiêu: xanh trời sáng; chưa đạt: xanh đá dịu nhưng vẫn rõ trên nền (>= 3:1) */}
         <linearGradient id="gbHit" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#9EC2FF" stopOpacity=".86" />
-          <stop offset="1" stopColor="#4F95DC" stopOpacity=".22" />
+          <stop offset="0" stopColor="#BCD7FF" />
+          <stop offset="1" stopColor="#7FA8E6" />
         </linearGradient>
         <linearGradient id="gbPeak" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#BFD9FF" stopOpacity=".95" />
-          <stop offset="1" stopColor="#4F95DC" stopOpacity=".3" />
+          <stop offset="0" stopColor="#DDEBFF" />
+          <stop offset="1" stopColor="#8DB3EE" />
         </linearGradient>
         <linearGradient id="gbSub" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#9EC2FF" stopOpacity=".24" />
-          <stop offset="1" stopColor="#5E9FE0" stopOpacity=".06" />
+          <stop offset="0" stopColor="#7393C8" />
+          <stop offset="1" stopColor="#5D7DB2" />
         </linearGradient>
         <linearGradient id="gbToday" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#B5D2FF" stopOpacity=".66" />
-          <stop offset="1" stopColor="#4F95DC" stopOpacity=".18" />
+          <stop offset="0" stopColor="#8EADE0" />
+          <stop offset="1" stopColor="#6787BC" />
         </linearGradient>
         <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={IRIS} stopOpacity=".28" />
@@ -228,7 +249,7 @@ export function StatsPage() {
               <g key={p.date}>
                 {p.isToday && !isHit ? (
                   <>
-                    <path d={roundedBar(x, yGoal, w, base - yGoal)} fill="rgba(158,194,255,.04)" stroke="rgba(190,214,255,.46)" strokeWidth="1.25" strokeDasharray="4 3" />
+                    <path d={roundedBar(x, yGoal, w, base - yGoal)} fill="rgba(255,210,122,.05)" stroke="rgba(255,226,158,.7)" strokeWidth="1.5" strokeDasharray="4 3" />
                     {h > 0 && <path className="bar" d={roundedBar(x, y, w, h)} fill="url(#gbToday)" />}
                   </>
                 ) : (
@@ -238,7 +259,7 @@ export function StatsPage() {
                         className="bar"
                         d={roundedBar(x, y, w, h)}
                         fill={isBest ? 'url(#gbPeak)' : isHit ? 'url(#gbHit)' : 'url(#gbSub)'}
-                        stroke={!isHit ? 'rgba(190,214,255,.24)' : undefined}
+                        stroke={!isHit ? 'rgba(190,214,255,.35)' : undefined}
                         strokeWidth={!isHit ? 1 : undefined}
                       />
                     )}
@@ -251,13 +272,13 @@ export function StatsPage() {
                     x={cx}
                     y={labelY}
                     textAnchor="middle"
-                    style={{ fill: isBest ? '#F4F0FF' : isHit ? '#DCEBFF' : p.isToday ? '#D3E6FF' : 'rgba(218,224,242,.76)' }}
+                    style={{ fill: isBest ? '#F4F0FF' : isHit ? '#DCEBFF' : '#DCE4F2' }}
                   >
                     {lbl}
                   </text>
                 )}
-                {p.isToday && <rect x={cx - 33} y={H - 22} width={66} height={20} rx={10} fill="rgba(158,194,255,.18)" />}
-                <text x={cx} y={H - 8} textAnchor="middle" style={p.isToday ? { fill: '#EFEAFF', fontWeight: 700 } : undefined}>
+                {p.isToday && <rect x={cx - 33} y={H - 22} width={66} height={20} rx={10} fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.32)" />}
+                <text x={cx} y={H - 8} textAnchor="middle" style={p.isToday ? { fill: '#fff', fontWeight: 700 } : undefined}>
                   {p.isToday ? 'Hôm nay' : p.label.split(' ')[0]}
                 </text>
                 <rect
@@ -271,7 +292,7 @@ export function StatsPage() {
                   aria-label={`${p.label}: ${fmtDuration(p.minutes)}`}
                   onMouseMove={(e) => {
                     const r = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-                    showTip(r.left + cx, r.top + Math.max(18, y - 20), p.label, `${fmtDuration(p.minutes)} · ${isHit ? 'Đạt mục tiêu' : `Còn thiếu ${fmtDuration(goal - p.minutes)}`}`);
+                    showTip(r.left + cx, r.top + Math.max(18, y - 20), p.label, `${fmtCompact(p.minutes)} · ${isHit ? 'Đạt mục tiêu' : `còn ${fmtCompact(goal - p.minutes)} nữa`}`);
                   }}
                   onMouseLeave={hideTip}
                 />
@@ -338,37 +359,44 @@ export function StatsPage() {
         {/* Tầng tổng kết gọn mắt: ít chữ, tương phản mềm đồng đều */}
         <div className="st-top">
           <div className="st-lead">
-            <div className="st-lead-val">
-              <b>{fmtDuration(summary.avgMinutes)}</b>
-            </div>
-            <div className="st-story">
-              Trung bình mỗi ngày · Tổng <strong>{fmtDuration(summary.totalMinutes)}</strong>
-              {!empty && (
-                <>
-                  {' · '}Đạt mục tiêu <strong>{hit}/{n}</strong>
-                </>
-              )}
+            {!empty && (
+              <ProgressRing pct={(hit / n) * 100} size={64} stroke={6} color={['#FFE29E', '#FFB45C']} label={`Đạt mục tiêu ${hit} trên ${n} ${range === 90 ? 'tuần' : 'ngày'}`}>
+                <span className="ring-n">
+                  {hit}
+                  <small>/{n}</small>
+                </span>
+              </ProgressRing>
+            )}
+            <div>
+              <div className="st-lead-val">
+                <b>{fmtCompact(summary.avgMinutes)}</b>
+                <span className="st-unit">mỗi ngày</span>
+              </div>
+              <div className="st-story">
+                Tổng <strong>{fmtCompact(summary.totalMinutes)}</strong>
+                {!empty && (
+                  <>
+                    {' · '}đạt mục tiêu <strong>{hit}/{n}</strong> {range === 90 ? 'tuần' : 'ngày'}
+                  </>
+                )}
+              </div>
             </div>
           </div>
           <div className="st-ledger">
             <div className="st-stat">
               <small>Việc hoàn thành</small>
               <b>{done}</b>
-              <div className="sub2">{avgTasks} việc / ngày</div>
+              <div className="sub2">{avgTasks} / ngày</div>
             </div>
             <div className="st-stat">
               <small>Duy trì thói quen</small>
               {data.habits.length === 0 ? (
                 <div className="sub2">Chưa có thói quen nào.</div>
               ) : (
-                <>
-                  <b style={{ color: '#9BF0C6' }}>{hRate}%</b>
-                  <div className="sub2">
-                    <span className="kbar">
-                      <i style={{ width: `${hRate}%` }} />
-                    </span>
-                  </div>
-                </>
+                <div className="st-stat-ring">
+                  <ProgressRing pct={hRate} size={40} stroke={4.5} label={`Duy trì thói quen ${hRate}%`} />
+                  <b style={{ color: '#9BF0C6', marginTop: 0 }}>{hRate}%</b>
+                </div>
               )}
             </div>
           </div>
@@ -432,15 +460,15 @@ export function StatsPage() {
                   <tr>
                     <th>{range === 90 ? 'Tuần' : 'Ngày'}</th>
                     <th>Giờ tập trung</th>
-                    <th>Mục tiêu {fmtDuration(goal)}</th>
+                    <th>Mục tiêu {fmtCompact(goal)}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {series.map((p) => (
                     <tr key={p.date}>
                       <td>{p.label}</td>
-                      <td>{fmtDuration(p.minutes)}</td>
-                      <td style={{ color: p.minutes >= goal ? '#9BF0C6' : 'var(--tx3)' }}>{p.minutes >= goal ? 'Đạt ✓' : 'Chưa đạt'}</td>
+                      <td>{fmtCompact(p.minutes)}</td>
+                      <td style={{ color: p.minutes >= goal ? '#9BF0C6' : 'var(--tx3)' }}>{p.minutes >= goal ? 'Đạt ✓' : 'Chưa'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -472,7 +500,7 @@ export function StatsPage() {
                       className="lrow"
                       onMouseMove={(e) => {
                         const r = e.currentTarget.getBoundingClientRect();
-                        showTip(r.left + r.width / 2, r.top - 6, name, `${fmtDuration(s.minutes)} · ${pct}%`);
+                        showTip(r.left + r.width / 2, r.top - 6, name, `${fmtCompact(s.minutes)} · ${pct}%`);
                       }}
                     >
                       <span className="lrow-nm">
@@ -507,7 +535,7 @@ export function StatsPage() {
                     const bg = isPeak
                       ? 'linear-gradient(180deg,#FFE49E 0%,rgba(255,210,122,.44) 100%)'
                       : v > 0
-                        ? `linear-gradient(180deg,rgba(178,210,255,${(0.32 + a * 0.44).toFixed(2)}) 0%,rgba(94,159,224,${(0.14 + a * 0.24).toFixed(2)}) 100%)`
+                        ? `linear-gradient(180deg,rgba(170,200,245,${(0.62 + a * 0.38).toFixed(2)}) 0%,rgba(120,156,214,${(0.62 + a * 0.38).toFixed(2)}) 100%)`
                         : undefined;
                     return (
                       <span
@@ -515,7 +543,7 @@ export function StatsPage() {
                         className={'gcol' + (isPeak ? ' pk' : '')}
                         onMouseMove={(e) => {
                           const r = e.currentTarget.getBoundingClientRect();
-                          showTip(r.left + r.width / 2, r.top - 6, `${h}:00 – ${h + 1}:00`, v ? `${v} phút trung bình/ngày` : 'Chưa có phiên nào');
+                          showTip(r.left + r.width / 2, r.top - 6, `${h}:00 – ${h + 1}:00`, v ? `${fmtCompact(v)} mỗi ngày` : 'Chưa có phiên nào');
                         }}
                       >
                         <i
@@ -550,8 +578,49 @@ export function StatsPage() {
         )}
 
         {tab === 'ke-hoach' && (
-          <div className="ins">
-          <section className="lsec" aria-label="Kế hoạch so với thực tế">
+          <div className="st-pl">
+            {/* Một dải số gọn ở đầu: vòng "làm theo kế hoạch" (7 ngày) + việc xong + việc bị lỡ */}
+            <div className="kpis" role="group" aria-label="Tóm tắt kế hoạch">
+              {range === 7 && planTotal > 0 && (
+                <div className="kpi kpi-ring">
+                  <ProgressRing pct={planPct} size={52} stroke={5.5} color={['#FFE29E', '#FFB45C']} label={`Tập trung bằng ${planPct}% giờ đã xếp lịch`}>
+                    {planPct}%
+                  </ProgressRing>
+                  <span>
+                    <b>
+                      {fmtCompact(actualTotal)}
+                      <small> / {fmtCompact(planTotal)}</small>
+                    </b>
+                    <em>tập trung / xếp lịch</em>
+                  </span>
+                </div>
+              )}
+              <div className="kpi">
+                <Icon name="flag" />
+                <span>
+                  <b>{done}</b>
+                  <em>việc xong</em>
+                </span>
+              </div>
+              <div className={'kpi' + (missed.length ? '' : ' calm')}>
+                <Icon name="clock" />
+                <span>
+                  <b>{missed.length}</b>
+                  <em>việc chưa làm kịp</em>
+                </span>
+              </div>
+              {moved.length > 0 && (
+                <div className="kpi">
+                  <Icon name="repeat" />
+                  <span>
+                    <b>{moved.length}</b>
+                    <em>việc hay dời</em>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <section className="lsec st-plcard" aria-label="Kế hoạch so với thực tế">
               <div className="sec">
                 Kế hoạch so với thực tế
                 {range === 7 && (
@@ -577,82 +646,131 @@ export function StatsPage() {
               ) : planTotal === 0 && actualTotal === 0 ? (
                 <p className="note">Chưa có việc xếp lịch hay phiên tập trung nào trong 7 ngày qua.</p>
               ) : (
-                <>
-                  <PlanActualChart days={plan} rise={rise} />
-                  <p className="note">
-                    Cả tuần: xếp lịch <strong>{fmtDuration(planTotal)}</strong>, tập trung thực tế <strong>{fmtDuration(actualTotal)}</strong>.
-                  </p>
-                </>
+                <PlanActualChart days={plan} rise={rise} />
               )}
-          </section>
-            <div className="ins-two">
-          <section className="lsec" aria-label="Việc hay bị dời">
-            <div className="sec">
-              Việc hay bị dời<span>{moved.length ? `${moved.length} việc` : ''}</span>
+            </section>
+
+            <div className={'st-pl-lists' + (moved.length && missed.length ? '' : ' one')}>
+              {moved.length > 0 && (
+                <section className="lsec" aria-label="Việc hay bị dời">
+                  <div className="sec">
+                    Việc hay bị dời<span>{moved.length} việc</span>
+                  </div>
+                  <ul className="rowlist">
+                    {moved.map((t) => (
+                      <li key={t.id}>
+                        <i style={{ background: labelOf(t.labelId)?.color ?? '#888' }} aria-hidden="true" />
+                        <span className="rl-nm">{t.title}</span>
+                        <b className="rl-n rl-pill">{t.moves} lần</b>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {missed.length > 0 && (
+                <section className="lsec" aria-label="Việc bị lỡ">
+                  <div className="sec">
+                    Việc bị lỡ<span>{missed.length} việc</span>
+                  </div>
+                  <ul className="rowlist">
+                    {missed.slice(0, 5).map((t) => (
+                      <li key={t.id}>
+                        <i style={{ background: labelOf(t.labelId)?.color ?? '#888' }} aria-hidden="true" />
+                        <span className="rl-nm">{t.title}</span>
+                        <span className="rl-n">
+                          {WEEKDAY_SHORT[weekday(t.date!)]} {fmtDayMonth(t.date!)}
+                          {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                    {missed.length > 5 && <li className="rl-more">và {missed.length - 5} việc khác</li>}
+                  </ul>
+                </section>
+              )}
             </div>
-            {moved.length > 0 ? (
-              <ul className="rowlist">
-                {moved.map((t) => (
-                  <li key={t.id}>
-                    <i style={{ background: labelOf(t.labelId)?.color ?? '#888' }} aria-hidden="true" />
-                    <span className="rl-nm">{t.title}</span>
-                    <b className="rl-n">{t.moves} lần</b>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="note">{hasMoveData(data.tasks) ? 'Chưa có việc nào bị dời từ 2 lần trở lên.' : 'Chưa có dữ liệu. Nhịp đếm số lần dời việc từ hôm nay trở đi.'}</p>
+            {/* phần trống thu lại thành một dòng nhỏ, không chiếm cả khối */}
+            {(!moved.length || !missed.length) && (
+              <p className="st-pl-quiet">
+                {!missed.length && (
+                  <span>
+                    <Icon name="spark" /> Không có việc bị lỡ trong {rangeName} qua
+                  </span>
+                )}
+                {!moved.length && (
+                  <span>
+                    <Icon name="repeat" /> Việc hay bị dời: {hasMoveData(data.tasks) ? 'chưa có việc nào dời từ 2 lần' : 'Nhịp bắt đầu đếm từ hôm nay'}
+                  </span>
+                )}
+              </p>
             )}
-          </section>
-          <section className="lsec" aria-label="Việc bị lỡ">
-            <div className="sec">
-              Việc bị lỡ<span>{missed.length ? `${missed.length} việc` : ''}</span>
-            </div>
-            {missed.length > 0 ? (
-              <ul className="rowlist">
-                {missed.slice(0, 5).map((t) => (
-                  <li key={t.id}>
-                    <i style={{ background: labelOf(t.labelId)?.color ?? '#888' }} aria-hidden="true" />
-                    <span className="rl-nm">{t.title}</span>
-                    <span className="rl-n">
-                      {WEEKDAY_SHORT[weekday(t.date!)]} {fmtDayMonth(t.date!)}
-                      {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
-                    </span>
-                  </li>
-                ))}
-                {missed.length > 5 && <li className="rl-more">và {missed.length - 5} việc khác</li>}
-              </ul>
-            ) : (
-              <p className="note">Không có việc nào quá giờ mà chưa xong trong {rangeName} qua.</p>
-            )}
-          </section>
-            </div>
           </div>
         )}
 
         {tab === 'thoi-quen' && (
-          <div className="ins hab">
-            <section className="lsec" aria-label="Duy trì thói quen">
+          <div className="hb">
+            <section className="lsec hb-hero" aria-label="Duy trì thói quen">
               <div className="sec">
                 Duy trì thói quen<span>{rangeName}</span>
               </div>
-              <div className="hab-rate">
-                <b style={{ color: '#9BF0C6' }}>{hRate}%</b>
-                <span className="kbar">
-                  <i style={{ width: `${hRate}%` }} />
-                </span>
+              <div className="hb-ring">
+                <ProgressRing pct={hRate} size={112} stroke={10} color={['#7CE3B0', '#CFFBE4']} label={`Duy trì thói quen ${hRate}% trong ${rangeName}`}>
+                  <span className="hb-big">{hRate}%</span>
+                </ProgressRing>
+                <div className="hb-side">
+                  {cmp.habit !== null && (
+                    <span className={'hb-delta' + (cmp.habit > 0 ? ' up' : '')}>
+                      {cmp.habit !== 0 && <DeltaArrow up={cmp.habit > 0} />}
+                      {cmp.habit === 0 ? 'Giữ nhịp như kỳ trước' : `${Math.abs(cmp.habit)}% so với kỳ trước`}
+                    </span>
+                  )}
+                  {topStreak && topStreak.n > 0 && (
+                    <span className={'hb-streak' + (topStreak.n >= 7 ? ' hot' : '')} title={`Chuỗi dài nhất đang giữ: ${topStreak.name}`}>
+                      <FlameIcon />
+                      <b>{topStreak.n}</b> ngày
+                      <em>{topStreak.name}</em>
+                    </span>
+                  )}
+                </div>
               </div>
             </section>
-          <section className="lsec" aria-label="Giữ thói quen theo tuần">
-            <div className="sec">
-              Giữ thói quen theo tuần<span>8 tuần gần nhất</span>
-            </div>
-            {habitWeeks.every((w) => w.pct === null) ? (
-              <p className="note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
-            ) : (
-              <HabitWeeksChart weeks={habitWeeks} rise={rise} />
+            <section className="lsec hb-chart" aria-label="Giữ thói quen theo tuần">
+              <div className="sec">
+                Giữ thói quen theo tuần
+                <span className="fixed" title="Biểu đồ này luôn xem 8 tuần gần nhất, không đổi theo 7 ngày / 30 ngày / 3 tháng">
+                  Luôn 8 tuần
+                </span>
+              </div>
+              {habitWeeks.every((w) => w.pct === null) ? (
+                <p className="note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
+              ) : (
+                <HabitWeeksChart weeks={habitWeeks} rise={rise} />
+              )}
+            </section>
+            {perHabit.length > 0 && (
+              <section className="lsec hb-list" aria-label={`Từng thói quen, ${rangeName}`}>
+                <div className="sec">
+                  Từng thói quen<span>{rangeName}</span>
+                </div>
+                <ul className="hrows">
+                  {perHabit.map((r) => (
+                    <li key={r.id} title={`${r.name}: làm ${r.got} lần trong ${rangeName}, mục tiêu ${r.perWeek} lần mỗi tuần`}>
+                      <span className="hr-nm">
+                        <i style={{ background: r.color }} aria-hidden="true" />
+                        <em>{r.name}</em>
+                      </span>
+                      <span className="hr-bar" role="img" aria-label={`${r.pct}%`}>
+                        <i style={{ width: `${Math.max(3, r.pct)}%`, background: r.color }} />
+                      </span>
+                      <b className="hr-p">{r.pct}%</b>
+                      <span className={'hr-sk' + (r.streak >= 7 ? ' hot' : '') + (r.streak ? '' : ' none')} aria-label={`chuỗi ${r.streak} ngày`}>
+                        <FlameIcon />
+                        {r.streak}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
-          </section>
           </div>
         )}
         </StatsPanel>
@@ -708,7 +826,7 @@ function HoverLine({ xv, yv, series, range, L, PR, T, H, B, showTip, hideTip }: 
           const r = svg.getBoundingClientRect();
           const idx = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left - L - 12) / Math.max(1, (PR - L - 24) / Math.max(1, n - 1)))));
           setI(idx);
-          showTip(r.left + xv(idx), r.top + Math.max(18, yv(series[idx].minutes) - 14), series[idx].label, `${fmtDuration(series[idx].minutes)}${range === 90 ? ' mỗi ngày' : ' tập trung'}`);
+          showTip(r.left + xv(idx), r.top + Math.max(18, yv(series[idx].minutes) - 14), series[idx].label, `${fmtCompact(series[idx].minutes)}${range === 90 ? ' mỗi ngày' : ' tập trung'}`);
         }}
         onMouseLeave={() => {
           setI(null);
