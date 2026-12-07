@@ -1,7 +1,7 @@
 import { looksLikeAsk } from '../components/CommandPalette';
 import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
-import { askAgent, closeOlderProposals, CONSENT_KEY, decideProposal, hasConsent, outcomeNote, sendToAgent } from './agentActions';
+import { askAgent, closeOlderProposals, CONSENT_KEY, decideProposal, hasConsent, outcomeNote, sendToAgent, stopAgent } from './agentActions';
 import { DEFAULT_IMAGE_PROMPT, IMAGE_HISTORY_MARKER } from './imageAttach';
 import { SUPERSEDED, WITHDRAWN } from './agentOps';
 import type { AgentOp } from './agentClient';
@@ -147,6 +147,82 @@ describe('gửi kèm ảnh', () => {
     const ids = fetchChat.mock.calls.map(([, options]) => JSON.parse(String(options?.body)).request_id);
     expect(ids).toHaveLength(2);
     expect(ids[0]).not.toBe(ids[1]);
+  });
+});
+
+describe('gom chữ đang chảy về', () => {
+  const sse = (events: Array<[string, unknown]>) =>
+    events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
+  const WORDS = ['Chiều ', 'nay ', 'còn ', 'trống ', '**14:00**', '\n- ', 'Ôn bài'];
+  const answer = () => useAssistant.getState().msgs.at(-1)!;
+  /** khung hình không bao giờ tới: chữ chỉ được ghi khi có sự kiện khác hoặc lượt kết thúc */
+  const noFrames = () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  };
+
+  it('không dựng lại theo từng mẩu; final rỗng vẫn giữ đúng nguyên văn chữ đã chảy về', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    noFrames();
+    const body = sse([...WORDS.map((text): [string, unknown] => ['token', { text }]), ['final', { text: '', thread_id: 't', tokens: 1, ms: 1, pending: false }]]);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }));
+    const seen: string[] = [];
+    const unsub = useAssistant.subscribe((s) => {
+      const last = s.msgs.at(-1);
+      if (last?.role === 'assistant' && last.text !== seen.at(-1)) seen.push(last.text);
+    });
+    await sendToAgent('Xếp giúp');
+    unsub();
+    expect(answer().text).toBe(WORDS.join(''));
+    expect(answer().streaming).toBe(false);
+    // chỉ một lần ghi chữ cho cả bảy mẩu
+    expect(seen.filter((t) => t)).toEqual([WORDS.join('')]);
+  });
+
+  it('chữ chờ được ghi trước bước công cụ và trước lỗi, đúng thứ tự', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    noFrames();
+    const body = sse([
+      ['token', { text: 'Để mình ' }],
+      ['token', { text: 'xem lịch.' }],
+      ['step', { tool: 'get_calendar', phase: 'start' }],
+      ['token', { text: ' Xong' }],
+      ['error', { message: 'Trợ lý đang bận' }],
+    ]);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }));
+    const textAtStep: string[] = [];
+    const unsub = useAssistant.subscribe((s) => {
+      const m = s.msgs.at(-1);
+      if (m?.steps.length && !textAtStep.length) textAtStep.push(m.text);
+    });
+    await sendToAgent('Xếp giúp');
+    unsub();
+    expect(textAtStep).toEqual(['Để mình xem lịch.']);
+    expect(answer()).toMatchObject({ text: 'Để mình xem lịch. Xong', error: 'Trợ lý đang bận', streaming: false });
+  });
+
+  it('bấm Dừng giữa chừng: chữ đang chờ vẫn được ghi đủ, không thay bằng “Đã dừng.”', async () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    noFrames();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const enc = new TextEncoder();
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(enc.encode(sse([['token', { text: 'Một ' }], ['step', { tool: 'get_tasks', phase: 'start' }], ['token', { text: 'hai ' }], ['token', { text: 'ba' }]])));
+          init?.signal?.addEventListener('abort', () => c.error(new DOMException('Aborted', 'AbortError')));
+        },
+      });
+      return new Response(body, { status: 200 });
+    });
+    const run = sendToAgent('Xếp giúp');
+    await vi.waitFor(() => expect(answer().steps).toHaveLength(1));
+    // để vòng đọc kịp nhận hai mẩu sau bước công cụ (chúng chỉ nằm trong bộ đệm, chưa ghi)
+    await new Promise((r) => setTimeout(r, 20));
+    stopAgent();
+    await run;
+    expect(answer()).toMatchObject({ text: 'Một hai ba', streaming: false });
+    expect(answer().error).toBeUndefined();
+    expect(useAssistant.getState().busy).toBe(false);
   });
 });
 

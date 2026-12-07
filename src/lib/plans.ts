@@ -19,8 +19,17 @@ export const CONTACT_THREADS_URL: string = 'https://www.threads.com/@a.fee_1011'
 
 /** Lượt mua không hết hạn. */
 export const PLAN_KEEP_NOTE = 'Lượt mua không hết hạn.';
-/** Chính sách hoàn tiền do chủ dự án tự viết; để trống thì trang Gói và lượt không hiện dòng này. */
-export const REFUND_NOTE: string = '';
+/**
+ * Chính sách hoàn tiền (chủ dự án duyệt 07/12/2026); để trống thì trang Gói và lượt không hiện mục này; mỗi phần tử một dòng.
+ * Cách tính và thao tác trong DB: docs/DEPLOY.md mục Hoàn tiền.
+ */
+export const REFUND_NOTE: readonly string[] = [
+  'Chưa dùng lượt nào, trong 7 ngày kể từ khi nạp: hoàn đủ tiền.',
+  'Đã dùng một phần, trong 30 ngày: hoàn theo số lượt còn lại.',
+  'Lượt hỏng do lỗi phía Nhịp được tự trả lại, không cần báo.',
+  'Nếu Nhịp ngừng Trợ lý, lượt chưa dùng luôn được hoàn.',
+  'Nhắn Threads kèm mã tài khoản, tiền về trong 3 ngày làm việc.',
+];
 /** Dòng trên mỗi thẻ gói. */
 export const PLAN_NO_EXPIRY = 'Không hết hạn';
 /** Dòng giải thích lượt dưới hai thẻ gói. */

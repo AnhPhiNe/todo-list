@@ -70,7 +70,7 @@ export function JournalPage() {
 
   return (
     <div className="pg-journal" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Nhật ký" sub={shown ? dayLabel(shown) : 'góc lặng cuối ngày'}>
+      <PageHeader title="Nhật ký" sub={shown ? dayLabel(shown) : undefined}>
         <span className="chip" title={signedIn ? 'Nhật ký được đồng bộ riêng tư trong tài khoản của bạn' : 'Nhật ký chỉ lưu trên máy của bạn'}>
           <Glyph d={LOCK} />
           {signedIn ? 'Đồng bộ riêng tư' : 'Riêng tư trên máy'}
@@ -85,10 +85,6 @@ export function JournalPage() {
           filter={filter}
           onFilter={setFilter}
           onPick={pick}
-          onWriteFirst={() => {
-            pick(td);
-            requestAnimationFrame(() => mainRef.current?.querySelector<HTMLButtonElement>('.moods button')?.focus());
-          }}
         />
         <section className="main" ref={mainRef} aria-label="Khép lại ngày">
           {reading && selEntry ? (

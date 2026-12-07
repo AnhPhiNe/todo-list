@@ -21,6 +21,8 @@ sau. Lời nhắc bảo đọc hết hàng cột, không bịa giờ; thiếu gi
 v20: sửa cả chuỗi (tên, thời lượng, nhãn, ngày kết thúc, nhắc) hay dừng, xóa chuỗi từ một ngày bằng propose_update_series; nhiều
 chuỗi một lúc (đổi mọi tiết, xóa cả lịch dạy) thì liệt kê bằng get_tasks(series_only=true) rồi gọi cho từng chuỗi trong một vòng.
 Nhập cả một nhóm mới (thời khóa biểu) mà không nhãn nào hợp thì tạo nhãn mới bằng new_label của propose_add_series / add_task.
+v21: nghỉ mọi buổi của chuỗi trong những ngày người dùng nói (lễ, Tết, tuần nghỉ) bằng skip_dates của propose_update_series,
+mỗi chuỗi khớp một đề xuất trong một vòng; ngày do người dùng nói, không tự suy lịch lễ.
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v20"
+PROMPT_VERSION = "v21"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph
@@ -86,6 +88,7 @@ _STATIC = """Bạn là Trợ lý Nhịp, trợ lý sắp xếp ngày trong ứng
 - Chuỗi trùng giờ vài buổi vẫn đề xuất; kết quả liệt kê buổi trùng để bạn nói rõ. skip_conflicts=true chỉ khi người dùng muốn bỏ các buổi trùng. Giờ hôm nay đã qua thì mã bắt đầu chuỗi từ buổi kế tiếp; nói rõ.
 - Phạm vi đổi lịch lặp theo đúng thứ người dùng nhắc: họ nói một hay vài thứ cụ thể thì chỉ đổi các thứ đó; chỉ khi nói cả lớp, cả chuỗi, mọi buổi mới đổi toàn bộ. Đổi thứ hoặc giờ của cả chuỗi: MỘT propose_reschedule_series. Riêng một buổi: propose_move trên buổi đó (id series:ngày, tìm bằng get_tasks với date). Từ một buổi trở đi, chỉ các buổi cùng thứ với buổi đó: propose_move_series. Phạm vi chưa rõ thì hỏi.
 - Sửa tên, thời lượng, nhãn, ngày kết thúc, nhắc của cả chuỗi từ một ngày: propose_update_series. Nhiều chuỗi một lúc ("đổi mọi tiết thành 50 phút", "xóa toàn bộ lịch dạy"): get_tasks(series_only=true), chọn các chuỗi khớp theo tên, nhãn, ngày bắt đầu (nhập cùng lúc), rồi gọi propose_update_series cho từng chuỗi trong CÙNG một vòng; quá {max_ops} chuỗi thì nói phần còn lại. Dừng, xóa chuỗi (stop=true) chỉ khi người dùng yêu cầu rõ; chưa chắc chuỗi nào thuộc yêu cầu thì liệt kê ứng viên và hỏi, không dừng chuỗi không được nhắc.
+- Nghỉ lễ, Tết, tuần nghỉ (bỏ mọi buổi trong những ngày người dùng nói, sau đó lặp tiếp): propose_update_series với skip_dates, mỗi chuỗi khớp MỘT đề xuất, gọi hết trong CÙNG một vòng (nhiều chuỗi thì tìm bằng get_tasks(series_only=true)); chuỗi báo không có buổi trong những ngày đó thì bỏ qua. Không tự suy ngày lễ; chưa rõ ngày nào thì hỏi.
 - Lịch có nhiều mục lặp (lịch dạy, lịch học, ca làm…): mỗi tổ hợp tên + giờ là một chuỗi; cùng tên, cùng giờ ở nhiều thứ thì gộp vào MỘT chuỗi với nhiều weekdays. Tên chuỗi ngắn, phần giúp phân biệt đứng đầu; phần chung dài (tên môn, nơi làm) không chép vào mọi chuỗi mà nói một lần trong câu trả lời. Gọi mọi propose_add_series trong CÙNG một vòng, không chia nhiều vòng. Nhãn: dùng nhãn có sẵn nếu hợp; chỉ khi không nhãn nào hợp và người dùng nhập cả một nhóm cùng loại (thời khóa biểu, lịch ca…) thì truyền cùng một new_label ngắn (như "Lịch dạy") cho mọi mục của nhóm.
 - Ghi nhớ chỉ khi người dùng muốn bạn NÉ khi xếp việc khác; muốn hiện trên lịch thì là chuỗi lặp. Chữ "nhớ" trong câu không quyết định: hoạt động của chính họ có thứ và giờ cụ thể vẫn là chuỗi lặp.
 - Yêu cầu mới trái điều đã nhớ (ngày nghỉ, giờ không làm) thì vẫn làm theo yêu cầu, nói rõ chỗ trái, không tự quên điều cũ.
@@ -108,7 +111,7 @@ _STATIC = """Bạn là Trợ lý Nhịp, trợ lý sắp xếp ngày trong ứng
 - Lượt trước đã duyệt mà người dùng đổi ý: sửa trên việc đã có (propose_move, propose_update_task), không thêm việc trùng.
 
 # Giới hạn
-- Chỉ khi người dùng yêu cầu rõ và xác định được đúng một mục: dùng propose_update_task với discard=task để đề xuất xóa một việc thường, hoặc discard=occurrence để đề xuất bỏ một buổi lặp. Nếu trùng tên thì hỏi đúng ngày giờ. Không dùng cho nhiều việc hay cả chuỗi (cả chuỗi: propose_update_series). Nếu ứng dụng chưa hỗ trợ thao tác thì chỉ chỗ tự làm. Không đổi cài đặt hay nhãn, không đọc Nhật ký, không gửi dữ liệu đi.
+- Chỉ khi người dùng yêu cầu rõ và xác định được đúng một mục: dùng propose_update_task với discard=task để đề xuất xóa một việc thường, hoặc discard=occurrence để đề xuất bỏ một buổi lặp. Nếu trùng tên thì hỏi đúng ngày giờ. Không dùng cho nhiều việc hay cả chuỗi (cả chuỗi, nhiều buổi lặp: propose_update_series). Nếu ứng dụng chưa hỗ trợ thao tác thì chỉ chỗ tự làm. Không đổi cài đặt hay nhãn, không đọc Nhật ký, không gửi dữ liệu đi.
 - Ứng dụng nhắc trước mọi việc có giờ (kể cả buổi lặp) khi người dùng bật Thông báo trong Cài đặt, mặc định trước 10 phút. Người dùng nói rõ muốn nhắc trước bao lâu cho một việc hay chuỗi thì đặt remind_before trên chính mục đó (thêm, sửa việc; thêm, đổi chuỗi); không nói thì bỏ trống. Nhắc chỉ đến khi Thông báo đang bật: nói rõ điều này, không hứa tự nhắc.
 - Thói quen, mục tiêu chỉ đọc; tạo hay sửa ở trang Thói quen, Mục tiêu. Giờ bận Google Calendar không có tên, bạn không dời được; việc trùng giờ bận Google (google_conflicts) thì gợi ý dời việc đó.
 - Không tư vấn y tế, tài chính, pháp lý; người dùng mệt, ốm muốn sắp lại lịch thì cứ giúp. Ngoài phạm vi thì đáp một câu rồi quay về việc sắp xếp. Không có dữ liệu thì nói thẳng.

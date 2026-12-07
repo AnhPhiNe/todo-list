@@ -5,7 +5,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { useHint } from '../lib/hint';
 import { PageHeader } from '../components/PageHeader';
-import { periodOf, weekProgress, weekdayOf, type Period } from '../lib/habits';
+import { goalOfHabit, periodOf, weekProgress, weekdayOf, type Period } from '../lib/habits';
 import { isRealEnter } from '../lib/keys';
 import { useClock } from '../lib/useClock';
 import { addHabit, addReminderBlock, removeHabit, toggleHabitDay, updateHabit, type HabitForm } from '../store/habits';
@@ -32,6 +32,7 @@ export function HabitsPage() {
   const [params, setParams] = useSearchParams();
   const habits = useStore((s) => s.data.habits);
   const labels = useStore((s) => s.data.labels);
+  const goals = useStore((s) => s.data.goals);
   const say = useStore((s) => s.say);
   const { today: td } = useClock();
 
@@ -80,7 +81,7 @@ export function HabitsPage() {
     opener.current = (document.activeElement as HTMLElement) ?? null;
     const r = anchor?.getBoundingClientRect();
     const x = r ? Math.max(10, Math.min(innerWidth - 346, r.right - 330)) : Math.max(300, innerWidth / 2 - 165);
-    const y = r ? Math.max(10, Math.min(innerHeight - 470, r.bottom + 8)) : 100;
+    const y = r ? Math.max(10, Math.min(innerHeight - (goals.length ? 540 : 470), r.bottom + 8)) : 100;
     setPop({ habit, x, y });
   };
   const closePop = useCallback(() => {
@@ -239,7 +240,7 @@ export function HabitsPage() {
                     {g.title}
                   </div>
                   {g.items.map((h) => (
-                    <HabitRow key={h.id} habit={h} label={labelOf(h.labelId)} today={td} selected={sel?.id === h.id} onSelect={setSelId} onToggle={tick} />
+                    <HabitRow key={h.id} habit={h} label={labelOf(h.labelId)} goalTitle={goalOfHabit(h, goals)?.title} today={td} selected={sel?.id === h.id} onSelect={setSelId} onToggle={tick} />
                   ))}
                 </div>
               ))}
@@ -316,6 +317,7 @@ export function HabitsPage() {
           key={pop.habit?.id ?? 'new'}
           habit={pop.habit}
           labels={labels}
+          goals={goals}
           defaultLabelId={activeFilter === 'all' ? 'canhan' : activeFilter}
           x={pop.x}
           y={pop.y}

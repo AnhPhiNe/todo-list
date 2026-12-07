@@ -16,9 +16,21 @@ beforeEach(() => {
 describe('trang Nhật ký', () => {
   it('chưa có nhật ký nào: hiện trạng thái trống và vào thẳng phần viết', () => {
     render(<JournalPage />);
-    expect(screen.getByText(/Chưa có trang nào/)).toBeInTheDocument();
+    expect(screen.getByText('Các trang bạn viết sẽ nằm ở đây.')).toBeInTheDocument();
     expect(screen.getByText('Buổi tối của bạn thế nào?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Viết trang đầu tiên' })).toBeInTheDocument();
+  });
+
+  it('gọn chữ: không còn câu gợi ý thừa, phím tắt chỉ hiện khi đang gõ', () => {
+    render(<JournalPage />);
+    expect(screen.queryByText(/góc lặng/)).toBeNull();
+    expect(screen.queryByText(/Chạm vào gương mặt/)).toBeNull();
+    expect(screen.queryByText(/Enter để qua câu tiếp/)).toBeNull();
+    const ta = screen.getByLabelText(/Điều nhỏ nào hôm nay/);
+    act(() => ta.focus());
+    expect(screen.getByText(/Enter để qua câu tiếp/)).toBeInTheDocument();
+    act(() => ta.blur());
+    expect(screen.queryByText(/Enter để qua câu tiếp/)).toBeNull();
+    expect(screen.getByRole('group', { name: 'Cảm xúc hôm nay' })).toHaveAttribute('aria-describedby');
   });
 
   it('chọn cảm xúc, viết, khép lại, rồi hoàn tác thì chữ vẫn còn', () => {

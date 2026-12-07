@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Answer, EXAMPLE_CARDS, pickExample } from '../components/agent/AgentChat';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Answer, EXAMPLE_CARDS, pickExample, useAssistantPulse, useStickToBottom } from '../components/agent/AgentChat';
 import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
 import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
 import {
@@ -51,8 +51,12 @@ export function MobileAssistant() {
 export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const tone = useCardTone();
   const [consent, setConsent] = useState(hasConsent);
-  const { msgs, busy, fallback, clear, setPanel, setFallback } = useAssistant();
-  const data = useStore((s) => s.data);
+  const msgs = useAssistant((s) => s.msgs);
+  const busy = useAssistant((s) => s.busy);
+  const fallback = useAssistant((s) => s.fallback);
+  const clear = useAssistant((s) => s.clear);
+  const setPanel = useAssistant((s) => s.setPanel);
+  const setFallback = useAssistant((s) => s.setFallback);
   const { today } = useClock();
   const configured = useAuth((s) => s.configured);
   const user = useAuth((s) => s.user);
@@ -63,21 +67,13 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const pulse = useMemo(() => {
-    const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
-    const habitsTotal = data.habits.length;
-    const habitsDone = data.habits.filter((h) => h.log[today]).length;
-    const focusMin = data.focus.filter((f) => f.date === today).reduce((a, f) => a + f.minutes, 0);
-    return { inbox, habitsTotal, habitsDone, focusMin };
-  }, [data.tasks, data.habits, data.focus, today]);
+  const pulse = useAssistantPulse(today);
 
   useEffect(() => {
     warmAgent();
   }, []);
 
-  useEffect(() => {
-    listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
-  }, [msgs, busy]);
+  const onListScroll = useStickToBottom(listRef, msgs, busy);
 
   const left = remainingCredits(profile);
   const outOfCredits = configured && Boolean(user) && left <= 0;
@@ -139,7 +135,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
         </div>
       ) : (
         <>
-          <div ref={listRef} className="m-ai-list m-no-sb" aria-live="polite">
+          <div ref={listRef} onScroll={onListScroll} className="m-ai-list m-no-sb" aria-live="polite">
             {msgs.length === 0 && (
               <div className="hello">
                 <div className="ic">{icon}</div>
@@ -191,7 +187,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                   m={m}
                   onDecide={decideProposal}
                   canRetry={i === msgs.length - 1 && !busy}
-                  renderProposal={(mm, p) => <MobileProposalCard m={mm} p={p} />}
+                  renderProposal={renderMobileProposal}
                 />
               ),
             )}
@@ -287,7 +283,11 @@ function DatedLine({ o }: { o: AgentOp }) {
   );
 }
 
-function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
+/** Hàm cố định (không tạo mới mỗi lần vẽ) để Answer memo bỏ qua các câu cũ khi chữ đang chảy về. */
+const renderMobileProposal = (mm: Msg, p: Proposal) => <MobileProposalCard m={mm} p={p} />;
+
+/** memo như ProposalCard: thẻ chỉ dùng `m.id` và `p`. */
+const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
   const tone = useCardTone();
   // đề xuất sau hạn chót, trái điều đã nhớ hoặc trùng giờ để trống sẵn, giống desktop
   const [picked, setChosen] = useState<Set<string>>(() => initialChoice(p));
@@ -398,4 +398,4 @@ function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
       )}
     </div>
   );
-}
+}, (a, b) => a.p === b.p && a.m.id === b.m.id);

@@ -199,3 +199,41 @@
 .pg-goals .fa .kb{font-size:12.5px;color:var(--tx3);margin-right:auto}
 .pg-goals .fa .kb b{font:700 12px var(--fb);padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.1);color:var(--tx2)}
 .pg-goals .fa .b.w:disabled{opacity:.42;cursor:not-allowed}
+/* form gọn: ví dụ bấm để điền (chỉ khi form trống) và nút "Thêm chi tiết" */
+.pg-goals .gex{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 0 6px}
+.pg-goals .gex>span{font-size:12.5px;font-weight:600;color:var(--tx3);margin-right:2px}
+.pg-goals .gex button{height:28px;padding:0 11px;border-radius:99px;font:700 12.5px var(--fb);color:var(--tx2);background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.2);transition:background .15s,color .15s,border-color .15s}
+.pg-goals .gex button:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.3);color:#fff}
+.pg-goals .fmore{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:12px 0;border-top:1px solid rgba(255,255,255,.07);font:600 14px var(--fb);color:var(--tx2);text-align:left;transition:color .15s}
+.pg-goals .fmore:hover{color:#fff}
+.pg-goals .fmore .chev{width:18px;height:18px;display:inline-grid;place-items:center;flex:none;opacity:.8;transition:transform .22s var(--out)}
+.pg-goals .fmore.on .chev{transform:rotate(90deg)}
+.pg-goals .fmore .sum{margin-left:auto;min-width:0;font-size:13px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* thói quen giúp đạt mục tiêu (khung bên phải) */
+.pg-goals .cprops .ghab{display:flex;flex-direction:column;gap:6px}
+.pg-goals .cprops .ghab>small{margin-bottom:0}
+.pg-goals .ghab-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.pg-goals .ghab-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:5px 0}
+.pg-goals .ghab-nm{display:block;font-size:13.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-goals .ghab-wk{display:block;font-size:12px;color:var(--tx3);font-variant-numeric:tabular-nums}
+.pg-goals .ghab-wk.ok{color:#9BF0C6}
+.pg-goals .ghab-x{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;color:var(--tx3);transition:background .15s,color .15s}
+.pg-goals .ghab-x:hover{background:rgba(255,255,255,.1);color:#fff}
+.pg-goals .ghab-empty{font-size:12.5px;color:var(--tx3)}
+.pg-goals .ghab-acts{display:flex;flex-wrap:wrap;gap:6px}
+.pg-goals .ghab-acts .lnk{font-size:12.5px;padding:5px 10px;border-radius:99px}
+.pg-goals .ghab-acts .lnk[aria-expanded=true]{background:rgba(255,255,255,.14);color:#fff}
+.pg-goals .ghab-pick{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow:auto;padding:4px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+.pg-goals .ghab-pick button{display:block;width:100%;text-align:left;padding:7px 9px;border-radius:9px;font-size:13.5px;font-weight:600;color:#fff;transition:background .15s}
+.pg-goals .ghab-pick button:hover{background:rgba(255,255,255,.09)}
+.pg-goals .ghab-pick button span{display:block;font-size:12px;font-weight:500;color:var(--tx3)}
+.pg-goals .ghab-new{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+.pg-goals .ghab-new input{height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);padding:0 10px;font-size:13.5px;font-weight:600;color:#fff;outline:none}
+.pg-goals .ghab-new input:focus{border-color:rgba(255,255,255,.32)}
+.pg-goals .ghab-new input::placeholder{color:rgba(255,255,255,.38)}
+.pg-goals .ghab-per{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px;color:var(--tx3)}
+.pg-goals .ghab-per button{width:26px;height:26px;border-radius:8px;font:700 12.5px var(--fb);color:var(--tx2);background:rgba(255,255,255,.06)}
+.pg-goals .ghab-per button:hover{background:rgba(255,255,255,.12);color:#fff}
+.pg-goals .ghab-per button.on{background:#fff;color:#13221A}
+.pg-goals .ghab-new .row{display:flex;gap:6px}
+.pg-goals .ghab-err{font-size:12px;color:#FFB4A4}

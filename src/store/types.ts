@@ -129,6 +129,8 @@ const habitShape = {
   /** giờ nhắc "HH:MM" */
   at: z.string().optional(),
   log: z.record(z.string(), z.literal(true)),
+  /** mục tiêu mà thói quen này giúp đạt (tùy chọn). Trỏ tới mục tiêu đã bị xóa thì coi như chưa gắn (xem goalOfHabit) */
+  goalId: z.string().optional(),
 };
 export const habitSchema = z.looseObject(habitShape);
 export type Habit = Shape<typeof habitShape>;

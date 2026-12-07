@@ -103,3 +103,155 @@
 .m-goal-edit-btn {
   flex-shrink: 0;
 }
+
+/* Mục tiêu mới gọn: ví dụ bấm để điền (chỉ khi form trống) và nút "Thêm chi tiết" */
+.m-goal-ex {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.m-goal-ex > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  margin-right: 2px;
+}
+.m-goal-ex .m-btn {
+  height: 36px;
+  padding: 0 13px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+}
+.m-goal-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  text-align: left;
+}
+.m-goal-more-sum {
+  margin-left: auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.62);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Thói quen giúp đạt mục tiêu */
+.m-ghab {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.m-ghab-h {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.m-ghab-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.m-ghab-row .m-icon-btn {
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+}
+.m-ghab-nm {
+  font-size: 14px;
+  font-weight: 600;
+}
+.m-ghab-wk {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.68);
+}
+.m-ghab-wk.ok {
+  color: #9BF0C6;
+}
+.m-ghab-empty {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.68);
+}
+.m-ghab-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.m-ghab-acts .m-btn {
+  height: 38px;
+  padding: 0 13px;
+}
+.m-ghab-pick {
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 18px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+  font-size: 14px;
+}
+.m-ghab-pick span {
+  max-width: 100%;
+}
+.m-ghab-pick small {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.68);
+}
+.m-ghab-per {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.m-ghab-per .m-btn {
+  padding: 0;
+}
+
+.m-edit-label select.m-input {
+  color: #fff;
+}
+.m-edit-label select.m-input option {
+  background: #0D162A;
+  color: #fff;
+}
+
+/* Thẻ nhỏ "mục tiêu" trên thói quen đã gắn */
+.m-habit-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.1);
+  vertical-align: middle;
+}
+.m-habit-goal > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

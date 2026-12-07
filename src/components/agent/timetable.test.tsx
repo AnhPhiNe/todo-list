@@ -34,7 +34,7 @@ describe('thời khóa biểu (nhiều chuỗi lặp)', () => {
 
   it('nhiều buổi trùng cùng một việc thì gom theo tên', () => {
     const clash = Array.from({ length: 24 }, (_, i) => ({ date: `2026-12-${String(10 + (i % 18)).padStart(2, '0')}`, title: 'Thức dậy', time: '07:00–07:15' }));
-    expect(conflictText(clash)).toBe('Trùng giờ với Thức dậy (24 buổi). Tích nếu bạn vẫn muốn tạo chuỗi.');
+    expect(conflictText(clash)).toBe('Trùng giờ với Thức dậy (24 buổi). Tích nếu bạn vẫn muốn.');
   });
 
   it('giờ tiết học lẻ 5 phút (8:55) áp được', () => {

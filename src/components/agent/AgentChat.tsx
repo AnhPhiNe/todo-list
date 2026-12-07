@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 import { warmAgent } from '../../lib/agentClient';
@@ -7,6 +8,8 @@ import { PlanInterestPrompt } from './PlanInterestPrompt';
 import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 import { isRealEnter } from '../../lib/keys';
 import { fmtDuration } from '../../lib/time';
+import { nextFrame } from '../../lib/tokenBuffer';
+import type { AppData } from '../../store/types';
 import { useClock } from '../../lib/useClock';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { Link } from 'react-router-dom';
@@ -197,14 +200,61 @@ export function RichText({ text }: { text: string }) {
   );
 }
 
+/** Tóm tắt hôm nay ở màn chào. */
+export function pulseOf(data: AppData, today: string) {
+  return {
+    inbox: data.tasks.filter((t) => t.status === 'inbox').length,
+    habitsTotal: data.habits.length,
+    habitsDone: data.habits.filter((h) => h.log[today]).length,
+    focusMin: data.focus.filter((f) => f.date === today).reduce((a, f) => a + f.minutes, 0),
+  };
+}
+/** Chỉ vẽ lại khi các con số đổi, không theo mọi thay đổi của dữ liệu. */
+export function useAssistantPulse(today: string) {
+  return useStore(useShallow((s) => pulseOf(s.data, today)));
+}
+
+/** Cách đáy bao nhiêu px thì vẫn coi là đang ở cuối cuộc trò chuyện. */
+const NEAR_BOTTOM = 80;
+
+/**
+ * Tự cuộn xuống cuối khi có chữ mới, nhưng chỉ khi người dùng đang ở gần cuối (đang kéo lên đọc lại thì để yên),
+ * tối đa một lần mỗi khung hình. Có câu mới (vừa hỏi) thì luôn kéo xuống cuối. Trả về hàm gắn vào onScroll của danh sách.
+ */
+export function useStickToBottom(listRef: RefObject<HTMLElement | null>, msgs: readonly Msg[], busy: boolean) {
+  const stick = useRef(true);
+  const count = useRef(msgs.length);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const cancel = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const grew = msgs.length > count.current;
+    count.current = msgs.length;
+    if (grew) stick.current = true;
+    // đã hẹn cuộn ở khung hình tới thì thôi: lúc cuộn sẽ đọc chiều cao mới nhất
+    if (!stick.current || cancel.current) return;
+    cancel.current = nextFrame(() => {
+      cancel.current = null;
+      const el = listRef.current;
+      el?.scrollTo?.({ top: el.scrollHeight, behavior: busyRef.current ? 'auto' : 'smooth' });
+    });
+  }, [msgs, busy, listRef]);
+  useEffect(() => () => cancel.current?.(), []);
+  return useCallback(() => {
+    const el = listRef.current;
+    if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
+  }, [listRef]);
+}
+
 /**
  * Phần chat của Trợ lý, dùng chung cho trang Trợ lý và khung trượt ở các trang khác.
  * `compact`: khung trượt hẹp, ví dụ gợi ý ít hơn.
  */
 export function AgentChat({ compact = false }: { compact?: boolean }) {
   const [consent, setConsent] = useState(hasConsent);
-  const { msgs, busy, fallback } = useAssistant();
-  const data = useStore((s) => s.data);
+  const msgs = useAssistant((s) => s.msgs);
+  const busy = useAssistant((s) => s.busy);
+  const fallback = useAssistant((s) => s.fallback);
   const { today } = useClock();
   const configured = useAuth((s) => s.configured);
   const user = useAuth((s) => s.user);
@@ -216,21 +266,13 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const wasBusy = useRef(busy);
 
-  const pulse = useMemo(() => {
-    const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
-    const habitsTotal = data.habits.length;
-    const habitsDone = data.habits.filter((h) => h.log[today]).length;
-    const focusMin = data.focus.filter((f) => f.date === today).reduce((a, f) => a + f.minutes, 0);
-    return { inbox, habitsTotal, habitsDone, focusMin };
-  }, [data.tasks, data.habits, data.focus, today]);
+  const pulse = useAssistantPulse(today);
 
   useEffect(() => {
     warmAgent();
   }, []);
 
-  useEffect(() => {
-    listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight, behavior: busy ? 'auto' : 'smooth' });
-  }, [msgs, busy]);
+  const onListScroll = useStickToBottom(listRef, msgs, busy);
   useEffect(() => {
     if (wasBusy.current && !busy) {
       const ae = document.activeElement;
@@ -277,7 +319,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
 
   return (
     <>
-      <div className="chat" ref={listRef} aria-live="polite">
+      <div className="chat" ref={listRef} onScroll={onListScroll} aria-live="polite">
         {msgs.length === 0 ? (
           <div className="hello">
             <div className="ic ff">
@@ -430,8 +472,11 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** Một câu trả lời của Trợ lý. Bản mobile dùng lại và chỉ thay thẻ đề xuất qua `renderProposal`. */
-export function Answer({
+/**
+ * Một câu trả lời của Trợ lý. Bản mobile dùng lại và chỉ thay thẻ đề xuất qua `renderProposal` (truyền hàm cố định để memo có tác dụng).
+ * memo: khi chữ đang chảy về chỉ câu đang trả lời vẽ lại, các câu cũ giữ nguyên.
+ */
+export const Answer = memo(function Answer({
   m,
   onDecide,
   canRetry,
@@ -498,5 +543,5 @@ export function Answer({
       </div>
     </div>
   );
-}
+});
 

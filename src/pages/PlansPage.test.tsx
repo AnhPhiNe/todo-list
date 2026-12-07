@@ -62,7 +62,10 @@ describe('Trang Gói và lượt', () => {
     const folds = Array.from(document.querySelectorAll('details.pl-fold'));
     expect(folds.map((d) => d.querySelector('summary')?.textContent)).toEqual(['Lịch sử nạp', 'Hỏi nhanh']);
     expect(folds.every((d) => !(d as HTMLDetailsElement).open)).toBe(true);
-    expect(screen.queryByText(/hoàn tiền/i)).toBeNull();
+    // chính sách hoàn tiền nằm trong Hỏi nhanh, mỗi ý một dòng
+    expect(screen.getByText('Hoàn tiền?')).toBeInTheDocument();
+    expect(screen.getByText(/^Chưa dùng lượt nào, trong 7 ngày/)).toHaveClass('pl-line');
+    expect(screen.getByText(/^Đã dùng một phần, trong 30 ngày/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/cộng dồn/);
   });
 
