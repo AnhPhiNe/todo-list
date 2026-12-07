@@ -134,3 +134,81 @@
   .pg-stats .st-top{grid-template-columns:1fr;gap:14px}
   .pg-stats .st-ledger{padding-left:0;border-left:0;padding-top:12px;border-top:1px solid var(--line)}
 }
+
+/* ===== 12/2026: gọn hơn, nhiều tín hiệu hình hơn chữ ===== */
+/* Tập trung: vòng "đạt mục tiêu" cạnh con số trung bình */
+.pg-stats .st-lead{display:flex;align-items:center;gap:16px;min-width:0}
+.pg-stats .st-lead .ring-n{font:800 17px/1 var(--fd);color:#FFE29E}
+.pg-stats .st-lead .ring-n small{font:700 11.5px var(--fb);color:var(--st-sub)}
+.pg-stats .st-unit{font:600 14px var(--fb);color:var(--st-sub);align-self:flex-end;padding-bottom:5px}
+.pg-stats .st-stat-ring{display:flex;align-items:center;gap:10px;margin-top:4px}
+/* giảm: trung tính dịu, không cảnh báo */
+.pg-stats .cmp.dn,.pg-stats .cmp.dn b{color:var(--st-sub)}
+/* đường mục tiêu: vàng ấm rõ hơn */
+.pg-stats .cv svg .goal{stroke:#FFD27A;stroke-opacity:.85;stroke-width:1.5;stroke-dasharray:5 5}
+.pg-stats .gcol i.z{background:rgba(158,194,255,.28)}
+
+/* Kế hoạch: dải số đầu trang, biểu đồ rộng trong thẻ kính, danh sách bên dưới */
+.pg-stats .st-pl{display:flex;flex-direction:column;gap:16px}
+.pg-stats .kpis{display:flex;flex-wrap:wrap;gap:10px}
+.pg-stats .kpi{display:flex;align-items:center;gap:12px;padding:12px 18px 12px 14px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);min-width:150px}
+.pg-stats .kpi>svg{width:20px;height:20px;color:#BCD7FF;flex:none}
+.pg-stats .kpi.calm>svg{color:#9BF0C6}
+.pg-stats .kpi>span:last-child{display:flex;flex-direction:column;gap:2px}
+.pg-stats .kpi b{font:800 22px/1.1 var(--fd);color:var(--st-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg-stats .kpi b small{font:700 13px var(--fb);color:var(--st-sub)}
+.pg-stats .kpi em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--st-sub);white-space:nowrap}
+.pg-stats .kpi-ring{padding-left:10px;background:linear-gradient(120deg,rgba(255,210,122,.1),rgba(255,255,255,.04) 60%);border-color:rgba(255,210,122,.24)}
+.pg-stats .kpi-ring .pring-in{font-size:13px;color:#FFE29E}
+.pg-stats .st-plcard{padding:15px 20px 12px;border-radius:22px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+.pg-stats .st-pl-lists{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.pg-stats .st-pl-lists.one{grid-template-columns:1fr}
+.pg-stats .st-pl-lists:empty{display:none}
+.pg-stats .rl-pill{padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.09);font-size:12.5px}
+.pg-stats .st-pl-quiet{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;font-size:12.5px;font-weight:600;color:var(--st-sub)}
+.pg-stats .st-pl-quiet span{display:inline-flex;align-items:center;gap:6px}
+.pg-stats .st-pl-quiet svg{width:14px;height:14px;color:#9BF0C6;flex:none}
+
+/* Thói quen: vòng lớn + chuỗi dài nhất bên trái, biểu đồ tuần bên phải, từng thói quen ở dưới */
+.pg-stats .hb{display:grid;grid-template-columns:minmax(280px,.8fr) 1.6fr;gap:16px 18px}
+.pg-stats .hb>.lsec{padding:16px 20px;border-radius:22px;background:rgba(255,255,255,.045);border:1px solid var(--line);min-width:0}
+.pg-stats .hb-list{grid-column:1/-1}
+.pg-stats .hb-ring{display:flex;align-items:center;gap:20px;margin-top:14px}
+.pg-stats .hb-hero .pring{filter:drop-shadow(0 0 14px rgba(124,227,176,.22))}
+.pg-stats .hb-big{font:800 30px/1 var(--fd);letter-spacing:-.03em;color:#CFFBE4}
+.pg-stats .hb-side{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0}
+.pg-stats .hb-delta{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--st-sub);font-variant-numeric:tabular-nums}
+.pg-stats .hb-delta.up{color:#9BF0C6}
+.pg-stats .hb-streak{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:32px;padding:0 13px 0 10px;border-radius:99px;background:rgba(255,180,92,.1);border:1px solid rgba(255,180,92,.26);font-size:12.5px;font-weight:600;color:#FFE0B8;white-space:nowrap}
+.pg-stats .hb-streak svg{width:15px;height:15px;flex:none}
+.pg-stats .hb-streak b{font:800 15px var(--fd);color:#FFD9A8;font-variant-numeric:tabular-nums}
+.pg-stats .hb-streak em{font-style:normal;color:var(--st-sub);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pg-stats .hb-streak em::before{content:"· "}
+.pg-stats .hb-streak.hot{box-shadow:0 0 18px -6px rgba(255,180,92,.6)}
+.pg-stats .sec>span.fixed{padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--line);cursor:help}
+.pg-stats .hrows{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 36px}
+.pg-stats .hrows li{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 42px 48px;align-items:center;gap:12px;padding:7px 6px;margin:0 -6px;border-radius:10px;transition:background .16s}
+.pg-stats .hrows li:hover{background:rgba(255,255,255,.05)}
+.pg-stats .hr-nm{display:flex;align-items:center;gap:8px;min-width:0}
+.pg-stats .hr-nm i{width:8px;height:8px;border-radius:50%;flex:none}
+.pg-stats .hr-nm em{font-style:normal;font-size:13.5px;font-weight:600;color:#F5F8FC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-stats .hr-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;display:block}
+.pg-stats .hr-bar i{display:block;height:100%;border-radius:99px}
+.pg-stats .hr-p{text-align:right;font-size:13px;font-weight:700;color:var(--st-ink);font-variant-numeric:tabular-nums}
+.pg-stats .hr-sk{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;font:800 14px var(--fd);color:#FFD9A8;font-variant-numeric:tabular-nums}
+.pg-stats .hr-sk svg{width:14px;height:14px;flex:none}
+.pg-stats .hr-sk.none{color:var(--st-sub)}
+.pg-stats .hr-sk.hot svg{filter:drop-shadow(0 0 5px rgba(255,180,92,.75))}
+
+@media(max-width:1280px){
+  .pg-stats .hrows{grid-template-columns:1fr}
+  .pg-stats .hb-streak em{display:none}
+}
+@media(max-width:900px){
+  .pg-stats .hb,.pg-stats .st-pl-lists{grid-template-columns:1fr}
+}
+.pg-stats .st-plcard .ckey{margin-left:auto}
+.pg-stats .st-plcard .ckey i.k-plan{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.62)}
+.pg-stats .st-plcard .ckey i.k-act{background:#FFD27A}
+.pg-stats .kpi{flex:1 1 0}
+.pg-stats .kpi-ring{flex-grow:1.4}

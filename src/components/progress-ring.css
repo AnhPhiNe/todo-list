@@ -1,0 +1,6 @@
+/* Vòng tiến độ dùng chung (Thói quen, Thống kê) */
+.pring{position:relative;display:inline-grid;place-items:center;flex:none}
+.pring svg{position:absolute;inset:0;display:block}
+.pring-arc{transition:stroke-dasharray .6s var(--out,ease)}
+.pring-in{position:relative;font:800 13px/1 var(--fd);font-variant-numeric:tabular-nums;color:#fff;text-align:center}
+@media (prefers-reduced-motion:reduce){.pring-arc{transition:none}}

@@ -5,7 +5,8 @@ import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { useHint } from '../lib/hint';
 import { PageHeader } from '../components/PageHeader';
-import { goalOfHabit, periodOf, weekProgress, weekdayOf, type Period } from '../lib/habits';
+import { goalOfHabit, periodOf, streak, weekProgress, weekdayOf, type Period } from '../lib/habits';
+import { ProgressRing } from '../components/ProgressRing';
 import { isRealEnter } from '../lib/keys';
 import { useClock } from '../lib/useClock';
 import { addHabit, addReminderBlock, removeHabit, toggleHabitDay, updateHabit, type HabitForm } from '../store/habits';
@@ -14,7 +15,7 @@ import type { Habit, Label } from '../store/types';
 import { HabitDetail } from './habits/HabitDetail';
 import { HabitFormPop } from './habits/HabitForm';
 import { HabitRow } from './habits/HabitRow';
-import { colorVar, WN } from './habits/parts';
+import { colorVar, Flame, WN } from './habits/parts';
 import './thoi-quen.css';
 
 type Pop = { habit: Habit | null; x: number; y: number } | null;
@@ -70,6 +71,14 @@ export function HabitsPage() {
 
   const doneToday = habits.filter((h) => h.log[td]).length;
   const prog = useMemo(() => weekProgress(habits, td), [habits, td]);
+  /** thói quen đang giữ chuỗi dài nhất: điểm nhấn khích lệ trên thanh tuần */
+  const top = useMemo(
+    () => habits.reduce<{ h: Habit; n: number } | null>((a, h) => {
+      const n = streak(h, td);
+      return !a || n > a.n ? { h, n } : a;
+    }, null),
+    [habits, td],
+  );
 
   /* ---------- thao tác ---------- */
   const tick = (id: string, date: string) => {
@@ -159,8 +168,6 @@ export function HabitsPage() {
     }
   };
 
-  const weekHead = (i: number) => (i === weekdayOf(td) ? { color: '#fff' } : undefined);
-
   return (
     <div className="pg-habits" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <PageHeader title="Thói quen" sub={habits.length ? `${doneToday}/${habits.length} hôm nay` : undefined}>
@@ -196,15 +203,24 @@ export function HabitsPage() {
           <section className="left" aria-label="Danh sách thói quen">
             <div className="wtop">
               <div className="wtop-l">
-                <b>
-                  Tuần này · {prog.got}/{prog.total}
-                </b>
-                <div className="wbar" role="progressbar" aria-label="Tiến độ tuần này" aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog.pct}>
-                  <i style={{ width: prog.pct + '%' }} />
-                </div>
-                <span>
-                  {prog.daysLeft ? `còn ${prog.daysLeft} ngày` : 'hôm nay chốt tuần'}
+                <span className="wring" role="progressbar" aria-label="Tiến độ tuần này" aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog.pct}>
+                  <ProgressRing pct={prog.pct} size={50} stroke={5} color={['#7CE3B0', '#FFD27A']}>
+                    {prog.pct}%
+                  </ProgressRing>
                 </span>
+                <div className="wtxt">
+                  <b>
+                    Tuần này · {prog.got}/{prog.total}
+                  </b>
+                  <span>{prog.daysLeft ? `còn ${prog.daysLeft} ngày` : 'hôm nay chốt tuần'}</span>
+                </div>
+                {top && top.n > 0 && (
+                  <span className={'wbest' + (top.n >= 7 ? ' hot' : '')} title={`Chuỗi dài nhất đang giữ: ${top.h.name}`}>
+                    <Flame />
+                    <b>{top.n}</b> ngày
+                    <em>{top.h.name}</em>
+                  </span>
+                )}
               </div>
               <div className="filts" role="group" aria-label="Lọc theo nhãn">
                 <button type="button" className={activeFilter === 'all' ? 'on' : ''} aria-pressed={activeFilter === 'all'} onClick={() => setFilter('all')}>
@@ -220,17 +236,44 @@ export function HabitsPage() {
             </div>
 
             <div className="gh">
-              <span />
+              <span className="gh-q">
+                <HintToggle open={hint.open} onToggle={hint.toggle} label="Chú giải ô màu và phím tắt" />
+              </span>
               <span aria-hidden="true" />
               <span className="wk">
                 {WN.map((w, i) => (
-                  <span key={w} style={weekHead(i)}>
+                  <span key={w} className={i === weekdayOf(td) ? 'on' : undefined}>
                     {w}
                   </span>
                 ))}
               </span>
               <span style={{ textAlign: 'right' }}>Chuỗi</span>
             </div>
+            {hint.open && (
+              <div className="legend" style={colorVar(sel ? labelOf(sel.labelId).color : '#9BF0C6')}>
+                <span>
+                  <i className="lc d" />
+                  Đã làm
+                </span>
+                <span>
+                  <i className="lc r" />
+                  Nghỉ hợp lệ
+                </span>
+                <span>
+                  <i className="lc m" />
+                  Chưa làm
+                </span>
+                <span>
+                  <i className="lc t" />
+                  Hôm nay
+                </span>
+                <span>
+                  <i className="lc f" />
+                  Chưa tới
+                </span>
+                <span className="hint-k">Bấm ô để tick bù · Phím N: thêm mới</span>
+              </div>
+            )}
 
             <div className="list" ref={listRef} onKeyDown={onListKey}>
               {groups.map((g) => (
@@ -246,30 +289,6 @@ export function HabitsPage() {
               ))}
             </div>
 
-            <div className="legend" style={sel ? colorVar(labelOf(sel.labelId).color) : undefined}>
-              {hint.open && (
-                <>
-                  <span>
-                    <b style={{ background: 'var(--c, #9BF0C6)' }} />
-                    Đã làm
-                  </span>
-                  <span>
-                    <b style={{ boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,.26)' }} />
-                    Nghỉ hợp lệ
-                  </span>
-                  <span>
-                    <b style={{ background: 'rgba(255,255,255,.07)' }} />
-                    Chưa làm
-                  </span>
-                  <span>
-                    <b style={{ boxShadow: 'inset 0 0 0 2px #fff' }} />
-                    Hôm nay
-                  </span>
-                  <span className="hint-k">Bấm ô để tick bù · Phím N: thêm mới</span>
-                </>
-              )}
-              <HintToggle open={hint.open} onToggle={hint.toggle} label="Chú giải ô màu và phím tắt" />
-            </div>
 
             <div className="qadd">
               <Icon name="plus" />
