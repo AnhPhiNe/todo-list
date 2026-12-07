@@ -100,7 +100,7 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
               onClick={() => onFilter(filter === i ? null : i)}
             >
               <i style={{ background: m.color }} aria-hidden="true" />
-              <span aria-hidden="true">{counts[i]}</span>
+              {m.name}
             </button>
           ))}
         </div>
