@@ -47,7 +47,8 @@ def test_loi_hop_le_ro_rang():
     assert "YYYY-MM-DD/YYYY-MM-DD" in skip(ctx, "rp-tkb-0", ["21/12"])["error"]
     assert "YYYY-MM-DD/YYYY-MM-DD" in skip(ctx, "rp-tkb-0", ["2026-02-30"])["error"]
     assert "ngày cuối trước ngày đầu" in skip(ctx, "rp-tkb-0", ["2027-01-03/2026-12-21"])["error"]
-    assert "trống" in skip(ctx, "rp-tkb-0", [])["error"]
+    # skip_dates rỗng là ô để trống, không phải yêu cầu nghỉ: không kèm gì khác thì không có thay đổi nào
+    assert "Chưa có thay đổi" in skip(ctx, "rp-tkb-0", [])["error"]
     assert "Tối đa 8" in skip(ctx, "rp-tkb-0", [f"2026-12-{d:02d}" for d in range(1, 10)])["error"]
     assert "120 ngày" in skip(ctx, "rp-tkb-0", ["2026-12-01/2027-04-30"])["error"]
     assert "đã qua" in skip(ctx, "rp-tkb-0", ["2026-11-01/2026-11-21"])["error"]
