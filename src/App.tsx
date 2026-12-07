@@ -9,7 +9,6 @@ import { warmAgent } from './lib/agentClient';
 import { hasConsent } from './lib/agentConsent';
 import { ChunkBoundary, whenIdle } from './lib/lazyRoute';
 import { prefetchWhenIdle } from './lib/routeChunks';
-import { warmFonts } from './lib/fontWarmup';
 import { MOBILE_Q, useMedia } from './lib/useMedia';
 import { useAuth } from './store/auth';
 import { useClock } from './lib/useClock';
@@ -48,11 +47,6 @@ export function App() {
     if (!ready) return;
     return prefetchWhenIdle(isMobile);
   }, [ready, isMobile]);
-  // tải sẵn phông khi rảnh: trang mở lần đầu không phải dàn lại chữ khi phông về muộn
-  useEffect(() => {
-    if (!ready) return;
-    return warmFonts();
-  }, [ready]);
   // đánh thức máy chủ Trợ lý khi rảnh nếu người dùng đã đăng nhập hoặc đã bật Trợ lý (warmAgent tự chặn gọi lặp)
   useEffect(() => {
     if (!ready || !(signedIn || hasConsent())) return;
