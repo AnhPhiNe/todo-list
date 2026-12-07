@@ -84,10 +84,11 @@ describe('Thống kê desktop: bản v2', () => {
     expect(screen.getByText('Giờ vàng trong ngày')).toBeInTheDocument();
   });
 
-  it('Thói quen: nhịp theo thứ (4 tuần khi xem 7 ngày), theo tháng luôn 6 tháng', () => {
+  it('Thói quen: hai thẻ theo đúng khoảng đang chọn, không nhãn khoảng thời gian riêng', () => {
     render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}><StatsPage /></MemoryRouter>);
-    expect(screen.getByText('4 tuần')).toBeInTheDocument();
-    expect(screen.getByText('Luôn 6 tháng')).toBeInTheDocument();
+    expect(screen.queryByText('4 tuần')).not.toBeInTheDocument();
+    expect(screen.queryByText('Luôn 6 tháng')).not.toBeInTheDocument();
+    expect(screen.queryByText('Theo tháng')).not.toBeInTheDocument();
     expect(screen.getByText(/Mạnh nhất/)).toBeInTheDocument();
     expect(screen.getByText('Từng thói quen')).toBeInTheDocument();
   });
