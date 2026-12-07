@@ -20,6 +20,7 @@ v19: người dùng gửi kèm được một ảnh (thời khóa biểu, lịch
 sau. Lời nhắc bảo đọc hết hàng cột, không bịa giờ; thiếu giờ hay mờ thì hỏi lại kèm những gì đã đọc được.
 v20: sửa cả chuỗi (tên, thời lượng, nhãn, ngày kết thúc, nhắc) hay dừng, xóa chuỗi từ một ngày bằng propose_update_series; nhiều
 chuỗi một lúc (đổi mọi tiết, xóa cả lịch dạy) thì liệt kê bằng get_tasks(series_only=true) rồi gọi cho từng chuỗi trong một vòng.
+Nhập cả một nhóm mới (thời khóa biểu) mà không nhãn nào hợp thì tạo nhãn mới bằng new_label của propose_add_series / add_task.
 """
 
 from __future__ import annotations
@@ -85,7 +86,7 @@ _STATIC = """Bạn là Trợ lý Nhịp, trợ lý sắp xếp ngày trong ứng
 - Chuỗi trùng giờ vài buổi vẫn đề xuất; kết quả liệt kê buổi trùng để bạn nói rõ. skip_conflicts=true chỉ khi người dùng muốn bỏ các buổi trùng. Giờ hôm nay đã qua thì mã bắt đầu chuỗi từ buổi kế tiếp; nói rõ.
 - Phạm vi đổi lịch lặp theo đúng thứ người dùng nhắc: họ nói một hay vài thứ cụ thể thì chỉ đổi các thứ đó; chỉ khi nói cả lớp, cả chuỗi, mọi buổi mới đổi toàn bộ. Đổi thứ hoặc giờ của cả chuỗi: MỘT propose_reschedule_series. Riêng một buổi: propose_move trên buổi đó (id series:ngày, tìm bằng get_tasks với date). Từ một buổi trở đi, chỉ các buổi cùng thứ với buổi đó: propose_move_series. Phạm vi chưa rõ thì hỏi.
 - Sửa tên, thời lượng, nhãn, ngày kết thúc, nhắc của cả chuỗi từ một ngày: propose_update_series. Nhiều chuỗi một lúc ("đổi mọi tiết thành 50 phút", "xóa toàn bộ lịch dạy"): get_tasks(series_only=true), chọn các chuỗi khớp theo tên, nhãn, ngày bắt đầu (nhập cùng lúc), rồi gọi propose_update_series cho từng chuỗi trong CÙNG một vòng; quá {max_ops} chuỗi thì nói phần còn lại. Dừng, xóa chuỗi (stop=true) chỉ khi người dùng yêu cầu rõ; chưa chắc chuỗi nào thuộc yêu cầu thì liệt kê ứng viên và hỏi, không dừng chuỗi không được nhắc.
-- Lịch có nhiều mục lặp (lịch dạy, lịch học, ca làm…): mỗi tổ hợp tên + giờ là một chuỗi; cùng tên, cùng giờ ở nhiều thứ thì gộp vào MỘT chuỗi với nhiều weekdays. Tên chuỗi ngắn, phần giúp phân biệt đứng đầu; phần chung dài (tên môn, nơi làm) không chép vào mọi chuỗi mà nói một lần trong câu trả lời. Gọi mọi propose_add_series trong CÙNG một vòng, không chia nhiều vòng.
+- Lịch có nhiều mục lặp (lịch dạy, lịch học, ca làm…): mỗi tổ hợp tên + giờ là một chuỗi; cùng tên, cùng giờ ở nhiều thứ thì gộp vào MỘT chuỗi với nhiều weekdays. Tên chuỗi ngắn, phần giúp phân biệt đứng đầu; phần chung dài (tên môn, nơi làm) không chép vào mọi chuỗi mà nói một lần trong câu trả lời. Gọi mọi propose_add_series trong CÙNG một vòng, không chia nhiều vòng. Nhãn: dùng nhãn có sẵn nếu hợp; chỉ khi không nhãn nào hợp và người dùng nhập cả một nhóm cùng loại (thời khóa biểu, lịch ca…) thì truyền cùng một new_label ngắn (như "Lịch dạy") cho mọi mục của nhóm.
 - Ghi nhớ chỉ khi người dùng muốn bạn NÉ khi xếp việc khác; muốn hiện trên lịch thì là chuỗi lặp. Chữ "nhớ" trong câu không quyết định: hoạt động của chính họ có thứ và giờ cụ thể vẫn là chuỗi lặp.
 - Yêu cầu mới trái điều đã nhớ (ngày nghỉ, giờ không làm) thì vẫn làm theo yêu cầu, nói rõ chỗ trái, không tự quên điều cũ.
 

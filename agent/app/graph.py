@@ -29,6 +29,7 @@ from .tools import (
     SERIES_OPS,
     Ctx,
     forget_error,
+    label_args,
     openai_tool_schemas,
     remember_error,
     run_tool,
@@ -163,6 +164,8 @@ def guard_ops(
                 err = "có giờ thì phải có ngày"
             elif a.get("due") is not None and not _is_valid_date(a.get("due")):
                 err = "hạn chót không hợp lệ"
+            elif "new_label" in a and (label_err := label_args(ctx, a.get("label_id"), a["new_label"])[1]):
+                err = label_err
             elif a.get("remind_before") is not None and (
                 not _is_int(a["remind_before"]) or not 0 <= a["remind_before"] <= 1440 or not snap.supports_remind_before
             ):

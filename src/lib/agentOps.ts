@@ -1,7 +1,8 @@
 import { GRID_START, busyEventsOn, eventsOf, overlaps, type BusyBlock } from './calendar';
 import { addDays, fromIso, toIso, weekday, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
-import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Memory, type Task, type TaskSeries } from '../store/types';
+import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Label, type Memory, type Task, type TaskSeries } from '../store/types';
+import { nextLabelColor } from '../store/labelColors';
 import {
   createSeries, dayOfMonth, defaultSeriesUntil, extendRepeatingTasks, firstRepeatDate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict,
   recurrenceConflicts, repeatDates, rescheduleSeriesFrom, seriesInterval, seriesMonthDay, stopSeriesFrom, updateSeriesFrom, validRemind,
@@ -233,6 +234,23 @@ function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: (
   return next;
 }
 
+/** Độ dài tối đa tên nhãn mới Trợ lý đề xuất (khớp MAX_LABEL_NAME ở agent/app/tools.py). */
+export const MAX_NEW_LABEL = 30;
+
+/**
+ * Nhãn mới (new_label) của đề xuất thêm việc / chuỗi: nhãn đã có cùng tên (bỏ dấu, hoa thường, kể cả nhãn vừa tạo cho đề xuất
+ * trước trong cùng thẻ) thì dùng lại, không thì tạo nhãn với màu gợi ý chưa dùng. Không có new_label thì undefined.
+ */
+function resolveNewLabel(labels: Label[], value: unknown, makeId: () => string): { id: string; labels: Label[] } | 'bad' | undefined {
+  if (value === undefined || value === null) return undefined;
+  const name = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  if (!name || name.length > MAX_NEW_LABEL || !foldName(name)) return 'bad';
+  const same = labels.find((l) => foldName(l.name) === foldName(name));
+  if (same) return { id: same.id, labels };
+  const label: Label = { id: 'l' + makeId(), name, color: nextLabelColor(labels) };
+  return { id: label.id, labels: [...labels, label] };
+}
+
 /**
  * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
  * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
@@ -241,8 +259,9 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
   let tasks = d.tasks;
   let taskSeries = d.taskSeries;
   let memories = d.memories;
+  let labels = d.labels;
   const results: OpResult[] = [];
-  const cur = (): AppData => ({ ...d, tasks, memories, ...(taskSeries ? { taskSeries } : {}) });
+  const cur = (): AppData => ({ ...d, labels, tasks, memories, ...(taskSeries ? { taskSeries } : {}) });
   /**
    * Buổi lặp ảo (id "chuỗi:ngày") chưa có bản ghi thật; tạo bản ghi cho ngày đó trước khi tìm việc.
    * Trả về danh sách việc để tìm và sửa; việc thường thì giữ nguyên.
@@ -256,11 +275,19 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
     const a = op.args;
     const fail = (reason: string) => results.push({ op, ok: false, reason });
     if (op.type === 'add_series' || op.type === 'move_series' || op.type === 'reschedule_series' || op.type === 'update_series') {
-      const next = op.type === 'update_series' ? applyUpdateSeries(cur(), op, today, makeId, busy) : applySeries(cur(), op, today, makeId, busy);
+      const created = op.type === 'add_series' ? resolveNewLabel(labels, a.new_label, makeId) : undefined;
+      if (created === 'bad') {
+        fail('tên nhãn mới không hợp lệ');
+        continue;
+      }
+      const base = created ? { ...cur(), labels: created.labels } : cur();
+      const withLabel = created ? { ...op, args: { ...a, label_id: created.id } } : op;
+      const next = op.type === 'update_series' ? applyUpdateSeries(base, op, today, makeId, busy) : applySeries(base, withLabel, today, makeId, busy);
       if (typeof next === 'string') fail(next);
       else {
         tasks = next.tasks;
         taskSeries = next.taskSeries;
+        labels = next.labels;
         results.push({ op, ok: true });
       }
       continue;
@@ -341,7 +368,13 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         fail('số phút nhắc trước không hợp lệ');
         continue;
       }
-      const labelId = d.labels.some((l) => l.id === a.label_id) ? (a.label_id as string) : 'canhan';
+      const created = resolveNewLabel(labels, a.new_label, makeId);
+      if (created === 'bad') {
+        fail('tên nhãn mới không hợp lệ');
+        continue;
+      }
+      if (created) labels = created.labels;
+      const labelId = created ? created.id : labels.some((l) => l.id === a.label_id) ? (a.label_id as string) : 'canhan';
       const task: Task = {
         id: makeId(),
         title,

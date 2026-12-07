@@ -104,6 +104,10 @@ RemindArg = Annotated[int | SkipJsonSchema[None], _remind_in(0)]
 RemindEditArg = Annotated[int | SkipJsonSchema[None], _remind_in(-1)]
 
 
+NEW_LABEL_DESC = "tên nhãn MỚI (≤30 ký tự) cho cả nhóm khi không nhãn nào hợp; thay label_id"
+MAX_LABEL_NAME = 30
+
+
 # mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
 TASK_ID_DESC = "id việc từ get_tasks; buổi lặp có id dạng <series_id>:YYYY-MM-DD"
 START_DESC = CLOCK_DESC + ", phút chia hết cho 5 (giữ đúng giờ người dùng nói, như 8:55)"
@@ -525,6 +529,33 @@ def _existing_same(ctx: Ctx, title: str) -> Task | None:
     return None
 
 
+def label_args(ctx: Ctx, label_id: Any, new_label: Any) -> tuple[dict[str, Any], str | None]:
+    """Nhãn của việc / chuỗi mới: {"label_id"} có sẵn (bỏ trống hay sai thì Cá nhân), hoặc {"new_label"} để app tạo khi áp.
+    Nhãn mới trùng tên (bỏ dấu, hoa thường) với nhãn có sẵn thì dùng nhãn đó; trùng nhãn mới của đề xuất khác trong lượt thì
+    lấy đúng tên đó, để app chỉ tạo MỘT nhãn. Dùng chung cho công cụ và guard_ops."""
+    if new_label is None:
+        ok = isinstance(label_id, str) and any(lb.id == label_id for lb in ctx.snap.labels)
+        return {"label_id": label_id if ok else "canhan"}, None
+    if label_id:
+        return {}, "Chỉ truyền label_id (nhãn có sẵn) hoặc new_label (nhãn mới), không cả hai."
+    if not ctx.snap.supports_new_label:
+        return {}, "Phiên bản ứng dụng này chưa tạo được nhãn mới. Dùng nhãn có sẵn hoặc bỏ trống."
+    name = " ".join(new_label.split()) if isinstance(new_label, str) else ""
+    if not name or len(name) > MAX_LABEL_NAME or not _norm(name):
+        return {}, f"Tên nhãn mới từ 1 đến {MAX_LABEL_NAME} ký tự."
+    key = _norm(name)
+    if existing := next((lb for lb in ctx.snap.labels if _norm(lb.name) == key), None):
+        return {"label_id": existing.id}, None
+    same = next(
+        (op.args["new_label"] for op in ctx.ops if isinstance(op.args.get("new_label"), str) and _norm(op.args["new_label"]) == key), name
+    )
+    return {"new_label": same}, None
+
+
+def _new_label_text(args: dict[str, Any]) -> str:
+    return f" · nhãn mới “{args['new_label']}”" if args.get("new_label") else ""
+
+
 def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str = "low") -> Op:
     op = Op(id=f"op{len(ctx.ops) + 1}", type=type_, args=args, preview=preview, risk=risk)  # type: ignore[arg-type]
     ctx.ops.append(op)
@@ -556,6 +587,7 @@ class AddSeriesArgs(BaseModel):
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM' nếu người dùng nói khoảng giờ (mã tự tính thời lượng)")
     duration: int | None = Field(None, ge=5, le=MAX_DURATION, description="thời lượng mỗi buổi (phút) khi không có end")
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
+    new_label: str | SkipJsonSchema[None] = Field(None, description=NEW_LABEL_DESC)
     skip_conflicts: bool = Field(False, description="true CHỈ khi người dùng muốn bỏ qua các buổi trùng giờ việc khác")
 
 
@@ -800,7 +832,7 @@ def _review_series(
         tail += f" Bỏ {len(args['skipped'])} buổi trùng giờ."
     remind = _remind_text(args.get("remind_before"))
     preview = (
-        f"{action} · {args['title']} · {_rule_text(weekdays, every, month_day)}, {times}{ending}{remind}. "
+        f"{action} · {args['title']} · {_rule_text(weekdays, every, month_day)}, {times}{ending}{remind}{_new_label_text(args)}. "
         f"Các buổi đầu: {', '.join(upcoming)}.{tail}"
     )
     op = _new_op(ctx, kind or ("move_series" if source else "add_series"), args, preview, "medium" if rule or conflicts else "low")
@@ -856,6 +888,11 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
     args["title"] = " ".join(a.title.split())
     if not args["title"]:
         return {"error": "Cần tên cho chuỗi lịch."}
+    label, err = label_args(ctx, a.label_id, a.new_label)
+    if err:
+        return {"error": err}
+    args.pop("new_label")
+    args |= {"label_id": None} | label
     # cùng tên mà khác giờ là hai chuỗi thật (lớp 11A15 dạy thứ 2 lúc 14:50 và thứ 6 lúc 13:00); chỉ chặn bản trùng giờ
     # và trùng thứ (cùng ngày trong tháng với chuỗi hằng tháng), tức gọi lại đúng chuỗi đó lần hai
     dup = _same_new(ctx, "add_series", args["title"])
@@ -1307,6 +1344,7 @@ class ProposeAddTaskArgs(BaseModel):
     title: str = Field(min_length=1, max_length=120, description="tên việc ngắn gọn, giữ đúng dấu tiếng Việt")
     duration: int | None = Field(None, ge=5, le=MAX_DURATION, description="thời lượng (phút) khi không có end; bỏ trống = 30")
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
+    new_label: str | SkipJsonSchema[None] = Field(None, description=NEW_LABEL_DESC)
     date: IsoDate | None = Field(None, description="ngày làm việc, YYYY-MM-DD")
     start: Clock | None = Field(None, description=START_DESC + "; cần có date")
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM' khi người dùng nói khoảng giờ (mã tự tính thời lượng)")
@@ -1945,7 +1983,9 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
             ),
             "existing": where,
         }
-    label = a.label_id if a.label_id and any(lb.id == a.label_id for lb in ctx.snap.labels) else "canhan"
+    label, err = label_args(ctx, a.label_id, a.new_label)
+    if err:
+        return {"error": err}
     if a.start is not None and a.date is None:
         return {"error": "Có giờ thì phải có ngày."}
     if err := _repeat_support_error(ctx, {"remind_before": a.remind_before}):
@@ -1976,7 +2016,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         where = "Hộp việc"
     if duration > LONG_DURATION:
         flags["long_duration"] = duration
-    args = {"title": title, "duration": duration, "label_id": label, "date": a.date, "start": a.start, "due": a.due}
+    args = {"title": title, "duration": duration, **label, "date": a.date, "start": a.start, "due": a.due}
     if a.remind_before is not None:
         args["remind_before"] = a.remind_before
     late = bool(a.due and a.date and a.date > a.due)
@@ -1992,7 +2032,10 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         ctx,
         "add_task",
         args,
-        f"Thêm “{title}” ({duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else "") + _remind_text(a.remind_before),
+        f"Thêm “{title}” ({duration} phút) vào {where}"
+        + (f", hạn {a.due}" if a.due else "")
+        + _remind_text(a.remind_before)
+        + _new_label_text(args),
         "medium" if late or broke or flags.get("conflicts") else "low",
     )
     return _op_reply(op, a.due if late else None, broke, flags)

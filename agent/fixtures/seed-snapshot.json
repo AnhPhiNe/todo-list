@@ -1977,5 +1977,6 @@
   "supportsTaskRemovalActions": true,
   "supportsRepeatEvery": true,
   "supportsRemindBefore": true,
-  "supportsSeriesUpdate": true
+  "supportsSeriesUpdate": true,
+  "supportsNewLabel": true
 }
