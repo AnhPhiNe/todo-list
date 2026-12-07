@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { useFreshKeys, useJustChanged } from '../../lib/feedback';
 import { mondayOf, streak, weekCount, weekStates, type DayState } from '../../lib/habits';
 import { Icon } from '../../components/Icon';
@@ -26,7 +26,7 @@ interface Props {
 }
 
 /** Một hàng thói quen: tick hôm nay, tên và tiến độ tuần, bảy ô tuần để tick bù, chuỗi ngày. */
-export function HabitRow({ habit: h, label, goalTitle, today, selected, onSelect, onToggle }: Props) {
+export const HabitRow = memo(function HabitRow({ habit: h, label, goalTitle, today, selected, onSelect, onToggle }: Props) {
   const cells = useMemo(() => weekStates(h, mondayOf(today), today), [h, today]);
   const s = useMemo(() => streak(h, today), [h, today]);
   const on = !!h.log[today];
@@ -118,4 +118,4 @@ export function HabitRow({ habit: h, label, goalTitle, today, selected, onSelect
       </div>
     </div>
   );
-}
+});
