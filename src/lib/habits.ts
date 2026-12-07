@@ -319,3 +319,15 @@ export function checkHabit(d: HabitDraft): HabitCheck {
   if (m === null) return { ok: false, error: 'Giờ nhắc chưa đúng', field: 'at' };
   return { ok: true, value: { name, perWeek, at: fmtClock(m) } };
 }
+
+/* ---------- gắn với mục tiêu ---------- */
+
+/** Mục tiêu mà thói quen đang giúp đạt. Trỏ tới mục tiêu không còn (ví dụ đã xóa ở máy khác) thì coi như chưa gắn. */
+export function goalOfHabit<G extends { id: string }>(h: Pick<Habit, 'goalId'>, goals: readonly G[]): G | null {
+  return h.goalId ? (goals.find((g) => g.id === h.goalId) ?? null) : null;
+}
+
+/** Các thói quen đang gắn với một mục tiêu, giữ thứ tự trong danh sách thói quen. */
+export function habitsOfGoal<H extends Pick<Habit, 'goalId'>>(habits: readonly H[], goalId: string): H[] {
+  return habits.filter((h) => h.goalId === goalId);
+}

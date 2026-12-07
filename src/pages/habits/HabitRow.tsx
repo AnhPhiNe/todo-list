@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useFreshKeys, useJustChanged } from '../../lib/feedback';
 import { mondayOf, streak, weekCount, weekStates, type DayState } from '../../lib/habits';
+import { Icon } from '../../components/Icon';
 import type { Habit, Label } from '../../store/types';
 import { Check, colorVar, dm, Flame, WL } from './parts';
 
@@ -15,6 +16,8 @@ const CLS: Record<DayState, string> = { done: 'd', rest: 'r', miss: 'm', future:
 interface Props {
   habit: Habit;
   label: Label;
+  /** tên mục tiêu thói quen đang giúp đạt (nếu có) */
+  goalTitle?: string;
   today: string;
   selected: boolean;
   onSelect: (id: string) => void;
@@ -23,7 +26,7 @@ interface Props {
 }
 
 /** Một hàng thói quen: tick hôm nay, tên và tiến độ tuần, bảy ô tuần để tick bù, chuỗi ngày. */
-export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle }: Props) {
+export function HabitRow({ habit: h, label, goalTitle, today, selected, onSelect, onToggle }: Props) {
   const cells = useMemo(() => weekStates(h, mondayOf(today), today), [h, today]);
   const s = useMemo(() => streak(h, today), [h, today]);
   const on = !!h.log[today];
@@ -38,7 +41,7 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
       style={colorVar(label.color)}
       data-id={h.id}
       role="group"
-      aria-label={`${h.name}, ${label.name}${h.at ? `, ${h.at}` : ''}, ${wn} trên ${h.perWeek} lần tuần này`}
+      aria-label={`${h.name}, ${label.name}${h.at ? `, ${h.at}` : ''}${goalTitle ? `, giúp đạt ${goalTitle}` : ''}, ${wn} trên ${h.perWeek} lần tuần này`}
       onClick={() => onSelect(h.id)}
     >
       <button
@@ -66,6 +69,12 @@ export function HabitRow({ habit: h, label, today, selected, onSelect, onToggle 
         <div className="mt" title={label.name}>
           <i aria-hidden="true" />
           {h.at ?? ''}
+          {goalTitle && (
+            <span className="hgoal" title={`Giúp đạt mục tiêu: ${goalTitle}`}>
+              <Icon name="goal" size={11} />
+              <span>{goalTitle}</span>
+            </span>
+          )}
         </div>
       </div>
       <div

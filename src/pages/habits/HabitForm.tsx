@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
-import { MAX_NAME, restPerWeek } from '../../lib/habits';
+import { goalOfHabit, MAX_NAME, restPerWeek } from '../../lib/habits';
 import { isRealEnter } from '../../lib/keys';
 import type { HabitForm as Form, HabitResult } from '../../store/habits';
-import type { Habit, Label } from '../../store/types';
+import type { Goal, Habit, Label } from '../../store/types';
 
 interface Props {
   /** null = thói quen mới */
   habit: Habit | null;
   labels: Label[];
+  /** có thì cho chọn mục tiêu thói quen giúp đạt */
+  goals?: Goal[];
   defaultLabelId: string;
   x: number;
   y: number;
@@ -21,15 +23,18 @@ interface Props {
 const PERS = [1, 2, 3, 4, 5, 6, 7];
 
 /** Cửa sổ nổi thêm hoặc sửa thói quen: tên, nhãn, số buổi mỗi tuần, giờ nhắc. Enter lưu, Esc đóng. */
-export function HabitFormPop({ habit, labels, defaultLabelId, x, y, onSubmit, onClose }: Props) {
+export function HabitFormPop({ habit, labels, goals, defaultLabelId, x, y, onSubmit, onClose }: Props) {
   const [name, setName] = useState(habit?.name ?? '');
   const [labelId, setLabelId] = useState(habit?.labelId ?? defaultLabelId);
   const [perWeek, setPerWeek] = useState(habit?.perWeek ?? 5);
   const [at, setAt] = useState(habit ? (habit.at ?? '') : '07:00');
+  const [goalId, setGoalId] = useState(() => (habit && goals ? (goalOfHabit(habit, goals)?.id ?? '') : ''));
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const atRef = useRef<HTMLInputElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  // chỉ hiện ô Mục tiêu khi có mục tiêu đang theo đuổi (hoặc thói quen đang gắn với một mục tiêu)
+  const goalChoices = (goals ?? []).filter((g) => !g.done || g.id === goalId);
 
   useEffect(() => {
     nameRef.current?.focus();
@@ -46,7 +51,7 @@ export function HabitFormPop({ habit, labels, defaultLabelId, x, y, onSubmit, on
   }, [onClose]);
 
   const save = () => {
-    const r = onSubmit({ name, labelId, perWeek, at });
+    const r = onSubmit({ name, labelId, perWeek, at, ...(goalChoices.length ? { goalId: goalId || null } : {}) });
     if (r.ok) return;
     setError({ msg: r.error, field: r.field });
     if (r.field === 'at') atRef.current?.focus();
@@ -119,6 +124,19 @@ export function HabitFormPop({ habit, labels, defaultLabelId, x, y, onSubmit, on
           }}
         />
         <div className="pnote">Để trống nếu không cần nhắc.</div>
+        {goalChoices.length > 0 && (
+          <>
+            <label htmlFor="hf-goal">Giúp đạt mục tiêu</label>
+            <select id="hf-goal" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
+              <option value="">Không gắn</option>
+              {goalChoices.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.title}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         {error && (
           <div className="perr" role="alert">
             {error.msg}

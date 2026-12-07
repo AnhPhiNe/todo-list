@@ -96,7 +96,10 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     nowMinutes,
     labels: d.labels.slice(0, MAX_AGENT_LABELS).map((l) => ({ id: l.id, name: l.name })),
     tasks: forAgent,
-    habits: d.habits.slice(0, MAX_AGENT_HABITS).map((h) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([k]) => k >= habitFrom && k <= today)) })),
+    // `goalId` (thói quen gắn mục tiêu) là dữ liệu riêng của app, chưa gửi cho Trợ lý
+    habits: d.habits
+      .slice(0, MAX_AGENT_HABITS)
+      .map(({ goalId: _goalId, ...h }) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([k]) => k >= habitFrom && k <= today)) })),
     goals: d.goals.slice(0, MAX_AGENT_GOALS),
     focus: cappedFocus,
     settings: { focusGoalMinutes: d.settings.focusGoalMinutes },
