@@ -19,11 +19,11 @@ import {
   dayName,
   groupTitle,
   goneReason,
+  groupPickable,
   groupByDay,
   hasNewerProposal,
   initialChoice,
   isMemoryOp,
-  needsOptIn,
   proposalHeading,
 } from './proposalParts';
 
@@ -53,12 +53,12 @@ export const ProposalCard = memo(function ProposalCard({ m, p, onDecide }: { m: 
   const stale = p.state === 'pending' && p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busy, series);
   const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
   const live = p.ops.filter((o) => !goneReason(p, o));
-  const toggleMany = (safeOps: AgentOp[]) => {
-    if (!safeOps.length) return;
+  const toggleMany = (pickable: AgentOp[]) => {
+    if (!pickable.length) return;
     setChosen((s) => {
       const n = new Set(s);
-      const all = safeOps.every((o) => n.has(o.id));
-      safeOps.forEach((o) => (all ? n.delete(o.id) : n.add(o.id)));
+      const all = pickable.every((o) => n.has(o.id));
+      pickable.forEach((o) => (all ? n.delete(o.id) : n.add(o.id)));
       return n;
     });
   };
@@ -70,9 +70,9 @@ export const ProposalCard = memo(function ProposalCard({ m, p, onDecide }: { m: 
       {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
       {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
       {groups.map(([day, ops]) => {
-        const safeOps = ops.filter((o) => !needsOptIn(o) && !goneReason(p, o));
-        const allSafe = safeOps.length > 0 && safeOps.every((o) => chosen.has(o.id));
-        const someSafe = safeOps.some((o) => chosen.has(o.id));
+        const pickable = groupPickable(p, ops);
+        const allPicked = pickable.length > 0 && pickable.every((o) => chosen.has(o.id));
+        const somePicked = pickable.some((o) => chosen.has(o.id));
         return (
           <div key={day || 'all'}>
             {day && ops.length === 1 && (
@@ -86,11 +86,11 @@ export const ProposalCard = memo(function ProposalCard({ m, p, onDecide }: { m: 
                 <input
                   type="checkbox"
                   ref={(el) => {
-                    if (el) el.indeterminate = someSafe && !allSafe;
+                    if (el) el.indeterminate = somePicked && !allPicked;
                   }}
-                  checked={allSafe}
-                  disabled={p.state !== 'pending' || safeOps.length === 0}
-                  onChange={() => toggleMany(safeOps)}
+                  checked={allPicked}
+                  disabled={p.state !== 'pending' || pickable.length === 0}
+                  onChange={() => toggleMany(pickable)}
                   aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
                 />
                 {groupTitle(day, ops)}
