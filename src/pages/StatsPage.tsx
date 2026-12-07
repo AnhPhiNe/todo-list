@@ -5,7 +5,8 @@ import { PageHeader } from '../components/PageHeader';
 import { HintToggle } from '../components/HintToggle';
 import { Icon } from '../components/Icon';
 import { DeltaArrow } from '../components/DeltaArrow';
-import { HabitWeeksChart, PlanActualChart, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
+import { PlanActualChart, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
+import { StatsHabits } from './StatsHabits';
 import {
   buildSeries,
   byLabel,
@@ -15,14 +16,11 @@ import {
   monotonePath,
   summarize,
   tasksDone,
-  windowDays,
   type Range,
   type SeriesPoint,
 } from '../lib/stats';
-import { compareRanges, fmtCompact, habitRateByWeek, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
-import { addDays, fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
-import { streak } from '../lib/habits';
-import { Flame as FlameIcon } from './habits/parts';
+import { compareRanges, fmtCompact, hasMoveData, missedTasks, mostMoved, planVsActual } from '../lib/insights';
+import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { ProgressRing } from '../components/ProgressRing';
 import { useFirstViewToday } from '../lib/feedback';
 import { useHint } from '../lib/hint';
@@ -76,7 +74,7 @@ function CmpItem({ value, fmt, unit, full }: { value: number | null; fmt: (n: nu
   if (value === 0) {
     return (
       <span className="cmp" role="img" aria-label={`Bằng kỳ trước, ${full}`}>
-        <b>= kỳ trước</b> {unit}
+        <b>Ngang kỳ trước</b>
       </span>
     );
   }
@@ -120,7 +118,6 @@ export function StatsPage() {
   const [chartRef, size] = useSize<HTMLDivElement>();
 
   const goal = data.settings.focusGoalMinutes;
-  const days = windowDays(range);
   const labelOf = (id: string) => data.labels.find((l) => l.id === id);
 
   const series = useMemo(() => buildSeries(range, today, data.focus), [range, today, data.focus]);
@@ -131,38 +128,27 @@ export function StatsPage() {
   const gold = useMemo(() => goldenHours(data.focus, today, range), [data.focus, today, range]);
   const cmp = useMemo(() => compareRanges(data, today, range), [data, today, range]);
   const plan = useMemo(() => planVsActual(data.tasks, data.focus, today), [data.tasks, data.focus, today]);
-  const habitWeeks = useMemo(() => habitRateByWeek(data.habits, today), [data.habits, today]);
   const moved = useMemo(() => mostMoved(data.tasks, today, range), [data.tasks, today, range]);
   const missed = useMemo(() => missedTasks(data.tasks, today, now, range), [data.tasks, today, now, range]);
   const planTotal = plan.reduce((a, d) => a + d.planned, 0);
   const actualTotal = plan.reduce((a, d) => a + d.actual, 0);
   const planPct = planTotal ? Math.min(100, Math.round((actualTotal / planTotal) * 100)) : 0;
-  /** từng thói quen trong khoảng xem: tỉ lệ giữ, số lần làm, chuỗi hiện tại (chỉ đọc dữ liệu sẵn có) */
-  const perHabit = useMemo(() => {
-    const from = addDays(today, -(windowDays(range) - 1));
-    return data.habits
-      .map((h) => ({
-        id: h.id,
-        name: h.name,
-        perWeek: h.perWeek,
-        color: data.labels.find((l) => l.id === h.labelId)?.color ?? '#9BF0C6',
-        pct: habitRate([h], today, range),
-        got: Object.keys(h.log).filter((d) => h.log[d] && d >= from && d <= today).length,
-        streak: streak(h, today),
-      }))
-      .sort((a, b) => b.pct - a.pct || b.streak - a.streak);
-  }, [data.habits, data.labels, today, range]);
-  const topStreak = perHabit.reduce<{ n: number; name: string } | null>((a, r) => (!a || r.streak > a.n ? { n: r.streak, name: r.name } : a), null);
   const rangeName = range === 90 ? '3 tháng' : `${range} ngày`;
   const best = series.reduce<SeriesPoint | null>((a, p) => (!a || p.minutes > a.minutes ? p : a), null);
   const hit = series.filter((p) => p.minutes >= goal).length;
   const empty = summary.totalMinutes === 0;
   const hasAny = data.focus.length > 0;
   const shareSum = shares.reduce((a, s) => a + s.minutes, 0) || 1;
-  const avgTasks = (done / days).toFixed(1).replace('.', ',');
 
   const showTip = (x: number, y: number, title: string, text: string) => setTip({ x: Math.max(100, Math.min(innerWidth - 100, x)), y: Math.max(58, y), title, text });
   const hideTip = () => setTip(null);
+  /** Xếp lại việc bị lỡ: mở trình sửa việc sẵn có của app (tham số editTask, xem LinkedTaskEditor) để chọn ngày giờ mới. */
+  const reschedule = (id: string) =>
+    setSp((p) => {
+      const n = new URLSearchParams(p);
+      n.set('editTask', id);
+      return n;
+    });
 
   /* ----- biểu đồ chính: một tông tím oải hương dịu (sáng = đạt, mờ = chưa đạt) ----- */
   const W = size.w;
@@ -356,7 +342,7 @@ export function StatsPage() {
         <StatsPanel tab={tab} className="st-panel st-fade">
         {tab === 'tap-trung' && (
           <>
-        {/* Tầng tổng kết gọn mắt: ít chữ, tương phản mềm đồng đều */}
+        {/* Tầng tổng kết: vòng đạt mục tiêu + con số chính bên trái, so với kỳ trước bên phải */}
         <div className="st-top">
           <div className="st-lead">
             {!empty && (
@@ -376,44 +362,22 @@ export function StatsPage() {
                 Tổng <strong>{fmtCompact(summary.totalMinutes)}</strong>
                 {!empty && (
                   <>
-                    {' · '}đạt mục tiêu <strong>{hit}/{n}</strong> {range === 90 ? 'tuần' : 'ngày'}
+                    {' · '}
+                    <strong>{hit}</strong> {range === 90 ? 'tuần' : 'ngày'} đạt mục tiêu {fmtCompact(goal)}
                   </>
                 )}
               </div>
             </div>
           </div>
-          <div className="st-ledger">
-            <div className="st-stat">
-              <small>Việc hoàn thành</small>
-              <b>{done}</b>
-              <div className="sub2">{avgTasks} / ngày</div>
-            </div>
-            <div className="st-stat">
-              <small>Duy trì thói quen</small>
-              {data.habits.length === 0 ? (
-                <div className="sub2">Chưa có thói quen nào.</div>
-              ) : (
-                <div className="st-stat-ring">
-                  <ProgressRing pct={hRate} size={40} stroke={4.5} label={`Duy trì thói quen ${hRate}%`} />
-                  <b style={{ color: '#9BF0C6', marginTop: 0 }}>{hRate}%</b>
-                </div>
-              )}
-            </div>
+          {/* So với kỳ trước: chỉ số tập trung (việc xong và thói quen có so sánh ở tab riêng) */}
+          <div className="st-cmp" role="group" aria-label={`So với ${rangeName} liền trước`}>
+            <span className="st-cmp-h">So với {rangeName} trước</span>
+            {cmp.focusAvg === null ? (
+              <span className="st-cmp-none">Chưa có kỳ trước để so</span>
+            ) : (
+              <CmpItem value={Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="mỗi ngày" full="tập trung mỗi ngày" />
+            )}
           </div>
-        </div>
-
-        {/* So với khoảng cùng độ dài liền trước */}
-        <div className="st-cmp" role="group" aria-label={`So với ${rangeName} liền trước`}>
-          <span className="st-cmp-h">So với {rangeName} trước</span>
-          {cmp.focusAvg === null && cmp.done === null && cmp.habit === null ? (
-            <span className="st-cmp-none">Chưa có dữ liệu của kỳ trước để so sánh.</span>
-          ) : (
-            <>
-              <CmpItem value={cmp.focusAvg === null ? null : Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="tập trung/ngày" full="tập trung mỗi ngày" />
-              <CmpItem value={cmp.done} fmt={(n) => `${n} việc`} unit="" full="việc xong" />
-              <CmpItem value={cmp.habit} fmt={(n) => `${n}%`} unit="thói quen" full="tỉ lệ thói quen" />
-            </>
-          )}
         </div>
 
         {/* Biểu đồ trung tâm: Nhịp tập trung */}
@@ -598,7 +562,15 @@ export function StatsPage() {
               <div className="kpi">
                 <Icon name="flag" />
                 <span>
-                  <b>{done}</b>
+                  <b>
+                    {done}
+                    {cmp.done !== null && cmp.done !== 0 && (
+                      <small className={'kpi-d' + (cmp.done > 0 ? ' up' : '')} aria-label={`${cmp.done > 0 ? 'nhiều hơn' : 'ít hơn'} kỳ trước ${Math.abs(cmp.done)} việc`}>
+                        <DeltaArrow up={cmp.done > 0} />
+                        {Math.abs(cmp.done)}
+                      </small>
+                    )}
+                  </b>
                   <em>việc xong</em>
                 </span>
               </div>
@@ -681,6 +653,9 @@ export function StatsPage() {
                           {WEEKDAY_SHORT[weekday(t.date!)]} {fmtDayMonth(t.date!)}
                           {t.start !== undefined ? ` · ${fmtClock(t.start)}` : ''}
                         </span>
+                        <button type="button" className="rl-act" aria-label={`Xếp lại: ${t.title}`} title="Chọn ngày giờ mới" onClick={() => reschedule(t.id)}>
+                          Xếp lại
+                        </button>
                       </li>
                     ))}
                     {missed.length > 5 && <li className="rl-more">và {missed.length - 5} việc khác</li>}
@@ -707,71 +682,7 @@ export function StatsPage() {
         )}
 
         {tab === 'thoi-quen' && (
-          <div className="hb">
-            <section className="lsec hb-hero" aria-label="Duy trì thói quen">
-              <div className="sec">
-                Duy trì thói quen<span>{rangeName}</span>
-              </div>
-              <div className="hb-ring">
-                <ProgressRing pct={hRate} size={112} stroke={10} color={['#7CE3B0', '#CFFBE4']} label={`Duy trì thói quen ${hRate}% trong ${rangeName}`}>
-                  <span className="hb-big">{hRate}%</span>
-                </ProgressRing>
-                <div className="hb-side">
-                  {cmp.habit !== null && (
-                    <span className={'hb-delta' + (cmp.habit > 0 ? ' up' : '')}>
-                      {cmp.habit !== 0 && <DeltaArrow up={cmp.habit > 0} />}
-                      {cmp.habit === 0 ? 'Giữ nhịp như kỳ trước' : `${Math.abs(cmp.habit)}% so với kỳ trước`}
-                    </span>
-                  )}
-                  {topStreak && topStreak.n > 0 && (
-                    <span className={'hb-streak' + (topStreak.n >= 7 ? ' hot' : '')} title={`Chuỗi dài nhất đang giữ: ${topStreak.name}`}>
-                      <FlameIcon />
-                      <b>{topStreak.n}</b> ngày
-                      <em>{topStreak.name}</em>
-                    </span>
-                  )}
-                </div>
-              </div>
-            </section>
-            <section className="lsec hb-chart" aria-label="Giữ thói quen theo tuần">
-              <div className="sec">
-                Giữ thói quen theo tuần
-                <span className="fixed" title="Biểu đồ này luôn xem 8 tuần gần nhất, không đổi theo 7 ngày / 30 ngày / 3 tháng">
-                  Luôn 8 tuần
-                </span>
-              </div>
-              {habitWeeks.every((w) => w.pct === null) ? (
-                <p className="note">Chưa có thói quen nào được làm. Khi bạn tưới bụi cây đầu tiên, đường này sẽ hiện ra.</p>
-              ) : (
-                <HabitWeeksChart weeks={habitWeeks} rise={rise} />
-              )}
-            </section>
-            {perHabit.length > 0 && (
-              <section className="lsec hb-list" aria-label={`Từng thói quen, ${rangeName}`}>
-                <div className="sec">
-                  Từng thói quen<span>{rangeName}</span>
-                </div>
-                <ul className="hrows">
-                  {perHabit.map((r) => (
-                    <li key={r.id} title={`${r.name}: làm ${r.got} lần trong ${rangeName}, mục tiêu ${r.perWeek} lần mỗi tuần`}>
-                      <span className="hr-nm">
-                        <i style={{ background: r.color }} aria-hidden="true" />
-                        <em>{r.name}</em>
-                      </span>
-                      <span className="hr-bar" role="img" aria-label={`${r.pct}%`}>
-                        <i style={{ width: `${Math.max(3, r.pct)}%`, background: r.color }} />
-                      </span>
-                      <b className="hr-p">{r.pct}%</b>
-                      <span className={'hr-sk' + (r.streak >= 7 ? ' hot' : '') + (r.streak ? '' : ' none')} aria-label={`chuỗi ${r.streak} ngày`}>
-                        <FlameIcon />
-                        {r.streak}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
+          <StatsHabits habits={data.habits} labels={data.labels} today={today} range={range} rangeName={rangeName} rate={hRate} delta={cmp.habit} showTip={showTip} hideTip={hideTip} />
         )}
         </StatsPanel>
       </div>
