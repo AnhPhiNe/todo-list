@@ -1,0 +1,9 @@
+/* Bộ chọn hạn chót mục tiêu (GoalDuePicker): giống nhau ở máy tính và điện thoại */
+.gdue{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.gdue>button,.gdue-pick{height:32px;padding:0 13px;border-radius:10px;font:700 13.5px var(--fb);background:rgba(255,255,255,.08);color:var(--tx2);border:1px solid rgba(255,255,255,.12);display:inline-flex;align-items:center;gap:7px;transition:background .15s;font-variant-numeric:tabular-nums;cursor:pointer}
+.gdue>button:hover,.gdue-pick:hover{background:rgba(255,255,255,.13);color:#fff}
+.gdue>button.on,.gdue-pick.on{background:#fff;color:#13221A;border-color:#fff}
+.gdue-pick{position:relative}
+.gdue-pick input[type=date]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;color-scheme:dark}
+.gdue-pick:focus-within{outline:2px solid #FFD27A;outline-offset:2px}
+.gdue--lg>button,.gdue--lg .gdue-pick{height:44px;padding:0 14px;border-radius:12px;font-size:14px}
