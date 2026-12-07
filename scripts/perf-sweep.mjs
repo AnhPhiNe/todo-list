@@ -34,7 +34,15 @@ for (let i = 0; i < 60; i++) {
 await new Promise((r) => ws.addEventListener('open', r));
 let id = 0; const wait = new Map();
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); } });
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+// lệnh nào treo quá 90 giây (trang kẹt, Chrome chết) thì trả lỗi để cả lượt đo không đứng im mãi
+const send = (method, params = {}) =>
+  new Promise((r) => {
+    const i = ++id;
+    const t = setTimeout(() => { wait.delete(i); r({ result: { exceptionDetails: { text: `timeout ${method}` } } }); }, 90000);
+    wait.set(i, (m) => { clearTimeout(t); r(m); });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
+ws.addEventListener('close', () => { console.error('Chrome đã đóng kết nối'); process.exit(1); });
 const ev = async (expr) => {
   const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
   if (r.result?.exceptionDetails) return { error: (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text || '').slice(0, 200) };
