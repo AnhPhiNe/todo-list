@@ -185,6 +185,10 @@ class Snapshot(Camel):
     # app áp được chuỗi cách tuần / hằng tháng và nhắc riêng (bản cũ bỏ qua các trường này nên Trợ lý không đề xuất chúng)
     supports_repeat_every: bool = False
     supports_remind_before: bool = False
+    # app áp được update_series (sửa tên, thời lượng, nhãn, ngày kết thúc, nhắc hay dừng cả chuỗi từ một ngày)
+    supports_series_update: bool = False
+    # app tạo được nhãn mới khi áp đề xuất thêm việc / chuỗi (new_label)
+    supports_new_label: bool = False
 
     @field_validator("memories")
     @classmethod
@@ -194,7 +198,17 @@ class Snapshot(Camel):
 
 
 OpType = Literal[
-    "schedule", "add_task", "move", "complete", "update_task", "remember", "forget", "add_series", "move_series", "reschedule_series"
+    "schedule",
+    "add_task",
+    "move",
+    "complete",
+    "update_task",
+    "remember",
+    "forget",
+    "add_series",
+    "move_series",
+    "reschedule_series",
+    "update_series",
 ]
 
 

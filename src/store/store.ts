@@ -8,8 +8,9 @@ import { appDataSchema, MAX_SERIES_TITLE, type AppData, type Task, type Label, t
 import { createSeries, dayOfMonth, extendRepeatingTasks, firstRepeatDate, seriesMonthDay, validRemind } from './repeat';
 import { stampMoves } from '../lib/insights';
 
-/** Màu gợi ý cho nhãn mới. */
-export const LABEL_SWATCHES = ['#C9B6FF', '#FF8A8A', '#6FD3E0', '#E6D26F', '#B5E36B', '#FF9AE0'];
+import { LABEL_SWATCHES } from './labelColors';
+
+export { LABEL_SWATCHES };
 
 const STORAGE_KEY = 'nhip-v2';
 const VERSION = 1;

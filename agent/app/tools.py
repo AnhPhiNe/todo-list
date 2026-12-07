@@ -104,6 +104,10 @@ RemindArg = Annotated[int | SkipJsonSchema[None], _remind_in(0)]
 RemindEditArg = Annotated[int | SkipJsonSchema[None], _remind_in(-1)]
 
 
+NEW_LABEL_DESC = "tên nhãn MỚI (≤30 ký tự) cho cả nhóm khi không nhãn nào hợp; thay label_id"
+MAX_LABEL_NAME = 30
+
+
 # mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
 TASK_ID_DESC = "id việc từ get_tasks; buổi lặp có id dạng <series_id>:YYYY-MM-DD"
 START_DESC = CLOCK_DESC + ", phút chia hết cho 5 (giữ đúng giờ người dùng nói, như 8:55)"
@@ -160,10 +164,18 @@ class Ctx:
         return out
 
     def rescheduled_from(self, series_id: str | None) -> str | None:
-        """Ngày bắt đầu lịch mới nếu chuỗi này đã có đề xuất reschedule_series trong lượt."""
+        """Ngày bắt đầu lịch mới nếu chuỗi này đã có đề xuất reschedule_series (hay update_series: từ from_date) trong lượt."""
         return next(
-            (op.args["first_date"] for op in self.ops if op.type == "reschedule_series" and op.args.get("series_id") == series_id), None
+            (
+                op.args["first_date"] if op.type == "reschedule_series" else op.args["from_date"]
+                for op in self.ops
+                if op.type in ("reschedule_series", "update_series") and op.args.get("series_id") == series_id
+            ),
+            None,
         )
+
+    def series(self, series_id: Any) -> TaskSeries | None:
+        return next((s for s in self.snap.task_series if s.id == series_id), None)
 
     def label_name(self, label_id: str) -> str:
         return next((lb.name for lb in self.snap.labels if lb.id == label_id), label_id)
@@ -215,6 +227,10 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
                 out.append(Ev(op.id, a["title"], day, a["start"], a["duration"], False))
         elif op.type in ("schedule", "move", "add_task") and a.get("date") == day and a.get("start") is not None:
             out.append(Ev(a.get("task_id") or op.id, a.get("title", ""), day, a["start"], a["duration"], False))
+        elif op.type == "update_series":
+            s = ctx.series(a.get("series_id"))
+            if s and not a.get("stop") and s.start is not None and _update_occurs(ctx, a, s, day):
+                out.append(Ev(f"{s.id}:{day}", a.get("title") or s.title, day, s.start, a.get("duration") or s.duration, False))
         elif (
             op.type == "update_task"
             and a.get("duration") is not None
@@ -245,6 +261,24 @@ def _op_occurs(a: dict[str, Any], d: date) -> bool:
 def _follows_template(t: Task, s: TaskSeries) -> bool:
     """Bản ghi của buổi lặp còn đúng mẫu chuỗi (chưa dời, chưa đổi giờ, chưa xong): đổi lịch chuỗi thì nó đi theo lịch mới."""
     return t.status == "scheduled" and t.date == t.repeat_on and t.start == s.start
+
+
+def _new_until(a: dict[str, Any], s: TaskSeries) -> str | None:
+    """Ngày kết thúc của chuỗi sau đề xuất update_series ('' = bỏ ngày kết thúc)."""
+    return s.until if a.get("until") is None else (a["until"] or None)
+
+
+def _kept_occurrence(ctx: Ctx, s: TaskSeries, day: str) -> bool:
+    """Kỳ này của chuỗi đã có bản ghi sửa riêng (dời, đổi giờ, xong): sửa cả chuỗi không đụng tới nó."""
+    return any(t.repeat_series_id == s.id and t.repeat_on == day and not _follows_template(t, s) for t in ctx.snap.tasks)
+
+
+def _update_occurs(ctx: Ctx, a: dict[str, Any], s: TaskSeries, day: str) -> bool:
+    """Chuỗi có buổi theo mẫu mới vào ngày này sau đề xuất update_series (không tính kỳ đã sửa riêng)."""
+    until = _new_until(a, s)
+    if day < a["from_date"] or (until and day > until) or _kept_occurrence(ctx, s, day):
+        return False
+    return series_occurs(s.model_copy(update={"until": None}), date.fromisoformat(day))
 
 
 def _follows_rescheduled(ctx: Ctx, t: Task) -> bool:
@@ -495,6 +529,33 @@ def _existing_same(ctx: Ctx, title: str) -> Task | None:
     return None
 
 
+def label_args(ctx: Ctx, label_id: Any, new_label: Any) -> tuple[dict[str, Any], str | None]:
+    """Nhãn của việc / chuỗi mới: {"label_id"} có sẵn (bỏ trống hay sai thì Cá nhân), hoặc {"new_label"} để app tạo khi áp.
+    Nhãn mới trùng tên (bỏ dấu, hoa thường) với nhãn có sẵn thì dùng nhãn đó; trùng nhãn mới của đề xuất khác trong lượt thì
+    lấy đúng tên đó, để app chỉ tạo MỘT nhãn. Dùng chung cho công cụ và guard_ops."""
+    if new_label is None:
+        ok = isinstance(label_id, str) and any(lb.id == label_id for lb in ctx.snap.labels)
+        return {"label_id": label_id if ok else "canhan"}, None
+    if label_id:
+        return {}, "Chỉ truyền label_id (nhãn có sẵn) hoặc new_label (nhãn mới), không cả hai."
+    if not ctx.snap.supports_new_label:
+        return {}, "Phiên bản ứng dụng này chưa tạo được nhãn mới. Dùng nhãn có sẵn hoặc bỏ trống."
+    name = " ".join(new_label.split()) if isinstance(new_label, str) else ""
+    if not name or len(name) > MAX_LABEL_NAME or not _norm(name):
+        return {}, f"Tên nhãn mới từ 1 đến {MAX_LABEL_NAME} ký tự."
+    key = _norm(name)
+    if existing := next((lb for lb in ctx.snap.labels if _norm(lb.name) == key), None):
+        return {"label_id": existing.id}, None
+    same = next(
+        (op.args["new_label"] for op in ctx.ops if isinstance(op.args.get("new_label"), str) and _norm(op.args["new_label"]) == key), name
+    )
+    return {"new_label": same}, None
+
+
+def _new_label_text(args: dict[str, Any]) -> str:
+    return f" · nhãn mới “{args['new_label']}”" if args.get("new_label") else ""
+
+
 def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str = "low") -> Op:
     op = Op(id=f"op{len(ctx.ops) + 1}", type=type_, args=args, preview=preview, risk=risk)  # type: ignore[arg-type]
     ctx.ops.append(op)
@@ -526,6 +587,7 @@ class AddSeriesArgs(BaseModel):
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM' nếu người dùng nói khoảng giờ (mã tự tính thời lượng)")
     duration: int | None = Field(None, ge=5, le=MAX_DURATION, description="thời lượng mỗi buổi (phút) khi không có end")
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
+    new_label: str | SkipJsonSchema[None] = Field(None, description=NEW_LABEL_DESC)
     skip_conflicts: bool = Field(False, description="true CHỈ khi người dùng muốn bỏ qua các buổi trùng giờ việc khác")
 
 
@@ -770,22 +832,13 @@ def _review_series(
         tail += f" Bỏ {len(args['skipped'])} buổi trùng giờ."
     remind = _remind_text(args.get("remind_before"))
     preview = (
-        f"{action} · {args['title']} · {_rule_text(weekdays, every, month_day)}, {times}{ending}{remind}. "
+        f"{action} · {args['title']} · {_rule_text(weekdays, every, month_day)}, {times}{ending}{remind}{_new_label_text(args)}. "
         f"Các buổi đầu: {', '.join(upcoming)}.{tail}"
     )
     op = _new_op(ctx, kind or ("move_series" if source else "add_series"), args, preview, "medium" if rule or conflicts else "low")
     flags: dict[str, Any] = {}
     if conflicts:
-        # Gom theo việc bị trùng: chuỗi dài thường trùng cùng một việc lặp ở mọi buổi, kể từng ngày chỉ làm phình kết quả
-        # (24 chuỗi trong một lượt thì bị cắt bớt). Mỗi việc: số buổi và buổi đầu, đủ để nói rõ với người dùng.
-        groups: dict[tuple[str, str], list[str]] = {}
-        for c in conflicts:
-            groups.setdefault((c["title"], c.get("time", "")), []).append(c["date"])
-        shown = [
-            f"{title} {time}".strip() + f": {len(days)} buổi, từ {short_label(date.fromisoformat(min(days)))}"
-            for (title, time), days in sorted(groups.items(), key=lambda kv: (-len(kv[1]), min(kv[1])))[:5]
-        ]
-        flags["conflicts"] = shown + ([f"… và {len(groups) - 5} việc trùng khác"] if len(groups) > 5 else [])
+        flags["conflicts"] = _conflict_groups(conflicts)
     for k in ("over_capacity", "off_hours", "long_duration"):
         if k in args:
             flags[k] = args[k]
@@ -796,6 +849,19 @@ def _review_series(
         out["first_date"] = args["first_date"]
         out["note"] = (shift_note + " " + out.get("note", "")).strip()
     return out
+
+
+def _conflict_groups(conflicts: list[dict[str, str]]) -> list[str]:
+    """Gom chỗ trùng theo việc bị trùng: chuỗi dài thường trùng cùng một việc lặp ở mọi buổi, kể từng ngày chỉ làm phình kết quả
+    (24 chuỗi trong một lượt thì bị cắt bớt). Mỗi việc: số buổi và buổi đầu, đủ để nói rõ với người dùng."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    for c in conflicts:
+        groups.setdefault((c["title"], c.get("time", "")), []).append(c["date"])
+    shown = [
+        f"{title} {time}".strip() + f": {len(days)} buổi, từ {short_label(date.fromisoformat(min(days)))}"
+        for (title, time), days in sorted(groups.items(), key=lambda kv: (-len(kv[1]), min(kv[1])))[:5]
+    ]
+    return shown + ([f"… và {len(groups) - 5} việc trùng khác"] if len(groups) > 5 else [])
 
 
 def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
@@ -822,6 +888,11 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
     args["title"] = " ".join(a.title.split())
     if not args["title"]:
         return {"error": "Cần tên cho chuỗi lịch."}
+    label, err = label_args(ctx, a.label_id, a.new_label)
+    if err:
+        return {"error": err}
+    args.pop("new_label")
+    args |= {"label_id": None} | label
     # cùng tên mà khác giờ là hai chuỗi thật (lớp 11A15 dạy thứ 2 lúc 14:50 và thứ 6 lúc 13:00); chỉ chặn bản trùng giờ
     # và trùng thứ (cùng ngày trong tháng với chuỗi hằng tháng), tức gọi lại đúng chuỗi đó lần hai
     dup = _same_new(ctx, "add_series", args["title"])
@@ -863,13 +934,14 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
 def _series_pending(ctx: Ctx, series_id: str) -> bool:
     """Chuỗi đã có đề xuất đổi mẫu lặp (dời nhánh, đổi lịch) trong lượt: đề xuất thứ hai sẽ lệch điều kiện khi app áp."""
     return any(
-        op.type in ("move_series", "reschedule_series") and (op.args.get("source_series_id") or op.args.get("series_id")) == series_id
+        op.type in ("move_series", "reschedule_series", "update_series")
+        and (op.args.get("source_series_id") or op.args.get("series_id")) == series_id
         for op in ctx.ops
     )
 
 
 SERIES_ONCE = (
-    "Chuỗi này đã có một đề xuất đổi lịch trong lượt; app chỉ áp được một thay đổi mẫu lặp cho mỗi chuỗi mỗi lần duyệt. "
+    "Chuỗi này đã có một đề xuất đổi lịch hay sửa chuỗi trong lượt; app chỉ áp được một thay đổi mẫu lặp cho mỗi chuỗi mỗi lần duyệt. "
     "Đổi thứ hoặc giờ của cả chuỗi thì dùng MỘT propose_reschedule_series (thay cho nhiều propose_move_series); "
     "các nhánh cần giờ khác nhau thì đề xuất một nhánh và nói phần còn lại để lượt sau."
 )
@@ -1001,6 +1073,156 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
     return _review_series(trial, args, kind="reschedule_series", action=f"Đổi lịch chuỗi từ {frm} (trước: {before})")
 
 
+class UpdateSeriesArgs(BaseModel):
+    """Sửa CẢ một chuỗi lặp từ from_date trở đi: tên, thời lượng, nhãn, ngày kết thúc, nhắc; hoặc stop=true để dừng lặp (chuỗi
+    chưa có buổi nào đã qua thì bị xóa hẳn). Buổi trước from_date và buổi đã sửa riêng giữ nguyên."""
+
+    series_id: str = Field(description="series_id từ get_tasks")
+    from_date: IsoDate | None = Field(None, description="từ ngày này, YYYY-MM-DD; bỏ trống = hôm nay")
+    title: str | SkipJsonSchema[None] = Field(None, min_length=1, max_length=120)
+    duration: int | SkipJsonSchema[None] = Field(None, ge=5, le=MAX_DURATION, description="phút mỗi buổi")
+    label_id: str | SkipJsonSchema[None] = None
+    until: str | SkipJsonSchema[None] = Field(None, description="ngày kết thúc YYYY-MM-DD, '' = lặp không ngày kết thúc")
+    remind_before: RemindEditArg = Field(None, description=REMIND_EDIT_DESC)
+    stop: bool = Field(False, description="dừng lặp từ from_date; chỉ khi người dùng yêu cầu rõ")
+
+
+def _short_date(iso: str) -> str:
+    d = date.fromisoformat(iso)
+    return f"{d.day}/{d.month}"
+
+
+def _valid_date(v: str) -> bool:
+    try:
+        return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)) and bool(date.fromisoformat(v))
+    except ValueError:
+        return False
+
+
+def _has_past(s: TaskSeries, frm: str) -> bool:
+    """Chuỗi đã có buổi theo mẫu trước frm (khớp seriesHasOccurrenceBefore của app): dừng thì chỉ kết thúc, không xóa hẳn."""
+    first, end = date.fromisoformat(s.first_date), date.fromisoformat(frm)
+    if s.until:
+        end = min(end, date.fromisoformat(s.until) + timedelta(days=1))
+    return any(series_occurs(s, first + timedelta(days=i)) for i in range(max(0, (end - first).days)))
+
+
+def _update_conflicts(ctx: Ctx, args: dict[str, Any], s: TaskSeries) -> tuple[list[dict[str, str]], bool, str]:
+    """Buổi kéo dài (thời lượng mới) trùng giờ việc khác: (chỗ trùng, danh sách chưa đủ mọi buổi, điều đã nhớ bị trái)."""
+    assert s.start is not None
+    dur, frm = args["duration"], date.fromisoformat(args["from_date"])
+    until = _new_until(args, s)
+    end = date.fromisoformat(until) if until else date.max
+    last = min(end, frm + timedelta(days=FULL_SCAN_DAYS))
+    out: list[dict[str, str]] = []
+    rule = ""
+    for i in range((last - frm).days + 1):
+        iso = (frm + timedelta(days=i)).isoformat()
+        if not _update_occurs(ctx, args, s, iso):
+            continue
+        own = next((t.id for t in ctx.snap.tasks if t.repeat_series_id == s.id and t.repeat_on == iso), f"{s.id}:{iso}")
+        out += [
+            {"date": iso, "title": e.title, "time": f"{fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)}"}
+            for e in _busy(ctx, iso, own) + _calendar_busy(ctx, iso)
+            if overlaps(e.start, e.duration, s.start, dur)
+        ]
+        rule = rule or _breaks_rule(ctx, iso, s.start, dur)
+    return out, bool(out) and (len(out) > MAX_LISTED_CONFLICTS or last < end), rule
+
+
+def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
+    if not ctx.snap.supports_series_update:
+        return {"error": "Phiên bản ứng dụng này chưa hỗ trợ sửa hay dừng cả chuỗi. Hãy nhờ người dùng tải lại Nhịp."}
+    source = ctx.series(a.series_id)
+    if not source:
+        return {"error": f"Không có chuỗi id {a.series_id}. Dùng get_tasks(series_only=true) để tìm id chuỗi."}
+    if _series_pending(ctx, source.id):
+        return {"error": SERIES_ONCE}
+    frm = a.from_date or ctx.snap.today
+    if frm < ctx.snap.today:
+        return {"error": "Không sửa chuỗi từ một ngày đã qua."}
+    frm = max(frm, source.first_date)
+    if source.until and frm > source.until:
+        return {"error": f"Chuỗi đã kết thúc ngày {source.until}, không còn buổi nào để sửa."}
+    args: dict[str, Any] = {"series_id": source.id, "from_date": frm}
+    parts: list[str] = []
+    if a.stop:
+        if any(v is not None for v in (a.title, a.duration, a.label_id, a.until, a.remind_before)):
+            return {"error": "Dừng lặp thì đề xuất riêng, không kèm sửa tên, thời lượng, nhãn, ngày kết thúc hay nhắc."}
+        args["stop"] = True
+    else:
+        title = " ".join(a.title.split()) if a.title is not None else source.title
+        if not title:
+            return {"error": "Tên chuỗi không được để trống."}
+        if title != source.title:
+            args["title"] = title
+            parts.append(f"tên “{title}”")
+        if a.duration is not None and a.duration != source.duration:
+            if source.start is not None and source.start + a.duration > GRID_END:
+                return {"error": "Lịch chỉ hiển thị tới 24:00: thời lượng mới làm các buổi kết thúc sau nửa đêm. Nói rõ với người dùng."}
+            args["duration"] = a.duration
+            parts.append(f"{source.duration}′ → {a.duration}′")
+        if a.label_id is not None and a.label_id != source.label_id:
+            if not any(lb.id == a.label_id for lb in ctx.snap.labels):
+                return {"error": f"Không có nhãn id {a.label_id}."}
+            args["label_id"] = a.label_id
+            parts.append(f"nhãn {ctx.label_name(a.label_id)}")
+        if a.until == "" and source.until:
+            args["until"] = ""
+            parts.append("bỏ ngày kết thúc")
+        elif a.until:
+            if not _valid_date(a.until):
+                return {"error": "until phải là ngày YYYY-MM-DD, hoặc '' để bỏ ngày kết thúc."}
+            if a.until < frm:
+                return {"error": f"Ngày kết thúc phải từ {frm} trở đi."}
+            if a.until != source.until:
+                args["until"] = a.until
+                parts.append(f"đến {_short_date(a.until)}")
+        if a.remind_before is not None:
+            if not ctx.snap.supports_remind_before:
+                return {"error": "Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng. Hãy nhờ người dùng tải lại Nhịp."}
+            if (None if a.remind_before == -1 else a.remind_before) != source.remind_before:
+                args["remind_before"] = a.remind_before
+                parts.append(_remind_text(a.remind_before).removeprefix(" · "))
+        if not parts:
+            return {"error": "Chưa có thay đổi nào so với chuỗi hiện tại."}
+    _, every, month_day = series_rule(source)
+    # điều kiện tiên quyết: app từ chối nếu chuỗi đã đổi từ lúc Trợ lý đọc
+    args |= {
+        "source_title": source.title,
+        "source_duration": source.duration,
+        "source_label_id": source.label_id,
+        "source_first_date": source.first_date,
+        "source_until": source.until,
+        "source_start": source.start,
+        "source_weekdays": source.weekdays,
+        "source_remind_before": source.remind_before,
+    }
+    if every > 1:
+        args["source_every_weeks"] = every
+    if month_day:
+        args["source_month_day"] = month_day
+    if a.stop:
+        preview = f"Dừng lặp “{source.title}” từ {_short_date(frm)}" if _has_past(source, frm) else f"Xóa chuỗi “{source.title}”"
+    else:
+        preview = f"Cả chuỗi “{source.title}” từ {_short_date(frm)}: " + ", ".join(parts)
+    flags: dict[str, Any] = {}
+    rule = ""
+    if "duration" in args and args["duration"] > source.duration and source.start is not None:
+        conflicts, partial, rule = _update_conflicts(ctx, args, source)
+        if conflicts:
+            args["conflicts"] = conflicts[:MAX_LISTED_CONFLICTS]
+            if partial:
+                args["conflicts_all"] = True  # danh sách không đủ mọi buổi: app cho phép mọi buổi trùng của đề xuất này
+            flags["conflicts"] = _conflict_groups(conflicts)
+        if rule:
+            args["breaks_rule"] = rule
+    if args.get("duration", 0) > LONG_DURATION:
+        args["long_duration"] = flags["long_duration"] = args["duration"]
+    op = _new_op(ctx, "update_series", args, preview, "medium" if a.stop or rule or flags.get("conflicts") else "low")
+    return _op_reply(op, None, rule, flags)
+
+
 # ------------------------------------------------------------------ tham số
 
 
@@ -1022,6 +1244,7 @@ class GetTasksArgs(BaseModel):
     sort: Literal["match", "newest"] = Field(
         "match", description="newest = việc mới tạo gần đây trước (khi người dùng nói 'việc vừa thêm', 'việc mới nhất')"
     )
+    series_only: bool = Field(False, description="true = chỉ liệt kê các chuỗi lặp còn chạy (gọn), để sửa hay dừng nhiều chuỗi")
 
 
 class GetCalendarArgs(BaseModel):
@@ -1121,6 +1344,7 @@ class ProposeAddTaskArgs(BaseModel):
     title: str = Field(min_length=1, max_length=120, description="tên việc ngắn gọn, giữ đúng dấu tiếng Việt")
     duration: int | None = Field(None, ge=5, le=MAX_DURATION, description="thời lượng (phút) khi không có end; bỏ trống = 30")
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
+    new_label: str | SkipJsonSchema[None] = Field(None, description=NEW_LABEL_DESC)
     date: IsoDate | None = Field(None, description="ngày làm việc, YYYY-MM-DD")
     start: Clock | None = Field(None, description=START_DESC + "; cần có date")
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM' khi người dùng nói khoảng giờ (mã tự tính thời lượng)")
@@ -1196,7 +1420,23 @@ def match_score(query: str, title: str) -> float:
 MIN_MATCH = 0.5
 
 
+def _active_series(ctx: Ctx, a: GetTasksArgs) -> list[dict[str, Any]]:
+    return [
+        _series_view(ctx, s)
+        for s in ctx.snap.task_series
+        if (not s.until or s.until >= ctx.snap.today)
+        and (not a.query or match_score(a.query, s.title) >= MIN_MATCH)
+        and (not a.label_id or s.label_id == a.label_id)
+    ]
+
+
 def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
+    if a.series_only:
+        series = _active_series(ctx, a)
+        res: dict[str, Any] = {"count": len(series), "series": series[:MAX_LIST]}
+        if len(series) > MAX_LIST:
+            res |= {"truncated": True, "note": "Còn chuỗi chưa liệt kê: lọc bằng query hoặc label_id."}
+        return res
     found: list[tuple[float, Task]] = []
     for t in [*ctx.snap.tasks, *(ctx.virtual_on(a.date) if a.date else [])]:
         if a.status == "unscheduled":
@@ -1226,23 +1466,18 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     if a.query and len(out) > 1:
         res["note"] = "Nhiều ứng viên: chọn việc khớp đúng ý người dùng (match cao chưa chắc đúng); không chắc thì hỏi lại."
     if a.status in ("all", "scheduled"):
-        series = [
-            _series_view(s)
-            for s in ctx.snap.task_series
-            if (not s.until or s.until >= ctx.snap.today)
-            and (not a.query or match_score(a.query, s.title) >= MIN_MATCH)
-            and (not a.label_id or s.label_id == a.label_id)
-        ]
+        series = _active_series(ctx, a)
         if series:
             res["series"] = series[:MAX_LIST]
     return res
 
 
-def _series_view(s: TaskSeries) -> dict[str, Any]:
+def _series_view(ctx: Ctx, s: TaskSeries) -> dict[str, Any]:
     days, every, month_day = series_rule(s)
     v: dict[str, Any] = {
         "series_id": s.id,
         "title": s.title,
+        "label": ctx.label_name(s.label_id),
         "weekdays": days,
         "days": _rule_text(days, every, month_day),
         "duration": s.duration,
@@ -1748,7 +1983,9 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
             ),
             "existing": where,
         }
-    label = a.label_id if a.label_id and any(lb.id == a.label_id for lb in ctx.snap.labels) else "canhan"
+    label, err = label_args(ctx, a.label_id, a.new_label)
+    if err:
+        return {"error": err}
     if a.start is not None and a.date is None:
         return {"error": "Có giờ thì phải có ngày."}
     if err := _repeat_support_error(ctx, {"remind_before": a.remind_before}):
@@ -1779,7 +2016,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         where = "Hộp việc"
     if duration > LONG_DURATION:
         flags["long_duration"] = duration
-    args = {"title": title, "duration": duration, "label_id": label, "date": a.date, "start": a.start, "due": a.due}
+    args = {"title": title, "duration": duration, **label, "date": a.date, "start": a.start, "due": a.due}
     if a.remind_before is not None:
         args["remind_before"] = a.remind_before
     late = bool(a.due and a.date and a.date > a.due)
@@ -1795,7 +2032,10 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         ctx,
         "add_task",
         args,
-        f"Thêm “{title}” ({duration} phút) vào {where}" + (f", hạn {a.due}" if a.due else "") + _remind_text(a.remind_before),
+        f"Thêm “{title}” ({duration} phút) vào {where}"
+        + (f", hạn {a.due}" if a.due else "")
+        + _remind_text(a.remind_before)
+        + _new_label_text(args),
         "medium" if late or broke or flags.get("conflicts") else "low",
     )
     return _op_reply(op, a.due if late else None, broke, flags)
@@ -2196,6 +2436,7 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("propose_add_series", AddSeriesArgs, propose_add_series, True),
     ToolSpec("propose_move_series", MoveSeriesArgs, propose_move_series, True),
     ToolSpec("propose_reschedule_series", RescheduleSeriesArgs, propose_reschedule_series, True),
+    ToolSpec("propose_update_series", UpdateSeriesArgs, propose_update_series, True),
     ToolSpec("propose_add_task", ProposeAddTaskArgs, propose_add_task, True),
     ToolSpec("propose_complete", ProposeCompleteArgs, propose_complete, True),
     ToolSpec("propose_update_task", ProposeUpdateTaskArgs, propose_update_task, True),

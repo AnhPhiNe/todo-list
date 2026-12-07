@@ -96,3 +96,6 @@
   .te-clock-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .te-clock-row .te-input { padding-inline: 6px; }
 }
+.te-scope { margin: 0; padding: 8px 10px 4px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; min-width: 0; }
+.te-scope legend { padding: 0 4px; color: #e3ebf7; font-size: 12.5px; font-weight: 700; }
+.te-scope .te-checks { gap: 4px 18px; }
