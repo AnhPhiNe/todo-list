@@ -5,7 +5,7 @@ import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Label, type Memory, 
 import { nextLabelColor } from '../store/labelColors';
 import {
   createSeries, dayOfMonth, defaultSeriesUntil, extendRepeatingTasks, firstRepeatDate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict,
-  recurrenceConflicts, repeatDates, rescheduleSeriesFrom, seriesInterval, seriesMonthDay, stopSeriesFrom, updateSeriesFrom, validRemind,
+  recurrenceConflicts, repeatDates, rescheduleSeriesFrom, seriesInterval, seriesMonthDay, skipSeriesDates, stopSeriesFrom, updateSeriesFrom, validRemind,
   type SeriesChange,
 } from '../store/repeat';
 
@@ -184,8 +184,6 @@ function flaggedDates(a: Record<string, unknown>): Set<string> {
  */
 function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string, busy: readonly BusyBlock[]): AppData | string {
   const a = op.args;
-  if (!isDate(a.from_date) || a.from_date < today) return 'ngày áp dụng không hợp lệ';
-  const from = a.from_date;
   const source = data.taskSeries?.find((s) => s.id === a.series_id);
   if (!source || source.title !== a.source_title || source.duration !== a.source_duration || source.labelId !== a.source_label_id
     || source.firstDate !== a.source_first_date || (source.until ?? null) !== (a.source_until ?? null)
@@ -193,6 +191,18 @@ function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: (
     || (validRemind(source.remindBefore) ?? null) !== (num(a.source_remind_before) ?? null)
     || JSON.stringify(source.weekdays ?? null) !== JSON.stringify(a.source_weekdays ?? null)) return 'chuỗi đã thay đổi từ lúc Trợ lý đọc';
   const edits = ['title', 'duration', 'label_id', 'until', 'remind_before'].filter((k) => a[k] !== undefined && a[k] !== null);
+  if (a.skip_dates !== undefined && a.skip_dates !== null) {
+    // nghỉ các buổi là một đề xuất riêng: máy chủ đã bỏ các trường gửi lại đúng giá trị hiện tại, còn trường nào là sửa thật
+    if (a.stop === true || edits.length) return 'đề xuất gộp nhiều thao tác';
+    const ranges = skipRanges(a.skip_dates, today);
+    if (typeof ranges === 'string') return ranges;
+    const next = skipSeriesDates(data, source.id, ranges);
+    if (next === data) return 'chuỗi không còn buổi nào trong những ngày nghỉ';
+    if ((next.taskSeries?.find((s) => s.id === source.id)?.skipped.length ?? 0) > MAX_SKIPPED) return 'chuỗi đã bỏ quá nhiều buổi';
+    return next;
+  }
+  if (!isDate(a.from_date) || a.from_date < today) return 'ngày áp dụng không hợp lệ';
+  const from = a.from_date;
   if (a.stop === true) {
     if (edits.length) return 'đề xuất gộp nhiều thao tác';
     const next = stopSeriesFrom(data, source.id, from);
@@ -232,6 +242,32 @@ function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: (
     if (clash) return clash;
   }
   return next;
+}
+
+/** Trần ngày bỏ qua của một chuỗi (khớp max_length của skipped ở agent/app/schemas.py và kiểm ảnh chụp ở agentClient). */
+const MAX_SKIPPED = 512;
+/** Trần mục và tổng số ngày nghỉ của một đề xuất (khớp MAX_SKIP_ITEMS, MAX_SKIP_DAYS ở agent/app/tools.py). */
+const MAX_SKIP_ITEMS = 8;
+const MAX_SKIP_DAYS = 120;
+
+/**
+ * Khoảng nghỉ của đề xuất update_series (skip_dates: "YYYY-MM-DD" hoặc "YYYY-MM-DD/YYYY-MM-DD", gồm hai đầu), cắt bỏ phần đã
+ * qua (thẻ duyệt muộn: buổi đã qua giữ nguyên). Sai dạng, quá dài hay đã qua hết thì trả lý do.
+ */
+function skipRanges(v: unknown, today: IsoDate): Array<[IsoDate, IsoDate]> | string {
+  if (!Array.isArray(v) || !v.length || v.length > MAX_SKIP_ITEMS) return 'ngày nghỉ không hợp lệ';
+  const out: Array<[IsoDate, IsoDate]> = [];
+  let days = 0;
+  for (const item of v) {
+    const m = typeof item === 'string' ? /^(\d{4}-\d{2}-\d{2})(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(item) : null;
+    const from = m?.[1];
+    const to = m?.[2] ?? from;
+    if (!isDate(from) || !isDate(to) || to < from) return 'ngày nghỉ không hợp lệ';
+    days += Math.round((fromIso(to).getTime() - fromIso(from).getTime()) / 86_400_000) + 1;
+    if (to >= today) out.push([from < today ? today : from, to]);
+  }
+  if (days > MAX_SKIP_DAYS) return 'khoảng nghỉ quá dài';
+  return out.length ? out : 'những ngày nghỉ đã qua';
 }
 
 /** Độ dài tối đa tên nhãn mới Trợ lý đề xuất (khớp MAX_LABEL_NAME ở agent/app/tools.py). */
