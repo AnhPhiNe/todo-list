@@ -64,6 +64,7 @@ async def main() -> None:
     ap.add_argument("--price", action="append", default=[])
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--fail-on-error", action="store_true")
+    ap.add_argument("--retries", type=int, default=2, help="số lần tự chờ rồi gọi lại khi bị giới hạn tốc độ (429)")
     ap.add_argument("--prod", action="store_true", help="gọi như máy chủ thật: Responses API, trần MAX_MODEL_OUTPUT_TOKENS")
     args = ap.parse_args()
 
@@ -95,7 +96,7 @@ async def main() -> None:
 
         async def one(case, name=name, sem=sem):
             async with sem:
-                model = RuleModel() if name == "fake" else make_model(settings, name, responses=args.prod)
+                model = RuleModel() if name == "fake" else make_model(settings, name, responses=args.prod, retries=args.retries)
                 return await run_case(model, case, settings.max_steps)
 
         progress = Progress(name, len(cases))
