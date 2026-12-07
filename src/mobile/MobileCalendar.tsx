@@ -49,9 +49,9 @@ import {
   calcResizedDuration,
   fmtEndClock,
   laneBox,
-  useHorizontalSwipe,
   useTouchSchedule,
 } from './calendar/useTouchSchedule';
+import { useHorizontalSwipe } from './useSwipeX';
 
 const PX_DAY = 84;
 const PX_3D = 68;
@@ -218,7 +218,6 @@ export function MobileCalendar() {
   const stripSwipeHandlers = useHorizontalSwipe({
     enabled: !touch.isActive,
     onSwipe: stepWeek,
-    allowSelector: '.m-cal-strip-day',
     stopPropagation: true,
   });
 
@@ -394,7 +393,7 @@ export function MobileCalendar() {
               })}
             </div>
 
-            <div ref={scrollRef} className="m-no-sb m-scroll-fade-b" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 140px' }}>
+            <div ref={scrollRef} className="m-cal-scroll m-no-sb m-scroll-fade-b" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 140px' }}>
               <div style={{ position: 'relative', marginLeft: 48, paddingLeft: 10, height: GRID_HOURS * PX_DAY + 24 }}>
                 <span
                   aria-hidden="true"
@@ -588,7 +587,7 @@ export function MobileCalendar() {
                 );
               })}
             </div>
-            <div ref={scrollRef} className="m-no-sb m-scroll-fade-b" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 140px' }}>
+            <div ref={scrollRef} className="m-cal-scroll m-no-sb m-scroll-fade-b" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 140px' }}>
               <div ref={gridRef} style={{ position: 'relative', display: 'grid', gridTemplateColumns: '44px 1fr 1fr 1fr', gap: 4, marginTop: 4, height: GRID_HOURS * PX_3D + 16 }}>
                 {hours.map((h, idx) => (
                   <div key={h} style={{ position: 'absolute', left: 44, right: 0, top: idx * PX_3D + 6, borderTop: '1px solid rgba(255,255,255,0.09)', pointerEvents: 'none' }} />

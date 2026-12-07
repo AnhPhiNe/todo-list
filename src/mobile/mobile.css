@@ -35,6 +35,11 @@
   color: inherit;
 }
 
+/* Chạm là bấm ngay: không chờ xem có chạm đúp để thu phóng không (0 độ ưu tiên, lớp riêng vẫn đè được). */
+:where(.m-root button, .m-root a, .m-root [role="button"], .m-root [role="tab"], .m-root label, .m-root summary) {
+  touch-action: manipulation;
+}
+
 :where(.m-root button) {
   background: none;
   border: 0;
@@ -823,6 +828,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* cuộn tới đầu/cuối không kéo cả app nảy theo hay kích hoạt kéo-để-tải-lại */
+  overscroll-behavior-y: contain;
   padding: 4px 14px calc(max(10px, env(safe-area-inset-bottom)) + 106px);
   display: flex;
   flex-direction: column;
@@ -1748,8 +1755,19 @@ html[data-night] .m-scene-wrap::after {
   white-space: nowrap;
 }
 
-.m-cal-swipe-area {
+/* Vùng vuốt ngang và mọi vùng cuộn dọc bên trong: trình duyệt chỉ tự cuộn dọc, cử chỉ ngang để cho JS đổi ngày.
+   Vùng cuộn đặt lại touch-action cho con cháu, nên phải ghi pan-y ở chính vùng cuộn, không chỉ ở vùng bọc ngoài. */
+.m-cal-swipe-area,
+.m-cal-swipe-area .m-cal-scroll,
+.m-cal-swipe-area .m-scroll-area {
   touch-action: pan-y;
+}
+.m-cal-scroll {
+  overscroll-behavior-y: contain;
+}
+.m-cal-ev-main,
+.m-cal-ev-3d {
+  -webkit-touch-callout: none;
 }
 
 .m-cal-dragging,

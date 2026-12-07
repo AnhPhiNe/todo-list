@@ -25,7 +25,7 @@ import { MIcon } from './MobileIcons';
 import { MobileGoalEditSheet } from './MobileGoalEditSheet';
 import { MobileGoalHabits } from './MobileGoalHabits';
 import './goals-habits-m.css';
-import { useHorizontalSwipe } from './calendar/useTouchSchedule';
+import { useHorizontalSwipe } from './useSwipeX';
 
 export function MobileGoals() {
   const navigate = useNavigate();

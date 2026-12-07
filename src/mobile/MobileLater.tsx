@@ -8,7 +8,7 @@ import { addDays, diffDays, fmtDayMonth, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
-import { useHorizontalSwipe } from './calendar/useTouchSchedule';
+import { useHorizontalSwipe } from './useSwipeX';
 import './task-archive.css';
 
 const DONE_DAYS = 30;
