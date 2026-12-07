@@ -25,12 +25,14 @@ import {
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import {
-  WEEKDAY_LONG,
   WEEKDAY_SHORT,
   addDays,
   fmtClock,
-  fmtDayMonth,
+  fmtDateLong,
+  fmtDateShort,
+  fmtDateWords,
   fmtDuration,
+  fmtMonthYear,
   fromIso,
   startOfWeek,
   weekday,
@@ -41,6 +43,8 @@ import { useCalendarDraft } from '../lib/useCalendarDraft';
 import { FLOWERS, Plant, TodayPlant } from '../pages/lich/Plant';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
+import { AiScheduleButton } from './AiScheduleButton';
+import { UNSCHEDULED, UNSCHEDULED_TITLE } from '../lib/labels';
 import { MIcon } from './MobileIcons';
 import {
   GRID_END,
@@ -56,15 +60,10 @@ import { useHorizontalSwipe } from './useSwipeX';
 const PX_DAY = 84;
 const PX_3D = 68;
 
-function pad2(n: number): string {
-  return n < 10 ? `0${n}` : `${n}`;
-}
-
 function untimedDateLabel(date: IsoDate | undefined, todayIso: IsoDate): string {
-  if (!date) return 'Chưa có giờ';
-  if (date === todayIso) return 'Hôm nay · chưa có giờ';
-  const d = fromIso(date);
-  return `${WEEKDAY_SHORT[weekday(date)]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} · chưa có giờ`;
+  if (!date) return UNSCHEDULED_TITLE;
+  if (date === todayIso) return `Hôm nay · ${UNSCHEDULED}`;
+  return `${fmtDateShort(date, todayIso)} · ${UNSCHEDULED}`;
 }
 
 /**
@@ -318,7 +317,7 @@ export function MobileCalendar() {
         </div>
 
         <div className="m-seg m-cal-seg">
-          {([['d', 'Ngày'], ['w', '3N'], ['m', 'Tháng']] as const).map(([k, lbl]) => (
+          {([['d', 'Ngày'], ['w', '3 ngày'], ['m', 'Tháng']] as const).map(([k, lbl]) => (
             <button
               key={k}
               type="button"
@@ -334,14 +333,7 @@ export function MobileCalendar() {
           ))}
         </div>
 
-        <button
-          type="button"
-          className="m-icon-btn m-icon-btn--ai"
-          onClick={() => askAgent('Xem giúp lịch hôm nay và đề xuất giờ phù hợp cho các việc còn trống nhé.')}
-          aria-label="Nhịp xếp giúp"
-        >
-          <MIcon name="firefly" size={17} />
-        </button>
+        <AiScheduleButton onClick={() => askAgent('Xem giúp lịch hôm nay và đề xuất giờ phù hợp cho các việc còn trống nhé.')} />
       </header>
       <GoogleBusyNotice date={selDate} blocks={busy} />
 
@@ -357,7 +349,7 @@ export function MobileCalendar() {
             <div className="m-cal-subbar">
               <div className="m-cal-subdate-wrap">
                 <span className="m-cal-subdate m-num">
-                  {WEEKDAY_LONG[weekday(selDate)]}, {dObj.getDate()}/{dObj.getMonth() + 1}
+                  {fmtDateLong(selDate, today)}
                 </span>
               </div>
               {isOffToday && (
@@ -390,8 +382,8 @@ export function MobileCalendar() {
                     onClick={() => setSelDate(iso)}
                     className={`m-cal-strip-day${active ? ' on' : ''}`}
                   >
-                    <span className="m-cal-strip-wd" style={{ color: active ? '#5B6A60' : isTd ? '#FFD27A' : 'rgba(255,255,255,0.68)' }}>
-                      {isTd ? 'Nay' : WEEKDAY_SHORT[weekday(iso)]}
+                    <span className={`m-cal-strip-wd${isTd ? ' m-cal-strip-wd--td' : ''}`} style={{ color: active ? '#5B6A60' : isTd ? '#FFD27A' : 'rgba(255,255,255,0.68)' }}>
+                      {isTd ? 'Hôm nay' : WEEKDAY_SHORT[weekday(iso)]}
                     </span>
                     <span className="m-num m-cal-strip-num">{dt.getDate()}</span>
                     <span className="m-cal-strip-dots">
@@ -563,7 +555,7 @@ export function MobileCalendar() {
             {!colDates.includes(today) && (
               <div className="m-cal-subbar">
                 <span className="m-cal-subdate m-num">
-                  {fmtDayMonth(colDates[0])} – {fmtDayMonth(colDates[2])}
+                  {fmtDateShort(colDates[0], today)} – {fmtDateShort(colDates[2], today)}
                 </span>
                 <TodayJump
                   onClick={() => {
@@ -687,9 +679,7 @@ export function MobileCalendar() {
           <div className="m-scroll-area m-no-sb" style={{ paddingBottom: 140 }}>
             {selDate.slice(0, 7) !== today.slice(0, 7) && (
               <div className="m-cal-subbar m-cal-subbar--flush">
-                <span className="m-cal-subdate m-num">
-                  Tháng {dObj.getMonth() + 1}, {dObj.getFullYear()}
-                </span>
+                <span className="m-cal-subdate m-num">{fmtMonthYear(selDate)}</span>
                 <TodayJump onClick={() => setSelDate(today)} />
               </div>
             )}
@@ -729,11 +719,17 @@ export function MobileCalendar() {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <h3 className="m-num" style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
-                  {dObj.getDate()} tháng {dObj.getMonth() + 1} · {monthListCount} việc
+                  {fmtDateWords(selDate, today)} · {monthListCount} việc
                 </h3>
-                <button type="button" className="m-btn" style={{ color: '#FFD27A' }} onClick={() => setView('d')}>
-                  Mở ngày <MIcon name="chevR" size={14} />
-                </button>
+                {/* Tháng: nút Thêm việc nằm ở đây thay cho nút nổi, để không đè lên danh sách */}
+                <span style={{ display: 'flex', gap: 6 }}>
+                  <button type="button" className="m-btn" onClick={() => openNewAt(selDate === today ? Math.ceil((now + 15) / 15) * 15 : 9 * 60)}>
+                    <MIcon name="plus" size={14} /> Thêm việc
+                  </button>
+                  <button type="button" className="m-btn" style={{ color: '#FFD27A' }} onClick={() => setView('d')}>
+                    Mở ngày <MIcon name="chevR" size={14} />
+                  </button>
+                </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {monthListCount === 0 ? (
@@ -753,7 +749,7 @@ export function MobileCalendar() {
                         <span className={`m-trunc${ev.done ? ' m-trunc--done' : ''}`} style={{ flex: 1, fontWeight: 600, textDecoration: ev.done ? 'line-through' : 'none' }}>
                           {ev.title}
                         </span>
-                        <span className="m-num" style={{ color: 'rgba(255,255,255,0.72)' }}>{ev.duration}p</span>
+                        <span className="m-num" style={{ color: 'rgba(255,255,255,0.72)' }}>{fmtDuration(ev.duration)}</span>
                       </button>
                     ))}
                     {dayUntimed.map((t) => {
@@ -767,11 +763,11 @@ export function MobileCalendar() {
                           onClick={() => setDetailId(t.id)}
                         >
                           <span style={{ width: 9, height: 9, borderRadius: 999, background: labelsById.get(t.labelId)?.color ?? '#FF9AC6', flexShrink: 0 }} />
-                          <span style={{ fontWeight: 700, color: '#FFD27A' }}>Chưa giờ</span>
+                          <span style={{ fontWeight: 700, color: '#FFD27A' }}>{UNSCHEDULED_TITLE}</span>
                           <span className={`m-trunc${done ? ' m-trunc--done' : ''}`} style={{ flex: 1, fontWeight: 600, textDecoration: done ? 'line-through' : 'none' }}>
                             {t.title}
                           </span>
-                          <span className="m-num" style={{ color: 'rgba(255,255,255,0.72)' }}>{t.duration}p</span>
+                          <span className="m-num" style={{ color: 'rgba(255,255,255,0.72)' }}>{fmtDuration(t.duration)}</span>
                         </button>
                       );
                     })}
@@ -784,8 +780,8 @@ export function MobileCalendar() {
       </div>
 
       {/* Thumb Controls */}
-      <div className={`m-cal-thumb-controls${view === 'm' ? ' m-cal-thumb-controls--month' : ''}`}>
-        {view !== 'm' ? (
+      {/* Tháng: không có nút nổi (Thêm việc nằm ở đầu danh sách ngày) để khỏi đè lên danh sách */}
+      {view !== 'm' && <div className="m-cal-thumb-controls">
           <button
             type="button"
             className="m-btn"
@@ -796,16 +792,9 @@ export function MobileCalendar() {
             }}
           >
             <MIcon name="inbox" size={15} />
-            <span>Chưa xếp</span>
-            {trayTasks.length > 0 && (
-              <span className="m-num" style={{ padding: '1px 6px', borderRadius: 999, background: '#C83E25', color: '#fff', fontSize: 11.5, fontWeight: 800 }}>
-                {trayTasks.length}
-              </span>
-            )}
+            {/* không kèm số: thanh dưới đã có số ở Hộp việc, số đầy đủ nằm trong bảng mở ra */}
+            <span>{UNSCHEDULED_TITLE}</span>
           </button>
-        ) : (
-          <span />
-        )}
         <button
           type="button"
           onClick={() => openNewAt(selDate === today ? Math.ceil((now + 15) / 15) * 15 : 9 * 60)}
@@ -814,7 +803,7 @@ export function MobileCalendar() {
           <MIcon name="plus" size={19} />
           Thêm việc
         </button>
-      </div>
+      </div>}
 
       {/* Tray Bottom Sheet */}
       <BottomSheet
@@ -823,7 +812,7 @@ export function MobileCalendar() {
           setTrayOpen(false);
           setTrayEditId(null);
         }}
-        label={trayEditId ? 'Sửa việc' : 'Chưa xếp lịch'}
+        label={trayEditId ? 'Sửa việc' : UNSCHEDULED_TITLE}
         tall={Boolean(trayEditId)}
       >
         {trayEditId ? (
@@ -840,7 +829,7 @@ export function MobileCalendar() {
         ) : (
           <div className="m-sheet-body" style={{ maxHeight: '65dvh' }}>
             <div className="m-sheet-head">
-              <h3>Chưa xếp lịch ({trayTasks.length})</h3>
+              <h3>{UNSCHEDULED_TITLE} ({trayTasks.length})</h3>
               <button type="button" className="m-icon-btn" onClick={() => setTrayOpen(false)} aria-label="Đóng">
                 <MIcon name="x" size={17} />
               </button>

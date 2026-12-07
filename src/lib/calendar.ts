@@ -122,12 +122,14 @@ export function nextFreeStart(events: Ev[], from: number, duration: number, igno
   return null;
 }
 
-/** Lưới 6 tuần (42 ngày) của một tháng, tuần bắt đầu từ thứ hai. */
-export function monthGrid(anchor: IsoDate): { month: number; year: number; days: IsoDate[] } {
+/** Lưới tháng, tuần bắt đầu từ thứ hai; chỉ đủ số tuần tháng cần (4–6 hàng), không thêm hàng toàn ngày tháng sau. */
+export function monthGrid(anchor: IsoDate): { month: number; year: number; weeks: number; days: IsoDate[] } {
   const d = fromIso(anchor);
   const first = toIso(new Date(d.getFullYear(), d.getMonth(), 1));
   const start = startOfWeek(first);
-  return { month: d.getMonth() + 1, year: d.getFullYear(), days: Array.from({ length: 42 }, (_, i) => addDays(start, i)) };
+  const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const weeks = Math.ceil((weekday(first) + daysInMonth) / 7);
+  return { month: d.getMonth() + 1, year: d.getFullYear(), weeks, days: Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i)) };
 }
 
 export function addMonths(anchor: IsoDate, n: number): IsoDate {

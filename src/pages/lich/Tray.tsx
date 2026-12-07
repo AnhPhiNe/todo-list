@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { dueIsSoon } from '../../lib/due';
-import { diffDays, fmtDayMonth, fmtDuration, weekday, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+import { diffDays, fmtDateShort, fmtDuration, type IsoDate } from '../../lib/time';
+import { UNSCHEDULED } from '../../lib/labels';
 import type { Label, Task } from '../../store/types';
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
   onEdit: (id: string) => void;
 }
 
-/** Khay "Chưa xếp lịch": các việc trong Hộp việc, kéo vào lịch hoặc bấm "+ Xếp". */
+/** Khay "Chưa xếp giờ": các việc trong Hộp việc, kéo vào lịch hoặc bấm "+ Xếp"; bấm tên việc để sửa. */
 export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }: Props) {
   const [all, setAll] = useState(false);
   const shown = all ? tasks : tasks.slice(0, 3);
@@ -29,10 +30,10 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }:
               ? 'Hạn hôm nay'
               : left < 0
                 ? `Quá hạn ${-left} ngày`
-                : `Hạn ${WEEKDAY_SHORT[weekday(t.due)]} ${fmtDayMonth(t.due)}`;
+                : `Hạn ${fmtDateShort(t.due, today)}`;
         // hạn chót chỉ hiện trên dòng khi ≤ 3 ngày hoặc đã trễ; xa hơn nằm trong tooltip
         const dueText = loose
-          ? `${t.date === today ? 'Hôm nay' : `${WEEKDAY_SHORT[weekday(t.date as string)]} ${fmtDayMonth(t.date as string)}`} · chưa có giờ`
+          ? `${t.date === today ? 'Hôm nay' : fmtDateShort(t.date as string, today)} · ${UNSCHEDULED}`
           : dueIsSoon(t.due, today)
             ? dueFull
             : null;
@@ -45,7 +46,10 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }:
             style={{ ['--c' as string]: labelOf(t.labelId).color }}
           >
             <div className="nm">
-              <span className="tt">{t.title}</span>
+              {/* bấm tên việc để mở Sửa (thay cho nút Sửa riêng); kéo cả dòng vẫn xếp vào lịch */}
+              <button type="button" className="tt" aria-label={`Sửa “${t.title}”`} onClick={() => onEdit(t.id)}>
+                {t.title}
+              </button>
               <span className="due">
                 <span className="d">{fmtDuration(t.duration)}</span>
                 {dueText && (
@@ -58,11 +62,8 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }:
             </div>
             {pendingId !== t.id && (
               <div className="tracts">
-                <button type="button" className="qput" title="Đặt vào giờ trống gần nhất trong ngày" onClick={() => onQuickPlace(t)}>
+                <button type="button" className="qput" title="Đặt vào giờ trống gần nhất" aria-label={`Xếp “${t.title}” vào giờ trống gần nhất`} onClick={() => onQuickPlace(t)}>
                   + Xếp
-                </button>
-                <button type="button" className="qedit" title="Sửa việc" aria-label={`Sửa “${t.title}”`} onClick={() => onEdit(t.id)}>
-                  Sửa
                 </button>
               </div>
             )}

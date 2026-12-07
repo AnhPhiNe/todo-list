@@ -309,7 +309,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
   it('chuyển qua lại giữa Ngày, 3N và Tháng trên Lịch mobile', async () => {
     await renderMobile('/lich');
     expect(screen.getByRole('button', { name: /Chưa xếp/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '3N' }));
+    fireEvent.click(screen.getByRole('button', { name: '3 ngày' }));
     expect(screen.getByRole('button', { name: /Chưa xếp/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
     expect(screen.getByRole('button', { name: /Mở ngày/i })).toBeInTheDocument();
