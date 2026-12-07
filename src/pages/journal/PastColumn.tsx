@@ -3,7 +3,6 @@ import { dayLabel, dayShort, draftDiffers, draftHasText, entryQuote, listEntries
 import { WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import type { Drafts } from '../../store/journal';
 import type { JournalEntry } from '../../store/types';
-import { EmptyState } from '../../components/EmptyState';
 
 interface Props {
   entries: JournalEntry[];
@@ -14,7 +13,6 @@ interface Props {
   filter: number | null;
   onFilter: (m: number | null) => void;
   onPick: (date: IsoDate) => void;
-  onWriteFirst: () => void;
 }
 
 type Item =
@@ -22,7 +20,7 @@ type Item =
   | { kind: 'draft'; date: IsoDate; mood: number | null; quote: string };
 
 /** Cột trái: nhịp tâm trạng 4 tuần, lọc theo cảm xúc, các trang đã lưu và các nháp chưa khép. */
-export function PastColumn({ entries, drafts, today, selected, filter, onFilter, onPick, onWriteFirst }: Props) {
+export function PastColumn({ entries, drafts, today, selected, filter, onFilter, onPick }: Props) {
   const cells = moodMatrix(entries, today);
   const range = matrixRange(today);
   const sel = selected ?? today;
@@ -137,16 +135,7 @@ export function PastColumn({ entries, drafts, today, selected, filter, onFilter,
         })}
         {!items.length && total === 0 && (
           <div className="nil">
-            <EmptyState
-              art="journal"
-              title="Chưa có trang nào"
-              description="Trang đầu tiên bắt đầu từ hôm nay."
-              action={
-                <button type="button" className="b sm w" onClick={onWriteFirst}>
-                  Viết trang đầu tiên
-                </button>
-              }
-            />
+            <p>Các trang bạn viết sẽ nằm ở đây.</p>
           </div>
         )}
         {!items.length && total > 0 && (
