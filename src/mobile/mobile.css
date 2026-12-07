@@ -40,6 +40,16 @@
   touch-action: manipulation;
 }
 
+/* Nới vùng chạm của nút chữ nhỏ lên ~44px mà không đổi hình: lớp phủ trong suốt tràn ra ngoài nút. */
+.m-hit {
+  position: relative;
+}
+.m-hit::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+
 :where(.m-root button) {
   background: none;
   border: 0;
@@ -1157,6 +1167,7 @@ button.m-card:active {
     max-width: calc(100vw - 24px);
     max-height: 92dvh;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     border-radius: 24px;
   }
 }
@@ -1764,6 +1775,9 @@ html[data-night] .m-scene-wrap::after {
 }
 .m-cal-scroll {
   overscroll-behavior-y: contain;
+  /* giữ ngón tay trên lưới giờ (chờ giữ-kéo) không bôi chọn nhãn giờ */
+  -webkit-user-select: none;
+  user-select: none;
 }
 .m-cal-ev-main,
 .m-cal-ev-3d {

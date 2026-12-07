@@ -242,6 +242,7 @@ export function MobileGoals() {
                           {doneCount > 0 && (
                             <button
                               type="button"
+                              className="m-hit"
                               onClick={() => setShowDoneSteps((v) => !v)}
                               style={{ alignSelf: 'flex-start', padding: '4px 0 6px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.68)' }}
                             >

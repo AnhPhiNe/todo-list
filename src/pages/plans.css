@@ -36,6 +36,7 @@
 .pl-alt{margin:0;font-size:13px;line-height:1.7;color:rgba(255,255,255,.86)}
 .pl-alt b{color:#fff}
 .pl-mini{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;font:700 12.5px var(--fb,inherit);color:#fff;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.17);text-decoration:none;white-space:nowrap;cursor:pointer;vertical-align:middle;transition:background .2s}
+.pl-mini{position:relative}.pl-mini::after{content:'';position:absolute;inset:-6px 0}
 .pl-mini:hover{background:rgba(255,255,255,.2)}
 .pl .acct-code{justify-content:flex-start;gap:10px}
 .pl--desktop .pl-acts .b.w{height:44px;padding:0 26px}
