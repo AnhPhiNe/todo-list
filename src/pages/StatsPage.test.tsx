@@ -93,6 +93,21 @@ describe('Thống kê desktop: bản v2', () => {
     expect(screen.getByText('Từng thói quen')).toBeInTheDocument();
   });
 
+  it('Thói quen: không có thói quen thì hiện màn trống có lối sang tạo; nhiều thói quen thì chia hai cột', () => {
+    const d = useStore.getState().data;
+    useStore.setState({ data: { ...d, habits: [] } });
+    const { unmount } = render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}><StatsPage /></MemoryRouter>);
+    expect(screen.getByText('Chưa có thói quen nào để thống kê')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Tạo thói quen/ })).toHaveAttribute('href', '/thoi-quen');
+    expect(screen.queryByText('0%')).not.toBeInTheDocument();
+    unmount();
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...d.habits[i % d.habits.length], id: `h-many-${i}`, name: `Thói quen ${i + 1}` }));
+    useStore.setState({ data: { ...d, habits: many } });
+    const { container } = render(<MemoryRouter initialEntries={['/thong-ke?r=7&tab=thoi-quen']}><StatsPage /></MemoryRouter>);
+    expect(container.querySelectorAll('.hrows li')).toHaveLength(9);
+    expect(container.querySelector('.hrows.two')).not.toBeNull();
+  });
+
   it('Việc bị lỡ: Xếp lại mở trình sửa việc của đúng việc đó', async () => {
     const LinkedTaskEditor = (await import('../components/LinkedTaskEditor')).default;
     render(
