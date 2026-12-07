@@ -38,7 +38,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .askb{display:flex;align-items:center;gap:10px;height:36px;margin:0 2px 6px;padding:0 8px 0 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.78);font-size:13.5px;font-weight:500;cursor:pointer;flex:none;transition:background .2s,border-color .2s,transform .32s var(--spring)}
 .askb:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.26);color:#fff}
 .askb:active{transform:scale(.98)}
-.askb kbd{margin-left:auto;font:600 11px var(--fb);color:rgba(255,255,255,.7);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:2px 6px}
+.askb-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.askb kbd{white-space:nowrap;flex:none;margin-left:auto;font:600 11px var(--fb);color:rgba(255,255,255,.7);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:2px 6px}
 .gl2{font:700 11px var(--fb);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.58);padding:14px 14px 4px;flex:none}
 .nv{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;border-radius:11px;color:rgba(255,255,255,.84);font:600 14px var(--fb);text-decoration:none;flex:none;transition:background .2s,color .2s,transform .3s var(--spring)}
 .nv:hover{background:rgba(255,255,255,.08);color:#fff}
@@ -52,6 +53,16 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .nv .fbadge.p{background:rgba(255,255,255,.12);color:rgba(255,255,255,.82);border-color:rgba(255,255,255,.22)}
 .rail .sp{flex:1;min-height:10px}
 /* gợi ý theo ngữ cảnh buổi tối: một dòng chữ nhẹ có mũi tên, không phải khối viền */
+/* thẻ Tiếp theo: việc có giờ gần nhất hôm nay, một chạm để tập trung */
+.rail-next{flex:none;display:flex;align-items:center;gap:8px;margin:0 2px 6px;padding:9px 8px 9px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.rail-next.live{border-color:rgba(54,210,155,.45);background:rgba(54,210,155,.1)}
+.rail-next .rn-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rail-next .rn-k{font:700 11px var(--fb);letter-spacing:.04em;color:rgba(255,255,255,.62);font-variant-numeric:tabular-nums}
+.rail-next.live .rn-k{color:#7CE3B0}
+.rail-next b{font:600 13.5px var(--fb);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail-next .rn-go{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#FFE6A8;background:rgba(255,210,122,.14);border:1px solid rgba(255,210,122,.3);cursor:pointer;transition:background .2s,transform .3s var(--spring)}
+.rail-next .rn-go:hover{background:rgba(255,210,122,.26)}
+.rail-next .rn-go:active{transform:scale(.94)}
 .rail-eve{flex:none;display:flex;align-items:center;gap:8px;height:34px;margin:0 2px 2px;padding:0 12px;border-radius:12px;color:#DCD4FF;font:600 13px var(--fb);text-align:left;transition:background .2s,color .2s}
 .rail-eve span{flex:1;min-width:0}
 .rail-eve svg.i{width:14px;height:14px}
@@ -349,7 +360,7 @@ html[data-nen="lai"] .page{background:rgba(14,24,44,.76);background:radial-gradi
 /* điện thoại và màn hình hẹp: thanh điều hướng xuống đáy, trang chiếm hết bề ngang */
 @media (max-width:900px){
   .rail{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:62px;flex-direction:row;align-items:center;gap:2px;padding:6px 8px;border-radius:22px;overflow-x:auto;overflow-y:hidden}
-  .rail .brand2,.rail .rail-create,.rail .askb,.rail .gl2,.rail .sp,.rail .me,.rail .rail-eve{display:none}
+  .rail .brand2,.rail .rail-create,.rail .askb,.rail .gl2,.rail .sp,.rail .me,.rail .rail-eve,.rail .rail-next{display:none}
   .nv{position:relative;flex-direction:column;justify-content:center;gap:0;width:48px;height:48px;padding:0;font-size:0;border-radius:14px}
   .nv .i{width:22px;height:22px}
   .nv em,.nv .ct{position:absolute;top:2px;right:2px;margin:0;font-size:10px;padding:1px 5px}
