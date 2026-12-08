@@ -54,19 +54,19 @@
 /* khay việc chưa xếp (chấm tròn màu, không thanh sọc dọc!) */
 .pg-cal .tray{display:flex;flex-direction:column;gap:10px;min-height:0}
 .pg-cal .tris{display:flex;flex-direction:column;gap:4px;margin-top:8px}
-.pg-cal .tri{display:flex;align-items:center;gap:9px;padding:10px 8px;border-radius:12px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none;position:relative;transition:background .18s}
+.pg-cal .tri{display:flex;align-items:center;gap:9px;padding:8px 8px;border-radius:12px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none;position:relative;transition:background .18s}
 .pg-cal .tri::before{content:"";display:block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
 .pg-cal .tri:hover{background:rgba(255,255,255,.065)}
 .pg-cal .tri .nm{font-size:13.5px;font-weight:600;line-height:1.3;flex:1;min-width:0}
-.pg-cal .tri .nm .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:inherit;color:inherit;text-align:left;padding:0;background:none;cursor:pointer}
+.pg-cal .tri .nm .tt{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font:inherit;color:inherit;text-align:left;padding:0;background:none;cursor:grab}
 .pg-cal .tri .nm .tt:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4)}
 .pg-cal .tri .nm .tt:focus-visible{outline:2px solid #FFD27A;outline-offset:2px;border-radius:4px}
 .pg-cal .tri .d{font-size:11.5px;font-weight:700;color:var(--tx3);white-space:nowrap;font-variant-numeric:tabular-nums}
-.pg-cal .tri .due{display:block;font-size:11.5px;color:#FFE2A6;font-weight:600;margin-top:2px}
+.pg-cal .tri .due{display:block;font-size:11.5px;color:#FFE2A6;font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pg-cal .tri .due .hot{color:#FFB4A4;font-weight:700}
 .pg-cal .tri .due .d{color:var(--tx3)}
 .pg-cal .tri .tracts{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
-.pg-cal .tri .qput{height:24px;padding:0 8px;border-radius:99px;background:rgba(255,255,255,.08);font-size:11.5px;font-weight:700;color:var(--tx2);white-space:nowrap;flex:none;transition:background .18s,color .18s}
+.pg-cal .tri .qput{height:24px;padding:0 9px;border-radius:99px;background:rgba(255,255,255,.08);font-size:11.5px;font-weight:700;color:var(--tx2);white-space:nowrap;flex:none;transition:background .18s,color .18s}
 .pg-cal .tri:hover .qput{background:#fff;color:#13221A}
 .pg-cal .tri .qedit{height:22px;padding:0 8px;border-radius:99px;background:rgba(255,255,255,.06);font-size:11px;font-weight:700;color:var(--tx3);white-space:nowrap;transition:background .18s,color .18s}
 .pg-cal .tri:hover .qedit,.pg-cal .tri .qedit:focus-visible{background:rgba(255,255,255,.14);color:#fff}
@@ -141,6 +141,14 @@
 .pg-cal .ev.sh .et{align-items:center;flex:1;min-width:0;font-weight:600}
 .pg-cal .ev.sh .et .et-tx{-webkit-line-clamp:1;flex:1}
 .pg-cal .ev.sh .tm{margin:0;padding:0;white-space:nowrap;flex:none}
+/* việc ngắn khi rê chuột bung ra đủ tên: giờ nằm trên cùng dòng đầu (không trôi giữa), có viền tách khỏi việc bên dưới */
+.pg-cal .ev.sh:hover:not(.drag):not(.prev){align-items:flex-start;padding-top:5px;padding-bottom:6px}
+.pg-cal .ev.sh:hover:not(.drag):not(.prev) .et{align-items:flex-start;flex-wrap:wrap;row-gap:1px}
+.pg-cal .ev.sh:hover:not(.drag):not(.prev) .et .ts{flex-basis:100%;font-size:11px}
+.pg-cal .ev:hover:not(.drag):not(.prev){box-shadow:0 0 0 2px #0E1830,0 14px 30px -10px rgba(0,0,0,.68)}
+/* thanh kéo đổi thời lượng giữ ở đáy thật của việc; khi bung ra thì ẩn vạch để không trông như gạch chân chữ */
+.pg-cal .ev.sh:hover:not(.drag):not(.prev) .rz{top:calc(var(--h) - 8px);bottom:auto;height:8px}
+.pg-cal .ev.sh:hover:not(.drag):not(.prev) .rz::after{opacity:0}
 .pg-cal .ev.done{opacity:.86}
 .pg-cal .ev.done .et-tx,.pg-cal .ev.done .tnm{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.42)}
 .pg-cal .ev.miss{opacity:.8;border-style:dashed}
@@ -334,3 +342,10 @@
 /* khay Chưa xếp giờ là cùng danh sách với Hộp việc: lối sang đó */
 .pg-cal .tray-open{margin-left:auto;font:600 12px var(--fb);color:var(--tx2);text-decoration:none;white-space:nowrap}
 .pg-cal .tray-open:hover,.pg-cal .tray-open:focus-visible{color:#fff;text-decoration:underline}
+
+/* kéo khối việc ra khay Chưa xếp giờ để bỏ giờ */
+.pg-cal.trayon.outdrag .trdrop,.pg-cal.vd.outdrag .trdrop{position:relative;outline:2px dashed rgba(255,210,122,.55);outline-offset:-2px;border-radius:14px}
+.pg-cal.trayon.outdrag .trdrop::after,.pg-cal.vd.outdrag .trdrop::after{content:'Thả vào đây để bỏ giờ, vẫn giữ ngày';position:absolute;inset:auto 8px 8px;padding:8px 10px;border-radius:10px;background:rgba(12,20,40,.88);color:#fff;font:700 12px var(--fb);text-align:center;pointer-events:none}
+.pg-cal.outdrag .trdrop.over{outline-color:#ffd27a;background:rgba(255,210,122,.1)}
+.pg-cal.outdrag #trayB{outline:2px dashed rgba(255,210,122,.55);outline-offset:2px}
+.pg-cal.outover #trayB{outline-color:#ffd27a;background:rgba(255,210,122,.22)}

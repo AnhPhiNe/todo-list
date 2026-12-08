@@ -4,6 +4,7 @@ import { InAppBrowserNotice } from './InAppBrowserNotice';
 import { NhipMark } from './NhipMark';
 import { FocusGoalPicker } from './FocusGoalPicker';
 import { useDialogFocus } from './useDialogFocus';
+import { closeGuide, startGuide } from '../lib/onboarding';
 
 export const WELCOMED_KEY = 'nhip-welcomed';
 
@@ -43,6 +44,9 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       toast: null,
     }));
     markWelcomed();
+    // trang trắng thì bật danh sách Bắt đầu; dữ liệu mẫu đã đủ việc để xem nên thôi
+    if (mode === 'blank') startGuide();
+    else closeGuide();
     onDone();
   };
 

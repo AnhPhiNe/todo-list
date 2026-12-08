@@ -186,6 +186,10 @@ export function LichPage() {
   const [ghost, setGhost] = useState<{ x: number; y: number; text: string } | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; c: string; n: string; t: string; p: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  const trayDragged = useRef(false);
+  // kéo một khối việc ra khay Chưa xếp giờ để bỏ giờ: 'drag' đang kéo được ra, 'over' đang ở trên khay
+  const [outDrop, setOutDrop] = useState<null | 'drag' | 'over'>(null);
+  const outRef = useRef(false);
   const dayTrackRef = useRef<HTMLDivElement>(null);
   const weekBodyRef = useRef<HTMLDivElement>(null);
 
@@ -417,6 +421,9 @@ export function LichPage() {
       for (const el of document.elementsFromPoint(x, y)) if ((el as HTMLElement).classList?.contains('dcol')) return el as HTMLElement;
       return null;
     };
+    const overTray = (x: number, y: number) => document.elementsFromPoint(x, y).some((el) => (el as HTMLElement).closest?.('.pg-cal .trdrop, .pg-cal #trayB'));
+    // việc lặp lại và việc của thói quen giữ giờ theo chuỗi; việc đã xong không nằm trong khay: không bỏ giờ bằng kéo thả
+    const canUnplace = (task: Task | undefined) => Boolean(task && task.status !== 'done' && !task.repeatSeriesId && !task.habitId);
     const minAt = (col: HTMLElement, y: number) => GRID_START + ((y - col.getBoundingClientRect().top) / +(col.dataset.hh ?? 64)) * 60;
     const colOf = (date: string) => document.querySelector<HTMLElement>(`.pg-cal .dcol[data-day="${date}"]`);
     const taskOf = (id: string) => st.current.data.tasks.find((t) => t.id === id);
@@ -431,7 +438,9 @@ export function LichPage() {
         });
       }
       setTip(null);
-      if (e.button !== 0 || t.closest('button') || t.closest('.pop') || t.closest('.ctx-menu') || !t.closest('.pg-cal')) return;
+      // tên việc trong khay là nút Sửa nhưng vẫn phải nắm kéo được; các nút khác (+ Xếp…) thì không
+      const trayName = t.closest('.tri .tt');
+      if (e.button !== 0 || (t.closest('button') && !trayName) || t.closest('.pop') || t.closest('.ctx-menu') || !t.closest('.pg-cal')) return;
       const evEl = t.closest<HTMLElement>('.ev');
       const tri = t.closest<HTMLElement>('.tri');
       const col = t.closest<HTMLElement>('.dcol');
@@ -466,12 +475,23 @@ export function LichPage() {
       if (!d.moved) {
         if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
         d.moved = true;
+        if (d.k === 'mv' && canUnplace(taskOf(d.id))) setOutDrop('drag');
       }
       const col = colAt(e.clientX, e.clientY);
       if (d.k === 'mv') {
-        if (!col) return;
         const task = taskOf(d.id);
         if (!task) return;
+        const out = canUnplace(task) && overTray(e.clientX, e.clientY);
+        if (out !== outRef.current) {
+          outRef.current = out;
+          setOutDrop(out ? 'over' : 'drag');
+        }
+        if (out) {
+          setPreview(null);
+          setGhost({ x: e.clientX + 14, y: e.clientY - 16, text: 'Thả để bỏ giờ' });
+          return;
+        }
+        if (!col) return;
         const date = col.dataset.day ?? d.orig.date;
         setPreview({ id: d.id, date, start: clampStart(snap15(minAt(col, e.clientY) - d.off), d.orig.duration), duration: d.orig.duration });
       } else if (d.k === 'rz') {
@@ -497,9 +517,15 @@ export function LichPage() {
       }
     };
 
+    const endOut = () => {
+      outRef.current = false;
+      setOutDrop(null);
+    };
+
     const onCancel = () => {
       if (!dragRef.current) return;
       dragRef.current = null;
+      endOut();
       setGhost(null);
       setPreview(null);
     };
@@ -510,12 +536,19 @@ export function LichPage() {
       setGhost(null);
       if (!d) return;
       const pv = previewRef.current;
+      const wasOut = outRef.current;
+      endOut();
       if (d.k === 'mv' || d.k === 'rz') {
         if (!d.moved) {
           openDetail(d.id);
           return;
         }
         setPreview(null);
+        const task = taskOf(d.id);
+        if (d.k === 'mv' && wasOut && task) {
+          patchTask(d.id, { start: undefined }, `Đã bỏ giờ “${task.title}”, vẫn giữ ngày làm`);
+          return;
+        }
         if (pv && pv.id === d.id) commitRef.current(d.id, pv.date, pv.start, pv.duration, d.k === 'mv' ? 'Đã dời' : 'Đã đổi thời lượng');
       } else if (d.k === 'new') {
         setPreview(null);
@@ -526,8 +559,12 @@ export function LichPage() {
         }
       } else if (d.k === 'tr') {
         setPreview(null);
-        if (d.moved && pv && pv.id === d.task.id) commitRef.current(d.task.id, pv.date, pv.start, pv.duration, 'Đã đặt');
-        else if (!d.moved && (e.target as HTMLElement)?.closest('.tri .nm')) setEditId(d.task.id);
+        if (d.moved) {
+          // vừa kéo xong: bỏ qua cú click mà trình duyệt có thể bắn vào nút tên việc
+          trayDragged.current = true;
+          window.setTimeout(() => (trayDragged.current = false), 0);
+          if (pv && pv.id === d.task.id) commitRef.current(d.task.id, pv.date, pv.start, pv.duration, 'Đã đặt');
+        } else if ((e.target as HTMLElement)?.closest('.tri .nm') && !(e.target as HTMLElement).closest('button')) setEditId(d.task.id);
       }
     };
 
@@ -698,7 +735,9 @@ export function LichPage() {
   const nextEv = dayEvents.filter((e) => e.start > nowRef && !e.done).sort((a, b) => a.start - b.start)[0];
   const clashEvents = dayEvents.filter((e) => clashes(e, dayEvents).length > 0);
 
-  const trayProps = { tasks: trayTasks, today: td, labelOf, pendingId: preview?.fromTray ? preview.id : null, onQuickPlace: quickPlace, onEdit: (id: string) => setEditId(id) };
+  const trayProps = { tasks: trayTasks, today: td, labelOf, pendingId: preview?.fromTray ? preview.id : null, onQuickPlace: quickPlace, onEdit: (id: string) => {
+      if (!trayDragged.current) setEditId(id);
+    } };
 
   const monthDayEvents = eventsOn(selDay);
   const bloomDays = monthGrid(monthAnchor).days.filter(
@@ -707,7 +746,7 @@ export function LichPage() {
 
   return (
     <div
-      className={'pg-cal v' + view + (trayOpen ? ' trayon' : '') + (canVT ? ' vt' : '')}
+      className={'pg-cal v' + view + (trayOpen ? ' trayon' : '') + (canVT ? ' vt' : '') + (outDrop ? ' outdrag' : '') + (outDrop === 'over' ? ' outover' : '')}
       style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
       onContextMenu={(e) => {
         const t = e.target as HTMLElement;
@@ -771,7 +810,7 @@ export function LichPage() {
       <GoogleBusyNotice date={selDay} blocks={busy} />
 
       <div className="subb">
-        <button className="lc trb" type="button" aria-expanded={trayOpen} id="trayB" onClick={() => setTrayOpen((v) => !v)}>
+        <button className="lc trb" type="button" aria-expanded={trayOpen} id="trayB" data-tour="tray" onClick={() => setTrayOpen((v) => !v)}>
           <Icon name="inbox" />
           {UNSCHEDULED_TITLE}
         </button>
@@ -809,7 +848,7 @@ export function LichPage() {
         {/* 7 NGÀY */}
         {view === 'w' && (
           <section className="view w" aria-label="7 ngày">
-            <aside className="tray scroll" aria-label={`Việc ${UNSCHEDULED}`}>
+            <aside className={'tray scroll trdrop' + (outDrop === 'over' ? ' over' : '')} aria-label={`Việc ${UNSCHEDULED}`}>
               <div className="sec">
                 <h2 className="tray-h">
                   {UNSCHEDULED_TITLE}
@@ -951,7 +990,7 @@ export function LichPage() {
                   </div>
                 )}
               </div>
-              <div className="sec">
+              <div className={'sec trdrop' + (outDrop === 'over' ? ' over' : '')}>
                 <h2 className="tray-h">
                   {UNSCHEDULED_TITLE}
                   {/* cùng danh sách với Hộp việc: mở đó để xem đủ, sửa, dọn */}

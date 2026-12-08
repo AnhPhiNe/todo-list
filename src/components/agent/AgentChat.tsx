@@ -23,6 +23,7 @@ import { ErrorNote, elapsedLabel } from './proposalParts';
 import '../../pages/assistant.css';
 import { Firefly } from './Firefly';
 import { AttachButton, AttachPreview, pastedImage, UserBubble, useImageAttachment } from './ImageAttach';
+import { markAskedAssistant } from '../../lib/onboarding';
 
 export interface ExampleCard {
   icon: IconName;
@@ -34,7 +35,8 @@ export interface ExampleCard {
   fill?: boolean;
 }
 
-/** Thẻ gợi ý ở màn chào; thứ tự là thứ tự ưu tiên khi khung hẹp chỉ hiện vài thẻ đầu. */
+/** Thẻ gợi ý ở màn chào; thứ tự là thứ tự ưu tiên khi khung hẹp chỉ hiện vài thẻ đầu. Giữ 4 thẻ cho đủ 2 hàng chẵn
+ *  (xem tập trung tuần đã có ở trang Thống kê). */
 export const EXAMPLE_CARDS: ExampleCard[] = [
   {
     icon: 'moon',
@@ -64,13 +66,6 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
     title: `${SCHEDULE_LABEL} Hộp việc vào chiều nay`,
     sub: 'Tự tìm khung giờ trống không trùng lịch',
     prompt: 'Xếp giúp mình việc trong Hộp việc vào chiều nay',
-  },
-  {
-    icon: 'chart',
-    tone: 'ai',
-    title: 'Nhìn lại tập trung tuần này',
-    sub: 'Xem tổng giờ làm & nhịp các ngày',
-    prompt: 'Tuần này mình tập trung được bao nhiêu?',
   },
 ];
 
@@ -305,6 +300,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
 
   const send = (raw: string, image?: string | null) => {
     if ((!raw.trim() && !image) || busy || outOfCredits || attach.working) return;
+    markAskedAssistant(); // bước "Hỏi Trợ lý một câu" trong Bắt đầu với Nhịp
     setText('');
     if (image) {
       attach.clear();
@@ -444,6 +440,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               <Icon name="image" size={18} />
             </AttachButton>
             <textarea
+            data-tour="ask"
               ref={inputRef}
               rows={1}
               value={text}

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BatchSchedulePreview } from '../components/BatchSchedulePreview';
 import { Icon } from '../components/Icon';
 import { TaskEditor } from '../components/TaskEditor';
 import { PageHeader } from '../components/PageHeader';
@@ -43,6 +42,9 @@ function fmtDateChip(date: string, td: string): string {
 type Pop = { kind: 'sched' | 'label' | 'newlabel' | 'manage'; id: string | null; x: number; y: number } | null;
 type Mode = 'a' | 'b' | 'c';
 
+/** Ví dụ cho ô thêm việc (đều được parseQuickAdd hiểu đúng): ngày giờ, thời lượng, hạn + nhãn, lặp lại. */
+const QUICK_EXAMPLES = ['Gọi mẹ tối nay lúc 8h', 'Ôn đề 30p', 'Nộp báo cáo hạn thứ 6 #công-việc', 'Chạy bộ mỗi thứ 2 lúc 6h'] as const;
+
 export function InboxPage() {
   const data = useStore((s) => s.data);
   const change = useStore((s) => s.change);
@@ -72,13 +74,21 @@ export function InboxPage() {
   const [text, setText] = useState('');
   const [sel, setSel] = useState<string | null>(null);
   const [labelFilter, setLabelFilter] = useState<string | null>(null);
-  const [nudgeOff, setNudgeOff] = useState(false);
   const [pop, setPop] = useState<Pop>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  // kéo thả tự do trên dòng thời gian Hôm nay: phút đang rê tới (để vẽ khối mờ)
+  const [dropAt, setDropAt] = useState<number | null>(null);
+  // việc đang kéo (từ danh sách hoặc từ dòng thời gian) và đang rê trên danh sách để kéo ra
+  const [dragId, setDragId] = useState<string | null>(null);
+  // nắm khối việc ở giữa thì bóng giờ giữ đúng chỗ nắm (phút tính từ đầu khối), không nhảy đầu khối xuống chỗ chuột
+  const grabOff = useRef(0);
+  const [outOver, setOutOver] = useState(false);
+  // ví dụ trong ô thêm việc đổi lần lượt, mỗi cái minh họa một cách gõ (ngày giờ, thời lượng, hạn + nhãn, lặp)
+  const [exIdx, setExIdx] = useState(0);
 
   const labels = data.labels;
   const labelOf = (id: string): Label => labels.find((l) => l.id === id) ?? labels[labels.length - 1];
@@ -95,7 +105,6 @@ export function InboxPage() {
   const dry = visible.filter((t) => age(t) >= DRY_DAYS);
   const ordered = [...fresh, ...dry];
   const datedVisible = labelFilter ? dated.filter((t) => t.labelId === labelFilter) : dated;
-  const shorts = fresh.filter((t) => t.duration <= 15);
 
   useEffect(() => {
     if (mode === 'b') {
@@ -145,19 +154,6 @@ export function InboxPage() {
   /** Việc gấp thì lấy khoảng trống sớm nhất; việc thường thì lấy khoảng vừa khít nhất. */
   const smartSlot = (t: Task): Slot | null =>
     t.urgent || t.due === td ? (slots.find((x) => x.end - x.start >= t.duration) ?? null) : bestSlot(slots, t.duration);
-
-  /** Kế hoạch xếp các việc ngắn vào khoảng trống hôm nay, mỗi việc một chỗ không trùng. */
-  const shortPlan = (() => {
-    const blocks = scheduledToday.map((t) => ({ start: t.start as number, duration: t.duration }));
-    const out: Array<{ id: string; title: string; start: number; duration: number }> = [];
-    for (const t of shorts) {
-      const at = earliestStart(blocks, slotFrom, t.duration);
-      if (at === null) continue;
-      blocks.push({ start: at, duration: t.duration + 5 });
-      out.push({ id: t.id, title: t.title, start: at, duration: t.duration });
-    }
-    return out;
-  })();
 
   /* ---------- hành động ---------- */
   const leavingRef = useRef<string | null>(null);
@@ -297,6 +293,12 @@ export function InboxPage() {
   }, []);
 
   useEffect(() => {
+    if (text) return;
+    const id = window.setInterval(() => setExIdx((i) => (i + 1) % QUICK_EXAMPLES.length), 3500);
+    return () => window.clearInterval(id);
+  }, [text]);
+
+  useEffect(() => {
     document.querySelector('.pg-inbox .row.sel')?.scrollIntoView({ block: 'nearest' });
   }, [sel]);
 
@@ -314,11 +316,42 @@ export function InboxPage() {
   const TLE = 1320;
   const pos = (m: number) => `${(((m - TLS) / (TLE - TLS)) * 100).toFixed(2)}%`;
   const selTask = sel ? (inbox.find((t) => t.id === sel) ?? dated.find((t) => t.id === sel)) : undefined;
+  const dragTask = dragId ? data.tasks.find((t) => t.id === dragId) : undefined;
+  /** Việc trên dòng thời gian kéo được: việc thường đã xếp giờ (buổi lặp, khối thói quen thì sửa ở Lịch). */
+  const movable = (t: Task) => t.status === 'scheduled' && t.start !== undefined && !t.repeatSeriesId && !t.habitId;
+  const draggingFromTl = !!dragTask && dragTask.start !== undefined && dragTask.status === 'scheduled';
+  const endDrag = () => {
+    grabOff.current = 0;
+    setDropAt(null);
+    setDragId(null);
+    setOutOver(false);
+  };
   const fits = selTask ? slots.filter((s) => s.end - s.start >= selTask.duration) : [];
   const best = selTask ? smartSlot(selTask) : null;
   const freeTotal = slots.reduce((a, s) => a + s.end - s.start, 0);
   const hoursLines: number[] = [];
   for (let h = Math.ceil(TLS / 60); h <= 22; h++) hoursLines.push(h);
+  /** Phút trên dòng thời gian ứng với vị trí chuột, làm tròn 15 phút. */
+  const rawMinuteAt = (el: HTMLElement, clientY: number) => {
+    const r = el.getBoundingClientRect();
+    return TLS + ((clientY - r.top) / r.height) * (TLE - TLS);
+  };
+  const minuteAt = (el: HTMLElement, clientY: number) => Math.round((rawMinuteAt(el, clientY) - grabOff.current) / 15) * 15;
+  /** Giờ bắt đầu thực khi thả ở phút m: giữ trọn việc trong khung, không trước giờ đã qua. */
+  const dropStart = (m: number, duration: number) => Math.max(Math.floor(now / 15) * 15, TLS, Math.min(m, TLE - duration));
+  /** Thả tự do: xếp đúng giờ người dùng chọn; trùng việc khác vẫn xếp (như Lịch) nhưng báo rõ. */
+  const placeAt = (t: Task, m: number) => {
+    if (t.duration > TLE - Math.max(TLS, Math.floor(now / 15) * 15)) {
+      useStore.getState().say(`Hôm nay không còn đủ ${fmtDuration(t.duration)} trước 22:00`);
+      return;
+    }
+    const s = dropStart(m, t.duration);
+    const clash = scheduledToday.find((x) => x.id !== t.id && (x.start as number) < s + t.duration && s < (x.start as number) + x.duration);
+    const when = `${fmtClock(s)}–${fmtClock(s + t.duration)}`;
+    leave(t.id, () =>
+      patchTask(t.id, { status: 'scheduled', date: td, start: s }, clash ? `Đã xếp “${t.title}”: ${when} · trùng giờ “${clash.title}”` : `Đã xếp “${t.title}”: ${when}`),
+    );
+  };
   const placeIn = (t: Task, s: Slot) => {
     if (t.duration > s.end - s.start) {
       useStore.getState().say(`Việc này cần ${fmtDuration(t.duration)}, khoảng trống chỉ ${fmtDuration(s.end - s.start)}`);
@@ -373,7 +406,9 @@ export function InboxPage() {
           e.dataTransfer.setData('text/plain', t.id);
           e.dataTransfer.effectAllowed = 'move';
           setSel(t.id);
+          setDragId(t.id);
         }}
+        onDragEnd={endDrag}
         aria-label={[t.title, when, late ? 'đã qua ngày' : '', fmtDuration(t.duration)].filter(Boolean).join(', ')}
       >
         <span className="seed" aria-hidden="true">
@@ -429,7 +464,9 @@ export function InboxPage() {
           e.dataTransfer.setData('text/plain', t.id);
           e.dataTransfer.effectAllowed = 'move';
           setSel(t.id);
+          setDragId(t.id);
         }}
+        onDragEnd={endDrag}
       >
         <span
           className="seed"
@@ -485,8 +522,9 @@ export function InboxPage() {
           <button type="button" className="ed" data-tip="Sửa việc (E)" aria-label={`Sửa “${t.title}”`} onClick={(e) => { e.stopPropagation(); setPop(null); setSel(t.id); setEditId(t.id); }}>
             Sửa
           </button>
-          <button type="button" data-act="sched" data-tip="Lên lịch (L)" aria-label="Lên lịch" onClick={(e) => { e.stopPropagation(); openSched(t.id, e.currentTarget); }}>
+          <button type="button" data-act="sched" data-tip="Chọn giờ trống (L)" aria-label="Xếp giờ" onClick={(e) => { e.stopPropagation(); openSched(t.id, e.currentTarget); }}>
             <Icon name="cal" size={16} />
+            Xếp giờ
           </button>
           <button type="button" data-tip="Để sau (S)" aria-label="Để sau" onClick={(e) => { e.stopPropagation(); leave(t.id, () => toLater(t)); }}>
             <Icon name="later" size={16} />
@@ -576,7 +614,7 @@ export function InboxPage() {
       </PageHeader>
 
       <div className="cap">
-        <label className="cbox">
+        <label className="cbox" data-tour="add">
           <Icon name="plus" size={20} style={{ color: 'var(--tx2)' }} />
           <input
             ref={inputRef}
@@ -595,9 +633,17 @@ export function InboxPage() {
             aria-label={plantToday ? 'Gieo một việc hôm nay' : 'Thêm việc mới'}
             aria-invalid={quickScheduleIssue ? true : undefined}
             aria-describedby={quickScheduleIssue ? 'inbox-time-issue' : undefined}
-            placeholder={plantToday ? 'Gieo một việc hôm nay… ví dụ: Ôn đề 30p' : 'Thêm việc… ví dụ: nộp báo cáo thứ 6 lúc 9h #công-việc'}
+            placeholder={plantToday ? 'Gieo một việc hôm nay… ví dụ: Ôn đề 30p' : `Thêm việc… ví dụ: ${QUICK_EXAMPLES[exIdx]}`}
           />
-          <kbd>N</kbd>
+          {text.trim() ? (
+            <button type="button" className="cadd" onClick={addFromInput}>
+              Thêm <kbd>Enter</kbd>
+            </button>
+          ) : (
+            <span className="ckey">
+              Phím tắt <kbd>N</kbd>
+            </span>
+          )}
         </label>
         <div className="cchips" aria-live="polite">
           {parsed &&
@@ -744,16 +790,29 @@ export function InboxPage() {
         )}
         {mode === 'a' && (
         <section className="mode ma" aria-label="Danh sách">
+          {/* vùng danh sách nhận việc kéo ra từ dòng thời gian (bỏ giờ); dòng thời gian không nằm trong vùng này */}
+          <div
+            className={'lwrap' + (outOver ? ' out-over' : '')}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes('application/x-nhip-tl')) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (!outOver) setOutOver(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOutOver(false);
+            }}
+            onDrop={(e) => {
+              const id = e.dataTransfer.getData('application/x-nhip-tl');
+              if (!id) return;
+              e.preventDefault();
+              endDrag();
+              const t = data.tasks.find((x) => x.id === id);
+              if (t && movable(t)) patchTask(t.id, { status: 'inbox', date: undefined, start: undefined }, `Đã bỏ giờ “${t.title}”, đưa về Hộp việc`);
+            }}
+          >
+          {draggingFromTl && <div className="outdrop" aria-hidden="true"><span>Thả vào đây để bỏ giờ, đưa về Hộp việc</span></div>}
           <div className="list scroll" role="listbox" aria-label="Các việc trong hộp">
-            {shortPlan.length >= 2 && !nudgeOff && !labelFilter && (
-              <BatchSchedulePreview rows={shortPlan} onDismiss={() => setNudgeOff(true)} onConfirm={() => {
-                const at = new Map(shortPlan.map((p) => [p.id, p.start]));
-                change(`Đã xếp ${shortPlan.length} việc ngắn vào Hôm nay`, (d) => ({
-                  ...d,
-                  tasks: d.tasks.map((t) => at.has(t.id) ? { ...t, status: 'scheduled', date: td, start: at.get(t.id) } : t),
-                }));
-              }} />
-            )}
             {datedVisible.length > 0 && (
               <>
                 <div className="grp" title="Việc đã gắn vào một ngày nhưng chưa đặt giờ. Cũng hiện ở khay Chưa xếp giờ bên Lịch.">
@@ -797,12 +856,44 @@ export function InboxPage() {
               </div>
             )}
           </div>
+          </div>
 
           <aside className="td" aria-label="Hôm nay">
             <h2>
               Hôm nay<span>còn {fmtDuration(freeTotal)} trống</span>
             </h2>
-            <div className={'tl' + (selTask ? ' pick' : '')}>
+            <div
+              className={'tl' + (selTask ? ' pick' : '')}
+              onDragOver={(e) => {
+                if (!dragId) return; // tệp hay chữ kéo từ ngoài vào: không nhận, không vẽ bóng
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const m = minuteAt(e.currentTarget, e.clientY);
+                if (m !== dropAt) setDropAt(m);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const m = minuteAt(e.currentTarget, e.clientY);
+                setDropAt(null);
+                setDragOver(null);
+                const id = e.dataTransfer.getData('text/plain');
+                const t = inbox.find((x) => x.id === id) ?? dated.find((x) => x.id === id) ?? scheduledToday.find((x) => x.id === id && movable(x));
+                endDrag();
+                if (t) placeAt(t, m);
+              }}
+            >
+              {dropAt !== null && dragTask && (() => {
+                const g = dragTask;
+                const s = dropStart(dropAt, g.duration);
+                return (
+                  <div className="ghost" aria-hidden="true" style={{ top: pos(s), height: `calc(${((g.duration / (TLE - TLS)) * 100).toFixed(2)}% - 2px)` }}>
+                    <span>{fmtClock(s)}–{fmtClock(s + g.duration)}</span>
+                  </div>
+                );
+              })()}
               {hoursLines.map((h) => {
                 const major = h % 2 === 0;
                 return (
@@ -834,14 +925,19 @@ export function InboxPage() {
                       onKeyDown={(e) => e.key === 'Enter' && placeIn(selTask, s)}
                       onDragOver={(e) => {
                         e.preventDefault();
+                        e.stopPropagation();
+                        setDropAt(null);
                         setDragOver(i);
                       }}
                       onDragLeave={() => setDragOver(null)}
                       onDrop={(e) => {
                         e.preventDefault();
+                        e.stopPropagation();
                         setDragOver(null);
+                        setDropAt(null);
                         const id = e.dataTransfer.getData('text/plain');
-                        const t = inbox.find((x) => x.id === id) ?? dated.find((x) => x.id === id);
+                        const t = inbox.find((x) => x.id === id) ?? dated.find((x) => x.id === id) ?? scheduledToday.find((x) => x.id === id && movable(x));
+                        endDrag();
                         if (t) placeIn(t, s);
                       }}
                     >
@@ -851,7 +947,7 @@ export function InboxPage() {
                   );
                 })}
               {selTask && !fits.length && (
-                <div className="nofit">Hôm nay không còn khoảng trống đủ {fmtDuration(selTask.duration)}. Thử xếp sang ngày mai.</div>
+                <div className="nofit">Hôm nay không còn khoảng trống đủ {fmtDuration(selTask.duration)}. Vẫn kéo thả vào giờ bất kỳ được, hoặc xếp sang ngày mai.</div>
               )}
               {now >= TLS && now <= TLE && <div className="nw" style={{ top: pos(now) }} />}
               {scheduledToday
@@ -864,7 +960,19 @@ export function InboxPage() {
                   return (
                     <div
                       key={t.id}
-                      className={'bk' + (t.status === 'done' || (t.start as number) + t.duration <= now ? ' done' : '') + (dur >= 60 ? ' tall' : '')}
+                      className={'bk' + (t.status === 'done' || (t.start as number) + t.duration <= now ? ' done' : '') + (dur >= 60 ? ' tall' : '') + (movable(t) ? ' mv' : '') + (t.id === dragId ? ' drag' : '')}
+                      data-id={t.id}
+                      draggable={movable(t)}
+                      onDragStart={(e) => {
+                        // kéo trong dòng thời gian để đổi giờ, kéo ra danh sách để bỏ giờ
+                        e.dataTransfer.setData('text/plain', t.id);
+                        e.dataTransfer.setData('application/x-nhip-tl', t.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        const tl = e.currentTarget.closest<HTMLElement>('.tl');
+                        grabOff.current = tl ? Math.max(0, Math.min(t.duration, rawMinuteAt(tl, e.clientY) - (t.start as number))) : 0;
+                        setDragId(t.id);
+                      }}
+                      onDragEnd={endDrag}
                       style={{ top: pos(s0), height: `calc(${(((e0 - s0) / (TLE - TLS)) * 100).toFixed(2)}% - 2px)`, ['--c' as string]: c }}
                       title={`${t.title} · ${fmtClock(t.start as number)} – ${fmtClock((t.start as number) + t.duration)}`}
                     >

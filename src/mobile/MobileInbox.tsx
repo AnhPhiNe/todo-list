@@ -13,7 +13,6 @@ import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { BottomSheet } from './BottomSheet';
-import { BatchSchedulePreview } from '../components/BatchSchedulePreview';
 import { EmptyState } from '../components/EmptyState';
 import { TaskEditor } from '../components/TaskEditor';
 import { MIcon } from './MobileIcons';
@@ -72,18 +71,6 @@ export function MobileInbox() {
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
   const todayEvs = useMemo(() => [...eventsOf(data.tasks, today), ...busyEventsOn(busy, today)], [data.tasks, busy, today]);
   const fromNow = ceilTo(now + 10, 15);
-
-  const shortBatch = inboxAll.filter((t) => t.duration <= 25).slice(0, 2);
-  const batchDur = shortBatch.reduce((s, t) => s + t.duration, 0);
-  const batchSlot = filter === 'all' && shortBatch.length >= 2
-    ? nextFreeStart(todayEvs, fromNow, Math.max(15, batchDur))
-    : null;
-  let nextBatchStart = batchSlot ?? 0;
-  const batchPlan = batchSlot === null ? [] : shortBatch.map(({ id, title, duration }) => {
-    const start = nextBatchStart;
-    nextBatchStart += duration;
-    return { id, title, duration, start };
-  });
 
   const runFallbackAutoPlan = () => {
     const res = autoPlan(inboxAll, data.tasks, { today, now, busy });
@@ -220,16 +207,6 @@ export function MobileInbox() {
             </div>
 
             <div className="m-scroll-area m-no-sb" style={{ paddingBottom: 144, gap: 8 }}>
-              {batchPlan.length > 0 && (
-                <BatchSchedulePreview rows={batchPlan} mobile onConfirm={() => {
-                  const starts = new Map(batchPlan.map(({ id, start }) => [id, start]));
-                  change(`Đã xếp ${batchPlan.length} việc ngắn vào Hôm nay`, (d) => ({
-                    ...d,
-                    tasks: d.tasks.map((t) => starts.has(t.id) ? { ...t, status: 'scheduled', date: today, start: starts.get(t.id) } : t),
-                  }));
-                }} />
-              )}
-
               {datedFiltered.length > 0 && (
                 <>
                   <h2 className="m-inbox-detail-label" style={{ flexShrink: 0, margin: '4px 4px 0' }}>Đã có ngày, chưa có giờ · {datedFiltered.length}</h2>
@@ -455,7 +432,7 @@ export function MobileInbox() {
       </div>
 
       {mode === 'list' && (
-        <button type="button" className="m-fab" onClick={() => setQuickOpen(true)} aria-label="Thêm việc">
+        <button type="button" className="m-fab" data-tour="add" onClick={() => setQuickOpen(true)} aria-label="Thêm việc">
           <MIcon name="plus" size={22} />
         </button>
       )}

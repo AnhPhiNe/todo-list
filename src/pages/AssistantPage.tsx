@@ -1,7 +1,7 @@
 import { AgentChat } from '../components/agent/AgentChat';
 import { MemoryButton } from '../components/MemoryDialog';
 import { PageHeader } from '../components/PageHeader';
-import { useCardTone } from '../components/agent/proposalParts';
+import { CardToneOverride } from '../components/agent/proposalParts';
 import { useAssistant } from '../store/assistant';
 
 /** Trợ lý Nhịp: hỏi bằng lời thường, Trợ lý đọc dữ liệu qua công cụ và đề xuất thay đổi để bạn duyệt. */
@@ -10,10 +10,10 @@ export function AssistantPage() {
   const hasMsgs = useAssistant((s) => s.msgs.length > 0);
   const busy = useAssistant((s) => s.busy);
   const clear = useAssistant((s) => s.clear);
-  // ban ngày: bong bóng, thẻ đề xuất và ô nhập cùng sáng; trời tối thì cùng tối (xem useCardTone)
-  const tone = useCardTone();
+  // cả ngày một tông tối như các trang khác (bong bóng, thẻ đề xuất xanh đêm đặc); riêng ô nhập giữ trắng cho dễ thấy chỗ gõ
   return (
-    <div className={`pg-ai ${tone === 'light' ? 'day' : ''}`} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+    <CardToneOverride.Provider value="dark">
+    <div className="pg-ai full" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <PageHeader title="Trợ lý Nhịp" sub="đề xuất, bạn duyệt">
         <MemoryButton />
         {hasMsgs && (
@@ -24,5 +24,6 @@ export function AssistantPage() {
       </PageHeader>
       <AgentChat />
     </div>
+    </CardToneOverride.Provider>
   );
 }

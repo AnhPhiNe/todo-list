@@ -226,34 +226,20 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' })).toBeInTheDocument();
   });
 
-  it('cho xem từng giờ xếp trước khi lưu cả nhóm và ẩn đề xuất khi lọc nhãn', async () => {
+  it('Hộp việc không còn gợi ý xếp nhóm việc ngắn (gây khó hiểu); việc vẫn nằm trong hộp', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 3, 12));
     const td = today();
     useStore.setState({ data: { ...emptyData(), tasks: [
       { id: 'short-a', title: 'Đọc một trang', labelId: 'hoc', duration: 10, status: 'inbox', createdAt: td },
       { id: 'short-b', title: 'Gọi cửa hàng', labelId: 'canhan', duration: 15, status: 'inbox', createdAt: td },
-      { id: 'long-a', title: 'Sửa bản trình bày', labelId: 'viec', duration: 90, status: 'inbox', createdAt: td },
     ] } });
     await renderMobile('/hop-viec');
-    await screen.findByText('Sửa bản trình bày');
-    fireEvent.click(screen.getByRole('button', { name: /^Công việc\s*1$/ }));
-    expect(screen.queryByText('Xem trước 2 việc ngắn')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Tất cả/ }));
-    fireEvent.click(screen.getByText('Xem trước 2 việc ngắn'));
-    const preview = within(screen.getByRole('list', { name: 'Khung giờ đề xuất hôm nay' }));
-    expect(preview.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      'Đọc một trang12:15–12:25', 'Gọi cửa hàng12:25–12:40',
-    ]);
+    await screen.findByText('Gọi cửa hàng');
+    expect(screen.queryByRole('list', { name: 'Khung giờ đề xuất hôm nay' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/việc ngắn/)).not.toBeInTheDocument();
     expect(useStore.getState().data.tasks.every((task) => task.status === 'inbox')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Xếp 2 việc vào hôm nay' }));
-    expect(useStore.getState().data.tasks).toMatchObject([
-      { id: 'short-a', status: 'scheduled', start: 735 },
-      { id: 'short-b', status: 'scheduled', start: 745 },
-      { id: 'long-a', status: 'inbox' },
-    ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
-    expect(useStore.getState().data.tasks.every((task) => task.status === 'inbox')).toBe(true);
+    vi.useRealTimers();
   });
 
   it('phân biệt xếp vào một khung giờ và đưa sang Hôm nay mà chưa đặt giờ', async () => {

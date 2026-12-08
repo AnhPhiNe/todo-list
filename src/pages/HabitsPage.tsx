@@ -194,6 +194,7 @@ export function HabitsPage() {
         <button
           ref={addBtn}
           className="b w"
+          data-tour="habit-add"
           type="button"
           data-hpop-opener
           onClick={(e) => (pop ? closePop() : openPop(null, e.currentTarget))}

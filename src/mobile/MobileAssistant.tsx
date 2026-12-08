@@ -44,6 +44,7 @@ import { MIcon } from './MobileIcons';
 import './assistant.css';
 import { Firefly } from '../components/agent/Firefly';
 import { AttachButton, AttachPreview, UserBubble, useImageAttachment } from '../components/agent/ImageAttach';
+import { markAskedAssistant } from '../lib/onboarding';
 
 export function MobileAssistant() {
   return <MobileAssistantContent isSheet={false} />;
@@ -81,6 +82,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
 
   const send = (raw: string, image?: string | null) => {
     if ((!raw.trim() && !image) || busy || outOfCredits || attach.working) return;
+    markAskedAssistant(); // bước "Hỏi Trợ lý một câu" trong Bắt đầu với Nhịp
     setText('');
     if (image) {
       attach.clear();
@@ -240,6 +242,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                     <MIcon name="image" size={19} />
                   </AttachButton>
                   <input
+                    data-tour="ask"
                     ref={inputRef}
                     value={text}
                     maxLength={2000}

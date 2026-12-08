@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { dayAt } from '../../lib/sky';
 import { useClock } from '../../lib/useClock';
 import type { AgentOp } from '../../lib/agentClient';
@@ -195,9 +195,13 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
 }
 
 /** Thẻ đề xuất đổi theo trời như đom đóm: trời sáng là tờ giấy kem, trời tối (khoảng 18h45 đến 6h30) là thẻ xanh đêm để không chói giữa khung tối. */
+/** Trang Trợ lý toàn màn hình nằm trên lớp kính tối như các trang khác nên luôn dùng tông tối; khung trượt và điện thoại vẫn theo trời. */
+export const CardToneOverride = createContext<'light' | 'dark' | null>(null);
+
 export function useCardTone(): 'light' | 'dark' {
+  const forced = useContext(CardToneOverride);
   const { now } = useClock();
-  return dayAt(now) < 0.5 ? 'dark' : 'light';
+  return forced ?? (dayAt(now) < 0.5 ? 'dark' : 'light');
 }
 
 /** Màu nhãn của một đề xuất: nhãn ghi trong đề xuất, hoặc nhãn của việc có sẵn. Việc mới không ghi nhãn được lưu là
