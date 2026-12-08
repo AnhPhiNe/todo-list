@@ -99,6 +99,8 @@ async def lifespan(_app: FastAPI):
 TEXT_BODY_LIMIT_BYTES = 600_000
 CHAT_BODY_LIMIT_BYTES = TEXT_BODY_LIMIT_BYTES + MAX_IMAGE_DATA_URL_CHARS + 64
 RESUME_BODY_LIMIT_BYTES = 32_000
+# Lượt có ảnh gửi kèm tốn ~2 lần lượt thường (~0,025 so với ~0,012 USD) nên trừ 2 lượt; khớp IMAGE_TURN_CREDITS ở src/lib/plans.ts.
+IMAGE_TURN_CREDITS = 2
 
 
 def text_part_too_large(body: bytes) -> bool:
@@ -592,7 +594,8 @@ async def chat(request: Request, body: ChatRequest):
         salt = effective_salt(settings)
         device_hash = hash_identifier(request.headers.get("X-Nhip-Device", "")[:128], salt)
         ip_hash = hash_identifier(get_remote_address(request) or "", salt)
-        reserved = await reserve_turn(ticket, device_hash, ip_hash, reservation, settings)
+        credits = IMAGE_TURN_CREDITS if body.image is not None else 1
+        reserved = await reserve_turn(ticket, device_hash, ip_hash, reservation, settings, credits=credits)
         if not reserved.ok:
             code = reserved.reason or "quota_unavailable"
             status, message = TURN_REJECTIONS.get(code, (503, "Chưa kiểm tra được lượt AI. Bạn thử lại sau nhé."))

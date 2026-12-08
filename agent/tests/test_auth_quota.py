@@ -135,7 +135,7 @@ async def test_chat_rejects_when_quota_or_anti_abuse_blocks(auth_app, snap, monk
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="u-2")
 
-    async def fake_reserve(_ticket, _dev, _ip, _reserved, _settings):
+    async def fake_reserve(_ticket, _dev, _ip, _reserved, _settings, **_kw):
         return ConsumeResult(ok=False, reason=reason, quota=QuotaInfo(plan="free", credits=5, used=5, remaining=0))
 
     monkeypatch.setattr(main, "verify_user_token", fake_verify)
@@ -158,7 +158,7 @@ async def test_chat_emits_quota_event_and_passes_hashed_ids(auth_app, snap, monk
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="u-3")
 
-    async def fake_reserve(ticket: TurnTicket, dev_hash, ip_hash, reserved, _settings):
+    async def fake_reserve(ticket: TurnTicket, dev_hash, ip_hash, reserved, _settings, **_kw):
         seen["uid"] = ticket.user_id
         seen["request_id"] = ticket.request_id
         seen["dev_hash"] = dev_hash
@@ -204,7 +204,7 @@ async def test_chat_refunds_credit_when_graph_crashes_before_output(auth_app, sn
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="u-err")
 
-    async def fake_reserve(_ticket, _dev, _ip, _reserved, _settings):
+    async def fake_reserve(_ticket, _dev, _ip, _reserved, _settings, **_kw):
         return ConsumeResult(ok=True, reason=None, quota=QuotaInfo(plan="free", credits=5, used=1, remaining=4))
 
     async def fake_settle(ticket, used, refund, _settings, **_kw):
@@ -261,7 +261,7 @@ async def test_beta_reuses_client_request_id_for_retries(auth_app, snap, monkeyp
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="owner")
 
-    async def fake_reserve(ticket, *_args):
+    async def fake_reserve(ticket, *_args, **_kw):
         calls.append(ticket)
         if len(calls) == 1:
             return ConsumeResult(False, "unavailable")
@@ -302,7 +302,7 @@ async def test_successful_chat_never_refunds_and_reports_model_calls(auth_app, s
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="u-ok")
 
-    async def fake_reserve(*_args):
+    async def fake_reserve(*_args, **_kw):
         return ConsumeResult(ok=True, reason=None, quota=QuotaInfo(plan="free", credits=10, used=1, remaining=9))
 
     async def fake_settle(_ticket, used, refund, _settings, *, model_calls=None, usage=None):
@@ -530,11 +530,27 @@ async def test_reserve_turn_parses_paid_quota_and_paid_cap_reason(monkeypatch):
     assert result == ConsumeResult(False, "paid_daily_budget", QuotaInfo("free", 5, 5, 60, paid_credits=60))
 
 
+async def test_reserve_turn_sends_p_credits_only_for_image_turns(monkeypatch):
+    payloads: list[dict] = []
+
+    async def fake_rpc(_name, payload, _settings):
+        payloads.append(payload)
+        return {"ok": True, "quota": {"plan": "free", "credits": 3, "used": 1, "remaining": 2}}
+
+    monkeypatch.setattr(supabase_auth, "_budget_rpc", fake_rpc)
+    ticket = TurnTicket("u", REQUEST_ID, "lease")
+    await supabase_auth.reserve_turn(ticket, "", "", 0, Settings(_env_file=None))
+    await supabase_auth.reserve_turn(ticket, "", "", 0, Settings(_env_file=None), credits=2)
+    # lượt thường không gửi p_credits (DB chưa có migration vẫn chạy); lượt có ảnh gửi 2
+    assert "p_credits" not in payloads[0]
+    assert payloads[1]["p_credits"] == 2
+
+
 async def test_paid_cap_rejection_returns_friendly_message_and_quota(auth_app, snap, monkeypatch):
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="u-paid")
 
-    async def fake_reserve(*_args):
+    async def fake_reserve(*_args, **_kw):
         return ConsumeResult(False, "paid_daily_budget", QuotaInfo("free", 5, 5, 60, paid_credits=60))
 
     monkeypatch.setattr(main, "verify_user_token", fake_verify)

@@ -333,7 +333,7 @@ async def test_chat_reserves_only_one_step_so_parallel_turns_fit_daily_cap(price
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="u-1")
 
-    async def fake_reserve(_ticket, _dev, _ip, micros, _settings):
+    async def fake_reserve(_ticket, _dev, _ip, micros, _settings, **_kw):
         reserved.append(micros)
         return ConsumeResult(True, None, QuotaInfo("free", 5, 1, 4))
 
