@@ -4,7 +4,10 @@ import { updateHabit } from '../store/habits';
 import type { Goal, Habit, Label } from '../store/types';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
+import { TimeInput } from '../components/DateTimeFields';
 import './goals-habits-m.css';
+
+const HABIT_PERS = [1, 2, 3, 4, 5, 6, 7];
 
 interface Props {
   habit: Habit;
@@ -42,16 +45,18 @@ export function MobileHabitEditSheet({ habit, labels, goals, onClose }: Props) {
           <button type="button" className="m-icon-btn" onClick={onClose} aria-label="Đóng"><MIcon name="x" size={17} /></button>
         </div>
         <input ref={nameRef} className="m-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="vd: Uống đủ 2 lít nước" aria-label="Tên thói quen" />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <label className="m-edit-label">
-            Số buổi / tuần
-            <input type="number" min={1} max={7} className="m-input m-num" value={perWeek} onChange={(e) => setPerWeek(Number(e.target.value))} />
-          </label>
-          <label className="m-edit-label">
-            Giờ nhắc (tùy chọn)
-            <input className="m-input m-num" value={at} onChange={(e) => setAt(e.target.value)} placeholder="08:00" />
-          </label>
+        <div className="m-edit-label">Số buổi mỗi tuần</div>
+        <div className="m-ghab-per" role="group" aria-label="Số buổi mỗi tuần">
+          {HABIT_PERS.map((n) => (
+            <button key={n} type="button" aria-pressed={n === perWeek} className={`m-btn m-num${n === perWeek ? ' m-btn--primary' : ''}`} onClick={() => setPerWeek(n)}>
+              {n}
+            </button>
+          ))}
         </div>
+        <label className="m-edit-label">
+          Giờ nhắc (tùy chọn)
+          <TimeInput className="m-input m-num" value={at} onChange={setAt} aria-label="Giờ nhắc" />
+        </label>
         <div className="m-edit-labels" role="group" aria-label="Nhãn">
           {labels.map((l) => (
             <button key={l.id} type="button" aria-pressed={labelId === l.id} className={`m-btn${labelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setLabelId(l.id)}>

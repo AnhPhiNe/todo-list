@@ -201,8 +201,8 @@ describe('A4 · Sửa Thói quen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa thói quen' });
     fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: 'Đọc sách 30 trang' } });
-    fireEvent.change(within(dlg).getByLabelText('Số buổi / tuần'), { target: { value: '6' } });
-    fireEvent.change(within(dlg).getByPlaceholderText('08:00'), { target: { value: '07:30' } });
+    fireEvent.click(within(within(dlg).getByRole('group', { name: 'Số buổi mỗi tuần' })).getByRole('button', { name: '6' }));
+    fireEvent.change(within(dlg).getByLabelText('Giờ nhắc'), { target: { value: '07:30' } });
     fireEvent.click(within(dlg).getByRole('button', { name: /Thể thao/ }));
     fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
 

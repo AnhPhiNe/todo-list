@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
+import { TimeInput } from '../../components/DateTimeFields';
 import { goalOfHabit, MAX_NAME, restPerWeek } from '../../lib/habits';
 import { isRealEnter } from '../../lib/keys';
 import type { HabitForm as Form, HabitResult } from '../../store/habits';
@@ -112,14 +113,13 @@ export function HabitFormPop({ habit, labels, goals, defaultLabelId, x, y, onSub
         </div>
         <div className="pnote">{rest === 0 ? 'Mỗi ngày, không có ngày nghỉ.' : `Được nghỉ ${rest} ngày mỗi tuần mà không mất chuỗi.`}</div>
         <label htmlFor="hf-at">Giờ nhắc</label>
-        <input
+        <TimeInput
           ref={atRef}
           id="hf-at"
-          type="time"
           value={at}
           aria-invalid={error?.field === 'at'}
-          onChange={(e) => {
-            setAt(e.target.value);
+          onChange={(v) => {
+            setAt(v);
             if (error) setError(null);
           }}
         />

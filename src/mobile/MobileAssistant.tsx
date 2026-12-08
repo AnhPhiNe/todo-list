@@ -212,7 +212,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
 
           <div className={'m-ai-dock' + (isSheet ? ' sheet' : '')}>
             {outOfCredits ? (
-              <div className="m-card m-ai-out compact">
+              <div className="m-card m-ai-out compact" data-tour="ask">
                 <div className="m-ai-out-row">
                   <b>Đã hết lượt Trợ lý</b>
                   <Link to="/goi" className="m-btn m-btn--primary" onClick={() => useAssistant.getState().setPanel(false)}>

@@ -409,7 +409,8 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         </div>
       )}
       {outOfCredits ? (
-        <div className="ai-out">
+        // hết lượt thì không còn ô hỏi: bước "Hỏi Trợ lý" của hướng dẫn Bắt đầu chỉ vào khung này (có nút Xem gói)
+        <div className="ai-out" data-tour="ask">
           <div>
             <b>Bạn đã dùng hết lượt Trợ lý Nhịp.</b>
             <span>Bạn vẫn dùng được Lịch, Hộp việc, Tập trung, Thói quen và Nhật ký.</span>
