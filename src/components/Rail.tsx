@@ -9,6 +9,7 @@ import { modKeyLabel } from '../lib/keys';
 import { nextUp } from '../lib/nextUp';
 import { fmtClock } from '../lib/time';
 import { RUN_EVENT, loadRun } from '../store/focus';
+import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { prefetchRoute } from '../lib/routeChunks';
 import { useAuth } from '../store/auth';
@@ -55,7 +56,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
 
   const user = useAuth((s) => s.user);
   const authOpen = useAuth((s) => s.authModalOpen);
-  const inbox = data.tasks.filter((t) => t.status === 'inbox').length;
+  const inbox = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
   const goals = activeGoalCount(data.goals);
   const hDone = data.habits.filter((h) => h.log[td]).length;
 

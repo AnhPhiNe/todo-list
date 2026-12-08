@@ -12,6 +12,7 @@ import { computeSky } from '../lib/sky';
 import { useClock } from '../lib/useClock';
 import { useAssistant } from '../store/assistant';
 import { remainingCredits, useAuth } from '../store/auth';
+import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon, type MIconName } from './MobileIcons';
@@ -123,7 +124,7 @@ export function MobileShell() {
     else delete root.dataset.night;
   }, [sky]);
 
-  const inboxCount = data.tasks.filter((t) => t.status === 'inbox').length;
+  const inboxCount = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
   const closeMore = () => {
     setMoreOpen(false);
     requestAnimationFrame(() => moreBtnRef.current?.focus());

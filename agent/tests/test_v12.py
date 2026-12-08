@@ -149,6 +149,19 @@ def test_day_brief_thay_viec_ngay_truoc_chua_xep_gio():
     assert run_tool(ctx, "get_day_brief", {"date": "2026-11-21"})["unscheduled_earlier"] == []
 
 
+def test_day_brief_dem_hop_viec_nhu_app_va_get_tasks_unscheduled_khop():
+    # Hộp việc của app = việc chưa có ngày + việc có ngày mà chưa có giờ (unscheduledTasks); số trong brief phải bằng số đó
+    inbox = Task(id="i", title="Chưa ngày", label_id="sk", duration=30, status="inbox")
+    dated = Task(id="d", title="Có ngày chưa giờ", label_id="sk", duration=30, status="scheduled", date=THU)
+    timed = Task(id="t", title="Có giờ", label_id="sk", duration=30, status="scheduled", date=THU, start=600)
+    later = Task(id="l", title="Để sau", label_id="sk", duration=30, status="later")
+    ctx = Ctx(snap(tasks=[inbox, dated, timed, later]))
+    brief = run_tool(ctx, "get_day_brief", {"date": WED})
+    assert brief["unscheduled_count"] == 2 and "inbox_count" not in brief
+    ids = {t["id"] for t in run_tool(ctx, "get_tasks", {"status": "unscheduled"})["tasks"]}
+    assert ids == {"i", "d"}
+
+
 def test_get_missed_khop_app_bo_khoi_thoi_quen_va_tinh_viec_ngay_cu_chua_co_gio():
     # như missedTasks của app: việc gắn ngày đã qua mà chưa có giờ là lỡ; khối nhắc thói quen thì không
     untimed = Task(id="u", title="Đọc sách", label_id="sk", duration=60, status="scheduled", date="2026-11-23")

@@ -15,6 +15,7 @@ import { SCHEDULE_LABEL, UNSCHEDULED } from '../../lib/labels';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { Link } from 'react-router-dom';
 import { remainingCredits, trialQuotaShort, useAuth } from '../../store/auth';
+import { unscheduledTasks } from '../../lib/agentViews';
 import { useStore } from '../../store/store';
 import { EnableAssistant, SignInAssistant } from './AssistantIntro';
 import { ProposalCard } from './ProposalCard';
@@ -221,7 +222,7 @@ export function RichText({ text }: { text: string }) {
 /** Tóm tắt hôm nay ở màn chào. */
 export function pulseOf(data: AppData, today: string) {
   return {
-    inbox: data.tasks.filter((t) => t.status === 'inbox').length,
+    inbox: unscheduledTasks(data.tasks).length,
     habitsTotal: data.habits.length,
     habitsDone: data.habits.filter((h) => h.log[today]).length,
     focusMin: data.focus.filter((f) => f.date === today).reduce((a, f) => a + f.minutes, 0),

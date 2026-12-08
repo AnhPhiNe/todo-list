@@ -10,6 +10,7 @@ import { askAgent } from '../lib/agentActions';
 import { currentGoogleBusy } from '../lib/googleCalendar';
 import { dropPatch, type Column } from '../lib/board';
 import { dueInfo, dueIsSoon } from '../lib/due';
+import { unscheduledTasks } from '../lib/agentViews';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { parseQuickAdd, quickTaskSchedule, type QuickAddRepeat } from '../lib/quickadd';
 import { remindChip } from '../lib/reminders';
@@ -84,12 +85,16 @@ export function InboxPage() {
   const age = (t: Task) => diffDays(td, t.createdAt);
 
   const inbox = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
+  // việc đã gắn ngày mà chưa có giờ: cũng là "chưa xếp giờ" (như khay ở Lịch và số Trợ lý đọc), nên Hộp việc hiện chung
+  const dated = useMemo(() => unscheduledTasks(data.tasks).filter((t) => t.status === 'scheduled'), [data.tasks]);
+  const unscheduledTotal = inbox.length + dated.length;
   const laterCount = useMemo(() => data.tasks.filter((t) => t.status === 'later').length, [data.tasks]);
   const freshIds = useFreshKeys(inbox.map((t) => t.id));
   const visible = labelFilter ? inbox.filter((t) => t.labelId === labelFilter) : inbox;
   const fresh = visible.filter((t) => age(t) < DRY_DAYS);
   const dry = visible.filter((t) => age(t) >= DRY_DAYS);
   const ordered = [...fresh, ...dry];
+  const datedVisible = labelFilter ? dated.filter((t) => t.labelId === labelFilter) : dated;
   const shorts = fresh.filter((t) => t.duration <= 15);
 
   useEffect(() => {
@@ -325,6 +330,12 @@ export function InboxPage() {
   /* ---------- đề xuất giờ ---------- */
   const schedOptions = (t: Task) => {
     const opts: Array<{ label: string; hint: string; date: string; start: number; smart?: boolean }> = [];
+    // việc đã hẹn một ngày sau hôm nay: gợi ý giờ trống của chính ngày đó trước
+    const own = t.date && t.date > td ? t.date : null;
+    if (own) {
+      const s0 = earliestStart(blocksOn(own), 540, t.duration);
+      if (s0 !== null) opts.push({ label: `${fmtDateShort(own, td)} · ${fmtClock(s0)}`, hint: 'ngày đã hẹn', date: own, start: s0, smart: true });
+    }
     const fit = slots.filter((s) => s.end - s.start >= t.duration);
     const b = smartSlot(t);
     if (b) opts.push({ label: `Hôm nay · ${fmtClock(b.start)}`, hint: `trống ${fmtDuration(b.end - b.start)}`, date: td, start: b.start, smart: true });
@@ -332,13 +343,61 @@ export function InboxPage() {
     if (other) opts.push({ label: `Hôm nay · ${fmtClock(other.start)}`, hint: `trống ${fmtDuration(other.end - other.start)}`, date: td, start: other.start });
     for (const [n, name] of [[1, 'Ngày mai'], [2, 'Ngày kia']] as const) {
       const date = addDays(td, n);
+      if (date === own) continue;
       const s0 = earliestStart(blocksOn(date), 540, t.duration);
       if (s0 !== null) opts.push({ label: `${name} · ${fmtClock(s0)}`, hint: '', date, start: s0 });
     }
     return opts.slice(0, 4);
   };
 
-  const counts = (id: string | null) => (id ? inbox.filter((t) => t.labelId === id).length : inbox.length);
+  const counts = (id: string | null) => {
+    const all = [...inbox, ...dated];
+    return id ? all.filter((t) => t.labelId === id).length : all.length;
+  };
+
+  /** Dòng gọn cho việc đã có ngày mà chưa có giờ: xếp giờ, sửa, để sau. */
+  const datedRow = (t: Task) => {
+    const lb = labelOf(t.labelId);
+    const late = !!t.date && t.date < td;
+    const when = !t.date ? '' : t.date === td ? 'Hôm nay' : fmtDateShort(t.date, td);
+    return (
+      <div
+        key={t.id}
+        className={'row dated' + (t.id === leaving ? ' out' : '')}
+        data-id={t.id}
+        style={{ ['--c' as string]: lb.color }}
+        aria-label={[t.title, when, late ? 'đã qua ngày' : '', fmtDuration(t.duration)].filter(Boolean).join(', ')}
+      >
+        <span className="seed" aria-hidden="true">
+          <i className="sdot" />
+        </span>
+        <div style={{ minWidth: 0 }}>
+          <div className="nm" onDoubleClick={() => { setPop(null); setEditId(t.id); }} title="Bấm đúp để sửa">
+            {t.title}
+            {t.urgent && <span className="gap">Gấp</span>}
+          </div>
+          <div className="mt">
+            <span className={late ? 'due0' : ''}>{when}</span>
+            <em className="sp">·</em>
+            {fmtDuration(t.duration)}
+          </div>
+        </div>
+        <div className="age" />
+        <div className="ra on">
+          <button type="button" className="t1" data-act="sched" aria-label={`Xếp giờ cho “${t.title}”`} onClick={(e) => { e.stopPropagation(); openSched(t.id, e.currentTarget); }}>
+            Xếp giờ
+          </button>
+          <button type="button" className="ed" aria-label={`Sửa “${t.title}”`} onClick={(e) => { e.stopPropagation(); setPop(null); setEditId(t.id); }}>
+            Sửa
+          </button>
+          <button type="button" aria-label="Để sau" onClick={(e) => { e.stopPropagation(); leave(t.id, () => patchTask(t.id, { status: 'later', date: undefined }, `Đã để “${t.title}” lại sau`)); }}>
+            <Icon name="later" size={16} />
+            Để sau
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const rowFor = (t: Task) => {
     const lb = labelOf(t.labelId);
@@ -463,7 +522,7 @@ export function InboxPage() {
 
   return (
     <div className={'pg-inbox m' + mode} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Hộp việc" sub={inbox.length ? `${inbox.length} việc chưa xếp giờ` : 'trống trơn'}>
+      <PageHeader title="Hộp việc" sub={unscheduledTotal ? `${unscheduledTotal} việc chưa xếp giờ` : 'trống trơn'}>
         <div className="seg" role="tablist" aria-label="Cách xem">
           {(
             [
@@ -480,7 +539,7 @@ export function InboxPage() {
         <button
           type="button"
           className="b ai"
-          disabled={!inbox.length}
+          disabled={!unscheduledTotal}
           onClick={() => {
             // xếp nhanh bằng thuật toán có sẵn: chạy ngay, không cần mạng; dùng khi Trợ lý không trả lời được
             const quickPlan = () => {
@@ -498,7 +557,7 @@ export function InboxPage() {
               }));
               setSel(null);
             };
-            askAgent('Xếp các việc trong Hộp việc vào giờ trống mấy ngày tới giúp mình', {
+            askAgent('Xếp các việc chưa xếp giờ vào giờ trống mấy ngày tới giúp mình', {
               fallback: { label: 'Xếp nhanh (không cần Trợ lý)', run: quickPlan },
             });
           }}
@@ -687,6 +746,19 @@ export function InboxPage() {
                 }));
               }} />
             )}
+            {datedVisible.length > 0 && (
+              <>
+                <div className="grp" title="Việc đã gắn vào một ngày nhưng chưa đặt giờ. Cũng hiện ở khay Chưa xếp giờ bên Lịch.">
+                  Đã có ngày, chưa có giờ ({datedVisible.length})<i />
+                </div>
+                {datedVisible.map(datedRow)}
+                {(fresh.length > 0 || dry.length > 0) && (
+                  <div className="grp">
+                    Chưa có ngày ({visible.length})<i />
+                  </div>
+                )}
+              </>
+            )}
             {fresh.map(rowFor)}
             {dry.length > 0 && (
               <>
@@ -702,7 +774,7 @@ export function InboxPage() {
                 {dry.map(rowFor)}
               </>
             )}
-            {!visible.length && (
+            {!visible.length && !datedVisible.length && (
               <div className="zero">
                 {labelFilter ? (
                   'Chưa có việc nào mang nhãn này.'

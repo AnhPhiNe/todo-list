@@ -1379,8 +1379,10 @@ class GetTasksArgs(BaseModel):
     status: Literal["inbox", "scheduled", "done", "later", "all", "unscheduled"] = Field(
         "all",
         description=(
-            "inbox = Hộp việc; scheduled = đã có ngày (có hoặc chưa có giờ); done = đã xong; "
-            "later = Để sau (không tự xếp); unscheduled = Hộp việc hoặc có ngày nhưng chưa có giờ; all = mọi trạng thái"
+            "unscheduled = toàn bộ Hộp việc (việc chưa có ngày + việc có ngày mà chưa có giờ, đúng số app hiện); "
+            "inbox = chỉ nhóm Chưa có ngày trong Hộp việc; scheduled = đã có ngày (có hoặc chưa có giờ); "
+            "done = đã xong; later = Để sau (không tự xếp); all = mọi trạng thái. "
+            "Hỏi về Hộp việc / việc chưa xếp giờ thì dùng unscheduled"
         ),
     )
     date: str | None = Field(None, description="Chỉ việc của ngày này, YYYY-MM-DD")
@@ -1885,7 +1887,8 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         "unscheduled_earlier": unscheduled_earlier,
         "habits": habits,
         "free_slots": slots,
-        "inbox_count": sum(1 for t in ctx.snap.tasks if t.status == "inbox"),
+        # đúng số app hiện ở Hộp việc: việc chưa có ngày + việc có ngày mà chưa có giờ
+        "unscheduled_count": sum(1 for t in ctx.snap.tasks if is_unscheduled(ctx, t, app_ids)),
     }
     if external:
         out["external_busy"] = [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in external]
