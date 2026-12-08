@@ -143,3 +143,21 @@ describe('GoalsPage · thói quen giúp đạt mục tiêu', () => {
     expect(data().habits.find((h) => h.name === 'Thể dục')?.goalId).toBe(g1.id);
   });
 });
+
+describe('GoalsPage · lộ trình chặng', () => {
+  it('gộp chặng đã xong thành một dòng, ghi rõ chặng đang làm và bảng bên đếm việc', () => {
+    renderPage();
+    const g = data().goals[0];
+    const total = g.milestones.length;
+    const grp = screen.getByRole('button', { name: /chặng đã xong/ });
+    expect(grp).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(g.milestones[0].title, { selector: '.sn' })).toBeNull();
+    expect(screen.getByText(`Chặng 2/${total}`)).toBeInTheDocument();
+    expect(screen.getByText(/^Xong \d+\/\d+ việc/)).toBeInTheDocument();
+
+    fireEvent.click(grp);
+    expect(grp).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(g.milestones[0].title, { selector: '.sn' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đã đạt sớm? Đánh dấu hoàn thành' })).toBeInTheDocument();
+  });
+});

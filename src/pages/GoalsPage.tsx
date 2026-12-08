@@ -42,6 +42,14 @@ import { GoalDuePicker } from '../components/GoalDuePicker';
 import './goals.css';
 
 const dm = (iso?: IsoDate) => (iso ? fmtDate(iso) : '');
+/** Hạn so với hôm nay: "còn 5 ngày", "hạn hôm nay", "trễ 3 ngày". */
+function dueRel(due: IsoDate | undefined, td: IsoDate): { text: string; late: boolean } | null {
+  if (!due) return null;
+  const d = diffDays(due, td);
+  if (d > 0) return { text: `còn ${d} ngày`, late: false };
+  if (d === 0) return { text: 'hạn hôm nay', late: true };
+  return { text: `trễ ${-d} ngày`, late: true };
+}
 
 function Pie({ p, color }: { p: number; color: string }) {
   const r = 10.5;
@@ -313,23 +321,34 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
   const multi = g.milestones.length > 1;
   const allStagesDone = g.milestones.length > 0 && doneIdx.length === g.milestones.length;
   const hideDoneStages = multi && !allStagesDone;
+  const realAll = g.milestones.map((m) => m.tasks.filter((t) => !t.suggested));
+  const taskTotal = realAll.reduce((n, r) => n + r.length, 0);
+  const taskDone = realAll.reduce((n, r) => n + r.filter((t) => goalTaskDone(t, tasksIdx)).length, 0);
+  const emptyStages = realAll.filter((r) => r.length === 0).length;
+  const goalRel = g.done ? null : dueRel(g.due, td);
   const [msName, setMsName] = useState('');
 
-  const sections: React.ReactNode[] = [];
-  let seenCur = false;
-  let seenRest = false;
-  let dsBtn: React.ReactNode =
-    hideDoneStages && doneIdx.length ? (
-      <button className="dsum" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-        <span className="dsum-ok" aria-hidden="true">
+  // Lộ trình: mỗi chặng một bước có dấu (✓ đã xong, số đang làm, số mờ sắp tới); các chặng đã xong gộp thành một dòng ở đầu
+  const stageCount = g.milestones.length;
+  const doneNames = doneIdx.map((i) => g.milestones[i].title);
+  const items: React.ReactNode[] = [];
+  if (hideDoneStages && doneIdx.length) {
+    items.push(
+      <li className="rs rs-grp" key="grp">
+        <span className="rd-mk ok" aria-hidden="true">
           {CHECK}
         </span>
-        <span>
-          {doneIdx.length} chặng đã hoàn thành <small>({doneIdx.length}/{g.milestones.length})</small>
-        </span>
-        <em>{showDone ? 'Ẩn' : 'Xem lại'}</em>
-      </button>
-    ) : null;
+        <button className="rd-grp" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+          <span className="rd-grp-t">
+            {doneIdx.length} chặng đã xong
+            {!showDone && <span className="rd-grp-n">{doneNames.join(' · ')}</span>}
+          </span>
+          <em>{showDone ? 'Thu gọn' : 'Xem lại'}</em>
+        </button>
+      </li>,
+    );
+  }
+  let seenLater = false;
 
   g.milestones.forEach((m, i) => {
     const isDone = milestoneDone(m, tasksIdx);
@@ -337,153 +356,140 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
     const realTasks = m.tasks.filter((t) => !t.suggested);
     const x = realTasks.filter((t) => goalTaskDone(t, tasksIdx)).length;
     const isActiveStage = i === ci && !g.done;
+    const isLater = !isDone && !isActiveStage;
     const isCur = open === 'none' ? false : open === -1 ? isActiveStage || !multi : i === open;
-    if (isActiveStage && !seenCur) {
-      seenCur = true;
-      sections.push(
-        dsBtn && (
-          <div className="eb" key={`eb${i}`}>
-            {dsBtn}
-          </div>
-        ),
-      );
-      dsBtn = null;
-    }
-    if (!isActiveStage && !isDone && seenCur && !seenRest) {
-      seenRest = true;
-      sections.push(
-        <div className="eb2" key={`eb2${i}`}>
+    if (multi && isLater && i > ci && !seenLater) {
+      seenLater = true;
+      items.push(
+        <li className="rd-sep" key="later" aria-hidden="true">
           Các chặng sau
-        </div>,
+        </li>,
       );
     }
     const unscheduled = realTasks.filter((t) => !goalTaskDone(t, tasksIdx) && !(t.taskId && tasksIdx.has(t.taskId))).length;
-    const doneCount = m.tasks.filter((t) => !t.suggested && goalTaskDone(t, tasksIdx)).length;
+    const doneCount = x;
     const pct = realTasks.length ? Math.round((x / realTasks.length) * 100) : 0;
-    sections.push(
-      <section key={m.id} className={'sx' + (isCur ? ' cur' : '') + (isDone ? ' dn' : '')}>
-        <div
-          className="sh"
-          role="button"
-          tabIndex={0}
-          aria-expanded={isCur}
-          onClick={(e) => {
-            const el = e.currentTarget;
-            const willOpen = !isCur;
-            setOpen(willOpen ? i : 'none');
-            if (willOpen) requestAnimationFrame(() => el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
-            e.preventDefault();
-            const el = e.currentTarget;
-            const willOpen = !isCur;
-            setOpen(willOpen ? i : 'none');
-            if (willOpen) requestAnimationFrame(() => el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
-          }}
-        >
-          <span className="sh-chev" aria-hidden="true">
-            <Icon name="chevR" size={14} />
+    const rel = isActiveStage ? dueRel(m.due, td) : null;
+    const count = !realTasks.length ? 'Chưa có việc' : isDone ? `${realTasks.length} việc` : isActiveStage ? `${x}/${realTasks.length} việc` : `${realTasks.length} việc`;
+    const toggle = (el: HTMLElement) => {
+      const willOpen = !isCur;
+      setOpen(willOpen ? i : 'none');
+      if (willOpen) requestAnimationFrame(() => el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+    };
+    items.push(
+      <li key={m.id} className={'rs' + (isDone ? ' is-done' : isActiveStage ? ' is-now' : ' is-later')}>
+        {multi && (
+          <span className={'rd-mk' + (isDone ? ' ok' : isActiveStage ? ' now' : '')} aria-hidden="true">
+            {isDone ? CHECK : i + 1}
           </span>
-          <span className="sn">{m.title}</span>
-          {realTasks.length > 0 && (
-            <span className="sbar" aria-hidden="true">
-              <i style={{ width: `${pct}%` }} />
+        )}
+        <section className={'sx' + (isCur ? ' cur' : '') + (isDone ? ' dn' : '') + (isActiveStage ? ' now' : '')}>
+          <div
+            className="sh"
+            role="button"
+            tabIndex={0}
+            aria-expanded={isCur}
+            onClick={(e) => toggle(e.currentTarget)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              toggle(e.currentTarget);
+            }}
+          >
+            <span className="sh-main">
+              <span className="sn">{m.title}</span>
+              <span className="smeta">
+                {multi && isActiveStage && <span className="smeta-now">Chặng {i + 1}/{stageCount}</span>}
+                {isDone && <span className="smeta-ok">Đã xong</span>}
+                <span>{count}</span>
+                {m.due && <span>hạn {dm(m.due)}</span>}
+                {rel && <span className={rel.late ? 'smeta-late' : ''}>{rel.text}</span>}
+              </span>
             </span>
-          )}
-          <span className="sm2">
-            {isDone ? (
-              <b className="sok">{CHECK} Xong</b>
-            ) : (
-              realTasks.length > 0 && (
-                <b className="scnt">
-                  {x}/{realTasks.length} việc
-                </b>
-              )
+            {isActiveStage && realTasks.length > 0 && (
+              <span className="sbar" aria-hidden="true">
+                <i style={{ width: `${pct}%` }} />
+              </span>
             )}
-            <span className="sdue">hạn {dm(m.due)}</span>
-          </span>
-        </div>
-        {isCur && (
-          <div className="tk">
-            {doneCount > 0 && !isDone && (
-              <button className="dsum dsum-t" type="button" aria-expanded={showX} onClick={() => setShowX(!showX)}>
-                <span>{doneCount} việc đã xong</span>
-                <em>{showX ? 'Ẩn' : 'Hiện'}</em>
-              </button>
-            )}
-            {isDone && multi && (
-              <div className="sdone-note" role="status">
-                <span aria-hidden="true">{CHECK}</span>
-                Đã xong tất cả việc của chặng này
-              </div>
-            )}
-            {m.tasks.map((t) => {
-              const tDone = goalTaskDone(t, tasksIdx);
-              if (t.suggested)
+            <span className="sh-chev" aria-hidden="true">
+              <Icon name="chevR" size={14} />
+            </span>
+          </div>
+          {isCur && (
+            <div className="tk">
+              {doneCount > 0 && !isDone && (
+                <button className="dsum dsum-t" type="button" aria-expanded={showX} onClick={() => setShowX(!showX)}>
+                  <span>{doneCount} việc đã xong</span>
+                  <em>{showX ? 'Ẩn' : 'Hiện'}</em>
+                </button>
+              )}
+              {m.tasks.map((t) => {
+                const tDone = goalTaskDone(t, tasksIdx);
+                if (t.suggested)
+                  return (
+                    <div className="t ai" key={t.id}>
+                      <span className="cb" />
+                      <span>{t.title}</span>
+                      <span className="aiq">
+                        <button type="button" onClick={() => acceptSuggestion(g.id, m.id, t.id)}>
+                          Nhận
+                        </button>
+                        <button type="button" onClick={() => rejectSuggestion(g.id, m.id, t.id)}>
+                          Bỏ
+                        </button>
+                      </span>
+                    </div>
+                  );
+                if (tDone && !showX && !isDone) return null;
+                // việc tiếp theo đã có giờ ở thẻ phía trên, không lặp lại ở danh sách
+                const when = nx?.task.id === t.id ? '' : goalTaskWhen(t, tasksIdx, td);
                 return (
-                  <div className="t ai" key={t.id}>
-                    <span className="cb" />
-                    <span>{t.title}</span>
-                    <span className="aiq">
-                      <button type="button" onClick={() => acceptSuggestion(g.id, m.id, t.id)}>
-                        Nhận
-                      </button>
-                      <button type="button" onClick={() => rejectSuggestion(g.id, m.id, t.id)}>
-                        Bỏ
-                      </button>
-                    </span>
+                  <div
+                    className={'t' + (tDone ? ' x' : '')}
+                    key={t.id}
+                    role="checkbox"
+                    aria-checked={tDone}
+                    tabIndex={0}
+                    onClick={() => toggleGoalTask(g.id, m.id, t.id)}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggleGoalTask(g.id, m.id, t.id))}
+                  >
+                    <span className="cb">{CHECK}</span>
+                    <span>{(t.taskId && tasksIdx.get(t.taskId)?.title) || t.title}</span>
+                    {when && !tDone && <span className="sch">{when}</span>}
                   </div>
                 );
-              if (tDone && !showX && !isDone) return null;
-              // việc tiếp theo đã có giờ ở thẻ phía trên, không lặp lại ở danh sách
-              const when = nx?.task.id === t.id ? '' : goalTaskWhen(t, tasksIdx, td);
-              return (
-                <div
-                  className={'t' + (tDone ? ' x' : '')}
-                  key={t.id}
-                  role="checkbox"
-                  aria-checked={tDone}
-                  tabIndex={0}
-                  onClick={() => toggleGoalTask(g.id, m.id, t.id)}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggleGoalTask(g.id, m.id, t.id))}
-                >
-                  <span className="cb">{CHECK}</span>
-                  <span>{(t.taskId && tasksIdx.get(t.taskId)?.title) || t.title}</span>
-                  {when && !tDone && <span className="sch">{when}</span>}
-                </div>
-              );
-            })}
-            <label className="addt">
-              <Icon name="plus" />
-              <input
-                placeholder="Thêm việc…"
-                autoComplete="off"
-                onKeyDown={(e) => {
-                  if (!isRealEnter(e)) return;
-                  const el = e.currentTarget;
-                  if (!el.value.trim()) return;
-                  addGoalTask(g.id, m.id, el.value);
-                  el.value = '';
-                  setOpen(i);
-                }}
-              />
-            </label>
-            <div className="tk-acts">
-              {!m.tasks.length && (
-                <button className="lnk" type="button" onClick={() => (suggestSplit(g.id, m.id), setOpen(i))}>
-                  ✦ Nhịp chia nhỏ giúp
-                </button>
-              )}
-              {unscheduled > 0 && (
-                <button className="lnk" type="button" onClick={() => sendMilestoneToInbox(g.id, m.id)}>
-                  Đưa {unscheduled} việc vào Hộp việc →
-                </button>
-              )}
+              })}
+              <label className="addt">
+                <Icon name="plus" />
+                <input
+                  placeholder="Thêm việc…"
+                  autoComplete="off"
+                  onKeyDown={(e) => {
+                    if (!isRealEnter(e)) return;
+                    const el = e.currentTarget;
+                    if (!el.value.trim()) return;
+                    addGoalTask(g.id, m.id, el.value);
+                    el.value = '';
+                    setOpen(i);
+                  }}
+                />
+              </label>
+              <div className="tk-acts">
+                {!m.tasks.length && (
+                  <button className="lnk" type="button" onClick={() => (suggestSplit(g.id, m.id), setOpen(i))}>
+                    ✦ Nhịp chia nhỏ giúp
+                  </button>
+                )}
+                {unscheduled > 0 && (
+                  <button className="lnk" type="button" onClick={() => sendMilestoneToInbox(g.id, m.id)}>
+                    Đưa {unscheduled} việc vào Hộp việc →
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </section>,
+          )}
+        </section>
+      </li>,
     );
   });
 
@@ -557,8 +563,15 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
             </div>
           )}
           <div className="stg">
-            {dsBtn}
-            {sections}
+            {multi && (
+              <div className="rd-hd">
+                <b>Lộ trình</b>
+                <span>
+                  {doneIdx.length}/{stageCount} chặng xong
+                </span>
+              </div>
+            )}
+            <ol className={'rd' + (multi ? '' : ' single')}>{items}</ol>
             {!g.done &&
               (addingMs ? (
                 <label className="addt" style={{ marginTop: 8 }}>
@@ -596,6 +609,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
         </div>
         <aside className="cprops">
           <div className="p">
+            <small>Tiến độ</small>
             <div className="prog-top">
               <b>{Math.round(p * 100)}%</b>
               {!g.done && <span className={'pace-pill ' + pc.tone}>{pc.text}</span>}
@@ -603,21 +617,42 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
             <div className="pbar" role="progressbar" aria-label="Tiến độ mục tiêu" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
               <i style={{ width: `${Math.round(p * 100)}%`, background: `linear-gradient(90deg, ${c}, #7CE3B0)` }} />
             </div>
+            <span className="psub">
+              Xong {taskDone}/{taskTotal} việc
+              {emptyStages > 0 && ` · ${emptyStages} chặng chưa có việc`}
+            </span>
           </div>
-          <div className="p pl">
-            <small>Đích</small> <b>{g.doneWhen}</b>
-          </div>
-          <div className="p pl">
-            <small>Hạn</small> <b>{dm(g.due)}</b>
-            {g.due && diffDays(g.due, td) > 0 ? <span className="left"> (còn {diffDays(g.due, td)} ngày)</span> : null}
-          </div>
-          <div className="p pl">
-            <small>Mỗi tuần</small> <b>{g.hours} giờ</b>
-          </div>
+          <dl className="p pfacts">
+            <div>
+              <dt>Đích</dt>
+              <dd>{g.doneWhen}</dd>
+            </div>
+            {g.due && (
+              <div>
+                <dt>Hạn</dt>
+                <dd>
+                  {dm(g.due)}
+                  {goalRel && <span className={'due-rel' + (goalRel.late ? ' late' : '')}>{goalRel.text}</span>}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Mỗi tuần</dt>
+              <dd>{g.hours} giờ</dd>
+            </div>
+          </dl>
           <GoalHabits goal={g} td={td} />
-          <button className="done-btn" type="button" onClick={() => toggleGoalDone(g.id)}>
-            {g.done ? 'Mở lại mục tiêu' : '✓ Đánh dấu hoàn thành'}
-          </button>
+          {g.done ? (
+            <button className="done-btn" type="button" onClick={() => toggleGoalDone(g.id)}>
+              Mở lại mục tiêu
+            </button>
+          ) : (
+            !allStagesDone && (
+              <button className="done-lnk" type="button" onClick={() => toggleGoalDone(g.id)}>
+                Đã đạt sớm? Đánh dấu hoàn thành
+              </button>
+            )
+          )}
         </aside>
       </div>
     </>
