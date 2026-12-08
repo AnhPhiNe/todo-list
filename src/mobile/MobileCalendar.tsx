@@ -15,9 +15,9 @@ import {
   busyEventsOn,
   clashes,
   eventsOf,
+  freeStartOptions,
   layoutLanes,
   monthGrid,
-  nextFreeStart,
   snap15,
   weekFrom,
   type Ev,
@@ -105,6 +105,7 @@ export function MobileCalendar() {
   }, [linkedDay, linkedTask]);
   const [trayOpen, setTrayOpen] = useState(false);
   const [trayEditId, setTrayEditId] = useState<string | null>(null);
+  const [pickId, setPickId] = useState<string | null>(null);
   const { slot: newSlot, preview: newSlotPreview, open: openDraft, close: closeDraft, setPreview: setDraftPreview } = useCalendarDraft();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editing, setEditing] = useState<false | 'time' | 'all'>(false);
@@ -837,40 +838,77 @@ export function MobileCalendar() {
             ) : (
               trayTasks.map((t) => {
                 const isUntimed = t.status === 'scheduled' && t.start === undefined;
-                const at = nextFreeStart(dayBlocks, selDate === today ? Math.max(GRID_START, Math.ceil((now + 10) / 15) * 15) : GRID_START, t.duration);
                 const dateBadge = isUntimed ? untimedDateLabel(t.date, today) : null;
+                const open = pickId === t.id;
+                // Không đoán giờ thay người dùng: bấm Xếp mở vài giờ trống để họ chọn.
+                // Việc đã hẹn một ngày (chưa qua) thì tìm trong chính ngày đó; còn lại là ngày đang xem, không xếp vào quá khứ.
+                const target: IsoDate = isUntimed && t.date && t.date >= today ? t.date : selDate >= today ? selDate : today;
+                const dayName = target === today ? 'Hôm nay' : fmtDateShort(target, today);
+                const opts = open
+                  ? freeStartOptions(
+                      target === selDate ? dayBlocks : [...eventsOf(data.tasks, target), ...busyEventsOn(busy, target)],
+                      target === today ? Math.max(GRID_START, Math.ceil((now + 10) / 15) * 15) : 480,
+                      t.duration,
+                      3,
+                      t.id,
+                    )
+                  : [];
                 return (
-                  <div key={t.id} className="m-card m-tray-row">
-                    <button
-                      type="button"
-                      className="m-tray-main"
-                      aria-label={`Sửa ${t.title}`}
-                      onClick={() => setTrayEditId(t.id)}
-                    >
-                      <span className="m-cal-dot" style={{ background: labelsById.get(t.labelId)?.color ?? '#FF9AC6' }} aria-hidden="true" />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="m-trunc" style={{ fontSize: 13.5, fontWeight: 600 }}>{t.title}</div>
-                        <div className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2 }}>
-                          {dateBadge && <span className="m-tray-tag">{dateBadge}</span>}
-                          {dateBadge ? ' · ' : ''}
-                          {fmtDuration(t.duration)}
-                          {at !== null ? ` · trống ${fmtClock(at)}` : ''}
+                  <div key={t.id} className={'m-tray-item' + (open ? ' open' : '')}>
+                    <div className="m-card m-tray-row">
+                      <button
+                        type="button"
+                        className="m-tray-main"
+                        aria-label={`Sửa ${t.title}`}
+                        onClick={() => setTrayEditId(t.id)}
+                      >
+                        <span className="m-cal-dot" style={{ background: labelsById.get(t.labelId)?.color ?? '#FF9AC6' }} aria-hidden="true" />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="m-trunc" style={{ fontSize: 13.5, fontWeight: 600 }}>{t.title}</div>
+                          <div className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2 }}>
+                            {dateBadge && <span className="m-tray-tag">{dateBadge}</span>}
+                            {dateBadge ? ' · ' : ''}
+                            {fmtDuration(t.duration)}
+                          </div>
                         </div>
+                        <MIcon name="chevR" size={15} style={{ color: 'rgba(255,255,255,0.45)' }} />
+                      </button>
+                      <button
+                        type="button"
+                        className={'m-btn' + (open ? '' : ' m-btn--primary')}
+                        aria-expanded={open}
+                        aria-label={open ? `Đóng chọn giờ cho ${t.title}` : `Chọn giờ cho ${t.title}`}
+                        onClick={() => setPickId(open ? null : t.id)}
+                      >
+                        {open ? 'Đóng' : 'Xếp'}
+                      </button>
+                    </div>
+                    {open && (
+                      <div className="m-tray-pick" role="group" aria-label={`Giờ trống ${dayName.toLowerCase()} cho ${t.title}`}>
+                        <div className="m-tray-pick-h">Giờ trống {target === today ? 'hôm nay' : dayName} cho {fmtDuration(t.duration)}</div>
+                        {opts.length === 0 && <div className="m-tray-pick-none">Ngày này không còn khoảng trống đủ {fmtDuration(t.duration)}.</div>}
+                        <div className="m-tray-pick-opts">
+                          {opts.map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              className="m-btn m-num"
+                              onClick={() => {
+                                patchTask(t.id, { status: 'scheduled', date: target, start: s }, `Đã xếp “${t.title}”: ${dayName} ${fmtClock(s)}`);
+                                setPickId(null);
+                                setTrayOpen(false);
+                                setSelDate(target); // mở đúng ngày để thấy việc vừa xếp
+                              }}
+                            >
+                              {fmtClock(s)}–{fmtClock(s + t.duration)}
+                            </button>
+                          ))}
+                        </div>
+                        <button type="button" className="m-tray-pick-other" onClick={() => { setPickId(null); setTrayEditId(t.id); }}>
+                          Chọn giờ khác…
+                        </button>
                       </div>
-                      <MIcon name="chevR" size={15} style={{ color: 'rgba(255,255,255,0.45)' }} />
-                    </button>
-                    <button
-                      type="button"
-                      className="m-btn m-btn--primary"
-                      disabled={at === null}
-                      onClick={() => {
-                        if (at === null) return;
-                        patchTask(t.id, { status: 'scheduled', date: selDate, start: at }, `Đã xếp lúc ${fmtClock(at)}`);
-                        setTrayOpen(false);
-                      }}
-                    >
-                      + Xếp
-                    </button>
+                    )}
                   </div>
                 );
               })
