@@ -47,7 +47,7 @@ export function MobileGoalEditSheet({ goal, labels, today, onClose }: Props) {
         <input className="m-input" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Lý do (không bắt buộc)" aria-label="Lý do" />
         <label className="m-edit-label">
           Giờ / tuần
-          <input type="number" min={1} max={MAX_HOURS_PER_WEEK} className="m-input m-num" value={hours} onChange={(e) => setHours(Math.round(Number(e.target.value)))} />
+          <input type="number" inputMode="numeric" min={1} max={MAX_HOURS_PER_WEEK} className="m-input m-num" value={hours || ''} onChange={(e) => setHours(Math.round(Number(e.target.value)))} />
         </label>
         <div className="m-edit-label">
           Hạn chót

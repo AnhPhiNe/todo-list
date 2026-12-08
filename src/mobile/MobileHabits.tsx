@@ -10,6 +10,9 @@ import { BottomSheet } from './BottomSheet';
 import { EmptyState } from '../components/EmptyState';
 import { MIcon } from './MobileIcons';
 import { MobileHabitEditSheet } from './MobileHabitEditSheet';
+import { TimeInput } from '../components/DateTimeFields';
+
+const HABIT_PERS = [1, 2, 3, 4, 5, 6, 7];
 import './goals-habits-m.css';
 
 export function MobileHabits() {
@@ -302,16 +305,18 @@ export function MobileHabits() {
             <button type="button" className="m-icon-btn" onClick={() => setNewOpen(false)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
           <input ref={newHabitInput} className="m-input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="vd: Uống đủ 2 lít nước" aria-label="Tên thói quen" />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
-              Số buổi / tuần
-              <input type="number" min={1} max={7} className="m-input m-num" style={{ marginTop: 4 }} value={newPerWeek} onChange={(e) => setNewPerWeek(Number(e.target.value))} />
-            </label>
-            <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>
-              Giờ nhắc (tùy chọn)
-              <input className="m-input m-num" style={{ marginTop: 4 }} value={newAt} onChange={(e) => setNewAt(e.target.value)} placeholder="08:00" />
-            </label>
+          <div className="m-edit-label">Số buổi mỗi tuần</div>
+          <div className="m-ghab-per" role="group" aria-label="Số buổi mỗi tuần">
+            {HABIT_PERS.map((n) => (
+              <button key={n} type="button" aria-pressed={n === newPerWeek} className={`m-btn m-num${n === newPerWeek ? ' m-btn--primary' : ''}`} onClick={() => setNewPerWeek(n)}>
+                {n}
+              </button>
+            ))}
           </div>
+          <label className="m-edit-label">
+            Giờ nhắc (tùy chọn)
+            <TimeInput className="m-input m-num" value={newAt} onChange={setNewAt} aria-label="Giờ nhắc" />
+          </label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {data.labels.map((l) => (
               <button key={l.id} type="button" className={`m-btn${newLabelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setNewLabelId(l.id)}>

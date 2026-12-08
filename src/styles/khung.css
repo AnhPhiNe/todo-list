@@ -478,3 +478,5 @@ html[data-nen="lai"] .page{background:rgba(14,24,44,.76);background:radial-gradi
 .vi-date.vi-ph::after{color:var(--tx3);font-weight:500}
 .vi-date:has(>input:disabled)::after{opacity:.5}
 .vi-time{font-variant-numeric:tabular-nums}
+/* Ô giờ trên máy cảm ứng (TimeInput dùng bộ chọn giờ của máy): chiếm hết chiều ngang như ô chữ trước đây */
+.vi-date.vi-clock{display:grid;width:100%}

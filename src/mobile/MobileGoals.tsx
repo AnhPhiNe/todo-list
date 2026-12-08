@@ -407,7 +407,7 @@ export function MobileGoals() {
             <div id="mGoalMore" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <label className="m-edit-label">
                 Giờ / tuần
-                <input type="number" min={1} max={MAX_HOURS_PER_WEEK} className="m-input m-num" value={gHours} onChange={(e) => setGHours(Math.round(Number(e.target.value)))} />
+                <input type="number" inputMode="numeric" min={1} max={MAX_HOURS_PER_WEEK} className="m-input m-num" value={gHours || ''} onChange={(e) => setGHours(Math.round(Number(e.target.value)))} />
               </label>
               <div className="m-edit-labels" role="group" aria-label="Nhãn">
                 {data.labels.map((l) => (

@@ -68,3 +68,39 @@ describe('TimeInput: ô giờ 24 giờ', () => {
     expect(screen.getByTestId('v')).toBeEmptyDOMElement();
   });
 });
+
+describe('TimeInput trên máy cảm ứng: dùng bộ chọn giờ của máy', () => {
+  const original = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('pointer: coarse'),
+      media: q,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it('là type=time (không bật bàn phím số), chữ hiển thị 24 giờ do app vẽ', () => {
+    const { container } = render(<TimeHarness initial="14:30" />);
+    const input = screen.getByLabelText('Giờ') as HTMLInputElement;
+    expect(input.type).toBe('time');
+    expect(input.inputMode).toBe('');
+    expect(container.querySelector('.vi-clock')?.getAttribute('data-text')).toBe('14:30');
+    fireEvent.change(input, { target: { value: '07:05' } });
+    expect(screen.getByTestId('v')).toHaveTextContent('07:05');
+    expect(container.querySelector('.vi-clock')?.getAttribute('data-text')).toBe('07:05');
+  });
+  it('chưa chọn thì hiện --:--, xóa thì ra chuỗi rỗng', () => {
+    const { container } = render(<TimeHarness initial="08:00" />);
+    fireEvent.change(screen.getByLabelText('Giờ'), { target: { value: '' } });
+    expect(screen.getByTestId('v')).toBeEmptyDOMElement();
+    expect(container.querySelector('.vi-clock')?.getAttribute('data-text')).toBe('--:--');
+  });
+});
