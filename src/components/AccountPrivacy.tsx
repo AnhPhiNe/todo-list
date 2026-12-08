@@ -17,7 +17,7 @@ export function PrivacyNote({ className }: { className?: string }) {
       <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.5, opacity: 0.8 }}>
         Khi bạn đăng nhập, việc, lịch và Nhật ký được đồng bộ lên Supabase để dùng trên nhiều thiết bị. Dữ liệu này chưa được mã hóa
         đầu-cuối. Nhật ký không được gửi cho Trợ lý AI. Góp ý lưu kèm thông tin liên hệ nếu bạn nhập. Khi bạn xóa tài khoản, Nhịp chỉ
-        giữ mã băm một chiều (không lưu email hay tên) để không cấp lại lượt dùng thử nếu tạo lại tài khoản. Chưa đăng nhập thì dữ
+        giữ mã băm một chiều (không lưu email hay tên) để không cấp lại lượt dùng thử nếu tạo lại tài khoản. Nhịp đếm lượt xem trang bằng Vercel Analytics (không cookie, không ghi tên việc hay nội dung bạn nhập). Chưa đăng nhập thì dữ
         liệu chỉ nằm trong trình duyệt này.
       </p>
     </div>
