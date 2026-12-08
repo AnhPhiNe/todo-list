@@ -7,7 +7,8 @@ import { Scene } from '../components/Scene';
 import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/SettingsModal';
 import { Welcome, isWelcomed } from '../components/Welcome';
 import { StartGuide } from '../components/StartGuide';
-import { startGuide } from '../lib/onboarding';
+import { guideProgress, startGuide, useGuideFlags } from '../lib/onboarding';
+import { CONTACT_THREADS_URL, SUPPORT_PLEDGE } from '../lib/plans';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
 import { computeSky } from '../lib/sky';
@@ -18,7 +19,6 @@ import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon, type MIconName } from './MobileIcons';
-import { SupportSection } from '../components/SupportSection';
 import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
 import { foldVi } from '../lib/fold';
@@ -70,6 +70,45 @@ function PlansRow({ onGo }: { onGo: () => void }) {
   );
 }
 
+/**
+ * Thẻ lượt Trợ lý ở đầu Menu: luôn thấy số lượt còn lại và lối mua gói.
+ * Hết lượt thì đổi sang vàng nắng và nói rõ "Đã hết lượt". Người dùng không giới hạn thì không hiện (vẫn có dòng trong Hỗ trợ).
+ */
+function HubCreditsCard({ onGo }: { onGo: () => void }) {
+  const navigate = useNavigate();
+  const profile = useAuth((s) => s.profile);
+  if (!profile || profile.aiTrialExempt || profile.plan === 'pro') return null;
+  const left = remainingCredits(profile);
+  const out = left <= 0;
+  const low = !out && left <= 2;
+  const go = () => {
+    onGo();
+    navigate('/goi', { replace: true });
+  };
+  // còn nhiều lượt: một dòng mảnh; sắp hết hoặc hết: thẻ vàng nổi bật có nút Mua gói
+  if (!out && !low) {
+    return (
+      <button type="button" className="m-hub-credits slim" onClick={go}>
+        <MIcon name="spark" size={16} />
+        <span className="m-hub-credits-txt">
+          <b>Còn {left} lượt Trợ lý</b>
+        </span>
+        <span className="m-hub-credits-link">Xem gói ›</span>
+      </button>
+    );
+  }
+  return (
+    <button type="button" className="m-hub-credits out" onClick={go}>
+      <MIcon name="spark" size={18} />
+      <span className="m-hub-credits-txt">
+        <b>{out ? 'Đã hết lượt Trợ lý' : `Sắp hết lượt · còn ${left}`}</b>
+        <small>{out ? 'Mua gói để dùng tiếp, lượt mua không hết hạn' : 'Mua thêm để không bị gián đoạn'}</small>
+      </span>
+      <span className="m-hub-credits-cta">Mua gói</span>
+    </button>
+  );
+}
+
 export function MobileShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -85,6 +124,11 @@ export function MobileShell() {
   const setPanel = useAssistant((s) => s.setPanel);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const user = useAuth((s) => s.user);
+  const hasCreditsCard = useAuth((s) => Boolean(s.profile && !s.profile.aiTrialExempt && s.profile.plan !== 'pro'));
+  const openUrgentBug = useAuth((s) => s.openUrgentBug);
+  // làm xong cả 5 bước thì thôi hiện "Hướng dẫn bắt đầu" trong Menu cho gọn
+  const { asked: guideAsked } = useGuideFlags();
+  const guideAllDone = Object.values(guideProgress(data, guideAsked)).every(Boolean);
 
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const [moreOpen, setMoreOpen] = useState(false);
@@ -208,6 +252,7 @@ export function MobileShell() {
             <MIcon name="search" size={18} />
             Tìm nhanh việc hoặc trang
           </button>
+          {/* các trang: lưới 3 cột, biểu tượng trên chữ, là phần nổi nhất của Menu */}
           <div className="m-hub-grid">
             {hubItems.map(({ path, name, icon }) => {
               const active = pathname === path;
@@ -219,56 +264,60 @@ export function MobileShell() {
                     setMoreOpen(false);
                     navigate(path, { replace: true });
                   }}>
-                  <MIcon name={icon} size={18} />
-                  {name}
+                  <MIcon name={icon} size={20} />
+                  <span>{name}</span>
                 </button>
               );
             })}
           </div>
-          <button type="button" className="m-hub-item" onClick={() => {
-            setMoreOpen(false);
-            setSettingsOpen(true);
-          }}>
-            <MIcon name="gear" size={18} /> Cài đặt
-          </button>
-          <button type="button" className="m-hub-item" onClick={() => {
-            setMoreOpen(false);
-            startGuide();
-          }}>
-            <MIcon name="check" size={18} /> Hướng dẫn bắt đầu
-          </button>
+          {user && <HubCreditsCard onGo={() => setMoreOpen(false)} />}
 
-          <details className="m-hub-support">
-            <summary><MIcon name="chat" size={18} /> Hỗ trợ và gói <MIcon name="chevD" size={15} /></summary>
-          <button
-            type="button"
-            className="m-card"
-            onClick={() => {
+          {/* mục phụ: danh sách chữ, không viền, nhẹ hơn các trang */}
+          <div className="m-hub-list">
+            {user && !hasCreditsCard && (
+              <button type="button" className="m-hub-row" onClick={() => {
+                setMoreOpen(false);
+                navigate('/goi', { replace: true });
+              }}>
+                <MIcon name="spark" size={17} /> <span>Gói và lượt</span> <i aria-hidden="true">›</i>
+              </button>
+            )}
+            <button type="button" className="m-hub-row" onClick={() => {
+              setMoreOpen(false);
+              setSettingsOpen(true);
+            }}>
+              <MIcon name="gear" size={17} /> <span>Cài đặt</span> <i aria-hidden="true">›</i>
+            </button>
+            {!guideAllDone && (
+              <button type="button" className="m-hub-row" onClick={() => {
+                setMoreOpen(false);
+                startGuide();
+              }}>
+                <MIcon name="check" size={17} /> <span>Hướng dẫn bắt đầu</span> <i aria-hidden="true">›</i>
+              </button>
+            )}
+            <button type="button" className="m-hub-row" onClick={() => {
               setMoreOpen(false);
               openFeedback();
-            }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '12px 14px',
-              borderRadius: 18,
-              width: '100%',
-              textAlign: 'left',
-              // góp ý không phải AI: dùng vàng nắng thay tím Dusk Iris (DESIGN.md)
-              background: 'linear-gradient(135deg, rgba(255,210,122,0.14), rgba(255,255,255,0.05))',
-              border: '1px solid rgba(255,210,122,0.28)',
-            }}
-          >
-            <MIcon name="chat" size={17} style={{ color: '#FFD27A' }} />
-            <span style={{ flex: 1, fontSize: 13.5, fontWeight: 700 }}>Góp ý cho bản Beta</span>
-            <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.78)' }}>15 giây</span>
-          </button>
-
-          {user && <PlansRow onGo={() => setMoreOpen(false)} />}
-
-          <SupportSection variant="mobile" showHeading={false} onBeforeOpen={() => setMoreOpen(false)} />
-          </details>
+            }}>
+              <MIcon name="chat" size={17} /> <span>Góp ý cho bản Beta</span> <small>15 giây</small> <i aria-hidden="true">›</i>
+            </button>
+            <button type="button" className="m-hub-row" onClick={() => {
+              setMoreOpen(false);
+              openUrgentBug();
+            }}>
+              <MIcon name="flag" size={17} /> <span>Báo lỗi gấp</span> <i aria-hidden="true">›</i>
+            </button>
+          </div>
+          <p className="m-hub-foot">
+            {SUPPORT_PLEDGE}
+            {CONTACT_THREADS_URL && (
+              <>
+                {' '}
+                <a href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">Nhắn qua Threads</a>
+              </>
+            )}
+          </p>
         </div>
       </BottomSheet>
 

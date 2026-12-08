@@ -387,7 +387,34 @@
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* "Hỗ trợ và gói" cùng kiểu ô như các mục khác của Menu */
+/* Thẻ lượt Trợ lý ở đầu Menu: tím Dusk Iris (AI); hết lượt thì vàng nắng cho dễ thấy */
+.m-hub-credits {
+  display: flex; align-items: center; gap: 11px; width: 100%; min-height: 58px; padding: 10px 12px 10px 14px;
+  border-radius: 16px; text-align: left; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, rgba(143, 123, 255, 0.26), rgba(108, 140, 255, 0.1));
+  border: 1px solid rgba(196, 184, 255, 0.36);
+}
+.m-hub-credits > svg { flex: none; color: #CFC6FF; }
+.m-hub-credits-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.m-hub-credits-txt b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.m-hub-credits-txt small { font-size: 12px; color: rgba(255, 255, 255, 0.8); }
+.m-hub-credits-cta {
+  flex: none; padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+  background: rgba(255, 255, 255, 0.14); color: #fff;
+}
+.m-hub-credits.out {
+  background: linear-gradient(135deg, rgba(255, 210, 122, 0.24), rgba(255, 170, 90, 0.1));
+  border-color: rgba(255, 210, 122, 0.55);
+}
+.m-hub-credits.out > svg { color: #FFD27A; }
+.m-hub-credits.out .m-hub-credits-cta { background: #FFD27A; color: #3A2A00; }
+.m-hub-credits:active { transform: scale(0.985); }
+/* còn nhiều lượt: chỉ một dòng mảnh */
+.m-hub-credits.slim { min-height: 44px; padding: 8px 14px; border-radius: 14px; gap: 9px; }
+.m-hub-credits.slim .m-hub-credits-txt b { font-size: 13px; font-weight: 700; }
+.m-hub-credits-link { flex: none; font-size: 12.5px; font-weight: 700; color: #CFC6FF; }
+
+/* "Hỗ trợ và góp ý" cùng kiểu ô như các mục khác của Menu */
 .m-hub-support > summary {
   display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; list-style: none;
   padding: 8px 11px; border: 1px solid var(--line2); border-radius: 12px; background: rgba(255, 255, 255, 0.08);
@@ -487,8 +514,31 @@
   font-weight: 700;
   text-align: left;
 }
-.m-hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Các trang: lưới 3 cột, biểu tượng trên chữ (như màn hình chính của điện thoại) */
+.m-hub-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.m-hub-grid .m-hub-item {
+  /* căn từ trên để biểu tượng các ô thẳng hàng dù tên dài xuống 2 dòng ("Để sau & Đã xong") */
+  flex-direction: column; justify-content: flex-start; gap: 6px; min-height: 78px; padding: 14px 6px 10px;
+  border-radius: 16px; text-align: center; font-size: 12.5px; line-height: 1.25;
+}
+.m-hub-grid .m-hub-item span { display: block; max-width: 100%; }
 .m-hub-item[aria-current="page"] { background: #fff; color: #13221a; }
+
+/* Mục phụ: danh sách chữ, không viền, đường kẻ mảnh */
+.m-hub-list { display: flex; flex-direction: column; margin-top: 2px; }
+.m-hub-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 4px;
+  border: 0; border-top: 1px solid rgba(255, 255, 255, 0.09); background: none; color: #fff;
+  font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.m-hub-row:first-child { border-top: 0; }
+.m-hub-row > svg { flex: none; color: rgba(255, 255, 255, 0.72); }
+.m-hub-row > span { flex: 1; min-width: 0; }
+.m-hub-row > small { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.m-hub-row > i { font-style: normal; font-size: 18px; line-height: 1; color: rgba(255, 255, 255, 0.5); }
+.m-hub-row:active { background: rgba(255, 255, 255, 0.05); }
+.m-hub-foot { margin: 0; padding: 0 4px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.62); }
+.m-hub-foot a { color: rgba(255, 255, 255, 0.9); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 .m-sheet-head {
   display: flex;
