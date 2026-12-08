@@ -240,6 +240,16 @@ export function PlansView({ variant }: { variant: Variant }) {
           )}
         </dl>
       </details>
+
+      <p className="pl-hint" style={{ paddingTop: 10 }}>
+        <a href="/chinh-sach-rieng-tu" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Chính sách riêng tư
+        </a>
+        {' · '}
+        <a href="/dieu-khoan" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Điều khoản
+        </a>
+      </p>
     </div>
   );
 }

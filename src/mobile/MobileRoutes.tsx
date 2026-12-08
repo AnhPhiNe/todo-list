@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { CloudGate } from '../components/CloudGate';
+import { PrivacyPolicyPage, TermsPage } from '../components/LegalPages';
 import { Lazy } from '../lib/lazyRoute';
 import { mobilePages } from '../lib/routeChunks';
 import { MobileCalendar } from './MobileCalendar';
@@ -19,6 +20,8 @@ export function MobileRoutes() {
         {Object.entries(mobilePages).map(([path, Page]) => (
           <Route key={path} path={path} element={<Lazy page={Page} />} />
         ))}
+        <Route path="/chinh-sach-rieng-tu" element={<PrivacyPolicyPage />} />
+        <Route path="/dieu-khoan" element={<TermsPage />} />
         <Route path="*" element={<Navigate to="/hom-nay" replace />} />
       </Route>
     </Routes>

@@ -51,21 +51,7 @@
       @keyframes boot-breathe{0%,100%{transform:scale(.88);opacity:.72}50%{transform:scale(1.06);opacity:1}}
       @media (prefers-reduced-motion:reduce){.boot-sun{animation:none}}
     </style>
-    <script>
-      /* Sắc trời theo giờ cho màn chờ, chạy trước bundle */
-      (function () {
-        try {
-          var h = new Date().getHours(), c;
-          if (h >= 5 && h < 9) c = ['#4F95DC', '#F6E3C2'];
-          else if (h >= 9 && h < 16) c = ['#2F84DD', '#D6EDF9'];
-          else if (h >= 16 && h < 19) c = ['#33478A', '#FFB46B'];
-          else c = ['#070F24', '#22325C'];
-          var r = document.documentElement.style;
-          r.setProperty('--boot-top', c[0]);
-          r.setProperty('--boot-hor', c[1]);
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/boot-sky.js"></script>
   </head>
   <body>
     <div id="root"><div class="boot" role="status"><div class="boot-sun" aria-hidden="true"></div><div class="boot-word" aria-hidden="true">Nhịp</div><span class="boot-sr">Đang mở Nhịp…</span></div></div>

@@ -76,6 +76,13 @@ export function snoozeLiveReminder(item: Reminder, minutes: number): void {
   snoozeTimers.set(baseKey, timerId);
 }
 
+/** Xóa các thẻ nhắc việc đang nổi và hủy mọi lịch hẹn nhắc lại khi đổi hoặc đăng xuất tài khoản. */
+export function resetLiveReminders(): void {
+  useLiveReminders.getState().clear();
+  for (const id of snoozeTimers.values()) window.clearTimeout(id);
+  snoozeTimers.clear();
+}
+
 function BotanicalGlyph({ kind, color }: { kind: 'task' | 'habit' | 'digest'; color: string }) {
   if (kind === 'habit') {
     return (

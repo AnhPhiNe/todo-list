@@ -28,7 +28,13 @@ export async function deleteAccount(): Promise<{ ok: boolean; error?: string }> 
   if (!useAuth.getState().session?.access_token) return { ok: false, error: 'Bạn cần đăng nhập để xóa tài khoản.' };
   try {
     const res = await fetch(`${BASE}/agent/account/delete`, { method: 'POST', headers: authHeaders() });
-    if (res.ok) return { ok: true };
+    if (res.ok) {
+      const contentType = res.headers?.get('content-type')?.toLowerCase() ?? '';
+      if (contentType.includes('text/html')) {
+        return { ok: false, error: 'Chưa kết nối đúng máy chủ Trợ lý nên chưa xóa được tài khoản. Bạn thử lại sau nhé.' };
+      }
+      return { ok: true };
+    }
     let error: string | undefined;
     try {
       const j = (await res.json()) as { error?: unknown };
@@ -183,6 +189,15 @@ export async function* chat(
     }
     if (!fromServer && code && REFUSAL_FALLBACK[code]) msg = REFUSAL_FALLBACK[code];
     yield { type: 'error', message: msg, code, quota };
+    return;
+  }
+  const contentType = res.headers?.get('content-type')?.toLowerCase() ?? '';
+  if (contentType.includes('text/html')) {
+    yield {
+      type: 'error',
+      code: 'network_uncertain',
+      message: 'Không kết nối đúng tới máy chủ Trợ lý (nhận về trang HTML thay vì luồng dữ liệu — kiểm tra lại cấu hình kết nối máy chủ).',
+    };
     return;
   }
   let terminated = false;

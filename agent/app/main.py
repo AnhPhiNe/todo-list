@@ -25,10 +25,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langgraph.types import Command
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sse_starlette.sse import EventSourceResponse
+from starlette.background import BackgroundTask
 
 from .budget import (
     TURN_TIMEOUT_S,
@@ -68,8 +69,23 @@ from .tracing import trace_config
 log = logging.getLogger("nhip.agent")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
+def _bearer_token(request: Request) -> str | None:
+    raw = request.headers.get("Authorization", "")
+    if not raw.lower().startswith("bearer "):
+        return None
+    token = raw[7:].strip()
+    return token or None
+
+
+def _rate_limit_key(request: Request) -> str:
+    token = _bearer_token(request)
+    if token:
+        return "tok:" + hash_identifier(token, "slowapi")[:32]
+    return get_remote_address(request) or "unknown"
+
+
 settings = get_settings()
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=_rate_limit_key)
 
 
 @asynccontextmanager
@@ -82,6 +98,7 @@ async def lifespan(_app: FastAPI):
 # Trần tổng chặn khi đang nhận; phần chữ (thân trừ data URL của ảnh) vẫn chỉ tới TEXT_BODY_LIMIT_BYTES, kể cả khi không có ảnh.
 TEXT_BODY_LIMIT_BYTES = 600_000
 CHAT_BODY_LIMIT_BYTES = TEXT_BODY_LIMIT_BYTES + MAX_IMAGE_DATA_URL_CHARS + 64
+RESUME_BODY_LIMIT_BYTES = 32_000
 
 
 def text_part_too_large(body: bytes) -> bool:
@@ -108,9 +125,12 @@ class ChatBodyLimit:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("path") != "/agent/chat":
+        path = scope.get("path")
+        if scope["type"] != "http" or path not in ("/agent/chat", "/agent/resume"):
             await self.app(scope, receive, send)
             return
+        is_chat = path == "/agent/chat"
+        max_bytes = CHAT_BODY_LIMIT_BYTES if is_chat else RESUME_BODY_LIMIT_BYTES
         size = 0
         started = False
         chunks: list[bytes] = []
@@ -122,12 +142,13 @@ class ChatBodyLimit:
                 return msg
             chunk = msg.get("body", b"")
             size += len(chunk)
-            if size > CHAT_BODY_LIMIT_BYTES:
+            if size > max_bytes:
                 raise _BodyTooLarge
-            chunks.append(chunk)
-            # đã nhận đủ: phần chữ (không tính ảnh) quá lớn thì chặn trước khi kiểm thân yêu cầu, giữ chỗ lượt hay ngân sách
-            if not msg.get("more_body", False) and size > TEXT_BODY_LIMIT_BYTES and text_part_too_large(b"".join(chunks)):
-                raise _BodyTooLarge
+            if is_chat:
+                chunks.append(chunk)
+                # đã nhận đủ: phần chữ (không tính ảnh) quá lớn thì chặn trước khi kiểm thân yêu cầu, giữ chỗ lượt hay ngân sách
+                if not msg.get("more_body", False) and size > TEXT_BODY_LIMIT_BYTES and text_part_too_large(b"".join(chunks)):
+                    raise _BodyTooLarge
             return msg
 
         async def tracked_send(message):
@@ -150,10 +171,14 @@ def docs_kwargs(beta: bool) -> dict[str, None]:
     return {"docs_url": None, "redoc_url": None, "openapi_url": None} if beta else {}
 
 
+async def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    return JSONResponse({"error": "Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.", "code": "rate_limited"}, status_code=429)
+
+
 app = FastAPI(title="Trợ lý Nhịp", version="0.1.0", lifespan=lifespan, **docs_kwargs(settings.beta))
 app.add_middleware(ChatBodyLimit)
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
+app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)  # type: ignore[arg-type]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
@@ -255,14 +280,6 @@ def health() -> dict:
     }
 
 
-def _bearer_token(request: Request) -> str | None:
-    raw = request.headers.get("Authorization", "")
-    if not raw.lower().startswith("bearer "):
-        return None
-    token = raw[7:].strip()
-    return token or None
-
-
 async def _authenticated_user(request: Request) -> VerifiedUser | JSONResponse:
     origin = request.headers.get("origin")
     # The hosting proxy can add CORS headers after the application responds.
@@ -278,6 +295,7 @@ async def _authenticated_user(request: Request) -> VerifiedUser | JSONResponse:
 
 
 @app.get("/agent/quota")
+@limiter.limit("30/minute")
 async def quota(request: Request):
     """Trả số lượt dùng thử AI còn lại của tài khoản đang đăng nhập."""
     if not settings.auth_enabled:
@@ -345,12 +363,15 @@ async def _run(
     owner_id: str | None = None,
     meter: TurnMeter | None = None,
     image: str | None = None,
+    entered: list[bool] | None = None,
 ) -> AsyncIterator[dict[str, str]]:
     """Chạy đồ thị, trả từng sự kiện và đối soát lượt theo mã đã giữ chỗ.
 
     Hủy, lỗi hay hết giờ thì ghi token đo được của các bước đã xong cộng mức xấu nhất cho bước đang dở (0 bước ghi 0).
     Lỗi phía máy chủ thì hoàn lượt; người dùng ngắt luồng thì chỉ hoàn khi chưa gọi model.
     """
+    if entered is not None:
+        entered[0] = True
     meter = meter or TurnMeter()
     # Node của LangGraph chạy trong task con, chép ngữ cảnh này nên MeteredModel thấy đúng bộ đếm của lượt.
     current_meter.set(meter)
@@ -594,9 +615,26 @@ async def chat(request: Request, body: ChatRequest):
     }
     image_micros = image_reserve_micros(settings) if ticket and body.image else 0
     meter = TurnMeter(_extender(ticket, step_micros) if ticket else None, image_micros=image_micros, has_image=body.image is not None)
+    entered: list[bool] = [False]
+
+    async def _cleanup_unstarted() -> None:
+        if ticket and not entered[0]:
+            await _settle_unfinished(ticket, meter, server_fault=False)
+
     return EventSourceResponse(
-        _run(graph, payload, uuid.uuid4().hex, quota_info=quota_dict, ticket=ticket, owner_id=owner_id, meter=meter, image=body.image),
+        _run(
+            graph,
+            payload,
+            uuid.uuid4().hex,
+            quota_info=quota_dict,
+            ticket=ticket,
+            owner_id=owner_id,
+            meter=meter,
+            image=body.image,
+            entered=entered,
+        ),
         send_timeout=15,
+        background=BackgroundTask(_cleanup_unstarted),
     )
 
 

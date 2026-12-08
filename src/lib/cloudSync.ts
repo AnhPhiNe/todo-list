@@ -1,5 +1,6 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
+import { resetLiveReminders } from '../components/ReminderEngine';
 import { useAuth } from '../store/auth';
 import { resetDraftsFromStorage } from '../store/journal';
 import { emptyData } from '../store/seed';
@@ -166,6 +167,9 @@ async function syncAccount(
       if (local.cloudBase && !keepLocal && !discard) account.refreshRequested = true;
       return;
     }
+    if ((write.error as { code?: string } | null)?.code === '23514') {
+      useStore.getState().say('Dữ liệu đồng bộ vượt giới hạn 2 MB. Hãy tải bản sao lưu và dọn bớt việc cũ đã xong nhé.');
+    }
     if (write.error) throw write.error;
 
     // Máy chủ tự tăng phiên bản (trigger), nên lấy phiên bản nó trả về thay vì tự tính.
@@ -200,6 +204,7 @@ function setSession(session: Session | null) {
   if (userId !== workspaceAccount()) {
     stopSync();
     resetAgentWorkspace();
+    resetLiveReminders();
     switchWorkspace(userId);
     resetDraftsFromStorage();
   }

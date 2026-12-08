@@ -54,16 +54,18 @@ export function App() {
   }, [ready, signedIn]);
   if (!ready) return <BootSplash />;
   return (
-    <Fragment key={scope}>
-      <RepeatClock />
-      <ReminderEngine />
-      <AppBadge />
-      <PwaUpdateBanner />
-      <GuestImportPrompt />
-      <ChunkBoundary>
-        <Suspense fallback={<BootSplash />}>{isMobile ? <MobileRoutes /> : <DesktopRoutes />}</Suspense>
-        {params.has('editTask') && <Suspense fallback={null}><LinkedTaskEditor mobile={isMobile} /></Suspense>}
-      </ChunkBoundary>
-    </Fragment>
+    <ChunkBoundary>
+      <Fragment key={scope}>
+        <RepeatClock />
+        <ReminderEngine />
+        <AppBadge />
+        <PwaUpdateBanner />
+        <GuestImportPrompt />
+        <ChunkBoundary>
+          <Suspense fallback={<BootSplash />}>{isMobile ? <MobileRoutes /> : <DesktopRoutes />}</Suspense>
+          {params.has('editTask') && <Suspense fallback={null}><LinkedTaskEditor mobile={isMobile} /></Suspense>}
+        </ChunkBoundary>
+      </Fragment>
+    </ChunkBoundary>
   );
 }
