@@ -1979,5 +1979,147 @@
   "supportsRemindBefore": true,
   "supportsSeriesUpdate": true,
   "supportsSeriesSkip": true,
-  "supportsNewLabel": true
+  "supportsNewLabel": true,
+  "views": {
+    "unscheduledIds": [
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7",
+      "t8"
+    ],
+    "missed": [
+      {
+        "id": "t120",
+        "date": "2026-11-20"
+      },
+      {
+        "id": "t151",
+        "date": "2026-11-17"
+      },
+      {
+        "id": "t150",
+        "date": "2026-11-17"
+      },
+      {
+        "id": "t160",
+        "date": "2026-11-16"
+      },
+      {
+        "id": "t171",
+        "date": "2026-11-15"
+      },
+      {
+        "id": "t212",
+        "date": "2026-11-11"
+      },
+      {
+        "id": "t221",
+        "date": "2026-11-10"
+      },
+      {
+        "id": "t220",
+        "date": "2026-11-10"
+      },
+      {
+        "id": "t231",
+        "date": "2026-11-09"
+      },
+      {
+        "id": "t230",
+        "date": "2026-11-09"
+      }
+    ],
+    "habits": [
+      {
+        "id": "h1",
+        "perWeek": 7,
+        "doneToday": true,
+        "thisWeek": 6,
+        "restLeft": 0,
+        "streak": 5,
+        "rate30": 80
+      },
+      {
+        "id": "h2",
+        "perWeek": 4,
+        "doneToday": true,
+        "thisWeek": 4,
+        "restLeft": 0,
+        "streak": 6,
+        "rate30": 76
+      },
+      {
+        "id": "h3",
+        "perWeek": 5,
+        "doneToday": false,
+        "thisWeek": 5,
+        "restLeft": 1,
+        "streak": 12,
+        "rate30": 93
+      },
+      {
+        "id": "h4",
+        "perWeek": 6,
+        "doneToday": false,
+        "thisWeek": 6,
+        "restLeft": 1,
+        "streak": 12,
+        "rate30": 89
+      }
+    ],
+    "goals": [
+      {
+        "id": "g1",
+        "progressPct": 53,
+        "tasksDone": 8,
+        "tasksTotal": 13,
+        "stagesDone": 1,
+        "stagesTotal": 4,
+        "emptyStages": 2,
+        "currentStage": 2,
+        "nextTask": "Đề 4",
+        "pace": "Nhanh hơn dự kiến"
+      },
+      {
+        "id": "g2",
+        "progressPct": 42,
+        "tasksDone": 5,
+        "tasksTotal": 11,
+        "stagesDone": 1,
+        "stagesTotal": 4,
+        "emptyStages": 1,
+        "currentStage": 2,
+        "nextTask": "Sửa lỗi đăng nhập trên app",
+        "pace": "Đúng nhịp"
+      },
+      {
+        "id": "g3",
+        "progressPct": 33,
+        "tasksDone": 2,
+        "tasksTotal": 6,
+        "stagesDone": 1,
+        "stagesTotal": 3,
+        "emptyStages": 0,
+        "currentStage": 2,
+        "nextTask": "Buổi 2: 3 km",
+        "pace": "Đúng nhịp"
+      },
+      {
+        "id": "g4",
+        "progressPct": 100,
+        "tasksDone": 6,
+        "tasksTotal": 6,
+        "stagesDone": 1,
+        "stagesTotal": 1,
+        "emptyStages": 0,
+        "currentStage": null,
+        "nextTask": null,
+        "pace": "Đã hoàn thành"
+      }
+    ]
+  }
 }

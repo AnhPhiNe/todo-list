@@ -45,6 +45,7 @@ import {
   type IsoDate,
 } from '../lib/time';
 import { QUICK_PLAN_LABEL, SCHEDULE_LABEL, UNSCHEDULED, UNSCHEDULED_TITLE } from '../lib/labels';
+import { unscheduledTasks } from '../lib/agentViews';
 import { useHint } from '../lib/hint';
 import { useClock } from '../lib/useClock';
 import { useCalendarDraft } from '../lib/useCalendarDraft';
@@ -191,10 +192,8 @@ export function LichPage() {
   const labels = data.labels;
   const labelOf = (id: string): Label => labels.find((l) => l.id === id) ?? labels[labels.length - 1];
   /** Việc chờ xếp giờ: trong Hộp việc, hoặc đã có ngày (đưa vào Hôm nay) nhưng chưa có giờ. */
-  const trayTasks = useMemo(
-    () => data.tasks.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.date !== undefined && t.start === undefined)),
-    [data.tasks],
-  );
+  // cùng định nghĩa với dữ liệu gửi Trợ lý (agentViews), để Trợ lý thấy đúng các việc trong khay này
+  const trayTasks = useMemo(() => unscheduledTasks(data.tasks), [data.tasks]);
 
   /* ---------- dữ liệu theo ngày (có áp dụng bản xem trước khi kéo) ---------- */
   const eventsOn = (date: IsoDate, withHidden = true): Ev[] => {

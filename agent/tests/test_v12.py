@@ -136,3 +136,57 @@ def test_loi_nhac_co_gio_bang_phut_va_gioi_han_buoc_that():
 def test_loi_nhac_khong_chua_cau_nao_cua_bo_danh_gia():
     for c in load_cases():
         assert c["message"] not in STATIC, c["id"]
+
+
+def test_day_brief_thay_viec_ngay_truoc_chua_xep_gio():
+    # việc gắn ngày đã qua mà chưa có giờ vẫn nằm trong "Chưa xếp giờ" của app: brief hôm nay phải liệt kê
+    old = Task(id="a", title="Đọc sách", label_id="sk", duration=120, status="scheduled", date="2026-11-20")
+    done = Task(id="b", title="Xong rồi", label_id="sk", duration=30, status="done", date="2026-11-20")
+    timed = Task(id="c", title="Có giờ", label_id="sk", duration=30, status="scheduled", date="2026-11-20", start=600)
+    ctx = Ctx(snap(tasks=[old, done, timed]))
+    assert [t["id"] for t in run_tool(ctx, "get_day_brief", {"date": WED})["unscheduled_earlier"]] == ["a"]
+    assert [t["id"] for t in run_tool(ctx, "get_day_brief", {"date": THU})["unscheduled_earlier"]] == ["a"]
+    assert run_tool(ctx, "get_day_brief", {"date": "2026-11-21"})["unscheduled_earlier"] == []
+
+
+def test_get_missed_khop_app_bo_khoi_thoi_quen_va_tinh_viec_ngay_cu_chua_co_gio():
+    # như missedTasks của app: việc gắn ngày đã qua mà chưa có giờ là lỡ; khối nhắc thói quen thì không
+    untimed = Task(id="u", title="Đọc sách", label_id="sk", duration=60, status="scheduled", date="2026-11-23")
+    habit = Task(id="h", title="Thiền", label_id="sk", duration=10, status="scheduled", date="2026-11-23", start=420, habit_id="hb")
+    today_untimed = Task(id="v", title="Chưa giờ hôm nay", label_id="sk", duration=30, status="scheduled", date=WED)
+    ctx = Ctx(snap(tasks=[untimed, habit, today_untimed], task_series=[yoga(start=None)]))
+    missed = run_tool(ctx, "get_missed", {"days": 7})["missed"]
+    assert [(m["id"], m["start"], m.get("no_time")) for m in missed] == [("u", None, True)]
+
+
+def test_get_habits_tinh_nhu_trang_thoi_quen():
+    from app.schemas import Habit
+
+    # WED = thứ tư 25/11; tuần từ thứ hai 23/11. Làm T2, T3; tuần trước làm T5, T6, CN
+    log = {d: True for d in ["2026-11-19", "2026-11-20", "2026-11-22", "2026-11-23", "2026-11-24"]}
+    h = Habit(id="hb", name="Chạy", label_id="sk", per_week=5, log=log)
+    out = run_tool(Ctx(snap(habits=[h])), "get_habits", {})["habits"][0]
+    assert out["this_week"] == 2 and out["done_today"] is False
+    assert out["rest_days_left_this_week"] == 2  # chưa bỏ ngày nào từ thứ hai tới hôm qua
+    # chuỗi: 19,20,(21 nghỉ),22,23,24 = 6 ngày; hôm nay chưa tick không làm đứt chuỗi
+    assert out["streak_days"] == 6
+    assert out["slipping"] is False  # còn T4..CN = 5 ngày, cần thêm 3 buổi
+
+
+def test_get_goals_tinh_nhu_trang_muc_tieu():
+    from app.schemas import Goal, GoalTask, Milestone
+
+    g = Goal(
+        id="g", title="TOEIC", label_id="sk",
+        milestones=[
+            Milestone(id="m1", title="Nền", tasks=[GoalTask(id="a", title="A", done=True)]),
+            Milestone(id="m2", title="Đề", tasks=[GoalTask(id="b", title="B", done=True), GoalTask(id="c", title="C")]),
+            Milestone(id="m3", title="Thi thử"),  # chặng trống: một phần chưa xong, như app
+        ],
+    )  # fmt: skip
+    out = run_tool(Ctx(snap(goals=[g])), "get_goals", {})["goals"][0]
+    assert out["progress_pct"] == 50  # 2 xong / (3 việc + 1 chặng trống)
+    assert (out["tasks_done"], out["tasks_total"], out["stages_done"], out["empty_stages"]) == (2, 3, 1, 1)
+    assert out["current_stage"].startswith("2/3") and out["next_task"] == "C"
+    done_goal = g.model_copy(update={"done": True})
+    assert run_tool(Ctx(snap(goals=[done_goal])), "get_goals", {})["goals"][0]["next_task"] is None
