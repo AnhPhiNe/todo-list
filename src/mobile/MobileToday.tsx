@@ -19,6 +19,7 @@ import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { BottomSheet, useOpenSheets } from './BottomSheet';
 import { MobileInstallCard } from '../components/InstallPrompt';
+import { StartGuideCard } from '../components/StartGuide';
 import { isWelcomed } from '../components/Welcome';
 import { MIcon } from './MobileIcons';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
@@ -401,6 +402,7 @@ export function MobileToday() {
         )}
       </div>
 
+      <StartGuideCard />
       <MobileInstallCard busy={inviteBusy} />
 
       {/* Interactive Garden: Bushes + Flowers + Flower Tip */}

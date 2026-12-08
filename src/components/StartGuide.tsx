@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { GUIDE_STEPS, closeGuide, guideDecided, guideProgress, isEmptyData, startGuide, useGuideFlags, type GuideStep } from '../lib/onboarding';
+import { useNavigate } from 'react-router-dom';
+import {
+  GUIDE_OPEN_EVT,
+  GUIDE_STEPS,
+  closeGuide,
+  guideDecided,
+  guideProgress,
+  isEmptyData,
+  openGuide,
+  startGuide,
+  useGuideFlags,
+  type GuideStep,
+  type GuideStepId,
+} from '../lib/onboarding';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { BottomSheet } from '../mobile/BottomSheet';
@@ -23,63 +35,77 @@ const writeMin = (v: boolean) => {
   }
 };
 
-/** Điện thoại: trang nào có khung nổi ở đáy (vd khung Tập trung ở Hôm nay) thì thanh Bắt đầu nằm ngay trên nó. */
-function useLiftAbove(selector: string, active: boolean, pathname: string): number | null {
-  const [bottom, setBottom] = useState<number | null>(null);
-  useEffect(() => {
-    if (!active) return;
-    let el: Element | null = null;
-    let ro: ResizeObserver | null = null;
-    const measure = () => {
-      if (!el || !el.isConnected) return setBottom(null);
-      const r = el.getBoundingClientRect();
-      setBottom(r.height ? Math.round(window.innerHeight - r.top + 10) : null);
-    };
-    const find = () => {
-      el = document.querySelector(selector);
-      if (!el) return false;
-      ro = new ResizeObserver(measure);
-      ro.observe(el);
-      measure();
-      return true;
-    };
-    let tries = 0;
-    const timer = window.setInterval(() => {
-      if (find() || ++tries > 20) window.clearInterval(timer);
-    }, 150);
-    if (find()) window.clearInterval(timer);
-    else setBottom(null);
-    window.addEventListener('resize', measure);
-    return () => {
-      window.clearInterval(timer);
-      ro?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [selector, active, pathname]);
-  return bottom;
-}
-
 const Check = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );
 
+/** Tiến độ hướng dẫn, dùng chung cho khung máy tính, thẻ ở Hôm nay và dòng trong Menu. */
+export function useGuideStatus() {
+  const { on, asked } = useGuideFlags();
+  const tasks = useStore((s) => s.data.tasks);
+  const habits = useStore((s) => s.data.habits);
+  const done = guideProgress({ tasks, habits }, asked);
+  const count = GUIDE_STEPS.filter((s) => done[s.id]).length;
+  return { on, done, count, total: GUIDE_STEPS.length, all: count === GUIDE_STEPS.length, next: GUIDE_STEPS.find((s) => !done[s.id]) };
+}
+
 /**
- * Danh sách "Bắt đầu với Nhịp" cho người mới: máy tính là khung nổi ở góc dưới phải (thu gọn được),
- * điện thoại là thanh nhỏ phía trên thanh điều hướng, chạm để mở bảng. "Chỉ cho tôi" mở đúng trang
+ * Điện thoại: thẻ "Bắt đầu với Nhịp" nằm trong trang Hôm nay (không nổi đè lên trang nào).
+ * Chạm thẻ mở bảng các bước, "Chỉ cho tôi" đi thẳng tới bước tiếp theo; × ẩn, mở lại trong Menu.
+ */
+export function StartGuideCard() {
+  const { on, count, total, all, next } = useGuideStatus();
+  if (!on) return null;
+  if (all) {
+    return (
+      <section className="sg-card" aria-label="Bắt đầu với Nhịp">
+        <span className="sg-ring" aria-hidden="true" style={{ ['--p' as string]: '360deg' }} />
+        <div className="sg-card-txt">
+          <b>Xong cả {total} bước</b>
+          <span>Bạn đã nắm cách dùng Nhịp rồi. Từ giờ cứ ghi việc, xếp giờ và làm thôi.</span>
+        </div>
+        <button type="button" className="sg-card-x" onClick={closeGuide} aria-label="Đóng hướng dẫn">
+          ×
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section className="sg-card" aria-label="Bắt đầu với Nhịp">
+      <span className="sg-ring" aria-hidden="true" style={{ ['--p' as string]: `${(count / total) * 360}deg` }} />
+      <button type="button" className="sg-card-txt" onClick={() => openGuide()} aria-label={`Bắt đầu với Nhịp, xong ${count} trên ${total} bước. Xem các bước`}>
+        <b>
+          Bắt đầu với Nhịp · <span className="m-num">{count}/{total}</span>
+        </b>
+        {next && <span>Bước tiếp: {next.title.charAt(0).toLowerCase() + next.title.slice(1)}</span>}
+      </button>
+      <button type="button" className="sg-card-x" onClick={closeGuide} aria-label="Ẩn hướng dẫn (mở lại trong Menu)">
+        ×
+      </button>
+      {next && (
+        <button type="button" className="sg-card-go" onClick={() => openGuide(next.id)} aria-label={`Chỉ cho tôi: ${next.title}`}>
+          Chỉ cho tôi ›
+        </button>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Danh sách "Bắt đầu với Nhịp" cho người mới: máy tính là khung nổi ở góc dưới phải (thu gọn được);
+ * điện thoại là bảng trượt, mở từ thẻ ở Hôm nay hoặc dòng trong Menu. "Chỉ cho tôi" mở đúng trang
  * và làm sáng đúng chỗ cần bấm.
  */
 export function StartGuide({ variant }: { variant: 'desktop' | 'mobile' }) {
-  const { on, asked } = useGuideFlags();
+  const { on, done, count, all, next } = useGuideStatus();
   const tasks = useStore((s) => s.data.tasks);
   const habits = useStore((s) => s.data.habits);
   const goals = useStore((s) => s.data.goals);
   const signedIn = useAuth((s) => Boolean(s.user));
   const syncState = useAuth((s) => s.syncState);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const lift = useLiftAbove('.m-focus-dock', variant === 'mobile' && on, pathname);
   const [min, setMin] = useState(readMin);
   const [sheet, setSheet] = useState(false);
   const [spot, setSpot] = useState<GuideStep | null>(null);
@@ -90,11 +116,25 @@ export function StartGuide({ variant }: { variant: 'desktop' | 'mobile' }) {
     if (signedIn && syncState === 'synced' && !guideDecided() && isEmptyData({ tasks, habits, goals })) startGuide();
   }, [signedIn, syncState, tasks, habits, goals]);
 
+  // Điện thoại: thẻ ở Hôm nay và dòng trong Menu gọi openGuide() để mở bảng hoặc đi thẳng tới một bước
+  useEffect(() => {
+    if (variant !== 'mobile') return;
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<GuideStepId | undefined>).detail;
+      const step = id ? GUIDE_STEPS.find((s) => s.id === id) : undefined;
+      if (step) {
+        setSheet(false);
+        navigate(step.path.mobile);
+        setSpot(step);
+      } else {
+        setSheet(true);
+      }
+    };
+    window.addEventListener(GUIDE_OPEN_EVT, onOpen);
+    return () => window.removeEventListener(GUIDE_OPEN_EVT, onOpen);
+  }, [variant, navigate]);
+
   if (!on) return null;
-  const done = guideProgress({ tasks, habits }, asked);
-  const count = GUIDE_STEPS.filter((s) => done[s.id]).length;
-  const all = count === GUIDE_STEPS.length;
-  const next = GUIDE_STEPS.find((s) => !done[s.id]);
 
   const show = (s: GuideStep) => {
     navigate(s.path[variant]);
@@ -150,10 +190,6 @@ export function StartGuide({ variant }: { variant: 'desktop' | 'mobile' }) {
   if (variant === 'mobile') {
     return (
       <>
-        <button type="button" className="sg-pill" style={lift ? { bottom: lift } : undefined} onClick={() => setSheet(true)} aria-label={`Bắt đầu với Nhịp, xong ${count} trên ${GUIDE_STEPS.length} bước`}>
-          <span className="sg-ring" aria-hidden="true" style={{ ['--p' as string]: `${(count / GUIDE_STEPS.length) * 360}deg` }} />
-          Bắt đầu · {count}/{GUIDE_STEPS.length}
-        </button>
         <BottomSheet open={sheet} onClose={() => setSheet(false)} label="Bắt đầu với Nhịp">
           <div className="m-sheet-body sg-sheet">
             <div className="sg-head">
