@@ -149,15 +149,19 @@ describe('GoalsPage · lộ trình chặng', () => {
     renderPage();
     const g = data().goals[0];
     const total = g.milestones.length;
-    const grp = screen.getByRole('button', { name: /chặng đã xong/ });
+    const grp = screen.getByRole('button', { name: /Đã xong \d+ chặng/ });
     expect(grp).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText(g.milestones[0].title, { selector: '.sn' })).toBeNull();
     expect(screen.getByText(`Chặng 2/${total}`)).toBeInTheDocument();
     expect(screen.getByText(/^Xong \d+\/\d+ việc/)).toBeInTheDocument();
 
     fireEvent.click(grp);
-    expect(grp).toHaveAttribute('aria-expanded', 'true');
+    // mở ra: dòng gộp biến mất, chặng đã xong hiện đúng chỗ, nút Ẩn nằm cạnh tiêu đề Lộ trình
+    expect(screen.queryByRole('button', { name: /Đã xong \d+ chặng/ })).toBeNull();
+    const hide = screen.getByRole('button', { name: 'Ẩn chặng đã xong' });
     expect(screen.getByText(g.milestones[0].title, { selector: '.sn' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đã đạt sớm? Đánh dấu hoàn thành' })).toBeInTheDocument();
+    fireEvent.click(hide);
+    expect(screen.getByRole('button', { name: /Đã xong \d+ chặng/ })).toHaveAttribute('aria-expanded', 'false');
   });
 });

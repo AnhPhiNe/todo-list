@@ -332,18 +332,20 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
   const stageCount = g.milestones.length;
   const doneNames = doneIdx.map((i) => g.milestones[i].title);
   const items: React.ReactNode[] = [];
-  if (hideDoneStages && doneIdx.length) {
+  // thu gọn: một dòng thay cho các chặng đã xong; mở ra thì dòng này biến mất, nút Ẩn nằm cạnh tiêu đề Lộ trình
+  const canFoldDone = hideDoneStages && doneIdx.length > 0;
+  if (canFoldDone && !showDone) {
     items.push(
       <li className="rs rs-grp" key="grp">
         <span className="rd-mk ok" aria-hidden="true">
           {CHECK}
         </span>
-        <button className="rd-grp" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+        <button className="rd-grp" type="button" aria-expanded={false} onClick={() => setShowDone(true)}>
           <span className="rd-grp-t">
-            {doneIdx.length} chặng đã xong
-            {!showDone && <span className="rd-grp-n">{doneNames.join(' · ')}</span>}
+            Đã xong {doneIdx.length} chặng
+            <span className="rd-grp-n">{doneNames.join(' · ')}</span>
           </span>
-          <em>{showDone ? 'Thu gọn' : 'Xem lại'}</em>
+          <em>Xem lại</em>
         </button>
       </li>,
     );
@@ -569,6 +571,11 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                 <span>
                   {doneIdx.length}/{stageCount} chặng xong
                 </span>
+                {canFoldDone && showDone && (
+                  <button className="rd-hide" type="button" aria-expanded onClick={() => setShowDone(false)}>
+                    Ẩn chặng đã xong
+                  </button>
+                )}
               </div>
             )}
             <ol className={'rd' + (multi ? '' : ' single')}>{items}</ol>
