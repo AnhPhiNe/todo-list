@@ -5,9 +5,10 @@ import { autoPlan } from '../lib/autoplan';
 import { GRID_START, busyEventsOn, eventsOf, nextFreeStart } from '../lib/calendar';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { dueInfo, dueIsSoon } from '../lib/due';
+import { unscheduledTasks } from '../lib/agentViews';
 import { useHint } from '../lib/hint';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
-import { addDays, ceilTo, diffDays, fmtClock, fmtDuration } from '../lib/time';
+import { addDays, ceilTo, diffDays, fmtClock, fmtDateShort, fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
@@ -62,9 +63,12 @@ export function MobileInbox() {
   const cardsHint = useHint('m-inbox-cards');
 
   const inboxAll = useMemo(() => data.tasks.filter((t) => t.status === 'inbox'), [data.tasks]);
+  // việc đã có ngày mà chưa có giờ: cũng "chưa xếp giờ" như khay ở Lịch, nên Hộp việc hiện chung một nhóm riêng
+  const dated = useMemo(() => unscheduledTasks(data.tasks).filter((t) => t.status === 'scheduled'), [data.tasks]);
   const freshIds = useFreshKeys(inboxAll.map((t) => t.id));
 
   const filtered = filter === 'all' ? inboxAll : inboxAll.filter((t) => t.labelId === filter);
+  const datedFiltered = filter === 'all' ? dated : dated.filter((t) => t.labelId === filter);
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
   const todayEvs = useMemo(() => [...eventsOf(data.tasks, today), ...busyEventsOn(busy, today)], [data.tasks, busy, today]);
   const fromNow = ceilTo(now + 10, 15);
@@ -100,7 +104,7 @@ export function MobileInbox() {
   };
 
   // Giữ form đang sửa nếu đồng bộ đã chuyển việc khỏi Hộp việc.
-  const selectedTask = (editing ? data.tasks : inboxAll).find((t) => t.id === activeId) ?? null;
+  const selectedTask = (editing ? data.tasks : [...inboxAll, ...dated]).find((t) => t.id === activeId) ?? null;
 
   useEffect(() => {
     if (!selectedTask) {
@@ -170,7 +174,7 @@ export function MobileInbox() {
     <>
       <header className="m-topbar m-inbox-topbar">
         <h1 className="m-topbar-title">
-          Hộp việc <span className="m-topbar-sub m-num">{inboxAll.length}</span>
+          Hộp việc <span className="m-topbar-sub m-num">{inboxAll.length + dated.length}</span>
         </h1>
         <div className="m-inbox-view-controls">
           {mode === 'cards' && historyLen > 0 && (
@@ -201,7 +205,7 @@ export function MobileInbox() {
                 Tất cả
               </button>
               {data.labels.map((l) => {
-                const cnt = inboxAll.filter((t) => t.labelId === l.id).length;
+                const cnt = inboxAll.filter((t) => t.labelId === l.id).length + dated.filter((t) => t.labelId === l.id).length;
                 const on = filter === l.id;
                 // nhãn không có việc nào thì không hiện chip (trừ khi đang được chọn)
                 if (cnt === 0 && !on) return null;
@@ -226,7 +230,47 @@ export function MobileInbox() {
                 }} />
               )}
 
-              {filtered.length === 0 ? (
+              {datedFiltered.length > 0 && (
+                <>
+                  <h2 className="m-inbox-detail-label" style={{ flexShrink: 0, margin: '4px 4px 0' }}>Đã có ngày, chưa có giờ · {datedFiltered.length}</h2>
+                  <div className="m-glass-list" style={{ flexShrink: 0 }}>
+                    {datedFiltered.map((t) => {
+                      const lb = labelsById.get(t.labelId);
+                      const late = !!t.date && t.date < today;
+                      const when = !t.date ? '' : t.date === today ? 'Hôm nay' : fmtDateShort(t.date, today);
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          className="m-list-row"
+                          aria-label={[t.title, when, late ? 'đã qua ngày' : '', fmtDuration(t.duration)].filter(Boolean).join(', ')}
+                          onClick={() => {
+                            setEditing(false);
+                            setActiveId(t.id);
+                          }}
+                        >
+                          <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 999, background: lb?.color ?? '#FF9AC6', flexShrink: 0 }} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: '#fff' }}>
+                              {t.title}
+                              {t.urgent && <span style={{ marginLeft: 6, fontSize: 11.5, fontWeight: 800, color: '#FF9C80' }}>Gấp</span>}
+                            </div>
+                            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 4, display: 'flex', gap: 6 }}>
+                              <span style={late ? { color: '#FF9C80', fontWeight: 600 } : undefined}>{when}</span>
+                              <span>·</span>
+                              <span>{fmtDuration(t.duration)}</span>
+                            </div>
+                          </div>
+                          <MIcon name="chevR" size={16} style={{ color: 'rgba(255,255,255,0.4)' }} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {filtered.length > 0 && <h2 className="m-inbox-detail-label" style={{ flexShrink: 0, margin: '8px 4px 0' }}>Chưa có ngày · {filtered.length}</h2>}
+                </>
+              )}
+
+              {filtered.length === 0 && datedFiltered.length > 0 ? null : filtered.length === 0 ? (
                 <div className="m-card">
                   <EmptyState art="inbox" title="Hộp việc trống trơn" description="Chạm nút + bên dưới để ghi nhanh việc mới." />
                 </div>
@@ -426,7 +470,10 @@ export function MobileInbox() {
             <div className="m-sheet-head">
               <div>
                 <h3>{selectedTask.title}</h3>
-                <div className="m-inbox-detail-meta">{labelsById.get(selectedTask.labelId)?.name ?? 'Cá nhân'} · {fmtDuration(selectedTask.duration)}</div>
+                <div className="m-inbox-detail-meta">
+                  {labelsById.get(selectedTask.labelId)?.name ?? 'Cá nhân'} · {fmtDuration(selectedTask.duration)}
+                  {selectedTask.status === 'scheduled' && selectedTask.date ? ` · hẹn ${selectedTask.date === today ? 'hôm nay' : fmtDateShort(selectedTask.date, today)}, chưa có giờ` : ''}
+                </div>
               </div>
               <button type="button" className="m-icon-btn" onClick={() => setActiveId(null)} aria-label="Đóng">
                 <MIcon name="x" size={17} />
@@ -449,9 +496,11 @@ export function MobileInbox() {
                   ))}
                 </div>
               )}
-              <button type="button" className="m-btn m-inbox-day-only" onClick={(e) => scheduleSelected(e.currentTarget)}>
-                <MIcon name="sun" size={15} /> Hôm nay, chưa đặt giờ
-              </button>
+              {!(selectedTask.status === 'scheduled' && selectedTask.date === today) && (
+                <button type="button" className="m-btn m-inbox-day-only" onClick={(e) => scheduleSelected(e.currentTarget)}>
+                  <MIcon name="sun" size={15} /> Hôm nay, chưa đặt giờ
+                </button>
+              )}
             </div>
 
             <div>
