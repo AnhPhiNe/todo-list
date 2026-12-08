@@ -39,6 +39,7 @@ export function PlansView({ variant }: { variant: Variant }) {
   const [history, setHistory] = useState<CreditKeyRecord[] | null | undefined>(undefined);
   const [pick, setPick] = useState<Plan['id'] | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
+  const [ready, setReady] = useState(false);
 
   const userId = user?.id;
   useEffect(() => {
@@ -81,12 +82,20 @@ export function PlansView({ variant }: { variant: Variant }) {
   const chosen = PLANS.find((p) => p.id === pick) ?? PLANS.find((p) => p.id === best) ?? PLANS[PLANS.length - 1];
   const acct = accountCode(user?.id);
 
-  // chép lời nhắn trước (vẫn trong cú bấm nên được quyền ghi bộ nhớ tạm) rồi mở Threads
+  const buyMsg = `Chào Nhịp, mình muốn mua gói ${chosen.name} (${fmtVnd(chosen.priceVnd)}, ${chosen.credits} lượt).${acct ? ` Mã tài khoản: ${acct}.` : ''}`;
+  // Bước 1: chép lời nhắn (trong cú bấm nên được quyền ghi bộ nhớ tạm) và hiện khung hướng dẫn ngay trong Nhịp,
+  // chưa rời trang, để người dùng biết lời nhắn đã chép và cần làm gì ở Threads.
+  // Không có Threads thì mở thẳng hộp "Liên hệ mua gói" trong app như trước.
   const buy = () => {
-    const msg = `Chào Nhịp, mình muốn mua gói ${chosen.name} (${fmtVnd(chosen.priceVnd)}, ${chosen.credits} lượt).${acct ? ` Mã tài khoản: ${acct}.` : ''}`;
-    void copyText(msg).then(setCopied);
-    contact();
+    if (!CONTACT_THREADS_URL) {
+      contact();
+      return;
+    }
+    setCopied(null);
+    setReady(true);
+    void copyText(buyMsg).then(setCopied);
   };
+
 
   return (
     <div className={`pl pl--${variant}`}>
@@ -107,7 +116,7 @@ export function PlansView({ variant }: { variant: Variant }) {
                   <b className="m-num">{total}</b> lượt còn lại
                 </p>
                 {out ? (
-                  <p className="pl-sub">Đã hết lượt. Chọn một gói bên dưới để dùng tiếp Trợ lý; các trang khác vẫn dùng bình thường.</p>
+                  <p className="pl-sub">Đã hết lượt. Liên hệ mua gói bên dưới để dùng tiếp.</p>
                 ) : (
                   <p className="pl-sub m-num">
                     {trial} lượt thử · {paid} lượt đã mua
@@ -128,12 +137,15 @@ export function PlansView({ variant }: { variant: Variant }) {
 
       <section className="pl-sec" aria-labelledby={`${inputId}-plans`}>
         <h2 id={`${inputId}-plans`} className="pl-h">
-          Chọn gói
+          Liên hệ để mua gói
         </h2>
         <ul className="pl-plans" aria-label="Các gói Trợ lý">
           {PLANS.map((p) => (
             <li key={p.id} className={'pl-plan' + (p.id === best ? ' pl-plan--best' : '') + (p.id === chosen.id ? ' on' : '')}>
-              <button type="button" className="pl-plan-pick" aria-pressed={p.id === chosen.id} onClick={() => setPick(p.id)}>
+              <button type="button" className="pl-plan-pick" aria-pressed={p.id === chosen.id} onClick={() => {
+                  setPick(p.id);
+                  setReady(false); // đổi gói thì lời nhắn đã chép không còn đúng: quay về nút Liên hệ
+                }}>
                 {p.id === best && <em className="pl-badge">{savingsPct(p) > 0 ? `Lợi hơn · −${savingsPct(p)}%` : 'Lợi hơn'}</em>}
                 <b>{p.name}</b>
                 <span className="pl-price">{fmtVnd(p.priceVnd)}</span>
@@ -144,24 +156,34 @@ export function PlansView({ variant }: { variant: Variant }) {
             </li>
           ))}
         </ul>
-        <p className="pl-note">{PLAN_UNIT_NOTE}</p>
-        <div className="pl-acts">
-          <button type="button" className={primary + ' pl-buy'} onClick={buy}>
-            Mua gói {chosen.name} · {fmtVnd(chosen.priceVnd)}
-          </button>
-        </div>
-        <p className="pl-copied" aria-live="polite">
-          {copied === true
-            ? 'Đã chép sẵn lời nhắn có tên gói và mã tài khoản. Dán vào tin nhắn Threads là xong.'
-            : copied === false
-              ? 'Chưa chép được lời nhắn, bạn gửi kèm mã tài khoản bên dưới nhé.'
-              : ''}
-        </p>
-        <ol className="pl-steps" aria-label="Cách mua">
-          <li>Bấm Mua: Nhịp chép sẵn lời nhắn có mã tài khoản và mở Threads của mình.</li>
-          <li>Dán lời nhắn và chuyển khoản theo hướng dẫn mình gửi lại.</li>
-          <li>Nhận mã trong 24 giờ, nhập ở mục “Đã có mã?” bên dưới.</li>
-        </ol>
+        {ready ? (
+          <div className="pl-ready" role="region" aria-label="Liên hệ mua gói">
+            <p className="pl-ready-h" aria-live="polite">
+              {copied === false ? 'Chưa chép được, bạn bấm Chép lại nhé' : `Đã chép lời nhắn mua gói ${chosen.name}`}
+            </p>
+            <blockquote className="pl-ready-msg">{buyMsg}</blockquote>
+            <p className="pl-ready-how">
+              Mở Threads, bấm <b>Nhắn tin</b> trên trang của mình, dán lời nhắn rồi gửi. Mình trả lời trong 24 giờ.
+            </p>
+            <div className="pl-ready-acts">
+              <button type="button" className={primary} onClick={contact}>
+                Mở Threads
+              </button>
+              <button type="button" className={ghost} onClick={() => void copyText(buyMsg).then(setCopied)}>
+                {copied === true ? 'Đã chép' : 'Chép lại'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="pl-acts">
+              <button type="button" className={primary + ' pl-buy'} onClick={buy}>
+                Liên hệ mua gói {chosen.name}
+              </button>
+            </div>
+            <p className="pl-buy-hint">Nhịp chép sẵn lời nhắn có mã tài khoản cho bạn.</p>
+          </>
+        )}
         {user && <AccountCode userId={user.id} buttonClass="pl-mini" />}
       </section>
 
@@ -239,6 +261,10 @@ export function PlansView({ variant }: { variant: Variant }) {
         <summary>Hỏi nhanh</summary>
         <dl className="pl-faq">
           <div>
+            <dt>Một lượt là gì?</dt>
+            <dd>{PLAN_UNIT_NOTE}</dd>
+          </div>
+          <div>
             <dt>Thanh toán thế nào?</dt>
             <dd>Chuyển khoản theo hướng dẫn khi bạn liên hệ. Bạn nhận mã trong 24 giờ.</dd>
           </div>
@@ -258,23 +284,23 @@ export function PlansView({ variant }: { variant: Variant }) {
               </dd>
             </div>
           )}
+          <div>
+            <dt>Muốn thử thêm?</dt>
+            <dd>
+              Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.{' '}
+              {CONTACT_THREADS_URL ? (
+                <a className="pl-mini" href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
+                  Nhắn mình qua Threads
+                </a>
+              ) : (
+                <button type="button" className="pl-mini" onClick={openFeedback}>
+                  Nhắn mình
+                </button>
+              )}
+            </dd>
+          </div>
         </dl>
       </details>
-
-      <p className="pl-alt">
-        <span>
-          <b>Muốn thử thêm?</b> Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.
-        </span>
-        {CONTACT_THREADS_URL ? (
-          <a className="pl-mini" href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
-            Nhắn mình qua Threads
-          </a>
-        ) : (
-          <button type="button" className="pl-mini" onClick={openFeedback}>
-            Nhắn mình
-          </button>
-        )}
-      </p>
 
       <p className="pl-hint" style={{ paddingTop: 10 }}>
         <a href="/chinh-sach-rieng-tu" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
