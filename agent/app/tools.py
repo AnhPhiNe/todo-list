@@ -33,7 +33,7 @@ from .recurrence import (
     series_rule,
 )
 from .scheduling import DAY_END, GRID_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
-from .schemas import IsoDate, Op, Rule, Snapshot, Task, TaskSeries
+from .schemas import GoalTask, Habit, IsoDate, Op, Rule, Snapshot, Task, TaskSeries
 from .timeparse import (
     PERIODS,
     WEEKDAY_LONG,
@@ -1591,6 +1591,19 @@ def _series_for_query(ctx: Ctx, a: GetTasksArgs) -> tuple[list[dict[str, Any]], 
     )
 
 
+def app_unscheduled_ids(ctx: Ctx) -> set[str] | None:
+    """Id các việc trong khay "Chưa xếp giờ" do app gửi (views); None khi app cũ không gửi."""
+    return set(ctx.snap.views.unscheduled_ids) if ctx.snap.views else None
+
+
+def is_unscheduled(ctx: Ctx, t: Task, app_ids: set[str] | None) -> bool:
+    """Việc nằm trong khay "Chưa xếp giờ": app liệt kê, hoặc tự xét thấy chưa có giờ (buổi lặp ảo, app cũ).
+    Lấy hợp hai nguồn để không bao giờ bỏ sót việc; hai cách xét được giữ khớp nhau bằng contracts/views.json."""
+    if app_ids is not None and t.id in app_ids:
+        return True
+    return t.status == "inbox" or (t.status == "scheduled" and t.start is None)
+
+
 def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     if a.series_only:
         series, note = _series_for_query(ctx, a)
@@ -1599,9 +1612,10 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
             res |= {"truncated": True, "note": "Còn chuỗi chưa liệt kê: lọc bằng query hoặc label_id."}
         return res
     found: list[tuple[float, Task]] = []
+    app_ids = app_unscheduled_ids(ctx)
     for t in [*ctx.snap.tasks, *(ctx.virtual_on(a.date) if a.date else [])]:
         if a.status == "unscheduled":
-            if not (t.status == "inbox" or (t.status == "scheduled" and t.start is None)):
+            if not is_unscheduled(ctx, t, app_ids):
                 continue
         elif a.status != "all" and t.status != a.status:
             continue
@@ -1828,6 +1842,22 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
     )
     overdue = [_task_view(ctx, t) for t in overdue_tasks[:10]]
     unscheduled_for_day = [_task_view(ctx, t) for t in on_day if t.status != "done" and t.start is None]
+    # việc của ngày đã qua mà chưa từng có giờ: app vẫn đếm trong "Chưa xếp giờ", nên brief từ hôm nay trở đi phải thấy
+    # (không có mục này, trả lời "xếp việc còn trống" chỉ bằng get_day_brief sẽ báo nhầm là không còn việc nào)
+    app_ids = app_unscheduled_ids(ctx)
+    carried_tasks = (
+        sorted(
+            (
+                t
+                for t in ctx.snap.tasks
+                if t.status == "scheduled" and t.date and t.date < ctx.snap.today and is_unscheduled(ctx, t, app_ids)
+            ),
+            key=lambda x: x.date or "",
+        )
+        if a.date >= ctx.snap.today
+        else []
+    )
+    unscheduled_earlier = [_task_view(ctx, t) for t in carried_tasks[:10]]
     habits = [{"id": h.id, "name": h.name, "at": h.at, "done_on_day": bool(h.log.get(a.date))} for h in ctx.snap.habits]
     frm = max(_earliest_today(ctx, a.date), ceil15(DEFAULT_EARLIEST))
     off = memory.day_off(ctx.snap.memories, a.date)
@@ -1852,6 +1882,7 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         "due_on_day": due_on_day,
         "overdue": overdue,
         "unscheduled_for_day": unscheduled_for_day,
+        "unscheduled_earlier": unscheduled_earlier,
         "habits": habits,
         "free_slots": slots,
         "inbox_count": sum(1 for t in ctx.snap.tasks if t.status == "inbox"),
@@ -1920,47 +1951,162 @@ def get_focus_stats(ctx: Ctx, a: StatsArgs) -> dict[str, Any]:
     }
 
 
+def _habit_done_days(h: Habit, today: date) -> set[date]:
+    out: set[date] = set()
+    for k, v in h.log.items():
+        if not v:
+            continue
+        try:
+            d = date.fromisoformat(k)
+        except ValueError:
+            continue
+        if d <= today:
+            out.add(d)
+    return out
+
+
+def _habit_streak(done: set[date], per_week: int, today: date) -> int:
+    """Chuỗi ngày như app (src/lib/habits.ts streak): mỗi tuần thứ hai–chủ nhật được nghỉ 7 - per_week ngày;
+    ngày nghỉ giữa hai ngày đã làm được tính, hôm nay chưa tick thì chưa đứt chuỗi."""
+    if not done:
+        return 0
+    first, allow = min(done), 7 - per_week
+    n = pend = used = 0
+    seen = False
+    wk: date | None = None
+    d = today
+    while d >= first:
+        monday = d - timedelta(days=d.weekday())
+        if monday != wk:
+            wk, used = monday, 0
+        if d in done:
+            if seen:
+                n += pend
+            n, pend, seen = n + 1, 0, True
+        elif d != today:
+            used += 1
+            if used > allow:
+                break
+            if seen:
+                pend += 1
+        d -= timedelta(days=1)
+    return n
+
+
 def get_habits(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
+    """Số liệu cùng cách tính với trang Thói quen của app: tuần tính từ thứ hai, chuỗi cho phép ngày nghỉ, tỉ lệ 30 ngày."""
+    today = ctx.today
+    monday = today - timedelta(days=today.weekday())
+    app = {v.id: v for v in ctx.snap.views.habits} if ctx.snap.views else {}
     out = []
     for h in ctx.snap.habits:
-        last7 = sum(1 for i in range(7) if h.log.get((ctx.today - timedelta(days=i)).isoformat()))
-        last28 = sum(1 for i in range(28) if h.log.get((ctx.today - timedelta(days=i)).isoformat()))
-        rate = round(100 * last28 / max(1, 4 * h.per_week))
+        v = app.get(h.id)
+        if v:  # đúng số app đang hiện
+            last7 = sum(1 for i in range(7) if h.log.get((today - timedelta(days=i)).isoformat()))
+            days_left = 6 - today.weekday() + (0 if v.done_today else 1)
+            out.append(
+                {
+                    "id": h.id,
+                    "name": h.name,
+                    "per_week": v.per_week,
+                    "done_today": v.done_today,
+                    "this_week": v.this_week,
+                    "rest_days_left_this_week": v.rest_left,
+                    "streak_days": v.streak,
+                    "rate_30_days_pct": v.rate30,
+                    "last_7_days": last7,
+                    "slipping": v.this_week + days_left < v.per_week,
+                }
+            )
+            continue
+        per = min(7, max(1, h.per_week))
+        done = _habit_done_days(h, today)
+        week = sum(1 for d in done if d >= monday)
+        first = min(done) if done else None
+        # như restLeft của app: ngày chưa làm từ thứ hai (hoặc lần làm đầu tiên) tới trước hôm nay
+        frm_week = max(monday, first) if first else today
+        missed_before_today = sum(1 for i in range((today - frm_week).days) if frm_week + timedelta(days=i) not in done)
+        rate = 0
+        if first:
+            frm = max(first, today - timedelta(days=29))
+            span = (today - frm).days + 1
+            rate = min(100, round(100 * sum(1 for d in done if d >= frm) / (span * per / 7)))
+        days_left = 6 - today.weekday() + (0 if today in done else 1)  # hôm nay chưa làm thì vẫn còn tính
         out.append(
             {
                 "id": h.id,
                 "name": h.name,
-                "per_week": h.per_week,
-                "done_today": bool(h.log.get(ctx.snap.today)),
-                "last_7_days": last7,
-                "rate_28_days_pct": min(100, rate),
-                "slipping": last7 < h.per_week - 1,
+                "per_week": per,
+                "done_today": today in done,
+                "this_week": week,
+                "rest_days_left_this_week": max(0, 7 - per - missed_before_today),
+                "streak_days": _habit_streak(done, per, today),
+                "rate_30_days_pct": rate,
+                "last_7_days": sum(1 for d in done if d > today - timedelta(days=7)),
+                # tuần này không còn đủ ngày để đạt mục tiêu buổi
+                "slipping": week + days_left < per,
             }
         )
-    return {"habits": out}
+    return {"habits": out, "note": "this_week tính từ thứ hai như app; streak_days cho phép nghỉ 7 - per_week ngày mỗi tuần."}
 
 
 def get_goals(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
+    """Cùng cách tính với trang Mục tiêu (src/lib/goals.ts): chặng chưa có việc tính một phần chưa xong,
+    chặng hiện tại là chặng đầu chưa xong, việc tiếp theo tìm từ chặng hiện tại."""
     tasks = {t.id: t for t in ctx.snap.tasks}
 
-    def done(gt) -> bool:  # type: ignore[no-untyped-def]
+    def done(gt: GoalTask) -> bool:
         linked = tasks.get(gt.task_id) if gt.task_id else None
         return linked.status == "done" if linked else gt.done
 
+    app = {v.id: v for v in ctx.snap.views.goals} if ctx.snap.views else {}
     out = []
     for g in ctx.snap.goals:
-        real = [gt for m in g.milestones for gt in m.tasks if not gt.suggested]
-        nxt = next((gt.title for gt in real if not done(gt)), None)
-        out.append(
-            {
+        v = app.get(g.id)
+        if v:  # đúng số app đang hiện
+            row_app: dict[str, Any] = {
                 "id": g.id,
                 "title": g.title,
                 "due": g.due,
                 "done": bool(g.done),
-                "progress_pct": round(100 * sum(done(x) for x in real) / len(real)) if real else 0,
-                "next_task": nxt,
+                "progress_pct": v.progress_pct,
+                "tasks_done": v.tasks_done,
+                "tasks_total": v.tasks_total,
+                "stages_done": v.stages_done,
+                "stages_total": v.stages_total,
+                "empty_stages": v.empty_stages,
+                "next_task": v.next_task,
             }
-        )
+            if v.current_stage and 0 < v.current_stage <= len(g.milestones):
+                row_app["current_stage"] = f"{v.current_stage}/{v.stages_total} · {g.milestones[v.current_stage - 1].title}"
+            if v.pace:
+                row_app["pace"] = v.pace
+            out.append(row_app)
+            continue
+        reals = [[gt for gt in m.tasks if not gt.suggested] for m in g.milestones]
+        total = sum(len(r) or 1 for r in reals)
+        got = sum(1 for r in reals for gt in r if done(gt))
+        stage_done = [bool(r) and all(done(gt) for gt in r) for r in reals]
+        cur = next((i for i, ok in enumerate(stage_done) if not ok), len(reals))
+        nxt = None
+        if not g.done:
+            nxt = next((gt.title for r in reals[cur:] for gt in r if not done(gt)), None)
+        row: dict[str, Any] = {
+            "id": g.id,
+            "title": g.title,
+            "due": g.due,
+            "done": bool(g.done),
+            "progress_pct": round(100 * got / total) if total else 0,
+            "tasks_done": got,
+            "tasks_total": sum(len(r) for r in reals),
+            "stages_done": sum(stage_done),
+            "stages_total": len(reals),
+            "empty_stages": sum(1 for r in reals if not r),
+            "next_task": nxt,
+        }
+        if g.milestones and not g.done and cur < len(reals):
+            row["current_stage"] = f"{cur + 1}/{len(reals)} · {g.milestones[cur].title}"
+        out.append(row)
     return {"goals": out}
 
 

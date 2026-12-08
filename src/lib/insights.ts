@@ -5,6 +5,7 @@
  */
 import { addDays, fmtDateShort, fmtDayMonth, fmtDurationShort, fromIso, weekday, WEEKDAY_SHORT, type IsoDate } from './time';
 import { habitRate, habitRateOver, summarize, tasksDone, totalMinutes, windowDays, type Range } from './stats';
+import { missedSince } from './agentViews';
 import type { AppData, FocusSession, Habit, Task } from '../store/types';
 
 type Core = Pick<AppData, 'tasks' | 'focus' | 'habits'>;
@@ -195,13 +196,7 @@ export function mostMoved(tasks: Task[], today: IsoDate, range: Range, limit = 3
  * Khối nhắc thói quen không tính, vì thói quen có biểu đồ riêng. Mới nhất trước.
  */
 export function missedTasks(tasks: Task[], today: IsoDate, now: number, range: Range): Task[] {
-  const from = addDays(today, -(windowDays(range) - 1));
-  return tasks
-    .filter((t) => {
-      if (t.status !== 'scheduled' || t.habitId || !t.date || t.date < from || t.date > today) return false;
-      return t.date < today || (t.start !== undefined && t.start + t.duration <= now);
-    })
-    .sort((a, b) => (a.date! < b.date! ? 1 : a.date! > b.date! ? -1 : (b.start ?? 0) - (a.start ?? 0)));
+  return missedSince(tasks, addDays(today, -(windowDays(range) - 1)), today, now);
 }
 
 /** Một dòng gộp: các việc cùng tên (không phân biệt hoa thường, bỏ khoảng trắng thừa) thành một. */

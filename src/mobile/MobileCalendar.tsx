@@ -45,6 +45,7 @@ import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { AiScheduleButton } from './AiScheduleButton';
 import { UNSCHEDULED, UNSCHEDULED_TITLE } from '../lib/labels';
+import { unscheduledTasks } from '../lib/agentViews';
 import { MIcon } from './MobileIcons';
 import {
   GRID_END,
@@ -122,13 +123,7 @@ export function MobileCalendar() {
   const labelsById = useMemo(() => new Map(data.labels.map((l) => [l.id, l])), [data.labels]);
 
   /** Khay Chưa xếp: ưu tiên việc đã có ngày nhưng chưa có giờ lên trước, rồi tới Hộp việc. */
-  const trayTasks = useMemo(() => {
-    const dated = data.tasks
-      .filter((t) => t.status === 'scheduled' && t.start === undefined)
-      .sort((a, b) => (a.date ?? '9999-99-99').localeCompare(b.date ?? '9999-99-99'));
-    const inbox = data.tasks.filter((t) => t.status === 'inbox');
-    return [...dated, ...inbox];
-  }, [data.tasks]);
+  const trayTasks = useMemo(() => unscheduledTasks(data.tasks), [data.tasks]);
 
   // việc vừa vào lịch mọc lên rồi highlight vàng nhạt
   const freshIds = useFreshKeys(data.tasks.filter((t) => t.status === 'scheduled' && t.start !== undefined).map((t) => t.id));

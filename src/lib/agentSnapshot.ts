@@ -1,6 +1,7 @@
 import { addDays, type IsoDate } from './time';
 import { MAX_MEMORIES, type AppData, type Task } from '../store/types';
 import type { BusyBlock } from './calendar';
+import { buildViews, type AgentViews } from './agentViews';
 
 /** Ảnh chụp dữ liệu tối thiểu gửi cho Trợ lý Nhịp. Không có Nhật ký. Khớp agent/app/schemas.py. */
 export interface AgentSnapshot {
@@ -29,6 +30,8 @@ export interface AgentSnapshot {
   supportsSeriesSkip?: boolean;
   /** app tạo được nhãn mới (new_label) khi áp đề xuất thêm việc / chuỗi */
   supportsNewLabel?: boolean;
+  /** các con số app đang hiển thị (khay Chưa xếp giờ, việc bị lỡ, thói quen, mục tiêu): Trợ lý đọc thay vì tự tính */
+  views?: AgentViews;
 }
 
 const WINDOW_DAYS = 14;
@@ -77,7 +80,8 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
   const inWindow = (x?: IsoDate) => x !== undefined && x >= from && x <= to;
   const tasks = d.tasks.filter((t) => {
     if (t.status === 'done') return inWindow(t.doneAt ?? t.date);
-    if (t.status === 'scheduled' && t.date) return inWindow(t.date) || t.date > to;
+    // việc có ngày mà chưa có giờ luôn gửi, dù ngày đã xa: chúng vẫn nằm trong khay "Chưa xếp giờ"
+    if (t.status === 'scheduled' && t.date) return t.start === undefined || inWindow(t.date) || t.date > to;
     return true; // Hộp việc, Để sau
   });
   // `moves` là số đếm riêng của app để thống kê, không gửi cho Trợ lý
@@ -90,6 +94,11 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
   const cappedFocus = focus.length > MAX_AGENT_FOCUS ? focus.slice(-MAX_AGENT_FOCUS) : focus;
   const cappedBusy = busy.length > MAX_AGENT_BUSY ? busy.slice(0, MAX_AGENT_BUSY) : busy;
   const cappedSeries = d.taskSeries?.length ? d.taskSeries.slice(0, MAX_AGENT_SERIES) : [];
+  // tính trên toàn bộ dữ liệu (cả nhật ký thói quen cũ hơn 28 ngày), rồi chỉ giữ id có trong ảnh chụp
+  const sent = new Set(forAgent.map((t) => t.id));
+  const views = buildViews({ tasks: d.tasks, habits: d.habits.slice(0, MAX_AGENT_HABITS), goals: d.goals.slice(0, MAX_AGENT_GOALS) }, today, nowMinutes);
+  views.unscheduledIds = views.unscheduledIds.filter((id) => sent.has(id));
+  views.missed = views.missed.filter((m) => sent.has(m.id));
   return {
     version: snapshotVersion(d.tasks, memories, busy, d.taskSeries),
     today,
@@ -113,5 +122,6 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     supportsSeriesUpdate: true,
     supportsSeriesSkip: true,
     supportsNewLabel: true,
+    views,
   };
 }

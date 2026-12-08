@@ -165,6 +165,43 @@ class BusyBlock(Camel):
         return self
 
 
+class MissedView(Camel):
+    id: str
+    date: IsoDate
+
+
+class HabitView(Camel):
+    id: str
+    per_week: int
+    done_today: bool = False
+    this_week: int = 0
+    rest_left: int = 0
+    streak: int = 0
+    rate30: int = 0
+
+
+class GoalView(Camel):
+    id: str
+    progress_pct: int = 0
+    tasks_done: int = 0
+    tasks_total: int = 0
+    stages_done: int = 0
+    stages_total: int = 0
+    empty_stages: int = 0
+    current_stage: int | None = None
+    next_task: str | None = None
+    pace: str | None = None
+
+
+class Views(Camel):
+    """Các con số app đang hiển thị (src/lib/agentViews.ts). Có thì công cụ đọc dùng đúng các số này, không tự tính lại."""
+
+    unscheduled_ids: list[str] = Field(default_factory=list, max_length=500)
+    missed: list[MissedView] = Field(default_factory=list, max_length=500)
+    habits: list[HabitView] = Field(default_factory=list, max_length=100)
+    goals: list[GoalView] = Field(default_factory=list, max_length=100)
+
+
 class Snapshot(Camel):
     """Ảnh chụp dữ liệu tối thiểu trình duyệt gửi kèm mỗi câu hỏi. Không có Nhật ký."""
 
@@ -191,6 +228,8 @@ class Snapshot(Camel):
     supports_series_skip: bool = False
     # app tạo được nhãn mới khi áp đề xuất thêm việc / chuỗi (new_label)
     supports_new_label: bool = False
+    # app cũ không gửi: công cụ tự tính theo cùng công thức (bản dự phòng)
+    views: Views | None = None
 
     @field_validator("memories")
     @classmethod

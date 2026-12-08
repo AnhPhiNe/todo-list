@@ -80,7 +80,7 @@ def test_so_lieu_tap_trung(snap):
 
 def test_thoi_quen_va_muc_tieu(snap):
     h = run_tool(ctx(snap), "get_habits", {})["habits"]
-    assert len(h) == 4 and all(0 <= x["rate_28_days_pct"] <= 100 for x in h)
+    assert len(h) == 4 and all(0 <= x["rate_30_days_pct"] <= 100 for x in h)
     g = run_tool(ctx(snap), "get_goals", {})["goals"]
     assert len(g) == 4 and all(0 <= x["progress_pct"] <= 100 for x in g)
 

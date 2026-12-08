@@ -1,0 +1,292 @@
+{
+  "note": "Bộ mẫu dùng chung: src/lib/agentViews.contract.test.ts kiểm app tính ra `expected`; agent/tests/test_contract_views.py kiểm Trợ lý (khi app không gửi views) tính ra đúng như vậy. Sửa cách tính ở một bên thì bên kia báo đỏ.",
+  "today": "2026-11-25",
+  "now": 600,
+  "data": {
+    "tasks": [
+      {
+        "id": "a",
+        "title": "Đọc sách",
+        "labelId": "sk",
+        "duration": 120,
+        "status": "scheduled",
+        "date": "2026-11-20"
+      },
+      {
+        "id": "b",
+        "title": "Hộp việc",
+        "labelId": "sk",
+        "duration": 30,
+        "status": "inbox"
+      },
+      {
+        "id": "c",
+        "title": "Lỡ sáng nay",
+        "labelId": "sk",
+        "duration": 60,
+        "status": "scheduled",
+        "date": "2026-11-25",
+        "start": 480
+      },
+      {
+        "id": "d",
+        "title": "Chiều nay",
+        "labelId": "sk",
+        "duration": 60,
+        "status": "scheduled",
+        "date": "2026-11-25",
+        "start": 900
+      },
+      {
+        "id": "e",
+        "title": "Thiền",
+        "labelId": "sk",
+        "duration": 10,
+        "status": "scheduled",
+        "date": "2026-11-24",
+        "start": 420,
+        "habitId": "h1"
+      },
+      {
+        "id": "f",
+        "title": "Đã xong",
+        "labelId": "sk",
+        "duration": 30,
+        "status": "done",
+        "date": "2026-11-24",
+        "start": 600
+      },
+      {
+        "id": "g",
+        "title": "Tuần sau",
+        "labelId": "sk",
+        "duration": 45,
+        "status": "scheduled",
+        "date": "2026-11-30"
+      },
+      {
+        "id": "h",
+        "title": "Để sau",
+        "labelId": "sk",
+        "duration": 30,
+        "status": "later"
+      },
+      {
+        "id": "i",
+        "title": "Lỡ hôm qua",
+        "labelId": "sk",
+        "duration": 30,
+        "status": "scheduled",
+        "date": "2026-11-24",
+        "start": 1200
+      },
+      {
+        "id": "j",
+        "title": "Quá xa",
+        "labelId": "sk",
+        "duration": 30,
+        "status": "scheduled",
+        "date": "2026-11-05",
+        "start": 600
+      }
+    ],
+    "habits": [
+      {
+        "id": "h1",
+        "name": "Chạy",
+        "labelId": "sk",
+        "perWeek": 5,
+        "log": {
+          "2026-11-19": true,
+          "2026-11-20": true,
+          "2026-11-22": true,
+          "2026-11-23": true,
+          "2026-11-24": true
+        }
+      },
+      {
+        "id": "h2",
+        "name": "Mới",
+        "labelId": "sk",
+        "perWeek": 3,
+        "log": {}
+      },
+      {
+        "id": "h3",
+        "name": "Ngủ sớm",
+        "labelId": "sk",
+        "perWeek": 7,
+        "log": {
+          "2026-11-18": true,
+          "2026-11-19": true,
+          "2026-11-20": true,
+          "2026-11-21": true,
+          "2026-11-22": true,
+          "2026-11-23": true,
+          "2026-11-24": true,
+          "2026-11-25": true
+        }
+      },
+      {
+        "id": "h4",
+        "name": "Ít làm",
+        "labelId": "sk",
+        "perWeek": 4,
+        "log": {
+          "2026-11-10": true,
+          "2026-11-23": true
+        }
+      }
+    ],
+    "goals": [
+      {
+        "id": "g1",
+        "title": "TOEIC",
+        "labelId": "sk",
+        "start": "2026-10-01",
+        "due": "2027-01-31",
+        "milestones": [
+          {
+            "id": "m1",
+            "title": "Nền",
+            "tasks": [
+              {
+                "id": "x1",
+                "title": "A",
+                "done": true
+              },
+              {
+                "id": "x2",
+                "title": "Gợi ý",
+                "suggested": true
+              }
+            ]
+          },
+          {
+            "id": "m2",
+            "title": "Đề",
+            "tasks": [
+              {
+                "id": "x3",
+                "title": "B",
+                "taskId": "f"
+              },
+              {
+                "id": "x4",
+                "title": "C"
+              }
+            ]
+          },
+          {
+            "id": "m3",
+            "title": "Thi thử",
+            "tasks": []
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "Đã xong",
+        "labelId": "sk",
+        "done": true,
+        "milestones": [
+          {
+            "id": "m4",
+            "title": "Một",
+            "tasks": [
+              {
+                "id": "x5",
+                "title": "D"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "unscheduledIds": [
+      "a",
+      "g",
+      "b"
+    ],
+    "missed": [
+      {
+        "id": "c",
+        "date": "2026-11-25"
+      },
+      {
+        "id": "i",
+        "date": "2026-11-24"
+      },
+      {
+        "id": "a",
+        "date": "2026-11-20"
+      }
+    ],
+    "habits": [
+      {
+        "id": "h1",
+        "perWeek": 5,
+        "doneToday": false,
+        "thisWeek": 2,
+        "restLeft": 2,
+        "streak": 6,
+        "rate30": 100
+      },
+      {
+        "id": "h2",
+        "perWeek": 3,
+        "doneToday": false,
+        "thisWeek": 0,
+        "restLeft": 4,
+        "streak": 0,
+        "rate30": 0
+      },
+      {
+        "id": "h3",
+        "perWeek": 7,
+        "doneToday": true,
+        "thisWeek": 3,
+        "restLeft": 0,
+        "streak": 8,
+        "rate30": 100
+      },
+      {
+        "id": "h4",
+        "perWeek": 4,
+        "doneToday": false,
+        "thisWeek": 1,
+        "restLeft": 2,
+        "streak": 1,
+        "rate30": 22
+      }
+    ],
+    "goals": [
+      {
+        "id": "g1",
+        "progressPct": 50,
+        "tasksDone": 2,
+        "tasksTotal": 3,
+        "stagesDone": 1,
+        "stagesTotal": 3,
+        "emptyStages": 1,
+        "currentStage": 2,
+        "nextTask": "C",
+        "pace": "Đúng nhịp"
+      },
+      {
+        "id": "g2",
+        "progressPct": 0,
+        "tasksDone": 0,
+        "tasksTotal": 1,
+        "stagesDone": 0,
+        "stagesTotal": 1,
+        "emptyStages": 0,
+        "currentStage": null,
+        "nextTask": null,
+        "pace": "Đã hoàn thành"
+      }
+    ]
+  }
+}

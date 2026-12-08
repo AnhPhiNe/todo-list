@@ -28,12 +28,14 @@ from .tools import (
     _moved_ids,
     _new_op,
     _search_busy,
+    app_unscheduled_ids,
     check_slot,
     day_load,
     day_tasks,
     external_minutes,
     golden_label,
     golden_window,
+    is_unscheduled,
 )
 
 FOCUS_LABELS = {"hoc", "viec"}
@@ -97,7 +99,8 @@ class WeekLoadArgs(BaseModel):
 
 
 class MissedArgs(BaseModel):
-    """Các việc (cả buổi lặp) đã có giờ nhưng đã qua mà chưa xong (lỡ kế hoạch), trong `days` ngày gần nhất, kể cả hôm nay."""
+    """Việc lỡ kế hoạch trong `days` ngày gần nhất, kể cả hôm nay (như mục "bị lỡ" của app): việc (cả buổi lặp) có giờ đã qua
+    mà chưa xong, và việc gắn ngày đã qua mà chưa từng có giờ (start = null, no_time = true). Không tính khối nhắc thói quen."""
 
     days: int = Field(7, ge=1, le=14, description="số ngày nhìn lại, kể cả hôm nay")
 
@@ -166,18 +169,40 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
 
 
 def get_missed(ctx: Ctx, a: MissedArgs) -> dict[str, Any]:
-    out = []
+    out: list[dict[str, Any]] = []
+    real_ids = {t.id for t in ctx.snap.tasks}  # buổi lặp ảo không giờ không nằm trong "Chưa xếp giờ" hay "bị lỡ" của app
+    first_day = (ctx.today - timedelta(days=a.days - 1)).isoformat()
+    app_missed = ctx.snap.views.missed if ctx.snap.views else []
+    taken: set[str] = set()
+    if app_missed:  # việc thật: đúng danh sách "bị lỡ" app đang hiện
+        for m in app_missed:
+            mt = ctx.task(m.id)
+            if not mt or m.date < first_day:
+                continue
+            start = fmt_clock(mt.start) if mt.start is not None else None
+            row = {"id": mt.id, "title": mt.title, "date": m.date, "start": start, "duration": mt.duration, "due": mt.due}
+            out.append(row | ({} if start else {"no_time": True}))
+            taken.add(mt.id)
     for i in range(a.days - 1, -1, -1):
         day = (ctx.today - timedelta(days=i)).isoformat()
         for t in day_tasks(ctx, day):  # gồm cả buổi lặp ảo, như lịch của app
-            if t.status != "scheduled" or t.start is None:
+            if t.id in taken:
+                continue  # đã lấy theo app ở trên; phần dưới bổ sung buổi lặp ảo (app không gửi) và giữ đúng khi app cũ
+            # như missedTasks của app: khối nhắc thói quen có biểu đồ riêng, không tính là lỡ
+            if t.status != "scheduled" or t.habit_id:
+                continue
+            if t.start is None:
+                if day < ctx.snap.today and t.id in real_ids:  # ngày đã qua mà chưa từng xếp giờ
+                    out.append(
+                        {"id": t.id, "title": t.title, "date": day, "start": None, "no_time": True, "duration": t.duration, "due": t.due}
+                    )
                 continue
             if day < ctx.snap.today or t.start + t.duration <= ctx.snap.now_minutes:
                 item = {"id": t.id, "title": t.title, "date": day, "start": fmt_clock(t.start), "duration": t.duration, "due": t.due}
                 if t.repeat_series_id:
                     item["series_id"] = t.repeat_series_id
                 out.append(item)
-    out.sort(key=lambda x: (x["date"], x["start"]))
+    out.sort(key=lambda x: (x["date"], x["start"] or ""))
     return {"count": len(out), "missed": out}
 
 
@@ -226,10 +251,8 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             else:
                 tasks.append(t)
     else:
-        tasks = [
-            t for t in ctx.snap.tasks
-            if t.id not in taken and (t.status == "inbox" or (t.status == "scheduled" and t.start is None))
-        ]  # fmt: skip
+        app_ids = app_unscheduled_ids(ctx)
+        tasks = [t for t in ctx.snap.tasks if t.id not in taken and is_unscheduled(ctx, t, app_ids)]
     if not tasks:
         return {"error": "Không có việc nào để xếp." + (" " + "; ".join(errors) if errors else "")}
 
