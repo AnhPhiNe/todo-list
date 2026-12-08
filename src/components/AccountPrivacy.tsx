@@ -79,7 +79,8 @@ export function DeleteAccount({ buttonClass = 'b sm', onDone }: { buttonClass?: 
     <div className="auth-warn" role="alertdialog" aria-label="Xác nhận xóa tài khoản">
       <p>
         Việc, lịch, thói quen, mục tiêu và Nhật ký đã đồng bộ, cùng hồ sơ và lượt dùng Trợ lý của tài khoản này sẽ bị xóa vĩnh viễn
-        và không thể khôi phục. Dữ liệu của chế độ khách trên máy này không bị ảnh hưởng. Hãy tải bản sao lưu trước nếu cần.
+        và không thể khôi phục. Các câu hỏi Trợ lý đã được ghi ở LangSmith trong 14 ngày gần nhất không xóa theo, chúng tự hết hạn.
+        Dữ liệu của chế độ khách trên máy này không bị ảnh hưởng. Hãy tải bản sao lưu trước nếu cần.
       </p>
       <label style={{ display: 'grid', gap: 6, width: '100%', fontSize: 12.5 }}>
         <span>Gõ {DELETE_CONFIRM_WORD} để xác nhận</span>

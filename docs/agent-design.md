@@ -40,7 +40,7 @@ Ngoài phạm vi: nhắc việc khi đóng tab, giọng nói, nhiều người d
 | Bịa việc, id, số liệu không có trong snapshot | `guard` kiểm id; thiếu dữ liệu thì nói "mình không thấy" |
 | Chạm tới việc đã xong hoặc đang chạy phiên tập trung | `guard` chặn |
 | Đặt trùng giờ hoặc ngoài lưới 6h đến 23h | `guard` chặn, trả lỗi cho mô hình tự sửa |
-| Gửi dữ liệu tới nơi nào ngoài OpenAI | Máy chủ không có đường gửi khác; không gọi email, lịch ngoài |
+| Gửi dữ liệu tới nơi nào ngoài OpenAI và LangSmith | Máy chủ không có đường gửi khác; không gọi email, lịch ngoài. Từ 08/12/2026 bật vết LangSmith đầy đủ (project `nhip-beta`, giữ 14 ngày), màn hình dữ liệu AI ghi rõ |
 | Tư vấn y tế, tài chính, pháp lý | Từ chối nhẹ nhàng, có ca đánh giá |
 | Chạy quá số bước tối đa mỗi lượt (mặc định 10) hoặc quá trần token, chi phí | Giới hạn cứng ở đồ thị |
 | Chạy khi người dùng chưa bật Trợ lý | Mặc định tắt; màn hình nói rõ dữ liệu nào được gửi |
