@@ -42,8 +42,8 @@ export function GoalHabits({ goal, td }: { goal: Goal; td: IsoDate }) {
 
   return (
     <div className="p ghab">
-      <small>Thói quen giúp đạt mục tiêu</small>
-      {linked.length ? (
+      <small>Thói quen đi kèm</small>
+      {linked.length > 0 && (
         <ul className="ghab-list">
           {linked.map((h) => {
             const wn = weekCount(h, td);
@@ -65,8 +65,6 @@ export function GoalHabits({ goal, td }: { goal: Goal; td: IsoDate }) {
             );
           })}
         </ul>
-      ) : (
-        <div className="ghab-empty">Chưa có thói quen nào đi kèm.</div>
       )}
       <div className="ghab-acts">
         {candidates.length > 0 && (

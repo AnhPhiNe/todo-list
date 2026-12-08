@@ -78,8 +78,6 @@ export function GoalsPage() {
   const labelOf = (id: string): Label => data.labels.find((l) => l.id === id) ?? data.labels[data.labels.length - 1];
 
   const [open, setOpen] = useState<number | 'none'>(-1);
-  const [showDone, setShowDone] = useState(false);
-  const [showX, setShowX] = useState(false);
   const [more, setMore] = useState(false);
   const [form, setForm] = useState<{ editing: Goal | null } | null>(null);
   const [addingMs, setAddingMs] = useState(false);
@@ -264,10 +262,6 @@ export function GoalsPage() {
               tasksIdx={tasksIdx}
               open={open}
               setOpen={setOpen}
-              showDone={showDone}
-              setShowDone={setShowDone}
-              showX={showX}
-              setShowX={setShowX}
               addingMs={addingMs}
               setAddingMs={setAddingMs}
               onEdit={() => openForm(g)}
@@ -299,17 +293,13 @@ interface DetailProps {
   tasksIdx: ReturnType<typeof indexTasks>;
   open: number | 'none';
   setOpen: (n: number | 'none') => void;
-  showDone: boolean;
-  setShowDone: (v: boolean) => void;
-  showX: boolean;
-  setShowX: (v: boolean) => void;
   addingMs: boolean;
   setAddingMs: (v: boolean) => void;
   onEdit: () => void;
   onFocus: (title: string) => void;
 }
 
-function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone, showX, setShowX, addingMs, setAddingMs, onEdit, onFocus }: DetailProps) {
+function Detail({ g, td, labelOf, tasksIdx, open, setOpen, addingMs, setAddingMs, onEdit, onFocus }: DetailProps) {
   const lab = labelOf(g.labelId);
   const c = lab.color;
   const pc = pace(g, tasksIdx, td);
@@ -317,59 +307,26 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
   const p = progress(g, tasksIdx);
   const nx = nextTask(g, tasksIdx);
   const doneIdx = g.milestones.map((_, i) => i).filter((i) => milestoneDone(g.milestones[i], tasksIdx));
-  // Một chặng duy nhất là chặng "Về đích" tự tạo: không gọi là "chặng", luôn hiện việc của nó. Chỉ khi có từ 2 chặng mới gộp các chặng đã xong.
+  // Một chặng duy nhất là chặng "Về đích" tự tạo: không gọi là "chặng", không đánh số.
   const multi = g.milestones.length > 1;
   const allStagesDone = g.milestones.length > 0 && doneIdx.length === g.milestones.length;
-  const hideDoneStages = multi && !allStagesDone;
   const realAll = g.milestones.map((m) => m.tasks.filter((t) => !t.suggested));
   const taskTotal = realAll.reduce((n, r) => n + r.length, 0);
   const taskDone = realAll.reduce((n, r) => n + r.filter((t) => goalTaskDone(t, tasksIdx)).length, 0);
-  const emptyStages = realAll.filter((r) => r.length === 0).length;
   const goalRel = g.done ? null : dueRel(g.due, td);
   const [msName, setMsName] = useState('');
 
-  // Lộ trình: mỗi chặng một bước có dấu (✓ đã xong, số đang làm, số mờ sắp tới); các chặng đã xong gộp thành một dòng ở đầu
+  // Các chặng luôn hiện đủ, theo thứ tự; mỗi chặng ghi rõ trạng thái bằng chữ (Đã xong / Đang làm / Sắp tới), không có gì bị giấu sau nút bấm
   const stageCount = g.milestones.length;
-  const doneNames = doneIdx.map((i) => g.milestones[i].title);
   const items: React.ReactNode[] = [];
-  // thu gọn: một dòng thay cho các chặng đã xong; mở ra thì dòng này biến mất, nút Ẩn nằm cạnh tiêu đề Lộ trình
-  const canFoldDone = hideDoneStages && doneIdx.length > 0;
-  if (canFoldDone && !showDone) {
-    items.push(
-      <li className="rs rs-grp" key="grp">
-        <span className="rd-mk ok" aria-hidden="true">
-          {CHECK}
-        </span>
-        <button className="rd-grp" type="button" aria-expanded={false} onClick={() => setShowDone(true)}>
-          <span className="rd-grp-t">
-            Đã xong {doneIdx.length} chặng
-            <span className="rd-grp-n">{doneNames.join(' · ')}</span>
-          </span>
-          <em>Xem lại</em>
-        </button>
-      </li>,
-    );
-  }
-  let seenLater = false;
 
   g.milestones.forEach((m, i) => {
     const isDone = milestoneDone(m, tasksIdx);
-    if (isDone && hideDoneStages && !showDone && open !== i) return;
     const realTasks = m.tasks.filter((t) => !t.suggested);
     const x = realTasks.filter((t) => goalTaskDone(t, tasksIdx)).length;
     const isActiveStage = i === ci && !g.done;
-    const isLater = !isDone && !isActiveStage;
     const isCur = open === 'none' ? false : open === -1 ? isActiveStage || !multi : i === open;
-    if (multi && isLater && i > ci && !seenLater) {
-      seenLater = true;
-      items.push(
-        <li className="rd-sep" key="later" aria-hidden="true">
-          Các chặng sau
-        </li>,
-      );
-    }
     const unscheduled = realTasks.filter((t) => !goalTaskDone(t, tasksIdx) && !(t.taskId && tasksIdx.has(t.taskId))).length;
-    const doneCount = x;
     const pct = realTasks.length ? Math.round((x / realTasks.length) * 100) : 0;
     const rel = isActiveStage ? dueRel(m.due, td) : null;
     const count = !realTasks.length ? 'Chưa có việc' : isDone ? `${realTasks.length} việc` : isActiveStage ? `${x}/${realTasks.length} việc` : `${realTasks.length} việc`;
@@ -401,10 +358,9 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
             <span className="sh-main">
               <span className="sn">{m.title}</span>
               <span className="smeta">
-                {multi && isActiveStage && <span className="smeta-now">Chặng {i + 1}/{stageCount}</span>}
-                {isDone && <span className="smeta-ok">Đã xong</span>}
+                {multi && (isDone ? <span className="smeta-ok">Đã xong</span> : isActiveStage ? <span className="smeta-now">Đang làm</span> : <span>Sắp tới</span>)}
                 <span>{count}</span>
-                {m.due && <span>hạn {dm(m.due)}</span>}
+                {m.due && !isDone && <span>hạn {dm(m.due)}</span>}
                 {rel && <span className={rel.late ? 'smeta-late' : ''}>{rel.text}</span>}
               </span>
             </span>
@@ -419,12 +375,6 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
           </div>
           {isCur && (
             <div className="tk">
-              {doneCount > 0 && !isDone && (
-                <button className="dsum dsum-t" type="button" aria-expanded={showX} onClick={() => setShowX(!showX)}>
-                  <span>{doneCount} việc đã xong</span>
-                  <em>{showX ? 'Ẩn' : 'Hiện'}</em>
-                </button>
-              )}
               {m.tasks.map((t) => {
                 const tDone = goalTaskDone(t, tasksIdx);
                 if (t.suggested)
@@ -442,7 +392,6 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                       </span>
                     </div>
                   );
-                if (tDone && !showX && !isDone) return null;
                 // việc tiếp theo đã có giờ ở thẻ phía trên, không lặp lại ở danh sách
                 const when = nx?.task.id === t.id ? '' : goalTaskWhen(t, tasksIdx, td);
                 return (
@@ -484,7 +433,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                 )}
                 {unscheduled > 0 && (
                   <button className="lnk" type="button" onClick={() => sendMilestoneToInbox(g.id, m.id)}>
-                    Đưa {unscheduled} việc vào Hộp việc →
+                    Đưa {unscheduled} việc chưa có lịch vào Hộp việc để xếp giờ →
                   </button>
                 )}
               </div>
@@ -567,15 +516,10 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
           <div className="stg">
             {multi && (
               <div className="rd-hd">
-                <b>Lộ trình</b>
+                <b>Các chặng</b>
                 <span>
-                  {doneIdx.length}/{stageCount} chặng xong
+                  Đã xong {doneIdx.length}/{stageCount} chặng
                 </span>
-                {canFoldDone && showDone && (
-                  <button className="rd-hide" type="button" aria-expanded onClick={() => setShowDone(false)}>
-                    Ẩn chặng đã xong
-                  </button>
-                )}
               </div>
             )}
             <ol className={'rd' + (multi ? '' : ' single')}>{items}</ol>
@@ -619,24 +563,27 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
             <small>Tiến độ</small>
             <div className="prog-top">
               <b>{Math.round(p * 100)}%</b>
-              {!g.done && <span className={'pace-pill ' + pc.tone}>{pc.text}</span>}
+              {!g.done && (
+                <span className={'pace-pill ' + pc.tone} title="So tiến độ việc với thời gian đã trôi qua từ lúc bắt đầu đến hạn chót">
+                  {pc.text}
+                </span>
+              )}
             </div>
             <div className="pbar" role="progressbar" aria-label="Tiến độ mục tiêu" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
               <i style={{ width: `${Math.round(p * 100)}%`, background: `linear-gradient(90deg, ${c}, #7CE3B0)` }} />
             </div>
             <span className="psub">
               Xong {taskDone}/{taskTotal} việc
-              {emptyStages > 0 && ` · ${emptyStages} chặng chưa có việc`}
             </span>
           </div>
           <dl className="p pfacts">
             <div>
-              <dt>Đích</dt>
+              <dt>Xong khi đạt</dt>
               <dd>{g.doneWhen}</dd>
             </div>
             {g.due && (
               <div>
-                <dt>Hạn</dt>
+                <dt>Hạn chót</dt>
                 <dd>
                   {dm(g.due)}
                   {goalRel && <span className={'due-rel' + (goalRel.late ? ' late' : '')}>{goalRel.text}</span>}
@@ -644,7 +591,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
               </div>
             )}
             <div>
-              <dt>Mỗi tuần</dt>
+              <dt>Dành mỗi tuần</dt>
               <dd>{g.hours} giờ</dd>
             </div>
           </dl>

@@ -36,7 +36,6 @@ export function MobileGoals() {
 
   const [goalIdx, setGoalIdx] = useState(0);
   const [msOpen, setMsOpen] = useState(true);
-  const [showDoneSteps, setShowDoneSteps] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [stepMsId, setStepMsId] = useState<string | null>(null);
@@ -89,7 +88,6 @@ export function MobileGoals() {
       if (next !== safeIdx) {
         setGoalIdx(next);
         setMsOpen(true);
-        setShowDoneSteps(false);
       }
     },
   });
@@ -138,7 +136,13 @@ export function MobileGoals() {
             const msIndex = Math.min(currentMilestone(g, taskIndex), Math.max(0, g.milestones.length - 1));
             const curMs = g.milestones[msIndex];
             const daysLeft = g.due ? diffDays(g.due, today) : null;
-            const dueLabel = g.due ? `${fmtDate(g.due, today)} (còn ${Math.max(0, daysLeft ?? 0)} ngày)` : 'Chưa đặt hạn';
+            const relText = daysLeft === null || g.done ? '' : daysLeft > 0 ? `còn ${daysLeft} ngày` : daysLeft === 0 ? 'hạn hôm nay' : `trễ ${-daysLeft} ngày`;
+            const dueLabel = g.due ? fmtDate(g.due, today) : 'Chưa đặt hạn';
+            const realAll = g.milestones.map((m) => m.tasks.filter((t) => !t.suggested));
+            const taskTotal = realAll.reduce((n, r) => n + r.length, 0);
+            const taskDone = realAll.reduce((n, r) => n + r.filter((t) => goalTaskDone(t, taskIndex)).length, 0);
+            const multi = g.milestones.length > 1;
+            const stageDoneFlags = realAll.map((r) => r.length > 0 && r.every((t) => goalTaskDone(t, taskIndex)));
 
             return (
               <>
@@ -158,8 +162,7 @@ export function MobileGoals() {
                         onClick={() => {
                           setGoalIdx(idx);
                           setMsOpen(true);
-                          setShowDoneSteps(false);
-                        }}
+                                        }}
                       >
                         <span>{x.title}</span>
                         {!on && <span className="m-num" style={{ opacity: 0.8 }}>· {xp}%</span>}
@@ -189,10 +192,18 @@ export function MobileGoals() {
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 14px', paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 12 }}>
-                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Đích</span><b style={{ fontSize: 13.5 }}>{g.doneWhen || 'Hoàn thành'}</b></div>
-                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Mỗi tuần</span><b style={{ fontSize: 13.5 }}>{g.hours ?? 4} giờ</b></div>
-                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Hạn</span><b className="m-num" style={{ fontSize: 13 }}>{dueLabel}</b></div>
-                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Nhịp độ</span><b style={{ fontSize: 13.5, color: pInfo.tone === 'ok' ? '#9BF0C6' : '#FFD27A' }}>{pInfo.text}</b></div>
+                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Xong khi đạt</span><b style={{ fontSize: 13.5 }}>{g.doneWhen || 'Hoàn thành'}</b></div>
+                    <div>
+                      <span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Tiến độ</span>
+                      <b className="m-num" style={{ fontSize: 13.5 }}>Xong {taskDone}/{taskTotal} việc</b>
+                      {!g.done && <span style={{ display: 'block', marginTop: 2, fontSize: 12, fontWeight: 600, color: pInfo.tone === 'ok' ? '#9BF0C6' : '#FFD27A' }}>{pInfo.text}</span>}
+                    </div>
+                    <div>
+                      <span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Hạn chót</span>
+                      <b className="m-num" style={{ fontSize: 13 }}>{dueLabel}</b>
+                      {relText && <span className="m-num" style={{ display: 'block', marginTop: 2, fontSize: 12, fontWeight: 600, color: daysLeft !== null && daysLeft <= 0 ? '#FFD699' : 'rgba(255,255,255,0.72)' }}>{relText}</span>}
+                    </div>
+                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Dành mỗi tuần</span><b style={{ fontSize: 13.5 }}>{g.hours ?? 4} giờ</b></div>
                   </div>
                 </div>
 
@@ -216,16 +227,29 @@ export function MobileGoals() {
                   </div>
                 )}
 
-                {/* Current Milestone Card — thu gọn được & ẩn bước đã xong */}
+                {/* Chặng đang làm: ghi rõ chặng mấy trên tổng số, mọi việc luôn hiện (việc xong gạch ngang) */}
                 {curMs && (() => {
                   const realTasks = curMs.tasks.filter((t) => !t.suggested);
                   const doneCount = realTasks.filter((t) => goalTaskDone(t, taskIndex)).length;
                   const stageDone = realTasks.length > 0 && doneCount === realTasks.length;
                   const stagePct = realTasks.length ? Math.round((doneCount / realTasks.length) * 100) : 0;
-                  // chặng đã xong hết thì cứ hiện việc của nó, không giấu sau nút bấm
-                  const visibleTasks = showDoneSteps || stageDone ? realTasks : realTasks.filter((t) => !goalTaskDone(t, taskIndex));
                   return (
                     <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {multi && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingBottom: 4 }}>
+                          <span className="m-num" style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.78)' }}>
+                            Chặng {msIndex + 1}/{g.milestones.length}{' '}
+                            {stageDone
+                              ? <span style={{ color: '#9BF0C6' }}>· Đã xong</span>
+                              : <span style={{ marginLeft: 4, padding: '1px 8px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.28)', color: '#fff' }}>Đang làm</span>}
+                          </span>
+                          <span aria-label={`Đã xong ${stageDoneFlags.filter(Boolean).length}/${g.milestones.length} chặng`} role="img" style={{ display: 'inline-flex', gap: 4 }}>
+                            {g.milestones.map((m, mi) => (
+                              <i key={m.id} style={{ width: mi === msIndex ? 16 : 7, height: 7, borderRadius: 999, background: stageDoneFlags[mi] ? '#7CE3B0' : mi === msIndex ? '#fff' : 'rgba(255,255,255,0.22)' }} />
+                            ))}
+                          </span>
+                        </div>
+                      )}
                       <button
                         type="button"
                         aria-expanded={msOpen}
@@ -250,24 +274,13 @@ export function MobileGoals() {
 
                       {msOpen && (
                         <>
-                          {doneCount > 0 && !stageDone && (
-                            <button
-                              type="button"
-                              className="m-hit"
-                              aria-expanded={showDoneSteps}
-                              onClick={() => setShowDoneSteps((v) => !v)}
-                              style={{ alignSelf: 'flex-start', padding: '4px 0 6px', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.78)' }}
-                            >
-                              {doneCount} việc đã xong · <u>{showDoneSteps ? 'Ẩn' : 'Hiện'}</u>
-                            </button>
-                          )}
                           {stageDone && (
                             <div role="status" style={{ padding: '4px 0 6px', fontSize: 12.5, fontWeight: 600, color: '#9BF0C6' }}>
                               Đã xong tất cả việc của chặng này.
                             </div>
                           )}
 
-                          {visibleTasks.map((item) => {
+                          {realTasks.map((item) => {
                             const done = goalTaskDone(item, taskIndex);
                             // việc tiếp theo đã có giờ ở thẻ phía trên
                             const when = next?.task.id === item.id ? '' : goalTaskWhen(item, taskIndex, today);
@@ -295,7 +308,7 @@ export function MobileGoals() {
                                 setStepMsId(curMs.id);
                               }}
                             >
-                              <MIcon name="plus" size={14} /> Thêm bước nhỏ
+                              <MIcon name="plus" size={14} /> Thêm việc
                             </button>
                             <button
                               type="button"
@@ -303,10 +316,10 @@ export function MobileGoals() {
                               style={{ borderRadius: 999 }}
                               onClick={() => {
                                 const moved = sendMilestoneToInbox(g.id, curMs.id);
-                                if (moved === 0) say('Các bước của chặng này đều đã ở Hộp việc hoặc đã xong.');
+                                if (moved === 0) say('Các việc của chặng này đều đã ở Hộp việc hoặc đã xong.');
                               }}
                             >
-                              Vào Hộp việc
+                              Đưa vào Hộp việc
                             </button>
                           </div>
                         </>
@@ -328,13 +341,13 @@ export function MobileGoals() {
       {editOpen && g && <MobileGoalEditSheet key={g.id} goal={g} labels={data.labels} today={today} onClose={() => setEditOpen(false)} />}
 
       {/* Add Step Sheet */}
-      <BottomSheet open={Boolean(stepMsId)} onClose={() => setStepMsId(null)} label="Thêm bước nhỏ mới" initialFocus={stepInput}>
+      <BottomSheet open={Boolean(stepMsId)} onClose={() => setStepMsId(null)} label="Thêm việc vào chặng" initialFocus={stepInput}>
         <div className="m-sheet-body">
           <div className="m-sheet-head">
-            <h3>Thêm bước nhỏ mới</h3>
+            <h3>Thêm việc vào chặng</h3>
             <button type="button" className="m-icon-btn" onClick={() => setStepMsId(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
           </div>
-          <input ref={stepInput} className="m-input" value={stepDraft} onChange={(e) => setStepDraft(e.target.value)} placeholder="vd: Làm đề 7 Listening phần 1–2" aria-label="Tên bước mới" />
+          <input ref={stepInput} className="m-input" value={stepDraft} onChange={(e) => setStepDraft(e.target.value)} placeholder="vd: Làm đề 7 Listening phần 1–2" aria-label="Tên việc mới" />
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setStepMsId(null)}>Hủy</button>
             <button
