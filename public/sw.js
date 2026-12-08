@@ -93,6 +93,7 @@ function cacheable(req) {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return false;
   if (url.pathname === '/agent' || url.pathname.startsWith('/agent/')) return false;
+  if (url.pathname.startsWith('/_vercel/')) return false; // Vercel Analytics, luôn lấy bản mới
   if (/supabase\./i.test(url.hostname)) return false;
   return true;
 }

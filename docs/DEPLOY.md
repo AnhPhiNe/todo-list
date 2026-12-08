@@ -208,6 +208,14 @@ Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `aut
    - Đăng nhập Google rồi gửi **Góp ý** ở đáy Sidebar hoặc Hub Mobile. Kiểm bảng `feedback`, và xác nhận gửi lại ngay bị giới hạn.
    - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 5 lượt AI ban đầu và từ chối khi hết lượt. Nạp thử một mã gói lượt và kiểm số lượt còn lại tăng đúng. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
 
+### Vercel Web Analytics (theo dõi lượt truy cập)
+
+Mã đã gắn `@vercel/analytics` (chỉ chạy ở bản production, xem `src/main.tsx`). **Việc bạn cần làm một lần:** Vercel → project → tab **Analytics** → **Enable**; sau lần deploy kế tiếp số liệu mới bắt đầu hiện.
+
+- Chỉ đếm lượt xem trang, không cookie. `src/lib/analytics.ts` bỏ phần sau `?` và `#` của địa chỉ trước khi gửi (địa chỉ như `/tap-trung?task=<tên việc>` mang chữ người dùng), có test.
+- Service worker không cache `/_vercel/*`. Chặn quảng cáo có thể chặn script này nên số liệu thường thấp hơn thực tế một chút.
+- Câu nói về Analytics nằm ở `AccountPrivacy.tsx`; gỡ Analytics thì gỡ cả câu đó.
+
 ## 4. Thử đọc giờ bận Google Calendar trên preview
 
 1. Bật Google Calendar API trong project Google Cloud dùng cho OAuth preview. Dùng URL preview ổn định và thêm đường dẫn `/lich` của URL đó vào danh sách redirect được phép trong Supabase.
