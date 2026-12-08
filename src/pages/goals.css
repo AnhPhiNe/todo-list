@@ -240,3 +240,33 @@
 .pg-goals .ghab-per button.on{background:#fff;color:#13221A}
 .pg-goals .ghab-new .row{display:flex;gap:6px}
 .pg-goals .ghab-err{font-size:12px;color:#FFB4A4}
+
+/* Chặng: tiêu đề có thanh tiến độ và nhãn rõ (n/m việc, Xong); chặng đã xong tự mở rộng khi là chặng duy nhất */
+.pg-goals .sn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-goals .sbar{flex:none;width:72px;height:6px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.pg-goals .sbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--c,#7CE3B0),#7CE3B0);transition:width .4s var(--out)}
+.pg-goals .sx.dn .sbar i{background:#7CE3B0}
+.pg-goals .sm2{flex:none;display:inline-flex;align-items:center;gap:10px}
+.pg-goals .sm2 .sdue{color:var(--tx3)}
+.pg-goals .sm2 .scnt,.pg-goals .sm2 .sok{display:inline-flex;align-items:center;gap:5px;padding:2px 10px;border-radius:99px;font:700 12.5px var(--fb);font-variant-numeric:tabular-nums}
+.pg-goals .sm2 .scnt{background:rgba(255,255,255,.1);color:#fff}
+.pg-goals .sm2 .sok{background:rgba(124,227,176,.18);color:#9BF0C6}
+.pg-goals .sm2 .sok svg{width:12px;height:12px}
+/* nút gộp "N chặng đã hoàn thành" và nút "N việc đã xong": cùng một kiểu dòng bấm được, có chữ Hiện/Ẩn rõ ràng */
+.pg-goals .eb{justify-content:stretch}
+.pg-goals .eb .dsum:not(.dsum-t),.pg-goals .stg>.dsum:not(.dsum-t){display:flex;align-items:center;gap:10px;width:100%;margin:0 0 10px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:#fff;font:600 13.5px var(--fb);text-align:left}
+.pg-goals .eb .dsum:not(.dsum-t):hover,.pg-goals .stg>.dsum:not(.dsum-t):hover{background:rgba(255,255,255,.09)}
+.pg-goals .dsum small{color:var(--tx3);font-weight:600;font-size:12.5px}
+.pg-goals .dsum em{margin-left:auto;font-style:normal;font-weight:700;color:var(--tx2);text-decoration:underline;text-underline-offset:3px}
+.pg-goals .dsum:hover em{color:#fff}
+.pg-goals .dsum-ok{flex:none;width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;background:rgba(124,227,176,.2);color:#9BF0C6}
+.pg-goals .dsum-ok svg{width:11px;height:11px}
+.pg-goals .dsum.dsum-t{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px 8px;color:var(--tx2);font:600 13px var(--fb);text-align:left}
+.pg-goals .dsum.dsum-t em{margin-left:0}
+.pg-goals .sdone-note{display:flex;align-items:center;gap:8px;padding:8px 6px 6px;color:#9BF0C6;font:600 13px var(--fb)}
+.pg-goals .sdone-note svg{width:14px;height:14px}
+.pg-goals .gdone{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px;padding:14px 18px;border-radius:16px;background:linear-gradient(135deg,rgba(124,227,176,.2),rgba(124,227,176,.07));border:1px solid rgba(124,227,176,.34)}
+.pg-goals .gdone strong{display:block;font:700 15px var(--fd);color:#fff}
+.pg-goals .gdone span{display:block;margin-top:2px;font-size:13px;color:var(--tx2)}
+@media (max-width:820px){.pg-goals .sbar{display:none}.pg-goals .gdone{flex-direction:column;align-items:flex-start}}
+.pg-goals .sm2 .sok svg,.pg-goals .dsum-ok svg,.pg-goals .sdone-note svg{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
