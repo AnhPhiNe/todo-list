@@ -139,7 +139,7 @@ export function MobileShell() {
       <div className={`m-stage${!isToday ? ' m-stage--work' : ''}`}>
         {!isToday && (
           <div className="m-scene-wrap" style={sceneBg} aria-hidden="true">
-            <Scene />
+            <Scene blur={36} sat={1.05} />
           </div>
         )}
         {!isToday && (
