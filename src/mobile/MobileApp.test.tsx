@@ -142,6 +142,35 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();
   });
 
+  it('Bắt đầu với Nhịp: thẻ nằm trong Hôm nay (không còn nút nổi), ẩn được và mở lại từ Menu kèm tiến độ', async () => {
+    useStore.setState({ data: emptyData() });
+    localStorage.setItem('nhip-start', 'on');
+    await renderMobile('/hom-nay');
+    const card = await screen.findByRole('region', { name: 'Bắt đầu với Nhịp' });
+    expect(card).toHaveTextContent('0/5');
+    expect(card).toHaveTextContent('Bước tiếp: thêm việc đầu tiên');
+    expect(document.querySelector('.sg-pill')).toBeNull();
+
+    // chạm thẻ mở bảng các bước
+    fireEvent.click(within(card).getByRole('button', { name: /Xem các bước/ }));
+    expect(await screen.findByRole('dialog', { name: 'Bắt đầu với Nhịp' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    // × ẩn thẻ; Menu có dòng Hướng dẫn bắt đầu kèm 0/5, bấm vào thì bật lại và mở bảng
+    fireEvent.click(within(card).getByRole('button', { name: /Ẩn hướng dẫn/ }));
+    expect(screen.queryByRole('region', { name: 'Bắt đầu với Nhịp' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Hướng dẫn bắt đầu, xong 0 trên 5 bước' }));
+    expect(await screen.findByRole('dialog', { name: 'Bắt đầu với Nhịp' })).toBeInTheDocument();
+    expect(localStorage.getItem('nhip-start')).toBe('on');
+
+    // trang khác (Lịch) không có thẻ hay nút nổi của hướng dẫn
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch' }));
+    await screen.findByRole('button', { name: 'Thêm việc' });
+    expect(screen.queryByRole('region', { name: 'Bắt đầu với Nhịp' })).toBeNull();
+  });
+
   it('phím Back (popstate) đóng bảng đáy và nút đóng không đóng kép', async () => {
     // chờ các lần back tự dọn của bài trước hết hạn
     await new Promise((r) => setTimeout(r, 450));

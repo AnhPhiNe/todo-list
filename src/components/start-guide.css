@@ -23,8 +23,18 @@
 .sg-all p{margin:2px 4px 10px;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,.85)}
 .sg-go{width:100%;height:36px;border-radius:11px;background:#FFD27A;color:#1B2338;font-size:13.5px;font-weight:700}
 
-/* điện thoại: thanh nhỏ góc dưới trái, trên thanh điều hướng (nút + ở góc phải) */
-.sg-pill{position:fixed;left:16px;bottom:calc(max(10px, env(safe-area-inset-bottom)) + 74px);z-index:26;height:40px;padding:0 14px 0 8px;border-radius:99px;display:flex;align-items:center;gap:8px;background:rgba(12,20,40,.88);border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 26px rgba(0,0,0,.38);color:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+/* điện thoại: thẻ nằm trong trang Hôm nay, dưới lời chào (không nổi đè lên trang) */
+.sg-card{position:relative;z-index:10;margin:14px 14px 0;padding:12px 6px 12px 14px;border-radius:20px;background:#FFF6E0;color:#1B2338;box-shadow:0 12px 30px rgba(0,0,0,.32);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 12px;animation:sgIn .32s cubic-bezier(.2,.8,.2,1)}
+.sg-card .sg-ring{background:conic-gradient(#2E9E6E var(--p), #E8DDC2 0)}
+.sg-card-txt{min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;color:inherit;padding:2px 0}
+.sg-card-txt b{font-size:14px;font-weight:800;letter-spacing:-.01em}
+.sg-card-txt span{font-size:12.5px;line-height:1.4;color:#5A5444}
+.sg-card-x{width:44px;height:44px;margin:-8px 0;border-radius:99px;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;color:#7A725C}
+.sg-card-x:hover{color:#1B2338}
+.sg-card-go{grid-column:2 / -1;justify-self:start;min-height:36px;padding:0 14px;border-radius:11px;background:#1B2338;color:#fff;font-size:13px;font-weight:700}
+.sg-card button:focus-visible{outline:2px solid #1B2338;outline-offset:2px}
+@keyframes sgIn{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.sg-card{animation:none}}
 .sg-ring{width:24px;height:24px;border-radius:99px;background:conic-gradient(#9BF0C6 var(--p), rgba(255,255,255,.18) 0);-webkit-mask:radial-gradient(circle 8px,transparent 98%,#000);mask:radial-gradient(circle 8px,transparent 98%,#000)}
 .sg-sheet .sg-head{margin-bottom:2px}
 .sg-sheet h3{margin:0;flex:1;font-size:18px}

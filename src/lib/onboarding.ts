@@ -92,6 +92,13 @@ export function startGuide(): void {
 export function closeGuide(): void {
   write(GUIDE_KEY, 'off');
 }
+
+/** Điện thoại: bật hướng dẫn rồi mở bảng các bước, hoặc đi thẳng tới một bước ("Chỉ cho tôi"). */
+export const GUIDE_OPEN_EVT = 'nhip:start-guide-open';
+export function openGuide(step?: GuideStepId): void {
+  if (read(GUIDE_KEY) !== 'on') startGuide();
+  window.dispatchEvent(new CustomEvent<GuideStepId | undefined>(GUIDE_OPEN_EVT, { detail: step }));
+}
 /** Đã từng bật hay tắt chưa: chưa thì mới tự bật cho tài khoản mới. */
 export function guideDecided(): boolean {
   return read(GUIDE_KEY) !== null;

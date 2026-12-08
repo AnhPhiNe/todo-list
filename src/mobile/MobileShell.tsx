@@ -6,8 +6,8 @@ import { NightDecor } from '../components/NightDecor';
 import { Scene } from '../components/Scene';
 import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/SettingsModal';
 import { Welcome, isWelcomed } from '../components/Welcome';
-import { StartGuide } from '../components/StartGuide';
-import { guideProgress, startGuide, useGuideFlags } from '../lib/onboarding';
+import { StartGuide, useGuideStatus } from '../components/StartGuide';
+import { openGuide } from '../lib/onboarding';
 import { CONTACT_THREADS_URL, SUPPORT_PLEDGE } from '../lib/plans';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
@@ -127,8 +127,7 @@ export function MobileShell() {
   const hasCreditsCard = useAuth((s) => Boolean(s.profile && !s.profile.aiTrialExempt && s.profile.plan !== 'pro'));
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
   // làm xong cả 5 bước thì thôi hiện "Hướng dẫn bắt đầu" trong Menu cho gọn
-  const { asked: guideAsked } = useGuideFlags();
-  const guideAllDone = Object.values(guideProgress(data, guideAsked)).every(Boolean);
+  const guide = useGuideStatus();
 
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const [moreOpen, setMoreOpen] = useState(false);
@@ -288,12 +287,14 @@ export function MobileShell() {
             }}>
               <MIcon name="gear" size={17} /> <span>Cài đặt</span> <i aria-hidden="true">›</i>
             </button>
-            {!guideAllDone && (
-              <button type="button" className="m-hub-row" onClick={() => {
+            {!guide.all && (
+              <button type="button" className="m-hub-row" aria-label={`Hướng dẫn bắt đầu, xong ${guide.count} trên ${guide.total} bước`} onClick={() => {
                 setMoreOpen(false);
-                startGuide();
+                openGuide();
               }}>
-                <MIcon name="check" size={17} /> <span>Hướng dẫn bắt đầu</span> <i aria-hidden="true">›</i>
+                <MIcon name="check" size={17} /> <span>Hướng dẫn bắt đầu</span>
+                <b className="m-hub-count m-num" aria-hidden="true">{guide.count}/{guide.total}</b>
+                <i aria-hidden="true">›</i>
               </button>
             )}
             <button type="button" className="m-hub-row" onClick={() => {

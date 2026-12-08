@@ -535,6 +535,7 @@
 .m-hub-row > svg { flex: none; color: rgba(255, 255, 255, 0.72); }
 .m-hub-row > span { flex: 1; min-width: 0; }
 .m-hub-row > small { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.m-hub-row > .m-hub-count { flex: none; padding: 2px 8px; border-radius: 99px; background: rgba(155, 240, 198, 0.16); color: #9BF0C6; font-size: 12px; font-weight: 700; }
 .m-hub-row > i { font-style: normal; font-size: 18px; line-height: 1; color: rgba(255, 255, 255, 0.5); }
 .m-hub-row:active { background: rgba(255, 255, 255, 0.05); }
 .m-hub-foot { margin: 0; padding: 0 4px; font-size: 12px; line-height: 1.5; color: rgba(255, 255, 255, 0.62); }
