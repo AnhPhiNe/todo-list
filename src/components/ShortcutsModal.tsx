@@ -1,5 +1,6 @@
 import { modKeyLabel } from '../lib/keys';
 import { Icon } from './Icon';
+import { startGuide } from '../lib/onboarding';
 
 const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
   {
@@ -79,6 +80,16 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
           </button>
         </div>
         <div className="nmod-b">
+          <button
+            type="button"
+            className="nmod-guide"
+            onClick={() => {
+              startGuide();
+              onClose();
+            }}
+          >
+            Xem lại hướng dẫn Bắt đầu với Nhịp
+          </button>
           {GROUPS.map((g) => (
             <div key={g.title} className="nmod-sec">
               <div className="nmod-k">{g.title}</div>

@@ -16,6 +16,7 @@ import { AgentNudge } from './agent/AgentNudge';
 import { AgentPanel } from './agent/AgentPanel';
 import { useFocusWatcher } from './useFocusWatcher';
 import { isWelcomed, Welcome } from './Welcome';
+import { StartGuide } from './StartGuide';
 
 const isTyping = (t: EventTarget | null) => {
   const el = t as HTMLElement | null;
@@ -100,6 +101,7 @@ export function Layout() {
       <AuthModal />
       <FeedbackModal />
       <MemoryDialog />
+      {welcomed && <StartGuide variant="desktop" />}
       {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
     </>
   );

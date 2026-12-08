@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { dueIsSoon } from '../../lib/due';
 import { diffDays, fmtDateShort, fmtDuration, type IsoDate } from '../../lib/time';
-import { UNSCHEDULED } from '../../lib/labels';
 import type { Label, Task } from '../../store/types';
 
 interface Props {
@@ -32,8 +31,11 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }:
                 ? `Quá hạn ${-left} ngày`
                 : `Hạn ${fmtDateShort(t.due, today)}`;
         // hạn chót chỉ hiện trên dòng khi ≤ 3 ngày hoặc đã trễ; xa hơn nằm trong tooltip
+        // khay đã tên "Chưa xếp giờ" nên chỉ ghi ngày đã gắn, không lặp lại chữ đó
         const dueText = loose
-          ? `${t.date === today ? 'Hôm nay' : fmtDateShort(t.date as string, today)} · ${UNSCHEDULED}`
+          ? t.date === today
+            ? 'Hôm nay'
+            : fmtDateShort(t.date as string, today)
           : dueIsSoon(t.due, today)
             ? dueFull
             : null;

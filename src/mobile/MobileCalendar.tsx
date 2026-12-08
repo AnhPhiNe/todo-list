@@ -781,6 +781,7 @@ export function MobileCalendar() {
           <button
             type="button"
             className="m-btn"
+            data-tour="tray"
             style={{ pointerEvents: 'auto', background: 'rgba(14, 22, 42, 0.72)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 12px 28px rgba(0,0,0,0.42)' }}
             onClick={() => {
               setTrayEditId(null);

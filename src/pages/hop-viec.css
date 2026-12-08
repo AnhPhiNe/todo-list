@@ -8,12 +8,16 @@
 
 /* ô gieo nhanh */
 .pg-inbox .cap{padding:0 26px 14px;flex:none}
-.pg-inbox .cbox{display:flex;align-items:center;gap:12px;height:52px;padding:0 8px 0 16px;border-radius:18px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.17);transition:background .22s,border-color .22s,box-shadow .26s}
+.pg-inbox .cbox{display:flex;align-items:center;gap:12px;height:52px;padding:0 8px 0 16px;border-radius:18px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.17);cursor:text;transition:background .22s,border-color .22s,box-shadow .26s}
 .pg-inbox .cbox:focus-within{background:rgba(255,255,255,.14);border-color:rgba(255,210,122,.46);box-shadow:0 0 0 3px rgba(255,210,122,.16)}
+.pg-inbox .cbox .ckey{flex:none;margin-right:8px;font-size:12px;font-weight:600;color:var(--tx3);white-space:nowrap}
+.pg-inbox .cbox .ckey kbd{margin-left:4px}
+.pg-inbox .cbox .cadd{flex:none;height:36px;padding:0 8px 0 12px;border-radius:12px;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-weight:700;transition:background .18s}
+.pg-inbox .cbox .cadd:hover{background:rgba(255,255,255,.22)}
+.pg-inbox .cbox .cadd kbd{font-size:11px}
 .pg-inbox .cbox svg.sd{width:22px;height:22px;flex:none}
 .pg-inbox .cbox input{flex:1;min-width:0;height:100%;border:0;background:transparent;outline:none;font-size:15.5px;font-weight:500}
-.pg-inbox .cbox input::placeholder{color:var(--tx3)}
-.pg-inbox .cbox kbd{margin-right:8px}
+.pg-inbox .cbox input::placeholder{color:rgba(255,255,255,.62)}
 .pg-inbox .cchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;padding-left:4px;align-items:center}
 .pg-inbox .cchips:empty{display:none}
 .pg-inbox .cchips .chip{animation:pop .4s var(--spring) both;font-variant-numeric:tabular-nums}
@@ -223,3 +227,21 @@ body.ap-open .pg-inbox .td{display:none}
 .pg-inbox .kc .ked:hover{background:#fff;color:#13221A;border-color:#fff}
 .pg-inbox .kc.dn .nm{text-decoration:line-through;color:var(--tx3)}
 .pg-inbox .ph2{height:46px;border-radius:13px;border:1.5px dashed rgba(255,255,255,.32);flex:none}
+/* kéo thả tự do vào dòng thời gian Hôm nay: khối mờ báo giờ sẽ xếp */
+.pg-inbox .tl .ghost{position:absolute;left:8px;right:8px;z-index:5;min-height:22px;border-radius:10px;border:1.5px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.12);display:flex;align-items:flex-start;padding:3px 10px;pointer-events:none}
+.pg-inbox .tl .ghost span{font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff}
+/* tooltip nút trong hàng việc: hiện bên dưới (hàng đầu không bị mép danh sách che), chừa chỗ cho hàng cuối */
+.pg-inbox .ra [data-tip]::after{bottom:auto;top:calc(100% + 7px)}
+.pg-inbox .list{padding-bottom:44px}
+/* danh sách hẹp: Xếp giờ / Để sau chỉ còn biểu tượng (tooltip vẫn ghi chữ) để tên việc không bị cắt cụt */
+.pg-inbox .list{container-type:inline-size}
+@container (max-width:760px){.pg-inbox .ra button[data-act=sched],.pg-inbox .ra button[aria-label="Để sau"]{font-size:0;gap:0;padding:0 8px}}
+/* kéo việc trên dòng thời gian: đổi giờ trong dòng thời gian, thả ra danh sách để bỏ giờ */
+.pg-inbox .tl .bk.mv{cursor:grab}
+.pg-inbox .tl .bk.drag{opacity:.4}
+.pg-inbox .lwrap{position:relative;min-height:0;display:flex;flex-direction:column}
+.pg-inbox .lwrap>.list{flex:1}
+.pg-inbox .outdrop{position:absolute;inset:0 6px 6px 0;z-index:8;border-radius:16px;border:2px dashed rgba(255,255,255,.45);background:rgba(12,20,40,.55);display:grid;place-items:center;font-size:14px;font-weight:700;color:#fff;pointer-events:none;transition:background .15s,border-color .15s}
+.pg-inbox .lwrap.out-over .outdrop{border-color:#FFD27A;background:rgba(12,20,40,.72);color:#FFE2A6}
+.pg-inbox .outdrop span{padding:10px 16px;border-radius:12px;background:rgba(12,20,40,.92);border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(4,10,24,.35)}
+.pg-inbox .lwrap.out-over .outdrop span{border-color:rgba(255,210,122,.6)}

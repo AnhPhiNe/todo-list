@@ -1,0 +1,61 @@
+/* Bắt đầu với Nhịp — máy tính: khung nổi góc dưới phải */
+.sg{position:fixed;right:20px;bottom:82px;/* chừa chỗ nút Trợ lý ở góc */ z-index:45;width:300px;padding:12px 12px 10px;border-radius:18px;background:rgba(12,20,40,.9);border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 40px rgba(4,10,24,.42);color:#fff;font-family:var(--fb)}
+.sg.min{width:auto;padding:6px 6px 6px 10px}
+.sg-head{display:flex;align-items:center;gap:6px}
+.sg-title{flex:1;display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;font-weight:700;color:#fff;text-align:left}
+.sg-n{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,210,122,.18);color:#FFE2A6;font-variant-numeric:tabular-nums}
+.sg-x{width:30px;height:30px;border-radius:9px;font-size:18px;line-height:1;color:rgba(255,255,255,.7)}
+.sg-x:hover{background:rgba(255,255,255,.1);color:#fff}
+.sg-bar{height:4px;border-radius:9px;background:rgba(255,255,255,.12);margin:8px 2px 10px;overflow:hidden}
+.sg-bar i{display:block;height:100%;border-radius:9px;background:#9BF0C6;transition:width .4s var(--out,ease)}
+.sg-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.sg-steps li{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 6px;border-radius:11px}
+.sg-steps li.cur{background:rgba(255,255,255,.07)}
+.sg-dot{width:20px;height:20px;flex:none;border-radius:99px;border:2px solid rgba(255,255,255,.4);display:grid;place-items:center}
+.sg-steps li.ok .sg-dot{background:#9BF0C6;border-color:#9BF0C6}
+.sg-dot svg{width:13px;height:13px;fill:none;stroke:#13233A;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sg-t{flex:1;min-width:0;font-size:13.5px;font-weight:600;line-height:1.3}
+.sg-steps li.ok .sg-t{color:rgba(255,255,255,.55);text-decoration:line-through}
+.sg-show{flex:none;height:28px;padding:0 10px;border-radius:9px;font-size:12px;font-weight:700;color:rgba(255,255,255,.8)}
+.sg-show:hover{background:rgba(255,255,255,.1);color:#fff}
+.sg-show.main{background:#FFD27A;color:#1B2338}
+.sg-show.main:hover{background:#FFDD96}
+.sg-all p{margin:2px 4px 10px;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,.85)}
+.sg-go{width:100%;height:36px;border-radius:11px;background:#FFD27A;color:#1B2338;font-size:13.5px;font-weight:700}
+
+/* điện thoại: thanh nhỏ góc dưới trái, trên thanh điều hướng (nút + ở góc phải) */
+.sg-pill{position:fixed;left:16px;bottom:calc(max(10px, env(safe-area-inset-bottom)) + 74px);z-index:26;height:40px;padding:0 14px 0 8px;border-radius:99px;display:flex;align-items:center;gap:8px;background:rgba(12,20,40,.88);border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 26px rgba(0,0,0,.38);color:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.sg-ring{width:24px;height:24px;border-radius:99px;background:conic-gradient(#9BF0C6 var(--p), rgba(255,255,255,.18) 0);-webkit-mask:radial-gradient(circle 8px,transparent 98%,#000);mask:radial-gradient(circle 8px,transparent 98%,#000)}
+.sg-sheet .sg-head{margin-bottom:2px}
+.sg-sheet h3{margin:0;flex:1;font-size:18px}
+.sg-sheet .sg-steps li{min-height:48px}
+.sg-sheet .sg-t{font-size:15px}
+.sg-sheet .sg-show{height:36px;padding:0 14px;font-size:13px}
+.sg-off{margin-top:6px;align-self:center;min-height:40px;font-size:13px;font-weight:600;color:rgba(255,255,255,.65)}
+
+/* làm sáng chỗ cần bấm */
+.gsp{position:fixed;inset:0;z-index:200;pointer-events:none}
+.gsp-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(6,10,22,.62);outline:2px solid #FFD27A;outline-offset:0;transition:top .2s,left .2s,width .2s,height .2s;animation:gspPulse 1.6s ease-in-out infinite}
+.gsp-dim{position:fixed;inset:0;background:rgba(6,10,22,.62)}
+.gsp-bubble{position:fixed;pointer-events:auto;padding:12px 14px;border-radius:14px;background:#FFF6E0;color:#1B2338;box-shadow:0 14px 34px rgba(0,0,0,.4);display:flex;align-items:flex-end;gap:10px}
+.gsp-bubble p{margin:0;flex:1;font-size:14px;font-weight:600;line-height:1.4}
+.gsp-bubble button{flex:none;height:32px;padding:0 12px;border-radius:9px;background:#1B2338;color:#fff;font-size:12.5px;font-weight:700}
+@keyframes gspPulse{50%{outline-color:rgba(255,210,122,.45)}}
+@media (prefers-reduced-motion:reduce){.gsp-hole{animation:none;transition:none}}
+
+/* nút Xem lại trong bảng Phím tắt */
+.nmod-guide {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 210, 122, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 210, 122, 0.12);
+  color: #fff;
+  font: 700 13.5px var(--fb);
+  text-align: left;
+  cursor: pointer;
+}
+.nmod-guide:hover { background: rgba(255, 210, 122, 0.2); }
+.nmod-guide:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }

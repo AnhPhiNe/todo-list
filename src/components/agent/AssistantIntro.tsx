@@ -53,7 +53,7 @@ export function EnableAssistant({ icon, buttonClass, onEnable }: { icon: ReactNo
       <h2>Bật Trợ lý Nhịp</h2>
       <ExamplePreview />
       <p className="ai-pledge">Bạn duyệt trước khi có gì thay đổi, và luôn hoàn tác được.</p>
-      <button className={buttonClass} type="button" onClick={onEnable}>
+      <button className={buttonClass} type="button" onClick={onEnable} data-tour="ask">
         Bật Trợ lý
       </button>
       <DataNoticeDetails />
@@ -73,7 +73,7 @@ export function SignInAssistant({ icon, buttonClass }: { icon: ReactNode; button
         Đăng nhập Google 1 chạm để nhận ngay <b>{FREE_BETA_CREDITS} lượt trải nghiệm AI miễn phí</b> và đồng bộ dữ liệu giữa các máy.
       </p>
       <p className="ai-pledge">Bạn duyệt trước khi có gì thay đổi. Nhật ký không bao giờ gửi tới AI, các tính năng khác vẫn miễn phí.</p>
-      <button className={buttonClass} type="button" onClick={openAuth}>
+      <button className={buttonClass} type="button" onClick={openAuth} data-tour="ask">
         <GoogleMark />
         Tiếp tục với Google
       </button>

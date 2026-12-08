@@ -6,6 +6,8 @@ import { NightDecor } from '../components/NightDecor';
 import { Scene } from '../components/Scene';
 import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/SettingsModal';
 import { Welcome, isWelcomed } from '../components/Welcome';
+import { StartGuide } from '../components/StartGuide';
+import { startGuide } from '../lib/onboarding';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
 import { computeSky } from '../lib/sky';
@@ -229,6 +231,12 @@ export function MobileShell() {
           }}>
             <MIcon name="gear" size={18} /> Cài đặt
           </button>
+          <button type="button" className="m-hub-item" onClick={() => {
+            setMoreOpen(false);
+            startGuide();
+          }}>
+            <MIcon name="check" size={18} /> Hướng dẫn bắt đầu
+          </button>
 
           <details className="m-hub-support">
             <summary><MIcon name="chat" size={18} /> Hỗ trợ và gói <MIcon name="chevD" size={15} /></summary>
@@ -301,6 +309,7 @@ export function MobileShell() {
         </div>
       )}
 
+      {welcomed && <StartGuide variant="mobile" />}
       {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
       <AuthModal />
       <FeedbackModal />

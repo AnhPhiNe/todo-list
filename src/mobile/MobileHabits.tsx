@@ -59,7 +59,7 @@ export function MobileHabits() {
         <h1 className="m-topbar-title">
           Thói quen <span className="m-topbar-sub m-num">{doneToday}/{data.habits.length} hôm nay</span>
         </h1>
-        <button type="button" className="m-btn m-btn--primary" onClick={() => setNewOpen(true)}>
+        <button type="button" className="m-btn m-btn--primary" data-tour="habit-add" onClick={() => setNewOpen(true)}>
           <MIcon name="plus" size={14} /> Thói quen
         </button>
       </header>
