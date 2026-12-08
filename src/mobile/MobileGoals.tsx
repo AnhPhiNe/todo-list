@@ -220,7 +220,10 @@ export function MobileGoals() {
                 {curMs && (() => {
                   const realTasks = curMs.tasks.filter((t) => !t.suggested);
                   const doneCount = realTasks.filter((t) => goalTaskDone(t, taskIndex)).length;
-                  const visibleTasks = showDoneSteps ? realTasks : realTasks.filter((t) => !goalTaskDone(t, taskIndex));
+                  const stageDone = realTasks.length > 0 && doneCount === realTasks.length;
+                  const stagePct = realTasks.length ? Math.round((doneCount / realTasks.length) * 100) : 0;
+                  // chặng đã xong hết thì cứ hiện việc của nó, không giấu sau nút bấm
+                  const visibleTasks = showDoneSteps || stageDone ? realTasks : realTasks.filter((t) => !goalTaskDone(t, taskIndex));
                   return (
                     <div className="m-card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <button
@@ -233,20 +236,35 @@ export function MobileGoals() {
                           <MIcon name={msOpen ? 'chevD' : 'chevR'} size={14} style={{ color: col }} />
                           <span>{curMs.title}</span>
                         </span>
-                        <span className="m-num" style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.68)' }}>{doneCount}/{realTasks.length}</span>
+                        {realTasks.length > 0 && (
+                          <span className="m-num" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: stageDone ? 'rgba(124,227,176,0.2)' : 'rgba(255,255,255,0.12)', color: stageDone ? '#9BF0C6' : '#fff' }}>
+                            {stageDone ? <><MIcon name="check" size={12} /> Xong</> : `${doneCount}/${realTasks.length} việc`}
+                          </span>
+                        )}
                       </button>
+                      {realTasks.length > 0 && (
+                        <div aria-hidden="true" style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.14)', overflow: 'hidden', marginBottom: msOpen ? 4 : 0 }}>
+                          <i style={{ display: 'block', height: '100%', width: `${stagePct}%`, borderRadius: 999, background: stageDone ? '#7CE3B0' : col, transition: 'width .4s' }} />
+                        </div>
+                      )}
 
                       {msOpen && (
                         <>
-                          {doneCount > 0 && (
+                          {doneCount > 0 && !stageDone && (
                             <button
                               type="button"
                               className="m-hit"
+                              aria-expanded={showDoneSteps}
                               onClick={() => setShowDoneSteps((v) => !v)}
-                              style={{ alignSelf: 'flex-start', padding: '4px 0 6px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.68)' }}
+                              style={{ alignSelf: 'flex-start', padding: '4px 0 6px', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.78)' }}
                             >
-                              {showDoneSteps ? `Ẩn ${doneCount} việc đã xong` : `Xem ${doneCount} việc đã xong`}
+                              {doneCount} việc đã xong · <u>{showDoneSteps ? 'Ẩn' : 'Hiện'}</u>
                             </button>
+                          )}
+                          {stageDone && (
+                            <div role="status" style={{ padding: '4px 0 6px', fontSize: 12.5, fontWeight: 600, color: '#9BF0C6' }}>
+                              Đã xong tất cả việc của chặng này.
+                            </div>
                           )}
 
                           {visibleTasks.map((item) => {

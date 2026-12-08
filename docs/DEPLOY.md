@@ -58,6 +58,7 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
      - `OPENAI_API_KEY` = khóa OpenAI / nhà cung cấp model của bạn
      - `SUPABASE_SERVICE_ROLE_KEY` = Service Role key trong Supabase Project Settings → API
      - `IP_HASH_SALT` = chuỗi ngẫu nhiên bất kỳ dài >= 24 ký tự
+     - `LANGSMITH_API_KEY` = khóa LangSmith, **chỉ khi bật vết** (xem mục "Vết LangSmith" bên dưới)
    - **Variables**:
      - `OPENAI_MODEL` = `gpt-6.1-terra` *(hoặc model bạn muốn)*
      - `OPENAI_REASONING_EFFORT` = `medium` *(hoặc `low` để nhanh và rẻ hơn)*
@@ -71,9 +72,20 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
      - `INPUT_USD_PER_MILLION` và `OUTPUT_USD_PER_MILLION` = giá Standard USD cho mỗi triệu token của model đang dùng. Ví dụ giá GPT‑6.1 Terra là `1` và `5` theo [trang model OpenAI](https://developers.openai.com/api/docs/models/gpt-6.1-terra). Kiểm lại giá khi đổi model hoặc trước khi mở beta.
      - `CACHED_USD_PER_MILLION` = giá token đầu vào trúng bộ nhớ đệm (ví dụ `0.05` hoặc `0.1`, kiểm trên trang giá). Để trống thì sổ tính token đệm theo giá đầy đủ, ghi cao hơn chi thực khoảng 2 lần.
      - `BETA_DAILY_CAP_MICROS` = trần ngày đang đặt ở `beta_ai_switch.daily_cap_micros` (mặc định `2000000`). Backend từ chối khởi động nếu dự trù 1 bước model lớn hơn 25% số này.
+     - `LANGSMITH_TRACING` = `true` và `LANGSMITH_PROJECT` = `nhip-beta` *(chỉ khi bật vết, đi cùng secret `LANGSMITH_API_KEY`)*
 5. Kiểm tra endpoint sống: `https://<user>-<space>.hf.space/health` phải trả đúng `{"ok": true, "auth": true}` (bản beta không lộ model, khóa hay phiên bản lời nhắc). `/docs`, `/redoc` và `/openapi.json` bị tắt ở beta, truy cập phải trả 404.
 6. Dùng một tiến trình backend cho phiên duyệt LangGraph. Ngân sách và lượt dùng nằm trong Postgres nên giữ qua restart. Phiên duyệt đang mở trong bộ nhớ hết hiệu lực nếu tiến trình khởi động lại.
 7. Chạy kiểm thử DB preview với AI giả trước. Khi thử model thật, dùng project OpenAI riêng cho pilot và cùng sổ ngân sách dùng cho vòng thử.
+
+### Vết LangSmith (`agent/app/tracing.py`)
+
+Tắt mặc định. Bật bằng ba biến ở bước 4 (`LANGSMITH_TRACING=true`, `LANGSMITH_PROJECT=nhip-beta`, secret `LANGSMITH_API_KEY`); thiếu khóa thì mã không ghi gì. Mỗi lượt (`nhip-turn`) và mỗi lần duyệt (`nhip-resume`) có thẻ `nhip`, `beta`, `prompt-<phiên bản>` và siêu dữ liệu `prompt_version`, `deployment`, `thread_id` ngẫu nhiên của lượt. **Không gắn user_id, email hay token.**
+
+- **Gì nằm trong vết:** lời nhắc, ảnh chụp dữ liệu gửi cho mô hình (việc, lịch, thói quen, mục tiêu, giờ bận Google, điều đã nhớ), chữ người dùng gõ, lời gọi công cụ và câu trả lời. Ảnh gửi kèm bị thay bằng chữ `[ảnh đã bỏ khỏi vết]` ngay trên máy chủ trước khi gửi đi. Nhật ký không bao giờ tới Trợ lý nên không có trong vết.
+- **Giữ 14 ngày:** đặt ở LangSmith, Settings → Projects → `nhip-beta` → retention (hoặc dùng loại trace "base" 14 ngày, mặc định của gói miễn phí). Việc này không do mã bảo đảm: **kiểm tay một lần** sau khi bật và khớp với chữ "14 ngày" trong `AssistantDataNotice.tsx`, `GoogleCalendarSettings.tsx`, `AccountPrivacy.tsx`, `docs/agent-design.md`.
+- **Xóa tài khoản không xóa vết.** Vết không có định danh nên không tìm theo tài khoản được; chúng tự hết hạn. Câu này đã có ở màn hình dữ liệu AI và hộp xóa tài khoản.
+- **Kiểm sau khi bật:** gửi một lượt có ảnh, mở vết trên LangSmith, tìm `base64` hoặc `data:image` (không được có). Bộ chấm (`evals.run`) chỉ ghi vết khi chạy máy bạn có đặt các biến trên; chạy chấm thì không đặt `LANGSMITH_TRACING`.
+- **Tắt khẩn cấp:** đặt `LANGSMITH_TRACING=false` trên Space (khởi động lại tự áp).
 
 ### Sổ ngân sách beta (từ migration `20261129100000_beta_ai_step_reserve.sql`)
 

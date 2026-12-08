@@ -309,24 +309,35 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
   const p = progress(g, tasksIdx);
   const nx = nextTask(g, tasksIdx);
   const doneIdx = g.milestones.map((_, i) => i).filter((i) => milestoneDone(g.milestones[i], tasksIdx));
+  // Một chặng duy nhất là chặng "Về đích" tự tạo: không gọi là "chặng", luôn hiện việc của nó. Chỉ khi có từ 2 chặng mới gộp các chặng đã xong.
+  const multi = g.milestones.length > 1;
+  const allStagesDone = g.milestones.length > 0 && doneIdx.length === g.milestones.length;
+  const hideDoneStages = multi && !allStagesDone;
   const [msName, setMsName] = useState('');
 
   const sections: React.ReactNode[] = [];
   let seenCur = false;
   let seenRest = false;
-  let dsBtn: React.ReactNode = doneIdx.length ? (
-    <button className="dsum" type="button" onClick={() => setShowDone(!showDone)}>
-      ✓ {doneIdx.length} chặng đã xong{showDone ? ' · ẩn' : ' · xem lại'}
-    </button>
-  ) : null;
+  let dsBtn: React.ReactNode =
+    hideDoneStages && doneIdx.length ? (
+      <button className="dsum" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+        <span className="dsum-ok" aria-hidden="true">
+          {CHECK}
+        </span>
+        <span>
+          {doneIdx.length} chặng đã hoàn thành <small>({doneIdx.length}/{g.milestones.length})</small>
+        </span>
+        <em>{showDone ? 'Ẩn' : 'Xem lại'}</em>
+      </button>
+    ) : null;
 
   g.milestones.forEach((m, i) => {
     const isDone = milestoneDone(m, tasksIdx);
-    if (isDone && !showDone && open !== i) return;
+    if (isDone && hideDoneStages && !showDone && open !== i) return;
     const realTasks = m.tasks.filter((t) => !t.suggested);
     const x = realTasks.filter((t) => goalTaskDone(t, tasksIdx)).length;
     const isActiveStage = i === ci && !g.done;
-    const isCur = open === 'none' ? false : open === -1 ? isActiveStage : i === open;
+    const isCur = open === 'none' ? false : open === -1 ? isActiveStage || !multi : i === open;
     if (isActiveStage && !seenCur) {
       seenCur = true;
       sections.push(
@@ -348,6 +359,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
     }
     const unscheduled = realTasks.filter((t) => !goalTaskDone(t, tasksIdx) && !(t.taskId && tasksIdx.has(t.taskId))).length;
     const doneCount = m.tasks.filter((t) => !t.suggested && goalTaskDone(t, tasksIdx)).length;
+    const pct = realTasks.length ? Math.round((x / realTasks.length) * 100) : 0;
     sections.push(
       <section key={m.id} className={'sx' + (isCur ? ' cur' : '') + (isDone ? ' dn' : '')}>
         <div
@@ -374,17 +386,37 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
             <Icon name="chevR" size={14} />
           </span>
           <span className="sn">{m.title}</span>
+          {realTasks.length > 0 && (
+            <span className="sbar" aria-hidden="true">
+              <i style={{ width: `${pct}%` }} />
+            </span>
+          )}
           <span className="sm2">
-            {realTasks.length ? `${x}/${realTasks.length} · ` : ''}hạn {dm(m.due)}
+            {isDone ? (
+              <b className="sok">{CHECK} Xong</b>
+            ) : (
+              realTasks.length > 0 && (
+                <b className="scnt">
+                  {x}/{realTasks.length} việc
+                </b>
+              )
+            )}
+            <span className="sdue">hạn {dm(m.due)}</span>
           </span>
         </div>
         {isCur && (
           <div className="tk">
-            {doneCount > 0 && (
-              <button className="dsum" type="button" style={{ padding: '2px 8px 4px' }} onClick={() => setShowX(!showX)}>
-                {showX ? 'Ẩn ' : 'Xem '}
-                {doneCount} việc đã xong
+            {doneCount > 0 && !isDone && (
+              <button className="dsum dsum-t" type="button" aria-expanded={showX} onClick={() => setShowX(!showX)}>
+                <span>{doneCount} việc đã xong</span>
+                <em>{showX ? 'Ẩn' : 'Hiện'}</em>
               </button>
+            )}
+            {isDone && multi && (
+              <div className="sdone-note" role="status">
+                <span aria-hidden="true">{CHECK}</span>
+                Đã xong tất cả việc của chặng này
+              </div>
             )}
             {m.tasks.map((t) => {
               const tDone = goalTaskDone(t, tasksIdx);
@@ -403,7 +435,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                     </span>
                   </div>
                 );
-              if (tDone && !showX) return null;
+              if (tDone && !showX && !isDone) return null;
               // việc tiếp theo đã có giờ ở thẻ phía trên, không lặp lại ở danh sách
               const when = nx?.task.id === t.id ? '' : goalTaskWhen(t, tasksIdx, td);
               return (
@@ -497,7 +529,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                 <div>
                   <small>
                     <i className="dot" style={{ background: c }} aria-hidden="true" />
-                    Chặng hiện tại chưa có việc
+                    {multi ? 'Chặng hiện tại chưa có việc' : 'Chưa có việc nào'}
                   </small>
                   <strong>{g.milestones[ci].title}</strong>
                 </div>
@@ -512,6 +544,17 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
                 )}
               </div>
             )
+          )}
+          {allStagesDone && !g.done && (
+            <div className="gdone" role="status">
+              <div>
+                <strong>Đã xong mọi việc</strong>
+                <span>Mục tiêu đã đạt chưa? Bấm để đánh dấu hoàn thành.</span>
+              </div>
+              <button className="b w sm" type="button" onClick={() => toggleGoalDone(g.id)}>
+                ✓ Hoàn thành mục tiêu
+              </button>
+            </div>
           )}
           <div className="stg">
             {dsBtn}
@@ -546,7 +589,7 @@ function Detail({ g, td, labelOf, tasksIdx, open, setOpen, showDone, setShowDone
               ) : (
                 <button className="addm" type="button" onClick={() => setAddingMs(true)}>
                   <Icon name="plus" size={16} />
-                  Thêm chặng
+                  {multi ? 'Thêm chặng' : 'Chia thành nhiều chặng'}
                 </button>
               ))}
           </div>

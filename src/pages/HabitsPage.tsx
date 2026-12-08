@@ -259,7 +259,23 @@ export function HabitsPage() {
               </span>
               <span style={{ textAlign: 'right' }}>Chuỗi</span>
             </div>
+            <div className="list" ref={listRef} onKeyDown={onListKey}>
+              {groups.map((g) => (
+                <div key={g.key} role="group" aria-label={`${g.title}, ${g.items.filter((h) => h.log[td]).length}/${g.items.length} xong`}>
+                  <div className="grp-h">
+                    <Icon name={g.icon} />
+                    {g.title}
+                  </div>
+                  {g.items.map((h) => (
+                    <HabitRow key={h.id} habit={h} label={labelOf(h.labelId)} goalTitle={goalOfHabit(h, goals)?.title} today={td} selected={sel?.id === h.id} onSelect={setSelId} onToggle={tick} />
+                  ))}
+                </div>
+              ))}
+            </div>
+
+
             <div className="legend" role="group" aria-label="Chú giải ô màu" style={colorVar(sel ? labelOf(sel.labelId).color : '#9BF0C6')}>
+              <span className="hint-k">Bấm vào ô của ngày để đánh dấu hoặc tick bù</span>
               <span>
                 <i className="lc d" />
                 Đã làm
@@ -280,23 +296,7 @@ export function HabitsPage() {
                 <i className="lc f" />
                 Chưa tới
               </span>
-              <span className="hint-k">Bấm ô để tick bù</span>
             </div>
-
-            <div className="list" ref={listRef} onKeyDown={onListKey}>
-              {groups.map((g) => (
-                <div key={g.key} role="group" aria-label={`${g.title}, ${g.items.filter((h) => h.log[td]).length}/${g.items.length} xong`}>
-                  <div className="grp-h">
-                    <Icon name={g.icon} />
-                    {g.title}
-                  </div>
-                  {g.items.map((h) => (
-                    <HabitRow key={h.id} habit={h} label={labelOf(h.labelId)} goalTitle={goalOfHabit(h, goals)?.title} today={td} selected={sel?.id === h.id} onSelect={setSelId} onToggle={tick} />
-                  ))}
-                </div>
-              ))}
-            </div>
-
 
             <button
               className="addtile"

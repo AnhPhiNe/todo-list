@@ -63,6 +63,7 @@ from .supabase_auth import (
     verify_user_token,
 )
 from .telemetry import UsageBreakdown, estimate_cost_usd, extract_usage, record_event
+from .tracing import trace_config
 
 log = logging.getLogger("nhip.agent")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -355,7 +356,7 @@ async def _run(
     current_meter.set(meter)
     # Ảnh gửi kèm đi theo ngữ cảnh của lượt, không vào checkpoint; đồ thị chỉ đính nó vào lần gọi model đầu.
     current_image.set(image)
-    config = {"configurable": {"thread_id": thread_id}}
+    config = trace_config(settings, thread_id, "nhip-turn")
     t0 = time.perf_counter()
     tools_used: list[str] = []
     # lỗi công cụ (chuỗi do máy chủ soạn, cắt ngắn) để chẩn đoán lượt hỏng từ nhật ký mà không cần người dùng chụp màn hình
@@ -627,7 +628,7 @@ async def resume(request: Request, body: ResumeRequest):
     resuming_threads.add(body.thread_id)
     try:
         _purge_expired(graph)
-        config = {"configurable": {"thread_id": body.thread_id}}
+        config = trace_config(settings, body.thread_id, "nhip-resume")
         state = await graph.aget_state(config)
         if not state.next:
             _forget(graph, body.thread_id)

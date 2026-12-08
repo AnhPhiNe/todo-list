@@ -13,7 +13,9 @@ from .images import MAX_IMAGE_DATA_URL_CHARS, request_text_bytes
 from .prompts import PROMPT_CACHE_KEY
 
 
-def make_model(settings: Settings, model: str | None = None, *, bounded: bool = False, responses: bool = False, retries: int | None = None) -> Any:
+def make_model(
+    settings: Settings, model: str | None = None, *, bounded: bool = False, responses: bool = False, retries: int | None = None
+) -> Any:
     from langchain_openai import ChatOpenAI
 
     if settings.openai_api_key is None:
