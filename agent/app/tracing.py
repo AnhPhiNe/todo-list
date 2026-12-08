@@ -10,6 +10,7 @@ thì mọi hàm ở đây không đổi gì. Thư viện tự ghi vết các bư
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from functools import lru_cache
@@ -18,16 +19,21 @@ from typing import Any
 from .config import Settings
 from .prompts import PROMPT_VERSION
 
-_TRUE = {"1", "true", "yes", "on"}
+log = logging.getLogger("nhip.tracing")
+
 REDACTED_IMAGE = "[ảnh đã bỏ khỏi vết]"
 _DATA_URL = re.compile(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+")
 
 
 def tracing_enabled() -> bool:
-    """Có bật vết và có khóa không (chấp nhận cả tên biến cũ LANGCHAIN_*)."""
-    on = os.getenv("LANGSMITH_TRACING") or os.getenv("LANGCHAIN_TRACING_V2") or ""
+    """Thư viện sẽ ghi vết lượt này không? Dùng đúng cổng của LangSmith (mọi tên biến, kể cả *_V2) cộng với việc có khóa.
+
+    Nếu cổng của mình hẹp hơn cổng của thư viện thì LangChain tự gắn bộ ghi vết mặc định, không có bộ che ảnh.
+    """
+    from langsmith import utils
+
     key = os.getenv("LANGSMITH_API_KEY") or os.getenv("LANGCHAIN_API_KEY") or ""
-    return on.strip().lower() in _TRUE and bool(key.strip())
+    return bool(key.strip()) and bool(utils.tracing_is_enabled())
 
 
 def redact_images(value: str, _path: list[str | int]) -> str:
@@ -51,8 +57,11 @@ def trace_config(settings: Settings, thread_id: str, run_name: str) -> dict[str,
         "tags": ["nhip", settings.deployment, f"prompt-{PROMPT_VERSION}"],
         "metadata": {"prompt_version": PROMPT_VERSION, "deployment": settings.deployment, "thread_id": thread_id},
     }
-    if tracing_enabled():
-        from langchain_core.tracers.langchain import LangChainTracer
+    try:
+        if tracing_enabled():
+            from langchain_core.tracers.langchain import LangChainTracer
 
-        config["callbacks"] = [LangChainTracer(client=_client())]
+            config["callbacks"] = [LangChainTracer(client=_client())]
+    except Exception:  # noqa: BLE001 - vết là phần phụ, không bao giờ làm hỏng lượt hay bỏ qua bước đối soát ngân sách
+        log.exception("Không dựng được bộ ghi vết LangSmith; lượt này chạy không ghi vết")
     return config

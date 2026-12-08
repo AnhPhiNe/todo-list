@@ -13,9 +13,16 @@ DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 def _no_ambient_tracing(monkeypatch):
     for name in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGSMITH_API_KEY", "LANGCHAIN_API_KEY"):
         monkeypatch.delenv(name, raising=False)
-    tracing._client.cache_clear()
+    from langsmith import utils
+
+    for name in ("LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING"):
+        monkeypatch.delenv(name, raising=False)
+    # thư viện nhớ giá trị biến môi trường; xóa nhớ để mỗi test thấy đúng môi trường của nó
+    utils.get_env_var.cache_clear()
+    getattr(tracing._client, "cache_clear", lambda: None)()  # test thay _client bằng hàm giả thì không có cache_clear
     yield
-    tracing._client.cache_clear()
+    utils.get_env_var.cache_clear()
+    getattr(tracing._client, "cache_clear", lambda: None)()  # test thay _client bằng hàm giả thì không có cache_clear
 
 
 def test_mac_dinh_tat_va_can_ca_bat_lan_khoa():
@@ -31,8 +38,41 @@ def test_bat_nhung_thieu_khoa_van_tat(monkeypatch):
     assert not tracing.tracing_enabled()
 
 
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"LANGSMITH_TRACING_V2": "true"},
+        {"LANGCHAIN_TRACING_V2": "true", "LANGSMITH_TRACING": "false"},
+        {"LANGSMITH_TRACING": "true"},
+    ],
+)
+def test_cong_cua_minh_khop_cong_cua_thu_vien(monkeypatch, env):
+    """Mọi cách bật mà thư viện hiểu đều phải đi qua bộ ghi vết đã che ảnh, không để LangChain tự gắn bộ mặc định."""
+    from langsmith import utils
+
+    monkeypatch.setenv("LANGSMITH_API_KEY", "k")
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    utils.get_env_var.cache_clear()
+    assert bool(utils.tracing_is_enabled()) is True
+    assert tracing.tracing_enabled() is True
+    assert "callbacks" in tracing.trace_config(Settings(), "t", "nhip-turn")
+
+
+def test_loi_khi_dung_bo_ghi_vet_khong_lam_hong_luot(monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "k")
+
+    def boom():
+        raise RuntimeError("hỏng")
+
+    monkeypatch.setattr(tracing, "_client", boom)
+    cfg = tracing.trace_config(Settings(), "t", "nhip-turn")
+    assert cfg["configurable"] == {"thread_id": "t"} and "callbacks" not in cfg
+
+
 def test_bat_dung_khi_du_hai_bien_va_nhan_ten_cu(monkeypatch):
-    monkeypatch.setenv("LANGCHAIN_TRACING_V2", "TRUE")
+    monkeypatch.setenv("LANGCHAIN_TRACING_V2", "true")
     monkeypatch.setenv("LANGCHAIN_API_KEY", "k")
     assert tracing.tracing_enabled()
 
