@@ -69,12 +69,21 @@ describe('Trang Gói và lượt', () => {
     expect(document.body.textContent).not.toMatch(/cộng dồn/);
   });
 
-  it('mua gói mở Threads ở tab mới, không mở hộp form trong app', async () => {
+  it('liên hệ mua gói: bước 1 ở lại Nhịp và hiện lời nhắn + cách làm; bước 2 "Mở Threads" mới mở tab mới', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Mua gói Pro · 59.000đ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Liên hệ mua gói Pro' }));
+    expect(open).not.toHaveBeenCalled();
+    const panel = screen.getByRole('region', { name: 'Liên hệ mua gói' });
+    expect(panel).toHaveTextContent(/Mình muốn mua gói Pro \(59\.000đ, 100 lượt\)\. Mã tài khoản: A1B2-C3D4\./i);
+    expect(panel).toHaveTextContent(/bấm Nhắn tin/);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở Threads' }));
     expect(open).toHaveBeenCalledWith('https://www.threads.com/@a.fee_1011', '_blank', 'noopener,noreferrer');
     expect(useAuth.getState().feedbackModalOpen).toBe(false);
+    // bấm thẻ gói khác thì khung đóng, nút Liên hệ đổi theo gói mới
+    fireEvent.click(screen.getByRole('button', { name: /^Nhẹ/ }));
+    expect(screen.queryByRole('region', { name: 'Liên hệ mua gói' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Liên hệ mua gói Nhẹ' })).toBeInTheDocument();
     open.mockRestore();
   });
 
@@ -88,16 +97,17 @@ describe('Trang Gói và lượt', () => {
     expect(picks[0]).toHaveTextContent('Pro');
     fireEvent.click(screen.getByRole('button', { name: /^Nhẹ/ }));
     expect(screen.getByRole('button', { name: /^Nhẹ/ })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Mua gói Nhẹ · 29.000đ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Liên hệ mua gói Nhẹ' }));
     expect(write).toHaveBeenCalledWith(expect.stringMatching(/gói Nhẹ \(29\.000đ, 40 lượt\).*Mã tài khoản: A1B2-C3D4/));
-    expect(await screen.findByText(/Đã chép sẵn lời nhắn/)).toBeInTheDocument();
+    expect(await screen.findByText('Đã chép lời nhắn mua gói Nhẹ')).toBeInTheDocument();
+    expect(open).not.toHaveBeenCalled();
     open.mockRestore();
   });
 
   it('hết lượt thì thẻ số dư báo rõ và chuyển màu', async () => {
     useAuth.setState({ profile: profile({ aiCredits: 3, aiPaidCredits: 0, aiUsed: 3 }) });
     await setup();
-    expect(screen.getByText(/^Đã hết lượt\. Chọn một gói/)).toBeInTheDocument();
+    expect(screen.getByText(/^Đã hết lượt\. Liên hệ mua gói/)).toBeInTheDocument();
     expect(document.querySelector('.pl-hero--out')).not.toBeNull();
   });
 

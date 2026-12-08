@@ -42,19 +42,21 @@
 .pl-credits{font-size:14px;font-weight:700;color:#fff}
 .pl-pnote{font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.86)}
 .pl-acts{display:flex;flex-wrap:wrap;gap:8px}
-/* Muốn thử thêm: thẻ phụ riêng, nút xuống dòng riêng cho dễ bấm */
-.pl-alt{margin:14px 0 0;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font-size:13px;line-height:1.55;color:rgba(255,255,255,.86)}
 /* Hết lượt: thẻ số dư chuyển vàng nắng */
 .pl-hero--out{background:linear-gradient(135deg,rgba(255,210,122,.22),rgba(255,170,90,.08)),rgba(255,255,255,.04);border-color:rgba(255,210,122,.55)}
 .pl-hero--out .pl-sub{line-height:1.5}
-/* Đã chép lời nhắn mua gói */
-.pl-copied{margin:0;font-size:12.5px;font-weight:700;line-height:1.5;color:#9BF0C6}
-.pl-copied:empty{display:none}
-/* Cách mua: 3 bước đánh số */
-.pl-steps{margin:2px 0 0;padding:0;list-style:none;counter-reset:st;display:flex;flex-direction:column;gap:8px}
-.pl-steps li{counter-increment:st;position:relative;padding-left:30px;font-size:13px;line-height:1.5;color:rgba(255,255,255,.86)}
-.pl-steps li::before{content:counter(st);position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff;font:800 11.5px/1 var(--fb,inherit)}
-.pl-alt b{color:#fff}
+/* Dòng nhỏ dưới nút Liên hệ mua gói; chép xong lời nhắn thì xanh */
+.pl-buy-hint{margin:0;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.72);text-align:center}
+/* Khung "đã chép lời nhắn": hiện trong Nhịp trước khi rời sang Threads */
+.pl-ready{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:rgba(155,240,198,.08);border:1px solid rgba(155,240,198,.4)}
+.pl-ready-h{margin:0;font:800 15px/1.35 var(--fb,inherit);color:#9BF0C6}
+.pl-ready-msg{margin:0;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.25);border-left:3px solid rgba(155,240,198,.6);font-size:13px;line-height:1.5;color:#fff;user-select:all}
+.pl-ready-how{margin:0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.86)}
+.pl-ready-how b{color:#fff}
+.pl-ready-acts{display:flex;gap:8px}
+.pl-ready-acts>:first-child{flex:1}
+.pl--mobile .pl-ready-acts>*{min-height:48px}
+.pl--desktop .pl-ready-acts .b{height:42px;padding:0 20px}
 .pl-mini{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;font:700 12.5px var(--fb,inherit);color:#fff;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.17);text-decoration:none;white-space:nowrap;cursor:pointer;vertical-align:middle;transition:background .2s}
 .pl-mini{position:relative}.pl-mini::after{content:'';position:absolute;inset:-6px 0}
 .pl-mini:hover{background:rgba(255,255,255,.2)}
@@ -101,6 +103,7 @@
 .pl-faq dt{font-size:13.5px;font-weight:700}
 .pl-faq dd{margin:2px 0 0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.86)}
 .pl-faq .pl-line{display:block}
+.pl-faq dd .pl-mini{margin-top:6px}
 
 .pl--mobile .pl-input{height:48px}
 .pl--mobile .pl-hero{padding:16px 18px}
