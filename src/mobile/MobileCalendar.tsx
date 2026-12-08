@@ -825,6 +825,9 @@ export function MobileCalendar() {
           <div className="m-sheet-body" style={{ maxHeight: '65dvh' }}>
             <div className="m-sheet-head">
               <h3>{UNSCHEDULED_TITLE} ({trayTasks.length})</h3>
+              <button type="button" className="m-btn" style={{ marginLeft: 'auto', marginRight: 8, height: 36, padding: '0 12px', fontSize: 13 }} onClick={() => { setTrayOpen(false); navigate('/hop-viec'); }}>
+                Mở Hộp việc
+              </button>
               <button type="button" className="m-icon-btn" onClick={() => setTrayOpen(false)} aria-label="Đóng">
                 <MIcon name="x" size={17} />
               </button>

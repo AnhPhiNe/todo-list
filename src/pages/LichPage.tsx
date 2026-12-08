@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { CalendarQuickAdd } from '../components/CalendarQuickAdd';
 import { GoogleBusyNotice } from '../components/GoogleBusyNotice';
@@ -811,7 +811,11 @@ export function LichPage() {
           <section className="view w" aria-label="7 ngày">
             <aside className="tray scroll" aria-label={`Việc ${UNSCHEDULED}`}>
               <div className="sec">
-                <h2>{UNSCHEDULED_TITLE}</h2>
+                <h2 className="tray-h">
+                  {UNSCHEDULED_TITLE}
+                  {/* cùng danh sách với Hộp việc: mở đó để xem đủ, sửa, dọn */}
+                  <Link to="/hop-viec" className="tray-open">Mở Hộp việc</Link>
+                </h2>
                 <Tray {...trayProps} />
                 {trayHint.open && <div className="trh">Kéo một việc vào ô giờ</div>}
               </div>
@@ -948,7 +952,11 @@ export function LichPage() {
                 )}
               </div>
               <div className="sec">
-                <h2>{UNSCHEDULED_TITLE}</h2>
+                <h2 className="tray-h">
+                  {UNSCHEDULED_TITLE}
+                  {/* cùng danh sách với Hộp việc: mở đó để xem đủ, sửa, dọn */}
+                  <Link to="/hop-viec" className="tray-open">Mở Hộp việc</Link>
+                </h2>
                 <Tray {...trayProps} />
                 {trayHint.open && <div className="trh">Kéo vào lịch hoặc bấm “+ Xếp”</div>}
               </div>
