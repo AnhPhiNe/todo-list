@@ -146,7 +146,8 @@ export function MobileGoals() {
 
             return (
               <>
-                {/* Horizontal Goal Switcher */}
+                {/* Horizontal Goal Switcher: chỉ một mục tiêu thì thẻ bên dưới đã ghi tên, không cần nút chọn */}
+                {data.goals.length > 1 && (
                 <div data-no-swipe className="m-no-sb m-scroll-fade-r" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingRight: 28, flexShrink: 0 }}>
                   {data.goals.map((x, idx) => {
                     const xp = Math.round(progress(x, taskIndex) * 100);
@@ -170,6 +171,7 @@ export function MobileGoals() {
                     );
                   })}
                 </div>
+                )}
 
                 <div className="m-goal-swipe" style={{ display: 'flex', flexDirection: 'column', gap: 12, touchAction: 'pan-y' }} {...goalSwipeHandlers}>
                 {/* Goal Hero Card */}
@@ -191,19 +193,23 @@ export function MobileGoals() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 14px', paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 12 }}>
-                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Xong khi đạt</span><b style={{ fontSize: 13.5 }}>{g.doneWhen || 'Hoàn thành'}</b></div>
-                    <div>
-                      <span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Tiến độ</span>
-                      <b className="m-num" style={{ fontSize: 13.5 }}>Xong {taskDone}/{taskTotal} việc</b>
-                      {!g.done && <span style={{ display: 'block', marginTop: 2, fontSize: 12, fontWeight: 600, color: pInfo.tone === 'ok' ? '#9BF0C6' : '#FFD27A' }}>{pInfo.text}</span>}
+                  {/* hai dòng chữ to thay lưới 4 ô có nhãn: đủ ý, ít chữ hơn */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: 14.5, lineHeight: 1.35 }}>
+                    {g.doneWhen && (
+                      <div>
+                        <span style={{ color: 'rgba(255,255,255,0.68)' }}>Đích: </span>
+                        <b>{g.doneWhen}</b>
+                      </div>
+                    )}
+                    <div className="m-num">
+                      <b>Xong {taskDone}/{taskTotal} việc</b>
+                      {!g.done && pInfo.text && <span style={{ fontWeight: 600, color: pInfo.tone === 'ok' ? '#9BF0C6' : '#FFD27A' }}> · {pInfo.text}</span>}
                     </div>
-                    <div>
-                      <span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Hạn chót</span>
-                      <b className="m-num" style={{ fontSize: 13 }}>{dueLabel}</b>
-                      {relText && <span className="m-num" style={{ display: 'block', marginTop: 2, fontSize: 12, fontWeight: 600, color: daysLeft !== null && daysLeft <= 0 ? '#FFD699' : 'rgba(255,255,255,0.72)' }}>{relText}</span>}
+                    <div className="m-num" style={{ color: 'rgba(255,255,255,0.8)' }}>
+                      {g.due ? <>Hạn {dueLabel}{relText && <span style={{ color: daysLeft !== null && daysLeft <= 0 ? '#FFD699' : undefined }}> ({relText})</span>}</> : 'Chưa đặt hạn'}
+                      {' · '}
+                      {g.hours ?? 4} giờ/tuần
                     </div>
-                    <div><span style={{ color: 'rgba(255,255,255,0.68)', display: 'block', marginBottom: 2 }}>Dành mỗi tuần</span><b style={{ fontSize: 13.5 }}>{g.hours ?? 4} giờ</b></div>
                   </div>
                 </div>
 

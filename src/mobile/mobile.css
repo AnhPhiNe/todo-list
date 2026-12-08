@@ -2094,6 +2094,54 @@ html[data-night] .m-scene-wrap::after {
   gap: 8px;
 }
 
+/* bấm Xếp: mở vài giờ trống để tự chọn, không xếp ngay */
+.m-tray-item.open > .m-tray-row {
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.m-tray-pick {
+  margin-top: 4px;
+  padding: 10px 12px 8px;
+  border-radius: 8px 8px 20px 20px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-tray-pick-h {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.m-tray-pick-none {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.m-tray-pick-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m-tray-pick-opts .m-btn {
+  height: 40px;
+  padding: 0 14px;
+}
+
+.m-tray-pick-other {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #FFD27A;
+}
+
 .m-tray-main {
   flex: 1;
   min-width: 0;

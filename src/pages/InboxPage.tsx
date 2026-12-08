@@ -127,8 +127,8 @@ export function InboxPage() {
 
   // chọn việc đầu tiên khi mở trang hoặc khi việc đang chọn không còn
   useEffect(() => {
-    if (sel && !inbox.some((t) => t.id === sel)) setSel(ordered[0]?.id ?? null);
-  }, [inbox, sel, ordered]);
+    if (sel && !inbox.some((t) => t.id === sel) && !dated.some((t) => t.id === sel)) setSel(ordered[0]?.id ?? null);
+  }, [inbox, dated, sel, ordered]);
 
   const scheduledToday = data.tasks.filter((t) => t.date === td && t.start !== undefined && t.status !== 'inbox');
   const slotFrom = Math.max(ceil15(now + 5), 480);
@@ -313,7 +313,7 @@ export function InboxPage() {
   const TLS = Math.max(420, Math.min(1200, Math.floor((now - 30) / 60) * 60));
   const TLE = 1320;
   const pos = (m: number) => `${(((m - TLS) / (TLE - TLS)) * 100).toFixed(2)}%`;
-  const selTask = sel ? inbox.find((t) => t.id === sel) : undefined;
+  const selTask = sel ? (inbox.find((t) => t.id === sel) ?? dated.find((t) => t.id === sel)) : undefined;
   const fits = selTask ? slots.filter((s) => s.end - s.start >= selTask.duration) : [];
   const best = selTask ? smartSlot(selTask) : null;
   const freeTotal = slots.reduce((a, s) => a + s.end - s.start, 0);
@@ -363,9 +363,17 @@ export function InboxPage() {
     return (
       <div
         key={t.id}
-        className={'row dated' + (t.id === leaving ? ' out' : '')}
+        className={'row dated' + (t.id === sel ? ' sel' : '') + (t.id === leaving ? ' out' : '')}
         data-id={t.id}
         style={{ ['--c' as string]: lb.color }}
+        draggable
+        onClick={() => setSel(t.id)}
+        onDragStart={(e) => {
+          // như dòng Hộp việc: kéo vào giờ trống ở dòng thời gian Hôm nay
+          e.dataTransfer.setData('text/plain', t.id);
+          e.dataTransfer.effectAllowed = 'move';
+          setSel(t.id);
+        }}
         aria-label={[t.title, when, late ? 'đã qua ngày' : '', fmtDuration(t.duration)].filter(Boolean).join(', ')}
       >
         <span className="seed" aria-hidden="true">
@@ -832,7 +840,8 @@ export function InboxPage() {
                       onDrop={(e) => {
                         e.preventDefault();
                         setDragOver(null);
-                        const t = inbox.find((x) => x.id === e.dataTransfer.getData('text/plain'));
+                        const id = e.dataTransfer.getData('text/plain');
+                        const t = inbox.find((x) => x.id === id) ?? dated.find((x) => x.id === id);
                         if (t) placeIn(t, s);
                       }}
                     >

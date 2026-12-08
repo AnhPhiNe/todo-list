@@ -1,4 +1,4 @@
-import { addMonths, busyMinutes, clampStart, clashes, eventsOf, layoutLanes, monthGrid, nextFreeStart, snap15, type Ev } from './calendar';
+import { addMonths, busyMinutes, clampStart, clashes, eventsOf, freeStartOptions, layoutLanes, monthGrid, nextFreeStart, snap15, type Ev } from './calendar';
 import { seedData } from '../store/seed';
 
 const ev = (id: string, start: number, duration: number, date = '2026-11-22'): Ev => ({ id, title: id, labelId: 'viec', date, start, duration, done: false });
@@ -55,5 +55,16 @@ describe('lịch', () => {
     expect(g.days[0]).toBe('2026-10-26'); // 1/11/2026 là chủ nhật nên lưới bắt đầu thứ hai 26/10
     expect(g.month).toBe(11);
     expect(addMonths('2026-11-22', 1)).toBe('2026-12-01');
+  });
+
+  it('gợi ý vài giờ trống khác nhau, không trùng việc nào', () => {
+    // bận 9:00–10:00 và 13:00–17:00; việc 60 phút, tìm từ 8:00
+    const events = [ev('a', 540, 60), ev('b', 780, 240)];
+    const opts = freeStartOptions(events, 480, 60);
+    expect(opts).toEqual([480, 600, 1020]); // đầu ba khoảng trống: 8:00, 10:00, 17:00
+    expect(freeStartOptions([ev('a', 540, 60)], 600, 60)).toEqual([600, 720, 840]); // một khoảng dài: cách nhau 2 giờ
+    for (const s of opts) expect(events.some((e) => s < e.start + e.duration && e.start < s + 60)).toBe(false);
+    expect(freeStartOptions(events, 480, 60, 3, 'b')).toEqual([480, 600, 720]); // bỏ qua chính việc đang xếp
+    expect(freeStartOptions([ev('c', 360, 960)], 360, 30)).toEqual([]); // kín cả ngày
   });
 });

@@ -122,6 +122,31 @@ export function nextFreeStart(events: Ev[], from: number, duration: number, igno
   return null;
 }
 
+/**
+ * Vài giờ bắt đầu trống để người dùng tự chọn (không đoán thay họ): đầu mỗi khoảng trống đủ chỗ,
+ * và trong khoảng trống dài thì cách nhau ít nhất `spread` phút. Không trùng việc nào trong `events`.
+ */
+export function freeStartOptions(events: Ev[], from: number, duration: number, max = 3, ignoreId?: string, spread = 120): number[] {
+  const others = events.filter((e) => e.id !== ignoreId);
+  const fits = (s: number) => s + duration <= DAY_END && !others.some((o) => overlaps(o, { start: s, duration }));
+  const first = Math.ceil(Math.max(from, GRID_START) / SNAP) * SNAP;
+  const gaps: number[] = []; // giờ đầu của mỗi khoảng trống đủ chỗ
+  const extra: number[] = []; // trong khoảng trống dài: cách giờ chọn trước ít nhất `spread`
+  let last: number | undefined;
+  for (let s = first; s + duration <= DAY_END; s += SNAP) {
+    if (!fits(s)) continue;
+    if (s === first || !fits(s - SNAP)) {
+      gaps.push(s);
+      last = s;
+    } else if (last !== undefined && s - last >= spread) {
+      extra.push(s);
+      last = s;
+    }
+  }
+  // ưu tiên các khoảng trống khác nhau (trải đều trong ngày), thiếu thì thêm giờ muộn hơn trong khoảng dài
+  return [...gaps.slice(0, max), ...extra.slice(0, Math.max(0, max - gaps.length))].sort((a, b) => a - b);
+}
+
 /** Lưới tháng, tuần bắt đầu từ thứ hai; chỉ đủ số tuần tháng cần (4–6 hàng), không thêm hàng toàn ngày tháng sau. */
 export function monthGrid(anchor: IsoDate): { month: number; year: number; weeks: number; days: IsoDate[] } {
   const d = fromIso(anchor);
