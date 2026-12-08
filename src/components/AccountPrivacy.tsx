@@ -18,7 +18,14 @@ export function PrivacyNote({ className }: { className?: string }) {
         Khi bạn đăng nhập, việc, lịch và Nhật ký được đồng bộ lên Supabase để dùng trên nhiều thiết bị. Dữ liệu này chưa được mã hóa
         đầu-cuối. Nhật ký không được gửi cho Trợ lý AI. Góp ý lưu kèm thông tin liên hệ nếu bạn nhập. Khi bạn xóa tài khoản, Nhịp chỉ
         giữ mã băm một chiều (không lưu email hay tên) để không cấp lại lượt dùng thử nếu tạo lại tài khoản. Nhịp đếm lượt xem trang bằng Vercel Analytics (không cookie, không ghi tên việc hay nội dung bạn nhập). Chưa đăng nhập thì dữ
-        liệu chỉ nằm trong trình duyệt này.
+        liệu chỉ nằm trong trình duyệt này.{' '}
+        <a href="/chinh-sach-rieng-tu" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Chính sách riêng tư
+        </a>
+        {' · '}
+        <a href="/dieu-khoan" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Điều khoản sử dụng
+        </a>
       </p>
     </div>
   );

@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FORWARDED_ALLOW_IPS="127.0.0.1"
 
 # Khóa và cấu hình truyền qua biến môi trường / HF Space Secrets khi chạy, không bao giờ nằm trong ảnh.
-# Chỉ thêm địa chỉ proxy đã được nền tảng triển khai xác nhận.
+# Trên HF Spaces / Render production, bắt buộc đặt FORWARDED_ALLOW_IPS thành IP/CIDR proxy nội bộ đã được nền tảng xác nhận.
 COPY pyproject.toml ./
 COPY app ./app
 RUN pip install --no-cache-dir . && \
@@ -18,4 +18,4 @@ RUN pip install --no-cache-dir . && \
 
 USER user
 EXPOSE 7860
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --proxy-headers"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --proxy-headers --forwarded-allow-ips=\"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]

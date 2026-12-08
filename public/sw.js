@@ -1,7 +1,7 @@
 const CACHE_NAME = 'nhip-pwa-v9';
 // Vite thay giá trị này bằng mã băm của bản build, để mỗi lần phát hành sw.js đổi byte và trình duyệt cài lại (cache sẵn chunk mới)
 const BUILD_ID = 'dev';
-const CORE_ASSETS = ['/index.html', '/manifest.webmanifest', '/favicon.svg?v=c1', '/icon-192.png', '/badge-96.png', '/notify/transparent.png'];
+const CORE_ASSETS = ['/index.html', '/boot-sky.js', '/manifest.webmanifest', '/favicon.svg?v=c1', '/icon-192.png', '/icon-192.png?v=c1', '/badge-96.png', '/notify/transparent.png'];
 const ASSET_MANIFEST = '/asset-manifest.json';
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';
@@ -113,7 +113,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(async () => (await caches.match('/index.html')) || new Response('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nhịp — Ngoại tuyến</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;background:#0B1427;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px"><p>Bạn đang ngoại tuyến. Hãy kiểm tra kết nối rồi tải lại trang nhé.</p></body></html>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
     );
     return;
   }
@@ -129,7 +129,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached);
+        .catch(() => cached || new Response('', { status: 503, statusText: 'Offline' }));
       return cached || networkFetch;
     })
   );

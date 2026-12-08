@@ -121,6 +121,16 @@ export function AuthModal() {
               <p>Ứng dụng đang chạy ở chế độ cục bộ (chưa gắn cấu hình Supabase). Bạn vẫn dùng trọn vẹn mọi tính năng ngay trên máy này.</p>
             </div>
           )}
+
+          <p style={{ margin: '2px 0 0', textAlign: 'center', fontSize: 12, opacity: 0.72 }}>
+            <a href="/chinh-sach-rieng-tu" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+              Chính sách riêng tư
+            </a>
+            {' · '}
+            <a href="/dieu-khoan" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+              Điều khoản
+            </a>
+          </p>
         </div>
       </div>
     </div>

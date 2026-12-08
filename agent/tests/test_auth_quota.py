@@ -563,3 +563,46 @@ async def test_local_quota_includes_paid_credits(monkeypatch):
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         r = await client.get("/agent/quota")
     assert r.json()["paid_credits"] == 0
+
+
+async def test_rate_limit_returns_vietnamese_429_with_code(auth_app, monkeypatch):
+    async def fake_verify(_token, _settings):
+        return None
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        for _ in range(3):
+            await client.post("/agent/account/delete", headers={"Authorization": "Bearer rl-tok"})
+        limited = await client.post("/agent/account/delete", headers={"Authorization": "Bearer rl-tok"})
+    assert limited.status_code == 429
+    assert limited.json() == {"error": "Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.", "code": "rate_limited"}
+
+
+async def test_resume_rejects_payload_over_32kb(auth_app):
+    oversized = json.dumps({"thread_id": "t-big", "decisions": [], "pad": "x" * (main.RESUME_BODY_LIMIT_BYTES + 100)})
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.post(
+            "/agent/resume",
+            headers={"Authorization": "Bearer any-tok", "Content-Type": "application/json"},
+            content=oversized.encode("utf-8"),
+        )
+    assert r.status_code == 413
+    assert r.json() == {"detail": "Dữ liệu gửi tới Trợ lý quá lớn."}
+
+
+async def test_quota_endpoint_is_rate_limited(auth_app, monkeypatch):
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="u-q")
+
+    async def fake_quota(_uid, _settings):
+        return QuotaInfo(plan="free", credits=3, used=0, remaining=3)
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "get_user_quota", fake_quota)
+    transport = httpx.ASGITransport(app=auth_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        codes = [(await client.get("/agent/quota", headers={"Authorization": "Bearer quota-tok"})).status_code for _ in range(31)]
+    assert codes[:30] == [200] * 30
+    assert codes[30] == 429
