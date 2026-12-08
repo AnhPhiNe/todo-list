@@ -130,6 +130,18 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(within(searchDlg).getByRole('button', { name: 'Thói quen' })).toBeInTheDocument();
   });
 
+  it('Menu gọn: 6 trang ở lưới, mục phụ là danh sách chữ có Góp ý và Báo lỗi gấp, không còn mục gập', async () => {
+    await renderMobile('/hom-nay');
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const dlg = screen.getByRole('dialog', { name: 'Menu' });
+    expect(dlg.querySelectorAll('.m-hub-grid .m-hub-item')).toHaveLength(6);
+    const rows = Array.from(dlg.querySelectorAll('.m-hub-list .m-hub-row')).map((r) => r.querySelector('span')?.textContent);
+    expect(rows).toEqual(expect.arrayContaining(['Cài đặt', 'Góp ý cho bản Beta', 'Báo lỗi gấp']));
+    expect(dlg.querySelector('details')).toBeNull();
+    fireEvent.click(within(dlg).getByRole('button', { name: /Báo lỗi gấp/ }));
+    expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();
+  });
+
   it('phím Back (popstate) đóng bảng đáy và nút đóng không đóng kép', async () => {
     // chờ các lần back tự dọn của bài trước hết hạn
     await new Promise((r) => setTimeout(r, 450));

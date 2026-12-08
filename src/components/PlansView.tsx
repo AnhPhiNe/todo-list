@@ -1,7 +1,8 @@
 import { fmtDateFull, toIso } from '../lib/time';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { listMyCreditKeys, redeemCreditKey, type CreditKeyRecord } from '../lib/credits';
-import { CONTACT_THREADS_URL, PLAN_NO_EXPIRY, PLAN_UNIT_NOTE, PLANS, REFUND_NOTE, bestValuePlanId, fmtVnd, savingsPct } from '../lib/plans';
+import { CONTACT_THREADS_URL, PLAN_NO_EXPIRY, PLAN_UNIT_NOTE, PLANS, REFUND_NOTE, accountCode, bestValuePlanId, fmtVnd, savingsPct, type Plan } from '../lib/plans';
+import { copyText } from '../lib/clipboard';
 import { usePlanContact } from '../lib/usePlanContact';
 import { AccountCode } from './AccountCode';
 import { FREE_BETA_CREDITS, creditBreakdown, useAuth } from '../store/auth';
@@ -36,6 +37,8 @@ export function PlansView({ variant }: { variant: Variant }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [history, setHistory] = useState<CreditKeyRecord[] | null | undefined>(undefined);
+  const [pick, setPick] = useState<Plan['id'] | null>(null);
+  const [copied, setCopied] = useState<boolean | null>(null);
 
   const userId = user?.id;
   useEffect(() => {
@@ -73,12 +76,22 @@ export function PlansView({ variant }: { variant: Variant }) {
   const isPro = profile?.plan === 'pro';
   const unlimited = exempt || isPro;
   const { trial, paid, total } = creditBreakdown(profile);
+  const out = Boolean(user && profile && !unlimited && total <= 0);
   const best = bestValuePlanId();
+  const chosen = PLANS.find((p) => p.id === pick) ?? PLANS.find((p) => p.id === best) ?? PLANS[PLANS.length - 1];
+  const acct = accountCode(user?.id);
+
+  // chép lời nhắn trước (vẫn trong cú bấm nên được quyền ghi bộ nhớ tạm) rồi mở Threads
+  const buy = () => {
+    const msg = `Chào Nhịp, mình muốn mua gói ${chosen.name} (${fmtVnd(chosen.priceVnd)}, ${chosen.credits} lượt).${acct ? ` Mã tài khoản: ${acct}.` : ''}`;
+    void copyText(msg).then(setCopied);
+    contact();
+  };
 
   return (
     <div className={`pl pl--${variant}`}>
       {user ? (
-        <section className="pl-hero" aria-labelledby={`${inputId}-bal`}>
+        <section className={'pl-hero' + (out ? ' pl-hero--out' : '')} aria-labelledby={`${inputId}-bal`}>
           <div className="pl-hero-txt">
             <h2 id={`${inputId}-bal`} className="pl-h">
               Lượt Trợ lý của bạn
@@ -93,9 +106,13 @@ export function PlansView({ variant }: { variant: Variant }) {
                 <p className="pl-big">
                   <b className="m-num">{total}</b> lượt còn lại
                 </p>
-                <p className="pl-sub m-num">
-                  {trial} lượt thử · {paid} lượt đã mua
-                </p>
+                {out ? (
+                  <p className="pl-sub">Đã hết lượt. Chọn một gói bên dưới để dùng tiếp Trợ lý; các trang khác vẫn dùng bình thường.</p>
+                ) : (
+                  <p className="pl-sub m-num">
+                    {trial} lượt thử · {paid} lượt đã mua
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -111,37 +128,40 @@ export function PlansView({ variant }: { variant: Variant }) {
 
       <section className="pl-sec" aria-labelledby={`${inputId}-plans`}>
         <h2 id={`${inputId}-plans`} className="pl-h">
-          Các gói
+          Chọn gói
         </h2>
         <ul className="pl-plans" aria-label="Các gói Trợ lý">
           {PLANS.map((p) => (
-            <li key={p.id} className={p.id === best ? 'pl-plan pl-plan--best' : 'pl-plan'}>
-              {p.id === best && <em className="pl-badge">{savingsPct(p) > 0 ? `Lợi hơn · −${savingsPct(p)}%` : 'Lợi hơn'}</em>}
-              <b>{p.name}</b>
-              <span className="pl-price">{fmtVnd(p.priceVnd)}</span>
-              <span className="pl-credits">{p.credits} lượt Trợ lý</span>
-              <span className="pl-pnote">{PLAN_NO_EXPIRY}</span>
+            <li key={p.id} className={'pl-plan' + (p.id === best ? ' pl-plan--best' : '') + (p.id === chosen.id ? ' on' : '')}>
+              <button type="button" className="pl-plan-pick" aria-pressed={p.id === chosen.id} onClick={() => setPick(p.id)}>
+                {p.id === best && <em className="pl-badge">{savingsPct(p) > 0 ? `Lợi hơn · −${savingsPct(p)}%` : 'Lợi hơn'}</em>}
+                <b>{p.name}</b>
+                <span className="pl-price">{fmtVnd(p.priceVnd)}</span>
+                <span className="pl-credits">{p.credits} lượt Trợ lý</span>
+                <span className="pl-pnote">{PLAN_NO_EXPIRY}</span>
+                <i className="pl-tick" aria-hidden="true" />
+              </button>
             </li>
           ))}
         </ul>
         <p className="pl-note">{PLAN_UNIT_NOTE}</p>
         <div className="pl-acts">
-          <button type="button" className={primary} onClick={contact}>
-            Liên hệ mua gói
+          <button type="button" className={primary + ' pl-buy'} onClick={buy}>
+            Mua gói {chosen.name} · {fmtVnd(chosen.priceVnd)}
           </button>
         </div>
-        <p className="pl-alt">
-          <b>Muốn thử thêm?</b> Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.{' '}
-          {CONTACT_THREADS_URL ? (
-            <a className="pl-mini" href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
-              Nhắn mình qua Threads
-            </a>
-          ) : (
-            <button type="button" className="pl-mini" onClick={openFeedback}>
-              Nhắn mình
-            </button>
-          )}
+        <p className="pl-copied" aria-live="polite">
+          {copied === true
+            ? 'Đã chép sẵn lời nhắn có tên gói và mã tài khoản. Dán vào tin nhắn Threads là xong.'
+            : copied === false
+              ? 'Chưa chép được lời nhắn, bạn gửi kèm mã tài khoản bên dưới nhé.'
+              : ''}
         </p>
+        <ol className="pl-steps" aria-label="Cách mua">
+          <li>Bấm Mua: Nhịp chép sẵn lời nhắn có mã tài khoản và mở Threads của mình.</li>
+          <li>Dán lời nhắn và chuyển khoản theo hướng dẫn mình gửi lại.</li>
+          <li>Nhận mã trong 24 giờ, nhập ở mục “Đã có mã?” bên dưới.</li>
+        </ol>
         {user && <AccountCode userId={user.id} buttonClass="pl-mini" />}
       </section>
 
@@ -240,6 +260,21 @@ export function PlansView({ variant }: { variant: Variant }) {
           )}
         </dl>
       </details>
+
+      <p className="pl-alt">
+        <span>
+          <b>Muốn thử thêm?</b> Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.
+        </span>
+        {CONTACT_THREADS_URL ? (
+          <a className="pl-mini" href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
+            Nhắn mình qua Threads
+          </a>
+        ) : (
+          <button type="button" className="pl-mini" onClick={openFeedback}>
+            Nhắn mình
+          </button>
+        )}
+      </p>
 
       <p className="pl-hint" style={{ paddingTop: 10 }}>
         <a href="/chinh-sach-rieng-tu" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>

@@ -69,13 +69,36 @@ describe('Trang Gói và lượt', () => {
     expect(document.body.textContent).not.toMatch(/cộng dồn/);
   });
 
-  it('liên hệ mua gói mở Threads ở tab mới, không mở hộp form trong app', async () => {
+  it('mua gói mở Threads ở tab mới, không mở hộp form trong app', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     await setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Liên hệ mua gói' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mua gói Pro · 59.000đ' }));
     expect(open).toHaveBeenCalledWith('https://www.threads.com/@a.fee_1011', '_blank', 'noopener,noreferrer');
     expect(useAuth.getState().feedbackModalOpen).toBe(false);
     open.mockRestore();
+  });
+
+  it('mặc định chọn gói lợi hơn; chọn gói khác thì nút mua đổi theo và lời nhắn chép sẵn có tên gói, mã tài khoản', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
+    await setup();
+    const picks = screen.getAllByRole('button', { pressed: true });
+    expect(picks).toHaveLength(1);
+    expect(picks[0]).toHaveTextContent('Pro');
+    fireEvent.click(screen.getByRole('button', { name: /^Nhẹ/ }));
+    expect(screen.getByRole('button', { name: /^Nhẹ/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Mua gói Nhẹ · 29.000đ' }));
+    expect(write).toHaveBeenCalledWith(expect.stringMatching(/gói Nhẹ \(29\.000đ, 40 lượt\).*Mã tài khoản: A1B2-C3D4/));
+    expect(await screen.findByText(/Đã chép sẵn lời nhắn/)).toBeInTheDocument();
+    open.mockRestore();
+  });
+
+  it('hết lượt thì thẻ số dư báo rõ và chuyển màu', async () => {
+    useAuth.setState({ profile: profile({ aiCredits: 3, aiPaidCredits: 0, aiUsed: 3 }) });
+    await setup();
+    expect(screen.getByText(/^Đã hết lượt\. Chọn một gói/)).toBeInTheDocument();
+    expect(document.querySelector('.pl-hero--out')).not.toBeNull();
   });
 
   it('dòng "Muốn thử thêm?" là một dòng phụ có liên kết Threads tab mới; chỉ một dòng mã tài khoản dùng chung', async () => {

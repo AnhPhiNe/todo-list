@@ -1,29 +1,6 @@
 import { useState } from 'react';
 import { accountCode } from '../lib/plans';
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    /* thử cách dự phòng */
-  }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  } catch {
-    return false;
-  }
-}
+import { copyText } from '../lib/clipboard';
 
 /** "Mã tài khoản: XXXX-XXXX" kèm nút sao chép, để người dùng gửi cho mình khi liên hệ. */
 export function AccountCode({ userId, buttonClass, label = 'Mã tài khoản' }: { userId: string | null | undefined; buttonClass: string; label?: string }) {
