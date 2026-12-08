@@ -79,10 +79,10 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
 
 ### Vết LangSmith (`agent/app/tracing.py`)
 
-Tắt mặc định. Bật bằng ba biến ở bước 4 (`LANGSMITH_TRACING=true`, `LANGSMITH_PROJECT=nhip-beta`, secret `LANGSMITH_API_KEY`); thiếu khóa thì mã không ghi gì. Mỗi lượt (`nhip-turn`) và mỗi lần duyệt (`nhip-resume`) có thẻ `nhip`, `beta`, `prompt-<phiên bản>` và siêu dữ liệu `prompt_version`, `deployment`, `thread_id` ngẫu nhiên của lượt. **Không gắn user_id, email hay token.**
+Tắt mặc định. Bật bằng ba biến môi trường thật của Space ở bước 4, không ghi vào `agent/.env` (`LANGSMITH_TRACING=true`, `LANGSMITH_PROJECT=nhip-beta`, secret `LANGSMITH_API_KEY`); thiếu khóa thì mã không ghi gì. Mỗi lượt (`nhip-turn`) và mỗi lần duyệt (`nhip-resume`) có thẻ `nhip`, `beta`, `prompt-<phiên bản>` và siêu dữ liệu `prompt_version`, `deployment`, `thread_id` ngẫu nhiên của lượt. **Không gắn user_id, email hay token.**
 
 - **Gì nằm trong vết:** lời nhắc, ảnh chụp dữ liệu gửi cho mô hình (việc, lịch, thói quen, mục tiêu, giờ bận Google, điều đã nhớ), chữ người dùng gõ, lời gọi công cụ và câu trả lời. Ảnh gửi kèm bị thay bằng chữ `[ảnh đã bỏ khỏi vết]` ngay trên máy chủ trước khi gửi đi. Nhật ký không bao giờ tới Trợ lý nên không có trong vết.
-- **Giữ 14 ngày:** đặt ở LangSmith, Settings → Projects → `nhip-beta` → retention (hoặc dùng loại trace "base" 14 ngày, mặc định của gói miễn phí). Việc này không do mã bảo đảm: **kiểm tay một lần** sau khi bật và khớp với chữ "14 ngày" trong `AssistantDataNotice.tsx`, `GoogleCalendarSettings.tsx`, `AccountPrivacy.tsx`, `docs/agent-design.md`.
+- **Giữ 14 ngày: CHƯA kiểm.** Thời hạn giữ do LangSmith quyết định (theo loại trace và gói của bạn), không do mã; API không cho đọc nên phải mở một vết trên giao diện LangSmith xem hạn hết hạn. **Kiểm tay một lần** sau khi bật và khớp với chữ "14 ngày" trong `AssistantDataNotice.tsx`, `GoogleCalendarSettings.tsx`, `AccountPrivacy.tsx`, `docs/agent-design.md`.
 - **Xóa tài khoản không xóa vết.** Vết không có định danh nên không tìm theo tài khoản được; chúng tự hết hạn. Câu này đã có ở màn hình dữ liệu AI và hộp xóa tài khoản.
 - **Kiểm sau khi bật:** gửi một lượt có ảnh, mở vết trên LangSmith, tìm `base64` hoặc `data:image` (không được có). Bộ chấm (`evals.run`) chỉ ghi vết khi chạy máy bạn có đặt các biến trên; chạy chấm thì không đặt `LANGSMITH_TRACING`.
 - **Tắt khẩn cấp:** đặt `LANGSMITH_TRACING=false` trên Space (khởi động lại tự áp).
