@@ -140,12 +140,14 @@ def authed(monkeypatch, priced):
     reserved: list[int] = []
     settles: list[int] = []
     extends: list[int] = []
+    credits_seen: list[int] = []
 
     async def fake_verify(_token, _settings):
         return VerifiedUser(user_id="u-1")
 
-    async def fake_reserve(_ticket, _dev, _ip, micros, _settings):
+    async def fake_reserve(_ticket, _dev, _ip, micros, _settings, *, credits=1):
         reserved.append(micros)
+        credits_seen.append(credits)
         return ConsumeResult(True, None, QuotaInfo("free", 5, 1, 4))
 
     async def fake_settle(_ticket, used, _refund, _settings, **_kw):
@@ -160,7 +162,7 @@ def authed(monkeypatch, priced):
     monkeypatch.setattr(main, "reserve_turn", fake_reserve)
     monkeypatch.setattr(main, "settle_turn", fake_settle)
     monkeypatch.setattr(main, "extend_turn", fake_extend)
-    return {"reserved": reserved, "extends": extends}
+    return {"reserved": reserved, "extends": extends, "credits": credits_seen}
 
 
 async def _post(body: dict) -> httpx.Response:
@@ -234,6 +236,8 @@ async def test_image_turn_reserves_image_tokens_on_every_step(authed, snap):
     # lượt có ảnh: giữ chỗ bước đầu và gia hạn bước 2 đều kèm phần ảnh; lượt thường như cũ
     assert authed["reserved"] == [STEP + IMAGE_EXTRA, STEP]
     assert authed["extends"] == [STEP + IMAGE_EXTRA]
+    # lượt có ảnh trừ 2 lượt, lượt thường 1
+    assert authed["credits"] == [main.IMAGE_TURN_CREDITS, 1] and main.IMAGE_TURN_CREDITS == 2
     assert image_reserve_micros(main.settings) == IMAGE_EXTRA
     assert all(_human_with_image(seen) for seen in model.seen[:2])
     assert not _human_with_image(model.seen[2])  # lượt sau (không ảnh) không còn ảnh

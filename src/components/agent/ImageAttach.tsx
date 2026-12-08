@@ -1,5 +1,6 @@
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { compressImage, ImageAttachError } from '../../lib/imageAttach';
+import { IMAGE_TURN_CREDITS } from '../../lib/plans';
 import type { Msg } from '../../store/assistant';
 
 /** Ảnh đang chờ gửi kèm câu hỏi: đã thu nhỏ, nén trên máy; chỉ giữ trong bộ nhớ của ô soạn. */
@@ -79,7 +80,7 @@ export function AttachButton({
         disabled={disabled}
         onClick={() => input.current?.click()}
         aria-label="Gửi kèm ảnh"
-        title="Gửi kèm ảnh: thời khóa biểu, lịch ca, tờ thông báo sự kiện…"
+        title={`Gửi kèm ảnh (tính ${IMAGE_TURN_CREDITS} lượt): thời khóa biểu, lịch ca, tờ thông báo sự kiện…`}
       >
         {children}
       </button>
@@ -113,7 +114,9 @@ export function AttachPreview({
               ×
             </button>
           </span>
-          <span className="ai-attach-note">Trợ lý sẽ đọc ảnh và soạn đề xuất để bạn duyệt. Ảnh không được lưu lại.</span>
+          <span className="ai-attach-note">
+            <b>Gửi kèm ảnh tính {IMAGE_TURN_CREDITS} lượt.</b> Trợ lý đọc ảnh rồi soạn đề xuất để bạn duyệt, ảnh không được lưu lại.
+          </span>
         </>
       )}
       {error && (

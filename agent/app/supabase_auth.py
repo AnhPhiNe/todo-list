@@ -264,19 +264,22 @@ def _ticket_payload(ticket: TurnTicket) -> dict[str, str]:
     return {"p_user_id": ticket.user_id, "p_request_id": ticket.request_id, "p_lease_id": ticket.lease_id}
 
 
-async def reserve_turn(ticket: TurnTicket, device_hash: str, ip_hash: str, reserved_micros: int, settings: Settings) -> ConsumeResult:
-    data = await _budget_rpc(
-        "reserve_beta_ai_turn",
-        {
-            **_ticket_payload(ticket),
-            "p_device_hash": device_hash,
-            "p_ip_hash": ip_hash,
-            "p_reserved_micros": reserved_micros,
-            "p_max_accounts_per_device": settings.max_accounts_per_device,
-            "p_ip_daily_limit": settings.ip_daily_ai_limit,
-        },
-        settings,
-    )
+async def reserve_turn(
+    ticket: TurnTicket, device_hash: str, ip_hash: str, reserved_micros: int, settings: Settings, *, credits: int = 1
+) -> ConsumeResult:
+    """Giữ chỗ một lượt. `credits`: số lượt trừ (lượt có ảnh là 2; DB chỉ trừ tối đa số lượt còn lại)."""
+    payload: dict[str, object] = {
+        **_ticket_payload(ticket),
+        "p_device_hash": device_hash,
+        "p_ip_hash": ip_hash,
+        "p_reserved_micros": reserved_micros,
+        "p_max_accounts_per_device": settings.max_accounts_per_device,
+        "p_ip_daily_limit": settings.ip_daily_ai_limit,
+    }
+    # chỉ gửi khi khác 1: DB chưa có migration image_turn_credits vẫn nhận lượt thường như cũ
+    if credits != 1:
+        payload["p_credits"] = credits
+    data = await _budget_rpc("reserve_beta_ai_turn", payload, settings)
     if not isinstance(data, dict):
         return ConsumeResult(False, "unavailable")
     quota = _read_quota(data.get("quota"))

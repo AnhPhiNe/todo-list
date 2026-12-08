@@ -45,11 +45,11 @@ describe('Trang Gói và lượt', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Gói và lượt' })).toBeInTheDocument();
     expect(screen.getByText('62')).toBeInTheDocument();
     expect(screen.getByText('2 lượt thử · 60 lượt đã mua')).toBeInTheDocument();
-    expect(screen.getByText('Mỗi lượt là một lần nhờ Trợ lý. Duyệt đề xuất không tốn lượt.')).toBeInTheDocument();
+    expect(screen.getByText('Mỗi lượt là một lần nhờ Trợ lý, gửi kèm ảnh tính 2 lượt. Duyệt đề xuất không tốn lượt.')).toBeInTheDocument();
     expect(screen.getByText('29.000đ')).toBeInTheDocument();
     expect(screen.getByText('59.000đ')).toBeInTheDocument();
-    expect(screen.getByText('40 lượt Trợ lý')).toBeInTheDocument();
-    expect(screen.getByText('100 lượt Trợ lý')).toBeInTheDocument();
+    expect(screen.getByText('30 lượt Trợ lý')).toBeInTheDocument();
+    expect(screen.getByText('75 lượt Trợ lý')).toBeInTheDocument();
     expect(screen.getAllByText('Không hết hạn')).toHaveLength(2);
     expect(screen.getByText('Lợi hơn · −19%')).toBeInTheDocument();
     expect(screen.queryByText(/Tiết kiệm/)).toBeNull();
@@ -75,7 +75,7 @@ describe('Trang Gói và lượt', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Liên hệ mua gói Pro' }));
     expect(open).not.toHaveBeenCalled();
     const panel = screen.getByRole('region', { name: 'Liên hệ mua gói' });
-    expect(panel).toHaveTextContent(/Mình muốn mua gói Pro \(59\.000đ, 100 lượt\)\. Mã tài khoản: A1B2-C3D4\./i);
+    expect(panel).toHaveTextContent(/Mình muốn mua gói Pro \(59\.000đ, 75 lượt\)\. Mã tài khoản: A1B2-C3D4\./i);
     expect(panel).toHaveTextContent(/bấm Nhắn tin/);
     fireEvent.click(screen.getByRole('button', { name: 'Mở Threads' }));
     expect(open).toHaveBeenCalledWith('https://www.threads.com/@a.fee_1011', '_blank', 'noopener,noreferrer');
@@ -98,7 +98,7 @@ describe('Trang Gói và lượt', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Nhẹ/ }));
     expect(screen.getByRole('button', { name: /^Nhẹ/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Liên hệ mua gói Nhẹ' }));
-    expect(write).toHaveBeenCalledWith(expect.stringMatching(/gói Nhẹ \(29\.000đ, 40 lượt\).*Mã tài khoản: A1B2-C3D4/));
+    expect(write).toHaveBeenCalledWith(expect.stringMatching(/gói Nhẹ \(29\.000đ, 30 lượt\).*Mã tài khoản: A1B2-C3D4/));
     expect(await screen.findByText('Đã chép lời nhắn mua gói Nhẹ')).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();

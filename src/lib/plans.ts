@@ -9,8 +9,10 @@ export interface Plan {
 }
 
 export const PLANS: readonly Plan[] = [
-  { id: 'nhe', name: 'Nhẹ', priceVnd: 29000, credits: 40, note: 'khoảng 1–2 lần/ngày trong 1 tháng' },
-  { id: 'pro', name: 'Pro', priceVnd: 59000, credits: 100, note: 'khoảng 3 lần/ngày trong 1 tháng' },
+  // 09/12/2026 (chủ dự án duyệt): 40 → 30 và 100 → 75 lượt, giữ giá; lượt thường tốn ~0,012 USD, lượt có ảnh ~0,025 USD.
+  // Đổi số lượt ở đây thì đổi cả lệnh tạo mã trong docs/DEPLOY.md.
+  { id: 'nhe', name: 'Nhẹ', priceVnd: 29000, credits: 30, note: 'khoảng 1 lần/ngày trong 1 tháng' },
+  { id: 'pro', name: 'Pro', priceVnd: 59000, credits: 75, note: 'khoảng 2–3 lần/ngày trong 1 tháng' },
 ];
 
 
@@ -33,11 +35,13 @@ export const REFUND_NOTE: readonly string[] = [
 /** Dòng trên mỗi thẻ gói. */
 export const PLAN_NO_EXPIRY = 'Không hết hạn';
 /** Dòng giải thích lượt dưới hai thẻ gói. */
-export const PLAN_UNIT_NOTE = 'Mỗi lượt là một lần nhờ Trợ lý. Duyệt đề xuất không tốn lượt.';
+export const PLAN_UNIT_NOTE = 'Mỗi lượt là một lần nhờ Trợ lý, gửi kèm ảnh tính 2 lượt. Duyệt đề xuất không tốn lượt.';
+/** Số lượt trừ cho một lần hỏi có ảnh gửi kèm; khớp IMAGE_TURN_CREDITS ở agent/app/main.py. */
+export const IMAGE_TURN_CREDITS = 2;
 export const PLAN_FREE_NOTE = 'Duyệt đề xuất không tốn lượt.';
 export const SUPPORT_PLEDGE = 'Nhịp do một bạn sinh viên làm. Mình thường trả lời trong 24 giờ.';
 
-/** Giá mỗi lượt, làm tròn đến chục đồng (59000 / 100 -> 590). */
+/** Giá mỗi lượt, làm tròn đến chục đồng (59000 / 75 -> 790). */
 export function perCreditVnd(p: Plan): number {
   return Math.round(p.priceVnd / Math.max(1, p.credits) / 10) * 10;
 }
@@ -61,7 +65,7 @@ export function fmtVnd(n: number): string {
   return `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
 }
 
-/** "29.000đ · 40 lượt · khoảng 1–2 lần/ngày" */
+/** "29.000đ · 30 lượt · khoảng 1 lần/ngày" */
 export function planLine(p: Plan): string {
   return `${fmtVnd(p.priceVnd)} · ${p.credits} lượt · ${p.note}`;
 }
