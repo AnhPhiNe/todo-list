@@ -26,9 +26,9 @@ describe('GoalsPage', () => {
     fireEvent.click(header);
     expect(header).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByPlaceholderText('Thêm việc…')).not.toBeInTheDocument();
-    // nhãn "Đang làm" đã bỏ (chặng đang làm tự mở sẵn); các chặng sau vẫn có tiêu đề riêng
-    expect(screen.queryByText('Đang làm')).not.toBeInTheDocument();
-    expect(screen.getByText('Các chặng sau')).toBeInTheDocument();
+    // mỗi chặng ghi rõ trạng thái bằng chữ, kể cả khi thu gọn
+    expect(screen.getByText('Đang làm')).toBeInTheDocument();
+    expect(screen.getAllByText('Sắp tới').length).toBeGreaterThan(0);
 
     fireEvent.click(header);
     expect(header).toHaveAttribute('aria-expanded', 'true');
@@ -111,8 +111,7 @@ describe('GoalsPage · thói quen giúp đạt mục tiêu', () => {
   it('gắn thói quen có sẵn, thấy tiến độ tuần, bỏ gắn, tạo thói quen mới gắn sẵn', () => {
     renderPage();
     const g = data().goals[0];
-    expect(screen.getByText('Thói quen giúp đạt mục tiêu')).toBeInTheDocument();
-    expect(screen.getByText('Chưa có thói quen nào đi kèm.')).toBeInTheDocument();
+    expect(screen.getByText('Thói quen đi kèm')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gắn thói quen có sẵn' }));
     const pick = screen.getByRole('group', { name: 'Chọn thói quen để gắn' });
@@ -141,5 +140,28 @@ describe('GoalsPage · thói quen giúp đạt mục tiêu', () => {
     expect(opt).toHaveTextContent(`đang ở “${g2.title}”`);
     fireEvent.click(opt);
     expect(data().habits.find((h) => h.name === 'Thể dục')?.goalId).toBe(g1.id);
+  });
+});
+
+describe('GoalsPage · các chặng', () => {
+  it('luôn hiện đủ các chặng kèm trạng thái, hiện cả việc đã xong, bảng bên dùng đúng chữ của form', () => {
+    renderPage();
+    const g = data().goals[0];
+    // không còn nút gộp hay ẩn nào bắt người dùng đoán
+    expect(screen.queryByRole('button', { name: /Xem lại|Ẩn chặng|Thu gọn/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /việc đã xong/ })).toBeNull();
+    // chặng đã xong vẫn nằm đúng chỗ trong danh sách
+    expect(screen.getByText(g.milestones[0].title, { selector: '.sn' })).toBeInTheDocument();
+    expect(screen.getByText('Đã xong', { selector: '.smeta-ok' })).toBeInTheDocument();
+    expect(screen.getByText(`Đã xong 1/${g.milestones.length} chặng`)).toBeInTheDocument();
+    expect(screen.queryByText(/tự được đánh dấu ✓/)).toBeNull();
+    // việc đã xong của chặng đang làm hiện sẵn, đánh dấu đã chọn
+    expect(screen.getAllByRole('checkbox', { checked: true }).length).toBeGreaterThan(0);
+    // bảng bên
+    expect(screen.getByText(/^Xong \d+\/\d+ việc/)).toBeInTheDocument();
+    expect(screen.getByText('Xong khi đạt')).toBeInTheDocument();
+    expect(screen.getByText('Hạn chót')).toBeInTheDocument();
+    expect(screen.getByText('Dành mỗi tuần')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đã đạt sớm? Đánh dấu hoàn thành' })).toBeInTheDocument();
   });
 });
