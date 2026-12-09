@@ -18,6 +18,7 @@ import { useClock } from '../lib/useClock';
 import { BottomSheet } from '../mobile/BottomSheet';
 import { useStore } from '../store/store';
 import { InAppBrowserNotice } from './InAppBrowserNotice';
+import { copyText } from '../lib/clipboard';
 import './install.css';
 
 /** Nút Chia sẻ của Safari: ô vuông hở đỉnh, mũi tên đi lên. */
@@ -161,6 +162,89 @@ export function InstallGuideSheet({ open, onClose, onDone }: { open: boolean; on
           {onDone && (
             <button type="button" className="m-btn" onClick={onDone}>
               Mình đã thêm rồi
+            </button>
+          )}
+          <button type="button" className="m-btn m-btn--primary" onClick={onClose}>
+            Đã hiểu
+          </button>
+        </div>
+      </div>
+    </BottomSheet>,
+    document.body,
+  );
+}
+
+/**
+ * Dòng "Cài Nhịp" cố định trong Menu: cài theo cách nào trên máy này (null khi đã cài hoặc đang chạy như app).
+ * Khác thẻ mời ở Hôm nay: không chờ lúc thích hợp, không tính "Để sau", và có cách cài tay khi trình duyệt
+ * chưa cho hộp cài (Chrome vừa bị từ chối, Samsung Internet, Firefox...).
+ */
+export type InstallHelpKind = 'prompt' | 'ios' | 'inapp' | 'manual';
+export function useInstallHelpKind(): InstallHelpKind | null {
+  const deferred = useInstall((s) => s.deferred);
+  const installed = useInstall((s) => s.installed);
+  const env = currentInstallEnv();
+  if (env.standalone || installed) return null;
+  if (env.inApp) return 'inapp';
+  if (env.ios) return 'ios';
+  return deferred ? 'prompt' : 'manual';
+}
+
+/** Bảng hướng dẫn mở từ Menu: iPhone (3 bước Chia sẻ), cài tay ở Android, hoặc nhắc mở bằng Safari/Chrome. */
+export function InstallHelpSheet({ kind, onClose }: { kind: Exclude<InstallHelpKind, 'prompt'> | null; onClose: () => void }) {
+  const say = useStore((s) => s.say);
+  const [last, setLast] = useState(kind);
+  if (kind && kind !== last) setLast(kind);
+  const shown = kind ?? last;
+  const copyLink = async () => {
+    const ok = await copyText(window.location.origin + '/');
+    say(ok ? 'Đã sao chép link. Dán vào Safari hoặc Chrome nhé.' : 'Hãy sao chép link ở thanh địa chỉ rồi mở bằng Safari hoặc Chrome nhé.');
+  };
+  if (typeof document === 'undefined') return null;
+  if (shown === 'ios') {
+    return <InstallGuideSheet open={kind === 'ios'} onClose={onClose} onDone={() => { onClose(); dismissInstall(); }} />;
+  }
+  const inApp = shown === 'inapp';
+  return createPortal(
+    <BottomSheet open={kind === 'manual' || kind === 'inapp'} onClose={onClose} label="Cài Nhịp lên màn hình chính">
+      <div className="m-sheet-body inst-sheet">
+        <div className="m-sheet-head">
+          <h3>Cài Nhịp lên màn hình chính</h3>
+          <button type="button" className="m-icon-btn" aria-label="Đóng hướng dẫn" onClick={onClose}>
+            <CloseGlyph />
+          </button>
+        </div>
+        {inApp ? (
+          <ol className="inst-manual">
+            <li>
+              <b>Mở Nhịp bằng Safari hoặc Chrome</b>
+              <span>Bạn đang xem trong trình duyệt của ứng dụng khác (Threads, Facebook, Zalo...), ở đây không cài được và dữ liệu dễ mất. Bấm ••• rồi chọn Mở bằng trình duyệt, hoặc sao chép link dán vào Safari/Chrome.</span>
+            </li>
+            <li>
+              <b>Vào Menu, chọn “Cài Nhịp” lần nữa</b>
+              <span>Lúc đó Nhịp sẽ chỉ đúng cách cài cho máy của bạn.</span>
+            </li>
+          </ol>
+        ) : (
+          <ol className="inst-manual">
+            <li>
+              <b>Mở menu của trình duyệt</b>
+              <span>Chrome: nút ⋮ ở góc trên bên phải. Samsung Internet: nút ☰ ở thanh dưới.</span>
+            </li>
+            <li>
+              <b>Chọn “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”</b>
+              <span>Tên mục khác nhau tùy trình duyệt. Chưa thấy thì tải lại trang rồi thử lại.</span>
+            </li>
+            <li>
+              <b>Mở Nhịp từ biểu tượng mới</b>
+              <span>Từ giờ Nhịp chạy toàn màn hình, dữ liệu vẫn giữ nguyên.</span>
+            </li>
+          </ol>
+        )}
+        <div className="inst-sheet-act">
+          {inApp && (
+            <button type="button" className="m-btn" onClick={() => void copyLink()}>
+              Sao chép link
             </button>
           )}
           <button type="button" className="m-btn m-btn--primary" onClick={onClose}>

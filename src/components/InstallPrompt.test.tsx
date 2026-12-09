@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { readInstallPref, useInstall, useInstallPref, type BeforeInstallPromptEvent } from '../lib/install';
-import { MobileInstallCard, RailInstallCard } from './InstallPrompt';
+import { InstallHelpSheet, MobileInstallCard, RailInstallCard } from './InstallPrompt';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
 const CHROME = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
@@ -93,5 +93,17 @@ describe('RailInstallCard', () => {
     useInstall.setState({ deferred: e as unknown as BeforeInstallPromptEvent });
     rerender(<RailInstallCard busy={false} />);
     expect(screen.getByRole('button', { name: 'Cài Nhịp' })).toBeInTheDocument();
+  });
+});
+
+describe('InstallHelpSheet (Menu > Cài Nhịp)', () => {
+  it('iPhone hiện 3 bước Chia sẻ; trong Threads nhắc mở bằng Safari/Chrome và có nút Sao chép link', () => {
+    useUa(IPHONE);
+    const { rerender } = render(<InstallHelpSheet kind="ios" onClose={() => {}} />);
+    expect(screen.getByRole('dialog', { name: 'Thêm Nhịp vào Màn hình chính' })).toHaveTextContent('Chạm nút Chia sẻ');
+    rerender(<InstallHelpSheet kind="inapp" onClose={() => {}} />);
+    const sheet = screen.getByRole('dialog', { name: 'Cài Nhịp lên màn hình chính' });
+    expect(sheet).toHaveTextContent('Mở Nhịp bằng Safari hoặc Chrome');
+    expect(within(sheet).getByRole('button', { name: 'Sao chép link' })).toBeInTheDocument();
   });
 });

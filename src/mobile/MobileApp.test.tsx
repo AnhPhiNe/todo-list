@@ -142,6 +142,15 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();
   });
 
+  it('Menu luôn có lối Cài Nhịp: trình duyệt chưa cho hộp cài thì hiện cách cài tay', async () => {
+    await renderMobile('/hom-nay');
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
+    const help = await screen.findByRole('dialog', { name: 'Cài Nhịp lên màn hình chính' });
+    expect(help).toHaveTextContent('Cài đặt ứng dụng');
+    fireEvent.click(within(help).getByRole('button', { name: 'Đã hiểu' }));
+  });
+
   it('Bắt đầu với Nhịp: thẻ nằm trong Hôm nay (không còn nút nổi), ẩn được và mở lại từ Menu kèm tiến độ', async () => {
     useStore.setState({ data: emptyData() });
     localStorage.setItem('nhip-start', 'on');
