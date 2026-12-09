@@ -8,6 +8,8 @@ import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/S
 import { Welcome, isWelcomed } from '../components/Welcome';
 import { StartGuide, useGuideStatus } from '../components/StartGuide';
 import { openGuide } from '../lib/onboarding';
+import { InstallHelpSheet, useInstallHelpKind, type InstallHelpKind } from '../components/InstallPrompt';
+import { promptInstall } from '../lib/install';
 import { CONTACT_THREADS_URL, SUPPORT_PLEDGE } from '../lib/plans';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
@@ -128,6 +130,10 @@ export function MobileShell() {
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
   // làm xong cả 5 bước thì thôi hiện "Hướng dẫn bắt đầu" trong Menu cho gọn
   const guide = useGuideStatus();
+  // Menu luôn có lối cài Nhịp khi chưa cài (thẻ mời ở Hôm nay có thể đã bị ẩn hoặc Chrome chưa cho hộp cài)
+  const installKind = useInstallHelpKind();
+  const [installHelp, setInstallHelp] = useState<Exclude<InstallHelpKind, 'prompt'> | null>(null);
+  const say = useStore((s) => s.say);
 
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const [moreOpen, setMoreOpen] = useState(false);
@@ -287,6 +293,18 @@ export function MobileShell() {
             }}>
               <MIcon name="gear" size={17} /> <span>Cài đặt</span> <i aria-hidden="true">›</i>
             </button>
+            {installKind && (
+              <button type="button" className="m-hub-row" onClick={() => {
+                setMoreOpen(false);
+                if (installKind !== 'prompt') return setInstallHelp(installKind);
+                void promptInstall().then((r) => {
+                  if (r === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính nhé.');
+                  else if (r === 'unavailable') setInstallHelp('manual');
+                });
+              }}>
+                <MIcon name="install" size={17} /> <span>Cài Nhịp lên màn hình chính</span> <i aria-hidden="true">›</i>
+              </button>
+            )}
             {!guide.all && (
               <button type="button" className="m-hub-row" aria-label={`Hướng dẫn bắt đầu, xong ${guide.count} trên ${guide.total} bước`} onClick={() => {
                 setMoreOpen(false);
@@ -323,6 +341,7 @@ export function MobileShell() {
       </BottomSheet>
 
       <MobileSearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <InstallHelpSheet kind={installHelp} onClose={() => setInstallHelp(null)} />
       <BottomSheet open={settingsOpen} onClose={closeSettings} label="Cài đặt" surfaceClassName="settings-shell">
         <SettingsHeader onClose={closeSettings} />
         <SettingsContent variant="mobile" onClose={closeSettings} plans={<PlansRow onGo={closeSettings} />} />
