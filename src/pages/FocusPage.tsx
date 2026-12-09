@@ -10,7 +10,6 @@ import {
   fmtTimer,
   focusChoices,
   fractionLeft,
-  isOver,
   isPaused,
   isPreset,
   labelOfTitle,
@@ -31,7 +30,7 @@ import { useClock } from '../lib/useClock';
 import { captureTask, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../store/focus';
 import { workspaceKey } from '../store/workspace';
 import { useStore } from '../store/store';
-import { Dial } from './focus/Dial';
+import { Dial, FocusBurst } from './focus/Dial';
 import { CustomRow } from './focus/CustomRow';
 import { AURA, SOUNDS, setVolume, startSound, stopAllAudio, stopSound, type Sound } from './focus/audio';
 import { Side } from './focus/Side';
@@ -74,6 +73,7 @@ export function FocusPage() {
   const [vol, setVol] = useState(65);
   const volRef = useRef(vol);
   volRef.current = vol;
+  const sndAnchor = useRef<HTMLDivElement>(null);
 
   const [zen, setZen] = useState(false);
   const [cap, setCap] = useState('');
@@ -104,7 +104,6 @@ export function FocusPage() {
         startWork(w, w, q.work !== null ? suggestBreak(q.work) : brk, q.title || pick.title, labelId);
       }
     }
-    // xóa tham số để tải lại trang không đè lên lựa chọn sau đó
     setSp(
       (prev) => {
         const n = new URLSearchParams(prev);
@@ -145,8 +144,7 @@ export function FocusPage() {
     };
   }, [ticking, end]);
 
-  /* Hết giờ do bộ theo dõi ở khung chung xử lý (ghi phiên, chuông); trang chỉ theo trạng thái đã lưu,
-     cả khi tab khác đổi phiên lẫn khi bộ theo dõi vừa ghi xong. */
+  /* Hết giờ do bộ theo dõi ở khung chung xử lý (ghi phiên, chuông); trang chỉ theo trạng thái đã lưu. */
   useEffect(() => {
     const sync = () => {
       const stored = loadRun();
@@ -163,6 +161,26 @@ export function FocusPage() {
       window.removeEventListener(RUN_EVENT, sync);
     };
   }, []);
+
+  /* đóng popover âm thanh khi bấm ra ngoài hoặc nhấn Esc */
+  useEffect(() => {
+    if (!sndOpen) return;
+    const away = (e: MouseEvent) => {
+      if (sndAnchor.current && !sndAnchor.current.contains(e.target as Node)) setSndOpen(false);
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setSndOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [sndOpen]);
 
   /* khi xong hẳn hoặc dừng thì giữ lại việc và thời lượng của phiên vừa rồi cho lần sau */
   const settle = (r: FocusRun) => {
@@ -215,15 +233,34 @@ export function FocusPage() {
     savePrefs({ work: w, brk: b });
   };
 
+  /* phím tắt Space để bắt đầu / tạm dừng / tiếp tục khi không đang gõ hoặc đứng trên nút */
+  const spaceAction = useRef<() => void>(() => undefined);
+  spaceAction.current = () => {
+    if (!run) startWork();
+    else if (!run.ended) togglePause();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName))) return;
+      e.preventDefault();
+      spaceAction.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   /* ---------- hiển thị ---------- */
   const active = run !== null;
   const ended = !!run?.ended;
   const paused = !!run && isPaused(run);
   const isBrk = run?.phase === 'break';
-  // hết giờ một phiên làm việc đủ thời lượng: vòng sáng tỏa một lần
-  const burstOn = useJustChanged(ended && !isBrk, 800) && ended && !isBrk;
+  // hết giờ một phiên làm việc đủ thời lượng: vòng sáng & tia sao tỏa một lần
+  const burstOn = useJustChanged(ended && !isBrk, 1050) && ended && !isBrk;
   const left = run ? leftSeconds(run, now) : work * 60;
-  const frac = run ? fractionLeft(run, now) : 1;
+  const frac = run ? (ended ? 0 : fractionLeft(run, now)) : 1;
   const running = active && !ended && !paused;
   const shown = run ? { title: run.title, labelId: run.labelId } : pick;
 
@@ -281,7 +318,6 @@ export function FocusPage() {
     if (!zen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
-      // đang có hộp thoại (Ctrl K, Cài đặt...) thì Esc thuộc về hộp thoại đó
       if (document.querySelector('[aria-modal="true"]')) return;
       setZen(false);
     };
@@ -295,26 +331,32 @@ export function FocusPage() {
   };
   const closePicker = useCallback(() => setPickOpen(false), []);
 
-  const auraStyle = isBrk ? undefined : ({ ['--a1' as string]: AURA[snd][0], ['--a2' as string]: AURA[snd][1] } as React.CSSProperties);
+  const auraStyle = isBrk && active ? undefined : ({ ['--a1' as string]: AURA[snd][0], ['--a2' as string]: AURA[snd][1] } as React.CSSProperties);
   const sndLabel = SOUNDS.find((s) => s.id === snd)?.long ?? 'Tắt';
-  const rootCls = ['pg-focus', running ? 'run' : '', isBrk && active ? 'brk' : '', zen ? 'zen' : ''].filter(Boolean).join(' ');
+  const rootCls = ['pg-focus', active ? 'act' : '', running ? 'run' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', zen ? 'zen' : ''].filter(Boolean).join(' ');
 
   return (
     <div className={rootCls} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      {/* số giờ hôm nay đã có ở cột phải, tiêu đề không nhắc lại */}
       <PageHeader title="Tập trung">
-        <button className="b sm" type="button" aria-pressed={zen} title="Ẩn các thanh phụ để tập trung trọn vẹn (Esc để thoát)" onClick={() => setZen((z) => !z)}>
+        <button className={'b sm zenbtn' + (zen ? ' on' : '')} type="button" aria-pressed={zen} title="Ẩn các thanh phụ để tập trung trọn vẹn (Esc để thoát)" onClick={() => setZen((z) => !z)}>
           <svg className="i" viewBox="0 0 24 24" style={{ width: 15, height: 15 }} aria-hidden="true">
             <path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3" />
           </svg>
           <span>{zen ? 'Thoát chế độ yên tĩnh' : 'Không gian yên tĩnh'}</span>
+          {zen && <kbd>Esc</kbd>}
         </button>
       </PageHeader>
 
       <div className="body">
         <section className="main" aria-label="Phiên tập trung">
           <div className="aura" aria-hidden="true" style={auraStyle} />
-          <div className="aura2" aria-hidden="true" />
+          <div className="orbit" aria-hidden="true">
+            <svg viewBox="0 0 332 332" fill="none">
+              <circle cx="166" cy="166" r="160" stroke="rgba(255,255,255,0.09)" strokeWidth="1" strokeDasharray="3 9" />
+              <circle cx="166" cy="6" r="2.2" fill="rgba(255,232,176,0.75)" />
+              <circle cx="166" cy="326" r="1.6" fill="rgba(158,194,255,0.55)" />
+            </svg>
+          </div>
 
           <TaskPicker
             value={shown}
@@ -329,10 +371,13 @@ export function FocusPage() {
           />
 
           <div className={'ring' + (isBrk && active ? ' brk' : '')}>
-            <Dial frac={frac} brk={!!isBrk && active} />
-            {burstOn && <i className="burst" aria-hidden="true" />}
+            <Dial frac={frac} brk={!!isBrk && active} running={running} paused={paused} />
+            {burstOn && <FocusBurst brk={!!isBrk} />}
             <div className="tx">
-              <div className="phase">{phaseTxt}</div>
+              <div className="phase">
+                <span className="pdot" aria-hidden="true" />
+                {phaseTxt}
+              </div>
               <div className="tm" role="timer" aria-live="off">
                 {fmtTimer(left)}
               </div>
@@ -343,37 +388,39 @@ export function FocusPage() {
           </div>
 
           <div className="ctrls">
-            <div className="seg modes" role="group" aria-label="Độ dài phiên">
-              {PRESETS.map((p) => (
+            <div className="presets-wrap">
+              <div className="seg modes" role="group" aria-label="Độ dài phiên">
+                {PRESETS.map((p) => (
+                  <button
+                    key={p.work}
+                    type="button"
+                    aria-pressed={!custom && work === p.work && brk === p.brk}
+                    className={!custom && work === p.work && brk === p.brk ? 'on' : ''}
+                    disabled={active}
+                    onClick={() => {
+                      setCustom(false);
+                      setCustomFocus(false);
+                      setMode(p.work, p.brk);
+                    }}
+                  >
+                    {p.work} phút
+                  </button>
+                ))}
                 <button
-                  key={p.work}
                   type="button"
-                  aria-pressed={!custom && work === p.work && brk === p.brk}
-                  className={!custom && work === p.work && brk === p.brk ? 'on' : ''}
+                  aria-pressed={custom}
+                  className={custom ? 'on' : ''}
                   disabled={active}
                   onClick={() => {
-                    setCustom(false);
-                    setCustomFocus(false);
-                    setMode(p.work, p.brk);
+                    setCustom(true);
+                    setCustomFocus(true);
                   }}
                 >
-                  {p.work} phút
+                  Tùy chỉnh
                 </button>
-              ))}
-              <button
-                type="button"
-                aria-pressed={custom}
-                className={custom ? 'on' : ''}
-                disabled={active}
-                onClick={() => {
-                  setCustom(true);
-                  setCustomFocus(true);
-                }}
-              >
-                Tùy chỉnh
-              </button>
+              </div>
+              {custom && !active && <CustomRow work={work} brk={brk} autoFocus={customFocus} onWork={(n) => setMode(n, brk)} onBrk={(n) => setMode(work, n)} />}
             </div>
-            {custom && !active && <CustomRow work={work} brk={brk} autoFocus={customFocus} onWork={(n) => setMode(n, brk)} onBrk={(n) => setMode(work, n)} />}
 
             <div className="ctl">
               {!run && (
@@ -415,31 +462,55 @@ export function FocusPage() {
                 </>
               )}
             </div>
-          </div>
 
-          <div className={'sndbox' + (sndOpen ? ' show' : '')} id="fc-snd">
-            <div className="snd" role="group" aria-label="Âm thanh nền">
-              {SOUNDS.map((s) => (
-                <button key={s.id || 'off'} type="button" className={snd === s.id ? 'on' : ''} aria-pressed={snd === s.id} onClick={() => setSnd(s.id)}>
-                  <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d={SOUND_ICONS[s.id]} />
-                  </svg>
-                  {s.label}
-                </button>
-              ))}
-            </div>
-            <div className={'vol' + (snd ? ' show' : '')} title="Âm lượng nền">
-              <input type="range" min={10} max={100} value={vol} aria-label="Âm lượng âm thanh nền" onChange={(e) => setVol(+e.target.value)} />
-            </div>
+            {!ended && (
+              <div className="kbd-hint" aria-hidden="true">
+                Bấm <kbd>Space</kbd> để {active ? (paused ? 'tiếp tục' : 'tạm dừng') : 'bắt đầu nhanh'}
+              </div>
+            )}
           </div>
 
           <div className="tools">
-            <button className="sndT" type="button" aria-expanded={sndOpen} aria-controls="fc-snd" aria-label={`Âm thanh nền: ${sndLabel}`} onClick={() => setSndOpen((o) => !o)}>
-              <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 18V6l10-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              Âm thanh nền · <span>{sndLabel}</span>
-            </button>
+            <div className="snd-anchor" ref={sndAnchor}>
+              <div className={'sndbox' + (sndOpen ? ' show' : '')} id="fc-snd">
+                <div className="snd" role="group" aria-label="Âm thanh nền">
+                  {SOUNDS.map((s) => (
+                    <button key={s.id || 'off'} type="button" className={snd === s.id ? 'on' : ''} aria-pressed={snd === s.id} onClick={() => setSnd(s.id)}>
+                      <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d={SOUND_ICONS[s.id]} />
+                      </svg>
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+                <div className={'vol' + (snd ? ' show' : '')} title="Âm lượng nền">
+                  <span>Âm lượng</span>
+                  <input type="range" min={10} max={100} value={vol} aria-label="Âm lượng âm thanh nền" onChange={(e) => setVol(+e.target.value)} />
+                  <span className="vol-v">{vol}%</span>
+                </div>
+              </div>
+              <button
+                className={'sndT' + (playing ? ' on' : '')}
+                type="button"
+                aria-expanded={sndOpen}
+                aria-controls="fc-snd"
+                aria-label={`Âm thanh nền: ${sndLabel}`}
+                onClick={() => setSndOpen((o) => !o)}
+              >
+                {playing ? (
+                  <span className="fc-eq" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                ) : (
+                  <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 18V6l10-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                )}
+                Âm thanh nền · <span>{sndLabel}</span>
+              </button>
+            </div>
             <label className="cap">
               <Icon name="inbox" />
               <input
@@ -467,8 +538,8 @@ export function FocusPage() {
           now={nowMin}
           next={next}
           running={active}
+          runningWork={running && !isBrk}
           onPickNext={pickNext}
-          onStart={() => startWork()}
         />
       </div>
     </div>

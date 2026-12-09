@@ -1,0 +1,107 @@
+/* Hiệu ứng dùng chung cho Dial, vòng sáng hoàn thành và 3 vạch sóng âm (Desktop & Mobile) */
+.dial .dial-arc {
+  transition: opacity 0.3s ease;
+}
+.dial .dial-arc.smooth {
+  transition: stroke-dashoffset 0.9s linear, opacity 0.3s ease;
+}
+.dial.is-run .dial-lead-halo {
+  animation: fc-dotPulse 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes fc-dotPulse {
+  0%, 100% { opacity: 0.38; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.36); }
+}
+
+.fc-burst-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.fc-burst-ring {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 226, 150, 0.9);
+  box-shadow: 0 0 36px 8px rgba(255, 210, 122, 0.42), inset 0 0 24px rgba(255, 210, 122, 0.22);
+  animation: fc-burstOut 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fc-burst-wrap.brk .fc-burst-ring {
+  border-color: rgba(168, 245, 206, 0.9);
+  box-shadow: 0 0 36px 8px rgba(124, 227, 176, 0.38);
+}
+@keyframes fc-burstOut {
+  0% { transform: scale(0.94); opacity: 0.95; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+
+.fc-sparks {
+  position: absolute;
+  inset: -14px;
+  pointer-events: none;
+}
+.fc-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #FFE8B0;
+  box-shadow: 0 0 10px rgba(255, 226, 150, 0.88);
+  animation: fc-sparkFly 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fc-burst-wrap.brk .fc-spark {
+  background: #CFFBE4;
+  box-shadow: 0 0 10px rgba(124, 227, 176, 0.85);
+}
+@keyframes fc-sparkFly {
+  0% { transform: translate(-50%, -50%) rotate(var(--ang)) translateY(-112px) scale(0.4); opacity: 0; }
+  22% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(var(--ang)) translateY(calc(-112px - var(--dist))) scale(0); opacity: 0; }
+}
+
+.fc-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 15px;
+  height: 13px;
+  flex: none;
+}
+.fc-eq i {
+  width: 2.5px;
+  height: 4px;
+  border-radius: 99px;
+  background: #FFE29E;
+  display: block;
+  animation: fc-eqDance 1.1s ease-in-out infinite;
+}
+.fc-eq i:nth-child(2) {
+  animation-delay: 0.22s;
+  height: 10px;
+}
+.fc-eq i:nth-child(3) {
+  animation-delay: 0.44s;
+  height: 6px;
+}
+@keyframes fc-eqDance {
+  0%, 100% { height: 4px; }
+  50% { height: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dial.is-run .dial-lead-halo,
+  .fc-burst-ring,
+  .fc-spark,
+  .fc-eq i {
+    animation: none !important;
+  }
+  .dial .dial-arc.smooth {
+    transition: none;
+  }
+}

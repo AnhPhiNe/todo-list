@@ -1,0 +1,173 @@
+/* Trang Tập trung Mobile: đồng bộ khí sắc nền Aura, vòng quỹ đạo chậm, 5 viên nhịp và nút Kết thúc dịu */
+.m-fc-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 16px calc(max(10px, env(safe-area-inset-bottom)) + 78px);
+}
+
+.m-fc-aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -58%);
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--a1, rgba(255, 206, 120, 0.24)) 0%, var(--a2, rgba(255, 178, 92, 0.06)) 46%, transparent 72%);
+  transition: background 0.8s ease, opacity 0.6s ease;
+  opacity: 0.78;
+}
+.m-fc-stage.is-run .m-fc-aura {
+  opacity: 1;
+  animation: mFcBreathe 6.5s ease-in-out infinite;
+}
+.m-fc-stage.is-pause .m-fc-aura {
+  opacity: 0.45;
+}
+.m-fc-stage.is-brk .m-fc-aura {
+  --a1: rgba(124, 227, 176, 0.26);
+  --a2: rgba(82, 188, 136, 0.08);
+}
+@keyframes mFcBreathe {
+  0%, 100% { transform: translate(-50%, -58%) scale(0.95); }
+  50% { transform: translate(-50%, -58%) scale(1.08); }
+}
+
+.m-fc-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 2;
+}
+.m-fc-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% + 26px);
+  height: calc(100% + 26px);
+  transform: translate(-50%, -50%) scale(0.96);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.m-fc-stage.is-run .m-fc-orbit {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.m-fc-stage.is-run .m-fc-orbit svg {
+  width: 100%;
+  height: 100%;
+  animation: mFcOrbit 60s linear infinite;
+}
+.m-fc-stage.is-pause .m-fc-orbit {
+  opacity: 0.32;
+  transform: translate(-50%, -50%) scale(0.99);
+}
+.m-fc-stage.is-pause .m-fc-orbit svg {
+  width: 100%;
+  height: 100%;
+}
+@keyframes mFcOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.m-fc-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #FFE4A6;
+}
+.m-fc-phase.brk {
+  color: #9BF0C6;
+}
+.m-fc-pdot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.25s, transform 0.25s;
+}
+.m-fc-stage.is-run .m-fc-pdot {
+  opacity: 1;
+  transform: scale(1);
+  animation: mFcLive 2.2s ease-in-out infinite;
+}
+@keyframes mFcLive {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.m-fc-stage.is-pause .m-focus-time {
+  opacity: 0.72;
+}
+.m-fc-stage.is-brk .m-focus-time {
+  color: #A8F5CE;
+}
+
+/* 5 viên nhịp kính trong pill tiến độ hôm nay */
+.m-fc-pips {
+  display: grid;
+  gap: 4px;
+  width: 84px;
+  flex-shrink: 0;
+}
+.m-fc-pip {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s;
+}
+.m-fc-pip.on {
+  background: linear-gradient(90deg, #FFE49E, #FFB45C);
+  border-color: transparent;
+  box-shadow: 0 0 10px -3px rgba(255, 210, 122, 0.65);
+}
+.m-fc-pip.now {
+  background: rgba(255, 210, 122, 0.28);
+  border-color: rgba(255, 210, 122, 0.65);
+  animation: mFcPip 2.4s ease-in-out infinite;
+}
+@keyframes mFcPip {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+/* Nút âm nền đang phát & nút Kết thúc dịu mắt hơn đỏ gắt */
+.m-fc-snd.is-on {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 210, 122, 0.36);
+  color: #fff;
+}
+.m-btn--stop-calm {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 202, 202, 0.94);
+}
+.m-btn--stop-calm:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-fc-stage.is-run .m-fc-aura,
+  .m-fc-stage.is-run .m-fc-orbit svg,
+  .m-fc-stage.is-run .m-fc-pdot,
+  .m-fc-pip.now {
+    animation: none !important;
+  }
+}

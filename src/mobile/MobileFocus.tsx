@@ -22,13 +22,13 @@ import {
 import { useJustChanged } from '../lib/feedback';
 import { fmtClock, fmtDuration, fmtDurationShort } from '../lib/time';
 import { useClock } from '../lib/useClock';
-import { Dial } from '../pages/focus/Dial';
-import { SOUNDS, setVolume, startSound, stopAllAudio, stopSound, type Sound } from '../pages/focus/audio';
+import { Dial, FocusBurst } from '../pages/focus/Dial';
+import { AURA, SOUNDS, setVolume, startSound, stopAllAudio, stopSound, type Sound } from '../pages/focus/audio';
 import { RUN_EVENT, captureTask, loadPrefs, loadRun, savePrefs, saveRun, stopRun } from '../store/focus';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
-
+import './focus-m.css';
 
 export function MobileFocus() {
   const [sp] = useSearchParams();
@@ -50,6 +50,8 @@ export function MobileFocus() {
 
   const [sound, setSound] = useState<Sound>('');
   const [vol, setVol] = useState(0.65);
+  const volRef = useRef(vol);
+  volRef.current = vol;
   const [zen, setZen] = useState(false);
 
   const [sheet, setSheet] = useState<'pick' | 'custom' | 'sound' | 'log' | 'capture' | null>(null);
@@ -68,6 +70,7 @@ export function MobileFocus() {
       setWork(p.work);
       setBrk(suggestBreak(p.work));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sp]);
 
   // Keep local run synced with RUN_EVENT (from useFocusWatcher / other tabs)
@@ -81,8 +84,7 @@ export function MobileFocus() {
     };
   }, []);
 
-  // Chỉ vẽ lại khi đang đếm ngược. Hết giờ (ghi phiên, chuông) do useFocusWatcher ở khung chung xử lý,
-  // trang chỉ theo trạng thái đã lưu qua RUN_EVENT, giống FocusPage.
+  // Chỉ vẽ lại khi đang đếm ngược. Hết giờ do useFocusWatcher ở khung chung xử lý.
   useEffect(() => {
     if (!run || isPaused(run) || run.ended) return;
     const id = setInterval(() => setTick((n) => n + 1), 500);
@@ -96,14 +98,21 @@ export function MobileFocus() {
     };
   }, [run]);
 
+  const paused = run ? isPaused(run) : false;
+  const ended = Boolean(run?.ended);
+  const playing = sound !== '' && !paused && !ended;
+
+  useEffect(() => {
+    if (playing) startSound(sound, volRef.current);
+    else stopSound();
+  }, [sound, playing]);
+
   useEffect(() => {
     return () => stopAllAudio();
   }, []);
 
   const pickSound = (next: Sound) => {
     setSound(next);
-    if (next) startSound(next, vol);
-    else stopSound();
   };
 
   const changeVol = (v: number) => {
@@ -123,11 +132,11 @@ export function MobileFocus() {
 
   const nowMs = Date.now();
   const isBreak = run?.phase === 'break';
-  // hết giờ một phiên làm việc đủ thời lượng: vòng sáng tỏa một lần
-  const burstOn = useJustChanged(Boolean(run?.ended) && !isBreak, 800) && Boolean(run?.ended) && !isBreak;
+  const running = Boolean(run) && !paused && !ended;
+  const burstOn = useJustChanged(ended && !isBreak, 1050) && ended && !isBreak;
   const secsLeft = run ? leftSeconds(run, nowMs) : work * 60;
-  const frac = run ? (run.ended ? 0 : fractionLeft(run, nowMs)) : 1;
-  const paused = run ? isPaused(run) : false;
+  const frac = run ? (ended ? 0 : fractionLeft(run, nowMs)) : 1;
+  const activePip = running && !isBreak && dots.filled < dots.count ? dots.filled : -1;
 
   const beginWork = (minutes = work, breakMin = brk) => {
     const next = startRun({ phase: 'work', minutes, title: displayTitle, labelId: displayLabelId, work: minutes, brk: breakMin }, Date.now());
@@ -151,9 +160,11 @@ export function MobileFocus() {
 
   const activeWork = run ? run.work : work;
   const isCustom = !PRESETS.some((p) => p.work === activeWork);
+  const auraStyle = isBreak && run ? undefined : ({ ['--a1' as string]: AURA[sound][0], ['--a2' as string]: AURA[sound][1] } as React.CSSProperties);
+  const stageCls = ['m-fc-stage m-no-sb', running ? 'is-run' : '', paused ? 'is-pause' : '', isBreak && run ? 'is-brk' : ''].filter(Boolean).join(' ');
 
   let statusLabel = 'Sẵn sàng';
-  if (run?.ended) statusLabel = isBreak ? 'Hết giờ nghỉ' : 'Xong phiên!';
+  if (ended) statusLabel = isBreak ? 'Hết giờ nghỉ' : 'Xong phiên!';
   else if (run && paused) statusLabel = 'Đang tạm dừng';
   else if (run) statusLabel = isBreak ? 'Đang nghỉ ngơi' : 'Đang tập trung';
 
@@ -182,53 +193,77 @@ export function MobileFocus() {
         </div>
       </header>
 
-      <div className="m-no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehaviorY: 'contain', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '4px 16px calc(max(10px, env(safe-area-inset-bottom)) + 78px)' }}>
+      <div className={stageCls}>
+        <div className="m-fc-aura" aria-hidden="true" style={auraStyle} />
+
         <button
           type="button"
           onClick={() => setSheet('pick')}
-          disabled={Boolean(run && !run.ended)}
-          style={{ width: '100%', height: 44, padding: '0 16px', borderRadius: 999, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', gap: 10, opacity: zen ? 0.45 : 1 }}
+          disabled={Boolean(run && !ended)}
+          style={{
+            width: '100%',
+            height: 44,
+            padding: '0 16px',
+            borderRadius: 999,
+            background: 'rgba(255,255,255,0.09)',
+            border: '1px solid rgba(255,255,255,0.15)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            opacity: zen ? 0.45 : 1,
+            zIndex: 2,
+          }}
         >
-          <span style={{ width: 10, height: 10, borderRadius: 999, background: displayColor, flexShrink: 0 }} />
+          <span style={{ width: 9, height: 9, borderRadius: 999, background: displayColor, flexShrink: 0 }} />
           <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.72)', flexShrink: 0 }}>Việc:</span>
-          <span className="m-trunc" style={{ flex: 1, textAlign: 'left', fontSize: 13.5, fontWeight: 700 }}>{displayTitle}</span>
+          <span className="m-trunc" style={{ flex: 1, textAlign: 'left', fontSize: 13.5, fontWeight: 700 }}>
+            {displayTitle}
+          </span>
           <MIcon name="chevD" size={15} style={{ color: 'rgba(255,255,255,0.6)' }} />
         </button>
 
-        {/* Center Dial & Session Dots */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+        {/* Center Dial, Orbit & Capsule Session Pips */}
+        <div className="m-fc-center">
           <div className="m-focus-dial-wrap">
-            <Dial frac={frac} brk={isBreak} />
-            {burstOn && <i className="m-ring-burst" aria-hidden="true" />}
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 24px' }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: isBreak ? '#9BF0C6' : '#FFE4A6' }}>
+            <div className="m-fc-orbit" aria-hidden="true">
+              <svg viewBox="0 0 332 332" fill="none">
+                <circle cx="166" cy="166" r="160" stroke="rgba(255,255,255,0.09)" strokeWidth="1" strokeDasharray="3 9" />
+                <circle cx="166" cy="6" r="2.2" fill="rgba(255,232,176,0.75)" />
+                <circle cx="166" cy="326" r="1.6" fill="rgba(158,194,255,0.55)" />
+              </svg>
+            </div>
+            <Dial frac={frac} brk={isBreak && Boolean(run)} running={running} paused={paused} />
+            {burstOn && <FocusBurst brk={isBreak} />}
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 24px', pointerEvents: 'none' }}>
+              <span className={'m-fc-phase' + (isBreak && run ? ' brk' : '')}>
+                <span className="m-fc-pdot" aria-hidden="true" />
                 {statusLabel}
               </span>
               <span className="m-num m-display m-focus-time" role="timer" aria-live="off">
                 {fmtTimer(secsLeft)}
               </span>
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
+              <span style={{ fontSize: 12, color: 'rgba(226,234,248,0.78)' }}>
                 Nhịp {run ? run.work : work}p làm · {run ? run.brk : brk}p nghỉ
               </span>
             </div>
           </div>
 
-          <button type="button" className="m-btn m-glass" style={{ padding: '0 16px', opacity: zen ? 0.4 : 1 }} onClick={() => setSheet('log')}>
-            <span style={{ display: 'inline-flex', gap: 5 }}>
+          <button type="button" className="m-btn m-glass" style={{ padding: '0 14px', opacity: zen ? 0.4 : 1 }} onClick={() => setSheet('log')}>
+            <span className="m-fc-pips" style={{ gridTemplateColumns: `repeat(${Math.min(6, dots.count)}, 1fr)` }} aria-hidden="true">
               {Array.from({ length: Math.min(6, dots.count) }, (_, i) => (
-                <i key={i} style={{ width: 9, height: 9, borderRadius: 999, background: i < dots.filled ? '#FFD27A' : 'rgba(255,255,255,0.2)' }} />
+                <i key={i} className={'m-fc-pip' + (i < dots.filled ? ' on' : i === activePip ? ' now' : '')} />
               ))}
             </span>
-            <span className="m-num" style={{ color: 'rgba(255,255,255,0.82)', fontSize: 12 }}>
-              {dots.filled}/{dots.count} phiên hôm nay
+            <span className="m-num" style={{ color: 'rgba(226,234,248,0.84)', fontSize: 12 }}>
+              {dots.filled}/{dots.count} phiên
             </span>
           </button>
         </div>
 
         {/* Bottom Controls */}
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10, zIndex: 2 }}>
           {!run && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, padding: 4, borderRadius: 999, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.1)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, padding: 4, borderRadius: 999, background: 'rgba(255,255,255,0.09)', border: '1px solid rgba(255,255,255,0.1)' }}>
               {PRESETS.map((p) => (
                 <button
                   key={p.work}
@@ -256,17 +291,26 @@ export function MobileFocus() {
             <button type="button" className="m-btn m-btn--primary m-btn--tall" style={{ borderRadius: 999, fontSize: 15, boxShadow: '0 14px 28px rgba(0,0,0,0.4)' }} onClick={() => beginWork()}>
               <MIcon name="play" size={14} /> Bắt đầu phiên
             </button>
-          ) : run.ended ? (
+          ) : ended ? (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button type="button" className="m-btn m-btn--mint m-btn--tall" style={{ borderRadius: 999 }} onClick={isBreak ? () => beginWork(run.work, run.brk) : beginBreak}>
                 {isBreak ? `Làm tiếp ${run.work}p` : `Nghỉ ${run.brk}p`}
               </button>
-              <button type="button" className="m-btn m-btn--tall m-glass" style={{ borderRadius: 999 }} onClick={() => { saveRun(null); setRun(null); }}>
+              <button
+                type="button"
+                className="m-btn m-btn--tall m-glass"
+                style={{ borderRadius: 999 }}
+                onClick={() => {
+                  setSound('');
+                  saveRun(null);
+                  setRun(null);
+                }}
+              >
                 Xong
               </button>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 1fr 1fr', gap: 8 }}>
               <button
                 type="button"
                 className="m-btn m-btn--primary m-btn--tall"
@@ -294,9 +338,10 @@ export function MobileFocus() {
               </button>
               <button
                 type="button"
-                className="m-btn m-btn--coral m-btn--tall"
+                className="m-btn m-btn--stop-calm m-btn--tall"
                 style={{ borderRadius: 999 }}
                 onClick={() => {
+                  setSound('');
                   stopRun(run, Date.now());
                   setRun(null);
                 }}
@@ -307,13 +352,21 @@ export function MobileFocus() {
           )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, opacity: zen ? 0.35 : 1 }}>
-            <button type="button" className="m-btn m-glass" style={{ borderRadius: 16 }} onClick={() => setSheet('sound')}>
-              <MIcon name="music" size={15} />
+            <button type="button" className={'m-btn m-glass m-fc-snd' + (playing ? ' is-on' : '')} style={{ borderRadius: 16 }} onClick={() => setSheet('sound')}>
+              {playing ? (
+                <span className="fc-eq" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              ) : (
+                <MIcon name="music" size={15} />
+              )}
               <span>Âm nền: {SOUNDS.find((s) => s.id === sound)?.label ?? 'Tắt'}</span>
             </button>
-            <button type="button" className="m-btn m-glass" style={{ borderRadius: 16 }} onClick={() => setSheet('capture')}>
+            <button type="button" className="m-btn m-glass" style={{ borderRadius: 16 }} aria-label="Ghi nhanh việc khác" onClick={() => setSheet('capture')}>
               <MIcon name="inbox" size={15} />
-              <span>Ghi nhanh việc khác</span>
+              <span>Ghi nhanh</span>
             </button>
           </div>
         </div>
@@ -324,7 +377,9 @@ export function MobileFocus() {
         <div className="m-sheet-body" style={{ maxHeight: '62dvh' }}>
           <div className="m-sheet-head">
             <h3>Chọn việc để tập trung</h3>
-            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng">
+              <MIcon name="x" size={17} />
+            </button>
           </div>
           {[...choices.today, ...choices.inbox].length === 0 ? (
             <p style={{ margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.65)' }}>Chưa có việc nào, bạn có thể tập trung tự do.</p>
@@ -342,8 +397,12 @@ export function MobileFocus() {
                 }}
               >
                 <i style={{ width: 10, height: 10, borderRadius: 999, background: labelsById.get(t.labelId)?.color ?? '#FF9AC6', flexShrink: 0 }} />
-                <span className="m-trunc" style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>{t.title}</span>
-                <span className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)' }}>{fmtDuration(t.duration)}</span>
+                <span className="m-trunc" style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>
+                  {t.title}
+                </span>
+                <span className="m-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)' }}>
+                  {fmtDuration(t.duration)}
+                </span>
               </button>
             ))
           )}
@@ -355,12 +414,20 @@ export function MobileFocus() {
         <div className="m-sheet-body">
           <div className="m-sheet-head">
             <h3>Thời lượng tập trung tùy chỉnh</h3>
-            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng">
+              <MIcon name="x" size={17} />
+            </button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18, padding: '8px 0' }}>
-            <button type="button" className="m-icon-btn m-glass" style={{ width: 48, height: 48, fontSize: 20, fontWeight: 800 }} onClick={() => setCustomMin((m) => Math.max(10, m - 5))}>-</button>
-            <span className="m-num" style={{ fontSize: 38, fontWeight: 800, minWidth: 100, textAlign: 'center' }}>{customMin}p</span>
-            <button type="button" className="m-icon-btn m-glass" style={{ width: 48, height: 48, fontSize: 20, fontWeight: 800 }} onClick={() => setCustomMin((m) => Math.min(120, m + 5))}>+</button>
+            <button type="button" className="m-icon-btn m-glass" style={{ width: 48, height: 48, fontSize: 20, fontWeight: 800 }} onClick={() => setCustomMin((m) => Math.max(10, m - 5))}>
+              -
+            </button>
+            <span className="m-num" style={{ fontSize: 38, fontWeight: 800, minWidth: 100, textAlign: 'center' }}>
+              {customMin}p
+            </span>
+            <button type="button" className="m-icon-btn m-glass" style={{ width: 48, height: 48, fontSize: 20, fontWeight: 800 }} onClick={() => setCustomMin((m) => Math.min(120, m + 5))}>
+              +
+            </button>
           </div>
           <button
             type="button"
@@ -380,7 +447,9 @@ export function MobileFocus() {
         <div className="m-sheet-body">
           <div className="m-sheet-head">
             <h3>Âm thanh nền</h3>
-            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng">
+              <MIcon name="x" size={17} />
+            </button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {SOUNDS.map((s) => (
@@ -410,22 +479,28 @@ export function MobileFocus() {
         <div className="m-sheet-body" style={{ maxHeight: '62dvh' }}>
           <div className="m-sheet-head">
             <h3>Hôm nay · {fmtDuration(todayStats.total)}</h3>
-            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng">
+              <MIcon name="x" size={17} />
+            </button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {Array.from({ length: dots.count }, (_, i) => (
-              <span key={i} style={{ width: 11, height: 11, borderRadius: 999, background: i < dots.filled ? '#FFD27A' : 'rgba(255,255,255,0.16)' }} />
-            ))}
-            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.68)', marginLeft: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="m-fc-pips" style={{ gridTemplateColumns: `repeat(${dots.count}, 1fr)`, flex: '0 0 110px' }}>
+              {Array.from({ length: dots.count }, (_, i) => (
+                <i key={i} className={'m-fc-pip' + (i < dots.filled ? ' on' : i === activePip ? ' now' : '')} />
+              ))}
+            </span>
+            <span style={{ fontSize: 12, color: 'rgba(226,234,248,0.78)' }}>
               {todayStats.total >= goalMin ? 'Đã đạt mục tiêu hôm nay!' : `Còn ${fmtDuration(goalMin - todayStats.total)} chạm mục tiêu`}
             </span>
           </div>
           {todayStats.list.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>Chưa có phiên nào hôm nay.</p>
+            <p style={{ margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.64)' }}>Chưa có phiên nào hôm nay.</p>
           ) : (
             todayStats.list.map((s) => (
               <div key={s.id} className="m-card" style={{ padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                <span className="m-trunc" style={{ flex: 1, marginRight: 8 }}>{s.title} <small style={{ color: 'rgba(255,255,255,0.5)' }}>· {fmtClock(s.start)}</small></span>
+                <span className="m-trunc" style={{ flex: 1, marginRight: 8 }}>
+                  {s.title} <small style={{ color: 'rgba(255,255,255,0.5)' }}>· {fmtClock(s.start)}</small>
+                </span>
                 <b className="m-num">{fmtDuration(s.minutes)}</b>
               </div>
             ))
@@ -438,7 +513,9 @@ export function MobileFocus() {
         <div className="m-sheet-body">
           <div className="m-sheet-head">
             <h3>Ghi nhanh việc khác</h3>
-            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng"><MIcon name="x" size={17} /></button>
+            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng">
+              <MIcon name="x" size={17} />
+            </button>
           </div>
           <input
             ref={captureInput}
@@ -449,7 +526,9 @@ export function MobileFocus() {
             aria-label="Việc thoáng qua"
           />
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setSheet(null)}>Đóng</button>
+            <button type="button" className="m-btn" style={{ flex: 1 }} onClick={() => setSheet(null)}>
+              Đóng
+            </button>
             <button
               type="button"
               className="m-btn m-btn--primary"
