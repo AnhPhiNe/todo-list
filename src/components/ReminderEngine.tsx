@@ -5,7 +5,7 @@ import { flyToToday } from '../lib/feedback';
 import { notifyPermission, showLocalNotification, usePushState } from '../lib/notify';
 import { applyPwaUpdate, usePwa } from '../lib/pwa';
 import { pushReminders, subscribePush, unsubscribePush, VAPID_PUBLIC_KEY } from '../lib/push';
-import { computeReminders, dueReminders, noticePayloadForReminder, notifyOf, type Reminder } from '../lib/reminders';
+import { computeReminders, dueReminders, noticePayloadForReminder, notificationText, notifyOf, type Reminder } from '../lib/reminders';
 import { today } from '../lib/time';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
@@ -361,7 +361,8 @@ export function ReminderEngine() {
     const send = async () => {
       const data = useStore.getState().data;
       const now = new Date();
-      const items = computeReminders(data, now, notifyOf(data));
+      // thông báo đẩy dùng chữ gọn "14:00 · Tên việc" như thông báo trên máy
+      const items = computeReminders(data, now, notifyOf(data)).map((r) => ({ ...r, ...notificationText(r) }));
       const sig = JSON.stringify(items);
       if (sig === sentSig.current) return;
       if (await pushReminders(items)) sentSig.current = sig;

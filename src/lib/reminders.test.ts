@@ -1,6 +1,6 @@
 import { emptyData } from '../store/seed';
 import type { AppData, Habit, Task, TaskSeries } from '../store/types';
-import { computeReminders, dueReminders, MAX_REMINDERS, noticePayloadForReminder, notifyOf, skyBannerForHour } from './reminders';
+import { computeReminders, dueReminders, MAX_REMINDERS, noticePayloadForReminder, notificationText, notifyOf, skyBannerForHour } from './reminders';
 
 // 10/12/2026, 09:00 giờ máy
 const NOW = new Date(2026, 11, 10, 9, 0, 0);
@@ -20,6 +20,17 @@ describe('computeReminders', () => {
     expect(r.title).toBe('Gọi điện');
     expect(r.body).toBe('Bắt đầu 14:00 · còn 10 phút');
     expect(r.url).toBe('/hom-nay');
+  });
+
+  it('chữ thông báo gọn: "giờ · tên"; nhắc đúng giờ và thói quen không có dòng phụ; nhắc lại giữ chữ "Nhắc lại"', () => {
+    const [early] = computeReminders(withData({ tasks: [task({})] }), NOW, on);
+    expect(notificationText(early)).toEqual({ title: '14:00 · Gọi điện', body: 'còn 10 phút' });
+    const [onTime] = computeReminders(withData({ tasks: [task({})] }), NOW, { ...on, leadMinutes: 0 });
+    expect(notificationText(onTime)).toEqual({ title: '14:00 · Gọi điện', body: '' });
+    const [h] = computeReminders(withData({ habits: [habit({ at: '19:30' })] }), NOW, on);
+    expect(notificationText(h)).toEqual({ title: '19:30 · Tập yoga', body: '' });
+    expect(notificationText({ ...early, body: 'Nhắc lại · Bắt đầu 14:00 · còn 10 phút' }).body).toBe('Nhắc lại · còn 10 phút');
+    expect(notificationText({ ...onTime, body: 'Nhắc lại · Đến giờ bắt đầu · 14:00' }).body).toBe('Nhắc lại');
   });
 
   it('leadMinutes đổi thì giờ báo và lời báo đổi theo', () => {
@@ -140,6 +151,10 @@ describe('computeReminders', () => {
     expect(r.pushUrl!.length).toBeLessThanOrEqual(200);
 
     const payload = noticePayloadForReminder(r, 17);
+    // thông báo gọn: giờ đứng đầu rồi tên việc; dòng phụ chỉ còn thời gian còn lại; nút Tập trung vẫn lấy đúng tên việc
+    expect(payload.title).toBe('14:00 · Ôn giải tích chương 3');
+    expect(payload.body).toBe('còn 10 phút');
+    expect(payload.actionUrls.focus).toContain(`task=${encodeURIComponent('Ôn giải tích chương 3').replace(/%20/g, '+')}`);
     expect(payload.icon).toBe('/notify/icon-hoc.png');
     expect(payload.image).toBeUndefined();
     expect(payload.actions).toEqual([
@@ -170,9 +185,10 @@ describe('computeReminders', () => {
     expect(d11).toBeDefined();
     expect(d11!.kind).toBe('digest');
     expect(d11!.icon).toBe('/notify/icon-sun.png');
-    expect(d11!.title).toContain('Nhịp ngày mới · 2 việc · 1 thói quen');
-    expect(d11!.body).toContain('08:30 Họp sản phẩm (45p)');
-    expect(d11!.body).toContain('14:00 Viết báo cáo tuần (1g)');
+    expect(d11!.title).toBe('Hôm nay · 2 việc · 1 thói quen');
+    expect(d11!.body).toContain('08:30 Họp sản phẩm\n');
+    expect(d11!.body).toContain('14:00 Viết báo cáo tuần');
+    expect(d11!.body).not.toContain('(45p)');
     expect(d11!.body).toContain('Mầm hôm nay: Uống nước ấm');
     expect(d11!.body.length).toBeLessThanOrEqual(200);
 

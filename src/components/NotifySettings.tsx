@@ -12,6 +12,7 @@ import {
   DEFAULT_DIGEST_MINUTES,
   DEFAULT_NOTIFY,
   noticePayloadForReminder,
+  notificationText,
   notifyOf,
   reminderIconFor,
   taskReminderBody,
@@ -29,7 +30,7 @@ import { PresetBarWithCustom } from './PresetBarWithCustom';
 
 const fmtLead = (m: number) => (m === 0 ? 'Đúng giờ' : m % 60 === 0 ? `${m / 60} giờ` : `${m} phút`);
 const PREVIEW_TASK_TITLE = 'Viết báo cáo';
-const PREVIEW_DIGEST = { title: 'Nhịp ngày mới · 2 việc', body: '08:30 Họp nhóm\n14:00 Viết báo cáo' };
+const PREVIEW_DIGEST = { title: 'Hôm nay · 2 việc', body: '08:30 Họp nhóm\n14:00 Viết báo cáo' };
 
 const fmtLeadShort = (min: number) => (min === 0 ? 'Đúng giờ' : fmtDurationShort(min));
 
@@ -136,7 +137,27 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
     }
   };
 
-  const sampleBody = taskReminderBody(9 * 60, notify.leadMinutes);
+  // mẫu nhắc việc 09:00 hôm nay, báo trước đúng số phút đang chọn: chữ giống hệt thông báo thật ("09:00 · Viết báo cáo")
+  const sampleTask = (): Reminder => {
+    const td = today();
+    const startAt = new Date(`${td}T09:00:00`);
+    return {
+      key: `task:preview:${Date.now()}`,
+      fire_at: new Date(startAt.getTime() - notify.leadMinutes * 60000).toISOString(),
+      title: PREVIEW_TASK_TITLE,
+      body: taskReminderBody(9 * 60, notify.leadMinutes),
+      url: '/hom-nay',
+      kind: 'task',
+      icon: reminderIconFor('task', 'viec'),
+      date: td,
+      start: 9 * 60,
+      duration: 45,
+      labelId: 'viec',
+      labelName: 'Công việc',
+      labelColor: '#FFB45C',
+    };
+  };
+  const sampleText = notificationText(sampleTask());
   const previewSample = (): Reminder => {
     const td = today();
     if (notify.morningDigest) {
@@ -155,19 +176,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
         labelColor: '#FFD27A',
       };
     }
-    return {
-      key: `task:preview:${Date.now()}`,
-      fire_at: new Date().toISOString(),
-      title: PREVIEW_TASK_TITLE,
-      body: sampleBody,
-      url: '/hom-nay',
-      kind: 'task',
-      icon: reminderIconFor('task', 'viec'),
-      duration: 45,
-      labelId: 'viec',
-      labelName: 'Công việc',
-      labelColor: '#FFB45C',
-    };
+    return sampleTask();
   };
 
   const sendTestNotice = async () => {
@@ -383,8 +392,8 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
               <div className="notify-demo-copy">
                 <img src="/icon-192.png" alt="" width={32} height={32} />
                 <div>
-                  <b>{notify.morningDigest ? PREVIEW_DIGEST.title : PREVIEW_TASK_TITLE}</b>
-                  <p>{notify.morningDigest ? PREVIEW_DIGEST.body : sampleBody}</p>
+                  <b>{notify.morningDigest ? PREVIEW_DIGEST.title : sampleText.title}</b>
+                  {(notify.morningDigest ? PREVIEW_DIGEST.body : sampleText.body) && <p>{notify.morningDigest ? PREVIEW_DIGEST.body : sampleText.body}</p>}
                 </div>
               </div>
             </details>

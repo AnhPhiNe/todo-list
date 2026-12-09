@@ -209,7 +209,8 @@ function buildRichPushOptions(payload, title) {
   let actions = [];
   let actionUrls = {};
   if (kind === 'task') {
-    const fp = new URLSearchParams({ task: title });
+    // tiêu đề dạng "14:00 · Tên việc": nút Tập trung chỉ lấy tên việc
+    const fp = new URLSearchParams({ task: title.replace(/^\d{1,2}:\d{2} · /, '') });
     if (durMin >= 5 && durMin <= 720) fp.set('min', String(Math.round(durMin)));
     if (pSlug) fp.set('p', validSlug);
     actions = [
