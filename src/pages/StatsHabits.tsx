@@ -1,13 +1,15 @@
-import { useMemo, type MouseEvent } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { DeltaArrow } from '../components/DeltaArrow';
 import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
+import { streak } from '../lib/habits';
 import { weekdayPattern } from '../lib/habitTrends';
 import { habitRate, windowDays, type Range } from '../lib/stats';
+import { addDays, fmtDayMonth, weekday } from '../lib/time';
 import type { Habit, Label } from '../store/types';
-import { WL as WEEKDAY_LONG, WN as WEEKDAY_SHORT } from './habits/parts';
+import { Flame, WL as WEEKDAY_LONG, WN as WEEKDAY_SHORT } from './habits/parts';
 
 interface Props {
   habits: Habit[];
@@ -24,25 +26,37 @@ interface Props {
 }
 
 /**
- * Tab Thói quen của Thống kê, trả lời "mình có đang tiến bộ không" trong đúng khoảng đang chọn ở góc phải:
- * một thẻ chính (vòng tỉ lệ + so với kỳ trước | nhịp theo thứ trong tuần) và một thẻ từng thói quen.
- * Không gắn nhãn khoảng thời gian riêng cho từng thẻ: bộ chọn 7 ngày / 30 ngày / 3 tháng đã nói điều đó.
+ * Tab Thói quen của Thống kê:
+ * - Thẻ chính: vòng tỉ lệ + so với kỳ trước | nhịp theo thứ (T2–CN) với nhãn % bám đỉnh cột & sắc vàng cát cho ngày hay lỡ.
+ * - Thẻ từng thói quen: thanh sạch (0% không có chấm giả), chuỗi lửa hiện tại, bấm mở thẳng trang Thói quen.
  */
 export function StatsHabits({ habits, labels, today, range, rangeName, rate, delta, showTip, hideTip }: Props) {
   const pDays = windowDays(range);
   const pattern = useMemo(() => weekdayPattern(habits, today, pDays), [habits, today, pDays]);
+  const last7 = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, -(6 - i))), [today]);
   const rows = useMemo(
     () =>
       habits
-        .map((h) => ({ id: h.id, name: h.name, color: labels.find((l) => l.id === h.labelId)?.color ?? '#9BF0C6', pct: habitRate([h], today, range) }))
-        .sort((a, b) => b.pct - a.pct),
-    [habits, labels, today, range],
+        .map((h) => ({
+          id: h.id,
+          name: h.name,
+          color: labels.find((l) => l.id === h.labelId)?.color ?? '#9BF0C6',
+          pct: habitRate([h], today, range),
+          streak: streak(h, today),
+          days7: last7.map((d) => ({ date: d, done: Boolean(h.log[d]), isToday: d === today })),
+        }))
+        .sort((a, b) => b.pct - a.pct || b.streak - a.streak),
+    [habits, labels, today, range, last7],
   );
-  const tipAt = (e: MouseEvent<HTMLElement>, title: string, text: string) => {
-    const r = e.currentTarget.getBoundingClientRect();
+  const tipAt = (el: HTMLElement, title: string, text: string) => {
+    const r = el.getBoundingClientRect();
     showTip(r.left + r.width / 2, r.top - 6, title, text);
   };
   const started = pattern.days.some((d) => d.pct !== null);
+  const bestPct = pattern.best !== null ? pattern.days[pattern.best].pct : null;
+  const weakPct = pattern.weakest !== null ? pattern.days[pattern.weakest].pct : null;
+  const bestCount = bestPct !== null ? pattern.days.filter((d) => d.pct === bestPct).length : 0;
+  const weakCount = weakPct !== null ? pattern.days.filter((d) => d.pct === weakPct).length : 0;
 
   if (habits.length === 0) {
     return (
@@ -87,10 +101,10 @@ export function StatsHabits({ habits, labels, today, range, rangeName, rate, del
             Nhịp trong tuần
             {started && pattern.best !== null && (
               <span className="hb-line">
-                Mạnh nhất <b>{WEEKDAY_LONG[pattern.best]}</b>
+                Mạnh nhất <b>{bestCount > 1 ? `${bestCount} thứ (${bestPct}%)` : WEEKDAY_LONG[pattern.best]}</b>
                 {pattern.weakest !== null && (
                   <>
-                    {' · '}hay lỡ <b className="soft">{WEEKDAY_LONG[pattern.weakest]}</b>
+                    {' · '}hay lỡ <b className="weak">{weakCount > 1 ? `${weakCount} thứ (${weakPct}%)` : WEEKDAY_LONG[pattern.weakest]}</b>
                   </>
                 )}
               </span>
@@ -101,16 +115,23 @@ export function StatsHabits({ habits, labels, today, range, rangeName, rate, del
           ) : (
             <div className="vbars" role="img" aria-label={pattern.days.map((d) => `${WEEKDAY_LONG[d.weekday]} ${d.pct ?? 0}%`).join(', ')}>
               {pattern.days.map((d) => {
-                const cls = d.weekday === pattern.best ? 'best' : d.weekday === pattern.weakest ? 'weak' : '';
+                const isBest = bestPct !== null && d.pct === bestPct;
+                const isWeak = weakPct !== null && d.pct === weakPct && weakPct !== bestPct;
+                const cls = isBest ? 'best' : isWeak ? 'weak' : '';
+                const detail = d.slots ? `${d.done}/${d.slots} lượt · ${d.pct}%` : 'Chưa có dữ liệu';
+                const fillH = d.pct === null || d.pct === 0 ? 0 : Math.max(8, Math.round(d.pct * 0.82));
                 return (
                   <span
                     key={d.weekday}
                     className={'vb ' + cls + (d.pct === null ? ' none' : '')}
-                    onMouseMove={(e) => tipAt(e, WEEKDAY_LONG[d.weekday], d.slots ? `${d.done}/${d.slots} lượt · ${d.pct}%` : 'Chưa có dữ liệu')}
+                    tabIndex={0}
+                    onMouseMove={(e) => tipAt(e.currentTarget, WEEKDAY_LONG[d.weekday], detail)}
+                    onFocus={(e) => tipAt(e.currentTarget, WEEKDAY_LONG[d.weekday], detail)}
+                    onBlur={hideTip}
                   >
-                    <em>{d.pct === null ? '–' : `${d.pct}%`}</em>
-                    <span className="vb-track">
-                      <i style={{ height: `${Math.max(3, d.pct ?? 0)}%` }} />
+                    <span className="vb-stage">
+                      <em>{d.pct === null ? '–' : `${d.pct}%`}</em>
+                      <i className={fillH === 0 ? 'empty' : undefined} style={fillH > 0 ? { height: `${fillH}%` } : undefined} />
                     </span>
                     <small>{WEEKDAY_SHORT[d.weekday]}</small>
                   </span>
@@ -123,18 +144,40 @@ export function StatsHabits({ habits, labels, today, range, rangeName, rate, del
 
       {rows.length > 0 && (
         <section className="lsec hb-list" aria-label={`Từng thói quen, ${rangeName}`}>
-          <div className="sec">Từng thói quen</div>
-          <ul className={'hrows' + (rows.length > 6 ? ' two' : '')}>
+          <div className="sec">
+            Từng thói quen
+            <span className="hb-list-sub">{range === 7 ? '7 ngày gần nhất · bấm để mở ở trang Thói quen' : 'Bấm để mở ở trang Thói quen'}</span>
+          </div>
+          <ul className={'hrows' + (rows.length >= 2 ? ' two' : '')}>
             {rows.map((r) => (
               <li key={r.id}>
-                <span className="hr-nm">
-                  <i style={{ background: r.color }} aria-hidden="true" />
-                  <em>{r.name}</em>
-                </span>
-                <span className="hr-bar" aria-hidden="true">
-                  <i style={{ width: `${Math.max(3, r.pct)}%`, background: r.color }} />
-                </span>
-                <b className="hr-p">{r.pct}%</b>
+                <Link className="hr-link" to="/thoi-quen" title={r.name}>
+                  <span className="hr-nm">
+                    <i style={{ background: r.color }} aria-hidden="true" />
+                    <em>{r.name}</em>
+                  </span>
+                  {range === 7 ? (
+                    <span className="hr-dots7" aria-label={`${r.days7.filter((x) => x.done).length} trên 7 ngày gần nhất`}>
+                      {r.days7.map((d) => (
+                        <span
+                          key={d.date}
+                          className={d.done ? 'hit' : d.isToday ? 'now' : undefined}
+                          style={d.done ? { background: r.color } : undefined}
+                          title={`${WEEKDAY_SHORT[weekday(d.date)]} ${fmtDayMonth(d.date)}: ${d.done ? 'Đã làm' : 'Chưa làm'}`}
+                        />
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="hr-bar" aria-hidden="true">
+                      {r.pct > 0 && <i style={{ width: `${r.pct}%`, background: r.color }} />}
+                    </span>
+                  )}
+                  <span className={'hr-sk' + (r.streak === 0 ? ' none' : r.streak >= 7 ? ' hot' : '')} title={`Chuỗi hiện tại: ${r.streak} ngày`}>
+                    <Flame dim={r.streak === 0} />
+                    {r.streak}
+                  </span>
+                  <b className={'hr-p' + (r.pct === 0 ? ' zero' : '')}>{r.pct}%</b>
+                </Link>
               </li>
             ))}
           </ul>

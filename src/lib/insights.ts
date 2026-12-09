@@ -140,15 +140,37 @@ export interface PlanDay {
   actual: number;
 }
 
-export function planVsActual(tasks: Task[], focus: FocusSession[], today: IsoDate): PlanDay[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const date = addDays(today, -(6 - i));
+export function planVsActual(tasks: Task[], focus: FocusSession[], today: IsoDate, range: Range = 7): PlanDay[] {
+  if (range === 7) {
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(today, -(6 - i));
+      const planned = tasks
+        .filter((t) => t.date === date && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'))
+        .reduce((a, t) => a + t.duration, 0);
+      const actual = focus.filter((f) => f.date === date).reduce((a, f) => a + f.minutes, 0);
+      const wd = WEEKDAY_SHORT[weekday(date)];
+      return { date, label: `${wd} ${dmShort(date)}`, weekday: wd, isToday: date === today, planned, actual };
+    });
+  }
+  const weeks = Math.round(windowDays(range) / 7);
+  return Array.from({ length: weeks }, (_, i) => {
+    const k = weeks - 1 - i;
+    const end = addDays(today, -k * 7);
+    const from = addDays(end, -6);
     const planned = tasks
-      .filter((t) => t.date === date && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'))
+      .filter((t) => t.date !== undefined && t.date >= from && t.date <= end && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'))
       .reduce((a, t) => a + t.duration, 0);
-    const actual = focus.filter((f) => f.date === date).reduce((a, f) => a + f.minutes, 0);
-    const wd = WEEKDAY_SHORT[weekday(date)];
-    return { date, label: `${wd} ${dmShort(date)}`, weekday: wd, isToday: date === today, planned, actual };
+    const actual = focus.filter((f) => f.date >= from && f.date <= end).reduce((a, f) => a + f.minutes, 0);
+    const isCurrent = k === 0;
+    const shortLbl = range === 30 ? (isCurrent ? 'Tuần này' : `Tuần ${i + 1}`) : isCurrent ? 'Nay' : dmShort(end);
+    return {
+      date: end,
+      label: isCurrent ? `Tuần này (${dmShort(from)}–${dmShort(end)})` : `${dmShort(from)} – ${dmShort(end)}`,
+      weekday: shortLbl,
+      isToday: isCurrent,
+      planned,
+      actual,
+    };
   });
 }
 

@@ -4,12 +4,11 @@ import { fmtCompact, type HabitWeek, type PlanDay } from '../lib/insights';
 import { monotonePath } from '../lib/stats';
 import './stats-charts.css';
 
-/** Chiều rộng hiện tại của một phần tử, cập nhật khi nó đổi. Biểu đồ vẽ đúng pixel nên chữ không bị co theo màn hình. */
+/** Chiều rộng hiện tại của một phần tử bằng callback ref: đổi tab hay ẩn/hiện lại luôn đo lại ngay, không bị SVG rỗng. */
 export function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
+  const [el, setEl] = useState<T | null>(null);
   const [w, setW] = useState(0);
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const read = () => setW(Math.floor(el.clientWidth));
     read();
@@ -17,8 +16,8 @@ export function useWidth<T extends HTMLElement>() {
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  return [ref, w] as const;
+  }, [el]);
+  return [setEl, w] as const;
 }
 
 /** Cột góc trên bo tròn, chân phẳng tựa trục 0. */
@@ -28,9 +27,9 @@ function topRounded(x: number, y: number, w: number, h: number): string {
   return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`;
 }
 
-/** Trục giờ: mốc mỗi 1 giờ, thưa ra 2 giờ khi cao. */
+/** Trục giờ: tự giãn bước theo biên độ (1g cho ngày, 2g–5g cho tổng tuần) để giữ tối đa 4–5 đường lưới gọn mắt. */
 function hourAxis(maxValue: number): { max: number; step: number } {
-  const step = maxValue > 360 ? 120 : 60;
+  const step = maxValue > 1200 ? 300 : maxValue > 600 ? 180 : maxValue > 360 ? 120 : 60;
   return { max: Math.ceil(Math.max(60, maxValue) / step) * step, step };
 }
 
@@ -38,32 +37,54 @@ interface PlanProps {
   days: PlanDay[];
   /** cột mọc 400ms: chỉ lần xem đầu tiên trong ngày */
   rise: boolean;
-  /** điện thoại: cột hẹp, không ghi số trên cột (có dòng chi tiết bên dưới) */
+  /** điện thoại: cột hẹp, chạm để xem chi tiết bên dưới */
   compact?: boolean;
   selected?: number;
   onSelect?: (index: number) => void;
+  /** tooltip kính nổi trên máy tính khi rê chuột hoặc focus bàn phím */
+  showTip?: (x: number, y: number, title: string, text: string) => void;
+  hideTip?: () => void;
 }
 
 /**
- * Kế hoạch so với thực tế: mỗi ngày hai cột ghép cạnh nhau, phút đã xếp lịch (mờ, viền sáng)
- * và phút tập trung thực tế (vàng nắng). Không dùng tím Dusk Iris, không dùng 4 màu nhãn.
+ * Kế hoạch so với thực tế: mỗi ngày (7 ngày) hoặc mỗi tuần (4 tuần / 12 tuần) có hai cột ghép cạnh nhau,
+ * phút đã xếp lịch (sương mờ viền sáng) và phút tập trung thực tế (vàng nắng).
  */
-export function PlanActualChart({ days, rise, compact = false, selected, onSelect }: PlanProps) {
+export function PlanActualChart({ days, rise, compact = false, selected, onSelect, showTip, hideTip }: PlanProps) {
   const [ref, W] = useWidth<HTMLDivElement>();
-  const H = compact ? 176 : 206;
-  const L = compact ? 34 : 40;
-  const R = 6;
-  const T = compact ? 10 : 24;
-  const B = 26;
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const H = compact ? 176 : 214;
+  const L = compact ? 34 : 42;
+  const R = 8;
+  const T = compact ? 12 : 18;
+  const B = 28;
   const base = H - B;
   const { max, step } = hourAxis(Math.max(0, ...days.flatMap((d) => [d.planned, d.actual])));
   const yv = (v: number) => T + (1 - v / max) * (base - T);
-  const slot = (W - L - R) / days.length;
-  const bw = Math.max(8, Math.min(compact ? 14 : 28, (slot - 8) / 2));
+  const slot = (W - L - R) / Math.max(1, days.length);
+  const bw = Math.max(5, Math.min(compact ? 14 : 26, (slot - (days.length > 7 ? 6 : 10)) / 2));
   const total = (key: 'planned' | 'actual') => days.reduce((a, d) => a + d[key], 0);
+  const isDaily = days.length === 7;
+  const labelStep = days.length > 7 && (compact || slot < 56) ? 2 : 1;
+
+  const fireTip = (el: SVGRectElement, d: PlanDay, cx: number, topY: number) => {
+    if (!showTip) return;
+    const svg = el.ownerSVGElement;
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const pct = d.planned > 0 ? ` (${Math.round((d.actual / d.planned) * 100)}%)` : '';
+    showTip(r.left + cx, r.top + Math.max(16, topY - 10), d.label, `Xếp lịch ${fmtCompact(d.planned)} · Thực tế ${fmtCompact(d.actual)}${pct}`);
+  };
 
   return (
-    <div className="sc" ref={ref}>
+    <div
+      className="sc"
+      ref={ref}
+      onMouseLeave={() => {
+        setHoverIdx(null);
+        hideTip?.();
+      }}
+    >
       {W > 0 && (
         <svg
           className={'sc-svg' + (rise ? ' rise' : '')}
@@ -71,7 +92,7 @@ export function PlanActualChart({ days, rise, compact = false, selected, onSelec
           height={H}
           viewBox={`0 0 ${W} ${H}`}
           role="group"
-          aria-label={`Kế hoạch so với thực tế 7 ngày: đã xếp lịch ${fmtCompact(total('planned'))}, tập trung thực tế ${fmtCompact(total('actual'))}`}
+          aria-label={`Kế hoạch so với thực tế: đã xếp lịch ${fmtCompact(total('planned'))}, tập trung thực tế ${fmtCompact(total('actual'))}`}
         >
           {Array.from({ length: max / step + 1 }, (_, i) => i * step).map((g) => (
             <g key={g}>
@@ -83,32 +104,41 @@ export function PlanActualChart({ days, rise, compact = false, selected, onSelec
           ))}
           {days.map((d, i) => {
             const cx = L + i * slot + slot / 2;
-            const xp = cx - bw - 1.5;
-            const xa = cx + 1.5;
+            const gap = days.length > 7 ? 1 : 2;
+            const xp = cx - bw - gap;
+            const xa = cx + gap;
             const yp = yv(d.planned);
             const ya = yv(d.actual);
-            const on = selected === i;
+            const topY = Math.min(d.planned > 0 ? yp : base, d.actual > 0 ? ya : base);
+            const on = selected === i || hoverIdx === i;
             const text = `${d.label}: đã xếp ${fmtCompact(d.planned)}, tập trung ${fmtCompact(d.actual)}`;
+            const xLabel = d.isToday && isDaily ? (compact ? 'Nay' : 'Hôm nay') : d.weekday;
+            const showX = (days.length - 1 - i) % labelStep === 0 || d.isToday;
+            const pillW = Math.max(compact ? 36 : 54, xLabel.length * (compact ? 6.8 : 7.4) + 16);
+
             return (
-              <g key={d.date} role="img" aria-label={text}>
-                <title>{text}</title>
-                {on && <rect x={L + i * slot + 2} y={T - 4} width={slot - 4} height={base - T + 4} rx={8} className="sc-sel" />}
-                {d.planned > 0 && <path className="sc-bar sc-plan" d={topRounded(xp, yp, bw, base - yp)} />}
-                {d.actual > 0 && <path className="sc-bar sc-act" d={topRounded(xa, ya, bw, base - ya)} />}
-                {!compact && d.planned > 0 && (
-                  <text className="sc-vl" x={xp + bw / 2} y={yp - 6} textAnchor="middle">
-                    {fmtCompact(d.planned)}
-                  </text>
+              <g key={d.date} className={on ? 'sc-pair on' : 'sc-pair'} role="img" aria-label={text}>
+                {!showTip && <title>{text}</title>}
+                {on && <rect x={L + i * slot + 2} y={T - 4} width={Math.max(4, slot - 4)} height={base - T + 4} rx={8} className="sc-sel" />}
+                {d.planned > 0 ? (
+                  <path className="sc-bar sc-plan" d={topRounded(xp, yp, bw, base - yp)} />
+                ) : (
+                  <line className="sc-zero" x1={xp} x2={xp + bw} y1={base - 1} y2={base - 1} />
                 )}
-                {!compact && d.actual > 0 && (
-                  <text className="sc-vl act" x={xa + bw / 2} y={ya - 6} textAnchor="middle">
-                    {fmtCompact(d.actual)}
-                  </text>
+                {d.actual > 0 ? (
+                  <path className="sc-bar sc-act" d={topRounded(xa, ya, bw, base - ya)} />
+                ) : (
+                  <line className="sc-zero act" x1={xa} x2={xa + bw} y1={base - 1} y2={base - 1} />
                 )}
-                <text className={'sc-ax x' + (d.isToday ? ' today' : '')} x={cx} y={H - 8} textAnchor="middle">
-                  {d.isToday ? (compact ? 'Nay' : 'Hôm nay') : d.weekday}
-                </text>
-                {onSelect && (
+                {showX && (
+                  <>
+                    {d.isToday && <rect className="sc-today-pill" x={cx - pillW / 2} y={H - 22} width={pillW} height={19} rx={9.5} />}
+                    <text className={'sc-ax x' + (d.isToday ? ' today' : '')} x={cx} y={H - 8} textAnchor="middle">
+                      {xLabel}
+                    </text>
+                  </>
+                )}
+                {(onSelect || showTip) && (
                   <rect
                     className="sc-hit"
                     x={L + i * slot}
@@ -116,12 +146,24 @@ export function PlanActualChart({ days, rise, compact = false, selected, onSelec
                     width={slot}
                     height={H}
                     tabIndex={0}
-                    role="button"
+                    role={onSelect ? 'button' : 'img'}
                     aria-label={text}
-                    aria-pressed={on}
-                    onClick={() => onSelect(i)}
+                    aria-pressed={onSelect ? selected === i : undefined}
+                    onMouseMove={(e) => {
+                      setHoverIdx(i);
+                      fireTip(e.currentTarget, d, cx, topY);
+                    }}
+                    onFocus={(e) => {
+                      setHoverIdx(i);
+                      fireTip(e.currentTarget, d, cx, topY);
+                    }}
+                    onBlur={() => {
+                      setHoverIdx(null);
+                      hideTip?.();
+                    }}
+                    onClick={() => onSelect?.(i)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
+                      if (onSelect && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
                         onSelect(i);
                       }

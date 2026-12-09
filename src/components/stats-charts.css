@@ -10,9 +10,13 @@
 .sc-vl{font-size:12px;font-weight:700;fill:rgba(255,255,255,.88)}
 .sc-vl.act{fill:#FFE29E}
 .sc-vl.hab{fill:#B9F5D6}
-.sc-plan{fill:rgba(255,255,255,.2);stroke:rgba(255,255,255,.62);stroke-width:1}
-.sc-act{fill:#FFD27A}
-.sc-sel{fill:rgba(255,255,255,.07);stroke:rgba(255,255,255,.2)}
+.sc-plan{fill:rgba(255,255,255,.18);stroke:rgba(255,255,255,.58);stroke-width:1;transition:filter .15s}
+.sc-act{fill:#FFD27A;transition:filter .15s}
+.sc-zero{stroke:rgba(255,255,255,.24);stroke-width:2;stroke-linecap:round}
+.sc-zero.act{stroke:rgba(255,210,122,.34)}
+.sc-today-pill{fill:rgba(255,255,255,.14);stroke:rgba(255,255,255,.28)}
+.sc-pair.on .sc-plan,.sc-pair.on .sc-act{filter:brightness(1.1)}
+.sc-sel{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.18)}
 .sc-hit{fill:transparent;cursor:pointer;outline:none}
 .sc-hit:focus-visible{stroke:#FFD27A;stroke-width:2}
 .sc-line{fill:none;stroke:#7CE3B0;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}

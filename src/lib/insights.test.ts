@@ -132,6 +132,29 @@ describe('kế hoạch so với thực tế', () => {
     expect(days[0]).toMatchObject({ planned: 0, actual: 0 });
     expect(days[5].label).toBe('T2 23/11');
   });
+
+  it('khoảng 30 ngày gộp 4 tuần và khoảng 3 tháng gộp 12 tuần', () => {
+    const tasks = [
+      task('t1', { date: today, start: 540, duration: 60 }),
+      task('t2', { date: addDays(today, -3), start: 600, duration: 45, status: 'done' }),
+      task('t3', { date: addDays(today, -8), start: 540, duration: 90 }),
+      task('t4', { date: addDays(today, -25), start: 540, duration: 30 }),
+    ];
+    const focus = [
+      f('f1', today, 50),
+      f('f2', addDays(today, -8), 70),
+      f('f3', addDays(today, -25), 25),
+    ];
+    const w30 = planVsActual(tasks, focus, today, 30);
+    expect(w30).toHaveLength(4);
+    expect(w30[3]).toMatchObject({ date: today, isToday: true, weekday: 'Tuần này', planned: 105, actual: 50 });
+    expect(w30[2]).toMatchObject({ isToday: false, weekday: 'Tuần 3', planned: 90, actual: 70 });
+    expect(w30[0]).toMatchObject({ isToday: false, weekday: 'Tuần 1', planned: 30, actual: 25 });
+
+    const w90 = planVsActual(tasks, focus, today, 90);
+    expect(w90).toHaveLength(12);
+    expect(w90[11]).toMatchObject({ date: today, isToday: true, weekday: 'Nay', planned: 105, actual: 50 });
+  });
 });
 
 describe('đếm số lần dời việc', () => {
