@@ -127,14 +127,14 @@ export function buildMorningDigest(withRepeats: AppData, day: IsoDate): { title:
 
   const title =
     taskTotal > 0 && undoneHabits.length > 0
-      ? `Nhịp ngày mới · ${taskTotal} việc · ${undoneHabits.length} thói quen`
+      ? `Hôm nay · ${taskTotal} việc · ${undoneHabits.length} thói quen`
       : taskTotal > 0
-        ? `Nhịp ngày mới · ${taskTotal} việc trong ngày`
-        : `Nhịp ngày mới · ${undoneHabits.length} thói quen chờ tưới`;
+        ? `Hôm nay · ${taskTotal} việc`
+        : `Hôm nay · ${undoneHabits.length} thói quen chờ tưới`;
 
   const lines: string[] = [];
   for (const t of timed.slice(0, 3)) {
-    lines.push(`${fmtClock(t.start as number)} ${cut(t.title, 34)} (${fmtShortDur(t.duration)})`);
+    lines.push(`${fmtClock(t.start as number)} ${cut(t.title, 40)}`);
   }
   if (timed.length === 0 && untimed.length > 0) {
     for (const t of untimed.slice(0, 2)) lines.push(`• ${cut(t.title, 40)}`);
@@ -270,6 +270,23 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
   return unique.slice(0, MAX_REMINDERS);
 }
 
+/**
+ * Chữ trên thông báo của hệ thống (thông báo trên máy và thông báo đẩy): giờ đứng đầu để không bị cắt, rồi tên việc;
+ * dòng phụ chỉ có khi còn thông tin chưa nói ("còn 15 phút", "Nhắc lại"). Thẻ nhắc trong app vẫn dùng title/body gốc
+ * (title là tên việc: nút Tập trung, lời "Đã xong" đều đọc từ đó).
+ */
+export function notificationText(r: Reminder): { title: string; body: string } {
+  const kind: ReminderKind = r.kind ?? (r.key.startsWith('digest:') ? 'digest' : r.key.startsWith('habit:') ? 'habit' : 'task');
+  if (kind === 'digest' || r.start === undefined) return { title: r.title, body: r.body };
+  let rest = '';
+  if (kind === 'task' && r.date) {
+    const left = Math.round((atMs(r.date, r.start) - Date.parse(r.fire_at)) / 60000);
+    if (left > 0) rest = `còn ${fmtDuration(left)}`;
+  }
+  const again = r.body.startsWith('Nhắc lại');
+  return { title: cut(`${fmtClock(r.start)} · ${r.title}`), body: again ? (rest ? `Nhắc lại · ${rest}` : 'Nhắc lại') : rest };
+}
+
 /** Dựng cấu hình thông báo cục bộ giàu hình ảnh & nút thao tác nhanh từ một `Reminder` (khớp logic `public/sw.js`). */
 export function noticePayloadForReminder(
   r: Reminder,
@@ -286,10 +303,10 @@ export function noticePayloadForReminder(
 } {
   const kind: ReminderKind = r.kind ?? (r.key.startsWith('digest:') ? 'digest' : r.key.startsWith('habit:') ? 'habit' : 'task');
   const icon = r.icon ?? reminderIconFor(kind, r.labelId);
+  const text = notificationText(r);
   if (kind === 'habit') {
     return {
-      title: r.title,
-      body: r.body,
+      ...text,
       url: r.url || URL_TODAY,
       tag: r.key,
       icon,
@@ -302,8 +319,7 @@ export function noticePayloadForReminder(
   }
   if (kind === 'digest') {
     return {
-      title: r.title,
-      body: r.body,
+      ...text,
       url: r.url || URL_TODAY,
       tag: 'nhip-today-digest',
       icon,
@@ -320,8 +336,7 @@ export function noticePayloadForReminder(
   if (r.labelId) focusParams.set('p', r.labelId);
   const durLabel = r.duration && r.duration >= 5 ? `Tập trung ${fmtShortDur(r.duration)}` : 'Bắt đầu tập trung';
   return {
-    title: r.title,
-    body: r.body,
+    ...text,
     url: r.url || URL_TODAY,
     tag: r.key,
     icon,

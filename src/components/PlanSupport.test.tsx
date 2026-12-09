@@ -248,8 +248,8 @@ describe('Cài đặt thông báo', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Gửi thử thông báo' }));
       expect(await screen.findByText('Đã gửi thông báo thử.')).toBeVisible();
-      expect(notification).toHaveBeenLastCalledWith('Viết báo cáo', expect.objectContaining({
-        body: 'Bắt đầu 09:00 · còn 10 phút',
+      expect(notification).toHaveBeenLastCalledWith('09:00 · Viết báo cáo', expect.objectContaining({
+        body: 'còn 10 phút',
       }));
 
       // Bật Bản tin nhịp sáng & đổi sang 07:00 giữ nguyên extraNotify
@@ -271,7 +271,7 @@ describe('Cài đặt thông báo', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Gửi thử thông báo' }));
       expect(await screen.findByText('Đã gửi thông báo thử.')).toBeVisible();
-      expect(notification).toHaveBeenLastCalledWith(expect.stringContaining('Nhịp ngày mới'), expect.objectContaining({
+      expect(notification).toHaveBeenLastCalledWith(expect.stringContaining('Hôm nay'), expect.objectContaining({
         tag: 'nhip-today-digest',
       }));
     } finally {
