@@ -2054,7 +2054,7 @@ def get_habits(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
 
 
 def get_goals(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
-    """Cùng cách tính với trang Mục tiêu (src/lib/goals.ts): chặng chưa có việc tính một phần chưa xong,
+    """Cùng cách tính với trang Mục tiêu (src/lib/goals.ts): tính trung thực trên việc thật,
     chặng hiện tại là chặng đầu chưa xong, việc tiếp theo tìm từ chặng hiện tại."""
     tasks = {t.id: t for t in ctx.snap.tasks}
 
@@ -2087,7 +2087,7 @@ def get_goals(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
             out.append(row_app)
             continue
         reals = [[gt for gt in m.tasks if not gt.suggested] for m in g.milestones]
-        total = sum(len(r) or 1 for r in reals)
+        total = sum(len(r) for r in reals)
         got = sum(1 for r in reals for gt in r if done(gt))
         stage_done = [bool(r) and all(done(gt) for gt in r) for r in reals]
         cur = next((i for i, ok in enumerate(stage_done) if not ok), len(reals))

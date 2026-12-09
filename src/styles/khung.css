@@ -153,9 +153,9 @@ kbd{font:700 12px var(--fb);background:rgba(255,255,255,.16);border-radius:6px;p
 @supports not selector(::-webkit-scrollbar){
   .scroll,.nmod-b,.cmain,.left,.chat,.dtrack,.past,.main{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
 }
-.toast{position:fixed;z-index:120;left:calc(50% + 126px);bottom:34px;transform:translate(-50%,20px);display:flex;align-items:center;gap:14px;background:rgba(10,16,30,.97);backdrop-filter:blur(14px);padding:10px 12px 10px 18px;border-radius:99px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s,transform .5s var(--spring);border:1px solid rgba(255,255,255,.16);box-shadow:0 20px 44px -16px rgba(0,0,0,.7)}
+.toast{position:fixed;z-index:120;left:calc(50% + 126px);bottom:34px;transform:translate(-50%,20px);display:flex;align-items:center;gap:14px;max-width:calc(100vw - 48px);background:rgba(10,16,30,.97);backdrop-filter:blur(14px);padding:10px 12px 10px 18px;border-radius:99px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s,transform .5s var(--spring);border:1px solid rgba(255,255,255,.16);box-shadow:0 20px 44px -16px rgba(0,0,0,.7)}
 .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.toast button{font-weight:800;color:var(--gold);padding:6px 10px;border-radius:99px}
+.toast button{font-weight:800;color:var(--gold);padding:6px 10px;border-radius:99px;white-space:nowrap;flex:none}
 .toast button:hover{background:rgba(255,255,255,.1)}
 
 /* ===== kiểu nền thử nghiệm ===== */

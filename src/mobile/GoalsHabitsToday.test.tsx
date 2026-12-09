@@ -139,7 +139,7 @@ describe('A4 · Sửa và xóa Mục tiêu', () => {
     fireEvent.click(screen.getByRole('button', { name: `Sửa mục tiêu ${g0.title}` }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa mục tiêu' });
     fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'Đạt TOEIC 800' } });
-    fireEvent.change(within(dlg).getByLabelText('Đích'), { target: { value: '800 điểm' } });
+    fireEvent.change(within(dlg).getByLabelText('Đích cụ thể'), { target: { value: '800 điểm' } });
     fireEvent.change(within(dlg).getByLabelText('Giờ / tuần'), { target: { value: '6' } });
     fireEvent.click(within(dlg).getByRole('button', { name: /Thể thao/ }));
     fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));

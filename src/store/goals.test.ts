@@ -1,5 +1,26 @@
 import { indexTasks, progress } from '../lib/goals';
-import { acceptSuggestion, addGoalTask, addMilestone, createGoal, deleteGoal, rejectSuggestion, sendMilestoneToInbox, suggestSplit, toggleGoalDone, toggleGoalTask, updateGoal } from './goals';
+import {
+  acceptSuggestion,
+  addFirstGoalTask,
+  addGoalTask,
+  addMilestone,
+  createGoal,
+  deleteGoal,
+  deleteGoalTask,
+  deleteMilestone,
+  moveMilestone,
+  rejectSuggestion,
+  scheduleGoalTask,
+  sendGoalTaskToInbox,
+  sendMilestoneToInbox,
+  suggestSplit,
+  toggleGoalDone,
+  toggleGoalTask,
+  unscheduleGoalTask,
+  updateGoal,
+  updateGoalTask,
+  updateMilestone,
+} from './goals';
 import { useStore } from './store';
 
 const goals = () => useStore.getState().data.goals;
@@ -13,15 +34,29 @@ beforeEach(() => {
 describe('kho mục tiêu', () => {
   it('có dữ liệu mẫu bốn mục tiêu', () => expect(goals().length).toBe(4));
 
-  it('tạo mục tiêu, một chặng đầu, hoàn tác', () => {
+  it('tạo mục tiêu không tự sinh chặng Về đích giả, hỗ trợ tạo sẵn chặng và hoàn tác', () => {
     const id = createGoal({ title: ' Thi TOEIC ', doneWhen: '750 điểm', hours: 3, labelId: 'hoc', why: '', due: '2027-06-01' });
     const g = goals().find((x) => x.id === id)!;
     expect(g.title).toBe('Thi TOEIC');
-    expect(g.milestones).toHaveLength(1);
-    expect(g.milestones[0].title).toBe('Về đích: 750 điểm');
+    expect(g.doneWhen).toBe('750 điểm');
+    expect(g.milestones).toHaveLength(0);
     expect(g.why).toBeUndefined();
     useStore.getState().undo();
     expect(goals().find((x) => x.id === id)).toBeUndefined();
+
+    const id2 = createGoal({
+      title: 'TOEIC 900+',
+      doneWhen: '',
+      hours: 3,
+      labelId: 'hoc',
+      why: '',
+      due: '2027-06-01',
+      stages: [{ title: 'Ôn nền' }, { title: 'Luyện 10 đề ETS', due: '2027-05-01' }],
+    });
+    const g2 = goals().find((x) => x.id === id2)!;
+    expect(g2.doneWhen).toBeUndefined();
+    expect(g2.milestones.map((m) => m.title)).toEqual(['Ôn nền', 'Luyện 10 đề ETS']);
+    expect(g2.milestones[1].due).toBe('2027-05-01');
   });
 
   it('sửa mục tiêu kéo lùi hạn chặng cuối nếu vượt hạn mới', () => {
@@ -138,12 +173,86 @@ describe('kho mục tiêu', () => {
     expect(sendMilestoneToInbox(g.id, ms.id)).toBe(1);
   });
 
-  it('sửa mục tiêu kẹp mọi chặng về hạn mới và đổi tên chặng Về đích', () => {
+  it('sửa mục tiêu kẹp mọi chặng có hạn vượt quá hạn mới', () => {
     const id = createGoal({ title: 'X', doneWhen: '750 điểm', hours: 3, labelId: 'hoc', why: '', due: '2027-06-01' });
-    addMilestone(id, 'Giữa chặng');
-    updateGoal(id, { title: 'X', doneWhen: '800 điểm', hours: 3, labelId: 'hoc', why: '', due: '2027-01-01' });
+    addMilestone(id, 'Chặng 1', '2027-04-01');
+    addMilestone(id, 'Chặng 2', '2027-05-15');
+    updateGoal(id, { title: 'X', doneWhen: '', hours: 3, labelId: 'hoc', why: '', due: '2027-01-01' });
     const g = goals().find((x) => x.id === id)!;
-    expect(g.milestones.every((m) => m.due! <= '2027-01-01')).toBe(true);
-    expect(g.milestones[0].title).toBe('Về đích: 800 điểm');
+    expect(g.doneWhen).toBeUndefined();
+    expect(g.milestones.every((m) => !m.due || m.due <= '2027-01-01')).toBe(true);
+    expect(g.milestones.map((m) => m.title)).toEqual(['Chặng 1', 'Chặng 2']);
+  });
+
+  it('sửa tên/hạn chặng, đổi thứ tự chặng, xóa chặng và hoàn tác', () => {
+    const id = createGoal({ title: 'TOEIC 900+', hours: 3, labelId: 'hoc', why: '', due: '2027-06-01' });
+    const m1 = addMilestone(id, 'Ôn nền', '2027-02-01')!;
+    const m2 = addMilestone(id, 'Luyện đề', '2027-05-01')!;
+    expect(updateMilestone(id, m1, { title: 'Ôn ngữ pháp cốt lõi', due: '2027-03-01' })).toBe(true);
+    expect(goals().find((x) => x.id === id)!.milestones[0]).toMatchObject({ title: 'Ôn ngữ pháp cốt lõi', due: '2027-03-01' });
+
+    expect(moveMilestone(id, m2, -1)).toBe(true);
+    expect(goals().find((x) => x.id === id)!.milestones.map((m) => m.id)).toEqual([m2, m1]);
+
+    expect(deleteMilestone(id, m1)).toBe(true);
+    expect(goals().find((x) => x.id === id)!.milestones.map((m) => m.id)).toEqual([m2]);
+    useStore.getState().undo();
+    expect(goals().find((x) => x.id === id)!.milestones.map((m) => m.id)).toEqual([m2, m1]);
+  });
+
+  it('thêm việc đầu tiên khi chưa có chặng, sửa tên việc đồng bộ với việc thật và xóa việc', () => {
+    const id = createGoal({ title: 'Học Rust', hours: 3, labelId: 'hoc', why: '', due: '2027-06-01' });
+    const msId = addFirstGoalTask(id, 'Đọc chương 1')!;
+    const g1 = goals().find((x) => x.id === id)!;
+    expect(g1.milestones).toHaveLength(1);
+    const gt = g1.milestones[0].tasks[0];
+    sendMilestoneToInbox(id, msId);
+    const linkedId = goals().find((x) => x.id === id)!.milestones[0].tasks[0].taskId!;
+
+    expect(updateGoalTask(id, msId, gt.id, 'Đọc chương 1–2')).toBe(true);
+    expect(goals().find((x) => x.id === id)!.milestones[0].tasks[0].title).toBe('Đọc chương 1–2');
+    expect(tasks().find((t) => t.id === linkedId)?.title).toBe('Đọc chương 1–2');
+
+    expect(deleteGoalTask(id, msId, gt.id)).toBe(true);
+    expect(goals().find((x) => x.id === id)!.milestones[0].tasks).toHaveLength(0);
+    useStore.getState().undo();
+    expect(goals().find((x) => x.id === id)!.milestones[0].tasks).toHaveLength(1);
+  });
+
+  it('đưa riêng một việc của chặng vào Hộp việc, không lặp lại và hoàn tác được', () => {
+    const g = goals()[0];
+    const before = tasks().length;
+    expect(sendGoalTaskToInbox(g.id, 'g1m2', 'g1m2t5')).toBe(true);
+    expect(tasks().length).toBe(before + 1);
+    const linked = goals()[0].milestones[1].tasks.find((t) => t.id === 'g1m2t5')!;
+    expect(linked.taskId).toBeTruthy();
+    expect(tasks().find((t) => t.id === linked.taskId)?.status).toBe('inbox');
+    // gọi lại lần hai không tạo bản trùng
+    expect(sendGoalTaskToInbox(g.id, 'g1m2', 'g1m2t5')).toBe(false);
+    expect(tasks().length).toBe(before + 1);
+    useStore.getState().undo();
+    expect(tasks().length).toBe(before);
+  });
+
+  it('xếp trực tiếp việc của mục tiêu lên Lịch / Hôm nay, đổi ngày và gỡ khỏi Lịch đều hoàn tác được', () => {
+    const g = goals()[0];
+    const before = tasks().length;
+    expect(scheduleGoalTask(g.id, 'g1m2', 'g1m2t5', '2026-12-09', 1140)).toBe(true);
+    expect(tasks().length).toBe(before + 1);
+    const linkedId = goals()[0].milestones[1].tasks.find((t) => t.id === 'g1m2t5')!.taskId!;
+    expect(tasks().find((t) => t.id === linkedId)).toMatchObject({ status: 'scheduled', date: '2026-12-09', start: 1140, labelId: g.labelId });
+
+    // đổi sang ngày khác không nhân đôi việc thật
+    expect(scheduleGoalTask(g.id, 'g1m2', 'g1m2t5', '2026-12-10')).toBe(true);
+    expect(tasks().length).toBe(before + 1);
+    expect(tasks().find((t) => t.id === linkedId)).toMatchObject({ status: 'scheduled', date: '2026-12-10' });
+    expect(tasks().find((t) => t.id === linkedId)?.start).toBeUndefined();
+
+    // gỡ khỏi Lịch giữ nguyên việc trong mục tiêu, bỏ task thật và hoàn tác được
+    expect(unscheduleGoalTask(g.id, 'g1m2', 'g1m2t5')).toBe(true);
+    expect(tasks().length).toBe(before);
+    expect(goals()[0].milestones[1].tasks.find((t) => t.id === 'g1m2t5')?.taskId).toBeUndefined();
+    useStore.getState().undo();
+    expect(tasks().length).toBe(before + 1);
   });
 });

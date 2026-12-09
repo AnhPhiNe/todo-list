@@ -1,5 +1,5 @@
 import { splitSuggestions } from '../lib/goals';
-import { today, type IsoDate } from '../lib/time';
+import { addDays, fmtClock, fmtDate, today, type IsoDate } from '../lib/time';
 import { makeId } from './seed';
 import { useStore } from './store';
 import type { AppData, Goal, Task } from './types';
@@ -15,48 +15,67 @@ function mapMilestone(g: Goal, msId: string, fn: (m: Milestone) => Milestone): G
   return { ...g, milestones: g.milestones.map((m) => (m.id === msId ? fn(m) : m)) };
 }
 
+export interface GoalStageInput {
+  title: string;
+  due?: IsoDate;
+}
+
 export interface GoalInput {
   title: string;
-  doneWhen: string;
+  doneWhen?: string;
   hours: number;
   labelId: string;
   why: string;
   due: IsoDate;
+  /** các chặng ban đầu (tùy chọn); không tự sinh chặng "Về đích: ..." nữa */
+  stages?: GoalStageInput[];
+}
+
+function clampDue(due: IsoDate | undefined, goalDue: IsoDate | undefined): IsoDate | undefined {
+  if (!due) return undefined;
+  return goalDue && due > goalDue ? goalDue : due;
 }
 
 export function createGoal(input: GoalInput): string {
   const id = makeId('g');
+  const outcome = input.doneWhen?.trim() ?? '';
+  const milestones: Milestone[] = (input.stages ?? [])
+    .map((s) => ({ title: s.title.trim(), due: clampDue(s.due, input.due) }))
+    .filter((s) => s.title.length > 0)
+    .map((s) => ({
+      id: makeId('m'),
+      title: s.title,
+      ...(s.due ? { due: s.due } : {}),
+      tasks: [],
+    }));
   const goal: Goal = {
     id,
     title: input.title.trim(),
-    doneWhen: input.doneWhen.trim(),
+    ...(outcome ? { doneWhen: outcome } : {}),
     hours: input.hours,
     labelId: input.labelId,
     ...(input.why.trim() ? { why: input.why.trim() } : {}),
     start: today(),
     due: input.due,
-    milestones: [{ id: makeId('m'), title: `Về đích: ${input.doneWhen.trim()}`, due: input.due, tasks: [] }],
+    milestones,
   };
   st().change(`Đã tạo mục tiêu “${goal.title}”`, (d) => ({ ...d, goals: [goal, ...d.goals] }));
   return id;
 }
 
 export function updateGoal(id: string, input: GoalInput): void {
+  const outcome = input.doneWhen?.trim() ?? '';
   st().change('Đã lưu mục tiêu', (d) =>
     mapGoal(d, id, (g) => {
-      const oldFinish = `Về đích: ${g.doneWhen}`;
-      const newFinish = `Về đích: ${input.doneWhen.trim()}`;
       const milestones = g.milestones.map((m) => ({
         ...m,
         // không chặng nào được vượt hạn của mục tiêu
         ...(m.due && m.due > input.due ? { due: input.due } : {}),
-        // chặng "Về đích" đi theo đích mới
-        ...(m.title === oldFinish ? { title: newFinish } : {}),
       }));
       return {
         ...g,
         title: input.title.trim(),
-        doneWhen: input.doneWhen.trim(),
+        doneWhen: outcome || undefined,
         hours: input.hours,
         labelId: input.labelId,
         why: input.why.trim() || undefined,
@@ -120,13 +139,194 @@ export function addGoalTask(goalId: string, msId: string, title: string): void {
   );
 }
 
-export function addMilestone(goalId: string, title: string): string | null {
+/** Khi mục tiêu chưa chia chặng: tạo ngay một danh sách việc mặc định và thêm việc đầu tiên trong một bước Hoàn tác. */
+export function addFirstGoalTask(goalId: string, title: string): string | null {
+  const name = title.trim();
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  if (!name || !goal) return null;
+  if (goal.milestones.length > 0) {
+    addGoalTask(goalId, goal.milestones[0].id, name);
+    return goal.milestones[0].id;
+  }
+  const msId = makeId('m');
+  st().change(`Đã thêm “${name}”`, (d) =>
+    mapGoal(d, goalId, (g) => ({
+      ...g,
+      milestones: [{ id: msId, title: 'Các việc cần làm', tasks: [{ id: makeId('gt'), title: name, done: false }] }],
+    })),
+  );
+  return msId;
+}
+
+export function updateGoalTask(goalId: string, msId: string, gtId: string, title: string): boolean {
+  const name = title.trim();
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  const gt = goal?.milestones.find((m) => m.id === msId)?.tasks.find((t) => t.id === gtId);
+  if (!name || !gt || gt.title === name) return false;
+  st().change(`Đã đổi tên việc thành “${name}”`, (d) => {
+    const next = mapGoal(d, goalId, (g) =>
+      mapMilestone(g, msId, (m) => ({ ...m, tasks: m.tasks.map((t) => (t.id === gtId ? { ...t, title: name } : t)) })),
+    );
+    if (gt.taskId && d.tasks.some((t) => t.id === gt.taskId)) {
+      return { ...next, tasks: next.tasks.map((t) => (t.id === gt.taskId ? { ...t, title: name } : t)) };
+    }
+    return next;
+  });
+  return true;
+}
+
+export function deleteGoalTask(goalId: string, msId: string, gtId: string): boolean {
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  const gt = goal?.milestones.find((m) => m.id === msId)?.tasks.find((t) => t.id === gtId);
+  if (!gt) return false;
+  st().change(`Đã xóa việc “${gt.title}”`, (d) =>
+    mapGoal(d, goalId, (g) => mapMilestone(g, msId, (m) => ({ ...m, tasks: m.tasks.filter((t) => t.id !== gtId) }))),
+  );
+  return true;
+}
+
+export function addMilestone(goalId: string, title: string, due?: IsoDate): string | null {
   const name = title.trim();
   const goal = st().data.goals.find((g) => g.id === goalId);
   if (!name || !goal) return null;
   const id = makeId('m');
-  st().change(`Đã thêm chặng “${name}”`, (d) => mapGoal(d, goalId, (g) => ({ ...g, milestones: [...g.milestones, { id, title: name, due: g.due, tasks: [] }] })));
+  const clamped = clampDue(due, goal.due);
+  st().change(`Đã thêm chặng “${name}”`, (d) =>
+    mapGoal(d, goalId, (g) => ({
+      ...g,
+      milestones: [...g.milestones, { id, title: name, ...(clamped ? { due: clamped } : {}), tasks: [] }],
+    })),
+  );
   return id;
+}
+
+export function updateMilestone(goalId: string, msId: string, patch: { title?: string; due?: IsoDate | '' }): boolean {
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  const ms = goal?.milestones.find((m) => m.id === msId);
+  if (!goal || !ms) return false;
+  const nextTitle = patch.title !== undefined ? patch.title.trim() : ms.title;
+  if (!nextTitle) return false;
+  const nextDue = patch.due === '' ? undefined : patch.due !== undefined ? clampDue(patch.due, goal.due) : ms.due;
+  if (nextTitle === ms.title && nextDue === ms.due) return false;
+  st().change(`Đã cập nhật chặng “${nextTitle}”`, (d) =>
+    mapGoal(d, goalId, (g) =>
+      mapMilestone(g, msId, (m) => {
+        const { due: _oldDue, ...rest } = m;
+        return { ...rest, title: nextTitle, ...(nextDue ? { due: nextDue } : {}) };
+      }),
+    ),
+  );
+  return true;
+}
+
+export function deleteMilestone(goalId: string, msId: string): boolean {
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  const ms = goal?.milestones.find((m) => m.id === msId);
+  if (!ms) return false;
+  st().change(`Đã xóa chặng “${ms.title}”`, (d) =>
+    mapGoal(d, goalId, (g) => ({ ...g, milestones: g.milestones.filter((m) => m.id !== msId) })),
+  );
+  return true;
+}
+
+export function moveMilestone(goalId: string, msId: string, delta: -1 | 1): boolean {
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  if (!goal) return false;
+  const i = goal.milestones.findIndex((m) => m.id === msId);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= goal.milestones.length) return false;
+  const ms = goal.milestones[i];
+  st().change(`Đã đổi thứ tự chặng “${ms.title}”`, (d) =>
+    mapGoal(d, goalId, (g) => {
+      const next = [...g.milestones];
+      const [item] = next.splice(i, 1);
+      next.splice(j, 0, item);
+      return { ...g, milestones: next };
+    }),
+  );
+  return true;
+}
+
+/** Xếp trực tiếp một việc của mục tiêu lên Lịch / Hôm nay (tạo hoặc cập nhật việc thật liên kết 2 chiều). */
+export function scheduleGoalTask(goalId: string, msId: string, gtId: string, date: IsoDate, start?: number): boolean {
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  const gt = goal?.milestones.find((m) => m.id === msId)?.tasks.find((t) => t.id === gtId);
+  if (!goal || !gt || gt.done || gt.suggested) return false;
+  const td = today();
+  const dayLabel = date === td ? 'Hôm nay' : date === addDays(td, 1) ? 'Ngày mai' : fmtDate(date, td);
+  const timeSuffix = start !== undefined ? ` lúc ${fmtClock(start)}` : '';
+  const msg = `Đã xếp “${gt.title}” vào ${dayLabel}${timeSuffix}`;
+  const alive = gt.taskId ? st().data.tasks.find((t) => t.id === gt.taskId) : undefined;
+  if (alive) {
+    if (alive.status === 'done') return false;
+    st().change(msg, (d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => {
+        if (t.id !== alive.id) return t;
+        const { start: _oldStart, ...rest } = t;
+        return { ...rest, status: 'scheduled' as const, date, ...(start !== undefined ? { start } : {}) };
+      }),
+    }));
+    return true;
+  }
+  const taskId = makeId('t');
+  const task: Task = {
+    id: taskId,
+    title: gt.title,
+    labelId: goal.labelId,
+    duration: 45,
+    status: 'scheduled',
+    date,
+    ...(start !== undefined ? { start } : {}),
+    createdAt: td,
+  };
+  st().change(msg, (d) => ({
+    ...mapGoal(d, goalId, (g) =>
+      mapMilestone(g, msId, (m) => ({ ...m, tasks: m.tasks.map((t) => (t.id === gtId ? { ...t, taskId } : t)) })),
+    ),
+    tasks: [task, ...d.tasks],
+  }));
+  return true;
+}
+
+/** Gỡ một việc của mục tiêu khỏi Lịch / Hôm nay (giữ nguyên việc trong mục tiêu, hoàn tác được). */
+export function unscheduleGoalTask(goalId: string, msId: string, gtId: string): boolean {
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  const gt = goal?.milestones.find((m) => m.id === msId)?.tasks.find((t) => t.id === gtId);
+  if (!goal || !gt || !gt.taskId) return false;
+  const linkedId = gt.taskId;
+  st().change(`Đã gỡ “${gt.title}” khỏi Lịch`, (d) => ({
+    ...mapGoal(d, goalId, (g) =>
+      mapMilestone(g, msId, (m) => ({
+        ...m,
+        tasks: m.tasks.map((t) => {
+          if (t.id !== gtId) return t;
+          const { taskId: _removed, ...rest } = t;
+          return rest;
+        }),
+      })),
+    ),
+    tasks: d.tasks.filter((t) => t.id !== linkedId),
+  }));
+  return true;
+}
+
+/** Đưa một việc lẻ của chặng vào Hộp việc và gắn liên kết hai chiều. */
+export function sendGoalTaskToInbox(goalId: string, msId: string, gtId: string): boolean {
+  const goal = st().data.goals.find((g) => g.id === goalId);
+  const gt = goal?.milestones.find((m) => m.id === msId)?.tasks.find((t) => t.id === gtId);
+  if (!goal || !gt || gt.done || gt.suggested) return false;
+  const alive = gt.taskId && st().data.tasks.some((t) => t.id === gt.taskId);
+  if (alive) return false;
+  const taskId = makeId('t');
+  const task: Task = { id: taskId, title: gt.title, labelId: goal.labelId, duration: 45, status: 'inbox', createdAt: today() };
+  st().change(`Đã đưa “${gt.title}” vào Hộp việc`, (d) => ({
+    ...mapGoal(d, goalId, (g) =>
+      mapMilestone(g, msId, (m) => ({ ...m, tasks: m.tasks.map((t) => (t.id === gtId ? { ...t, taskId } : t)) })),
+    ),
+    tasks: [task, ...d.tasks],
+  }));
+  return true;
 }
 
 /** Đưa các việc chưa có chỗ của một chặng vào Hộp việc, gắn lại với việc thật. Trả về số việc đã đưa. */

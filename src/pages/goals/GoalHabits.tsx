@@ -24,8 +24,8 @@ export function GoalHabits({ goal, td }: { goal: Goal; td: IsoDate }) {
   const others = habits.filter((h) => h.goalId !== goal.id);
   const candidates = [...others.filter((h) => !goalOfHabit(h, goals)), ...others.filter((h) => goalOfHabit(h, goals))];
 
-  const toggle = (m: 'pick' | 'new') => {
-    setMode((cur) => (cur === m ? null : m));
+  const toggleOpen = () => {
+    setMode((cur) => (cur ? null : candidates.length > 0 ? 'pick' : 'new'));
     setError(null);
   };
   const create = () => {
@@ -42,7 +42,21 @@ export function GoalHabits({ goal, td }: { goal: Goal; td: IsoDate }) {
 
   return (
     <div className="p ghab">
-      <small>Thói quen đi kèm</small>
+      <div className="ghab-hd">
+        <small className="pfact-lbl">
+          <Icon name="leaf" size={14} />
+          Thói quen đi kèm
+        </small>
+        <button
+          type="button"
+          className="ghab-add"
+          aria-expanded={mode !== null}
+          onClick={toggleOpen}
+        >
+          <Icon name={mode !== null ? 'x' : 'plus'} size={13} />
+          {mode !== null ? 'Đóng' : 'Thêm'}
+        </button>
+      </div>
       {linked.length > 0 && (
         <ul className="ghab-list">
           {linked.map((h) => {
@@ -55,7 +69,8 @@ export function GoalHabits({ goal, td }: { goal: Goal; td: IsoDate }) {
                     {h.name}
                   </span>
                   <span className={'ghab-wk' + (ok ? ' ok' : '')}>
-                    {wn}/{h.perWeek} buổi tuần này{ok ? ' ✓' : ''}
+                    {wn}/{h.perWeek} buổi tuần này
+                    {ok && <Icon name="check" size={12} />}
                   </span>
                 </div>
                 <button type="button" className="ghab-x" aria-label={`Bỏ gắn ${h.name}`} title="Bỏ gắn khỏi mục tiêu" onClick={() => unlinkHabit(h.id)}>
@@ -66,16 +81,34 @@ export function GoalHabits({ goal, td }: { goal: Goal; td: IsoDate }) {
           })}
         </ul>
       )}
-      <div className="ghab-acts">
-        {candidates.length > 0 && (
-          <button type="button" className="lnk" aria-expanded={mode === 'pick'} onClick={() => toggle('pick')}>
-            Gắn thói quen có sẵn
+      {mode !== null && candidates.length > 0 && (
+        <div className="ghab-tabs" role="tablist" aria-label="Cách thêm thói quen">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'pick'}
+            className={mode === 'pick' ? 'on' : ''}
+            onClick={() => {
+              setMode('pick');
+              setError(null);
+            }}
+          >
+            Gắn có sẵn
           </button>
-        )}
-        <button type="button" className="lnk" aria-expanded={mode === 'new'} onClick={() => toggle('new')}>
-          Tạo thói quen mới
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'new'}
+            className={mode === 'new' ? 'on' : ''}
+            onClick={() => {
+              setMode('new');
+              setError(null);
+            }}
+          >
+            Tạo mới
+          </button>
+        </div>
+      )}
       {mode === 'pick' && candidates.length > 0 && (
         <div className="ghab-pick" role="group" aria-label="Chọn thói quen để gắn">
           {candidates.map((h) => {

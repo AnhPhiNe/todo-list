@@ -31,6 +31,7 @@ export function goalTaskWhen(t: GoalTask, tasks: TaskIndex, today: IsoDate): str
   const dm = fmtDate(linked.date, today);
   const gap = diffDays(linked.date, today);
   if (gap < 0) return `Quá hạn · ${dm}`;
+  if (gap === 1) return `Ngày mai${time}`;
   if (gap > 6) return `${dm}${time}`;
   return `${WEEKDAY_SHORT[weekday(linked.date)]}${time}`;
 }
@@ -43,22 +44,37 @@ export function milestoneDone(m: Milestone, tasks: TaskIndex): boolean {
   return r.length > 0 && r.every((t) => goalTaskDone(t, tasks));
 }
 
-/** Tiến độ 0..1. Chặng chưa có việc nào tính là một đơn vị chưa xong. */
-export function progress(g: Goal, tasks: TaskIndex): number {
-  let done = 0;
-  let total = 0;
+export interface GoalCounts {
+  taskDone: number;
+  taskTotal: number;
+  stagesDone: number;
+  stageTotal: number;
+}
+
+/** Đếm việc thật và chặng đã xong của mục tiêu (dùng chung cho Desktop và Mobile). */
+export function goalTaskCounts(g: Goal, tasks: TaskIndex): GoalCounts {
+  let taskDone = 0;
+  let taskTotal = 0;
+  let stagesDone = 0;
   for (const m of g.milestones) {
     const r = real(m);
-    if (!r.length) {
-      total += 1;
-      continue;
-    }
+    let mDone = 0;
     for (const t of r) {
-      total += 1;
-      if (goalTaskDone(t, tasks)) done += 1;
+      taskTotal += 1;
+      if (goalTaskDone(t, tasks)) {
+        taskDone += 1;
+        mDone += 1;
+      }
     }
+    if (r.length > 0 && mDone === r.length) stagesDone += 1;
   }
-  return total ? done / total : 0;
+  return { taskDone, taskTotal, stagesDone, stageTotal: g.milestones.length };
+}
+
+/** Tiến độ 0..1 tính trung thực trên tổng số việc thật (thêm chặng trống không làm tụt %). */
+export function progress(g: Goal, tasks: TaskIndex): number {
+  const { taskDone, taskTotal } = goalTaskCounts(g, tasks);
+  return taskTotal ? taskDone / taskTotal : 0;
 }
 
 /** Chặng đang làm: chặng đầu tiên chưa xong. Bằng số chặng nếu tất cả đã xong. */
@@ -82,13 +98,15 @@ export function nextTask(g: Goal, tasks: TaskIndex): NextTask | null {
 }
 
 export interface Pace {
-  tone: 'ok' | 'lag';
+  tone: 'ok' | 'lag' | 'idle';
   text: string;
 }
 
 /** So tiến độ thực với tiến độ theo thời gian từ ngày bắt đầu đến hạn. */
 export function pace(g: Goal, tasks: TaskIndex, today: IsoDate): Pace {
   if (g.done) return { tone: 'ok', text: 'Đã hoàn thành' };
+  const { taskTotal } = goalTaskCounts(g, tasks);
+  if (taskTotal === 0) return { tone: 'idle', text: 'Chưa có việc' };
   const start = g.start ?? today;
   const due = g.due ?? addDays(today, 90);
   const span = Math.max(1, diffDays(due, start));
@@ -144,11 +162,12 @@ export function validateGoalForm(f: GoalForm, today: IsoDate): FormHints {
     const w = Math.round(weeks);
     time = { tone: 'ok', text: `Tổng ≈ ${total} giờ làm (${f.hours} giờ/tuần × ${w} tuần) · hạn ${fmtDateWords(f.due, today)}` };
   }
-  const hasNumber = /\d/.test(f.doneWhen);
+  const doneWhen = f.doneWhen.trim();
+  const hasNumber = /\d/.test(doneWhen) || /\d/.test(f.title);
   return {
-    doneWhen: f.doneWhen && !hasNumber ? 'Nên có một con số, ví dụ 750 điểm, để biết khi nào xong.' : null,
+    doneWhen: doneWhen && !hasNumber ? 'Gợi ý: thêm một con số (vd 750 điểm) sẽ giúp bạn dễ đo khi nào xong.' : null,
     time,
-    valid: !!f.title.trim() && !!f.doneWhen.trim() && days > 0 && f.hours >= 1 && f.hours <= MAX_HOURS_PER_WEEK,
+    valid: !!f.title.trim() && days > 0 && f.hours >= 1 && f.hours <= MAX_HOURS_PER_WEEK,
   };
 }
 
@@ -166,4 +185,15 @@ export function splitSuggestions(milestoneTitle: string): string[] {
 /** Số mục tiêu đang theo đuổi (chưa xong): một định nghĩa dùng chung cho desktop, thanh bên và mobile. */
 export function activeGoalCount(goals: ReadonlyArray<Pick<Goal, 'done'>>): number {
   return goals.filter((g) => !g.done).length;
+}
+
+/** Nhãn hạn chặng gọn một mảnh duy nhất: bỏ lặp kiểu "hạn 10/12 · còn 1 ngày". */
+export function stageDueTag(due: IsoDate | undefined, today: IsoDate): { text: string; tone: 'late' | 'soon' | 'plain' } | null {
+  if (!due) return null;
+  const d = diffDays(due, today);
+  if (d < 0) return { text: `Trễ ${-d} ngày`, tone: 'late' };
+  if (d === 0) return { text: 'Hạn hôm nay', tone: 'soon' };
+  if (d === 1) return { text: 'Hạn ngày mai', tone: 'soon' };
+  if (d <= 7) return { text: `Còn ${d} ngày`, tone: 'soon' };
+  return { text: `Hạn ${fmtDate(due, today)}`, tone: 'plain' };
 }

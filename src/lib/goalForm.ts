@@ -21,7 +21,7 @@ export interface GoalExample {
   label: string;
 }
 
-/** Ví dụ bấm để điền: "Xong khi đạt" luôn là một kết quả đo được. */
+/** Ví dụ bấm để điền nhanh: đích cụ thể rõ ràng để người dùng tham khảo (có thể xóa/bỏ trống). */
 export const GOAL_EXAMPLES: readonly GoalExample[] = [
   { title: 'Thi TOEIC', doneWhen: '750 điểm', months: 3, hours: 5, label: 'Học tập' },
   { title: 'Chạy bộ', doneWhen: 'Chạy liền 5 km', months: 2, hours: 3, label: 'Thể thao' },

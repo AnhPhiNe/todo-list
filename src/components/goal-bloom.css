@@ -1,0 +1,63 @@
+.gbloom {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  display: grid;
+  place-items: center;
+  z-index: 6;
+}
+.gbloom-ring {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #7CE3B0;
+  opacity: 0;
+  animation: gbloomRing 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.gbloom-p {
+  position: absolute;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: gbloomBurst 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.gbloom-p.mint {
+  color: #7CE3B0;
+}
+.gbloom-p.gold {
+  color: #FFD27A;
+}
+.gbloom-p.accent {
+  color: var(--gb-c, #7CE3B0);
+}
+
+@keyframes gbloomRing {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+@keyframes gbloomBurst {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.35) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate3d(var(--dx), var(--dy), 0) scale(1) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gbloom {
+    display: none;
+  }
+}

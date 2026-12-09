@@ -194,11 +194,11 @@ def test_get_goals_tinh_nhu_trang_muc_tieu():
         milestones=[
             Milestone(id="m1", title="Nền", tasks=[GoalTask(id="a", title="A", done=True)]),
             Milestone(id="m2", title="Đề", tasks=[GoalTask(id="b", title="B", done=True), GoalTask(id="c", title="C")]),
-            Milestone(id="m3", title="Thi thử"),  # chặng trống: một phần chưa xong, như app
+            Milestone(id="m3", title="Thi thử"),  # chặng trống: không làm tụt % việc thật, như app
         ],
     )  # fmt: skip
     out = run_tool(Ctx(snap(goals=[g])), "get_goals", {})["goals"][0]
-    assert out["progress_pct"] == 50  # 2 xong / (3 việc + 1 chặng trống)
+    assert out["progress_pct"] == 67  # 2 xong / 3 việc thật
     assert (out["tasks_done"], out["tasks_total"], out["stages_done"], out["empty_stages"]) == (2, 3, 1, 1)
     assert out["current_stage"].startswith("2/3") and out["next_task"] == "C"
     done_goal = g.model_copy(update={"done": True})

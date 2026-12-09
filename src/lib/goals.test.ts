@@ -29,9 +29,9 @@ describe('mục tiêu', () => {
     expect(currentMilestone(goal, idx)).toBe(1);
   });
 
-  it('tiến độ: chặng trống tính là một đơn vị chưa xong', () => {
-    // 2 + 1 đã xong trên tổng 2 + 3 + 1
-    expect(progress(goal, idx)).toBeCloseTo(3 / 6);
+  it('tiến độ: tính trung thực trên việc thật, chặng trống không làm tụt %', () => {
+    // 2 + 1 đã xong trên tổng 2 + 3 việc thật (chặng m3 rỗng không làm lệch %)
+    expect(progress(goal, idx)).toBeCloseTo(3 / 5);
   });
 
   it('việc Nhịp đề xuất chưa nhận không tính vào tiến độ', () => {
@@ -54,6 +54,7 @@ describe('mục tiêu', () => {
     const t = gt('p', 'P', false, { taskId: 'real' });
     expect(goalTaskWhen(t, indexTasks([task('real', 'inbox')]), today)).toBe('Hộp việc');
     expect(goalTaskWhen(t, indexTasks([task('real', 'scheduled', { date: today, start: 1140 })]), today)).toBe('Hôm nay 19:00');
+    expect(goalTaskWhen(t, indexTasks([task('real', 'scheduled', { date: '2026-11-23' })]), today)).toBe('Ngày mai');
     expect(goalTaskWhen(t, indexTasks([task('real', 'scheduled', { date: '2026-11-24', start: 1140 })]), today)).toBe('T3 19:00');
     expect(goalTaskWhen(t, indexTasks([task('real', 'done')]), today)).toBe('');
     expect(goalTaskWhen(gt('q', 'Q'), idx, today)).toBe('');
@@ -70,10 +71,11 @@ describe('mục tiêu', () => {
     expect(validateGoalForm({ title: 'A', doneWhen: '5', due: '2099-02-22', hours: 3 }, today).valid).toBe(false);
   });
 
-  it('nhịp độ so với thời gian', () => {
+  it('nhịp độ so với thời gian và mục tiêu chưa có việc', () => {
     const p = pace(goal, idx, today);
     expect(['ok', 'lag']).toContain(p.tone);
     expect(pace({ ...goal, done: true }, idx, today).text).toBe('Đã hoàn thành');
+    expect(pace({ ...goal, milestones: [] }, idx, today)).toEqual({ tone: 'idle', text: 'Chưa có việc' });
     const behind: Goal = { ...goal, start: '2026-06-01', due: '2026-12-01' };
     expect(pace(behind, idx, today).tone).toBe('lag');
   });
@@ -84,11 +86,16 @@ describe('mục tiêu', () => {
     expect(addMonthsKeepDay('2026-01-31', 1)).toBe('2026-02-28');
   });
 
-  it('kiểm tra form mục tiêu', () => {
+  it('kiểm tra form mục tiêu: Đích cụ thể không bắt buộc', () => {
     const ok = validateGoalForm({ title: 'Thi TOEIC', doneWhen: '750 điểm', due: '2027-02-22', hours: 3 }, today);
     expect(ok.valid).toBe(true);
     expect(ok.time.tone).toBe('ok');
-    expect(validateGoalForm({ title: 'A', doneWhen: 'giỏi hơn', due: '2027-02-22', hours: 3 }, today).doneWhen).toContain('con số');
+    // bỏ trống Đích cụ thể vẫn tạo được ngay
+    expect(validateGoalForm({ title: 'TOEIC 900+', doneWhen: '', due: '2027-02-22', hours: 3 }, today).valid).toBe(true);
+    // tên đã có số thì không nhắc lại
+    expect(validateGoalForm({ title: 'TOEIC 900+', doneWhen: 'đậu kỳ thi', due: '2027-02-22', hours: 3 }, today).doneWhen).toBeNull();
+    // cả tên lẫn đích đều chưa có số mới nhắc nhẹ
+    expect(validateGoalForm({ title: 'Học tiếng Anh', doneWhen: 'giỏi hơn', due: '2027-02-22', hours: 3 }, today).doneWhen).toContain('con số');
     expect(validateGoalForm({ title: 'A', doneWhen: '5', due: '2026-11-22', hours: 3 }, today).valid).toBe(false);
     expect(validateGoalForm({ title: 'A', doneWhen: '5', due: '2026-11-30', hours: 3 }, today).time.tone).toBe('warn');
     expect(validateGoalForm({ title: 'A', doneWhen: '5', due: '2027-02-22', hours: 61 }, today).valid).toBe(false);

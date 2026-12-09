@@ -265,7 +265,7 @@
     "goals": [
       {
         "id": "g1",
-        "progressPct": 50,
+        "progressPct": 67,
         "tasksDone": 2,
         "tasksTotal": 3,
         "stagesDone": 1,
@@ -273,7 +273,7 @@
         "emptyStages": 1,
         "currentStage": 2,
         "nextTask": "C",
-        "pace": "Đúng nhịp"
+        "pace": "Nhanh hơn dự kiến"
       },
       {
         "id": "g2",

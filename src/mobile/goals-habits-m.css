@@ -147,15 +147,37 @@
   text-overflow: ellipsis;
 }
 
-/* Thói quen giúp đạt mục tiêu */
+/* Thói quen đi kèm — 1 dòng gọn khi chưa gắn */
 .m-ghab {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+.m-ghab-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .m-ghab-h {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-size: 13.5px;
   font-weight: 700;
+}
+.m-ghab-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 11px;
+  margin-right: -4px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #A6F3CE;
+  background: rgba(124, 227, 176, 0.12);
 }
 .m-ghab-row {
   display: flex;
@@ -254,4 +276,356 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Mục tiêu Mobile — đầy đủ lộ trình chặng và thao tác chạm 44px */
+.m-goal-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #FFE7B3;
+}
+.m-gdone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, rgba(124, 227, 176, 0.2), rgba(124, 227, 176, 0.06));
+  border-color: rgba(124, 227, 176, 0.34);
+}
+.m-gdone b {
+  display: block;
+  font-size: 14.5px;
+}
+.m-gdone span {
+  display: block;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.m-stg-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m-stg-empty b {
+  font-size: 15px;
+}
+.m-stg-empty p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.74);
+}
+.m-stg-empty-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.m-gstages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m-gstages-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 0;
+  font-size: 13.5px;
+}
+.m-gstages-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #A6F3CE;
+  background: rgba(124, 227, 176, 0.12);
+}
+.m-gstage {
+  padding: 12px 12px 12px 14px;
+}
+.m-gstage.now {
+  border-color: rgba(124, 227, 176, 0.34);
+}
+.m-gstage.done {
+  opacity: 0.82;
+}
+.m-gstage-hd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.m-gstage-tog {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.m-gstage-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.1);
+}
+.m-gstage-num.ok {
+  background: rgba(124, 227, 176, 0.22);
+  color: #9BF0C6;
+}
+.m-gstage-num.now {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.m-gstage-info {
+  flex: 1;
+  min-width: 0;
+}
+.m-gstage-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-gstage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.m-gstage-meta .ok {
+  color: #9BF0C6;
+  font-weight: 700;
+}
+.m-gstage-meta .now {
+  color: #A6F3CE;
+  font-weight: 700;
+}
+.m-gstage-meta .soon {
+  color: #FFD27A;
+  font-weight: 600;
+}
+.m-gstage-meta .late {
+  color: #FFB4A4;
+  font-weight: 600;
+}
+.m-gpill-done {
+  opacity: 0.72;
+}
+.m-goal-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.m-goal-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.1);
+}
+.m-goal-lbl i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.m-goal-done-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #9BF0C6;
+  background: rgba(124, 227, 176, 0.16);
+}
+.m-due-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.m-due-row .m-input {
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+.m-goal-finish {
+  width: 100%;
+  justify-content: center;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.86);
+}
+.m-greopen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(124, 227, 176, 0.1);
+  border-color: rgba(124, 227, 176, 0.28);
+}
+.m-greopen b {
+  display: block;
+  font-size: 14px;
+  color: #9BF0C6;
+}
+.m-greopen span {
+  display: block;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+}
+.m-gstage-more {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.76);
+}
+.m-gstage-body {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  animation: mStageOpen 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.m-gt-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-left: -8px;
+}
+.m-gt-row:last-of-type {
+  border-bottom: 0;
+}
+.m-gt-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+}
+.m-gt-ai {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin: 4px 0;
+  border-radius: 12px;
+  border: 1px dashed rgba(159, 143, 255, 0.48);
+  background: rgba(143, 123, 255, 0.1);
+}
+.m-gt-aib {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.m-gstage-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+}
+.m-gt-cal {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.56);
+}
+.m-gt-when {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #FFE4A8;
+  background: rgba(255, 210, 122, 0.14);
+}
+.m-sched-sub {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.8);
+}
+.m-sched-quick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.m-sched-quick .m-btn {
+  justify-content: center;
+}
+.m-sched-fields {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.m-sched-fields .m-input {
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+.m-sched-fields .m-sched-time {
+  flex: 0 0 112px;
+}
+.m-goal-swipe {
+  animation: mGoalSwap 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes mGoalSwap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes mStageOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-goal-swipe,
+  .m-gstage-body {
+    animation: none !important;
+  }
 }

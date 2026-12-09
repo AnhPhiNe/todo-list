@@ -43,8 +43,20 @@ export function MobileGoalHabits({ goal, today }: { goal: Goal; today: IsoDate }
 
   return (
     <div className="m-card m-ghab">
-      <div className="m-ghab-h">Thói quen giúp đạt mục tiêu</div>
-      {linked.length ? (
+      <div className="m-ghab-hd">
+        <div className="m-ghab-h">
+          <MIcon name="leaf" size={14} style={{ color: 'rgba(255,255,255,0.52)' }} />
+          <span>Thói quen đi kèm</span>
+        </div>
+        <button
+          type="button"
+          className="m-ghab-add"
+          onClick={() => (candidates.length > 0 ? setPickOpen(true) : setNewOpen(true))}
+        >
+          <MIcon name="plus" size={13} /> Thêm
+        </button>
+      </div>
+      {linked.length > 0 &&
         linked.map((h) => {
           const wn = weekCount(h, today);
           const ok = wn >= h.perWeek;
@@ -61,27 +73,14 @@ export function MobileGoalHabits({ goal, today }: { goal: Goal; today: IsoDate }
               </button>
             </div>
           );
-        })
-      ) : (
-        <div className="m-ghab-empty">Chưa có thói quen nào đi kèm.</div>
-      )}
-      <div className="m-ghab-acts">
-        {candidates.length > 0 && (
-          <button type="button" className="m-btn" onClick={() => setPickOpen(true)}>
-            Gắn thói quen có sẵn
-          </button>
-        )}
-        <button type="button" className="m-btn" onClick={() => setNewOpen(true)}>
-          <MIcon name="plus" size={13} /> Tạo thói quen mới
-        </button>
-      </div>
+        })}
 
-      <BottomSheet open={pickOpen} onClose={() => setPickOpen(false)} label="Gắn thói quen có sẵn">
+      <BottomSheet open={pickOpen} onClose={() => setPickOpen(false)} label="Thói quen đi kèm">
         <div className="m-sheet-body">
           <div className="m-sheet-head">
             <div>
               <div className="m-sheet-kicker">{goal.title}</div>
-              <h3>Gắn thói quen có sẵn</h3>
+              <h3>Gắn thói quen đi kèm</h3>
             </div>
             <button type="button" className="m-icon-btn" onClick={() => setPickOpen(false)} aria-label="Đóng">
               <MIcon name="x" size={17} />
@@ -104,6 +103,17 @@ export function MobileGoalHabits({ goal, today }: { goal: Goal; today: IsoDate }
               </button>
             );
           })}
+          <button
+            type="button"
+            className="m-btn"
+            style={{ justifyContent: 'center', borderStyle: 'dashed' }}
+            onClick={() => {
+              setPickOpen(false);
+              setNewOpen(true);
+            }}
+          >
+            <MIcon name="plus" size={14} /> Tạo thói quen mới
+          </button>
         </div>
       </BottomSheet>
 

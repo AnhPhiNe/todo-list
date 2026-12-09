@@ -370,7 +370,7 @@ export function MobileShell() {
 
       {toast && !settingsOpen && (
         <div
-          className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') ? ' m-toast--inbox' : ''}`}
+          className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
         >

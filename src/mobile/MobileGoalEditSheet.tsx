@@ -41,8 +41,11 @@ export function MobileGoalEditSheet({ goal, labels, today, onClose }: Props) {
           <h3>Sửa mục tiêu</h3>
           <button type="button" className="m-icon-btn" onClick={onClose} aria-label="Đóng"><MIcon name="x" size={17} /></button>
         </div>
-        <input ref={nameRef} className="m-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Tên mục tiêu (vd: IELTS 7.0)" aria-label="Tên mục tiêu" />
-        <input className="m-input" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} placeholder="Đích cụ thể (vd: 7.0 overall)" aria-label="Đích" />
+        <input ref={nameRef} className="m-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Tên mục tiêu (vd: Đạt TOEIC 900+)" aria-label="Tên mục tiêu" />
+        <label className="m-edit-label">
+          Đích cụ thể (không bắt buộc)
+          <input className="m-input" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} placeholder="vd: 750 điểm, hoàn thành 10 đề ETS…" aria-label="Đích cụ thể" />
+        </label>
         {hints.doneWhen && <div className="m-edit-hint">{hints.doneWhen}</div>}
         <input className="m-input" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Lý do (không bắt buộc)" aria-label="Lý do" />
         <label className="m-edit-label">
@@ -53,12 +56,15 @@ export function MobileGoalEditSheet({ goal, labels, today, onClose }: Props) {
           Hạn chót
           <GoalDuePicker value={due} today={today} onChange={setDue} size="lg" />
         </div>
-        <div className="m-edit-labels" role="group" aria-label="Nhãn">
-          {labels.map((l) => (
-            <button key={l.id} type="button" aria-pressed={labelId === l.id} className={`m-btn${labelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setLabelId(l.id)}>
-              <i style={{ background: l.color }} aria-hidden="true" /> {l.name}
-            </button>
-          ))}
+        <div className="m-edit-label">
+          Nhãn
+          <div className="m-edit-labels" role="group" aria-label="Nhãn" style={{ marginTop: 6 }}>
+            {labels.map((l) => (
+              <button key={l.id} type="button" aria-pressed={labelId === l.id} className={`m-btn${labelId === l.id ? ' m-btn--primary' : ''}`} onClick={() => setLabelId(l.id)}>
+                <i style={{ background: l.color }} aria-hidden="true" /> {l.name}
+              </button>
+            ))}
+          </div>
         </div>
         <div className={`m-edit-hint${hints.time.tone === 'ok' ? ' ok' : ''}`}>{hints.time.text}</div>
 

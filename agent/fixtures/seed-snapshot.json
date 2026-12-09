@@ -2074,7 +2074,7 @@
     "goals": [
       {
         "id": "g1",
-        "progressPct": 53,
+        "progressPct": 62,
         "tasksDone": 8,
         "tasksTotal": 13,
         "stagesDone": 1,
@@ -2086,7 +2086,7 @@
       },
       {
         "id": "g2",
-        "progressPct": 42,
+        "progressPct": 45,
         "tasksDone": 5,
         "tasksTotal": 11,
         "stagesDone": 1,
