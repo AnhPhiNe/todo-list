@@ -151,6 +151,28 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(within(help).getByRole('button', { name: 'Đã hiểu' }));
   });
 
+  it('Menu > Cài Nhịp khi Chrome có hộp cài: giữ Menu mở lúc hộp cài hiện (đóng Menu sẽ làm Chrome hủy hộp cài)', async () => {
+    const { useInstall } = await import('../lib/install');
+    let menuOpenAtPrompt = false;
+    let choose: (v: { outcome: 'accepted' | 'dismissed' }) => void = () => {};
+    const ev = {
+      prompt: vi.fn(async () => {
+        menuOpenAtPrompt = Boolean(screen.queryByRole('dialog', { name: 'Menu' }));
+      }),
+      userChoice: new Promise<{ outcome: 'accepted' | 'dismissed' }>((r) => (choose = r)),
+      preventDefault() {},
+    };
+    useInstall.setState({ deferred: ev as never, installed: false });
+    await renderMobile('/hom-nay');
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
+    expect(ev.prompt).toHaveBeenCalledTimes(1);
+    expect(menuOpenAtPrompt).toBe(true);
+    await act(async () => choose({ outcome: 'dismissed' }));
+    expect(await screen.findByText(/Chưa cài Nhịp/)).toBeInTheDocument();
+    useInstall.setState({ deferred: null });
+  });
+
   it('Bắt đầu với Nhịp: thẻ nằm trong Hôm nay (không còn nút nổi), ẩn được và mở lại từ Menu kèm tiến độ', async () => {
     useStore.setState({ data: emptyData() });
     localStorage.setItem('nhip-start', 'on');

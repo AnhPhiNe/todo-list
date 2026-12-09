@@ -295,11 +295,16 @@ export function MobileShell() {
             </button>
             {installKind && (
               <button type="button" className="m-hub-row" onClick={() => {
-                setMoreOpen(false);
-                if (installKind !== 'prompt') return setInstallHelp(installKind);
+                if (installKind !== 'prompt') {
+                  setMoreOpen(false);
+                  return setInstallHelp(installKind);
+                }
+                // Giữ Menu mở trong lúc hộp cài của Chrome hiện: đóng Menu là lùi lịch sử, Chrome hiểu là rời trang và hủy hộp cài
                 void promptInstall().then((r) => {
+                  setMoreOpen(false);
                   if (r === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính nhé.');
                   else if (r === 'unavailable') setInstallHelp('manual');
+                  else say('Chưa cài Nhịp. Lúc nào cần thì vào Menu, chọn Cài Nhịp nhé.');
                 });
               }}>
                 <MIcon name="install" size={17} /> <span>Cài Nhịp lên màn hình chính</span> <i aria-hidden="true">›</i>
