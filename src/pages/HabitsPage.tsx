@@ -1,22 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
-import { goalOfHabit, periodOf, weekProgress, weekdayOf, type Period } from '../lib/habits';
 import { ProgressRing } from '../components/ProgressRing';
+import { goalOfHabit, periodOf, weekProgress, weekdayOf, type Period } from '../lib/habits';
 import { useClock } from '../lib/useClock';
 import { addHabit, addReminderBlock, removeHabit, toggleHabitDay, updateHabit, type HabitForm } from '../store/habits';
 import { useStore } from '../store/store';
 import type { Habit, Label } from '../store/types';
 import { HabitDetail } from './habits/HabitDetail';
-import { HabitFormPop } from './habits/HabitForm';
+import { HabitFormModal } from './habits/HabitForm';
 import { HabitRow } from './habits/HabitRow';
-import { Journey } from './habits/Journey';
 import { colorVar, WN } from './habits/parts';
 import './thoi-quen.css';
 
-type Pop = { habit: Habit | null; x: number; y: number } | null;
+type ModalState = { habit: Habit | null } | null;
 
 const PERIODS: Array<{ key: Period; title: string; icon: 'sun' | 'moon' | 'clock' }> = [
   { key: 'sang', title: 'Buổi sáng', icon: 'sun' },
@@ -26,8 +25,9 @@ const PERIODS: Array<{ key: Period; title: string; icon: 'sun' | 'moon' | 'clock
 
 const isTyping = (el: HTMLElement | null) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 
-/** Trang Thói quen: tiến độ hôm nay, danh sách có tick và tick bù, chi tiết thói quen đang chọn, hành trình 26 tuần và mốc chuỗi. */
+/** Trang Thói quen: tiến độ hôm nay, danh sách tick & chuỗi nối 7 ngày, chi tiết phẳng có Mốc kế tiếp & lịch sử 12 tuần. */
 export function HabitsPage() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const habits = useStore((s) => s.data.habits);
   const labels = useStore((s) => s.data.labels);
@@ -36,10 +36,9 @@ export function HabitsPage() {
 
   const [filter, setFilter] = useState<string>('all');
   const [selId, setSelId] = useState<string | null>(null);
-  const [pop, setPop] = useState<Pop>(null);
-  const addBtn = useRef<HTMLButtonElement>(null);
+  const [modal, setModal] = useState<ModalState>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
 
   const labelOf = useCallback((id: string): Label => labels.find((l) => l.id === id) ?? labels.find((l) => l.id === 'canhan') ?? labels[0], [labels]);
 
@@ -68,52 +67,52 @@ export function HabitsPage() {
   const leftToday = habits.length - doneToday;
 
   /* ---------- thao tác ---------- */
-  // các hàm truyền xuống con giữ nguyên danh tính giữa các lần vẽ để React.memo của hàng/chi tiết/Hành trình có tác dụng
+  const selectHabit = useCallback((id: string) => {
+    setSelId(id);
+    setConfirmDeleteId(null);
+  }, []);
+
   const tick = useCallback(
     (id: string, date: string) => {
       setSelId(id);
+      setConfirmDeleteId(null);
       toggleHabitDay(id, date, td);
     },
     [td],
   );
 
-  const hasGoals = goals.length > 0;
-  const openPop = useCallback(
-    (habit: Habit | null, anchor: HTMLElement | null) => {
-      opener.current = (document.activeElement as HTMLElement) ?? null;
-      const r = anchor?.getBoundingClientRect();
-      const x = r ? Math.max(10, Math.min(innerWidth - 346, r.right - 330)) : Math.max(300, innerWidth / 2 - 165);
-      const y = r ? Math.max(10, Math.min(innerHeight - (hasGoals ? 560 : 490), r.bottom + 8)) : 100;
-      setPop({ habit, x, y });
-    },
-    [hasGoals],
-  );
-  const closePop = useCallback(() => {
-    setPop(null);
-    const el = opener.current;
-    opener.current = null;
-    if (el && el !== document.body && el.isConnected) setTimeout(() => el.focus(), 0);
+  const openModal = useCallback((habit: Habit | null) => {
+    setConfirmDeleteId(null);
+    setModal({ habit });
+  }, []);
+  const closeModal = useCallback(() => setModal(null), []);
+
+  const latest = useRef({ sel, ordered });
+  latest.current = { sel, ordered };
+
+  const onEditSel = useCallback(() => {
+    const s = latest.current.sel;
+    if (s) openModal(s);
+  }, [openModal]);
+
+  const onRequestDeleteSel = useCallback(() => {
+    const s = latest.current.sel;
+    if (s) setConfirmDeleteId(s.id);
   }, []);
 
-  // trạng thái mới nhất cho các hàm ổn định bên dưới (đọc lúc bấm, không cần tạo hàm mới mỗi lần vẽ)
-  const latest = useRef({ sel, pop, habits });
-  latest.current = { sel, pop, habits };
-  const onEditSel = useCallback(
-    (e: ReactMouseEvent<HTMLButtonElement>) => {
-      const { sel: s, pop: p } = latest.current;
-      if (!s) return;
-      if (p && p.habit?.id === s.id) closePop();
-      else openPop(s, e.currentTarget);
-    },
-    [closePop, openPop],
-  );
-  const onDeleteSel = useCallback(() => {
-    const s = latest.current.sel;
+  const onCancelDeleteSel = useCallback(() => setConfirmDeleteId(null), []);
+
+  const onConfirmDeleteSel = useCallback(() => {
+    const { sel: s, ordered: list } = latest.current;
     if (!s) return;
-    // bỏ con trỏ khỏi nút Xóa để Enter lần nữa không xóa nhầm thói quen kế
+    const idx = list.findIndex((x) => x.id === s.id);
+    const after = list[idx + 1] ?? list[idx - 1];
     (document.activeElement as HTMLElement | null)?.blur?.();
+    setConfirmDeleteId(null);
     removeHabit(s.id);
+    if (after) setSelId(after.id);
   }, []);
+
   const onToggleDaySel = useCallback(
     (date: string) => {
       const s = latest.current.sel;
@@ -121,6 +120,7 @@ export function HabitsPage() {
     },
     [td],
   );
+
   const onReminderSel = useCallback(
     (wd: number) => {
       const s = latest.current.sel;
@@ -128,45 +128,72 @@ export function HabitsPage() {
     },
     [td],
   );
-  const onPickJourney = useCallback((id: string) => {
-    setFilter((f) => (f === 'all' || latest.current.habits.find((h) => h.id === id)?.labelId === f ? f : 'all'));
-    setSelId(id);
-  }, []);
+
+  const onOpenGoal = useCallback(
+    (goalId: string) => {
+      navigate(`/muc-tieu?g=${encodeURIComponent(goalId)}`);
+    },
+    [navigate],
+  );
 
   const submitForm = (form: HabitForm) => {
-    const r = pop?.habit ? updateHabit(pop.habit.id, form) : addHabit(form);
+    const r = modal?.habit ? updateHabit(modal.habit.id, form) : addHabit(form);
     if (r.ok) {
       setSelId(r.id);
-      // thói quen vừa lưu phải thấy được ngay, không bị bộ lọc nhãn che
       setFilter((f) => (f === 'all' || f === form.labelId ? f : 'all'));
-      closePop();
+      closeModal();
     }
     return r;
   };
 
-  // phím N: thêm thói quen mới (dùng bản mới nhất của hàm qua ref)
-  const openNew = useRef<() => void>(() => {});
-  openNew.current = () => openPop(null, addBtn.current);
+  // ?them=1 từ menu tạo nhanh trên thanh bên
   useEffect(() => {
     if (params.get('them') !== '1') return;
-    openNew.current();
+    openModal(null);
     const next = new URLSearchParams(params);
     next.delete('them');
     setParams(next, { replace: true });
-  }, [params, setParams]);
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.key.toLowerCase() !== 'n' || isTyping(e.target as HTMLElement)) return;
-      // đang có hộp thoại hoặc form thêm/sửa thì không mở form mới đè lên
-      if (document.querySelector('[aria-modal="true"], .pg-habits .pop')) return;
-      e.preventDefault();
-      openNew.current();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [params, setParams, openModal]);
 
-  /** Mũi tên lên xuống chọn thói quen kế bên; Delete xóa thói quen đang chọn (có Hoàn tác). */
+  // phím N mở hộp thoại ở keyup để ký tự "n" không lọt vào ô Tên vừa tự focus
+  useEffect(() => {
+    let pendingNew = false;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || isTyping(e.target as HTMLElement)) {
+        pendingNew = false;
+        return;
+      }
+      if (e.key.toLowerCase() === 'n' && !modal && !document.querySelector('[aria-modal="true"]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) pendingNew = true;
+      } else {
+        pendingNew = false;
+      }
+    };
+    const onKeyUp = (e: globalThis.KeyboardEvent) => {
+      if (!pendingNew) return;
+      if (e.key.toLowerCase() === 'n') {
+        pendingNew = false;
+        if (!modal && !document.querySelector('[aria-modal="true"]')) openModal(null);
+      } else {
+        pendingNew = false;
+      }
+    };
+    const onBlur = () => {
+      pendingNew = false;
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [modal, openModal]);
+
+  /** Mũi tên lên xuống chọn thói quen kế bên; Delete mở xác nhận xóa ngay trong bảng chi tiết. */
   const onListKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
     const id = t.dataset.nm;
@@ -176,30 +203,19 @@ export function HabitsPage() {
       const next = ordered[i + (e.key === 'ArrowDown' ? 1 : -1)];
       if (!next) return;
       e.preventDefault();
-      setSelId(next.id);
+      selectHabit(next.id);
       listRef.current?.querySelector<HTMLElement>(`[data-nm="${next.id}"]`)?.focus();
     } else if (e.key === 'Delete') {
       e.preventDefault();
-      const i = ordered.findIndex((h) => h.id === id);
-      const after = ordered[i + 1] ?? ordered[i - 1];
-      removeHabit(id);
-      if (after) setSelId(after.id);
-      if (after) setTimeout(() => listRef.current?.querySelector<HTMLElement>(`[data-nm="${after.id}"]`)?.focus(), 0);
+      setSelId(id);
+      setConfirmDeleteId(id);
     }
   };
 
   return (
     <div className="pg-habits" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <PageHeader title="Thói quen">
-        <button
-          ref={addBtn}
-          className="b w"
-          data-tour="habit-add"
-          type="button"
-          data-hpop-opener
-          onClick={(e) => (pop ? closePop() : openPop(null, e.currentTarget))}
-          title="Thêm thói quen (N)"
-        >
+        <button className="b w" data-tour="habit-add" type="button" onClick={() => openModal(null)} title="Thêm thói quen (N)">
           <Icon name="plus" />
           Thói quen
         </button>
@@ -212,7 +228,7 @@ export function HabitsPage() {
             title="Chưa có thói quen nào"
             description="Gieo một thói quen nhỏ rồi tick mỗi ngày để lên chuỗi."
             action={
-              <button className="b w" type="button" data-hpop-opener onClick={(e) => openPop(null, e.currentTarget)}>
+              <button className="b w" type="button" onClick={() => openModal(null)}>
                 <Icon name="plus" />
                 Thêm thói quen
               </button>
@@ -224,28 +240,32 @@ export function HabitsPage() {
           <section className="left" aria-label="Danh sách thói quen">
             <div className="wtop">
               <div className="wtop-l">
-                <span className="wring" role="progressbar" aria-label="Thói quen đã làm hôm nay" aria-valuemin={0} aria-valuemax={habits.length} aria-valuenow={doneToday}>
-                  <ProgressRing pct={(doneToday / habits.length) * 100} size={50} stroke={5} color={['#7CE3B0', '#CFFBE4']}>
+                <span className={'wring' + (habits.length >= 10 ? ' wide' : '')} role="progressbar" aria-label="Thói quen đã làm hôm nay" aria-valuemin={0} aria-valuemax={habits.length} aria-valuenow={doneToday}>
+                  <ProgressRing pct={(doneToday / habits.length) * 100} size={52} stroke={5} color={['#7CE3B0', '#CFFBE4']}>
                     {doneToday}
                     <small>/{habits.length}</small>
                   </ProgressRing>
                 </span>
                 <div className="wtxt">
                   <b>{leftToday ? `Còn ${leftToday} thói quen hôm nay` : 'Xong hết hôm nay'}</b>
-                  <span title={`Đã làm ${prog.got} trên ${prog.total} buổi đặt ra cho tuần này`}>Tuần này {prog.got}/{prog.total} buổi</span>
+                  <span title={`Đã làm ${prog.got} trên ${prog.total} buổi đặt ra cho tuần này`}>
+                    Tuần này {prog.got}/{prog.total} buổi
+                  </span>
                 </div>
               </div>
-              <div className="filts" role="group" aria-label="Lọc theo nhãn">
-                <button type="button" className={activeFilter === 'all' ? 'on' : ''} aria-pressed={activeFilter === 'all'} onClick={() => setFilter('all')}>
-                  Tất cả
-                </button>
-                {usedLabels.map((l) => (
-                  <button key={l.id} type="button" className={activeFilter === l.id ? 'on' : ''} aria-pressed={activeFilter === l.id} onClick={() => setFilter(l.id)}>
-                    <i style={{ background: l.color }} />
-                    {l.name}
+              {usedLabels.length > 1 && (
+                <div className="filts" role="group" aria-label="Lọc theo nhãn">
+                  <button type="button" className={activeFilter === 'all' ? 'on' : ''} aria-pressed={activeFilter === 'all'} onClick={() => setFilter('all')}>
+                    Tất cả
                   </button>
-                ))}
-              </div>
+                  {usedLabels.map((l) => (
+                    <button key={l.id} type="button" className={activeFilter === l.id ? 'on' : ''} aria-pressed={activeFilter === l.id} onClick={() => setFilter(l.id)}>
+                      <i style={{ background: l.color }} aria-hidden="true" />
+                      {l.name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="gh">
@@ -260,6 +280,7 @@ export function HabitsPage() {
               </span>
               <span style={{ textAlign: 'right' }}>Chuỗi</span>
             </div>
+
             <div className="list" ref={listRef} onKeyDown={onListKey}>
               {groups.map((g) => (
                 <div key={g.key} role="group" aria-label={`${g.title}, ${g.items.filter((h) => h.log[td]).length}/${g.items.length} xong`}>
@@ -268,77 +289,65 @@ export function HabitsPage() {
                     {g.title}
                   </div>
                   {g.items.map((h) => (
-                    <HabitRow key={h.id} habit={h} label={labelOf(h.labelId)} goalTitle={goalOfHabit(h, goals)?.title} today={td} selected={sel?.id === h.id} onSelect={setSelId} onToggle={tick} />
+                    <HabitRow key={h.id} habit={h} label={labelOf(h.labelId)} goalTitle={goalOfHabit(h, goals)?.title} today={td} selected={sel?.id === h.id} onSelect={selectHabit} onToggle={tick} />
                   ))}
                 </div>
               ))}
             </div>
 
-
-            <div className="legend" role="group" aria-label="Chú giải ô màu" style={colorVar(sel ? labelOf(sel.labelId).color : '#9BF0C6')}>
-              <span className="hint-k">Bấm vào ô của ngày để đánh dấu hoặc tick bù</span>
+            <div className="legend" role="group" aria-label="Chú giải ô màu" style={colorVar(sel ? labelOf(sel.labelId).color : '#7CE3B0')}>
               <span>
-                <i className="lc d" />
+                <i className="lc d" aria-hidden="true" />
                 Đã làm
               </span>
               <span>
-                <i className="lc r" />
+                <i className="lc r" aria-hidden="true" />
                 Nghỉ hợp lệ
               </span>
               <span>
-                <i className="lc m" />
+                <i className="lc m" aria-hidden="true" />
                 Chưa làm
               </span>
               <span>
-                <i className="lc t" />
+                <i className="lc t" aria-hidden="true" />
                 Hôm nay
               </span>
               <span>
-                <i className="lc f" />
+                <i className="lc f" aria-hidden="true" />
                 Chưa tới
               </span>
             </div>
-
-            <button
-              className="addtile"
-              type="button"
-              data-hpop-opener
-              onClick={(e) => (pop ? closePop() : openPop(null, e.currentTarget))}
-              title="Thêm thói quen (N)"
-            >
-              <Icon name="plus" />
-              Thêm thói quen
-              <kbd aria-hidden="true">N</kbd>
-            </button>
           </section>
 
           {sel && (
             <HabitDetail
+              key={sel.id}
               habit={sel}
               label={labelOf(sel.labelId)}
+              goal={goalOfHabit(sel, goals)}
               today={td}
+              confirmDelete={confirmDeleteId === sel.id}
               onEdit={onEditSel}
-              onDelete={onDeleteSel}
+              onRequestDelete={onRequestDeleteSel}
+              onCancelDelete={onCancelDeleteSel}
+              onConfirmDelete={onConfirmDeleteSel}
               onToggleDay={onToggleDaySel}
               onReminder={onReminderSel}
+              onOpenGoal={onOpenGoal}
             />
           )}
-
-          <Journey habits={habits} labelOf={labelOf} today={td} onSelect={onPickJourney} />
         </div>
       )}
 
-      {pop && (
-        <HabitFormPop
-          key={pop.habit?.id ?? 'new'}
-          habit={pop.habit}
+      {modal && (
+        <HabitFormModal
+          key={modal.habit?.id ?? 'new'}
+          habit={modal.habit}
           labels={labels}
           goals={goals}
           defaultLabelId={activeFilter === 'all' ? 'canhan' : activeFilter}
-          x={pop.x}
-          y={pop.y}
           onSubmit={submitForm}
-          onClose={closePop}
+          onClose={closeModal}
         />
       )}
     </div>

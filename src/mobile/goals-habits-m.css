@@ -623,9 +623,632 @@
     transform: translateY(0);
   }
 }
+/* ===== Thói quen Mobile — Mầm lá → ✓, chuỗi nối 7 ngày, Mốc kế tiếp & form chọn gọn ===== */
+.m-hfilts {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0;
+  flex-shrink: 0;
+  min-height: 36px;
+  align-items: center;
+}
+.m-hfilts button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
+}
+.m-hfilts button i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.m-hfilts button.on {
+  background: #fff;
+  color: #13221A;
+  border-color: #fff;
+}
+
+.m-hscroll {
+  padding-top: 0;
+}
+.m-hscroll > :first-child {
+  margin-top: 4px;
+}
+.m-hweek-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.m-hwk-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  padding: 7px 15px 9px;
+  border-radius: 14px;
+  background: rgba(13, 22, 42, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+}
+.m-hwk-sticky .on {
+  color: #FFD27A;
+  position: relative;
+}
+.m-hwk-sticky .on::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #FFD27A;
+}
+.m-hgrp {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.m-hgrp-hd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 4px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.76);
+}
+.m-hgrp-hd small {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.m-hcard {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  flex-shrink: 0;
+}
+.m-hcard-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+/* Nút tick 42px trong vùng chạm 44px — Mầm lá → ✓ + gợn nước + 6 cánh lá */
+.m-hck-wrap {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.m-hck {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--c) 46%, rgba(255, 255, 255, 0.3));
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+  display: grid;
+  place-items: center;
+  transition: background 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s;
+}
+.m-hck:active {
+  transform: scale(0.9);
+}
+.m-hck .leaf-svg {
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  stroke: color-mix(in srgb, var(--c) 80%, #fff);
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.62;
+  transition: opacity 0.18s, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.m-hck .chk-svg {
+  width: 18px;
+  height: 18px;
+  stroke: #13221A;
+  stroke-width: 3.1;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.m-hck.done {
+  background: var(--c);
+  border-color: var(--c);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--c) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+.m-hck.done .leaf-svg {
+  opacity: 0;
+  transform: scale(0.5);
+}
+.m-hck.done .chk-svg {
+  opacity: 1;
+}
+.m-hck.just-checked {
+  animation: mHCkPress 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.m-hck.just-checked .chk-svg path {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: mHDrawCheck 240ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
+}
+.m-hck-ripple {
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+  pointer-events: none;
+  animation: mHWaterRipple 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.m-hck-mote {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+  animation: mHMoteBurst 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes mHCkPress {
+  0% { transform: scale(0.86); }
+  55% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes mHDrawCheck {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes mHWaterRipple {
+  0% { transform: scale(0.92); opacity: 0.72; }
+  100% { transform: scale(1.72); opacity: 0; }
+}
+@keyframes mHMoteBurst {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 0; }
+  22% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--rot)); opacity: 0; }
+}
+
+.m-hcard-info {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  gap: 2px;
+}
+.m-hcard-nm {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.m-hcard-nm .m-trunc.done {
+  color: rgba(255, 255, 255, 0.86);
+}
+.m-hwkc {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.m-hwkc.ok {
+  background: rgba(124, 227, 176, 0.18);
+  color: #A6F3CE;
+}
+.m-hcard-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.m-hcard-meta > i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.m-hcard-at {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.m-hcard-meta .m-habit-goal {
+  margin-left: 2px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.m-hcard-chev {
+  color: rgba(255, 255, 255, 0.6);
+  flex-shrink: 0;
+}
+
+/* Ngọn lửa sống trên Mobile */
+.m-hsk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.m-hsk-fl {
+  display: inline-flex;
+  transition: opacity 0.22s, filter 0.22s;
+}
+.m-hsk.resting .m-hsk-fl {
+  opacity: 0.45;
+  filter: saturate(0.65);
+}
+.m-hsk.resting .m-hsk-n {
+  color: rgba(255, 255, 255, 0.78);
+}
+.m-hsk.lit .m-hsk-fl {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px rgba(255, 180, 92, 0.48));
+}
+.m-hsk.lit .m-hsk-n {
+  color: #FFE3A8;
+}
+.m-hsk.pulse .m-hsk-fl {
+  animation: mHFlamePulse 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+}
+.m-hsk.pulse .m-hsk-n {
+  display: inline-block;
+  animation: mHNumRise 280ms cubic-bezier(0.16, 1, 0.3, 1) 80ms;
+}
+@keyframes mHFlamePulse {
+  0% { transform: scale(0.85); }
+  45% { transform: scale(1.28) translateY(-1px); }
+  100% { transform: scale(1); }
+}
+@keyframes mHNumRise {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* 7 ngày trên Mobile: ô 44px chạm dễ + cầu nối chuỗi + viền đứt Nghỉ hợp lệ */
+.m-hdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.m-hcell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.m-hcell.link-r::after {
+  content: "";
+  position: absolute;
+  left: calc(100% - 2px);
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 38%, rgba(255, 255, 255, 0.06));
+  pointer-events: none;
+  z-index: 0;
+  animation: mHBridgeGrow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.m-hcell.link-r.soft::after {
+  height: 2px;
+  background: color-mix(in srgb, var(--c) 34%, rgba(255, 255, 255, 0.14));
+}
+@keyframes mHBridgeGrow {
+  from { transform: scaleX(0); transform-origin: left; opacity: 0; }
+  to { transform: scaleX(1); transform-origin: left; opacity: 1; }
+}
+.m-hday {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 44px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s, border-color 0.18s, box-shadow 0.18s;
+  overflow: hidden;
+}
+.m-hday:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.m-hday.d {
+  background: var(--c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 4px 12px -4px color-mix(in srgb, var(--c) 65%, transparent);
+}
+.m-hday.r {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1.5px dashed rgba(255, 255, 255, 0.36);
+}
+.m-hday.m:not(.t)::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.44);
+}
+.m-hday.f {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.m-hday.t:not(.d) {
+  background: color-mix(in srgb, var(--c) 14%, rgba(255, 255, 255, 0.08));
+  border: 1.5px solid color-mix(in srgb, var(--c) 68%, #fff);
+}
+.m-hday.t:not(.d)::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.m-hday.t.d {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.62), 0 6px 16px -4px color-mix(in srgb, var(--c) 75%, transparent);
+}
+.m-hday.d.fill {
+  background: rgba(255, 255, 255, 0.08);
+}
+.m-hday.d.fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--c);
+  animation: mHFillUp 240ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
+}
+@keyframes mHFillUp {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* Chi tiết 12 tuần Mobile: Goal link + 3 chỉ số phẳng + Mốc kế tiếp */
+.m-hdetail-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(124, 227, 176, 0.12);
+  color: #A6F3CE;
+  font-size: 12px;
+  font-weight: 700;
+}
+.m-hdetail-goal > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-hstats-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.m-hstats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+}
+.m-hstats-row > div {
+  position: relative;
+  padding: 2px 4px;
+}
+.m-hstats-row > div + div::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14%;
+  bottom: 14%;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.09);
+}
+.m-hstats-row b {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+}
+.m-hstats-row span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.m-hms-next {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.m-hms-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.m-hms-top span {
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 600;
+}
+.m-hms-top b {
+  color: #fff;
+  font-weight: 700;
+}
+.m-hms-next.hit .m-hms-top b {
+  color: #A6F3CE;
+}
+.m-hms-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.m-hms-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--c), #FFD27A);
+  transition: width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.m-hms-next.hit .m-hms-bar i {
+  background: linear-gradient(90deg, #7CE3B0, #CFFBE4);
+}
+.m-hrest-note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.76);
+  text-align: center;
+}
+
+/* Form thêm / sửa Mobile: ô giờ có nút xóa 1 chạm + fix căn giữa chữ <select> */
+.m-hnote {
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.68);
+  line-height: 1.4;
+}
+.m-htime-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+}
+.m-htime-wrap .m-input,
+.m-htime-wrap .vi-date {
+  margin-top: 0;
+  width: 100%;
+}
+.m-htime-wrap .vi-time {
+  padding-right: 40px;
+}
+.m-htime-clr {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+}
+.m-hselect-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.m-hselect-wrap:focus-within {
+  border-color: rgba(255, 210, 122, 0.55);
+  box-shadow: 0 0 0 3px rgba(255, 210, 122, 0.22);
+}
+.m-hselect-txt {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+.m-hselect-wrap.has-val .m-hselect-txt {
+  color: #fff;
+}
+.m-hselect-ic {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.72);
+}
+.m-hselect-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  color-scheme: dark;
+  font-size: 16px;
+}
+.m-hselect-native option {
+  background: #0D162A;
+  color: #fff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .m-goal-swipe,
-  .m-gstage-body {
+  .m-gstage-body,
+  .m-hck,
+  .m-hck .leaf-svg,
+  .m-hday,
+  .m-hsk-fl,
+  .m-hms-bar i {
+    animation: none !important;
+    transition: none !important;
+  }
+  .m-hck-ripple,
+  .m-hck-mote {
+    display: none !important;
+  }
+  .m-hcell.link-r::after,
+  .m-hday.d.fill::before,
+  .m-hsk.pulse .m-hsk-fl,
+  .m-hsk.pulse .m-hsk-n {
     animation: none !important;
   }
 }

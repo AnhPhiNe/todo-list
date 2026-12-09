@@ -3,7 +3,7 @@ import { useFreshKeys, useJustChanged } from '../../lib/feedback';
 import { mondayOf, streak, weekCount, weekStates, type DayState } from '../../lib/habits';
 import { Icon } from '../../components/Icon';
 import type { Habit, Label } from '../../store/types';
-import { Check, colorVar, dm, Flame, WL } from './parts';
+import { BloomMotes, Check, colorVar, dm, Flame, isMilestoneStreak, LeafSprout, WL } from './parts';
 
 const STATE_TEXT: Record<DayState, string> = {
   done: 'đã làm (bấm để bỏ)',
@@ -25,16 +25,27 @@ interface Props {
   onToggle: (id: string, date: string) => void;
 }
 
-/** Một hàng thói quen: tick hôm nay, tên và tiến độ tuần, bảy ô tuần để tick bù, chuỗi ngày. */
+/** Một hàng thói quen: vòng tick Mầm lá → ✓, tên & tiến độ tuần, 7 ô tuần có cầu nối chuỗi, ngọn lửa sống. */
 export const HabitRow = memo(function HabitRow({ habit: h, label, goalTitle, today, selected, onSelect, onToggle }: Props) {
   const cells = useMemo(() => weekStates(h, mondayOf(today), today), [h, today]);
   const s = useMemo(() => streak(h, today), [h, today]);
   const on = !!h.log[today];
   const wn = weekCount(h, today);
   const ok = wn >= h.perWeek;
-  // ô tuần vừa tưới đổ màu từ dưới lên, số chuỗi lật khi đổi
-  const filled = useFreshKeys(cells.filter((c) => c.state === 'done').map((c) => c.date), 450, 2);
-  const flip = useJustChanged(s, 400);
+
+  // giữ trạng thái vừa tưới 700ms để gợn nước (480ms) và 6 cánh lá (660ms) chạy trọn vẹn
+  const filled = useFreshKeys(
+    cells.filter((c) => c.state === 'done').map((c) => c.date),
+    700,
+    2,
+  );
+  const justCheckedToday = on && filled.has(today);
+  const celebrate = justCheckedToday && (wn === h.perWeek || isMilestoneStreak(s));
+  const flip = useJustChanged(s, 460);
+  const wkcPop = useJustChanged(wn, 320);
+
+  const hasMeta = Boolean(h.at || goalTitle);
+
   return (
     <div
       className={'hr' + (on ? ' done' : '') + (selected ? ' sel' : '')}
@@ -44,39 +55,48 @@ export const HabitRow = memo(function HabitRow({ habit: h, label, goalTitle, tod
       aria-label={`${h.name}, ${label.name}${h.at ? `, ${h.at}` : ''}${goalTitle ? `, giúp đạt ${goalTitle}` : ''}, ${wn} trên ${h.perWeek} lần tuần này`}
       onClick={() => onSelect(h.id)}
     >
-      <button
-        type="button"
-        className="ck"
-        aria-pressed={on}
-        aria-label={(on ? 'Bỏ đánh dấu ' : 'Đánh dấu đã làm ') + h.name}
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggle(h.id, today);
-        }}
-      >
-        <Check />
-      </button>
+      <div className="ck-wrap">
+        <button
+          type="button"
+          className={'ck' + (justCheckedToday ? ' just-checked' : '')}
+          aria-pressed={on}
+          aria-label={(on ? 'Bỏ đánh dấu ' : 'Đánh dấu đã làm ') + h.name}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle(h.id, today);
+          }}
+        >
+          <LeafSprout className="leaf-svg" />
+          <Check className="chk-svg" />
+        </button>
+        {justCheckedToday && <span className="ck-ripple" aria-hidden="true" />}
+        {celebrate && <BloomMotes color={label.color} />}
+      </div>
+
       <div style={{ minWidth: 0 }}>
         <div className="nm">
           <button type="button" className="nmb" data-nm={h.id} aria-current={selected ? 'true' : undefined} onClick={() => onSelect(h.id)}>
             {h.name}
           </button>
-          <span className={'wkc' + (ok ? ' ok' : '')} title={`${wn}/${h.perWeek} lần tuần này`}>
+          <span className={'wkc' + (ok ? ' ok' : '') + (wkcPop ? ' pop' : '')} title={`${wn}/${h.perWeek} lần tuần này`}>
             {wn}/{h.perWeek}
             {ok ? ' ✓' : ''}
           </span>
         </div>
-        <div className="mt" title={label.name}>
-          <i aria-hidden="true" />
-          {h.at ?? ''}
-          {goalTitle && (
-            <span className="hgoal" title={`Giúp đạt mục tiêu: ${goalTitle}`}>
-              <Icon name="goal" size={11} />
-              <span>{goalTitle}</span>
-            </span>
-          )}
-        </div>
+        {hasMeta && (
+          <div className="mt" title={label.name}>
+            <i aria-hidden="true" />
+            {h.at ? <span>{h.at}</span> : null}
+            {goalTitle && (
+              <span className="hgoal" title={`Giúp đạt mục tiêu: ${goalTitle}`}>
+                <Icon name="goal" size={11} />
+                <span>{goalTitle}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
+
       <div
         className="wk7"
         role="group"
@@ -94,27 +114,44 @@ export const HabitRow = memo(function HabitRow({ habit: h, label, goalTitle, tod
       >
         {cells.map((c, i) => {
           const title = `${WL[i]} ${dm(c.date)}: ${STATE_TEXT[c.state]}`;
-          if (c.state === 'future') return <b key={c.date} className="f" title={title} />;
+          const next = cells[i + 1];
+          const isChain = c.state === 'done' && next?.state === 'done';
+          const isSoftChain =
+            !isChain &&
+            Boolean(
+              next &&
+                ((c.state === 'done' && next.state === 'rest') ||
+                  (c.state === 'rest' && next.state === 'done') ||
+                  (c.state === 'rest' && next.state === 'rest' && s > 0)),
+            );
+          const cellCls = 'wk-cell' + (isChain ? ' link-r' : isSoftChain ? ' link-r soft' : '');
+
           return (
-            <button
-              key={c.date}
-              type="button"
-              className={CLS[c.state] + (c.isToday ? ' t' : '') + (filled.has(c.date) ? ' fill' : '')}
-              title={title}
-              aria-label={`${h.name}, ${title}`}
-              aria-pressed={c.state === 'done'}
-              tabIndex={c.isToday ? 0 : -1}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggle(h.id, c.date);
-              }}
-            />
+            <div key={c.date} className={cellCls}>
+              {c.state === 'future' ? (
+                <b className="day-btn f" title={title} />
+              ) : (
+                <button
+                  type="button"
+                  className={'day-btn ' + CLS[c.state] + (c.isToday ? ' t' : '') + (filled.has(c.date) ? ' fill' : '')}
+                  title={title}
+                  aria-label={`${h.name}, ${title}`}
+                  aria-pressed={c.state === 'done'}
+                  tabIndex={c.isToday ? 0 : -1}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggle(h.id, c.date);
+                  }}
+                />
+              )}
+            </div>
           );
         })}
       </div>
-      <div className="sk" title="Chuỗi hiện tại">
-        <Flame dim={s === 0} />
-        <span className={flip ? 'flipn' : undefined}>{s}</span> <small>ngày</small>
+
+      <div className={'sk' + (on ? ' lit' : ' resting') + (flip ? ' pulse' : '')} title="Chuỗi hiện tại">
+        <Flame className="flame" dim={s === 0} />
+        <span className="sk-num">{s}</span> <small>ngày</small>
       </div>
     </div>
   );

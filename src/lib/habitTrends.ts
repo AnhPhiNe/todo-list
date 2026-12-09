@@ -83,6 +83,31 @@ export function journeyGrid(habits: HabitLike[], today: IsoDate, weeks = JOURNEY
 
 export const MILESTONES = [7, 15, 30, 60, 100, 200, 365] as const;
 
+export interface StreakMilestone {
+  /** mốc kế tiếp (hoặc mốc vừa chạm / chuỗi hiện tại khi đã vượt mốc cao nhất) */
+  target: number;
+  /** còn bao nhiêu ngày nữa chạm mốc kế tiếp (0 khi vừa chạm mốc hoặc đã vượt 365) */
+  left: number;
+  /** 0..1 tiến độ từ mốc trước đó tới mốc kế tiếp */
+  progress: number;
+  /** true khi chuỗi hiện tại vừa đúng bằng một mốc hoặc đã vượt mốc cao nhất */
+  reached: boolean;
+}
+
+/** Tính mốc chuỗi kế tiếp cho một thói quen (hiển thị trong thẻ Chi tiết desktop & mobile). */
+export function nextMilestoneFor(streakDays: number): StreakMilestone {
+  const s = Math.max(0, Math.floor(streakDays));
+  const last = MILESTONES[MILESTONES.length - 1];
+  if (s >= last) return { target: s, left: 0, progress: 1, reached: true };
+  if (s > 0 && (MILESTONES as readonly number[]).includes(s)) {
+    return { target: s, left: 0, progress: 1, reached: true };
+  }
+  const target = MILESTONES.find((m) => m > s) ?? last;
+  const prev = [...MILESTONES].reverse().find((m) => m < target) ?? 0;
+  const progress = s === 0 ? 0 : (s - prev) / Math.max(1, target - prev);
+  return { target, left: target - s, progress, reached: false };
+}
+
 export interface NextMilestone {
   id: string;
   name: string;

@@ -241,4 +241,41 @@ describe('A4 · Sửa Thói quen', () => {
     act(() => useStore.getState().undo());
     expect(data().habits[0]).toEqual(before);
   });
+
+  it('thêm thói quen gắn mục tiêu, nút tick có aria-pressed, chi tiết có Mốc kế tiếp và trang trống ẩn 0/0', () => {
+    useStore.getState().resetDemo();
+    const g0 = data().goals[0];
+    const { unmount } = renderHabits();
+
+    // thêm thói quen mới gắn sẵn mục tiêu và xóa giờ nhắc 1 chạm
+    fireEvent.click(screen.getByRole('button', { name: /^\s*Thói quen\s*$/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Thêm thói quen mới' });
+    fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: 'Luyện phát âm' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa giờ nhắc' }));
+    fireEvent.change(within(dlg).getByLabelText('Giúp đạt mục tiêu'), { target: { value: g0.id } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+    const created = data().habits.find((x) => x.name === 'Luyện phát âm');
+    expect(created).toMatchObject({ goalId: g0.id });
+    expect(created?.at).toBeUndefined();
+
+    // nút tick hôm nay có aria-pressed phản hồi đúng
+    const ck = screen.getByRole('button', { name: 'Đánh dấu Luyện phát âm hôm nay' });
+    expect(ck).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(ck);
+    expect(screen.getByRole('button', { name: 'Bỏ đánh dấu Luyện phát âm hôm nay' })).toHaveAttribute('aria-pressed', 'true');
+
+    // bảng chi tiết 12 tuần có Mốc kế tiếp và liên kết mục tiêu
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Luyện phát âm, .*giúp đạt ${g0.title}, xem 12 tuần`) }));
+    const detail = screen.getByRole('dialog', { name: 'Luyện phát âm' });
+    expect(within(detail).getByRole('progressbar', { name: 'Tiến độ tới mốc kế tiếp' })).toBeInTheDocument();
+    expect(within(detail).getByRole('button', { name: new RegExp(g0.title) })).toBeInTheDocument();
+    unmount();
+
+    // trạng thái trống ẩn thẻ Tuần này 0/0 và hiện nút Tạo thói quen ngay
+    load({ habits: [] });
+    renderHabits();
+    expect(screen.queryByText(/Tuần này/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Tạo thói quen/ }));
+    expect(screen.getByRole('dialog', { name: 'Thêm thói quen mới' })).toBeInTheDocument();
+  });
 });

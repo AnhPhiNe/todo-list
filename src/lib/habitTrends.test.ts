@@ -1,4 +1,4 @@
-import { journeyGrid, milestones, monthlyRates, weekdayPattern } from './habitTrends';
+import { journeyGrid, milestones, monthlyRates, nextMilestoneFor, weekdayPattern } from './habitTrends';
 import { addDays } from './time';
 
 const TODAY = '2026-12-07'; // thứ hai
@@ -50,6 +50,18 @@ describe('milestones', () => {
     const r = milestones([{ id: 'a', name: 'Thiền', labelId: 'x', perWeek: 7, log: logOf(run(15)) }], TODAY);
     expect(r.reached).toEqual([{ id: 'a', name: 'Thiền', days: 15 }]);
     expect(r.next[0]).toMatchObject({ target: 30, left: 15 });
+  });
+});
+
+describe('nextMilestoneFor', () => {
+  it('tính mốc kế tiếp, vừa chạm mốc và vượt mốc cao nhất cho một thói quen', () => {
+    expect(nextMilestoneFor(0)).toMatchObject({ target: 7, left: 7, progress: 0, reached: false });
+    expect(nextMilestoneFor(5)).toMatchObject({ target: 7, left: 2, reached: false });
+    expect(nextMilestoneFor(5).progress).toBeCloseTo(5 / 7);
+    expect(nextMilestoneFor(7)).toMatchObject({ target: 7, left: 0, progress: 1, reached: true });
+    expect(nextMilestoneFor(12)).toMatchObject({ target: 15, left: 3, reached: false });
+    expect(nextMilestoneFor(12).progress).toBeCloseTo(5 / 8);
+    expect(nextMilestoneFor(400)).toMatchObject({ target: 400, left: 0, progress: 1, reached: true });
   });
 });
 
