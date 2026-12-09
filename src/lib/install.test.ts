@@ -72,6 +72,8 @@ describe('shouldShowInstallCard', () => {
   it('nhắc trình duyệt nhúng không bị lượt Để sau của lời mời cài chặn, nhưng vẫn chờ lúc rảnh', () => {
     expect(shouldShowInstallCard({ ...gate, offer: 'inapp', pref: { off: true } })).toBe(true);
     expect(shouldShowInstallCard({ ...gate, offer: 'inapp', busy: true })).toBe(false);
+    // mở từ Threads/Facebook: nhắc ngay lần đầu, không chờ khoảnh khắc tích cực
+    expect(shouldShowInstallCard({ ...gate, offer: 'inapp', positive: false })).toBe(true);
   });
 });
 

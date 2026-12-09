@@ -69,6 +69,13 @@ describe('MobileInstallCard', () => {
     expect(screen.queryByRole('button', { name: /Cài Nhịp|Xem cách thêm/ })).toBeNull();
   });
 
+  it('mở từ Threads lần đầu (chưa làm gì): nhắc mở bằng Safari/Chrome ngay', () => {
+    localStorage.removeItem('nhip.install.firstSeen');
+    useUa(THREADS);
+    render(<MobileInstallCard busy={false} />);
+    expect(screen.getByRole('note')).toHaveTextContent('Mở bằng Safari / Chrome');
+  });
+
   it('chưa có khoảnh khắc tích cực thì chưa mời', () => {
     localStorage.removeItem('nhip.install.firstSeen');
     useUa(IPHONE);

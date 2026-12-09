@@ -125,9 +125,11 @@ export interface CardGate {
 }
 
 export function shouldShowInstallCard({ offer, pref, now, positive, busy }: CardGate): boolean {
-  if (offer === 'none' || busy || !positive) return false;
-  // trình duyệt nhúng chỉ nhắc mở bằng Safari/Chrome, không tính lượt "Để sau" của lời mời cài
+  if (offer === 'none' || busy) return false;
+  // trình duyệt nhúng (mở link từ Threads, Facebook, Zalo…): nhắc mở bằng Safari/Chrome ngay lần đầu, vì ở đó
+  // không cài được và dữ liệu dễ mất; không chờ khoảnh khắc tích cực, không tính lượt "Để sau" của lời mời cài
   if (offer === 'inapp') return true;
+  if (!positive) return false;
   if (pref.off) return false;
   return !(pref.snoozedUntil && now < pref.snoozedUntil);
 }
