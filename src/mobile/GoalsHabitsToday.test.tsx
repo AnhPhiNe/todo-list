@@ -228,6 +228,7 @@ describe('A4 · Sửa Thói quen', () => {
   it('xóa thói quen cần xác nhận rồi mới xóa, và Hoàn tác khôi phục đủ lịch sử', () => {
     load({ habits: [habit()] });
     renderHabits();
+    expect(document.querySelector('.m-hwk-sticky')).not.toHaveClass('stuck');
     const before = data().habits[0];
     fireEvent.click(screen.getByRole('button', { name: /xem 12 tuần/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));

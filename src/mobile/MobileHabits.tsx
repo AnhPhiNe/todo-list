@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TimeInput } from '../components/DateTimeFields';
 import { EmptyState } from '../components/EmptyState';
@@ -59,8 +59,11 @@ export function MobileHabits() {
   const [newOpen, setNewOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [wkStuck, setWkStuck] = useState(false);
   const newHabitInput = useRef<HTMLInputElement>(null);
   const newAtRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const wkCardRef = useRef<HTMLDivElement>(null);
   const [newName, setNewName] = useState('');
   const [newPerWeek, setNewPerWeek] = useState(5);
   const [newAt, setNewAt] = useState('08:00');
@@ -93,6 +96,18 @@ export function MobileHabits() {
     [visHabits],
   );
   const showGroupHeaders = visHabits.length >= 6 && periodGroups.length > 1;
+
+  const syncWkStuck = useCallback(() => {
+    const box = scrollRef.current;
+    const card = wkCardRef.current;
+    if (!box || !card) return;
+    const next = box.scrollTop > 0 && card.getBoundingClientRect().bottom <= box.getBoundingClientRect().top + 1;
+    setWkStuck((prev) => (prev === next ? prev : next));
+  }, []);
+
+  useEffect(() => {
+    syncWkStuck();
+  }, [syncWkStuck, activeFilter, visHabits.length]);
 
   const goalChoices = useMemo(() => data.goals.filter((g) => !g.done), [data.goals]);
   const mon = mondayOf(today);
@@ -168,7 +183,7 @@ export function MobileHabits() {
         </button>
       </header>
 
-      <div className="m-scroll-area m-hscroll m-no-sb">
+      <div className="m-scroll-area m-hscroll m-no-sb" ref={scrollRef} onScroll={syncWkStuck}>
         {data.habits.length === 0 ? (
           <div className="m-card">
             <EmptyState
@@ -198,7 +213,7 @@ export function MobileHabits() {
               </div>
             )}
 
-            <div className="m-card m-hweek-card">
+            <div ref={wkCardRef} className="m-card m-hweek-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                 <span className="m-num" style={{ fontWeight: 700 }}>
                   Tuần này · {wp.got}/{wp.total} buổi
@@ -220,7 +235,7 @@ export function MobileHabits() {
               </div>
             </div>
 
-            <div className="m-hwk-sticky" aria-hidden="true">
+            <div className={`m-hwk-sticky${wkStuck ? ' stuck' : ''}`} aria-hidden="true">
               {WEEKDAY_SHORT.map((w, idx) => (
                 <span key={w} className={idx === weekday(today) ? 'on' : undefined}>
                   {w}
