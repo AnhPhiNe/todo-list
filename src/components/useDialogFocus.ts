@@ -27,9 +27,11 @@ export function useDialogFocus(open: boolean, onClose?: () => void, initial?: Re
     const focusFirst = () => (initial?.current ?? controls(dialog)[0] ?? dialog).focus({ preventScroll: true });
     if (!dialog.contains(previous)) focusFirst();
 
+    const inPortal = (node: EventTarget | null) => node instanceof Element && Boolean(node.closest('[data-dialog-portal="true"]'));
     const onKey = (e: KeyboardEvent) => {
       if (!isTop()) return;
       if (e.key === 'Escape' && !e.isComposing && closeRef.current) {
+        if (document.querySelector('[data-dialog-portal="true"]')) return;
         e.preventDefault();
         e.stopPropagation();
         closeRef.current();
@@ -41,6 +43,8 @@ export function useDialogFocus(open: boolean, onClose?: () => void, initial?: Re
         if (!first || !last) {
           e.preventDefault();
           dialog.focus({ preventScroll: true });
+        } else if (inPortal(focused)) {
+          return;
         } else if (!dialog.contains(focused) || (e.shiftKey ? focused === first || !items.includes(focused as HTMLElement) : focused === last)) {
           e.preventDefault();
           (e.shiftKey ? last : first).focus({ preventScroll: true });
@@ -48,7 +52,7 @@ export function useDialogFocus(open: boolean, onClose?: () => void, initial?: Re
       }
     };
     const onFocus = (e: FocusEvent) => {
-      if (isTop() && !dialog.contains(e.target as Node)) focusFirst();
+      if (isTop() && !dialog.contains(e.target as Node) && !inPortal(e.target)) focusFirst();
     };
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('focusin', onFocus);

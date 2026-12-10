@@ -19,13 +19,13 @@ describe('memoryBlocksOn', () => {
     expect(memoryBlocksOn(m, MON)).toHaveLength(1);
     expect(memoryBlocksOn(m, SAT)).toHaveLength(0);
   });
-  it('day_off phủ cả lưới, đúng thứ', () => {
+  it('day_off phủ cả lưới 24 giờ, đúng thứ', () => {
     const m = [mk('d', { type: 'day_off', days: ['t7'] })];
-    expect(memoryBlocksOn(m, SAT)[0]).toMatchObject({ kind: 'day_off', start: 360, end: 1440 });
+    expect(memoryBlocksOn(m, SAT)[0]).toMatchObject({ kind: 'day_off', start: 0, end: 1440 });
     expect(memoryBlocksOn(m, MON)).toHaveLength(0);
   });
   it('no_before từ đầu lưới tới start, no_after từ end tới cuối lưới', () => {
-    expect(memoryBlocksOn([mk('x', { type: 'no_before', start: 540 })], MON)[0]).toMatchObject({ kind: 'no_before', start: 360, end: 540 });
+    expect(memoryBlocksOn([mk('x', { type: 'no_before', start: 540 })], MON)[0]).toMatchObject({ kind: 'no_before', start: 0, end: 540 });
     expect(memoryBlocksOn([mk('y', { type: 'no_after', end: 1260 })], MON)[0]).toMatchObject({ kind: 'no_after', start: 1260, end: 1440 });
   });
   it('bỏ qua pref, luật thiếu start/end hoặc nằm ngoài lưới', () => {
@@ -35,8 +35,8 @@ describe('memoryBlocksOn', () => {
       mk('b2', { type: 'busy', end: 700 }),
       mk('n1', { type: 'no_before' }),
       mk('n2', { type: 'no_after' }),
-      mk('b3', { type: 'busy', start: 60, end: 300 }),
-      mk('n3', { type: 'no_before', start: 300 }),
+      mk('b3', { type: 'busy', start: 1500, end: 1600 }),
+      mk('n3', { type: 'no_before', start: 0 }),
     ];
     expect(memoryBlocksOn(m, MON)).toEqual([]);
   });

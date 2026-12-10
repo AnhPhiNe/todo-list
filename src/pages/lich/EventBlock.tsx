@@ -1,10 +1,11 @@
 import { hexA } from '../../lib/color';
-import type { Laid } from '../../lib/calendar';
-import { fmtClock, fmtDuration } from '../../lib/time';
-import type { Label } from '../../store/types';
+import { GRID_START, type Laid } from '../../lib/calendar';
+import { fmtClock } from '../../lib/time';
+import type { Label, Task } from '../../store/types';
 
 export interface EventBlockProps {
   e: Laid;
+  task?: Task;
   hh: number;
   big: boolean;
   label: Label;
@@ -23,24 +24,75 @@ export interface EventBlockProps {
   onFocus: (e: Laid) => void;
   onToggleDone: (e: Laid) => void;
   onOpen: (e: Laid) => void;
+  onHover?: (e: Laid | null, el?: HTMLElement, clash?: boolean) => void;
 }
 
-const GRID_START = 360;
-
 /** Một khối việc trên lịch. */
-export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragging, preview, selected, fresh, settle, onFocus, onToggleDone, onOpen }: EventBlockProps) {
+export function EventBlock({
+  e,
+  task,
+  hh,
+  big,
+  label,
+  past,
+  missed,
+  live,
+  clash,
+  dragging,
+  preview,
+  selected,
+  fresh,
+  settle,
+  onFocus,
+  onToggleDone,
+  onOpen,
+  onHover,
+}: EventBlockProps) {
   const ov = e.lanes > 1;
   const c = label.color;
   const top = ((e.start - GRID_START) / 60) * hh;
-  const h = Math.max(30, (e.duration / 60) * hh - 2);
-  // A week block needs room for both the title and a separate time row.
-  const sh = big ? e.duration < 60 : h < 42;
+  const h = Math.max(big ? 38 : 34, (e.duration / 60) * hh - 2);
+  const sh = h < 46;
   const gap = ov ? 3 : 0;
-  const tight = !sh && h < 56;
+  const tight = !sh && h < 64;
   const t1 = fmtClock(e.start);
   const t2 = fmtClock(e.start + e.duration);
 
-  const cls = ['ev', past && 'done', missed && 'miss', live && 'live', sh && 'sh', ov && 'ov', clash && 'cf', tight && 'tight', dragging && 'drag', preview && 'prev', selected && 'sel', fresh && 'fresh', settle && 'settle']
+  const subs = task?.subtasks ?? [];
+  const subDone = subs.filter((s) => s.done).length;
+  const hasLinks = Boolean(task?.links?.length);
+  const hasNote = Boolean(task?.note?.trim());
+  const isRepeat = Boolean(task?.repeatSeriesId);
+
+  const metaIcons =
+    subs.length > 0 || hasLinks || isRepeat || hasNote ? (
+      <span className="ev-ics" aria-hidden="true">
+        {subs.length > 0 && (
+          <span className="ev-ic-sub">
+            ☑ {subDone}/{subs.length}
+          </span>
+        )}
+        {hasLinks && <span className="ev-ic" title="Có đường dẫn đính kèm">🔗</span>}
+        {!hasLinks && hasNote && <span className="ev-ic" title="Có ghi chú">✎</span>}
+        {isRepeat && <span className="ev-ic" title="Việc lặp lại">↻</span>}
+      </span>
+    ) : null;
+
+  const cls = [
+    'ev',
+    past && 'done',
+    missed && 'miss',
+    live && 'live',
+    sh && 'sh',
+    ov && 'ov',
+    clash && 'cf',
+    tight && 'tight',
+    dragging && 'drag',
+    preview && 'prev',
+    selected && 'sel',
+    fresh && 'fresh',
+    settle && 'settle',
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -96,35 +148,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
     ) : null;
 
   let body: React.ReactNode;
-  if (sh && big) {
-    body = (
-      <>
-        <div className="et">
-          <b className="ts">
-            {t1} – {t2}
-          </b>
-          <span className="tnm">{e.title}</span>
-          {clashBadge}
-          <span className="cat">
-            <i />
-            {label.name}
-          </span>
-          {liveBadge}
-        </div>
-        <div className="dacts">
-          {quick}
-          <span className="dur">{fmtDuration(e.duration)}</span>
-        </div>
-      </>
-    );
-  } else if (sh) {
-    body = (
-      <div className="et">
-        <b className="ts">{t1}</b>
-        <span className="et-tx">{e.title}</span>
-      </div>
-    );
-  } else if (big) {
+  if (big) {
     body = (
       <>
         <div className="et">
@@ -135,18 +159,12 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
         <div className="tm">
           <b>{t1}</b>
           {!ov && (
-            <>
-              <span className="t2">
-                <i>–</i>
-                {t2}
-              </span>
-              <span className="du">{fmtDuration(e.duration)}</span>
-              <span className="pj">
-                <i className="pd" style={{ background: c }} />
-                {label.name}
-              </span>
-            </>
+            <span className="t2">
+              <i>–</i>
+              {t2}
+            </span>
           )}
+          {metaIcons}
         </div>
         <div className="dacts">{quick}</div>
       </>
@@ -165,6 +183,7 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
               {t2}
             </span>
           )}
+          {!ov && h >= 58 && metaIcons}
         </div>
       </>
     );
@@ -178,7 +197,14 @@ export function EventBlock({ e, hh, big, label, past, missed, live, clash, dragg
       role="button"
       tabIndex={0}
       aria-label={`${e.title}, ${t1} đến ${t2}${clash ? ', đang trùng giờ' : ''}${e.done ? ', đã xong' : missed ? ', chưa xong' : ''}. Nhấn Enter để xem chi tiết, E để sửa`}
-      title={`${e.title} · ${t1} – ${t2} · ${fmtDuration(e.duration)}${clash ? ' · Trùng giờ' : ''}`}
+      onMouseEnter={
+        onHover
+          ? (ev) => {
+              onHover(e, ev.currentTarget, clash);
+            }
+          : undefined
+      }
+      onMouseLeave={onHover ? () => onHover(null) : undefined}
       onKeyDown={(ev) => {
         if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) {
           ev.preventDefault();

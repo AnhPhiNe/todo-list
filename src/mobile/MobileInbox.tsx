@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
 import { autoPlan } from '../lib/autoplan';
-import { GRID_START, busyEventsOn, eventsOf, nextFreeStart } from '../lib/calendar';
+import { DAY_START, busyEventsOn, eventsOf, nextFreeStart } from '../lib/calendar';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { dueInfo, dueIsSoon } from '../lib/due';
 import { unscheduledTasks } from '../lib/agentViews';
@@ -143,7 +143,7 @@ export function MobileInbox() {
       const date = todayStart === null ? addDays(today, 1) : today;
       const start = todayStart ?? nextFreeStart(
         [...eventsOf(data.tasks, date), ...busyEventsOn(busy, date)],
-        GRID_START,
+        DAY_START,
         top.duration,
       );
       setCardEdit({ id: top.id, schedule: { date, ...(start === null ? {} : { start }) } });

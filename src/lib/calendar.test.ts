@@ -1,4 +1,4 @@
-import { addMonths, busyMinutes, clampStart, clashes, eventsOf, freeStartOptions, layoutLanes, monthGrid, nextFreeStart, snap15, type Ev } from './calendar';
+import { addMonths, busyMinutes, clampStart, clashes, eventsOf, freeStartOptions, layoutLanes, monthGrid, nextFreeStart, smartSlotOptions, snap15, untimedOf, type Ev } from './calendar';
 import { seedData } from '../store/seed';
 
 const ev = (id: string, start: number, duration: number, date = '2026-11-22'): Ev => ({ id, title: id, labelId: 'viec', date, start, duration, done: false });
@@ -12,10 +12,11 @@ describe('lịch', () => {
     expect(eventsOf(data.tasks, '2026-11-22', new Set(['viec'])).every((e) => e.labelId !== 'viec')).toBe(true);
   });
 
-  it('làm tròn 15 phút và giữ trong khung', () => {
+  it('làm tròn 15 phút và giữ trong khung 24 giờ', () => {
     expect(snap15(871)).toBe(870);
     expect(snap15(878)).toBe(885);
-    expect(clampStart(100, 30)).toBe(360);
+    expect(clampStart(-30, 30)).toBe(0);
+    expect(clampStart(100, 30)).toBe(100);
     expect(clampStart(1430, 30)).toBe(1410);
   });
 
@@ -66,5 +67,19 @@ describe('lịch', () => {
     for (const s of opts) expect(events.some((e) => s < e.start + e.duration && e.start < s + 60)).toBe(false);
     expect(freeStartOptions(events, 480, 60, 3, 'b')).toEqual([480, 600, 720]); // bỏ qua chính việc đang xếp
     expect(freeStartOptions([ev('c', 360, 960)], 360, 30)).toEqual([]); // kín cả ngày
+  });
+
+  it('smartSlotOptions tự chuyển gợi ý sang ngày mai khi hôm nay hết giờ trống và untimedOf lọc đúng việc chưa có giờ', () => {
+    const td = '2026-12-09';
+    const tasks = [
+      { id: 'u1', title: 'Chưa có giờ', labelId: 'viec', duration: 30, status: 'scheduled' as const, date: td, createdAt: td },
+      { id: 's1', title: 'Đã có giờ', labelId: 'viec', duration: 60, status: 'scheduled' as const, date: td, start: 540, createdAt: td },
+    ];
+    expect(untimedOf(tasks, td).map((t) => t.id)).toEqual(['u1']);
+    // 23:30 tối hôm nay: hết giờ sinh hoạt (<= 22:00) -> tự gợi ý ngày mai từ 08:00
+    const res = smartSlotOptions(tasks, [], td, td, 23 * 60 + 30, 60);
+    expect(res.date).toBe('2026-12-10');
+    expect(res.fallback).toBe(true);
+    expect(res.starts[0]).toBe(480);
   });
 });

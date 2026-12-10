@@ -64,8 +64,19 @@ export function RailCreate() {
         </div>
       </div>
       {inboxOpen && <CalendarQuickAdd labels={labels} variant="dialog" onClose={() => setInboxOpen(false)}
-        onSave={({ title, labelId, duration }) => {
-          useStore.getState().addTask({ title, labelId, duration });
+        onSave={({ title, labelId, duration, note, links, subtasks, due, dueTime, urgent, remind }) => {
+          useStore.getState().addTask({
+            title,
+            labelId,
+            duration,
+            ...(note ? { note } : {}),
+            ...(links?.length ? { links } : {}),
+            ...(subtasks?.length ? { subtasks } : {}),
+            ...(due ? { due } : {}),
+            ...(due && dueTime !== undefined ? { dueTime } : {}),
+            ...(urgent ? { urgent: true } : {}),
+            ...(remind !== undefined ? { remind } : {}),
+          });
           setInboxOpen(false);
         }} />}
     </>

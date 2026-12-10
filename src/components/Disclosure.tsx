@@ -1,9 +1,17 @@
 import type { ReactNode } from 'react';
 
-/** Hàng thu gọn: tiêu đề bên trái, tóm tắt giá trị hiện tại bên phải, mũi tên xoay khi mở. */
+/** Hàng thu gọn: tiêu đề bên trái, tóm tắt giá trị hiện tại bên phải, mũi tên xoay khi mở và tự cuộn vào vùng nhìn thấy. */
 export function Disclosure({ title, summary, children }: { title: string; summary?: string; children: ReactNode }) {
   return (
-    <details className="te-disclosure">
+    <details
+      className="te-disclosure"
+      onToggle={(e) => {
+        const el = e.currentTarget;
+        if (el.open) {
+          requestAnimationFrame(() => el.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }));
+        }
+      }}
+    >
       <summary>
         <span className="te-disc-title">{title}</span>
         {summary && <span className="te-disc-sum">{summary}</span>}

@@ -272,10 +272,25 @@ export const useStore = create<State>()(
           };
           const first = firstRepeatDate(series);
           if (!first) return '';
-          get().change(`Đã tạo việc lặp “${task.title}”`, (d) =>
-            createSeries(d, series),
-          );
-          return `${series.id}:${first}`;
+          const firstId = `${series.id}:${first}`;
+          get().change(`Đã tạo việc lặp “${task.title}”`, (d) => {
+            const withSeries = createSeries(d, series);
+            if (!task.note && !task.links?.length && !task.subtasks?.length) return withSeries;
+            return {
+              ...withSeries,
+              tasks: withSeries.tasks.map((t) =>
+                t.id === firstId
+                  ? {
+                      ...t,
+                      ...(task.note ? { note: task.note } : {}),
+                      ...(task.links?.length ? { links: task.links } : {}),
+                      ...(task.subtasks?.length ? { subtasks: task.subtasks } : {}),
+                    }
+                  : t,
+              ),
+            };
+          });
+          return firstId;
         }
         get().change(`Đã thêm “${task.title}”`, (d) => ({ ...d, tasks: [task, ...d.tasks] }));
         return id;

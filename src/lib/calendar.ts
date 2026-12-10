@@ -1,9 +1,12 @@
 import { addDays, fromIso, startOfWeek, toIso, weekday, type IsoDate } from './time';
 import type { Task } from '../store/types';
 
-/** Giờ bắt đầu của lưới lịch (6:00) và số giờ hiển thị. */
-export const GRID_START = 360;
-export const GRID_HOURS = 18;
+/** Giờ bắt đầu của lưới lịch (00:00) và số giờ hiển thị (đủ 24 giờ). */
+export const GRID_START = 0;
+export const GRID_HOURS = 24;
+/** Ngưỡng sớm nhất cho gợi ý tự động (06:00) và giờ sinh hoạt ưu tiên (08:00 – 22:00). */
+export const DAY_START = 360;
+export const DAY_PREF_START = 480;
 export const SNAP = 15;
 export const DAY_END = 1320;
 
@@ -55,9 +58,14 @@ export function eventsOf(tasks: Task[], date: IsoDate, hidden: ReadonlySet<strin
   return out.sort((a, b) => a.start - b.start || b.duration - a.duration);
 }
 
+/** Các việc đã hẹn ngày `date` nhưng chưa chọn giờ cụ thể. */
+export function untimedOf(tasks: Task[], date: IsoDate, hidden: ReadonlySet<string> = new Set()): Task[] {
+  return tasks.filter((t) => t.status === 'scheduled' && t.date === date && t.start === undefined && !hidden.has(t.labelId));
+}
+
 export const snap15 = (m: number) => Math.round(m / SNAP) * SNAP;
 
-/** Giữ khối nằm trong khung 6:00 đến hết ngày. */
+/** Giữ khối nằm trong khung 00:00 đến hết ngày. */
 export function clampStart(start: number, duration: number): number {
   return Math.max(GRID_START, Math.min(1440 - duration, start));
 }
@@ -113,10 +121,10 @@ export function busyMinutes(events: Ev[]): number {
   return events.reduce((a, e) => a + e.duration, 0);
 }
 
-/** Tìm giờ trống gần nhất để đặt `duration` phút, bắt đầu từ `from`, bỏ qua việc `ignoreId`. */
+/** Tìm giờ trống gần nhất để đặt `duration` phút, bắt đầu từ `from` (không gợi ý trước 06:00), bỏ qua việc `ignoreId`. */
 export function nextFreeStart(events: Ev[], from: number, duration: number, ignoreId?: string): number | null {
   const others = events.filter((e) => e.id !== ignoreId);
-  for (let s = Math.ceil(Math.max(from, GRID_START) / SNAP) * SNAP; s + duration <= DAY_END; s += SNAP) {
+  for (let s = Math.ceil(Math.max(from, DAY_START) / SNAP) * SNAP; s + duration <= DAY_END; s += SNAP) {
     if (!others.some((o) => overlaps(o, { start: s, duration }))) return s;
   }
   return null;
@@ -129,7 +137,7 @@ export function nextFreeStart(events: Ev[], from: number, duration: number, igno
 export function freeStartOptions(events: Ev[], from: number, duration: number, max = 3, ignoreId?: string, spread = 120): number[] {
   const others = events.filter((e) => e.id !== ignoreId);
   const fits = (s: number) => s + duration <= DAY_END && !others.some((o) => overlaps(o, { start: s, duration }));
-  const first = Math.ceil(Math.max(from, GRID_START) / SNAP) * SNAP;
+  const first = Math.ceil(Math.max(from, DAY_START) / SNAP) * SNAP;
   const gaps: number[] = []; // giờ đầu của mỗi khoảng trống đủ chỗ
   const extra: number[] = []; // trong khoảng trống dài: cách giờ chọn trước ít nhất `spread`
   let last: number | undefined;
@@ -145,6 +153,38 @@ export function freeStartOptions(events: Ev[], from: number, duration: number, m
   }
   // ưu tiên các khoảng trống khác nhau (trải đều trong ngày), thiếu thì thêm giờ muộn hơn trong khoảng dài
   return [...gaps.slice(0, max), ...extra.slice(0, Math.max(0, max - gaps.length))].sort((a, b) => a - b);
+}
+
+export interface SmartSlotSuggestion {
+  date: IsoDate;
+  /** true khi ngày ưu tiên hết khoảng trống và tự gợi ý sang ngày kế tiếp */
+  fallback: boolean;
+  starts: number[];
+}
+
+/**
+ * Tìm vài giờ trống đẹp (ưu tiên giờ sinh hoạt 08:00–22:00) để người dùng tự chọn.
+ * Nếu ngày ưu tiên (vd: hôm nay buổi tối) hết chỗ đủ thời lượng, tự chuyển gợi ý sang ngày kế tiếp gần nhất.
+ */
+export function smartSlotOptions(
+  tasks: Task[],
+  busy: readonly BusyBlock[],
+  preferredDate: IsoDate,
+  todayDate: IsoDate,
+  nowMin: number,
+  duration: number,
+  ignoreId?: string,
+  max = 3,
+): SmartSlotSuggestion {
+  const baseDate = preferredDate < todayDate ? todayDate : preferredDate;
+  for (let offset = 0; offset < 7; offset++) {
+    const d = offset === 0 ? baseDate : addDays(baseDate, offset);
+    const dayEvs = [...eventsOf(tasks, d), ...busyEventsOn(busy, d)];
+    const from = d === todayDate ? Math.max(DAY_PREF_START, Math.ceil((nowMin + 10) / SNAP) * SNAP) : DAY_PREF_START;
+    const starts = freeStartOptions(dayEvs, from, duration, max, ignoreId);
+    if (starts.length > 0) return { date: d, fallback: offset > 0, starts };
+  }
+  return { date: baseDate, fallback: false, starts: [] };
 }
 
 /** Lưới tháng, tuần bắt đầu từ thứ hai; chỉ đủ số tuần tháng cần (4–6 hàng), không thêm hàng toàn ngày tháng sau. */

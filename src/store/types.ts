@@ -88,6 +88,21 @@ const labelShape = {
 export const labelSchema = z.looseObject(labelShape);
 export type Label = Shape<typeof labelShape>;
 
+const subtaskShape = {
+  id: z.string(),
+  title: z.string().min(1),
+  done: z.boolean(),
+};
+export const subtaskSchema = z.looseObject(subtaskShape);
+export type Subtask = Shape<typeof subtaskShape>;
+
+const taskLinkShape = {
+  title: z.string().optional(),
+  url: z.string().min(1),
+};
+export const taskLinkSchema = z.looseObject(taskLinkShape);
+export type TaskLink = Shape<typeof taskLinkShape>;
+
 const taskShape = {
   id: z.string(),
   title: z.string().min(1),
@@ -116,6 +131,12 @@ const taskShape = {
   remindBefore: looseNumber,
   /** số lần việc đã có ngày giờ bị dời sang ngày giờ khác (chỉ đếm từ khi có tính năng này; không gửi cho Trợ lý) */
   moves: z.number().int().min(0).optional(),
+  /** ghi chú ngắn cho việc */
+  note: z.string().optional(),
+  /** danh sách đường dẫn tham chiếu (Google Docs, Meet, Figma...) */
+  links: z.array(taskLinkSchema).optional(),
+  /** các bước nhỏ (checklist con trong 1 việc) */
+  subtasks: z.array(subtaskSchema).optional(),
 };
 export const taskSchema = z.looseObject(taskShape);
 export type Task = Shape<typeof taskShape>;

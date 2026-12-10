@@ -379,8 +379,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Họp nhóm' } });
-    fireEvent.click(within(dialog).getByText('Tùy chọn lịch'));
-    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Lặp lại' }), { target: { value: 'weekly' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lặp lại: Không lặp lại' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Lặp mỗi tuần' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu vào Lịch' }));
     expect(useStore.getState().data.taskSeries).toMatchObject([{ title: 'Họp nhóm', cadence: 'weekly' }]);
     expect(useStore.getState().data.tasks).toHaveLength(2);
@@ -403,7 +403,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
     const rStats = await renderMobile('/thong-ke');
     fireEvent.change(await screen.findByRole('combobox', { name: 'Khoảng thời gian' }), { target: { value: '30' } });
-    expect(screen.getByText(/TẬP TRUNG TRUNG BÌNH · 30 NGÀY/i)).toBeInTheDocument();
+    expect(screen.getByText(/So với 30 ngày trước:/i)).toBeInTheDocument();
     rStats.unmount();
 
     useStore.setState(({ data }) => ({ data: { ...data, journal: [] } }));
@@ -442,8 +442,9 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.pointerDown(goalBody, { pointerId: 4, clientX: 280, clientY: 220, button: 0, isPrimary: true });
     fireEvent.pointerUp(goalBody, { pointerId: 4, clientX: 160, clientY: 224 });
     expect(screen.getByRole('heading', { level: 2 }).textContent).not.toBe(firstTitle);
-    fireEvent.pointerDown(goalBody, { pointerId: 5, clientX: 120, clientY: 220, button: 0, isPrimary: true });
-    fireEvent.pointerUp(goalBody, { pointerId: 5, clientX: 240, clientY: 222 });
+    const goalBody2 = document.querySelector('.m-goal-swipe') as HTMLElement;
+    fireEvent.pointerDown(goalBody2, { pointerId: 5, clientX: 120, clientY: 220, button: 0, isPrimary: true });
+    fireEvent.pointerUp(goalBody2, { pointerId: 5, clientX: 240, clientY: 222 });
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(firstTitle);
     rGoals.unmount();
 

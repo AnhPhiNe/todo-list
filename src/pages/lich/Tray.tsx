@@ -1,25 +1,29 @@
-import { useState } from 'react';
 import { dueIsSoon } from '../../lib/due';
-import { diffDays, fmtDateShort, fmtDuration, type IsoDate } from '../../lib/time';
+import { diffDays, fmtDateShort, fmtDuration, fmtDurationShort, type IsoDate } from '../../lib/time';
 import type { Label, Task } from '../../store/types';
 
 interface Props {
   tasks: Task[];
   today: IsoDate;
+  /** Ngày đích ưu tiên dựa theo màn hình đang mở (Ngày -> selDay; 7 ngày -> hôm nay hoặc đầu tuần đang xem). */
+  preferredDate: IsoDate;
   labelOf: (id: string) => Label;
   pendingId: string | null;
-  onQuickPlace: (t: Task) => void;
+  onSchedule: (t: Task, date: IsoDate) => void;
   onEdit: (id: string) => void;
 }
 
-/** Khay "Chưa xếp giờ": các việc trong Hộp việc, kéo vào lịch hoặc bấm "+ Xếp"; bấm tên việc để sửa. */
-export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }: Props) {
-  const [all, setAll] = useState(false);
-  const shown = all ? tasks : tasks.slice(0, 3);
-  if (!tasks.length) return <p style={{ fontSize: 13, color: 'var(--tx2)' }}>Mọi việc đã có giờ. Tuyệt!</p>;
+/**
+ * Khay "Chưa xếp giờ":
+ * - Nghỉ: hiện thời lượng gọn (1g, 15p) ở mép phải để tên việc thoáng.
+ * - Rê chuột / focus: hiện nút "Xếp giờ" mở thẳng hộp thoại chọn ngày giờ (hoặc kéo-thả trực tiếp sang lưới).
+ */
+export function Tray({ tasks, today, preferredDate, labelOf, pendingId, onSchedule, onEdit }: Props) {
+  if (!tasks.length) return <p className="tray-empty">Mọi việc đã có giờ. Tuyệt!</p>;
+
   return (
     <div className="tris" data-tray>
-      {shown.map((t) => {
+      {tasks.map((t) => {
         const left = t.due ? diffDays(t.due, today) : null;
         const loose = t.status === 'scheduled' && t.date !== undefined;
         const dueFull =
@@ -30,8 +34,6 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }:
               : left < 0
                 ? `Quá hạn ${-left} ngày`
                 : `Hạn ${fmtDateShort(t.due, today)}`;
-        // hạn chót chỉ hiện trên dòng khi ≤ 3 ngày hoặc đã trễ; xa hơn nằm trong tooltip
-        // khay đã tên "Chưa xếp giờ" nên chỉ ghi ngày đã gắn, không lặp lại chữ đó
         const dueText = loose
           ? t.date === today
             ? 'Hôm nay'
@@ -39,6 +41,8 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }:
           : dueIsSoon(t.due, today)
             ? dueFull
             : null;
+        const targetDate: IsoDate = loose && t.date && t.date >= today ? t.date : preferredDate >= today ? preferredDate : today;
+
         return (
           <div
             key={t.id}
@@ -47,36 +51,36 @@ export function Tray({ tasks, today, labelOf, pendingId, onQuickPlace, onEdit }:
             title={[t.title, labelOf(t.labelId).name, fmtDuration(t.duration), dueFull].filter(Boolean).join(' · ')}
             style={{ ['--c' as string]: labelOf(t.labelId).color }}
           >
-            <div className="nm">
-              {/* bấm tên việc để mở Sửa (thay cho nút Sửa riêng); kéo cả dòng vẫn xếp vào lịch */}
-              <button type="button" className="tt" aria-label={`Sửa “${t.title}”`} onClick={() => onEdit(t.id)}>
-                {t.title}
-              </button>
-              <span className="due">
-                <span className="d">{fmtDuration(t.duration)}</span>
-                {dueText && (
-                  <>
-                    {' · '}
-                    <span className={left !== null && left <= 0 ? 'hot' : undefined}>{dueText}</span>
-                  </>
-                )}
-              </span>
-            </div>
-            {pendingId !== t.id && (
-              <div className="tracts">
-                <button type="button" className="qput" title="Đặt vào giờ trống gần nhất" aria-label={`Xếp “${t.title}” vào giờ trống gần nhất`} onClick={() => onQuickPlace(t)}>
-                  + Xếp
+            <div className="tri-row">
+              <div className="nm">
+                <button type="button" className="tt" aria-label={`Sửa “${t.title}”`} onClick={() => onEdit(t.id)}>
+                  {t.title}
                 </button>
+                {dueText && (
+                  <span className="due">
+                    <span className={left !== null && left <= 0 ? 'hot' : undefined}>{dueText}</span>
+                  </span>
+                )}
               </div>
-            )}
+              {pendingId !== t.id && (
+                <div className="tracts">
+                  <span className="tri-dur" aria-hidden="true">
+                    {fmtDurationShort(t.duration)}
+                  </span>
+                  <button
+                    type="button"
+                    className="qput"
+                    aria-label={`Xếp giờ cho “${t.title}”`}
+                    onClick={() => onSchedule(t, targetDate)}
+                  >
+                    Xếp giờ
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         );
       })}
-      {tasks.length > 3 && (
-        <button type="button" className="trmore" onClick={() => setAll((v) => !v)}>
-          {all ? 'Thu gọn' : `Xem tất cả ${tasks.length} việc`}
-        </button>
-      )}
     </div>
   );
 }

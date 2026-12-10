@@ -120,6 +120,11 @@ export function MonthView({
             >
               <div className="mhead">
                 <span className="dn">{dm.getDate()}</span>
+                {hasTasks && (
+                  <span className="mplant-mini" aria-hidden="true">
+                    {isToday ? <TodayPlant /> : <Plant p={p} flower={FLOWERS[hash(d) % FLOWERS.length]} />}
+                  </span>
+                )}
               </div>
               {hasTasks && (
                 <div className="mevs" role="list" aria-label={`Việc ${fmtDateLong(d, today)}`}>
@@ -189,7 +194,7 @@ export function MonthView({
                   )}
                 </div>
               )}
-              {isToday ? <TodayPlant /> : <Plant p={p} flower={FLOWERS[hash(d) % FLOWERS.length]} />}
+              {!hasTasks && (isToday ? <TodayPlant /> : <Plant p={p} flower={FLOWERS[hash(d) % FLOWERS.length]} />)}
             </div>
           );
         })}

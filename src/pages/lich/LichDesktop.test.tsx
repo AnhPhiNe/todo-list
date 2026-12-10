@@ -102,31 +102,32 @@ describe('Lịch desktop: tay nắm đổi thời lượng và menu chuột ph�
     fireEvent.pointerDown(column, { button: 0 });
     fireEvent.pointerUp(column, { button: 0 });
 
-    expect(column.querySelector('[data-calendar-draft]')).toHaveTextContent('06:00–06:30');
+    expect(column.querySelector('[data-calendar-draft]')).toHaveTextContent('00:00–00:30');
     expect(screen.queryByRole('dialog', { name: 'Thêm lịch mới' })).not.toBeInTheDocument();
     const dialog = within(await screen.findByRole('dialog', { name: 'Thêm lịch mới' }));
-    expect(dialog.getByLabelText('Giờ bắt đầu')).toHaveValue('06:00');
+    expect(dialog.getByLabelText('Giờ bắt đầu')).toHaveValue('00:00');
     expect(dialog.getByRole('button', { name: 'Lưu vào Lịch' })).toBeDisabled();
     fireEvent.change(dialog.getByLabelText('Tên việc mới'), { target: { value: 'Đọc tài liệu' } });
-    fireEvent.change(dialog.getByLabelText('Giờ kết thúc'), { target: { value: '06:45' } });
-    expect(column.querySelector('[data-calendar-draft]')).toHaveTextContent('06:00–06:45');
-    expect(dialog.getByText(/45 phút/)).toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText('Giờ kết thúc'), { target: { value: '00:45' } });
+    expect(column.querySelector('[data-calendar-draft]')).toHaveTextContent('00:00–00:45');
+    expect(dialog.getByRole('button', { name: '45p' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(dialog.getByRole('button', { name: 'Lưu vào Lịch' }));
-    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc tài liệu', start: 360, duration: 45 });
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc tài liệu', start: 0, duration: 45 });
     expect(column.querySelector('[data-calendar-draft]')).not.toBeInTheDocument();
   });
 
-  it('thêm việc chưa xếp từ nút trên thanh lịch', async () => {
+  it('thêm việc mới từ nút trên thanh lịch kèm ghi chú trong Thêm chi tiết', async () => {
     load([]);
     renderLich('/lich?v=m');
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Thêm việc' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Thêm lịch mới' }));
-    fireEvent.change(dialog.getByLabelText('Tên việc mới'), { target: { value: 'Việc chưa đặt giờ' } });
-    await user.click(dialog.getByText('Tùy chọn lịch'));
-    await user.click(dialog.getByRole('button', { name: 'Lưu vào Hộp việc' }));
-    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Việc chưa đặt giờ', status: 'inbox' });
-    expect(useStore.getState().data.tasks[0]?.date).toBeUndefined();
+    expect(dialog.getByLabelText('Ngày làm')).toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText('Tên việc mới'), { target: { value: 'Họp định kỳ' } });
+    await user.click(dialog.getByRole('button', { name: 'Thêm ghi chú' }));
+    fireEvent.change(dialog.getByLabelText('Ghi chú'), { target: { value: 'Phòng B2' } });
+    await user.click(dialog.getByRole('button', { name: 'Lưu vào Lịch' }));
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Họp định kỳ', status: 'scheduled', note: 'Phòng B2' });
   });
 
   it('tay nắm .rz có tooltip đổi thời lượng và khối việc được chọn mang class sel', () => {
@@ -327,6 +328,86 @@ describe('Lịch desktop: tay nắm đổi thời lượng và menu chuột ph�
     expect(screen.getByTestId('focus-page')).toBeInTheDocument();
   });
 
+  it('DetailPopover hỗ trợ tương tác nhanh tại chỗ, thanh tiến độ bước nhỏ và tự hoàn thành việc lớn khi xong hết bước nhỏ', async () => {
+    const td = today();
+    load([
+      makeTask({
+        id: 't1',
+        title: 'Họp sản phẩm',
+        date: td,
+        start: 600,
+        duration: 60,
+        note: 'Chốt giao diện trang Lịch',
+        links: [{ title: 'Google Meet', url: 'https://meet.google.com/abc' }],
+        subtasks: [
+          { id: 's1', title: 'Kiểm tra Popover', done: false },
+          { id: 's2', title: 'Chốt tiến độ', done: false },
+        ],
+      }),
+    ]);
+    const user = userEvent.setup();
+    renderLich('/lich?v=w');
+
+    const ev = screen.getByRole('button', { name: /Họp sản phẩm/ });
+    ev.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByText('Chốt giao diện trang Lịch')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Google Meet/ })).toHaveAttribute('href', 'https://meet.google.com/abc');
+    expect(screen.getByRole('progressbar', { name: 'Tiến độ các bước nhỏ' })).toHaveAttribute('aria-valuenow', '0');
+
+    // Tick bước nhỏ 1/2: việc lớn vẫn đang làm, thanh tiến độ lên 50%
+    await user.click(screen.getByRole('checkbox', { name: /Kiểm tra Popover/ }));
+    expect(taskOf('t1')?.subtasks?.[0]?.done).toBe(true);
+    expect(taskOf('t1')?.status).toBe('scheduled');
+    expect(screen.getByRole('progressbar', { name: 'Tiến độ các bước nhỏ' })).toHaveAttribute('aria-valuenow', '50');
+
+    // Tick bước nhỏ cuối (2/2): thanh tiến độ đạt 100% và tự động hoàn thành luôn việc lớn
+    await user.click(screen.getByRole('checkbox', { name: /Chốt tiến độ/ }));
+    expect(taskOf('t1')?.status).toBe('done');
+    expect(screen.getByRole('progressbar', { name: 'Tiến độ các bước nhỏ' })).toHaveAttribute('aria-valuenow', '100');
+
+    // Bỏ tick 1 bước nhỏ: tự động mở lại việc lớn
+    await user.click(screen.getByRole('checkbox', { name: /Chốt tiến độ/ }));
+    expect(taskOf('t1')?.status).toBe('scheduled');
+    expect(screen.getByRole('progressbar', { name: 'Tiến độ các bước nhỏ' })).toHaveAttribute('aria-valuenow', '50');
+
+    // Sửa tên trực tiếp tại chỗ
+    await user.click(screen.getByRole('button', { name: 'Họp sản phẩm' }));
+    const titleInput = screen.getByLabelText('Sửa tên việc nhanh');
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Họp chốt Lịch{Enter}');
+    expect(taskOf('t1')?.title).toBe('Họp chốt Lịch');
+
+    // Đổi nhãn 1 chạm
+    await user.click(screen.getByRole('button', { name: /Đổi nhãn/ }));
+    const labelTray = screen.getByRole('group', { name: 'Chọn nhãn nhanh' });
+    await user.click(within(labelTray).getByRole('button', { name: 'Công việc' }));
+    expect(taskOf('t1')?.labelId).toBe('viec');
+
+    // Đổi thời lượng 1 chạm
+    await user.click(screen.getByRole('button', { name: /Đổi thời lượng/ }));
+    const durTray = screen.getByRole('group', { name: 'Chọn thời lượng nhanh' });
+    await user.click(within(durTray).getByRole('button', { name: '30p' }));
+    expect(taskOf('t1')?.duration).toBe(30);
+
+    // Tick hoàn thành tại vòng tròn cạnh tiêu đề
+    await user.click(screen.getByRole('button', { name: 'Đánh dấu đã xong' }));
+    expect(taskOf('t1')?.status).toBe('done');
+
+    // Menu ⋯ chứa các thao tác phụ và Xóa việc
+    await user.click(screen.getByRole('button', { name: 'Thêm thao tác' }));
+    const moreMenu = screen.getByRole('group', { name: 'Thao tác khác' });
+    expect(within(moreMenu).getByRole('button', { name: 'Nhân bản sang mai' })).toBeInTheDocument();
+    expect(within(moreMenu).getByRole('button', { name: 'Bỏ giờ, giữ ngày' })).toBeInTheDocument();
+    expect(within(moreMenu).getByRole('button', { name: 'Đưa về Hộp việc' })).toBeInTheDocument();
+    expect(within(moreMenu).getByRole('button', { name: 'Xóa việc' })).toBeInTheDocument();
+
+    // Dời ngày mai
+    await user.click(screen.getByRole('button', { name: 'Dời ngày mai' }));
+    expect(taskOf('t1')?.date).toBe(addDays(td, 1));
+  });
+
   it('hỗ trợ phím mũi tên, Home, End, Esc đóng menu trả focus, và click ngoài / cuộn đóng menu', async () => {
     load([makeTask({ id: 't1', title: 'Luyện nghe' })]);
     const user = userEvent.setup();
@@ -495,5 +576,72 @@ describe('Lịch desktop: Lịch Tháng (tên việc, khu vườn, kéo thả, c
     await user.click(mev);
     const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     expect((within(dlg).getByLabelText('Tên việc') as HTMLInputElement).value).toBe('Tổng duyệt bản dựng');
+  });
+
+  it('kéo khối việc vào Chưa xếp giờ thì bỏ giờ (giữ ngày), kéo vào Hộp việc thì về Hộp việc, và kéo .rz đổi thời lượng tách biệt rõ ràng', () => {
+    const td = today();
+    load([
+      makeTask({ id: 't-tray', title: 'Đọc sách', date: td, start: 480, duration: 45 }),
+      makeTask({ id: 't-inbox', title: 'Sắp xếp tài liệu', date: td, start: 600, duration: 30 }),
+      makeTask({ id: 't-rz', title: 'Họp ngắn', date: td, start: 720, duration: 30 }),
+    ]);
+
+    const { container } = renderLich('/lich?v=d');
+    const col = container.querySelector<HTMLElement>('.dcol')!;
+    const trayDrop = container.querySelector<HTMLElement>('.trdrop')!;
+    const inboxLink = container.querySelector<HTMLElement>('.tray-open')!;
+    const hh = Number(col.dataset.hh);
+    vi.spyOn(col, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      left: 0,
+      bottom: 24 * hh,
+      right: 600,
+      width: 600,
+      height: 24 * hh,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    const origEfp = document.elementsFromPoint;
+    let fakeTargets: Element[] = [col];
+    document.elementsFromPoint = () => fakeTargets;
+    try {
+      // 1. Kéo t-tray vào Chưa xếp giờ (.trdrop) -> bỏ giờ, giữ ngày
+      const evTray = container.querySelector<HTMLElement>('.ev[data-id="t-tray"]')!;
+      fireEvent.pointerDown(evTray, { button: 0, clientX: 120, clientY: 590 });
+      fakeTargets = [trayDrop];
+      fireEvent.pointerMove(document, { clientX: 760, clientY: 590 });
+      expect(document.body).toHaveClass('cal-drag-mv');
+      expect(document.querySelector('.ghost')).toHaveTextContent('Thả để bỏ giờ');
+      fireEvent.pointerUp(document, { clientX: 760, clientY: 590 });
+      expect(taskOf('t-tray')).toMatchObject({ date: td, start: undefined, status: 'scheduled' });
+      expect(document.body).not.toHaveClass('cal-drag-mv');
+
+      // 2. Kéo t-inbox vào Hộp việc (.tray-open) -> đưa hẳn về Hộp việc
+      const evInbox = container.querySelector<HTMLElement>('.ev[data-id="t-inbox"]')!;
+      fireEvent.pointerDown(evInbox, { button: 0, clientX: 120, clientY: 730 });
+      fakeTargets = [inboxLink, trayDrop];
+      fireEvent.pointerMove(document, { clientX: 820, clientY: 320 });
+      expect(document.body).toHaveClass('cal-drag-inbox');
+      expect(document.querySelector('.ghost')).toHaveTextContent('Thả để đưa về Hộp việc');
+      fireEvent.pointerUp(document, { clientX: 820, clientY: 320 });
+      expect(taskOf('t-inbox')).toMatchObject({ status: 'inbox', date: undefined, start: undefined });
+      expect(document.body).not.toHaveClass('cal-drag-inbox');
+
+      // 3. Kéo tay nắm .rz trên t-rz (12:00, 30p -> 13:00, 60p) -> chế độ dragging-rz và rz-ghost kèm thời lượng
+      const evRz = container.querySelector<HTMLElement>('.ev[data-id="t-rz"]')!;
+      const rz = evRz.querySelector<HTMLElement>('.rz')!;
+      fakeTargets = [col];
+      fireEvent.pointerDown(rz, { button: 0, clientX: 120, clientY: 12.5 * hh });
+      fireEvent.pointerMove(document, { clientX: 120, clientY: 13 * hh });
+      expect(document.body).toHaveClass('cal-drag-rz');
+      expect(document.querySelector('.ghost.rz-ghost')).toHaveTextContent('12:00 – 13:00 · 1 giờ');
+      fireEvent.pointerUp(document, { clientX: 120, clientY: 13 * hh });
+      expect(taskOf('t-rz')).toMatchObject({ start: 720, duration: 60 });
+      expect(document.body).not.toHaveClass('cal-drag-rz');
+    } finally {
+      document.elementsFromPoint = origEfp;
+    }
   });
 });

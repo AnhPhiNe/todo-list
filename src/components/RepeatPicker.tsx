@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { addDays, fmtClock, fmtDateShort, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../lib/time';
 import { DateInput, TimeInput } from './DateTimeFields';
+import { Icon } from './Icon';
+import { PortalMenu } from './PortalMenu';
 import { makeId } from '../store/seed';
 import {
   dayOfMonth, firstRepeatDate, followsSeriesTemplate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict, repeatDates, seriesInterval,
@@ -25,8 +27,8 @@ const kindOf = (rule?: RepeatRule): RepeatKind => (!rule ? '' : seriesMonthDay(r
 
 const dayLabel = (date: string) => fmtDateShort(date);
 
-export function RepeatPicker({ rule, onChange, date, start, duration }: {
-  rule?: RepeatRule; onChange: (rule?: RepeatRule) => void; date: string; start: number; duration: number;
+export function RepeatPicker({ rule, onChange, date, start, duration, hideLabel = false }: {
+  rule?: RepeatRule; onChange: (rule?: RepeatRule) => void; date: string; start: number; duration: number; hideLabel?: boolean;
 }) {
   const data = useStore((s) => s.data);
   const busy = useGoogleBusy();
@@ -40,23 +42,39 @@ export function RepeatPicker({ rule, onChange, date, start, duration }: {
     const conflict = recurrenceConflict(data, day, start, duration, busy);
     return conflict ? [`${dayLabel(day)} · ${conflict}`] : [];
   });
+  const pickKind = (next: RepeatKind) => {
+    const until = rule?.until;
+    onChange(
+      next === 'daily'
+        ? { cadence: 'daily', until }
+        : next === 'weekly'
+          ? { cadence: 'weekly', until }
+          : // cadence vẫn 'weekly' để bản app cũ không bỏ chuỗi (xem types.ts)
+            next === 'monthly'
+            ? { cadence: 'weekly', monthDay: dayOfMonth(date), until }
+            : undefined,
+    );
+  };
+
   return (
     <div className="repeat-editor">
-      <label className="repeat-picker">
-        <span>Lặp lại</span>
-        <select value={kind} onChange={(e) => {
-          const next = e.currentTarget.value as RepeatKind;
-          const until = rule?.until;
-          onChange(next === 'daily' ? { cadence: 'daily', until }
-            : next === 'weekly' ? { cadence: 'weekly', until }
-            // cadence vẫn 'weekly' để bản app cũ không bỏ chuỗi (xem types.ts)
-            : next === 'monthly' ? { cadence: 'weekly', monthDay: dayOfMonth(date), until }
-            : undefined);
-        }}>
-          <option value="">Không lặp</option><option value="daily">Hằng ngày</option><option value="weekly">Hằng tuần</option>
-          <option value="monthly">Hằng tháng</option>
-        </select>
-      </label>
+      <div className="repeat-picker-stack">
+        {!hideLabel && <span className="repeat-label">Lặp lại</span>}
+        <div className="te-seg te-seg-4" role="group" aria-label="Lặp lại">
+          {(
+            [
+              ['', 'Không'],
+              ['daily', 'Mỗi ngày'],
+              ['weekly', 'Mỗi tuần'],
+              ['monthly', 'Mỗi tháng'],
+            ] as const
+          ).map(([val, text]) => (
+            <button key={val || 'none'} type="button" className={kind === val ? 'on' : undefined} aria-pressed={kind === val} onClick={() => pickKind(val)}>
+              {text}
+            </button>
+          ))}
+        </div>
+      </div>
       {rule && <>
         {kind === 'weekly' && <label className="repeat-field repeat-every">Lặp mỗi
           <select value={interval} onChange={(e) => {
@@ -78,7 +96,7 @@ export function RepeatPicker({ rule, onChange, date, start, duration }: {
               onChange({ ...rule, weekdays: next });
             }}>{day}</button>)}
         </div>}
-        <label className="repeat-field">Kết thúc (tuỳ chọn)
+        <label className="repeat-field">Kết thúc (tùy chọn)
           <DateInput min={date} value={rule.until ?? ''} placeholder="Không có" onChange={(v) => onChange({ ...rule, until: v || undefined })} />
         </label>
         {dates.length > 0 ? <p className="repeat-note" aria-live="polite">Buổi sắp tới · {dates.slice(0, 4).map(dayLabel).join(' · ')}</p>
@@ -88,6 +106,181 @@ export function RepeatPicker({ rule, onChange, date, start, duration }: {
           <ul>{conflicts.map((text, i) => <li key={i}>{text}</li>)}</ul>
         </details>}
       </>}
+    </div>
+  );
+}
+
+const REPEAT_RAIL_OPTS: ReadonlyArray<{ kind: RepeatKind; label: string }> = [
+  { kind: '', label: 'Không lặp lại' },
+  { kind: 'daily', label: 'Lặp mỗi ngày' },
+  { kind: 'weekly', label: 'Lặp mỗi tuần' },
+  { kind: 'monthly', label: 'Lặp mỗi tháng' },
+];
+
+/** Dòng chọn lặp lại chuẩn Icon-Rail (Google Calendar): 1 dòng dropdown + chi tiết gọn thụt thẳng hàng khi bật lặp. */
+export function RepeatRailRow({
+  rule,
+  onChange,
+  date,
+  start,
+  duration,
+}: {
+  rule?: RepeatRule;
+  onChange: (rule?: RepeatRule) => void;
+  date: string;
+  start: number;
+  duration: number;
+}) {
+  const data = useStore((s) => s.data);
+  const busy = useGoogleBusy();
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const weekdays = rule?.weekdays ?? [weekday(date)];
+  const kind = kindOf(rule);
+  const interval = rule ? seriesInterval(rule) : 1;
+  const pattern = rule && patternOn(rule, date);
+  const horizon = addDays(date, 365);
+  const dates = pattern ? repeatDates(pattern, date, horizon) : [];
+  const conflicts = dates.flatMap((day) => {
+    const conflict = recurrenceConflict(data, day, start, duration, busy);
+    return conflict ? [`${dayLabel(day)} · ${conflict}`] : [];
+  });
+
+  const pickKind = (next: RepeatKind) => {
+    const until = rule?.until;
+    onChange(
+      next === 'daily'
+        ? { cadence: 'daily', until }
+        : next === 'weekly'
+          ? { cadence: 'weekly', until }
+          : next === 'monthly'
+            ? { cadence: 'weekly', monthDay: dayOfMonth(date), until }
+            : undefined,
+    );
+    setOpen(false);
+  };
+
+  const currentLabel =
+    kind === 'weekly' && interval > 1
+      ? `Lặp mỗi ${interval} tuần`
+      : (REPEAT_RAIL_OPTS.find((o) => o.kind === kind)?.label ?? 'Không lặp lại');
+
+  return (
+    <div className="te-rail-item">
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`te-rail-row${rule ? ' filled' : ''}${open ? ' open' : ''}`}
+        aria-label={`Lặp lại: ${currentLabel}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className={`te-rail-row-ic${rule ? ' te-rail-row-ic--gold' : ''}`} aria-hidden="true">
+          <Icon name="repeat" size={15} />
+        </span>
+        <span className="te-rail-row-main">
+          <span className="te-rail-row-txt">{currentLabel}</span>
+        </span>
+        <span className="te-rail-row-chev" aria-hidden="true">
+          <Icon name="chevD" size={14} />
+        </span>
+      </button>
+
+      <PortalMenu open={open} anchorRef={triggerRef} onClose={() => setOpen(false)} label="Lặp lại">
+        {REPEAT_RAIL_OPTS.map((opt) => {
+          const selected = opt.kind === kind;
+          return (
+            <button
+              key={opt.kind || 'none'}
+              type="button"
+              role="menuitemradio"
+              aria-checked={selected}
+              className={`te-pop-item${selected ? ' on' : ''}`}
+              onClick={() => pickKind(opt.kind)}
+            >
+              <span>{opt.label}</span>
+              {selected && (
+                <span className="te-pop-chk" aria-hidden="true">
+                  <Icon name="check" size={14} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </PortalMenu>
+
+      {rule && (
+        <div className="te-rail-sub repeat-editor">
+          {kind === 'weekly' && (
+            <div className="repeat-days" role="group" aria-label="Ngày lặp trong tuần">
+              {WEEKDAY_SHORT.map((day, i) => (
+                <button
+                  type="button"
+                  key={day}
+                  aria-label={WEEKDAY_LONG[i]}
+                  aria-pressed={weekdays.includes(i)}
+                  onClick={() => {
+                    const next = weekdays.includes(i) ? weekdays.filter((value) => value !== i) : [...weekdays, i].sort();
+                    onChange({ ...rule, weekdays: next });
+                  }}
+                >
+                  {day}
+                </button>
+              ))}
+            </div>
+          )}
+          {kind === 'weekly' && (
+            <label className="repeat-field repeat-every">
+              Lặp mỗi
+              <select
+                value={interval}
+                onChange={(e) => {
+                  const n = Number(e.currentTarget.value);
+                  const { interval: _old, ...rest } = rule;
+                  onChange(n > 1 ? { ...rest, interval: n } : rest);
+                }}
+              >
+                <option value={1}>1 tuần</option>
+                <option value={2}>2 tuần (cách tuần)</option>
+                <option value={3}>3 tuần</option>
+                <option value={4}>4 tuần</option>
+              </select>
+            </label>
+          )}
+          {kind === 'monthly' && (
+            <p className="repeat-note">
+              Ngày {dayOfMonth(date)} mỗi tháng{dayOfMonth(date) > 28 ? '; tháng không có ngày này thì vào ngày cuối tháng' : ''}.
+            </p>
+          )}
+          <label className="repeat-field">
+            Kết thúc (tùy chọn)
+            <DateInput min={date} value={rule.until ?? ''} placeholder="Không có" onChange={(v) => onChange({ ...rule, until: v || undefined })} />
+          </label>
+          {dates.length > 0 ? (
+            <p className="repeat-note" aria-live="polite">
+              Buổi sắp tới · {dates.slice(0, 4).map(dayLabel).join(' · ')}
+            </p>
+          ) : (
+            <p className="repeat-warning" role="alert">
+              Chọn ít nhất một buổi trong khoảng ngày này.
+            </p>
+          )}
+          {conflicts.length > 0 && (
+            <details className="repeat-warning">
+              <summary>
+                {conflicts.length} buổi trùng lịch{!rule.until || rule.until > horizon ? ' trong năm tới' : ''}
+              </summary>
+              <ul>
+                {conflicts.map((text, i) => (
+                  <li key={i}>{text}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
     </div>
   );
 }

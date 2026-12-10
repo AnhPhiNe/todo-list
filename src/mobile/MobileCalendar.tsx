@@ -15,13 +15,14 @@ import {
   busyEventsOn,
   clashes,
   eventsOf,
-  freeStartOptions,
   layoutLanes,
   monthGrid,
   snap15,
   weekFrom,
   type Ev,
 } from '../lib/calendar';
+import { displayLinkTitle } from '../lib/taskLinks';
+import { makeId } from '../store/seed';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import {
@@ -32,6 +33,7 @@ import {
   fmtDateShort,
   fmtDateWords,
   fmtDuration,
+  fmtDurationShort,
   fmtMonthYear,
   fromIso,
   startOfWeek,
@@ -76,7 +78,7 @@ function TodayJump({ onClick }: { onClick: () => void }) {
     <button type="button" className="m-cal-today-btn" onClick={onClick} aria-label="Về hôm nay">
       <span>
         <MIcon name="undo" size={13} />
-        Về hôm nay
+        Hôm nay
       </span>
     </button>
   );
@@ -104,11 +106,11 @@ export function MobileCalendar() {
     }
   }, [linkedDay, linkedTask]);
   const [trayOpen, setTrayOpen] = useState(false);
-  const [trayEditId, setTrayEditId] = useState<string | null>(null);
-  const [pickId, setPickId] = useState<string | null>(null);
+  const [trayEdit, setTrayEdit] = useState<{ id: string; scheduleDate?: IsoDate } | null>(null);
   const { slot: newSlot, preview: newSlotPreview, open: openDraft, close: closeDraft, setPreview: setDraftPreview } = useCalendarDraft();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editing, setEditing] = useState<false | 'time' | 'all'>(false);
+  const [detailTray, setDetailTray] = useState<null | 'label' | 'dur'>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -118,10 +120,12 @@ export function MobileCalendar() {
     if (view === 'm') return;
     const pxH = view === 'd' ? PX_DAY : PX_3D;
     const el = scrollRef.current;
-    if (el) el.scrollTop = Math.max(0, ((now - GRID_START - 120) / 60) * pxH);
+    const focusMin = now >= 420 ? Math.min(now, 1260) : 540;
+    if (el) el.scrollTop = Math.max(0, ((focusMin - GRID_START - 120) / 60) * pxH);
   }, [view]);
 
   const labelsById = useMemo(() => new Map(data.labels.map((l) => [l.id, l])), [data.labels]);
+  const tasksById = useMemo(() => new Map(data.tasks.map((t) => [t.id, t])), [data.tasks]);
 
   /** Khay Chưa xếp: ưu tiên việc đã có ngày nhưng chưa có giờ lên trước, rồi tới Hộp việc. */
   const trayTasks = useMemo(() => unscheduledTasks(data.tasks), [data.tasks]);
@@ -136,14 +140,13 @@ export function MobileCalendar() {
   const monthTitle = sameYear ? `Thg ${dObj.getMonth() + 1}` : `Thg ${dObj.getMonth() + 1}/${dObj.getFullYear()}`;
   const isOffToday = selDate !== today;
 
-  const hours = useMemo(() => Array.from({ length: GRID_HOURS + 1 }, (_, i) => 6 + i), []);
+  const hours = useMemo(() => Array.from({ length: GRID_HOURS + 1 }, (_, i) => i), []);
 
   const dayEvs = useMemo(() => eventsOf(data.tasks, selDate), [data.tasks, selDate]);
   const dayUntimed = useMemo(
     () => data.tasks.filter((t) => t.date === selDate && (t.status === 'scheduled' || t.status === 'done') && t.start === undefined),
     [data.tasks, selDate],
   );
-  const dayBlocks = useMemo(() => [...dayEvs, ...busyEventsOn(busy, selDate)], [dayEvs, busy, selDate]);
   const dayLaid = useMemo(() => layoutLanes(dayEvs, 36), [dayEvs]);
 
   const colDates = useMemo(() => [addDays(selDate, -1), selDate, addDays(selDate, 1)], [selDate]);
@@ -160,10 +163,14 @@ export function MobileCalendar() {
 
   useEffect(() => {
     setEditing(false);
+    setDetailTray(null);
   }, [detailId]);
 
   useEffect(() => {
-    if (!detailEv) setEditing(false);
+    if (!detailEv) {
+      setEditing(false);
+      setDetailTray(null);
+    }
   }, [detailEv]);
 
   const commitMove = useCallback(
@@ -278,14 +285,33 @@ export function MobileCalendar() {
 
   const detailMeta = useMemo(() => {
     if (!detailEv) return '';
-    const lbName = labelsById.get(detailEv.labelId)?.name ?? 'Cá nhân';
     if (detailEv.start !== undefined) {
-      return `${fmtClock(detailEv.start)} – ${fmtEndClock(detailEv.start + detailEv.duration)} · ${lbName}`;
+      const dayPrefix = detailEv.date ? `${fmtDateShort(detailEv.date, today)} · ` : '';
+      return `${dayPrefix}${fmtClock(detailEv.start)} – ${fmtEndClock(detailEv.start + detailEv.duration)}`;
     }
-    return `${untimedDateLabel(detailEv.date, today)} · ${lbName}`;
-  }, [detailEv, labelsById, today]);
+    return untimedDateLabel(detailEv.date, today);
+  }, [detailEv, today]);
 
   const monthListCount = dayEvs.length + dayUntimed.length;
+
+  const trayTrigger = (
+    <button
+      type="button"
+      className="m-cal-tray-pill"
+      data-tour="tray"
+      aria-label={`Chưa xếp giờ${trayTasks.length ? ` (${trayTasks.length})` : ''}`}
+      onClick={() => {
+        setTrayEdit(null);
+        setTrayOpen(true);
+      }}
+    >
+      <span className="m-cal-tray-pill-in">
+        <MIcon name="inbox" size={14} />
+        <span>Chưa xếp</span>
+        {trayTasks.length > 0 && <span className="m-cal-tcnt m-num">{trayTasks.length}</span>}
+      </span>
+    </button>
+  );
 
   return (
     <>
@@ -329,7 +355,7 @@ export function MobileCalendar() {
           ))}
         </div>
 
-        <AiScheduleButton onClick={() => askAgent('Xem giúp lịch hôm nay và đề xuất giờ phù hợp cho các việc còn trống nhé.')} />
+        <AiScheduleButton dismissKey={view} onClick={() => askAgent('Xem giúp lịch hôm nay và đề xuất giờ phù hợp cho các việc còn trống nhé.')} />
       </header>
       <GoogleBusyNotice date={selDate} blocks={busy} />
 
@@ -345,17 +371,26 @@ export function MobileCalendar() {
             <div className="m-cal-subbar">
               <div className="m-cal-subdate-wrap">
                 <span className="m-cal-subdate m-num">
-                  {fmtDateLong(selDate, today)}
+                  {selDate === today ? (
+                    <>
+                      <b className="m-cal-subdate-td">Hôm nay</b> · {WEEKDAY_SHORT[weekday(selDate)]}, {dObj.getDate()}/{dObj.getMonth() + 1}
+                    </>
+                  ) : (
+                    `${WEEKDAY_SHORT[weekday(selDate)]}, ${dObj.getDate()}/${dObj.getMonth() + 1}`
+                  )}
                 </span>
               </div>
-              {isOffToday && (
-                <TodayJump
-                  onClick={() => {
-                    touch.cancel();
-                    setSelDate(today);
-                  }}
-                />
-              )}
+              <div className="m-cal-sub-right">
+                {isOffToday && (
+                  <TodayJump
+                    onClick={() => {
+                      touch.cancel();
+                      setSelDate(today);
+                    }}
+                  />
+                )}
+                {trayTrigger}
+              </div>
             </div>
 
             <div
@@ -375,12 +410,11 @@ export function MobileCalendar() {
                     type="button"
                     aria-pressed={active}
                     aria-current={isTd ? 'date' : undefined}
+                    aria-label={`${isTd ? 'Hôm nay, ' : ''}${fmtDateLong(iso, today)}`}
                     onClick={() => setSelDate(iso)}
-                    className={`m-cal-strip-day${active ? ' on' : ''}`}
+                    className={`m-cal-strip-day${isTd ? ' td' : ''}${active ? ' on' : ''}`}
                   >
-                    <span className={`m-cal-strip-wd${isTd ? ' m-cal-strip-wd--td' : ''}`} style={{ color: active ? '#5B6A60' : isTd ? '#FFD27A' : 'rgba(255,255,255,0.68)' }}>
-                      {isTd ? 'Hôm nay' : WEEKDAY_SHORT[weekday(iso)]}
-                    </span>
+                    <span className="m-cal-strip-wd">{WEEKDAY_SHORT[weekday(iso)]}</span>
                     <span className="m-num m-cal-strip-num">{dt.getDate()}</span>
                     <span className="m-cal-strip-dots">
                       {evs.slice(0, 4).map((e) => (
@@ -391,6 +425,26 @@ export function MobileCalendar() {
                 );
               })}
             </div>
+
+            {dayUntimed.length > 0 && (
+              <div className="m-cal-ut-bar" role="region" aria-label="Việc chưa có giờ hôm nay">
+                <span className="m-cal-ut-lbl">Chưa có giờ</span>
+                <div className="m-cal-ut-chips">
+                  {dayUntimed.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="m-cal-ut-chip"
+                      style={{ ['--c' as string]: labelsById.get(t.labelId)?.color ?? '#FF9AC6' }}
+                      onClick={() => setDetailId(t.id)}
+                    >
+                      <i aria-hidden="true" />
+                      <span>{t.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div ref={scrollRef} className="m-cal-scroll m-no-sb m-scroll-fade-b" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 140px' }}>
               <div style={{ position: 'relative', marginLeft: 48, paddingLeft: 10, height: GRID_HOURS * PX_DAY + 24 }}>
@@ -415,7 +469,7 @@ export function MobileCalendar() {
                       {/* chỉ ghi giờ chẵn; đường kẻ mỗi giờ vẫn đủ */}
                       {h % 2 === 0 && (
                         <span className="m-num" style={{ position: 'absolute', left: -56, top: -9, fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,0.72)', opacity: hideTxt ? 0 : 1 }}>
-                          {h}:00
+                          {String(h).padStart(2, '0')}:00
                         </span>
                       )}
                     </div>
@@ -482,6 +536,21 @@ export function MobileCalendar() {
                           </span>
                           <span className="m-num m-cal-ev-time">
                             {fmtClock(ev.start)}<span className="m-cal-ev-end"> – {fmtEndClock(ev.start + shownDur)}</span>
+                            {(() => {
+                              const full = tasksById.get(ev.id);
+                              const subs = full?.subtasks ?? [];
+                              const hasLink = Boolean(full?.links?.length);
+                              const isRep = Boolean(full?.repeatSeriesId);
+                              if (!subs.length && !hasLink && !isRep) return null;
+                              const doneCount = subs.filter((s) => s.done).length;
+                              return (
+                                <span className="m-cal-ev-meta" aria-hidden="true">
+                                  {subs.length > 0 && ` · ☑ ${doneCount}/${subs.length}`}
+                                  {hasLink && ' · 🔗'}
+                                  {isRep && ' · ↻'}
+                                </span>
+                              );
+                            })()}
                           </span>
                         </button>
                         <button
@@ -548,19 +617,22 @@ export function MobileCalendar() {
 
         {view === 'w' && (
           <>
-            {!colDates.includes(today) && (
-              <div className="m-cal-subbar">
-                <span className="m-cal-subdate m-num">
-                  {fmtDateShort(colDates[0], today)} – {fmtDateShort(colDates[2], today)}
-                </span>
-                <TodayJump
-                  onClick={() => {
-                    touch.cancel();
-                    setSelDate(today);
-                  }}
-                />
+            <div className="m-cal-subbar">
+              <span className="m-cal-subdate m-num">
+                {fmtDateShort(colDates[0], today)} – {fmtDateShort(colDates[2], today)}
+              </span>
+              <div className="m-cal-sub-right">
+                {!colDates.includes(today) && (
+                  <TodayJump
+                    onClick={() => {
+                      touch.cancel();
+                      setSelDate(today);
+                    }}
+                  />
+                )}
+                {trayTrigger}
               </div>
-            )}
+            </div>
             <div style={{ padding: '0 12px 8px', display: 'grid', gridTemplateColumns: '44px 1fr 1fr 1fr', gap: 4, textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)', flexShrink: 0 }}>
               <div />
               {colDates.map((iso) => {
@@ -582,13 +654,33 @@ export function MobileCalendar() {
                 );
               })}
             </div>
+            {dayUntimed.length > 0 && (
+              <div className="m-cal-ut-bar" role="region" aria-label="Việc chưa có giờ hôm nay">
+                <span className="m-cal-ut-lbl">Chưa có giờ</span>
+                <div className="m-cal-ut-chips">
+                  {dayUntimed.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="m-cal-ut-chip"
+                      style={{ ['--c' as string]: labelsById.get(t.labelId)?.color ?? '#FF9AC6' }}
+                      onClick={() => setDetailId(t.id)}
+                    >
+                      <i aria-hidden="true" />
+                      <span>{t.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div ref={scrollRef} className="m-cal-scroll m-no-sb m-scroll-fade-b" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 140px' }}>
               <div ref={gridRef} style={{ position: 'relative', display: 'grid', gridTemplateColumns: '44px 1fr 1fr 1fr', gap: 4, marginTop: 4, height: GRID_HOURS * PX_3D + 16 }}>
                 {hours.map((h, idx) => (
                   <div key={h} style={{ position: 'absolute', left: 44, right: 0, top: idx * PX_3D + 6, borderTop: '1px solid rgba(255,255,255,0.09)', pointerEvents: 'none' }} />
                 ))}
                 <div className="m-num" style={{ position: 'relative', fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,0.72)' }}>
-                  {hours.map((h, idx) => (h % 2 === 0 ? <span key={h} style={{ position: 'absolute', left: 0, top: idx * PX_3D - 1 }}>{h}:00</span> : null))}
+                  {hours.map((h, idx) => (h % 2 === 0 ? <span key={h} style={{ position: 'absolute', left: 0, top: idx * PX_3D - 1 }}>{String(h).padStart(2, '0')}:00</span> : null))}
                 </div>
                 {colDates.map((iso) => {
                   const evs = eventsOf(data.tasks, iso);
@@ -642,7 +734,7 @@ export function MobileCalendar() {
                             <b className={`m-trunc${ev.done ? ' m-trunc--done' : ''}`} style={{ display: 'block', fontSize: 11.5, textDecoration: ev.done ? 'line-through' : 'none' }}>
                               {ev.title}
                             </b>
-                            {ev.duration > 60 && <span className="m-num" style={{ fontSize: 11, color: 'rgba(255,255,255,0.78)' }}>{fmtClock(ev.start)}</span>}
+                            <span className="m-num m-cal-ev-3d-t">{fmtClock(ev.start)}</span>
                           </button>
                         );
                       })}
@@ -775,51 +867,39 @@ export function MobileCalendar() {
         )}
       </div>
 
-      {/* Thumb Controls */}
-      {/* Tháng: không có nút nổi (Thêm việc nằm ở đầu danh sách ngày) để khỏi đè lên danh sách */}
-      {view !== 'm' && <div className="m-cal-thumb-controls">
+      {/* Nút FAB tròn duy nhất góc phải (Chưa xếp đã chuyển lên thanh phụ để không che lưới lịch) */}
+      {view !== 'm' && (
+        <div className="m-cal-thumb-controls">
           <button
             type="button"
-            className="m-btn"
-            data-tour="tray"
-            style={{ pointerEvents: 'auto', background: 'rgba(14, 22, 42, 0.72)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: '1px solid rgba(255,255,255,0.2)', boxShadow: '0 12px 28px rgba(0,0,0,0.42)' }}
-            onClick={() => {
-              setTrayEditId(null);
-              setTrayOpen(true);
-            }}
+            aria-label="Thêm việc"
+            onClick={() => openNewAt(selDate === today ? Math.ceil((now + 15) / 15) * 15 : 9 * 60)}
+            className="m-cal-fab"
           >
-            <MIcon name="inbox" size={15} />
-            {/* không kèm số: thanh dưới đã có số ở Hộp việc, số đầy đủ nằm trong bảng mở ra */}
-            <span>{UNSCHEDULED_TITLE}</span>
+            <MIcon name="plus" size={24} />
           </button>
-        <button
-          type="button"
-          onClick={() => openNewAt(selDate === today ? Math.ceil((now + 15) / 15) * 15 : 9 * 60)}
-          className="m-btn m-btn--primary m-cal-add"
-        >
-          <MIcon name="plus" size={19} />
-          Thêm việc
-        </button>
-      </div>}
+        </div>
+      )}
 
       {/* Tray Bottom Sheet */}
       <BottomSheet
         open={trayOpen}
         onClose={() => {
           setTrayOpen(false);
-          setTrayEditId(null);
+          setTrayEdit(null);
         }}
-        label={trayEditId ? 'Sửa việc' : UNSCHEDULED_TITLE}
-        tall={Boolean(trayEditId)}
+        label={trayEdit ? (trayEdit.scheduleDate ? 'Lên lịch' : 'Sửa việc') : UNSCHEDULED_TITLE}
       >
-        {trayEditId ? (
+        {trayEdit ? (
           <TaskEditor
-            taskId={trayEditId}
+            taskId={trayEdit.id}
             variant="sheet"
             embedded
-            onClose={() => setTrayEditId(null)}
+            schedule={trayEdit.scheduleDate ? { date: trayEdit.scheduleDate } : undefined}
+            focusSchedule={Boolean(trayEdit.scheduleDate)}
+            onClose={() => setTrayEdit(null)}
             onSaved={() => {
-              setTrayEditId(null);
+              setTrayEdit(null);
               setTrayOpen(false);
             }}
           />
@@ -840,28 +920,15 @@ export function MobileCalendar() {
               trayTasks.map((t) => {
                 const isUntimed = t.status === 'scheduled' && t.start === undefined;
                 const dateBadge = isUntimed ? untimedDateLabel(t.date, today) : null;
-                const open = pickId === t.id;
-                // Không đoán giờ thay người dùng: bấm Xếp mở vài giờ trống để họ chọn.
-                // Việc đã hẹn một ngày (chưa qua) thì tìm trong chính ngày đó; còn lại là ngày đang xem, không xếp vào quá khứ.
                 const target: IsoDate = isUntimed && t.date && t.date >= today ? t.date : selDate >= today ? selDate : today;
-                const dayName = target === today ? 'Hôm nay' : fmtDateShort(target, today);
-                const opts = open
-                  ? freeStartOptions(
-                      target === selDate ? dayBlocks : [...eventsOf(data.tasks, target), ...busyEventsOn(busy, target)],
-                      target === today ? Math.max(GRID_START, Math.ceil((now + 10) / 15) * 15) : 480,
-                      t.duration,
-                      3,
-                      t.id,
-                    )
-                  : [];
                 return (
-                  <div key={t.id} className={'m-tray-item' + (open ? ' open' : '')}>
+                  <div key={t.id} className="m-tray-item">
                     <div className="m-card m-tray-row">
                       <button
                         type="button"
                         className="m-tray-main"
                         aria-label={`Sửa ${t.title}`}
-                        onClick={() => setTrayEditId(t.id)}
+                        onClick={() => setTrayEdit({ id: t.id })}
                       >
                         <span className="m-cal-dot" style={{ background: labelsById.get(t.labelId)?.color ?? '#FF9AC6' }} aria-hidden="true" />
                         <div style={{ flex: 1, minWidth: 0 }}>
@@ -876,40 +943,13 @@ export function MobileCalendar() {
                       </button>
                       <button
                         type="button"
-                        className={'m-btn' + (open ? '' : ' m-btn--primary')}
-                        aria-expanded={open}
-                        aria-label={open ? `Đóng chọn giờ cho ${t.title}` : `Chọn giờ cho ${t.title}`}
-                        onClick={() => setPickId(open ? null : t.id)}
+                        className="m-btn m-btn--primary"
+                        aria-label={`Xếp giờ cho ${t.title}`}
+                        onClick={() => setTrayEdit({ id: t.id, scheduleDate: target })}
                       >
-                        {open ? 'Đóng' : 'Xếp'}
+                        Xếp giờ
                       </button>
                     </div>
-                    {open && (
-                      <div className="m-tray-pick" role="group" aria-label={`Giờ trống ${dayName.toLowerCase()} cho ${t.title}`}>
-                        <div className="m-tray-pick-h">Giờ trống {target === today ? 'hôm nay' : dayName} cho {fmtDuration(t.duration)}</div>
-                        {opts.length === 0 && <div className="m-tray-pick-none">Ngày này không còn khoảng trống đủ {fmtDuration(t.duration)}.</div>}
-                        <div className="m-tray-pick-opts">
-                          {opts.map((s) => (
-                            <button
-                              key={s}
-                              type="button"
-                              className="m-btn m-num"
-                              onClick={() => {
-                                patchTask(t.id, { status: 'scheduled', date: target, start: s }, `Đã xếp “${t.title}”: ${dayName} ${fmtClock(s)}`);
-                                setPickId(null);
-                                setTrayOpen(false);
-                                setSelDate(target); // mở đúng ngày để thấy việc vừa xếp
-                              }}
-                            >
-                              {fmtClock(s)}–{fmtClock(s + t.duration)}
-                            </button>
-                          ))}
-                        </div>
-                        <button type="button" className="m-tray-pick-other" onClick={() => { setPickId(null); setTrayEditId(t.id); }}>
-                          Chọn giờ khác…
-                        </button>
-                      </div>
-                    )}
                   </div>
                 );
               })
@@ -924,11 +964,23 @@ export function MobileCalendar() {
           labels={data.labels}
           variant="sheet"
           onSlotPreview={setDraftPreview}
-          onSave={({ title, labelId, duration, slot, repeat }) => {
-            addTask({
-              title, labelId, duration,
-              ...(slot ? { date: slot.date, start: slot.start, status: 'scheduled' } : {}),
-            }, repeat);
+          onSave={({ title, labelId, duration, slot, repeat, note, links, subtasks, due, dueTime, urgent, remind }) => {
+            addTask(
+              {
+                title,
+                labelId,
+                duration,
+                ...(slot ? { date: slot.date, start: slot.start, status: 'scheduled' } : {}),
+                ...(note ? { note } : {}),
+                ...(links?.length ? { links } : {}),
+                ...(subtasks?.length ? { subtasks } : {}),
+                ...(due ? { due } : {}),
+                ...(due && dueTime !== undefined ? { dueTime } : {}),
+                ...(urgent ? { urgent: true } : {}),
+                ...(remind !== undefined ? { remind } : {}),
+              },
+              repeat,
+            );
             if (slot) {
               setSelDate(slot.date);
               if (slot.date !== newSlot.date) setView('d');
@@ -945,9 +997,9 @@ export function MobileCalendar() {
         onClose={() => {
           setDetailId(null);
           setEditing(false);
+          setDetailTray(null);
         }}
         label={editing ? 'Sửa việc' : 'Chi tiết việc'}
-        tall={Boolean(editing)}
       >
         {detailEv && editing && (
           <TaskEditor
@@ -959,75 +1011,263 @@ export function MobileCalendar() {
             onSaved={() => setDetailId(null)}
           />
         )}
-        {detailEv && !editing && (
-          <div className="m-sheet-body">
-            <div className="m-sheet-head">
-              <div style={{ minWidth: 0 }}>
-                <h3>{detailEv.title}</h3>
-                <div className="m-num m-cal-detail-meta">
-                  <span className="m-cal-dot" style={{ background: labelsById.get(detailEv.labelId)?.color ?? '#FF9AC6' }} aria-hidden="true" />
-                  <span>{detailMeta}</span>
+        {detailEv && !editing && (() => {
+          const detailLabel = labelsById.get(detailEv.labelId) ?? data.labels[0];
+          const maxDur = detailEv.start !== undefined ? GRID_END - detailEv.start : MAX_RESIZE_DURATION;
+          const quickDurs = [15, 30, 45, 60, 90, 120].filter((m) => m <= maxDur);
+          const detailSubs = detailEv.subtasks ?? [];
+          const detailSubDone = detailSubs.filter((s) => s.done).length;
+          const detailSubPct = detailSubs.length ? Math.round((detailSubDone / detailSubs.length) * 100) : 0;
+          const detailSubsFull = detailSubs.length > 0 && detailSubDone === detailSubs.length;
+          return (
+            <div className="m-sheet-body m-cal-detail-sheet" style={{ ['--c' as string]: detailLabel?.color ?? '#FF9AC6' } as CSSProperties}>
+              <div className="m-sheet-head m-cal-detail-hd">
+                <button
+                  type="button"
+                  className={`m-cal-done-ring${detailEv.status === 'done' ? ' on' : ''}`}
+                  aria-pressed={detailEv.status === 'done'}
+                  aria-label={detailEv.status === 'done' ? 'Đánh dấu chưa xong' : 'Đánh dấu đã xong'}
+                  onClick={() => {
+                    const nextStatus = detailEv.status === 'done' ? (detailEv.date ? 'scheduled' : 'inbox') : 'done';
+                    patchTask(detailEv.id, { status: nextStatus }, nextStatus === 'done' ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
+                  }}
+                >
+                  <span className="m-cal-done-dot" aria-hidden="true">
+                    {detailEv.status === 'done' && <MIcon name="check" size={13} />}
+                  </span>
+                </button>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <h3 className={`m-cal-detail-title${detailEv.status === 'done' ? ' done' : ''}`}>{detailEv.title}</h3>
+                  <div className="m-num m-cal-detail-meta">
+                    <span>{detailMeta}</span>
+                  </div>
                 </div>
-              </div>
-              <button
-                type="button"
-                className="m-icon-btn"
-                onClick={() => {
-                  setDetailId(null);
-                  setEditing(false);
-                }}
-                aria-label="Đóng"
-              >
-                <MIcon name="x" size={17} />
-              </button>
-            </div>
-            {detailEv.date && (
-              <button type="button" className="m-btn m-btn--primary m-cal-change-time" onClick={() => setEditing('time')}>
-                <span>{detailEv.start === undefined ? 'Chọn giờ' : 'Đổi giờ'}</span>
-                <MIcon name="chevR" size={16} />
-              </button>
-            )}
-            <div className="m-cal-detail-options">
-              <button type="button" className="m-btn" onClick={() => setEditing('all')}>Sửa việc</button>
-              <button type="button" className="m-btn" onClick={() => {
-                setDetailId(null);
-                navigate(`/tap-trung?task=${encodeURIComponent(detailEv.title)}&min=${detailEv.duration}&p=${encodeURIComponent(detailEv.labelId)}`);
-              }}>
-                <MIcon name="play" size={12} /> Bắt đầu tập trung
-              </button>
-            </div>
-            <details className="te-disclosure">
-              <summary>Thao tác khác</summary>
-              <div className="te-disclosure-body m-cal-detail-options">
-                {detailEv.start !== undefined && (
-                  <button type="button" className="m-btn" onClick={() => {
-                    patchTask(detailEv.id, { start: undefined }, 'Đã bỏ giờ, vẫn giữ ngày làm');
+                <button
+                  type="button"
+                  className="m-icon-btn"
+                  onClick={() => {
                     setDetailId(null);
-                  }}>Bỏ giờ, giữ ngày</button>
-                )}
-                {!detailSeries && (
-                  <button type="button" className="m-btn" onClick={() => {
-                    patchTask(detailEv.id, { status: 'inbox', date: undefined, start: undefined }, 'Đã đưa về Hộp việc');
-                    setDetailId(null);
-                  }}>Đưa về Hộp việc</button>
-                )}
-                {detailSeries && <MoveRepeatEditor key={detailEv.id} taskId={detailEv.id} onDone={() => setDetailId(null)} />}
-                {detailSeries && (
-                  <button type="button" className="m-btn" onClick={() => {
-                    useStore.getState().stopRepeat(detailSeries.id);
-                    setDetailId(null);
-                  }}>Dừng lặp</button>
-                )}
-                <button type="button" className="m-btn m-btn--coral" onClick={() => {
-                  removeTask(detailEv.id);
-                  setDetailId(null);
-                }}>
-                  {detailSeries && detailEv.status !== 'done' ? 'Bỏ qua kỳ này' : 'Xóa việc'}
+                    setEditing(false);
+                    setDetailTray(null);
+                  }}
+                  aria-label="Đóng"
+                >
+                  <MIcon name="x" size={17} />
                 </button>
               </div>
-            </details>
-          </div>
-        )}
+
+              <div className="m-cal-detail-chips">
+                <button
+                  type="button"
+                  className={`m-cal-ichip${detailTray === 'label' ? ' open' : ''}`}
+                  aria-expanded={detailTray === 'label'}
+                  aria-label={`Đổi nhãn (hiện tại: ${detailLabel?.name ?? 'Cá nhân'})`}
+                  onClick={() => setDetailTray((cur) => (cur === 'label' ? null : 'label'))}
+                >
+                  <span className="m-cal-dot" style={{ background: detailLabel?.color ?? '#FF9AC6' }} aria-hidden="true" />
+                  <span>{detailLabel?.name ?? 'Cá nhân'}</span>
+                  <span aria-hidden="true">▾</span>
+                </button>
+                <button
+                  type="button"
+                  className={`m-cal-ichip m-num${detailTray === 'dur' ? ' open' : ''}`}
+                  aria-expanded={detailTray === 'dur'}
+                  aria-label={`Đổi thời lượng (hiện tại: ${fmtDuration(detailEv.duration)})`}
+                  onClick={() => setDetailTray((cur) => (cur === 'dur' ? null : 'dur'))}
+                >
+                  <span>{fmtDuration(detailEv.duration)}</span>
+                  <span aria-hidden="true">▾</span>
+                </button>
+              </div>
+
+              {detailTray === 'label' && (
+                <div className="m-cal-inline-tray m-cal-inline-tray--lbl" role="group" aria-label="Chọn nhãn nhanh">
+                  {data.labels.map((lb) => (
+                    <button
+                      key={lb.id}
+                      type="button"
+                      className={`m-cal-mini-pill${lb.id === detailEv.labelId ? ' on' : ''}`}
+                      aria-pressed={lb.id === detailEv.labelId}
+                      onClick={() => {
+                        if (lb.id !== detailEv.labelId) {
+                          patchTask(detailEv.id, { labelId: lb.id }, `Đã đổi nhãn “${detailEv.title}” sang ${lb.name}`);
+                        }
+                        setDetailTray(null);
+                      }}
+                    >
+                      <span className="m-cal-dot" style={{ background: lb.color }} aria-hidden="true" />
+                      <span>{lb.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {detailTray === 'dur' && (
+                <div className="m-cal-inline-tray m-cal-inline-tray--dur" role="group" aria-label="Chọn thời lượng nhanh">
+                  {quickDurs.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`m-cal-mini-pill m-num${m === detailEv.duration ? ' on' : ''}`}
+                      aria-pressed={m === detailEv.duration}
+                      onClick={() => {
+                        if (m !== detailEv.duration) {
+                          patchTask(detailEv.id, { duration: m }, `Đã đổi thời lượng “${detailEv.title}” thành ${fmtDuration(m)}`);
+                        }
+                        setDetailTray(null);
+                      }}
+                    >
+                      <span>{fmtDurationShort(m)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {detailEv.note && <div className="m-cal-detail-note">{detailEv.note}</div>}
+
+              {detailEv.links && detailEv.links.length > 0 && (
+                <div className="m-cal-detail-links">
+                  {detailEv.links.map((lk, idx) => (
+                    <a key={`${lk.url}-${idx}`} className="m-cal-detail-link" href={lk.url} target="_blank" rel="noopener noreferrer">
+                      <MIcon name="link" size={14} />
+                      <span className="m-cal-detail-link-t">{displayLinkTitle(lk)}</span>
+                      <span className="m-cal-detail-link-x" aria-hidden="true">↗</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              {detailSubs.length > 0 && (
+                <div className="m-cal-detail-subs">
+                  <div className="m-cal-detail-subs-h m-num">
+                    <span>Các bước nhỏ</span>
+                    <span className={detailSubsFull ? 'm-cal-subs-cnt--full' : undefined}>
+                      {detailSubDone}/{detailSubs.length}
+                    </span>
+                  </div>
+                  <div
+                    className="m-cal-subs-bar"
+                    role="progressbar"
+                    aria-label="Tiến độ các bước nhỏ"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={detailSubPct}
+                  >
+                    <div className={`m-cal-subs-fill${detailSubsFull ? ' full' : ''}`} style={{ width: `${detailSubPct}%` }} />
+                  </div>
+                  {detailSubs.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={s.done}
+                      className={`m-cal-sub-row${s.done ? ' done' : ''}`}
+                      onClick={() => {
+                        const nextSubs = detailSubs.map((item) => (item.id === s.id ? { ...item, done: !item.done } : item));
+                        const allDone = nextSubs.every((item) => item.done);
+                        if (allDone && detailEv.status !== 'done') {
+                          patchTask(detailEv.id, { subtasks: nextSubs, status: 'done' }, `Đã xong tất cả bước nhỏ — hoàn thành “${detailEv.title}”!`);
+                          return;
+                        }
+                        if (!allDone && detailEv.status === 'done') {
+                          patchTask(detailEv.id, { subtasks: nextSubs, status: detailEv.date ? 'scheduled' : 'inbox' }, `Đã mở lại bước nhỏ & “${detailEv.title}”`);
+                          return;
+                        }
+                        patchTask(detailEv.id, { subtasks: nextSubs }, !s.done ? `Đã xong bước “${s.title}”` : `Đã mở lại bước “${s.title}”`);
+                      }}
+                    >
+                      <span className="m-cal-sub-chk" aria-hidden="true">{s.done ? '✓' : ''}</span>
+                      <span className="m-cal-sub-tx">{s.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="m-cal-detail-bar">
+                <button
+                  type="button"
+                  className="m-btn m-btn--primary m-cal-detail-focus"
+                  onClick={() => {
+                    setDetailId(null);
+                    navigate(`/tap-trung?task=${encodeURIComponent(detailEv.title)}&min=${detailEv.duration}&p=${encodeURIComponent(detailEv.labelId)}`);
+                  }}
+                >
+                  <MIcon name="play" size={12} /> Tập trung
+                </button>
+                {detailEv.date && !detailSeries && (
+                  <button
+                    type="button"
+                    className="m-btn"
+                    aria-label="Dời ngày mai"
+                    onClick={() => {
+                      const nextDate = addDays(detailEv.date!, 1);
+                      patchTask(detailEv.id, { date: nextDate }, `Đã dời “${detailEv.title}” sang ${WEEKDAY_SHORT[weekday(nextDate)]}`);
+                      setDetailId(null);
+                    }}
+                  >
+                    Dời mai
+                  </button>
+                )}
+                <button type="button" className="m-btn" onClick={() => setEditing('all')}>
+                  Sửa việc
+                </button>
+              </div>
+
+              <details className="te-disclosure">
+                <summary>Thao tác khác</summary>
+                <div className="te-disclosure-body m-cal-detail-options">
+                  {detailEv.date && (
+                    <button type="button" className="m-btn" onClick={() => setEditing('time')}>
+                      {detailEv.start === undefined ? 'Chọn giờ' : 'Đổi giờ'}
+                    </button>
+                  )}
+                  {detailEv.date && (
+                    <button
+                      type="button"
+                      className="m-btn"
+                      onClick={() => {
+                        const nextDate = addDays(detailEv.date!, 1);
+                        const { id: _id, repeatSeriesId: _r, repeatOn: _o, doneAt: _d, ...rest } = detailEv;
+                        useStore.getState().change(`Đã nhân bản sang ${WEEKDAY_SHORT[weekday(nextDate)]}`, (d) => ({
+                          ...d,
+                          tasks: [{ ...rest, id: makeId('t'), status: 'scheduled', date: nextDate }, ...d.tasks],
+                        }));
+                        setDetailId(null);
+                      }}
+                    >
+                      Nhân bản sang ngày mai
+                    </button>
+                  )}
+                  {detailEv.start !== undefined && (
+                    <button type="button" className="m-btn" onClick={() => {
+                      patchTask(detailEv.id, { start: undefined }, 'Đã bỏ giờ, vẫn giữ ngày làm');
+                      setDetailId(null);
+                    }}>Bỏ giờ, giữ ngày</button>
+                  )}
+                  {!detailSeries && (
+                    <button type="button" className="m-btn" onClick={() => {
+                      patchTask(detailEv.id, { status: 'inbox', date: undefined, start: undefined }, 'Đã đưa về Hộp việc');
+                      setDetailId(null);
+                    }}>Đưa về Hộp việc</button>
+                  )}
+                  {detailSeries && <MoveRepeatEditor key={detailEv.id} taskId={detailEv.id} onDone={() => setDetailId(null)} />}
+                  {detailSeries && (
+                    <button type="button" className="m-btn" onClick={() => {
+                      useStore.getState().stopRepeat(detailSeries.id);
+                      setDetailId(null);
+                    }}>Dừng lặp</button>
+                  )}
+                  <button type="button" className="m-btn m-btn--coral" onClick={() => {
+                    removeTask(detailEv.id);
+                    setDetailId(null);
+                  }}>
+                    {detailSeries && detailEv.status !== 'done' ? 'Bỏ qua kỳ này' : 'Xóa việc'}
+                  </button>
+                </div>
+              </details>
+            </div>
+          );
+        })()}
       </BottomSheet>
     </>
   );

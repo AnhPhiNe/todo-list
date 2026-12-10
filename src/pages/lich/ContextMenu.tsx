@@ -15,6 +15,7 @@ export interface ContextMenuProps {
   onEdit: () => void;
   onToggleDone: () => void;
   onFocus: () => void;
+  onMoveTomorrow: () => void;
   onDuplicate: () => void;
   onUnschedule?: () => void;
   onClearTime: () => void;
@@ -47,6 +48,7 @@ export function ContextMenu({
   onEdit,
   onToggleDone,
   onFocus,
+  onMoveTomorrow,
   onDuplicate,
   onUnschedule,
   onClearTime,
@@ -175,6 +177,14 @@ export function ContextMenu({
         <button type="button" role="menuitem" className="ctx-item" onClick={() => run(onFocus, false)}>
           <Icon name="timer" size={15} />
           <span>Bắt đầu tập trung</span>
+        </button>
+
+        <button type="button" role="menuitem" className="ctx-item" onClick={() => run(onMoveTomorrow, true)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14" />
+            <path d="M13 6l6 6-6 6" />
+          </svg>
+          <span>Dời sang ngày mai</span>
         </button>
 
         <button type="button" role="menuitem" className="ctx-item" onClick={() => run(onDuplicate, true)}>

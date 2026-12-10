@@ -1,10 +1,10 @@
 import { MAX_DURATION } from './agentOps';
 import { busyEventsOn, eventsOf, GRID_START, overlaps, type BusyBlock, type Ev } from './calendar';
 import { fmtClock, fromIso, parseClock, toIso } from './time';
-import { seriesOccursOn, setSeriesRemind, updateSeriesFrom, validRemind, type SeriesChange } from '../store/repeat';
+import { createSeries, dayOfMonth, firstRepeatDate, seriesMonthDay, seriesOccursOn, setSeriesRemind, updateSeriesFrom, validRemind, type SeriesChange } from '../store/repeat';
 import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
-import type { Task, TaskSeries } from '../store/types';
+import { MAX_SERIES_TITLE, type RepeatRule, type Subtask, type Task, type TaskLink, type TaskSeries } from '../store/types';
 
 /** Giới hạn khớp với trợ lý (agentOps) và lưới Lịch. */
 export const TITLE_MAX = 300;
@@ -30,6 +30,12 @@ export interface TaskDraft {
   later: boolean;
   /** nhắc riêng, số phút dạng chữ; rỗng = theo cài đặt chung */
   remind: string;
+  /** ghi chú ngắn */
+  note: string;
+  /** đường dẫn đính kèm */
+  links: TaskLink[];
+  /** các bước nhỏ */
+  subtasks: Subtask[];
 }
 
 export type DraftField = 'title' | 'date' | 'time' | 'duration' | 'due' | 'dueTime';
@@ -82,16 +88,25 @@ export function draftFromTask(t: Task, seriesRemind?: number): TaskDraft {
     done: t.status === 'done',
     later: t.status === 'later',
     remind: remind !== undefined ? String(remind) : '',
+    note: t.note ?? '',
+    links: t.links ? t.links.map((lk) => ({ ...lk })) : [],
+    subtasks: t.subtasks ? t.subtasks.map((s) => ({ ...s })) : [],
   };
+}
+
+function sameDraftValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
+  return false;
 }
 
 export function mergeTaskDraft(base: TaskDraft, edited: TaskDraft, latest: TaskDraft) {
   const draft = { ...latest };
   const conflicts: Array<keyof TaskDraft> = [];
   for (const field of Object.keys(edited) as Array<keyof TaskDraft>) {
-    if (edited[field] === base[field]) continue;
+    if (sameDraftValue(edited[field], base[field])) continue;
     Object.assign(draft, { [field]: edited[field] });
-    if (latest[field] !== base[field] && latest[field] !== edited[field]) conflicts.push(field);
+    if (!sameDraftValue(latest[field], base[field]) && !sameDraftValue(latest[field], edited[field])) conflicts.push(field);
   }
   return { draft, conflicts };
 }
@@ -182,6 +197,13 @@ export function evaluateDraft(task: Task, draft: TaskDraft, inActiveSeries = fal
   if ((draft.due !== original.due || draft.dueTime !== original.dueTime) && dueTime !== task.dueTime) patch.dueTime = dueTime;
   if (draft.urgent !== original.urgent) patch.urgent = draft.urgent ? true : undefined;
   if (draft.remind !== original.remind) patch.remindBefore = validRemind(draft.remind === '' ? undefined : Number(draft.remind));
+  const cleanNote = draft.note.trim();
+  const origNote = (task.note ?? '').trim();
+  if (cleanNote !== origNote) patch.note = cleanNote || undefined;
+  const cleanLinks = draft.links.filter((lk) => lk.url.trim());
+  if (!sameDraftValue(cleanLinks, original.links)) patch.links = cleanLinks.length ? cleanLinks : undefined;
+  const cleanSubs = draft.subtasks.filter((s) => s.title.trim()).map((s) => ({ ...s, title: s.title.trim() }));
+  if (!sameDraftValue(cleanSubs, original.subtasks)) patch.subtasks = cleanSubs.length ? cleanSubs : undefined;
   if (status !== task.status && (draft.date !== original.date || draft.done !== original.done || draft.later !== original.later)) patch.status = status;
   const dirty = Object.keys(patch).length > 0;
 
@@ -223,7 +245,14 @@ export const touchesSeriesFields = (patch: DraftResult['patch']) =>
  * hoặc với `scope` 'future' cho cả chuỗi từ buổi này trở đi (updateSeriesFrom; buổi đã sửa riêng giữ nguyên). Ngày, giờ, hạn,
  * trạng thái luôn chỉ cho buổi này.
  */
-export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['patch']>, message: string, seriesId?: string, scope: EditScope = 'one') {
+export function saveTaskEdit(
+  taskId: string,
+  patch: NonNullable<DraftResult['patch']>,
+  message: string,
+  seriesId?: string,
+  scope: EditScope = 'one',
+  newRepeat?: RepeatRule,
+) {
   useStore.getState().change(message, (d) => {
     const forSeries = Boolean(seriesId) && 'remindBefore' in patch;
     let base = forSeries ? setSeriesRemind(d, seriesId!, patch.remindBefore as number | undefined) : d;
@@ -241,7 +270,47 @@ export function saveTaskEdit(taskId: string, patch: NonNullable<DraftResult['pat
       const owner = base.taskSeries?.some((s) => s.id === branchId) ? branchId : seriesId;
       targetId = base.tasks.find((t) => t.repeatSeriesId === owner && t.repeatOn === task.repeatOn)?.id ?? taskId;
     }
-    return { ...base, tasks: base.tasks.map((t) => (t.id === targetId ? applyTaskPatch(t, own) : t)) };
+    const updatedTasks = base.tasks.map((t) => (t.id === targetId ? applyTaskPatch(t, own) : t));
+    const updated = updatedTasks.find((t) => t.id === targetId);
+    // Bật lặp lại cho việc thường đã có ngày giờ: chuyển việc này thành buổi đầu tiên của chuỗi mới (giữ nguyên note/links/subtasks)
+    if (!seriesId && newRepeat && updated && updated.date && updated.status === 'scheduled') {
+      const remind = validRemind(updated.remindBefore);
+      const series: TaskSeries = {
+        id: makeId('repeat'),
+        title: updated.title.slice(0, MAX_SERIES_TITLE),
+        labelId: updated.labelId,
+        duration: updated.duration,
+        start: updated.start,
+        firstDate: updated.date,
+        ...newRepeat,
+        ...(seriesMonthDay(newRepeat) !== undefined ? { monthDay: dayOfMonth(updated.date) } : {}),
+        skipped: [],
+        ...(remind !== undefined ? { remindBefore: remind } : {}),
+      };
+      const first = firstRepeatDate(series);
+      if (first) {
+        const withoutOld = { ...base, tasks: updatedTasks.filter((t) => t.id !== targetId) };
+        const withSeries = createSeries(withoutOld, series);
+        const firstId = `${series.id}:${first}`;
+        return {
+          ...withSeries,
+          tasks: withSeries.tasks.map((t) =>
+            t.id === firstId
+              ? {
+                  ...t,
+                  ...(updated.note ? { note: updated.note } : {}),
+                  ...(updated.links?.length ? { links: updated.links } : {}),
+                  ...(updated.subtasks?.length ? { subtasks: updated.subtasks } : {}),
+                  ...(updated.urgent ? { urgent: true } : {}),
+                  ...(updated.due ? { due: updated.due } : {}),
+                  ...(updated.dueTime !== undefined ? { dueTime: updated.dueTime } : {}),
+                }
+              : t,
+          ),
+        };
+      }
+    }
+    return { ...base, tasks: updatedTasks };
   });
 }
 
