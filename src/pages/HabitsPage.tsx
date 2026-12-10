@@ -38,7 +38,18 @@ export function HabitsPage() {
   const [selId, setSelId] = useState<string | null>(null);
   const [modal, setModal] = useState<ModalState>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [ghStuck, setGhStuck] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const ghSentinelRef = useRef<HTMLDivElement>(null);
+
+  const syncGhStuck = useCallback(() => {
+    const body = bodyRef.current;
+    const sen = ghSentinelRef.current;
+    if (!body || !sen) return;
+    const next = body.scrollTop > 0 && sen.getBoundingClientRect().top < body.getBoundingClientRect().top - 1;
+    setGhStuck((prev) => (prev === next ? prev : next));
+  }, []);
 
   const labelOf = useCallback((id: string): Label => labels.find((l) => l.id === id) ?? labels.find((l) => l.id === 'canhan') ?? labels[0], [labels]);
 
@@ -53,6 +64,9 @@ export function HabitsPage() {
   }, [labels, habits]);
   const activeFilter = filter !== 'all' && usedLabels.some((l) => l.id === filter) ? filter : 'all';
   const vis = useMemo(() => (activeFilter === 'all' ? habits : habits.filter((h) => h.labelId === activeFilter)), [habits, activeFilter]);
+  useEffect(() => {
+    syncGhStuck();
+  }, [syncGhStuck, activeFilter, vis.length]);
   const groups = useMemo(
     () =>
       PERIODS.map((p) => ({ ...p, items: vis.filter((h) => periodOf(h.at) === p.key).sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')) })).filter((g) => g.items.length),
@@ -236,7 +250,7 @@ export function HabitsPage() {
           />
         </div>
       ) : (
-        <div className="body">
+        <div className="body" ref={bodyRef} onScroll={syncGhStuck}>
           <section className="left" aria-label="Danh sách thói quen">
             <div className="wtop">
               <div className="wtop-l">
@@ -268,9 +282,9 @@ export function HabitsPage() {
               )}
             </div>
 
-            <div className="gh">
-              <span aria-hidden="true" />
-              <span aria-hidden="true" />
+            <div ref={ghSentinelRef} aria-hidden="true" />
+            <div className={'gh' + (ghStuck ? ' stuck' : '')}>
+              <span className="gh-count">{vis.length} thói quen</span>
               <span className="wk">
                 {WN.map((w, i) => (
                   <span key={w} className={i === weekdayOf(td) ? 'on' : undefined}>

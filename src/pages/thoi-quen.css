@@ -21,12 +21,14 @@
 .pg-habits .filts button.on{background:#fff;color:#13221A;border-color:#fff}
 .pg-habits .filts button i{width:7px;height:7px;border-radius:50%;flex:none}
 
-/* đầu cột & nhóm buổi — khóa lưới 4 cột khớp tuyệt đối với từng hàng .hr; đầu cột dính nhẹ khi cuộn danh sách dài */
+/* đầu cột & nhóm buổi — phẳng trong suốt trên nền trang, khớp lề 12px tuyệt đối với .hr; chỉ bật nền kính mờ khi cuộn dính trên cùng */
 .pg-habits .gh,.pg-habits .hr{display:grid;grid-template-columns:42px minmax(0,1fr) 232px 92px;gap:14px;align-items:center}
-.pg-habits .gh{position:sticky;top:0;z-index:6;padding:7px 13px 9px;margin:0 0 2px;border-radius:12px;background:rgba(13,22,42,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:700 12px var(--fb);color:var(--tx3)}
+.pg-habits .gh{position:sticky;top:0;z-index:6;padding:5px 12px 9px;margin:0 0 2px;border-radius:0 0 12px 12px;background:transparent;border-bottom:1px solid transparent;font:700 12px var(--fb);color:var(--tx3);transition:background .18s var(--h-out),border-color .18s var(--h-out),box-shadow .18s var(--h-out)}
+.pg-habits .gh.stuck{padding-top:8px;padding-bottom:10px;background:rgba(13,22,42,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:rgba(255,255,255,.08);box-shadow:0 10px 24px -16px rgba(0,0,0,.65)}
+.pg-habits .gh .gh-count{grid-column:1 / 3;font:600 12px var(--fb);color:rgba(255,255,255,.52);font-variant-numeric:tabular-nums}
 .pg-habits .gh .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
 .pg-habits .gh .wk .on{color:var(--gold);position:relative}
-.pg-habits .gh .wk .on::after{content:"";position:absolute;left:50%;bottom:-4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--gold)}
+.pg-habits .gh .wk .on::after{content:"";position:absolute;left:50%;bottom:-5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--gold)}
 .pg-habits .grp-h{display:flex;align-items:center;gap:8px;padding:12px 12px 5px;font:700 12.5px var(--fb);color:var(--tx2)}
 .pg-habits .grp-h:first-child{padding-top:4px}
 .pg-habits .grp-h svg{width:13px;height:13px;opacity:.85}
@@ -282,7 +284,7 @@
 
 /* Tôn trọng người dùng giảm chuyển động */
 @media (prefers-reduced-motion:reduce){
-  .pg-habits .ck,.pg-habits .ck .leaf-svg,.pg-habits .wk7 .day-btn,.pg-habits .sk .flame,.pg-habits .ms-bar i,.pg-habits .hm button{transition:none}
+  .pg-habits .ck,.pg-habits .ck .leaf-svg,.pg-habits .wk7 .day-btn,.pg-habits .sk .flame,.pg-habits .ms-bar i,.pg-habits .hm button,.pg-habits .gh{transition:none}
   .pg-habits .ck.just-checked,.pg-habits .ck.just-checked .chk-svg path,.pg-habits .ck-ripple,.pg-habits .ck-mote,.pg-habits .wk-cell.link-r::after,.pg-habits .wk7 button.day-btn.d.fill::before,.pg-habits .sk.pulse .flame,.pg-habits .sk.pulse .sk-num,.pg-habits .hr .wkc.pop,.pg-habits .dt,.pg-habits .del-confirm,.pg-habits .hscrim,.pg-habits .hmod{animation:none!important}
   .pg-habits .ck-ripple,.pg-habits .ck-mote{display:none}
 }

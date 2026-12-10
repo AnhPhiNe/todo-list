@@ -26,6 +26,8 @@ describe('Trang Thói quen (máy tính)', () => {
     expect(ring).toHaveAttribute('aria-valuenow', String(done));
     expect(ring).toHaveAttribute('aria-valuemax', String(habits.length));
     expect(document.querySelector('.wbest')).toBeNull();
+    expect(document.querySelector('.gh')).not.toHaveClass('stuck');
+    expect(document.querySelector('.gh-count')).toHaveTextContent(`${habits.length} thói quen`);
   });
 
   it('chú giải hiện sẵn một dòng gọn, bỏ ô thêm thói quen thừa ở cuối và thẻ Hành trình lặp lại', () => {
