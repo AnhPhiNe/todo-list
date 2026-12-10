@@ -1339,7 +1339,7 @@ function Detail({ g, td, labelOf, tasksIdx, openId, setOpenId, addingMs, setAddi
                 </div>
                 <div className="prog-top">
                   <b>{g.done ? 100 : Math.round(p * 100)}%</b>
-                  <span className={'pace-pill ' + pc.tone} title="So tiến độ việc thật với thời gian từ lúc bắt đầu đến hạn chót">
+                  <span className={'pace-pill ' + (g.done ? 'ok' : pc.tone === 'ok' ? 'pace' : pc.tone)} title="So tiến độ việc thật với thời gian từ lúc bắt đầu đến hạn chót">
                     {pc.text}
                   </span>
                 </div>
@@ -1351,7 +1351,15 @@ function Detail({ g, td, labelOf, tasksIdx, openId, setOpenId, addingMs, setAddi
                   aria-valuemax={100}
                   aria-valuenow={g.done ? 100 : Math.round(p * 100)}
                 >
-                  <i style={{ width: `${g.done ? 100 : Math.round(p * 100)}%`, background: `linear-gradient(90deg, ${c}, #7CE3B0)` }} />
+                  <i
+                    style={{
+                      width: `${g.done ? 100 : Math.round(p * 100)}%`,
+                      background:
+                        g.done || Math.round(p * 100) >= 100
+                          ? 'linear-gradient(90deg, #7CE3B0, #9BF0C6)'
+                          : 'linear-gradient(90deg, rgba(158, 194, 255, 0.85), #9EC2FF)',
+                    }}
+                  />
                 </div>
                 {counts.taskTotal > 0 && (
                   <span className="psub">

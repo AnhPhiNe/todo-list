@@ -176,8 +176,8 @@
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 700;
-  color: #A6F3CE;
-  background: rgba(124, 227, 176, 0.12);
+  color: #BDD6FF;
+  background: rgba(158, 194, 255, 0.14);
 }
 .m-ghab-row {
   display: flex;
@@ -345,14 +345,14 @@
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 700;
-  color: #A6F3CE;
-  background: rgba(124, 227, 176, 0.12);
+  color: #BDD6FF;
+  background: rgba(158, 194, 255, 0.14);
 }
 .m-gstage {
   padding: 12px 12px 12px 14px;
 }
 .m-gstage.now {
-  border-color: rgba(124, 227, 176, 0.34);
+  border-color: rgba(158, 194, 255, 0.32);
 }
 .m-gstage.done {
   opacity: 0.82;
@@ -388,8 +388,9 @@
   color: #9BF0C6;
 }
 .m-gstage-num.now {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  background: rgba(158, 194, 255, 0.18);
+  border: 1px solid rgba(158, 194, 255, 0.45);
+  color: #E6F0FF;
 }
 .m-gstage-info {
   flex: 1;
@@ -416,7 +417,7 @@
   font-weight: 700;
 }
 .m-gstage-meta .now {
-  color: #A6F3CE;
+  color: #BDD6FF;
   font-weight: 700;
 }
 .m-gstage-meta .soon {

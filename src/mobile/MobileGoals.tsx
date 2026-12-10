@@ -331,7 +331,7 @@ export function MobileGoals() {
                             cy="22"
                             r="18"
                             fill="none"
-                            stroke={g.done ? '#7CE3B0' : col}
+                            stroke={g.done || pct >= 100 ? '#7CE3B0' : '#9EC2FF'}
                             strokeWidth="4"
                             strokeLinecap="round"
                             strokeDasharray={`${((cRing * (g.done ? 100 : pct)) / 100).toFixed(1)} ${cRing.toFixed(1)}`}
@@ -352,7 +352,7 @@ export function MobileGoals() {
                             </b>
                             {multi && <span style={{ color: 'rgba(255,255,255,0.72)' }}> · {counts.stagesDone}/{counts.stageTotal} chặng</span>}
                             {pInfo.text && (
-                              <span style={{ fontWeight: 600, color: pInfo.tone === 'ok' ? '#9BF0C6' : pInfo.tone === 'lag' ? '#FFD27A' : 'rgba(255,255,255,0.68)' }}>
+                              <span style={{ fontWeight: 600, color: g.done ? '#9BF0C6' : pInfo.tone === 'ok' ? '#BDD6FF' : pInfo.tone === 'lag' ? '#FFD27A' : 'rgba(255,255,255,0.68)' }}>
                                 {' '}
                                 · {pInfo.text}
                               </span>
@@ -399,8 +399,8 @@ export function MobileGoals() {
                       style={{
                         borderRadius: 20,
                         padding: '12px 14px 12px 6px',
-                        border: `1px solid color-mix(in srgb, ${col} 38%, rgba(255,255,255,0.12))`,
-                        background: `color-mix(in srgb, ${col} 15%, rgba(16,28,52,0.56))`,
+                        border: '1px solid rgba(158, 194, 255, 0.28)',
+                        background: 'linear-gradient(135deg, rgba(158, 194, 255, 0.11), rgba(16, 28, 52, 0.56))',
                         display: 'flex',
                         alignItems: 'center',
                         gap: 8,
@@ -580,7 +580,7 @@ export function MobileGoals() {
 
                             {isActive && realTasks.length > 0 && (
                               <div aria-hidden="true" style={{ height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginTop: 8 }}>
-                                <i style={{ display: 'block', height: '100%', width: `${stagePct}%`, borderRadius: 999, background: isDone ? '#7CE3B0' : col, transition: 'width .35s' }} />
+                                <i style={{ display: 'block', height: '100%', width: `${stagePct}%`, borderRadius: 999, background: isDone ? '#7CE3B0' : '#9EC2FF', transition: 'width .35s' }} />
                               </div>
                             )}
 
