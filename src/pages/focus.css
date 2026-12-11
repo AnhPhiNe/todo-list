@@ -67,6 +67,7 @@
 .pg-focus .ctrls{display:flex;flex-direction:column;align-items:center;gap:clamp(9px,1.5vh,14px);z-index:3}
 .pg-focus .presets-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;overflow:hidden;max-height:190px;opacity:1;transition:max-height .34s var(--fc-out),opacity .22s ease,margin .34s var(--fc-out)}
 .pg-focus.act .presets-wrap{max-height:0;opacity:0;margin:-6px 0;pointer-events:none}
+.pg-focus:not(.act) .presets-wrap{overflow:visible}
 .pg-focus .fc-autobreak{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:4px 11px 4px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:600 12px var(--fb);color:var(--tx2);transition:background .16s,border-color .16s,color .16s}
 .pg-focus .fc-autobreak:hover{background:rgba(255,255,255,.09);color:#fff}
 .pg-focus .fc-autobreak .sw{width:28px;height:16px;border-radius:99px;background:rgba(255,255,255,.16);padding:2px;display:inline-flex;align-items:center;transition:background .2s}
@@ -76,8 +77,8 @@
 .pg-focus .fc-autobreak-wrap{position:relative;display:inline-flex;align-items:center;gap:6px}
 .pg-focus .fc-info{width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:var(--tx2);font:800 11px/1 var(--fb);display:inline-flex;align-items:center;justify-content:center;cursor:help;position:relative}
 .pg-focus .fc-info:hover,.pg-focus .fc-info:focus-visible{background:rgba(255,255,255,.14);color:#fff}
-.pg-focus .fc-info::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);right:-2px;transform:translateY(4px);width:max-content;max-width:min(280px,calc(100vw - 48px));padding:8px 11px;border-radius:12px;background:rgba(11,19,38,.97);border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 40px -14px rgba(0,0,0,.7);font:600 12px/1.45 var(--fb);color:rgba(232,239,252,.92);text-align:left;white-space:normal;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s,transform .18s;z-index:40}
-.pg-focus .fc-info:hover::after,.pg-focus .fc-info:focus-visible::after{opacity:1;visibility:visible;transform:translateY(0)}
+.pg-focus .fc-info::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(4px);width:260px;max-width:calc(100vw - 48px);padding:8px 11px;border-radius:12px;background:rgba(11,19,38,.97);border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 40px -14px rgba(0,0,0,.7);font:600 12px/1.45 var(--fb);color:rgba(232,239,252,.92);text-align:left;white-space:normal;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s,transform .18s;z-index:40}
+.pg-focus .fc-info:hover::after,.pg-focus .fc-info:focus-visible::after{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
 .pg-focus .ctl .b.fc-flow-btn{background:rgba(255,212,130,.14);border-color:rgba(255,212,130,.38);color:#FFE8B0}
 .pg-focus .ctl .b.fc-flow-btn:hover{background:rgba(255,212,130,.24);border-color:rgba(255,212,130,.58);color:#fff}
 .pg-focus .modes{display:inline-flex;gap:2px}
