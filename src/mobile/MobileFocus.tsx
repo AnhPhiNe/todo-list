@@ -30,7 +30,7 @@ import { useJustChanged } from '../lib/feedback';
 import { fmtClock, fmtDuration, fmtDurationShort } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { Dial, FocusBurst } from '../pages/focus/Dial';
-import { AURA, SOUNDS, setVolume, startSound, stopAllAudio, stopSound, type Sound } from '../pages/focus/audio';
+import { chime, stopAllAudio } from '../pages/focus/audio';
 import { RUN_EVENT, captureTask, completeWorkToBreak, enterOvertime, loadPrefs, loadRun, savePrefs, saveRun, stopRun } from '../store/focus';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
@@ -57,13 +57,10 @@ export function MobileFocus() {
   const [taskTitle, setTaskTitle] = useState(() => parseFocusParams(sp).title || '');
   const [taskLabelId, setTaskLabelId] = useState(() => parseFocusParams(sp).labelId || data.labels[0]?.id || 'canhan');
 
-  const [sound, setSound] = useState<Sound>('');
-  const [vol, setVol] = useState(0.65);
-  const volRef = useRef(vol);
-  volRef.current = vol;
+  const [chimeOn, setChimeOn] = useState(initialPrefs.chime);
   const [zen, setZen] = useState(false);
 
-  const [sheet, setSheet] = useState<'pick' | 'custom' | 'sound' | 'log' | 'capture' | null>(null);
+  const [sheet, setSheet] = useState<'pick' | 'custom' | 'log' | 'capture' | null>(null);
   const captureInput = useRef<HTMLInputElement>(null);
   const [captureDraft, setCaptureDraft] = useState('');
 
@@ -109,24 +106,16 @@ export function MobileFocus() {
 
   const paused = run ? isPaused(run) : false;
   const ended = Boolean(run?.ended);
-  const playing = sound !== '' && !paused && !ended;
-
-  useEffect(() => {
-    if (playing) startSound(sound, volRef.current);
-    else stopSound();
-  }, [sound, playing]);
 
   useEffect(() => {
     return () => stopAllAudio();
   }, []);
 
-  const pickSound = (next: Sound) => {
-    setSound(next);
-  };
-
-  const changeVol = (v: number) => {
-    setVol(v);
-    setVolume(v);
+  const toggleChime = () => {
+    const next = !chimeOn;
+    setChimeOn(next);
+    savePrefs({ work, brk, chime: next });
+    if (next) chime();
   };
 
   const todayStats = dayStats(data.focus, today);
@@ -180,7 +169,6 @@ export function MobileFocus() {
 
   const activeWork = run ? run.work : work;
   const isCustom = !PRESETS.some((p) => p.work === activeWork);
-  const auraStyle = isBreak && run ? undefined : ({ ['--a1' as string]: AURA[sound][0], ['--a2' as string]: AURA[sound][1] } as React.CSSProperties);
   const stageCls = ['m-fc-stage m-no-sb', running ? 'is-run' : '', paused ? 'is-pause' : '', isBreak && run ? 'is-brk' : '', overtime ? 'is-over' : '', inGrace ? 'is-grace' : ''].filter(Boolean).join(' ');
 
   const plannedMin = run ? run.work : work;
@@ -227,7 +215,7 @@ export function MobileFocus() {
       </header>
 
       <div className={stageCls}>
-        <div className="m-fc-aura" aria-hidden="true" style={auraStyle} />
+        <div className="m-fc-aura" aria-hidden="true" />
 
         <button
           type="button"
@@ -343,7 +331,6 @@ export function MobileFocus() {
                 className="m-btn m-btn--tall m-glass"
                 style={{ borderRadius: 999 }}
                 onClick={() => {
-                  setSound('');
                   saveRun(null);
                   setRun(null);
                 }}
@@ -366,7 +353,6 @@ export function MobileFocus() {
                 className="m-btn m-btn--stop-calm"
                 style={{ borderRadius: 999, height: 38, fontSize: 12.5 }}
                 onClick={() => {
-                  setSound('');
                   stopRun(run, Date.now());
                   setRun(null);
                 }}
@@ -398,7 +384,6 @@ export function MobileFocus() {
                 className="m-btn m-btn--stop-calm m-btn--tall"
                 style={{ borderRadius: 999 }}
                 onClick={() => {
-                  setSound('');
                   stopRun(run, Date.now());
                   setRun(null);
                 }}
@@ -438,7 +423,6 @@ export function MobileFocus() {
                 className="m-btn m-btn--stop-calm m-btn--tall"
                 style={{ borderRadius: 999 }}
                 onClick={() => {
-                  setSound('');
                   stopRun(run, Date.now());
                   setRun(null);
                 }}
@@ -449,17 +433,12 @@ export function MobileFocus() {
           )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, opacity: zen ? 0.35 : 1 }}>
-            <button type="button" className={'m-btn m-glass m-fc-snd' + (playing ? ' is-on' : '')} style={{ borderRadius: 16 }} onClick={() => setSheet('sound')}>
-              {playing ? (
-                <span className="fc-eq" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              ) : (
-                <MIcon name="music" size={15} />
-              )}
-              <span>Âm nền: {SOUNDS.find((s) => s.id === sound)?.label ?? 'Tắt'}</span>
+            <button type="button" role="switch" aria-checked={chimeOn} className={'m-btn m-glass m-fc-snd' + (chimeOn ? ' is-on' : '')} style={{ borderRadius: 16 }} onClick={toggleChime}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                {chimeOn ? <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /> : <path d="M22 9l-6 6M16 9l6 6" />}
+              </svg>
+              <span>Chuông báo: {chimeOn ? 'Bật' : 'Tắt'}</span>
             </button>
             <button type="button" className="m-btn m-glass" style={{ borderRadius: 16 }} aria-label="Ghi nhanh việc khác" onClick={() => setSheet('capture')}>
               <MIcon name="inbox" size={15} />
@@ -552,38 +531,6 @@ export function MobileFocus() {
           >
             Áp dụng {customMin} phút
           </button>
-        </div>
-      </BottomSheet>
-
-      {/* Sound Sheet */}
-      <BottomSheet open={sheet === 'sound'} onClose={() => setSheet(null)} label="Âm thanh nền">
-        <div className="m-sheet-body">
-          <div className="m-sheet-head">
-            <h3>Âm thanh nền</h3>
-            <button type="button" className="m-icon-btn" onClick={() => setSheet(null)} aria-label="Đóng">
-              <MIcon name="x" size={17} />
-            </button>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {SOUNDS.map((s) => (
-              <button
-                key={s.id || 'off'}
-                type="button"
-                className={`m-btn${sound === s.id ? ' m-btn--primary' : ' m-glass'}`}
-                style={{ borderRadius: 16 }}
-                onClick={() => pickSound(s.id)}
-              >
-                {s.long}
-              </button>
-            ))}
-          </div>
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(255,255,255,0.7)', marginBottom: 6 }}>
-              <span>Âm lượng</span>
-              <span className="m-num">{Math.round(vol * 100)}%</span>
-            </div>
-            <input type="range" min={10} max={100} value={Math.round(vol * 100)} onChange={(e) => changeVol(+e.target.value / 100)} style={{ width: '100%', accentColor: '#FFD27A' }} aria-label="Âm lượng" />
-          </div>
         </div>
       </BottomSheet>
 

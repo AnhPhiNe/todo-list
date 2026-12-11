@@ -48,22 +48,18 @@ describe('Trang Tập trung — Desktop', () => {
     expect(container.querySelector('.pg-focus.pause')).not.toBeNull();
   });
 
-  it('mở popover Âm thanh nền nổi, chọn Mưa nhẹ bật 3 vạch sóng âm và Esc đóng popover', () => {
-    const { container } = render(
+  it('loa chuông báo: mặc định bật, bấm để tắt và nhớ lựa chọn, không còn âm thanh nền', () => {
+    render(
       <MemoryRouter initialEntries={['/tap-trung']}>
         <FocusPage />
       </MemoryRouter>,
     );
-    const toggle = screen.getByRole('button', { name: /Âm thanh nền/ });
-    expect(container.querySelector('.sndbox.show')).toBeNull();
-    fireEvent.click(toggle);
-    expect(container.querySelector('.sndbox.show')).not.toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Mưa nhẹ' }));
-    expect(container.querySelector('.sndT.on .fc-eq')).not.toBeNull();
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(container.querySelector('.sndbox.show')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Âm thanh nền/ })).not.toBeInTheDocument();
+    const speaker = screen.getByRole('button', { name: /Chuông báo xong phiên: đang bật/ });
+    expect(speaker).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(speaker);
+    expect(screen.getByRole('button', { name: /Chuông báo xong phiên: đang tắt/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(loadPrefs().chime).toBe(false);
   });
 
   it('lưu công tắc Tự động nghỉ sau 10s, hỗ trợ 10s chờ và chuyển sang Đang flow đếm dư', () => {
@@ -113,7 +109,7 @@ describe('Trang Tập trung — Desktop', () => {
 });
 
 describe('Trang Tập trung — Mobile', () => {
-  it('hiển thị Aura, 5 viên nhịp kính, 3 vạch sóng âm khi bật âm nền và nút Kết thúc dịu mắt', () => {
+  it('hiển thị Aura, 5 viên nhịp kính, nút loa chuông báo và nút Kết thúc dịu mắt', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/tap-trung']}>
         <MobileFocus />
@@ -122,10 +118,11 @@ describe('Trang Tập trung — Mobile', () => {
     expect(container.querySelector('.m-fc-aura')).not.toBeNull();
     expect(container.querySelectorAll('.m-fc-pip').length).toBeGreaterThanOrEqual(4);
 
-    fireEvent.click(screen.getByRole('button', { name: /Âm nền:/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Mưa nhẹ' }));
-    expect(container.querySelector('.m-fc-snd.is-on .fc-eq')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByRole('button', { name: /Âm nền:/ })).not.toBeInTheDocument();
+    const speaker = screen.getByRole('switch', { name: /Chuông báo: Bật/ });
+    fireEvent.click(speaker);
+    expect(speaker).toHaveAttribute('aria-checked', 'false');
+    expect(loadPrefs().chime).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: /Bắt đầu phiên/ }));
     expect(container.querySelector('.m-fc-stage.is-run')).not.toBeNull();
@@ -133,7 +130,7 @@ describe('Trang Tập trung — Mobile', () => {
     expect(container.querySelector('.m-fc-pip.now')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Tạm dừng/ }));
-    expect(container.querySelector('.m-fc-snd.is-on .fc-eq')).toBeNull();
+    expect(container.querySelector('.m-fc-stage.is-pause')).not.toBeNull();
   });
 
   it('mobile hỗ trợ bật/tắt Tự động nghỉ, 10s chờ và đếm dư flow', () => {

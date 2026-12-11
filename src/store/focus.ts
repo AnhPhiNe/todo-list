@@ -55,6 +55,8 @@ export interface FocusPrefs {
   brk: number;
   /** Tự động đếm 10s rồi chuyển sang giờ nghỉ sau khi hết giờ làm (mặc định true). */
   autoBreak: boolean;
+  /** Phát chuông khi xong phiên làm và phiên nghỉ (mặc định true). */
+  chime: boolean;
 }
 
 export function loadPrefs(): FocusPrefs {
@@ -63,16 +65,18 @@ export function loadPrefs(): FocusPrefs {
     const work = parseMinutes(String(o?.work), WORK_MIN, WORK_MAX);
     const brk = parseMinutes(String(o?.brk), BREAK_MIN, BREAK_MAX);
     const autoBreak = typeof o?.autoBreak === 'boolean' ? o.autoBreak : true;
-    if (work !== null && brk !== null) return { work, brk, autoBreak };
+    const chime = typeof o?.chime === 'boolean' ? o.chime : true;
+    if (work !== null && brk !== null) return { work, brk, autoBreak, chime };
   } catch {
     /* dùng mặc định */
   }
-  return { work: 25, brk: 5, autoBreak: true };
+  return { work: 25, brk: 5, autoBreak: true, chime: true };
 }
 
-export function savePrefs(p: { work: number; brk: number; autoBreak?: boolean }): void {
+export function savePrefs(p: { work: number; brk: number; autoBreak?: boolean; chime?: boolean }): void {
   try {
-    const next: FocusPrefs = { work: p.work, brk: p.brk, autoBreak: p.autoBreak ?? loadPrefs().autoBreak };
+    const cur = loadPrefs();
+    const next: FocusPrefs = { work: p.work, brk: p.brk, autoBreak: p.autoBreak ?? cur.autoBreak, chime: p.chime ?? cur.chime };
     localStorage.setItem(workspaceKey(PREFS_KEY), JSON.stringify(next));
   } catch {
     /* bỏ qua */

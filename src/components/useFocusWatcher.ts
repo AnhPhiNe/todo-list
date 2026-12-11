@@ -34,6 +34,10 @@ import { workspaceKey } from '../store/workspace';
 /** Quá ngưỡng này thì coi như người dùng không còn ở đó nữa, không đổ chuông muộn hoặc tự bật nghỉ/đếm dư nhầm. */
 const CHIME_WINDOW_MS = 120000;
 const BASE_TITLE = 'Nhịp';
+/** Chỉ phát chuông khi người dùng chưa tắt loa trên trang Tập trung. */
+const sound = (fn: () => void) => {
+  if (loadPrefs().chime) fn();
+};
 
 /**
  * Theo dõi phiên tập trung ở mọi trang: hết giờ thì ghi phiên hoặc mở 10s chờ / đếm dư flow,
@@ -105,7 +109,7 @@ export function useFocusWatcher(): void {
           const prevEnded = run.ended;
           const ended = finishRun(run, now);
           if (!prevEnded && ended.ended && fresh) {
-            breakChime();
+            sound(breakChime);
             notifyEnd(run, now);
             useStore.getState().say('Hết giờ nghỉ. Sẵn sàng phiên tiếp theo.');
           }
@@ -120,20 +124,20 @@ export function useFocusWatcher(): void {
         const prefs = loadPrefs();
         if (!prefs.autoBreak) {
           if (enterOvertime(run, now)) {
-            chime();
+            sound(chime);
             notifyEnd(run, now, run.title ? `Đã hết giờ dự kiến cho “${run.title}”. Đồng hồ đang đếm thêm thời gian flow.` : 'Đã hết giờ dự kiến, đồng hồ đang đếm thêm thời gian flow.');
           }
           return;
         }
         if (run.brk > 0) {
           if (enterGrace(run, now)) {
-            chime();
+            sound(chime);
             notifyEnd(run, now, run.title ? `Xong “${run.title}”. Nghỉ ${run.brk} phút sẽ bắt đầu sau 10 giây.` : `Nghỉ ${run.brk} phút sẽ bắt đầu sau 10 giây.`);
           }
           return;
         }
         finishRun(run, now);
-        chime();
+        sound(chime);
         notifyEnd(run, now);
         resetTitle();
         return;
@@ -163,7 +167,7 @@ export function useFocusWatcher(): void {
           const cap = flowCapAt(run);
           finishRun(run, now);
           if (now - cap < CHIME_WINDOW_MS) {
-            chime();
+            sound(chime);
             notifyEnd(run, now, 'Đã chạm giới hạn 5 giờ cho một phiên tập trung.');
           }
           resetTitle();
@@ -173,7 +177,7 @@ export function useFocusWatcher(): void {
         const pings = Math.floor(overSec / FLOW_PING_SEC);
         if (pings > (run.flowPing ?? 0)) {
           const pingAt = run.end + pings * FLOW_PING_SEC * 1000;
-          if (markFlowPing(run, pings) && now - pingAt < CHIME_WINDOW_MS) flowPing();
+          if (markFlowPing(run, pings) && now - pingAt < CHIME_WINDOW_MS) sound(flowPing);
           return;
         }
         const nextMilestone = Math.min(flowCapAt(run), run.end + (pings + 1) * FLOW_PING_SEC * 1000);

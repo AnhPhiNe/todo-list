@@ -98,6 +98,23 @@ describe('useFocusWatcher — tự động nghỉ, chuông nhẹ và đếm dư 
     expect(pingSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('tắt loa chuông báo thì hết giờ làm vẫn vào 10s chờ nhưng không phát chuông', () => {
+    const chimeSpy = vi.spyOn(audio, 'chime').mockImplementation(() => undefined);
+    savePrefs({ work: 25, brk: 5, chime: false });
+    saveRun(startRun({ phase: 'work', minutes: 1, title: 'Im lặng', labelId: 'hoc', work: 1, brk: 2 }, Date.now()));
+
+    render(
+      <MemoryRouter initialEntries={['/hom-nay']}>
+        <Probe />
+      </MemoryRouter>,
+    );
+    act(() => {
+      vi.advanceTimersByTime(60_100);
+    });
+    expect(loadRun()?.graceEnd).toBeDefined();
+    expect(chimeSpy).not.toHaveBeenCalled();
+  });
+
   it('nếu ngủ quên quá ngưỡng CHIME_WINDOW_MS thì ghi phiên êm, không đổ chuông muộn hay bật nghỉ/flow', () => {
     const chimeSpy = vi.spyOn(audio, 'chime').mockImplementation(() => undefined);
     const before = useStore.getState().data.focus.length;

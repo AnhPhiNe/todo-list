@@ -40,7 +40,7 @@ import { workspaceKey } from '../store/workspace';
 import { useStore } from '../store/store';
 import { Dial, FocusBurst } from './focus/Dial';
 import { CustomRow } from './focus/CustomRow';
-import { AURA, SOUNDS, setVolume, startSound, stopAllAudio, stopSound, type Sound } from './focus/audio';
+import { chime, stopAllAudio } from './focus/audio';
 import { Side } from './focus/Side';
 import { TaskPicker, type Pick } from './focus/TaskPicker';
 import './focus.css';
@@ -54,14 +54,6 @@ const delayToNextSecond = (target: number, up = false) => {
 };
 
 const AUTO_BREAK_TIP = 'Bật: hết giờ làm, đếm 10s rồi tự vào giờ nghỉ. Tắt: đồng hồ tự đếm thêm khi bạn đang flow, đến khi bạn bấm nghỉ.';
-
-const SOUND_ICONS: Record<Sound, string> = {
-  '': 'M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6',
-  rain: 'M12 3s6 7.4 6 11a6 6 0 11-12 0c0-3.6 6-11 6-11z',
-  cafe: 'M17 8h1a4 4 0 010 8h-1M3 8h14v7a4 4 0 01-4 4H7a4 4 0 01-4-4V8zM6 2v3M10 2v3M14 2v3',
-  forest: 'M12 3l6 8h-4l5 7H5l5-7H6l6-8zM12 18v4',
-  white: 'M2 12h3l2-6 4 12 3-8 2 4h6',
-};
 
 export function FocusPage() {
   const data = useStore((s) => s.data);
@@ -81,12 +73,7 @@ export function FocusPage() {
   const [pick, setPick] = useState<Pick>({ title: '', labelId: '' });
   const [pickOpen, setPickOpen] = useState(false);
 
-  const [snd, setSnd] = useState<Sound>('');
-  const [sndOpen, setSndOpen] = useState(false);
-  const [vol, setVol] = useState(65);
-  const volRef = useRef(vol);
-  volRef.current = vol;
-  const sndAnchor = useRef<HTMLDivElement>(null);
+  const [chimeOn, setChimeOn] = useState(prefs.chime);
 
   const [zen, setZen] = useState(false);
   const [cap, setCap] = useState('');
@@ -176,26 +163,6 @@ export function FocusPage() {
     };
   }, []);
 
-  /* đóng popover âm thanh khi bấm ra ngoài hoặc nhấn Esc */
-  useEffect(() => {
-    if (!sndOpen) return;
-    const away = (e: MouseEvent) => {
-      if (sndAnchor.current && !sndAnchor.current.contains(e.target as Node)) setSndOpen(false);
-    };
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setSndOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', onEsc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', onEsc);
-    };
-  }, [sndOpen]);
-
   /* khi xong hẳn hoặc dừng thì giữ lại việc và thời lượng của phiên vừa rồi cho lần sau */
   const settle = (r: FocusRun) => {
     setPick({ title: r.title, labelId: r.title ? r.labelId : '' });
@@ -233,7 +200,6 @@ export function FocusPage() {
   };
   const finishAll = () => {
     if (run) settle(run);
-    setSnd('');
     commit(null);
   };
   const togglePause = () => {
@@ -249,7 +215,6 @@ export function FocusPage() {
   const stop = () => {
     if (!run) return;
     settle(run);
-    setSnd('');
     stopRun(run, Date.now());
     commit(null);
   };
@@ -356,13 +321,13 @@ export function FocusPage() {
     if (ended) primary.current?.focus({ preventScroll: true });
   }, [ended]);
 
-  /* âm thanh nền: phát khi đã chọn, dừng khi tạm dừng, hết giờ, tắt hoặc rời trang */
-  const playing = snd !== '' && !paused && !ended;
-  useEffect(() => {
-    if (playing) startSound(snd, volRef.current / 100);
-    else stopSound();
-  }, [snd, playing]);
-  useEffect(() => setVolume(vol / 100), [vol]);
+  /* loa báo xong phiên: bật hoặc tắt chuông, nghe thử một lần khi bật */
+  const toggleChime = () => {
+    const next = !chimeOn;
+    setChimeOn(next);
+    savePrefs({ work, brk, chime: next });
+    if (next) chime();
+  };
   useEffect(() => stopAllAudio, []);
 
   /* chế độ yên tĩnh */
@@ -390,8 +355,6 @@ export function FocusPage() {
   };
   const closePicker = useCallback(() => setPickOpen(false), []);
 
-  const auraStyle = isBrk && active ? undefined : ({ ['--a1' as string]: AURA[snd][0], ['--a2' as string]: AURA[snd][1] } as React.CSSProperties);
-  const sndLabel = SOUNDS.find((s) => s.id === snd)?.long ?? 'Tắt';
   const rootCls = ['pg-focus', active ? 'act' : '', running ? 'run' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', overtime ? 'over' : '', inGrace ? 'grace' : '', zen ? 'zen' : ''].filter(Boolean).join(' ');
 
   return (
@@ -408,7 +371,7 @@ export function FocusPage() {
 
       <div className="body">
         <section className="main" aria-label="Phiên tập trung">
-          <div className="aura" aria-hidden="true" style={auraStyle} />
+          <div className="aura" aria-hidden="true" />
           <div className="orbit" aria-hidden="true">
             <svg viewBox="0 0 332 332" fill="none">
               <circle cx="166" cy="166" r="160" stroke="rgba(255,255,255,0.09)" strokeWidth="1" strokeDasharray="3 9" />
@@ -563,57 +526,33 @@ export function FocusPage() {
           </div>
 
           <div className="tools">
-            <div className="snd-anchor" ref={sndAnchor}>
-              <div className={'sndbox' + (sndOpen ? ' show' : '')} id="fc-snd">
-                <div className="snd" role="group" aria-label="Âm thanh nền">
-                  {SOUNDS.map((s) => (
-                    <button key={s.id || 'off'} type="button" className={snd === s.id ? 'on' : ''} aria-pressed={snd === s.id} onClick={() => setSnd(s.id)}>
-                      <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d={SOUND_ICONS[s.id]} />
-                      </svg>
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-                <div className={'vol' + (snd ? ' show' : '')} title="Âm lượng nền">
-                  <span>Âm lượng</span>
-                  <input type="range" min={10} max={100} value={vol} aria-label="Âm lượng âm thanh nền" onChange={(e) => setVol(+e.target.value)} />
-                  <span className="vol-v">{vol}%</span>
-                </div>
-              </div>
+            <div className="fc-opts">
               <button
-                className={'sndT' + (playing ? ' on' : '')}
+                className={'fc-speaker' + (chimeOn ? ' on' : '')}
                 type="button"
-                aria-expanded={sndOpen}
-                aria-controls="fc-snd"
-                aria-label={`Âm thanh nền: ${sndLabel}`}
-                onClick={() => setSndOpen((o) => !o)}
+                aria-pressed={chimeOn}
+                aria-label={chimeOn ? 'Chuông báo xong phiên: đang bật' : 'Chuông báo xong phiên: đang tắt'}
+                title={chimeOn ? 'Đang bật chuông báo khi xong phiên làm và phiên nghỉ' : 'Đang tắt chuông báo'}
+                onClick={toggleChime}
               >
-                {playing ? (
-                  <span className="fc-eq" aria-hidden="true">
-                    <i />
-                    <i />
+                <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                  {chimeOn ? <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" /> : <path d="M22 9l-6 6M16 9l6 6" />}
+                </svg>
+              </button>
+              <span className="vr" aria-hidden="true" />
+              <div className="fc-autobreak-wrap">
+                <button type="button" role="switch" aria-checked={autoBreak} aria-label="Tự động nghỉ sau 10s" className={'fc-autobreak' + (autoBreak ? ' on' : '')} onClick={toggleAutoBreak}>
+                  <span className="sw" aria-hidden="true">
                     <i />
                   </span>
-                ) : (
-                  <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M9 18V6l10-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                )}
-                Âm thanh nền · <span>{sndLabel}</span>
-              </button>
-            </div>
-            <div className="fc-autobreak-wrap">
-              <button type="button" role="switch" aria-checked={autoBreak} aria-label="Tự động nghỉ sau 10s" className={'fc-autobreak' + (autoBreak ? ' on' : '')} onClick={toggleAutoBreak}>
-                <span className="sw" aria-hidden="true">
-                  <i />
-                </span>
-                <span>Tự nghỉ</span>
-              </button>
-              <button type="button" className="fc-info" aria-label="Giải thích: Tự động nghỉ sau 10s" data-tip={AUTO_BREAK_TIP}>
-                !
-              </button>
-            </div>
+                  <span>Tự nghỉ</span>
+                </button>
+                <button type="button" className="fc-info" aria-label="Giải thích: Tự động nghỉ sau 10s" data-tip={AUTO_BREAK_TIP}>
+                  !
+                </button>
+              </div>
+              </div>
             <label className="cap">
               <Icon name="inbox" />
               <input

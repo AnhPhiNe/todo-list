@@ -80,14 +80,14 @@ describe('phiên tập trung trong kho', () => {
   });
 
   it('nhớ mức thời lượng và tùy chọn tự động nghỉ, bỏ giá trị vô lý', () => {
-    expect(loadPrefs()).toEqual({ work: 25, brk: 5, autoBreak: true });
-    savePrefs({ work: 40, brk: 0, autoBreak: false });
-    expect(loadPrefs()).toEqual({ work: 40, brk: 0, autoBreak: false });
+    expect(loadPrefs()).toEqual({ work: 25, brk: 5, autoBreak: true, chime: true });
+    savePrefs({ work: 40, brk: 0, autoBreak: false, chime: false });
+    expect(loadPrefs()).toEqual({ work: 40, brk: 0, autoBreak: false, chime: false });
     // Khi chỉ đổi thời lượng, tùy chọn tự động nghỉ không bị ghi đè mất
     savePrefs({ work: 50, brk: 10 });
-    expect(loadPrefs()).toEqual({ work: 50, brk: 10, autoBreak: false });
+    expect(loadPrefs()).toEqual({ work: 50, brk: 10, autoBreak: false, chime: false });
     localStorage.setItem('nhip-focus-prefs', JSON.stringify({ work: 9999, brk: 5 }));
-    expect(loadPrefs()).toEqual({ work: 25, brk: 5, autoBreak: true });
+    expect(loadPrefs()).toEqual({ work: 25, brk: 5, autoBreak: true, chime: true });
   });
 
   it('từ 10s chờ chuyển sang đếm dư flow hoặc tự động nghỉ chỉ ghi đúng một phiên', () => {
