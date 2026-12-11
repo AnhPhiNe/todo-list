@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
 import {
+  FLOW_PING_SEC,
+  GRACE_SEC,
   PRESETS,
   canExtend,
   dayStats,
@@ -10,16 +12,22 @@ import {
   fmtTimer,
   focusChoices,
   fractionLeft,
+  graceSeconds,
+  isInGrace,
+  isOvertime,
   isPaused,
   isPreset,
   labelOfTitle,
   leftSeconds,
   nextOnCalendar,
+  overtimeSeconds,
   parseFocusParams,
   pauseRun,
   resumeRun,
   startRun,
   suggestBreak,
+  tabTitleForRun,
+  workedMinutes,
   EXTRA_MIN,
   type FocusRun,
 } from '../lib/focus';
@@ -27,7 +35,7 @@ import { useJustChanged } from '../lib/feedback';
 import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
-import { captureTask, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../store/focus';
+import { captureTask, completeWorkToBreak, enterOvertime, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../store/focus';
 import { workspaceKey } from '../store/workspace';
 import { useStore } from '../store/store';
 import { Dial, FocusBurst } from './focus/Dial';
@@ -37,11 +45,15 @@ import { Side } from './focus/Side';
 import { TaskPicker, type Pick } from './focus/TaskPicker';
 import './focus.css';
 
-/** Nhịp chạy theo mốc thời gian: đợi đúng lúc số giây tiếp theo đổi, không đếm lùi từng giây. */
-const delayToNextSecond = (end: number) => {
-  const ms = (end - Date.now()) % 1000;
+/** Nhịp chạy theo mốc thời gian: đợi đúng lúc số giây tiếp theo đổi (hỗ trợ cả đếm ngược và đếm dư flow). */
+const delayToNextSecond = (target: number, up = false) => {
+  const diff = up ? Date.now() - target : target - Date.now();
+  const rem = ((diff % 1000) + 1000) % 1000;
+  const ms = up ? 1000 - rem : rem;
   return (ms > 0 ? ms : 1000) + 20;
 };
+
+const AUTO_BREAK_TIP = 'Bật: hết giờ làm, đếm 10s rồi tự vào giờ nghỉ. Tắt: đồng hồ tự đếm thêm khi bạn đang flow, đến khi bạn bấm nghỉ.';
 
 const SOUND_ICONS: Record<Sound, string> = {
   '': 'M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6',
@@ -63,6 +75,7 @@ export function FocusPage() {
   const prefs = useMemo(loadPrefs, []);
   const [work, setWork] = useState(prefs.work);
   const [brk, setBrk] = useState(prefs.brk);
+  const [autoBreak, setAutoBreak] = useState(prefs.autoBreak);
   const [custom, setCustom] = useState(!isPreset(prefs.work, prefs.brk));
   const [customFocus, setCustomFocus] = useState(false);
   const [pick, setPick] = useState<Pick>({ title: '', labelId: '' });
@@ -125,15 +138,16 @@ export function FocusPage() {
 
   /* nhịp chạy theo mốc thời gian */
   const ticking = !!run && !run.ended && !isPaused(run);
-  const end = run?.end ?? 0;
+  const tickTarget = run ? (isInGrace(run) ? (run.graceEnd ?? run.end) : run.end) : 0;
+  const tickUp = !!run && isOvertime(run);
   useEffect(() => {
     if (!ticking) return;
     let id: number;
     const loop = () => {
       setNow(Date.now());
-      id = window.setTimeout(loop, delayToNextSecond(end));
+      id = window.setTimeout(loop, delayToNextSecond(tickTarget, tickUp));
     };
-    id = window.setTimeout(loop, delayToNextSecond(end));
+    id = window.setTimeout(loop, delayToNextSecond(tickTarget, tickUp));
     const wake = () => {
       if (document.visibilityState === 'visible') setNow(Date.now());
     };
@@ -142,7 +156,7 @@ export function FocusPage() {
       window.clearTimeout(id);
       document.removeEventListener('visibilitychange', wake);
     };
-  }, [ticking, end]);
+  }, [ticking, tickTarget, tickUp]);
 
   /* Hết giờ do bộ theo dõi ở khung chung xử lý (ghi phiên, chuông); trang chỉ theo trạng thái đã lưu. */
   useEffect(() => {
@@ -198,7 +212,20 @@ export function FocusPage() {
   };
   const startBreak = () => {
     if (!run) return;
-    commit(startRun({ phase: 'break', minutes: run.brk, title: run.title, labelId: run.labelId, work: run.work, brk: run.brk }, Date.now()));
+    const next = completeWorkToBreak(run, Date.now());
+    if (next) {
+      setRun(next);
+      setNow(Date.now());
+    }
+  };
+  const stayInFlow = () => {
+    if (!run) return;
+    const next = enterOvertime(run, Date.now());
+    if (next) {
+      setRun(next);
+      setNow(Date.now());
+      say('Đang flow — đồng hồ sẽ đếm thêm thời gian.');
+    }
   };
   const again = () => {
     if (!run) return;
@@ -210,7 +237,7 @@ export function FocusPage() {
     commit(null);
   };
   const togglePause = () => {
-    if (!run) return;
+    if (!run || isInGrace(run)) return;
     const t = Date.now();
     commit(isPaused(run) ? resumeRun(run, t) : pauseRun(run, t));
   };
@@ -227,11 +254,13 @@ export function FocusPage() {
     commit(null);
   };
 
-  const setMode = (w: number, b: number) => {
+  const setMode = (w: number, b: number, ab = autoBreak) => {
     setWork(w);
     setBrk(b);
-    savePrefs({ work: w, brk: b });
+    setAutoBreak(ab);
+    savePrefs({ work: w, brk: b, autoBreak: ab });
   };
+  const toggleAutoBreak = () => setMode(work, brk, !autoBreak);
 
   /* phím tắt Space để bắt đầu / tạm dừng / tiếp tục khi không đang gõ hoặc đứng trên nút */
   const spaceAction = useRef<() => void>(() => undefined);
@@ -255,31 +284,61 @@ export function FocusPage() {
   /* ---------- hiển thị ---------- */
   const active = run !== null;
   const ended = !!run?.ended;
+  const inGrace = !!run && isInGrace(run);
+  const overtime = !!run && isOvertime(run);
   const paused = !!run && isPaused(run);
   const isBrk = run?.phase === 'break';
-  // hết giờ một phiên làm việc đủ thời lượng: vòng sáng & tia sao tỏa một lần
-  const burstOn = useJustChanged(ended && !isBrk, 1050) && ended && !isBrk;
+  // hết giờ một phiên làm việc đủ thời lượng: vòng sáng & tia sao tỏa một lần khi chạm 0:00
+  const workCompleted = !isBrk && (inGrace || overtime || ended);
+  const burstOn = useJustChanged(workCompleted, 1050) && workCompleted;
   const left = run ? leftSeconds(run, now) : work * 60;
+  const graceLeft = run && inGrace ? graceSeconds(run, now) : 0;
+  const overSec = run && overtime ? overtimeSeconds(run, now) : 0;
   const frac = run ? (ended ? 0 : fractionLeft(run, now)) : 1;
-  const running = active && !ended && !paused;
+  const running = active && !ended && !paused && !inGrace;
   const shown = run ? { title: run.title, labelId: run.labelId } : pick;
 
   const stats = useMemo(() => dayStats(data.focus, td), [data.focus, td]);
   const choices = useMemo(() => focusChoices(data.tasks, td), [data.tasks, td]);
   const next = useMemo(() => nextOnCalendar(data.tasks, td, nowMin), [data.tasks, td, nowMin]);
 
-  const phaseTxt = !run ? 'Tập trung sâu' : ended ? (isBrk ? 'Hết giờ nghỉ' : 'Xong phiên') : isBrk ? 'Giờ nghỉ nhẹ' : paused ? 'Đang tạm dừng' : 'Đang tập trung';
+  const plannedMin = run ? Math.round(run.total / 60) : work;
+  const doneTotalMin = run ? Math.max(1, run.overSec ? Math.round((run.total + run.overSec) / 60) : workedMinutes(run, now)) : plannedMin;
+  const phaseTxt = !run
+    ? 'Tập trung sâu'
+    : ended
+      ? isBrk
+        ? 'Hết giờ nghỉ'
+        : 'Xong phiên'
+      : inGrace
+        ? `Xong ${fmtDuration(plannedMin)}`
+        : overtime
+          ? paused
+            ? 'Tạm dừng flow'
+            : 'Đang flow · làm thêm'
+          : isBrk
+            ? 'Giờ nghỉ nhẹ'
+            : paused
+              ? 'Đang tạm dừng'
+              : 'Đang tập trung';
   const stTxt = !run
     ? `Nhịp ${work} phút làm${brk > 0 ? ` · ${brk} phút nghỉ` : ', không nghỉ'}`
     : ended
       ? isBrk
         ? 'Sẵn sàng phiên tiếp theo chưa?'
-        : `Xong ${fmtDuration(Math.round(run.total / 60))}. ${run.brk > 0 ? `Nghỉ ${run.brk} phút hay làm tiếp?` : 'Làm tiếp nhé?'}`
-      : paused
-        ? 'Hít thở một chút rồi quay lại nhé'
-        : isBrk
-          ? 'Đứng dậy vươn vai, uống ngụm nước mát'
-          : 'Mọi thứ khác có thể chờ tới sau phiên này';
+        : `Xong ${fmtDuration(doneTotalMin)}. ${run.brk > 0 ? `Nghỉ ${run.brk} phút hay làm tiếp?` : 'Làm tiếp nhé?'}`
+      : inGrace
+        ? `Nghỉ ${run.brk} phút sẽ tự bắt đầu sau ${graceLeft}s`
+        : overtime
+          ? overSec >= FLOW_PING_SEC
+            ? `Đã làm thêm ${fmtDuration(Math.max(1, Math.floor(overSec / 60)))} · Nghỉ chút nhé?`
+            : `Đã xong ${fmtDuration(plannedMin)}, đang tính thêm giờ`
+          : paused
+            ? 'Hít thở một chút rồi quay lại nhé'
+            : isBrk
+              ? 'Đứng dậy vươn vai, uống ngụm nước mát'
+              : 'Mọi thứ khác có thể chờ tới sau phiên này';
+  const timeTxt = overtime ? `+${fmtTimer(overSec)}` : fmtTimer(left);
 
   /* đồng hồ trên tiêu đề tab */
   useEffect(() => {
@@ -289,8 +348,8 @@ export function FocusPage() {
     };
   }, []);
   useEffect(() => {
-    document.title = active && !ended ? `${fmtTimer(left)} · Tập trung` : 'Nhịp · Tập trung';
-  }, [active, ended, left]);
+    document.title = tabTitleForRun(run, now) ?? 'Nhịp · Tập trung';
+  }, [run, now]);
 
   /* hết giờ thì đưa con trỏ tới nút chính để Enter là làm tiếp hoặc nghỉ */
   useEffect(() => {
@@ -333,7 +392,7 @@ export function FocusPage() {
 
   const auraStyle = isBrk && active ? undefined : ({ ['--a1' as string]: AURA[snd][0], ['--a2' as string]: AURA[snd][1] } as React.CSSProperties);
   const sndLabel = SOUNDS.find((s) => s.id === snd)?.long ?? 'Tắt';
-  const rootCls = ['pg-focus', active ? 'act' : '', running ? 'run' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', zen ? 'zen' : ''].filter(Boolean).join(' ');
+  const rootCls = ['pg-focus', active ? 'act' : '', running ? 'run' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', overtime ? 'over' : '', inGrace ? 'grace' : '', zen ? 'zen' : ''].filter(Boolean).join(' ');
 
   return (
     <div className={rootCls} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -370,7 +429,7 @@ export function FocusPage() {
             onPick={setPick}
           />
 
-          <div className={'ring' + (isBrk && active ? ' brk' : '')}>
+          <div className={'ring' + (isBrk && active ? ' brk' : '') + (overtime ? ' over' : '') + (inGrace ? ' grace' : '')}>
             <Dial frac={frac} brk={!!isBrk && active} running={running} paused={paused} />
             {burstOn && <FocusBurst brk={!!isBrk} />}
             <div className="tx">
@@ -379,11 +438,16 @@ export function FocusPage() {
                 {phaseTxt}
               </div>
               <div className="tm" role="timer" aria-live="off">
-                {fmtTimer(left)}
+                {timeTxt}
               </div>
-              <div className="st" aria-live="polite">
+              <div className={'st' + (inGrace ? ' grace-note' : '')} aria-live="polite">
                 {stTxt}
               </div>
+              {inGrace && (
+                <div className="grace-bar" aria-hidden="true">
+                  <i style={{ transform: `scaleX(${Math.max(0, Math.min(1, graceLeft / GRACE_SEC))})` }} />
+                </div>
+              )}
             </div>
           </div>
 
@@ -420,6 +484,19 @@ export function FocusPage() {
                 </button>
               </div>
               {custom && !active && <CustomRow work={work} brk={brk} autoFocus={customFocus} onWork={(n) => setMode(n, brk)} onBrk={(n) => setMode(work, n)} />}
+              {!active && (
+                <div className="fc-autobreak-wrap">
+                  <button type="button" role="switch" aria-checked={autoBreak} className={'fc-autobreak' + (autoBreak ? ' on' : '')} onClick={toggleAutoBreak}>
+                    <span className="sw" aria-hidden="true">
+                      <i />
+                    </span>
+                    <span>Tự động nghỉ sau 10s</span>
+                  </button>
+                  <button type="button" className="fc-info" aria-label="Giải thích: Tự động nghỉ sau 10s" data-tip={AUTO_BREAK_TIP}>
+                    !
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="ctl">
@@ -431,7 +508,35 @@ export function FocusPage() {
                   Bắt đầu phiên
                 </button>
               )}
-              {run && !ended && (
+              {run && inGrace && (
+                <>
+                  <button ref={primary} className="b w" type="button" onClick={startBreak}>
+                    Nghỉ ngay ({run.brk}p)
+                  </button>
+                  <button className="b fc-flow-btn" type="button" onClick={stayInFlow}>
+                    Đang flow, làm tiếp
+                  </button>
+                  <button className="b" type="button" onClick={stop}>
+                    Kết thúc
+                  </button>
+                </>
+              )}
+              {run && overtime && !ended && (
+                <>
+                  {run.brk > 0 && (
+                    <button className="b w" type="button" onClick={startBreak}>
+                      Nghỉ {run.brk} phút
+                    </button>
+                  )}
+                  <button className={'b' + (run.brk > 0 ? '' : ' w')} type="button" onClick={togglePause}>
+                    {paused ? 'Tiếp tục' : 'Tạm dừng'}
+                  </button>
+                  <button className="b" type="button" onClick={stop}>
+                    Kết thúc
+                  </button>
+                </>
+              )}
+              {run && !ended && !inGrace && !overtime && (
                 <>
                   <button className="b w" type="button" onClick={togglePause}>
                     {paused ? 'Tiếp tục' : 'Tạm dừng'}
@@ -463,7 +568,7 @@ export function FocusPage() {
               )}
             </div>
 
-            {!ended && (
+            {!ended && !inGrace && (
               <div className="kbd-hint" aria-hidden="true">
                 Bấm <kbd>Space</kbd> để {active ? (paused ? 'tiếp tục' : 'tạm dừng') : 'bắt đầu nhanh'}
               </div>

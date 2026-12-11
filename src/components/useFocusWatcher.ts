@@ -1,20 +1,43 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { fmtTimer, isOver, isPaused, leftSeconds } from '../lib/focus';
+import {
+  FLOW_PING_SEC,
+  flowCapAt,
+  isFlowCapped,
+  isGraceOver,
+  isInGrace,
+  isOver,
+  isOvertime,
+  isPaused,
+  overtimeSeconds,
+  tabTitleForRun,
+  type FocusRun,
+} from '../lib/focus';
 import { showLocalNotification } from '../lib/notify';
 import { notifyOf, reminderIconFor, skyBannerForHour } from '../lib/reminders';
-import { chime } from '../pages/focus/audio';
-import { finishRun, loadRun, RUN_EVENT, RUN_KEY } from '../store/focus';
+import { breakChime, chime, flowPing } from '../pages/focus/audio';
+import {
+  completeWorkToBreak,
+  enterGrace,
+  enterOvertime,
+  finishGrace,
+  finishRun,
+  loadPrefs,
+  loadRun,
+  markFlowPing,
+  RUN_EVENT,
+  RUN_KEY,
+} from '../store/focus';
 import { useStore } from '../store/store';
 import { workspaceKey } from '../store/workspace';
 
-/** Quá ngưỡng này thì coi như người dùng không còn ở đó nữa, không đổ chuông muộn. */
+/** Quá ngưỡng này thì coi như người dùng không còn ở đó nữa, không đổ chuông muộn hoặc tự bật nghỉ/đếm dư nhầm. */
 const CHIME_WINDOW_MS = 120000;
 const BASE_TITLE = 'Nhịp';
 
 /**
- * Theo dõi phiên tập trung ở mọi trang: hết giờ thì ghi phiên, đổ chuông và báo,
- * dù người dùng đang ở trang khác hoặc tab nằm nền. Trên các trang khác, tiêu đề tab hiện đồng hồ.
+ * Theo dõi phiên tập trung ở mọi trang: hết giờ thì ghi phiên hoặc mở 10s chờ / đếm dư flow,
+ * đổ chuông và báo dù người dùng đang ở trang khác hoặc tab nằm nền. Trên các trang khác, tiêu đề tab hiện đồng hồ.
  */
 export function useFocusWatcher(): void {
   const onFocusPage = useLocation().pathname.startsWith('/tap-trung');
@@ -31,6 +54,42 @@ export function useFocusWatcher(): void {
     const resetTitle = () => {
       if (!onFocusPage) document.title = BASE_TITLE;
     };
+    const notifyEnd = (run: FocusRun, now: number, subtitle?: string) => {
+      if (!notifyOf(useStore.getState().data).enabled) return;
+      const img = skyBannerForHour(new Date(now).getHours());
+      void showLocalNotification(
+        run.phase === 'break'
+          ? {
+              title: 'Hết giờ nghỉ',
+              body: 'Khu vườn đã sẵn sàng cho phiên tập trung tiếp theo.',
+              url: '/tap-trung',
+              tag: 'focus-end',
+              icon: reminderIconFor('focus'),
+              image: img,
+              actions: [{ action: 'focus', title: 'Bắt đầu phiên mới' }],
+              actionUrls: { focus: '/tap-trung' },
+            }
+          : {
+              title: 'Hết phiên Tập trung',
+              body: subtitle ?? (run.title ? `Bạn đã hoàn thành phiên “${run.title}”. Nghỉ ngơi vài phút nhé.` : 'Bạn đã xong một phiên trọn vẹn. Nghỉ chút nhé.'),
+              url: '/tap-trung',
+              tag: 'focus-end',
+              icon: reminderIconFor('focus'),
+              image: img,
+              actions: [{ action: 'focus', title: 'Mở Tập trung' }, { action: 'today', title: 'Về Hôm nay' }],
+              actionUrls: { focus: '/tap-trung', today: '/hom-nay' },
+            },
+      );
+    };
+
+    const startTitleLoop = (run: FocusRun) => {
+      if (onFocusPage) return;
+      const paint = () => {
+        document.title = tabTitleForRun(run, Date.now()) ?? BASE_TITLE;
+      };
+      paint();
+      tick = window.setInterval(paint, 1000);
+    };
 
     const check = () => {
       clear();
@@ -41,54 +100,95 @@ export function useFocusWatcher(): void {
       }
       const now = Date.now();
       if (isOver(run, now)) {
-        finishRun(run, now);
-        window.dispatchEvent(new Event(RUN_EVENT));
-        if (now - run.end < CHIME_WINDOW_MS) {
-          chime();
-          if (notifyOf(useStore.getState().data).enabled) {
-            const img = skyBannerForHour(new Date(now).getHours());
-            void showLocalNotification(
-              run.phase === 'break'
-                ? {
-                    title: 'Hết giờ nghỉ',
-                    body: 'Khu vườn đã sẵn sàng cho phiên tập trung tiếp theo.',
-                    url: '/tap-trung',
-                    tag: 'focus-end',
-                    icon: reminderIconFor('focus'),
-                    image: img,
-                    actions: [{ action: 'focus', title: 'Bắt đầu phiên mới' }],
-                    actionUrls: { focus: '/tap-trung' },
-                  }
-                : {
-                    title: 'Hết phiên Tập trung',
-                    body: run.title ? `Bạn đã hoàn thành phiên “${run.title}”. Nghỉ ngơi vài phút nhé.` : 'Bạn đã xong một phiên trọn vẹn. Nghỉ chút nhé.',
-                    url: '/tap-trung',
-                    tag: 'focus-end',
-                    icon: reminderIconFor('focus'),
-                    image: img,
-                    actions: [{ action: 'focus', title: 'Nghỉ giải lao' }, { action: 'today', title: 'Về Hôm nay' }],
-                    actionUrls: { focus: '/tap-trung', today: '/hom-nay' },
-                  },
-            );
+        const fresh = now - run.end < CHIME_WINDOW_MS;
+        if (run.phase === 'break') {
+          const prevEnded = run.ended;
+          const ended = finishRun(run, now);
+          if (!prevEnded && ended.ended && fresh) {
+            breakChime();
+            notifyEnd(run, now);
+            useStore.getState().say('Hết giờ nghỉ. Sẵn sàng phiên tiếp theo.');
           }
-          if (run.phase === 'break') useStore.getState().say('Hết giờ nghỉ. Sẵn sàng phiên tiếp theo.');
+          resetTitle();
+          return;
         }
+        if (!fresh) {
+          finishRun(run, now);
+          resetTitle();
+          return;
+        }
+        const prefs = loadPrefs();
+        if (!prefs.autoBreak) {
+          if (enterOvertime(run, now)) {
+            chime();
+            notifyEnd(run, now, run.title ? `Đã hết giờ dự kiến cho “${run.title}”. Đồng hồ đang đếm thêm thời gian flow.` : 'Đã hết giờ dự kiến, đồng hồ đang đếm thêm thời gian flow.');
+          }
+          return;
+        }
+        if (run.brk > 0) {
+          if (enterGrace(run, now)) {
+            chime();
+            notifyEnd(run, now, run.title ? `Xong “${run.title}”. Nghỉ ${run.brk} phút sẽ bắt đầu sau 10 giây.` : `Nghỉ ${run.brk} phút sẽ bắt đầu sau 10 giây.`);
+          }
+          return;
+        }
+        finishRun(run, now);
+        chime();
+        notifyEnd(run, now);
         resetTitle();
         return;
       }
+
+      if (isInGrace(run)) {
+        if (isGraceOver(run, now)) {
+          const freshGrace = now - (run.graceEnd as number) < CHIME_WINDOW_MS;
+          if (freshGrace) completeWorkToBreak(run, now);
+          else {
+            finishGrace(run);
+            resetTitle();
+          }
+          return;
+        }
+        timer = window.setTimeout(check, Math.max(0, (run.graceEnd as number) - now) + 50);
+        startTitleLoop(run);
+        return;
+      }
+
+      if (isOvertime(run)) {
+        if (isPaused(run)) {
+          resetTitle();
+          return;
+        }
+        if (isFlowCapped(run, now)) {
+          const cap = flowCapAt(run);
+          finishRun(run, now);
+          if (now - cap < CHIME_WINDOW_MS) {
+            chime();
+            notifyEnd(run, now, 'Đã chạm giới hạn 5 giờ cho một phiên tập trung.');
+          }
+          resetTitle();
+          return;
+        }
+        const overSec = overtimeSeconds(run, now);
+        const pings = Math.floor(overSec / FLOW_PING_SEC);
+        if (pings > (run.flowPing ?? 0)) {
+          const pingAt = run.end + pings * FLOW_PING_SEC * 1000;
+          if (markFlowPing(run, pings) && now - pingAt < CHIME_WINDOW_MS) flowPing();
+          return;
+        }
+        const nextMilestone = Math.min(flowCapAt(run), run.end + (pings + 1) * FLOW_PING_SEC * 1000);
+        timer = window.setTimeout(check, Math.max(50, nextMilestone - now) + 50);
+        startTitleLoop(run);
+        return;
+      }
+
       if (run.ended || isPaused(run)) {
         resetTitle();
         return;
       }
       // hẹn đúng lúc hết giờ; tab nền có thể bị hãm nên còn kiểm lại khi tab hiện ra
       timer = window.setTimeout(check, Math.max(0, run.end - now) + 50);
-      if (!onFocusPage) {
-        const paint = () => {
-          document.title = `${fmtTimer(leftSeconds(run, Date.now()))} · Tập trung`;
-        };
-        paint();
-        tick = window.setInterval(paint, 1000);
-      }
+      startTitleLoop(run);
     };
 
     const onStorage = (e: StorageEvent) => {

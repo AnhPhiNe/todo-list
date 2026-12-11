@@ -13,6 +13,7 @@
 .pg-focus .aura{position:absolute;width:clamp(340px,50vh,500px);height:clamp(340px,50vh,500px);border-radius:50%;pointer-events:none;background:radial-gradient(circle,var(--a1,rgba(255,206,120,.24)) 0,var(--a2,rgba(255,178,92,.07)) 44%,transparent 70%);transition:background .8s ease,transform .9s var(--fc-out),opacity .6s ease;opacity:.82}
 .pg-focus.run .aura{animation:fc-breathe 6.5s ease-in-out infinite;opacity:1}
 .pg-focus.pause .aura{opacity:.48}
+.pg-focus.over .aura{--a1:rgba(255,202,98,.3);--a2:rgba(244,162,72,.09);opacity:1}
 .pg-focus.brk .aura{--a1:rgba(124,227,176,.26);--a2:rgba(82,188,136,.08)}
 @keyframes fc-breathe{0%,100%{transform:scale(.95)}50%{transform:scale(1.08)}}
 
@@ -49,18 +50,36 @@
 .pg-focus .ring .tx{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:0 12%;pointer-events:none}
 .pg-focus .ring .phase{display:inline-flex;align-items:center;gap:6px;font:700 clamp(12px,1.5vh,13px) var(--fb);color:rgba(255,228,166,.94);margin-bottom:2px}
 .pg-focus .ring.brk .phase{color:#9BF0C6}
+.pg-focus .ring.over .phase{color:#FFD98A}
 .pg-focus .ring .pdot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:0;transform:scale(.6);transition:opacity .25s,transform .25s}
 .pg-focus.run .ring .pdot{opacity:1;transform:scale(1);animation:fc-liveBlink 2.2s ease-in-out infinite}
 @keyframes fc-liveBlink{0%,100%{opacity:.35}50%{opacity:1}}
 .pg-focus .ring .tm{font:800 clamp(50px,7.6vh,72px)/1 var(--fd);letter-spacing:-.04em;font-variant-numeric:tabular-nums;text-shadow:0 8px 28px rgba(0,0,0,.38);transition:opacity .3s,color .3s}
 .pg-focus.pause .ring .tm{opacity:.72}
-.pg-focus .ring .st{font:600 clamp(11.5px,1.5vh,13px)/1.36 var(--fb);color:rgba(232,239,252,.84);margin-top:5px;max-width:90%}
+.pg-focus .ring .st{font:600 clamp(11.5px,1.5vh,13px)/1.36 var(--fb);color:rgba(232,239,252,.84);margin-top:5px;max-width:90%;font-variant-numeric:tabular-nums}
+.pg-focus .ring .st.grace-note{color:#FFE4A6}
+.pg-focus .grace-bar{width:92px;height:3px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin-top:7px}
+.pg-focus .grace-bar i{display:block;width:100%;height:100%;border-radius:99px;background:linear-gradient(90deg,#FFE49E,#FFB45C);transform-origin:left center;transition:transform .9s linear}
+.pg-focus .ring.over .tm{color:#FFE5A3;font-size:clamp(44px,6.8vh,64px);text-shadow:0 8px 30px rgba(255,196,92,.28)}
 .pg-focus .ring.brk .tm{color:#A8F5CE}
 
 /* Cụm điều khiển + dải thời lượng tự thu gọn êm khi phiên đang chạy */
 .pg-focus .ctrls{display:flex;flex-direction:column;align-items:center;gap:clamp(9px,1.5vh,14px);z-index:3}
-.pg-focus .presets-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;overflow:hidden;max-height:130px;opacity:1;transition:max-height .34s var(--fc-out),opacity .22s ease,margin .34s var(--fc-out)}
+.pg-focus .presets-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;overflow:hidden;max-height:190px;opacity:1;transition:max-height .34s var(--fc-out),opacity .22s ease,margin .34s var(--fc-out)}
 .pg-focus.act .presets-wrap{max-height:0;opacity:0;margin:-6px 0;pointer-events:none}
+.pg-focus .fc-autobreak{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:4px 11px 4px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:600 12px var(--fb);color:var(--tx2);transition:background .16s,border-color .16s,color .16s}
+.pg-focus .fc-autobreak:hover{background:rgba(255,255,255,.09);color:#fff}
+.pg-focus .fc-autobreak .sw{width:28px;height:16px;border-radius:99px;background:rgba(255,255,255,.16);padding:2px;display:inline-flex;align-items:center;transition:background .2s}
+.pg-focus .fc-autobreak .sw i{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.8);transition:transform .2s var(--fc-out),background .2s}
+.pg-focus .fc-autobreak.on .sw{background:rgba(255,210,122,.45)}
+.pg-focus .fc-autobreak.on .sw i{transform:translateX(12px);background:#FFE8B0}
+.pg-focus .fc-autobreak-wrap{position:relative;display:inline-flex;align-items:center;gap:6px}
+.pg-focus .fc-info{width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:var(--tx2);font:800 11px/1 var(--fb);display:inline-flex;align-items:center;justify-content:center;cursor:help;position:relative}
+.pg-focus .fc-info:hover,.pg-focus .fc-info:focus-visible{background:rgba(255,255,255,.14);color:#fff}
+.pg-focus .fc-info::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);right:-2px;transform:translateY(4px);width:max-content;max-width:min(280px,calc(100vw - 48px));padding:8px 11px;border-radius:12px;background:rgba(11,19,38,.97);border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 40px -14px rgba(0,0,0,.7);font:600 12px/1.45 var(--fb);color:rgba(232,239,252,.92);text-align:left;white-space:normal;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s,transform .18s;z-index:40}
+.pg-focus .fc-info:hover::after,.pg-focus .fc-info:focus-visible::after{opacity:1;visibility:visible;transform:translateY(0)}
+.pg-focus .ctl .b.fc-flow-btn{background:rgba(255,212,130,.14);border-color:rgba(255,212,130,.38);color:#FFE8B0}
+.pg-focus .ctl .b.fc-flow-btn:hover{background:rgba(255,212,130,.24);border-color:rgba(255,212,130,.58);color:#fff}
 .pg-focus .modes{display:inline-flex;gap:2px}
 .pg-focus .modes button{min-height:34px}
 .pg-focus .modes button:disabled{opacity:.5;cursor:default}

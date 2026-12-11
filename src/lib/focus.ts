@@ -6,9 +6,13 @@ export const WORK_MIN = 1;
 export const WORK_MAX = 240;
 export const BREAK_MIN = 0;
 export const BREAK_MAX = 60;
-/** Tổng thời lượng tối đa của một giai đoạn, kể cả khi bấm "+5 phút" (giây). */
+/** Tổng thời lượng tối đa của một giai đoạn, kể cả khi bấm "+5 phút" hoặc đếm dư flow (giây). */
 export const RUN_MAX_SEC = 300 * 60;
 export const EXTRA_MIN = 5;
+/** Thời gian chờ trước khi tự động chuyển sang giờ nghỉ (giây). */
+export const GRACE_SEC = 10;
+/** Chu kỳ phát âm báo rất nhẹ khi đang đếm dư thời gian flow (giây). */
+export const FLOW_PING_SEC = 15 * 60;
 
 export const PRESETS = [
   { work: 25, brk: 5 },
@@ -36,11 +40,11 @@ export function suggestBreak(work: number): number {
 /** Một giai đoạn đang chạy (làm hoặc nghỉ). Lưu được vào localStorage. */
 export interface FocusRun {
   phase: 'work' | 'break';
-  /** mốc kết thúc, mili giây (chỉ có nghĩa khi không tạm dừng) */
+  /** mốc kết thúc dự kiến, mili giây (với overtime, là mốc 0:00 trước khi cộng dư) */
   end: number;
-  /** tổng thời lượng của giai đoạn, giây */
+  /** tổng thời lượng dự kiến của giai đoạn, giây */
   total: number;
-  /** số giây còn lại khi đang tạm dừng; không có nghĩa là đang chạy */
+  /** số giây còn lại khi đang tạm dừng ở chế độ đếm ngược; không có nghĩa là đang chạy */
   left?: number;
   title: string;
   labelId: string;
@@ -49,39 +53,77 @@ export interface FocusRun {
   brk: number;
   /** đã hết giờ, đang chờ người dùng chọn làm tiếp hay nghỉ */
   ended?: boolean;
+  /** mốc kết thúc 10s chờ tự chuyển sang nghỉ sau khi hết giờ làm */
+  graceEnd?: number;
+  /** đang ở chế độ đếm dư thời gian khi đang flow */
+  overtime?: boolean;
+  /** số giây đã làm dư khi tạm dừng ở chế độ đếm dư */
+  overSec?: number;
+  /** số lần báo nhẹ mỗi 15p flow dư giờ đã phát (tránh lặp chuông) */
+  flowPing?: number;
 }
 
 export function startRun(o: { phase: 'work' | 'break'; minutes: number; title: string; labelId: string; work: number; brk: number }, now: number): FocusRun {
   return { phase: o.phase, end: now + o.minutes * 60000, total: o.minutes * 60, title: o.title, labelId: o.labelId, work: o.work, brk: o.brk };
 }
 
-export const isPaused = (r: FocusRun) => r.left !== undefined;
+export const isInGrace = (r: FocusRun): boolean => r.phase === 'work' && !r.ended && !r.overtime && r.graceEnd !== undefined;
+
+export const isGraceOver = (r: FocusRun, now: number): boolean => isInGrace(r) && now >= (r.graceEnd as number);
+
+export const isOvertime = (r: FocusRun): boolean => r.phase === 'work' && !r.ended && r.overtime === true;
+
+export const isPaused = (r: FocusRun): boolean => (r.overtime ? r.overSec !== undefined : r.left !== undefined);
+
+/** Thời điểm chạm trần RUN_MAX_SEC khi đang đếm dư thời gian. */
+export const flowCapAt = (r: FocusRun): number => r.end + Math.max(0, RUN_MAX_SEC - r.total) * 1000;
+
+export const isFlowCapped = (r: FocusRun, now: number): boolean => isOvertime(r) && r.overSec === undefined && now >= flowCapAt(r);
+
+/** Số giây còn lại trong giai đoạn đếm ngược chờ tự động nghỉ. */
+export function graceSeconds(r: FocusRun, now: number): number {
+  if (!isInGrace(r)) return 0;
+  return Math.max(0, Math.ceil(((r.graceEnd as number) - now) / 1000));
+}
+
+/** Số giây đã làm dư trong chế độ flow (giới hạn trong trần RUN_MAX_SEC). */
+export function overtimeSeconds(r: FocusRun, now: number): number {
+  if (!isOvertime(r)) return 0;
+  const maxOver = Math.max(0, RUN_MAX_SEC - r.total);
+  if (r.overSec !== undefined) return Math.min(maxOver, Math.max(0, r.overSec));
+  return Math.min(maxOver, Math.max(0, Math.floor((now - r.end) / 1000)));
+}
 
 /** Số giây còn lại, tính từ mốc kết thúc nên đúng cả khi tab nằm nền hoặc máy chậm. */
 export function leftSeconds(r: FocusRun, now: number): number {
-  if (r.ended) return 0;
+  if (r.ended || r.overtime || r.graceEnd !== undefined) return 0;
   if (r.left !== undefined) return r.left;
   return Math.max(0, Math.ceil((r.end - now) / 1000));
 }
 
-/** Đã hết giờ nhưng chưa được xử lý. */
+/** Đã hết giờ đếm ngược nhưng chưa được xử lý (chưa vào 10s chờ, chưa flow dư, chưa kết thúc). */
 export function isOver(r: FocusRun, now: number): boolean {
-  return !r.ended && r.left === undefined && now >= r.end;
+  return !r.ended && !r.overtime && r.graceEnd === undefined && r.left === undefined && now >= r.end;
 }
 
 export function pauseRun(r: FocusRun, now: number): FocusRun {
-  if (r.ended || isPaused(r)) return r;
+  if (r.ended || isPaused(r) || isInGrace(r)) return r;
+  if (isOvertime(r)) return { ...r, overSec: overtimeSeconds(r, now) };
   return { ...r, left: leftSeconds(r, now) };
 }
 
 export function resumeRun(r: FocusRun, now: number): FocusRun {
+  if (isOvertime(r) && r.overSec !== undefined) {
+    const { overSec, ...rest } = r;
+    return { ...rest, end: now - overSec * 1000 };
+  }
   if (r.left === undefined) return r;
   const { left, ...rest } = r;
   return { ...rest, end: now + left * 1000 };
 }
 
 export function canExtend(r: FocusRun): boolean {
-  return !r.ended && r.total + EXTRA_MIN * 60 <= RUN_MAX_SEC;
+  return !r.ended && !isInGrace(r) && !isOvertime(r) && r.total + EXTRA_MIN * 60 <= RUN_MAX_SEC;
 }
 
 /** Cộng thêm vài phút, giữ nguyên phần đã trôi. */
@@ -91,15 +133,21 @@ export function extendRun(r: FocusRun, minutes = EXTRA_MIN): FocusRun {
   return r.left !== undefined ? { ...r, total: r.total + add, left: r.left + add } : { ...r, total: r.total + add, end: r.end + add * 1000 };
 }
 
-/** Số phút đã làm được (làm tròn), tính theo phần thời gian đã trôi. */
+/** Số phút đã làm được (làm tròn), tính cả phần làm dư khi đang flow. */
 export function workedMinutes(r: FocusRun, now: number): number {
+  if (isOvertime(r)) {
+    const elapsed = r.total + overtimeSeconds(r, now);
+    return Math.min(Math.round(RUN_MAX_SEC / 60), Math.max(0, Math.round(elapsed / 60)));
+  }
   const elapsed = r.total - leftSeconds(r, now);
   return Math.max(0, Math.round(elapsed / 60));
 }
 
-/** 0 đến 1: phần thời gian còn lại của vòng. */
+/** 0 đến 1: phần thời gian còn lại của vòng (hoặc 1 khi đang flow đầy vòng). */
 export function fractionLeft(r: FocusRun | null, now: number): number {
   if (!r) return 1;
+  if (isOvertime(r)) return 1;
+  if (isInGrace(r)) return Math.min(1, Math.max(0, graceSeconds(r, now) / GRACE_SEC));
   if (r.total <= 0) return 0;
   return Math.min(1, Math.max(0, leftSeconds(r, now) / r.total));
 }
@@ -110,6 +158,18 @@ export function fmtTimer(sec: number): string {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${r < 10 ? '0' : ''}${r}`;
+}
+
+/** Tiêu đề tab trình duyệt ứng với trạng thái phiên hiện tại (trả về null khi rảnh hoặc đã xong). */
+export function tabTitleForRun(r: FocusRun | null, now: number): string | null {
+  if (!r || r.ended) return null;
+  if (isInGrace(r)) return `Nghỉ ${r.brk}p sau ${graceSeconds(r, now)}s · Nhịp`;
+  if (isOvertime(r)) {
+    const over = overtimeSeconds(r, now);
+    if (isPaused(r)) return `+${fmtTimer(over)} · Tạm dừng flow`;
+    return over >= FLOW_PING_SEC ? `+${fmtTimer(over)} · Nghỉ chút nhé?` : `+${fmtTimer(over)} · Đang flow`;
+  }
+  return `${fmtTimer(leftSeconds(r, now))} · ${r.phase === 'break' ? 'Giờ nghỉ' : 'Tập trung'}`;
 }
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
@@ -124,9 +184,19 @@ export function parseStoredRun(raw: unknown): FocusRun | null {
   if (!isNum(o.work) || o.work < WORK_MIN || o.work > WORK_MAX) return null;
   if (!isNum(o.brk) || o.brk < BREAK_MIN || o.brk > BREAK_MAX) return null;
   if (o.left !== undefined && (!isNum(o.left) || o.left < 0 || o.left > o.total)) return null;
+  if (o.graceEnd !== undefined && (o.phase !== 'work' || !isNum(o.graceEnd) || o.graceEnd < o.end)) return null;
+  if (o.overSec !== undefined && (o.phase !== 'work' || !isNum(o.overSec) || o.overSec < 0 || o.overSec > RUN_MAX_SEC)) return null;
+  if (o.flowPing !== undefined && (!isNum(o.flowPing) || o.flowPing < 0)) return null;
   const run: FocusRun = { phase: o.phase, end: o.end, total: o.total, title: o.title.slice(0, 200), labelId: o.labelId, work: o.work, brk: o.brk };
   if (o.left !== undefined) run.left = o.left as number;
   if (o.ended === true) run.ended = true;
+  if (o.phase === 'work' && o.overtime === true) {
+    run.overtime = true;
+    if (o.overSec !== undefined) run.overSec = o.overSec as number;
+    if (o.flowPing !== undefined) run.flowPing = Math.floor(o.flowPing as number);
+  } else if (o.phase === 'work' && o.graceEnd !== undefined) {
+    run.graceEnd = o.graceEnd as number;
+  }
   return run;
 }
 

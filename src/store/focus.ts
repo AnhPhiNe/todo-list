@@ -1,4 +1,24 @@
-import { isOver, parseMinutes, parseStoredRun, sessionStamp, workedMinutes, BREAK_MAX, BREAK_MIN, WORK_MAX, WORK_MIN, type FocusRun } from '../lib/focus';
+import {
+  FLOW_PING_SEC,
+  GRACE_SEC,
+  flowCapAt,
+  isFlowCapped,
+  isInGrace,
+  isOver,
+  isOvertime,
+  overtimeSeconds,
+  parseMinutes,
+  parseStoredRun,
+  sessionStamp,
+  startRun,
+  suggestBreak,
+  workedMinutes,
+  BREAK_MAX,
+  BREAK_MIN,
+  WORK_MAX,
+  WORK_MIN,
+  type FocusRun,
+} from '../lib/focus';
 import { fmtDuration, nowMinutes, today } from '../lib/time';
 import { makeId } from './seed';
 import { useStore } from './store';
@@ -33,6 +53,8 @@ export function saveRun(run: FocusRun | null): void {
 export interface FocusPrefs {
   work: number;
   brk: number;
+  /** Tự động đếm 10s rồi chuyển sang giờ nghỉ sau khi hết giờ làm (mặc định true). */
+  autoBreak: boolean;
 }
 
 export function loadPrefs(): FocusPrefs {
@@ -40,16 +62,18 @@ export function loadPrefs(): FocusPrefs {
     const o = JSON.parse(localStorage.getItem(workspaceKey(PREFS_KEY)) ?? 'null') as Partial<Record<keyof FocusPrefs, unknown>> | null;
     const work = parseMinutes(String(o?.work), WORK_MIN, WORK_MAX);
     const brk = parseMinutes(String(o?.brk), BREAK_MIN, BREAK_MAX);
-    if (work !== null && brk !== null) return { work, brk };
+    const autoBreak = typeof o?.autoBreak === 'boolean' ? o.autoBreak : true;
+    if (work !== null && brk !== null) return { work, brk, autoBreak };
   } catch {
     /* dùng mặc định */
   }
-  return { work: 25, brk: 5 };
+  return { work: 25, brk: 5, autoBreak: true };
 }
 
-export function savePrefs(p: FocusPrefs): void {
+export function savePrefs(p: { work: number; brk: number; autoBreak?: boolean }): void {
   try {
-    localStorage.setItem(workspaceKey(PREFS_KEY), JSON.stringify(p));
+    const next: FocusPrefs = { work: p.work, brk: p.brk, autoBreak: p.autoBreak ?? loadPrefs().autoBreak };
+    localStorage.setItem(workspaceKey(PREFS_KEY), JSON.stringify(next));
   } catch {
     /* bỏ qua */
   }
@@ -75,31 +99,108 @@ function recordSession(run: FocusRun, minutes: number, endedAt: number, message:
 }
 
 /**
- * Hết giờ một giai đoạn. Phiên làm được ghi vào lịch sử, rồi phiên chuyển sang trạng thái "đã xong, chờ chọn".
+ * Hết giờ một giai đoạn (hoặc chạm trần 5g đếm dư flow).
+ * Phiên làm được ghi vào lịch sử, rồi phiên chuyển sang trạng thái "đã xong, chờ chọn".
  * Gọi lại nhiều lần (hai tab, React chạy hiệu ứng hai lần) không ghi trùng vì đọc lại trạng thái đã lưu.
  */
 export function finishRun(run: FocusRun, now: number = Date.now()): FocusRun {
   const stored = loadRun();
-  if (stored?.ended || run.ended || !isOver(run, now)) return stored?.ended ? stored : run;
-  const ended: FocusRun = { ...run, ended: true };
+  if (stored?.ended || run.ended) return stored?.ended ? stored : run;
+  const capped = isFlowCapped(run, now);
+  if (!isOver(run, now) && !capped) return run;
+  const { graceEnd: _g, overSec: _os, ...base } = run;
+  const ended: FocusRun = { ...base, ended: true };
+  if (run.overtime) ended.overSec = overtimeSeconds(run, now);
   saveRun(ended);
   if (run.phase === 'work') {
-    const minutes = Math.max(1, workedMinutes(run, run.end));
-    recordSession(run, minutes, run.end, (t) => `Xong ${fmtDuration(minutes)} cho “${t}”. Đã ghi vào hôm nay.`);
+    const endAt = capped ? flowCapAt(run) : run.end;
+    const minutes = Math.max(1, workedMinutes(run, endAt));
+    recordSession(run, minutes, endAt, (t) => `Xong ${fmtDuration(minutes)} cho “${t}”. Đã ghi vào hôm nay.`);
   }
   return ended;
 }
 
+/** Bắt đầu 10s chờ trước khi tự động chuyển sang giờ nghỉ. Trả về null nếu tab khác đã chuyển. */
+export function enterGrace(run: FocusRun, now: number = Date.now()): FocusRun | null {
+  const stored = loadRun();
+  if (stored && (stored.ended || stored.overtime || stored.graceEnd !== undefined || stored.phase !== 'work')) return null;
+  if (run.phase !== 'work' || !isOver(run, now)) return null;
+  const next: FocusRun = { ...(stored ?? run), graceEnd: now + GRACE_SEC * 1000 };
+  saveRun(next);
+  return next;
+}
+
+/** Kết thúc giai đoạn chờ 10s khi máy vừa thức dậy muộn (chỉ ghi phiên làm, không tự bật giờ nghỉ). */
+export function finishGrace(run: FocusRun): FocusRun {
+  const stored = loadRun();
+  const cur = stored ?? run;
+  if (cur.ended || !isInGrace(cur)) return cur;
+  const { graceEnd: _g, ...rest } = cur;
+  const ended: FocusRun = { ...rest, ended: true };
+  saveRun(ended);
+  const minutes = Math.max(1, workedMinutes(cur, cur.end));
+  recordSession(cur, minutes, cur.end, (t) => `Xong ${fmtDuration(minutes)} cho “${t}”. Đã ghi vào hôm nay.`);
+  return ended;
+}
+
+/** Chuyển sang chế độ đếm dư thời gian khi đang flow (từ 0:00 hoặc từ 10s chờ). */
+export function enterOvertime(run: FocusRun, now: number = Date.now()): FocusRun | null {
+  const stored = loadRun();
+  const cur = stored ?? run;
+  if (cur.ended || cur.overtime || cur.phase !== 'work') return null;
+  if (!isOver(cur, now) && !isInGrace(cur)) return null;
+  const { graceEnd: _g, left: _l, ...rest } = cur;
+  const overNow = Math.max(0, Math.floor((now - rest.end) / 1000));
+  const next: FocusRun = { ...rest, overtime: true, flowPing: Math.floor(overNow / FLOW_PING_SEC) };
+  saveRun(next);
+  return next;
+}
+
+/** Ghi lại cột mốc 15p đếm dư vừa phát chuông nhẹ (chỉ một tab thực hiện thành công). */
+export function markFlowPing(run: FocusRun, pingCount: number): boolean {
+  const stored = loadRun();
+  const cur = stored ?? run;
+  if (!isOvertime(cur) || (cur.flowPing ?? 0) >= pingCount) return false;
+  saveRun({ ...cur, flowPing: pingCount });
+  return true;
+}
+
+/** Chuyển từ phiên làm (hoặc 10s chờ / đang flow) sang giờ nghỉ và ghi nhận tổng phút thực tế một lần. */
+export function completeWorkToBreak(run: FocusRun, now: number = Date.now()): FocusRun | null {
+  const stored = loadRun();
+  const cur = stored ?? run;
+  if (cur.phase !== 'work') return null;
+  const brkMin = Math.max(1, cur.brk || suggestBreak(cur.work));
+  const brkRun = startRun({ phase: 'break', minutes: brkMin, title: cur.title, labelId: cur.labelId, work: cur.work, brk: cur.brk }, now);
+  if (cur.ended) {
+    saveRun(brkRun);
+    return brkRun;
+  }
+  const capped = isOvertime(cur) && isFlowCapped(cur, now);
+  const endAt = isOvertime(cur) ? (capped ? flowCapAt(cur) : now) : cur.end;
+  const minutes = Math.max(1, workedMinutes(cur, endAt));
+  saveRun(brkRun);
+  recordSession(cur, minutes, endAt, (t) => `Xong ${fmtDuration(minutes)} cho “${t}”. Bắt đầu nghỉ ${brkMin} phút.`);
+  return brkRun;
+}
+
 /**
- * Dừng hẳn. Đang làm dở thì phần đã làm (từ 1 phút) vẫn được ghi lại.
+ * Dừng hẳn. Đang làm dở thì phần đã làm (từ 1 phút) vẫn được ghi lại; nếu đã qua mốc dự kiến (đang chờ/flow) thì ghi đủ tổng phút.
  * Trả về số phút đã ghi (0 nếu không ghi).
  */
 export function stopRun(run: FocusRun, now: number = Date.now()): number {
+  const stored = loadRun();
+  const cur = stored && stored.end === run.end ? stored : run;
   saveRun(null);
-  if (run.ended || run.phase !== 'work') return 0;
-  const minutes = workedMinutes(run, now);
+  if (cur.ended || cur.phase !== 'work') return 0;
+  const done = isInGrace(cur) || isOvertime(cur);
+  const capped = isOvertime(cur) && isFlowCapped(cur, now);
+  const endAt = isInGrace(cur) ? cur.end : capped ? flowCapAt(cur) : now;
+  const minutes = done ? Math.max(1, workedMinutes(cur, endAt)) : workedMinutes(cur, endAt);
   if (minutes >= 1) {
-    recordSession(run, minutes, now, () => `Đã dừng sớm sau ${fmtDuration(minutes)} và lưu vào hôm nay.`);
+    recordSession(cur, minutes, endAt, (t) =>
+      done ? `Xong ${fmtDuration(minutes)} cho “${t}”. Đã ghi vào hôm nay.` : `Đã dừng sớm sau ${fmtDuration(minutes)} và lưu vào hôm nay.`,
+    );
     return minutes;
   }
   useStore.getState().say('Đã dừng phiên (chưa đủ 1 phút nên chưa ghi lại).');

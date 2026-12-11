@@ -33,6 +33,11 @@
 .m-fc-stage.is-pause .m-fc-aura {
   opacity: 0.45;
 }
+.m-fc-stage.is-over .m-fc-aura {
+  --a1: rgba(255, 202, 98, 0.3);
+  --a2: rgba(244, 162, 72, 0.09);
+  opacity: 1;
+}
 .m-fc-stage.is-brk .m-fc-aura {
   --a1: rgba(124, 227, 176, 0.26);
   --a2: rgba(82, 188, 136, 0.08);
@@ -94,6 +99,9 @@
 .m-fc-phase.brk {
   color: #9BF0C6;
 }
+.m-fc-phase.over {
+  color: #FFD98A;
+}
 .m-fc-pdot {
   width: 6px;
   height: 6px;
@@ -117,6 +125,104 @@
 }
 .m-fc-stage.is-brk .m-focus-time {
   color: #A8F5CE;
+}
+.m-fc-stage.is-over .m-focus-time {
+  color: #FFE5A3;
+  font-size: clamp(40px, 7.6dvh, 58px);
+}
+.m-fc-grace-bar {
+  width: 88px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.m-fc-grace-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #FFE49E, #FFB45C);
+  transform-origin: left center;
+  transition: transform 0.9s linear;
+}
+.m-fc-autotog {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(232, 239, 252, 0.86);
+}
+.m-fc-autotog .sw {
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.m-fc-autotog .sw i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.82);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
+}
+.m-fc-autotog.is-on .sw {
+  background: rgba(255, 210, 122, 0.45);
+}
+.m-fc-autotog.is-on .sw i {
+  transform: translateX(12px);
+  background: #FFE8B0;
+}
+.m-fc-autorow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.m-fc-info {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(232, 239, 252, 0.9);
+  font-size: 13px;
+  font-weight: 800;
+}
+.m-fc-tip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(11, 19, 38, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: rgba(232, 239, 252, 0.92);
+  z-index: 5;
+}
+.m-fc-flow {
+  background: rgba(255, 212, 130, 0.14);
+  border: 1px solid rgba(255, 212, 130, 0.38);
+  color: #FFE8B0;
 }
 
 /* 5 viên nhịp kính trong pill tiến độ hôm nay */

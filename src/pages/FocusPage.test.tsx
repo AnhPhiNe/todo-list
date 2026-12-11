@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FocusPage } from './FocusPage';
 import { MobileFocus } from '../mobile/MobileFocus';
+import { startRun } from '../lib/focus';
 import { today } from '../lib/time';
+import { loadPrefs, loadRun, saveRun } from '../store/focus';
 import { seedData } from '../store/seed';
 import { useStore } from '../store/store';
 
@@ -63,6 +65,51 @@ describe('Trang Tập trung — Desktop', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(container.querySelector('.sndbox.show')).toBeNull();
   });
+
+  it('lưu công tắc Tự động nghỉ sau 10s, hỗ trợ 10s chờ và chuyển sang Đang flow đếm dư', () => {
+    render(
+      <MemoryRouter initialEntries={['/tap-trung']}>
+        <FocusPage />
+      </MemoryRouter>,
+    );
+    const sw = screen.getByRole('switch', { name: /Tự động nghỉ sau 10s/ });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(sw);
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    expect(loadPrefs().autoBreak).toBe(false);
+
+    const now = Date.now();
+    const base = startRun({ phase: 'work', minutes: 25, title: 'Đọc sách', labelId: 'viec', work: 25, brk: 5 }, now - 25 * 60_000);
+    act(() => {
+      saveRun({ ...base, graceEnd: now + 8000 });
+    });
+
+    expect(screen.getByRole('button', { name: 'Nghỉ ngay (5p)' })).toBeInTheDocument();
+    expect(screen.getByText(/Nghỉ 5 phút sẽ tự bắt đầu sau/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đang flow, làm tiếp' }));
+    expect(screen.getByText(/Đang flow/)).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent(/^\+\d+:\d{2}$/);
+    expect(screen.getByRole('button', { name: 'Nghỉ 5 phút' })).toBeInTheDocument();
+    expect(loadRun()?.overtime).toBe(true);
+  });
+
+  it('khi đang flow +12p bấm Nghỉ sẽ ghi 1 phiên 37 phút và mở giờ nghỉ', () => {
+    const now = Date.now();
+    const base = startRun({ phase: 'work', minutes: 25, title: 'Viết báo cáo', labelId: 'viec', work: 25, brk: 5 }, now - 37 * 60_000);
+    saveRun({ ...base, overtime: true });
+
+    render(
+      <MemoryRouter initialEntries={['/tap-trung']}>
+        <FocusPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('timer')).toHaveTextContent('+12:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Nghỉ 5 phút' }));
+    const sessions = useStore.getState().data.focus;
+    expect(sessions[sessions.length - 1]).toMatchObject({ minutes: 37, title: 'Viết báo cáo' });
+    expect(screen.getByText('Giờ nghỉ nhẹ')).toBeInTheDocument();
+  });
 });
 
 describe('Trang Tập trung — Mobile', () => {
@@ -87,5 +134,27 @@ describe('Trang Tập trung — Mobile', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Tạm dừng/ }));
     expect(container.querySelector('.m-fc-snd.is-on .fc-eq')).toBeNull();
+  });
+
+  it('mobile hỗ trợ bật/tắt Tự động nghỉ, 10s chờ và đếm dư flow', () => {
+    render(
+      <MemoryRouter initialEntries={['/tap-trung']}>
+        <MobileFocus />
+      </MemoryRouter>,
+    );
+    const sw = screen.getByRole('switch', { name: /Tự động nghỉ sau 10s/ });
+    fireEvent.click(sw);
+    expect(loadPrefs().autoBreak).toBe(false);
+
+    const now = Date.now();
+    const base = startRun({ phase: 'work', minutes: 25, title: 'Học từ vựng', labelId: 'hoc', work: 25, brk: 5 }, now - 25 * 60_000);
+    act(() => {
+      saveRun({ ...base, graceEnd: now + 9000 });
+    });
+    expect(screen.getByRole('button', { name: 'Nghỉ ngay (5p)' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đang flow, làm tiếp' }));
+    expect(screen.getByRole('timer')).toHaveTextContent(/^\+\d+:\d{2}$/);
+    expect(screen.getByRole('button', { name: 'Nghỉ 5p' })).toBeInTheDocument();
   });
 });

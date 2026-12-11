@@ -1,4 +1,6 @@
 import {
+  FLOW_PING_SEC,
+  GRACE_SEC,
   canExtend,
   dayStats,
   extendRun,
@@ -7,10 +9,17 @@ import {
   focusChoices,
   fractionLeft,
   goalDots,
+  graceSeconds,
+  isFlowCapped,
+  isGraceOver,
+  isInGrace,
   isOver,
+  isOvertime,
+  isPaused,
   labelOfTitle,
   leftSeconds,
   nextOnCalendar,
+  overtimeSeconds,
   parseFocusParams,
   parseMinutes,
   parseStoredRun,
@@ -19,6 +28,7 @@ import {
   sessionStamp,
   startRun,
   suggestBreak,
+  tabTitleForRun,
   workedMinutes,
   RUN_MAX_SEC,
 } from './focus';
@@ -175,5 +185,56 @@ describe('tham số đường dẫn', () => {
     expect(parseFocusParams(new URLSearchParams('min=abc')).work).toBeNull();
     expect(parseFocusParams(new URLSearchParams('min=0')).work).toBeNull();
     expect(parseFocusParams(new URLSearchParams(''))).toEqual({ title: '', labelId: null, work: null });
+  });
+});
+
+describe('10s chờ tự động nghỉ và đếm dư flow', () => {
+  it('đếm ngược 10s chờ và khóa bấm +5 phút / tạm dừng trong lúc chờ', () => {
+    const base = mk(25);
+    const graced = { ...base, graceEnd: base.end + GRACE_SEC * 1000 };
+    expect(isInGrace(graced)).toBe(true);
+    expect(isOver(graced, graced.end + 1000)).toBe(false);
+    expect(graceSeconds(graced, base.end)).toBe(10);
+    expect(graceSeconds(graced, base.end + 3500)).toBe(7);
+    expect(isGraceOver(graced, base.end + 9999)).toBe(false);
+    expect(isGraceOver(graced, base.end + 10000)).toBe(true);
+    expect(canExtend(graced)).toBe(false);
+    expect(pauseRun(graced, base.end + 2000)).toBe(graced);
+    expect(fractionLeft(graced, base.end + 5000)).toBeCloseTo(0.5, 5);
+  });
+
+  it('đếm dư flow tính tổng phút làm, tạm dừng giữ nguyên và chạm trần 5 giờ', () => {
+    const base = mk(25);
+    const flow = { ...base, overtime: true as const };
+    expect(isOvertime(flow)).toBe(true);
+    expect(leftSeconds(flow, base.end + 60_000)).toBe(0);
+    expect(overtimeSeconds(flow, base.end + 12 * 60_000)).toBe(12 * 60);
+    expect(workedMinutes(flow, base.end + 12 * 60_000)).toBe(37);
+    expect(fractionLeft(flow, base.end + 12 * 60_000)).toBe(1);
+    expect(canExtend(flow)).toBe(false);
+
+    const paused = pauseRun(flow, base.end + 185_000);
+    expect(isPaused(paused)).toBe(true);
+    expect(overtimeSeconds(paused, base.end + 999_000)).toBe(185);
+    const resumed = resumeRun(paused, base.end + 500_000);
+    expect(isPaused(resumed)).toBe(false);
+    expect(overtimeSeconds(resumed, base.end + 500_000)).toBe(185);
+    expect(overtimeSeconds(resumed, base.end + 505_000)).toBe(190);
+
+    expect(isFlowCapped(flow, base.end + (RUN_MAX_SEC - base.total) * 1000 - 1)).toBe(false);
+    expect(isFlowCapped(flow, base.end + (RUN_MAX_SEC - base.total) * 1000)).toBe(true);
+    expect(overtimeSeconds(flow, base.end + 99_999_999)).toBe(RUN_MAX_SEC - base.total);
+  });
+
+  it('đọc/lưu trạng thái chờ và đếm dư flow, tạo đúng tiêu đề tab', () => {
+    const base = mk(25);
+    const flow = { ...base, overtime: true as const, overSec: 90, flowPing: 1 };
+    expect(parseStoredRun(JSON.parse(JSON.stringify(flow)))).toEqual(flow);
+    expect(parseStoredRun({ ...base, overtime: true, overSec: -5 })).toBeNull();
+    expect(parseStoredRun({ ...base, graceEnd: base.end - 1 })).toBeNull();
+
+    expect(tabTitleForRun({ ...base, graceEnd: base.end + 10_000 }, base.end + 3000)).toBe('Nghỉ 5p sau 7s · Nhịp');
+    expect(tabTitleForRun({ ...base, overtime: true }, base.end + 65_000)).toBe('+1:05 · Đang flow');
+    expect(tabTitleForRun({ ...base, overtime: true }, base.end + FLOW_PING_SEC * 1000)).toBe('+15:00 · Nghỉ chút nhé?');
   });
 });

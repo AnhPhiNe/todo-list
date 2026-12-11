@@ -1,5 +1,5 @@
-import { startRun, pauseRun } from '../lib/focus';
-import { captureTask, finishRun, loadPrefs, loadRun, RUN_KEY, saveRun, savePrefs, stopRun } from './focus';
+import { FLOW_PING_SEC, startRun, pauseRun } from '../lib/focus';
+import { captureTask, completeWorkToBreak, enterGrace, enterOvertime, finishRun, loadPrefs, loadRun, markFlowPing, RUN_KEY, saveRun, savePrefs, stopRun } from './focus';
 import { useStore } from './store';
 
 const mk = (minutes = 25, title = 'Viết báo cáo', at = Date.now()) => startRun({ phase: 'work', minutes, title, labelId: 'viec', work: minutes, brk: 5 }, at);
@@ -79,11 +79,59 @@ describe('phiên tập trung trong kho', () => {
     expect(useStore.getState().data.tasks.length).toBe(n);
   });
 
-  it('nhớ mức thời lượng đã chọn, bỏ giá trị vô lý', () => {
-    expect(loadPrefs()).toEqual({ work: 25, brk: 5 });
-    savePrefs({ work: 40, brk: 0 });
-    expect(loadPrefs()).toEqual({ work: 40, brk: 0 });
+  it('nhớ mức thời lượng và tùy chọn tự động nghỉ, bỏ giá trị vô lý', () => {
+    expect(loadPrefs()).toEqual({ work: 25, brk: 5, autoBreak: true });
+    savePrefs({ work: 40, brk: 0, autoBreak: false });
+    expect(loadPrefs()).toEqual({ work: 40, brk: 0, autoBreak: false });
+    // Khi chỉ đổi thời lượng, tùy chọn tự động nghỉ không bị ghi đè mất
+    savePrefs({ work: 50, brk: 10 });
+    expect(loadPrefs()).toEqual({ work: 50, brk: 10, autoBreak: false });
     localStorage.setItem('nhip-focus-prefs', JSON.stringify({ work: 9999, brk: 5 }));
-    expect(loadPrefs()).toEqual({ work: 25, brk: 5 });
+    expect(loadPrefs()).toEqual({ work: 25, brk: 5, autoBreak: true });
+  });
+
+  it('từ 10s chờ chuyển sang đếm dư flow hoặc tự động nghỉ chỉ ghi đúng một phiên', () => {
+    const before = useStore.getState().data.focus.length;
+    const t0 = 1_700_000_000_000;
+    const r = mk(25, 'Viết báo cáo', t0);
+    saveRun(r);
+
+    const graced = enterGrace(r, r.end);
+    expect(graced?.graceEnd).toBe(r.end + 10_000);
+    // Gọi lại lần nữa (tab thứ 2) phải trả về null để tránh phát chuông trùng
+    expect(enterGrace(r, r.end)).toBeNull();
+    expect(useStore.getState().data.focus.length).toBe(before);
+
+    // Chọn "Đang flow, làm tiếp" sau 3 giây chờ -> cộng dồn sang overtime và chuyển sang nghỉ sau 12 phút
+    const flow = enterOvertime(graced!, r.end + 3000);
+    expect(flow?.overtime).toBe(true);
+    expect(flow?.graceEnd).toBeUndefined();
+    expect(markFlowPing(flow!, 1)).toBe(true);
+    expect(markFlowPing(flow!, 1)).toBe(false);
+
+    const brkRun = completeWorkToBreak(flow!, r.end + 12 * 60_000);
+    expect(brkRun?.phase).toBe('break');
+    const f = useStore.getState().data.focus;
+    expect(f.length).toBe(before + 1);
+    expect(f[f.length - 1]).toMatchObject({ minutes: 37, title: 'Viết báo cáo' });
+
+    // Nếu đang ở trạng thái đã kết thúc sẵn rồi mới bấm nghỉ thì không ghi trùng
+    const r2 = { ...mk(25, 'Ôn bài', t0 + 5_000_000), ended: true };
+    saveRun(r2);
+    const brk2 = completeWorkToBreak(r2, r2.end + 60_000);
+    expect(brk2?.phase).toBe('break');
+    expect(useStore.getState().data.focus.length).toBe(before + 1);
+  });
+
+  it('bấm Kết thúc khi đang flow dư giờ sẽ ghi tổng phút dự kiến + làm thêm', () => {
+    const before = useStore.getState().data.focus.length;
+    const t0 = 1_700_000_000_000;
+    const r = mk(25, 'Thiết kế UI', t0);
+    saveRun({ ...r, overtime: true });
+    expect(stopRun(loadRun()!, r.end + FLOW_PING_SEC * 1000)).toBe(40);
+    expect(loadRun()).toBeNull();
+    const f = useStore.getState().data.focus;
+    expect(f.length).toBe(before + 1);
+    expect(f[f.length - 1]).toMatchObject({ minutes: 40, title: 'Thiết kế UI' });
   });
 });
