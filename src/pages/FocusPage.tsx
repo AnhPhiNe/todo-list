@@ -484,19 +484,6 @@ export function FocusPage() {
                 </button>
               </div>
               {custom && !active && <CustomRow work={work} brk={brk} autoFocus={customFocus} onWork={(n) => setMode(n, brk)} onBrk={(n) => setMode(work, n)} />}
-              {!active && (
-                <div className="fc-autobreak-wrap">
-                  <button type="button" role="switch" aria-checked={autoBreak} className={'fc-autobreak' + (autoBreak ? ' on' : '')} onClick={toggleAutoBreak}>
-                    <span className="sw" aria-hidden="true">
-                      <i />
-                    </span>
-                    <span>Tự động nghỉ sau 10s</span>
-                  </button>
-                  <button type="button" className="fc-info" aria-label="Giải thích: Tự động nghỉ sau 10s" data-tip={AUTO_BREAK_TIP}>
-                    !
-                  </button>
-                </div>
-              )}
             </div>
 
             <div className="ctl">
@@ -568,9 +555,9 @@ export function FocusPage() {
               )}
             </div>
 
-            {!ended && !inGrace && (
+            {active && !ended && (
               <div className="kbd-hint" aria-hidden="true">
-                Bấm <kbd>Space</kbd> để {active ? (paused ? 'tiếp tục' : 'tạm dừng') : 'bắt đầu nhanh'}
+                Bấm <kbd>Space</kbd> để {paused ? 'tiếp tục' : 'tạm dừng'}
               </div>
             )}
           </div>
@@ -614,6 +601,17 @@ export function FocusPage() {
                   </svg>
                 )}
                 Âm thanh nền · <span>{sndLabel}</span>
+              </button>
+            </div>
+            <div className="fc-autobreak-wrap">
+              <button type="button" role="switch" aria-checked={autoBreak} aria-label="Tự động nghỉ sau 10s" className={'fc-autobreak' + (autoBreak ? ' on' : '')} onClick={toggleAutoBreak}>
+                <span className="sw" aria-hidden="true">
+                  <i />
+                </span>
+                <span>Tự nghỉ</span>
+              </button>
+              <button type="button" className="fc-info" aria-label="Giải thích: Tự động nghỉ sau 10s" data-tip={AUTO_BREAK_TIP}>
+                !
               </button>
             </div>
             <label className="cap">

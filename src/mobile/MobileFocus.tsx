@@ -324,22 +324,6 @@ export function MobileFocus() {
                   {isCustom ? `${work}p` : 'Tùy chỉnh'}
                 </button>
               </div>
-              <div className="m-fc-autorow">
-                <button type="button" role="switch" aria-checked={autoBreak} className={'m-fc-autotog' + (autoBreak ? ' is-on' : '')} onClick={toggleAutoBreak}>
-                  <span className="sw" aria-hidden="true">
-                    <i />
-                  </span>
-                  <span>Tự động nghỉ sau 10s</span>
-                </button>
-                <button type="button" className="m-fc-info" aria-label="Giải thích: Tự động nghỉ sau 10s" aria-expanded={tipOpen} onClick={() => setTipOpen((o) => !o)}>
-                  !
-                </button>
-                {tipOpen && (
-                  <div className="m-fc-tip" role="status">
-                    Bật: hết giờ làm, đếm 10s rồi tự vào giờ nghỉ. Tắt: đồng hồ tự đếm thêm khi bạn đang flow, đến khi bạn bấm nghỉ.
-                  </div>
-                )}
-              </div>
             </>
           )}
 
@@ -541,6 +525,22 @@ export function MobileFocus() {
             <button type="button" className="m-icon-btn m-glass" style={{ width: 48, height: 48, fontSize: 20, fontWeight: 800 }} onClick={() => setCustomMin((m) => Math.min(120, m + 5))}>
               +
             </button>
+          </div>
+          <div className="m-fc-autorow">
+            <button type="button" role="switch" aria-checked={autoBreak} className={'m-fc-autotog' + (autoBreak ? ' is-on' : '')} onClick={toggleAutoBreak}>
+              <span className="sw" aria-hidden="true">
+                <i />
+              </span>
+              <span>Tự động nghỉ sau 10s</span>
+            </button>
+            <button type="button" className="m-fc-info" aria-label="Giải thích: Tự động nghỉ sau 10s" aria-expanded={tipOpen} onClick={() => setTipOpen((o) => !o)}>
+              !
+            </button>
+            {tipOpen && (
+              <div className="m-fc-tip" role="status">
+                Bật: hết giờ làm, đếm 10s rồi tự vào giờ nghỉ. Tắt: đồng hồ tự đếm thêm khi bạn đang flow, đến khi bạn bấm nghỉ.
+              </div>
+            )}
           </div>
           <button
             type="button"

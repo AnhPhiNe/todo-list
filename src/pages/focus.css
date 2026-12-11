@@ -68,7 +68,7 @@
 .pg-focus .presets-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;overflow:hidden;max-height:190px;opacity:1;transition:max-height .34s var(--fc-out),opacity .22s ease,margin .34s var(--fc-out)}
 .pg-focus.act .presets-wrap{max-height:0;opacity:0;margin:-6px 0;pointer-events:none}
 .pg-focus:not(.act) .presets-wrap{overflow:visible}
-.pg-focus .fc-autobreak{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:4px 11px 4px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:600 12px var(--fb);color:var(--tx2);transition:background .16s,border-color .16s,color .16s}
+.pg-focus .fc-autobreak{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 6px 0 4px;border-radius:14px;background:transparent;border:0;font:600 13px var(--fb);color:var(--tx2);transition:color .16s}
 .pg-focus .fc-autobreak:hover{background:rgba(255,255,255,.09);color:#fff}
 .pg-focus .fc-autobreak .sw{width:28px;height:16px;border-radius:99px;background:rgba(255,255,255,.16);padding:2px;display:inline-flex;align-items:center;transition:background .2s}
 .pg-focus .fc-autobreak .sw i{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.8);transition:transform .2s var(--fc-out),background .2s}
@@ -91,7 +91,7 @@
 .pg-focus .kbd-hint kbd{font:700 10.5px var(--fb);padding:1px 6px;border-radius:5px;margin:0 2px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);color:var(--tx2)}
 
 /* Thanh công cụ đáy + Popover Âm thanh nền nổi (không xô lệch đồng hồ!) */
-.pg-focus .tools{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;z-index:10;margin-top:2px;width:100%;max-width:540px}
+.pg-focus .tools{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;z-index:10;margin-top:2px;width:100%;max-width:680px}
 .pg-focus .snd-anchor{position:relative;flex:none}
 .pg-focus .sndbox{position:absolute;bottom:54px;left:0;z-index:26;width:max-content;max-width:min(520px,calc(100vw - 64px));display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:20px;background:rgba(11,19,38,.96);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 54px -16px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.12);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(6px) scale(.98);transition:opacity .18s ease,transform .22s var(--fc-out),visibility 0s .22s}
 .pg-focus .sndbox.show{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);transition:opacity .18s ease,transform .22s var(--fc-out)}

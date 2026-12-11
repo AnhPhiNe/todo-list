@@ -142,9 +142,10 @@ describe('Trang Tập trung — Mobile', () => {
         <MobileFocus />
       </MemoryRouter>,
     );
-    const sw = screen.getByRole('switch', { name: /Tự động nghỉ sau 10s/ });
-    fireEvent.click(sw);
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chỉnh' }));
+    fireEvent.click(screen.getByRole('switch', { name: /Tự động nghỉ sau 10s/ }));
     expect(loadPrefs().autoBreak).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
     const now = Date.now();
     const base = startRun({ phase: 'work', minutes: 25, title: 'Học từ vựng', labelId: 'hoc', work: 25, brk: 5 }, now - 25 * 60_000);
