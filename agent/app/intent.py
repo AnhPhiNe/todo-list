@@ -564,6 +564,7 @@ class TurnReview:
             if error := self.review_final(ctx, raw):
                 return error
         ctx.declared_action = self.requests[key]["action"] if writing and key in self.requests else None
+        ctx.declared_group = bool(writing and key in self.requests and self.requests[key]["scope"] == "group")
         # Compare explicit consent with the normalized arguments before generic rule validation.
         if self.fixed and name == "propose_remember" and key in self.requests:
             from .tools import ProposeRememberArgs

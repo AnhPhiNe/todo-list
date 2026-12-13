@@ -202,7 +202,17 @@ def rule_digits_error(r: Rule, quote: str, message: str, text: str, dates: tuple
 
     quoted, said = digit_tokens(quote), digit_tokens(message)
     source = (quoted if +quoted else said).copy()
-    if +source:
+    # Các số chỉ là thứ ("thứ 5") hay ngày hiệu lực thì người dùng nói giờ bằng chữ ("chiều"): để sổ yêu cầu đối chiếu.
+    rest = source.copy()
+    for code in r.days or []:
+        if code != "cn":
+            take(rest, [DAY_CODES.index(code) + 2])
+    for iso in dates:
+        if iso:
+            d = date.fromisoformat(iso)
+            take(rest, [d.day])
+            take(rest, [d.month])
+    if +rest:
         for c in clocks:
             if not take(source, hour_forms(c)):
                 return f"giờ {fmt_clock(c)} của luật không có trong lời người dùng"

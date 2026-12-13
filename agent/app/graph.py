@@ -189,7 +189,8 @@ def _validate_ops(
             if not err and t:
                 # bất biến 1 và 3 phát lại trên ảnh chụp sạch: kế hoạch tuần mang cờ group (chọn cả nhóm cùng tên)
                 kind = "plan" if "group" in a else op.type
-                found = target_error(ctx, kind, t.id, a.get("evidence"), a.get("group") is True, destination_of(op.type, a))
+                group, bulk = a.get("group") is True, a.get("declared_group") is True
+                found = target_error(ctx, kind, t.id, a.get("evidence"), group, destination_of(op.type, a), bulk)
                 err = found["error"] if found else None
             if not err and t:
                 task_seen = t.id
@@ -199,7 +200,12 @@ def _validate_ops(
             err, t = update_task_error(ctx, a)
             if not err and t and t.id in seen_tasks:
                 err = "hai đề xuất cho cùng một việc"
-            if not err and t and (found := target_error(ctx, "update_task", t.id, a.get("evidence"), False, destination_of(op.type, a))):
+            bulk = a.get("declared_group") is True
+            if (
+                not err
+                and t
+                and (found := target_error(ctx, "update_task", t.id, a.get("evidence"), False, destination_of(op.type, a), bulk))
+            ):
                 err = found["error"]
             if not err and t:
                 a = _with_peers(ctx, a, t)

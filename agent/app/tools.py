@@ -163,6 +163,8 @@ class Ctx:
     reviewed_slots: set[tuple[str, int, int]] | None = None
     # hành động mô hình đã khai báo trong sổ yêu cầu (intent.TurnReview) cho lời gọi đề xuất này; None khi không có sổ
     declared_action: str | None = None
+    # mục sổ yêu cầu của lời gọi này là cả nhóm (scope=group hay action=plan): chọn theo tập, không gọi tên từng việc
+    declared_group: bool = False
     # mục trên thẻ cũ chưa duyệt (mã "<lượt>.<op_id>" -> nội dung), đọc từ ghi chú "[Kết quả: … chưa duyệt …]" của lịch sử
     pending_cards: dict[str, str] = field(default_factory=dict)
     # mã các mục thẻ cũ mô hình đã rút lại (withdraw_pending.pending_ids): app chỉ đóng đúng các mục này
@@ -707,11 +709,17 @@ def peers(ctx: Ctx, t: Task, kind: str | None = None) -> list[Task]:
     """Việc chưa xong (và buổi lặp ảo trong khoảng xét) cùng tên đã bỏ dấu với t, trừ chính t.
     kind="schedule": chỉ việc chưa có giờ (xếp giờ chỉ áp cho việc chưa có giờ); kind="plan": cùng trạng thái giờ với t."""
     key = _norm(t.title)
-    out = [x for x in ctx.snap.tasks if x.id != t.id and x.status != "done" and _norm(x.title) == key]
+    # Các buổi của CÙNG một chuỗi lặp khác nhau ở ngày (thẻ nêu rõ ngày giờ gốc), không phải việc cùng tên khác nhau.
+    own = t.repeat_series_id or (t.id.split(":", 1)[0] if ":" in t.id else None)
+
+    def sibling(x: Task) -> bool:
+        return own is not None and (x.repeat_series_id == own or x.id.startswith(f"{own}:"))
+
+    out = [x for x in ctx.snap.tasks if x.id != t.id and x.status != "done" and _norm(x.title) == key and not sibling(x)]
     if any(_norm(s.title) == key for s in ctx.snap.task_series):
         seen = {x.id for x in out}
         for day in _peer_days(ctx, t):
-            out += [v for v in ctx.virtual_on(day) if v.id != t.id and v.id not in seen and _norm(v.title) == key]
+            out += [v for v in ctx.virtual_on(day) if v.id != t.id and v.id not in seen and _norm(v.title) == key and not sibling(v)]
     timed = t.status == "scheduled" and t.start is not None
     if kind == "schedule" or (kind == "plan" and not timed):
         out = [x for x in out if not (x.status == "scheduled" and x.start is not None)]
@@ -813,6 +821,34 @@ def _ask_which(ctx: Ctx, message: str, cands: list[Task], **details: Any) -> dic
     )
 
 
+def _siblings(ctx: Ctx, t: Task) -> list[Task]:
+    """Các buổi khác (chưa xong) của cùng chuỗi lặp với buổi t, trong khoảng ngày quanh t."""
+    own = t.repeat_series_id or (t.id.split(":", 1)[0] if ":" in t.id else None)
+    if own is None:
+        return []
+    out = {x.id: x for x in ctx.snap.tasks if x.id != t.id and x.status != "done" and x.repeat_series_id == own}
+    for day in _peer_days(ctx, t):
+        out.update({v.id: v for v in ctx.virtual_on(day) if v.id != t.id and v.id.startswith(f"{own}:")})
+    return [x for x in out.values() if x.date]
+
+
+def sibling_error(ctx: Ctx, t: Task, destination: dict[str, Any]) -> dict[str, Any] | None:
+    """Buổi lặp khác nhau ở ngày (thẻ nêu ngày giờ gốc), nên không cần evidence như việc cùng tên. Nhưng nếu sau khi trừ số của
+    đích và của chính buổi t, lời người dùng còn số ngày hay thứ của MỘT buổi khác cùng chuỗi ("dời buổi thứ 3 sang thứ 5"
+    mà chọn buổi thứ 5) thì hỏi lại."""
+    if not ctx.user_message or not t.date or not _valid_date(t.date):
+        return None
+    pool = memory.digit_tokens(ctx.user_message)
+    for key, value in destination.items():
+        if key in ("date", "start") and value not in (None, ""):
+            _take_forms(pool, _number_forms(key, value))
+    _take_forms(pool, _number_forms("date", t.date))
+    named = [x for x in _siblings(ctx, t) if x.date != t.date and any(all(pool[n] > 0 for n in f) for f in _number_forms("date", x.date))]
+    if not named:
+        return None
+    return _ask_which(ctx, "Người dùng nói ngày hay thứ của một buổi khác trong chuỗi này. Chọn đúng buổi đó hoặc hỏi lại.", [t, *named])
+
+
 def selection_error(
     ctx: Ctx,
     task_id: Any,
@@ -827,7 +863,9 @@ def selection_error(
     if group or not ctx.user_message or not isinstance(task_id, str) or not (t := ctx.task(task_id)):
         return None
     others = distinct_peers(ctx, t, kind)
-    if not others or not (problem := _evidence_problem(ctx, t, [t, *others], evidence, destination or {})):
+    if not others:
+        return sibling_error(ctx, t, destination or {})
+    if not (problem := _evidence_problem(ctx, t, [t, *others], evidence, destination or {})):
         return None
     return _ask_which(ctx, problem, [t, *others])
 
@@ -897,14 +935,22 @@ def alias_error(
 
 
 def target_error(
-    ctx: Ctx, kind: str, task_id: Any, evidence: dict[str, Any] | None, group: bool = False, destination: dict[str, Any] | None = None
+    ctx: Ctx,
+    kind: str,
+    task_id: Any,
+    evidence: dict[str, Any] | None,
+    group: bool = False,
+    destination: dict[str, Any] | None = None,
+    bulk: bool = False,
 ) -> dict[str, Any] | None:
-    """Chốt chặn chung (run_tool và guard_ops): biệt danh trước, rồi việc cùng tên, rồi việc khác tên cùng chủ đề."""
+    """Chốt chặn chung (run_tool và guard_ops): biệt danh trước, rồi việc cùng tên, rồi việc khác tên cùng chủ đề.
+    bulk: yêu cầu khai báo cả nhóm ("dời hết việc chiều nay"): người dùng chọn theo tập nên không đòi gọi tên từng việc;
+    việc cùng tên vẫn cần bằng chứng như thường."""
     err, named = alias_error(ctx, task_id, evidence, destination)
     if err or named:
         return err
     return selection_error(ctx, task_id, evidence, group, destination=destination, kind=kind) or name_error(
-        ctx, task_id, evidence, group, destination
+        ctx, task_id, evidence, group or bulk, destination
     )
 
 
@@ -977,6 +1023,8 @@ def topic_rivals(ctx: Ctx, t: Task, evidence: dict[str, Any] | None = None, dest
 
 
 def rival_args(ctx: Ctx, t: Task, evidence: Any = None, destination: dict[str, Any] | None = None) -> dict[str, Any]:
+    if ctx.declared_group:
+        return {}  # chọn theo tập người dùng nói, không phải đoán một việc theo chữ
     ev = evidence.model_dump(exclude_none=True) if isinstance(evidence, BaseModel) else evidence
     rivals = topic_rivals(ctx, t, ev, destination)
     if rivals:
@@ -1077,6 +1125,8 @@ def _new_label_text(args: dict[str, Any]) -> str:
 
 def _new_op(ctx: Ctx, type_: str, args: dict[str, Any], preview: str, risk: str = "low") -> Op:
     ctx.last_draft_number = max(ctx.last_draft_number, len(ctx.ops)) + 1
+    if ctx.declared_group and type_ in ("schedule", "move", "complete", "update_task"):
+        args = {**args, "declared_group": True}  # guard_ops phát lại kiểm tra gọi tên đúng như lúc soạn
     op = Op(id=f"op{ctx.last_draft_number}", type=type_, args=args, preview=preview, risk=risk)  # type: ignore[arg-type]
     ctx.ops.append(op)
     return op
@@ -3825,7 +3875,7 @@ def _target_check(ctx: Ctx, name: str, args: Any) -> dict[str, Any] | None:
     if name in _TARGET_TOOLS:
         kind = _TARGET_TOOLS[name]
         evidence = args.evidence.model_dump(exclude_none=True) if args.evidence else None
-        return target_error(ctx, kind, args.task_id, evidence, destination=destination_of(kind, args.model_dump()))
+        return target_error(ctx, kind, args.task_id, evidence, destination=destination_of(kind, args.model_dump()), bulk=ctx.declared_group)
     if name == "propose_week_plan" and args.task_ids and not args.preview_only:
         chosen = set(args.task_ids)
         evidence = {k: v.model_dump(exclude_none=True) for k, v in (args.evidence or {}).items()}
