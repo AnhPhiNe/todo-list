@@ -72,11 +72,11 @@ def test_revising_one_draft_never_reuses_its_approval_id(snap):
         "finalize_plan",
         {
             "ready_ids": [revised],
-            "deferred": [{"draft_id": other, "title": "Soạn slide", "reason": "Cần chọn ngày"}],
+            "deferred": [{"draft_id": other, "title": "Soạn slide", "reason": "needs_date"}],
         },
     )["ok"]
     assert [o.id for o in ctx.ops] == [revised]
-    assert "Soạn slide: Cần chọn ngày" in ctx.follow_up
+    assert "Soạn slide: Cần bạn chọn ngày." in ctx.follow_up
 
 
 def test_question_alone_cannot_silently_discard_scheduled_work(snap):
@@ -119,12 +119,18 @@ def test_partial_calendar_cannot_report_a_missing_day_as_free(snap):
     assert "trùng" in result["error"].lower()
 
 
-def test_no_memory_consent_from_a_short_refusal_or_an_unrelated_yes():
-    said = HumanMessage("Tối thứ ba mình học tiếng Anh")
-    assert last_user_text([said, AIMessage("Bạn muốn mình nhớ luôn không?"), HumanMessage("Đừng nhớ")]) == "Đừng nhớ"
-    assert last_user_text([said, AIMessage("Bạn muốn xem lịch không?"), HumanMessage("Có")]) == "Có"
-    assert last_user_text([said, AIMessage("Dời buổi họp nhóm?"), HumanMessage("Có")]) == "Có"
-    assert last_user_text([said, AIMessage("Mình nhớ rồi. Xem lịch nhé?"), HumanMessage("Có")]) == "Có"
+def test_short_reply_carries_the_question_context_but_a_refusal_still_blocks_memory(snap):
+    said = HumanMessage("Tối thứ ba nào mình cũng bận học tiếng Anh")
+    refusal = last_user_text([said, AIMessage("Bạn muốn mình nhớ luôn không?"), HumanMessage("Đừng nhớ")])
+    assert refusal.endswith("Đừng nhớ")
+    args = {"text": "Bận học tiếng Anh tối thứ ba", "quote": "Tối thứ ba nào mình cũng bận học tiếng Anh"}
+    assert "từ chối" in run_tool(Ctx(snap=snap, user_message=refusal), "propose_remember", args)["error"]
+    # No question, an applied result or a long new request: only the current message counts.
+    assert last_user_text([said, AIMessage("Mình đã nhớ rồi."), HumanMessage("Có")]) == "Có"
+    applied = AIMessage("Xem lịch nhé?\n\n[Kết quả: đã áp 1/1. Thêm việc]")
+    assert last_user_text([said, applied, HumanMessage("Có")]) == "Có"
+    longer = "Thêm việc đọc sách tối mai lúc tám giờ nhé bạn"
+    assert last_user_text([said, AIMessage("Dời buổi họp nhóm?"), HumanMessage(longer)]) == longer
 
 
 @pytest.mark.parametrize(

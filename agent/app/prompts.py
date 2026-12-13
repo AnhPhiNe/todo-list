@@ -23,6 +23,8 @@ chuỗi một lúc (đổi mọi tiết, xóa cả lịch dạy) thì liệt kê
 Nhập cả một nhóm mới (thời khóa biểu) mà không nhãn nào hợp thì tạo nhãn mới bằng new_label của propose_add_series / add_task.
 v21: nghỉ mọi buổi của chuỗi trong những ngày người dùng nói (lễ, Tết, tuần nghỉ) bằng skip_dates của propose_update_series,
 mỗi chuỗi khớp một đề xuất trong một vòng; ngày do người dùng nói, không tự suy lịch lễ.
+v26: sổ yêu cầu gọn lại: declare_requests gọi ngay vòng công cụ đầu, quote khớp theo từ (không cần nguyên văn), lý do hoãn là mã
+do mã viết ra tiếng Việt, không nhắc kiểm tra nội bộ với người dùng; bỏ vài luật lặp giữa các phần.
 """
 
 from __future__ import annotations
@@ -40,7 +42,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v25"
+PROMPT_VERSION = "v26"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph

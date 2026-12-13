@@ -1,4 +1,8 @@
-"""Per-turn request ledger. Only reviewed drafts are allowed to reach approval."""
+"""Per-turn request ledger. Only reviewed drafts are allowed to reach approval.
+
+The model reads the user's Vietnamese and fills structured fields; code only compares structure (IDs, actions, dates,
+minutes) and word overlap. No wording is parsed here.
+"""
 
 from __future__ import annotations
 
@@ -12,13 +16,25 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from .schemas import IsoDate, Op
 from .timeparse import PERIODS, Period, fold
-from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, _duration_minutes, run_tool
+from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, run_tool
+
+# Share of the quote's words that must appear in what the user said (current message, plus the open previous one).
+QUOTE_OVERLAP = 0.6
+_WORD = re.compile(r"[a-z]+|[0-9]+")
+_LINE = re.compile(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+(.+)$")
+
+PLACE = frozenset({"add_task", "schedule", "move"})
+SERIES_TIME = frozenset({"move_series", "reschedule_series"})
+# Ops that satisfy a declared action. Placing a task may legitimately end as add/schedule/move once tools show whether it
+# already exists; everything else (complete, discard, remember, stop/skip a series…) must match exactly.
+COMPATIBLE = {**dict.fromkeys(PLACE | {"plan"}, PLACE), **dict.fromkeys(SERIES_TIME, SERIES_TIME)}
+NON_RETRYABLE = frozenset({"NEED_CONFIRMATION", "DUPLICATE"})
 
 
 class RequestItem(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,24}$")
-    quote: str = Field(min_length=1, max_length=1000)
+    quote: str = Field(min_length=1, max_length=1000, description="Lời người dùng cho yêu cầu này")
     action: Literal[
         "add_task",
         "schedule",
@@ -43,7 +59,7 @@ class RequestItem(BaseModel):
     start: Clock | None = None
     end: Clock | None = None
     period: Period | None = None
-    duration: Duration | None = None
+    duration: Duration | None = Field(None, description="Phút hoặc đúng cụm người dùng nói, vd '1,5 tiếng'")
     remind_before: int | None = Field(None, ge=-1, le=1440)
     needs_time: bool = False
 
@@ -66,52 +82,78 @@ class RequestList(BaseModel):
     items: list[RequestItem] = Field(min_length=1, max_length=MAX_OPS)
 
 
+# Limits stay enforced by pydantic on every call; the model only needs names, types, enums and short hints.
+_NOISE = frozenset({"default", "pattern", "minLength", "maxLength", "minItems", "maxItems", "minimum", "maximum", "additionalProperties"})
+
+
+def compact_schema(node: Any, defs: dict[str, Any] | None = None) -> Any:
+    """Drop schema noise: titles, null alternatives, defaults and limits; inline $defs."""
+    if isinstance(node, list):
+        return [compact_schema(value, defs) for value in node]
+    if not isinstance(node, dict):
+        return node
+    if defs is None:
+        defs = node.get("$defs", {})
+    if "$ref" in node:
+        return compact_schema(defs[node["$ref"].rsplit("/", 1)[-1]], defs)
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in _NOISE or key == "$defs" or (key == "title" and isinstance(value, str)):
+            continue
+        if key == "anyOf":
+            options = [option for option in value if option != {"type": "null"}]
+            if len(options) == 1:
+                out.update(compact_schema(options[0], defs))
+                continue
+            value = options
+        out[key] = compact_schema(value, defs)
+    return out
+
+
 def schema() -> dict[str, Any]:
-    fields = RequestList.model_json_schema()
     return {
         "type": "function",
         "function": {
             "name": "declare_requests",
             "strict": False,
-            "description": (
-                "Khai báo trước propose_*. Mỗi ý: id, quote nguyên văn, action. "
-                "Chỉ ghi ràng buộc đã nói. plan cho nhóm, needs_time nếu phải xếp giờ."
-            ),
-            "parameters": fields,
+            "description": "Mỗi yêu cầu thay đổi một mục; chỉ điền ràng buộc người dùng nói rõ.",
+            "parameters": compact_schema(RequestList.model_json_schema()),
         },
     }
 
 
-def normalize(text: str) -> str:
-    return " ".join(fold(text).split())
+def words(text: str) -> set[str]:
+    return set(_WORD.findall(fold(text)))
 
 
-def declare(raw: dict, message: str, previous: str = "") -> dict[str, dict]:
+def overlap(part: set[str], whole: set[str]) -> float:
+    return len(part & whole) / len(part) if part else 0.0
+
+
+class UncoveredLine(ValueError):
+    pass
+
+
+def declare(raw: dict, message: str, previous: str = "", *, check_lines: bool = True) -> dict[str, dict]:
     items = RequestList.model_validate(raw).items
     if len({item.id for item in items}) != len(items):
         raise ValueError("Mỗi yêu cầu cần một id riêng.")
-    source = normalize(message)
+    said = words(message) | words(previous)
     requests = {}
     for item in items:
-        can_carry = (
-            previous and item.action in {"add_task", "schedule", "add_series", "plan"} and normalize(item.quote) in normalize(previous)
-        )
-        if normalize(item.quote) not in source and not can_carry:
-            raise ValueError("quote phải trích từ câu người dùng hiện tại.")
-        # Preserve explicit units independently from model-supplied numbers.
-        if item.action in ("schedule", "move", "add_task", "update_task", "add_series", "update_series"):
-            values = re.findall(r"(?<![\d.,])\d{1,2}[.,]\d+\s*(?:tieng|gio|h)\b", normalize(item.quote))
-            if len(values) == 1:
-                minutes = _duration_minutes(values[0])
-                if not isinstance(minutes, int) or not 5 <= minutes <= 1440 or item.duration not in (None, minutes):
-                    raise ValueError("Thời lượng khác câu gốc. Đổi số giờ sang phút trước khi lập lịch.")
-                item.duration = minutes
+        # Paraphrase and reordering are fine; a quote mostly made of words the user never said is not.
+        if overlap(words(item.quote), said) < QUOTE_OVERLAP:
+            raise ValueError(f"quote của {item.id} phải lấy từ lời người dùng.")
         requests[item.id] = item.model_dump(exclude_none=True)
-    bullets = re.findall(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+(.+)$", message)
-    if len(bullets) > 1 and all(item.scope != "group" for item in items):
-        for bullet in bullets:
-            if not any(normalize(item.quote) in normalize(bullet) or normalize(bullet) in normalize(item.quote) for item in items):
-                raise ValueError("Còn dòng chưa phân rã: " + bullet[:120])
+    lines = _LINE.findall(message)
+    if check_lines and len(lines) > 1 and all(item.scope != "group" for item in items):
+        quotes = [q for q in (words(item.quote) for item in items) if q]
+        for line in lines:
+            line_words = words(line)
+            if len(line_words) < 2:
+                continue
+            if not any(len(line_words & q) >= QUOTE_OVERLAP * min(len(line_words), len(q)) for q in quotes):
+                raise UncoveredLine("Dòng chưa có yêu cầu: " + line[:120] + ". Thêm mục cho dòng này, hoặc gọi lại nếu không cần.")
     return requests
 
 
@@ -129,13 +171,13 @@ def action_of(op: Op) -> str:
 def mismatch(item: dict, op: Op) -> str | None:
     args = op.args
     action = action_of(op)
-    allowed = {"move", "schedule"} if item["action"] == "plan" else {item["action"]}
-    if action not in allowed:
+    if action not in COMPATIBLE.get(item["action"], {item["action"]}):
         return f"Yêu cầu {item['action']}, bản nháp lại là {action}."
-    if item["scope"] == "occurrence" and (op.type.endswith("_series") or args.get("discard") == "task"):
-        return "Chỉ một buổi được phép thay đổi."
-    if item["scope"] == "series" and not op.type.endswith("_series"):
-        return "Yêu cầu áp dụng cho cả chuỗi."
+    if op.type not in ("remember", "forget"):
+        if item["scope"] == "occurrence" and (op.type.endswith("_series") or args.get("discard") == "task"):
+            return "Chỉ một buổi được phép thay đổi."
+        if item["scope"] == "series" and not op.type.endswith("_series"):
+            return "Yêu cầu áp dụng cho cả chuỗi."
     if item.get("target_id") and item["target_id"] not in (
         args.get("task_id"),
         args.get("series_id"),
@@ -178,23 +220,6 @@ def failure(code: str, message: str, *, retry: bool = True, **details: Any) -> d
     return {"error": message, "error_code": code, "retryable": retry, **details}
 
 
-def error_kind(message: str) -> str:
-    msg = normalize(message)
-    for term, code in (
-        ("tham so", "INVALID_ARGUMENT"),
-        ("trung gio", "TIME_CONFLICT"),
-        ("nhieu viec", "AMBIGUOUS_TARGET"),
-        ("xac nhan", "NEED_CONFIRMATION"),
-        ("da co de xuat", "DUPLICATE"),
-        ("khong co viec", "NOT_FOUND"),
-        ("qua han", "DEADLINE"),
-        ("khong du", "INSUFFICIENT_DATA"),
-    ):
-        if term in msg:
-            return code
-    return "TOOL_REJECTED"
-
-
 class TurnReview:
     """Persist JSON only in LangGraph. Invalid writes never become drafts."""
 
@@ -202,10 +227,12 @@ class TurnReview:
         self.requests = dict(state.get("requests", {}))
         self.links = dict(state.get("links", {}))
         self.failures = dict(state.get("failures", {}))
+        self.lines_checked = bool(state.get("lines_checked"))
         self.require = require
         self.correct = correct
         self.stopped = False
-        self.previous = state.get("pending_source", "")
+        # User message of the previous turn while that turn is still open (unapproved drafts or a pending question).
+        self.previous = ""
 
     def review_final(self, ctx: Ctx, raw: dict) -> dict | None:
         if not self.requests:
@@ -220,7 +247,7 @@ class TurnReview:
             accounted[key] += 1
         for key, item in self.requests.items():
             if not accounted[key]:
-                return failure("MISSING_INTENT", f"Thiếu {key}: {item['quote']}. Tạo nháp hoặc nêu lý do hoãn.", intent_id=key)
+                return failure("MISSING_INTENT", f"Thiếu {key}: {item['quote']}. Tạo nháp hoặc đưa vào deferred.", intent_id=key)
             if accounted[key] > 1 and item["scope"] != "group":
                 return failure("DUPLICATE_INTENT", f"Yêu cầu {key} được xử lý nhiều lần.")
         return None
@@ -230,7 +257,12 @@ class TurnReview:
         if name == "declare_requests":
             if self.requests:
                 return failure("ALREADY_DECLARED", "Đã khai báo yêu cầu. Dùng lại các ID cũ.", ids=list(self.requests))
-            self.requests = declare(raw, ctx.user_message, self.previous)
+            try:
+                self.requests = declare(raw, ctx.user_message, self.previous, check_lines=not self.lines_checked)
+            except UncoveredLine:
+                # Structural hint only: a second identical declaration is accepted, so a list line can never block the turn.
+                self.lines_checked = True
+                raise
             return {"ok": True, "ids": list(self.requests)}
         key = raw.pop("intent_id", None)
         writing = name in BY_NAME and BY_NAME[name].writes and not (name == "propose_week_plan" and raw.get("preview_only") is True)
@@ -261,7 +293,6 @@ class TurnReview:
         return result
 
     def call(self, ctx: Ctx, name: str, args: dict) -> dict:
-
         if self.stopped:
             return failure("REPEATED_ERROR", "Đã dừng các thao tác trong lượt.", retry=False)
         signature = hashlib.sha256(
@@ -276,6 +307,7 @@ class TurnReview:
             result = failure("INVALID_ARGUMENT", str(exc)[:350])
         if result.get("error") and self.correct:
             self.failures[signature] = self.failures.get(signature, 0) + 1
-            result.setdefault("error_code", error_kind(str(result["error"])))
-            result.setdefault("retryable", result["error_code"] not in {"AMBIGUOUS_TARGET", "NEED_CONFIRMATION", "DUPLICATE"})
+            # Tools label their own failures; code never guesses a category from the message text.
+            result["error_code"] = result.get("error_code") or "TOOL_REJECTED"
+            result.setdefault("retryable", result["error_code"] not in NON_RETRYABLE)
         return result

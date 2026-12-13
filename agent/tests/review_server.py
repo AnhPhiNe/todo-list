@@ -45,7 +45,14 @@ def script(body):
             [
                 {
                     "items": [
-                        {"id": "read", "action": "add_task", "quote": "đọc sách 1.5 tiếng", "date": day, "start": "17:00"},
+                        {
+                            "id": "read",
+                            "action": "add_task",
+                            "quote": "đọc sách 1.5 tiếng",
+                            "date": day,
+                            "start": "17:00",
+                            "duration": "1.5 tiếng",
+                        },
                         {"id": "call", "action": "add_task", "quote": "gọi bác An", "needs_time": True},
                     ]
                 }
@@ -59,7 +66,7 @@ def script(body):
             tool_calls("finalize_plan", [{"ready_ids": ["op1"]}]),
             tool_calls(
                 "finalize_plan",
-                [{"ready_ids": ["op1"], "deferred": [{"intent_id": "call", "title": "Gọi bác An", "reason": "Cần chọn ngày"}]}],
+                [{"ready_ids": ["op1"], "deferred": [{"intent_id": "call", "title": "Gọi bác An", "reason": "needs_date"}]}],
             ),
         ]
     if body["message"].startswith("Ghi nhớ biệt danh"):
