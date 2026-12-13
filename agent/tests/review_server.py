@@ -19,6 +19,18 @@ def tool_calls(name, arguments):
 
 def script(body):
     day = body["snapshot"]["today"]
+    if body["message"] in ("Có", "Không") and (body["history"] or [{}])[-1].get("pending"):
+        # Short reply to a recorded question: the browser sent the record back on that assistant turn.
+        intent = body["history"][-1]["pending"]["intent"]
+        exact = tool_calls("propose_schedule", [{"task_id": intent["target_id"], "date": intent["date"], "start": intent["start"]}])
+        if body["message"] == "Có":
+            other_time = tool_calls("propose_schedule", [{"task_id": intent["target_id"], "date": intent["date"], "start": "18:00"}])
+            return [other_time, exact, tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]
+        return [exact, AIMessage("Vâng, mình chưa xếp.")]
+    if body["message"].startswith("Ôn bài chiều nay"):
+        intent = {"quote": "Ôn bài chiều nay", "action": "schedule", "target_id": "review", "date": day, "start": "17:00"}
+        ask = {"ready_ids": [], "follow_up": "Chiều nay bạn còn trống.", "confirm": {"kind": "confirm", "intent": intent}}
+        return [tool_calls("finalize_plan", [ask])]
     if body["message"].startswith("Xếp tất cả slide"):
         return [
             tool_calls("get_tasks", [{"query": "slide"}]),
@@ -49,7 +61,7 @@ def script(body):
                         {
                             "id": "read",
                             "action": "add_task",
-                            "quote": "đọc sách 1.5 tiếng",
+                            "quote": "Lên lịch đọc sách 1.5 tiếng lúc 17:00 hôm nay",
                             "date": day,
                             "start": "17:00",
                             "duration": "1.5 tiếng",

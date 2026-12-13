@@ -124,18 +124,48 @@ def test_partial_calendar_cannot_report_a_missing_day_as_free(snap):
     assert "trùng" in result["error"].lower()
 
 
-def test_short_reply_carries_the_question_context_but_a_refusal_still_blocks_memory(snap):
+def test_no_memory_consent_from_a_short_refusal_or_an_unrelated_yes():
+    """Review class C, restored: a yes to an unrelated question never carries the earlier message into memory."""
+    from app.graph import assistant_message
+
+    said = HumanMessage("Tối thứ ba mình học tiếng Anh")
+    remember = {"kind": "confirm", "intent": {"quote": "Tối thứ ba mình học tiếng Anh", "action": "remember"}}
+    move = {"kind": "confirm", "intent": {"quote": "Tối thứ ba mình học tiếng Anh", "action": "move", "target_id": "t1"}}
+    for memory in (False, True):
+        assert last_user_text([said, AIMessage("Bạn muốn xem lịch không?"), HumanMessage("Có")], memory=memory) == "Có"
+        assert last_user_text([said, AIMessage("Dời buổi họp nhóm?"), HumanMessage("Có")], memory=memory) == "Có"
+        assert last_user_text([said, AIMessage("Mình nhớ rồi. Xem lịch nhé?"), HumanMessage("Có")], memory=memory) == "Có"
+    # A record about another action, or a refusal of the memory record, keeps memory on the current reply only.
+    assert last_user_text([said, assistant_message("Dời buổi họp nhóm?", move), HumanMessage("Có")], memory=True) == "Có"
+    assert (
+        last_user_text([said, assistant_message("Bạn muốn mình nhớ luôn không?", remember), HumanMessage("Đừng nhớ")], memory=True)
+        == "Đừng nhớ"
+    )
+    assert last_user_text([said, assistant_message("Bạn muốn mình nhớ luôn không?", remember), HumanMessage("Có")], memory=True).endswith(
+        "Có"
+    )
+
+
+def test_short_reply_carries_only_an_open_record_and_a_refusal_still_blocks_memory(snap):
+    from app.graph import assistant_message
+
     said = HumanMessage("Tối thứ ba nào mình cũng bận học tiếng Anh")
-    refusal = last_user_text([said, AIMessage("Bạn muốn mình nhớ luôn không?"), HumanMessage("Đừng nhớ")])
-    assert refusal.endswith("Đừng nhớ")
+    remember = {"kind": "confirm", "intent": {"quote": said.content, "action": "remember"}}
+    refusal = last_user_text([said, assistant_message("Bạn muốn mình nhớ luôn không?", remember), HumanMessage("Đừng nhớ")], memory=True)
+    assert refusal == "Đừng nhớ"
     args = {"text": "Bận học tiếng Anh tối thứ ba", "quote": "Tối thứ ba nào mình cũng bận học tiếng Anh"}
-    assert "từ chối" in run_tool(Ctx(snap=snap, user_message=refusal), "propose_remember", args)["error"]
-    # No question, an applied result or a long new request: only the current message counts.
+    assert "error" in run_tool(Ctx(snap=snap, user_message=refusal), "propose_remember", args)
+    # No record, an applied result or a long new request: only the current message counts.
     assert last_user_text([said, AIMessage("Mình đã nhớ rồi."), HumanMessage("Có")]) == "Có"
-    applied = AIMessage("Xem lịch nhé?\n\n[Kết quả: đã áp 1/1. Thêm việc]")
-    assert last_user_text([said, applied, HumanMessage("Có")]) == "Có"
+    applied = assistant_message("Xem lịch nhé?\n\n[Kết quả: đã áp 1/1. Thêm việc]", remember)
+    assert last_user_text([said, applied, HumanMessage("Có")], memory=True) == "Có"
+    choose = {"kind": "choose", "intent": {"quote": said.content, "action": "move", "target_id": "t1"}}
     longer = "Thêm việc đọc sách tối mai lúc tám giờ nhé bạn"
-    assert last_user_text([said, AIMessage("Dời buổi họp nhóm?"), HumanMessage(longer)]) == longer
+    assert last_user_text([said, assistant_message("Dời buổi họp nhóm?", choose), HumanMessage(longer)]) == longer
+    assert (
+        last_user_text([said, assistant_message("Dời buổi họp nhóm sang hôm nào?", choose), HumanMessage("Thứ 5")])
+        == said.content + " Thứ 5"
+    )
 
 
 @pytest.mark.parametrize(

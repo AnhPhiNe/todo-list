@@ -36,7 +36,7 @@ from .recurrence import (
     series_rule,
 )
 from .scheduling import DAY_END, GRID_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
-from .schemas import GoalTask, Habit, IsoDate, Op, Rule, Snapshot, Task, TaskSeries
+from .schemas import ConfirmRecord, GoalTask, Habit, IsoDate, Op, Rule, Snapshot, Task, TaskSeries
 from .timeparse import (
     PERIODS,
     WEEKDAY_LONG,
@@ -164,6 +164,12 @@ class Ctx:
     reviewed_slots: set[tuple[str, int, int]] | None = None
     # hành động mô hình đã khai báo trong sổ yêu cầu (intent.TurnReview) cho lời gọi đề xuất này; None khi không có sổ
     declared_action: str | None = None
+    # mục trên thẻ cũ chưa duyệt (mã "<lượt>.<op_id>" -> nội dung), đọc từ ghi chú "[Kết quả: … chưa duyệt …]" của lịch sử
+    pending_cards: dict[str, str] = field(default_factory=dict)
+    # mã các mục thẻ cũ mô hình đã rút lại (withdraw_pending.pending_ids): app chỉ đóng đúng các mục này
+    withdrawn_ids: list[str] = field(default_factory=list)
+    # câu hỏi chờ xác nhận của lượt (finalize_plan.confirm), đã kiểm cấu trúc
+    confirm: dict[str, Any] | None = None
 
     @cached_property
     def task_index(self) -> dict[str, Task]:
@@ -2142,6 +2148,9 @@ class FinalPlanArgs(BaseModel):
     )
     deferred: list[DeferredItem] = Field(default_factory=list, max_length=MAX_OPS)
     follow_up: str = Field("", max_length=800, description="Câu hỏi về phần còn lại, không tóm tắt thẻ")
+    confirm: ConfirmRecord | None = Field(None, description="Một việc chờ đồng ý (confirm) hay chọn (choose); mã viết câu hỏi")
+    # other.not_doing của sổ yêu cầu: mã ghi vào "Chưa chốt:" (không phải tham số cho mô hình)
+    skipped: SkipJsonSchema[list[str]] = Field(default_factory=list, max_length=MAX_OPS)
 
 
 def deferred_line(title: str, reason: str, question: str | None = None) -> str:
@@ -2152,6 +2161,57 @@ def deferred_line(title: str, reason: str, question: str | None = None) -> str:
 
 def _plan_error(message: str, **details: Any) -> dict[str, Any]:
     return {"error": message, "error_code": "INVALID_ARGUMENT", **details}
+
+
+CONFIRM_VERBS = {
+    "add_task": "thêm", "schedule": "xếp", "move": "dời", "update_task": "sửa", "complete": "đánh dấu xong", "discard": "bỏ",
+    "remember": "ghi nhớ", "forget": "quên", "add_series": "thêm lịch lặp", "move_series": "dời các buổi lặp",
+    "reschedule_series": "đổi lịch lặp", "update_series": "sửa lịch lặp", "stop_series": "dừng lịch lặp",
+    "skip_series": "nghỉ buổi lặp", "plan": "xếp",
+}  # fmt: skip
+PERIOD_WORDS = {"sang": "buổi sáng", "trua": "buổi trưa", "chieu": "buổi chiều", "toi": "buổi tối", "dem": "buổi đêm"}
+
+
+def confirm_question(ctx: Ctx, record: dict[str, Any]) -> str:
+    """Câu hỏi xác nhận viết từ chính bản ghi: lời và cấu trúc khớp nhau, lượt sau "Có" chỉ gắn với đúng việc này."""
+    it = record["intent"]
+    target = it.get("target_id") or ""
+    task, series, mem = ctx.task(target), ctx.series_index.get(target), _memory(ctx, target)
+    name = task.title if task else series.title if series else mem.text if mem else it["quote"]
+    parts = [CONFIRM_VERBS[it["action"]], f"“{name[:120]}”"]
+    if task and it.get("source_date"):
+        parts.append(
+            f"(đang ở {_date_words(it['source_date'], ctx.today)}"
+            + (f" {fmt_clock(it['source_start'])})" if it.get("source_start") is not None else ")")
+        )
+    if it["action"] == "remember":
+        if it.get("rule_type"):
+            rule = Rule.model_validate({"type": it["rule_type"], **{k: it[k] for k in ("days", "start", "end") if k in it}})
+            parts.append("— luật: " + memory.describe(rule))
+        if it.get("date"):
+            parts.append(f"từ {_date_words(it['date'], ctx.today)}")
+        if it.get("through"):
+            parts.append(f"đến hết {_date_words(it['through'], ctx.today)}")
+        elif not it.get("temporary"):
+            parts.append("· lâu dài")
+    else:
+        if it.get("date"):
+            parts.append(("từ " if it.get("through") else "vào ") + _date_words(it["date"], ctx.today))
+        if it.get("through"):
+            parts.append(f"đến {_date_words(it['through'], ctx.today)}")
+        if it.get("start") is not None:
+            parts.append(f"lúc {fmt_clock(it['start'])}" + (f"–{fmt_clock(it['end'])}" if it.get("end") is not None else ""))
+        elif it.get("end") is not None:
+            parts.append(f"xong trước {fmt_clock(it['end'])}")
+        if it.get("period"):
+            parts.append(PERIOD_WORDS[it["period"]])
+        if it.get("duration"):
+            parts.append(f"trong {it['duration']} phút")
+    text = " ".join(parts)
+    if record["kind"] == "choose":
+        options = " hay ".join(o.strip() for o in record.get("options") or [])
+        return f"Bạn chọn giúp mình để {text}: {options}?" if options else f"Bạn chọn giúp mình để {text}?"
+    return f"Bạn có muốn mình {text} không?"
 
 
 def finalize_plan(ctx: Ctx, a: FinalPlanArgs) -> dict[str, Any]:
@@ -2179,7 +2239,9 @@ def finalize_plan(ctx: Ctx, a: FinalPlanArgs) -> dict[str, Any]:
             "Chưa đối soát hết bản nháp. Giữ mọi việc có giờ phù hợp; mục cần hoãn đưa vào deferred với draft_id và lý do.",
             unaccounted=[{"op_id": op.id, "preview": op.preview} for op in missing],
         )
-    if not ready and not a.deferred and not a.follow_up.strip():
+    if a.confirm and set(a.confirm.op_ids) - ready:
+        return _plan_error("confirm.op_ids chỉ nhận op_id có trong ready_ids.")
+    if not ready and not a.deferred and not a.follow_up.strip() and not a.confirm:
         return _plan_error("Khi chưa có mục nào để duyệt, nói rõ điều cần hỏi hoặc lý do.")
     ctx.ops[:] = [op for op in ctx.ops if op.id in ready]
     pending = []
@@ -2187,20 +2249,23 @@ def finalize_plan(ctx: Ctx, a: FinalPlanArgs) -> dict[str, Any]:
         op = drafts.get(item.draft_id or "")
         title = (op.args.get("title") or op.preview) if op else item.title
         pending.append(deferred_line(title, item.reason, item.question))
+    pending += [f"• {quote}: Chưa làm ở lượt này." for quote in a.skipped]
     parts = ["Chưa chốt:", *pending] if pending else []
     if a.follow_up.strip():
         parts.append(a.follow_up.strip())
+    if a.confirm:
+        ctx.confirm = a.confirm.model_dump()
+        parts.append(confirm_question(ctx, ctx.confirm))
     ctx.follow_up = "\n".join(parts)
     return {"ok": True}
 
 
 class WithdrawArgs(BaseModel):
-    """Rút lại MỌI đề xuất còn CHƯA DUYỆT của các lượt trước (thẻ cũ không duyệt được nữa). Dùng khi người dùng bỏ một phần
-    hay toàn bộ kế hoạch đang chờ ("thôi bỏ…", "không cần nữa"); mục nào người dùng vẫn muốn thì đề xuất lại trong lượt này."""
+    """Rút lại đề xuất chưa duyệt, nêu đúng mã: draft_ids của lượt này (để sửa rồi đề xuất lại), pending_ids của thẻ cũ
+    (mã trong "[Kết quả: … chưa duyệt …: mã: nội dung | …]") khi người dùng bỏ mục đó. Mục người dùng vẫn muốn thì giữ."""
 
-    draft_ids: list[str] = Field(
-        default_factory=list, max_length=MAX_OPS, description="Để sửa nháp LƯỢT NÀY: rút các op_id này rồi đề xuất lại; giữ thẻ cũ."
-    )
+    draft_ids: list[str] = Field(default_factory=list, max_length=MAX_OPS, description="op_id của lượt này")
+    pending_ids: list[str] = Field(default_factory=list, max_length=MAX_OPS, description="mã mục trên thẻ cũ chưa duyệt")
     reason: str = Field("", max_length=120, description="lý do ngắn, ví dụ 'người dùng bỏ lịch bơi'")
 
 
@@ -2951,20 +3016,29 @@ def _day_from(ctx: Ctx, a: ResolveWhenArgs):  # noqa: ANN202
 
 
 def withdraw_pending(ctx: Ctx, a: WithdrawArgs) -> dict[str, Any]:
-    if a.draft_ids:
-        ids = set(a.draft_ids)
-        if ids - {op.id for op in ctx.ops}:
-            return {"error": "Không tìm thấy đầy đủ các mã bản nháp trong lượt này."}
-        if not a.reason.strip():
-            return {"error": "Cần nêu lý do rút bản nháp; việc khả thi vẫn giữ để duyệt."}
-        ctx.withdrawn_drafts.extend(f"• {op.preview}: {a.reason.strip()}" for op in ctx.ops if op.id in ids)
-        ctx.ops[:] = [op for op in ctx.ops if op.id not in ids]
-        return {"ok": True, "remaining_ids": [op.id for op in ctx.ops]}
-    ctx.withdraw_pending = True
-    return {
-        "ok": True,
-        "note": "Các thẻ đề xuất chưa duyệt của lượt trước sẽ bị đóng khi lượt này xong. Đề xuất lại những mục người dùng vẫn muốn.",
-    }
+    """Chỉ rút đúng các mã được nêu, kèm lý do; mục nào không nêu vẫn chờ người dùng duyệt (không đóng thẻ cũ hàng loạt)."""
+    reason = a.reason.strip()
+    if not a.draft_ids and not a.pending_ids:
+        return _err(
+            "INVALID_ARGUMENT",
+            "Nêu đúng mã cần rút: draft_ids của lượt này hoặc pending_ids của thẻ cũ.",
+            available=sorted(ctx.pending_cards),
+        )
+    if not reason:
+        return _err("INVALID_ARGUMENT", "Cần nêu lý do rút bản nháp; việc khả thi vẫn giữ để duyệt.")
+    ids = set(a.draft_ids)
+    if ids - {op.id for op in ctx.ops}:
+        return _err("NOT_FOUND", "Không tìm thấy đầy đủ các mã bản nháp trong lượt này.")
+    if unknown := set(a.pending_ids) - ctx.pending_cards.keys():
+        return _err("NOT_FOUND", "Không có mã thẻ cũ: " + ", ".join(sorted(unknown)) + ".", available=sorted(ctx.pending_cards))
+    ctx.withdrawn_drafts.extend(f"• {op.preview}: {reason}" for op in ctx.ops if op.id in ids)
+    ctx.ops[:] = [op for op in ctx.ops if op.id not in ids]
+    for key in dict.fromkeys(a.pending_ids):
+        if key not in ctx.withdrawn_ids:
+            ctx.withdrawn_ids.append(key)
+            ctx.withdrawn_drafts.append(f"• {ctx.pending_cards[key]}: {reason}")
+    ctx.withdraw_pending = ctx.withdraw_pending or bool(a.pending_ids)
+    return {"ok": True, "remaining_ids": [op.id for op in ctx.ops]}
 
 
 # ------------------------------------------------------------------ công cụ đề xuất

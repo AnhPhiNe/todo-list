@@ -18,7 +18,7 @@ const day = '2026-12-10';
 
 // With the backend venv installed these scenarios exercise the real API, SSE and approval controls together.
 describe.skipIf(!existsSync(python))('Agent approval from request through stored calendar', () => {
-  it.each(['approve', 'late', 'verifyStored', 'disconnect', 'series', 'singleSeries', 'elapsedSeries', 'partialHistory', 'conflict', 'duration', 'ruleOnly', 'taskOnly', 'both', 'clockLimits', 'labelChanged', 'sameTitle', 'capacity', 'groupCapacity', 'alias', 'typo', 'sameDay', 'uncertain', 'refusal', 'incompleteQuote', 'ledger', 'bulk', 'overnight', 'aliasCollision', 'overflow'])('%s', async mode => {
+  it.each(['approve', 'late', 'verifyStored', 'disconnect', 'series', 'singleSeries', 'elapsedSeries', 'partialHistory', 'conflict', 'duration', 'ruleOnly', 'taskOnly', 'both', 'clockLimits', 'labelChanged', 'sameTitle', 'capacity', 'groupCapacity', 'alias', 'typo', 'sameDay', 'uncertain', 'refusal', 'incompleteQuote', 'ledger', 'bulk', 'overnight', 'aliasCollision', 'overflow', 'confirmYes', 'confirmNo'])('%s', async mode => {
     vi.setSystemTime(new Date(2026, 11, 10, 16, 32));
     const server = spawn(python, ['-X', 'utf8', '-u', '-m', 'tests.review_server'], {
       cwd: 'agent', stdio: ['pipe', 'pipe', 'inherit'],
@@ -74,6 +74,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
           ...(mode === 'aliasCollision' ? { date:day, start:1080 + 60*i } : {}),
         }));
       }
+      if (mode === 'confirmYes' || mode === 'confirmNo') data.tasks = [{id:'review',title:'Ôn bài',duration:60,status:'inbox',labelId:'canhan'}];
       if (mode === 'overnight') data.tasks = [{id:'night',title:'Báo cáo',duration:60,status:'inbox',labelId:'canhan',due:'2026-12-11',dueTime:420}];
       if (mode === 'overflow') {
         data.tasks = Array.from({length:500}, (_,i)=>({id:String(i),title:'Lịch '+i,duration:5,status:'scheduled' as const,date:'2026-12-13',start:600,labelId:'canhan'}));
@@ -116,6 +117,30 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         act(()=>useStore.getState().undo());
         expect(useStore.getState().data.memories).toHaveLength(0);
         await checkCalendar([/^Đọc sách, 17:00 đến 18:30/]);
+        return;
+      }
+      if (mode === 'confirmYes' || mode === 'confirmNo') {
+        // the assistant asks about exactly one request; a short reply binds only to that recorded request
+        await ask('Ôn bài chiều nay nhé');
+        const question = useAssistant.getState().msgs.at(-1)!;
+        expect(question.confirm?.intent).toMatchObject({ action:'schedule', target_id:'review', date:day, start:1020 });
+        expect(question.text).toContain('Bạn có muốn mình xếp “Ôn bài” vào hôm nay 10/12 lúc 17:00 không?');
+        expect(question.proposal).toBeUndefined();
+        await ask(mode === 'confirmYes' ? 'Có' : 'Không');
+        expect(history.at(-1)).toMatchObject({ role:'assistant', pending:{ kind:'confirm', intent:{ start:1020 } } });
+        const reply = useAssistant.getState().msgs.at(-1)!;
+        if (mode === 'confirmNo') {
+          expect(reply.text).toBe('Vâng, mình chưa xếp.');
+          expect(reply.proposal).toBeUndefined();
+          expect(screen.queryByRole('button', { name:/^Duyệt/ })).toBeNull();
+          return;
+        }
+        // a different time than the recorded one never reaches the card
+        expect(reply.steps.filter(step => step.ok === false)).toHaveLength(1);
+        expect(reply.proposal?.ops).toMatchObject([{ type:'schedule', args:{ task_id:'review', date:day, start:1020 } }]);
+        fireEvent.click(screen.getByRole('button', { name:'Duyệt tất cả' }));
+        await vi.waitFor(() => expect(decisions).toHaveLength(1));
+        expect(eventsOf(useStore.getState().data.tasks, day)).toMatchObject([{ id:'review', start:1020, duration:60 }]);
         return;
       }
       if (mode === 'aliasCollision') {

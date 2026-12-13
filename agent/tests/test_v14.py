@@ -166,8 +166,11 @@ def test_tre_late_minutes_ma_tu_cong():
 
 
 def test_rut_lai_de_xuat_chua_duyet():
-    ctx = Ctx(snap())
-    assert run_tool(ctx, "withdraw_pending", {"reason": "bỏ lịch bơi"})["ok"] and ctx.withdraw_pending
+    ctx = Ctx(snap(), pending_cards={"4.op1": "Thêm lịch bơi"})
+    # phải nêu đúng mã mục trên thẻ cũ; không còn rút hàng loạt
+    assert "error" in run_tool(ctx, "withdraw_pending", {"reason": "bỏ lịch bơi"}) and not ctx.withdraw_pending
+    assert run_tool(ctx, "withdraw_pending", {"pending_ids": ["4.op1"], "reason": "bỏ lịch bơi"})["ok"] and ctx.withdraw_pending
+    assert ctx.withdrawn_ids == ["4.op1"] and ctx.withdrawn_drafts == ["• Thêm lịch bơi: bỏ lịch bơi"]
 
 
 def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():

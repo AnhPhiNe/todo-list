@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from dataclasses import dataclass
 from datetime import date
 from typing import Annotated, Any, Protocol, TypedDict
 
@@ -20,10 +21,10 @@ from langgraph.types import interrupt
 from . import memory
 from .budget import BUDGET_STOP_TEXT
 from .images import sized_content, with_turn_image
-from .intent import TurnReview, action_of, compact_schema, mismatch, words
+from .intent import MEMORY, TurnReview, action_of, compact_schema, content, declared_digits, mismatch, words
 from .intent import schema as intent_schema
 from .prompts import DEFAULT_MAX_STEPS, INTENT_POLICY, context_prompt, static_prompt
-from .schemas import Memory, Op, Snapshot
+from .schemas import ConfirmRecord, Memory, Op, Snapshot
 from .timeparse import fold
 from .tools import (
     BY_NAME,
@@ -97,10 +98,14 @@ class State(TypedDict, total=False):
     tools_ms: float
     guard_ms: float
     requests: dict[str, dict[str, Any]]
+    other: list[dict[str, Any]]
     links: dict[str, str]
     failures: dict[str, int]
-    lines_hint: str
     adopted: dict[str, list[str]]
+    # câu hỏi chờ xác nhận của lượt (finalize_plan.confirm), gửi về app cùng sự kiện final
+    confirm: dict[str, Any] | None
+    # mã các mục thẻ cũ đã rút (withdraw_pending.pending_ids)
+    withdrawn_ids: list[str]
     stopped: bool
     decisions: list[dict[str, Any]] | None
     # lượt này người dùng gửi kèm một ảnh; bản thân ảnh không nằm trong trạng thái (xem images.current_image)
@@ -458,6 +463,7 @@ def prompt_messages(
     max_input_bytes: int = 128_000,
     extra_bytes: int = 0,
     require_intent: bool = False,
+    note: str = "",
 ) -> list[AnyMessage]:
     """Danh sách message gửi mô hình, xếp để tiền tố trúng đệm prompt của OpenAI (đệm theo tiền tố chính xác).
 
@@ -480,7 +486,7 @@ def prompt_messages(
             }
         ]
     )
-    ctx_msg = SystemMessage(context_prompt(snap))
+    ctx_msg = SystemMessage(context_prompt(snap) + (f"\n{note}\n" if note else ""))
     out = _fit_messages(sys_msg, list(messages), max_input_bytes, overhead_bytes=_BASE_REQUEST_BYTES + extra_bytes + _msg_bytes(ctx_msg))
     at = next((i for i in range(len(out) - 1, -1, -1) if isinstance(out[i], HumanMessage)), len(out))
     return [sys_msg, *out[:at], ctx_msg, *out[at:]]
@@ -538,7 +544,13 @@ def build_graph(
         if ablate != "context":
             turn = compact_history(turn)
         msgs = prompt_messages(
-            snap, turn, max_steps=max_steps, max_input_bytes=max_input_bytes, extra_bytes=overhead, require_intent=require_intent
+            snap,
+            turn,
+            max_steps=max_steps,
+            max_input_bytes=max_input_bytes,
+            extra_bytes=overhead,
+            require_intent=require_intent,
+            note=binding(turn).note() if require_intent else "",
         )
         if (
             require_final_plan
@@ -552,20 +564,21 @@ def build_graph(
 
     def tools(state: State) -> dict[str, Any]:
         started = time.perf_counter()
+        bound_turn = binding(state["messages"])
         ctx = Ctx(
             snap=view(state),
             ops=[Op.model_validate(o) for o in state.get("ops", [])],
             windows=dict(state.get("windows") or {}),
-            user_message=last_user_text(state["messages"]),
+            user_message=bound_turn.message,
             withdraw_pending=bool(state.get("withdraw_pending")),
             withdrawn_drafts=list(state.get("withdrawn_drafts", [])),
             last_draft_number=state.get("last_draft_number", 0),
+            pending_cards=pending_cards(state["messages"]),
+            withdrawn_ids=list(state.get("withdrawn_ids", [])),
         )
         last = state["messages"][-1]
         review = TurnReview(state, require_intent, ablate != "correction")
-        review.previous = open_request(state["messages"])
-        review.memory_message = last_user_text(state["messages"], memory=True)
-        review.confirmed = bool(review.previous) and review.memory_message != current_text(state["messages"])
+        review.bind(bound_turn)
         out: list[ToolMessage] = []
         results: list[dict[str, Any]] = []
         calls = getattr(last, "tool_calls", []) or []
@@ -582,10 +595,12 @@ def build_graph(
         return {
             "messages": out,
             "requests": review.requests,
+            "other": review.other,
             "links": review.links,
             "failures": review.failures,
-            "lines_hint": review.lines_hint,
             "adopted": review.adopted,
+            "confirm": ctx.confirm,
+            "withdrawn_ids": ctx.withdrawn_ids,
             "stopped": review.stopped,
             "tools_ms": state.get("tools_ms", 0) + 1000 * (time.perf_counter() - started),
             "ops": [o.model_dump() for o in ctx.ops],
@@ -618,8 +633,8 @@ def build_graph(
         started = time.perf_counter()
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
         snap = view(state)
-        message = last_user_text(state["messages"])
-        kept, notes = guard_ops(snap, ops, state.get("windows"), message, last_user_text(state["messages"], memory=True))
+        bound_turn = binding(state["messages"])
+        kept, notes = guard_ops(snap, ops, state.get("windows"), bound_turn.message, bound_turn.memory_message)
         if require_intent:
             links = state.get("links", {})
             items = state.get("requests", {})
@@ -631,10 +646,10 @@ def build_graph(
             notes.extend(f"Bỏ đề xuất “{op.preview}”: chưa khớp yêu cầu" for op in invalid)
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
         last = state["messages"][-1]
-        if state.get("stopped"):
-            update["ops"] = []
-            update["messages"] = [AIMessage(STOP_TEXT)]
-        elif state.get("follow_up") is not None:
+        answered = isinstance(last, AIMessage) and not last.tool_calls
+        withdrawn = ["Bản nháp đã rút:", *state["withdrawn_drafts"]] if state.get("withdrawn_drafts") else []
+        if state.get("follow_up") is not None:
+            # finalize_plan (of the model, or the code's own after a repeated error) chose what reaches the card
             summary = [f"Chờ bạn duyệt {len(kept)} đề xuất:"] + [f"• {op.preview}" for op in kept] if kept else []
             if snap.now_minutes < 360:
                 days = sorted({op.args["date"] for op in kept if op.args.get("date")})
@@ -654,19 +669,27 @@ def build_graph(
                 summary.append("Một số mục không còn hợp lệ nên đã được bỏ khỏi thẻ.")
             if any(op.args.get("incompatible_with") for op in kept):
                 summary.append("Có việc trái luật ghi nhớ trong cùng lượt. Chọn luật hoặc chọn việc; hai mục này không áp cùng nhau.")
-            if state.get("withdrawn_drafts"):
-                summary.extend(["Bản nháp đã rút:", *state["withdrawn_drafts"]])
+            summary.extend(withdrawn)
             if state["follow_up"]:
                 summary.append(state["follow_up"])
-            update["messages"] = [AIMessage("\n".join(summary))]
-        elif require_final_plan and (
-            ops or state.get("withdrawn_drafts") or (require_intent and state.get("requests") and "?" not in text_of(last.content))
-        ):
+            record = state.get("confirm")
+            update["messages"] = [assistant_message("\n".join(summary), record)]
+        elif state.get("stopped"):
+            update["ops"] = []
+            update["messages"] = [AIMessage("\n".join([STOP_TEXT, *withdrawn]))]
+        elif require_final_plan and (ops or state.get("withdrawn_drafts")):
             update["ops"] = []
             if text_of(last.content) != BUDGET_STOP_TEXT:
-                update["messages"] = [AIMessage("Mình chưa chốt được phương án ở lượt này. Bạn muốn ưu tiên việc nào trước?")]
-        elif isinstance(last, AIMessage) and last.tool_calls:
-            # hết số bước mà mô hình vẫn muốn gọi tiếp: dừng gọn, không để câu trả lời trống
+                update["messages"] = [AIMessage("\n".join([UNSETTLED_TEXT, *withdrawn]))]
+        elif require_intent and state.get("requests"):
+            # Declared requests that never reached finalize_plan are named, never silently dropped.
+            update["ops"] = []
+            lead = text_of(last.content) if answered else UNSETTLED_TEXT
+            if lead != BUDGET_STOP_TEXT:
+                lines = [f"• {item['quote'][:120]}: Cần thêm thông tin." for item in state["requests"].values()]
+                update["messages"] = [AIMessage("\n".join([lead, "Chưa chốt:", *lines]))]
+        elif not answered:
+            # hết số bước mà mô hình vẫn muốn gọi tiếp (hoặc lượt dừng ở kết quả công cụ): dừng gọn, không để câu trả lời trống
             n = len(kept)
             text = (
                 f"Mình đã soạn {n} đề xuất, bạn xem bên dưới nhé. Muốn xếp thêm thì nhắn mình tiếp."
@@ -701,17 +724,21 @@ def build_graph(
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 
 
-_LIST_LINE = re.compile(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+\S")
 STOP_TEXT = "Mình chưa chắc đã hiểu đúng ý bạn. Bạn nói rõ giúp mình việc nào và vào lúc nào nhé?"
+UNSETTLED_TEXT = "Mình chưa chốt được phương án ở lượt này. Bạn muốn ưu tiên việc nào trước?"
 PENDING_MARK = "[Kết quả: người dùng chưa duyệt"
-# Trả lời ngắn cho một câu hỏi ("Có", "Ừ nhớ đi", "Buổi tối cơ") mang theo câu người dùng ngay trước. Đếm từ, không đọc chữ.
+# Mã mục trên thẻ chưa duyệt do app ghi: "[Kết quả: người dùng chưa duyệt …: 12.op1: Xếp … | 12.op2: …]"
+_PENDING_ITEM = re.compile(r"(\d+\.op\d+): ([^|\]]*)")
+# Khóa của bản ghi câu hỏi chờ xác nhận trên AIMessage (không gửi cho OpenAI).
+RECORD_KEY = "nhip_confirm"
+# Trả lời ngắn cho câu hỏi chọn ("Buổi tối cơ") mang theo câu người dùng ngay trước làm user_message. Đếm từ, không đọc chữ.
 SHORT_REPLY_WORDS = 6
 # Công cụ đọc phục vụ soạn nháp. Lượt có công cụ đọc khác (tóm tắt ngày, thống kê…) là lượt cần mô hình viết câu trả lời.
 DRAFT_READS = frozenset({"declare_requests", "get_tasks", "find_free_slots", "resolve_when", "get_calendar"})
 # Ghi nhớ, quên luôn để mô hình chốt: câu trả lời phải nói rõ đã hiểu đúng điều cần nhớ.
 SIMPLE_OPS = frozenset({"add_task", "schedule", "move", "update_task", "complete"})
-# Một lời đồng ý rõ ràng (tập đóng, sau khi bỏ dấu và dấu câu). Chỉ sau lời này mới được ghi nhớ điều nói ở câu trước;
-# "Thôi khỏi", "Không cần đâu", "Đừng"… không bao giờ mở được ghi nhớ.
+# Một lời đồng ý rõ ràng (tập đóng, sau khi bỏ dấu và dấu câu). Chỉ lời này mới nhận một bản ghi confirm của lượt trước;
+# "Thôi khỏi", "Không cần đâu", "Đừng"… đóng bản ghi đó.
 AFFIRMATIVE = frozenset(
     {
         "co", "u", "um", "uh", "uhm", "ok", "oke", "okay", "okie", "vang", "da", "da co", "dong y", "duoc", "dc",
@@ -723,7 +750,19 @@ AFFIRMATIVE = frozenset(
 _POLITE = frozenset({"nhe", "nha", "a", "ban", "minh", "nhe ban", "di ban", "luon nhe"})
 
 
-def _previous_turn(messages: list[AnyMessage]) -> tuple[str, str] | None:
+def assistant_message(content: str, record: dict[str, Any] | None = None) -> AIMessage:
+    """Lượt của Trợ lý trong lịch sử; record: câu hỏi chờ xác nhận còn mở của lượt đó."""
+    return AIMessage(content, additional_kwargs={RECORD_KEY: record} if record else {})
+
+
+def history_message(role: str, content: str, pending: ConfirmRecord | dict[str, Any] | None = None) -> AnyMessage:
+    if role == "user":
+        return HumanMessage(content)
+    record = pending.model_dump() if isinstance(pending, ConfirmRecord) else pending
+    return assistant_message(content, record)
+
+
+def _previous_turn(messages: list[AnyMessage]) -> tuple[HumanMessage, AIMessage] | None:
     """(câu người dùng, câu trả lời) của lượt ngay trước lượt hiện tại, hoặc None."""
     humans = [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
     if not humans or humans[-1] < 2:
@@ -732,23 +771,7 @@ def _previous_turn(messages: list[AnyMessage]) -> tuple[str, str] | None:
     said, reply = messages[current - 2], messages[current - 1]
     if not isinstance(said, HumanMessage) or not isinstance(reply, AIMessage) or reply.tool_calls:
         return None
-    return text_of(said.content), text_of(reply.content)
-
-
-def _asked(reply: str) -> bool:
-    """Lượt trước kết thúc bằng câu hỏi và không có đề xuất nào đã áp hay bị bỏ (chưa duyệt thì vẫn tính)."""
-    prose, marker, _ = reply.partition("[Kết quả:")
-    lines = [line for line in prose.strip().splitlines() if line.strip()]
-    return (not marker or PENDING_MARK in reply) and bool(lines) and "?" in lines[-1]
-
-
-def open_request(messages: list[AnyMessage]) -> str:
-    """Câu người dùng của lượt trước khi lượt đó còn dở: còn đề xuất chưa duyệt hoặc Trợ lý đang chờ câu trả lời."""
-    previous = _previous_turn(messages)
-    if not previous:
-        return ""
-    said, reply = previous
-    return said if PENDING_MARK in reply or _asked(reply) else ""
+    return said, reply
 
 
 def affirmative(reply: str) -> bool:
@@ -762,29 +785,127 @@ def current_text(messages: list[AnyMessage]) -> str:
     return said[-1] if said else ""
 
 
-def last_user_text(messages: list[AnyMessage], *, memory: bool = False) -> str:
-    """Câu người dùng gửi ở lượt này. Trả lời ngắn cho câu hỏi của Trợ lý ("Buổi tối cơ.") thì kèm câu người dùng ngay
-    trước đó. Lời của Trợ lý không bao giờ được tính.
+def open_record(reply: AIMessage) -> dict[str, Any] | None:
+    """Bản ghi câu hỏi của lượt trả lời đó nếu còn mở: chưa có thẻ nào được duyệt hay bỏ qua, và đúng cấu trúc."""
+    text = text_of(reply.content)
+    if "[Kết quả:" in text and PENDING_MARK not in text:
+        return None
+    raw = reply.additional_kwargs.get(RECORD_KEY)
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return ConfirmRecord.model_validate(raw).model_dump()
+    except ValueError:
+        return None
 
-    memory=True: điều được ghi nhớ chỉ được lấy từ câu trước khi câu này là lời đồng ý rõ ràng ("Có", "Ừ nhớ đi"); từ
-    chối ("Thôi khỏi", "Không cần đâu") hay trả lời khác thì chỉ còn câu hiện tại."""
-    said = current_text(messages)
+
+@dataclass(frozen=True)
+class Binding:
+    """Lời người dùng ở lượt này gắn với gì của lượt trước (bất biến 5). Không đọc chữ: chỉ bản ghi, dấu thẻ chưa duyệt
+    và tập đóng các lời đồng ý."""
+
+    current: str = ""
+    said: str = ""  # câu người dùng của lượt ngay trước
+    record: dict[str, Any] | None = None  # bản ghi còn mở của câu trả lời ngay trước
+    affirmed: bool = False  # bản ghi confirm + lời đồng ý: sổ yêu cầu đúng bằng yêu cầu đã ghi
+    pending_card: bool = False  # câu trả lời ngay trước còn thẻ chưa duyệt ("thêm/sửa" nối vào thẻ đó)
+
+    @property
+    def previous(self) -> str:
+        """Câu trước được trích (quote) khi: bản ghi choose còn mở, hoặc không có bản ghi mà còn thẻ chưa duyệt."""
+        if self.record:
+            return self.said if self.record["kind"] == "choose" else ""
+        return self.said if self.pending_card else ""
+
+    @property
+    def short_reply(self) -> bool:
+        return len(words(self.current)) <= SHORT_REPLY_WORDS
+
+    @property
+    def message(self) -> str:
+        if self.affirmed:
+            return self.record["intent"]["quote"] + " " + self.current
+        if self.previous and self.short_reply:
+            return self.previous + " " + self.current
+        return self.current
+
+    @property
+    def memory_message(self) -> str:
+        """Điều được ghi nhớ chỉ lấy ngoài câu hiện tại khi bản ghi còn mở nói về ghi nhớ và người dùng đồng ý (confirm)
+        hoặc đang chọn phần còn trống của nó (choose); khi đó chỉ lấy đúng câu trích trong bản ghi."""
+        record = self.record
+        if record and record["intent"]["action"] in MEMORY and (self.affirmed or record["kind"] == "choose"):
+            return record["intent"]["quote"] + " " + self.current
+        return self.current
+
+    def note(self) -> str:
+        """Ghi chú cho mô hình (khối bối cảnh) về yêu cầu đã hỏi ở lượt trước."""
+        if not self.record:
+            return ""
+        request = json.dumps(self.record["intent"], ensure_ascii=False)
+        if self.affirmed:
+            return f"Người dùng vừa đồng ý câu hỏi trước. Sổ yêu cầu đã có mục c = {request}. Soạn đúng mục này, không khai báo thêm."
+        if self.record["kind"] == "choose":
+            return f"Câu này trả lời câu hỏi chọn trước ({request}): chỉ điền phần còn trống, giữ action, target_id và giá trị đã có."
+        return f"Người dùng không trả lời đồng ý câu hỏi trước ({request}): không tạo lại đúng yêu cầu đó; làm theo câu hiện tại."
+
+
+def binding(messages: list[AnyMessage]) -> Binding:
+    current = current_text(messages)
     previous = _previous_turn(messages)
-    if previous and _asked(previous[1]) and len(words(said)) <= SHORT_REPLY_WORDS and (not memory or affirmative(said)):
-        return previous[0] + " " + said
-    return said
+    if not previous:
+        return Binding(current=current)
+    said, reply = previous
+    record = open_record(reply)
+    affirmed = bool(record and record["kind"] == "confirm" and affirmative(current))
+    return Binding(current, text_of(said.content), record, affirmed, PENDING_MARK in text_of(reply.content))
+
+
+def open_request(messages: list[AnyMessage]) -> str:
+    """Câu người dùng của lượt trước khi lượt này được phép trích nó (bản ghi choose còn mở, hoặc thẻ chưa duyệt)."""
+    return binding(messages).previous
+
+
+def last_user_text(messages: list[AnyMessage], *, memory: bool = False) -> str:
+    """Câu người dùng gửi ở lượt này, kèm phần lượt trước mà nó được phép gắn vào (xem Binding). Lời của Trợ lý không bao
+    giờ được tính. memory=True: điều được ghi nhớ chỉ lấy từ câu hiện tại, trừ khi bản ghi ghi nhớ còn mở được đồng ý."""
+    bound = binding(messages)
+    return bound.memory_message if memory else bound.message
+
+
+def pending_cards(messages: list[AnyMessage]) -> dict[str, str]:
+    """Mục trên các thẻ cũ còn chờ duyệt, theo mã app ghi trong lịch sử. Ghi chú kiểu cũ (không mã) thì cả thẻ một mã."""
+    cards: dict[str, str] = {}
+    last_human = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=len(messages))
+    for turn, message in enumerate(messages[:last_human]):
+        if not isinstance(message, AIMessage) or message.tool_calls:
+            continue
+        text = text_of(message.content)
+        if PENDING_MARK not in text:
+            continue
+        marker = text[text.index(PENDING_MARK) :]
+        items = _PENDING_ITEM.findall(marker)
+        if items:
+            cards.update({key: preview.strip()[:120] for key, preview in items})
+        else:
+            cards[f"prev{turn}"] = "Các đề xuất chưa duyệt của lượt trước"
+    return cards
 
 
 def simple_turn(messages: list[AnyMessage], calls: list[dict], results: list[dict], ctx: Ctx, review: TurnReview) -> bool:
-    """Lượt một yêu cầu, một bản nháp sạch vừa tạo ở vòng này: không còn gì để mô hình nói thêm."""
+    """Lượt một yêu cầu, một bản nháp sạch vừa tạo ở vòng này, và câu trích của yêu cầu phủ hết lời người dùng."""
     if len(review.requests) != 1 or len(ctx.ops) != 1 or ctx.withdrawn_drafts or ctx.withdraw_pending:
         return False
-    if review.previous:
+    if review.carried:
         return False  # lượt nối tiếp lượt trước: để mô hình chốt và nói rõ
+    if any(part["kind"] != "context" for part in review.other):
+        return False  # câu hỏi cần trả lời, hoặc phần không làm cần nói ra
     item = next(iter(review.requests.values()))
     op = ctx.ops[0]
     if item["scope"] != "single" or review.links.get(op.id) not in review.requests or op.type not in SIMPLE_OPS:
         return False
+    if content(review.said(ctx)) - content(item["quote"]) - declared_digits(item):
+        return False  # câu trích không phủ hết lời người dùng: có thể còn yêu cầu hay câu hỏi chưa khai báo
     if action_of(op) != item["action"]:
         return False  # bản nháp khác thao tác đã khai báo (vd. thêm mới thành xếp việc có sẵn): để mô hình giải thích
     if op.risk != "low" or any(key in op.args for key in (*FLAG_KEYS, "incompatible_with")):
@@ -796,15 +917,14 @@ def simple_turn(messages: list[AnyMessage], calls: list[dict], results: list[dic
     if any(r.get("error") for r in results) or not all(c["name"] == "declare_requests" or c["name"].startswith("propose_") for c in calls):
         return False
     current = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
-    message = text_of(messages[current].content)
-    if "?" in message or len(_LIST_LINE.findall(message)) > 1:
-        return False
     used = {c["name"] for m in messages[current:] for c in (getattr(m, "tool_calls", None) or [])}
     return all(name in DRAFT_READS or name.startswith("propose_") for name in used)
 
 
 def final_text(messages: list[AnyMessage]) -> str:
-    for m in reversed(messages):
+    """Câu trả lời của lượt hiện tại (sau câu người dùng mới nhất); không bao giờ là câu trả lời của lượt trước."""
+    start = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=-1)
+    for m in reversed(messages[start + 1 :]):
         if isinstance(m, AIMessage) and not m.tool_calls:
             return text_of(m.content)
     return ""
