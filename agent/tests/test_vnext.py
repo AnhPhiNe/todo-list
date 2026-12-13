@@ -21,7 +21,7 @@ def call(name, args, number):
 async def test_repair_and_link_every_request_before_approval(snap):
     message = "Thêm Đọc tài liệu 1,5 tiếng và gọi bác An"
     items = [
-        dict(id="a", quote="Đọc tài liệu 1,5 tiếng", action="add_task", start="08:00", date="2026-11-23"),
+        dict(id="a", quote="Đọc tài liệu 1,5 tiếng", action="add_task", start="08:00", date="2026-11-23", duration="1,5 tiếng"),
         dict(id="b", quote="gọi bác An", action="add_task"),
     ]
     draft = dict(intent_id="a", title="Đọc tài liệu", date="2026-11-23", start="08:00")
@@ -31,7 +31,7 @@ async def test_repair_and_link_every_request_before_approval(snap):
             call("propose_add_task", {**draft, "duration": 30}, 2),
             call("propose_add_task", {**draft, "duration": 90}, 3),
             call("finalize_plan", {"ready_ids": ["op1"]}, 4),
-            call("finalize_plan", {"ready_ids": ["op1"], "deferred": [dict(intent_id="b", title="Gọi bác An", reason="Cần chọn ngày")]}, 5),
+            call("finalize_plan", {"ready_ids": ["op1"], "deferred": [dict(intent_id="b", title="Gọi bác An", reason="needs_date")]}, 5),
         ]
     )
     graph = build_graph(model, require_intent=True, require_final_plan=True)

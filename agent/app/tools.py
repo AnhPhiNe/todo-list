@@ -1847,25 +1847,57 @@ class ProposeUpdateTaskArgs(BaseModel):
     remind_before: RemindEditArg = Field(None, description=REMIND_EDIT_DESC)
 
 
+# Lý do hoãn là mã; câu tiếng Việt do mã viết để lỗi nội bộ (tên công cụ, mã lỗi, kiểm tra) không bao giờ tới người dùng.
+DEFERRED_REASONS = {
+    "needs_time": "cần bạn chọn giờ",
+    "needs_date": "cần bạn chọn ngày",
+    "needs_target": "cần bạn xác nhận đúng việc",
+    "needs_confirm": "cần bạn xác nhận trước",
+    "needs_details": "cần thêm thông tin",
+    "no_slot": "chưa còn giờ trống phù hợp",
+    "deadline": "vướng hạn chót",
+    "memory_full": "đã đủ số điều ghi nhớ tối đa",
+    "user_choice": "chờ bạn chọn phương án",
+}
+DeferredReason = Literal[
+    "needs_time", "needs_date", "needs_target", "needs_confirm", "needs_details", "no_slot", "deadline", "memory_full", "user_choice"
+]
+
+
+def _reason_code(value: Any) -> Any:
+    """Mô hình viết lý do tự do thì quy về needs_details, không tốn thêm một lượt gọi để sửa."""
+    if isinstance(value, str):
+        code = value.strip().lower()
+        return code if code in DEFERRED_REASONS else "needs_details"
+    return value
+
+
 class DeferredItem(BaseModel):
-    title: str = Field(min_length=1, max_length=120, description="Tên việc chưa chốt")
-    reason: str = Field(min_length=1, max_length=220, description="Lý do riêng, ví dụ thiếu giờ hôm nay hoặc chưa xác định đúng việc")
-    draft_id: str | None = Field(None, description="op_id nếu đã tạo nháp cho việc này")
+    title: str = Field(min_length=1, max_length=120)
+    reason: Annotated[DeferredReason, BeforeValidator(_reason_code)]
+    question: str | None = Field(None, max_length=160, description="Câu hỏi ngắn cho người dùng")
+    draft_id: str | None = Field(None, description="op_id nếu có nháp")
 
 
 class FinalPlanArgs(BaseModel):
-    """Chốt lượt. Chỉ giữ đúng các op_id người dùng có thể duyệt ngay. Bỏ mọi bản nháp khác.
-    Khi người dùng nhờ xếp giờ, việc chưa tìm được giờ phải nằm trong câu hỏi follow_up thay vì thẻ thêm việc.
-    """
+    """Chốt lượt: ready_ids là op_id duyệt được ngay; mọi mục khác vào deferred."""
 
-    ready_ids: list[str] = Field(max_length=MAX_OPS, description="Mục đã chốt. Việc thêm chưa có giờ dùng save_without_time_ids.")
+    ready_ids: list[str] = Field(max_length=MAX_OPS)
     save_without_time_ids: list[str] = Field(
-        default_factory=list,
-        max_length=MAX_OPS,
-        description="Chỉ khi người dùng muốn LƯU việc chưa xếp giờ; không dùng cho việc thiếu thời gian để xếp.",
+        default_factory=list, max_length=MAX_OPS, description="Chỉ khi người dùng muốn lưu việc chưa có giờ"
     )
-    deferred: list[DeferredItem] = Field(default_factory=list, max_length=MAX_OPS, description="Mọi việc còn lại, kể cả việc chưa tạo nháp")
-    follow_up: str = Field("", max_length=800, description="Câu hỏi hoặc ghi chú về phần còn lại; không tóm tắt thẻ đã chốt.")
+    deferred: list[DeferredItem] = Field(default_factory=list, max_length=MAX_OPS)
+    follow_up: str = Field("", max_length=800, description="Câu hỏi về phần còn lại, không tóm tắt thẻ")
+
+
+def deferred_line(title: str, reason: str, question: str | None = None) -> str:
+    text = DEFERRED_REASONS.get(reason, DEFERRED_REASONS["needs_details"])
+    line = f"• {title}: {text[0].upper()}{text[1:]}."
+    return f"{line} {question.strip()}" if question and question.strip() else line
+
+
+def _plan_error(message: str, **details: Any) -> dict[str, Any]:
+    return {"error": message, "error_code": "INVALID_ARGUMENT", **details}
 
 
 def finalize_plan(ctx: Ctx, a: FinalPlanArgs) -> dict[str, Any]:
@@ -1873,34 +1905,34 @@ def finalize_plan(ctx: Ctx, a: FinalPlanArgs) -> dict[str, Any]:
     untimed = {op.id for op in ctx.ops if op.type == "add_task" and op.args.get("start") is None}
     save = set(a.save_without_time_ids)
     if save - untimed:
-        return {"error": "save_without_time_ids chỉ nhận id đề xuất thêm việc chưa có giờ."}
+        return _plan_error("save_without_time_ids chỉ nhận id đề xuất thêm việc chưa có giờ.")
     if (ready & untimed) - save:
-        return {"error": "Việc chưa có giờ: bỏ id và hỏi trong follow_up; chỉ đưa vào save_without_time_ids nếu người dùng muốn lưu."}
+        return _plan_error("Việc chưa có giờ: bỏ id và hỏi trong follow_up; chỉ đưa vào save_without_time_ids nếu người dùng muốn lưu.")
     ready |= save
     if ready - {op.id for op in ctx.ops}:
-        return {"error": "Có op_id không tồn tại trong lượt này."}
+        return _plan_error("Có op_id không tồn tại trong lượt này.")
     drafts = {op.id: op for op in ctx.ops}
     deferred_ids = [item.draft_id for item in a.deferred if item.draft_id]
     if len(deferred_ids) != len(set(deferred_ids)) or set(deferred_ids) & ready or set(deferred_ids) - drafts.keys():
-        return {"error": "Mỗi op_id chỉ được thuộc một nhóm: sẵn sàng hoặc chưa chốt."}
+        return _plan_error("Mỗi op_id chỉ được thuộc một nhóm: sẵn sàng hoặc chưa chốt.")
     by_title = {op.id: _norm(op.args.get("title") or op.args.get("source_title") or op.preview) for op in ctx.ops}
     for item in a.deferred:
         if not item.draft_id and _norm(item.title) in by_title.values():
-            return {"error": "Tên mục chưa chốt trùng với bản nháp. Dùng đúng draft_id; một việc không thể vừa sẵn sàng vừa hoãn."}
+            return _plan_error("Tên mục chưa chốt trùng với bản nháp. Dùng đúng draft_id; một việc không thể vừa sẵn sàng vừa hoãn.")
     missing = [op for op in ctx.ops if op.id not in ready and op.id not in deferred_ids]
     if missing:
-        return {
-            "error": "Chưa đối soát hết bản nháp. Giữ mọi việc có giờ phù hợp; mục cần hoãn đưa vào deferred với draft_id và lý do.",
-            "unaccounted": [{"op_id": op.id, "preview": op.preview} for op in missing],
-        }
+        return _plan_error(
+            "Chưa đối soát hết bản nháp. Giữ mọi việc có giờ phù hợp; mục cần hoãn đưa vào deferred với draft_id và lý do.",
+            unaccounted=[{"op_id": op.id, "preview": op.preview} for op in missing],
+        )
     if not ready and not a.deferred and not a.follow_up.strip():
-        return {"error": "Khi chưa có mục nào để duyệt, nói rõ điều cần hỏi hoặc lý do."}
+        return _plan_error("Khi chưa có mục nào để duyệt, nói rõ điều cần hỏi hoặc lý do.")
     ctx.ops[:] = [op for op in ctx.ops if op.id in ready]
     pending = []
     for item in a.deferred:
         op = drafts.get(item.draft_id or "")
         title = (op.args.get("title") or op.preview) if op else item.title
-        pending.append(f"• {title}: {item.reason.strip()}")
+        pending.append(deferred_line(title, item.reason, item.question))
     parts = ["Chưa chốt:", *pending] if pending else []
     if a.follow_up.strip():
         parts.append(a.follow_up.strip())
