@@ -159,10 +159,10 @@ def test_them_viec_sau_han_co_co(snap):
     assert r["ok"] and cx.ops[0].args["after_due"] == "2026-11-25"
 
 
-def test_tai_tuan_tinh_phan_giao_voi_8h(snap):
+def test_tai_tuan_tinh_ca_gio_truoc_8h(snap):
     snap.tasks.append(Task(id="early", title="Sớm", label_id="viec", duration=120, status="scheduled", date="2026-11-25", start=420))
     r = run_tool(Ctx(snap=snap), "get_week_load", {"date_from": "2026-11-25", "days": 1})
-    assert r["days"][0]["busy_minutes"] == 60  # 7:00–9:00 chỉ chiếm 8:00–9:00 trong khung
+    assert r["days"][0]["busy_minutes"] == 120  # 07:00–09:00
 
 
 def test_ke_hoach_tuan_dung_dung_max_ops_va_khong_bi_guard_cat(snap):
@@ -202,7 +202,7 @@ def test_gio_vang_gioi_han_trong_luoi_va_tai_tuan_khong_tru_trung(snap):
     )
     snap2 = snap.model_copy(update={"memories": [busy_mem]})
     r = run_tool(Ctx(snap=snap2), "get_week_load", {"date_from": T, "days": 1})
-    assert base_free == 570 and r["days"][0]["free_minutes"] == base_free - 30
+    assert base_free == 1170 and r["days"][0]["free_minutes"] == base_free - 30
 
 
 def test_ke_hoach_tuan_rai_buoi_va_chua_khoang_tho(snap):

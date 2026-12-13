@@ -98,7 +98,7 @@ def needs_focus(t: Task) -> bool:
 
 
 class WeekLoadArgs(BaseModel):
-    """Chỉ số tải từng ngày (không liệt kê việc): phút bận (gồm giờ bận Google), phút còn trống trong 8:00–22:00, số khối,
+    """Chỉ số tải từng ngày (không liệt kê việc): phút bận (gồm giờ bận Google), phút còn trống trong 00:00–24:00, số khối,
     và giờ vàng. Dùng khi hỏi về cả tuần hoặc cần biết ngày nào thoáng trước khi xếp nhiều việc;
     muốn biết việc cụ thể thì dùng get_calendar, tổng quan một ngày thì dùng get_day_brief."""
 
@@ -156,19 +156,20 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
     for i in range(a.days):
         day = (d0 + timedelta(days=i)).isoformat()
         busy = _busy(ctx, day)
-        # phần giao của mỗi khối với 8:00–22:00 (khối 7:00–9:00 vẫn chiếm 1 giờ trong khung)
-        used = sum(max(0, min(e.start + e.duration, DAY_END) - max(e.start, DEFAULT_EARLIEST)) for e in busy)
+        # Union of occupied intervals, even for overlapping tasks.
+        used = GRID_END - sum(e - s for s, e in free_slots(busy, GRID_START, GRID_END, min_len=1))
         # giờ bận Google trong khung, phần không trùng với khối của Nhịp
-        google = external_minutes(ctx, day, busy, DEFAULT_EARLIEST, DAY_END)
-        # giờ còn trống thực sự trong 8:00–22:00 sau khi trừ cả khối lịch lẫn luật đã nhớ (không trừ trùng phần giao)
+        google = external_minutes(ctx, day, busy, GRID_START, GRID_END)
+        # giờ còn trống thực sự trong 00:00–24:00 sau khi trừ cả khối lịch lẫn luật đã nhớ (không trừ trùng phần giao)
         off = memory.day_off(ctx.snap.memories, day)
-        free = 0 if off else sum(e - s for s, e in free_slots(_search_busy(ctx, day), DEFAULT_EARLIEST, DAY_END, min_len=1))
+        free = 0 if off else sum(e - s for s, e in free_slots(_search_busy(ctx, day), GRID_START, GRID_END, min_len=1))
         out.append(
             {
                 "date": day,
                 "day": _day_label(day, ctx.today),
                 "busy_minutes": used + google,
                 "free_minutes": free,
+                "restricted_minutes": GRID_END - used - google - free,
                 "blocks": len(busy),
             }
             | ({"google_busy_minutes": google} if google else {})

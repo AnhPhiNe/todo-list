@@ -35,7 +35,7 @@ from .recurrence import (
     series_occurs,
     series_rule,
 )
-from .scheduling import DAY_END, GRID_END, GRID_START, Ev, ceil15, events_of, fmt_clock, free_slots, next_free_start, overlaps
+from .scheduling import DAY_END, GRID_END, GRID_START, Ev, events_of, fmt_clock, free_slots, next_free_start, overlaps
 from .schemas import ConfirmRecord, GoalTask, Habit, IsoDate, Op, Rule, Snapshot, Task, TaskSeries
 from .timeparse import (
     PERIODS,
@@ -625,7 +625,7 @@ def _after_due(t: Task, day: str, start: int) -> str:
 
 
 OFF_HOURS_NOTE = (
-    f"Giờ này ngoài khung {fmt_clock(DEFAULT_EARLIEST).lstrip('0')}–{fmt_clock(DAY_END)} mà Trợ lý tự tìm. Chỉ dùng khi chính người dùng "
+    f"Giờ này ngoài khung {fmt_clock(DEFAULT_EARLIEST).lstrip('0')}–{fmt_clock(DAY_END)} ưu tiên. Có thể dùng nếu cần; khi người dùng "
     "nói giờ này: đề xuất đúng như họ nói, có thể nhắc nhẹ, không hỏi lại."
 )
 CONFLICT_NOTE = (
@@ -2016,10 +2016,8 @@ class FindFreeSlotsArgs(BaseModel):
     date: str = Field(description="YYYY-MM-DD")
     duration: Duration = Field(description=DURATION_DESC)
     period: Period | None = Field(None, description=PERIOD_FIELD_DESC)
-    earliest: Clock | None = Field(
-        None, description=f"{CLOCK_DESC}; mặc định {fmt_clock(DEFAULT_EARLIEST)}, sớm nhất {fmt_clock(GRID_START)} nếu người dùng muốn"
-    )
-    latest: Clock | None = Field(None, description=f"giờ kết thúc muộn nhất 'HH:MM'; mặc định {fmt_clock(DAY_END)}, tối đa '24:00'")
+    earliest: Clock | None = Field(None, description=f"{CLOCK_DESC}; mặc định 00:00")
+    latest: Clock | None = Field(None, description="giờ kết thúc muộn nhất 'HH:MM'; mặc định 24:00")
 
 
 class StatsArgs(BaseModel):
@@ -2574,9 +2572,8 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     elif wins:
         earliest = min(w[0] for w in wins) if earliest is None else earliest
         latest = max(w[1] for w in wins) if latest is None else latest
-    frm = ceil15(max(_earliest_today(ctx, a.date), DEFAULT_EARLIEST if earliest is None else earliest))
-    # 22:00 chỉ là mặc định; khung người dùng nói (truyền latest hoặc buổi đêm) được tới cuối lưới Lịch
-    to = DAY_END if latest is None else min(GRID_END, latest)
+    frm = max(_earliest_today(ctx, a.date), earliest if earliest is not None else GRID_START)
+    to = GRID_END if latest is None else min(GRID_END, latest)
     off = memory.day_off(ctx.snap.memories, a.date, a.label_id)
     rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.snap.memories, a.date, a.label_id)})
     load = day_load(ctx, a.date)
@@ -2593,36 +2590,29 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     if wins:
         allowed = [Ev("allowed", "", a.date, lo, hi - lo, False) for lo, hi in wins]
         busy += [Ev("outside", "", a.date, lo, hi - lo, False) for lo, hi in free_slots(allowed, frm, to, min_len=1) if hi > lo]
-    slots = [(s, e) for s, e in free_slots(busy, frm, to) if e - s >= a.duration]
-    if not slots and not wins and not a.period:
-        # Unspecified bounds are preferences; explicit bounds remain hard limits.
-        frm = ceil15(max(_earliest_today(ctx, a.date), earliest if earliest is not None else GRID_START))
-        to = latest if latest is not None else GRID_END
-        slots = [(lo, hi) for lo, hi in free_slots(busy, frm, to) if hi - lo >= a.duration]
-    if load + a.duration > HARD_DAY_CAP:
-        # còn giờ trống trên lịch nhưng ngày đã đủ tải: không gợi ý để mô hình không đề xuất rồi bị từ chối
-        return {
-            "date": a.date,
-            "day": _day_label(a.date, ctx.today),
-            "free_slots": [],
-            "suggested_starts": [],
-            "suggested_starts_min": [],
-            "spaced_starts": [],
-            "spaced_starts_min": [],
-            "note": f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ (tính cả giờ bận Google), không nên xếp thêm.",
-        }
-    starts: list[int] = []
-    s = next_free_start(busy, frm, a.duration, to=to)
-    while s is not None and len(starts) < 6:
-        starts.append(s)
-        s = next_free_start(busy, s + 60, a.duration, to=to)
-    spaced: list[int] = []
-    sg = next_free_start(busy, frm, a.duration, to=to, gap=15)
-    step = max(90, a.duration + 30)
-    while sg is not None and len(spaced) < 6:
-        spaced.append(sg)
-        sg = next_free_start(busy, sg + step, a.duration, to=to, gap=15)
+    slots = free_slots(busy, frm, to, min_len=a.duration)
+
+    # Return the whole day, but rank ordinary hours ahead of night slots.
+    def suggestions(gap: int, step: int) -> list[int]:
+        bounds = [(frm, to)]
+        if not wins and not a.period and earliest is None and latest is None:
+            bounds.insert(0, (max(frm, DEFAULT_EARLIEST), min(to, DAY_END)))
+        for lo, hi in bounds:
+            found = []
+            start = next_free_start(busy, lo, a.duration, to=hi, gap=gap)
+            while start is not None and len(found) < 6:
+                found.append(start)
+                start = next_free_start(busy, start + step, a.duration, to=hi, gap=gap)
+            if found:
+                return found
+        return []
+
+    full = load + a.duration > HARD_DAY_CAP
+    starts = [] if full else suggestions(0, 60)
+    spaced = [] if full else suggestions(15, max(90, a.duration + 30))
     note = "Không còn chỗ trống đủ dài." if not starts else None
+    if full:
+        note = f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ, không nên xếp thêm."
     if off:
         note = (
             f"Ngày nghỉ theo điều đã nhớ (“{off.text}”). Chỉ dùng các giờ này khi CHÍNH người dùng chọn ngày này "

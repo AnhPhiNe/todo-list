@@ -43,7 +43,9 @@ def test_next_free_start_khop_app():
     assert next_free_start(evs, 540, 30) == 600
     assert next_free_start(evs, 540, 45) == 660
     assert next_free_start(evs, 545, 30) == 600  # làm tròn lên 15 phút
-    assert next_free_start(evs, 1300, 30) is None  # quá 22:00
+    assert next_free_start(evs, 1300, 30) == 1305
+    assert next_free_start(evs, 1410, 30) == 1410
+    assert next_free_start(evs, 1411, 30) is None
     assert next_free_start(evs, 540, 60, ignore_id="a") == 540
 
 

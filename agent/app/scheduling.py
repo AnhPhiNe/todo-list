@@ -13,7 +13,7 @@ from .schemas import Task
 
 GRID_START = 0  # 00:00; 24:00 is the end boundary
 GRID_END = 1440  # 24:00, cuối lưới Lịch: giờ người dùng tự chọn được tới đây (khớp slotError của src/lib/agentOps.ts)
-DAY_END = 1320  # 22:00, mốc cuối MẶC ĐỊNH khi Trợ lý tự tìm giờ trống (như nextFreeStart của app)
+DAY_END = 1320  # 22:00, cuối khung ưu tiên mềm
 SNAP = 15
 
 
@@ -46,7 +46,9 @@ def ceil15(m: int) -> int:
     return math.ceil(m / SNAP) * SNAP
 
 
-def next_free_start(events: list[Ev], frm: int, duration: int, ignore_id: str | None = None, to: int = DAY_END, gap: int = 0) -> int | None:
+def next_free_start(
+    events: list[Ev], frm: int, duration: int, ignore_id: str | None = None, to: int = GRID_END, gap: int = 0
+) -> int | None:
     others = [e for e in events if e.id != ignore_id]
     s = ceil15(frm)
     while s + duration <= to:
@@ -56,12 +58,12 @@ def next_free_start(events: list[Ev], frm: int, duration: int, ignore_id: str | 
     return None
 
 
-def free_slots(events: list[Ev], frm: int, to: int = DAY_END, min_len: int = 15) -> list[tuple[int, int]]:
+def free_slots(events: list[Ev], frm: int, to: int = GRID_END, min_len: int = 15) -> list[tuple[int, int]]:
     """Các khoảng trống [đầu, cuối) trong ngày từ `frm`."""
     slots: list[tuple[int, int]] = []
     cursor = frm
     for e in sorted(events, key=lambda x: x.start):
-        if e.start - cursor >= min_len and cursor < to:
+        if min(e.start, to) - cursor >= min_len and cursor < to:
             slots.append((cursor, min(e.start, to)))
         cursor = max(cursor, e.start + e.duration)
     if to - cursor >= min_len:
