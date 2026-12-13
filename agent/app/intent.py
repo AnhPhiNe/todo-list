@@ -1,7 +1,7 @@
 """Per-turn request ledger. Only reviewed drafts are allowed to reach approval.
 
 The model reads the user's Vietnamese and fills structured fields; code only compares structure (IDs, actions, dates,
-minutes, digit tokens) and word overlap. No wording is parsed here.
+minutes, digit tokens) and checks explicit evidence before accepting a declaration.
 
 Invariant 4: every part of the user's message is either a declared request or a declared `other` part (question, context,
 not doing), list lines are assigned to one request each, and a declaration can only grow during a turn. Invariant 5: a
@@ -20,14 +20,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from .grounding import check_request
 from .schemas import DayCode, IsoDate, Op
 from .timeparse import PERIODS, Period, fold
 from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, _duration_minutes, run_tool
 
 # Share of the quote's words that must appear in what the user said (current message, plus the open previous one).
 QUOTE_OVERLAP = 0.6
-# Share of the current message's content words that items + other must cover together.
-COVERAGE = 0.8
 # A reply this short (content words) in a carried turn need not be repeated inside a quote ("Buổi tối cơ").
 TINY_REPLY = 3
 _WORD = re.compile(r"[a-z]+|[0-9]+")
@@ -182,6 +181,15 @@ def overlap(part: set[str], whole: set[str]) -> float:
     return len(part & whole) / len(part) if part else 0.0
 
 
+def supported(quote: set[str], source: set[str]) -> bool:
+    """Ledger quotes must be grounded; 09:00 may stand for 9h."""
+
+    def normalized(tokens: set[str]) -> set[str]:
+        return {w.lstrip("0") if w.isdigit() else w for w in tokens}
+
+    return bool(quote & source) and normalized(quote) <= normalized(source) | {""}
+
+
 def _clock_digits(minutes: int) -> set[str]:
     hour, minute = divmod(minutes, 60)
     out = {str(hour), f"{hour:02d}", f"{minute:02d}", str(minute)}
@@ -271,7 +279,7 @@ def unclaimed(message: str, requests: dict[str, dict], others: list[dict]) -> li
 
 
 def partition(message: str, requests: dict[str, dict], others: list[dict], *, tiny_ok: bool = False) -> None:
-    """Every list line and most of the message must belong to a declared request or to `other`."""
+    """List lines, times and clauses must belong to a declared request or to `other`."""
     parts = [(key, content(item["quote"]) | declared_digits(item), item["scope"]) for key, item in requests.items()]
     parts += [(f"other{i}", content(part["quote"]), part["kind"]) for i, part in enumerate(others)]
     # Times and dates belong to requests: a context part may not hold a number no request accounts for.
@@ -282,7 +290,10 @@ def partition(message: str, requests: dict[str, dict], others: list[dict], *, ti
     current = content(message)
     if current and not (tiny_ok and len(current) <= TINY_REPLY):
         missing = unclaimed(message, requests, others)
-        if len(current) - len(missing) < COVERAGE * len(current):
+        unassigned_clause = any(
+            content(part) and content(part) <= set(missing) for part in re.split(r"\b(?:và|rồi)\b|;", message, flags=re.I)[1:]
+        )
+        if unassigned_clause or any(w.isdigit() or w in PERIODS for w in missing):
             raise UncoveredText(
                 "Phần lời chưa thuộc mục nào: "
                 + " ".join(missing[:15])
@@ -297,13 +308,10 @@ def partition(message: str, requests: dict[str, dict], others: list[dict], *, ti
         line_words = content(line)
         if len(line_words) < 2:
             continue
-        best, score = None, (0.0, 0)
-        for key, quote, _ in parts:
-            if quote:
-                candidate = (len(line_words & quote) / min(len(line_words), len(quote)), -len(quote))
-                if candidate > score:
-                    best, score = key, candidate
-        if best is None or score[0] < QUOTE_OVERLAP:
+        # Assign the narrowest part that covers the whole line, preserving repeated entries.
+        candidates = [(len(quote), collected[key], key) for key, quote, _ in parts if line_words <= quote]
+        best = min(candidates)[2] if candidates else None
+        if best is None:
             raise UncoveredText("Dòng chưa có mục: " + line[:120] + ". Thêm mục cho dòng này, hoặc đưa vào other.")
         if kinds[best] == "context":
             raise UncoveredText("Dòng danh sách là yêu cầu hoặc câu hỏi, không phải context: " + line[:120] + ".")
@@ -335,10 +343,10 @@ def declare(
                 raise ValueError(f"{item.id} đã khai báo, không đổi được. Yêu cầu khác thì thêm id mới.")
             continue
         quote = content(item.quote)
-        # Paraphrase and reordering are fine; a quote mostly made of words the user never said is not.
-        if overlap(quote, current) < QUOTE_OVERLAP:
+        # A quoted field may be reordered, but must be traceable to this turn or its pending record.
+        if not supported(quote, current):
             may_carry = bool(carry.previous) and (item.action not in MEMORY or carry.memory)
-            if not may_carry or overlap(quote, carried) < QUOTE_OVERLAP:
+            if not may_carry or not supported(quote, carried):
                 if item.action in MEMORY and carry.previous and not carry.memory:
                     raise ValueError(f"{item.id}: người dùng chưa đồng ý ghi nhớ ở lượt này. Không ghi nhớ; trả lời theo câu hiện tại.")
                 raise ValueError(f"quote của {item.id} phải lấy từ lời người dùng.")
@@ -403,6 +411,10 @@ def mismatch(item: dict, op: Op, adopted: Collection[str] = ()) -> str | None:
         allowed = {"schedule"}
     if action not in allowed:
         return f"Yêu cầu {item['action']}, bản nháp lại là {action}."
+    if op.type == "add_task" and item["action"] == "add_task" and item.get("scope") != "group":
+        title = content(args.get("title") or "")
+        if title and not title.intersection(content(item["quote"])):
+            return "Tên việc không có căn cứ trong câu trích. Dùng tên người dùng nói hoặc hỏi lại."
     if op.type not in ("remember", "forget"):
         if item["scope"] == "occurrence" and (op.type.endswith("_series") or args.get("discard") == "task"):
             return "Chỉ một buổi được phép thay đổi."
@@ -522,8 +534,10 @@ class TurnReview:
         except (ValidationError, ValueError) as exc:
             return failure("INVALID_ARGUMENT", "confirm.intent: " + str(exc)[:250])
         said = content(self.said(ctx)) | content(self.carry.previous)
-        if overlap(content(record["intent"]["quote"]), said) < QUOTE_OVERLAP:
+        if not supported(content(record["intent"]["quote"]), said):
             return failure("INVALID_ARGUMENT", "confirm.intent.quote phải lấy từ lời người dùng.")
+        if issue := check_request(record["intent"], record["intent"]["quote"], ctx.today):
+            return failure("EVIDENCE_MISMATCH", issue)
         target = record["intent"].get("target_id")
         known = {t.id for t in ctx.snap.tasks} | {s.id for s in ctx.snap.task_series} | {m.id for m in ctx.snap.memories}
         if target and target not in known:
@@ -544,10 +558,17 @@ class TurnReview:
                     retry=False,
                     ids=list(self.requests),
                 )
-            self.requests, self.other = declare(raw, self.said(ctx), self.carry, self.requests, self.other)
+            requests, other = declare(raw, self.said(ctx), self.carry, self.requests, self.other)
+            for key, item in requests.items():
+                if key in self.requests:
+                    continue
+                source = self.said(ctx) if len(requests) == 1 and not other and not self.carried else item["quote"]
+                if issue := check_request(item, source, ctx.today):
+                    return failure("EVIDENCE_MISMATCH", issue, intent_id=key)
+            self.requests, self.other = requests, other
             result: dict[str, Any] = {"ok": True, "ids": list(self.requests)}
             if missing := unclaimed(self.said(ctx), self.requests, self.other):
-                # Below the blocking threshold, still shown: a forgotten short request can be appended with a new id.
+                # Report remaining words even without times: a forgotten short request can be appended with a new id.
                 result["unclaimed"] = " ".join(missing[:15])
             return result
         key = raw.pop("intent_id", None)
@@ -593,6 +614,12 @@ class TurnReview:
             added = ctx.ops[before:]
             for op in added:
                 reason = mismatch(self.requests[key], op, self.adopted.get(key, ())) if self.requests else None
+                if not reason and self.requests and op.type in {"schedule", "add_task", "move", "update_task"}:
+                    item = self.requests[key]
+                    source = self.said(ctx) if len(self.requests) == 1 and not self.other and not self.carried else item["quote"]
+                    # An omitted field must not let an inconsistent draft bypass the declaration check.
+                    effective = {**item, **{k: op.args[k] for k in ("date", "start", "duration") if k in op.args}}
+                    reason = check_request(effective, source, ctx.today)
                 if not reason and self.blocked and mismatch(self.blocked, op) is None:
                     reason = "Người dùng chưa đồng ý đề xuất đã hỏi ở lượt trước. Không tạo lại; làm theo câu hiện tại hoặc hỏi lại."
                 if reason:

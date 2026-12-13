@@ -25,6 +25,7 @@ v21: nghỉ mọi buổi của chuỗi trong những ngày người dùng nói (
 mỗi chuỗi khớp một đề xuất trong một vòng; ngày do người dùng nói, không tự suy lịch lễ.
 v26: sổ yêu cầu gọn lại: declare_requests gọi ngay vòng công cụ đầu, quote khớp theo từ (không cần nguyên văn), lý do hoãn là mã
 do mã viết ra tiếng Việt, không nhắc kiểm tra nội bộ với người dùng; bỏ vài luật lặp giữa các phần.
+v28: tìm giờ cả ngày, kiểm bằng chứng giờ, ngày và thời lượng trước khi lập đề xuất.
 v27: bằng chứng chọn việc trùng tên, phạm vi nhóm, xác nhận có cấu trúc và kiểm tra độ phủ yêu cầu.
 """
 
@@ -43,7 +44,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v27"
+PROMPT_VERSION = "v28"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph

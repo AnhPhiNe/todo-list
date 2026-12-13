@@ -926,6 +926,14 @@ def simple_turn(messages: list[AnyMessage], calls: list[dict], results: list[dic
         return False
     if item["scope"] != "single" or review.links.get(op.id) not in review.requests or op.type not in SIMPLE_OPS:
         return False
+    if item["action"] == "add_task":
+        # A partial title match is not enough to skip model review.
+        if not content(op.args.get("title", "")) <= content(said):
+            return False
+    # Unexplained digits can indicate another task, a date or a constraint.
+    explained = declared_digits(item) | content(op.args.get("title") or "")
+    if any(w.isdigit() for w in content(said) - explained):
+        return False
     if content(review.said(ctx)) - content(item["quote"]) - declared_digits(item):
         return False  # câu trích không phủ hết lời người dùng: có thể còn yêu cầu hay câu hỏi chưa khai báo
     if action_of(op) != item["action"]:

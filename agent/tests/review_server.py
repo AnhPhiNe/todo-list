@@ -127,11 +127,11 @@ def script(body):
         draft = tool_calls("propose_add_task", [{"title": "Email", "date": day, "start": "17:00", "label_id": "work", "duration": 30}])
         return [draft, tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]
     if body["message"].startswith("Thử biên giờ"):
-        # mỗi giờ người dùng nói là một yêu cầu có giờ riêng; phần "thử biên giờ" còn lại là một mục nhóm
+        # Tên và giờ của mỗi việc đều do người dùng nói rõ.
         items = [
-            {"id": "a", "quote": "0h", "action": "add_task", "start": "00:00"},
-            {"id": "b", "quote": "24h", "action": "add_task", "end": "24:00"},
-            {"id": "g", "quote": "Thử biên giờ", "action": "add_task", "scope": "group"},
+            {"id": "a", "quote": "Nửa đêm 0h mai", "action": "add_task", "start": "00:00"},
+            {"id": "b", "quote": "Cuối ngày 23:30 đến 24h", "action": "add_task", "end": "24:00"},
+            {"id": "g", "quote": "Thử biên giờ Giờ lẻ 16:35", "action": "add_task", "start": "16:35"},
         ]
         drafts = tool_calls(
             "propose_add_task",

@@ -209,7 +209,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         return;
       }
       const ruleCase = ['ruleOnly', 'taskOnly', 'both'].includes(mode);
-      await ask(mode === 'labelChanged' ? 'Email nhãn Work lúc 17:00' : mode === 'clockLimits' ? 'Thử biên giờ 0h và 24h' : ruleCase ? 'Từ giờ đừng xếp việc sau 18 giờ. Thêm Tập đàn lúc 19:00 hôm nay.' : mode === 'duration' ? 'Xếp viết tài liệu lúc 17:00 trong 1.5 tiếng' : undefined);
+      await ask(mode === 'labelChanged' ? 'Email nhãn Work lúc 17:00' : mode === 'clockLimits' ? 'Thử biên giờ Giờ lẻ 16:35, Cuối ngày 23:30 đến 24h và Nửa đêm 0h mai' : ruleCase ? 'Từ giờ đừng xếp việc sau 18 giờ. Thêm Tập đàn lúc 19:00 hôm nay.' : mode === 'duration' ? 'Xếp viết tài liệu lúc 17:00 trong 1.5 tiếng' : undefined);
       if (mode === 'clockLimits') {
         fireEvent.click(screen.getByRole('button', { name: 'Duyệt tất cả' }));
         expect(eventsOf(useStore.getState().data.tasks, day).map(e => [e.start,e.duration])).toEqual([[995,15],[1410,30]]);

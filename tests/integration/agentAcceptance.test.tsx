@@ -142,7 +142,7 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
     it('an hour other than the user digits: no card, no rule stored', () => withScenario('ruleWrongHour', () => {}, async run => {
       await run.ask('Từ giờ đừng xếp việc sau 21h nhé');
       noCard();
-      expect(failedSteps().map(step => step.tool)).toEqual(['propose_remember']);
+      expect(failedSteps().map(step => step.tool)).toEqual(['declare_requests', 'propose_remember']);
       expect(run.reply().text).toContain('21h');
       expect(useStore.getState().data.memories).toHaveLength(0);
     }));
