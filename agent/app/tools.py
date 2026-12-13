@@ -112,15 +112,14 @@ def _clock_value(v: Any) -> Any:
     raise ValueError("Giờ phải là chuỗi 'HH:MM'.")
 
 
-CLOCK_DESC = "giờ dạng 'HH:MM' 24 giờ, ví dụ '19:30' (10 giờ khuya là '22:00', 9 giờ kém 15 là '08:45')"
+CLOCK_DESC = "HH:MM 24 giờ (10 giờ khuya là '22:00', 9 giờ kém 15 là '08:45')"
 Clock = Annotated[int, BeforeValidator(_clock_value, json_schema_input_type=str)]
 USER_SPECIFIED_DESC = (
-    "true khi CHÍNH người dùng nói rõ ngày giờ này: trùng giờ, quá tải thành cờ cảnh báo thay vì chặn. "
-    "Bạn tự chọn giờ thì false, chọn giờ trống."
+    "true khi CHÍNH người dùng nói rõ giờ: trùng giờ, quá tải thành cờ cảnh báo thay vì chặn. Tự chọn giờ thì false, chọn giờ trống."
 )
 
 
-REMIND_DESC = "Chỉ truyền khi người dùng yêu cầu nhắc: 0..1440 phút (0 = đúng giờ). Nếu không yêu cầu, bỏ hẳn tham số."
+REMIND_DESC = "Chỉ khi yêu cầu nhắc: 0..1440 phút, 0 = đúng giờ."
 REMIND_EDIT_DESC = "phút nhắc trước, -1 = theo cài đặt chung"
 
 
@@ -133,8 +132,8 @@ MAX_LABEL_NAME = 30
 
 
 # mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
-TASK_ID_DESC = "id việc từ get_tasks; buổi lặp có id dạng <series_id>:YYYY-MM-DD"
-START_DESC = CLOCK_DESC + ", phút chia hết cho 5 (giữ đúng giờ người dùng nói, như 8:55)"
+TASK_ID_DESC = "id từ get_tasks; buổi lặp dạng <series_id>:YYYY-MM-DD"
+START_DESC = CLOCK_DESC + ", bước 5 phút, giữ đúng giờ người dùng nói"
 
 
 # Mã lỗi công cụ gắn ngay tại chỗ phát sinh; lớp rà soát lượt (intent.py) đọc error_code/retryable thay vì đoán từ câu chữ.
@@ -1949,9 +1948,7 @@ class GetTasksArgs(BaseModel):
 
 
 class GetCalendarArgs(BaseModel):
-    """Danh sách khối đã xếp giờ theo từng ngày (tối đa 14 ngày), gồm buổi lặp và giờ bận Google (external_busy).
-    Dùng khi cần biết việc nào ở giờ nào trong một khoảng ngày. Cần tổng quan một ngày thì dùng get_day_brief;
-    chỉ cần biết ngày nào thoáng để xếp nhiều việc thì dùng get_week_load."""
+    """Lịch theo ngày (tối đa 14 ngày), gồm buổi lặp và Google. Tổng quan một ngày dùng get_day_brief, tải tuần dùng get_week_load."""
 
     date_from: str = Field(description="YYYY-MM-DD")
     date_to: str = Field(description="YYYY-MM-DD, cách date_from tối đa 13 ngày")
@@ -1963,8 +1960,7 @@ PERIOD_FIELD_DESC = "buổi người dùng nói khi KHÔNG nói giờ cụ thể
 
 
 class FindFreeSlotsArgs(BaseModel):
-    """Tìm giờ trống trong một ngày cho việc dài `duration` phút. Đã né lịch, giờ bận Google, luật đã nhớ và các đề xuất đang chờ.
-    period chỉ lọc lần tìm này. Khi buổi là yêu cầu bắt buộc của riêng một việc, truyền task_period khi đề xuất việc đó."""
+    """Tìm giờ trống, né việc, Google, luật và nháp. period chỉ lọc lần tìm này. Dùng task_period để ràng buộc khi đề xuất."""
 
     label_id: str | None = None
     date: str = Field(description="YYYY-MM-DD")
@@ -1977,8 +1973,7 @@ class FindFreeSlotsArgs(BaseModel):
 
 
 class StatsArgs(BaseModel):
-    """Số liệu tập trung: tổng, trung bình mỗi ngày, theo nhãn, số ngày đạt mục tiêu (dùng khi nhìn lại).
-    Giờ vàng đã có sẵn trong phần bối cảnh, không cần gọi công cụ này chỉ để biết giờ vàng."""
+    """Tổng, trung bình, nhãn, số ngày đạt mục tiêu tập trung. Giờ vàng đã có trong bối cảnh."""
 
     days: Literal[7, 30] = Field(7, description="số ngày nhìn lại")
 
@@ -2057,8 +2052,7 @@ class ProposeMoveArgs(BaseModel):
 
 
 class ProposeAddTaskArgs(BaseModel):
-    """Đề xuất thêm một việc mới. Có date+start thì đặt lên lịch; chỉ có date thì việc thuộc ngày đó nhưng chưa có giờ
-    (hiện ở Hôm nay/Lịch, không vào Hộp việc); không có date thì vào Hộp việc. Người dùng sẽ duyệt."""
+    """Thêm việc MỚI. date+start đặt lên lịch; chỉ date là thuộc ngày đó nhưng chưa có giờ; thiếu cả hai vào Hộp việc."""
 
     title: str = Field(min_length=1, max_length=120, description="tên việc ngắn gọn, giữ đúng dấu tiếng Việt")
     duration: Duration | None = Field(None, description=DURATION_DESC + "; mặc định 30 phút")
@@ -2082,15 +2076,14 @@ class ProposeCompleteArgs(BaseModel):
 
 
 class GetDayBriefArgs(BaseModel):
-    """Tổng quan MỘT ngày trong một lần gọi: lịch, trùng giờ (cả với giờ bận Google: google_conflicts), hạn chót,
-    quá hạn, việc chưa có giờ, thói quen, khoảng trống và sức chứa còn lại. Dùng khi chuẩn bị hay hỏi về một ngày cụ thể."""
+    """Xem một ngày: lịch, trùng giờ, Google, hạn chót, thói quen, khoảng trống."""
 
     date: str = Field(description="YYYY-MM-DD (ví dụ ngày mai hoặc hôm nay)")
 
 
 class ProposeUpdateTaskArgs(BaseModel):
-    """Đề xuất sửa thuộc tính an toàn của một việc CÓ SẴN (thời lượng, hạn chót, nhãn, độ gấp, tên, hoặc chuyển sang Để sau / Hộp việc).
-    Không xóa được việc: người dùng muốn hủy việc thì gợi ý chuyển sang Để sau."""
+    """Sửa việc CÓ SẴN (thời lượng, hạn chót, nhãn, độ gấp, tên, Để sau / Hộp việc).
+    clear_time bỏ giờ; discard xóa một việc hay bỏ một buổi chỉ khi người dùng yêu cầu rõ."""
 
     task_id: str = Field(description=TASK_ID_DESC)
     evidence: Evidence | None = None

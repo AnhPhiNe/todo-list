@@ -405,3 +405,73 @@ def test_declare_schema_keeps_short_hints():
     props = intent.schema()["function"]["parameters"]["properties"]["items"]["items"]["properties"]
     for key in ("date", "through", "start", "end", "needs_time", "scope", "target_id", "duration"):
         assert props[key].get("description"), key
+
+
+async def test_simple_turn_regression_audit(snap):
+    """Đường tự chốt chỉ mở khi lời khai phủ hết câu, một bản nháp sạch, không chọn giữa việc trùng tên.
+
+    Mỗi ca: mô hình khai báo thiếu hoặc bản nháp cần nói rõ → mã không tự đóng lượt (mô hình được gọi lại)."""
+    request = dict(id="a", quote="Xếp gia hạn thẻ thư viện 9h sáng mai", action="schedule", date=TOMORROW, start="09:00")
+    draft = ("propose_schedule", {"task_id": "t8", "date": TOMORROW, "start": "09:00"})
+
+    async def reopened(message, declared, step=draft, snapshot=snap, thread="audit"):
+        """Lớp nào giữ lượt mở: 'ledger' (lời khai thiếu bị trả lại) hay 'no_auto_finish' (nháp hợp lệ nhưng không tự chốt)."""
+        model = ScriptedModel([calls(("declare_requests", declared), step), AIMessage("")])
+        st = await run(snapshot, model, message, thread=thread)
+        assert len(model.seen) >= 2, message  # mã không tự đóng lượt
+        results = dict(tool_results(st))
+        if results["declare_requests"].get("error_code"):
+            return "ledger"
+        assert results[step[0]].get("ok"), (message, results)
+        return "no_auto_finish"
+
+    cases = {
+        # hai yêu cầu, mô hình chỉ khai một
+        "multi": "Xếp gia hạn thẻ thư viện 9h sáng mai và thêm việc mua quà sinh nhật",
+        # phủ định chưa được khai
+        "negation": "Xếp gia hạn thẻ thư viện 9h sáng mai, đừng đặt nhắc nhở",
+        # ràng buộc thời gian chưa được khai
+        "constraint": "Xếp gia hạn thẻ thư viện 9h sáng mai, nhớ xong trước 10h30",
+        # thêm việc và ghi nhớ cùng lúc, chỉ khai việc
+        "add_and_remember": "Xếp gia hạn thẻ thư viện 9h sáng mai, từ giờ đừng xếp việc sau 22h",
+    }
+    layers = {name: await reopened(message, {"items": [request]}, thread=name) for name, message in cases.items()}
+    assert set(layers.values()) <= {"ledger", "no_auto_finish"}, layers
+    # Khai đủ (phần còn lại vào other) thì nháp hợp lệ, và other không rỗng nên vẫn không tự chốt.
+    rest = {"negation": ("đừng đặt nhắc nhở", "context"), "add_and_remember": ("từ giờ đừng xếp việc sau 22h", "not_doing")}
+    for name, (quote, kind) in rest.items():
+        declared = {"items": [request], "other": [{"quote": quote, "kind": kind}]}
+        assert await reopened(cases[name], declared, thread=f"{name}-full") == "no_auto_finish", name
+
+    # Việc trùng tên: bản nháp mang peer_ids/evidence không bao giờ tự chốt, kể cả khi lời khai phủ hết câu.
+    twin = snap.model_copy(deep=True)
+    base = next(t for t in twin.tasks if t.id == "t8")
+    twin.tasks.append(base.model_copy(update={"id": "t8b", "duration": base.duration + 15}))
+    message = f"Xếp gia hạn thẻ thư viện {base.duration} phút vào 9h sáng mai"
+    pick = (
+        "propose_schedule",
+        {
+            "task_id": "t8",
+            "date": TOMORROW,
+            "start": "09:00",
+            "evidence": {"quote": f"gia hạn thẻ thư viện {base.duration} phút", "duration": base.duration},
+        },
+    )
+    assert await reopened(message, {"items": [{**request, "quote": message}]}, step=pick, snapshot=twin, thread="twin") == "no_auto_finish"
+
+    # Điều chỉnh kế hoạch cũ (nối vào thẻ chưa duyệt): lượt nối tiếp luôn để mô hình chốt.
+    note = "[Kết quả: người dùng chưa duyệt 3: 3.op1: Xếp “Gia hạn thẻ thư viện”]"
+    pending = assistant_message(f"Mình đề xuất:\n• Xếp “Gia hạn thẻ thư viện” 9:00 {note}")
+    model = ScriptedModel(
+        [
+            calls(("declare_requests", {"items": [{**request, "quote": "đổi sang 9h sáng mai"}]}), draft),
+            calls(("finalize_plan", {"ready_ids": ["op1"]}), number=2),
+        ]
+    )
+    st = await run(snap, model, "đổi sang 9h sáng mai", [HumanMessage("Xếp gia hạn thẻ thư viện chiều mai"), pending], thread="adjust")
+    assert len(model.seen) == 2 and len(st["ops"]) == 1, tool_results(st)
+
+    # Đối chứng: câu một yêu cầu, khai đủ, bản nháp sạch → vẫn tự chốt sau một lần gọi mô hình.
+    model = ScriptedModel([calls(("declare_requests", {"items": [request]}), draft)])
+    st = await run(snap, model, "Xếp gia hạn thẻ thư viện 9h sáng mai", thread="control")
+    assert len(model.seen) == 1 and len(st["ops"]) == 1

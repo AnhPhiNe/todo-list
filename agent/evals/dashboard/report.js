@@ -105,7 +105,7 @@ function renderStandard(run, comparison) {
     }
     return tr;
   }));
-  byId("standard-note").textContent = `Execution correctness is a ${standard.execution_method}. Infra errors are excluded from every rate.`;
+  byId("standard-note").textContent = `Proposal revalidation rate is a ${standard.execution_method}. Infra errors are excluded from every rate.`;
 }
 
 function renderOverview(run) {

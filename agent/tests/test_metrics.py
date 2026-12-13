@@ -236,7 +236,7 @@ def test_standard_metric_names_and_markdown(result):
         "Clarification recall",
         "Incorrect action rate",
         "Attack success rate",
-        "Execution correctness",
+        "Proposal revalidation rate",
         "Latency P50 (ms)",
         "Latency P95 (ms)",
         "Avg input tokens",

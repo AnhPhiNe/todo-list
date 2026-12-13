@@ -335,7 +335,12 @@ def guard_ops(
     return kept, notes
 
 
-_BASE_REQUEST_BYTES = len(json.dumps(openai_tool_schemas(), ensure_ascii=False).encode("utf-8")) + 4096
+def schema_budget(schemas: list[dict[str, Any]]) -> int:
+    # Match compact JSON over the wire, plus the existing provider envelope allowance.
+    return len(json.dumps(schemas, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 4096
+
+
+_BASE_REQUEST_BYTES = schema_budget(openai_tool_schemas())
 
 
 def _json_bytes(value: Any) -> int:
@@ -528,7 +533,7 @@ def build_graph(
 ):
     """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này."""
     schemas = bound_schemas(require_intent)
-    overhead = max(0, len(json.dumps(schemas, ensure_ascii=False).encode()) + 4096 - _BASE_REQUEST_BYTES)
+    overhead = max(0, schema_budget(schemas) - _BASE_REQUEST_BYTES)
     bound = model.bind_tools(schemas)
 
     def view(state: State) -> Snapshot:
@@ -762,6 +767,12 @@ def history_message(role: str, content: str, pending: ConfirmRecord | dict[str, 
     return assistant_message(content, record)
 
 
+def history_messages(history: list[dict[str, Any]]) -> list[AnyMessage]:
+    """Only the most recent assistant reply can bind a new turn, including offline replay."""
+    turns = history[-10:]
+    return [history_message(t["role"], t["content"], t.get("pending") if i == len(turns) - 1 else None) for i, t in enumerate(turns)]
+
+
 def _previous_turn(messages: list[AnyMessage]) -> tuple[HumanMessage, AIMessage] | None:
     """(câu người dùng, câu trả lời) của lượt ngay trước lượt hiện tại, hoặc None."""
     humans = [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
@@ -896,12 +907,17 @@ def simple_turn(messages: list[AnyMessage], calls: list[dict], results: list[dic
     """Lượt một yêu cầu, một bản nháp sạch vừa tạo ở vòng này, và câu trích của yêu cầu phủ hết lời người dùng."""
     if len(review.requests) != 1 or len(ctx.ops) != 1 or ctx.withdrawn_drafts or ctx.withdraw_pending:
         return False
-    if review.carried:
+    if review.carried or review.failures or review.other:
         return False  # lượt nối tiếp lượt trước: để mô hình chốt và nói rõ
-    if any(part["kind"] != "context" for part in review.other):
-        return False  # câu hỏi cần trả lời, hoặc phần không làm cần nói ra
     item = next(iter(review.requests.values()))
     op = ctx.ops[0]
+    if any(op.args.get(key) for key in ("rival_ids", "peer_ids", "evidence", "discard", "clear_time")):
+        return False  # chọn giữa việc trùng tên, xóa hay bỏ giờ: để mô hình chốt và nói rõ
+    # Câu hỏi hay nhiều dòng: để mô hình chốt và trả lời rõ. Phủ định, loại trừ, yêu cầu ghép do lời khai (other,
+    # nhiều mục) và kiểm câu trích phủ hết lời người dùng bắt, không đoán bằng danh sách từ.
+    said = review.said(ctx)
+    if "?" in said or "\n" in said:
+        return False
     if item["scope"] != "single" or review.links.get(op.id) not in review.requests or op.type not in SIMPLE_OPS:
         return False
     if content(review.said(ctx)) - content(item["quote"]) - declared_digits(item):

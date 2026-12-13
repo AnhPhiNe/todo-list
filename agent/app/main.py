@@ -44,7 +44,7 @@ from .budget import (
     used_micros,
 )
 from .config import get_settings
-from .graph import build_graph, final_text, history_message, text_of
+from .graph import build_graph, final_text, history_messages, text_of
 from .images import MAX_IMAGE_DATA_URL_CHARS, current_image
 from .llm import RuleModel, make_model
 from .prompts import PROMPT_VERSION
@@ -496,6 +496,9 @@ async def _run(
         if state.values.get("withdrawn_ids"):
             # mô hình rút lại đúng các mục này trên thẻ cũ chưa duyệt: app chỉ đóng các mục đó
             final["withdrawn"] = list(state.values["withdrawn_ids"])
+            # Legacy clients have no per-row IDs. Their only safe fallback is closing the pending cards.
+            if any(key.startswith("prev") for key in final["withdrawn"]):
+                final["withdraw_pending"] = True
         if state.values.get("confirm") and not meter.budget_stopped:
             # câu hỏi chờ xác nhận của lượt: app giữ trên tin nhắn và gửi lại ở lượt sau khi nó còn mở
             final["confirm"] = state.values["confirm"]
@@ -638,9 +641,7 @@ async def chat(request: Request, body: ChatRequest):
         quota_dict = reserved.quota.to_dict() if reserved.quota else None
 
     _purge_expired(graph)
-    turns = body.history[-10:]
-    # Chỉ câu trả lời ngay trước câu hỏi mới còn mang được bản ghi chờ xác nhận.
-    history = [history_message(t.role, t.content, t.pending if i == len(turns) - 1 else None) for i, t in enumerate(turns)]
+    history = history_messages([turn.model_dump() for turn in body.history])
     payload = {
         "messages": [*history, HumanMessage(body.message)],
         "snapshot": body.snapshot.model_dump(),

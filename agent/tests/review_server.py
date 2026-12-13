@@ -127,15 +127,22 @@ def script(body):
         draft = tool_calls("propose_add_task", [{"title": "Email", "date": day, "start": "17:00", "label_id": "work", "duration": 30}])
         return [draft, tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]
     if body["message"].startswith("Thử biên giờ"):
+        # mỗi giờ người dùng nói là một yêu cầu có giờ riêng; phần "thử biên giờ" còn lại là một mục nhóm
+        items = [
+            {"id": "a", "quote": "0h", "action": "add_task", "start": "00:00"},
+            {"id": "b", "quote": "24h", "action": "add_task", "end": "24:00"},
+            {"id": "g", "quote": "Thử biên giờ", "action": "add_task", "scope": "group"},
+        ]
         drafts = tool_calls(
             "propose_add_task",
             [
-                {"title": "Nửa đêm", "date": "2026-12-11", "start": "00:00", "duration": 30, "user_specified": True},
-                {"title": "Giờ lẻ", "date": day, "start": "16:35", "duration": 15},
-                {"title": "Cuối ngày", "date": day, "start": "23:30", "end": "24:00", "user_specified": True},
+                {"title": "Nửa đêm", "date": "2026-12-11", "start": "00:00", "duration": 30, "user_specified": True, "intent_id": "a"},
+                {"title": "Giờ lẻ", "date": day, "start": "16:35", "duration": 15, "intent_id": "g"},
+                {"title": "Cuối ngày", "date": day, "start": "23:30", "end": "24:00", "user_specified": True, "intent_id": "b"},
             ],
         )
-        return [drafts, tool_calls("finalize_plan", [{"ready_ids": ["op1", "op2", "op3"]}])]
+        declared = tool_calls("declare_requests", [{"items": items}])
+        return [declared, drafts, tool_calls("finalize_plan", [{"ready_ids": ["op1", "op2", "op3"]}])]
     if "18 giờ" in body["message"]:
         quote = "Từ giờ đừng xếp việc sau 18 giờ"
         memory = tool_calls("propose_remember", [{"text": quote, "quote": quote, "rule_type": "no_after", "end": "18:00"}])
@@ -187,6 +194,49 @@ def script(body):
     ]
 
 
+def reviewed_script(body):
+    """Declare user requests independently of the scripted tool responses, as production requires."""
+    steps = script(body)
+    message = body["message"]
+    if any(call["name"] == "declare_requests" for step in steps for call in step.tool_calls):
+        return steps
+    if message.startswith(("Ôn bài chiều nay", "Còn những")) or message in ("Có", "Không"):
+        return steps
+
+    def item(action, **constraints):
+        return {"id": "r", "quote": message, "action": action, **constraints}
+
+    if message.startswith("Xếp API"):
+        items = [
+            {"id": key, "quote": quote, "action": "add_task"}
+            for key, quote in zip(
+                ("a", "b", "c", "d"), ("Xếp API", "review PR", "slide", "email. Email cuối ngày trước 17:30"), strict=True
+            )
+        ]
+    elif message.startswith("Từ giờ đừng xếp việc"):
+        items = [
+            {"id": "task", "action": "add_task", "quote": "Thêm Tập đàn lúc 19:00 hôm nay", "start": "19:00"},
+            {"id": "rule", "action": "remember", "quote": "Từ giờ đừng xếp việc sau 18 giờ", "rule_type": "no_after", "end": "18:00"},
+        ]
+    elif message.startswith(("Gọi Nộp", "Ghi nhớ biệt danh", "Đừng ghi nhớ", "Từ giờ đừng xếp sau")):
+        items = [item("remember")]
+    elif message.startswith("Dừng"):
+        items = [item("stop_series", scope="group")]
+    elif message.startswith(("Xếp Mây", "Xếp Báo cáo")):
+        items = [item("schedule", start="17:00")]
+    elif message.startswith(("Xếp tất cả", "Xếp tự động")):
+        items = [item("plan", scope="group")]
+    elif message.startswith(("Lưu bốn", "Thêm Gọi bác", "Xếp hai việc")):
+        items = [item("add_task", scope="group")]
+    else:
+        items = [item("add_task", start="17:00", duration=90 if "1.5 tiếng" in message or "90 phút" in message else 30)]
+    if len(items) > 1:
+        writes = [call for step in steps for call in step.tool_calls if call["name"].startswith("propose_")]
+        for call, request in zip(writes, items, strict=True):
+            call["args"]["intent_id"] = request["id"]
+    return [tool_calls("declare_requests", [{"items": items}]), *steps]
+
+
 def serve():
     with tempfile.TemporaryDirectory() as temp:
         main.settings.telemetry_path = str(Path(temp) / "usage.jsonl")
@@ -198,9 +248,7 @@ def serve():
         for line in sys.stdin:
             path, body = json.loads(line)
             if path == "/agent/chat":
-                steps = script(body)
-                use_intent = any(c["name"] == "declare_requests" for msg in steps for c in msg.tool_calls)
-                main.app.state.graph = build_graph(ScriptedModel(steps), require_final_plan=True, require_intent=use_intent)
+                main.app.state.graph = build_graph(ScriptedModel(reviewed_script(body)), require_final_plan=True, require_intent=True)
             response = client.post(path, json=body)
             print(json.dumps([response.status_code, response.text]), flush=True)
 

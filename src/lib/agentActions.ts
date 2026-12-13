@@ -155,7 +155,11 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
           }));
           closeOlderProposals(id, ops, SUPERSEDED);
         }
-        if (ev.withdrawn?.length) closeWithdrawn(id, ev.withdrawn);
+        // Mã "<tin nhắn>.<op>" đóng đúng từng mục; chỉ khi không mã nào ánh xạ được (ghi chú cũ không có mã, "prevN")
+        // mới dùng cờ withdraw_pending để đóng mọi thẻ cũ chưa duyệt.
+        const ids = (ev.withdrawn ?? []).filter((key) => !key.startsWith('prev'));
+        if (ids.length) closeWithdrawn(id, ids);
+        else if (ev.withdraw_pending) closeOlderProposals(id, null, WITHDRAWN);
         patch(id, (m) => ({
           ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms }, ...(ev.confirm ? { confirm: ev.confirm } : {}),
         }));

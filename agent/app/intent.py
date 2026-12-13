@@ -564,6 +564,16 @@ class TurnReview:
             if error := self.review_final(ctx, raw):
                 return error
         ctx.declared_action = self.requests[key]["action"] if writing and key in self.requests else None
+        # Compare explicit consent with the normalized arguments before generic rule validation.
+        if self.fixed and name == "propose_remember" and key in self.requests:
+            from .tools import ProposeRememberArgs
+
+            parsed = ProposeRememberArgs.model_validate(raw)
+            rule = {"type": parsed.rule_type, "days": parsed.days, "start": parsed.start, "end": parsed.end}
+            if reason := _rule_mismatch(
+                self.requests[key], {"rule": rule, "valid_from": parsed.valid_from, "valid_until": parsed.valid_until}
+            ):
+                return failure("INTENT_MISMATCH", reason, intent_id=key)
         before = len(ctx.ops)
         old_number = ctx.last_draft_number
         if name == "propose_remember" and self.memory_message is not None:

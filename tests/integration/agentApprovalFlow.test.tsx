@@ -147,7 +147,8 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         // hai việc cùng tên khác giờ, người dùng không nói giờ: không có thẻ duyệt nào gắn biệt danh sai
         await ask('Gọi Nộp báo cáo là Rồng Đỏ');
         expect(useAssistant.getState().msgs.at(-1)?.text).toContain('buổi nào');
-        expect(useAssistant.getState().msgs.at(-1)?.steps[0].ok).toBe(false);
+        // bước declare_requests đứng trước; bước ghi nhớ biệt danh phải bị từ chối
+        expect(useAssistant.getState().msgs.at(-1)?.steps.some(step => step.ok === false)).toBe(true);
         expect(screen.queryByRole('button',{name:/^Duyệt/})).toBeNull();
         expect(useStore.getState().data.memories).toHaveLength(0);
         return;

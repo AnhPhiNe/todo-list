@@ -89,6 +89,7 @@ export type AgentEvent =
       type: 'final'; text: string; thread_id: string; tokens: number; ms: number; pending: boolean;
       /** mã các mục trên thẻ cũ Trợ lý rút lại ("<id tin nhắn>.<op_id>"), chỉ đóng đúng các mục này */
       withdrawn?: string[];
+      withdraw_pending?: boolean;
       /** câu hỏi chờ xác nhận của lượt này (một việc duy nhất) */
       confirm?: ConfirmRecord;
     }

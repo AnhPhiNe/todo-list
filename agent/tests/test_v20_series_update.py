@@ -4,7 +4,7 @@ import json
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.graph import _BASE_REQUEST_BYTES, _msg_bytes, build_graph, final_text, guard_ops, prompt_messages
+from app.graph import _BASE_REQUEST_BYTES, _msg_bytes, bound_schemas, build_graph, final_text, guard_ops, prompt_messages, schema_budget
 from app.llm import ScriptedModel
 from app.prompts import STATIC
 from app.schemas import Label, Snapshot, Task, TaskSeries
@@ -259,6 +259,10 @@ def test_doi_ca_thoi_khoa_bieu_mot_vong_vua_dau_vao():
     margin = MAX_INPUT - used
     print(f"v20 bulk 13 series: used {used} B, margin {margin} B")
     assert margin > 20_000
+    production = schema_budget(bound_schemas(True))
+    actual = prompt_messages(snap, msgs, max_input_bytes=MAX_INPUT, require_intent=True, extra_bytes=production - _BASE_REQUEST_BYTES)
+    assert not any('"truncated"' in m.content for m in actual if isinstance(m, ToolMessage))
+    assert MAX_INPUT - production - sum(_msg_bytes(m) for m in actual) > 20_000
 
 
 def test_ket_qua_moi_de_xuat_nho():
