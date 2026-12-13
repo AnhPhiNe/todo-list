@@ -22,14 +22,16 @@ const NOW = 16 * 60 + 32;
 const task = (id: string, title: string, duration = 30, extra: Partial<Task> = {}): Task =>
   ({ id, title, duration, status: 'inbox', labelId: 'canhan', createdAt: day, ...extra }) as Task;
 
-async function proposed(scenario: string, data: AppData, message: string): Promise<{ ops: AgentOp[]; final: Record<string, unknown> }> {
+async function proposed(scenario: string, data: AppData, message: string, legacy = false): Promise<{ ops: AgentOp[]; final: Record<string, unknown> }> {
   const server = spawn(python, ['-X', 'utf8', '-u', '-m', 'tests.acceptance_server', scenario], {
     cwd: 'agent', stdio: ['pipe', 'pipe', 'inherit'],
     env: { ...process.env, LANGSMITH_TRACING: 'false', LANGCHAIN_TRACING_V2: 'false' },
   });
   try {
     const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
-    const snapshot = buildSnapshot(data, day, NOW);
+    const built = buildSnapshot(data, day, NOW);
+    // app cũ (daa8059) không gửi cờ supportsMemoryScope
+    const snapshot = legacy ? (({ supportsMemoryScope: _flag, ...rest }) => rest)(built) : built;
     server.stdin.write(JSON.stringify(['/agent/chat', { message, history: [], snapshot }]) + '\n');
     const line = await lines.next();
     const [status, raw] = JSON.parse(line.value as string) as [number, string];
@@ -98,26 +100,26 @@ describe.skipIf(!existsSync(python))('Old frontend applying what the current bac
     expect(old.data.tasks.filter(t => t.status === 'scheduled').map(t => t.id)).toEqual(['gm1']);
   });
 
-  it('KNOWN GAP: a temporary, label-scoped rule is stored by the old client as a permanent rule for every label', async () => {
+  // Trước đây (KNOWN GAP): app cũ bỏ valid_from/valid_until/label_id khi lưu, luật "đến hết 13/12, chỉ nhãn Cá nhân" thành
+  // luật lâu dài mọi nhãn; biệt danh thành ghi chú thường. Nay máy chủ chỉ đề xuất các trường này khi app gửi supportsMemoryScope.
+  it('FIXED: a temporary, label-scoped rule is offered only to a client that stores its scope', async () => {
     const data = emptyData();
-    const { ops } = await proposed('rememberTemporary', data, 'Từ nay đến 13/12 việc cá nhân đừng xếp sau 20h');
+    const message = 'Từ nay đến 13/12 việc cá nhân đừng xếp sau 20h';
+    const { ops } = await proposed('rememberTemporary', data, message);
     expect(ops[0].args).toMatchObject({ valid_from: day, valid_until: '2026-12-13', label_id: 'canhan', rule: { type: 'no_after', end: 1200 } });
     expect(ops[0].preview).toContain('đến hết');
     expect(newClient(data, ops).data.memories).toMatchObject([{ kind: 'rule', validUntil: '2026-12-13', labelId: 'canhan' }]);
-    const stored = oldClient(data, ops).data.memories;
-    // the card told the user "đến hết 13/12, chỉ nhãn Cá nhân"; the old client keeps the rule forever for all labels.
-    expect(stored).toMatchObject([{ kind: 'rule', rule: { type: 'no_after', end: 1200 } }]);
-    expect(stored[0]).not.toHaveProperty('validUntil');
-    expect(stored[0]).not.toHaveProperty('labelId');
+    const legacy = await proposed('rememberTemporary', data, message, true);
+    expect(legacy.ops).toEqual([]);
+    expect(oldClient(data, legacy.ops).data.memories).toEqual([]);
   });
 
-  it('DEGRADE: an alias is stored by the old client as a plain note that binds nothing', async () => {
+  it('FIXED: an alias is offered only to a client that binds it to the task', async () => {
     const data = withTasks(task('slide', 'Soạn slide nhóm', 120));
-    const { ops } = await proposed('rememberAlias', data, 'Gọi Soạn slide nhóm là Mây Tím nhé');
+    const message = 'Gọi Soạn slide nhóm là Mây Tím nhé';
+    const { ops } = await proposed('rememberAlias', data, message);
     expect(newClient(data, ops).data.memories).toMatchObject([{ alias: 'Mây Tím', taskId: 'slide' }]);
-    const stored = oldClient(data, ops).data.memories;
-    expect(stored).toMatchObject([{ kind: 'pref' }]);
-    expect(stored[0]).not.toHaveProperty('alias');
-    expect(stored[0]).not.toHaveProperty('taskId');
+    const legacy = await proposed('rememberAlias', data, message, true);
+    expect(legacy.ops).toEqual([]);
   });
 });

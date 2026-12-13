@@ -53,13 +53,14 @@ class Turn:
 
 
 class Chat:
-    def __init__(self, scenario: str, tasks, memories=()):
+    def __init__(self, scenario: str, tasks, memories=(), legacy: bool = False):
         main.limiter.reset()  # 20 turns a minute per client is production's limit; every scenario starts a fresh client
         self.script = SCENARIOS[scenario]
         self.client = TestClient(main.app)
         self.turns = 0
         self.history: list[dict] = []
         self.tasks, self.memories = list(tasks), list(memories)
+        self.legacy = legacy  # app cũ: không gửi các cờ năng lực mới (supportsMemoryScope)
 
     def say(self, message: str) -> Turn:
         self.turns += 1
@@ -73,6 +74,7 @@ class Chat:
                 "labels": [{"id": "canhan", "name": "Cá nhân"}],
                 "tasks": self.tasks,
                 "memories": self.memories,
+                **({} if self.legacy else {"supportsMemoryScope": True}),
             },
         }
         main.app.state.graph = production_graph(ScriptedModel(self.script(body, self.turns)))

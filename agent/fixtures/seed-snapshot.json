@@ -2150,6 +2150,7 @@
   "supportsSeriesUpdate": true,
   "supportsSeriesSkip": true,
   "supportsNewLabel": true,
+  "supportsMemoryScope": true,
   "views": {
     "unscheduledIds": [
       "t1",

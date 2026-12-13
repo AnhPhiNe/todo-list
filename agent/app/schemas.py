@@ -239,6 +239,9 @@ class Snapshot(Camel):
     supports_series_skip: bool = False
     # app tạo được nhãn mới khi áp đề xuất thêm việc / chuỗi (new_label)
     supports_new_label: bool = False
+    # app lưu được phạm vi ghi nhớ (valid_from, valid_until, label_id) và biệt danh (alias, task_id). App cũ bỏ các trường
+    # này khi lưu: luật "đến hết 13/12, chỉ nhãn Cá nhân" thành luật lâu dài mọi nhãn, nên không đề xuất chúng cho app cũ.
+    supports_memory_scope: bool = False
     # app cũ không gửi: công cụ tự tính theo cùng công thức (bản dự phòng)
     views: Views | None = None
 

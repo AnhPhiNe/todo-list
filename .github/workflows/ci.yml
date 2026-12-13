@@ -42,4 +42,4 @@ jobs:
         working-directory: .
       - name: Test chat through calendar approval
         working-directory: .
-        run: NHIP_TEST_PYTHON="$(command -v python)" npx vitest run tests/integration/agentApprovalFlow.test.tsx
+        run: NHIP_TEST_PYTHON="$(command -v python)" npx vitest run tests/integration

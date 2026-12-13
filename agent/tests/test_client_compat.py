@@ -195,3 +195,11 @@ def test_the_remember_op_carries_the_alias_fields_only_a_new_client_stores():
     # what an old client does with these fields is covered in tests/integration/agentCompat.test.tsx
     op = Chat("rememberAlias", [task("slide", "Soạn slide nhóm", 120)]).say("Gọi Soạn slide nhóm là Mây Tím nhé").ops[0]
     assert op["type"] == "remember" and op["args"]["alias"] == "Mây Tím" and op["args"]["task_id"] == "slide"
+
+
+def test_an_old_client_is_never_offered_a_scoped_rule_or_alias_it_would_store_wrongly():
+    """App cũ không gửi supportsMemoryScope và bỏ các trường phạm vi khi lưu: không có thẻ, Trợ lý nhờ tải lại app."""
+    alias = Chat("rememberAlias", [task("slide", "Soạn slide nhóm", 120)], legacy=True).say("Gọi Soạn slide nhóm là Mây Tím nhé")
+    assert not alias.ops and "propose_remember" in alias.failed and "tải lại" in alias.errors
+    temporary = Chat("rememberTemporary", [], legacy=True).say("Từ nay đến 13/12 việc cá nhân đừng xếp sau 20h")
+    assert not temporary.ops and "tải lại" in temporary.errors

@@ -3613,7 +3613,15 @@ _MEMORY_FINAL = (
 )
 
 
+SCOPE_UNSUPPORTED = (
+    "Bản app người dùng đang mở chưa lưu được ghi nhớ có thời hạn, theo nhãn hay biệt danh (sẽ thành luật lâu dài). "
+    "Không ghi nhớ thay bằng luật khác: nhờ người dùng tải lại app rồi nói lại."
+)
+
+
 def _memory_err(err: str) -> dict[str, Any]:
+    if err == SCOPE_UNSUPPORTED:
+        return _err("TOOL_REJECTED", err, retry=False)
     if err == ALIAS_CONFIRM or err.startswith((ALIAS_PEERS, "Không gắn biệt danh cho một buổi lặp")):
         return _err("NEED_CONFIRMATION", err)
     if err.startswith("Không ghi nhớ điều làm yếu quy tắc an toàn"):
@@ -3625,6 +3633,9 @@ def _memory_err(err: str) -> dict[str, Any]:
 def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | None:
     """Lý do không ghi nhớ được, hoặc None. Dùng chung cho công cụ và guard."""
     quote, text, said = _norm(args.get("quote") or ""), _norm(args.get("text") or ""), _norm(ctx.user_message)
+    scoped = [k for k in ("valid_from", "valid_until", "label_id", "alias", "task_id") if args.get(k) is not None]
+    if scoped and not ctx.snap.supports_memory_scope:
+        return SCOPE_UNSUPPORTED
     if re.search(r"\b(?:dung|khong|khoi|cho)(?: can| duoc| muon)? (?:ghi nho|nho|luu)(?: |$)", said):
         return "Người dùng từ chối ghi nhớ."
     start_date, end_date, label = args.get("valid_from"), args.get("valid_until"), args.get("label_id")

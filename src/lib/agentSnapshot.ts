@@ -31,6 +31,8 @@ export interface AgentSnapshot {
   supportsSeriesSkip?: boolean;
   /** app tạo được nhãn mới (new_label) khi áp đề xuất thêm việc / chuỗi */
   supportsNewLabel?: boolean;
+  /** app lưu đúng phạm vi ghi nhớ (thời hạn, nhãn) và biệt danh: máy chủ chỉ đề xuất các trường này khi có cờ */
+  supportsMemoryScope?: boolean;
   /** các con số app đang hiển thị (khay Chưa xếp giờ, việc bị lỡ, thói quen, mục tiêu): Trợ lý đọc thay vì tự tính */
   views?: AgentViews;
   omitted?: Record<string, number>;
@@ -187,6 +189,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     supportsSeriesUpdate: true,
     supportsSeriesSkip: true,
     supportsNewLabel: true,
+    supportsMemoryScope: true,
     views,
   };
 }
