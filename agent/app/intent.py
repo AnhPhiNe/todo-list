@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 from collections import Counter
+from collections.abc import Collection
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -23,11 +24,19 @@ QUOTE_OVERLAP = 0.6
 _WORD = re.compile(r"[a-z]+|[0-9]+")
 _LINE = re.compile(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+(.+)$")
 
-PLACE = frozenset({"add_task", "schedule", "move"})
+# Function words carry no evidence: a quote must overlap the user's message in content words.
+_FILLER = frozenset({"minh", "luc", "gio", "mai", "nhe", "nha", "cho", "va", "la", "voi", "cua", "viec", "cai", "di", "giup", "ban", "thi"})
+
+EXISTING = frozenset({"schedule", "move"})
 SERIES_TIME = frozenset({"move_series", "reschedule_series"})
-# Ops that satisfy a declared action. Placing a task may legitimately end as add/schedule/move once tools show whether it
-# already exists; everything else (complete, discard, remember, stop/skip a series…) must match exactly.
-COMPATIBLE = {**dict.fromkeys(PLACE | {"plan"}, PLACE), **dict.fromkeys(SERIES_TIME, SERIES_TIME)}
+# Ops that satisfy a declared action. Placing an existing task may end as schedule or move; adding a new task never
+# silently becomes moving an existing one (or the reverse). The single exception is adopt(): see TurnReview.
+COMPATIBLE = {
+    **dict.fromkeys(EXISTING, EXISTING),
+    **dict.fromkeys(SERIES_TIME, SERIES_TIME),
+    "plan": EXISTING,
+}
+MEMORY = frozenset({"remember", "forget"})
 NON_RETRYABLE = frozenset({"NEED_CONFIRMATION", "DUPLICATE"})
 
 
@@ -52,16 +61,18 @@ class RequestItem(BaseModel):
         "skip_series",
         "plan",
     ]
-    scope: Literal["single", "group", "occurrence", "series"] = "single"
-    target_id: str | None = None
-    date: IsoDate | None = None
-    through: IsoDate | None = None
-    start: Clock | None = None
-    end: Clock | None = None
+    scope: Literal["single", "group", "occurrence", "series"] = Field(
+        "single", description="group: nhiều việc; occurrence: một buổi lặp; series: cả chuỗi"
+    )
+    target_id: str | None = Field(None, description="id lấy từ công cụ")
+    date: IsoDate | None = Field(None, description="YYYY-MM-DD")
+    through: IsoDate | None = Field(None, description="Ngày cuối khoảng, YYYY-MM-DD")
+    start: Clock | None = Field(None, description="HH:MM")
+    end: Clock | None = Field(None, description="HH:MM")
     period: Period | None = None
     duration: Duration | None = Field(None, description="Phút hoặc đúng cụm người dùng nói, vd '1,5 tiếng'")
     remind_before: int | None = Field(None, ge=-1, le=1440)
-    needs_time: bool = False
+    needs_time: bool = Field(False, description="Phải có giờ cụ thể")
 
     @model_validator(mode="after")
     def validate_times(self):
@@ -126,6 +137,10 @@ def words(text: str) -> set[str]:
     return set(_WORD.findall(fold(text)))
 
 
+def content(text: str) -> set[str]:
+    return words(text) - _FILLER
+
+
 def overlap(part: set[str], whole: set[str]) -> float:
     return len(part & whole) / len(part) if part else 0.0
 
@@ -134,22 +149,27 @@ class UncoveredLine(ValueError):
     pass
 
 
-def declare(raw: dict, message: str, previous: str = "", *, check_lines: bool = True) -> dict[str, dict]:
+def declare(raw: dict, message: str, previous: str = "", *, confirmed: bool = False, check_lines: bool = True) -> dict[str, dict]:
+    """previous: the open previous user message. Memory requests may quote it only after an explicit yes (confirmed)."""
     items = RequestList.model_validate(raw).items
     if len({item.id for item in items}) != len(items):
         raise ValueError("Mỗi yêu cầu cần một id riêng.")
-    said = words(message) | words(previous)
+    current = content(message)
+    carried = current | content(previous)
     requests = {}
     for item in items:
+        said = carried if item.action not in MEMORY or confirmed else current
         # Paraphrase and reordering are fine; a quote mostly made of words the user never said is not.
-        if overlap(words(item.quote), said) < QUOTE_OVERLAP:
+        if overlap(content(item.quote), said) < QUOTE_OVERLAP:
+            if item.action in MEMORY and previous and not confirmed:
+                raise ValueError(f"{item.id}: người dùng chưa đồng ý ghi nhớ ở lượt này. Không ghi nhớ; trả lời theo câu hiện tại.")
             raise ValueError(f"quote của {item.id} phải lấy từ lời người dùng.")
         requests[item.id] = item.model_dump(exclude_none=True)
     lines = _LINE.findall(message)
     if check_lines and len(lines) > 1 and all(item.scope != "group" for item in items):
-        quotes = [q for q in (words(item.quote) for item in items) if q]
+        quotes = [q for q in (content(item.quote) for item in items) if q]
         for line in lines:
-            line_words = words(line)
+            line_words = content(line)
             if len(line_words) < 2:
                 continue
             if not any(len(line_words & q) >= QUOTE_OVERLAP * min(len(line_words), len(q)) for q in quotes):
@@ -168,10 +188,18 @@ def action_of(op: Op) -> str:
     return op.type
 
 
-def mismatch(item: dict, op: Op) -> str | None:
+def mismatch(item: dict, op: Op, adopted: Collection[str] = ()) -> str | None:
+    """adopted: existing task ids a propose_add_task for this request was redirected to (DUPLICATE) in this turn."""
     args = op.args
     action = action_of(op)
-    if action not in COMPATIBLE.get(item["action"], {item["action"]}):
+    allowed = COMPATIBLE.get(item["action"], {item["action"]})
+    if item["action"] == "plan" and not item.get("target_id"):
+        allowed = allowed | {"add_task"}
+    # "Thêm X" where X already waits in the inbox: scheduling that exact task is the request. Moving a task that is
+    # already on the calendar never is (the user asked for an extra one).
+    if item["action"] == "add_task" and action == "schedule" and args.get("task_id") in adopted:
+        allowed = {"schedule"}
+    if action not in allowed:
         return f"Yêu cầu {item['action']}, bản nháp lại là {action}."
     if op.type not in ("remember", "forget"):
         if item["scope"] == "occurrence" and (op.type.endswith("_series") or args.get("discard") == "task"):
@@ -227,12 +255,18 @@ class TurnReview:
         self.requests = dict(state.get("requests", {}))
         self.links = dict(state.get("links", {}))
         self.failures = dict(state.get("failures", {}))
-        self.lines_checked = bool(state.get("lines_checked"))
+        # Fingerprint of a declaration that left a list line uncovered; resending exactly it is accepted.
+        self.lines_hint = state.get("lines_hint", "")
+        self.adopted = {key: list(ids) for key, ids in (state.get("adopted") or {}).items()}
         self.require = require
         self.correct = correct
         self.stopped = False
         # User message of the previous turn while that turn is still open (unapproved drafts or a pending question).
         self.previous = ""
+        # The current reply is an explicit yes to the previous question: memory requests may quote the previous message.
+        self.confirmed = False
+        # What propose_remember checks quotes against: the previous message is included only after an explicit yes.
+        self.memory_message: str | None = None
 
     def review_final(self, ctx: Ctx, raw: dict) -> dict | None:
         if not self.requests:
@@ -257,11 +291,14 @@ class TurnReview:
         if name == "declare_requests":
             if self.requests:
                 return failure("ALREADY_DECLARED", "Đã khai báo yêu cầu. Dùng lại các ID cũ.", ids=list(self.requests))
+            fingerprint = hashlib.sha256(json.dumps(raw, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
             try:
-                self.requests = declare(raw, ctx.user_message, self.previous, check_lines=not self.lines_checked)
+                self.requests = declare(
+                    raw, ctx.user_message, self.previous, confirmed=self.confirmed, check_lines=fingerprint != self.lines_hint
+                )
             except UncoveredLine:
-                # Structural hint only: a second identical declaration is accepted, so a list line can never block the turn.
-                self.lines_checked = True
+                # Structural hint only: resending the same declaration is accepted, so a list line can never block the turn.
+                self.lines_hint = fingerprint
                 raise
             return {"ok": True, "ids": list(self.requests)}
         key = raw.pop("intent_id", None)
@@ -279,18 +316,35 @@ class TurnReview:
                 return error
         before = len(ctx.ops)
         old_number = ctx.last_draft_number
-        result = run_tool(ctx, name, raw)
+        if name == "propose_remember" and self.memory_message is not None:
+            said, ctx.user_message = ctx.user_message, self.memory_message
+            try:
+                result = run_tool(ctx, name, raw)
+            finally:
+                ctx.user_message = said
+        else:
+            result = run_tool(ctx, name, raw)
         if name == "withdraw_pending":
             self.links = {op.id: self.links[op.id] for op in ctx.ops if op.id in self.links}
+        if name == "propose_add_task" and key and result.get("error_code") == "DUPLICATE":
+            self.adopt(key, result)
         if writing and self.requests:
             added = ctx.ops[before:]
             for op in added:
-                if reason := mismatch(self.requests[key], op):
+                if reason := mismatch(self.requests[key], op, self.adopted.get(key, ())):
                     del ctx.ops[before:]
                     ctx.last_draft_number = old_number
                     return failure("INTENT_MISMATCH", reason, intent_id=key)
             self.links.update({op.id: key for op in added})
         return result
+
+    def adopt(self, key: str, result: dict) -> None:
+        """The tool redirected an add to an existing task: that exact task may now satisfy the add request."""
+        existing = result.get("existing")
+        ids = [existing["id"]] if isinstance(existing, dict) and existing.get("id") else []
+        ids += [i for i in result.get("existing_ids") or [] if isinstance(i, str)]
+        if ids:
+            self.adopted[key] = sorted({*self.adopted.get(key, []), *ids})
 
     def call(self, ctx: Ctx, name: str, args: dict) -> dict:
         if self.stopped:
