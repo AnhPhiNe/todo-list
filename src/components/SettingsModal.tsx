@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { downloadBackup } from '../lib/backup';
 import { isRealEnter } from '../lib/keys';
 import { notifyOf } from '../lib/reminders';
-import { today } from '../lib/time';
 import { SYNC_LABEL, trialQuotaLabel, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
@@ -170,15 +170,7 @@ export function SettingsContent({
   });
 
   const exportSnapshot = (snapshot: AppData, suffix = '') => {
-    const blob = new Blob([JSON.stringify({ app: 'nhip', version: 1, data: snapshot }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nhip-sao-luu${suffix}-${today()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBackup(snapshot, suffix);
     say('Đã tải bản sao lưu về máy.');
   };
   const exportData = () => exportSnapshot(data);

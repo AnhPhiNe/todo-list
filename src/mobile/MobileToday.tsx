@@ -5,6 +5,7 @@ import { TaskEditor } from '../components/TaskEditor';
 import { greetFor } from '../lib/greeting';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { hasConsent } from '../lib/agentActions';
+import { isLiveAt, isPastAt } from '../lib/nextUp';
 import { computeSky, mix } from '../lib/sky';
 import { WEEKDAY_LONG, fmtClock, fromIso, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -104,16 +105,16 @@ export function MobileToday() {
   const gardenTasks = todayTasks.slice(0, 6);
   const doneCnt = todayTasks.filter((t) => t.status === 'done').length;
   // việc có giờ đã trôi qua mà chưa xong: lý do để mở Xếp lại hôm nay
-  const missed = todayTasks.filter((t) => t.status === 'scheduled' && t.start !== undefined && t.start + t.duration <= now);
+  const missed = todayTasks.filter((t) => t.status === 'scheduled' && t.start !== undefined && isPastAt(t.start, t.duration, now));
   const habShow = data.habits.slice(0, 4);
 
-  const activeTask = todayTasks.find((t) => t.status !== 'done' && t.start !== undefined && now >= t.start && now <= t.start + t.duration);
+  const activeTask = todayTasks.find((t) => t.status !== 'done' && t.start !== undefined && isLiveAt(t.start, t.duration, now));
   const upcomingTask = todayTasks.find((t) => t.status !== 'done' && t.start !== undefined && t.start > now);
   const focusCandidate = activeTask ?? upcomingTask ?? todayTasks.find((t) => t.status !== 'done') ?? todayTasks[0] ?? null;
 
   let focusStatus = 'Cần hoàn tất';
   if (focusCandidate?.start !== undefined) {
-    if (now >= focusCandidate.start && now <= focusCandidate.start + focusCandidate.duration) focusStatus = 'Đang diễn ra';
+    if (isLiveAt(focusCandidate.start, focusCandidate.duration, now)) focusStatus = 'Đang diễn ra';
     else if (now < focusCandidate.start) focusStatus = 'Sắp tới';
   }
   const focusProgress = focusCandidate?.start !== undefined && focusCandidate.duration > 0

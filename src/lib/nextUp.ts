@@ -2,6 +2,16 @@ import { extendRepeatingTasks } from '../store/repeat';
 import type { AppData, Task } from '../store/types';
 import type { IsoDate } from './time';
 
+/** Quy tắc chung cho mọi màn: việc đang diễn ra khi bắt đầu ≤ hiện tại < kết thúc. Đúng phút kết thúc là đã qua giờ. */
+export function isLiveAt(start: number, duration: number, nowMin: number): boolean {
+  return start <= nowMin && nowMin < start + duration;
+}
+
+/** Việc có giờ đã qua phút kết thúc (tính cả đúng phút kết thúc). */
+export function isPastAt(start: number, duration: number, nowMin: number): boolean {
+  return start + duration <= nowMin;
+}
+
 export interface NextUp {
   task: Task;
   /** việc đang diễn ra (đã tới giờ bắt đầu, chưa hết giờ) */

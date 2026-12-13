@@ -344,7 +344,7 @@ function drawClouds(){
       c.onclick=function(){if(!T[i].x)toggle(i)};
       box.appendChild(c);CL[i]=c;(function(cc){sto(function(){cc.classList.remove('new')},reduce?0:900+i*120)})(c);}
     if(!task.x&&!c.dataset.moving){c.style.left=slotOf(i)[0]*100+'%';c.style.top=slotOf(i)[1]*100+'%';}
-    c.classList.toggle('over',!task.x&&!task.unslotted&&task.s+task.d<cur);
+    c.classList.toggle('over',!task.x&&!task.unslotted&&task.s+task.d<=cur);
     c.classList.toggle('now',!task.x&&cur>=task.s&&cur<task.s+task.d);
     if(!c.dataset.moving)c.classList.toggle('gone',!!task.x);
   });
@@ -439,7 +439,7 @@ function drawClouds(){
       c.innerHTML='<span class="bd" style="animation-delay:'+(-i*1.3)+'s"><span class="tm"></span><span class="nm"></span></span>';
       box.appendChild(c);CL[i]=c;(function(cc){sto(function(){cc.classList.remove('new')},reduce?0:900+i*120)})(c);}
     if(!task.x&&!c.dataset.moving){c.style.left=slotOf(i)[0]*100+'%';c.style.top=slotOf(i)[1]*100+'%';}
-    c.classList.toggle('over',!task.x&&task.s+task.d<cur);
+    c.classList.toggle('over',!task.x&&task.s+task.d<=cur);
     if(!c.dataset.moving)c.classList.toggle('gone',!!task.x);
   });
 }
@@ -462,12 +462,12 @@ function renderPanel(){
   var cur=live?NOW:t,g=greet(cur);
   $('pdate').textContent=$('dname').textContent+' · '+fmt(cur);
   var pe=document.createElement('em');pe.textContent=nameDot();fitName(pe);$('ptitle').replaceChildren(g+', ',pe);
-  var n=T.filter(function(x){return !x.x}).length,od=T.filter(function(x){return !x.x&&!x.unslotted&&x.s+x.d<cur}).length;
+  var n=T.filter(function(x){return !x.x}).length,od=T.filter(function(x){return !x.x&&!x.unslotted&&x.s+x.d<=cur}).length;
   $('plead').textContent=n?('Còn '+n+' việc'+(od?', trong đó '+od+' việc tồn từ trước':'')+'. Mỗi việc xong là một bông hoa nở trong vườn.'):'Xong hết rồi! Vườn của bạn đã nở trọn.';
   $('pn').textContent=$('fn').textContent;$('pk2').textContent=$('fk').textContent;$('pleft').textContent=$('fleft').textContent;
   $('pring').setAttribute('stroke-dasharray',(151*(parseFloat(($('fring').getAttribute('stroke-dasharray')||'0').split(' ')[0])/176||0)).toFixed(1)+' 151');
   var L=T.map(function(x,i){return {x:x,i:i}}).filter(function(o){return !o.x.x||o.x.s+o.x.d>cur-90}).slice(0,4);
-  $('plist').innerHTML=L.map(function(o){var over=!o.x.x&&!o.x.unslotted&&o.x.s+o.x.d<cur;return '<div class="prow'+(o.x.x?' dn':'')+'" data-i="'+o.i+'" style="--c:'+o.x.c+'" role="button" tabindex="0"><span class="t">'+taskTime(o.x)+'</span><span class="c">'+tick+'</span><span class="nm">'+NN.esc(o.x.n)+(over?'<span class="od">TỒN</span>':'')+'</span></div>'}).join('');
+  $('plist').innerHTML=L.map(function(o){var over=!o.x.x&&!o.x.unslotted&&o.x.s+o.x.d<=cur;return '<div class="prow'+(o.x.x?' dn':'')+'" data-i="'+o.i+'" style="--c:'+o.x.c+'" role="button" tabindex="0"><span class="t">'+taskTime(o.x)+'</span><span class="c">'+tick+'</span><span class="nm">'+NN.esc(o.x.n)+(over?'<span class="od">TỒN</span>':'')+'</span></div>'}).join('');
   $('plist').querySelectorAll('.prow').forEach(function(r){r.onclick=function(){toggle(+r.dataset.i)};r.onkeydown=function(e){if(e.key==='Enter')toggle(+r.dataset.i)};});
   $('pcount').textContent=n+' việc';$('ps1').textContent=(T.length-n)+'/'+T.length;
   $('phab').innerHTML=HS.map(function(h,i){return '<button type="button" class="phb'+(h.on?' on':'')+'" data-i="'+i+'" style="--c:'+h.c+'"><i></i>'+NN.esc(h.n)+'</button>'}).join('');

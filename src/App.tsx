@@ -4,6 +4,7 @@ import { BootSplash } from './components/BootSplash';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { AppBadge } from './components/AppBadge';
 import { PwaUpdateBanner, ReminderEngine } from './components/ReminderEngine';
+import { SaveFailBanner } from './components/SaveFailBanner';
 import { initAuthAndSync } from './lib/cloudSync';
 import { warmAgent } from './lib/agentClient';
 import { hasConsent } from './lib/agentConsent';
@@ -60,6 +61,7 @@ export function App() {
         <ReminderEngine />
         <AppBadge />
         <PwaUpdateBanner />
+        <SaveFailBanner />
         <GuestImportPrompt />
         <ChunkBoundary>
           <Suspense fallback={<BootSplash />}>{isMobile ? <MobileRoutes /> : <DesktopRoutes />}</Suspense>

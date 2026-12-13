@@ -1,5 +1,5 @@
 import { modKeyLabel } from './keys';
-import { nextUp } from './nextUp';
+import { isLiveAt, isPastAt, nextUp } from './nextUp';
 import type { AppData, Task, TaskSeries } from '../store/types';
 
 const task = (id: string, start: number, extra: Partial<Task> = {}): Task => ({
@@ -33,5 +33,23 @@ describe('modKeyLabel', () => {
     expect(modKeyLabel('K', { platform: 'MacIntel', userAgent: '' })).toBe('⌘K');
     expect(modKeyLabel('K', { platform: 'Win32', userAgent: 'Windows' })).toBe('Ctrl K');
     expect(modKeyLabel('K', { platform: '', userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0)' })).toBe('⌘K');
+  });
+});
+
+describe('ranh giới phút chuyển tiếp', () => {
+  // Đi chợ 17:00–17:45, Tổng kết tuần 17:45–18:15
+  const di = [1020, 45] as const;
+  const tk = [1065, 30] as const;
+  it('17:44 vẫn là Đi chợ, 17:45 đã sang Tổng kết tuần, 17:46 vẫn Tổng kết tuần', () => {
+    expect(isLiveAt(...di, 1064)).toBe(true);
+    expect(isLiveAt(...di, 1065)).toBe(false);
+    expect(isPastAt(...di, 1065)).toBe(true);
+    expect(isPastAt(...di, 1064)).toBe(false);
+    expect(isLiveAt(...tk, 1065)).toBe(true);
+    expect(isLiveAt(...tk, 1066)).toBe(true);
+  });
+  it('nextUp chọn cùng việc ở đúng phút kết thúc', () => {
+    const d = data([task('di-cho', 1020), task('tong-ket', 1065, { duration: 30 })]);
+    expect(nextUp(d, '2026-12-07', 1065)).toEqual({ task: expect.objectContaining({ id: 'tong-ket' }), live: true });
   });
 });

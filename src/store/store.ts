@@ -9,6 +9,7 @@ import { createSeries, dayOfMonth, extendRepeatingTasks, firstRepeatDate, series
 import { stampMoves } from '../lib/insights';
 
 import { LABEL_SWATCHES } from './labelColors';
+import { useSaveHealth } from './saveHealth';
 
 export { LABEL_SWATCHES };
 
@@ -27,8 +28,10 @@ const safeLocalStorage: StateStorage = {
   setItem: (name, value) => {
     try {
       localStorage.setItem(name, value);
+      useSaveHealth.getState().markSaved();
     } catch {
-      /* hết chỗ lưu hoặc bị chặn lưu trữ: vẫn giữ trạng thái trong bộ nhớ phiên hiện tại */
+      /* hết chỗ lưu hoặc bị chặn lưu trữ: vẫn giữ trạng thái trong bộ nhớ phiên hiện tại và báo cho người dùng */
+      useSaveHealth.getState().markFailed(name, value);
     }
   },
   removeItem: (name) => {
