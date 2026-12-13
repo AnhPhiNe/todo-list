@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from .schemas import Task
 
-GRID_START = 360  # 6:00, đầu lưới Lịch của app
+GRID_START = 0  # 00:00; 24:00 is the end boundary
 GRID_END = 1440  # 24:00, cuối lưới Lịch: giờ người dùng tự chọn được tới đây (khớp slotError của src/lib/agentOps.ts)
 DAY_END = 1320  # 22:00, mốc cuối MẶC ĐỊNH khi Trợ lý tự tìm giờ trống (như nextFreeStart của app)
 SNAP = 15

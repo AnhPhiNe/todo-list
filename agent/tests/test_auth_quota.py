@@ -448,7 +448,7 @@ async def test_delete_account_stops_when_ledger_step_fails(monkeypatch):
 
 async def test_extend_and_settle_send_step_and_token_fields(monkeypatch):
     calls: list[tuple[str, dict]] = []
-    replies = {"extend_beta_ai_turn": {"ok": False, "reason": "daily_budget"}, "settle_beta_ai_turn": None}
+    replies = {"extend_beta_ai_turn_once": {"ok": False, "reason": "daily_budget"}, "settle_beta_ai_turn": None}
 
     async def fake_rpc(name, payload, _settings):
         calls.append((name, payload))
@@ -460,7 +460,11 @@ async def test_extend_and_settle_send_step_and_token_fields(monkeypatch):
     assert await supabase_auth.extend_turn(ticket, 123, settings) is False
     usage = UsageBreakdown(input_tokens=10, output_tokens=3, cached_tokens=40, total_tokens=13)
     await supabase_auth.settle_turn(ticket, 50, False, settings, model_calls=2, usage=usage)
-    assert calls[0] == ("extend_beta_ai_turn", {"p_user_id": "u", "p_request_id": REQUEST_ID, "p_lease_id": "lease", "p_extra_micros": 123})
+    assert calls[0][1].pop("p_step_id")
+    assert calls[0] == (
+        "extend_beta_ai_turn_once",
+        {"p_user_id": "u", "p_request_id": REQUEST_ID, "p_lease_id": "lease", "p_extra_micros": 123},
+    )
     assert calls[1] == (
         "settle_beta_ai_turn",
         {
@@ -622,3 +626,21 @@ async def test_quota_endpoint_is_rate_limited(auth_app, monkeypatch):
         codes = [(await client.get("/agent/quota", headers={"Authorization": "Bearer quota-tok"})).status_code for _ in range(31)]
     assert codes[:30] == [200] * 30
     assert codes[30] == 429
+
+
+async def test_extension_reuses_step_id_after_lost_response(monkeypatch):
+    attempts = []
+
+    def handler(request):
+        attempts.append(json.loads(request.content)["p_step_id"])
+        if len(attempts) == 1:
+            raise httpx.ReadTimeout("receipt lost", request=request)
+        return httpx.Response(200, json={"ok": True})
+
+    _mock_supabase(monkeypatch, handler)
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    ticket = TurnTicket("u", REQUEST_ID, "lease")
+    async with supabase_auth.connection_pool():
+        assert await supabase_auth.extend_turn(ticket, 123, settings)
+        assert await supabase_auth.extend_turn(ticket, 123, settings)
+    assert attempts[0] == attempts[1] != attempts[2]

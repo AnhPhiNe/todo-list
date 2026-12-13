@@ -149,11 +149,12 @@ def test_tim_viec_xep_hang_theo_tu_khong_can_chuoi_con():
 # ------------------------------------------------------------------ ngày giờ có cấu trúc, kế hoạch khi trễ, rút đề xuất
 
 
-def test_find_free_slots_theo_buoi_va_nho_khung():
+def test_find_free_slots_chi_gioi_han_rieng_viec():
     ctx = Ctx(snap(tasks=[task("a", "Đọc sách")]))
     r = run_tool(ctx, "find_free_slots", {"date": MON, "duration": 60, "period": "chieu"})
-    assert r["suggested_starts_min"][0] == 780 and ctx.windows == {MON: [[780, 1080]]}
-    assert "Ngoài khung" in run_tool(ctx, "propose_schedule", {"task_id": "a", "date": MON, "start": "09:00"})["error"]
+    assert r["suggested_starts_min"][0] == 780 and not ctx.windows
+    wrong = run_tool(ctx, "propose_schedule", {"task_id": "a", "date": MON, "start": "09:00", "task_period": "chieu"})
+    assert "Ngoài khung" in wrong["error"]
 
 
 def test_tre_late_minutes_ma_tu_cong():
@@ -184,7 +185,7 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v21"
+    assert PROMPT_VERSION == "v25"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
     assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in STATIC and "monthly=true" in STATIC
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC

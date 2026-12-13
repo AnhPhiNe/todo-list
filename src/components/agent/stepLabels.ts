@@ -23,6 +23,8 @@ export const RUNNING_LABEL: Record<string, string> = {
   propose_reschedule_series: 'Đang soạn đề xuất đổi lịch lặp…',
   propose_update_series: 'Đang soạn đề xuất sửa cả chuỗi lặp…',
   withdraw_pending: 'Đang rút lại đề xuất chưa duyệt…',
+  declare_requests: 'Đang xác định các yêu cầu…',
+  finalize_plan: 'Đang chốt các mục chờ duyệt…',
   guard: 'Đang kiểm tra đề xuất…',
 };
 

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-$styles_hash'; script-src 'sha256-$script_hash'; base-uri 'none'; form-action 'none'">
+  <title>Nhịp Agent Evaluations</title>
+  <style>$styles</style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to report</a>
+  <header class="topbar page-width">
+    <a class="identity" href="#main"><span class="brand-mark" aria-hidden="true"></span> Nhịp</a>
+    <nav aria-label="Report sections">
+      <a href="#overview">Overview</a>
+      <a href="#comparison" id="compare-link" hidden>Compare</a>
+      <a href="#cases">Cases</a>
+    </nav>
+  </header>
+  <main class="page-width" id="main">
+    <div class="hero">
+      <div>
+        <h1>Agent evaluations</h1>
+        <p>Inspect outcomes, run telemetry, and case-level changes.</p>
+      </div>
+      <label class="run-picker">Evaluation run <select id="run"></select></label>
+    </div>
+    <section id="overview" aria-label="Run overview">
+      <p class="run-meta" id="run-meta"></p>
+      <div class="metric-grid" id="headline-metrics"></div>
+      <div class="overview-grid">
+        <section class="panel" aria-labelledby="distribution-title">
+          <h2 id="distribution-title">Outcome distribution</h2>
+          <div id="distribution"></div>
+        </section>
+        <section class="panel" aria-labelledby="group-title">
+          <div class="panel-heading">
+            <h2 id="group-title">Pass rate by group</h2>
+            <label class="visually-hidden" for="group-view">Breakdown</label>
+            <select id="group-view">
+              <option value="groups">Case group</option>
+              <option value="splits">Data split</option>
+            </select>
+          </div>
+          <div class="group-breakdown" id="groups"></div>
+        </section>
+      </div>
+      <details class="panel telemetry">
+        <summary>Run telemetry</summary>
+        <div class="table-scroll" tabindex="0" aria-label="Scrollable run telemetry">
+          <table>
+            <thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Cases measured</th></tr></thead>
+            <tbody id="all-metrics"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <section class="section-block" id="comparison" aria-labelledby="compare-title" hidden>
+      <div class="section-heading">
+        <h2 id="compare-title">Paired comparison</h2>
+        <p id="compare-meta"></p>
+      </div>
+      <div class="comparison-summary" id="compare-summary"></div>
+      <p class="method">Each delta uses matching case IDs where both runs recorded that metric. Positive values mean the metric increased.</p>
+      <div class="table-scroll panel" tabindex="0" aria-label="Scrollable comparison metrics">
+        <table>
+          <thead><tr><th scope="col">Metric</th><th scope="col">Baseline</th><th scope="col">Selected run</th><th scope="col">Delta</th><th scope="col">Measured pairs</th></tr></thead>
+          <tbody id="compare-metrics"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="section-block" id="cases" aria-labelledby="cases-title">
+      <div class="section-heading">
+        <h2 id="cases-title">Case explorer</h2>
+        <p id="case-count" role="status"></p>
+      </div>
+      <div class="filters">
+        <label>Find a case <input id="search" type="search" placeholder="Case ID or group" autocomplete="off"></label>
+        <label>Group <select id="group-filter"></select></label>
+        <label>Outcome <select id="outcome-filter"></select></label>
+        <label id="split-label" hidden>Split <select id="split-filter"></select></label>
+        <label id="change-label" hidden>Compare <select id="change-filter">
+          <option value="all">All cases</option>
+          <option value="matched">Matched</option>
+          <option value="changed">Outcome changed</option>
+          <option value="baseline-only">Baseline only</option>
+          <option value="selected-only">Selected run only</option>
+        </select></label>
+        <label>Sort <select id="sort-filter">
+          <option value="id">Case ID</option>
+          <option value="latency">Slowest first</option>
+        </select></label>
+      </div>
+      <div class="table-scroll panel" tabindex="0" aria-label="Scrollable case results">
+        <table class="case-table">
+          <thead><tr><th scope="col">Case</th><th scope="col">Group</th><th scope="col">Outcome</th><th id="baseline-column" scope="col" hidden>Baseline outcome</th><th scope="col">Latency</th><th scope="col">Trace</th></tr></thead>
+          <tbody id="case-list"></tbody>
+        </table>
+      </div>
+    </section>
+    <noscript>JavaScript is needed to open this local evaluation dashboard.</noscript>
+  </main>
+  <footer class="page-width">Generated from saved evaluation artifacts. Runs may use different models, fixtures, or settings.</footer>
+  <script id="report-data" type="application/json">$payload</script>
+  <script>$script</script>
+</body>
+</html>

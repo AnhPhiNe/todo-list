@@ -148,7 +148,7 @@ def test_de_xuat_sau_han_mang_co_va_ghi_chu(snap):
 
 def test_ke_hoach_tuan_tim_trong_khung_nguoi_dung_noi(snap):
     cx = Ctx(snap=snap)
-    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi"})
+    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi", "apply_to_day": True})
     r = run_tool(cx, "propose_week_plan", {"date_from": M, "date_to": M, "task_ids": ["t6", "t8"]})
     assert len(r["placed"]) == 2 and all(p["start"] >= "18:00" for p in r["placed"])
 

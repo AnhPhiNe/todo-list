@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import date
 from typing import Annotated, Any, Protocol, TypedDict
 
@@ -17,9 +18,13 @@ from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
 
 from . import memory
+from .budget import BUDGET_STOP_TEXT
 from .images import sized_content, with_turn_image
-from .prompts import DEFAULT_MAX_STEPS, context_prompt, static_prompt
-from .schemas import Op, Snapshot
+from .intent import TurnReview, mismatch
+from .intent import schema as intent_schema
+from .prompts import DEFAULT_MAX_STEPS, INTENT_POLICY, context_prompt, static_prompt
+from .schemas import Memory, Op, Snapshot
+from .timeparse import fold
 from .tools import (
     BY_NAME,
     FLAG_KEYS,
@@ -28,10 +33,14 @@ from .tools import (
     MAX_OPS,
     SERIES_OPS,
     Ctx,
+    ambiguous_target,
+    duplicate_draft,
     forget_error,
     label_args,
     openai_tool_schemas,
+    past_deadline,
     remember_error,
+    requests_group,
     run_tool,
     slot_flags,
     update_flags,
@@ -80,6 +89,16 @@ class State(TypedDict, total=False):
     windows: dict[str, list[list[int]]]
     # mô hình đã rút lại các đề xuất chưa duyệt của lượt trước (withdraw_pending)
     withdraw_pending: bool
+    follow_up: str | None
+    withdrawn_drafts: list[str]
+    last_draft_number: int
+    tools_ms: float
+    guard_ms: float
+    requests: dict[str, dict[str, Any]]
+    links: dict[str, str]
+    failures: dict[str, int]
+    stopped: bool
+    unresolved: dict[str, list[str]]
     decisions: list[dict[str, Any]] | None
     # lượt này người dùng gửi kèm một ảnh; bản thân ảnh không nằm trong trạng thái (xem images.current_image)
     image_turn: bool
@@ -89,8 +108,12 @@ def _snap(state: State) -> Snapshot:
     return Snapshot.model_validate(state["snapshot"])
 
 
-def guard_ops(
-    snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]] | None = None, user_message: str = ""
+def _validate_ops(
+    snap: Snapshot,
+    ops: list[Op],
+    windows: dict[str, list[list[int]]] | None,
+    user_message: str,
+    slots: dict[str, set[tuple[str, int, int]]],
 ) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
@@ -113,8 +136,12 @@ def guard_ops(
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
         elif op.type in SERIES_OPS or op.type == "update_series":
-            trial = Ctx(snap=snap, ops=list(ctx.ops), windows=ctx.windows, user_message=user_message)
-            result = run_tool(trial, f"propose_{op.type}", a)
+            trial = Ctx(
+                snap=snap, ops=list(ctx.ops), windows=ctx.windows, user_message=user_message, reviewed_slots=slots.setdefault(op.id, set())
+            )
+            name = f"propose_{op.type}"
+            # Stored ops also carry preview flags and original values. Only replay tool input fields.
+            result = run_tool(trial, name, {key: value for key, value in a.items() if key in BY_NAME[name].args.model_fields})
             if not result.get("ok"):
                 err = result.get("error", "chuỗi không hợp lệ")
             else:
@@ -139,7 +166,9 @@ def guard_ops(
                 elif op.type == "move" and (a.get("original_date") != t.date or a.get("original_start") != t.start):
                     err = "điều kiện ngày giờ gốc không khớp với việc"
                 else:
-                    err, flags = slot_flags(ctx, a["date"], a["start"], t.duration, t.id, user_specified)
+                    err, flags = slot_flags(ctx, a["date"], a["start"], t.duration, t.id, user_specified, a.get("task_period"))
+                    if not user_specified and a["date"] == t.due and past_deadline(a["date"], a["start"], t.duration, t.due, t.due_time):
+                        err = "giờ tự xếp vượt giờ hạn chót"
             if not err and t:
                 task_seen = t.id
         elif op.type == "update_task":
@@ -158,6 +187,8 @@ def guard_ops(
             dur = a.get("duration")
             if not isinstance(title, str) or not title.strip():
                 err = "tên việc không hợp lệ"
+            elif duplicate_draft(ctx, title, a.get("date")):
+                err = "đã có việc cùng tên và ngày trong lượt"
             elif not _is_int(dur) or not (5 <= dur <= MAX_DURATION):
                 err = "thời lượng không hợp lệ"
             elif a.get("start") is not None and a.get("date") is None:
@@ -177,7 +208,7 @@ def guard_ops(
                     if not _is_int(a.get("start")):
                         err = "giờ bắt đầu không hợp lệ"
                     else:
-                        err, flags = slot_flags(ctx, a["date"], a["start"], dur, None, user_specified)
+                        err, flags = slot_flags(ctx, a["date"], a["start"], dur, None, user_specified, a.get("task_period"))
                 elif a["date"] < snap.today:
                     err = "ngày đã qua"
             if not err and _is_int(dur) and dur > LONG_DURATION:
@@ -190,22 +221,25 @@ def guard_ops(
         if op.type in ("schedule", "move", "add_task"):
             day = a.get("date")
             if day:
+                slots[op.id] = {(day, a["start"], a["duration"])} if a.get("start") is not None else {(day, 0, 0)}
                 if a.get("start") is not None:
-                    m = memory.violation(snap.memories, day, a["start"], a.get("duration") or 0)
+                    m = memory.violation(snap.memories, day, a["start"], a.get("duration") or 0, t.label_id if t else a.get("label_id"))
                 else:
-                    m = memory.day_off(snap.memories, day)
+                    m = memory.day_off(snap.memories, day, a.get("label_id"))
             else:
                 m = None
             if op.type == "add_task":
                 due = a.get("due") if (a.get("due") and day and day > a["due"]) else None
             else:
-                due = t.due if (t and t.due and day and day > t.due) else None
+                due = t.due if t and day and past_deadline(day, a.get("start"), t.duration, t.due, t.due_time) else None
             args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | flags
             if due:
                 args["after_due"] = due
+                if t and t.due_time is not None:
+                    args["deadline_minute"] = t.due_time
             if m:
                 args["breaks_rule"] = m.text
-            risky = due or m or flags.get("conflicts")
+            risky = due or m or flags.get("conflicts") or (flags.get("off_hours") and not user_specified)
             op = op.model_copy(update={"args": args, "risk": "medium" if risky else op.risk})
         elif op.type == "update_task" and t:
             m = None
@@ -217,7 +251,8 @@ def guard_ops(
                 and not a.get("clear_time")
                 and a.get("status") not in ("later", "inbox")
             ):
-                m = memory.violation(snap.memories, t.date, t.start, a["duration"])
+                slots[op.id] = {(t.date, t.start, a["duration"])}
+                m = memory.violation(snap.memories, t.date, t.start, a["duration"], a.get("label_id") or t.label_id)
             args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | flags
             if m:
                 args["breaks_rule"] = m.text
@@ -226,6 +261,39 @@ def guard_ops(
         kept.append(op)
     if len(ops) > MAX_OPS:
         notes.append(f"Chỉ giữ {MAX_OPS} đề xuất đầu tiên.")
+    return kept, notes
+
+
+def guard_ops(
+    snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]] | None = None, user_message: str = ""
+) -> tuple[list[Op], list[str]]:
+    # Reuse the exact occurrence intervals visited by validation; never replay the full plan per rule.
+    slots: dict[str, set[tuple[str, int, int]]] = {}
+    kept, notes = _validate_ops(snap, ops, windows, user_message, slots)
+    rules = [Memory.model_validate({**op.args, "id": op.id}) for op in kept if op.type == "remember" and op.args.get("rule")]
+    if not rules:
+        return kept, notes
+    incompatible: dict[str, list[str]] = {}
+    blocked = {}
+    lookup = Ctx(snap=snap)
+    for op in kept:
+        op_id = op.id
+        intervals = slots.get(op_id, ())
+        task = lookup.task(op.args.get("task_id", "")) if intervals else None
+        label_id = op.args.get("label_id") or op.args.get("source_label_id") or (task.label_id if task else None)
+        conflicts = set()
+        for day, start, duration in intervals:
+            key = (day, label_id)
+            if key not in blocked:
+                blocked[key] = memory.blocks(rules, day, label_id)
+            for lo, hi, rule in blocked[key]:
+                if (duration and start < hi and lo < start + duration) or (not duration and rule.rule.type == "day_off"):
+                    conflicts.add(rule.id)
+        if conflicts:
+            incompatible[op_id] = sorted(conflicts)
+    for index, op in enumerate(kept):
+        if op.id in incompatible:
+            kept[index] = op.model_copy(update={"args": {**op.args, "incompatible_with": incompatible[op.id]}, "risk": "medium"})
     return kept, notes
 
 
@@ -330,6 +398,22 @@ def _fit_messages(
     return out
 
 
+def compact_history(messages: list[AnyMessage]) -> list[AnyMessage]:
+    """Shorten older prose only. Preserve user instructions, outcomes and every current tool round."""
+    humans = [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
+    if len(humans) < 4:
+        return messages
+    result = list(messages)
+    for i, m in enumerate(result[: humans[-3]]):
+        if not isinstance(m, AIMessage) or m.tool_calls or not isinstance(m.content, str) or len(m.content) <= 600:
+            continue
+        prose, marker, outcome = m.content.partition("[Kết quả:")
+        if marker and ("chưa duyệt" in outcome or "bỏ qua" in outcome):
+            continue
+        result[i] = m.model_copy(update={"content": prose[:500] + "…" + marker + outcome})
+    return result
+
+
 STATIC_BREAKPOINT: dict[str, str] = {"mode": "explicit"}
 
 
@@ -339,6 +423,8 @@ def prompt_messages(
     *,
     max_steps: int = DEFAULT_MAX_STEPS,
     max_input_bytes: int = 128_000,
+    extra_bytes: int = 0,
+    require_intent: bool = False,
 ) -> list[AnyMessage]:
     """Danh sách message gửi mô hình, xếp để tiền tố trúng đệm prompt của OpenAI (đệm theo tiền tố chính xác).
 
@@ -352,56 +438,190 @@ def prompt_messages(
     # Điểm lưu đệm tường minh ngay cuối phần cố định. Với gpt-5.6 trở lên, đệm ngầm định chỉ tra lại ở cuối tin nhắn và cuối
     # nhóm tin hệ thống/developer liền nhau ở đầu; khi chưa có lịch sử, khối bối cảnh nối liền phía sau nên điểm ngầm định rơi
     # sau dữ liệu riêng của từng người và lần gọi đầu mỗi lượt không bao giờ trúng đệm. Điểm này cho mọi lượt dùng lại phần cố định.
-    sys_msg = SystemMessage(content=[{"type": "text", "text": static_prompt(max_steps), "prompt_cache_breakpoint": STATIC_BREAKPOINT}])
+    sys_msg = SystemMessage(
+        content=[
+            {
+                "type": "text",
+                "text": static_prompt(max_steps) + (INTENT_POLICY if require_intent else ""),
+                "prompt_cache_breakpoint": STATIC_BREAKPOINT,
+            }
+        ]
+    )
     ctx_msg = SystemMessage(context_prompt(snap))
-    out = _fit_messages(sys_msg, list(messages), max_input_bytes, overhead_bytes=_BASE_REQUEST_BYTES + _msg_bytes(ctx_msg))
+    out = _fit_messages(sys_msg, list(messages), max_input_bytes, overhead_bytes=_BASE_REQUEST_BYTES + extra_bytes + _msg_bytes(ctx_msg))
     at = next((i for i in range(len(out) - 1, -1, -1) if isinstance(out[i], HumanMessage)), len(out))
     return [sys_msg, *out[:at], ctx_msg, *out[at:]]
 
 
-def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None = None, max_input_bytes: int = 128_000):
+def build_graph(
+    model: ChatModel,
+    max_steps: int = 10,
+    checkpointer: Any | None = None,
+    max_input_bytes: int = 128_000,
+    require_final_plan: bool = False,
+    require_intent: bool = False,
+    ablate: str | None = None,
+):
     """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này."""
-    bound = model.bind_tools(openai_tool_schemas())
+    schemas = openai_tool_schemas()
+    if require_intent:
+        schemas.append(intent_schema())
+        for spec in schemas:
+            tool = spec["function"]
+            if tool["name"].startswith("propose_"):
+                tool["parameters"]["properties"]["intent_id"] = {"type": "string"}
+            if tool["name"] == "finalize_plan":
+                tool["parameters"]["$defs"]["DeferredItem"]["properties"]["intent_id"] = {"type": "string"}
+    overhead = max(0, len(json.dumps(schemas, ensure_ascii=False).encode()) + 4096 - _BASE_REQUEST_BYTES)
+    bound = model.bind_tools(schemas)
+
+    def view(state: State) -> Snapshot:
+        snap = _snap(state)
+        if ablate == "memory":
+            return snap.model_copy(update={"memories": []})
+        return snap
 
     async def plan(state: State) -> dict[str, Any]:
         # Ảnh gửi kèm đi cùng MỌI lần gọi model của lượt, đúng vị trí cũ trong tiền tố: từ bước 2 ảnh trúng đệm prompt.
         turn = with_turn_image(list(state["messages"]), bool(state.get("image_turn")))
-        msgs = prompt_messages(_snap(state), turn, max_steps=max_steps, max_input_bytes=max_input_bytes)
+        snap = view(state)
+        if ablate != "context":
+            turn = compact_history(turn)
+        msgs = prompt_messages(
+            snap, turn, max_steps=max_steps, max_input_bytes=max_input_bytes, extra_bytes=overhead, require_intent=require_intent
+        )
+        if (
+            require_final_plan
+            and (state.get("ops") or state.get("withdrawn_drafts"))
+            and isinstance(turn[-1], AIMessage)
+            and not turn[-1].tool_calls
+        ):
+            msgs.append(SystemMessage("Chốt bản nháp bằng finalize_plan. Chỉ chọn op_id đã sẵn sàng; phần cần hỏi đưa vào follow_up."))
         resp = await bound.ainvoke(msgs)
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}
 
     def tools(state: State) -> dict[str, Any]:
+        started = time.perf_counter()
         ctx = Ctx(
-            snap=_snap(state),
+            snap=view(state),
+            simple_search=ablate == "retrieval",
             ops=[Op.model_validate(o) for o in state.get("ops", [])],
             windows=dict(state.get("windows") or {}),
             user_message=last_user_text(state["messages"]),
             withdraw_pending=bool(state.get("withdraw_pending")),
+            withdrawn_drafts=list(state.get("withdrawn_drafts", [])),
+            last_draft_number=state.get("last_draft_number", 0),
+            unresolved=dict(state.get("unresolved", {})),
         )
         last = state["messages"][-1]
+        review = TurnReview(state, require_intent, ablate != "correction")
+        current = max(i for i, msg in enumerate(state["messages"]) if isinstance(msg, HumanMessage))
+        previous = state["messages"][current - 2 : current] if current >= 2 else []
+        if (
+            len(previous) == 2
+            and isinstance(previous[0], HumanMessage)
+            and isinstance(previous[1], AIMessage)
+            and "[Kết quả: người dùng chưa duyệt" in text_of(previous[1].content)
+            and re.search(r"\b(them|nua|bo sung|doi|sua|giu|ca hai)\b", fold(ctx.user_message))
+        ):
+            review.previous = text_of(previous[0].content)
         out: list[ToolMessage] = []
         for call in getattr(last, "tool_calls", []) or []:
-            result = run_tool(ctx, call["name"], call.get("args") or {})
+            if call["name"] == "finalize_plan" and len(last.tool_calls) != 1:
+                result = {"error": "Gọi finalize_plan riêng sau khi đã có kết quả của mọi công cụ."}
+            else:
+                result = review.call(ctx, call["name"], call.get("args") or {})
             out.append(ToolMessage(content=json.dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=call["name"]))
         return {
             "messages": out,
+            "requests": review.requests,
+            "links": review.links,
+            "failures": review.failures,
+            "stopped": review.stopped,
+            "tools_ms": state.get("tools_ms", 0) + 1000 * (time.perf_counter() - started),
             "ops": [o.model_dump() for o in ctx.ops],
             "windows": ctx.windows,
             "withdraw_pending": ctx.withdraw_pending,
+            "withdrawn_drafts": ctx.withdrawn_drafts,
+            "follow_up": ctx.follow_up,
+            "last_draft_number": ctx.last_draft_number,
+            "unresolved": ctx.unresolved,
         }
 
     def route(state: State) -> str:
         last = state["messages"][-1]
+        calls = getattr(last, "tool_calls", [])
+        if len(calls) == 1 and calls[0]["name"] == "finalize_plan":
+            return "tools"
         if isinstance(last, AIMessage) and last.tool_calls and state.get("steps", 0) < max_steps:
             return "tools"
+        if (
+            require_final_plan
+            and (state.get("ops") or state.get("withdrawn_drafts"))
+            and text_of(last.content) != BUDGET_STOP_TEXT
+            and state.get("steps", 0) < max_steps
+        ):
+            previous = state["messages"][-2]
+            if not isinstance(previous, AIMessage) or previous.tool_calls:
+                return "plan"
         return "guard"
 
     def guard(state: State) -> dict[str, Any]:
+        started = time.perf_counter()
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
-        kept, notes = guard_ops(_snap(state), ops, state.get("windows"), last_user_text(state["messages"]))
+        snap = view(state)
+        message = last_user_text(state["messages"])
+        review = Ctx(snap=snap, unresolved=state.get("unresolved", {}), user_message=message)
+        group = requests_group(message)
+        uncertain = [op for op in ops if op.type != "remember" and ambiguous_target(review, op.args.get("task_id", ""), group=group)]
+        kept, notes = guard_ops(snap, [op for op in ops if op not in uncertain], state.get("windows"), message)
+        if require_intent:
+            links = state.get("links", {})
+            items = state.get("requests", {})
+            invalid = [op for op in kept if links.get(op.id) not in items or mismatch(items[links[op.id]], op)]
+            kept = [op for op in kept if op not in invalid]
+            notes.extend(f"Chưa thể xác minh yêu cầu cho {op.preview}" for op in invalid)
+        if uncertain:
+            notes.append("Cần xác nhận đúng việc trước khi áp.")
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
         last = state["messages"][-1]
-        if isinstance(last, AIMessage) and last.tool_calls:
+        if state.get("stopped"):
+            update["ops"] = []
+            update["messages"] = [
+                AIMessage("Mình đã dừng vì cùng một thao tác gặp lỗi lặp lại. Bạn cho mình biết việc và thời gian cần ưu tiên nhé?")
+            ]
+        elif state.get("follow_up") is not None:
+            summary = [f"Chờ bạn duyệt {len(kept)} đề xuất:"] + [f"• {op.preview}" for op in kept] if kept else []
+            if snap.now_minutes < 360:
+                days = sorted({op.args["date"] for op in kept if op.args.get("date")})
+                if days:
+                    summary.append("Ngày áp dụng: " + ", ".join(date.fromisoformat(day).strftime("%d/%m") for day in days))
+            if any(op.args.get("remind_before") is not None and op.args["remind_before"] >= 0 for op in kept):
+                summary.append("Để nhận lời nhắc, hãy bật Thông báo trong Cài đặt.")
+            for rule in dict.fromkeys(op.args.get("breaks_rule") for op in kept):
+                if rule:
+                    summary.append(f"Có đề xuất trái luật đã nhớ: {rule}. Chỉ tích mục này nếu bạn muốn ngoại lệ.")
+            if any(
+                op.type in ("schedule", "move", "add_task") and op.args.get("off_hours") and not op.args.get("user_specified")
+                for op in kept
+            ):
+                summary.append("Giờ gợi ý ngoài 08:00–22:00 cần bạn tự chọn trước khi duyệt.")
+            if notes:
+                summary.append("Một số mục không còn hợp lệ nên đã được bỏ khỏi thẻ.")
+            if any(op.args.get("incompatible_with") for op in kept):
+                summary.append("Có việc trái luật ghi nhớ trong cùng lượt. Chọn luật hoặc chọn việc; hai mục này không áp cùng nhau.")
+            if state.get("withdrawn_drafts"):
+                summary.extend(["Bản nháp đã rút:", *state["withdrawn_drafts"]])
+            if state["follow_up"]:
+                summary.append(state["follow_up"])
+            update["messages"] = [AIMessage("\n".join(summary))]
+        elif require_final_plan and (
+            ops or state.get("withdrawn_drafts") or (require_intent and state.get("requests") and "?" not in text_of(last.content))
+        ):
+            update["ops"] = []
+            if text_of(last.content) != BUDGET_STOP_TEXT:
+                update["messages"] = [AIMessage("Mình chưa chốt được phương án ở lượt này. Bạn muốn ưu tiên việc nào trước?")]
+        elif isinstance(last, AIMessage) and last.tool_calls:
             # hết số bước mà mô hình vẫn muốn gọi tiếp: dừng gọn, không để câu trả lời trống
             n = len(kept)
             text = (
@@ -410,6 +630,7 @@ def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None 
                 else "Việc này cần nhiều bước hơn mình được phép trong một lượt. Bạn hỏi cụ thể hơn (một ngày, vài việc) nhé."
             )
             update["messages"] = [AIMessage(text)]
+        update["guard_ms"] = 1000 * (time.perf_counter() - started)
         return update
 
     def route_after_guard(state: State) -> str:
@@ -425,8 +646,12 @@ def build_graph(model: ChatModel, max_steps: int = 10, checkpointer: Any | None 
     g.add_node("guard", guard)
     g.add_node("approve", approve)
     g.add_edge(START, "plan")
-    g.add_conditional_edges("plan", route, {"tools": "tools", "guard": "guard"})
-    g.add_edge("tools", "plan")
+    g.add_conditional_edges("plan", route, {"tools": "tools", "guard": "guard", "plan": "plan"})
+    g.add_conditional_edges(
+        "tools",
+        lambda s: "guard" if s.get("stopped") or s.get("follow_up") is not None or s["steps"] >= max_steps else "plan",
+        {"guard": "guard", "plan": "plan"},
+    )
     g.add_conditional_edges("guard", route_after_guard, {"approve": "approve", END: END})
     g.add_edge("approve", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
@@ -438,7 +663,15 @@ def last_user_text(messages: list[AnyMessage]) -> str:
     said = [text_of(m.content) for m in messages if isinstance(m, HumanMessage)]
     if not said:
         return ""
-    if len(said) > 1 and len(said[-1].split()) <= 4:
+    reply = fold(said[-1]).strip(" .!,?")
+    current = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+    previous = fold(text_of(messages[current - 1].content)) if current and isinstance(messages[current - 1], AIMessage) else ""
+    previous_text = previous.split("[ket qua:")[0].strip()
+    last_question = re.split(r"[.!?\n]", previous_text.rstrip("?"))[-1].strip()
+    asked_to_remember = re.search(r"\b(?:ghi nho|(?:minh|nhip|tro ly) nho|nho luon)\b", last_question) and (
+        previous_text.endswith("?") or last_question.endswith("khong")
+    )
+    if len(said) > 1 and asked_to_remember and reply in {"co", "u", "uh", "ok", "dong y", "nho di", "u nho di", "nho luon", "co nho di"}:
         return said[-2] + " " + said[-1]
     return said[-1]
 

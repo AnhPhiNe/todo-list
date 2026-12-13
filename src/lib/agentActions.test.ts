@@ -1,6 +1,8 @@
 import { looksLikeAsk } from '../components/CommandPalette';
 import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
+import { emptyData } from '../store/seed';
+import type { AppData, Task } from '../store/types';
 import { askAgent, closeOlderProposals, CONSENT_KEY, decideProposal, hasConsent, outcomeNote, sendToAgent, stopAgent } from './agentActions';
 import { DEFAULT_IMAGE_PROMPT, IMAGE_HISTORY_MARKER } from './imageAttach';
 import { SUPERSEDED, WITHDRAWN } from './agentOps';
@@ -228,6 +230,7 @@ describe('gom chữ đang chảy về', () => {
 
 describe('duyệt đề xuất', () => {
   it('chỉ áp một lần, cả lô một bước Hoàn tác', () => {
+    useStore.getState().updateTask('t1', { due: undefined });
     const op = { id: 'op1', type: 'schedule' as const, args: { task_id: 't1', date: '2099-01-05', start: 540 }, preview: 'x', risk: 'low' as const };
     const id = useAssistant.getState().push({
       role: 'assistant',
@@ -249,7 +252,7 @@ describe('duyệt đề xuất', () => {
   it('thẻ mới thay mục cùng việc ở thẻ cũ; mục còn lại vẫn duyệt được, mục bị thay không áp', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
     const call = { id: 'a', type: 'add_task' as const, args: { title: 'Gọi mẹ', duration: 15, date: '2099-01-05', start: 540 }, preview: 'Gọi mẹ 9:00', risk: 'low' as const };
-    const shop = { id: 'b', type: 'add_task' as const, args: { title: 'Đi chợ', duration: 30, date: '2099-01-05', start: 1020 }, preview: 'Đi chợ', risk: 'low' as const };
+    const shop = { id: 'b', type: 'add_task' as const, args: { title: 'Đi chợ phiên', duration: 30, date: '2099-01-05', start: 1020 }, preview: 'Đi chợ phiên', risk: 'low' as const };
     const oldId = useAssistant.getState().push({ role: 'assistant', text: 'cũ', steps: [], proposal: { threadId: 'th1', ops: [call, shop], version: 'v', state: 'pending' } });
     const newer = { ...call, id: 'n1', args: { ...call.args, start: 600 } };
     const newId = useAssistant.getState().push({ role: 'assistant', text: 'mới', steps: [], proposal: { threadId: 'th2', ops: [newer], version: 'v', state: 'pending' } });
@@ -259,7 +262,7 @@ describe('duyệt đề xuất', () => {
     const before = useStore.getState().data.tasks.length;
     decideProposal(old(), new Set(['a', 'b']));
     const titles = useStore.getState().data.tasks.slice(0, useStore.getState().data.tasks.length - before).map((t) => t.title);
-    expect(titles).toEqual(['Đi chợ']);
+    expect(titles).toEqual(['Đi chợ phiên']);
     expect(old().proposal?.state).toBe('applied');
   });
 
@@ -292,5 +295,119 @@ describe('duyệt đề xuất', () => {
     const old = useAssistant.getState().msgs.find((m) => m.id === oldId)!;
     expect(old.proposal?.superseded).toEqual({ x: WITHDRAWN });
     expect(outcomeNote(old)).toContain('đã được thay bằng đề xuất sau hoặc rút lại');
+  });
+});
+
+describe('xác nhận thay đổi đã ghi', () => {
+  const day = '2099-01-05';
+  const task = (id: string, patch: Partial<Task> = {}): Task => ({
+    id, title: id, duration: 30, status: 'scheduled', date: day, start: 540, labelId: 'canhan', createdAt: day, ...patch,
+  });
+  const op = (id: string, type: AgentOp['type'], args: AgentOp['args']): AgentOp => ({ id, type, args, preview: id, risk: 'low' });
+  const approve = (ops: AgentOp[]) => {
+    const fetchResume = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
+    const id = useAssistant.getState().push({
+      role: 'assistant', text: 'Đề xuất', steps: [], proposal: { threadId: 'thread', ops, version: 'v', state: 'pending' },
+    });
+    const msg = () => useAssistant.getState().msgs.find(m => m.id === id)!;
+    decideProposal(msg(), new Set(ops.map(item => item.id)));
+    const decisions = JSON.parse(String(fetchResume.mock.calls[0][1]?.body)).decisions;
+    return { msg, decisions };
+  };
+
+  function interceptWrite(corrupt: (data: AppData) => AppData) {
+    const toasts: string[] = [];
+    let injected = false;
+    const stop = useStore.subscribe(state => {
+      if (state.toast) toasts.push(state.toast.message);
+      if (injected || !state.toast?.message.startsWith('Đang kiểm tra')) return;
+      injected = true;
+      useStore.setState({ data: corrupt(state.data) });
+    });
+    return { stop, toasts };
+  }
+
+  it('chỉ báo thành công sau khi ghi đúng lịch, trạng thái, nhắc và phạm vi ghi nhớ, hoàn tác cả nhóm', () => {
+    const data = { ...emptyData(), tasks: [task('moving'), task('done', { start: 720 })] };
+    useStore.setState({ data, history: [] });
+    const { msg, decisions } = approve([
+      op('move', 'move', { task_id: 'moving', start: 660, date: day }),
+      op('remind', 'update_task', { task_id: 'moving', remind_before: 0 }),
+      op('done', 'complete', { task_id: 'done' }),
+      op('scope', 'remember', { text: 'Giữ buổi tối trống', rule: { type: 'no_after', end: 1080 },
+        valid_from: day, valid_until: '2099-01-09', label_id: 'canhan' }),
+    ]);
+    expect(decisions.map((d: { applied: boolean }) => d.applied)).toEqual([true, true, true, true]);
+    expect(useStore.getState().data).toMatchObject({
+      tasks: [{ id: 'moving', status: 'scheduled', date: day, start: 660, remindBefore: 0, moves: 1 },
+        { id: 'done', status: 'done', doneAt: expect.any(String) }],
+      memories: [{ validFrom: day, validUntil: '2099-01-09', labelId: 'canhan', rule: { type: 'no_after', end: 1080 } }],
+    });
+    expect(useStore.getState().history).toHaveLength(1);
+    expect(useStore.getState().toast).toMatchObject({ message: expect.stringContaining('đã áp 4'), undoable: true });
+    useStore.getState().undo();
+    expect(useStore.getState().data).toEqual(data);
+    expect(msg().proposal?.state).toBe('undone');
+  });
+
+  it.each<Partial<Task>>([{ id: 'wrong' }, { start: 610 }, { duration: 45 }, { remindBefore: undefined }, { status: 'inbox' }, { date: '2099-01-06' }])(
+    'phục hồi đúng bản trước khi bản ghi việc sai %j', patch => {
+      useStore.setState({ data: { ...emptyData(), tasks: [task('manual')] }, history: [] });
+      useStore.getState().change('Việc cá nhân', data => ({ ...data, tasks: [...data.tasks, task('manual2')] }));
+      const before = useStore.getState();
+      const { stop, toasts } = interceptWrite(data => ({ ...data, tasks: data.tasks.map(item => item.title === 'Thử lịch' ? { ...item, ...patch } : item) }));
+      try {
+        const { msg, decisions } = approve([
+          op('scheduled', 'add_task', { title: 'Thử lịch', date: day, start: 600, duration: 30, remind_before: 0 }),
+        ]);
+        expect(decisions).toEqual([{ op_id: 'scheduled', accept: true, applied: false }]);
+        expect(msg().proposal?.results?.[0]).toMatchObject({ ok: false, reason: expect.stringContaining('Dữ liệu đã được khôi phục') });
+        expect(toasts).not.toContainEqual(expect.stringContaining('Trợ lý đã áp'));
+        expect(useStore.getState().data).toEqual(before.data);
+        expect(useStore.getState().history).toEqual(before.history);
+      } finally {
+        stop();
+      }
+    },
+  );
+
+  it('phục hồi cả nhóm khi bản ghi chuỗi lưu sai và không báo đã ghi nhớ', () => {
+    useStore.setState({ data: emptyData(), history: [] });
+    const before = useStore.getState().data;
+    const { stop } = interceptWrite(data => ({ ...data, taskSeries: data.taskSeries?.map(series => ({ ...series, remindBefore: 30 })) }));
+    try {
+      const { decisions, msg } = approve([
+        op('series', 'add_series', { title: 'Học đều', first_date: day, weekdays: [0], start: 540, duration: 30, remind_before: 10 }),
+        op('memory', 'remember', { text: 'Ghi chú kèm nhóm' }),
+      ]);
+      expect(decisions).toEqual([
+        { op_id: 'series', accept: true, applied: false },
+        { op_id: 'memory', accept: true, applied: false },
+      ]);
+      expect(msg().proposal?.results).toHaveLength(2);
+      expect(useStore.getState().data).toEqual(before);
+      expect(useStore.getState().history).toHaveLength(0);
+    } finally {
+      stop();
+    }
+  });
+
+  it('không đánh dấu đã hoàn tác khi dữ liệu sau hoàn tác không khớp', () => {
+    useStore.setState({ data: emptyData(), history: [] });
+    const { msg } = approve([op('one', 'add_task', { title: 'Việc mới' })]);
+    let injected = false;
+    const stop = useStore.subscribe(state => {
+      if (injected || state.toast?.message !== 'Đã hoàn tác') return;
+      injected = true;
+      useStore.setState({ data: { ...state.data, tasks: [task('kept')] } });
+    });
+    try {
+      useStore.getState().undo();
+      expect(msg().proposal?.state).toBe('applied');
+      expect(outcomeNote(msg())).toContain('Không xác nhận được việc hoàn tác');
+      expect(useStore.getState().toast?.message).toContain('Không xác nhận được việc hoàn tác');
+    } finally {
+      stop();
+    }
   });
 });

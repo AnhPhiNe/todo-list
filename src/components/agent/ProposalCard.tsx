@@ -1,3 +1,5 @@
+import { SchedulePreference } from './SchedulePreference';
+import { selectionConflict } from '../../lib/agentOps';
 import { memo, useState } from 'react';
 import type { AgentOp } from '../../lib/agentClient';
 import { snapshotVersion } from '../../lib/agentSnapshot';
@@ -39,6 +41,7 @@ export const ProposalCard = memo(function ProposalCard({ m, p, onDecide }: { m: 
   const chosen = new Set([...picked].filter((id) => !p.superseded?.[id]));
   const tasks = useStore((s) => s.data.tasks);
   const labels = useStore((s) => s.data.labels);
+  const conflict = selectionConflict(p.ops, chosen, labels);
   const memories = useStore((s) => s.data.memories);
   const series = useStore((s) => s.data.taskSeries);
   const labelColorOf = (o: AgentOp) => opLabelColor(o, tasks, labels);
@@ -123,15 +126,17 @@ export const ProposalCard = memo(function ProposalCard({ m, p, onDecide }: { m: 
       })}
       {p.state === 'pending' && live.length > 0 && (
         <div className="acts">
+          {conflict && <span role="alert">{conflict}</span>}
           {chosen.size === 0 && <span className="acts-hint">{APPROVE_HINT}</span>}
           <button className="b sm" type="button" onClick={() => onDecide(m, new Set())}>
             Bỏ qua
           </button>
-          <button className="b w sm" type="button" disabled={chosen.size === 0} onClick={() => onDecide(m, chosen)}>
+          <button className="b w sm" type="button" disabled={chosen.size === 0 || Boolean(conflict)} onClick={() => onDecide(m, chosen)}>
             {approveLabel(chosen.size, live.length)}
           </button>
         </div>
       )}
+      <SchedulePreference proposal={p} />
     </div>
   );
 }, (a, b) => a.p === b.p && a.m.id === b.m.id && a.onDecide === b.onDecide);

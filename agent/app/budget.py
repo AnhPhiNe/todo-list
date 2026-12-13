@@ -8,6 +8,7 @@ chi phí thật của các bước đã xong; chỉ bước đã gửi mà chưa
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from decimal import ROUND_CEILING, Decimal
@@ -24,9 +25,7 @@ TURN_TIMEOUT_S = 90
 # Dự trù một bước không được vượt phần này của trần ngày, để nhiều lượt chạy song song được.
 MAX_STEP_SHARE_OF_DAILY_CAP = Decimal("0.25")
 # Bị từ chối gia hạn vì chạm trần chi phí hoặc vì chủ dự án vừa tạm tắt AI: câu trả lời không khẳng định lý do nào.
-BUDGET_STOP_TEXT = (
-    "Trợ lý tạm dừng ở đây vì đã chạm giới hạn chi phí hoặc đang được tạm nghỉ. Đề xuất đã soạn (nếu có) nằm bên dưới, bạn thử lại sau nhé."
-)
+BUDGET_STOP_TEXT = "Trợ lý tạm dừng ở đây vì đã chạm giới hạn chi phí hoặc đang được tạm nghỉ. Bạn thử lại sau nhé."
 
 
 # OpenAI tính token ghi vào bộ nhớ đệm 1,25 × giá đầu vào (gpt-5.6 trở lên, đệm mặc định 30 phút). Không cộng thêm:
@@ -116,6 +115,7 @@ class TurnMeter:
 
     def __init__(self, extend: Callable[[], Awaitable[bool]] | None = None, *, image_micros: int = 0, has_image: bool = False) -> None:
         self._extend = extend
+        self.model_seconds = self.quota_seconds = 0.0
         self.model_calls = 0
         self.measured_calls = 0
         self.usage = UsageBreakdown()
@@ -128,9 +128,13 @@ class TurnMeter:
     async def before_model_call(self) -> bool:
         if self.budget_stopped:
             return False
-        if self.model_calls and self._extend is not None and not await self._extend():
-            self.budget_stopped = True
-            return False
+        if self.model_calls and self._extend is not None:
+            start = time.perf_counter()
+            extended = await self._extend()
+            self.quota_seconds += time.perf_counter() - start
+            if not extended:
+                self.budget_stopped = True
+                return False
         self.model_calls += 1
         return True
 
@@ -182,6 +186,7 @@ class _MeteredRunnable:
         meter = current_meter.get()
         if meter is not None and not await meter.before_model_call():
             return AIMessage(BUDGET_STOP_TEXT)
+        started = time.perf_counter()
         try:
             resp = await self._inner.ainvoke(messages, *args, **kwargs)
         except ValueError as e:
@@ -191,6 +196,7 @@ class _MeteredRunnable:
                 meter.model_calls = max(0, meter.model_calls - 1)
             raise
         if meter is not None:
+            meter.model_seconds += time.perf_counter() - started
             meter.record_result(resp)
         return resp
 

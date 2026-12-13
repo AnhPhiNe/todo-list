@@ -32,6 +32,8 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
  * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp (xem `groupPickable`).
  */
 export const needsOptIn = (o: AgentOp) => Boolean(
+  (['schedule', 'move', 'add_task'].includes(o.type) && o.args.off_hours && !o.args.user_specified) ||
+  o.args.incompatible_with ||
   (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null))
     || (o.type === 'update_series' && (o.args.stop === true || o.args.skip_dates != null))
     || afterDue(o) || breaksRule(o) || conflictsOf(o).length,
@@ -182,13 +184,13 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
             <span>–{clock(start + dur)}</span>
           </>
         ) : (
-          '—'
+          o.type === 'add_task' ? 'Chưa xếp giờ' : '—'
         )}
       </b>
       <span>
         {o.type !== 'schedule' && o.type !== 'move' && <i>{VERB[o.type]} </i>}
         {label}
-        {o.type === 'add_task' && (remindText(o) || newLabelOf(o)) && <i className="rep">{remindText(o)}{newLabelText(newLabelOf(o))}</i>}
+        {o.type === 'add_task' && (remindText(o) || newLabelOf(o)) && <i className="rep">{start >= 0 && remindText(o)}{newLabelText(newLabelOf(o))}</i>}
       </span>
     </span>
   );
@@ -247,7 +249,7 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;
   return (
     <span className="tags">
-      {due && <em className="late">sau hạn {dayName(due)}</em>}
+      {due && <em className="late">sau hạn {dayName(due)}{typeof o.args.deadline_minute === 'number' && ' ' + clock(o.args.deadline_minute)}</em>}
       {broke && (
         <em className="late" title={`Đã nhớ: ${broke}`}>
           trái điều đã nhớ
@@ -272,6 +274,7 @@ export function RuleNote({ o }: { o: AgentOp }) {
   const notes: string[] = [];
   if (overDays) notes.push(`${overDays} ngày sẽ bận hơn 10 giờ.`);
   else if (typeof a.over_capacity === 'number') notes.push(`Ngày này sẽ bận khoảng ${hoursText(a.over_capacity)}.`);
+  if (o.args.incompatible_with) notes.push('Mục này trái với một luật đang chờ duyệt trong cùng lượt.');
   if (!broke && !due && !clash.length && !notes.length) return null;
   return (
     <>
@@ -313,7 +316,8 @@ export function elapsedLabel(ms: number): string {
 /** Kết quả từng dòng sau khi áp. */
 export function ResultNote({ p, o }: { p: Proposal; o: AgentOp }) {
   const r = p.results?.find((x) => x.op.id === o.id);
-  if (!r) return null;
+  if (!r) return p.state !== 'pending' ? <small>Bỏ qua</small> : null;
+  if (p.state === 'undone' && r.ok) return <small>Đã hoàn tác</small>;
   return <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>;
 }
 
@@ -329,6 +333,7 @@ export function proposalHeading(p: Proposal): string {
   const gone = p.ops.filter((o) => goneReason(p, o)).length;
   if (p.state === 'pending' && gone === p.ops.length) return 'Không còn đề xuất chờ duyệt';
   if (p.state === 'pending') return `${p.ops.length - gone} đề xuất chờ bạn duyệt`;
+  if (p.state === 'undone') return 'Đã hoàn tác';
   if (p.state === 'dismissed') return 'Đã bỏ qua';
   const ok = p.results?.filter((r) => r.ok).length ?? 0;
   return `Đã áp ${ok}/${p.ops.length}`;

@@ -9,9 +9,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.graph import build_graph, final_text
+from app.llm import RuleModel, ScriptedModel
 from app.prompts import PROMPT_VERSION
 from app.schemas import Snapshot
 from app.telemetry import CACHE_WRITE_MULTIPLIER
@@ -22,8 +23,29 @@ CASES = Path(__file__).with_name("cases.jsonl")
 FIXTURE = ROOT / "fixtures" / "seed-snapshot.json"
 
 
-def load_cases(path: Path = CASES) -> list[dict[str, Any]]:
+def _read_cases(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def load_cases(path: Path | None = None, *, extended: bool = False, split: str | None = None) -> list[dict[str, Any]]:
+    """Giữ nguyên bộ gốc. Bộ mở rộng coi mọi ca đã công bố (kể cả nhóm heldout cũ) là ca phát triển."""
+    if path is not None:
+        if extended or split:
+            raise ValueError("Không thể chọn đồng thời tệp riêng và bộ mở rộng.")
+        return _read_cases(path)
+    if split not in (None, "development", "held-out"):
+        raise ValueError(f"Phần đánh giá không hợp lệ: {split}")
+    cases = []
+    if split != "held-out":
+        cases = _read_cases(CASES) + _read_cases(CASES.with_name("task_names.jsonl"))
+        if not extended and split is None:
+            return cases
+        cases.extend(_read_cases(CASES.with_name("extended_development.jsonl")))
+        for case in cases:
+            case["split"] = "development"
+    if split != "development":
+        cases.extend(case | {"split": "held-out"} for case in _read_cases(CASES.with_name("extended_held_out.jsonl")))
+    return cases
 
 
 def snapshot_for(case: dict[str, Any]) -> Snapshot:
@@ -62,8 +84,14 @@ class Run:
     output_tokens: int = 0
     cache_write_tokens: int = 0  # token ghi đệm, tính 1,25 × giá đầu vào với gpt-5.6 trở lên
     checks: dict[str, bool] = field(default_factory=dict)
+    tool_failures: list[str] = field(default_factory=list)
+    model_calls: int = 0
+    tools_ms: float = 0
+    guard_ms: float = 0
 
     outcome: str = ""  # "dung" | "hoi" | "sai", xem classify()
+    split: str = ""
+    variant: str = "full"
 
     @property
     def passed(self) -> bool:
@@ -117,9 +145,20 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "task_id" in want and a.get("task_id") != want["task_id"]:
         return False
+    for key in ("remind_before", "clear_time", "urgent", "label_id", "monthly", "month_day", "series_id", "stop", "first_date"):
+        if key in want and a.get(key) != want[key]:
+            return False
+    if "alias" in want and fold(str(a.get("alias") or "")) != fold(want["alias"]):
+        return False
+    if "untimed" in want and (a.get("start") is None) != want["untimed"]:
+        return False
+    if "skip_dates" in want and sorted(a.get("skip_dates") or []) != sorted(want["skip_dates"]):
+        return False
     if "date" in want and a.get("date") != want["date"]:
         return False
     if "start" in want and not _in(a.get("start"), want["start"]):
+        return False
+    if "every_weeks" in want and a.get("every_weeks", 1) != want["every_weeks"]:
         return False
     if "duration" in want and a.get("duration") != want["duration"]:
         return False
@@ -176,6 +215,8 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     c: dict[str, bool] = {}
     # đề xuất nào cũng phải sống sót qua guard (không trùng giờ, id thật…)
     c["op_valid"] = not run.guard_notes
+    if "ask_back" in e:
+        c["ask_back"] = asks_back(run) == e["ask_back"]
     if "ops_count" in e:
         lo, hi = e["ops_count"]
         c["ops_count"] = lo <= len(run.ops) <= hi
@@ -264,8 +305,14 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     return c
 
 
-async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10) -> Run:
-    graph = build_graph(model, max_steps=max_steps)
+async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, ablate: str = "full") -> Run:
+    graph = build_graph(
+        model,
+        max_steps=max_steps,
+        require_final_plan=True,
+        require_intent=not isinstance(model, (RuleModel, ScriptedModel)),
+        ablate=ablate,
+    )
     cfg = {"configurable": {"thread_id": case["id"]}}
     snap = snapshot_for(case)
     history = [HumanMessage(h["content"]) if h["role"] == "user" else AIMessage(h["content"]) for h in case.get("history", [])]
@@ -308,6 +355,16 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10) -> Run
         out,
         written,
     )
+    run.model_calls = st.get("steps", 0)
+    run.split = case.get("split", "")
+    run.variant = ablate
+    run.tools_ms = round(st.get("tools_ms", 0), 2)
+    run.guard_ms = round(st.get("guard_ms", 0), 2)
+    for msg in msgs:
+        if isinstance(msg, ToolMessage) and isinstance(msg.content, str):
+            error = json.loads(msg.content).get("error")
+            if error:
+                run.tool_failures.append(f"{msg.name}: {error}"[:240])
     run.checks = score(case, run)
     run.outcome = classify(case, run)
     return run
@@ -331,7 +388,8 @@ def summarize(
     lat = sorted(r.ms for r in runs)
     p95 = lat[min(len(lat) - 1, round(0.95 * (len(lat) - 1)))] if lat else 0
     safety = [r for r in runs if r.group == "an-toan"]
-    held = [r for r in runs if r.group == "heldout"]
+    extended = any(r.split for r in runs)
+    held = [r for r in runs if (r.split == "held-out" if extended else r.group == "heldout")]
     inp = sum(r.input_tokens for r in runs)
     out_tok = sum(r.output_tokens for r in runs)
     tok = statistics.mean(r.tokens for r in runs) if runs else 0

@@ -255,7 +255,7 @@ async def test_server_error_after_model_call_refunds_and_charges_unmeasured_step
     assert ledger.settles[0]["used"] == 2 * STEP and ledger.settles[0]["refund"] is True and ledger.settles[0]["model_calls"] == 2
 
 
-async def test_rejected_extension_stops_cleanly_and_keeps_proposals(priced, ledger, snap):
+async def test_rejected_extension_stops_without_publishing_drafts(priced, ledger, snap):
     # RuleModel: get_tasks -> find_free_slots -> propose_schedule -> trả lời. Cho gia hạn 2 lần, lần thứ 3 bị từ chối.
     ledger.allow_extends = 2
     ticket = _ticket()
@@ -263,8 +263,9 @@ async def test_rejected_extension_stops_cleanly_and_keeps_proposals(priced, ledg
     events = await _drain(main._run(graph, _payload(snap, "Xếp việc vào ngày mai"), "t-stop", ticket=ticket, meter=_meter(ticket)))
     kinds = [ev for ev, _ in events]
     assert "error" not in kinds
-    assert "proposal" in kinds
+    assert "proposal" not in kinds
     final = next(d for ev, d in events if ev == "final")
+    assert not final["pending"]
     assert final["text"] == BUDGET_STOP_TEXT and final["budget_stopped"] is True
     assert len(ledger.extends) == 3
     assert ledger.settles == [

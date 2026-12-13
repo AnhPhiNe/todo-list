@@ -54,6 +54,7 @@ from .supabase_auth import (
     QuotaInfo,
     TurnTicket,
     VerifiedUser,
+    connection_pool,
     delete_account,
     effective_salt,
     extend_turn,
@@ -68,6 +69,7 @@ from .tracing import trace_config
 
 log = logging.getLogger("nhip.agent")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
+
 
 def _bearer_token(request: Request) -> str | None:
     raw = request.headers.get("Authorization", "")
@@ -91,7 +93,8 @@ limiter = Limiter(key_func=_rate_limit_key)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings.validate_deployment()
-    yield
+    async with connection_pool():
+        yield
 
 
 # Phần chữ (câu hỏi, lịch sử, ảnh chụp dữ liệu) cộng đúng chỗ cho MỘT ảnh gửi kèm đã nén (data URL tối đa ~2 MB).
@@ -255,7 +258,13 @@ def _purge_expired(graph: Any, now: float | None = None) -> None:
 
 def build_agent_graph(model: Any) -> Any:
     """Đồ thị với mô hình đã bọc `MeteredModel`: mọi lần gọi model đều qua bộ đếm bước và gia hạn ngân sách của lượt."""
-    return build_graph(MeteredModel(model), max_steps=settings.max_steps, max_input_bytes=settings.max_model_input_bytes)
+    return build_graph(
+        MeteredModel(model),
+        max_steps=settings.max_steps,
+        max_input_bytes=settings.max_model_input_bytes,
+        require_final_plan=True,
+        require_intent=not settings.agent_fake,
+    )
 
 
 def get_graph() -> Any:
@@ -366,6 +375,8 @@ async def _run(
     meter: TurnMeter | None = None,
     image: str | None = None,
     entered: list[bool] | None = None,
+    request_start: float | None = None,
+    quota_ms: float = 0,
 ) -> AsyncIterator[dict[str, str]]:
     """Chạy đồ thị, trả từng sự kiện và đối soát lượt theo mã đã giữ chỗ.
 
@@ -380,7 +391,9 @@ async def _run(
     # Ảnh gửi kèm đi theo ngữ cảnh của lượt, không vào checkpoint; đồ thị chỉ đính nó vào lần gọi model đầu.
     current_image.set(image)
     config = trace_config(settings, thread_id, "nhip-turn")
-    t0 = time.perf_counter()
+    t0 = request_start or time.perf_counter()
+    first_token_ms = proposal_ms = None
+    tool_failures = 0
     tools_used: list[str] = []
     # lỗi công cụ (chuỗi do máy chủ soạn, cắt ngắn) để chẩn đoán lượt hỏng từ nhật ký mà không cần người dùng chụp màn hình
     tool_errors: list[str] = []
@@ -397,12 +410,15 @@ async def _run(
                     if meta.get("langgraph_node") == "plan" and isinstance(msg, AIMessageChunk):
                         text = text_of(msg.content)
                         if text:
+                            if first_token_ms is None:
+                                first_token_ms = round(1000 * (time.perf_counter() - t0))
                             yield _sse("token", {"text": text})
                     continue
                 for node, update in chunk.items():
                     if node == "__interrupt__":
                         # Công bố sau khi checkpoint đã xong và chủ phiên đã được ghi nhận.
                         proposal = update[0].value["ops"]
+                        proposal_ms = round(1000 * (time.perf_counter() - t0))
                     elif node == "plan" and update:
                         for m in update.get("messages", []):
                             if isinstance(m, AIMessage):
@@ -414,6 +430,8 @@ async def _run(
                         for m in update.get("messages", []):
                             if isinstance(m, ToolMessage):
                                 short = _short(str(m.content))
+                                if short.get("error"):
+                                    tool_failures += 1
                                 if short.get("error") and len(tool_errors) < 8:
                                     tool_errors.append(f"{m.name}: {str(short['error'])[:120]}")
                                 yield _sse("step", {"tool": m.name, "phase": "end", **short})
@@ -425,7 +443,9 @@ async def _run(
         cost, calls, usage_info = _turn_cost(meter, msgs, steps)
         tokens = usage_info.total_tokens or plan_tokens
         if ticket:
+            settle_start = time.perf_counter()
             await settle_turn(ticket, cost, False, settings, model_calls=calls, usage=usage_info)
+            quota_ms += 1000 * (time.perf_counter() - settle_start)
             settled = True
         model_name = "fake" if settings.agent_fake else settings.openai_model
         ms = round((time.perf_counter() - t0) * 1000)
@@ -436,6 +456,14 @@ async def _run(
             "model": model_name,
             "prompt_version": PROMPT_VERSION,
             "latency_ms": ms,
+            "first_token_ms": first_token_ms,
+            "proposal_ready_ms": proposal_ms,
+            "quota_ms": round(quota_ms + 1000 * meter.quota_seconds),
+            "model_ms": round(1000 * meter.model_seconds),
+            "tools_ms": round(state.values.get("tools_ms", 0)),
+            "guard_ms": round(state.values.get("guard_ms", 0)),
+            "tool_failures": tool_failures,
+            "asked_back": not pending and "?" in final_text(msgs),
             "steps": steps,
             "model_calls": calls,
             "image": image is not None,
@@ -559,6 +587,7 @@ TURN_REJECTIONS: dict[str, tuple[int, str]] = {
 @app.post("/agent/chat")
 @limiter.limit(settings.rate_limit)
 async def chat(request: Request, body: ChatRequest):
+    request_start = time.perf_counter()
     if not settings.auth_enabled:
         if not settings.agent_fake and not (
             settings.allow_local_paid_ai and request.client and request.client.host in ("127.0.0.1", "::1")
@@ -635,6 +664,8 @@ async def chat(request: Request, body: ChatRequest):
             meter=meter,
             image=body.image,
             entered=entered,
+            request_start=request_start,
+            quota_ms=1000 * (time.perf_counter() - request_start) if ticket else 0,
         ),
         send_timeout=15,
         background=BackgroundTask(_cleanup_unstarted),
@@ -678,6 +709,9 @@ async def resume(request: Request, body: ResumeRequest):
         _forget(graph, body.thread_id)
         accepted = sum(d.accept for d in body.decisions)
         dec_rec = {"ev": "decision", "thread_id": body.thread_id, "accepted": accepted, "total": len(body.decisions)}
+        if all(d.applied is not None for d in body.decisions):
+            dec_rec["applied"] = sum(d.applied is True for d in body.decisions)
+        dec_rec.update(apply_ms=body.apply_ms, proposal_ms=body.proposal_ms)
         log.info(json.dumps(dec_rec, ensure_ascii=False))
         record_event(settings.telemetry_path, dec_rec)
         return {"ok": True, "accepted": accepted}

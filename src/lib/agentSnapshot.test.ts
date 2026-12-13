@@ -67,4 +67,29 @@ describe('ảnh chụp cho Trợ lý Nhịp', () => {
     expect(capped.tasks.filter((t) => t.status === 'inbox')).toHaveLength(70);
     expect(capped.focus).toHaveLength(1000);
   });
+
+  it('giữ khoảng bận trong ngày dù khối Google vượt trần chi tiết', () => {
+    const busy = [
+      ...Array.from({ length: 500 }, () => ({ date: '2027-01-01', start: 600, duration: 15 })),
+      { date: TODAY, start: 900, duration: 30 },
+      { date: TODAY, start: 920, duration: 30 },
+    ];
+    const snapshot = buildSnapshot(seedData(TODAY), TODAY, NOW, busy);
+    expect(snapshot.omitted?.externalBusy).toBe(2);
+    expect(snapshot.coveredDates).toContain(TODAY);
+    expect(snapshot.additionalBusy).toEqual([{ date: TODAY, start: 900, duration: 50 }]);
+  });
+
+  it('gửi việc cũ và ưu tiên đúng ngày người dùng hỏi khi lịch vượt trần', () => {
+    const d = seedData(TODAY);
+    const old = { ...d.tasks[0], id: 'old', status: 'scheduled' as const, date:'2025-01-01', start:540 };
+    expect(buildSnapshot({ ...d, tasks:[old] }, TODAY, NOW).tasks.map(t=>t.id)).toEqual(['old']);
+    const many = Array.from({length:510}, (_,i)=>({...old, id:'today'+i,date:TODAY}));
+    const full = {...d, tasks:[old,...many]};
+    const limited = buildSnapshot(full, TODAY, NOW);
+    expect(limited.incompleteCalendarDates).toContain(old.date);
+    const targeted = buildSnapshot(full, TODAY, NOW, [], 'Ngày 01/01/2025 có việc nào?');
+    expect(targeted.tasks[0].id).toBe(old.id);
+    expect(targeted.incompleteCalendarDates).not.toContain(old.date);
+  });
 });

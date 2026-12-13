@@ -20,6 +20,7 @@ export function memoryBlocksOn(memories: readonly Memory[], date: IsoDate): Memo
   const code = DAY_CODES[weekday(date)];
   const out: MemoryBlock[] = [];
   for (const m of memories) {
+    if ((m.validFrom && date < m.validFrom) || (m.validUntil && date > m.validUntil) || m.labelId) continue;
     const r = m.kind === 'rule' ? m.rule : undefined;
     if (!r) continue;
     if (r.days && r.days.length > 0 && !r.days.includes(code)) continue;

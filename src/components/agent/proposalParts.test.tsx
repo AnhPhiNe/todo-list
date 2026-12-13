@@ -33,7 +33,7 @@ describe('proposalParts', () => {
     const { container } = render(<RuleNote o={op({})} />);
     expect(container.textContent).toBe('');
   });
-  it('trùng giờ cần tự tích và nêu việc trùng; quá tải, dài, muộn chỉ cảnh báo', () => {
+  it('trùng giờ hoặc giờ muộn tự xếp cần tự tích; quá tải và dài chỉ cảnh báo', () => {
     const clash = op({ conflicts: [{ title: 'Họp nhóm', time: '10:00–11:00' }], user_specified: true });
     expect(needsOptIn(clash)).toBe(true);
     const { container } = render(
@@ -45,7 +45,9 @@ describe('proposalParts', () => {
     expect(container.querySelector('em.late')?.textContent).toBe('trùng giờ');
     expect(screen.getByText(/Trùng giờ với Họp nhóm 10:00–11:00/)).toBeInTheDocument();
     const warn = op({ over_capacity: 660, long_duration: 540, off_hours: 'muộn' });
-    expect(needsOptIn(warn)).toBe(false);
+    expect(needsOptIn(warn)).toBe(true);
+    expect(needsOptIn(op({ off_hours: 'muộn', user_specified:true }))).toBe(false);
+    expect(needsOptIn(op({ over_capacity: 660, long_duration: 540 }))).toBe(false);
     render(<ProposalTags o={warn} />);
     expect(screen.getByText('dài 9 giờ')).toBeInTheDocument();
     expect(screen.getByText('khá muộn')).toBeInTheDocument();

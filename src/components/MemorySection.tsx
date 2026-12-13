@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { MAX_MEMORIES } from '../store/types';
+import { fmtDateFull, today } from '../lib/time';
 import { Icon } from './Icon';
 
 /** Mục "Nhịp nhớ gì về bạn" trong Cài đặt: xem và quên từng điều Trợ lý đã nhớ. Mọi thay đổi hoàn tác được. */
@@ -11,6 +12,7 @@ export function MemorySection({ showTitle = true }: { showTitle?: boolean }) {
   const signedIn = useAuth((s) => Boolean(s.user));
   const [sure, setSure] = useState(false);
   const n = memories.length;
+  const labels = useStore(s => s.data.labels);
 
   const forget = (id: string, text: string) =>
     change(`Đã quên “${text}”. Ctrl Z để hoàn tác.`, (d) => ({ ...d, memories: d.memories.filter((m) => m.id !== id) }));
@@ -29,7 +31,11 @@ export function MemorySection({ showTitle = true }: { showTitle?: boolean }) {
             {memories.map((m) => (
               <li key={m.id}>
                 <em className={m.kind}>{m.kind === 'rule' ? 'luật' : 'sở thích'}</em>
-                <p>{m.text}</p>
+                <p>{m.text}
+                  {m.labelId && <small> · {labels.find(l => l.id === m.labelId)?.name ?? 'Nhãn đã xóa'}</small>}
+                  {m.validFrom && <small> · Từ {fmtDateFull(m.validFrom)}</small>}
+                  {m.validUntil && <small> · {m.validUntil < today() ? 'Đã hết hạn' : 'Đến hết'} {fmtDateFull(m.validUntil)}</small>}
+                </p>
                 <button type="button" className="nx" onClick={() => forget(m.id, m.text)} aria-label={`Quên “${m.text}”`} title="Quên điều này">
                   <Icon name="x" size={14} />
                 </button>

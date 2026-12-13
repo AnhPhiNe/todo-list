@@ -76,7 +76,7 @@ def test_propose_update_task_doi_thoi_luong_han_nhan_va_de_sau(snap):
     # điều kiện tiên quyết: giá trị cũ để app từ chối nếu việc đã đổi từ lúc Trợ lý đọc
     assert args.pop("original") == {
         "status": "inbox", "date": None, "start": None, "duration": 15, "due": "2026-11-24",
-        "title": "Gửi email cho thầy hướng dẫn về đề cương", "label_id": "hoc", "urgent": True,
+        "title": "Gửi email cho thầy hướng dẫn về đề cương", "label_id": "hoc", "urgent": True, "due_time": None, "remind_before": None,
     }  # fmt: skip
     assert args == {"task_id": "t2", "duration": 90, "due": "2026-11-28", "label_id": "viec", "urgent": False}
 

@@ -262,3 +262,27 @@ def test_fit_messages_cat_lich_su_va_tool_cu_giu_luot_hien_tai():
     compacted = json.loads(trimmed_tools[2].content)
     assert compacted["truncated"] is True and compacted["tool"] == "get_tasks"
     assert json.loads(trimmed_tools[-1].content) == {"habits": ["h1"]}
+
+
+def test_chat_records_stage_times_and_client_approval(snap, monkeypatch):
+    recorded = []
+    monkeypatch.setattr(main, "record_event", lambda _, event: recorded.append(event))
+    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    client = TestClient(main.app)
+    body = {"message": "Xếp việc sửa lỗi", "snapshot": snap.model_dump(by_alias=True)}
+    response = client.post("/agent/chat", json=body)
+    proposal = next(data for event, data in sse_events(response.text) if event == "proposal")
+    turn = recorded[0]
+    assert 0 <= turn["proposal_ready_ms"] <= turn["latency_ms"]
+    assert turn["tool_failures"] == 0
+    assert all(turn[k] >= 0 for k in ("tools_ms", "guard_ms", "model_ms", "quota_ms"))
+    client.post(
+        "/agent/resume",
+        json={
+            "thread_id": proposal["thread_id"],
+            "decisions": [{"op_id": "op1", "accept": True, "applied": True}],
+            "apply_ms": 7,
+            "proposal_ms": 1500,
+        },
+    )
+    assert recorded[-1]["apply_ms"] == 7 and recorded[-1]["proposal_ms"] == 1500

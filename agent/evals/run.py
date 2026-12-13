@@ -3,6 +3,10 @@
     python -m evals.run --models gpt-5.6-terra,gpt-5.6-luna,gpt-5.6-sol
     python -m evals.run --fake            # chạy thử khung đánh giá bằng mô hình giả, không tốn tiền
     python -m evals.run --only S01,X01    # chỉ vài ca
+    python -m evals.run --fake --extended # tất cả 430 ca, mặc định vẫn là 166
+    python -m evals.run --development     # 344 ca đã công bố và phát triển
+    python -m evals.run --held-out        # 86 ca dành cho lần đo cuối
+    python -m evals.run --development --ablate memory
 
 Giá (USD mỗi triệu token) truyền qua --price "tên=đầu_vào:đầu_ra[:đệm]" nếu muốn ước chi phí.
 """
@@ -59,6 +63,16 @@ async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="")
     ap.add_argument("--fake", action="store_true")
+    ap.add_argument("--extended", action="store_true", help="dùng bộ mở rộng (430 ca)")
+    splits = ap.add_mutually_exclusive_group()
+    splits.add_argument("--development", dest="split", action="store_const", const="development", help="chỉ 344 ca phát triển")
+    splits.add_argument("--held-out", dest="split", action="store_const", const="held-out", help="chỉ 86 ca giữ riêng để đánh giá")
+    ap.add_argument(
+        "--ablate",
+        choices=("full", "context", "retrieval", "memory", "correction"),
+        default="full",
+        help="tắt riêng một thành phần để so với cấu hình đầy đủ (full)",
+    )
     ap.add_argument("--only", default="")
     ap.add_argument("--group", default="", help="chỉ chạy các nhóm này, cách nhau dấu phẩy (ví dụ tuan,lo-ke-hoach)")
     ap.add_argument("--price", action="append", default=[])
@@ -68,13 +82,15 @@ async def main() -> None:
     ap.add_argument("--prod", action="store_true", help="gọi như máy chủ thật: Responses API, trần MAX_MODEL_OUTPUT_TOKENS")
     args = ap.parse_args()
 
-    cases = load_cases()
+    cases = load_cases(extended=args.extended, split=args.split)
     if args.only:
         keep = set(args.only.split(","))
         cases = [c for c in cases if c["id"] in keep]
     if args.group:
         groups = set(args.group.split(","))
         cases = [c for c in cases if c["group"] in groups]
+    if not cases:
+        ap.error("Không có ca nào phù hợp trong bộ đã chọn.")
     prices: dict[str, tuple[float, float, float | None]] = {}
     for p in args.price:
         if "=" not in p:
@@ -99,7 +115,7 @@ async def main() -> None:
                 # Giới hạn token mỗi phút báo lỗi giữa luồng (không phải mã 429) nên thư viện không tự gọi lại: chờ rồi chạy lại cả ca.
                 for attempt in range(args.retries + 1):
                     model = RuleModel() if name == "fake" else make_model(settings, name, responses=args.prod, retries=args.retries)
-                    run = await run_case(model, case, settings.max_steps)
+                    run = await run_case(model, case, settings.max_steps, ablate=args.ablate)
                     if not (run.error and "Rate limit" in run.error) or attempt == args.retries:
                         return run
                     await asyncio.sleep(min(30, 2 + 3 * attempt))
@@ -119,6 +135,9 @@ async def main() -> None:
         print(f"{name}: {rows[-1]['pass']} qua ({len(runs)} ca)")
 
     md = to_markdown(rows, all_runs)
+    if args.extended or args.split or args.ablate != "full":
+        selected = args.split or ("extended" if args.extended else "legacy")
+        md = f"Bộ {selected} · cấu hình {args.ablate}\n\n" + md
     print("\n" + md)
     RESULTS.mkdir(exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")

@@ -13,7 +13,7 @@ from typing import Any, Literal, NamedTuple
 from pydantic import BaseModel, Field
 
 from . import memory
-from .scheduling import DAY_END, Ev, fmt_clock, free_slots, next_free_start, overlaps
+from .scheduling import DAY_END, GRID_END, GRID_START, Ev, fmt_clock, free_slots, next_free_start, overlaps
 from .schemas import Task
 from .timeparse import PERIODS
 from .tools import (
@@ -28,6 +28,7 @@ from .tools import (
     _moved_ids,
     _new_op,
     _search_busy,
+    ambiguous_target,
     app_unscheduled_ids,
     check_slot,
     day_load,
@@ -36,6 +37,7 @@ from .tools import (
     golden_label,
     golden_window,
     is_unscheduled,
+    requests_group,
 )
 
 FOCUS_LABELS = {"hoc", "viec"}
@@ -78,7 +80,10 @@ def _window_attempts(
         if spread and not t.urgent:
             windows.extend((start, end, False) for start, end in sorted(DAY_BANDS, key=lambda band: _band_load(busy, band)))
         windows.append((DEFAULT_EARLIEST, DAY_END, False))
-    return [(start, end, gap, golden) for gap in (PLAN_GAP, 0) for start, end, golden in windows]
+    attempts = [(start, end, gap, golden) for gap in (PLAN_GAP, 0) for start, end, golden in windows]
+    if not fixed and not user_windows:
+        attempts.append((GRID_START, GRID_END, 0, False))
+    return attempts
 
 
 def needs_focus(t: Task) -> bool:
@@ -253,6 +258,9 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     else:
         app_ids = app_unscheduled_ids(ctx)
         tasks = [t for t in ctx.snap.tasks if t.id not in taken and is_unscheduled(ctx, t, app_ids)]
+    group = requests_group(ctx.user_message)
+    if a.task_ids and any(ambiguous_target(ctx, t.id, group=group) for t in tasks):
+        return {"error": "Cần xác nhận rõ việc nào trước khi xếp kế hoạch."}
     if not tasks:
         return {"error": "Không có việc nào để xếp." + (" " + "; ".join(errors) if errors else "")}
 
@@ -272,19 +280,24 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             if t.due and day > t.due:
                 reasons.add("sau hạn chót")
                 continue
-            if memory.day_off(ctx.snap.memories, day):
+            if memory.day_off(ctx.snap.memories, day, t.label_id):
                 reasons.add("ngày nghỉ theo điều đã nhớ")
                 continue
             load = day_load(ctx, day, ignore_id=t.id)
             if load + t.duration > a.max_minutes_per_day:
                 reasons.add("các ngày đã đủ tải")
                 continue
-            busy = _search_busy(ctx, day, ignore_id=t.id)
+            busy = _search_busy(ctx, day, ignore_id=t.id, label_id=t.label_id)
             if day == ctx.snap.today and a.busy_today:
                 start, end = a.busy_today
                 busy.append(Ev("busy-today", "Bận theo yêu cầu", day, start, end - start, False))
             user_windows = [(w[0], w[1]) for w in ctx.windows.get(day, [])]
-            for w0, w1, gap, in_golden in _window_attempts(busy, t, gw, fixed, user_windows, len(tasks) > 1 and a.style == "spread"):
+            attempts = _window_attempts(busy, t, gw, fixed, user_windows, len(tasks) > 1 and a.style == "spread")
+            if not fixed and not user_windows:
+                preferred = memory.preferred_window(ctx.snap.memories, day, t.label_id)
+                if preferred:
+                    attempts.insert(0, (*preferred, PLAN_GAP, False))
+            for w0, w1, gap, in_golden in attempts:
                 frm = max(w0, _earliest_today(ctx, day))
                 if day == ctx.snap.today and a.late_minutes:
                     frm = max(frm, ctx.snap.now_minutes + a.late_minutes)
@@ -293,7 +306,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 if (
                     s is not None
                     and check_slot(ctx, day, s, t.duration, ignore_id=t.id) is None
-                    and memory.violation(ctx.snap.memories, day, s, t.duration) is None
+                    and memory.violation(ctx.snap.memories, day, s, t.duration, t.label_id) is None
                 ):
                     cands.append(_Placement(day, s, load, in_golden, gap == 0))
                     break

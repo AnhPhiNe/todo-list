@@ -82,7 +82,7 @@ def test_viec_dai_hon_ca_ngay(snap):
     # kết thúc sau nửa đêm: ngoài lưới Lịch 6:00–24:00 (khung 8:00–22:00 chỉ là mặc định khi Trợ lý tự tìm giờ)
     assert "24:00" in sched(c(snap), "long", "2026-11-23", 1020)["error"]
     assert sched(c(snap), "long", "2026-11-23", 900)["off_hours"] == "muộn"
-    assert "Tham số" in run_tool(c(snap), "find_free_slots", {"date": "2026-11-23", "duration": 1100})["error"]
+    assert "Tham số" in run_tool(c(snap), "find_free_slots", {"date": "2026-11-23", "duration": 1441})["error"]
 
 
 # ---------------- nhiều ngày, nhiều tuần
@@ -176,7 +176,7 @@ def test_khong_them_viec_vao_ngay_da_qua(snap):
 
 def test_khung_gio_duoc_ghi_va_tu_ap_dung(snap):
     cx = c(snap)
-    r = run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi"})
+    r = run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi", "apply_to_day": True})
     assert r["window"] == ["18:00", "22:00"] and cx.windows == {"2026-11-23": [[1080, 1320]]}
     s = run_tool(cx, "find_free_slots", {"date": "2026-11-23", "duration": 60})
     assert s["suggested_starts_min"][0] == 1080  # tự tìm trong khung tối, không phải 8:00
@@ -196,8 +196,8 @@ def test_guard_ep_khung_gio(snap):
 
 def test_hai_khung_cung_ngay(snap):
     cx = c(snap)
-    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "sang"})
-    run_tool(cx, "find_free_slots", {"date": "2026-11-23", "duration": 30, "period": "toi"})
+    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "sang", "apply_to_day": True})
+    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi", "apply_to_day": True})
     assert sched(cx, "t1", "2026-11-23", 540)["ok"]
     assert sched(cx, "t4", "2026-11-23", 1140)["ok"]
     assert "Ngoài khung" in sched(cx, "t7", "2026-11-23", 840)["error"]  # 14:00 không thuộc sáng hay tối

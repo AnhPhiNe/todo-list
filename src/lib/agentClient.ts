@@ -215,12 +215,12 @@ export async function* chat(
   }
 }
 
-export async function resume(threadId: string, decisions: Array<{ op_id: string; accept: boolean }>): Promise<void> {
+export async function resume(threadId: string, decisions: Array<{ op_id: string; accept: boolean; applied?: boolean }>, applyMs?: number, proposalMs?: number): Promise<void> {
   try {
     await fetch(`${BASE}/agent/resume`, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ thread_id: threadId, decisions }),
+      body: JSON.stringify({ thread_id: threadId, decisions, apply_ms: applyMs, proposal_ms: proposalMs }),
     });
   } catch {
     /* chỉ để máy chủ ghi nhận tỉ lệ duyệt; lỗi mạng không ảnh hưởng việc áp đề xuất */

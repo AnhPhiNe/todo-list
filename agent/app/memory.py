@@ -42,16 +42,63 @@ def rule_error(r: Rule) -> str | None:
     return None
 
 
+def quoted_rule_error(quote: str, rule: Rule) -> str | None:
+    """Verify unambiguous weekday and clock literals in a normalized Vietnamese quote."""
+    from .timeparse import fold
+
+    words = fold(quote)
+    weekdays = {"hai": "t2", "ba": "t3", "tu": "t4", "nam": "t5", "sau": "t6", "bay": "t7"}
+    days = set()
+    for match in re.finditer(r"\b(?:thu\s*|t)([2-7])\b|\bthu\s+(hai|ba|tu|nam|sau|bay)\b|\b(?:chu nhat|cn)\b", words):
+        days.add("t" + match[1] if match[1] else weekdays.get(match[2], "cn"))
+    # Shorthand lists such as "thứ 2, 4, 6". Keep following clock values out of the list.
+    for group in re.finditer(r"\b(?:thu\s*|t)[2-7]((?:\s*(?:,|va|/)\s*[2-7]\b(?!\s*(?:h|gio|:)))+)", words):
+        days.update("t" + d for d in re.findall(r"[2-7]", group[1]))
+    if days and rule.type in ("day_off", "busy") and days != set(rule.days or []):
+        return "Các thứ của luật không khớp câu trích. Hãy xác nhận lại ngày."
+    if rule.type in ("no_before", "no_after") and days:
+        return "Câu trích chỉ nói những ngày cụ thể. Không thể lưu thành luật giờ chung cho mọi ngày."
+    if (rule.type == "no_after" and re.search(r"\btruoc\s+\d", words)) or (rule.type == "no_before" and re.search(r"\bsau\s+\d", words)):
+        return "Chiều giới hạn trước/sau không khớp câu trích; hãy xác nhận lại."
+    clocks = []
+    for match in re.finditer(
+        r"(?<![\w:])([0-9]{1,2})\s*(?::\s*([0-9]{2})|(?:gio|h)\s*(?:([0-9]{1,2})|(?P<half>ruoi))?)(?:\s*(sang|trua|chieu|toi|dem))?(?!\w)",
+        words,
+    ):
+        hour = int(match[1])
+        minute = 30 if match["half"] else int(match[2] or match[3] or 0)
+        period = match[5]
+        if period in ("chieu", "toi", "trua") and 1 <= hour < 12:
+            hour += 12
+        if hour == 12 and period == "dem":
+            hour = 0
+        clocks.append(hour * 60 + minute)
+    expected = {"no_after": [rule.end], "no_before": [rule.start], "busy": [rule.start, rule.end]}.get(rule.type, [])
+    if clocks and expected and clocks != expected:
+        return "Giờ của luật không khớp câu trích. Hãy xác nhận lại giờ trước khi ghi nhớ."
+    return None
+
+
 def rules_of(memories: list[Memory]) -> list[Memory]:
     """Các điều nhớ có luật hợp lệ. Luật hỏng thì coi như sở thích, không chặn gì."""
     return [m for m in memories if m.kind == "rule" and m.rule and rule_error(m.rule) is None]
 
 
-def blocks(memories: list[Memory], day: str) -> list[tuple[int, int, Memory]]:
+def applies(m: Memory, day: str, label_id: str | None = None) -> bool:
+    return (
+        (not m.valid_from or day >= m.valid_from)
+        and (not m.valid_until or day <= m.valid_until)
+        and (not m.label_id or m.label_id == label_id)
+    )
+
+
+def blocks(memories: list[Memory], day: str, label_id: str | None = None) -> list[tuple[int, int, Memory]]:
     """Khoảng thời gian trong ngày bị luật đã nhớ chặn: (từ, đến, điều nhớ)."""
     code = day_code(day)
     out: list[tuple[int, int, Memory]] = []
     for m in rules_of(memories):
+        if not applies(m, day, label_id):
+            continue
         r = m.rule
         assert r is not None
         if r.type == "day_off" and code in (r.days or []):
@@ -65,15 +112,22 @@ def blocks(memories: list[Memory], day: str) -> list[tuple[int, int, Memory]]:
     return out
 
 
-def day_off(memories: list[Memory], day: str) -> Memory | None:
+def day_off(memories: list[Memory], day: str, label_id: str | None = None) -> Memory | None:
     code = day_code(day)
-    return next((m for m in rules_of(memories) if m.rule and m.rule.type == "day_off" and code in (m.rule.days or [])), None)
+    return next(
+        (
+            m
+            for m in rules_of(memories)
+            if applies(m, day, label_id) and m.rule and m.rule.type == "day_off" and code in (m.rule.days or [])
+        ),
+        None,
+    )
 
 
-def violation(memories: list[Memory], day: str, start: int, duration: int) -> Memory | None:
+def violation(memories: list[Memory], day: str, start: int, duration: int, label_id: str | None = None) -> Memory | None:
     """Điều nhớ đầu tiên mà khối [start, start+duration) phạm, hoặc None."""
     end = start + duration
-    return next((m for s, e, m in blocks(memories, day) if start < e and s < end), None)
+    return next((m for s, e, m in blocks(memories, day, label_id) if start < e and s < end), None)
 
 
 def describe(r: Rule | None) -> str:
@@ -87,3 +141,15 @@ def describe(r: Rule | None) -> str:
     if r.type == "day_off":
         return f"nghỉ {days}"
     return f"bận {days} {fmt_clock(r.start or 0)}–{fmt_clock(r.end or 0)}"
+
+
+def preferred_window(memories: list[Memory], day: str, label_id: str | None = None) -> tuple[int, int] | None:
+    from .timeparse import PERIODS
+
+    for item in reversed(memories):
+        if item.source != "schedule_feedback" or item.kind != "pref" or not applies(item, day, label_id):
+            continue
+        for suffix, period in (("buổi sáng", "sang"), ("buổi chiều", "chieu"), ("buổi tối", "toi")):
+            if item.text == f"Ưu tiên xếp việc vào {suffix}":
+                return PERIODS[period]
+    return None

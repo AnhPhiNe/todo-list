@@ -155,9 +155,11 @@ def test_xem_truoc_gon_va_dieu_kien_tien_quyet():
 
 def test_dung_chuoi_moi_la_xoa_han_chuoi_cu_la_dung_tu_ngay():
     ctx = Ctx(snap=snapshot())
-    assert run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-0", "stop": True})["preview"] == "Xóa chuỗi “10A13”"
+    new = run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-0", "stop": True})
+    assert new["preview"].startswith("Xóa chuỗi “10A13”") and "23/11" in new["preview"]
     r = run_tool(ctx, "propose_update_series", {"series_id": "rp-meet", "stop": True, "from_date": "2026-12-01"})
-    assert r["preview"] == "Dừng lặp “Họp tổ chuyên môn” từ 1/12"
+    assert r["preview"].startswith("Dừng lặp “Họp tổ chuyên môn” từ 1/12")
+    assert "buổi đầu bị bỏ:" in r["preview"]
     assert ctx.ops[1].risk == "medium" and ctx.ops[1].args["stop"] is True
 
 

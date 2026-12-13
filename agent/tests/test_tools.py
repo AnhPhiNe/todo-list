@@ -132,7 +132,7 @@ def test_khong_xep_vao_qua_khu_hoac_ngoai_luoi(snap):
     assert "đã qua" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": TODAY, "start": 600})["error"]
     assert "ngày đã qua" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-21", "start": 600})["error"]
     assert "24:00" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 1410})["error"]
-    assert "06:00" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 300})["error"]
+    assert run_tool(ctx(snap), "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 300})["ok"]
     assert "chia hết cho 5" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 547})["error"]
 
 

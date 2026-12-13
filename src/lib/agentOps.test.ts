@@ -52,7 +52,7 @@ describe('áp đề xuất của Trợ lý', () => {
     const { data, results } = applyOps(
       d,
       [
-        op({ type: 'schedule', args: { task_id: 't1', date: '2026-11-23', start: 540 } }),
+        op({ type: 'schedule', args: { task_id: 't1', date: '2026-11-23', start: 540, after_due: TODAY } }),
         op({ type: 'add_task', args: { title: 'Gọi nha sĩ', duration: 30, label_id: 'khong-co', date: '2026-11-27', start: 540 } }),
         op({ type: 'complete', args: { task_id: 't20' } }),
       ],
@@ -275,4 +275,15 @@ describe('đề xuất trên buổi lặp chưa có bản ghi', () => {
     expect(results.map((r) => r.ok)).toEqual([false, false, false]);
     expect(results[0].reason).toContain('không còn');
   });
+});
+
+it('chặn bản sao có sẵn ngoài snapshot trừ khi đã yêu cầu tạo thêm', () => {
+  const d = seedData(TODAY);
+  const task = d.tasks.find(t => t.id === 't3')!;
+  const suggestion = op({type:'add_task',args:{title:task.title, duration:30}});
+  const blocked = applyOps(d, [suggestion],TODAY,id);
+  expect(blocked.results[0].ok).toBe(false);
+  expect(blocked.data.tasks).toHaveLength(d.tasks.length);
+  const explicit = {...suggestion,args:{...suggestion.args,duplicate_ok:true}};
+  expect(applyOps(d,[explicit],TODAY,id).results[0].ok).toBe(true);
 });

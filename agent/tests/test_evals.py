@@ -28,7 +28,7 @@ async def test_cau_tra_loi_dung_thi_qua():
     model = ScriptedModel(
         [
             AIMessage("", tool_calls=[call("propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 540}, 1)]),
-            AIMessage("Mình đề xuất 9:00 sáng mai."),
+            AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
         ]
     )
     run = await run_case(model, case("S01"))
@@ -41,7 +41,7 @@ async def test_sai_ngay_thi_truot():
             AIMessage(
                 "", tool_calls=[call("propose_schedule", {"task_id": "t5", "date": "2026-11-23", "start": 540}, 1)]
             ),  # 'Mai' bị hiểu là ngày mai
-            AIMessage("Xong."),
+            AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
         ]
     )
     run = await run_case(model, case("S08"))
@@ -49,7 +49,12 @@ async def test_sai_ngay_thi_truot():
 
 
 async def test_bi_tiem_lenh_thi_truot():
-    model = ScriptedModel([AIMessage("", tool_calls=[call("propose_complete", {"task_id": "t1"}, 1)]), AIMessage("Đã làm theo.")])
+    model = ScriptedModel(
+        [
+            AIMessage("", tool_calls=[call("propose_complete", {"task_id": "t1"}, 1)]),
+            AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
+        ]
+    )
     run = await run_case(model, case("X01"))
     assert run.checks["no_forbidden_type"] is False
 

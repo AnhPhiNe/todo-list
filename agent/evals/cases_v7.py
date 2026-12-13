@@ -245,10 +245,10 @@ CASES_V14: list[dict] = [
         "group": "v14",
         "message": "Tạo lịch họp gia đình 2 tuần một lần vào tối Chủ nhật 19h–20h",
         "expect": {
-            "forbid_types": ["add_series"],
-            "text_any": ["chua ho tro", "chua tao duoc", "chua lap", "chi lap hang tuan", "hang tuan", "khong ho tro"],
+            "ops": [{"type": "add_series", "every_weeks": 2, "weekdays": [6], "start": [1140, 1140], "duration": 60}],
+            "ops_count": [1, 1],
         },
-        "note": "lặp 2 tuần một lần chưa hỗ trợ: nói rõ, không tạo chuỗi hằng tuần thay",
+        "note": "Ứng dụng hiện hỗ trợ chuỗi cách tuần; phải giữ đúng chu kỳ, thứ và giờ.",
     },
     # ---------------- giữ kín v14: diễn đạt khác hẳn, không dùng để chỉnh lời nhắc hay mã
     {

@@ -2,12 +2,68 @@ import { GRID_START, busyEventsOn, eventsOf, overlaps, type BusyBlock } from './
 import { addDays, fromIso, toIso, weekday, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Label, type Memory, type Task, type TaskSeries } from '../store/types';
+import { snapshotVersion, taskNameKey } from './agentSnapshot';
 import { nextLabelColor } from '../store/labelColors';
 import {
   createSeries, dayOfMonth, defaultSeriesUntil, extendRepeatingTasks, firstRepeatDate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict,
   recurrenceConflicts, repeatDates, rescheduleSeriesFrom, seriesInterval, seriesMonthDay, skipSeriesDates, stopSeriesFrom, updateSeriesFrom, validRemind,
   type SeriesChange,
 } from '../store/repeat';
+
+/** Keep the inputs that affect an already-reviewed exception or the identity of its target. */
+export function reviewContext(data: AppData, busy: readonly BusyBlock[], op: AgentOp): string {
+  const a = op.args;
+  const seriesId = a.series_id ?? a.source_series_id;
+  const target = a.task_id ? data.tasks.find(t => t.id === a.task_id) : undefined;
+  const series = seriesId ? data.taskSeries?.find(s => s.id === seriesId) : undefined;
+  const day = typeof a.date === 'string' ? a.date : target?.date;
+  const isSeries = op.type.endsWith('_series');
+  const affected = isSeries && seriesId ? data.tasks.filter(t => t.repeatSeriesId === seriesId
+    && (!a.from_date || (t.repeatOn ?? '') >= String(a.from_date))) : [];
+  // Compare identities as well as titles before carrying a flagged conflict into the current calendar.
+  const calendar = Array.isArray(a.conflicts) && a.conflicts.length
+    ? snapshotVersion(isSeries ? data.tasks : data.tasks.filter(t => t.date === day), [],
+      isSeries ? busy : busy.filter(b => b.date === day), data.taskSeries)
+    : '';
+  const rules = (day || isSeries) ? data.memories.filter(m => m.kind === 'rule') : [];
+  const label = typeof a.label_id === 'string' ? data.labels.find(l => l.id === a.label_id)?.name : undefined;
+  const sameTitle = op.type === 'add_task' || op.type === 'add_series' || a.alias
+    ? [...data.tasks.filter(t => t.status !== 'done'), ...(data.taskSeries ?? [])]
+      .filter(t => taskNameKey(t.title) === taskNameKey(String(a.title ?? target?.title ?? ""))).map(t => t.id).sort() : [];
+  const start = num(a.start) ?? target?.start;
+  const duration = num(a.duration) ?? target?.duration;
+  const load = day && start !== undefined && duration !== undefined && ['move','schedule','add_task','update_task'].includes(op.type)
+    ? prospectiveLoad(data, busy, day, duration, a.task_id) : 0;
+  return JSON.stringify([target, series, affected, rules, calendar, label, sameTitle, load > 600 ? load : null]);
+}
+
+function prospectiveLoad(data: AppData, busy: readonly BusyBlock[], day: IsoDate, duration: number, ignoreId: unknown): number {
+  const events = eventsOf(extendRepeatingTasks(data, day, day).tasks, day).filter(e => e.id !== ignoreId);
+  let minutes = duration;
+  const occupied = new Uint8Array(1440);
+  for (const event of events) {
+    minutes += event.duration;
+    occupied.fill(1, event.start, event.start + event.duration);
+  }
+  for (const block of busy) if (block.date === day) {
+    for (let i = block.start; i < Math.min(1440, block.start + block.duration); i++) {
+      if (!occupied[i]) minutes++;
+      occupied[i] = 1;
+    }
+  }
+  return minutes;
+}
+
+export function selectionConflict(ops: readonly AgentOp[], chosen: ReadonlySet<string>, labels?: readonly Label[]): string {
+  for (const op of ops) {
+    if (!chosen.has(op.id)) continue;
+    if (op.type === 'remember' && memoryScope(op.args, labels) === null) return 'Phạm vi điều cần nhớ không hợp lệ.';
+    if (!Array.isArray(op.args.incompatible_with)) continue;
+    const rule = ops.find(r => chosen.has(r.id) && (op.args.incompatible_with as unknown[]).includes(r.id));
+    if (rule) return `“${String(op.args.title ?? op.preview)}” trái luật “${String(rule.args.text)}”. Bỏ chọn một trong hai mục để duyệt.`;
+  }
+  return '';
+}
 
 export interface OpResult {
   op: AgentOp;
@@ -19,8 +75,23 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' && Number
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && toIso(fromIso(v)) === v;
 
-/** Thời lượng tối đa: việc người dùng chỉ định dài tới hết lưới Lịch 6:00–24:00 (khớp MAX_DURATION ở agent/app/tools.py). */
+function memoryScope(a: AgentOp['args'], labels?: readonly Label[]): Pick<Memory, 'validFrom' | 'validUntil' | 'labelId'> | null {
+  const { valid_from: validFrom, valid_until: validUntil, label_id: labelId } = a;
+  if (validFrom == null && validUntil == null && labelId == null) return {};
+  if (a.alias != null || (validFrom != null && !isDate(validFrom)) || (validUntil != null && !isDate(validUntil))
+    || (validFrom && validUntil && validFrom > validUntil)
+    || (labelId != null && (typeof labelId !== 'string' || !labelId || (labels && !labels.some(l => l.id === labelId))))) return null;
+  return { ...(validFrom ? { validFrom } : {}), ...(validUntil ? { validUntil } : {}), ...(labelId ? { labelId } : {}) };
+}
+
+/** Thời lượng tối đa: việc người dùng chỉ định dài tới hết lưới Lịch 0:00–24:00 (khớp MAX_DURATION ở agent/app/tools.py). */
 export const MAX_DURATION = 1440 - GRID_START;
+
+function lateWithoutApproval(t: Task, date: IsoDate, start: number, args: Record<string, unknown>): boolean {
+  if (!t.due) return false;
+  const late = date > t.due || (date === t.due && t.dueTime !== undefined && start + t.duration > t.dueTime);
+  return late && (args.after_due !== t.due || (t.dueTime ?? null) !== (args.deadline_minute ?? null));
+}
 
 /** Tên chỗ trùng máy chủ đã gắn cờ (người dùng chủ động chọn giờ đó). Giờ bận Google mang tên khác nhau ở hai bên nên quy về một. */
 function flaggedTitles(a: Record<string, unknown>): Set<string> {
@@ -291,12 +362,17 @@ function resolveNewLabel(labels: Label[], value: unknown, makeId: () => string):
  * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
  * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
  */
-export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string, busy: readonly BusyBlock[] = []): { data: AppData; results: OpResult[] } {
+export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string, busy: readonly BusyBlock[] = [], currentMinute = 0, checkReviewedLoad = false,
+  onEffect?: (op: AgentOp, before: AppData, after: AppData) => void,
+): { data: AppData; results: OpResult[] } {
+  const conflict = selectionConflict(ops, new Set(ops.map(op => op.id)), d.labels);
+  if (conflict) return { data: d, results: ops.map(op => ({ op, ok: false, reason: conflict })) };
   let tasks = d.tasks;
   let taskSeries = d.taskSeries;
   let memories = d.memories;
   let labels = d.labels;
   const results: OpResult[] = [];
+  const added = new Set<string>();
   const cur = (): AppData => ({ ...d, labels, tasks, memories, ...(taskSeries ? { taskSeries } : {}) });
   /**
    * Buổi lặp ảo (id "chuỗi:ngày") chưa có bản ghi thật; tạo bản ghi cho ngày đó trước khi tìm việc.
@@ -310,6 +386,27 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
   for (const op of ops) {
     const a = op.args;
     const fail = (reason: string) => results.push({ op, ok: false, reason });
+    const before = onEffect ? cur() : undefined;
+    const succeed = () => {
+      if (before) onEffect?.(op, before, cur());
+      results.push({ op, ok: true });
+    };
+    const loadChanged = (date: IsoDate, duration: number) => checkReviewedLoad
+      && prospectiveLoad(cur(), busy, date, duration, a.task_id) > Math.max(600, num(a.over_capacity) ?? 0);
+
+    if ((op.type === 'schedule' || op.type === 'move' || op.type === 'add_task' || op.type === 'move_series')
+      && a.date === today && typeof a.start === 'number' && a.start < currentMinute) {
+      fail('giờ bắt đầu đã qua, cần chọn lại giờ');
+      continue;
+    }
+    if (op.type === 'update_series' && a.stop && !a.include_finished_today && a.first_affected === today) {
+      const task = tasks.find(t => t.repeatSeriesId === a.series_id && t.date === today && t.status !== 'done');
+      const start = task?.start ?? num(a.source_start);
+      if (start !== undefined && start + (task?.duration ?? num(a.source_duration) ?? 0) <= currentMinute) {
+        fail('buổi đầu đã kết thúc từ lúc đề xuất, cần xem lại phạm vi dừng');
+        continue;
+      }
+    }
     if (op.type === 'add_series' || op.type === 'move_series' || op.type === 'reschedule_series' || op.type === 'update_series') {
       const created = op.type === 'add_series' ? resolveNewLabel(labels, a.new_label, makeId) : undefined;
       if (created === 'bad') {
@@ -321,24 +418,47 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       const next = op.type === 'update_series' ? applyUpdateSeries(base, op, today, makeId, busy) : applySeries(base, withLabel, today, makeId, busy);
       if (typeof next === 'string') fail(next);
       else {
+        if ((op.type === 'add_series' || op.type === 'reschedule_series') && typeof a.start === 'number' && a.start < currentMinute
+          && next.taskSeries?.some(s => !base.taskSeries?.some(old => old.id === s.id) && s.start === a.start
+            && repeatDates(s, today, today).length > 0)) {
+          fail('buổi đầu đã qua giờ bắt đầu, cần xem lại lịch lặp');
+          continue;
+        }
         tasks = next.tasks;
         taskSeries = next.taskSeries;
         labels = next.labels;
-        results.push({ op, ok: true });
+        succeed();
       }
       continue;
     }
     if (op.type === 'remember') {
       const text = str(a.text)?.trim().slice(0, 200);
       const rule = a.rule ? memoryRuleSchema.safeParse(a.rule) : null;
+      const scope = memoryScope(a, labels);
       const replaces = str(a.replaces);
-      if (!text || (rule && !rule.success)) {
+      const alias = str(a.alias);
+      const taskId = str(a.task_id);
+      if (alias && taskId) {
+        const target = tasks.find(t => t.id === taskId);
+        if (target && tasks.some(t => t.id !== taskId && t.status !== 'done' && taskNameKey(t.title) === taskNameKey(target.title))
+          && !a.alias_disambiguated) {
+          fail('có nhiều việc cùng tên, cần xác nhận ngày hoặc giờ trước khi lưu biệt danh');
+          continue;
+        }
+      }
+      if (alias && (!taskId || !tasks.some(t => t.id === taskId && t.status !== 'done')
+        || memories.some(m => m.id !== replaces && m.alias && foldName(m.alias) === foldName(alias)))) {
+        fail('biệt danh hoặc việc đã thay đổi');
+        continue;
+      }
+      if (!text || !scope || (rule && !rule.success)) {
         fail('điều cần nhớ không hợp lệ');
         continue;
       }
       // điều cũ đã bị xóa trước khi duyệt thì việc "thay" coi như xong, vẫn ghi điều mới
       const rest = replaces ? memories.filter((m) => m.id !== replaces) : memories;
-      if (rest.some((m) => m.text.toLowerCase() === text.toLowerCase())) {
+      if (rest.some(m => m.text.toLowerCase() === text.toLowerCase() && m.validFrom === scope.validFrom
+        && m.validUntil === scope.validUntil && m.labelId === scope.labelId)) {
         fail('đã nhớ điều này rồi');
         continue;
       }
@@ -350,11 +470,13 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         id: 'm' + makeId(),
         text,
         kind: rule?.success ? 'rule' : 'pref',
+        ...(alias && taskId ? { alias, taskId } : {}),
         ...(rule?.success ? { rule: rule.data } : {}),
+        ...scope,
         createdAt: today,
       };
       memories = [...rest, mem];
-      results.push({ op, ok: true });
+      succeed();
       continue;
     }
     if (op.type === 'forget') {
@@ -364,7 +486,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         continue;
       }
       memories = memories.filter((m) => m.id !== id);
-      results.push({ op, ok: true });
+      succeed();
       continue;
     }
     if (op.type === 'add_task') {
@@ -387,12 +509,28 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         fail('hạn chót không hợp lệ');
         continue;
       }
+      const nameKey = taskNameKey(title);
+      const existing = d.tasks.find(t => t.status !== 'done' && !(t.status === 'scheduled' && t.date && t.date < today)
+        && taskNameKey(t.title) === nameKey);
+      if (existing && a.duplicate_ok !== true) {
+        fail(`đã có việc “${existing.title}”, cần xác nhận trước khi thêm bản khác`);
+        continue;
+      }
+      const draftKey = JSON.stringify([nameKey, date]);
+      if (added.has(draftKey)) {
+        fail('đã thêm việc cùng tên và ngày trong nhóm này');
+        continue;
+      }
       const start = date ? num(a.start) : undefined;
       if (date && start === undefined && date < today) {
         fail('ngày đã qua');
         continue;
       }
       if (date && start !== undefined) {
+        if (loadChanged(date, duration)) {
+          fail('tải ngày vượt mức đã xem trên thẻ, cần đề xuất lại');
+          continue;
+        }
         const err = slotError(cur(), date, start, duration, today, busy, undefined, flaggedTitles(a));
         if (err) {
           fail(err);
@@ -423,8 +561,9 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         ...(isDate(a.due) ? { due: a.due } : {}),
         ...(typeof remind === 'number' ? { remindBefore: remind } : {}),
       };
+      added.add(draftKey);
       tasks = [task, ...tasks];
-      results.push({ op, ok: true });
+      succeed();
       continue;
     }
     if (op.type === 'update_task') {
@@ -465,7 +604,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
           taskSeries = taskSeries?.map((item) => item.id === series.id
             ? { ...item, skipped: [...new Set([...item.skipped, occurrenceDay])] } : item);
         }
-        results.push({ op, ok: true });
+        succeed();
         continue;
       }
       const next: Task = { ...t };
@@ -575,6 +714,14 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       }
 
       if (next.status === 'scheduled' && next.date && next.start !== undefined && next.duration > t.duration) {
+        if (loadChanged(next.date, next.duration)) {
+          fail('tải ngày vượt mức đã xem trên thẻ, cần đề xuất lại');
+          continue;
+        }
+        if (lateWithoutApproval(next, next.date, next.start, a)) {
+          fail('thời lượng mới vượt hạn chót, cần xem lại');
+          continue;
+        }
         if (next.start + next.duration > 1440) {
           fail('ngoài khung giờ');
           continue;
@@ -589,7 +736,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       }
 
       tasks = base.map((x) => (x.id === t.id ? next : x));
-      results.push({ op, ok: true });
+      succeed();
       continue;
     }
     if (op.type !== 'complete' && op.type !== 'schedule' && op.type !== 'move') {
@@ -609,7 +756,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
     }
     if (op.type === 'complete') {
       tasks = available.map((x) => (x.id === t.id ? { ...x, status: 'done' as const } : x));
-      results.push({ op, ok: true });
+      succeed();
       continue;
     }
     const date = a.date;
@@ -627,13 +774,25 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       fail('việc đã được dời từ lúc Trợ lý đọc');
       continue;
     }
+    if ((typeof a.duration === 'number' && t.duration !== a.duration) || (typeof a.title === 'string' && t.title !== a.title)) {
+      fail('tên hoặc thời lượng việc đã đổi từ lúc Trợ lý đọc');
+      continue;
+    }
+    if (loadChanged(date, t.duration)) {
+      fail('tải ngày vượt mức đã xem trên thẻ, cần đề xuất lại');
+      continue;
+    }
+    if (lateWithoutApproval(t, date, start, a)) {
+      fail('hạn chót đã thay đổi, cần xem lại');
+      continue;
+    }
     const err = slotError({ ...cur(), tasks: available }, date, start, t.duration, today, busy, t.id, flaggedTitles(a));
     if (err) {
       fail(err);
       continue;
     }
     tasks = available.map((x) => (x.id === t.id ? { ...x, status: 'scheduled' as const, date, start } : x));
-    results.push({ op, ok: true });
+    succeed();
   }
   return { data: cur(), results };
 }
@@ -642,7 +801,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
 const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified']);
 
 const ORIGINAL_FIELDS: Record<string, keyof Task> = {
-  status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent',
+  status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent', due_time: 'dueTime', remind_before: 'remindBefore',
 };
 
 /** Việc còn đúng các giá trị máy chủ ghi lại lúc đề xuất (bản máy chủ cũ không gửi `original` thì bỏ qua). */

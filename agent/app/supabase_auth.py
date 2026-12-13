@@ -5,12 +5,14 @@ Không bao giờ ghi IP thô, device ID thô hay access token vào log.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
 import logging
 import time
 import uuid
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 import httpx
@@ -19,6 +21,30 @@ from .config import Settings
 from .telemetry import UsageBreakdown
 
 log = logging.getLogger("nhip.auth")
+
+_clients: dict[asyncio.AbstractEventLoop, httpx.AsyncClient] = {}
+
+
+@asynccontextmanager
+async def connection_pool():
+    loop = asyncio.get_running_loop()
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        _clients[loop] = client
+        try:
+            yield
+        finally:
+            _clients.pop(loop, None)
+
+
+@asynccontextmanager
+async def _client():
+    shared = _clients.get(asyncio.get_running_loop())
+    if shared is not None:
+        yield shared
+    else:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            yield client
+
 
 _TOKEN_TTL_S = 60.0
 _TOKEN_CACHE_MAX = 500
@@ -137,7 +163,7 @@ async def verify_user_token(token: str, settings: Settings) -> VerifiedUser | No
         "Authorization": f"Bearer {token}",
     }
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with _client() as client:
             resp = await client.get(url, headers=headers)
     except httpx.HTTPError as exc:
         log.warning("supabase_auth_network_err err=%s", type(exc).__name__)
@@ -213,7 +239,7 @@ async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
     url = f"{_base_url(settings)}/rest/v1/profiles"
     params = {"user_id": f"eq.{user_id}", "select": "plan,ai_credits,ai_paid_credits,ai_used,ai_trial_exempt"}
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with _client() as client:
             resp = await client.get(url, headers=_service_headers(settings), params=params)
         resp.raise_for_status()
         rows = resp.json()
@@ -245,10 +271,10 @@ async def _budget_rpc(name: str, payload: dict, settings: Settings) -> object:
     if not settings.supabase_url or not settings.supabase_service_role_key:
         return None
     url = f"{_base_url(settings)}/rest/v1/rpc/{name}"
-    async with httpx.AsyncClient(timeout=4.0) as client:
+    async with _client() as client:
         for _ in range(2):
             try:
-                resp = await client.post(url, headers=_service_headers(settings), json=payload)
+                resp = await client.post(url, headers=_service_headers(settings), json=payload, timeout=4.0)
                 if resp.is_success:
                     return resp.json()
                 if resp.status_code < 500:
@@ -291,7 +317,9 @@ async def reserve_turn(
 
 async def extend_turn(ticket: TurnTicket, extra_micros: int, settings: Settings) -> bool:
     """Xin thêm dự trù cho một bước model. Không xác nhận được (từ chối, lỗi mạng) thì coi như bị từ chối."""
-    data = await _budget_rpc("extend_beta_ai_turn", {**_ticket_payload(ticket), "p_extra_micros": extra_micros}, settings)
+    # Allocate once outside the RPC retry loop.
+    payload = {**_ticket_payload(ticket), "p_extra_micros": extra_micros, "p_step_id": str(uuid.uuid4())}
+    data = await _budget_rpc("extend_beta_ai_turn_once", payload, settings)
     if isinstance(data, dict) and data.get("ok") is True:
         return True
     reason = data.get("reason") if isinstance(data, dict) else "unavailable"
@@ -330,7 +358,7 @@ async def delete_account(user_id: str, settings: Settings) -> bool:
         return False
     url = f"{_base_url(settings)}/auth/v1/admin/users/{uid}"
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with _client() as client:
             resp = await client.delete(url, headers=_service_headers(settings))
     except httpx.HTTPError as exc:
         log.warning("supabase_delete_user_err err=%s", type(exc).__name__)

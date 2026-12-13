@@ -144,6 +144,12 @@ class Rule(Camel):
 
 
 class Memory(Camel):
+    source: str | None = None
+    valid_from: IsoDate | None = None
+    valid_until: IsoDate | None = None
+    label_id: str | None = None
+    alias: str | None = Field(None, max_length=60)
+    task_id: str | None = None
     """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
 
     id: str
@@ -206,6 +212,11 @@ class Snapshot(Camel):
     """Ảnh chụp dữ liệu tối thiểu trình duyệt gửi kèm mỗi câu hỏi. Không có Nhật ký."""
 
     version: str
+    omitted: dict[Literal["tasks", "externalBusy", "series", "focus", "habits", "goals", "labels"], int] = Field(default_factory=dict)
+    additional_busy: list[BusyBlock] = Field(default_factory=list, max_length=500)
+    covered_dates: list[IsoDate] = Field(default_factory=list, max_length=15)
+    incomplete_calendar: bool = False
+    incomplete_calendar_dates: list[IsoDate] = Field(default_factory=list, max_length=128)
     today: IsoDate
     now_minutes: int = Field(ge=0, le=1439)
     labels: list[Label] = Field(default_factory=list, max_length=100)
@@ -295,8 +306,11 @@ class ChatRequest(BaseModel):
 class Decision(BaseModel):
     op_id: str = Field(min_length=1, max_length=32)
     accept: bool
+    applied: bool | None = None
 
 
 class ResumeRequest(BaseModel):
+    apply_ms: int | None = Field(None, ge=0)
+    proposal_ms: int | None = Field(None, ge=0)
     thread_id: str = Field(min_length=1, max_length=64)
     decisions: list[Decision] = Field(max_length=24)

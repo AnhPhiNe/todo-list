@@ -1,0 +1,20 @@
+.schedule-preference {
+  padding: 10px 14px;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 13px;
+  color: inherit;
+}
+.schedule-preference summary { cursor: pointer; }
+.schedule-preference > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.schedule-preference :is(button, select) {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 8px;
+  padding: 7px 10px;
+  min-height: 40px;
+}
+.schedule-preference button:enabled { cursor: pointer; font-weight: 600; }
+.schedule-preference button:disabled { opacity: .55; }
+.schedule-preference option { background: Canvas; color: CanvasText; }

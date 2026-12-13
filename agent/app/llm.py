@@ -129,7 +129,8 @@ class RuleModel:
             if not results:
                 end = (today + timedelta(days=7)).isoformat()
                 return call("propose_week_plan", {"date_from": tomorrow, "date_to": end})
-            return AIMessage(f"Mình đề xuất {len(results[0].get('placed', []))} việc cho tuần tới. Bạn duyệt nhé.")
+            ready = [row["op_id"] for row in results[0].get("placed", []) if "op_id" in row]
+            return call("finalize_plan", {"ready_ids": ready}) if ready else AIMessage("Mình chưa xếp được việc nào.")
         if not results:
             return call("get_tasks", {"status": "unscheduled"})
         tasks = results[0].get("tasks", [])
@@ -142,4 +143,5 @@ class RuleModel:
             if not starts:
                 return AIMessage("Ngày mai kín lịch rồi.")
             return call("propose_schedule", {"task_id": tasks[0]["id"], "date": tomorrow, "start": starts[0]})
-        return AIMessage(f"Mình đề xuất xếp “{tasks[0]['title']}” vào sáng mai. Bạn duyệt nhé.")
+        op_id = results[-1].get("op_id")
+        return call("finalize_plan", {"ready_ids": [op_id]}) if op_id else AIMessage("Mình chưa xếp được việc này.")

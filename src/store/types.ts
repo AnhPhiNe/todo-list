@@ -1,3 +1,4 @@
+import type { IsoDate } from '../lib/time';
 import { z } from 'zod';
 
 /**
@@ -293,6 +294,12 @@ export type MemoryRule = Shape<typeof memoryRuleShape>;
 
 /** Một điều Trợ lý nhớ về người dùng; chỉ có khi người dùng duyệt. */
 const memoryShape = {
+  source: z.string().optional(),
+  validFrom: isoDate.optional(),
+  validUntil: isoDate.optional(),
+  labelId: z.string().optional(),
+  alias: z.string().max(60).optional(),
+  taskId: z.string().optional(),
   id: z.string(),
   text: z.string().min(1).max(200),
   /** rule: app và Trợ lý tự áp; pref: sở thích Trợ lý cân nhắc */
@@ -302,6 +309,12 @@ const memoryShape = {
 };
 export const memorySchema = z.looseObject(memoryShape);
 export type Memory = {
+  source?: string;
+  validFrom?: IsoDate;
+  validUntil?: IsoDate;
+  labelId?: string;
+  alias?: string;
+  taskId?: string;
   id: string;
   text: string;
   kind: 'rule' | 'pref';

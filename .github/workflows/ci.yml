@@ -34,3 +34,12 @@ jobs:
       - run: pytest -q
       # Đánh giá thật tốn tiền nên chỉ chạy tay; ở đây chạy thử khung đánh giá bằng mô hình giả
       - run: python -m evals.run --fake --fail-on-error
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - name: Test chat through calendar approval
+        working-directory: .
+        run: NHIP_TEST_PYTHON="$(command -v python)" npx vitest run tests/integration/agentApprovalFlow.test.tsx

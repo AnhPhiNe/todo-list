@@ -1,3 +1,5 @@
+import { SchedulePreference } from '../components/agent/SchedulePreference';
+import { selectionConflict } from '../lib/agentOps';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Answer, exampleCards, pickExample, useAssistantPulse, useStickToBottom } from '../components/agent/AgentChat';
 import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
@@ -300,6 +302,7 @@ const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; 
   const live = p.ops.filter((o) => !goneReason(p, o));
   const tasks = useStore((s) => s.data.tasks);
   const labels = useStore((s) => s.data.labels);
+  const conflict = selectionConflict(p.ops, chosen, labels);
   const memories = useStore((s) => s.data.memories);
   const series = useStore((s) => s.data.taskSeries);
   const busyWindows = useGoogleBusy();
@@ -391,15 +394,17 @@ const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; 
       })}
       {pending && live.length > 0 && (
         <div className="acts">
+          {conflict && <span role="alert">{conflict}</span>}
           {chosen.size === 0 && <span className="acts-hint">{APPROVE_HINT}</span>}
           <button type="button" className="m-btn" onClick={() => decideProposal(m, new Set())}>
             Bỏ qua
           </button>
-          <button type="button" className="m-btn m-btn--primary" disabled={chosen.size === 0} onClick={() => decideProposal(m, chosen)}>
+          <button type="button" className="m-btn m-btn--primary" disabled={chosen.size === 0 || Boolean(conflict)} onClick={() => decideProposal(m, chosen)}>
             {approveLabel(chosen.size, live.length)}
           </button>
         </div>
       )}
+      <SchedulePreference proposal={p} />
     </div>
   );
 }, (a, b) => a.p === b.p && a.m.id === b.m.id);

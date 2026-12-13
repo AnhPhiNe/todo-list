@@ -1,13 +1,16 @@
 import { CONSENT_KEY, hasConsent } from './agentConsent';
 import { chat, resume, warmAgent, type AgentOp, type ChatTurn } from './agentClient';
-import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, sharedEntity, splitAlreadyApplied } from './agentOps';
+import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, reviewContext, sharedEntity, splitAlreadyApplied } from './agentOps';
+import { UNVERIFIED_APPLY, UNVERIFIED_UNDO, expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
 import { buildSnapshot } from './agentSnapshot';
 import { nowMinutes, today } from './time';
 import { useAssistant, type Fallback, type Msg, type Proposal } from '../store/assistant';
 import { useAuth } from '../store/auth';
 import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
-import { workspaceKey } from '../store/workspace';
+import { workspaceAccount, workspaceKey } from '../store/workspace';
+import type { AppData } from '../store/types';
+import type { IsoDate } from './time';
 import { currentGoogleBusy } from './googleCalendar';
 import { recordAppliedReplan } from './betaInterest';
 import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
@@ -36,7 +39,12 @@ export function outcomeNote(m: Msg): string {
   if (p.state === 'pending') return '\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này]';
   if (p.state === 'dismissed') return '\n\n[Kết quả: người dùng đã bỏ qua các đề xuất của lượt này]';
   const ok = p.results?.filter((r) => r.ok).length ?? 0;
-  return `\n\n[Kết quả: người dùng đã duyệt ${ok}/${p.ops.length} đề xuất]`;
+  const items = p.ops.map((op) => {
+    const result = p.results?.find((r) => r.op.id === op.id);
+    const status = result?.ok ? (p.state === 'undone' ? 'đã hoàn tác' : 'đã áp') : result?.reason ?? 'bỏ qua';
+    return op.preview.slice(0, 90) + ' — ' + status.slice(0, 55);
+  });
+  return `\n\n[Kết quả: ${p.state === 'undone' ? 'đã hoàn tác' : 'đã áp'} ${ok}/${p.ops.length}. ${items.join('; ')}${p.undoIssue ? `. ${p.undoIssue}` : ''}]`;
 }
 
 let abort: AbortController | null = null;
@@ -79,7 +87,9 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
   // phương án dự phòng chỉ thuộc về câu này; câu gõ tay thì không có
   setFallback(nextFallback ? { ...nextFallback, msgId: id } : null);
   nextFallback = null;
-  const snapshot = buildSnapshot(useStore.getState().data, today(), nowMinutes(), currentGoogleBusy());
+  const baseline = useStore.getState().data;
+  const busyAtRequest = currentGoogleBusy();
+  const snapshot = buildSnapshot(baseline, today(), nowMinutes(), busyAtRequest, message);
   const sentAt = Date.now();
   setBusy(true);
   const controller = new AbortController();
@@ -92,6 +102,7 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
     if (controller !== abort || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const sent = historyText({ text: message, image });
     if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === sent) history.pop();
+    let draft: { thread_id: string; ops: AgentOp[] } | undefined;
     for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal, image)) {
       if (controller !== abort) return;
       if (ev.type === 'token') {
@@ -113,17 +124,23 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
           return { ...m, steps };
         });
       } else if (ev.type === 'proposal') {
-        const meanwhile = appliedMeanwhile(ev.ops, id, sentAt);
-        patch(id, (m) => ({
-          ...m,
-          proposal: {
-            threadId: ev.thread_id, ops: ev.ops, version: snapshot.version, state: 'pending',
-            ...(meanwhile.length ? { superseded: Object.fromEntries(meanwhile.map((x) => [x, APPLIED_MEANWHILE])) } : {}),
-          },
-        }));
-        closeOlderProposals(id, ev.ops, SUPERSEDED);
+        draft = ev;
       } else if (ev.type === 'final') {
         request.finish();
+        if (ev.pending && draft && draft.thread_id === ev.thread_id) {
+          const ops = draft.ops;
+          const meanwhile = appliedMeanwhile(ops, id, sentAt);
+          patch(id, (m) => ({
+            ...m,
+            proposal: {
+              threadId: ev.thread_id, ops, version: snapshot.version, state: 'pending',
+              proposalMs: Math.max(0, Date.now() - sentAt),
+              contexts: Object.fromEntries(ops.map(op => [op.id, reviewContext(baseline, busyAtRequest, op)])),
+              ...(meanwhile.length ? { superseded: Object.fromEntries(meanwhile.map((x) => [x, APPLIED_MEANWHILE])) } : {}),
+            },
+          }));
+          closeOlderProposals(id, ops, SUPERSEDED);
+        }
         if (ev.withdraw_pending) closeOlderProposals(id, null, WITHDRAWN);
         patch(id, (m) => ({ ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms } }));
       } else if (ev.type === 'error') {
@@ -185,36 +202,128 @@ export function previousAnswerId(msgs: readonly Msg[], msgId: number): number | 
   return msgs.filter((x) => x.role === 'assistant' && x.id < msgId).at(-1)?.id;
 }
 
+function commitVerifiedProposal(msgId: number, day: IsoDate, before: ReturnType<typeof useStore.getState>, plan: AppData, count: number): string | undefined {
+  const account = workspaceAccount();
+  const original = storedValue(before.data);
+  const expected = expectedStoredValue(before.data, plan, day);
+  const checking = 'Đang kiểm tra thay đổi của Trợ lý…';
+  let committed = false;
+  const onUndo = () => {
+    if (!committed) return;
+    const verified = workspaceAccount() === account && storedValue(useStore.getState().data) === original;
+    useAssistant.getState().patch(msgId, msg => msg.proposal ? {
+      ...msg,
+      proposal: { ...msg.proposal, ...(verified ? { state: 'undone' } : { undoIssue: UNVERIFIED_UNDO }) },
+    } : msg);
+    if (!verified && workspaceAccount() === account) useStore.getState().say(UNVERIFIED_UNDO);
+  };
+  if (original === expected) return UNVERIFIED_APPLY;
+  let writeThrew = false;
+  try {
+    before.change(checking, current => {
+      if (workspaceAccount() !== account || current !== before.data) throw new Error(UNVERIFIED_APPLY);
+      return plan;
+    }, onUndo);
+  } catch {
+    writeThrew = true;
+  }
+  const actual = useStore.getState();
+  const entry = actual.history.at(-1);
+  const ownsWrite = entry?.onUndo === onUndo;
+  if (workspaceAccount() !== account) return UNVERIFIED_APPLY;
+  if (!writeThrew && ownsWrite && storedValue(entry.data) === original && storedValue(actual.data) === expected && actual.toast?.message === checking) {
+    committed = true;
+    useStore.setState({ toast: { ...actual.toast, message: `Trợ lý đã áp ${count} đề xuất. Ctrl Z để hoàn tác.` } });
+    return;
+  }
+  // Restore the entire approval batch so a failure cannot leave half a series or a new label without its task.
+  // When another edit has already added an undo step, don't replace that edit with the older baseline.
+  if (ownsWrite || actual.history === before.history) {
+    if (ownsWrite || storedValue(actual.data) !== original) {
+      const data = storedValue(before.data) === original ? before.data : JSON.parse(original) as AppData;
+      useStore.setState({ data, history: before.history });
+    }
+    if (storedValue(useStore.getState().data) === original) return `${UNVERIFIED_APPLY} Dữ liệu đã được khôi phục.`;
+  }
+  return `${UNVERIFIED_APPLY} Hãy kiểm tra dữ liệu trước khi thử lại.`;
+}
+
+const deciding = new Set<number>();
+
 /** Duyệt hoặc bỏ qua đề xuất của một câu trả lời. Một đề xuất chỉ áp một lần, cả lô trong một bước Hoàn tác. */
 export function decideProposal(m: Msg, chosen: Set<string>): void {
+  if (deciding.has(m.id)) return;
+  deciding.add(m.id);
+  try {
+    decidePendingProposal(m.id, chosen);
+  } finally {
+    deciding.delete(m.id);
+  }
+}
+
+function decidePendingProposal(msgId: number, chosen: Set<string>): void {
   // đọc lại thẻ trong kho: thẻ mới có thể vừa thay vài mục sau lần vẽ cuối
-  const p = useAssistant.getState().msgs.find((x) => x.id === m.id)?.proposal ?? m.proposal;
+  const p = useAssistant.getState().msgs.find((x) => x.id === msgId)?.proposal;
   if (!p || p.state !== 'pending') return;
   // mục đã bị thay hoặc rút lại không áp, kể cả khi giao diện cũ còn tích
+  const applyStart = performance.now();
   const accepted = p.ops.filter((o) => chosen.has(o.id) && !p.superseded?.[o.id]);
+  const account = workspaceAccount();
+  const st = useStore.getState();
+  const conflict = selectionConflict(accepted, chosen, st.data.labels);
+  if (conflict) {
+    st.say(conflict);
+    return;
+  }
   let results: Proposal['results'] = [];
   if (accepted.length) {
-    const st = useStore.getState();
     // đề xuất đã áp ở một thẻ khác trong cuộc trò chuyện (Trợ lý đề xuất lại khi người dùng bổ sung) thì không áp lần hai
     const appliedBefore = useAssistant
       .getState()
-      .msgs.flatMap((x) => (x.id !== m.id && x.proposal?.state === 'applied' ? (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op) : []));
+      .msgs.flatMap((x) => (x.id !== msgId && x.proposal?.state === 'applied' ? (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op) : []));
     const { fresh, repeats } = splitAlreadyApplied(accepted, appliedBefore);
-    const out = applyOps(st.data, fresh, today(), () => makeId('t'), currentGoogleBusy());
-    results = p.ops.flatMap((o) => [...out.results, ...repeats].filter((r) => r.op.id === o.id));
-    const ok = results.filter((r) => r.ok).length;
-    if (ok) st.change(`Trợ lý đã áp ${ok} đề xuất. Ctrl Z để hoàn tác.`, () => out.data);
+    const busy = currentGoogleBusy();
+    const changed = fresh.filter(op => p.contexts?.[op.id] !== undefined
+      && p.contexts[op.id] !== reviewContext(st.data, busy, op));
+    const changedIds = new Set(changed.map(op => op.id));
+    const applicable = fresh.filter(op => !changedIds.has(op.id));
+    const day = today();
+    const verified = new Set<AgentOp>();
+    let failed: string | undefined;
+    let applied: NonNullable<Proposal['results']>;
+    try {
+      const out = applyOps(st.data, applicable, day, () => makeId('t'), busy, nowMinutes(), Boolean(p.contexts), (op, before, after) => {
+        if (matchesApprovedEffect(op, before, after, day)) verified.add(op);
+      });
+      applied = out.results;
+      const successes = applied.filter(result => result.ok);
+      if (applied.length !== applicable.length || applied.some((result, index) => result.op !== applicable[index])) {
+        throw new Error(UNVERIFIED_APPLY);
+      }
+      if (successes.length) {
+        failed = successes.every(result => verified.has(result.op))
+          ? commitVerifiedProposal(msgId, day, st, out.data, successes.length) : UNVERIFIED_APPLY;
+      }
+    } catch {
+      failed = UNVERIFIED_APPLY;
+      applied = applicable.map(op => ({ op, ok: false, reason: UNVERIFIED_APPLY }));
+    }
+    if (workspaceAccount() !== account) return;
+    if (failed) applied = applied.map(result => result.ok ? { ...result, ok: false, reason: failed } : result);
+    const decisions = [...applied, ...changed.map(op => ({ op, ok: false, reason: 'dữ liệu liên quan đã đổi, cần đề xuất lại mục này' })), ...repeats];
+    results = p.ops.flatMap(o => decisions.filter(result => result.op.id === o.id));
+    if (failed) useStore.getState().say(failed);
     else if (!fresh.length) st.say('Các đề xuất đã chọn đều đã áp ở đề xuất trước.');
-    else st.say('Không áp được đề xuất nào vì dữ liệu đã đổi.');
+    else if (!results.some(r => r.ok)) st.say('Không áp được đề xuất nào vì dữ liệu đã đổi.');
     const userId = useAuth.getState().user?.id;
     if (userId && results.some((r) => r.ok && r.op.type === 'move')) recordAppliedReplan(userId, p.threadId);
   }
-  useAssistant.getState().patch(m.id, (x) => ({
+  useAssistant.getState().patch(msgId, (x) => ({
     ...x,
-    proposal: { ...p, superseded: x.proposal?.superseded ?? p.superseded, state: accepted.length ? 'applied' : 'dismissed', results, decidedAt: Date.now() },
+    proposal: { ...p, ...x.proposal, state: x.proposal?.state === 'undone' ? 'undone' : accepted.length ? 'applied' : 'dismissed', results, decidedAt: Date.now() },
   }));
   const acceptedIds = new Set(accepted.map((o) => o.id));
-  void resume(p.threadId, p.ops.map((o) => ({ op_id: o.id, accept: acceptedIds.has(o.id) })));
+  void resume(p.threadId, p.ops.map((o) => ({ op_id: o.id, accept: acceptedIds.has(o.id), applied: results?.some((r) => r.ok && r.op.id === o.id) ?? false })), Math.round(performance.now() - applyStart), p.proposalMs);
 }
 
 /**

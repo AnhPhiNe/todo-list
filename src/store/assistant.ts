@@ -14,8 +14,11 @@ export interface Proposal {
   ops: AgentOp[];
   /** phiên bản dữ liệu lúc Trợ lý đọc */
   version: string;
-  state: 'pending' | 'applied' | 'dismissed';
+  state: 'pending' | 'applied' | 'dismissed' | 'undone';
   results?: OpResult[];
+  undoIssue?: string;
+  contexts?: Record<string, string>;
+  proposalMs?: number;
   /** mục không còn duyệt được (id đề xuất -> lý do): thẻ mới thay, Trợ lý rút lại, hoặc đã áp ở thẻ khác */
   superseded?: Record<string, string>;
   /** lúc người dùng duyệt hoặc bỏ qua (ms) */
