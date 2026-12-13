@@ -13,6 +13,7 @@
  * Output: {source, model, method, summary, runs: [{case_id, status, ops: [...]}]}; agent/evals/metrics.py reads it
  * (python -m evals.metrics RESULTS.json picks up the sibling -e2e.json, or pass --e2e PATH).
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import type { AgentOp } from '../src/lib/agentClient';
@@ -34,8 +35,8 @@ function readJsonl(path: string): ReplayCase[] {
   return readFileSync(path, 'utf8').split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line) as ReplayCase);
 }
 
-function loadRuns(file: string, model?: string): { model: string; runs: ResultRun[] } {
-  const data = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as Record<string, unknown>;
+function loadRuns(file: string, contents: string, model?: string): { model: string; runs: ResultRun[] } {
+  const data = JSON.parse(contents.replace(/^\uFEFF/, '')) as Record<string, unknown>;
   if (Array.isArray(data.runs)) return { model: typeof data.model === 'string' ? data.model : 'unknown', runs: data.runs as ResultRun[] };
   const key = model ?? Object.keys(data)[0];
   if (!key || !Array.isArray(data[key])) throw new Error(`no runs found in ${file}`);
@@ -46,7 +47,8 @@ describe('eval end-to-end replay', () => {
   const results = env.EVAL_E2E_RESULTS;
   it.skipIf(!results)('replays every proposed op through the app and writes -e2e.json', () => {
     const file = resolve(root, results!);
-    const { model, runs } = loadRuns(file, env.EVAL_E2E_MODEL);
+    const contents = readFileSync(file, 'utf8');
+    const { model, runs } = loadRuns(file, contents, env.EVAL_E2E_MODEL);
     const heldOut = env.EVAL_E2E_INCLUDE_HELD_OUT === '1';
     const evals = resolve(root, 'agent/evals');
     // the held-out file is opened only when explicitly asked for
@@ -77,6 +79,7 @@ describe('eval end-to-end replay', () => {
     const out = env.EVAL_E2E_OUT ? resolve(root, env.EVAL_E2E_OUT) : file.replace(/\.json$/i, '') + '-e2e.json';
     writeFileSync(out, JSON.stringify({
       source: basename(file),
+      source_sha256: createHash('sha256').update(contents).digest('hex'),
       model,
       method: 'app-side replay: applyOps -> matchesApprovedEffect -> store.change + persisted JSON round trip vs expectedStoredValue -> undo (src/lib/evalReplay.ts)',
       held_out_included: heldOut,

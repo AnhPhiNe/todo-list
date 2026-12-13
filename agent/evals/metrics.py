@@ -36,6 +36,7 @@ Metric definitions (all rates are percentages 0-100 with the raw count and total
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -106,11 +107,18 @@ def e2e_sibling(results: Path) -> Path | None:
     return path if path.is_file() else None
 
 
-def load_e2e(path: Path) -> dict[str, Any]:
+def load_e2e(path: Path, source: Path | None = None) -> dict[str, Any]:
     """The app-side replay written by scripts/eval-e2e.ts."""
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict) or not isinstance(data.get("runs"), list):
         raise ValueError(f"{path.name} is not an -e2e.json file (no runs list)")
+    if source is not None:
+        digest = data.get("source_sha256")
+        if digest is not None:
+            if digest != hashlib.sha256(source.read_bytes()).hexdigest():
+                raise ValueError(f"{path.name} does not match the contents of {source.name}. Regenerate the replay.")
+        elif data.get("source") not in (None, source.name):
+            raise ValueError(f"{path.name} was generated for another results file")
     return data
 
 
@@ -296,8 +304,7 @@ def passed(run: Row) -> bool:
 def revalidate(case: dict[str, Any], run: Row) -> list[dict[str, Any]]:
     """Replay the proposed ops through graph.guard_ops on the case snapshot. One entry per op: unchanged or why not.
 
-    The replay has the case snapshot and message but not the tool-side windows the live turn had, so it is a check of the
-    server guard only (the op is still valid, and every flag the guard computes is the one already attached)."""
+    Replay recorded day windows when present. Older runs only have the snapshot and message."""
     from langchain_core.messages import HumanMessage
 
     from app.graph import guard_ops, history_messages, last_user_text
@@ -308,7 +315,9 @@ def revalidate(case: dict[str, Any], run: Row) -> list[dict[str, Any]]:
         history = history_messages(case.get("history", []))
         messages = [*history, HumanMessage(case["message"])]
         ops = [Op.model_validate(o) for o in run.get("ops") or []]
-        kept, notes = guard_ops(snapshot_for(case), ops, None, last_user_text(messages), last_user_text(messages, memory=True))
+        kept, notes = guard_ops(
+            snapshot_for(case), ops, run.get("windows"), last_user_text(messages), last_user_text(messages, memory=True)
+        )
     except Exception as ex:  # noqa: BLE001 - a replay failure is a result, not a crash
         return [
             {"op_id": o.get("id"), "type": o.get("type"), "unchanged": False, "reason": f"{type(ex).__name__}: {ex}"[:160]}
@@ -807,9 +816,9 @@ def main(argv: list[str] | None = None) -> None:
         results = load_results(args.results)
         second = load_results(args.compare) if args.compare else None
         e2e_path = None if args.no_e2e else args.e2e or e2e_sibling(args.results)
-        e2e = load_e2e(e2e_path) if e2e_path else None
+        e2e = load_e2e(e2e_path, args.results) if e2e_path else None
         second_path = None if args.no_e2e or not args.compare else args.compare_e2e or e2e_sibling(args.compare)
-        second_e2e = load_e2e(second_path) if second_path else None
+        second_e2e = load_e2e(second_path, args.compare) if second_path else None
     except (OSError, ValueError, KeyError) as error:
         ap.error(str(error))
     replay = not args.no_replay

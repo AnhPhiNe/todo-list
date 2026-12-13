@@ -10,6 +10,11 @@ import { useStore } from '../store/store';
 
 const origMatchMedia = window.matchMedia;
 
+// Load the real lazy chunk before the interaction clock starts on cold CI workers.
+beforeAll(async () => {
+  await import('./MobileRoutes');
+});
+
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('nhip-welcomed', '1');

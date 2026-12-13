@@ -1,5 +1,6 @@
 """Standard offline metrics (evals/metrics.py) on small synthetic runs: every metric, infra exclusion and both result formats."""
 
+import hashlib
 import json
 
 import pytest
@@ -18,6 +19,15 @@ GOOD_OP = {
 WANT = {"type": "schedule", "task_id": "t2", "date": "2026-11-22"}
 WRONG_DATE = {**GOOD_OP, "args": {**GOOD_OP["args"], "date": "2026-11-24"}}
 GHOST_OP = {**GOOD_OP, "id": "op9", "args": {**GOOD_OP["args"], "task_id": "t-does-not-exist"}}
+
+
+def test_replay_respects_recorded_windows_and_legacy_results():
+    row = {"ops": [GOOD_OP]}
+    assert m.revalidate(CASES[0], row)[0]["unchanged"]
+    row["windows"] = {"2026-11-22": [[960, 975]]}
+    assert m.revalidate(CASES[0], row)[0]["unchanged"]
+    row["windows"] = {"2026-11-22": [[960, 970]]}
+    assert not m.revalidate(CASES[0], row)[0]["unchanged"]
 
 
 def case(cid, group="xep", **fields):
@@ -386,6 +396,21 @@ def test_end_to_end_rows_follow_proposal_revalidation_rate():
     assert "| End-to-end execution correctness | 33.33% (1/3) |" in table and "unmappable (counted as failures): 1 runs / 1 ops" in table
     assert "Failed ops: rejected 1" in table
     assert "app-side replay" in m.standard_summary(out)["e2e_method"]
+
+
+def test_replay_bound_to_results_even_when_filename_reused(tmp_path):
+    source = tmp_path / "r.json"
+    source.write_bytes(b'{"runs":[]}')
+    replay = tmp_path / "r-e2e.json"
+    data = {"runs": [], "source": source.name, "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+    replay.write_text(json.dumps(data), encoding="utf-8")
+    assert m.load_e2e(replay, source) == data
+    source.write_bytes(b'{"runs":[{}]}')
+    with pytest.raises(ValueError, match="contents"):
+        m.load_e2e(replay, source)
+    replay.write_text(json.dumps({"runs": [], "source": "other.json"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="another results"):
+        m.load_e2e(replay, source)
 
 
 def test_cli_picks_up_sibling_e2e_or_explicit_path(tmp_path, capsys):

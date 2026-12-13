@@ -15,9 +15,33 @@ export function shouldRegisterSw(): boolean {
   return import.meta.env.PROD || !LOCAL_HOSTS.has(location.hostname);
 }
 
+/** Recheck long-lived tabs without interrupting an open approval or draft. */
+export function watchForUpdates(reg: ServiceWorkerRegistration): () => void {
+  let lastCheck = Date.now();
+  let checking = false;
+  const check = async () => {
+    if (document.visibilityState !== 'visible' || checking || reg.installing || reg.waiting) return;
+    const now = Date.now();
+    if (now >= lastCheck && now - lastCheck < 15 * 60_000) return;
+    checking = true;
+    lastCheck = now;
+    try {
+      await reg.update();
+    } catch {
+      // Offline tabs can retry on the next return.
+      lastCheck = -Infinity;
+    } finally {
+      checking = false;
+    }
+  };
+  document.addEventListener('visibilitychange', check);
+  return () => document.removeEventListener('visibilitychange', check);
+}
+
 export function registerServiceWorker(): void {
   if (!shouldRegisterSw()) return;
   const watch = (reg: ServiceWorkerRegistration) => {
+    watchForUpdates(reg);
     // có bản chờ sẵn từ lần trước thì báo ngay
     if (reg.waiting && navigator.serviceWorker.controller) usePwa.getState().setWaiting(reg.waiting);
     reg.addEventListener('updatefound', () => {
