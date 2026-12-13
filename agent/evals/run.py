@@ -23,6 +23,7 @@ from app.config import get_settings
 from app.llm import RuleModel, make_model
 
 from .harness import dump, load_cases, run_case, summarize, to_markdown
+from .metrics import compute_metrics, format_markdown, legacy_ids
 
 RESULTS = Path(__file__).with_name("results")
 
@@ -139,11 +140,18 @@ async def main() -> None:
         selected = args.split or ("extended" if args.extended else "legacy")
         md = f"Bộ {selected} · cấu hình {args.ablate}\n\n" + md
     print("\n" + md)
+    # Standard offline metrics (evals/metrics.py): infra errors leave the denominators, held-out cases only appear if they were run.
+    legacy = legacy_ids()
+    scored_cases = [c | {"legacy": c["id"] in legacy} for c in cases]
+    metrics = {n: compute_metrics(dump(r), scored_cases, prices.get(n), model=n) for n, r in all_runs.items()}
+    for n, m in metrics.items():
+        print(format_markdown(m, f"{n}: standard metrics"))
     RESULTS.mkdir(exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     (RESULTS / f"{stamp}.json").write_text(
         json.dumps({n: dump(r) for n, r in all_runs.items()}, ensure_ascii=False, indent=1), encoding="utf-8"
     )
+    (RESULTS / f"{stamp}-metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=1, allow_nan=False), encoding="utf-8")
     (RESULTS / "latest.md").write_text(md, encoding="utf-8")
     if args.fail_on_error:
         bad = sum(r["errors"] for r in rows)

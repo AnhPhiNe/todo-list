@@ -75,6 +75,39 @@ function renderGroups(run) {
   byId("groups").replaceChildren(...rows);
 }
 
+function standardText(row) {
+  if (row.value == null) return "—";
+  if (row.unit === "USD") return "$" + row.value.toFixed(4);
+  if (row.unit === "%") return formats.format(row.value) + "%";
+  return row.unit === "ms" || row.unit === "tokens" ? integer.format(row.value) : formats.format(row.value);
+}
+
+function renderStandard(run, comparison) {
+  const standard = run.standard;
+  const columns = [["Overall", standard.overall, standard.scored.overall],
+    ...Object.entries(standard.splits).map(([name, rows]) => [name, rows, standard.scored[name]])];
+  const head = [element("th", "Metric"), ...columns.map(([name, , scored]) => element("th", `${name} (${integer.format(scored)} scored)`))];
+  if (comparison) head.push(element("th", `Delta vs ${baseline.label} (${integer.format(comparison.standard.common_cases)} common cases)`));
+  byId("standard-head").replaceChildren(...head);
+  byId("standard-metrics").replaceChildren(...standard.overall.map((row, index) => {
+    const tr = element("tr");
+    const name = element("th", row.name);
+    name.scope = "row";
+    tr.append(name);
+    for (const [, rows] of columns) {
+      const cell = element("td", standardText(rows[index]), "numeric");
+      if (rows[index].count != null && rows[index].total) cell.append(element("small", `${integer.format(rows[index].count)} / ${integer.format(rows[index].total)}`));
+      tr.append(cell);
+    }
+    if (comparison) {
+      const change = comparison.standard.delta[row.name].delta;
+      tr.append(element("td", change == null ? "—" : `${change > 0 ? "+" : ""}${formats.format(change)}`, "numeric"));
+    }
+    return tr;
+  }));
+  byId("standard-note").textContent = `Execution correctness is a ${standard.execution_method}. Infra errors are excluded from every rate.`;
+}
+
 function renderOverview(run) {
   const metadata = [run.source, run.model, run.prompt && `Prompt ${run.prompt}`, run.variant && `Variant ${run.variant}`].filter(Boolean);
   metadata.push(`${integer.format(run.total)} cases`);
@@ -248,6 +281,7 @@ function renderRun() {
   const items = allCases(run, comparison);
   renderOverview(run);
   renderComparison(run, comparison);
+  renderStandard(run, comparison);
   options(byId("group-filter"), distinct(items, "group"), "All groups");
   options(byId("split-filter"), distinct(items, "split"), "All splits");
   const outcomes = new Set(items.map(({ subject }) => subject.outcome));

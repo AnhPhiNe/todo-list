@@ -29,6 +29,7 @@ from .benchmark import (
     split,
     summarize_run,
 )
+from .metrics import STANDARD_METRICS
 
 ASSETS = Path(__file__).with_name("dashboard")
 DETAIL_KEYS = (
@@ -65,6 +66,7 @@ def _case_payload(case: Case) -> dict[str, Any]:
 def dashboard_payload(runs: list[Evaluation]) -> dict[str, Any]:
     return {
         "metrics": metric_definitions(),
+        "standard_metric_names": [name for name, _, _ in STANDARD_METRICS],
         "runs": [{**summarize_run(run), "cases": [_case_payload(case) for case in run.cases.values()]} for run in runs],
         "comparisons": {str(index): compare_runs(runs[0], run) for index, run in enumerate(runs) if index},
     }

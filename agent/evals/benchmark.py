@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .metrics import STANDARD_METRICS, compare_metrics, compute_metrics, load_cases_for, standard_summary
+
 Case = dict[str, Any]
 Observation = float | tuple[float, float] | None
 RESULTS = Path(__file__).with_name("results")
@@ -252,6 +254,12 @@ def _summarize(cases: Iterable[Case]) -> dict[str, Any]:
     }
 
 
+def standard_metrics(run: Evaluation) -> dict[str, Any]:
+    """The standard offline metrics (evals/metrics.py) for one saved run, scored against the case files."""
+    rows = list(run.cases.values())
+    return compute_metrics(rows, load_cases_for(rows), None, model=run.model)
+
+
 def summarize_run(run: Evaluation) -> dict[str, Any]:
     groups: dict[str, list[Case]] = {}
     splits: dict[str, list[Case]] = {}
@@ -263,6 +271,7 @@ def summarize_run(run: Evaluation) -> dict[str, Any]:
         **_summarize(run.cases.values()),
         "groups": {name: _summarize(cases) for name, cases in sorted(groups.items())},
         "splits": {name: _summarize(cases) for name, cases in sorted(splits.items())},
+        "standard": standard_summary(standard_metrics(run)),
     }
 
 
@@ -278,7 +287,15 @@ def compare_runs(baseline: Evaluation, variant: Evaluation) -> dict[str, Any]:
         after = _aggregate(metric, [b for _, b in observed], len(pairs))
         delta = after["value"] - before["value"] if observed else None
         metrics[metric.key] = {"baseline": before, "variant": after, "delta": delta}
+    paired = compare_metrics(
+        [baseline.cases[case_id] for case_id in matched],
+        [variant.cases[case_id] for case_id in matched],
+        load_cases_for([*baseline.cases.values(), *variant.cases.values()]),
+        baseline_model=baseline.model,
+        candidate_model=variant.model,
+    )
     return {
+        "standard": {"common_cases": paired["common_cases"], "delta": paired["delta"], "transitions": paired["transitions"]},
         "matched": matched,
         "baseline_only": sorted(baseline_ids - variant_ids),
         "variant_only": sorted(variant_ids - baseline_ids),
@@ -323,6 +340,7 @@ def benchmark_report(runs: list[Evaluation]) -> dict[str, Any]:
     baseline, *variants = runs
     return {
         "metric_definitions": metric_definitions(),
+        "standard_metric_names": [name for name, _, _ in STANDARD_METRICS],
         "baseline": summarize_run(baseline),
         "variants": [{"run": summarize_run(variant), "comparison": compare_runs(baseline, variant)} for variant in variants],
     }
