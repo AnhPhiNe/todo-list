@@ -61,6 +61,8 @@ def rule_problem(source: str, rule: dict) -> str | None:
 
 
 _JOIN = re.compile(r"\s+(?:và|rồi)\s+|[;\n]+", re.I)
+_COMMA = re.compile(r"(?<!\d),|,(?!\d)")
+_BOUND = re.compile(r"\b(trước|sau)\s+(?:lúc\s+)?(?=\d)", re.I)
 _REMINDER = re.compile(r"\bnhắc(?:\s+(?:mình|tôi|tui))?\s+(?:đúng giờ|trước\s+(\d+)\s*(?:phút|p|min))\b", re.I)
 _RANGE = re.compile(r"(?<=\d)\s*(?:–|-)\s*(?=\d)|\b(?:đến|tới)\s+(?=\d)", re.I)
 
@@ -93,7 +95,7 @@ def without_reminder(source: str) -> str:
 
 
 def compound(source: str) -> bool:
-    return bool(_JOIN.search(source))
+    return bool(_JOIN.search(source) or _COMMA.search(source))
 
 
 def start_facts(source: str, action: str) -> list[tuple[str, set[int]]]:
@@ -102,7 +104,7 @@ def start_facts(source: str, action: str) -> list[tuple[str, set[int]]]:
         if dest:
             source = source[dest.end() :]
     # Mask constraint clocks locally. Never skip all the other fields because one is a deadline.
-    source = re.sub(r"\b(?:tuần|tháng|năm|ngày)\s+(?:sau|trước)\b", " ", source, flags=re.I)
+    source = re.sub(r"\b(?:tuần|tháng|năm|ngày)\s+(?:sau|trước)\b(?!\s+\d)", " ", source, flags=re.I)
     source = re.sub(r"\b(?:hạn|deadline|nhắc|trước|sau)\s+(?:lúc\s+)?\d{1,2}(?::\d\d|h\d{0,2}|\s+giờ)\b", " ", source, flags=re.I)
     return clocks(fold(source))
 
@@ -139,8 +141,35 @@ def check_request(item: dict, source: str, today: date, *, draft: bool = False) 
     if draft and action in {"add_task", "schedule"} and any(part.strip(" ,.") for part in _JOIN.split(remaining)[1:]):
         return "Tách từng vế thành yêu cầu riêng hoặc đưa điều kiện chung vào other."
 
+    # A new title and a trailing clause require separate evidence. Ask before locking the ledger.
+    if not draft and action == "add_task" and compound(source):
+        head, *parts = _COMMA.split(source)
+        if clocks(fold(head)) and any(part.strip(" .") and not re.search(r"\d", part) for part in parts):
+            return "Tách phần sau dấu phẩy thành yêu cầu hoặc đưa vào other nếu chỉ là ngữ cảnh."
+
     text = fold(source)
     start = item.get("start")
+    if draft and action in {"add_task", "schedule"} and start is not None:
+        duration = item.get("duration") or 0
+        for bound in _BOUND.finditer(source):
+            tail = fold(source[bound.end() :])
+            if not _CLOCK.match(tail) or re.match(r"\d+\s*(?:h|gio)\s+nua\b", tail):
+                continue
+            times = clocks(tail)
+            if not times or not tail.startswith(times[0][0]):
+                continue
+            phrase, options = times[0]
+            # Do not turn ambiguous 3h into a guessed morning/afternoon cutoff.
+            if len(options) > 1 and min(options) < USUAL_DAY[0]:
+                continue
+            limit = min(options)
+            negated = re.search(r"\b(?:không|đừng)(?:\s+(?:xếp|đặt)(?:\s+việc)?)?\s*$", source[: bound.start()], re.I)
+            upper = (bound[1].lower() == "trước") != bool(negated)
+            if upper and start + duration > limit:
+                return f"Việc phải kết thúc trước hoặc đúng {phrase}."
+            if not upper and start < limit:
+                return f"Không xếp trước {phrase}."
+
     if action in {"add_task", "schedule", "move"}:
         facts = start_facts(source, action)
         interval = len(facts) == 2 and _RANGE.search(source)
@@ -172,7 +201,7 @@ def check_request(item: dict, source: str, today: date, *, draft: bool = False) 
 
         phrases = list(_DURATION.finditer(text))
         if not phrases:
-            phrases = list(re.finditer(r"(?<=\s)(?:\d+\s*(?:h|gio)(?:\s*\d{1,2}(?:\s*phut)?)?)\b", text))
+            phrases = list(re.finditer(r"(?<=\s)(?:\d+\s*(?:h|gio)(?:\s*(?:ruoi|\d{1,2}(?:\s*phut)?))?)\b", text))
             phrases = [m for m in phrases if re.search(r"\b(?:trong|keo dai|mat|danh|lam)\s*$", text[: m.start()])]
         if len(phrases) == 1:
             part = phrases[0]

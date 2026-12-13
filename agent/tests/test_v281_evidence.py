@@ -117,3 +117,37 @@ async def test_shortened_quote_keeps_attached_reminder(snap):
 async def test_relative_week_does_not_swallow_explicit_start(snap):
     st = await propose(snap, "Thêm họp nhóm thứ hai tuần sau lúc 9h", user_specified=True)
     assert st["ops"][0]["args"]["user_specified"] is True
+
+
+@pytest.mark.parametrize("duration", [60, 90])
+async def test_hour_and_half_is_not_a_single_hour(snap, duration):
+    st = await propose(snap, "Thêm họp nhóm mai lúc 9h trong 1 giờ rưỡi", duration=duration)
+    assert bool(st["ops"]) == (duration == 90), tool_results(st)
+
+
+@pytest.mark.parametrize(
+    "bound,start,ok",
+    [
+        ("cuối ngày trước 17:30", "17:00", True),
+        ("cuối ngày trước 17:30", "17:05", False),
+        ("trước 10:00", "09:30", True),
+        ("trước 10:00", "09:35", False),
+        ("trước 10:00", "11:00", False),
+        ("sau 10h sáng", "09:00", False),
+        ("sau 10h sáng", "10:30", True),
+        ("trước 10h tối", "20:00", True),
+        ("đừng xếp sau 18h", "17:30", True),
+        ("đừng xếp sau 18h", "17:45", False),
+        ("không trước 10h", "09:00", False),
+    ],
+)
+async def test_bound_is_enforced_on_actual_interval(snap, bound, start, ok):
+    st = await propose(snap, f"Thêm họp nhóm mai {bound}", start=start)
+    assert bool(st["ops"]) == ok, tool_results(st)
+
+
+async def test_comma_does_not_hide_a_second_action(snap):
+    st = await propose(snap, "Thêm họp nhóm 9h sáng mai, gọi mẹ")
+    assert not st["ops"]
+    st = await propose(snap, "Thêm họp nhóm 9h sáng mai, trong 1,5 tiếng", duration=90)
+    assert st["ops"], tool_results(st)
