@@ -232,7 +232,96 @@ def test_tool_errors_carry_code_and_retryable(snap):
     assert run_tool(ctx, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": "09:00"})["ok"]
     assert code("propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": "10:00"}) == ("DUPLICATE", False)
     assert code("propose_add_task", {"title": "Gia hạn thẻ thư viện"}) == ("DUPLICATE", True)  # đổi sang propose_schedule
-    assert code("propose_complete", {"task_id": "t22"}) == ("TOOL_REJECTED", True)
+    assert code("propose_complete", {"task_id": "t22"}) == ("DUPLICATE", False)  # đã xong rồi
+    assert code("propose_move", {"task_id": "t30", "date": "2026-11-24", "start": "19:00"}) == ("DUPLICATE", False)
+    assert code("propose_schedule", {"task_id": "t22", "date": "2026-11-23", "start": "09:00"}) == ("TOOL_REJECTED", False)
+    assert code("propose_update_task", {"task_id": "t4", "duration": 60}) == ("DUPLICATE", False)  # không đổi gì
+    assert code("propose_schedule", {"task_id": "t4", "date": "2026-11-23", "start": "15:00", "user_specified": "x"}) == (
+        "INVALID_ARGUMENT",
+        True,
+    )
+
+
+def test_terminal_memory_errors_stop_retries(snap):
+    refusal = "Đừng ghi nhớ việc mình bận sau 18 giờ"
+    ctx = Ctx(snap=snap, user_message=refusal)
+    error = run_tool(ctx, "propose_remember", {"quote": refusal, "text": refusal, "rule_type": "no_after", "end": "18:00"})
+    assert (error["error_code"], error["retryable"]) == ("NEED_CONFIRMATION", False)
+    said = "Từ giờ đừng xếp việc sau 22 giờ"
+    snap.memories = [Memory(id="m1", text=said)]
+    ctx = Ctx(snap=snap, user_message=said)
+    error = run_tool(ctx, "propose_remember", {"quote": said, "text": said})
+    assert (error["error_code"], error["retryable"]) == ("DUPLICATE", False), error
+    assert run_tool(ctx, "propose_forget", {"memory_id": "nope"})["error_code"] == "NOT_FOUND"
+
+
+# ------------------------------------------------------------------ trả lời câu hỏi lại, chữ chỉ đích, "tối nay"
+
+
+def _meetings(snap):
+    snap.tasks = [
+        _task(snap, "tue", title="Họp nhóm", status="scheduled", date="2026-11-24", start=540, duration=60),
+        _task(snap, "wed", title="Họp nhóm", status="scheduled", date="2026-11-25", start=540, duration=60),
+    ]
+    return snap
+
+
+@pytest.mark.parametrize("reply", ["Buổi thứ 3", "thứ 3 nhé", "Buổi 24/11", "Cái thứ ba ạ"])
+def test_short_answer_after_question_resolves_identical_titles(snap, reply):
+    """graph.last_user_text ghép câu trước với câu trả lời ngắn: không được hỏi lại vòng lặp."""
+    snap = _meetings(snap)
+    message = "Dời họp nhóm sang thứ 6 lúc 10h " + reply
+    move = {"date": "2026-11-27", "start": "10:00", "user_specified": True}
+    assert run_tool(Ctx(snap=snap, user_message=message), "propose_move", {"task_id": "tue", **move})["ok"]
+    error = run_tool(Ctx(snap=snap, user_message=message), "propose_move", {"task_id": "wed", **move})
+    assert error["error_code"] == "NEED_CONFIRMATION"
+    # lượt đầu (chưa có câu trả lời) vẫn phải hỏi
+    first = Ctx(snap=snap, user_message="Dời họp nhóm sang thứ 6 lúc 10h")
+    assert run_tool(first, "propose_move", {"task_id": "tue", **move})["error_code"] == "NEED_CONFIRMATION"
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Dời họp nhóm thứ 3 vào thứ 4 lúc 15h", {"tue": True, "wed": False}),
+        ("Dời họp nhóm về thứ 4", {"tue": False, "wed": False}),  # đích, không phải nguồn
+        ("Dời họp nhóm thứ 3 lên 8h", {"tue": True, "wed": False}),
+        ("Dời họp nhóm thứ 4 xuống chiều", {"tue": False, "wed": True}),
+        ("Lùi họp nhóm thứ 3 lại 1 tiếng", {"tue": True, "wed": False}),
+        ("Dời họp nhóm sang ngày 25", {"tue": False, "wed": False}),  # đuôi câu là đích, không phải câu trả lời
+        ("Dời họp nhóm sang 15h", {"tue": False, "wed": False}),
+    ],
+)
+def test_destination_markers(snap, message, expected):
+    snap = _meetings(snap)
+    move = {"date": "2026-11-26", "start": "15:00", "user_specified": True}
+    for tid, ok in expected.items():
+        result = run_tool(Ctx(snap=snap, user_message=message), "propose_move", {"task_id": tid, **move})
+        assert bool(result.get("ok")) == ok, (tid, result)
+
+
+@pytest.mark.parametrize("part", ["tối nay", "chiều nay", "đêm nay"])
+def test_part_of_today_counts_as_today(snap, part):
+    snap.tasks = [
+        _task(snap, "today", title="Tập gym", status="scheduled", date="2026-11-22", start=1200, duration=60),
+        _task(snap, "tue", title="Tập gym", status="scheduled", date="2026-11-24", start=1200, duration=60),
+    ]
+    message = f"Dời tập gym {part} sang 21h"
+    move = {"date": "2026-11-22", "start": "21:00", "user_specified": True}
+    assert run_tool(Ctx(snap=snap, user_message=message), "propose_move", {"task_id": "today", **move})["ok"]
+    assert run_tool(Ctx(snap=snap, user_message=message), "propose_move", {"task_id": "tue", **move})["error_code"] == "NEED_CONFIRMATION"
+
+
+def test_symbol_only_titles_compare_verbatim(snap):
+    snap.tasks = [
+        _task(snap, "party", title="🎉", status="scheduled", date="2026-11-24", start=540),
+        _task(snap, "bang", title="!!!", status="scheduled", date="2026-11-25", start=540),
+    ]
+    move = {"date": "2026-11-26", "start": "15:00", "user_specified": True}
+    assert run_tool(Ctx(snap=snap, user_message="Dời 🎉 sang thứ 5"), "propose_move", {"task_id": "party", **move})["ok"]
+    snap.tasks[1] = snap.tasks[1].model_copy(update={"title": "🎉"})
+    error = run_tool(Ctx(snap=snap, user_message="Dời 🎉 sang thứ 5"), "propose_move", {"task_id": "party", **move})
+    assert error["error_code"] == "NEED_CONFIRMATION"
 
 
 def test_tool_schemas_have_no_retrieval_ablation():

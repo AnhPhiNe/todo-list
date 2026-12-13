@@ -672,26 +672,62 @@ def aliases_by_task(ctx: Ctx) -> dict[str, list[str]]:
 # một việc chưa xong khác mà câu người dùng không có ngày, giờ hay biệt danh chỉ ra đúng một việc. Không đoán theo từ khóa.
 
 # chữ chỉ ĐÍCH: ngày giờ phía sau là nơi dời tới, không cho biết việc nguồn ("dời gym thứ 3 sang thứ 5"). So trên chữ còn
-# dấu vì "sang" (sang ngày khác) khác "sáng" (buổi sáng).
-_DEST_WORDS = {"sang", "qua", "thành", "đến", "tới"}
+# dấu vì "sang" (sang ngày khác) khác "sáng" (buổi sáng), "về" khác "vé", "lên" khác "len".
+_DEST_WORDS = {"sang", "qua", "thành", "đến", "tới", "vào", "vao", "về", "lên", "xuống"}
+# "dời/lùi/đẩy … lại 1 tiếng": "lại" chỉ là chữ chỉ đích khi đi sau một động từ dời
+_MOVE_VERBS = {"doi", "lui", "day", "hoan", "chuyen"}
 _WEEKDAY_WORDS = {"2": 0, "hai": 0, "3": 1, "ba": 1, "4": 2, "tu": 2, "5": 3, "nam": 3, "6": 4, "sau": 4, "7": 5, "bay": 5}
+# câu trả lời ngắn cho câu hỏi của Trợ lý được ghép sau câu trước (graph.last_user_text, tối đa 6 từ)
+_REPLY_WORDS = 6
 
 
-def _source_text(message: str, title: str) -> str:
-    """Phần câu mô tả việc NGUỒN (bỏ dấu): bỏ tên việc, cắt từ chữ chỉ đích đầu tiên."""
-    words = message.lower().split()
+def _dest_index(words: list[str], keys: list[str]) -> int | None:
+    """Vị trí chữ chỉ đích đầu tiên; bỏ qua từ đầu câu ("Lên lịch…"), "hôm qua", "sang nay" (sáng nay gõ không dấu)."""
+    for i in range(1, len(words)):
+        word, prev, nxt = words[i], keys[i - 1], keys[i + 1] if i + 1 < len(keys) else ""
+        if word in _DEST_WORDS:
+            if (word == "qua" and prev == "hom") or (word == "sang" and nxt == "nay") or (word == "lên" and nxt == "lich"):
+                continue
+            return i
+        if keys[i] == "lai" and any(k in _MOVE_VERBS for k in keys[:i]):
+            return i
+    return None
+
+
+def _evidence_text(words: list[str]) -> str:
+    return " " + " ".join(re.sub(r"[^a-z0-9/:-]+", " ", fold(" ".join(words))).split()) + " "
+
+
+def _source_evidence(ctx: Ctx, message: str, title: str) -> list[_When]:
+    """Ngày giờ chỉ việc NGUỒN, theo thứ tự xét: phần câu trước chữ chỉ đích (đã bỏ tên việc), rồi câu trả lời ngắn ở cuối.
+
+    Trả lời câu hỏi "thứ 3 hay thứ 4?" được ghép sau câu trước ("Dời họp nhóm sang thứ 6 lúc 10h Buổi thứ 3"). Đuôi câu
+    chỉ được tính là câu trả lời khi phần đích phía trước nó đã có đủ loại ngày/giờ của đuôi; nếu không, đuôi chính là đích
+    ("… sang ngày 25") và không cho biết việc nguồn."""
+    words = [w.strip(".,!?;:\"'()") for w in message.lower().split()]
+    words = [w for w in words if w]
     keys = [_norm(w) for w in words]
     name = _norm(title).split()
     for i in range(len(words) - len(name) + 1):
         if name and keys[i : i + len(name)] == name:
             del words[i : i + len(name)], keys[i : i + len(name)]
             break
-    for i, word in enumerate(words):
-        previous = keys[i - 1] if i else ""
-        if word.strip(".,!?;:\"'()") in _DEST_WORDS and not (keys[i] == "qua" and previous == "hom"):
-            words = words[:i]
+    d = _dest_index(words, keys)
+    out = [_when_evidence(ctx, _evidence_text(words if d is None else words[:d]))]
+    if d is None:
+        return out
+    reply = None
+    for k in range(1, _REPLY_WORDS + 1):
+        s = len(words) - k
+        if s <= d:
             break
-    return " " + fold(" ".join(words)) + " "
+        tail = _when_evidence(ctx, _evidence_text(words[s:]))
+        if not tail.kinds:
+            continue
+        if not tail.kinds <= _when_evidence(ctx, _evidence_text(words[d + 1 : s])).kinds:
+            break
+        reply = tail
+    return out + ([reply] if reply else [])
 
 
 @dataclass(frozen=True)
@@ -717,6 +753,14 @@ class _When:
             checks.append(t.start is None)
         return bool(checks) and all(checks)
 
+    @property
+    def kinds(self) -> set[str]:
+        return (
+            ({"date"} if self.dates or self.day_months or self.days or self.weekdays else set())
+            | ({"time"} if self.minutes else set())
+            | ({"inbox"} if self.unscheduled else set())
+        )
+
 
 def _when_evidence(ctx: Ctx, src: str) -> _When:
     """Ngày, thứ, giờ người dùng nói trong phần câu về việc nguồn."""
@@ -725,6 +769,8 @@ def _when_evidence(ctx: Ctx, src: str) -> _When:
     for word, shift in (("hom nay", 0), ("hom qua", -1), ("ngay mai", 1), ("ngay kia", 2), ("ngay mot", 2)):
         if f" {word} " in src:
             dates.add(today + timedelta(days=shift))
+    if re.search(r" (?:sang|trua|chieu|toi|dem) nay ", src):  # tối nay, sáng nay…
+        dates.add(today)
     if re.search(r"(?<!ngay) mai ", src):
         dates.add(today + timedelta(days=1))
     day_months = {(int(m[1]), int(m[2])) for m in re.finditer(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/\d{2,4})?(?![\d/])", src)}
@@ -761,12 +807,14 @@ def same_title_unresolved(ctx: Ctx, task_id: str, also: Collection[str] = ()) ->
     past = bool(chosen.date and chosen.date < today)
     skip = {chosen.id, *also, *_moved_ids(ctx)}
     key = _norm(chosen.title)
+    raw = chosen.title.strip()
     peers = [
         t
         for t in ctx.snap.tasks
         if t.id not in skip
         and t.status != "done"
-        and _norm(t.title) == key
+        # tên chỉ có emoji hay dấu câu bỏ dấu thành rỗng: khi đó so nguyên văn
+        and (_norm(t.title) == key if key else t.title.strip() == raw)
         and (past or not (t.status == "scheduled" and t.date and t.date < today))
     ]
     group = [chosen, *peers]
@@ -777,8 +825,10 @@ def same_title_unresolved(ctx: Ctx, task_id: str, also: Collection[str] = ()) ->
     bound = {m.task_id for m in ctx.snap.memories if m.alias and m.task_id and f" {_norm(m.alias)} " in said}
     hits = {t.id for t in group if t.id in bound}
     if not hits:
-        when = _when_evidence(ctx, _source_text(ctx.user_message, chosen.title))
-        hits = {t.id for t in group if when.matches(t)}
+        for when in _source_evidence(ctx, ctx.user_message, chosen.title):
+            hits = {t.id for t in group if when.matches(t)}
+            if len(hits) == 1:
+                break
     return [] if hits == {chosen.id} else group
 
 
@@ -1005,7 +1055,7 @@ def _review_series(
     """Kiểm một chuỗi như sau khi áp. Vi phạm thật (ngày đã qua, ngoài lưới Lịch) là lỗi; trùng giờ và quá tải thành cờ
     (người dùng chủ động chọn lịch lặp nên không chặn cả chuỗi vì vài buổi trùng)."""
     if not ctx.snap.supports_series:
-        return {"error": "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp."}
+        return _err("TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp.", retry=False)
     if err := _repeat_support_error(ctx, args):
         return {"error": err}
     first = date.fromisoformat(args["first_date"])
@@ -1242,9 +1292,9 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
         return {"error": "Chọn một buổi đang xếp lịch trong chuỗi bằng get_tasks."}
     source = next((s for s in ctx.snap.task_series if s.id == selected.repeat_series_id), None)
     if not source:
-        return {"error": "Chuỗi không còn trong lịch."}
+        return _err("TOOL_REJECTED", "Chuỗi không còn trong lịch.", retry=False)
     if _series_pending(ctx, source.id):
-        return {"error": SERIES_ONCE}
+        return _err("DUPLICATE", SERIES_ONCE)
     _, every, month_day = series_rule(source)
     new_day = date.fromisoformat(a.date)
     if month_day and month_index(new_day) < month_index(date.fromisoformat(selected.repeat_on)):
@@ -1278,18 +1328,18 @@ def _series_days(s: TaskSeries) -> list[int]:
 
 def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, Any]:
     if not ctx.snap.supports_series:
-        return {"error": "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp."}
+        return _err("TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp.", retry=False)
     source = next((s for s in ctx.snap.task_series if s.id == a.series_id), None)
     if not source:
         return _err("NOT_FOUND", f"Không có chuỗi id {a.series_id}. Dùng get_tasks (mục series) để tìm id chuỗi.")
     if _series_pending(ctx, source.id):
-        return {"error": SERIES_ONCE}
+        return _err("DUPLICATE", SERIES_ONCE)
     # chuỗi chưa bắt đầu thì lịch mới cũng không bắt đầu sớm hơn chuỗi cũ
     frm = max(a.from_date or ctx.snap.today, source.first_date)
     if frm < ctx.snap.today:
         return {"error": "Không đổi lịch từ một ngày đã qua."}
     if source.until and frm > source.until:
-        return {"error": f"Chuỗi đã kết thúc ngày {source.until}, không còn buổi nào để đổi."}
+        return _err("TOOL_REJECTED", f"Chuỗi đã kết thúc ngày {source.until}, không còn buổi nào để đổi.", retry=False)
     old_days, every, month_day = series_rule(source)
     weekdays = sorted(set(a.weekdays)) if a.weekdays else old_days
     start = a.start if a.start is not None else source.start
@@ -1302,7 +1352,7 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
     new_remind = None if a.remind_before == -1 else a.remind_before
     remind_changed = a.remind_before is not None and new_remind != source.remind_before
     if weekdays == old_days and start == source.start and not remind_changed:
-        return {"error": "Lịch mới giống hệt lịch cũ: cần đổi các thứ, giờ bắt đầu hoặc nhắc riêng."}
+        return _err("DUPLICATE", "Lịch mới giống hệt lịch cũ: cần đổi các thứ, giờ bắt đầu hoặc nhắc riêng.")
     if len(old_days) > 1 and weekdays == old_days and start != source.start and not a.all_weekdays:
         # Chỉ đổi giờ của chuỗi nhiều thứ: phạm vi là quyết định của mô hình (mọi thứ hay một thứ), mã bắt nó nói rõ.
         return {
@@ -1513,7 +1563,9 @@ def _echoed_edits(a: UpdateSeriesArgs, s: TaskSeries) -> list[str]:
 
 def _propose_skip(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries) -> dict[str, Any]:
     if not ctx.snap.supports_series_skip:
-        return {"error": "Phiên bản ứng dụng này chưa hỗ trợ nghỉ nhiều buổi của chuỗi. Hãy nhờ người dùng tải lại Nhịp."}
+        return _err(
+            "TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ nghỉ nhiều buổi của chuỗi. Hãy nhờ người dùng tải lại Nhịp.", retry=False
+        )
     ranges = _skip_ranges(a.skip_dates or [])
     if isinstance(ranges, str):
         return {"error": ranges}
@@ -1524,7 +1576,7 @@ def _propose_skip(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries) -> dict[str
     today = ctx.snap.today
     ranges = [(max(x, today), y) for x, y in ranges if y >= today]  # phần đã qua giữ nguyên
     if not ranges:
-        return {"error": "Những ngày nghỉ này đã qua."}
+        return _err("TOOL_REJECTED", "Những ngày nghỉ này đã qua.", retry=False)
     off = _skip_days(ctx, source, ranges)
     if not off:
         days, every, month_day = series_rule(source)
@@ -1536,7 +1588,9 @@ def _propose_skip(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries) -> dict[str
             )
         }
     if len(set(source.skipped) | set(off)) > MAX_SKIPPED:
-        return {"error": f"Chuỗi “{source.title}” đã bỏ quá nhiều buổi; muốn bỏ hẳn thì dừng chuỗi hay đổi ngày kết thúc."}
+        return _err(
+            "TOOL_REJECTED", f"Chuỗi “{source.title}” đã bỏ quá nhiều buổi; muốn bỏ hẳn thì dừng chuỗi hay đổi ngày kết thúc.", retry=False
+        )
     args: dict[str, Any] = {"series_id": source.id, "skip_dates": [x if x == y else f"{x}/{y}" for x, y in ranges]}
     args |= _series_source(source)
     op = _new_op(ctx, "update_series", args, f"Nghỉ “{source.title}” {_range_text(ranges)} ({len(off)} buổi)", "medium")
@@ -1565,12 +1619,14 @@ def _series_source(source: TaskSeries) -> dict[str, Any]:
 
 def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
     if not ctx.snap.supports_series_update:
-        return {"error": "Phiên bản ứng dụng này chưa hỗ trợ sửa hay dừng cả chuỗi. Hãy nhờ người dùng tải lại Nhịp."}
+        return _err(
+            "TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ sửa hay dừng cả chuỗi. Hãy nhờ người dùng tải lại Nhịp.", retry=False
+        )
     source = ctx.series(a.series_id)
     if not source:
         return _err("NOT_FOUND", f"Không có chuỗi id {a.series_id}. Dùng get_tasks(series_only=true) để tìm id chuỗi.")
     if _series_pending(ctx, source.id):
-        return {"error": SERIES_ONCE}
+        return _err("DUPLICATE", SERIES_ONCE)
     if a.skip_dates is not None:
         return _propose_skip(ctx, a, source)
     frm = a.from_date or ctx.snap.today
@@ -1587,7 +1643,7 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
         ):
             frm = (ctx.today + timedelta(days=1)).isoformat()
     if source.until and frm > source.until:
-        return {"error": f"Chuỗi đã kết thúc ngày {source.until}, không còn buổi nào để sửa."}
+        return _err("TOOL_REJECTED", f"Chuỗi đã kết thúc ngày {source.until}, không còn buổi nào để sửa.", retry=False)
     args: dict[str, Any] = {"series_id": source.id, "from_date": frm}
     parts: list[str] = []
     if a.stop:
@@ -1626,12 +1682,12 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
                 parts.append(f"đến {_short_date(a.until)}")
         if a.remind_before is not None:
             if not ctx.snap.supports_remind_before:
-                return {"error": "Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng. Hãy nhờ người dùng tải lại Nhịp."}
+                return _err("TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng. Hãy nhờ người dùng tải lại Nhịp.", retry=False)
             if (None if a.remind_before == -1 else a.remind_before) != source.remind_before:
                 args["remind_before"] = a.remind_before
                 parts.append(_remind_text(a.remind_before).removeprefix(" · "))
         if not parts:
-            return {"error": "Chưa có thay đổi nào so với chuỗi hiện tại."}
+            return _err("DUPLICATE", "Chưa có thay đổi nào so với chuỗi hiện tại.")
     args |= _series_source(source)
     if a.stop:
         preview = f"Dừng lặp “{source.title}” từ {_short_date(frm)}" if _has_past(source, frm) else f"Xóa chuỗi “{source.title}”"
@@ -2704,7 +2760,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
     if not t:
         return _err("NOT_FOUND", f"Không có việc id {a.task_id}. Dùng get_tasks để tìm id.")
     if t.status == "done":
-        return {"error": "Việc đã xong, không xếp lại."}
+        return _err("TOOL_REJECTED", "Việc đã xong, không xếp lại.", retry=False)
     if t.start is not None and t.status == "scheduled":
         return {"error": "Việc đã có giờ; dùng propose_move để dời."}
     if a.task_id in _moved_ids(ctx):
@@ -2735,11 +2791,11 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
     if not t:
         return _err("NOT_FOUND", f"Không có việc id {a.task_id}. Dùng get_tasks để tìm id.")
     if t.status == "done":
-        return {"error": "Việc đã xong, không dời."}
+        return _err("TOOL_REJECTED", "Việc đã xong, không dời.", retry=False)
     if a.task_id in _moved_ids(ctx):
         return _err("DUPLICATE", "Đã có đề xuất cho việc này trong lượt này.")
     if t.date == a.date and t.start == a.start:
-        return {"error": "Việc đã ở đúng ngày giờ này rồi."}
+        return _err("DUPLICATE", "Việc đã ở đúng ngày giờ này rồi.")
     err, flags = slot_flags(ctx, a.date, a.start, t.duration, t.id, a.user_specified, a.task_period)
     if err:
         return _slot_err(err)
@@ -2869,7 +2925,7 @@ def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
     if not t:
         return _err("NOT_FOUND", f"Không có việc id {a.task_id}.")
     if t.status == "done":
-        return {"error": "Việc đã xong rồi."}
+        return _err("DUPLICATE", "Việc đã xong rồi.")
     if a.task_id in _moved_ids(ctx):
         return _err("DUPLICATE", "Đã có đề xuất cho việc này trong lượt này.")
     op = _new_op(ctx, "complete", {"task_id": t.id, "title": t.title}, f"Đánh dấu xong “{t.title}”")
@@ -3066,7 +3122,9 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
 
     err, _ = update_task_error(ctx, args)
     if err:
-        return {"error": err}
+        if err.startswith("Chưa có thay đổi nào"):
+            return _err("DUPLICATE", err)
+        return _err("TOOL_REJECTED", err, retry=False) if err.startswith("Việc đã xong") else {"error": err}
 
     parts: list[str] = []
     if a.clear_time:
@@ -3187,6 +3245,27 @@ def _quote_names(ctx: Ctx, quote: str, target: Task) -> bool:
     return {_norm(t.title) for t in ctx.snap.tasks if t.status != "done" and _loosely_named(words, t.title)} == {_norm(target.title)}
 
 
+# Lỗi ghi nhớ/quên mà gọi lại với tham số khác cũng không giúp: người dùng từ chối, đã nhớ, đã có đề xuất trong lượt.
+_MEMORY_FINAL = (
+    ("Người dùng từ chối ghi nhớ", "NEED_CONFIRMATION"),
+    ("Đã nhớ điều này rồi", "DUPLICATE"),
+    ("Biệt danh đã có", "DUPLICATE"),
+    ("Biệt danh này đang chờ duyệt", "DUPLICATE"),
+    ("Đã có đề xuất ghi nhớ điều này", "DUPLICATE"),
+    ("Điều này đã có đề xuất", "DUPLICATE"),
+    ("Không có điều đã nhớ id", "NOT_FOUND"),
+)
+
+
+def _memory_err(err: str) -> dict[str, Any]:
+    if err in (ALIAS_CONFIRM, ALIAS_SAME_TITLE):
+        return _err("NEED_CONFIRMATION", err)
+    if err.startswith("Không ghi nhớ điều làm yếu quy tắc an toàn"):
+        return _err("TOOL_REJECTED", err, retry=False)
+    code = next((c for prefix, c in _MEMORY_FINAL if err.startswith(prefix)), "TOOL_REJECTED")
+    return _err(code, err)  # type: ignore[arg-type]
+
+
 def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | None:
     """Lý do không ghi nhớ được, hoặc None. Dùng chung cho công cụ và guard."""
     quote, text, said = _norm(args.get("quote") or ""), _norm(args.get("text") or ""), _norm(ctx.user_message)
@@ -3297,7 +3376,7 @@ def propose_remember(ctx: Ctx, a: ProposeRememberArgs) -> dict[str, Any]:
                 return {"error": "Tên và biệt danh quá dài để ghi nhớ."}
             args["text"] = text
     if err := remember_error(ctx, args, ctx.ops):
-        return _err("NEED_CONFIRMATION", err) if err in (ALIAS_CONFIRM, ALIAS_SAME_TITLE) else {"error": err}
+        return _memory_err(err)
     old = _memory(ctx, a.replaces)
     rule_text = memory.describe(Rule.model_validate(rule)) if rule else ""
     # câu đã nói đủ luật thì không lặp lại phần diễn giải
@@ -3324,7 +3403,7 @@ def forget_error(ctx: Ctx, mid: str, pending: list[Op]) -> str | None:
 
 def propose_forget(ctx: Ctx, a: ProposeForgetArgs) -> dict[str, Any]:
     if err := forget_error(ctx, a.memory_id, ctx.ops):
-        return {"error": err}
+        return _memory_err(err)
     m = _memory(ctx, a.memory_id)
     op = _new_op(ctx, "forget", {"memory_id": m.id, "text": m.text}, f"Quên: “{m.text}”", "medium")
     return {"ok": True, "op_id": op.id, "preview": op.preview}
