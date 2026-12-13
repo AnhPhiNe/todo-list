@@ -15,6 +15,7 @@ GRID_START = 0  # 00:00; 24:00 is the end boundary
 GRID_END = 1440  # 24:00, cuối lưới Lịch: giờ người dùng tự chọn được tới đây (khớp slotError của src/lib/agentOps.ts)
 DAY_END = 1320  # 22:00, cuối khung ưu tiên mềm
 SNAP = 15
+TIME_STEP = 5
 
 
 @dataclass(frozen=True)
@@ -42,19 +43,17 @@ def overlaps(a_start: int, a_dur: int, b_start: int, b_dur: int) -> bool:
     return a_start < b_start + b_dur and b_start < a_start + a_dur
 
 
-def ceil15(m: int) -> int:
-    return math.ceil(m / SNAP) * SNAP
-
-
 def next_free_start(
     events: list[Ev], frm: int, duration: int, ignore_id: str | None = None, to: int = GRID_END, gap: int = 0
 ) -> int | None:
     others = [e for e in events if e.id != ignore_id]
-    s = ceil15(frm)
-    while s + duration <= to:
-        if not any(overlaps(o.start - gap, o.duration + 2 * gap, s, duration) for o in others):
-            return s
-        s += SNAP
+    # Prefer quarter hours, then use the editor grid for tight windows.
+    for step in (SNAP, TIME_STEP):
+        s = math.ceil(frm / step) * step
+        while s + duration <= to:
+            if not any(overlaps(o.start - gap, o.duration + 2 * gap, s, duration) for o in others):
+                return s
+            s += step
     return None
 
 

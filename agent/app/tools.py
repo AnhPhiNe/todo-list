@@ -35,7 +35,7 @@ from .recurrence import (
     series_occurs,
     series_rule,
 )
-from .scheduling import DAY_END, GRID_END, GRID_START, Ev, events_of, fmt_clock, free_slots, next_free_start, overlaps
+from .scheduling import DAY_END, GRID_END, GRID_START, TIME_STEP, Ev, events_of, fmt_clock, free_slots, next_free_start, overlaps
 from .schemas import ConfirmRecord, GoalTask, Habit, IsoDate, Op, Rule, Snapshot, Task, TaskSeries
 from .timeparse import (
     PERIODS,
@@ -57,8 +57,6 @@ MAX_LIST = 40
 MAX_FALLBACK = 20
 # Một thời khóa biểu cả tuần cần ~20 tiết; khớp trần 24 quyết định của /agent/resume.
 MAX_OPS = 24
-# Giờ người dùng nói rõ được lẻ tới 5 phút như ô sửa việc của app (tiết học 8:55, 14:50). Trợ lý TỰ tìm giờ vẫn theo bội 15.
-TIME_STEP = 5
 # Trần tải ngày khi Trợ lý TỰ chọn giờ. Giờ người dùng nói rõ thì không chặn: đề xuất mang cờ over_capacity.
 HARD_DAY_CAP = 600
 DEFAULT_EARLIEST = 480  # Trợ lý TỰ tìm giờ trống từ 8:00; giờ người dùng nói rõ thì được sớm tới GRID_START
@@ -2595,8 +2593,12 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     # Return the whole day, but rank ordinary hours ahead of night slots.
     def suggestions(gap: int, step: int) -> list[int]:
         bounds = [(frm, to)]
-        if not wins and not a.period and earliest is None and latest is None:
-            bounds.insert(0, (max(frm, DEFAULT_EARLIEST), min(to, DAY_END)))
+        if not wins and not a.period:
+            preferred = memory.preferred_window(ctx.snap.memories, a.date, a.label_id)
+            # Honor an explicit early start while still ranking daytime for a cutoff alone.
+            lower_bound = frm if earliest is not None and earliest > GRID_START else DEFAULT_EARLIEST
+            for lower, upper in [(lower_bound, DAY_END)] + ([preferred] if preferred else []):
+                bounds.insert(0, (max(frm, lower), min(to, upper)))
         for lo, hi in bounds:
             found = []
             start = next_free_start(busy, lo, a.duration, to=hi, gap=gap)
@@ -2610,7 +2612,7 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     full = load + a.duration > HARD_DAY_CAP
     starts = [] if full else suggestions(0, 60)
     spaced = [] if full else suggestions(15, max(90, a.duration + 30))
-    note = "Không còn chỗ trống đủ dài." if not starts else None
+    note = None if starts else ("Không có giờ bắt đầu khớp lưới 5 phút." if slots else "Không còn chỗ trống đủ dài.")
     if full:
         note = f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ, không nên xếp thêm."
     if off:
