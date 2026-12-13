@@ -1,0 +1,175 @@
+/* Nhịp · Cảnh theo giờ dùng chung cho mọi trang làm việc (14/12/2026)
+ * Nạp SAU css riêng của trang. Dựa vào body[data-sky] mà refreshDay() đặt theo thời điểm (dawn, day, sunset, rain, night).
+ * Tranh hiện rõ phía trên như Hôm nay, dịu dần ở vùng nội dung; tấm kính sau nội dung và màu nhấn đổi theo cảnh.
+ * Biến dùng chung:
+ *   --acc / --acc2   màu nhấn và đầu kia của dải chuyển (mặt trời "hôm nay", vạch cách xem, giờ hiện tại)
+ *   --accInk         chữ đặt trên nền màu nhấn
+ *   --panel          tấm kính sau lưới, danh sách, bảng nổi
+ *   --scrim          màu phủ dưới chân tranh để chữ nổi
+ */
+body{--acc:#ffd2a1;--acc2:#ffb980;--accInk:#2a1b22;--panel:#151a3dc4;--panelEdge:#ffffff1c;--scrim:#0b1029;--glow:#ffc98a}
+body[data-sky=dawn]{--acc:#ffc6cf;--acc2:#f7a3b5;--accInk:#341a26;--panel:#2a1f3fcc;--panelEdge:#ffd9e21f;--scrim:#24183a;--glow:#ffb3c4}
+body[data-sky=day]{--acc:#ffe08a;--acc2:#ffc65c;--accInk:#2a2210;--panel:#1b2a48db;--panelEdge:#ffffff26;--scrim:#16243f;--glow:#ffd77a}
+body[data-sky=sunset]{--acc:#ffd2a1;--acc2:#ffb980;--accInk:#2a1b22;--panel:#171c42c4;--panelEdge:#ffe7c81f;--scrim:#120f2e;--glow:#ffc98a}
+body[data-sky=rain]{--acc:#c4d8ea;--acc2:#9fbcd6;--accInk:#16222e;--panel:#1c2533d6;--panelEdge:#dcebff1f;--scrim:#141c28;--glow:#a9c8e6}
+body[data-sky=night]{--acc:#e4e9ff;--acc2:#b9c5f2;--accInk:#141936;--panel:#0f1433cc;--panelEdge:#dfe6ff1a;--scrim:#070a1f;--glow:#c8d4ff}
+
+/* ---------- nền: tranh rõ ở trên, dịu ở dưới ---------- */
+body:not([data-page=hom-nay]) #land{filter:none!important;transform:none!important}
+#shore:not([data-page=hom-nay]):not(.focused,.view) .shade{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 30%,transparent) 0,color-mix(in srgb,var(--scrim) 10%,transparent) 120px,color-mix(in srgb,var(--scrim) 55%,transparent) 300px,color-mix(in srgb,var(--scrim) 82%,transparent) 560px,color-mix(in srgb,var(--scrim) 90%,transparent) 100%)!important}
+body[data-sky=day] #shore:not([data-page=hom-nay]):not(.focused,.view) .shade{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 45%,transparent) 0,color-mix(in srgb,var(--scrim) 30%,transparent) 140px,color-mix(in srgb,var(--scrim) 68%,transparent) 300px,color-mix(in srgb,var(--scrim) 88%,transparent) 560px)!important}
+
+/* chữ trên tranh: bóng mềm để đọc được ở mọi cảnh */
+body:not([data-page=hom-nay]) main h1,body:not([data-page=hom-nay]) #range,body:not([data-page=hom-nay]) #nowText,body:not([data-page=hom-nay]) .calTools{text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 22px color-mix(in srgb,var(--scrim) 80%,transparent)}
+
+/* ---------- tấm kính sau nội dung ---------- */
+#grid,#rail .card{background:var(--panel)!important;box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c!important;backdrop-filter:blur(20px) saturate(1.1)!important}
+dialog#modal{background:color-mix(in srgb,var(--panel) 92%,#000)!important;backdrop-filter:blur(24px)}
+
+/* ---------- màu nhấn theo cảnh ---------- */
+#cal{--sand:var(--acc)}
+#cal .calTools .seg button[aria-pressed=true]{color:var(--acc)!important}
+#cal .calTools .seg button[aria-pressed=true]:after{background:var(--acc);box-shadow:0 0 8px var(--glow)}
+#cal .trayTog b{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}
+.dHead.isToday .dName small{color:var(--acc)!important}
+.dHead.isToday .dName b{color:var(--accInk)!important;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--acc) 55%,#fff),var(--acc2));box-shadow:0 0 18px -2px var(--glow)}
+.nowLine{border-top-color:color-mix(in srgb,var(--acc) 85%,transparent)}
+.nowLine i{background:radial-gradient(circle,#fff 30%,var(--acc) 70%);box-shadow:0 0 10px 2px var(--glow)}
+.nowTag{color:var(--accInk);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 60%,#fff),var(--acc2))}
+.nt.live i{background:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent),0 0 10px var(--glow)}
+.nt em{color:var(--acc)}
+.ev.live{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--acc) 80%,transparent),0 0 24px -6px var(--glow)}
+.mCell.isToday .mNum{color:var(--accInk);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 60%,#fff),var(--acc2))}
+#strip7 .isToday b{color:var(--acc)}
+#rail .ti .pill,#content .slot,#cal .undoBar .pill:not(.ico){color:var(--acc)}
+#content .moveGrid .pill svg,#content .choice svg{color:var(--acc)}
+.fitList em{color:var(--acc)}
+/* nút chính dùng hình "mặt trời" nhưng nhận màu cảnh */
+body:not([data-page=hom-nay]) #content .cta,body:not([data-page=hom-nay]) .qa .cta{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 60%,#fff),var(--acc2))!important;color:var(--accInk)!important;box-shadow:0 10px 24px -12px var(--glow)!important}
+
+/* quầng tối mềm sau đầu trang: chữ không chìm vào cành hoa / bầu trời sáng */
+body:not([data-page=hom-nay]) .calHead{position:relative;isolation:isolate}
+body:not([data-page=hom-nay]) .calHead:before{content:'';position:absolute;z-index:-1;pointer-events:none;inset:-30px -40px -40px -40px;
+  background:radial-gradient(60% 70% at 70% 45%,color-mix(in srgb,var(--scrim) 62%,transparent),transparent 75%),radial-gradient(40% 70% at 12% 50%,color-mix(in srgb,var(--scrim) 45%,transparent),transparent 75%);filter:blur(14px)}
+body:not([data-page=hom-nay]) #nowText{position:relative;isolation:isolate}
+body:not([data-page=hom-nay]) #nowText:before{content:'';position:absolute;z-index:-1;inset:-10px -20px;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--scrim) 55%,transparent),transparent);filter:blur(10px)}
+@media (max-width:840px){
+  body:not([data-page=hom-nay]) .calHead:before{inset:-20px -20px -30px;background:radial-gradient(90% 80% at 50% 55%,color-mix(in srgb,var(--scrim) 60%,transparent),transparent 80%)}
+}
+
+/* kính trong hơn: ánh cảnh xuyên qua lưới (mặt trời, đèn nhà, trăng) */
+body{--panel:#151a3d99}
+body[data-sky=dawn]{--panel:#2a1f3fa3}
+body[data-sky=day]{--panel:#1b2a48bf}
+body[data-sky=sunset]{--panel:#171c4294}
+body[data-sky=rain]{--panel:#1c2533ad}
+body[data-sky=night]{--panel:#0f14339e}
+#grid,#rail .card{backdrop-filter:blur(26px) saturate(1.2)!important}
+.gBody .gutter span,.dName small{text-shadow:0 1px 6px color-mix(in srgb,var(--scrim) 80%,transparent)}
+
+/* ================= Hộp việc (14/12) ================= */
+/* dải đầu: không còn tranh lồng tranh, chữ và vòng "rảnh bao lâu" nổi thẳng trên bầu trời */
+body[data-page=hop-viec] .boxHead.pano{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible}
+body[data-page=hop-viec] .boxHead .panoImg,body[data-page=hop-viec] .boxHead .ripple{display:none!important}
+body[data-page=hop-viec] .boxHead{position:relative;isolation:isolate}
+body[data-page=hop-viec] .boxHead:before{content:'';position:absolute;z-index:-1;pointer-events:none;inset:10% 0 -4% 0;
+  background:radial-gradient(55% 60% at 22% 70%,color-mix(in srgb,var(--scrim) 55%,transparent),transparent 75%),radial-gradient(45% 60% at 78% 45%,color-mix(in srgb,var(--scrim) 40%,transparent),transparent 75%);filter:blur(14px)}
+body[data-page=hop-viec] .boxHead h1,body[data-page=hop-viec] #boxSum,body[data-page=hop-viec] .dialCap,body[data-page=hop-viec] #dial text{text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 22px color-mix(in srgb,var(--scrim) 80%,transparent)}
+/* ô nhập và danh sách đặt trên tấm kính theo cảnh */
+body[data-page=hop-viec] #cap{background:color-mix(in srgb,var(--panel) 100%,transparent)!important;backdrop-filter:blur(26px) saturate(1.2)!important;box-shadow:inset 0 0 0 1px var(--panelEdge),0 20px 40px -26px #000c!important}
+body[data-page=hop-viec] #cap .cta{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 60%,#fff),var(--acc2))!important;color:var(--accInk)!important;box-shadow:0 10px 24px -12px var(--glow)!important}
+body[data-page=hop-viec] #boxBody{margin-top:22px;padding:6px 22px 18px;border-radius:26px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c}
+body[data-page=hop-viec] #boxBody:empty{display:none}
+/* hàng nút: chỉ chữ, như Lịch */
+body[data-page=hop-viec] .boxTools .glass,body[data-page=hop-viec] .boxTools .seg,body[data-page=hop-viec] .boxTools .seg button,body[data-page=hop-viec] #chips .glass,body[data-page=hop-viec] #chips button{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+body[data-page=hop-viec] .boxTools{gap:2px}
+body[data-page=hop-viec] .boxTools button{min-height:44px;padding:0 12px;border-radius:12px;color:#ddd3e7;font-weight:500;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 16px color-mix(in srgb,var(--scrim) 80%,transparent)}
+body[data-page=hop-viec] .boxTools button:hover{background:#ffffff12!important;color:#fff}
+body[data-page=hop-viec] .boxTools .seg button[aria-pressed=true]{position:relative;color:var(--acc)!important}
+body[data-page=hop-viec] .boxTools .seg button[aria-pressed=true]:after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc);box-shadow:0 0 8px var(--glow)}
+body[data-page=hop-viec] #chips button{color:#ddd3e7;min-height:44px;padding:0 6px}
+/* màu nhấn theo cảnh */
+body[data-page=hop-viec] #dial .on circle,body[data-page=hop-viec] #dial [aria-pressed=true] circle{fill:var(--acc)}
+body[data-page=hop-viec] .gentle[aria-pressed=true]{color:var(--accInk);background:var(--acc)!important}
+@media (max-width:840px){
+  body[data-page=hop-viec] #boxBody{margin:14px -6px 0;padding:2px 14px 12px;border-radius:22px}
+}
+body[data-page=hop-viec] .boxTools .tool{background:none!important;border:0!important;box-shadow:none!important}
+body[data-page=hop-viec] .pill.gentle{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;color:#ece2f2;text-decoration:underline;text-decoration-color:#ffffff44;text-underline-offset:4px;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 16px var(--scrim)}
+body[data-page=hop-viec] .arc .track{stroke:color-mix(in srgb,#fff 70%,transparent);stroke-width:1.6;stroke-dasharray:1 5;filter:drop-shadow(0 0 3px var(--scrim))}
+body[data-page=hop-viec] .arc .fill{filter:drop-shadow(0 0 6px var(--glow))}
+body[data-page=hop-viec] .arc button i{background:color-mix(in srgb,var(--scrim) 80%,#000);border-color:#fff5e6;box-shadow:0 0 0 3px color-mix(in srgb,var(--scrim) 40%,transparent)}
+body[data-page=hop-viec] .arc button span,body[data-page=hop-viec] .arc button small,body[data-page=hop-viec] .arc b{text-shadow:0 1px 2px var(--scrim),0 0 12px var(--scrim)}
+body[data-page=hop-viec] #boxBody{padding-top:14px}
+body:not([data-page=hom-nay]) main{overflow-x:clip}
+body[data-page=hop-viec] #box .boxTools .glass,body[data-page=hop-viec] #box .boxTools .tool,body[data-page=hop-viec] #box .boxTools .seg,body[data-page=hop-viec] #box .boxTools .seg button,body[data-page=hop-viec] #box #chips .glass,body[data-page=hop-viec] #box #chips button,body[data-page=hop-viec] #box .pill.gentle{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+body[data-page=hop-viec] #box .boxTools button:hover{background:#ffffff12!important}
+
+/* ---------- Hộp việc: dải đầu xếp lại, vòng cung thành hàng chữ (14/12, sửa "vỡ layout") ---------- */
+body[data-page=hop-viec] #box .boxHead.pano{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"text tools" "dial dial";align-items:end;gap:14px 16px;min-height:0!important;padding:64px 4px 18px!important}
+body[data-page=hop-viec] #box .boxHead .panoText{grid-area:text;position:static!important;padding:0!important}
+body[data-page=hop-viec] #box .boxHead .boxTools{grid-area:tools;position:static!important;inset:auto!important;align-self:start;margin-top:-40px}
+body[data-page=hop-viec] #box .boxHead #flies{display:none}
+body[data-page=hop-viec] #box #dial{grid-area:dial;position:static!important;inset:auto!important;transform:none!important;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:2px 4px;margin:0!important;padding:0!important}
+body[data-page=hop-viec] #box #dial .dialCap{order:-1;display:block!important;margin:0 8px 0 0;font-size:14.5px;color:#e2d8ea;max-width:none;text-align:left;min-height:0}
+body[data-page=hop-viec] #box #dial .arc{display:flex;gap:2px;width:auto!important;height:auto!important}
+body[data-page=hop-viec] #box #dial .arc svg{display:none}
+body[data-page=hop-viec] #box #dial .arc button{position:relative!important;left:auto!important;top:auto!important;transform:none!important;width:auto;min-width:44px;height:44px;min-height:44px;padding:0 10px;border-radius:12px;display:inline-grid;place-items:center}
+body[data-page=hop-viec] #box #dial .arc button i{display:none}
+body[data-page=hop-viec] #box #dial .arc button span{position:static!important;transform:none!important;font-size:15px;font-weight:500;color:#ece2f2;text-shadow:0 1px 2px var(--scrim),0 0 14px var(--scrim)}
+body[data-page=hop-viec] #box #dial .arc button:hover{background:#ffffff12}
+body[data-page=hop-viec] #box #dial .arc button[aria-pressed=true] span{color:var(--acc)}
+body[data-page=hop-viec] #box #dial .arc button[aria-pressed=true]:after{content:'';position:absolute;left:10px;right:10px;bottom:6px;height:2px;border-radius:2px;background:var(--acc);box-shadow:0 0 8px var(--glow)}
+body[data-page=hop-viec] #box #dial .pill.gentle{min-height:44px;margin-left:6px;padding:0 10px;border-left:1px solid #ffffff2e!important;border-radius:0!important;text-decoration:none}
+body[data-page=hop-viec] #box #dial .pill.gentle[aria-pressed=true]{color:var(--acc)!important;background:none!important}
+@media (max-width:840px){
+  body[data-page=hop-viec] #box .boxHead.pano{grid-template-areas:"text tools" "dial dial";padding:28px 2px 12px!important}
+  body[data-page=hop-viec] #box .boxHead .boxTools{margin-top:0}
+  body[data-page=hop-viec] #box #dial .dialCap{flex-basis:100%;font-size:13.5px;margin:0 0 -4px 6px}
+  body[data-page=hop-viec] #box #dial .arc button{min-width:40px;padding:0 8px}
+}
+body[data-page=hop-viec] #box #cap{margin:14px 0 0!important}
+body[data-page=hop-viec] #box .boxHead.pano{padding-bottom:4px!important}
+
+/* ---------- Hộp việc: ô nhập căn giữa, gỡ hết viên kính (14/12) ---------- */
+body[data-page=hop-viec] #box #cap{display:flex!important;align-items:center!important;height:auto!important;min-height:0!important;padding:8px 8px 8px 18px!important;border-radius:18px!important;gap:12px}
+body[data-page=hop-viec] #box #cap .capIcon{height:44px;display:grid;place-items:center;align-self:center}
+body[data-page=hop-viec] #box #capText{height:44px;min-height:44px;padding:10px 0!important;margin:0!important;line-height:24px!important;align-self:center}
+body[data-page=hop-viec] #box #capGo{align-self:center;border-radius:12px!important}
+/* nút phụ: chỉ chữ (có biểu tượng), gạch chân mảnh khi rê */
+body[data-page=hop-viec] :is(#rail,#box,#content,.donEnd) :is(.glass,.chip,.pill,.seed,.fBtn):not(.cta){background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:8px!important}
+body[data-page=hop-viec] :is(#rail,#box,#content) :is(.glass,.seed,.fBtn):not(.cta):hover{background:#ffffff10!important}
+body[data-page=hop-viec] #rail .glass{padding:0 4px!important;color:var(--acc)!important;font-style:normal}
+/* chip chọn nhãn/thời lượng: chữ, mục đang chọn màu nhấn + vạch */
+body[data-page=hop-viec] #content .chipRow{gap:2px 6px}
+body[data-page=hop-viec] #content .chip{position:relative;padding:0 10px!important;min-height:38px;color:#ddd3e7!important}
+body[data-page=hop-viec] #content .chip[aria-pressed=true]{color:var(--acc)!important}
+body[data-page=hop-viec] #content .chip[aria-pressed=true]:after{content:'';position:absolute;left:10px;right:10px;bottom:4px;height:2px;border-radius:2px;background:var(--acc)}
+/* hàng thao tác trong bảng: danh sách phẳng */
+body[data-page=hop-viec] #content .sheetActs{gap:0!important}
+body[data-page=hop-viec] #content .sheetActs button{background:none!important;border:0!important;border-bottom:1px solid #ffffff14!important;border-radius:0!important;box-shadow:none!important;justify-content:flex-start}
+/* thẻ nhỏ ở màn trống / dọn xong: chữ mờ, không viền */
+body[data-page=hop-viec] #box :is(.tally,.donSum) :is(.pill,span){background:none!important;border:0!important;box-shadow:none!important;color:#d9cfe3}
+body[data-page=hop-viec] #box .seeds{display:flex;flex-direction:column;align-items:center;gap:2px}
+body[data-page=hop-viec] #box .seed{color:#e6dcee!important;text-decoration:underline;text-decoration-color:#ffffff33;text-underline-offset:4px}
+/* chế độ Dọn: vòng tròn kính thành biểu tượng trần, chỉ "Làm ngay" giữ quả mặt trời */
+body[data-page=hop-viec] #box .donActs button:not(.main) .orb{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;width:40px;height:40px}
+body[data-page=hop-viec] #box .donActs button:not(.main):hover:not([disabled]) .orb{background:#ffffff12!important;transform:none}
+
+/* ---------- Hộp việc: cột bên hạ xuống ngang ô nhập để lộ cành hoa; bảng sửa việc dễ đọc hơn (14/12) ---------- */
+@media (min-width:1101px){body[data-page=hop-viec] #rail{margin-top:233px;top:24px}}
+body[data-page=hop-viec] #content .sheetRow{margin:22px 0 0}
+body[data-page=hop-viec] #content .sheetRow>span{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#d8cde6;margin-bottom:8px}
+body[data-page=hop-viec] #content .chip{font-size:15px;color:#efe6f5!important}
+body[data-page=hop-viec] #content .sheetActs{column-gap:20px!important;margin-top:22px}
+body[data-page=hop-viec] #content .sheetActs button{font-size:15px;color:#f1e9f6;min-height:48px;padding:0 6px!important}
+body[data-page=hop-viec] #content .sheetActs button svg{color:#cfc3dc}
+body[data-page=hop-viec] #content .sheetActs .danger,body[data-page=hop-viec] #content .sheetActs .danger svg{color:#ffb3a3!important}
+
+/* ---------- Hộp việc: hàng nút xem/Dọn xuống chung hàng "rảnh bao lâu", sát mép phải ô nhập (14/12) ---------- */
+@media (min-width:841px){
+  body[data-page=hop-viec] #box .boxHead.pano{grid-template-areas:"text tools" "dial dial"!important;align-items:end}
+  body[data-page=hop-viec] #box .boxHead .boxTools{align-self:end;margin:0 -10px -9px 0!important}
+}
