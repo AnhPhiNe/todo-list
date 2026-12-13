@@ -117,6 +117,11 @@ export function fmtClock(min: number): string {
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 }
 
+/** Định dạng giờ kết thúc: giữ "24:00" khi chạm cuối ngày thay vì "00:00". */
+export function fmtEndClock(min: number): string {
+  return min >= 1440 ? '24:00' : fmtClock(min);
+}
+
 /** "14:30" -> 870 */
 export function parseClock(s: string): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());

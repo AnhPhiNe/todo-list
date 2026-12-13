@@ -1,6 +1,6 @@
 import { hexA } from '../../lib/color';
 import { GRID_START, type Laid } from '../../lib/calendar';
-import { fmtClock } from '../../lib/time';
+import { fmtClock, fmtEndClock } from '../../lib/time';
 import type { Label, Task } from '../../store/types';
 
 export interface EventBlockProps {
@@ -56,7 +56,7 @@ export function EventBlock({
   const gap = ov ? 3 : 0;
   const tight = !sh && h < 64;
   const t1 = fmtClock(e.start);
-  const t2 = fmtClock(e.start + e.duration);
+  const t2 = fmtEndClock(e.start + e.duration);
 
   const subs = task?.subtasks ?? [];
   const subDone = subs.filter((s) => s.done).length;

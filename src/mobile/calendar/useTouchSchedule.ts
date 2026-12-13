@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { clampStart, GRID_START, snap15, type Ev } from '../../lib/calendar';
-import { fmtClock, type IsoDate } from '../../lib/time';
+import { type IsoDate } from '../../lib/time';
 
 /** Cuối lưới lịch trong ngày: 24:00 (1440 phút). */
 export const GRID_END = 1440;
@@ -11,10 +11,7 @@ export const MOVE_CANCEL_PX = 8;
 /** Thời lượng tối thiểu và tối đa khi kéo mép đổi thời lượng (phút). */
 export const MIN_RESIZE_DURATION = 15;
 export const MAX_RESIZE_DURATION = 1080;
-/** Định dạng giờ kết thúc: giữ "24:00" khi chạm cuối ngày thay vì "00:00". */
-export function fmtEndClock(min: number): string {
-  return min >= GRID_END ? '24:00' : fmtClock(min);
-}
+export { fmtEndClock } from '../../lib/time';
 
 /** Tính vị trí left/width cho một khối nằm ở làn `lane` trong tổng `lanes` làn (khe 2px giữa các làn). */
 export function laneBox(lane: number, lanes: number): { left: string; width: string } {

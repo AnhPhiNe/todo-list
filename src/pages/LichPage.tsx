@@ -33,6 +33,7 @@ import {
   ceilTo,
   diffDays,
   fmtClock,
+  fmtEndClock,
   fmtDuration,
   fmtDurationShort,
   fromIso,
@@ -1222,7 +1223,7 @@ export function LichPage() {
                         onDragEnd={() => setMonthDrag(null)}
                       >
                         <b>
-                          {fmtClock(e.start)} – {fmtClock(e.start + e.duration)}
+                          {fmtClock(e.start)} – {fmtEndClock(e.start + e.duration)}
                         </b>
                         <span>{e.title}</span>
                         {missed && <em className="agi-miss">Chưa xong</em>}

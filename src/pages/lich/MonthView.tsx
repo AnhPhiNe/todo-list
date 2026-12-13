@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { FLOWERS, Plant, TodayPlant } from './Plant';
 import { hexA } from '../../lib/color';
 import { monthGrid, type Ev } from '../../lib/calendar';
-import { fmtClock, fmtDateLong, fmtDateShort, fmtDuration, fromIso, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+import { fmtClock, fmtEndClock, fmtDateLong, fmtDateShort, fmtDuration, fromIso, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import type { Label } from '../../store/types';
 
 export const MAX_CELL_TASKS = 3;
@@ -140,8 +140,8 @@ export function MonthView({
                         data-day={d}
                         className={'mev' + (e.done ? ' done' : '') + (selTaskId === e.id ? ' sel' : '') + (dragTaskId === e.id ? ' dragging' : '')}
                         style={{ ['--c' as string]: c }}
-                        title={`${fmtClock(e.start)} – ${fmtClock(e.start + e.duration)} · ${e.title}`}
-                        aria-label={`${e.title}, ${fmtClock(e.start)} đến ${fmtClock(e.start + e.duration)}${e.done ? ', đã xong' : ''}`}
+                        title={`${fmtClock(e.start)} – ${fmtEndClock(e.start + e.duration)} · ${e.title}`}
+                        aria-label={`${e.title}, ${fmtClock(e.start)} đến ${fmtEndClock(e.start + e.duration)}${e.done ? ', đã xong' : ''}`}
                         onClick={(ev) => {
                           ev.stopPropagation();
                           if (draggingRef.current) return;
