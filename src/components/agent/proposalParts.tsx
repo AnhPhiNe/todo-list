@@ -139,6 +139,12 @@ export function remindText(o: AgentOp): string {
   return ` · nhắc ${m < 60 ? `${m}′` : fmtRemind(m)}`;
 }
 
+/** " (T3 24/11, chưa có giờ)" khi xếp giờ cho việc đã có ngày (máy chủ ghi `original_date`), để nhận ra đúng việc; rỗng nếu không. */
+export function originalDayText(o: AgentOp): string {
+  const d = o.type === 'schedule' && typeof o.args.original_date === 'string' ? o.args.original_date : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? ` (${dayName(d)}, chưa có giờ)` : '';
+}
+
 /** Dòng gọn trong nhóm theo ngày: ngày đã ở tiêu đề nhóm nên chỉ còn giờ, động từ và tên việc. */
 export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: boolean }) {
   // chuỗi mới: giờ ở trên, dưới là tên kèm các thứ lặp (T2, T4), giống một dòng thời khóa biểu
@@ -174,7 +180,10 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
   }
   const start = startOf(o);
   const dur = typeof o.args.duration === 'number' ? o.args.duration : 0;
-  const label = o.type === 'move' || o.type === 'update_task' ? o.preview : typeof o.args.title === 'string' ? o.args.title : o.preview;
+  // dời, sửa, đánh dấu xong: câu preview của máy chủ ghi tên việc kèm ngày giờ gốc, để người duyệt nhận ra đúng việc
+  // (Trợ lý tự chọn khi nhiều việc trùng tên)
+  const usesPreview = o.type === 'move' || o.type === 'update_task' || o.type === 'complete';
+  const label = usesPreview ? o.preview : typeof o.args.title === 'string' ? o.args.title + originalDayText(o) : o.preview;
   return (
     <span className="cl">
       <b>
@@ -188,7 +197,7 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
         )}
       </b>
       <span>
-        {o.type !== 'schedule' && o.type !== 'move' && <i>{VERB[o.type]} </i>}
+        {o.type !== 'schedule' && !usesPreview && <i>{VERB[o.type]} </i>}
         {label}
         {o.type === 'add_task' && (remindText(o) || newLabelOf(o)) && <i className="rep">{start >= 0 && remindText(o)}{newLabelText(newLabelOf(o))}</i>}
       </span>

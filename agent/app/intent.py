@@ -314,6 +314,7 @@ class TurnReview:
             raw["deferred"] = [dict(item) for item in raw.get("deferred") or []]
             if error := self.review_final(ctx, raw):
                 return error
+        ctx.declared_action = self.requests[key]["action"] if writing and key in self.requests else None
         before = len(ctx.ops)
         old_number = ctx.last_draft_number
         if name == "propose_remember" and self.memory_message is not None:

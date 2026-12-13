@@ -37,8 +37,7 @@ from .tools import (
     golden_label,
     golden_window,
     is_unscheduled,
-    same_title_error,
-    same_title_unresolved,
+    task_at,
 )
 
 FOCUS_LABELS = {"hoc", "viec"}
@@ -259,12 +258,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     else:
         app_ids = app_unscheduled_ids(ctx)
         tasks = [t for t in ctx.snap.tasks if t.id not in taken and is_unscheduled(ctx, t, app_ids)]
-    # Mô hình đã chọn các việc (cả nhóm như "xếp tất cả slide" thì truyền đủ id). Chỉ hỏi lại khi một việc được chọn trùng
-    # hệt tên với việc KHÁC không được chọn mà câu người dùng không chỉ rõ.
-    chosen = {t.id for t in tasks}
-    for t in tasks if a.task_ids else []:
-        if group := same_title_unresolved(ctx, t.id, also=chosen):
-            return same_title_error(ctx, group)
+    # Mô hình đã chọn các việc (cả nhóm như "xếp tất cả slide" thì truyền đủ id); mỗi dòng thẻ ghi ngày giờ gốc của việc.
     if not tasks:
         return {"error": "Không có việc nào để xếp." + (" " + "; ".join(errors) if errors else "")}
 
@@ -328,10 +322,11 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             pick = min(cands, key=lambda c: (c.tight, not c.golden, c.load, c.day))
         day, s, _, golden, _ = pick
         moving = t.status == "scheduled" and t.start is not None
-        old = f" (đang ở {_day_label(t.date, ctx.today)} {fmt_clock(t.start)})" if moving and t.date and t.start is not None else ""
         args = {"task_id": t.id, "title": t.title, "date": day, "start": s, "duration": t.duration}
         if moving:
             args |= {"original_date": t.date, "original_start": t.start}  # điều kiện tiên quyết như propose_move
+        elif t.date:
+            args["original_date"] = t.date  # như propose_schedule: chỉ để thẻ ghi ngày việc đang nằm
         if t.repeat_series_id and t.repeat_on:
             # như propose_move: app cần hai trường này để tạo bản ghi riêng cho buổi lặp trước khi dời
             args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}
@@ -339,8 +334,8 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             ctx,
             "move" if moving else "schedule",
             args,
-            f"{'Dời' if moving else 'Xếp'} “{t.title}” {'sang' if moving else 'vào'} {_day_label(day, ctx.today)} "
-            f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}{old}",
+            f"{'Dời' if moving else 'Xếp'} “{t.title}”{task_at(t, ctx.today)} {'sang' if moving else 'vào'} {_day_label(day, ctx.today)} "
+            f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}",
             "medium" if moving else "low",
         )
         placed.append(

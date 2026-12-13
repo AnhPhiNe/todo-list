@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { RuleNote, ProposalTags, elapsedLabel, AFTER_DUE_NOTE, hasNewerProposal, initialChoice, needsOptIn, proposalHeading, opLabelColor } from './proposalParts';
+import { CompactLine, RuleNote, ProposalTags, elapsedLabel, AFTER_DUE_NOTE, hasNewerProposal, initialChoice, needsOptIn, proposalHeading, opLabelColor } from './proposalParts';
 import type { AgentOp } from '../../lib/agentClient';
 
 const op = (args: Record<string, unknown>): AgentOp => ({ id: 'a', type: 'schedule', preview: 'x', args }) as AgentOp;
@@ -62,6 +62,23 @@ describe('proposalParts', () => {
     expect([...initialChoice(p)]).toEqual(['b']);
     expect(proposalHeading(p)).toBe('1 đề xuất chờ bạn duyệt');
     expect(proposalHeading({ ...p, superseded: { a: 'x', b: 'y' } })).toBe('Không còn đề xuất chờ duyệt');
+  });
+  it('dòng gọn ghi ngày giờ gốc của việc được chọn (Trợ lý tự chọn khi nhiều việc trùng tên)', () => {
+    const line = (o: AgentOp) => render(<CompactLine o={o} inGroup />).container.textContent;
+    const dated = { id: 's', type: 'schedule', risk: 'low', preview: 'Xếp “Tập gym” (Thứ 4 25/11, chưa có giờ) vào Thứ 4 25/11 07:00–08:00',
+      args: { task_id: 'g', title: 'Tập gym', date: '2026-11-25', start: 420, duration: 60, original_date: '2026-11-25' } } as AgentOp;
+    expect(line(dated)).toBe('07:00–08:00Tập gym (T4 25/11, chưa có giờ)');
+    expect(line({ ...dated, args: { ...dated.args, original_date: undefined } })).toBe('07:00–08:00Tập gym');
+    const done = { id: 'c', type: 'complete', risk: 'low', preview: 'Đánh dấu xong “Tập gym” (Thứ 3 24/11 09:00)', args: { task_id: 'g', title: 'Tập gym' } } as AgentOp;
+    expect(line(done)).toBe('—Đánh dấu xong “Tập gym” (Thứ 3 24/11 09:00)');
+    const move = { id: 'm', type: 'move', risk: 'medium', preview: 'Dời “Tập gym” (Thứ 3 24/11 09:00) sang Thứ 6 27/11 18:00',
+      args: { task_id: 'g', title: 'Tập gym', date: '2026-11-27', start: 1080, duration: 60, original_date: '2026-11-24', original_start: 540 } } as AgentOp;
+    expect(line(move)).toBe('18:00–19:00Dời “Tập gym” (Thứ 3 24/11 09:00) sang Thứ 6 27/11 18:00');
+  });
+  it('dòng ghi nhớ là nguyên câu luật máy chủ viết (loại, thứ, giờ, nhãn, thời hạn)', () => {
+    const preview = 'Ghi nhớ: “Bận trưa thứ 2 và thứ 4” — luật: bận thứ 2, thứ 4, 11:45–13:15 · từ ngày mai 23/11 · đến hết ngày 29/11 (Chủ nhật)';
+    const remember = { id: 'r', type: 'remember', risk: 'low', preview, args: { text: 'Bận trưa thứ 2 và thứ 4', rule: { type: 'busy', days: ['t2', 't4'], start: 705, end: 795 } } } as AgentOp;
+    expect(render(<CompactLine o={remember} inGroup />).container.textContent).toBe(preview);
   });
 });
 

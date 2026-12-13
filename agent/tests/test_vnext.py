@@ -74,10 +74,14 @@ def test_memory_scope_dates_and_labels(snap):
         assert violation([m], day, 1080, 60, "viec") is None
     assert violation([m], "2026-11-25", 1080, 60, "hoc") is None
     assert violation([m], "2026-11-22", 1080, 60, "hoc") is None
-    ctx = Ctx(snap=snap, user_message="Tuần này mình nghỉ vào thứ hai")
-    assert "error" in run_tool(
-        ctx, "propose_remember", dict(text=ctx.user_message, quote=ctx.user_message, rule_type="day_off", days=["t2"])
-    )
+    # "tuần này": mô hình điền valid_until; mã không đoán thời hạn từ chữ mà thẻ ghi rõ hạn (hoặc "lâu dài" nếu bỏ trống)
+    said = "Tuần này mình nghỉ vào thứ hai"
+    args = dict(text=said, quote=said, rule_type="day_off", days=["t2"])
+    ctx = Ctx(snap=snap, user_message=said)
+    assert run_tool(ctx, "propose_remember", args)["preview"].endswith("luật: nghỉ cả ngày thứ 2 · lâu dài")
+    ctx = Ctx(snap=snap, user_message=said)
+    preview = run_tool(ctx, "propose_remember", {**args, "valid_until": "2026-11-29"})["preview"]
+    assert preview.endswith("luật: nghỉ cả ngày thứ 2 · đến hết ngày 29/11 (Chủ nhật)")
 
 
 def test_context_keeps_pending_history_and_recent_turns():

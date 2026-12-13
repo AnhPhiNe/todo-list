@@ -178,6 +178,26 @@ def test_series_scope_does_not_block_a_rule_and_adding_may_end_as_scheduling(sna
     assert list(review.links.values()) == ["t"]
 
 
+def test_new_copy_follows_the_declared_action_not_the_wording(snap):
+    """duplicate_ok và "danh sách thiếu" dựa vào hành động đã khai báo trong sổ yêu cầu, không dò chữ "thêm/tạo/mới"."""
+    copy = {"title": "Gia hạn thẻ thư viện", "date": "2026-11-25", "duplicate_ok": True}
+    for action, ok in (("add_task", True), ("plan", False)):
+        message = "Gia hạn thẻ thư viện thứ 4 nữa nhé"  # không có chữ nào trong danh sách cũ
+        review = TurnReview({}, True)
+        ctx = Ctx(snap=snap, user_message=message)
+        assert review.call(ctx, "declare_requests", {"items": [dict(id="t", quote=message, action=action)]})["ok"]
+        result = review.call(ctx, "propose_add_task", copy)
+        assert bool(result.get("ok")) == ok, result
+        assert ok or result["error_code"] == "NEED_CONFIRMATION"
+    # không có sổ yêu cầu: mô hình tự đặt duplicate_ok, thẻ ghi rõ "Thêm"
+    assert run_tool(Ctx(snap=snap, user_message="Gia hạn thẻ thư viện thứ 4"), "propose_add_task", copy)["ok"]
+    # ảnh chụp thiếu việc: chỉ thêm khi đã khai báo add_task hoặc duplicate_ok, không thì hỏi lại
+    partial = snap.model_copy(update={"omitted": {"tasks": 3}})
+    fresh = {"title": "Đọc sách", "date": "2026-11-25"}
+    assert run_tool(Ctx(snap=partial, user_message="Thêm đọc sách thứ 4"), "propose_add_task", fresh)["error_code"] == "NEED_CONFIRMATION"
+    assert run_tool(Ctx(snap=partial, declared_action="add_task"), "propose_add_task", fresh)["ok"]
+
+
 async def test_turns_that_need_an_answer_still_go_back_to_the_model(snap):
     request = dict(id="a", quote="xếp gia hạn thẻ thư viện 9h sáng mai", action="schedule", date=TOMORROW, start="09:00")
     draft = ("propose_schedule", {"task_id": "t8", "date": TOMORROW, "start": "09:00"})
