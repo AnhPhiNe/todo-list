@@ -1,6 +1,6 @@
 import pytest
 
-from app.retrieval import SearchDocument, rank_documents
+from evals.ranking import SearchDocument, rank_documents
 from evals.retrieval import CASES, evaluate
 
 

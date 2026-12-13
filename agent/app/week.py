@@ -25,10 +25,10 @@ from .tools import (
     _busy,
     _day_label,
     _earliest_today,
+    _err,
     _moved_ids,
     _new_op,
     _search_busy,
-    ambiguous_target,
     app_unscheduled_ids,
     check_slot,
     day_load,
@@ -37,7 +37,8 @@ from .tools import (
     golden_label,
     golden_window,
     is_unscheduled,
-    requests_group,
+    same_title_error,
+    same_title_unresolved,
 )
 
 FOCUS_LABELS = {"hoc", "viec"}
@@ -147,7 +148,7 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
     try:
         d0 = date.fromisoformat(a.date_from)
     except ValueError:
-        return {"error": "Ngày không hợp lệ, dùng YYYY-MM-DD."}
+        return _err("INVALID_ARGUMENT", "Ngày không hợp lệ, dùng YYYY-MM-DD.")
     out = []
     for i in range(a.days):
         day = (d0 + timedelta(days=i)).isoformat()
@@ -226,7 +227,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     try:
         d0, d1 = date.fromisoformat(a.date_from), date.fromisoformat(a.date_to)
     except ValueError:
-        return {"error": "Ngày không hợp lệ, dùng YYYY-MM-DD."}
+        return _err("INVALID_ARGUMENT", "Ngày không hợp lệ, dùng YYYY-MM-DD.")
     if d1 < d0 or (d1 - d0).days >= MAX_PLAN_DAYS:
         return {"error": f"Khoảng ngày phải từ 1 đến {MAX_PLAN_DAYS} ngày."}
     days = [(d0 + timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
@@ -258,9 +259,12 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     else:
         app_ids = app_unscheduled_ids(ctx)
         tasks = [t for t in ctx.snap.tasks if t.id not in taken and is_unscheduled(ctx, t, app_ids)]
-    group = requests_group(ctx.user_message)
-    if a.task_ids and any(ambiguous_target(ctx, t.id, group=group) for t in tasks):
-        return {"error": "Cần xác nhận rõ việc nào trước khi xếp kế hoạch."}
+    # Mô hình đã chọn các việc (cả nhóm như "xếp tất cả slide" thì truyền đủ id). Chỉ hỏi lại khi một việc được chọn trùng
+    # hệt tên với việc KHÁC không được chọn mà câu người dùng không chỉ rõ.
+    chosen = {t.id for t in tasks}
+    for t in tasks if a.task_ids else []:
+        if group := same_title_unresolved(ctx, t.id, also=chosen):
+            return same_title_error(ctx, group)
     if not tasks:
         return {"error": "Không có việc nào để xếp." + (" " + "; ".join(errors) if errors else "")}
 

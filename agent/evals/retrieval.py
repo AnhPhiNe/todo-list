@@ -13,7 +13,7 @@ import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from app.retrieval import SearchDocument, SearchMode, rank_documents, unit_vector
+from .ranking import SearchDocument, SearchMode, rank_documents, unit_vector
 
 DOCUMENTS = (
     SearchDocument("budget", "Gửi dự toán cho chị Lan", ("bản tiền nhà Lan",), metadata={"label": "work", "status": "inbox"}),

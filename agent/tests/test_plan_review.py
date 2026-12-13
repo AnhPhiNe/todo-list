@@ -205,15 +205,18 @@ def test_short_quote_does_not_hide_negation_or_time(snap):
         assert not ctx.ops
 
 
-def test_ambiguous_topic_rejects_arbitrary_write_and_duplicate(snap):
+def test_topic_lists_candidates_blocks_duplicates_and_leaves_the_choice_to_the_model(snap):
     slide = next(t for t in snap.tasks if t.id == "t3")
     snap.tasks = [slide, slide.model_copy(update={"id": "second", "title": "Soạn slide cho khách hàng"})]
     ctx = Ctx(snap=snap, user_message="Xếp làm deck vào ngày mai")
-    assert run_tool(ctx, "get_tasks", {"query": "làm deck"})["count"] == 2
-    assert "error" in run_tool(ctx, "propose_schedule", {"task_id": "t3", "date": "2026-11-23", "start": "09:00"})
+    found = run_tool(ctx, "get_tasks", {"query": "làm deck"})
+    assert found["count"] == 2 and "Nhiều ứng viên" in found["note"]
     for name in ("Làm slide", "Làm deck"):
-        assert "error" in run_tool(ctx, "propose_add_task", {"title": name})
+        error = run_tool(ctx, "propose_add_task", {"title": name})
+        assert (error["error_code"], error["retryable"]) == ("NEED_CONFIRMATION", False)
     assert not ctx.ops
+    # tên khác nhau: mô hình chọn (hoặc hỏi), mã không đoán theo từ khóa
+    assert run_tool(ctx, "propose_schedule", {"task_id": "t3", "date": "2026-11-23", "start": "09:00"})["ok"]
 
 
 def test_bound_alias_tracks_rename_and_does_not_retarget_after_delete(snap):
@@ -238,17 +241,15 @@ def test_weekday_shorthand_retains_structured_rule(snap):
     assert ctx.ops[0].args["rule"]["days"] == args["days"]
 
 
-def test_group_resolution_keeps_all_and_blocks_single_guess(snap):
-    from app.tools import ambiguous_target, requests_group
-
+def test_group_plan_keeps_every_selected_task(snap):
     task = next(t for t in snap.tasks if t.id == "t3")
-    snap.tasks = [task.model_copy(update={"title": f"Slide nhóm {i}", "id": str(i)}) for i in range(500)]
+    snap.tasks = [task.model_copy(update={"title": f"Slide nhóm {i}", "id": str(i), "duration": 30}) for i in range(500)]
     ctx = Ctx(snap=snap, user_message="Xếp tất cả slide vào tuần tới")
-    assert requests_group(ctx.user_message)
-    assert not any(ambiguous_target(ctx, str(i), group=True) for i in range(24))
-    single = Ctx(snap=snap, user_message="Xếp slide vào tuần tới")
-    assert all(ambiguous_target(single, str(i)) for i in range(24))
-    assert len(single.ambiguity_cache) == 1
+    found = run_tool(ctx, "get_tasks", {"query": "slide"})
+    assert found["truncated"] and len(found["tasks"]) == 40
+    ids = [row["id"] for row in found["tasks"][:12]]
+    result = run_tool(ctx, "propose_week_plan", {"task_ids": ids, "date_from": "2026-11-23", "date_to": "2026-11-29"})
+    assert sorted(row["id"] for row in result["placed"]) == sorted(ids)
 
 
 def test_alias_cannot_select_wrong_id_and_same_title_needs_source_evidence(snap):
@@ -294,13 +295,8 @@ def test_guard_checks_all_rules_without_replaying_the_schedule(snap, monkeypatch
 
 @pytest.mark.parametrize("order", [("de 4", "on chuong 4 giai tich"), ("on chuong 4 giai tich", "de 4")])
 def test_overlapping_queries_do_not_shadow_other_actions(snap, order):
-    from app.tools import ambiguous_target
-
     ctx = Ctx(snap=snap, user_message="xep viec on chuong 4 giai tich vao sang thu 7, va doi viec de 4 sang 20h cung ngay")
     for query in order:
         run_tool(ctx, "get_tasks", {"query": query})
-    assert not ambiguous_target(ctx, "t4")
-    assert not ambiguous_target(ctx, "t30")
-    assert ambiguous_target(ctx, "t2")
     assert run_tool(ctx, "propose_schedule", {"task_id": "t4", "date": "2026-11-28", "start": "11:00"})["ok"]
     assert run_tool(ctx, "propose_move", {"task_id": "t30", "date": "2026-11-24", "start": "20:00"})["ok"]

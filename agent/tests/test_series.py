@@ -51,7 +51,7 @@ def test_series_move_discovers_virtual_sessions_and_scopes_to_one_weekday():
         )
     ]
     session = run_tool(ctx, "get_tasks", {"query": "toeic", "date": "2026-12-10"})["tasks"][0]
-    assert session["occurrence_date"] == "2026-12-10"
+    assert (session["date"], session["series_id"]) == ("2026-12-10", "l")
     move = {"task_id": session["id"], "date": "2026-12-11", "start": 1140}
     assert run_tool(ctx, "propose_move_series", move)["ok"]
     assert ctx.ops[0].args["weekdays"] == [4]

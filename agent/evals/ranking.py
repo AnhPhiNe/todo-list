@@ -1,4 +1,8 @@
-"""Rank search candidates from a caller-provided, scoped corpus."""
+"""Rank search candidates from a caller-provided, scoped corpus.
+
+Offline experiment only (evals/retrieval.py). The runtime agent does not import this: get_tasks returns a compact candidate
+list and the model chooses the task.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +13,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Literal
 
-from .timeparse import fold
+from app.timeparse import fold
 
 SearchMode = Literal["keyword", "fuzzy", "hybrid"]
 MatchSource = Literal["exact", "alias", "keyword", "fuzzy", "semantic"]

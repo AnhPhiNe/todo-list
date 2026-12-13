@@ -138,7 +138,7 @@ def test_tim_viec_xep_hang_theo_tu_khong_can_chuoi_con():
         task("c", "Thiết kế slide", created_at="2026-11-21"),
     ]
     r = run_tool(Ctx(snap(tasks=tasks)), "get_tasks", {"query": "gọi nhóm thiết kế"})
-    assert r["tasks"][0]["id"] == "a" and r["tasks"][0]["match"] >= 1
+    assert r["tasks"][0]["id"] == "a" and "match" not in r["tasks"][0]  # xếp theo độ khớp, mô hình tự chọn
     assert "note" in r  # nhiều ứng viên: mô hình chọn
     assert all(t["id"] != "b" for t in r["tasks"])  # chỉ khớp "gọi" (1/3 từ): không đưa vào
     assert match_score("goi nhom thiet ke", "Gọi điện chốt tiến độ với nhóm thiết kế") > match_score("goi nhom thiet ke", "Thiết kế slide")

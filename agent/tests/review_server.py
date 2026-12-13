@@ -84,9 +84,10 @@ def script(body):
             tool_calls("finalize_plan", [{"ready_ids": [], "save_without_time_ids": ["op1", "op2"]}]),
         ]
     if body["message"].startswith("Xếp làm deck"):
+        # Hai việc slide: mô hình không được tạo bản sao; công cụ trả NEED_CONFIRMATION nên mô hình hỏi lại.
         return [
             tool_calls("get_tasks", [{"query": "làm deck"}]),
-            tool_calls("propose_schedule", [{"task_id": "slide", "date": day, "start": "17:00"}]),
+            tool_calls("propose_add_task", [{"title": "Làm deck", "date": day, "start": "17:00"}]),
             AIMessage("Bạn muốn xếp slide nhóm hay slide khách hàng?"),
         ]
     if body["message"].startswith(("Đừng ghi nhớ", "Từ giờ đừng xếp sau")):

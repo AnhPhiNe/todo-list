@@ -120,10 +120,11 @@ def test_feedback_only_changes_a_free_choice(snap):
     assert ctx.ops[0].args["start"] < 720
 
 
-def test_typo_suggestions_need_confirmation(snap):
+def test_typo_returns_candidates_for_the_model_to_choose(snap):
     t = snap.tasks[0].model_copy(update={"title": "Marketing", "status": "inbox", "date": None, "start": None})
     ctx = Ctx(snap=snap.model_copy(update={"tasks": [t]}), user_message="Xếp Marketnig ngày mai")
     result = run_tool(ctx, "get_tasks", {"query": "Marketnig"})
-    assert result["needs_confirmation"]
-    assert not result["tasks"] and result["suggestions"][0]["id"] == t.id
-    assert "error" in run_tool(ctx, "propose_schedule", {"task_id": t.id, "date": "2026-11-23", "start": "09:00"})
+    assert not result["tasks"] and result["count"] == 0
+    assert [c["id"] for c in result["candidates"]] == [t.id] and "hỏi lại" in result["note"]
+    assert not ctx.ops  # không tự chọn
+    assert run_tool(ctx, "propose_schedule", {"task_id": t.id, "date": "2026-11-23", "start": "09:00"})["ok"]

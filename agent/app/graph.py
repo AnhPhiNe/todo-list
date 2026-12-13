@@ -33,14 +33,12 @@ from .tools import (
     MAX_OPS,
     SERIES_OPS,
     Ctx,
-    ambiguous_target,
     duplicate_draft,
     forget_error,
     label_args,
     openai_tool_schemas,
     past_deadline,
     remember_error,
-    requests_group,
     run_tool,
     slot_flags,
     update_flags,
@@ -98,7 +96,6 @@ class State(TypedDict, total=False):
     links: dict[str, str]
     failures: dict[str, int]
     stopped: bool
-    unresolved: dict[str, list[str]]
     decisions: list[dict[str, Any]] | None
     # lượt này người dùng gửi kèm một ảnh; bản thân ảnh không nằm trong trạng thái (xem images.current_image)
     image_turn: bool
@@ -504,14 +501,12 @@ def build_graph(
         started = time.perf_counter()
         ctx = Ctx(
             snap=view(state),
-            simple_search=ablate == "retrieval",
             ops=[Op.model_validate(o) for o in state.get("ops", [])],
             windows=dict(state.get("windows") or {}),
             user_message=last_user_text(state["messages"]),
             withdraw_pending=bool(state.get("withdraw_pending")),
             withdrawn_drafts=list(state.get("withdrawn_drafts", [])),
             last_draft_number=state.get("last_draft_number", 0),
-            unresolved=dict(state.get("unresolved", {})),
         )
         last = state["messages"][-1]
         review = TurnReview(state, require_intent, ablate != "correction")
@@ -545,7 +540,6 @@ def build_graph(
             "withdrawn_drafts": ctx.withdrawn_drafts,
             "follow_up": ctx.follow_up,
             "last_draft_number": ctx.last_draft_number,
-            "unresolved": ctx.unresolved,
         }
 
     def route(state: State) -> str:
@@ -571,18 +565,13 @@ def build_graph(
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
         snap = view(state)
         message = last_user_text(state["messages"])
-        review = Ctx(snap=snap, unresolved=state.get("unresolved", {}), user_message=message)
-        group = requests_group(message)
-        uncertain = [op for op in ops if op.type != "remember" and ambiguous_target(review, op.args.get("task_id", ""), group=group)]
-        kept, notes = guard_ops(snap, [op for op in ops if op not in uncertain], state.get("windows"), message)
+        kept, notes = guard_ops(snap, ops, state.get("windows"), message)
         if require_intent:
             links = state.get("links", {})
             items = state.get("requests", {})
             invalid = [op for op in kept if links.get(op.id) not in items or mismatch(items[links[op.id]], op)]
             kept = [op for op in kept if op not in invalid]
             notes.extend(f"Chưa thể xác minh yêu cầu cho {op.preview}" for op in invalid)
-        if uncertain:
-            notes.append("Cần xác nhận đúng việc trước khi áp.")
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
         last = state["messages"][-1]
         if state.get("stopped"):
