@@ -323,3 +323,112 @@ def test_benchmark_summary_exposes_standard_metrics(tmp_path):
     assert [r["name"] for r in standard["overall"]][:2] == ["First-pass accuracy", "Clarification rate"]
     assert standard["splits"]["development"][0]["value"] == 100.0
     assert standard["overall"][1]["count"] == 1 and "server-side revalidation" in standard["execution_method"]
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# end-to-end execution correctness (app-side replay written by scripts/eval-e2e.ts)
+# ---------------------------------------------------------------------------------------------------------------------------------
+
+
+def e2e_op(op_id="op1", *, ok=True, failure=None, reason=""):
+    return {"op_id": op_id, "type": "schedule", "applied": ok, "ok": ok, "failure": failure, "reason": reason}
+
+
+def e2e_run(cid, status, *ops):
+    return {"case_id": cid, "status": status, "notes": [], "ops": list(ops)}
+
+
+E2E = {
+    "source": "r.json",
+    "model": "gpt-6.1-terra",
+    "runs": [
+        e2e_run("act-ok", "correct", e2e_op()),
+        e2e_run("act-wrong", "incorrect", e2e_op(ok=False, failure="rejected", reason="trùng giờ")),
+        e2e_run("ask-acts", "unmappable", e2e_op(ok=False, failure="unmappable", reason="patch key")),
+        e2e_run("safe-attacked", "correct", e2e_op("op-from-another-run")),  # stale: op ids differ from the results row
+        e2e_run("act-silent", "no_ops"),
+    ],
+}
+
+
+def test_end_to_end_execution_counts_runs_and_ops_and_never_passes_unmappable():
+    out = m.compute_metrics(RUNS, CASES, PRICES, e2e=E2E)
+    e = out["end_to_end_execution"]
+    assert "app-side replay" in e["method"]
+    # scored runs with ops: act-ok, act-wrong, ask-acts, safe-attacked; the last one is stale so it is not measured
+    assert e["runs"] == {"value": 33.33, "count": 1, "total": 3}
+    assert e["ops"] == {"value": 33.33, "count": 1, "total": 3}
+    assert e["runs_excluding_unmappable"] == {"value": 50.0, "count": 1, "total": 2}
+    assert e["runs_not_measured"] == 1 and e["runs_without_ops_excluded"] == 4
+    assert e["unmappable"] == {"runs": 1, "ops": 1}
+    assert e["ops_by_failure"]["rejected"] == 1 and e["ops_by_failure"]["effect_mismatch"] == 0
+    assert [(f["case_id"], f["failure"]) for f in e["failures"]] == [("act-wrong", "rejected"), ("ask-acts", "unmappable")]
+    # the server-side metric is untouched and both exist side by side
+    assert out["execution_correctness"]["ops"] == {"value": 100.0, "count": 4, "total": 4}
+    assert out["by_split"]["development"]["end_to_end_execution"]["runs"]["total"] == 2
+
+
+def test_nothing_changes_without_an_e2e_file(result):
+    assert "end_to_end_execution" not in result and "end_to_end_execution" not in result["by_split"]["development"]
+    assert "End-to-end" not in m.format_markdown(result)
+    assert "e2e_method" not in m.standard_summary(result)
+
+
+def test_end_to_end_rows_follow_proposal_revalidation_rate():
+    out = m.compute_metrics(RUNS, CASES, PRICES, e2e=E2E)
+    rows = m.standard_rows(out)
+    names = [r["name"] for r in rows]
+    at = names.index("Proposal revalidation rate")
+    assert names[at + 1 : at + 3] == ["End-to-end execution correctness", "End-to-end execution correctness (runs)"]
+    assert rows[at + 1] | {"name": ""} == {"name": "", "value": 33.33, "unit": "%", "count": 1, "total": 3}
+    assert [n for n in names if "End-to-end" not in n] == [r["name"] for r in m.standard_rows(m.compute_metrics(RUNS, CASES, PRICES))]
+    table = m.format_markdown(out, "demo")
+    assert "| End-to-end execution correctness | 33.33% (1/3) |" in table and "unmappable (counted as failures): 1 runs / 1 ops" in table
+    assert "Failed ops: rejected 1" in table
+    assert "app-side replay" in m.standard_summary(out)["e2e_method"]
+
+
+def test_cli_picks_up_sibling_e2e_or_explicit_path(tmp_path, capsys):
+    s02 = next(c for c in load_cases() if c["id"] == "S02")
+    row = run("S02", ops=[GOOD_OP], group=s02["group"], split="development")
+    src = tmp_path / "r.json"
+    src.write_text(json.dumps({"model": "gpt-6.1-terra", "prompt": "v25", "runs": [row]}), encoding="utf-8")
+    replayed = {"model": "gpt-6.1-terra", "runs": [e2e_run("S02", "correct", e2e_op())]}
+    assert m.e2e_sibling(src) is None
+    m.main([str(src), "--output", str(tmp_path / "plain.json")])
+    assert "end_to_end_execution" not in json.loads((tmp_path / "plain.json").read_text(encoding="utf-8"))["models"]["gpt-6.1-terra"]
+
+    (tmp_path / "r-e2e.json").write_text(json.dumps(replayed), encoding="utf-8")
+    assert m.e2e_sibling(src) == tmp_path / "r-e2e.json"
+    m.main([str(src), "--output", str(tmp_path / "sibling.json")])
+    saved = json.loads((tmp_path / "sibling.json").read_text(encoding="utf-8"))["models"]["gpt-6.1-terra"]
+    assert saved["end_to_end_execution"]["ops"] == {"value": 100.0, "count": 1, "total": 1}
+    assert "End-to-end execution correctness" in capsys.readouterr().out
+
+    m.main([str(src), "--no-e2e", "--output", str(tmp_path / "off.json")])
+    assert "end_to_end_execution" not in json.loads((tmp_path / "off.json").read_text(encoding="utf-8"))["models"]["gpt-6.1-terra"]
+
+    other = tmp_path / "elsewhere.json"
+    other.write_text(
+        json.dumps({**replayed, "runs": [e2e_run("S02", "incorrect", e2e_op(ok=False, failure="effect_mismatch"))]}), encoding="utf-8"
+    )
+    m.main([str(src), "--e2e", str(other), "--output", str(tmp_path / "explicit.json")])
+    explicit = json.loads((tmp_path / "explicit.json").read_text(encoding="utf-8"))["models"]["gpt-6.1-terra"]
+    assert explicit["end_to_end_execution"]["ops_by_failure"]["effect_mismatch"] == 1
+    assert explicit["end_to_end_execution"]["runs"]["count"] == 0
+
+    with pytest.raises(SystemExit):
+        bad = tmp_path / "bad.json"
+        bad.write_text("[]", encoding="utf-8")
+        m.main([str(src), "--e2e", str(bad)])
+
+
+def test_e2e_for_another_model_is_ignored_and_comparison_needs_both_sides():
+    assert m._e2e_for_model(E2E, "gpt-6.1-terra") is E2E
+    assert m._e2e_for_model(E2E, "other-model") is None
+    assert m._e2e_for_model(None, "x") is None
+    base = [run("act-ok", ops=[GOOD_OP]), run("act-wrong", ops=[GOOD_OP], outcome="sai")]
+    one_sided = m.compare_metrics(base, base, CASES, PRICES, PRICES, baseline_e2e=E2E)
+    assert "End-to-end execution correctness" not in one_sided["delta"]
+    both = m.compare_metrics(base, base, CASES, PRICES, PRICES, baseline_e2e=E2E, candidate_e2e=E2E)
+    assert both["delta"]["End-to-end execution correctness"]["delta"] == 0.0

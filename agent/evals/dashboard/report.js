@@ -105,7 +105,8 @@ function renderStandard(run, comparison) {
     }
     return tr;
   }));
-  byId("standard-note").textContent = `Proposal revalidation rate is a ${standard.execution_method}. Infra errors are excluded from every rate.`;
+  const e2eNote = standard.e2e_method ? ` End-to-end execution correctness is an ${standard.e2e_method}.` : "";
+  byId("standard-note").textContent = `Proposal revalidation rate is a ${standard.execution_method}.${e2eNote} Infra errors are excluded from every rate.`;
 }
 
 function renderOverview(run) {
