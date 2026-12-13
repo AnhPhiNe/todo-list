@@ -20,10 +20,11 @@ from langgraph.types import interrupt
 from . import memory
 from .budget import BUDGET_STOP_TEXT
 from .images import sized_content, with_turn_image
-from .intent import TurnReview, compact_schema, mismatch, words
+from .intent import TurnReview, action_of, compact_schema, mismatch, words
 from .intent import schema as intent_schema
 from .prompts import DEFAULT_MAX_STEPS, INTENT_POLICY, context_prompt, static_prompt
 from .schemas import Memory, Op, Snapshot
+from .timeparse import fold
 from .tools import (
     BY_NAME,
     FLAG_KEYS,
@@ -94,7 +95,8 @@ class State(TypedDict, total=False):
     requests: dict[str, dict[str, Any]]
     links: dict[str, str]
     failures: dict[str, int]
-    lines_checked: bool
+    lines_hint: str
+    adopted: dict[str, list[str]]
     stopped: bool
     decisions: list[dict[str, Any]] | None
     # lượt này người dùng gửi kèm một ảnh; bản thân ảnh không nằm trong trạng thái (xem images.current_image)
@@ -111,6 +113,7 @@ def _validate_ops(
     windows: dict[str, list[list[int]]] | None,
     user_message: str,
     slots: dict[str, set[tuple[str, int, int]]],
+    memory_message: str | None = None,
 ) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
@@ -176,7 +179,8 @@ def _validate_ops(
                 task_seen = t.id
                 flags = update_flags(ctx, a, t)
         elif op.type == "remember":
-            err = remember_error(ctx, a, ctx.ops)
+            said = ctx if memory_message is None else Ctx(snap=snap, user_message=memory_message)
+            err = remember_error(said, a, ctx.ops)
         elif op.type == "forget":
             err = forget_error(ctx, a.get("memory_id", ""), ctx.ops)
         elif op.type == "add_task":
@@ -262,11 +266,16 @@ def _validate_ops(
 
 
 def guard_ops(
-    snap: Snapshot, ops: list[Op], windows: dict[str, list[list[int]]] | None = None, user_message: str = ""
+    snap: Snapshot,
+    ops: list[Op],
+    windows: dict[str, list[list[int]]] | None = None,
+    user_message: str = "",
+    memory_message: str | None = None,
 ) -> tuple[list[Op], list[str]]:
+    """memory_message: what a remembered quote must come from (the previous message only after an explicit yes)."""
     # Reuse the exact occurrence intervals visited by validation; never replay the full plan per rule.
     slots: dict[str, set[tuple[str, int, int]]] = {}
-    kept, notes = _validate_ops(snap, ops, windows, user_message, slots)
+    kept, notes = _validate_ops(snap, ops, windows, user_message, slots, memory_message)
     rules = [Memory.model_validate({**op.args, "id": op.id}) for op in kept if op.type == "remember" and op.args.get("rule")]
     if not rules:
         return kept, notes
@@ -528,6 +537,8 @@ def build_graph(
         last = state["messages"][-1]
         review = TurnReview(state, require_intent, ablate != "correction")
         review.previous = open_request(state["messages"])
+        review.memory_message = last_user_text(state["messages"], memory=True)
+        review.confirmed = bool(review.previous) and review.memory_message != current_text(state["messages"])
         out: list[ToolMessage] = []
         results: list[dict[str, Any]] = []
         calls = getattr(last, "tool_calls", []) or []
@@ -546,7 +557,8 @@ def build_graph(
             "requests": review.requests,
             "links": review.links,
             "failures": review.failures,
-            "lines_checked": review.lines_checked,
+            "lines_hint": review.lines_hint,
+            "adopted": review.adopted,
             "stopped": review.stopped,
             "tools_ms": state.get("tools_ms", 0) + 1000 * (time.perf_counter() - started),
             "ops": [o.model_dump() for o in ctx.ops],
@@ -580,11 +592,14 @@ def build_graph(
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
         snap = view(state)
         message = last_user_text(state["messages"])
-        kept, notes = guard_ops(snap, ops, state.get("windows"), message)
+        kept, notes = guard_ops(snap, ops, state.get("windows"), message, last_user_text(state["messages"], memory=True))
         if require_intent:
             links = state.get("links", {})
             items = state.get("requests", {})
-            invalid = [op for op in kept if links.get(op.id) not in items or mismatch(items[links[op.id]], op)]
+            adopted = state.get("adopted") or {}
+            invalid = [
+                op for op in kept if links.get(op.id) not in items or mismatch(items[links[op.id]], op, adopted.get(links[op.id], ()))
+            ]
             kept = [op for op in kept if op not in invalid]
             notes.extend(f"Bỏ đề xuất “{op.preview}”: chưa khớp yêu cầu" for op in invalid)
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
@@ -659,13 +674,26 @@ def build_graph(
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 
 
+_LIST_LINE = re.compile(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+\S")
 STOP_TEXT = "Mình chưa chắc đã hiểu đúng ý bạn. Bạn nói rõ giúp mình việc nào và vào lúc nào nhé?"
 PENDING_MARK = "[Kết quả: người dùng chưa duyệt"
 # Trả lời ngắn cho một câu hỏi ("Có", "Ừ nhớ đi", "Buổi tối cơ") mang theo câu người dùng ngay trước. Đếm từ, không đọc chữ.
 SHORT_REPLY_WORDS = 6
 # Công cụ đọc phục vụ soạn nháp. Lượt có công cụ đọc khác (tóm tắt ngày, thống kê…) là lượt cần mô hình viết câu trả lời.
 DRAFT_READS = frozenset({"declare_requests", "get_tasks", "find_free_slots", "resolve_when", "get_calendar"})
-SIMPLE_OPS = frozenset({"add_task", "schedule", "move", "update_task", "complete", "remember", "forget"})
+# Ghi nhớ, quên luôn để mô hình chốt: câu trả lời phải nói rõ đã hiểu đúng điều cần nhớ.
+SIMPLE_OPS = frozenset({"add_task", "schedule", "move", "update_task", "complete"})
+# Một lời đồng ý rõ ràng (tập đóng, sau khi bỏ dấu và dấu câu). Chỉ sau lời này mới được ghi nhớ điều nói ở câu trước;
+# "Thôi khỏi", "Không cần đâu", "Đừng"… không bao giờ mở được ghi nhớ.
+AFFIRMATIVE = frozenset(
+    {
+        "co", "u", "um", "uh", "uhm", "ok", "oke", "okay", "okie", "vang", "da", "da co", "dong y", "duoc", "dc",
+        "dung roi", "u dung roi", "co dung roi", "nho di", "nho luon", "nho giup minh", "luu di", "luu luon", "co nho di",
+        "co nho luon", "u nho di", "u nho luon", "ok nho di", "ok nho luon", "co luu di", "u luu di", "ok luu di",
+        "duoc nho di", "dong y nho di",
+    }
+)  # fmt: skip
+_POLITE = frozenset({"nhe", "nha", "a", "ban", "minh", "nhe ban", "di ban", "luon nhe"})
 
 
 def _previous_turn(messages: list[AnyMessage]) -> tuple[str, str] | None:
@@ -681,10 +709,10 @@ def _previous_turn(messages: list[AnyMessage]) -> tuple[str, str] | None:
 
 
 def _asked(reply: str) -> bool:
-    """Lượt trước kết thúc bằng câu hỏi và không có đề xuất nào đã áp hay bị bỏ."""
+    """Lượt trước kết thúc bằng câu hỏi và không có đề xuất nào đã áp hay bị bỏ (chưa duyệt thì vẫn tính)."""
     prose, marker, _ = reply.partition("[Kết quả:")
     lines = [line for line in prose.strip().splitlines() if line.strip()]
-    return not marker and bool(lines) and "?" in lines[-1]
+    return (not marker or PENDING_MARK in reply) and bool(lines) and "?" in lines[-1]
 
 
 def open_request(messages: list[AnyMessage]) -> str:
@@ -696,27 +724,42 @@ def open_request(messages: list[AnyMessage]) -> str:
     return said if PENDING_MARK in reply or _asked(reply) else ""
 
 
-def last_user_text(messages: list[AnyMessage]) -> str:
-    """Câu người dùng gửi ở lượt này. Trả lời ngắn cho câu hỏi của Trợ lý thì kèm câu người dùng ngay trước đó, để
-    Trợ lý hỏi "nhớ luôn không?" rồi người dùng đồng ý vẫn ghi nhớ được. Lời của Trợ lý không bao giờ được tính;
-    từ chối ghi nhớ vẫn bị công cụ ghi nhớ chặn."""
+def affirmative(reply: str) -> bool:
+    """Câu trả lời là một lời đồng ý trong tập đóng ("Có", "Ừ nhớ đi", "Ok nhé"), không phải từ chối hay ý khác."""
+    text = " ".join(re.sub(r"[^a-z0-9]+", " ", fold(reply)).split())
+    return text in AFFIRMATIVE or any(text.endswith(" " + tail) and text[: -len(tail) - 1] in AFFIRMATIVE for tail in _POLITE)
+
+
+def current_text(messages: list[AnyMessage]) -> str:
     said = [text_of(m.content) for m in messages if isinstance(m, HumanMessage)]
-    if not said:
-        return ""
+    return said[-1] if said else ""
+
+
+def last_user_text(messages: list[AnyMessage], *, memory: bool = False) -> str:
+    """Câu người dùng gửi ở lượt này. Trả lời ngắn cho câu hỏi của Trợ lý ("Buổi tối cơ.") thì kèm câu người dùng ngay
+    trước đó. Lời của Trợ lý không bao giờ được tính.
+
+    memory=True: điều được ghi nhớ chỉ được lấy từ câu trước khi câu này là lời đồng ý rõ ràng ("Có", "Ừ nhớ đi"); từ
+    chối ("Thôi khỏi", "Không cần đâu") hay trả lời khác thì chỉ còn câu hiện tại."""
+    said = current_text(messages)
     previous = _previous_turn(messages)
-    if previous and _asked(previous[1]) and len(words(said[-1])) <= SHORT_REPLY_WORDS:
-        return previous[0] + " " + said[-1]
-    return said[-1]
+    if previous and _asked(previous[1]) and len(words(said)) <= SHORT_REPLY_WORDS and (not memory or affirmative(said)):
+        return previous[0] + " " + said
+    return said
 
 
 def simple_turn(messages: list[AnyMessage], calls: list[dict], results: list[dict], ctx: Ctx, review: TurnReview) -> bool:
     """Lượt một yêu cầu, một bản nháp sạch vừa tạo ở vòng này: không còn gì để mô hình nói thêm."""
     if len(review.requests) != 1 or len(ctx.ops) != 1 or ctx.withdrawn_drafts or ctx.withdraw_pending:
         return False
+    if review.previous:
+        return False  # lượt nối tiếp lượt trước: để mô hình chốt và nói rõ
     item = next(iter(review.requests.values()))
     op = ctx.ops[0]
     if item["scope"] != "single" or review.links.get(op.id) not in review.requests or op.type not in SIMPLE_OPS:
         return False
+    if action_of(op) != item["action"]:
+        return False  # bản nháp khác thao tác đã khai báo (vd. thêm mới thành xếp việc có sẵn): để mô hình giải thích
     if op.risk != "low" or any(key in op.args for key in (*FLAG_KEYS, "incompatible_with")):
         return False
     if op.type == "add_task" and op.args.get("start") is None:
@@ -726,7 +769,8 @@ def simple_turn(messages: list[AnyMessage], calls: list[dict], results: list[dic
     if any(r.get("error") for r in results) or not all(c["name"] == "declare_requests" or c["name"].startswith("propose_") for c in calls):
         return False
     current = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
-    if "?" in text_of(messages[current].content):
+    message = text_of(messages[current].content)
+    if "?" in message or len(_LIST_LINE.findall(message)) > 1:
         return False
     used = {c["name"] for m in messages[current:] for c in (getattr(m, "tool_calls", None) or [])}
     return all(name in DRAFT_READS or name.startswith("propose_") for name in used)
