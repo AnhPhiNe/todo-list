@@ -37,9 +37,9 @@ def script(body):
             tool_calls("finalize_plan", [{"ready_ids": ["op1"]}]),
         ]
     if body["message"].startswith("Gọi Nộp báo cáo"):
-        # Hai việc cùng tên: mô hình chọn, thẻ ghi ngày giờ của việc được chọn để người dùng nhận ra.
+        # Hai việc cùng tên khác giờ, người dùng không nói giờ: mô hình đoán một việc thì bị chặn (cần evidence), phải hỏi lại.
         link = {"alias": "Rồng Đỏ", "task_id": "one", "text": "Rồng Đỏ là Nộp báo cáo", "quote": body["message"]}
-        return [tool_calls("propose_remember", [link]), tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]
+        return [tool_calls("propose_remember", [link]), AIMessage("Bạn chọn buổi nào?")]
     if body["message"].startswith("Lên lịch đọc"):
         requests = tool_calls(
             "declare_requests",
@@ -92,12 +92,12 @@ def script(body):
             tool_calls("finalize_plan", [{"ready_ids": [], "save_without_time_ids": ["op1", "op2"]}]),
         ]
     if body["message"].startswith("Xếp làm deck"):
-        # Yêu cầu xếp việc có sẵn (sổ yêu cầu khai báo schedule) không thể thành thêm việc mới; mô hình hỏi lại.
+        # "deck" không phải chữ nào trong tên việc: get_tasks chỉ đưa ứng viên dự phòng, mô hình đoán "slide" thì bị chặn.
         request = {"id": "deck", "action": "schedule", "quote": body["message"], "date": day, "start": "17:00"}
         return [
             tool_calls("declare_requests", [{"items": [request]}]),
             tool_calls("get_tasks", [{"query": "làm deck"}]),
-            tool_calls("propose_add_task", [{"title": "Làm deck", "date": day, "start": "17:00"}]),
+            tool_calls("propose_schedule", [{"task_id": "slide", "date": day, "start": "17:00"}]),
             AIMessage("Bạn muốn xếp slide nhóm hay slide khách hàng?"),
         ]
     if body["message"].startswith("Đừng ghi nhớ"):
@@ -107,10 +107,10 @@ def script(body):
             AIMessage("Chưa lưu luật."),
         ]
     if body["message"].startswith("Từ giờ đừng xếp sau"):
-        # Trích ngắn và giờ sai: mã không so giờ với câu nữa, thẻ ghi đúng giờ của luật để người dùng bỏ qua.
+        # Trích ngắn bỏ mất giờ, luật ghi 08:00: giờ của luật phải là chữ số người dùng nói (18), nên bị chặn.
         quote = "Từ giờ đừng xếp"
         rule = {"text": quote, "quote": quote, "rule_type": "no_after", "end": "08:00"}
-        return [tool_calls("propose_remember", [rule]), tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]
+        return [tool_calls("propose_remember", [rule]), AIMessage("Chưa lưu luật.")]
     if body["message"].startswith("Email nhãn Work"):
         draft = tool_calls("propose_add_task", [{"title": "Email", "date": day, "start": "17:00", "label_id": "work", "duration": 30}])
         return [draft, tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]

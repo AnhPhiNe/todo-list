@@ -1,8 +1,8 @@
 """Chọn việc: mô hình chọn từ danh sách ứng viên gọn của get_tasks, mã chỉ xác minh.
 
 Hồi quy cho các ca v25 hỏi lại thừa (ED091, ED095, ED106, ED145, ED147, ED148, ED153): người dùng đã nói rõ việc nào mà công cụ
-vẫn trả "Có nhiều việc phù hợp". Việc trùng hệt tên cũng do mô hình chọn: mã không đoán theo chữ trong câu, còn thẻ duyệt ghi
-ngày giờ gốc của việc được chọn để người dùng nhận ra chọn sai.
+vẫn trả "Có nhiều việc phù hợp". Việc trùng hệt tên: mô hình chỉ chọn được một bản khi evidence (trường đã lưu người dùng nói)
+chỉ ra đúng bản đó; không thì NEED_CONFIRMATION. Thẻ duyệt ghi thêm các trường phân biệt (ngày giờ, thời lượng, nhãn).
 """
 
 import json
@@ -68,7 +68,7 @@ def test_negated_alternative_is_not_ambiguous(snap):
     assert result["ok"]
 
 
-# ------------------------------------------------------------------ trùng hệt tên: mô hình chọn, thẻ ghi ngày giờ gốc
+# ------------------------------------------------------------------ trùng hệt tên: cần evidence, thẻ ghi trường phân biệt
 
 
 def _gyms(snap):
@@ -79,12 +79,56 @@ def _gyms(snap):
     return snap
 
 
-@pytest.mark.parametrize(("tid", "where"), [("tue", "Thứ 3 24/11 09:00"), ("thu", "Thứ 5 26/11 09:00")])
-def test_identical_titles_are_chosen_by_the_model_and_named_with_their_original_time(snap, tid, where):
+@pytest.mark.parametrize(("tid", "where", "day"), [("tue", "Thứ 3 24/11 09:00", "3"), ("thu", "Thứ 5 26/11 09:00", "5")])
+def test_identical_titles_need_evidence_and_card_names_distinguishing_fields(snap, tid, where, day):
+    move = {"task_id": tid, "date": "2026-11-27", "start": "18:00", "user_specified": True}
     ctx = Ctx(snap=_gyms(snap), user_message="Dời buổi tập gym sang 18h nhé")
-    result = run_tool(ctx, "propose_move", {"task_id": tid, "date": "2026-11-27", "start": "18:00", "user_specified": True})
-    assert result["preview"] == f"Dời “Tập gym” ({where}) sang Thứ 6 27/11 18:00"
-    assert (ctx.ops[0].args["original_date"], ctx.ops[0].args["original_start"]) == (ctx.task(tid).date, 540)
+    error = run_tool(ctx, "propose_move", move)
+    assert (error["error_code"], error["retryable"]) == ("NEED_CONFIRMATION", False) and not ctx.ops
+    assert {c["id"] for c in error["candidates"]} == {"tue", "thu"}
+    ctx = Ctx(snap=snap, user_message=f"Dời buổi tập gym thứ {day} sang 18h nhé")
+    evidence = {"quote": f"tập gym thứ {day}", "date": ctx.task(tid).date}
+    result = run_tool(ctx, "propose_move", {**move, "evidence": evidence})
+    assert result["preview"] == f"Dời “Tập gym” ({where} · 60 phút · Công việc) sang Thứ 6 27/11 18:00"
+    args = ctx.ops[0].args
+    assert (args["original_date"], args["original_start"]) == (ctx.task(tid).date, 540)
+    assert args["peer_ids"] == [x for x in ("tue", "thu") if x != tid] and args["evidence"] == evidence
+
+
+def test_evidence_must_be_said_must_match_one_task_and_never_be_the_destination(snap):
+    snap = _gyms(snap)
+    move = {"task_id": "tue", "date": "2026-11-27", "start": "18:00", "user_specified": True}
+
+    def code(message, evidence, **extra):
+        return run_tool(Ctx(snap=snap, user_message=message), "propose_move", {**move, **extra, "evidence": evidence}).get("error_code")
+
+    # quote không có trong lời người dùng
+    assert code("Dời tập gym sang 18h", {"quote": "buổi thứ ba tuần này", "date": "2026-11-24"}) == "NEED_CONFIRMATION"
+    # evidence tả việc thu nhưng chọn tue
+    assert code("Dời tập gym thứ 5 sang 18h", {"quote": "tập gym thứ 5", "date": "2026-11-26"}) == "NEED_CONFIRMATION"
+    # ngày người dùng nói là ngày ĐÍCH (24/11): không chỉ ra việc nguồn
+    target = {"date": "2026-11-24", "start": "18:00"}
+    assert code("Dời tập gym sang thứ 3 lúc 18h", {"quote": "tập gym sang thứ 3", "date": "2026-11-24"}, **target) == "NEED_CONFIRMATION"
+    # giờ gốc 09:00 cả hai việc cùng có: không phân biệt được việc nào
+    assert code("Dời tập gym hôm trước sang 18h", {"quote": "tập gym hôm trước", "start": "09:00"}) == "NEED_CONFIRMATION"
+
+
+def test_evidence_selects_by_duration_and_interchangeable_peers_need_none(snap):
+    snap.tasks = [
+        _task(snap, "short", title="Gọi mẹ", duration=15),
+        _task(snap, "long", title="Gọi mẹ", duration=30),
+    ]
+    slot = {"date": "2026-11-23", "start": "10:00", "user_specified": True}
+    ctx = Ctx(snap=snap, user_message="Xếp gọi mẹ 30 phút lúc 10h mai")
+    assert run_tool(ctx, "propose_schedule", {"task_id": "short", **slot})["error_code"] == "NEED_CONFIRMATION"
+    wrong = run_tool(ctx, "propose_schedule", {"task_id": "short", **slot, "evidence": {"quote": "gọi mẹ 30 phút", "duration": 30}})
+    assert wrong["error_code"] == "NEED_CONFIRMATION"
+    ok = run_tool(ctx, "propose_schedule", {"task_id": "long", **slot, "evidence": {"quote": "gọi mẹ 30 phút", "duration": 30}})
+    assert ok["ok"] and ctx.ops[0].args["peer_ids"] == ["short"]
+    # bản giống hệt mọi trường: chọn bản nào cũng như nhau
+    snap.tasks = [_task(snap, "a", title="Gọi mẹ"), _task(snap, "b", title="Gọi mẹ")]
+    ctx = Ctx(snap=snap, user_message="Xếp gọi mẹ lúc 10h mai")
+    assert run_tool(ctx, "propose_schedule", {"task_id": "b", **slot})["ok"]
 
 
 def test_every_write_on_a_task_names_its_original_date_and_time(snap):
@@ -94,14 +138,18 @@ def test_every_write_on_a_task_names_its_original_date_and_time(snap):
     run_tool(ctx, "propose_schedule", {"task_id": "day", "date": "2026-11-25", "start": "07:00", "user_specified": True})
     run_tool(ctx, "propose_complete", {"task_id": "tue"})
     run_tool(ctx, "propose_update_task", {"task_id": "thu", "duration": 90})
+    # câu rỗng (gọi nội bộ): không kiểm evidence, nhưng thẻ vẫn ghi đủ trường phân biệt các việc cùng tên
     assert [op.preview for op in ctx.ops] == [
-        "Xếp “Tập gym” (Thứ 4 25/11, chưa có giờ) vào Thứ 4 25/11 07:00–08:00",
-        "Đánh dấu xong “Tập gym” (Thứ 3 24/11 09:00)",
-        "Sửa “Tập gym” (Thứ 5 26/11 09:00): thời lượng 90 phút",
+        "Xếp “Tập gym” (Thứ 4 25/11, chưa có giờ · 60 phút · Công việc) vào Thứ 4 25/11 07:00–08:00",
+        "Đánh dấu xong “Tập gym” (Thứ 3 24/11 09:00 · 60 phút · Công việc)",
+        "Sửa “Tập gym” (Thứ 5 26/11 09:00 · 60 phút · Công việc): thời lượng 90 phút",
     ]
     assert ctx.ops[0].args["original_date"] == "2026-11-25"
+    # xong một việc có bản cùng tên: thẻ không tích sẵn; app so lại ngày giờ gốc
+    assert ctx.ops[1].risk == "medium" and (ctx.ops[1].args["original_date"], ctx.ops[1].args["original_start"]) == ("2026-11-24", 540)
     ctx = Ctx(snap=snap)
-    assert run_tool(ctx, "propose_update_task", {"task_id": "thu", "discard": "task"})["preview"] == "Xóa “Tập gym” (Thứ 5 26/11 09:00)"
+    preview = run_tool(ctx, "propose_update_task", {"task_id": "thu", "discard": "task"})["preview"]
+    assert preview == "Xóa “Tập gym” (Thứ 5 26/11 09:00 · 60 phút · Công việc)"
     # việc trong Hộp việc chưa có ngày: không thêm gì sau tên
     snap.tasks = [_task(snap, "inbox", title="Gia hạn thẻ", duration=15)]
     ctx = Ctx(snap=snap)
@@ -129,9 +177,15 @@ def test_group_plan_with_identical_titles(snap):
     assert len(run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["s1", "s2"]})["placed"]) == 2
     # việc có ngày mà chưa có giờ: dòng của kế hoạch tuần cũng ghi ngày đó cạnh tên
     dated = next(op for op in ctx.ops if op.args["task_id"] == "s2")
-    assert dated.preview.startswith("Xếp “Soạn slide” (Thứ 3 24/11, chưa có giờ) vào ") and dated.args["original_date"] == "2026-11-24"
+    assert dated.preview.startswith("Xếp “Soạn slide” (Thứ 3 24/11, chưa có giờ") and dated.args["original_date"] == "2026-11-24"
+    assert all(op.args["group"] is True for op in ctx.ops)
+    # chọn một trong hai bản cùng tên khác thời lượng mà không có evidence: hỏi lại
     ctx = Ctx(snap=snap, user_message="Xếp slide vào tuần sau")
-    assert [row["id"] for row in run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["s1"]})["placed"]] == ["s1"]
+    error = run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["s1"]})
+    assert (error["error_code"], error["task_id"]) == ("NEED_CONFIRMATION", "s1") and not ctx.ops
+    plan_ev = {**plan, "task_ids": ["s1"], "evidence": {"s1": {"quote": "slide 30 phút", "duration": 30}}}
+    ctx = Ctx(snap=snap, user_message="Xếp slide 30 phút vào tuần sau")
+    assert [row["id"] for row in run_tool(ctx, "propose_week_plan", plan_ev)["placed"]] == ["s1"]
 
 
 async def test_group_request_end_to_end():

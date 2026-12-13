@@ -49,12 +49,10 @@ const MAX_AGENT_FOCUS = 1000;
 const MAX_AGENT_BUSY = 500;
 const MAX_AGENT_SERIES = 128;
 
+/** Khóa so tên việc: bỏ dấu, chữ thường, dấu câu thành khoảng trắng. Không gộp từ đồng nghĩa (khớp máy chủ: tools._norm). */
 export function taskNameKey(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ').trim()
-    .replace(/\b(slide deck|deck|slides|powerpoint|bai trinh chieu)\b/g, 'slide')
-    .replace(/\b(thu dien tu|e mail|mail)\b/g, 'email')
-    .replace(/\b(curriculum vitae|so yeu ly lich)\b/g, 'cv');
+    .replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 function capTasksForAgent(tasks: Task[], days: ReadonlySet<IsoDate>, today: IsoDate, message: string, memories: AppData['memories']): Task[] {

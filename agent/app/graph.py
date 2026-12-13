@@ -33,14 +33,18 @@ from .tools import (
     MAX_OPS,
     SERIES_OPS,
     Ctx,
+    alias_args,
+    destination_of,
     duplicate_draft,
     forget_error,
     label_args,
     openai_tool_schemas,
     past_deadline,
+    peers,
     remember_error,
     run_tool,
     slot_flags,
+    target_error,
     update_flags,
     update_task_error,
 )
@@ -107,6 +111,12 @@ def _snap(state: State) -> Snapshot:
     return Snapshot.model_validate(state["snapshot"])
 
 
+def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
+    """peer_ids tính lại trên ảnh chụp sạch (chỉ có khi có việc cùng tên), không tin danh sách có sẵn."""
+    ids = [p.id for p in peers(ctx, t)]
+    return {k: v for k, v in a.items() if k != "peer_ids"} | ({"peer_ids": ids} if ids else {})
+
+
 def _validate_ops(
     snap: Snapshot,
     ops: list[Op],
@@ -169,18 +179,35 @@ def _validate_ops(
                     err, flags = slot_flags(ctx, a["date"], a["start"], t.duration, t.id, user_specified, a.get("task_period"))
                     if not user_specified and a["date"] == t.due and past_deadline(a["date"], a["start"], t.duration, t.due, t.due_time):
                         err = "giờ tự xếp vượt giờ hạn chót"
+            elif "original_date" in a and (a.get("original_date") != t.date or a.get("original_start") != t.start):
+                err = "điều kiện ngày giờ gốc không khớp với việc"
+            if not err and t:
+                # bất biến 1 và 3 phát lại trên ảnh chụp sạch: kế hoạch tuần mang cờ group (chọn cả nhóm cùng tên)
+                kind = "plan" if "group" in a else op.type
+                found = target_error(ctx, kind, t.id, a.get("evidence"), a.get("group") is True, destination_of(op.type, a))
+                err = found["error"] if found else None
             if not err and t:
                 task_seen = t.id
+                a = _with_peers(ctx, a, t)
+                op = op.model_copy(update={"args": a})
         elif op.type == "update_task":
             err, t = update_task_error(ctx, a)
             if not err and t and t.id in seen_tasks:
                 err = "hai đề xuất cho cùng một việc"
+            if not err and t and (found := target_error(ctx, "update_task", t.id, a.get("evidence"), False, destination_of(op.type, a))):
+                err = found["error"]
             if not err and t:
+                a = _with_peers(ctx, a, t)
+                op = op.model_copy(update={"args": a})
                 task_seen = t.id
                 flags = update_flags(ctx, a, t)
         elif op.type == "remember":
             said = ctx if memory_message is None else Ctx(snap=snap, user_message=memory_message)
             err = remember_error(said, a, ctx.ops)
+            if not err and a.get("alias") is not None:
+                # alias_disambiguated chỉ đúng khi kiểm tra evidence vừa qua: tính lại, không tin cờ có sẵn
+                a = {k: v for k, v in a.items() if k not in ("alias_disambiguated", "peer_ids")} | alias_args(ctx, a)
+                op = op.model_copy(update={"args": a})
         elif op.type == "forget":
             err = forget_error(ctx, a.get("memory_id", ""), ctx.ops)
         elif op.type == "add_task":

@@ -119,22 +119,11 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         return;
       }
       if (mode === 'aliasCollision') {
-        // hai việc cùng tên: Trợ lý chọn, thẻ ghi ngày giờ của việc được chọn để người dùng nhận ra trước khi duyệt
+        // hai việc cùng tên khác giờ, người dùng không nói giờ: không có thẻ duyệt nào gắn biệt danh sai
         await ask('Gọi Nộp báo cáo là Rồng Đỏ');
-        const row = screen.getAllByRole('checkbox').find(el => !el.hasAttribute('aria-label'))!;
-        expect(row.closest('label')?.textContent).toContain(`Rồng Đỏ → Nộp báo cáo · ${day} 18:00`);
-        fireEvent.click(screen.getByRole('button',{name:'Duyệt tất cả'}));
-        await vi.waitFor(()=>expect(decisions).toHaveLength(1));
-        expect(useStore.getState().data.memories[0]).toMatchObject({ alias:'Rồng Đỏ', taskId:'one' });
-        return;
-      }
-      if (mode === 'incompleteQuote') {
-        // mã không còn so giờ của luật với câu: thẻ ghi đúng luật sẽ áp (08:00, mọi ngày, lâu dài) để người dùng thấy sai và bỏ qua
-        await ask('Từ giờ đừng xếp sau 18 giờ');
-        const row = screen.getAllByRole('checkbox').find(el => !el.hasAttribute('aria-label'))!;
-        expect(row.closest('label')?.textContent).toContain('luật: không xếp việc kết thúc sau 08:00, mọi ngày · lâu dài');
-        fireEvent.click(screen.getByRole('button',{name:'Bỏ qua'}));
-        await vi.waitFor(()=>expect(decisions).toHaveLength(1));
+        expect(useAssistant.getState().msgs.at(-1)?.text).toContain('buổi nào');
+        expect(useAssistant.getState().msgs.at(-1)?.steps[0].ok).toBe(false);
+        expect(screen.queryByRole('button',{name:/^Duyệt/})).toBeNull();
         expect(useStore.getState().data.memories).toHaveLength(0);
         return;
       }
@@ -183,8 +172,8 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         else expect(saved.map(t=>t.date).sort()).toEqual([day,'2026-12-11']);
         return;
       }
-      if (['uncertain','refusal'].includes(mode)) {
-        const messages = { uncertain:'Xếp làm deck hôm nay lúc 17h', refusal:'Đừng ghi nhớ việc mình bận sau 18 giờ' };
+      if (['uncertain','refusal','incompleteQuote'].includes(mode)) {
+        const messages = { uncertain:'Xếp làm deck hôm nay lúc 17h', refusal:'Đừng ghi nhớ việc mình bận sau 18 giờ', incompleteQuote:'Từ giờ đừng xếp sau 18 giờ' };
         await ask(messages[mode as keyof typeof messages]);
         const reply = useAssistant.getState().msgs.at(-1)!;
         expect(reply.error).toBeUndefined();
@@ -219,8 +208,10 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         const task = rows.find(el => el.closest('label')?.textContent?.includes('Tập đàn'))!;
         const memory = rows.find(el => el !== task)!;
         expect(task).not.toBeChecked();
-        expect(memory).toBeChecked();
-        if (mode === 'taskOnly') fireEvent.click(memory);
+        // luật tự áp lên mọi lần xếp sau: thẻ ghi khoảng bị chặn và để người dùng tự tích
+        expect(memory).not.toBeChecked();
+        expect(memory.closest('label')?.textContent).toContain('chặn 18:00–24:00 mọi ngày');
+        if (mode !== 'taskOnly') fireEvent.click(memory);
         if (mode !== 'ruleOnly') fireEvent.click(task);
         if (mode === 'both') {
           expect(screen.getByRole('alert')).toHaveTextContent('trái luật');
