@@ -1,4 +1,25 @@
-# Đối chiếu ngoại tuyến trước khi đánh giá v27
+# Đối chiếu ngoại tuyến trước khi đánh giá v28.1
+
+## Chấm lại bằng v28.1
+
+Đã tính lại từng điều kiện và kết quả từ hai tệp gốc, giữ nguyên câu trả lời của mô hình. Cả 510 bản ghi giữ nguyên điểm. Hai lần chạy có chung 166 ca nên tổng này có tính cả ca lặp.
+
+| Dữ liệu cũ | Đạt ngay | Hỏi lại ngoài kỳ vọng | Sai | Thao tác qua kiểm tra TypeScript |
+| --- | ---: | ---: | ---: | ---: |
+| v24, 166 ca | 165 | 0 | 1 | 201/201 |
+| v25, 344 ca phát triển | 325 | 10 | 9 | 340/340 |
+
+Chỉ 9 ca trong mỗi tệp bật kiểm tra trước hạn. Có 5 ca v24 và 7 ca v25 kiểm tra luật ghi nhớ. Test hồi quy riêng kiểm tra kết thúc đúng hạn, quá một phút và luật khác nhãn. Eval giả đã đi qua sổ yêu cầu và chỉ kiểm tra khả năng chạy luồng. Pytest có kiểm tra cấu trúc, số lượng và khả năng nạp cả hai tập dữ liệu. Không chạy suy luận hay chấm điểm trên 86 ca giữ riêng.
+
+Trên 166 ca chung, Python giữ nguyên 178/201 thao tác v24 và 176/198 thao tác v25. So với bộ kiểm tra v28, có thêm 6 và 5 thao tác mất cờ `user_specified` vì thiếu bằng chứng giờ bắt đầu theo quy tắc mới. Trong số đó, HV1 chuyển từ rủi ro thấp sang vừa cho cách viết “9 rưỡi tối”. Giờ của các thao tác này không đổi. Dữ liệu cũ thiếu liên kết từng yêu cầu với câu trích nên việc phát lại có thể yêu cầu xác nhận dư. Tỷ lệ giữ nguyên khác với tỷ lệ thực thi thành công trong ứng dụng.
+
+Để chấm lại, chạy lệnh sau trong thư mục `agent` với thư mục đầu ra mới. Công cụ từ chối ghi đè kết quả đã có. Khi chạy các lệnh phát lại bên dưới, dùng hai tệp đã chấm lại trong thư mục mới cho cả TypeScript và Python.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m evals.rescore evals/results/full166-20261212-163943.json evals/results/v25-430.json --out-dir evals/results/v28-1-rescored
+```
+
+## Mốc so sánh v27
 
 Ngày 13/12/2026. Hai tệp đã lưu dùng gpt-6.1-terra. Bảng chỉ tính 166 ca chung, không có lỗi hạ tầng bị loại. Chưa có số đo mô hình thật cho v27.
 

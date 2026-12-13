@@ -20,7 +20,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from .grounding import check_request
+from .grounding import check_request, explicit_start, source_for, without_reminder
 from .schemas import DayCode, IsoDate, Op
 from .timeparse import PERIODS, Period, fold
 from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, _duration_minutes, run_tool
@@ -253,7 +253,7 @@ def undeclared_duration(item: dict[str, Any]) -> str | None:
     if item["action"] not in DURATION_ACTIONS or item.get("duration") is not None:
         return None
     hours = {item[key] // 60 + shift for key in ("start", "end") if item.get(key) is not None for shift in (0, -12)}
-    tokens = fold(item["quote"]).split()
+    tokens = fold(without_reminder(item["quote"])).split()
     for i, token in enumerate(tokens):
         lead = re.match(r"[0-9]+", token)
         if not lead:
@@ -501,6 +501,11 @@ class TurnReview:
     def said(self, ctx: Ctx) -> str:
         return ctx.user_message if self.current is None else self.current
 
+    def source(self, ctx: Ctx, item: dict) -> str:
+        if self.fixed:
+            return item["quote"]
+        return source_for(self.said(ctx), item["quote"])
+
     def review_final(self, ctx: Ctx, raw: dict) -> dict | None:
         if raw.get("confirm"):
             if error := self.review_record(ctx, raw):
@@ -536,7 +541,11 @@ class TurnReview:
         said = content(self.said(ctx)) | content(self.carry.previous)
         if not supported(content(record["intent"]["quote"]), said):
             return failure("INVALID_ARGUMENT", "confirm.intent.quote phải lấy từ lời người dùng.")
-        if issue := check_request(record["intent"], record["intent"]["quote"], ctx.today):
+        intent = record["intent"]
+        origin = self.said(ctx)
+        if not supported(content(intent["quote"]), content(origin)) and self.carry.previous:
+            origin = self.carry.previous
+        if issue := check_request(intent, source_for(origin, intent["quote"]), ctx.today):
             return failure("EVIDENCE_MISMATCH", issue)
         target = record["intent"].get("target_id")
         known = {t.id for t in ctx.snap.tasks} | {s.id for s in ctx.snap.task_series} | {m.id for m in ctx.snap.memories}
@@ -562,7 +571,7 @@ class TurnReview:
             for key, item in requests.items():
                 if key in self.requests:
                     continue
-                source = self.said(ctx) if len(requests) == 1 and not other and not self.carried else item["quote"]
+                source = self.source(ctx, item)
                 if issue := check_request(item, source, ctx.today):
                     return failure("EVIDENCE_MISMATCH", issue, intent_id=key)
             self.requests, self.other = requests, other
@@ -586,6 +595,12 @@ class TurnReview:
                 return error
         ctx.declared_action = self.requests[key]["action"] if writing and key in self.requests else None
         ctx.declared_group = bool(writing and key in self.requests and self.requests[key]["scope"] == "group")
+        if raw.get("user_specified") and name in {"propose_schedule", "propose_move", "propose_add_task"} and key in self.requests:
+            from .tools import _clock_value
+
+            item = self.requests[key]
+            if not explicit_start(self.source(ctx, item), item["action"], _clock_value(raw.get("start"))):
+                raw.pop("user_specified")
         # Compare explicit consent with the normalized arguments before generic rule validation.
         if self.fixed and name == "propose_remember" and key in self.requests:
             from .tools import ProposeRememberArgs
@@ -616,10 +631,10 @@ class TurnReview:
                 reason = mismatch(self.requests[key], op, self.adopted.get(key, ())) if self.requests else None
                 if not reason and self.requests and op.type in {"schedule", "add_task", "move", "update_task"}:
                     item = self.requests[key]
-                    source = self.said(ctx) if len(self.requests) == 1 and not self.other and not self.carried else item["quote"]
+                    source = self.source(ctx, item)
                     # An omitted field must not let an inconsistent draft bypass the declaration check.
-                    effective = {**item, **{k: op.args[k] for k in ("date", "start", "duration") if k in op.args}}
-                    reason = check_request(effective, source, ctx.today)
+                    effective = {**item, **{k: op.args[k] for k in ("title", "date", "start", "duration", "remind_before") if k in op.args}}
+                    reason = check_request(effective, source, ctx.today, draft=True)
                 if not reason and self.blocked and mismatch(self.blocked, op) is None:
                     reason = "Người dùng chưa đồng ý đề xuất đã hỏi ở lượt trước. Không tạo lại; làm theo câu hiện tại hoặc hỏi lại."
                 if reason:

@@ -20,6 +20,7 @@ from langgraph.types import interrupt
 
 from . import memory
 from .budget import BUDGET_STOP_TEXT
+from .grounding import compound, explicit_start, source_for
 from .images import sized_content, with_turn_image
 from .intent import MEMORY, TurnReview, action_of, compact_schema, content, declared_digits, mismatch, words
 from .intent import schema as intent_schema
@@ -129,6 +130,7 @@ def _validate_ops(
     user_message: str,
     slots: dict[str, set[tuple[str, int, int]]],
     memory_message: str | None = None,
+    quotes: dict[str, str] | None = None,
 ) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
@@ -147,6 +149,14 @@ def _validate_ops(
         task_seen: str | None = None
         t = None
         flags: dict[str, Any] = {}
+        if (
+            user_message
+            and op.type in {"schedule", "move", "add_task"}
+            and a.get("user_specified")
+            and not explicit_start(source_for(user_message, (quotes or {}).get(op.id, user_message)), op.type, a.get("start"))
+        ):
+            a = {k: v for k, v in a.items() if k != "user_specified"}
+            op = op.model_copy(update={"args": a})
         user_specified = a.get("user_specified") is True
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
@@ -309,11 +319,12 @@ def guard_ops(
     windows: dict[str, list[list[int]]] | None = None,
     user_message: str = "",
     memory_message: str | None = None,
+    quotes: dict[str, str] | None = None,
 ) -> tuple[list[Op], list[str]]:
     """memory_message: what a remembered quote must come from (the previous message only after an explicit yes)."""
     # Reuse the exact occurrence intervals visited by validation; never replay the full plan per rule.
     slots: dict[str, set[tuple[str, int, int]]] = {}
-    kept, notes = _validate_ops(snap, ops, windows, user_message, slots, memory_message)
+    kept, notes = _validate_ops(snap, ops, windows, user_message, slots, memory_message, quotes)
     rules = [Memory.model_validate({**op.args, "id": op.id}) for op in kept if op.type == "remember" and op.args.get("rule")]
     if not rules:
         return kept, notes
@@ -645,10 +656,11 @@ def build_graph(
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
         snap = view(state)
         bound_turn = binding(state["messages"])
-        kept, notes = guard_ops(snap, ops, state.get("windows"), bound_turn.message, bound_turn.memory_message)
+        links = state.get("links", {})
+        items = state.get("requests", {})
+        quotes = {oid: items[key]["quote"] for oid, key in links.items() if key in items}
+        kept, notes = guard_ops(snap, ops, state.get("windows"), bound_turn.message, bound_turn.memory_message, quotes)
         if require_intent:
-            links = state.get("links", {})
-            items = state.get("requests", {})
             adopted = state.get("adopted") or {}
             invalid = [
                 op for op in kept if links.get(op.id) not in items or mismatch(items[links[op.id]], op, adopted.get(links[op.id], ()))
@@ -922,7 +934,7 @@ def simple_turn(messages: list[AnyMessage], calls: list[dict], results: list[dic
     # Câu hỏi hay nhiều dòng: để mô hình chốt và trả lời rõ. Phủ định, loại trừ, yêu cầu ghép do lời khai (other,
     # nhiều mục) và kiểm câu trích phủ hết lời người dùng bắt, không đoán bằng danh sách từ.
     said = review.said(ctx)
-    if "?" in said or "\n" in said:
+    if "?" in said or compound(said):
         return False
     if item["scope"] != "single" or review.links.get(op.id) not in review.requests or op.type not in SIMPLE_OPS:
         return False
