@@ -1,0 +1,266 @@
+/* Nhịp · Hộp việc · lớp "Mặt hồ" (13/12/2026) — nạp sau hop-viec-moi.css
+ * Ý: danh sách nằm trên mặt nước dưới một dải chân trời; nút và pill bo tròn, viền ánh sáng; chuyển động có ý nghĩa. */
+
+/* ---------- nền: nước sâu, tranh lùi xa ---------- */
+body[data-page=hop-viec] #land{filter:blur(30px) brightness(.5) saturate(1.15);transform:scale(1.18)}
+#shore[data-page=hop-viec]:not(.focused,.view) .shade{background:radial-gradient(90% 50% at 62% 0%,#3a3a7a40,transparent 70%),linear-gradient(180deg,#0c1230a6,#0a0f28e0 45%,#080c22f5)}
+#box{--ink:#f6efe6;--soft:#d9cfe2;--dim:#b3a8c4;--sand:#ffe2bd;padding-top:28px}
+
+/* ---------- hệ nút và pill ---------- */
+.pill,.chip,.slot,.seed,.fBtn,.boxTools .tool,#box .glass,.donEnd .glass,.fActs button,.fEnd .glass,.seg{
+  border:1px solid transparent!important;
+  background:linear-gradient(180deg,#ffffff16,#ffffff06) padding-box,linear-gradient(160deg,#ffffff5c,#ffffff14 45%,#ffffff08) border-box!important;
+  backdrop-filter:blur(10px);color:var(--ink,#f6efe6);border-radius:999px!important;
+  transition:transform .15s,box-shadow .2s,background .2s}
+.pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;font-size:13px;white-space:nowrap}
+.pill svg,.chip svg{width:15px;flex:none}
+.pill:hover,.chip:hover,.slot:hover,.seed:hover,.fBtn:hover,.boxTools .tool:hover,#box .glass:hover,.donEnd .glass:hover,.fActs button:hover,.fEnd .glass:hover{
+  background:linear-gradient(180deg,#ffffff24,#ffffff0c) padding-box,linear-gradient(160deg,#ffe7c8aa,#ffffff1c 50%,#ffffff10) border-box!important;transform:translateY(-1px)}
+.pill[aria-pressed=true],.chip[aria-pressed=true],.fBtn[aria-pressed=true],.seg button[aria-pressed=true]{
+  background:linear-gradient(180deg,#ffedd2,#ffc897) padding-box,linear-gradient(180deg,#fff6e8,#f0ad7d) border-box!important;color:#2b1c22!important;
+  box-shadow:0 8px 22px -10px #ffb07add,inset 0 1px 0 #fffc}
+.pill[aria-pressed=true] small,.chip[aria-pressed=true] small{color:#6b4c52}
+:is(.pill,.chip,.slot,.seed,.fBtn,.tool,.glass,.cta):active{transform:scale(.96)!important}
+/* nút chính: viên mặt trời */
+#capGo,#box .cta,.donEnd .cta,.fEnd .cta,.emptyBox .cta{
+  border:0;border-radius:999px!important;color:#2a1b22!important;font-weight:600;
+  background:linear-gradient(180deg,#ffeccd,#ffc493)!important;
+  box-shadow:0 10px 26px -10px #ffad78e6,inset 0 1px 0 #ffffffc0,inset 0 -2px 0 #e59c6e55;transition:transform .15s,box-shadow .2s}
+#capGo:hover,#box .cta:hover,.donEnd .cta:hover,.fEnd .cta:hover{transform:translateY(-1px);box-shadow:0 14px 30px -10px #ffad78,inset 0 1px 0 #fff,inset 0 -2px 0 #e59c6e55}
+.cta svg{width:17px}
+.chip{min-height:36px;padding:0 13px}
+.slot{min-height:42px;padding:0 16px}
+.slot.hint{box-shadow:0 0 0 3px #ffdcaa2e,0 8px 22px -12px #ffb07a!important;background:linear-gradient(180deg,#ffe2bd26,#ffe2bd0a) padding-box,linear-gradient(160deg,#ffe2bd,#ffe2bd44) border-box!important}
+.seg{padding:3px;gap:2px}
+.seg button{border-radius:999px;min-height:32px;padding:0 12px}
+.boxTools .tool{min-height:40px;padding:0 15px}
+.boxTools .tool.ico{width:40px;padding:0}
+
+/* ---------- pill thông tin trong dòng việc ---------- */
+.due,.hot,.tmeta .stale,.mini>span:not(.lab){display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:12px;line-height:1;white-space:nowrap}
+.due{color:#ffe6c6;background:#ffd9a812;box-shadow:inset 0 0 0 1px #ffd9a83a}
+.due.bad{color:#ffc6b8;background:#ff8f7a1f;box-shadow:inset 0 0 0 1px #ff8f7a52}
+.hot{color:#2a1720!important;background:linear-gradient(180deg,#ffc3ae,#ff9e88);font-weight:600;box-shadow:0 4px 12px -6px #ff8f7a}
+.tmeta .stale{color:#cfc4e6;font-style:normal;box-shadow:inset 0 0 0 1px #cfc4e640;background:none;border:0}
+.tmeta .stale:before{content:'';width:5px;height:5px;border-radius:50%;background:#cfc4e6;margin-right:6px;opacity:.7}
+.dm{color:var(--dim)}
+.lab{color:var(--soft)}
+
+/* ---------- dải chân trời ---------- */
+.pano{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:18px;min-height:300px;margin:0;padding:76px 32px 60px;border-radius:30px;overflow:hidden;isolation:isolate;
+  box-shadow:0 34px 60px -34px #000d,inset 0 0 0 1px #ffffff1f,inset 0 1px 0 #ffffff2e}
+.panoImg{position:absolute;inset:0;z-index:-3;background-size:cover;background-position:72% 64%;transform:scale(1.03);animation:breathe 26s ease-in-out infinite alternate}
+.pano:before{content:'';position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,#0a0f2e14 0,transparent 30%,#0d133099 74%,#0d1331f2 100%),linear-gradient(90deg,#0a0f2ec0,#0a0f2e40 48%,transparent 70%)}
+.ripple{position:absolute;left:0;right:0;bottom:0;height:42%;z-index:-1;opacity:.55;pointer-events:none;
+  background:repeating-linear-gradient(180deg,transparent 0 9px,#ffe2bd12 9px 10px);background-size:100% 40px;
+  -webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);animation:tide 7s linear infinite}
+@keyframes tide{to{background-position:0 40px}}
+@keyframes breathe{to{transform:scale(1.09) translateX(-1.5%)}}
+.panoText{min-width:0}
+.pano h1{font:400 58px/1.02 var(--serif);letter-spacing:-.015em;margin:0;color:#fff8ee;text-shadow:0 2px 30px #0a0f2e}
+.pano #boxSum{margin:10px 0 0;font-size:15px;color:#f1e7da;text-shadow:0 1px 10px #0a0f2e}
+.pano .boxTools{position:absolute;top:18px;right:18px}
+.flies{position:absolute;inset:0 0 40%;z-index:-1;pointer-events:none}
+.flies i{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff4c8;box-shadow:0 0 10px 3px #ffd98a99,0 0 24px 8px #ffb98a33;animation:hover 4.5s ease-in-out infinite}
+@keyframes hover{0%,100%{transform:translate(0,0);opacity:.95}50%{transform:translate(6px,-7px);opacity:.45}}
+.firefly{position:fixed;z-index:90;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#fff8dc;box-shadow:0 0 14px 5px #ffd98acc,0 0 34px 12px #ffb98a55;pointer-events:none}
+
+/* mặt trời thời gian rảnh */
+#dial{display:flex;flex-direction:column;align-items:center;gap:6px;padding-bottom:0}
+#dial[hidden]{display:none}
+.arc{position:relative}
+.arc svg{position:absolute;inset:0;overflow:visible}
+.arc .track{fill:none;stroke:#fff1dc66;stroke-width:1.4;stroke-dasharray:1 6;stroke-linecap:round}
+.arc .fill{fill:none;stroke:url(#arcG);stroke-width:2.6;stroke-linecap:round;filter:drop-shadow(0 0 6px #ffc98a)}
+.arc .hz{stroke:#ffe2bd40;stroke-width:1}
+.arc .sun{transform-box:fill-box;transform-origin:center;animation:pulse 3.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.14);opacity:.85}}
+.arc button{position:absolute;transform:translate(-50%,-50%);width:46px;height:46px;min-height:46px;padding:0;display:grid;place-items:center;border-radius:50%;background:none}
+.arc button i{width:10px;height:10px;border-radius:50%;background:#141a3c;border:1.5px solid #ffe7c8b8;transition:transform .2s,box-shadow .2s,background .2s}
+.arc button span{position:absolute;top:31px;font-size:12px;font-weight:500;color:#f4e9da;text-shadow:0 1px 6px #0a0f2e;white-space:nowrap}
+.arc button:hover i{transform:scale(1.3);border-color:#fff}
+.arc button[aria-pressed=true] i{background:#fff7e8;border-color:#fff;transform:scale(1.25);box-shadow:0 0 0 4px #ffd9a826}
+.arc button[aria-pressed=true] span{color:#ffe2bd;font-weight:700}
+.dialCap{margin:4px 0 0;font-size:13px;color:#efe3d3;text-shadow:0 1px 8px #0a0f2e;min-height:18px}
+.dialCap b{color:var(--sand)}
+.pill.gentle{height:30px;font-size:12.5px}
+
+/* trạng thái mạng */
+#net:empty{display:none}
+#net{margin-top:12px}
+.netPill{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 13px;border-radius:999px;font-size:13px;background:#0c112ed9;box-shadow:inset 0 0 0 1px #ffffff2e;backdrop-filter:blur(10px)}
+.netPill svg{width:15px}
+.netPill.off{color:#ddd5f4}
+.netPill.fail{color:#ffcdbd;box-shadow:inset 0 0 0 1px #ff9b8a77;padding-right:4px}
+.netPill.ok{color:#c3f2d6;box-shadow:inset 0 0 0 1px #7ce3b066}
+.netPill.sync svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.netPill button{min-height:26px;height:26px;padding:0 11px;margin-left:4px;border-radius:999px;gap:5px;font-size:12.5px;font-weight:600;color:#2a1720;background:linear-gradient(180deg,#ffc8b4,#ff9f89)}
+.netPill button svg{width:13px}
+
+/* ô ghi nhanh: chiếc thuyền nổi trên mép nước */
+#cap{position:relative;z-index:2;margin:-32px 24px 0;padding:8px 8px 8px 18px;border-radius:999px;border:1px solid transparent;
+  background:linear-gradient(180deg,#1d2350f5,#151a3cf5) padding-box,linear-gradient(160deg,#ffe7c880,#ffffff1a 40%,#ffffff10) border-box;
+  box-shadow:0 18px 40px -18px #000e,0 0 0 1px #00000020}
+#cap:focus-within{border-color:transparent;background:linear-gradient(180deg,#1f2654,#161b3e) padding-box,linear-gradient(160deg,#ffe2bd,#ffe2bd55 50%,#ffffff22) border-box;box-shadow:0 0 0 5px #ffdcaa18,0 18px 40px -18px #000e}
+#capPrev{margin:12px 26px 0}
+#capPrev.many{border-radius:18px}
+.capIcon{color:var(--sand)}
+#capGo{min-height:44px;padding:0 22px}
+
+/* ---------- danh sách trên mặt nước ---------- */
+#chips:empty{display:none}
+#boxBody{margin-top:30px}
+.grp{margin-bottom:26px}
+.grp h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;padding:0 8px;font:italic 400 20px/1.3 var(--serif);letter-spacing:0;text-transform:none;color:#f1e5d6}
+.grp h3 small{font:400 12.5px DM,sans-serif;color:var(--dim);font-style:normal}
+.grp h3:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,#ffe2bd38,transparent)}
+.g-quaHan h3{color:#ffc4b5}.g-gap h3{color:#ffd4b4}.g-ghim h3{color:var(--sand)}
+.row{border-bottom:0;padding:10px 12px 10px 6px;border-radius:18px;margin:1px 0}
+.row:hover,.row:focus-within{background:linear-gradient(90deg,#ffffff0e,#ffffff04 70%,transparent)}
+.row.on{background:linear-gradient(90deg,#ffdcaa1c,#ffdcaa08);box-shadow:inset 0 0 0 1px #ffdcaa44}
+.tick:before{width:20px;height:20px;border:1.6px solid color-mix(in srgb,var(--c,#fff) 65%,#fff 35%);background:color-mix(in srgb,var(--c,#fff) 9%,transparent);transition:.2s}
+.tick:hover:before{border-color:#fff3e0;background:radial-gradient(circle,#fff3e0 0 26%,transparent 30%),#ffdcaa26;box-shadow:0 0 12px #ffd9a866}
+.row .title{font-size:16.5px;color:#fbf6f0}
+.row .tmeta{gap:6px 12px;align-items:center;margin-top:4px}
+.row.pinned .title:before{background:var(--sand);box-shadow:0 0 8px var(--sand)}
+.acts button{border-radius:999px}
+.row.leaving{opacity:0;transform:translateX(10px) scale(.985);filter:blur(3px);transition:opacity .38s,transform .38s,filter .38s}
+.row.fresh{animation:drop .75s cubic-bezier(.2,.9,.3,1.15) both}
+.row.fresh:before{content:'';position:absolute;left:22px;top:50%;width:12px;height:12px;margin:-6px;border-radius:50%;border:1.5px solid #ffe2bd;animation:ring 1.2s ease-out .3s both;pointer-events:none}
+@keyframes drop{from{opacity:0;transform:translateY(-22px)}60%{opacity:1}}
+@keyframes ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(9,2.4)}}
+.laterToggle{border-radius:999px;padding:0 12px}
+.filterLine button{border-radius:999px}
+.none{border-radius:24px;background:#10153480;box-shadow:inset 0 0 0 1px #ffffff17;border:0}
+
+/* cột phải */
+#rail .card{border-radius:22px;border:1px solid transparent;background:linear-gradient(180deg,#151a3ccc,#10153299) padding-box,linear-gradient(160deg,#ffffff38,#ffffff0c 50%) border-box;padding:18px}
+#rail h2{font:italic 400 18px/1.3 var(--serif);color:#f6ead9}
+.load .bar{height:6px;border-radius:999px;background:#ffffff17}
+.load .bar i{border-radius:999px;box-shadow:0 0 12px #ffc98a99}
+.card.stale .glass{min-height:38px;padding:0 14px}
+.labList button{border-radius:999px;padding:0 12px}
+.labList button[aria-pressed=true]{background:linear-gradient(90deg,#ffdcaa26,#ffdcaa08)}
+@media (max-width:1100px) and (min-width:841px){.chipScroll [data-avail],.chipScroll [data-gentle],.chipLead{display:none!important}}
+
+/* bảng */
+.col{border-radius:22px;background:#11163680;box-shadow:inset 0 0 0 1px #ffffff14;border:0}
+.bcard{border-radius:16px;background:linear-gradient(170deg,#212750,#191e40);border:0;box-shadow:inset 0 0 0 1px #ffffff17,0 10px 20px -14px #000;transition:transform .15s}
+.bcard:hover{transform:translateY(-2px)}
+
+/* thanh chọn nhiều */
+#bulk{border-radius:999px;padding:6px 6px 6px 18px;border:1px solid transparent;background:linear-gradient(180deg,#262b52f5,#181c3af7) padding-box,linear-gradient(160deg,#ffe7c880,#ffffff1a 50%) border-box}
+#bulk button{border-radius:999px}
+
+/* bảng thao tác */
+.sheetActs button,.pickList button,.pickList a{border-radius:16px;border:0;background:#ffffff0b;box-shadow:inset 0 0 0 1px #ffffff17;transition:background .15s}
+.sheetActs button:hover,.pickList button:hover,.pickList a:hover{background:#ffffff16}
+.nameEdit textarea{border-radius:16px}
+#content h4{font:italic 400 17px var(--serif);letter-spacing:0;text-transform:none;color:#f1e5d6}
+#content .warn{border-radius:16px}
+
+/* ---------- trống, sạch, dọn xong ---------- */
+.emptyBox,.donEnd{text-align:center;padding:10px 20px 30px;background:none;border:0;box-shadow:none}
+.boat{display:block;width:200px;height:112px;margin:6px auto 4px;overflow:visible}
+.boat .bob{animation:bob 4s ease-in-out infinite;transform-origin:80px 66px}
+.boat .rings ellipse{animation:rings 4s ease-in-out infinite;transform-origin:80px 70px}
+.boat .rings ellipse:last-child{animation-delay:.6s}
+@keyframes bob{50%{transform:translateY(-4px) rotate(-2deg)}}
+@keyframes rings{50%{transform:scale(1.12);opacity:.08}}
+.boat.moon{filter:drop-shadow(0 0 18px #ffe2bd55)}
+.emptyBox h3,.donEnd h3{font:400 38px/1.15 var(--serif);margin:8px 0 10px;color:#fff6ea}
+.emptyBox p,.donEnd p{margin-left:auto;margin-right:auto;max-width:480px;color:#ddd3e4}
+.seeds{justify-content:center}
+.seed{min-height:40px;padding:0 15px;gap:7px;font-size:14px}
+.seed svg{width:15px;color:var(--sand)}
+.tally{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0 10px}
+.tally .pill b{color:var(--sand);margin-right:2px}
+.pill.ok svg{color:#9be8c0}
+.emptyBox .actions,.donEnd .actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+.emptyBox .cta,.donEnd .actions button{min-height:46px;padding:0 22px;gap:8px}
+.kick{color:var(--sand);font-size:13.5px;margin:0;letter-spacing:.02em}
+
+/* ---------- Dọn: chồng thẻ ---------- */
+.don{max-width:620px;margin:0 auto}
+.donTop{gap:12px}
+.dots{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow:hidden}
+.dots i{flex:none;width:6px;height:6px;border-radius:999px;background:#ffffff24;transition:.3s}
+.dots i.p{background:#ffd9a8aa}
+.dots i.c{width:20px;background:#fff3e0;box-shadow:0 0 10px #ffd9a8}
+.donBar{display:none}
+.stack{position:relative;margin-top:22px;isolation:isolate}
+.stack:before,.stack:after{content:'';position:absolute;left:5%;right:5%;top:12px;bottom:-12px;border-radius:28px;background:#1b2043;box-shadow:inset 0 0 0 1px #ffffff12;z-index:-1}
+.stack:after{left:10%;right:10%;top:24px;bottom:-24px;background:#151a38;z-index:-2}
+.stack.s1:before,.stack.s1:after,.stack.s2:after{display:none}
+.donCard{position:relative;padding:34px 32px 28px;border-radius:28px;border:1px solid transparent;touch-action:none;user-select:none;cursor:grab;transition:transform .3s cubic-bezier(.3,.7,.4,1.2);
+  background:radial-gradient(110% 80% at 0% 0%,color-mix(in srgb,var(--c) 20%,transparent),transparent 60%) padding-box,linear-gradient(165deg,#262c58,#171c3d) padding-box,linear-gradient(160deg,#ffe7c870,#ffffff12 50%) border-box;
+  box-shadow:0 34px 60px -30px #000e}
+.donCard:active{cursor:grabbing}
+.donCard h3{font:400 34px/1.2 var(--serif);margin:14px 0 10px;padding-right:30px}
+.donCard .donAsk{color:#ffe2bd;font:italic 400 17px/1.4 var(--serif);margin-top:16px}
+.donCard .del{position:absolute;top:14px;right:14px;width:42px;height:42px;min-height:42px;padding:0;justify-content:center;border-radius:50%;color:#ffb8a8;opacity:.75}
+.donCard .del:hover{opacity:1;background:#ff9b8a1f}
+.donCard .del svg{width:18px}
+.hintL,.hintR,.hintU{position:absolute;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:opacity .15s;pointer-events:none}
+.hintL svg,.hintR svg,.hintU svg{width:15px}
+.hintL{left:16px;top:-15px;background:#d9d2f4;color:#221b33}
+.hintR{right:16px;top:-15px;background:#a8ecc8;color:#12301f}
+.hintU{left:50%;transform:translateX(-50%);top:-15px;background:linear-gradient(180deg,#ffeccd,#ffc493);color:#2a1b22}
+.donCard[data-dir=sau] .hintL,.donCard[data-dir=xong] .hintR,.donCard[data-dir=lam] .hintU{opacity:1}
+.swipeTip{text-align:center;font-size:12.5px;color:var(--dim);margin:34px 0 0}
+.donActs{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.donActs button{flex-direction:column;gap:8px;width:84px;min-height:0;padding:4px 0;background:none!important;border:0!important;font-size:12.5px;color:#e9dfef;position:relative}
+.donActs button:hover:not([disabled]){background:none!important}
+.orb{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;border:1px solid transparent;transition:transform .15s,box-shadow .2s;
+  background:linear-gradient(180deg,#ffffff18,#ffffff06) padding-box,linear-gradient(160deg,#ffffff66,#ffffff10 55%) border-box}
+.orb svg{width:21px}
+.donActs button:hover:not([disabled]) .orb{transform:translateY(-3px);box-shadow:0 10px 22px -10px #000}
+.donActs .main .orb{width:66px;height:66px;margin-top:-5px;color:#2a1b22;background:linear-gradient(180deg,#ffeccd,#ffc493);box-shadow:0 12px 28px -10px #ffad78e6,inset 0 1px 0 #fffc}
+.donActs .main{font-weight:600;color:var(--sand)}
+.donActs kbd{top:-2px;right:10px}
+.skip{display:flex;margin:12px auto 0;border-radius:999px}
+
+/* ---------- Tập trung ---------- */
+.fActs button,.fEnd button{border-radius:999px}
+.ring i{background:conic-gradient(#ffd9a8 calc(var(--p)*1%),#ffffff17 0)}
+.ring:before{content:'';position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle,#ffd9a81c,transparent 70%)}
+
+/* ---------- mobile ---------- */
+@media (max-width:840px){
+  #box{padding-top:4px}
+  .pano{grid-template-columns:minmax(0,1fr) auto;min-height:206px;padding:18px 16px 46px;gap:6px;border-radius:26px}
+  .pano h1{font-size:36px}
+  .pano #boxSum{font-size:13px;white-space:normal;margin-top:6px}
+  .pano .boxTools{top:12px;right:12px}
+  .pano .boxTools .tool.ico{width:40px;min-height:40px;height:40px}
+  .panoImg{background-position:74% 62%}
+  #dial{gap:2px;margin-right:-6px}
+  .arc button{width:40px;height:40px;min-height:40px}
+  .arc button span{top:26px;font-size:11px}
+  .dialCap{font-size:11.5px;max-width:150px;text-align:center}
+  .pill.gentle{height:28px;font-size:12px;padding:0 10px}
+  #cap{margin:-27px 10px 0;padding:5px 5px 5px 14px}
+  #capPrev{margin:10px 10px 0}
+  #boxBody{margin-top:20px}
+  #chips{margin-top:16px}
+  .grp h3{font:italic 400 18px/1.3 var(--serif)!important;margin-bottom:2px}
+  .row{border-radius:16px;padding:10px 4px 10px 10px}
+  .row:after{left:2px}
+  .emptyBox h3,.donEnd h3{font-size:31px}
+  .donCard{padding:28px 22px 24px}
+  .donCard h3{font-size:27px}
+  .donActs{gap:2px}
+  .donActs button{width:20%;font-size:11.5px}
+  .orb{width:50px;height:50px}
+  .donActs .main .orb{width:58px;height:58px}
+}
+@media (max-width:360px){
+  .pano h1{font-size:31px}
+  .pano{padding:16px 12px 44px}
+  .dialCap{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .panoImg,.ripple,.flies i,.arc .sun,.boat .bob,.boat .rings ellipse,.row.fresh,.row.fresh:before{animation:none!important}
+}
+#capText::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

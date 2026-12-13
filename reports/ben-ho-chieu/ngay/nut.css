@@ -1,0 +1,97 @@
+/* Nhịp · hệ nút và pill dùng chung (13/12/2026) — nạp sau khung.css trên mọi trang mockup.
+ * Nút chính: viên mặt trời. Nút phụ: pill kính có viền bắt sáng. Nút biểu tượng: tròn. */
+:root{
+  --sunFill:linear-gradient(180deg,#ffeccd,#ffc493);
+  --sunGlow:0 10px 26px -10px #ffad78e6,inset 0 1px 0 #ffffffc0,inset 0 -2px 0 #e59c6e55;
+  --glassFill:linear-gradient(180deg,#ffffff16,#ffffff06) padding-box,linear-gradient(160deg,#ffffff5c,#ffffff14 45%,#ffffff08) border-box;
+  --glassHover:linear-gradient(180deg,#ffffff26,#ffffff0c) padding-box,linear-gradient(160deg,#ffe7c8aa,#ffffff1c 50%,#ffffff10) border-box}
+
+/* nút chính */
+#shore #work .actions button.cta,#firstAdd .cta,#moveGo,#toMorrow,#shore dialog .cta,#work .lead~.actions .cta{
+  border:0!important;border-radius:999px!important;background:var(--sunFill)!important;color:#2a1b22!important;font-weight:600;box-shadow:var(--sunGlow)!important;transition:transform .15s,box-shadow .2s}
+#shore #work .actions button.cta:hover,#firstAdd .cta:hover,#moveGo:hover,#toMorrow:hover,#shore dialog .cta:hover{transform:translateY(-1px);box-shadow:0 14px 30px -10px #ffad78,inset 0 1px 0 #fff,inset 0 -2px 0 #e59c6e55!important}
+
+/* nút phụ: pill kính */
+#shore #work .actions button.glass,#keepPlan,#shore dialog .glass,main>header .flex>.glass:not(.ico),#nhac button,#firstAdd~.seeds .seed,.seeds .seed,#shore #sky{
+  border:1px solid transparent!important;border-radius:999px!important;background:var(--glassFill)!important;backdrop-filter:blur(10px);text-shadow:none!important;transition:transform .15s,background .2s}
+#shore #work .actions button.glass{padding:0 20px!important}
+#shore #work .actions button.glass:hover,#keepPlan:hover,#shore dialog .glass:hover,main>header .flex>.glass:hover,#nhac button:hover,.seeds .seed:hover,#shore #sky:hover{background:var(--glassHover)!important;transform:translateY(-1px)}
+main>header .flex>.glass:not(.ico){padding:0 16px;min-height:40px;height:40px;align-self:center}
+#shore #sky{min-height:32px;height:32px;padding:0 12px;margin-left:6px;align-self:center}
+
+/* nút biểu tượng: tròn */
+main>header .flex>.glass.ico,#shore #work .more,.avatarBtn{border:1px solid transparent!important;border-radius:50%!important;background:var(--glassFill)!important;backdrop-filter:blur(10px)}
+main>header .flex>.glass.ico{width:40px;height:40px;min-height:40px;padding:0;align-self:center}
+main>header .flex>.glass.ico:hover,#shore #work .more:hover{background:var(--glassHover)!important}
+main>header .flex{gap:8px}
+
+:is(#work .actions button,#firstAdd .cta,#moveGo,#toMorrow,#keepPlan,#nhac button,.seed,main>header .glass,#sky,aside .cta,aside .assist):active{transform:scale(.96)!important}
+
+/* nhắc lịch dày: pill nhỏ */
+#nhac button{min-height:30px;height:30px;padding:0 12px;font-size:13px}
+
+/* thanh bên: Thêm việc và Trợ lý thành pill */
+#shore aside .cta{border-radius:999px!important;border:1px solid transparent!important;background:linear-gradient(180deg,#ffdcaa22,#ffdcaa0a) padding-box,linear-gradient(160deg,#ffe2bd99,#ffe2bd22 50%,#ffffff10) border-box!important;transition:background .2s,transform .15s}
+#shore aside .cta:hover{background:linear-gradient(180deg,#ffdcaa33,#ffdcaa12) padding-box,linear-gradient(160deg,#ffe2bd,#ffe2bd33 50%,#ffffff14) border-box!important}
+#shore aside .navlink.assist{border-radius:999px!important;border:1px solid transparent!important;background:var(--glassFill)!important}
+#shore aside .navlink.assist:hover{background:var(--glassHover)!important}
+#shore aside .navlink{border-radius:999px}
+#shore aside .navlink.active{background:radial-gradient(120% 160% at 0% 50%,#ffd9a533,#ffd9a50d 60%,transparent)}
+
+/* bảng nổi: lựa chọn bo tròn */
+#shore dialog .choices button,#shore dialog .pick,#shore dialog .setting{border-radius:16px}
+#shore dialog .glass{padding:0 18px;min-height:44px}
+
+/* mobile */
+@media (max-width:840px){
+  main>header .flex{gap:4px}
+  main>header .flex>.glass.ico,main>header .flex>.glass.mobile{border-radius:50%!important;width:40px;height:40px;min-height:40px;padding:0;background:none!important;border-color:transparent!important;backdrop-filter:none}
+  .avatarBtn{background:none!important}
+  #shore #work .actions button.glass{padding:0 16px!important}
+}
+@media (max-width:360px){#shore #work .actions button.glass{padding:0 12px!important}main>header .flex>.glass.ico,main>header .flex>.glass.mobile{width:40px}}
+/* ô nhập lần đầu: cùng dáng ô ghi của Hộp việc */
+#firstAdd :is(input,textarea){border-radius:999px!important;border:1px solid transparent!important;padding:0 18px;
+  background:linear-gradient(180deg,#1d2350d9,#151a3cd9) padding-box,linear-gradient(160deg,#ffe7c880,#ffffff1a 40%,#ffffff10) border-box!important;box-shadow:0 14px 30px -18px #000d}
+#firstAdd :is(input,textarea):focus{outline:none;box-shadow:0 0 0 5px #ffdcaa18,0 14px 30px -18px #000d}
+#firstAdd{align-items:center}#firstAdd input{height:50px;min-height:50px}#firstAdd .cta{height:50px!important;min-height:50px!important;padding:0 22px!important;align-self:center}
+
+/* ---------- thanh dưới Hôm nay: hai đảo kính (Tiếp theo, Thói quen) ---------- */
+:root{--isle:linear-gradient(180deg,#151b3ec4,#0f1433b0) padding-box,linear-gradient(160deg,#ffffff42,#ffffff0e 50%,#ffffff08) border-box}
+@media (min-width:841px){
+  #shore #strip{grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:12px 0 22px}
+  #shore #strip:before{display:none}
+  #shore #next,#shore #garden{border:1px solid transparent;border-radius:28px;background:var(--isle);backdrop-filter:blur(16px);box-shadow:0 20px 40px -26px #000d;transition:transform .2s,background .2s}
+  #shore #next{padding:12px 24px 12px 12px;min-height:76px;gap:14px;max-width:460px}
+  #shore #next:hover{transform:translateY(-2px)}
+  #shore #next .cue{flex:none;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;border:1px solid transparent;color:#ffe2bd;
+    background:radial-gradient(circle at 50% 35%,#ffd9a838,#ffd9a80c 70%) padding-box,linear-gradient(160deg,#ffe2bd99,#ffe2bd1a 60%) border-box}
+  #shore #next .cue svg{width:24px;height:24px;stroke-width:1.6}
+  #shore #strip #next .kicker time{padding:0 8px;border-radius:999px;background:#ffe2bd1f;font-size:13px!important}
+  #shore .peekTitle strong{font-size:20px}
+  #shore #garden{padding:8px 12px 8px 24px;gap:22px;align-items:center}
+  #shore #habit{min-height:56px}
+  #shore #flowers{gap:6px}
+  #shore #flowers .sprig{min-height:0;gap:5px;padding:2px 0}
+  #shore #flowers .sprig .habitMark{width:44px;height:44px;padding:9px;border-radius:50%;border:1px solid transparent;color:#efe7f2;
+    background:linear-gradient(180deg,#ffffff12,#ffffff04) padding-box,linear-gradient(160deg,#ffffff4d,#ffffff0c 60%) border-box;transition:transform .2s,box-shadow .2s}
+  #shore #flowers .sprig[aria-pressed=true] .habitMark{color:#ffe2bd;background:radial-gradient(circle at 50% 40%,#ffd9a84d,#ffd9a814 70%) padding-box,linear-gradient(160deg,#ffe2bd,#ffe2bd33 60%) border-box;box-shadow:0 0 18px -4px #ffc98acc}
+  #shore #flowers .sprig:hover .habitMark{transform:translateY(-2px)}
+  #shore #flowers .sprig span{font-size:12px}
+}
+/* điện thoại: một dải kính gọn */
+@media (max-width:840px){
+  #shore #strip{border:1px solid transparent;border-radius:22px;background:var(--isle);backdrop-filter:blur(16px);padding:6px 16px!important;margin-bottom:6px}
+  #shore #strip:before{left:auto;right:auto;top:14px;bottom:14px;width:1px;height:auto;inset:14px auto 14px 58%;background:#ffffff1f}
+  #shore #strip:after{display:none}
+}
+
+/* ---------- thanh bên: hover mềm, tài khoản thành thẻ kính ---------- */
+#shore aside .navlink:hover:not(.active){background:#ffffff0c}
+#shore aside .navlink.active{box-shadow:inset 0 0 0 1px #ffe2bd26}
+#shore aside .navlink.active svg{filter:drop-shadow(0 0 6px #ffc98a99)}
+#shore #shelf{border-top:0!important}
+#shore #shelf .account{border-radius:18px;border:1px solid transparent;background:var(--isle);padding:8px 10px}
+#shore #shelf .account:hover{background:linear-gradient(180deg,#1b2248d0,#121738c0) padding-box,linear-gradient(160deg,#ffe2bd80,#ffffff14 50%) border-box}
+#shore #shelf .avatar{box-shadow:0 0 0 2px #ffe2bd33,0 0 14px -2px #ffc98a88}
+@media (min-width:841px){#shore #strip #next .kicker time:before{display:none!important;content:none!important}#shore #strip #next .kicker{gap:8px}}

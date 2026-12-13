@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nhịp · Một ngày bên hồ</title>
+<style>
+@font-face{font-family:News;src:url(../ui/face6.ttf)}@font-face{font-family:DM;src:url(../ui/face0.ttf)}
+*{box-sizing:border-box}body{background:#101429;color:#fff3df;margin:0 auto;max-width:1520px;padding:38px 5%;font:16px/1.52 DM,sans-serif}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1,h2{font:400 clamp(40px,4.3vw,66px)/1.1 News,serif;letter-spacing:-.03em;margin:0}h2{font-size:clamp(30px,3vw,45px)}p{color:#e4dfec;max-width:68ch;margin:7px 0 20px}a,button{font:inherit;cursor:pointer;color:inherit;text-decoration:none}a:hover{color:#ffdba5}header a,.line span{color:#ffdaa2}button{border:0;background:none;border-radius:7px;padding:12px 14px}button[aria-pressed=true]{background:#ffdfb4;color:#251c27}nav{justify-content:flex-start;margin:22px 0 32px;gap:6px}article{padding-top:24px;border-top:1px solid #fff3;min-width:0}img{width:100%;border-radius:6px;display:block}.pair{display:grid;grid-template-columns:3.462fr 1fr;gap:1.4%}main{display:grid;gap:42px}main.phone{grid-template-columns:repeat(3,1fr);column-gap:3%}.phone h2{font-size:29px}.phone article p{min-height:78px}.phone article img{max-width:390px;margin:auto}.phone .line{display:block}footer{margin-top:38px;color:#ddcdbd}footer a{text-decoration:underline}
+@media(max-width:850px){main.phone{grid-template-columns:1fr}.pair{grid-template-columns:1fr;gap:10px}.pair img+img{max-width:390px;margin:auto}.phone article p{min-height:0}button{font-size:14px;padding:10px}body{padding-top:24px}}
+</style><header><h1>Một ngày bên hồ</h1><a href="thu.html#usual">Vào Hôm nay ↗</a></header>
+<p>Năm cảnh hồ, bảy lịch mẫu. Chọn ảnh để thử. Chạm tên cảnh trên máy tính hoặc biểu tượng mặt trời trên điện thoại để đổi ánh sáng mà vẫn giữ lịch.</p>
+<nav><button>Cả hai</button><button>Máy tính</button><button>Điện thoại</button></nav><main></main>
+<footer>Giờ hiển thị được cố định theo từng tình huống. Dữ liệu chỉ tồn tại trong bản thử. <a href="../ui/tinh.html">Xem bản Tĩnh trước đó</a></footer>
+<script>
+const data=[
+['empty','06:10','Bình minh','Ngày chưa có lịch. Thử thêm việc hoặc bắt đầu một phiên tự do.'],
+['soon','10:10','Sắp đến giờ','Cuộc họp bắt đầu sau 20 phút. Thử sửa giờ hoặc chọn việc khác trong lịch.'],
+['busy','11:15','Ngày bận rộn','Có 50 việc. Mở lịch, lọc việc chưa xong hoặc tìm theo tên.'],
+['late','15:00','Chiều mưa','Hai việc đã lỡ giờ. Chọn giờ trống để xếp lại, hoặc bắt đầu ngay.'],
+['usual','17:45','Hoàng hôn','Một việc đang diễn ra. Hoàn thành và xem việc tiếp theo.'],
+['clash','17:45','Hai việc trùng giờ','Chọn việc muốn làm trước. Lịch của việc còn lại được giữ nguyên.'],
+['done','21:45','Đêm trăng','Mọi việc đã xong. Viết nhật ký, xem lại ngày hoặc ngắm hồ.']]
+const main=document.querySelector('main'),buttons=document.querySelectorAll('button')
+function draw(m){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===m))
+ main.className=m===2?'phone':''
+ main.innerHTML=data.map(([key,time,name,detail])=>{
+  const pic=w=>'<img alt="'+name+' · '+w+' px" src="'+key+'-'+w+'.jpg">'
+  return '<article><a href="thu.html#'+key+'"><div class=line><h2>'+time+' · '+name+'</h2><span>Thử tình huống ↗</span></div><p>'+detail+'</p><div class="'+(m?'':'pair')+'">'+(m===2?'':pic(1440))+(m===1?'':pic(390))+'</div></a></article>'
+ }).join('')
+}
+buttons.forEach((b,i)=>b.onclick=()=>draw(i));draw(innerWidth<700?2:0)
+</script></html>

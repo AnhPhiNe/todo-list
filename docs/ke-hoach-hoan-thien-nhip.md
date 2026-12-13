@@ -5,7 +5,7 @@ Mục tiêu là giúp người dùng ghi việc trước khi quên, biết nên 
 ## Quyết định sản phẩm · 13/12/2026
 
 - Giữ Nhịp là ứng dụng quản lý việc và thời gian cá nhân. [Hôm nay](../reports/ben-ho-chieu/ngay/mobile.html) đã chốt hướng Bên hồ chiều, desktop A với đường kẻ mảnh, mobile C với kính mờ liền nền. Nụ hoa và hoa nở dùng chung cho mọi tên thói quen. [Các trạng thái trong ngày](../reports/ben-ho-chieu/ngay/index.html) là mẫu tham khảo tình huống. Giờ và cảnh đang mô phỏng.
-- Thêm đúng một mục chính mới là **Dự án**. Dự án gom việc theo đầu việc cần bàn giao. Mục tiêu theo dõi kết quả hoặc cột mốc. Một việc có thể xuất hiện trong dự án, lịch và Hôm nay qua cùng một mã việc. Không sao chép bản ghi hay buộc người dùng tạo dự án.
+- **Không thêm mục Dự án** (chốt 13/12). Mục tiêu đã có các chặng gom việc nên nâng cấp Mục tiêu thay vào: cho mục tiêu không cần con số đo (ví dụ Hoàn thành đồ án), chặng có hạn và tiến độ rõ, gắn việc vào chặng ngay từ Hộp việc. Xem lại sau beta nếu người dùng cần.
 - **Nhìn lại** thay cho mục Thống kê. Bảo toàn số liệu và đường dẫn hiện có khi triển khai. Cho người dùng chuyển từ xem kết quả sang xử lý việc còn dở và chọn ưu tiên tiếp theo. Nhật ký vẫn là không gian viết riêng tư.
 - **Cùng tập trung** để sau beta, thử trong Tập trung nếu có nhu cầu. Không thêm mục cộng đồng, Flashcards hay kho học liệu. Ưu tiên xử lý tại thiết bị và khả năng hoạt động không cần AI.
 
@@ -14,7 +14,7 @@ Mục tiêu là giúp người dùng ghi việc trước khi quên, biết nên 
 Điều chỉnh ngày 13/12: mockup đủ cả 3 giai đoạn rồi mới tích hợp, vì ý tưởng chức năng đã có sẵn. Hai lỗi dữ liệu sửa ngay, không chờ. Bộ quy chuẩn thiết kế chốt sớm sau Hôm nay và Hộp việc để các trang sau dùng lại.
 
 0. **Sửa ngay, song song với mockup:** lỗi bộ nhớ khách từ chối ghi nhưng vẫn báo thành công, và lỗi hai giao diện chọn khác việc hiện tại ở phút chuyển tiếp. Hai lỗi không phụ thuộc giao diện mới.
-1. **Chốt mô hình dữ liệu Dự án và Mục tiêu trước khi mockup Hộp việc.** Dự án là nhóm việc có đầu ra cụ thể. Mục tiêu là kết quả đo được, nuôi bởi dự án và thói quen. Các chặng hiện có trong Mục tiêu chuyển thành dự án gắn mục tiêu. Ghi cách chuyển dữ liệu cũ.
+1. **Mục tiêu thay cho Dự án.** Hộp việc chỉ cần liên kết việc với một chặng của mục tiêu. Không đổi định dạng dữ liệu mục tiêu hiện có.
 2. **Tạo bộ dữ liệu mẫu chung** gồm các tình huống của bước kiểm tra trạng thái: trống, ít, 50 việc, tên dài, quá hạn, trùng giờ, xong hết.
 3. **Mockup cả 3 giai đoạn** theo thứ tự bảng dưới. Sau Hôm nay và Hộp việc, chốt bộ quy chuẩn tối thiểu: màu, chữ, nút, thẻ, ô nhập, bảng trượt, điều hướng desktop và mobile. Các trang sau dùng lại, không tự tạo thành phần mới. Mỗi trang mockup đối chiếu với code hiện tại ngay lúc làm để không lệch chức năng.
 4. **Ghép prototype thống nhất và chốt**, rồi **tích hợp vào app thật** theo đợt kiểm thử riêng, giữ tương thích dữ liệu cũ và khả năng quay lại bản trước. Giai đoạn 1 tích hợp trước.
@@ -32,15 +32,14 @@ Hộp việc đợt đầu: thêm nhanh tiếng Việt, dán nhiều việc, ch�
 | 02 Hộp việc | Danh sách, Từng việc, Bảng. Dán nhiều dòng có xem trước, chọn nhiều, lọc theo thời gian rảnh, dọn từng việc, bắt đầu tập trung. Thử ghim, nhân bản và cảnh báo quá tải nếu không làm rối thao tác chính. |
 | 03 Lịch | Từ việc chưa xếp giờ đến khung giờ trống, xử lý lịch chồng, lặp, dời và hoàn tác. |
 | 04 Tập trung | Bắt đầu từ một việc, giữ phiên khi rời trang, kết thúc và chọn bước tiếp. |
-| 05 Dự án | Gom việc, chia giai đoạn, theo dõi tiến độ và thời gian tập trung. Thử dự án độc lập và dự án gắn mục tiêu. |
-| 06 Mục tiêu | Kết quả, cột mốc, bước tiếp theo. Không đếm trùng tiến độ giữa dự án và việc riêng. |
-| 07 Thói quen | Tạo tùy ý, lịch lặp, đánh dấu, sửa nhầm và xem lại lịch sử. |
-| 08 Nhìn lại | Ngày, tuần, tháng. Giữ biểu đồ hữu ích, đưa việc chưa xong sang lịch và chọn ưu tiên tuần tới. |
-| 09 Nhật ký | Viết, sửa, tìm lại và giữ riêng tư. Không tự chép nội dung nhật ký vào tổng kết. |
-| 10 Để sau và Đã xong | Tìm lại, mở lại, đưa về Hộp việc hoặc lên lịch. |
-| 11 Không gian, Cài đặt và Tài khoản | Chuyển động, âm thanh, thông báo, sao lưu, đồng bộ và quyền riêng tư. |
-| 12 Chào lần đầu | Từ trang trắng hoặc mẫu đến việc đầu tiên, không ép đăng nhập. |
-| 13 Gói dịch vụ | Mô phỏng cách giải thích quyền lợi và lượt hiện hành. Không sửa giá, gói hay luồng Agent. |
+| 05 Mục tiêu | Kết quả hoặc đầu ra cần hoàn thành, chặng có hạn và tiến độ, bước tiếp theo, thời gian tập trung. Gắn việc vào chặng từ Hộp việc. |
+| 06 Thói quen | Tạo tùy ý, lịch lặp, đánh dấu, sửa nhầm và xem lại lịch sử. |
+| 07 Nhìn lại | Ngày, tuần, tháng. Giữ biểu đồ hữu ích, đưa việc chưa xong sang lịch và chọn ưu tiên tuần tới. |
+| 08 Nhật ký | Viết, sửa, tìm lại và giữ riêng tư. Không tự chép nội dung nhật ký vào tổng kết. |
+| 09 Để sau và Đã xong | Tìm lại, mở lại, đưa về Hộp việc hoặc lên lịch. |
+| 10 Không gian, Cài đặt và Tài khoản | Chuyển động, âm thanh, thông báo, sao lưu, đồng bộ và quyền riêng tư. |
+| 11 Chào lần đầu | Từ trang trắng hoặc mẫu đến việc đầu tiên, không ép đăng nhập. |
+| 12 Gói dịch vụ | Mô phỏng cách giải thích quyền lợi và lượt hiện hành. Không sửa giá, gói hay luồng Agent. |
 
 ### Cách duyệt từng trang
 
@@ -60,7 +59,7 @@ Hộp việc đợt đầu: thêm nhanh tiếng Việt, dán nhiều việc, ch�
 
 1. Dùng dữ liệu mẫu riêng, đặt cùng giờ trên hai thiết bị. Chụp các trạng thái chưa có việc, có 3 việc, có 30 việc, quá hạn, lịch chồng và phiên đang chạy. Kiểm tra riêng thời điểm một việc vừa kết thúc và việc khác bắt đầu.
 2. Đo thời gian, số thao tác, lỗi và khả năng tự sửa cho 4 bài thử bên dưới. Ghi mốc hiện tại trước khi đặt mục tiêu cải thiện.
-3. Thử luồng Hộp việc → Dự án → Lịch → Hôm nay → Tập trung → Nhìn lại. Thử lại không có dự án. Đảm bảo thao tác đơn giản vẫn nhanh khi không dùng tính năng nâng cao.
+3. Thử luồng Hộp việc → Mục tiêu → Lịch → Hôm nay → Tập trung → Nhìn lại. Thử lại không gắn mục tiêu. Đảm bảo thao tác đơn giản vẫn nhanh khi không dùng tính năng nâng cao.
 
 #### Ghi nhanh, tìm lại và sửa
 
@@ -101,4 +100,4 @@ Sau đó thử 2 tuần với 20–30 người. Đếm số người tự quay l
 
 ## Để sau
 
-Chưa xây học nhóm, mạng xã hội, Flashcards, thư viện tài liệu, hệ thống vật phẩm, phòng mới hay gói thuê bao mới. Cân nhắc Cùng tập trung riêng tư khi có nhu cầu lặp lại từ người dùng hiện tại.
+Chưa xây học nhóm hay phòng học chung (chốt 13/12: hỏi nhu cầu trong beta, nếu có thì thử bản nhẹ chỉ hiện số người đang tập trung hoặc phòng yên lặng mời bằng đường link, không chat), mạng xã hội, Flashcards, thư viện tài liệu, hệ thống vật phẩm, phòng mới hay gói thuê bao mới. Cân nhắc Cùng tập trung riêng tư khi có nhu cầu lặp lại từ người dùng hiện tại.

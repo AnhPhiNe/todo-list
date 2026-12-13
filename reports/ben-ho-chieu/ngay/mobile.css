@@ -1,0 +1,68 @@
+#drawer{display:none}
+#selector{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px}
+#selector button{justify-content:start;text-align:left;border:1px solid #fff3;padding:7px 10px}
+#selector button[aria-pressed=true]{border-color:#ffdbac;color:#ffdbac;background:#ffdbac10}
+@media(max-width:840px){
+ #shore[data-mobile=c] #work:before,#shore[data-mobile=d] #work:before{display:none}
+ #shore[data-mobile=c] #work{isolation:isolate;padding:30px 4px 5px}
+ #shore[data-mobile=c] #work:after{content:'';position:absolute;z-index:-1;inset:-45px -12vw -130px;pointer-events:none;background:linear-gradient(160deg,#4953720d,#36304bdb 50%,#12182b);backdrop-filter:blur(16px) saturate(1.3);mask-image:linear-gradient(transparent,#000 31%,#000 80%,transparent)}
+ #shore[data-mobile=c] #strip:before{display:none}
+ #shore[data-mobile=c] #strip{padding-top:0}
+ #shore[data-mobile=c] #hero{padding-bottom:4px}
+ #shore[data-mobile=c] #work h3{font-size:clamp(27px,8.3vw,39px);margin:4px 0 12px}
+ #shore[data-mobile=c] #work .when{font-size:15px}
+ #shore[data-mobile=c] #work .actions{gap:12px}
+ #shore[data-mobile=c] #work .actions .cta{background:#ffe2b8}
+ #shore[data-mobile=c] #strip #habit{position:relative}
+ #shore[data-mobile=c] #strip #habit:before{content:'';position:absolute;left:-15px;width:1px;height:38px;background:#ffffff25}
+ #shore[data-mobile=c]:not(.focused,.view) .shade{background:linear-gradient(#10162bc9,#1818318f 23%,transparent 40%,transparent 58%,#12182be6 82%)}
+ #shore[data-mobile=c] main{overflow:hidden}
+ #shore[data-mobile=d]:not(.focused,.view) .shade{background:linear-gradient(#10162bc9,#1818318f 23%,transparent 42%,transparent 68%,#111729c4 84%)}
+ #shore[data-mobile=d] #hero{justify-content:flex-start}
+ #shore[data-mobile=d] #drawer{display:block;position:fixed;bottom:var(--dock);left:0;right:0;z-index:2;background:linear-gradient(155deg,#29263cdd,#13182cf5 60%);backdrop-filter:blur(21px) saturate(1.25);border-radius:26px 26px 0 0;box-shadow:0 -12px 42px #0b102234,inset 0 1px #ffffff46;overflow:hidden;height:var(--panelHeight);transition:height .34s cubic-bezier(.22,.8,.22,1);overscroll-behavior:none}
+ #shore #drawer.drag{transition:none}
+ #grip{display:flex;position:relative;align-items:center;justify-content:space-between;height:52px;touch-action:none;user-select:none;padding:0 4%}
+ #grip button{min-height:44px;padding:0 6px;font-size:13px;color:#ffdfb7;touch-action:none}
+ #grip button svg{width:17px;height:17px}
+ #grip #grab{position:absolute;left:50%;transform:translateX(-50%);width:33%;display:flex;justify-content:center}
+ #grab:after{content:'';width:46px;height:4px;background:#ffefd9ae;border-radius:6px}
+ #inside{height:calc(100% - 52px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 5%;touch-action:pan-y}
+ #shore #inside #work{padding:0;margin:0;max-width:none}
+ #shore #inside #work h3{margin:2px 0 10px}
+ #shore #inside #strip{margin-top:16px;padding:8px 0;min-height:76px}
+ #shore #inside #strip:before{background:linear-gradient(90deg,#fff3,#fff1)}
+ #shore #drawer[data-level="2"] #strip{display:none}
+ #shore #drawer:not([data-level="2"]) #fullDay{display:none}
+ #shore #drawer[data-level="0"] #inside{visibility:hidden}
+ #shore #drawer[data-level="0"]{border-radius:18px 18px 0 0}
+ #shore #drawer[data-level="0"] #grip{cursor:pointer}
+ #fullDay{padding:10px 0 25px}
+ #fullDay .bar{margin:12px 0 6px;min-height:42px}
+ #fullDay h3{font:500 23px var(--serif);padding-top:6px}
+ #fullDay .bar button{color:var(--accent);font-size:14px;padding:0 3px}
+ #fullDay .task{min-height:57px;gap:0}
+ #fullDay .task .name{font-size:15px;padding:8px;text-align:left}
+ #fullDay .task .name small{font-size:13px}
+ #fullDay .task .pick{padding:0 9px;font-size:13px}
+ #fullDay .task .pick[aria-pressed=true]{color:var(--accent);background:none;border-color:transparent}
+ #dailyHabits{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ #dailyHabits button{justify-content:start;font-size:14px;padding:4px 6px;text-align:left;overflow-wrap:anywhere}
+ #dailyHabits button[aria-pressed=true]{color:var(--accent)}
+ #dailyHabits svg{width:26px;height:26px}
+ #shore[data-mobile=d] #toast{top:16px;z-index:5}
+ #shore[data-mobile=d] nav.mobile{z-index:3}
+ #shore[data-mobile=d] main{min-height:100dvh}
+ #shore[data-mobile=d] .conflicts button{min-height:44px}
+ #shore[data-mobile=d] #drawer[data-level="2"] #inside{scroll-padding-top:12px}
+}
+@media(max-width:370px){#shore[data-mobile=c] #work .actions{gap:3px}#grip button{font-size:12px}}
+@media(prefers-reduced-motion:reduce){#shore #drawer{transition:none!important}}
+@media(max-width:840px){
+ #grip button{-webkit-tap-highlight-color:transparent}
+ #land,#spark{transition:transform .42s ease}
+ #shore[data-mobile=d] #scene{background-color:#161f43}
+ #shore[data-mobile=d] #land{mask-image:linear-gradient(transparent,black 9%,black 63%,transparent 72%)}
+ #shore[data-mobile=d]:not(.focused,.view):has(#drawer[data-level="0"]) .shade{background:linear-gradient(#10162bd9,#10153177 23%,transparent 46%,transparent 68%,#10162b 85%)}
+ #shore[data-mobile=d]:not(.focused,.view):has(#drawer[data-level="0"]) :is(#land,#spark){transform:translateY(9svh)}
+ #shore[data-mobile=d]:has(#drawer[data-level="2"]) #hero{visibility:hidden}
+}

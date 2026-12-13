@@ -1,0 +1,8 @@
+/* Nhịp · nút dùng chung, bản nhẹ (14/12/2026)
+ * Hôm nay là bức tranh: giữ chữ nổi trên tranh như bản gốc của Astra, chỉ nút chính dùng chung dáng "viên mặt trời"
+ * với Hộp việc để hai trang nhận ra nhau. Bản nhiều pill (nut.css) bật bằng ?nut=moi để so sánh. */
+#shore #work .actions button.cta,#firstAdd .cta,#moveGo,#toMorrow{
+  border-radius:999px!important;background:linear-gradient(180deg,#ffeccd,#ffc493)!important;color:#2a1b22!important;
+  box-shadow:0 10px 26px -12px #ffad78cc,inset 0 1px 0 #ffffffb0!important;transition:transform .15s,box-shadow .2s}
+#shore #work .actions button.cta:hover,#firstAdd .cta:hover,#moveGo:hover,#toMorrow:hover{transform:translateY(-1px);box-shadow:0 14px 30px -12px #ffad78,inset 0 1px 0 #fff!important}
+#shore #work .actions button.glass:hover{border-radius:999px}

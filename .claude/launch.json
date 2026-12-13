@@ -29,6 +29,12 @@
         "--strictPort"
       ],
       "port": 4173
+    },
+    {
+      "name": "mockup",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5180", "--bind", "127.0.0.1", "--directory", "reports"],
+      "port": 5180
     }
   ]
 }

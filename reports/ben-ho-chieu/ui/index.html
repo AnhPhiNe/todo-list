@@ -1,0 +1,32 @@
+<!doctype html><html lang="vi"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Ba hướng giao diện · Nhịp</title>
+<style>
+@font-face{font-family:News;src:url(face6.ttf)}@font-face{font-family:DM;src:url(face0.ttf)}
+*{box-sizing:border-box}body{margin:0 auto;padding:44px 5%;max-width:1580px;background:#f7f3e9;color:#2f2c32;font:16px/1.55 DM,sans-serif}
+h1,h2{font:normal clamp(36px,4.5vw,70px)/1.1 News,serif;letter-spacing:-.035em;margin:0}h2{font-size:clamp(30px,3.3vw,44px)}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header{border-bottom:1px solid #cfc7b6;padding-bottom:22px}
+button,a{font:inherit;color:inherit;cursor:pointer}a{text-underline-offset:5px}button{border:0;background:none;padding:12px;border-radius:5px}
+nav{justify-content:flex-start;gap:3px;margin:18px 0}button[aria-pressed=true]{background:#292637;color:#fff9ed}
+p{margin:10px 0 18px;max-width:68ch}img{width:100%;display:block;border-radius:5px;outline:1px solid #251a241a}
+main{display:grid;gap:38px}main.phone{grid-template-columns:repeat(3,1fr);gap:2.6%}main.phone h2{font-size:29px}main.phone p{min-height:78px}
+article{border-top:1px solid #d7cebc;padding-top:23px}article a{color:#863c25}.pair{display:grid;grid-template-columns:3.462fr 1fr;gap:1.5%}
+footer{margin-top:36px}label{padding:10px;cursor:pointer}input{accent-color:#292637;width:17px;height:17px;vertical-align:middle}
+@media(max-width:850px){main.phone{grid-template-columns:1fr;gap:24px}main.phone p{min-height:0}.pair{grid-template-columns:1fr;gap:12px}.pair img+img,.phone img{max-width:390px;margin:auto}body{padding:25px 5%}button{font-size:14px;padding:10px}}
+</style>
+<header><div><h1>Bên hồ chiều</h1><p>Ba cách đặt việc cần làm vào cùng một khung cảnh.</p></div><a href="../index.html">Đối chiếu bản 3.0</a></header>
+<div class=row><nav><button>Cả hai</button><button>Máy tính</button><button>Điện thoại</button></nav><label><input type=checkbox> Ẩn tranh nền</label></div>
+<main></main>
+<footer>Trong bản thử, dùng phím 1, 2, 3 để đổi mẫu và 0 để ẩn tranh. Trên điện thoại, chạm chữ A, B hoặc C ở đầu trang. Dữ liệu mẫu được đặt lại khi tải lại trang.</footer>
+<script>
+let mode=innerWidth<720?2:0
+const buttons=document.querySelectorAll('button'),plain=document.querySelector('input'),main=document.querySelector('main')
+const designs=[['Tĩnh','Giữ tên từng mục trên thanh bên. Chỉ nút Tập trung có nền nổi bật.'],['Kính chiều','Thanh công cụ hẹp, có nhãn dưới biểu tượng. Một lớp kính gom việc hiện tại và các nút.'],['Sổ ngày','Nền giấy dành cho việc hiện tại và lịch tiếp theo. Bấm tên việc để sửa hoặc đánh dấu ngay trên trang.']]
+function render(){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
+ main.className=mode===2?'phone':''
+ main.innerHTML=designs.map(([title,desc],i)=>{
+ let k='abc'[i],url='thu.html?mau='+k+(plain.checked?'&an=1':''),img=w=>'<img alt="'+title+' ở '+w+' px" src="'+k+'-'+w+(plain.checked?'-plain':'')+'.jpg">'
+ return '<article><div class=row><h2>'+k.toUpperCase()+' · '+title+'</h2><a href="'+url+'">Thử mẫu '+k.toUpperCase()+' ↗</a></div><p>'+desc+'</p><a href="'+url+'" class="'+(mode?'':'pair')+'">'+(mode===2?'':img(1440))+(mode===1?'':img(390))+'</a></article>'
+ }).join('')
+}
+buttons.forEach((b,i)=>b.onclick=()=>{mode=i;render()});plain.onchange=render;render()
+</script></html>
