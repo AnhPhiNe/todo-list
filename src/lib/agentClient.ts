@@ -85,12 +85,28 @@ export type AgentEvent =
   | { type: 'token'; text: string }
   | { type: 'step'; tool: string; phase: 'start' | 'end'; ok?: boolean; error?: string | null; notes?: string[]; args?: Record<string, unknown> }
   | { type: 'proposal'; thread_id: string; ops: AgentOp[] }
-  | { type: 'final'; text: string; thread_id: string; tokens: number; ms: number; pending: boolean; withdraw_pending?: boolean }
+  | {
+      type: 'final'; text: string; thread_id: string; tokens: number; ms: number; pending: boolean;
+      /** mã các mục trên thẻ cũ Trợ lý rút lại ("<id tin nhắn>.<op_id>"), chỉ đóng đúng các mục này */
+      withdrawn?: string[];
+      /** câu hỏi chờ xác nhận của lượt này (một việc duy nhất) */
+      confirm?: ConfirmRecord;
+    }
   | { type: 'error'; message: string; code?: string; quota?: AgentQuota };
+
+/** Một việc Trợ lý hỏi người dùng đồng ý (confirm) hoặc chọn phần còn trống (choose). Máy chủ kiểm cấu trúc. */
+export interface ConfirmRecord {
+  kind: 'confirm' | 'choose';
+  intent: Record<string, unknown>;
+  options?: string[];
+  op_ids?: string[];
+}
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;
+  /** chỉ ở câu trả lời ngay trước câu hỏi mới, khi câu hỏi chờ xác nhận của nó còn mở */
+  pending?: ConfirmRecord;
 }
 
 /** Đọc luồng SSE từ một phản hồi fetch (EventSource không gửi được POST). */

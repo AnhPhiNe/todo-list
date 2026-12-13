@@ -274,9 +274,44 @@ class Op(Camel):
     risk: Literal["low", "medium"] = "low"
 
 
+# The one action an assistant turn asked the user to confirm (confirm) or to complete (choose). intent is a
+# declare_requests item without id. The browser returns the record on that assistant turn while it is still open; a short
+# yes in the next turn binds only to it (graph.binding). No docstring: it would become the tool schema description.
+class ConfirmRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["confirm", "choose"]
+    intent: dict[str, Any] = Field(description="Mục declare_requests không id; choose: bỏ trống phần cần chọn")
+    options: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default_factory=list, max_length=4)
+    op_ids: list[str] = Field(default_factory=list, max_length=24)
+
+    @field_validator("intent")
+    @classmethod
+    def _request_shape(cls, v: dict[str, Any]) -> dict[str, Any]:
+        from .intent import record_intent  # schemas is imported by intent; resolve at call time
+
+        return record_intent(v)
+
+
 class ChatTurn(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(max_length=4000)
+    # Assistant turns only: the confirmation record of that turn while it is still open (no approved/dismissed card).
+    pending: ConfirmRecord | None = None
+
+    @field_validator("pending", mode="wrap")
+    @classmethod
+    def _drop_invalid_record(cls, v: Any, handler: Any) -> ConfirmRecord | None:
+        # A record that no longer validates (old client, edited data) binds nothing: the short reply stays unbound.
+        try:
+            return handler(v)
+        except ValueError:
+            return None
+
+    @model_validator(mode="after")
+    def _assistant_only(self) -> ChatTurn:
+        if self.pending is not None and self.role != "assistant":
+            raise ValueError("Chỉ lượt của Trợ lý mới có câu hỏi chờ xác nhận.")
+        return self
 
 
 class ChatRequest(BaseModel):

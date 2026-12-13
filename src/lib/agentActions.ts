@@ -1,5 +1,5 @@
 import { CONSENT_KEY, hasConsent } from './agentConsent';
-import { chat, resume, warmAgent, type AgentOp, type ChatTurn } from './agentClient';
+import { chat, resume, warmAgent, type AgentOp, type ChatTurn, type ConfirmRecord } from './agentClient';
 import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, reviewContext, sharedEntity, splitAlreadyApplied } from './agentOps';
 import { UNVERIFIED_APPLY, UNVERIFIED_UNDO, expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
 import { buildSnapshot } from './agentSnapshot';
@@ -36,7 +36,11 @@ export function outcomeNote(m: Msg): string {
   if (p.state === 'pending' && p.ops.every((o) => p.superseded?.[o.id])) {
     return '\n\n[Kết quả: các đề xuất của lượt này đã được thay bằng đề xuất sau hoặc rút lại]';
   }
-  if (p.state === 'pending') return '\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này]';
+  if (p.state === 'pending') {
+    // mã từng mục còn chờ để Trợ lý rút đúng mục người dùng bỏ (withdraw_pending.pending_ids)
+    const open = p.ops.filter((o) => !p.superseded?.[o.id]).map((o) => `${m.id}.${o.id}: ${o.preview.replace(/[|\]]/g, ' ').slice(0, 90)}`);
+    return `\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này: ${open.join(' | ')}]`;
+  }
   if (p.state === 'dismissed') return '\n\n[Kết quả: người dùng đã bỏ qua các đề xuất của lượt này]';
   const ok = p.results?.filter((r) => r.ok).length ?? 0;
   const items = p.ops.map((op) => {
@@ -61,6 +65,15 @@ export function resetAgentWorkspace() {
   useAssistant.getState().setPanel(false);
 }
 
+/**
+ * Câu hỏi chờ xác nhận còn mở: chỉ của câu trả lời mới nhất (không lỗi), và thẻ của nó (nếu có) chưa được duyệt hay bỏ qua.
+ * Có câu trả lời mới hơn, hoặc thẻ đã quyết, thì một lời "Có" không còn gắn với câu hỏi đó.
+ */
+export function openConfirm(msgs: readonly Msg[], m: Msg): ConfirmRecord | undefined {
+  if (!m.confirm || m.error || msgs.filter((x) => x.role === 'assistant').at(-1)?.id !== m.id) return undefined;
+  return !m.proposal || m.proposal.state === 'pending' ? m.confirm : undefined;
+}
+
 /** Câu người dùng trong lịch sử gửi lại Trợ lý: câu từng kèm ảnh chỉ mang dấu "[đã gửi kèm 1 ảnh]", không gửi lại ảnh. */
 function historyText(m: Pick<Msg, 'text' | 'image'>): string {
   return m.image ? `${IMAGE_HISTORY_MARKER} ${m.text}` : m.text;
@@ -79,7 +92,8 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
     .filter((m) => m.text && !m.error)
     .map((m) => {
       const note = outcomeNote(m);
-      return { role: m.role, content: historyText(m).slice(0, Math.max(0, 4000 - note.length)) + note };
+      const pending = openConfirm(st.msgs, m);
+      return { role: m.role, content: historyText(m).slice(0, Math.max(0, 4000 - note.length)) + note, ...(pending ? { pending } : {}) };
     });
   st.push({ role: 'user', text: message, ...(image ? { image } : {}), steps: [] });
   const id = st.push({ role: 'assistant', text: '', steps: [], streaming: true });
@@ -141,8 +155,10 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
           }));
           closeOlderProposals(id, ops, SUPERSEDED);
         }
-        if (ev.withdraw_pending) closeOlderProposals(id, null, WITHDRAWN);
-        patch(id, (m) => ({ ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms } }));
+        if (ev.withdrawn?.length) closeWithdrawn(id, ev.withdrawn);
+        patch(id, (m) => ({
+          ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms }, ...(ev.confirm ? { confirm: ev.confirm } : {}),
+        }));
       } else if (ev.type === 'error') {
         if (!shouldKeepAgentRequest(ev.code)) request.finish();
         if (ev.quota) useAuth.getState().setQuota(ev.quota);
@@ -182,6 +198,20 @@ export function closeOlderProposals(newMsgId: number, newOps: readonly AgentOp[]
     if (!fresh.length) continue;
     patch(x.id, (msg) => msg.proposal
       ? { ...msg, proposal: { ...msg.proposal, superseded: { ...msg.proposal.superseded, ...Object.fromEntries(fresh.map((opId) => [opId, reason])) } } }
+      : msg);
+  }
+}
+
+/** Trợ lý rút lại đúng các mục này ("<id tin nhắn>.<op_id>") trên thẻ cũ còn chờ; mục khác vẫn duyệt được. */
+export function closeWithdrawn(newMsgId: number, keys: readonly string[]): void {
+  const { msgs, patch } = useAssistant.getState();
+  for (const x of msgs) {
+    const p = x.proposal;
+    if (x.id >= newMsgId || !p || p.state !== 'pending') continue;
+    const ids = p.ops.map((o) => o.id).filter((opId) => keys.includes(`${x.id}.${opId}`) && !p.superseded?.[opId]);
+    if (!ids.length) continue;
+    patch(x.id, (msg) => msg.proposal
+      ? { ...msg, proposal: { ...msg.proposal, superseded: { ...msg.proposal.superseded, ...Object.fromEntries(ids.map((opId) => [opId, WITHDRAWN])) } } }
       : msg);
   }
 }

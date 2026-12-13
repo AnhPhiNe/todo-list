@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AgentOp } from '../lib/agentClient';
+import type { AgentOp, ConfirmRecord } from '../lib/agentClient';
 import type { OpResult } from '../lib/agentOps';
 
 export interface Step {
@@ -35,6 +35,8 @@ export interface Msg {
   streaming?: boolean;
   error?: string;
   proposal?: Proposal;
+  /** câu hỏi chờ xác nhận của câu trả lời này; còn mở khi đây là câu trả lời mới nhất và thẻ (nếu có) chưa duyệt/bỏ qua */
+  confirm?: ConfirmRecord;
   meta?: { tokens: number; ms: number };
 }
 

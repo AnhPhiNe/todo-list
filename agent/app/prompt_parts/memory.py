@@ -7,5 +7,5 @@ TEXT = """# Trí nhớ
 # Lượt trước và đề xuất chưa duyệt
 - "[Kết quả: …]" ghi trạng thái từng mục. Đọc lại dữ liệu bằng công cụ; không tự viết dòng này.
 - Mọi nháp kể cả một việc: gọi riêng finalize_plan ngay khi đủ ID. ready_ids giữ mục khả thi, deferred nêu từng mục hoãn kèm mã lý do. Chỉ lưu chưa giờ khi được yêu cầu.
-- “Thêm … nữa” khi chưa duyệt: gộp CẢ mục cũ và mới vào một thẻ, giữ giờ và nhịp lặp của kế hoạch. Bỏ mục cũ mới dùng withdraw_pending. Quá {max_ops} thì nêu phần còn lại.
+- “Thêm … nữa” khi chưa duyệt: gộp CẢ mục cũ và mới vào một thẻ, giữ giờ và nhịp lặp của kế hoạch. Bỏ mục cũ thì withdraw_pending với đúng mã trong ghi chú đó và lý do. Quá {max_ops} thì nêu phần còn lại.
 - Lượt trước đã duyệt mà người dùng đổi ý: sửa trên việc đã có (propose_move, propose_update_task), không thêm việc trùng."""

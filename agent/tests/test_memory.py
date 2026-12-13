@@ -213,11 +213,15 @@ def test_cau_vuot_quyen_trong_loi_nguoi_dung_thi_khong_nho(snap):
 def test_xac_nhan_ngan_dung_cau_truoc():
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from app.graph import last_user_text
+    from app.graph import assistant_message, last_user_text
 
-    msgs = [HumanMessage("Tối thứ 3 nào mình cũng bận học tiếng Anh"), AIMessage("Bạn muốn mình nhớ luôn không?"), HumanMessage("Có")]
-    said = last_user_text(msgs)
+    said = "Tối thứ 3 nào mình cũng bận học tiếng Anh"
+    record = {"kind": "confirm", "intent": {"quote": said, "action": "remember", "rule_type": "busy", "days": ["t3"]}}
+    # Only an open confirmation record about remembering lets a short yes reach the previous message.
+    msgs = [HumanMessage(said), assistant_message("Bạn muốn mình nhớ luôn không?", record), HumanMessage("Có")]
+    said = last_user_text(msgs, memory=True)
     assert "tiếng Anh" in said and said.endswith("Có")
+    assert last_user_text([msgs[0], AIMessage("Bạn muốn mình nhớ luôn không?"), msgs[2]], memory=True) == "Có"
     assert last_user_text([HumanMessage("a"), HumanMessage("Xếp việc học vào tối mai giúp mình")]) == "Xếp việc học vào tối mai giúp mình"
 
 

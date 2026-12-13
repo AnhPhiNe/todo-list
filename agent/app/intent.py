@@ -1,7 +1,11 @@
 """Per-turn request ledger. Only reviewed drafts are allowed to reach approval.
 
 The model reads the user's Vietnamese and fills structured fields; code only compares structure (IDs, actions, dates,
-minutes) and word overlap. No wording is parsed here.
+minutes, digit tokens) and word overlap. No wording is parsed here.
+
+Invariant 4: every part of the user's message is either a declared request or a declared `other` part (question, context,
+not doing), list lines are assigned to one request each, and a declaration can only grow during a turn. Invariant 5: a
+short reply binds only to the confirmation record of the immediately previous assistant turn (see graph.binding).
 """
 
 from __future__ import annotations
@@ -11,16 +15,21 @@ import json
 import re
 from collections import Counter
 from collections.abc import Collection
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from .schemas import IsoDate, Op
+from .schemas import DayCode, IsoDate, Op
 from .timeparse import PERIODS, Period, fold
-from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, run_tool
+from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, _duration_minutes, run_tool
 
 # Share of the quote's words that must appear in what the user said (current message, plus the open previous one).
 QUOTE_OVERLAP = 0.6
+# Share of the current message's content words that items + other must cover together.
+COVERAGE = 0.8
+# A reply this short (content words) in a carried turn need not be repeated inside a quote ("Buổi tối cơ").
+TINY_REPLY = 3
 _WORD = re.compile(r"[a-z]+|[0-9]+")
 _LINE = re.compile(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+(.+)$")
 
@@ -37,13 +46,20 @@ COMPATIBLE = {
     "plan": EXISTING,
 }
 MEMORY = frozenset({"remember", "forget"})
-NON_RETRYABLE = frozenset({"NEED_CONFIRMATION", "DUPLICATE"})
+NON_RETRYABLE = frozenset({"NEED_CONFIRMATION", "DUPLICATE", "CONFIRMED_REQUEST"})
+# Actions whose quote may state a new duration; a duration numeral there must be declared.
+DURATION_ACTIONS = frozenset({"add_task", "add_series", "update_task", "update_series"})
+# Values a choose record fixes; the reply may only fill what the record left empty.
+FIXED = (
+    "date", "through", "start", "end", "period", "duration", "remind_before",
+    "rule_type", "days", "temporary", "source_date", "source_start",
+)  # fmt: skip
 
 
 class RequestItem(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,24}$")
-    quote: str = Field(min_length=1, max_length=1000, description="Lời người dùng cho yêu cầu này")
+    quote: str = Field(min_length=1, max_length=1000, description="Lời người dùng cho yêu cầu này, gồm ngày giờ")
     action: Literal[
         "add_task",
         "schedule",
@@ -65,6 +81,8 @@ class RequestItem(BaseModel):
         "single", description="group: nhiều việc; occurrence: một buổi lặp; series: cả chuỗi"
     )
     target_id: str | None = Field(None, description="id lấy từ công cụ")
+    source_date: IsoDate | None = Field(None, description="Ngày gốc (việc trùng tên)")
+    source_start: Clock | None = Field(None, description="HH:MM gốc")
     date: IsoDate | None = Field(None, description="YYYY-MM-DD")
     through: IsoDate | None = Field(None, description="Ngày cuối khoảng, YYYY-MM-DD")
     start: Clock | None = Field(None, description="HH:MM")
@@ -73,6 +91,9 @@ class RequestItem(BaseModel):
     duration: Duration | None = Field(None, description="Phút hoặc đúng cụm người dùng nói, vd '1,5 tiếng'")
     remind_before: int | None = Field(None, ge=-1, le=1440)
     needs_time: bool = Field(False, description="Phải có giờ cụ thể")
+    rule_type: Literal["no_after", "no_before", "day_off", "busy"] | None = None
+    days: list[DayCode] | None = None
+    temporary: bool | None = Field(None, description="nhớ tạm")
 
     @model_validator(mode="after")
     def validate_times(self):
@@ -88,9 +109,24 @@ class RequestItem(BaseModel):
         return self
 
 
+class OtherPart(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    quote: str = Field(min_length=1, max_length=1000)
+    kind: Literal["question", "context", "not_doing"] = Field(description="not_doing: yêu cầu không làm lượt này")
+
+
 class RequestList(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    items: list[RequestItem] = Field(min_length=1, max_length=MAX_OPS)
+    items: list[RequestItem] = Field(default_factory=list, max_length=MAX_OPS)
+    other: list[OtherPart] = Field(default_factory=list, max_length=MAX_OPS)
+
+
+def record_intent(raw: dict[str, Any]) -> dict[str, Any]:
+    """Validate a confirmation record's intent: a request item without id, normalized (minutes, durations)."""
+    if len(json.dumps(raw, ensure_ascii=False)) > 2000:
+        raise ValueError("Yêu cầu chờ xác nhận quá dài.")
+    item = RequestItem.model_validate({**raw, "id": "c"})
+    return item.model_dump(exclude_none=True, exclude={"id"})
 
 
 # Limits stay enforced by pydantic on every call; the model only needs names, types, enums and short hints.
@@ -127,7 +163,7 @@ def schema() -> dict[str, Any]:
         "function": {
             "name": "declare_requests",
             "strict": False,
-            "description": "Mỗi yêu cầu thay đổi một mục; chỉ điền ràng buộc người dùng nói rõ.",
+            "description": "Mỗi yêu cầu thay đổi một mục; chỉ điền ràng buộc người dùng nói rõ; phần còn lại của câu vào other.",
             "parameters": compact_schema(RequestList.model_json_schema()),
         },
     }
@@ -138,43 +174,186 @@ def words(text: str) -> set[str]:
 
 
 def content(text: str) -> set[str]:
-    return words(text) - _FILLER
+    """Words that carry evidence: no function words, no lone letters (the "h" of "9h")."""
+    return {w for w in words(text) - _FILLER if len(w) > 1 or w.isdigit()}
 
 
 def overlap(part: set[str], whole: set[str]) -> float:
     return len(part & whole) / len(part) if part else 0.0
 
 
-class UncoveredLine(ValueError):
+def _clock_digits(minutes: int) -> set[str]:
+    hour, minute = divmod(minutes, 60)
+    out = {str(hour), f"{hour:02d}", f"{minute:02d}", str(minute)}
+    if hour > 12:
+        out.add(str(hour - 12))
+    return out
+
+
+def declared_digits(item: dict[str, Any]) -> set[str]:
+    """Tokens a declared field accounts for (digits, period code): the user's "17:00" is covered by start, not only by the quote."""
+    out: set[str] = set()
+    for key in ("date", "through", "source_date"):
+        if item.get(key):
+            _, month, day = item[key].split("-")
+            out |= {str(int(month)), str(int(day))}
+    for key in ("start", "end", "source_start"):
+        if item.get(key) is not None:
+            out |= _clock_digits(item[key])
+    if item.get("duration"):
+        minutes = item["duration"]
+        out.add(str(minutes))
+        hours, rest = divmod(minutes, 60)
+        out |= {str(hours)} | ({"5"} if rest == 30 else {str(rest)} if rest else set())
+    if item.get("remind_before") is not None:
+        out.add(str(item["remind_before"]))
+    if item.get("period"):
+        out.add(item["period"])  # the period code is the folded word itself ("toi", "sang")
+    return out
+
+
+class UncoveredText(ValueError):
     pass
 
 
-def declare(raw: dict, message: str, previous: str = "", *, confirmed: bool = False, check_lines: bool = True) -> dict[str, dict]:
-    """previous: the open previous user message. Memory requests may quote it only after an explicit yes (confirmed)."""
-    items = RequestList.model_validate(raw).items
-    if len({item.id for item in items}) != len(items):
-        raise ValueError("Mỗi yêu cầu cần một id riêng.")
-    current = content(message)
-    carried = current | content(previous)
-    requests = {}
-    for item in items:
-        said = carried if item.action not in MEMORY or confirmed else current
-        # Paraphrase and reordering are fine; a quote mostly made of words the user never said is not.
-        if overlap(content(item.quote), said) < QUOTE_OVERLAP:
-            if item.action in MEMORY and previous and not confirmed:
-                raise ValueError(f"{item.id}: người dùng chưa đồng ý ghi nhớ ở lượt này. Không ghi nhớ; trả lời theo câu hiện tại.")
-            raise ValueError(f"quote của {item.id} phải lấy từ lời người dùng.")
-        requests[item.id] = item.model_dump(exclude_none=True)
-    lines = _LINE.findall(message)
-    if check_lines and len(lines) > 1 and all(item.scope != "group" for item in items):
-        quotes = [q for q in (content(item.quote) for item in items) if q]
-        for line in lines:
-            line_words = content(line)
-            if len(line_words) < 2:
+@dataclass(frozen=True)
+class Carry:
+    """What a declaration may cite besides the current message (graph.binding decides)."""
+
+    previous: str = ""  # previous user message (open choose record or unapproved card), else ""
+    record: dict[str, Any] | None = None  # open choose record intent: carried items keep its action, target and values
+    memory: bool = False  # remember/forget may quote the previous message (the record concerns remembering)
+    answer: bool = False  # the reply is short: every new item answers the choose record
+
+
+def _bind_choice(data: dict[str, Any], record: dict[str, Any]) -> dict[str, Any]:
+    """The reply fills only what the choose record left open; action, target and recorded values stay."""
+    for key in ("action", "target_id"):
+        if record.get(key) is not None and data.get(key, record[key]) != record[key]:
+            raise ValueError(f"{data['id']}: câu trả lời chỉ điền phần còn trống của câu hỏi; giữ nguyên action và target_id đã hỏi.")
+    merged = dict(data)
+    for key in ("target_id", *FIXED):
+        if key in record:
+            if key in data and data[key] != record[key]:
+                raise ValueError(f"{data['id']}: {key} đã có trong câu hỏi, câu trả lời chỉ điền phần còn trống.")
+            merged[key] = record[key]
+    return RequestItem.model_validate(merged).model_dump(exclude_none=True)
+
+
+def undeclared_duration(item: dict[str, Any]) -> str | None:
+    """A duration phrase in the quote ("1,5 tiếng", "45 phút") that no declared field accounts for."""
+    if item["action"] not in DURATION_ACTIONS or item.get("duration") is not None:
+        return None
+    hours = {item[key] // 60 + shift for key in ("start", "end") if item.get(key) is not None for shift in (0, -12)}
+    tokens = fold(item["quote"]).split()
+    for i, token in enumerate(tokens):
+        lead = re.match(r"[0-9]+", token)
+        if not lead:
+            continue
+        for phrase in (token, " ".join(tokens[i : i + 2])):
+            try:
+                minutes = _duration_minutes(phrase.strip(",.;:!?"))
+            except ValueError:
                 continue
-            if not any(len(line_words & q) >= QUOTE_OVERLAP * min(len(line_words), len(q)) for q in quotes):
-                raise UncoveredLine("Dòng chưa có yêu cầu: " + line[:120] + ". Thêm mục cho dòng này, hoặc gọi lại nếu không cần.")
-    return requests
+            if isinstance(minutes, int):
+                if int(lead[0]) in hours:
+                    break  # the clock the item declared ("9h" with start 09:00)
+                return phrase
+    return None
+
+
+def unclaimed(message: str, requests: dict[str, dict], others: list[dict]) -> list[str]:
+    """Content words of the message no request or other part accounts for, in message order."""
+    covered = set().union(*(content(item["quote"]) | declared_digits(item) for item in requests.values()))
+    covered |= set().union(*(content(part["quote"]) for part in others))
+    current = content(message)
+    return [w for w in dict.fromkeys(_WORD.findall(fold(message))) if w in current - covered]
+
+
+def partition(message: str, requests: dict[str, dict], others: list[dict], *, tiny_ok: bool = False) -> None:
+    """Every list line and most of the message must belong to a declared request or to `other`."""
+    parts = [(key, content(item["quote"]) | declared_digits(item), item["scope"]) for key, item in requests.items()]
+    parts += [(f"other{i}", content(part["quote"]), part["kind"]) for i, part in enumerate(others)]
+    # Times and dates belong to requests: a context part may not hold a number no request accounts for.
+    numbers = {w for key, quote, _ in parts if key in requests for w in quote}
+    for part in others:
+        if part["kind"] == "context" and (loose := sorted(w for w in content(part["quote"]) if w.isdigit() and w not in numbers)):
+            raise UncoveredText(f"context có số {', '.join(loose)}: nếu là ngày giờ của một yêu cầu thì khai báo mục cho yêu cầu đó.")
+    current = content(message)
+    if current and not (tiny_ok and len(current) <= TINY_REPLY):
+        missing = unclaimed(message, requests, others)
+        if len(current) - len(missing) < COVERAGE * len(current):
+            raise UncoveredText(
+                "Phần lời chưa thuộc mục nào: "
+                + " ".join(missing[:15])
+                + ". Thêm mục cho yêu cầu đó, hoặc đưa vào other (question, context, not_doing)."
+            )
+    lines = _LINE.findall(message)
+    if len(lines) < 2:
+        return
+    collected: Counter[str] = Counter()
+    kinds = {key: kind for key, _, kind in parts}
+    for line in lines:
+        line_words = content(line)
+        if len(line_words) < 2:
+            continue
+        best, score = None, (0.0, 0)
+        for key, quote, _ in parts:
+            if quote:
+                candidate = (len(line_words & quote) / min(len(line_words), len(quote)), -len(quote))
+                if candidate > score:
+                    best, score = key, candidate
+        if best is None or score[0] < QUOTE_OVERLAP:
+            raise UncoveredText("Dòng chưa có mục: " + line[:120] + ". Thêm mục cho dòng này, hoặc đưa vào other.")
+        if kinds[best] == "context":
+            raise UncoveredText("Dòng danh sách là yêu cầu hoặc câu hỏi, không phải context: " + line[:120] + ".")
+        collected[best] += 1
+    for key, count in collected.items():
+        if count > 1 and key in requests and requests[key]["scope"] != "group":
+            raise UncoveredText(f"{key} gom {count} dòng. Tách ra: mỗi dòng một mục với quote của đúng dòng đó.")
+
+
+def declare(
+    raw: dict,
+    message: str,
+    carry: Carry | None = None,
+    existing: dict[str, dict] | None = None,
+    existing_other: list[dict] | None = None,
+) -> tuple[dict[str, dict], list[dict]]:
+    """Append-only: new ids are added, an id already declared in this turn must be sent unchanged (or left out)."""
+    carry = carry or Carry()
+    parsed = RequestList.model_validate(raw)
+    if len({item.id for item in parsed.items}) != len(parsed.items):
+        raise ValueError("Mỗi yêu cầu cần một id riêng.")
+    requests = dict(existing or {})
+    current = content(message)
+    carried = current | content(carry.previous)
+    for item in parsed.items:
+        data = item.model_dump(exclude_none=True)
+        if item.id in requests:
+            if data != requests[item.id]:
+                raise ValueError(f"{item.id} đã khai báo, không đổi được. Yêu cầu khác thì thêm id mới.")
+            continue
+        quote = content(item.quote)
+        # Paraphrase and reordering are fine; a quote mostly made of words the user never said is not.
+        if overlap(quote, current) < QUOTE_OVERLAP:
+            may_carry = bool(carry.previous) and (item.action not in MEMORY or carry.memory)
+            if not may_carry or overlap(quote, carried) < QUOTE_OVERLAP:
+                if item.action in MEMORY and carry.previous and not carry.memory:
+                    raise ValueError(f"{item.id}: người dùng chưa đồng ý ghi nhớ ở lượt này. Không ghi nhớ; trả lời theo câu hiện tại.")
+                raise ValueError(f"quote của {item.id} phải lấy từ lời người dùng.")
+            if carry.record:
+                data = _bind_choice(data, carry.record)
+        elif carry.record and (carry.answer or (carry.record.get("target_id") and data.get("target_id") == carry.record["target_id"])):
+            data = _bind_choice(data, carry.record)
+        if phrase := undeclared_duration(data):
+            raise ValueError(f"{item.id}: quote có “{phrase}” mà chưa khai báo. Thời lượng thì điền duration; giờ thì điền start hoặc end.")
+        requests[item.id] = data
+    others = [*(existing_other or []), *(part.model_dump() for part in parsed.other)]
+    if not requests:
+        raise ValueError("Khai báo ít nhất một yêu cầu thay đổi dữ liệu.")
+    partition(message, requests, others, tiny_ok=bool(carry.previous))
+    return requests, others
 
 
 def action_of(op: Op) -> str:
@@ -186,6 +365,29 @@ def action_of(op: Op) -> str:
         if op.args.get("skip_dates"):
             return "skip_series"
     return op.type
+
+
+def _rule_mismatch(item: dict, args: dict) -> str | None:
+    """remember: the drafted rule and validity must be exactly what the request declared, nothing more."""
+    rule = args.get("rule") or {}
+    if item.get("rule_type") != rule.get("type"):
+        return "Loại luật khác yêu cầu đã khai báo (rule_type)."
+    if set(item.get("days") or []) != set(rule.get("days") or []):
+        return "Các thứ của luật khác yêu cầu đã khai báo (days)."
+    for key in ("start", "end"):
+        if item.get(key) != rule.get(key):
+            return f"Luật không khớp {key} đã khai báo."
+    valid_from, valid_until = args.get("valid_from"), args.get("valid_until")
+    if item.get("date") and item["date"] != valid_from:
+        return "Sai ngày bắt đầu hiệu lực."
+    if item.get("through") and item["through"] != valid_until:
+        return "Sai ngày hết hiệu lực."
+    temporary = bool(item.get("temporary") or item.get("through"))
+    if temporary and not valid_until:
+        return "Yêu cầu nhớ tạm: cần valid_until."
+    if not temporary and (valid_until or (valid_from and not item.get("date"))):
+        return "Yêu cầu không nói nhớ tạm; bỏ valid_from, valid_until."
+    return None
 
 
 def mismatch(item: dict, op: Op, adopted: Collection[str] = ()) -> str | None:
@@ -213,16 +415,11 @@ def mismatch(item: dict, op: Op, adopted: Collection[str] = ()) -> str | None:
         args.get("memory_id"),
     ):
         return "Sai đối tượng."
+    for key, original in (("source_date", "original_date"), ("source_start", "original_start")):
+        if item.get(key) is not None and original in args and args[original] != item[key]:
+            return f"Việc được chọn không có {key} đã khai báo."
     if op.type == "remember":
-        rule = args.get("rule") or {}
-        for key in ("start", "end"):
-            if key in item and item[key] != rule.get(key):
-                return f"Luật không khớp {key} đã khai báo."
-        if item.get("date") and item["date"] != args.get("valid_from"):
-            return "Sai ngày bắt đầu hiệu lực."
-        if item.get("through") and item["through"] != args.get("valid_until"):
-            return "Sai ngày hết hiệu lực."
-        return None
+        return _rule_mismatch(item, args)
     day = args.get("date") or args.get("first_date") or args.get("from_date")
     if item.get("date") and (not day or not item["date"] <= day <= item.get("through", item["date"])):
         return "Sai ngày yêu cầu."
@@ -253,22 +450,53 @@ class TurnReview:
 
     def __init__(self, state: dict, require: bool, correct: bool = True):
         self.requests = dict(state.get("requests", {}))
+        self.other = list(state.get("other", []))
         self.links = dict(state.get("links", {}))
         self.failures = dict(state.get("failures", {}))
-        # Fingerprint of a declaration that left a list line uncovered; resending exactly it is accepted.
-        self.lines_hint = state.get("lines_hint", "")
         self.adopted = {key: list(ids) for key, ids in (state.get("adopted") or {}).items()}
         self.require = require
         self.correct = correct
         self.stopped = False
-        # User message of the previous turn while that turn is still open (unapproved drafts or a pending question).
-        self.previous = ""
-        # The current reply is an explicit yes to the previous question: memory requests may quote the previous message.
-        self.confirmed = False
-        # What propose_remember checks quotes against: the previous message is included only after an explicit yes.
+        # The user's message of this turn; None: use ctx.user_message.
+        self.current: str | None = None
+        self.carry = Carry()
+        # What propose_remember checks quotes against (graph.binding); None: ctx.user_message.
         self.memory_message: str | None = None
+        # The user said yes to a confirm record: the ledger is exactly that request.
+        self.fixed = False
+        # Request of a confirm record the user did not accept: no draft may equal it.
+        self.blocked: dict | None = None
+
+    def bind(self, binding: Any) -> None:
+        """Apply graph.Binding: what may be cited and which recorded request is seeded or closed."""
+        record = binding.record
+        self.current = binding.current
+        self.memory_message = binding.memory_message
+        choose = record["intent"] if record and record["kind"] == "choose" else None
+        self.carry = Carry(
+            previous=binding.previous, record=choose, memory=bool(choose and choose["action"] in MEMORY), answer=binding.short_reply
+        )
+        if binding.affirmed:
+            self.fixed = True
+            self.requests = self.requests or {"c": {**record["intent"], "id": "c"}}
+        elif record and record["kind"] == "confirm":
+            self.blocked = {**record["intent"], "id": "c"}
+
+    @property
+    def carried(self) -> bool:
+        return bool(self.carry.previous or self.fixed or self.blocked)
+
+    def said(self, ctx: Ctx) -> str:
+        return ctx.user_message if self.current is None else self.current
 
     def review_final(self, ctx: Ctx, raw: dict) -> dict | None:
+        if raw.get("confirm"):
+            if error := self.review_record(ctx, raw):
+                return error
+        questions = [part["quote"] for part in self.other if part["kind"] == "question"]
+        if questions and not (raw.get("follow_up") or "").strip():
+            return failure("ANSWER_NEEDED", "Người dùng có hỏi: " + " / ".join(q[:120] for q in questions) + ". Trả lời trong follow_up.")
+        raw["skipped"] = [part["quote"][:120] for part in self.other if part["kind"] == "not_doing"]
         if not self.requests:
             return None
         ready = set(raw.get("ready_ids") or []) | set(raw.get("save_without_time_ids") or [])
@@ -286,21 +514,42 @@ class TurnReview:
                 return failure("DUPLICATE_INTENT", f"Yêu cầu {key} được xử lý nhiều lần.")
         return None
 
+    def review_record(self, ctx: Ctx, raw: dict) -> dict | None:
+        """A confirmation record must quote the user and name ids that exist; prose is rendered from it by code."""
+        record = dict(raw["confirm"])
+        try:
+            record["intent"] = record_intent(record.get("intent") or {})
+        except (ValidationError, ValueError) as exc:
+            return failure("INVALID_ARGUMENT", "confirm.intent: " + str(exc)[:250])
+        said = content(self.said(ctx)) | content(self.carry.previous)
+        if overlap(content(record["intent"]["quote"]), said) < QUOTE_OVERLAP:
+            return failure("INVALID_ARGUMENT", "confirm.intent.quote phải lấy từ lời người dùng.")
+        target = record["intent"].get("target_id")
+        known = {t.id for t in ctx.snap.tasks} | {s.id for s in ctx.snap.task_series} | {m.id for m in ctx.snap.memories}
+        if target and target not in known:
+            return failure("INVALID_ARGUMENT", "confirm.intent.target_id không có trong dữ liệu.")
+        ready = set(raw.get("ready_ids") or []) | set(raw.get("save_without_time_ids") or [])
+        if set(record.get("op_ids") or []) - ready:
+            return failure("INVALID_ARGUMENT", "confirm.op_ids chỉ nhận op_id có trong ready_ids.")
+        raw["confirm"] = record
+        return None
+
     def invoke(self, ctx: Ctx, name: str, args: dict) -> dict:
         raw = dict(args)
         if name == "declare_requests":
-            if self.requests:
-                return failure("ALREADY_DECLARED", "Đã khai báo yêu cầu. Dùng lại các ID cũ.", ids=list(self.requests))
-            fingerprint = hashlib.sha256(json.dumps(raw, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-            try:
-                self.requests = declare(
-                    raw, ctx.user_message, self.previous, confirmed=self.confirmed, check_lines=fingerprint != self.lines_hint
+            if self.fixed:
+                return failure(
+                    "CONFIRMED_REQUEST",
+                    "Người dùng vừa đồng ý đúng yêu cầu đã hỏi; sổ đã có mục c. Soạn đúng mục này với intent_id c.",
+                    retry=False,
+                    ids=list(self.requests),
                 )
-            except UncoveredLine:
-                # Structural hint only: resending the same declaration is accepted, so a list line can never block the turn.
-                self.lines_hint = fingerprint
-                raise
-            return {"ok": True, "ids": list(self.requests)}
+            self.requests, self.other = declare(raw, self.said(ctx), self.carry, self.requests, self.other)
+            result: dict[str, Any] = {"ok": True, "ids": list(self.requests)}
+            if missing := unclaimed(self.said(ctx), self.requests, self.other):
+                # Below the blocking threshold, still shown: a forgotten short request can be appended with a new id.
+                result["unclaimed"] = " ".join(missing[:15])
+            return result
         key = raw.pop("intent_id", None)
         writing = name in BY_NAME and BY_NAME[name].writes and not (name == "propose_week_plan" and raw.get("preview_only") is True)
         if self.require and writing and not self.requests:
@@ -329,14 +578,18 @@ class TurnReview:
             self.links = {op.id: self.links[op.id] for op in ctx.ops if op.id in self.links}
         if name == "propose_add_task" and key and result.get("error_code") == "DUPLICATE":
             self.adopt(key, result)
-        if writing and self.requests:
+        if writing:
             added = ctx.ops[before:]
             for op in added:
-                if reason := mismatch(self.requests[key], op, self.adopted.get(key, ())):
+                reason = mismatch(self.requests[key], op, self.adopted.get(key, ())) if self.requests else None
+                if not reason and self.blocked and mismatch(self.blocked, op) is None:
+                    reason = "Người dùng chưa đồng ý đề xuất đã hỏi ở lượt trước. Không tạo lại; làm theo câu hiện tại hoặc hỏi lại."
+                if reason:
                     del ctx.ops[before:]
                     ctx.last_draft_number = old_number
                     return failure("INTENT_MISMATCH", reason, intent_id=key)
-            self.links.update({op.id: key for op in added})
+            if self.requests:
+                self.links.update({op.id: key for op in added})
         return result
 
     def adopt(self, key: str, result: dict) -> None:
@@ -347,6 +600,28 @@ class TurnReview:
         if ids:
             self.adopted[key] = sorted({*self.adopted.get(key, []), *ids})
 
+    def settle(self, ctx: Ctx, failing: str | None) -> None:
+        """REPEATED_ERROR: keep drafts of the other requests, defer the failing one (and any request without a draft)."""
+        if not self.requests:
+            return
+        ready, deferred, drafted = [], [], set()
+        for op in ctx.ops:
+            key = self.links.get(op.id)
+            untimed = op.type == "add_task" and op.args.get("start") is None
+            if key in self.requests and key != failing and not untimed:
+                ready.append(op.id)
+                drafted.add(key)
+            else:
+                deferred.append({"title": op.preview[:120], "reason": "needs_details", "draft_id": op.id})
+        for key, item in self.requests.items():
+            if key not in drafted and not any(self.links.get(d["draft_id"]) == key for d in deferred):
+                deferred.append({"title": item["quote"][:120], "reason": "needs_details"})
+        plan = {"ready_ids": ready, "deferred": deferred, "follow_up": "Bạn nói rõ giúp mình phần chưa chốt nhé?"}
+        plan["skipped"] = [part["quote"][:120] for part in self.other if part["kind"] == "not_doing"]
+        if run_tool(ctx, "finalize_plan", plan).get("error"):
+            ctx.ops.clear()
+            ctx.follow_up = None
+
     def call(self, ctx: Ctx, name: str, args: dict) -> dict:
         if self.stopped:
             return failure("REPEATED_ERROR", "Đã dừng các thao tác trong lượt.", retry=False)
@@ -355,6 +630,8 @@ class TurnReview:
         ).hexdigest()
         if self.correct and self.failures.get(signature, 0) >= 2:
             self.stopped = True
+            failing = args.get("intent_id") or (next(iter(self.requests)) if len(self.requests) == 1 else None)
+            self.settle(ctx, failing if name != "finalize_plan" else None)
             return failure("REPEATED_ERROR", "Cùng lời gọi đã lỗi hai lần. Dừng để hỏi lại.", retry=False)
         try:
             result = self.invoke(ctx, name, args)

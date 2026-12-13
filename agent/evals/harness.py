@@ -11,7 +11,7 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.graph import build_graph, final_text
+from app.graph import build_graph, final_text, history_message
 from app.llm import RuleModel, ScriptedModel
 from app.prompts import PROMPT_VERSION
 from app.schemas import Snapshot
@@ -315,7 +315,7 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
     )
     cfg = {"configurable": {"thread_id": case["id"]}}
     snap = snapshot_for(case)
-    history = [HumanMessage(h["content"]) if h["role"] == "user" else AIMessage(h["content"]) for h in case.get("history", [])]
+    history = [history_message(h["role"], h["content"], h.get("pending")) for h in case.get("history", [])]
     payload = {
         "messages": [*history, HumanMessage(case["message"])],
         "snapshot": snap.model_dump(),

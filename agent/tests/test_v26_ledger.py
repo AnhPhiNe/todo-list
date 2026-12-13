@@ -6,7 +6,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app import intent
-from app.graph import STOP_TEXT, affirmative, bound_schemas, build_graph, last_user_text, open_request
+from app.graph import STOP_TEXT, affirmative, assistant_message, bound_schemas, build_graph, last_user_text, open_request
 from app.intent import TurnReview, declare
 from app.llm import ScriptedModel
 from app.prompts import INTENT_POLICY, static_prompt
@@ -32,10 +32,15 @@ def tool_results(st):
     return [(m.name, json.loads(m.content)) for m in st["messages"] if isinstance(m, ToolMessage)]
 
 
+def asked(text, kind="confirm", options=(), **intent):
+    """An assistant turn that asked the user about exactly one request (the record the browser sends back)."""
+    return assistant_message(text, {"kind": kind, "intent": intent, "options": list(options), "op_ids": []})
+
+
 def test_paraphrased_quote_is_accepted_and_unrelated_quote_rejected():
     message = "Tôi luôn bận trưa thứ hai và tư, 11h45–13h15. Nhớ tránh giờ đó."
     item = dict(id="r", action="remember", start="11:45", end="13:15")
-    ok = declare({"items": [{**item, "quote": "bận trưa thứ hai và thứ tư 11:45-13:15, nhớ tránh"}]}, message)
+    ok, _ = declare({"items": [{**item, "quote": "tôi luôn bận trưa thứ hai và thứ tư 11:45-13:15, nhớ tránh"}]}, message)
     assert ok["r"]["start"] == 705 and ok["r"]["end"] == 795
     with pytest.raises(ValueError):
         declare({"items": [{**item, "quote": "đi chợ mua rau cuối tuần với mẹ"}]}, message)
@@ -43,32 +48,39 @@ def test_paraphrased_quote_is_accepted_and_unrelated_quote_rejected():
 
 def test_duration_phrase_goes_through_the_duration_type():
     message = "Thêm Đọc tài liệu 1,5 tiếng"
-    requests = declare({"items": [dict(id="a", quote="Đọc tài liệu 1,5 tiếng", action="add_task", duration="1,5 tiếng")]}, message)
+    requests, _ = declare({"items": [dict(id="a", quote="Thêm Đọc tài liệu 1,5 tiếng", action="add_task", duration="1,5 tiếng")]}, message)
     assert requests["a"]["duration"] == 90
-    # The quote is no longer scanned for units: an undeclared duration constrains nothing.
-    assert "duration" not in declare({"items": [dict(id="a", quote="Đọc tài liệu 1,5 tiếng", action="add_task")]}, message)["a"]
+    # A duration numeral in the quote that no field accounts for is sent back to be declared.
+    with pytest.raises(ValueError, match="duration"):
+        declare({"items": [dict(id="a", quote="Thêm Đọc tài liệu 1,5 tiếng", action="add_task")]}, message)
+    # A clock the item declared is not a duration.
+    meeting = "Thêm họp nhóm 9h sáng mai"
+    assert declare({"items": [dict(id="a", quote=meeting, action="add_task", start="09:00")]}, meeting)[0]["a"]["start"] == 540
+    with pytest.raises(ValueError, match="start"):
+        declare({"items": [dict(id="a", quote=meeting, action="add_task")]}, meeting)
 
 
-def test_list_line_check_is_a_hint_that_never_blocks_twice(snap):
+def test_list_line_check_never_lets_an_identical_redeclaration_through(snap):
     message = "Việc hôm nay:\n- Viết bài\n- Gọi khách"
-    one = {"items": [dict(id="a", quote="Viết bài", action="add_task")]}
+    one = {"items": [dict(id="a", quote="Viết bài hôm nay", action="add_task")]}
     review = TurnReview({}, True)
     ctx = Ctx(snap=snap, user_message=message)
-    first = review.call(ctx, "declare_requests", one)
-    assert first["error_code"] == "INVALID_ARGUMENT" and review.lines_hint
-    # Only resending the same declaration is accepted; a different incomplete one is checked again.
-    other = {"items": [dict(id="a", quote="Viết bài hôm nay", action="add_task")]}
-    assert review.call(ctx, "declare_requests", other)["error_code"] == "INVALID_ARGUMENT"
-    assert review.call(ctx, "declare_requests", other)["ok"]
+    # Resending exactly the same incomplete declaration is checked again every time (G1): the line cannot vanish.
+    for _ in range(2):
+        assert review.call(ctx, "declare_requests", one)["error_code"] == "INVALID_ARGUMENT" and not review.requests
+    assert review.call(ctx, "declare_requests", one)["error_code"] == "REPEATED_ERROR"
     # Paraphrased lines still count as covered.
-    both = {"items": [dict(id="a", quote="viết bài", action="add_task"), dict(id="b", quote="gọi cho khách", action="add_task")]}
-    assert set(declare(both, message)) == {"a", "b"}
+    both = {"items": [dict(id="a", quote="viết bài hôm nay", action="add_task"), dict(id="b", quote="gọi cho khách", action="add_task")]}
+    assert set(declare(both, message)[0]) == {"a", "b"}
 
 
 def test_open_previous_turn_is_state_based():
     said = HumanMessage("Mai mình cần ôn chương 4 Giải tích lúc chín giờ.")
     now = HumanMessage("Buổi tối cơ.")
-    assert open_request([said, AIMessage("Ý bạn là sáng hay tối?"), now]) == said.content
+    choose = asked("Ý bạn là sáng hay tối?", "choose", ["sáng", "tối"], quote="ôn chương 4 Giải tích lúc chín giờ", action="add_task")
+    assert open_request([said, choose, now]) == said.content
+    # A question mark alone opens nothing: only a structured record does.
+    assert open_request([said, AIMessage("Ý bạn là sáng hay tối?"), now]) == ""
     pending = AIMessage("Mình đề xuất 9:00.\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này]")
     assert open_request([said, pending, now]) == said.content
     assert open_request([said, AIMessage("Đã xếp xong.\n\n[Kết quả: đã áp 1/1. Xếp]"), now]) == ""
@@ -77,8 +89,12 @@ def test_open_previous_turn_is_state_based():
 
 
 async def test_follow_up_answer_carries_the_open_request_without_keywords(snap):
-    history = [HumanMessage("Mai mình cần ôn chương 4 Giải tích lúc chín giờ."), AIMessage("Ý bạn là sáng hay tối?")]
-    request = dict(id="a", quote="ôn chương 4 Giải tích lúc chín giờ", action="add_task", date=TOMORROW, start="21:00")
+    record = dict(quote="ôn chương 4 Giải tích lúc chín giờ", action="add_task", date=TOMORROW)
+    history = [
+        HumanMessage("Mai mình cần ôn chương 4 Giải tích lúc chín giờ."),
+        asked("Ý bạn là sáng hay tối?", "choose", ["sáng", "tối"], **record),
+    ]
+    request = dict(id="a", quote="ôn chương 4 Giải tích lúc chín giờ", action="add_task", start="21:00")
     model = ScriptedModel(
         [
             calls(("declare_requests", {"items": [request]}), ("propose_add_task", {"title": "Ôn chương 4 Giải tích"})),
@@ -98,18 +114,20 @@ async def test_follow_up_answer_carries_the_open_request_without_keywords(snap):
 
 async def test_short_confirmation_still_remembers(snap):
     said = "Tối thứ 3 nào mình cũng bận học tiếng Anh từ 19h đến 21h"
-    history = [HumanMessage(said), AIMessage("Bạn muốn mình nhớ luôn không?")]
-    request = dict(id="m", quote=said, action="remember", start="19:00", end="21:00")
+    request = dict(quote=said, action="remember", rule_type="busy", days=["t3"], start="19:00", end="21:00")
+    history = [HumanMessage(said), asked("Bạn muốn mình nhớ luôn không?", **request)]
     rule = dict(text="Bận học tiếng Anh tối thứ 3", quote=said, rule_type="busy", days=["t3"], start="19:00", end="21:00")
     model = ScriptedModel(
         [
-            calls(("declare_requests", {"items": [request]}), ("propose_remember", rule)),
+            # The yes seeds the ledger with exactly the recorded request; a new declaration is refused.
+            calls(("declare_requests", {"items": [{**request, "id": "x"}]}), ("propose_remember", rule)),
             calls(("finalize_plan", {"ready_ids": ["op1"]}), number=2),
         ]
     )
     st = await run(snap, model, "Ừ nhớ đi", history)
     assert [o["type"] for o in st["ops"]] == ["remember"], tool_results(st)
-    assert last_user_text([*history, HumanMessage("Có")]) == said + " Có"
+    assert tool_results(st)[0][1]["error_code"] == "CONFIRMED_REQUEST"
+    assert last_user_text([*history, HumanMessage("Có")], memory=True) == said + " Có"
 
 
 @pytest.mark.parametrize("code", sorted(DEFERRED_REASONS))
@@ -160,7 +178,9 @@ def test_series_scope_does_not_block_a_rule_and_adding_may_end_as_scheduling(sna
     message = "Mình đi gym tối thứ 2, 4, 6 từ 18h đến 19h30, nhớ né giờ đó ra nhé"
     review = TurnReview({}, True)
     ctx = Ctx(snap=snap, user_message=message)
-    item = dict(id="g", quote=message, action="remember", scope="series", start="18:00", end="19:30")
+    item = dict(
+        id="g", quote=message, action="remember", scope="series", rule_type="busy", days=["t2", "t4", "t6"], start="18:00", end="19:30"
+    )
     assert review.call(ctx, "declare_requests", {"items": [item]})["ok"]
     rule = dict(text="Đi gym tối thứ 2, 4, 6", quote=message, rule_type="busy", days=["t2", "t4", "t6"], start="18:00", end="19:30")
     assert review.call(ctx, "propose_remember", rule)["ok"]
@@ -214,7 +234,8 @@ async def test_turns_that_need_an_answer_still_go_back_to_the_model(snap):
 
 def test_prompt_and_tool_schemas_stay_small():
     size = len((static_prompt(10) + INTENT_POLICY).encode()) + len(json.dumps(bound_schemas(True), ensure_ascii=False).encode())
-    assert size < 53_000
+    # v26 + structural ledger (other, append-only, confirm record, rule fields): 52_816 -> 54_775 bytes.
+    assert size < 55_000
     final = next(s for s in bound_schemas(True) if s["function"]["name"] == "finalize_plan")["function"]["parameters"]
     assert final["properties"]["deferred"]["items"]["properties"]["reason"]["enum"] == list(DEFERRED_REASONS)
     assert "intent_id" in final["properties"]["deferred"]["items"]["properties"]
@@ -268,8 +289,9 @@ async def test_refusing_a_memory_never_reaches_the_card(snap, reply, pending):
     question = "Mình đề xuất ôn lúc 20:00. Bạn có muốn mình nhớ luôn là không làm việc sau 22h không?"
     if pending:
         question += "\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này]"
-    request = dict(id="m", quote="không làm việc sau 22h", action="remember", end="22:00")
+    request = dict(id="m", quote="không làm việc sau 22h", action="remember", rule_type="no_after", end="22:00")
     rule = dict(text="Không làm việc sau 22h", quote="không làm việc sau 22h", rule_type="no_after", end="22:00")
+    record = {k: v for k, v in request.items() if k != "id"}
     model = ScriptedModel(
         [
             calls(("declare_requests", {"items": [request]}), ("propose_remember", rule)),
@@ -277,10 +299,10 @@ async def test_refusing_a_memory_never_reaches_the_card(snap, reply, pending):
             AIMessage("Vâng, mình không ghi nhớ."),
         ]
     )
-    st = await run(snap, model, reply, [HumanMessage(said), AIMessage(question)])
+    st = await run(snap, model, reply, [HumanMessage(said), asked(question, **record)])
     assert not st["ops"], tool_results(st)
     # Even without the ledger, the remember tool and the guard only see the current reply.
-    history = [HumanMessage(said), AIMessage(question), HumanMessage(reply)]
+    history = [HumanMessage(said), asked(question, **record), HumanMessage(reply)]
     review = TurnReview({}, False)
     review.memory_message = last_user_text(history, memory=True)
     ctx = Ctx(snap=snap, user_message=last_user_text(history))
@@ -299,15 +321,15 @@ async def test_affirmative_yes_still_remembers_from_the_question(snap, pending):
     question = "Bạn có muốn mình nhớ luôn là không làm việc sau 22h không?"
     if pending:
         question = "Mình đề xuất ôn lúc 20:00. " + question + "\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này]"
-    request = dict(id="m", quote="không làm việc sau 22h", action="remember", end="22:00")
+    record = dict(quote="không làm việc sau 22h", action="remember", rule_type="no_after", end="22:00")
     rule = dict(text="Không làm việc sau 22h", quote="không làm việc sau 22h", rule_type="no_after", end="22:00")
     model = ScriptedModel(
         [
-            calls(("declare_requests", {"items": [request]}), ("propose_remember", rule)),
+            calls(("propose_remember", rule)),
             calls(("finalize_plan", {"ready_ids": ["op1"]}), number=2),
         ]
     )
-    st = await run(snap, model, "Có", [HumanMessage(said), AIMessage(question)])
+    st = await run(snap, model, "Có", [HumanMessage(said), asked(question, **record)])
     assert [o["type"] for o in st["ops"]] == ["remember"], tool_results(st)
     assert len(model.seen) == 2  # memory is never auto-finished
 
@@ -316,7 +338,7 @@ def test_filler_quote_cannot_pass():
     message = "Mai mình cần ôn chương 4 Giải tích lúc chín giờ nhé"
     with pytest.raises(ValueError):
         declare({"items": [dict(id="a", quote="mai mình lúc giờ nhé", action="add_task")]}, message)
-    assert declare({"items": [dict(id="a", quote="ôn chương 4 giải tích", action="add_task")]}, message)
+    assert declare({"items": [dict(id="a", quote="cần ôn chương 4 giải tích lúc chín giờ", action="add_task")]}, message)
 
 
 async def test_simple_turn_finishes_only_plain_single_requests(snap):
@@ -328,7 +350,8 @@ async def test_simple_turn_finishes_only_plain_single_requests(snap):
     assert len(model.seen) == 1 and [o["type"] for o in st["ops"]] == ["schedule"]
 
     # A carried turn (previous turn still open) goes back to the model.
-    history = [HumanMessage("Xếp gia hạn thẻ thư viện giúp mình"), AIMessage("Bạn muốn xếp lúc nào?")]
+    ask = asked("Bạn muốn xếp lúc nào?", "choose", quote="Xếp gia hạn thẻ thư viện", action="schedule", target_id="t8")
+    history = [HumanMessage("Xếp gia hạn thẻ thư viện giúp mình"), ask]
     model = ScriptedModel(
         [
             calls(("declare_requests", {"items": [{**request, "quote": "gia hạn thẻ thư viện 9h sáng mai"}]}), draft),
@@ -338,17 +361,20 @@ async def test_simple_turn_finishes_only_plain_single_requests(snap):
     st = await run(snap, model, "9h sáng mai", history, thread="carried")
     assert len(model.seen) == 2 and len(st["ops"]) == 1
 
-    # A message listing several lines goes back to the model.
+    # A message listing several lines: the second line must be declared (here: not done this turn) and is shown.
     listed = "Xếp giúp mình:\n- gia hạn thẻ thư viện 9h sáng mai\n- còn lại để sau"
+    line = {**request, "quote": "gia hạn thẻ thư viện 9h sáng mai"}
     model = ScriptedModel(
         [
-            calls(("declare_requests", {"items": [{**request, "quote": "gia hạn thẻ thư viện 9h sáng mai"}]})),
-            calls(("declare_requests", {"items": [{**request, "quote": "gia hạn thẻ thư viện 9h sáng mai"}]}), draft, number=2),
+            calls(("declare_requests", {"items": [line]})),
+            calls(("declare_requests", {"items": [line], "other": [{"quote": "còn lại để sau", "kind": "not_doing"}]}), draft, number=2),
             calls(("finalize_plan", {"ready_ids": ["op1"]}), number=3),
         ]
     )
     st = await run(snap, model, listed, thread="listed")
+    assert tool_results(st)[0][1]["error_code"] == "INVALID_ARGUMENT"
     assert len(model.seen) == 3 and len(st["ops"]) == 1
+    assert "• còn lại để sau: Chưa làm ở lượt này." in st["messages"][-1].content
 
     # A draft whose type differs from the declared action (adopted existing task) goes back to the model.
     add = dict(id="a", quote="Thêm gia hạn thẻ thư viện 9h sáng mai", action="add_task", date=TOMORROW, start="09:00")
@@ -361,6 +387,18 @@ async def test_simple_turn_finishes_only_plain_single_requests(snap):
     )
     st = await run(snap, model, "Thêm gia hạn thẻ thư viện 9h sáng mai", thread="adopted")
     assert len(model.seen) == 3 and [o["type"] for o in st["ops"]] == ["schedule"]
+
+    # Auto-finish negatives: a question without "?", a second prose request, or a declared question/not-done part.
+    for text, other in (
+        ("Xếp gia hạn thẻ thư viện 9h sáng mai, mai mình bận không", []),
+        ("Xếp gia hạn thẻ thư viện lúc 9h sáng mai, gọi mẹ", []),
+        ("Xếp gia hạn thẻ thư viện 9h sáng mai, mai mình bận không", [{"quote": "mai mình bận không", "kind": "question"}]),
+        ("Xếp gia hạn thẻ thư viện 9h sáng mai, gọi mẹ để sau", [{"quote": "gọi mẹ để sau", "kind": "not_doing"}]),
+    ):
+        declared = {"items": [{**request, "quote": "Xếp gia hạn thẻ thư viện 9h sáng mai"}], "other": other}
+        model = ScriptedModel([calls(("declare_requests", declared), draft), AIMessage("")])
+        await run(snap, model, text, thread="negative")
+        assert len(model.seen) >= 2, text  # the code never closed the turn by itself
 
 
 def test_declare_schema_keeps_short_hints():
