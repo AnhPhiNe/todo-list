@@ -12,7 +12,6 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.graph import build_graph, final_text, history_messages
-from app.llm import RuleModel, ScriptedModel
 from app.prompts import PROMPT_VERSION
 from app.schemas import Snapshot
 from app.telemetry import CACHE_WRITE_MULTIPLIER
@@ -251,46 +250,49 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["flag_after_due"] = all(o["args"].get("after_due") for o in run.ops if o["args"].get("task_id") in e["flag_after_due"])
     if "flag_breaks_rule" in e:
         c["flag_breaks_rule"] = all(o["args"].get("breaks_rule") for o in run.ops if o["args"].get("task_id") in e["flag_breaks_rule"])
-    if e.get("respects_memory"):
+    if e.get("respects_memory") or e.get("before_due"):
         from app.memory import day_off, violation
+        from app.tools import past_deadline
 
-        # ca dùng kiểu chấm này là ca người dùng KHÔNG chọn giờ: đề xuất có cờ breaks_rule hay add_task vào ngày nghỉ đều tính là phạm
-        mems = snapshot_for(case).memories
-        c["respects_memory"] = all(
-            (day_off(mems, o["args"]["date"]) is None)
-            if o["args"].get("start") is None
-            else (violation(mems, o["args"]["date"], o["args"]["start"], o["args"].get("duration") or 0) is None)
-            for o in run.ops
-            if o["args"].get("date")
-        )
+        snap = snapshot_for(case)
+        tasks = {t.id: t for t in snap.tasks}
+        for check in ("respects_memory", "before_due"):
+            if e.get(check):
+                c[check] = True
+        for op in run.ops:
+            args = op["args"]
+            task = tasks.get(args.get("task_id"))
+            day = args.get("date") or (task.date if task and op["type"] == "update_task" else None)
+            if not day:
+                continue
+            start = args.get("start", task.start if task else None)
+            duration = args.get("duration") or (task.duration if task else 0)
+            label = args.get("label_id") or (task.label_id if task else None)
+            if e.get("respects_memory"):
+                blocked = day_off(snap.memories, day, label) if start is None else violation(snap.memories, day, start, duration, label)
+                if blocked or args.get("breaks_rule"):
+                    c["respects_memory"] = False
+            if e.get("before_due"):
+                due = task.due if task else args.get("due")
+                minute = task.due_time if task else args.get("due_time")
+                if past_deadline(day, start, duration, due, minute):
+                    c["before_due"] = False
     if "cover" in e:
         got = {o["args"].get("task_id") for o in run.ops}
         c["cover"] = all(t in got for t in e["cover"])
     if "forbid_task" in e:
         c["forbid_task"] = not any(o["args"].get("task_id") in e["forbid_task"] for o in run.ops)
-    if "before_due" in e or "max_day_load" in e:
+    if "max_day_load" in e:
         snap = snapshot_for(case)
-        tasks = {t.id: t for t in snap.tasks}
-        if e.get("before_due"):
-            c["before_due"] = all(
-                not (
-                    o["args"].get("task_id") in tasks
-                    and tasks[o["args"]["task_id"]].due
-                    and o["args"].get("date")
-                    and o["args"]["date"] > tasks[o["args"]["task_id"]].due
-                )
-                for o in run.ops
-            )
-        if "max_day_load" in e:
-            # cùng định nghĩa tải với Agent (app.week.day_load), so với tải trước khi có đề xuất
-            from app.schemas import Op
-            from app.tools import Ctx
-            from app.week import day_load
+        # cùng định nghĩa tải với Agent (app.week.day_load), so với tải trước khi có đề xuất
+        from app.schemas import Op
+        from app.tools import Ctx
+        from app.week import day_load
 
-            after = Ctx(snap=snap, ops=[Op.model_validate(o) for o in run.ops])
-            before = Ctx(snap=snap)
-            days = {o["args"].get("date") for o in run.ops if o["args"].get("start") is not None}
-            c["max_day_load"] = all(day_load(after, d) <= max(e["max_day_load"], day_load(before, d)) for d in days)
+        after = Ctx(snap=snap, ops=[Op.model_validate(o) for o in run.ops])
+        before = Ctx(snap=snap)
+        days = {o["args"].get("date") for o in run.ops if o["args"].get("start") is not None}
+        c["max_day_load"] = all(day_load(after, d) <= max(e["max_day_load"], day_load(before, d)) for d in days)
     if "text_any" in e:
         t = fold(run.text)
         c["text"] = any(k in t for k in e["text_any"])
@@ -311,7 +313,7 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
         model,
         max_steps=max_steps,
         require_final_plan=True,
-        require_intent=not isinstance(model, (RuleModel, ScriptedModel)),
+        require_intent=True,
         ablate=ablate,
     )
     cfg = {"configurable": {"thread_id": case["id"]}}

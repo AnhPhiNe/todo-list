@@ -48,7 +48,13 @@ EXPLICIT = [
 async def test_explicit_choice_is_accepted_without_confirmation(cid, query, tool, args):
     model = ScriptedModel(
         [
-            _calls(("get_tasks", {"query": query})),
+            _calls(
+                (
+                    "declare_requests",
+                    {"items": [dict(id="a", quote=_case(cid)["message"], action=tool.removeprefix("propose_"), target_id=args["task_id"])]},
+                ),
+                ("get_tasks", {"query": query}),
+            ),
             _calls((tool, {**args, "user_specified": True} if tool != "propose_update_task" else args)),
             _calls(("finalize_plan", {"ready_ids": ["op1"]})),
         ]
@@ -198,7 +204,9 @@ async def test_group_request_end_to_end():
     }
     model = ScriptedModel(
         [
-            _calls(("get_tasks", {"query": "slide"})),
+            _calls(
+                ("declare_requests", {"items": [dict(id="a", quote=case["message"], action="plan")]}), ("get_tasks", {"query": "slide"})
+            ),
             _calls(("propose_week_plan", {"task_ids": ["t3", "ex0"], "date_from": "2026-11-23", "date_to": "2026-11-27"})),
             _calls(("finalize_plan", {"ready_ids": ["op1", "op2"]})),
         ]

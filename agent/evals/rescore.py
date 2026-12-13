@@ -2,39 +2,36 @@
 
 from __future__ import annotations
 
+import argparse
 import json
-import sys
+from dataclasses import fields
 from pathlib import Path
 
 from .harness import Run, classify, load_cases, score, summarize
 
 
 def main() -> None:
-    cases = {c["id"]: c for c in load_cases()}
-    for path in sys.argv[1:]:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        for model, rows in data.items():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", type=Path, nargs="+")
+    parser.add_argument("--out-dir", type=Path, help="Write new copies with recomputed scores")
+    args = parser.parse_args()
+    cases = {c["id"]: c for c in load_cases(split="development")}
+    for path in args.files:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        models = {data["model"]: data["runs"]} if isinstance(data.get("runs"), list) else data
+        for model, rows in models.items():
             runs = []
             for r in rows:
-                run = Run(
-                    r["case_id"],
-                    r["group"],
-                    r["tools"],
-                    r["ops"],
-                    r["guard_notes"],
-                    r["text"],
-                    r["tokens"],
-                    r["ms"],
-                    r["error"],
-                    r.get("input_tokens", 0),
-                    r.get("cached_tokens", 0),
-                    r.get("output_tokens", 0),
-                    r.get("cache_write_tokens", 0),
-                )
-                if r["case_id"] not in cases:
-                    continue
-                run.checks = score(cases[r["case_id"]], run)
-                run.outcome = classify(cases[r["case_id"]], run)
+                case = cases[r["case_id"]]
+                run = Run(**{f.name: r[f.name] for f in fields(Run) if f.name in r})
+                run.checks = score(case, run)
+                run.outcome = classify(case, run)
+                if r.get("checks") != run.checks or r.get("outcome") != run.outcome:
+                    print(
+                        f"{run.case_id}: {r.get('outcome')} -> {run.outcome}",
+                        {k: v for k, v in run.checks.items() if r.get("checks", {}).get(k) != v},
+                    )
+                r.update(checks=run.checks, outcome=run.outcome, passed=run.passed)
                 runs.append(run)
             s = summarize(model, runs)
             fails = [f"{r.case_id}[{r.outcome}]" for r in runs if not r.passed]
@@ -42,6 +39,11 @@ def main() -> None:
             head = f"{Path(path).name} {model} (lời nhắc {version}): đúng {s['pass']} · hỏi lại {s['ask']} · sai {s['wrong']}"
             head += f" · chính xác khi đề xuất {s['precision']}"
             print(f"{head} · p50 {s['p50_ms']} ms · p95 {s['p95_ms']} ms · token {s['avg_tokens']} · trượt {fails}")
+
+        if args.out_dir:
+            args.out_dir.mkdir(exist_ok=True, parents=True)
+            with (args.out_dir / path.name).open("x", encoding="utf-8") as output:
+                json.dump(data, output, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

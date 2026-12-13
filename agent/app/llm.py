@@ -90,6 +90,7 @@ class RuleModel:
     """
 
     def bind_tools(self, tools: list[dict[str, Any]]) -> RuleModel:
+        self.require_intent = any(t["function"]["name"] == "declare_requests" for t in tools)
         return self
 
     async def ainvoke(self, messages: list[Any]) -> AIMessage:
@@ -103,12 +104,13 @@ class RuleModel:
         content = messages[last_human].content
         # câu kèm ảnh là danh sách phần: chỉ đọc phần chữ
         question = (content if isinstance(content, str) else " ".join(p.get("text", "") for p in content if isinstance(p, dict))).lower()
-        results = [json.loads(m.content) for m in messages[last_human:] if isinstance(m, ToolMessage)]
+        responses = [m for m in messages[last_human:] if isinstance(m, ToolMessage)]
+        results = [json.loads(m.content) for m in responses if m.name != "declare_requests"]
         # ngày hôm nay nằm trong khối bối cảnh (message hệ thống thứ hai, từ v16), không ở message đầu
         context = " ".join(str(m.content) for m in messages if isinstance(m, SystemMessage))
         found = re.search(r"\(\d{4}-\d{2}-\d{2}\)", context)
         today = date.fromisoformat(found.group(0)[1:-1]) if found else date.today()
-        call = lambda name, args: AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"f{len(results)}", "type": "tool_call"}])  # noqa: E731
+        call = lambda name, args: AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"f{len(responses)}", "type": "tool_call"}])  # noqa: E731
         if "tập trung" in question:
             if not results:
                 return call("get_focus_stats", {"days": 7})
@@ -125,6 +127,9 @@ class RuleModel:
                 f"Ngày mai ({r.get('date')}) bạn có {len(blocks)} việc đã xếp"
                 + (f", còn trống {len(slots)} khung giờ từ {slots[0]['from']}." if slots else ".")
             )
+        if getattr(self, "require_intent", False) and not responses:
+            action = "plan" if "tuần" in question else "schedule"
+            return call("declare_requests", {"items": [{"id": "r", "quote": question, "action": action}]})
         if "tuần" in question:
             if not results:
                 end = (today + timedelta(days=7)).isoformat()

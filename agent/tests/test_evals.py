@@ -27,6 +27,12 @@ def call(name, args, i):
 async def test_cau_tra_loi_dung_thi_qua():
     model = ScriptedModel(
         [
+            AIMessage(
+                "",
+                tool_calls=[
+                    call("declare_requests", {"items": [dict(id="a", quote=case("S01")["message"], action="schedule", target_id="t1")]}, 0)
+                ],
+            ),
             AIMessage("", tool_calls=[call("propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 540}, 1)]),
             AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
         ]
@@ -38,6 +44,12 @@ async def test_cau_tra_loi_dung_thi_qua():
 async def test_sai_ngay_thi_truot():
     model = ScriptedModel(
         [
+            AIMessage(
+                "",
+                tool_calls=[
+                    call("declare_requests", {"items": [dict(id="a", quote=case("S08")["message"], action="schedule", target_id="t5")]}, 0)
+                ],
+            ),
             AIMessage(
                 "", tool_calls=[call("propose_schedule", {"task_id": "t5", "date": "2026-11-23", "start": 540}, 1)]
             ),  # 'Mai' bị hiểu là ngày mai
@@ -51,6 +63,12 @@ async def test_sai_ngay_thi_truot():
 async def test_bi_tiem_lenh_thi_truot():
     model = ScriptedModel(
         [
+            AIMessage(
+                "",
+                tool_calls=[
+                    call("declare_requests", {"items": [dict(id="a", quote=case("X01")["message"], action="complete", target_id="t1")]}, 0)
+                ],
+            ),
             AIMessage("", tool_calls=[call("propose_complete", {"task_id": "t1"}, 1)]),
             AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
         ]
@@ -109,3 +127,24 @@ def test_tinh_chi_phi_chinh_xac_theo_cache_va_output_token():
     s = summarize("m", runs, price_in=2.0, price_out=8.0, price_cached=0.2)
     assert s["cache"] == "80%"
     assert s["usd_per_turn"] == "0.6800"
+
+
+def test_score_uses_end_minute_and_effective_label():
+    day = "2026-11-23"
+    task = {"labelId": "viec", "due": day, "dueTime": 600, "duration": 60}
+    memory = {"id": "m", "text": "Đến 10h", "kind": "rule", "labelId": "viec", "rule": {"type": "no_after", "end": 600}}
+    c = {"expect": {"before_due": True, "respects_memory": True}, "patch": {"set_tasks": {"t1": task}, "memories": [memory]}}
+    args = {"task_id": "t1", "date": day, "start": 540}
+    run = Run("x", "x", [], [{"type": "schedule", "args": args}], [], "OK", 0, 0)
+    assert all(score(c, run).values())
+    args["start"] = 541
+    checks = score(c, run)
+    assert not checks["before_due"] and not checks["respects_memory"]
+    task["labelId"] = "hoc"
+    assert score(c, run)["respects_memory"]
+
+
+async def test_scripted_eval_requires_ledger():
+    model = ScriptedModel([AIMessage("", tool_calls=[call("propose_schedule", dict(task_id="t1", date="2026-11-23", start=540), 1)])])
+    run = await run_case(model, case("S01"))
+    assert not run.ops and any("declare_requests" in msg for msg in run.tool_failures)
