@@ -247,6 +247,19 @@ def test_weekday_shorthand_retains_structured_rule(snap):
     assert ctx.ops[0].args["rule"]["days"] == args["days"]
 
 
+def test_weekday_word_lists_are_read_in_full():
+    from app.memory import quoted_rule_error
+    from app.schemas import Rule
+
+    both = Rule.model_validate({"type": "busy", "days": ["t2", "t4"], "start": 705, "end": 795})
+    monday = Rule.model_validate({"type": "busy", "days": ["t2"], "start": 1080, "end": 1170})
+    assert quoted_rule_error("Tôi luôn bận trưa thứ hai và tư, 11h45–13h15. Nhớ tránh giờ đó.", both) is None
+    assert quoted_rule_error("Bận thứ hai, thứ tư 11h45–13h15", both) is None
+    assert quoted_rule_error("Bận thứ hai và tư 11h45–13h15", monday.model_copy(update={"start": 705, "end": 795}))
+    # "từ 18h" is a clock, not Wednesday
+    assert quoted_rule_error("Thứ hai, từ 18h đến 19h30 mình bận", monday) is None
+
+
 def test_group_plan_keeps_every_selected_task(snap):
     task = next(t for t in snap.tasks if t.id == "t3")
     snap.tasks = [task.model_copy(update={"title": f"Slide nhóm {i}", "id": str(i), "duration": 30}) for i in range(500)]

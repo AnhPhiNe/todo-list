@@ -8,6 +8,7 @@ Trình duyệt giữ danh sách điều nhớ và gửi kèm ảnh chụp; máy 
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import date
 
 from .scheduling import fmt_clock
@@ -54,6 +55,17 @@ def quoted_rule_error(quote: str, rule: Rule) -> str | None:
     # Shorthand lists such as "thứ 2, 4, 6". Keep following clock values out of the list.
     for group in re.finditer(r"\b(?:thu\s*|t)[2-7]((?:\s*(?:,|va|/)\s*[2-7]\b(?!\s*(?:h|gio|:)))+)", words):
         days.update("t" + d for d in re.findall(r"[2-7]", group[1]))
+    # The same lists in words: "thứ hai và tư", "thứ ba, thứ năm". Read accented text first, where "tư" (Wednesday) and
+    # "từ" (from) differ; unaccented input can't tell them apart, so there a name right before a number is skipped.
+    accented = {"hai": "t2", "ba": "t3", "tư": "t4", "năm": "t5", "sáu": "t6", "bảy": "t7"}
+    for text, names, sep, guard in (
+        (unicodedata.normalize("NFC", quote.lower()), accented, r"(?:,|và|/)", ""),
+        (words, weekdays, r"(?:,|va|/)", r"(?!\s*\d)"),
+    ):
+        alt = "|".join(names)
+        lead = "thứ" if text is not words else "thu"
+        for group in re.finditer(rf"(?<!\w){lead}\s+(?:{alt})((?:\s*{sep}\s*(?:{lead}\s+)?(?:{alt})(?!\w){guard})+)", text):
+            days.update(names[d] for d in re.findall(rf"(?<!\w)(?:{alt})(?!\w)", group[1]))
     if days and rule.type in ("day_off", "busy") and days != set(rule.days or []):
         return "Các thứ của luật không khớp câu trích. Hãy xác nhận lại ngày."
     if rule.type in ("no_before", "no_after") and days:
