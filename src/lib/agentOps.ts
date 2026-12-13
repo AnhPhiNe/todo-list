@@ -362,6 +362,27 @@ function resolveNewLabel(labels: Label[], value: unknown, makeId: () => string):
  * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
  * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
  */
+const VIRTUAL_ID = /^(.+):\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * peer_ids: các việc chưa xong cùng tên với việc được chọn lúc Trợ lý đọc (máy chủ chỉ chọn một trong số đó khi có bằng chứng).
+ * Tập việc cùng tên lúc duyệt (đầu lô) khác tập đó thì lựa chọn không còn chắc đúng việc: từ chối, không đoán lại.
+ * Buổi lặp ảo (id "chuỗi:ngày" chưa có bản ghi) không có trong dữ liệu app nên không so.
+ */
+export function peersChanged(d: AppData, a: AgentOp['args']): boolean {
+  if (!Array.isArray(a.peer_ids) || typeof a.task_id !== 'string') return false;
+  const id = a.task_id;
+  const real = new Set(d.tasks.map(t => t.id));
+  const isVirtual = (x: string) => !real.has(x) && Boolean(d.taskSeries?.some(s => s.id === VIRTUAL_ID.exec(x)?.[1]));
+  const target = d.tasks.find(t => t.id === id);
+  const title = target?.title ?? (typeof a.title === 'string' ? a.title : undefined);
+  if (title === undefined) return false;
+  const key = taskNameKey(title);
+  const now = d.tasks.filter(t => t.id !== id && t.status !== 'done' && taskNameKey(t.title) === key).map(t => t.id).sort();
+  const then = a.peer_ids.filter((x): x is string => typeof x === 'string' && x !== id && !isVirtual(x)).sort();
+  return now.length !== then.length || now.some((x, i) => x !== then[i]);
+}
+
 export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string, busy: readonly BusyBlock[] = [], currentMinute = 0, checkReviewedLoad = false,
   onEffect?: (op: AgentOp, before: AppData, after: AppData) => void,
 ): { data: AppData; results: OpResult[] } {
@@ -397,6 +418,10 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
     if ((op.type === 'schedule' || op.type === 'move' || op.type === 'add_task' || op.type === 'move_series')
       && a.date === today && typeof a.start === 'number' && a.start < currentMinute) {
       fail('giờ bắt đầu đã qua, cần chọn lại giờ');
+      continue;
+    }
+    if (peersChanged(d, a)) {
+      fail('các việc cùng tên đã thay đổi từ lúc Trợ lý đọc, cần đề xuất lại');
       continue;
     }
     if (op.type === 'update_series' && a.stop && !a.include_finished_today && a.first_affected === today) {
@@ -755,6 +780,11 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       continue;
     }
     if (op.type === 'complete') {
+      // điều kiện tiên quyết như dời: việc còn ở ngày giờ lúc Trợ lý đọc (giữa các việc cùng tên đây là dấu nhận ra đúng việc)
+      if ('original_date' in a && ((t.date ?? null) !== (a.original_date ?? null) || (t.start ?? null) !== (a.original_start ?? null))) {
+        fail('việc đã được dời từ lúc Trợ lý đọc');
+        continue;
+      }
       tasks = available.map((x) => (x.id === t.id ? { ...x, status: 'done' as const } : x));
       succeed();
       continue;

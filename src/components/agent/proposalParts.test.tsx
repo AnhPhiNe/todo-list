@@ -100,3 +100,35 @@ describe('opLabelColor', () => {
     expect(opLabelColor(mk('schedule', { task_id: 'khong-co' }), tasks, labels)).toBeNull();
   });
 });
+
+describe('chọn đúng việc và luật cần nhớ', () => {
+  const typed = (type: AgentOp['type'], args: Record<string, unknown>, preview = 'x'): AgentOp => ({ id: 'b', type, preview, args, risk: 'medium' }) as AgentOp;
+
+  it('dòng việc có bản cùng tên ghi trường phân biệt từ câu của máy chủ', () => {
+    const preview = 'Xếp “Gọi mẹ” (chưa có ngày · 30 phút · Cá nhân) vào ngày mai 10:00–10:30';
+    render(<CompactLine o={typed('schedule', { title: 'Gọi mẹ', start: 600, duration: 30, peer_ids: ['gm1'] }, preview)} />);
+    expect(screen.getByText(preview)).toBeInTheDocument();
+  });
+
+  it('luật mới, xong hay xóa một việc cùng tên, và việc khớp ngang không được tích sẵn', () => {
+    const rule = typed('remember', { text: 'Không xếp sau 18:00', rule: { type: 'no_after', end: 1080 } });
+    const pref = typed('remember', { text: 'Thích làm buổi sáng' });
+    const complete = typed('complete', { task_id: 'gm2', peer_ids: ['gm1'] });
+    const lone = typed('complete', { task_id: 't1' });
+    const also = typed('schedule', { task_id: 't3', also_matches: [{ id: 'x', title: 'Soạn slide khách hàng' }] });
+    const unnamed = typed('move', { task_id: 't3', unnamed: true });
+    expect([rule, pref, complete, lone, also, unnamed].map(needsOptIn)).toEqual([true, false, true, false, true, true]);
+    const ids = initialChoice({ threadId: 't', version: 'v', state: 'pending', ops: [{ ...rule, id: 'r' }, { ...pref, id: 'p' }] });
+    expect([...ids]).toEqual(['p']);
+    render(
+      <>
+        <RuleNote o={rule} />
+        <RuleNote o={also} />
+        <ProposalTags o={also} />
+      </>,
+    );
+    expect(screen.getByText(/tự áp cho mọi lần xếp sau/)).toBeInTheDocument();
+    expect(screen.getByText(/cũng khớp “Soạn slide khách hàng”/)).toBeInTheDocument();
+    expect(screen.getByText('chưa rõ việc nào')).toBeInTheDocument();
+  });
+});

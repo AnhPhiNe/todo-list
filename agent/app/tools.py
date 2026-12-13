@@ -17,8 +17,8 @@ from decimal import Decimal
 from functools import cached_property
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, Field, ValidationError
-from pydantic.json_schema import SkipJsonSchema
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
+from pydantic.json_schema import SkipJsonSchema, WithJsonSchema
 
 from . import memory
 from .recurrence import (
@@ -115,8 +115,8 @@ def _clock_value(v: Any) -> Any:
 CLOCK_DESC = "giờ dạng 'HH:MM' 24 giờ, ví dụ '19:30' (10 giờ khuya là '22:00', 9 giờ kém 15 là '08:45')"
 Clock = Annotated[int, BeforeValidator(_clock_value, json_schema_input_type=str)]
 USER_SPECIFIED_DESC = (
-    "true khi CHÍNH người dùng nói rõ ngày giờ này (không phải bạn tự chọn). Khi đó trùng giờ hay ngày quá tải không chặn "
-    "mà đề xuất mang cờ để giao diện cảnh báo; khi bạn tự chọn giờ thì để false và chọn giờ trống."
+    "true khi CHÍNH người dùng nói rõ ngày giờ này: trùng giờ, quá tải thành cờ cảnh báo thay vì chặn. "
+    "Bạn tự chọn giờ thì false, chọn giờ trống."
 )
 
 
@@ -676,6 +676,354 @@ def aliases_by_task(ctx: Ctx) -> dict[str, list[str]]:
         if m.alias and m.task_id:
             out[m.task_id].append(m.alias)
     return out
+
+
+# ------------------------------------------------------------------ đúng việc: việc cùng tên, biệt danh
+#
+# Mô hình đọc câu tiếng Việt và điền evidence (đoạn người dùng nói + ngày/giờ/thời lượng/nhãn/hạn HIỆN CÓ của việc nguồn).
+# Mã chỉ so cấu trúc: trường đã lưu bằng nhau, chữ số có trong lời người dùng, độ trùng từ của đoạn trích. Không đọc câu.
+
+EVIDENCE_KEYS = ("date", "start", "duration", "label_id", "due")
+TARGET_OPS = ("schedule", "move", "complete", "update_task")
+# buổi lặp ảo cùng tên được tính là việc cùng tên trong khoảng này quanh hôm nay (và quanh ngày của việc được chọn)
+PEER_PAST_DAYS = 7
+PEER_AHEAD_DAYS = 21
+
+
+def _peer_days(ctx: Ctx, t: Task) -> list[str]:
+    days = {ctx.today + timedelta(days=i) for i in range(-PEER_PAST_DAYS, PEER_AHEAD_DAYS)}
+    if t.date and _valid_date(t.date):
+        d = date.fromisoformat(t.date)
+        days |= {d + timedelta(days=i) for i in range(-7, 8)}
+    return sorted(d.isoformat() for d in days)
+
+
+def peers(ctx: Ctx, t: Task, kind: str | None = None) -> list[Task]:
+    """Việc chưa xong (và buổi lặp ảo trong khoảng xét) cùng tên đã bỏ dấu với t, trừ chính t.
+    kind="schedule": chỉ việc chưa có giờ (xếp giờ chỉ áp cho việc chưa có giờ); kind="plan": cùng trạng thái giờ với t."""
+    key = _norm(t.title)
+    out = [x for x in ctx.snap.tasks if x.id != t.id and x.status != "done" and _norm(x.title) == key]
+    if any(_norm(s.title) == key for s in ctx.snap.task_series):
+        seen = {x.id for x in out}
+        for day in _peer_days(ctx, t):
+            out += [v for v in ctx.virtual_on(day) if v.id != t.id and v.id not in seen and _norm(v.title) == key]
+    timed = t.status == "scheduled" and t.start is not None
+    if kind == "schedule" or (kind == "plan" and not timed):
+        out = [x for x in out if not (x.status == "scheduled" and x.start is not None)]
+    elif kind == "plan":
+        out = [x for x in out if x.status == "scheduled" and x.start is not None]
+    return out
+
+
+def interchangeable(a: Task, b: Task) -> bool:
+    """Hai bản cùng tên, cùng nhãn, thời lượng, hạn, cờ gấp và đều chưa có ngày giờ: chọn bản nào cũng như nhau."""
+    same = (a.label_id, a.duration, a.due, bool(a.urgent)) == (b.label_id, b.duration, b.due, bool(b.urgent))
+    return same and not (a.date or b.date) and a.start is None and b.start is None
+
+
+def distinct_peers(ctx: Ctx, t: Task, kind: str | None = None) -> list[Task]:
+    return [p for p in peers(ctx, t, kind) if not interchangeable(t, p)]
+
+
+def _number_forms(key: str, value: Any) -> list[list[int]]:
+    """Các cách người dùng viết trường này bằng chữ số; mỗi phần tử là một nhóm số phải cùng có mặt."""
+    if key in ("date", "due"):
+        d = date.fromisoformat(value)
+        return [[d.day]] + ([[d.weekday() + 2]] if d.weekday() < 6 else [])  # ngày trong tháng, hoặc "thứ 2".."thứ 7"
+    if key == "start":
+        minute = value % 60
+        return [[h] + ([minute] if minute else []) for h in memory.hour_forms(value)]
+    if key == "duration":
+        h, minute = divmod(value, 60)
+        forms = [[value]]
+        if h:
+            forms.append([h, minute] if minute else [h])
+            if minute == 30:
+                forms.append([h, 5])  # "1,5 tiếng"
+        return forms
+    return []
+
+
+def _take_forms(pool: Any, forms: list[list[int]]) -> bool:
+    for form in forms:
+        need = defaultdict(int)
+        for n in form:
+            need[n] += 1
+        if all(pool[n] >= c for n, c in need.items()):
+            for n, c in need.items():
+                pool[n] -= c
+            return True
+    return False
+
+
+def _evidence_problem(ctx: Ctx, t: Task, cands: list[Task], evidence: dict[str, Any] | None, destination: dict[str, Any]) -> str | None:
+    """Lý do evidence chưa chỉ ra đúng việc t trong cands, hoặc None.
+    (1) quote trùng đủ từ nội dung với lời người dùng; (2) các trường evidence bằng đúng trường đã lưu của MỘT việc và đó là t
+    (trường bằng giá trị đích như ngày giờ mới không bao giờ dùng để chọn việc nguồn); (3) trường có số phải có số đó trong lời
+    người dùng (sau khi trừ các số của đích). Lời người dùng không còn chữ số nào: ngày/giờ nói bằng chữ được nhận khi đoạn
+    trích có thêm từ ngoài tên việc (sổ yêu cầu đối chiếu thêm source_date/source_start)."""
+    from .intent import QUOTE_OVERLAP, content, overlap, words  # intent nhập tools: nhập muộn tránh vòng
+
+    if not evidence:
+        return (
+            "Có việc cùng tên khác ngày giờ, thời lượng hay nhãn. Truyền evidence (quote + trường hiện có người dùng nói về việc đó) "
+            "hoặc hỏi lại."
+        )
+    said = content(ctx.user_message)
+    quote = content(str(evidence.get("quote") or ""))
+    if overlap(quote, said) < QUOTE_OVERLAP:
+        return "evidence.quote phải lấy từ lời người dùng."
+    pool = memory.digit_tokens(ctx.user_message)
+    for key, value in destination.items():
+        if key in ("date", "due", "start", "duration") and value not in (None, ""):
+            _take_forms(pool, _number_forms(key, value))
+    numeric = +pool
+    qualified = bool((quote & said) - words(t.title))
+    usable: dict[str, Any] = {}
+    for key in EVIDENCE_KEYS:
+        value = evidence.get(key)
+        if value is None or destination.get(key) == value:
+            continue
+        if getattr(t, key) != value:
+            return f"evidence.{key} không khớp việc đã chọn (id {t.id}): evidence tả việc nguồn đúng như đang lưu."
+        if key == "label_id":
+            ok = overlap(content(ctx.label_name(value)), said) >= QUOTE_OVERLAP
+        elif numeric:
+            ok = _take_forms(pool, _number_forms(key, value))
+        else:
+            ok = key in ("date", "start") and qualified
+        if ok:
+            usable[key] = value
+    if not usable:
+        return "evidence chưa có trường nào người dùng thật sự nói về việc nguồn (ngày giờ đích không chỉ ra việc nguồn). Hỏi lại."
+    if [c.id for c in cands if all(getattr(c, k) == v for k, v in usable.items())] != [t.id]:
+        return "evidence chưa phân biệt được một việc duy nhất. Hỏi lại."
+    return None
+
+
+def _ask_which(ctx: Ctx, message: str, cands: list[Task], **details: Any) -> dict[str, Any]:
+    aliases = aliases_by_task(ctx)
+    return _err(
+        "NEED_CONFIRMATION", message, candidates=[_candidate(ctx, c, aliases, created=True) for c in cands[:MAX_FALLBACK]], **details
+    )
+
+
+def selection_error(
+    ctx: Ctx,
+    task_id: Any,
+    evidence: dict[str, Any] | None,
+    group: bool = False,
+    *,
+    destination: dict[str, Any] | None = None,
+    kind: str | None = None,
+) -> dict[str, Any] | None:
+    """Bất biến 1: không chọn giữa các việc cùng tên mà không có bằng chứng. Bản giống hệt (interchangeable) thì chọn bản nào
+    cũng được; chọn cả nhóm (group) cũng được. Câu rỗng (gọi nội bộ, kiểm thử) thì bỏ qua: câu người dùng thật luôn có chữ."""
+    if group or not ctx.user_message or not isinstance(task_id, str) or not (t := ctx.task(task_id)):
+        return None
+    others = distinct_peers(ctx, t, kind)
+    if not others or not (problem := _evidence_problem(ctx, t, [t, *others], evidence, destination or {})):
+        return None
+    return _ask_which(ctx, problem, [t, *others])
+
+
+def _alias_state(ctx: Ctx, task_id: str) -> str:
+    t = ctx.task(task_id)
+    if t is None:
+        return "omitted" if ctx.snap.omitted.get("tasks") else "missing"
+    if t.status == "done":
+        return "done"
+    if t.status == "scheduled" and t.date and t.date < ctx.snap.today:
+        return "past"
+    return "live"
+
+
+def alias_binding(ctx: Ctx, text: str | None = None) -> list[dict[str, Any]]:
+    """Biệt danh đã lưu có mặt (nguyên cụm từ, bỏ dấu) trong lời người dùng: việc nó gắn và trạng thái việc đó
+    (live, done, missing, omitted khi ảnh chụp thiếu việc, past khi việc đã qua ngày mà chưa xong)."""
+    said = f" {_norm(ctx.user_message if text is None else text)} "
+    out = []
+    for m in ctx.snap.memories:
+        key = _norm(m.alias or "")
+        if key and m.task_id and f" {key} " in said:
+            out.append({"memory_id": m.id, "alias": m.alias, "task_id": m.task_id, "state": _alias_state(ctx, m.task_id)})
+    return out
+
+
+ALIAS_STATE_NOTES = {
+    "done": "Việc gắn biệt danh đã xong. Hỏi lại, không chọn việc khác.",
+    "missing": "Việc gắn biệt danh không còn. Hỏi lại; có thể gợi ý quên biệt danh (propose_forget).",
+    "omitted": "Việc gắn biệt danh có thể nằm ngoài ảnh chụp. Hỏi ngày cụ thể, không chọn việc khác.",
+    "past": "Việc gắn biệt danh đã qua ngày mà chưa xong. Hỏi lại có đúng việc này không, không chọn việc khác.",
+}
+
+
+def alias_error(
+    ctx: Ctx, task_id: Any, evidence: dict[str, Any] | None, destination: dict[str, Any] | None = None
+) -> tuple[dict[str, Any] | None, bool]:
+    """Bất biến 3: câu nhắc biệt danh gắn với X thì đề xuất phải nhắm X và X còn sống. Trả (lỗi, biệt danh đã chỉ đúng việc)."""
+    from .intent import QUOTE_OVERLAP, content, overlap
+
+    bound = alias_binding(ctx) if ctx.user_message else []
+    if not bound or not isinstance(task_id, str):
+        return None, False
+    own = next((b for b in bound if b["task_id"] == task_id), None)
+    if own:
+        if own["state"] == "live":
+            return None, True
+        t = ctx.task(task_id)
+        if own["state"] == "past" and t and not _evidence_problem(ctx, t, [t, *peers(ctx, t)], evidence, destination or {}):
+            return None, True
+        return _err("NEED_CONFIRMATION", ALIAS_STATE_NOTES[own["state"]], alias_target=own), False
+    rest = f" {_norm(ctx.user_message)} "
+    for b in bound:
+        rest = rest.replace(f" {_norm(b['alias'])} ", " ")
+    t = ctx.task(task_id)
+    if t and overlap(content(t.title), content(rest)) >= QUOTE_OVERLAP:
+        return None, False  # việc này được gọi bằng chính tên nó, ngoài cụm biệt danh
+    states = {b["state"] for b in bound}
+    note = " ".join(ALIAS_STATE_NOTES[s] for s in ("missing", "done", "omitted", "past") if s in states)
+    names = ", ".join(f"“{b['alias']}” (id {b['task_id']})" for b in bound)
+    return _err(
+        "NEED_CONFIRMATION",
+        f"Người dùng gọi biệt danh {names}, gắn với việc khác; không đổi sang việc này. {note}".strip(),
+        alias_target=bound,
+    ), False
+
+
+def target_error(
+    ctx: Ctx, kind: str, task_id: Any, evidence: dict[str, Any] | None, group: bool = False, destination: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """Chốt chặn chung (run_tool và guard_ops): biệt danh trước, rồi việc cùng tên, rồi việc khác tên cùng chủ đề."""
+    err, named = alias_error(ctx, task_id, evidence, destination)
+    if err or named:
+        return err
+    return selection_error(ctx, task_id, evidence, group, destination=destination, kind=kind) or name_error(
+        ctx, task_id, evidence, group, destination
+    )
+
+
+def _title_words(text: str) -> set[str]:
+    from .intent import content
+
+    return content(text)
+
+
+def name_error(
+    ctx: Ctx, task_id: Any, evidence: dict[str, Any] | None, group: bool = False, destination: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """Người dùng không gọi tên việc (tên việc không có chữ nào trong lời người dùng: gõ sai, từ đồng nghĩa) mà có việc chưa
+    xong khác tên cùng họ (chung từ hai chữ trong tên, cũng không được gọi): chọn một là đoán trong cả họ -> hỏi lại, trừ khi
+    evidence trỏ đúng việc (ngày giờ, thời lượng... đã lưu mà người dùng nói). Không có việc cùng họ thì chỉ gắn cờ
+    (unnamed_rivals rỗng, xem rival_args). Biệt danh đã xử lý trước đó."""
+    if group or not ctx.user_message or not (t := ctx.task(task_id)) or t.status == "done":
+        return None
+    said = _title_words(ctx.user_message)
+    own = _title_words(t.title)
+    if own & said:
+        return None
+    family = [
+        u
+        for u in ctx.snap.tasks
+        if u.status != "done"
+        and _norm(u.title) != _norm(t.title)
+        and len(_title_words(u.title) & own) >= 2
+        and not _title_words(u.title) & said
+    ]
+    if not family:
+        return None
+    if evidence and not _evidence_problem(ctx, t, [t, *family], evidence, destination or {}):
+        return None
+    aliases = aliases_by_task(ctx)
+    return _err(
+        "NEED_CONFIRMATION",
+        "Lời người dùng không có chữ nào trong tên việc này mà có việc tên gần giống. Hỏi lại việc nào (hoặc truyền evidence).",
+        candidates=[_candidate(ctx, x, aliases, created=True) for x in [t, *family[:4]]],
+    )
+
+
+def topic_rivals(ctx: Ctx, t: Task, evidence: dict[str, Any] | None = None, destination: dict[str, Any] | None = None) -> list[Task]:
+    """Việc chưa xong khác tên mà lời người dùng khớp ngang việc được chọn (chỉ so chữ, không từ điển): cùng trúng một chữ,
+    trúng ít nhất bằng ngần ấy chữ, và không phải việc được chọn được gọi đủ tên còn việc kia thì không. Việc được gọi đủ tên
+    chỉ thua việc cũng được gọi đủ tên mà tên dài hơn và chứa nó. Đề xuất vẫn tạo nhưng thẻ để trống ô chọn (also_matches)."""
+    if not ctx.user_message or any(b["task_id"] == t.id for b in alias_binding(ctx)):
+        return []
+    said = _title_words(ctx.user_message)
+    own = _title_words(t.title)
+    hit = own & said
+    if not hit:
+        return []
+    rivals = []
+    for u in ctx.snap.tasks:
+        if u.status == "done" or _norm(u.title) == _norm(t.title):
+            continue
+        theirs = _title_words(u.title)
+        other = theirs & said
+        if not other & hit:
+            continue
+        if hit == own:
+            if other == theirs and theirs > own:
+                rivals.append(u)
+        elif len(other) >= len(hit):
+            rivals.append(u)
+    if rivals and evidence and not _evidence_problem(ctx, t, [t, *rivals], evidence, destination or {}):
+        return []
+    return rivals
+
+
+def rival_args(ctx: Ctx, t: Task, evidence: Any = None, destination: dict[str, Any] | None = None) -> dict[str, Any]:
+    ev = evidence.model_dump(exclude_none=True) if isinstance(evidence, BaseModel) else evidence
+    rivals = topic_rivals(ctx, t, ev, destination)
+    if rivals:
+        return {"also_matches": [{"id": u.id, "title": u.title} for u in rivals[:3]]}
+    return {"unnamed": True} if unnamed(ctx, t, ev, destination) else {}
+
+
+def unnamed(ctx: Ctx, t: Task, evidence: dict[str, Any] | None = None, destination: dict[str, Any] | None = None) -> bool:
+    """Người dùng không gọi tên việc (không chữ nào của tên, không biệt danh) và evidence không trỏ ra nó: thẻ để trống ô chọn.
+    Chọn theo ngày giờ người dùng nói ("dời việc 9h") thì truyền evidence là đủ."""
+    if not ctx.user_message or t.status == "done" or _title_words(t.title) & _title_words(ctx.user_message):
+        return False
+    if any(b["task_id"] == t.id for b in alias_binding(ctx)):
+        return False
+    return not (evidence and not _evidence_problem(ctx, t, [t], evidence, destination or {}))
+
+
+def destination_of(kind: str, a: dict[str, Any]) -> dict[str, Any]:
+    """Giá trị đích của đề xuất: không bao giờ được dùng làm bằng chứng cho việc nguồn."""
+    if kind in ("schedule", "move"):
+        return {"date": a.get("date"), "start": a.get("start")}
+    if kind == "update_task":
+        return {k: a[k] for k in ("duration", "due", "label_id") if a.get(k) not in (None, "")}
+    return {}
+
+
+def peer_args(ctx: Ctx, t: Task, evidence: Any = None, destination: dict[str, Any] | None = None, *, single: bool = True) -> dict[str, Any]:
+    """peer_ids (việc cùng tên lúc đề xuất, chỉ khi có; app từ chối áp nếu tập này đã đổi), evidence lưu kèm đề xuất, và
+    also_matches (việc khác tên lời người dùng khớp ngang, chỉ khi chọn một việc): thẻ để trống ô chọn."""
+    ev = evidence.model_dump(exclude_none=True) if isinstance(evidence, BaseModel) else evidence
+    ids = [p.id for p in peers(ctx, t)]
+    out = ({"peer_ids": ids} if ids else {}) | ({"evidence": ev} if ev else {})
+    return out | (rival_args(ctx, t, ev, destination) if single else {})
+
+
+def task_detail(ctx: Ctx, t: Task, peer_ids: list[str] | None = None) -> str:
+    """Phần sau tên việc trên thẻ: ngày giờ gốc; có việc cùng tên thì thêm thời lượng, nhãn, hạn, ngày tạo, buổi lặp."""
+    if not peer_ids:
+        return task_at(t, ctx.today)
+    parts = [
+        (_day_label(t.date, ctx.today) + (f" {fmt_clock(t.start)}" if t.start is not None else ", chưa có giờ"))
+        if t.date
+        else "chưa có ngày"
+    ]
+    parts += [f"{t.duration} phút", ctx.label_name(t.label_id)]
+    if t.due and _valid_date(t.due):
+        parts.append(f"hạn {_short_date(t.due)}")
+    if t.created_at and _valid_date(t.created_at[:10]):
+        parts.append(f"tạo {_short_date(t.created_at[:10])}")
+    if t.repeat_series_id:
+        parts.append("buổi lặp")
+    return f" ({' · '.join(parts)})"
 
 
 def _existing_candidates(ctx: Ctx, title: str) -> list[Task]:
@@ -1667,10 +2015,24 @@ class ResolveWhenArgs(BaseModel):
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM'; nửa đêm cuối ngày là '24:00'")
 
 
+class Evidence(BaseModel):
+    """khi same_title_group: quote + trường hiện có người dùng nói"""
+
+    model_config = ConfigDict(json_schema_extra=lambda schema: schema.pop("required", None))
+
+    quote: Annotated[str, Field(min_length=1, max_length=300), WithJsonSchema({"type": "string"})]
+    date: IsoDate | None = None
+    start: Clock | None = None
+    duration: Annotated[Duration, WithJsonSchema({"type": "integer"})] | None = None
+    label_id: str | None = None
+    due: IsoDate | None = None
+
+
 class ProposeScheduleArgs(BaseModel):
     """Đề xuất xếp một việc CÓ SẴN (chưa có giờ) vào lịch. Người dùng sẽ duyệt."""
 
     task_id: str = Field(description=TASK_ID_DESC)
+    evidence: Evidence | None = None
     date: IsoDate = Field(description="YYYY-MM-DD")
     start: Clock = Field(description=START_DESC)
     task_period: Period | None = Field(None, description="Buổi bắt buộc của riêng việc này; bỏ trống nếu chỉ là sở thích")
@@ -1681,6 +2043,7 @@ class ProposeMoveArgs(BaseModel):
     """Đề xuất dời một việc đã có giờ sang ngày giờ khác; với buổi lặp thì chỉ dời riêng buổi đó. Người dùng sẽ duyệt."""
 
     task_id: str = Field(description=TASK_ID_DESC)
+    evidence: Evidence | None = None
     date: IsoDate = Field(description="YYYY-MM-DD")
     start: Clock = Field(description=START_DESC)
     task_period: Period | None = Field(None, description="Buổi bắt buộc của riêng việc này; bỏ trống nếu chỉ là sở thích")
@@ -1709,6 +2072,7 @@ class ProposeCompleteArgs(BaseModel):
     """Đề xuất đánh dấu một việc là đã xong. Người dùng sẽ duyệt."""
 
     task_id: str = Field(description=TASK_ID_DESC)
+    evidence: Evidence | None = None
 
 
 class GetDayBriefArgs(BaseModel):
@@ -1723,6 +2087,7 @@ class ProposeUpdateTaskArgs(BaseModel):
     Không xóa được việc: người dùng muốn hủy việc thì gợi ý chuyển sang Để sau."""
 
     task_id: str = Field(description=TASK_ID_DESC)
+    evidence: Evidence | None = None
     duration: Duration | None = Field(None, description=DURATION_DESC)
     due: str | None = Field(None, description="Hạn chót mới YYYY-MM-DD, hoặc chuỗi rỗng '' để bỏ hạn")
     label_id: str | None = Field(None, description="id nhãn mới (trong danh sách Nhãn)")
@@ -1931,7 +2296,8 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
             res |= {"truncated": True, "note": "Còn chuỗi chưa liệt kê: lọc bằng query hoặc label_id."}
         return res
     aliases = aliases_by_task(ctx)
-    bound = alias_targets(ctx, a.query) if a.query else set()
+    named = alias_binding(ctx, a.query) + alias_in_query(ctx, a.query) if a.query else []
+    bound = {b["task_id"] for b in named}
     scope: list[Task] = []
     found: list[tuple[float, Task]] = []
     app_ids = app_unscheduled_ids(ctx)
@@ -1959,13 +2325,21 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     elif a.query:
         found.sort(key=lambda x: (x[0], x[1].status != "done", x[1].created_at or ""), reverse=True)
     out = [_candidate(ctx, t, aliases, created=a.sort == "newest") for _, t in found]
+    grouped = _mark_same_title(ctx, [t for _, t in found[:MAX_LIST]], out)
     res: dict[str, Any] = {"count": len(out), "tasks": out[:MAX_LIST], "truncated": len(out) > MAX_LIST}
+    if named:
+        targets = [dict(b) for b in {b["memory_id"]: b for b in named}.values()]
+        res["alias_target"] = targets[0] if len(targets) == 1 else targets
     series = _active_series(ctx, a, a.query) if a.status in ("all", "scheduled") else []
     if series:
         res["series"] = series[:MAX_LIST]
     notes: list[str] = []
-    if bound and not out:
-        notes.append("Việc gắn biệt danh không còn trong phạm vi này. Hỏi lại, không tự đổi sang việc khác.")
+    if named:
+        # biệt danh chỉ một việc: không bao giờ rơi sang ứng viên gần đúng
+        states = {b["state"] for b in named}
+        notes += [ALIAS_STATE_NOTES[s] for s in ("missing", "done", "omitted", "past") if s in states]
+        if not out and not notes:
+            notes.append("Việc gắn biệt danh không nằm trong bộ lọc này. Hỏi lại, không tự đổi sang việc khác.")
     elif a.query and not out and not series:
         active = sorted((t for t in scope if t.status != "done"), key=lambda t: _fallback_order(ctx, t))
         if active:
@@ -1980,12 +2354,41 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
         )
     elif a.query and len(out) > 1:
         notes.append("Nhiều ứng viên: chọn việc khớp đúng ý người dùng; không chắc thì hỏi lại.")
+    if grouped:
+        notes.append(SAME_TITLE_NOTE)
     if a.query and not series and not out and a.status in ("all", "scheduled") and _active_series(ctx, a, None):
         # gọi cả nhóm ("lịch dạy") mà tên chuỗi là mã lớp: chỉ dặn, không đổ cả danh sách chuỗi vào mọi lượt tìm hụt
         notes.append("Nếu người dùng nói về cả một nhóm lịch lặp, gọi get_tasks(series_only=true) để xem mọi chuỗi.")
     if notes:
         res["note"] = " ".join(notes)
     return res
+
+
+SAME_TITLE_NOTE = (
+    "Việc cùng same_title_group trùng tên nhau: chọn một việc thì truyền evidence (quote + ngày/giờ/thời lượng/nhãn/hạn hiện có "
+    "mà người dùng nói về việc đó); chưa rõ thì hỏi lại."
+)
+
+
+def alias_in_query(ctx: Ctx, query: str) -> list[dict[str, Any]]:
+    """Biệt danh chứa trọn query (nguyên từ, bỏ dấu): "Mây" tìm biệt danh "Mây Tím"."""
+    key = f" {_norm(query)} "
+    if not key.strip():
+        return []
+    return [
+        {"memory_id": m.id, "alias": m.alias, "task_id": m.task_id, "state": _alias_state(ctx, m.task_id)}
+        for m in ctx.snap.memories
+        if m.alias and m.task_id and key in f" {_norm(m.alias)} " and f" {_norm(m.alias)} " not in key
+    ]
+
+
+def _mark_same_title(ctx: Ctx, tasks: list[Task], rows: list[dict[str, Any]]) -> bool:
+    """Gắn same_title_group cho ứng viên có việc cùng tên khác ngày giờ, thời lượng hay nhãn (cần evidence khi chọn)."""
+    groups: dict[str, str] = {}
+    for t, row in zip(tasks, rows, strict=False):
+        if t.status != "done" and distinct_peers(ctx, t):
+            row["same_title_group"] = groups.setdefault(_norm(t.title), f"g{len(groups) + 1}")
+    return bool(groups)
 
 
 def _series_view(ctx: Ctx, s: TaskSeries) -> dict[str, Any]:
@@ -2589,6 +2992,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
     if late and t.due_time is not None and a.date == t.due and not a.user_specified:
         return _err("DEADLINE", f"Việc kết thúc sau hạn {fmt_clock(t.due_time)}. Chọn giờ kết thúc kịp hạn hoặc hỏi người dùng.")
     broke = _breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
+    peer = peer_args(ctx, t, a.evidence, {"date": a.date, "start": a.start})
     op = _new_op(
         ctx,
         "schedule",
@@ -2598,10 +3002,11 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
         | ({"source_series_id": t.repeat_series_id, "source_date": t.repeat_on} if t.repeat_series_id and t.repeat_on else {})
         | ({"after_due": t.due} if late else {})
         | ({"breaks_rule": broke} if broke else {})
-        | _slot_args(flags, a.user_specified),
-        f"Xếp “{t.title}”{task_at(t, ctx.today)} vào {_day_label(a.date, ctx.today)} "
+        | _slot_args(flags, a.user_specified)
+        | peer,
+        f"Xếp “{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))} vào {_day_label(a.date, ctx.today)} "
         f"{fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
-        "medium" if late or broke or flags.get("conflicts") else "low",
+        "medium" if late or broke or flags.get("conflicts") or peer.get("also_matches") or peer.get("unnamed") else "low",
     )
     return _op_reply(op, t.due if late else None, broke, flags)
 
@@ -2623,6 +3028,7 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
     if late and t.due_time is not None and a.date == t.due and not a.user_specified:
         return _err("DEADLINE", f"Việc kết thúc sau hạn {fmt_clock(t.due_time)}. Chọn giờ kết thúc kịp hạn hoặc hỏi người dùng.")
     broke = _breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
+    peer = peer_args(ctx, t, a.evidence, {"date": a.date, "start": a.start})
     op = _new_op(
         ctx,
         "move",
@@ -2632,8 +3038,9 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
         | ({"source_series_id": t.repeat_series_id, "source_date": t.repeat_on} if t.repeat_series_id and t.repeat_on else {})
         | ({"after_due": t.due} if late else {})
         | ({"breaks_rule": broke} if broke else {})
-        | _slot_args(flags, a.user_specified),
-        f"Dời “{t.title}”{task_at(t, ctx.today)} sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{late}",
+        | _slot_args(flags, a.user_specified)
+        | peer,
+        f"Dời “{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))} sang {_day_label(a.date, ctx.today)} {fmt_clock(a.start)}{late}",
         "medium",
     )
     return _op_reply(op, t.due if late else None, broke, flags)
@@ -2656,6 +3063,8 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     # Chống tạo bản sao của việc đã có (không cần trạng thái tìm kiếm của lượt): biệt danh đã lưu, trùng tên, hay cụm tên
     # dài gần trùng. Một việc khớp: mô hình đổi sang propose_schedule/propose_move với id đó (gọi lại được). Nhiều việc: hỏi.
     if not a.duplicate_ok and (bound := alias_targets(ctx, title)):
+        if not any(ctx.task(tid) for tid in bound):
+            return _err("NEED_CONFIRMATION", ALIAS_STATE_NOTES["omitted" if ctx.snap.omitted.get("tasks") else "missing"])
         return _err(
             "DUPLICATE",
             "Tên này là biệt danh đã lưu của một việc có sẵn. Tra get_tasks theo biệt danh rồi xếp việc đó; việc không còn thì hỏi lại.",
@@ -2748,7 +3157,13 @@ def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
         return _err("DUPLICATE", "Việc đã xong rồi.")
     if a.task_id in _moved_ids(ctx):
         return _err("DUPLICATE", "Đã có đề xuất cho việc này trong lượt này.")
-    op = _new_op(ctx, "complete", {"task_id": t.id, "title": t.title}, f"Đánh dấu xong “{t.title}”{task_at(t, ctx.today)}")
+    peer = peer_args(ctx, t, a.evidence)
+    # ngày giờ gốc: sổ yêu cầu so với source_date/source_start đã khai báo, app từ chối nếu việc đã dời từ lúc đọc
+    args = {"task_id": t.id, "title": t.title, "original_date": t.date, "original_start": t.start} | peer
+    preview = f"Đánh dấu xong “{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))}"
+    op = _new_op(
+        ctx, "complete", args, preview, "medium" if peer.get("peer_ids") or peer.get("also_matches") or peer.get("unnamed") else "low"
+    )
     return {"ok": True, "op_id": op.id, "preview": op.preview}
 
 
@@ -2964,7 +3379,8 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
     if "remind_before" in args:
         parts.append(_remind_text(args["remind_before"]).removeprefix(" · "))
 
-    name = f"“{t.title}”{task_at(t, ctx.today)}"
+    peer = peer_args(ctx, t, a.evidence, destination_of("update_task", args))
+    name = f"“{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))}"
     if a.discard:
         preview = f"{'Bỏ qua buổi' if a.discard == 'occurrence' else 'Xóa'} {name}"
     elif len(parts) == 1 and "status" in args:
@@ -2985,11 +3401,13 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
         if broke:
             args["breaks_rule"] = broke
     flags = update_flags(ctx, args, t)
-    args |= flags
+    args |= flags | peer
     args["original"] = _original(t)
     risk = (
         "medium"
-        if broke or flags.get("conflicts") or any(k in args for k in ("status", "due", "title", "clear_time", "discard"))
+        if broke
+        or flags.get("conflicts")
+        or any(k in args for k in ("status", "due", "title", "clear_time", "discard", "also_matches", "unnamed"))
         else "low"
     )
     op = _new_op(ctx, "update_task", args, preview, risk)
@@ -3013,10 +3431,13 @@ class ProposeRememberArgs(BaseModel):
     rule_type: Literal["no_after", "no_before", "day_off", "busy"] | None = Field(
         None, description="no_after: không kết thúc sau end; no_before: không bắt đầu trước start; day_off: nghỉ cả ngày; busy: bận lặp lại"
     )
-    days: list[Literal["t2", "t3", "t4", "t5", "t6", "t7", "cn"]] | None = Field(None, description="cho day_off và busy, ví dụ ['t2','t4']")
+    days: list[Literal["t2", "t3", "t4", "t5", "t6", "t7", "cn"]] | None = Field(
+        None, description="thứ áp dụng, ví dụ ['t2','t4']; bắt buộc cho day_off, busy; no_before/no_after bỏ trống = mọi ngày"
+    )
     start: Clock | None = Field(None, description="cho no_before và busy: giờ 'HH:MM'")
     end: Clock | None = Field(None, description="cho no_after và busy: giờ 'HH:MM' ('24:00' là nửa đêm)")
     replaces: str | None = Field(None, description="id điều đã nhớ mà điều này thay thế")
+    evidence: Evidence | None = None
 
 
 class ProposeForgetArgs(BaseModel):
@@ -3043,6 +3464,7 @@ def _content(s: str) -> set[str]:
 
 
 ALIAS_CONFIRM = "Hãy hỏi người dùng xác nhận cả tên đầy đủ và biệt danh trong cùng câu."
+ALIAS_PEERS = "Có nhiều việc cùng tên: biệt danh chỉ gắn khi evidence chỉ ra đúng việc."
 
 
 def _loosely_named(words: set[str], title: str) -> bool:
@@ -3075,7 +3497,7 @@ _MEMORY_FINAL = (
 
 
 def _memory_err(err: str) -> dict[str, Any]:
-    if err == ALIAS_CONFIRM:
+    if err == ALIAS_CONFIRM or err.startswith((ALIAS_PEERS, "Không gắn biệt danh cho một buổi lặp")):
         return _err("NEED_CONFIRMATION", err)
     if err.startswith("Không ghi nhớ điều làm yếu quy tắc an toàn"):
         return _err("TOOL_REJECTED", err, retry=False)
@@ -3100,11 +3522,16 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
         target = ctx.task(args.get("task_id") or "")
         if not alias or not target or target.status == "done" or args.get("rule"):
             return "Cần biệt danh và ID của một việc chưa xong."
+        if target.id not in ctx.task_index:
+            return "Không gắn biệt danh cho một buổi lặp chưa lưu (id <series_id>:ngày). Hỏi người dùng muốn gọi việc nào."
         if f" {alias} " not in f" {quote} " or not _quote_names(ctx, f" {quote} ".replace(f" {alias} ", " "), target):
             return ALIAS_CONFIRM
-        peers = [t.id for t in ctx.snap.tasks if t.status != "done" and _norm(t.title) == _norm(target.title)]
-        if ctx.snap.omitted.get("tasks") and len(peers) != 1:
+        if ctx.snap.omitted.get("tasks") and peers(ctx, target):
             return "Danh sách việc chưa đầy đủ để gắn biệt danh."
+        if (others := distinct_peers(ctx, target)) and (
+            problem := _evidence_problem(ctx, target, [target, *others], args.get("evidence"), {})
+        ):
+            return f"{ALIAS_PEERS} {problem}"
         if any(m.alias and _norm(m.alias) == alias and m.id != args.get("replaces") for m in ctx.snap.memories):
             return "Biệt danh đã có. Hỏi trước khi thay liên kết."
         if any(o.type == "remember" and _norm(o.args.get("alias") or "") == alias for o in pending):
@@ -3121,7 +3548,10 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
         )
     rule = args.get("rule")
     if rule:
-        if err := memory.rule_error(Rule.model_validate(rule)):
+        parsed = Rule.model_validate(rule)
+        if err := memory.rule_error(parsed) or memory.rule_digits_error(
+            parsed, args.get("quote") or "", ctx.user_message, args.get("text") or "", (start_date, end_date)
+        ):
             return f"Luật không hợp lệ: {err}."
     rep = args.get("replaces")
     if rep and not _memory(ctx, rep):
@@ -3144,7 +3574,14 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
             continue
         if _norm(m.text) == text:
             return f"Đã nhớ điều này rồi (id {m.id})."
-        if rule and rule["type"] in ("no_after", "no_before") and m.rule and m.rule.type == rule["type"] and m.id not in gone:
+        if (
+            rule
+            and rule["type"] in ("no_after", "no_before")
+            and m.rule
+            and m.rule.type == rule["type"]
+            and m.id not in gone
+            and (not rule.get("days") or not m.rule.days or set(rule["days"]) & set(m.rule.days))
+        ):
             return f'Đã nhớ một luật cùng loại (id {m.id}: “{m.text}”). Nếu người dùng muốn đổi, truyền replaces="{m.id}".'
     if any(_norm(o.args.get("text") or "") == text for o in pending if o.type == "remember"):
         return "Đã có đề xuất ghi nhớ điều này trong lượt này."
@@ -3170,9 +3607,9 @@ def propose_remember(ctx: Ctx, a: ProposeRememberArgs) -> dict[str, Any]:
             args[key] = getattr(a, key)
     if a.alias is not None or a.task_id is not None:
         args.update(alias=(a.alias or "").strip(), task_id=a.task_id)
+        if a.evidence:
+            args["evidence"] = a.evidence.model_dump(exclude_none=True)
         if target := ctx.task(a.task_id or ""):
-            if sum(t.status != "done" and _norm(t.title) == _norm(target.title) for t in ctx.snap.tasks) > 1:
-                args["alias_disambiguated"] = True
             text = f"{args['alias']} → {target.title}"
             if target.date:
                 text += f" · {target.date}"
@@ -3184,10 +3621,23 @@ def propose_remember(ctx: Ctx, a: ProposeRememberArgs) -> dict[str, Any]:
             args["text"] = text
     if err := remember_error(ctx, args, ctx.ops):
         return _memory_err(err)
+    args |= alias_args(ctx, args)
     old = _memory(ctx, a.replaces)
     preview = f"Ghi nhớ: “{text}”" + ("" if args.get("alias") is not None else remember_scope(ctx, args))
-    op = _new_op(ctx, "remember", args, preview + (f", thay cho “{old.text}”" if old else ""), "medium" if old else "low")
+    # luật tự áp lên mọi lần xếp sau này: thẻ để trống ô chọn (medium), người dùng đọc khoảng giờ bị chặn rồi mới tích
+    risky = old or rule or args.get("peer_ids")
+    op = _new_op(ctx, "remember", args, preview + (f", thay cho “{old.text}”" if old else ""), "medium" if risky else "low")
     return {"ok": True, "op_id": op.id, "preview": op.preview}
+
+
+def alias_args(ctx: Ctx, args: dict[str, Any]) -> dict[str, Any]:
+    """Sau khi remember_error đã qua: peer_ids của việc được gắn biệt danh, và alias_disambiguated khi có việc cùng tên (bản
+    giống hệt, hoặc evidence đã chỉ ra đúng việc). App chỉ lưu biệt danh cho việc có bản cùng tên khi có cờ này."""
+    target = ctx.task(args.get("task_id") or "") if args.get("alias") is not None else None
+    if not target:
+        return {}
+    ids = [p.id for p in peers(ctx, target)]
+    return {"peer_ids": ids, "alias_disambiguated": True} if ids else {}
 
 
 def _date_words(iso: str, today: date) -> str:
@@ -3206,7 +3656,12 @@ def remember_scope(ctx: Ctx, args: dict[str, Any]) -> str:
     thời hạn. Mã không đối chiếu luật với câu tiếng Việt nữa; người dùng đọc dòng này trước khi duyệt."""
     parts = []
     if args.get("rule"):
-        parts.append("luật: " + memory.describe(Rule.model_validate(args["rule"])))
+        rule = Rule.model_validate(args["rule"])
+        # luật "không trước / không sau" ghi thêm khoảng thật sự bị chặn (bận và ngày nghỉ đã ghi khoảng trong describe)
+        spell = f" ({memory.blocked_text(rule)})" if rule.type in ("no_after", "no_before") else ""
+        parts.append(f"luật: {memory.describe(rule)}{spell}")
+        if memory.blocks_most_of_day(rule):
+            parts.append("cảnh báo: chặn hơn nửa khung 08:00–22:00")
     if args.get("label_id"):
         parts.append(f"chỉ nhãn {ctx.label_name(args['label_id'])}")
     if args.get("valid_from"):
@@ -3284,6 +3739,35 @@ def _drop_empty(model: type[BaseModel], raw: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_TARGET_TOOLS = {
+    "propose_schedule": "schedule",
+    "propose_move": "move",
+    "propose_complete": "complete",
+    "propose_update_task": "update_task",
+}
+
+
+def plan_group(ctx: Ctx, t: Task, chosen: set[str] | None) -> bool:
+    """Kế hoạch tuần chọn nhiều việc gồm cả nhóm việc cùng tên (cùng trạng thái giờ), hay để trống task_ids (mọi việc chưa
+    xếp). Kế hoạch chỉ một việc là một lần chọn như propose_schedule."""
+    return chosen is None or (len(chosen) > 1 and all(p.id in chosen for p in distinct_peers(ctx, t, "plan")))
+
+
+def _target_check(ctx: Ctx, name: str, args: Any) -> dict[str, Any] | None:
+    """Chốt chặn chung cho mọi công cụ ghi nhắm một việc có sẵn (bất biến 1 và 3); guard_ops phát lại đúng kiểm tra này."""
+    if name in _TARGET_TOOLS:
+        kind = _TARGET_TOOLS[name]
+        evidence = args.evidence.model_dump(exclude_none=True) if args.evidence else None
+        return target_error(ctx, kind, args.task_id, evidence, destination=destination_of(kind, args.model_dump()))
+    if name == "propose_week_plan" and args.task_ids and not args.preview_only:
+        chosen = set(args.task_ids)
+        evidence = {k: v.model_dump(exclude_none=True) for k, v in (args.evidence or {}).items()}
+        for tid in dict.fromkeys(args.task_ids):
+            if (t := ctx.task(tid)) and (err := target_error(ctx, "plan", tid, evidence.get(tid), plan_group(ctx, t, chosen))):
+                return err | {"task_id": tid}
+    return None
+
+
 def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
     spec = BY_NAME.get(name)
     if not spec:
@@ -3319,6 +3803,8 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
             name == "propose_update_series" and not (args.stop or args.skip_dates)
         ):
             return _err("TOOL_REJECTED", "Ảnh chụp thiếu một phần lịch. Chưa thể xác minh toàn bộ phương án nhiều ngày.")
+    if err := _target_check(ctx, name, args):
+        return err
     result = spec.fn(ctx, args)
     if "error" in result and "error_code" not in result:
         result |= {"error_code": "TOOL_REJECTED", "retryable": True}
@@ -3329,11 +3815,35 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _lean(node: Any, defs: dict[str, Any] | None) -> Any:
+    """Bỏ phương án null (tham số tùy chọn cứ bỏ trống; _drop_empty bỏ null) và, khi có defs, chép thẳng định nghĩa con."""
+    if isinstance(node, list):
+        return [_lean(v, defs) for v in node]
+    if not isinstance(node, dict):
+        return node
+    if defs is not None and "$ref" in node:
+        return _lean({k: v for k, v in defs[node["$ref"].rsplit("/", 1)[-1]].items() if k != "title"}, defs)
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if (key == "$defs" and defs is not None) or (key == "default" and value is None):
+            continue
+        if key == "anyOf":
+            options = [o for o in value if o != {"type": "null"}]
+            if len(options) == 1:
+                out.update(_lean(options[0], defs))
+                continue
+            value = options
+        out[key] = _lean(value, defs)
+    return out
+
+
 def openai_tool_schemas() -> list[dict[str, Any]]:
     """Định nghĩa công cụ theo định dạng function calling."""
     out = []
     for t in TOOLS:
         schema = t.args.model_json_schema()
+        # finalize_plan giữ $defs: graph.bound_schemas thêm intent_id vào DeferredItem rồi tự thu gọn
+        schema = _lean(schema, None if t.name == "finalize_plan" else schema.get("$defs", {}))
         schema.pop("title", None)
         # "title" của từng tham số chỉ lặp lại tên tham số: bỏ cho gọn phần đầu lời gọi (được đệm nhưng vẫn tính token)
         for prop in schema.get("properties", {}).values():

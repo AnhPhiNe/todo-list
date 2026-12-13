@@ -22,6 +22,7 @@ from .tools import (
     MAX_OPS,
     TASK_ID_DESC,
     Ctx,
+    Evidence,
     _busy,
     _day_label,
     _earliest_today,
@@ -37,7 +38,9 @@ from .tools import (
     golden_label,
     golden_window,
     is_unscheduled,
-    task_at,
+    peer_args,
+    plan_group,
+    task_detail,
 )
 
 FOCUS_LABELS = {"hoc", "viec"}
@@ -138,6 +141,7 @@ class WeekPlanArgs(BaseModel):
     )
     style: Literal["spread", "compact"] = Field("spread", description="spread rải theo buổi; compact ưu tiên giờ còn trống sớm")
     preview_only: bool = Field(False, description="Xem phương án để so sánh. Không tạo thẻ duyệt hay giữ giờ.")
+    evidence: dict[str, Evidence] | None = Field(None, description="theo id việc")
 
 
 # ------------------------------------------------------------------ công cụ
@@ -236,6 +240,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
 
     taken = _moved_ids(ctx)
     errors: list[str] = []
+    chosen = set(a.task_ids) if a.task_ids else None
     if a.task_ids:
         tasks: list[Task] = []
         for tid in dict.fromkeys(a.task_ids):
@@ -330,13 +335,17 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         if t.repeat_series_id and t.repeat_on:
             # như propose_move: app cần hai trường này để tạo bản ghi riêng cho buổi lặp trước khi dời
             args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}
+        # group: kế hoạch chọn cả nhóm việc cùng tên; guard_ops phát lại kiểm tra chọn việc theo cờ này
+        group = plan_group(ctx, t, chosen)
+        args |= peer_args(ctx, t, (a.evidence or {}).get(t.id), single=not group) | {"group": group}
         op = _new_op(
             ctx,
             "move" if moving else "schedule",
             args,
-            f"{'Dời' if moving else 'Xếp'} “{t.title}”{task_at(t, ctx.today)} {'sang' if moving else 'vào'} {_day_label(day, ctx.today)} "
+            f"{'Dời' if moving else 'Xếp'} “{t.title}”{task_detail(ctx, t, args.get('peer_ids'))} "
+            f"{'sang' if moving else 'vào'} {_day_label(day, ctx.today)} "
             f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}",
-            "medium" if moving else "low",
+            "medium" if moving or args.get("also_matches") or args.get("unnamed") else "low",
         )
         placed.append(
             {

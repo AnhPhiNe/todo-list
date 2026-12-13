@@ -124,11 +124,22 @@ def test_feedback_only_changes_a_free_choice(snap):
     assert ctx.ops[0].args["start"] < 720
 
 
-def test_typo_returns_candidates_for_the_model_to_choose(snap):
+def test_typo_candidate_needs_confirmation(snap):
     t = snap.tasks[0].model_copy(update={"title": "Marketing", "status": "inbox", "date": None, "start": None})
     ctx = Ctx(snap=snap.model_copy(update={"tasks": [t]}), user_message="Xếp Marketnig ngày mai")
     result = run_tool(ctx, "get_tasks", {"query": "Marketnig"})
     assert not result["tasks"] and result["count"] == 0
     assert [c["id"] for c in result["candidates"]] == [t.id] and "hỏi lại" in result["note"]
-    assert not ctx.ops  # không tự chọn
+    # tên việc không có chữ nào người dùng nói: đề xuất mang cờ unnamed, thẻ để trống ô chọn
     assert run_tool(ctx, "propose_schedule", {"task_id": t.id, "date": "2026-11-23", "start": "09:00"})["ok"]
+    assert ctx.ops[0].args["unnamed"] is True and ctx.ops[0].risk == "medium"
+    # có việc tên gần giống (chung hai chữ) mà người dùng cũng không gọi: chọn một là đoán -> hỏi lại
+    plan = t.model_copy(update={"id": "plan", "title": "Marketing kế hoạch quý"})
+    sheet = t.model_copy(update={"id": "sheet", "title": "Marketing kế hoạch tuần"})
+    ctx = Ctx(snap=snap.model_copy(update={"tasks": [plan, sheet]}), user_message="Xếp Marketnig ngày mai")
+    error = run_tool(ctx, "propose_schedule", {"task_id": "plan", "date": "2026-11-23", "start": "09:00"})
+    assert (error["error_code"], error["retryable"]) == ("NEED_CONFIRMATION", False) and not ctx.ops
+    # người dùng gọi đúng tên: không cờ
+    ctx = Ctx(snap=snap.model_copy(update={"tasks": [t]}), user_message="Xếp Marketing ngày mai")
+    assert run_tool(ctx, "propose_schedule", {"task_id": t.id, "date": "2026-11-23", "start": "09:00"})["ok"]
+    assert "unnamed" not in ctx.ops[0].args  # (risk medium ở đây chỉ vì sau hạn chót của việc mẫu)
