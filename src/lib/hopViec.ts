@@ -195,3 +195,14 @@ export function summaryLine(count: number, minutes: number, later: number, short
 }
 
 export { addDays, fmtDuration };
+
+/** Tối đa 4 khung trống vừa việc trong hôm nay (cách nhau ít nhất 1 giờ), kể cả lịch bận. */
+export function tonightSlots(busy: ReadonlyArray<{ start: number; duration: number }>, from: number, duration: number, dayEnd = DAY_END_MIN, max = 4): number[] {
+  const out: number[] = [];
+  for (let s = Math.ceil(from / 15) * 15; s + duration <= dayEnd && out.length < max; s += 15) {
+    if (busy.some((b) => s < b.start + b.duration && s + duration > b.start)) continue;
+    if (out.length && s - out[out.length - 1] < 60) continue;
+    out.push(s);
+  }
+  return out;
+}

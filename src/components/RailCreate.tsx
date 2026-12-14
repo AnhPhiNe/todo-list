@@ -1,3 +1,4 @@
+import { focusHopCapture } from '../lib/hopCapture';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { prefetchRoute } from '../lib/routeChunks';
@@ -16,7 +17,9 @@ export function RailCreate() {
 
   // phím N chung (Layout) và các nơi khác gửi sự kiện này để mở ô thêm việc
   useEffect(() => {
-    const on = () => setInboxOpen(true);
+    const on = () => {
+      if (!focusHopCapture()) setInboxOpen(true);
+    };
     window.addEventListener('nhip:add', on);
     return () => window.removeEventListener('nhip:add', on);
   }, []);
