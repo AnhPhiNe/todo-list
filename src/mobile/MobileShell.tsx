@@ -5,6 +5,7 @@ import { FeedbackModal } from '../components/FeedbackModal';
 import { SceneArt } from '../components/SceneArt';
 import { SceneFx } from '../components/SceneFx';
 import { useTodayUi } from '../store/todayUi';
+import { ScenePanel } from '../components/ScenePanel';
 import { Avatar } from '../ui/Avatar';
 import { useCanh } from '../lib/useCanh';
 import { haptic } from '../lib/useDragMove';
@@ -49,6 +50,8 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/nhat-ky', name: 'Nhật ký', icon: 'journal' },
   { path: '/de-sau', name: 'Để sau & Đã xong', icon: 'later' },
 ];
+
+const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
 const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/goi', '/de-sau']);
 
@@ -171,6 +174,9 @@ export function MobileShell() {
 
   const isToday = pathname.startsWith('/hom-nay');
   const isAiPage = pathname.startsWith('/tro-ly');
+  // trang có nút Đổi cảnh và Ngắm cảnh ở đầu trang (mockup Bên hồ chiều). Hôm nay tự lo hai bảng này trong TodayView.
+  const sceneBtns = isToday || SCENE_PAGES.has(pathname);
+  const shellScene = !isToday && SCENE_PAGES.has(pathname);
   const inMore = MORE_PATHS.has(pathname);
   const canh = useCanh();
   const chao = !welcomed || pathname === '/chao';
@@ -193,6 +199,30 @@ export function MobileShell() {
   }, []);
   const setScenePanel = useTodayUi((s) => s.setScenePanel);
   const setNgam = useTodayUi((s) => s.setNgam);
+  const ngam = useTodayUi((s) => s.ngam);
+  const scenePanel = useTodayUi((s) => s.scenePanel);
+  const canhChon = useStore((s) => s.data.settings.canh) ?? 'auto';
+
+  // Ngắm cảnh ở Hộp việc, Lịch: ẩn đầu trang, nội dung và thanh dưới; chạm bất kỳ đâu hoặc Esc để hiện lại
+  useEffect(() => {
+    if (!shellScene || !ngam) return;
+    const root = document.documentElement;
+    root.dataset.ngam = '1';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNgam(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      delete root.dataset.ngam;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [shellScene, ngam, setNgam]);
+  // rời trang thì thôi ngắm và đóng bảng cảnh
+  useEffect(() => {
+    if (isToday) return;
+    useTodayUi.getState().setNgam(false);
+    useTodayUi.getState().setScenePanel(false);
+  }, [pathname, isToday]);
 
   const inboxCount = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
   const closeMore = () => {
@@ -221,7 +251,7 @@ export function MobileShell() {
               Nhịp
             </div>
             <div className="m-head-acts">
-              {isToday && (
+              {sceneBtns && (
                 <button type="button" className="m-head-btn" aria-label="Đổi cảnh" onClick={() => setScenePanel(true)}>
                   <Icon name="horizon" size={21} />
                 </button>
@@ -229,7 +259,7 @@ export function MobileShell() {
               <button type="button" className="m-head-btn" aria-label="Tìm việc" onClick={() => setSearchOpen(true)}>
                 <MIcon name="search" size={21} />
               </button>
-              {isToday && (
+              {sceneBtns && (
                 <button type="button" className="m-head-btn" aria-label="Ngắm cảnh" onClick={() => setNgam(true)}>
                   <MIcon name="eye" size={21} />
                 </button>
@@ -254,6 +284,18 @@ export function MobileShell() {
           </div>
         )}
       </div>
+
+      {shellScene && (
+        <>
+          <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={canhChon} />
+          {ngam && (
+            <button type="button" className="m-ngam-restore" onClick={() => setNgam(false)}>
+              <MIcon name="eye" size={18} />
+              Hiện lại
+            </button>
+          )}
+        </>
+      )}
 
       {/* Dock 5 mục: Hôm nay, Hộp việc, Thêm, Lịch, Trợ lý (kính --panel, nằm trong vùng ngón cái) */}
       {!chao && <nav className={`m-nav${isToday ? ' m-nav--today' : ''}`} aria-label="Điều hướng chính">
