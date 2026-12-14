@@ -19,6 +19,8 @@
   const P = mobileParams
   const KEY = P.get('th') || 'dang-lam'
   const D = NHIP_MAU.tinhHuong('binh-thuong')
+  const HC = [['#8fb8ff', 'Xanh trời'], ['#7fd6b8', 'Bạc hà'], ['#f4cf6b', 'Nắng'], ['#f6a07e', 'Đào'], ['#b79cf2', 'Oải hương'], ['#f28fb8', 'Hồng']]
+  const hcol = (h) => h.col || HC[(h.id - 1) % HC.length][0]
   const lab = (id) => D.labels.find((l) => l.id === id) || { name: 'Cá nhân', color: '#b9b3c6' }
 
   /* ---------- ngày tháng: số ngày kể từ 1/1/1970 (UTC), tuần bắt đầu từ thứ Hai ---------- */
@@ -214,7 +216,7 @@
       sub = st === 'rest' ? (h.days ? 'Hôm nay nghỉ · ' : 'Hôm nay nghỉ · ') + wkNum(h) : st === 'paused' ? 'Tạm dừng đến ' + short(h.pauseUntil) : 'Lưu trữ ' + dd(h.archivedOn)
     }
     end = st === 'arch' ? tx('restore" data-id="' + h.id, 'Khôi phục', 'hbBack', 'acc hbRestore') : '<div class=hbCells role=group aria-label="Tuần này">' + cells7(h) + '</div>'
-    return '<li class="hbRow' + (on ? ' sel' : '') + (st === 'act' ? '' : ' off') + '">' + left +
+    return '<li class="hbRow' + (on ? ' sel' : '') + (st === 'act' ? '' : ' off') + '" style="--acc:' + hcol(h) + ';--accInk:#1b1630">' + left +
       '<button class=hbPick data-act=pick data-id="' + h.id + '" aria-current="' + on + '"><span class=tx><b>' + esc(h.name) + '</b><small>' + esc(sub) + '</small></span>' + icon('next') + '</button>' + end + '</li>'
   }
   const weekHd = () => '<div class=hbWkHd><span>Tuần này · ' + dd(MON0) + ' – ' + dd(MON0 + 6) + '</span><span class=hbLet>' + WD.map((l, d) => '<i' + (MON0 + d === TODAY ? ' class=today' : '') + '>' + l + '</i>').join('') + '</span></div>'
@@ -243,7 +245,7 @@
       body += '<span class=hbDay>' + (m[d] || '') + '</span>'
       for (let w = 0; w < 12; w++) body += cellBtn(h, wkStart(w) + d)
     }
-    return '<div class=hbGrid role=group aria-label="12 tuần gần nhất">' + top + body + '</div>'
+    return '<div class=hbGrid style="--acc:' + hcol(h) + '" role=group aria-label="12 tuần gần nhất">' + top + body + '</div>'
   }
   function detailHTML() {
     const h = sel(), st = status(h), lb = lab(h.label)
@@ -371,7 +373,7 @@
   /* ---------- form tạo / sửa (một form chung cho desktop và mobile) ---------- */
   function habitForm(h, seed) {
     const v = h || seed || {}
-    const F = { mode: v.days ? 'days' : 'per', per: v.per || 3, days: new Set(v.days || []), label: v.label || 'canhan', goal: v.goal !== undefined ? v.goal : -1 }
+    const F = { mode: v.days ? 'days' : 'per', per: v.per || 3, days: new Set(v.days || []), label: v.label || 'canhan', col: v.col || (h ? hcol(h) : HC[S.hs.length % HC.length][0]), goal: v.goal !== undefined ? v.goal : -1 }
     if (!h && !seed) F.per = 5
     const more = !!(h && (h.goal >= 0 || h.label !== 'canhan')) || F.goal >= 0
     const pickers = () => F.mode === 'per'
@@ -383,6 +385,7 @@
       '<label><span>Tên thói quen</span><input id=fName placeholder="Ví dụ: Đọc sách 20 phút" maxlength=60 value="' + esc(v.name || '') + '"><em class=err id=fErr hidden>Đặt cho thói quen một cái tên nhé</em></label>' +
       '<div class=fld><span>Tần suất</span><div class=mtOpts role=tablist id=fMode><button type=button role=tab data-opt=mode data-k=per aria-pressed="' + (F.mode === 'per') + '">Số buổi mỗi tuần</button><button type=button role=tab data-opt=mode data-k=days aria-pressed="' + (F.mode === 'days') + '">Ngày cố định</button></div><div id=fFreq class=hbFreq>' + pickers() + '</div><em class=err id=fDaysErr hidden>Chọn ít nhất một ngày</em></div>' +
       '<label><span>Giờ nhắc</span><input id=fTime inputmode=numeric placeholder="vd 07:00" value="' + esc(v.time || '') + '"><small>Để trống nếu không cần nhắc.</small><em class=err id=fTimeErr hidden>Nhập giờ dạng 07:00, hoặc để trống</em></label>' +
+      '<div class=fld><span>Màu</span><div class=hbCols role=radiogroup aria-label="Màu">' + HC.map(([c, n]) => '<button type=button role=radio data-opt=col data-k="' + c + '" aria-checked="' + (F.col === c) + '" aria-label="' + n + '" title="' + n + '" style="--c:' + c + '"></button>').join('') + '</div></div>' +
       '<button type=button class=mtMore data-opt=more aria-expanded="' + more + '"><span class=ch>' + icon('next') + '</span>Thêm chi tiết</button>' +
       '<div class=mtMoreBox' + (more ? '' : ' hidden') + ' id=fMore>' +
       '<div class=fld><span>Nhãn</span><div id=fLabel>' + opts('label', D.labels.map((l) => [l.id, l.name, l.color]), F.label) + '</div></div>' +
@@ -408,6 +411,7 @@
         return
       }
       if (k === 'mode') { F.mode = b.dataset.k; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); return redraw() }
+      if (k === 'col') { F.col = b.dataset.k; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', x === b)); return }
       F[k] = k === 'goal' ? +b.dataset.k : b.dataset.k
       b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b))
     }
@@ -422,7 +426,7 @@
       if (F.mode === 'days' && !F.days.size) return
       if (mm) tm = p2(+mm[1]) + ':' + mm[2]
       const days = F.mode === 'days' ? [...F.days].sort() : null
-      const data = { name, per: days ? days.length : F.per, days, time: tm, label: F.label, goal: F.goal }
+      const data = { name, per: days ? days.length : F.per, days, time: tm, label: F.label, col: F.col, goal: F.goal }
       closePanel()
       if (h) {
         const old = Object.assign({}, h)

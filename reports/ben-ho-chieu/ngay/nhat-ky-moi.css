@@ -1,0 +1,164 @@
+/* Nhịp · Nhật ký (mockup 14/12/2026) — nạp sau muc-tieu-moi.css (dùng lại .mtHead, .mtTx) và trước canh-chung.css.
+ * Rất gọn: nút chỉ chữ, chọn = màu nhấn + gạch chân 2px, hàng phẳng trên tấm kính, một nút .cta (Lưu).
+ * Màu cảnh: --acc, --accInk, --panel, --panelEdge, --scrim. */
+body[data-page=nhat-ky] :is(#hero,#strip,#drawer,canvas){display:none!important}
+body[data-page=nhat-ky] main{min-height:100svh}
+@media (min-width:841px){body[data-page=nhat-ky] main>header{display:none}}
+body[data-page=nhat-ky] dialog#modal::backdrop{background:color-mix(in srgb,var(--scrim) 38%,transparent);backdrop-filter:blur(3px)}
+
+#journal{--ink:#f6efe6;--soft:#e6dcee;--dim:#d0c6dd;--hair:#ffffff26;width:100%;max-width:1040px;padding:40px 0 120px;color:var(--ink)}
+#journal :is(h1,h2,h3,p){margin:0}
+#journal ul{list-style:none;margin:0;padding:0}
+#journal :is(i,em,u,b){font-style:normal}
+#journal .mtHead{justify-content:flex-start;padding-bottom:16px}
+#journal .mtHead h1{font:400 44px/1.1 var(--serif,Georgia,serif);letter-spacing:-.01em;color:#fff8ee}
+.nkPriv{display:flex;align-items:center;gap:7px;margin-top:8px!important;font-size:14px;color:var(--dim);text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 18px color-mix(in srgb,var(--scrim) 80%,transparent)}
+.nkPriv svg{width:15px;height:15px;flex:none}
+#journal .cta{min-height:44px;padding:0 30px;gap:8px}
+#journal .cta[disabled]{opacity:.45;cursor:default}
+
+/* ---------- hai cột ---------- */
+.nkCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:22px;align-items:start}
+.nkP{padding:26px 30px 26px;border-radius:26px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c;min-width:0}
+.nkP h2{font-family:inherit;font-size:18px;font-weight:600;line-height:1.3;color:#fff}
+
+/* ---------- viết ---------- */
+.nkWh{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:-6px}
+.nkWh h2{flex:1;min-width:0}
+.nkWh .nkEd{margin-right:-12px}
+.nkBk{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-left:-14px;padding:0;border-radius:10px;background:none;color:var(--acc)}
+.nkBk svg{width:20px;height:20px}
+.nkBk:hover{background:#ffffff14}
+.nkDay{display:flex;align-items:center;gap:20px;min-height:44px;margin-top:2px;color:var(--soft);text-decoration:none;font-size:15px;font-weight:600;border-radius:10px}
+.nkDay span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.nkDay svg{width:18px;height:18px;color:var(--acc)}
+.nkDay em{margin-left:auto;display:inline-flex}
+.nkDay em svg{width:16px;height:16px;color:var(--dim)}
+.nkDay:hover{color:#fff}
+.nkMood{display:flex;justify-content:space-between;gap:4px;margin:14px 0 18px;padding-bottom:16px;border-bottom:1px solid var(--hair)}
+.nkMood button{position:relative;display:grid;place-items:center;flex:1 1 0;max-width:64px;min-width:44px;height:52px;padding:0;border-radius:10px;background:none;color:var(--dim)}
+.nkMood button .fc{width:36px;height:36px}
+.nkMood button:hover:not(:disabled){background:#ffffff10;color:#fff}
+.nkMood button[aria-checked=true]{color:var(--acc)}
+.nkMood button[aria-checked=true]:after{content:'';position:absolute;left:10px;right:10px;bottom:1px;height:2px;border-radius:2px;background:var(--acc)}
+.nkMood button:disabled{cursor:default}
+.nkMood button:disabled[aria-checked=false]{opacity:.38}
+.nkFs{display:flex;flex-direction:column}
+.nkF{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:start;column-gap:8px;padding:6px 0}
+.nkLb{padding-top:10px;font-size:15px;font-weight:600;color:var(--soft)}
+.nkF textarea{display:block;grid-column:2;width:100%;min-height:40px;margin:0;padding:9px 2px 8px;border:0;border-bottom:1.5px solid #ffffff59;border-radius:0;background:none;font:inherit;font-size:16px;line-height:1.45;color:#fff;box-shadow:none;resize:none;overflow:hidden;color-scheme:dark}
+.nkF textarea:focus{outline:0;border-bottom-color:var(--acc)}
+.nkF textarea::placeholder{color:#cfc4dc;opacity:1}
+.nkF .nkLb+textarea+.nkCal{grid-column:3}
+.nkF:not(:has(.nkCal)) textarea{grid-column:2/-1}
+.nkTx{grid-column:2/-1;padding:9px 2px 8px;font-size:16px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.nkCal{display:grid;place-items:center;width:44px;height:44px;margin:-2px -10px 0 0;padding:0;border-radius:10px;background:none;color:var(--dim)}
+.nkCal svg{width:20px;height:20px}
+.nkCal:hover{background:#ffffff14;color:#fff}
+.nkCal[aria-pressed=true]{color:var(--acc)}
+.nkMore{align-self:flex-start;margin:4px 0 0 56px}
+.nkMore svg{width:15px;height:15px}
+.nkAct{display:flex;align-items:center;gap:14px;margin-top:20px;padding-top:18px;border-top:1px solid var(--hair)}
+.nkOk{display:inline-flex;color:var(--acc)}
+.nkOk[hidden]{display:none}
+.nkOk svg{width:22px;height:22px}
+
+/* ---------- lưới 4 tuần ---------- */
+.nkGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.nkGrid>b{display:block;padding-bottom:2px;text-align:center;font-size:13px;font-weight:600;color:var(--dim)}
+.nkCell{position:relative;display:block;padding:0;aspect-ratio:1;min-height:44px;border-radius:9px;background:none}
+.nkCell span{position:absolute;inset:0;border-radius:9px;box-shadow:inset 0 0 0 1px #ffffff40;transition:opacity .15s}
+.nkCell.on span{background:var(--c);box-shadow:none}
+.nkCell.dim span{opacity:.28}
+.nkCell:hover span{box-shadow:inset 0 0 0 2px #ffffffb0}
+.nkCell.sel span,.nkCell.today span{box-shadow:inset 0 0 0 2px #fff}
+.nkCell.today:not(.sel) span{box-shadow:inset 0 0 0 2px #ffffffcc}
+.nkCell:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.nkLeg{display:flex;justify-content:space-between;margin-top:12px}
+.nkLeg button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1 1 0;max-width:64px;height:52px;padding:0 0 4px;border-radius:10px;background:none;color:var(--dim)}
+.nkLeg .fc{width:26px;height:26px}
+.nkLeg i{display:block;width:16px;height:5px;border-radius:2px}
+.nkLeg button:hover{background:#ffffff10;color:#fff}
+.nkLeg button[aria-pressed=true]{color:var(--acc)}
+.nkLeg button[aria-pressed=true]:after{content:'';position:absolute;left:10px;right:10px;bottom:1px;height:2px;border-radius:2px;background:var(--acc)}
+.nkSep{margin:10px 0 4px;border-top:1px solid var(--hair)}
+
+/* ---------- danh sách trang cũ ---------- */
+.nkList>li+li{border-top:1px solid #ffffff17}
+.nkRw{display:grid;grid-template-columns:64px 10px minmax(0,1fr);align-items:center;column-gap:12px;width:100%;min-height:52px;padding:0 2px;border-radius:0;background:none;text-align:left;color:var(--ink);justify-content:stretch}
+.nkRw:hover{background:#ffffff0c}
+.nkRw .dt{font-size:14px;font-weight:600;color:var(--soft);white-space:nowrap}
+.nkRw .md{width:10px;height:10px;border-radius:50%}
+.nkRw .q{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15.5px;color:var(--ink)}
+.nkAll{display:flex;margin:4px 0 -8px -12px}
+.nkNone{padding:14px 2px 4px;font-size:15px;color:var(--dim)}
+.nkOld{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 2px;border-radius:0;background:none;font-size:16px;font-weight:600;color:var(--acc);text-align:left}
+.nkOld svg{width:18px;height:18px}
+.nkOld:hover{background:#ffffff0c}
+
+/* ---------- đọc một trang ---------- */
+.nkRd .nkBack{margin:-12px 0 4px -12px}
+.nkRd .nkBack svg{width:16px;height:16px}
+.nkRh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.nkRh h2{min-width:0}
+.nkMd{display:inline-flex;align-items:center;gap:10px;margin-left:auto;color:var(--acc);font-size:15px}
+.nkMd b{font-weight:600}
+.nkMd .fc{width:36px;height:36px}
+.nkRd .nkFs{border-top:1px solid var(--hair);padding-top:8px}
+.nkRd .nkF{grid-template-columns:62px minmax(0,1fr)}
+.nkRd .nkLb{padding-top:9px}
+.nkRa{display:flex;gap:4px;margin:16px 0 -8px -12px;padding-top:6px}
+.nkSheet .nkLeg{margin:0 0 6px}
+.nkSheet .nkRd .nkBack{margin-top:-4px}
+
+/* ---------- máy tính bảng ---------- */
+@media (max-width:1100px) and (min-width:841px){
+  .nkCols{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:16px}
+  .nkP{padding:22px 20px}
+  .nkF{grid-template-columns:56px minmax(0,1fr) auto}
+  .nkMore{margin-left:50px}
+  .nkGrid{gap:5px}
+  .nkRw{grid-template-columns:58px 10px minmax(0,1fr);column-gap:10px}
+}
+
+/* ---------- mobile: một cột ---------- */
+@media (max-width:840px){
+  #journal{padding:10px 0 150px}
+  #journal .mtHead{padding:14px 2px 8px}
+  #journal .mtHead h1{font-size:38px}
+  .nkCols{grid-template-columns:minmax(0,1fr);gap:14px}
+  .nkP{padding:20px 18px 18px;border-radius:22px;margin:0 -2px}
+  .nkF{grid-template-columns:58px minmax(0,1fr) auto}
+  .nkMore{margin-left:52px}
+  .nkGrid{gap:5px}
+  .nkCell{aspect-ratio:auto;height:44px}
+  .nkMood button{height:52px}
+  .nkAct{margin-top:16px;padding-top:16px}
+  .nkRh h2{display:none}
+  .nkRd .nkRh{margin-bottom:6px}
+}
+@media (max-width:360px){
+  #journal .mtHead h1{font-size:34px}
+  .nkP{padding:18px 14px 16px}
+  .nkF{grid-template-columns:50px minmax(0,1fr) auto}
+  .nkMore{margin-left:44px}
+  .nkRd .nkF{grid-template-columns:50px minmax(0,1fr)}
+  .nkDay{gap:14px;font-size:14.5px}
+  .nkGrid{gap:4px}
+  .nkRw{grid-template-columns:56px 10px minmax(0,1fr);column-gap:9px}
+}
+@media (prefers-reduced-motion:reduce){.nkCell span{transition:none}}
+.nkSheet :is(p,h2,h3){margin:0!important}
+.nkSheet .nkF{padding:4px 0}
+.nkSheet .nkTx{padding:9px 2px 8px}
+.nkSheet .nkRh{margin:2px 0 8px}
+
+/* Màu riêng cho từng tâm trạng, không đổi theo cảnh */
+body{--m0:#7f8fe0;--m1:#78c2d6;--m2:#9fd39a;--m3:#f4cf6b;--m4:#f6a07e}
+.nkMood button:hover:not(:disabled){color:var(--mc)}
+.nkMood button[aria-checked=true]{color:var(--mc)}
+.nkMood button[aria-checked=true]:after{background:var(--mc)}
+.nkLeg button{color:color-mix(in srgb,var(--mc) 70%,var(--dim))}
+.nkLeg button[aria-pressed=true]{color:var(--mc)}
+.nkLeg button[aria-pressed=true]:after{background:var(--mc)}
+.nkCell.on span{box-shadow:none}

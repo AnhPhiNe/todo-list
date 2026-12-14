@@ -32,11 +32,12 @@
   let uid = 100
   const T = (title, done, min) => ({ id: 't' + ++uid, title, done: !!done, min })
   const M = (title, due, tasks) => ({ id: 'm' + ++uid, title, due, tasks })
-  const G = (o) => Object.assign({ id: 'g' + ++uid, milestones: [], sessions: [], habit: null, done: false }, o)
+  const GC = [['#b79cf2', 'Oải hương'], ['#7fd6b8', 'Bạc hà'], ['#8fb8ff', 'Xanh trời'], ['#f6a07e', 'Đào'], ['#f4cf6b', 'Nắng'], ['#f28fb8', 'Hồng']]
+  const G = (o) => Object.assign({ col: GC[uid % GC.length][0], id: 'g' + ++uid, milestones: [], sessions: [], habit: null, done: false }, o)
 
   const mk = {
     doan: () => G({
-      title: 'Hoàn thành đồ án tốt nghiệp', labelId: 'doan', doneWhen: 'Nộp bản hoàn chỉnh cho thầy hướng dẫn', due: '2027-01-15', hours: 6,
+      col: '#b79cf2', title: 'Hoàn thành đồ án tốt nghiệp', labelId: 'doan', doneWhen: 'Nộp bản hoàn chỉnh cho thầy hướng dẫn', due: '2027-01-15', hours: 6,
       why: 'Để kịp bảo vệ trong đợt tháng 2.',
       milestones: [
         M('Đề cương', '2026-11-06', [T('Chốt đề tài với thầy', 1, 30), T('Viết đề cương 5 trang', 1, 120), T('Nộp đề cương', 1, 15)]),
@@ -47,7 +48,7 @@
       sessions: [['2026-12-07', '20:00', 60, 'Dựng khung chương 3'], ['2026-12-09', '08:30', 90, 'Tổng hợp số liệu khảo sát'], ['2026-12-10', '19:30', 50, 'Tổng hợp số liệu khảo sát'], ['2026-12-12', '14:00', 60, 'Dựng khung chương 3']],
     }),
     ielts: () => G({
-      title: 'Đạt IELTS 7.0', labelId: 'hoc', doneWhen: 'Thi và có kết quả 7.0 trở lên', due: '2027-03-20', hours: 5,
+      col: '#7fd6b8', title: 'Đạt IELTS 7.0', labelId: 'hoc', doneWhen: 'Thi và có kết quả 7.0 trở lên', due: '2027-03-20', hours: 5,
       milestones: [
         M('Thi thử đầu vào', '2026-12-10', [T('Làm đề thi thử đầu vào', 1, 150), T('Chấm và ghi lại điểm yếu', 0, 45), T('Chốt điểm mục tiêu từng kỹ năng', 0, 30)]),
         M('Luyện Listening và Reading', '2027-01-31', [T('Học 200 từ vựng chủ đề học thuật', 0, 120), T('Làm 4 đề Listening', 0, 160), T('Làm 4 đề Reading', 0, 240), T('Tổng kết lỗi sai', 0, 45)]),
@@ -57,7 +58,7 @@
       sessions: [['2026-12-08', '19:00', 60, 'Làm đề thi thử đầu vào'], ['2026-12-11', '20:30', 70, 'Làm đề thi thử đầu vào']],
     }),
     chay: () => G({
-      title: 'Chạy được 10 km', labelId: 'sk', doneWhen: 'Chạy liền 10 km không nghỉ', hours: 2,
+      col: '#8fb8ff', title: 'Chạy được 10 km', labelId: 'sk', doneWhen: 'Chạy liền 10 km không nghỉ', hours: 2,
       habit: { name: 'Chạy bộ 30 phút', now: 2, per: 3 },
       milestones: [
         M('Chạy đều 3 km', null, [T('Mua giày chạy bộ', 1, 30), T('Chạy 3 km không nghỉ', 1, 30), T('Chạy 3 km dưới 20 phút', 0, 30)]),
@@ -68,7 +69,7 @@
       sessions: [['2026-12-08', '06:00', 30, 'Chạy 3 km không nghỉ'], ['2026-12-10', '06:10', 30, 'Chạy 3 km không nghỉ'], ['2026-12-12', '17:30', 30, 'Chạy 3 km dưới 20 phút']],
     }),
     xong: () => G({
-      title: 'Học xong khóa Excel', labelId: 'hoc', doneWhen: 'Qua bài kiểm tra cuối khóa', done: true, doneAt: '2026-11-30', total: 720,
+      col: '#f4cf6b', title: 'Học xong khóa Excel', labelId: 'hoc', doneWhen: 'Qua bài kiểm tra cuối khóa', done: true, doneAt: '2026-11-30', total: 720,
       milestones: [
         M('Hàm và công thức cơ bản', '2026-11-08', [T('Học nhóm hàm SUM, IF, VLOOKUP', 1, 120), T('Làm 10 bài tập hàm', 1, 90)]),
         M('Bảng tổng hợp và biểu đồ', '2026-11-22', [T('Học PivotTable', 1, 120), T('Dựng biểu đồ báo cáo', 1, 60)]),
@@ -76,20 +77,20 @@
       ],
     }),
     portfolio: () => G({
-      title: 'Làm portfolio thiết kế', labelId: 'viec', doneWhen: 'Có trang portfolio với 5 dự án để gửi nhà tuyển dụng', due: '2027-02-28', hours: 4,
+      col: '#f6a07e', title: 'Làm portfolio thiết kế', labelId: 'viec', doneWhen: 'Có trang portfolio với 5 dự án để gửi nhà tuyển dụng', due: '2027-02-28', hours: 4,
       milestones: [M('Chọn dự án', '2027-01-10', []), M('Viết mô tả từng dự án', '2027-02-05', []), M('Dựng trang và đăng', '2027-02-28', [])],
     }),
     sach: () => G({
-      title: 'Đọc 12 cuốn sách năm 2027', labelId: 'canhan', doneWhen: 'Đọc xong cuốn thứ 12 trước 31/12/2027', due: '2027-12-31', hours: 3,
+      col: '#f4cf6b', title: 'Đọc 12 cuốn sách năm 2027', labelId: 'canhan', doneWhen: 'Đọc xong cuốn thứ 12 trước 31/12/2027', due: '2027-12-31', hours: 3,
       milestones: [M('Quý 1: 3 cuốn', '2027-03-31', [T('Chọn 3 cuốn đầu năm', 0, 20), T('Đọc cuốn 1', 0, 480), T('Đọc cuốn 2', 0, 480), T('Đọc cuốn 3', 0, 480)]), M('Quý 2: 3 cuốn', '2027-06-30', [T('Chọn 3 cuốn tiếp theo', 0, 20)])],
       sessions: [['2026-12-09', '21:30', 40, 'Chọn 3 cuốn đầu năm']],
     }),
     dalat: () => G({
-      title: 'Dành dụm 10 triệu cho chuyến Đà Lạt', labelId: 'canhan', doneWhen: 'Có đủ 10 triệu trong tài khoản tiết kiệm', due: '2027-04-30', hours: 1,
+      col: '#f28fb8', title: 'Dành dụm 10 triệu cho chuyến Đà Lạt', labelId: 'canhan', doneWhen: 'Có đủ 10 triệu trong tài khoản tiết kiệm', due: '2027-04-30', hours: 1,
       milestones: [M('Mốc 5 triệu', '2027-01-31', [T('Mở tài khoản tiết kiệm riêng', 1, 30), T('Chuyển 1 triệu mỗi tháng', 0, 10)]), M('Mốc 10 triệu', '2027-04-30', [T('Chốt ngày đi và đặt vé', 0, 40)])],
     }),
     python: () => G({
-      title: 'Học xong khóa Python cơ bản', labelId: 'hoc', doneWhen: 'Làm được một chương trình quản lý chi tiêu', due: '2027-02-14', hours: 3,
+      col: '#8fb8ff', title: 'Học xong khóa Python cơ bản', labelId: 'hoc', doneWhen: 'Làm được một chương trình quản lý chi tiêu', due: '2027-02-14', hours: 3,
       milestones: [M('Cú pháp cơ bản', '2026-12-27', [T('Học biến, vòng lặp, hàm', 1, 180), T('Làm 15 bài tập', 0, 150)]), M('Dự án nhỏ', '2027-02-14', [T('Lên ý tưởng chương trình', 0, 30), T('Viết và chạy thử', 0, 240)])],
       sessions: [['2026-12-08', '21:00', 45, 'Học biến, vòng lặp, hàm']],
     }),
@@ -153,7 +154,7 @@
     const l = late(g)
     let line = esc(stageLine(g))
     if (l) line += ' · <em class=late>quá hạn</em>'
-    return '<li><button class="mtRow' + (i === S.sel ? ' sel' : '') + '" data-act=pick data-i="' + i + '" aria-current="' + (i === S.sel) + '">' + dot(g) +
+    return '<li style="--gc:' + g.col + '"><button class="mtRow' + (i === S.sel ? ' sel' : '') + '" data-act=pick data-i="' + i + '" aria-current="' + (i === S.sel) + '">' + dot(g) +
       '<span class=tx><b>' + esc(g.title) + '</b><small>' + line + '</small>' + (g.done ? '' : seg(g)) + '</span>' + icon('next') + '</button></li>'
   }
   function listHTML() {
@@ -185,7 +186,7 @@
     const lb = lab(g.labelId), dueN = g.due ? days(g.due) : null
     const nx = nextTask(g), ci = curIdx(g), pc = pace(g)
     let h = '<button class=mtBack data-act=back>' + icon('mtLeft') + 'Mục tiêu</button>' +
-      '<header class=mtHd><p class=mtLab><i class=dot style="background:' + lb.color + '"></i>' + esc(lb.name) + (g.done ? ' · Đã xong ' + full(g.doneAt) : '') + '</p><h2>' + esc(g.title) + '</h2>' +
+      '<header class=mtHd><p class=mtLab>' + esc(lb.name) + (g.done ? ' · Đã xong ' + full(g.doneAt) : '') + '</p><h2>' + esc(g.title) + '</h2>' +
       (g.doneWhen ? '<p class=mtWhen>Xong khi <b>' + esc(g.doneWhen.charAt(0).toLowerCase() + g.doneWhen.slice(1)) + '</b></p>' : '') +
       (g.due ? '<p class=mtDue>Hạn ' + wd(g.due) + ' ' + full(g.due) + (g.done ? '' : dueN >= 0 ? ' · còn ' + dueN + ' ngày' : ' · đã quá ' + -dueN + ' ngày') + (pc ? paceMark(pc) : '') + '</p>' : g.done ? '' : '<p class=mtDue>Chưa đặt hạn</p>') + '</header>'
 
@@ -226,7 +227,7 @@
       : '<p class=mtHabRow none><span><small>Chưa gắn thói quen nào</small></span></p>' + (g.done ? '' : tx('habit', 'Gắn thói quen', 'leaf', 'soft'))) + '</div>'
     h += '<section class="mtSec mtFoot">' + week + habit + '</section>'
     h += g.done ? '' : '<div class=mtActs>' + tx('edit', 'Sửa', 'mtPen', 'soft') + (allDone(g) ? '' : tx('finish', 'Đánh dấu hoàn thành', 'check', 'soft')) + '</div>'
-    return '<article class="mtDetail' + (g.done ? ' isDone' : '') + '" aria-label="Chi tiết mục tiêu">' + h + '</article>'
+    return '<article style="--gc:' + g.col + '" class="mtDetail' + (g.done ? ' isDone' : '') + '" aria-label="Chi tiết mục tiêu">' + h + '</article>'
   }
 
   /* ---------- màn trống ---------- */
@@ -296,7 +297,7 @@
   /* ---------- form tạo / sửa (dùng chung desktop và mobile) ---------- */
   function goalForm(g, openMore, seed) {
     const v = g || seed || {}
-    const F = { label: v.labelId || 'hoc', habit: v.habit ? v.habit.name : '' }
+    const F = { label: v.labelId || 'hoc', col: v.col || GC[S.goals.length % GC.length][0], habit: v.habit ? v.habit.name : '' }
     const more = !!openMore || !!(g && (g.hours || g.why || g.habit))
     const opts = (name, list, cur) => '<div class=mtOpts role=group>' + list.map(([k, t, c]) => '<button type=button data-opt="' + name + '" data-k="' + esc(k) + '" aria-pressed="' + (cur === k) + '">' + (c ? '<i class=dot style="background:' + c + '"></i>' : '') + esc(t) + '</button>').join('') + '</div>'
     show(g ? 'Sửa mục tiêu' : 'Mục tiêu mới',
@@ -305,6 +306,7 @@
       '<label><span>Xong khi…</span><input id=fDone placeholder="Nộp bản hoàn chỉnh cho thầy hướng dẫn" value="' + esc(v.doneWhen || '') + '"><small>Viết một câu kết quả. Nếu muốn có con số thì ghi luôn trong câu.</small></label>' +
       '<label><span>Hạn</span><input id=fDue inputmode=numeric placeholder="vd 15/01/2027" value="' + (v.due ? v.due.slice(8, 10) + '/' + v.due.slice(5, 7) + '/' + v.due.slice(0, 4) : '') + '"><small>Ngày/tháng/năm. Có thể để trống.</small></label>' +
       '<label><span>' + (g ? 'Các chặng' : 'Chặng ban đầu') + '</span><textarea id=fStages rows=4 placeholder="Mỗi dòng một chặng&#10;Đề cương&#10;Viết chương 1–2&#10;Chỉnh sửa và nộp">' + esc((v.milestones || []).map((m) => m.title).join('\n')) + '</textarea><small>Mỗi dòng là một chặng. Có thể thêm sau.</small></label>' +
+      '<div class=fld><span>Màu</span><div class=hbCols role=radiogroup aria-label="Màu">' + GC.map(([c, n]) => '<button type=button role=radio data-opt=col data-k="' + c + '" aria-checked="' + (F.col === c) + '" aria-label="' + n + '" title="' + n + '" style="--c:' + c + '"></button>').join('') + '</div></div>' +
       '<button type=button class=mtMore data-opt=more aria-expanded="' + more + '"><span class=ch>' + icon('next') + '</span>Thêm chi tiết</button>' +
       '<div class=mtMoreBox' + (more ? '' : ' hidden') + ' id=fMore>' +
       '<label><span>Giờ mỗi tuần</span><input id=fHours type=number min=1 max=40 step=0.5 inputmode=decimal placeholder="6" value="' + (v.hours || '') + '"></label>' +
@@ -317,6 +319,7 @@
       const b = e.target.closest('[data-opt]'); if (!b) return
       const k = b.dataset.opt
       if (k === 'more') { const x = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', x); $('fMore').hidden = !x; return }
+      if (k === 'col') { F.col = b.dataset.k; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', x === b)); return }
       F[k] = b.dataset.k; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b))
     }
     f.onsubmit = (e) => {
@@ -324,7 +327,7 @@
       const title = $('fTitle').value.trim()
       if (!title) { $('fErr').hidden = false; $('fTitle').focus(); return }
       const lines = $('fStages').value.split('\n').map((s) => s.trim()).filter(Boolean)
-      const data = { title, doneWhen: $('fDone').value.trim() || undefined, due: (() => { const m = $('fDue').value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : undefined })(), hours: +$('fHours').value || undefined, why: $('fWhy').value.trim() || undefined, labelId: F.label, habit: F.habit ? { name: F.habit, now: 0, per: 3 } : null }
+      const data = { col: F.col, title, doneWhen: $('fDone').value.trim() || undefined, due: (() => { const m = $('fDue').value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : undefined })(), hours: +$('fHours').value || undefined, why: $('fWhy').value.trim() || undefined, labelId: F.label, habit: F.habit ? { name: F.habit, now: 0, per: 3 } : null }
       closePanel()
       if (g) {
         const old = JSON.stringify(g)

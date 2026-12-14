@@ -1,0 +1,92 @@
+/* Nhịp · Hộp việc: xem Để sau và Đã xong (14/12/2026). Nạp cuối cùng. Chữ và hàng phẳng trên tấm kính theo cảnh. */
+body[data-page=hop-viec] #xvSum{margin:2px 0 0;font-size:15.5px;color:#f1e9f6;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 22px color-mix(in srgb,var(--scrim) 80%,transparent)}
+body[data-page=hop-viec] #xvSum[hidden]{display:none}
+/* hàng chuyển: Đang chờ · Để sau · Đã xong, chọn = màu nhấn + gạch chân */
+#xvBar{display:flex;align-items:center;gap:4px;margin:8px 0 0 -12px;min-width:0;max-width:100%}
+.xvSw{display:flex;gap:0;min-width:0;overflow-x:auto;scrollbar-width:none}
+.xvSw::-webkit-scrollbar{display:none}
+.xvSw button{position:relative;flex:none;display:inline-flex;align-items:baseline;gap:6px;min-height:44px;padding:0 12px;align-items:center;border-radius:10px;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;font-size:16px;font-weight:500;color:#f3ebf8;white-space:nowrap;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 16px color-mix(in srgb,var(--scrim) 80%,transparent)}
+.xvSw button:hover{background:#ffffff12!important}
+.xvSw button small{font-size:13px;font-weight:400;color:#d0c6dd}
+.xvSw button[aria-pressed=true]{color:var(--acc);font-weight:650}
+.xvSw button[aria-pressed=true]:after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc);box-shadow:0 0 8px var(--glow)}
+.xvSw button[aria-pressed=true] small{color:var(--acc)}
+.xvFind{display:flex;align-items:center;flex:none;gap:2px;min-width:0}
+.xvFind[hidden],.xvQ[hidden],.xvXBtn[hidden]{display:none}
+.xvSBtn,.xvXBtn{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;background:none!important;border:0!important;box-shadow:none!important;color:#f3ebf8}
+.xvSBtn svg,.xvXBtn svg{width:20px;height:20px}
+.xvSBtn:hover,.xvXBtn:hover{background:#ffffff14!important;color:#fff}
+.xvQ{width:240px;max-width:100%;min-height:44px;padding:0 4px;background:none!important;border:0;border-bottom:2px solid var(--acc);border-radius:0;color:#fff;font:inherit;font-size:16px;outline:none;box-shadow:none;-webkit-appearance:none;appearance:none}
+.xvQ::placeholder{color:#d0c6dd;opacity:1}
+.xvQ::-webkit-search-cancel-button{display:none}
+body.xv-open .xvSBtn{color:var(--acc)}
+
+/* trong Để sau và Đã xong: chỉ còn hàng chuyển và danh sách */
+body.xv-on #box :is(#boxSum,#cap,#capPrev,#chips,#boxBody,#dial,.boxTools,#rail,#bulk){display:none!important}
+body.xv-on #box{grid-template-columns:minmax(0,1fr)}
+body.xv-on #box .boxHead.pano{padding-bottom:6px!important}
+#xvBody:empty{display:none}
+#xvBody{width:100%;max-width:860px;margin-top:22px;padding:14px 22px 18px;border-radius:26px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c}
+body:not(.xv-on) #xvBody{display:none}
+.xvg{margin-bottom:22px}
+.xvg:last-child{margin-bottom:4px}
+.xvGh{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px}
+.xvGh h3{display:flex;align-items:baseline;gap:10px;margin:0;font:600 13px/1.4 DM,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#d8cfe4}
+.xvGh h3 small{font-weight:400;letter-spacing:0;color:#cbc2d8;font-size:13px}
+.xvAll{margin-left:auto;min-height:44px;padding:0 10px;border-radius:10px;background:none!important;border:0!important;box-shadow:none!important;color:var(--acc);font-weight:600;font-size:14.5px}
+.xvAll:hover{background:#ffffff12!important}
+.xvg ul{list-style:none;margin:0;padding:0}
+.xvRow{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr) 44px;align-items:center;gap:4px 8px;padding:6px 2px 6px 4px;border-radius:12px;border-bottom:1px solid #ffffff0d;transition:background .15s,opacity .2s,transform .2s}
+.xvRow:hover,.xvRow:focus-within{background:#ffffff0b}
+.xvRow.leaving{opacity:0;transform:translateX(12px)}
+.xvRow .body{min-width:0}
+.xvRow .title{display:block;width:100%;text-align:left;padding:2px 0;min-height:0;background:none;font-size:16px;line-height:1.4;color:#fbf6fb;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.xvRow .title:hover{color:#fff}
+.xvRow .tmeta{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:#cbc2d8;margin-top:2px}
+.xvRow .tmeta .lab{display:inline-flex;align-items:center;gap:6px}
+.xvRow .tmeta .lab:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.xvIco{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;background:none!important;border:0!important;box-shadow:none!important;color:#d8cee4}
+.xvIco svg{width:21px;height:21px}
+.xvIco:hover{background:#ffffff14!important;color:var(--acc)}
+/* đã xong: vòng tick đặc, tên gạch ngang nhưng vẫn đọc rõ */
+.xvRow .tick{position:relative}
+.xvRow .tick.fill:before{background:var(--acc);border-color:var(--acc)}
+.xvRow .tick.fill svg{position:absolute;inset:0;margin:auto;width:12px;height:12px;stroke:var(--accInk);stroke-width:2.8}
+.xvRow.isDone .title{color:#dcd3e6;text-decoration:line-through;text-decoration-color:#ffffff73;text-decoration-thickness:1px}
+.xvRow.isDone .title:hover{color:#fff}
+.xvMore{display:flex;justify-content:center;padding:2px 0 0}
+.xvMoreBtn{min-height:44px;padding:0 16px;border-radius:10px;background:none!important;border:0!important;box-shadow:none!important;color:var(--acc);font-weight:600;font-size:15px}
+.xvMoreBtn:hover{background:#ffffff12!important}
+.xvNone{margin:0;padding:18px 4px 14px;font-size:16px;color:#e6dcee}
+/* bảng thao tác một việc: chỉ chữ */
+.xvSheet .xvT{margin:0 0 4px;font-size:17px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+.xvSheet .xvM{margin:0 0 10px;font-size:13.5px;color:#d0c6dd}
+.xvActs{display:flex;flex-direction:column}
+.xvActs button{display:flex;align-items:center;min-height:48px;padding:0 4px;background:none!important;border:0!important;border-top:1px solid #ffffff14!important;box-shadow:none!important;border-radius:0;color:var(--acc);font-size:16px;font-weight:600;text-align:left}
+.xvActs button.bad{color:#ffb4b4}
+.xvActs button:hover{background:#ffffff0d!important}
+.xvEdit{display:grid;gap:6px;margin:0 0 8px;font-size:13.5px;color:#d0c6dd}
+.xvEdit textarea{width:100%;padding:8px 10px;border-radius:10px;border:1px solid #ffffff2e;background:#ffffff0d;color:#fff;font:inherit;font-size:16px;resize:none}
+@media (max-width:840px){
+  #xvBar{margin-left:-8px;margin-right:0}
+  .xvSw button{padding:0 8px;font-size:15.5px;gap:5px}
+  .xvSw button[aria-pressed=true]:after{left:8px;right:8px}
+  body.xv-open .xvSw{display:none}
+  body.xv-open .xvFind{flex:1}
+  body.xv-open .xvQ{flex:1;width:auto;min-width:0;margin-left:8px}
+  #xvBody{max-width:none;margin:14px -6px 0;padding:2px 14px 12px;border-radius:22px}
+  .xvg{margin-bottom:14px}
+  .xvRow{grid-template-columns:34px minmax(0,1fr) 44px;padding:8px 0 8px 8px;border-radius:0}
+  .xvRow:after{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--c);opacity:.85}
+  .xvRow .title{font-size:15.5px;line-height:1.38}
+  .xvRow .tmeta{gap:2px 10px;font-size:12.5px}
+  .xvGh h3{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500}
+}
+@media (max-width:360px){
+  .xvSw button{padding:0 5px;font-size:14.5px;gap:4px}
+  .xvSw button[aria-pressed=true]:after{left:5px;right:5px}
+  .xvSw button small{font-size:12px}
+  #xvBar{margin-left:-5px}
+  .xvSBtn{width:40px}
+}
+.xvQ:focus,.xvQ:focus-visible{outline:none!important;box-shadow:none!important;border-radius:0!important}

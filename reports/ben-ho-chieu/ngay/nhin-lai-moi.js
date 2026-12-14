@@ -218,13 +218,18 @@
     return '<span class="nlDl ' + cls + '" title="' + full + '" aria-label="' + full + '">' + ar + (d ? ' ' + fmt(Math.abs(d)) : '') + '</span>'
   }
 
+  /* tâm trạng từ Nhật ký: số ngày trước → mức 0..4 (khớp dữ liệu mẫu nhat-ky-moi.js) */
+  const MOODS = { 1: 3, 2: 4, 3: 2, 5: 3, 6: 1 }
+  const MNAME = ['Mệt', 'Hơi chán', 'Bình thường', 'Ổn', 'Tuyệt'], MCOL = ['#7f8fe0', '#78c2d6', '#9fd39a', '#f4cf6b', '#f6a07e']
   function sumHTML(m) {
     const nums = [
       [m.done, 'việc xong', delta(m.done - (m.cmp ? m.cmp.done : 0), (x) => x, m)],
       [bigMin(m.min), 'tập trung', delta(m.min - (m.cmp ? m.cmp.min : 0), hmS, m)],
       [m.hab[0] + '/' + m.hab[1], 'thói quen', m.cmp ? delta(m.hab[0] - parseInt(m.cmp.hab), (x) => x, m) : ''],
     ]
-    return '<section class="nlP nlSum" aria-label="Tóm tắt"><p class=nlSay>' + esc(m.say) + '</p><div class=nlNums>' +
+    const md = m.day ? MOODS[-S.off] : undefined
+    const mood = md === undefined ? '' : '<a class=nlMood href="nhat-ky-moi.html" style="--mc:' + MCOL[md] + '" title="Tâm trạng trong nhật ký"><i></i>' + MNAME[md] + '</a>'
+    return '<section class="nlP nlSum" aria-label="Tóm tắt"><p class=nlSay>' + esc(m.say) + '</p>' + mood + '<div class=nlNums>' +
       nums.map(([b, l, e]) => '<div class=nlNum><b>' + b + '</b><small>' + l + (e ? ' ' + e : '') + '</small></div>').join('') + '</div></section>'
   }
 
