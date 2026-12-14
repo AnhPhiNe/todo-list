@@ -1,0 +1,88 @@
+/* Nhịp · Bộ component dùng chung (S0). Lớp có tiền tố u- để không trùng khung.css.
+ * Phẳng: không đổ màu chuyển, không phát sáng, không viên. Màu lấy từ token theo cảnh (styles/canh.css). */
+
+.u-btn,.u-ibtn,.u-tab,.u-row--tap,.u-sw-i{font-family:var(--sans);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.u-btn:focus-visible,.u-ibtn:focus-visible,.u-tab:focus-visible,.u-row--tap:focus-visible,.u-sw-i:focus-visible,.u-input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* ---------- Button ---------- */
+.u-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 18px;border:0;border-radius:10px;font-size:15px;font-weight:600;line-height:1.2;letter-spacing:0;text-decoration:none;white-space:nowrap;transition:background-color .15s,box-shadow .15s,color .15s}
+.u-btn svg.i{width:17px;height:17px}
+.u-btn:disabled{opacity:.45;cursor:default}
+.u-btn--primary{background:var(--acc);color:var(--accInk)}
+.u-btn--primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 88%,#fff)}
+.u-btn--primary:active:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#000)}
+.u-btn--text{min-height:44px;min-width:44px;padding:0 12px;background:none;color:var(--acc)}
+.u-btn--text:hover:not(:disabled){background:#ffffff10}
+.u-btn--text:active:not(:disabled){background:#ffffff1a}
+.u-btn--quiet{min-height:44px;padding:0 16px;color:var(--acc);background:color-mix(in srgb,var(--scrim) 58%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.u-btn--quiet:hover:not(:disabled){background:#ffffff10;box-shadow:inset 0 0 0 1px var(--acc)}
+.u-btn--quiet:active:not(:disabled){background:#ffffff1a}
+
+/* ---------- IconButton ---------- */
+.u-ibtn{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);flex:none;transition:background-color .15s}
+.u-ibtn--round{border-radius:50%}
+.u-ibtn svg.i{width:20px;height:20px}
+.u-ibtn:hover:not(:disabled){background:#ffffff12}
+.u-ibtn:active:not(:disabled){background:#ffffff1c}
+.u-ibtn:disabled{opacity:.45;cursor:default}
+@media (max-width:900px),(pointer:coarse){.u-ibtn{width:44px;height:44px}}
+
+/* ---------- Tabs ---------- */
+.u-tabs{display:flex;flex-wrap:wrap;gap:2px}
+.u-tab{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--soft);font-size:15px;font-weight:500;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 16px color-mix(in srgb,var(--scrim) 80%,transparent)}
+.u-tab:hover{background:#ffffff12;color:var(--ink)}
+.u-tab[aria-selected=true]{color:var(--acc);font-weight:600}
+.u-tab[aria-selected=true]::after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc)}
+.u-tab-n{font-size:12.5px;font-weight:500;color:var(--dim)}
+.u-tab[aria-selected=true] .u-tab-n{color:color-mix(in srgb,var(--acc) 70%,var(--dim))}
+
+/* ---------- Panel ---------- */
+.u-panel{background:var(--panel);border-radius:16px;box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c;-webkit-backdrop-filter:blur(26px) saturate(1.2);backdrop-filter:blur(26px) saturate(1.2);color:var(--ink)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.u-panel{background:color-mix(in srgb,var(--scrim) 94%,#fff)}}
+/* điện thoại: blur ≤ 16px cho máy yếu */
+@media (max-width:900px){.u-panel{-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}}
+
+/* ---------- List / Row ---------- */
+.u-list{list-style:none;margin:0;padding:0}
+.u-li{margin:0;padding:0}
+.u-li+.u-li{border-top:1px solid var(--hair)}
+.u-row{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 14px;color:var(--ink);font-size:15px}
+.u-row--tap{width:100%;border:0;background:none;text-align:left;text-decoration:none;color:inherit;font-size:15px}
+.u-row--tap:hover{background:#ffffff0b}
+.u-row--tap:active{background:#ffffff14}
+.u-row--tap:focus-visible{outline-offset:-2px}
+
+/* ---------- Field ---------- */
+.u-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.u-field-l{font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.u-field-opt{font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--soft)}
+.u-input{width:100%;min-height:46px;padding:10px 2px;border:0;border-bottom:1px solid #ffffff26;border-radius:0;background:none;color:#fff;font-family:var(--sans);font-size:17px;line-height:1.5;outline:none;transition:border-color .15s}
+.u-input::placeholder{color:#ffffff5c}
+.u-input:focus{border-bottom-color:var(--acc)}
+.u-input--area{min-height:88px;resize:vertical}
+.u-field--err .u-input{border-bottom-color:#ffb3a3}
+.u-field-e{margin:0;font-size:14px;font-weight:600;color:#ffb3a3}
+.u-field-h{margin:0;font-size:13.5px;color:var(--dim)}
+
+/* ---------- Swatches ---------- */
+.u-sw{display:flex;flex-wrap:wrap;gap:6px}
+.u-sw-i{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;border-radius:10px}
+.u-sw-i::before{content:'';grid-area:1/1;width:28px;height:28px;border-radius:8px;background:var(--sw)}
+.u-sw-i:hover::before{box-shadow:0 0 0 2px #ffffff40}
+.u-sw-ck{grid-area:1/1;width:18px;height:18px;fill:none;stroke:#2a2210;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Avatar / DayMark ---------- */
+.u-avatar{display:inline-grid;place-items:center;flex:none;overflow:hidden;border-radius:50%;background:var(--acc);color:var(--accInk);font-family:var(--sans);font-weight:600;line-height:1;user-select:none}
+.u-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.u-daymark{display:inline-grid;place-items:center;min-width:28px;min-height:28px;padding:0 6px;border-radius:10px;background:var(--acc);color:var(--accInk);font-weight:600}
+
+/* ---------- Sheet ---------- */
+.u-scrim{position:fixed;inset:0;z-index:110;display:flex;justify-content:flex-end;background:#04091499}
+.u-sheet{display:flex;flex-direction:column;width:480px;max-width:100vw;height:100%;background:color-mix(in srgb,var(--panel) 92%,#000);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:-14px 0 65px #080b1b4d,inset 1px 0 0 var(--panelEdge);color:var(--ink)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.u-sheet{background:color-mix(in srgb,var(--scrim) 96%,#fff)}}
+.u-sheet--m{width:100%;height:auto;max-height:inherit;box-shadow:none;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.u-sheet-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 24px 8px}
+.u-sheet-h h2{margin:0;font:400 32px/1.15 var(--serif);letter-spacing:-.01em;color:var(--ink)}
+.u-sheet-b{flex:1;min-height:0;overflow-y:auto;padding:12px 24px 24px;display:flex;flex-direction:column;gap:22px}
+.u-sheet-f{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:14px 24px calc(14px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--scrim) 96%,transparent);border-top:1px solid var(--hair)}
+@media (max-width:900px){.u-sheet-h h2{font-size:26px}.u-sheet-h,.u-sheet-b,.u-sheet-f{padding-left:18px;padding-right:18px}}
