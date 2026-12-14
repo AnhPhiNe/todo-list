@@ -84,7 +84,7 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
   it('chọn nhiều rồi Để sau một lần, hoàn tác cả nhóm', () => {
     load([task('a', 'Việc A'), task('b', 'Việc B'), task('c', 'Việc C')]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm thao tác cho Hộp việc' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Chọn nhiều' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc A' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc B' }));
@@ -100,7 +100,7 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     load([task('a', 'Việc cũ A', { createdAt: addDays(today(), -12) }), task('b', 'Việc cũ B', { createdAt: addDays(today(), -10) })]);
     renderPage();
     if (mobile) {
-      fireEvent.click(screen.getByRole('button', { name: 'Thêm thao tác cho Hộp việc' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'Từng việc' }));
     } else fireEvent.click(screen.getByRole('button', { name: 'Dọn' }));
     expect(screen.getByRole('heading', { level: 3, name: 'Việc cũ A' })).toBeInTheDocument();

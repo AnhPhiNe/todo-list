@@ -102,6 +102,12 @@ export function Don({ h, onFocusTask }: { h: Hop; onFocusTask: (t: Task) => void
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || (el && /INPUT|TEXTAREA/.test(el.tagName)) || document.querySelector('[aria-modal="true"]')) return;
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        h.setView('list');
+        return;
+      }
       const map: Record<string, Act> = { 1: 'lam', 2: 'xep', 3: 'mai', 4: 'sau', 5: 'xong', 6: 'xoa', ArrowRight: 'bo' };
       const k = map[e.key];
       if (!k || leave) return;

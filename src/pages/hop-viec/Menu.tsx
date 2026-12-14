@@ -10,7 +10,7 @@ export interface MenuItem {
 }
 
 /** Menu "⋯" nhỏ: nút tròn mở danh sách chữ, Esc hoặc bấm ra ngoài thì đóng. */
-export function MoreMenu({ items, label = 'Thêm thao tác', children }: { items: MenuItem[]; label?: string; children?: ReactNode }) {
+export function MoreMenu({ items, label = 'Thêm thao tác', dot, children }: { items: MenuItem[]; label?: string; dot?: boolean; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -34,7 +34,7 @@ export function MoreMenu({ items, label = 'Thêm thao tác', children }: { items
   }, [open]);
   return (
     <div className="hv-menu" ref={root}>
-      <button type="button" className="hv-more" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className={'hv-more' + (dot ? ' has-dot' : '')} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {children ?? <HI name="more" size={20} />}
       </button>
       {open && (

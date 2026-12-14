@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Tabs } from '../../ui/Tabs';
-import { AVAIL_STEPS, isGentle, nextAvail } from '../../lib/hopViec';
+import { AVAIL_STEPS, isGentle, nextAvail, staleTasks } from '../../lib/hopViec';
 import { fmtDurationShort, fmtDuration } from '../../lib/time';
 import { useStore } from '../../store/store';
 import { HI } from './icons';
@@ -88,6 +88,10 @@ export function Head({ h, onManage }: Props) {
         : null;
 
   const items: MenuItem[] = [];
+  const stale = xem === 'cho' ? staleTasks(h.pending, h.today).length : 0;
+  if (xem === 'cho' && mobile && stale > 0 && view !== 'don') {
+    items.push({ label: `Dọn ${stale} việc chưa đụng`, onClick: () => setView('don') });
+  }
   if (xem === 'cho') {
     if (mobile) {
       items.push({ label: 'Danh sách', onClick: () => setView('list'), pressed: view !== 'don' }, { label: 'Từng việc', onClick: () => setView('don'), pressed: view === 'don', disabled: !h.pending.length });
@@ -164,7 +168,11 @@ export function Head({ h, onManage }: Props) {
             </button>
           </div>
         )}
-        <MoreMenu items={items} label="Thêm thao tác cho Hộp việc" />
+        <MoreMenu
+          items={items}
+          dot={mobile && stale > 0}
+          label={mobile && stale > 0 ? `Thêm thao tác cho Hộp việc, có ${stale} việc chưa đụng hơn một tuần` : 'Thêm thao tác cho Hộp việc'}
+        />
       </div>
       )}
       </div>

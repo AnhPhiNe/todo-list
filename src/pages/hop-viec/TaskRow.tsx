@@ -93,6 +93,18 @@ export function TaskRow(p: Props) {
       }
     }
   };
+  /** Hệ điều hành giành lại cử chỉ (cuộn, hệ thống): trả hàng về chỗ cũ, không làm gì. */
+  const cancel = () => {
+    const s = st.current;
+    st.current = null;
+    if (s) clearTimeout(s.timer);
+    suppress.current = false;
+    const el = li.current;
+    if (el) {
+      el.style.transform = '';
+      el.dataset.swipe = '';
+    }
+  };
   const click = () => {
     if (suppress.current) {
       suppress.current = false;
@@ -111,7 +123,11 @@ export function TaskRow(p: Props) {
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
-      onPointerCancel={up}
+      onPointerCancel={cancel}
+      onClick={(e) => {
+        // điện thoại: chạm chỗ trống của hàng (không phải nút, vòng tick, ô chọn) cũng mở menu việc, như chạm tên
+        if (p.mobile && !(e.target as HTMLElement).closest('button,label,input,a')) click();
+      }}
     >
       {p.selecting && (
         <label className="hv-pick" title="Chọn">
@@ -132,7 +148,12 @@ export function TaskRow(p: Props) {
           {t.date && t.due && <span>Làm {dayWord(t.date, today)}</span>}
           {age > STALE_DAYS && <span className="hv-stale">đã {age} ngày</span>}
         </div>
-        {mini && <div className="hv-mini"><span className={over ? 'hv-due bad' : t.urgent ? 'hv-hot' : ''}>{mini}</span></div>}
+        {(mini || age > STALE_DAYS) && (
+          <div className="hv-mini">
+            {mini && <span className={over ? 'hv-due bad' : t.urgent ? 'hv-hot' : ''}>{mini}</span>}
+            {age > STALE_DAYS && <span className="hv-stale">đã {age} ngày</span>}
+          </div>
+        )}
       </div>
       <span className="hv-dur" aria-hidden="true">{fmtDurationShort(t.duration)}</span>
       <div className="hv-acts">
