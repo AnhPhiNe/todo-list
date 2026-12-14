@@ -13,7 +13,8 @@ from .schemas import Task
 
 GRID_START = 0  # 00:00; 24:00 is the end boundary
 GRID_END = 1440  # 24:00, cuối lưới Lịch: giờ người dùng tự chọn được tới đây (khớp slotError của src/lib/agentOps.ts)
-DAY_END = 1320  # 22:00, cuối khung ưu tiên mềm
+DAY_END = 1320  # 22:00: Trợ lý tự tìm giờ trong 8:00–22:00 trước, hết chỗ mới sang 22:00–24:00 rồi 6:00–8:00
+NIGHT_END = 360  # 6:00: Trợ lý không tự chọn giờ trước mốc này; giờ người dùng nói rõ thì được từ 0:00
 SNAP = 15
 TIME_STEP = 5
 

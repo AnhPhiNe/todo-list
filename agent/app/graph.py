@@ -20,7 +20,7 @@ from langgraph.types import interrupt
 
 from . import memory
 from .budget import BUDGET_STOP_TEXT
-from .grounding import compound, explicit_start, source_for
+from .grounding import compound, op_recheck, source_for
 from .images import sized_content, with_turn_image
 from .intent import MEMORY, TurnReview, action_of, compact_schema, content, declared_digits, mismatch, words
 from .intent import schema as intent_schema
@@ -117,6 +117,9 @@ def _snap(state: State) -> Snapshot:
     return Snapshot.model_validate(state["snapshot"])
 
 
+RECHECK_OPS = frozenset({"schedule", "move", "add_task", "update_task", "remember"})
+
+
 def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
     """peer_ids tính lại trên ảnh chụp sạch (chỉ có khi có việc cùng tên), không tin danh sách có sẵn."""
     ids = [p.id for p in peers(ctx, t)]
@@ -149,14 +152,6 @@ def _validate_ops(
         task_seen: str | None = None
         t = None
         flags: dict[str, Any] = {}
-        if (
-            user_message
-            and op.type in {"schedule", "move", "add_task"}
-            and a.get("user_specified")
-            and not explicit_start(source_for(user_message, (quotes or {}).get(op.id, user_message)), op.type, a.get("start"))
-        ):
-            a = {k: v for k, v in a.items() if k != "user_specified"}
-            op = op.model_copy(update={"args": a})
         user_specified = a.get("user_specified") is True
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
@@ -306,6 +301,13 @@ def _validate_ops(
             if m:
                 args["breaks_rule"] = m.text
             op = op.model_copy(update={"args": args, "risk": "medium" if m or flags.get("conflicts") else op.risk})
+        if quotes and op.id in quotes and op.type in RECHECK_OPS:
+            # Reading Vietnamese wording may be wrong: it only leaves the row unticked with a reason, never drops the op.
+            said = (memory_message or user_message) if op.type == "remember" else user_message
+            task = ctx.task(op.args.get("task_id", "")) if op.args.get("task_id") else None
+            clean = {k: v for k, v in op.args.items() if k != "recheck"}
+            note = op_recheck(op.type, clean, source_for(said, quotes[op.id]), ctx.today, task, reminders=snap.supports_remind_before)
+            op = op.model_copy(update={"args": clean | ({"recheck": note} if note else {}), "risk": "medium" if note else op.risk})
         ctx.ops.append(op)
         kept.append(op)
     if len(ops) > MAX_OPS:
@@ -658,7 +660,8 @@ def build_graph(
         bound_turn = binding(state["messages"])
         links = state.get("links", {})
         items = state.get("requests", {})
-        quotes = {oid: items[key]["quote"] for oid, key in links.items() if key in items}
+        # Group requests quote the whole list: per-op wording checks only apply to one-task requests.
+        quotes = {oid: items[key]["quote"] for oid, key in links.items() if key in items and items[key].get("scope") != "group"}
         kept, notes = guard_ops(snap, ops, state.get("windows"), bound_turn.message, bound_turn.memory_message, quotes)
         if require_intent:
             adopted = state.get("adopted") or {}

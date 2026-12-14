@@ -202,7 +202,7 @@ def test_gio_vang_gioi_han_trong_luoi_va_tai_tuan_khong_tru_trung(snap):
     )
     snap2 = snap.model_copy(update={"memories": [busy_mem]})
     r = run_tool(Ctx(snap=snap2), "get_week_load", {"date_from": T, "days": 1})
-    assert base_free == 1170 and r["days"][0]["free_minutes"] == base_free - 30
+    assert base_free == 570 and r["days"][0]["free_minutes"] == base_free - 30
 
 
 def test_ke_hoach_tuan_rai_buoi_va_chua_khoang_tho(snap):

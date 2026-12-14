@@ -16,11 +16,14 @@ import re
 from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from .grounding import check_request, explicit_start, source_for, without_reminder
+from .grounding import op_recheck, source_for, without_reminder
+from .memory import digit_tokens, hour_forms, take
+from .scheduling import fmt_clock
 from .schemas import DayCode, IsoDate, Op
 from .timeparse import PERIODS, Period, fold
 from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, _duration_minutes, run_tool
@@ -29,6 +32,7 @@ from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, _duration_minutes, ru
 QUOTE_OVERLAP = 0.6
 # A reply this short (content words) in a carried turn need not be repeated inside a quote ("Buổi tối cơ").
 TINY_REPLY = 3
+COVERAGE = 0.8
 _WORD = re.compile(r"[a-z]+|[0-9]+")
 _LINE = re.compile(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+(.+)$")
 
@@ -198,6 +202,55 @@ def _clock_digits(minutes: int) -> set[str]:
     return out
 
 
+RECHECK_NOTE = (
+    "recheck: lời người dùng có vẻ khác đề xuất này. Nếu bạn hiểu sai thì rút bản nháp và soạn lại; nếu đúng thì giữ, "
+    "giao diện để trống ô chọn và ghi lý do cho người dùng. Không hỏi chặn chỉ vì cờ này."
+)
+
+
+def explained_numbers(item: dict[str, Any], args: dict[str, Any], title: str, day: str | None) -> list[list[int]]:
+    """Các số trong lời người dùng đã có chỗ khác ngoài giờ bắt đầu: ngày, thứ, thời lượng, nhắc trước, tên việc, giờ gốc.
+    Mỗi mục là các cách viết của một số; mỗi chữ số người dùng viết chỉ được dùng một lần."""
+    out: list[list[int]] = [[int(x)] for x in re.findall(r"[0-9]+", title or "")]
+    if day:
+        d = date.fromisoformat(day)
+        out += [[d.day], [d.month]] + ([[d.weekday() + 2]] if d.weekday() < 6 else [])
+    duration = args.get("duration") or item.get("duration")
+    if duration:
+        hours, rest = divmod(duration, 60)
+        out += [[duration, hours]] + ([[rest, 5]] if rest == 30 else [[rest]] if rest else [])
+    if args.get("remind_before") is not None:
+        out.append([args["remind_before"]])
+    if item.get("source_start") is not None:
+        out.append(hour_forms(item["source_start"]))
+        if item["source_start"] % 60:
+            out.append([item["source_start"] % 60])
+    return out
+
+
+def start_digits_error(start: int, source: str, explained: list[list[int]]) -> str | None:
+    """Giờ bắt đầu người dùng chọn phải có trong CHỮ SỐ họ viết: h hoặc h-12; 9:45 cũng có thể là "10 kém 15".
+
+    Không đọc chữ: sau khi bỏ các số đã có chỗ (ngày, thời lượng, tên việc...) mà không còn số nào ≤ 24 thì bỏ qua (giờ
+    nói bằng chữ, "bảy giờ tối", do cờ recheck nhắc người dùng)."""
+    rest = digit_tokens(source)
+    for forms in explained:
+        take(rest, forms)
+    rest = Counter({n: c for n, c in rest.items() if c > 0 and n <= 24})
+    if not rest:
+        return None
+    if take(rest.copy(), hour_forms(start)):
+        return None
+    minute = start % 60
+    if minute and rest[60 - minute] > 0 and take(rest.copy(), hour_forms(start + 60 - minute)):
+        return None
+    written = ", ".join(str(n) for n in sorted(rest))
+    return (
+        f"start {fmt_clock(start)} không có trong chữ số người dùng viết ({written}). Kiểm tra lại giờ; nếu bạn tự chọn giờ "
+        "này thì bỏ user_specified."
+    )
+
+
 def declared_digits(item: dict[str, Any]) -> set[str]:
     """Tokens a declared field accounts for (digits, period code): the user's "17:00" is covered by start, not only by the quote."""
     out: set[str] = set()
@@ -290,10 +343,8 @@ def partition(message: str, requests: dict[str, dict], others: list[dict], *, ti
     current = content(message)
     if current and not (tiny_ok and len(current) <= TINY_REPLY):
         missing = unclaimed(message, requests, others)
-        unassigned_clause = any(
-            content(part) and content(part) <= set(missing) for part in re.split(r"\b(?:và|rồi)\b|;", message, flags=re.I)[1:]
-        )
-        if unassigned_clause or any(w.isdigit() or w in PERIODS for w in missing):
+        # Language-independent: most words, and every number or period word, must belong to a declared part.
+        if len(current) - len(missing) < COVERAGE * len(current) or any(w.isdigit() or w in PERIODS for w in missing):
             raise UncoveredText(
                 "Phần lời chưa thuộc mục nào: "
                 + " ".join(missing[:15])
@@ -541,12 +592,6 @@ class TurnReview:
         said = content(self.said(ctx)) | content(self.carry.previous)
         if not supported(content(record["intent"]["quote"]), said):
             return failure("INVALID_ARGUMENT", "confirm.intent.quote phải lấy từ lời người dùng.")
-        intent = record["intent"]
-        origin = self.said(ctx)
-        if not supported(content(intent["quote"]), content(origin)) and self.carry.previous:
-            origin = self.carry.previous
-        if issue := check_request(intent, source_for(origin, intent["quote"]), ctx.today):
-            return failure("EVIDENCE_MISMATCH", issue)
         target = record["intent"].get("target_id")
         known = {t.id for t in ctx.snap.tasks} | {s.id for s in ctx.snap.task_series} | {m.id for m in ctx.snap.memories}
         if target and target not in known:
@@ -568,12 +613,6 @@ class TurnReview:
                     ids=list(self.requests),
                 )
             requests, other = declare(raw, self.said(ctx), self.carry, self.requests, self.other)
-            for key, item in requests.items():
-                if key in self.requests:
-                    continue
-                source = self.source(ctx, item)
-                if issue := check_request(item, source, ctx.today):
-                    return failure("EVIDENCE_MISMATCH", issue, intent_id=key)
             self.requests, self.other = requests, other
             result: dict[str, Any] = {"ok": True, "ids": list(self.requests)}
             if missing := unclaimed(self.said(ctx), self.requests, self.other):
@@ -595,12 +634,6 @@ class TurnReview:
                 return error
         ctx.declared_action = self.requests[key]["action"] if writing and key in self.requests else None
         ctx.declared_group = bool(writing and key in self.requests and self.requests[key]["scope"] == "group")
-        if raw.get("user_specified") and name in {"propose_schedule", "propose_move", "propose_add_task"} and key in self.requests:
-            from .tools import _clock_value
-
-            item = self.requests[key]
-            if not explicit_start(self.source(ctx, item), item["action"], _clock_value(raw.get("start"))):
-                raw.pop("user_specified")
         # Compare explicit consent with the normalized arguments before generic rule validation.
         if self.fixed and name == "propose_remember" and key in self.requests:
             from .tools import ProposeRememberArgs
@@ -629,12 +662,8 @@ class TurnReview:
             added = ctx.ops[before:]
             for op in added:
                 reason = mismatch(self.requests[key], op, self.adopted.get(key, ())) if self.requests else None
-                if not reason and self.requests and op.type in {"schedule", "add_task", "move", "update_task"}:
-                    item = self.requests[key]
-                    source = self.source(ctx, item)
-                    # An omitted field must not let an inconsistent draft bypass the declaration check.
-                    effective = {**item, **{k: op.args[k] for k in ("title", "date", "start", "duration", "remind_before") if k in op.args}}
-                    reason = check_request(effective, source, ctx.today, draft=True)
+                if not reason and self.requests and op.type in {"schedule", "add_task", "move"}:
+                    reason = self.digits_error(ctx, self.requests[key], op)
                 if not reason and self.blocked and mismatch(self.blocked, op) is None:
                     reason = "Người dùng chưa đồng ý đề xuất đã hỏi ở lượt trước. Không tạo lại; làm theo câu hiện tại hoặc hỏi lại."
                 if reason:
@@ -643,7 +672,35 @@ class TurnReview:
                     return failure("INTENT_MISMATCH", reason, intent_id=key)
             if self.requests:
                 self.links.update({op.id: key for op in added})
+            if self.requests and self.requests[key].get("scope") != "group":
+                # Language-dependent reading only warns: the guard sets the same flag and the card leaves the row unticked.
+                for i, op in enumerate(ctx.ops[before:], start=before):
+                    task = ctx.task(op.args.get("task_id", "")) if op.args.get("task_id") else None
+                    reminders = ctx.snap.supports_remind_before
+                    if note := op_recheck(op.type, op.args, self.source(ctx, self.requests[key]), ctx.today, task, reminders=reminders):
+                        ctx.ops[i] = op.model_copy(update={"args": op.args | {"recheck": note}, "risk": "medium"})
+                        result = {**result, "recheck": note, "recheck_note": RECHECK_NOTE}
         return result
+
+    def digits_error(self, ctx: Ctx, item: dict, op: Op) -> str | None:
+        """Ngày dd/mm người dùng viết phải khớp đề xuất; giờ đánh dấu user_specified phải có trong chữ số họ viết.
+        Không đọc chữ tiếng Việt: cách nói giờ bằng chữ để cờ recheck nhắc người dùng."""
+        if item.get("scope") == "group":
+            return None
+        source = self.source(ctx, item)
+        day = op.args.get("date")
+        written = re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/\d{4})?(?![\d/])", source)
+        if day and len(written) == 1:
+            d, m = (int(x) for x in written[0])
+            _, month, dom = (int(x) for x in day.split("-"))
+            if (dom, month) != (d, m):
+                return f"date {day} không khớp ngày {d}/{m} người dùng viết."
+        start = op.args.get("start")
+        if not isinstance(start, int) or not op.args.get("user_specified"):
+            return None
+        task = ctx.task(op.args.get("task_id", "")) if op.args.get("task_id") else None
+        title = op.args.get("title") or (task.title if task else "")
+        return start_digits_error(start, source, explained_numbers(item, op.args, title, day))
 
     def adopt(self, key: str, result: dict) -> None:
         """The tool redirected an add to an existing task: that exact task may now satisfy the add request."""

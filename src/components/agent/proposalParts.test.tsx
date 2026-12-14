@@ -131,4 +131,18 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     expect(screen.getByText(/cũng khớp “Soạn slide khách hàng”/)).toBeInTheDocument();
     expect(screen.getByText('chưa rõ việc nào')).toBeInTheDocument();
   });
+
+  it('dòng có lời nhắc kiểm tra lại không được tích sẵn và ghi lý do', () => {
+    const flagged = typed('add_task', { title: 'Họp nhóm', date: '2026-11-23', start: 540, duration: 30, recheck: 'lời bạn có giờ 10:00.' });
+    const plain = typed('add_task', { title: 'Họp nhóm', date: '2026-11-23', start: 600, duration: 30 });
+    expect([flagged, plain].map(needsOptIn)).toEqual([true, false]);
+    render(
+      <>
+        <ProposalTags o={flagged} />
+        <RuleNote o={flagged} />
+      </>,
+    );
+    expect(screen.getByText('kiểm tra lại')).toBeInTheDocument();
+    expect(screen.getByText(/Kiểm tra lại: lời bạn có giờ 10:00\./)).toBeInTheDocument();
+  });
 });

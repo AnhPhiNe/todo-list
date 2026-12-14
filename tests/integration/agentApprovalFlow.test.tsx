@@ -169,7 +169,8 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         expect(saved.map(e=>e.id).sort()).toEqual(mode === 'bulk' ? ['one','two'] : [mode === 'overflow' ? 'buried' : 'night']);
         for (const op of proposed) expect(saved.find(e=>e.id===op.args.task_id)).toMatchObject({start:op.args.start,duration:op.args.duration});
         if (mode === 'bulk') await checkCalendar([/^Slide one, /, /^Slide two, /]);
-        if (mode === 'overnight') await checkCalendar([/^Báo cáo, 0?0:00 đến 0?1:00/]);
+        // Trợ lý không tự chọn trước 6:00: hạn 7:00 thì xếp 6:00–7:00, dòng ngoài giờ thường không tích sẵn
+        if (mode === 'overnight') await checkCalendar([/^Báo cáo, 0?6:00 đến 0?7:00/]);
         return;
       }
       if (mode === 'alias') {

@@ -26,6 +26,7 @@ mỗi chuỗi khớp một đề xuất trong một vòng; ngày do người dù
 v26: sổ yêu cầu gọn lại: declare_requests gọi ngay vòng công cụ đầu, quote khớp theo từ (không cần nguyên văn), lý do hoãn là mã
 do mã viết ra tiếng Việt, không nhắc kiểm tra nội bộ với người dùng; bỏ vài luật lặp giữa các phần.
 v28.1: xác minh giờ do người dùng chọn theo từng yêu cầu, tách thời lượng và lời nhắc.
+v28.2: đọc câu chữ tiếng Việt chỉ gắn cờ recheck (không chặn, không gỡ user_specified); giờ người dùng chọn đối chiếu bằng chữ số; Trợ lý tự tìm giờ 8:00–22:00, rồi 22:00–24:00, rồi 6:00–8:00, không tự chọn trước 6:00.
 v28: tìm giờ cả ngày, kiểm bằng chứng giờ, ngày và thời lượng trước khi lập đề xuất.
 v27: bằng chứng chọn việc trùng tên, phạm vi nhóm, xác nhận có cấu trúc và kiểm tra độ phủ yêu cầu.
 """
@@ -45,7 +46,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v28.1"
+PROMPT_VERSION = "v28.2"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph
