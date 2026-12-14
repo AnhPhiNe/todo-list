@@ -1,3 +1,4 @@
+import { DeSauRedirect } from './lib/DeSauRedirect';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CloudGate } from './components/CloudGate';
 import { Layout } from './components/Layout';
@@ -26,6 +27,7 @@ export function DesktopRoutes() {
         <Route path="/hom-nay" element={<CloudGate full><TodayPage /></CloudGate>} />
         <Route path="/hop-viec" element={<CloudGate><InboxPage /></CloudGate>} />
         <Route path="/lich" element={<CloudGate><LichPage /></CloudGate>} />
+        <Route path="/de-sau" element={<DeSauRedirect />} />
         {Object.entries(desktopPages).map(([path, Page]) => (
           <Route key={path} path={path} element={<Lazy page={Page} />} />
         ))}

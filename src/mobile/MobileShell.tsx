@@ -1,3 +1,4 @@
+import { focusHopCapture } from '../lib/hopCapture';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
@@ -47,10 +48,9 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/muc-tieu', name: 'Mục tiêu', icon: 'goal' },
   { path: '/nhin-lai', name: 'Nhìn lại', icon: 'chart' },
   { path: '/nhat-ky', name: 'Nhật ký', icon: 'book' },
-  { path: '/de-sau', name: 'Để sau & Đã xong', icon: 'later' },
 ];
 
-const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/goi', '/de-sau']);
+const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/goi']);
 
 export interface MobileOutletCtx {
   openSearch: () => void;
@@ -187,7 +187,9 @@ export function MobileShell() {
 
   // "Thêm việc" từ trang (nút ở Hôm nay, bảng Lịch hôm nay) dùng chung bảng thêm nhanh của khung
   useEffect(() => {
-    const on = () => setAddOpen(true);
+    const on = () => {
+      if (!focusHopCapture()) setAddOpen(true);
+    };
     window.addEventListener('nhip:add', on);
     return () => window.removeEventListener('nhip:add', on);
   }, []);
