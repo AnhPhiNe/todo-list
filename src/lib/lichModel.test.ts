@@ -1,5 +1,5 @@
 import { toEv } from './calendar';
-import { freeAt, dayLoad, dayWord, fitTasks, freeGaps, hitsAt, isMissed, lightenPlan, missedList, nextFreeIn, placeOptions, pushDownPlan, rescuePlan, CAP } from './lichModel';
+import { freeAt, lightenSlots, pushDownAt, dayLoad, dayWord, fitTasks, freeGaps, hitsAt, isMissed, lightenPlan, missedList, nextFreeIn, placeOptions, pushDownPlan, rescuePlan, CAP } from './lichModel';
 import type { Task } from '../store/types';
 
 const T = '2026-12-13';
@@ -60,5 +60,29 @@ describe('lichModel', () => {
     expect(freeAt([], T, T, 840, 600)).toBeNull();
     expect(freeAt([], T, T, 840, 900)).toEqual({ start: 900, end: 1440 });
     expect(freeAt([], '2026-12-12', T, 840, 600)).toBeNull();
+  });
+
+  it('pushDownAt: tính việc phải đẩy theo vị trí MỚI của việc vừa dời, kể cả việc từ khay chưa có giờ', () => {
+    const D = '2026-12-14';
+    const ts = [task('a', { date: D, start: 480, duration: 60 }), task('b', { date: D, start: 600, duration: 30 }), task('c', { date: D, start: 630, duration: 30 })];
+    // a còn ở 8:00 nên không đè gì
+    expect(pushDownPlan(evs(ts.filter((t) => t.id !== 'a')), { id: 'a', start: 480, duration: 60 }).size).toBe(0);
+    // a dời tới 10:00: b xuống 11:00, c nối đuôi
+    const plan = pushDownAt(ts, { id: 'a', date: D, start: 600, duration: 60 });
+    expect([...plan.entries()]).toEqual([['b', 660], ['c', 690]]);
+    // việc chưa có giờ (khay) xếp vào 10:00, đè b
+    const withTray = [ts[1], ts[2], task('t', { status: 'inbox', date: undefined, start: undefined, duration: 45 })];
+    expect(pushDownAt(withTray, { id: 't', date: D, start: 600, duration: 45 }).get('b')).toBe(645);
+  });
+
+  it('lightenSlots: tính cả lịch bận Google và việc có sẵn ở ngày đích', () => {
+    const D = '2026-12-14';
+    const ts = [task('a', { date: T, start: 600, duration: 60 }), task('b', { date: T, start: 700, duration: 30 }), task('x', { date: D, start: 480, duration: 60 })];
+    // ngày đích: việc x 8:00-9:00, Google bận 9:00-11:00 -> việc đầu vào 11:00, việc sau nối tiếp
+    const slots = lightenSlots(['a', 'b'], ts, [{ date: D, start: 540, duration: 120 }], D, T, 0);
+    expect(slots.get('a')).toBe(660);
+    expect(slots.get('b')).toBe(720);
+    // không có lịch bận thì vào ngay 9:00
+    expect(lightenSlots(['a'], ts, [], D, T, 0).get('a')).toBe(540);
   });
 });

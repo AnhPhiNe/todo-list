@@ -115,9 +115,7 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
               className={'lc-chip' + (lb.id === t.labelId ? ' on' : '')}
               aria-pressed={lb.id === t.labelId}
               style={{ ['--c' as string]: lb.color }}
-              onClick={() => {
-                if (lb.id !== t.labelId) useStore.getState().patchTask(t.id, { labelId: lb.id }, `Đã đổi nhãn “${t.title}” sang ${lb.name}`);
-              }}
+              onClick={() => api.setLabel(t.id, lb.id)}
             >
               <i /> {lb.name}
             </button>
@@ -376,8 +374,7 @@ function ClashSheet({ L, s }: { L: Lich; s: Extract<NonNullable<Lich['sheet']>, 
           hint={`“${h.title}” bắt đầu lúc ${fmtClock(s.start + t.duration)}`}
           onClick={() => {
             close();
-            move(s.date, s.start);
-            api.pushDown(t.id);
+            api.placeAndPush(t.id, s.date, s.start);
           }}
         />
         <Choice

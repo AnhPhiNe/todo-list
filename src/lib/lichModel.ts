@@ -195,6 +195,32 @@ export function pushDownPlan(dayEvs: readonly Ev[], t: Pick<Ev, 'id' | 'start' |
   return out;
 }
 
+/**
+ * Như pushDownPlan nhưng cho việc CHƯA nằm ở (date, start): đặt việc `probe.id` vào chỗ mới trước rồi mới tính việc phía sau phải dời.
+ * Dùng khi vừa dời/xếp và đẩy việc sau xuống trong cùng một bước, nên không phụ thuộc dữ liệu của lần vẽ trước.
+ */
+export function pushDownAt(tasks: readonly Task[], probe: { id: string; date: IsoDate; start: number; duration: number }): Map<string, number> {
+  const placed = tasks.map((t) => (t.id === probe.id ? { ...t, date: probe.date, start: probe.start, status: 'scheduled' as const } : t));
+  return pushDownPlan(eventsOf(placed, probe.date), { id: probe.id, start: probe.start, duration: probe.duration });
+}
+
+/**
+ * Giờ mới cho các việc `ids` khi dời sang ngày `to` (Nhẹ bớt): lần lượt vào giờ trống đầu tiên của ngày đó,
+ * tính cả việc đang có và lịch bận Google; hết chỗ thì giữ giờ cũ.
+ */
+export function lightenSlots(ids: readonly string[], tasks: readonly Task[], busy: readonly BusyBlock[], to: IsoDate, today: IsoDate, now: number): Map<string, number> {
+  const taken: Array<{ start: number; duration: number }> = [...eventsOf(tasks as Task[], to), ...busyEventsOn(busy, to)];
+  const out = new Map<string, number>();
+  for (const id of ids) {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) continue;
+    const s = nextFreeIn(taken, to, today, now, t.duration) ?? t.start ?? WORK_FROM;
+    taken.push({ start: s, duration: t.duration });
+    out.set(id, s);
+  }
+  return out;
+}
+
 /** Việc trong `others` mà khối ở (start, duration) sẽ đè lên. Bỏ việc đã xong. */
 export function hitsAt(others: readonly Ev[], probe: { id: string; date: IsoDate; start: number; duration: number }): Ev[] {
   const p: Ev = { id: probe.id, title: '', labelId: '', date: probe.date, start: probe.start, duration: probe.duration, done: false };

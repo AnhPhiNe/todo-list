@@ -19,16 +19,16 @@ import { currentGoogleBusy, useGoogleBusy } from '../../lib/googleCalendar';
 import { QUICK_PLAN_LABEL, SCHEDULE_LABEL } from '../../lib/labels';
 import {
   FREE_MIN,
-  WORK_FROM,
   freeAt,
   freeGaps,
   hitsAt,
   isLiveEv,
   isMissed,
   lightenPlan,
+  lightenSlots,
   missedList,
   nextFreeIn,
-  pushDownPlan,
+  pushDownAt,
   rescuePlan,
 } from '../../lib/lichModel';
 import { nextUp } from '../../lib/nextUp';
@@ -82,6 +82,8 @@ export interface Pv {
   hit: Ev[];
   rect?: { left: number; width: number; top: number; height: number };
   canOut?: boolean;
+  /** lý do không đưa ra ngoài lưới được (việc lặp, thói quen) */
+  why?: string;
 }
 
 export const PPM = { d: 1.4, w: 1.25, '3': 1.15, dm: 1.3 };
@@ -91,6 +93,17 @@ const viewOf = (raw: string | null, mobile: boolean): LichView => {
   if (raw === 'd' || raw === 'm') return raw;
   if (mobile) return raw === '3' || raw === 'w' ? '3' : 'd';
   return 'w';
+};
+
+/** Dữ liệu mới nhất trong kho. Hành động nối tiếp ngay sau một thay đổi phải đọc ở đây, không đọc bản của lần vẽ trước (L.current). */
+const fresh = () => useStore.getState().data;
+
+/** Lý do một khối không đưa ra ngoài lưới được, hoặc null nếu đưa được. */
+const noOutReason = (t: Task | undefined, ids: ReadonlySet<string>): string | null => {
+  if (!t) return null;
+  if (isActiveRepeat(t, ids)) return 'Việc lặp luôn có giờ, kéo vào lưới để dời';
+  if (t.habitId) return 'Thói quen luôn có giờ, kéo vào lưới để dời';
+  return null;
 };
 
 /** Việc lặp còn chuỗi (không phải việc đơn đã tách khỏi chuỗi). */
@@ -229,7 +242,7 @@ export function useLich() {
 
     /** Dời một việc (kèm đổi thời lượng nếu có). Việc lặp thì hỏi phạm vi; trùng giờ thì báo ngay trên thanh Hoàn tác. */
     moveTo: (id: string, date: IsoDate, start: number, o: { duration?: number; scope?: Scope; verb?: string; focus?: boolean } = {}) => {
-      const { data: d } = L.current;
+      const d = fresh();
       const t = d.tasks.find((x) => x.id === id);
       if (!t) return;
       const duration = o.duration ?? t.duration;
@@ -265,7 +278,7 @@ export function useLich() {
     },
 
     toggleDone: (id: string, from?: Element | null) => {
-      const t = L.current.data.tasks.find((x) => x.id === id);
+      const t = fresh().tasks.find((x) => x.id === id);
       if (!t) return;
       const done = t.status === 'done';
       if (!done) flyToToday(from);
@@ -273,16 +286,31 @@ export function useLich() {
       useStore.getState().patchTask(id, { status: done ? (t.date ? 'scheduled' : 'inbox') : 'done' }, done ? `Đã mở lại “${t.title}”` : `Đã xong “${t.title}”`);
     },
 
+    /** Đổi nhãn nhanh. Việc lặp đang hoạt động thì hỏi phạm vi (chỉ buổi này, hay đổi nhãn của chuỗi từ buổi này trở đi). */
+    setLabel: (id: string, labelId: string) => {
+      const t = fresh().tasks.find((x) => x.id === id);
+      const lb = fresh().labels.find((l) => l.id === labelId);
+      if (!t || !lb || t.labelId === labelId) return;
+      const msg = `Đã đổi nhãn “${t.title}” sang ${lb.name}`;
+      if (t.status === 'scheduled' && isActiveRepeat(t, seriesIds)) {
+        actions.ask(id, `Đổi nhãn sang ${lb.name}`, (scope) => {
+          setBarExtra(null);
+          if (scope === 'one') useStore.getState().patchTask(id, { labelId }, msg + ', chỉ buổi này');
+          else useStore.getState().change(msg + ' từ buổi này', (dd) => updateSeriesFrom(dd, t.repeatSeriesId!, t.repeatOn!, { labelId }, makeId('repeat')));
+        });
+        return;
+      }
+      setBarExtra(null);
+      useStore.getState().patchTask(id, { labelId }, msg);
+    },
+
     /** Việc lặp, thói quen và việc đã xong không đưa về chưa xếp giờ được: nói lý do thay vì im lặng. */
     unplace: (id: string, keepDay = false) => {
-      const t = L.current.data.tasks.find((x) => x.id === id);
+      const t = fresh().tasks.find((x) => x.id === id);
       if (!t) return false;
-      if (isActiveRepeat(t, seriesIds)) {
-        useStore.getState().say('Việc lặp không đưa về chưa xếp giờ được. Dùng Dời hoặc Xóa buổi này.');
-        return false;
-      }
-      if (t.habitId) {
-        useStore.getState().say('Khối nhắc thói quen giữ giờ cố định, không đưa về chưa xếp giờ được.');
+      const why = noOutReason(t, seriesIds);
+      if (why) {
+        useStore.getState().say(why);
         return false;
       }
       if (t.status === 'done') {
@@ -297,7 +325,7 @@ export function useLich() {
     },
 
     remove: (id: string) => {
-      const t = L.current.data.tasks.find((x) => x.id === id);
+      const t = fresh().tasks.find((x) => x.id === id);
       if (!t) return;
       setBarExtra(null);
       if (t.status === 'scheduled' && isActiveRepeat(t, seriesIds)) {
@@ -313,7 +341,7 @@ export function useLich() {
     },
 
     duplicate: (id: string) => {
-      const src = L.current.data.tasks.find((t) => t.id === id);
+      const src = fresh().tasks.find((t) => t.id === id);
       if (!src?.date) return;
       const nextDate = addDays(src.date, 1);
       const { repeatSeriesId: _r, repeatOn: _o, doneAt: _d, ...rest } = src;
@@ -325,7 +353,7 @@ export function useLich() {
     },
 
     toggleSubtask: (taskId: string, subId: string) => {
-      const task = L.current.data.tasks.find((t) => t.id === taskId);
+      const task = fresh().tasks.find((t) => t.id === taskId);
       if (!task?.subtasks?.length) return;
       const subs = task.subtasks.map((s) => (s.id === subId ? { ...s, done: !s.done } : s));
       const target = subs.find((s) => s.id === subId);
@@ -339,7 +367,8 @@ export function useLich() {
 
     /** Dời hết việc lỡ vào giờ trống đầu tiên, hết chỗ thì sang mai. Một bước hoàn tác. */
     rescue: () => {
-      const { data: d, td: t0, now: n0, busy: b0 } = L.current;
+      const { td: t0, now: n0, busy: b0 } = L.current;
+      const d = fresh();
       const plan = rescuePlan(d.tasks, b0, t0, n0);
       if (!plan.length) {
         useStore.getState().say('Không có việc bị lỡ nào cần dời');
@@ -354,7 +383,8 @@ export function useLich() {
     },
     /** Dời một việc lỡ vào giờ trống hôm nay (hết chỗ thì mai). */
     rescueOne: (id: string) => {
-      const { data: d, td: t0, now: n0, busy: b0 } = L.current;
+      const { td: t0, now: n0, busy: b0 } = L.current;
+      const d = fresh();
       const t = d.tasks.find((x) => x.id === id);
       if (!t) return;
       for (let i = 0; i < 7; i++) {
@@ -369,11 +399,12 @@ export function useLich() {
       useStore.getState().say(`Một tuần tới không còn giờ trống đủ ${fmtDuration(t.duration)}`);
     },
 
+    /** Đẩy các việc phía sau việc `id` xuống ngay sau nó. Đọc dữ liệu mới nhất trong kho (không phải bản của lần vẽ trước). */
     pushDown: (id: string) => {
-      const { data: d } = L.current;
+      const d = fresh();
       const t = d.tasks.find((x) => x.id === id);
       if (!t?.date || t.start === undefined) return;
-      const plan = pushDownPlan(eventsOf(d.tasks, t.date), { id, start: t.start, duration: t.duration });
+      const plan = pushDownAt(d.tasks, { id, date: t.date, start: t.start, duration: t.duration });
       if (!plan.size) return;
       setBarExtra(null);
       useStore.getState().change(`Đã đẩy ${plan.size} việc phía sau “${t.title}” xuống`, (dd) => ({
@@ -382,9 +413,30 @@ export function useLich() {
       }));
     },
 
+    /**
+     * Bảng Trùng giờ, "Đẩy việc sau xuống": đặt việc vào (date, start) rồi đẩy việc phía sau, trong MỘT bước hoàn tác.
+     * Dùng cho cả việc kéo từ khay (chưa có giờ) lẫn việc đã có giờ; việc lặp không qua đây (luôn hỏi phạm vi trước).
+     */
+    placeAndPush: (id: string, date: IsoDate, start: number) => {
+      const d = fresh();
+      const t = d.tasks.find((x) => x.id === id);
+      if (!t) return;
+      const plan = pushDownAt(d.tasks, { id, date, start, duration: t.duration });
+      setBarExtra(null);
+      useStore.getState().change(
+        `Đã ${t.start === undefined ? 'xếp' : 'dời'} “${t.title}” sang ${whenText(date, start)}${plan.size ? `, đẩy ${plan.size} việc phía sau xuống` : ''}`,
+        (dd) => ({
+          ...dd,
+          tasks: dd.tasks.map((x) => (x.id === id ? { ...x, date, start, status: 'scheduled' as const } : plan.has(x.id) ? { ...x, start: plan.get(x.id) } : x)),
+        }),
+      );
+      setSelId(id);
+      haptic(10);
+    },
+
     /** Xếp một việc chưa xếp giờ vào (date, start). */
     place: (id: string, date: IsoDate, start: number) => {
-      const t = L.current.data.tasks.find((x) => x.id === id);
+      const t = fresh().tasks.find((x) => x.id === id);
       if (!t) return;
       const hit = hitsAt(blockedOnLatest(date), { id, date, start, duration: t.duration });
       setBarExtra(hit.length ? { warn: `Đang trùng với “${hit[0].title}”`, fixId: id } : null);
@@ -393,16 +445,8 @@ export function useLich() {
     },
 
     lighten: (ids: string[], to: IsoDate) => {
-      const { data: d, td: t0, now: n0 } = L.current;
-      const taken: Array<{ start: number; duration: number }> = [...eventsOf(d.tasks, to)];
-      const patch = new Map<string, number>();
-      for (const id of ids) {
-        const t = d.tasks.find((x) => x.id === id);
-        if (!t) continue;
-        const s = nextFreeIn(taken, to, t0, n0, t.duration) ?? t.start ?? WORK_FROM;
-        taken.push({ start: s, duration: t.duration });
-        patch.set(id, s);
-      }
+      const { td: t0, now: n0, busy: b0 } = L.current;
+      const patch = lightenSlots(ids, fresh().tasks, b0 as BusyBlock[], to, t0, n0);
       if (!patch.size) return;
       setBarExtra(null);
       useStore.getState().change(`Đã dời ${patch.size} việc sang ${whenText(to, 0).split(' ').slice(0, -1).join(' ')}`, (dd) => ({
@@ -462,8 +506,8 @@ export function useLich() {
   };
   act.current = actions;
   const blockedOnLatest = (date: IsoDate): Ev[] => {
-    const { data: d, busy: b0 } = L.current;
-    return [...eventsOf(d.tasks, date), ...busyEventsOn(b0 as BusyBlock[], date)];
+    const { busy: b0 } = L.current;
+    return [...eventsOf(fresh().tasks, date), ...busyEventsOn(b0 as BusyBlock[], date)];
   };
   // bản ổn định: các hàm bên trong luôn đọc dữ liệu mới nhất qua L.current, nên khối lưới không phải vẽ lại khi kéo
   const api = useMemo(
@@ -494,9 +538,10 @@ export function useLich() {
     if (item.k === 'mv' || item.k === 'tr') {
       if (!task) return null;
       const canOut = item.k === 'mv' && task.status !== 'done' && !task.repeatSeriesId && !task.habitId;
+      const why = item.k === 'mv' && !canOut ? (noOutReason(task, seriesIds) ?? undefined) : undefined;
       if (canOut && els.some((e) => (e as HTMLElement).closest?.('.rail a[href="/hop-viec"]'))) return { ...base, off: 'inbox', canOut };
       if (canOut && els.some((e) => (e as HTMLElement).closest?.('[data-tray-drop]'))) return { ...base, off: 'tray', canOut };
-      if (!col) return { ...base, off: 'none', canOut };
+      if (!col) return { ...base, off: 'none', canOut, why };
       const grab = item.k === 'mv' ? item.grab : 15;
       const date = col.dataset.day as IsoDate;
       const start = Math.max(0, Math.min(1440 - task.duration, snapMinutes(minAt(col) - grab)));
@@ -515,7 +560,8 @@ export function useLich() {
       const c = document.querySelector<HTMLElement>(`.pg-lich .col[data-day="${item.date}"]`);
       if (!c) return null;
       const duration = Math.max(15, Math.min(1440 - item.s0, snapMinutes(minAt(c)) - item.s0));
-      return { ...base, date: item.date, start: item.s0, duration, rect: rectOf(c, item.s0, duration) };
+      const hit = hitsAt(blockedOnLatest(item.date), { id: '', date: item.date, start: item.s0, duration });
+      return { ...base, date: item.date, start: item.s0, duration, hit, rect: rectOf(c, item.s0, duration) };
     }
     // tháng: ô ngày dưới con trỏ
     const cell = els.find((e) => (e as HTMLElement).dataset?.goday) as HTMLElement | undefined;
@@ -546,6 +592,10 @@ export function useLich() {
       if (!task) return;
       if (item.k === 'mo') {
         if (g.date && g.date !== task.date && task.start !== undefined) actions.moveTo(task.id, g.date, task.start, { verb: 'Đã dời' });
+        return;
+      }
+      if (g.off === 'none' && g.why) {
+        useStore.getState().say(g.why);
         return;
       }
       if (g.off === 'inbox') {
@@ -590,7 +640,7 @@ export function useLich() {
   /** Dời bằng phím mũi tên khi khối đang focus: ↑↓ 15 phút, ←→ một ngày, Shift+↑↓ đổi thời lượng. */
   const keyMove = useCallback(
     (e: { key: string; shiftKey?: boolean }, id: string): boolean => {
-      const t = L.current.data.tasks.find((x) => x.id === id);
+      const t = fresh().tasks.find((x) => x.id === id);
       if (!t?.date || t.start === undefined) return false;
       const r = moveByKey(e, { minute: t.start, duration: t.duration, day: 1 }, { days: 3 });
       if (!r) return false;

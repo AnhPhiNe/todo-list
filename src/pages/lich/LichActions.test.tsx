@@ -1,0 +1,251 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { addDays, today } from '../../lib/time';
+import { emptyData } from '../../store/seed';
+import { useStore } from '../../store/store';
+import type { Task } from '../../store/types';
+import { LichPage } from '../LichPage';
+
+/* Thao tác của trang Lịch: bảng Trùng giờ, thả việc lặp ra ngoài, đổi nhãn và xóa việc lặp, phím, bảng Dời…, kéo tạo việc.
+ * Lưới trong jsdom: mọi getBoundingClientRect là 0, nên phút ở con trỏ y = 360 + y / 1.4 (mốc 6:00, 1.4 px mỗi phút ở chế độ Ngày). */
+
+class RO {
+  observe() {}
+  disconnect() {}
+  unobserve() {}
+}
+const TOMORROW = () => addDays(today(), 1);
+const mk = (id: string, o: Partial<Task> = {}): Task => ({ id, title: id, labelId: 'hoc', duration: 60, status: 'scheduled', date: TOMORROW(), start: 600, createdAt: today(), ...o });
+const load = (tasks: Task[], taskSeries?: unknown[]) => useStore.setState({ data: { ...emptyData(), tasks, ...(taskSeries ? { taskSeries: taskSeries as never } : {}) }, history: [], toast: null });
+const tk = (id: string) => useStore.getState().data.tasks.find((t) => t.id === id)!;
+const yOf = (minute: number) => (minute - 360) * 1.4;
+const renderLich = (url: string) => {
+  Object.defineProperty(window, 'matchMedia', { writable: true, value: (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) });
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <LichPage />
+    </MemoryRouter>,
+  );
+};
+const series = (o: Record<string, unknown> = {}) => ({ id: 's1', title: 'Chạy bộ', labelId: 'hoc', duration: 30, start: 600, firstDate: today(), cadence: 'daily', skipped: [], ...o });
+const repeatTask = () => mk('r1', { title: 'Chạy bộ', duration: 30, repeatSeriesId: 's1', repeatOn: TOMORROW() });
+
+/** Một lần kéo bằng con trỏ: bấm ở `from`, đi tới `to`, rồi trả bước thả cho từng test quyết định. */
+function pointer(type: string, target: EventTarget, x: number, y: number) {
+  const ev = new Event(type, { bubbles: true, cancelable: true }) as Event & Record<string, unknown>;
+  Object.assign(ev, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y });
+  act(() => {
+    target.dispatchEvent(ev);
+  });
+}
+const colOf = (d = TOMORROW()) => document.querySelector<HTMLElement>(`.col[data-day="${d}"]`)!;
+const evOf = (id: string) => document.querySelector<HTMLElement>(`.pg-lich .ev[data-id="${id}"]`)!;
+const stubPoint = (els: Element[]) => {
+  (document as unknown as { elementsFromPoint: unknown }).elementsFromPoint = () => els;
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal('ResizeObserver', RO);
+  stubPoint([]);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete (document as unknown as { elementsFromPoint?: unknown }).elementsFromPoint;
+});
+
+describe('Lịch · bảng Trùng giờ, Đẩy việc sau xuống', () => {
+  it('việc có giờ kéo đè lên việc khác: Đẩy việc sau xuống dời việc kia xuống sau, một bước hoàn tác', async () => {
+    load([mk('a', { title: 'Việc A', start: 480, duration: 60 }), mk('b', { title: 'Việc B', start: 600, duration: 30 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    stubPoint([colOf()]);
+    pointer('pointerdown', evOf('a'), 50, 0);
+    pointer('pointermove', window, 50, yOf(600) + 2);
+    pointer('pointerup', window, 50, yOf(600) + 2);
+    const dlg = screen.getByRole('dialog', { name: 'Trùng giờ' });
+    await user.click(within(dlg).getByRole('button', { name: /Đẩy việc sau xuống/ }));
+    expect(tk('a').start).toBe(600);
+    expect(tk('b').start).toBe(660);
+    // một lần hoàn tác trả cả hai về chỗ cũ
+    await user.click(screen.getByRole('button', { name: /Hoàn tác/ }));
+    expect(tk('a').start).toBe(480);
+    expect(tk('b').start).toBe(600);
+  });
+
+  it('việc kéo từ khay vào giờ đã có việc: Đẩy việc sau xuống xếp việc vào đó rồi dời việc kia', async () => {
+    load([mk('b', { title: 'Việc B', start: 600, duration: 30 }), mk('t', { title: 'Từ khay', status: 'inbox', date: undefined, start: undefined, duration: 45 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    await user.click(screen.getByRole('button', { name: /^Chưa xếp giờ/ }));
+    const item = document.querySelector<HTMLElement>('.ti[data-tray="t"]')!;
+    stubPoint([colOf()]);
+    pointer('pointerdown', item, 900, 10);
+    pointer('pointermove', window, 50, yOf(615) + 1);
+    pointer('pointerup', window, 50, yOf(615) + 1);
+    const dlg = screen.getByRole('dialog', { name: 'Trùng giờ' });
+    await user.click(within(dlg).getByRole('button', { name: /Đẩy việc sau xuống/ }));
+    expect(tk('t').status).toBe('scheduled');
+    expect(tk('t').date).toBe(TOMORROW());
+    expect(tk('t').start).toBe(600);
+    expect(tk('b').start).toBe(645);
+    await user.click(screen.getByRole('button', { name: /Hoàn tác/ }));
+    expect(tk('t').status).toBe('inbox');
+    expect(tk('b').start).toBe(600);
+  });
+});
+
+describe('Lịch · việc lặp và thói quen không đưa ra ngoài lưới', () => {
+  it('kéo việc lặp ra ngoài lưới: bóng ghi lý do, thả thì có một dòng lý do và việc giữ nguyên', () => {
+    load([repeatTask()], [series()]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    stubPoint([]);
+    pointer('pointerdown', evOf('r1'), 50, 0);
+    pointer('pointermove', window, 900, 400);
+    expect(document.body).toHaveTextContent('Việc lặp luôn có giờ, kéo vào lưới để dời');
+    pointer('pointerup', window, 900, 400);
+    expect(useStore.getState().toast?.message).toMatch(/Việc lặp luôn có giờ/);
+    expect(tk('r1').start).toBe(600);
+    expect(tk('r1').date).toBe(TOMORROW());
+  });
+
+  it('khối thói quen thả ra ngoài lưới: ghi lý do, không đổi', () => {
+    load([mk('h1', { title: 'Thiền', habitId: 'hb', duration: 15 })]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    stubPoint([]);
+    pointer('pointerdown', evOf('h1'), 50, 0);
+    pointer('pointermove', window, 900, 400);
+    expect(document.body).toHaveTextContent('Thói quen luôn có giờ');
+    pointer('pointerup', window, 900, 400);
+    expect(useStore.getState().toast?.message).toMatch(/Thói quen luôn có giờ/);
+    expect(tk('h1').start).toBe(600);
+  });
+});
+
+describe('Lịch · việc lặp hỏi phạm vi', () => {
+  it('đổi nhãn nhanh trong chi tiết: hỏi Chỉ buổi này / Từ buổi này trở đi; Hủy giữ nguyên', async () => {
+    load([repeatTask()], [series()]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    await user.click(evOf('r1'));
+    await user.click(screen.getByText('Thêm'));
+    await user.click(screen.getByRole('button', { name: /Thể thao/ }));
+    let dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
+    expect(tk('r1').labelId).toBe('hoc');
+    await user.click(within(dlg).getByRole('button', { name: 'Hủy' }));
+    expect(tk('r1').labelId).toBe('hoc');
+    // mở lại, chọn chỉ buổi này
+    await user.click(evOf('r1'));
+    await user.click(screen.getByText('Thêm'));
+    await user.click(screen.getByRole('button', { name: /Thể thao/ }));
+    dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
+    await user.click(within(dlg).getByRole('button', { name: /Chỉ buổi này/ }));
+    expect(tk('r1').labelId).toBe('sk');
+    expect(useStore.getState().data.taskSeries![0].labelId).toBe('hoc');
+  });
+
+  it('đổi nhãn từ buổi này trở đi đổi nhãn của chuỗi', async () => {
+    load([repeatTask()], [series()]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    await user.click(evOf('r1'));
+    await user.click(screen.getByText('Thêm'));
+    await user.click(screen.getByRole('button', { name: /Thể thao/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Việc lặp lại' })).getByRole('button', { name: /Từ buổi này trở đi/ }));
+    const d = useStore.getState().data;
+    expect(d.taskSeries!.some((s) => s.labelId === 'sk')).toBe(true);
+    expect(d.taskSeries!.find((s) => s.id === 's1')!.labelId).toBe('hoc');
+  });
+
+  it('việc thường đổi nhãn ngay, không hỏi', async () => {
+    load([mk('a', { title: 'Việc A' })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    await user.click(evOf('a'));
+    await user.click(screen.getByText('Thêm'));
+    await user.click(screen.getByRole('button', { name: /Thể thao/ }));
+    expect(tk('a').labelId).toBe('sk');
+    expect(screen.queryByRole('dialog', { name: 'Việc lặp lại' })).toBeNull();
+  });
+
+  it('xóa việc lặp (phím Delete): hỏi phạm vi; Hủy giữ nguyên, Chỉ buổi này xóa đúng buổi', async () => {
+    load([repeatTask()], [series()]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    evOf('r1').focus();
+    await user.keyboard('{Delete}');
+    let dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
+    expect(dlg).toHaveTextContent('Xóa');
+    await user.click(within(dlg).getByRole('button', { name: 'Hủy' }));
+    expect(tk('r1')).toBeDefined();
+    evOf('r1').focus();
+    await user.keyboard('{Delete}');
+    dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
+    await user.click(within(dlg).getByRole('button', { name: /Chỉ buổi này/ }));
+    expect(useStore.getState().data.tasks.find((t) => t.id === 'r1')).toBeUndefined();
+  });
+});
+
+describe('Lịch · dời không cần kéo', () => {
+  it('←→ dời một ngày, Shift+↑↓ đổi thời lượng', async () => {
+    load([mk('a', { title: 'Soạn slide', start: 600, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=w&date=${TOMORROW()}`);
+    evOf('a').focus();
+    await user.keyboard('{ArrowRight}');
+    expect(tk('a').date).toBe(addDays(TOMORROW(), 1));
+    expect(tk('a').start).toBe(600);
+    evOf('a').focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(tk('a').date).toBe(TOMORROW());
+    evOf('a').focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(tk('a').date).toBe(today());
+    evOf('a').focus();
+    await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    expect(tk('a').duration).toBe(75);
+    expect(tk('a').start).toBe(600);
+    evOf('a').focus();
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}');
+    evOf('a').focus();
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}');
+    expect(tk('a').duration).toBe(45);
+  });
+
+  it('bảng Dời…: Muộn 15 phút và Dời sang mai (giữ giờ)', async () => {
+    load([mk('a', { title: 'Soạn slide', start: 600, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    await user.click(evOf('a'));
+    await user.click(screen.getByRole('button', { name: /^Dời…/ }));
+    await user.click(screen.getByRole('button', { name: /Muộn 15 phút/ }));
+    expect(tk('a').start).toBe(615);
+    expect(tk('a').date).toBe(TOMORROW());
+    await user.click(evOf('a'));
+    await user.click(screen.getByRole('button', { name: /^Dời…/ }));
+    await user.click(screen.getByRole('button', { name: /^Dời sang mai/ }));
+    expect(tk('a').date).toBe(addDays(TOMORROW(), 1));
+    expect(tk('a').start).toBe(615);
+  });
+});
+
+describe('Lịch · kéo khoảng để tạo việc', () => {
+  it('kéo đè lên việc khác: bóng ghi Đè lên “…” và đổi san hô trước khi thả', () => {
+    load([mk('b', { title: 'Việc B', start: 600, duration: 60 })]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    pointer('pointerdown', colOf(), 50, yOf(615));
+    pointer('pointermove', window, 50, yOf(660));
+    expect(document.body).toHaveTextContent('Đè lên “Việc B”');
+    expect(document.querySelector('.ghost.clash')).not.toBeNull();
+  });
+
+  it('kéo vào chỗ trống: bóng ghi Giờ này trống, không san hô', () => {
+    load([mk('b', { title: 'Việc B', start: 600, duration: 60 })]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    pointer('pointerdown', colOf(), 50, yOf(795));
+    pointer('pointermove', window, 50, yOf(840));
+    expect(document.body).toHaveTextContent('Giờ này trống');
+    expect(document.querySelector('.ghost.clash')).toBeNull();
+  });
+});

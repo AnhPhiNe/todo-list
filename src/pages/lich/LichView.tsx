@@ -31,7 +31,7 @@ function Ghost({ pv }: { pv: Pv }) {
     cls += ' off';
     style = { left: pv.point.x + 12, top: pv.point.y + 12 };
     const text =
-      pv.off === 'inbox' ? 'Thả để đưa về Hộp việc' : pv.off === 'tray' ? 'Thả để bỏ giờ, giữ ngày' : pv.k === 'mo' ? (pv.date ? `Dời sang ${wk(pv.date)} ${dmy(pv.date)}` : 'Thả vào ô ngày để dời') : 'Thả vào lưới để đặt giờ';
+      pv.why ? pv.why : pv.off === 'inbox' ? 'Thả để đưa về Hộp việc' : pv.off === 'tray' ? 'Thả để bỏ giờ, giữ ngày' : pv.k === 'mo' ? (pv.date ? `Dời sang ${wk(pv.date)} ${dmy(pv.date)}` : 'Thả vào ô ngày để dời') : 'Thả vào lưới để đặt giờ';
     body = (
       <>
         <b>{pv.title}</b>
