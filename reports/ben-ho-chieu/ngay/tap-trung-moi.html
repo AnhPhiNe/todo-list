@@ -1,0 +1,44 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nhịp · Tập trung</title>
+<link rel="stylesheet" href="../today.css"><link rel="stylesheet" href="../ui/chung.css">
+<link rel="stylesheet" href="../ui/tinh.css"><link rel=stylesheet href="ngay.css"><link rel="stylesheet" href="ven-ho.css"><link rel=stylesheet href="mobile.css"><link rel=stylesheet href="khung.css"><link rel=stylesheet href="nut-nhe.css"><script>if(new URLSearchParams(location.search).get('nut')==='moi')document.write('<link rel=stylesheet href="nut.css">')</script><link rel=stylesheet href="mat-ho.css"><link rel=stylesheet href="tap-trung-moi.css"><link rel=stylesheet href="canh-chung.css"><link rel=stylesheet href="thanh-phien.css"><body data-look="a" id="shore" data-page="tap-trung"><div id=scene aria-hidden=true><div id=land></div><canvas id=spark></canvas><div class=shade></div></div>
+<aside aria-label="Điều hướng">
+<div class=bar><div class=logo data-i=sun>Nhịp</div><button class=ico data-i=fold id=fold onclick="fold()" aria-label="Thu gọn thanh bên" title="Thu gọn thanh bên"></button></div>
+<button class=cta data-i=plus onclick="edit()" title="Thêm việc (N)" aria-label="Thêm việc"><span>Thêm việc</span></button>
+<div id=nav></div><div class=foot id=shelf><button class=navlink onclick="settings()" title="Không gian" aria-label="Không gian" data-i=wind><span>Không gian</span></button></div>
+</aside>
+<main>
+<header class=bar>
+<div class="mobile logo" data-i=sun>Nhịp</div><div class="desktop meta" data-i=cal>Chủ nhật, 13 tháng 12<span>17:45</span></div>
+<div class=flex><button class="glass mobile" id=sceneSwitch aria-label="Đổi cảnh" data-i=sun onclick="scenePanel()"></button><button class="glass mobile" data-i=search aria-label="Tìm việc" onclick="find()"></button>
+<button class="glass desktop" data-i=eye onclick="view(true)">Ngắm cảnh</button><button class="glass mobile" data-i=eye onclick="view(true)" aria-label="Ngắm cảnh"></button>
+<button class="glass ico sound" onclick="sound()" aria-pressed="false" aria-label="Bật tiếng sóng" title="Bật tiếng sóng" data-i=sound></button><button class="glass desktop ico" id=motion></button></div>
+</header>
+<section id=hero>
+<div class="mobile meta">Chủ nhật, 13 tháng 12<span>17:45</span></div>
+<h1>Chiều chậm lại,<br> <em>An ơi.</em></h1>
+<button id=summary onclick="list()" aria-label="Xem lịch hôm nay"></button>
+<div id=work></div><div hidden id=agenda></div>
+</section>
+<section id=strip>
+<button onclick="list()" id=next></button>
+<div id=garden><button onclick="habitList()" id=habit></button><div id=flowers></div></div>
+</section>
+<section id=focus aria-label="Tập trung"></section>
+</main>
+<nav class=mobile aria-label="Điều hướng chính">
+<button class=active data-i=sun onclick="home()">Hôm nay</button>
+<button data-i=inbox onclick="list(true)">Hộp việc</button>
+<button class=cta data-i=plus aria-label="Thêm việc" onclick="edit()"></button>
+<button data-i=cal onclick="list()">Lịch</button>
+<button data-i=menu onclick="menu()">Menu</button>
+</nav>
+<section id=immersive hidden>
+<button class="glass exit" data-i=back onclick="returnHome()">Hôm nay</button>
+<div class=clockControls><button class="ico glass sound" aria-pressed="false" title="Bật tiếng sóng" aria-label="Bật tiếng sóng" data-i=sound onclick="sound()"></button></div><h2 id=chosen></h2><div id=clock role=timer></div>
+<div class=flex id=durations></div><div class=actions><button class=cta id=run onclick="run()"></button><button class=glass id=end onclick="finish()">Kết thúc</button></div>
+</section>
+<button id=restore hidden class=glass data-i=eye onclick="view(false)">Hiện lại</button>
+<dialog id=modal aria-labelledby=title><header class=bar><h2 id=title></h2><button aria-label="Đóng" title="Đóng" class=ico data-i=x onclick="closePanel()"></button></header><div id=content></div></dialog>
+<div id=toast hidden class=bar role=status></div>
+<script>const mobileParams=new URLSearchParams(location.search),firstHash=location.hash.slice(1)</script>
+<script src="mau.js"></script><script src="../ui/tinh.js"></script><script src="ngay.js"></script><script src="ven-ho.js"></script><script src="mobile.js"></script><script src="nhap-nhanh.js"></script><script src="khung.js"></script><script src="../../mockup-chung/du-lieu-mau.js"></script><script src="thanh-phien.js"></script><script src="tap-trung-moi.js"></script></html>

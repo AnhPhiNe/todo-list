@@ -1,0 +1,189 @@
+/* Nhịp · Tập trung (mockup 14/12/2026) — nạp trước canh-chung.css. Chỉ chữ cho nút phụ, một nút "mặt trời" duy nhất. */
+body[data-page=tap-trung] :is(#hero,#strip,#drawer,canvas){display:none!important}
+body[data-page=tap-trung] main{min-height:100svh}
+@media (min-width:841px){body[data-page=tap-trung] main>header{display:none}}
+body#shore[data-page=tap-trung][data-sky]:not(.focused,.view) .shade{background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 22%,transparent) 0,color-mix(in srgb,var(--scrim) 8%,transparent) 140px,color-mix(in srgb,var(--scrim) 40%,transparent) 340px,color-mix(in srgb,var(--scrim) 74%,transparent) 620px,color-mix(in srgb,var(--scrim) 88%,transparent) 100%)!important}
+
+#focus{--ink:#f6efe6;--soft:#e6dcee;--dim:#cfc4dc;--hair:#ffffff26;width:100%;max-width:1320px;padding:34px 0 110px;color:var(--ink)}
+#focus.brk{--acc:#bfe3dc;--acc2:#8fc7bf;--accInk:#12272a;--glow:#9fd8cf;--scrim:#0b1d24}
+#focus.brk{transition:none}
+.fxWrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px;align-items:start}
+.fxMain{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;text-align:center;padding:92px 0 20px;min-height:640px}
+.fxMain:before{content:'';position:absolute;z-index:-1;pointer-events:none;inset:30px -20px 0;background:radial-gradient(52% 48% at 50% 42%,color-mix(in srgb,var(--scrim) 58%,transparent),transparent 78%);filter:blur(16px)}
+.fxMob{display:none}
+.fxRail{margin-top:233px;display:flex;flex-direction:column;gap:18px}
+.fxCard{padding:22px 24px 20px;border-radius:24px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c}
+.fxCard:empty{display:none}
+.fxCard.flat{background:none;box-shadow:none;backdrop-filter:none;padding:4px 0 8px}
+.fxCardHead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.fxCardHead h2{margin:0;font:italic 400 22px/1.3 var(--serif,Georgia,serif);color:#f6ead9}
+.fxCardHead b{font-weight:600;font-size:15px;color:var(--acc)}
+.fxSess{list-style:none;margin:0;padding:0}
+.fxSess li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--hair);font-size:14px;color:#efe6f5}
+.fxSess li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fxSess li time{font-size:13px;color:var(--dim);white-space:nowrap}
+.fxSess li.live time{color:var(--acc);font-weight:600}
+.fxTask i{margin-right:10px;vertical-align:1px}
+.fxSess i,.fxTask i,.fxNextT i,.fxPick i{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.fxGoal{display:flex;justify-content:space-between;margin:14px 0 8px;font-size:13.5px;color:var(--soft)}
+.fxGoal em{font-style:normal;color:var(--acc);font-weight:600}
+.fxLine{width:100%;height:3px;border-radius:3px;background:#ffffff26;overflow:hidden}
+.fxLine i{display:block;height:100%;border-radius:3px;background:var(--acc);box-shadow:0 0 8px var(--glow);transition:width .9s linear}
+.fxNextT{display:flex;align-items:center;gap:10px;margin:2px 0 0;font-size:16px;font-weight:500;color:#f6efe6}
+.fxNextM{margin:4px 0 6px 19px;font-size:13.5px;color:var(--dim)}
+
+/* nút phụ: chỉ chữ */
+.fxBtn{min-height:44px;padding:0 12px;border-radius:12px;background:none!important;border:0;box-shadow:none;backdrop-filter:none;color:#efe6f5;font-size:15px;font-weight:500;gap:8px;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 16px color-mix(in srgb,var(--scrim) 80%,transparent)}
+.fxBtn svg{width:18px;height:18px;color:var(--soft)}
+.fxBtn:hover{background:#ffffff14!important;color:#fff}
+.fxBtn.acc{color:var(--acc);font-weight:650;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--acc) 60%,transparent)}
+.fxCard .fxBtn{margin:6px 0 0 -12px;color:var(--acc);font-weight:600}.fxCard .fxBtn svg{color:var(--acc)}
+#focus .cta{min-height:56px;padding:0 30px;border-radius:30px;font-size:17px;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 60%,#fff),var(--acc2));color:var(--accInk);box-shadow:0 12px 28px -12px var(--glow)}
+#focus .cta svg{width:20px;height:20px;color:var(--accInk)}
+
+/* dòng việc, đồng hồ, trạng thái */
+.fxTask{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;max-width:640px;font-size:16.5px;font-weight:500;color:#f6efe6;text-shadow:0 1px 2px var(--scrim),0 0 18px var(--scrim)}
+.fxTask i.free{background:none;border:1.5px solid var(--soft)}
+.fxTask span{overflow-wrap:anywhere}
+.fxClock{margin:10px 0 6px;font:400 clamp(92px,10.5vw,136px)/1.05 var(--serif,Georgia,serif);font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.02em;color:#fff8ee;text-shadow:0 2px 3px color-mix(in srgb,var(--scrim) 85%,transparent),0 0 40px color-mix(in srgb,var(--scrim) 80%,transparent)}
+.ph-over .fxClock{color:var(--acc)}
+.paused .fxClock{opacity:.72}
+.fxMain>.fxLine{width:min(280px,70%);margin:2px 0 4px}
+.fxStatus{margin:14px 0 6px;font-size:17px;color:var(--ink);text-shadow:0 1px 2px var(--scrim),0 0 18px var(--scrim);max-width:34ch}
+.fxCtrl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;margin:20px 0 4px}
+.fxCtrl.sub{margin-top:6px}
+.fxOpts{display:flex;flex-direction:column;align-items:center;gap:0;margin-top:20px}
+.fxRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 4px;font-size:15px;color:var(--soft)}
+.fxRow em{font-style:normal;margin-right:8px;color:var(--dim);text-shadow:0 1px 2px var(--scrim)}
+.fxRow button{position:relative;min-height:44px;min-width:44px;padding:0 12px;border-radius:12px;color:#efe6f5;font-size:16px;font-weight:500;text-shadow:0 1px 2px var(--scrim),0 0 14px var(--scrim)}
+.fxRow button[aria-pressed=true]{color:var(--acc);font-weight:650}
+.fxRow button[aria-pressed=true]:after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc);box-shadow:0 0 8px var(--glow)}
+.fxExtras{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 2px;margin-top:auto;padding-top:34px}
+.fxExtras .fxBtn{font-size:14.5px}
+.fxSep{width:3px;height:3px;border-radius:50%;background:#ffffff55;margin:0 4px}
+.fxQuick{display:flex;align-items:center;gap:8px;width:min(440px,100%);margin-top:6px}
+.fxQuick input{margin:0;padding:10px 2px;border:0;border-bottom:2px solid var(--acc);border-radius:0;background:none;font-size:16px;color:#fff;box-shadow:none;text-shadow:0 1px 2px var(--scrim)}
+.fxQuick input::placeholder{color:#d6cbe2}
+.fxAsk{margin:14px 0 4px;padding:14px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);max-width:520px;text-shadow:0 1px 2px var(--scrim),0 0 16px var(--scrim)}
+.fxAsk p{margin:0 0 4px;font-size:16px;color:#f6efe6}
+.fxAsk>div{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px}
+.fxDone{display:flex;flex-direction:column;align-items:center;margin-top:16px;max-width:620px}
+.fxQ{margin:0;font:400 clamp(28px,3.2vw,40px)/1.2 var(--serif,Georgia,serif);color:#fff8ee;text-wrap:balance;text-shadow:0 2px 3px var(--scrim),0 0 30px var(--scrim)}
+.fxSuggest{margin:34px 0 0;padding-top:12px;border-top:1px solid var(--hair);font-size:15px;color:var(--soft);text-shadow:0 1px 2px var(--scrim)}
+.fxSuggest b{font-weight:600;color:#f6efe6}
+.fxPick{list-style:none;margin:6px 0 0;padding:0}
+.fxPick button{display:flex;width:100%;justify-content:flex-start;gap:12px;min-height:52px;padding:0 4px;border-radius:0;border-bottom:1px solid #ffffff1c;text-align:left;font-size:15px;color:#efe6f5}
+.fxPick button span{flex:1;min-width:0}.fxPick button small{color:#d2c7de;font-size:13px}
+.fxFields{display:flex;gap:20px}.fxFields label{flex:1;font-weight:500;font-size:14px;color:#e6dcee}
+.fxFields input{border:0;border-bottom:2px solid #ffffff55;border-radius:0;background:none;font-size:22px;padding:8px 2px}
+.fxSheetAct{display:flex;align-items:center;gap:14px;margin-top:10px}
+dialog#modal .fxSheetAct .cta{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 60%,#fff),var(--acc2))}
+
+@media (max-width:1100px){.fxWrap{grid-template-columns:minmax(0,1fr) 260px;gap:24px}.fxRail{margin-top:190px}.fxClock{font-size:clamp(84px,11vw,110px)}}
+@media (max-width:840px){
+  #focus{padding:8px 0 130px}
+  .fxWrap{display:block}
+  .fxRail{display:none}
+  .fxMain{padding:78px 0 10px;min-height:0}
+  .fxRow.when em{flex-basis:100%;margin:0}
+  .fxRow button{padding:0 9px}
+  .fxClock{font-size:min(100px,25vw)}
+  .fxStatus{font-size:16px}
+  .fxExtras{padding-top:16px}
+  .fxMob{display:inline-flex;margin-top:6px;color:var(--soft)}
+  .fxMob svg:last-child{width:15px}
+  .fxQ{font-size:28px}
+}
+@media (prefers-reduced-motion:reduce){.fxLine i{transition:none}}
+
+@media (max-width:840px) and (max-height:700px){.fxMain{padding-top:60px}#focus{padding-bottom:170px}.fxClock{font-size:min(88px,25vw)}}
+#content .fxCard.flat .fxCardHead:first-child h2{display:none}
+/* rà soát 14/12: mobile không để nút rơi lẻ dòng */
+@media (max-width:840px){
+  .fxCtrl:not(.sub){gap:2px 6px}
+  .ph-grace .fxCtrl:not(.sub){width:100%;align-self:stretch}
+  .ph-grace .fxCtrl:not(.sub) .cta{order:-2;min-width:200px;margin-bottom:6px}
+  .ph-grace .fxCtrl:not(.sub):before{content:'';flex-basis:100%;order:-1;height:0}
+  .fxExtras{gap:2px 14px}
+  .fxExtras .fxSep{display:none}
+  .fxRow.when{flex-wrap:nowrap;justify-content:center;gap:0}
+  .fxRow.when em{flex-basis:auto;margin:0 4px 0 0;font-size:13.5px;white-space:nowrap}
+  .fxRow.when em:before,.fxRow.when:before{display:none}
+  .fxRow.when button{padding:0 7px;white-space:nowrap}
+}
+
+/* rà soát 14/12 (2): khối chọn việc, ít nút phụ */
+.fxTask{display:flex!important;align-items:center;gap:14px;width:min(520px,100%);margin:0 auto 6px;padding:10px 12px 10px 18px;border-radius:16px;background:var(--panel);backdrop-filter:blur(22px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge),0 14px 30px -22px #000c;text-shadow:none;text-align:left;justify-content:space-between;flex-wrap:nowrap;font:inherit;color:#f6efe6}
+.fxTask .fxTaskTx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fxTask small{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#cbbfd9}
+.fxTask .fxTaskTx span{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fxTask b{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:40px;padding:0 4px 0 14px;border-left:1px solid #ffffff22;font-weight:600;font-size:14.5px;color:var(--acc)}
+.fxTask b svg{width:16px}
+.fxTask.pickable{cursor:pointer}
+.fxTask.pickable:hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent),0 14px 30px -22px #000c}
+.fxTask:not(.pickable){width:auto;max-width:min(520px,100%);background:none;backdrop-filter:none;box-shadow:none;padding:0;text-align:center}
+.fxTask:not(.pickable) .fxTaskTx{align-items:center}
+.fxTask:not(.pickable) .fxTaskTx span{text-shadow:0 1px 2px var(--scrim),0 0 18px var(--scrim)}
+.fxTask:not(.pickable) small{text-shadow:0 1px 2px var(--scrim)}
+.fxExtras{gap:2px 18px!important;padding-top:26px}
+.fxExtras .fxSep{display:none}
+.fxExtras .fxBtn{color:#ddd3e7;font-size:14px}
+.fxOptGrp{padding:14px 0;border-bottom:1px solid #ffffff14}
+.fxOptGrp:last-child{border-bottom:0}
+.fxOptGrp h3{margin:0 0 6px;font:600 12px DM,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#d8cde6}
+.fxOptGrp .fxRow{justify-content:flex-start}
+.fxOptGrp .quiet{margin:6px 0 0;font-size:13.5px}
+#content .fxRow button{position:relative;min-height:44px;padding:0 12px;color:#ece2f2;background:none;border:0}
+#content .fxRow button[aria-pressed=true]{color:var(--acc)}
+#content .fxRow button[aria-pressed=true]:after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc)}
+@media (max-width:840px){
+  .fxTask{width:100%;padding:8px 10px 8px 16px}
+  .fxTask .fxTaskTx span{font-size:15px}
+  .fxTask:not(.pickable) .fxTaskTx span{white-space:normal;text-align:center}
+  .fxExtras{padding-top:18px}
+  .fxMob{margin-top:0!important}
+}
+@media (max-width:840px){.fxExtras{flex-wrap:nowrap;gap:0 2px!important}.fxExtras .fxBtn{padding:0 10px;white-space:nowrap}}
+@media (max-width:360px){.fxExtras .fxBtn{padding:0 6px;font-size:13.5px}.fxExtras .fxBtn svg{display:none}}
+/* rà soát 14/12 (3): tên việc nổi trên tranh, chỉ nút Đổi có khối; nút tạm dừng tròn viền mảnh */
+.fxTask2{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;max-width:640px;margin:0 auto 4px;font-size:16.5px;font-weight:500;color:#f6efe6;text-shadow:0 1px 2px var(--scrim),0 0 18px var(--scrim);text-align:center}
+.fxTask2 i{margin-right:10px;vertical-align:1px;width:9px;height:9px;border-radius:50%;display:inline-block}
+.fxTask2 i.free{background:none;border:1.5px solid var(--soft)}
+.fxSwap{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:10px;background:var(--panel);backdrop-filter:blur(18px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent);color:var(--acc);font:600 14px DM,sans-serif;text-shadow:none}
+.fxSwap svg{width:15px}
+.fxSwap:hover{box-shadow:inset 0 0 0 1px var(--acc)}
+.fxRound{display:inline-flex;flex-direction:column;align-items:center;gap:6px;background:none!important;border:0;padding:0 6px;min-height:0;color:#f6efe6}
+.fxRound span{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:color-mix(in srgb,var(--panel) 70%,transparent);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acc) 75%,transparent);color:var(--acc);transition:box-shadow .2s,transform .2s}
+.fxRound span svg{width:24px;height:24px}
+.fxRound em{font-style:normal;font-size:13.5px;color:#e6dcee;text-shadow:0 1px 2px var(--scrim)}
+.fxRound:hover span{box-shadow:inset 0 0 0 1.5px var(--acc),0 0 0 6px color-mix(in srgb,var(--acc) 14%,transparent)}
+.fxCtrl:has(.fxRound){align-items:flex-start;gap:0 28px}
+.fxCtrl:has(.fxRound) .fxBtn{margin-top:10px}
+.brk .fxRound span{color:#bfe3dc;box-shadow:inset 0 0 0 1.5px #bfe3dcbb}
+@media (prefers-reduced-motion:reduce){.fxRound span{transition:none}}
+.fxCtrl:has(.fxRound){flex-direction:column;align-items:center;gap:6px}
+.fxCtrl:has(.fxRound) .fxBtn{margin-top:4px;color:#ddd3e7;font-size:14.5px}
+.fxRound.fill span{width:72px;height:72px;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 55%,#fff),var(--acc2));color:var(--accInk);box-shadow:0 10px 26px -12px var(--glow),inset 0 1px 0 #fff8}
+.fxRound.fill span svg{width:26px;height:26px;margin-left:3px;fill:currentColor;stroke:none}
+.fxRound.fill:hover span{box-shadow:0 0 0 7px color-mix(in srgb,var(--acc) 16%,transparent),0 10px 26px -12px var(--glow)}
+.fxRound.fill em{font-weight:600}
+.brk .fxRound.fill span{background:linear-gradient(180deg,#e2f4f0,#a9d7cd);color:#173a36}
+.ph-grace .fxCtrl:not(.sub):before{display:none}
+/* rà soát 14/12 (4): cụm điều khiển ngang, gọn một khối */
+.fxCtrl{margin:18px 0 6px}
+.fxCtrl:has(.fxDeck){display:block}
+.fxDeck{display:grid;grid-template-columns:88px 96px 88px;justify-items:center;align-items:start;gap:0 18px}
+.fxDeck .fxRound{gap:8px;padding:0;width:100%}
+.fxDeck .fxRound em{font-size:13px;white-space:nowrap}
+.fxRound.side span{width:52px;height:52px;margin-top:12px;background:var(--panel);backdrop-filter:blur(16px);box-shadow:inset 0 0 0 1px var(--panelEdge);color:#efe6f5}
+.fxRound.side span svg{width:20px;height:20px}
+.fxRound.side:hover span{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 60%,transparent)}
+.fxDeck .fxRound:not(.side):not(.fill) span{width:76px;height:76px;background:color-mix(in srgb,var(--panel) 85%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--acc) 85%,transparent),0 12px 28px -16px #000c}
+.fxDeck .fxRound:not(.side):not(.fill) span svg{width:26px;height:26px}
+.fxDeck .fxRound.fill span{width:76px;height:76px}
+.fxDeck .fxRound:not(.side) em{color:#f3ebf7;font-weight:600}
+.fxOptGrp .fxQuick{margin:4px 0 0;display:flex;gap:8px;align-items:center}
+.fxOptGrp .fxQuick input{flex:1;min-width:0;height:44px;background:none;border:0;border-bottom:1px solid #ffffff33;color:#fff;font:15px DM,sans-serif;outline:none}
+.fxOptGrp .fxQuick input:focus{border-bottom-color:var(--acc)}
+.fxMobOnly{display:none}
+@media (max-width:840px){.fxMobOnly{display:block}.fxDeck{grid-template-columns:80px 92px 80px;gap:0 14px}}

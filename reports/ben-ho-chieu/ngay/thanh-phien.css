@@ -1,0 +1,19 @@
+/* Nhịp · Thanh phiên (14/12/2026): chỉ chữ, chấm nhấn nhấp nháy nhẹ; không viên kính */
+.sessionBar{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;color:#f3ebf8;text-decoration:none;font-size:14px;font-weight:500;text-shadow:0 1px 2px #0b1029}
+.sessionBar .dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--acc,#ffd2a1);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc,#ffd2a1) 22%,transparent),0 0 10px var(--glow,#ffc98a);animation:sbPulse 2.4s ease-in-out infinite}
+.sessionBar .t{flex:none;font-variant-numeric:tabular-nums;font-weight:650;color:var(--acc,#ffd2a1)}
+.sessionBar .n{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#efe6f5}
+.sessionBar .go{display:none}
+.sessionBar:hover .n{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ffffff66}
+@keyframes sbPulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.sessionBar .dot{animation:none}}
+@media (min-width:841px){
+  aside .sessionBar{margin:10px 0 0;border-top:1px solid #ffe7c81c;border-radius:0;padding:6px 12px 6px;min-height:48px}
+  .fold aside .sessionBar .n,.fold aside .sessionBar .t{display:none}
+  .fold aside .sessionBar{justify-content:center;padding:0}
+}
+@media (max-width:840px){
+  body>.sessionBar{position:fixed;z-index:4;left:18px;right:18px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 74px);min-height:44px;padding:0 6px;
+    background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--scrim,#0b1029) 92%,transparent) 40%);border-radius:0;border-bottom:1px solid #ffffff1c}
+  body>.sessionBar .go{display:inline;flex:none;color:var(--acc,#ffd2a1);font-weight:600}
+}

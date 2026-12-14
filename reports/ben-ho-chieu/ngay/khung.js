@@ -19,12 +19,13 @@
     'hom-nay': "location.href='khung.html'",
     'hop-viec': "location.href='hop-viec-moi.html'",
     'lich': "location.href='lich-moi.html'",
+    'tap-trung': "location.href='tap-trung-moi.html'",
   }
   const items = [
     ['sun', 'Hôm nay', 'hom-nay', go['hom-nay'] + ';home()'],
     ['inbox', 'Hộp việc', 'hop-viec', go['hop-viec']],
     ['cal', 'Lịch', 'lich', go['lich']],
-    ['focus', 'Tập trung', 'tap-trung', 'focusTask()'],
+    ['focus', 'Tập trung', 'tap-trung', go['tap-trung']],
     null,
     ['goal', 'Mục tiêu', 'muc-tieu', 'goals()'],
     ['leaf', 'Thói quen', 'thoi-quen', 'habitList()'],
@@ -58,7 +59,7 @@
   inboxTab.setAttribute('onclick', go['hop-viec'])
   dock.children[3].setAttribute('onclick', go['lich'])
   dock.querySelectorAll('button').forEach((b) => { b.classList.remove('active'); b.removeAttribute('aria-current') })
-  const activeTab = page === 'hop-viec' ? dock.children[1] : page === 'lich' ? dock.children[3] : page === 'hom-nay' ? dock.children[0] : null
+  const activeTab = page === 'hop-viec' ? dock.children[1] : page === 'lich' ? dock.children[3] : page === 'tap-trung' ? null : page === 'hom-nay' ? dock.children[0] : null
   if (activeTab) {
     activeTab.classList.add('active')
     activeTab.setAttribute('aria-current', 'page')
@@ -84,7 +85,7 @@
   }
 
   window.account = function () {
-    const more = [['focus', 'Tập trung', 'focusTask()'], ['goal', 'Mục tiêu', 'goals()'], ['leaf', 'Thói quen', 'habitList()'], ['review', 'Nhìn lại', 'stats()'], ['book', 'Nhật ký', 'journal()']]
+    const more = [['focus', 'Tập trung', go['tap-trung']], ['goal', 'Mục tiêu', 'goals()'], ['leaf', 'Thói quen', 'habitList()'], ['review', 'Nhìn lại', 'stats()'], ['book', 'Nhật ký', 'journal()']]
     const row = ([ic, label, action]) => '<button class="navlink" onclick="' + action + '">' + icon(ic) + '<span>' + label + '</span></button>'
     show('An',
       '<p class=quiet>an@email · Đã đồng bộ lúc 17:40</p>' +
