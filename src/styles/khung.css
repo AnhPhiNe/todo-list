@@ -276,13 +276,13 @@ html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;backgrou
   @keyframes rowGrow{from{opacity:0}to{opacity:1}}
   @keyframes ringBurst{from{opacity:.6}to{opacity:0}}
   .nmod,.nscrim.show .nmod{transform:none}
-  .nv:hover,.nv:active,.b:hover,.b:active,.askb:active,.me-main:active,.rail-eve:hover svg.i:last-child{transform:none}
+  .nv:hover,.nv:active,.b:hover,.b:active,.askb:active,.me-main:active{transform:none}
 }
 
 /* điện thoại và màn hình hẹp: thanh điều hướng xuống đáy, trang chiếm hết bề ngang */
 @media (max-width:900px){
   .rail{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:62px;flex-direction:row;align-items:center;gap:2px;padding:6px 8px;border-radius:22px;overflow-x:auto;overflow-y:hidden}
-  .rail .brand2,.rail .rail-create,.rail .askb,.rail .gl2,.rail .sp,.rail .me,.rail .rail-eve,.rail .rail-next{display:none}
+  .rail .brand2,.rail .rail-create,.rail .askb,.rail .gl2,.rail .sp,.rail .me,.rail .rail-next{display:none}
   .nv{position:relative;flex-direction:column;justify-content:center;gap:0;width:48px;height:48px;padding:0;font-size:0;border-radius:14px}
   .nv .i{width:22px;height:22px}
   .ph{padding:16px 16px 12px;flex-wrap:wrap;gap:10px}

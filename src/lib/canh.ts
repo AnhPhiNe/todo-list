@@ -31,10 +31,10 @@ export function canhHienTai(settings: Pick<Settings, 'canh'> | undefined, phut: 
   return isCanh(chon) ? chon : canhTheoGio(phut);
 }
 
-/** Mức hiệu ứng cảnh, mặc định 'light' (dữ liệu cũ không có trường này). */
+/** Mức hiệu ứng cảnh, mặc định 'full' như mockup (dữ liệu cũ không có trường này). */
 export function hieuUngCuaSettings(settings: Pick<Settings, 'hieuUng'> | undefined): HieuUng {
   const v = settings?.hieuUng;
-  return v === 'full' || v === 'off' || v === 'light' ? v : 'light';
+  return v === 'full' || v === 'off' || v === 'light' ? v : 'full';
 }
 
 /** Chỉ ở bản chạy thử: ?canh=rain ghi đè cảnh để chụp ảnh, giống ?t= và ?d=. */

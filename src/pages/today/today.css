@@ -212,3 +212,6 @@ html[data-ngam] .m-nav,html[data-ngam] .m-head{visibility:hidden}
 
 /* lời mời cài (điện thoại): nổi sát trên thanh dưới, chỉ khi không còn dải Bắt đầu */
 .hn-inst{position:fixed;left:12px;right:12px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 12px);z-index:20}
+/* Nút Trợ lý nổi (giao diện của Agent, không sửa file gốc): ở Hôm nay nâng lên trên dải Tiếp theo/Thói quen để không đè, ẩn khi Ngắm cảnh */
+body:has(.hn-strip) .agent-fab-wrap{bottom:calc(128px + 20px)}
+body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
