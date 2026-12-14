@@ -32,7 +32,7 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
               type="button"
               data-goday={d}
               className={'mCell' + (dm.getMonth() + 1 !== month ? ' out' : '') + (d === td ? ' isToday' : '') + (over ? ' over' : '') + (L.pv?.k === 'mo' && L.pv.date === d ? ' dropHere' : '')}
-              aria-label={`${dm.getDate()} tháng ${dm.getMonth() + 1}, ${list.length} việc${over ? ', quá sức' : ''}${d === td ? ', hôm nay' : ''}`}
+              aria-label={`Mở ngày ${dm.getDate()} tháng ${dm.getMonth() + 1}, ${list.length} việc${over ? ', quá sức' : ''}${d === td ? ', hôm nay' : ''}`}
               onClick={() => {
                 if (movedRef.current) return;
                 api.goDay(d, 'd');

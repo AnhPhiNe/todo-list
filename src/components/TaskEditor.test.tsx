@@ -572,11 +572,14 @@ describe('TaskEditor: điểm gắn trên Lịch và Hộp việc', () => {
       </MemoryRouter>,
     );
 
+    // Lịch mới: ô ngày ở Tháng mở ngày đó; bấm khối mở chi tiết, "Sửa chi tiết" mở trình sửa; khay mở bằng nút Chưa xếp giờ
+    await user.click(screen.getByRole('button', { name: /Mở ngày .*hôm nay/ }));
     await user.click(screen.getByRole('button', { name: /Họp tổng kết/ }));
+    await user.click(screen.getByRole('button', { name: 'Sửa chi tiết' }));
     expect(screen.getByRole('dialog', { name: 'Sửa việc' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Hủy' }));
 
-    await user.click(screen.getByRole('tab', { name: 'Ngày' }));
+    await user.click(screen.getByRole('button', { name: /^Chưa xếp giờ/ }));
     await user.click(screen.getByRole('button', { name: 'Sửa “Gọi điện xác nhận”' }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     expect((within(dlg).getByLabelText('Tên việc') as HTMLInputElement).value).toBe('Gọi điện xác nhận');

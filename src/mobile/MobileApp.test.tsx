@@ -202,7 +202,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
     // trang khác (Lịch) không có dải
     fireEvent.click(screen.getByRole('button', { name: 'Lịch' }));
-    await screen.findByRole('button', { name: 'Thêm việc' });
+    await screen.findByRole('button', { name: 'Thêm tùy chọn' }); // đã sang Lịch (nút + nổi không còn)
     expect(screen.queryByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeNull();
   });
 
@@ -354,16 +354,18 @@ describe('Mobile-Native UI (src/mobile/)', () => {
   it('chuyển qua lại giữa Ngày, 3N và Tháng trên Lịch mobile', async () => {
     await renderMobile('/lich');
     expect(screen.getByRole('button', { name: /Chưa xếp/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '3 ngày' }));
+    fireEvent.click(screen.getByRole('tab', { name: '3 ngày' }));
     expect(screen.getByRole('button', { name: /Chưa xếp/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tháng' }));
-    expect(screen.getByRole('button', { name: /Mở ngày/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tháng' }));
+    expect(screen.getAllByRole('button', { name: /Mở ngày/i })[0]).toBeInTheDocument();
   });
 
   it('tạo một việc hằng tuần từ biểu mẫu Lịch', async () => {
     useStore.setState({ data: emptyData() });
     await renderMobile('/lich');
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    // nút "+" nổi đã bỏ khỏi Lịch (S2b): thêm việc có giờ qua menu ⋯
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm tùy chọn' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Thêm việc' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tên việc mới' }), { target: { value: 'Họp nhóm' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lặp lại: Không lặp lại' }));

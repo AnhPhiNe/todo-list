@@ -91,6 +91,10 @@ function MoreMenu({ L }: { L: Lich }) {
       <IconButton icon="more" aria-label="Thêm tùy chọn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
       {open && (
         <div className="lcMenu" role="menu">
+          <button type="button" role="menuitem" onClick={run(L.api.openNew)}>
+            <Icon name="plus" />
+            Thêm việc
+          </button>
           <button type="button" role="menuitem" onClick={run(L.api.askPlan)}>
             <Icon name="firefly" />
             {SCHEDULE_LABEL}

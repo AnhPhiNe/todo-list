@@ -61,8 +61,9 @@ describe('Phím Back với menu phụ', () => {
         <App />
       </BrowserRouter>,
     );
-    const add = await screen.findByRole('button', { name: 'Thêm việc' });
-    fireEvent.click(add);
+    // nút "+" nổi đã bỏ khỏi Lịch (S2b): mở bảng thêm qua menu ⋯
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm tùy chọn' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Thêm việc' }));
     const form = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
     fireEvent.click(within(form).getByRole('button', { name: 'Hủy' }));
     await waitFor(() => expect(window.history.state?.sheetKey).toBeUndefined());
