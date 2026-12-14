@@ -300,6 +300,9 @@ body.calDragging .hbar{display:none!important}
 .lc-qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .lc-qa-row .u-input{flex:1 1 220px;min-width:0;width:auto}
 .lc-qa .u-btn--primary{flex:0 0 auto;min-height:44px}
+/* ô gõ cùng kiểu form Mục tiêu: không khung, chỉ gạch chân, đào khi đang gõ */
+.lc-qa-row .u-input{height:48px;padding:8px 2px;border:0;border-bottom:1px solid #ffffff38;border-radius:0;background:none;box-shadow:none;font-size:16.5px}
+.lc-qa-row .u-input:focus,.lc-qa-row .u-input:focus-visible{outline:none;border-bottom:2px solid var(--acc);box-shadow:none}
 @media (max-width:900px){.lc-qa-row{flex-direction:column;align-items:stretch}.lc-qa-row .u-input{flex:none;width:100%}.lc-qa .u-btn--primary{width:100%}}
 .lc-qa-more{align-self:flex-start;margin-left:-12px}
 .lc-prev{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;font-size:13.5px;color:var(--soft)}
