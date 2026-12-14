@@ -56,8 +56,8 @@
 .dName:hover{background:#ffffff0d}
 .dName small{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
 .dName b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font:400 22px/1 var(--serif);color:var(--ink)}
-.dName .dm{display:grid;place-items:center;width:34px;height:34px;font:400 22px/1 var(--serif)}
-.dHead.isToday .dName small{color:var(--acc)}
+.dHead.isToday .dName{background:var(--acc);border-radius:10px}
+.dHead.isToday .dName small,.dHead.isToday .dName b{color:var(--accInk)}
 .dHead.past .dName b,.dHead.past .dName small{color:#8f86a3}
 .n1 .dHead{flex-direction:row;align-items:center;gap:12px}
 .n1 .dName{flex-direction:row;min-height:44px}
@@ -140,7 +140,7 @@ body.calDragging .free{background:#9ec2ff12;box-shadow:inset 0 0 0 1.5px #9ec2ff
 .mCell:hover,.mCell.dropHere{background:#ffffff0c}
 .mCell.out .mNum,.mCell.out .mList{opacity:.35}
 .mNum{font:400 20px/1.1 var(--serif);color:var(--ink)}
-.mCell.isToday .mNum{display:inline-grid;place-items:center;width:32px;height:32px;margin:-4px 0 0 -4px;border-radius:10px;color:var(--accInk);background:var(--acc);align-self:flex-start}
+.mCell.isToday .mNum{display:inline-grid;place-items:center;width:32px;height:32px;margin:-4px 0 0 -4px;border-radius:8px;color:var(--accInk);background:var(--acc);align-self:flex-start}
 .plant{position:absolute;right:10px;top:8px;width:28px;height:28px;fill:#8fdcae;stroke:none;opacity:.9}
 .plant .stem{stroke:#8fdcae;stroke-width:1.4;fill:none}
 .plant.bloom circle{fill:#ffd9a8}
@@ -195,7 +195,9 @@ body.calDragging .free{background:#9ec2ff12;box-shadow:inset 0 0 0 1.5px #9ec2ff
 .strip7 .sd{display:grid;place-items:center;min-width:28px;height:28px;border-radius:9px;font:400 19px/1 var(--serif)}
 .strip7 i{font-style:normal;font-size:9px;letter-spacing:1px;color:#ffe2bd99;height:9px;line-height:9px}
 .strip7 i.over{color:var(--coral)}
-.strip7 button[aria-pressed=true]{background:#ffffff14}
+.strip7 button[aria-pressed=true]{background:#ffffff14;box-shadow:inset 0 -2px 0 var(--acc)}
+.strip7 button.isToday{background:var(--acc);border-radius:10px;box-shadow:none}
+.strip7 button.isToday small,.strip7 button.isToday b,.strip7 button.isToday i{color:var(--accInk)}
 @media (max-width:900px){
   .pg-lich.mob .calHead{align-items:center;gap:10px}
   .pg-lich.mob .calHead .headL{gap:10px;flex:1;min-width:0}
@@ -224,7 +226,6 @@ body.calDragging .free{background:#9ec2ff12;box-shadow:inset 0 0 0 1.5px #9ec2ff
   .plant{position:static;width:18px;height:18px;margin-top:2px}
   .mList{margin-top:2px;align-items:center}
   .mList i{border:0;padding:0;font-size:11px;color:var(--dim)}
-  .mNote{display:none}
 }
 @media (max-width:1180px) and (min-width:901px){.trayTog span{display:none}.calTools .u-tabs{margin:0 4px}.calBody.withTray{grid-template-columns:minmax(0,1fr) 270px}.calHead h1{font-size:38px}}
 @media (max-width:360px){.pg-lich.mob .calHead .range{display:none}}
@@ -288,3 +289,15 @@ body.calDragging .free{background:#9ec2ff12;box-shadow:inset 0 0 0 1.5px #9ec2ff
 .lc-pick label small{color:var(--soft);font-size:13px}
 .lc-pick input{width:20px;height:20px;accent-color:var(--acc)}
 @media (min-width:901px){html.rail-gon .calStatus{left:calc(50% + 40px)}}
+
+/* Ngày (máy tính): dải sức chứa thay cho ô ngày lẻ loi */
+.gHead.dSum{grid-template-columns:56px minmax(0,1fr);padding:2px 0 12px}
+.dSumIn{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:0 14px 0 6px}
+.dSumIn p{margin:0;font-size:14.5px;color:#d6cce1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dSumIn p b{font-weight:600;color:#f6eef9}
+.dSumIn p .dot{margin:0 7px;color:#9d93ad}
+.dSumIn .overTag{min-height:44px;padding:0 12px;border-radius:8px;font-size:13.5px}
+.dSumBar{grid-column:1/-1;height:4px;border-radius:2px;background:#ffffff14;overflow:hidden}
+.dSumBar i{display:block;height:100%;border-radius:2px;background:#9ec2ffaa}
+.dSum.over .dSumBar i{background:#ff8f7a}
+.dSum.over .dSumIn p b{color:#ffc3b4}

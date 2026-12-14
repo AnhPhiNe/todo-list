@@ -139,4 +139,38 @@ describe('Lịch (dùng chung)', () => {
     });
     expect(tk('t').status).toBe('scheduled');
   });
+
+  it('Ngày (máy tính): dải sức chứa nói đã xếp, còn trống; ngày trống thì ghi chưa xếp việc nào', async () => {
+    load([mk('a', { start: 480, duration: 135 })]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    const sum = screen.getByTestId('day-summary');
+    expect(sum).toHaveTextContent('Đã xếp 2 giờ 15 phút trên 8 giờ');
+    expect(sum).toHaveTextContent('còn trống');
+    expect(sum).not.toHaveTextContent('tới 22:00');
+    expect(within(sum).getByRole('img')).toHaveAttribute('aria-label', 'Đã xếp 2 giờ 15 phút trên 8 giờ');
+    expect(screen.queryByRole('button', { name: /Nhẹ bớt/ })).toBeNull();
+  });
+
+  it('Ngày: quá sức thì bỏ phần còn trống và có nút Quá sức · Nhẹ bớt mở bảng Nhẹ bớt', async () => {
+    load([mk('a', { start: 480, duration: 180 }), mk('b', { start: 700, duration: 180 }), mk('c', { start: 900, duration: 195 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    const sum = screen.getByTestId('day-summary');
+    expect(sum).toHaveTextContent('Đã xếp 9 giờ 15 phút trên 8 giờ');
+    expect(sum).not.toHaveTextContent('còn trống');
+    await user.click(within(sum).getByRole('button', { name: 'Quá sức 1g15 · Nhẹ bớt' }));
+    expect(screen.getByRole('dialog', { name: /Nhẹ bớt/ })).toBeInTheDocument();
+  });
+
+  it('Ngày trống: Chưa xếp việc nào', () => {
+    load([]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    expect(screen.getByTestId('day-summary')).toHaveTextContent('Chưa xếp việc nào');
+  });
+
+  it('7 ngày bắt đầu từ hôm qua của ngày chọn (như mockup)', () => {
+    load([]);
+    renderLich(`/lich?v=w&date=${TOMORROW()}`);
+    expect(screen.getByRole('button', { name: new RegExp(`Xem ngày .* ${Number(today().slice(8))}/`) })).toBeInTheDocument();
+  });
 });

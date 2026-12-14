@@ -10,7 +10,7 @@ import { dayLoad } from '../../lib/lichModel';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { useHorizontalSwipe } from '../../mobile/useSwipeX';
-import { DayMark, IconButton, Tabs } from '../../ui';
+import { IconButton, Tabs } from '../../ui';
 import { MonthGrid } from './MonthGrid';
 import { LichSheets, TrayList } from './Sheets';
 import { TimeGrid } from './TimeGrid';
@@ -192,9 +192,9 @@ function Strip7({ L }: { L: Lich }) {
         const n = evsOn(d).length;
         const over = dayLoad(evsOn(d), d, td, now) > CAP;
         return (
-          <button key={d} type="button" aria-pressed={days.includes(d)} aria-current={d === td ? 'date' : undefined} aria-label={`${wk(d)} ${dmy(d)}${d === td ? ', hôm nay' : ''}${over ? ', quá sức' : ''}`} onClick={() => api.setSelDay(d)}>
+          <button key={d} type="button" className={d === td ? 'isToday' : undefined} aria-pressed={days.includes(d)} aria-current={d === td ? 'date' : undefined} aria-label={`${wk(d)} ${dmy(d)}${d === td ? ', hôm nay' : ''}${over ? ', quá sức' : ''}`} onClick={() => api.setSelDay(d)}>
             <small>{wk(d)}</small>
-            {d === td ? <DayMark className="sd">{Number(d.slice(8))}</DayMark> : <b>{Number(d.slice(8))}</b>}
+            <b>{Number(d.slice(8))}</b>
             <i className={over ? 'over' : ''}>{'•'.repeat(Math.min(n, 3))}</i>
           </button>
         );
@@ -307,7 +307,7 @@ export function LichView() {
             data-tour="tray"
             onClick={() => (mobile ? api.setSheet({ k: 'tray' }) : api.setTrayOpen((v) => !v))}
           >
-            <Icon name="tray" />
+            <Icon name="inbox" />
             {!mobile && <span>{UNSCHEDULED_TITLE}</span>}
             <b>{tray.length}</b>
           </button>

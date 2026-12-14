@@ -180,8 +180,8 @@ export function useLich() {
     if (view === 'd') return [selDay];
     if (view === '3') return [selDay, addDays(selDay, 1), addDays(selDay, 2)];
     if (view === 'w') {
-      // 7 ngày bắt đầu từ ngày đang chọn (như mockup): mở trang là hôm nay đứng đầu
-      return Array.from({ length: 7 }, (_, i) => addDays(selDay, i));
+      // như mockup: từ hôm qua của ngày đang chọn, ngày chọn đứng cột thứ 2
+      return Array.from({ length: 7 }, (_, i) => addDays(selDay, i - 1));
     }
     return [selDay];
   }, [view, selDay]);

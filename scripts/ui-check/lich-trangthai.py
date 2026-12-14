@@ -33,12 +33,13 @@ def build(th):
         return out
     w0 = TODAY - timedelta(days=TODAY.weekday())
     w1 = w0 + timedelta(days=7)
-    for w in (w0, w1):
-        for k in (0, 2, 4):
-            d = w + timedelta(days=k)
-            add('Chạy bộ 30 phút', 'sk', 30, d, 390, **({'status': 'done', 'doneAt': iso(d)} if d < TODAY else {}))
-        d = w + timedelta(days=1)
-        add('Họp nhóm đồ án', 'doan' if False else 'hoc', 60, d, 1140, **({'status': 'done', 'doneAt': iso(d)} if d < TODAY else {}))
+    # hai chuỗi lặp thật: buổi từ hôm nay trở đi do app tự sinh, buổi đã qua ghi sẵn là đã xong
+    for k in (0, 2, 4):
+        d = w0 + timedelta(days=k)
+        if d < TODAY:
+            add('Chạy bộ 30 phút', 'sk', 30, d, 390, status='done', doneAt=iso(d), repeatSeriesId='sr1', repeatOn=iso(d))
+    d = w0 + timedelta(days=1)
+    add('Họp nhóm đồ án', 'hoc', 60, d, 1140, status='done', doneAt=iso(d), repeatSeriesId='sr2', repeatOn=iso(d))
     past = [(0, 'Học từ vựng TOEIC', 'hoc', 30, 1260), (0, 'Ca làm thêm ở quán', 'viec', 180, 1020), (1, 'Ôn chương 3 Giải tích', 'hoc', 90, 540), (2, 'Viết phần mở đầu đồ án', 'hoc', 120, 840), (2, 'Ca làm thêm ở quán', 'viec', 180, 1020),
             (3, 'Luyện đọc đề 3', 'hoc', 60, 480), (3, 'Gọi điện về nhà', 'canhan', 30, 1230), (4, 'Ca làm thêm ở quán', 'viec', 180, 1020), (4, 'Nộp bài tập nhóm', 'hoc', 45, 600), (5, 'Dọn phòng', 'canhan', 45, 540), (5, 'Đọc tài liệu đồ án', 'hoc', 90, 840)]
     for k, ti, l, du, st in past:
@@ -67,6 +68,16 @@ def build(th):
     for i, n in enumerate(['Soạn email cho cô', 'Đọc chương 4', 'Đặt lịch khám']):
         out.append({'id': f'lu{i}', 'title': n, 'labelId': 'canhan', 'duration': 30 + 15 * i, 'status': 'inbox', 'createdAt': iso(TODAY)})
     return out
+
+
+def series(th):
+    if th == 'trong':
+        return []
+    w0 = TODAY - timedelta(days=TODAY.weekday())
+    return [
+        {'id': 'sr1', 'title': 'Chạy bộ 30 phút', 'labelId': 'sk', 'duration': 30, 'start': 390, 'firstDate': iso(w0), 'cadence': 'weekly', 'weekdays': [0, 2, 4], 'skipped': []},
+        {'id': 'sr2', 'title': 'Họp nhóm đồ án', 'labelId': 'hoc', 'duration': 60, 'start': 1140, 'firstDate': iso(w0), 'cadence': 'weekly', 'weekdays': [1], 'skipped': []},
+    ]
 
 
 def main():
@@ -111,7 +122,7 @@ def main():
                     pg.goto(f'{base}/lich?d={TODAY}&t={NOW}&reset=1&canh={sc}', wait_until='load', timeout=40000)
                     pg.wait_for_selector('.pg-lich', timeout=30000)
                     pg.wait_for_timeout(400)
-                    pg.evaluate("""(tasks) => { const k = Object.keys(localStorage).find(x => x.startsWith('nhip-v2')); const j = JSON.parse(localStorage.getItem(k)); j.state.data.tasks = tasks; localStorage.setItem(k, JSON.stringify(j)); }""", build(th))
+                    pg.evaluate("""([tasks, ts]) => { const k = Object.keys(localStorage).find(x => x.startsWith('nhip-v2')); const j = JSON.parse(localStorage.getItem(k)); j.state.data.tasks = tasks; j.state.data.taskSeries = ts; localStorage.setItem(k, JSON.stringify(j)); }""", [build(th), series(th)])
                     pg.goto(f'{base}/lich?d={TODAY}&t={NOW}&canh={sc}&v={xem}', wait_until='load', timeout=40000)
                     pg.wait_for_selector('.pg-lich .calGrid', timeout=30000)
                     pg.wait_for_timeout(1200)

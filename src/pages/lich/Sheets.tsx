@@ -95,7 +95,7 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
         {timed && <Choice icon="arrow" title="Dời…" onClick={() => api.setSheet({ k: 'move', id: t.id })} />}
         <Choice icon="check" title={done ? 'Mở lại' : 'Hoàn thành'} onClick={run(() => api.toggleDone(t.id))} />
         {hit.length > 0 && <Choice icon="chevD" title="Đẩy việc sau xuống" onClick={run(() => api.pushDown(t.id))} />}
-        <Choice icon="tray" title="Về chưa xếp giờ" onClick={() => api.unplace(t.id) && close()} />
+        <Choice icon="inbox" title="Về chưa xếp giờ" onClick={() => api.unplace(t.id) && close()} />
         <Choice icon="pen" title="Sửa chi tiết" onClick={() => api.setSheet({ k: 'edit', id: t.id })} />
         <Choice icon="trash" tone="danger" title={repeat && !done ? 'Xóa…' : 'Xóa'} onClick={() => api.remove(t.id)} />
       </div>
@@ -418,7 +418,7 @@ function ScopeSheet({ L, s }: { L: Lich; s: Extract<NonNullable<Lich['sheet']>, 
     <Sheet open onClose={close} title="Việc lặp lại" footer={<Button variant="text" onClick={close}>Hủy</Button>}>
       <p className="lc-lead">
         <b>{t.title}</b>
-        {series ? ` lặp ${repeatSummary(series, t.repeatOn).toLowerCase()}` : ''}. {s.what} cho:
+        {series ? ` (${repeatSummary(series, t.repeatOn)})` : ''}. {s.what} cho:
       </p>
       <div className="lc-acts">
         <Choice icon="cal" title="Chỉ buổi này" hint={`${fmtDateLong(t.date ?? '', L.td)}`} onClick={() => pick('one')} />

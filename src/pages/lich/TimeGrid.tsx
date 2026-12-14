@@ -4,16 +4,57 @@ import { layoutLanesMin } from './lanes';
 import { CAP, type Ev } from '../../lib/calendar';
 import { dayLoad, fitTasks, VIEW_FROM, VIEW_TO } from '../../lib/lichModel';
 import { fmtClock, fmtDuration, fmtDurationShort, fromIso, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
-import { DayMark } from '../../ui';
 import { ppmOf, type Lich } from './useLich';
 
 const endClock = (m: number) => (m >= 1440 ? '24:00' : fmtClock(m));
+/** "5 giờ 15 phút", "2 giờ", "45 phút" */
+const durFull = (m: number) => {
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return h ? `${h} giờ${r ? ` ${r} phút` : ''}` : `${r} phút`;
+};
 const wk = (d: IsoDate) => WEEKDAY_SHORT[weekday(d)];
 
 interface Props {
   L: Lich;
   /** id việc đang được nhấc lên (đang kéo) */
   liftId: string | null;
+}
+
+/** Ngày không còn ô ngày lẻ loi (ngày đã ở tiêu đề): thay bằng dải sức chứa của ngày đó. */
+function DaySummary({ L, date }: { L: Lich; date: IsoDate }) {
+  const { td, now, evsOn, api } = L;
+  const load = dayLoad(evsOn(date), date, td, now);
+  const free = L.freeGapsOn(date).reduce((n, g) => n + g.end - g.start, 0);
+  const over = load > CAP;
+  return (
+    <div className={'gHead dSum' + (over ? ' over' : '')} data-testid="day-summary">
+      <div className="gutter" />
+      <div className="dSumIn">
+        <p>
+          <b>{load ? `Đã xếp ${durFull(load)}` : 'Chưa xếp việc nào'}</b>
+          <span> trên {durFull(CAP)}</span>
+          {!over && free > 0 && (
+            <>
+              <span className="dot">·</span>
+              <span>
+                còn trống {durFull(free)}
+                {date === td ? ' tới 22:00' : ''}
+              </span>
+            </>
+          )}
+        </p>
+        {over && (
+          <button type="button" className="overTag" onClick={() => api.setSheet({ k: 'lighten', date })}>
+            Quá sức {fmtDurationShort(load - CAP)} · Nhẹ bớt
+          </button>
+        )}
+        <div className="dSumBar" role="img" aria-label={`Đã xếp ${durFull(load)} trên ${durFull(CAP)}`}>
+          <i style={{ width: `${Math.min(100, (load / CAP) * 100).toFixed(1)}%` }} />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function TimeGridBase({ L, liftId }: Props) {
@@ -49,6 +90,9 @@ function TimeGridBase({ L, liftId }: Props) {
 
   return (
     <div className={'g' + view + ' n' + days.length + (compactHead ? ' headless' : '')} data-testid="grid">
+      {view === 'd' && !mobile ? (
+        <DaySummary L={L} date={days[0]} />
+      ) : (
       <div className="gHead">
         <div className="gutter" />
         {days.map((d) => {
@@ -69,7 +113,7 @@ function TimeGridBase({ L, liftId }: Props) {
                 onClick={() => api.goDay(d, 'd')}
               >
                 <small>{wk(d)}</small>
-                {d === td ? <DayMark className="dm">{fromIso(d).getDate()}</DayMark> : <b>{fromIso(d).getDate()}</b>}
+                <b>{fromIso(d).getDate()}</b>
               </button>
               {over ? (
                 <button type="button" className="overTag" aria-label={`Đã xếp ${fmtDuration(load)}, quá sức chứa ${fmtDuration(CAP)}. Nhẹ bớt`} onClick={() => api.setSheet({ k: 'lighten', date: d })}>
@@ -82,6 +126,7 @@ function TimeGridBase({ L, liftId }: Props) {
           );
         })}
       </div>
+      )}
       <div className="gScroll">
         <button type="button" className="fold top" aria-expanded={early} onClick={() => api.toggleFold('early')}>
           <Icon name={early ? 'chevU' : 'chevD'} />
