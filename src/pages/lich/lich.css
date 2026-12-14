@@ -286,3 +286,4 @@ body.calDragging .free{background:#9ec2ff12;box-shadow:inset 0 0 0 1.5px #9ec2ff
 .lc-pick label span{display:flex;flex-direction:column}
 .lc-pick label small{color:var(--soft);font-size:13px}
 .lc-pick input{width:20px;height:20px;accent-color:var(--acc)}
+@media (min-width:901px){html.rail-gon .calStatus{left:calc(50% + 40px)}}
