@@ -30,6 +30,7 @@ export function MobileRoutes() {
           <Route key={path} path={path} element={<Lazy page={Page} />} />
         ))}
         {UiShowcase && <Route path="/_ui" element={<Lazy page={UiShowcase} />} />}
+        <Route path="/chao" element={null} />
         <Route path="/thong-ke" element={<OldStats />} />
         <Route path="/chinh-sach-rieng-tu" element={<PrivacyPolicyPage />} />
         <Route path="/dieu-khoan" element={<TermsPage />} />

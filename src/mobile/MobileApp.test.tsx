@@ -78,7 +78,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
   it('gieo việc đầu tiên ngay trong Hôm nay và giữ Tab trong bảng thêm việc', async () => {
     useStore.setState({ data: emptyData() });
     await renderMobile();
-    const trigger = screen.getByRole('button', { name: 'Gieo việc đầu tiên' });
+    const trigger = screen.getByRole('button', { name: 'Thêm việc' });
     trigger.focus();
     fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' });
@@ -92,8 +92,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(submit);
 
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Ôn đề', status: 'scheduled' });
-    expect(screen.getByRole('button', { name: 'Ôn đề' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu xong việc này' }));
+    expect(screen.getByRole('button', { name: 'Sửa việc Ôn đề' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành' }));
     expect(useStore.getState().data.tasks[0].status).toBe('done');
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
     expect(useStore.getState().data.tasks[0].status).toBe('scheduled');
@@ -173,33 +173,34 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     useInstall.setState({ deferred: null });
   });
 
-  it('Bắt đầu với Nhịp: thẻ nằm trong Hôm nay (không còn nút nổi), ẩn được và mở lại từ Menu kèm tiến độ', async () => {
+  it('Bắt đầu với Nhịp: dải mảnh trong Hôm nay, ẩn được kèm Hoàn tác và mở lại từ Menu kèm tiến độ', async () => {
     useStore.setState({ data: emptyData() });
     localStorage.setItem('nhip-start', 'on');
     await renderMobile('/hom-nay');
-    const card = await screen.findByRole('region', { name: 'Bắt đầu với Nhịp' });
-    expect(card).toHaveTextContent('0/5');
-    expect(card).toHaveTextContent('Bước tiếp: thêm việc đầu tiên');
+    const strip = await screen.findByRole('region', { name: 'Hướng dẫn bắt đầu' });
+    expect(strip).toHaveTextContent('0/4');
+    expect(within(strip).getByRole('button', { name: 'Bước tiếp: Thêm việc' })).toBeInTheDocument();
     expect(document.querySelector('.sg-pill')).toBeNull();
 
-    // chạm thẻ mở bảng các bước
-    fireEvent.click(within(card).getByRole('button', { name: /Xem các bước/ }));
-    expect(await screen.findByRole('dialog', { name: 'Bắt đầu với Nhịp' })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    // × ẩn dải, có thông báo và Hoàn tác (bật lại dải)
+    fireEvent.click(within(strip).getByRole('button', { name: 'Ẩn hướng dẫn' }));
+    expect(screen.queryByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeNull();
+    expect(localStorage.getItem('nhip-start')).toBe('off');
+    expect(screen.getByText('Đã ẩn. Mở lại trong Cài đặt.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    expect(await screen.findByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeInTheDocument();
 
-    // × ẩn thẻ; Menu có dòng Hướng dẫn bắt đầu kèm 0/5, bấm vào thì bật lại và mở bảng
-    fireEvent.click(within(card).getByRole('button', { name: /Ẩn hướng dẫn/ }));
-    expect(screen.queryByRole('region', { name: 'Bắt đầu với Nhịp' })).toBeNull();
+    // ẩn lần nữa; Menu có dòng Hướng dẫn bắt đầu kèm 0/4, bấm vào thì bật lại
+    fireEvent.click(within(screen.getByRole('region', { name: 'Hướng dẫn bắt đầu' })).getByRole('button', { name: 'Ẩn hướng dẫn' }));
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Hướng dẫn bắt đầu, xong 0 trên 5 bước' }));
-    expect(await screen.findByRole('dialog', { name: 'Bắt đầu với Nhịp' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Hướng dẫn bắt đầu, xong 0 trên 4 bước' }));
+    expect(await screen.findByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeInTheDocument();
     expect(localStorage.getItem('nhip-start')).toBe('on');
 
-    // trang khác (Lịch) không có thẻ hay nút nổi của hướng dẫn
-    fireEvent.keyDown(document, { key: 'Escape' });
+    // trang khác (Lịch) không có dải
     fireEvent.click(screen.getByRole('button', { name: 'Lịch' }));
     await screen.findByRole('button', { name: 'Thêm việc' });
-    expect(screen.queryByRole('region', { name: 'Bắt đầu với Nhịp' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeNull();
   });
 
   it('phím Back (popstate) đóng bảng đáy và nút đóng không đóng kép', async () => {
@@ -225,22 +226,22 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
   });
 
-  it('Hôm nay mobile: tab đang chọn có aria-current, chấm Trợ lý chỉ hiện khi đã bật, hoa có vùng chạm rộng', async () => {
-    const { container } = await renderMobile('/hom-nay');
+  it('Hôm nay mobile: tab đang chọn có aria-current, đầu trang có Đổi cảnh, Tìm, Ngắm cảnh, thói quen là nút aria-pressed', async () => {
+    await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
-    expect(container.querySelector('.m-ai-dot')).toBeNull();
-    expect(container.querySelectorAll('.m-cloud').length).toBeGreaterThanOrEqual(3);
-    container.querySelectorAll('g[role="button"]').forEach((g) => {
-      expect(g).toHaveAttribute('aria-pressed', 'false');
-      expect(g.querySelector('rect[pointer-events="all"]')).not.toBeNull();
-    });
+    for (const n of ['Đổi cảnh', 'Tìm việc', 'Ngắm cảnh', 'Menu']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
+    const buds = Array.from(document.querySelectorAll('.hn-sprig'));
+    expect(buds.length).toBeGreaterThan(0);
+    buds.forEach((b) => expect(b).toHaveAttribute('aria-pressed'));
   });
 
-  it('chấm Trợ lý hiện khi đã bật Trợ lý', async () => {
-    localStorage.setItem('nhip-agent-consent', '1');
-    const { container } = await renderMobile('/hom-nay');
-    expect(container.querySelector('.m-ai-dot')).not.toBeNull();
+  it('Ngắm cảnh ẩn thanh dưới và đầu trang, Hiện lại đưa mọi thứ về', async () => {
+    await renderMobile('/hom-nay');
+    fireEvent.click(screen.getByRole('button', { name: 'Ngắm cảnh' }));
+    expect(document.documentElement.dataset.ngam).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện lại' }));
+    expect(document.documentElement.dataset.ngam).toBeUndefined();
   });
 
   it('cho phép chỉnh mục tiêu tập trung (có ô Khác) và mở ngăn thu gọn trong Cài đặt mobile', async () => {
@@ -268,21 +269,21 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(within(dlg).getByRole('button', { name: 'Đặt lại mẫu' })).toBeInTheDocument();
   });
 
-  it('render Hôm nay với Focus Card và cho phép đánh dấu xong việc qua hoa', async () => {
+  it('render Hôm nay với một việc chính và cho phép đánh dấu xong', async () => {
+    // giữa buổi sáng để không rơi vào "Khuya rồi" dù chạy test lúc nào
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(new Date().setHours(10, 30, 0, 0)));
     await renderMobile('/hom-nay');
-    const firstScheduled = useStore.getState().data.tasks.find((t) => t.status === 'scheduled');
-    expect(firstScheduled).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: firstScheduled!.title }));
-    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
-    const updated = useStore.getState().data.tasks.find((t) => t.id === firstScheduled!.id);
-    expect(updated?.status).toBe('done');
+    expect(screen.getByRole('button', { name: 'Hoàn thành' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành' }));
+    expect(useStore.getState().data.tasks.some((t) => t.status === 'done' && t.doneAt === today())).toBe(true);
   });
 
   it('vẫn có thể thêm việc từ Hôm nay khi đã có lịch', async () => {
     await renderMobile('/hom-nay');
-    // Lời chào không còn hàng nút riêng; Thêm việc nằm ở thanh dưới cạnh Tập trung
-    expect(screen.queryByRole('button', { name: 'Xếp lại hôm nay' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: /việc đã xong/ }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Thêm việc' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' }));
     fireEvent.change(dialog.getByLabelText('Nội dung việc mới'), { target: { value: 'Đọc báo cáo thử' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Gieo việc' }));
@@ -290,30 +291,13 @@ describe('Mobile-Native UI (src/mobile/)', () => {
   });
   it('bảng Lịch trình hôm nay có Thêm việc và Xếp lại hôm nay', async () => {
     await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: /^Xem việc hôm nay/ }));
+    fireEvent.click(screen.getByRole('button', { name: /việc đã xong/ }));
     const sheet = within(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' }));
     expect(sheet.getByRole('button', { name: 'Xếp lại hôm nay' })).toBeInTheDocument();
     fireEvent.click(sheet.getByRole('button', { name: 'Thêm việc' }));
     expect(screen.queryByRole('dialog', { name: 'Lịch trình hôm nay' })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Gieo một việc hôm nay' })).toBeInTheDocument();
   });
-
-  it('Hộp việc không còn gợi ý xếp nhóm việc ngắn (gây khó hiểu); việc vẫn nằm trong hộp', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 3, 12));
-    const td = today();
-    useStore.setState({ data: { ...emptyData(), tasks: [
-      { id: 'short-a', title: 'Đọc một trang', labelId: 'hoc', duration: 10, status: 'inbox', createdAt: td },
-      { id: 'short-b', title: 'Gọi cửa hàng', labelId: 'canhan', duration: 15, status: 'inbox', createdAt: td },
-    ] } });
-    await renderMobile('/hop-viec');
-    await screen.findByText('Gọi cửa hàng');
-    expect(screen.queryByRole('list', { name: 'Khung giờ đề xuất hôm nay' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/việc ngắn/)).not.toBeInTheDocument();
-    expect(useStore.getState().data.tasks.every((task) => task.status === 'inbox')).toBe(true);
-    vi.useRealTimers();
-  });
-
   it('phân biệt xếp vào một khung giờ và đưa sang Hôm nay mà chưa đặt giờ', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 3, 12));

@@ -1,0 +1,367 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BatDauStrip } from '../../components/BatDauStrip';
+import { Icon } from '../../components/Icon';
+import { ReplanDialog } from '../../components/ReplanDialog';
+import { TaskEditor } from '../../components/TaskEditor';
+import { CANH_LIST, canhGhiDe, canhHienTai, hieuUngCuaSettings, type HieuUng } from '../../lib/canh';
+import { greetingName } from '../../lib/greetingName';
+import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays } from '../../lib/time';
+import { fmtHm, type DayTask } from '../../lib/todayState';
+import { isLive } from '../../lib/todayState';
+import { useMedia, MOBILE_Q } from '../../lib/useMedia';
+import { haptic } from '../../lib/useDragMove';
+import { stopSong, toggleSong, useSongOn } from '../../lib/tiengSong';
+import { useAuth } from '../../store/auth';
+import { toggleHabitDay } from '../../store/habits';
+import { useStore } from '../../store/store';
+import { useTodayUi } from '../../store/todayUi';
+import { Garden } from './Garden';
+import { burstPetals } from './petals';
+import { DayListSheet, LightenSheet, ScenePanel } from './TodaySheets';
+import { useToday } from './useToday';
+import { WorkBlock, type WorkActions } from './WorkBlock';
+import './today.css';
+
+/** Khóa localStorage của bản Hôm nay cũ (đồng hồ mặt trời kéo được, vườn cây, gợi ý): xóa một lần khi mở Hôm nay. */
+const OLD_KEYS = ['nhip_today_v1', 'nhip_sky_t', 'nhip.hint.today-garden'];
+export function clearOldTodayKeys(): void {
+  try {
+    for (const k of OLD_KEYS) localStorage.removeItem(k);
+  } catch {
+    /* bộ nhớ bị chặn: bỏ qua */
+  }
+}
+
+const HELLO: Record<string, string> = {
+  dawn: 'Ngày mới rồi,',
+  day: 'Chào buổi sáng,',
+  sunset: 'Chiều chậm lại,',
+  rain: 'Mưa rồi,',
+  night: 'Tối rồi,',
+};
+
+const LEVELS: HieuUng[] = ['full', 'light', 'off'];
+const LEVEL_TEXT: Record<HieuUng, string> = { full: 'Hiệu ứng: đầy đủ', light: 'Hiệu ứng: nhẹ', off: 'Hiệu ứng: tắt' };
+
+/**
+ * Trang Hôm nay, dùng chung cho máy tính và điện thoại: lời chào theo cảnh, một khối việc chính (chọn bởi stateOf),
+ * ô "Tiếp theo", thói quen. Nền là tranh (SceneArt) cộng hiệu ứng (SceneFx) do khung ứng dụng vẽ.
+ */
+export function TodayView({ mobile }: { mobile: boolean }) {
+  const nav = useNavigate();
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [keepPlan, setKeepPlan] = useState(false);
+  const m = useToday(pinned, keepPlan);
+  const data = useStore((s) => s.data);
+  const change = useStore((s) => s.change);
+  const patchTask = useStore((s) => s.patchTask);
+  const patchTasks = useStore((s) => s.patchTasks);
+  const say = useStore((s) => s.say);
+  const name = greetingName(data.settings, useAuth((s) => s.profile));
+  const canh = canhGhiDe() ?? canhHienTai(data.settings, m.now);
+  const level = hieuUngCuaSettings(data.settings);
+  const isMobileMq = useMedia(MOBILE_Q);
+  const ngam = useTodayUi((s) => s.ngam);
+  const setNgam = useTodayUi((s) => s.setNgam);
+  const scenePanel = useTodayUi((s) => s.scenePanel);
+  const setScenePanel = useTodayUi((s) => s.setScenePanel);
+  const song = useSongOn();
+  const [listOpen, setListOpen] = useState(false);
+  const [lightenOpen, setLightenOpen] = useState(false);
+  const [replan, setReplan] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    clearOldTodayKeys();
+    return () => {
+      stopSong();
+      useTodayUi.getState().setNgam(false);
+      useTodayUi.getState().setScenePanel(false);
+    };
+  }, []);
+
+  // Ngắm cảnh: ẩn cả thanh bên và thanh dưới (CSS theo html[data-ngam])
+  useEffect(() => {
+    const root = document.documentElement;
+    if (ngam) root.dataset.ngam = '1';
+    else delete root.dataset.ngam;
+    return () => {
+      delete root.dataset.ngam;
+    };
+  }, [ngam]);
+  useEffect(() => {
+    if (!ngam) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNgam(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [ngam, setNgam]);
+
+  const doneTask = useCallback(
+    (id: string, from: Element | null) => {
+      const t = m.byId.get(id);
+      if (!t) return;
+      const next = t.status === 'done' ? 'scheduled' : 'done';
+      patchTask(id, { status: next }, next === 'done' ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
+      if (next === 'done') {
+        haptic(14);
+        burstPetals(from ?? doneRef.current, level !== 'off');
+      }
+    },
+    [m.byId, patchTask, level],
+  );
+
+  const actions: WorkActions = {
+    focus: (t) => nav(t ? `/tap-trung?task=${encodeURIComponent(t.title)}` : '/tap-trung'),
+    done: doneTask,
+    edit: setEditId,
+    pin: setPinned,
+    openList: () => setListOpen(true),
+    lighten: () => setLightenOpen(true),
+    keepPlan: () => setKeepPlan(true),
+    replan: () => setReplan(true),
+    add: () => window.dispatchEvent(new Event('nhip:add')),
+    moveTomorrow: (ids) => patchTasks(ids, { date: addDays(m.today, 1) }, `Đã dời ${ids.length} việc sang mai`),
+    go: (p) => nav(p),
+    ngam: () => setNgam(true),
+    openScenes: () => setScenePanel(true),
+  };
+
+  const toggleSound = async () => {
+    const r = await toggleSong();
+    if (r === 'error') say('Không bật được tiếng sóng trên thiết bị này.');
+  };
+  const cycleLevel = () => {
+    const nextLevel = LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length];
+    change(LEVEL_TEXT[nextLevel], (d) => ({ ...d, settings: { ...d.settings, hieuUng: nextLevel } }));
+  };
+
+  // Phím tắt (Layout chuyển tiếp): F tập trung, D hoàn thành, V ngắm cảnh, 1 đến 4 tưới thói quen
+  const live = useRef({ m, actions, data });
+  live.current = { m, actions, data };
+  useEffect(() => {
+    const on = (e: Event) => {
+      const key = (e as CustomEvent<string>).detail;
+      const { m: mm, actions: aa, data: dd } = live.current;
+      if (key === 'v') return setNgam(!useTodayUi.getState().ngam);
+      if (key === 'f') {
+        if (mm.chosen) aa.focus(mm.chosen);
+        else if (mm.session) aa.focus(null);
+        return;
+      }
+      if (key === 'd') {
+        if (mm.chosen && !mm.session) aa.done(mm.chosen.id, doneRef.current);
+        return;
+      }
+      const i = Number(key) - 1;
+      const h = dd.habits[i];
+      if (h) toggleHabitDay(h.id, mm.today, mm.today);
+    };
+    window.addEventListener('nhip:hn-key', on);
+    return () => window.removeEventListener('nhip:hn-key', on);
+  }, [setNgam]);
+
+  const d = fromIso(m.today);
+  const dateText = `${WEEKDAY_NAME[weekday(m.today)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
+  const sceneLabel = CANH_LIST.find((c) => c.key === canh)?.ten ?? '';
+  const first = m.key === 'lan-dau';
+  const hello = m.key === 'khuya' ? 'Khuya rồi,' : m.key === 'xong' ? 'Thảnh thơi rồi,' : first ? `Chào ${name},` : HELLO[canh];
+  const em = first ? 'mình là Nhịp.' : `${name} ơi.`;
+
+  // dòng tóm tắt
+  const lateN = m.late.length;
+  const showSummary = m.total > 0 || Boolean(m.session);
+  let summary = 'Lịch hôm nay đang trống';
+  let more = 'Xem lịch';
+  if (m.total) {
+    const open = m.total - m.doneCount;
+    if (!open) summary = `Đã xong cả ${m.doneCount} việc hôm nay`;
+    else {
+      summary = `${m.doneCount}/${m.total} việc đã xong`;
+      if (m.key !== 'khuya') {
+        if (m.live.length > 1) more = `${m.live.length} việc trùng giờ`;
+        else if (lateN) more = `${lateN} việc đã lỡ`;
+      }
+    }
+  }
+
+  // ô "Tiếp theo"
+  let nextKicker = 'Lịch hôm nay';
+  let nextTitle = 'Xem lịch hôm nay';
+  let nextTime: string | null = null;
+  let nextClick: () => void = () => setListOpen(true);
+  let nextIcon: 'cal' | 'book' | 'clock' | 'sun' | 'inbox' = 'cal';
+  const unscheduled = data.tasks.filter((t) => t.status === 'inbox').length;
+  switch (m.key) {
+    case 'lan-dau':
+      nextKicker = 'Không gian';
+      nextTitle = 'Chọn cảnh bạn thích';
+      nextIcon = 'sun';
+      nextClick = () => setScenePanel(true);
+      break;
+    case 'viec-dau':
+      nextKicker = 'Hộp việc';
+      nextTitle = 'Xem việc chưa xếp giờ';
+      nextIcon = 'inbox';
+      nextClick = () => nav('/hop-viec');
+      break;
+    case 'trong':
+      nextKicker = 'Hộp việc';
+      nextTitle = unscheduled ? 'Xem việc chưa xếp giờ' : 'Ghi nhanh một việc';
+      nextIcon = 'inbox';
+      nextClick = () => (unscheduled ? nav('/hop-viec') : window.dispatchEvent(new Event('nhip:add')));
+      break;
+    case 'xong':
+      nextKicker = 'Nhìn lại hôm nay';
+      nextTitle = 'Xem thống kê';
+      nextIcon = 'book';
+      nextClick = () => nav('/nhin-lai');
+      break;
+    case 'khuya':
+      nextKicker = 'Ngày mai';
+      nextTitle = m.tomorrowCount ? `${m.tomorrowCount} việc đã chờ sẵn` : 'Xem lịch ngày mai';
+      nextIcon = 'clock';
+      nextClick = () => nav('/lich');
+      break;
+    case 'trung-gio':
+      nextKicker = 'Lịch hôm nay';
+      nextTitle = 'Xem và dời việc';
+      break;
+    default: {
+      const nx: DayTask | null = m.next;
+      if (nx) {
+        const st = nx.start as number;
+        nextKicker = isLive(nx, m.now) ? 'Trùng giờ' : st > m.now ? 'Tiếp theo' : 'Đã lỡ';
+        nextTime = fmtClock(st);
+        nextTitle = nx.title;
+        nextIcon = 'clock';
+      }
+    }
+  }
+
+  const editing = editId ? <TaskEditor taskId={editId} variant={mobile || isMobileMq ? 'sheet' : 'dialog'} onClose={() => setEditId(null)} /> : null;
+
+  return (
+    <div className="hn" data-state={m.key} data-mobile={mobile ? 'c' : undefined} data-ngam={ngam ? '1' : undefined} onClick={ngam ? () => setNgam(false) : undefined}>
+      {!mobile && (
+        <header className="hn-bar">
+          <div className="hn-meta">
+            <Icon name="cal" />
+            {dateText}
+            <span>{fmtClock(m.now)}</span>
+            <button type="button" className="hn-sky" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`}>
+              <Icon name="sun" />
+              {sceneLabel}
+              <Icon name="chevD" />
+            </button>
+          </div>
+          <div className="hn-tools">
+            <button type="button" className="hn-glass" onClick={() => setNgam(true)}>
+              <Icon name="eye" />
+              Ngắm cảnh
+            </button>
+            <button type="button" className="hn-glass ico" aria-pressed={song} aria-label={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'} title={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'} onClick={toggleSound}>
+              <Icon name={song ? 'sound' : 'mute'} />
+            </button>
+            <button type="button" className="hn-glass ico" data-level={level} aria-label={`${LEVEL_TEXT[level]}. Bấm để đổi`} title={LEVEL_TEXT[level]} onClick={cycleLevel}>
+              <Icon name="wind" />
+            </button>
+          </div>
+        </header>
+      )}
+
+      <div className="hn-main">
+        <BatDauStrip />
+        <section className="hn-hero">
+          {mobile && (
+            <div className="hn-meta hn-meta--m">
+              {dateText}
+              <span>{fmtClock(m.now)}</span>
+            </div>
+          )}
+          <h1>
+            {hello}
+            <br /> <em>{em}</em>
+          </h1>
+          {showSummary && (
+            <button type="button" className="hn-sum" onClick={() => setListOpen(true)} aria-label={`${summary} · ${more} · Xem lịch hôm nay`}>
+              <span>{summary}</span>
+              <span className="hn-open">
+                {more}
+                <Icon name="chevR" />
+              </span>
+            </button>
+          )}
+          {m.nudge && (
+            <p className="hn-nhac">
+              <span className="dot" aria-hidden="true" />
+              Lịch dày · còn {fmtHm(m.load.min)} việc
+              <button type="button" onClick={() => setLightenOpen(true)}>
+                Nhẹ bớt
+                <Icon name="chevR" />
+              </button>
+            </p>
+          )}
+          <div className="hn-work" id="work">
+            <WorkBlock m={m} a={actions} doneRef={doneRef} />
+          </div>
+        </section>
+
+        <section className="hn-strip">
+          <button type="button" className="hn-next" id="next" onClick={nextClick}>
+            <span className="cue">
+              <Icon name={nextIcon} />
+            </span>
+            <span className="peek">
+              <span className="kicker">
+                {nextKicker}
+                {nextTime && <time> · {nextTime}</time>}
+              </span>
+              <span className="peekTitle">
+                <strong>{nextTitle}</strong>
+                <Icon name="chevR" />
+              </span>
+            </span>
+          </button>
+          <Garden today={m.today} mobile={mobile} onOpen={() => nav(data.habits.length ? '/thoi-quen' : '/thoi-quen?them=1')} />
+        </section>
+      </div>
+
+      <button type="button" className="hn-restore" onClick={() => setNgam(false)} hidden={!ngam}>
+        <Icon name="eye" />
+        Hiện lại
+      </button>
+      {ngam && (
+        <button
+          type="button"
+          className="hn-glass ico hn-ngam-sound"
+          aria-pressed={song}
+          aria-label={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'}
+          onClick={(e) => {
+            e.stopPropagation();
+            void toggleSound();
+          }}
+        >
+          <Icon name={song ? 'sound' : 'mute'} />
+        </button>
+      )}
+
+      <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={data.settings.canh ?? 'auto'} />
+      <DayListSheet
+        open={listOpen}
+        onClose={() => setListOpen(false)}
+        tasks={m.tasks}
+        now={m.now}
+        focusId={m.chosen?.id}
+        onReplan={() => setReplan(true)}
+        onDone={(t) => doneTask(t.id, null)}
+      />
+      <LightenSheet open={lightenOpen} onClose={() => setLightenOpen(false)} day={m.tasks.map((t) => ({ id: t.id, title: t.title, start: t.start, duration: t.duration, done: t.status === 'done' }))} today={m.today} now={m.now} />
+      {replan && <ReplanDialog date={m.today} onClose={() => setReplan(false)} />}
+      {editing}
+    </div>
+  );
+}

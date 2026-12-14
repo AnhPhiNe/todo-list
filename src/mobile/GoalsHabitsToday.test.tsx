@@ -59,7 +59,7 @@ describe('A3 · Lịch hôm nay: chỉ ô tích đánh dấu xong', () => {
   it('chạm thân dòng mở trình sửa việc, không đổi trạng thái', () => {
     load({ tasks: [task()] });
     renderToday();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem việc hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: /việc đã xong/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Sửa việc: Viết báo cáo' }));
     expect(data().tasks[0].status).toBe('scheduled');
     // trình sửa mở ngay trong bảng, có ô tên chứa tên việc
@@ -70,7 +70,7 @@ describe('A3 · Lịch hôm nay: chỉ ô tích đánh dấu xong', () => {
   it('chạm ô tích tròn đánh dấu xong, chạm lại thì mở lại; ô tích có aria-pressed', () => {
     load({ tasks: [task()] });
     renderToday();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem việc hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: /việc đã xong/ }));
     const dlg = screen.getByRole('dialog', { name: 'Lịch trình hôm nay' });
     const chk = within(dlg).getByRole('button', { name: 'Đánh dấu xong: Viết báo cáo' });
     expect(chk).toHaveAttribute('aria-pressed', 'false');
@@ -83,7 +83,7 @@ describe('A3 · Lịch hôm nay: chỉ ô tích đánh dấu xong', () => {
   });
 });
 
-describe('B5 · Bụi cây đã tưới', () => {
+describe('B5 · Thói quen ở Hôm nay', () => {
   const bush = (name: RegExp) => screen.getByRole('button', { name });
 
   it('chạm bụi chưa tưới thì tưới, và vẫn có thể Hoàn tác', () => {
@@ -98,28 +98,26 @@ describe('B5 · Bụi cây đã tưới', () => {
     expect(data().habits[0].log[TODAY]).toBeUndefined();
   });
 
-  it('chạm bụi đã tưới không bỏ tưới; chỉ nút Bỏ tưới mới bỏ, và Hoàn tác được', () => {
+  it('chạm bụi đã tưới thì bỏ tưới (một chạm), và Hoàn tác được', () => {
     load({ habits: [habit()] });
     renderToday();
-    const before = data().habits[0];
     const b = bush(/^Đã tưới Đọc sách, chuỗi 3 ngày/);
+    expect(b).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(b);
-    fireEvent.click(b);
-    // dữ liệu không đổi sau khi chạm (kể cả chạm nhiều lần), nhãn trợ năng vẫn đúng
-    expect(data().habits[0]).toBe(before);
-    expect(useStore.getState().history).toHaveLength(0);
-    expect(bush(/^Đã tưới Đọc sách, chuỗi 3 ngày/)).toHaveAttribute('aria-pressed', 'true');
-    const tip = screen.getByRole('status');
-    expect(tip).toHaveTextContent('Đã tưới hôm nay');
-
-    fireEvent.click(within(tip).getByRole('button', { name: 'Bỏ tưới' }));
     expect(data().habits[0].log[TODAY]).toBeUndefined();
     expect(data().habits[0].log[addDays(TODAY, -1)]).toBe(true);
     expect(useStore.getState().toast?.undoable).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Bỏ tưới' })).toBeNull();
+    expect(bush(/^Tưới Đọc sách/)).toHaveAttribute('aria-pressed', 'false');
 
     act(() => useStore.getState().undo());
     expect(data().habits[0].log[TODAY]).toBe(true);
+  });
+
+  it('chưa có thói quen nào thì mời thêm, không hiện 0/0', () => {
+    load({});
+    renderToday();
+    expect(screen.getByRole('button', { name: /Thêm thói quen/ })).toBeInTheDocument();
+    expect(screen.queryByText(/0 \/ 0/)).toBeNull();
   });
 });
 

@@ -5,11 +5,11 @@ import { CommandPalette } from './CommandPalette';
 import { FeedbackModal } from './FeedbackModal';
 import { MemoryDialog } from './MemoryDialog';
 import { Rail } from './Rail';
-import { Scene } from './Scene';
 import { SceneArt } from './SceneArt';
+import { SceneFx } from './SceneFx';
 import { SettingsModal } from './SettingsModal';
 import { ShortcutsModal } from './ShortcutsModal';
-import { createChordHandler } from '../lib/shortcuts';
+import { createChordHandler, isTodayKey } from '../lib/shortcuts';
 import { useCanh } from '../lib/useCanh';
 import { useStore } from '../store/store';
 import { useAuth } from '../store/auth';
@@ -17,8 +17,8 @@ import { Toast } from './Toast';
 import { AgentNudge } from './agent/AgentNudge';
 import { AgentPanel } from './agent/AgentPanel';
 import { useFocusWatcher } from './useFocusWatcher';
-import { isWelcomed, Welcome } from './Welcome';
-import { StartGuide } from './StartGuide';
+import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
+import { BatDauHost } from './BatDauStrip';
 
 const isTyping = (t: EventTarget | null) => {
   const el = t as HTMLElement | null;
@@ -29,28 +29,29 @@ const isTyping = (t: EventTarget | null) => {
 export function Layout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const full = pathname.startsWith('/hom-nay');
+  const isToday = pathname.startsWith('/hom-nay');
   const [palette, setPalette] = useState(false);
   const [settings, setSettings] = useState(false);
   const [help, setHelp] = useState(false);
   useFocusWatcher();
-  // trang Hôm nay giữ engine cảnh cũ (tự đặt data-night); các trang khác dùng tranh theo cảnh
-  const canh = useCanh({ giuNight: !full });
+  const canh = useCanh();
   const chord = useRef(createChordHandler());
   const navRef = useRef({ navigate, pathname });
   navRef.current = { navigate, pathname };
-  // trang Hôm nay giữ nguyên màu thanh bên và nền ban đêm riêng của nó
+  // thông báo cập nhật (goi-thong-bao.css) tránh dải đáy của Hôm nay
   useEffect(() => {
     const root = document.documentElement;
-    if (full) root.dataset.today = '1';
+    if (isToday) root.dataset.today = '1';
     else delete root.dataset.today;
     return () => {
       delete root.dataset.today;
     };
-  }, [full]);
+  }, [isToday]);
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
-  const stateRef = useRef({ palette, settings, help, welcomed });
-  stateRef.current = { palette, settings, help, welcomed };
+  // màn Chào lần đầu (hoặc đường dẫn /chao): không thanh bên, không phím tắt của app
+  const chao = !welcomed || pathname === '/chao';
+  const stateRef = useRef({ palette, settings, help, welcomed: welcomed && !chao });
+  stateRef.current = { palette, settings, help, welcomed: welcomed && !chao };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -84,6 +85,10 @@ export function Layout() {
         } else if (r?.type === 'add') {
           e.preventDefault();
           window.dispatchEvent(new Event('nhip:add'));
+        } else if (!r && navRef.current.pathname.startsWith('/hom-nay') && isTodayKey(e, cur.palette || cur.settings || cur.help)) {
+          // Hôm nay: F tập trung, D hoàn thành, V ngắm cảnh, 1 đến 4 tưới thói quen; TodayView lo phần làm
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('nhip:hn-key', { detail: e.key.toLowerCase() }));
         }
       }
     };
@@ -101,30 +106,34 @@ export function Layout() {
 
   return (
     <>
-      {/* Scene luôn chạy để đặt các biến sắc trời cũ (--s0…) nhưng không vẽ canvas ở đây (Hôm nay có engine riêng, trang khác dùng SceneArt) */}
-      <Scene hidden setNight={full} />
-      {!full && <SceneArt canh={canh} />}
-      <Rail onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
-      {full ? (
-        <Outlet />
+      <SceneArt canh={canh} variant={chao ? 'chao' : isToday ? 'today' : undefined} />
+      <SceneFx canh={canh} variant={isToday && !chao ? 'today' : 'page'} />
+      {chao ? (
+        pathname === '/chao' && welcomed ? (
+          <ChaoPage onDone={() => navigate('/hom-nay')} />
+        ) : (
+          <ChaoPage onDone={() => setWelcomed(true)} />
+        )
       ) : (
-        <main className="page">
-          <div key={pathname} className="page-anim">
-            <Outlet />
-          </div>
-        </main>
+        <>
+          <Rail onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
+          <main className="page">
+            <div key={pathname} className="page-anim">
+              <Outlet />
+            </div>
+          </main>
+        </>
       )}
       <Toast hidden={settings} />
-      <AgentPanel />
-      <AgentNudge />
+      {!chao && <AgentPanel />}
+      {!chao && <AgentNudge />}
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />
       <AuthModal />
       <FeedbackModal />
       <MemoryDialog />
-      {welcomed && <StartGuide variant="desktop" />}
-      {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
+      {!chao && <BatDauHost variant="desktop" />}
     </>
   );
 }

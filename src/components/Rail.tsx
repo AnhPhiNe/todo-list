@@ -15,7 +15,7 @@ import { prefetchRoute } from '../lib/routeChunks';
 import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
 import { RailInstallCard } from './InstallPrompt';
-import { isWelcomed } from './Welcome';
+import { isWelcomed } from '../pages/ChaoPage';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
 import { GROUPS, ROUTES } from './routes';

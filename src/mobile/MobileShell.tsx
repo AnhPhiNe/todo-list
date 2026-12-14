@@ -3,20 +3,20 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { SceneArt } from '../components/SceneArt';
+import { SceneFx } from '../components/SceneFx';
+import { useTodayUi } from '../store/todayUi';
 import { Avatar } from '../ui/Avatar';
 import { useCanh } from '../lib/useCanh';
 import { haptic } from '../lib/useDragMove';
 import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/SettingsModal';
-import { Welcome, isWelcomed } from '../components/Welcome';
-import { StartGuide, useGuideStatus } from '../components/StartGuide';
+import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
+import { BatDauHost, useGuideStatus } from '../components/BatDauStrip';
 import { openGuide } from '../lib/onboarding';
 import { InstallHelpSheet, useInstallHelpKind, type InstallHelpKind } from '../components/InstallPrompt';
 import { promptInstall } from '../lib/install';
 import { CONTACT_THREADS_URL, SUPPORT_PLEDGE } from '../lib/plans';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
-import { computeSky } from '../lib/sky';
-import { useClock } from '../lib/useClock';
 import { today } from '../lib/time';
 import { useAssistant } from '../store/assistant';
 import { remainingCredits, useAuth } from '../store/auth';
@@ -121,7 +121,6 @@ function HubCreditsCard({ onGo }: { onGo: () => void }) {
 export function MobileShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { now } = useClock();
   useFocusWatcher();
 
   const data = useStore((s) => s.data);
@@ -172,19 +171,27 @@ export function MobileShell() {
   const isToday = pathname.startsWith('/hom-nay');
   const isAiPage = pathname.startsWith('/tro-ly');
   const inMore = MORE_PATHS.has(pathname);
-  const sky = useMemo(() => computeSky(now), [now]);
-  // Hôm nay giữ engine cảnh cũ (tự đặt data-night); các trang khác dùng tranh theo cảnh
-  const canh = useCanh({ giuNight: !isToday });
+  const canh = useCanh();
+  const chao = !welcomed || pathname === '/chao';
 
+  // thông báo cập nhật (goi-thong-bao.css) tránh dải đáy của Hôm nay
   useEffect(() => {
     const root = document.documentElement;
-    Object.entries(sky.vars).forEach(([k, v]) => root.style.setProperty(k, v));
-    root.dataset.nen = 'lai';
-    if (isToday) {
-      if (sky.night >= 0.5) root.dataset.night = '1';
-      else delete root.dataset.night;
-    }
-  }, [sky, isToday]);
+    if (isToday) root.dataset.today = '1';
+    else delete root.dataset.today;
+    return () => {
+      delete root.dataset.today;
+    };
+  }, [isToday]);
+
+  // "Thêm việc" từ trang (nút ở Hôm nay, bảng Lịch hôm nay) dùng chung bảng thêm nhanh của khung
+  useEffect(() => {
+    const on = () => setAddOpen(true);
+    window.addEventListener('nhip:add', on);
+    return () => window.removeEventListener('nhip:add', on);
+  }, []);
+  const setScenePanel = useTodayUi((s) => s.setScenePanel);
+  const setNgam = useTodayUi((s) => s.setNgam);
 
   const inboxCount = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
   const closeMore = () => {
@@ -200,9 +207,10 @@ export function MobileShell() {
 
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
-      <div className={`m-stage${!isToday ? ' m-stage--work' : ''}`}>
-        {!isToday && <SceneArt canh={canh} />}
-        {!isToday && (
+      <div className="m-stage m-stage--work">
+        <SceneArt canh={canh} variant={chao ? 'chao' : isToday ? 'today' : undefined} />
+        <SceneFx canh={canh} variant={isToday && !chao ? 'today' : 'page'} />
+        {!chao && (
           <header className="m-head">
             <div className="m-head-logo">
               <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -212,24 +220,42 @@ export function MobileShell() {
               Nhịp
             </div>
             <div className="m-head-acts">
+              {isToday && (
+                <button type="button" className="m-head-btn" aria-label="Đổi cảnh" onClick={() => setScenePanel(true)}>
+                  <MIcon name="sun" size={21} />
+                </button>
+              )}
               <button type="button" className="m-head-btn" aria-label="Tìm việc" onClick={() => setSearchOpen(true)}>
                 <MIcon name="search" size={21} />
               </button>
+              {isToday && (
+                <button type="button" className="m-head-btn" aria-label="Ngắm cảnh" onClick={() => setNgam(true)}>
+                  <MIcon name="eye" size={21} />
+                </button>
+              )}
               <button ref={moreBtnRef} type="button" className="m-head-btn m-head-avatar" aria-label="Menu" aria-haspopup="dialog" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
                 <Avatar name={displayName} src={profile?.avatarUrl ?? undefined} size={32} />
               </button>
             </div>
           </header>
         )}
-        <div className="m-layer">
-          <div key={pathname} className="m-page-anim">
-            <Outlet context={ctx} />
+        {chao ? (
+          pathname === '/chao' && welcomed ? (
+            <ChaoPage onDone={() => navigate('/hom-nay')} />
+          ) : (
+            <ChaoPage onDone={() => setWelcomed(true)} />
+          )
+        ) : (
+          <div className="m-layer">
+            <div key={pathname} className="m-page-anim">
+              <Outlet context={ctx} />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Dock 5 mục: Hôm nay, Hộp việc, Thêm, Lịch, Trợ lý (kính --panel, nằm trong vùng ngón cái) */}
-      <nav className={`m-nav${isToday ? ' m-nav--today' : ''}`} aria-label="Điều hướng chính">
+      {!chao && <nav className={`m-nav${isToday ? ' m-nav--today' : ''}`} aria-label="Điều hướng chính">
         {[
           { path: '/hom-nay', label: 'Hôm nay', icon: 'sun' as MIconName },
           // trang đã tự hiện số việc chưa xếp giờ thì thanh dưới không lặp lại
@@ -255,7 +281,7 @@ export function MobileShell() {
             </button>
           );
         })}
-      </nav>
+      </nav>}
       {addOpen && <MobileQuickTaskSheet today={today()} destination={isToday ? 'today' : 'inbox'} onClose={() => setAddOpen(false)} />}
 
       <BottomSheet open={moreOpen} onClose={closeMore} label="Menu">
@@ -333,7 +359,7 @@ export function MobileShell() {
                 <MIcon name="install" size={17} /> <span>Cài Nhịp lên màn hình chính</span> <i aria-hidden="true">›</i>
               </button>
             )}
-            {!guide.all && (
+            {!guide.visible && (
               <button type="button" className="m-hub-row" aria-label={`Hướng dẫn bắt đầu, xong ${guide.count} trên ${guide.total} bước`} onClick={() => {
                 setMoreOpen(false);
                 openGuide();
@@ -406,8 +432,7 @@ export function MobileShell() {
         </div>
       )}
 
-      {welcomed && <StartGuide variant="mobile" />}
-      {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
+      {!chao && <BatDauHost variant="mobile" />}
       <AuthModal />
       <FeedbackModal />
       <MobileMemorySheet />
