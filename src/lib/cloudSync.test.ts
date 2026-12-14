@@ -104,6 +104,16 @@ it('giữ dữ liệu khách và nháp Nhật ký riêng cho mỗi tài khoản'
   expect(getDrafts()[noteDate].answers[0]).toBe('Nháp riêng A');
 });
 
+it('đổi màu nhãn lõi còn màu mặc định cũ khi nhận dữ liệu từ cloud, giữ màu người dùng tự chọn', async () => {
+  const old = withTask('Việc cũ');
+  old.labels = old.labels.map((l) => (l.id === 'hoc' ? { ...l, color: '#7CE3B0' } : l.id === 'viec' ? { ...l, color: '#123456' } : l));
+  db.rows.set('a', { version: 1, data: old });
+  await login('a');
+  const labels = useStore.getState().data.labels;
+  expect(labels.find((l) => l.id === 'hoc')?.color).toBe('#7fd6b8');
+  expect(labels.find((l) => l.id === 'viec')?.color).toBe('#123456');
+});
+
 it('chỉ sao chép dữ liệu khách sau thao tác nhập', async () => {
   useStore.setState({ data: withTask('Việc mang sang') });
   await login('a');

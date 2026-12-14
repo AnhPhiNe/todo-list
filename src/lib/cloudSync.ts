@@ -4,6 +4,7 @@ import { resetLiveReminders } from '../components/ReminderEngine';
 import { useAuth } from '../store/auth';
 import { resetDraftsFromStorage } from '../store/journal';
 import { emptyData } from '../store/seed';
+import { migrateCoreLabelColors } from '../store/labelColors';
 import { readGuestData, switchWorkspace, useStore } from '../store/store';
 import { appDataSchema, type AppData } from '../store/types';
 import { clearAccountStorage, workspaceAccount } from '../store/workspace';
@@ -54,6 +55,9 @@ function scheduleSync(account: AccountSync, delay = SYNC_DELAY) {
 function applyRemote(data: AppData, version: number) {
   applyingRemote = true;
   try {
+    // màu nhãn lõi đổi sang bảng nhận diện cả khi dữ liệu đến từ đám mây (không chỉ lúc đọc từ máy)
+    const labels = migrateCoreLabelColors(data.labels);
+    if (labels !== data.labels) data = { ...data, labels };
     useStore.setState({ data, cloudVersion: version, cloudPending: false, cloudBase: null, history: [], toast: null });
   } finally {
     applyingRemote = false;
