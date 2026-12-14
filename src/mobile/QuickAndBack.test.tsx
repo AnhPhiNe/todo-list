@@ -84,7 +84,7 @@ describe('Thêm nhanh trên mobile', () => {
         <App />
       </BrowserRouter>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc nhanh' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm việc nhanh' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Họp 9h mai' } });
     expect(within(dialog).getByText(/^(T\d|CN) \d{1,2}\/\d{1,2}(\/\d{4})?$/)).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('Thêm nhanh trên mobile', () => {
         <App />
       </BrowserRouter>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc nhanh' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm việc nhanh' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Họp 9h mai' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hạn chót' }));
@@ -135,7 +135,7 @@ describe('Thêm nhanh trên mobile', () => {
         <App />
       </BrowserRouter>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc nhanh' }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm việc nhanh' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nội dung việc mới' }), { target: { value: 'Học mỗi ngày 20h' } });
     expect(within(dialog).getByText('Hằng ngày')).toBeInTheDocument();

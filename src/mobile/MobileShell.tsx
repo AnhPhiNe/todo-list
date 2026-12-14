@@ -1,4 +1,3 @@
-import { focusHopCapture } from '../lib/hopCapture';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
@@ -187,9 +186,7 @@ export function MobileShell() {
 
   // "Thêm việc" từ trang (nút ở Hôm nay, bảng Lịch hôm nay) dùng chung bảng thêm nhanh của khung
   useEffect(() => {
-    const on = () => {
-      if (!focusHopCapture()) setAddOpen(true);
-    };
+    const on = () => setAddOpen(true);
     window.addEventListener('nhip:add', on);
     return () => window.removeEventListener('nhip:add', on);
   }, []);
