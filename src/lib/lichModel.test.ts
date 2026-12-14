@@ -1,5 +1,5 @@
 import { toEv } from './calendar';
-import { dayLoad, dayWord, fitTasks, freeGaps, hitsAt, isMissed, lightenPlan, missedList, nextFreeIn, placeOptions, pushDownPlan, rescuePlan, CAP } from './lichModel';
+import { freeAt, dayLoad, dayWord, fitTasks, freeGaps, hitsAt, isMissed, lightenPlan, missedList, nextFreeIn, placeOptions, pushDownPlan, rescuePlan, CAP } from './lichModel';
 import type { Task } from '../store/types';
 
 const T = '2026-12-13';
@@ -50,5 +50,15 @@ describe('lichModel', () => {
     expect(opts.length).toBeLessThanOrEqual(5);
     expect(nextFreeIn(evs([task('a', { date: '2026-12-14', start: 480, duration: 120 })]), '2026-12-14', T, 840, 30)).toBe(600);
     expect(dayWord('2026-12-14', T, 'T2')).toBe('mai');
+  });
+
+  it('freeAt: chạm giữa khoảng trống lấy từ giờ chạm tới hết khoảng; hôm nay tính từ bây giờ; ngày đã qua không có', () => {
+    const b = evs([task('a', { date: '2026-12-14', start: 600, duration: 60 })]);
+    expect(freeAt(b, '2026-12-14', T, 840, 480)).toEqual({ start: 480, end: 600 });
+    expect(freeAt(b, '2026-12-14', T, 840, 590)).toBeNull();
+    expect(freeAt(b, '2026-12-14', T, 840, 660)).toEqual({ start: 660, end: 1440 });
+    expect(freeAt([], T, T, 840, 600)).toBeNull();
+    expect(freeAt([], T, T, 840, 900)).toEqual({ start: 900, end: 1440 });
+    expect(freeAt([], '2026-12-12', T, 840, 600)).toBeNull();
   });
 });

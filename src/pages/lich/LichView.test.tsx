@@ -71,12 +71,14 @@ describe('Lịch (dùng chung)', () => {
     expect(tk('l2').date).toBe(y);
   });
 
-  it('khung trống mở bảng với việc chưa xếp vừa khít; bấm một việc là xếp vào đó', async () => {
+  it('chạm chỗ trống mở bảng với việc chưa xếp vừa khít (2 chạm: chạm chỗ trống, chọn việc); không còn ô khung trống trên lưới', async () => {
     load([mk('a', { start: 480, duration: 60 }), mk('t', { title: 'Đọc chương 4', status: 'inbox', date: undefined, start: undefined, duration: 30 })]);
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
-    const free = document.querySelector<HTMLElement>('[data-free]')!;
-    await user.click(free);
+    // chạm vào chỗ trống của cột lúc 9:00 (jsdom: top = 0, ppm 1.4, mốc 6:00 → y = 252)
+    const col = document.querySelector<HTMLElement>(`.col[data-day="${TOMORROW()}"]`)!;
+    fireEvent.click(col, { clientY: 253 });
+    expect(document.querySelector('.free')).toBeNull();
     const dlg = screen.getByRole('dialog');
     await user.click(within(dlg).getByRole('button', { name: /Đọc chương 4/ }));
     expect(tk('t').status).toBe('scheduled');
@@ -172,5 +174,14 @@ describe('Lịch (dùng chung)', () => {
     load([]);
     renderLich(`/lich?v=w&date=${TOMORROW()}`);
     expect(screen.getByRole('button', { name: new RegExp(`Xem ngày .* ${Number(today().slice(8))}/`) })).toBeInTheDocument();
+  });
+
+  it('chạm chỗ trống đã bị việc khác chiếm hoặc nằm trong ngày đã qua thì mở thêm việc nhanh', async () => {
+    const y = addDays(today(), -1);
+    load([mk('p', { date: y, start: 480, duration: 60 })]);
+    renderLich(`/lich?v=d&date=${y}`);
+    fireEvent.click(document.querySelector<HTMLElement>(`.col[data-day="${y}"]`)!, { clientY: 253 });
+    expect(screen.queryByText(/^Có /)).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Thêm lịch mới' })).toBeInTheDocument();
   });
 });

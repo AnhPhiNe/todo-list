@@ -2,7 +2,7 @@ import { memo, type KeyboardEvent, type PointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { layoutLanesMin } from './lanes';
 import { CAP, type Ev } from '../../lib/calendar';
-import { dayLoad, fitTasks, VIEW_FROM, VIEW_TO } from '../../lib/lichModel';
+import { dayLoad, VIEW_FROM, VIEW_TO } from '../../lib/lichModel';
 import { fmtClock, fmtDuration, fmtDurationShort, fromIso, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
 import { ppmOf, type Lich } from './useLich';
 
@@ -148,7 +148,6 @@ function TimeGridBase({ L, liftId }: Props) {
           {days.map((d) => {
             const list = evsOn(d).filter((e) => e.start + e.duration > a && e.start < b);
             const laid = layoutLanesMin(list);
-            const gaps = L.freeGapsOn(d).filter((g) => g.start >= a && g.end <= b);
             return (
               <div
                 key={d}
@@ -164,33 +163,35 @@ function TimeGridBase({ L, liftId }: Props) {
                   const m = a + (e.clientY - r.top) / k;
                   startDrag(e, { k: 'new', date: d, s0: Math.max(0, Math.min(1425, Math.round((m - 7) / 15) * 15)) });
                 }}
-                onDoubleClick={(e) => {
+                onClick={(e) => {
                   const t = e.target as HTMLElement;
-                  if (t.closest('.ev') || t.closest('.free')) return;
+                  if (movedRef.current || t.closest('.ev') || t.closest('button')) return;
                   const r = e.currentTarget.getBoundingClientRect();
-                  const m = a + (e.clientY - r.top) / k;
-                  api.openDraftAt({ date: d, start: Math.max(0, Math.min(1410, Math.round((m - 7) / 15) * 15)), duration: 30 });
+                  const m = Math.max(0, Math.min(1425, Math.floor((a + (e.clientY - r.top) / k) / 15) * 15));
+                  const fr = L.freeAtOn(d, m);
+                  if (fr) api.setSheet({ k: 'free', date: d, s: fr.start, e: fr.end });
+                  else api.openDraftAt({ date: d, start: m, duration: 30 });
+                }}
+                onPointerMove={(e) => {
+                  const bar = e.currentTarget.querySelector<HTMLElement>('.hbar');
+                  if (!bar) return;
+                  const t = e.target as HTMLElement;
+                  if (e.pointerType !== 'mouse' || t.closest('.ev') || t.closest('button')) {
+                    bar.style.display = 'none';
+                    return;
+                  }
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const m = Math.max(0, Math.min(1425, Math.floor((a + (e.clientY - r.top) / k) / 15) * 15));
+                  bar.style.display = 'block';
+                  bar.style.top = `${(m - a) * k}px`;
+                  bar.textContent = `+ ${fmtClock(m)}`;
+                }}
+                onPointerLeave={(e) => {
+                  const bar = e.currentTarget.querySelector<HTMLElement>('.hbar');
+                  if (bar) bar.style.display = 'none';
                 }}
               >
-                {gaps.map((g) => {
-                  const fit = fitTasks(tray, g.end - g.start).length;
-                  return (
-                    <button
-                      type="button"
-                      key={g.start}
-                      className="free"
-                      data-free={`${d}|${g.start}|${g.end}`}
-                      style={{ top: (g.start - a) * k + 2, height: (g.end - g.start) * k - 4 }}
-                      aria-label={`Trống ${fmtClock(g.start)} đến ${fmtClock(g.end)}, ${fit} việc vừa`}
-                      onClick={() => api.setSheet({ k: 'free', date: d, s: g.start, e: g.end })}
-                    >
-                      <span>
-                        <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1" /></svg>
-                        {view === 'd' ? `Trống ${fmtDurationShort(g.end - g.start)}${fit ? ` · ${fit} việc vừa` : ''}` : `+ ${fmtDurationShort(g.end - g.start)}`}
-                      </span>
-                    </button>
-                  );
-                })}
+                <div className="hbar" aria-hidden="true" />
                 {laid.map(({ ev, lane, lanes }) => {
                   const task = tasksById.get(ev.id);
                   const clashing = !ev.done && L.blockedOn(d).some((o) => o.id !== ev.id && !o.done && o.start < ev.start + ev.duration && ev.start < o.start + o.duration);

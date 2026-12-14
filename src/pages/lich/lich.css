@@ -77,15 +77,11 @@
 .col{position:relative;border-left:1px solid var(--hair);background:repeating-linear-gradient(180deg,transparent 0 calc(var(--hour) - 1px),var(--hair) calc(var(--hour) - 1px) var(--hour));background-position:0 var(--off);touch-action:pan-y}
 .col.isToday{background-color:#ffe2bd06}
 
-/* khung trống */
-.free{position:absolute;left:5px;right:5px;z-index:1;padding:0;border-radius:14px;display:flex;align-items:flex-start;justify-content:flex-start;overflow:hidden;opacity:0;background:#9ec2ff0d;box-shadow:inset 0 0 0 1px #9ec2ff2e;transition:opacity .18s}
-.free span{display:flex;align-items:center;gap:6px;padding:7px 10px;font-size:12.5px;color:#c9d9ff;white-space:nowrap}
-.free svg.i{width:15px;height:15px}
-.free:hover,.free:focus-visible,body.calDragging .free{opacity:1}
-.n1 .free{opacity:.7;background:transparent;box-shadow:inset 0 0 0 1px #9ec2ff1f}
-.n1 .free:hover{opacity:1;background:#9ec2ff0d}
-body.calDragging .free{background:#9ec2ff12;box-shadow:inset 0 0 0 1.5px #9ec2ff66}
-@media (pointer:coarse){.free{opacity:.55}}
+/* chạm vào chỗ trống của cột: thanh gợi ý giờ khi rê chuột (không có ô khung trống nào trên lưới) */
+.col{cursor:cell}
+.hbar{display:none;position:absolute;left:4px;right:4px;z-index:1;height:22px;padding:0 8px;border-radius:6px;font-size:12.5px;line-height:22px;color:var(--soft);background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff1f;pointer-events:none}
+body.calDragging .hbar{display:none!important}
+.col .ev{cursor:grab}
 
 /* khối việc */
 .ev{position:absolute;z-index:2;display:flex;flex-direction:column;gap:2px;padding:7px 10px 6px 13px;border-radius:12px;overflow:hidden;cursor:grab;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:color-mix(in srgb,var(--c) 17%,#161b3d);transition:box-shadow .2s,opacity .2s}

@@ -20,6 +20,7 @@ import { QUICK_PLAN_LABEL, SCHEDULE_LABEL } from '../../lib/labels';
 import {
   FREE_MIN,
   WORK_FROM,
+  freeAt,
   freeGaps,
   hitsAt,
   isLiveEv,
@@ -609,6 +610,7 @@ export function useLich() {
     isMissedEv: (e: Ev) => isMissed(e, td, now),
     isLive: (e: Ev) => isLiveEv(e, td, now),
     freeGapsOn: (date: IsoDate) => freeGaps(blockedOn(date), date, td, now),
+    freeAtOn: (date: IsoDate, minute: number) => freeAt(blockedOn(date), date, td, now, minute),
     lightenFor: (date: IsoDate) => lightenPlan(date, data.tasks, td, now),
     FREE_MIN,
     snap15,

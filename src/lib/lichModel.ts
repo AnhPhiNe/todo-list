@@ -38,6 +38,16 @@ export function freeGaps(blocks: ReadonlyArray<{ start: number; duration: number
   return freeSlots([...blocks], from, WORK_TO, FREE_MIN);
 }
 
+/** Khoảng trống chứa phút `minute` (cả ngày 0–24h, đủ 15 phút còn lại): hôm nay tính từ giờ hiện tại, ngày đã qua không có. Trả về từ `minute` tới hết khoảng. */
+export function freeAt(blocks: ReadonlyArray<{ start: number; duration: number }>, date: IsoDate, today: IsoDate, now: number, minute: number): Slot | null {
+  if (date < today) return null;
+  const from = date === today ? ceilTo(now, 15) : 0;
+  for (const g of freeSlots([...blocks], from, 1440, 15)) {
+    if (minute >= g.start && minute < g.end && g.end - minute >= 15) return { start: minute, end: g.end };
+  }
+  return null;
+}
+
 /** Việc chưa xếp giờ vừa khít khoảng trống `minutes`: gấp trước, hạn gần trước, dài trước. */
 export function fitTasks(tray: readonly Task[], minutes: number): Task[] {
   return tray
