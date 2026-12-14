@@ -35,7 +35,19 @@ from .recurrence import (
     series_occurs,
     series_rule,
 )
-from .scheduling import DAY_END, GRID_END, GRID_START, NIGHT_END, TIME_STEP, Ev, events_of, fmt_clock, free_slots, next_free_start, overlaps
+from .scheduling import (
+    DAY_END,
+    FALLBACK_WINDOWS,
+    GRID_END,
+    GRID_START,
+    TIME_STEP,
+    Ev,
+    events_of,
+    fmt_clock,
+    free_slots,
+    next_free_start,
+    overlaps,
+)
 from .schemas import ConfirmRecord, GoalTask, Habit, IsoDate, Op, Rule, Snapshot, Task, TaskSeries
 from .timeparse import (
     PERIODS,
@@ -590,8 +602,6 @@ def slot_flags(
     hard, conflicts, over = slot_review(ctx, day, start, duration, ignore_id)
     if hard:
         return hard, {}
-    if not user_specified and start < NIGHT_END:
-        return NIGHT_NOTE, {}
     if not user_specified and (conflicts or over):
         return (check_slot(ctx, day, start, duration, ignore_id) or "") + SOFT_HINT, {}
     flags: dict[str, Any] = {"task_period": task_period} if task_period else {}
@@ -604,12 +614,6 @@ def slot_flags(
     if duration > LONG_DURATION:
         flags["long_duration"] = duration
     return None, flags
-
-
-NIGHT_NOTE = (
-    f"Trợ lý không tự chọn giờ trước {fmt_clock(NIGHT_END)}. Chọn giờ khác (find_free_slots), hoặc nói rõ với người dùng. "
-    "Nếu chính người dùng nói rõ giờ này thì gọi lại với user_specified=true."
-)
 
 
 AFTER_DUE_NOTE = (
@@ -2022,7 +2026,7 @@ class FindFreeSlotsArgs(BaseModel):
     date: str = Field(description="YYYY-MM-DD")
     duration: Duration = Field(description=DURATION_DESC)
     period: Period | None = Field(None, description=PERIOD_FIELD_DESC)
-    earliest: Clock | None = Field(None, description=f"{CLOCK_DESC}; sớm nhất {fmt_clock(NIGHT_END)}")
+    earliest: Clock | None = Field(None, description=f"{CLOCK_DESC}; sớm nhất {fmt_clock(GRID_START)}")
     latest: Clock | None = Field(None, description="giờ kết thúc muộn nhất 'HH:MM'; mặc định 24:00")
 
 
@@ -2578,8 +2582,7 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     elif wins:
         earliest = min(w[0] for w in wins) if earliest is None else earliest
         latest = max(w[1] for w in wins) if latest is None else latest
-    # The assistant never picks a start before 06:00 on its own; a user-stated time is proposed directly instead.
-    frm = max(_earliest_today(ctx, a.date), NIGHT_END, earliest if earliest is not None else NIGHT_END)
+    frm = max(_earliest_today(ctx, a.date), earliest if earliest is not None else GRID_START)
     to = GRID_END if latest is None else min(GRID_END, latest)
     off = memory.day_off(ctx.snap.memories, a.date, a.label_id)
     rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.snap.memories, a.date, a.label_id)})
@@ -2599,14 +2602,14 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         busy += [Ev("outside", "", a.date, lo, hi - lo, False) for lo, hi in free_slots(allowed, frm, to, min_len=1) if hi > lo]
     slots = free_slots(busy, frm, to, min_len=a.duration)
 
-    # Search order: a remembered preference, then 8:00–22:00, then 22:00–24:00, then 6:00–8:00.
+    # Rank preferred hours without excluding starts that cross a preference boundary.
     def suggestions(gap: int, step: int) -> list[int]:
         bounds = [(frm, to)]
         if not wins and not a.period:
             preferred = memory.preferred_window(ctx.snap.memories, a.date, a.label_id)
             # An explicit early start ("từ 6h30") is the user's own daytime; a cutoff alone still ranks 8:00 first.
             day_from = frm if earliest is not None else DEFAULT_EARLIEST
-            tiers = ([preferred] if preferred else []) + [(day_from, DAY_END), (DAY_END, GRID_END), (NIGHT_END, DEFAULT_EARLIEST)]
+            tiers = ([preferred] if preferred else []) + [(day_from, DAY_END), *FALLBACK_WINDOWS]
             bounds = [(max(frm, lo), min(to, hi)) for lo, hi in tiers]
         for lo, hi in bounds:
             found = []

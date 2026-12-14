@@ -134,8 +134,8 @@ def test_khong_xep_vao_qua_khu_hoac_ngoai_luoi(snap):
     assert "đã qua" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": TODAY, "start": 600})["error"]
     assert "ngày đã qua" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-21", "start": 600})["error"]
     assert "24:00" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 1410})["error"]
-    # Trước 6:00: Trợ lý không tự chọn; người dùng nói rõ giờ thì vẫn đề xuất (mang cờ off_hours)
-    assert "trước 06:00" in run_tool(ctx(snap), "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 300})["error"]
+    early = run_tool(ctx(snap), "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 300})
+    assert early["ok"] and early["off_hours"] == "sớm"
     assert run_tool(ctx(snap), "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 300, "user_specified": True})["ok"]
     assert "chia hết cho 5" in run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 547})["error"]
 

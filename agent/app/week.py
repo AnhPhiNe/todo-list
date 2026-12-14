@@ -13,7 +13,7 @@ from typing import Any, Literal, NamedTuple
 from pydantic import BaseModel, Field
 
 from . import memory
-from .scheduling import DAY_END, GRID_END, GRID_START, NIGHT_END, Ev, fmt_clock, free_slots, next_free_start, overlaps
+from .scheduling import DAY_END, FALLBACK_WINDOWS, GRID_END, GRID_START, Ev, fmt_clock, free_slots, next_free_start, overlaps
 from .schemas import Task
 from .timeparse import PERIODS
 from .tools import (
@@ -85,8 +85,7 @@ def _window_attempts(
         windows.append((DEFAULT_EARLIEST, DAY_END, False))
     attempts = [(start, end, gap, golden) for gap in (PLAN_GAP, 0) for start, end, golden in windows]
     if not fixed and not user_windows:
-        # Full daytime first; then late evening, then early morning. Never before 06:00 on the assistant's own choice.
-        attempts += [(DAY_END, GRID_END, 0, False), (NIGHT_END, DEFAULT_EARLIEST, 0, False)]
+        attempts.extend((lo, hi, 0, False) for lo, hi in FALLBACK_WINDOWS)
     return attempts
 
 
@@ -99,7 +98,7 @@ def needs_focus(t: Task) -> bool:
 
 
 class WeekLoadArgs(BaseModel):
-    """Chỉ số tải từng ngày (không liệt kê việc): phút bận (gồm giờ bận Google), phút trống trong 8:00–22:00, số khối,
+    """Chỉ số tải từng ngày (không liệt kê việc): phút bận (gồm giờ bận Google), phút trống trong 00:00–24:00, số khối,
     và giờ vàng. Dùng khi hỏi về cả tuần hoặc cần biết ngày nào thoáng trước khi xếp nhiều việc;
     muốn biết việc cụ thể thì dùng get_calendar, tổng quan một ngày thì dùng get_day_brief."""
 
@@ -161,19 +160,15 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
         used = GRID_END - sum(e - s for s, e in free_slots(busy, GRID_START, GRID_END, min_len=1))
         # giờ bận Google cả ngày, phần không trùng với khối của Nhịp
         google = external_minutes(ctx, day, busy, GRID_START, GRID_END)
-        # giờ còn trống trong khung thường 8:00–22:00, nơi Trợ lý tự xếp trước (đã trừ khối lịch lẫn luật đã nhớ)
-        window = DAY_END - DEFAULT_EARLIEST
-        used_in = window - sum(e - s for s, e in free_slots(busy, DEFAULT_EARLIEST, DAY_END, min_len=1))
-        google_in = external_minutes(ctx, day, busy, DEFAULT_EARLIEST, DAY_END)
         off = memory.day_off(ctx.snap.memories, day)
-        free = 0 if off else sum(e - s for s, e in free_slots(_search_busy(ctx, day), DEFAULT_EARLIEST, DAY_END, min_len=1))
+        free = 0 if off else sum(e - s for s, e in free_slots(_search_busy(ctx, day), GRID_START, GRID_END, min_len=1))
         out.append(
             {
                 "date": day,
                 "day": _day_label(day, ctx.today),
                 "busy_minutes": used + google,
                 "free_minutes": free,
-                "restricted_minutes": window - used_in - google_in - free,
+                "restricted_minutes": GRID_END - used - google - free,
                 "blocks": len(busy),
             }
             | ({"google_busy_minutes": google} if google else {})
