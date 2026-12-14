@@ -95,23 +95,6 @@ export function Head({ h, onManage }: Props) {
         <p className="hv-sum">{summary}</p>
         <NetStrip />
       </div>
-      <div className="hv-tools">
-        {xem === 'cho' && !mobile && (
-          <div role="group" aria-label="Cách xem" className="hv-views">
-            {([['list', 'list', 'Danh sách'], ['board', 'board', 'Bảng']] as const).map(([k, ic, name]) => (
-              <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>
-                <HI name={ic} size={16} />
-                {name}
-              </button>
-            ))}
-            <button type="button" aria-pressed={view === 'don'} disabled={!h.pending.length} onClick={() => setView('don')}>
-              <HI name="cards" size={16} />
-              Dọn
-            </button>
-          </div>
-        )}
-        <MoreMenu items={items} label="Thêm thao tác cho Hộp việc" />
-      </div>
       <div className="hv-tabrow">
         <Tabs<Xem>
           aria-label="Chế độ xem Hộp việc"
@@ -155,6 +138,23 @@ export function Head({ h, onManage }: Props) {
             )}
           </div>
         )}
+      <div className="hv-tools">
+        {xem === 'cho' && !mobile && (
+          <div role="group" aria-label="Cách xem" className="hv-views">
+            {([['list', 'list', 'Danh sách'], ['board', 'board', 'Bảng']] as const).map(([k, ic, name]) => (
+              <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>
+                <HI name={ic} size={16} />
+                {name}
+              </button>
+            ))}
+            <button type="button" aria-pressed={view === 'don'} disabled={!h.pending.length} onClick={() => setView('don')}>
+              <HI name="cards" size={16} />
+              Dọn
+            </button>
+          </div>
+        )}
+        <MoreMenu items={items} label="Thêm thao tác cho Hộp việc" />
+      </div>
       </div>
       {xem === 'cho' && view !== 'don' && <Dial h={h} />}
     </header>

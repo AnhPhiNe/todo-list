@@ -9,6 +9,7 @@ import { setDateFor, doneTask, laterTask } from '../../store/hopViec';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
+import { HI } from './icons';
 import { Archive } from './Archive';
 import { Board } from './Board';
 import { BulkBar } from './BulkBar';
@@ -140,17 +141,18 @@ export function HopViecPage() {
       <div className="hv-main">
         <Head h={h} onManage={() => setManage(true)} />
         {xem === 'cho' && view !== 'don' && <Capture ref={cap} h={h} />}
+        {xem === 'cho' && view === 'list' && mobile && h.pending.length > 0 && (
+          <button type="button" className="hv-fbtn" onClick={() => setBulk('label')}>
+            <HI name="tag" size={18} />
+            {h.filter.label ? h.data.labels.find((l) => l.id === h.filter.label)?.name ?? 'Nhãn' : 'Nhãn'}
+          </button>
+        )}
         {xem === 'cho' && view === 'list' && (
           <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} />
         )}
         {xem === 'cho' && view === 'board' && <Board h={h} onMenu={(t) => setMenuId(t.id)} />}
         {xem === 'cho' && view === 'don' && <Don h={h} onFocusTask={focusTask} />}
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}
-        {xem === 'cho' && view === 'list' && mobile && h.data.labels.length > 0 && h.pending.length > 0 && (
-          <div className="hv-mlabels" aria-hidden={false}>
-            <button type="button" className="hv-fbtn" onClick={() => setBulk('label')} aria-label="Lọc theo nhãn" hidden />
-          </div>
-        )}
       </div>
       {xem === 'cho' && view !== 'don' && <Side h={h} onDon={() => h.setView('don')} onManage={() => setManage(true)} />}
       {xem === 'cho' && view === 'list' && h.isSelecting && <BulkBar h={h} onLabel={() => setBulk('label')} onDate={() => setBulk('date')} />}

@@ -116,7 +116,7 @@ def main():
                         pg.wait_for_selector('.hv h1', timeout=30000)
                         pg.wait_for_timeout(400)
                         pg.evaluate(
-                            """([tasks, labels, habits, goals]) => { const k = Object.keys(localStorage).find(x => x.startsWith('nhip-v2')); const j = JSON.parse(localStorage.getItem(k)); const localStorage.removeItem('nhip-hop-xem'); localStorage.removeItem('nhip-hop-xem-mobile'); const d = j.state.data; d.tasks = tasks; d.labels = labels; d.habits = []; d.goals = []; localStorage.setItem(k, JSON.stringify(j)); }""",
+                            """([tasks, labels, habits, goals]) => { const k = Object.keys(localStorage).find(x => x.startsWith('nhip-v2')); const j = JSON.parse(localStorage.getItem(k)); localStorage.removeItem('nhip-hop-xem'); localStorage.removeItem('nhip-hop-xem-mobile'); const d = j.state.data; d.tasks = tasks; d.labels = labels; d.habits = []; d.goals = []; localStorage.setItem(k, JSON.stringify(j)); }""",
                             [tasks, d['labels'], d['habits'], d['goals']],
                         )
                         pg.goto(f'{base}/hop-viec?d={DAY}&t=1065&canh={sc}{extra}', wait_until='load', timeout=40000)
