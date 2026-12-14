@@ -124,7 +124,7 @@ export function Layout() {
           </main>
         </>
       )}
-      <Toast hidden={settings} />
+      <Toast hidden={settings} quiet={pathname === '/lich'} />
       {!chao && <AgentPanel />}
       {!chao && <AgentNudge />}
       <CommandPalette open={palette} onClose={() => setPalette(false)} />

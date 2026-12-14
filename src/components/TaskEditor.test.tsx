@@ -544,7 +544,8 @@ describe('TaskEditor: điểm gắn trên Lịch và Hộp việc', () => {
       </MemoryRouter>,
     );
 
-    const ev = screen.getByRole('button', { name: /Đọc tài liệu/ });
+    // khối trên lưới (dòng "Tiếp theo …" cũng là nút cùng tên khi chạy trước 10:00)
+    const ev = screen.getAllByRole('button', { name: /Đọc tài liệu/ }).find((b) => b.closest('.ev'))!;
     ev.focus();
     expect(ev).toHaveFocus();
     await user.keyboard('e');
@@ -572,11 +573,14 @@ describe('TaskEditor: điểm gắn trên Lịch và Hộp việc', () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByRole('button', { name: /Họp tổng kết/ }));
+    // Lịch mới: ô ngày ở Tháng mở ngày đó; bấm khối mở chi tiết, "Sửa chi tiết" mở trình sửa; khay mở bằng nút Chưa xếp giờ
+    await user.click(screen.getByRole('button', { name: /Mở ngày .*hôm nay/ }));
+    await user.click(screen.getAllByRole('button', { name: /Họp tổng kết/ }).find((b) => b.closest('.ev'))!);
+    await user.click(screen.getByRole('button', { name: 'Sửa chi tiết' }));
     expect(screen.getByRole('dialog', { name: 'Sửa việc' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Hủy' }));
 
-    await user.click(screen.getByRole('tab', { name: 'Ngày' }));
+    await user.click(screen.getByRole('button', { name: /^Chưa xếp giờ/ }));
     await user.click(screen.getByRole('button', { name: 'Sửa “Gọi điện xác nhận”' }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     expect((within(dlg).getByLabelText('Tên việc') as HTMLInputElement).value).toBe('Gọi điện xác nhận');

@@ -56,20 +56,22 @@ interface Props {
   labels: Label[];
   variant: 'sheet' | 'dialog';
   onSlotPreview?: (slot: CalendarSlot | null) => void;
+  /** điền sẵn từ câu đã gõ ở bảng Thêm việc; có thì bỏ qua bản nháp cũ */
+  initial?: { title: string; labelId?: string; urgent?: boolean; due?: string };
   onSave: (task: NewTask) => void;
   onClose: () => void;
 }
 
-export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave, onClose }: Props) {
+export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, initial, onSave, onClose }: Props) {
   const inbox = !slot;
-  const [restored] = useState(() => (keptDraft && keptDraft.inbox === !slot ? keptDraft : null));
-  const [title, setTitle] = useState(restored?.title ?? '');
+  const [restored] = useState(() => (!initial && keptDraft && keptDraft.inbox === !slot ? keptDraft : null));
+  const [title, setTitle] = useState(initial?.title ?? restored?.title ?? '');
   const [date, setDate] = useState(slot?.date ?? '');
   const [start, setStart] = useState(() => (slot ? fmtClock(slot.start) : ''));
   const [duration, setDuration] = useState(() => (slot ? String(slot.duration) : restored?.duration ?? '30'));
   const [labelId, setLabelId] = useState(
     () =>
-      labels.find((label) => label.id === restored?.labelId)?.id ??
+      labels.find((label) => label.id === (initial?.labelId ?? restored?.labelId))?.id ??
       labels.find((label) => label.id === 'canhan')?.id ??
       labels[0]?.id ??
       'canhan',
@@ -81,9 +83,9 @@ export function CalendarQuickAdd({ slot, labels, variant, onSlotPreview, onSave,
   const [linkError, setLinkError] = useState('');
   const [subtasks, setSubtasks] = useState<Subtask[]>(restored?.subtasks ?? []);
   const [subInput, setSubInput] = useState('');
-  const [due, setDue] = useState(restored?.due ?? '');
+  const [due, setDue] = useState(initial?.due ?? restored?.due ?? '');
   const [dueTime, setDueTime] = useState(restored?.dueTime ?? '');
-  const [urgent, setUrgent] = useState(restored?.urgent ?? false);
+  const [urgent, setUrgent] = useState(initial?.urgent ?? restored?.urgent ?? false);
   const [remind, setRemind] = useState(restored?.remind ?? '');
   const notify = notifyOf(useStore((s) => s.data));
 
