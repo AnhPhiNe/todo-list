@@ -220,8 +220,7 @@ body.calDragging .hbar{display:none!important}
   .mNum{font-size:16px}
   .mCell.isToday .mNum{width:28px;height:28px;margin:-3px 0 0;align-self:center}
   .plant{position:static;width:18px;height:18px;margin-top:2px}
-  .mList{margin-top:2px;align-items:center}
-  .mList i{border:0;padding:0;font-size:11px;color:var(--dim)}
+  .mList{display:none}
 }
 @media (max-width:1180px) and (min-width:901px){.trayTog span{display:none}.calTools .u-tabs{margin:0 4px}.calBody.withTray{grid-template-columns:minmax(0,1fr) 270px}.calHead h1{font-size:38px}}
 @media (max-width:360px){.pg-lich.mob .calHead .range{display:none}}

@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 TODAY = date(2026, 12, 13)
 SCENES = ['dawn', 'day', 'sunset', 'rain', 'night']
 THS = ['binh-thuong', 'trung-gio', 'qua-han', 'qua-tai', 'trong']
-NOW = 840
+NOW = 1065  # 17:45 như mockup
 
 
 def iso(d): return d.isoformat()
@@ -53,15 +53,16 @@ def build(th):
         add(ti, l, du, w1 + timedelta(days=k), st)
     if th == 'qua-tai':
         add('Ca làm thêm ở quán', 'viec', 180, TODAY, 1140)
-        add('Viết báo cáo thực tập', 'viec', 240, TODAY, 540)
+        add('Viết báo cáo thực tập', 'viec', 240, TODAY, 1140)
         add('Sửa slide theo góp ý', 'hoc', 60, TODAY, 750)
     if th == 'trung-gio':
-        add('Họp với nhóm thiết kế', 'viec', 45, TODAY, 1050)
-        add('Luyện nghe đề 4', 'hoc', 45, TODAY, 1050)
-    # việc đang diễn ra, kế tiếp, lỡ chiều nay
-    add('Gọi điện chốt tiến độ với nhóm thiết kế', 'viec', 45, TODAY, 840)
-    add('Rà soát biểu đồ báo cáo', 'viec', 30, TODAY, 915)
-    add('Đi chợ', 'canhan', 45, TODAY, 1020)
+        add('Họp nhóm đồ án qua Meet', 'hoc', 45, TODAY, 1050)
+    # hôm nay như mockup: hai việc lỡ chiều nay, một việc đang diễn ra, hai việc sắp tới
+    add('Đọc tài liệu đồ án', 'hoc', 90, TODAY, 840)
+    add('Sửa slide thuyết trình', 'hoc', 90, TODAY, 840)
+    add('Luyện nghe đề 4', 'hoc', 45, TODAY, 1050)
+    add('Đi bộ ven hồ', 'sk', 30, TODAY, 1110)
+    add('Tổng kết tuần', 'canhan', 30, TODAY, 1230)
     if th == 'qua-han':
         add('Gửi bản báo giá', 'viec', 30, TODAY, 780)
     # vài việc chưa xếp giờ
