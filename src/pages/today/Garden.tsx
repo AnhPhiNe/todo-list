@@ -14,25 +14,21 @@ export function habitColor(h: Habit, i: number, labels: Label[]): string {
   return l && !l.core ? l.color : PALETTE[i % PALETTE.length].hex;
 }
 
-function Flower({ on, color }: { on: boolean; color: string }) {
+/** Nụ hoa của mockup chốt: viền khi chưa xong, năm cánh đặc kèm dấu tích khi đã xong (màu theo nhấn của cảnh). */
+function Flower({ on }: { on: boolean }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 52 64" className="hn-flower">
-      <g className="plant">
-        <path d="M25 60Q29 38 25 21M26 52Q12 53 8 38Q25 40 26 52M27 45Q30 32 44 32Q42 46 27 45" fill="#95c9a8" stroke="#93bba1" />
-        {on ? (
-          <>
-            {Array.from({ length: 8 }, (_, j) => (
-              <path key={j} transform={`rotate(${j * 45} 25 21)`} fill={color} stroke="#8c4a5833" d="M25 23Q13 4 22 2Q25 1 25 5Q29 -2 31 6Q32 11 25 23" />
-            ))}
-            <circle cx="25" cy="21" r="6" fill="#ffe7a0" stroke="#b96c39" />
-          </>
-        ) : (
-          <>
-            <path d="M25 31Q12 26 16 11L25 17L34 11Q38 26 25 31" stroke="none" fill={color} />
-            <path fill="#97c6a4" stroke="none" d="M25 33L14 23L25 28L37 23Z" />
-          </>
-        )}
-      </g>
+    <svg aria-hidden="true" viewBox="0 0 32 32" className="hn-flower" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      {on ? (
+        <>
+          {Array.from({ length: 5 }, (_, j) => (
+            <path key={j} transform={`rotate(${j * 72} 16 16)`} fill="currentColor" stroke="none" d="M16 17C10 13 9 3 14 3L16 4.5L18 3C23 3 22 13 16 17" />
+          ))}
+          <circle cx="16" cy="16" r="8" fill="currentColor" stroke="none" />
+          <path stroke="#372737" strokeWidth="2" d="m11.5 16 3.3 3.3 6-6.3" />
+        </>
+      ) : (
+        <path d="M16 28Q3 23 5 11L11 13L16 4L21 13L27 11Q29 23 16 28ZM16 28Q17 18 5 11M16 28Q15 18 27 11" />
+      )}
     </svg>
   );
 }
@@ -81,9 +77,8 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
         onClick={() => water(h)}
         data-key={i + 1}
       >
-        {mobile ? <Bud on={on} color={color} /> : <Flower on={on} color={color} />}
+        {mobile ? <Bud on={on} color={color} /> : <Flower on={on} />}
         {!mobile && <span>{h.name}</span>}
-        {!mobile && on && <span className="hn-check"><Icon name="check" /></span>}
       </button>
     );
   });
@@ -115,7 +110,7 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
   }
 
   return (
-    <div className="hn-garden" id="garden">
+    <div className={'hn-garden' + (n ? '' : ' empty')} id="garden">
       <button type="button" className="hn-habit" onClick={onOpen}>
         <span>
           Thói quen <Icon name="chevR" />
