@@ -1,0 +1,369 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CalendarQuickAdd } from '../../components/CalendarQuickAdd';
+import { GoogleBusyNotice } from '../../components/GoogleBusyNotice';
+import { Icon } from '../../components/Icon';
+import { QUICK_PLAN_LABEL, SCHEDULE_LABEL, UNSCHEDULED_TITLE } from '../../lib/labels';
+import { fmtClock, fmtDuration, fromIso, WEEKDAY_LONG, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
+import { CAP } from '../../lib/calendar';
+import { dayLoad } from '../../lib/lichModel';
+import { useAssistant } from '../../store/assistant';
+import { useStore } from '../../store/store';
+import { useHorizontalSwipe } from '../../mobile/useSwipeX';
+import { DayMark, IconButton, Tabs } from '../../ui';
+import { MonthGrid } from './MonthGrid';
+import { LichSheets, TrayList } from './Sheets';
+import { TimeGrid } from './TimeGrid';
+import { UndoBar } from './UndoBar';
+import { useLich, type LichView as View, type Lich, type Pv } from './useLich';
+import './lich.css';
+
+const endClock = (m: number) => (m >= 1440 ? '24:00' : fmtClock(m));
+const wk = (d: IsoDate) => WEEKDAY_SHORT[weekday(d)];
+const dmy = (d: IsoDate) => `${Number(d.slice(8))} tháng ${Number(d.slice(5, 7))}`;
+
+/** Bóng khối khi kéo: hiện khung giờ, báo trùng TRƯỚC khi thả. */
+function Ghost({ pv }: { pv: Pv }) {
+  let body;
+  let cls = 'ghost';
+  let style: React.CSSProperties;
+  if (pv.k === 'mo' || !pv.rect) {
+    cls += ' off';
+    style = { left: pv.point.x + 12, top: pv.point.y + 12 };
+    const text =
+      pv.off === 'inbox' ? 'Thả để đưa về Hộp việc' : pv.off === 'tray' ? 'Thả để bỏ giờ, giữ ngày' : pv.k === 'mo' ? (pv.date ? `Dời sang ${wk(pv.date)} ${dmy(pv.date)}` : 'Thả vào ô ngày để dời') : 'Thả vào lưới để đặt giờ';
+    body = (
+      <>
+        <b>{pv.title}</b>
+        <small>{text}</small>
+      </>
+    );
+  } else {
+    const end = pv.start! + pv.duration!;
+    const hit = pv.hit[0];
+    if (hit) cls += ' clash';
+    style = { left: pv.rect.left, top: pv.rect.top, width: pv.rect.width, height: pv.rect.height };
+    body = (
+      <>
+        <b>
+          {fmtClock(pv.start!)}–{endClock(end)}
+          {pv.k === 'rz' ? ` · ${fmtDuration(pv.duration!)}` : ''}
+        </b>
+        {pv.rect.height > 44 && <small>{pv.title}</small>}
+        <span className="ghostTip">
+          <Icon name={hit ? 'flag' : 'check'} />
+          {hit ? `Đè lên “${hit.title}”` : 'Giờ này trống'}
+        </span>
+      </>
+    );
+  }
+  return createPortal(
+    <div className="pg-lich" style={{ display: 'contents' }}>
+      <div className={cls} style={{ ...style, ['--c' as string]: pv.color }} aria-hidden="true">
+        {body}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function MoreMenu({ L }: { L: Lich }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', off);
+    document.addEventListener('keydown', off);
+    return () => {
+      document.removeEventListener('pointerdown', off);
+      document.removeEventListener('keydown', off);
+    };
+  }, [open]);
+  const run = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div className="lcMore" ref={ref}>
+      <IconButton icon="more" aria-label="Thêm tùy chọn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+      {open && (
+        <div className="lcMenu" role="menu">
+          <button type="button" role="menuitem" onClick={run(L.api.askPlan)}>
+            <Icon name="firefly" />
+            {SCHEDULE_LABEL}
+          </button>
+          <button type="button" role="menuitem" onClick={run(L.api.quickPlan)}>
+            <Icon name="clock" />
+            {QUICK_PLAN_LABEL}
+          </button>
+          {L.missed.length > 0 && (
+            <button type="button" role="menuitem" onClick={run(L.api.rescue)}>
+              <Icon name="back" />
+              Dời việc lỡ vào hôm nay
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function rangeText(L: Lich): string {
+  const { view, days, selDay, td } = L;
+  if (view === 'm') return `Tháng ${Number(selDay.slice(5, 7))}, ${selDay.slice(0, 4)}`;
+  if (days.length === 1) return `${WEEKDAY_LONG[weekday(days[0])]}, ${dmy(days[0])}${days[0] === td ? ' · hôm nay' : ''}`;
+  const a = days[0];
+  const b = days[days.length - 1];
+  return `${Number(a.slice(8))}${a.slice(5, 7) !== b.slice(5, 7) ? '/' + Number(a.slice(5, 7)) : ''} – ${dmy(b)}`;
+}
+
+/** Dòng trạng thái: đang làm, tiếp theo, việc bị lỡ. */
+function NowText({ L }: { L: Lich }) {
+  const { live, next, missed, api, now, data } = L;
+  const first = live[0];
+  const bits = [];
+  if (live.length > 1) {
+    bits.push(
+      <button key="live" type="button" className="nt live clash" onClick={() => api.openDetail(first.id)}>
+        <i />
+        Đang làm <b>{first.title}</b>
+        <span className="cw">trùng giờ với</span>
+        <b>{live[1].title}</b>
+      </button>,
+    );
+  } else if (first) {
+    bits.push(
+      <button key="live" type="button" className="nt live" onClick={() => api.openDetail(first.id)}>
+        <i />
+        Đang làm <b>{first.title}</b>
+        <em>còn {fmtDuration(first.start + first.duration - now)}</em>
+      </button>,
+    );
+  }
+  if (next) {
+    bits.push(
+      <button key="next" type="button" className="nt next" onClick={() => api.openDetail(next.id)}>
+        Tiếp theo{' '}
+        <b>
+          {fmtClock(next.start ?? 0)} {next.title}
+        </b>
+      </button>,
+    );
+  }
+  if (missed.length) {
+    bits.push(
+      <button key="miss" type="button" className="nt miss" aria-label={`${missed.length} việc bị lỡ, dời vào giờ trống`} onClick={api.rescue}>
+        {missed.length} việc bị lỡ<u> · Dời vào giờ trống</u>
+      </button>,
+    );
+  }
+  void data;
+  if (!bits.length) return <p className="nowText" />;
+  return (
+    <p className="nowText">
+      {bits.flatMap((b, i) => (i ? [<span key={'s' + i} className="sep" aria-hidden="true" />, b] : [b]))}
+    </p>
+  );
+}
+
+/** Mobile: dải 7 ngày của tuần đang xem, ngày quá sức có chấm đỏ. */
+function Strip7({ L }: { L: Lich }) {
+  const { selDay, days, td, now, evsOn, api } = L;
+  const monday = (() => {
+    const d = fromIso(selDay);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d;
+  })();
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  return (
+    <div className="strip7" role="group" aria-label="Chọn ngày trong tuần">
+      {week.map((d) => {
+        const n = evsOn(d).length;
+        const over = dayLoad(evsOn(d), d, td, now) > CAP;
+        return (
+          <button key={d} type="button" aria-pressed={days.includes(d)} aria-current={d === td ? 'date' : undefined} aria-label={`${wk(d)} ${dmy(d)}${d === td ? ', hôm nay' : ''}${over ? ', quá sức' : ''}`} onClick={() => api.setSelDay(d)}>
+            <small>{wk(d)}</small>
+            {d === td ? <DayMark className="sd">{Number(d.slice(8))}</DayMark> : <b>{Number(d.slice(8))}</b>}
+            <i className={over ? 'over' : ''}>{'•'.repeat(Math.min(n, 3))}</i>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Rail({ L }: { L: Lich }) {
+  return (
+    <aside className="lcTray" data-tray-drop aria-label="Chưa xếp giờ">
+      <section className="card">
+        <h2>
+          {UNSCHEDULED_TITLE} <small>{L.tray.length}</small>
+        </h2>
+        <p className="quiet">Kéo vào khung trống, hoặc bấm Xếp để Nhịp gợi ý giờ.</p>
+        <TrayList L={L} />
+      </section>
+    </aside>
+  );
+}
+
+/** Trang Lịch dùng chung cho máy tính và điện thoại; khác nhau ở chế độ xem (7 ngày hay 3 ngày), dải 7 ngày và bảng trượt. */
+export function LichView() {
+  const L = useLich();
+  const { view, mobile, api, td, pv, drag, tray, selDay, days } = L;
+  const swipe = useHorizontalSwipe({ enabled: mobile && !drag, onSwipe: api.step });
+  const scrolled = useRef(false);
+
+  // mở trang hoặc đổi cách xem: cuộn tới vạch "bây giờ"
+  useEffect(() => {
+    if (view === 'm') return;
+    const id = requestAnimationFrame(() => {
+      const box = document.querySelector<HTMLElement>('.pg-lich .gScroll');
+      const n = document.querySelector<HTMLElement>('.pg-lich .nowLine') ?? document.querySelector<HTMLElement>('.pg-lich .ev:not(.done)');
+      if (!box || !n) return;
+      box.scrollTop = Math.max(0, n.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight * 0.3);
+    });
+    scrolled.current = true;
+    return () => cancelAnimationFrame(id);
+  }, [view, days[0]]);
+
+  // ?them=1 từ menu tạo nhanh trên thanh bên
+  const { sp, setSp } = L;
+  useEffect(() => {
+    if (sp.get('them') !== '1') return;
+    api.openNew();
+    const params = new URLSearchParams(sp);
+    params.delete('them');
+    setSp(params, { replace: true });
+  }, [sp, setSp, api]);
+
+  // phím tắt: N thêm việc, E sửa, Delete xóa, Esc đóng
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (
+        e.defaultPrevented || e.isComposing || !el || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable ||
+        e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[aria-modal="true"]') || useAssistant.getState().panelOpen
+      )
+        return;
+      const k = e.key.toLowerCase();
+      const id = el.closest<HTMLElement>('.ev[data-id]')?.dataset.id ?? L.selId;
+      if (k === 'n') {
+        e.preventDefault();
+        api.openNew();
+      } else if (k === 'e' && el.tagName !== 'BUTTON' && id && L.tasksById.has(id)) {
+        e.preventDefault();
+        api.setSheet({ k: 'edit', id });
+      } else if (e.key === 'Delete' && id && el.tagName !== 'BUTTON' && L.tasksById.has(id)) {
+        e.preventDefault();
+        api.remove(id);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  const viewItems = mobile
+    ? ([['d', 'Ngày'], ['3', '3 ngày'], ['m', 'Tháng']] as const)
+    : ([['d', 'Ngày'], ['w', '7 ngày'], ['m', 'Tháng']] as const);
+  const liftId = drag && 'id' in drag.item ? drag.item.id : null;
+  const overDay = pv?.k === 'mo' ? (pv.date ?? null) : null;
+  const trayOpen = L.trayOpen && !mobile;
+  const dayOver = view === 'd' && mobile && dayLoad(L.evsOn(selDay), selDay, td, L.now) > CAP;
+
+  return (
+    <div className={'pg-lich v' + view + (mobile ? ' mob' : '')} {...(mobile ? swipe : {})}>
+      <header className="calHead">
+        <div className="headL">
+          <h1>Lịch</h1>
+          <p className="range">{rangeText(L)}</p>
+        </div>
+        <div className="calTools">
+          {!mobile && (
+            <div className="navPills" role="group" aria-label="Chuyển khoảng ngày">
+              <IconButton icon="chevL" round={false} aria-label="Trước" onClick={() => api.step(-1)} />
+              <button type="button" className="pillTxt" onClick={api.goToday}>
+                Hôm nay
+              </button>
+              <IconButton icon="chevR" round={false} aria-label="Sau" onClick={() => api.step(1)} />
+            </div>
+          )}
+          <Tabs<View> aria-label="Cách xem" items={viewItems.map(([key, label]) => ({ key, label }))} value={view} onChange={api.setView} />
+          <button
+            type="button"
+            className="pillTxt trayTog"
+            aria-expanded={mobile ? undefined : trayOpen}
+            aria-label={`${UNSCHEDULED_TITLE}, ${tray.length} việc`}
+            data-tour="tray"
+            onClick={() => (mobile ? api.setSheet({ k: 'tray' }) : api.setTrayOpen((v) => !v))}
+          >
+            <Icon name="tray" />
+            {!mobile && <span>{UNSCHEDULED_TITLE}</span>}
+            <b>{tray.length}</b>
+          </button>
+          {mobile && selDay !== td && days[0] !== td && (
+            <button type="button" className="pillTxt" onClick={api.goToday}>
+              Hôm nay
+            </button>
+          )}
+          <MoreMenu L={L} />
+        </div>
+      </header>
+      <GoogleBusyNotice date={selDay} blocks={L.busyBlocks} />
+      <NowText L={L} />
+      {dayOver && (
+        <button type="button" className="nt over" onClick={() => api.setSheet({ k: 'lighten', date: selDay })}>
+          Hôm nay quá sức<u> · Nhẹ bớt</u>
+        </button>
+      )}
+      {mobile && view !== 'm' && <Strip7 L={L} />}
+      <div className={'calBody' + (trayOpen ? ' withTray' : '')}>
+        <div className={'calGrid' + (view === 'm' ? ' isMonth' : '')}>
+          {view === 'm' ? <MonthGrid L={L} liftId={liftId} over={overDay} /> : <TimeGrid L={L} liftId={liftId} />}
+        </div>
+        {trayOpen && <Rail L={L} />}
+      </div>
+      <UndoBar onPush={api.pushDown} />
+      <LichSheets L={L} />
+      {L.newSlot && (
+        <CalendarQuickAdd
+          slot={L.newSlot}
+          labels={L.data.labels}
+          variant={mobile ? 'sheet' : 'dialog'}
+          onSlotPreview={L.setDraftPreview}
+          onSave={({ title, labelId, duration, slot, repeat, note, links, subtasks, due, dueTime, urgent, remind }) => {
+            useStore.getState().addTask(
+              {
+                title,
+                labelId,
+                duration,
+                ...(slot ? { date: slot.date, start: slot.start, status: 'scheduled' as const } : {}),
+                ...(note ? { note } : {}),
+                ...(links?.length ? { links } : {}),
+                ...(subtasks?.length ? { subtasks } : {}),
+                ...(due ? { due } : {}),
+                ...(due && dueTime !== undefined ? { dueTime } : {}),
+                ...(urgent ? { urgent: true } : {}),
+                ...(remind !== undefined ? { remind } : {}),
+              },
+              repeat,
+            );
+            if (slot) {
+              api.setSelDay(slot.date);
+              if (view === 'm') api.setView('d');
+            }
+            L.closeDraft();
+          }}
+          onClose={L.closeDraft}
+        />
+      )}
+      {pv && <Ghost pv={pv} />}
+    </div>
+  );
+}

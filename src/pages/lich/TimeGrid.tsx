@@ -1,0 +1,230 @@
+import { memo, type KeyboardEvent, type PointerEvent } from 'react';
+import { Icon } from '../../components/Icon';
+import { layoutLanesMin } from './lanes';
+import { CAP, type Ev } from '../../lib/calendar';
+import { dayLoad, fitTasks, VIEW_FROM, VIEW_TO } from '../../lib/lichModel';
+import { fmtClock, fmtDuration, fmtDurationShort, fromIso, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
+import { DayMark } from '../../ui';
+import { ppmOf, type Lich } from './useLich';
+
+const endClock = (m: number) => (m >= 1440 ? '24:00' : fmtClock(m));
+const wk = (d: IsoDate) => WEEKDAY_SHORT[weekday(d)];
+
+interface Props {
+  L: Lich;
+  /** id việc đang được nhấc lên (đang kéo) */
+  liftId: string | null;
+}
+
+function TimeGridBase({ L, liftId }: Props) {
+  const { view, mobile, days, early, late, td, now, selId, api, evsOn, labelOf, tasksById, begin, movedRef, tray, keyMove } = L;
+  const k = ppmOf(view, mobile);
+  const a = early ? 0 : VIEW_FROM;
+  const b = late ? 1440 : VIEW_TO;
+  const H = (b - a) * k;
+  const hours: number[] = [];
+  for (let h = Math.ceil(a / 60); h < b / 60; h++) hours.push(h);
+  const hasEarly = days.some((d) => evsOn(d).some((e) => e.start < VIEW_FROM));
+  const hasLate = days.some((d) => evsOn(d).some((e) => e.start + e.duration > VIEW_TO));
+  const showNow = days.includes(td) && now >= a && now <= b;
+  const compactHead = mobile && (view === 'd' || view === '3');
+
+  const startDrag = (e: PointerEvent, item: Parameters<typeof begin>[1]) => begin(e, item);
+
+  const onEvDown = (e: PointerEvent<HTMLElement>, ev: Ev) => {
+    if (ev.done || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('.rz')) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    startDrag(e, { k: 'mv', id: ev.id, grab: (e.clientY - r.top) / k });
+  };
+  const onKey = (e: KeyboardEvent<HTMLElement>, ev: Ev) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      api.openDetail(ev.id);
+      return;
+    }
+    if (ev.done) return;
+    if (keyMove(e, ev.id)) e.preventDefault();
+  };
+
+  return (
+    <div className={'g' + view + ' n' + days.length + (compactHead ? ' headless' : '')} data-testid="grid">
+      <div className="gHead">
+        <div className="gutter" />
+        {days.map((d) => {
+          const evs = evsOn(d);
+          const load = dayLoad(evs, d, td, now);
+          const over = load > CAP;
+          return (
+            <div
+              key={d}
+              className={'dHead' + (d === td ? ' isToday' : '') + (d < td ? ' past' : '')}
+              title={`Đã xếp ${fmtDuration(load)} / ${fmtDuration(CAP)}`}
+            >
+              <button
+                type="button"
+                className="dName"
+                aria-label={`Xem ngày ${wk(d)} ${fromIso(d).getDate()}/${fromIso(d).getMonth() + 1}${d === td ? ', hôm nay' : ''}`}
+                aria-current={d === td ? 'date' : undefined}
+                onClick={() => api.goDay(d, 'd')}
+              >
+                <small>{wk(d)}</small>
+                {d === td ? <DayMark className="dm">{fromIso(d).getDate()}</DayMark> : <b>{fromIso(d).getDate()}</b>}
+              </button>
+              {over ? (
+                <button type="button" className="overTag" aria-label={`Đã xếp ${fmtDuration(load)}, quá sức chứa ${fmtDuration(CAP)}. Nhẹ bớt`} onClick={() => api.setSheet({ k: 'lighten', date: d })}>
+                  Quá sức · {fmtDurationShort(load)}
+                </button>
+              ) : (
+                load > 0 && <span className="meter" aria-hidden="true"><i style={{ width: `${Math.min(100, (load / CAP) * 100)}%` }} /></span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="gScroll">
+        <button type="button" className="fold top" aria-expanded={early} onClick={() => api.toggleFold('early')}>
+          <Icon name={early ? 'chevU' : 'chevD'} />
+          {early ? 'Gập 0:00–6:00' : `0:00–6:00${hasEarly ? ' · có việc' : ''} · mở`}
+        </button>
+        <div className="gBody" style={{ height: H }}>
+          <div className="gutter">
+            {hours.map((h) => (
+              <span key={h} className={days.includes(td) && Math.abs(h * 60 - now) < 20 ? 'hide' : undefined} style={{ top: (h * 60 - a) * k }}>
+                {h}:00
+              </span>
+            ))}
+            {showNow && (
+              <b className="nowTag" style={{ top: (now - a) * k }}>
+                {fmtClock(now)}
+              </b>
+            )}
+          </div>
+          {days.map((d) => {
+            const list = evsOn(d).filter((e) => e.start + e.duration > a && e.start < b);
+            const laid = layoutLanesMin(list);
+            const gaps = L.freeGapsOn(d).filter((g) => g.start >= a && g.end <= b);
+            return (
+              <div
+                key={d}
+                className={'col' + (d === td ? ' isToday' : '') + (d < td ? ' past' : '')}
+                data-day={d}
+                data-from={a}
+                data-ppm={k}
+                style={{ ['--hour' as string]: `${60 * k}px`, ['--off' as string]: `${(Math.ceil(a / 60) * 60 - a) * k}px` }}
+                onPointerDown={(e) => {
+                  const t = e.target as HTMLElement;
+                  if (t.closest('.ev') || e.button !== 0) return;
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const m = a + (e.clientY - r.top) / k;
+                  startDrag(e, { k: 'new', date: d, s0: Math.max(0, Math.min(1425, Math.round((m - 7) / 15) * 15)) });
+                }}
+                onDoubleClick={(e) => {
+                  const t = e.target as HTMLElement;
+                  if (t.closest('.ev') || t.closest('.free')) return;
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const m = a + (e.clientY - r.top) / k;
+                  api.openDraftAt({ date: d, start: Math.max(0, Math.min(1410, Math.round((m - 7) / 15) * 15)), duration: 30 });
+                }}
+              >
+                {gaps.map((g) => {
+                  const fit = fitTasks(tray, g.end - g.start).length;
+                  return (
+                    <button
+                      type="button"
+                      key={g.start}
+                      className="free"
+                      data-free={`${d}|${g.start}|${g.end}`}
+                      style={{ top: (g.start - a) * k + 2, height: (g.end - g.start) * k - 4 }}
+                      aria-label={`Trống ${fmtClock(g.start)} đến ${fmtClock(g.end)}, ${fit} việc vừa`}
+                      onClick={() => api.setSheet({ k: 'free', date: d, s: g.start, e: g.end })}
+                    >
+                      <span>
+                        <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1" /></svg>
+                        {view === 'd' ? `Trống ${fmtDurationShort(g.end - g.start)}${fit ? ` · ${fit} việc vừa` : ''}` : `+ ${fmtDurationShort(g.end - g.start)}`}
+                      </span>
+                    </button>
+                  );
+                })}
+                {laid.map(({ ev, lane, lanes }) => {
+                  const task = tasksById.get(ev.id);
+                  const clashing = !ev.done && L.blockedOn(d).some((o) => o.id !== ev.id && !o.done && o.start < ev.start + ev.duration && ev.start < o.start + o.duration);
+                  const missed = L.isMissedEv(ev);
+                  const liveNow = L.isLive(ev);
+                  const top = (Math.max(ev.start, a) - a) * k;
+                  const ht = Math.max(22, (Math.min(ev.start + ev.duration, b) - Math.max(ev.start, a)) * k - 3);
+                  const cls =
+                    'ev' + (ev.done ? ' done' : '') + (clashing ? ' clash' : '') + (missed ? ' missed' : '') + (liveNow ? ' live' : '') + (task?.repeatSeriesId ? ' rep' : '') +
+                    (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (lanes > 1 ? ' lane' : '') + (liftId === ev.id ? ' lifting' : '');
+                  return (
+                    <div
+                      key={ev.id}
+                      className={cls}
+                      tabIndex={0}
+                      role="button"
+                      data-id={ev.id}
+                      aria-label={`${ev.title}, ${fmtClock(ev.start)} đến ${endClock(ev.start + ev.duration)}${clashing ? ', trùng giờ' : ''}${missed ? ', bị lỡ' : ''}. Mũi tên để dời, Enter để mở`}
+                      style={{ ['--c' as string]: labelOf(ev.labelId).color, top, height: ht, left: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}
+                      onPointerDown={(e) => onEvDown(e, ev)}
+                      onClick={() => {
+                        if (movedRef.current) return;
+                        api.openDetail(ev.id);
+                      }}
+                      onDoubleClick={(e) => {
+                        if ((e.target as HTMLElement).closest('.rz')) return;
+                        api.setSheet({ k: 'edit', id: ev.id });
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        api.openDetail(ev.id);
+                      }}
+                      onKeyDown={(e) => onKey(e, ev)}
+                    >
+                      <b>
+                        {ev.done && <Icon name="check" />}
+                        {ev.title}
+                      </b>
+                      <small>
+                        {fmtClock(ev.start)}–{endClock(ev.start + ev.duration)}
+                        {task?.repeatSeriesId && <Icon name="repeat" />}
+                      </small>
+                      {clashing ? <em className="flag">Trùng giờ</em> : missed ? <em className="flag miss">Bị lỡ</em> : null}
+                      {!ev.done && (
+                        <span
+                          className="rz"
+                          aria-hidden="true"
+                          title="Kéo để đổi thời lượng"
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            if (e.button === 0) startDrag(e, { k: 'rz', id: ev.id });
+                          }}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+                {L.newPreview?.date === d && (
+                  <div className="draft" style={{ top: (L.newPreview.start - a) * k, height: Math.max(22, L.newPreview.duration * k - 3) }} aria-hidden="true">
+                    {fmtClock(L.newPreview.start)}–{endClock(L.newPreview.start + L.newPreview.duration)}
+                  </div>
+                )}
+                {d === td && now >= a && now <= b && (
+                  <div className="nowLine" style={{ top: (now - a) * k }}>
+                    <i />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <button type="button" className="fold bottom" aria-expanded={late} onClick={() => api.toggleFold('late')}>
+          <Icon name={late ? 'chevD' : 'chevU'} />
+          {late ? 'Gập 23:00–24:00' : `23:00–24:00${hasLate ? ' · có việc' : ''} · mở`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const keys: Array<keyof Lich> = ['view', 'mobile', 'days', 'early', 'late', 'td', 'now', 'selId', 'evsOn', 'blockedOn', 'labelOf', 'tray', 'newPreview'];
+export const TimeGrid = memo(TimeGridBase, (p, n) => p.liftId === n.liftId && keys.every((key) => p.L[key] === n.L[key]));

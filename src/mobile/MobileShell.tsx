@@ -34,6 +34,7 @@ import { pageShowsUnscheduledCount } from '../lib/labels';
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
 import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
+import { isBarToast } from '../components/Toast';
 import './mobile.css';
 import './mobile-moi.css';
 
@@ -418,7 +419,7 @@ export function MobileShell() {
         </Suspense>
       </BottomSheet>
 
-      {toast && !settingsOpen && (
+      {toast && !settingsOpen && !(pathname === '/lich' && isBarToast(toast)) && (
         <div
           className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"

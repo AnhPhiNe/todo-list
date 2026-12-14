@@ -2,7 +2,12 @@ import { useEffect } from 'react';
 import { useStore } from '../store/store';
 
 /** Thông báo ngắn ở đáy màn hình, có nút Hoàn tác khi thao tác đảo ngược được. */
-export function Toast({ hidden = false }: { hidden?: boolean }) {
+/** `quiet`: trang có thanh Hoàn tác riêng (Lịch) thì ẩn các thông báo hoàn tác được, vẫn hiện lời nhắn thường. */
+export function isBarToast(t: { message: string; undoable?: boolean } | null | undefined) {
+  return Boolean(t && (t.undoable || t.message === 'Đã hoàn tác'));
+}
+
+export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; quiet?: boolean }) {
   const toast = useStore((s) => s.toast);
   const dismiss = useStore((s) => s.dismissToast);
   const undo = useStore((s) => s.undo);
@@ -13,7 +18,7 @@ export function Toast({ hidden = false }: { hidden?: boolean }) {
     return () => clearTimeout(id);
   }, [toast, dismiss]);
 
-  if (hidden) return null;
+  if (hidden || (quiet && isBarToast(toast))) return null;
   return (
     <div className={'toast' + (toast ? ' show' : '')} role="status" aria-live="polite">
       <span>{toast?.message}</span>
