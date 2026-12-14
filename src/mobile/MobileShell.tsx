@@ -38,10 +38,10 @@ import './mobile.css';
 import './mobile-moi.css';
 
 const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
-  { path: '/hom-nay', name: 'Hôm nay', icon: 'sun' },
+  { path: '/hom-nay', name: 'Hôm nay', icon: 'horizon' },
   { path: '/hop-viec', name: 'Hộp việc', icon: 'inbox' },
   { path: '/lich', name: 'Lịch', icon: 'cal' },
-  { path: '/tro-ly', name: 'Trợ lý Nhịp', icon: 'firefly' },
+  { path: '/tro-ly', name: 'Trợ lý Nhịp', icon: 'spark' },
   { path: '/tap-trung', name: 'Tập trung', icon: 'timer' },
   { path: '/thoi-quen', name: 'Thói quen', icon: 'leaf' },
   { path: '/muc-tieu', name: 'Mục tiêu', icon: 'goal' },
@@ -258,12 +258,12 @@ export function MobileShell() {
       {/* Dock 5 mục: Hôm nay, Hộp việc, Thêm, Lịch, Trợ lý (kính --panel, nằm trong vùng ngón cái) */}
       {!chao && <nav className={`m-nav${isToday ? ' m-nav--today' : ''}`} aria-label="Điều hướng chính">
         {[
-          { path: '/hom-nay', label: 'Hôm nay', icon: 'sun' as MIconName },
+          { path: '/hom-nay', label: 'Hôm nay', icon: 'horizon' as MIconName },
           // trang đã tự hiện số việc chưa xếp giờ thì thanh dưới không lặp lại
           { path: '/hop-viec', label: 'Hộp việc', icon: 'inbox' as MIconName, badge: pageShowsUnscheduledCount(pathname) ? 0 : inboxCount },
           { path: '', label: 'Thêm', icon: 'plus' as MIconName },
           { path: '/lich', label: 'Lịch', icon: 'cal' as MIconName },
-          { path: '/tro-ly', label: 'Trợ lý', icon: 'firefly' as MIconName },
+          { path: '/tro-ly', label: 'Trợ lý', icon: 'spark' as MIconName },
         ].map((t) => {
           if (!t.path) {
             return (

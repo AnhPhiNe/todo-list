@@ -44,12 +44,12 @@ describe('canhHienTai', () => {
 });
 
 describe('dữ liệu cũ không có canh và hieuUng', () => {
-  it('mở bình thường, mặc định là auto (theo giờ) và light', () => {
+  it('mở bình thường, mặc định là auto (theo giờ) và full', () => {
     const cu = settingsSchema.parse({ glass: 'canbang', focusGoalMinutes: 120 });
     expect(cu.canh).toBeUndefined();
     expect(cu.hieuUng).toBeUndefined();
     expect(canhHienTai(cu, h(13))).toBe('day');
-    expect(hieuUngCuaSettings(cu)).toBe('light');
+    expect(hieuUngCuaSettings(cu)).toBe('full');
   });
 
   it('nhận giá trị mới và bỏ qua giá trị lạ về mặc định', () => {
@@ -58,7 +58,7 @@ describe('dữ liệu cũ không có canh và hieuUng', () => {
     expect(hieuUngCuaSettings(moi)).toBe('off');
     expect(hieuUngCuaSettings({ hieuUng: 'full' })).toBe('full');
     expect(canhHienTai({ canh: 'bat-ky' as never }, h(9))).toBe('day');
-    expect(hieuUngCuaSettings({ hieuUng: 'bat-ky' as never })).toBe('light');
+    expect(hieuUngCuaSettings({ hieuUng: 'bat-ky' as never })).toBe('full');
   });
 });
 
