@@ -36,7 +36,7 @@ import { useCalendarDraft } from '../../lib/useCalendarDraft';
 import { useClock } from '../../lib/useClock';
 import { haptic, moveByKey, snapMinutes, useDragMove, type DragPoint } from '../../lib/useDragMove';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
-import { addDays, ceilTo, fmtClock, fmtDuration, nowMinutes, startOfWeek, today as todayFn, weekday, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+import { addDays, ceilTo, fmtClock, fmtDuration, nowMinutes, today as todayFn, weekday, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import { moveSeriesFrom, moveSeriesIssue, stopSeriesFrom, updateSeriesFrom } from '../../store/repeat';
 import { makeId } from '../../store/seed';
 import { useStore } from '../../store/store';
@@ -180,8 +180,8 @@ export function useLich() {
     if (view === 'd') return [selDay];
     if (view === '3') return [selDay, addDays(selDay, 1), addDays(selDay, 2)];
     if (view === 'w') {
-      const w = startOfWeek(selDay);
-      return Array.from({ length: 7 }, (_, i) => addDays(w, i));
+      // 7 ngày bắt đầu từ ngày đang chọn (như mockup): mở trang là hôm nay đứng đầu
+      return Array.from({ length: 7 }, (_, i) => addDays(selDay, i));
     }
     return [selDay];
   }, [view, selDay]);

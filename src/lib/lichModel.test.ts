@@ -1,0 +1,54 @@
+import { toEv } from './calendar';
+import { dayLoad, dayWord, fitTasks, freeGaps, hitsAt, isMissed, lightenPlan, missedList, nextFreeIn, placeOptions, pushDownPlan, rescuePlan, CAP } from './lichModel';
+import type { Task } from '../store/types';
+
+const T = '2026-12-13';
+const task = (id: string, o: Partial<Task> = {}): Task => ({ id, title: id, labelId: 'hoc', duration: 60, status: 'scheduled', date: T, start: 600, createdAt: '2026-12-01', ...o });
+const evs = (ts: Task[]) => ts.map((t) => toEv(t)!).filter(Boolean);
+
+describe('lichModel', () => {
+  it('khung trống: bỏ phần đã qua của hôm nay, giữ khoảng >= 30 phút giữa 8:00 và 22:00', () => {
+    const g = freeGaps(evs([task('a', { start: 600, duration: 60 })]), '2026-12-14', T, 840);
+    expect(g[0]).toMatchObject({ start: 480, end: 600 });
+    expect(g[g.length - 1].end).toBe(1320);
+    const today = freeGaps(evs([task('a', { start: 900, duration: 60 })]), T, T, 840);
+    expect(today[0].start).toBeGreaterThanOrEqual(841);
+    expect(freeGaps([], '2026-12-12', T, 840)).toEqual([]);
+  });
+
+  it('sức chứa: quá 8 giờ thì dayLoad vượt CAP và Nhẹ bớt gợi ý dời việc sang ngày nhẹ nhất', () => {
+    const ts = [task('a', { duration: 180, start: 540 }), task('b', { duration: 180, start: 780 }), task('c', { duration: 90, start: 1000 }), task('d', { duration: 60, start: 1100 })];
+    expect(dayLoad(evs(ts), T, T, 0)).toBeGreaterThan(CAP);
+    const p = lightenPlan(T, ts, T, 0, () => false);
+    expect(p.pick.length).toBeGreaterThan(0);
+    expect(p.to).not.toBe(T);
+  });
+
+  it('lỡ: việc chưa xong đã qua giờ; rescue dời vào giờ trống đầu tiên, hôm nay trước', () => {
+    const ts = [task('late', { date: '2026-12-12', start: 600 }), task('now', { start: 480, duration: 30 })];
+    expect(missedList(ts, T, 840).map((t) => t.id).sort()).toEqual(['late', 'now']);
+    expect(isMissed(toEv(ts[0])!, T, 840)).toBe(true);
+    const plan = rescuePlan(ts, [], T, 840);
+    expect(plan).toHaveLength(2);
+    for (const m of plan) expect(m.date === T ? m.start : 9999).toBeGreaterThan(840);
+    expect(new Set(plan.map((m) => `${m.date}${m.start}`)).size).toBe(2);
+  });
+
+  it('trùng giờ: hitsAt tìm khối bị đè; pushDown đẩy các việc sau xuống liền kề', () => {
+    const a = evs([task('a', { start: 600, duration: 60 }), task('b', { start: 640, duration: 30 })]);
+    expect(hitsAt(a.filter((e) => e.id === 'b'), { id: 'a', date: T, start: 600, duration: 60 })).toHaveLength(1);
+    expect(hitsAt(a.filter((e) => e.id === 'b'), { id: 'a', date: T, start: 700, duration: 30 })).toHaveLength(0);
+    const m = pushDownPlan(a, { id: 'a', start: 600, duration: 60 });
+    expect(m.get('b')).toBe(660);
+  });
+
+  it('khay: việc vừa khung, gợi ý giờ có nhãn dày, giờ trống kế tiếp', () => {
+    const tray = [task('x', { status: 'inbox', date: undefined, start: undefined, duration: 30 }), task('y', { status: 'inbox', date: undefined, start: undefined, duration: 120, urgent: true })];
+    expect(fitTasks(tray, 45).map((t) => t.id)).toEqual(['x']);
+    const opts = placeOptions(tray[0], tray, [], T, 840);
+    expect(opts.length).toBeGreaterThan(0);
+    expect(opts.length).toBeLessThanOrEqual(5);
+    expect(nextFreeIn(evs([task('a', { date: '2026-12-14', start: 480, duration: 120 })]), '2026-12-14', T, 840, 30)).toBe(600);
+    expect(dayWord('2026-12-14', T, 'T2')).toBe('mai');
+  });
+});
