@@ -53,7 +53,7 @@ def build(th):
         add(ti, l, du, w1 + timedelta(days=k), st)
     if th == 'qua-tai':
         add('Ca làm thêm ở quán', 'viec', 180, TODAY, 1140)
-        add('Viết báo cáo thực tập', 'viec', 120, TODAY, 660)
+        add('Viết báo cáo thực tập', 'viec', 240, TODAY, 540)
         add('Sửa slide theo góp ý', 'hoc', 60, TODAY, 750)
     if th == 'trung-gio':
         add('Họp với nhóm thiết kế', 'viec', 45, TODAY, 1050)
