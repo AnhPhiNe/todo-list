@@ -1,0 +1,40 @@
+/* Nhịp · Cảnh theo giờ: token màu theo cảnh, tranh nền (SceneArt), chữ, bảng màu nhận diện và tâm trạng.
+ * Giá trị lấy từ mockup Bên hồ chiều (reports/ben-ho-chieu/ngay/canh-chung.css), đã đo lại trong trình duyệt.
+ * Không còn --acc2 và --glow: không đổ màu chuyển, không phát sáng.
+ *   --acc / --accInk   màu nhấn và chữ đặt trên nền màu nhấn
+ *   --panel / --panelEdge  tấm kính sau danh sách, lưới, bảng nổi và viền trong 1px
+ *   --scrim            màu phủ dưới chân tranh để chữ nổi
+ */
+:root,:root[data-canh=sunset]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#171c4294;--panelEdge:#ffe7c81f;--scrim:#120f2e}
+:root[data-canh=dawn]{--acc:#ffc6cf;--accInk:#341a26;--panel:#2a1f3fa3;--panelEdge:#ffd9e21f;--scrim:#24183a}
+:root[data-canh=day]{--acc:#ffe08a;--accInk:#2a2210;--panel:#1b2a48bf;--panelEdge:#ffffff26;--scrim:#16243f}
+:root[data-canh=rain]{--acc:#c4d8ea;--accInk:#16222e;--panel:#1c2533ad;--panelEdge:#dcebff1f;--scrim:#141c28}
+:root[data-canh=night]{--acc:#e4e9ff;--accInk:#141936;--panel:#0f14339e;--panelEdge:#dfe6ff1a;--scrim:#070a1f}
+
+/* chữ và đường kẻ (đo trên hop-viec-moi.html và muc-tieu-moi.html) */
+:root{--ink:#fff9ef;--soft:#d9cfe2;--dim:#b3a8c4;--hair:#ffe7c81c;--serif:'Newsreader',Georgia,serif;--sans:'DM Sans','Segoe UI',sans-serif;
+  /* bí danh: token cũ trong khung.css trỏ sang token mới để trang cũ không vỡ */
+  --tx2:var(--soft);--tx3:var(--dim);--line:var(--hair);--line2:#ffe7c833}
+
+/* bảng màu nhận diện (nhãn, mục tiêu, thói quen) */
+:root{--id-1:#8fb8ff;--id-2:#7fd6b8;--id-3:#f4cf6b;--id-4:#f6a07e;--id-5:#b79cf2;--id-6:#f28fb8}
+/* bảng màu tâm trạng 0 đến 4: Mệt, Hơi chán, Bình thường, Ổn, Tuyệt */
+:root{--mood-0:#7f8fe0;--mood-1:#78c2d6;--mood-2:#9fd39a;--mood-3:#f4cf6b;--mood-4:#f6a07e}
+
+html[data-canh] body{background:var(--scrim)}
+/* chữ trên tranh: bóng mềm để đọc được ở mọi cảnh */
+.u-shadow,.page .ph h1{text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 22px color-mix(in srgb,var(--scrim) 80%,transparent)}
+
+/* ---------- SceneArt: lớp tranh + lớp phủ ---------- */
+.sa{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:var(--scrim)}
+.sa-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:88% 50%;display:block;user-select:none}
+.sa-pic.sa-in{animation:saIn .7s ease-out both}
+.sa-pic.sa-out{animation:saOut .7s ease-out both}
+@keyframes saIn{from{opacity:0}to{opacity:1}}
+@keyframes saOut{from{opacity:1}to{opacity:0}}
+.sa-shade{position:absolute;inset:0;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 30%,transparent) 0,color-mix(in srgb,var(--scrim) 10%,transparent) 120px,color-mix(in srgb,var(--scrim) 55%,transparent) 300px,color-mix(in srgb,var(--scrim) 82%,transparent) 560px,color-mix(in srgb,var(--scrim) 90%,transparent) 100%)}
+.sa[data-canh=day] .sa-shade{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 45%,transparent) 0,color-mix(in srgb,var(--scrim) 30%,transparent) 140px,color-mix(in srgb,var(--scrim) 68%,transparent) 300px,color-mix(in srgb,var(--scrim) 88%,transparent) 560px)}
+@media (max-width:840px){.sa-pic{object-position:86% 100%}}
+@media (prefers-reduced-motion:reduce){.sa-pic.sa-in,.sa-pic.sa-out{animation:none}}

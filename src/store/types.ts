@@ -270,6 +270,10 @@ const settingsShape = {
   focusGoalMinutes: z.number().int().positive(),
   displayName: z.string().trim().optional(),
   notify: notifySchema.optional(),
+  /** cảnh nền: 'auto' (hoặc không có) là theo giờ; chọn tay thì giữ nguyên cảnh đó. Dữ liệu cũ không có trường này. */
+  canh: z.enum(['auto', 'dawn', 'day', 'sunset', 'rain', 'night']).optional(),
+  /** hiệu ứng cảnh (hoa rơi, mưa…): đầy đủ, nhẹ (mặc định) hoặc tắt. Sprint S0 chỉ lưu giá trị. */
+  hieuUng: z.enum(['full', 'light', 'off']).optional(),
 };
 export const settingsSchema = z.looseObject(settingsShape);
 export type Settings = {
@@ -277,6 +281,8 @@ export type Settings = {
   focusGoalMinutes: number;
   displayName?: string;
   notify?: NotifySettings;
+  canh?: 'auto' | 'dawn' | 'day' | 'sunset' | 'rain' | 'night';
+  hieuUng?: 'full' | 'light' | 'off';
 };
 
 export const DAY_CODES = ['t2', 't3', 't4', 't5', 't6', 't7', 'cn'] as const;
