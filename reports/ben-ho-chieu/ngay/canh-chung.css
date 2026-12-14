@@ -173,3 +173,16 @@ body[data-page=hop-viec] #content .sheetActs .danger,body[data-page=hop-viec] #c
   body[data-page=hop-viec] #box .boxHead.pano{grid-template-areas:"text tools" "dial dial"!important;align-items:end}
   body[data-page=hop-viec] #box .boxHead .boxTools{align-self:end;margin:0 -10px -9px 0!important}
 }
+
+/* ---------- Nút chính phẳng cho mọi trang làm việc (14/12): bỏ dáng viên phồng, bóng sáng và chuyển sắc ---------- */
+html body:not([data-page=hom-nay]) :is(main,dialog,#cap,#content) .cta{
+  min-height:42px!important;height:auto!important;padding:0 18px!important;border-radius:10px!important;
+  background:var(--acc)!important;color:var(--accInk)!important;
+  border:0!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;
+  font-weight:600!important;font-size:15px!important;letter-spacing:0!important;gap:8px!important;transform:none!important}
+html body:not([data-page=hom-nay]) :is(main,dialog,#cap,#content) .cta:hover{background:color-mix(in srgb,var(--acc) 88%,#fff)!important;box-shadow:none!important;transform:none!important}
+html body:not([data-page=hom-nay]) :is(main,dialog,#cap,#content) .cta:active{background:color-mix(in srgb,var(--acc) 85%,#000)!important}
+html body:not([data-page=hom-nay]) :is(main,dialog,#cap,#content) .cta svg{width:17px;height:17px}
+/* nút tròn đặc của Tập trung: cùng tinh thần phẳng */
+html body[data-page=tap-trung] .fxRound.fill span{background:var(--acc)!important;box-shadow:none!important}
+html body[data-page=tap-trung] .brk .fxRound.fill span{background:#bfe3dc!important}

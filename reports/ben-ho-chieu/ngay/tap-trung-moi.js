@@ -66,7 +66,7 @@
     const pct = Math.min(100, Math.round((total / S.goal) * 100))
     return '<div class=fxCardHead><h2>Hôm nay</h2><b>' + total + ' phút</b></div>' +
       '<ul class=fxSess>' + rows.map((x) => '<li' + (x.live ? ' class=live' : '') + '><i style="background:' + (x.label ? lab(x.label).color : '#b9b3c6') + '"></i><span>' + esc(x.title) + '</span><time>' + (x.live ? 'đang chạy' : hm(x.at)) + ' · ' + x.min + 'p</time></li>').join('') + '</ul>' +
-      '<div class=fxGoal><span>Mục tiêu ' + S.goal + ' phút</span><em>' + pct + '%</em></div><div class=fxLine><i style="width:' + pct + '%"></i></div>'
+      '<div class=fxGoal><span>Chỉ tiêu ' + S.goal + ' phút/ngày</span><em>' + pct + '%</em></div><div class=fxLine><i style="width:' + pct + '%"></i></div>'
   }
   function nextHTML() {
     if (!WALK) return ''
