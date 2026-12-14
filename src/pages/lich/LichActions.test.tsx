@@ -249,3 +249,15 @@ describe('Lịch · kéo khoảng để tạo việc', () => {
     expect(document.querySelector('.ghost.clash')).toBeNull();
   });
 });
+
+describe('Lịch · khối trên lưới', () => {
+  it('khối quá thấp (tiny) không có tay nắm đổi thời lượng, khối thường có; giờ luôn nằm dưới tên', () => {
+    load([mk('lo', { title: 'Gọi nhanh', start: 600, duration: 15 }), mk('hi', { title: 'Soạn slide', start: 700, duration: 60 })]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    expect(evOf('lo').classList.contains('tiny')).toBe(true);
+    expect(evOf('lo').querySelector('.rz')).toBeNull();
+    expect(evOf('hi').querySelector('.rz')).not.toBeNull();
+    expect(evOf('hi').querySelector('small')).toHaveTextContent('11:40–12:40');
+  });
+});
+

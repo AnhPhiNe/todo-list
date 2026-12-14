@@ -201,7 +201,7 @@ function TimeGridBase({ L, liftId }: Props) {
                   const ht = Math.max(22, (Math.min(ev.start + ev.duration, b) - Math.max(ev.start, a)) * k - 3);
                   const cls =
                     'ev' + (ev.done ? ' done' : '') + (clashing ? ' clash' : '') + (missed ? ' missed' : '') + (liveNow ? ' live' : '') + (task?.repeatSeriesId ? ' rep' : '') +
-                    (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (ht < 34 ? ' tiny' : '') + (lanes > 1 ? ' lane' : '') + (liftId === ev.id ? ' lifting' : '');
+                    (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (ht < 30 ? ' tiny' : '') + (ht >= 40 && ht < 66 ? ' snug' : '') + (lanes > 1 ? ' lane' : '') + (liftId === ev.id ? ' lifting' : '');
                   return (
                     <div
                       key={ev.id}
@@ -231,11 +231,14 @@ function TimeGridBase({ L, liftId }: Props) {
                         {ev.title}
                       </b>
                       <small>
-                        {fmtClock(ev.start)}–{endClock(ev.start + ev.duration)}
+                        <span className="tt">
+                          {fmtClock(ev.start)}
+                          <span className="te">–{endClock(ev.start + ev.duration)}</span>
+                        </span>
                         {task?.repeatSeriesId && <Icon name="repeat" />}
                       </small>
                       {clashing ? <em className="flag">Trùng giờ</em> : missed ? <em className="flag miss">Bị lỡ</em> : null}
-                      {!ev.done && (
+                      {!ev.done && ht >= 34 && (
                         <span
                           className="rz"
                           aria-hidden="true"
