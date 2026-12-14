@@ -297,16 +297,27 @@
   /* ---------- form tạo / sửa (dùng chung desktop và mobile) ---------- */
   function goalForm(g, openMore, seed) {
     const v = g || seed || {}
-    const F = { label: v.labelId || 'hoc', col: v.col || GC[S.goals.length % GC.length][0], habit: v.habit ? v.habit.name : '' }
+    const F = { label: v.labelId || 'hoc', col: v.col || GC[S.goals.length % GC.length][0], habit: v.habit ? v.habit.name : '', due: v.due ? 'date' : null, dueTxt: v.due ? v.due.slice(8, 10) + '/' + v.due.slice(5, 7) + '/' + v.due.slice(0, 4) : '' }
     const more = !!openMore || !!(g && (g.hours || g.why || g.habit))
     const opts = (name, list, cur) => '<div class=mtOpts role=group>' + list.map(([k, t, c]) => '<button type=button data-opt="' + name + '" data-k="' + esc(k) + '" aria-pressed="' + (cur === k) + '">' + (c ? '<i class=dot style="background:' + c + '"></i>' : '') + esc(t) + '</button>').join('') + '</div>'
+    const tag = (t) => '<em class=tag>· ' + t + '</em>'
+    const PH = ['Đề cương', 'Viết chương 1–2', 'Chỉnh sửa và nộp']
+    const stg = (v.milestones || []).map((m) => m.title)
+    if (!stg.length) stg.push('', '', '')
+    if (g && stg.length === 1 && !stg[0]) stg.length = 1
+    const stgRow = (val, i) => '<li class=mtStgRow><i aria-hidden=true>' + (i + 1) + '</i><input aria-label="Chặng ' + (i + 1) + '" data-ph="' + i + '" placeholder="' + (g ? '' : PH[i] || '') + '" value="' + esc(val) + '"><button type=button class=mtStgX data-opt=delStage aria-label="Xóa chặng ' + (i + 1) + '">' + icon('x') + '</button></li>'
+    const DUES = [['m1', '1 tháng', 1], ['m3', '3 tháng', 3], ['m6', '6 tháng', 6], ['date', 'Chọn ngày']]
+    const addM = (n) => { const d = new Date(D0.getFullYear(), D0.getMonth() + n, D0.getDate()); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear() }
+    const dueHTML = () => '<div class=mtOpts role=group aria-label="Hạn">' + DUES.map(([k, t]) => '<button type=button data-opt=due data-k="' + k + '" aria-pressed="' + (F.due === k) + '">' + t + '</button>').join('') + '</div>' +
+      '<p class=mtDueTo id=fDueTo' + (/^m\d$/.test(F.due || '') ? '' : ' hidden') + '>' + (/^m\d$/.test(F.due || '') ? '→ ' + addM(+F.due[1]) : '') + '</p>' +
+      '<div id=fDueBox' + (F.due === 'date' ? '' : ' hidden') + '><input id=fDue inputmode=numeric aria-label="Hạn (ngày/tháng/năm)" placeholder="vd 15/01/2027" value="' + esc(F.dueTxt) + '"><em class=err id=fDueErr hidden>Nhập ngày dạng 15/01/2027</em></div>'
     show(g ? 'Sửa mục tiêu' : 'Mục tiêu mới',
       '<form class=mtForm id=mtForm autocomplete=off novalidate>' +
       '<label><span>Tên mục tiêu</span><input id=fTitle placeholder="Ví dụ: Hoàn thành đồ án tốt nghiệp" value="' + esc(v.title || '') + '"><em class=err id=fErr hidden>Đặt cho mục tiêu một cái tên nhé</em></label>' +
-      '<label><span>Xong khi…</span><input id=fDone placeholder="Nộp bản hoàn chỉnh cho thầy hướng dẫn" value="' + esc(v.doneWhen || '') + '"><small>Viết một câu kết quả. Nếu muốn có con số thì ghi luôn trong câu.</small></label>' +
-      '<label><span>Hạn</span><input id=fDue inputmode=numeric placeholder="vd 15/01/2027" value="' + (v.due ? v.due.slice(8, 10) + '/' + v.due.slice(5, 7) + '/' + v.due.slice(0, 4) : '') + '"><small>Ngày/tháng/năm. Có thể để trống.</small></label>' +
-      '<label><span>' + (g ? 'Các chặng' : 'Chặng ban đầu') + '</span><textarea id=fStages rows=4 placeholder="Mỗi dòng một chặng&#10;Đề cương&#10;Viết chương 1–2&#10;Chỉnh sửa và nộp">' + esc((v.milestones || []).map((m) => m.title).join('\n')) + '</textarea><small>Mỗi dòng là một chặng. Có thể thêm sau.</small></label>' +
-      '<div class=fld><span>Màu</span><div class=hbCols role=radiogroup aria-label="Màu">' + GC.map(([c, n]) => '<button type=button role=radio data-opt=col data-k="' + c + '" aria-checked="' + (F.col === c) + '" aria-label="' + n + '" title="' + n + '" style="--c:' + c + '"></button>').join('') + '</div></div>' +
+      '<label><span>Xong khi…' + tag('không bắt buộc') + '</span><input id=fDone placeholder="Nộp bản hoàn chỉnh cho thầy hướng dẫn" value="' + esc(v.doneWhen || '') + '"></label>' +
+      '<div class=fld id=fDueFld><span>Hạn' + tag('không bắt buộc') + '</span>' + dueHTML() + '</div>' +
+      '<div class=fld><span>' + (g ? 'Các chặng' : 'Chặng ban đầu') + tag('không bắt buộc') + '</span><ol class=mtStg id=fStages>' + stg.map(stgRow).join('') + '</ol><button type=button class="mtTx acc mtStgAdd" data-opt=addStage' + (stg.length >= 8 ? ' hidden' : '') + '>+ Thêm chặng</button></div>' +
+      '<div class=fld><span>Màu</span><div class=hbCols role=radiogroup aria-label="Màu">' + GC.map(([c, n]) => '<button type=button role=radio data-opt=col data-k="' + c + '" aria-checked="' + (F.col === c) + '" aria-label="' + n + '" title="' + n + '" style="--c:' + c + '">' + icon('check') + '</button>').join('') + '</div></div>' +
       '<button type=button class=mtMore data-opt=more aria-expanded="' + more + '"><span class=ch>' + icon('next') + '</span>Thêm chi tiết</button>' +
       '<div class=mtMoreBox' + (more ? '' : ' hidden') + ' id=fMore>' +
       '<label><span>Giờ mỗi tuần</span><input id=fHours type=number min=1 max=40 step=0.5 inputmode=decimal placeholder="6" value="' + (v.hours || '') + '"></label>' +
@@ -314,20 +325,47 @@
       '<label><span>Lý do</span><textarea id=fWhy rows=2 placeholder="Vì sao bạn muốn làm điều này?">' + esc(v.why || '') + '</textarea></label>' +
       '<div class=fld><span>Thói quen gắn kèm</span><div id=fHabit>' + opts('habit', [['', 'Không gắn']].concat(HABITS.map((h) => [h, h])), F.habit) + '</div></div></div>' +
       '<div class=mtFormAct><button class=cta type=submit>' + (g ? 'Lưu thay đổi' : 'Tạo mục tiêu') + '</button><button type=button class="mtTx soft" onclick="closePanel()">Hủy</button></div></form>')
+    const rows = () => [...$('fStages').querySelectorAll('.mtStgRow')]
+    const renum = () => { const r = rows(); r.forEach((li, i) => { li.querySelector('i').textContent = i + 1; li.querySelector('input').setAttribute('aria-label', 'Chặng ' + (i + 1)); li.querySelector('button').setAttribute('aria-label', 'Xóa chặng ' + (i + 1)) }); document.querySelector('.mtStgAdd').hidden = r.length >= 8 }
+    const addStage = () => { if (rows().length >= 8) return; $('fStages').insertAdjacentHTML('beforeend', stgRow('', rows().length)); renum(); const r = rows(); r[r.length - 1].querySelector('input').focus() }
+    const parseDue = (t) => { const m = t.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getMonth() === +m[2] - 1 && d.getDate() === +m[1] ? m[3] + '-' + p2(+m[2]) + '-' + p2(+m[1]) : null }
+    const dueVal = () => { if (/^m\d$/.test(F.due || '')) { const t = addM(+F.due[1]); return t.slice(6) + '-' + t.slice(3, 5) + '-' + t.slice(0, 2) } if (F.due === 'date') return parseDue($('fDue').value) || undefined }
     const f = $('mtForm')
     f.onclick = (e) => {
       const b = e.target.closest('[data-opt]'); if (!b) return
       const k = b.dataset.opt
       if (k === 'more') { const x = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', x); $('fMore').hidden = !x; return }
       if (k === 'col') { F.col = b.dataset.k; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', x === b)); return }
+      if (k === 'addStage') return addStage()
+      if (k === 'delStage') {
+        const li = b.closest('li'), r = rows()
+        if (r.length === 1) { li.querySelector('input').value = ''; li.querySelector('input').focus(); return }
+        const i = r.indexOf(li); li.remove(); renum(); const n = rows(); n[Math.min(i, n.length - 1)].querySelector('input').focus(); return
+      }
+      if (k === 'due') {
+        F.due = F.due === b.dataset.k ? null : b.dataset.k
+        b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.k === F.due))
+        const pre = /^m\d$/.test(F.due || ''); $('fDueTo').hidden = !pre; $('fDueTo').textContent = pre ? '→ ' + addM(+F.due[1]) : ''
+        $('fDueBox').hidden = F.due !== 'date'; $('fDueErr').hidden = true
+        if (F.due === 'date') $('fDue').focus()
+        return
+      }
       F[k] = b.dataset.k; b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b))
+    }
+    f.onkeydown = (e) => {
+      if (e.key !== 'Enter' || !e.target.closest('.mtStgRow')) return
+      e.preventDefault()
+      const r = rows(), i = r.indexOf(e.target.closest('li'))
+      if (i < r.length - 1) r[i + 1].querySelector('input').focus()
+      else if (e.target.value.trim()) addStage()
     }
     f.onsubmit = (e) => {
       e.preventDefault()
       const title = $('fTitle').value.trim()
       if (!title) { $('fErr').hidden = false; $('fTitle').focus(); return }
-      const lines = $('fStages').value.split('\n').map((s) => s.trim()).filter(Boolean)
-      const data = { col: F.col, title, doneWhen: $('fDone').value.trim() || undefined, due: (() => { const m = $('fDue').value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : undefined })(), hours: +$('fHours').value || undefined, why: $('fWhy').value.trim() || undefined, labelId: F.label, habit: F.habit ? { name: F.habit, now: 0, per: 3 } : null }
+      if (F.due === 'date' && $('fDue').value.trim() && !parseDue($('fDue').value)) { $('fDueErr').hidden = false; $('fDue').focus(); return }
+      const lines = rows().map((li) => li.querySelector('input').value.trim()).filter(Boolean)
+      const data = { col: F.col, title, doneWhen: $('fDone').value.trim() || undefined, due: dueVal(), hours: +$('fHours').value || undefined, why: $('fWhy').value.trim() || undefined, labelId: F.label, habit: F.habit ? { name: F.habit, now: 0, per: 3 } : null }
       closePanel()
       if (g) {
         const old = JSON.stringify(g)

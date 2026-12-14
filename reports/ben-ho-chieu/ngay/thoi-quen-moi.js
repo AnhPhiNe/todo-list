@@ -377,21 +377,21 @@
     if (!h && !seed) F.per = 5
     const more = !!(h && (h.goal >= 0 || h.label !== 'canhan')) || F.goal >= 0
     const pickers = () => F.mode === 'per'
-      ? '<div class="hbPicks" role=group aria-label="Số buổi mỗi tuần">' + [1, 2, 3, 4, 5, 6, 7].map((n) => '<button type=button data-n="' + n + '" aria-pressed="' + (F.per === n) + '">' + n + '</button>').join('') + '</div><small>' + (F.per === 7 ? 'Mỗi ngày' : F.per + ' buổi mỗi tuần, ngày nào cũng được') + '</small>'
-      : '<div class="hbPicks" role=group aria-label="Ngày cố định">' + WD.map((l, d) => '<button type=button data-d="' + d + '" aria-pressed="' + F.days.has(d) + '">' + l + '</button>').join('') + '</div><small>Chỉ những ngày này hiện trong danh sách Hôm nay</small>'
+      ? '<div class="hbPicks" role=group aria-label="Số buổi mỗi tuần">' + [1, 2, 3, 4, 5, 6, 7].map((n) => '<button type=button data-n="' + n + '" aria-pressed="' + (F.per === n) + '">' + n + '</button>').join('') + '</div><small>' + (F.per === 7 ? 'Mỗi ngày' : F.per + ' buổi/tuần') + '</small>'
+      : '<div class="hbPicks" role=group aria-label="Ngày cố định">' + WD.map((l, d) => '<button type=button data-d="' + d + '" aria-pressed="' + F.days.has(d) + '">' + l + '</button>').join('') + '</div>'
     const opts = (name, list, cur) => '<div class=mtOpts role=group>' + list.map(([k, t, c]) => '<button type=button data-opt="' + name + '" data-k="' + k + '" aria-pressed="' + (String(cur) === String(k)) + '">' + (c ? '<i class=dot style="background:' + c + '"></i>' : '') + esc(t) + '</button>').join('') + '</div>'
     show(h ? 'Sửa thói quen' : 'Thói quen mới',
       '<form class=mtForm id=hbForm autocomplete=off novalidate>' +
       '<label><span>Tên thói quen</span><input id=fName placeholder="Ví dụ: Đọc sách 20 phút" maxlength=60 value="' + esc(v.name || '') + '"><em class=err id=fErr hidden>Đặt cho thói quen một cái tên nhé</em></label>' +
       '<div class=fld><span>Tần suất</span><div class=mtOpts role=tablist id=fMode><button type=button role=tab data-opt=mode data-k=per aria-pressed="' + (F.mode === 'per') + '">Số buổi mỗi tuần</button><button type=button role=tab data-opt=mode data-k=days aria-pressed="' + (F.mode === 'days') + '">Ngày cố định</button></div><div id=fFreq class=hbFreq>' + pickers() + '</div><em class=err id=fDaysErr hidden>Chọn ít nhất một ngày</em></div>' +
-      '<label><span>Giờ nhắc</span><input id=fTime inputmode=numeric placeholder="vd 07:00" value="' + esc(v.time || '') + '"><small>Để trống nếu không cần nhắc.</small><em class=err id=fTimeErr hidden>Nhập giờ dạng 07:00, hoặc để trống</em></label>' +
-      '<div class=fld><span>Màu</span><div class=hbCols role=radiogroup aria-label="Màu">' + HC.map(([c, n]) => '<button type=button role=radio data-opt=col data-k="' + c + '" aria-checked="' + (F.col === c) + '" aria-label="' + n + '" title="' + n + '" style="--c:' + c + '"></button>').join('') + '</div></div>' +
+      '<label><span>Giờ nhắc<em class=tag>· không bắt buộc</em></span><input id=fTime inputmode=numeric placeholder="vd 07:00" value="' + esc(v.time || '') + '"><em class=err id=fTimeErr hidden>Nhập giờ dạng 07:00, hoặc để trống</em></label>' +
+      '<div class=fld><span>Màu</span><div class=hbCols role=radiogroup aria-label="Màu">' + HC.map(([c, n]) => '<button type=button role=radio data-opt=col data-k="' + c + '" aria-checked="' + (F.col === c) + '" aria-label="' + n + '" title="' + n + '" style="--c:' + c + '">' + icon('check') + '</button>').join('') + '</div></div>' +
       '<button type=button class=mtMore data-opt=more aria-expanded="' + more + '"><span class=ch>' + icon('next') + '</span>Thêm chi tiết</button>' +
       '<div class=mtMoreBox' + (more ? '' : ' hidden') + ' id=fMore>' +
       '<div class=fld><span>Nhãn</span><div id=fLabel>' + opts('label', D.labels.map((l) => [l.id, l.name, l.color]), F.label) + '</div></div>' +
       '<div class=fld><span>Giúp đạt mục tiêu</span><div id=fGoal>' + opts('goal', [[-1, 'Không gắn']].concat(GOALS.map((g, i) => [i, g])), F.goal) + '</div></div></div>' +
-      '<div class=mtFormAct><button class=cta type=submit>' + (h ? 'Lưu thay đổi' : 'Tạo thói quen') + '</button><button type=button class="mtTx soft" onclick="closePanel()">Hủy</button></div>' +
-      (h ? '<div class=hbDel><button type=button class="mtTx danger" data-opt=del>' + icon('hbTrash') + '<span>Xóa thói quen</span></button></div>' : '') + '</form>')
+      (h ? '<div class=hbDel><button type=button class="mtTx danger" data-opt=del>' + icon('hbTrash') + '<span>Xóa thói quen</span></button></div>' : '') + '<div class=mtFormAct><button class=cta type=submit>' + (h ? 'Lưu thay đổi' : 'Tạo thói quen') + '</button><button type=button class="mtTx soft" onclick="closePanel()">Hủy</button></div>' +
+      '</form>')
     const f = $('hbForm')
     const redraw = () => { $('fFreq').innerHTML = pickers() }
     f.onclick = (e) => {
