@@ -1,0 +1,103 @@
+/* Nhịp · Hướng dẫn bắt đầu trên Hôm nay (mockup 14/12/2026)
+ * Dải mảnh phẳng trong trang (không nổi ở góc): "Bắt đầu · 2/4" + 4 bông hoa + "Bước tiếp: ... ›".
+ * Kích hoạt bằng ?bd=0..4 (bat-dau.js). Cũng chứa hộp "Nhập dữ liệu trên máy" (?nhap=1).
+ * Hôm nay không nạp canh-chung.css nên màu cảnh được khai báo lại ở đây (--bd*). */
+body{--bdAcc:#ffd2a1;--bdInk:#2a1b22;--bdPanel:#171c42d9;--bdEdge:#ffe7c833;--bdScrim:#120f2e}
+body[data-sky=dawn]{--bdAcc:#ffc6cf;--bdInk:#341a26;--bdPanel:#2a1f3fdb;--bdEdge:#ffd9e233;--bdScrim:#24183a}
+body[data-sky=day]{--bdAcc:#ffe08a;--bdInk:#2a2210;--bdPanel:#1b2a48e0;--bdEdge:#ffffff33;--bdScrim:#16243f}
+body[data-sky=rain]{--bdAcc:#c4d8ea;--bdInk:#16222e;--bdPanel:#1c2533e0;--bdEdge:#dcebff33;--bdScrim:#141c28}
+body[data-sky=night]{--bdAcc:#e4e9ff;--bdInk:#141936;--bdPanel:#0f1433dd;--bdEdge:#dfe6ff2e;--bdScrim:#070a1f}
+
+.bdStrip{--ink:#f6efe6;--dim:#d0c6dd;position:relative;z-index:2;display:flex;align-items:center;gap:6px 18px;max-width:780px;min-height:52px;margin:6px 0 4px;padding:0 4px 0 18px;border-radius:14px;
+  background:var(--bdPanel);backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--bdEdge);color:var(--ink);font-size:15px}
+.bdStrip[hidden]{display:none}
+.bdHead{display:flex;align-items:center;gap:14px;min-width:0}
+.bdT{font-weight:600;white-space:nowrap}
+.bdT em{font-style:normal;color:var(--dim);font-weight:500}
+.bdFl{display:flex;align-items:center;gap:7px}
+.bdFl svg{width:22px;height:22px;flex:none;color:#bdb4cc}
+.bdFl svg.on{color:var(--bdAcc)}
+.bdDone{min-width:0;font-weight:500}
+.bdStrip button,.bdStrip a{font:inherit;background:none;border:0;box-shadow:none;text-shadow:none;cursor:pointer;text-decoration:none}
+.bdNext{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 10px;margin-left:-4px;border-radius:10px;color:var(--bdAcc);font-weight:600;white-space:nowrap}
+.bdNext svg{width:16px;height:16px;flex:none}
+.bdNext:hover,.bdAsk:hover,.bdX:hover{background:#ffffff14}
+.bdAsk{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 10px;border-radius:10px;color:var(--dim);white-space:nowrap}
+.bdAsk svg{width:16px;height:16px}
+.bdX{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:10px;color:var(--dim);padding:0}
+.bdX svg{width:18px;height:18px}
+.bdStrip :is(button,a):focus-visible,.bdSheet :is(button):focus-visible{outline:2px solid var(--bdAcc);outline-offset:1px}
+.bdStrip.fin .bdX{margin-left:auto}
+@media (max-width:840px){
+  .bdStrip{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head x" "next x";gap:0 4px;max-width:none;margin:4px 0 8px;padding:4px 0 4px 16px}
+  .bdHead{grid-area:head;min-height:44px}
+  .bdNext{grid-area:next;justify-self:start;margin-left:-10px}
+  .bdX{grid-area:x;align-self:start}
+  .bdAsk{display:none}
+  .bdStrip.fin{grid-template-areas:"head x"}
+  .bdStrip.fin .bdHead{flex-wrap:wrap;gap:0 12px}
+}
+@media (max-width:840px) and (min-width:361px){
+  .bdStrip{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head next x";min-height:52px;padding:0 0 0 14px}
+  .bdStrip.fin{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head x"}
+  .bdHead{min-height:48px;gap:10px}
+  .bdFl{gap:4px}.bdFl svg{width:21px;height:21px}
+  .bdPre{display:none}
+  .bdNext{justify-self:end;margin:0 0 0 10px;padding:0 8px}
+  .bdX{align-self:center}
+}
+@media (max-width:360px){.bdFl{gap:5px}.bdFl svg{width:20px;height:20px}.bdHead{gap:10px}}
+
+/* Hôm nay trang trắng: việc đầu tiên chưa xếp giờ */
+#work .when .bdPill{color:inherit}
+
+/* hộp nhập dữ liệu (không chặn màn) */
+.bdSheet{position:fixed;z-index:20;right:28px;bottom:28px;width:min(400px,calc(100vw - 32px));padding:18px 20px 12px;border-radius:16px;
+  background:color-mix(in srgb,var(--bdScrim) 90%,transparent);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);
+  box-shadow:inset 0 0 0 1px var(--bdEdge),0 24px 50px -22px #000d;color:#f6efe6}
+.bdSheet[hidden]{display:none}
+.bdSheetHead{display:flex;align-items:flex-start;gap:12px}
+.bdSheetHead svg{flex:none;width:22px;height:22px;margin-top:2px;color:var(--bdAcc)}
+.bdSheet h2{margin:0;font:600 17px/1.35 DM,'Segoe UI',sans-serif;letter-spacing:0;color:#fff}
+.bdSheet p{margin:6px 0 0 34px;font-size:15px;color:#d8cfe4}
+.bdSheetAct{display:flex;align-items:center;gap:6px;margin:12px 0 0 34px}
+html body .bdSheet .cta{display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:auto;padding:0 26px;border:0;border-radius:10px;background:var(--bdAcc);color:var(--bdInk);
+  box-shadow:none;text-shadow:none;filter:none;transform:none;font:600 15.5px DM,'Segoe UI',sans-serif;letter-spacing:0;cursor:pointer}
+html body .bdSheet .cta:hover{background:color-mix(in srgb,var(--bdAcc) 88%,#fff)}
+.bdSheet .txt{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:none;box-shadow:none;color:#d8cfe4;font:15px DM,'Segoe UI',sans-serif;cursor:pointer}
+.bdSheet .txt:hover{background:#ffffff14;color:#fff}
+@media (max-width:840px){.bdSheet{left:12px;right:12px;width:auto;bottom:calc(104px + env(safe-area-inset-bottom));padding:16px 16px 8px}}
+@media (prefers-reduced-motion:no-preference){.bdSheet:not([hidden]){animation:bdUp .25s ease-out}}
+@keyframes bdUp{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+
+/* ================= Phẳng hóa nút trên Hôm nay (14/12) =================
+ * Nút chính: khối màu nhấn phẳng. Nút phụ: chữ + biểu tượng trần trên tranh, bóng chữ mềm để đọc được ở cả 5 cảnh. */
+html body#shore :is(#work .actions button.cta,#firstAdd .cta,#moveGo,#toMorrow,#work .actions .cta){
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;height:auto;padding:0 18px;border-radius:10px!important;
+  background:var(--bdAcc)!important;background-image:none!important;color:var(--bdInk)!important;border:0!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;transform:none!important;
+  font-weight:600!important;font-size:15.5px;letter-spacing:0}
+html body#shore :is(#work .actions button.cta,#firstAdd .cta,#moveGo,#toMorrow):hover{background:color-mix(in srgb,var(--bdAcc) 88%,#fff)!important;box-shadow:none!important;transform:none!important}
+html body#shore :is(#work .actions button.cta,#firstAdd .cta,#moveGo,#toMorrow):active{background:color-mix(in srgb,var(--bdAcc) 85%,#000)!important}
+html body#shore :is(#work .actions button.cta,#firstAdd .cta,#moveGo,#toMorrow) svg{width:18px;height:18px;flex:none}
+html body#shore .actions button.glass{
+  display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  color:#fff!important;font-weight:550;text-shadow:0 1px 2px color-mix(in srgb,var(--bdScrim) 90%,transparent),0 0 14px color-mix(in srgb,var(--bdScrim) 85%,transparent),0 0 3px color-mix(in srgb,var(--bdScrim) 70%,transparent)}
+html body#shore .actions button.glass:hover{background:#ffffff14!important;border-radius:10px!important}
+html body#shore #work .actions{align-items:center;gap:6px 6px}
+/* thanh bên: cùng ngôn ngữ nút với các trang làm việc */
+html body#shore aside .navlink.active{position:relative;background:#ffffff12!important;background-image:none!important;box-shadow:none!important;border-radius:10px}
+html body#shore aside .navlink.active:before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;background:var(--bdAcc)}
+html body#shore aside .navlink.active svg{filter:none!important}
+html body#shore aside .navlink.assist{background:none!important;background-image:none!important;border:0!important;border-radius:10px!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bdAcc) 45%,transparent)!important}
+html body#shore aside .navlink.assist:hover{background:#ffffff10!important;box-shadow:inset 0 0 0 1px var(--bdAcc)!important}
+/* quầng tối mềm sau hàng nút để chữ trần đọc được trên cả cảnh sáng (không phải khối, không viền) */
+html body#shore #work .actions{position:relative;isolation:isolate}
+html body#shore #work .actions:before{content:'';position:absolute;z-index:-1;pointer-events:none;inset:-22px -40px -22px -26px;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--bdScrim) 92%,transparent),color-mix(in srgb,var(--bdScrim) 55%,transparent) 65%,transparent);filter:blur(10px)}
+
+/* Ngày hôm nay: số màu nhấn + vạch 2px, không còn viên tròn phát sáng */
+html body .dHead.isToday .dName b{background:none!important;box-shadow:none!important;color:var(--acc,#ffc493)!important;font-weight:700;position:relative;border-radius:0!important}
+html body .dHead.isToday .dName b:after{content:"";position:absolute;left:50%;bottom:-3px;width:18px;height:2px;margin-left:-9px;border-radius:2px;background:var(--acc,#ffc493)}
+html body .mCell.isToday .mNum{background:none!important;box-shadow:none!important;color:var(--acc,#ffc493)!important;font-weight:700;border-radius:0!important;box-shadow:inset 0 -2px 0 var(--acc,#ffc493)!important}
+/* Ảnh đại diện: nền phẳng, bỏ đổ màu */
+html body .avatar,html body .cdAv{background-image:none!important;background-color:var(--acc,#ffc493)!important;box-shadow:none!important}

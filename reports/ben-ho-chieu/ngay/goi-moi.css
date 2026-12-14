@@ -1,0 +1,154 @@
+/* Nhịp · Gói và lượt + Trợ lý hết lượt (mockup 14/12/2026) — nạp sau muc-tieu-moi.css (dùng lại .mtHead, .mtTx, .mtOpts) và trước canh-chung.css.
+ * Thử trạng thái: ?th=sap-het | het | khong-gioi-han | chua-dang-nhap | da-chep | nhap-ok | nhap-loi. Cảnh: ?canh=dawn|day|rain|night.
+ * Trợ lý (tro-ly-luot.html): ?th=binh-thuong | sap-het | het.
+ * Hàng phẳng trên tấm kính, gạch chân mảnh, chữ dim nhỏ in hoa cho nhãn, không viên/phát sáng/chuyển sắc. */
+body:is([data-page=goi],[data-page=tro-ly-luot]) :is(#hero,#strip,#drawer,canvas){display:none!important}
+body:is([data-page=goi],[data-page=tro-ly-luot]) main{min-height:100svh}
+@media (min-width:841px){body:is([data-page=goi],[data-page=tro-ly-luot]) main>header{display:none}}
+body{--warm:#ffc08a}
+
+#plans{--ink:#f6efe6;--soft:#e6dcee;--dim:#d0c6dd;--hair:#ffffff26;width:100%;max-width:1040px;padding:40px 0 120px;color:var(--ink)}
+#plans :is(h1,h2,h3,p,ul){margin:0}
+#plans ul{list-style:none;padding:0}
+#plans :is(i,em,u,b){font-style:normal}
+#plans .mtHead{justify-content:flex-start;padding-bottom:16px}
+#plans .mtHead h1{font:400 44px/1.1 var(--serif,Georgia,serif);letter-spacing:-.01em;color:#fff8ee}
+#plans button,#plans a{font-family:inherit}
+
+.gCols{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start;max-width:640px}
+.gCol{display:flex;flex-direction:column;gap:22px;min-width:0}
+@media (min-width:1101px){.gCols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:none}}
+.gP{padding:24px 28px 22px;border-radius:26px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c;min-width:0}
+.gLb{display:block;margin:0 0 12px;font-size:12.5px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+
+/* ---------- số dư ---------- */
+.gBal{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.gBal b{font:400 72px/1 var(--serif,Georgia,serif);letter-spacing:-.02em;color:#fff8ee}
+.gBal span{font-size:18px;font-weight:600;color:var(--soft)}
+.gBal.big b{font-size:44px}
+.gBar{height:4px;margin:16px 0 12px;border-radius:2px;background:#ffffff26;overflow:hidden}
+.gBar i{display:block;height:100%;border-radius:2px;background:var(--acc)}
+.gSub{font-size:15px;line-height:1.5;color:var(--dim)}
+.gWarn .gBal b,.gWarn .gBal span{color:var(--warm)}
+.gWarn .gBar i{background:var(--warm)}
+.gTag{margin-left:auto;font-size:15px;font-weight:650;color:var(--warm)}
+.gMsg{margin-top:2px;font-size:16px;line-height:1.5;color:var(--ink)}
+.gOut{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+#plans .cta{min-height:44px;padding:0 20px}
+
+/* ---------- cách tính ---------- */
+.gRows>li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:0 14px;min-height:52px;padding:6px 0;border-top:1px solid var(--hair)}
+.gRows>li:first-child{border-top:0;padding-top:0}
+.gRows svg{width:22px;height:22px;color:var(--acc)}
+.gRows span{font-size:16px;color:var(--ink)}
+.gRows b{font-size:16px;font-weight:650;color:#fff;white-space:nowrap}
+.gRows b.free{color:var(--acc)}
+
+/* ---------- gói ---------- */
+.gPlans{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.gPlan{position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:3px;padding:16px 16px 14px;border-radius:14px;background:none;box-shadow:inset 0 0 0 1px #ffffff40;text-align:left;color:var(--ink);min-height:44px}
+.gPlan:hover{box-shadow:inset 0 0 0 1px #ffffff80}
+.gPlan[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--acc)}
+.gPlan:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.gPlan .nm{font-size:16px;font-weight:650;color:#fff}
+.gPlan .pr{font:400 34px/1.15 var(--serif,Georgia,serif);color:#fff8ee;letter-spacing:-.01em}
+.gPlan .cr{font-size:16px;font-weight:600;color:var(--ink)}
+.gPlan .nt{font-size:14.5px;line-height:1.4;color:var(--dim)}
+.gPlan .pc{margin-top:6px;font-size:15px;color:var(--soft)}
+.gPlan .ex{font-size:14.5px;color:var(--dim)}
+.gPlan .sv{margin-top:6px;min-height:20px;font-size:14.5px;font-weight:650;color:var(--acc)}
+.gPlan .ck{position:absolute;top:14px;right:14px;display:none;color:var(--acc)}
+.gPlan .ck svg{width:20px;height:20px}
+.gPlan[aria-checked=true] .ck{display:inline-flex}
+
+/* ---------- ba bước ---------- */
+.gSteps>li{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:14px;padding:14px 0;border-top:1px solid var(--hair)}
+.gSteps>li:first-child{border-top:0;padding-top:2px}
+.gSteps>li:last-child{padding-bottom:0}
+.gN{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff80;font-size:14.5px;font-weight:700;color:var(--soft)}
+.gN svg{width:16px;height:16px}
+.gSteps li.cur .gN{background:var(--acc);box-shadow:none;color:var(--accInk)}
+.gSteps li.done .gN{box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc)}
+.gSteps h3{font-size:16.5px;font-weight:650;line-height:30px;color:#fff}
+.gSteps li:not(.cur):not(.done) h3{color:var(--soft)}
+.gBd{grid-column:2;display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:6px}
+.gQ{margin:0;padding:2px 0 2px 14px;border-left:2px solid #ffffff40;font-size:15.5px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+.gSteps .mtTx{margin-left:-12px;margin-bottom:-6px}
+.gHint{font-size:14.5px;line-height:1.45;color:var(--dim)}
+.gCode{display:flex;align-items:flex-end;gap:10px;width:100%;flex-wrap:wrap}
+.gCode input{flex:1 1 200px;min-width:0;height:44px;padding:0 2px;border:0;border-bottom:1.5px solid #ffffff59;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:16px;letter-spacing:.04em;color:#fff;color-scheme:dark}
+.gCode input::placeholder{color:#cfc4dc;opacity:1}
+.gCode input:focus{outline:0;border-bottom-color:var(--acc)}
+.gCode.bad input{border-bottom-color:var(--warm)}
+.gErr{font-size:15px;color:var(--warm)}
+.gOk{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--acc)}
+.gOk svg{width:18px;height:18px}
+.gLogin{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+
+/* ---------- hoàn tiền, lịch sử ---------- */
+.gRf>li{display:flex;align-items:center;min-height:44px;font-size:16px;line-height:1.4;color:var(--ink);border-top:1px solid var(--hair);padding:6px 0}
+.gRf>li:first-child{border-top:0;padding-top:0}
+.gRf.more>li{color:var(--soft);font-size:15px}
+.gTg{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0;border-radius:0;background:none;color:var(--acc);font-size:15.5px;font-weight:600;text-align:left}
+.gTg svg{width:18px;height:18px;transition:transform .15s}
+.gTg[aria-expanded=true] svg{transform:rotate(90deg)}
+.gTg.plain{color:var(--ink);font-size:12.5px;font-weight:650;letter-spacing:.09em;text-transform:uppercase}
+.gTg.plain svg{color:var(--dim)}
+.gHist{margin-top:6px}
+.gHist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;border-top:1px solid var(--hair);font-size:15.5px;color:var(--ink)}
+.gHist li span{color:var(--dim);font-size:14.5px;white-space:nowrap}
+.gHist li b{font-weight:650;color:#fff;white-space:nowrap}
+.gHist em{grid-column:1;display:block;color:var(--ink)}
+.gHist small{display:block;font-size:14px;color:var(--dim)}
+#plans .gFoot{margin:24px 0 0;font-size:14px;color:var(--dim);display:flex;gap:6px;flex-wrap:wrap}
+.gFoot a{color:var(--dim);text-decoration:underline;text-underline-offset:3px;min-height:24px}
+.gFoot a:hover{color:#fff}
+
+/* ---------- Trợ lý (mô phỏng tĩnh) ---------- */
+.aWrap{max-width:660px}
+.aPanel{display:flex;flex-direction:column;min-height:560px;padding:0;overflow:hidden}
+.aHead{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 22px;border-bottom:1px solid var(--hair)}
+.aHead h2{flex:1;font-size:18px;font-weight:600;color:#fff}
+.aChip{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 4px;background:none;border-radius:8px;font-size:14.5px;font-weight:600;color:var(--dim);text-decoration:none}
+.aChip svg{width:16px;height:16px}
+.aChip.warm{color:var(--warm)}
+a.aChip:hover{color:#fff}
+.aChip.warm:hover{color:var(--warm);background:#ffffff14}
+.aThread{flex:1;display:flex;flex-direction:column;gap:14px;padding:22px}
+.aMsg{max-width:86%;font-size:16px;line-height:1.55;color:var(--ink)}
+.aMsg.me{align-self:flex-end;padding:10px 14px;border-radius:14px;background:#ffffff1c}
+.aMsg.ai{align-self:flex-start;padding:2px 0}
+.aComp{display:flex;align-items:flex-end;gap:10px;padding:14px 22px 18px;border-top:1px solid var(--hair)}
+.aComp .ph{flex:1;min-height:44px;display:flex;align-items:center;border-bottom:1.5px solid #ffffff59;font-size:16px;color:#cfc4dc}
+.aComp .snd{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:none;color:var(--acc)}
+.aComp .snd svg{width:22px;height:22px}
+.aOut{padding:20px 22px 22px;border-top:1px solid var(--hair);display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.aOut h3{font-size:18px;font-weight:650;color:#fff}
+.aOut p{font-size:15.5px;line-height:1.5;color:var(--soft)}
+.aOut .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+.aOut .cta{margin:0;text-decoration:none;display:inline-flex;align-items:center}
+.aOut .mtTx{margin-left:-12px}
+
+/* ---------- vừa và nhỏ ---------- */
+@media (max-width:840px){
+  #plans{padding:10px 0 150px}
+  #plans .mtHead{padding:14px 2px 8px}
+  #plans .mtHead h1{font-size:38px}
+  .gCols,.gCol{gap:14px}
+  .gP{padding:20px 18px 18px;border-radius:22px;margin:0 -2px}
+  .gBal b{font-size:64px}
+  .aPanel{min-height:0;height:calc(100svh - 230px);min-height:480px}
+  .aHead{padding:0 18px}.aThread{padding:18px}.aComp{padding:12px 18px 16px}.aOut{padding:18px}
+}
+@media (max-width:360px){
+  #plans .mtHead h1{font-size:34px}
+  .gP{padding:18px 14px 16px}
+  .gBal b{font-size:56px}
+  .gBal span{font-size:16.5px}
+  .gSteps>li{grid-template-columns:28px minmax(0,1fr);column-gap:10px}
+  .gN{width:28px;height:28px}
+  .gSteps h3{line-height:28px}
+  .gHist li{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .aMsg{max-width:94%}
+}
+@media (prefers-reduced-motion:reduce){.gTg svg{transition:none}}

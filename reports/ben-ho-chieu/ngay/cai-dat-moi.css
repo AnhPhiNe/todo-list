@@ -1,0 +1,183 @@
+/* Nhịp · Cài đặt (mockup 14/12/2026) — nạp sau muc-tieu-moi.css (dùng lại .mtHead, .mtTx, .mtOpts, .mtForm, .mtEy) và trước canh-chung.css.
+ * Phẳng: hàng có đường kẻ mảnh, công tắc vuông góc nhẹ, nút chỉ chữ, một nút .cta mỗi màn. Không viên thuốc, không quầng sáng.
+ * Màu cảnh: --acc, --accInk, --panel, --panelEdge, --scrim. */
+body[data-page=cai-dat] :is(#hero,#strip,#drawer){display:none!important}
+body[data-page=cai-dat] main{min-height:100svh}
+@media (min-width:841px){body[data-page=cai-dat] main>header{display:none}}
+body[data-page=cai-dat] dialog#modal::backdrop{background:color-mix(in srgb,var(--scrim) 38%,transparent);backdrop-filter:blur(3px)}
+body[data-page=cai-dat] #spark{z-index:0}
+
+#cd,body[data-page=cai-dat] dialog#modal{--ink:#f6efe6;--soft:#e6dcee;--dim:#d0c6dd;--hair:#ffffff26;--late:#ffb3a3}
+#cd{width:100%;max-width:1100px;padding:40px 0 120px;color:var(--ink)}
+#cd :is(h1,h2,h3,p){margin:0}
+#cd :is(ul){list-style:none;margin:0;padding:0}
+#cd :is(i,em,b){font-style:normal}
+#cd .mtHead{justify-content:flex-start;padding-bottom:16px}
+#cd .mtHead h1{font:400 44px/1.1 var(--serif,Georgia,serif);letter-spacing:-.01em;color:#fff8ee}
+
+/* ---------- khung hai cột ---------- */
+.cdCols{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
+.cdNav,.cdPane{border-radius:26px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c;min-width:0}
+.cdNav{display:flex;flex-direction:column;padding:12px 18px}
+.cdN{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 4px 0 14px;border-radius:0;background:none;text-align:left;font-size:16px;font-weight:500;color:#efe6f5;justify-content:flex-start}
+.cdN svg{width:20px;height:20px;flex:none;color:var(--soft)}
+.cdN>span:not(.ch){flex:1}
+.cdN .ch{display:none}
+.cdN:hover{background:#ffffff0c;color:#fff}
+.cdN.sel{color:var(--acc);font-weight:650}
+.cdN.sel svg{color:var(--acc)}
+.cdN.sel:before{content:'';position:absolute;left:-12px;top:8px;bottom:8px;width:2px;border-radius:1px;background:var(--acc)}
+.cdN:focus-visible,.cdRow:focus-visible,.cdTile:focus-visible,.cdX:focus-visible,.cdBk:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.cdPane{padding:26px 34px 24px;min-height:360px}
+.cdPane>h2{margin-bottom:16px;font:400 28px/1.2 var(--serif,Georgia,serif);color:#fff8ee}
+
+/* ---------- hàng ---------- */
+.cdRows{border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.cdRows+.cdRows{margin-top:22px}
+.cdRow{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 2px;border-radius:0;background:none;text-align:left;font-size:16px;font-weight:500;color:var(--ink);justify-content:flex-start}
+.cdRows .cdRow{border-top:1px solid var(--hair)}
+.cdRows>.cdRow:first-child{border-top:0}
+button.cdRow:hover{background:#ffffff0c}
+.cdRow>svg{width:20px;height:20px;flex:none;color:var(--soft)}
+.cdRow .lb{flex:1;min-width:0}
+.cdRow .ch{display:inline-flex;margin-left:auto;color:var(--dim)}
+.cdRow .ch svg{width:16px;height:16px}
+.cdRow .lb+.ch{margin-left:0}
+.cdSub.dim{opacity:.45}
+.cdSub.dim .cdRow{cursor:default}
+.cdSub>.cdRow:first-child{border-top:1px solid var(--hair)}
+
+/* công tắc phẳng */
+.cdSw .trk{position:relative;flex:none;width:40px;height:24px;border-radius:6px;background:#ffffff26;box-shadow:inset 0 0 0 1px #ffffff4d;transition:background .15s}
+.cdSw .trk i{position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:4px;background:#e6dcee;transition:transform .15s,background .15s}
+.cdSw[aria-checked=true] .trk{background:var(--acc);box-shadow:none}
+.cdSw[aria-checked=true] .trk i{transform:translateX(16px);background:var(--accInk)}
+
+/* chọn bằng chữ */
+.cdFld,#cd label.cdFld{margin:22px 0 0}
+.cdFld>.mtEy{margin-bottom:2px!important}
+.cdPane .mtOpts button[aria-pressed=true]:after{box-shadow:none}
+.cdPane .mtOpts button{color:#f1e9f7}
+.cdPane .mtOpts button[aria-pressed=true]{color:var(--acc)}
+.cdPane .mtOpts button:hover{background:#ffffff10}
+.cdEnd{display:flex;align-items:center;margin:18px 0 0 -12px}
+.cdDanger{margin:22px 0 0;padding-top:6px;border-top:1px solid var(--hair)}
+.cdDanger .mtTx{margin-left:-12px}
+.mtTx.dng{color:var(--late)}
+.mtTx.dng:hover{background:color-mix(in srgb,var(--late) 14%,transparent);color:var(--late)}
+.cdNote{display:flex;align-items:center;gap:8px;margin:22px 0 0!important;font-size:14px;color:var(--dim)}
+.cdNote svg{width:15px;height:15px;flex:none}
+
+/* ---------- tài khoản ---------- */
+.cdMe{display:flex;align-items:center;gap:16px;padding:10px 0 20px}
+.cdAv{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7c4,#f4b98c);color:#2b1d2a;font:600 26px DM,sans-serif}
+.cdMe>div{min-width:0;flex:1}
+.cdMe b{display:block;font-size:22px;font-weight:600;line-height:1.25;color:#fff}
+.cdMe small{display:block;font-size:15px;color:var(--dim);overflow-wrap:anywhere}
+.cdSync{display:flex;align-items:center;gap:8px;margin-top:6px!important;font-size:14.5px;color:var(--soft)}
+.cdSync i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.cdSync.warn{color:var(--late)}
+.cdSync.warn i{background:var(--late)}
+.cdName input{display:block;width:100%;margin:0;padding:10px 2px;border:0;border-bottom:1.5px solid #ffffff4d;border-radius:0;background:none;font-size:17px;color:#fff;box-shadow:none;color-scheme:dark}
+.cdName input:focus{outline:0;border-bottom-color:var(--acc)}
+.cdName input::placeholder{color:#ffffffa6;opacity:1}
+.cdOut{padding:14px 0 6px}
+.cdOut p{font-size:17px;line-height:1.5;color:var(--soft);margin-bottom:18px!important}
+
+/* ---------- không gian ---------- */
+.cdTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 18px;margin-top:4px}
+.cdTile{position:relative;display:block;padding:0;border-radius:10px;background:none;text-align:left;color:var(--ink)}
+.cdTile .pv{display:block;aspect-ratio:16/10;border-radius:8px;background-size:cover;background-position:center 45%;background-color:#1b2140;overflow:hidden}
+.cdTile .pv.slice{display:flex}
+.cdTile .pv.slice i{flex:1;background-size:cover;background-position:center 45%}
+.cdTile .nm{display:block;padding:9px 2px 0;font-size:15px;font-weight:500;line-height:1.3;color:#efe6f5}
+.cdTile:hover .nm{color:#fff}
+.cdTile[aria-pressed=true] .pv{outline:2px solid var(--acc);outline-offset:2px}
+.cdTile[aria-pressed=true] .nm{color:var(--acc);font-weight:650}
+.cdTile .ok{position:absolute;right:8px;top:8px;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--acc);color:var(--accInk)}
+.cdTile .ok svg{width:14px;height:14px;stroke-width:3.2}
+.cdSplit{margin-top:26px;padding-top:4px;border-top:1px solid var(--hair)}
+.cdSplit .cdFld{margin-top:18px}
+
+/* ---------- dữ liệu ---------- */
+.cdImp{padding:12px 2px 8px;border-top:1px solid var(--hair);background:#ffffff08}
+.cdImp .mtEy{text-transform:none;letter-spacing:0;font-size:14px;margin-bottom:2px!important;overflow-wrap:anywhere}
+.cdImp li{display:flex;justify-content:space-between;align-items:center;min-height:40px;font-size:16px;color:var(--ink)}
+.cdImp li+li{border-top:1px solid #ffffff17}
+.cdImp b{font-weight:650;color:#fff}
+.cdImpAct{display:flex;align-items:center;gap:14px;margin-top:10px}
+.cdImpAct .mtTx{padding:0 12px}
+.cdGc{margin-top:22px}
+.cdGcRow{flex-wrap:wrap;row-gap:0;padding-top:4px;padding-bottom:4px}
+.cdGcRow .lb{flex:1 1 130px}
+.cdOn,.cdOff{display:inline-flex;align-items:center;gap:8px;font-size:14.5px;color:var(--soft)}
+.cdOn i{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.cdGcR{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.cdGcRow .mtTx{margin-right:-10px}
+.cdMoreBtn{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 2px;border-radius:0;background:none;border-top:1px solid var(--hair);font-size:15px;font-weight:600;color:var(--soft);justify-content:flex-start}
+.cdMoreBtn:hover{background:#ffffff0c;color:#fff}
+.cdMoreBtn .ch svg{width:16px;height:16px;transition:transform .2s}
+.cdMoreBtn[aria-expanded=true] .ch svg{transform:rotate(90deg)}
+.cdDetail{padding:2px 2px 16px!important;font-size:15px;line-height:1.5;color:var(--soft)}
+.cdFoot{margin-top:24px!important;font-size:14px;line-height:1.6;color:var(--dim)}
+.cdFoot a{color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+.cdFoot a:hover{color:#fff}
+
+/* ---------- trợ lý nhớ ---------- */
+.cdMem{border-top:1px solid var(--hair)}
+.cdMem li{display:flex;align-items:center;gap:10px;min-height:56px;padding-left:2px}
+.cdMem li+li{border-top:1px solid var(--hair)}
+.cdMem .tx{flex:1;min-width:0;font-size:16px;color:var(--ink)}
+.cdMem em{flex:none;font-size:13px;color:var(--dim)}
+.cdX{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;margin-right:-8px;border-radius:8px;background:none;color:var(--dim)}
+.cdX svg{width:16px;height:16px}
+.cdX:hover{background:#ffffff14;color:#fff}
+.cdEmpty{padding:26px 2px 14px!important;font-size:16.5px;color:var(--soft)}
+
+/* ---------- bảng nổi ---------- */
+.cdSheet p{margin:0 0 18px;font-size:16.5px;line-height:1.5;color:var(--soft)}
+.cdSheet .mtEy{margin:0 0 4px}
+.cdSheetAct{display:flex;align-items:center;gap:14px;margin-top:6px}
+.cdSheet .cdRow{padding:0 4px}
+html body[data-page=cai-dat] dialog#modal .cta.dng{background:var(--late)!important;color:#2a1210!important}
+html body[data-page=cai-dat] dialog#modal .cta.dng:hover:not(:disabled){background:color-mix(in srgb,var(--late) 88%,#fff)!important}
+html body[data-page=cai-dat] dialog#modal .cta.dng:disabled{opacity:.4;cursor:default}
+.cdKeys li{display:flex;align-items:center;gap:16px;min-height:48px;border-top:1px solid var(--hair);font-size:16px;color:var(--ink)}
+.cdKeys li:first-child{border-top:0}
+.cdKeys kbd{min-width:64px;padding:3px 8px;border-radius:6px;background:#ffffff1c;font:600 13.5px/1.4 inherit;font-family:inherit;color:#fff;text-align:center}
+
+/* ---------- đầu trang khi đang ở mục con (nhỏ) ---------- */
+.cdBk{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:-6px 0 2px -10px;padding:0 12px 0 6px;border-radius:10px;background:none;font-size:16px;font-weight:600;color:var(--acc);text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent)}
+.cdBk svg{width:20px;height:20px}
+.cdBk:hover{background:#ffffff14}
+.cdHead{flex-direction:column;align-items:flex-start!important;gap:0!important}
+
+/* ---------- một cột (≤1100): danh sách rồi trang con ---------- */
+#cd.list .cdPane,#cd.sub .cdNav{display:none}
+#cd.list .cdCols,#cd.sub .cdCols{grid-template-columns:minmax(0,720px)}
+#cd.list .cdN .ch{display:inline-flex;color:var(--dim)}
+#cd.list .cdN .ch svg{width:16px;height:16px;color:var(--dim)}
+#cd.list .cdN{min-height:60px;padding-left:2px}
+#cd.sub .cdPane>h2{display:none}
+#cd.sub .cdPane{padding-top:12px}
+@media (max-width:1100px){
+  #cd .mtHead h1{font-size:40px}
+}
+@media (max-width:840px){
+  #cd{padding:10px 0 150px}
+  #cd .mtHead{padding:14px 2px 8px}
+  #cd .mtHead h1{font-size:38px}
+  .cdNav{padding:6px 18px}
+  .cdPane{padding:14px 18px 18px;border-radius:22px;min-height:0}
+  .cdTiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}
+  .deskOnly{display:none!important}
+  .cdMe{padding-top:6px}
+}
+@media (max-width:360px){
+  #cd .mtHead h1{font-size:34px}
+  .cdNav,.cdPane{padding-left:14px;padding-right:14px}
+  .cdAv{width:52px;height:52px;font-size:22px}
+  .cdMe{gap:12px}
+  .cdMe b{font-size:20px}
+}
+@media (prefers-reduced-motion:reduce){.cdSw .trk,.cdSw .trk i{transition:none}}

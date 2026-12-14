@@ -24,6 +24,7 @@
     'thoi-quen': "location.href='thoi-quen-moi.html'",
     'nhin-lai': "location.href='nhin-lai-moi.html'",
     'nhat-ky': "location.href='nhat-ky-moi.html'",
+    'cai-dat': "location.href='cai-dat-moi.html'",
   }
   const items = [
     ['sun', 'Hôm nay', 'hom-nay', go['hom-nay'] + ';home()'],
@@ -98,10 +99,10 @@
       '<p class=quiet>an@email · Đã đồng bộ lúc 17:40</p>' +
       '<div class="menuGroup mobileOnly">' + more.map(row).join('') + '</div>' +
       '<div class="menuGroup">' +
-      row(['wind', 'Không gian', 'settings()']) +
+      row(['wind', 'Không gian', "location.href='cai-dat-moi.html?muc=khong-gian'"]) +
       '<button class="navlink" onclick="closePanel();sound()">' + icon('sound') + '<span>Tiếng sóng</span></button>' +
-      row(['gear', 'Cài đặt', 'closePanel()']) +
-      row(['user', 'Tài khoản và gói', 'closePanel()']) +
+      row(['gear', 'Cài đặt', go['cai-dat']]) +
+      row(['user', 'Tài khoản và gói', "location.href='cai-dat-moi.html?muc=tai-khoan'"]) +
       '</div>')
   }
 })()
@@ -305,4 +306,11 @@
   }
 
   loadDemo(firstHash || location.hash.slice(1))
+  // cảnh chọn ở trang Cài đặt (localStorage 'nhip-mock-canh'); ?canh= vẫn ưu tiên
+  try {
+    // loadDemo() đã xóa query khỏi địa chỉ nên đọc ?canh= từ mobileParams (lấy trước khi xóa)
+    const sv = localStorage.getItem('nhip-mock-canh'), cq = mobileParams.get('canh')
+    if (cq && Object.hasOwn(scenes, cq)) { if (scene !== cq) { scene = cq; refreshDay() } }
+    else if (sv && Object.hasOwn(scenes, sv) && scene !== sv) { scene = sv; refreshDay() }
+  } catch {}
 })()
