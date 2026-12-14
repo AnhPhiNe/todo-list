@@ -18,6 +18,22 @@ describe('ảnh chụp cho Trợ lý Nhịp', () => {
     expect(snap.habits.every((h) => Object.keys(h.log).every((k) => k <= TODAY))).toBe(true);
   });
 
+  it('giữ tiến độ nhưng không gửi nội dung riêng hay danh sách việc con của mục tiêu', () => {
+    const data = seedData(TODAY);
+    const secret = 'Nội dung riêng không gửi';
+    const result = buildSnapshot({
+      ...data,
+      focus: data.focus.map(f => ({ ...f, title: secret })),
+      goals: data.goals.map(g => ({ ...g, why: secret, doneWhen: secret })),
+      habits: data.habits.map(h => ({ ...h, goalId: secret, privateNote: secret })),
+    }, TODAY, NOW);
+    expect(JSON.stringify(result)).not.toContain(secret);
+    expect(result.views?.goals).toEqual(snap.views?.goals);
+    expect(result.views?.goals.some(g => g.tasksTotal > 0 && g.nextTask)).toBe(true);
+    expect(result.goals.flatMap(g => g.milestones).every(m => !('tasks' in m))).toBe(true);
+    expect(result.focus.every(f => !('title' in f))).toBe(true);
+  });
+
   it('không gửi số lần dời (moves) cho Trợ lý và không đổi dấu vân tay', () => {
     const d = seedData(TODAY);
     const marked = { ...d, tasks: d.tasks.map((t, i) => (i === 0 ? { ...t, moves: 3 } : t)) };

@@ -11,9 +11,11 @@ export interface AgentSnapshot {
   nowMinutes: number;
   labels: Array<{ id: string; name: string }>;
   tasks: Task[];
-  habits: AppData['habits'];
-  goals: AppData['goals'];
-  focus: Array<{ date: IsoDate; start: number; minutes: number; title: string; labelId: string }>;
+  habits: Array<Pick<AppData['habits'][number], 'id' | 'name' | 'labelId' | 'perWeek' | 'at' | 'log'>>;
+  goals: Array<Pick<AppData['goals'][number], 'id' | 'title' | 'labelId' | 'due' | 'done'> & {
+    milestones: Array<{ id: string; title: string }>;
+  }>;
+  focus: Array<Pick<AppData['focus'][number], 'date' | 'start' | 'minutes' | 'labelId'>>;
   settings: { focusGoalMinutes: number };
   /** điều người dùng đã duyệt cho Trợ lý nhớ */
   memories: AppData['memories'];
@@ -111,15 +113,16 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
   const forAgent = capTasksForAgent(tasks, days, today, message, d.memories).map(({ moves: _moves, ...rest }) => rest);
   const habitFrom = addDays(today, -27);
   const memories = d.memories.slice(0, MAX_MEMORIES);
-  const focus = d.focus
-    .filter((f) => f.date >= addDays(today, -29) && f.date <= today)
-    .map(({ date, start, minutes, title, labelId }) => ({ date, start, minutes, title, labelId }));
-  const cappedFocus = focus.length > MAX_AGENT_FOCUS ? focus.slice(-MAX_AGENT_FOCUS) : focus;
+  const focusFrom = addDays(today, -29);
+  const focus = d.focus.filter((f) => f.date >= focusFrom && f.date <= today);
+  const cappedFocus = focus.slice(-MAX_AGENT_FOCUS).map(({ date, start, minutes, labelId }) => ({ date, start, minutes, labelId }));
   const cappedBusy = busy.length > MAX_AGENT_BUSY ? busy.slice(0, MAX_AGENT_BUSY) : busy;
   const cappedSeries = d.taskSeries?.length ? d.taskSeries.slice(0, MAX_AGENT_SERIES) : [];
   // tính trên toàn bộ dữ liệu (cả nhật ký thói quen cũ hơn 28 ngày), rồi chỉ giữ id có trong ảnh chụp
   const sent = new Set(forAgent.map((t) => t.id));
-  const views = buildViews({ tasks: d.tasks, habits: d.habits.slice(0, MAX_AGENT_HABITS), goals: d.goals.slice(0, MAX_AGENT_GOALS) }, today, nowMinutes);
+  const habits = d.habits.slice(0, MAX_AGENT_HABITS);
+  const goals = d.goals.slice(0, MAX_AGENT_GOALS);
+  const views = buildViews({ tasks: d.tasks, habits, goals }, today, nowMinutes);
   const omitted = Object.fromEntries(Object.entries({
     tasks: tasks.length - forAgent.length, externalBusy: busy.length - cappedBusy.length,
     series: (d.taskSeries?.length ?? 0) - cappedSeries.length, focus: focus.length - cappedFocus.length,
@@ -172,11 +175,15 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     nowMinutes,
     labels: d.labels.slice(0, MAX_AGENT_LABELS).map((l) => ({ id: l.id, name: l.name })),
     tasks: forAgent,
-    // `goalId` (thói quen gắn mục tiêu) là dữ liệu riêng của app, chưa gửi cho Trợ lý
-    habits: d.habits
-      .slice(0, MAX_AGENT_HABITS)
-      .map(({ goalId: _goalId, ...h }) => ({ ...h, log: Object.fromEntries(Object.entries(h.log).filter(([k]) => k >= habitFrom && k <= today)) })),
-    goals: d.goals.slice(0, MAX_AGENT_GOALS),
+    habits: habits.map(({ id, name, labelId, perWeek, at, log }) => ({
+      id, name, labelId, perWeek, at,
+      log: Object.fromEntries(Object.entries(log).filter(([k]) => k >= habitFrom && k <= today)),
+    })),
+    // views.goals đã tính tiến độ và việc tiếp theo từ đầy đủ dữ liệu trên máy.
+    goals: goals.map(({ id, title, labelId, due, done, milestones }) => ({
+      id, title, labelId, due, done,
+      milestones: milestones.map(({ id, title }) => ({ id, title })),
+    })),
     focus: cappedFocus,
     settings: { focusGoalMinutes: d.settings.focusGoalMinutes },
     memories,
