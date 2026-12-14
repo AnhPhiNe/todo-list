@@ -44,6 +44,13 @@ export const ICONS = {
   link: "<path d=\"M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71\"/>",
   note: "<path d=\"M4 6h16M4 12h16M4 18h10\"/>",
   checklist: "<path d=\"M10 6h10M10 12h10M10 18h10M4 6.5l1.5 1.5 2.5-3M4 12.5l1.5 1.5 2.5-3M4 18.5l1.5 1.5 2.5-3\"/>",
+  eye: "<path d=\"M2 12Q12 -2 22 12Q12 26 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  sound: "<path d=\"M3 14v-4h4l5-4v12l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12\"/>",
+  mute: "<path d=\"M3 14v-4h4l5-4v12l-5-4H3zM16 10l6 5m0-5l-6 5\"/>",
+  wind: "<path d=\"M3 8h9a3 3 0 1 0-3-3M3 12h16a3 3 0 1 0-3-3M3 16h9a3 3 0 1 1-3 3\"/>",
+  pause: "<path d=\"M9 5v14M15 5v14\"/>",
+  back: "<path d=\"M20 12H4M11 5l-7 7 7 7\"/>",
+  tray: "<path d=\"M12 3v11M7.5 10l4.5 4.5 4.5-4.5M3.5 14v5.5h17V14\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

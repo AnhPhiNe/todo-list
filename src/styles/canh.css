@@ -38,3 +38,29 @@ html[data-canh] body{background:var(--scrim)}
   background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 45%,transparent) 0,color-mix(in srgb,var(--scrim) 30%,transparent) 140px,color-mix(in srgb,var(--scrim) 68%,transparent) 300px,color-mix(in srgb,var(--scrim) 88%,transparent) 560px)}
 @media (max-width:840px){.sa-pic{object-position:86% 100%}}
 @media (prefers-reduced-motion:reduce){.sa-pic.sa-in,.sa-pic.sa-out{animation:none}}
+
+/* ---------- SceneArt: bố cục Hôm nay (lớp phủ ngang cho chữ bên trái) và màn Chào ---------- */
+.sa[data-v=today]{background:#10162e}
+.sa[data-v=today] .sa-shade{background:
+  linear-gradient(90deg,#0a0f2b59 0,#0b102e8c 236px,#10173880 calc(236px + 16%),#15183a40 44%,#1518380f 58%,transparent 68%),
+  linear-gradient(180deg,transparent 58%,#1218342e 74%,#0f1530b8 92%,#0d1330e6 100%)}
+.sa[data-v=today][data-canh=day] .sa-shade,.sa[data-v=today][data-canh=dawn] .sa-shade{background:
+  linear-gradient(90deg,#0c1530a6 0,#0d1832b3 236px,#12203cad calc(236px + 18%),#1a28456b 46%,#1a284514 60%,transparent 70%),
+  linear-gradient(180deg,transparent 58%,#121a3433 74%,#0f1830bd 92%,#0d1530eb 100%)}
+.sa[data-v=today][data-canh=rain] .sa-shade{background:
+  linear-gradient(90deg,#0b122b80 0,#0c132e99 236px,#12193a80 calc(236px + 16%),#1518383d 44%,transparent 64%),
+  linear-gradient(180deg,transparent 58%,#121834 74%,#0f1530c0 92%,#0d1330e6 100%)}
+@media (max-width:840px){
+  /* tranh chiếm 72% phía trên, ghim phải để thấy ngôi nhà; phần dưới tan vào nền */
+  .sa[data-v=today] .sa-pic{height:72%;object-position:91.8% 0}
+  .sa[data-v=today] .sa-shade{background:linear-gradient(#10162bc9,#1818318f 23%,transparent 40%,transparent 58%,#12182bd9 80%,#141a30e6)}
+  .sa[data-v=today][data-canh=day] .sa-shade,.sa[data-v=today][data-canh=dawn] .sa-shade{background:linear-gradient(#0e1a34d9,#14203c99 24%,transparent 40%,transparent 56%,#121a30e6 78%,#141a30f2)}
+}
+@media (max-width:840px) and (min-aspect-ratio:7/10){.sa[data-v=today] .sa-pic{height:85%;object-position:90% -10vh}}
+/* màn Chào: tranh phủ kín, neo đáy, lớp phủ nhẹ để thẻ kính nổi lên */
+.sa[data-v=chao] .sa-pic{object-position:50% 100%}
+.sa[data-v=chao] .sa-shade{background:linear-gradient(color-mix(in srgb,var(--scrim) 48%,transparent),color-mix(in srgb,var(--scrim) 22%,transparent) 45%,color-mix(in srgb,var(--scrim) 34%,transparent))}
+@media (max-width:840px){.sa[data-v=chao] .sa-pic{object-position:86% 100%}}
+
+/* ---------- SceneFx: canvas hiệu ứng đè lên tranh, không chặn chạm ---------- */
+.sfx{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
