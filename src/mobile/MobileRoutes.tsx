@@ -1,12 +1,15 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CloudGate } from '../components/CloudGate';
 import { PrivacyPolicyPage, TermsPage } from '../components/LegalPages';
-import { Lazy } from '../lib/lazyRoute';
+import { Lazy, lazyPage } from '../lib/lazyRoute';
 import { mobilePages } from '../lib/routeChunks';
 import { MobileCalendar } from './MobileCalendar';
 import { MobileInbox } from './MobileInbox';
 import { MobileShell } from './MobileShell';
 import { MobileToday } from './MobileToday';
+
+/** Trang mẫu component, chỉ có ở bản chạy thử. */
+const UiShowcase = import.meta.env.DEV ? lazyPage(() => import('../pages/dev/UiShowcase').then((m) => ({ default: m.UiShowcase }))) : null;
 
 /** Đường dẫn cũ /thong-ke chuyển sang /nhin-lai, giữ nguyên tham số (?r=7&tab=…) và dấu # để liên kết cũ vẫn tới đúng chỗ. */
 function OldStats() {
@@ -26,6 +29,7 @@ export function MobileRoutes() {
         {Object.entries(mobilePages).map(([path, Page]) => (
           <Route key={path} path={path} element={<Lazy page={Page} />} />
         ))}
+        {UiShowcase && <Route path="/_ui" element={<Lazy page={UiShowcase} />} />}
         <Route path="/thong-ke" element={<OldStats />} />
         <Route path="/chinh-sach-rieng-tu" element={<PrivacyPolicyPage />} />
         <Route path="/dieu-khoan" element={<TermsPage />} />

@@ -1,0 +1,20 @@
+{
+  "_ghi_chu": "Bảng ánh xạ cho ghep.py: khóa là tên ảnh app (không có đuôi, dạng <trang>-<rộng>-<cảnh>), giá trị là đường dẫn mockup (tính từ reports/ben-ho-chieu/ngay/) kèm tham số. {canh} được thay bằng cảnh của ảnh.",
+  "base": "http://localhost:5180/ben-ho-chieu/ngay/",
+  "map": {
+    "hop-viec-1440-{canh}": "hop-viec-moi.html?th=binh-thuong&canh={canh}",
+    "hop-viec-390-{canh}": "hop-viec-moi.html?th=binh-thuong&canh={canh}",
+    "hop-viec-1024-{canh}": "hop-viec-moi.html?th=binh-thuong&canh={canh}",
+    "hop-viec-320-{canh}": "hop-viec-moi.html?th=binh-thuong&canh={canh}",
+    "muc-tieu-1440-{canh}": "muc-tieu-moi.html?canh={canh}",
+    "muc-tieu-390-{canh}": "muc-tieu-moi.html?canh={canh}",
+    "lich-1440-{canh}": "lich-moi.html?canh={canh}",
+    "lich-390-{canh}": "lich-moi.html?canh={canh}",
+    "nhat-ky-1440-{canh}": "nhat-ky-moi.html?canh={canh}",
+    "nhin-lai-1440-{canh}": "nhin-lai-moi.html?canh={canh}",
+    "tap-trung-1440-{canh}": "tap-trung-moi.html?canh={canh}",
+    "thoi-quen-1440-{canh}": "thoi-quen-moi.html?canh={canh}",
+    "_ui-1440-{canh}": "khung.html?canh={canh}",
+    "_ui-390-{canh}": "khung.html?canh={canh}"
+  }
+}

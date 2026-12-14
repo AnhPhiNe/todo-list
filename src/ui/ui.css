@@ -9,20 +9,20 @@
 .u-btn svg.i{width:17px;height:17px}
 .u-btn:disabled{opacity:.45;cursor:default}
 .u-btn--primary{background:var(--acc);color:var(--accInk)}
-.u-btn--primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 88%,#fff)}
+.u-btn--primary:hover:not(:disabled),.u-btn--primary.is-hover{background:color-mix(in srgb,var(--acc) 88%,#fff)}
 .u-btn--primary:active:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#000)}
 .u-btn--text{min-height:44px;min-width:44px;padding:0 12px;background:none;color:var(--acc)}
-.u-btn--text:hover:not(:disabled){background:#ffffff10}
+.u-btn--text:hover:not(:disabled),.u-btn--text.is-hover{background:#ffffff10}
 .u-btn--text:active:not(:disabled){background:#ffffff1a}
 .u-btn--quiet{min-height:44px;padding:0 16px;color:var(--acc);background:color-mix(in srgb,var(--scrim) 58%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
-.u-btn--quiet:hover:not(:disabled){background:#ffffff10;box-shadow:inset 0 0 0 1px var(--acc)}
+.u-btn--quiet:hover:not(:disabled),.u-btn--quiet.is-hover{background:#ffffff10;box-shadow:inset 0 0 0 1px var(--acc)}
 .u-btn--quiet:active:not(:disabled){background:#ffffff1a}
 
 /* ---------- IconButton ---------- */
 .u-ibtn{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);flex:none;transition:background-color .15s}
 .u-ibtn--round{border-radius:50%}
 .u-ibtn svg.i{width:20px;height:20px}
-.u-ibtn:hover:not(:disabled){background:#ffffff12}
+.u-ibtn:hover:not(:disabled),.u-ibtn.is-hover{background:#ffffff12}
 .u-ibtn:active:not(:disabled){background:#ffffff1c}
 .u-ibtn:disabled{opacity:.45;cursor:default}
 @media (max-width:900px),(pointer:coarse){.u-ibtn{width:44px;height:44px}}
@@ -48,7 +48,7 @@
 .u-li+.u-li{border-top:1px solid var(--hair)}
 .u-row{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 14px;color:var(--ink);font-size:15px}
 .u-row--tap{width:100%;border:0;background:none;text-align:left;text-decoration:none;color:inherit;font-size:15px}
-.u-row--tap:hover{background:#ffffff0b}
+.u-row--tap:hover,.u-row--tap.is-hover{background:#ffffff0b}
 .u-row--tap:active{background:#ffffff14}
 .u-row--tap:focus-visible{outline-offset:-2px}
 
