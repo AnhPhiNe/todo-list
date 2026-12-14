@@ -296,6 +296,18 @@ body.calDragging .hbar{display:none!important}
 .lc-fit b{font-weight:500;font-size:15px}
 .lc-fit small{font-size:13px;color:var(--soft)}
 .lc-fit em{font-style:normal;color:var(--acc);font-size:13.5px}
+.lc-qa{display:flex;flex-direction:column;gap:12px}
+.lc-qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.lc-qa-row .u-input{flex:1 1 220px;min-width:0;width:auto}
+.lc-qa .u-btn--primary{flex:0 0 auto;min-height:44px}
+@media (max-width:900px){.lc-qa-row{flex-direction:column;align-items:stretch}.lc-qa-row .u-input{flex:none;width:100%}.lc-qa .u-btn--primary{width:100%}}
+.lc-qa-more{align-self:flex-start;margin-left:-12px}
+.lc-prev{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;font-size:13.5px;color:var(--soft)}
+.lc-prev span{display:inline-flex;align-items:center;gap:6px}
+.lc-prev svg.i{width:14px;height:14px}
+.lc-prev .lc-lab i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--acc))}
+.lc-clash{display:flex;align-items:center;gap:6px;margin:0;font-size:13.5px;color:#ffb8a8}
+.lc-clash svg.i{width:15px;height:15px;flex:none}
 .lc-pick{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair)}
 .lc-pick label{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px;border-bottom:1px solid var(--hair);cursor:pointer}
 .lc-pick label span{display:flex;flex-direction:column}

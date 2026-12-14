@@ -176,12 +176,12 @@ describe('Lịch (dùng chung)', () => {
     expect(screen.getByRole('button', { name: new RegExp(`Xem ngày .* ${Number(today().slice(8))}/`) })).toBeInTheDocument();
   });
 
-  it('chạm chỗ trống đã bị việc khác chiếm hoặc nằm trong ngày đã qua thì mở thêm việc nhanh', async () => {
+  it('chạm chỗ trống đã bị việc khác chiếm hoặc nằm trong ngày đã qua thì mở bảng Thêm việc', async () => {
     const y = addDays(today(), -1);
     load([mk('p', { date: y, start: 480, duration: 60 })]);
     renderLich(`/lich?v=d&date=${y}`);
     fireEvent.click(document.querySelector<HTMLElement>(`.col[data-day="${y}"]`)!, { clientY: 253 });
     expect(screen.queryByText(/^Có /)).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Thêm lịch mới' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
   });
 });

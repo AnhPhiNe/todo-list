@@ -261,3 +261,142 @@ describe('Lịch · khối trên lưới', () => {
   });
 });
 
+
+describe('Lịch · bảng Thêm việc và bảng Có …', () => {
+  // ghim giờ: thứ ba 15/12/2026 14:00, để test không phụ thuộc giờ chạy
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 15, 14, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const added = () => useStore.getState().data.tasks.filter((t) => t.title !== 'Việc B' && t.id !== 'b');
+  const tapAt = (minute: number, d = TOMORROW()) => fireEvent.click(colOf(d), { clientY: yOf(minute) + 1 });
+
+  it('chạm chỗ đã có việc mở Thêm việc ở giờ đó; gõ câu rồi Enter tạo việc đúng giờ, thời lượng, nhãn; một lần hoàn tác xóa', async () => {
+    load([mk('b', { title: 'Việc B', start: 540, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    tapAt(555);
+    const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
+    const box = within(dlg).getByRole('textbox', { name: 'Tên việc' });
+    expect(box).toHaveFocus();
+    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 09:15' })).toBeDisabled();
+    await user.type(box, 'Ôn từ vựng 45 phút #hoc');
+    // xem trước: nhãn, thời lượng; khung 09:15 đè lên “Việc B”
+    expect(within(dlg).getByText('45 phút')).toBeInTheDocument();
+    expect(dlg).toHaveTextContent('Đè lên “Việc B”');
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).toBeNull();
+    const t = added()[0];
+    expect(t).toMatchObject({ title: 'Ôn từ vựng', labelId: 'hoc', duration: 45, start: 555, date: TOMORROW(), status: 'scheduled' });
+    expect(screen.getByRole('status')).toHaveTextContent('Đã thêm “Ôn từ vựng” T4 16/12 lúc 09:15');
+    await user.click(screen.getByRole('button', { name: /Hoàn tác/ }));
+    expect(added()).toHaveLength(0);
+    expect(useStore.getState().data.tasks).toHaveLength(1);
+  });
+
+  it('câu có giờ riêng thì dùng giờ đó và nút đổi chữ theo', async () => {
+    load([mk('b', { title: 'Việc B', start: 540, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    tapAt(555);
+    const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
+    await user.type(within(dlg).getByRole('textbox', { name: 'Tên việc' }), 'Gọi cho mẹ lúc 20h');
+    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 20:00' })).toBeEnabled();
+    await user.click(within(dlg).getByRole('button', { name: 'Thêm lúc 20:00' }));
+    expect(added()[0]).toMatchObject({ title: 'Gọi cho mẹ', start: 1200, duration: 30, date: TOMORROW() });
+  });
+
+  it('câu có ngày riêng thì dùng ngày đó và nút ghi "Thêm vào T… d/m giờ"', async () => {
+    load([mk('b', { title: 'Việc B', start: 540, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    tapAt(555);
+    const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
+    await user.type(within(dlg).getByRole('textbox', { name: 'Tên việc' }), 'Nộp báo cáo 17/12 lúc 20h');
+    await user.click(within(dlg).getByRole('button', { name: 'Thêm vào T5 17/12 20:00' }));
+    expect(added()[0]).toMatchObject({ title: 'Nộp báo cáo', start: 1200, date: '2026-12-17' });
+  });
+
+  it('câu có lặp tạo chuỗi lặp bằng đường thêm nhanh sẵn có', async () => {
+    load([mk('b', { title: 'Việc B', start: 540, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    tapAt(555);
+    await user.type(screen.getByRole('textbox', { name: 'Tên việc' }), 'Chạy bộ mỗi thứ hai lúc 6h30{Enter}');
+    expect(useStore.getState().data.taskSeries).toMatchObject([{ title: 'Chạy bộ', cadence: 'weekly', start: 390 }]);
+    await user.click(screen.getByRole('button', { name: /Hoàn tác/ }));
+    expect(useStore.getState().data.taskSeries ?? []).toHaveLength(0);
+  });
+
+  it('"Thêm chi tiết…" mở biểu mẫu đầy đủ với tên, ngày, giờ, thời lượng đã điền sẵn', async () => {
+    load([mk('b', { title: 'Việc B', start: 540, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    tapAt(555);
+    await user.type(screen.getByRole('textbox', { name: 'Tên việc' }), 'Ôn từ vựng 45 phút #hoc');
+    await user.click(screen.getByRole('button', { name: 'Thêm chi tiết…' }));
+    const dlg = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
+    expect(within(dlg).getByRole('textbox', { name: 'Tên việc mới' })).toHaveValue('Ôn từ vựng');
+    expect(within(dlg).getByLabelText('Giờ bắt đầu')).toHaveValue('09:15');
+    expect(within(dlg).getByLabelText('Giờ kết thúc')).toHaveValue('10:00');
+    expect(added()).toHaveLength(0);
+  });
+
+  it('phím N mở Thêm việc ở giờ trống kế tiếp hôm nay đủ 30 phút', async () => {
+    // 14:00 → ô trống tính từ 14:15; việc 14:15–15:15 chiếm chỗ nên giờ trống kế tiếp là 15:15
+    load([mk('b', { title: 'Việc B', date: today(), start: 855, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich('/lich?v=d');
+    await user.keyboard('n');
+    const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
+    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 15:15' })).toBeInTheDocument();
+    expect(within(dlg).getByRole('textbox', { name: 'Tên việc' })).toHaveFocus();
+  });
+
+  it('?them=1 mở Thêm việc và dọn tham số', () => {
+    load([]);
+    renderLich('/lich?v=d&them=1');
+    expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
+  });
+
+  it('bảng Có … không có việc vừa: dòng dẫn "đến hết ngày", ô gõ tự focus và thêm được ngay', async () => {
+    load([mk('b', { title: 'Việc B', start: 540, duration: 60 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    tapAt(1200);
+    const dlg = screen.getByRole('dialog', { name: 'Có 4 giờ' });
+    expect(dlg).toHaveTextContent('Thứ Tư, 16 tháng 12 · 20:00 đến hết ngày.');
+    expect(dlg).not.toHaveTextContent('00:00');
+    expect(dlg).toHaveTextContent('Chưa có việc nào vừa. Thêm việc mới vào đây, hoặc để trống mà nghỉ.');
+    expect(within(dlg).getByRole('textbox', { name: 'Tên việc' })).toHaveFocus();
+    await user.type(within(dlg).getByRole('textbox', { name: 'Tên việc' }), 'Đọc sách 30 phút{Enter}');
+    expect(added()[0]).toMatchObject({ title: 'Đọc sách', start: 1200, duration: 30, date: TOMORROW() });
+  });
+
+  it('bảng Có … có việc vừa: danh sách việc, ô gõ nằm dưới, không tự focus; khoảng có đầu cuối ghi 07:00–09:00', async () => {
+    load([mk('b', { title: 'Việc B', start: 540, duration: 60 }), mk('t', { title: 'Đọc chương 4', status: 'inbox', date: undefined, start: undefined, duration: 30 })]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    tapAt(420);
+    const dlg = screen.getByRole('dialog', { name: /^Có / });
+    expect(dlg).toHaveTextContent('07:00–09:00');
+    expect(within(dlg).getByRole('button', { name: /Đọc chương 4/ })).toBeInTheDocument();
+    expect(within(dlg).getByRole('textbox', { name: 'Tên việc' })).not.toHaveFocus();
+    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 07:00' })).toBeDisabled();
+  });
+
+  it('kéo một khoảng trên lưới mở Thêm việc với giờ và thời lượng đã kéo; câu không ghi thời lượng thì lấy thời lượng kéo', async () => {
+    load([]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    pointer('pointerdown', colOf(), 50, yOf(600));
+    pointer('pointermove', window, 50, yOf(690));
+    pointer('pointerup', window, 50, yOf(690));
+    const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
+    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 10:00' })).toBeInTheDocument();
+    await user.type(within(dlg).getByRole('textbox', { name: 'Tên việc' }), 'Làm bài tập{Enter}');
+    expect(added()[0]).toMatchObject({ title: 'Làm bài tập', start: 600, duration: 90 });
+  });
+});

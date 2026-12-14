@@ -338,6 +338,7 @@ export function LichView() {
       {L.newSlot && (
         <CalendarQuickAdd
           slot={L.newSlot}
+          initial={L.newInit ?? undefined}
           labels={L.data.labels}
           variant={mobile ? 'sheet' : 'dialog'}
           onSlotPreview={L.setDraftPreview}

@@ -6,7 +6,6 @@ import {
   GRID_START,
   addMonths,
   busyEventsOn,
-  clampStart,
   eventsOf,
   monthGrid,
   snap15,
@@ -34,6 +33,7 @@ import {
 import { nextUp } from '../../lib/nextUp';
 import { taskLinkDate } from '../../lib/taskLink';
 import { useCalendarDraft } from '../../lib/useCalendarDraft';
+import type { QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
 import { haptic, moveByKey, snapMinutes, useDragMove, type DragPoint } from '../../lib/useDragMove';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
@@ -46,6 +46,13 @@ import { setBarExtra } from './UndoBar';
 
 export type LichView = 'd' | 'w' | '3' | 'm';
 export type Scope = 'one' | 'future';
+/** Điền sẵn cho biểu mẫu "Thêm lịch mới" khi mở từ bảng Thêm việc. */
+export interface DraftInit {
+  title: string;
+  labelId?: string;
+  urgent?: boolean;
+  due?: IsoDate;
+}
 
 export type LichSheet =
   | { k: 'detail'; id: string }
@@ -56,6 +63,8 @@ export type LichSheet =
   | { k: 'clash'; id: string; date: IsoDate; start: number; hit: Ev[] }
   | { k: 'scope'; id: string; what: string; run: (s: Scope) => void }
   | { k: 'lighten'; date: IsoDate }
+  /** bảng Thêm việc: một ô gõ câu; `duration` là thời lượng của khoảng đã kéo (câu không ghi thời lượng thì dùng nó) */
+  | { k: 'add'; date: IsoDate; start: number; duration?: number }
   | { k: 'edit'; id: string; schedule?: IsoDate }
   | null;
 
@@ -129,7 +138,13 @@ export function useLich() {
   const [trayOpen, setTrayOpen] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [sheet, setSheetState] = useState<LichSheet>(null);
-  const { slot: newSlot, preview: newPreview, open: openDraft, close: closeDraft, setPreview: setDraftPreview } = useCalendarDraft();
+  const { slot: newSlot, preview: newPreview, open: openDraft, close: closeDraftBase, setPreview: setDraftPreview } = useCalendarDraft();
+  /** chữ đã gõ ở bảng Thêm việc, chuyển sang biểu mẫu đầy đủ ("Thêm chi tiết…") */
+  const [newInit, setNewInit] = useState<DraftInit | null>(null);
+  const closeDraft = useCallback(() => {
+    closeDraftBase();
+    setNewInit(null);
+  }, [closeDraftBase]);
   const [pv, setPvState] = useState<Pv | null>(null);
   const pvRef = useRef<Pv | null>(null);
   const setPv = (p: Pv | null) => {
@@ -474,17 +489,44 @@ export function useLich() {
     },
     focus: (t: { title: string; duration: number; labelId: string }) => nav(`/tap-trung?task=${encodeURIComponent(t.title)}&min=${t.duration}&p=${t.labelId}`),
 
-    /** Việc mới ở giờ trống kế tiếp (phím N, nút Thêm việc). */
-    openNew: () => {
-      const { td: t0, now: n0, view: v, selDay: sd, days: ds } = L.current;
-      const day = v === 'm' || !ds.includes(sd) ? (v === 'w' && !ds.includes(sd) ? ds[0] : sd) : sd;
-      const from = day === t0 ? Math.max(ceilTo(n0 + 5, 15), 480) : 540;
-      const start = nextFreeIn(blockedOnLatest(day), day, t0, n0, 30, from) ?? clampStart(from, 30);
-      setSheetState(null);
-      openDraft({ date: day, start, duration: 30 });
+    /** Bảng Thêm việc ở (date, start); `duration` là thời lượng của khoảng đã kéo. */
+    openAdd: (date: IsoDate, start: number, duration?: number) => {
+      closeDraft();
+      setSheetState({ k: 'add', date, start, ...(duration ? { duration } : {}) });
     },
-    openDraftAt: (slot: CalendarSlot, previewFirst = false) => {
+    /** Thêm việc ở giờ trống kế tiếp hôm nay đủ 30 phút, hết chỗ thì 20:00 (phím N, menu ⋯, ?them=1). */
+    openNew: () => {
+      const { td: t0, now: n0 } = L.current;
+      const from = Math.max(ceilTo(n0 + 5, 15), 480);
+      const start = nextFreeIn(blockedOnLatest(t0), t0, t0, n0, 30, from) ?? 1200;
+      actions.openAdd(t0, start);
+    },
+    /** Thêm việc từ một câu đã hiểu (cùng đường với ô thêm nhanh: store.addQuickTask, việc lặp tạo chuỗi). Một bước hoàn tác. */
+    addQuick: (parsed: QuickAddResult, date: IsoDate, start: number, duration: number): boolean => {
+      const { td: t0, view: v, days: ds } = L.current;
+      const hit = parsed.repeat ? [] : hitsAt(blockedOnLatest(date), { id: '', date, start, duration });
+      const res = useStore.getState().addQuickTask({ ...parsed, duration }, date, start);
+      if (!res) return false;
+      const when = date === t0 ? '' : `${WEEKDAY_SHORT[weekday(date)]} ${Number(date.slice(8))}/${Number(date.slice(5, 7))} `;
+      if (parsed.repeat) {
+        setBarExtra(null);
+      } else {
+        // thanh trạng thái báo "Đã thêm …" (store báo "Đã xếp …"); vẫn là cùng một mục hoàn tác
+        useStore.setState((s) => (s.toast ? { toast: { ...s.toast, message: `Đã thêm “${parsed.title}” ${when}lúc ${fmtClock(start)}` } } : {}));
+        setBarExtra(hit.length ? { warn: `Đang trùng với “${hit[0].title}”`, fixId: res } : null);
+        setSelId(res);
+      }
+      if (v === 'm') {
+        setSelDay(date);
+        setView('d');
+      } else if (!ds.includes(date)) setSelDay(date);
+      if (!parsed.repeat) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`.pg-lich .ev[data-id="${res}"]`)?.focus()));
+      return true;
+    },
+    /** Mở biểu mẫu đầy đủ "Thêm lịch mới" (lặp, ghi chú, bước nhỏ, nhắc…), có thể điền sẵn từ câu đã gõ. */
+    openDraftAt: (slot: CalendarSlot, previewFirst = false, init?: DraftInit) => {
       setSheetState(null);
+      setNewInit(init ?? null);
       openDraft(slot, previewFirst);
     },
     setSheet,
@@ -586,7 +628,7 @@ export function useLich() {
       const { data: d } = L.current;
       const task = 'id' in item ? d.tasks.find((t) => t.id === item.id) : undefined;
       if (item.k === 'new') {
-        if (g.date && g.start !== undefined && g.duration) openDraft({ date: g.date, start: g.start, duration: g.duration });
+        if (g.date && g.start !== undefined && g.duration) setSheetState({ k: 'add', date: g.date, start: g.start, duration: g.duration });
         return;
       }
       if (!task) return;
@@ -654,7 +696,7 @@ export function useLich() {
 
   return {
     mobile, view, days, monthDays, selDay, td, now, data, early, late, trayOpen, selId, sheet, tray, missed, live, next,
-    busyBlocks: busy as BusyBlock[], pv, drag, begin, movedRef, newSlot, newPreview, closeDraft, setDraftPreview,
+    busyBlocks: busy as BusyBlock[], pv, drag, begin, movedRef, newSlot, newInit, newPreview, closeDraft, setDraftPreview,
     evsOn, blockedOn, labelOf, tasksById, seriesIds, api, keyMove, linkedTask, sp, setSp,
     isRepeat: (t: Task | undefined) => isActiveRepeat(t, seriesIds),
     isMissedEv: (e: Ev) => isMissed(e, td, now),

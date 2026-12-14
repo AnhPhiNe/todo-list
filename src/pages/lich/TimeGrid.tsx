@@ -170,7 +170,7 @@ function TimeGridBase({ L, liftId }: Props) {
                   const m = Math.max(0, Math.min(1425, Math.floor((a + (e.clientY - r.top) / k) / 15) * 15));
                   const fr = L.freeAtOn(d, m);
                   if (fr) api.setSheet({ k: 'free', date: d, s: fr.start, e: fr.end });
-                  else api.openDraftAt({ date: d, start: m, duration: 30 });
+                  else api.openAdd(d, m);
                 }}
                 onPointerMove={(e) => {
                   const bar = e.currentTarget.querySelector<HTMLElement>('.hbar');

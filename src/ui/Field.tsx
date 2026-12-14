@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { isRealEnter } from '../lib/keys';
 
 export interface FieldControlProps {
@@ -41,7 +41,7 @@ export function Field({ label, optional, error, hint, children, className }: Fie
 type EnterProps = { onEnter?: () => void };
 
 /** Ô nhập một dòng. `onEnter` chỉ chạy với Enter thật (không phải Enter chốt chữ của bộ gõ tiếng Việt). */
-export function Input({ onEnter, onKeyDown, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & EnterProps) {
+export function Input({ onEnter, onKeyDown, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & EnterProps & { ref?: Ref<HTMLInputElement> }) {
   return (
     <input
       className={`u-input${className ? ' ' + className : ''}`}

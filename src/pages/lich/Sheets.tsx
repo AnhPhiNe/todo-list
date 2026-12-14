@@ -1,15 +1,16 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
 import { MoveRepeatEditor } from '../../components/RepeatPicker';
 import { TaskEditor } from '../../components/TaskEditor';
-import { addDays, fmtClock, fmtDateLong, fmtDuration, fmtDurationShort, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
+import { addDays, fmtClock, fmtDateLong, fmtDuration, fmtDurationShort, WEEKDAY_NAME, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
+import { fold, parseQuickAdd, quickTaskSchedule } from '../../lib/quickadd';
 import { CAP, overlaps, type Ev } from '../../lib/calendar';
-import { dayWord, fitTasks, freeGaps, isMissed, nextFreeIn, placeOptions } from '../../lib/lichModel';
+import { dayWord, fitTasks, freeGaps, hitsAt, isMissed, nextFreeIn, placeOptions } from '../../lib/lichModel';
 import { displayLinkTitle } from '../../lib/taskLinks';
 import { repeatSummary } from '../../store/repeat';
 import { useStore } from '../../store/store';
-import { Button, Sheet } from '../../ui';
+import { Button, Input, Sheet } from '../../ui';
 import type { Lich, Scope } from './useLich';
 
 const QUICK_DURS = [15, 30, 45, 60, 90, 120];
@@ -211,53 +212,143 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
   );
 }
 
-/* ---------- khung trống: việc vừa khít ---------- */
+/* ---------- ô gõ một câu: dùng chung cho bảng Thêm việc và bảng Có … ---------- */
+/**
+ * Một ô gõ, một nút chính "Thêm lúc HH:MM". Nhịp đọc câu bằng parseQuickAdd (tên, #nhãn, thời lượng, hạn, Gấp, nhắc, lặp):
+ * câu có giờ hoặc ngày thì dùng giờ, ngày đó; không thì dùng ngày, giờ của khung. Thêm xong là một bước hoàn tác.
+ */
+function QuickAddForm({ L, date, start, duration, inputRef }: { L: Lich; date: IsoDate; start: number; duration?: number; inputRef: RefObject<HTMLInputElement | null> }) {
+  const { api, td, now, data } = L;
+  const [text, setText] = useState('');
+  const parsed = useMemo(() => (text.trim() ? parseQuickAdd(text, { today: td, labels: data.labels, now }) : null), [text, td, now, data.labels]);
+  // câu chỉ có giờ ("lúc 20h") được hiểu là hôm nay: khi khung ở ngày khác thì giữ ngày của khung, trừ khi người gõ nói rõ "hôm nay"
+  const at = parsed?.date && (parsed.date !== td || date === td || /\bhom nay\b/.test(fold(text))) ? parsed.date : date;
+  const from = parsed?.start ?? start;
+  const fit = Math.max(5, Math.min(duration ?? 30, 1440 - from));
+  const dur = parsed?.duration ?? fit;
+  const issue = parsed?.title ? quickTaskSchedule({ ...parsed, duration: dur }, at, from).issue : undefined;
+  const hit = parsed?.title && !parsed.repeat && !issue ? hitsAt(L.blockedOn(at), { id: '', date: at, start: from, duration: dur }) : [];
+  const ok = Boolean(parsed?.title) && !issue;
+  const label = L.labelOf(parsed?.labelId ?? 'canhan');
+  const submit = () => {
+    if (!parsed || !ok) return;
+    if (api.addQuick(parsed, at, from, dur)) api.setSheet(null);
+  };
+  const details = () =>
+    api.openDraftAt(
+      { date: at, start: Math.min(from, 1435), duration: Math.min(dur, 1440 - Math.min(from, 1435)) },
+      false,
+      text.trim()
+        ? { title: parsed?.title || text.trim(), ...(parsed?.labelId ? { labelId: parsed.labelId } : {}), ...(parsed?.urgent ? { urgent: true } : {}), ...(parsed?.due ? { due: parsed.due } : {}) }
+        : undefined,
+    );
+  return (
+    <div className="lc-qa">
+      <div className="lc-qa-row">
+        <Input
+          ref={inputRef}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onEnter={submit}
+          placeholder="Ví dụ: Ôn từ vựng 30 phút"
+          aria-label="Tên việc"
+          autoComplete="off"
+          maxLength={300}
+          enterKeyHint="done"
+          {...(issue ? { 'aria-invalid': true } : {})}
+        />
+        <Button disabled={!ok} onClick={submit}>
+          {at !== date ? `Thêm vào ${wk(at)} ${dm(at)} ${fmtClock(from)}` : `Thêm lúc ${fmtClock(from)}`}
+        </Button>
+      </div>
+      {parsed?.title && (
+        <p className="lc-prev" aria-live="polite">
+          <span className="lc-lab" style={{ ['--c' as string]: label.color }}>
+            <i />
+            {parsed.newLabel && !parsed.labelId ? `Nhãn mới: ${parsed.newLabel}` : label.name}
+            {parsed.guessed ? ' · đoán' : ''}
+          </span>
+          <span>{fmtDuration(dur)}</span>
+          {parsed.repeat && (
+            <span>
+              <Icon name="repeat" /> {repeatSummary(parsed.repeat)}
+            </span>
+          )}
+          {parsed.due && <span>Hạn {dayWord(parsed.due, td, wk(parsed.due))}</span>}
+          {parsed.urgent && <span>Gấp</span>}
+        </p>
+      )}
+      {issue && (
+        <p className="lc-clash" role="alert">
+          {issue}
+        </p>
+      )}
+      {hit.length > 0 && (
+        <p className="lc-clash">
+          <Icon name="flag" />
+          Đè lên “{hit[0].title}”
+          {hit.length > 1 ? ` và ${hit.length - 1} việc khác` : ''}
+        </p>
+      )}
+      <Button variant="text" className="lc-qa-more" onClick={details}>
+        Thêm chi tiết…
+      </Button>
+      <p className="lc-quiet">
+        {WEEKDAY_NAME[weekday(at)]} {dm(at)}. Nhịp hiểu thời lượng trong câu, mặc định {fmtDuration(fit)}.
+      </p>
+    </div>
+  );
+}
+
+/* ---------- Thêm việc: chạm lưới, phím N, kéo một khoảng ---------- */
+function AddSheet({ L, date, start, duration }: { L: Lich; date: IsoDate; start: number; duration?: number }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <Sheet open onClose={() => L.api.setSheet(null)} title="Thêm việc" initialFocus={inputRef}>
+      <QuickAddForm L={L} date={date} start={start} duration={duration} inputRef={inputRef} />
+    </Sheet>
+  );
+}
+
+/* ---------- khung trống: việc vừa khít, hoặc thêm việc mới ngay tại đó ---------- */
 function FreeSheet({ L, date, s, e }: { L: Lich; date: IsoDate; s: number; e: number }) {
   const { api, td } = L;
   const fit = fitTasks(L.tray, e - s);
+  const inputRef = useRef<HTMLInputElement>(null);
   const close = () => api.setSheet(null);
   return (
-    <Sheet
-      open
-      onClose={close}
-      title={`Có ${fmtDuration(e - s)}`}
-      footer={
-        <Button
-          variant="quiet"
-          icon="plus"
-          onClick={() => api.openDraftAt({ date, start: s, duration: Math.min(30, e - s) })}
-        >
-          Việc mới vào khung này
-        </Button>
-      }
-    >
+    <Sheet open onClose={close} title={`Có ${fmtDuration(e - s)}`} initialFocus={fit.length ? undefined : inputRef}>
       <p className="lc-lead">
-        {fmtDateLong(date, td)} {fmtClock(s)}–{fmtClock(e)}. {fit.length ? `${fit.length} việc chưa xếp giờ vừa khít khoảng này.` : 'Chưa có việc nào vừa, khoảng này để nghỉ cũng tốt.'}
+        {fmtDateLong(date, td)} · {e >= 1440 ? `${fmtClock(s)} đến hết ngày` : `${fmtClock(s)}–${fmtClock(e)}`}.{' '}
+        {fit.length ? `${fit.length} việc chưa xếp giờ vừa khít khoảng này.` : 'Chưa có việc nào vừa. Thêm việc mới vào đây, hoặc để trống mà nghỉ.'}
       </p>
-      <ul className="lc-fit">
-        {fit.slice(0, 6).map((t) => (
-          <li key={t.id}>
-            <button
-              type="button"
-              style={{ ['--c' as string]: L.labelOf(t.labelId).color }}
-              onClick={() => {
-                close();
-                api.place(t.id, date, s);
-              }}
-            >
-              <span>
-                <b>{t.title}</b>
-                <small>
-                  {fmtDuration(t.duration)}
-                  {t.due ? ` · hạn ${dayWord(t.due, td, wk(t.due))}` : ''}
-                  {t.urgent ? ' · gấp' : ''}
-                </small>
-              </span>
-              <em>{fmtClock(s)}</em>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {fit.length > 0 && (
+        <ul className="lc-fit">
+          {fit.slice(0, 6).map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                style={{ ['--c' as string]: L.labelOf(t.labelId).color }}
+                onClick={() => {
+                  close();
+                  api.place(t.id, date, s);
+                }}
+              >
+                <span>
+                  <b>{t.title}</b>
+                  <small>
+                    {fmtDuration(t.duration)}
+                    {t.due ? ` · hạn ${dayWord(t.due, td, wk(t.due))}` : ''}
+                    {t.urgent ? ' · gấp' : ''}
+                  </small>
+                </span>
+                <em>{fmtClock(s)}</em>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <QuickAddForm L={L} date={date} start={s} duration={Math.min(30, e - s)} inputRef={inputRef} />
     </Sheet>
   );
 }
@@ -506,6 +597,8 @@ export function LichSheets({ L }: { L: Lich }) {
       return <DetailSheet key={s.id} L={L} id={s.id} />;
     case 'move':
       return <MoveSheet L={L} id={s.id} />;
+    case 'add':
+      return <AddSheet key={`${s.date}${s.start}${s.duration ?? ''}`} L={L} date={s.date} start={s.start} duration={s.duration} />;
     case 'free':
       return <FreeSheet L={L} date={s.date} s={s.s} e={s.e} />;
     case 'place':
