@@ -46,9 +46,6 @@
 .rail-next b{font:600 14.5px var(--sans);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rail-next .rn-go{flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--acc);cursor:pointer}
 .rail-next .rn-go:hover{background:#ffffff12}
-.rail-eve{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;margin:0 0 4px;padding:0 13px;border-radius:8px;color:var(--acc);font:500 14.5px var(--sans);text-align:left;cursor:pointer}
-.rail-eve span{flex:1;min-width:0}
-.rail-eve:hover{background:#ffffff0d}
 
 /* chân thanh bên: Trợ lý (nút viền mảnh) rồi tài khoản */
 .rl-assist{flex:none;display:flex;align-items:center;gap:13px;min-height:44px;margin-top:8px;padding:0 13px;border-radius:10px;color:var(--acc);font:500 16px var(--sans);text-decoration:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent);cursor:pointer;transition:background-color .15s,box-shadow .15s}
@@ -92,7 +89,7 @@
   .rl-assist{min-height:40px;margin-top:4px}
   .me{margin-top:4px;padding-top:6px}
 }
-@media (max-height:700px){.rail-eve{display:none}.nv{min-height:36px;font-size:15px}.rail-add{min-height:40px;font-size:15px}}
+@media (max-height:700px){.nv{min-height:36px;font-size:15px}.rail-add{min-height:40px;font-size:15px}}
 
 /* ---------- vùng nội dung: đặt thẳng trên tranh ---------- */
 .page{position:fixed;z-index:10;left:236px;right:0;top:0;bottom:0;display:flex;flex-direction:column;overflow:hidden;background:none;border:0;box-shadow:none;animation:pageShellIn .28s var(--out)}

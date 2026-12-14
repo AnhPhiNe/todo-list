@@ -2,7 +2,6 @@ import { activeGoalCount } from '../lib/goals';
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { pageShowsUnscheduledCount, UNSCHEDULED } from '../lib/labels';
-import { askAgent } from '../lib/agentActions';
 import { fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
 import { useClock } from '../lib/useClock';
 import { modKeyLabel } from '../lib/keys';
@@ -20,7 +19,7 @@ import { GROUPS, ROUTES } from './routes';
 
 export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
   const data = useStore((s) => s.data);
-  const { today: td, now } = useClock();
+  const { today: td } = useClock();
   const [run, setRun] = useState<FocusRun | null>(() => loadRun());
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -102,13 +101,6 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
       ))}
       <div className="sp" />
       <RailInstallCard busy={authOpen || !(user || isWelcomed())} />
-      {now >= 19 * 60 && (
-        <button type="button" className="rail-eve" onClick={() => askAgent('Chuẩn bị cho ngày mai')}>
-          <Icon name="firefly" size={14} style={{ color: '#FFD27A' }} />
-          <span>Chuẩn bị ngày mai</span>
-          <Icon name="arrow" size={14} />
-        </button>
-      )}
       <NavLink to="/tro-ly" className={({ isActive }) => 'rl-assist' + (isActive ? ' on' : '')} onMouseEnter={() => prefetchRoute('/tro-ly')} onFocus={() => prefetchRoute('/tro-ly')}>
         <Icon name="spark" />
         Trợ lý Nhịp

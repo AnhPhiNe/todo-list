@@ -76,6 +76,9 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(getDrafts()[date]).toEqual(draft);
   });
   it('gieo việc đầu tiên ngay trong Hôm nay và giữ Tab trong bảng thêm việc', async () => {
+    // giữa ngày: sau 22:00 Hôm nay chuyển sang trạng thái khuya và không hiện khối việc
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(new Date().setHours(10, 30, 0, 0)));
     useStore.setState({ data: emptyData() });
     await renderMobile();
     const trigger = screen.getByRole('button', { name: 'Thêm việc' });

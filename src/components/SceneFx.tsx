@@ -7,7 +7,7 @@ import { useStore } from '../store/store';
  * Vẽ lại theo `paint()` của mockup Bên hồ chiều (mau.js), gọn hơn: một canvas, 30 khung/giây, dừng khi tab ẩn.
  *
  * Lượng hạt theo `settings.hieuUng`:
- *   Hôm nay:   full = đủ (có đàn chim), light = 40% lượng hạt và không chim, off = không vẽ gì
+ *   Hôm nay:   full = đủ, light = 40% lượng hạt (vẫn có đàn chim), off = không vẽ gì
  *   trang khác: full và light = 20% lượng hạt, off = không vẽ gì
  * Bật giảm chuyển động: không có chuyển động nào, chỉ vẽ một khung tĩnh các điểm lấp lánh trên mặt hồ.
  */
@@ -59,7 +59,8 @@ export function SceneFx({ canh, variant }: { canh: Canh; variant: FxVariant }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const level = hieuUngCuaSettings(useStore((s) => s.data.settings));
   const frac = fxFraction(variant, level);
-  const birds = variant === 'today' && level === 'full';
+  // đàn chim chỉ 6 nét vẽ nên vẫn bay ở mức light
+  const birds = variant === 'today';
 
   useEffect(() => {
     const canvas = ref.current;
