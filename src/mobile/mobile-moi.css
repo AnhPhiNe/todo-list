@@ -1,0 +1,51 @@
+/* Nhịp · Khung mobile theo mockup Bên hồ chiều (S0): đầu trang, dock 5 mục, toast, Menu dạng danh sách.
+ * Nạp sau mobile.css nên đè các luật cũ cùng độ ưu tiên. Giá trị đo ở hop-viec-moi.html 390x844. */
+.m-root{background:var(--scrim)}
+.m-stage--work{background:none}
+.m-stage--work .m-topbar{padding-top:4px}
+
+/* ---------- đầu trang ---------- */
+.m-head{position:relative;z-index:2;flex:none;display:flex;align-items:center;justify-content:space-between;height:calc(56px + max(8px,env(safe-area-inset-top)));padding:max(8px,env(safe-area-inset-top)) 10px 0 16px}
+.m-head-logo{display:flex;align-items:center;gap:8px;font:500 28px/30px var(--serif);letter-spacing:-.03em;color:var(--ink)}
+.m-head-logo svg{width:30px;height:30px;fill:none;stroke:var(--acc);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.m-head-acts{display:flex;align-items:center;gap:4px}
+.m-head-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--ink);cursor:pointer}
+.m-head-btn:active{background:#ffffff14}
+.m-head-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+
+/* ---------- dock ---------- */
+.m-nav{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));height:66px;padding:5px 6px;border-radius:22px;gap:2px;
+  background:var(--panel);border:0;box-shadow:inset 0 0 0 1px var(--panelEdge),0 14px 34px -12px rgba(5,8,28,.7);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+.m-nav--today{background:rgba(10,18,34,.5)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.m-nav{background:color-mix(in srgb,var(--scrim) 94%,#fff)}}
+.m-tab{height:54px;min-width:44px;padding:3px 6px;border-radius:16px;gap:3px;font-size:13px;font-weight:400;color:#e8e2ef}
+.m-tab:active{transform:none;background:#ffffff14}
+.m-tab.on{background:rgba(255,220,170,.08);box-shadow:none;color:#ffddac;font-weight:600}
+.m-tab.on svg{animation:none}
+.m-tab--add{color:#ffddac;font-weight:650}
+.m-tab:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.m-tab-badge{background:var(--acc);color:var(--accInk)}
+
+/* nút + nổi cũ của Hộp việc: đã có nút Thêm trên dock */
+.m-fab{display:none}
+
+/* ---------- toast: giữa màn, cao hơn dock ---------- */
+.m-toast{left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 14px);min-height:50px;padding:10px 10px 10px 20px;border-radius:14px;gap:6px 18px;
+  background:color-mix(in srgb,var(--scrim) 88%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border:0;box-shadow:inset 0 0 0 1px var(--panelEdge),0 18px 40px -18px #000c;
+  color:#fff;font-size:14.5px;font-weight:400;line-height:1.4;animation:mToastIn .22s ease-out}
+.m-toast button{color:var(--acc);font-weight:650;font-size:15px;margin:-6px 0;border-radius:8px}
+.m-toast--calendar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 70px)}
+.m-toast--inbox{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 14px);animation:mToastIn .22s ease-out}
+@media (prefers-reduced-motion:reduce){.m-toast,.m-toast--inbox,.m-toast--today{animation:none}}
+
+/* ---------- Menu: danh sách phẳng ---------- */
+.m-hub-grid{display:flex;flex-direction:column;gap:0}
+.m-hub-grid .m-hub-item,.m-hub-row{flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;min-height:48px;padding:0 4px;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;color:var(--ink);font-size:15px;font-weight:500;text-align:left}
+.m-hub-grid .m-hub-item:first-child{border-top:0}
+.m-hub-grid .m-hub-item svg,.m-hub-row>svg{color:var(--soft)}
+.m-hub-item[aria-current="page"],.m-hub-grid .m-hub-item[aria-current="page"]{background:none;color:var(--acc)}
+.m-hub-item[aria-current="page"] svg{color:var(--acc)}
+.m-hub-undo{margin:0 0 4px;border-top:0;border-bottom:1px solid var(--hair);cursor:pointer}
+.m-hub-undo:disabled{opacity:.5;cursor:default}
+.m-hub-row:active,.m-hub-grid .m-hub-item:active{background:#ffffff0d}
+.m-hub-search{border:0;border-radius:10px;background:#ffffff12;box-shadow:none}

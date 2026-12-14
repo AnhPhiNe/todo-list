@@ -55,7 +55,7 @@ const buzz = () => navigator.vibrate?.(12);
 
 export function MobileToday() {
   const navigate = useNavigate();
-  const { openSearch } = useOutletContext<MobileOutletCtx>();
+  const { openSearch, openMenu } = useOutletContext<MobileOutletCtx>();
   const { today, now } = useClock();
 
   const data = useStore((s) => s.data);
@@ -379,6 +379,9 @@ export function MobileToday() {
           <button type="button" className="m-icon-btn m-icon-btn--scrim" style={{ position: 'relative', color: '#FFD27A' }} onClick={() => setAgentPanel(true)} aria-label="Trợ lý Nhịp">
             <MIcon name="firefly" size={17} />
             {agentOn && <i className="m-ai-dot" aria-hidden="true" />}
+          </button>
+          <button type="button" className="m-icon-btn m-icon-btn--scrim" onClick={openMenu} aria-label="Menu" aria-haspopup="dialog">
+            <MIcon name="more" size={17} />
           </button>
         </div>
       </header>

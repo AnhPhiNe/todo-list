@@ -2,8 +2,10 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
-import { NightDecor } from '../components/NightDecor';
-import { Scene } from '../components/Scene';
+import { SceneArt } from '../components/SceneArt';
+import { Avatar } from '../ui/Avatar';
+import { useCanh } from '../lib/useCanh';
+import { haptic } from '../lib/useDragMove';
 import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/SettingsModal';
 import { Welcome, isWelcomed } from '../components/Welcome';
 import { StartGuide, useGuideStatus } from '../components/StartGuide';
@@ -15,6 +17,7 @@ import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
 import { computeSky } from '../lib/sky';
 import { useClock } from '../lib/useClock';
+import { today } from '../lib/time';
 import { useAssistant } from '../store/assistant';
 import { remainingCredits, useAuth } from '../store/auth';
 import { unscheduledTasks } from '../lib/agentViews';
@@ -29,7 +32,9 @@ import { pageShowsUnscheduledCount } from '../lib/labels';
 
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
+import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
 import './mobile.css';
+import './mobile-moi.css';
 
 const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/hom-nay', name: 'Hôm nay', icon: 'sun' },
@@ -48,6 +53,8 @@ const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai'
 
 export interface MobileOutletCtx {
   openSearch: () => void;
+  /** mở Menu (danh sách trang, Hoàn tác, Cài đặt); dùng cho nút ảnh đại diện ở đầu trang */
+  openMenu: () => void;
 }
 
 /** Dòng "Gói và lượt · còn N" ở hub Thêm và sheet Cài đặt, dẫn tới /goi. */
@@ -121,6 +128,8 @@ export function MobileShell() {
   const toast = useStore((s) => s.toast);
   const dismissToast = useStore((s) => s.dismissToast);
   const undo = useStore((s) => s.undo);
+  const canUndo = useStore((s) => s.history.length > 0);
+  const profile = useAuth((s) => s.profile);
 
   const panelOpen = useAssistant((s) => s.panelOpen);
   const setPanel = useAssistant((s) => s.setPanel);
@@ -138,6 +147,7 @@ export function MobileShell() {
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
@@ -163,17 +173,18 @@ export function MobileShell() {
   const isAiPage = pathname.startsWith('/tro-ly');
   const inMore = MORE_PATHS.has(pathname);
   const sky = useMemo(() => computeSky(now), [now]);
-  const sceneBg: React.CSSProperties = {
-    background: `linear-gradient(180deg, ${sky.vars['--band0']}, ${sky.vars['--band1']} 62%, ${sky.vars['--band2']})`,
-  };
+  // Hôm nay giữ engine cảnh cũ (tự đặt data-night); các trang khác dùng tranh theo cảnh
+  const canh = useCanh({ giuNight: !isToday });
 
   useEffect(() => {
     const root = document.documentElement;
     Object.entries(sky.vars).forEach(([k, v]) => root.style.setProperty(k, v));
     root.dataset.nen = 'lai';
-    if (sky.night >= 0.5) root.dataset.night = '1';
-    else delete root.dataset.night;
-  }, [sky]);
+    if (isToday) {
+      if (sky.night >= 0.5) root.dataset.night = '1';
+      else delete root.dataset.night;
+    }
+  }, [sky, isToday]);
 
   const inboxCount = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
   const closeMore = () => {
@@ -184,26 +195,32 @@ export function MobileShell() {
 
   const hubItems = SUB_ROUTES.slice(4);
 
-  const ctx: MobileOutletCtx = { openSearch: () => setSearchOpen(true) };
+  const ctx: MobileOutletCtx = { openSearch: () => setSearchOpen(true), openMenu: () => setMoreOpen(true) };
+  const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
 
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className={`m-stage${!isToday ? ' m-stage--work' : ''}`}>
+        {!isToday && <SceneArt canh={canh} />}
         {!isToday && (
-          <div className="m-scene-wrap" style={sceneBg} aria-hidden="true">
-            <Scene blur={36} sat={1.05} />
-          </div>
+          <header className="m-head">
+            <div className="m-head-logo">
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <circle fill="currentColor" stroke="none" cx="16" cy="13" r="6" />
+                <path d="M5 16a11 11 0 0 1 22 0M2 20q6-3 14 0t14 0M6 24q5-2.3 10 0t10 0M12 28q3-1 8 0" />
+              </svg>
+              Nhịp
+            </div>
+            <div className="m-head-acts">
+              <button type="button" className="m-head-btn" aria-label="Tìm việc" onClick={() => setSearchOpen(true)}>
+                <MIcon name="search" size={21} />
+              </button>
+              <button ref={moreBtnRef} type="button" className="m-head-btn m-head-avatar" aria-label="Menu" aria-haspopup="dialog" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
+                <Avatar name={displayName} src={profile?.avatarUrl ?? undefined} size={32} />
+              </button>
+            </div>
+          </header>
         )}
-        {!isToday && (
-          <div className="m-horizon" aria-hidden="true">
-            <NightDecor night={sky.night} variant="mobile" />
-            <svg viewBox="0 0 600 90" preserveAspectRatio="none">
-              <path d="M0 70 Q160 32 330 56 T600 44 L600 90 L0 90 Z" fill="var(--s2)" opacity=".14" />
-              <path d="M0 78 Q210 50 410 68 T600 58 L600 90 L0 90 Z" fill="var(--s1)" opacity=".1" />
-            </svg>
-          </div>
-        )}
-        {!isToday && <div className="m-noise" aria-hidden="true" />}
         <div className="m-layer">
           <div key={pathname} className="m-page-anim">
             <Outlet context={ctx} />
@@ -211,15 +228,24 @@ export function MobileShell() {
         </div>
       </div>
 
-      {/* Floating Frosted Bottom Tab Bar */}
+      {/* Dock 5 mục: Hôm nay, Hộp việc, Thêm, Lịch, Trợ lý (kính --panel, nằm trong vùng ngón cái) */}
       <nav className={`m-nav${isToday ? ' m-nav--today' : ''}`} aria-label="Điều hướng chính">
         {[
           { path: '/hom-nay', label: 'Hôm nay', icon: 'sun' as MIconName },
           // trang đã tự hiện số việc chưa xếp giờ thì thanh dưới không lặp lại
           { path: '/hop-viec', label: 'Hộp việc', icon: 'inbox' as MIconName, badge: pageShowsUnscheduledCount(pathname) ? 0 : inboxCount },
+          { path: '', label: 'Thêm', icon: 'plus' as MIconName },
           { path: '/lich', label: 'Lịch', icon: 'cal' as MIconName },
           { path: '/tro-ly', label: 'Trợ lý', icon: 'firefly' as MIconName },
         ].map((t) => {
+          if (!t.path) {
+            return (
+              <button key="add" type="button" className="m-tab m-tab--add" data-tour="add" aria-label="Thêm việc nhanh" onClick={() => setAddOpen(true)}>
+                <MIcon name={t.icon} size={20} />
+                <span>{t.label}</span>
+              </button>
+            );
+          }
           const on = !moreOpen && pathname.startsWith(t.path);
           return (
             <button key={t.path} type="button" className={`m-tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onPointerDown={() => prefetchRoute(t.path)} onClick={() => navigate(t.path)}>
@@ -229,18 +255,8 @@ export function MobileShell() {
             </button>
           );
         })}
-        <button
-          ref={moreBtnRef}
-          type="button"
-          className={`m-tab${moreOpen || inMore ? ' on' : ''}`}
-          aria-expanded={moreOpen}
-          aria-haspopup="dialog"
-          onClick={() => setMoreOpen((v) => !v)}
-        >
-          <MIcon name="more" size={20} />
-          <span>Menu</span>
-        </button>
       </nav>
+      {addOpen && <MobileQuickTaskSheet today={today()} destination={isToday ? 'today' : 'inbox'} onClose={() => setAddOpen(false)} />}
 
       <BottomSheet open={moreOpen} onClose={closeMore} label="Menu">
         <div className="m-sheet-body m-hub-body">
@@ -250,6 +266,13 @@ export function MobileShell() {
               <MIcon name="x" size={17} />
             </button>
           </div>
+          <button type="button" className="m-hub-row m-hub-undo" disabled={!canUndo} onClick={() => {
+            haptic(10);
+            undo();
+            setMoreOpen(false);
+          }}>
+            <MIcon name="undo" size={17} /> <span>Hoàn tác</span> <small>{canUndo ? 'Thay đổi gần nhất' : 'Chưa có gì để hoàn tác'}</small>
+          </button>
           <button type="button" className="m-hub-search" onClick={() => {
             setMoreOpen(false);
             setSearchOpen(true);
