@@ -48,12 +48,11 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/muc-tieu', name: 'Mục tiêu', icon: 'target' },
   { path: '/nhin-lai', name: 'Nhìn lại', icon: 'review' },
   { path: '/nhat-ky', name: 'Nhật ký', icon: 'journal' },
-  { path: '/de-sau', name: 'Để sau & Đã xong', icon: 'later' },
 ];
 
 const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
-const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/goi', '/de-sau']);
+const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/goi']);
 
 export interface MobileOutletCtx {
   openSearch: () => void;

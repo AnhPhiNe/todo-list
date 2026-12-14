@@ -20,3 +20,12 @@ export const QUICK_PLAN_LABEL = 'Xếp nhanh (không cần Trợ lý)';
  */
 const SHOWS_UNSCHEDULED_COUNT = ['/hop-viec', '/tro-ly'];
 export const pageShowsUnscheduledCount = (pathname: string) => SHOWS_UNSCHEDULED_COUNT.some((p) => pathname.startsWith(p));
+
+/* Chữ thao tác dùng chung cho máy tính và điện thoại (Hộp việc, Để sau, Đã xong, Lịch). */
+export const ACT_PLAN = 'Xếp lịch';
+export const ACT_LATER = 'Để sau';
+export const ACT_DELETE = 'Xóa';
+export const ACT_TOMORROW = 'Dời sang mai';
+export const ACT_BACK_INBOX = 'Về Hộp việc';
+export const ACT_REOPEN = 'Mở lại';
+export const ACT_FOCUS = 'Tập trung';

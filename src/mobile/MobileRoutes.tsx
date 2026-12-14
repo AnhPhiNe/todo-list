@@ -1,3 +1,4 @@
+import { DeSauRedirect } from '../lib/DeSauRedirect';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CloudGate } from '../components/CloudGate';
 import { PrivacyPolicyPage, TermsPage } from '../components/LegalPages';
@@ -26,6 +27,7 @@ export function MobileRoutes() {
         <Route path="/hom-nay" element={<CloudGate full><MobileToday /></CloudGate>} />
         <Route path="/hop-viec" element={<CloudGate><MobileInbox /></CloudGate>} />
         <Route path="/lich" element={<CloudGate><MobileCalendar /></CloudGate>} />
+        <Route path="/de-sau" element={<DeSauRedirect />} />
         {Object.entries(mobilePages).map(([path, Page]) => (
           <Route key={path} path={path} element={<Lazy page={Page} />} />
         ))}

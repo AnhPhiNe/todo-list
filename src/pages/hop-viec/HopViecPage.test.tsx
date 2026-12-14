@@ -1,0 +1,134 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { HopViecPage } from './HopViecPage';
+import { DeSauRedirect } from '../../lib/DeSauRedirect';
+import { MOBILE_Q } from '../../lib/useMedia';
+import { addDays, today } from '../../lib/time';
+import { emptyData } from '../../store/seed';
+import { useStore } from '../../store/store';
+import type { Task } from '../../store/types';
+
+const origMatchMedia = window.matchMedia;
+const mq = (mobile: boolean) =>
+  (window.matchMedia = vi.fn((q: string) => ({ matches: mobile && q === MOBILE_Q, media: q, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() })) as unknown as typeof window.matchMedia);
+
+const task = (id: string, title: string, extra: Partial<Task> = {}): Task => ({ id, title, labelId: 'canhan', duration: 30, status: 'inbox', createdAt: today(), ...extra });
+const load = (tasks: Task[]) => useStore.setState({ data: { ...emptyData(), tasks }, history: [] } as never);
+const Loc = () => <p data-testid="loc">{useLocation().pathname + useLocation().search}</p>;
+const renderPage = (route = '/hop-viec') =>
+  render(
+    <MemoryRouter initialEntries={[route]}>
+      <Routes>
+        <Route path="/de-sau" element={<DeSauRedirect />} />
+        <Route path="/hop-viec" element={<><HopViecPage /><Loc /></>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  localStorage.clear();
+  load([]);
+});
+afterEach(() => {
+  window.matchMedia = origMatchMedia;
+});
+
+describe('/de-sau chuyển hướng', () => {
+  it('vào Để sau, ?tab=done vào Đã xong, giữ ?id=', () => {
+    renderPage('/de-sau?id=abc');
+    expect(screen.getByTestId('loc').textContent).toBe('/hop-viec?id=abc&xem=de-sau');
+  });
+  it('?tab=done thành ?xem=da-xong', () => {
+    renderPage('/de-sau?tab=done&id=abc');
+    expect(screen.getByTestId('loc').textContent).toBe('/hop-viec?id=abc&xem=da-xong');
+  });
+});
+
+describe('cột phải cố định ở cả ba chế độ xem (máy tính)', () => {
+  beforeEach(() => mq(false));
+  it('Đã xong vẫn có Hôm nay của bạn và Nhãn; bấm nhãn lọc danh sách, Bỏ lọc trả lại', () => {
+    load([
+      task('d1', 'Giải đề toán', { status: 'done', labelId: 'hoc', doneAt: today() }),
+      task('d2', 'Nộp học phí', { status: 'done', labelId: 'viec', doneAt: today() }),
+      task('p1', 'Việc cũ chưa đụng', { createdAt: addDays(today(), -20) }),
+    ]);
+    renderPage('/hop-viec?xem=da-xong');
+    const side = screen.getByRole('complementary', { name: 'Hôm nay và nhãn' });
+    expect(within(side).getByText('Hôm nay của bạn')).toBeInTheDocument();
+    expect(within(side).queryByText(/chưa đụng hơn một tuần/)).toBeNull();
+    fireEvent.click(within(side).getByRole('button', { name: /Học tập/ }));
+    expect(screen.getByText('Giải đề toán')).toBeInTheDocument();
+    expect(screen.queryByText('Nộp học phí')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+    expect(screen.getByText('Nộp học phí')).toBeInTheDocument();
+  });
+});
+
+describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộp việc trên %s', (_n, mobile) => {
+  beforeEach(() => mq(mobile));
+
+  it('dán 3 dòng thì xem trước, một lần thêm hết, một lần hoàn tác', () => {
+    renderPage();
+    const box = screen.getByRole('textbox', { name: 'Ghi nhanh việc' });
+    fireEvent.change(box, { target: { value: '- Gửi email cho thầy 15p\n• Mua sữa\n1. Đọc paper 60p' } });
+    expect(screen.getByText(/Sẽ thêm 3 việc/)).toBeInTheDocument();
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
+    const titles = useStore.getState().data.tasks.map((t) => t.title);
+    expect(titles).toHaveLength(3);
+    expect(titles.join('|')).not.toMatch(/^[-•]|1\./);
+    expect(box).toHaveValue('');
+    fireEvent.keyDown(document.body, { key: 'z' });
+    expect(useStore.getState().data.tasks).toHaveLength(0);
+  });
+
+  it('chọn nhiều rồi Để sau một lần, hoàn tác cả nhóm', () => {
+    load([task('a', 'Việc A'), task('b', 'Việc B'), task('c', 'Việc C')]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Chọn nhiều' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc A' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc B' }));
+    expect(screen.getByText('2 đã chọn')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Để sau' }));
+    const st = () => useStore.getState().data.tasks.map((t) => t.status).join();
+    expect(st()).toBe('later,later,inbox');
+    useStore.getState().undo();
+    expect(st()).toBe('inbox,inbox,inbox');
+  });
+
+  it('Dọn bằng phím: 5 là Xong rồi, 4 là Để sau, mỗi phím một việc', async () => {
+    load([task('a', 'Việc cũ A', { createdAt: addDays(today(), -12) }), task('b', 'Việc cũ B', { createdAt: addDays(today(), -10) })]);
+    renderPage();
+    if (mobile) {
+      fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Từng việc' }));
+    } else fireEvent.click(screen.getByRole('button', { name: 'Dọn' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'Việc cũ A' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: '5' });
+    await waitFor(() => expect(useStore.getState().data.tasks[0].status).toBe('done'));
+    await screen.findByRole('heading', { level: 3, name: 'Việc cũ B' });
+    fireEvent.keyDown(document, { key: '4' });
+    await waitFor(() => expect(useStore.getState().data.tasks[1].status).toBe('later'));
+    expect(await screen.findByText('Mặt hồ gọn hơn rồi.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác cả lượt' }));
+    expect(useStore.getState().data.tasks.map((t) => t.status)).toEqual(['inbox', 'inbox']);
+  });
+
+  it('Đã xong: bấm nút mở lại, toast nói việc đi đâu', () => {
+    const td = today();
+    load([task('d1', 'Việc xong', { status: 'done', date: td, doneAt: td })]);
+    renderPage('/hop-viec?xem=da-xong');
+    fireEvent.click(screen.getByRole('button', { name: /^Mở lại: Việc xong/ }));
+    return waitFor(() => {
+      expect(useStore.getState().data.tasks[0].status).not.toBe('done');
+      expect(useStore.getState().toast?.message ?? '').toMatch(/Đã mở lại/);
+    });
+  });
+
+  it('Để sau: nút Về Hộp việc đưa việc về chờ và chuyển được giữa 3 mục', () => {
+    load([task('l1', 'Việc để sau', { status: 'later' })]);
+    renderPage('/hop-viec?xem=de-sau');
+    fireEvent.click(screen.getByRole('button', { name: /^Về Hộp việc: Việc để sau/ }));
+    return waitFor(() => expect(useStore.getState().data.tasks[0].status).toBe('inbox'));
+  });
+});

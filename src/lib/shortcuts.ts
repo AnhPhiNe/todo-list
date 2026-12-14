@@ -35,7 +35,7 @@ export const GO_KEYS: ReadonlyArray<{ key: string; path: string; label: string }
   { key: 'n', path: '/nhin-lai', label: 'Nhìn lại' },
   { key: 'k', path: '/nhat-ky', label: 'Nhật ký' },
   { key: 'a', path: '/tro-ly', label: 'Trợ lý Nhịp' },
-  { key: 'd', path: '/de-sau', label: 'Để sau và Đã xong' },
+  { key: 'd', path: '/hop-viec?xem=de-sau', label: 'Để sau và Đã xong' },
 ];
 
 /** Các trang tự xử lý phím N (giữ cách cũ); ở các trang khác, N chung mở ô thêm việc. */

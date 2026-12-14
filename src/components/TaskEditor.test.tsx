@@ -582,24 +582,23 @@ describe('TaskEditor: điểm gắn trên Lịch và Hộp việc', () => {
     expect((within(dlg).getByLabelText('Tên việc') as HTMLInputElement).value).toBe('Gọi điện xác nhận');
   });
 
-  it('trên Hộp việc chế độ Bảng: mở sửa được việc ở cột Để sau qua nút Sửa hoặc bấm đúp', async () => {
+  it('trên Hộp việc, mục Để sau: mở sửa được việc qua tên việc rồi nút Sửa', async () => {
     load([base({ id: 't-later', title: 'Dọn kho ảnh', status: 'later', date: undefined, start: undefined })]);
     const user = userEvent.setup();
     render(
-      <MemoryRouter initialEntries={['/hop-viec?y=c']}>
+      <MemoryRouter initialEntries={['/hop-viec?xem=de-sau']}>
         <InboxPage />
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Sửa “Dọn kho ảnh”' }));
+    await user.click(screen.getByRole('button', { name: 'Dọn kho ảnh' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sửa' }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     expect((within(dlg).getByLabelText('Tên việc') as HTMLInputElement).value).toBe('Dọn kho ảnh');
     expect(within(dlg).getByRole('checkbox', { name: /Để sau/ })).toBeChecked();
 
     await user.click(within(dlg).getByRole('button', { name: 'Hủy' }));
     expect(screen.queryByRole('dialog', { name: 'Sửa việc' })).toBeNull();
-
-    await user.dblClick(screen.getByText('Dọn kho ảnh'));
-    expect(screen.getByRole('dialog', { name: 'Sửa việc' })).toBeInTheDocument();
   });
+
 });

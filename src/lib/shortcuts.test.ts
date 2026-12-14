@@ -103,7 +103,7 @@ describe('phím riêng của Hôm nay (F, D, V, 1 đến 4)', () => {
   it('G rồi D vẫn là chuyển trang, không bị nuốt thành phím D của Hôm nay', () => {
     const h = createChordHandler();
     h(ev('g'), ctx);
-    expect(h(ev('d'), ctx)).toEqual({ type: 'go', path: '/de-sau' });
+    expect(h(ev('d'), ctx)).toEqual({ type: 'go', path: '/hop-viec?xem=de-sau' });
     expect(h(ev('d'), ctx)).toBeNull();
   });
 });
