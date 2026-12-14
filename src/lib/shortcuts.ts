@@ -50,6 +50,11 @@ export function buildShortcuts(): ShortcutDef[] {
     { id: 'help', group: 'Mọi trang', keys: '?', desc: 'Mở bảng này', owner: 'global', combo: '?' },
     { id: 'esc', group: 'Mọi trang', keys: 'Esc', desc: 'Đóng cửa sổ', owner: 'global', combo: 'esc' },
 
+    { id: 'today-f', group: 'Hôm nay', keys: 'F', desc: 'Tập trung vào việc đang chọn', owner: 'page', combo: 'f' },
+    { id: 'today-d', group: 'Hôm nay', keys: 'D', desc: 'Hoàn thành việc đang chọn (Hoàn tác được)', owner: 'page', combo: 'd' },
+    { id: 'today-v', group: 'Hôm nay', keys: 'V', desc: 'Ngắm cảnh (Esc hoặc chạm tranh để thoát)', owner: 'page', combo: 'v' },
+    { id: 'today-water', group: 'Hôm nay', keys: '1 đến 4', desc: 'Tưới thói quen thứ 1 đến 4', owner: 'page', combo: '1' },
+
     { id: 'inbox-j', group: 'Hộp việc', keys: 'J  K', desc: 'Chọn việc kế, việc trước', owner: 'page', combo: 'j' },
     { id: 'inbox-n', group: 'Hộp việc', keys: 'N', desc: 'Gõ việc mới', owner: 'page', combo: 'n' },
     { id: 'inbox-t', group: 'Hộp việc', keys: 'T', desc: 'Đưa việc vào Hôm nay', owner: 'page', combo: 't' },
@@ -99,6 +104,14 @@ export function findConflicts(defs: ReadonlyArray<ShortcutDef>): Array<[Shortcut
     }
   }
   return out;
+}
+
+/** Phím riêng của Hôm nay: F, D, V và 1 đến 4 (không phím bổ trợ, không đang gõ, không có hộp thoại mở). */
+export const TODAY_KEYS = ['f', 'd', 'v', '1', '2', '3', '4'] as const;
+export function isTodayKey(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean; isComposing?: boolean; repeat?: boolean; target: EventTarget | null }, dialogOpen = false): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || e.repeat || dialogOpen || isTypingTarget(e.target)) return false;
+  if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]')) return false;
+  return (TODAY_KEYS as readonly string[]).includes(e.key.toLowerCase());
 }
 
 /** Đang gõ chữ: các phím một chữ cái không có tác dụng. */

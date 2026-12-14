@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildShortcuts, createChordHandler, findConflicts, GO_KEYS } from './shortcuts';
+import { buildShortcuts, createChordHandler, findConflicts, GO_KEYS, isTodayKey, TODAY_KEYS } from './shortcuts';
 
 const body = document.createElement('div');
 const input = document.createElement('input');
@@ -66,5 +66,44 @@ describe('createChordHandler', () => {
     expect(h(ev('n'), ctx)).toEqual({ type: 'add' });
     expect(h(ev('n'), { path: '/lich', dialogOpen: false })).toBeNull();
     expect(h(ev('n'), { path: '/hop-viec', dialogOpen: false })).toBeNull();
+  });
+});
+
+describe('phím riêng của Hôm nay (F, D, V, 1 đến 4)', () => {
+  it('có trong bảng phím tắt, thuộc nhóm Hôm nay, và không xung đột với phím chung', () => {
+    const defs = buildShortcuts();
+    const today = defs.filter((d) => d.group === 'Hôm nay');
+    expect(today.map((d) => d.keys)).toEqual(['F', 'D', 'V', '1 đến 4']);
+    expect(findConflicts(defs)).toEqual([]);
+    // D đứng một mình khác với G D (chuyển trang): hai tổ hợp riêng
+    expect(defs.find((d) => d.id === 'go-d')?.combo).toBe('g d');
+    expect(defs.find((d) => d.id === 'today-d')?.combo).toBe('d');
+  });
+
+  it('nhận đúng bảy phím khi không có phím bổ trợ', () => {
+    for (const k of TODAY_KEYS) expect(isTodayKey(ev(k))).toBe(true);
+    expect(isTodayKey(ev('F'))).toBe(true);
+    expect(isTodayKey(ev('5'))).toBe(false);
+    expect(isTodayKey(ev('x'))).toBe(false);
+  });
+
+  it('bỏ qua khi đang gõ, có Ctrl hoặc Alt, đang soạn chữ, hoặc có hộp thoại mở', () => {
+    expect(isTodayKey(ev('f', {}, input))).toBe(false);
+    expect(isTodayKey(ev('d', { ctrlKey: true }))).toBe(false);
+    expect(isTodayKey(ev('v', { metaKey: true }))).toBe(false);
+    expect(isTodayKey(ev('1', { isComposing: true }))).toBe(false);
+    expect(isTodayKey(ev('f'), true)).toBe(false);
+    const dlg = document.createElement('div');
+    dlg.setAttribute('aria-modal', 'true');
+    document.body.appendChild(dlg);
+    expect(isTodayKey(ev('f'))).toBe(false);
+    dlg.remove();
+  });
+
+  it('G rồi D vẫn là chuyển trang, không bị nuốt thành phím D của Hôm nay', () => {
+    const h = createChordHandler();
+    h(ev('g'), ctx);
+    expect(h(ev('d'), ctx)).toEqual({ type: 'go', path: '/de-sau' });
+    expect(h(ev('d'), ctx)).toBeNull();
   });
 });
