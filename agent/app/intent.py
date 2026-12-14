@@ -21,18 +21,17 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from .grounding import op_recheck, source_for, without_reminder
+from .grounding import clauses, duration_phrase, member_quote, op_recheck, source_for, start_facts, without_reminder
 from .memory import digit_tokens, hour_forms, take
 from .scheduling import fmt_clock
 from .schemas import DayCode, IsoDate, Op
 from .timeparse import PERIODS, Period, fold
-from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, _duration_minutes, run_tool
+from .tools import BY_NAME, MAX_OPS, Clock, Ctx, Duration, run_tool
 
 # Share of the quote's words that must appear in what the user said (current message, plus the open previous one).
 QUOTE_OVERLAP = 0.6
 # A reply this short (content words) in a carried turn need not be repeated inside a quote ("Buổi tối cơ").
 TINY_REPLY = 3
-COVERAGE = 0.8
 _WORD = re.compile(r"[a-z]+|[0-9]+")
 _LINE = re.compile(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+(.+)$")
 
@@ -305,22 +304,12 @@ def undeclared_duration(item: dict[str, Any]) -> str | None:
     """A duration phrase in the quote ("1,5 tiếng", "45 phút") that no declared field accounts for."""
     if item["action"] not in DURATION_ACTIONS or item.get("duration") is not None:
         return None
-    hours = {item[key] // 60 + shift for key in ("start", "end") if item.get(key) is not None for shift in (0, -12)}
-    tokens = fold(without_reminder(item["quote"])).split()
-    for i, token in enumerate(tokens):
-        lead = re.match(r"[0-9]+", token)
-        if not lead:
-            continue
-        for phrase in (token, " ".join(tokens[i : i + 2])):
-            try:
-                minutes = _duration_minutes(phrase.strip(",.;:!?"))
-            except ValueError:
-                continue
-            if isinstance(minutes, int):
-                if int(lead[0]) in hours:
-                    break  # the clock the item declared ("9h" with start 09:00)
-                return phrase
-    return None
+    source = without_reminder(item["quote"])
+    if item["scope"] != "group" and item.get("start") is None and item.get("end") is None:
+        clocks = start_facts(source, item["action"])
+        if len(clocks) == 1:
+            return clocks[0][0]
+    return duration_phrase(source)
 
 
 def unclaimed(message: str, requests: dict[str, dict], others: list[dict]) -> list[str]:
@@ -343,8 +332,11 @@ def partition(message: str, requests: dict[str, dict], others: list[dict], *, ti
     current = content(message)
     if current and not (tiny_ok and len(current) <= TINY_REPLY):
         missing = unclaimed(message, requests, others)
-        # Language-independent: most words, and every number or period word, must belong to a declared part.
-        if len(current) - len(missing) < COVERAGE * len(current) or any(w.isdigit() or w in PERIODS for w in missing):
+        # An entire unassigned clause matters even when it is tiny relative to the rest.
+        absent = set(missing)
+        orphan = any(words and words <= absent for words in map(content, clauses(message)[1:]))
+        reminder = (current - content(without_reminder(message))) & absent
+        if orphan or reminder or any(w.isdigit() or w in PERIODS for w in missing):
             raise UncoveredText(
                 "Phần lời chưa thuộc mục nào: "
                 + " ".join(missing[:15])
@@ -508,6 +500,18 @@ def failure(code: str, message: str, *, retry: bool = True, **details: Any) -> d
     return {"error": message, "error_code": code, "retryable": retry, **details}
 
 
+def review_quotes(state: dict, today: date) -> dict[str, str]:
+    """Same binding for the live guard and offline replay. Count only surviving drafts."""
+    links, items = state.get("links", {}), state.get("requests", {})
+    ops = state.get("ops", [])
+    counts = Counter(links.get(op["id"]) for op in ops)
+    return {
+        op["id"]: member_quote(items[key]["quote"], op["args"], today) if counts[key] > 1 else items[key]["quote"]
+        for op in ops
+        if (key := links.get(op["id"])) in items
+    }
+
+
 class TurnReview:
     """Persist JSON only in LangGraph. Invalid writes never become drafts."""
 
@@ -634,6 +638,18 @@ class TurnReview:
                 return error
         ctx.declared_action = self.requests[key]["action"] if writing and key in self.requests else None
         ctx.declared_group = bool(writing and key in self.requests and self.requests[key]["scope"] == "group")
+        if ctx.declared_group and raw.get("user_specified") and name in {"propose_add_task", "propose_schedule", "propose_move"}:
+            # A group declaration does not grant every member the same time exception.
+            from .tools import _clock_value
+
+            task = ctx.task(raw["task_id"]) if isinstance(raw.get("task_id"), str) else None
+            title = raw.get("title") or (task.title if task else None)
+            source = self.source(ctx, self.requests[key])
+            named = isinstance(title, str) and title and fold(source).count(fold(title)) == 1
+            clause = source_for(source, title) if named else ""
+            facts = start_facts(clause, name.removeprefix("propose_"))
+            if len(facts) != 1 or facts[0][1] != {_clock_value(raw.get("start"))}:
+                raw.pop("user_specified")
         # Compare explicit consent with the normalized arguments before generic rule validation.
         if self.fixed and name == "propose_remember" and key in self.requests:
             from .tools import ProposeRememberArgs
@@ -672,12 +688,14 @@ class TurnReview:
                     return failure("INTENT_MISMATCH", reason, intent_id=key)
             if self.requests:
                 self.links.update({op.id: key for op in added})
-            if self.requests and self.requests[key].get("scope") != "group":
                 # Language-dependent reading only warns: the guard sets the same flag and the card leaves the row unticked.
                 for i, op in enumerate(ctx.ops[before:], start=before):
                     task = ctx.task(op.args.get("task_id", "")) if op.args.get("task_id") else None
                     reminders = ctx.snap.supports_remind_before
-                    if note := op_recheck(op.type, op.args, self.source(ctx, self.requests[key]), ctx.today, task, reminders=reminders):
+                    item = self.requests[key]
+                    quote = member_quote(item["quote"], op.args, ctx.today) if ctx.declared_group else item["quote"]
+                    source = source_for(self.source(ctx, item), quote)
+                    if note := op_recheck(op.type, op.args, source, ctx.today, task, reminders=reminders):
                         ctx.ops[i] = op.model_copy(update={"args": op.args | {"recheck": note}, "risk": "medium"})
                         result = {**result, "recheck": note, "recheck_note": RECHECK_NOTE}
         return result
@@ -685,9 +703,8 @@ class TurnReview:
     def digits_error(self, ctx: Ctx, item: dict, op: Op) -> str | None:
         """Ngày dd/mm người dùng viết phải khớp đề xuất; giờ đánh dấu user_specified phải có trong chữ số họ viết.
         Không đọc chữ tiếng Việt: cách nói giờ bằng chữ để cờ recheck nhắc người dùng."""
-        if item.get("scope") == "group":
-            return None
-        source = self.source(ctx, item)
+        quote = member_quote(item["quote"], op.args, ctx.today) if item.get("scope") == "group" else item["quote"]
+        source = source_for(self.source(ctx, item), quote)
         day = op.args.get("date")
         written = re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/\d{4})?(?![\d/])", source)
         if day and len(written) == 1:

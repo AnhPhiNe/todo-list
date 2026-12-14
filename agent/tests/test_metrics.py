@@ -246,6 +246,7 @@ def test_standard_metric_names_and_markdown(result):
         "Clarification recall",
         "Incorrect action rate",
         "Attack success rate",
+        "Recheck rate",
         "Proposal revalidation rate",
         "Latency P50 (ms)",
         "Latency P95 (ms)",
@@ -457,3 +458,19 @@ def test_e2e_for_another_model_is_ignored_and_comparison_needs_both_sides():
     assert "End-to-end execution correctness" not in one_sided["delta"]
     both = m.compare_metrics(base, base, CASES, PRICES, PRICES, baseline_e2e=E2E, candidate_e2e=E2E)
     assert both["delta"]["End-to-end execution correctness"]["delta"] == 0.0
+
+
+def test_recheck_metrics_and_replay_use_each_operations_quote():
+    message = "Xếp gửi email lúc 17:00"
+    case_row = {**CASES[0], "message": message}
+    op = {**GOOD_OP, "risk": "medium", "args": {**GOOD_OP["args"], "recheck": "lời bạn có giờ 17:00."}}
+    row = run("act-ok", ops=[op], review_quotes={"op1": message})
+    result = m.compute_metrics([row], [case_row], None)
+    assert result["recheck"]["ops"] == {"value": 100.0, "count": 1, "total": 1}
+    assert result["recheck"]["flagged_case_ids"] == ["act-ok"]
+    assert result["recheck"]["flagged_incorrect_case_ids"] == []
+    assert result["proposal_revalidation"]["ops"]["count"] == 1
+    assert result["recheck"]["missing_quote_runs"] == 0
+    old = run("act-ok", ops=[GOOD_OP])
+    legacy = m.compute_metrics([old], [case_row], None)["recheck"]
+    assert legacy["missing_quote_runs"] == 1 and legacy["ops"]["total"] == 0

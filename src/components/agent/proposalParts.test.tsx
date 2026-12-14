@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { CompactLine, RuleNote, ProposalTags, elapsedLabel, AFTER_DUE_NOTE, hasNewerProposal, initialChoice, needsOptIn, proposalHeading, opLabelColor } from './proposalParts';
+import { CompactLine, RuleNote, ProposalTags, elapsedLabel, AFTER_DUE_NOTE, hasNewerProposal, groupPickable, initialChoice, needsOptIn, proposalHeading, opLabelColor } from './proposalParts';
 import type { AgentOp } from '../../lib/agentClient';
 
 const op = (args: Record<string, unknown>): AgentOp => ({ id: 'a', type: 'schedule', preview: 'x', args }) as AgentOp;
@@ -136,6 +136,9 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     const flagged = typed('add_task', { title: 'Họp nhóm', date: '2026-11-23', start: 540, duration: 30, recheck: 'lời bạn có giờ 10:00.' });
     const plain = typed('add_task', { title: 'Họp nhóm', date: '2026-11-23', start: 600, duration: 30 });
     expect([flagged, plain].map(needsOptIn)).toEqual([true, false]);
+    const night = typed('add_task', { title: 'Việc đêm', off_hours: 'sớm' });
+    const ops = [flagged, plain, night].map((o, i) => ({ ...o, id: String(i) }));
+    expect(groupPickable({ threadId: 't', version: 'v', state: 'pending', ops }, ops)).toEqual([ops[1]]);
     render(
       <>
         <ProposalTags o={flagged} />

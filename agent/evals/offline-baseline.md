@@ -1,4 +1,12 @@
-# Đối chiếu ngoại tuyến trước khi đánh giá v28.1
+# Đối chiếu ngoại tuyến trước khi đánh giá Agent
+
+## Cách đọc kết quả từ v28.3
+
+Mỗi lượt lưu `review_quotes` theo mã thao tác để bộ chấm dùng lại đúng câu trích khi chạy guard. `Recheck rate` là tỷ lệ thao tác có cảnh báo trong các lượt có dữ liệu đo. Báo cáo JSON cũng có tỷ lệ theo lượt có đề xuất, mã các ca có cảnh báo và các ca vừa có cảnh báo vừa có hành động sai theo kỳ vọng. Hai sự kiện trong cùng một ca có thể thuộc hai thao tác khác nhau.
+
+Một cảnh báo không tự động biến đề xuất sai thành đúng hoặc ngược lại. Tệp cũ không có câu trích và không ghi nhận cảnh báo được loại khỏi mẫu số này. Xem `recheck.missing_quote_runs` để biết số lượt thiếu căn cứ phát lại. Tỷ lệ chính xác của v28.3 cần được đo trên lần chạy mô hình mới.
+
+Các thay đổi v28.3 thay thế chính sách giờ ở mục v28.2 bên dưới. Giờ trống và giờ bận đều tính trên 00:00–24:00. Giờ sinh hoạt là ưu tiên khi tìm lịch. Mục cần kiểm tra lại hoặc giờ bất thường do Agent chọn phải được tích riêng.
 
 ## Thay đổi v28.2 (14/12/2026)
 

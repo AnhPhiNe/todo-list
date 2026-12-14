@@ -22,7 +22,7 @@ from . import memory
 from .budget import BUDGET_STOP_TEXT
 from .grounding import compound, op_recheck, source_for
 from .images import sized_content, with_turn_image
-from .intent import MEMORY, TurnReview, action_of, compact_schema, content, declared_digits, mismatch, words
+from .intent import MEMORY, TurnReview, action_of, compact_schema, content, declared_digits, mismatch, review_quotes, words
 from .intent import schema as intent_schema
 from .prompts import DEFAULT_MAX_STEPS, INTENT_POLICY, context_prompt, static_prompt
 from .schemas import ConfirmRecord, Memory, Op, Snapshot
@@ -101,6 +101,7 @@ class State(TypedDict, total=False):
     requests: dict[str, dict[str, Any]]
     other: list[dict[str, Any]]
     links: dict[str, str]
+    review_quotes: dict[str, str]
     failures: dict[str, int]
     adopted: dict[str, list[str]]
     # câu hỏi chờ xác nhận của lượt (finalize_plan.confirm), gửi về app cùng sự kiện final
@@ -660,8 +661,7 @@ def build_graph(
         bound_turn = binding(state["messages"])
         links = state.get("links", {})
         items = state.get("requests", {})
-        # Group requests quote the whole list: per-op wording checks only apply to one-task requests.
-        quotes = {oid: items[key]["quote"] for oid, key in links.items() if key in items and items[key].get("scope") != "group"}
+        quotes = review_quotes(state, date.fromisoformat(snap.today))
         kept, notes = guard_ops(snap, ops, state.get("windows"), bound_turn.message, bound_turn.memory_message, quotes)
         if require_intent:
             adopted = state.get("adopted") or {}
@@ -670,7 +670,7 @@ def build_graph(
             ]
             kept = [op for op in kept if op not in invalid]
             notes.extend(f"Bỏ đề xuất “{op.preview}”: chưa khớp yêu cầu" for op in invalid)
-        update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
+        update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes, "review_quotes": quotes}
         last = state["messages"][-1]
         answered = isinstance(last, AIMessage) and not last.tool_calls
         withdrawn = ["Bản nháp đã rút:", *state["withdrawn_drafts"]] if state.get("withdrawn_drafts") else []
@@ -691,6 +691,8 @@ def build_graph(
                 for op in kept
             ):
                 summary.append("Giờ gợi ý ngoài 08:00–22:00 cần bạn tự chọn trước khi duyệt.")
+            if any(op.args.get("recheck") for op in kept):
+                summary.append("Có đề xuất cần kiểm tra lại. Hãy xem lý do và tích riêng từng mục nếu đúng ý bạn.")
             if notes:
                 summary.append("Một số mục không còn hợp lệ nên đã được bỏ khỏi thẻ.")
             if any(op.args.get("incompatible_with") for op in kept):

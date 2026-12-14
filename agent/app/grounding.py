@@ -111,6 +111,43 @@ def without_reminder(source: str) -> str:
     return _REMINDER.sub(" ", source)
 
 
+def duration_phrase(source: str) -> str | None:
+    """A single duration with units, excluding reminder offsets and ambiguous clock tokens."""
+    text = fold(source)
+    phrases = list(_DURATION.finditer(text))
+    if not phrases:
+        phrases = list(re.finditer(r"(?<=\s)(?:\d+\s*(?:h|gio)(?:\s*(?:ruoi|\d{1,2}(?:\s*phut)?))?)\b", text))
+        phrases = [m for m in phrases if re.search(r"\b(?:trong|keo dai|mat|danh|lam)\s*$", text[: m.start()])]
+    if len(phrases) == 1:
+        part = phrases[0]
+        if not re.search(r"(?:nhac|truoc|sau|[0-9]h|[0-9] gio)\s*$", text[: part.start()]):
+            return part[0]
+    return None
+
+
+def relative_day(text: str, today: date) -> str | None:
+    relative = set(_RELATIVE.findall(fold(text)))
+    if len(relative) != 1 or _DATE.search(text):
+        return None
+    offset = {"hom nay": 0, "mai": 1, "ngay mai": 1, "ngay kia": 2}[relative.pop()]
+    return (today + timedelta(days=offset)).isoformat()
+
+
+def member_quote(quote: str, args: dict, today: date) -> str:
+    """Prefer a unique day for repeated titles, otherwise locate the named task."""
+    if args.get("date"):
+        parts = _JOIN.split(quote)
+        if len(parts) > 1 and all(relative_day(part, today) for part in parts):
+            matches = [part for part in parts if relative_day(part, today) == args["date"]]
+            if len(matches) == 1:
+                return matches[0]
+    return source_for(quote, args["title"]).strip() if args.get("title") else quote
+
+
+def clauses(source: str) -> list[str]:
+    return _JOIN.split(source)
+
+
 def compound(source: str) -> bool:
     """Câu có thể gồm nhiều vế: chỉ dùng để KHÔNG đi đường tắt (simple_turn), không để từ chối."""
     return bool(_JOIN.search(source) or _COMMA.search(source))
@@ -134,7 +171,7 @@ def recheck(item: dict[str, Any], source: str, today: date, *, reminders: bool =
         return f"câu có “{cancel[0]}”."
     if action == "remember":
         return rule_problem(source, {**item, "type": item.get("rule_type")})
-    if action not in TASK_ACTIONS or item.get("scope") == "group":
+    if action not in TASK_ACTIONS:
         return None
     reminder = _REMINDER.search(source)
     source = without_reminder(source)
@@ -176,25 +213,15 @@ def recheck(item: dict[str, Any], source: str, today: date, *, reminders: bool =
         # Keep names such as “gọi Mai” distinct from explicit relative dates.
         calendar = re.sub(r"(?<=\s)Mai\b", " ", source)
         calendar = re.sub(r"\b(?:hạn|deadline|trước|sau)\s+(?:ngày\s+)?(?:mai|hôm nay|\d+/\d+(?:/\d+)?)\b", " ", calendar, flags=re.I)
-        relative = set(_RELATIVE.findall(fold(calendar)))
-        if len(relative) == 1 and not _DATE.search(calendar):
-            said = today + timedelta(days={"hom nay": 0, "mai": 1, "ngay mai": 1, "ngay kia": 2}[relative.pop()])
-            if date.fromisoformat(item["date"]) != said:
-                return f"ngày bạn nói là {said.day}/{said.month}."
-    if duration:
+        if (said := relative_day(calendar, today)) and item["date"] != said:
+            d = date.fromisoformat(said)
+            return f"ngày bạn nói là {d.day}/{d.month}."
+    if duration and (phrase := duration_phrase(source)):
         from .tools import _duration_minutes
 
-        text = fold(source)
-        phrases = list(_DURATION.finditer(text))
-        if not phrases:
-            phrases = list(re.finditer(r"(?<=\s)(?:\d+\s*(?:h|gio)(?:\s*(?:ruoi|\d{1,2}(?:\s*phut)?))?)\b", text))
-            phrases = [m for m in phrases if re.search(r"\b(?:trong|keo dai|mat|danh|lam)\s*$", text[: m.start()])]
-        if len(phrases) == 1:
-            part = phrases[0]
-            if not re.search(r"(?:nhac|truoc|sau|[0-9]h|[0-9] gio)\s*$", text[: part.start()]):
-                expected = _duration_minutes(re.sub(r"p$", " phut", part[0]))
-                if isinstance(expected, int) and expected != duration:
-                    return f"thời lượng bạn nói là {expected} phút."
+        expected = _duration_minutes(re.sub(r"p$", " phut", phrase))
+        if isinstance(expected, int) and expected != duration:
+            return f"thời lượng bạn nói là {expected} phút."
     if reminder and action == "add_task" and reminders:
         minutes = int(reminder[1] or 0)
         if item.get("remind_before") != minutes:
@@ -214,8 +241,8 @@ def recheck(item: dict[str, Any], source: str, today: date, *, reminders: bool =
 
 def op_recheck(op_type: str, args: dict[str, Any], source: str, today: date, task: Any = None, *, reminders: bool = True) -> str | None:
     """recheck cho một đề xuất đã soạn (máy chủ tính lại ở guard, không tin cờ có sẵn)."""
-    if not source or args.get("declared_group"):
-        return None
+    if not source:
+        return "chưa có lời xác nhận giờ bắt đầu." if args.get("user_specified") else None
     if op_type == "remember":
         rule = args.get("rule") or {}
         item = {"action": "remember", "rule_type": rule.get("type"), "start": rule.get("start"), "end": rule.get("end")}
