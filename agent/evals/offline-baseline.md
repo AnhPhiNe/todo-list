@@ -1,5 +1,11 @@
 # Đối chiếu ngoại tuyến trước khi đánh giá v28.1
 
+## Thay đổi v28.2 (14/12/2026)
+
+- Đọc câu chữ tiếng Việt (buổi, "trước/sau", "mai", "đừng thêm", đơn vị thời lượng) không còn chặn lời khai hay gỡ `user_specified`. Kết quả thành cờ `recheck`: đề xuất vẫn tới thẻ, không tích sẵn, có lý do. Lớp chặn chỉ dùng cấu trúc và chữ số người dùng viết (ngày dd/mm, giờ của `user_specified`, giờ của luật, sổ yêu cầu).
+- Trợ lý tự tìm giờ theo thứ tự 8:00–22:00, 22:00–24:00, 6:00–8:00, không tự chọn trước 6:00. Giờ người dùng nói vẫn được cả 0:00–24:00.
+- Phát lại Python trên hai tệp cũ không đổi: 91,54% (v24) và 91,41% (v25) đề xuất được giữ nguyên. Phát lại không có câu trích theo mục nên không tính cờ `recheck`.
+
 ## Chấm lại bằng v28.1
 
 Đã tính lại từng điều kiện và kết quả từ hai tệp gốc, giữ nguyên câu trả lời của mô hình. Cả 510 bản ghi giữ nguyên điểm. Hai lần chạy có chung 166 ca nên tổng này có tính cả ca lặp.

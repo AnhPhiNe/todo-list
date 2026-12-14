@@ -1,11 +1,19 @@
-"""Check explicit, unambiguous facts. Never infer a new action from prose."""
+"""Đọc lời người dùng để NHẮC kiểm tra lại, không để chặn.
+
+Các mẫu ở đây đọc chữ tiếng Việt (buổi, "trước/sau", "mai", "đừng thêm", đơn vị thời lượng) nên có thể đọc sai hay bỏ
+sót cách nói lạ ("7 rưỡi tối", "10 giờ kém 15"). Vì vậy kết quả chỉ thành cờ `recheck` trên đề xuất: giao diện để trống
+ô chọn và ghi lý do, người dùng tự quyết. Không dùng kết quả ở đây để bỏ đề xuất, gỡ cờ hay từ chối lời khai. Lớp chặn
+dựa trên cấu trúc và chữ số người dùng viết (intent.start_digits_error, memory.rule_digits_error, sổ yêu cầu).
+"""
 
 from __future__ import annotations
 
 import re
 from datetime import date, timedelta
+from typing import Any
 
 from .memory import USUAL_DAY
+from .scheduling import fmt_clock
 from .timeparse import fold
 
 _CLOCK = re.compile(r"(?<![\w.,])(\d{1,2})(?::(\d\d)|h(\d{1,2})?|\s+gio(?:\s+(\d\d))?)\b(?:\s*(sang|chieu|toi|khuya|dem|trua)\b)?")
@@ -14,6 +22,13 @@ _RELATIVE = re.compile(r"\b(hom nay|ngay mai|mai|ngay kia)\b")
 _DATE = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}))?(?![\d/])")
 # Explicit cancellation of an action. Do not interpret "không xếp sau 18h" as cancelling the whole plan.
 _CANCEL = re.compile(r"\b(?:đừng(?:\s+có)?|không(?:\s+cần)?|khỏi)\s+(?:thêm|tạo|xóa|xoá|dời|chuyển|lưu|ghi nhớ|nhớ|đánh dấu)\b", re.I)
+_JOIN = re.compile(r"\s+(?:và|rồi)\s+|[;\n]+", re.I)
+_COMMA = re.compile(r"(?<!\d),|,(?!\d)")
+_BOUND = re.compile(r"\b(trước|sau)\s+(?:lúc\s+)?(?=\d)", re.I)
+_REMINDER = re.compile(r"\bnhắc(?:\s+(?:mình|tôi|tui))?\s+(?:đúng giờ|trước\s+(\d+)\s*(?:phút|p|min))\b", re.I)
+_RANGE = re.compile(r"(?<=\d)\s*(?:–|-)\s*(?=\d)|\b(?:đến|tới)\s+(?=\d)", re.I)
+
+TASK_ACTIONS = frozenset({"add_task", "schedule", "move", "update_task"})
 
 
 def clocks(text: str) -> list[tuple[str, set[int]]]:
@@ -37,7 +52,16 @@ def clocks(text: str) -> list[tuple[str, set[int]]]:
     return result
 
 
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", fold(text)))
+
+
+def _clock_text(options: set[int]) -> str:
+    return " hoặc ".join(fmt_clock(o) for o in sorted(options))
+
+
 def rule_problem(source: str, rule: dict) -> str | None:
+    """Luật có vẻ đảo trước/sau hay khác giờ trong lời người dùng (lời nhắc cho người dùng, không chặn)."""
     text = fold(source)
     kind = rule.get("type")
     if kind not in {"no_before", "no_after", "busy"}:
@@ -51,20 +75,13 @@ def rule_problem(source: str, rule: dict) -> str | None:
     if kind != "busy" and len(facts) == 1:
         direction = re.search(r"\b(truoc|sau)\s+(?:luc\s+)?\d", text)
         if direction and (direction[1] == "truoc") != (kind == "no_before"):
-            return "Luật bị đảo trước/sau. Kiểm tra lại loại luật."
+            return "luật có thể bị đảo trước/sau so với lời bạn."
     keys = {"no_after": ["end"], "no_before": ["start"], "busy": ["start", "end"]}[kind]
     if len(keys) == len(facts):
-        for key, (phrase, options) in zip(keys, facts, strict=True):
+        for key, (_, options) in zip(keys, facts, strict=True):
             if rule.get(key) not in options:
-                return f"Giờ của luật không khớp “{phrase}”. Kiểm tra cả phút và buổi."
+                return f"lời bạn có giờ {_clock_text(options)}."
     return None
-
-
-_JOIN = re.compile(r"\s+(?:và|rồi)\s+|[;\n]+", re.I)
-_COMMA = re.compile(r"(?<!\d),|,(?!\d)")
-_BOUND = re.compile(r"\b(trước|sau)\s+(?:lúc\s+)?(?=\d)", re.I)
-_REMINDER = re.compile(r"\bnhắc(?:\s+(?:mình|tôi|tui))?\s+(?:đúng giờ|trước\s+(\d+)\s*(?:phút|p|min))\b", re.I)
-_RANGE = re.compile(r"(?<=\d)\s*(?:–|-)\s*(?=\d)|\b(?:đến|tới)\s+(?=\d)", re.I)
 
 
 def source_for(message: str, quote: str) -> str:
@@ -95,6 +112,7 @@ def without_reminder(source: str) -> str:
 
 
 def compound(source: str) -> bool:
+    """Câu có thể gồm nhiều vế: chỉ dùng để KHÔNG đi đường tắt (simple_turn), không để từ chối."""
     return bool(_JOIN.search(source) or _COMMA.search(source))
 
 
@@ -109,48 +127,20 @@ def start_facts(source: str, action: str) -> list[tuple[str, set[int]]]:
     return clocks(fold(source))
 
 
-def explicit_start(source: str, action: str, start: int | None) -> bool:
-    facts = start_facts(source, action)
-    if not isinstance(start, int) or not facts or (len(facts) != 1 and not (len(facts) == 2 and _RANGE.search(source))):
-        return False
-    # A bare 3h is ambiguous. Do not suppress the overnight warning without a clear clock.
-    _, options = facts[0]
-    if len(options) == 1:
-        return start in options
-    return start == min(options) and USUAL_DAY[0] <= start < USUAL_DAY[1]
-
-
-def check_request(item: dict, source: str, today: date, *, draft: bool = False) -> str | None:
+def recheck(item: dict[str, Any], source: str, today: date, *, reminders: bool = True) -> str | None:
+    """Một lý do ngắn cho người dùng khi đề xuất có vẻ khác lời họ; None nếu không thấy gì hay không đọc được câu."""
     action = item["action"]
-    if _CANCEL.search(source) and action != "forget":
-        return "Có lời từ chối thao tác. Tách phần không làm vào other hoặc hỏi lại."
+    if (cancel := _CANCEL.search(source)) and action != "forget":
+        return f"câu có “{cancel[0]}”."
     if action == "remember":
         return rule_problem(source, {**item, "type": item.get("rule_type")})
-    if action not in {"add_task", "schedule", "move", "update_task"} or item.get("scope") == "group":
+    if action not in TASK_ACTIONS or item.get("scope") == "group":
         return None
     reminder = _REMINDER.search(source)
-    if reminder and action == "add_task":
-        minutes = int(reminder[1] or 0)
-        if (draft or item.get("remind_before") is not None) and item.get("remind_before") != minutes:
-            return f"remind_before phải là {minutes} phút."
     source = without_reminder(source)
-    # Conjunctions inside a single task title do not introduce a second action.
-    remaining = source
-    if draft and item.get("title"):
-        remaining = re.sub(re.escape(item["title"]), " ", source, count=1, flags=re.I)
-    if draft and action in {"add_task", "schedule"} and any(part.strip(" ,.") for part in _JOIN.split(remaining)[1:]):
-        return "Tách từng vế thành yêu cầu riêng hoặc đưa điều kiện chung vào other."
-
-    # A new title and a trailing clause require separate evidence. Ask before locking the ledger.
-    if not draft and action == "add_task" and compound(source):
-        head, *parts = _COMMA.split(source)
-        if clocks(fold(head)) and any(part.strip(" .") and not re.search(r"\d", part) for part in parts):
-            return "Tách phần sau dấu phẩy thành yêu cầu hoặc đưa vào other nếu chỉ là ngữ cảnh."
-
-    text = fold(source)
     start = item.get("start")
-    if draft and action in {"add_task", "schedule"} and start is not None:
-        duration = item.get("duration") or 0
+    duration = item.get("duration") or 0
+    if action in {"add_task", "schedule"} and start is not None:
         for bound in _BOUND.finditer(source):
             tail = fold(source[bound.end() :])
             if not _CLOCK.match(tail) or re.match(r"\d+\s*(?:h|gio)\s+nua\b", tail):
@@ -158,7 +148,7 @@ def check_request(item: dict, source: str, today: date, *, draft: bool = False) 
             times = clocks(tail)
             if not times or not tail.startswith(times[0][0]):
                 continue
-            phrase, options = times[0]
+            _, options = times[0]
             # Do not turn ambiguous 3h into a guessed morning/afternoon cutoff.
             if len(options) > 1 and min(options) < USUAL_DAY[0]:
                 continue
@@ -166,39 +156,35 @@ def check_request(item: dict, source: str, today: date, *, draft: bool = False) 
             negated = re.search(r"\b(?:không|đừng)(?:\s+(?:xếp|đặt)(?:\s+việc)?)?\s*$", source[: bound.start()], re.I)
             upper = (bound[1].lower() == "trước") != bool(negated)
             if upper and start + duration > limit:
-                return f"Việc phải kết thúc trước hoặc đúng {phrase}."
+                return f"bạn muốn xong trước {fmt_clock(limit)}."
             if not upper and start < limit:
-                return f"Không xếp trước {phrase}."
+                return f"bạn muốn bắt đầu từ {fmt_clock(limit)}."
 
     if action in {"add_task", "schedule", "move"}:
         facts = start_facts(source, action)
         interval = len(facts) == 2 and _RANGE.search(source)
         if len(facts) == 1 or interval:
-            if (start is not None or draft) and start not in facts[0][1]:
-                return f"start không khớp “{facts[0][0]}”."
-            if interval and start is not None and item.get("duration") and start + item["duration"] not in facts[1][1]:
-                return f"Giờ kết thúc không khớp “{facts[1][0]}”."
+            if start is not None and start not in facts[0][1]:
+                return f"lời bạn có giờ {_clock_text(facts[0][1])}."
+            if interval and start is not None and duration and start + duration not in facts[1][1]:
+                return f"lời bạn có giờ kết thúc {_clock_text(facts[1][1])}."
         elif len(facts) > 1 and _JOIN.search(source):
-            return "Có nhiều mốc giờ. Tách từng yêu cầu hoặc hỏi lại."
-    if action in {"add_task", "schedule"}:
+            return "câu có nhiều mốc giờ, xem đã đủ việc chưa."
+        elif not facts and item.get("user_specified") and start is not None:
+            return "chưa thấy giờ cụ thể trong lời bạn."
+    if action in {"add_task", "schedule"} and item.get("date"):
         # Keep names such as “gọi Mai” distinct from explicit relative dates.
         calendar = re.sub(r"(?<=\s)Mai\b", " ", source)
         calendar = re.sub(r"\b(?:hạn|deadline|trước|sau)\s+(?:ngày\s+)?(?:mai|hôm nay|\d+/\d+(?:/\d+)?)\b", " ", calendar, flags=re.I)
         relative = set(_RELATIVE.findall(fold(calendar)))
-        dates = _DATE.findall(calendar)
-        if item.get("date") and len(relative) + len(dates) == 1:
-            day = date.fromisoformat(item["date"])
-            if relative:
-                offset = {"hom nay": 0, "mai": 1, "ngay mai": 1, "ngay kia": 2}[relative.pop()]
-                if day != today + timedelta(days=offset):
-                    return "Sai ngày so với ngày hiện tại của người dùng."
-            elif dates:
-                d, m, y = dates[0]
-                if (day.day, day.month) != (int(d), int(m)) or (y and day.year != int(y)):
-                    return "Sai ngày so với lời người dùng."
-    if item.get("duration") is not None:
+        if len(relative) == 1 and not _DATE.search(calendar):
+            said = today + timedelta(days={"hom nay": 0, "mai": 1, "ngay mai": 1, "ngay kia": 2}[relative.pop()])
+            if date.fromisoformat(item["date"]) != said:
+                return f"ngày bạn nói là {said.day}/{said.month}."
+    if duration:
         from .tools import _duration_minutes
 
+        text = fold(source)
         phrases = list(_DURATION.finditer(text))
         if not phrases:
             phrases = list(re.finditer(r"(?<=\s)(?:\d+\s*(?:h|gio)(?:\s*(?:ruoi|\d{1,2}(?:\s*phut)?))?)\b", text))
@@ -206,8 +192,43 @@ def check_request(item: dict, source: str, today: date, *, draft: bool = False) 
         if len(phrases) == 1:
             part = phrases[0]
             if not re.search(r"(?:nhac|truoc|sau|[0-9]h|[0-9] gio)\s*$", text[: part.start()]):
-                phrase = re.sub(r"p$", " phut", part[0])
-                expected = _duration_minutes(phrase)
-                if isinstance(expected, int) and expected != item["duration"]:
-                    return f"duration phải là {expected} phút theo “{part[0]}”."
+                expected = _duration_minutes(re.sub(r"p$", " phut", part[0]))
+                if isinstance(expected, int) and expected != duration:
+                    return f"thời lượng bạn nói là {expected} phút."
+    if reminder and action == "add_task" and reminders:
+        minutes = int(reminder[1] or 0)
+        if item.get("remind_before") != minutes:
+            return "bạn dặn nhắc đúng giờ." if not minutes else f"bạn dặn nhắc trước {minutes} phút."
+    if action in {"add_task", "schedule"} and item.get("title"):
+        # A clause that shares no word with the drafted task may be a request nobody drafted.
+        named = _words(item["title"])
+        remaining = re.sub(re.escape(item["title"]), " ", source, count=1, flags=re.I)
+        head, *joined = _JOIN.split(remaining)
+        parts = joined + [part for part in _COMMA.split(head)[1:] if not re.search(r"\d", part)]
+        for part in parts:
+            words = _words(part)
+            if len(words) >= 2 and not words & named:
+                return f"câu còn “{part.strip(' ,.;')}”, xem đã đủ việc chưa."
     return None
+
+
+def op_recheck(op_type: str, args: dict[str, Any], source: str, today: date, task: Any = None, *, reminders: bool = True) -> str | None:
+    """recheck cho một đề xuất đã soạn (máy chủ tính lại ở guard, không tin cờ có sẵn)."""
+    if not source or args.get("declared_group"):
+        return None
+    if op_type == "remember":
+        rule = args.get("rule") or {}
+        item = {"action": "remember", "rule_type": rule.get("type"), "start": rule.get("start"), "end": rule.get("end")}
+    elif op_type in TASK_ACTIONS:
+        item = {
+            "action": op_type,
+            "title": args.get("title") or (task.title if task is not None else None),
+            "date": args.get("date"),
+            "start": args.get("start"),
+            "duration": args.get("duration") or (task.duration if task is not None else None),
+            "remind_before": args.get("remind_before"),
+            "user_specified": args.get("user_specified"),
+        }
+    else:
+        return None
+    return recheck(item, source, today, reminders=reminders)

@@ -36,6 +36,8 @@ export const alsoMatchesOf = (o: AgentOp): string[] =>
     : [];
 /** Người dùng không gọi tên việc này (máy chủ gắn unnamed): Trợ lý chọn theo ngữ cảnh. */
 export const isUnnamed = (o: AgentOp) => o.args.unnamed === true;
+/** Lời người dùng có vẻ khác đề xuất (máy chủ gắn recheck, đọc câu có thể sai nên chỉ nhắc): lý do ngắn, rỗng nếu không có. */
+export const recheckOf = (o: AgentOp): string => (typeof o.args.recheck === 'string' ? o.args.recheck : '');
 /** Điều cần nhớ là luật giờ / ngày nghỉ: tự áp lên mọi lần xếp sau này. */
 export const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.args.rule);
 
@@ -53,7 +55,7 @@ export const needsOptIn = (o: AgentOp) => Boolean(
     || afterDue(o) || breaksRule(o) || conflictsOf(o).length
     || isRuleMemory(o)
     || ((o.type === 'complete' || (o.type === 'update_task' && o.args.discard != null)) && peerIdsOf(o).length > 0)
-    || alsoMatchesOf(o).length > 0 || isUnnamed(o),
+    || alsoMatchesOf(o).length > 0 || isUnnamed(o) || Boolean(recheckOf(o)),
 );
 /** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
 export const goneReason = (p: Proposal, o: AgentOp): string => p.superseded?.[o.id] ?? '';
@@ -271,7 +273,8 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên'
     : o.type === 'update_series' && o.args.stop === true ? 'dừng lặp' : o.type === 'update_series' && o.args.skip_dates != null ? 'nghỉ' : '';
   const also = alsoMatchesOf(o);
-  const optIn = Boolean(due || broke || clash.length || also.length || isUnnamed(o));
+  const recheck = recheckOf(o);
+  const optIn = Boolean(due || broke || clash.length || also.length || isUnnamed(o) || recheck);
   if (!optIn && !warn.length && !kindTag) return null;
   const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;
   return (
@@ -284,6 +287,7 @@ export function ProposalTags({ o }: { o: AgentOp }) {
       )}
       {clash.length > 0 && <em className="late">{clashDays > 0 ? `trùng ${clashDays} buổi` : 'trùng giờ'}</em>}
       {(also.length > 0 || isUnnamed(o)) && <em className="late">chưa rõ việc nào</em>}
+      {recheck && !also.length && !isUnnamed(o) && <em className="late">kiểm tra lại</em>}
       {warn.map((w) => (
         <em key={w}>{w}</em>
       ))}
@@ -307,6 +311,8 @@ export function RuleNote({ o }: { o: AgentOp }) {
   const checks: string[] = [];
   if (also.length) checks.push(`Lời bạn cũng khớp ${also.map((t) => `“${t}”`).join(', ')}: tích nếu đúng việc này.`);
   else if (isUnnamed(o)) checks.push('Bạn chưa gọi tên việc này: tích nếu đúng việc.');
+  const recheck = recheckOf(o);
+  if (recheck) checks.push(`Kiểm tra lại: ${recheck} Tích nếu đề xuất vẫn đúng ý bạn.`);
   if (isRuleMemory(o)) checks.push('Luật này tự áp cho mọi lần xếp sau: xem khoảng giờ bị chặn rồi tích.');
   if ((o.type === 'complete' || o.args.discard != null) && peerIdsOf(o).length) checks.push('Có việc cùng tên: xem ngày giờ, thời lượng rồi tích.');
   if (!broke && !due && !clash.length && !notes.length && !checks.length) return null;

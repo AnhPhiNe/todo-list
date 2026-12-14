@@ -58,7 +58,7 @@ def test_same_title_with_source_date_in_the_users_words_selects_the_dated_task()
 
 def test_rule_with_an_hour_other_than_the_users_digits_never_reaches_a_card():
     turn = Chat("ruleWrongHour", []).say("Từ giờ đừng xếp việc sau 21h nhé")
-    assert not turn.ops and turn.failed == ["declare_requests", "propose_remember"] and "không khớp “21h”" in turn.errors
+    assert not turn.ops and turn.failed == ["propose_remember"] and "22:00 của luật không có trong lời người dùng" in turn.errors
     assert "21h" in turn.text
 
 
