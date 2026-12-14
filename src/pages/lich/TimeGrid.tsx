@@ -201,7 +201,7 @@ function TimeGridBase({ L, liftId }: Props) {
                   const ht = Math.max(22, (Math.min(ev.start + ev.duration, b) - Math.max(ev.start, a)) * k - 3);
                   const cls =
                     'ev' + (ev.done ? ' done' : '') + (clashing ? ' clash' : '') + (missed ? ' missed' : '') + (liveNow ? ' live' : '') + (task?.repeatSeriesId ? ' rep' : '') +
-                    (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (lanes > 1 ? ' lane' : '') + (liftId === ev.id ? ' lifting' : '');
+                    (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (ht < 34 ? ' tiny' : '') + (lanes > 1 ? ' lane' : '') + (liftId === ev.id ? ' lifting' : '');
                   return (
                     <div
                       key={ev.id}
