@@ -1,9 +1,7 @@
-import { activeGoalCount } from '../lib/goals';
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { pageShowsUnscheduledCount, UNSCHEDULED } from '../lib/labels';
 import { fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
-import { useClock } from '../lib/useClock';
 import { modKeyLabel } from '../lib/keys';
 import { RUN_EVENT, loadRun } from '../store/focus';
 import { unscheduledTasks } from '../lib/agentViews';
@@ -17,9 +15,29 @@ import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
 import { GROUPS, ROUTES } from './routes';
 
+const FOLD_KEY = 'nhip-rail-gon';
+const readFold = () => {
+  try {
+    return localStorage.getItem(FOLD_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
   const data = useStore((s) => s.data);
-  const { today: td } = useClock();
+  // thu gọn thanh bên còn cột biểu tượng 80px (như mockup), nhớ giữa các lần mở
+  const [gon, setGon] = useState(readFold);
+  useEffect(() => {
+    document.documentElement.classList.toggle('rail-gon', gon);
+    try {
+      if (gon) localStorage.setItem(FOLD_KEY, '1');
+      else localStorage.removeItem(FOLD_KEY);
+    } catch {
+      /* chế độ riêng tư: chỉ nhớ trong phiên */
+    }
+    return () => document.documentElement.classList.remove('rail-gon');
+  }, [gon]);
   const [run, setRun] = useState<FocusRun | null>(() => loadRun());
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -51,15 +69,10 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
   const user = useAuth((s) => s.user);
   const authOpen = useAuth((s) => s.authModalOpen);
   const inbox = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
-  const goals = activeGoalCount(data.goals);
-  const hDone = data.habits.filter((h) => h.log[td]).length;
 
   const extra = (key: string) => {
     // trang tự hiện số việc chưa xếp giờ thì thanh bên không nhắc lại con số đó
     if (key === 'inbox' && inbox && !pageShowsUnscheduledCount(pathname)) return <em aria-label={`${inbox} việc ${UNSCHEDULED}`}>{inbox}</em>;
-    if (key === 'goal' && goals) return <span className="ct">{goals}</span>;
-    if (key === 'habit' && data.habits.length)
-      return <span className="ct">{hDone === data.habits.length ? '✓' : `${hDone}/${data.habits.length}`}</span>;
     if (key === 'focus' && liveRun) {
       return <span className={`fbadge${livePaused ? ' p' : ''}`}>{fmtTimer(leftSeconds(liveRun, nowMs))}</span>;
     }
@@ -73,10 +86,20 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
           <circle fill="currentColor" stroke="none" cx="16" cy="13" r="6" />
           <path d="M5 16a11 11 0 0 1 22 0M2 20q6-3 14 0t14 0M6 24q5-2.3 10 0t10 0M12 28q3-1 8 0" />
         </svg>
-        Nhịp
+        <span className="brand-t">Nhịp</span>
+        <button
+          type="button"
+          className="rail-fold"
+          aria-expanded={!gon}
+          aria-label={gon ? 'Mở thanh bên' : 'Thu gọn thanh bên'}
+          title={gon ? 'Mở thanh bên' : 'Thu gọn thanh bên'}
+          onClick={() => setGon((v) => !v)}
+        >
+          <Icon name="fold" />
+        </button>
       </div>
       <RailCreate />
-      <button type="button" className="nv askb" onClick={onAsk} title="Tìm trang, việc, thói quen; thêm việc nhanh hoặc hỏi Trợ lý">
+      <button type="button" className="nv askb" onClick={onAsk} title={gon ? 'Tìm việc' : 'Tìm trang, việc, thói quen; thêm việc nhanh hoặc hỏi Trợ lý'}>
         <Icon name="search" />
         <span className="askb-t">Tìm việc</span>
         <kbd>{modKeyLabel('K')}</kbd>
@@ -89,21 +112,22 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
               key={r.key}
               to={r.path}
               className={({ isActive }) => 'nv' + (isActive ? ' on' : '')}
+              title={gon ? r.label : undefined}
               onMouseEnter={() => prefetchRoute(r.path)}
               onFocus={() => prefetchRoute(r.path)}
             >
               <Icon name={r.icon} />
-              {r.label}
+              <span className="nv-t">{r.label}</span>
               {extra(r.key)}
             </NavLink>
           ))}
         </div>
       ))}
       <div className="sp" />
-      <RailInstallCard busy={authOpen || !(user || isWelcomed())} />
-      <NavLink to="/tro-ly" className={({ isActive }) => 'rl-assist' + (isActive ? ' on' : '')} onMouseEnter={() => prefetchRoute('/tro-ly')} onFocus={() => prefetchRoute('/tro-ly')}>
+      {!gon && <RailInstallCard busy={authOpen || !(user || isWelcomed())} />}
+      <NavLink to="/tro-ly" title={gon ? 'Trợ lý Nhịp' : undefined} className={({ isActive }) => 'rl-assist' + (isActive ? ' on' : '')} onMouseEnter={() => prefetchRoute('/tro-ly')} onFocus={() => prefetchRoute('/tro-ly')}>
         <Icon name="spark" />
-        Trợ lý Nhịp
+        <span className="nv-t">Trợ lý Nhịp</span>
       </NavLink>
       <AccountMenu onSettings={onSettings} />
     </nav>

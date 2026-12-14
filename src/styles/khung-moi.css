@@ -111,3 +111,30 @@
 @keyframes giUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:767px){.gi-wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){.gi-sheet.nmod{animation:none}}
+/* Nút thu gọn thanh bên (mockup Bên hồ chiều): thu còn cột biểu tượng 80px, chữ vẫn đọc được bằng trình đọc màn hình */
+.brand-t{flex:1;min-width:0}
+.rail-fold{flex:none;display:grid;place-items:center;width:40px;height:40px;margin-right:-6px;border-radius:8px;color:#ded7e6;cursor:pointer;transition:background-color .15s}
+.rail-fold svg.i{width:20px;height:20px;transition:transform .2s var(--out)}
+.rail-fold:hover{background:#ffffff0d;color:var(--ink)}
+.rail-fold:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+@media (min-width:901px){
+  .rail{transition:width .2s var(--out),padding .2s var(--out)}
+  .page{transition:left .2s var(--out)}
+  html.rail-gon .rail{width:80px;padding-left:10px;padding-right:10px;align-items:center}
+  html.rail-gon .page{left:80px}
+  html.rail-gon .brand2{justify-content:center;padding:5px 0 0;margin-bottom:22px}
+  html.rail-gon .brand2 :is(.logo-glyph,.brand-t){display:none}
+  html.rail-gon .rail-fold{margin:0}
+  html.rail-gon .rail-fold svg.i{transform:rotate(180deg)}
+  html.rail-gon .rail :is(.nv-t,.askb-t,.rail-add span){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  html.rail-gon .rail :is(.nv,.rl-assist,.rail-add){justify-content:center;width:56px;padding:0;gap:0}
+  html.rail-gon .rail :is(kbd,.me-txt,.me-chev,.rail-create-trigger,.rail-create-menu){display:none}
+  html.rail-gon .rail .rl-sep{display:block;width:32px;margin:8px auto}
+  html.rail-gon .rail .rail-create{width:56px}
+  html.rail-gon .rail .rail-add{border-radius:8px}
+  html.rail-gon .rail .nv.on::before{left:-10px}
+  html.rail-gon .rail :is(.nv em,.nv .fbadge){position:absolute;top:7px;right:9px;width:7px;height:7px;padding:0;border-radius:50%;background:var(--acc);font-size:0;overflow:hidden}
+  html.rail-gon .rail .nv .fbadge.p{background:var(--dim)}
+  html.rail-gon .rail .me{flex-direction:column;gap:2px;width:56px}
+  html.rail-gon .rail .me-main{flex:none;justify-content:center;padding:4px 0;width:56px}
+}
