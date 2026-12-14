@@ -49,3 +49,9 @@
 .m-hub-undo:disabled{opacity:.5;cursor:default}
 .m-hub-row:active,.m-hub-grid .m-hub-item:active{background:#ffffff0d}
 .m-hub-search{border:0;border-radius:10px;background:#ffffff12;box-shadow:none}
+
+/* nhãn dock một dòng ở màn hẹp (320); màu mục đang chọn theo cảnh */
+.m-tab{white-space:nowrap}
+.m-tab.on,.m-tab--add{color:var(--acc)}
+.m-tab.on{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+@media (max-width:360px){.m-nav{left:6px;right:6px;padding:5px 3px}.m-tab{padding:3px 2px;font-size:11.5px;letter-spacing:-.1px}}
