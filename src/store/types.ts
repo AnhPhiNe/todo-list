@@ -138,6 +138,8 @@ const taskShape = {
   links: z.array(taskLinkSchema).optional(),
   /** các bước nhỏ (checklist con trong 1 việc) */
   subtasks: z.array(subtaskSchema).optional(),
+  /** ghim lên đầu Hộp việc (tùy chọn; dữ liệu cũ không có trường này vẫn mở bình thường) */
+  pinned: z.boolean().optional(),
 };
 export const taskSchema = z.looseObject(taskShape);
 export type Task = Shape<typeof taskShape>;

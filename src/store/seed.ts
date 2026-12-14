@@ -3,10 +3,10 @@ import type { AppData, Goal, Habit, JournalEntry, Label, Task } from './types';
 import { focusHistory } from './seedFocus';
 
 export const CORE_LABELS: Label[] = [
-  { id: 'hoc', name: 'Học tập', color: '#7CE3B0', core: true },
-  { id: 'viec', name: 'Công việc', color: '#FFB45C', core: true },
-  { id: 'sk', name: 'Thể thao', color: '#9EC2FF', core: true },
-  { id: 'canhan', name: 'Cá nhân', color: '#FF9AC6', core: true },
+  { id: 'hoc', name: 'Học tập', color: '#7fd6b8', core: true },
+  { id: 'viec', name: 'Công việc', color: '#f6a07e', core: true },
+  { id: 'sk', name: 'Thể thao', color: '#8fb8ff', core: true },
+  { id: 'canhan', name: 'Cá nhân', color: '#f28fb8', core: true },
 ];
 
 export function emptyData(): AppData {
