@@ -27,7 +27,9 @@ export function Archive({ h, onPlan }: Props) {
   const [editId, setEditId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const label = (t: Task) => data.labels.find((l) => l.id === t.labelId);
-  const match = (t: Task) => matchQuery(t, data.labels, q);
+  const labelId = h.filter.label;
+  const labelName = labelId ? data.labels.find((l) => l.id === labelId)?.name : null;
+  const match = (t: Task) => (!labelId || t.labelId === labelId) && matchQuery(t, data.labels, q);
 
   const later = useMemo(() => laterGroups(data.tasks, today), [data.tasks, today]);
   const done = useMemo(() => doneGroups(data.tasks, today, extra, focusId), [data.tasks, today, extra, focusId]);
@@ -95,7 +97,7 @@ export function Archive({ h, onPlan }: Props) {
   } else {
     const days = done.days.map((d) => ({ ...d, tasks: d.tasks.filter(match) })).filter((d) => d.tasks.length);
     if (!done.shown && !done.older) body = <p className="hv-none1">Chưa xong việc nào hôm nay.</p>;
-    else if (!days.length && q) body = <p className="hv-none1">Không thấy việc nào khớp.</p>;
+    else if (!days.length && (q || labelId)) body = <p className="hv-none1">Không thấy việc nào khớp.</p>;
     else
       body = (
         <>
@@ -117,6 +119,12 @@ export function Archive({ h, onPlan }: Props) {
 
   return (
     <div className="hv-arch" aria-live="polite">
+      {labelName && (
+        <p className="hv-fline hv-afline" role="status">
+          <span>Nhãn {labelName}</span>
+          <button type="button" onClick={() => h.patchFilter({ label: null })}>Bỏ lọc</button>
+        </p>
+      )}
       {body}
       <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.status === 'later' ? 'Việc để sau' : 'Việc đã xong'}>
         {open && (

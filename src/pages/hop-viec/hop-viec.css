@@ -145,7 +145,10 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 
 /* cột phải */
 .hv-side{grid-column:2;grid-row:1;position:sticky;top:0;align-self:start;margin-top:233px;display:flex;flex-direction:column;gap:14px}
-.hv.arch .hv-side,.hv.v-board .hv-side{display:none}
+.hv.v-board .hv-side{display:none}
+.hv-afline{margin:8px 0 0}
+/* Để sau, Đã xong: không có ô ghi nhanh nên danh sách cao hơn; cột phải bắt đầu ngang mép trên danh sách */
+.hv.arch .hv-side{margin-top:166px}
 .hv-card{padding:18px;border-radius:22px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -36px #000c}
 .hv-card h2{margin:0 0 10px;font:italic 400 18px/1.2 var(--serif);color:#ffe2bd}
 .hv-card p{margin:8px 0 0;font-size:14px;line-height:1.45;color:var(--soft)}

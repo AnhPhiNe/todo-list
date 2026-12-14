@@ -137,7 +137,7 @@ export function HopViecPage() {
   };
 
   return (
-    <div className={'hv' + (h.isSelecting ? ' selecting' : '') + (xem !== 'cho' ? ' arch' : '') + ` v-${view}`}>
+    <div className={'hv' + (h.isSelecting ? ' selecting' : '') + (xem !== 'cho' ? ' arch' : '') + ` v-${xem === 'cho' ? view : 'list'}`}>
       <div className="hv-main">
         <Head h={h} onManage={() => setManage(true)} />
         {xem === 'cho' && view !== 'don' && <Capture ref={cap} h={h} />}
@@ -154,7 +154,7 @@ export function HopViecPage() {
         {xem === 'cho' && view === 'don' && <Don h={h} onFocusTask={focusTask} />}
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}
       </div>
-      {xem === 'cho' && view !== 'don' && <Side h={h} onDon={() => h.setView('don')} onManage={() => setManage(true)} />}
+      {(xem !== 'cho' || view !== 'don') && <Side h={h} onDon={() => h.setView('don')} onManage={() => setManage(true)} />}
       {xem === 'cho' && view === 'list' && h.isSelecting && <BulkBar h={h} onLabel={() => setBulk('label')} onDate={() => setBulk('date')} />}
 
       <TaskMenuSheet task={menuTask} onClose={() => setMenuId(null)} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onDetail={(t) => setEditId(t.id)} />

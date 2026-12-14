@@ -4,13 +4,17 @@ import { staleTasks } from '../../lib/hopViec';
 import { HI } from './icons';
 import type { Hop } from './useHop';
 
-/** Cột phải (máy tính ≥ 1101px): Hôm nay của bạn, việc chưa đụng, Nhãn. */
+/**
+ * Cột phải (máy tính ≥ 1101px), cố định ở cả ba chế độ xem để trang không nhảy khi đổi tab:
+ * Hôm nay của bạn, việc chưa đụng (chỉ Đang chờ), Nhãn (đếm và lọc theo danh sách đang xem).
+ */
 export function Side({ h, onDon, onManage }: { h: Hop; onDon: () => void; onManage: () => void }) {
-  const { load, today, now, pending, data, filter } = h;
-  const stale = staleTasks(pending, today);
+  const { load, today, now, pending, data, filter, xem } = h;
+  const stale = xem === 'cho' ? staleTasks(pending, today) : [];
+  const pool = xem === 'cho' ? pending : data.tasks.filter((t) => t.status === (xem === 'de-sau' ? 'later' : 'done'));
   const left = Math.max(1, 22 * 60 - now);
   const pct = Math.min(100, Math.round((load.left / left) * 100));
-  const labels = data.labels.map((l) => [l, pending.filter((t) => t.labelId === l.id).length] as const).filter(([, n]) => n);
+  const labels = data.labels.map((l) => [l, pool.filter((t) => t.labelId === l.id).length] as const).filter(([l, n]) => n || filter.label === l.id);
   return (
     <aside className="hv-side" aria-label="Hôm nay và nhãn">
       <section className={'hv-card' + (load.heavy ? ' heavy' : '')}>

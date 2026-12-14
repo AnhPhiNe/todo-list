@@ -44,6 +44,26 @@ describe('/de-sau chuyển hướng', () => {
   });
 });
 
+describe('cột phải cố định ở cả ba chế độ xem (máy tính)', () => {
+  beforeEach(() => mq(false));
+  it('Đã xong vẫn có Hôm nay của bạn và Nhãn; bấm nhãn lọc danh sách, Bỏ lọc trả lại', () => {
+    load([
+      task('d1', 'Giải đề toán', { status: 'done', labelId: 'hoc', doneAt: today() }),
+      task('d2', 'Nộp học phí', { status: 'done', labelId: 'viec', doneAt: today() }),
+      task('p1', 'Việc cũ chưa đụng', { createdAt: addDays(today(), -20) }),
+    ]);
+    renderPage('/hop-viec?xem=da-xong');
+    const side = screen.getByRole('complementary', { name: 'Hôm nay và nhãn' });
+    expect(within(side).getByText('Hôm nay của bạn')).toBeInTheDocument();
+    expect(within(side).queryByText(/chưa đụng hơn một tuần/)).toBeNull();
+    fireEvent.click(within(side).getByRole('button', { name: /Học tập/ }));
+    expect(screen.getByText('Giải đề toán')).toBeInTheDocument();
+    expect(screen.queryByText('Nộp học phí')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+    expect(screen.getByText('Nộp học phí')).toBeInTheDocument();
+  });
+});
+
 describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộp việc trên %s', (_n, mobile) => {
   beforeEach(() => mq(mobile));
 
