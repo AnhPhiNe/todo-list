@@ -83,6 +83,7 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
       >
         {mobile ? <Bud on={on} color={color} /> : <Flower on={on} color={color} />}
         {!mobile && <span>{h.name}</span>}
+        {!mobile && on && <span className="hn-check"><Icon name="check" /></span>}
       </button>
     );
   });

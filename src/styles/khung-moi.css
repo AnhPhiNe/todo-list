@@ -107,3 +107,10 @@
 .toast button{flex:none;min-height:44px;padding:0 12px;border-radius:8px;background:none;color:var(--acc);font:650 15px var(--sans);white-space:nowrap}
 .toast button:hover{background:#ffffff14}
 @media (prefers-reduced-motion:reduce){.toast{transition:none;transform:none}}
+
+/* Hộp nhập dữ liệu khách: bảng trượt từ đáy, không chặn màn (chỉ kiểu, logic gộp giữ nguyên) */
+.gi-wrap{position:fixed;left:0;right:0;bottom:0;z-index:110;display:flex;justify-content:center;padding:0 12px calc(12px + env(safe-area-inset-bottom));pointer-events:none}
+.gi-sheet.nmod{pointer-events:auto;transform:none;opacity:1;width:min(520px,100%);max-height:70vh;overflow:auto;border-radius:16px;animation:giUp .32s var(--spring,cubic-bezier(.2,.8,.2,1))}
+@keyframes giUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:767px){.gi-wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media (prefers-reduced-motion:reduce){.gi-sheet.nmod{animation:none}}

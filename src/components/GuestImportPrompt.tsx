@@ -66,8 +66,8 @@ export function GuestImportPrompt() {
   if (!open || !offer) return null;
 
   return (
-    <div className="nscrim show">
-      <div ref={dialog} className="nmod nmod-sm" role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="gi-title">
+    <div className="gi-wrap">
+      <div ref={dialog} className="nmod nmod-sm gi-sheet" role="dialog" tabIndex={-1} aria-modal="false" aria-labelledby="gi-title">
         <div className="nmod-h">
           <h3 id="gi-title">Nhập dữ liệu có sẵn trên máy?</h3>
         </div>

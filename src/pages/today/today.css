@@ -110,7 +110,10 @@
 .hn-sprig{display:flex;flex-direction:column;align-items:center;gap:3px;width:80px;padding:3px 4px;border-radius:12px;font-size:13px;color:#f6efe6;text-shadow:var(--hn-shadow)}
 .hn-sprig:hover{background:#ffffff12}
 .hn-sprig span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hn-flower{width:32px;height:40px;overflow:visible}
+.hn-flower{width:38px;height:45px;overflow:visible}
+.hn-sprig{position:relative;gap:1px;padding:0 4px;min-width:52px}
+.hn-sprig .hn-check{position:absolute;top:3px;right:8px;display:grid;place-items:center;width:15px;height:15px;max-width:none;border-radius:20px;background:#c9eacd;color:#154333;overflow:visible}
+.hn-check svg.i{width:11px;height:11px;stroke-width:3}
 .hn-sprig[aria-pressed=true]{color:#fff}
 .hn-sprig.wet .hn-flower{animation:hnBloom .42s ease-out}
 .hn-rest{align-self:center;min-width:44px;min-height:44px;border-radius:12px;font-size:14px;color:#ffe8c4}
