@@ -21,6 +21,7 @@
     'lich': "location.href='lich-moi.html'",
     'tap-trung': "location.href='tap-trung-moi.html'",
     'muc-tieu': "location.href='muc-tieu-moi.html'",
+    'thoi-quen': "location.href='thoi-quen-moi.html'",
   }
   const items = [
     ['sun', 'Hôm nay', 'hom-nay', go['hom-nay'] + ';home()'],
@@ -29,7 +30,7 @@
     ['focus', 'Tập trung', 'tap-trung', go['tap-trung']],
     null,
     ['goal', 'Mục tiêu', 'muc-tieu', go['muc-tieu']],
-    ['leaf', 'Thói quen', 'thoi-quen', 'habitList()'],
+    ['leaf', 'Thói quen', 'thoi-quen', go['thoi-quen']],
     null,
     ['review', 'Nhìn lại', 'nhin-lai', 'stats()'],
     ['book', 'Nhật ký', 'nhat-ky', 'journal()'],
@@ -86,7 +87,7 @@
   }
 
   window.account = function () {
-    const more = [['focus', 'Tập trung', go['tap-trung']], ['goal', 'Mục tiêu', go['muc-tieu']], ['leaf', 'Thói quen', 'habitList()'], ['review', 'Nhìn lại', 'stats()'], ['book', 'Nhật ký', 'journal()']]
+    const more = [['focus', 'Tập trung', go['tap-trung']], ['goal', 'Mục tiêu', go['muc-tieu']], ['leaf', 'Thói quen', go['thoi-quen']], ['review', 'Nhìn lại', 'stats()'], ['book', 'Nhật ký', 'journal()']]
     const row = ([ic, label, action]) => '<button class="navlink" onclick="' + action + '">' + icon(ic) + '<span>' + label + '</span></button>'
     show('An',
       '<p class=quiet>an@email · Đã đồng bộ lúc 17:40</p>' +
