@@ -132,7 +132,7 @@ def main():
                             for k in range(3):
                                 pg.locator('.hv-pick input').nth(k).check()
                         elif act == 'loc':
-                            pg.get_by_role('button', name=re.compile('Mình có 30')).click()
+                            pg.get_by_role('button', name=re.compile('Rảnh 30 phút')).click()
                         elif act == 'nhieu':
                             pg.locator('.hv-cap textarea').fill('Gửi email cho thầy 15p\nĐặt lịch khám răng mai 9h\nMua sữa #canhan\nĐọc paper 60p hạn thứ sáu')
                         elif act == 'menu':

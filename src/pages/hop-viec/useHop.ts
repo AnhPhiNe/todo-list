@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { askAgent } from '../../lib/agentActions';
 import { autoPlan } from '../../lib/autoplan';
 import { currentGoogleBusy } from '../../lib/googleCalendar';
-import { applyFilter, groupInbox, hasFilter, NO_FILTER, pendingTasks, sumMinutes, todayLoad, type HopFilter } from '../../lib/hopViec';
+import { applyFilter, groupInbox, hasFilter, NO_FILTER, pendingTasks, todayLoad, type HopFilter } from '../../lib/hopViec';
 import { QUICK_PLAN_LABEL } from '../../lib/labels';
 import { useClock } from '../../lib/useClock';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
@@ -120,7 +120,6 @@ export function useHop() {
   const laterCount = useMemo(() => data.tasks.filter((t) => t.status === 'later').length, [data.tasks]);
   const doneCount = useMemo(() => data.tasks.filter((t) => t.status === 'done').length, [data.tasks]);
   const load = useMemo(() => todayLoad(data.tasks, today, now), [data.tasks, today, now]);
-  const totalMin = sumMinutes(pending);
 
   const [q, setQ] = useState('');
   const [qOpen, setQOpen] = useState(false);
@@ -148,7 +147,7 @@ export function useHop() {
 
   return {
     today, now, data, mobile, navigate, sp, setSp, xem, setXem, view, setView, donOn, setDonOn,
-    filter, patchFilter, clearFilter, filtered, groups, pending, laterCount, doneCount, load, totalMin, hasFilter: hasFilter(filter),
+    filter, patchFilter, clearFilter, filtered, groups, pending, laterCount, doneCount, load, hasFilter: hasFilter(filter),
     sel, isSelecting, selecting, setSelecting, toggleSel, clearSel, setSel,
     q, setQ, qOpen, setQOpen, askPlan,
   };

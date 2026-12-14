@@ -4,7 +4,7 @@ import { unscheduledTasks } from './agentViews';
 import type { Label, Task } from '../store/types';
 
 /** Mốc "Mình đang rảnh bao lâu?" (phút). */
-export const AVAIL_STEPS = [5, 15, 30, 60] as const;
+export const AVAIL_STEPS = [15, 30, 60] as const;
 export const DAY_END_MIN = 22 * 60;
 export const STALE_DAYS = 7;
 export const GENTLE_MAX = 30;

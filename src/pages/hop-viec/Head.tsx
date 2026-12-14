@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Tabs } from '../../ui/Tabs';
-import { AVAIL_STEPS, nextAvail, summaryLine } from '../../lib/hopViec';
+import { AVAIL_STEPS, isGentle, nextAvail } from '../../lib/hopViec';
 import { fmtDurationShort, fmtDuration } from '../../lib/time';
 import { useStore } from '../../store/store';
 import { HI } from './icons';
@@ -10,33 +10,43 @@ import type { Hop, Xem } from './useHop';
 
 const fits = (h: Hop, m: number) => h.pending.filter((t) => t.duration <= m).length;
 
+const RANH: Record<number, string> = { 15: '15 phút', 30: '30 phút', 60: '1 giờ' };
+
+/** Một hàng chữ có nhãn "Mình rảnh": 15 phút, 30 phút, 1 giờ (kèm số việc vừa) | Việc nhẹ (kèm số). */
 export function Dial({ h }: { h: Hop }) {
-  const { filter, patchFilter, filtered, hasFilter } = h;
+  const { filter, patchFilter, filtered, hasFilter, today, now } = h;
   if (!h.pending.length) return null;
   const next = nextAvail(filter.avail);
+  const gentleN = h.pending.filter((t) => isGentle(t, today, now)).length;
+  const label = h.data.labels.find((l) => l.id === filter.label)?.name;
   return (
     <div className="hv-dial">
-      <div className="hv-dial-row" role="group" aria-label="Mình đang rảnh bao lâu?">
-        <span className="hv-dial-ic" role="img" aria-label="Mình đang rảnh bao lâu?" title="Mình đang rảnh bao lâu?">
-          <HI name="clock" size={22} />
+      <div className="hv-ranh" role="group" aria-label="Lọc theo thời gian đang rảnh">
+        <span className="hv-ranh-lead" title="Mình rảnh bao lâu">
+          <HI name="clock" size={18} />
+          <span>Mình rảnh</span>
         </span>
-        {AVAIL_STEPS.map((m) => (
-          <button key={m} type="button" className="hv-step" aria-pressed={filter.avail === m} aria-label={`Mình có ${fmtDuration(m)}, ${fits(h, m)} việc vừa`} onClick={() => patchFilter({ avail: filter.avail === m ? null : m })}>
-            {fmtDurationShort(m)}
-          </button>
-        ))}
-        <span className="hv-dial-sep" aria-hidden="true" />
-        <button type="button" className="hv-gentle" aria-pressed={filter.gentle} onClick={() => patchFilter({ gentle: !filter.gentle })}>
-          <HI name="leaf" size={16} />
-          Nhẹ nhàng
+        {AVAIL_STEPS.map((m) => {
+          const n = fits(h, m);
+          return (
+            <button key={m} type="button" aria-pressed={filter.avail === m} disabled={!n && filter.avail !== m} aria-label={`Rảnh ${RANH[m]}, ${n} việc vừa`} onClick={() => patchFilter({ avail: filter.avail === m ? null : m })}>
+              {RANH[m]}
+              <small>{n}</small>
+            </button>
+          );
+        })}
+        <i className="hv-ranh-sep" aria-hidden="true" />
+        <button type="button" aria-pressed={filter.gentle} disabled={!gentleN && !filter.gentle} title="Không gấp, chưa tới hạn, tối đa 30 phút" onClick={() => patchFilter({ gentle: !filter.gentle })}>
+          Việc nhẹ
+          <small>{gentleN}</small>
         </button>
       </div>
       {hasFilter && (
         <p className="hv-fline" role="status">
           <span>
-            {filtered.length} việc{filter.avail ? ` vừa ${fmtDuration(filter.avail)}` : ''}
-            {filter.gentle ? ' · nhẹ nhàng' : ''}
-            {filter.label ? ` · ${h.data.labels.find((l) => l.id === filter.label)?.name ?? ''}` : ''}
+            {filtered.length} việc{filter.avail ? ` làm xong trong ${fmtDuration(filter.avail)}` : filter.gentle ? ' nhẹ' : ''}
+            {filter.avail && filter.gentle ? ' · nhẹ' : ''}
+            {label ? ` · ${label}` : ''}
           </span>
           {!filtered.length && next && (
             <button type="button" onClick={() => patchFilter({ avail: next })}>
@@ -67,15 +77,15 @@ export function Head({ h, onManage }: Props) {
   }, [h.qOpen]);
 
   const summary =
-    xem === 'cho'
-      ? summaryLine(h.pending.length, h.totalMin, h.laterCount, fmtDurationShort)
-      : xem === 'de-sau'
-        ? h.laterCount
-          ? `${h.laterCount} việc để sau`
-          : 'Chưa có việc để sau'
-        : h.doneCount
+    xem === 'de-sau'
+      ? h.laterCount
+        ? `${h.laterCount} việc để sau`
+        : 'Chưa có việc để sau'
+      : xem === 'da-xong'
+        ? h.doneCount
           ? `${h.doneCount} việc đã xong`
-          : 'Chưa xong việc nào';
+          : 'Chưa xong việc nào'
+        : null;
 
   const items: MenuItem[] = [];
   if (xem === 'cho') {
@@ -92,7 +102,7 @@ export function Head({ h, onManage }: Props) {
     <header className="hv-head">
       <div className="hv-ttl">
         <h1>Hộp việc</h1>
-        <p className="hv-sum">{summary}</p>
+        {summary && <p className="hv-sum">{summary}</p>}
         <NetStrip />
       </div>
       <div className="hv-tabrow">

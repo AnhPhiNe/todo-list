@@ -16,17 +16,18 @@ describe('splitLines', () => {
   });
 });
 
-describe('lọc theo thời gian rảnh và Nhẹ nhàng', () => {
+describe('lọc theo thời gian rảnh và Việc nhẹ', () => {
   const ts = [mk('a', { duration: 10 }), mk('b', { duration: 45 }), mk('c', { duration: 20, urgent: true }), mk('d', { duration: 20, due: '2026-12-14' }), mk('e', { duration: 20, due: '2026-12-12' }), mk('f', { duration: 25, due: '2026-12-20' })];
   it('avail giữ việc vừa khoảng rảnh', () => {
     expect(applyFilter(ts, { ...NO_FILTER, avail: 15 }, TODAY, 600).map((t) => t.id)).toEqual(['a']);
   });
-  it('Nhẹ nhàng loại gấp, quá hạn, hạn trong 1 ngày, dài hơn 30 phút', () => {
+  it('Việc nhẹ loại gấp, quá hạn, hạn trong 1 ngày, dài hơn 30 phút', () => {
     expect(applyFilter(ts, { ...NO_FILTER, gentle: true }, TODAY, 600).map((t) => t.id)).toEqual(['a', 'f']);
     expect(isGentle(mk('x', { duration: 31 }), TODAY, 0)).toBe(false);
   });
   it('mốc kế tiếp', () => {
-    expect(nextAvail(5)).toBe(15);
+    expect(nextAvail(15)).toBe(30);
+    expect(nextAvail(30)).toBe(60);
     expect(nextAvail(60)).toBeNull();
     expect(nextAvail(null)).toBeNull();
   });
