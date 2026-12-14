@@ -196,3 +196,6 @@ body[data-page=thoi-quen] .mtForm .err{color:#ffb3a3}
 .hbGrid .hbC span{border-radius:4px!important}
 .hbGrid .hbC span[class]{opacity:.82}
 .hbGrid .hbC.today span{opacity:1}
+
+.hbNum b .nlDl,.hbNum+.hbNum b .nlDl{display:inline-flex;margin-left:10px;font:650 14px/1.4 'Segoe UI',system-ui,sans-serif;font-style:normal;white-space:nowrap;vertical-align:middle}
+.hbNum b .nlDl.up{color:var(--acc)}.hbNum b .nlDl.dn,.hbNum b .nlDl.eq{color:var(--dim)}

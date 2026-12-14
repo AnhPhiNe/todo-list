@@ -137,9 +137,9 @@
     }
     return s
   }
-  function rate30(h) {
+  function rate30(h, back = 0) {
     let d = 0, e = 0
-    for (let n = TODAY - 29; n <= TODAY; n++) {
+    for (let n = TODAY - back - 29; n <= TODAY - back; n++) {
       const c = cell(h, n)
       if (c === 'na') continue
       if (c === 'done') d++
@@ -147,6 +147,12 @@
     }
     const want = h.days ? e : Math.round((e * h.per) / 7)
     return want ? Math.min(100, Math.round((d / want) * 100)) : 0
+  }
+  const metWeeks = (h, a, b) => { let c = 0; for (let w = a; w <= b; w++) if (week(h, w).st === 'met') c++; return c }
+  const delta = (d, unit, cmp) => {
+    const full = d === 0 ? 'Như ' + cmp : (d > 0 ? 'Tăng ' : 'Giảm ') + Math.abs(d) + unit + ' so với ' + cmp
+    const cls = d > 0 ? 'up' : d < 0 ? 'dn' : 'eq', ar = d > 0 ? '↑' : d < 0 ? '↓' : '='
+    return '<em class="nlDl ' + cls + '" title="' + full + '" aria-label="' + full + '">' + ar + (d ? ' ' + Math.abs(d) + (unit === '%' ? '%' : '') : '') + '</em>'
   }
   function missDay(h) {
     const miss = Array(7).fill(0), tot = Array(7).fill(0)
@@ -165,13 +171,13 @@
     if (st === 'arch') return 'Đã lưu trữ. Lịch sử vẫn được giữ, khôi phục lúc nào cũng được.'
     if (st === 'paused') return 'Đang tạm dừng. Những ngày này không tính vào tuần nào.'
     const i = week(h, 11)
-    if (i.st === 'skip') return 'Tuần này không có buổi nào cần làm.'
-    if (i.st === 'met') return 'Tuần này đủ ' + i.c + '/' + i.need + ', giữ nhịp ' + streak(h) + ' tuần.'
+    if (i.st === 'skip' || i.st === 'met') return ''
     if (i.st === 'open') return 'Tuần này còn ' + i.left + ' ngày, làm thêm ' + (i.need - i.c) + ' buổi là đủ.'
     return 'Tuần này được ' + i.c + '/' + i.need + '. Sang tuần mới mình bắt đầu lại nhẹ nhàng nhé.'
   }
   const dot = (h) => '<i class=dot style="background:' + lab(h.label).color + '"></i>'
   const wkTxt = (h) => { const i = week(h, 11); return 'Tuần này ' + i.c + '/' + i.need }
+  const wkNum = (h) => { const i = week(h, 11); return i.c + '/' + i.need }
   const groups = () => {
     const act = S.hs.filter((h) => status(h) === 'act')
     const by = (a, b) => (a.time || 'z').localeCompare(b.time || 'z')
@@ -193,7 +199,7 @@
     const c = cell(h, n), w = wkOf(n), wi = week(h, w < 0 ? 0 : w)
     const cls = 'hbC ' + c + (c === 'done' && wi.st !== 'met' && wi.st !== 'skip' ? ' lite' : '') + (n === TODAY ? ' today' : '')
     const txt = c === 'done' ? 'đã làm' : c === 'rest' ? 'ngày nghỉ' : c === 'miss' ? 'chưa làm' : c === 'future' ? 'chưa tới' : 'đã lưu trữ'
-    return '<button class="' + cls + '" data-act=cell data-id="' + h.id + '" data-n="' + n + '"' + (c === 'future' || c === 'na' ? ' disabled' : '') + ' aria-label="' + WD[dow(n)] + ' ' + dd(n) + ', ' + txt + '" aria-pressed="' + (c === 'done') + '"><span>' + (big && c === 'done' ? icon('check') : '') + '</span></button>'
+    return '<button class="' + cls + '" data-act=cell data-id="' + h.id + '" data-n="' + n + '"' + (c === 'future' || c === 'na' ? ' disabled' : '') + ' title="' + WD[dow(n)] + ' ' + dd(n) + ' · ' + txt + (c === 'done' ? ' · bấm để bỏ' : c === 'miss' ? (n === TODAY ? ' · bấm để ghi' : ' · bấm để ghi bù') : '') + '" aria-label="' + WD[dow(n)] + ' ' + dd(n) + ', ' + txt + '" aria-pressed="' + (c === 'done') + '"><span>' + (big && c === 'done' ? icon('check') : '') + '</span></button>'
   }
   const cells7 = (h) => { let s = ''; for (let d = 0; d < 7; d++) s += cellBtn(h, MON0 + d); return s }
 
@@ -202,16 +208,16 @@
     let left, sub, end = ''
     if (st === 'act') {
       left = '<button class="hbTick' + (doneToday(h) ? ' on' : '') + '" data-act=tick data-id="' + h.id + '" aria-pressed="' + doneToday(h) + '" aria-label="' + (doneToday(h) ? 'Bỏ đánh dấu xong ' : 'Đánh dấu xong ') + esc(h.name) + '"><span>' + icon('check') + '</span></button>'
-      sub = wkTxt(h) + (h.time ? ' · ' + h.time : '')
+      sub = wkNum(h) + (h.time ? ' · ' + h.time : '')
     } else {
       left = '<span class=hbTickNa aria-hidden=true>' + icon(st === 'rest' ? 'hbMoon' : st === 'paused' ? 'pause' : 'hbBox') + '</span>'
-      sub = st === 'rest' ? (h.days ? 'Hôm nay nghỉ · ' : 'Hôm nay nghỉ · ') + wkTxt(h) : st === 'paused' ? 'Tạm dừng đến ' + short(h.pauseUntil) : 'Lưu trữ ' + dd(h.archivedOn)
+      sub = st === 'rest' ? (h.days ? 'Hôm nay nghỉ · ' : 'Hôm nay nghỉ · ') + wkNum(h) : st === 'paused' ? 'Tạm dừng đến ' + short(h.pauseUntil) : 'Lưu trữ ' + dd(h.archivedOn)
     }
     end = st === 'arch' ? tx('restore" data-id="' + h.id, 'Khôi phục', 'hbBack', 'acc hbRestore') : '<div class=hbCells role=group aria-label="Tuần này">' + cells7(h) + '</div>'
     return '<li class="hbRow' + (on ? ' sel' : '') + (st === 'act' ? '' : ' off') + '">' + left +
       '<button class=hbPick data-act=pick data-id="' + h.id + '" aria-current="' + on + '"><span class=tx><b>' + esc(h.name) + '</b><small>' + esc(sub) + '</small></span>' + icon('next') + '</button>' + end + '</li>'
   }
-  const weekHd = () => '<div class=hbWkHd><span>Tuần ' + dd(MON0) + ' – ' + dd(MON0 + 6) + '</span><span class=hbLet>' + WD.map((l, d) => '<i' + (MON0 + d === TODAY ? ' class=today' : '') + '>' + l + '</i>').join('') + '</span></div>'
+  const weekHd = () => '<div class=hbWkHd><span>Tuần này · ' + dd(MON0) + ' – ' + dd(MON0 + 6) + '</span><span class=hbLet>' + WD.map((l, d) => '<i' + (MON0 + d === TODAY ? ' class=today' : '') + '>' + l + '</i>').join('') + '</span></div>'
   function listHTML() {
     const g = groups(), [dn, tot] = todayCount()
     const sec = (title, arr) => arr.length ? '<h3 class=hbGrp>' + title + '</h3><ul class=mtItems>' + arr.map(row).join('') + '</ul>' : ''
@@ -241,7 +247,7 @@
   }
   function detailHTML() {
     const h = sel(), st = status(h), lb = lab(h.label)
-    const i = week(h, 11), s = streak(h), r = rate30(h)
+    const i = week(h, 11), s = streak(h), r = rate30(h), rp = rate30(h, 30), m1 = metWeeks(h, 7, 10), m0 = metWeeks(h, 3, 6)
     const gl = h.goal >= 0 ? GOALS[h.goal] : null
     const meta = esc(freq(h)) + (h.time ? ' · nhắc ' + h.time : '') + (gl ? ' · giúp: <a class=hbGoal href="muc-tieu-moi.html?th=dang-di&g=' + (h.goal + 1) + '">' + esc(gl) + '</a>' : '')
     let stat = ''
@@ -259,11 +265,11 @@
     return '<article class="mtDetail hbDetail" aria-label="Chi tiết thói quen">' +
       '<button class=mtBack data-act=back>' + icon('hbLeft') + 'Thói quen</button>' +
       '<header class=mtHd><p class=mtLab>' + dot(h) + esc(lb.name) + '</p><h2>' + esc(h.name) + '</h2><p class=hbMeta>' + meta + '</p>' + stat + '</header>' +
-      '<section class="mtSec hbNums"><div class=hbNum><small>Giữ nhịp</small><b>' + s + '<span> tuần liền</span></b></div><div class=hbNum><small>30 ngày</small><b>' + r + '<span>%</span></b></div></section>' +
-      '<p class="hbSay' + (i.st === 'short' || i.st === 'miss' ? ' soft' : '') + '">' + icon(i.st === 'met' ? 'check' : 'leaf') + '<span>' + esc(sentence(h)) + '</span></p>' +
+      '<section class="mtSec hbNums"><div class=hbNum><small>Giữ nhịp</small><b>' + s + '<span> tuần liền</span>' + (st === 'arch' ? '' : delta(m1 - m0, ' tuần', '4 tuần trước')) + '</b></div><div class=hbNum><small>30 ngày</small><b>' + r + '<span>%</span>' + (st === 'arch' ? '' : delta(r - rp, '%', '30 ngày trước')) + '</b></div></section>' +
+      (sentence(h) && (st === 'paused' || (st !== 'arch' && (i.st !== 'met' && i.st !== 'skip'))) ? '<p class="hbSay soft">' + icon('leaf') + '<span>' + esc(sentence(h)) + '</span></p>' : '') +
       (st === 'arch' ? '' : '<section class="mtSec hbWkSec"><div class=mtSecHd><h3 class=mtEy>Tuần này</h3><span>' + i.c + '/' + i.need + ' buổi</span></div>' + wkM + '</section>') +
-      '<section class=mtSec><div class=mtSecHd><h3 class=mtEy>12 tuần gần đây</h3><span>Bấm một ô để ghi bù</span></div>' + gridHTML(h) +
-      '<p class=hbCap>Màu đậm là tuần đủ buổi. Gạch chéo là ngày nghỉ.</p>' + tip + '</section>' +
+      '<section class=mtSec><div class=mtSecHd><h3 class=mtEy>12 tuần gần đây</h3></div>' + gridHTML(h) +
+      tip + '</section>' +
       '<div class=mtActs>' + acts + '</div></article>'
   }
 

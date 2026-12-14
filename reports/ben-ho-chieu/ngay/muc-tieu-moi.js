@@ -132,6 +132,8 @@
     if (g.done || !g.due || noTasks(g)) return null
     return late(g) ? { ok: false, text: 'Chậm khoảng 1 tuần, thử thêm 1 buổi tuần này' } : { ok: true, text: 'Đang đúng nhịp' }
   }
+  const paceMark = (pc) => '<span class="nlDl ' + (pc.ok ? 'up' : 'dn') + '" title="' + pc.text + '" aria-label="' + pc.text + '">' + (pc.ok ? '✓ đúng nhịp' : '↓ 1 tuần') + '</span>'
+  const hmS = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? h + 'g' + (r ? p2(r) : '') : r + 'p' }
   const stageLine = (g) => {
     if (g.done) return 'Xong ' + dd(g.doneAt) + ' · ' + hm(g.total || 0) + ' tập trung'
     if (!g.milestones.length) return 'Chưa có chặng nào'
@@ -185,7 +187,7 @@
     let h = '<button class=mtBack data-act=back>' + icon('mtLeft') + 'Mục tiêu</button>' +
       '<header class=mtHd><p class=mtLab><i class=dot style="background:' + lb.color + '"></i>' + esc(lb.name) + (g.done ? ' · Đã xong ' + full(g.doneAt) : '') + '</p><h2>' + esc(g.title) + '</h2>' +
       (g.doneWhen ? '<p class=mtWhen>Xong khi <b>' + esc(g.doneWhen.charAt(0).toLowerCase() + g.doneWhen.slice(1)) + '</b></p>' : '') +
-      (g.due ? '<p class=mtDue>Hạn ' + wd(g.due) + ' ' + full(g.due) + (g.done ? '' : dueN >= 0 ? ' · còn ' + dueN + ' ngày' : ' · đã quá ' + -dueN + ' ngày') + '</p>' : g.done ? '' : '<p class=mtDue>Chưa đặt hạn</p>') + '</header>'
+      (g.due ? '<p class=mtDue>Hạn ' + wd(g.due) + ' ' + full(g.due) + (g.done ? '' : dueN >= 0 ? ' · còn ' + dueN + ' ngày' : ' · đã quá ' + -dueN + ' ngày') + (pc ? paceMark(pc) : '') + '</p>' : g.done ? '' : '<p class=mtDue>Chưa đặt hạn</p>') + '</header>'
 
     if (g.done) {
       h += '<div class=mtNote><p>Mục tiêu này đã xong ngày ' + full(g.doneAt) + '. Tổng cộng bạn đã tập trung <b>' + hm(g.total || 0) + '</b>.</p>' + tx('reopen', 'Mở lại', 'mtUndo', 'acc') + '</div>'
@@ -194,7 +196,7 @@
     } else if (noTasks(g)) {
       h += '<div class=mtNext><p class=mtEy>Bước đầu tiên</p><p class=mtQ>Bước đầu tiên là gì?</p>' +
         '<form class=mtFirst data-form=first autocomplete=off><input id=mtFirstIn aria-label="Bước đầu tiên" placeholder="Một việc nhỏ cho hôm nay" value="' + esc(S.first) + '"><button class="mtTx acc">Thêm</button></form>' +
-        '<p class=mtHint>Việc này sẽ nằm trong chặng “' + esc(g.milestones[0]?.title || 'Chặng 1') + '”.</p></div>'
+        '</div>'
     } else if (nx) {
       h += '<div class=mtNext><p class=mtEy>Bước tiếp theo</p><div class=mtNextRow>' + tick(nx.t, g) + '<div><span class=tt>' + esc(nx.t.title) + '</span><small>' + esc(nx.m.title) + ' · ' + nx.t.min + ' phút</small></div></div>' +
         '<div class=mtNextAct>' + tx('focus', 'Tập trung', 'focus', 'acc') + tx('plan', 'Xếp lịch', 'cal', 'acc') + tx('today', 'Làm hôm nay', 'sun', 'acc') + '</div></div>'
@@ -202,9 +204,8 @@
 
     if (g.milestones.length) {
       const dn = g.milestones.filter(stDone).length
-      h += '<section class=mtSec><div class=mtSecHd><h3 class=mtEy>' + (g.done ? 'Các chặng' : allDone(g) ? 'Tiến độ' : 'Chặng ' + (ci + 1) + '/' + g.milestones.length + ' · ' + esc(g.milestones[ci].title)) + '</h3><span>' + (dn === g.milestones.length ? 'Cả ' + dn + ' chặng đã xong' : dn + ' chặng đã xong') + '</span></div>' +
-        '<div class=mtBig role=img aria-label="Tiến độ theo chặng">' + g.milestones.map((m, i) => '<div class="' + (stLate(m) ? 'late ' : '') + (i === ci && !g.done ? 'cur' : '') + '"><i><u style="--w:' + stPct(m) + '%"></u></i><span>' + esc(m.title) + '</span></div>').join('') + '</div>' +
-        (g.done ? '' : '<p class=mtPct>' + (noTasks(g) ? 'Chưa có việc nào' : allTasks(g).filter((t) => t.done).length + '/' + allTasks(g).length + ' việc đã xong') + '</p>') + '</section>' +
+      h += '<section class=mtSec><div class=mtSecHd><h3 class=mtEy>' + (g.done ? 'Các chặng' : allDone(g) ? 'Tiến độ' : 'Chặng ' + (ci + 1) + '/' + g.milestones.length + ' · ' + esc(g.milestones[ci].title)) + '</h3></div>' +
+        '<div class=mtBig role=img aria-label="Tiến độ theo chặng">' + g.milestones.map((m, i) => '<div class="' + (stLate(m) ? 'late ' : '') + (i === ci && !g.done ? 'cur' : '') + '" title="' + esc(m.title) + '"><i><u style="--w:' + stPct(m) + '%"></u></i></div>').join('') + '</div>' + '</section>' +
         '<section class=mtSec><h3 class=mtEy>Các chặng</h3><div class=mtStages>' + g.milestones.map((m, i) => stageHTML(g, m, i)).join('') + '</div></section>'
     }
 
@@ -215,9 +216,7 @@
       week = '<div class=mtWk id=mtWeek><h3 class=mtEy>Tổng thời gian</h3><p class=mtBigNum>' + hm(g.total || 0) + '<span> đã tập trung</span></p></div>'
     } else {
       const pp = target ? Math.min(100, Math.round((wk / target) * 100)) : 0
-      week = '<div class=mtWk id=mtWeek><h3 class=mtEy>Tuần này</h3><p class=mtBigNum>' + (wk ? hm(wk) : 'Chưa có phiên nào') + (target ? '<span> / dự kiến ' + hm(target) + '</span>' : '') + '</p>' +
-        (target ? '<div class=mtLine><u style="width:' + pp + '%"></u></div>' : '') +
-        (pc ? '<p class="mtPace ' + (pc.ok ? 'ok' : 'slow') + '">' + icon(pc.ok ? 'check' : 'cal') + pc.text + '</p>' : '') +
+      week = '<div class=mtWk id=mtWeek><h3 class=mtEy>Tuần này</h3>' + (target ? '<div class=mtWkRow title="Tuần này ' + hm(wk) + ' trên dự kiến ' + hm(target) + '"><div class=mtLine><u style="width:' + pp + '%"></u></div><b>' + hmS(wk) + ' / ' + hmS(target) + '</b></div>' : '<p class=mtBigNum>' + (wk ? hm(wk) : 'Chưa có phiên nào') + '</p>') +
         (g.sessions && g.sessions.length ? tx('sess', S.sessOpen ? 'Ẩn các phiên' : 'Xem ' + g.sessions.length + ' phiên tập trung', 'focus', 'soft') : '') +
         (S.sessOpen && g.sessions ? '<ul class=mtSess>' + g.sessions.map((s) => '<li><time>' + short(s[0]) + ' · ' + s[1] + '</time><span>' + esc(s[3]) + '</span><small>' + s[2] + ' phút</small></li>').join('') + '<li class=sum><time>Tổng</time><span></span><small>' + hm(wk) + '</small></li></ul>' : '') + '</div>'
     }

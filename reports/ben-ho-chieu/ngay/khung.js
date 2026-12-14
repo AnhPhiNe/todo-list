@@ -22,6 +22,8 @@
     'tap-trung': "location.href='tap-trung-moi.html'",
     'muc-tieu': "location.href='muc-tieu-moi.html'",
     'thoi-quen': "location.href='thoi-quen-moi.html'",
+    'nhin-lai': "location.href='nhin-lai-moi.html'",
+    'nhat-ky': "location.href='nhat-ky-moi.html'",
   }
   const items = [
     ['sun', 'Hôm nay', 'hom-nay', go['hom-nay'] + ';home()'],
@@ -32,8 +34,8 @@
     ['goal', 'Mục tiêu', 'muc-tieu', go['muc-tieu']],
     ['leaf', 'Thói quen', 'thoi-quen', go['thoi-quen']],
     null,
-    ['review', 'Nhìn lại', 'nhin-lai', 'stats()'],
-    ['book', 'Nhật ký', 'nhat-ky', 'journal()'],
+    ['review', 'Nhìn lại', 'nhin-lai', go['nhin-lai']],
+    ['book', 'Nhật ký', 'nhat-ky', go['nhat-ky']],
   ]
   if (page === 'hom-nay') items[0][3] = 'home()'
   const link = (it) => {
@@ -77,6 +79,9 @@
   document.querySelector('main>header .flex').insertAdjacentHTML('beforeend',
     '<button class="glass mobile avatarBtn" onclick="account()" aria-label="Menu và tài khoản" aria-haspopup="dialog"><span class="avatar" aria-hidden="true">A</span></button>')
 
+  // mọi nút "Viết nhật ký" (Hôm nay, Nhìn lại) mở trang Nhật ký mới
+  window.journal = function () { location.href = 'nhat-ky-moi.html' }
+
   window.assistant = function () {
     show('Trợ lý Nhịp',
       '<p class=quiet>Trợ lý đọc lịch và Hộp việc của bạn, đề xuất cách xếp. Bạn duyệt trước khi có gì thay đổi.</p>' +
@@ -87,7 +92,7 @@
   }
 
   window.account = function () {
-    const more = [['focus', 'Tập trung', go['tap-trung']], ['goal', 'Mục tiêu', go['muc-tieu']], ['leaf', 'Thói quen', go['thoi-quen']], ['review', 'Nhìn lại', 'stats()'], ['book', 'Nhật ký', 'journal()']]
+    const more = [['focus', 'Tập trung', go['tap-trung']], ['goal', 'Mục tiêu', go['muc-tieu']], ['leaf', 'Thói quen', go['thoi-quen']], ['review', 'Nhìn lại', go['nhin-lai']], ['book', 'Nhật ký', go['nhat-ky']]]
     const row = ([ic, label, action]) => '<button class="navlink" onclick="' + action + '">' + icon(ic) + '<span>' + label + '</span></button>'
     show('An',
       '<p class=quiet>an@email · Đã đồng bộ lúc 17:40</p>' +
