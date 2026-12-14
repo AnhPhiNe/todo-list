@@ -253,7 +253,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
             {dateText}
             <span>{fmtClock(m.now)}</span>
             <button type="button" className="hn-sky" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`}>
-              <Icon name="sun" />
+              <Icon name="horizon" />
               {sceneLabel}
               <Icon name="chevD" />
             </button>

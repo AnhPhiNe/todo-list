@@ -1,5 +1,6 @@
 /** Biểu tượng nét mảnh dùng chung (đường dẫn SVG, viewBox 24x24). */
 export const ICONS = {
+  horizon: '<path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 3v3M3 6l2 2M21 6l-2 2"/>',
   sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
   inbox: "<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 2h6l1-2h5\"/>",
   cal: "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>",

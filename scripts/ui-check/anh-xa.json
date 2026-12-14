@@ -28,7 +28,7 @@
     "chao-b1-1440-{canh}": "chao-moi.html?buoc=1&canh={canh}",
     "chao-b2-1440-{canh}": "chao-moi.html?buoc=2&canh={canh}",
     "chao-b3-1440-{canh}": "chao-moi.html?buoc=3&canh={canh}",
-    "chao-tha-1440-{canh}": "chao-moi.html?buoc=3&canh={canh}",
+    "chao-tha-1440-{canh}": "chao-moi.html?buoc=tha&canh={canh}",
     "hom-nay-usual-1024-{canh}": "khung.html?canh={canh}#usual",
     "hom-nay-clash-1024-{canh}": "khung.html?canh={canh}#clash",
     "hom-nay-soon-1024-{canh}": "khung.html?canh={canh}#soon",
@@ -41,7 +41,7 @@
     "chao-b1-1024-{canh}": "chao-moi.html?buoc=1&canh={canh}",
     "chao-b2-1024-{canh}": "chao-moi.html?buoc=2&canh={canh}",
     "chao-b3-1024-{canh}": "chao-moi.html?buoc=3&canh={canh}",
-    "chao-tha-1024-{canh}": "chao-moi.html?buoc=3&canh={canh}",
+    "chao-tha-1024-{canh}": "chao-moi.html?buoc=tha&canh={canh}",
     "hom-nay-usual-390-{canh}": "khung.html?canh={canh}#usual",
     "hom-nay-clash-390-{canh}": "khung.html?canh={canh}#clash",
     "hom-nay-soon-390-{canh}": "khung.html?canh={canh}#soon",
@@ -54,7 +54,7 @@
     "chao-b1-390-{canh}": "chao-moi.html?buoc=1&canh={canh}",
     "chao-b2-390-{canh}": "chao-moi.html?buoc=2&canh={canh}",
     "chao-b3-390-{canh}": "chao-moi.html?buoc=3&canh={canh}",
-    "chao-tha-390-{canh}": "chao-moi.html?buoc=3&canh={canh}",
+    "chao-tha-390-{canh}": "chao-moi.html?buoc=tha&canh={canh}",
     "hom-nay-usual-320-{canh}": "khung.html?canh={canh}#usual",
     "hom-nay-clash-320-{canh}": "khung.html?canh={canh}#clash",
     "hom-nay-soon-320-{canh}": "khung.html?canh={canh}#soon",
@@ -67,7 +67,11 @@
     "chao-b1-320-{canh}": "chao-moi.html?buoc=1&canh={canh}",
     "chao-b2-320-{canh}": "chao-moi.html?buoc=2&canh={canh}",
     "chao-b3-320-{canh}": "chao-moi.html?buoc=3&canh={canh}",
-    "chao-tha-320-{canh}": "chao-moi.html?buoc=3&canh={canh}"
+    "chao-tha-320-{canh}": "chao-moi.html?buoc=tha&canh={canh}",
+    "chao-thadang-1440-{canh}": "chao-moi.html?buoc=3&canh={canh}",
+    "chao-thadang-1024-{canh}": "chao-moi.html?buoc=3&canh={canh}",
+    "chao-thadang-390-{canh}": "chao-moi.html?buoc=3&canh={canh}",
+    "chao-thadang-320-{canh}": "chao-moi.html?buoc=3&canh={canh}"
   },
   "_ghi_chu_trang_thai": "hom-nay-<trạng thái> và chao-<bước> được chụp bằng scripts/ui-check/trangthai.py (dữ liệu dựng theo mockup). Mockup khung.html nhận trạng thái ở phần hash; viec-dau và phien chưa có trong mockup nên không ghép; chao-tha so với bước 3 (khoảnh khắc thả không tĩnh trong mockup)."
 }

@@ -11,7 +11,7 @@ export interface RouteDef {
 
 /** Danh sách trang, dùng cho thanh bên và Hỏi Nhịp (Ctrl K). */
 export const ROUTES: RouteDef[] = [
-  { key: 'today', path: '/hom-nay', label: 'Hôm nay', icon: 'sun', group: 'Hằng ngày', hint: 'Bầu trời và việc hôm nay' },
+  { key: 'today', path: '/hom-nay', label: 'Hôm nay', icon: 'horizon', group: 'Hằng ngày', hint: 'Bầu trời và việc hôm nay' },
   { key: 'inbox', path: '/hop-viec', label: 'Hộp việc', icon: 'inbox', group: 'Hằng ngày', hint: 'Thêm nhanh và phân loại' },
   { key: 'cal', path: '/lich', label: 'Lịch', icon: 'cal', group: 'Hằng ngày', hint: 'Xếp việc vào giờ' },
   { key: 'ai', path: '/tro-ly', label: 'Trợ lý Nhịp', icon: 'spark', group: 'Trợ lý', hint: 'Hỏi và nhờ Nhịp xếp giúp' },

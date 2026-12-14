@@ -23,6 +23,7 @@ import { remainingCredits, useAuth } from '../store/auth';
 import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
+import { Icon } from '../components/Icon';
 import { MIcon, type MIconName } from './MobileIcons';
 import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
@@ -222,7 +223,7 @@ export function MobileShell() {
             <div className="m-head-acts">
               {isToday && (
                 <button type="button" className="m-head-btn" aria-label="Đổi cảnh" onClick={() => setScenePanel(true)}>
-                  <MIcon name="sun" size={21} />
+                  <Icon name="horizon" size={21} />
                 </button>
               )}
               <button type="button" className="m-head-btn" aria-label="Tìm việc" onClick={() => setSearchOpen(true)}>

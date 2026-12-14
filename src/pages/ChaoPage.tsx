@@ -122,7 +122,9 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<'trang' | 'mau' | null>(null);
   const [text, setText] = useState('');
-  const [tha, setTha] = useState<string | null>(null);
+  // chỉ bản dev: ?buoc=tha dựng khung đèn đã thả xong (như mockup) để chụp và so; không tự chuyển trang
+  const settled = import.meta.env.DEV && new URLSearchParams(location.search).get('buoc') === 'tha';
+  const [tha, setTha] = useState<string | null>(settled ? 'Viết email cho cô' : null);
   const [pos, setPos] = useState<{ x: number; y: number; u: number } | null>(null);
   const openAuth = useAuth((s) => s.openAuthModal);
   const user = useAuth((s) => s.user);
@@ -218,7 +220,7 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className={'chao' + (tha !== null ? ' tha' : '')} data-canh={canh} data-vat={vat} role="dialog" aria-modal="false" aria-labelledby="chaoTi">
+    <div className={'chao' + (tha !== null ? ' tha' : '') + (settled ? ' fin' : '')} data-canh={canh} data-vat={vat} role="dialog" aria-modal="false" aria-labelledby="chaoTi">
       <div className="chaoCard" hidden={false}>
         <div className="chaoTop">
           {step > 1 ? (

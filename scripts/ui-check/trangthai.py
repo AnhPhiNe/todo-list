@@ -23,6 +23,21 @@ PLAN = [['Ôn từ vựng TOEIC', 480, 60], ['Đọc tài liệu đồ án', 545
 HABITS = ['Thiền', 'Uống nước', 'Đọc sách', 'Đi bộ']
 
 
+# chữ bị cắt: phần tử có chữ vượt mép màn, hoặc bị cắt do overflow/ellipsis của chính nó
+CLIP_JS = """() => {
+  const out = [], W = innerWidth;
+  for (const el of document.querySelectorAll('.hn *')) {
+    if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    if (!r.width || s.visibility === 'hidden' || s.display === 'none') continue;
+    const t = el.textContent.trim().slice(0, 30);
+    if (r.right > W + 1 || r.left < -1) out.push('ngoài màn: ' + t);
+    else if (s.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push('rút gọn (...): ' + t);
+  }
+  return out;
+}"""
+
+
 def task(i, name, start, dur, done):
     t = {'id': f'ts{i}', 'title': name, 'labelId': 'viec', 'duration': dur, 'status': 'done' if done else ('scheduled' if start is not None else 'inbox'), 'createdAt': DAY}
     if start is not None:
@@ -82,7 +97,7 @@ def main():
     states = [s for s in a.states.split(',') if s]
     allsc = set(a.all_scenes.split(','))
     base = f'http://localhost:{a.port}'
-    errors = []
+    errors, info = [], []
     n = 0
     with sync_playwright() as p:
         b = p.chromium.launch(channel='msedge')
@@ -117,6 +132,8 @@ def main():
                             pg.goto(f'{base}/hom-nay?d={DAY}&t={t}&canh={sc}', wait_until='load', timeout=40000)
                             pg.wait_for_selector('.hn h1', timeout=30000)
                             pg.wait_for_timeout(1200)
+                        for c in pg.evaluate(CLIP_JS):
+                            (errors if c.startswith('ngoài màn') else info).append(f'CLIP {st} {w} {sc}: {c}')
                         pg.screenshot(path=str(out / f'hom-nay-{st}-{w}-{sc}.png'))
                         n += 1
                     except Exception as e:  # noqa: BLE001
@@ -139,13 +156,19 @@ def main():
                         pg.get_by_label('Hôm nay bạn muốn làm gì?').fill('Viết email cho cô')
                         pg.get_by_role('button', name='Thả', exact=True).click()
                         pg.wait_for_timeout(1300)
+                        pg.screenshot(path=str(out / f'chao-thadang-{w}-{sc}.png'))
+                        # khung đã thả xong (bản dev ?buoc=tha), như chao-moi.html?buoc=tha
+                        pg.goto(f'{base}/chao?d={DAY}&t=1065&canh={sc}&buoc=tha', wait_until='load', timeout=40000)
+                        pg.wait_for_selector('.chao.tha.fin', timeout=30000)
+                        pg.wait_for_timeout(1200)
                         pg.screenshot(path=str(out / f'chao-tha-{w}-{sc}.png'))
-                        n += 4
+                        n += 5
                     except Exception as e:  # noqa: BLE001
                         errors.append(f'{cur["tag"]} lỗi: {str(e)[:160]}')
             ctx.close()
         b.close()
     print(f'trangthai: {n} ảnh -> {out}')
+    print('rút gọn có chủ ý (...):', len(info))
     print('errors:', len(errors))
     for e in dict.fromkeys(errors):
         print('  ', e)
