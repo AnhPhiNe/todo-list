@@ -15,11 +15,11 @@ export const ROUTES: RouteDef[] = [
   { key: 'inbox', path: '/hop-viec', label: 'Hộp việc', icon: 'inbox', group: 'Hằng ngày', hint: 'Thêm nhanh và phân loại' },
   { key: 'cal', path: '/lich', label: 'Lịch', icon: 'cal', group: 'Hằng ngày', hint: 'Xếp việc vào giờ' },
   { key: 'ai', path: '/tro-ly', label: 'Trợ lý Nhịp', icon: 'spark', group: 'Trợ lý', hint: 'Hỏi và nhờ Nhịp xếp giúp' },
-  { key: 'goal', path: '/muc-tieu', label: 'Mục tiêu', icon: 'goal', group: 'Phát triển', hint: 'Mục tiêu và các chặng' },
-  { key: 'habit', path: '/thoi-quen', label: 'Thói quen', icon: 'leaf', group: 'Phát triển', hint: 'Chuỗi ngày và 12 tuần' },
+  { key: 'goal', path: '/muc-tieu', label: 'Mục tiêu', icon: 'target', group: 'Phát triển', hint: 'Mục tiêu và các chặng' },
+  { key: 'habit', path: '/thoi-quen', label: 'Thói quen', icon: 'sprig', group: 'Phát triển', hint: 'Chuỗi ngày và 12 tuần' },
   { key: 'focus', path: '/tap-trung', label: 'Tập trung', icon: 'timer', group: 'Hằng ngày', hint: 'Đồng hồ và âm thanh nền' },
-  { key: 'stats', path: '/nhin-lai', label: 'Nhìn lại', icon: 'clock', group: 'Nhìn lại', hint: 'Giờ tập trung và giờ vàng' },
-  { key: 'journal', path: '/nhat-ky', label: 'Nhật ký', icon: 'book', group: 'Nhìn lại', hint: 'Khép lại ngày trong 1 phút' },
+  { key: 'stats', path: '/nhin-lai', label: 'Nhìn lại', icon: 'review', group: 'Nhìn lại', hint: 'Giờ tập trung và giờ vàng' },
+  { key: 'journal', path: '/nhat-ky', label: 'Nhật ký', icon: 'journal', group: 'Nhìn lại', hint: 'Khép lại ngày trong 1 phút' },
 ];
 
 /** Ba nhóm trên thanh bên (không có tên nhóm, chỉ có khoảng cách). Trợ lý nằm ở chân thanh bên. */

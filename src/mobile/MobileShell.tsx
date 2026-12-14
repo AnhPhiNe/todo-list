@@ -43,10 +43,10 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
   { path: '/lich', name: 'Lịch', icon: 'cal' },
   { path: '/tro-ly', name: 'Trợ lý Nhịp', icon: 'spark' },
   { path: '/tap-trung', name: 'Tập trung', icon: 'timer' },
-  { path: '/thoi-quen', name: 'Thói quen', icon: 'leaf' },
-  { path: '/muc-tieu', name: 'Mục tiêu', icon: 'goal' },
-  { path: '/nhin-lai', name: 'Nhìn lại', icon: 'chart' },
-  { path: '/nhat-ky', name: 'Nhật ký', icon: 'book' },
+  { path: '/thoi-quen', name: 'Thói quen', icon: 'sprig' },
+  { path: '/muc-tieu', name: 'Mục tiêu', icon: 'target' },
+  { path: '/nhin-lai', name: 'Nhìn lại', icon: 'review' },
+  { path: '/nhat-ky', name: 'Nhật ký', icon: 'journal' },
   { path: '/de-sau', name: 'Để sau & Đã xong', icon: 'later' },
 ];
 

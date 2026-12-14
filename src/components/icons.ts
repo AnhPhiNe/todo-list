@@ -1,6 +1,12 @@
 /** Biểu tượng nét mảnh dùng chung (đường dẫn SVG, viewBox 24x24). */
 export const ICONS = {
   horizon: '<path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 3v3M3 6l2 2M21 6l-2 2"/>',
+  // thanh bên theo mockup Bên hồ chiều: Mục tiêu, Thói quen, Nhìn lại, Nhật ký, nút thu gọn
+  target: '<path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 12L21 3"/>',
+  sprig: '<path d="M3 20Q5 10 17 8M6 16Q-1 5 21 3Q22 22 6 16"/>',
+  review: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4M12 8v4l3 2"/>',
+  journal: '<path d="M12 6Q7 3 2 5v15q5-2 10 0 5-2 10 0V5q-5-2-10 1v14"/>',
+  fold: '<path d="M3 4h18v16H3ZM9 4v16M16 9l-3 3 3 3"/>',
   sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
   inbox: "<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 2h6l1-2h5\"/>",
   cal: "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>",
