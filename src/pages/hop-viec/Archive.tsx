@@ -22,7 +22,7 @@ export function Archive({ h, onPlan }: Props) {
   const focusId = h.sp.get('id');
   const patchTask = useStore((s) => s.patchTask);
   const removeTask = useStore((s) => s.removeTask);
-  const [extra, setExtra] = useState(0);
+  const { doneExtra: extra, setDoneExtra: setExtra } = h;
   const [openId, setOpenId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);

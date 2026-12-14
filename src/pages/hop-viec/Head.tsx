@@ -82,8 +82,8 @@ export function Head({ h, onManage }: Props) {
         ? `${h.laterCount} việc để sau`
         : 'Chưa có việc để sau'
       : xem === 'da-xong'
-        ? h.doneCount
-          ? `${h.doneCount} việc đã xong`
+        ? h.doneShown
+          ? `${h.doneShown} việc đã xong · ${5 + h.doneExtra * 30} ngày gần nhất`
           : 'Chưa xong việc nào'
         : null;
 
@@ -117,7 +117,7 @@ export function Head({ h, onManage }: Props) {
           ]}
         />
         {xem !== 'cho' && (
-          <div className="hv-find">
+          <div className={'hv-find' + (h.qOpen ? ' open' : '')}>
             <button type="button" className="hv-ibtn" aria-label="Tìm việc" aria-expanded={h.qOpen} onClick={() => (h.qOpen ? searchRef.current?.focus() : h.setQOpen(true))}>
               <HI name="search" size={20} />
             </button>
@@ -148,6 +148,7 @@ export function Head({ h, onManage }: Props) {
             )}
           </div>
         )}
+      {xem === 'cho' && (
       <div className="hv-tools">
         {xem === 'cho' && !mobile && (
           <div role="group" aria-label="Cách xem" className="hv-views">
@@ -165,6 +166,7 @@ export function Head({ h, onManage }: Props) {
         )}
         <MoreMenu items={items} label="Thêm thao tác cho Hộp việc" />
       </div>
+      )}
       </div>
       {xem === 'cho' && view !== 'don' && <Dial h={h} />}
     </header>

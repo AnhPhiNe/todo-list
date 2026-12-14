@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { askAgent } from '../../lib/agentActions';
 import { autoPlan } from '../../lib/autoplan';
 import { currentGoogleBusy } from '../../lib/googleCalendar';
-import { applyFilter, groupInbox, hasFilter, NO_FILTER, pendingTasks, todayLoad, type HopFilter } from '../../lib/hopViec';
+import { applyFilter, doneGroups, groupInbox, hasFilter, NO_FILTER, pendingTasks, todayLoad, type HopFilter } from '../../lib/hopViec';
 import { QUICK_PLAN_LABEL } from '../../lib/labels';
 import { useClock } from '../../lib/useClock';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
@@ -119,6 +119,9 @@ export function useHop() {
   const groups = useMemo(() => groupInbox(filtered, today, now), [filtered, today, now]);
   const laterCount = useMemo(() => data.tasks.filter((t) => t.status === 'later').length, [data.tasks]);
   const doneCount = useMemo(() => data.tasks.filter((t) => t.status === 'done').length, [data.tasks]);
+  // "Xem cũ hơn" ở Đã xong: số lần đã mở thêm 30 ngày; Head cần để ghi "N ngày gần nhất"
+  const [doneExtra, setDoneExtra] = useState(0);
+  const doneShown = useMemo(() => doneGroups(data.tasks, today, doneExtra).shown, [data.tasks, today, doneExtra]);
   const load = useMemo(() => todayLoad(data.tasks, today, now), [data.tasks, today, now]);
 
   const [q, setQ] = useState('');
@@ -147,7 +150,7 @@ export function useHop() {
 
   return {
     today, now, data, mobile, navigate, sp, setSp, xem, setXem, view, setView, donOn, setDonOn,
-    filter, patchFilter, clearFilter, filtered, groups, pending, laterCount, doneCount, load, hasFilter: hasFilter(filter),
+    filter, patchFilter, clearFilter, filtered, groups, pending, laterCount, doneCount, doneExtra, setDoneExtra, doneShown, load, hasFilter: hasFilter(filter),
     sel, isSelecting, selecting, setSelecting, toggleSel, clearSel, setSel,
     q, setQ, qOpen, setQOpen, askPlan,
   };
