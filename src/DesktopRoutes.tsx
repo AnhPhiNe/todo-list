@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CloudGate } from './components/CloudGate';
 import { Layout } from './components/Layout';
 import { PrivacyPolicyPage, TermsPage } from './components/LegalPages';
@@ -7,6 +7,12 @@ import { desktopPages } from './lib/routeChunks';
 import { InboxPage } from './pages/InboxPage';
 import { LichPage } from './pages/LichPage';
 import { TodayPage } from './pages/TodayPage';
+
+/** Đường dẫn cũ /thong-ke chuyển sang /nhin-lai, giữ nguyên tham số (?r=7&tab=…) và dấu # để liên kết cũ vẫn tới đúng chỗ. */
+function OldStats() {
+  const { search, hash } = useLocation();
+  return <Navigate to={`/nhin-lai${search}${hash}`} replace />;
+}
 
 /** Cây giao diện máy tính. Hôm nay, Hộp việc, Lịch nằm sẵn; các trang còn lại tải khi cần. */
 export function DesktopRoutes() {
@@ -20,6 +26,7 @@ export function DesktopRoutes() {
         {Object.entries(desktopPages).map(([path, Page]) => (
           <Route key={path} path={path} element={<Lazy page={Page} />} />
         ))}
+        <Route path="/thong-ke" element={<OldStats />} />
         <Route path="/chinh-sach-rieng-tu" element={<PrivacyPolicyPage />} />
         <Route path="/dieu-khoan" element={<TermsPage />} />
         <Route path="*" element={<Navigate to="/hom-nay" replace />} />

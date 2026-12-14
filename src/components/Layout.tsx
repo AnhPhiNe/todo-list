@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from './AuthModal';
 import { CommandPalette } from './CommandPalette';
 import { FeedbackModal } from './FeedbackModal';
 import { MemoryDialog } from './MemoryDialog';
 import { Rail } from './Rail';
 import { Scene } from './Scene';
-import { SkyBand } from './SkyBand';
+import { SceneArt } from './SceneArt';
 import { SettingsModal } from './SettingsModal';
 import { ShortcutsModal } from './ShortcutsModal';
+import { createChordHandler } from '../lib/shortcuts';
+import { useCanh } from '../lib/useCanh';
 import { useStore } from '../store/store';
 import { useAuth } from '../store/auth';
 import { Toast } from './Toast';
@@ -26,11 +28,17 @@ const isTyping = (t: EventTarget | null) => {
 /** Khung chung: cảnh nền, thanh bên, tấm kính nội dung, thông báo, Hỏi Nhịp và Cài đặt. */
 export function Layout() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const full = pathname.startsWith('/hom-nay');
   const [palette, setPalette] = useState(false);
   const [settings, setSettings] = useState(false);
   const [help, setHelp] = useState(false);
   useFocusWatcher();
+  // trang Hôm nay giữ engine cảnh cũ (tự đặt data-night); các trang khác dùng tranh theo cảnh
+  const canh = useCanh({ giuNight: !full });
+  const chord = useRef(createChordHandler());
+  const navRef = useRef({ navigate, pathname });
+  navRef.current = { navigate, pathname };
   // trang Hôm nay giữ nguyên màu thanh bên và nền ban đêm riêng của nó
   useEffect(() => {
     const root = document.documentElement;
@@ -64,6 +72,19 @@ export function Layout() {
         setPalette(false);
         setSettings(false);
         setHelp(false);
+      } else if (cur.welcomed) {
+        // phím một chữ cái: N thêm việc, G rồi chữ cái chuyển trang (bỏ qua khi đang gõ, khi có hộp thoại mở)
+        const r = chord.current(e, {
+          path: navRef.current.pathname,
+          dialogOpen: cur.palette || cur.settings || cur.help || Boolean(document.querySelector('[aria-modal="true"]')),
+        });
+        if (r?.type === 'go') {
+          e.preventDefault();
+          navRef.current.navigate(r.path);
+        } else if (r?.type === 'add') {
+          e.preventDefault();
+          window.dispatchEvent(new Event('nhip:add'));
+        }
       }
     };
     const onHelp = () => stateRef.current.welcomed && setHelp(true);
@@ -80,13 +101,14 @@ export function Layout() {
 
   return (
     <>
-      <Scene hidden={full} />
+      {/* Scene luôn chạy để đặt các biến sắc trời cũ (--s0…) nhưng không vẽ canvas ở đây (Hôm nay có engine riêng, trang khác dùng SceneArt) */}
+      <Scene hidden setNight={full} />
+      {!full && <SceneArt canh={canh} />}
       <Rail onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
       {full ? (
         <Outlet />
       ) : (
         <main className="page">
-          <SkyBand />
           <div key={pathname} className="page-anim">
             <Outlet />
           </div>

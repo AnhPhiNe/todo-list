@@ -1,13 +1,13 @@
-/* Sắc trời theo giờ cho màn chờ, chạy trước bundle */
+/* Màu nền tạm cho màn chờ, chạy trước bundle: dùng --scrim của cảnh theo giờ (khớp styles/canh.css) để khỏi nháy màu khi tải tranh */
 (function () {
   try {
     var h = new Date().getHours(), c;
-    if (h >= 5 && h < 9) c = ['#4F95DC', '#F6E3C2'];
-    else if (h >= 9 && h < 16) c = ['#2F84DD', '#D6EDF9'];
-    else if (h >= 16 && h < 19) c = ['#33478A', '#FFB46B'];
-    else c = ['#070F24', '#22325C'];
+    if (h >= 5 && h < 8) c = '#24183a';
+    else if (h >= 8 && h < 16) c = '#16243f';
+    else if (h >= 16 && h < 19) c = '#120f2e';
+    else c = '#070a1f';
     var r = document.documentElement.style;
-    r.setProperty('--boot-top', c[0]);
-    r.setProperty('--boot-hor', c[1]);
+    r.setProperty('--boot-top', c);
+    r.setProperty('--boot-hor', c);
   } catch (e) {}
 })();

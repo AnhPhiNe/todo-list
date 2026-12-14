@@ -14,6 +14,13 @@ export function RailCreate() {
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
 
+  // phím N chung (Layout) và các nơi khác gửi sự kiện này để mở ô thêm việc
+  useEffect(() => {
+    const on = () => setInboxOpen(true);
+    window.addEventListener('nhip:add', on);
+    return () => window.removeEventListener('nhip:add', on);
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -43,9 +50,14 @@ export function RailCreate() {
           event.stopPropagation();
           closeToTrigger();
         }}>
-        <button ref={trigger} type="button" className="rail-create-trigger" aria-expanded={open} aria-controls={id}
+        <button type="button" className="rail-add" title="Thêm việc (N)" onClick={() => setInboxOpen(true)}>
+          <Icon name="plus" />
+          <span>Thêm việc</span>
+          <kbd>N</kbd>
+        </button>
+        <button ref={trigger} type="button" className="rail-create-trigger" aria-label="Tạo mới" aria-expanded={open} aria-controls={id}
           onClick={() => setOpen((value) => !value)}>
-          <Icon name="plus" /> Tạo mới <Icon name="chevR" />
+          <Icon name="chevD" />
         </button>
         <div id={id} className="rail-create-menu" hidden={!open}>
           <button type="button" className="acct-menu-item" onClick={() => {

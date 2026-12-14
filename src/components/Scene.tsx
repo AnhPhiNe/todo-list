@@ -98,7 +98,7 @@ function paintScene(cv: HTMLCanvasElement, sky: SkyScene, W: number, H: number, 
 }
 
 /** Bầu trời và đồi phía sau toàn bộ app, đổi theo giờ. ?t=870 ghim giờ để chụp ảnh. */
-export function Scene({ hidden = false, blur = 40, sat = 0.92 }: { hidden?: boolean; blur?: number; sat?: number }) {
+export function Scene({ hidden = false, blur = 40, sat = 0.92, setNight = true }: { hidden?: boolean; blur?: number; sat?: number; setNight?: boolean }) {
   const fixed = clockOverride().minute !== null;
   const [t, setT] = useState(nowMinutes());
 
@@ -114,10 +114,13 @@ export function Scene({ hidden = false, blur = 40, sat = 0.92 }: { hidden?: bool
     const root = document.documentElement;
     Object.entries(sky.vars).forEach(([k, v]) => root.style.setProperty(k, v));
     root.dataset.nen = 'lai';
-    if (sky.night >= 0.5) root.dataset.night = '1';
-    else delete root.dataset.night;
+    // các trang dùng SceneArt thì data-night do useCanh đặt theo cảnh
+    if (setNight) {
+      if (sky.night >= 0.5) root.dataset.night = '1';
+      else delete root.dataset.night;
+    }
     root.classList.toggle('static', fixed);
-  }, [sky, fixed]);
+  }, [sky, fixed, setNight]);
 
   const [size, setSize] = useState({ w: typeof innerWidth === 'number' ? innerWidth : 1440, h: typeof innerHeight === 'number' ? innerHeight : 900 });
   useEffect(() => {

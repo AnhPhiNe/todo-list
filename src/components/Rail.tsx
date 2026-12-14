@@ -15,7 +15,6 @@ import { prefetchRoute } from '../lib/routeChunks';
 import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
 import { RailInstallCard } from './InstallPrompt';
-import { NhipMark } from './NhipMark';
 import { isWelcomed } from './Welcome';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
@@ -75,18 +74,21 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
   return (
     <nav className="rail" aria-label="Điều hướng">
       <div className="brand2">
-        <NhipMark />
+        <svg className="logo-glyph" viewBox="0 0 32 32" aria-hidden="true">
+          <circle fill="currentColor" stroke="none" cx="16" cy="13" r="6" />
+          <path d="M5 16a11 11 0 0 1 22 0M2 20q6-3 14 0t14 0M6 24q5-2.3 10 0t10 0M12 28q3-1 8 0" />
+        </svg>
         Nhịp
       </div>
       <RailCreate />
-      <button type="button" className="askb" onClick={onAsk} title="Tìm trang, việc, thói quen; thêm việc nhanh hoặc hỏi Trợ lý">
-        <Icon name="search" size={17} />
-        <span className="askb-t">Tìm hoặc hỏi…</span>
+      <button type="button" className="nv askb" onClick={onAsk} title="Tìm trang, việc, thói quen; thêm việc nhanh hoặc hỏi Trợ lý">
+        <Icon name="search" />
+        <span className="askb-t">Tìm việc</span>
         <kbd>{modKeyLabel('K')}</kbd>
       </button>
       {GROUPS.map((g) => (
         <div key={g} style={{ display: 'contents' }}>
-          <div className="gl2">{g}</div>
+          <hr className="rl-sep" />
           {ROUTES.filter((r) => r.group === g).map((r) => (
             <NavLink
               key={r.key}
@@ -134,6 +136,10 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
           <Icon name="arrow" size={14} />
         </button>
       )}
+      <NavLink to="/tro-ly" className={({ isActive }) => 'rl-assist' + (isActive ? ' on' : '')} onMouseEnter={() => prefetchRoute('/tro-ly')} onFocus={() => prefetchRoute('/tro-ly')}>
+        <Icon name="spark" />
+        Trợ lý Nhịp
+      </NavLink>
       <AccountMenu onSettings={onSettings} />
     </nav>
   );
