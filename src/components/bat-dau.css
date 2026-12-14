@@ -1,0 +1,39 @@
+/* Nhịp · Dải "Bắt đầu" ở đầu Hôm nay: dải mảnh phẳng trong trang, 4 bông hoa. Giá trị đo ở mockup bat-dau.css. */
+.bdStrip{--bdAcc:var(--acc);position:relative;z-index:2;display:flex;align-items:center;gap:6px 18px;max-width:780px;min-height:52px;margin:6px 0 4px;padding:0 4px 0 18px;border-radius:14px;
+  background:var(--panel);-webkit-backdrop-filter:blur(22px) saturate(1.2);backdrop-filter:blur(22px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge);color:var(--ink);font-size:15px}
+.bdHead{display:flex;align-items:center;gap:14px;min-width:0}
+.bdT{font-weight:600;white-space:nowrap}
+.bdT em{font-style:normal;color:var(--dim);font-weight:500}
+.bdFl{display:flex;align-items:center;gap:7px}
+.bdFl svg{width:22px;height:22px;flex:none;color:var(--dim)}
+.bdFl svg.on{color:var(--bdAcc)}
+.bdDone{min-width:0;font-weight:500}
+.bdStrip button{font:inherit;background:none;border:0;box-shadow:none;text-shadow:none;cursor:pointer}
+.bdNext{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 10px;margin-left:-4px;border-radius:10px;color:var(--bdAcc);font-weight:600;white-space:nowrap}
+.bdNext svg{width:16px;height:16px;flex:none}
+.bdNext:hover,.bdAsk:hover,.bdX:hover{background:#ffffff14}
+.bdAsk{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 10px;border-radius:10px;color:var(--dim);white-space:nowrap}
+.bdAsk svg{width:16px;height:16px}
+.bdX{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:10px;color:var(--dim);padding:0}
+.bdX svg{width:18px;height:18px}
+.bdStrip :is(button,a):focus-visible{outline:2px solid var(--bdAcc);outline-offset:1px}
+.bdStrip.fin .bdX{margin-left:auto}
+@media (max-width:840px){
+  .bdStrip{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head x" "next x";gap:0 4px;max-width:none;margin:4px 0 8px;padding:4px 0 4px 16px}
+  .bdHead{grid-area:head;min-height:44px}
+  .bdNext{grid-area:next;justify-self:start;margin-left:-10px}
+  .bdX{grid-area:x;align-self:start}
+  .bdAsk{display:none}
+  .bdStrip.fin{grid-template-areas:"head x"}
+  .bdStrip.fin .bdHead{flex-wrap:wrap;gap:0 12px}
+}
+@media (max-width:840px) and (min-width:361px){
+  .bdStrip{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head next x";min-height:52px;padding:0 0 0 14px}
+  .bdStrip.fin{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head x"}
+  .bdHead{min-height:48px;gap:10px}
+  .bdFl{gap:4px}.bdFl svg{width:21px;height:21px}
+  .bdPre{display:none}
+  .bdNext{justify-self:end;margin:0 0 0 10px;padding:0 8px}
+  .bdX{align-self:center}
+}
+@media (max-width:360px){.bdFl{gap:5px}.bdFl svg{width:20px;height:20px}.bdHead{gap:10px}}
