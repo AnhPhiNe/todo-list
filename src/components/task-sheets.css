@@ -80,18 +80,19 @@
 .tm-xrow.is-open .tm-l{color:var(--acc)}
 @media (hover:hover){.tm-row:hover .tm-l{color:#fff}}
 /* lựa chọn bung ngay dưới hàng, thẳng mép chữ của hàng (icon 20 + khoảng 12 = 32, trừ lề của ô) */
-.tm-exp{display:grid;gap:2px;margin:0;padding:6px 0 12px 30px;border-bottom:1px solid var(--hair)}
-.tm-exp button{display:flex;align-items:center;gap:10px;min-height:44px;min-width:0;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--soft);font:500 15px var(--sans);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tm-exp{display:grid;gap:2px;margin:0;padding:6px 0 12px 22px;border-bottom:1px solid var(--hair)}
+.tm-exp button{display:flex;align-items:center;gap:10px;min-height:44px;min-width:0;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--soft);font:500 15px var(--sans);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tm-exp button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (hover:hover){.tm-exp button:hover:not([aria-pressed=true]){background:#ffffff10;color:#fff}}
 .tm-exp--opts{grid-template-columns:repeat(3,minmax(0,1fr))}
-.tm-exp--opts button{justify-content:center;padding:0 4px;white-space:nowrap}
+.tm-exp--opts button{justify-content:flex-start;white-space:nowrap}
 .tm-exp--opts button[aria-pressed=true]{background:#ffffff1f;color:#fff;font-weight:650}
 .tm-exp--labels{grid-template-columns:repeat(2,minmax(0,1fr))}
 .tm-lab .ts-dot{width:9px;height:9px}
 .tm-lab[aria-pressed=true]{background:color-mix(in srgb,var(--lc) 20%,transparent);color:#fff}
 .tm-tick{flex:none;width:16px;height:16px;margin-left:auto;fill:none;stroke:var(--lc);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .tm-exp .tm-newlab{color:var(--acc);font-weight:600}
+.tm-plus{flex:none;width:9px;text-align:center;font-size:16px;font-weight:600;line-height:1}
 /* một hàng 5 thao tác: biểu tượng trên, chữ ngắn dưới; Xóa cùng hàng */
 .tm-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:8px 0 4px}
 .tm-tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:64px;min-width:0;padding:6px 0;border:0;border-radius:12px;background:none;color:var(--soft);font:13px/1.2 var(--sans);cursor:pointer}
@@ -100,9 +101,13 @@
 .tm-tool.bad,.tm-tool.bad svg{color:#ffb3a3}
 @media (hover:hover){.tm-tool:hover{background:#ffffff12;color:#fff}.tm-tool.bad:hover{background:#ffb3a31a}}
 @media (prefers-reduced-motion:reduce){.tm-chev{transition:none}}
-@media (max-width:360px){.tm-main{gap:0}.tm-main button{gap:6px}.tm-cta{padding:0 12px;font-size:15px}.tm-act{padding:0 8px;font-size:15px}.tm-main svg{width:16px;height:16px}.tm-exp{padding-left:0}.tm-tool{font-size:12px}.tm-tools{gap:0}}
+@media (max-width:360px){.tm-main{gap:0}.tm-main button{gap:6px}.tm-cta{padding:0 12px;font-size:15px}.tm-act{padding:0 8px;font-size:15px}.tm-main svg{width:16px;height:16px}.tm-tool{font-size:12px}.tm-tools{gap:0}}
 /* chân bảng ĐẶC, đúng màu thân bảng (không dải riêng, nội dung cuộn xuống dưới sạch). Máy tính: bảng và chân cùng một màu đặc; điện thoại: màu đáy của mặt bảng. */
 :root{--sheet-solid:color-mix(in srgb,rgb(from var(--panel) r g b) 75%,#000)}
 .u-sheet.ts-m:not(.u-sheet--m),.u-sheet.tf-sheet:not(.u-sheet--m){background:var(--sheet-solid)}
 .ts-m:not(.u-sheet--m) .u-sheet-f,.tf-sheet:not(.u-sheet--m) .u-sheet-f{background:var(--sheet-solid)}
 .u-sheet--m.ts-m .u-sheet-f,.u-sheet--m.tf-sheet .u-sheet-f{background:#0b1325;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Xếp lịch: tiêu đề, thân cuộn, chân là một ô flex thường (không đè lên nội dung); thân chừa đáy 16px và mờ dần 14px cuối nên chữ không bị cắt nửa chừng */
+.ts-m .u-sheet-f{position:static;flex:none}
+.ts-m .u-sheet-b{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:16px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+.tm-m .u-sheet-b{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:16px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}

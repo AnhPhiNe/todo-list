@@ -90,6 +90,10 @@ def main():
                             for c in pg.evaluate(s2h.TOUCH):
                                 errors.append(f'TOUCH {tag["t"]}: {c}')
                         pg.screenshot(path=str(out / f'{st}-{nmk}-{w}.png'))
+                        if st in ('xep', 'xep-chon', 'form', 'menu-nhan') and pg.locator('.u-sheet-b').count():
+                            pg.evaluate("() => { const b = document.querySelector('.u-sheet-b'); b.scrollTop = b.scrollHeight }")
+                            pg.wait_for_timeout(200)
+                            pg.screenshot(path=str(out / f'{st}-{nmk}-{w}-end.png'))
                         print('ok', st, nmk, w, flush=True)
                         cnt += 1
                     except Exception as e:  # noqa: BLE001

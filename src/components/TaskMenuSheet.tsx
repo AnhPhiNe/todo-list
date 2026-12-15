@@ -86,7 +86,10 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
                   {t.labelId === l.id && <svg className="tm-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>}
                 </button>
               ))}
-              <button type="button" className="tm-newlab" aria-haspopup="dialog" onClick={() => setAdding(true)}>+ Nhãn mới</button>
+              <button type="button" className="tm-newlab" aria-haspopup="dialog" aria-label="Nhãn mới" onClick={() => setAdding(true)}>
+                <b className="tm-plus" aria-hidden="true">+</b>
+                <span>Nhãn mới</span>
+              </button>
             </ExpandRow>
             <ExpandRow icon="clock" label="Thời lượng" value={fmtDuration(t.duration)} open={sub === 'dur'} onToggle={() => setSub(sub === 'dur' ? null : 'dur')}>
               {DURATIONS.map((m) => (

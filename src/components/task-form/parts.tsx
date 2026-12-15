@@ -101,8 +101,9 @@ export function LabelSwatches({ labels, value, onChange }: {
             )}
           </button>
         ))}
-        <button type="button" className="tf-newlab-btn" aria-haspopup="dialog" onClick={() => setAdding(true)}>
-          + Nhãn mới
+        <button type="button" className="tf-newlab-btn" aria-haspopup="dialog" aria-label="Nhãn mới" onClick={() => setAdding(true)}>
+          <b className="tf-plus" aria-hidden="true">+</b>
+          <span>Nhãn mới</span>
         </button>
       </div>
       {adding && <NewLabelSheet onClose={() => setAdding(false)} onCreated={onChange} />}

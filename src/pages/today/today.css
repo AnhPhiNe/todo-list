@@ -248,13 +248,21 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-work:has(.hn-left--m) .hn-actions .u-btn{border-radius:12px;box-shadow:none;filter:none;background:#ffd2a8;background-image:none;color:#2a1b22}
 @media (hover:hover){.hn-work:has(.hn-left--m) .hn-actions .u-btn:hover{background:#ffdcb9}}
 .hn-text--u{text-decoration:underline;text-decoration-color:#ffffff40;text-underline-offset:4px}
+/* điện thoại: tối giản, chỉ tiêu đề + một dòng mờ tóm tắt (mở danh sách đầy đủ) + một hàng nút; không thẻ, không lớp phủ, chữ có bóng nhẹ */
+.hn-lsum{display:flex;align-items:center;gap:8px;width:100%;max-width:440px;min-height:44px;padding:0;color:#e6dcee;font-size:14.5px;line-height:1.35;text-align:left;text-shadow:var(--hn-shadow)}
+.hn-lsum span{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.hn-lsum svg.i{flex:none;width:18px;height:18px;color:#ffffff99}
+.hn-work:has(.hn-lsum) .hn-title{margin:2px 0 4px;font-size:28px;line-height:1.15;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hn-work:has(.hn-lsum) .hn-actions{gap:6px 14px;margin-top:4px;flex-wrap:wrap}
+@media (max-width:360px){.hn-work:has(.hn-lsum) .hn-actions{gap:4px 8px}.hn-work:has(.hn-lsum) .hn-actions .u-btn{padding:0 12px}}
+.hn-work:has(.hn-lsum) .hn-actions::before{display:none}
+.hn-work:has(.hn-lsum) .hn-actions .u-btn{min-height:44px;padding:0 16px;font-size:15px;border-radius:12px;box-shadow:none;filter:none;background:#ffd2a8;background-image:none;color:#2a1b22}
+.hn-work:has(.hn-lsum){background:none;border-radius:0}
 @media (max-width:900px),(pointer:coarse) and (max-height:520px){
   .hn-work:has(.hn-left--m) .hn-title{margin:2px 0 6px;font-size:28px;line-height:1.15;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  /* không thẻ: chỉ một lớp mờ dần phủ hết bề ngang màn hình cho chữ dễ đọc trên cảnh, không có mép */
-  .hn-work:has(.hn-left--m){background:none;border-radius:0;isolation:isolate}
-  .hn-work:has(.hn-left--m)::after{content:'';position:absolute;z-index:-1;pointer-events:none;inset:0 -6vw -8px -6vw;background:color-mix(in srgb,var(--scrim) 62%,transparent);-webkit-mask-image:linear-gradient(180deg,transparent,#000 40%);mask-image:linear-gradient(180deg,transparent,#000 40%)}
   .hn-work:has(.hn-left--m) .hn-actions{gap:14px}
   .hn-work:has(.hn-left--m) .hn-actions::before{display:none}
+  .hn-work:has(.hn-left--m){background:none;border-radius:0}
 }
 
 /* ---------- điện thoại: Nhẹ bớt hôm nay (mockup mobile-goi ?s=nhe) ---------- */
