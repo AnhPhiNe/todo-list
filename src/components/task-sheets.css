@@ -65,3 +65,8 @@
 .tm-m button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 @media (min-width:841px){.tm-row{min-height:46px}}
 @media (max-width:340px){.tm-three button{font-size:14.5px}.tm-three svg{display:none}}
+/* 4 thao tác phụ gom 2 cột cho menu ngắn lại */
+.tm-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;border-top:1px solid #ffffff14}
+.tm-grid .tm-row{border-top:0;min-height:48px;gap:10px;font-size:15px}
+.tm-grid .tm-row:nth-child(n+3){border-top:1px solid #ffffff14}
+.tm-grid+.tm-row{border-top:1px solid #ffffff14}

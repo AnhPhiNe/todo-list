@@ -44,7 +44,8 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
   };
   const age = t ? Math.max(0, diffDays(today, t.createdAt)) : 0;
   const lab = t ? labels.find((l) => l.id === t.labelId) : undefined;
-  const meta = t ? [lab?.name, fmtDurationShort(t.duration), t.due ? `hạn ${t.due.slice(8)}/${t.due.slice(5, 7)}` : '', age ? `tạo ${age} ngày trước` : 'tạo hôm nay'].filter(Boolean).join(' · ') : '';
+  // nhãn và thời lượng đã có dòng riêng bên dưới: meta chỉ còn hạn và tuổi việc
+  const meta = t ? [t.due ? `Hạn ${t.due.slice(8)}/${t.due.slice(5, 7)}` : '', age ? `tạo ${age} ngày trước` : 'tạo hôm nay'].filter(Boolean).join(' · ') : '';
   const row = (ic: HIconName, label: string, fn: () => void, o?: { bad?: boolean; val?: string; go?: boolean; pressed?: boolean }) => (
     <button key={label} type="button" className={'tm-row' + (o?.bad ? ' bad' : '')} aria-pressed={o?.pressed} onClick={fn}>
       <HI name={ic} size={22} />
@@ -64,13 +65,15 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
             <button type="button" onClick={act(() => onFocus(t))}><HI name="play" size={18} /><span>{ACT_FOCUS}</span></button>
             <button type="button" onClick={act(() => doneTask(t))}><HI name="check" size={18} /><span>Xong</span></button>
           </div>
+          {row('edit', 'Sửa chi tiết', act(() => onDetail(t)), { go: true })}
           {row('tag', 'Nhãn', () => setSub('label'), { val: lab?.name ?? 'Chưa có', go: true })}
           {row('clock', 'Thời lượng', () => setSub('dur'), { val: fmtDuration(t.duration), go: true })}
-          {row('flag', t.urgent ? 'Bỏ gấp' : 'Đánh dấu gấp', act(() => toggleUrgent(t)))}
-          {row('pin', t.pinned ? 'Bỏ ghim' : 'Ghim lên đầu', act(() => togglePin(t)))}
-          {row('later', ACT_LATER, act(() => laterTask(t)))}
-          {row('copy', 'Nhân bản', act(() => duplicateTask(t, today)))}
-          {row('edit', 'Sửa chi tiết', act(() => onDetail(t)), { go: true })}
+          <div className="tm-grid">
+            {row('flag', t.urgent ? 'Bỏ gấp' : 'Gấp', act(() => toggleUrgent(t)))}
+            {row('pin', t.pinned ? 'Bỏ ghim' : 'Ghim', act(() => togglePin(t)))}
+            {row('later', ACT_LATER, act(() => laterTask(t)))}
+            {row('copy', 'Nhân bản', act(() => duplicateTask(t, today)))}
+          </div>
           {row('trash', ACT_DELETE, act(() => removeTask(t.id)), { bad: true })}
         </div>
       )}
