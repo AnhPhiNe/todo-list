@@ -342,7 +342,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     expect(within(dlg).getByRole('textbox', { name: 'Tên việc' })).toHaveValue('Ôn từ vựng');
     expect(within(dlg).getByLabelText('Giờ bắt đầu')).toHaveValue('09:15');
     expect(within(dlg).getByLabelText('Thời lượng (phút)')).toHaveValue(45);
-    expect(within(dlg).getByText('– 10:00')).toBeInTheDocument();
+    expect(within(dlg).getByLabelText('Giờ kết thúc')).toHaveValue('10:00');
     expect(added()).toHaveLength(0);
   });
 
