@@ -1,20 +1,7 @@
-import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useStore } from '../store/store';
 
 const openDialogs: HTMLElement[] = [];
-const dialogListeners = new Set<() => void>();
-const emitDialogs = () => dialogListeners.forEach((fn) => fn());
-/** Có hộp thoại/bảng nào đang mở không. Thông báo ngắn (Toast) dùng để không đè lên nội dung bảng. */
-export function useAnyDialogOpen(): boolean {
-  return useSyncExternalStore(
-    (fn) => {
-      dialogListeners.add(fn);
-      return () => void dialogListeners.delete(fn);
-    },
-    () => openDialogs.length > 0,
-    () => false,
-  );
-}
 const focusable = 'button, a[href], input, textarea, select, summary, [tabindex]';
 
 function controls(dialog: HTMLElement) {
@@ -39,7 +26,6 @@ export function useDialogFocus(open: boolean, onClose?: () => void, initial?: Re
     // bảng vừa mở: thông báo cũ (vd "Đã thêm …") bỏ đi cho khỏi đè lên bảng; Ctrl+Z vẫn hoàn tác được
     if (openDialogs.length === 0) useStore.getState().dismissToast();
     openDialogs.push(dialog);
-    emitDialogs();
     const isTop = () => openDialogs.at(-1) === dialog;
     const focusFirst = () => (initial?.current ?? controls(dialog)[0] ?? dialog).focus({ preventScroll: true });
     if (!dialog.contains(previous)) focusFirst();
@@ -79,7 +65,6 @@ export function useDialogFocus(open: boolean, onClose?: () => void, initial?: Re
       document.removeEventListener('focusin', onFocus);
       const wasTop = isTop();
       openDialogs.splice(openDialogs.indexOf(dialog), 1);
-      emitDialogs();
       if (wasTop && previous instanceof HTMLElement && previous.isConnected && !dialog.contains(previous)) {
         previous.focus({ preventScroll: true });
       }

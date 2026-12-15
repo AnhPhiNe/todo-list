@@ -22,15 +22,15 @@ function Host() {
 
 describe('Toast không đè lên bảng đang mở', () => {
   beforeEach(() => useStore.setState({ toast: null }));
-  it('mở bảng thì thông báo cũ biến mất, thông báo mới trong lúc bảng mở bị ẩn, đóng bảng rồi hiện', () => {
+  it('mở bảng thì thông báo cũ biến mất; thông báo do hành động trong/sau bảng vẫn hiện', () => {
     render(<Host />);
     act(() => useStore.getState().say('Đã thêm “Học”'));
     expect(screen.getByText('Đã thêm “Học”')).toBeInTheDocument();
     act(() => screen.getByText('mở').click());
     expect(useStore.getState().toast).toBeNull();
+    // thông báo do hành động trong bảng đang mở vẫn hiện (phản hồi cho việc vừa làm)
     act(() => useStore.getState().say('Đổi nhãn'));
-    expect(screen.queryByText('Đổi nhãn')).toBeNull();
-    act(() => screen.getByRole('dialog'));
+    expect(screen.getByText('Đổi nhãn')).toBeInTheDocument();
     act(() => screen.getByText('đóng và báo').click());
     expect(screen.getByText('Đã xếp xong')).toBeInTheDocument();
   });
