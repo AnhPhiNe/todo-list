@@ -22,7 +22,7 @@ interface Props {
 
 /**
  * Menu một việc dùng chung (Hộp việc, Lịch): sửa tên, chip nhãn, chip thời lượng và lưới 8 thao tác.
- * "Sửa chi tiết" mở TaskEditor có sẵn (ghi chú, bước nhỏ, nhắc, hạn, lặp).
+ * "Sửa chi tiết" mở form việc (TaskForm) (ghi chú, bước nhỏ, nhắc, hạn, lặp).
  */
 export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Props) {
   const { today } = useClock();

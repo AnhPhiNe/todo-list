@@ -1,0 +1,147 @@
+/* Nhịp · Form việc (khớp mockup reports/ben-ho-chieu/ngay/form-viec.css). Phẳng: không viên thuốc, không đổ màu chuyển, không phát sáng.
+ * Dùng chung cho form Việc; S3 (Mục tiêu, Thói quen) dùng lại các lớp tf-* qua components/task-form/parts.tsx.
+ * Khung bảng (ngăn kéo phải 480px, bảng trượt từ dưới ở điện thoại) là ui/Sheet. */
+
+/* ---------- khung ---------- */
+.tf-sheet .u-ibtn{width:44px;height:44px;border-radius:10px;background:#ffffff12}
+@media (hover:hover){.tf-sheet .u-ibtn:hover:not(:disabled){background:#ffffff1f}}
+.tf-sheet .u-sheet-h{padding-top:30px;align-items:flex-start}
+.tf-sheet .u-sheet-b{gap:0;padding-top:9px}
+.tf-sheet .u-sheet-f{display:block;padding:30px 24px calc(30px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--scrim) 55%,#14112a);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+@media (max-width:900px){.tf-sheet .u-sheet-f{padding:22px 18px calc(22px + env(safe-area-inset-bottom))}}
+.tf-wrap{min-width:0;outline:0}
+.tf{display:flex;flex-direction:column;gap:22px;min-width:0}
+.tf [hidden]{display:none!important}
+
+/* tạo việc từ khung giờ trên Lịch: nền mờ nhẹ để còn thấy khung xem trước trên lưới */
+.u-scrim:has(> .tf-cal){background:rgba(4,9,20,.42)}
+.m-sheet-backdrop:has(+ .m-sheet-surface .tf-cal){background:rgba(4,9,20,.42);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---------- nhóm trường: nhãn in hoa nhỏ, giãn chữ ---------- */
+.tf-fld{display:flex;flex-direction:column;min-width:0}
+.tf-lab,.tf .u-field-l{display:block;margin:0 0 4px;font-size:13px;font-weight:600;line-height:1.3;letter-spacing:.08em;text-transform:uppercase;color:#d8cde6}
+.tf-tag,.tf .u-field-opt{margin-left:6px;font-style:normal;font-weight:400;letter-spacing:0;text-transform:none;color:var(--dim)}
+.tf-hint{display:block;margin:6px 0 0;font-size:13px;font-weight:400;line-height:1.45;color:#d0c6dd}
+.tf-to{margin:2px 0 0;font-size:14px;line-height:1.45;color:#d0c6dd}
+.tf-note{margin:0;font-size:14.5px;line-height:1.5;color:#e6dcee}
+.tf-series-note{margin-top:-8px}
+.tf-err,.tf .u-field-e{margin:6px 0 0;font-size:14px;font-weight:400;color:#ffb3a3}
+.tf-warnline{margin:6px 0 0;font-size:14px;line-height:1.45;color:#ffd6cc}
+.tf .u-field{gap:0}
+.tf .u-input{font-size:17px}
+.tf .u-input:focus-visible{outline:0}
+.tf textarea.u-input{height:68px;min-height:68px;font-size:17px}
+
+/* ô nhập chỉ gạch chân: đào khi focus (u-input), giờ là ô ngắn kèm giờ kết thúc */
+.tf-time{display:flex;align-items:baseline;gap:12px;margin-top:2px}
+.tf-time .u-input{flex:none;width:6.5em}
+.tf-time .u-input.tf-num{width:5em;-moz-appearance:textfield;appearance:textfield}
+.tf-num::-webkit-outer-spin-button,.tf-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.tf-end{font-size:16px;color:#e6dcee;white-space:nowrap}
+.tf-time .u-input:disabled{opacity:.5}
+
+/* ---------- lựa chọn là chữ ---------- */
+.tf-opts{display:flex;flex-wrap:wrap;gap:0 4px;margin:0 0 0 -12px}
+.tf-opts+.tf-opts{margin-top:2px}
+.tf-opts button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font:500 15.5px/1.2 var(--sans);color:#efe6f5;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@media (hover:hover){.tf-opts button:hover{background:#ffffff0f}}
+.tf-opts button[aria-pressed=true]{color:var(--acc);font-weight:650}
+.tf-opts button[aria-pressed=true]::after{content:'';position:absolute;left:12px;right:12px;bottom:5px;height:2px;border-radius:2px;background:var(--acc)}
+.tf-opts button:focus-visible,.tf-tx:focus-visible,.tf-more:focus-visible,.tf-cols button:focus-visible,.tf-days button:focus-visible,.tf-chk:focus-visible,.tf-x:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+@media (max-width:900px){.tf-opts button{padding:0 9px}}
+@media (max-width:420px){.tf-opts{margin-left:-8px;gap:0}.tf-opts button{padding:0 7px;font-size:15px}}
+
+/* thứ trong tuần: 7 cột đều */
+.tf-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:2px 0 0}
+.tf-days button{position:relative;display:grid;place-items:center;min-height:46px;padding:0;border:0;border-radius:10px;background:none;font:500 16px var(--sans);color:#efe6f5;cursor:pointer}
+@media (hover:hover){.tf-days button:hover{background:#ffffff14}}
+.tf-days button[aria-pressed=true]{color:var(--acc);font-weight:700}
+.tf-days button[aria-pressed=true]::after{content:'';position:absolute;left:24%;right:24%;bottom:7px;height:2px;border-radius:2px;background:var(--acc)}
+
+/* ---------- nhãn: ô màu vuông có tên dưới, chọn có dấu tích ---------- */
+.tf-cols{display:flex;flex-wrap:wrap;gap:2px 0;margin-left:-2px}
+.tf-cols button{display:flex;flex-direction:column;align-items:center;gap:3px;width:56px;padding:4px 0 6px;border:0;border-radius:8px;background:none;color:#d8cfe3;font:400 12px/1.25 var(--sans);cursor:pointer}
+@media (hover:hover){.tf-cols button:hover{background:#ffffff0f}}
+.tf-cols button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-sw{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--c);font-style:normal}
+.tf-sw svg{display:none;width:15px;height:15px;fill:none;stroke:#1b1630;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.tf-cols button[aria-checked=true] .tf-sw svg{display:block}
+.tf-cols button[aria-checked=true]{color:#fff;font-weight:650}
+.tf-cols .tf-newlab-btn{color:var(--acc)}
+.tf-cols .tf-newlab-btn .tf-sw{background:none;box-shadow:inset 0 0 0 1.5px #ffffff55;color:var(--acc);font-size:20px;font-weight:400}
+@media (min-width:901px){.tf-cols button{width:64px;font-size:12.5px}}
+.tf-newlab{display:flex;align-items:center;gap:10px;margin-top:2px}
+.tf-newlab .u-input{flex:1;min-width:0}
+
+/* ---------- nút chữ ---------- */
+.tf-tx{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font:600 15px/1.2 var(--sans);color:var(--soft);cursor:pointer;white-space:nowrap}
+@media (hover:hover){.tf-tx:hover{background:#ffffff14;color:#fff}}
+.tf-tx.acc{color:var(--acc)}
+@media (hover:hover){.tf-tx.acc:hover{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}}
+.tf-tx.danger{color:#ffb3a3}
+@media (hover:hover){.tf-tx.danger:hover{background:#ffb3a31a;color:#ffc7bb}}
+.tf-tx:disabled{opacity:.45;cursor:default}
+.tf-stop{margin:2px 0 0 -12px;align-self:flex-start}
+
+/* ---------- "Thêm chi tiết": gập phần phụ ---------- */
+.tf-more{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:48px;margin:0;padding:0;border:0;border-top:1px solid #ffffff14;border-radius:0;background:none;font:600 15.5px/1.2 var(--sans);color:var(--acc);text-align:left;cursor:pointer}
+.tf-more-t{flex:none;white-space:nowrap}
+.tf-chev{flex:none}
+.tf-chev svg{display:block;width:16px;height:16px;transition:transform .2s}
+.tf-more[aria-expanded=true] .tf-chev svg{transform:rotate(90deg)}
+.tf-sum{min-width:0;margin-left:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:400;color:#bfb4cf}
+.tf-sum.on{color:#e6dcee}
+.tf-morebox{display:flex;flex-direction:column;gap:22px;min-width:0}
+.tf-morebox[hidden]{display:none}
+.tf-sub{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.tf-sublab{display:block;margin:8px 0 0;font-size:13px;color:#d0c6dd}
+.tf-sub>.tf-days+.tf-sublab{margin-top:14px}
+.tf-series{margin:0;font-size:16.5px;color:#fff}
+.tf-conf{margin-top:4px;font-size:13.5px;color:#ffd6cc}
+.tf-conf summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.tf-conf ul{margin:0;padding-inline-start:18px;max-height:110px;overflow:auto}
+
+/* ---------- bước nhỏ ---------- */
+.tf-steps{list-style:none;margin:0;padding:0}
+.tf-step{display:flex;align-items:center;gap:6px}
+.tf-step>i{flex:none;width:18px;margin-right:2px;font-style:normal;font-size:14px;color:var(--dim);text-align:right}
+.tf-step .u-input{flex:1;min-width:0}
+.tf-chk{flex:none;position:relative;display:grid;place-items:center;width:34px;height:44px;padding:0;border:0;border-radius:8px;background:none;cursor:pointer}
+.tf-chk::before{content:'';position:absolute;left:5px;top:12px;width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px #ffffff66;transition:background .15s,box-shadow .15s}
+@media (hover:hover){.tf-chk:hover::before{box-shadow:inset 0 0 0 1.5px var(--acc)}}
+.tf-chk svg{position:relative;display:none;left:-4px;width:14px;height:14px;fill:none;stroke:var(--accInk);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.tf-chk[aria-checked=true]::before{background:var(--acc);box-shadow:none}
+.tf-chk[aria-checked=true] svg{display:block}
+.tf-step.done .u-input{color:#d0c6dd;text-decoration:line-through;text-decoration-color:#ffffff66}
+.tf-x{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--dim);cursor:pointer}
+.tf-x svg{width:16px;height:16px}
+@media (hover:hover){.tf-x:hover{background:#ffffff14;color:#fff}}
+.tf-addstep{margin:2px 0 0 26px;align-self:flex-start}
+
+/* ---------- đường dẫn ---------- */
+.tf-links{list-style:none;margin:0;padding:0}
+.tf-link{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid #ffffff2a}
+.tf-link a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;text-align:left;color:#fff;text-decoration:underline;text-decoration-color:#ffffff55;text-underline-offset:4px}
+.tf-add{display:flex;align-items:center;gap:6px}
+.tf-add .u-input{flex:1;min-width:0}
+.tf-add .tf-tx{flex:none}
+
+/* ---------- xung đột sửa hai nơi ---------- */
+.tf-warn{padding:2px 0 2px 14px;border-left:2px solid var(--acc);font-size:14.5px;line-height:1.5;color:#fff}
+.tf-warn p{margin:0}
+.tf-warn-act{display:flex;flex-wrap:wrap;gap:0 6px;margin-left:-12px}
+
+/* ---------- chân bảng: nút chính phẳng, chữ Hủy, Xóa san hô ở phải ---------- */
+.tf-foot{display:flex;align-items:center;gap:14px}
+.tf-foot .u-btn{min-height:44px;padding:0 20px}
+.tf-del{margin-left:auto}
+.tf-foot-q{flex-direction:column;align-items:stretch;gap:2px}
+.tf-q{margin:0 0 2px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#d8cde6}
+.tf-foot-q .tf-opts{margin-left:-12px}
+.tf-foot-row{display:flex;align-items:center;gap:14px;margin-top:8px}
+.tf-danger-btn.u-btn--primary{background:#ffb3a3;color:#2a1015}
+@media (hover:hover){.tf-danger-btn.u-btn--primary:hover:not(:disabled){background:#ffc2b5}}
+@media (max-width:360px){.tf-foot{gap:8px}.tf-del{padding:0 8px}}
+@media (prefers-reduced-motion:reduce){.tf-chk::before,.tf-more-t{flex:none;white-space:nowrap}
+.tf-chev{flex:none}
+.tf-chev svg{transition:none}}

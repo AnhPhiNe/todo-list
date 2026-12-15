@@ -2,14 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { prefetchRoute } from '../lib/routeChunks';
 import { useStore } from '../store/store';
-import { CalendarQuickAdd } from './CalendarQuickAdd';
+import { TaskForm } from './task-form/TaskForm';
 import { Icon } from './Icon';
 
 export function RailCreate() {
   const { pathname, search } = useLocation();
   const [open, setOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
-  const labels = useStore((s) => s.data.labels);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -75,22 +74,7 @@ export function RailCreate() {
           </Link>
         </div>
       </div>
-      {inboxOpen && <CalendarQuickAdd labels={labels} variant="dialog" onClose={() => setInboxOpen(false)}
-        onSave={({ title, labelId, duration, note, links, subtasks, due, dueTime, urgent, remind }) => {
-          useStore.getState().addTask({
-            title,
-            labelId,
-            duration,
-            ...(note ? { note } : {}),
-            ...(links?.length ? { links } : {}),
-            ...(subtasks?.length ? { subtasks } : {}),
-            ...(due ? { due } : {}),
-            ...(due && dueTime !== undefined ? { dueTime } : {}),
-            ...(urgent ? { urgent: true } : {}),
-            ...(remind !== undefined ? { remind } : {}),
-          });
-          setInboxOpen(false);
-        }} />}
+      {inboxOpen && <TaskForm onClose={() => setInboxOpen(false)} />}
     </>
   );
 }

@@ -338,10 +338,11 @@ describe('Lịch · bảng Thêm việc và bảng Có …', () => {
     tapAt(555);
     await user.type(screen.getByRole('textbox', { name: 'Tên việc' }), 'Ôn từ vựng 45 phút #hoc');
     await user.click(screen.getByRole('button', { name: 'Thêm chi tiết…' }));
-    const dlg = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
-    expect(within(dlg).getByRole('textbox', { name: 'Tên việc mới' })).toHaveValue('Ôn từ vựng');
+    const dlg = screen.getByRole('dialog', { name: 'Việc mới' });
+    expect(within(dlg).getByRole('textbox', { name: 'Tên việc' })).toHaveValue('Ôn từ vựng');
     expect(within(dlg).getByLabelText('Giờ bắt đầu')).toHaveValue('09:15');
-    expect(within(dlg).getByLabelText('Giờ kết thúc')).toHaveValue('10:00');
+    expect(within(dlg).getByLabelText('Thời lượng (phút)')).toHaveValue(45);
+    expect(within(dlg).getByText('– 10:00')).toBeInTheDocument();
     expect(added()).toHaveLength(0);
   });
 

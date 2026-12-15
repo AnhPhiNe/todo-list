@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
-import { TaskEditor } from '../../components/TaskEditor';
+import { TaskForm } from '../../components/task-form/TaskForm';
 import { dayName, doneGroups, laterGroups, matchQuery } from '../../lib/hopViec';
 import { ACT_BACK_INBOX, ACT_DELETE, ACT_PLAN, ACT_REOPEN, TODAY_ACTION } from '../../lib/labels';
 import { fmtDateShort, fmtDuration } from '../../lib/time';
@@ -146,7 +146,7 @@ export function Archive({ h, onPlan }: Props) {
           </div>
         )}
       </Sheet>
-      {editId && <TaskEditor key={editId} taskId={editId} variant={h.mobile ? 'sheet' : 'dialog'} onClose={() => setEditId(null)} />}
+      {editId && <TaskForm key={editId} taskId={editId} onClose={() => setEditId(null)} />}
     </div>
   );
 }
