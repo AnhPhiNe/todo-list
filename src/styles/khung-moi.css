@@ -2,7 +2,7 @@
  * Giá trị đo trong trình duyệt từ hop-viec-moi.html. Thay các luật cũ của thanh bên, .page và .toast trong khung.css (đã xóa khỏi đó). */
 
 /* ---------- thanh bên ---------- */
-.rail{position:fixed;z-index:40;left:0;top:0;bottom:0;width:236px;display:flex;flex-direction:column;gap:4px;padding:28px 16px 21px;overflow:auto;scrollbar-width:none;
+.rail{position:fixed;z-index:40;left:0;top:0;bottom:0;width:244px;display:flex;flex-direction:column;gap:4px;padding:28px 16px 21px;overflow:auto;scrollbar-width:none;
   color:var(--ink);background-image:linear-gradient(90deg,rgba(11,16,48,.55) 0,rgba(14,20,51,.4) 62%,rgba(14,20,51,.08) 100%);
   box-shadow:inset -1px 0 0 rgba(255,231,200,.08);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);animation:railIn .3s var(--out)}
 .rail::-webkit-scrollbar{display:none}
@@ -94,7 +94,7 @@
 @media (max-height:700px){.nv{min-height:36px;font-size:15px}.rail-add{min-height:40px;font-size:15px}}
 
 /* ---------- vùng nội dung: đặt thẳng trên tranh ---------- */
-.page{position:fixed;z-index:10;left:236px;right:0;top:0;bottom:0;display:flex;flex-direction:column;overflow:hidden;background:none;border:0;box-shadow:none;animation:pageShellIn .28s var(--out)}
+.page{position:fixed;z-index:10;left:244px;right:0;top:0;bottom:0;display:flex;flex-direction:column;overflow:hidden;background:none;border:0;box-shadow:none;animation:pageShellIn .28s var(--out)}
 .page .ph h1{font:400 clamp(36px,4.4vw,56px)/1.05 var(--serif);letter-spacing:-.02em;color:var(--ink)}
 .page .ph h1 .rg{font:500 18px var(--sans);color:var(--soft);letter-spacing:0}
 
@@ -140,3 +140,24 @@
   html.rail-gon .rail .me{flex-direction:column;gap:2px;width:56px}
   html.rail-gon .rail .me-main{flex:none;justify-content:center;padding:4px 0;width:56px}
 }
+
+/* Thanh bên kiểu 1 Mặt hồ (mockup góp ý): khung ngày giờ + cảnh, mục đang chọn không nền mà có gạch 2px và gợn sóng tĩnh. Chỉ máy tính; điện thoại giữ thanh đáy. */
+.rail-lake,.nv-wave{display:none}
+@media (min-width:901px){
+  .rail-lake{flex:none;display:block;margin:0 0 12px;padding:12px 12px 10px;border-radius:12px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff1a}
+  .rl-d{font:600 12.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:#d8cde6}
+  .rl-tm{display:flex;align-items:baseline;gap:10px;margin-top:2px}
+  .rl-tm b{font:500 36px/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+  .rl-tm span{font:400 14px var(--sans);color:#ffe3bf}
+  .rl-wv{display:block;width:100%;height:10px;margin-top:6px;fill:none;stroke:#ffffff55;stroke-width:1.2}
+  .nv-wave{position:absolute;left:47px;bottom:5px;width:56px;height:6px;overflow:visible;fill:none;stroke:var(--acc);stroke-width:1.3;stroke-linecap:round;pointer-events:none}
+  .nv.on{background:none;border-radius:10px}
+  .nv.on:hover{background:#ffffff10}
+  .nv.on::before{top:13px;bottom:13px}
+  .nv.on .nv-wave{display:block}
+  .brand2{margin-bottom:14px}
+  html.rail-gon .rail-lake,html.rail-gon .rail .nv .nv-wave{display:none}
+}
+@media (min-width:901px) and (max-height:940px){.rail{padding-top:20px;padding-bottom:14px}.brand2{margin-bottom:10px}.rail-lake{margin-bottom:8px;padding:10px 12px 8px}.rl-tm b{font-size:32px}.nv{min-height:42px}.rl-sep{margin:8px 12px}}
+@media (min-width:901px) and (max-height:820px){.rail{padding-top:18px;padding-bottom:12px}.nv{min-height:40px}.rl-sep{margin:6px 12px}.brand2{margin-bottom:8px}.rail-lake{margin-bottom:6px;padding:8px 12px 6px}.rl-tm b{font-size:28px}}
+@media (min-width:901px) and (max-height:700px){.rail-lake{display:none}}

@@ -1871,7 +1871,11 @@
   color: #fff;
 }
 .pg-goals .fa .b.w:disabled {
-  opacity: 0.42;
+  background: transparent;
+  color: #ffffff8c;
+  border-color: #ffffff2b;
+  box-shadow: none;
+  opacity: 1;
   cursor: not-allowed;
 }
 

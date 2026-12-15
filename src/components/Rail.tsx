@@ -6,6 +6,9 @@ import { modKeyLabel } from '../lib/keys';
 import { RUN_EVENT, loadRun } from '../store/focus';
 import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
+import { CANH_LIST, canhGhiDe, canhHienTai } from '../lib/canh';
+import { useClock } from '../lib/useClock';
+import { WEEKDAY_NAME, fmtClock, fromIso, weekday } from '../lib/time';
 import { prefetchRoute } from '../lib/routeChunks';
 import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
@@ -23,6 +26,21 @@ const readFold = () => {
     return false;
   }
 };
+
+/** Khung ngày giờ và cảnh ở đầu thanh bên (mockup 1 Mặt hồ): gợn sóng tĩnh, không chuyển động. */
+function RailLake() {
+  const { today, now } = useClock();
+  const chon = useStore((s) => s.data.settings.canh);
+  const canh = canhGhiDe() ?? canhHienTai({ canh: chon }, now);
+  const d = fromIso(today);
+  return (
+    <div className="rail-lake" role="group" aria-label={`${WEEKDAY_NAME[weekday(today)]}, ${d.getDate()}/${d.getMonth() + 1}, ${fmtClock(now)}`}>
+      <div className="rl-d">{WEEKDAY_NAME[weekday(today)]} · {d.getDate()}/{d.getMonth() + 1}</div>
+      <div className="rl-tm"><b>{fmtClock(now)}</b><span>{CANH_LIST.find((c) => c.key === canh)?.ten}</span></div>
+      <svg className="rl-wv" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5Q10 0 20 5T40 5T60 5T80 5T100 5T120 5T140 5T160 5T180 5T200 5" /></svg>
+    </div>
+  );
+}
 
 export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () => void }) {
   const data = useStore((s) => s.data);
@@ -98,6 +116,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
           <Icon name="fold" />
         </button>
       </div>
+      <RailLake />
       <RailCreate />
       <button type="button" className="nv askb" onClick={onAsk} title={gon ? 'Tìm việc' : 'Tìm trang, việc, thói quen; thêm việc nhanh hoặc hỏi Trợ lý'}>
         <Icon name="search" />
@@ -119,6 +138,7 @@ export function Rail({ onAsk, onSettings }: { onAsk: () => void; onSettings: () 
               <Icon name={r.icon} />
               <span className="nv-t">{r.label}</span>
               {extra(r.key)}
+              <svg className="nv-wave" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3Q6 0 12.500 3T25 3T37.500 3T50 3T62.500 3T75 3T87.500 3T100 3" /></svg>
             </NavLink>
           ))}
         </div>

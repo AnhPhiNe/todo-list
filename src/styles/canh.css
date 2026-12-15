@@ -42,13 +42,13 @@ html[data-canh] body{background:var(--scrim)}
 /* ---------- SceneArt: bố cục Hôm nay (lớp phủ ngang cho chữ bên trái) và màn Chào ---------- */
 .sa[data-v=today]{background:#10162e}
 .sa[data-v=today] .sa-shade{background:
-  linear-gradient(90deg,#0a0f2b59 0,#0b102e8c 236px,#10173880 calc(236px + 16%),#15183a40 44%,#1518380f 58%,transparent 68%),
+  linear-gradient(90deg,#0a0f2b59 0,#0b102e8c 244px,#10173880 calc(244px + 16%),#15183a40 44%,#1518380f 58%,transparent 68%),
   linear-gradient(180deg,transparent 58%,#1218342e 74%,#0f1530b8 92%,#0d1330e6 100%)}
 .sa[data-v=today][data-canh=day] .sa-shade,.sa[data-v=today][data-canh=dawn] .sa-shade{background:
-  linear-gradient(90deg,#0c1530a6 0,#0d1832b3 236px,#12203cad calc(236px + 18%),#1a28456b 46%,#1a284514 60%,transparent 70%),
+  linear-gradient(90deg,#0c1530a6 0,#0d1832b3 244px,#12203cad calc(244px + 18%),#1a28456b 46%,#1a284514 60%,transparent 70%),
   linear-gradient(180deg,transparent 58%,#121a3433 74%,#0f1830bd 92%,#0d1530eb 100%)}
 .sa[data-v=today][data-canh=rain] .sa-shade{background:
-  linear-gradient(90deg,#0b122b80 0,#0c132e99 236px,#12193a80 calc(236px + 16%),#1518383d 44%,transparent 64%),
+  linear-gradient(90deg,#0b122b80 0,#0c132e99 244px,#12193a80 calc(244px + 16%),#1518383d 44%,transparent 64%),
   linear-gradient(180deg,transparent 58%,#121834 74%,#0f1530c0 92%,#0d1330e6 100%)}
 @media (max-width:840px){
   /* tranh chiếm 72% phía trên, ghim phải để thấy ngôi nhà; phần dưới tan vào nền */
