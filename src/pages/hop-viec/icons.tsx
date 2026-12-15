@@ -16,6 +16,7 @@ const P = {
   later: 'M6 3h12M6 21h12M7 3q0 6 5 9q5 3 5 9M17 3q0 6-5 9q-5 3-5 9',
   cal: 'M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4',
   play: 'M7 4l13 8-13 8Z',
+  edit: 'M4 20h4L19 9l-4-4L4 16ZM13.5 6.5l4 4',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   check: 'M5 12.5l4.5 4.5L19 7',
   x: 'M6 6l12 12M18 6L6 18',

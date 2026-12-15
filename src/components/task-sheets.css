@@ -5,12 +5,13 @@
 .ts-for{display:flex;justify-content:space-between;gap:12px;margin:0 0 6px;font-size:16px}
 .ts-for span{color:var(--soft);white-space:nowrap}
 .ts-h{margin:18px 0 8px;font:600 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
-.ts-row{display:flex;flex-wrap:wrap;gap:2px 6px}
-.ts-slot{min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--acc);font-size:15px;font-weight:500}
-.ts-slot:hover:not(:disabled){background:#ffffff12}
+.ts-row{display:flex;flex-wrap:wrap;gap:8px}
+/* giờ gợi ý: ô có khung như lựa chọn trong form việc, nhìn là biết bấm được */
+.ts-slot{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff17;color:#efe6f5;font-size:15px;font-weight:500;-webkit-tap-highlight-color:transparent}
+@media (hover:hover){.ts-slot:hover:not(:disabled){background:#ffffff17}}
 .ts-slot.muted{opacity:.55}
 .ts-slot:disabled{opacity:.35;cursor:default}
-.ts-slot.hint{box-shadow:inset 0 0 0 1px var(--acc)}
+.ts-slot.hint{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent);color:var(--acc)}
 .ts-q{margin:10px 0 0;font-size:14px;color:var(--soft)}
 .ts-warn{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#f6a07e1c;color:#ffd2b5;font-size:14px}
 .ts-warn svg{flex:none;margin-top:2px}
@@ -18,7 +19,7 @@
 .ts-line span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* điện thoại: giờ gợi ý xếp lưới đều, không lẻ ô (3 giờ: 3 cột; 4 giờ: 2 cột) */
 @media (max-width:480px){
-  .ts-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 4px}
+  .ts-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .ts-row:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
   .ts-row:has(>:nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}
   .ts-row .ts-slot{padding:0 4px;text-align:center;white-space:nowrap}
@@ -60,4 +61,7 @@
 .tm-row>svg:last-child:not(:first-child){color:#ffffff66}
 .tm-row[aria-pressed=true] .tm-l{color:var(--acc);font-weight:650}
 .tm-row.bad,.tm-row.bad svg{color:#ffb3a3}
+@media (hover:hover){.tm-row:hover{background:#ffffff0b}.tm-three button:hover{background:#ffffff1f}.tm-three .tm-main:hover{background:var(--acc);filter:brightness(1.06)}.tm-name:hover{text-decoration:underline;text-decoration-color:#ffffff55;text-underline-offset:4px}}
+.tm-m button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+@media (min-width:841px){.tm-row{min-height:46px}}
 @media (max-width:340px){.tm-three button{font-size:14.5px}.tm-three svg{display:none}}
