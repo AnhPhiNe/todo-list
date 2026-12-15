@@ -680,7 +680,6 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         <ChoiceRow label="Khi nào" items={whenItems} value={when} onPick={pickWhen} />
         {when !== 'later' && (
           <>
-            {dateLine && when !== 'date' && <p className="tf-to">{dateLine}</p>}
             <div className={'tf-time tf-when' + (when === 'date' ? ' has-date' : '')}>
               {when === 'date' && (
                 <input
@@ -744,6 +743,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                   }
                 }}
               />
+              {dateLine && when !== 'date' && <span className="tf-day">{dateLine}</span>}
             </div>
             {when === 'date' && dateLine && <p className="tf-to">{dateLine}</p>}
             {when === 'date' && errP('date', dateError)}

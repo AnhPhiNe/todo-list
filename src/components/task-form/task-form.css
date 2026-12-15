@@ -228,3 +228,19 @@
 .tf-durin{gap:5px;padding:0 12px}
 .tf-durin input{text-align:center;box-sizing:content-box}
 @media (max-width:420px){.tf-durin{padding:0 10px}.tf-durin input{width:auto}}
+/* góp ý 16/12 (2): form vừa khung — nhãn là ô chữ đủ tên, ngày nằm cùng hàng giờ, khoảng cách gọn */
+.tf>.u-field,.tf>.tf-fld{padding:12px 0}
+.tf>.tf-fld:has(.tf-opts[aria-label="Khi nào"]){padding-top:10px}
+.tf-lab,.tf .u-field-l{margin:0 0 7px}
+.tf-time{margin-top:8px}
+.tf-day{margin-left:4px;font-size:13.5px;color:var(--dim);white-space:nowrap}
+.tf-more{margin-top:2px;min-height:48px}
+.u-sheet--mid.tf-sheet,.u-sheet--mid:has(.tf){max-height:min(92vh,800px)}
+@media (max-width:420px){.tf-day{font-size:13px}}
+@media (max-width:360px){.tf-day{display:none}}
+
+
+/* chân form cùng nền với form: không tô màu riêng, chỉ một đường kẻ mảnh */
+.tf-sheet .u-sheet-f{padding:14px 28px calc(16px + env(safe-area-inset-bottom));background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-top:1px solid var(--hair)}
+@media (max-width:900px){.tf-sheet .u-sheet-f{padding:12px 18px calc(14px + env(safe-area-inset-bottom))}}
+
