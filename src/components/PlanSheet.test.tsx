@@ -41,7 +41,7 @@ describe('Xếp lịch', () => {
     fireEvent.change(dlg.getByLabelText('Giờ bắt đầu'), { target: { value: '9h30' } });
     expect(dlg.getByLabelText('Giờ kết thúc')).toHaveValue('10:00');
     fireEvent.change(dlg.getByLabelText('Giờ kết thúc'), { target: { value: '11:00' } });
-    fireEvent.click(dlg.getByRole('button', { name: 'Xếp vào giờ này' }));
+    fireEvent.click(dlg.getByRole('button', { name: /^Xếp lúc/ }));
     expect(get()).toMatchObject({ status: 'scheduled', date: addDays(TD, 1), start: 570, duration: 90 });
     expect(onClose).toHaveBeenCalled();
   });
@@ -50,7 +50,7 @@ describe('Xếp lịch', () => {
     load([mk('a', 'Việc A')]);
     const { dlg } = renderIt();
     fireEvent.click(dlg.getByRole('button', { name: 'Chọn ngày' }));
-    const go = dlg.getByRole('button', { name: 'Xếp vào giờ này' });
+    const go = dlg.getByRole('button', { name: /^Xếp lúc/ });
     fireEvent.change(dlg.getByLabelText(/^Ngày làm \(/), { target: { value: '31/02/2026' } });
     expect(go).toBeDisabled();
     fireEvent.change(dlg.getByLabelText(/^Ngày làm \(/), { target: { value: '20/12/2026' } });
@@ -66,7 +66,7 @@ describe('Xếp lịch', () => {
     expect(dlg.queryByText(/Đè lên/)).toBeNull();
     fireEvent.change(dlg.getByLabelText('Giờ bắt đầu'), { target: { value: '09:15' } });
     expect(dlg.getByText(/Đè lên “Họp nhóm”/)).toBeInTheDocument();
-    fireEvent.click(dlg.getByRole('button', { name: 'Xếp vào giờ này' }));
+    fireEvent.click(dlg.getByRole('button', { name: /^Xếp lúc/ }));
     expect(get()).toMatchObject({ date: addDays(TD, 1), start: 555 });
   });
 });
