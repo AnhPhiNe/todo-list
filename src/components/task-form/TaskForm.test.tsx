@@ -34,7 +34,16 @@ const base = (over: Partial<Task> = {}): Task => ({
 const load = (tasks: Task[], extra: Partial<AppData> = {}) =>
   useStore.setState({ data: { ...emptyData(), tasks, ...extra }, history: [], toast: null });
 const taskOf = (id = 't1') => useStore.getState().data.tasks.find((t) => t.id === id)!;
-const group = (name: string) => within(screen.getByRole('group', { name }));
+/** Nhóm lựa chọn; nếu nằm trong một dòng "Thêm chi tiết" đang gập thì mở dòng đó trước. */
+const ROW_OF: Record<string, string> = { 'Hạn chót': 'Hạn chót', Gấp: 'Gấp', 'Để sau': 'Để sau', Nhắc: 'Nhắc', 'Lặp lại': 'Lặp lại' };
+const openRow = (label: string) => {
+  const row = screen.queryByRole('button', { name: new RegExp(`^${label} · `) });
+  if (row?.getAttribute('aria-expanded') === 'false') fireEvent.click(row);
+};
+const group = (name: string) => {
+  if (ROW_OF[name]) openRow(ROW_OF[name]);
+  return within(screen.getByRole('group', { name }));
+};
 const save = () => screen.getByRole('button', { name: 'Lưu thay đổi' });
 const addBtn = () => screen.getByRole('button', { name: 'Thêm việc' });
 
@@ -148,9 +157,9 @@ describe('TaskForm: sửa việc', () => {
     expect(more).toHaveAttribute('aria-expanded', 'false');
     await user.click(more);
     expect(group('Gấp').getByRole('button', { name: 'Gấp' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Hạn chót' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Nhắc' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Để sau' })).toBeNull();
+    expect(group('Hạn chót').getAllByRole('button').length).toBeGreaterThan(0);
+    expect(group('Nhắc').getAllByRole('button').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Để sau · / })).toBeNull();
   });
 
   it('Gấp và Để sau loại trừ nhau khi sửa việc chưa lên lịch', async () => {
@@ -389,6 +398,7 @@ describe('TaskForm: sửa việc', () => {
     load([base({ subtasks: [{ id: 's1', title: 'Chuẩn bị', done: false }] })]);
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
+    openRow('Các bước nhỏ');
     await user.click(screen.getByRole('button', { name: '+ Thêm bước' }));
     const second = await screen.findByLabelText('Bước 2');
     await user.type(second, 'In tài liệu');
@@ -405,6 +415,7 @@ describe('TaskForm: sửa việc', () => {
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
     await user.click(screen.getByRole('button', { name: /Thêm chi tiết/ }));
+    openRow('Đường dẫn');
     const input = screen.getByLabelText('Đường dẫn đính kèm');
     await user.type(input, 'khong-phai-link{Enter}');
     expect(screen.getByRole('alert')).toHaveTextContent('chưa hợp lệ');
@@ -420,6 +431,7 @@ describe('TaskForm: sửa việc', () => {
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
     await user.click(screen.getByRole('button', { name: /Thêm chi tiết/ }));
+    openRow('Nhắc');
     expect(screen.getByText(/Bật Thông báo trong Cài đặt/)).toBeInTheDocument();
     await user.click(group('Nhắc').getByRole('button', { name: '30 phút' }));
     await user.click(save());
@@ -460,7 +472,7 @@ describe('TaskForm: buổi của việc lặp', () => {
     expect(screen.getByRole('note')).toHaveTextContent('chỉ áp dụng cho buổi này');
     expect(screen.queryByRole('button', { name: 'Chưa xếp giờ' })).toBeNull();
     // việc lặp: chi tiết tự mở, chuỗi chỉ đọc
-    expect(screen.getByText(/Hằng ngày/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Hằng ngày/)[0]).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Lặp lại' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '18:30' } });
@@ -771,9 +783,12 @@ describe('TaskForm: việc mới', () => {
     await user.type(screen.getByLabelText('Giờ hạn'), '17:00');
     await user.click(group('Gấp').getByRole('button', { name: 'Gấp' }));
     await user.click(group('Nhắc').getByRole('button', { name: '1 giờ' }));
+    openRow('Ghi chú');
     await user.type(screen.getByLabelText('Ghi chú'), 'Gửi thầy');
+    openRow('Các bước nhỏ');
     await user.click(screen.getByRole('button', { name: '+ Thêm bước' }));
     await user.type(await screen.findByLabelText('Bước 1'), 'Soát lỗi');
+    openRow('Đường dẫn');
     await user.type(screen.getByLabelText('Đường dẫn đính kèm'), 'figma.com/file/abc{Enter}');
     await user.click(addBtn());
     expect(useStore.getState().data.tasks[0]).toMatchObject({

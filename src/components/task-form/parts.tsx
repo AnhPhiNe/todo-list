@@ -134,6 +134,35 @@ export function DetailsFold({ open, onToggle, summary, empty, children }: {
   );
 }
 
+/** Một dòng trong "Thêm chi tiết": tên trái, giá trị đang đặt phải, chạm để mở phần chỉnh ngay bên dưới. */
+export function DetailRow({ label, value, open, onToggle, on, children }: {
+  label: string;
+  value: string;
+  open: boolean;
+  onToggle: () => void;
+  /** đã đặt giá trị khác mặc định: tô sáng giá trị */
+  on?: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className={`tf-row${open ? ' is-open' : ''}`}>
+      <button type="button" className="tf-row-h" aria-expanded={open} aria-controls={id} aria-label={`${label} · ${value}`} onClick={onToggle}>
+        <span className="tf-row-l">{label}</span>
+        <span className={`tf-row-v${on ? ' on' : ''}`}>{value}</span>
+        <span className="tf-chev" aria-hidden="true">
+          <Icon name="chevR" />
+        </span>
+      </button>
+      {open && (
+        <div className="tf-row-b" id={id}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export const MAX_STEPS = 12;
 
 /** Các bước nhỏ: số thứ tự, ô tích, ô nhập, ✕. Bước trống bị bỏ khi lưu. */

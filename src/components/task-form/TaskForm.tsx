@@ -1,5 +1,5 @@
 import { isRealEnter } from '../../lib/keys';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GRID_START, type CalendarSlot } from '../../lib/calendar';
 import { useGoogleBusy } from '../../lib/googleCalendar';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
@@ -27,7 +27,7 @@ import { Field, Textarea } from '../../ui/Field';
 import { Sheet } from '../../ui/Sheet';
 import { Button } from '../../ui/Button';
 import { validRepeat } from '../RepeatPicker';
-import { ChoiceRow, DetailsFold, FormGroup, LabelSwatches, LinkList, StepList } from './parts';
+import { ChoiceRow, DetailRow, DetailsFold, FormGroup, LabelSwatches, LinkList, StepList } from './parts';
 import { RepeatSection } from './RepeatSection';
 import { dmy, looseClock, parseDmy } from './text';
 import './task-form.css';
@@ -269,8 +269,27 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       ),
   );
 
+  const [rows, setRows] = useState<Set<string>>(() => new Set([
+    draft.due && 'due', draft.remind !== '' && 'remind', (restored?.repeat || inActiveSeries) && 'repeat', draft.urgent && 'urgent', draft.later && 'later',
+    draft.note.trim() && 'note', draft.subtasks.length && 'steps', draft.links.length && 'links',
+  ].filter((k): k is string => typeof k === 'string')));
+  const toggleRow = (k: string) => setRows((r) => {
+    const n = new Set(r);
+    if (n.has(k)) n.delete(k);
+    else {
+      n.add(k);
+      requestAnimationFrame(() => bodyRef.current?.querySelector(`[data-row="${k}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+    }
+    return n;
+  });
+  const row = (k: string, label: string, value: string, on: boolean, body: ReactNode) => (
+    <div data-row={k}>
+      <DetailRow label={label} value={value} on={on} open={rows.has(k)} onToggle={() => toggleRow(k)}>{body}</DetailRow>
+    </div>
+  );
+
   const titleRef = useRef<HTMLTextAreaElement>(null);
-  const narrow = useMedia('(max-width:360px)');
+  const narrow = useMedia('(max-width:420px)');
   const startRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const durRef = useRef<HTMLInputElement>(null);
@@ -761,7 +780,11 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         <LabelSwatches labels={labels} value={draft.labelId} onChange={(id) => set('labelId', id)} />
       </FormGroup>
 
-      <DetailsFold open={open} onToggle={() => setOpen((v) => !v)} summary={summary} empty="Hạn, nhắc, lặp lại, ghi chú">
+      <DetailsFold open={open} onToggle={() => {
+        setOpen((v) => !v);
+        if (!open) requestAnimationFrame(() => bodyRef.current?.querySelector('.tf-more')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
+      }} summary={summary} empty="Hạn, nhắc, lặp lại, ghi chú">
+        {row('due', 'Hạn chót', dueDate ? `${fmtDateShort(dueDate)}${eff.dueTime ? ' ' + eff.dueTime : ''}` : 'Không', Boolean(dueDate), <>
         <FormGroup label="Hạn chót" optional>
           <ChoiceRow label="Hạn chót" items={DUES} value={duePick === 'none' ? null : duePick} onPick={pickDue} />
           {duePick === 'date' && (
@@ -807,20 +830,14 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           )}
         </FormGroup>
 
-        <FormGroup label="Gấp">
-          <ChoiceRow label="Gấp" items={URGENT} value={draft.urgent ? '1' : '0'} onPick={(k) => setDraft((d) => ({ ...d, urgent: k === '1', ...(k === '1' ? { later: false } : {}) }))} />
-        </FormGroup>
-
-        {showLater && (
-          <FormGroup label="Để sau" optional hint="Việc để sau rời khỏi Hộp việc, vào lại khi bạn muốn.">
-            <ChoiceRow label="Để sau" items={LATER} value={draft.later ? '1' : '0'} onPick={(k) => setDraft((d) => ({ ...d, later: k === '1', ...(k === '1' ? { urgent: false } : {}) }))} />
-          </FormGroup>
-        )}
-
+        </>)}
+        {row('remind', 'Nhắc', draft.remind === '' ? 'Mặc định' : fmtRemind(Number(draft.remind)), draft.remind !== '', <>
         <FormGroup label="Nhắc" tag="trước giờ bắt đầu" hint={remindHint}>
           <ChoiceRow label="Nhắc" items={remindItems} value={draft.remind === '' ? 'def' : draft.remind} onPick={(k) => set('remind', k === 'def' ? '' : k)} />
         </FormGroup>
 
+        </>)}
+        {((inActiveSeries && series) || (when !== 'later' && !schedule)) && row('repeat', 'Lặp lại', inActiveSeries && series ? repeatSummary(series, task.repeatOn) : effectiveRepeat ? 'Có lặp' : 'Không', Boolean(inActiveSeries || effectiveRepeat), <>
         {inActiveSeries && series ? (
           <FormGroup label="Lặp lại" optional hint="Muốn dời cả chuỗi, mở việc này trong Lịch.">
             <p className="tf-series">{repeatSummary(series, task.repeatOn)}{series.until ? ` · đến ${fmtDate(series.until)}` : ''}</p>
@@ -859,6 +876,19 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           )
         )}
 
+        </>)}
+        {row('urgent', 'Gấp', draft.urgent ? 'Gấp' : 'Không', draft.urgent, <>
+        <FormGroup label="Gấp">
+          <ChoiceRow label="Gấp" items={URGENT} value={draft.urgent ? '1' : '0'} onPick={(k) => setDraft((d) => ({ ...d, urgent: k === '1', ...(k === '1' ? { later: false } : {}) }))} />
+        </FormGroup>
+
+        </>)}
+        {showLater && row('later', 'Để sau', draft.later ? 'Có' : 'Không', draft.later, <>
+          <FormGroup label="Để sau" optional hint="Việc để sau rời khỏi Hộp việc, vào lại khi bạn muốn.">
+            <ChoiceRow label="Để sau" items={LATER} value={draft.later ? '1' : '0'} onPick={(k) => setDraft((d) => ({ ...d, later: k === '1', ...(k === '1' ? { urgent: false } : {}) }))} />
+          </FormGroup>
+        </>)}
+        {row('note', 'Ghi chú', draft.note.trim() ? draft.note.trim() : 'Thêm', Boolean(draft.note.trim()), <>
         <FormGroup label="Ghi chú" optional>
           <Textarea
             rows={2}
@@ -871,6 +901,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           />
         </FormGroup>
 
+        </>)}
+        {row('steps', 'Các bước nhỏ', draft.subtasks.length ? `${draft.subtasks.filter((x) => x.done).length}/${draft.subtasks.length} bước` : 'Thêm', draft.subtasks.length > 0, <>
         <FormGroup
           label="Các bước nhỏ"
           optional
@@ -879,9 +911,12 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           <StepList steps={draft.subtasks} onChange={(steps) => set('subtasks', steps)} />
         </FormGroup>
 
+        </>)}
+        {row('links', 'Đường dẫn', draft.links.length ? `${draft.links.length} link` : 'Thêm', draft.links.length > 0, <>
         <FormGroup label="Đường dẫn đính kèm" optional>
           <LinkList links={draft.links} onChange={(links) => set('links', links)} />
         </FormGroup>
+        </>)}
       </DetailsFold>
     </form>
   );

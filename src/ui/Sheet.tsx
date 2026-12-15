@@ -70,5 +70,5 @@ export function Sheet({ open, onClose, title, children, footer, initialFocus, cl
     );
   }
   if (!open) return null;
-  return <DesktopDialog onClose={onClose} title={title} footer={footer} initialFocus={initialFocus} className={className} onCloseButton={onCloseButton} mid={mid}>{children}</DesktopDialog>;
+  return <DesktopDialog onClose={onClose} title={title} footer={footer} initialFocus={initialFocus} className={className} onCloseButton={onCloseButton} mid={mid ?? 520}>{children}</DesktopDialog>;
 }
