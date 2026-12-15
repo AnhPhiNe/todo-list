@@ -78,25 +78,26 @@ describe('Hôm nay · bảng Thói quen ngay trên trang', () => {
 });
 
 describe('Hôm nay · "N việc đã lỡ ›" và nút Hoàn thành', () => {
-  it('"N việc đã lỡ ›" mở danh sách đã lọc Đã lỡ; "Tất cả" xem được cả ngày', () => {
+  it('"N việc đã lỡ ›" mở danh sách có nhóm Đã lỡ đứng đầu kèm Xếp lại; việc còn lại ở nhóm dưới', () => {
     load({ tasks: [task({ id: 'a', title: 'Họp nhóm', start: 780 }), task({ id: 'b', title: 'Luyện nghe', start: 830 }), task({ id: 'c', title: 'Đọc sách', start: 1200 })] });
     mount();
     fireEvent.click(screen.getByRole('button', { name: /2 việc đã lỡ/ }));
     const dlg = screen.getByRole('dialog', { name: 'Lịch trình hôm nay' });
-    expect(within(dlg).getByRole('tab', { name: /Đã lỡ/ })).toHaveAttribute('aria-selected', 'true');
-    expect(within(dlg).getByText('Họp nhóm')).toBeInTheDocument();
-    expect(within(dlg).queryByText('Đọc sách')).toBeNull();
-    fireEvent.click(within(dlg).getByRole('tab', { name: 'Tất cả' }));
-    expect(within(dlg).getByText('Đọc sách')).toBeInTheDocument();
+    const late = within(dlg).getByRole('region', { name: 'Đã lỡ' });
+    expect(within(late).getByText('Họp nhóm')).toBeInTheDocument();
+    expect(within(late).queryByText('Đọc sách')).toBeNull();
+    expect(within(late).getByRole('button', { name: /Xếp lại vào giờ trống/ })).toBeInTheDocument();
+    expect(within(within(dlg).getByRole('region', { name: 'Còn lại' })).getByText('Đọc sách')).toBeInTheDocument();
+    expect(within(dlg).queryByRole('tab')).toBeNull();
   });
 
-  it('khi không có việc lỡ thì không có bộ lọc Đã lỡ', () => {
+  it('khi không có việc lỡ thì không có nhóm Đã lỡ', () => {
     load({ tasks: [task({ id: 'c', title: 'Đọc sách', start: 1200 })] });
     mount();
     fireEvent.click(screen.getByRole('button', { name: /việc đã xong/ }));
     const dlg = screen.getByRole('dialog', { name: 'Lịch trình hôm nay' });
-    expect(within(dlg).queryByRole('tab', { name: /Đã lỡ/ })).toBeNull();
-    expect(within(dlg).getByRole('tab', { name: 'Chưa xong' })).toBeInTheDocument();
+    expect(within(dlg).queryByRole('region', { name: 'Đã lỡ' })).toBeNull();
+    expect(within(dlg).getByText('Đọc sách')).toBeInTheDocument();
   });
 
   it('nút Hoàn thành là vòng tròn rỗng (tích chỉ hiện khi rê nhờ CSS) và bấm là hoàn thành', () => {

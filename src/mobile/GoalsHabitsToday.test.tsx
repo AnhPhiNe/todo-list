@@ -76,6 +76,7 @@ describe('A3 · Lịch hôm nay: chỉ ô tích đánh dấu xong', () => {
     expect(chk).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(chk);
     expect(data().tasks[0].status).toBe('done');
+    fireEvent.click(within(dlg).getByRole('button', { name: /Đã xong · 1/ }));
     const again = within(dlg).getByRole('button', { name: 'Mở lại: Viết báo cáo' });
     expect(again).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(again);

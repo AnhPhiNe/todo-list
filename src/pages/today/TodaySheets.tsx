@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, List, Row, Sheet, Tabs, type TabItem } from "../../ui";
+import { Button, List, Row, Sheet } from "../../ui";
 import { Icon } from "../../components/Icon";
 import { TaskForm } from "../../components/task-form/TaskForm";
 import { fmtClock, fmtDurationShort } from "../../lib/time";
@@ -23,7 +23,7 @@ export { ScenePanel } from "../../components/ScenePanel";
 /** Bộ lọc của danh sách cả ngày; "late" là các việc đã qua giờ mà chưa xong (mockup: "N việc đã lỡ ›" mở thẳng bộ lọc Đã lỡ). */
 export type DayFilter = "all" | "late" | "open" | "done";
 
-/** Lịch trình hôm nay: lọc Tất cả / Đã lỡ / Chưa xong / Đã xong, tích xong, chạm tên để sửa, Thêm việc, Xếp lại hôm nay. */
+/** Lịch trình hôm nay: một danh sách chia nhóm Đã lỡ (kèm Xếp lại) · Còn lại · Đã xong (gập). Tích xong, chạm tên để sửa. */
 export function DayListSheet({
   open,
   onClose,
@@ -40,52 +40,60 @@ export function DayListSheet({
   now: number;
   /** chỉ để cuộn tới việc đang chọn */
   focusId?: string | null;
-  /** bộ lọc lúc mở bảng */
+  /** "done": mở sẵn nhóm Đã xong; các giá trị khác chỉ để tương thích */
   filter?: DayFilter;
   onReplan: () => void;
   onDone: (t: Task) => void;
 }) {
-  const mobile = useMedia(MOBILE_Q);
   const [editId, setEditId] = useState<string | null>(null);
-  const [tab, setTab] = useState<DayFilter>(filter);
+  const [showDone, setShowDone] = useState(filter === "done");
   useEffect(() => {
     if (!open) setEditId(null);
-    else setTab(filter);
+    else setShowDone(filter === "done");
   }, [open, filter]);
-  const lateTasks = tasks.filter(
-    (t) =>
-      t.status === "scheduled" &&
-      t.start !== undefined &&
-      isPastAt(t.start, t.duration, now),
-  );
-  const late = lateTasks.length;
-  // hết việc lỡ (đã xếp lại hoặc làm xong) thì bộ lọc Đã lỡ biến mất và quay về Tất cả
-  const active: DayFilter = tab === "late" && !late ? "all" : tab;
-  const shown =
-    active === "late"
-      ? lateTasks
-      : active === "open"
-        ? tasks.filter((t) => t.status !== "done")
-        : active === "done"
-          ? tasks.filter((t) => t.status === "done")
-          : tasks;
-  const tabs: TabItem<DayFilter>[] = [
-    { key: "all", label: "Tất cả" },
-    ...(late ? [{ key: "late" as const, label: "Đã lỡ", count: late }] : []),
-    { key: "open", label: "Chưa xong" },
-    { key: "done", label: "Đã xong" },
-  ];
+  const isLate = (t: Task) =>
+    t.status === "scheduled" && t.start !== undefined && isPastAt(t.start, t.duration, now);
+  const lateTasks = tasks.filter(isLate);
+  const rest = tasks.filter((t) => t.status !== "done" && !isLate(t));
+  const doneTasks = tasks.filter((t) => t.status === "done");
   const close = () => {
     setEditId(null);
     onClose();
   };
   if (editId)
     return <TaskForm taskId={editId} onClose={() => setEditId(null)} />;
+  const rows = (list: Task[], late = false) => (
+    <List>
+      {list.map((t) => {
+        const done = t.status === "done";
+        return (
+          <Row key={t.id} className={"hn-row" + (t.id === focusId ? " is-chosen" : "")}>
+            <button
+              type="button"
+              className={"hn-tick" + (done ? " on" : "")}
+              aria-pressed={done}
+              aria-label={`${done ? "Mở lại" : "Đánh dấu xong"}: ${t.title}`}
+              onClick={() => onDone(t)}
+            >
+              <Icon name="check" />
+            </button>
+            <button type="button" className="hn-row-b hn-row-b--one" aria-label={`Sửa việc: ${t.title}`} onClick={() => setEditId(t.id)}>
+              <span className={"hn-row-t" + (done ? " done" : "")}>{t.title}</span>
+              <span className={"hn-row-s" + (late ? " late" : "")}>
+                {t.start !== undefined ? fmtClock(t.start) : "Chưa giờ"} · {fmtDurationShort(t.duration)}
+              </span>
+            </button>
+          </Row>
+        );
+      })}
+    </List>
+  );
   return (
     <Sheet
       open={open}
       onClose={close}
       title="Lịch trình hôm nay"
+      className="hn-day"
       footer={
         <div className="hn-sh-act">
           <Button
@@ -97,85 +105,53 @@ export function DayListSheet({
           >
             Thêm việc
           </Button>
-          {tasks.length > 0 && (
-            <Button
-              variant="text"
-              onClick={() => {
-                close();
-                onReplan();
-              }}
-            >
-              Xếp lại hôm nay
-            </Button>
-          )}
         </div>
       }
     >
       {tasks.length === 0 ? (
-        <p className="hn-sh-p">
-          Chưa có việc nào hôm nay. Thêm một việc, hoặc xếp từ Hộp việc nhé.
-        </p>
+        <p className="hn-sh-p">Chưa có việc nào hôm nay. Thêm một việc, hoặc xếp từ Hộp việc nhé.</p>
       ) : (
         <>
-          <Tabs
-            items={tabs}
-            value={active}
-            onChange={setTab}
-            aria-label="Lọc việc hôm nay"
-          />
-          {active === "late" && !mobile && (
-            <p className="hn-sh-p hn-sh-s">
-              Chọn một việc để sửa giờ, hoặc Xếp lại hôm nay để dời vào giờ còn
-              trống.
-            </p>
-          )}
-          {shown.length === 0 && (
-            <p className="hn-sh-p">Không có việc nào trong mục này.</p>
-          )}
-          <List>
-            {shown.map((t) => {
-              const done = t.status === "done";
-              return (
-                <Row
-                  key={t.id}
-                  className={"hn-row" + (t.id === focusId ? " is-chosen" : "")}
+          {lateTasks.length > 0 && (
+            <section className="hn-grp" aria-label="Đã lỡ">
+              <div className="hn-grp-h">
+                <h3>Đã lỡ · {lateTasks.length}</h3>
+                <button
+                  type="button"
+                  className="hn-grp-a"
+                  onClick={() => {
+                    close();
+                    onReplan();
+                  }}
                 >
-                  <button
-                    type="button"
-                    className={"hn-tick" + (done ? " on" : "")}
-                    aria-pressed={done}
-                    aria-label={`${done ? "Mở lại" : "Đánh dấu xong"}: ${t.title}`}
-                    onClick={() => onDone(t)}
-                  >
-                    <Icon name="check" />
-                  </button>
-                  <button
-                    type="button"
-                    className="hn-row-b"
-                    aria-label={`Sửa việc: ${t.title}`}
-                    onClick={() => setEditId(t.id)}
-                  >
-                    <span className={"hn-row-t" + (done ? " done" : "")}>
-                      {t.title}
-                    </span>
-                    <span className="hn-row-s">
-                      {t.start !== undefined
-                        ? fmtClock(t.start)
-                        : "Hôm nay, chưa có giờ"}{" "}
-                      · {t.duration} phút
-                    </span>
-                  </button>
-                </Row>
-              );
-            })}
-          </List>
+                  Xếp lại vào giờ trống ›
+                </button>
+              </div>
+              {rows(lateTasks, true)}
+            </section>
+          )}
+          {rest.length > 0 && (
+            <section className="hn-grp" aria-label="Còn lại">
+              {lateTasks.length > 0 && (
+                <div className="hn-grp-h">
+                  <h3>Còn lại · {rest.length}</h3>
+                </div>
+              )}
+              {rows(rest)}
+            </section>
+          )}
+          {doneTasks.length > 0 && (
+            <section className="hn-grp" aria-label="Đã xong">
+              <button type="button" className="hn-grp-h hn-grp-t" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+                <h3>Đã xong · {doneTasks.length}</h3>
+                <span className="hn-grp-chev" aria-hidden="true">
+                  <Icon name="chevR" />
+                </span>
+              </button>
+              {showDone && rows(doneTasks)}
+            </section>
+          )}
         </>
-      )}
-      {late > 0 && active !== "late" && !mobile && (
-        <p className="hn-sh-p hn-sh-s">
-          {late} việc đã qua giờ mà chưa xong. Xếp lại hôm nay để dời vào giờ
-          còn trống, bạn duyệt trước khi lưu.
-        </p>
       )}
     </Sheet>
   );

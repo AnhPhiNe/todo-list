@@ -304,11 +304,11 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Thêm' }));
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc báo cáo thử', status: 'scheduled', date: today() });
   });
-  it('bảng Lịch trình hôm nay có Thêm việc và Xếp lại hôm nay', async () => {
+  it('bảng Lịch trình hôm nay có Thêm việc và Xếp lại ở nhóm Đã lỡ', async () => {
     await renderMobile('/hom-nay');
     fireEvent.click(screen.getByRole('button', { name: /việc đã xong/ }));
     const sheet = within(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' }));
-    expect(sheet.getByRole('button', { name: 'Xếp lại hôm nay' })).toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: /Xếp lại vào giờ trống/ })).toBeInTheDocument();
     fireEvent.click(sheet.getByRole('button', { name: 'Thêm việc' }));
     expect(screen.queryByRole('dialog', { name: 'Lịch trình hôm nay' })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
@@ -388,6 +388,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Việc mới' });
     expect(within(dialog).getByRole('textbox', { name: 'Tên việc' })).toHaveValue('Họp nhóm');
     fireEvent.click(within(dialog).getByRole('button', { name: /Thêm chi tiết/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Lặp lại · / }));
     fireEvent.click(within(within(dialog).getByRole('group', { name: 'Lặp lại' })).getByRole('button', { name: 'Ngày cố định' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Thêm việc' }));
     expect(useStore.getState().data.taskSeries).toMatchObject([{ title: 'Họp nhóm', cadence: 'weekly' }]);

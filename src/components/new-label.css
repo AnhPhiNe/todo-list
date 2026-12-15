@@ -25,4 +25,5 @@
 @media (max-width:360px){.nm .u-sheet-f{gap:8px}.nm .u-sheet-f .u-btn--primary{padding:0 16px;font-size:15px}.nm-sw button span{width:26px;height:26px}}
 .nm-root{display:contents}
 /* điện thoại: mỗi chấm màu là vùng chạm ≥44px; hàng dài thì xuống dòng thay vì co nhỏ */
-@media (max-width:900px){.nm-sw{flex-wrap:wrap}.nm-sw button{flex:0 0 calc(100% / 6);max-width:none;min-width:44px;min-height:44px}}
+@media (max-width:900px){.nm-sw{flex-wrap:wrap}.nm-sw button{flex:0 0 calc(100% / 8);max-width:none;min-width:0;min-height:44px}}
+@media (max-width:370px){.nm-sw button{flex-basis:25%}}
