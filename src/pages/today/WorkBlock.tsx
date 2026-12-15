@@ -135,22 +135,13 @@ export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a:
       );
     case 'khuya': {
       const rest = m.tasks.filter((t) => t.status === 'scheduled');
-      // điện thoại: mỗi việc một dòng, chỉ 3 việc đầu; phần còn lại mở danh sách đầy đủ (bộ lọc Chưa xong)
-      const shown = mobile ? rest.slice(0, KHUYA_ROWS) : rest;
+      // mỗi việc một dòng, chỉ 3 việc đầu; phần còn lại mở danh sách đầy đủ (bộ lọc Chưa xong)
+      const shown = rest.slice(0, KHUYA_ROWS);
       return rest.length ? (
         <>
-          {mobile ? (
-            <div className="hn-when hn-when--k">
-              Khép lại hôm nay
-              <span>
-                đã xong {m.doneCount}/{m.total}
-              </span>
-            </div>
-          ) : (
-            <div className="hn-when">Khép lại hôm nay{m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
-          )}
-          <h3 className="hn-title">{mobile ? `Dời ${rest.length} việc sang mai?` : `${rest.length} việc còn lại, để mai nhé?`}</h3>
-          <ul className={'hn-left' + (mobile ? ' hn-left--m' : '')}>
+          <div className="hn-when">Khép lại hôm nay{!mobile && m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
+          <h3 className="hn-title">Dời {rest.length} việc sang mai?</h3>
+          <ul className="hn-left hn-left--m">
             {shown.map((t) => (
               <li key={t.id}>
                 <button type="button" className="hn-tickoff" onClick={() => a.done(t.id, null)} aria-label={`Thật ra đã xong: ${t.title}`} title="Thật ra đã xong" />
@@ -159,21 +150,20 @@ export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a:
               </li>
             ))}
           </ul>
-          {mobile && rest.length > shown.length && (
+          {rest.length > shown.length && (
             <button type="button" className="hn-more" onClick={() => a.openList('open')}>
               <span>
                 Và {rest.length - shown.length} việc nữa · xem cả {rest.length}
               </span>
-              <Icon name="chevR" />
             </button>
           )}
           <div className="hn-actions">
-            <Button icon={mobile ? undefined : 'moon'} onClick={() => a.moveTomorrow(rest.map((t) => t.id))}>
-              {mobile ? `Dời ${rest.length} việc sang mai` : 'Dời sang mai'}
+            <Button icon="moon" onClick={() => a.moveTomorrow(rest.map((t) => t.id))}>
+              Dời {rest.length} việc sang mai
             </Button>
-            <button type="button" className="hn-text" onClick={() => a.go('/nhat-ky')}>
+            <button type="button" className="hn-text hn-text--u" onClick={() => a.go('/nhat-ky')}>
               {!mobile && <Icon name="book" />}
-              {mobile ? 'Viết vài dòng thay vì dời' : 'Viết vài dòng'}
+              Viết vài dòng
             </button>
           </div>
         </>
