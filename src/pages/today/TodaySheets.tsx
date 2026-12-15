@@ -123,7 +123,7 @@ export function DayListSheet({
             onChange={setTab}
             aria-label="Lọc việc hôm nay"
           />
-          {active === "late" && (
+          {active === "late" && !mobile && (
             <p className="hn-sh-p hn-sh-s">
               Chọn một việc để sửa giờ, hoặc Xếp lại hôm nay để dời vào giờ còn
               trống.
@@ -171,7 +171,7 @@ export function DayListSheet({
           </List>
         </>
       )}
-      {late > 0 && active !== "late" && (
+      {late > 0 && active !== "late" && !mobile && (
         <p className="hn-sh-p hn-sh-s">
           {late} việc đã qua giờ mà chưa xong. Xếp lại hôm nay để dời vào giờ
           còn trống, bạn duyệt trước khi lưu.

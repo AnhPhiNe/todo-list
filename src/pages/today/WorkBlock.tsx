@@ -202,7 +202,9 @@ export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a:
           <h3 className="hn-title">
             {fmtHm(m.load.min)} việc, {gaps ? `chỉ ${gaps} khoảng nghỉ` : 'gần như không có chỗ nghỉ'}.
           </h3>
-          <p className="hn-lead">Việc đầu tiên lúc {fmtClock(first.start as number)}. Dời bớt từ sáng sẽ nhẹ nhàng hơn là đến tối mới thấy lỡ.</p>
+          <p className={'hn-lead' + (mobile ? ' hn-lead--1' : '')}>
+            {mobile ? `Việc đầu lúc ${fmtClock(first.start as number)} · dời bớt từ sáng cho nhẹ.` : `Việc đầu tiên lúc ${fmtClock(first.start as number)}. Dời bớt từ sáng sẽ nhẹ nhàng hơn là đến tối mới thấy lỡ.`}
+          </p>
           <div className="hn-actions">
             <Button icon="spark" onClick={a.lighten}>
               Gợi ý dời bớt

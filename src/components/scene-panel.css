@@ -12,3 +12,6 @@
 .hn-auto:hover{background:#ffffff0d}
 .hn-auto[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--acc)}
 .hn-auto span{flex:1}
+
+/* điện thoại: bỏ câu mô tả đầu bảng (cảnh tự nói lên), giữ dòng "Đang hiện" */
+@media (max-width:900px){.sp-p:not(.sp-s){display:none}}
