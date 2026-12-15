@@ -59,7 +59,7 @@ def data_for(st, n):
     if st in ('don', 'don-thap'):
         ts = [inbox(1, n['goi'], 15, 'dai', due='2026-12-13', createdAt='2026-12-01')] + [inbox(i, f'Việc {i}', 15, 'hoc', createdAt='2026-12-01') for i in range(2, 9)]
         return '/hop-viec', D15, 707, ts, series
-    if st in ('doi', 'doi-tuy', 'menulap', 'menulap-thuong', 'menulap-lo', 'menulap-xong', 'lich-more', 'lich-thang', 'lich-ngay', 'lich-3ngay', 'lich-3ngay-dai'):
+    if st in ('doi', 'doi-tuy', 'menulap', 'menulap-thuong', 'menulap-lo', 'menulap-xong', 'khay', 'lich-more', 'lich-thang', 'lich-ngay', 'lich-3ngay', 'lich-3ngay-dai'):
         ts = [sched(1, n['ielts'], D15, 1200, 60, 'dai', repeatSeriesId='sr1', repeatOn=D15),
               sched(2, n['tk'], D15, 1230, 60, 'hoc'),
               sched(3, n['long'], D15, 600, 60, 'dai'),
@@ -72,7 +72,7 @@ def data_for(st, n):
     return '/hom-nay', D15, 707, [], series
 
 
-SETUP_JS = """([tasks, series, lab]) => { const k = Object.keys(localStorage).find(x => x.startsWith('nhip-v2')); const j = JSON.parse(localStorage.getItem(k));
+SETUP_JS = """([tasks, series, lab]) => { localStorage.removeItem('nhip-hop-xem'); localStorage.removeItem('nhip-hop-xem-mobile'); const k = Object.keys(localStorage).find(x => x.startsWith('nhip-v2')); const j = JSON.parse(localStorage.getItem(k));
   j.state.data.tasks = tasks; j.state.data.taskSeries = series;
   if (!j.state.data.labels.some(l => l.id === 'dai')) j.state.data.labels.push({id:'dai', name: lab, color:'#b79cf2'});
   localStorage.setItem(k, JSON.stringify(j)); }"""
@@ -105,6 +105,8 @@ def run_state(pg, st, n, w, h):
             pg.locator('.tm-row', has_text='Nhãn').first.click()
         elif st == 'menuhop-tg':
             pg.locator('.tm-row', has_text='Thời lượng').first.click()
+    elif st == 'khay':
+        pg.locator('.trayTog').click()
     elif st == 'ds':
         pg.locator('.hn-sum').click()
     elif st == 'scene':
@@ -171,6 +173,7 @@ def main():
                             for c in pg.evaluate(TOUCH):
                                 errors.append(f'TOUCH {tag["t"]}: {c}')
                         pg.screenshot(path=str(out / f'{st}-{nmk}-{w}.png'))
+                        print('ok', st, nmk, w, flush=True)
                         cnt += 1
                     except Exception as e:  # noqa: BLE001
                         errors.append(f'{tag["t"]} lỗi: {str(e)[:220]}')

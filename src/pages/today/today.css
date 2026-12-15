@@ -241,7 +241,7 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-when--k span{margin-left:auto;font-weight:400;font-size:13.5px;color:#f6efe6}
 @media (max-width:900px),(pointer:coarse) and (max-height:520px){
   .hn-work:has(.hn-left--m) .hn-title{margin:2px 0 6px;font-size:24px;line-height:1.15;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hn-left--m{max-height:none;min-height:0;margin:0;overflow:visible}
+  .hn-left--m{flex:none;max-height:none;min-height:0;margin:0;overflow:visible}
   .hn-left--m li{align-items:center;min-height:48px;padding:0;gap:0;border-top:1px solid #ffffff14}
   .hn-left--m li:first-child{border-top:0}
   .hn-left--m .hn-tickoff{margin:0 0 0 -10px}

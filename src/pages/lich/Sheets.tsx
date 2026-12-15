@@ -125,7 +125,7 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
   if (mobile) {
     const range = ev ? `${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}` : '';
     const shortLab = label.name.length > 18 ? `${label.name.slice(0, 16)}…` : label.name;
-    const meta = [ev ? range : fmtDateLong(t.date, td), shortLab, repeat && series ? `lặp ${repeatSummary(series, t.repeatOn).replace(/^Lặp\s*/i, '')}` : fmtDurationShort(t.duration)].join(' · ');
+    const meta = [ev ? range : fmtDateLong(t.date, td), shortLab, repeat && series ? repeatSummary(series, t.repeatOn) : fmtDurationShort(t.duration)].join(' · ');
     return (
       <Sheet open onClose={close} title={kicker} className="lc-menu-m">
         <h3 className={'lc-mname' + (done ? ' done' : '')} title={t.title}>{t.title}</h3>
