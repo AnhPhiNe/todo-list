@@ -50,6 +50,13 @@
 .m-hub-undo:disabled{opacity:.5;cursor:default}
 .m-hub-row:active,.m-hub-grid .m-hub-item:active{background:#ffffff0d}
 .m-hub-search{border:0;border-radius:10px;background:#ffffff12;box-shadow:none}
+/* tiêu đề serif và ✕ phẳng như các bảng khác */
+.m-hub-head h3{font:400 26px/1.15 var(--serif);letter-spacing:-.01em}
+.m-hub-head .m-icon-btn{width:44px;height:44px;border-radius:10px;background:none;box-shadow:none}
+.m-hub-head .m-icon-btn:active{background:#ffffff12}
+.m-hub-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-hub-row>small{white-space:nowrap;flex:none}
+@media (max-width:340px){.m-hub-row{gap:10px}.m-hub-row>small{font-size:11.5px}}
 
 /* nhãn dock một dòng ở màn hẹp (320); màu mục đang chọn theo cảnh */
 .m-tab{white-space:nowrap}
@@ -64,3 +71,16 @@ html[data-ngam]:not([data-today]) .m-nav{visibility:hidden}
 html[data-ngam] .agent-fab-wrap{display:none}
 .m-ngam-restore{position:fixed;z-index:60;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:rgba(18,22,45,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:500 15px var(--sans)}
 .m-ngam-restore:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* Tìm nhanh (Ctrl K trên điện thoại): dòng phẳng, tên tối đa 2 dòng, dòng phụ ngày giờ nhỏ */
+.m-find{display:flex;flex-direction:column}
+.m-find-t,.m-find-r button{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 4px;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.m-find-t:active,.m-find-r button:active{background:#ffffff0d}
+.m-find-t>i{flex:none;width:8px;height:8px;border-radius:50%}
+.m-find-x{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.m-find-x b{font-size:14.5px;font-weight:500;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.m-find-x em{font-style:normal;font-size:12px;color:var(--soft)}
+.m-find-t small{flex:none;font-size:12px;color:var(--soft)}
+.m-find-r{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+.m-find-r button{font-size:14.5px;font-weight:500}
+.m-find-r svg{flex:none;color:var(--soft)}

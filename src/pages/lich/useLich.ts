@@ -391,7 +391,7 @@ export function useLich() {
       }
       const by = new Map(plan.map((p) => [p.id, p]));
       setBarExtra(null);
-      useStore.getState().change(`Đã dời ${plan.length} việc bị lỡ vào giờ trống`, (dd) => ({
+      useStore.getState().change(`Đã dời ${plan.length} việc bị lỡ`, (dd) => ({
         ...dd,
         tasks: dd.tasks.map((t) => (by.has(t.id) ? { ...t, date: by.get(t.id)!.date, start: by.get(t.id)!.start } : t)),
       }));

@@ -96,3 +96,11 @@
 @keyframes uMidUp{from{transform:translateY(28px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.u-sheet--mid{animation:none}}
 @media (max-width:900px){.u-sheet-h h2{font-size:26px}.u-sheet-h,.u-sheet-b,.u-sheet-f{padding-left:18px;padding-right:18px}}
+
+/* ---------- Ô tích tự vẽ (chọn nhiều, Nhẹ bớt): 20px, bo 6px, viền mảnh, tích màu nhấn ---------- */
+.hv-pick input,.lc-pick input,.hn-pickrow input{-webkit-appearance:none;appearance:none;flex:none;display:grid;place-items:center;width:20px;height:20px;margin:0;border:0;border-radius:6px;background:transparent;box-shadow:inset 0 0 0 1.5px #ffffff8c;cursor:pointer}
+.hv-pick input::after,.lc-pick input::after,.hn-pickrow input::after{content:'';width:5px;height:10px;margin-top:-2px;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);transition:transform .12s}
+.hv-pick input:checked,.lc-pick input:checked,.hn-pickrow input:checked{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.hv-pick input:checked::after,.lc-pick input:checked::after,.hn-pickrow input:checked::after{transform:rotate(45deg) scale(1)}
+.hv-pick input:focus-visible,.lc-pick input:focus-visible,.hn-pickrow input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.hv-pick input::after,.lc-pick input::after,.hn-pickrow input::after{transition:none}}

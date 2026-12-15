@@ -23,7 +23,7 @@ import {
 import { dayOfMonth, repeatSummary, stopSeriesFrom, validRemind } from '../../store/repeat';
 import { useStore } from '../../store/store';
 import { REMIND_CHOICES, type RepeatRule, type Subtask, type Task, type TaskLink } from '../../store/types';
-import { Field, Input, Textarea } from '../../ui/Field';
+import { Field, Textarea } from '../../ui/Field';
 import { Sheet } from '../../ui/Sheet';
 import { Button } from '../../ui/Button';
 import { validRepeat } from '../RepeatPicker';
@@ -93,6 +93,8 @@ const WHEN_ALL = [
   { key: 'later', label: 'Chưa xếp giờ' },
 ] as const;
 const WHEN_DATED = WHEN_ALL.slice(0, 3);
+/** Màn ≤360px: rút "Chưa xếp giờ" để bốn mục vừa một hàng. */
+const WHEN_NARROW = [...WHEN_DATED, { key: 'later', label: 'Chưa xếp' }] as const;
 const DURS = [
   { key: '15', label: '15 phút' },
   { key: '30', label: '30 phút' },
@@ -260,7 +262,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       ),
   );
 
-  const titleRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const narrow = useMedia('(max-width:360px)');
   const startRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const durRef = useRef<HTMLInputElement>(null);
@@ -320,6 +323,18 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     discard.current = true;
     onClose();
   };
+
+  // ô tên việc tự giãn, tối đa 2 dòng
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const cs = getComputedStyle(el);
+    const line = parseFloat(cs.lineHeight) || 26;
+    const max = line * 2 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 1;
+    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+  }, [draft.title, narrow]);
 
   // "Lên lịch" từ Lịch: nhảy vào ô giờ
   useEffect(() => {
@@ -558,7 +573,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const heading = schedule ? 'Lên lịch' : edit ? 'Sửa việc' : 'Việc mới';
   const primary = !edit ? 'Thêm việc' : schedule ? 'Lưu vào Lịch' : 'Lưu thay đổi';
   const series = inActiveSeries ? taskSeries?.find((s) => s.id === task.repeatSeriesId) : undefined;
-  const whenItems = schedule || inActiveSeries ? WHEN_DATED : WHEN_ALL;
+  const whenItems = schedule || inActiveSeries ? WHEN_DATED : narrow ? WHEN_NARROW : WHEN_ALL;
   const showLater = !inActiveSeries && !schedule && !eff.date && when === 'later';
   const errP = (id: string, text?: string) =>
     text ? (
@@ -595,17 +610,24 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
       <Field label="Tên việc" error={titleError}>
         {(c) => (
-          <Input
+          <textarea
             {...c}
             ref={titleRef}
+            className="u-input tf-title"
+            rows={1}
             value={draft.title}
             maxLength={TITLE_MAX}
             aria-label="Tên việc"
             placeholder="Ví dụ: Ôn từ vựng"
             autoComplete="off"
             enterKeyHint="done"
-            onChange={(e) => set('title', e.currentTarget.value)}
-            onEnter={submit}
+            onChange={(e) => set('title', e.currentTarget.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+            onKeyDown={(e) => {
+              if (isRealEnter(e) && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
           />
         )}
       </Field>

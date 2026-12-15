@@ -19,7 +19,7 @@ import { promptInstall } from '../lib/install';
 import { CONTACT_THREADS_URL, SUPPORT_PLEDGE } from '../lib/plans';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
-import { today } from '../lib/time';
+import { today, fmtDateShort, fmtClock } from '../lib/time';
 import { useAssistant } from '../store/assistant';
 import { remainingCredits, useAuth } from '../store/auth';
 import { unscheduledTasks } from '../lib/agentViews';
@@ -549,38 +549,39 @@ function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => vo
         )}
 
         {matchedTasks.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="m-find">
             <div className="m-sheet-kicker">Việc tìm thấy</div>
             {matchedTasks.map((t) => {
               const lb = data.labels.find((l) => l.id === t.labelId);
+              const sub = [t.date ? fmtDateShort(t.date) : '', t.start !== undefined ? fmtClock(t.start) : ''].filter(Boolean).join(' · ');
               return (
                 <button
                   key={t.id}
                   type="button"
-                  className="m-card"
-                  style={{ padding: '10px 12px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
+                  className="m-find-t"
                   onClick={() => {
                     onClose();
                     navigate(taskLink(t), { replace: true });
                   }}
                 >
-                  <i style={{ width: 8, height: 8, borderRadius: 999, background: lb?.color ?? '#FF9AC6', flexShrink: 0 }} />
-                  <span className="m-trunc" style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{t.title}</span>
-                  {t.status === 'done' && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>Đã xong</span>}
-                  {t.status === 'later' && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>Để sau</span>}
+                  <i style={{ background: lb?.color ?? '#FF9AC6' }} />
+                  <span className="m-find-x">
+                    <b>{t.title}</b>
+                    {sub && <em>{sub}</em>}
+                  </span>
+                  {t.status === 'done' && <small>Đã xong</small>}
+                  {t.status === 'later' && <small>Để sau</small>}
                 </button>
               );
             })}
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <div className="m-find-r">
           {matchedRoutes.map((r) => (
             <button
               key={r.path}
               type="button"
-              className="m-card"
-              style={{ padding: '10px 12px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700 }}
               onClick={() => {
                 onClose();
                 navigate(r.path, { replace: true });

@@ -31,6 +31,7 @@
 .tf .u-input{font-size:17px}
 .tf .u-input:focus-visible{outline:0}
 .tf textarea.u-input{height:68px;min-height:68px;font-size:17px}
+.tf textarea.u-input.tf-title{height:auto;min-height:46px;resize:none;overflow:hidden}
 
 /* ô nhập chỉ gạch chân: đào khi focus (u-input), giờ là ô ngắn kèm giờ kết thúc */
 .tf-time{display:flex;align-items:baseline;gap:12px;margin-top:2px}
@@ -43,13 +44,15 @@
 /* ---------- lựa chọn là chữ ---------- */
 .tf-opts{display:flex;flex-wrap:wrap;gap:0 4px;margin:0 0 0 -12px}
 .tf-opts+.tf-opts{margin-top:2px}
-.tf-opts button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font:500 15.5px/1.2 var(--sans);color:#efe6f5;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tf-opts button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--p);border:0;border-radius:10px;background:none;font:500 15.5px/1.2 var(--sans);color:#efe6f5;cursor:pointer;-webkit-tap-highlight-color:transparent;--p:12px}
 @media (hover:hover){.tf-opts button:hover{background:#ffffff0f}}
 .tf-opts button[aria-pressed=true]{color:var(--acc);font-weight:650}
-.tf-opts button[aria-pressed=true]::after{content:'';position:absolute;left:12px;right:12px;bottom:5px;height:2px;border-radius:2px;background:var(--acc)}
+.tf-opts button[aria-pressed=true]::after{content:'';position:absolute;left:var(--p);right:var(--p);bottom:5px;height:2px;border-radius:2px;background:var(--acc)}
 .tf-opts button:focus-visible,.tf-tx:focus-visible,.tf-more:focus-visible,.tf-cols button:focus-visible,.tf-days button:focus-visible,.tf-chk:focus-visible,.tf-x:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-@media (max-width:900px){.tf-opts button{padding:0 9px}}
-@media (max-width:420px){.tf-opts{margin-left:-8px;gap:0}.tf-opts button{padding:0 7px;font-size:15px}}
+@media (max-width:900px){.tf-opts{margin-left:-9px}.tf-opts button{--p:9px}}
+@media (max-width:420px){.tf-opts{margin-left:-7px;gap:0}.tf-opts button{--p:7px;font-size:15px}}
+@media (max-width:360px){.tf-opts{margin-left:-5px}.tf-opts button{--p:5px;font-size:14.5px}}
+@media (max-width:340px){.tf-opts{margin-left:-4px}.tf-opts button{--p:4px;font-size:14px}}
 
 /* thứ trong tuần: 7 cột đều */
 .tf-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:2px 0 0}
@@ -114,7 +117,7 @@
 .tf-x{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--dim);cursor:pointer}
 .tf-x svg{width:16px;height:16px}
 @media (hover:hover){.tf-x:hover{background:#ffffff14;color:#fff}}
-.tf-addstep{margin:2px 0 0 26px;align-self:flex-start}
+.tf-addstep{margin:2px 0 0 -12px;align-self:flex-start}
 
 /* ---------- đường dẫn ---------- */
 .tf-links{list-style:none;margin:0;padding:0}
@@ -135,11 +138,23 @@
 .tf-del{margin-left:auto}
 .tf-foot-q{flex-direction:column;align-items:stretch;gap:2px}
 .tf-q{margin:0 0 2px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#d8cde6}
-.tf-foot-q .tf-opts{margin-left:-12px}
 .tf-foot-row{display:flex;align-items:center;gap:14px;margin-top:8px}
 .tf-danger-btn.u-btn--primary{background:#ffb3a3;color:#2a1015}
 @media (hover:hover){.tf-danger-btn.u-btn--primary:hover:not(:disabled){background:#ffc2b5}}
-@media (max-width:360px){.tf-foot{gap:8px}.tf-del{padding:0 8px}}
+@media (max-width:900px){
+  .tf-foot-q .tf-hint{display:none}
+  .tf-foot-q{gap:0}
+  .tf-foot-q .tf-opts{flex-wrap:nowrap}
+  .tf-foot-q .tf-opts button{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px;--p:4px;line-height:1.15;text-align:center}
+  .tf-foot-q .tf-opts{margin-left:0;margin-right:0}
+  .tf-foot-row{margin-top:4px;gap:6px}
+  .tf-foot-row .u-btn{flex:1 1 0}
+}
+@media (max-width:360px){
+  .tf-foot{gap:8px}.tf-del{padding:0 8px}
+  .tf-sheet .u-sheet-h{padding-top:18px}
+  .tf-sheet .u-sheet-f{padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+}
 @media (prefers-reduced-motion:reduce){.tf-chk::before,.tf-more-t{flex:none;white-space:nowrap}
 .tf-chev{flex:none}
 .tf-chev svg{transition:none}}
