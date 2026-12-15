@@ -333,3 +333,7 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
   .hn-work:has(.hn-when--link) .hn-actions .hn-text{font-size:14px}
 }
 .hn-when--link{min-height:44px;margin:-8px 0 -6px}
+/* Khép lại trên điện thoại: dải tràn hết bề ngang (không hở mép), mép trên mờ dần vào cảnh */
+.hn-work:has(.hn-when--link),.hn-work:has(.hn-when--link){margin-left:calc(var(--hn-pad) * -1);margin-right:calc(var(--hn-pad) * -1);width:auto;max-width:none;padding:22px var(--hn-pad) 10px;border-radius:0;background:linear-gradient(180deg,#0b132500,#0b132573 22px,#0b132580);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (max-width:360px){.hn-work:has(.hn-when--link){padding:18px var(--hn-pad) 8px}}
+.hn-work:has(.hn-when--link){background:linear-gradient(180deg,#0b132500,#0b132573 22px,#0b132573 calc(100% - 14px),#0b132500)}
