@@ -372,3 +372,22 @@ body.calDragging .hbar{display:none!important}
 .lc-opt .v{flex:none;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
 .lc-opt>svg.i:last-child:not(:first-child){width:18px;height:18px;color:#ffffff66}
 .lc-opt.main .l,.lc-opt.main .v{color:var(--acc);font-weight:650}
+
+/* ---------- điện thoại: Menu Lịch của việc (mockup mobile-goi ?s=menulap) ---------- */
+.lc-menu-m .u-sheet-h h2{font:500 13px var(--sans);color:var(--dim)}
+.lc-menu-m .u-sheet-b{gap:0;padding:0 16px 10px}
+.lc-mname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin:0;font:400 20px/1.2 var(--serif);color:var(--ink)}
+.lc-mname.done{text-decoration:line-through;color:var(--dim)}
+.lc-mmeta{margin:6px 0 8px;font-size:13.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc-mflag{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 0 6px;padding:0 12px;border-radius:10px;background:#ffffff0f;color:#ffb3a3;font-size:14px}
+.lc-mflag span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-mflag svg.i{width:18px;height:18px;flex:none}
+.lc-mbig{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin:0 0 8px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 16.5px var(--sans);cursor:pointer}
+.lc-mbig svg.i{width:20px;height:20px}
+.lc-m3{display:flex;gap:6px;margin:0 0 6px}
+.lc-m3 button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;min-height:50px;padding:0 4px;border:0;border-radius:12px;background:#ffffff14;color:#fff;font:600 15px var(--sans);white-space:nowrap;cursor:pointer}
+.lc-m3 svg.i{width:18px;height:18px}
+@media (max-width:340px){.lc-m3 svg.i{display:none}}
+.lc-opt.danger,.lc-opt.danger svg.i{color:#ffb3a3}
+.lc-menu-m .lc-more>summary{min-height:44px}
+@media (max-width:900px){.lc-chip{min-height:44px;min-width:44px;justify-content:center}.repeat-move-toggle{min-height:44px}}
