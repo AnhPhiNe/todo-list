@@ -13,6 +13,7 @@ const P = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
   tag: 'M3 12V3h9l9 9-9 9ZM7.5 7.5h.01',
+  box: 'M4 6h16v4H4ZM5.5 10v9h13v-9M10 14h4',
   later: 'M6 3h12M6 21h12M7 3q0 6 5 9q5 3 5 9M17 3q0 6-5 9q-5 3-5 9',
   cal: 'M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4',
   play: 'M7 4l13 8-13 8Z',

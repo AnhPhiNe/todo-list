@@ -10,11 +10,11 @@ import './task-sheets.css';
 export function ExpandRow({ icon, label, value, open, onToggle, children, kind = 'opts' }: {
   icon?: HIconName;
   label: string;
-  value?: string;
+  value?: ReactNode;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
-  /** opts: hàng ô chọn có khung, tự xuống dòng; labels: như opts nhưng ô nhỏ hơn có chấm màu */
+  /** opts: lưới 3 cột, chọn = nền nhạt; labels: lưới 2 cột chấm màu + tên, chọn = nền theo màu nhãn + dấu tích */
   kind?: 'opts' | 'labels';
 }) {
   const id = useId();
