@@ -91,7 +91,7 @@ export function LabelSwatches({ labels, value, onChange }: {
     <>
       <div className="tf-cols" role="radiogroup" aria-label="Nhãn">
         {labels.map((l) => (
-          <button key={l.id} type="button" role="radio" aria-checked={value === l.id} style={{ ['--c' as string]: l.color }} onClick={() => onChange(l.id)}>
+          <button key={l.id} type="button" role="radio" aria-checked={value === l.id} title={l.name} style={{ ['--c' as string]: l.color }} onClick={() => onChange(l.id)}>
             <i className="tf-sw">
               <Icon name="check" />
             </i>
