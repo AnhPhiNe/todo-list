@@ -47,7 +47,7 @@
 .tm-m .u-sheet-h h2{font:500 13px var(--sans);color:var(--dim)}
 .tm-m .u-sheet-b{gap:0;padding:0 16px 10px}
 .tm{display:flex;flex-direction:column;color:var(--ink)}
-.tm-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin:0;padding:0;border:0;background:none;text-align:left;font:400 20px/1.2 var(--serif);color:var(--ink);cursor:pointer}
+.tm-name{padding:10px 0;margin:-10px 0 -4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;border:0;background:none;text-align:left;font:400 20px/1.2 var(--serif);color:var(--ink);cursor:pointer}
 .tm-meta{margin:6px 0 10px;font-size:13.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tm-three{display:flex;gap:6px;margin:0 0 6px}
 .tm-three button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;min-height:50px;padding:0 4px;border:0;border-radius:12px;background:#ffffff14;color:#fff;font:600 15px var(--sans);white-space:nowrap}
