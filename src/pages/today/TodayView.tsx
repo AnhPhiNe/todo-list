@@ -324,7 +324,9 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         </section>
 
         <section className="hn-strip">
-          <button type="button" className="hn-next" id="next" onClick={nextClick}>
+          {/* Điện thoại: bỏ hàng "Tiếp theo" (việc sắp tới đã ở giữa màn, việc sau đó xem trong Lịch); chỉ giữ hàng Thói quen. */}
+          {!mobile && (
+            <button type="button" className="hn-next" id="next" onClick={nextClick}>
             <span className="cue">
               <Icon name={nextIcon} />
             </span>
@@ -338,7 +340,8 @@ export function TodayView({ mobile }: { mobile: boolean }) {
                 <Icon name="chevR" />
               </span>
             </span>
-          </button>
+            </button>
+          )}
           <Garden today={m.today} mobile={mobile} onOpen={() => setHabitOpen(true)} />
         </section>
       </div>

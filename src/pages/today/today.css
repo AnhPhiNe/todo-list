@@ -191,7 +191,7 @@ html[data-ngam] .m-nav,html[data-ngam] .m-head{visibility:hidden}
   .hn-next .peekTitle{flex:1;min-width:0;align-items:center}
   .hn-next .peekTitle strong{flex:1;min-width:0;font:600 15px/1.3 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hn-next .peekTitle svg.i{width:16px;height:16px}
-  .hn-garden{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:0 4px;border-top:1px solid #ffffff26;min-height:44px}
+  .hn-garden{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:0 4px;min-height:44px}
   .hn-habit-h{flex:none;position:relative;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-height:44px;padding:0}
   .hn-habit-h svg.i{display:none}
   .hn-habit span{font-size:13px;color:#ffe8c4}
