@@ -4,7 +4,7 @@
 
 /* ---------- khung ---------- */
 .tf-sheet .u-ibtn{width:44px;height:44px;border-radius:10px;background:#ffffff12}
-.tf-sheet .u-ibtn:hover:not(:disabled){background:#ffffff1f}
+@media (hover:hover){.tf-sheet .u-ibtn:hover:not(:disabled){background:#ffffff1f}}
 .tf-sheet .u-sheet-h{padding-top:30px;align-items:flex-start}
 .tf-sheet .u-sheet-b{gap:0;padding-top:9px}
 .tf-sheet .u-sheet-f{display:block;padding:30px 24px calc(30px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--scrim) 55%,#14112a);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
@@ -44,7 +44,7 @@
 .tf-opts{display:flex;flex-wrap:wrap;gap:0 4px;margin:0 0 0 -12px}
 .tf-opts+.tf-opts{margin-top:2px}
 .tf-opts button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font:500 15.5px/1.2 var(--sans);color:#efe6f5;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.tf-opts button:hover{background:#ffffff0f}
+@media (hover:hover){.tf-opts button:hover{background:#ffffff0f}}
 .tf-opts button[aria-pressed=true]{color:var(--acc);font-weight:650}
 .tf-opts button[aria-pressed=true]::after{content:'';position:absolute;left:12px;right:12px;bottom:5px;height:2px;border-radius:2px;background:var(--acc)}
 .tf-opts button:focus-visible,.tf-tx:focus-visible,.tf-more:focus-visible,.tf-cols button:focus-visible,.tf-days button:focus-visible,.tf-chk:focus-visible,.tf-x:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -54,14 +54,14 @@
 /* thứ trong tuần: 7 cột đều */
 .tf-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:2px 0 0}
 .tf-days button{position:relative;display:grid;place-items:center;min-height:46px;padding:0;border:0;border-radius:10px;background:none;font:500 16px var(--sans);color:#efe6f5;cursor:pointer}
-.tf-days button:hover{background:#ffffff14}
+@media (hover:hover){.tf-days button:hover{background:#ffffff14}}
 .tf-days button[aria-pressed=true]{color:var(--acc);font-weight:700}
 .tf-days button[aria-pressed=true]::after{content:'';position:absolute;left:24%;right:24%;bottom:7px;height:2px;border-radius:2px;background:var(--acc)}
 
 /* ---------- nhãn: ô màu vuông có tên dưới, chọn có dấu tích ---------- */
 .tf-cols{display:flex;flex-wrap:wrap;gap:2px 0;margin-left:-2px}
 .tf-cols button{display:flex;flex-direction:column;align-items:center;gap:3px;width:56px;padding:4px 0 6px;border:0;border-radius:8px;background:none;color:#d8cfe3;font:400 12px/1.25 var(--sans);cursor:pointer}
-.tf-cols button:hover{background:#ffffff0f}
+@media (hover:hover){.tf-cols button:hover{background:#ffffff0f}}
 .tf-cols button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tf-sw{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--c);font-style:normal}
 .tf-sw svg{display:none;width:15px;height:15px;fill:none;stroke:#1b1630;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -75,11 +75,11 @@
 
 /* ---------- nút chữ ---------- */
 .tf-tx{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font:600 15px/1.2 var(--sans);color:var(--soft);cursor:pointer;white-space:nowrap}
-.tf-tx:hover{background:#ffffff14;color:#fff}
+@media (hover:hover){.tf-tx:hover{background:#ffffff14;color:#fff}}
 .tf-tx.acc{color:var(--acc)}
-.tf-tx.acc:hover{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+@media (hover:hover){.tf-tx.acc:hover{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}}
 .tf-tx.danger{color:#ffb3a3}
-.tf-tx.danger:hover{background:#ffb3a31a;color:#ffc7bb}
+@media (hover:hover){.tf-tx.danger:hover{background:#ffb3a31a;color:#ffc7bb}}
 .tf-tx:disabled{opacity:.45;cursor:default}
 .tf-stop{margin:2px 0 0 -12px;align-self:flex-start}
 
@@ -88,9 +88,7 @@
 .tf-more-t{flex:none;white-space:nowrap}
 .tf-chev{flex:none}
 .tf-chev svg{display:block;width:16px;height:16px;transition:transform .2s}
-.tf-more[aria-expanded=true] .tf-more-t{flex:none;white-space:nowrap}
-.tf-chev{flex:none}
-.tf-chev svg{transform:rotate(90deg)}
+.tf-more[aria-expanded=true] .tf-chev svg{transform:rotate(90deg)}
 .tf-sum{min-width:0;margin-left:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:400;color:#bfb4cf}
 .tf-sum.on{color:#e6dcee}
 .tf-morebox{display:flex;flex-direction:column;gap:22px;min-width:0}
@@ -110,14 +108,14 @@
 .tf-step .u-input{flex:1;min-width:0}
 .tf-chk{flex:none;position:relative;display:grid;place-items:center;width:34px;height:44px;padding:0;border:0;border-radius:8px;background:none;cursor:pointer}
 .tf-chk::before{content:'';position:absolute;left:5px;top:12px;width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px #ffffff66;transition:background .15s,box-shadow .15s}
-.tf-chk:hover::before{box-shadow:inset 0 0 0 1.5px var(--acc)}
+@media (hover:hover){.tf-chk:hover::before{box-shadow:inset 0 0 0 1.5px var(--acc)}}
 .tf-chk svg{position:relative;display:none;left:-4px;width:14px;height:14px;fill:none;stroke:var(--accInk);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .tf-chk[aria-checked=true]::before{background:var(--acc);box-shadow:none}
 .tf-chk[aria-checked=true] svg{display:block}
 .tf-step.done .u-input{color:#d0c6dd;text-decoration:line-through;text-decoration-color:#ffffff66}
 .tf-x{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--dim);cursor:pointer}
 .tf-x svg{width:16px;height:16px}
-.tf-x:hover{background:#ffffff14;color:#fff}
+@media (hover:hover){.tf-x:hover{background:#ffffff14;color:#fff}}
 .tf-addstep{margin:2px 0 0 26px;align-self:flex-start}
 
 /* ---------- đường dẫn ---------- */
@@ -142,7 +140,7 @@
 .tf-foot-q .tf-opts{margin-left:-12px}
 .tf-foot-row{display:flex;align-items:center;gap:14px;margin-top:8px}
 .tf-danger-btn.u-btn--primary{background:#ffb3a3;color:#2a1015}
-.tf-danger-btn.u-btn--primary:hover:not(:disabled){background:#ffc2b5}
+@media (hover:hover){.tf-danger-btn.u-btn--primary:hover:not(:disabled){background:#ffc2b5}}
 @media (max-width:360px){.tf-foot{gap:8px}.tf-del{padding:0 8px}}
 @media (prefers-reduced-motion:reduce){.tf-chk::before,.tf-more-t{flex:none;white-space:nowrap}
 .tf-chev{flex:none}
