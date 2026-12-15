@@ -202,6 +202,18 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-bulk .bad{color:#ffb3a3}
 .hv-bulk .x{padding:0;color:var(--soft)}
 .hv-bulk .mo,.hv-bulk-more{display:none}
+/* Nhãn / Ngày bung ngay trên thanh chọn nhiều, ô có khung như các lựa chọn khác */
+.hv-bulk-pick,.hv-labpick{display:flex;flex-wrap:wrap;gap:8px}
+.hv-bulk-pick{position:fixed;z-index:41;left:50%;bottom:86px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 20px);padding:10px;border-radius:16px;background:var(--scrim);box-shadow:inset 0 0 0 1px var(--panelEdge),0 24px 48px -16px #000d}
+@media (min-width:901px){.hv-bulk-pick{left:calc(244px + (100vw - 244px) / 2)}}
+.hv-bulk-pick button,.hv-labpick button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;max-width:100%;min-width:0;padding:0 14px;border:0;border-radius:10px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff17;color:#efe6f5;font:500 15px var(--sans);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hv-bulk-pick button span,.hv-labpick button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hv-bulk-pick button small{font-size:13px;color:var(--dim)}
+.hv-labpick{margin-top:4px;padding:2px 0 6px}
+.hv-labpick button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc);font-weight:650}
+@media (hover:hover){.hv-bulk-pick button:hover,.hv-labpick button:hover:not([aria-pressed=true]){background:#ffffff17}}
+.hv-bulk-pick button:focus-visible,.hv-labpick button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hv-bulk button[aria-expanded=true]{background:#ffffff16;color:var(--acc)}
 @media (min-width:901px){.hv-bulk{left:calc(244px + (100vw - 244px) / 2)}}
 
 /* Dọn */
@@ -294,6 +306,8 @@ input.hv-q::-webkit-search-cancel-button{display:none}
   .hv-tabrow{margin-top:8px}
   /* thanh thao tác chọn nhiều THAY CHỖ dock (dock ẩn khi đang chọn): 4 nút có chữ */
   .hv-bulk{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));transform:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;height:66px;padding:5px 6px;max-width:none;border-radius:22px;background:var(--panel);overflow:visible;-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+  .hv-bulk-pick{left:10px;right:10px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 8px);transform:none;width:auto;max-width:none}
+  .hv-bulk-pick button{flex:1 1 auto}
   .hv-bulk-n{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .hv-bulk button{flex-direction:column;gap:3px;min-width:0;height:56px;padding:0 2px;border-radius:16px;font-size:12.5px}
   .hv-bulk button:active:not(:disabled){background:#ffffff14}

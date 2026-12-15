@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sheet } from '../../ui/Sheet';
 import { PlanSheet } from '../../components/PlanSheet';
 import { TaskForm } from '../../components/task-form/TaskForm';
 import { TaskMenuSheet } from '../../components/TaskMenuSheet';
 import { flyToToday } from '../../lib/feedback';
-import { addDays, fmtDateShort } from '../../lib/time';
-import { setDateFor, doneTask, laterTask } from '../../store/hopViec';
+import { doneTask, laterTask } from '../../store/hopViec';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
@@ -22,7 +20,6 @@ import { Side } from './Side';
 import { useHop } from './useHop';
 import './hop-viec.css';
 
-type BulkSheet = 'label' | 'date' | null;
 
 /** Trang Hộp việc cho cả máy tính và điện thoại: Đang chờ, Để sau, Đã xong (?xem=), Danh sách, Bảng, Dọn. */
 export function HopViecPage() {
@@ -30,13 +27,11 @@ export function HopViecPage() {
   const { xem, view, mobile, navigate } = h;
   const cap = useRef<CaptureApi>(null);
   const patchTask = useStore((s) => s.patchTask);
-  const patchTasks = useStore((s) => s.patchTasks);
   const removeTask = useStore((s) => s.removeTask);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [planId, setPlanId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [cur, setCur] = useState<string | null>(null);
-  const [bulk, setBulk] = useState<BulkSheet>(null);
   const [manage, setManage] = useState(false);
 
   const byId = (id: string | null) => (id ? h.data.tasks.find((t) => t.id === id) ?? null : null);
@@ -135,12 +130,6 @@ export function HopViecPage() {
   const allSel = order.length > 0 && order.every((t) => h.sel.has(t.id));
   const menuTask = byId(menuId);
   const planTask = byId(planId);
-  const ids = [...h.sel];
-  const done = (fn: () => void) => () => {
-    fn();
-    h.clearSel();
-    setBulk(null);
-  };
 
   return (
     <div className={'hv' + (h.isSelecting ? ' selecting' : '') + (xem !== 'cho' ? ' arch' : '') + ` v-${xem === 'cho' ? view : 'list'}`}>
@@ -156,7 +145,7 @@ export function HopViecPage() {
             </button>
           </div>
         ) : (
-          <Head h={h} onManage={() => setManage(true)} onLabel={() => setBulk('label')} />
+          <Head h={h} onManage={() => setManage(true)} />
         )}
         {!selectingM && xem === 'cho' && view !== 'don' && <Capture ref={cap} h={h} />}
         {xem === 'cho' && view === 'list' && (
@@ -167,37 +156,12 @@ export function HopViecPage() {
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}
       </div>
       {(xem !== 'cho' || view !== 'don') && <Side h={h} onDon={() => h.setView('don')} onManage={() => setManage(true)} />}
-      {xem === 'cho' && view === 'list' && h.isSelecting && <BulkBar h={h} onLabel={() => setBulk('label')} onDate={() => setBulk('date')} />}
+      {xem === 'cho' && view === 'list' && h.isSelecting && <BulkBar h={h} />}
 
       <TaskMenuSheet task={menuTask} onClose={() => setMenuId(null)} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onDetail={(t) => setEditId(t.id)} />
       <PlanSheet task={planTask} onClose={() => setPlanId(null)} />
       {editId && <TaskForm key={editId} taskId={editId} onClose={() => setEditId(null)} />}
       <ManageLabels open={manage} onClose={() => setManage(false)} />
-      <Sheet open={bulk === 'label'} onClose={() => setBulk(null)} title={h.sel.size ? `Đổi nhãn cho ${h.sel.size} việc` : 'Lọc theo nhãn'}>
-        <div className="ts">
-          <div className="ts-acts one">
-            {h.data.labels.map((l) => (
-              <button key={l.id} type="button" onClick={h.sel.size ? done(() => patchTasks(ids, { labelId: l.id }, `Đã đổi nhãn ${ids.length} việc`)) : () => { h.patchFilter({ label: h.filter.label === l.id ? null : l.id }); setBulk(null); }}>
-                <i className="ts-dot" style={{ background: l.color }} />
-                <span>{l.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </Sheet>
-      <Sheet open={bulk === 'date'} onClose={() => setBulk(null)} title={`Đặt ngày làm cho ${h.sel.size} việc`}>
-        <div className="ts">
-          {!mobile && <p className="ts-q">Việc vẫn nằm trong Hộp việc, kèm ngày định làm. Chọn giờ cụ thể sau.</p>}
-          <div className="ts-acts one">
-            {([[0, 'Hôm nay'], [1, 'Mai'], [3, '+3 ngày'], [7, 'Tuần sau']] as const).map(([n, name]) => (
-              <button key={n} type="button" onClick={done(() => setDateFor(ids, addDays(h.today, n), h.today))}>
-                <span>{name}</span>
-                <small>{fmtDateShort(addDays(h.today, n), h.today)}</small>
-              </button>
-            ))}
-          </div>
-        </div>
-      </Sheet>
     </div>
   );
 }
