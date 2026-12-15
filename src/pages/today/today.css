@@ -186,7 +186,7 @@ html[data-ngam] .m-nav,html[data-ngam] .m-head{visibility:hidden}
   .hn-next .cue{display:none}
   /* tên việc hoặc "Xem lịch ngày mai" xuống hai dòng nếu cần, không bị cắt bằng dấu ba chấm */
   .hn-next{padding-right:12px}
-  .hn-next .peekTitle strong{font-size:18px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
+  .hn-next .peekTitle strong{font-size:18px;white-space:normal;overflow:hidden;text-overflow:clip;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .hn-next .peekTitle svg.i{align-self:flex-start;margin-top:2px}
   .hn-next .kicker{font-size:14px}
   .hn-garden{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;padding-left:16px;border-left:1px solid #ffffff40;min-height:62px}

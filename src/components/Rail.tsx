@@ -35,8 +35,10 @@ function RailLake() {
   const d = fromIso(today);
   return (
     <div className="rail-lake" role="group" aria-label={`${WEEKDAY_NAME[weekday(today)]}, ${d.getDate()}/${d.getMonth() + 1}, ${fmtClock(now)}`}>
-      <div className="rl-d">{WEEKDAY_NAME[weekday(today)]} · {d.getDate()}/{d.getMonth() + 1}</div>
-      <div className="rl-tm"><b>{fmtClock(now)}</b><span>{CANH_LIST.find((c) => c.key === canh)?.ten}</span></div>
+      <div className="rl-tm">
+        <b>{fmtClock(now)}</b>
+        <span className="rl-meta"><span className="rl-d">{WEEKDAY_NAME[weekday(today)]} · {d.getDate()}/{d.getMonth() + 1}</span><span className="rl-c">{CANH_LIST.find((c) => c.key === canh)?.ten}</span></span>
+      </div>
       <svg className="rl-wv" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5Q10 0 20 5T40 5T60 5T80 5T100 5T120 5T140 5T160 5T180 5T200 5" /></svg>
     </div>
   );

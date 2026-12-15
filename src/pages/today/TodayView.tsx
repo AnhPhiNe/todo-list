@@ -217,13 +217,13 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       break;
     case 'viec-dau':
       nextKicker = 'Hộp việc';
-      nextTitle = 'Xem việc chưa xếp giờ';
+      nextTitle = unscheduled ? `${unscheduled} việc chưa xếp` : 'Mở Hộp việc';
       nextIcon = 'inbox';
       nextClick = () => nav('/hop-viec');
       break;
     case 'trong':
       nextKicker = 'Hộp việc';
-      nextTitle = unscheduled ? 'Xem việc chưa xếp giờ' : 'Ghi nhanh một việc';
+      nextTitle = unscheduled ? `${unscheduled} việc chưa xếp` : 'Ghi nhanh một việc';
       nextIcon = 'inbox';
       nextClick = () => (unscheduled ? nav('/hop-viec') : window.dispatchEvent(new Event('nhip:add')));
       break;
