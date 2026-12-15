@@ -43,6 +43,9 @@
 .tmOpts>button,.tmPickDate{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:#ffffff0a;color:#efe6f5;font:500 15px/1 var(--sans);white-space:nowrap;cursor:pointer}
 .tmOpts>button[aria-pressed=true]{color:var(--acc);font-weight:650}
 .tmOpts>button[aria-pressed=true]:after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc)}
+.tmOpts>button.tmLab[aria-pressed=true]{background:color-mix(in srgb,var(--c) 20%,transparent);color:#fff}
+.tmOpts>button.tmLab[aria-pressed=true]:after{display:none}
+.tmTick{flex:none;width:16px;height:16px;fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .tmOpts .acc{color:var(--acc)}
 .tmOpts .lname{max-width:60vw;overflow:hidden;text-overflow:ellipsis}
 .tmUnit{flex:none;align-self:center;padding-left:2px;color:#ffffff99;font-size:15px}

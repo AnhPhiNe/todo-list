@@ -423,6 +423,9 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                     key={l.id}
                     type="button"
                     aria-pressed={chips.labelId === l.id}
+                    className="tmLab"
+                    style={{ ['--c' as string]: l.color }}
+                    title={l.name}
                     onClick={() => {
                       touch('lab', chips.labelId === l.id ? null : l.id);
                       setRow(null);
@@ -430,6 +433,11 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                   >
                     <i className="tmDot" style={{ ['--c' as string]: l.color }} />
                     <span className="lname">{l.name}</span>
+                    {chips.labelId === l.id && (
+                      <svg className="tmTick" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12.5l4.5 4.5L19 7" />
+                      </svg>
+                    )}
                   </button>
                 ))}
                 <button type="button" className="acc" aria-label="Nhãn mới" onClick={() => setNewLabel(true)}>

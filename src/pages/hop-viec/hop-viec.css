@@ -210,7 +210,9 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-bulk-pick button span,.hv-labpick button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hv-bulk-pick button small{font-size:13px;color:var(--dim)}
 .hv-labpick{margin-top:4px;padding:2px 0 6px}
-.hv-labpick button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc);font-weight:650}
+.hv-labpick button[aria-pressed=true]{background:color-mix(in srgb,var(--lc) 20%,transparent);box-shadow:none;color:#fff;font-weight:650}
+.hv-labpick .ts-dot{background:var(--lc)}
+.hv-labpick .hv-tick{flex:none;width:16px;height:16px;fill:none;stroke:var(--lc);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){.hv-bulk-pick button:hover,.hv-labpick button:hover:not([aria-pressed=true]){background:#ffffff17}}
 .hv-bulk-pick button:focus-visible,.hv-labpick button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .hv-bulk button[aria-expanded=true]{background:#ffffff16;color:var(--acc)}

@@ -53,9 +53,14 @@ export function Dial({ h, withLabel }: { h: Hop; withLabel?: boolean }) {
       {withLabel && labOpen && (
         <div className="hv-labpick" id="hv-lab-pick" role="group" aria-label="Lọc theo nhãn">
           {h.data.labels.map((l) => (
-            <button key={l.id} type="button" aria-pressed={filter.label === l.id} onClick={() => { patchFilter({ label: filter.label === l.id ? null : l.id }); setLabOpen(false); }}>
-              <i className="ts-dot" style={{ background: l.color }} />
+            <button key={l.id} type="button" title={l.name} aria-pressed={filter.label === l.id} style={{ ['--lc' as string]: l.color }} onClick={() => { patchFilter({ label: filter.label === l.id ? null : l.id }); setLabOpen(false); }}>
+              <i className="ts-dot" />
               <span>{l.name}</span>
+              {filter.label === l.id && (
+                <svg className="hv-tick" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7" />
+                </svg>
+              )}
             </button>
           ))}
         </div>

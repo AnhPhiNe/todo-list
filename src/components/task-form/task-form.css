@@ -61,18 +61,16 @@
 .tf-days button[aria-pressed=true]{color:var(--acc);font-weight:700}
 .tf-days button[aria-pressed=true]::after{content:'';position:absolute;left:24%;right:24%;bottom:7px;height:2px;border-radius:2px;background:var(--acc)}
 
-/* ---------- nhãn: ô màu vuông có tên dưới, chọn có dấu tích ---------- */
-.tf-cols{display:flex;flex-wrap:wrap;gap:2px 0;margin-left:-2px}
-.tf-cols button{display:flex;flex-direction:column;align-items:center;gap:3px;width:56px;padding:4px 0 6px;border:0;border-radius:8px;background:none;color:#d8cfe3;font:400 12px/1.25 var(--sans);cursor:pointer}
-@media (hover:hover){.tf-cols button:hover{background:#ffffff0f}}
-.tf-cols button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tf-sw{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--c);font-style:normal}
-.tf-sw svg{display:none;width:15px;height:15px;fill:none;stroke:#1b1630;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.tf-cols button[aria-checked=true] .tf-sw svg{display:block}
-.tf-cols button[aria-checked=true]{color:#fff;font-weight:650}
-.tf-cols .tf-newlab-btn{color:var(--acc)}
-.tf-cols .tf-newlab-btn .tf-sw{background:none;box-shadow:inset 0 0 0 1.5px #ffffff55;color:var(--acc);font-size:20px;font-weight:400}
-@media (min-width:901px){.tf-cols button{width:64px;font-size:12.5px}}
+/* ---------- nhãn: chấm màu + tên nằm ngang, lưới tự xuống dòng; chọn = nền nhạt theo màu nhãn + dấu tích (không gạch chân) ---------- */
+.tf-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:2px;margin-left:-10px}
+.tf-cols button{display:flex;align-items:center;gap:10px;min-height:44px;min-width:0;padding:0 10px;border:0;border-radius:10px;background:none;color:#d8cfe3;font:500 15px var(--sans);text-align:left;cursor:pointer}
+@media (hover:hover){.tf-cols button:hover:not([aria-checked=true]){background:#ffffff10;color:#fff}}
+.tf-cols button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-sw{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
+.tf-cols button[aria-checked=true]{background:color-mix(in srgb,var(--c) 20%,transparent);color:#fff;font-weight:600}
+.tf-tick{flex:none;width:16px;height:16px;margin-left:auto;fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tf-cols .tf-newlab-btn{color:var(--acc);font-weight:600}
+@media (max-width:360px){.tf-cols{margin-left:-8px}.tf-cols button{padding:0 8px}}
 
 /* ---------- nút chữ ---------- */
 .tf-tx{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font:600 15px/1.2 var(--sans);color:var(--soft);cursor:pointer;white-space:nowrap}

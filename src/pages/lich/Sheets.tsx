@@ -83,6 +83,11 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
             >
               <i />
               <span>{lb.name}</span>
+              {lb.id === t.labelId && (
+                <svg className="lc-tick" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7" />
+                </svg>
+              )}
             </button>
           ))}
         </div>
