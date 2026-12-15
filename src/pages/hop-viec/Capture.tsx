@@ -6,12 +6,13 @@ import { splitLines } from '../../lib/hopViec';
 import { remindChip } from '../../lib/reminders';
 import { repeatSummary } from '../../store/repeat';
 import { addDays, fmtClock, fmtDateShort, fmtDuration } from '../../lib/time';
-import { useMedia } from '../../lib/useMedia';
+import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { useStore } from '../../store/store';
 import { addManyTasks } from '../../store/hopViec';
 import { Button } from '../../ui/Button';
 import { HI } from './icons';
 import type { Hop } from './useHop';
+import '../../mobile/them-viec-m.css';
 
 export interface CaptureApi {
   focus: () => void;
@@ -31,6 +32,7 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
   const ta = useRef<HTMLTextAreaElement>(null);
   const addQuickTask = useStore((s) => s.addQuickTask);
   const plantToday = h.sp.get('n') === 'today';
+  const mobile = useMedia(MOBILE_Q);
   const tiny = useMedia('(max-width: 360px)');
   const small = useMedia('(max-width: 840px)');
   const still = useMedia('(prefers-reduced-motion: reduce)');
@@ -82,19 +84,25 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
     el.style.height = `${Math.min(el.scrollHeight, cap)}px`;
   };
   useEffect(grow, [text]);
+  // điện thoại: không còn ô gõ tại chỗ, mọi lối thêm việc mở bảng Thêm việc dùng chung (MobileShell nghe nhip:add)
+  const openSheet = (t?: string) => window.dispatchEvent(new CustomEvent('nhip:add', { detail: { ...(t ? { text: t } : {}), ...(plantToday ? { today: true } : {}) } }));
   useImperativeHandle(ref, () => ({
     focus: () => {
+      if (mobile) return openSheet();
       ta.current?.focus();
       ta.current?.scrollIntoView({ block: 'center' });
     },
     fill: (s) => {
+      if (mobile) return openSheet(s);
       setText(s);
       ta.current?.focus();
     },
   }));
   useEffect(() => {
-    if (h.sp.get('n')) ta.current?.focus();
-  }, [h.sp]);
+    if (!h.sp.get('n')) return;
+    if (mobile) openSheet();
+    else ta.current?.focus();
+  }, [h.sp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lines = useMemo(() => splitLines(text), [text]);
   const items = useMemo(
@@ -122,6 +130,17 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
     if (res.added) setText('');
   };
   const drop = (i: number) => setText(lines.filter((_, k) => k !== i).join('\n'));
+
+  if (mobile) {
+    return (
+      <div className="hv-capwrap hv-capwrap--m">
+        <button type="button" className="hv-addrow" data-tour="add" aria-label="Thêm việc" onClick={() => openSheet()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <span>Thêm việc…</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="hv-capwrap">

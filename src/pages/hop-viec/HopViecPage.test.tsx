@@ -67,7 +67,18 @@ describe('cột phải cố định ở cả ba chế độ xem (máy tính)', (
 describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộp việc trên %s', (_n, mobile) => {
   beforeEach(() => mq(mobile));
 
-  it('dán 3 dòng thì xem trước, một lần thêm hết, một lần hoàn tác', () => {
+  it.runIf(mobile)('điện thoại: một dòng "Thêm việc…" thay ô ghi nhanh, không còn nút ? và thẻ mẹo; chạm dòng mở bảng Thêm việc dùng chung', () => {
+    const open = vi.fn();
+    window.addEventListener('nhip:add', open);
+    renderPage();
+    expect(screen.queryByRole('textbox', { name: 'Ghi nhanh việc' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cách gõ nhanh' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    window.removeEventListener('nhip:add', open);
+  });
+
+  it.runIf(!mobile)('dán 3 dòng thì xem trước, một lần thêm hết, một lần hoàn tác', () => {
     renderPage();
     const box = screen.getByRole('textbox', { name: 'Ghi nhanh việc' });
     fireEvent.change(box, { target: { value: '- Gửi email cho thầy 15p\n• Mua sữa\n1. Đọc paper 60p' } });

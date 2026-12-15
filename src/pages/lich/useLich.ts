@@ -501,8 +501,8 @@ export function useLich() {
       const start = nextFreeIn(blockedOnLatest(t0), t0, t0, n0, 30, from) ?? 1200;
       actions.openAdd(t0, start);
     },
-    /** Thêm việc từ một câu đã hiểu (cùng đường với ô thêm nhanh: store.addQuickTask, việc lặp tạo chuỗi). Một bước hoàn tác. */
-    addQuick: (parsed: QuickAddResult, date: IsoDate, start: number, duration: number): boolean => {
+    /** Thêm việc từ một câu đã hiểu (cùng đường với ô thêm nhanh: store.addQuickTask, việc lặp tạo chuỗi). Một bước hoàn tác. `keepFocus`: không chuyển focus sang khối vừa thêm. */
+    addQuick: (parsed: QuickAddResult, date: IsoDate, start: number, duration: number, keepFocus = false): boolean => {
       const { td: t0, view: v, days: ds } = L.current;
       const hit = parsed.repeat ? [] : hitsAt(blockedOnLatest(date), { id: '', date, start, duration });
       const res = useStore.getState().addQuickTask({ ...parsed, duration }, date, start);
@@ -520,7 +520,8 @@ export function useLich() {
         setSelDay(date);
         setView('d');
       } else if (!ds.includes(date)) setSelDay(date);
-      if (!parsed.repeat) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`.pg-lich .ev[data-id="${res}"]`)?.focus()));
+      // keepFocus: bảng Thêm việc trên điện thoại còn mở để thêm tiếp, không giật focus khỏi ô gõ (bàn phím không tụt)
+      if (!parsed.repeat && !keepFocus) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`.pg-lich .ev[data-id="${res}"]`)?.focus()));
       return true;
     },
     /** Mở biểu mẫu đầy đủ "Thêm lịch mới" (lặp, ghi chú, bước nhỏ, nhắc…), có thể điền sẵn từ câu đã gõ. */

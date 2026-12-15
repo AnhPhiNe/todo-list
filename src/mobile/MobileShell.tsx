@@ -35,7 +35,8 @@ import { pageShowsUnscheduledCount } from '../lib/labels';
 
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
-import { MobileQuickTaskSheet } from './MobileQuickTaskSheet';
+import { MobileAddSheet, useAddSheetOpen, type AddDetails } from './MobileAddSheet';
+import { TaskForm } from '../components/task-form/TaskForm';
 import { isBarToast } from '../components/Toast';
 import './mobile.css';
 import './mobile-moi.css';
@@ -152,7 +153,10 @@ export function MobileShell() {
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  /** bảng Thêm việc dùng chung (mở bằng nút Thêm ở dock hoặc sự kiện nhip:add); `text` là chữ điền sẵn */
+  const [add, setAdd] = useState<{ text?: string; today?: boolean } | null>(null);
+  const [detail, setDetail] = useState<AddDetails | null>(null);
+  const addSheetOpen = useAddSheetOpen((s) => s.open > 0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
@@ -195,7 +199,10 @@ export function MobileShell() {
 
   // "Thêm việc" từ trang (nút ở Hôm nay, bảng Lịch hôm nay) dùng chung bảng thêm nhanh của khung
   useEffect(() => {
-    const on = () => setAddOpen(true);
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ text?: string; today?: boolean } | undefined>).detail;
+      setAdd({ ...(d?.text ? { text: d.text } : {}), ...(d?.today ? { today: true } : {}) });
+    };
     window.addEventListener('nhip:add', on);
     return () => window.removeEventListener('nhip:add', on);
   }, []);
@@ -311,7 +318,7 @@ export function MobileShell() {
         ].map((t) => {
           if (!t.path) {
             return (
-              <button key="add" type="button" className="m-tab m-tab--add" data-tour="add" aria-label="Thêm việc nhanh" onClick={() => setAddOpen(true)}>
+              <button key="add" type="button" className="m-tab m-tab--add" data-tour="add" aria-label="Thêm việc nhanh" onClick={() => setAdd({})}>
                 <MIcon name={t.icon} size={20} />
                 <span>{t.label}</span>
               </button>
@@ -327,7 +334,19 @@ export function MobileShell() {
           );
         })}
       </nav>}
-      {addOpen && <MobileQuickTaskSheet today={today()} destination={isToday ? 'today' : 'inbox'} onClose={() => setAddOpen(false)} />}
+      {add && (
+        <MobileAddSheet
+          today={today()}
+          destination={isToday || add.today ? 'today' : 'inbox'}
+          {...(add.text ? { initialText: add.text } : {})}
+          onClose={() => setAdd(null)}
+          onDetails={(init) => {
+            setAdd(null);
+            setDetail(init);
+          }}
+        />
+      )}
+      {detail && <TaskForm initial={detail} onClose={() => setDetail(null)} />}
 
       <BottomSheet open={moreOpen} onClose={closeMore} label="Menu">
         <div className="m-sheet-body m-hub-body">
@@ -470,7 +489,7 @@ export function MobileShell() {
         </Suspense>
       </BottomSheet>
 
-      {toast && !settingsOpen && !(pathname === '/lich' && isBarToast(toast)) && (
+      {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && (
         <div
           className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
