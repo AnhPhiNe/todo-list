@@ -346,3 +346,20 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 .hv-opt svg{color:var(--acc)}
 .hv-opt.bad,.hv-opt.bad svg{color:#ffb3a3}
 @media (max-width:900px){body:has(.hv.selecting) .m-nav{display:none}.hv.selecting{padding-bottom:calc(66px + max(8px,env(safe-area-inset-bottom)) + 40px)}}
+
+/* Dọn trên màn thấp (≤700px cao): thu thẻ và khoảng cách để hai hàng nút và "Bỏ qua, tính sau" nằm trên dock */
+@media (max-width:900px) and (max-height:700px){
+  .hv-don{gap:6px;margin-top:0}
+  .hv-don-top{min-height:44px}
+  .hv-dcard{min-height:0;padding:12px 16px}
+  .hv-dcard h3{margin:6px 0 4px;font-size:20px;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+  .hv-dcard .hv-q,.hv-ask{display:none}
+  .hv-dacts{gap:4px}
+  .hv-dacts button{min-height:64px;padding:4px 2px;gap:3px;font-size:12.5px}
+  .hv-dacts .orb{width:40px;height:40px}
+  .hv-link.skip{margin-top:-2px}
+  #hv-dhint{margin:0;font-size:12.5px}
+  .hv.v-don{padding-top:6px}
+}
+.hv-opt:disabled{opacity:.4}
+.hv-opt[aria-pressed=true]{color:var(--acc)}

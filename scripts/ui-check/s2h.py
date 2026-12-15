@@ -149,7 +149,7 @@ def main():
                         pg.goto(f'{base}{path}?d={day}&t={t}&reset=1&canh=sunset', wait_until='load', timeout=40000)
                         pg.wait_for_timeout(900)
                         pg.evaluate(SETUP_JS, [tasks, series, LONGLAB if nmk == 'dai' else 'Dự án'])
-                        pg.goto(f'{base}{path}?d={day}&t={t}&canh=sunset' + ('&v=d' if path == '/lich' else ''), wait_until='load', timeout=40000)
+                        pg.goto(f'{base}{path}?d={day}&t={t}&canh=sunset' + ('&v=' + {'lich-thang': 'm', 'lich-3ngay': '3', 'lich-3ngay-dai': '3'}.get(st, 'd') if path == '/lich' else ''), wait_until='load', timeout=40000)
                         pg.wait_for_timeout(1300)
                         run_state(pg, st, n, w, h)
                         pg.wait_for_timeout(600)
