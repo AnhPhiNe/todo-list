@@ -270,3 +270,4 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-lighten .u-sheet-b{gap:6px;padding-top:2px}
 .hn-lighten .u-sheet-f{flex-direction:column;align-items:stretch;gap:0;padding-top:8px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 .hn-lead--1{max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:-8px 0 14px}
+.hn-hrow-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}

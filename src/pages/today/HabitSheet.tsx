@@ -52,7 +52,7 @@ export function HabitSheet({ open, onClose, today, onNew, onOpenPage }: { open: 
               >
                 <Flower on={on} />
                 <span className="hn-hrow-n">{h.name}</span>
-                <span className="hn-hrow-s">{on ? 'Đã xong' : 'Chưa xong'}</span>
+                {on && <span className="hn-hrow-s">Đã xong</span>}
                 {on && <Icon name="check" />}
               </Row>
             );

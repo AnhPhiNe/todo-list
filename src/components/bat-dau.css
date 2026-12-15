@@ -34,3 +34,11 @@
 .bdAsk svg{width:16px;height:16px}
 .bd-sheet .bdHideB{color:var(--ink)}
 @media (max-width:420px){.bd-sheet .u-sheet-f{flex-wrap:wrap}}
+
+/* điện thoại: dải Bắt đầu một dòng, ✕ luôn nằm cuối dòng (không rớt xuống hàng dưới khi tên bước dài, kể cả ở 320px) */
+@media (max-width:900px){
+  .bdLine{flex-wrap:nowrap;align-self:stretch;margin-right:-6px}
+  .bdOpen{min-width:0;flex:0 1 auto}
+  .bdOpen b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .bdX{margin-left:auto}
+}

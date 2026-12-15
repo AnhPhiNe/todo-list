@@ -158,3 +158,4 @@
 @media (prefers-reduced-motion:reduce){.tf-chk::before,.tf-more-t{flex:none;white-space:nowrap}
 .tf-chev{flex:none}
 .tf-chev svg{transition:none}}
+@media (max-width:900px){.tf-opts button{min-width:44px}}

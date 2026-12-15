@@ -72,7 +72,7 @@ export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () =>
           {free.length ? (
             <div className="ts-row">
               {free.map((s, i) => (
-                <button key={s} type="button" className={'ts-slot' + (tight ? ' muted' : '')} onClick={(e) => pick(today, s, e.currentTarget)} aria-keyshortcuts={String(i + 1)}>
+                <button key={s} type="button" className="ts-slot" onClick={(e) => pick(today, s, e.currentTarget)} aria-keyshortcuts={String(i + 1)}>
                   {fmtClock(s)}–{fmtClock(s + t.duration)}
                 </button>
               ))}
