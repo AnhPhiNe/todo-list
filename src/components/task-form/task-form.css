@@ -242,3 +242,15 @@
 .tf-sheet .u-sheet-f{padding:14px 28px calc(16px + env(safe-area-inset-bottom));background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-top:1px solid var(--hair)}
 @media (max-width:900px){.tf-sheet .u-sheet-f{padding:12px 18px calc(14px + env(safe-area-inset-bottom))}}
 
+
+/* Khi nào: một nhóm phân đoạn có viền (như Xếp lịch); chọn = nền trung tính, chữ trắng đậm, không màu đào */
+.tf .tf-opts[aria-label="Khi nào"]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:0;padding:4px;border:1px solid #ffffff2e;border-radius:12px}
+.tf .tf-opts[aria-label="Khi nào"] button{--p:4px;min-width:0;min-height:44px;flex:none;border-radius:9px;background:none;box-shadow:none;font-size:15px;white-space:nowrap}
+.tf .tf-opts[aria-label="Khi nào"] button[aria-pressed=true]{background:#ffffff26;box-shadow:none;color:#fff;font-weight:650}
+@media (max-width:420px){.tf .tf-opts[aria-label="Khi nào"]{gap:2px;padding:3px}.tf .tf-opts[aria-label="Khi nào"] button{font-size:14px}}
+@media (max-width:340px){.tf .tf-opts[aria-label="Khi nào"] button{font-size:13px;--p:2px}}
+/* Thời lượng: chữ thường, không viền ở ô chưa chọn; chọn = nền nhạt trung tính, chữ trắng đậm */
+.tf .tf-opts[aria-label="Thời lượng"] button{min-height:44px;min-width:44px;background:none;box-shadow:none}
+@media (hover:hover){.tf .tf-opts[aria-label="Thời lượng"] button:not([aria-pressed=true]):hover{background:#ffffff10}}
+.tf .tf-opts[aria-label="Thời lượng"] button[aria-pressed=true]{background:#ffffff1f;box-shadow:none;color:#fff;font-weight:650}
+.tf-sheet .u-sheet-f button{min-width:44px}

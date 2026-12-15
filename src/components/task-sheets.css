@@ -101,3 +101,8 @@
 @media (hover:hover){.tm-tool:hover{background:#ffffff12;color:#fff}.tm-tool.bad:hover{background:#ffb3a31a}}
 @media (prefers-reduced-motion:reduce){.tm-chev{transition:none}}
 @media (max-width:360px){.tm-main{gap:0}.tm-main button{gap:6px}.tm-cta{padding:0 12px;font-size:15px}.tm-act{padding:0 8px;font-size:15px}.tm-main svg{width:16px;height:16px}.tm-exp{padding-left:0}.tm-tool{font-size:12px}.tm-tools{gap:0}}
+/* chân bảng ĐẶC, đúng màu thân bảng (không dải riêng, nội dung cuộn xuống dưới sạch). Máy tính: bảng và chân cùng một màu đặc; điện thoại: màu đáy của mặt bảng. */
+:root{--sheet-solid:color-mix(in srgb,rgb(from var(--panel) r g b) 75%,#000)}
+.u-sheet.ts-m:not(.u-sheet--m),.u-sheet.tf-sheet:not(.u-sheet--m){background:var(--sheet-solid)}
+.ts-m:not(.u-sheet--m) .u-sheet-f,.tf-sheet:not(.u-sheet--m) .u-sheet-f{background:var(--sheet-solid)}
+.u-sheet--m.ts-m .u-sheet-f,.u-sheet--m.tf-sheet .u-sheet-f{background:#0b1325;-webkit-backdrop-filter:none;backdrop-filter:none}
