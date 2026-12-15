@@ -35,11 +35,11 @@
 .ts-err,.ts-warnline{margin:8px 0 0;font-size:14px;line-height:1.45}
 .ts-err{color:#ffb3a3}
 .ts-warnline{color:#ffd6cc}
-.ts-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:14px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 16px var(--sans)}
-.ts-go:disabled{background:#ffffff14;color:#ffffffa6;cursor:default}
-@media (hover:hover){.ts-go:hover:not(:disabled){filter:brightness(1.06)}}
+.ts .ts-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:14px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 16px var(--sans)}
+.ts .ts-go:disabled{background:#ffffff14;color:#ffffffa6;cursor:default}
+@media (hover:hover){.ts .ts-go:hover:not(:disabled){filter:brightness(1.06)}}
 .ts button:focus-visible,.ts input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-@media (max-width:340px){.ts-sug .ts-slot span{font-size:14px}.ts-days .ts-slot{font-size:14px}.ts-time .u-input{width:4.6em;padding:0 6px}.ts-time{gap:6px}}
+@media (max-width:340px){.ts-sug{gap:6px}.ts-sug .ts-slot span{font-size:13px;letter-spacing:-.01em}.ts-days .ts-slot{font-size:14px}.ts-time .u-input{width:4.6em;padding:0 6px}.ts-time{gap:6px}}
 /* điện thoại: giờ gợi ý xếp lưới đều, không lẻ ô (3 giờ: 3 cột; 4 giờ: 2 cột) */
 @media (max-width:480px){
   .ts-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}

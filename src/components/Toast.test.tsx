@@ -31,6 +31,7 @@ describe('Toast không đè lên bảng đang mở', () => {
     // thông báo do hành động trong bảng đang mở vẫn hiện (phản hồi cho việc vừa làm)
     act(() => useStore.getState().say('Đổi nhãn'));
     expect(screen.getByText('Đổi nhãn')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveClass('toast--over'); // dời lên đầu màn hình, không che bảng
     act(() => screen.getByText('đóng và báo').click());
     expect(screen.getByText('Đã xếp xong')).toBeInTheDocument();
   });
