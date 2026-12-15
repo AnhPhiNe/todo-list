@@ -1,39 +1,36 @@
-/* Nhịp · Dải "Bắt đầu" ở đầu Hôm nay: dải mảnh phẳng trong trang, 4 bông hoa. Giá trị đo ở mockup bat-dau.css. */
-.bdStrip{--bdAcc:var(--acc);position:relative;z-index:2;display:flex;align-items:center;gap:6px 18px;max-width:780px;min-height:52px;margin:6px 0 4px;padding:0 4px 0 18px;border-radius:14px;
-  background:var(--panel);-webkit-backdrop-filter:blur(22px) saturate(1.2);backdrop-filter:blur(22px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge);color:var(--ink);font-size:15px}
-.bdHead{display:flex;align-items:center;gap:14px;min-width:0}
-.bdT{font-weight:600;white-space:nowrap}
-.bdT em{font-style:normal;color:var(--dim);font-weight:500}
-.bdFl{display:flex;align-items:center;gap:7px}
-.bdFl svg{width:22px;height:22px;flex:none;color:var(--dim)}
-.bdFl svg.on{color:var(--bdAcc)}
-.bdDone{min-width:0;font-weight:500}
-.bdStrip button{font:inherit;background:none;border:0;box-shadow:none;text-shadow:none;cursor:pointer}
-.bdNext{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 10px;margin-left:-4px;border-radius:10px;color:var(--bdAcc);font-weight:600;white-space:nowrap}
-.bdNext svg{width:16px;height:16px;flex:none}
-.bdNext:hover,.bdAsk:hover,.bdX:hover{background:#ffffff14}
-.bdAsk{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 10px;border-radius:10px;color:var(--dim);white-space:nowrap}
+/* Nhịp · "Bắt đầu" ở Hôm nay: một dòng chữ nhỏ không khung dưới "N/M việc đã xong", chạm mở bảng 4 bước. Giá trị theo mockup bat-dau-a / bat-dau-bang. */
+.bdLine{display:flex;align-items:center;flex-wrap:wrap;gap:0 2px;align-self:flex-start;max-width:100%;min-height:44px;margin:0 0 0 -8px;font-size:14.5px;color:#e6dcee;text-shadow:var(--hn-shadow,none)}
+.bdLine>button{font:inherit;color:inherit;background:none;border:0;box-shadow:none;text-shadow:none;cursor:pointer}
+.bdOpen{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;border-radius:8px;white-space:nowrap}
+.bdOpen i{font-style:normal;color:#ffffff66}
+.bdOpen b{font-weight:650;color:var(--acc)}
+.bdOpen svg{width:15px;height:15px;flex:none;color:var(--acc)}
+.bdOpen:hover,.bdX:hover{background:#ffffff12}
+.bdDone{padding:0 8px;font-weight:500}
+.bdX{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border-radius:8px;color:#d0c6dd}
+.bdX svg{width:16px;height:16px}
+.bdLine>:is(button,a):focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+
+/* bảng 4 bước: thẻ nhỏ giữa màn ở máy tính, bảng đáy ở điện thoại (Sheet lo phần đó) */
+.u-scrim:has(> .bd-sheet){justify-content:center;align-items:center}
+.u-sheet.bd-sheet:not(.u-sheet--m){width:520px;height:auto;max-height:88vh;border-radius:16px;box-shadow:inset 0 0 0 1px var(--panelEdge),0 18px 40px -18px #000c;overflow:hidden}
+.bd-sheet .u-sheet-b{gap:0}
+.bdSub{margin:0 0 12px;font-size:15px;line-height:1.5;color:var(--dim)}
+.bdSub b{color:var(--ink);font-weight:600}
+.bdSteps{margin:0;padding:0;list-style:none}
+.bdSteps li{display:flex;align-items:center;gap:14px;min-height:60px;border-bottom:1px solid var(--hair)}
+.bdSteps .mk{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;box-shadow:inset 0 0 0 1.5px #ffffff66;color:var(--accInk)}
+.bdSteps .mk svg{width:16px;height:16px;stroke-width:3;display:none}
+.bdSteps .done .mk{background:var(--acc);box-shadow:none}
+.bdSteps .done .mk svg{display:block}
+.bdSteps .t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.bdSteps .t b{font-weight:600;font-size:16.5px}
+.bdSteps .t small{font-size:13.5px;color:var(--dim)}
+.bdSteps .done .t b{color:#d0c6dd;font-weight:500;text-decoration:line-through;text-decoration-color:#ffffff55}
+.bdSteps button{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--acc);font:650 15.5px var(--sans);white-space:nowrap;cursor:pointer}
+.bdSteps button svg{width:15px;height:15px}
+.bdSteps button:hover,.bdAsk:hover{background:#ffffff14}
+.bdAsk{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;margin-top:8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--dim);font:500 15px var(--sans);cursor:pointer}
 .bdAsk svg{width:16px;height:16px}
-.bdX{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:10px;color:var(--dim);padding:0}
-.bdX svg{width:18px;height:18px}
-.bdStrip :is(button,a):focus-visible{outline:2px solid var(--bdAcc);outline-offset:1px}
-.bdStrip.fin .bdX{margin-left:auto}
-@media (max-width:840px){
-  .bdStrip{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head x" "next x";gap:0 4px;max-width:none;margin:4px 0 8px;padding:4px 0 4px 16px}
-  .bdHead{grid-area:head;min-height:44px}
-  .bdNext{grid-area:next;justify-self:start;margin-left:-10px}
-  .bdX{grid-area:x;align-self:start}
-  .bdAsk{display:none}
-  .bdStrip.fin{grid-template-areas:"head x"}
-  .bdStrip.fin .bdHead{flex-wrap:wrap;gap:0 12px}
-}
-@media (max-width:840px) and (min-width:361px){
-  .bdStrip{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"head next x";min-height:52px;padding:0 0 0 14px}
-  .bdStrip.fin{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head x"}
-  .bdHead{min-height:48px;gap:10px}
-  .bdFl{gap:4px}.bdFl svg{width:21px;height:21px}
-  .bdPre{display:none}
-  .bdNext{justify-self:end;margin:0 0 0 10px;padding:0 8px}
-  .bdX{align-self:center}
-}
-@media (max-width:360px){.bdFl{gap:5px}.bdFl svg{width:20px;height:20px}.bdHead{gap:10px}}
+.bd-sheet .bdHideB{color:var(--ink)}
+@media (max-width:420px){.bd-sheet .u-sheet-f{flex-wrap:wrap}}

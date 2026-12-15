@@ -287,7 +287,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       )}
 
       <div className="hn-main">
-        <BatDauStrip />
         <section className="hn-hero">
           {mobile && (
             <div className="hn-meta hn-meta--m">
@@ -308,6 +307,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
               </span>
             </button>
           )}
+          <BatDauStrip />
           {m.nudge && (
             <p className="hn-nhac">
               <span className="dot" aria-hidden="true" />
