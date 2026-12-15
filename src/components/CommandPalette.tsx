@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { isRealEnter } from '../lib/keys';
 import { parseQuickAdd, quickTaskSchedule } from '../lib/quickadd';
-import { today, nowMinutes, fmtDuration } from '../lib/time';
+import { today, nowMinutes, fmtDuration, fmtDateShort, fmtClock } from '../lib/time';
 import { SCHEDULE_LABEL, UNSCHEDULED } from '../lib/labels';
 import { askAgent } from '../lib/agentActions';
 import { foldVi } from '../lib/fold';
@@ -18,6 +18,8 @@ interface Item {
   section: string;
   label: string;
   hint?: string;
+  /** dòng phụ nhỏ dưới tên (ngày, giờ) */
+  sub?: string;
   icon?: IconName;
   dot?: string;
   tone?: 'gold' | 'ai' | 'rose' | 'mint';
@@ -89,6 +91,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           section: 'Công việc',
           label: t.title,
           hint: t.status === 'done' ? 'Đã xong' : fmtDuration(t.duration),
+          sub: [t.date ? fmtDateShort(t.date) : '', t.start !== undefined ? fmtClock(t.start) : ''].filter(Boolean).join(' · ') || undefined,
           dot: labelOf(t.labelId)?.color,
           run: go(taskLink(t)),
         }),
@@ -209,7 +212,14 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                       </span>
                     )
                   ) : null}
-                  <span>{it.label}</span>
+                  {it.sub ? (
+                    <span className="nmod-tx">
+                      <span>{it.label}</span>
+                      <em>{it.sub}</em>
+                    </span>
+                  ) : (
+                    <span>{it.label}</span>
+                  )}
                   {it.hint && <small>{it.hint}</small>}
                 </button>
               );
