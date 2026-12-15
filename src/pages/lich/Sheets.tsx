@@ -67,13 +67,24 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
       }
     >
       <div className="lc-top" style={{ ['--c' as string]: label.color }}>
-        <h3 className={done ? 'done' : undefined}>{t.title}</h3>
-        <p>
-          {fmtDateLong(t.date, td)}
-          {ev && ` · ${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}`} · {fmtDuration(t.duration)}
+        <h3 className={done ? 'done' : undefined} title={t.title}>
+          {t.title}
+        </h3>
+        <p className="lc-when">
+          <span>{fmtDateLong(t.date, td)}</span>
+          {ev && (
+            <>
+              {' · '}
+              <span>{`${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}`}</span>
+            </>
+          )}
+          {' · '}
+          <span>{fmtDuration(t.duration)}</span>
         </p>
         <p className="lc-meta">
-          <span className="lc-lab">{label.name}</span>
+          <span className="lc-lab" title={label.name}>
+            {label.name}
+          </span>
           {series && (
             <span>
               <Icon name="repeat" /> {repeatSummary(series, t.repeatOn)}
@@ -101,13 +112,17 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
         <Choice icon="trash" tone="danger" title={repeat && !done ? 'Xóa…' : 'Xóa'} onClick={() => api.remove(t.id)} />
       </div>
       <details className="lc-more">
-        <summary>Thêm</summary>
+        <summary>
+          <span>Thêm tùy chọn</span>
+          <Icon name="chevD" />
+        </summary>
         <div className="lc-acts">
           <Choice icon="layers" title="Nhân bản sang mai" onClick={run(() => api.duplicate(t.id))} />
           {timed && !repeat && <Choice icon="later" title="Bỏ giờ, giữ ngày" onClick={() => api.unplace(t.id, true) && close()} />}
           {repeat && series && <Choice icon="repeat" title="Dừng lặp" onClick={run(() => useStore.getState().stopRepeat(series.id))} />}
           {repeat && !done && <Choice icon="x" title="Bỏ qua kỳ này" onClick={run(() => useStore.getState().removeTask(t.id))} />}
         </div>
+        <p className="lc-cl">Nhãn</p>
         <div className="lc-chips" role="group" aria-label="Đổi nhãn nhanh">
           {data.labels.map((lb) => (
             <button
@@ -116,12 +131,15 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
               className={'lc-chip' + (lb.id === t.labelId ? ' on' : '')}
               aria-pressed={lb.id === t.labelId}
               style={{ ['--c' as string]: lb.color }}
+              title={lb.name}
               onClick={() => api.setLabel(t.id, lb.id)}
             >
-              <i /> {lb.name}
+              <i />
+              <span>{lb.name}</span>
             </button>
           ))}
         </div>
+        <p className="lc-cl">Thời lượng</p>
         <div className="lc-chips" role="group" aria-label="Đổi thời lượng nhanh">
           {QUICK_DURS.filter((m) => (t.start ?? 0) + m <= 1440).map((m) => (
             <button
@@ -182,7 +200,10 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
     ['chevR', 'Hôm sau', 1, 0],
   ];
   return (
-    <Sheet open onClose={close} title={`Dời “${t.title}”`}>
+    <Sheet open onClose={close} title="Dời việc">
+      <p className="lc-of" title={t.title}>
+        {t.title}
+      </p>
       <div className="lc-grid2">
         {rows.map(([ic, label, dd, mm]) => (
           <button key={label} type="button" className="lc-pill" onClick={() => go(addDays(t.date!, dd), Math.max(0, Math.min(1440 - t.duration, t.start! + mm)))}>
@@ -555,7 +576,8 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
       }
     >
       <p className="lc-lead">
-        Đã xếp <b>{fmtDuration(plan.load)}</b>, quá sức chứa {fmtDuration(plan.load - CAP)}. Dời vài việc sang <b>{dayWord(plan.to, td, wk(plan.to))}</b> (đang {fmtDurationShort(plan.toLoad)}) nhé?
+        Đã xếp <b>{fmtDuration(plan.load)}</b>, quá sức chứa {fmtDuration(plan.load - CAP)}. Dời vài việc sang <b>{dayWord(plan.to, td, wk(plan.to))}</b>
+        {plan.toLoad > 0 && ` (hiện ${fmtDuration(plan.toLoad)})`} nhé?
       </p>
       <ul className="lc-pick">
         {plan.pick.map((t) => (

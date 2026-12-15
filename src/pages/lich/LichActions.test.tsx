@@ -129,7 +129,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     await user.click(evOf('r1'));
-    await user.click(screen.getByText('Thêm'));
+    await user.click(screen.getByText('Thêm tùy chọn'));
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     let dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
     expect(tk('r1').labelId).toBe('hoc');
@@ -137,7 +137,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     expect(tk('r1').labelId).toBe('hoc');
     // mở lại, chọn chỉ buổi này
     await user.click(evOf('r1'));
-    await user.click(screen.getByText('Thêm'));
+    await user.click(screen.getByText('Thêm tùy chọn'));
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
     await user.click(within(dlg).getByRole('button', { name: /Chỉ buổi này/ }));
@@ -150,7 +150,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     await user.click(evOf('r1'));
-    await user.click(screen.getByText('Thêm'));
+    await user.click(screen.getByText('Thêm tùy chọn'));
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     await user.click(within(screen.getByRole('dialog', { name: 'Việc lặp lại' })).getByRole('button', { name: /Từ buổi này trở đi/ }));
     const d = useStore.getState().data;
@@ -163,7 +163,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     await user.click(evOf('a'));
-    await user.click(screen.getByText('Thêm'));
+    await user.click(screen.getByText('Thêm tùy chọn'));
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     expect(tk('a').labelId).toBe('sk');
     expect(screen.queryByRole('dialog', { name: 'Việc lặp lại' })).toBeNull();
