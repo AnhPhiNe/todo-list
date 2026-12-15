@@ -73,9 +73,9 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
             <span>Nhãn</span>
             <div className="ts-chips">
               {labels.map((l) => (
-                <button key={l.id} type="button" className="ts-chip" aria-pressed={t.labelId === l.id} onClick={() => t.labelId !== l.id && patchTask(t.id, { labelId: l.id }, `Đã đổi nhãn thành “${l.name}”`)}>
+                <button key={l.id} type="button" className="ts-chip" title={l.name} aria-pressed={t.labelId === l.id} onClick={() => t.labelId !== l.id && patchTask(t.id, { labelId: l.id }, `Đã đổi nhãn thành “${l.name}”`)}>
                   <i className="ts-dot" style={{ background: l.color }} />
-                  {l.name}
+                  <span>{l.name}</span>
                 </button>
               ))}
             </div>

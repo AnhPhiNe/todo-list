@@ -15,7 +15,15 @@
 .ts-warn{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#f6a07e1c;color:#ffd2b5;font-size:14px}
 .ts-warn svg{flex:none;margin-top:2px}
 .ts-line{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:14px;padding:0 6px;border:0;border-top:1px solid var(--hair);background:none;text-align:left;font-size:15px}
-.ts-line span{flex:1}
+.ts-line span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* điện thoại: giờ gợi ý xếp lưới đều, không lẻ ô (3 giờ: 3 cột; 4 giờ: 2 cột) */
+@media (max-width:480px){
+  .ts-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 4px}
+  .ts-row:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ts-row:has(>:nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ts-row .ts-slot{padding:0 4px;text-align:center;white-space:nowrap}
+}
+@media (max-width:340px){.ts-slot{font-size:14px}.ts-line{gap:8px;font-size:13.5px}.ts-line svg:first-child{display:none}}
 .ts-line:hover{background:#ffffff0b}
 .ts-name{display:block;font-size:13px;color:var(--soft)}
 .ts-name textarea{display:block;width:100%;height:76px;margin-top:6px;padding:10px 2px;border:0;border-bottom:1px solid #ffffff26;border-radius:0;background:none;color:#fff;font:17px/1.45 var(--sans);resize:vertical;outline:none}
@@ -23,7 +31,8 @@
 .ts-sec{margin-top:20px}
 .ts-sec>span{display:block;margin-bottom:6px;font:600 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
 .ts-chips{display:flex;flex-wrap:wrap;gap:2px 6px}
-.ts-chip{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--soft);font-size:15px}
+.ts-chip{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;max-width:100%;min-width:0;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--soft);font-size:15px;white-space:nowrap}
+.ts-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ts-chip:hover{background:#ffffff12;color:var(--ink)}
 .ts-chip[aria-pressed=true]{color:var(--acc)}
 .ts-chip[aria-pressed=true]::after{content:'';position:absolute;left:10px;right:10px;bottom:5px;height:2px;border-radius:2px;background:var(--acc)}

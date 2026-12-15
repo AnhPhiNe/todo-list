@@ -26,7 +26,7 @@ export function ManageLabels({ open, onClose }: { open: boolean; onClose: () => 
   };
   return (
     <Sheet open={open} onClose={onClose} title="Quản lý nhãn">
-      <div className="ts">
+      <div className="ts hv-mlabels">
         {labels.map((l) => {
           const n = tasks.filter((t) => t.labelId === l.id && t.status !== 'done').length;
           return (
@@ -46,6 +46,7 @@ export function ManageLabels({ open, onClose }: { open: boolean; onClose: () => 
                 key={`${l.id}-${l.name}`}
                 className="hv-lname"
                 defaultValue={l.name}
+                title={l.name}
                 aria-label="Tên nhãn"
                 onBlur={(e) => {
                   const v = e.target.value.trim();
