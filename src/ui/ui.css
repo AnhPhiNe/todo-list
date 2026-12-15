@@ -95,7 +95,7 @@
 .u-sheet--mid .u-sheet-f{padding:14px 28px;gap:14px;position:static}
 @keyframes uMidUp{from{transform:translateY(28px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.u-sheet--mid{animation:none}}
-@media (max-width:900px){.u-sheet-h h2{font-size:26px}.u-sheet-h,.u-sheet-b,.u-sheet-f{padding-left:18px;padding-right:18px}}
+@media (max-width:900px){.u-sheet-h h2{font-size:20px;line-height:1.2}.u-sheet-h,.u-sheet-b,.u-sheet-f{padding-left:18px;padding-right:18px}.u-sheet--m .u-sheet-h{min-height:48px;padding-top:6px;padding-bottom:2px;padding-right:8px}}
 
 /* ---------- Ô tích tự vẽ (chọn nhiều, Nhẹ bớt): 20px, bo 6px, viền mảnh, tích màu nhấn ---------- */
 .hv-pick input,.lc-pick input,.hn-pickrow input{-webkit-appearance:none;appearance:none;flex:none;display:grid;place-items:center;width:20px;height:20px;margin:0;border:0;border-radius:6px;background:transparent;box-shadow:inset 0 0 0 1.5px #ffffff8c;cursor:pointer}

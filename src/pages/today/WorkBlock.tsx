@@ -6,13 +6,14 @@ import { fmtClock } from '../../lib/time';
 import { fmtHm, isLate, isLive, type DayTask } from '../../lib/todayState';
 import { useStore } from '../../store/store';
 import type { TodayModel } from './useToday';
+import type { DayFilter } from './TodaySheets';
 
 export interface WorkActions {
   focus: (t: { title: string } | null) => void;
   done: (id: string, from: Element | null) => void;
   edit: (id: string) => void;
   pin: (id: string) => void;
-  openList: () => void;
+  openList: (filter?: DayFilter) => void;
   lighten: () => void;
   keepPlan: () => void;
   replan: () => void;
@@ -23,6 +24,7 @@ export interface WorkActions {
   openScenes: () => void;
 }
 
+const KHUYA_ROWS = 3;
 const SEEDS = ['Ôn TOEIC 19h30 45 phút', 'Đi bộ 18h30 30 phút', 'Đọc sách 21h 20 phút'];
 
 /** "Đang diễn ra · 17:30 – 18:30" */
@@ -75,7 +77,7 @@ function FirstAdd({ today, now }: { today: string; now: number }) {
 }
 
 /** Khối việc chính: 9 trạng thái + "việc đầu tiên", chọn bởi stateOf (lib/todayState). */
-export function WorkBlock({ m, a, doneRef }: { m: TodayModel; a: WorkActions; doneRef: RefObject<HTMLButtonElement | null> }) {
+export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a: WorkActions; doneRef: RefObject<HTMLButtonElement | null>; mobile?: boolean }) {
   const c = m.chosen;
   const more = (id: string) => (
     <button type="button" className="hn-pen" aria-label="Sửa việc" title="Sửa việc" onClick={() => a.edit(id)}>
@@ -133,12 +135,23 @@ export function WorkBlock({ m, a, doneRef }: { m: TodayModel; a: WorkActions; do
       );
     case 'khuya': {
       const rest = m.tasks.filter((t) => t.status === 'scheduled');
+      // điện thoại: mỗi việc một dòng, chỉ 3 việc đầu; phần còn lại mở danh sách đầy đủ (bộ lọc Chưa xong)
+      const shown = mobile ? rest.slice(0, KHUYA_ROWS) : rest;
       return rest.length ? (
         <>
-          <div className="hn-when">Khép lại hôm nay{m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
-          <h3 className="hn-title">{rest.length} việc còn lại, để mai nhé?</h3>
-          <ul className="hn-left">
-            {rest.map((t) => (
+          {mobile ? (
+            <div className="hn-when hn-when--k">
+              Khép lại hôm nay
+              <span>
+                đã xong {m.doneCount}/{m.total}
+              </span>
+            </div>
+          ) : (
+            <div className="hn-when">Khép lại hôm nay{m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
+          )}
+          <h3 className="hn-title">{mobile ? `Dời ${rest.length} việc sang mai?` : `${rest.length} việc còn lại, để mai nhé?`}</h3>
+          <ul className={'hn-left' + (mobile ? ' hn-left--m' : '')}>
+            {shown.map((t) => (
               <li key={t.id}>
                 <button type="button" className="hn-tickoff" onClick={() => a.done(t.id, null)} aria-label={`Thật ra đã xong: ${t.title}`} title="Thật ra đã xong" />
                 <time>{t.start !== undefined ? fmtClock(t.start) : '--:--'}</time>
@@ -146,13 +159,21 @@ export function WorkBlock({ m, a, doneRef }: { m: TodayModel; a: WorkActions; do
               </li>
             ))}
           </ul>
+          {mobile && rest.length > shown.length && (
+            <button type="button" className="hn-more" onClick={() => a.openList('open')}>
+              <span>
+                Và {rest.length - shown.length} việc nữa · xem cả {rest.length}
+              </span>
+              <Icon name="chevR" />
+            </button>
+          )}
           <div className="hn-actions">
-            <Button icon="moon" onClick={() => a.moveTomorrow(rest.map((t) => t.id))}>
-              Dời sang mai
+            <Button icon={mobile ? undefined : 'moon'} onClick={() => a.moveTomorrow(rest.map((t) => t.id))}>
+              {mobile ? `Dời ${rest.length} việc sang mai` : 'Dời sang mai'}
             </Button>
             <button type="button" className="hn-text" onClick={() => a.go('/nhat-ky')}>
-              <Icon name="book" />
-              Viết vài dòng
+              {!mobile && <Icon name="book" />}
+              {mobile ? 'Viết vài dòng thay vì dời' : 'Viết vài dòng'}
             </button>
           </div>
         </>
