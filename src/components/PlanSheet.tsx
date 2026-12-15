@@ -1,26 +1,37 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { HI } from '../pages/hop-viec/icons';
 import { busyEventsOn, eventsOf } from '../lib/calendar';
 import { useGoogleBusy } from '../lib/googleCalendar';
 import { flyToToday } from '../lib/feedback';
-import { OTHER_DAY_SLOTS, dayWord, planTight, todayLoad, tonightSlots } from '../lib/hopViec';
+import { DAY_END_MIN, dayWord, planTight, todayLoad, tonightSlots } from '../lib/hopViec';
+import { isRealEnter } from '../lib/keys';
 import { ACT_PLAN } from '../lib/labels';
-import { addDays, fmtClock, fmtDateShort, fmtDuration } from '../lib/time';
+import { clashesFor } from '../lib/taskEdit';
+import { addDays, fmtClock, fmtDateShort, fmtDuration, fmtEndClock, parseClock } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
+import { dmy, looseClock, parseDmy } from './task-form/text';
 import './task-sheets.css';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+type Day = 'today' | 'tomorrow' | 'date';
+const DAYS: ReadonlyArray<{ key: Day; label: string }> = [
+  { key: 'today', label: 'Hôm nay' },
+  { key: 'tomorrow', label: 'Ngày mai' },
+  { key: 'date', label: 'Chọn ngày' },
+];
 
 /**
- * Bảng "Xếp lịch" dùng chung (Hộp việc, Lịch). Tối nay: tối đa 4 khung trống vừa việc; Ngày khác: mai 8:00, 14:00, 20:00, ngày kia 9:00.
- * Nhịp vừa đủ: hôm nay đã dày thì làm mờ giờ hôm nay và gợi ý ngày mai. Tính cả lịch bận Google.
+ * Bảng "Xếp lịch" dùng chung (Hộp việc, Lịch). GỢI Ý: tối đa 3 khung trống (giờ trống kế tiếp hôm nay, sáng mai, chiều mai…).
+ * TỰ CHỌN: ngày (Hôm nay · Ngày mai · Chọn ngày) + giờ bắt đầu – kết thúc như form việc; sửa giờ kết thúc thì đổi thời lượng.
+ * Nhịp vừa đủ: hôm nay đã dày thì không gợi ý hôm nay. Tính cả lịch bận Google.
  */
 export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () => void }) {
   const { today, now } = useClock();
   const tasks = useStore((s) => s.data.tasks);
+  const taskSeries = useStore((s) => s.data.taskSeries);
   const patchTask = useStore((s) => s.patchTask);
   const busy = useGoogleBusy();
   const t = task ? (tasks.find((x) => x.id === task.id) ?? task) : null;
@@ -28,32 +39,44 @@ export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () =>
   const dayBusy = (date: string) => [...eventsOf(tasks.filter((x) => x.id !== t?.id), date), ...busyEventsOn(busy, date)];
   const load = useMemo(() => todayLoad(tasks.filter((x) => x.id !== t?.id), today, now), [tasks, t?.id, today, now]);
   const tight = planTight(load, dur);
-  const free = useMemo(() => tonightSlots(dayBusy(today), now + 10, dur), [tasks, busy, today, now, dur, t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const tomorrow = addDays(today, 1);
 
-  const pick = (date: string, start: number, from?: Element | null) => {
+  const sugg = useMemo(() => {
+    const out: Array<{ date: string; start: number }> = [];
+    const first = (date: string, from: number) => tonightSlots(dayBusy(date), from, dur, DAY_END_MIN, 1)[0];
+    const add = (date: string, from: number) => {
+      const s = first(date, from);
+      if (s !== undefined) out.push({ date, start: s });
+      return s;
+    };
+    if (!tight) add(today, now + 10);
+    const morning = add(tomorrow, 8 * 60);
+    add(tomorrow, Math.max(14 * 60, morning !== undefined ? morning + 60 : 0));
+    add(addDays(today, 2), 9 * 60);
+    return out.slice(0, 3);
+  }, [tasks, busy, today, tomorrow, now, dur, tight, t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const finish = (patch: Partial<Task>, msg: string, date: string | undefined, from?: Element | null) => {
     if (!t) return;
     if (date === today) flyToToday(from ?? document.querySelector(`[data-id="${t.id}"]`));
     onClose();
-    patchTask(t.id, { status: 'scheduled', date, start }, `Đã xếp vào ${cap(dayWord(date, today))} ${fmtClock(start)}`);
+    patchTask(t.id, { status: 'scheduled', ...patch }, msg);
   };
-  const dateOnly = () => {
-    if (!t) return;
-    onClose();
-    patchTask(t.id, { status: 'scheduled', date: tomorrow, start: undefined }, 'Đã đặt làm vào mai');
-  };
+  const pick = (date: string, start: number, from?: Element | null) => finish({ date, start }, `Đã xếp vào ${cap(dayWord(date, today))} ${fmtClock(start)}`, date, from);
+  const dateOnly = () => finish({ date: tomorrow, start: undefined }, 'Đã đặt làm vào mai', undefined);
+  const wordOf = (date: string, start: number) => (date === today ? (start >= 17 * 60 ? 'Tối nay' : 'Hôm nay') : date === tomorrow ? 'Mai' : fmtDateShort(date, today));
 
-  // phím 1 đến 4 chọn nhanh khung trống tối nay
+  // phím 1 đến 3 chọn nhanh một gợi ý
   useEffect(() => {
     if (!t) return;
     const on = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
-      const i = ['1', '2', '3', '4'].indexOf(e.key);
-      if (i >= 0 && free[i] !== undefined) {
+      const i = ['1', '2', '3'].indexOf(e.key);
+      if (i >= 0 && sugg[i]) {
         e.preventDefault();
-        pick(today, free[i]);
+        pick(sugg[i].date, sugg[i].start);
       }
     };
     document.addEventListener('keydown', on);
@@ -68,17 +91,18 @@ export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () =>
             <b>{t.title}</b>
             <span>{fmtDuration(t.duration)}</span>
           </p>
-          <h4 className="ts-h">Tối nay</h4>
-          {free.length ? (
-            <div className="ts-row">
-              {free.map((s, i) => (
-                <button key={s} type="button" className="ts-slot" onClick={(e) => pick(today, s, e.currentTarget)} aria-keyshortcuts={String(i + 1)}>
-                  {fmtClock(s)}–{fmtClock(s + t.duration)}
+          <h4 className="ts-h">Gợi ý</h4>
+          {sugg.length ? (
+            <div className="ts-sug">
+              {sugg.map((s, i) => (
+                <button key={`${s.date}-${s.start}`} type="button" className={'ts-slot' + (tight && s.date === tomorrow && i === 0 ? ' hint' : '')} aria-label={`${wordOf(s.date, s.start)} ${fmtClock(s.start)}–${fmtEndClock(s.start + dur)}`} aria-keyshortcuts={String(i + 1)} onClick={(e) => pick(s.date, s.start, e.currentTarget)}>
+                  <small>{wordOf(s.date, s.start)}</small>
+                  <span>{fmtClock(s.start)}–{fmtEndClock(s.start + dur)}</span>
                 </button>
               ))}
             </div>
           ) : (
-            <p className="ts-q">Không còn khoảng trống đủ {fmtDuration(t.duration)} trước 22:00.</p>
+            <p className="ts-q">Không còn khoảng trống đủ {fmtDuration(dur)} trong mấy ngày tới. Tự chọn giờ bên dưới nhé.</p>
           )}
           {tight && (
             <p className="ts-warn" role="status">
@@ -86,18 +110,7 @@ export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () =>
               Hôm nay đã có {fmtDuration(load.total)} việc. Thêm việc này dễ quá sức, thử ngày mai nhé?
             </p>
           )}
-          <h4 className="ts-h">Ngày khác</h4>
-          <div className="ts-row">
-            {OTHER_DAY_SLOTS.map(([n, s]) => {
-              const date = addDays(today, n);
-              const clash = dayBusy(date).some((b) => s < b.start + b.duration && s + t.duration > b.start);
-              return (
-                <button key={`${n}-${s}`} type="button" className={'ts-slot' + (tight && n === 1 && !clash ? ' hint' : '') + (clash ? ' muted' : '')} disabled={clash} title={clash ? 'Giờ này đã có việc' : undefined} onClick={(e) => pick(date, s, e.currentTarget)}>
-                  {n === 1 ? 'Mai' : fmtDateShort(date, today)} {fmtClock(s)}
-                </button>
-              );
-            })}
-          </div>
+          <PlanCustom key={t.id} t={t} now={now} today={today} tomorrow={tomorrow} busy={busy} tasks={tasks} taskSeries={taskSeries} onPlace={(date, start, duration) => finish({ date, start, ...(duration !== t.duration ? { duration } : {}) }, `Đã xếp vào ${cap(dayWord(date, today))} ${fmtClock(start)}`, date)} />
           <button type="button" className="ts-line" onClick={dateOnly}>
             <HI name="cal" />
             <span>Chỉ đặt ngày mai, chưa chọn giờ</span>
@@ -106,5 +119,90 @@ export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () =>
         </div>
       )}
     </Sheet>
+  );
+}
+
+function PlanCustom({ t, now, today, tomorrow, busy, tasks, taskSeries, onPlace }: {
+  t: Task;
+  now: number;
+  today: string;
+  tomorrow: string;
+  busy: ReturnType<typeof useGoogleBusy>;
+  tasks: Task[];
+  taskSeries: Parameters<typeof clashesFor>[4];
+  onPlace: (date: string, start: number, duration: number) => void;
+}) {
+  const [day, setDay] = useState<Day>('today');
+  const [dateText, setDateText] = useState('');
+  const defStart = (d: Day) => (d === 'today' ? Math.min(Math.ceil((now + 10) / 15) * 15, 1440) : 8 * 60);
+  const [startText, setStartText] = useState(fmtClock(Math.min(defStart('today'), 1439)));
+  const [touched, setTouched] = useState(false);
+  const [dur, setDur] = useState(t.duration);
+  const [endEdit, setEndEdit] = useState<string | null>(null);
+
+  const date = day === 'today' ? today : day === 'tomorrow' ? tomorrow : parseDmy(dateText);
+  const dateOk = Boolean(date && date >= today);
+  const start = parseClock(looseClock(startText));
+  const endOk = start !== null && start + dur <= 1440;
+  const valid = dateOk && start !== null && endOk;
+  const endValue = endEdit ?? (endOk ? fmtEndClock(start + dur) : '');
+  const clashes = useMemo(
+    () => (valid && date ? clashesFor(t.id, { date, start: start as number, duration: dur }, tasks, busy, taskSeries) : []),
+    [valid, date, start, dur, t.id, tasks, busy, taskSeries],
+  );
+
+  const pickDay = (d: Day) => {
+    setDay(d);
+    if (d === 'date') setDateText((x) => x || dmy(tomorrow));
+    if (!touched) setStartText(fmtClock(Math.min(defStart(d), 1439)));
+  };
+  const onEnd = (v: string) => {
+    setEndEdit(v);
+    const m = parseClock(looseClock(v));
+    if (start !== null && m !== null && m > start) setDur(m - start);
+  };
+  const submit = () => {
+    if (valid && date) onPlace(date, start as number, dur);
+  };
+  const enter = (e: React.KeyboardEvent) => {
+    if (isRealEnter(e)) {
+      e.preventDefault();
+      submit();
+    }
+  };
+  const err = day === 'date' && dateText.trim() && !dateOk ? (date ? 'Ngày này đã qua.' : 'Ngày chưa đúng, ví dụ 16/12/2026.') : start === null && startText.trim() ? 'Giờ chưa đúng, ví dụ 20:00.' : start !== null && !endOk ? 'Việc này quá nửa đêm, chọn giờ sớm hơn.' : '';
+
+  return (
+    <>
+      <h4 className="ts-h">Tự chọn</h4>
+      <div className="ts-days" role="group" aria-label="Ngày làm">
+        {DAYS.map((d) => (
+          <button key={d.key} type="button" className="ts-slot" aria-pressed={day === d.key} onClick={() => pickDay(d.key)}>{d.label}</button>
+        ))}
+      </div>
+      <div className="ts-when">
+        {day === 'date' && (
+          <input className="u-input ts-date" inputMode="numeric" aria-label="Ngày làm (ngày/tháng/năm)" placeholder="16/12/2026" autoComplete="off" value={dateText} onChange={(e) => setDateText(e.currentTarget.value)} onKeyDown={enter} />
+        )}
+        <div className="ts-time">
+          <input className="u-input" inputMode="numeric" aria-label="Giờ bắt đầu" placeholder="20:00" autoComplete="off" value={startText}
+            onChange={(e) => { setStartText(e.currentTarget.value); setTouched(true); }}
+            onBlur={() => { if (start !== null) setStartText(fmtClock(start)); }}
+            onKeyDown={enter} />
+          <span aria-hidden="true">–</span>
+          <input className="u-input" inputMode="numeric" aria-label="Giờ kết thúc" placeholder="20:30" autoComplete="off" value={endValue} disabled={start === null}
+            onChange={(e) => onEnd(e.currentTarget.value)} onBlur={() => setEndEdit(null)} onKeyDown={enter} />
+          <em>{fmtDuration(dur)}</em>
+        </div>
+      </div>
+      {err && <p className="ts-err" role="alert">{err}</p>}
+      {clashes.length > 0 && (
+        <p className="ts-warnline" role="status">
+          Đè lên {clashes.slice(0, 2).map((c) => `“${c.title}”`).join(', ')}
+          {clashes.length > 2 ? ` và ${clashes.length - 2} việc khác` : ''}. Vẫn xếp được.
+        </p>
+      )}
+      <button type="button" className="ts-go" disabled={!valid} onClick={submit}>Xếp vào giờ này</button>
+    </>
   );
 }

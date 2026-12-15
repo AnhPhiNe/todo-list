@@ -17,6 +17,29 @@
 .ts-warn svg{flex:none;margin-top:2px}
 .ts-line{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:14px;padding:0 6px;border:0;border-top:1px solid var(--hair);background:none;text-align:left;font-size:15px}
 .ts-line span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-sug,.ts-days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ts-sug .ts-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:56px;padding:6px 4px;text-align:center;white-space:nowrap}
+.ts-sug .ts-slot small{font-size:12.5px;color:var(--soft)}
+.ts-sug .ts-slot.hint small{color:inherit}
+.ts-sug .ts-slot span{font-size:15px;font-variant-numeric:tabular-nums}
+.ts-days .ts-slot{padding:0 4px;white-space:nowrap;text-align:center}
+.ts-slot[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc);font-weight:650}
+.ts-when{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.ts-time{display:flex;align-items:center;gap:8px;color:var(--soft)}
+.ts-time .u-input,.ts-date{height:44px;min-height:44px;padding:0 10px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0a;font-size:17px;font-variant-numeric:tabular-nums;text-align:center}
+.ts-time .u-input{flex:none;width:5.2em;min-width:0}
+.ts-time .u-input:focus,.ts-date:focus{border-color:var(--acc);background:#ffffff12}
+.ts-time .u-input:disabled{opacity:.5}
+.ts-date{text-align:left;max-width:11em}
+.ts-time em{margin-left:auto;font-style:normal;font-size:14px;white-space:nowrap}
+.ts-err,.ts-warnline{margin:8px 0 0;font-size:14px;line-height:1.45}
+.ts-err{color:#ffb3a3}
+.ts-warnline{color:#ffd6cc}
+.ts-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:14px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 16px var(--sans)}
+.ts-go:disabled{background:#ffffff14;color:#ffffffa6;cursor:default}
+@media (hover:hover){.ts-go:hover:not(:disabled){filter:brightness(1.06)}}
+.ts button:focus-visible,.ts input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:340px){.ts-sug .ts-slot span{font-size:14px}.ts-days .ts-slot{font-size:14px}.ts-time .u-input{width:4.6em;padding:0 6px}.ts-time{gap:6px}}
 /* điện thoại: giờ gợi ý xếp lưới đều, không lẻ ô (3 giờ: 3 cột; 4 giờ: 2 cột) */
 @media (max-width:480px){
   .ts-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
