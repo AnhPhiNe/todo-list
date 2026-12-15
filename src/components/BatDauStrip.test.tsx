@@ -32,8 +32,13 @@ describe('Dải Bắt đầu ở Hôm nay', () => {
     act(() => startGuide());
     const s = strip()!;
     expect(s).toHaveTextContent('0/4');
-    expect(within(s).getByRole('img', { name: '0 trên 4 bước đã xong' }).querySelectorAll('svg')).toHaveLength(4);
-    expect(within(s).getByRole('button', { name: 'Bước tiếp: Thêm việc' })).toBeInTheDocument();
+    expect(within(s).getByRole('button', { name: /Bước tiếp: Thêm việc/ })).toHaveTextContent('Bắt đầu 0/4·Thêm việc');
+    // chạm dòng mở bảng 4 bước có nút làm bước tiếp và ẩn hướng dẫn
+    fireEvent.click(within(s).getByRole('button', { name: /Mở bảng/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Bắt đầu' });
+    expect(within(dlg).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(dlg).getByRole('button', { name: 'Làm bước tiếp: Thêm việc' })).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: 'Ẩn hướng dẫn' })).toBeInTheDocument();
   });
 
   it('tiến độ suy từ dữ liệu: có việc thì sang bước Xếp giờ, có thói quen thì đếm thêm', () => {
@@ -42,7 +47,7 @@ describe('Dải Bắt đầu ở Hôm nay', () => {
     mount();
     const s = strip()!;
     expect(s).toHaveTextContent('2/4');
-    expect(within(s).getByRole('button', { name: 'Bước tiếp: Xếp giờ' })).toBeInTheDocument();
+    expect(within(s).getByRole('button', { name: /Bước tiếp: Xếp giờ/ })).toBeInTheDocument();
   });
 
   it('bỏ qua bước hỏi Trợ lý: hỏi rồi vẫn 0/4, và "Thử hỏi Trợ lý" chỉ là lối phụ', () => {
@@ -53,7 +58,8 @@ describe('Dải Bắt đầu ở Hôm nay', () => {
     expect(s).toHaveTextContent('0/4');
     // mở Trợ lý bằng kho assistant (cùng đường với nút cú), không mở bảng lệnh
     useAssistant.getState().setPanel(false);
-    fireEvent.click(within(s).getByRole('button', { name: /Thử hỏi Trợ lý/ }));
+    fireEvent.click(within(s).getByRole('button', { name: /Mở bảng/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Thử hỏi Trợ lý/ }));
     expect(useAssistant.getState().panelOpen).toBe(true);
     useAssistant.getState().setPanel(false);
   });

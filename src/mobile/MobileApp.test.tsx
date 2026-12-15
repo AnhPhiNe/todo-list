@@ -182,7 +182,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     await renderMobile('/hom-nay');
     const strip = await screen.findByRole('region', { name: 'Bắt đầu' });
     expect(strip).toHaveTextContent('0/4');
-    expect(within(strip).getByRole('button', { name: 'Bước tiếp: Thêm việc' })).toBeInTheDocument();
+    expect(within(strip).getByRole('button', { name: /Bước tiếp: Thêm việc/ })).toBeInTheDocument();
     expect(document.querySelector('.sg-pill')).toBeNull();
 
     // × ẩn dải, có thông báo và Hoàn tác (bật lại dải)
