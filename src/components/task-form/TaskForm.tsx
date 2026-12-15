@@ -56,6 +56,11 @@ export interface NewInit {
   labelId?: string;
   urgent?: boolean;
   due?: string;
+  /** phút; có khung giờ (slot) thì khung quyết định */
+  duration?: number;
+  /** ngày (và giờ) làm; có khung giờ (slot) thì khung quyết định */
+  date?: string;
+  start?: number;
 }
 
 /** Ghi việc mới vào kho (một bước hoàn tác). Trả về id việc (rỗng nếu chuỗi lặp không có buổi nào). */
@@ -225,6 +230,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           title: init?.title ?? '',
           urgent: Boolean(init?.urgent),
           due: init?.due ?? '',
+          ...(init?.duration ? { duration: String(init.duration) } : {}),
+          ...(init?.date ? { date: init.date, time: init.start !== undefined ? fmtClock(init.start) : '', later: false } : {}),
           ...(slot ? { date: slot.date, time: fmtClock(slot.start), duration: String(slot.duration) } : {}),
         },
       };

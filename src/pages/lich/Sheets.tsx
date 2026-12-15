@@ -13,6 +13,7 @@ import { useStore } from '../../store/store';
 import { NewLabelSheet } from '../../components/NewLabelSheet';
 import { useMedia } from '../../lib/useMedia';
 import { Button, Input, Sheet } from '../../ui';
+import { LichMobileAdd } from './MobileAdd';
 import type { Lich, Scope } from './useLich';
 
 const QUICK_DURS = [15, 30, 45, 60, 90, 120];
@@ -617,8 +618,10 @@ export function LichSheets({ L }: { L: Lich }) {
     case 'move':
       return <MoveSheet L={L} id={s.id} />;
     case 'add':
+      if (L.mobile) return <LichMobileAdd key={`${s.date}${s.start}${s.duration ?? ''}`} L={L} date={s.date} start={s.start} duration={s.duration} />;
       return <AddSheet key={`${s.date}${s.start}${s.duration ?? ''}`} L={L} date={s.date} start={s.start} duration={s.duration} />;
     case 'free':
+      if (L.mobile) return <LichMobileAdd key={`f${s.date}${s.s}${s.e}`} L={L} date={s.date} start={s.s} duration={Math.min(30, s.e - s.s)} />;
       // khoảng trống: cùng bảng Thêm việc, kèm tối đa 2 việc đang chờ vừa khung
       return <AddSheet key={`f${s.date}${s.s}${s.e}`} L={L} date={s.date} start={s.s} duration={Math.min(30, s.e - s.s)} free={s.e - s.s} />;
     case 'place':

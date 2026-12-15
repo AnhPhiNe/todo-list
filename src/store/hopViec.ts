@@ -14,7 +14,12 @@ import { MAX_SERIES_TITLE, type AppData, type Label, type Task, type TaskSeries 
  */
 export function addManyTasks(lines: string[], ctx: { today: IsoDate; now: number }): { added: number; timed: number; skipped: number } {
   const st = useStore.getState();
-  const parsedAll = lines.map((l) => parseQuickAdd(l, { today: ctx.today, now: ctx.now, labels: st.data.labels }));
+  return addManyParsed(lines.map((l) => parseQuickAdd(l, { today: ctx.today, now: ctx.now, labels: st.data.labels })), ctx.today);
+}
+
+/** Như addManyTasks nhưng từ các câu đã hiểu (và đã áp chip): một bước hoàn tác cho cả lô. */
+export function addManyParsed(parsedAll: QuickAddResult[], today: IsoDate): { added: number; timed: number; skipped: number } {
+  const st = useStore.getState();
   const ok = parsedAll.filter((p) => p.title && !quickTaskSchedule(p).issue);
   const skipped = parsedAll.length - ok.length;
   if (!ok.length) {
@@ -24,7 +29,7 @@ export function addManyTasks(lines: string[], ctx: { today: IsoDate; now: number
   let timed = 0;
   for (const p of ok) if (p.date && p.start !== undefined) timed++;
   const msg = `Đã thêm ${ok.length} việc${timed ? ` · ${timed} việc có giờ đã vào Lịch` : ''}${skipped ? ` · bỏ ${skipped} dòng chưa hợp lệ` : ''}`;
-  st.change(msg, (d) => ok.reduce((acc, p) => addParsed(acc, p, ctx.today), d));
+  st.change(msg, (d) => ok.reduce((acc, p) => addParsed(acc, p, today), d));
   return { added: ok.length, timed, skipped };
 }
 

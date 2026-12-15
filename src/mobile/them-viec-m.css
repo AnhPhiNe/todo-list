@@ -1,0 +1,62 @@
+/* Nhịp · Bảng "Thêm việc" dùng chung trên điện thoại và dòng "+ Thêm việc…" của Hộp việc (mockup them-mobile, 15/12/2026).
+ * Phẳng: không viên thuốc, không gradient, không phát sáng. Vùng chạm >= 44px. Mục chọn = màu nhấn + gạch chân 2px. */
+
+/* ---- dòng "+ Thêm việc…" thay ô ghi nhanh trên Hộp việc (điện thoại) ---- */
+.hv-capwrap--m{margin:10px 0 6px}
+.hv-addrow{display:flex;align-items:center;gap:12px;width:100%;height:48px;padding:0 14px;border:0;border-radius:12px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff26;color:#ffffffc7;font:16px/1 var(--sans);text-align:left;cursor:pointer}
+.hv-addrow:active{background:#ffffff1f}
+.hv-addrow:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hv-addrow svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--acc);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- bảng đáy ---- */
+.m-sheet-surface.m-add{left:0;right:0;bottom:var(--kb,0px);overflow:visible;border:0;border-radius:18px 18px 0 0;background:#14183c;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;
+  max-height:calc(100dvh - var(--kb,0px) - 8px - env(safe-area-inset-top,0px))}
+.m-add .m-sheet-grip{height:16px}
+.m-add .m-sheet-grip::before{top:7px;width:36px;margin-left:-18px}
+.tmWrap{position:relative;display:flex;flex-direction:column;min-height:0;font-family:var(--sans);color:#fff}
+.tmWrap *{box-sizing:border-box}
+.tmSheet{display:flex;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 14px max(10px,env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
+.tmHd{display:flex;align-items:center;gap:8px;flex:none;height:44px}
+.tmHd h2{flex:1;min-width:0;margin:0;font:400 22px/1.1 var(--serif);letter-spacing:-.02em;color:#fff}
+.tmX{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-right:-10px;border:0;border-radius:10px;background:none;color:#fff;padding:0;cursor:pointer}
+.tmX:active{background:#ffffff14}
+.tmCtx{margin:0 0 2px;font-size:14.5px;color:#d0c6dd}
+.tmInBox{padding:6px 2px 8px;border-bottom:1.5px solid var(--acc)}
+.tmIn{display:block;width:100%;min-height:25.2px;margin:0;padding:0;border:0;border-radius:0;background:none;color:#fff;font:18px/1.4 var(--sans);resize:none;outline:0;overflow-y:auto;color-scheme:dark;box-shadow:none}
+.tmIn::placeholder{color:#ffffff7a}
+.tmIn:focus,.tmIn:focus-visible{outline:0;box-shadow:none}
+.tmCount{margin:6px 2px 0;font-size:14px;line-height:1.35;color:#d0c6dd}
+.tmWarn{color:#ffb3a3}
+.tmChips,.tmOpts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:none}
+.tmChips::-webkit-scrollbar,.tmOpts::-webkit-scrollbar{display:none}
+.tmChips{margin:8px -14px 0;padding:0 14px}
+.tmCh{position:relative;display:inline-flex;align-items:center;gap:7px;flex:none;max-width:54vw;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:#ffffff12;color:#e9e0f0;font:500 15px/1 var(--sans);white-space:nowrap;cursor:pointer}
+.tmCh>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tmCh[aria-expanded=true]{background:#ffffff24}
+.tmCh.set{color:var(--acc);font-weight:650}
+.tmCh.set:after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc)}
+.tmCh.urg.set{color:#ffb3a3}
+.tmCh.urg.set:after{background:#ffb3a3}
+.tmDot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--c,#ccc)}
+.tmDot.hol{background:none;box-shadow:inset 0 0 0 1.5px #ffffff80}
+.tmOpts{margin:6px -14px 0;padding:0 14px}
+.tmOpts>button,.tmPickDate{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:#ffffff0a;color:#efe6f5;font:500 15px/1 var(--sans);white-space:nowrap;cursor:pointer}
+.tmOpts>button[aria-pressed=true]{color:var(--acc);font-weight:650}
+.tmOpts>button[aria-pressed=true]:after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc)}
+.tmOpts .acc{color:var(--acc)}
+.tmOpts .lname{max-width:60vw;overflow:hidden;text-overflow:ellipsis}
+.tmUnit{flex:none;align-self:center;padding-left:2px;color:#ffffff99;font-size:15px}
+.tmNum{display:inline-flex;align-items:center;gap:6px;flex:none;color:#ffffff99;font-size:15px}
+.tmNum input{width:68px;min-height:44px;padding:0 8px;border:0;border-bottom:1.5px solid var(--acc);border-radius:0;background:none;color:#fff;font:600 16px/1 var(--sans);text-align:center;outline:0;color-scheme:dark}
+.tmPickDate input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+.tmFt{display:flex;align-items:center;gap:8px;flex:none;margin-top:10px}
+.tmMore{flex:none;min-height:52px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--acc);font:600 15px/1 var(--sans);white-space:nowrap;cursor:pointer}
+.tmGo{flex:1;min-width:0;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 17px/1 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.tmGo:disabled{background:transparent;box-shadow:inset 0 0 0 1px #ffffff2b;color:#ffffff8c;cursor:not-allowed}
+.tmWrap button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media (max-width:360px){.tmGo{font-size:16px}.tmMore{padding:0 6px}}
+
+/* thông báo nhỏ ngay trên bảng */
+.tmToast{position:absolute;left:14px;right:14px;bottom:calc(100% + 10px);display:flex;align-items:center;gap:6px;min-height:48px;padding:0 4px 0 14px;border-radius:12px;background:#1a2050;box-shadow:inset 0 0 0 1px #ffffff2b;font-size:15px}
+.tmToast span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmToast button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--acc);font:650 15px/1 var(--sans);cursor:pointer}
