@@ -324,7 +324,8 @@ body.calDragging .hbar{display:none!important}
 .lc-add .u-sheet-f .u-btn--primary:disabled{opacity:1;background:transparent;box-shadow:inset 0 0 0 1px #ffffff2b;color:#ffffff8c}
 .lc-add .u-sheet-f .u-btn--text{color:#fff;flex:none;padding:0 12px}
 .lc-add .u-sheet-f .lc-add-more{margin-left:auto;margin-right:-8px;color:var(--acc)}
-@media (max-width:360px){.lc-add .u-sheet-f{gap:6px}.lc-add .u-sheet-f .u-btn--primary{padding:0 14px;font-size:15px}.lc-add .u-sheet-f .u-btn--text{padding:0 8px}.lc-add .u-sheet-f .lc-add-more{margin-right:-6px}}
+@media (max-width:400px){.lc-add .u-sheet-f{flex-wrap:wrap;gap:0 6px}.lc-add .u-sheet-f .u-btn--primary{padding:0 16px}}
+@media (max-width:360px){.lc-add .u-sheet-f{gap:0 4px}.lc-add .u-sheet-f .u-btn--primary{padding:0 12px;font-size:15px}.lc-add .u-sheet-f .u-btn--text{padding:0 8px;font-size:15px}.lc-add .u-sheet-f .lc-add-more{margin-right:-6px}}
 .lc-pick{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair)}
 .lc-pick label{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px;border-bottom:1px solid var(--hair);cursor:pointer}
 .lc-pick label span{display:flex;flex-direction:column}

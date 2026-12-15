@@ -68,7 +68,8 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-cap textarea{flex:1;min-width:0;height:42px;max-height:220px;padding:9px 0;border:0;background:none;color:#fff;font:16px/24px var(--sans);resize:none;outline:none}
 .hv-cap textarea::placeholder{color:#d9cfe2cc}
 .hv-cap .hv-capgo{flex:none;min-height:44px;padding:0 18px;border-radius:12px}
-.hv-cap textarea{overflow-y:auto}
+.hv-cap textarea{overflow-y:auto;scrollbar-width:none}
+.hv-cap textarea::-webkit-scrollbar{display:none}
 /* nút "?" cuối ô: vùng chạm 44px, vòng tròn nhỏ 24px bên trong; chạm mở thẻ 4 mẹo (cùng thứ tự: thời lượng, nhãn, ngày, gấp) */
 .hv-capq{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0 -6px 0 -4px;padding:0;border:0;border-radius:10px;background:none;color:var(--soft)}
 .hv-capq span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;font:600 14px/1 var(--sans)}
@@ -284,12 +285,16 @@ input.hv-q::-webkit-search-cancel-button{display:none}
   .hv-empty{padding:26px 16px}
   .hv-pop{right:-4px}
 }
+@media (max-width:420px){
+  /* dấu + trang trí bỏ đi để ô gõ đủ rộng cho ví dụ trong placeholder */
+  .hv-capic{display:none}
+  .hv-cap{padding-left:14px}
+}
 @media (max-width:360px){
   .hv{padding-left:10px;padding-right:10px}
   .hv-ttl h1{font-size:36px}
   /* màn rất nhỏ: bỏ dấu + trang trí, nút Thêm chỉ còn biểu tượng để ô gõ không bị hẹp */
   .hv-cap{gap:6px;padding-left:12px}
-  .hv-capic{display:none}
   .hv-cap .hv-capgo{width:44px;min-width:44px;padding:0}
   .hv-tips b{min-width:96px}
 }
@@ -314,6 +319,6 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 @media (max-width:900px){.hv-find.open{flex:1 1 100%}input.hv-q{width:auto}}
 
 /* "+ Nhãn mới" cuối Quản lý nhãn: một dòng chữ màu nhấn, mở bảng Nhãn mới dùng chung */
-.hv-lnew{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 8px;border:0;border-bottom:1px solid #ffffff12;background:none;color:var(--acc);font:600 16px var(--sans);text-align:left}
+.ts .hv-lnew{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 8px;border:0;border-bottom:1px solid #ffffff12;background:none;color:var(--acc);font:600 16px var(--sans);text-align:left}
 .hv-lnew span{display:grid;place-items:center;flex:none;width:28px;height:28px;box-shadow:inset 0 0 0 1.5px #ffffff55;border-radius:50%;font-size:20px;font-weight:400;line-height:1}
 .hv-lnew:hover{background:#ffffff0d}

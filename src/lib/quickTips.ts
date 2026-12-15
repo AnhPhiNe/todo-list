@@ -9,7 +9,7 @@ export const QUICK_EXAMPLES = [
 ] as const;
 
 /** Bản ngắn cho màn hẹp (giữ nguyên thứ tự). */
-export const QUICK_EXAMPLES_SHORT = ['Ôn từ vựng 30 phút #học', 'Gọi khách 15 phút #việc mai', 'Chạy bộ 45 phút #sức-khỏe'] as const;
+export const QUICK_EXAMPLES_SHORT = ['Ôn từ vựng 30 phút #học', 'Gọi khách 15 phút #việc', 'Chạy bộ 45 phút #sức-khỏe'] as const;
 /** Bản rất ngắn cho màn 320px. */
 export const QUICK_EXAMPLES_TINY = ['Ôn bài 30 phút #học', 'Gọi khách 15 phút', 'Chạy bộ 45 phút'] as const;
 

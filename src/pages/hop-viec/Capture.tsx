@@ -68,12 +68,17 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
     };
   }, [tips]);
 
-  // một câu: tối đa 2 dòng (ô cuộn trong); dán nhiều dòng: cao tới 220px
+  // một câu: luôn một dòng, câu dài thì ô cuộn ngang (wrap=off) để nút "?" và nút Thêm không bị đẩy; dán nhiều dòng: xuống dòng, cao tới 220px
   const grow = () => {
     const el = ta.current;
     if (!el) return;
+    if (!el.value) {
+      // ô trống: một dòng, kể cả khi placeholder dài bị bẻ dòng
+      el.style.height = '';
+      return;
+    }
     el.style.height = 'auto';
-    const cap = splitLines(el.value).length > 1 ? 220 : 66;
+    const cap = splitLines(el.value).length > 1 ? 220 : 42;
     el.style.height = `${Math.min(el.scrollHeight, cap)}px`;
   };
   useEffect(grow, [text]);
@@ -125,9 +130,10 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
         <textarea
           ref={ta}
           rows={1}
+          wrap={many ? 'soft' : 'off'}
           value={text}
           aria-label="Ghi nhanh việc"
-          placeholder={plantToday ? 'Gieo một việc hôm nay…' : tiny ? QUICK_EXAMPLES_TINY[ex] : small ? 'Ví dụ: ' + QUICK_EXAMPLES_SHORT[ex] : 'Thêm việc… ví dụ: ' + QUICK_EXAMPLES[ex]}
+          placeholder={plantToday ? 'Gieo một việc hôm nay…' : tiny ? QUICK_EXAMPLES_TINY[ex] : small ? QUICK_EXAMPLES_SHORT[ex] : 'Thêm việc… ví dụ: ' + QUICK_EXAMPLES[ex]}
           onChange={(e) => setText(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
