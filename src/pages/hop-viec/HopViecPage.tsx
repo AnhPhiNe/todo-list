@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '../../ui/Sheet';
 import { PlanSheet } from '../../components/PlanSheet';
-import { TaskEditor } from '../../components/TaskEditor';
+import { TaskForm } from '../../components/task-form/TaskForm';
 import { TaskMenuSheet } from '../../components/TaskMenuSheet';
 import { flyToToday } from '../../lib/feedback';
 import { addDays, fmtDateShort } from '../../lib/time';
@@ -159,7 +159,7 @@ export function HopViecPage() {
 
       <TaskMenuSheet task={menuTask} onClose={() => setMenuId(null)} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onDetail={(t) => setEditId(t.id)} />
       <PlanSheet task={planTask} onClose={() => setPlanId(null)} />
-      {editId && <TaskEditor key={editId} taskId={editId} variant={mobile ? 'sheet' : 'dialog'} onClose={() => setEditId(null)} />}
+      {editId && <TaskForm key={editId} taskId={editId} onClose={() => setEditId(null)} />}
       <ManageLabels open={manage} onClose={() => setManage(false)} />
       <Sheet open={bulk === 'label'} onClose={() => setBulk(null)} title={h.sel.size ? `Đổi nhãn cho ${h.sel.size} việc` : 'Lọc theo nhãn'}>
         <div className="ts">

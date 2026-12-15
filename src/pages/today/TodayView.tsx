@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { BatDauStrip } from '../../components/BatDauStrip';
 import { Icon } from '../../components/Icon';
 import { ReplanDialog } from '../../components/ReplanDialog';
-import { TaskEditor } from '../../components/TaskEditor';
+import { TaskForm } from '../../components/task-form/TaskForm';
 import { CANH_LIST, canhGhiDe, canhHienTai, hieuUngCuaSettings, type HieuUng } from '../../lib/canh';
 import { greetingName } from '../../lib/greetingName';
 import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays } from '../../lib/time';
@@ -242,7 +242,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     }
   }
 
-  const editing = editId ? <TaskEditor taskId={editId} variant={mobile || isMobileMq ? 'sheet' : 'dialog'} onClose={() => setEditId(null)} /> : null;
+  const editing = editId ? <TaskForm taskId={editId} onClose={() => setEditId(null)} /> : null;
 
   return (
     <div className="hn" data-state={m.key} data-mobile={mobile ? 'c' : undefined} data-ngam={ngam ? '1' : undefined} onClick={ngam ? () => setNgam(false) : undefined}>

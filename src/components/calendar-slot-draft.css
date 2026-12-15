@@ -24,11 +24,3 @@
   padding: 0 4px;
   border-radius: 4px;
 }
-.nscrim.calendar-quick-scrim,
-.m-sheet-backdrop:has(+ .calendar-quick-sheet) {
-  background: rgba(4, 9, 20, 0.42);
-}
-.m-sheet-backdrop:has(+ .calendar-quick-sheet) {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}

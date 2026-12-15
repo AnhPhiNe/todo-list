@@ -8,7 +8,7 @@ import { useStore } from '../store/store';
 import { workspaceAccount } from '../store/workspace';
 import { useDialogFocus } from './useDialogFocus';
 import { isMobileNow } from '../lib/useMedia';
-import { TaskEditor } from './TaskEditor';
+import { TaskForm } from './task-form/TaskForm';
 import { BottomSheet } from '../mobile/BottomSheet';
 import './replan.css';
 
@@ -97,7 +97,7 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
     ? suggestNextDay(useStore.getState().data, currentGoogleBusy(), date, nowMinutes(), new Set(unplaced.map((m) => m.id)))
     : null;
   if (editing) {
-    return <TaskEditor taskId={editing.id} variant={mobile ? 'sheet' : 'dialog'}
+    return <TaskForm taskId={editing.id}
       schedule={{ date: editing.date, start: editing.start }} onClose={onClose} />;
   }
 

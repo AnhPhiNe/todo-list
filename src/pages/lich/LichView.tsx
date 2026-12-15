@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarQuickAdd } from '../../components/CalendarQuickAdd';
+import { TaskForm } from '../../components/task-form/TaskForm';
 import { GoogleBusyNotice } from '../../components/GoogleBusyNotice';
 import { Icon } from '../../components/Icon';
 import { QUICK_PLAN_LABEL, SCHEDULE_LABEL, UNSCHEDULED_TITLE } from '../../lib/labels';
@@ -336,31 +336,13 @@ export function LichView() {
       <UndoBar onPush={api.pushDown} />
       <LichSheets L={L} />
       {L.newSlot && (
-        <CalendarQuickAdd
+        <TaskForm
           slot={L.newSlot}
           initial={L.newInit ?? undefined}
-          labels={L.data.labels}
-          variant={mobile ? 'sheet' : 'dialog'}
           onSlotPreview={L.setDraftPreview}
-          onSave={({ title, labelId, duration, slot, repeat, note, links, subtasks, due, dueTime, urgent, remind }) => {
-            useStore.getState().addTask(
-              {
-                title,
-                labelId,
-                duration,
-                ...(slot ? { date: slot.date, start: slot.start, status: 'scheduled' as const } : {}),
-                ...(note ? { note } : {}),
-                ...(links?.length ? { links } : {}),
-                ...(subtasks?.length ? { subtasks } : {}),
-                ...(due ? { due } : {}),
-                ...(due && dueTime !== undefined ? { dueTime } : {}),
-                ...(urgent ? { urgent: true } : {}),
-                ...(remind !== undefined ? { remind } : {}),
-              },
-              repeat,
-            );
-            if (slot) {
-              api.setSelDay(slot.date);
+          onCreated={({ date }) => {
+            if (date) {
+              api.setSelDay(date);
               if (view === 'm') api.setView('d');
             }
             L.closeDraft();

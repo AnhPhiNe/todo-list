@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
 import { MoveRepeatEditor } from '../../components/RepeatPicker';
-import { TaskEditor } from '../../components/TaskEditor';
+import { TaskForm } from '../../components/task-form/TaskForm';
 import { addDays, fmtClock, fmtDateLong, fmtDuration, fmtDurationShort, WEEKDAY_NAME, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
 import { fold, parseQuickAdd, quickTaskSchedule } from '../../lib/quickadd';
 import { CAP, overlaps, type Ev } from '../../lib/calendar';
@@ -613,10 +613,9 @@ export function LichSheets({ L }: { L: Lich }) {
       return <LightenSheet L={L} date={s.date} />;
     case 'edit':
       return (
-        <TaskEditor
+        <TaskForm
           key={s.id + (s.schedule ?? '')}
           taskId={s.id}
-          variant={L.mobile ? 'sheet' : 'dialog'}
           {...(s.schedule ? { schedule: { date: s.schedule }, focusSchedule: true } : {})}
           onClose={() => L.api.setSheet(null)}
         />

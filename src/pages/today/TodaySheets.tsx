@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, List, Row, Sheet } from '../../ui';
 import { Icon } from '../../components/Icon';
-import { TaskEditor } from '../../components/TaskEditor';
+import { TaskForm } from '../../components/task-form/TaskForm';
 import { fmtClock } from '../../lib/time';
 import { fmtHm, loadOf, suggestMove, DAY_END, LOAD_LIMIT, isLive, type DayTask } from '../../lib/todayState';
 import { addDays } from '../../lib/time';
@@ -40,7 +40,7 @@ export function DayListSheet({
     setEditId(null);
     onClose();
   };
-  if (editId) return <TaskEditor taskId={editId} variant={mobile ? 'sheet' : 'dialog'} onClose={() => setEditId(null)} />;
+  if (editId) return <TaskForm taskId={editId} onClose={() => setEditId(null)} />;
   return (
     <Sheet
       open={open}
