@@ -57,7 +57,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.change(edit.getByLabelText('Tên việc'), { target: { value: 'Tên mới' } });
     act(() => useStore.getState().updateTask(task.id, { status: 'scheduled', date: '2026-12-03', start: 660 }));
     expect(edit.getByLabelText('Giờ bắt đầu')).toHaveValue('11:00');
-    fireEvent.click(edit.getByRole('button', { name: 'Lưu' }));
+    fireEvent.click(edit.getByRole('button', { name: 'Lưu thay đổi' }));
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Tên mới', status: 'scheduled', date: '2026-12-03', start: 660 });
   });
   it('hiện Hoàn tác sau khi xóa Ký ức và khôi phục nội dung nháp', async () => {
@@ -373,11 +373,11 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     const sheet = screen.getByRole('dialog', { name: 'Thêm việc' });
     fireEvent.change(within(sheet).getByRole('textbox', { name: 'Tên việc' }), { target: { value: 'Họp nhóm' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Thêm chi tiết…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Thêm lịch mới' });
-    expect(within(dialog).getByRole('textbox', { name: 'Tên việc mới' })).toHaveValue('Họp nhóm');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Lặp lại: Không lặp lại' }));
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Lặp mỗi tuần' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu vào Lịch' }));
+    const dialog = screen.getByRole('dialog', { name: 'Việc mới' });
+    expect(within(dialog).getByRole('textbox', { name: 'Tên việc' })).toHaveValue('Họp nhóm');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Thêm chi tiết/ }));
+    fireEvent.click(within(within(dialog).getByRole('group', { name: 'Lặp lại' })).getByRole('button', { name: 'Ngày cố định' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thêm việc' }));
     expect(useStore.getState().data.taskSeries).toMatchObject([{ title: 'Họp nhóm', cadence: 'weekly' }]);
     expect(useStore.getState().data.tasks).toHaveLength(2);
   });
