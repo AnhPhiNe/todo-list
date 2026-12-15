@@ -1,5 +1,5 @@
 import { addDays } from './time';
-import { insertTip, QUICK_EXAMPLES, QUICK_EXAMPLES_SHORT, QUICK_EXAMPLES_TINY, QUICK_TIPS } from './quickTips';
+import { insertTip, splitExample, QUICK_EXAMPLES, QUICK_EXAMPLES_SHORT, QUICK_EXAMPLES_TINY, QUICK_TIPS } from './quickTips';
 import { parseQuickAdd } from './quickadd';
 import { CORE_LABELS } from '../store/seed';
 
@@ -26,15 +26,24 @@ describe('ví dụ gõ nhanh: parseQuickAdd hiểu đúng từng ví dụ, theo 
   });
   it('thứ tự thống nhất: thời lượng, nhãn, ngày, gấp ở thẻ mẹo; mỗi mẹo được parse hiểu', () => {
     expect(QUICK_TIPS.map((t) => t.note)).toEqual(['thời lượng', 'nhãn', 'ngày', 'đánh dấu gấp']);
-    expect(parse(`Việc ${QUICK_TIPS[0].insert}`).duration).toBe(30);
-    expect(parse(`Việc ${QUICK_TIPS[1].insert}`).labelId).toBe('hoc');
-    expect(parse(`Việc ${QUICK_TIPS[2].insert}`).date).toBe('2026-12-18');
+    expect(parse(`Việc ${QUICK_TIPS[0].insert}`).duration).toBe(15);
+    expect(parse(`Việc ${QUICK_TIPS[1].insert}`).labelId).toBe('viec');
+    expect(parse(`Việc ${QUICK_TIPS[2].insert}`).date).toBe(addDays(TODAY, 1));
     expect(parse(`Việc ${QUICK_TIPS[3].insert}`).urgent).toBe(true);
     for (const e of QUICK_EXAMPLES) {
       const at = (t: string) => e.indexOf(t);
       const order = [at('phút'), at('#'), at('thứ') >= 0 ? at('thứ') : at('mai'), at('gấp')].filter((n) => n >= 0);
       expect(order).toEqual([...order].sort((a, b) => a - b));
     }
+  });
+});
+
+describe('splitExample', () => {
+  it('tô đúng các phần theo thứ tự thời lượng, nhãn, ngày, gấp; ghép lại bằng đúng câu gốc', () => {
+    expect(splitExample('Gọi khách 15 phút #việc mai gấp').filter((p) => p.kind).map((p) => [p.kind, p.text])).toEqual([['dur', '15 phút'], ['label', '#việc'], ['day', 'mai'], ['urgent', 'gấp']]);
+    expect(splitExample('Gọi khách 15 phút #việc mai gấp')[0]).toEqual({ text: 'Gọi khách ' });
+    for (const e of QUICK_EXAMPLES) expect(splitExample(e).map((p) => p.text).join('')).toBe(e);
+    expect(splitExample('Ôn từ vựng 30 phút #học thứ sáu').map((p) => p.kind)).toEqual([undefined, 'dur', undefined, 'label', undefined, 'day']);
   });
 });
 

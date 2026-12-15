@@ -161,4 +161,39 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     for (const n of ['Nhãn', 'Ngày', 'Xong', 'Thêm…']) expect(bar.getByRole('button', { name: n })).toBeInTheDocument();
     expect(bar.queryByRole('button', { name: 'Xóa' })).toBeNull();
   });
+
+  it('chọn nhiều: Nhãn và Ngày bung ngay trên thanh (không mở bảng), một mục một lúc, chọn xong thu lại', () => {
+    if (!mobile) return;
+    load([task('a', 'Việc A'), task('b', 'Việc B')]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Chọn nhiều' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc A' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc B' }));
+    const bar = () => within(screen.getByRole('toolbar'));
+    expect(bar().getByRole('button', { name: 'Nhãn' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(bar().getByRole('button', { name: 'Nhãn' }));
+    expect(bar().getByRole('button', { name: 'Nhãn' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(bar().getByRole('button', { name: 'Ngày' }));
+    expect(screen.queryByRole('group', { name: /Đổi nhãn cho 2 việc/ })).toBeNull();
+    fireEvent.click(bar().getByRole('button', { name: 'Nhãn' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Đổi nhãn cho 2 việc' })).getByRole('button', { name: 'Học tập' }));
+    expect(useStore.getState().data.tasks.map((t) => t.labelId)).toEqual(['hoc', 'hoc']);
+    expect(screen.queryByRole('toolbar')).toBeNull();
+  });
+
+  it('điện thoại: chip Nhãn lọc bung danh sách nhãn ngay dưới hàng chip, chọn xong thu lại', () => {
+    if (!mobile) return;
+    load([task('a', 'Việc A'), task('b', 'Việc B', { labelId: 'hoc' })]);
+    renderPage();
+    const chip = () => screen.getByRole('button', { name: /^Nhãn/ });
+    fireEvent.click(chip());
+    expect(chip()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Lọc theo nhãn' })).getByRole('button', { name: 'Học tập' }));
+    expect(screen.queryByRole('group', { name: 'Lọc theo nhãn' })).toBeNull();
+    expect(screen.queryByText('Việc A')).toBeNull();
+    expect(screen.getByText('Việc B')).toBeInTheDocument();
+  });
 });

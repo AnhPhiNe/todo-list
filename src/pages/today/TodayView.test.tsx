@@ -111,13 +111,13 @@ describe('Hôm nay · "N việc đã lỡ ›" và nút Hoàn thành', () => {
 });
 
 describe('Hôm nay (điện thoại) · Khép lại hôm nay gọn', () => {
-  it('khuya: tiêu đề "Dời N việc sang mai?", 3 hàng, "Và K việc nữa" mở danh sách, nút chính dời hết', () => {
+  it('khuya: tiêu đề "Dời N việc sang mai?", không danh sách hàng, một dòng tóm tắt mở danh sách, nút chính dời hết', () => {
     vi.setSystemTime(new Date(2026, 11, 13, 23, 0));
     load({ tasks: [1, 2, 3, 4, 5].map((i) => task({ id: 'k' + i, title: 'Việc ' + i, start: 360 + i * 60 })) });
     mount(true);
     expect(screen.getByRole('heading', { name: 'Dời 5 việc sang mai?' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Thật ra đã xong/ })).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: /Và 2 việc nữa · xem cả 5/ }));
+    expect(screen.queryAllByRole('button', { name: /^Thật ra đã xong/ })).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem cả 5 việc còn lại' }));
     expect(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     fireEvent.click(screen.getByRole('button', { name: 'Dời 5 việc sang mai' }));

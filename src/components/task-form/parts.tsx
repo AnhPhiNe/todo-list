@@ -78,8 +78,8 @@ export function WeekdayPicks({ days, labels, names, onToggle, label }: {
 }
 
 /**
- * Chọn nhãn: ô màu vuông có tên bên dưới, nhãn chọn có dấu tích, ô "+ Nhãn mới" mở bảng Nhãn mới dùng chung;
- * tạo xong thì nhãn mới được chọn luôn.
+ * Chọn nhãn: chấm màu + tên nằm ngang (tên dài cắt "…", rê/giữ thấy đủ tên), nhãn chọn có nền nhạt theo màu nhãn và dấu tích,
+ * ô "+ Nhãn mới" mở bảng Nhãn mới dùng chung; tạo xong thì nhãn mới được chọn luôn. Không gạch chân.
  */
 export function LabelSwatches({ labels, value, onChange }: {
   labels: readonly Label[];
@@ -91,15 +91,18 @@ export function LabelSwatches({ labels, value, onChange }: {
     <>
       <div className="tf-cols" role="radiogroup" aria-label="Nhãn">
         {labels.map((l) => (
-          <button key={l.id} type="button" role="radio" aria-checked={value === l.id} style={{ ['--c' as string]: l.color }} onClick={() => onChange(l.id)}>
-            <i className="tf-sw">
-              <Icon name="check" />
-            </i>
+          <button key={l.id} type="button" role="radio" aria-checked={value === l.id} title={l.name} style={{ ['--c' as string]: l.color }} onClick={() => onChange(l.id)}>
+            <i className="tf-sw" />
             <span>{l.name}</span>
+            {value === l.id && (
+              <svg className="tf-tick" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12.5l4.5 4.5L19 7" />
+              </svg>
+            )}
           </button>
         ))}
-        <button type="button" className="tf-newlab-btn" aria-haspopup="dialog" onClick={() => setAdding(true)}>
-          <i className="tf-sw">+</i>
+        <button type="button" className="tf-newlab-btn" aria-haspopup="dialog" aria-label="Nhãn mới" onClick={() => setAdding(true)}>
+          <b className="tf-plus" aria-hidden="true">+</b>
           <span>Nhãn mới</span>
         </button>
       </div>

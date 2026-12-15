@@ -236,24 +236,33 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-habit-sheet .hn-sh-act{flex-wrap:wrap;gap:2px 6px}
 @media (max-width:360px){.hn-text{padding:0 6px;font-size:15px;white-space:nowrap}.hn-actions .u-btn{white-space:nowrap}}
 
-/* ---------- điện thoại: "Khép lại hôm nay" (mockup mobile-goi ?s=khep): tiêu đề một dòng, 3 hàng một dòng, nút chính full-width ---------- */
-.hn-when--k{display:flex;align-items:baseline;gap:8px}
-.hn-when--k span{margin-left:auto;font-weight:400;font-size:13.5px;color:#f6efe6}
+/* ---------- "Khép lại hôm nay" (mockup bang-viec ?s=khep): chữ thẳng trên cảnh, không thẻ; tối đa 3 hàng kẻ mảnh; nút đào phẳng + chữ gạch chân cùng một hàng ---------- */
+.hn-left--m{flex:none;max-width:440px;max-height:none;min-height:0;margin:2px 0 6px;overflow:visible}
+.hn-left--m li{align-items:center;min-height:44px;padding:0;gap:0;border-bottom:1px solid #ffffff1f}
+.hn-left--m .hn-tickoff{margin:0 0 0 -12px}
+.hn-left--m time{width:52px;padding:0;font-size:13.5px;font-weight:400;color:#f6efe6}
+.hn-left--m li>span{display:block;padding:0;font-size:15.5px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.hn-more{display:flex;align-items:center;width:100%;max-width:440px;min-height:44px;padding:0;color:#e6dcee;font-size:14.5px;text-align:left;text-shadow:var(--hn-shadow)}
+.hn-more span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-decoration-color:#ffffff40;text-underline-offset:4px}
+.hn-work:has(.hn-left--m) .hn-actions{gap:6px;margin-top:6px}
+.hn-work:has(.hn-left--m) .hn-actions .u-btn{border-radius:12px;box-shadow:none;filter:none;background:#ffd2a8;background-image:none;color:#2a1b22}
+@media (hover:hover){.hn-work:has(.hn-left--m) .hn-actions .u-btn:hover{background:#ffdcb9}}
+.hn-text--u{text-decoration:underline;text-decoration-color:#ffffff40;text-underline-offset:4px}
+/* điện thoại: tối giản, chỉ tiêu đề + một dòng mờ tóm tắt (mở danh sách đầy đủ) + một hàng nút; không thẻ, không lớp phủ, chữ có bóng nhẹ */
+.hn-lsum{display:flex;align-items:center;gap:8px;width:100%;max-width:440px;min-height:44px;padding:0;color:#e6dcee;font-size:14.5px;line-height:1.35;text-align:left;text-shadow:var(--hn-shadow)}
+.hn-lsum span{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.hn-lsum svg.i{flex:none;width:18px;height:18px;color:#ffffff99}
+.hn-work:has(.hn-lsum) .hn-title{margin:2px 0 4px;font-size:28px;line-height:1.15;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hn-work:has(.hn-lsum) .hn-actions{gap:6px 14px;margin-top:4px;flex-wrap:wrap}
+@media (max-width:360px){.hn-work:has(.hn-lsum) .hn-actions{gap:4px 8px}.hn-work:has(.hn-lsum) .hn-actions .u-btn{padding:0 12px}}
+.hn-work:has(.hn-lsum) .hn-actions::before{display:none}
+.hn-work:has(.hn-lsum) .hn-actions .u-btn{min-height:44px;padding:0 16px;font-size:15px;border-radius:12px;box-shadow:none;filter:none;background:#ffd2a8;background-image:none;color:#2a1b22}
+.hn-work:has(.hn-lsum){background:none;border-radius:0}
 @media (max-width:900px),(pointer:coarse) and (max-height:520px){
-  .hn-work:has(.hn-left--m) .hn-title{margin:2px 0 6px;font-size:24px;line-height:1.15;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hn-left--m{flex:none;max-height:none;min-height:0;margin:0;overflow:visible}
-  .hn-left--m li{align-items:center;min-height:48px;padding:0;gap:0;border-top:1px solid #ffffff14}
-  .hn-left--m li:first-child{border-top:0}
-  .hn-left--m .hn-tickoff{margin:0 0 0 -10px}
-  .hn-left--m time{width:48px;padding:0;font-size:13px;font-weight:400;color:#f6efe6}
-  .hn-left--m li>span{display:block;padding:0;font-size:15.5px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-  .hn-more{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:0;border-top:1px solid #ffffff14;color:var(--acc);font-size:14.5px;font-weight:600;text-align:left;text-shadow:var(--hn-shadow)}
-  .hn-more span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hn-more svg.i{width:18px;height:18px}
-  .hn-work:has(.hn-left--m) .hn-actions{flex-direction:column;align-items:stretch;gap:0;margin-top:8px}
+  .hn-work:has(.hn-left--m) .hn-title{margin:2px 0 6px;font-size:28px;line-height:1.15;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hn-work:has(.hn-left--m) .hn-actions{gap:14px}
   .hn-work:has(.hn-left--m) .hn-actions::before{display:none}
-  .hn-work:has(.hn-left--m) .hn-actions .u-btn{width:100%;min-height:52px;font-size:16.5px;font-weight:650;border-radius:12px}
-  .hn-work:has(.hn-left--m) .hn-text{justify-content:center;width:100%;color:var(--acc);font-size:15px;font-weight:600}
+  .hn-work:has(.hn-left--m){background:none;border-radius:0}
 }
 
 /* ---------- điện thoại: Nhẹ bớt hôm nay (mockup mobile-goi ?s=nhe) ---------- */
@@ -293,3 +302,38 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-row-b--one .hn-row-t{flex:1;min-width:0}
 .hn-row-b--one .hn-row-s{flex:none}
 .hn-row-s.late{color:#ffb3a3}
+/* Khép lại trên điện thoại: một lớp kính mờ nhẹ không viền để chữ đọc được trên cảnh; tóm tắt chỉ một dòng */
+.hn-work:has(.hn-lsum){padding:14px 16px 12px;margin-left:-16px;margin-right:-16px;background:#0b13255c;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:16px}
+.hn-lsum span{-webkit-line-clamp:1;line-clamp:1}
+.hn-lsum .hn-lsum-n{flex:none;font-weight:500;color:#f6efe6;white-space:nowrap}
+.hn-work:has(.hn-lsum) .hn-actions .hn-text{flex:none;width:auto;min-height:44px}
+@media (min-width:361px){.hn-work:has(.hn-lsum) .hn-actions{flex-wrap:nowrap}}
+/* 320: khung cân hai bên, nút + "Viết vài dòng" một hàng để khung thấp, không che cảnh */
+@media (max-width:360px){
+  .hn-work:has(.hn-lsum){margin-left:-10px;margin-right:-10px;padding:12px 10px 10px}
+  .hn-work:has(.hn-lsum) .hn-title{font-size:24px}
+  .hn-work:has(.hn-lsum) .hn-actions{flex-wrap:nowrap;gap:10px}
+  .hn-work:has(.hn-lsum) .hn-actions .u-btn{padding:0 10px;font-size:14px;gap:6px}
+  .hn-work:has(.hn-lsum) .hn-actions .hn-text{font-size:14px;white-space:nowrap}
+}
+/* Khép lại trên điện thoại: bỏ dòng tóm tắt; dòng nhỏ đầu khối là lối xem danh sách */
+.hn-when--link{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.hn-when--link svg.i{width:14px;height:14px;opacity:.7}
+.hn-work:has(.hn-when--link){margin-left:-16px;margin-right:-16px;padding:12px 16px 10px;background:#0b13255c;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:16px}
+.hn-work:has(.hn-when--link) .hn-title{margin:0 0 8px;font-size:28px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hn-work:has(.hn-when--link) .hn-actions{flex-wrap:nowrap;gap:14px;margin-top:0}
+.hn-work:has(.hn-when--link) .hn-actions::before{display:none}
+.hn-work:has(.hn-when--link) .hn-actions .u-btn{min-height:44px;padding:0 16px;font-size:15px;border-radius:12px;box-shadow:none;filter:none;background:#ffd2a8;background-image:none;color:#2a1b22}
+.hn-work:has(.hn-when--link) .hn-actions .hn-text{flex:none;min-height:44px;white-space:nowrap}
+@media (max-width:360px){
+  .hn-work:has(.hn-when--link){margin-left:-10px;margin-right:-10px;padding:10px 10px 8px}
+  .hn-work:has(.hn-when--link) .hn-title{font-size:24px}
+  .hn-work:has(.hn-when--link) .hn-actions{gap:10px}
+  .hn-work:has(.hn-when--link) .hn-actions .u-btn{padding:0 10px;font-size:14px;gap:6px}
+  .hn-work:has(.hn-when--link) .hn-actions .hn-text{font-size:14px}
+}
+.hn-when--link{min-height:44px;margin:-8px 0 -6px}
+/* Khép lại trên điện thoại: dải tràn hết bề ngang (không hở mép), mép trên mờ dần vào cảnh */
+.hn-work:has(.hn-when--link),.hn-work:has(.hn-when--link){margin-left:calc(var(--hn-pad) * -1);margin-right:calc(var(--hn-pad) * -1);width:auto;max-width:none;padding:22px var(--hn-pad) 10px;border-radius:0;background:linear-gradient(180deg,#0b132500,#0b132573 22px,#0b132580);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (max-width:360px){.hn-work:has(.hn-when--link){padding:18px var(--hn-pad) 8px}}
+.hn-work:has(.hn-when--link){background:linear-gradient(180deg,#0b132500,#0b132573 22px,#0b132573 calc(100% - 14px),#0b132500)}

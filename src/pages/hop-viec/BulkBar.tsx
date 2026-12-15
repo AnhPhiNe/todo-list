@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from '../../ui/Sheet';
 import { doneTaskIds } from './ops';
-import { laterTasks, removeTasks } from '../../store/hopViec';
+import { laterTasks, removeTasks, setDateFor } from '../../store/hopViec';
+import { addDays, fmtDateShort } from '../../lib/time';
 import { useStore } from '../../store/store';
 import { HI, type HIconName } from './icons';
 import type { Hop } from './useHop';
 
 /** Thanh "N đã chọn": Nhãn, Gấp, Đặt ngày, Để sau, Xong, Xóa, ✕ (Esc). Mỗi thao tác một bước hoàn tác. */
-export function BulkBar({ h, onLabel, onDate }: { h: Hop; onLabel: () => void; onDate: () => void }) {
+export function BulkBar({ h }: { h: Hop }) {
   const patchTasks = useStore((s) => s.patchTasks);
   const ids = [...h.sel];
   const n = ids.length;
@@ -19,14 +20,24 @@ export function BulkBar({ h, onLabel, onDate }: { h: Hop; onLabel: () => void; o
   };
   const allUrgent = tasks.length > 0 && tasks.every((t) => t.urgent);
   const [more, setMore] = useState(false);
+  /** Nhãn / Ngày bung ngay phía trên thanh, một lúc một mục (không mở bảng khác). */
+  const [pick, setPick] = useState<null | 'label' | 'date'>(null);
   useEffect(() => {
-    if (!n) setMore(false);
+    if (!n) {
+      setMore(false);
+      setPick(null);
+    }
   }, [n]);
+  const finish = (fn: () => void) => () => {
+    fn();
+    h.clearSel();
+    setPick(null);
+  };
   /** Thao tác ít dùng (Để sau, Xóa) gom vào ⋯ trên điện thoại. */
   const btns: Array<[HIconName, string, () => void, boolean?, boolean?]> = [
-    ['tag', 'Nhãn', () => n && onLabel()],
+    ['tag', 'Nhãn', () => n && setPick((p) => (p === 'label' ? null : 'label'))],
     ['flag', 'Gấp', run(() => patchTasks(ids, { urgent: allUrgent ? undefined : true }, `${allUrgent ? 'Đã bỏ gấp' : 'Đã đánh dấu gấp'} ${n} việc`)), false, true],
-    ['cal', h.mobile ? 'Ngày' : 'Đặt ngày', () => n && onDate()],
+    ['cal', h.mobile ? 'Ngày' : 'Đặt ngày', () => n && setPick((p) => (p === 'date' ? null : 'date'))],
     ['later', 'Để sau', run(() => laterTasks(ids)), false, true],
     ['check', 'Xong', run(() => doneTaskIds(ids))],
     ['trash', 'Xóa', run(() => removeTasks(ids)), true, true],
@@ -34,12 +45,30 @@ export function BulkBar({ h, onLabel, onDate }: { h: Hop; onLabel: () => void; o
   const rare = btns.filter((b) => b[4]);
   const urgentName = allUrgent ? 'Bỏ gấp' : 'Đánh dấu gấp';
   return (
+    <>
+    {pick && n > 0 && (
+      <div className="hv-bulk-pick" role="group" aria-label={pick === 'label' ? `Đổi nhãn cho ${n} việc` : `Đặt ngày làm cho ${n} việc`}>
+        {pick === 'label'
+          ? h.data.labels.map((l) => (
+              <button key={l.id} type="button" onClick={finish(() => patchTasks(ids, { labelId: l.id }, `Đã đổi nhãn ${n} việc`))}>
+                <i className="ts-dot" style={{ background: l.color }} />
+                <span>{l.name}</span>
+              </button>
+            ))
+          : ([[0, 'Hôm nay'], [1, 'Mai'], [3, '+3 ngày'], [7, 'Tuần sau']] as const).map(([d, name]) => (
+              <button key={d} type="button" onClick={finish(() => setDateFor(ids, addDays(h.today, d), h.today))}>
+                <span>{name}</span>
+                <small>{fmtDateShort(addDays(h.today, d), h.today)}</small>
+              </button>
+            ))}
+      </div>
+    )}
     <div className="hv-bulk" role="toolbar" aria-label="Thao tác với việc đã chọn">
       <span className="hv-bulk-n" aria-live="polite" data-n={n}>
         {n} đã chọn
       </span>
       {btns.filter((b) => !(h.mobile && b[4])).map(([ic, name, fn, bad, lo]) => (
-        <button key={name} type="button" className={[bad ? 'bad' : '', lo ? 'lo' : ''].filter(Boolean).join(' ') || undefined} disabled={!n} onClick={fn}>
+        <button key={name} type="button" className={[bad ? 'bad' : '', lo ? 'lo' : ''].filter(Boolean).join(' ') || undefined} disabled={!n} aria-expanded={name === 'Nhãn' ? pick === 'label' : name === 'Ngày' || name === 'Đặt ngày' ? pick === 'date' : undefined} onClick={fn}>
           <HI name={ic} />
           <span>{name}</span>
         </button>
@@ -76,5 +105,6 @@ export function BulkBar({ h, onLabel, onDate }: { h: Hop; onLabel: () => void; o
         </button>
       )}
     </div>
+    </>
   );
 }

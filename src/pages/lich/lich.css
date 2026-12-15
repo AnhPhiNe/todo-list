@@ -297,7 +297,9 @@ body.calDragging .hbar{display:none!important}
 .lc-chip i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c,var(--acc))}
 .lc-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .lc-chip:hover{background:#ffffff12;color:#fff}
-.lc-chip.on{color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc);border-radius:0;padding-bottom:2px}
+.lc-chip.on{background:#ffffff1f;color:#fff;font-weight:650}
+.lc-chip.on[style*="--c"]{background:color-mix(in srgb,var(--c) 20%,transparent)}
+.lc-tick{flex:none;width:16px;height:16px;margin-left:2px;fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .lc-subs h4{margin:0 0 4px;font:italic 400 17px var(--serif);color:var(--soft)}
 .lc-sub{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;color:var(--ink);font:inherit;font-size:14.5px;text-align:left;background:none;border:0;cursor:pointer}
 .lc-sub span{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--dim);font-size:13px;color:var(--accInk);flex:none}

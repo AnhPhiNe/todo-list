@@ -27,6 +27,7 @@ export interface WorkActions {
 const KHUYA_ROWS = 3;
 const SEEDS = ['Ôn TOEIC 19h30 45 phút', 'Đi bộ 18h30 30 phút', 'Đọc sách 21h 20 phút'];
 
+
 /** "Đang diễn ra · 17:30 – 18:30" */
 function whenOf(t: DayTask, m: TodayModel): string {
   if (t.start === undefined) return 'Hôm nay · chưa có giờ';
@@ -135,45 +136,46 @@ export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a:
       );
     case 'khuya': {
       const rest = m.tasks.filter((t) => t.status === 'scheduled');
-      // điện thoại: mỗi việc một dòng, chỉ 3 việc đầu; phần còn lại mở danh sách đầy đủ (bộ lọc Chưa xong)
-      const shown = mobile ? rest.slice(0, KHUYA_ROWS) : rest;
+      // mỗi việc một dòng, chỉ 3 việc đầu; phần còn lại mở danh sách đầy đủ (bộ lọc Chưa xong)
+      const shown = rest.slice(0, KHUYA_ROWS);
       return rest.length ? (
         <>
           {mobile ? (
-            <div className="hn-when hn-when--k">
-              Khép lại hôm nay
-              <span>
-                đã xong {m.doneCount}/{m.total}
-              </span>
-            </div>
+            <button type="button" className="hn-when hn-when--link" aria-label={`Xem cả ${rest.length} việc còn lại`} onClick={() => a.openList('open')}>
+              Khép lại hôm nay · xem {rest.length} việc
+              <Icon name="chevR" />
+            </button>
           ) : (
             <div className="hn-when">Khép lại hôm nay{m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
           )}
-          <h3 className="hn-title">{mobile ? `Dời ${rest.length} việc sang mai?` : `${rest.length} việc còn lại, để mai nhé?`}</h3>
-          <ul className={'hn-left' + (mobile ? ' hn-left--m' : '')}>
-            {shown.map((t) => (
-              <li key={t.id}>
-                <button type="button" className="hn-tickoff" onClick={() => a.done(t.id, null)} aria-label={`Thật ra đã xong: ${t.title}`} title="Thật ra đã xong" />
-                <time>{t.start !== undefined ? fmtClock(t.start) : '--:--'}</time>
-                <span>{t.title}</span>
-              </li>
-            ))}
-          </ul>
-          {mobile && rest.length > shown.length && (
-            <button type="button" className="hn-more" onClick={() => a.openList('open')}>
-              <span>
-                Và {rest.length - shown.length} việc nữa · xem cả {rest.length}
-              </span>
-              <Icon name="chevR" />
-            </button>
+          <h3 className="hn-title">Dời {rest.length} việc sang mai?</h3>
+          {mobile ? null : (
+            <>
+              <ul className="hn-left hn-left--m">
+                {shown.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" className="hn-tickoff" onClick={() => a.done(t.id, null)} aria-label={`Thật ra đã xong: ${t.title}`} title="Thật ra đã xong" />
+                    <time>{t.start !== undefined ? fmtClock(t.start) : '--:--'}</time>
+                    <span>{t.title}</span>
+                  </li>
+                ))}
+              </ul>
+              {rest.length > shown.length && (
+                <button type="button" className="hn-more" onClick={() => a.openList('open')}>
+                  <span>
+                    Và {rest.length - shown.length} việc nữa · xem cả {rest.length}
+                  </span>
+                </button>
+              )}
+            </>
           )}
           <div className="hn-actions">
-            <Button icon={mobile ? undefined : 'moon'} onClick={() => a.moveTomorrow(rest.map((t) => t.id))}>
-              {mobile ? `Dời ${rest.length} việc sang mai` : 'Dời sang mai'}
+            <Button icon="moon" onClick={() => a.moveTomorrow(rest.map((t) => t.id))}>
+              Dời {rest.length} việc sang mai
             </Button>
-            <button type="button" className="hn-text" onClick={() => a.go('/nhat-ky')}>
+            <button type="button" className="hn-text hn-text--u" onClick={() => a.go('/nhat-ky')}>
               {!mobile && <Icon name="book" />}
-              {mobile ? 'Viết vài dòng thay vì dời' : 'Viết vài dòng'}
+              Viết vài dòng
             </button>
           </div>
         </>

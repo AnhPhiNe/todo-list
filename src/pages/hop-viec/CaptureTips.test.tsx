@@ -60,7 +60,12 @@ describe('ô ghi nhanh Hộp việc: placeholder xoay và nút "?"', () => {
     await user.click(q);
     expect(q).toHaveAttribute('aria-expanded', 'true');
     const items = Array.from(screen.getByRole('group', { name: 'Cách gõ nhanh' }).querySelectorAll('button')).map((b) => b.textContent);
-    expect(items).toEqual(['30 phútthời lượng', '#họcnhãn', 'thứ sáu / maingày', 'gấpđánh dấu gấp']);
+    expect(items).toEqual(['15 phútthời lượng', '#việcnhãn', 'mai · thứ sáungày', 'gấpđánh dấu gấp']);
+    // đầu thẻ: tiêu đề và đúng ví dụ đang hiện ở placeholder, mỗi phần nhận ra được tô theo thứ tự
+    expect(screen.getByText('Gõ một câu, Nhịp tự hiểu')).toBeInTheDocument();
+    const ex = document.querySelector('.hv-tips-ex')!;
+    expect(ex.textContent).toBe(QUICK_EXAMPLES[0]);
+    expect(Array.from(ex.querySelectorAll('mark')).map((m) => m.textContent)).toEqual(['30 phút', '#học', 'thứ sáu']);
   });
 
   it('chạm một dòng chèn mẹo vào cuối câu đang gõ, đóng thẻ và đưa focus về ô gõ; câu được hiểu', async () => {
@@ -68,20 +73,20 @@ describe('ô ghi nhanh Hộp việc: placeholder xoay và nút "?"', () => {
     renderPage();
     await user.type(box(), 'Ôn từ vựng');
     await user.click(screen.getByRole('button', { name: 'Cách gõ nhanh' }));
-    await user.click(screen.getByRole('button', { name: /30 phút/ }));
-    expect(box().value).toBe('Ôn từ vựng 30 phút ');
+    await user.click(screen.getByRole('button', { name: /^15 phút/ }));
+    expect(box().value).toBe('Ôn từ vựng 15 phút ');
     expect(screen.queryByRole('group', { name: 'Cách gõ nhanh' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Cách gõ nhanh' }));
-    await user.click(screen.getByRole('button', { name: /#học/ }));
+    await user.click(screen.getByRole('button', { name: /^#việc/ }));
     await user.click(screen.getByRole('button', { name: 'Cách gõ nhanh' }));
-    await user.click(screen.getByRole('button', { name: /thứ sáu/ }));
+    await user.click(screen.getByRole('button', { name: /^mai/ }));
     await user.click(screen.getByRole('button', { name: 'Cách gõ nhanh' }));
     await user.click(screen.getByRole('button', { name: /^gấp/ }));
-    expect(box().value).toBe('Ôn từ vựng 30 phút #học thứ sáu gấp ');
+    expect(box().value).toBe('Ôn từ vựng 15 phút #việc mai gấp ');
     await new Promise((r) => requestAnimationFrame(() => r(null)));
     expect(box()).toHaveFocus();
     const prev = document.querySelector('.hv-prev')!;
-    expect(prev.textContent).toMatch(/Học tập.*30 phút.*t6.*Gấp/);
+    expect(prev.textContent).toMatch(/15 phút.*Gấp/);
   });
 
   it('Esc chỉ đóng thẻ mẹo (không xóa câu); chạm ra ngoài cũng đóng', async () => {

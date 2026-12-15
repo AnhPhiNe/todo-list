@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Tabs } from '../../ui/Tabs';
-import { AVAIL_STEPS, isGentle, nextAvail, staleTasks } from '../../lib/hopViec';
+import { AVAIL_STEPS, isGentle, staleTasks } from '../../lib/hopViec';
 import { fmtDurationShort, fmtDuration } from '../../lib/time';
 import { useStore } from '../../store/store';
 import { HI } from './icons';
@@ -13,10 +13,10 @@ const fits = (h: Hop, m: number) => h.pending.filter((t) => t.duration <= m).len
 const RANH: Record<number, string> = { 15: '15 phút', 30: '30 phút', 60: '1 giờ' };
 
 /** Một hàng chữ có nhãn "Mình rảnh": 15 phút, 30 phút, 1 giờ (kèm số việc vừa) | Việc nhẹ (kèm số). */
-export function Dial({ h, onLabel }: { h: Hop; onLabel?: () => void }) {
+export function Dial({ h, withLabel }: { h: Hop; withLabel?: boolean }) {
   const { filter, patchFilter, filtered, hasFilter, today, now } = h;
+  const [labOpen, setLabOpen] = useState(false);
   if (!h.pending.length) return null;
-  const next = nextAvail(filter.avail);
   const gentleN = h.pending.filter((t) => isGentle(t, today, now)).length;
   const label = h.data.labels.find((l) => l.id === filter.label)?.name;
   return (
@@ -40,33 +40,37 @@ export function Dial({ h, onLabel }: { h: Hop; onLabel?: () => void }) {
           Việc nhẹ
           <small>{gentleN}</small>
         </button>
-        {onLabel && (
+        {withLabel && (
           <>
             <i className="hv-ranh-sep" aria-hidden="true" />
-            <button type="button" className="hv-ranh-lab" aria-pressed={Boolean(filter.label)} onClick={onLabel}>
+            <button type="button" className="hv-ranh-lab" aria-pressed={Boolean(filter.label)} aria-expanded={labOpen} aria-controls="hv-lab-pick" onClick={() => setLabOpen((v) => !v)}>
               <HI name="tag" size={18} />
               {label ?? 'Nhãn'}
             </button>
           </>
         )}
       </div>
-      {hasFilter && (
-        <p className="hv-fline" role="status">
-          <span>
-            {filtered.length} việc{filter.avail ? ` làm xong trong ${fmtDuration(filter.avail)}` : filter.gentle ? ' nhẹ' : ''}
-            {filter.avail && filter.gentle ? ' · nhẹ' : ''}
-            {label ? ` · ${label}` : ''}
-          </span>
-          {!filtered.length && next && (
-            <button type="button" onClick={() => patchFilter({ avail: next })}>
-              Thử {fmtDuration(next)}
+      {withLabel && labOpen && (
+        <div className="hv-labpick" id="hv-lab-pick" role="group" aria-label="Lọc theo nhãn">
+          {h.data.labels.map((l) => (
+            <button key={l.id} type="button" title={l.name} aria-pressed={filter.label === l.id} style={{ ['--lc' as string]: l.color }} onClick={() => { patchFilter({ label: filter.label === l.id ? null : l.id }); setLabOpen(false); }}>
+              <i className="ts-dot" />
+              <span>{l.name}</span>
+              {filter.label === l.id && (
+                <svg className="hv-tick" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7" />
+                </svg>
+              )}
             </button>
-          )}
-          <button type="button" onClick={h.clearFilter}>
-            Bỏ lọc
-          </button>
-        </p>
+          ))}
+        </div>
       )}
+      {/* chip đang bật đã cho thấy bộ lọc; chỉ giữ một dòng đọc cho trình đọc màn hình. Bấm lại chip đang bật (hoặc Esc) để bỏ lọc. */}
+      <p className="sr-only" role="status">
+        {hasFilter
+          ? `${filtered.length} việc${filter.avail ? ` làm xong trong ${fmtDuration(filter.avail)}` : filter.gentle ? ' nhẹ' : ''}${filter.avail && filter.gentle ? ' · nhẹ' : ''}${label ? ` · ${label}` : ''}`
+          : ''}
+      </p>
     </div>
   );
 }
@@ -74,11 +78,9 @@ export function Dial({ h, onLabel }: { h: Hop; onLabel?: () => void }) {
 interface Props {
   h: Hop;
   onManage: () => void;
-  /** điện thoại: nút Nhãn nằm chung hàng chip lọc */
-  onLabel?: () => void;
 }
 
-export function Head({ h, onManage, onLabel }: Props) {
+export function Head({ h, onManage }: Props) {
   const { xem, mobile, view, setView } = h;
   const searchRef = useRef<HTMLInputElement>(null);
   const undo = useStore((s) => s.undo);
@@ -187,7 +189,7 @@ export function Head({ h, onManage, onLabel }: Props) {
       </div>
       )}
       </div>
-      {xem === 'cho' && view !== 'don' && <Dial h={h} onLabel={mobile && h.pending.length > 0 ? onLabel : undefined} />}
+      {xem === 'cho' && view !== 'don' && <Dial h={h} withLabel={mobile && h.pending.length > 0} />}
     </header>
   );
 }

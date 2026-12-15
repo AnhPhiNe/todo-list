@@ -38,6 +38,7 @@ import { MobileMemorySheet } from './MobileMemorySheet';
 import { MobileAddSheet, useAddSheetOpen, type AddDetails } from './MobileAddSheet';
 import { TaskForm } from '../components/task-form/TaskForm';
 import { isBarToast } from '../components/Toast';
+import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
 import './mobile-moi.css';
 
@@ -131,6 +132,7 @@ export function MobileShell() {
 
   const data = useStore((s) => s.data);
   const toast = useStore((s) => s.toast);
+  const dialogOpen = useAnyDialogOpen();
   const dismissToast = useStore((s) => s.dismissToast);
   const undo = useStore((s) => s.undo);
   const canUndo = useStore((s) => s.history.length > 0);
@@ -491,7 +493,7 @@ export function MobileShell() {
 
       {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && (
         <div
-          className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
+          className={`m-toast${dialogOpen ? ' m-toast--over' : ''}${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
         >

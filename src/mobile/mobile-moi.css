@@ -39,6 +39,8 @@
 .m-toast{max-width:calc(100vw - 20px);min-height:48px;padding:0 6px 0 16px;flex-wrap:nowrap;gap:4px;font-size:14px}
 .m-toast span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-toast button{flex:none;min-height:44px;min-width:44px;margin:0;padding:0 10px}
+/* có bảng đang mở: thông báo lên đầu màn hình, không che nội dung bảng */
+.m-toast.m-toast--over{top:calc(max(10px,env(safe-area-inset-top)) + 12px);bottom:auto;z-index:400}
 @media (prefers-reduced-motion:reduce){.m-toast,.m-toast--inbox,.m-toast--today{animation:none}}
 
 /* ---------- Menu: danh sách phẳng ---------- */
