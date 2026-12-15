@@ -140,15 +140,16 @@ export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a:
       const shown = rest.slice(0, KHUYA_ROWS);
       return rest.length ? (
         <>
-          <div className="hn-when">Khép lại hôm nay{!mobile && m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
-          <h3 className="hn-title">Dời {rest.length} việc sang mai?</h3>
           {mobile ? (
-            <button type="button" className="hn-lsum" aria-label={`Xem cả ${rest.length} việc còn lại`} onClick={() => a.openList('open')}>
-              <span>{rest[0].title}</span>
-              {rest.length > 1 && <b className="hn-lsum-n">+{rest.length - 1} việc</b>}
+            <button type="button" className="hn-when hn-when--link" aria-label={`Xem cả ${rest.length} việc còn lại`} onClick={() => a.openList('open')}>
+              Khép lại hôm nay · xem {rest.length} việc
               <Icon name="chevR" />
             </button>
           ) : (
+            <div className="hn-when">Khép lại hôm nay{m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
+          )}
+          <h3 className="hn-title">Dời {rest.length} việc sang mai?</h3>
+          {mobile ? null : (
             <>
               <ul className="hn-left hn-left--m">
                 {shown.map((t) => (

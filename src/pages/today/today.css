@@ -316,3 +316,20 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
   .hn-work:has(.hn-lsum) .hn-actions .u-btn{padding:0 10px;font-size:14px;gap:6px}
   .hn-work:has(.hn-lsum) .hn-actions .hn-text{font-size:14px;white-space:nowrap}
 }
+/* Khép lại trên điện thoại: bỏ dòng tóm tắt; dòng nhỏ đầu khối là lối xem danh sách */
+.hn-when--link{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.hn-when--link svg.i{width:14px;height:14px;opacity:.7}
+.hn-work:has(.hn-when--link){margin-left:-16px;margin-right:-16px;padding:12px 16px 10px;background:#0b13255c;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:16px}
+.hn-work:has(.hn-when--link) .hn-title{margin:0 0 8px;font-size:28px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hn-work:has(.hn-when--link) .hn-actions{flex-wrap:nowrap;gap:14px;margin-top:0}
+.hn-work:has(.hn-when--link) .hn-actions::before{display:none}
+.hn-work:has(.hn-when--link) .hn-actions .u-btn{min-height:44px;padding:0 16px;font-size:15px;border-radius:12px;box-shadow:none;filter:none;background:#ffd2a8;background-image:none;color:#2a1b22}
+.hn-work:has(.hn-when--link) .hn-actions .hn-text{flex:none;min-height:44px;white-space:nowrap}
+@media (max-width:360px){
+  .hn-work:has(.hn-when--link){margin-left:-10px;margin-right:-10px;padding:10px 10px 8px}
+  .hn-work:has(.hn-when--link) .hn-title{font-size:24px}
+  .hn-work:has(.hn-when--link) .hn-actions{gap:10px}
+  .hn-work:has(.hn-when--link) .hn-actions .u-btn{padding:0 10px;font-size:14px;gap:6px}
+  .hn-work:has(.hn-when--link) .hn-actions .hn-text{font-size:14px}
+}
+.hn-when--link{min-height:44px;margin:-8px 0 -6px}
