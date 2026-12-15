@@ -34,6 +34,8 @@ export const ICONS = {
   chevD: "<path d=\"M6 9l6 6 6-6\"/>",
   check: "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>",
   more: "<circle cx=\"5\" cy=\"12\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"19\" cy=\"12\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/>",
+  // nút Tập trung của mockup: vòng đồng hồ hở cùng tam giác đặc
+  focusPlay: '<path d="M18.75 5.25a9.75 9.75 0 1 0 2.6 3.75"/><circle cx="18.75" cy="5.25" r="1.5" fill="currentColor" stroke="none"/><path d="M9.75 7.9 16.5 12l-6.75 4.1Z" fill="currentColor" stroke="none"/>',
   play: "<path d=\"M7 5l12 7-12 7z\" fill=\"currentColor\" stroke=\"none\"/>",
   tag: "<path d=\"M3 12V4h8l10 10-8 8L3 12z\"/><circle cx=\"7.5\" cy=\"8.5\" r=\"1.3\"/>",
   heart: "<path d=\"M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z\"/>",

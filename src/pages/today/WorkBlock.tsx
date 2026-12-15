@@ -251,7 +251,7 @@ export function WorkBlock({ m, a, doneRef }: { m: TodayModel; a: WorkActions; do
             <h3 className="hn-title">{m.session?.title ?? 'Nghỉ một chút nhé.'}</h3>
             <div className="hn-actions">
               {m.session ? (
-                <Button icon="play" onClick={() => a.focus(null)}>
+                <Button icon="focusPlay" onClick={() => a.focus(null)}>
                   Về phiên
                 </Button>
               ) : (
@@ -279,7 +279,7 @@ export function WorkBlock({ m, a, doneRef }: { m: TodayModel; a: WorkActions; do
           )}
           {title(c)}
           <div className="hn-actions">
-            <Button icon="play" data-tour="tap-trung" onClick={() => a.focus(c)}>
+            <Button icon="focusPlay" data-tour="tap-trung" onClick={() => a.focus(c)}>
               {m.session ? 'Về phiên' : 'Tập trung'}
             </Button>
             <button ref={doneRef} type="button" className="hn-text hn-done" data-tour="done" onClick={(e) => a.done(c.id, e.currentTarget)}>

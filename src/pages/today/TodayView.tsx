@@ -18,7 +18,8 @@ import { useStore } from '../../store/store';
 import { useTodayUi } from '../../store/todayUi';
 import { Garden } from './Garden';
 import { burstPetals } from './petals';
-import { DayListSheet, LightenSheet, ScenePanel } from './TodaySheets';
+import { HabitSheet } from './HabitSheet';
+import { DayListSheet, LightenSheet, ScenePanel, type DayFilter } from './TodaySheets';
 import { useToday } from './useToday';
 import { WorkBlock, type WorkActions } from './WorkBlock';
 import './today.css';
@@ -68,6 +69,8 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const setScenePanel = useTodayUi((s) => s.setScenePanel);
   const song = useSongOn();
   const [listOpen, setListOpen] = useState(false);
+  const [listFilter, setListFilter] = useState<DayFilter>('all');
+  const [habitOpen, setHabitOpen] = useState(false);
   const [lightenOpen, setLightenOpen] = useState(false);
   const [replan, setReplan] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -114,12 +117,17 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     [m.byId, patchTask, level],
   );
 
+  const openList = (filter: DayFilter = 'all') => {
+    setListFilter(filter);
+    setListOpen(true);
+  };
+
   const actions: WorkActions = {
     focus: (t) => nav(t ? `/tap-trung?task=${encodeURIComponent(t.title)}` : '/tap-trung'),
     done: doneTask,
     edit: setEditId,
     pin: setPinned,
-    openList: () => setListOpen(true),
+    openList: () => openList(),
     lighten: () => setLightenOpen(true),
     keepPlan: () => setKeepPlan(true),
     replan: () => setReplan(true),
@@ -176,6 +184,8 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const showSummary = m.total > 0 || Boolean(m.session);
   let summary = 'Lịch hôm nay đang trống';
   let more = 'Xem lịch';
+  // "N việc đã lỡ ›" mở thẳng danh sách đã lọc "Đã lỡ" (như mockup: chỉ khi không có việc trùng giờ)
+  let summaryFilter: DayFilter = 'all';
   if (m.total) {
     const open = m.total - m.doneCount;
     if (!open) summary = `Đã xong cả ${m.doneCount} việc hôm nay`;
@@ -183,7 +193,10 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       summary = `${m.doneCount}/${m.total} việc đã xong`;
       if (m.key !== 'khuya') {
         if (m.live.length > 1) more = `${m.live.length} việc trùng giờ`;
-        else if (lateN) more = `${lateN} việc đã lỡ`;
+        else if (lateN) {
+          more = `${lateN} việc đã lỡ`;
+          summaryFilter = 'late';
+        }
       }
     }
   }
@@ -192,7 +205,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   let nextKicker = 'Lịch hôm nay';
   let nextTitle = 'Xem lịch hôm nay';
   let nextTime: string | null = null;
-  let nextClick: () => void = () => setListOpen(true);
+  let nextClick: () => void = () => openList();
   let nextIcon: 'cal' | 'book' | 'clock' | 'sun' | 'inbox' = 'cal';
   const unscheduled = data.tasks.filter((t) => t.status === 'inbox').length;
   switch (m.key) {
@@ -287,7 +300,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
             <br /> <em>{em}</em>
           </h1>
           {showSummary && (
-            <button type="button" className="hn-sum" onClick={() => setListOpen(true)} aria-label={`${summary} · ${more} · Xem lịch hôm nay`}>
+            <button type="button" className="hn-sum" onClick={() => openList(summaryFilter)} aria-label={`${summary} · ${more} · Xem lịch hôm nay`}>
               <span>{summary}</span>
               <span className="hn-open">
                 {more}
@@ -326,7 +339,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
               </span>
             </span>
           </button>
-          <Garden today={m.today} mobile={mobile} onOpen={() => nav(data.habits.length ? '/thoi-quen' : '/thoi-quen?them=1')} />
+          <Garden today={m.today} mobile={mobile} onOpen={() => setHabitOpen(true)} />
         </section>
       </div>
 
@@ -350,7 +363,21 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       )}
 
       <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={data.settings.canh ?? 'auto'} />
+      <HabitSheet
+        open={habitOpen}
+        onClose={() => setHabitOpen(false)}
+        today={m.today}
+        onNew={() => {
+          setHabitOpen(false);
+          nav('/thoi-quen?them=1');
+        }}
+        onOpenPage={() => {
+          setHabitOpen(false);
+          nav('/thoi-quen');
+        }}
+      />
       <DayListSheet
+        filter={listFilter}
         open={listOpen}
         onClose={() => setListOpen(false)}
         tasks={m.tasks}

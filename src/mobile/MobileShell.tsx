@@ -5,6 +5,7 @@ import { FeedbackModal } from '../components/FeedbackModal';
 import { SceneArt } from '../components/SceneArt';
 import { SceneFx } from '../components/SceneFx';
 import { useTodayUi } from '../store/todayUi';
+import { toggleSong, useSongOn } from '../lib/tiengSong';
 import { ScenePanel } from '../components/ScenePanel';
 import { Avatar } from '../ui/Avatar';
 import { useCanh } from '../lib/useCanh';
@@ -140,12 +141,13 @@ export function MobileShell() {
   const user = useAuth((s) => s.user);
   const hasCreditsCard = useAuth((s) => Boolean(s.profile && !s.profile.aiTrialExempt && s.profile.plan !== 'pro'));
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
-  // làm xong cả 5 bước thì thôi hiện "Hướng dẫn bắt đầu" trong Menu cho gọn
+  // làm xong cả 4 bước thì thôi hiện "Bắt đầu" trong Menu cho gọn
   const guide = useGuideStatus();
   // Menu luôn có lối cài Nhịp khi chưa cài (thẻ mời ở Hôm nay có thể đã bị ẩn hoặc Chrome chưa cho hộp cài)
   const installKind = useInstallHelpKind();
   const [installHelp, setInstallHelp] = useState<Exclude<InstallHelpKind, 'prompt'> | null>(null);
   const say = useStore((s) => s.say);
+  const song = useSongOn();
 
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const [moreOpen, setMoreOpen] = useState(false);
@@ -379,6 +381,14 @@ export function MobileShell() {
                 <MIcon name="spark" size={17} /> <span>Gói và lượt</span> <i aria-hidden="true">›</i>
               </button>
             )}
+            <button type="button" className="m-hub-row" aria-pressed={song} onClick={() => {
+              setMoreOpen(false);
+              void toggleSong().then((r) => {
+                if (r === 'error') say('Không bật được tiếng sóng trên thiết bị này.');
+              });
+            }}>
+              <Icon name={song ? 'sound' : 'mute'} size={17} /> <span>Tiếng sóng</span> <small>{song ? 'Đang bật' : 'Tắt'}</small>
+            </button>
             <button type="button" className="m-hub-row" onClick={() => {
               setMoreOpen(false);
               setSettingsOpen(true);
@@ -403,11 +413,11 @@ export function MobileShell() {
               </button>
             )}
             {!guide.visible && (
-              <button type="button" className="m-hub-row" aria-label={`Hướng dẫn bắt đầu, xong ${guide.count} trên ${guide.total} bước`} onClick={() => {
+              <button type="button" className="m-hub-row" aria-label={`Bắt đầu, xong ${guide.count} trên ${guide.total} bước`} onClick={() => {
                 setMoreOpen(false);
                 openGuide();
               }}>
-                <MIcon name="check" size={17} /> <span>Hướng dẫn bắt đầu</span>
+                <MIcon name="check" size={17} /> <span>Bắt đầu</span>
                 <b className="m-hub-count m-num" aria-hidden="true">{guide.count}/{guide.total}</b>
                 <i aria-hidden="true">›</i>
               </button>

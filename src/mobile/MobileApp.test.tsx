@@ -176,34 +176,44 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     useInstall.setState({ deferred: null });
   });
 
-  it('Bắt đầu với Nhịp: dải mảnh trong Hôm nay, ẩn được kèm Hoàn tác và mở lại từ Menu kèm tiến độ', async () => {
+  it('Bắt đầu: dải mảnh trong Hôm nay, ẩn được kèm Hoàn tác và mở lại từ Menu kèm tiến độ', async () => {
     useStore.setState({ data: emptyData() });
     localStorage.setItem('nhip-start', 'on');
     await renderMobile('/hom-nay');
-    const strip = await screen.findByRole('region', { name: 'Hướng dẫn bắt đầu' });
+    const strip = await screen.findByRole('region', { name: 'Bắt đầu' });
     expect(strip).toHaveTextContent('0/4');
     expect(within(strip).getByRole('button', { name: 'Bước tiếp: Thêm việc' })).toBeInTheDocument();
     expect(document.querySelector('.sg-pill')).toBeNull();
 
     // × ẩn dải, có thông báo và Hoàn tác (bật lại dải)
     fireEvent.click(within(strip).getByRole('button', { name: 'Ẩn hướng dẫn' }));
-    expect(screen.queryByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Bắt đầu' })).toBeNull();
     expect(localStorage.getItem('nhip-start')).toBe('off');
     expect(screen.getByText('Đã ẩn. Mở lại trong Cài đặt.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
-    expect(await screen.findByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Bắt đầu' })).toBeInTheDocument();
 
-    // ẩn lần nữa; Menu có dòng Hướng dẫn bắt đầu kèm 0/4, bấm vào thì bật lại
-    fireEvent.click(within(screen.getByRole('region', { name: 'Hướng dẫn bắt đầu' })).getByRole('button', { name: 'Ẩn hướng dẫn' }));
+    // ẩn lần nữa; Menu có dòng Bắt đầu kèm 0/4, bấm vào thì bật lại
+    fireEvent.click(within(screen.getByRole('region', { name: 'Bắt đầu' })).getByRole('button', { name: 'Ẩn hướng dẫn' }));
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Hướng dẫn bắt đầu, xong 0 trên 4 bước' }));
-    expect(await screen.findByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Bắt đầu, xong 0 trên 4 bước' }));
+    expect(await screen.findByRole('region', { name: 'Bắt đầu' })).toBeInTheDocument();
     expect(localStorage.getItem('nhip-start')).toBe('on');
 
     // trang khác (Lịch) không có dải
     fireEvent.click(screen.getByRole('button', { name: 'Lịch' }));
     await screen.findByRole('button', { name: 'Thêm tùy chọn' }); // đã sang Lịch (nút + nổi không còn)
-    expect(screen.queryByRole('region', { name: 'Hướng dẫn bắt đầu' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Bắt đầu' })).toBeNull();
+  });
+
+  it('Menu ảnh đại diện có Tiếng sóng; trình duyệt không mở được âm thanh thì báo bằng toast', async () => {
+    await renderMobile('/hom-nay');
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const row = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: /Tiếng sóng/ });
+    expect(row).toHaveTextContent('Tắt');
+    fireEvent.click(row);
+    // jsdom không có AudioContext
+    expect(await screen.findByText('Không bật được tiếng sóng trên thiết bị này.')).toBeInTheDocument();
   });
 
   it('phím Back (popstate) đóng bảng đáy và nút đóng không đóng kép', async () => {
@@ -229,14 +239,14 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
   });
 
-  it('Hôm nay mobile: tab đang chọn có aria-current, đầu trang có Đổi cảnh, Tìm, Ngắm cảnh, thói quen là nút aria-pressed', async () => {
+  it('Hôm nay mobile: tab đang chọn có aria-current, đầu trang có Đổi cảnh, Tìm, Ngắm cảnh, thói quen là một cụm nút mở bảng (không tưới nhầm)', async () => {
     await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
     for (const n of ['Đổi cảnh', 'Tìm việc', 'Ngắm cảnh', 'Menu']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
-    const buds = Array.from(document.querySelectorAll('.hn-sprig'));
-    expect(buds.length).toBeGreaterThan(0);
-    buds.forEach((b) => expect(b).toHaveAttribute('aria-pressed'));
+    // bốn nụ sát nhau không đủ chỗ cho vùng chạm 44px: cả cụm là một nút mở bảng, không có nút tưới lẻ
+    expect(document.querySelectorAll('.hn-sprig')).toHaveLength(0);
+    expect(document.querySelector('.hn-buds')?.tagName).toBe('BUTTON');
   });
 
   it('Ngắm cảnh ẩn thanh dưới và đầu trang, Hiện lại đưa mọi thứ về', async () => {

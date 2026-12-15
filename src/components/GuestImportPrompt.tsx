@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { canImportGuestData, hasContent, importGuestData } from '../lib/cloudSync';
 import { describeGuest, guestSummary, type GuestSummary } from '../lib/guestImport';
+import { setGuestImportOpen } from '../lib/guestImportOpen';
 import { useAuth } from '../store/auth';
 import { readGuestData, useStore } from '../store/store';
 import { workspaceKey } from '../store/workspace';
@@ -62,6 +63,11 @@ export function GuestImportPrompt() {
     setOffer(null);
     say('Khi tài khoản còn trống, bạn vẫn nhập được trong Cài đặt.');
   };
+  // báo cho dải Bắt đầu: hộp đang mở thì dải ẩn, đóng thì hiện lại
+  useEffect(() => {
+    setGuestImportOpen(open);
+    return () => setGuestImportOpen(false);
+  }, [open]);
   const dialog = useDialogFocus(open, later);
   if (!open || !offer) return null;
 

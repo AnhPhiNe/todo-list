@@ -84,33 +84,49 @@ describe('A3 · Lịch hôm nay: chỉ ô tích đánh dấu xong', () => {
 });
 
 describe('B5 · Thói quen ở Hôm nay', () => {
-  const bush = (name: RegExp) => screen.getByRole('button', { name });
+  // điện thoại: cụm nụ là một nút mở bảng Thói quen; tưới trong bảng bằng đúng toggleHabitDay
+  const openSheet = () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Thói quen: \d trên \d đã xong/ }));
+    return screen.getByRole('dialog', { name: 'Thói quen' });
+  };
 
-  it('chạm bụi chưa tưới thì tưới, và vẫn có thể Hoàn tác', () => {
+  it('chạm cụm nụ mở bảng, không tưới nhầm; chạm hàng chưa tưới thì tưới, và vẫn có thể Hoàn tác', () => {
     load({ habits: [habit({ log: {} })] });
     renderToday();
-    const b = bush(/^Tưới Đọc sách/);
-    expect(b).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(b);
+    const dlg = openSheet();
+    expect(data().habits[0].log[TODAY]).toBeUndefined();
+    expect(dlg).toHaveTextContent('0 / 1 đã xong hôm nay.');
+    const row = within(dlg).getByRole('button', { name: 'Đánh dấu đã làm: Đọc sách' });
+    expect(row).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(row);
     expect(data().habits[0].log[TODAY]).toBe(true);
-    expect(bush(/^Đã tưới Đọc sách/)).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dlg).getByRole('button', { name: 'Bỏ đánh dấu: Đọc sách' })).toHaveAttribute('aria-pressed', 'true');
     act(() => useStore.getState().undo());
     expect(data().habits[0].log[TODAY]).toBeUndefined();
   });
 
-  it('chạm bụi đã tưới thì bỏ tưới (một chạm), và Hoàn tác được', () => {
+  it('chạm hàng đã tưới thì bỏ tưới (một chạm), và Hoàn tác được', () => {
     load({ habits: [habit()] });
     renderToday();
-    const b = bush(/^Đã tưới Đọc sách, chuỗi 3 ngày/);
-    expect(b).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(b);
+    const dlg = openSheet();
+    const row = within(dlg).getByRole('button', { name: 'Bỏ đánh dấu: Đọc sách' });
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(row);
     expect(data().habits[0].log[TODAY]).toBeUndefined();
     expect(data().habits[0].log[addDays(TODAY, -1)]).toBe(true);
     expect(useStore.getState().toast?.undoable).toBe(true);
-    expect(bush(/^Tưới Đọc sách/)).toHaveAttribute('aria-pressed', 'false');
-
+    expect(within(dlg).getByRole('button', { name: 'Đánh dấu đã làm: Đọc sách' })).toHaveAttribute('aria-pressed', 'false');
     act(() => useStore.getState().undo());
     expect(data().habits[0].log[TODAY]).toBe(true);
+  });
+
+  it('"Thói quen ›" mở bảng ngay trên Hôm nay, có lối "Thói quen mới" và "Mở trang Thói quen"', () => {
+    load({ habits: [habit()] });
+    renderToday();
+    fireEvent.click(screen.getByRole('button', { name: 'Thói quen' }));
+    const dlg = screen.getByRole('dialog', { name: 'Thói quen' });
+    expect(within(dlg).getByRole('button', { name: 'Thói quen mới' })).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: 'Mở trang Thói quen' })).toBeInTheDocument();
   });
 
   it('chưa có thói quen nào thì mời thêm, không hiện 0/0', () => {
