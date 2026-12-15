@@ -302,3 +302,17 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-row-b--one .hn-row-t{flex:1;min-width:0}
 .hn-row-b--one .hn-row-s{flex:none}
 .hn-row-s.late{color:#ffb3a3}
+/* Khép lại trên điện thoại: một lớp kính mờ nhẹ không viền để chữ đọc được trên cảnh; tóm tắt chỉ một dòng */
+.hn-work:has(.hn-lsum){padding:14px 16px 12px;margin-left:-16px;margin-right:-16px;background:#0b13255c;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:16px}
+.hn-lsum span{-webkit-line-clamp:1;line-clamp:1}
+.hn-lsum .hn-lsum-n{flex:none;font-weight:500;color:#f6efe6;white-space:nowrap}
+.hn-work:has(.hn-lsum) .hn-actions .hn-text{flex:none;width:auto;min-height:44px}
+@media (min-width:361px){.hn-work:has(.hn-lsum) .hn-actions{flex-wrap:nowrap}}
+/* 320: khung cân hai bên, nút + "Viết vài dòng" một hàng để khung thấp, không che cảnh */
+@media (max-width:360px){
+  .hn-work:has(.hn-lsum){margin-left:-10px;margin-right:-10px;padding:12px 10px 10px}
+  .hn-work:has(.hn-lsum) .hn-title{font-size:24px}
+  .hn-work:has(.hn-lsum) .hn-actions{flex-wrap:nowrap;gap:10px}
+  .hn-work:has(.hn-lsum) .hn-actions .u-btn{padding:0 10px;font-size:14px;gap:6px}
+  .hn-work:has(.hn-lsum) .hn-actions .hn-text{font-size:14px;white-space:nowrap}
+}

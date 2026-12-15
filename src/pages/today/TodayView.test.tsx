@@ -117,7 +117,7 @@ describe('Hôm nay (điện thoại) · Khép lại hôm nay gọn', () => {
     mount(true);
     expect(screen.getByRole('heading', { name: 'Dời 5 việc sang mai?' })).toBeInTheDocument();
     expect(screen.queryAllByRole('button', { name: /^Thật ra đã xong/ })).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Việc 1, Việc 2 và 3 việc nữa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem cả 5 việc còn lại' }));
     expect(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     fireEvent.click(screen.getByRole('button', { name: 'Dời 5 việc sang mai' }));

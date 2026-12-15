@@ -27,11 +27,6 @@ export interface WorkActions {
 const KHUYA_ROWS = 3;
 const SEEDS = ['Ôn TOEIC 19h30 45 phút', 'Đi bộ 18h30 30 phút', 'Đọc sách 21h 20 phút'];
 
-/** Điện thoại, Khép lại: một dòng mờ tóm tắt việc còn lại, "A, B và 3 việc nữa". */
-function leftSummary(names: string[]): string {
-  if (names.length <= 2) return names.join(' và ');
-  return `${names.slice(0, 2).join(', ')} và ${names.length - 2} việc nữa`;
-}
 
 /** "Đang diễn ra · 17:30 – 18:30" */
 function whenOf(t: DayTask, m: TodayModel): string {
@@ -148,8 +143,9 @@ export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a:
           <div className="hn-when">Khép lại hôm nay{!mobile && m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
           <h3 className="hn-title">Dời {rest.length} việc sang mai?</h3>
           {mobile ? (
-            <button type="button" className="hn-lsum" onClick={() => a.openList('open')}>
-              <span>{leftSummary(rest.map((t) => t.title))}</span>
+            <button type="button" className="hn-lsum" aria-label={`Xem cả ${rest.length} việc còn lại`} onClick={() => a.openList('open')}>
+              <span>{rest[0].title}</span>
+              {rest.length > 1 && <b className="hn-lsum-n">+{rest.length - 1} việc</b>}
               <Icon name="chevR" />
             </button>
           ) : (
