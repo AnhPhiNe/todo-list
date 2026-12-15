@@ -32,7 +32,7 @@
 /* ---------- Tabs ---------- */
 .u-tabs{display:flex;flex-wrap:wrap;gap:2px}
 .u-tab{white-space:nowrap;position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--soft);font-size:15px;font-weight:500;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 16px color-mix(in srgb,var(--scrim) 80%,transparent)}
-.u-tab:hover{background:#ffffff12;color:var(--ink)}
+@media (hover:hover){.u-tab:hover{background:#ffffff12;color:var(--ink)}}
 .u-tab[aria-selected=true]{color:var(--acc);font-weight:600}
 .u-tab[aria-selected=true]::after{content:'';position:absolute;left:12px;right:12px;bottom:6px;height:2px;border-radius:2px;background:var(--acc)}
 .u-tab-n{font-size:12.5px;font-weight:500;color:var(--dim)}
