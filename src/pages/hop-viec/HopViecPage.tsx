@@ -73,6 +73,10 @@ export function HopViecPage() {
         h.clearSel();
         return;
       }
+      if (e.key === 'Escape' && h.hasFilter && xem === 'cho' && !document.querySelector('[aria-modal="true"]') && !(e.target as HTMLElement | null)?.closest?.('input,textarea')) {
+        h.clearFilter();
+        return;
+      }
       const el = e.target as HTMLElement | null;
       if (e.defaultPrevented || e.isComposing || !el || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.querySelector('[aria-modal="true"]') || useAssistant.getState().panelOpen) return;

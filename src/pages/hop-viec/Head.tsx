@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Tabs } from '../../ui/Tabs';
-import { AVAIL_STEPS, isGentle, nextAvail, staleTasks } from '../../lib/hopViec';
+import { AVAIL_STEPS, isGentle, staleTasks } from '../../lib/hopViec';
 import { fmtDurationShort, fmtDuration } from '../../lib/time';
 import { useStore } from '../../store/store';
 import { HI } from './icons';
@@ -16,7 +16,6 @@ const RANH: Record<number, string> = { 15: '15 phút', 30: '30 phút', 60: '1 gi
 export function Dial({ h, onLabel }: { h: Hop; onLabel?: () => void }) {
   const { filter, patchFilter, filtered, hasFilter, today, now } = h;
   if (!h.pending.length) return null;
-  const next = nextAvail(filter.avail);
   const gentleN = h.pending.filter((t) => isGentle(t, today, now)).length;
   const label = h.data.labels.find((l) => l.id === filter.label)?.name;
   return (
@@ -50,23 +49,12 @@ export function Dial({ h, onLabel }: { h: Hop; onLabel?: () => void }) {
           </>
         )}
       </div>
-      {hasFilter && (
-        <p className="hv-fline" role="status">
-          <span>
-            {filtered.length} việc{filter.avail ? ` làm xong trong ${fmtDuration(filter.avail)}` : filter.gentle ? ' nhẹ' : ''}
-            {filter.avail && filter.gentle ? ' · nhẹ' : ''}
-            {label ? ` · ${label}` : ''}
-          </span>
-          {!filtered.length && next && (
-            <button type="button" onClick={() => patchFilter({ avail: next })}>
-              Thử {fmtDuration(next)}
-            </button>
-          )}
-          <button type="button" onClick={h.clearFilter}>
-            Bỏ lọc
-          </button>
-        </p>
-      )}
+      {/* chip đang bật đã cho thấy bộ lọc; chỉ giữ một dòng đọc cho trình đọc màn hình. Bấm lại chip đang bật (hoặc Esc) để bỏ lọc. */}
+      <p className="sr-only" role="status">
+        {hasFilter
+          ? `${filtered.length} việc${filter.avail ? ` làm xong trong ${fmtDuration(filter.avail)}` : filter.gentle ? ' nhẹ' : ''}${filter.avail && filter.gentle ? ' · nhẹ' : ''}${label ? ` · ${label}` : ''}`
+          : ''}
+      </p>
     </div>
   );
 }

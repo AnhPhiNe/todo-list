@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { insertTip, QUICK_EXAMPLES, QUICK_EXAMPLES_SHORT, QUICK_EXAMPLES_TINY, QUICK_TIPS } from '../../lib/quickTips';
+import { insertTip, splitExample, QUICK_EXAMPLES, QUICK_EXAMPLES_SHORT, QUICK_EXAMPLES_TINY, QUICK_TIPS } from '../../lib/quickTips';
 import { isRealEnter } from '../../lib/keys';
 import { parseQuickAdd, quickTaskSchedule } from '../../lib/quickadd';
 import { splitLines } from '../../lib/hopViec';
@@ -44,10 +44,10 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
 
   // placeholder xoay chậm khi ô trống và chưa focus
   useEffect(() => {
-    if (still || focused || text) return;
+    if (still || focused || text || tips) return;
     const id = window.setInterval(() => setEx((k) => (k + 1) % QUICK_EXAMPLES.length), 3200);
     return () => window.clearInterval(id);
-  }, [still, focused, text]);
+  }, [still, focused, text, tips]);
   // thẻ mẹo: Esc hoặc chạm ra ngoài thì đóng (Esc chỉ đóng thẻ, không xóa câu đang gõ)
   useEffect(() => {
     if (!tips) return;
@@ -185,6 +185,10 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
         </Button>
         {tips && (
           <div id="hv-tips" ref={tipBox} className="hv-tips" role="group" aria-label="Cách gõ nhanh">
+            <h4>Gõ một câu, Nhịp tự hiểu</h4>
+            <p className="hv-tips-ex" aria-label={QUICK_EXAMPLES[ex]}>
+              {splitExample(QUICK_EXAMPLES[ex]).map((p, i) => (p.kind ? <mark key={i} className={'k-' + p.kind}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
+            </p>
             {QUICK_TIPS.map((t) => (
               <button
                 key={t.note}

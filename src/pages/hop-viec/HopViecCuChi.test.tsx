@@ -103,6 +103,90 @@ describe('Bảng: thả thẻ sang cột khác', () => {
     useStore.getState().undo();
     expect(useStore.getState().data.tasks[0].labelId).toBe('canhan');
   });
+
+  it('bấm vào thẻ (kể cả chỗ trống) mở cùng menu việc như ở Danh sách; không còn dòng gợi ý kéo thẻ', () => {
+    load([task('a', 'Việc A', { labelId: 'canhan' })]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    expect(screen.queryByText(/Kéo thẻ sang cột khác/)).toBeNull();
+    fireEvent.click(document.querySelector('.hv-bcard .hv-meta')!);
+    const dlg = within(screen.getByRole('dialog'));
+    expect(dlg.getByRole('button', { name: /^Xếp lịch/ })).toBeInTheDocument();
+    expect(dlg.getByRole('button', { name: /Sửa chi tiết/ })).toBeInTheDocument();
+  });
+
+  it('kéo từ ngay trên tên việc cũng đổi nhãn, và lần click sau khi thả không mở menu', () => {
+    load([task('a', 'Việc A', { labelId: 'canhan' }), task('b', 'Việc B', { labelId: 'hoc' })]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    const target = document.querySelector<HTMLElement>('[data-col="hoc"]')!;
+    const orig = document.elementFromPoint;
+    document.elementFromPoint = () => target;
+    const name = screen.getByText('Việc A', { selector: '.hv-name' });
+    fireEvent.pointerDown(name, { pointerId: 2, button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 30, clientY: 40 });
+    fireEvent.pointerUp(window, { pointerId: 2, clientX: 30, clientY: 40 });
+    fireEvent.click(name);
+    document.elementFromPoint = orig;
+    expect(useStore.getState().data.tasks[0].labelId).toBe('hoc');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // bấm lại không kéo thì mở menu
+    const again = screen.getByText('Việc A', { selector: '.hv-name' });
+    fireEvent.pointerDown(again, { pointerId: 3, button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(window, { pointerId: 3, clientX: 11, clientY: 10 });
+    fireEvent.click(again);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('thả vào khe giữa hai cột hoặc khoảng trống dưới cột vẫn tính theo cột gần nhất', () => {
+    load([task('a', 'Việc A', { labelId: 'canhan' }), task('b', 'Việc B', { labelId: 'hoc' })]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    const hoc = document.querySelector<HTMLElement>('[data-col="hoc"]')!;
+    const board = document.querySelector<HTMLElement>('.hv-board')!;
+    board.getBoundingClientRect = () => ({ left: 0, right: 1000, top: 0, bottom: 400, width: 1000, height: 400, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    hoc.getBoundingClientRect = () => ({ left: 300, right: 460, top: 0, bottom: 300, width: 160, height: 300, x: 300, y: 0, toJSON() {} }) as DOMRect;
+    const orig = document.elementFromPoint;
+    document.elementFromPoint = () => board; // trúng nền bảng, không trúng cột nào
+    const card = screen.getByText('Việc A', { selector: '.hv-name' }).closest('li') as HTMLElement;
+    fireEvent.pointerDown(card, { pointerId: 4, button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { pointerId: 4, clientX: 463, clientY: 350 });
+    fireEvent.pointerUp(window, { pointerId: 4, clientX: 463, clientY: 350 });
+    document.elementFromPoint = orig;
+    expect(useStore.getState().data.tasks[0].labelId).toBe('hoc');
+  });
+
+  it('bàn phím: mũi tên phải trên thẻ chuyển sang cột nhãn kế bên', () => {
+    load([task('a', 'Việc A', { labelId: 'canhan' }), task('b', 'Việc B', { labelId: 'hoc' })]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    const order = Array.from(document.querySelectorAll<HTMLElement>('[data-col]')).map((c) => c.dataset.col);
+    const at = order.indexOf('canhan');
+    const key = at < order.length - 1 ? 'ArrowRight' : 'ArrowLeft';
+    fireEvent.keyDown(screen.getByText('Việc A', { selector: '.hv-name' }), { key });
+    expect(useStore.getState().data.tasks[0].labelId).toBe(order[at + (key === 'ArrowRight' ? 1 : -1)]);
+  });
+});
+
+describe('Chip lọc "Mình rảnh": bấm lại chip đang bật thì bỏ lọc, Esc cũng bỏ; không còn dòng "Bỏ lọc" hiện ra', () => {
+  beforeEach(() => mq(false));
+  it('bật rồi tắt bằng chính chip; Esc bỏ lọc', () => {
+    load([task('a', 'Việc ngắn', { duration: 15 }), task('b', 'Việc dài', { duration: 90 })]);
+    renderPage();
+    const chip = () => screen.getByRole('button', { name: /^Rảnh 30 phút/ });
+    fireEvent.click(chip());
+    expect(chip()).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Việc dài', { selector: '.hv-name' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).toBeNull();
+    expect(screen.getByRole('status', { hidden: true }).className).toContain('sr-only');
+    fireEvent.click(chip());
+    expect(chip()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Việc dài', { selector: '.hv-name' })).toBeInTheDocument();
+    fireEvent.click(chip());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(chip()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Việc dài', { selector: '.hv-name' })).toBeInTheDocument();
+  });
 });
 
 describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () => {
