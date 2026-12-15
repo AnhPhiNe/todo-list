@@ -383,3 +383,6 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
   .hv-ranh-lab{gap:6px;white-space:nowrap}
   .hv-ranh-lab[aria-pressed=true]{color:var(--acc)}
 }
+/* đổi Danh sách ↔ Bảng ↔ Dọn: phần đầu giữ đúng bề ngang của Danh sách để nút Cách xem không dịch chỗ */
+.hv.v-board .hv-head,.hv.v-don .hv-head{max-width:min(820px,calc(100% - 344px))}
+@media (max-width:1100px){.hv.v-board .hv-head,.hv.v-don .hv-head{max-width:none}}
