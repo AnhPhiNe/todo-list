@@ -29,6 +29,19 @@ export function migrateCoreLabelColors<L extends Pick<Label, 'id' | 'color'>>(la
   return changed ? out : labels;
 }
 
+/** Tám màu trong bảng "Nhãn mới": sáu màu nhận diện cộng Lá và San hô (không chữ trên màn hình, tên chỉ để đọc cho trình đọc màn hình). */
+export const LABEL_CHOICES: ReadonlyArray<{ hex: string; ten: string }> = [
+  ...PALETTE.map((m) => ({ hex: m.hex, ten: m.ten })),
+  { hex: '#c9d99a', ten: 'Lá' },
+  { hex: '#ff9aa2', ten: 'San hô' },
+];
+
+/** Màu đầu tiên trong tám màu chưa nhãn nào dùng; dùng hết thì xoay vòng. */
+export function nextChoiceColor(labels: readonly Pick<Label, 'color'>[]): string {
+  const used = new Set(labels.map((l) => l.color.toLowerCase()));
+  return (LABEL_CHOICES.find((c) => !used.has(c.hex.toLowerCase())) ?? LABEL_CHOICES[labels.length % LABEL_CHOICES.length]).hex;
+}
+
 /** Màu cho nhãn mới: màu gợi ý đầu tiên chưa nhãn nào dùng; dùng hết thì xoay vòng. */
 export function nextLabelColor(labels: readonly Pick<Label, 'color'>[]): string {
   const used = new Set(labels.map((l) => l.color.toLowerCase()));

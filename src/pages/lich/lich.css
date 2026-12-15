@@ -288,29 +288,44 @@ body.calDragging .hbar{display:none!important}
 .lc-slots{display:flex;flex-wrap:wrap;gap:4px 18px}
 .lc-slot{min-height:44px;padding:0 2px;color:var(--acc);font:inherit;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;background:none;border:0;cursor:pointer}
 .lc-slot:hover{text-decoration:underline;text-underline-offset:4px}
-.lc-fit{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair)}
-.lc-fit button{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:56px;padding:8px 6px 8px 18px;border-bottom:1px solid var(--hair);text-align:left;color:var(--ink);font:inherit;background:none;border-left:0;border-right:0;border-top:0;cursor:pointer}
-.lc-fit button:before{content:'';position:absolute;left:6px;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--c)}
-.lc-fit button:hover{background:#ffffff0a}
-.lc-fit span{display:flex;flex-direction:column}
-.lc-fit b{font-weight:500;font-size:15px}
-.lc-fit small{font-size:13px;color:var(--soft)}
-.lc-fit em{font-style:normal;color:var(--acc);font-size:13.5px}
-.lc-qa{display:flex;flex-direction:column;gap:12px}
-.lc-qa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.lc-qa-row .u-input{flex:1 1 220px;min-width:0;width:auto}
-.lc-qa .u-btn--primary{flex:0 0 auto;min-height:44px}
-/* ô gõ cùng kiểu form Mục tiêu: không khung, chỉ gạch chân, đào khi đang gõ */
-.lc-qa-row .u-input{height:48px;padding:8px 2px;border:0;border-bottom:1px solid #ffffff38;border-radius:0;background:none;box-shadow:none;font-size:16.5px}
-.lc-qa-row .u-input:focus,.lc-qa-row .u-input:focus-visible{outline:none;border-bottom:2px solid var(--acc);box-shadow:none}
-@media (max-width:900px){.lc-qa-row{flex-direction:column;align-items:stretch}.lc-qa-row .u-input{flex:none;width:100%}.lc-qa .u-btn--primary{width:100%}}
-.lc-qa-more{align-self:flex-start;margin-left:-12px}
-.lc-prev{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;font-size:13.5px;color:var(--soft)}
-.lc-prev span{display:inline-flex;align-items:center;gap:6px}
-.lc-prev svg.i{width:14px;height:14px}
-.lc-prev .lc-lab i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--acc))}
 .lc-clash{display:flex;align-items:center;gap:6px;margin:0;font-size:13.5px;color:#ffb8a8}
 .lc-clash svg.i{width:15px;height:15px;flex:none}
+
+/* ---------- bảng Thêm việc gộp (mockup gop-y-dung-thu: them-giua*). Phẳng; nút khóa = nền trong + viền 1px #ffffff2b + chữ #ffffff8c ---------- */
+.lc-add .u-sheet-b{gap:6px}
+.lc-frame{margin:0;font-size:14.5px;color:var(--dim)}
+.lc-add .u-input{height:48px;padding:8px 2px;border:0;border-bottom:1.5px solid #ffffff4d;border-radius:0;background:none;box-shadow:none;font-size:17px}
+.lc-add .u-input:focus,.lc-add .u-input:focus-visible{outline:none;border-bottom-color:var(--acc);box-shadow:none}
+.lc-chips2{display:flex;align-items:center;flex-wrap:wrap;gap:0 2px;margin:0 0 0 -8px;min-width:0}
+.lc-chips2 .sep{color:#ffffff66}
+.lc-ch{display:inline-flex;align-items:center;gap:7px;min-height:44px;max-width:62vw;padding:0 8px;border:0;border-radius:8px;background:none;color:#fff;font:500 15.5px var(--sans);white-space:nowrap;cursor:pointer;
+  text-decoration:underline dotted #ffffff66 1.5px;text-underline-offset:6px}
+.lc-ch span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lc-ch i{flex:none;width:10px;height:10px;border-radius:50%}
+.lc-ch:hover{background:#ffffff12}
+.lc-ch:focus-visible,.lc-dots button:focus-visible,.lc-wait button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.lc-dots{display:flex;flex-wrap:wrap;align-items:center;margin:0 0 0 -6px}
+.lc-dots button{display:grid;place-items:center;width:46px;height:46px;padding:0;border:0;border-radius:10px;background:none;cursor:pointer}
+.lc-dots button:hover{background:#ffffff0f}
+.lc-dots button span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--c)}
+.lc-dots button[aria-checked=true] span{outline:2px solid #fff;outline-offset:3px}
+.lc-dots .plus span{background:none;box-shadow:inset 0 0 0 1.5px #ffffff66;color:var(--acc);font-size:20px;line-height:1}
+.lc-ex{margin:0;font-size:13.5px;color:var(--soft)}
+.lc-wait{margin:8px 0 0}
+.lc-wait h3{margin:0;font:500 13.5px var(--sans);color:var(--dim)}
+.lc-wait ul{margin:2px 0 0;padding:0;list-style:none}
+.lc-wait li{display:flex;align-items:center;gap:12px;min-height:46px;border-bottom:1px solid #ffffff1a}
+.lc-wait li:last-child{border-bottom:0}
+.lc-wait b{flex:1;min-width:0;font-weight:500;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc-wait button{min-height:44px;min-width:44px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--acc);font:650 15.5px var(--sans);cursor:pointer}
+.lc-wait button:hover{background:#ffffff14}
+.lc-add .u-sheet-f{flex-wrap:nowrap}
+.lc-add .u-sheet-f .u-btn--primary{min-height:44px;padding:0 22px;font-size:16px;flex:none}
+.lc-add .u-sheet-f .u-btn--primary:disabled{opacity:1;background:transparent;box-shadow:inset 0 0 0 1px #ffffff2b;color:#ffffff8c}
+.lc-add .u-sheet-f .u-btn--text{color:#fff;flex:none;padding:0 12px}
+.lc-add .u-sheet-f .lc-add-more{margin-left:auto;margin-right:-8px;color:var(--acc)}
+@media (max-width:400px){.lc-add .u-sheet-f{flex-wrap:wrap;gap:0 6px}.lc-add .u-sheet-f .u-btn--primary{padding:0 16px}}
+@media (max-width:360px){.lc-add .u-sheet-f{gap:0 4px}.lc-add .u-sheet-f .u-btn--primary{padding:0 12px;font-size:15px}.lc-add .u-sheet-f .u-btn--text{padding:0 8px;font-size:15px}.lc-add .u-sheet-f .lc-add-more{margin-right:-6px}}
 .lc-pick{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair)}
 .lc-pick label{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px;border-bottom:1px solid var(--hair);cursor:pointer}
 .lc-pick label span{display:flex;flex-direction:column}

@@ -1,0 +1,26 @@
+/* Nhịp · bảng Nhãn mới (mockup gop-y-dung-thu: nhan-moi*). Phẳng: không viên thuốc, không gradient, không phát sáng.
+ * Nút khóa = nền trong + viền 1px #ffffff2b + chữ #ffffff8c; nút bật = đào + chữ tối. */
+.nm .u-sheet-b{gap:8px}
+.nm-name{display:flex;align-items:center;gap:12px;border-bottom:1.5px solid #ffffff4d}
+.nm-name:focus-within{border-bottom-color:var(--acc)}
+.nm-dot{flex:none;width:16px;height:16px;border-radius:50%}
+.nm-name input{flex:1;min-width:0;padding:10px 2px;border:0;background:none;color:#fff;font:17px var(--sans);outline:none;box-shadow:none;height:auto}
+.nm-name input::placeholder{color:#ffffff7a}
+.nm-name input:focus-visible{outline:none}
+.nm-err{margin:0 0 0 28px;font-size:14px;color:#ffb3a3}
+.nm-sw{display:flex;margin:8px -4px 0}
+.nm-sw button{flex:1 1 0;min-width:30px;max-width:52px;min-height:48px;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:none;cursor:pointer}
+.nm-sw button:hover{background:#ffffff0f}
+.nm-sw button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.nm-sw button span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--c)}
+.nm-sw button svg{width:14px;height:14px;fill:none;stroke:#1b1630;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.nm-sw button[aria-checked=true] span{outline:2px solid #fff;outline-offset:3px}
+.nm .u-sheet-f .u-btn--primary{min-height:44px;padding:0 22px;font-size:16px}
+.nm .u-sheet-f .u-btn--primary:disabled,.sj-foot .u-btn--primary:disabled{opacity:1;background:transparent;box-shadow:inset 0 0 0 1px #ffffff2b;color:#ffffff8c}
+.nm .u-sheet-f .u-btn--text{color:#fff}
+@media (max-width:900px){
+  .nm .u-sheet-b{padding-top:4px}
+  .nm-sw{margin:8px -2px 0}
+}
+@media (max-width:360px){.nm .u-sheet-f{gap:8px}.nm .u-sheet-f .u-btn--primary{padding:0 16px;font-size:15px}.nm-sw button{min-width:28px}.nm-sw button span{width:26px;height:26px}}
+.nm-root{display:contents}
