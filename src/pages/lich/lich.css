@@ -218,9 +218,12 @@ body.calDragging .hbar{display:none!important}
   .pg-lich.mob .calTools{width:100%;gap:2px}
   .pg-lich.mob .calTools .u-tabs{flex:1;margin:0;flex-wrap:nowrap}
   .pg-lich.mob .calTools .u-tab{flex:1;justify-content:center;padding:0 6px;font-size:14px}
-  .pg-lich.mob .nowText{margin-top:8px;flex-direction:column;align-items:flex-start;gap:2px}
-  .pg-lich.mob .nt.live.clash{max-width:100%}
-  .pg-lich.mob .nt.live.clash b{max-width:12ch}
+  .pg-lich.mob .nowText{margin-top:8px;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:0 12px}
+  .pg-lich.mob .nt.live.clash{flex:1 1 auto;min-width:0;overflow:hidden;max-width:100%}
+  .pg-lich.mob .nt.live.clash b{max-width:none;min-width:0;flex:0 1 auto}
+  .pg-lich.mob .nt.live.clash::after{content:'trùng giờ';flex:none;color:#ffc2b2}
+  .pg-lich.mob .nt.miss{flex:none}
+  .pg-lich.mob .nowText:has(.clash) .nt.miss u{display:none}
   .pg-lich.mob .nowText .sep,.pg-lich.mob .nowText .nt.next,.pg-lich.mob .nowText .nt.live:not(.clash){display:none}
   .pg-lich.mob .calBody{display:block;margin-top:6px}
   .pg-lich.mob .calGrid{padding:8px 6px 6px 0;border-radius:18px}
@@ -391,3 +394,11 @@ body.calDragging .hbar{display:none!important}
 .lc-opt.danger,.lc-opt.danger svg.i{color:#ffb3a3}
 .lc-menu-m .lc-more>summary{min-height:44px}
 @media (max-width:900px){.lc-chip{min-height:44px;min-width:44px;justify-content:center}.repeat-move-toggle{min-height:44px}}
+
+/* khối trùng giờ quá hẹp (ví dụ 3 ngày ở 320px): hiện "+N" thay vì cắt tên còn 2 chữ; chạm vẫn mở chi tiết */
+.ev .plus{display:none}
+@container ev (max-width:62px){
+  .ev.lane b,.ev.lane small,.ev.lane .flag{display:none}
+  .ev.lane{padding:0;align-items:center;justify-content:center}
+  .ev.lane .plus{display:block;font:600 13px/1 var(--sans);color:#fff9f1}
+}

@@ -10,7 +10,7 @@ import { dayLoad } from '../../lib/lichModel';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { useHorizontalSwipe } from '../../mobile/useSwipeX';
-import { IconButton, Tabs } from '../../ui';
+import { IconButton, Sheet, Tabs } from '../../ui';
 import { MonthGrid } from './MonthGrid';
 import { LichSheets, TrayList } from './Sheets';
 import { TimeGrid } from './TimeGrid';
@@ -71,7 +71,7 @@ function MoreMenu({ L }: { L: Lich }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!open) return;
+    if (!open || L.mobile) return;
     const off = (e: Event) => {
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -81,7 +81,7 @@ function MoreMenu({ L }: { L: Lich }) {
       document.removeEventListener('pointerdown', off);
       document.removeEventListener('keydown', off);
     };
-  }, [open]);
+  }, [open, L.mobile]);
   const run = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -89,7 +89,31 @@ function MoreMenu({ L }: { L: Lich }) {
   return (
     <div className="lcMore" ref={ref}>
       <IconButton icon="more" aria-label="Thêm tùy chọn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
-      {open && (
+      {open && L.mobile && (
+        <Sheet open onClose={() => setOpen(false)} title="Lịch" className="lc-move-m">
+          <div className="lc-opts">
+            <button type="button" role="menuitem" className="lc-opt" onClick={run(L.api.openNew)}>
+              <Icon name="plus" />
+              <span className="l">Thêm việc</span>
+            </button>
+            <button type="button" role="menuitem" className="lc-opt" onClick={run(L.api.askPlan)}>
+              <Icon name="firefly" />
+              <span className="l">{SCHEDULE_LABEL}</span>
+            </button>
+            <button type="button" role="menuitem" className="lc-opt" onClick={run(L.api.quickPlan)}>
+              <Icon name="clock" />
+              <span className="l">{QUICK_PLAN_LABEL}</span>
+            </button>
+            {L.missed.length > 0 && (
+              <button type="button" role="menuitem" className="lc-opt" onClick={run(L.api.rescue)}>
+                <Icon name="back" />
+                <span className="l">Dời việc lỡ vào hôm nay</span>
+              </button>
+            )}
+          </div>
+        </Sheet>
+      )}
+      {open && !L.mobile && (
         <div className="lcMenu" role="menu">
           <button type="button" role="menuitem" onClick={run(L.api.openNew)}>
             <Icon name="plus" />
@@ -320,7 +344,7 @@ export function LichView() {
         </div>
       </header>
       <GoogleBusyNotice date={selDay} blocks={L.busyBlocks} />
-      <NowText L={L} />
+      {!(mobile && view === 'm') && <NowText L={L} />}
       {dayOver && (
         <button type="button" className="nt over" onClick={() => api.setSheet({ k: 'lighten', date: selDay })}>
           Hôm nay quá sức<u> · Nhẹ bớt</u>

@@ -237,6 +237,7 @@ function TimeGridBase({ L, liftId }: Props) {
                         </span>
                         {task?.repeatSeriesId && <Icon name="repeat" />}
                       </small>
+                      {lanes > 1 && <span className="plus" aria-hidden="true">+{lanes - 1}</span>}
                       {clashing ? <em className="flag">Trùng giờ</em> : missed ? <em className="flag miss">Bị lỡ</em> : null}
                       {!ev.done && ht >= 34 && (
                         <span
