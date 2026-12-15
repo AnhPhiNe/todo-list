@@ -257,7 +257,7 @@ describe('TaskForm: sửa việc', () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={onClose} />);
-    expect(screen.getByText('– 10:45')).toBeInTheDocument();
+    expect(screen.getByLabelText('Giờ kết thúc')).toHaveValue('10:45');
     const dur = screen.getByLabelText('Thời lượng (phút)');
     await user.clear(dur);
     await user.type(dur, '60');
@@ -291,7 +291,7 @@ describe('TaskForm: sửa việc', () => {
     rerender(<TaskForm taskId="t2" onClose={() => undefined} />);
     expect((screen.getByLabelText('Tên việc') as HTMLInputElement).value).toBe('Việc B');
     expect((screen.getByLabelText('Thời lượng (phút)') as HTMLInputElement).value).toBe('90');
-    expect(screen.getByText('– 11:30')).toBeInTheDocument();
+    expect(screen.getByLabelText('Giờ kết thúc')).toHaveValue('11:30');
   });
 
   it('lỗi hợp lệ chặn lưu và không ghi gì', async () => {
@@ -643,6 +643,18 @@ describe('TaskForm: Xóa', () => {
 });
 
 describe('TaskForm: việc mới', () => {
+  it('gõ giờ kết thúc thì thời lượng đổi theo', async () => {
+    const user = userEvent.setup();
+    render(<TaskForm onClose={() => {}} />);
+    await user.type(screen.getByLabelText('Tên việc'), 'Họp');
+    await user.click(group('Khi nào').getByRole('button', { name: 'Ngày mai' }));
+    await user.type(screen.getByLabelText('Giờ bắt đầu'), '20:00');
+    const end = screen.getByLabelText('Giờ kết thúc');
+    await user.clear(end);
+    await user.type(end, '21:15');
+    await user.click(addBtn());
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ start: 1200, duration: 75 });
+  });
   it('tạo việc có giờ: Ngày mai, 20:00, mặc định 30 phút, giờ kết thúc tự tính', async () => {
     const user = userEvent.setup();
     const onCreated = vi.fn();
@@ -654,7 +666,7 @@ describe('TaskForm: việc mới', () => {
     await user.click(group('Khi nào').getByRole('button', { name: 'Ngày mai' }));
     expect(screen.getByText('→ T2 14/12')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Giờ bắt đầu'), '20:00');
-    expect(screen.getByText('– 20:30')).toBeInTheDocument();
+    expect(screen.getByLabelText('Giờ kết thúc')).toHaveValue('20:30');
     await user.click(addBtn());
 
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Ôn từ vựng', date: '2026-12-14', start: 1200, duration: 30, status: 'scheduled', labelId: 'canhan' });
@@ -691,7 +703,7 @@ describe('TaskForm: việc mới', () => {
     const user = userEvent.setup();
     render(<TaskForm onClose={() => undefined} />);
     expect(screen.queryByLabelText('Thời lượng (phút)')).toBeNull();
-    await user.click(group('Thời lượng').getByRole('button', { name: 'Khác' }));
+    await user.click(group('Thời lượng').getByRole('button', { name: 'Khác…' }));
     const dur = screen.getByLabelText('Thời lượng (phút)');
     await waitFor(() => expect(dur).toHaveFocus());
     await user.clear(dur);
@@ -699,6 +711,18 @@ describe('TaskForm: việc mới', () => {
     await user.type(screen.getByLabelText('Tên việc'), 'Họp dài');
     await user.click(addBtn());
     expect(useStore.getState().data.tasks[0].duration).toBe(45);
+  });
+
+  it('gõ đúng một mức có sẵn ở ô Khác thì rời ô sẽ chọn lại nút đó', async () => {
+    const user = userEvent.setup();
+    render(<TaskForm onClose={() => undefined} />);
+    await user.click(group('Thời lượng').getByRole('button', { name: 'Khác…' }));
+    const dur = screen.getByLabelText('Thời lượng (phút)');
+    await user.clear(dur);
+    await user.type(dur, '30');
+    await user.click(screen.getByLabelText('Tên việc'));
+    expect(screen.queryByLabelText('Thời lượng (phút)')).toBeNull();
+    expect(group('Thời lượng').getByRole('button', { name: '30 phút' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('thời lượng có sẵn: 1 giờ và 2 giờ', async () => {
@@ -829,9 +853,9 @@ describe('TaskForm: việc mới', () => {
     expect(screen.getByRole('radio', { name: 'Học tập' })).toHaveAttribute('aria-checked', 'true');
     expect(group('Khi nào').getByRole('button', { name: 'Ngày mai' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('Giờ bắt đầu')).toHaveValue('10:00');
-    expect(group('Thời lượng').getByRole('button', { name: 'Khác' })).toHaveAttribute('aria-pressed', 'true');
+    expect(group('Thời lượng').queryByRole('button', { name: 'Khác…' })).toBeNull(); // ô số phút thay chỗ nút Khác
     expect(screen.getByLabelText('Thời lượng (phút)')).toHaveValue(45);
-    expect(screen.getByText('– 10:45')).toBeInTheDocument();
+    expect(screen.getByLabelText('Giờ kết thúc')).toHaveValue('10:45');
     // có Gấp và hạn chót nên chi tiết tự mở
     expect(screen.getByRole('button', { name: /Thêm chi tiết/ })).toHaveAttribute('aria-expanded', 'true');
     expect(group('Gấp').getByRole('button', { name: 'Gấp' })).toHaveAttribute('aria-pressed', 'true');

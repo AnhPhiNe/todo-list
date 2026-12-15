@@ -205,3 +205,26 @@
 @media (max-width:420px){.tf .tf-opts:is([aria-label="Khi nào"],[aria-label="Thời lượng"]){flex-wrap:nowrap;gap:6px}.tf .tf-opts:is([aria-label="Khi nào"],[aria-label="Thời lượng"]) button{flex:1 1 auto;min-width:0;--p:6px;white-space:nowrap}}
 /* chọn = khung + chữ nhấn; bỏ gạch chân cho khỏi thừa */
 .tf .tf-opts button[aria-pressed=true]::after{display:none}
+/* góp ý 16/12: một đường kẻ dưới tên việc; ngày + giờ bắt đầu – kết thúc cùng hàng; dòng chi tiết không lệch khi rê */
+.tf>.tf-fld:has(.tf-opts[aria-label="Khi nào"]){border-top:0;padding-top:14px}
+.tf-when{flex-wrap:nowrap;gap:8px}
+.tf-when .u-input{width:5.2em;min-width:0;text-align:center;padding:0 8px}
+.tf-when .u-input.tf-date{width:auto;flex:1 1 7.5em;max-width:10em;text-align:left;padding:0 12px}
+.tf-dash{color:var(--dim);font-size:16px}
+.tf-morebox{overflow:hidden}
+.tf-row.is-open{background:#ffffff08}
+@media (hover:hover){.tf-row.is-open .tf-row-h:hover{background:none}}
+@media (max-width:360px){.tf-when{gap:6px}.tf-when .u-input{width:4.4em;padding:0 4px;font-size:16px}.tf-when .u-input.tf-date{flex-basis:6.5em}}
+/* "Khác": ô số phút thay chỗ nút Khác, cùng hàng với các mức */
+.tf-durrow{display:flex;align-items:center;gap:8px}
+.tf-durrow .tf-opts{flex:0 1 auto;min-width:0}
+.tf-durin{flex:none;display:inline-flex;align-items:center;gap:4px;height:42px;padding:0 10px;border-radius:10px;background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent);cursor:text}
+.tf-durin:focus-within{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.tf-durin input{width:2.6em;padding:0;border:0;background:none;color:var(--acc);font:650 15.5px/1 var(--sans);text-align:right;outline:none;-moz-appearance:textfield;appearance:textfield}
+.tf-durin input::-webkit-inner-spin-button,.tf-durin input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.tf-durin span{color:var(--acc);font:500 14.5px/1 var(--sans)}
+@media (max-width:420px){.tf-durrow{gap:6px}.tf-durin{padding:0 8px}.tf-durin input{width:2.2em;font-size:15px}.tf-durin span{font-size:14px}}
+/* ô số phút ôm vừa số, không chừa khoảng trống bên trái */
+.tf-durin{gap:5px;padding:0 12px}
+.tf-durin input{text-align:center;box-sizing:content-box}
+@media (max-width:420px){.tf-durin{padding:0 10px}.tf-durin input{width:auto}}

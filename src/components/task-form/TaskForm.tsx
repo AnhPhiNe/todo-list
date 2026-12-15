@@ -105,7 +105,7 @@ const DURS = [
   { key: '30', label: '30 phút' },
   { key: '60', label: '1 giờ' },
   { key: '120', label: '2 giờ' },
-  { key: 'other', label: 'Khác' },
+  { key: 'other', label: 'Khác…' },
 ] as const;
 const DUES = [
   { key: 'today', label: 'Hôm nay' },
@@ -408,6 +408,13 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const durNumber = Number(eff.duration);
   const endText =
     startMinute !== null && eff.duration.trim() && Number.isInteger(durNumber) && durNumber > 0 && startMinute + durNumber <= 1440 ? `– ${fmtEndClock(startMinute + durNumber)}` : '';
+  const [endEdit, setEndEdit] = useState<string | null>(null);
+  const endValue = endEdit ?? (endText ? endText.replace(/^–\s*/, '') : '');
+  const onEndText = (v: string) => {
+    setEndEdit(v);
+    const m = parseClock(looseClock(v));
+    if (startMinute !== null && m !== null && m > startMinute) set('duration', String(m - startMinute));
+  };
   const shownDate = when !== 'later' && eff.date && !dateInvalid ? eff.date : '';
   const dateLine = shownDate ? `→ ${fmtDateShort(shownDate)}${when === 'date' && shownDate.slice(0, 4) === td.slice(0, 4) ? ' ' + shownDate.slice(0, 4) : ''}` : '';
 
@@ -595,7 +602,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   /* ---------- hiển thị ---------- */
   // sửa: lỗi tên hiện ngay (xóa hết chữ là cố ý); tạo mới: chỉ hiện sau khi bấm Thêm việc
   const titleError = edit || submitted ? result.errors.title : undefined;
-  const dateError = dateInvalid && (submitted || dateTouched) ? 'Nhập ngày dạng 16/12/2026' : result.errors.date;
+  const dateError = dateInvalid && (submitted || (dateTouched && dateText.trim() !== '')) ? 'Nhập ngày dạng 16/12/2026' : result.errors.date;
   const heading = schedule ? 'Lên lịch' : edit ? 'Sửa việc' : 'Việc mới';
   const primary = !edit ? 'Thêm việc' : schedule ? 'Lưu vào Lịch' : 'Lưu thay đổi';
   const series = inActiveSeries ? taskSeries?.find((s) => s.id === task.repeatSeriesId) : undefined;
@@ -671,40 +678,37 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
       <FormGroup label="Khi nào">
         <ChoiceRow label="Khi nào" items={whenItems} value={when} onPick={pickWhen} />
-        {when === 'date' && (
-          <>
-            <input
-              ref={dateRef}
-              className="u-input"
-              inputMode="numeric"
-              aria-label="Ngày làm (ngày/tháng/năm)"
-              placeholder="vd 16/12/2026"
-              value={dateText}
-              autoComplete="off"
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={dateError ? `${uid}-date` : undefined}
-              onChange={(e) => onDateText(e.currentTarget.value)}
-              onBlur={() => setDateTouched(true)}
-              onKeyDown={(e) => {
-                if (isRealEnter(e)) {
-                  e.preventDefault();
-                  submit();
-                }
-              }}
-            />
-            {errP('date', dateError)}
-          </>
-        )}
         {when !== 'later' && (
           <>
-            {dateLine && <p className="tf-to">{dateLine}</p>}
-            <div className="tf-time">
+            {dateLine && when !== 'date' && <p className="tf-to">{dateLine}</p>}
+            <div className={'tf-time tf-when' + (when === 'date' ? ' has-date' : '')}>
+              {when === 'date' && (
+                <input
+                  ref={dateRef}
+                  className="u-input tf-date"
+                  inputMode="numeric"
+                  aria-label="Ngày làm (ngày/tháng/năm)"
+                  placeholder="16/12/2026"
+                  value={dateText}
+                  autoComplete="off"
+                  aria-invalid={dateError ? true : undefined}
+                  aria-describedby={dateError ? `${uid}-date` : undefined}
+                  onChange={(e) => onDateText(e.currentTarget.value)}
+                  onBlur={() => setDateTouched(true)}
+                  onKeyDown={(e) => {
+                    if (isRealEnter(e)) {
+                      e.preventDefault();
+                      submit();
+                    }
+                  }}
+                />
+              )}
               <input
                 ref={startRef}
                 className="u-input"
                 inputMode="numeric"
                 aria-label="Giờ bắt đầu"
-                placeholder="vd 20:00"
+                placeholder="20:00"
                 value={draft.time}
                 disabled={!draft.date}
                 autoComplete="off"
@@ -722,8 +726,27 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                   }
                 }}
               />
-              {endText && <span className="tf-end">{endText}</span>}
+              <span className="tf-dash" aria-hidden="true">–</span>
+              <input
+                className="u-input"
+                inputMode="numeric"
+                aria-label="Giờ kết thúc"
+                placeholder="20:30"
+                value={endValue}
+                disabled={!draft.date || startMinute === null}
+                autoComplete="off"
+                onChange={(e) => onEndText(e.currentTarget.value)}
+                onBlur={() => setEndEdit(null)}
+                onKeyDown={(e) => {
+                  if (isRealEnter(e)) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+              />
             </div>
+            {when === 'date' && dateLine && <p className="tf-to">{dateLine}</p>}
+            {when === 'date' && errP('date', dateError)}
             {errP('time', timeError)}
           </>
         )}
@@ -742,13 +765,14 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       </FormGroup>
 
       <FormGroup label="Thời lượng">
-        <ChoiceRow label="Thời lượng" items={DURS} value={durKey} onPick={pickDur} />
-        {durKey === 'other' && (
-          <>
-            <div className="tf-time">
+        <div className="tf-durrow">
+          <ChoiceRow label="Thời lượng" items={durKey === 'other' ? DURS.filter((d) => d.key !== 'other') : DURS} value={durKey} onPick={pickDur} />
+          {durKey === 'other' && (
+            <label className="tf-durin">
               <input
                 ref={durRef}
-                className="u-input tf-num"
+                className="tf-num"
+                style={{ width: `${Math.max(2, Math.min(4, draft.duration.length || 2))}ch` }}
                 type="number"
                 min={5}
                 step={5}
@@ -762,6 +786,11 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                   setOtherDur(true); // gõ trong ô thì giữ ô mở dù số phút trùng một mức có sẵn
                   set('duration', e.currentTarget.value);
                 }}
+                onBlur={(e) => {
+                  // gõ đúng một mức có sẵn thì chọn lại nút đó, không để hai mục cùng nghĩa
+                  const v = e.currentTarget.value.trim();
+                  if (DURS.some((d) => d.key === v)) setOtherDur(false);
+                }}
                 onKeyDown={(e) => {
                   if (isRealEnter(e)) {
                     e.preventDefault();
@@ -769,11 +798,11 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                   }
                 }}
               />
-              <span className="tf-end">phút</span>
-            </div>
-            {errP('duration', result.errors.duration)}
-          </>
-        )}
+              <span>phút</span>
+            </label>
+          )}
+        </div>
+        {durKey === 'other' && errP('duration', result.errors.duration)}
       </FormGroup>
 
       <FormGroup label="Nhãn">
