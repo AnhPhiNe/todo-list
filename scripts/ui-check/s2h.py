@@ -46,10 +46,13 @@ def data_for(st, n):
         names = [n['cham'], n['long'], n['slide'], n['nghe'], n['ielts'], n['tk'], 'Việc 7', 'Việc 8', 'Việc 9', 'Việc 10', 'Việc 11']
         ts = [sched(i, names[i], D13, 360 + i * 70, 30, 'hoc', **({'status': 'done', 'doneAt': D13} if i == 10 else {})) for i in range(11)]
         return '/hom-nay', D13, 1380, ts, series
+    if st in ('ds', 'scene'):
+        ts = [sched(1, n['cham'], D15, 400, 30), sched(2, n['long'], D15, 480, 60), sched(3, n['slide'], D15, 840, 60), sched(4, n['nghe'], D15, 1000, 45, status='done', doneAt=D15)]
+        return '/hom-nay', D15, 720, ts, series
     if st in ('nhe', 'nhe-sau'):
         ts = [sched(i, f'Việc dày {i + 1}: {n["long"]}' if len(n['long']) > 20 else f'Việc dày {i + 1}', D15, m, d) for i, (m, d) in enumerate([(480, 120), (610, 120), (740, 120), (870, 120), (1010, 90)])]
         return '/hom-nay', D15, 420, ts, series
-    if st in ('chon', 'chon-ngan', 'menuhop', 'menuhop-nhan', 'menuhop-tg', 'hop-cho', 'hop-more', 'menu-lich-more'):
+    if st in ('chon', 'chon-ngan', 'menuhop', 'menuhop-nhan', 'menuhop-tg', 'hop-cho', 'hop-more', 'menu-lich-more', 'toast', 'hop-menu', 'pend'):
         ts = [inbox(1, n['qh'], 30, 'dai', due='2026-12-13'), inbox(2, n['long'], 20, 'dai', due=D15), inbox(3, n['atomic'], 40, 'hoc', due=D15), inbox(4, n['rang'], 10, 'canhan', due='2026-12-16'),
               inbox(5, n['goi'], 15, 'viec'), inbox(6, n['mail'], 15, 'hoc'), inbox(7, 'Việc 7', 15), inbox(8, 'Việc 8', 15), inbox(9, 'Việc 9', 15), inbox(10, 'Việc 10', 15), inbox(11, 'Việc 11', 15)]
         return '/hop-viec', D15, 707, ts, series
@@ -102,6 +105,15 @@ def run_state(pg, st, n, w, h):
             pg.locator('.tm-row', has_text='Nhãn').first.click()
         elif st == 'menuhop-tg':
             pg.locator('.tm-row', has_text='Thời lượng').first.click()
+    elif st == 'ds':
+        pg.locator('.hn-sum').click()
+    elif st == 'scene':
+        pg.locator('.m-head-btn').first.click()
+    elif st == 'toast':
+        pg.locator('.hv-row .hv-tick').first.click()
+        pg.wait_for_timeout(500)
+    elif st == 'hop-menu':
+        pg.get_by_role('button', name=re.compile('^Thêm thao tác cho Hộp việc')).click()
     elif st == 'don':
         pg.get_by_role('button', name=re.compile('^Thêm thao tác cho Hộp việc')).click()
         pg.get_by_role('menuitem', name='Từng việc').click()

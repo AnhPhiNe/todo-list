@@ -363,3 +363,12 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 }
 .hv-opt:disabled{opacity:.4}
 .hv-opt[aria-pressed=true]{color:var(--acc)}
+
+/* điện thoại: chip thời gian + Nhãn thành một hàng cuộn ngang, bỏ số đếm nhỏ */
+.hv-ranh-lab{max-width:60vw}
+@media (max-width:900px){
+  .hv-ranh button small{display:none}
+  .hv-ranh{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .hv-ranh-lab{gap:6px;white-space:nowrap}
+  .hv-ranh-lab[aria-pressed=true]{color:var(--acc)}
+}

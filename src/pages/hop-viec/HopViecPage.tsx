@@ -152,15 +152,9 @@ export function HopViecPage() {
             </button>
           </div>
         ) : (
-          <Head h={h} onManage={() => setManage(true)} />
+          <Head h={h} onManage={() => setManage(true)} onLabel={() => setBulk('label')} />
         )}
         {!selectingM && xem === 'cho' && view !== 'don' && <Capture ref={cap} h={h} />}
-        {!selectingM && xem === 'cho' && view === 'list' && mobile && h.pending.length > 0 && (
-          <button type="button" className="hv-fbtn" onClick={() => setBulk('label')}>
-            <HI name="tag" size={18} />
-            {h.filter.label ? h.data.labels.find((l) => l.id === h.filter.label)?.name ?? 'Nhãn' : 'Nhãn'}
-          </button>
-        )}
         {xem === 'cho' && view === 'list' && (
           <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} />
         )}
