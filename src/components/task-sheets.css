@@ -61,6 +61,19 @@
 .tm-row>svg:last-child:not(:first-child){color:#ffffff66}
 .tm-row[aria-pressed=true] .tm-l{color:var(--acc);font-weight:650}
 .tm-row.bad,.tm-row.bad svg{color:#ffb3a3}
+/* hàng bung tại chỗ (ExpandRow): mũi tên xoay, lựa chọn nằm ngay dưới hàng */
+.tm-chev{display:inline-flex;flex:none;color:#ffffff66;transition:transform .16s}
+.tm-xrow.is-open .tm-chev{transform:rotate(90deg)}
+.tm-xrow.is-open .tm-v{color:var(--acc)}
+.tm-exp{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:2px 0 4px}
+.tm-exp button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;max-width:100%;min-width:0;padding:0 14px;border:0;border-radius:10px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff17;color:#efe6f5;font:500 15px var(--sans);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tm-exp button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-exp button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc);font-weight:650}
+@media (hover:hover){.tm-exp button:hover:not([aria-pressed=true]){background:#ffffff17}}
+.tm-exp--opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tm-exp--opts button{padding:0 4px;white-space:nowrap}
+.tm-exp--labels{gap:6px}
+@media (prefers-reduced-motion:reduce){.tm-chev{transition:none}}
 @media (hover:hover){.tm-row:hover{background:#ffffff0b}.tm-three button:hover{background:#ffffff1f}.tm-three .tm-main:hover{background:var(--acc);filter:brightness(1.06)}.tm-name:hover{text-decoration:underline;text-decoration-color:#ffffff55;text-underline-offset:4px}}
 .tm-m button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 @media (min-width:841px){.tm-row{min-height:46px}}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
+import { ExpandRow } from './ExpandRow';
 import { HI, type HIconName } from '../pages/hop-viec/icons';
 import { doneTask, duplicateTask, laterTask, togglePin, toggleUrgent } from '../store/hopViec';
 import { ACT_DELETE, ACT_FOCUS, ACT_LATER, ACT_PLAN } from '../lib/labels';
@@ -21,7 +22,7 @@ interface Props {
 
 /**
  * Menu một việc dùng chung (Hộp việc, Lịch), một bố cục cho cả máy tính (thẻ giữa màn hình) và điện thoại (bảng đáy):
- * ba nút Xếp lịch · Tập trung · Xong, hàng Nhãn và Thời lượng (mở danh sách chọn), rồi các thao tác còn lại.
+ * ba nút Xếp lịch · Tập trung · Xong, hàng Nhãn và Thời lượng (bung lựa chọn ngay dưới hàng, một hàng mở một lúc), rồi các thao tác còn lại.
  * Chạm tên việc hoặc "Sửa chi tiết" mở form việc (TaskForm): đổi tên, ghi chú, bước nhỏ, nhắc, hạn, lặp.
  */
 export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Props) {
@@ -55,8 +56,8 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
     </button>
   );
   return (
-    <Sheet open={!!t} onClose={onClose} title={sub === 'label' ? 'Nhãn' : sub === 'dur' ? 'Thời lượng' : 'Việc'} className="tm-m">
-      {t && sub === null && (
+    <Sheet open={!!t} onClose={onClose} title="Việc" className="tm-m">
+      {t && (
         <div className="tm">
           <button type="button" className="tm-name" onClick={act(() => onDetail(t))}>{t.title}</button>
           <p className="tm-meta">{meta}</p>
@@ -66,8 +67,21 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
             <button type="button" onClick={act(() => doneTask(t))}><HI name="check" size={18} /><span>Xong</span></button>
           </div>
           {row('edit', 'Sửa chi tiết', act(() => onDetail(t)), { go: true })}
-          {row('tag', 'Nhãn', () => setSub('label'), { val: lab?.name ?? 'Chưa có', go: true })}
-          {row('clock', 'Thời lượng', () => setSub('dur'), { val: fmtDuration(t.duration), go: true })}
+          <ExpandRow icon="tag" label="Nhãn" value={lab?.name ?? 'Chưa có'} open={sub === 'label'} onToggle={() => setSub(sub === 'label' ? null : 'label')} kind="labels">
+            {labels.map((l) => (
+              <button key={l.id} type="button" aria-pressed={t.labelId === l.id} onClick={() => { if (t.labelId !== l.id) patchTask(t.id, { labelId: l.id }, `Đã đổi nhãn thành “${l.name}”`); setSub(null); }}>
+                <i className="ts-dot" style={{ background: l.color }} />
+                <span>{l.name}</span>
+              </button>
+            ))}
+          </ExpandRow>
+          <ExpandRow icon="clock" label="Thời lượng" value={fmtDuration(t.duration)} open={sub === 'dur'} onToggle={() => setSub(sub === 'dur' ? null : 'dur')}>
+            {DURATIONS.map((m) => (
+              <button key={m} type="button" aria-pressed={t.duration === m} onClick={() => { if (t.duration !== m) patchTask(t.id, { duration: m }, `Đã đổi thời lượng ${fmtDurationShort(m)}`); setSub(null); }}>
+                {fmtDuration(m)}
+              </button>
+            ))}
+          </ExpandRow>
           <div className="tm-grid">
             {row('flag', t.urgent ? 'Bỏ gấp' : 'Gấp', act(() => toggleUrgent(t)))}
             {row('pin', t.pinned ? 'Bỏ ghim' : 'Ghim', act(() => togglePin(t)))}
@@ -75,25 +89,6 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
             {row('copy', 'Nhân bản', act(() => duplicateTask(t, today)))}
           </div>
           {row('trash', ACT_DELETE, act(() => removeTask(t.id)), { bad: true })}
-        </div>
-      )}
-      {t && sub !== null && (
-        <div className="tm">
-          {row('next', 'Quay lại', () => setSub(null))}
-          {sub === 'label'
-            ? labels.map((l) => (
-                <button key={l.id} type="button" className="tm-row" aria-pressed={t.labelId === l.id} onClick={() => { if (t.labelId !== l.id) patchTask(t.id, { labelId: l.id }, `Đã đổi nhãn thành “${l.name}”`); setSub(null); }}>
-                  <i className="ts-dot" style={{ background: l.color }} />
-                  <span className="tm-l">{l.name}</span>
-                  {t.labelId === l.id && <HI name="check" size={18} />}
-                </button>
-              ))
-            : DURATIONS.map((m) => (
-                <button key={m} type="button" className="tm-row" aria-pressed={t.duration === m} onClick={() => { if (t.duration !== m) patchTask(t.id, { duration: m }, `Đã đổi thời lượng ${fmtDurationShort(m)}`); setSub(null); }}>
-                  <span className="tm-l">{fmtDuration(m)}</span>
-                  {t.duration === m && <HI name="check" size={18} />}
-                </button>
-              ))}
         </div>
       )}
     </Sheet>

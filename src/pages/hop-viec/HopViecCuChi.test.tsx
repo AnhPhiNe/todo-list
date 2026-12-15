@@ -199,7 +199,7 @@ describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () =>
     expect(screen.getByRole('button', { name: /Sửa chi tiết/ })).toBeInTheDocument();
   });
 
-  it('menu việc: dòng Nhãn và Thời lượng mở lựa chọn ngay trong bảng, chọn xong quay lại', () => {
+  it('menu việc: Nhãn và Thời lượng bung ngay dưới hàng, một hàng mở một lúc, chọn xong thu lại và menu vẫn mở', () => {
     load([task('a', 'Việc A', { duration: 30 })]);
     renderPage();
     fireEvent.click(row('Việc A').querySelector('.hv-dur')!);
@@ -207,12 +207,27 @@ describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () =>
     expect(dlg().getByRole('button', { name: /^Xếp lịch/ })).toBeInTheDocument();
     expect(dlg().getByRole('button', { name: /^Tập trung/ })).toBeInTheDocument();
     expect(dlg().getByRole('button', { name: /^Xong/ })).toBeInTheDocument();
-    fireEvent.click(dlg().getByRole('button', { name: /^Thời lượng/ }));
+    const durRow = () => dlg().getByRole('button', { name: /^Thời lượng/ });
+    const labRow = () => dlg().getByRole('button', { name: /^Nhãn/ });
+    expect(durRow()).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(durRow());
+    expect(durRow()).toHaveAttribute('aria-expanded', 'true');
+    expect(dlg().queryByRole('button', { name: 'Quay lại' })).toBeNull();
     fireEvent.click(dlg().getByRole('button', { name: '1 giờ' }));
     expect(useStore.getState().data.tasks[0].duration).toBe(60);
-    fireEvent.click(dlg().getByRole('button', { name: /^Nhãn/ }));
+    expect(durRow()).toHaveAttribute('aria-expanded', 'false');
+    expect(durRow()).toHaveTextContent('1 giờ');
+    fireEvent.click(labRow());
+    fireEvent.click(durRow());
+    expect(labRow()).toHaveAttribute('aria-expanded', 'false');
+    expect(durRow()).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(labRow());
+    expect(dlg().getByRole('group', { name: 'Nhãn' })).toBeInTheDocument();
+    expect(dlg().queryByRole('group', { name: 'Thời lượng' })).toBeNull();
     fireEvent.click(dlg().getByRole('button', { name: 'Học tập' }));
     expect(useStore.getState().data.tasks[0].labelId).toBe('hoc');
+    expect(labRow()).toHaveTextContent('Học tập');
+    expect(labRow()).toHaveAttribute('aria-expanded', 'false');
     expect(dlg().getByRole('button', { name: /^Xếp lịch/ })).toBeInTheDocument();
   });
 
