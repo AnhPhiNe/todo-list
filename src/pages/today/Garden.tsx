@@ -15,7 +15,7 @@ export function habitColor(h: Habit, i: number, labels: Label[]): string {
 }
 
 /** Nụ hoa của mockup chốt: viền khi chưa xong, năm cánh đặc kèm dấu tích khi đã xong (màu theo nhấn của cảnh). */
-function Flower({ on }: { on: boolean }) {
+export function Flower({ on }: { on: boolean }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 32 32" className="hn-flower" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
       {on ? (
@@ -62,9 +62,8 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
     }
   };
 
-  const sprigs = habits.slice(0, show).map((h, i) => {
+  const sprigs = mobile ? [] : habits.slice(0, show).map((h, i) => {
     const on = Boolean(h.log[today]);
-    const color = habitColor(h, i, labels);
     const st = streak(h, today);
     return (
       <button
@@ -77,8 +76,8 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
         onClick={() => water(h)}
         data-key={i + 1}
       >
-        {mobile ? <Bud on={on} color={color} /> : <Flower on={on} />}
-        {!mobile && <span>{h.name}</span>}
+        <Flower on={on} />
+        <span>{h.name}</span>
       </button>
     );
   });
@@ -90,7 +89,8 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
     ) : null;
 
   if (mobile) {
-    // điện thoại: dòng nhỏ "Thói quen ›", dưới là các nụ (mỗi nụ là một nút tưới) và "2 / 4 đã xong"
+    // Điện thoại: bốn nụ sát nhau không đủ chỗ cho bốn vùng chạm 44px, nên cả cụm nụ là MỘT nút mở bảng thói quen
+    // (chạm không bao giờ tưới nhầm). Tưới từng thói quen trong bảng; phím 1 đến 4 vẫn tưới trực tiếp.
     return (
       <div className="hn-garden" id="garden" data-mobile="1">
         <button type="button" className="hn-habit hn-habit-h" onClick={onOpen}>
@@ -98,13 +98,17 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
             Thói quen <Icon name="chevR" />
           </span>
         </button>
-        <div className="hn-buds">
-          {sprigs}
-          {rest}
-          <button type="button" className="hn-count" onClick={onOpen}>
-            {n ? `${count} / ${n} đã xong` : 'Thêm thói quen'}
-          </button>
-        </div>
+        <button type="button" className="hn-buds" onClick={onOpen} aria-label={n ? `Thói quen: ${count} trên ${n} đã xong. Mở danh sách để tưới` : 'Thêm thói quen'}>
+          {habits.slice(0, show).map((h, i) => (
+            <Bud key={h.id} on={Boolean(h.log[today])} color={habitColor(h, i, labels)} />
+          ))}
+          {n > show && (
+            <span className="hn-rest" aria-hidden="true">
+              +{n - show}
+            </span>
+          )}
+          <span className="hn-count">{n ? `${count} / ${n} đã xong` : 'Thêm thói quen'}</span>
+        </button>
       </div>
     );
   }
