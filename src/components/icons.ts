@@ -9,7 +9,7 @@ export const ICONS = {
   fold: '<path d="M3 4h18v16H3ZM9 4v16M16 9l-3 3 3 3"/>',
   sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
   inbox: "<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 2h6l1-2h5\"/>",
-  cal: "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>",
+  cal: "<path d=\"M3 6h18v15H3ZM8 3v5M16 3v5M3 11h18\"/>",
   goal: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/>",
   leaf: "<path d=\"M12 21v-9\"/><path d=\"M12 12c0-4-3-6-8-6 0 4 3 6 8 6zM12 14c0-3 2-5 8-5 0 3-2 5-8 5z\"/>",
   chart: "<path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/>",
