@@ -95,17 +95,25 @@ def run_state(pg, st, n, w, h):
         pg.locator('.hv-row input[type=checkbox]').nth(0).check()
         pg.locator('.hv-row input[type=checkbox]').nth(1).check()
         pg.locator('.hv-row input[type=checkbox]').nth(2).check()
-    elif st == 'menuhop':
+    elif st.startswith('menuhop'):
         pg.locator('.hv-row .hv-name').first.click()
+        pg.wait_for_timeout(300)
+        if st == 'menuhop-nhan':
+            pg.locator('.tm-row', has_text='Nhãn').first.click()
+        elif st == 'menuhop-tg':
+            pg.locator('.tm-row', has_text='Thời lượng').first.click()
     elif st == 'don':
         pg.get_by_role('button', name=re.compile('^Thêm thao tác cho Hộp việc')).click()
         pg.get_by_role('menuitem', name='Từng việc').click()
-    elif st == 'doi' or st.startswith('menulap'):
+    elif st in ('doi', 'doi-tuy') or st.startswith('menulap'):
         pg.locator('.pg-lich .ev', has_text=n['ielts'][:12]).first.click()
         pg.get_by_role('dialog').wait_for(timeout=5000)
-        if st == 'doi':
+        if st in ('doi', 'doi-tuy'):
             pg.get_by_role('button', name=re.compile('^Dời…')).click()
             pg.wait_for_timeout(300)
+        if st == 'doi-tuy':
+            pg.get_by_role('button', name=re.compile('^Chọn giờ khác')).click()
+            pg.wait_for_timeout(200)
 
 
 def main():

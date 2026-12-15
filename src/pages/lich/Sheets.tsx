@@ -11,7 +11,7 @@ import { displayLinkTitle } from '../../lib/taskLinks';
 import { repeatSummary } from '../../store/repeat';
 import { useStore } from '../../store/store';
 import { NewLabelSheet } from '../../components/NewLabelSheet';
-import { useMedia } from '../../lib/useMedia';
+import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { Button, Input, Sheet } from '../../ui';
 import { LichMobileAdd } from './MobileAdd';
 import type { Lich, Scope } from './useLich';
@@ -184,6 +184,8 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
 /* ---------- Dời… (không cần kéo) ---------- */
 function MoveSheet({ L, id }: { L: Lich; id: string }) {
   const { api, td, now } = L;
+  const mobile = useMedia(MOBILE_Q);
+  const [more, setMore] = useState(false);
   const t = L.tasksById.get(id);
   if (!t?.date || t.start === undefined) return null;
   const close = () => api.setSheet(null);
@@ -202,6 +204,38 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
     ['chevL', 'Hôm trước', -1, 0],
     ['chevR', 'Hôm sau', 1, 0],
   ];
+  if (mobile && !more) {
+    // điện thoại (mockup mobile-goi ?s=doi): một danh sách 5 lựa chọn có giá trị bên phải; sớm/muộn 15 phút, hôm trước/sau nằm ở "Chọn giờ khác…"
+    const at = (d: IsoDate, m: number) => (d === td ? fmtClock(m) : `${dayWord(d, td, wk(d))} ${fmtClock(m)}`);
+    const ahead = base === td ? Math.ceil((now + 15) / 5) * 5 : t.start + 15;
+    const tonight = 21 * 60;
+    const opts: Array<[IconName, string, string, () => void, boolean?]> = [];
+    if (nf !== null) opts.push(['clock', 'Giờ trống kế tiếp', at(base, nf), () => go(base, nf), true]);
+    if (ahead + t.duration <= 1440) opts.push(['arrow', '15 phút sau', at(base, ahead), () => go(base, ahead)]);
+    if (tonight + t.duration <= 1440 && (base !== td || tonight > now)) opts.push(['moon', base === td ? 'Tối nay' : `Tối ${dayWord(base, td, wk(base)).toLowerCase()}`, fmtClock(tonight), () => go(base, tonight)]);
+    opts.push(['sun', 'Ngày mai', fmtClock(t.start), () => go(tm, t.start!)]);
+    return (
+      <Sheet open onClose={close} title="Dời việc" className="lc-move-m">
+        <p className="lc-of lc-of--1" title={t.title}>
+          {t.title}
+        </p>
+        <div className="lc-opts">
+          {opts.map(([ic, label, val, fn, main]) => (
+            <button key={label} type="button" className={'lc-opt' + (main ? ' main' : '')} onClick={fn}>
+              <Icon name={ic} />
+              <span className="l">{label}</span>
+              <span className="v">{val}</span>
+            </button>
+          ))}
+          <button type="button" className="lc-opt" onClick={() => setMore(true)}>
+            <Icon name="pen" />
+            <span className="l">Chọn giờ khác…</span>
+            <Icon name="chevR" />
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <Sheet open onClose={close} title="Dời việc">
       <p className="lc-of" title={t.title}>
