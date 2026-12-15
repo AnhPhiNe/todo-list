@@ -180,32 +180,34 @@ html[data-ngam] .m-nav,html[data-ngam] .m-head{visibility:hidden}
   .hn-pen{display:none}
   .hn-actions{gap:12px}
   .hn-done .hn-donechk{box-shadow:inset 0 0 0 1.5px #ffffffd9}
-  .hn-strip{grid-template-columns:minmax(0,1fr) auto;gap:0;justify-content:space-between;padding:0 0 4px;margin:0;min-height:68px;align-items:start}
+  /* Hai hàng mảnh, mỗi hàng một dòng chữ không chân (thay hai cột chữ serif xuống dòng):
+     hàng 1 "Tiếp theo · 15:15  Tên việc… ›", hàng 2 "Thói quen ●●○○ 2/4 ›". Cả hàng là vùng chạm 44px. */
+  .hn-strip{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:2px 0 4px;margin:0;min-height:0}
   .hn-strip::before{display:none}
-  .hn-next{gap:12px;min-height:62px}
+  .hn-next{gap:10px;min-height:44px;padding:0 4px;border-radius:8px}
   .hn-next .cue{display:none}
-  /* tên việc hoặc "Xem lịch ngày mai" xuống hai dòng nếu cần, không bị cắt bằng dấu ba chấm */
-  .hn-next{padding-right:12px}
-  .hn-next .peekTitle strong{font-size:18px;white-space:normal;overflow:hidden;text-overflow:clip;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-  .hn-next .peekTitle svg.i{align-self:flex-start;margin-top:2px}
-  .hn-next .kicker{font-size:14px}
-  .hn-garden{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;padding-left:16px;border-left:1px solid #ffffff40;min-height:62px}
-  .hn-habit-h{position:relative;min-height:32px;padding:0}
-  /* chữ "Thói quen ›" cao 32px nhưng vùng chạm 44px: phần tử giả kéo lên trên (cùng mở một bảng nên chồng lên cụm nụ cũng không nhầm) */
-  .hn-habit-h::after{content:'';position:absolute;inset:-12px 0 0 0}
-  .hn-habit span{font-size:14px}
-  /* cả cụm nụ + "2 / 4 đã xong" là một nút cao 44px mở bảng thói quen */
-  .hn-buds{display:flex;align-items:center;gap:0;min-height:44px;padding:0;text-align:left}
-  .hn-count{padding:0 0 0 8px;font:400 14px/1.2 var(--sans);white-space:nowrap;text-shadow:var(--hn-shadow)}
-  .hn-bud{display:block;flex:none;width:11px;height:11px;margin-right:6px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffffd9}
+  .hn-next .peek{flex:1;flex-direction:row;align-items:baseline;gap:10px}
+  .hn-next .kicker{flex:none;font-size:13px;white-space:nowrap}
+  .hn-next .peekTitle{flex:1;min-width:0;align-items:center}
+  .hn-next .peekTitle strong{flex:1;min-width:0;font:600 15px/1.3 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hn-next .peekTitle svg.i{width:16px;height:16px}
+  .hn-garden{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:0 4px;border-top:1px solid #ffffff26;min-height:44px}
+  .hn-habit-h{flex:none;position:relative;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-height:44px;padding:0}
+  .hn-habit-h svg.i{display:none}
+  .hn-habit span{font-size:13px;color:#ffe8c4}
+  /* cụm nụ + "2 / 4 đã xong" + mũi tên là MỘT nút cao 44px mở bảng thói quen */
+  .hn-buds{flex:1;display:flex;align-items:center;gap:0;min-height:44px;padding:0;text-align:left}
+  .hn-count{flex:1;text-align:left;padding:0 0 0 6px;font:400 14px/1.2 var(--sans);white-space:nowrap;text-shadow:var(--hn-shadow)}
+  .hn-buds::after{content:'›';margin-left:8px;font:400 18px/1 var(--sans);opacity:.8;padding-right:2px}
+  .hn-bud{display:block;flex:none;width:10px;height:10px;margin-right:6px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffffd9}
   .hn-bud.on{background:#fbc6da;box-shadow:none}
-  .hn-rest{min-width:0;min-height:0;margin-right:6px;font-size:14px;color:#ffe8c4;text-shadow:var(--hn-shadow)}
+  .hn-rest{min-width:0;min-height:0;margin-right:6px;font-size:13px;color:#ffe8c4;text-shadow:var(--hn-shadow)}
   .hn-restore{right:12px}
   .hn-bar{display:none}
   .hn-first{flex-wrap:wrap}
   .hn-first input{flex:1 0 100%}
 }
-@media (max-width:360px){.hn-hero h1{font-size:7.6vw}.hn-next .peekTitle strong{font-size:16px}.hn-next{padding-right:10px}.hn-garden{padding-left:10px}.hn-actions{gap:6px;flex-wrap:nowrap}.hn-actions .u-btn{font-size:14px;padding:0 9px;gap:6px}.hn-count{font-size:13px;padding-left:6px}}
+@media (max-width:360px){.hn-hero h1{font-size:7.6vw}.hn-actions{gap:6px;flex-wrap:nowrap}.hn-actions .u-btn{font-size:14px;padding:0 9px;gap:6px}.hn-count{font-size:13px;padding-left:6px}}
 @media (prefers-reduced-motion:reduce){.hn *{animation:none!important;transition:none!important}}
 
 /* lời mời cài (điện thoại): nổi sát trên thanh dưới, chỉ khi không còn dải Bắt đầu */
