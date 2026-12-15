@@ -100,7 +100,11 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc A' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc B' }));
     expect(screen.getByText('2 đã chọn')).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Để sau' }));
+    // điện thoại: Để sau nằm trong "Thêm…" (bảng đáy); máy tính: nút trên thanh
+    if (screen.queryByRole('button', { name: 'Thêm…' })) {
+      fireEvent.click(screen.getByRole('button', { name: 'Thêm…' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Để sau' }));
+    } else fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Để sau' }));
     const st = () => useStore.getState().data.tasks.map((t) => t.status).join();
     expect(st()).toBe('later,later,inbox');
     useStore.getState().undo();
@@ -141,5 +145,20 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     renderPage('/hop-viec?xem=de-sau');
     fireEvent.click(screen.getByRole('button', { name: /^Về Hộp việc: Việc để sau/ }));
     return waitFor(() => expect(useStore.getState().data.tasks[0].status).toBe('inbox'));
+  });
+
+  it('điện thoại: chọn nhiều có đầu trang "Đã chọn N · Chọn hết M" và thanh Nhãn/Ngày/Xong/Thêm…', () => {
+    if (!mobile) return;
+    load([task('a', 'Việc A'), task('b', 'Việc B'), task('c', 'Việc C')]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Chọn nhiều' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Việc A' }));
+    expect(screen.getByText('Đã chọn 1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn hết 3' }));
+    expect(screen.getByText('Đã chọn 3')).toBeInTheDocument();
+    const bar = within(screen.getByRole('toolbar'));
+    for (const n of ['Nhãn', 'Ngày', 'Xong', 'Thêm…']) expect(bar.getByRole('button', { name: n })).toBeInTheDocument();
+    expect(bar.queryByRole('button', { name: 'Xóa' })).toBeNull();
   });
 });

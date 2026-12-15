@@ -80,7 +80,7 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
       <Sheet open={!!t} onClose={() => { saveName(); onClose(); }} title={sub === 'label' ? 'Nhãn' : sub === 'dur' ? 'Thời lượng' : 'Việc'} className="tm-m">
         {t && sub === null && (
           <div className="tm">
-            <button type="button" className="tm-name" onClick={act(() => onDetail(t))} aria-label={`Sửa chi tiết: ${t.title}`}>{t.title}</button>
+            <button type="button" className="tm-name" onClick={act(() => onDetail(t))}>{t.title}</button>
             <p className="tm-meta">{meta}</p>
             <div className="tm-three">
               <button type="button" className="tm-main" onClick={act(() => onPlan(t))}><HI name="cal" size={18} /><span>{ACT_PLAN}</span></button>
