@@ -127,6 +127,8 @@ export function HopViecPage() {
     return () => document.removeEventListener('keydown', on);
   });
 
+  const selectingM = mobile && xem === 'cho' && view === 'list' && h.isSelecting;
+  const allSel = order.length > 0 && order.every((t) => h.sel.has(t.id));
   const menuTask = byId(menuId);
   const planTask = byId(planId);
   const ids = [...h.sel];
@@ -139,14 +141,20 @@ export function HopViecPage() {
   return (
     <div className={'hv' + (h.isSelecting ? ' selecting' : '') + (xem !== 'cho' ? ' arch' : '') + ` v-${xem === 'cho' ? view : 'list'}`}>
       <div className="hv-main">
-        <Head h={h} onManage={() => setManage(true)} />
-        {xem === 'cho' && view !== 'don' && <Capture ref={cap} h={h} />}
-        {xem === 'cho' && view === 'list' && mobile && h.pending.length > 0 && (
-          <button type="button" className="hv-fbtn" onClick={() => setBulk('label')}>
-            <HI name="tag" size={18} />
-            {h.filter.label ? h.data.labels.find((l) => l.id === h.filter.label)?.name ?? 'Nhãn' : 'Nhãn'}
-          </button>
+        {selectingM ? (
+          <div className="hv-selbar">
+            <button type="button" className="hv-selbar-x" aria-label="Bỏ chọn" onClick={h.clearSel}>
+              <HI name="x" size={22} />
+            </button>
+            <b aria-live="polite">Đã chọn {h.sel.size}</b>
+            <button type="button" className="hv-selbar-all" onClick={() => h.setSel(allSel ? new Set() : new Set(order.map((t) => t.id)))}>
+              {allSel ? 'Bỏ chọn hết' : `Chọn hết ${order.length}`}
+            </button>
+          </div>
+        ) : (
+          <Head h={h} onManage={() => setManage(true)} onLabel={() => setBulk('label')} />
         )}
+        {!selectingM && xem === 'cho' && view !== 'don' && <Capture ref={cap} h={h} />}
         {xem === 'cho' && view === 'list' && (
           <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} />
         )}
@@ -175,7 +183,7 @@ export function HopViecPage() {
       </Sheet>
       <Sheet open={bulk === 'date'} onClose={() => setBulk(null)} title={`Đặt ngày làm cho ${h.sel.size} việc`}>
         <div className="ts">
-          <p className="ts-q">Việc vẫn nằm trong Hộp việc, kèm ngày định làm. Chọn giờ cụ thể sau.</p>
+          {!mobile && <p className="ts-q">Việc vẫn nằm trong Hộp việc, kèm ngày định làm. Chọn giờ cụ thể sau.</p>}
           <div className="ts-acts one">
             {([[0, 'Hôm nay'], [1, 'Mai'], [3, '+3 ngày'], [7, 'Tuần sau']] as const).map(([n, name]) => (
               <button key={n} type="button" onClick={done(() => setDateFor(ids, addDays(h.today, n), h.today))}>

@@ -195,7 +195,7 @@ export function Don({ h, onFocusTask }: { h: Hop; onFocusTask: (t: Task) => void
         {t.note && <p className="hv-q">{t.note}</p>}
         <p className="hv-ask">{age > STALE_DAYS ? `Nằm đây ${age} ngày rồi. Mình làm gì với nó?` : 'Mình làm gì với việc này?'}</p>
       </article>
-      <p className="hv-q" id="hv-dhint">Kéo thẻ: trái để sau · phải xong rồi · lên làm ngay</p>
+      <p className="hv-q" id="hv-dhint">{h.mobile ? 'Vuốt: trái để sau · phải xong' : 'Kéo thẻ: trái để sau · phải xong rồi · lên làm ngay'}</p>
       <div className="hv-dacts">
         {acts.map(([ic, k, name, key, bad]) => (
           <button key={k} type="button" className={(k === 'lam' ? 'main ' : '') + (bad ? 'bad' : '')} disabled={k === 'xep' && slot === undefined} onClick={() => go(k)} aria-keyshortcuts={key}>

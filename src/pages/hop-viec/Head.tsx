@@ -13,7 +13,7 @@ const fits = (h: Hop, m: number) => h.pending.filter((t) => t.duration <= m).len
 const RANH: Record<number, string> = { 15: '15 phút', 30: '30 phút', 60: '1 giờ' };
 
 /** Một hàng chữ có nhãn "Mình rảnh": 15 phút, 30 phút, 1 giờ (kèm số việc vừa) | Việc nhẹ (kèm số). */
-export function Dial({ h }: { h: Hop }) {
+export function Dial({ h, onLabel }: { h: Hop; onLabel?: () => void }) {
   const { filter, patchFilter, filtered, hasFilter, today, now } = h;
   if (!h.pending.length) return null;
   const next = nextAvail(filter.avail);
@@ -40,6 +40,15 @@ export function Dial({ h }: { h: Hop }) {
           Việc nhẹ
           <small>{gentleN}</small>
         </button>
+        {onLabel && (
+          <>
+            <i className="hv-ranh-sep" aria-hidden="true" />
+            <button type="button" className="hv-ranh-lab" aria-pressed={Boolean(filter.label)} onClick={onLabel}>
+              <HI name="tag" size={18} />
+              {label ?? 'Nhãn'}
+            </button>
+          </>
+        )}
       </div>
       {hasFilter && (
         <p className="hv-fline" role="status">
@@ -65,9 +74,11 @@ export function Dial({ h }: { h: Hop }) {
 interface Props {
   h: Hop;
   onManage: () => void;
+  /** điện thoại: nút Nhãn nằm chung hàng chip lọc */
+  onLabel?: () => void;
 }
 
-export function Head({ h, onManage }: Props) {
+export function Head({ h, onManage, onLabel }: Props) {
   const { xem, mobile, view, setView } = h;
   const searchRef = useRef<HTMLInputElement>(null);
   const undo = useStore((s) => s.undo);
@@ -176,7 +187,7 @@ export function Head({ h, onManage }: Props) {
       </div>
       )}
       </div>
-      {xem === 'cho' && view !== 'don' && <Dial h={h} />}
+      {xem === 'cho' && view !== 'don' && <Dial h={h} onLabel={mobile && h.pending.length > 0 ? onLabel : undefined} />}
     </header>
   );
 }

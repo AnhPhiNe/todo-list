@@ -127,7 +127,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     done: doneTask,
     edit: setEditId,
     pin: setPinned,
-    openList: () => openList(),
+    openList: (f) => openList(f),
     lighten: () => setLightenOpen(true),
     keepPlan: () => setKeepPlan(true),
     replan: () => setReplan(true),
@@ -319,7 +319,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
             </p>
           )}
           <div className="hn-work" id="work">
-            <WorkBlock m={m} a={actions} doneRef={doneRef} />
+            <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} />
           </div>
         </section>
 

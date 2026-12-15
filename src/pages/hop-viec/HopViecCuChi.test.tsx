@@ -115,6 +115,23 @@ describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () =>
     expect(screen.getByRole('button', { name: /Sửa chi tiết/ })).toBeInTheDocument();
   });
 
+  it('menu việc: dòng Nhãn và Thời lượng mở lựa chọn ngay trong bảng, chọn xong quay lại', () => {
+    load([task('a', 'Việc A', { duration: 30 })]);
+    renderPage();
+    fireEvent.click(row('Việc A').querySelector('.hv-dur')!);
+    const dlg = () => within(screen.getByRole('dialog'));
+    expect(dlg().getByRole('button', { name: /^Xếp lịch/ })).toBeInTheDocument();
+    expect(dlg().getByRole('button', { name: /^Tập trung/ })).toBeInTheDocument();
+    expect(dlg().getByRole('button', { name: /^Xong/ })).toBeInTheDocument();
+    fireEvent.click(dlg().getByRole('button', { name: /^Thời lượng/ }));
+    fireEvent.click(dlg().getByRole('button', { name: '1 giờ' }));
+    expect(useStore.getState().data.tasks[0].duration).toBe(60);
+    fireEvent.click(dlg().getByRole('button', { name: /^Nhãn/ }));
+    fireEvent.click(dlg().getByRole('button', { name: 'Học tập' }));
+    expect(useStore.getState().data.tasks[0].labelId).toBe('hoc');
+    expect(dlg().getByRole('button', { name: /^Xếp lịch/ })).toBeInTheDocument();
+  });
+
   it('chạm vòng tick chỉ đánh dấu xong, không mở menu', async () => {
     load([task('a', 'Việc A')]);
     renderPage();

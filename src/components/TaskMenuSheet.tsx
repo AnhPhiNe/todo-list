@@ -4,8 +4,9 @@ import { HI, type HIconName } from '../pages/hop-viec/icons';
 import { doneTask, duplicateTask, laterTask, togglePin, toggleUrgent } from '../store/hopViec';
 import { diffDays } from '../lib/time';
 import { ACT_DELETE, ACT_FOCUS, ACT_LATER, ACT_PLAN } from '../lib/labels';
-import { fmtDurationShort } from '../lib/time';
+import { fmtDuration, fmtDurationShort } from '../lib/time';
 import { useClock } from '../lib/useClock';
+import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import './task-sheets.css';
@@ -31,6 +32,9 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
   const patchTask = useStore((s) => s.patchTask);
   const removeTask = useStore((s) => s.removeTask);
   const t = live ?? null;
+  const mobile = useMedia(MOBILE_Q);
+  const [sub, setSub] = useState<null | 'label' | 'dur'>(null);
+  useEffect(() => setSub(null), [task?.id]);
   const [name, setName] = useState('');
   useEffect(() => setName(t?.title ?? ''), [t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // việc biến mất (đồng bộ, xóa) thì đóng bảng
@@ -61,6 +65,60 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
       ]
     : [];
 
+  if (mobile) {
+    const lab = t ? labels.find((l) => l.id === t.labelId) : undefined;
+    const meta = t ? [lab?.name, fmtDurationShort(t.duration), t.due ? `hạn ${t.due.slice(8)}/${t.due.slice(5, 7)}` : ''].filter(Boolean).join(' · ') : '';
+    const row = (ic: HIconName, label: string, fn: () => void, o?: { bad?: boolean; val?: string; go?: boolean; pressed?: boolean }) => (
+      <button key={label} type="button" className={'tm-row' + (o?.bad ? ' bad' : '')} aria-pressed={o?.pressed} onClick={fn}>
+        <HI name={ic} size={22} />
+        <span className="tm-l">{label}</span>
+        {o?.val && <span className="tm-v">{o.val}</span>}
+        {o?.go && <HI name="next" size={18} />}
+      </button>
+    );
+    return (
+      <Sheet open={!!t} onClose={() => { saveName(); onClose(); }} title={sub === 'label' ? 'Nhãn' : sub === 'dur' ? 'Thời lượng' : 'Việc'} className="tm-m">
+        {t && sub === null && (
+          <div className="tm">
+            <button type="button" className="tm-name" onClick={act(() => onDetail(t))}>{t.title}</button>
+            <p className="tm-meta">{meta}</p>
+            <div className="tm-three">
+              <button type="button" className="tm-main" onClick={act(() => onPlan(t))}><HI name="cal" size={18} /><span>{ACT_PLAN}</span></button>
+              <button type="button" onClick={act(() => onFocus(t))}><HI name="play" size={18} /><span>{ACT_FOCUS}</span></button>
+              <button type="button" onClick={act(() => doneTask(t))}><HI name="check" size={18} /><span>Xong</span></button>
+            </div>
+            {row('tag', 'Nhãn', () => setSub('label'), { val: lab?.name ?? 'Chưa có', go: true })}
+            {row('clock', 'Thời lượng', () => setSub('dur'), { val: fmtDuration(t.duration), go: true })}
+            {row('flag', t.urgent ? 'Bỏ gấp' : 'Đánh dấu gấp', act(() => toggleUrgent(t)))}
+            {row('pin', t.pinned ? 'Bỏ ghim' : 'Ghim lên đầu', act(() => togglePin(t)))}
+            {row('later', ACT_LATER, act(() => laterTask(t)))}
+            {row('copy', 'Nhân bản', act(() => duplicateTask(t, today)))}
+            {row('more', 'Sửa chi tiết', act(() => onDetail(t)), { go: true })}
+            {row('trash', ACT_DELETE, act(() => removeTask(t.id)), { bad: true })}
+          </div>
+        )}
+        {t && sub !== null && (
+          <div className="tm">
+            {row('next', 'Quay lại', () => setSub(null))}
+            {sub === 'label'
+              ? labels.map((l) => (
+                  <button key={l.id} type="button" className="tm-row" aria-pressed={t.labelId === l.id} onClick={() => { if (t.labelId !== l.id) patchTask(t.id, { labelId: l.id }, `Đã đổi nhãn thành “${l.name}”`); setSub(null); }}>
+                    <i className="ts-dot" style={{ background: l.color }} />
+                    <span className="tm-l">{l.name}</span>
+                    {t.labelId === l.id && <HI name="check" size={18} />}
+                  </button>
+                ))
+              : DURATIONS.map((m) => (
+                  <button key={m} type="button" className="tm-row" aria-pressed={t.duration === m} onClick={() => { if (t.duration !== m) patchTask(t.id, { duration: m }, `Đã đổi thời lượng ${fmtDurationShort(m)}`); setSub(null); }}>
+                    <span className="tm-l">{fmtDuration(m)}</span>
+                    {t.duration === m && <HI name="check" size={18} />}
+                  </button>
+                ))}
+          </div>
+        )}
+      </Sheet>
+    );
+  }
   return (
     <Sheet open={!!t} onClose={() => { saveName(); onClose(); }} title="Việc">
       {t && (

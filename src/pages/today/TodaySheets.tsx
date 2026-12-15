@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, List, Row, Sheet, Tabs, type TabItem } from "../../ui";
 import { Icon } from "../../components/Icon";
 import { TaskForm } from "../../components/task-form/TaskForm";
-import { fmtClock } from "../../lib/time";
+import { fmtClock, fmtDurationShort } from "../../lib/time";
 import { isPastAt } from "../../lib/nextUp";
 import {
   fmtHm,
@@ -123,7 +123,7 @@ export function DayListSheet({
             onChange={setTab}
             aria-label="Lọc việc hôm nay"
           />
-          {active === "late" && (
+          {active === "late" && !mobile && (
             <p className="hn-sh-p hn-sh-s">
               Chọn một việc để sửa giờ, hoặc Xếp lại hôm nay để dời vào giờ còn
               trống.
@@ -171,7 +171,7 @@ export function DayListSheet({
           </List>
         </>
       )}
-      {late > 0 && active !== "late" && (
+      {late > 0 && active !== "late" && !mobile && (
         <p className="hn-sh-p hn-sh-s">
           {late} việc đã qua giờ mà chưa xong. Xếp lại hôm nay để dời vào giờ
           còn trống, bạn duyệt trước khi lưu.
@@ -220,6 +220,59 @@ export function LightenSheet({
     );
     onClose();
   };
+  const mobile = useMedia(MOBILE_Q);
+  const toggle = (id: string, on: boolean) =>
+    setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
+  const verdict = `Sau khi dời: còn ${fmtDurationShort(rest)}${rest > LOAD_LIMIT ? ", vẫn hơi dày" : ", vừa sức"}`;
+  const label = picked.length ? `Dời ${picked.length} việc sang mai` : "Chọn việc để dời";
+  if (mobile) {
+    // điện thoại (mockup mobile-goi ?s=nhe): tóm tắt 1 dòng, mỗi việc một hàng, dòng kết quả ngay trên nút chính
+    const over = min - LOAD_LIMIT;
+    return (
+      <Sheet
+        open={open}
+        onClose={onClose}
+        title="Nhẹ bớt hôm nay"
+        className="hn-lighten"
+        footer={
+          <div className="hn-sh-act hn-sh-act--col">
+            <p className="hn-lt-live" aria-live="polite">
+              {verdict}
+            </p>
+            <Button disabled={!picked.length} onClick={go}>
+              {label}
+            </Button>
+            <Button variant="text" onClick={onClose}>
+              Để mình tự xếp
+            </Button>
+          </div>
+        }
+      >
+        <p className="hn-lt-sub">
+          {fmtDurationShort(min)} việc · sức chứa {fmtDurationShort(LOAD_LIMIT)}
+          {over > 0 ? ` · dư ${fmtDurationShort(over)}` : ""}
+        </p>
+        <ul className="hn-pick hn-lt">
+          {list.map((t) => (
+            <li key={t.id}>
+              <label className="hn-pickrow">
+                <input
+                  type="checkbox"
+                  checked={picked.includes(t.id)}
+                  aria-label={t.title}
+                  onChange={(e) => toggle(t.id, e.target.checked)}
+                />
+                <span className="hn-lt-n">{t.title}</span>
+                <span className="hn-lt-v">
+                  {fmtClock(t.start as number)} · {fmtDurationShort(t.duration)}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+    );
+  }
   return (
     <Sheet
       open={open}

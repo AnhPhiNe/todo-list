@@ -11,7 +11,7 @@ import { displayLinkTitle } from '../../lib/taskLinks';
 import { repeatSummary } from '../../store/repeat';
 import { useStore } from '../../store/store';
 import { NewLabelSheet } from '../../components/NewLabelSheet';
-import { useMedia } from '../../lib/useMedia';
+import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { Button, Input, Sheet } from '../../ui';
 import { LichMobileAdd } from './MobileAdd';
 import type { Lich, Scope } from './useLich';
@@ -38,6 +38,7 @@ const focusBlock = (id: string) => requestAnimationFrame(() => document.querySel
 /* ---------- chi tiết một việc ---------- */
 function DetailSheet({ L, id }: { L: Lich; id: string }) {
   const { api, data, td, now } = L;
+  const mobile = useMedia(MOBILE_Q);
   const t = L.tasksById.get(id);
   if (!t || t.date === undefined) return null;
   const close = () => api.setSheet(null);
@@ -56,64 +57,7 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
     fn();
   };
   const heading = done ? 'Đã xong' : missed ? 'Việc bị lỡ' : live ? 'Đang diễn ra' : timed ? 'Việc' : 'Chưa có giờ';
-  return (
-    <Sheet
-      open
-      onClose={close}
-      title={heading}
-      footer={
-        !done && (
-          <Button icon="play" onClick={run(() => api.focus(t))}>
-            Tập trung
-          </Button>
-        )
-      }
-    >
-      <div className="lc-top" style={{ ['--c' as string]: label.color }}>
-        <h3 className={done ? 'done' : undefined} title={t.title}>
-          {t.title}
-        </h3>
-        <p className="lc-when">
-          <span>{fmtDateLong(t.date, td)}</span>
-          {ev && (
-            <>
-              {' · '}
-              <span>{`${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}`}</span>
-            </>
-          )}
-          {' · '}
-          <span>{fmtDuration(t.duration)}</span>
-        </p>
-        <p className="lc-meta">
-          <span className="lc-lab" title={label.name}>
-            {label.name}
-          </span>
-          {series && (
-            <span>
-              <Icon name="repeat" /> {repeatSummary(series, t.repeatOn)}
-            </span>
-          )}
-          {t.due && <span>Hạn {dayWord(t.due, td, wk(t.due))}</span>}
-          {t.urgent && <span>Gấp</span>}
-        </p>
-        {hit.length > 0 && (
-          <p className="lc-warn">
-            <Icon name="flag" />
-            Trùng với “{hit[0].title}” {fmtClock(hit[0].start)}–{endClock(hit[0].start + hit[0].duration)}
-            {hit.length > 1 ? ` và ${hit.length - 1} việc khác` : ''}
-          </p>
-        )}
-        {t.note && <p className="lc-note">{t.note}</p>}
-      </div>
-      <div className="lc-acts">
-        {missed && !done && <Choice icon="clock" title="Dời vào giờ trống" onClick={run(() => api.rescueOne(t.id))} />}
-        {timed && <Choice icon="arrow" title="Dời…" onClick={() => api.setSheet({ k: 'move', id: t.id })} />}
-        <Choice icon="check" title={done ? 'Mở lại' : 'Hoàn thành'} onClick={run(() => api.toggleDone(t.id))} />
-        {hit.length > 0 && <Choice icon="chevD" title="Đẩy việc sau xuống" onClick={run(() => api.pushDown(t.id))} />}
-        <Choice icon="inbox" title="Về chưa xếp giờ" onClick={() => api.unplace(t.id) && close()} />
-        <Choice icon="pen" title="Sửa chi tiết" onClick={() => api.setSheet({ k: 'edit', id: t.id })} />
-        <Choice icon="trash" tone="danger" title={repeat && !done ? 'Xóa…' : 'Xóa'} onClick={() => api.remove(t.id)} />
-      </div>
+  const moreBlock = (
       <details className="lc-more">
         <summary>
           <span>Thêm tùy chọn</span>
@@ -176,6 +120,120 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
         ))}
         {repeat && <MoveRepeatEditor key={t.id} taskId={t.id} onDone={close} />}
       </details>
+  );
+  const kicker = repeat && !done ? 'Việc lặp' : heading;
+  if (mobile) {
+    const range = ev ? `${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}` : '';
+    const shortLab = label.name.length > 18 ? `${label.name.slice(0, 16)}…` : label.name;
+    const meta = [ev ? range : fmtDateLong(t.date, td), shortLab, repeat && series ? repeatSummary(series, t.repeatOn) : fmtDurationShort(t.duration)].join(' · ');
+    return (
+      <Sheet open onClose={close} title={kicker} className="lc-menu-m">
+        <h3 className={'lc-mname' + (done ? ' done' : '')} title={t.title}>{t.title}</h3>
+        <p className="lc-mmeta">{meta}</p>
+        {hit.length > 0 && (
+          <p className="lc-mflag">
+            <Icon name="flag" />
+            <span>Trùng giờ với “{hit[0].title}” {fmtClock(hit[0].start)}{hit.length > 1 ? ` và ${hit.length - 1} việc khác` : ''}</span>
+          </p>
+        )}
+        {hit.length > 0 && (
+          <button type="button" className="lc-mbig" onClick={run(() => api.pushDown(t.id))}>
+            <Icon name="chevD" />
+            Đẩy việc sau xuống
+          </button>
+        )}
+        {missed && !done && (
+          <button type="button" className="lc-mbig" onClick={run(() => api.rescueOne(t.id))}>
+            <Icon name="clock" />
+            Dời vào giờ trống
+          </button>
+        )}
+        <div className="lc-m3">
+          {timed && <button type="button" onClick={() => api.setSheet({ k: 'move', id: t.id })}><Icon name="arrow" />Dời…</button>}
+          <button type="button" onClick={run(() => api.toggleDone(t.id))}><Icon name="check" />{done ? 'Mở lại' : 'Xong'}</button>
+          {!done && <button type="button" onClick={run(() => api.focus(t))}><Icon name="play" />Tập trung</button>}
+        </div>
+        <div className="lc-opts">
+          {timed && (
+            <button type="button" className="lc-opt" onClick={() => api.unplace(t.id) && close()}>
+              <Icon name="inbox" />
+              <span className="l">Về chưa xếp giờ</span>
+            </button>
+          )}
+          <button type="button" className="lc-opt" onClick={() => api.setSheet({ k: 'edit', id: t.id })}>
+            <Icon name="pen" />
+            <span className="l">Sửa chi tiết</span>
+            <Icon name="chevR" />
+          </button>
+          <button type="button" className="lc-opt danger" onClick={() => api.remove(t.id)}>
+            <Icon name="trash" />
+            <span className="l">{repeat && !done ? 'Xóa…' : 'Xóa'}</span>
+            <Icon name="chevR" />
+          </button>
+        </div>
+        {moreBlock}
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet
+      open
+      onClose={close}
+      title={heading}
+      footer={
+        !done && (
+          <Button icon="play" onClick={run(() => api.focus(t))}>
+            Tập trung
+          </Button>
+        )
+      }
+    >
+      <div className="lc-top" style={{ ['--c' as string]: label.color }}>
+        <h3 className={done ? 'done' : undefined} title={t.title}>
+          {t.title}
+        </h3>
+        <p className="lc-when">
+          <span>{fmtDateLong(t.date, td)}</span>
+          {ev && (
+            <>
+              {' · '}
+              <span>{`${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}`}</span>
+            </>
+          )}
+          {' · '}
+          <span>{fmtDuration(t.duration)}</span>
+        </p>
+        <p className="lc-meta">
+          <span className="lc-lab" title={label.name}>
+            {label.name}
+          </span>
+          {series && (
+            <span>
+              <Icon name="repeat" /> {repeatSummary(series, t.repeatOn)}
+            </span>
+          )}
+          {t.due && <span>Hạn {dayWord(t.due, td, wk(t.due))}</span>}
+          {t.urgent && <span>Gấp</span>}
+        </p>
+        {hit.length > 0 && (
+          <p className="lc-warn">
+            <Icon name="flag" />
+            Trùng với “{hit[0].title}” {fmtClock(hit[0].start)}–{endClock(hit[0].start + hit[0].duration)}
+            {hit.length > 1 ? ` và ${hit.length - 1} việc khác` : ''}
+          </p>
+        )}
+        {t.note && <p className="lc-note">{t.note}</p>}
+      </div>
+      <div className="lc-acts">
+        {missed && !done && <Choice icon="clock" title="Dời vào giờ trống" onClick={run(() => api.rescueOne(t.id))} />}
+        {timed && <Choice icon="arrow" title="Dời…" onClick={() => api.setSheet({ k: 'move', id: t.id })} />}
+        <Choice icon="check" title={done ? 'Mở lại' : 'Hoàn thành'} onClick={run(() => api.toggleDone(t.id))} />
+        {hit.length > 0 && <Choice icon="chevD" title="Đẩy việc sau xuống" onClick={run(() => api.pushDown(t.id))} />}
+        <Choice icon="inbox" title="Về chưa xếp giờ" onClick={() => api.unplace(t.id) && close()} />
+        <Choice icon="pen" title="Sửa chi tiết" onClick={() => api.setSheet({ k: 'edit', id: t.id })} />
+        <Choice icon="trash" tone="danger" title={repeat && !done ? 'Xóa…' : 'Xóa'} onClick={() => api.remove(t.id)} />
+      </div>
+      {moreBlock}
       <p className="lc-tip">Mẹo: chọn khối rồi dùng phím mũi tên để dời 15 phút hoặc một ngày. Shift cộng mũi tên lên xuống để đổi thời lượng.</p>
     </Sheet>
   );
@@ -184,6 +242,8 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
 /* ---------- Dời… (không cần kéo) ---------- */
 function MoveSheet({ L, id }: { L: Lich; id: string }) {
   const { api, td, now } = L;
+  const mobile = useMedia(MOBILE_Q);
+  const [more, setMore] = useState(false);
   const t = L.tasksById.get(id);
   if (!t?.date || t.start === undefined) return null;
   const close = () => api.setSheet(null);
@@ -202,6 +262,38 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
     ['chevL', 'Hôm trước', -1, 0],
     ['chevR', 'Hôm sau', 1, 0],
   ];
+  if (mobile && !more) {
+    // điện thoại (mockup mobile-goi ?s=doi): một danh sách 5 lựa chọn có giá trị bên phải; sớm/muộn 15 phút, hôm trước/sau nằm ở "Chọn giờ khác…"
+    const at = (d: IsoDate, m: number) => (d === td ? fmtClock(m) : `${dayWord(d, td, wk(d))} ${fmtClock(m)}`);
+    const ahead = base === td ? Math.ceil((now + 15) / 5) * 5 : t.start + 15;
+    const tonight = 21 * 60;
+    const opts: Array<[IconName, string, string, () => void, boolean?]> = [];
+    if (nf !== null) opts.push(['clock', 'Giờ trống kế tiếp', at(base, nf), () => go(base, nf), true]);
+    if (ahead + t.duration <= 1440) opts.push(['arrow', '15 phút sau', at(base, ahead), () => go(base, ahead)]);
+    if (tonight + t.duration <= 1440 && (base !== td || tonight > now)) opts.push(['moon', base === td ? 'Tối nay' : `Tối ${dayWord(base, td, wk(base)).toLowerCase()}`, fmtClock(tonight), () => go(base, tonight)]);
+    opts.push(['sun', 'Ngày mai', fmtClock(t.start), () => go(tm, t.start!)]);
+    return (
+      <Sheet open onClose={close} title="Dời việc" className="lc-move-m">
+        <p className="lc-of lc-of--1" title={t.title}>
+          {t.title}
+        </p>
+        <div className="lc-opts">
+          {opts.map(([ic, label, val, fn, main]) => (
+            <button key={label} type="button" className={'lc-opt' + (main ? ' main' : '')} onClick={fn}>
+              <Icon name={ic} />
+              <span className="l">{label}</span>
+              <span className="v">{val}</span>
+            </button>
+          ))}
+          <button type="button" className="lc-opt" onClick={() => setMore(true)}>
+            <Icon name="pen" />
+            <span className="l">Chọn giờ khác…</span>
+            <Icon name="chevR" />
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <Sheet open onClose={close} title="Dời việc">
       <p className="lc-of" title={t.title}>
