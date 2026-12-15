@@ -207,6 +207,7 @@ describe('TaskForm: sửa việc', () => {
     const onClose = vi.fn();
     render(<TaskForm taskId="t1" onClose={onClose} />);
 
+    openRow('Hạn chót');
     const dueTime = screen.getByLabelText('Giờ hạn') as HTMLInputElement;
     expect(dueTime.value).toBe('15:00');
     fireEvent.change(dueTime, { target: { value: '17:42' } });
@@ -272,6 +273,7 @@ describe('TaskForm: sửa việc', () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={onClose} />);
+    openRow('Ghi chú');
     const note = screen.getByLabelText('Ghi chú');
     await user.type(note, ' thêm');
     await user.keyboard('{Control>}{Enter}{/Control}');
@@ -380,6 +382,7 @@ describe('TaskForm: sửa việc', () => {
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
     const more = screen.getByRole('button', { name: /Thêm chi tiết/ });
     expect(more).toHaveAttribute('aria-expanded', 'true');
+    openRow('Các bước nhỏ');
     expect(screen.getByLabelText('Bước 2')).toHaveValue('Hai');
     await user.click(more);
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -565,6 +568,7 @@ describe('TaskForm: buổi của việc lặp', () => {
     const user = userEvent.setup();
     render(<TaskForm taskId={occ.id} onClose={onClose} />);
 
+    openRow('Lặp lại');
     await user.click(screen.getByRole('button', { name: 'Dừng lặp' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(useStore.getState().data.taskSeries).toEqual([]);
@@ -859,6 +863,7 @@ describe('TaskForm: việc mới', () => {
     // có Gấp và hạn chót nên chi tiết tự mở
     expect(screen.getByRole('button', { name: /Thêm chi tiết/ })).toHaveAttribute('aria-expanded', 'true');
     expect(group('Gấp').getByRole('button', { name: 'Gấp' })).toHaveAttribute('aria-pressed', 'true');
+    openRow('Hạn chót');
     expect(screen.getByLabelText('Hạn chót (ngày/tháng/năm)')).toHaveValue('18/12/2026');
   });
 
@@ -974,6 +979,7 @@ describe('TaskForm: điểm gắn trên Lịch và Hộp việc', () => {
     const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     expect((within(dlg).getByLabelText('Tên việc') as HTMLInputElement).value).toBe('Dọn kho ảnh');
     // việc Để sau: chi tiết tự mở, Để sau đang chọn
+    openRow('Để sau');
     expect(within(dlg).getByRole('group', { name: 'Để sau' }).querySelector('[aria-pressed="true"]')).toHaveTextContent('Để sau');
 
     await user.click(within(dlg).getByRole('button', { name: 'Hủy' }));

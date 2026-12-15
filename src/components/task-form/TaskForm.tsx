@@ -269,10 +269,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       ),
   );
 
-  const [rows, setRows] = useState<Set<string>>(() => new Set([
-    draft.due && 'due', draft.remind !== '' && 'remind', (restored?.repeat || inActiveSeries) && 'repeat', draft.urgent && 'urgent', draft.later && 'later',
-    draft.note.trim() && 'note', draft.subtasks.length && 'steps', draft.links.length && 'links',
-  ].filter((k): k is string => typeof k === 'string')));
+  // mở form: mọi dòng chi tiết đều gập, giá trị đã đặt hiện bên phải dòng; chạm dòng nào mới mở dòng đó
+  const [rows, setRows] = useState<Set<string>>(() => new Set());
   const toggleRow = (k: string) => setRows((r) => {
     const n = new Set(r);
     if (n.has(k)) n.delete(k);
