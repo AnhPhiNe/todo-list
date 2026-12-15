@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { GUIDE_AUTOHIDE_MS, GUIDE_DONE_KEY, GUIDE_KEY, guideFinishedAt, markAskedAssistant, startGuide } from '../lib/onboarding';
+import { setGuestImportOpen } from '../lib/guestImportOpen';
+import { useAssistant } from '../store/assistant';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import type { Habit, Task } from '../store/types';
@@ -9,7 +11,7 @@ import { BatDauStrip } from './BatDauStrip';
 const task = (over: Partial<Task> = {}): Task => ({ id: 'a', title: 'Việc', labelId: 'hoc', duration: 30, status: 'inbox', createdAt: '2026-12-08', ...over });
 const habit: Habit = { id: 'h', name: 'Chạy', labelId: 'sk', perWeek: 3, log: {} };
 
-const strip = () => screen.queryByRole('region', { name: 'Hướng dẫn bắt đầu' });
+const strip = () => screen.queryByRole('region', { name: 'Bắt đầu' });
 const load = (over: Partial<ReturnType<typeof emptyData>> = {}) => useStore.setState({ data: { ...emptyData(), ...over }, history: [], toast: null });
 const mount = () =>
   render(
@@ -49,11 +51,11 @@ describe('Dải Bắt đầu ở Hôm nay', () => {
     mount();
     const s = strip()!;
     expect(s).toHaveTextContent('0/4');
-    const ask = vi.fn();
-    window.addEventListener('nhip:ask', ask);
+    // mở Trợ lý bằng kho assistant (cùng đường với nút cú), không mở bảng lệnh
+    useAssistant.getState().setPanel(false);
     fireEvent.click(within(s).getByRole('button', { name: /Thử hỏi Trợ lý/ }));
-    expect(ask).toHaveBeenCalledTimes(1);
-    window.removeEventListener('nhip:ask', ask);
+    expect(useAssistant.getState().panelOpen).toBe(true);
+    useAssistant.getState().setPanel(false);
   });
 
   it('ẩn bằng × kèm thông báo; Hoàn tác bật lại dải', () => {
@@ -79,12 +81,22 @@ describe('Dải Bắt đầu ở Hôm nay', () => {
     // còn trong 24 giờ
     localStorage.setItem(GUIDE_DONE_KEY, String(Date.now() - GUIDE_AUTOHIDE_MS + 60_000));
     const { unmount } = mount();
-    expect(screen.getAllByRole('region', { name: 'Hướng dẫn bắt đầu' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('region', { name: 'Bắt đầu' }).length).toBeGreaterThan(0);
     unmount();
     // quá 24 giờ
     localStorage.setItem(GUIDE_DONE_KEY, String(Date.now() - GUIDE_AUTOHIDE_MS - 60_000));
     document.body.innerHTML = '';
     mount();
     expect(strip()).toBeNull();
+  });
+
+  it('hộp nhập dữ liệu trên máy đang mở thì dải ẩn, đóng hộp thì dải hiện lại', () => {
+    localStorage.setItem(GUIDE_KEY, 'on');
+    mount();
+    expect(strip()).not.toBeNull();
+    act(() => setGuestImportOpen(true));
+    expect(strip()).toBeNull();
+    act(() => setGuestImportOpen(false));
+    expect(strip()).not.toBeNull();
   });
 });

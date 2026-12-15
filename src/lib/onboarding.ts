@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { AppData } from '../store/types';
 
 /**
- * "Bắt đầu với Nhịp": 4 bước làm thật cho người mới (dải mảnh ở đầu Hôm nay, xem BatDauStrip). Mỗi bước tự đánh dấu khi dữ liệu cho thấy đã làm
+ * "Bắt đầu": 4 bước làm thật cho người mới (dải mảnh ở đầu Hôm nay, xem BatDauStrip). Mỗi bước tự đánh dấu khi dữ liệu cho thấy đã làm
  * (không cần người dùng tự tick). Bật khi xong màn chào hoặc khi tài khoản mới đăng nhập còn trống;
  * tắt khi người dùng đóng; mở lại được từ Phím tắt và trợ giúp (máy tính) hoặc Menu (điện thoại).
  */

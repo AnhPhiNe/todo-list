@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { toggleSong, useSongOn } from '../lib/tiengSong';
 import { SYNC_LABEL, remainingCredits, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { Icon } from './Icon';
@@ -41,6 +42,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
   const openAuth = useAuth((s) => s.openAuthModal);
   const signOut = useAuth((s) => s.signOut);
   const say = useStore((s) => s.say);
+  const song = useSongOn();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; bottom: number; width: number } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -57,9 +59,22 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
     if (restoreFocus) triggerRef.current?.focus();
   };
 
+  // Tiếng sóng (mockup khung.js account()): bật hoặc tắt từ menu tài khoản, ở mọi trang
+  const songItem: Item = {
+    key: 'song',
+    label: song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng',
+    icon: song ? 'sound' : 'mute',
+    run: () => {
+      void toggleSong().then((r) => {
+        if (r === 'error') say('Không bật được tiếng sóng trên thiết bị này.');
+      });
+    },
+  };
+
   const items: Item[] = user
     ? [
         { key: 'goi', label: 'Gói và lượt', icon: 'spark', hint: profile && !profile.aiTrialExempt && profile.plan !== 'pro' ? `${remainingCredits(profile)}` : undefined, run: () => navigate('/goi') },
+        songItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
         { key: 'gop-y', label: 'Góp ý', icon: 'chat', run: openFeedback },
         { key: 'loi', label: 'Hỗ trợ, báo lỗi gấp', icon: 'flag', run: openUrgentBug },
@@ -79,6 +94,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
         },
       ]
     : [
+        songItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
         { key: 'gop-y', label: 'Góp ý', icon: 'chat', run: openFeedback },
       ];

@@ -15,6 +15,8 @@ import {
   type GuideStep,
   type GuideStepId,
 } from '../lib/onboarding';
+import { useGuestImportOpen } from '../lib/guestImportOpen';
+import { useAssistant } from '../store/assistant';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { GuideSpotlight } from './GuideSpotlight';
@@ -58,18 +60,21 @@ function Mark({ on }: { on: boolean }) {
 /**
  * Dải "Bắt đầu" mảnh dưới đầu trang Hôm nay: 4 bước là 4 bông hoa, tiến độ suy từ dữ liệu.
  * "Bước tiếp: … ›" đi tới trang và làm sáng đúng chỗ bấm (BatDauHost lo phần chỉ đường).
+ * "Thử hỏi Trợ lý" mở Trợ lý (khung bên phải ở máy tính, bảng trượt ở điện thoại) qua kho assistant, như nút cú.
  * × ẩn dải kèm Hoàn tác, mở lại ở bảng phím tắt (máy tính) hoặc Menu (điện thoại).
  * Xong 4/4: ghi lúc xong, sau 24 giờ tự ẩn.
  */
 export function BatDauStrip() {
   const { on, count, total, all, next, done, visible } = useGuideStatus();
   const change = useStore((s) => s.change);
+  const importOpen = useGuestImportOpen();
 
   useEffect(() => {
     if (on && all) markGuideFinished();
   }, [on, all]);
 
-  if (!visible) return null;
+  // mỗi lần một lời nhắc: hộp nhập dữ liệu trên máy đang mở thì dải nhường chỗ
+  if (!visible || importOpen) return null;
 
   const hide = () => {
     closeGuide();
@@ -86,7 +91,7 @@ export function BatDauStrip() {
   );
 
   return (
-    <section className={'bdStrip' + (all ? ' fin' : '')} aria-label="Hướng dẫn bắt đầu" data-testid="bat-dau">
+    <section className={'bdStrip' + (all ? ' fin' : '')} aria-label="Bắt đầu" data-testid="bat-dau">
       {all ? (
         <div className="bdHead">
           {flowers}
@@ -107,7 +112,7 @@ export function BatDauStrip() {
               <Icon name="chevR" />
             </button>
           )}
-          <button type="button" className="bdAsk" onClick={() => window.dispatchEvent(new Event('nhip:ask'))}>
+          <button type="button" className="bdAsk" onClick={() => useAssistant.getState().setPanel(true)}>
             <Icon name="spark" />
             Thử hỏi Trợ lý
           </button>

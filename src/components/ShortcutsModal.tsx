@@ -42,7 +42,7 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
               onClose();
             }}
           >
-            Xem lại hướng dẫn Bắt đầu với Nhịp
+            Xem lại Bắt đầu
           </button>
           {GROUPS.map((g) => (
             <div key={g.title} className="nmod-sec">
