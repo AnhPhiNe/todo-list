@@ -113,7 +113,7 @@ function PlanBody({ task, onClose }: { task: Task | null; onClose: () => void })
             <b>{t.title}</b>
             <small>
               {fmtDuration(t.duration)} ·{lab && <i className="ts-dot" style={{ background: lab.color }} />}
-              {lab?.name}
+              {lab && <span className="ts-for-l" title={lab.name}>{lab.name}</span>}
             </small>
           </p>
           <h4 className="ts-h">Gợi ý</h4>

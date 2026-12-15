@@ -242,6 +242,3 @@
 .tf-sheet .u-sheet-f{padding:14px 28px calc(16px + env(safe-area-inset-bottom));background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-top:1px solid var(--hair)}
 @media (max-width:900px){.tf-sheet .u-sheet-f{padding:12px 18px calc(14px + env(safe-area-inset-bottom))}}
 
-/* tên nhãn dài không bị cắt "…": xuống tối đa 2 dòng dưới ô màu */
-.tf-cols{align-items:flex-start}
-.tf-cols button span{white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;text-align:center;overflow-wrap:anywhere}
