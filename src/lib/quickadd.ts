@@ -259,7 +259,7 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
       const n = fold(l.name);
       return n === a || (a.length >= 3 && n.startsWith(a));
     });
-    const alias: Record<string, string> = { work: 'viec', 'suc khoe': 'sk', 'the duc': 'sk' };
+    const alias: Record<string, string> = { work: 'viec', viec: 'viec', 'suc khoe': 'sk', 'the duc': 'sk' };
     const aliasId = alias[a] && ctx.labels.find((l) => l.id === alias[a])?.id;
     if (hit && !res.labelId) res.labelId = hit.id;
     else if (aliasId && !res.labelId) res.labelId = aliasId;

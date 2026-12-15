@@ -85,4 +85,12 @@
 .u-sheet-h h2{margin:0;font:400 32px/1.15 var(--serif);letter-spacing:-.01em;color:var(--ink)}
 .u-sheet-b{flex:1;min-height:0;overflow-y:auto;padding:12px 24px 24px;display:flex;flex-direction:column;gap:22px}
 .u-sheet-f{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:14px 24px calc(14px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--scrim) 96%,transparent);border-top:1px solid var(--hair)}
+/* thẻ giữa màn hình (prop mid): trượt từ đáy lên, cao vừa nội dung */
+.u-scrim--mid{align-items:flex-end;justify-content:center}
+.u-sheet--mid{width:min(var(--mid-w,480px),100vw);height:auto;max-height:min(88vh,760px);border-radius:22px 22px 0 0;box-shadow:inset 0 0 0 1px var(--panelEdge),0 -10px 50px #080b1b66;animation:uMidUp .28s ease-out}
+.u-sheet--mid .u-sheet-h{padding:22px 28px 4px}
+.u-sheet--mid .u-sheet-b{padding:6px 28px 18px;gap:14px}
+.u-sheet--mid .u-sheet-f{padding:14px 28px;gap:14px;position:static}
+@keyframes uMidUp{from{transform:translateY(28px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.u-sheet--mid{animation:none}}
 @media (max-width:900px){.u-sheet-h h2{font-size:26px}.u-sheet-h,.u-sheet-b,.u-sheet-f{padding-left:18px;padding-right:18px}}

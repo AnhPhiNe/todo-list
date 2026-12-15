@@ -699,28 +699,36 @@ describe('TaskForm: việc mới', () => {
     expect(useStore.getState().data.tasks[0].duration).toBe(120);
   });
 
-  it('nhãn mới tại chỗ: tên, Enter, tự chọn nhãn vừa tạo và gắn vào việc', async () => {
+  it('"+ Nhãn mới" mở bảng Nhãn mới: gõ tên, Enter, nhãn vừa tạo được chọn luôn và gắn vào việc; Enter không lưu việc', async () => {
     const user = userEvent.setup();
-    render(<TaskForm onClose={() => undefined} />);
+    const onClose = vi.fn();
+    render(<TaskForm onClose={onClose} />);
     await user.click(screen.getByRole('button', { name: /Nhãn mới/ }));
-    await user.type(screen.getByLabelText('Tên nhãn mới'), 'Đồ án{Enter}');
+    const dlg = screen.getByRole('dialog', { name: 'Nhãn mới' });
+    await user.type(within(dlg).getByLabelText('Tên nhãn'), 'Đồ án{Enter}');
     const created = useStore.getState().data.labels.find((l) => l.name === 'Đồ án');
     expect(created).toBeDefined();
+    expect(screen.queryByRole('dialog', { name: 'Nhãn mới' })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(useStore.getState().data.tasks).toHaveLength(0);
     expect(screen.getByRole('radio', { name: 'Đồ án' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.queryByLabelText('Tên nhãn mới')).toBeNull();
     await user.type(screen.getByLabelText('Tên việc'), 'Viết chương 1');
     await user.click(addBtn());
     expect(useStore.getState().data.tasks[0].labelId).toBe(created!.id);
   });
 
-  it('nhãn mới trùng tên nhãn có sẵn thì chọn nhãn đó, không tạo thêm', async () => {
+  it('bảng Nhãn mới: trùng tên nhãn có sẵn thì báo "Đã có nhãn này." và khóa nút, không tạo thêm', async () => {
     const user = userEvent.setup();
     render(<TaskForm onClose={() => undefined} />);
     const count = useStore.getState().data.labels.length;
     await user.click(screen.getByRole('button', { name: /Nhãn mới/ }));
-    await user.type(screen.getByLabelText('Tên nhãn mới'), 'học tập{Enter}');
+    const dlg = screen.getByRole('dialog', { name: 'Nhãn mới' });
+    await user.type(within(dlg).getByLabelText('Tên nhãn'), 'học tập{Enter}');
+    expect(within(dlg).getByRole('alert')).toHaveTextContent('Đã có nhãn này.');
+    expect(within(dlg).getByRole('button', { name: 'Tạo nhãn' })).toBeDisabled();
     expect(useStore.getState().data.labels).toHaveLength(count);
-    expect(screen.getByRole('radio', { name: 'Học tập' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(within(dlg).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog', { name: 'Nhãn mới' })).toBeNull();
   });
 
   it('Enter ở ô tên lưu việc mới; tên trống thì báo lỗi và không lưu', async () => {

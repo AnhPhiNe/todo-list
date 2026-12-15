@@ -2,10 +2,9 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { isRealEnter } from '../../lib/keys';
 import { displayLinkTitle, makeTaskLink, MAX_TASK_LINKS } from '../../lib/taskLinks';
 import { makeId } from '../../store/seed';
-import { nextLabelColor } from '../../store/labelColors';
-import { useStore } from '../../store/store';
 import type { Label, Subtask, TaskLink } from '../../store/types';
 import { Icon } from '../Icon';
+import { NewLabelSheet } from '../NewLabelSheet';
 
 /*
  * Thành phần dùng chung của form kiểu "Bên hồ chiều" (Việc, và S3: Mục tiêu, Thói quen):
@@ -79,8 +78,8 @@ export function WeekdayPicks({ days, labels, names, onToggle, label }: {
 }
 
 /**
- * Chọn nhãn: ô màu vuông có tên bên dưới, nhãn chọn có dấu tích, ô "+ Nhãn mới" mở ô gõ tên ngay tại chỗ.
- * Nhãn mới lấy màu nhận diện kế tiếp chưa dùng; trùng tên nhãn có sẵn thì chọn nhãn đó.
+ * Chọn nhãn: ô màu vuông có tên bên dưới, nhãn chọn có dấu tích, ô "+ Nhãn mới" mở bảng Nhãn mới dùng chung;
+ * tạo xong thì nhãn mới được chọn luôn.
  */
 export function LabelSwatches({ labels, value, onChange }: {
   labels: readonly Label[];
@@ -88,19 +87,6 @@ export function LabelSwatches({ labels, value, onChange }: {
   onChange: (id: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-  const addLabel = () => {
-    const clean = name.trim();
-    if (!clean) {
-      inputRef.current?.focus();
-      return;
-    }
-    const existing = labels.find((l) => l.name.trim().toLowerCase() === clean.toLowerCase());
-    onChange(existing ? existing.id : useStore.getState().addLabel(clean, nextLabelColor(labels)));
-    setName('');
-    setAdding(false);
-  };
   return (
     <>
       <div className="tf-cols" role="radiogroup" aria-label="Nhãn">
@@ -112,46 +98,12 @@ export function LabelSwatches({ labels, value, onChange }: {
             <span>{l.name}</span>
           </button>
         ))}
-        <button
-          type="button"
-          className="tf-newlab-btn"
-          aria-expanded={adding}
-          onClick={() => {
-            setAdding(true);
-            requestAnimationFrame(() => inputRef.current?.focus());
-          }}
-        >
+        <button type="button" className="tf-newlab-btn" aria-haspopup="dialog" onClick={() => setAdding(true)}>
           <i className="tf-sw">+</i>
           <span>Nhãn mới</span>
         </button>
       </div>
-      {adding && (
-        <div className="tf-newlab">
-          <input
-            ref={inputRef}
-            className="u-input"
-            maxLength={28}
-            value={name}
-            placeholder="Tên nhãn mới"
-            aria-label="Tên nhãn mới"
-            autoComplete="off"
-            onChange={(e) => setName(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (isRealEnter(e)) {
-                e.preventDefault();
-                e.stopPropagation();
-                addLabel();
-              } else if (e.key === 'Escape' && name === '') {
-                e.stopPropagation();
-                setAdding(false);
-              }
-            }}
-          />
-          <button type="button" className="tf-tx acc" onClick={addLabel}>
-            Thêm
-          </button>
-        </div>
-      )}
+      {adding && <NewLabelSheet onClose={() => setAdding(false)} onCreated={onChange} />}
     </>
   );
 }

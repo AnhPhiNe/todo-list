@@ -374,7 +374,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getAllByRole('button', { name: /Mở ngày/i })[0]).toBeInTheDocument();
   });
 
-  it('tạo một việc hằng tuần từ bảng Thêm việc của Lịch (mở biểu mẫu đầy đủ bằng "Thêm chi tiết…")', async () => {
+  it('tạo một việc hằng tuần từ bảng Thêm việc của Lịch (mở biểu mẫu đầy đủ bằng "Chi tiết ›")', async () => {
     useStore.setState({ data: emptyData() });
     await renderMobile('/lich');
     // nút "+" nổi đã bỏ khỏi Lịch (S2b): thêm việc có giờ qua menu ⋯, bảng Thêm việc là một ô gõ; lặp lại chọn ở biểu mẫu đầy đủ
@@ -382,7 +382,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Thêm việc' }));
     const sheet = screen.getByRole('dialog', { name: 'Thêm việc' });
     fireEvent.change(within(sheet).getByRole('textbox', { name: 'Tên việc' }), { target: { value: 'Họp nhóm' } });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Thêm chi tiết…' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Chi tiết/ }));
     const dialog = screen.getByRole('dialog', { name: 'Việc mới' });
     expect(within(dialog).getByRole('textbox', { name: 'Tên việc' })).toHaveValue('Họp nhóm');
     fireEvent.click(within(dialog).getByRole('button', { name: /Thêm chi tiết/ }));

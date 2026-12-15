@@ -61,13 +61,25 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 
 /* ghi nhanh */
 .hv-capwrap{margin:18px 0 14px}
-.hv-cap{display:flex;align-items:flex-start;gap:12px;min-height:62px;padding:10px 10px 10px 16px;border-radius:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}
+.hv-cap{position:relative;display:flex;align-items:flex-start;gap:12px;min-height:62px;padding:10px 10px 10px 16px;border-radius:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}
 .hv-cap:focus-within{box-shadow:inset 0 0 0 1.5px var(--acc)}
 .hv .hv-cap textarea:focus-visible{outline:none}
 .hv-capic{flex:none;height:42px;display:grid;place-items:center;color:var(--acc)}
 .hv-cap textarea{flex:1;min-width:0;height:42px;max-height:220px;padding:9px 0;border:0;background:none;color:#fff;font:16px/24px var(--sans);resize:none;outline:none}
 .hv-cap textarea::placeholder{color:#d9cfe2cc}
 .hv-cap .hv-capgo{flex:none;min-height:44px;padding:0 18px;border-radius:12px}
+.hv-cap textarea{overflow-y:auto}
+/* nút "?" cuối ô: vùng chạm 44px, vòng tròn nhỏ 24px bên trong; chạm mở thẻ 4 mẹo (cùng thứ tự: thời lượng, nhãn, ngày, gấp) */
+.hv-capq{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0 -6px 0 -4px;padding:0;border:0;border-radius:10px;background:none;color:var(--soft)}
+.hv-capq span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;font:600 14px/1 var(--sans)}
+.hv-capq:hover,.hv-capq[aria-expanded=true]{background:#ffffff14;color:#fff}
+.hv-tips{position:absolute;z-index:6;right:0;top:calc(100% + 8px);width:min(340px,100%);padding:4px 16px;border-radius:14px;background:var(--scrim);box-shadow:inset 0 0 0 1px var(--panelEdge),0 10px 28px #0006}
+.hv-tips button{display:flex;align-items:center;gap:14px;width:100%;min-height:46px;padding:0;border:0;border-bottom:1px solid #ffffff1a;background:none;color:#fff;font:15px var(--sans);text-align:left}
+.hv-tips button:last-child{border-bottom:0}
+.hv-tips b{flex:none;min-width:104px;color:var(--acc);font-weight:650}
+.hv-tips span{color:var(--soft)}
+.hv-tips button:hover{background:#ffffff0d}
+.hv-tips button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .hv-prev ul{list-style:none;margin:8px 0 0;padding:0}
 .hv-prev li{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;min-height:34px;padding:2px 4px 2px 8px;font-size:14px;color:var(--soft)}
 .hv-prev li b{font-weight:500;color:var(--ink);font-size:15px}
@@ -275,7 +287,11 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 @media (max-width:360px){
   .hv{padding-left:10px;padding-right:10px}
   .hv-ttl h1{font-size:36px}
-  .hv-cap .hv-capgo{padding:0 12px}
+  /* màn rất nhỏ: bỏ dấu + trang trí, nút Thêm chỉ còn biểu tượng để ô gõ không bị hẹp */
+  .hv-cap{gap:6px;padding-left:12px}
+  .hv-capic{display:none}
+  .hv-cap .hv-capgo{width:44px;min-width:44px;padding:0}
+  .hv-tips b{min-width:96px}
 }
 @media (prefers-reduced-motion:reduce){.hv *{animation:none!important;transition:none!important}}
 .hv-empty h3,.hv-dend h3{font-style:normal;font-size:32px}
@@ -296,3 +312,8 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-find{min-width:0;max-width:100%}
 input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 @media (max-width:900px){.hv-find.open{flex:1 1 100%}input.hv-q{width:auto}}
+
+/* "+ Nhãn mới" cuối Quản lý nhãn: một dòng chữ màu nhấn, mở bảng Nhãn mới dùng chung */
+.hv-lnew{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 8px;border:0;border-bottom:1px solid #ffffff12;background:none;color:var(--acc);font:600 16px var(--sans);text-align:left}
+.hv-lnew span{display:grid;place-items:center;flex:none;width:28px;height:28px;box-shadow:inset 0 0 0 1.5px #ffffff55;border-radius:50%;font-size:20px;font-weight:400;line-height:1}
+.hv-lnew:hover{background:#ffffff0d}

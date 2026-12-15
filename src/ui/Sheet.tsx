@@ -19,19 +19,24 @@ interface SheetProps {
   tall?: boolean;
   /** nút ✕ ở đầu bảng; mặc định giống onClose (chạm nền ngoài và Esc vẫn gọi onClose) */
   onCloseButton?: () => void;
+  /** máy tính: thẻ giữa màn hình rộng ngần này (px), trượt từ đáy lên, cao vừa nội dung; thay cho ngăn kéo bên phải. Mobile vẫn là bảng đáy. */
+  mid?: number;
 }
 
-function DesktopDialog({ onClose, title, children, footer, initialFocus, className, onCloseButton }: Omit<SheetProps, 'open' | 'tall'>) {
+function DesktopDialog({ onClose, title, children, footer, initialFocus, className, onCloseButton, mid }: Omit<SheetProps, 'open' | 'tall'>) {
   const ref = useDialogFocus(true, onClose, initialFocus);
   const tid = useId();
   return createPortal(
     <div
-      className="u-scrim"
+      className={'u-scrim' + (mid ? ' u-scrim--mid' : '')}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={tid} tabIndex={-1} className={`u-sheet${className ? ' ' + className : ''}`}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={tid} tabIndex={-1}
+        className={`u-sheet${mid ? ' u-sheet--mid' : ''}${className ? ' ' + className : ''}`}
+        style={mid ? { ['--mid-w' as string]: `${mid}px` } : undefined}
+      >
         <header className="u-sheet-h">
           <h2 id={tid}>{title}</h2>
           <IconButton icon="x" aria-label="Đóng" onClick={onCloseButton ?? onClose} />
@@ -48,7 +53,7 @@ function DesktopDialog({ onClose, title, children, footer, initialFocus, classNa
  * Bảng trượt (mobile, bọc BottomSheet) hoặc hộp thoại kính (desktop). Esc đóng, focus nhốt trong hộp.
  * Chân hộp (footer) dính đáy, nền mờ đặc, để nút chính luôn trong tầm ngón cái.
  */
-export function Sheet({ open, onClose, title, children, footer, initialFocus, className, tall, onCloseButton }: SheetProps) {
+export function Sheet({ open, onClose, title, children, footer, initialFocus, className, tall, onCloseButton, mid }: SheetProps) {
   const mobile = useMedia(MOBILE_Q);
   if (mobile) {
     return (
@@ -65,5 +70,5 @@ export function Sheet({ open, onClose, title, children, footer, initialFocus, cl
     );
   }
   if (!open) return null;
-  return <DesktopDialog onClose={onClose} title={title} footer={footer} initialFocus={initialFocus} className={className} onCloseButton={onCloseButton}>{children}</DesktopDialog>;
+  return <DesktopDialog onClose={onClose} title={title} footer={footer} initialFocus={initialFocus} className={className} onCloseButton={onCloseButton} mid={mid}>{children}</DesktopDialog>;
 }
