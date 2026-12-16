@@ -237,12 +237,12 @@ function Strip7({ L }: { L: Lich }) {
 
 function Rail({ L }: { L: Lich }) {
   return (
-    <aside className="lcTray" data-tray-drop aria-label="Chưa xếp giờ">
+    <aside className={'lcTray' + (L.tray.length ? '' : ' empty')} data-tray-drop aria-label="Chưa xếp giờ">
       <section className="card">
         <h2>
           {UNSCHEDULED_TITLE} <small>{L.tray.length}</small>
         </h2>
-        <p className="quiet">Kéo vào khung trống, hoặc bấm Xếp để Nhịp gợi ý giờ.</p>
+        {L.tray.length > 0 && <p className="quiet">Kéo vào khung trống, hoặc bấm Xếp để Nhịp gợi ý giờ.</p>}
         <TrayList L={L} />
       </section>
     </aside>

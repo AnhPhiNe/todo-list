@@ -404,3 +404,9 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 /* tên việc dài: tối đa 3 dòng (máy tính) / 2 dòng (điện thoại), chạm vào tên để xem và sửa đủ */
 .hn-title-b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 @media (max-width:900px),(pointer:coarse) and (max-height:520px){.hn-title-b{-webkit-line-clamp:2;line-clamp:2}}
+/* chưa có thói quen (máy tính): dùng kiểu dòng "Tiếp theo"; khi không có "Tiếp theo" thì nằm bên trái */
+.hn-garden.empty{padding-right:0}
+.hn-habitAdd{padding:0 14px 0 0}
+.hn-habitAdd .peekTitle strong{font-size:20px}
+.hn[data-state=trong] .hn-strip,.hn-strip:not(:has(.hn-next:not(.hn-habitAdd))){grid-template-columns:1fr}
+.hn-strip:not(:has(.hn-next:not(.hn-habitAdd))) .hn-garden{justify-content:flex-start}
