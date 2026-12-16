@@ -520,6 +520,6 @@ body.calDragging .hbar{display:none!important}
 .u-sheet--mid .lc-more{margin:0 -10px;padding:0 10px;border-radius:10px}
 .u-sheet--mid .lc-more>summary{min-height:40px}
 .u-sheet--mid .lc-more>summary:hover{color:var(--ink)}
-/* menu việc: cùng một kiểu trên máy tính và điện thoại; dòng phụ không kẻ ngang */
+/* menu việc: cùng một kiểu trên máy tính và điện thoại */
 .u-sheet--mid.lc-menu-m .u-sheet-b{padding:0 28px 22px}
 .lc-menu-m .lc-opts{margin:4px 0 0}
