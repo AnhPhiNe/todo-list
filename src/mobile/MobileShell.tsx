@@ -59,7 +59,6 @@ const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/goi']);
 
 export interface MobileOutletCtx {
-  openSearch: () => void;
   /** mở Menu (danh sách trang, Hoàn tác, Cài đặt); dùng cho nút ảnh đại diện ở đầu trang */
   openMenu: () => void;
 }
@@ -154,7 +153,6 @@ export function MobileShell() {
 
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const [moreOpen, setMoreOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   /** bảng Thêm việc dùng chung (mở bằng nút Thêm ở dock hoặc sự kiện nhip:add); `text` là chữ điền sẵn */
   const [add, setAdd] = useState<{ text?: string; today?: boolean } | null>(null);
   const [detail, setDetail] = useState<AddDetails | null>(null);
@@ -244,7 +242,7 @@ export function MobileShell() {
 
   const hubItems = SUB_ROUTES.slice(4);
 
-  const ctx: MobileOutletCtx = { openSearch: () => setSearchOpen(true), openMenu: () => setMoreOpen(true) };
+  const ctx: MobileOutletCtx = { openMenu: () => setMoreOpen(true) };
   const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
 
   return (
@@ -362,13 +360,6 @@ export function MobileShell() {
           }}>
             <MIcon name="undo" size={17} /> <span>Hoàn tác</span> <small>{canUndo ? 'Thay đổi gần nhất' : 'Chưa có gì để hoàn tác'}</small>
           </button>
-          <button type="button" className="m-hub-search" onClick={() => {
-            setMoreOpen(false);
-            setSearchOpen(true);
-          }}>
-            <MIcon name="search" size={18} />
-            Tìm nhanh việc hoặc trang
-          </button>
           {/* các trang: lưới 3 cột, biểu tượng trên chữ, là phần nổi nhất của Menu */}
           <div className="m-hub-grid">
             {hubItems.map(({ path, name, icon }) => {
@@ -465,7 +456,6 @@ export function MobileShell() {
         </div>
       </BottomSheet>
 
-      <MobileSearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
       <InstallHelpSheet kind={installHelp} onClose={() => setInstallHelp(null)} />
       <BottomSheet open={settingsOpen} onClose={closeSettings} label="Cài đặt" surfaceClassName="settings-shell">
         <SettingsHeader onClose={closeSettings} />
@@ -490,7 +480,7 @@ export function MobileShell() {
 
       {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && (
         <div
-          className={`m-toast${dialogOpen ? ' m-toast--over' : ''}${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
+          className={`m-toast${dialogOpen ? ' m-toast--over' : ''}${isToday && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
         >
@@ -508,109 +498,5 @@ export function MobileShell() {
       <FeedbackModal />
       <MobileMemorySheet />
     </div>
-  );
-}
-
-function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const navigate = useNavigate();
-  const data = useStore((s) => s.data);
-  const [q, setQ] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) {
-      setQ('');
-    }
-  }, [open]);
-
-  const norm = foldVi(q.trim());
-  const matchedRoutes = SUB_ROUTES.filter((r) => !norm || foldVi(r.name).includes(norm));
-  // việc đang mở lên trước, việc đã xong xếp sau
-  const matchedTasks = norm
-    ? [
-        ...data.tasks.filter((t) => t.status !== 'done' && foldVi(t.title).includes(norm)),
-        ...data.tasks.filter((t) => t.status === 'done' && foldVi(t.title).includes(norm)),
-      ].slice(0, 6)
-    : [];
-
-  return (
-    <BottomSheet open={open} onClose={onClose} label="Tìm nhanh" initialFocus={inputRef}>
-      <div className="m-sheet-body" style={{ maxHeight: '72dvh' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: 16, padding: '0 6px 0 12px' }}>
-          <MIcon name="firefly" size={16} style={{ color: '#FFD27A' }} />
-          <input
-            ref={inputRef}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm trang, việc… hoặc hỏi Nhịp"
-            aria-label="Tìm nhanh"
-            style={{ flex: 1, height: 46, background: 'transparent', border: 0, outline: 'none', fontSize: 14 }}
-          />
-          <button type="button" className="m-icon-btn" style={{ background: 'transparent' }} onClick={onClose} aria-label="Đóng">
-            <MIcon name="x" size={17} />
-          </button>
-        </div>
-
-        {norm && (
-          <button
-            type="button"
-            className="m-ai-card"
-            style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', fontSize: 13, fontWeight: 700 }}
-            onClick={() => {
-              onClose();
-              askAgent(q.trim());
-            }}
-          >
-            <MIcon name="firefly" size={16} style={{ color: '#FFD27A' }} />
-            <span className="m-trunc">Hỏi Trợ lý Nhịp: “{q.trim()}”</span>
-          </button>
-        )}
-
-        {matchedTasks.length > 0 && (
-          <div className="m-find">
-            <div className="m-sheet-kicker">Việc tìm thấy</div>
-            {matchedTasks.map((t) => {
-              const lb = data.labels.find((l) => l.id === t.labelId);
-              const sub = [t.date ? fmtDateShort(t.date) : '', t.start !== undefined ? fmtClock(t.start) : ''].filter(Boolean).join(' · ');
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  className="m-find-t"
-                  onClick={() => {
-                    onClose();
-                    navigate(taskLink(t), { replace: true });
-                  }}
-                >
-                  <i style={{ background: lb?.color ?? '#FF9AC6' }} />
-                  <span className="m-find-x">
-                    <b>{t.title}</b>
-                    {sub && <em>{sub}</em>}
-                  </span>
-                  {t.status === 'done' && <small>Đã xong</small>}
-                  {t.status === 'later' && <small>Để sau</small>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="m-find-r">
-          {matchedRoutes.map((r) => (
-            <button
-              key={r.path}
-              type="button"
-              onClick={() => {
-                onClose();
-                navigate(r.path, { replace: true });
-              }}
-            >
-              <MIcon name={r.icon} size={15} />
-              <span className="m-trunc">{r.name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </BottomSheet>
   );
 }

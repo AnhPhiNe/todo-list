@@ -127,12 +127,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
 
     fireEvent.click(moreBtn);
-    const dlg2 = screen.getByRole('dialog', { name: 'Menu' });
-    fireEvent.click(within(dlg2).getByRole('button', { name: /Tìm nhanh/i }));
-    const searchDlg = screen.getByRole('dialog', { name: 'Tìm nhanh' });
-    const searchInput = within(searchDlg).getByLabelText('Tìm nhanh');
-    fireEvent.change(searchInput, { target: { value: 'Thói' } });
-    expect(within(searchDlg).getByRole('button', { name: 'Thói quen' })).toBeInTheDocument();
+    // đã bỏ Tìm nhanh: Menu không còn lối vào tìm
+    expect(within(screen.getByRole('dialog', { name: 'Menu' })).queryByRole('button', { name: /Tìm nhanh/i })).toBeNull();
   });
 
   it('Menu gọn: 5 trang ở lưới, mục phụ là danh sách chữ có Góp ý và Báo lỗi gấp, không còn mục gập', async () => {
