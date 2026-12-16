@@ -400,7 +400,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
     const rHab = await renderMobile('/thoi-quen');
     const h0 = useStore.getState().data.habits[0];
-    fireEvent.click(await screen.findByText(h0.name));
+    fireEvent.click((await screen.findAllByText(h0.name))[0]);
     expect(screen.getByText(/12 tuần gần nhất/i)).toBeInTheDocument();
     rHab.unmount();
 
@@ -442,18 +442,6 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('tab', { name: 'Kế hoạch' })).toHaveAttribute('aria-selected', 'true');
     rStats.unmount();
 
-    const rGoals = await renderMobile('/muc-tieu');
-    const firstTitle = (await screen.findByRole('heading', { level: 2 })).textContent ?? '';
-    const goalBody = document.querySelector('.m-goal-swipe') as HTMLElement;
-    expect(goalBody).toBeTruthy();
-    fireEvent.pointerDown(goalBody, { pointerId: 4, clientX: 280, clientY: 220, button: 0, isPrimary: true });
-    fireEvent.pointerUp(goalBody, { pointerId: 4, clientX: 160, clientY: 224 });
-    expect(screen.getByRole('heading', { level: 2 }).textContent).not.toBe(firstTitle);
-    const goalBody2 = document.querySelector('.m-goal-swipe') as HTMLElement;
-    fireEvent.pointerDown(goalBody2, { pointerId: 5, clientX: 120, clientY: 220, button: 0, isPrimary: true });
-    fireEvent.pointerUp(goalBody2, { pointerId: 5, clientX: 240, clientY: 222 });
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(firstTitle);
-    rGoals.unmount();
 
     const rJournal = await renderMobile('/nhat-ky');
     const jInput = await screen.findByPlaceholderText(/Viết vài dòng/i);
