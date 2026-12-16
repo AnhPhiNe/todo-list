@@ -501,6 +501,15 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
                                 {tg.title}
                               </button>
                             )}
+                            {!tDone && !g.done &&
+                              (tg.when ? (
+                                <span className="wh">{tg.when}</span>
+                              ) : (
+                                <button type="button" className="wh act" onClick={() => setSchedT(tg)}>
+                                  <Icon name="cal" />
+                                  Xếp lịch
+                                </button>
+                              ))}
                           </li>
                         );
                       })}
@@ -662,6 +671,11 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
           goalId={g.id}
           target={taskT}
           onClose={() => setTaskT(null)}
+          onFocus={() => {
+            const t = taskT.title;
+            setTaskT(null);
+            onFocus(t);
+          }}
           onSchedule={() => {
             setSchedT(taskT);
             setTaskT(null);

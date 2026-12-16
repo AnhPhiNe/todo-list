@@ -98,69 +98,69 @@ export function SchedSheet({ goalId, target, td, onClose }: { goalId: string; ta
   );
 }
 
-/** Menu một việc: sửa tên, xếp/đổi lịch, xóa việc. */
-export function TaskSheet({ goalId, target, onClose, onSchedule }: { goalId: string; target: TaskTarget; onClose: () => void; onSchedule: () => void }) {
-  const [editing, setEditing] = useState(false);
+/** Menu một việc (gọn một bước): tên sửa ngay tại chỗ, dưới là các thao tác có biểu tượng. */
+export function TaskSheet({ goalId, target, onClose, onSchedule, onFocus }: { goalId: string; target: TaskTarget; onClose: () => void; onSchedule: () => void; onFocus?: () => void }) {
   const [title, setTitle] = useState(target.title);
-  const save = () => {
-    if (title.trim()) updateGoalTask(goalId, target.msId, target.gtId, title);
+  const changed = title.trim() !== '' && title.trim() !== target.title.trim();
+  const saveName = () => {
+    if (changed) updateGoalTask(goalId, target.msId, target.gtId, title);
+  };
+  const close = () => {
+    saveName();
     onClose();
   };
   return (
     <Sheet
       open
-      title="Việc"
+      title="Sửa việc"
       className="s3-sheet"
-      onClose={onClose}
+      onClose={close}
       footer={
-        editing ? (
-          <div className="s3 s3f">
-            <button type="button" className="btn" disabled={!title.trim()} onClick={save}>
-              Lưu
-            </button>
-            <button type="button" className="tbtn" onClick={() => setEditing(false)}>
-              Hủy
-            </button>
-          </div>
-        ) : undefined
+        <div className="s3 s3f">
+          <button type="button" className="btn" disabled={!title.trim()} onClick={close}>
+            {changed ? 'Lưu' : 'Xong'}
+          </button>
+        </div>
       }
     >
-      <div className="s3">
-        {editing ? (
-          <Fld label="Tên việc">
-            <input className="inp big" autoFocus value={title} aria-label="Sửa tên việc" onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => isRealEnter(e) && (e.preventDefault(), save())} />
-          </Fld>
-        ) : (
-          <>
-            <p style={{ marginTop: 4, fontSize: 17, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{target.title}</p>
-            {target.when && <p className="lnote" style={{ marginTop: 4 }}>{target.when}</p>}
-            <ul className="tlist" style={{ marginTop: 10 }}>
-              <li>
-                <button type="button" className="trow" style={{ minHeight: 52 }} onClick={() => setEditing(true)}>
-                  <span className="tx">Sửa tên việc</span>
-                </button>
-              </li>
-              <li>
-                <button type="button" className="trow" style={{ minHeight: 52 }} onClick={onSchedule}>
-                  <span className="tx">{target.isLinked ? 'Đổi lịch hoặc gỡ khỏi Lịch' : 'Xếp vào Lịch'}</span>
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  className="trow lte"
-                  style={{ minHeight: 52, color: 'var(--late)' }}
-                  onClick={() => {
-                    deleteGoalTask(goalId, target.msId, target.gtId);
-                    onClose();
-                  }}
-                >
-                  <span className="tx">Xóa việc</span>
-                </button>
-              </li>
-            </ul>
-          </>
-        )}
+      <div className="s3 tsk">
+        <input
+          className="inp big"
+          value={title}
+          aria-label="Tên việc"
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => isRealEnter(e) && (e.preventDefault(), close())}
+        />
+        {target.when && <p className="lnote tskWhen">{target.when}</p>}
+        <ul className="tlist tskActs">
+          {onFocus && (
+            <li>
+              <button type="button" className="trow" onClick={() => (saveName(), onFocus())}>
+                <Icon name="focusPlay" />
+                <span className="tx">Tập trung việc này</span>
+              </button>
+            </li>
+          )}
+          <li>
+            <button type="button" className="trow" onClick={() => (saveName(), onSchedule())}>
+              <Icon name="cal" />
+              <span className="tx">{target.isLinked ? 'Đổi lịch hoặc gỡ khỏi Lịch' : 'Xếp vào Lịch'}</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="trow del"
+              onClick={() => {
+                deleteGoalTask(goalId, target.msId, target.gtId);
+                onClose();
+              }}
+            >
+              <Icon name="trash" />
+              <span className="tx">Xóa việc</span>
+            </button>
+          </li>
+        </ul>
       </div>
     </Sheet>
   );

@@ -1,6 +1,7 @@
 import { toEv } from './calendar';
 import { freeAt, lightenSlots, pushDownAt, dayLoad, dayWord, fitTasks, freeGaps, hitsAt, isMissed, lightenPlan, missedList, nextFreeIn, placeOptions, pushDownPlan, rescuePlan, CAP } from './lichModel';
 import type { Task } from '../store/types';
+import { addDays } from './time';
 
 const T = '2026-12-13';
 const task = (id: string, o: Partial<Task> = {}): Task => ({ id, title: id, labelId: 'hoc', duration: 60, status: 'scheduled', date: T, start: 600, createdAt: '2026-12-01', ...o });
@@ -50,6 +51,15 @@ describe('lichModel', () => {
     expect(opts.length).toBeLessThanOrEqual(5);
     expect(nextFreeIn(evs([task('a', { date: '2026-12-14', start: 480, duration: 120 })]), '2026-12-14', T, 840, 30)).toBe(600);
     expect(dayWord('2026-12-14', T, 'T2')).toBe('mai');
+  });
+
+  it('placeOptions: tối đa 3 gợi ý, mỗi ngày một giờ trước, không qua hạn chót', () => {
+    const x = task('x', { status: 'inbox', date: undefined, start: undefined, duration: 60 });
+    const opts = placeOptions(x, [x], [], T, 840);
+    expect(opts.length).toBe(3);
+    expect(new Set(opts.map((o) => o.date)).size).toBe(3);
+    const due = placeOptions({ ...x, due: addDays(T, 1) }, [x], [], T, 840);
+    expect(due.every((o) => o.date <= addDays(T, 1))).toBe(true);
   });
 
   it('freeAt: chạm giữa khoảng trống lấy từ giờ chạm tới hết khoảng; hôm nay tính từ bây giờ; ngày đã qua không có', () => {

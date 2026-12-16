@@ -134,7 +134,7 @@ describe('Trang Tập trung', () => {
       },
     });
     mount();
-    expect(screen.getByText(/25 \/ \d+ phút/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Xem các phiên hôm nay/ })).toHaveTextContent(/25 phút · mục tiêu \d+/);
     expect(screen.queryByText('Ôn chương 4')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Xem các phiên hôm nay/ }));
     expect(screen.getByText('Ôn chương 4')).toBeInTheDocument();

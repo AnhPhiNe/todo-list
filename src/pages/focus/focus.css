@@ -148,3 +148,12 @@ body.nhip-zen .m-nav,body.nhip-zen .m-head{display:none}
   body.nhip-focus-pg .rail,body.nhip-focus-pg .page{transition:none}
   .fcv-bar i{transition:none}
 }
+/* danh sách phiên hôm nay: ba cột thẳng (giờ · việc · phút), canh theo chữ "Hôm nay" */
+.fcv-info .ln .v .of{color:#d9cfe2;font-weight:400}
+.fcv-info .sess{margin:2px 0 6px;padding:2px 0 2px 88px}
+.fcv-info .sess li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:5px 0}
+.fcv-info .sess li span:nth-child(2){flex:none}
+.fcv-info .sess li span:first-child{color:#d9cfe2}
+.fcv-info .sess li span:last-child{color:#fff;text-align:right}
+@media (max-width:900px){.fcv-info .sess{padding-left:82px}.fcv-info .sess li{padding-left:0}}
+@media (max-width:360px){.fcv-info .sess{padding-left:74px}}

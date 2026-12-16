@@ -226,9 +226,9 @@ export function goalDots(total: number, goal: number): { count: number; filled: 
 }
 
 /** Việc đã xếp lịch hôm nay có giờ, chưa xong, bắt đầu sau `now`: việc gần nhất. */
-export function nextOnCalendar(tasks: Task[], date: IsoDate, now: number): Task | null {
+export function nextOnCalendar(tasks: Task[], date: IsoDate, now: number, skipTitle?: string): Task | null {
   const list = tasks
-    .filter((t) => t.date === date && t.start !== undefined && t.status === 'scheduled' && t.start > now)
+    .filter((t) => t.date === date && t.start !== undefined && t.status === 'scheduled' && t.start > now && (!skipTitle || t.title !== skipTitle))
     .sort((a, b) => (a.start as number) - (b.start as number));
   return list[0] ?? null;
 }

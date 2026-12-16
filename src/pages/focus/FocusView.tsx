@@ -301,7 +301,8 @@ export function FocusView() {
 
   const stats = useMemo(() => dayStats(data.focus, td), [data.focus, td]);
   const choices = useMemo(() => focusChoices(data.tasks, td), [data.tasks, td]);
-  const next = useMemo(() => nextOnCalendar(data.tasks, td, nowMin), [data.tasks, td, nowMin]);
+  // việc đang chọn/đang làm không tính là "tiếp theo"
+  const next = useMemo(() => nextOnCalendar(data.tasks, td, nowMin, shown.title || undefined), [data.tasks, td, nowMin, shown.title]);
   const goal = data.settings.focusGoalMinutes;
   const goalPct = goal > 0 ? Math.min(100, Math.round((stats.total / goal) * 100)) : 0;
 
@@ -602,7 +603,7 @@ export function FocusView() {
             <button type="button" className="ln" aria-expanded={sessOpen} aria-label="Xem các phiên hôm nay" onClick={() => setSessOpen((o) => !o)}>
               <span className="k">Hôm nay</span>
               <span className="v">
-                {stats.total} / {goal} phút
+                {stats.total} phút<span className="of"> · mục tiêu {goal}</span>
               </span>
               <Icon name={sessOpen ? 'chevU' : 'chevD'} />
             </button>

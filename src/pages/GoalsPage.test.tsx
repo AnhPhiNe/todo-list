@@ -68,7 +68,7 @@ describe('Trang Mục tiêu (mockup v2)', () => {
   it('chạm tên một việc mở menu: sửa tên, xếp lịch hôm nay, gỡ khỏi Lịch, xóa', () => {
     view();
     fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5/ }));
-    let dlg = screen.getByRole('dialog', { name: 'Việc' });
+    let dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Xếp vào Lịch' }));
     dlg = screen.getByRole('dialog', { name: 'Xếp vào Lịch' });
     fireEvent.click(within(dlg).getByRole('button', { name: /Làm hôm nay/ }));
@@ -80,8 +80,7 @@ describe('Trang Mục tiêu (mockup v2)', () => {
     expect(data().tasks.find((x) => x.id === t!.id)).toBeUndefined();
 
     fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sửa tên việc' }));
-    fireEvent.change(screen.getByLabelText('Sửa tên việc'), { target: { value: 'Đề 5 đã sửa' } });
+    fireEvent.change(screen.getByLabelText('Tên việc'), { target: { value: 'Đề 5 đã sửa' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(data().goals[0].milestones[1].tasks.some((x) => x.title === 'Đề 5 đã sửa')).toBe(true);
 

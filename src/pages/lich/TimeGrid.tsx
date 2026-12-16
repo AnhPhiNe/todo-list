@@ -1,5 +1,6 @@
 import { memo, type KeyboardEvent, type PointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
+import { EvTip } from './EvTip';
 import { layoutLanesMin } from './lanes';
 import { CAP, type Ev } from '../../lib/calendar';
 import { dayLoad, VIEW_FROM, VIEW_TO } from '../../lib/lichModel';
@@ -90,6 +91,7 @@ function TimeGridBase({ L, liftId }: Props) {
 
   return (
     <div className={'g' + view + ' n' + days.length + (compactHead ? ' headless' : '')} data-testid="grid">
+      {!mobile && <EvTip />}
       {view === 'd' && !mobile ? (
         <DaySummary L={L} date={days[0]} />
       ) : (
@@ -244,9 +246,9 @@ function TimeGridBase({ L, liftId }: Props) {
                           <span className="te">–{endClock(ev.start + ev.duration)}</span>
                         </span>
                         {task?.repeatSeriesId && <Icon name="repeat" />}
+                        {clashing ? <em className="flag">Trùng giờ</em> : missed ? <em className="flag miss">Bị lỡ</em> : null}
                       </small>
                       {lanes > 1 && <span className="plus" aria-hidden="true">+{lanes - 1}</span>}
-                      {clashing ? <em className="flag">Trùng giờ</em> : missed ? <em className="flag miss">Bị lỡ</em> : null}
                       {!ev.done && ht >= 34 && (
                         <span
                           className="rz"

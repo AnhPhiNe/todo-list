@@ -71,7 +71,7 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-cap textarea{flex:1;min-width:0;height:42px;max-height:220px;padding:9px 0;border:0;background:none;color:#fff;font:16px/24px var(--sans);resize:none;outline:none}
 .hv-cap textarea::placeholder{color:#d9cfe2cc}
 .hv-cap .hv-capgo{flex:none;min-height:44px;padding:0 18px;border-radius:12px}
-.hv-cap textarea{overflow-y:auto;scrollbar-width:none}
+.hv-cap textarea{overflow-y:hidden;scrollbar-width:none}
 .hv-cap textarea::-webkit-scrollbar{display:none}
 /* nút "?" cuối ô: vùng chạm 44px, vòng tròn nhỏ 24px bên trong; chạm mở thẻ 4 mẹo (cùng thứ tự: thời lượng, nhãn, ngày, gấp) */
 .hv-capq{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0 -6px 0 -4px;padding:0;border:0;border-radius:10px;background:none;color:var(--soft)}
