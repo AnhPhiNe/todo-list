@@ -62,26 +62,30 @@ export interface PlaceOption {
   dense: boolean;
 }
 
-/** "Nhịp gợi ý": tối đa 5 giờ trong 4 ngày tới, bỏ ngày vượt mức 8 giờ + 60 phút. */
+/** "Nhịp gợi ý": tối đa `max` giờ trống trong 4 ngày tới, mỗi ngày một giờ (giờ trống sớm nhất đủ dài) để các gợi ý
+ *  khác nhau thật sự; bỏ ngày vượt mức 8 giờ + 60 phút và ngày sau hạn chót. Ngày còn chỗ thì lấy thêm giờ thứ hai. */
 export function placeOptions(
-  task: Pick<Task, 'id' | 'duration'>,
+  task: Pick<Task, 'id' | 'duration'> & { due?: IsoDate },
   tasks: readonly Task[],
   busy: readonly BusyBlock[],
   today: IsoDate,
   now: number,
-  max = 5,
+  max = 3,
 ): PlaceOption[] {
-  const out: PlaceOption[] = [];
-  for (let i = 0; i < 4 && out.length < max; i++) {
+  const perDay: PlaceOption[][] = [];
+  for (let i = 0; i < 4; i++) {
     const date = addDays(today, i);
+    if (task.due && date > task.due) break;
     const evs = [...eventsOf(tasks.filter((t) => t.id !== task.id), date), ...busyEventsOn(busy, date)];
     const load = dayLoad(evs, date, today, now);
     if (load + task.duration > CAP + 60) continue;
-    for (const g of freeGaps(evs, date, today, now)) {
-      if (g.end - g.start >= task.duration && out.length < max) out.push({ date, start: g.start, dense: load + task.duration > CAP });
-    }
+    perDay.push(freeGaps(evs, date, today, now).filter((g) => g.end - g.start >= task.duration).map((g) => ({ date, start: g.start, dense: load + task.duration > CAP })));
   }
-  return out;
+  const out: PlaceOption[] = [];
+  for (let round = 0; out.length < max && perDay.some((d) => d.length > round); round++) {
+    for (const d of perDay) if (d[round] && out.length < max) out.push(d[round]);
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start));
 }
 
 /** Giờ trống đầu tiên đủ `need` phút trong ngày, bắt đầu không sớm hơn `after`. */

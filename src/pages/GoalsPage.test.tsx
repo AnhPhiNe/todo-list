@@ -68,26 +68,47 @@ describe('Trang Mục tiêu (mockup v2)', () => {
   it('chạm tên một việc mở menu: sửa tên, xếp lịch hôm nay, gỡ khỏi Lịch, xóa', () => {
     view();
     fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5/ }));
-    let dlg = screen.getByRole('dialog', { name: 'Việc' });
+    let dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Xếp vào Lịch' }));
     dlg = screen.getByRole('dialog', { name: 'Xếp vào Lịch' });
-    fireEvent.click(within(dlg).getByRole('button', { name: /Làm hôm nay/ }));
+    expect(within(dlg).getByRole('button', { name: 'Hôm nay' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(dlg).getByRole('button', { name: '1 giờ' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Xếp lịch' }));
     const t = data().tasks.find((x) => x.title === 'Đề 5' && x.date === today());
     expect(t).toBeTruthy();
+    expect(t!.duration).toBe(60);
     fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Đổi lịch hoặc gỡ khỏi Lịch' }));
     fireEvent.click(screen.getByRole('button', { name: 'Gỡ khỏi Lịch' }));
     expect(data().tasks.find((x) => x.id === t!.id)).toBeUndefined();
 
     fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sửa tên việc' }));
-    fireEvent.change(screen.getByLabelText('Sửa tên việc'), { target: { value: 'Đề 5 đã sửa' } });
+    fireEvent.change(screen.getByLabelText('Tên việc'), { target: { value: 'Đề 5 đã sửa' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(data().goals[0].milestones[1].tasks.some((x) => x.title === 'Đề 5 đã sửa')).toBe(true);
 
     fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5 đã sửa/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Xóa việc' }));
     expect(data().goals[0].milestones[1].tasks.some((x) => x.title === 'Đề 5 đã sửa')).toBe(false);
+  });
+
+  it('thêm việc gõ kèm thời lượng; menu Sửa việc đặt/bỏ thời lượng; không đoán 45 phút', () => {
+    view();
+    const ms = data().goals[0].milestones[1];
+    fireEvent.click(within(detail()).getAllByRole('button', { name: 'Thêm việc' })[0]);
+    const input = screen.getByLabelText('Thêm việc');
+    fireEvent.change(input, { target: { value: 'Đề 9 2 giờ' } });
+    expect(screen.getByText(/Sẽ thêm/)).toHaveTextContent('Đề 9');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    const added = data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 9');
+    expect(added?.duration).toBe(120);
+    void ms;
+    fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 9/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
+    fireEvent.click(within(dlg).getByRole('button', { name: '30p' }));
+    expect(data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 9')?.duration).toBe(30);
+    fireEvent.click(within(dlg).getByRole('button', { name: '30p' }));
+    expect(data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 9')?.duration).toBeUndefined();
   });
 
   it('thêm chặng mới', () => {

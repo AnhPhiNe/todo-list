@@ -13,6 +13,7 @@ import {
   nextTask,
   pace,
   progress,
+  splitTaskDuration,
 } from '../lib/goals';
 import { GOAL_EXAMPLES, type GoalExample } from '../lib/goalForm';
 import { isRealEnter } from '../lib/keys';
@@ -285,6 +286,8 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
 
   const [ovr, setOvr] = useState<Record<string, boolean>>({});
   const [addingTo, setAddingTo] = useState<string | null>(null);
+  const [addTxt, setAddTxt] = useState('');
+  const addPrev = splitTaskDuration(addTxt);
   const [addingMs, setAddingMs] = useState(false);
   const [msName, setMsName] = useState('');
   const [firstTask, setFirstTask] = useState('');
@@ -315,6 +318,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
       isLinked: Boolean(linked && linked.status !== 'done'),
       date: linked?.date ?? td,
       start: linked?.start,
+      duration: (linked && linked.status !== 'done' ? linked.duration : undefined) ?? t.duration,
     };
   };
 
@@ -333,7 +337,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
 
   const nxMs = nx ? g.milestones[nx.milestone] : null;
   const nxTitle = nx ? (nx.task.taskId && tasksIdx.get(nx.task.taskId)?.title) || nx.task.title : '';
-  const nxMin = nx ? (nx.task.taskId && tasksIdx.get(nx.task.taskId)?.duration) || 45 : 45;
+  const nxMin = nx ? (nx.task.taskId && tasksIdx.get(nx.task.taskId)?.duration) || nx.task.duration || null : null;
   const openSchedNext = () => nx && nxMs && setSchedT(targetOf(nxMs.id, nx.task));
 
   const one = g.milestones.length === 1;
@@ -407,7 +411,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
             <span className="tt">
               <span className="tn">{nxTitle}</span>
             </span>
-            <span className="val">{fmtDuration(nxMin)}</span>
+            {nxMin ? <span className="val">{fmtDuration(nxMin)}</span> : null}
           </div>
           <div className="nextAct">
             <button type="button" className="tbtn" onClick={() => onFocus(nxTitle)}>
@@ -501,6 +505,17 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
                                 {tg.title}
                               </button>
                             )}
+                            {!tDone && !g.done &&
+                              (tg.when ? (
+                                <span className="wh">{tg.duration ? `${tg.when} · ${fmtDuration(tg.duration)}` : tg.when}</span>
+                              ) : tg.duration ? (
+                                <span className="wh">{fmtDuration(tg.duration)}</span>
+                              ) : (
+                                <button type="button" className="wh act" onClick={() => setSchedT(tg)}>
+                                  <Icon name="cal" />
+                                  Xếp lịch
+                                </button>
+                              ))}
                           </li>
                         );
                       })}
@@ -515,22 +530,29 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
                               placeholder="Thêm việc…"
                               aria-label="Thêm việc"
                               autoComplete="off"
+                              value={addTxt}
+                              onChange={(e) => setAddTxt(e.target.value)}
                               onKeyDown={(e) => {
                                 if (e.key === 'Escape') {
                                   e.stopPropagation();
+                                  setAddTxt('');
                                   setAddingTo(null);
                                   return;
                                 }
                                 if (!isRealEnter(e)) return;
-                                const el = e.currentTarget;
-                                if (!el.value.trim()) return;
-                                addGoalTask(g.id, m.id, el.value);
-                                el.value = '';
+                                if (!addTxt.trim()) return;
+                                addGoalTask(g.id, m.id, addTxt);
+                                setAddTxt('');
                               }}
                             />
                             <button type="button" className="tbtn" onClick={() => setAddingTo(null)}>
                               Xong
                             </button>
+                            {addPrev.minutes ? (
+                              <p className="addPv">
+                                Sẽ thêm “<b>{addPrev.title}</b>” · <b>{fmtDuration(addPrev.minutes)}</b>
+                              </p>
+                            ) : null}
                           </div>
                         ) : (
                           <button type="button" className="tbtn acc" onClick={() => setAddingTo(m.id)}>
@@ -662,6 +684,11 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
           goalId={g.id}
           target={taskT}
           onClose={() => setTaskT(null)}
+          onFocus={() => {
+            const t = taskT.title;
+            setTaskT(null);
+            onFocus(t);
+          }}
           onSchedule={() => {
             setSchedT(taskT);
             setTaskT(null);

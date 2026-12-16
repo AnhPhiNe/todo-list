@@ -491,3 +491,49 @@
 /* ô giờ nhắc: bỏ biểu tượng đồng hồ của máy (đè lên nút xóa), chừa chỗ cho nút xóa */
 .s3 .inWrap input::-webkit-calendar-picker-indicator{display:none}
 .s3 .inWrap:has(.clr) .inp.t{padding-right:40px}
+/* menu một việc trong mục tiêu: tên sửa tại chỗ + thao tác có biểu tượng */
+.s3.tskMenu .tskWhen{margin-top:8px}
+.s3.tskMenu .tskActs{margin-top:12px}
+.s3.tskMenu .trow{min-height:52px;color:#f0e8f6}
+.s3.tskMenu .trow svg.i{flex:none;width:19px;height:19px;color:var(--soft)}
+.s3.tskMenu .trow.del,.s3.tskMenu .trow.del svg.i{color:var(--late)}
+/* ô thêm chặng không dính viền dưới */
+.s3 .addIn,.addIn{padding-bottom:10px}
+/* việc trong chặng: bên phải là giờ đã xếp; chưa xếp thì rê chuột hiện "Xếp lịch" */
+.s3 .tsk{position:relative}
+.s3 .tsk .wh{flex:none;margin-left:12px;font-size:13.5px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.s3 .tsk .wh.act{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;color:var(--soft);opacity:0;transition:opacity .15s}
+.s3 .tsk .wh.act svg.i{width:15px;height:15px}
+.s3 .tsk:hover .wh.act,.s3 .tsk .wh.act:focus-visible{opacity:1}
+.s3 .tsk .wh.act:hover{color:var(--peach)}
+@media (hover:none),(max-width:900px){.s3 .tsk .wh.act{display:none}}
+/* máy tính: danh sách và chi tiết là hai tấm riêng; danh sách ôm vừa nội dung, không còn mảng trống bên trái */
+@media (min-width:901px){
+  .s3 .cols{gap:16px}
+  .s3 .cols>.bgp{display:none}
+  .s3 .cols>.lst,.s3 .cols>.det{border-radius:22px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge)}
+  .s3 .lst{border-right:0;min-height:0;position:sticky;top:0}
+}
+/* Bước tiếp theo gọn một khối: tên + thời lượng + nút cùng hàng (máy tính), nền nhạt để thành một cụm */
+@media (min-width:901px){
+  .s3 .sec:has(>.nextRow){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:0}
+  .s3 .sec:has(>.nextRow)>.eyebrow{grid-column:1/-1}
+  .s3 .sec>.nextRow{margin-left:0;padding:6px 6px 6px 4px;border-radius:14px 0 0 14px;background:#ffffff0a}
+  .s3 .sec>.nextAct{display:flex;align-items:center;gap:2px;margin:0;align-self:stretch;padding:0 10px 0 4px;border-radius:0 14px 14px 0;background:#ffffff0a}
+  .s3 .sec>.nextRow .tt{flex:0 1 auto}
+  .s3 .sec>.nextRow .val{margin-left:6px}
+  .s3 .sec>.nextRow .val:before{content:'·';margin-right:8px}
+}
+/* việc trong chặng: hàng thấp hơn trên máy tính, việc đã xong nhỏ và nhạt hơn nên danh sách liền mạch */
+@media (min-width:901px){
+  .s3 .stg .tasks .tsk{min-height:38px}
+  .s3 .stg .tasks .tsk.done{min-height:34px}
+  .s3 .stg .tasks .tsk.done .tt{font-size:14.5px}
+}
+/* thời lượng: hàng chọn + ô "Khác" trong hàng; xem trước khi gõ kèm thời lượng */
+.s3 .durRow .durIn{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border-radius:10px;background:#ffffff26;color:#fff;font-weight:650}
+.s3 .durRow .durIn input{width:3.2em;min-width:0;border:0;background:none;color:#fff;font:inherit;text-align:right;outline:none}
+.s3 .durRow .durIn span{font-weight:500;font-size:14px;color:var(--soft)}
+.s3 .addIn{flex-wrap:wrap}
+.s3 .addPv{flex-basis:100%;margin:6px 0 0 2px;font-size:13px;color:var(--dim)}
+.s3 .addPv b{color:var(--peach);font-weight:600}

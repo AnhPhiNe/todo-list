@@ -20,6 +20,16 @@ export function goalTaskDone(t: GoalTask, tasks: TaskIndex): boolean {
 }
 
 /** Nhãn "khi nào" của việc: Hộp việc, Hôm nay, T3 19:00. Chỉ có khi việc gắn với việc thật. */
+/** Tách thời lượng gõ kèm ở cuối tên việc: "Đề 7 2 giờ", "Đề 7 45 phút", "Đề 7 1g30". Không có thì trả nguyên tên. */
+export function splitTaskDuration(input: string): { title: string; minutes?: number } {
+  const s = input.trim();
+  const m = s.match(/^(.*\S)\s+(?:(\d+(?:[.,]\d+)?)\s*(?:giờ|g|h|tiếng)(?:\s*(\d{1,2})\s*(?:phút|p|ph)?)?|(\d+)\s*(?:phút|p|ph|m))$/i);
+  if (!m) return { title: s };
+  const minutes = m[4] ? Number(m[4]) : Math.round(Number(m[2].replace(',', '.')) * 60) + (m[3] ? Number(m[3]) : 0);
+  if (!Number.isFinite(minutes) || minutes < 5 || minutes > 720) return { title: s };
+  return { title: m[1].trim(), minutes };
+}
+
 export function goalTaskWhen(t: GoalTask, tasks: TaskIndex, today: IsoDate): string {
   const linked = t.taskId ? tasks.get(t.taskId) : undefined;
   if (!linked || linked.status === 'done') return '';

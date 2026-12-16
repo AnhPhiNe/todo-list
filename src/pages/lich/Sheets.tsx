@@ -521,14 +521,14 @@ function PlaceSheet({ L, id }: { L: Lich; id: string }) {
             key={`${o.date}${o.start}`}
             icon="clock"
             title={`${cap(dayWord(o.date, td, wk(o.date)))} ${fmtClock(o.start)}–${fmtClock(o.start + t.duration)}`}
-            hint={o.dense ? 'Ngày này sẽ hơi dày' : 'Còn rộng, vừa sức'}
+            hint={o.dense ? 'Ngày này sẽ hơi dày' : undefined}
             onClick={() => {
               close();
               api.place(id, o.date, o.start);
             }}
           />
         ))}
-        {!opts.length && <p className="lc-quiet">Bốn ngày tới đã khá đầy. Chọn giờ khác hoặc nhẹ bớt một ngày trước.</p>}
+        {!opts.length && <p className="lc-quiet">{t.due ? 'Trước hạn không còn giờ trống đủ dài.' : 'Bốn ngày tới đã khá đầy.'} Chọn giờ khác hoặc nhẹ bớt một ngày trước.</p>}
       </div>
     </Sheet>
   );

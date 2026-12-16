@@ -77,11 +77,14 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
     if (!el.value) {
       // ô trống: một dòng, kể cả khi placeholder dài bị bẻ dòng
       el.style.height = '';
+      el.style.overflowY = 'hidden';
       return;
     }
     el.style.height = 'auto';
     const cap = splitLines(el.value).length > 1 ? 220 : 42;
     el.style.height = `${Math.min(el.scrollHeight, cap)}px`;
+    // chỉ cho cuộn trong ô khi chữ vượt chiều cao tối đa; nếu không, lăn chuột trên ô làm chữ nhích lên xuống
+    el.style.overflowY = el.scrollHeight > cap + 1 ? 'auto' : 'hidden';
   };
   useEffect(grow, [text]);
   // điện thoại: không còn ô gõ tại chỗ, mọi lối thêm việc mở bảng Thêm việc dùng chung (MobileShell nghe nhip:add)
