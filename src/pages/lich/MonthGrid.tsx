@@ -14,11 +14,13 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
   const { monthDays, evsOn, labelOf, td, now, mobile, api, begin, movedRef, tasksById } = L;
   const monthKey = monthDays ? monthDays.days[10].slice(0, 7) : '';
   /** ngày đang chọn: mặc định hôm nay nếu nằm trong tháng, không thì chưa chọn */
-  const [sel, setSel] = useState<IsoDate | null>(() => (td.slice(0, 7) === monthKey ? td : null));
+  // chỉ điện thoại: chạm ngày để xem tóm tắt; máy tính giữ như cũ (chạm mở ngày, ô hiện sẵn việc)
+  const [sel, setSel] = useState<IsoDate | null>(() => (mobile && td.slice(0, 7) === monthKey ? td : null));
   const lastTap = useRef<{ d: IsoDate; t: number }>({ d: '', t: 0 });
   useEffect(() => {
+    if (!mobile) return setSel(null);
     setSel((cur) => (cur && cur.slice(0, 7) === monthKey ? cur : td.slice(0, 7) === monthKey ? td : null));
-  }, [monthKey, td]);
+  }, [monthKey, td, mobile]);
   if (!monthDays) return null;
   const month = monthDays.month;
   const pick = (d: IsoDate) => {
@@ -48,13 +50,14 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
               type="button"
               data-goday={d}
               className={'mCell' + (dm.getMonth() + 1 !== month ? ' out' : '') + (d === td ? ' isToday' : '') + (over ? ' over' : '') + (L.pv?.k === 'mo' && L.pv.date === d ? ' dropHere' : '') + (d === sel ? ' sel' : '')}
-              aria-label={`Ngày ${dm.getDate()} tháng ${dm.getMonth() + 1}, ${list.length} việc${over ? ', quá sức' : ''}${d === td ? ', hôm nay' : ''}`}
-              aria-pressed={d === sel}
+              aria-label={`${mobile ? 'Ngày' : 'Mở ngày'} ${dm.getDate()} tháng ${dm.getMonth() + 1}, ${list.length} việc${over ? ', quá sức' : ''}${d === td ? ', hôm nay' : ''}`}
+              aria-pressed={mobile ? d === sel : undefined}
               onFocus={() => {
-                if (d !== sel && !movedRef.current) setSel(d);
+                if (mobile && d !== sel && !movedRef.current) setSel(d);
               }}
               onClick={(e) => {
                 if (movedRef.current) return;
+                if (!mobile) return api.goDay(d, 'd');
                 // Enter/Space trên ô đang focus: mở thẳng ngày
                 if (e.detail === 0) return api.goDay(d, 'd');
                 const t = Date.now();
@@ -124,8 +127,10 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
             </ul>
           )}
         </section>
-      ) : (
+      ) : mobile ? (
         <p className="mNote">Chạm một ngày để xem việc.</p>
+      ) : (
+        <p className="mNote">Cây lớn dần theo số việc đã xong trong ngày. Vạch dưới mỗi ô là mực nước so với sức chứa 8 giờ.</p>
       )}
     </div>
   );

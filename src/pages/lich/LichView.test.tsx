@@ -16,8 +16,9 @@ const TOMORROW = () => addDays(today(), 1);
 const mk = (id: string, o: Partial<Task> = {}): Task => ({ id, title: id, labelId: 'hoc', duration: 60, status: 'scheduled', date: TOMORROW(), start: 600, createdAt: today(), ...o });
 const load = (tasks: Task[]) => useStore.setState({ data: { ...emptyData(), tasks }, history: [], toast: null });
 const tk = (id: string) => useStore.getState().data.tasks.find((t) => t.id === id)!;
+let MOBILE = false;
 const renderLich = (url = '/lich?v=d') => {
-  Object.defineProperty(window, 'matchMedia', { writable: true, value: (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) });
+  Object.defineProperty(window, 'matchMedia', { writable: true, value: (q: string) => ({ matches: MOBILE, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) });
   return render(
     <MemoryRouter initialEntries={[url]}>
       <LichPage />
@@ -186,13 +187,34 @@ describe('Lịch (dùng chung)', () => {
   });
 });
 
-describe('Lịch Tháng: chọn ngày và bảng việc dưới lưới', () => {
+const mm = (on: boolean) => {
+  MOBILE = on;
+};
+
+describe('Lịch Tháng trên máy tính: giữ như cũ', () => {
+  it('bấm một ngày mở thẳng ngày đó, không có bảng tóm tắt', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0));
+    load([mk('a', { title: 'Việc a', date: '2026-12-16', start: 540, duration: 30 })]);
+    renderLich('/lich?v=m&date=2026-12-16');
+    expect(screen.queryByText('Mở ngày ›')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Mở ngày 16 tháng 12,/ }));
+    expect(screen.queryByTestId('month')).toBeNull();
+    vi.useRealTimers();
+  });
+});
+
+describe('Lịch Tháng (điện thoại): chọn ngày và bảng việc dưới lưới', () => {
   const D = '2026-12-16';
   beforeEach(() => {
+    mm(true);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 16, 10, 0));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    mm(false);
+  });
   const cell = (day: number) => screen.getByRole('button', { name: new RegExp(`^Ngày ${day} tháng 12,`) });
   const five = (id: string, start: number, date = D) => mk(id, { title: 'Việc ' + id, date, start, duration: 30 });
 

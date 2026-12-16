@@ -954,7 +954,7 @@ describe('TaskForm: điểm gắn trên Lịch và Hộp việc', () => {
         <LichPage />
       </MemoryRouter>,
     );
-    await user.click(screen.getByRole('button', { name: 'Mở ngày ›' }));
+    await user.click(screen.getByRole('button', { name: /Mở ngày .*hôm nay/ }));
     await user.click(screen.getAllByRole('button', { name: /Họp tổng kết/ }).find((b) => b.closest('.ev'))!);
     await user.click(screen.getByRole('button', { name: 'Sửa chi tiết' }));
     expect(screen.getByRole('dialog', { name: 'Sửa việc' })).toBeInTheDocument();

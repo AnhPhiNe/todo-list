@@ -466,3 +466,4 @@ body.calDragging .hbar{display:none!important}
   .ev.lane{padding:0;align-items:center;justify-content:center}
   .ev.lane .plus{display:block;font:600 13px/1 var(--sans);color:#fff9f1}
 }
+.trayList.more{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 44px),transparent)}
