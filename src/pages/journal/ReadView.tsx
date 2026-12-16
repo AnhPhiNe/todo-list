@@ -1,11 +1,14 @@
 import type { CSSProperties } from 'react';
-import { dayFull, dayLabel, moodDef } from '../../lib/journal';
+import { moodDef } from '../../lib/journal';
 import type { JournalEntry } from '../../store/types';
+import { BACK, EDIT, Face, Glyph } from './parts';
 
-const LABELS = ['Điều bạn làm tốt', 'Điều khiến bạn chững lại', 'Việc quan trọng nhất hôm sau'] as const;
+const LABELS = ['Vui', 'Vướng', 'Mai'] as const;
 
 interface Props {
   entry: JournalEntry;
+  /** "Thứ Sáu 11/12" */
+  title: string;
   hasDraft: boolean;
   onBack: () => void;
   onEdit: () => void;
@@ -13,66 +16,46 @@ interface Props {
 }
 
 /** Trang ký ức của một ngày đã qua, chỉ đọc. Sửa hoặc xóa bằng nút rõ ràng (xóa có Hoàn tác). */
-export function ReadView({ entry, hasDraft, onBack, onEdit, onDelete }: Props) {
+export function ReadView({ entry, title, hasDraft, onBack, onEdit, onDelete }: Props) {
   const md = moodDef(entry.mood);
   const answered = entry.answers.some((a) => a.trim());
-  const style = { '--wash': md.wash, '--mc': md.color, '--mbg': md.bg } as CSSProperties;
+  const parts: Array<[string, string | undefined]> = [];
+  if (answered) LABELS.forEach((l, i) => parts.push([l, entry.answers[i]?.trim()]));
+  if (entry.free?.trim()) parts.push(['Viết thêm', entry.free.trim()]);
   return (
-    <article className="sheet ro" style={style}>
-      <div className="sh-top">
-        <div>
-          <div className="sh-date">{dayFull(entry.date)}</div>
-          <h2 className="sh-title">
-            Trang ký ức <em>{dayLabel(entry.date)}</em>
-          </h2>
-        </div>
-        <span className="sh-mood">{md.name}</span>
+    <article className="nkCompose nkRead" style={{ '--mc': `var(--m${Math.min(4, Math.max(0, entry.mood))})` } as CSSProperties}>
+      <button type="button" className="nkBack" onClick={onBack}>
+        <Glyph d={BACK} />
+        Hôm nay
+      </button>
+      <div className="nkTitle">
+        <h2>{title}</h2>
       </div>
-      <div className="prompts">
-        {entry.free && (
-          <div className="pentry">
-            <label>
-              <em>GHI CHÉP</em>Tự sự trong ngày
-            </label>
-            <p>{entry.free}</p>
+      <div className="nkRM">
+        <Face mood={entry.mood} />
+        <b>{md.name}</b>
+      </div>
+      <div>
+        {parts.map(([l, t]) => (
+          <div className="nkF" key={l}>
+            <div className="nkLb">
+              <span>{l}</span>
+            </div>
+            <p className={t ? undefined : 'nul'}>{t || 'Không ghi'}</p>
           </div>
-        )}
-        {answered &&
-          LABELS.map((label, i) => {
-            const text = entry.answers[i]?.trim();
-            const body = <p className={text ? undefined : 'nul'}>{text || '(chưa ghi)'}</p>;
-            const head = (
-              <label>
-                <em>0{i + 1}</em>
-                {label}
-              </label>
-            );
-            return i === 2 ? (
-              <div className="nextcard" key={i}>
-                {head}
-                {body}
-              </div>
-            ) : (
-              <div className="pentry" key={i}>
-                {head}
-                {body}
-              </div>
-            );
-          })}
-        {!answered && !entry.free && (
-          <div className="pentry">
+        ))}
+        {!parts.length && (
+          <div className="nkF">
             <p className="nul">Hôm đó bạn chỉ ghi lại cảm xúc.</p>
           </div>
         )}
       </div>
-      <div className="foot">
-        <button type="button" className="b w" onClick={onBack}>
-          Quay về trang hôm nay
-        </button>
-        <button type="button" className="b" onClick={onEdit}>
+      <div className="nkAct2">
+        <button type="button" className="vLink" onClick={onEdit}>
+          <Glyph d={EDIT} />
           {hasDraft ? 'Tiếp tục sửa' : 'Sửa trang này'}
         </button>
-        <button type="button" className="wm del" onClick={onDelete}>
+        <button type="button" className="vLink nkDel" onClick={onDelete}>
           Xóa trang này
         </button>
       </div>
