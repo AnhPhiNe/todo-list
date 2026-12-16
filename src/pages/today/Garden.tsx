@@ -113,8 +113,27 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
     );
   }
 
+  if (!n) {
+    // chưa có thói quen: một lời mời gọn cùng kiểu dòng "Tiếp theo" (vòng tròn + hai dòng chữ), không để chữ trơ giữa cảnh
+    return (
+      <div className="hn-garden empty" id="garden">
+        <button type="button" className="hn-next hn-habitAdd" onClick={onOpen} aria-label="Thêm thói quen">
+          <span className="cue" aria-hidden="true">
+            <Icon name="plus" />
+          </span>
+          <span className="peek">
+            <span className="kicker">Thói quen</span>
+            <span className="peekTitle">
+              <strong>Gieo thói quen đầu tiên</strong>
+            </span>
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className={'hn-garden' + (n ? '' : ' empty')} id="garden">
+    <div className="hn-garden" id="garden">
       <button type="button" className="hn-habit" onClick={onOpen}>
         <span>
           Thói quen <Icon name="chevR" />

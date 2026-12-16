@@ -428,3 +428,12 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
   .hv-empty .hv-seeds button svg{flex:none;color:var(--acc)}
   .hv-empty .hv-seeds button .hv-sm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+/* máy tính, xem danh sách: phần đầu (tiêu đề, tab, ô thêm việc) đứng yên; chỉ danh sách cuộn bên trong.
+   Trước đây cả trang cuộn vài chục px rồi chạm đáy nên phần đầu giật lên xuống. */
+@media (min-width:901px){
+  .hv.v-list{overflow:hidden;padding-bottom:24px;grid-template-rows:minmax(0,1fr)}
+  .hv.v-list .hv-main{min-height:0;max-height:100%}
+  .hv.v-list .hv-main>.hv-list,.hv.v-list .hv-main>.hv-arch{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+  .hv.v-list .hv-side{position:static;max-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  .hv.v-list .hv-side::-webkit-scrollbar{display:none}
+}
