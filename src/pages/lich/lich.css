@@ -537,7 +537,7 @@ body.calDragging .hbar{display:none!important}
 .nowText .nt.load{gap:4px}
 /* dòng phụ dưới tiêu đề (máy tính): đặt trên một lớp nền tối mờ vừa khít chữ để không chìm vào tranh */
 @media (min-width:901px){
-  .pg-lich .nowText{width:fit-content;max-width:100%;padding:4px 14px;margin-left:-14px;border-radius:12px;
+  .pg-lich .nowText{width:fit-content;max-width:100%;padding:4px 14px;margin-left:0;border-radius:12px;
     background:color-mix(in srgb,var(--scrim) 72%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:none}
   .pg-lich .nowText .nt{color:#efe7f5}
   .pg-lich .nowText .nt.load{color:#cfc5da}

@@ -410,3 +410,14 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-habitAdd .peekTitle strong{font-size:20px}
 .hn[data-state=trong] .hn-strip,.hn-strip:not(:has(.hn-next:not(.hn-habitAdd))){grid-template-columns:1fr}
 .hn-strip:not(:has(.hn-next:not(.hn-habitAdd))) .hn-garden{justify-content:flex-start}
+/* tóm tắt một dòng + "Lịch dày · Nhẹ bớt" cùng hàng */
+.hn-sumrow{display:flex;align-items:center;flex-wrap:wrap;gap:0 18px;margin-top:11px}
+.hn-sumrow .hn-sum{margin-top:0}
+.hn-sumrow .hn-nhac{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:0;padding:0;font-size:15px;color:#ffddac;text-shadow:var(--hn-shadow)}
+.hn-sumrow .hn-nhac b{font-weight:600}
+.hn-sumrow .hn-nhac svg.i{width:15px;height:15px}
+.hn-sumrow .hn-nhac:hover b{text-decoration:underline;text-underline-offset:3px}
+.hn-when .hn-remain{color:#ffe0b8;font-weight:500}
+.hn-livebar{display:block;width:180px;height:3px;margin:6px 0 12px;border-radius:3px;background:#ffffff33;overflow:hidden}
+.hn-livebar i{display:block;height:100%;background:#ffdfaa}
+@media (max-width:900px){.hn-sumrow{margin-top:0;gap:0 14px}.hn-sumrow .hn-nhac{font-size:14px}}

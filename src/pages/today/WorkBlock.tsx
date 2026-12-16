@@ -330,14 +330,15 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
       const left = live ? (c.start as number) + c.duration - m.now : 0;
       return (
         <>
-          <div className={'hn-when' + (isLate(c, m.now) ? ' late' : '')}>{whenOf(c, m)}</div>
+          {/* một dòng: "Đang diễn ra · 21:00 – 22:00 · còn 43 phút", vạch tiến độ mảnh ngay dưới (không lặp chữ) */}
+          <div className={'hn-when' + (isLate(c, m.now) ? ' late' : '')}>
+            {whenOf(c, m)}
+            {live && <span className="hn-remain"> · còn {fmtHm(left)}</span>}
+          </div>
           {live && (
-            <div className="hn-left-bar">
-              <span className="hn-prog" aria-hidden="true">
-                <i style={{ width: `${p.toFixed(1)}%` }} />
-              </span>
-              <span>còn {fmtHm(left)}</span>
-            </div>
+            <span className="hn-livebar" aria-hidden="true">
+              <i style={{ width: `${p.toFixed(1)}%` }} />
+            </span>
           )}
           {title(c)}
           <div className="hn-actions">

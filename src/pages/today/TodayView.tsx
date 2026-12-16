@@ -382,26 +382,30 @@ export function TodayView({ mobile }: { mobile: boolean }) {
             {hello}
             <br /> <em>{em}</em>
           </h1>
-          {showSummary && (
-            <button type="button" className="hn-sum" onClick={() => openList(summaryFilter)} aria-label={`${summary} · ${more} · Xem lịch hôm nay`}>
-              <span>{summary}</span>
-              <span className="hn-open">
-                {more}
-                <Icon name="chevR" />
-              </span>
-            </button>
+          {/* một dòng tóm tắt: "2/5 việc đã xong · Xem lịch ›"; lịch dày thì thay "Xem lịch" bằng "Lịch dày · Nhẹ bớt ›" */}
+          {(showSummary || m.nudge) && (
+            <div className="hn-sumrow">
+              {showSummary && (
+                <button type="button" className="hn-sum" onClick={() => openList(summaryFilter)} aria-label={`${summary}${m.nudge && more === 'Xem lịch' ? '' : ` · ${more}`} · Xem lịch hôm nay`}>
+                  <span>{summary}</span>
+                  {!(m.nudge && more === 'Xem lịch') && (
+                    <span className="hn-open">
+                      {more}
+                      <Icon name="chevR" />
+                    </span>
+                  )}
+                </button>
+              )}
+              {m.nudge && (
+                <button type="button" className="hn-nhac" onClick={() => setLightenOpen(true)} title={`Lịch dày · còn ${fmtHm(m.load.min)} việc`} aria-label={`Lịch dày, còn ${fmtHm(m.load.min)} việc. Nhẹ bớt`}>
+                  <span className="dot" aria-hidden="true" />
+                  Lịch dày · <b>Nhẹ bớt</b>
+                  <Icon name="chevR" />
+                </button>
+              )}
+            </div>
           )}
           <BatDauStrip />
-          {m.nudge && (
-            <p className="hn-nhac">
-              <span className="dot" aria-hidden="true" />
-              Lịch dày · còn {fmtHm(m.load.min)} việc
-              <button type="button" onClick={() => setLightenOpen(true)}>
-                Nhẹ bớt
-                <Icon name="chevR" />
-              </button>
-            </p>
-          )}
           <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>
             <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} closed={closed} inboxN={inboxN} />
             {ghost && <div className="hn-out" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ghost }} />}
