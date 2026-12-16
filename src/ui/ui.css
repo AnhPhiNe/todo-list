@@ -138,3 +138,5 @@
 .tf-cols .tf-newlab-btn,.lc-labs .plus,.tmOpts .acc,.tm-newlab{min-height:40px;padding:0 10px;border:0!important;border-radius:10px;background:none;color:var(--acc);font-weight:600}
 .tm-exp--labels{display:flex!important;flex-wrap:wrap;gap:8px}
 .lc-labs .plus{font-size:14.5px}
+/* điện thoại: tiêu đề mọi bảng cùng một cỡ serif (Thêm việc, Sửa việc, Mục tiêu mới, Thói quen mới…) — trừ menu việc dùng dòng nhỏ */
+@media (max-width:900px){.u-sheet--m:not(.lc-menu-m) .u-sheet-h h2{font:400 28px/1.15 var(--serif)}}

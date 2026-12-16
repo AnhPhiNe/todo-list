@@ -548,3 +548,9 @@
 .s3 .addDur button{white-space:nowrap}
 @media (max-width:360px){.s3 .addDurL{display:none}.s3 .addDur button{padding:0 9px}}
 .s3 .week button:disabled:hover,.s3 button:disabled:hover{background:none}
+/* ô tên Mục tiêu / Thói quen: gạch chân + chữ serif như Thêm/Sửa việc (không khung) */
+.s3-sheet .inp.big{min-height:46px;padding:8px 2px;border:0;border-bottom:1px solid #ffffff3a;border-radius:0;background:none;font:400 22px/1.3 var(--serif);color:#fff}
+.s3-sheet .inp.big:focus,.s3-sheet .inp.big:focus-visible{outline:0;border-bottom-color:var(--acc)}
+.s3-sheet .inp.big::placeholder{font-family:var(--sans);font-size:17px;color:#ffffff66}
+/* nút chính khi chưa bấm được: viền mảnh, chữ mờ — như nút "Thêm lúc …" */
+.s3.s3f .btn:disabled,.s3.s3f .btn:disabled:hover{opacity:1;background:transparent!important;color:#ffffff8c!important;box-shadow:inset 0 0 0 1px #ffffff2b}
