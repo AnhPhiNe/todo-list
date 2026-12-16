@@ -43,7 +43,6 @@ export const PAGES_HANDLING_N = ['/hop-viec', '/lich', '/muc-tieu', '/thoi-quen'
 
 export function buildShortcuts(): ShortcutDef[] {
   return [
-    { id: 'ask', group: 'Mọi trang', keys: modKeyLabel('K'), desc: 'Tìm trang và việc, thêm việc nhanh hoặc hỏi Trợ lý', owner: 'global', combo: 'mod+k' },
     { id: 'undo', group: 'Mọi trang', keys: modKeyLabel('Z'), desc: 'Hoàn tác thay đổi gần nhất', owner: 'global', combo: 'mod+z' },
     { id: 'add', group: 'Mọi trang', keys: 'N', desc: 'Thêm việc mới', owner: 'global', combo: 'n' },
     ...GO_KEYS.map((g): ShortcutDef => ({ id: `go-${g.key}`, group: 'Mọi trang', keys: `G ${g.key.toUpperCase()}`, desc: `Chuyển tới ${g.label}`, owner: 'global', combo: `g ${g.key}` })),

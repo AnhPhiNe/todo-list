@@ -147,7 +147,7 @@ export function HopViecPage() {
         ) : (
           <Head h={h} onManage={() => setManage(true)} />
         )}
-        {!selectingM && xem === 'cho' && view !== 'don' && <Capture ref={cap} h={h} />}
+        {!selectingM && (xem !== 'cho' || view !== 'don') && <Capture ref={cap} h={h} />}
         {xem === 'cho' && view === 'list' && (
           <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} />
         )}
