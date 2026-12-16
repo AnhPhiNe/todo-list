@@ -28,6 +28,8 @@ function DaySummary({ L, date }: { L: Lich; date: IsoDate }) {
   const load = dayLoad(evsOn(date), date, td, now);
   const free = L.freeGapsOn(date).reduce((n, g) => n + g.end - g.start, 0);
   const over = load > CAP;
+  // sức chứa ngày nằm ở dòng phụ dưới tiêu đề; dải này chỉ hiện khi quá sức (để bấm Nhẹ bớt)
+  if (!over) return null;
   return (
     <div className={'gHead dSum' + (over ? ' over' : '')} data-testid="day-summary">
       <div className="gutter" />
@@ -50,9 +52,6 @@ function DaySummary({ L, date }: { L: Lich; date: IsoDate }) {
             Quá sức {fmtDurationShort(load - CAP)} · Nhẹ bớt
           </button>
         )}
-        <div className="dSumBar" role="img" aria-label={`Đã xếp ${durFull(load)} trên ${durFull(CAP)}`}>
-          <i style={{ width: `${Math.min(100, (load / CAP) * 100).toFixed(1)}%` }} />
-        </div>
       </div>
     </div>
   );

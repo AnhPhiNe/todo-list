@@ -58,6 +58,8 @@ const openFromLich = async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Thêm việc' }));
 };
 const chip = (name: RegExp) => sheet().getByRole('button', { name });
+/** nhãn đang chọn trong hàng nhãn (luôn hiện) */
+const pickedLab = () => within(sheet().getByRole('group', { name: 'Nhãn' })).queryAllByRole('button', { pressed: true }).map((b) => b.textContent).filter((t) => t !== 'Gấp');
 const tasks = () => useStore.getState().data.tasks;
 
 describe('chip và câu gõ (thuần)', () => {
@@ -104,7 +106,8 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     expect(box()).toHaveAttribute('placeholder', 'Ôn từ vựng 30 phút #học mai');
     const group = sheet().getByRole('group', { name: 'Thuộc tính việc' });
     const names = within(group).getAllByRole('button').map((b) => b.textContent);
-    expect(names).toEqual(['30 phút', 'Nhãn', 'Chưa xếp', 'Gấp']);
+    expect(names).toEqual(['30 phút', 'Chưa xếp', 'Gấp']);
+    expect(within(sheet().getByRole('group', { name: 'Nhãn' })).getByRole('button', { name: 'Học tập' })).toBeInTheDocument();
     expect(sheet().getByRole('button', { name: 'Thêm' })).toBeDisabled();
   });
 
@@ -119,8 +122,8 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
 
   it('mở từ Lịch: hai ô giờ bắt đầu – kết thúc, chỉ chip nhãn và gấp, nút "Thêm lúc HH:MM"', async () => {
     await openFromLich();
-    const group = sheet().getByRole('group', { name: 'Thuộc tính việc' });
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Nhãn', 'Gấp']);
+    expect(sheet().queryByRole('group', { name: 'Thuộc tính việc' })).toBeNull();
+    expect(within(sheet().getByRole('group', { name: 'Nhãn' })).getByRole('button', { name: 'Gấp' })).toBeInTheDocument();
     expect((sheet().getByLabelText('Giờ bắt đầu') as HTMLInputElement).value).toMatch(/^\d\d:\d\d$/);
     expect(sheet().getByText('30p')).toBeInTheDocument();
     type('Họp nhóm');
@@ -132,7 +135,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
     type('Ôn từ vựng 45 phút #học mai gấp');
     expect(chip(/^Thời lượng/)).toHaveTextContent('45 phút');
-    expect(chip(/^Nhãn/)).toHaveTextContent('Học tập');
+    expect(pickedLab()).toEqual([expect.stringContaining('Học tập')]);
     expect(chip(/^Ngày/)).toHaveTextContent('Mai');
     expect(chip(/^Gấp$/)).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(sheet().getByRole('button', { name: 'Thêm' }));
@@ -153,7 +156,6 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   it('thêm xong: bảng không đóng, ô trống và còn focus, chip được nhớ, giá trị đọc từ câu không được nhớ; Enter thêm', async () => {
     await open('/hop-viec');
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
-    fireEvent.click(chip(/^Nhãn/));
     fireEvent.click(sheet().getByRole('button', { name: 'Công việc' }));
     fireEvent.click(chip(/^Ngày/));
     fireEvent.click(sheet().getByRole('button', { name: 'Hôm nay' }));
@@ -167,7 +169,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     expect(box()).toHaveFocus();
     expect(sheet().getByRole('status')).toHaveTextContent('Đã thêm “Việc một”');
     // nhớ nhãn và ngày đã chọn bằng chip; không nhớ 45 phút, gấp đọc từ câu
-    expect(chip(/^Nhãn/)).toHaveTextContent('Công việc');
+    expect(pickedLab()).toEqual([expect.stringContaining('Công việc')]);
     expect(chip(/^Ngày/)).toHaveTextContent('Hôm nay');
     expect(chip(/^Thời lượng/)).toHaveTextContent('30 phút');
     expect(chip(/^Gấp$/)).toHaveAttribute('aria-pressed', 'false');
@@ -180,7 +182,6 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   it('đóng bảng rồi mở lại thì mọi chip về mặc định', async () => {
     await open('/hop-viec');
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
-    fireEvent.click(chip(/^Nhãn/));
     fireEvent.click(sheet().getByRole('button', { name: 'Học tập' }));
     fireEvent.click(chip(/^Gấp$/));
     type('Việc một');
@@ -188,7 +189,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     fireEvent.click(sheet().getByRole('button', { name: 'Đóng' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
-    expect(chip(/^Nhãn/)).toHaveTextContent('Nhãn');
+    expect(pickedLab()).toEqual([]);
     expect(chip(/^Thời lượng/)).toHaveTextContent('30 phút');
     expect(chip(/^Ngày/)).toHaveTextContent('Chưa xếp');
     expect(chip(/^Gấp$/)).toHaveAttribute('aria-pressed', 'false');
@@ -242,7 +243,6 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     const [h, m] = before.split(':').map(Number);
     const end = h * 60 + m + 45;
     fireEvent.change(sheet().getByLabelText('Giờ kết thúc'), { target: { value: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}` } });
-    fireEvent.click(chip(/^Nhãn/));
     fireEvent.click(sheet().getByRole('button', { name: 'Học tập' }));
     type('Ôn bài');
     fireEvent.click(sheet().getByRole('button', { name: /^Thêm lúc/ }));
@@ -250,7 +250,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     expect(t).toMatchObject({ status: 'scheduled', duration: 45, labelId: 'hoc', date: today() });
     expect(box()).toHaveValue('');
     expect(sheet().getByText('45p')).toBeInTheDocument();
-    expect(chip(/^Nhãn/)).toHaveTextContent('Học tập');
+    expect(pickedLab()).toEqual([expect.stringContaining('Học tập')]);
     const next = (sheet().getByRole('button', { name: /^Thêm lúc/ }).textContent ?? '').replace('Thêm lúc ', '');
     expect(next).not.toBe(before);
     expect(box()).toHaveFocus();

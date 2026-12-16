@@ -142,14 +142,11 @@ describe('Lịch (dùng chung)', () => {
     expect(tk('t').status).toBe('scheduled');
   });
 
-  it('Ngày (máy tính): dải sức chứa nói đã xếp, còn trống; ngày trống thì ghi chưa xếp việc nào', async () => {
+  it('Ngày (máy tính): sức chứa nằm ở dòng phụ dưới tiêu đề, không còn dải trên lưới khi chưa quá sức', async () => {
     load([mk('a', { start: 480, duration: 135 })]);
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
-    const sum = screen.getByTestId('day-summary');
-    expect(sum).toHaveTextContent('Đã xếp 2 giờ 15 phút trên 8 giờ');
-    expect(sum).toHaveTextContent('còn trống');
-    expect(sum).not.toHaveTextContent('tới 22:00');
-    expect(within(sum).getByRole('img')).toHaveAttribute('aria-label', 'Đã xếp 2 giờ 15 phút trên 8 giờ');
+    expect(screen.queryByTestId('day-summary')).toBeNull();
+    expect(document.querySelector('.nowText .load')?.textContent).toMatch(/^Đã xếp 2.*15.* \/ 8/);
     expect(screen.queryByRole('button', { name: /Nhẹ bớt/ })).toBeNull();
   });
 
@@ -167,7 +164,7 @@ describe('Lịch (dùng chung)', () => {
   it('Ngày trống: Chưa xếp việc nào', () => {
     load([]);
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
-    expect(screen.getByTestId('day-summary')).toHaveTextContent('Chưa xếp việc nào');
+    expect(document.querySelector('.nowText .load')).toHaveTextContent('Chưa xếp việc nào');
   });
 
   it('7 ngày bắt đầu từ hôm qua của ngày chọn (như mockup)', () => {

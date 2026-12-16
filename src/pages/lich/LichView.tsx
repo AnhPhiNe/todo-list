@@ -190,6 +190,17 @@ function NowText({ L }: { L: Lich }) {
       </button>,
     );
   }
+  // Ngày (máy tính): sức chứa nằm ở đây thay cho dải trên lưới; quá sức thì dải "Nhẹ bớt" trên lưới vẫn hiện
+  if (L.view === 'd' && !L.mobile) {
+    const load = dayLoad(L.evsOn(L.selDay), L.selDay, L.td, now);
+    if (load <= CAP) {
+      bits.push(
+        <span key="load" className="nt load" title={`Đã xếp ${fmtDuration(load)} trên ${fmtDuration(CAP)}`}>
+          {load ? <>Đã xếp <b>{fmtDuration(load)}</b> / {fmtDuration(CAP)}</> : 'Chưa xếp việc nào'}
+        </span>,
+      );
+    }
+  }
   void data;
   if (!bits.length) return <p className="nowText" />;
   return (

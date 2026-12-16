@@ -533,3 +533,5 @@ body.calDragging .hbar{display:none!important}
 .lc-labs .plus{background:none;color:var(--acc);font-weight:600;padding:0 8px}
 .lc-labs .plus:hover{background:#ffffff0f}
 @media (max-width:900px){.lc-labs button{min-height:40px}}
+.nowText .nt.load{color:var(--dim)}.nowText .nt.load b{color:var(--soft);font-weight:600}
+.nowText .nt.load{gap:4px}

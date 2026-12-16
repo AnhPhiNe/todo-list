@@ -327,6 +327,39 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                 {clashMsg && <p className="tmCount tmWarn">{clashMsg}</p>}
               </>
             )}
+            {/* nhãn luôn hiện sẵn: chạm là chọn, chạm lại là bỏ */}
+              <div className="tmOpts tmLabs" role="group" aria-label="Nhãn">
+                {labels.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    aria-pressed={chips.labelId === l.id}
+                    className="tmLab"
+                    style={{ ['--c' as string]: l.color }}
+                    title={l.name}
+                    onClick={() => {
+                      touch('lab', chips.labelId === l.id ? null : l.id);
+                    }}
+                  >
+                    <i className="tmDot" style={{ ['--c' as string]: l.color }} />
+                    <span className="lname">{l.name}</span>
+                    {chips.labelId === l.id && (
+                      <svg className="tmTick" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12.5l4.5 4.5L19 7" />
+                      </svg>
+                    )}
+                  </button>
+                ))}
+                {slot && (
+                  <button type="button" className="tmLab urg" style={{ ['--c' as string]: '#ff9f8a' }} aria-pressed={chips.urgent} data-c="urgent" onClick={() => touch('urgent', !chips.urgent)}>
+                    <span className="lname">Gấp</span>
+                  </button>
+                )}
+                <button type="button" className="acc" aria-label="Nhãn mới" onClick={() => setNewLabel(true)}>
+                  + Nhãn
+                </button>
+              </div>
+            {!slot && (
             <div className="tmChips" role="group" aria-label="Thuộc tính việc">
               {/* mở từ Lịch: thời lượng đã nằm ở hai ô giờ phía trên */}
               {!slot && (
@@ -341,17 +374,6 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                   <span>{durChipText(chips.duration)}</span>
                 </button>
               )}
-              <button
-                type="button"
-                className={'tmCh' + (label || chips.newLabel ? ' set' : '')}
-                aria-expanded={row === 'lab'}
-                aria-label={`Nhãn ${label?.name ?? (chips.newLabel ? `${chips.newLabel} (mới)` : 'chưa chọn')}, chạm để chọn`}
-                data-c="lab"
-                onClick={() => toggleRow('lab')}
-              >
-                {label ? <i className="tmDot" style={{ ['--c' as string]: label.color }} /> : <i className="tmDot hol" />}
-                <span>{label ? label.name : chips.newLabel ? `${chips.newLabel} (mới)` : 'Nhãn'}</span>
-              </button>
               {!fromLich && (
                 <button
                   type="button"
@@ -374,6 +396,7 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                 <span>Gấp</span>
               </button>
             </div>
+            )}
             {row === 'dur' && (
               <div className="tmOpts" role="group" aria-label="Thời lượng">
                 {DUR_CHOICES.map((d) => (
@@ -429,35 +452,6 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                 ) : (
                   <span className="tmUnit">phút</span>
                 )}
-              </div>
-            )}
-            {row === 'lab' && (
-              <div className="tmOpts" role="group" aria-label="Nhãn">
-                {labels.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    aria-pressed={chips.labelId === l.id}
-                    className="tmLab"
-                    style={{ ['--c' as string]: l.color }}
-                    title={l.name}
-                    onClick={() => {
-                      touch('lab', chips.labelId === l.id ? null : l.id);
-                      setRow(null);
-                    }}
-                  >
-                    <i className="tmDot" style={{ ['--c' as string]: l.color }} />
-                    <span className="lname">{l.name}</span>
-                    {chips.labelId === l.id && (
-                      <svg className="tmTick" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M5 12.5l4.5 4.5L19 7" />
-                      </svg>
-                    )}
-                  </button>
-                ))}
-                <button type="button" className="acc" aria-label="Nhãn mới" onClick={() => setNewLabel(true)}>
-                  + Nhãn
-                </button>
               </div>
             )}
             {row === 'day' && !fromLich && (
