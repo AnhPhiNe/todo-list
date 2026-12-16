@@ -140,3 +140,4 @@
 .lc-labs .plus{font-size:14.5px}
 /* điện thoại: tiêu đề mọi bảng cùng một cỡ serif (Thêm việc, Sửa việc, Mục tiêu mới, Thói quen mới…) — trừ menu việc dùng dòng nhỏ */
 @media (max-width:900px){.u-sheet--m:not(.lc-menu-m) .u-sheet-h h2{font:400 28px/1.15 var(--serif)}}
+.tmOpts:has(.tmLab){margin-left:-14px!important}
