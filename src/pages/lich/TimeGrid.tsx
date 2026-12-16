@@ -128,6 +128,14 @@ function TimeGridBase({ L, liftId }: Props) {
       </div>
       )}
       <div className="gScroll">
+        {days.every((d) => evsOn(d).length === 0) && (
+          <div className="gHint" aria-hidden="true">
+            <p>
+              <Icon name="plus" />
+              Chạm vào giờ bất kỳ để thêm việc
+            </p>
+          </div>
+        )}
         <button type="button" className="fold top" aria-expanded={early} onClick={() => api.toggleFold('early')}>
           <Icon name={early ? 'chevU' : 'chevD'} />
           {early ? 'Gập 0:00–6:00' : `0:00–6:00${hasEarly ? ' · có việc' : ''} · mở`}
