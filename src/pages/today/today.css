@@ -348,3 +348,6 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
   .hn-title{margin-bottom:10px}
   .hn-left--m li{min-height:40px}
 }
+/* máy tính: lời chào một dòng (chỉ xuống dòng tự nhiên khi màn hẹp), chừa chỗ cho khối việc */
+@media (min-width:901px){.hn-hero h1 br{display:none}.hn-hero h1{font-size:clamp(48px,4.4vw,76px)}}
+@media (min-width:901px) and (max-height:860px){.hn-hero h1{font-size:clamp(44px,3.9vw,64px)}}

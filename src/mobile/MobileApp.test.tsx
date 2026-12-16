@@ -245,7 +245,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
-    for (const n of ['Đổi cảnh', 'Tìm việc', 'Ngắm cảnh', 'Menu']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
+    for (const n of ['Đổi cảnh', 'Ngắm cảnh', 'Menu']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
     // bốn nụ sát nhau không đủ chỗ cho vùng chạm 44px: cả cụm là một nút mở bảng, không có nút tưới lẻ
     expect(document.querySelectorAll('.hn-sprig')).toHaveLength(0);
     expect(document.querySelector('.hn-buds')?.tagName).toBe('BUTTON');

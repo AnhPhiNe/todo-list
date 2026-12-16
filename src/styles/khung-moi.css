@@ -169,3 +169,6 @@
 @media (min-width:901px) and (max-height:940px){.rail{padding-top:20px;padding-bottom:14px}.brand2{margin-bottom:10px}.rail-lake{margin-bottom:8px}.rl-tm b{font-size:28px}}
 @media (min-width:901px) and (max-height:820px){.rail{padding-top:18px;padding-bottom:12px}.nv{min-height:40px}.rl-sep{margin:6px 12px}.brand2{margin-bottom:8px}.rail-lake{margin-bottom:6px;padding:6px 12px 4px}.rl-tm b{font-size:26px}.rl-wv{display:none}.nv{min-height:38px}}
 @media (min-width:901px) and (max-height:700px){.rail-lake{display:none}}
+/* thanh bên gọn: một nút Thêm việc (không còn mũi tên mở menu phụ), khoảng cách tới danh sách trang */
+.rail-create .rail-add{border-radius:8px}
+.rail-create{margin-bottom:14px}
