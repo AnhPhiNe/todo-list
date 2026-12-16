@@ -514,3 +514,19 @@
   .s3 .cols>.lst,.s3 .cols>.det{border-radius:22px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge)}
   .s3 .lst{border-right:0;min-height:0;position:sticky;top:0}
 }
+/* Bước tiếp theo gọn một khối: tên + thời lượng + nút cùng hàng (máy tính), nền nhạt để thành một cụm */
+@media (min-width:901px){
+  .s3 .sec:has(>.nextRow){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:0}
+  .s3 .sec:has(>.nextRow)>.eyebrow{grid-column:1/-1}
+  .s3 .sec>.nextRow{margin-left:0;padding:6px 6px 6px 4px;border-radius:14px 0 0 14px;background:#ffffff0a}
+  .s3 .sec>.nextAct{display:flex;align-items:center;gap:2px;margin:0;align-self:stretch;padding:0 10px 0 4px;border-radius:0 14px 14px 0;background:#ffffff0a}
+  .s3 .sec>.nextRow .tt{flex:0 1 auto}
+  .s3 .sec>.nextRow .val{margin-left:6px}
+  .s3 .sec>.nextRow .val:before{content:'·';margin-right:8px}
+}
+/* việc trong chặng: hàng thấp hơn trên máy tính, việc đã xong nhỏ và nhạt hơn nên danh sách liền mạch */
+@media (min-width:901px){
+  .s3 .stg .tasks .tsk{min-height:38px}
+  .s3 .stg .tasks .tsk.done{min-height:34px}
+  .s3 .stg .tasks .tsk.done .tt{font-size:14.5px}
+}
