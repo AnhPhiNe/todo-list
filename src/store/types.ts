@@ -189,6 +189,8 @@ const goalTaskShape = {
   taskId: z.string().optional(),
   /** Nhịp mới đề xuất, chưa được nhận */
   suggested: z.boolean().optional(),
+  /** thời lượng người dùng đặt (phút); chưa đặt thì không đoán */
+  duration: z.number().int().positive().optional(),
 };
 export const goalTaskSchema = z.looseObject(goalTaskShape);
 export type GoalTask = {
@@ -198,6 +200,7 @@ export type GoalTask = {
   date?: string;
   taskId?: string;
   suggested?: boolean;
+  duration?: number;
 };
 
 const goalMilestoneShape = {

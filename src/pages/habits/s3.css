@@ -492,11 +492,11 @@
 .s3 .inWrap input::-webkit-calendar-picker-indicator{display:none}
 .s3 .inWrap:has(.clr) .inp.t{padding-right:40px}
 /* menu một việc trong mục tiêu: tên sửa tại chỗ + thao tác có biểu tượng */
-.s3.tsk .tskWhen{margin-top:8px}
-.s3.tsk .tskActs{margin-top:12px}
-.s3.tsk .trow{min-height:52px;color:#f0e8f6}
-.s3.tsk .trow svg.i{flex:none;width:19px;height:19px;color:var(--soft)}
-.s3.tsk .trow.del,.s3.tsk .trow.del svg.i{color:var(--late)}
+.s3.tskMenu .tskWhen{margin-top:8px}
+.s3.tskMenu .tskActs{margin-top:12px}
+.s3.tskMenu .trow{min-height:52px;color:#f0e8f6}
+.s3.tskMenu .trow svg.i{flex:none;width:19px;height:19px;color:var(--soft)}
+.s3.tskMenu .trow.del,.s3.tskMenu .trow.del svg.i{color:var(--late)}
 /* ô thêm chặng không dính viền dưới */
 .s3 .addIn,.addIn{padding-bottom:10px}
 /* việc trong chặng: bên phải là giờ đã xếp; chưa xếp thì rê chuột hiện "Xếp lịch" */
@@ -530,3 +530,10 @@
   .s3 .stg .tasks .tsk.done{min-height:34px}
   .s3 .stg .tasks .tsk.done .tt{font-size:14.5px}
 }
+/* thời lượng: hàng chọn + ô "Khác" trong hàng; xem trước khi gõ kèm thời lượng */
+.s3 .durRow .durIn{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border-radius:10px;background:#ffffff26;color:#fff;font-weight:650}
+.s3 .durRow .durIn input{width:3.2em;min-width:0;border:0;background:none;color:#fff;font:inherit;text-align:right;outline:none}
+.s3 .durRow .durIn span{font-weight:500;font-size:14px;color:var(--soft)}
+.s3 .addIn{flex-wrap:wrap}
+.s3 .addPv{flex-basis:100%;margin:6px 0 0 2px;font-size:13px;color:var(--dim)}
+.s3 .addPv b{color:var(--peach);font-weight:600}

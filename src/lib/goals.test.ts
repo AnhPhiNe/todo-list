@@ -107,3 +107,15 @@ describe('mục tiêu', () => {
     expect(splitSuggestions('Chặng lạ')[0]).toContain('Chặng lạ');
   });
 });
+
+describe('splitTaskDuration', () => {
+  it('tách thời lượng gõ kèm ở cuối tên', async () => {
+    const { splitTaskDuration } = await import('./goals');
+    expect(splitTaskDuration('Đề 7 2 giờ')).toEqual({ title: 'Đề 7', minutes: 120 });
+    expect(splitTaskDuration('Đề 7 45 phút')).toEqual({ title: 'Đề 7', minutes: 45 });
+    expect(splitTaskDuration('Đề 7 1g30')).toEqual({ title: 'Đề 7', minutes: 90 });
+    expect(splitTaskDuration('Đề 7 30p')).toEqual({ title: 'Đề 7', minutes: 30 });
+    expect(splitTaskDuration('Luyện 8 đề')).toEqual({ title: 'Luyện 8 đề' });
+    expect(splitTaskDuration('Đề 7')).toEqual({ title: 'Đề 7' });
+  });
+});
