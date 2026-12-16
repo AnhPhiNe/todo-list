@@ -13,20 +13,23 @@ const fits = (h: Hop, m: number) => h.pending.filter((t) => t.duration <= m).len
 const RANH: Record<number, string> = { 15: '15 phút', 30: '30 phút', 60: '1 giờ' };
 
 /** Một hàng chữ có nhãn "Mình rảnh": 15 phút, 30 phút, 1 giờ (kèm số việc vừa) | Việc nhẹ (kèm số). */
-export function Dial({ h, withLabel }: { h: Hop; withLabel?: boolean }) {
+export function Dial({ h, withLabel, arch }: { h: Hop; withLabel?: boolean; arch?: string | null }) {
   const { filter, patchFilter, filtered, hasFilter, today, now } = h;
   const [labOpen, setLabOpen] = useState(false);
-  if (!h.pending.length) return null;
-  const gentleN = h.pending.filter((t) => isGentle(t, today, now)).length;
+  if (arch == null && !h.pending.length) return null;
   const label = h.data.labels.find((l) => l.id === filter.label)?.name;
   return (
     <div className="hv-dial">
-      <div className="hv-ranh" role="group" aria-label="Lọc theo thời gian đang rảnh">
-        <span className="hv-ranh-lead" title="Mình rảnh bao lâu">
-          <HI name="clock" size={18} />
-          <span>Mình rảnh</span>
-        </span>
-        {AVAIL_STEPS.map((m) => {
+      <div className="hv-ranh" role="group" aria-label={arch != null ? 'Lọc theo nhãn' : 'Lọc theo thời gian đang rảnh'}>
+        {arch != null ? (
+          <span className="hv-ranh-lead hv-ranh-sum">{arch}</span>
+        ) : (
+          <span className="hv-ranh-lead" title="Mình rảnh bao lâu">
+            <HI name="clock" size={18} />
+            <span>Mình rảnh</span>
+          </span>
+        )}
+        {arch == null && AVAIL_STEPS.map((m) => {
           const n = fits(h, m);
           return (
             <button key={m} type="button" aria-pressed={filter.avail === m} disabled={!n && filter.avail !== m} aria-label={`Rảnh ${RANH[m]}, ${n} việc vừa`} onClick={() => patchFilter({ avail: filter.avail === m ? null : m })}>
@@ -35,11 +38,6 @@ export function Dial({ h, withLabel }: { h: Hop; withLabel?: boolean }) {
             </button>
           );
         })}
-        <i className="hv-ranh-sep" aria-hidden="true" />
-        <button type="button" aria-pressed={filter.gentle} disabled={!gentleN && !filter.gentle} title="Không gấp, chưa tới hạn, tối đa 30 phút" onClick={() => patchFilter({ gentle: !filter.gentle })}>
-          Việc nhẹ
-          <small>{gentleN}</small>
-        </button>
         {withLabel && (
           <>
             <i className="hv-ranh-sep" aria-hidden="true" />
@@ -119,7 +117,6 @@ export function Head({ h, onManage }: Props) {
     <header className="hv-head">
       <div className="hv-ttl">
         <h1>Hộp việc</h1>
-        {summary && <p className="hv-sum">{summary}</p>}
         <NetStrip />
       </div>
       <div className="hv-tabrow">
@@ -190,6 +187,7 @@ export function Head({ h, onManage }: Props) {
       )}
       </div>
       {xem === 'cho' && view !== 'don' && <Dial h={h} withLabel={mobile && h.pending.length > 0} />}
+      {xem !== 'cho' && <Dial h={h} arch={summary} withLabel={mobile} />}
     </header>
   );
 }
