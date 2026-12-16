@@ -437,8 +437,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
     const box = within(dlg).getByRole('textbox', { name: 'Tên việc' });
     await user.type(box, 'Ôn từ vựng 20 phút #hoc');
-    expect(within(dlg).getByRole('button', { name: /^Nhãn/ })).toHaveTextContent('Học tập');
-    await user.click(within(dlg).getByRole('button', { name: /^Nhãn/ }));
+    expect(within(dlg).getByRole('radio', { name: 'Học tập' })).toHaveAttribute('aria-checked', 'true');
     await user.click(within(dlg).getByRole('radio', { name: 'Thể thao' }));
     await user.keyboard('{Enter}');
     expect(added()[0]).toMatchObject({ title: 'Ôn từ vựng', duration: 20, labelId: 'sk' });
@@ -451,7 +450,6 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     tapAt(555);
     const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
     await user.type(within(dlg).getByRole('textbox', { name: 'Tên việc' }), 'Đọc chương 2');
-    await user.click(within(dlg).getByRole('button', { name: /^Nhãn/ }));
     await user.click(within(dlg).getByRole('button', { name: 'Nhãn mới' }));
     const nm = screen.getByRole('dialog', { name: 'Nhãn mới' });
     await user.type(within(nm).getByLabelText('Tên nhãn'), 'Đọc sách');
@@ -460,7 +458,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     const lb = useStore.getState().data.labels.find((l) => l.name === 'Đọc sách');
     expect(lb).toBeDefined();
     expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog', { name: 'Thêm việc' })).getByRole('button', { name: /^Nhãn/ })).toHaveTextContent('Đọc sách');
+    expect(within(screen.getByRole('dialog', { name: 'Thêm việc' })).getByRole('radio', { name: 'Đọc sách' })).toHaveAttribute('aria-checked', 'true');
     await user.keyboard('{Enter}');
     expect(added()[0]).toMatchObject({ title: 'Đọc chương 2', labelId: lb!.id });
   });

@@ -278,7 +278,6 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
   const [durPick, setDurPick] = useState<{ v: number; over: number | undefined } | null>(null);
   const [startPick, setStartPick] = useState<{ v: number; over: number | undefined } | null>(null);
   const [labPick, setLabPick] = useState<{ id: string; over: string | undefined } | null>(null);
-  const [dots, setDots] = useState(false);
   const [newLabel, setNewLabel] = useState(false);
   const parsed = useMemo(() => (text.trim() ? parseQuickAdd(text, { today: td, labels: data.labels, now }) : null), [text, td, now, data.labels]);
   // câu chỉ có giờ ("lúc 20h") được hiểu là hôm nay: khi khung ở ngày khác thì giữ ngày của khung, trừ khi người gõ nói rõ "hôm nay"
@@ -316,7 +315,6 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
   };
   const pickLabel = (id: string) => {
     setLabPick({ id, over: parsed?.labelId });
-    setDots(false);
     // sau một nhịp: nếu vừa tạo nhãn trong bảng Nhãn mới thì bảng đó còn đang đóng, focus phải về ô gõ sau khi nó biến mất
     requestAnimationFrame(() => input.current?.focus());
   };
@@ -362,24 +360,27 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
           enterKeyHint="done"
           {...(issue ? { 'aria-invalid': true } : {})}
         />
-        <div className="lc-chips2">
-          <button type="button" className="lc-ch" aria-expanded={dots} aria-label={`Nhãn ${labNew ?? label.name}, chạm để chọn`} onClick={() => setDots((v) => !v)}>
-            <i style={{ background: labNew ? '#ffffff80' : label.color }} />
-            <span>{labNew ? `${labNew} (mới)` : label.name}</span>
+        {/* nhãn hiện sẵn dạng thẻ màu (chấm + tên), chạm một lần là chọn — không giấu sau nút */}
+        <div className="lc-labs" role="radiogroup" aria-label="Nhãn">
+          {data.labels.map((lb) => {
+            const on = !labNew && lb.id === (labId ?? 'canhan');
+            return (
+              <button key={lb.id} type="button" role="radio" aria-checked={on} aria-label={lb.name} title={lb.name} style={{ ['--c' as string]: lb.color }} onClick={() => pickLabel(lb.id)}>
+                <i />
+                <span>{lb.name}</span>
+              </button>
+            );
+          })}
+          {labNew && (
+            <button type="button" role="radio" aria-checked aria-label={`${labNew} (mới)`} style={{ ['--c' as string]: '#ffffff80' }}>
+              <i />
+              <span>{labNew} (mới)</span>
+            </button>
+          )}
+          <button type="button" className="plus" aria-label="Nhãn mới" onClick={() => setNewLabel(true)}>
+            + Nhãn mới
           </button>
         </div>
-        {dots && (
-          <div className="lc-dots" role="radiogroup" aria-label="Nhãn">
-            {data.labels.map((lb) => (
-              <button key={lb.id} type="button" role="radio" aria-checked={!labNew && lb.id === (labId ?? 'canhan')} aria-label={lb.name} title={lb.name} style={{ ['--c' as string]: lb.color }} onClick={() => pickLabel(lb.id)}>
-                <span />
-              </button>
-            ))}
-            <button type="button" className="plus" aria-label="Nhãn mới" title="Nhãn mới" onClick={() => setNewLabel(true)}>
-              <span>+</span>
-            </button>
-          </div>
-        )}
         {extras.length > 0 && <p className="lc-ex">{extras.join(' · ')}</p>}
         {issue && (
           <p className="lc-clash" role="alert">

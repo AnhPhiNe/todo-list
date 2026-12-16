@@ -523,3 +523,13 @@ body.calDragging .hbar{display:none!important}
 /* menu việc: cùng một kiểu trên máy tính và điện thoại */
 .u-sheet--mid.lc-menu-m .u-sheet-b{padding:0 28px 22px}
 .lc-menu-m .lc-opts{margin:4px 0 0}
+/* Thêm việc: nhãn dạng thẻ màu luôn hiện */
+.lc-labs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.lc-labs button{display:inline-flex;align-items:center;gap:7px;min-height:36px;max-width:100%;padding:0 12px;border:1px solid transparent;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,transparent);color:#e9e3f2;font:500 14px var(--sans);cursor:pointer}
+.lc-labs button i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.lc-labs button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14em}
+.lc-labs button:hover{background:color-mix(in srgb,var(--c) 24%,transparent)}
+.lc-labs button[aria-checked=true]{background:color-mix(in srgb,var(--c) 30%,transparent);border-color:color-mix(in srgb,var(--c) 70%,transparent);color:#fff;font-weight:600}
+.lc-labs .plus{background:none;color:var(--acc);font-weight:600;padding:0 8px}
+.lc-labs .plus:hover{background:#ffffff0f}
+@media (max-width:900px){.lc-labs button{min-height:40px}}
