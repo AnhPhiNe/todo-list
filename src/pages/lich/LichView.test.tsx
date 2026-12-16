@@ -185,3 +185,69 @@ describe('Lịch (dùng chung)', () => {
     expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
   });
 });
+
+describe('Lịch Tháng: chọn ngày và bảng việc dưới lưới', () => {
+  const D = '2026-12-16';
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0));
+  });
+  afterEach(() => vi.useRealTimers());
+  const cell = (day: number) => screen.getByRole('button', { name: new RegExp(`^Ngày ${day} tháng 12,`) });
+  const five = (id: string, start: number, date = D) => mk(id, { title: 'Việc ' + id, date, start, duration: 30 });
+
+  it('mặc định chọn hôm nay: bảng nêu thứ, ngày, số việc; tối đa 4 dòng rồi "+ N việc nữa"', () => {
+    load([five('a', 540), five('b', 600), five('c', 660), five('d', 720), five('e', 780), five('f', 840)]);
+    renderLich(`/lich?v=m&date=${D}`);
+    expect(cell(16)).toHaveAttribute('aria-pressed', 'true');
+    const sum = within(screen.getByRole('region', { name: /Việc ngày 16 tháng 12/ }));
+    expect(sum.getByRole('heading')).toHaveTextContent('Thứ Tư 16/12 · 6 việc');
+    expect(sum.getAllByText(/^Việc [a-f]$/)).toHaveLength(4);
+    expect(sum.getByText('+ 2 việc nữa')).toBeInTheDocument();
+    expect(sum.getByText('09:00')).toBeInTheDocument();
+    expect(screen.queryByText(/Cây lớn dần/)).toBeNull();
+  });
+
+  it('bấm một ngày chỉ chọn (không rời Tháng); Mở ngày › mới mở Ngày', async () => {
+    load([five('a', 540, '2026-12-18')]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=m&date=${D}`);
+    await user.click(cell(18));
+    expect(cell(18)).toHaveAttribute('aria-pressed', 'true');
+    expect(cell(16)).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('month')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Thứ Sáu 18\/12 · 1 việc/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mở ngày ›' }));
+    expect(screen.queryByTestId('month')).toBeNull();
+    expect(screen.getByTestId('grid')).toBeInTheDocument();
+  });
+
+  it('bấm đúp một ngày mở thẳng ngày', async () => {
+    load([]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=m&date=${D}`);
+    await user.dblClick(cell(20));
+    expect(screen.queryByTestId('month')).toBeNull();
+  });
+
+  it('phím Enter trên ô ngày mở ngày đó', async () => {
+    load([]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=m&date=${D}`);
+    act(() => cell(21).focus());
+    expect(cell(21)).toHaveAttribute('aria-pressed', 'true');
+    await user.keyboard('{Enter}');
+    expect(screen.queryByTestId('month')).toBeNull();
+    expect(screen.getByTestId('grid')).toBeInTheDocument();
+  });
+
+  it('ngày trống: một dòng "Chưa có việc · Thêm việc", Thêm việc mở bảng thêm cho ngày đó', async () => {
+    load([]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=m&date=${D}`);
+    await user.click(cell(22));
+    expect(screen.getByText(/Chưa có việc/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
+  });
+});

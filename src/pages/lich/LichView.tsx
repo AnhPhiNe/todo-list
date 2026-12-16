@@ -197,9 +197,9 @@ function NowText({ L }: { L: Lich }) {
   );
 }
 
-/** Mobile: dải 7 ngày của tuần đang xem, ngày quá sức có chấm đỏ. */
+/** Mobile: dải 7 ngày của tuần đang xem. Các ngày đang xem nằm trên một dải nền liền; dưới mỗi ngày là chấm màu nhãn (tối đa 3, nhiều hơn thì một vạch ngắn). */
 function Strip7({ L }: { L: Lich }) {
-  const { selDay, days, td, now, evsOn, api } = L;
+  const { selDay, days, td, now, evsOn, labelOf, api } = L;
   const monday = (() => {
     const d = fromIso(selDay);
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -210,16 +210,23 @@ function Strip7({ L }: { L: Lich }) {
     d.setDate(monday.getDate() + i);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
+  const inView = week.filter((d) => days.includes(d));
+  const from = inView.length ? week.indexOf(inView[0]) : 0;
   return (
     <div className="strip7" role="group" aria-label="Chọn ngày trong tuần">
+      {inView.length > 0 && <span className="band" aria-hidden="true" style={{ ['--from' as string]: from, ['--span' as string]: inView.length }} />}
       {week.map((d) => {
-        const n = evsOn(d).length;
-        const over = dayLoad(evsOn(d), d, td, now) > CAP;
+        const list = evsOn(d);
+        const over = dayLoad(list, d, td, now) > CAP;
         return (
-          <button key={d} type="button" className={d === td ? 'isToday' : undefined} aria-pressed={days.includes(d)} aria-current={d === td ? 'date' : undefined} aria-label={`${wk(d)} ${dmy(d)}${d === td ? ', hôm nay' : ''}${over ? ', quá sức' : ''}`} onClick={() => api.setSelDay(d)}>
-            <small>{wk(d)}</small>
-            <b>{Number(d.slice(8))}</b>
-            <i className={over ? 'over' : ''}>{'•'.repeat(Math.min(n, 3))}</i>
+          <button key={d} type="button" className={(d === td ? 'isToday' : '') + (d === selDay ? ' isSel' : '')} aria-pressed={days.includes(d)} aria-current={d === td ? 'date' : undefined} aria-label={`${wk(d)} ${dmy(d)}${d === td ? ', hôm nay' : ''}${list.length ? `, ${list.length} việc` : ''}${over ? ', quá sức' : ''}`} onClick={() => api.setSelDay(d)}>
+            <small className={over ? 'over' : undefined}>{wk(d)}</small>
+            <b>
+              <span>{Number(d.slice(8))}</span>
+            </b>
+            <i className="mk" aria-hidden="true">
+              {list.length > 3 ? <s className="bar" /> : list.map((e) => <s key={e.id} style={{ ['--c' as string]: labelOf(e.labelId).color }} />)}
+            </i>
           </button>
         );
       })}

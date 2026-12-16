@@ -1,16 +1,32 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { CAP } from '../../lib/calendar';
 import { dayLoad } from '../../lib/lichModel';
-import { fmtClock, fromIso, type IsoDate } from '../../lib/time';
+import { fmtClock, fromIso, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
 import { Plant } from './Plant';
 import type { Lich } from './useLich';
 
 const HEAD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
+const cap = (s: string) => s.replace(/(^|\s)(\S)/g, (_m, a: string, b: string) => a + b.toUpperCase());
+const DOUBLE_MS = 400;
+
 function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | null }) {
   const { monthDays, evsOn, labelOf, td, now, mobile, api, begin, movedRef, tasksById } = L;
+  const monthKey = monthDays ? monthDays.days[10].slice(0, 7) : '';
+  /** ngày đang chọn: mặc định hôm nay nếu nằm trong tháng, không thì chưa chọn */
+  const [sel, setSel] = useState<IsoDate | null>(() => (td.slice(0, 7) === monthKey ? td : null));
+  const lastTap = useRef<{ d: IsoDate; t: number }>({ d: '', t: 0 });
+  useEffect(() => {
+    setSel((cur) => (cur && cur.slice(0, 7) === monthKey ? cur : td.slice(0, 7) === monthKey ? td : null));
+  }, [monthKey, td]);
   if (!monthDays) return null;
   const month = monthDays.month;
+  const pick = (d: IsoDate) => {
+    setSel(d);
+    api.setSelDay(d);
+  };
+  const selList = sel ? [...evsOn(sel)].sort((a, b) => a.start - b.start) : [];
+  const SHOW = 4;
   return (
     <div className="gm" data-testid="month">
       <div className="mHead">
@@ -31,11 +47,24 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
               key={d}
               type="button"
               data-goday={d}
-              className={'mCell' + (dm.getMonth() + 1 !== month ? ' out' : '') + (d === td ? ' isToday' : '') + (over ? ' over' : '') + (L.pv?.k === 'mo' && L.pv.date === d ? ' dropHere' : '')}
-              aria-label={`Mở ngày ${dm.getDate()} tháng ${dm.getMonth() + 1}, ${list.length} việc${over ? ', quá sức' : ''}${d === td ? ', hôm nay' : ''}`}
-              onClick={() => {
+              className={'mCell' + (dm.getMonth() + 1 !== month ? ' out' : '') + (d === td ? ' isToday' : '') + (over ? ' over' : '') + (L.pv?.k === 'mo' && L.pv.date === d ? ' dropHere' : '') + (d === sel ? ' sel' : '')}
+              aria-label={`Ngày ${dm.getDate()} tháng ${dm.getMonth() + 1}, ${list.length} việc${over ? ', quá sức' : ''}${d === td ? ', hôm nay' : ''}`}
+              aria-pressed={d === sel}
+              onFocus={() => {
+                if (d !== sel && !movedRef.current) setSel(d);
+              }}
+              onClick={(e) => {
                 if (movedRef.current) return;
-                api.goDay(d, 'd');
+                // Enter/Space trên ô đang focus: mở thẳng ngày
+                if (e.detail === 0) return api.goDay(d, 'd');
+                const t = Date.now();
+                // bấm đúp (hoặc chạm hai lần): mở thẳng ngày
+                if (lastTap.current.d === d && t - lastTap.current.t < DOUBLE_MS) {
+                  lastTap.current = { d: '', t: 0 };
+                  return api.goDay(d, 'd');
+                }
+                lastTap.current = { d, t };
+                pick(d);
               }}
             >
               <span className="mNum">{dm.getDate()}</span>
@@ -65,7 +94,39 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
           );
         })}
       </div>
-      <p className="mNote">Cây lớn dần theo số việc đã xong trong ngày. Vạch dưới mỗi ô là mực nước so với sức chứa 8 giờ.</p>
+      {sel ? (
+        <section className="mSum" aria-label={`Việc ngày ${Number(sel.slice(8))} tháng ${Number(sel.slice(5, 7))}`}>
+          <div className="mSumHead">
+            <h3>
+              {cap(WEEKDAY_LONG[weekday(sel)])} {Number(sel.slice(8))}/{Number(sel.slice(5, 7))} · {selList.length} việc
+            </h3>
+            <button type="button" className="mSumLink" onClick={() => api.goDay(sel, 'd')}>
+              Mở ngày ›
+            </button>
+          </div>
+          {selList.length === 0 ? (
+            <p className="mSumEmpty">
+              Chưa có việc ·{' '}
+              <button type="button" className="mSumLink" onClick={() => api.openAddFree(sel)}>
+                Thêm việc
+              </button>
+            </p>
+          ) : (
+            <ul className="mSumList">
+              {selList.slice(0, SHOW).map((e) => (
+                <li key={e.id} className={e.done ? 'done' : L.isMissedEv(e) ? 'miss' : undefined}>
+                  <time>{fmtClock(e.start)}</time>
+                  <i style={{ ['--c' as string]: labelOf(e.labelId).color }} aria-hidden="true" />
+                  <span>{e.title}</span>
+                </li>
+              ))}
+              {selList.length > SHOW && <li className="more">+ {selList.length - SHOW} việc nữa</li>}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <p className="mNote">Chạm một ngày để xem việc.</p>
+      )}
     </div>
   );
 }
