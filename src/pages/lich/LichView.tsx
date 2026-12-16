@@ -173,7 +173,8 @@ function NowText({ L }: { L: Lich }) {
       </button>,
     );
   }
-  if (next) {
+  // đang làm thì không nhắc thêm "Tiếp theo" (đã thấy ngay dưới trên lưới) — chỉ một mục
+  if (next && !first) {
     bits.push(
       <button key="next" type="button" className="nt next" onClick={() => api.openDetail(next.id)}>
         Tiếp theo{' '}
