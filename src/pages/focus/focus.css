@@ -125,6 +125,17 @@
   .fcv-seg button{font-size:15px}
 }
 
+/* Điện thoại (sửa 16/12): cảnh ở trên, đồng hồ hạ xuống sát cụm nút; cụm nút nằm trên một dải nền tràn ngang
+   như khối việc ở Hôm nay, nên không còn khoảng trống lơ lửng giữa đồng hồ và nút. */
+@media (max-width:900px){
+  .fcv-top{justify-content:flex-end;padding-bottom:4px}
+  .fcv-bot{margin:10px -16px 0;width:calc(100% + 32px);padding:22px 16px 2px;background:linear-gradient(180deg,#0d132600,color-mix(in srgb,var(--scrim) 62%,transparent) 26px,color-mix(in srgb,var(--scrim) 62%,transparent))}
+  .fcv-seg{background:none;box-shadow:none;padding:0;gap:4px}
+  .fcv-seg button{color:#f0e8f6;text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 90%,transparent)}
+  .fcv-seg button[aria-pressed=true]{background:#ffffff26;text-shadow:none}
+  .fcv-info{margin-top:10px;padding-top:6px;border-top:1px solid #ffffff1f}
+}
+
 /* Không gian yên tĩnh: ẩn thanh bên (máy tính), đầu trang và thanh dưới (điện thoại) */
 body.nhip-focus-pg .rail,
 body.nhip-focus-pg .page{transition:left .42s cubic-bezier(.22,1,.36,1),opacity .36s,transform .42s cubic-bezier(.22,1,.36,1),visibility 0s}

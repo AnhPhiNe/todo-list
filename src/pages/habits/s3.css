@@ -488,3 +488,6 @@
 .s3 .rowBtn>.chev{display:none;margin-top:6px;color:#ffffff77}
 @media (max-width:900px){.s3 .det.open{padding-bottom:0}}
 .s3 .dtl{margin:2px 0 0!important}
+/* ô giờ nhắc: bỏ biểu tượng đồng hồ của máy (đè lên nút xóa), chừa chỗ cho nút xóa */
+.s3 .inWrap input::-webkit-calendar-picker-indicator{display:none}
+.s3 .inWrap:has(.clr) .inp.t{padding-right:40px}
