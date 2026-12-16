@@ -92,7 +92,6 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
                 })}
                 {list.length > shown && <i className="more">{mobile ? `${list.length} việc` : `+${list.length - shown} việc`}</i>}
               </span>
-              {load > 0 && <span className="mLoad" style={{ ['--p' as string]: `${Math.min(100, (load / CAP) * 100).toFixed(0)}%` }} />}
             </button>
           );
         })}
@@ -129,9 +128,7 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
         </section>
       ) : mobile ? (
         <p className="mNote">Chạm một ngày để xem việc.</p>
-      ) : (
-        <p className="mNote">Cây lớn dần theo số việc đã xong trong ngày. Vạch dưới mỗi ô là mực nước so với sức chứa 8 giờ.</p>
-      )}
+      ) : null}
     </div>
   );
 }

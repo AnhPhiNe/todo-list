@@ -17,7 +17,7 @@
 .tmWrap *{box-sizing:border-box}
 .tmSheet{display:flex;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 14px max(10px,env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
 .tmHd{display:flex;align-items:center;gap:8px;flex:none;height:44px}
-.tmHd h2{flex:1;min-width:0;margin:0;font:400 22px/1.1 var(--serif);letter-spacing:-.02em;color:#fff}
+.tmHd h2{flex:1;min-width:0;margin:0;font:400 26px/1.1 var(--serif);letter-spacing:-.02em;color:#fff}
 .tmX{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-right:-10px;border:0;border-radius:10px;background:none;color:#fff;padding:0;cursor:pointer}
 .tmX:active{background:#ffffff14}
 .tmCtx{margin:0 0 2px;font-size:14.5px;color:#d0c6dd}
@@ -63,3 +63,4 @@
 .tmToast{position:absolute;left:14px;right:14px;bottom:calc(100% + 10px);display:flex;align-items:center;gap:6px;min-height:48px;padding:0 4px 0 14px;border-radius:12px;background:#1a2050;box-shadow:inset 0 0 0 1px #ffffff2b;font-size:15px}
 .tmToast span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tmToast button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--acc);font:650 15px/1 var(--sans);cursor:pointer}
+.tmWhen{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}

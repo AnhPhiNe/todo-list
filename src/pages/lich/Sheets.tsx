@@ -12,11 +12,11 @@ import { repeatSummary } from '../../store/repeat';
 import { useStore } from '../../store/store';
 import { NewLabelSheet } from '../../components/NewLabelSheet';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
+import { ClockPair } from '../../components/ClockPair';
 import { Button, Input, Sheet } from '../../ui';
 import { LichMobileAdd } from './MobileAdd';
 import type { Lich, Scope } from './useLich';
 
-const QUICK_DURS = [15, 30, 45, 60, 90, 120];
 const wk = (d: IsoDate) => WEEKDAY_SHORT[weekday(d)];
 const dm = (d: IsoDate) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const endClock = (m: number) => (m >= 1440 ? '24:00' : fmtClock(m));
@@ -91,22 +91,6 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
             </button>
           ))}
         </div>
-        <p className="lc-cl">Thời lượng</p>
-        <div className="lc-chips" role="group" aria-label="Đổi thời lượng nhanh">
-          {QUICK_DURS.filter((m) => (t.start ?? 0) + m <= 1440).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={'lc-chip' + (m === t.duration ? ' on' : '')}
-              aria-pressed={m === t.duration}
-              onClick={() => {
-                if (m !== t.duration) api.moveTo(t.id, t.date!, t.start ?? 0, { duration: m });
-              }}
-            >
-              {fmtDurationShort(m)}
-            </button>
-          ))}
-        </div>
         {subs.length > 0 && (
           <div className="lc-subs">
             <h4>Các bước nhỏ · {subs.filter((s) => s.done).length}/{subs.length}</h4>
@@ -127,14 +111,17 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
       </details>
   );
   const kicker = repeat && !done ? 'Việc lặp' : heading;
-  if (mobile) {
+  {
     const range = ev ? `${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}` : '';
     const shortLab = label.name.length > 18 ? `${label.name.slice(0, 16)}…` : label.name;
-    const meta = [ev ? range : fmtDateLong(t.date, td), shortLab, repeat && series ? repeatSummary(series, t.repeatOn) : fmtDurationShort(t.duration)].join(' · ');
+    const meta = [ev && !done ? fmtDateLong(t.date, td) : ev ? range : fmtDateLong(t.date, td), shortLab, repeat && series ? repeatSummary(series, t.repeatOn) : ev && !done ? '' : fmtDurationShort(t.duration)].filter(Boolean).join(' · ');
     return (
       <Sheet open onClose={close} title={kicker} className="lc-menu-m">
         <h3 className={'lc-mname' + (done ? ' done' : '')} title={t.title}>{t.title}</h3>
         <p className="lc-mmeta">{meta}</p>
+        {ev && !done && (
+          <ClockPair key={`${ev.start}-${ev.duration}`} from={ev.start} dur={ev.duration} onChange={(s0, d0) => api.moveTo(t.id, t.date!, s0, { duration: d0 })} />
+        )}
         {hit.length > 0 && (
           <p className="lc-mflag">
             <Icon name="flag" />
@@ -180,68 +167,6 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
       </Sheet>
     );
   }
-  return (
-    <Sheet
-      open
-      onClose={close}
-      title={heading}
-      footer={
-        !done && (
-          <Button icon="play" onClick={run(() => api.focus(t))}>
-            Tập trung
-          </Button>
-        )
-      }
-    >
-      <div className="lc-top" style={{ ['--c' as string]: label.color }}>
-        <h3 className={done ? 'done' : undefined} title={t.title}>
-          {t.title}
-        </h3>
-        <p className="lc-when">
-          <span>{fmtDateLong(t.date, td)}</span>
-          {ev && (
-            <>
-              {' · '}
-              <span>{`${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}`}</span>
-            </>
-          )}
-          {' · '}
-          <span>{fmtDuration(t.duration)}</span>
-        </p>
-        <p className="lc-meta">
-          <span className="lc-lab" title={label.name}>
-            {label.name}
-          </span>
-          {series && (
-            <span>
-              <Icon name="repeat" /> {repeatSummary(series, t.repeatOn)}
-            </span>
-          )}
-          {t.due && <span>Hạn {dayWord(t.due, td, wk(t.due))}</span>}
-          {t.urgent && <span>Gấp</span>}
-        </p>
-        {hit.length > 0 && (
-          <p className="lc-warn">
-            <Icon name="flag" />
-            Trùng với “{hit[0].title}” {fmtClock(hit[0].start)}–{endClock(hit[0].start + hit[0].duration)}
-            {hit.length > 1 ? ` và ${hit.length - 1} việc khác` : ''}
-          </p>
-        )}
-        {t.note && <p className="lc-note">{t.note}</p>}
-      </div>
-      <div className="lc-acts">
-        {missed && !done && <Choice icon="clock" title="Dời vào giờ trống" onClick={run(() => api.rescueOne(t.id))} />}
-        {timed && <Choice icon="arrow" title="Dời…" onClick={() => api.setSheet({ k: 'move', id: t.id })} />}
-        <Choice icon="check" title={done ? 'Mở lại' : 'Hoàn thành'} onClick={run(() => api.toggleDone(t.id))} />
-        {hit.length > 0 && <Choice icon="chevD" title="Đẩy việc sau xuống" onClick={run(() => api.pushDown(t.id))} />}
-        <Choice icon="inbox" title="Về chưa xếp giờ" onClick={() => api.unplace(t.id) && close()} />
-        <Choice icon="pen" title="Sửa chi tiết" onClick={() => api.setSheet({ k: 'edit', id: t.id })} />
-        <Choice icon="trash" tone="danger" title={repeat && !done ? 'Xóa…' : 'Xóa'} onClick={() => api.remove(t.id)} />
-      </div>
-      {moreBlock}
-      <p className="lc-tip">Mẹo: chọn khối rồi dùng phím mũi tên để dời 15 phút hoặc một ngày. Shift cộng mũi tên lên xuống để đổi thời lượng.</p>
-    </Sheet>
-  );
 }
 
 /* ---------- Dời… (không cần kéo) ---------- */
@@ -334,8 +259,6 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
 }
 
 /* ---------- Thêm việc: chạm lưới, kéo một khoảng, phím N, menu ⋯, chạm khoảng trống ---------- */
-const DUR_STEPS = [15, 30, 45, 60];
-const durText = (m: number) => (m % 60 ? `${m} phút` : `${m / 60} giờ`);
 
 /**
  * Một bảng cho mọi lối thêm việc (gộp luôn bảng "Có X giờ"): thẻ ~480px giữa màn hình (mobile: bảng đáy), một ô gõ gạch chân,
@@ -353,13 +276,13 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
   const narrow = useMedia('(max-width: 400px)');
   const [text, setText] = useState('');
   const [durPick, setDurPick] = useState<{ v: number; over: number | undefined } | null>(null);
+  const [startPick, setStartPick] = useState<{ v: number; over: number | undefined } | null>(null);
   const [labPick, setLabPick] = useState<{ id: string; over: string | undefined } | null>(null);
-  const [dots, setDots] = useState(false);
   const [newLabel, setNewLabel] = useState(false);
   const parsed = useMemo(() => (text.trim() ? parseQuickAdd(text, { today: td, labels: data.labels, now }) : null), [text, td, now, data.labels]);
   // câu chỉ có giờ ("lúc 20h") được hiểu là hôm nay: khi khung ở ngày khác thì giữ ngày của khung, trừ khi người gõ nói rõ "hôm nay"
   const at = parsed?.date && (parsed.date !== td || date === td || /\bhom nay\b/.test(fold(text))) ? parsed.date : date;
-  const from = parsed?.start ?? start;
+  const from = startPick && parsed?.start === startPick.over ? startPick.v : (parsed?.start ?? start);
   const fit = Math.max(5, Math.min(duration ?? 30, 1440 - from));
   const dur = durPick && parsed?.duration === durPick.over ? durPick.v : (parsed?.duration ?? fit);
   const labId = labPick && parsed?.labelId === labPick.over ? labPick.id : parsed?.labelId;
@@ -386,13 +309,12 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
         ? { title: parsed?.title || text.trim(), ...(labId ? { labelId: labId } : {}), ...(parsed?.urgent ? { urgent: true } : {}), ...(parsed?.due ? { due: parsed.due } : {}) }
         : undefined,
     );
-  const nextDur = () => {
-    const cap = 1440 - from;
-    setDurPick({ v: DUR_STEPS.find((x) => x > dur && x <= cap) ?? DUR_STEPS[0], over: parsed?.duration });
+  const setTime = (s0: number, d0: number) => {
+    setStartPick({ v: s0, over: parsed?.start });
+    setDurPick({ v: d0, over: parsed?.duration });
   };
   const pickLabel = (id: string) => {
     setLabPick({ id, over: parsed?.labelId });
-    setDots(false);
     // sau một nhịp: nếu vừa tạo nhãn trong bảng Nhãn mới thì bảng đó còn đang đóng, focus phải về ô gõ sau khi nó biến mất
     requestAnimationFrame(() => input.current?.focus());
   };
@@ -420,9 +342,12 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
           </>
         }
       >
-        <p className="lc-frame">
-          {WEEKDAY_NAME[weekday(at)]} {dm(at)} · {fmtClock(from)}
-        </p>
+        <div className="lc-frame2">
+          <span>
+            {WEEKDAY_NAME[weekday(at)]} {dm(at)}
+          </span>
+          <ClockPair live from={from} dur={dur} onChange={setTime} onEnter={submit} />
+        </div>
         <Input
           ref={input}
           value={text}
@@ -435,28 +360,27 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
           enterKeyHint="done"
           {...(issue ? { 'aria-invalid': true } : {})}
         />
-        <div className="lc-chips2">
-          <button type="button" className="lc-ch" aria-label={`Thời lượng ${durText(dur)}, chạm để đổi`} onClick={nextDur}>
-            {durText(dur)}
-          </button>
-          <span className="sep" aria-hidden="true">·</span>
-          <button type="button" className="lc-ch" aria-expanded={dots} aria-label={`Nhãn ${labNew ?? label.name}, chạm để chọn`} onClick={() => setDots((v) => !v)}>
-            <i style={{ background: labNew ? '#ffffff80' : label.color }} />
-            <span>{labNew ? `${labNew} (mới)` : label.name}</span>
+        {/* nhãn hiện sẵn dạng thẻ màu (chấm + tên), chạm một lần là chọn — không giấu sau nút */}
+        <div className="lc-labs" role="radiogroup" aria-label="Nhãn">
+          {data.labels.map((lb) => {
+            const on = !labNew && lb.id === (labId ?? 'canhan');
+            return (
+              <button key={lb.id} type="button" role="radio" aria-checked={on} aria-label={lb.name} title={lb.name} style={{ ['--c' as string]: lb.color }} onClick={() => pickLabel(lb.id)}>
+                <i />
+                <span>{lb.name}</span>
+              </button>
+            );
+          })}
+          {labNew && (
+            <button type="button" role="radio" aria-checked aria-label={`${labNew} (mới)`} style={{ ['--c' as string]: '#ffffff80' }}>
+              <i />
+              <span>{labNew} (mới)</span>
+            </button>
+          )}
+          <button type="button" className="plus" aria-label="Nhãn mới" onClick={() => setNewLabel(true)}>
+            + Nhãn mới
           </button>
         </div>
-        {dots && (
-          <div className="lc-dots" role="radiogroup" aria-label="Nhãn">
-            {data.labels.map((lb) => (
-              <button key={lb.id} type="button" role="radio" aria-checked={!labNew && lb.id === (labId ?? 'canhan')} aria-label={lb.name} title={lb.name} style={{ ['--c' as string]: lb.color }} onClick={() => pickLabel(lb.id)}>
-                <span />
-              </button>
-            ))}
-            <button type="button" className="plus" aria-label="Nhãn mới" title="Nhãn mới" onClick={() => setNewLabel(true)}>
-              <span>+</span>
-            </button>
-          </div>
-        )}
         {extras.length > 0 && <p className="lc-ex">{extras.join(' · ')}</p>}
         {issue && (
           <p className="lc-clash" role="alert">

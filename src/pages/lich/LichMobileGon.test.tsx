@@ -88,16 +88,16 @@ describe('Lịch trên điện thoại: 3 ngày', () => {
         <LichPage />
       </MemoryRouter>,
     );
-    expect(document.querySelector('.range')!.textContent).toMatch(/16 tháng 12/);
+    expect(document.querySelector('.range')!.textContent).toBe('16/12 · hôm nay');
     fireEvent.click(screen.getByRole('tab', { name: '3 ngày' }));
     expect(document.querySelector('.range')!.textContent).toBe('16 – 18 tháng 12');
     // dải tuần: đúng 3 ngày 16, 17, 18 nằm trong một dải nền liền, ngày chọn (16) được đánh dấu
     const strip = document.querySelector<HTMLElement>('.strip7')!;
     const pressed = [...strip.querySelectorAll('button[aria-pressed=true] b')].map((b) => b.textContent);
     expect(pressed).toEqual(['16', '17', '18']);
-    const band = strip.querySelector<HTMLElement>('.band')!;
+    const band = strip.querySelector<HTMLElement>('.selBand')!;
     expect(band.style.getPropertyValue('--span')).toBe('3');
-    expect(strip.querySelectorAll('.band')).toHaveLength(1);
+    expect(strip.querySelectorAll('.selBand')).toHaveLength(1);
     expect(strip.querySelector('button.isSel')!.textContent).toContain('16');
     // vuốt/mũi tên dời đúng 3 ngày
     fireEvent.touchStart(document.querySelector('.pg-lich')!, { touches: [{ clientX: 250, clientY: 300, identifier: 1 }] });

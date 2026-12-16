@@ -105,7 +105,7 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
             className="inp big"
             value={name}
             maxLength={MAX_NAME}
-            placeholder="Tên thói quen, vd: Chạy bộ 3 km"
+            placeholder="Vd: Chạy bộ 3 km"
             aria-label="Tên thói quen"
             autoComplete="off"
             aria-invalid={error?.field === 'name'}

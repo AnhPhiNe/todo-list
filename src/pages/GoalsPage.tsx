@@ -288,6 +288,12 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [addTxt, setAddTxt] = useState('');
   const addPrev = splitTaskDuration(addTxt);
+  const [addDur, setAddDur] = useState<number | null>(null);
+  const addOne = (gid: string, mid: string) => {
+    if (!addTxt.trim()) return;
+    addGoalTask(gid, mid, addPrev.minutes || !addDur ? addTxt : `${addTxt.trim()} ${addDur} phút`);
+    setAddTxt('');
+  };
   const [addingMs, setAddingMs] = useState(false);
   const [msName, setMsName] = useState('');
   const [firstTask, setFirstTask] = useState('');
@@ -527,7 +533,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
                             <input
                               className="inp"
                               autoFocus
-                              placeholder="Thêm việc…"
+                              placeholder="Thêm việc… vd: Đề 7 2 giờ"
                               aria-label="Thêm việc"
                               autoComplete="off"
                               value={addTxt}
@@ -540,19 +546,30 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
                                   return;
                                 }
                                 if (!isRealEnter(e)) return;
-                                if (!addTxt.trim()) return;
-                                addGoalTask(g.id, m.id, addTxt);
-                                setAddTxt('');
+                                addOne(g.id, m.id);
                               }}
                             />
-                            <button type="button" className="tbtn" onClick={() => setAddingTo(null)}>
-                              Xong
-                            </button>
-                            {addPrev.minutes ? (
-                              <p className="addPv">
-                                Sẽ thêm “<b>{addPrev.title}</b>” · <b>{fmtDuration(addPrev.minutes)}</b>
-                              </p>
-                            ) : null}
+                            {addTxt.trim() ? (
+                              <button type="button" className="tbtn acc" onClick={() => addOne(g.id, m.id)}>
+                                Thêm
+                              </button>
+                            ) : (
+                              <button type="button" className="tbtn" onClick={() => setAddingTo(null)}>
+                                Xong
+                              </button>
+                            )}
+                            <div className="addDur" role="group" aria-label="Thời lượng (không bắt buộc)">
+                              <span className="addDurL">Thời lượng</span>
+                              {[15, 30, 60, 120].map((v) => {
+                                const on = addPrev.minutes ? addPrev.minutes === v : addDur === v;
+                                return (
+                                  <button key={v} type="button" aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={() => setAddDur(addDur === v ? null : v)}>
+                                    {v < 60 ? `${v}p` : `${v / 60} giờ`}
+                                  </button>
+                                );
+                              })}
+                              {addPrev.minutes && ![15, 30, 60, 120].includes(addPrev.minutes) ? <span className="addDurX">{fmtDuration(addPrev.minutes)}</span> : null}
+                            </div>
                           </div>
                         ) : (
                           <button type="button" className="tbtn acc" onClick={() => setAddingTo(m.id)}>

@@ -143,6 +143,7 @@ function MoreMenu({ L }: { L: Lich }) {
 function rangeText(L: Lich): string {
   const { view, days, selDay, td } = L;
   if (view === 'm') return `Tháng ${Number(selDay.slice(5, 7))}, ${selDay.slice(0, 4)}`;
+  if (days.length === 1 && L.mobile) return `${Number(days[0].slice(8))}/${Number(days[0].slice(5, 7))}${days[0] === td ? ' · hôm nay' : ''}`;
   if (days.length === 1) return `${WEEKDAY_LONG[weekday(days[0])]}, ${dmy(days[0])}${days[0] === td ? ' · hôm nay' : ''}`;
   const a = days[0];
   const b = days[days.length - 1];
@@ -215,7 +216,7 @@ function Strip7({ L }: { L: Lich }) {
   const from = inView.length ? week.indexOf(inView[0]) : 0;
   return (
     <div className="strip7" role="group" aria-label="Chọn ngày trong tuần">
-      {inView.length > 0 && <span className="band" aria-hidden="true" style={{ ['--from' as string]: from, ['--span' as string]: inView.length }} />}
+      {inView.length > 0 && <span className="selBand" aria-hidden="true" style={{ ['--from' as string]: from, ['--span' as string]: inView.length }} />}
       {week.map((d) => {
         const list = evsOn(d);
         const over = dayLoad(list, d, td, now) > CAP;
@@ -226,7 +227,7 @@ function Strip7({ L }: { L: Lich }) {
               <span>{Number(d.slice(8))}</span>
             </b>
             <i className="mk" aria-hidden="true">
-              {list.length > 3 ? <s className="bar" /> : list.map((e) => <s key={e.id} style={{ ['--c' as string]: labelOf(e.labelId).color }} />)}
+              {list.slice(0, 3).map((e) => <s key={e.id} style={{ ['--c' as string]: labelOf(e.labelId).color }} />)}
             </i>
           </button>
         );
@@ -325,6 +326,11 @@ export function LichView() {
         <div className="headL">
           <h1>Lịch</h1>
           <p className="range">{rangeText(L)}</p>
+          {mobile && L.missed.length > 0 && (
+            <button type="button" className="missM" aria-label={`${L.missed.length} việc bị lỡ, dời vào giờ trống`} onClick={api.rescue}>
+              Dời {L.missed.length} việc lỡ
+            </button>
+          )}
         </div>
         <div className="calTools">
           {!mobile && (
@@ -358,7 +364,7 @@ export function LichView() {
         </div>
       </header>
       <GoogleBusyNotice date={selDay} blocks={L.busyBlocks} />
-      {!(mobile && view === 'm') && <NowText L={L} />}
+      {!mobile ? <NowText L={L} /> : view !== 'm' && L.live.length > 1 ? <NowText L={L} /> : null}
       {dayOver && (
         <button type="button" className="nt over" onClick={() => api.setSheet({ k: 'lighten', date: selDay })}>
           Hôm nay quá sức<u> · Nhẹ bớt</u>

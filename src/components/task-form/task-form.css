@@ -263,3 +263,5 @@
 /* form việc: chân là ô flex thường dưới thân cuộn, nội dung không bao giờ nằm dưới chân; đáy thân chừa 16px và mờ dần 14px */
 .tf-sheet .u-sheet-f{position:static;flex:none}
 .tf-sheet .u-sheet-b{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:16px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+/* kẻ mảnh giữa các phần (Khi nào · Thời lượng · Nhãn · Thêm chi tiết) để mắt chia nhóm; không kẻ trong từng phần */
+.tf>.u-field,.tf>.tf-fld{padding:14px 0}

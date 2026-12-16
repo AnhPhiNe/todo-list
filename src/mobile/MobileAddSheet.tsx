@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { create } from 'zustand';
 import { NewLabelSheet } from '../components/NewLabelSheet';
+import { ClockPair } from '../components/ClockPair';
 import {
   DUR_CHOICES,
   NO_PICKS,
@@ -275,9 +276,20 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
               </button>
             </header>
             {slot && (
-              <p className="tmCtx">
-                {WEEKDAY_NAME[weekday(at)]} {dm(at)} · {fmtClock(from)}
-              </p>
+              <div className="tmCtx tmWhen">
+                <span>
+                  {WEEKDAY_NAME[weekday(at)]} {dm(at)}
+                </span>
+                <ClockPair
+                  live
+                  from={from}
+                  dur={chips.duration}
+                  onChange={(s0, d0) => {
+                    setSlotStart(s0);
+                    if (d0 !== chips.duration) touch('dur', d0);
+                  }}
+                />
+              </div>
             )}
             <div className="tmInBox">
               <textarea
@@ -316,16 +328,19 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
               </>
             )}
             <div className="tmChips" role="group" aria-label="Thuộc tính việc">
-              <button
-                type="button"
-                className={'tmCh' + (chips.durationSet ? ' set' : '')}
-                aria-expanded={row === 'dur'}
-                aria-label={`Thời lượng ${durChipText(chips.duration)}, chạm để đổi`}
-                data-c="dur"
-                onClick={() => toggleRow('dur')}
-              >
-                <span>{durChipText(chips.duration)}</span>
-              </button>
+              {/* mở từ Lịch: thời lượng đã nằm ở hai ô giờ phía trên */}
+              {!slot && (
+                <button
+                  type="button"
+                  className={'tmCh' + (chips.durationSet ? ' set' : '')}
+                  aria-expanded={row === 'dur'}
+                  aria-label={`Thời lượng ${durChipText(chips.duration)}, chạm để đổi`}
+                  data-c="dur"
+                  onClick={() => toggleRow('dur')}
+                >
+                  <span>{durChipText(chips.duration)}</span>
+                </button>
+              )}
               <button
                 type="button"
                 className={'tmCh' + (label || chips.newLabel ? ' set' : '')}

@@ -98,10 +98,16 @@ describe('Trang Mục tiêu (mockup v2)', () => {
     fireEvent.click(within(detail()).getAllByRole('button', { name: 'Thêm việc' })[0]);
     const input = screen.getByLabelText('Thêm việc');
     fireEvent.change(input, { target: { value: 'Đề 9 2 giờ' } });
-    expect(screen.getByText(/Sẽ thêm/)).toHaveTextContent('Đề 9');
+    const durs = screen.getByRole('group', { name: 'Thời lượng (không bắt buộc)' });
+    expect(within(durs).getByRole('button', { name: '2 giờ' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.keyDown(input, { key: 'Enter' });
     const added = data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 9');
     expect(added?.duration).toBe(120);
+    // chọn chip thời lượng rồi gõ tên: việc nhận thời lượng của chip
+    fireEvent.click(within(durs).getByRole('button', { name: '30p' }));
+    fireEvent.change(input, { target: { value: 'Đề 11' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 11')?.duration).toBe(30);
     void ms;
     fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 9/ }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });

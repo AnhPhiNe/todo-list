@@ -113,4 +113,30 @@
 .hv-list,.hv-arch,.s3 .lst,.s3 .det,.vPanel,.calGrid,.lcTray .card{
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   background-color:color-mix(in srgb,var(--scrim) 80%,transparent)!important}
-.hv-list,.hv-arch,.gScroll,.s3,.v2pg{contain:paint}
+/* điện thoại: chi tiết Mục tiêu/Thói quen là lớp phủ kín màn hình, nền phải đặc để không lộ danh sách bên dưới */
+@media (max-width:900px){.s3 .det{background-color:color-mix(in srgb,var(--scrim) 97%,#000)!important}}
+/* giờ bắt đầu – kết thúc: hai ô nhỏ có viền, gõ tay 24h; thời lượng tự tính bên cạnh */
+.lc-tr{display:inline-flex;align-items:center;gap:8px;color:var(--dim)}
+.lc-clk{width:4.4em;min-height:40px;padding:0;border:1px solid #ffffff38;border-radius:10px;background:#ffffff0a;color:#fff;font:600 16px var(--sans);font-variant-numeric:tabular-nums;text-align:center}
+.lc-clk:focus{outline:none;border-color:var(--acc);background:#ffffff14}
+.lc-tr em{font-style:normal;font-size:13.5px;color:var(--dim)}
+/* thẻ giữa: chân bảng cùng nền với thẻ (trước đây tối hơn nên trông như tách rời) */
+.u-sheet--mid .u-sheet-f{background:transparent;border-top-color:transparent;padding-top:6px}
+/* ===== Thẻ nhãn dùng chung cho mọi form (Thêm/Sửa việc, menu việc, Thêm nhanh, Mục tiêu, Thói quen, Lịch) =====
+   nền nhạt theo màu nhãn + viền mảnh cùng màu; nhãn chọn: nền đậm hơn, viền rõ, chữ trắng đậm, dấu ✓ */
+.tf-cols,.lc-labs,.tmOpts:has(.tmLab){display:flex!important;flex-wrap:wrap;gap:8px!important;margin-left:0!important;grid-template-columns:none!important}
+.tmOpts:has(.tmLab){flex-wrap:nowrap}
+.tf-cols button[role=radio],.lc-labs button[role=radio],.tmOpts>button.tmLab,.tm-lab,.s3 .dtl button[role=radio]{
+  --lab:var(--c,var(--lc));display:inline-flex!important;align-items:center;gap:8px!important;flex:none!important;width:auto!important;max-width:100%;min-height:40px!important;padding:0 12px!important;border-radius:10px!important;
+  background:color-mix(in srgb,var(--lab) 14%,transparent)!important;border:1px solid transparent!important;color:#e9e1f0!important;font:500 14.5px var(--sans)!important}
+.tf-cols button[role=radio]:hover,.lc-labs button[role=radio]:hover,.tmOpts>button.tmLab:hover,.tm-lab:hover,.s3 .dtl button[role=radio]:hover{background:color-mix(in srgb,var(--lab) 22%,transparent)!important}
+.tf-cols button[aria-checked=true],.lc-labs button[aria-checked=true],.tmOpts>button.tmLab[aria-pressed=true],.tm-lab[aria-pressed=true],.s3 .dtl button[aria-pressed=true]{
+  background:color-mix(in srgb,var(--lab) 30%,transparent)!important;border-color:color-mix(in srgb,var(--lab) 70%,transparent)!important;color:#fff!important;font-weight:600!important}
+.lc-labs button[aria-checked=true]:after{content:'✓';font-size:13px;color:var(--lab)}
+.tf-cols .tf-tick,.tmTick,.tm-tick{width:15px!important;height:15px!important;margin-left:2px!important;stroke:var(--lab)!important}
+.tf-cols button[role=radio] span,.tmOpts .tmLab .lname{max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-cols .tf-newlab-btn,.lc-labs .plus,.tmOpts .acc,.tm-newlab{min-height:40px;padding:0 10px;border:0!important;border-radius:10px;background:none;color:var(--acc);font-weight:600}
+.tm-exp--labels{display:flex!important;flex-wrap:wrap;gap:8px}
+.lc-labs .plus{font-size:14.5px}
+/* điện thoại: tiêu đề mọi bảng cùng một cỡ serif (Thêm việc, Sửa việc, Mục tiêu mới, Thói quen mới…) — trừ menu việc dùng dòng nhỏ */
+@media (max-width:900px){.u-sheet--m:not(.lc-menu-m) .u-sheet-h h2{font:400 28px/1.15 var(--serif)}}
