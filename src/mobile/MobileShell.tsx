@@ -267,9 +267,6 @@ export function MobileShell() {
                   <Icon name="horizon" size={21} />
                 </button>
               )}
-              <button type="button" className="m-head-btn" aria-label="Tìm việc" onClick={() => setSearchOpen(true)}>
-                <MIcon name="search" size={21} />
-              </button>
               {sceneBtns && (
                 <button type="button" className="m-head-btn" aria-label="Ngắm cảnh" onClick={() => setNgam(true)}>
                   <MIcon name="eye" size={21} />
