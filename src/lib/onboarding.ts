@@ -51,7 +51,8 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     title: 'Tạo thói quen',
     tip: { desktop: 'Thêm một thói quen nhỏ muốn giữ mỗi tuần.', mobile: 'Thêm một thói quen nhỏ muốn giữ mỗi tuần.' },
     path: { desktop: '/thoi-quen', mobile: '/thoi-quen' },
-    target: { desktop: '[data-tour="habit-add"]', mobile: '[data-tour="habit-add"]' },
+    // máy tính: nút ở đầu trang đã ẩn, chỉ vào dòng "+ Thêm thói quen" trong danh sách (hoặc nút của trang trống)
+    target: { desktop: '[data-tour="habit-add-d"]', mobile: '[data-tour="habit-add"]' },
   },
 ];
 

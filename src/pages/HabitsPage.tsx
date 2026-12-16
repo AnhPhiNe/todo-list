@@ -224,7 +224,7 @@ export function HabitsPage() {
             <div className="empty">
               <h2>Chưa có thói quen nào</h2>
               <p>Gieo một thói quen nhỏ rồi tích mỗi ngày để lên chuỗi.</p>
-              <button type="button" className="btn" onClick={() => openModal(null)}>
+              <button type="button" className="btn" data-tour="habit-add-d" onClick={() => openModal(null)}>
                 <Icon name="plus" />
                 Thêm thói quen đầu tiên
               </button>
@@ -283,7 +283,7 @@ export function HabitsPage() {
                 ))}
               </div>
               <div className="addRow">
-                <button type="button" className="foldRow" onClick={() => openModal(null)}>
+                <button type="button" className="foldRow" data-tour="habit-add-d" onClick={() => openModal(null)}>
                   <Icon name="plus" />
                   Thêm thói quen
                 </button>
