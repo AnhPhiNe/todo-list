@@ -263,3 +263,7 @@
 /* form việc: chân là ô flex thường dưới thân cuộn, nội dung không bao giờ nằm dưới chân; đáy thân chừa 16px và mờ dần 14px */
 .tf-sheet .u-sheet-f{position:static;flex:none}
 .tf-sheet .u-sheet-b{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:16px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+/* bớt kẻ ngang: các phần cách nhau bằng khoảng trống và nhãn nhỏ, không kẻ giữa từng phần; chỉ giữ gạch chân ô tên */
+.tf>.u-field,.tf>.tf-fld{border-top:0;padding:10px 0}
+.tf-more{border-top:0}
+.tf-sheet .u-sheet-f{border-top-color:transparent}

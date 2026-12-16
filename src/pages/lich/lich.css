@@ -513,3 +513,10 @@ body.calDragging .hbar{display:none!important}
 .pg-lich.mob .calHead .headL{align-items:baseline}
 /* tháng trên điện thoại: số ngày luôn thẳng hàng ở trên, cây (nếu có) nằm dưới — ô không có cây không bị tụt số */
 @media (max-width:900px){.pg-lich.mob.vm .mCell{justify-content:flex-start;padding-top:6px}}
+/* menu việc (máy tính): không kẻ ngang từng dòng — các dòng là vùng bấm có nền khi rê; một khoảng thở thay cho đường kẻ */
+.u-sheet--mid .lc-acts{border-top:0;gap:2px;margin:0 -10px}
+.u-sheet--mid .lc-choice{min-height:44px;padding:6px 10px;border:0;border-radius:10px}
+.u-sheet--mid .lc-choice:hover{background:#ffffff10}
+.u-sheet--mid .lc-more{margin:0 -10px;padding:0 10px;border-radius:10px}
+.u-sheet--mid .lc-more>summary{min-height:40px}
+.u-sheet--mid .lc-more>summary:hover{color:var(--ink)}

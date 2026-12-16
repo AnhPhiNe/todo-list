@@ -120,3 +120,5 @@
 .lc-clk{width:4.4em;min-height:40px;padding:0;border:1px solid #ffffff38;border-radius:10px;background:#ffffff0a;color:#fff;font:600 16px var(--sans);font-variant-numeric:tabular-nums;text-align:center}
 .lc-clk:focus{outline:none;border-color:var(--acc);background:#ffffff14}
 .lc-tr em{font-style:normal;font-size:13.5px;color:var(--dim)}
+/* thẻ giữa: chân bảng cùng nền với thẻ (trước đây tối hơn nên trông như tách rời) */
+.u-sheet--mid .u-sheet-f{background:transparent;border-top-color:transparent;padding-top:6px}
