@@ -83,12 +83,13 @@ describe('Trang Thói quen (mockup v2)', () => {
     expect(within(dlg).getByLabelText('Tên thói quen')).toHaveValue('Uống đủ nước');
   });
 
-  it('chi tiết: 3 số, mốc, tuần này tích bù, heatmap 12 tuần, mục Thêm có xóa hai bước và Hoàn tác', () => {
+  it('chi tiết: 2 số (chuỗi kèm mốc, dài nhất), tuần này tích bù, heatmap 12 tuần, mục Thêm có xóa hai bước và Hoàn tác', () => {
     view();
     const first = habits()[0];
     const n = habits().length;
     const detail = screen.getByRole('complementary', { name: new RegExp(`^Chi tiết thói quen ${first.name}`) });
-    expect(within(detail).getByRole('progressbar', { name: 'Tiến độ tới mốc kế tiếp' })).toBeInTheDocument();
+    expect(within(detail).queryByRole('progressbar', { name: 'Tiến độ tới mốc kế tiếp' })).toBeNull();
+    expect(detail.querySelector('.stats .msLine')?.textContent).toMatch(/mốc/);
     expect(within(detail).getByRole('group', { name: /Tuần này/ })).toBeInTheDocument();
     expect(within(detail).getAllByRole('button', { pressed: false }).length).toBeGreaterThan(0);
     const grid = within(detail).getByRole('group', { name: /12 tuần gần nhất/ });

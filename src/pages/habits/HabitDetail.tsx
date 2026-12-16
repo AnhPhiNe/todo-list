@@ -1,6 +1,6 @@
 import { memo, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../components/Icon';
-import { longestStreak, matrix12, mondayOf, MATRIX_WEEKS, rate30, restLeft, streak, weekCount, weekStates, worstDay } from '../../lib/habits';
+import { longestStreak, matrix12, mondayOf, MATRIX_WEEKS, restLeft, streak, weekCount, weekStates, worstDay } from '../../lib/habits';
 import { MILESTONES, nextMilestoneFor } from '../../lib/habitTrends';
 import type { Goal, Habit, Label } from '../../store/types';
 import { Bar, Fold } from './s3';
@@ -28,7 +28,6 @@ interface Props {
 export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, today, open, confirmDelete, onBack, onEdit, onRequestDelete, onCancelDelete, onConfirmDelete, onToggleDay, onReminder, onOpenGoal }: Props) {
   const now = useMemo(() => streak(h, today), [h, today]);
   const best = useMemo(() => longestStreak(h, today), [h, today]);
-  const rate = useMemo(() => rate30(h, today), [h, today]);
   const rest = useMemo(() => restLeft(h, today), [h, today]);
   const worst = useMemo(() => worstDay(h, today), [h, today]);
   const rows = useMemo(() => matrix12(h, today), [h, today]);
@@ -74,7 +73,6 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
   };
 
   const ms = nextMilestoneFor(now);
-  const msPct = ms.reached ? 100 : now === 0 ? 0 : Math.max(8, Math.round(ms.progress * 100));
   const maxMilestone = MILESTONES[MILESTONES.length - 1];
   const msTitle = ms.reached ? (now > maxMilestone ? `Vượt mốc ${maxMilestone} ngày` : `Vừa chạm mốc ${ms.target} ngày`) : `Mốc ${ms.target} ngày`;
   const info = [`${h.perWeek} buổi/tuần`, h.at ? `nhắc ${h.at}` : '', goal ? goal.title : ''].filter(Boolean);
@@ -115,13 +113,16 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
         ))}
       </p>
 
+      {/* hai số: chuỗi hiện tại (kèm mốc kế tiếp) và kỷ lục — tỉ lệ đã có ở heatmap và "Tuần này" */}
       <div className="stats">
         <div className={now >= 7 ? 'hotn' : ''} title="Chuỗi hiện tại">
           <b>
             {now}
-            <small>ngày</small>
+            <small>ngày liền</small>
           </b>
-          <span>liền, đang giữ</span>
+          <span className="msLine" aria-label={`${msTitle}${ms.reached ? '' : `, còn ${ms.left} ngày`}`}>
+            {ms.reached ? `${msTitle} ✓` : `còn ${ms.left} tới mốc ${ms.target}`}
+          </span>
         </div>
         <div title="Chuỗi dài nhất">
           <b>
@@ -130,21 +131,6 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
           </b>
           <span>dài nhất</span>
         </div>
-        <div title="Tỉ lệ 30 ngày qua">
-          <b>
-            {rate}
-            <small>%</small>
-          </b>
-          <span>30 ngày</span>
-        </div>
-      </div>
-
-      <div className="ms" aria-label="Mốc kế tiếp">
-        <div className="top">
-          <span>{msTitle}</span>
-          <span>{ms.reached ? 'Đạt mốc ✓' : `còn ${ms.left} ngày`}</span>
-        </div>
-        <Bar pct={msPct} label="Tiến độ tới mốc kế tiếp" color="var(--peach)" />
       </div>
       {h.perWeek !== 7 && (
         <p className="note">

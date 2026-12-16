@@ -582,3 +582,7 @@
   .pg-habits .det>.stats{grid-column:2;grid-row:2 / span 2;align-self:end;margin-top:0;gap:0 30px}
   .pg-habits .det>.stats div{text-align:right}
 }
+/* chi tiết thói quen: còn 2 số */
+.s3 .stats .msLine{color:var(--soft)}
+.s3 .stats .hotn .msLine{color:color-mix(in srgb,var(--peach) 80%,#fff)}
+@media (max-width:900px){ .s3 .stats{grid-template-columns:repeat(2,minmax(0,1fr))} }
