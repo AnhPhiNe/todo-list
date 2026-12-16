@@ -395,7 +395,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
   it('render Tập trung, Thói quen (mở sheet 12 tuần), Mục tiêu, Thống kê và Nhật ký', async () => {
     const rFocus = await renderMobile('/tap-trung');
-    expect(await screen.findByRole('button', { name: 'Bắt đầu phiên' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Bắt đầu' })).toBeInTheDocument();
     rFocus.unmount();
 
     const rHab = await renderMobile('/thoi-quen');
