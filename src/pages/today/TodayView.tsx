@@ -7,6 +7,8 @@ import { TaskForm } from '../../components/task-form/TaskForm';
 import { CANH_LIST, canhGhiDe, canhHienTai, hieuUngCuaSettings, type HieuUng } from '../../lib/canh';
 import { greetingName } from '../../lib/greetingName';
 import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays } from '../../lib/time';
+import { parseQuickAdd } from '../../lib/quickadd';
+import { currentGoogleBusy } from '../../lib/googleCalendar';
 import { fmtHm, type DayTask } from '../../lib/todayState';
 import { isLive } from '../../lib/todayState';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
@@ -17,7 +19,9 @@ import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
 import { useTodayUi } from '../../store/todayUi';
 import { Garden } from './Garden';
-import { burstPetals } from './petals';
+import { DoneBar } from './DoneBar';
+import { Lake, LAKE_MAX } from './Lake';
+import { planIntoToday, slotToday } from './xepHomNay';
 import { HabitSheet } from './HabitSheet';
 import { DayListSheet, LightenSheet, ScenePanel, type DayFilter } from './TodaySheets';
 import { useToday } from './useToday';
@@ -103,19 +107,91 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [ngam, setNgam]);
 
+  // ----- Xong: việc cũ trượt mờ trái, việc kế tiếp nổi lên; thanh "Xong · tên việc  Hoàn tác" thay thông báo nổi -----
+  const workRef = useRef<HTMLDivElement>(null);
+  const lockUntil = useRef(0);
+  const [ghost, setGhost] = useState<string | null>(null);
+  const [workIn, setWorkIn] = useState(false);
+  const [pulse, setPulse] = useState<{ i: number; key: number } | null>(null);
+  const [bar, setBar] = useState<{ key: number; lead: string; name: string; hlen: number } | null>(null);
+  const [closed, setClosed] = useState(false);
+  const seq = useRef(0);
+  const motion = level !== 'off' && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const closeBar = useCallback(() => setBar(null), []);
+  useEffect(() => {
+    if (!ghost && !workIn) return;
+    const id = setTimeout(() => {
+      setGhost(null);
+      setWorkIn(false);
+    }, 520);
+    return () => clearTimeout(id);
+  }, [ghost, workIn]);
+  useEffect(() => {
+    if (!pulse) return;
+    const id = setTimeout(() => setPulse(null), 1600);
+    return () => clearTimeout(id);
+  }, [pulse]);
+  const showBar = (lead: string, name: string) => {
+    useStore.getState().dismissToast();
+    setBar({ key: ++seq.current, lead, name, hlen: useStore.getState().history.length });
+  };
+  const undoBar = () => {
+    const st = useStore.getState();
+    if (bar && st.history.length === bar.hlen) st.undo();
+    st.dismissToast();
+    setBar(null);
+    setPulse(null);
+    setGhost(null);
+    setWorkIn(false);
+    setClosed(false);
+  };
+
   const doneTask = useCallback(
     (id: string, from: Element | null) => {
       const t = m.byId.get(id);
       if (!t) return;
-      const next = t.status === 'done' ? 'scheduled' : 'done';
-      patchTask(id, { status: next }, next === 'done' ? 'Một bông hoa vừa nở!' : 'Đã mở lại việc');
-      if (next === 'done') {
-        haptic(14);
-        burstPetals(from ?? doneRef.current, level !== 'off');
+      if (t.status === 'done') {
+        patchTask(id, { status: 'scheduled' }, 'Đã mở lại việc');
+        return;
+      }
+      // chặn chạm lặp: nút Hoàn thành của việc mới nằm đúng chỗ ngón tay vừa bấm
+      if (Date.now() < lockUntil.current) return;
+      lockUntil.current = Date.now() + 700;
+      const main = from?.closest('.hn-work') ? workRef.current : null;
+      const snap = main && motion && main.querySelector('.hn-done') ? main.innerHTML.replace(/ data-tour="[^"]*"/g, '') : null;
+      patchTask(id, { status: 'done' }, 'Xong');
+      haptic(14);
+      showBar('Xong', t.title);
+      const n = m.doneCount + 1;
+      if (motion) {
+        setPulse({ i: Math.min(n, LAKE_MAX) - 1, key: ++seq.current });
+        if (snap) {
+          setGhost(snap);
+          setWorkIn(true);
+        }
       }
     },
-    [m.byId, patchTask, level],
+    [m.byId, m.doneCount, patchTask, motion],
   );
+
+  const addSeed = (text: string) => {
+    const st = useStore.getState();
+    const r = parseQuickAdd(text, { today: m.today, labels: st.data.labels, now: m.now });
+    if (!r.title) return;
+    const at = slotToday(st.data.tasks, m.today, m.now, r.duration ?? 30, currentGoogleBusy());
+    if (st.addQuickTask(r, m.today, at ?? undefined)) showBar('Đã thêm', r.title);
+  };
+  const planToday = () => {
+    const st = useStore.getState();
+    const inbox = st.data.tasks.filter((t) => t.status === 'inbox');
+    const plan = planIntoToday(inbox, st.data.tasks, m.today, m.now, currentGoogleBusy());
+    if (!plan.placed) {
+      st.say('Hôm nay không còn chỗ trống. Thử xếp sang ngày mai trong Hộp việc.');
+      return;
+    }
+    st.change(`Đã xếp ${plan.placed} việc vào hôm nay`, (d) => ({ ...d, tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)) }));
+    showBar('Đã xếp', `${plan.placed} việc vào hôm nay${plan.left ? `, ${plan.left} chưa vừa` : ''}`);
+  };
 
   const openList = (filter: DayFilter = 'all') => {
     setListFilter(filter);
@@ -136,6 +212,10 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     go: (p) => nav(p),
     ngam: () => setNgam(true),
     openScenes: () => setScenePanel(true),
+    close: () => setClosed(true),
+    tomorrow: () => nav(`/lich?v=d&date=${addDays(m.today, 1)}`),
+    seed: addSeed,
+    planToday,
   };
 
   const toggleSound = async () => {
@@ -172,10 +252,13 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     return () => window.removeEventListener('nhip:hn-key', on);
   }, [setNgam]);
 
+  const unscheduledN = data.tasks.filter((t) => t.status === 'inbox').length;
   const d = fromIso(m.today);
   const dateText = `${WEEKDAY_NAME[weekday(m.today)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
   const sceneLabel = CANH_LIST.find((c) => c.key === canh)?.ten ?? '';
   const first = m.key === 'lan-dau';
+  const inboxN = m.key === 'trong' ? unscheduledN : 0;
+  const khep = (m.key === 'xong' && closed) || (m.key === 'khuya' && !m.tasks.some((t) => t.status === 'scheduled'));
   const hello = m.key === 'khuya' ? 'Khuya rồi,' : m.key === 'xong' ? 'Thảnh thơi rồi,' : first ? `Chào ${name},` : HELLO[canh];
   const em = first ? 'mình là Nhịp.' : `${name} ơi.`;
 
@@ -207,7 +290,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   let nextTime: string | null = null;
   let nextClick: () => void = () => openList();
   let nextIcon: 'cal' | 'book' | 'clock' | 'sun' | 'inbox' = 'cal';
-  const unscheduled = data.tasks.filter((t) => t.status === 'inbox').length;
+  const unscheduled = unscheduledN;
   switch (m.key) {
     case 'lan-dau':
       nextKicker = 'Không gian';
@@ -258,7 +341,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const editing = editId ? <TaskForm taskId={editId} onClose={() => setEditId(null)} /> : null;
 
   return (
-    <div className="hn" data-state={m.key} data-mobile={mobile ? 'c' : undefined} data-ngam={ngam ? '1' : undefined} onClick={ngam ? () => setNgam(false) : undefined}>
+    <div className="hn" data-state={m.key} data-mobile={mobile ? 'c' : undefined} data-ngam={ngam ? '1' : undefined} data-bar={bar ? '1' : undefined} onClick={ngam ? () => setNgam(false) : undefined}>
       {!mobile && (
         <header className="hn-bar">
           <div className="hn-meta">
@@ -286,6 +369,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         </header>
       )}
 
+      <Lake count={m.doneCount} pulse={pulse} khep={khep} />
       <div className="hn-main">
         <section className="hn-hero">
           {mobile && (
@@ -318,8 +402,10 @@ export function TodayView({ mobile }: { mobile: boolean }) {
               </button>
             </p>
           )}
-          <div className="hn-work" id="work">
-            <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} />
+          <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>
+            <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} closed={closed} inboxN={inboxN} />
+            {ghost && <div className="hn-out" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ghost }} />}
+            {bar && <DoneBar lead={bar.lead} name={bar.name} barKey={bar.key} onUndo={undoBar} onClose={closeBar} />}
           </div>
         </section>
 

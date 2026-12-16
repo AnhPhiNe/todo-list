@@ -81,7 +81,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     vi.setSystemTime(new Date(new Date().setHours(10, 30, 0, 0)));
     useStore.setState({ data: emptyData() });
     await renderMobile();
-    const trigger = screen.getByRole('button', { name: 'Thêm việc' });
+    const trigger = screen.getByRole('button', { name: 'Thêm việc đầu tiên' });
     trigger.focus();
     fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Thêm việc' });

@@ -22,10 +22,20 @@ export interface WorkActions {
   go: (path: string) => void;
   ngam: () => void;
   openScenes: () => void;
+  /** Khép lại hôm nay (từ màn "Xong hết việc") */
+  close: () => void;
+  /** Xem/sang ngày mai trong Lịch */
+  tomorrow: () => void;
+  /** chạm một hạt giống ở màn trống: thêm việc ngay (có Hoàn tác) */
+  seed: (text: string) => void;
+  /** xếp các việc chưa có giờ vào chỗ trống hôm nay */
+  planToday: () => void;
 }
 
 const KHUYA_ROWS = 3;
 const SEEDS = ['Ôn TOEIC 19h30 45 phút', 'Đi bộ 18h30 30 phút', 'Đọc sách 21h 20 phút'];
+/** Hạt giống của màn trống: chạm là thêm việc vào hôm nay. */
+export const EMPTY_SEEDS = ['Học 20 từ vựng 20 phút', 'Đi bộ 15 phút', 'Gửi email cho thầy về đề cương'];
 
 
 /** "Đang diễn ra · 17:30 – 18:30" */
@@ -78,7 +88,23 @@ function FirstAdd({ today, now }: { today: string; now: number }) {
 }
 
 /** Khối việc chính: 9 trạng thái + "việc đầu tiên", chọn bởi stateOf (lib/todayState). */
-export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a: WorkActions; doneRef: RefObject<HTMLButtonElement | null>; mobile?: boolean }) {
+export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inboxN = 0 }: { m: TodayModel; a: WorkActions; doneRef: RefObject<HTMLButtonElement | null>; mobile?: boolean; closed?: boolean; inboxN?: number }) {
+  const lit = Math.min(6, m.doneCount);
+  const khepBlock = (
+    <>
+      <div className="hn-when">Khép lại hôm nay</div>
+      <h3 className="hn-title hn-title--one">{lit ? `Hôm nay hồ sáng ${lit}\u00a0đốm.` : 'Hôm nay hồ lặng. Mai thắp đốm đầu tiên.'}</h3>
+      <div className="hn-actions">
+        <Button onClick={a.tomorrow}>
+          Sang ngày mai
+          <Icon name="chevR" />
+        </Button>
+        <button type="button" className="hn-text" onClick={() => a.go('/nhat-ky')}>
+          Viết vài dòng
+        </button>
+      </div>
+    </>
+  );
   const c = m.chosen;
   const more = (id: string) => (
     <button type="button" className="hn-pen" aria-label="Sửa việc" title="Sửa việc" onClick={() => a.edit(id)}>
@@ -180,19 +206,7 @@ export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a:
           </div>
         </>
       ) : (
-        <>
-          <div className="hn-when">Ngủ ngon nhé</div>
-          <h3 className="hn-title">Hôm nay khép lại rồi.</h3>
-          <div className="hn-actions">
-            <Button icon="book" onClick={() => a.go('/nhat-ky')}>
-              Viết vài dòng
-            </Button>
-            <button type="button" className="hn-text" onClick={a.ngam}>
-              <Icon name="eye" />
-              Ngắm cảnh
-            </button>
-          </div>
-        </>
+        khepBlock
       );
     }
     case 'qua-tai': {
@@ -238,31 +252,54 @@ export function WorkBlock({ m, a, doneRef, mobile = false }: { m: TodayModel; a:
         </>
       ) : null;
     case 'trong':
-      return (
+      return inboxN > 0 ? (
         <>
-          <div className="hn-when">Hôm nay chưa có lịch</div>
-          <h3 className="hn-title">Mình bắt đầu từ đâu?</h3>
+          <h3 className="hn-title">{inboxN} việc chưa có giờ.</h3>
+          <p className="hn-lead">Nhịp xếp vào chỗ trống, bạn chỉnh lại sau.</p>
+          <div className="hn-actions">
+            <Button icon="cal" onClick={a.planToday}>
+              Xếp vào hôm nay
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <h3 className="hn-title">Hôm nay còn trống.</h3>
+          <p className="hn-lead">Thêm một việc, hoặc chạm một gợi ý.</p>
           <div className="hn-actions">
             <Button icon="plus" onClick={a.add}>
-              Thêm việc
+              Thêm việc đầu tiên
             </Button>
-            <button type="button" className="hn-text" onClick={() => a.focus(null)}>
-              Tập trung tự do
-            </button>
           </div>
+          <ul className="hn-seedrows">
+            {EMPTY_SEEDS.map((x) => (
+              <li key={x}>
+                <button type="button" onClick={() => a.seed(x)}>
+                  <Icon name="plus" />
+                  <span>{x}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="hn-text hn-free" onClick={() => a.focus(null)}>
+            Tập trung tự do
+          </button>
         </>
       );
     case 'xong':
-      return (
+      return closed ? (
+        khepBlock
+      ) : (
         <>
-          <div className="hn-when">Nhật ký hôm nay</div>
-          <h3 className="hn-title">Hôm nay có gì đáng nhớ?</h3>
-          <div className="hn-actions">
-            <Button icon="book" onClick={() => a.go('/nhat-ky')}>
-              Viết vài dòng
+          <div className="hn-when">{m.doneCount}/{m.total} việc đã xong</div>
+          <h3 className="hn-title">Xong hết việc hôm nay.</h3>
+          <div className="hn-actions hn-end">
+            <Button icon="moon" onClick={a.close}>
+              Khép lại hôm nay
             </Button>
-            <button type="button" className="hn-text" onClick={a.ngam}>
-              Ngắm cảnh
+            <button type="button" className="hn-text" onClick={a.tomorrow}>
+              Xem ngày mai
+              <Icon name="chevR" />
             </button>
           </div>
         </>

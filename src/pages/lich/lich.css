@@ -467,3 +467,10 @@ body.calDragging .hbar{display:none!important}
   .ev.lane .plus{display:block;font:600 13px/1 var(--sans);color:#fff9f1}
 }
 .trayList.more{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 44px),transparent)}
+
+/* Lịch trống: một dòng mờ giữa lưới, không chặn chạm (Đợt D) */
+.gHint{position:sticky;top:42%;height:0;z-index:3;pointer-events:none;overflow:visible}
+.gHint p{position:absolute;left:56px;right:0;top:-12px;margin:0;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;font-size:15px;color:#d8cfe3;opacity:.78}
+.gHint svg.i{flex:none;width:16px;height:16px}
+.pg-lich.mob .gHint p{left:50px;right:6px;font-size:14.5px}
+@media (max-width:360px){.pg-lich.mob .gHint p{left:44px;right:2px;font-size:13px;gap:6px;white-space:nowrap}.pg-lich.mob .gHint svg.i{width:14px;height:14px}}
