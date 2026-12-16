@@ -133,7 +133,6 @@ describe('Lịch (dùng chung)', () => {
     load([mk('t', { title: 'Soạn email', status: 'inbox', date: undefined, start: undefined, duration: 30 })]);
     const user = userEvent.setup();
     renderLich('/lich?v=d');
-    await user.click(screen.getByRole('button', { name: /^Chưa xếp giờ/ }));
     await user.click(screen.getByRole('button', { name: 'Xếp giờ “Soạn email”' }));
     const dlg = screen.getByRole('dialog', { name: 'Xếp giờ' });
     expect(within(dlg).getByText('Nhịp gợi ý')).toBeInTheDocument();

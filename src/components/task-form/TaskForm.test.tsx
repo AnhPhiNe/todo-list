@@ -960,7 +960,6 @@ describe('TaskForm: điểm gắn trên Lịch và Hộp việc', () => {
     expect(screen.getByRole('dialog', { name: 'Sửa việc' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Hủy' }));
 
-    await user.click(screen.getByRole('button', { name: /^Chưa xếp giờ/ }));
     await user.click(screen.getByRole('button', { name: 'Sửa “Gọi điện xác nhận”' }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
     expect((within(dlg).getByLabelText('Tên việc') as HTMLInputElement).value).toBe('Gọi điện xác nhận');

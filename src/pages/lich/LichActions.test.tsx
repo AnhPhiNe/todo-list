@@ -78,7 +78,6 @@ describe('Lịch · bảng Trùng giờ, Đẩy việc sau xuống', () => {
     load([mk('b', { title: 'Việc B', start: 600, duration: 30 }), mk('t', { title: 'Từ khay', status: 'inbox', date: undefined, start: undefined, duration: 45 })]);
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
-    await user.click(screen.getByRole('button', { name: /^Chưa xếp giờ/ }));
     const item = document.querySelector<HTMLElement>('.ti[data-tray="t"]')!;
     stubPoint([colOf()]);
     pointer('pointerdown', item, 900, 10);

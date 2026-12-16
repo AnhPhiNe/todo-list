@@ -135,7 +135,7 @@ export function useLich() {
   }, [linkedDay, linkedTask]);
   const [early, setEarly] = useState(false);
   const [late, setLate] = useState(false);
-  const [trayOpen, setTrayOpen] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(true);
   const [selId, setSelId] = useState<string | null>(null);
   const [sheet, setSheetState] = useState<LichSheet>(null);
   const { slot: newSlot, preview: newPreview, open: openDraft, close: closeDraftBase, setPreview: setDraftPreview } = useCalendarDraft();

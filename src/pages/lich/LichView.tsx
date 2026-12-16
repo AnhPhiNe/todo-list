@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useMedia } from '../../lib/useMedia';
 import { createPortal } from 'react-dom';
 import { TaskForm } from '../../components/task-form/TaskForm';
 import { GoogleBusyNotice } from '../../components/GoogleBusyNotice';
@@ -309,7 +310,13 @@ export function LichView() {
     : ([['d', 'Ngày'], ['w', '7 ngày'], ['m', 'Tháng']] as const);
   const liftId = drag && 'id' in drag.item ? drag.item.id : null;
   const overDay = pv?.k === 'mo' ? (pv.date ?? null) : null;
-  const trayOpen = L.trayOpen && !mobile;
+  // máy tính: Ngày và 7 ngày mặc định mở khay Chưa xếp giờ (để kéo việc vào lưới); Tháng mặc định đóng. Mỗi kiểu nhớ riêng lựa chọn của người dùng.
+  // màn hẹp (≤1180px): 7 ngày cần đủ chỗ cho 7 cột nên khay mặc định đóng
+  const narrow = useMedia('(max-width: 1180px)');
+  const [monthTray, setMonthTray] = useState(false);
+  const [narrowWeekTray, setNarrowWeekTray] = useState(false);
+  const weekNarrow = view === 'w' && narrow;
+  const trayOpen = !mobile && (view === 'm' ? monthTray : weekNarrow ? narrowWeekTray : L.trayOpen);
   const dayOver = view === 'd' && mobile && dayLoad(L.evsOn(selDay), selDay, td, L.now) > CAP;
 
   return (
@@ -336,7 +343,7 @@ export function LichView() {
             aria-expanded={mobile ? undefined : trayOpen}
             aria-label={`${UNSCHEDULED_TITLE}, ${tray.length} việc`}
             data-tour="tray"
-            onClick={() => (mobile ? api.setSheet({ k: 'tray' }) : api.setTrayOpen((v) => !v))}
+            onClick={() => (mobile ? api.setSheet({ k: 'tray' }) : view === 'm' ? setMonthTray((v) => !v) : weekNarrow ? setNarrowWeekTray((v) => !v) : api.setTrayOpen((v) => !v))}
           >
             <Icon name="inbox" />
             {!mobile && <span>{UNSCHEDULED_TITLE}</span>}
