@@ -113,4 +113,10 @@
 .hv-list,.hv-arch,.s3 .lst,.s3 .det,.vPanel,.calGrid,.lcTray .card{
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   background-color:color-mix(in srgb,var(--scrim) 80%,transparent)!important}
-.hv-list,.hv-arch,.gScroll,.s3,.v2pg{contain:paint}
+/* điện thoại: chi tiết Mục tiêu/Thói quen là lớp phủ kín màn hình, nền phải đặc để không lộ danh sách bên dưới */
+@media (max-width:900px){.s3 .det{background-color:color-mix(in srgb,var(--scrim) 97%,#000)!important}}
+/* giờ bắt đầu – kết thúc: hai ô nhỏ có viền, gõ tay 24h; thời lượng tự tính bên cạnh */
+.lc-tr{display:inline-flex;align-items:center;gap:8px;color:var(--dim)}
+.lc-clk{width:4.4em;min-height:40px;padding:0;border:1px solid #ffffff38;border-radius:10px;background:#ffffff0a;color:#fff;font:600 16px var(--sans);font-variant-numeric:tabular-nums;text-align:center}
+.lc-clk:focus{outline:none;border-color:var(--acc);background:#ffffff14}
+.lc-tr em{font-style:normal;font-size:13.5px;color:var(--dim)}

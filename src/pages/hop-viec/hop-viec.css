@@ -284,7 +284,7 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 @media (max-width:900px){
   .hv{display:block;overflow-y:auto;padding:14px 14px calc(66px + max(8px,env(safe-area-inset-bottom)) + 40px)}
   .hv-main{max-width:none}
-  .hv-ttl h1{font-size:40px}
+  .hv-ttl h1{font-size:30px}
   .hv-sum{font-size:14.5px}
   .hv-views{display:none}
   .hv-list,.hv-arch{padding:2px 6px 8px;border-radius:22px}
@@ -331,7 +331,7 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 }
 @media (max-width:360px){
   .hv{padding-left:10px;padding-right:10px}
-  .hv-ttl h1{font-size:36px}
+  .hv-ttl h1{font-size:30px}
   /* màn rất nhỏ: bỏ dấu + trang trí, nút Thêm chỉ còn biểu tượng để ô gõ không bị hẹp */
   .hv-cap{gap:6px;padding-left:12px}
   .hv-cap .hv-capgo{width:44px;min-width:44px;padding:0}
@@ -427,13 +427,4 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
   .hv-empty .hv-seeds button{justify-content:flex-start;gap:12px;min-height:48px;padding:0 4px;border-radius:0;border-top:1px solid #ffffff22;color:#f1ebf4;font-size:15.5px;text-align:left}
   .hv-empty .hv-seeds button svg{flex:none;color:var(--acc)}
   .hv-empty .hv-seeds button .hv-sm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-}
-/* máy tính, xem danh sách: phần đầu (tiêu đề, tab, ô thêm việc) đứng yên; chỉ danh sách cuộn bên trong.
-   Trước đây cả trang cuộn vài chục px rồi chạm đáy nên phần đầu giật lên xuống. */
-@media (min-width:901px){
-  .hv.v-list{overflow:hidden;padding-bottom:24px;grid-template-rows:minmax(0,1fr)}
-  .hv.v-list .hv-main{min-height:0;max-height:100%}
-  .hv.v-list .hv-main>.hv-list,.hv.v-list .hv-main>.hv-arch{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
-  .hv.v-list .hv-side{position:static;max-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
-  .hv.v-list .hv-side::-webkit-scrollbar{display:none}
 }

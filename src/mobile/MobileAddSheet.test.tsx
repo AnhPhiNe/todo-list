@@ -117,11 +117,12 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     expect(box()).toHaveFocus();
   });
 
-  it('mở từ Lịch: có dòng khung giờ, chỉ 3 chip (ẩn ngày), nút "Thêm lúc HH:MM"', async () => {
+  it('mở từ Lịch: hai ô giờ bắt đầu – kết thúc, chỉ chip nhãn và gấp, nút "Thêm lúc HH:MM"', async () => {
     await openFromLich();
     const group = sheet().getByRole('group', { name: 'Thuộc tính việc' });
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['30 phút', 'Nhãn', 'Gấp']);
-    expect(screen.getByText(/ \d{1,2}\/\d{1,2} · \d\d:\d\d$/)).toBeInTheDocument();
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Nhãn', 'Gấp']);
+    expect((sheet().getByLabelText('Giờ bắt đầu') as HTMLInputElement).value).toMatch(/^\d\d:\d\d$/);
+    expect(sheet().getByText('30p')).toBeInTheDocument();
     type('Họp nhóm');
     expect(sheet().getByRole('button', { name: /^Thêm lúc \d\d:\d\d$/ })).toBeEnabled();
   });
@@ -238,8 +239,9 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   it('Lịch: thêm xong bảng còn mở, giờ nối đuôi việc trước, chip nhãn và thời lượng được nhớ', async () => {
     await openFromLich();
     const before = (sheet().getByRole('button', { name: /^Thêm lúc/ }).textContent ?? '').replace('Thêm lúc ', '');
-    fireEvent.click(chip(/^Thời lượng/));
-    fireEvent.click(sheet().getByRole('button', { name: '45' }));
+    const [h, m] = before.split(':').map(Number);
+    const end = h * 60 + m + 45;
+    fireEvent.change(sheet().getByLabelText('Giờ kết thúc'), { target: { value: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}` } });
     fireEvent.click(chip(/^Nhãn/));
     fireEvent.click(sheet().getByRole('button', { name: 'Học tập' }));
     type('Ôn bài');
@@ -247,7 +249,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     const t = tasks().find((x) => x.title === 'Ôn bài')!;
     expect(t).toMatchObject({ status: 'scheduled', duration: 45, labelId: 'hoc', date: today() });
     expect(box()).toHaveValue('');
-    expect(chip(/^Thời lượng/)).toHaveTextContent('45 phút');
+    expect(sheet().getByText('45p')).toBeInTheDocument();
     expect(chip(/^Nhãn/)).toHaveTextContent('Học tập');
     const next = (sheet().getByRole('button', { name: /^Thêm lúc/ }).textContent ?? '').replace('Thêm lúc ', '');
     expect(next).not.toBe(before);

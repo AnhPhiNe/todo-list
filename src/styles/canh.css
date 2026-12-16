@@ -64,3 +64,5 @@ html[data-canh] body{background:var(--scrim)}
 
 /* ---------- SceneFx: canvas hiệu ứng đè lên tranh, không chặn chạm ---------- */
 .sfx{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
+/* điện thoại: hiệu ứng cảnh nằm trên tranh nhưng dưới nội dung trang (.m-layer vẽ sau nên nổi lên trên) */
+.m-stage>.sfx{z-index:0}

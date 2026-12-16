@@ -45,7 +45,7 @@
 .s3 .sgm.full button{min-height:48px}
 
 /* ô nhập có viền */
-.s3 .inp{display:block;width:100%;min-height:48px;padding:0 14px;border:1px solid #ffffff38;border-radius:10px;background:#ffffff0a;color:#fff;font:500 16px DM,sans-serif;box-sizing:border-box}
+.s3 .inp{display:block;width:100%;min-height:48px;padding:0 14px;border:1px solid #ffffff38;border-radius:10px;background:#ffffff0a;color:#fff;font:500 16px var(--sans);box-sizing:border-box}
 .s3 .inp::placeholder{color:#ffffff7a}
 .s3 .inp:focus{outline:none;border-color:var(--peach);background:#ffffff12}
 .s3 .inp.big{min-height:54px;font-size:18px;font-weight:600}
@@ -153,7 +153,7 @@
 .s3 .prog span{flex:none;font-size:14.5px;color:var(--soft);font-variant-numeric:tabular-nums}
 .s3 .sec{margin-top:24px;padding-top:6px;border-top:1px solid var(--hair)}
 .s3 .sec>.eyebrow{display:flex;align-items:center;justify-content:space-between;min-height:42px}
-.s3 .sec>.eyebrow em{font:500 13px DM,sans-serif;letter-spacing:0;text-transform:none;color:var(--dim)}
+.s3 .sec>.eyebrow em{font:500 13px var(--sans);letter-spacing:0;text-transform:none;color:var(--dim)}
 .s3 .back{display:none}
 
 /* bước tiếp theo: một dòng */
@@ -189,7 +189,7 @@
 .s3 .fld .hint{margin-top:8px;font-size:14px;line-height:1.45;color:var(--dim)}
 .s3 .fld .hint.w{color:#ffc29a}
 .s3 .fld .hint b{font-weight:600;color:var(--soft)}
-.s3 .fld .opt{margin-left:8px;font:400 12.5px DM,sans-serif;letter-spacing:0;text-transform:none;color:#ffffff8c}
+.s3 .fld .opt{margin-left:8px;font:400 12.5px var(--sans);letter-spacing:0;text-transform:none;color:#ffffff8c}
 .s3 .tryRow{display:flex;flex-wrap:wrap;align-items:center;gap:0 2px;margin:8px 0 0 -12px;font-size:14px;color:var(--dim)}
 .s3 .tryRow span{padding-left:12px}
 .s3 .tryRow .tbtn{min-height:44px;font-size:14.5px;font-weight:500;color:var(--peach)}
@@ -223,7 +223,7 @@
 .s3 .stats{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:0 36px;margin-top:20px}
 .s3 .stats div b{display:block;font:400 34px/1.1 var(--serif,Georgia,serif);color:#fff8ee;font-variant-numeric:tabular-nums}
 .s3 .stats div span{display:block;margin-top:4px;font-size:13.5px;color:var(--dim)}
-.s3 .stats div b small{font:500 16px DM,sans-serif;color:var(--dim);margin-left:3px}
+.s3 .stats div b small{font:500 16px var(--sans);color:var(--dim);margin-left:3px}
 .s3 .stats .hotn b{color:var(--peach)}
 .s3 .ms{margin-top:18px}
 .s3 .ms .top{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:14.5px;color:var(--soft)}
@@ -535,5 +535,16 @@
 .s3 .durRow .durIn input{width:3.2em;min-width:0;border:0;background:none;color:#fff;font:inherit;text-align:right;outline:none}
 .s3 .durRow .durIn span{font-weight:500;font-size:14px;color:var(--soft)}
 .s3 .addIn{flex-wrap:wrap}
-.s3 .addPv{flex-basis:100%;margin:6px 0 0 2px;font-size:13px;color:var(--dim)}
-.s3 .addPv b{color:var(--peach);font-weight:600}
+/* ô thêm việc trong chặng: hàng thời lượng nhỏ, không bắt buộc (chạm lại để bỏ); gõ kèm "2 giờ" trong tên cũng được */
+.s3 .addDur{flex-basis:100%;display:flex;align-items:center;gap:2px;margin:6px 0 0;min-width:0}
+.s3 .addDurL{margin-right:6px;font-size:12.5px;color:var(--dim)}
+.s3 .addDur button{min-height:34px;padding:0 10px;border-radius:8px;color:var(--soft);font:500 14px var(--sans)}
+.s3 .addDur button:hover{background:#ffffff12}
+.s3 .addDur button[aria-pressed=true]{background:#ffffff26;color:#fff;font-weight:650}
+.s3 .addDurX{margin-left:6px;padding:0 10px;min-height:34px;display:inline-flex;align-items:center;border-radius:8px;background:#ffffff26;color:#fff;font-weight:650;font-size:14px}
+@media (max-width:900px){.s3 .addDur button{min-height:40px}}
+/* nút biểu tượng/nút chính trong Mục tiêu, Thói quen: không để reset ".s3 button" đẩy biểu tượng lệch trái */
+.s3 .u-ibtn,.s3-sheet .u-ibtn,.s3 .u-btn,.s3-sheet .u-btn{justify-content:center;align-content:center}
+.s3 .addDur button{white-space:nowrap}
+@media (max-width:360px){.s3 .addDurL{display:none}.s3 .addDur button{padding:0 9px}}
+.s3 .week button:disabled:hover,.s3 button:disabled:hover{background:none}

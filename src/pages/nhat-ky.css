@@ -95,7 +95,8 @@
 .v2pg .nkRw:hover{background:var(--fill)}
 
 @media (max-width:900px){
-  .v2pg .nkChips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .v2pg .nkChips{flex-wrap:wrap;gap:0 16px}
+  .v2pg .nkChips button{min-height:38px}
   .nkTitle h2{font-size:25px}
   .nkMood{gap:4px;margin-top:4px}
   .nkMood .fc{width:40px;height:40px}
