@@ -301,6 +301,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc báo cáo thử', status: 'scheduled', date: today() });
   });
   it('bảng Lịch trình hôm nay có Thêm việc và Xếp lại ở nhóm Đã lỡ', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(new Date().setHours(15, 0, 0, 0)));
     await renderMobile('/hom-nay');
     fireEvent.click(screen.getByRole('button', { name: /việc đã xong/ }));
     const sheet = within(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' }));

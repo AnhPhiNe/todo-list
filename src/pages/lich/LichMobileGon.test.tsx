@@ -75,3 +75,33 @@ describe('Lịch trên điện thoại: Menu Lịch của việc', () => {
     expect(tk('b').start).toBe(660);
   });
 });
+
+describe('Lịch trên điện thoại: 3 ngày', () => {
+  afterEach(() => vi.useRealTimers());
+  it('bấm 3 ngày từ Ngày hôm nay: bắt đầu từ ngày đang chọn (16, 17, 18), vuốt dời 3 ngày', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0));
+    load([]);
+    Object.defineProperty(window, 'matchMedia', { writable: true, value: (q: string) => ({ matches: q === MOBILE_Q, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) });
+    render(
+      <MemoryRouter initialEntries={['/lich']}>
+        <LichPage />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector('.range')!.textContent).toMatch(/16 tháng 12/);
+    fireEvent.click(screen.getByRole('tab', { name: '3 ngày' }));
+    expect(document.querySelector('.range')!.textContent).toBe('16 – 18 tháng 12');
+    // dải tuần: đúng 3 ngày 16, 17, 18 nằm trong một dải nền liền, ngày chọn (16) được đánh dấu
+    const strip = document.querySelector<HTMLElement>('.strip7')!;
+    const pressed = [...strip.querySelectorAll('button[aria-pressed=true] b')].map((b) => b.textContent);
+    expect(pressed).toEqual(['16', '17', '18']);
+    const band = strip.querySelector<HTMLElement>('.band')!;
+    expect(band.style.getPropertyValue('--span')).toBe('3');
+    expect(strip.querySelectorAll('.band')).toHaveLength(1);
+    expect(strip.querySelector('button.isSel')!.textContent).toContain('16');
+    // vuốt/mũi tên dời đúng 3 ngày
+    fireEvent.touchStart(document.querySelector('.pg-lich')!, { touches: [{ clientX: 250, clientY: 300, identifier: 1 }] });
+    fireEvent.touchEnd(document.querySelector('.pg-lich')!, { changedTouches: [{ clientX: 100, clientY: 305, identifier: 1 }] });
+    expect(document.querySelector('.range')!.textContent).toBe('19 – 21 tháng 12');
+  });
+});

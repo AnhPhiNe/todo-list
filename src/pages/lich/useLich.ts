@@ -494,6 +494,11 @@ export function useLich() {
       closeDraft();
       setSheetState({ k: 'add', date, start, ...(duration ? { duration } : {}) });
     },
+    /** Bảng Thêm việc ở giờ trống đầu tiên của một ngày (Tháng: "Chưa có việc · Thêm việc"). */
+    openAddFree: (date: IsoDate) => {
+      const { td: t0, now: n0 } = L.current;
+      actions.openAdd(date, nextFreeIn(blockedOnLatest(date), date, t0, n0, 30) ?? 540);
+    },
     /** Thêm việc ở giờ trống kế tiếp hôm nay đủ 30 phút, hết chỗ thì 20:00 (phím N, menu ⋯, ?them=1). */
     openNew: () => {
       const { td: t0, now: n0 } = L.current;

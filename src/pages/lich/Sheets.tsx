@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
 import { MoveRepeatEditor } from '../../components/RepeatPicker';
@@ -537,9 +537,25 @@ function PlaceSheet({ L, id }: { L: Lich; id: string }) {
 /* ---------- khay chưa xếp giờ (mobile) ---------- */
 export function TrayList({ L }: { L: Lich }) {
   const { api, td, tray } = L;
+  // còn việc bên dưới (khung cuộn) thì mờ dần ở đáy để người dùng biết cuộn được
+  const listRef = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', check);
+      ro?.disconnect();
+    };
+  }, [tray.length]);
   if (!tray.length) return <p className="emptyTray">Mọi việc đã có giờ. Mặt hồ phẳng lặng.</p>;
   return (
-    <ul className="trayList">
+    <ul ref={listRef} className={'trayList' + (more ? ' more' : '')}>
       {tray.map((t) => (
         <li
           key={t.id}
