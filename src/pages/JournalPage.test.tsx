@@ -1,100 +1,183 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { resetDraftsFromStorage } from '../store/journal';
 import { useStore } from '../store/store';
+import type { JournalEntry } from '../store/types';
 import { JournalPage } from './JournalPage';
 
 const pin = (date: string, minute: number) => window.history.replaceState(null, '', `/nhat-ky?d=${date}&t=${minute}`);
+const page = () => (
+  <MemoryRouter>
+    <JournalPage />
+  </MemoryRouter>
+);
+const setJournal = (journal: JournalEntry[]) => useStore.setState({ data: { ...useStore.getState().data, journal } });
 
 beforeEach(() => {
   localStorage.clear();
   resetDraftsFromStorage();
   pin('2026-11-22', 1300);
   useStore.getState().resetDemo();
-  useStore.setState({ data: { ...useStore.getState().data, journal: [] } });
+  setJournal([]);
 });
 
 describe('trang Nhật ký', () => {
-  it('chưa có nhật ký nào: hiện trạng thái trống và vào thẳng phần viết', () => {
-    render(<JournalPage />);
+  it('chưa có nhật ký nào: trạng thái trống, vào thẳng phần viết, Lưu khóa kèm một dòng lý do', () => {
+    render(page());
     expect(screen.getByText('Các trang bạn viết sẽ nằm ở đây.')).toBeInTheDocument();
-    expect(screen.getByText('Buổi tối của bạn thế nào?')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Hôm nay · CN 22\/11$/ })).toBeInTheDocument();
+    expect(screen.getByText('Chỉ bạn đọc · Trợ lý không xem')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
+    expect(screen.getByText('Chọn một gương mặt trước')).toBeInTheDocument();
+    expect(screen.queryByText('Các ngày trước')).toBeNull();
   });
 
-  it('gọn chữ: không còn câu gợi ý thừa, phím tắt chỉ hiện khi đang gõ', () => {
-    render(<JournalPage />);
-    expect(screen.queryByText(/góc lặng/)).toBeNull();
-    expect(screen.queryByText(/Chạm vào gương mặt/)).toBeNull();
-    expect(screen.queryByText(/Enter để qua câu tiếp/)).toBeNull();
-    const ta = screen.getByLabelText(/Điều nhỏ nào hôm nay/);
-    act(() => ta.focus());
-    expect(screen.getByText(/Enter để qua câu tiếp/)).toBeInTheDocument();
-    act(() => ta.blur());
-    expect(screen.queryByText(/Enter để qua câu tiếp/)).toBeNull();
-    expect(screen.getByRole('group', { name: 'Cảm xúc hôm nay' })).toHaveAttribute('aria-describedby');
+  it('ba vùng chữ Vui, Vướng, Mai; Viết thêm gập; phím tắt chỉ hiện khi đang gõ', () => {
+    render(page());
+    expect(screen.getByLabelText('Vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm nay khiến bạn vui…');
+    expect(screen.getByLabelText('Vướng')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mai')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Viết thêm')).toBeNull();
+    expect(screen.queryByText(/Ctrl\+Enter/)).toBeNull();
+    const vui = screen.getByLabelText('Vui');
+    act(() => vui.focus());
+    expect(screen.getByText(/Ctrl\+Enter lưu/)).toBeInTheDocument();
+    act(() => vui.blur());
+    expect(screen.queryByText(/Ctrl\+Enter/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Viết thêm/ }));
+    expect(screen.getByLabelText('Viết thêm')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Cảm xúc hôm nay' })).toBeInTheDocument();
   });
 
-  it('chọn cảm xúc, viết, khép lại, rồi hoàn tác thì chữ vẫn còn', () => {
-    render(<JournalPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ổn' }));
+  it('chọn cảm xúc, viết, lưu, rồi hoàn tác thì chữ vẫn còn', () => {
+    render(page());
+    fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
     expect(screen.getByText(/giữ đúng nhịp của riêng mình/)).toBeInTheDocument();
-    const ta = screen.getByLabelText(/Điều nhỏ nào hôm nay/);
-    fireEvent.change(ta, { target: { value: 'Xong việc sớm' } });
-    // chưa khép: chưa vào nhật ký, mới là nháp
+    fireEvent.change(screen.getByLabelText('Vui'), { target: { value: 'Xong việc sớm' } });
+    // chưa lưu: chưa vào nhật ký, mới là nháp
     expect(useStore.getState().data.journal).toHaveLength(0);
     expect(screen.getByText('Nháp tự lưu trên máy')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Khép lại hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(useStore.getState().data.journal).toEqual([{ date: '2026-11-22', mood: 3, answers: ['Xong việc sớm', '', ''] }]);
-    expect(screen.getByText('Đã lưu ✓')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lưu cập nhật' })).toBeDisabled();
+    expect(screen.getByText(/Đã khép lại ✓/)).toBeInTheDocument();
     act(() => useStore.getState().undo());
     expect(useStore.getState().data.journal).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: /Câu trước/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Câu trước/ }));
-    expect(screen.getByLabelText(/Điều nhỏ nào hôm nay/)).toHaveValue('Xong việc sớm');
+    expect(screen.getByLabelText('Vui')).toHaveValue('Xong việc sớm');
   });
 
-  it('chưa chọn cảm xúc thì không lưu', () => {
-    render(<JournalPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Muốn viết tự do?' }));
-    fireEvent.change(screen.getByLabelText('Viết tự do'), { target: { value: 'chỉ chữ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Khép lại hôm nay' }));
+  it('Viết thêm lưu vào phần ghi chú tự do', () => {
+    render(page());
+    fireEvent.click(screen.getByRole('radio', { name: 'Tuyệt' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Viết thêm/ }));
+    fireEvent.change(screen.getByLabelText('Viết thêm'), { target: { value: 'Một ngày dài' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(useStore.getState().data.journal).toEqual([{ date: '2026-11-22', mood: 4, answers: [], free: 'Một ngày dài' }]);
+  });
+
+  it('chưa chọn cảm xúc thì Ctrl+Enter nhắc thay vì lưu; phím 1–5 chọn cảm xúc', () => {
+    render(page());
+    const vui = screen.getByLabelText('Vui');
+    fireEvent.change(vui, { target: { value: 'chỉ chữ' } });
+    fireEvent.keyDown(vui, { key: 'Enter', ctrlKey: true, keyCode: 13 });
     expect(useStore.getState().data.journal).toHaveLength(0);
     expect(useStore.getState().toast?.message).toMatch(/Chọn một gương mặt/);
+    const group = screen.getByRole('radiogroup', { name: 'Cảm xúc hôm nay' });
+    fireEvent.keyDown(within(group).getByRole('radio', { name: 'Mệt' }), { key: '5' });
+    expect(screen.getByRole('radio', { name: 'Tuyệt' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.keyDown(vui, { key: 'Enter', ctrlKey: true, keyCode: 13 });
+    expect(useStore.getState().data.journal).toEqual([{ date: '2026-11-22', mood: 4, answers: ['chỉ chữ', '', ''] }]);
   });
 
-  it('Enter đang chốt chữ bằng bộ gõ không làm qua câu', () => {
-    render(<JournalPage />);
-    const ta = screen.getByLabelText(/Điều nhỏ nào hôm nay/);
-    fireEvent.keyDown(ta, { key: 'Enter', keyCode: 229, isComposing: true });
-    expect(screen.getByText('Câu 1 trên 3')).toBeInTheDocument();
-    fireEvent.keyDown(ta, { key: 'Enter', keyCode: 13 });
-    expect(screen.getByText('Câu 2 trên 3')).toBeInTheDocument();
+  it('Enter qua ô tiếp, Enter đang chốt chữ bằng bộ gõ thì không qua', () => {
+    render(page());
+    const vui = screen.getByLabelText('Vui');
+    act(() => vui.focus());
+    fireEvent.keyDown(vui, { key: 'Enter', keyCode: 229, isComposing: true });
+    expect(document.activeElement).toBe(vui);
+    fireEvent.keyDown(vui, { key: 'Enter', keyCode: 13 });
+    expect(document.activeElement).toBe(screen.getByLabelText('Vướng'));
+  });
+
+  it('gợi ý "+ Xong việc đúng hạn" thêm vào ô Vui', () => {
+    render(page());
+    fireEvent.click(screen.getByRole('button', { name: '+ Xong việc đúng hạn' }));
+    expect(screen.getByLabelText('Vui')).toHaveValue('Xong việc đúng hạn');
+  });
+
+  it('lịch tâm trạng: chạm một ngày hiện tóm tắt một dòng, Đọc mở trang, Sửa và Xóa có hoàn tác', () => {
+    setJournal([
+      { date: '2026-11-21', mood: 4, answers: ['Chạy liền 7 km', 'Ngủ ít', 'Gửi bản nháp'] },
+      { date: '2026-11-19', mood: 1, answers: ['Trời mưa ở nhà đọc sách', '', ''] },
+    ]);
+    render(page());
+    fireEvent.click(within(screen.getByRole('region', { name: 'Lịch tâm trạng' })).getByRole('button', { name: /21 tháng 11.*Tuyệt/ }));
+    const pick = document.querySelector('.nkPick') as HTMLElement;
+    expect(within(pick).getByText('Chạy liền 7 km')).toBeInTheDocument();
+    fireEvent.click(within(pick).getByRole('button', { name: /Đọc/ }));
+    expect(screen.getByRole('heading', { name: 'Thứ Bảy 21/11' })).toBeInTheDocument();
+    expect(screen.getByText('Ngủ ít')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa trang này' }));
+    expect(screen.getByLabelText('Vui')).toHaveValue('Chạy liền 7 km');
+    expect(screen.getByRole('button', { name: 'Lưu trang này' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: /Chạy liền 7 km/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa trang này' }));
+    expect(useStore.getState().data.journal.map((e) => e.date)).toEqual(['2026-11-19']);
+    act(() => useStore.getState().undo());
+    expect(useStore.getState().data.journal.map((e) => e.date)).toEqual(['2026-11-21', '2026-11-19']);
+  });
+
+  it('ngày cũ chưa viết: Viết bù mở khung viết cho đúng ngày đó', () => {
+    setJournal([{ date: '2026-11-21', mood: 3, answers: ['a', '', ''] }]);
+    render(page());
+    fireEvent.click(within(screen.getByRole('region', { name: 'Lịch tâm trạng' })).getByRole('button', { name: /20 tháng 11.*chưa viết/ }));
+    fireEvent.click(within(document.querySelector('.nkPick') as HTMLElement).getByRole('button', { name: /Viết bù/ }));
+    expect(screen.getByRole('heading', { name: 'Viết bù T6 20/11' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Mệt' }));
+    fireEvent.change(screen.getByLabelText('Vui'), { target: { value: 'Bù' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu trang này' }));
+    expect(useStore.getState().data.journal.find((e) => e.date === '2026-11-20')).toMatchObject({ mood: 0, answers: ['Bù', '', ''] });
+  });
+
+  it('Các ngày trước: sáu dòng rồi Xem thêm; lọc theo tâm trạng gom trong nút Lọc', () => {
+    const list: JournalEntry[] = Array.from({ length: 9 }, (_, i) => ({ date: `2026-11-${String(21 - i).padStart(2, '0')}`, mood: i % 2 ? 4 : 1, answers: [`Ngày thứ ${i}`, '', ''] }));
+    setJournal(list);
+    render(page());
+    const sec = screen.getByRole('region', { name: 'Các ngày trước' });
+    expect(within(sec).getAllByRole('listitem')).toHaveLength(6);
+    fireEvent.click(within(sec).getByRole('button', { name: 'Xem thêm 3' }));
+    expect(within(sec).getAllByRole('listitem')).toHaveLength(9);
+    fireEvent.click(within(sec).getByRole('button', { name: 'Thu gọn' }));
+    fireEvent.click(within(sec).getByRole('button', { name: 'Lọc' }));
+    fireEvent.click(within(sec).getByRole('button', { name: /Lọc ngày Tuyệt/ }));
+    expect(within(sec).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(sec).getByRole('button', { name: /^Lọc · Tuyệt/ })).toBeInTheDocument();
   });
 
   it('qua nửa đêm: sang ngày mới, nháp của hôm qua vẫn còn trong danh sách', () => {
-    render(<JournalPage />);
-    expect(screen.getByText(/22 tháng 11/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hơi chán' }));
-    fireEvent.change(screen.getByLabelText(/Điều nhỏ nào hôm nay/), { target: { value: 'dở dang' } });
+    render(page());
+    expect(screen.getByRole('heading', { name: /22\/11/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Hơi chán' }));
+    fireEvent.change(screen.getByLabelText('Vui'), { target: { value: 'dở dang' } });
     // sau nửa đêm nhưng trước 4 giờ sáng vẫn còn là trang hôm qua: đang gõ không bị đổi trang
     pin('2026-11-23', 5);
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    expect(screen.getByText(/22 tháng 11/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Điều nhỏ nào hôm nay/)).toHaveValue('dở dang');
+    expect(screen.getByRole('heading', { name: /22\/11/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Vui')).toHaveValue('dở dang');
     // qua 4 giờ sáng thì sang ngày mới
     pin('2026-11-23', 250);
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    expect(screen.getByText(/23 tháng 11/)).toBeInTheDocument();
-    expect(screen.getByText('Khuya rồi, hôm nay của bạn thế nào?')).toBeInTheDocument();
-    expect(screen.getByText('Nháp chưa khép')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Điều nhỏ nào hôm nay/)).toHaveValue('');
+    expect(screen.getByRole('heading', { name: /23\/11/ })).toBeInTheDocument();
+    expect(screen.getByText('Nháp')).toBeInTheDocument();
+    expect(screen.getByLabelText('Vui')).toHaveValue('');
     // mở lại nháp hôm qua: chữ còn nguyên
-    fireEvent.click(screen.getByText('“dở dang”'));
-    expect(screen.getByLabelText(/Điều nhỏ nào hôm đó/)).toHaveValue('dở dang');
+    fireEvent.click(screen.getByRole('button', { name: /nháp chưa khép/ }));
+    expect(screen.getByLabelText('Vui')).toHaveValue('dở dang');
+    expect(screen.getByLabelText('Vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm đó khiến bạn vui…');
   });
 });

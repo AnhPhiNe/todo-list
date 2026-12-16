@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { dayLabel, draftDiffers, draftIsEmpty, journalDay, streak } from '../lib/journal';
-import type { IsoDate } from '../lib/time';
+import { fmtG, periodOf, totalsOf } from '../lib/recap';
+import { fromIso, WEEKDAY_NAME, WEEKDAY_SHORT, type IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { deleteEntry, resetDraftsFromStorage, useDrafts } from '../store/journal';
 import { useAuth } from '../store/auth';
@@ -10,11 +10,17 @@ import { Compose } from './journal/Compose';
 import { Glyph, LOCK } from './journal/parts';
 import { PastColumn } from './journal/PastColumn';
 import { ReadView } from './journal/ReadView';
+import './recap/base.css';
 import './nhat-ky.css';
 
-/** Trang Nhật ký: khép lại ngày bằng một cảm xúc và vài dòng, xem lại và sửa các ngày đã viết. */
+const p2 = (n: number) => String(n).padStart(2, '0');
+const wd = (d: IsoDate) => (fromIso(d).getDay() + 6) % 7;
+const dm = (d: IsoDate) => `${p2(fromIso(d).getDate())}/${p2(fromIso(d).getMonth() + 1)}`;
+
+/** Trang Nhật ký cho cả máy tính và điện thoại: khép lại ngày bằng một cảm xúc và vài dòng, xem lại và sửa các ngày đã viết. */
 export function JournalPage() {
-  const entries = useStore((s) => s.data.journal);
+  const data = useStore((s) => s.data);
+  const entries = data.journal;
   const signedIn = useAuth((s) => Boolean(s.user));
   const { today: clockToday, now } = useClock();
   // trước 4 giờ sáng vẫn là ngày hôm qua (đang khuya, chưa đi ngủ), để chữ đang gõ không bị đổi sang trang mới
@@ -25,7 +31,8 @@ export function JournalPage() {
   const [sel, setSel] = useState<IsoDate | null>(null);
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState<number | null>(null);
-  const mainRef = useRef<HTMLElement>(null);
+  const [peek, setPeek] = useState<IsoDate | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     resetDraftsFromStorage(td);
@@ -43,13 +50,19 @@ export function JournalPage() {
   const writeDate = shown && writing ? shown : td;
 
   useEffect(() => {
-    if (mainRef.current) mainRef.current.scrollTop = 0;
+    if (rootRef.current) rootRef.current.scrollTop = 0;
   }, [shown, writing]);
 
   const pick = (date: IsoDate) => {
     setSel(date === td ? null : date);
+    setPeek(date);
     // ngày đã qua chưa có trang nào: mở thẳng khung viết bù
     setEditing(date !== td && !entries.some((e) => e.date === date));
+  };
+  const goToday = () => {
+    setSel(null);
+    setEditing(false);
+    setPeek(null);
   };
 
   const todayEntry = entries.find((e) => e.date === td);
@@ -61,55 +74,68 @@ export function JournalPage() {
       if (!selDate) return;
       const d = drafts[selDate];
       if (d && draftDiffers(d, selEntry, selDate)) return;
-      setSel(null);
-      setEditing(false);
+      goToday();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
 
+  // dòng tóm tắt ngày hôm nay: 3 việc · 1g20 · 3/5 thói quen
+  const summary = useMemo(() => {
+    const t = totalsOf(data, periodOf('ngay', td, 0), td);
+    if (!t.any) return null;
+    return `${t.done} việc · ${fmtG(t.minutes)}${t.habitTotal ? ` · ${t.habitMet}/${t.habitTotal} thói quen` : ''}`;
+  }, [data, td]);
+
+  const title = (d: IsoDate) => `${WEEKDAY_NAME[wd(d)]} ${dm(d)}`;
+  const short = (d: IsoDate) => `${WEEKDAY_SHORT[wd(d)]} ${dm(d)}`;
+  const writeTitle = writeDate === td ? `Hôm nay · ${short(td)}` : `${entries.some((e) => e.date === writeDate) ? 'Sửa' : 'Viết bù'} ${short(writeDate)}`;
+
   return (
-    <div className="pg-journal" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Nhật ký" sub={shown ? dayLabel(shown) : undefined}>
-        <span className="chip" title={signedIn ? 'Nhật ký được đồng bộ riêng tư trong tài khoản của bạn' : 'Nhật ký chỉ lưu trên máy của bạn'}>
-          <Glyph d={LOCK} />
-          {signedIn ? 'Đồng bộ riêng tư' : 'Riêng tư trên máy'}
-        </span>
-      </PageHeader>
-      <div className="body">
-        <PastColumn
-          entries={entries}
-          drafts={drafts}
-          today={td}
-          selected={shown}
-          filter={filter}
-          onFilter={setFilter}
-          onPick={pick}
-        />
-        <section className="main" ref={mainRef} aria-label="Khép lại ngày">
-          {reading && selEntry ? (
-            <ReadView
-              entry={selEntry}
-              hasDraft={!!selDraft && draftDiffers(selDraft, selEntry, selEntry.date)}
-              onBack={() => pick(td)}
-              onEdit={() => setEditing(true)}
-              onDelete={() => {
-                deleteEntry(selEntry.date, `Đã xóa trang ${dayLabel(selEntry.date)}`);
-                setSel(null);
-              }}
-            />
-          ) : (
-            <Compose
-              key={writeDate}
-              date={writeDate}
-              isToday={writeDate === td}
-              entry={writeDate === td ? todayEntry : selEntry}
-              now={now}
-              streakDays={streak(entries, td)}
-              onLeave={() => setEditing(false)}
-            />
-          )}
-        </section>
+    <div className="v2pg pg-journal" ref={rootRef}>
+      <div className="v2in">
+        <header className="vHead">
+          <h1>Nhật ký</h1>
+          <p className="lock" title={signedIn ? 'Nhật ký được đồng bộ riêng tư trong tài khoản của bạn' : 'Nhật ký chỉ lưu trên máy của bạn'}>
+            <Glyph d={LOCK} size={15} />
+            Chỉ bạn đọc · Trợ lý không xem
+          </p>
+        </header>
+        <div style={{ height: 16 }} />
+        <div className="vPanel">
+          <div className="vCols">
+            <div aria-label="Khép lại ngày">
+              {reading && selEntry ? (
+                <ReadView
+                  entry={selEntry}
+                  title={title(selEntry.date)}
+                  hasDraft={!!selDraft && draftDiffers(selDraft, selEntry, selEntry.date)}
+                  onBack={goToday}
+                  onEdit={() => setEditing(true)}
+                  onDelete={() => {
+                    deleteEntry(selEntry.date, `Đã xóa trang ${dayLabel(selEntry.date)}`);
+                    goToday();
+                  }}
+                />
+              ) : (
+                <Compose
+                  key={writeDate}
+                  date={writeDate}
+                  isToday={writeDate === td}
+                  entry={writeDate === td ? todayEntry : selEntry}
+                  streakDays={streak(entries, td)}
+                  title={writeTitle}
+                  summary={writeDate === td ? summary : null}
+                  onLeave={() => setEditing(false)}
+                  onBack={goToday}
+                />
+              )}
+            </div>
+            <div>
+              <PastColumn entries={entries} drafts={drafts} today={td} selected={shown} peek={peek} onPeek={setPeek} filter={filter} onFilter={setFilter} onPick={pick} />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
