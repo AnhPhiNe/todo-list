@@ -412,3 +412,19 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 /* ba tab cùng hàng tab, hàng lọc và ô thêm việc: khung danh sách đứng yên khi đổi tab */
 .hv .hv-list,.hv .hv-arch{margin-top:8px}
 .hv-ranh-sum{color:#f1e7da;font-size:14.5px}
+
+/* Hộp việc trống (Đợt D): trên điện thoại gọn như mockup: thuyền nhỏ, câu tối đa 2 dòng, bỏ dòng Mẹo, hạt giống là hàng chữ có dấu + */
+.hv-empty .hv-sm{display:none}
+@media (max-width:900px){
+  .hv-empty:not(.clean){padding:10px 14px 6px;background:none;box-shadow:none}
+  .hv-empty:not(.clean) .hv-boat{width:96px;height:54px}
+  .hv-empty:not(.clean) h3{font-size:26px;margin:2px 0 6px}
+  .hv-empty:not(.clean) p{font-size:15.5px;line-height:1.45;max-width:24em;margin:0 auto 12px;text-wrap:balance}
+  .hv-empty .hv-lg{display:none}
+  .hv-empty .hv-sm{display:inline}
+  .hv-empty .hv-q{display:none}
+  .hv-empty .hv-seeds{align-items:stretch;margin:6px 0 0;text-align:left}
+  .hv-empty .hv-seeds button{justify-content:flex-start;gap:12px;min-height:48px;padding:0 4px;border-radius:0;border-top:1px solid #ffffff22;color:#f1ebf4;font-size:15.5px;text-align:left}
+  .hv-empty .hv-seeds button svg{flex:none;color:var(--acc)}
+  .hv-empty .hv-seeds button .hv-sm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}

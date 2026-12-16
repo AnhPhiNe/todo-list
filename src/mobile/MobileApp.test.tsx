@@ -67,9 +67,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     const draft = { mood: 3, answers: ['Bản đang viết', '', ''] as [string, string, string], free: '' };
     setDraft(date, draft);
     await renderMobile('/nhat-ky');
-    fireEvent.click(await screen.findByRole('button', { name: /Ký ức/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Trang cần khôi phục/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa trang nhật ký này' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Trang cần khôi phục/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa trang này' }));
     expect(useStore.getState().data.journal).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
     expect(useStore.getState().data.journal).toEqual([saved]);
@@ -81,7 +80,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     vi.setSystemTime(new Date(new Date().setHours(10, 30, 0, 0)));
     useStore.setState({ data: emptyData() });
     await renderMobile();
-    const trigger = screen.getByRole('button', { name: 'Thêm việc' });
+    const trigger = screen.getByRole('button', { name: 'Thêm việc đầu tiên' });
     trigger.focus();
     fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Thêm việc' });
@@ -395,12 +394,12 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
   it('render Tập trung, Thói quen (mở sheet 12 tuần), Mục tiêu, Thống kê và Nhật ký', async () => {
     const rFocus = await renderMobile('/tap-trung');
-    expect(await screen.findByRole('button', { name: 'Bắt đầu phiên' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Bắt đầu' })).toBeInTheDocument();
     rFocus.unmount();
 
     const rHab = await renderMobile('/thoi-quen');
     const h0 = useStore.getState().data.habits[0];
-    fireEvent.click(await screen.findByText(h0.name));
+    fireEvent.click((await screen.findAllByText(h0.name))[0]);
     expect(screen.getByText(/12 tuần gần nhất/i)).toBeInTheDocument();
     rHab.unmount();
 
@@ -409,68 +408,24 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     rGoals.unmount();
 
     const rStats = await renderMobile('/thong-ke');
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Khoảng thời gian' }), { target: { value: '30' } });
-    expect(screen.getByText(/So với 30 ngày trước:/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Nhìn lại' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tháng' }));
+    expect(screen.getByRole('tab', { name: 'Tháng' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/^Tháng \d+\/\d{4}$/)).toBeInTheDocument();
     rStats.unmount();
 
     useStore.setState(({ data }) => ({ data: { ...data, journal: [] } }));
     await renderMobile('/nhat-ky');
     const memBefore = useStore.getState().data.journal.length;
-    fireEvent.click(await screen.findByRole('button', { name: /Tiếp tục/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Khép lại hôm nay/i }));
-    expect(useStore.getState().data.journal.length).toBe(memBefore);
-    expect(screen.getByText('Chọn cảm xúc hôm nay trước khi lưu nhé.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ổn' }));
-    fireEvent.click(screen.getByRole('button', { name: /Khép lại hôm nay/i }));
+    const save = await screen.findByRole('button', { name: 'Lưu' });
+    expect(save).toBeDisabled();
+    expect(screen.getByText('Chọn một gương mặt trước')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(useStore.getState().data.journal.length).toBe(memBefore + 1);
   });
 
-  it('cho phép vuốt ngang đổi tab ở Thống kê, Nhật ký, Mục tiêu và vuốt thẻ ở Hộp việc Từng việc', async () => {
-    const rStats = await renderMobile('/thong-ke');
-    const stPanel = await screen.findByRole('tabpanel');
-    fireEvent.pointerDown(stPanel, { pointerId: 1, clientX: 280, clientY: 200, button: 0, isPrimary: true });
-    fireEvent.pointerUp(stPanel, { pointerId: 1, clientX: 160, clientY: 204 });
-    expect(screen.getByRole('tab', { name: 'Kế hoạch' })).toHaveAttribute('aria-selected', 'true');
-    const stPanel2 = screen.getByRole('tabpanel');
-    fireEvent.pointerDown(stPanel2, { pointerId: 2, clientX: 280, clientY: 200, button: 0, isPrimary: true });
-    fireEvent.pointerUp(stPanel2, { pointerId: 2, clientX: 160, clientY: 205 });
-    expect(screen.getByRole('tab', { name: 'Thói quen' })).toHaveAttribute('aria-selected', 'true');
-    const stPanel3 = screen.getByRole('tabpanel');
-    fireEvent.pointerDown(stPanel3, { pointerId: 3, clientX: 120, clientY: 200, button: 0, isPrimary: true });
-    fireEvent.pointerUp(stPanel3, { pointerId: 3, clientX: 240, clientY: 204 });
-    expect(screen.getByRole('tab', { name: 'Kế hoạch' })).toHaveAttribute('aria-selected', 'true');
-    rStats.unmount();
-
-    const rGoals = await renderMobile('/muc-tieu');
-    const firstTitle = (await screen.findByRole('heading', { level: 2 })).textContent ?? '';
-    const goalBody = document.querySelector('.m-goal-swipe') as HTMLElement;
-    expect(goalBody).toBeTruthy();
-    fireEvent.pointerDown(goalBody, { pointerId: 4, clientX: 280, clientY: 220, button: 0, isPrimary: true });
-    fireEvent.pointerUp(goalBody, { pointerId: 4, clientX: 160, clientY: 224 });
-    expect(screen.getByRole('heading', { level: 2 }).textContent).not.toBe(firstTitle);
-    const goalBody2 = document.querySelector('.m-goal-swipe') as HTMLElement;
-    fireEvent.pointerDown(goalBody2, { pointerId: 5, clientX: 120, clientY: 220, button: 0, isPrimary: true });
-    fireEvent.pointerUp(goalBody2, { pointerId: 5, clientX: 240, clientY: 222 });
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(firstTitle);
-    rGoals.unmount();
-
-    const rJournal = await renderMobile('/nhat-ky');
-    const jInput = await screen.findByPlaceholderText(/Viết vài dòng/i);
-    // Vuốt trên textarea không chuyển tab
-    fireEvent.pointerDown(jInput, { pointerId: 6, clientX: 280, clientY: 240, button: 0, isPrimary: true });
-    fireEvent.pointerUp(jInput, { pointerId: 6, clientX: 140, clientY: 242 });
-    expect(screen.getByPlaceholderText(/Viết vài dòng/i)).toBeInTheDocument();
-    // Vuốt trên phần thân ngoài chuyển sang Ký ức, rồi vuốt phải về lại Hôm nay
-    const jScroll = document.querySelector('.m-scroll-area') as HTMLElement;
-    fireEvent.pointerDown(jScroll, { pointerId: 7, clientX: 280, clientY: 160, button: 0, isPrimary: true });
-    fireEvent.pointerUp(jScroll, { pointerId: 7, clientX: 140, clientY: 164 });
-    expect(screen.getByText('Tâm trạng 4 tuần')).toBeInTheDocument();
-    const memScroll = document.querySelector('.m-scroll-area') as HTMLElement;
-    fireEvent.pointerDown(memScroll, { pointerId: 8, clientX: 120, clientY: 180, button: 0, isPrimary: true });
-    fireEvent.pointerUp(memScroll, { pointerId: 8, clientX: 250, clientY: 182 });
-    expect(screen.getByPlaceholderText(/Viết vài dòng/i)).toBeInTheDocument();
-    rJournal.unmount();
+  it('cho phép vuốt thẻ ở Hộp việc Từng việc', async () => {
 
     await renderMobile('/hop-viec');
     fireEvent.click(await screen.findByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));

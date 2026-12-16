@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { TimeInput } from '../../components/DateTimeFields';
 import { Icon } from '../../components/Icon';
-import { useDialogFocus } from '../../components/useDialogFocus';
 import { goalOfHabit, MAX_NAME, restPerWeek } from '../../lib/habits';
 import { isRealEnter } from '../../lib/keys';
 import { fmtClock, parseClockLoose } from '../../lib/time';
 import type { HabitForm as Form, HabitResult } from '../../store/habits';
 import type { Goal, Habit, Label } from '../../store/types';
+import { Sheet } from '../../ui/Sheet';
+import { Fld, Fold, LabelChips, PickRow, Seg } from './s3';
 
 interface Props {
   /** null = thói quen mới */
@@ -16,32 +16,36 @@ interface Props {
   /** có thì cho chọn mục tiêu thói quen giúp đạt */
   goals?: Goal[];
   defaultLabelId: string;
-  /** trả về lỗi (hiện ngay trong hộp thoại) hoặc thành công (hộp thoại tự đóng) */
+  /** tên điền sẵn khi tạo mới (chạm gợi ý ở trang trống) */
+  initialName?: string;
+  /** trả về lỗi (hiện ngay trong form) hoặc thành công (form tự đóng) */
   onSubmit: (form: Form) => HabitResult;
+  /** có thì hiện "Xóa thói quen" ở form Sửa (hỏi lại một lần) */
+  onDelete?: () => void;
   onClose: () => void;
 }
 
-const PERS = [1, 2, 3, 4, 5, 6, 7];
+const PERS = [1, 2, 3, 4, 5, 6, 7].map((n) => [String(n), String(n)] as const);
 
-/** Hộp thoại kính căn giữa thêm hoặc sửa thói quen: tên, nhãn, số buổi mỗi tuần, giờ nhắc và mục tiêu. Enter lưu, Esc đóng. */
-export function HabitFormModal({ habit, labels, goals, defaultLabelId, onSubmit, onClose }: Props) {
-  const [name, setName] = useState(habit?.name ?? '');
+/** Form Thói quen mới / Sửa: hộp giữa màn hình (máy tính) hoặc bảng trượt dưới (điện thoại). Enter lưu, Esc đóng. */
+export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialName, onSubmit, onDelete, onClose }: Props) {
+  const [name, setName] = useState(habit?.name ?? initialName ?? '');
   const [labelId, setLabelId] = useState(habit?.labelId ?? defaultLabelId);
   const [perWeek, setPerWeek] = useState(habit?.perWeek ?? 5);
   const [at, setAt] = useState(habit ? (habit.at ?? '') : '07:00');
   const [atResetKey, setAtResetKey] = useState(0);
   const [goalId, setGoalId] = useState(() => (habit && goals ? (goalOfHabit(habit, goals)?.id ?? '') : ''));
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const atRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useDialogFocus(true, onClose, nameRef);
 
-  // chỉ hiện ô Mục tiêu khi có mục tiêu đang theo đuổi (hoặc thói quen đang gắn với một mục tiêu)
+  // chỉ hiện mục Mục tiêu khi có mục tiêu đang theo đuổi (hoặc thói quen đang gắn với một mục tiêu)
   const goalChoices = (goals ?? []).filter((g) => !g.done || g.id === goalId);
-  const activeColor = labels.find((l) => l.id === labelId)?.color ?? '#7CE3B0';
 
   const save = () => {
-    // đọc trực tiếp giá trị đang gõ ở ô giờ (nếu là text) để không bỏ sót lỗi giờ sai khi bấm Lưu ngay chưa blur
+    // đọc trực tiếp giá trị đang gõ ở ô giờ để không bỏ sót lỗi giờ sai khi bấm Lưu ngay chưa blur
     let finalAt = at;
     if (atRef.current && atRef.current.type === 'text') {
       const raw = atRef.current.value.trim();
@@ -72,153 +76,126 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, onSubmit,
   };
 
   const rest = restPerWeek(perWeek);
+  const goalName = goalChoices.find((g) => g.id === goalId)?.title;
+  const title = habit ? 'Sửa thói quen' : 'Thói quen mới';
 
-  return createPortal(
-    <div className="pg-habits" style={{ display: 'contents' }}>
-      <div
-        className="hscrim"
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-      >
-        <div
-          ref={dialogRef}
-          className="hmod"
-          role="dialog"
-          aria-modal="true"
-          aria-label={habit ? 'Sửa thói quen' : 'Thói quen mới'}
-          tabIndex={-1}
-          onKeyDown={onKey}
-        >
-          <div className="hmod-top">
-            <div className="hmod-hd">
-              <h4>
-                <i className="hmod-dot" style={{ background: activeColor }} aria-hidden="true" />
-                {habit ? 'Sửa thói quen' : 'Thói quen mới'}
-              </h4>
-              <button type="button" className="nx" aria-label="Đóng" onClick={onClose}>
-                <Icon name="x" size={16} />
-              </button>
-            </div>
-            <label className="sr-only" htmlFor="hf-name">
-              Tên
-            </label>
-            <input
-              ref={nameRef}
-              id="hf-name"
-              className="hmod-big"
-              value={name}
-              maxLength={MAX_NAME}
-              placeholder="Tên thói quen, vd: Chạy bộ 3 km"
-              autoComplete="off"
-              aria-invalid={error?.field === 'name'}
-              onChange={(e) => {
-                setName(e.target.value);
+  return (
+    <Sheet
+      open
+      tall
+      title={title}
+      className="s3-sheet"
+      onClose={onClose}
+      initialFocus={nameRef}
+      footer={
+        <div className="s3 s3f">
+          <button type="button" className="btn" onClick={save}>
+            {habit ? 'Lưu' : 'Thêm thói quen'}
+          </button>
+          <button type="button" className="tbtn" onClick={onClose}>
+            Hủy
+          </button>
+        </div>
+      }
+    >
+      <div className="s3" onKeyDown={onKey}>
+        <Fld label="Tên thói quen">
+          <input
+            ref={nameRef}
+            className="inp big"
+            value={name}
+            maxLength={MAX_NAME}
+            placeholder="Tên thói quen, vd: Chạy bộ 3 km"
+            aria-label="Tên thói quen"
+            autoComplete="off"
+            aria-invalid={error?.field === 'name'}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (error) setError(null);
+            }}
+          />
+        </Fld>
+
+        <Fld label="Số buổi mỗi tuần" hint={rest === 0 ? 'Mỗi ngày, không có ngày nghỉ.' : <>Được nghỉ <b>{rest} ngày</b> mỗi tuần mà không mất chuỗi.</>}>
+          <Seg label="Số buổi mỗi tuần" items={PERS} value={String(perWeek)} onPick={(k) => setPerWeek(+k)} />
+        </Fld>
+
+        <Fld label="Giờ nhắc">
+          <div className="inWrap">
+            <TimeInput
+              key={atResetKey}
+              ref={atRef}
+              id="hf-at"
+              className="inp t"
+              value={at}
+              placeholder="Không nhắc"
+              aria-label="Giờ nhắc"
+              aria-invalid={error?.field === 'at'}
+              onChange={(v) => {
+                setAt(v);
                 if (error) setError(null);
               }}
             />
-          </div>
-
-          <div className="hmod-body">
-            <div>
-              <span className="hmod-lbl">Nhãn</span>
-              <div className="pj" role="group" aria-label="Nhãn">
-                {labels.map((l) => (
-                  <button key={l.id} type="button" className={l.id === labelId ? 'on' : ''} aria-pressed={l.id === labelId} onClick={() => setLabelId(l.id)}>
-                    <i style={{ background: l.color }} aria-hidden="true" />
-                    {l.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="hmod-lbl">Số lần mỗi tuần</span>
-              <div className="per" role="group" aria-label="Số lần mỗi tuần">
-                {PERS.map((n) => (
-                  <button key={n} type="button" className={n === perWeek ? 'on' : ''} aria-pressed={n === perWeek} onClick={() => setPerWeek(n)}>
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <div className="pnote">{rest === 0 ? 'Mỗi ngày, không có ngày nghỉ.' : `Được nghỉ ${rest} ngày mỗi tuần mà không mất chuỗi.`}</div>
-            </div>
-
-            <div className={goalChoices.length > 0 ? 'hmod-2col' : undefined}>
-              <div>
-                <label className="hmod-lbl" htmlFor="hf-at">
-                  Giờ nhắc
-                </label>
-                <div className={'htime-wrap' + (error?.field === 'at' ? ' invalid' : '')}>
-                  <TimeInput
-                    key={atResetKey}
-                    ref={atRef}
-                    id="hf-at"
-                    value={at}
-                    placeholder="Không nhắc"
-                    aria-invalid={error?.field === 'at'}
-                    onChange={(v) => {
-                      setAt(v);
-                      if (error) setError(null);
-                    }}
-                  />
-                  {at && (
-                    <button type="button" className="htime-clr" aria-label="Xóa giờ nhắc" title="Xóa giờ nhắc" onClick={clearTime}>
-                      <Icon name="x" size={13} />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {goalChoices.length > 0 && (
-                <div>
-                  <label className="hmod-lbl" htmlFor="hf-goal">
-                    Giúp đạt mục tiêu
-                  </label>
-                  <span className={'hmod-sel-wrap' + (goalId ? ' has-val' : '')}>
-                    <span className="hmod-sel-txt" aria-hidden="true">
-                      {goalChoices.find((g) => g.id === goalId)?.title ?? 'Không gắn'}
-                    </span>
-                    <span className="hmod-sel-ic" aria-hidden="true">
-                      <Icon name="chevD" size={14} />
-                    </span>
-                    <select id="hf-goal" className="hmod-sel" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
-                      <option value="">Không gắn</option>
-                      {goalChoices.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.title}
-                        </option>
-                      ))}
-                    </select>
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {error && (
-              <div className="perr" role="alert">
-                {error.msg}
-              </div>
+            {at && (
+              <button type="button" className="clr" aria-label="Xóa giờ nhắc" title="Xóa giờ nhắc" onClick={clearTime}>
+                <Icon name="x" />
+              </button>
             )}
           </div>
+        </Fld>
 
-          <div className="hmod-ft">
-            <span className="hmod-kb">
-              <kbd>Enter</kbd> để lưu · <kbd>Esc</kbd> để đóng
-            </span>
-            <div className="pa">
-              <button className="b sm" type="button" onClick={onClose}>
-                Hủy
+        <Fld label="Nhãn">
+          <LabelChips labels={labels} value={labelId} onChange={setLabelId} />
+        </Fld>
+
+        {goalChoices.length > 0 && (
+          <div style={{ marginTop: 14 }}>
+            <Fold title="Giúp đạt mục tiêu" summary={goalName ?? 'Không gắn'} open={goalOpen} onToggle={() => setGoalOpen((v) => !v)}>
+              <ul className="pickList" role="radiogroup" aria-label="Giúp đạt mục tiêu">
+                <li>
+                  <PickRow on={!goalId} onClick={() => setGoalId('')}>
+                    Không gắn
+                  </PickRow>
+                </li>
+                {goalChoices.map((g) => (
+                  <li key={g.id}>
+                    <PickRow on={goalId === g.id} onClick={() => setGoalId(g.id)}>
+                      {g.title}
+                    </PickRow>
+                  </li>
+                ))}
+              </ul>
+            </Fold>
+          </div>
+        )}
+
+        {error && (
+          <div className="perr" role="alert">
+            {error.msg}
+          </div>
+        )}
+
+        {habit && onDelete && !confirmDel && (
+          <button type="button" className="tbtn delLink" onClick={() => setConfirmDel(true)}>
+            <Icon name="trash" />
+            Xóa thói quen
+          </button>
+        )}
+        {habit && onDelete && confirmDel && (
+          <div className="conf" role="alertdialog" aria-label="Xác nhận xóa thói quen" style={{ marginTop: 18 }}>
+            Xóa thói quen <b>“{habit.name}”</b>? Chuỗi và lịch sử sẽ mất, bạn vẫn Hoàn tác được ngay sau đó.
+            <div className="row">
+              <button type="button" className="tbtn lte" onClick={onDelete}>
+                Xóa thói quen
               </button>
-              <button className="b sm w" type="button" onClick={save}>
-                Lưu
+              <button type="button" className="tbtn" onClick={() => setConfirmDel(false)}>
+                Giữ lại
               </button>
             </div>
           </div>
-        </div>
+        )}
       </div>
-    </div>,
-    document.body,
+    </Sheet>
   );
 }
 
