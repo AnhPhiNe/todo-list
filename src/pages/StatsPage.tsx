@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   barChart,
   byLabelIn,
+  comparePeriod,
+  dailyIn,
   doneByGoal,
   earliestData,
   focusIn,
@@ -11,6 +13,8 @@ import {
   goldenIn,
   goldenText,
   habitStats,
+  hourlyIn,
+  HOUR_FIRST,
   milestonesIn,
   minOffset,
   missedIn,
@@ -26,16 +30,19 @@ import {
   type Period,
   type RecapKind,
 } from '../lib/recap';
-import { buildSeries } from '../lib/stats';
+import { longestStreak, worstDay } from '../lib/habits';
+import { buildSeries, minutesByDay } from '../lib/stats';
 import { fmtClock, fmtDayMonth, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
-import { laterTask, laterTasks } from '../store/hopViec';
 import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
 import { Bars, Dot, IC, SecHead, readOf } from './recap/parts';
-import { HabitDetail, HabitSection } from './StatsHabits';
+import { HabitDetail } from './StatsHabits';
+import { WL as WEEKDAY_LONG } from './habits/parts';
+import { Habits3, HourCols, LabelSplit, MonthHeat, Notes, WeekStack, type Note } from './recap/v3';
 import './recap/base.css';
 import './stats.css';
+import './recap/v3.css';
 
 const KINDS: Array<[RecapKind, string]> = [
   ['ngay', 'Ngày'],
@@ -43,15 +50,13 @@ const KINDS: Array<[RecapKind, string]> = [
   ['thang', 'Tháng'],
 ];
 
-const MORE = 3;
-
 function Delta({ cur, prev, fmt, what }: { cur: number; prev: number; fmt: (n: number) => string; what: string }) {
   const d = cur - prev;
-  if (d === 0) return <em className="eq">bằng trước</em>;
+  if (d === 0) return <em className="eq">bằng</em>;
   return (
-    <em>
+    <em className={d > 0 ? 'up' : ''}>
       <span aria-hidden="true">
-        {d > 0 ? '↑ ' : '↓ '}
+        {d > 0 ? '+' : '−'}
         {fmt(Math.abs(d))}
       </span>
       <span className="sr-only">
@@ -104,13 +109,17 @@ export function StatsPage() {
           </div>
           <div className="vNav">
             <button type="button" className="ar" aria-label="Kỳ trước" disabled={noData || off <= minOff} onClick={() => go(kind, off - 1)}>
-              ‹
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
             </button>
             <span className="lb" aria-live="polite">
               {p.sub}
             </span>
             <button type="button" className="ar" aria-label="Kỳ sau" disabled={noData || off >= 0} onClick={() => go(kind, off + 1)}>
-              ›
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 5l7 7-7 7" />
+              </svg>
             </button>
           </div>
         </div>
@@ -167,13 +176,15 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
   const colorOf = (id: string) => labelOf(id)?.color ?? '#b9b3c6';
   const nameOf = (id: string) => labelOf(id)?.name ?? 'Khác';
 
+  const cmp = useMemo(() => comparePeriod(p, today), [p, today]);
   const tot = useMemo(() => totalsOf(data, p, today), [data, p, today]);
-  const prev = useMemo(() => totalsOf(data, periodOf(p.kind, today, p.off - 1), today), [data, p, today]);
+  const prev = useMemo(() => totalsOf(data, cmp.prev, today), [data, cmp, today]);
   const stats = useMemo(() => habitStats(data.habits, p, today), [data.habits, p, today]);
   const alloc = useMemo(() => byLabelIn(data.focus, p), [data.focus, p]);
+  const order = alloc.map((a) => a.labelId);
   const say = sayOf(p, tot, alloc[0] ? nameOf(alloc[0].labelId) : null, goalDaysIn(data.focus, p, goal));
   const chart = useMemo(() => barChart(data.focus, p, today, goal), [data.focus, p, today, goal]);
-  const [sel, setSel] = useState<number | null>(null);
+  const gold = useMemo(() => goldenIn(data.focus, p), [data.focus, p]);
   const [planned, setPlanned] = useState(0);
   const [moreDang, setMoreDang] = useState(false);
   const missed = useMemo(() => missedIn(data.tasks, p, today, now), [data.tasks, p, today, now]);
@@ -188,8 +199,9 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
       return n;
     });
 
-  const nums = (
-    <>
+  const summary = (
+    <section className="vSec">
+      <p className="vSay">{say}</p>
       <div className="vNums">
         <div className="vNum">
           <b className="num">{tot.done}</b>
@@ -207,63 +219,122 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
           {showDelta && tot.habitTotal > 0 && <Delta cur={tot.habitMet} prev={prev.habitMet} fmt={(x) => String(x)} what="thói quen đạt" />}
         </div>
       </div>
-      {showDelta && <p className="vNote">Mũi tên là {p.vs}.</p>}
-    </>
-  );
-  const summary = (
-    <section className="vSec">
-      <p className="vSay">{say}</p>
-      {nums}
+      {showDelta && <p className="vNote">{cmp.text}</p>}
     </section>
   );
 
+  const timeHead = (aside: string) => (
+    <div className="vSecHd">
+      <h2>Thời gian đi đâu</h2>
+      <span className="num">{aside}</span>
+    </div>
+  );
+
+  /* ----- đáng chú ý ----- */
+  const notes: Note[] = [];
+  const titles = (xs: string[]) => (xs.length > 2 ? `${xs.slice(0, 2).join(', ')}…` : xs.join(', '));
+  const nowHour = p.kind === 'ngay' && p.isCurrent ? Math.floor(now / 60) : null;
+  const hours = useMemo(() => (p.kind === 'ngay' ? hourlyIn(data.focus, p) : []), [data.focus, p]);
+
+  if (p.kind === 'ngay') {
+    if (p.isCurrent && missed.length) {
+      notes.push({ key: 'lo', icon: '!', color: '#ff9e88', title: `${missed.length} việc bị lỡ hôm nay`, sub: titles(missed.map((m) => m.title)), action: { label: 'Dời vào giờ trống', to: '/lich' } });
+    }
+    const tt = hours.map((h) => h.reduce((a, x) => a + x.minutes, 0));
+    const mx = Math.max(0, ...tt);
+    if (mx >= 20) {
+      const pk = tt.indexOf(mx);
+      let a = pk;
+      while (a > 0 && tt[a - 1] >= mx * 0.75) a--;
+      let b = pk;
+      while (b < tt.length - 1 && tt[b + 1] >= mx * 0.75) b++;
+      const sum = tt.slice(a, b + 1).reduce((x, y) => x + y, 0);
+      notes.push({
+        key: 'vang',
+        icon: '☀',
+        color: '#7fdcb7',
+        title: `Giờ vàng ${HOUR_FIRST + a}–${HOUR_FIRST + b + 1}h`,
+        sub: `${fmtG(sum)} tập trung, nhiều nhất trong ngày`,
+        action: p.isCurrent ? { label: 'Xem lịch mai', to: '/lich' } : undefined,
+      });
+    }
+  } else {
+    if (p.kind === 'tuan' && p.isCurrent) {
+      if (missed.length) {
+        notes.push({ key: 'do', icon: '↻', color: '#ff9e88', title: `${missed.length} việc còn dở`, sub: titles(missed.map((m) => m.title)), action: { label: 'Xếp sang tuần tới', onClick: () => planAll() } });
+      } else if (planned > 0) {
+        notes.push({ key: 'do', icon: '✓', color: '#7fdcb7', title: `Đã xếp ${planned} việc sang tuần tới` });
+      }
+    }
+    if (p.kind === 'thang') {
+      const miles = milestonesIn(data.goals, p);
+      if (miles.length) notes.push({ key: 'moc', icon: '★', color: '#ffc9a3', title: `Đạt ${miles.length} cột mốc`, sub: titles(miles.map((m) => m.title)) });
+      let best: { name: string; n: number } | null = null;
+      for (const h of data.habits) {
+        const n = longestStreak(h, today);
+        if (n >= 7 && (!best || n > best.n)) best = { name: h.name, n };
+      }
+      if (best) notes.push({ key: 'chuoi', icon: '↑', color: '#7fdcb7', title: `Chuỗi dài nhất: ${best.name} ${best.n} ngày`, sub: 'Kỷ lục của bạn tới nay' });
+    }
+    if (gold.enough) notes.push({ key: 'vang', icon: '☀', color: '#7fdcb7', title: `Giờ vàng ${goldenText(gold)}`, sub: 'Tập trung tốt nhất vào khung này', action: p.isCurrent ? { label: 'Mở Lịch', to: '/lich' } : undefined });
+    if (p.isCurrent) {
+      let worst: { name: string; wd: number; misses: number; weeks: number } | null = null;
+      for (const h of data.habits) {
+        const w = worstDay(h, today);
+        if (w && (!worst || w.misses > worst.misses)) worst = { name: h.name, wd: w.weekday, misses: w.misses, weeks: w.weeks };
+      }
+      if (worst) notes.push({ key: 'lo-tq', icon: '◔', color: '#f49ac1', title: `Hay lỡ ${worst.name} vào ${WEEKDAY_LONG[worst.wd]}`, sub: `${worst.misses} trong ${worst.weeks} tuần gần đây`, action: { label: 'Đặt nhắc', to: '/thoi-quen' } });
+    }
+  }
+  const shownNotes = notes.slice(0, 3);
+
+  const planAll = () => {
+    const ids = missed.flatMap((m) => m.ids);
+    const patches = planToNextWeek(data.tasks, ids, today);
+    useStore.getState().change(`Đã xếp ${ids.length} việc sang tuần tới`, (d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => (patches.has(t.id) ? ({ ...t, ...patches.get(t.id) } as typeof t) : t)),
+    }));
+    setPlanned(ids.length);
+  };
+
+  const habits = <Habits3 stats={stats} p={p} today={today} colorOf={colorOf} labelOf={(h) => h.labelId} />;
+
   /* ----- ngày ----- */
   if (p.kind === 'ngay') {
-    const sess = focusIn(data.focus, p).sort((a, b) => a.start - b.start);
+    const sess = focusIn(data.focus, p);
     const done = tasksDoneIn(data.tasks, p);
     const doneShown = moreDang ? done : done.slice(0, 5);
+    const sessOf = (title: string) => sess.filter((f) => f.title.trim().toLowerCase() === title.trim().toLowerCase()).length;
     return (
       <div className="vCols">
         <div>
           {summary}
           <section className="vSec">
-            <SecHead title="Phiên tập trung" aside={`${sess.length} phiên · ${fmtG(tot.minutes)}`} />
-            {sess.length ? (
-              <ul className="vRows">
-                {sess.map((f) => (
-                  <li key={f.id}>
-                    <div className="vRow" style={{ minHeight: 50 }}>
-                      <Dot color={colorOf(f.labelId)} />
-                      <span className="tx">
-                        <b>{f.title}</b>
-                        <small>{fmtClock(f.start)}</small>
-                      </span>
-                      <span className="rt k num">{fmtG(f.minutes)}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="vOk dim">Chưa có phiên tập trung nào.</p>
-            )}
+            {timeHead(tot.minutes ? `${fmtG(tot.minutes)} tập trung` : 'chưa có phiên')}
+            <HourCols hours={hours} order={order} colorOf={colorOf} nowHour={nowHour} />
+            <LabelSplit alloc={alloc} colorOf={colorOf} nameOf={nameOf} />
           </section>
-        </div>
-        <div>
           <section className="vSec">
-            <SecHead title="Việc đã xong" aside={`${done.length} việc`} />
+            <SecHead title="Đã xong" aside={`${done.length} việc`} />
             {done.length ? (
               <>
-                <ul className="vRows">
-                  {doneShown.map((t) => (
-                    <li key={t.id}>
-                      <div className="vRow" style={{ minHeight: 48 }}>
-                        <Dot color={colorOf(t.labelId)} />
-                        <span className="tx">
-                          <b style={{ fontWeight: 500 }}>{t.title}</b>
+                <ul className="r3Habs">
+                  {doneShown.map((t) => {
+                    const n = sessOf(t.title);
+                    const meta = [t.start !== undefined ? fmtClock(t.start) : '', n > 1 ? `${n} phiên` : ''].filter(Boolean).join(' · ');
+                    return (
+                      <li key={t.id} className="r3Hab done">
+                        <span className="chk on" style={{ '--c': colorOf(t.labelId) } as React.CSSProperties} aria-hidden="true">
+                          <svg viewBox="0 0 24 24">
+                            <path d="M5 12.5l4.5 4.5L19 7.5" />
+                          </svg>
                         </span>
-                      </div>
-                    </li>
-                  ))}
+                        <span className="nm">{t.title}</span>
+                        {meta && <span className="st num">{meta}</span>}
+                      </li>
+                    );
+                  })}
                 </ul>
                 {done.length > 5 && (
                   <button type="button" className="vMore" onClick={() => setMoreDang((v) => !v)}>
@@ -275,9 +346,12 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
               <p className="vOk dim">Chưa có việc nào xong.</p>
             )}
           </section>
-          <HabitSection stats={stats} p={p} />
+        </div>
+        <div>
+          <Notes notes={shownNotes} />
+          {habits}
           {p.off === 0 && (
-            <section className="vSec">
+            <section className="vSec r3Jr">
               <Link className="vLink" to="/nhat-ky">
                 {IC.book}
                 Viết nhật ký hôm nay
@@ -292,112 +366,39 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
 
   /* ----- tuần, tháng ----- */
   const c = chart as BarChart;
-  const cur = sel ?? c.def;
-  const dang = p.kind === 'tuan' && p.isCurrent;
-  const shown = moreDang ? missed : missed.slice(0, MORE);
   const miles = p.kind === 'thang' ? milestonesIn(data.goals, p) : [];
-
-  const later = (m: MissedRow) => (m.ids.length === 1 ? laterTask(m.latest) : laterTasks(m.ids));
-  const planAll = () => {
-    const ids = missed.flatMap((m) => m.ids);
-    const patches = planToNextWeek(data.tasks, ids, today);
-    useStore.getState().change(`Đã xếp ${ids.length} việc sang tuần tới`, (d) => ({
-      ...d,
-      tasks: d.tasks.map((t) => (patches.has(t.id) ? ({ ...t, ...patches.get(t.id) } as typeof t) : t)),
-    }));
-    setPlanned(ids.length);
-    setMoreDang(false);
-  };
-
-  const dangSec = dang
-    ? missed.length > 0
-      ? (
-          <section className="vSec" aria-label="Còn dở">
-            <SecHead title="Còn dở" aside={`${missed.length} việc`} />
-            <ul className="vRows">
-              {shown.map((m) => (
-                <li key={m.key}>
-                  <div className="vRow">
-                    <Dot color={colorOf(m.labelId)} />
-                    <button type="button" className="tx" aria-label={`Xếp lại: ${m.title}`} onClick={() => reschedule(m.latest.id)}>
-                      <b>{m.title}</b>
-                      <small>
-                        {nameOf(m.labelId)} · {m.count > 1 ? `lỡ ${m.count} lần` : `dự kiến ${WEEKDAY_SHORT[weekday(m.latest.date!)]}`}
-                      </small>
-                    </button>
-                    <button type="button" className="vLater" aria-label={`Để sau: ${m.title}`} onClick={() => later(m)}>
-                      Để sau
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {missed.length > MORE && (
-              <button type="button" className="vMore" aria-expanded={moreDang} onClick={() => setMoreDang((v) => !v)}>
-                {moreDang ? 'Thu gọn' : `Xem thêm ${missed.length - MORE}`}
-              </button>
-            )}
-            <div className="vAct">
-              <button type="button" className="vCta" onClick={planAll}>
-                {IC.cal}
-                Xếp hết sang tuần tới
-              </button>
-            </div>
-          </section>
-        )
-      : planned > 0
-        ? (
-            <section className="vSec">
-              <SecHead title="Còn dở" aside="đã xếp xong" />
-              <p className="vOk">Đã xếp {planned} việc sang tuần tới.</p>
-            </section>
-          )
-        : null
-    : null;
-
   const left = (
     <div>
       {summary}
       <section className="vSec">
-        <div className="vSecHd">
-          <h2>{c.title}</h2>
-          <span className="rd" aria-live="polite">
-            {readOf(c.bars[cur])}
-          </span>
-        </div>
-        <Bars chart={c} sel={cur} onSel={setSel} />
+        {p.kind === 'tuan' ? (
+          <>
+            {timeHead(tot.minutes ? `${fmtG(tot.minutes)} ${p.isCurrent ? 'tuần này' : 'cả tuần'}` : 'chưa có phiên')}
+            <WeekStack days={dailyIn(data.focus, p)} order={order} colorOf={colorOf} goal={goal} today={today} />
+          </>
+        ) : (
+          <>
+            {timeHead(tot.minutes ? `${fmtG(tot.minutes)} · ${p.daysThrough} ngày` : 'chưa có phiên')}
+            <MonthHeat p={p} minutes={minutesByDay(focusIn(data.focus, p))} today={today} />
+          </>
+        )}
+        <LabelSplit alloc={alloc} colorOf={colorOf} nameOf={nameOf} />
       </section>
     </div>
   );
   const right = (
     <div>
-      {dangSec}
-      {miles.length > 0 && (
-        <section className="vSec">
-          <SecHead title="Cột mốc" aside={`${miles.length} mốc`} />
-          <ul className="vRows">
-            {miles.map((m) => (
-              <li key={m.key}>
-                <div className="vRow">
-                  <Dot color={colorOf(m.labelId)} />
-                  <span className="tx">
-                    <b style={{ fontWeight: 500 }}>{m.title}</b>
-                    <small>{m.goal}</small>
-                  </span>
-                  <span className="rt num">{fmtDayMonth(m.date)}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <HabitSection stats={stats} p={p} />
+      <Notes notes={shownNotes} />
+      {habits}
       <section className="vSec">
         <button type="button" className="vFold" aria-expanded={open} aria-controls="rc-detail" onClick={() => setOpen(!open)}>
           Chi tiết {p.kind === 'thang' ? 'tháng' : 'tuần'}
+          <small className="r3FoldSub">
+            {tot.done} việc xong{miles.length ? ` · ${miles.length} cột mốc` : missed.length ? ` · ${missed.length} việc lỡ` : ''}
+          </small>
           {IC.chev}
         </button>
-        {open && <Detail p={p} data={data} c={c} alloc={alloc} missed={missed} today={today} colorOf={colorOf} nameOf={nameOf} reschedule={reschedule} stats={stats} />}
+        {open && <Detail p={p} data={data} c={c} alloc={alloc} missed={missed} miles={miles} today={today} colorOf={colorOf} nameOf={nameOf} reschedule={reschedule} stats={stats} />}
       </section>
     </div>
   );
@@ -415,6 +416,7 @@ interface DetailProps {
   c: BarChart;
   alloc: ReturnType<typeof byLabelIn>;
   missed: MissedRow[];
+  miles: ReturnType<typeof milestonesIn>;
   today: string;
   colorOf: (id: string) => string;
   nameOf: (id: string) => string;
@@ -423,7 +425,7 @@ interface DetailProps {
 }
 
 /** Mục gập: những số liệu app có mà màn chính không vẽ, cùng phong cách. */
-function Detail({ p, data, c, alloc, missed, today, colorOf, nameOf, reschedule, stats }: DetailProps) {
+function Detail({ p, data, c, alloc, missed, miles, today, colorOf, nameOf, reschedule, stats }: DetailProps) {
   const goal = data.settings.focusGoalMinutes;
   const mx = alloc[0]?.minutes ?? 1;
   const gold = useMemo(() => goldenIn(data.focus, p), [data.focus, p]);
@@ -444,6 +446,22 @@ function Detail({ p, data, c, alloc, missed, today, colorOf, nameOf, reschedule,
 
   return (
     <div className="vFoldBody" id="rc-detail">
+      {miles.length > 0 && (
+        <div>
+          <p className="vSub">Cột mốc</p>
+          {miles.map((m) => (
+            <div className="vKv" key={m.key}>
+              <span>
+                <Dot color={colorOf(m.labelId)} />
+                <span>
+                  {m.title} · {m.goal}
+                </span>
+              </span>
+              <b className="num">{fmtDayMonth(m.date)}</b>
+            </div>
+          ))}
+        </div>
+      )}
       <div>
         <p className="vSub">Giờ tập trung theo nhãn</p>
         {alloc.length ? (

@@ -126,6 +126,8 @@ export interface HabitStat {
   /** phần trăm so với số buổi mong đợi (tháng, ngày) */
   pct: number;
   met: boolean;
+  /** tháng: số ngày nên làm tới nay (theo perWeek) */
+  want?: number;
   /** tuần: 7 ô thứ hai–chủ nhật (null là chưa tới); ngày: 1 ô */
   days: Array<boolean | null>;
 }
@@ -144,7 +146,7 @@ export function habitStats(habits: Habit[], p: Period, today: IsoDate): HabitSta
     } else if (p.kind === 'tuan') {
       const days = Array.from({ length: 7 }, (_, i) => {
         const d = addDays(p.start, i);
-        return d > today ? null : Boolean(h.log[d]);
+        return d > today || d > p.through ? null : Boolean(h.log[d]);
       });
       const n = days.filter(Boolean).length;
       out.push({ ...base, n, need: h.perWeek, pct: Math.min(100, Math.round((n / h.perWeek) * 100)), met: n >= h.perWeek, days });
@@ -155,7 +157,7 @@ export function habitStats(habits: Habit[], p: Period, today: IsoDate): HabitSta
       for (let k = 0; k < span; k++) if (h.log[addDays(begin, k)]) n++;
       const want = (span * h.perWeek) / 7;
       const pct = want ? Math.min(100, Math.round((n / want) * 100)) : 0;
-      out.push({ ...base, n, need: h.perWeek, pct, met: pct >= MONTH_HABIT_MET, days: [] });
+      out.push({ ...base, n, need: h.perWeek, want: Math.max(1, Math.round(want)), pct, met: pct >= MONTH_HABIT_MET, days: [] });
     }
   }
   return out;
@@ -472,4 +474,65 @@ export function goalDaysIn(focus: FocusSession[], p: Period, goal: number): numb
   let n = 0;
   for (const v of by.values()) if (v >= goal) n++;
   return n;
+}
+
+/* ---------- so cùng kỳ, thời gian đi đâu ---------- */
+
+/**
+ * Kỳ để so: kỳ đang chạy so với cùng số ngày của kỳ trước (T2–T4 tuần trước, 1–16 tháng trước);
+ * kỳ đã qua so với trọn kỳ liền trước. Trả kèm câu "So với ...".
+ */
+export function comparePeriod(p: Period, today: IsoDate): { prev: Period; text: string } {
+  const full = periodOf(p.kind, today, p.off - 1);
+  if (p.kind === 'ngay') return { prev: full, text: p.off === 0 ? 'So với hôm qua' : 'So với hôm trước' };
+  if (!p.isCurrent || p.daysThrough >= p.days) return { prev: full, text: p.kind === 'tuan' ? 'So với tuần trước' : 'So với tháng trước' };
+  const n = Math.min(p.daysThrough, full.days);
+  const through = addDays(full.start, n - 1);
+  const prev: Period = { ...full, through, daysThrough: n };
+  if (p.kind === 'tuan') {
+    const a = WEEKDAY_SHORT[0];
+    const b = WEEKDAY_SHORT[n - 1];
+    return { prev, text: n === 1 ? `So với ${a} tuần trước` : `So với ${a} – ${b} tuần trước, cùng số ngày` };
+  }
+  const mon = fromIso(full.start).getMonth() + 1;
+  return { prev, text: n === 1 ? `So với 1/${mon}` : `So với 1 – ${n}/${mon}` };
+}
+
+export interface LabelSlice {
+  labelId: string;
+  minutes: number;
+}
+
+const addSlice = (arr: LabelSlice[], labelId: string, minutes: number) => {
+  const cur = arr.find((x) => x.labelId === labelId);
+  if (cur) cur.minutes += minutes;
+  else arr.push({ labelId, minutes });
+};
+
+export const HOUR_FIRST = 6;
+export const HOUR_COUNT = 18;
+
+/** Phút tập trung theo từng giờ 6g–23g trong một ngày, chia theo nhãn (phiên dài cắt qua nhiều giờ). */
+export function hourlyIn(focus: FocusSession[], p: Period): LabelSlice[][] {
+  const out: LabelSlice[][] = Array.from({ length: HOUR_COUNT }, () => []);
+  for (const f of focusIn(focus, p)) {
+    for (let m = f.start; m < f.start + f.minutes; ) {
+      const h = Math.floor(m / 60);
+      const end = Math.min(f.start + f.minutes, (h + 1) * 60);
+      const i = h - HOUR_FIRST;
+      if (i >= 0 && i < HOUR_COUNT) addSlice(out[i], f.labelId, end - m);
+      m = end;
+    }
+  }
+  return out;
+}
+
+/** Phút tập trung từng ngày trong kỳ (từ start tới end), chia theo nhãn. */
+export function dailyIn(focus: FocusSession[], p: Period): Array<{ date: IsoDate; slices: LabelSlice[] }> {
+  const out = Array.from({ length: p.days }, (_, i) => ({ date: addDays(p.start, i), slices: [] as LabelSlice[] }));
+  for (const f of focusIn(focus, p)) {
+    const i = diffDays(f.date, p.start);
+    if (i >= 0 && i < out.length) addSlice(out[i].slices, f.labelId, f.minutes);
+  }
+  return out;
 }

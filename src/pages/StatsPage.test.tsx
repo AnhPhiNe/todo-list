@@ -56,7 +56,7 @@ describe.each([
   ['desktop', () => <StatsPage />],
   ['mobile', () => <MobileStats />],
 ])('Nhìn lại %s', (_n, view) => {
-  it('mặc định là Tuần: tab, kỳ, 3 số, biểu đồ cột, thói quen trong tuần', () => {
+  it('mặc định là Tuần: tab, kỳ, 3 số so cùng kỳ, Thời gian đi đâu, thói quen tuần này', () => {
     open(view());
     expect(screen.getByRole('heading', { name: 'Nhìn lại' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Tuần' })).toHaveAttribute('aria-selected', 'true');
@@ -64,11 +64,15 @@ describe.each([
     expect(screen.getByText('việc xong')).toBeInTheDocument();
     expect(screen.getByText('tập trung')).toBeInTheDocument();
     expect(screen.getByText('thói quen')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Thời gian theo ngày' })).toBeInTheDocument();
-    expect(screen.getByText('Thói quen trong tuần')).toBeInTheDocument();
-    // 3g10 tập trung (60 + 100 + 30 = 190 phút), thói quen 1/1
-    expect(screen.getByText('3g10')).toBeInTheDocument();
-    expect(screen.getByText('1/1')).toBeInTheDocument();
+    // CN là ngày cuối tuần: so với trọn tuần trước, không còn dòng chú thích mũi tên
+    expect(screen.getByText('So với tuần trước')).toBeInTheDocument();
+    expect(screen.queryByText(/Mũi tên là/)).not.toBeInTheDocument();
+    expect(screen.getByText('Thời gian đi đâu')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'T3: 1g40' })).toBeInTheDocument();
+    expect(screen.getByText('Thói quen tuần này')).toBeInTheDocument();
+    expect(screen.getByText('1/1 đúng nhịp')).toBeInTheDocument();
+    // 3g10 tập trung (60 + 100 + 30 = 190 phút)
+    expect(screen.getAllByText('3g10').length).toBeGreaterThan(0);
   });
 
   it('mũi tên đổi kỳ: lùi một tuần, tiến lại; kỳ hiện tại khóa nút sau', () => {
@@ -88,50 +92,38 @@ describe.each([
     open(view());
     fireEvent.click(screen.getByRole('tab', { name: 'Ngày' }));
     expect(screen.getByText('CN 13/12 · Hôm nay')).toBeInTheDocument();
-    expect(screen.getByText('Phiên tập trung')).toBeInTheDocument();
-    expect(screen.getByText('Việc đã xong')).toBeInTheDocument();
+    expect(screen.getByText('Đã xong')).toBeInTheDocument();
+    expect(screen.getByText('Xong hai')).toBeInTheDocument();
     expect(screen.getByText('Thói quen hôm nay')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Viết nhật ký hôm nay/ })).toHaveAttribute('href', '/nhat-ky');
     fireEvent.click(screen.getByRole('tab', { name: 'Tháng' }));
     expect(screen.getByText('Tháng 12/2026')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Thời gian theo tuần' })).toBeInTheDocument();
-    expect(screen.getByText('Thói quen trong tháng')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Giờ tập trung từng ngày/ })).toBeInTheDocument();
+    expect(screen.getByText('Thói quen tháng này')).toBeInTheDocument();
   });
 
-  it('chạm cột đọc giá trị của cột đó', () => {
+  it('Ngày: tích thói quen ngay trong mục Thói quen hôm nay', () => {
     open(view());
-    const bars = within(screen.getByRole('group', { name: 'Thời gian theo ngày' })).getAllByRole('button');
-    expect(bars).toHaveLength(7);
-    fireEvent.click(bars[1]);
-    expect(bars[1]).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('T3 08/12 · 1g40')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Ngày' }));
+    const b = screen.getByRole('button', { name: 'Uống nước: chưa làm' });
+    fireEvent.click(b);
+    expect(useStore.getState().data.habits[0].log['2026-12-13']).toBe(true);
   });
 
-  it('Còn dở: tối đa 3 việc, Xem thêm, Để sau đưa việc về Hộp việc', () => {
+  it('Đáng chú ý: việc còn dở, Xếp sang tuần tới chuyển mọi việc lỡ sang tuần 14–20/12 và hoàn tác được', () => {
     open(view());
-    const sec = screen.getByRole('region', { name: 'Còn dở' });
-    expect(within(sec).getAllByRole('button', { name: /^Để sau:/ })).toHaveLength(3);
-    fireEvent.click(within(sec).getByRole('button', { name: 'Xem thêm 2' }));
-    expect(within(sec).getAllByRole('button', { name: /^Để sau:/ })).toHaveLength(5);
-    fireEvent.click(within(sec).getByRole('button', { name: 'Thu gọn' }));
-    fireEvent.click(within(sec).getAllByRole('button', { name: /^Để sau:/ })[0]);
-    const later = useStore.getState().data.tasks.filter((t) => t.status === 'later');
-    expect(later).toHaveLength(1);
-    expect(later[0].date).toBeUndefined();
-  });
-
-  it('Xếp hết sang tuần tới chuyển mọi việc lỡ sang tuần 14–20/12 và hoàn tác được', () => {
-    open(view());
-    fireEvent.click(screen.getByRole('button', { name: 'Xếp hết sang tuần tới' }));
+    expect(screen.getByText('5 việc còn dở')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xếp sang tuần tới' }));
     const dates = useStore.getState().data.tasks.filter((t) => t.id.startsWith('p')).map((t) => t.date);
     expect(dates).toEqual(['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']);
-    expect(screen.getByText('Đã xếp 5 việc sang tuần tới.')).toBeInTheDocument();
+    expect(screen.getByText('Đã xếp 5 việc sang tuần tới')).toBeInTheDocument();
     useStore.getState().undo();
     expect(useStore.getState().data.tasks.find((t) => t.id === 'p1')?.date).toBe('2026-12-08');
   });
 
-  it('bấm tên việc dở mở trình sửa việc đó (?editTask)', () => {
+  it('Chi tiết: bấm Xếp lại ở việc lỡ mở trình sửa việc đó (?editTask)', () => {
     open(view());
+    fireEvent.click(screen.getByRole('button', { name: /^Chi tiết tuần/ }));
     fireEvent.click(screen.getAllByRole('button', { name: /^Xếp lại: Việc dở/ })[0]);
     expect(screen.getByTestId('where').textContent).toMatch(/editTask=p\d/);
   });
