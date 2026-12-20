@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toggleSong, useSongOn } from '../lib/tiengSong';
 import { SYNC_LABEL, remainingCredits, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
+import { useGopYHasNews } from '../lib/useFeedbackBoot';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 
@@ -24,6 +25,8 @@ interface Item {
   label: string;
   icon: IconName;
   hint?: string;
+  /** chấm màu nhấn: có tin mới (bản cập nhật chưa xem, góp ý vừa có trả lời) */
+  dot?: boolean;
   run: () => void;
 }
 
@@ -35,9 +38,9 @@ interface Item {
 export function AccountMenu({ onSettings }: { onSettings: () => void }) {
   const navigate = useNavigate();
   const user = useAuth((s) => s.user);
+  const gopyNews = useGopYHasNews();
   const profile = useAuth((s) => s.profile);
   const syncState = useAuth((s) => s.syncState);
-  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
   const openAuth = useAuth((s) => s.openAuthModal);
   const signOut = useAuth((s) => s.signOut);
@@ -75,7 +78,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
     ? [
         songItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
-        { key: 'gop-y', label: 'Góp ý', icon: 'chat', run: openFeedback },
+        { key: 'gop-y', label: 'Góp ý', icon: 'chat', dot: gopyNews, run: () => navigate('/gop-y') },
         { key: 'loi', label: 'Hỗ trợ, báo lỗi gấp', icon: 'flag', run: openUrgentBug },
         {
           key: 'thoat',
@@ -95,7 +98,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
     : [
         songItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
-        { key: 'gop-y', label: 'Góp ý', icon: 'chat', run: openFeedback },
+        { key: 'gop-y', label: 'Góp ý', icon: 'chat', dot: gopyNews, run: () => navigate('/gop-y') },
       ];
 
   // đặt menu ngay phía trên nút bấm, rộng bằng thẻ (tối thiểu 220px)
@@ -246,6 +249,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
                   <Icon name={it.icon} size={16} />
                   <span>{it.label}</span>
                   {it.hint && <small className="m-num">{it.hint} lượt</small>}
+                  {it.dot && <i className="acct-dot" aria-label="Có tin mới" />}
                 </button>
               </div>
             ))}

@@ -12,6 +12,7 @@ import { createChordHandler, isTodayKey } from '../lib/shortcuts';
 import { useCanh } from '../lib/useCanh';
 import { useStore } from '../store/store';
 import { useAuth } from '../store/auth';
+import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { Toast } from './Toast';
 import { AgentNudge } from './agent/AgentNudge';
 import { AgentPanel } from './agent/AgentPanel';
@@ -32,6 +33,7 @@ export function Layout() {
   const [settings, setSettings] = useState(false);
   const [help, setHelp] = useState(false);
   useFocusWatcher();
+  useFeedbackBoot();
   const canh = useCanh();
   const chord = useRef(createChordHandler());
   const navRef = useRef({ navigate, pathname });

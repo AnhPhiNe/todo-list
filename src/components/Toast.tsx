@@ -29,6 +29,17 @@ export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; qui
           Hoàn tác
         </button>
       )}
+      {toast?.action && !toast.undoable && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.action?.run();
+            dismiss();
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
     </div>
   );
 }

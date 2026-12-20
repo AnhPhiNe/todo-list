@@ -138,7 +138,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     const dlg = screen.getByRole('dialog', { name: 'Menu' });
     expect(dlg.querySelectorAll('.m-hub-grid .m-hub-item')).toHaveLength(5);
     const rows = Array.from(dlg.querySelectorAll('.m-hub-list .m-hub-row')).map((r) => r.querySelector('span')?.textContent);
-    expect(rows).toEqual(expect.arrayContaining(['Cài đặt', 'Góp ý cho bản Beta', 'Báo lỗi gấp']));
+    expect(rows).toEqual(expect.arrayContaining(['Cài đặt', 'Góp ý', 'Báo lỗi gấp']));
     expect(dlg.querySelector('details')).toBeNull();
     fireEvent.click(within(dlg).getByRole('button', { name: /Báo lỗi gấp/ }));
     expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();

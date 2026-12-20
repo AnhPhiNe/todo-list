@@ -8,6 +8,7 @@ export const desktopPages = {
   '/nhin-lai': lazyPage(() => import('../pages/StatsPage').then((m) => ({ default: m.StatsPage }))),
   '/nhat-ky': lazyPage(() => import('../pages/JournalPage').then((m) => ({ default: m.JournalPage }))),
   '/tro-ly': lazyPage(() => import('../pages/AssistantPage').then((m) => ({ default: m.AssistantPage }))),
+  '/gop-y': lazyPage(() => import('../pages/GopYPage').then((m) => ({ default: m.GopYPage }))),
 } satisfies Record<string, LazyPage>;
 
 /** Tương tự cho giao diện điện thoại. */
@@ -18,6 +19,7 @@ export const mobilePages = {
   '/nhin-lai': lazyPage(() => import('../mobile/MobileStats').then((m) => ({ default: m.MobileStats }))),
   '/nhat-ky': lazyPage(() => import('../mobile/MobileJournal').then((m) => ({ default: m.MobileJournal }))),
   '/tro-ly': lazyPage(() => import('../mobile/MobileAssistant').then((m) => ({ default: m.MobileAssistant }))),
+  '/gop-y': lazyPage(() => import('../pages/GopYPage').then((m) => ({ default: m.GopYPage }))),
 } satisfies Record<string, LazyPage>;
 
 type Pages = Record<string, LazyPage>;

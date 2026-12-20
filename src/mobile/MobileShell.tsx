@@ -22,6 +22,7 @@ import { askAgent, cancelPending } from '../lib/agentActions';
 import { today, fmtDateShort, fmtClock } from '../lib/time';
 import { useAssistant } from '../store/assistant';
 import { useAuth } from '../store/auth';
+import { useFeedbackBoot, useGopYHasNews } from '../lib/useFeedbackBoot';
 import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
@@ -56,7 +57,7 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
 
 const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
-const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky']);
+const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/gop-y']);
 
 export interface MobileOutletCtx {
   /** mở Menu (danh sách trang, Hoàn tác, Cài đặt); dùng cho nút ảnh đại diện ở đầu trang */
@@ -67,6 +68,8 @@ export function MobileShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   useFocusWatcher();
+  useFeedbackBoot();
+  const gopyNews = useGopYHasNews();
 
   const data = useStore((s) => s.data);
   const toast = useStore((s) => s.toast);
@@ -78,7 +81,6 @@ export function MobileShell() {
 
   const panelOpen = useAssistant((s) => s.panelOpen);
   const setPanel = useAssistant((s) => s.setPanel);
-  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const user = useAuth((s) => s.user);
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
   // làm xong cả 4 bước thì thôi hiện "Bắt đầu" trong Menu cho gọn
@@ -362,9 +364,9 @@ export function MobileShell() {
             )}
             <button type="button" className="m-hub-row" onClick={() => {
               setMoreOpen(false);
-              openFeedback();
+              navigate('/gop-y', { replace: true });
             }}>
-              <MIcon name="chat" size={17} /> <span>Góp ý cho bản Beta</span> <small>15 giây</small> <i aria-hidden="true">›</i>
+              <MIcon name="chat" size={17} /> <span>Góp ý</span> {gopyNews ? <small className="m-hub-new">Mới</small> : null} <i aria-hidden="true">›</i>
             </button>
             <button type="button" className="m-hub-row" onClick={() => {
               setMoreOpen(false);
@@ -417,6 +419,17 @@ export function MobileShell() {
           {toast.undoable && (
             <button type="button" onClick={undo}>
               Hoàn tác
+            </button>
+          )}
+          {toast.action && !toast.undoable && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.action?.run();
+                dismissToast();
+              }}
+            >
+              {toast.action.label}
             </button>
           )}
         </div>

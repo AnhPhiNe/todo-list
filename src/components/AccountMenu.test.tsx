@@ -85,8 +85,8 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cài đặt' }));
     expect(onSettings).toHaveBeenCalled();
     open();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Góp ý' }));
-    expect(useAuth.getState()).toMatchObject({ feedbackModalOpen: true, feedbackPurpose: 'general' });
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Góp ý/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/gop-y');
     open();
     fireEvent.click(screen.getByRole('menuitem', { name: /báo lỗi gấp/ }));
     expect(useAuth.getState().feedbackPurpose).toBe('urgent-bug');

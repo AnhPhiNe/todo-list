@@ -48,6 +48,8 @@ interface Toast {
   message: string;
   /** thông báo này có nút Hoàn tác */
   undoable?: boolean;
+  /** nút phụ thay cho Hoàn tác, ví dụ "Xem" ở thông báo Nhịp vừa cập nhật */
+  action?: { label: string; run: () => void };
 }
 
 const HISTORY_LIMIT = 30;
