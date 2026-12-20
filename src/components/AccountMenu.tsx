@@ -73,7 +73,6 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
 
   const items: Item[] = user
     ? [
-        { key: 'goi', label: 'Gói và lượt', icon: 'spark', hint: profile && !profile.aiTrialExempt && profile.plan !== 'pro' ? `${remainingCredits(profile)}` : undefined, run: () => navigate('/goi') },
         songItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
         { key: 'gop-y', label: 'Góp ý', icon: 'chat', run: openFeedback },

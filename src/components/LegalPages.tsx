@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CONTACT_THREADS_URL, PLANS, PLAN_NO_EXPIRY, PLAN_UNIT_NOTE, REFUND_NOTE, fmtVnd } from '../lib/plans';
+import { CONTACT_THREADS_URL, REFUND_NOTE } from '../lib/plans';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
-import { FREE_BETA_CREDITS } from '../store/auth';
 import { DELETE_CONFIRM_WORD } from './AccountPrivacy';
 import { PageHeader } from './PageHeader';
 
@@ -154,17 +153,10 @@ export function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="3. Trợ lý AI & các gói lượt">
+      <LegalSection heading="3. Trợ lý AI">
         <p style={{ margin: 0 }}>
-          Tài khoản đăng ký mới nhận sẵn <b>{FREE_BETA_CREDITS} lượt dùng thử Trợ lý</b>. {PLAN_UNIT_NOTE}
+          Trong giai đoạn beta, Nhịp được dùng miễn phí. Trợ lý có giới hạn số lượt mỗi ngày để giữ chi phí máy chủ; giới hạn có thể thay đổi và luôn hiện trong app.
         </p>
-        <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
-          {PLANS.map((plan) => (
-            <li key={plan.id}>
-              <b>Gói {plan.name}</b>: {fmtVnd(plan.priceVnd)} cho {plan.credits} lượt Trợ lý ({plan.note}). {PLAN_NO_EXPIRY}.
-            </li>
-          ))}
-        </ul>
       </LegalSection>
 
       {REFUND_NOTE.length > 0 && (

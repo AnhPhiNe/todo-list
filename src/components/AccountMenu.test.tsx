@@ -51,8 +51,8 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     fireEvent.click(btn);
     expect(btn).toHaveAttribute('aria-expanded', 'true');
     const items = screen.getAllByRole('menuitem').map((e) => e.textContent);
-    expect(items).toEqual(['Gói và lượt62 lượt', 'Bật tiếng sóng', 'Cài đặt', 'Góp ý', 'Hỗ trợ, báo lỗi gấp', 'Đăng xuất']);
-    expect(screen.getByRole('menuitem', { name: /Gói và lượt/ })).toHaveFocus();
+    expect(items).toEqual(['Bật tiếng sóng', 'Cài đặt', 'Góp ý', 'Hỗ trợ, báo lỗi gấp', 'Đăng xuất']);
+    expect(screen.getByRole('menuitem', { name: 'Bật tiếng sóng' })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(btn).toHaveFocus();
@@ -64,20 +64,18 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tài khoản Minh Anh/ }));
     const menu = screen.getByRole('menu');
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(screen.getByRole('menuitem', { name: 'Bật tiếng sóng' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Cài đặt' })).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
     expect(screen.getByRole('menuitem', { name: 'Đăng xuất' })).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'Home' });
-    expect(screen.getByRole('menuitem', { name: /Gói và lượt/ })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Bật tiếng sóng' })).toHaveFocus();
   });
 
-  it('mục Gói và lượt điều hướng tới /goi và đóng menu', () => {
+  it('không còn mục Gói và lượt (bản beta miễn phí, chốt 20/12)', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Tài khoản Minh Anh/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Gói và lượt/ }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/goi');
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Gói và lượt/ })).toBeNull();
   });
 
   it('Cài đặt, Góp ý và Báo lỗi gấp gọi đúng hành động', () => {

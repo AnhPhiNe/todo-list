@@ -21,7 +21,7 @@ import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
 import { today, fmtDateShort, fmtClock } from '../lib/time';
 import { useAssistant } from '../store/assistant';
-import { remainingCredits, useAuth } from '../store/auth';
+import { useAuth } from '../store/auth';
 import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
@@ -56,72 +56,11 @@ const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
 
 const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
-const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/goi']);
+const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky']);
 
 export interface MobileOutletCtx {
   /** mở Menu (danh sách trang, Hoàn tác, Cài đặt); dùng cho nút ảnh đại diện ở đầu trang */
   openMenu: () => void;
-}
-
-/** Dòng "Gói và lượt · còn N" ở hub Thêm và sheet Cài đặt, dẫn tới /goi. */
-function PlansRow({ onGo }: { onGo: () => void }) {
-  const navigate = useNavigate();
-  const profile = useAuth((s) => s.profile);
-  // hồ sơ chưa tải xong thì không đoán số lượt (tránh hiện "còn 5" với người đã mua)
-  const unlimited = !profile || Boolean(profile.aiTrialExempt) || profile.plan === 'pro';
-  return (
-    <button
-      type="button"
-      className="m-plan-row"
-      onClick={() => {
-        onGo();
-        navigate('/goi', { replace: true }); // thay mục lịch sử của bảng, Back không lùi qua một bước thừa
-      }}
-    >
-      <MIcon name="spark" size={17} style={{ color: '#CFC6FF' }} />
-      <b>Gói và lượt{unlimited ? '' : ` · còn ${remainingCredits(profile)}`}</b>
-      <span aria-hidden="true">›</span>
-    </button>
-  );
-}
-
-/**
- * Thẻ lượt Trợ lý ở đầu Menu: luôn thấy số lượt còn lại và lối mua gói.
- * Hết lượt thì đổi sang vàng nắng và nói rõ "Đã hết lượt". Người dùng không giới hạn thì không hiện (vẫn có dòng trong Hỗ trợ).
- */
-function HubCreditsCard({ onGo }: { onGo: () => void }) {
-  const navigate = useNavigate();
-  const profile = useAuth((s) => s.profile);
-  if (!profile || profile.aiTrialExempt || profile.plan === 'pro') return null;
-  const left = remainingCredits(profile);
-  const out = left <= 0;
-  const low = !out && left <= 2;
-  const go = () => {
-    onGo();
-    navigate('/goi', { replace: true });
-  };
-  // còn nhiều lượt: một dòng mảnh; sắp hết hoặc hết: thẻ vàng nổi bật có nút Mua gói
-  if (!out && !low) {
-    return (
-      <button type="button" className="m-hub-credits slim" onClick={go}>
-        <MIcon name="spark" size={16} />
-        <span className="m-hub-credits-txt">
-          <b>Còn {left} lượt Trợ lý</b>
-        </span>
-        <span className="m-hub-credits-link">Xem gói ›</span>
-      </button>
-    );
-  }
-  return (
-    <button type="button" className="m-hub-credits out" onClick={go}>
-      <MIcon name="spark" size={18} />
-      <span className="m-hub-credits-txt">
-        <b>{out ? 'Đã hết lượt Trợ lý' : `Sắp hết lượt · còn ${left}`}</b>
-        <small>{out ? 'Mua gói để dùng tiếp, lượt mua không hết hạn' : 'Mua thêm để không bị gián đoạn'}</small>
-      </span>
-      <span className="m-hub-credits-cta">Mua gói</span>
-    </button>
-  );
 }
 
 export function MobileShell() {
@@ -141,7 +80,6 @@ export function MobileShell() {
   const setPanel = useAssistant((s) => s.setPanel);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const user = useAuth((s) => s.user);
-  const hasCreditsCard = useAuth((s) => Boolean(s.profile && !s.profile.aiTrialExempt && s.profile.plan !== 'pro'));
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
   // làm xong cả 4 bước thì thôi hiện "Bắt đầu" trong Menu cho gọn
   const guide = useGuideStatus();
@@ -378,18 +316,9 @@ export function MobileShell() {
               );
             })}
           </div>
-          {user && <HubCreditsCard onGo={() => setMoreOpen(false)} />}
 
           {/* mục phụ: danh sách chữ, không viền, nhẹ hơn các trang */}
           <div className="m-hub-list">
-            {user && !hasCreditsCard && (
-              <button type="button" className="m-hub-row" onClick={() => {
-                setMoreOpen(false);
-                navigate('/goi', { replace: true });
-              }}>
-                <MIcon name="spark" size={17} /> <span>Gói và lượt</span> <i aria-hidden="true">›</i>
-              </button>
-            )}
             <button type="button" className="m-hub-row" aria-pressed={song} onClick={() => {
               setMoreOpen(false);
               void toggleSong().then((r) => {
@@ -459,7 +388,7 @@ export function MobileShell() {
       <InstallHelpSheet kind={installHelp} onClose={() => setInstallHelp(null)} />
       <BottomSheet open={settingsOpen} onClose={closeSettings} label="Cài đặt" surfaceClassName="settings-shell">
         <SettingsHeader onClose={closeSettings} />
-        <SettingsContent variant="mobile" onClose={closeSettings} plans={<PlansRow onGo={closeSettings} />} />
+        <SettingsContent variant="mobile" onClose={closeSettings} />
         <SettingsStatus />
       </BottomSheet>
 

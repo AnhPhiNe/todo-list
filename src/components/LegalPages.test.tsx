@@ -39,7 +39,7 @@ describe('LegalPages', () => {
     expect(screen.getByText(/XÓA/)).toBeInTheDocument();
   });
 
-  it('hiển thị Điều khoản sử dụng với các gói Nhẹ, Pro, hoàn tiền và liên kết quay lại', () => {
+  it('hiển thị Điều khoản sử dụng miễn phí beta, hoàn tiền và liên kết quay lại', () => {
     renderRoute('/dieu-khoan');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Điều khoản sử dụng' })).toBeInTheDocument();
@@ -47,10 +47,8 @@ describe('LegalPages', () => {
     expect(back).toHaveAttribute('href', '/hom-nay');
     expect(screen.getByRole('link', { name: 'Chính sách riêng tư' })).toHaveAttribute('href', '/chinh-sach-rieng-tu');
 
-    expect(screen.getByText(/Gói Nhẹ/)).toBeInTheDocument();
-    expect(screen.getByText(/29\.000đ/)).toBeInTheDocument();
-    expect(screen.getByText(/Gói Pro/)).toBeInTheDocument();
-    expect(screen.getByText(/59\.000đ/)).toBeInTheDocument();
+    expect(screen.getByText(/được dùng miễn phí/)).toBeInTheDocument();
+    expect(screen.queryByText(/Gói Pro/)).toBeNull();
     expect(screen.getByText(/Chưa dùng lượt nào, trong 7 ngày/)).toBeInTheDocument();
     expect(screen.getByText(/XÓA/)).toBeInTheDocument();
   });
