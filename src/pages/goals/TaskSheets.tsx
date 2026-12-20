@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { TimeInput } from '../../components/DateTimeFields';
-import { addDays, fmtClock, fmtDate, type IsoDate } from '../../lib/time';
+import { addDays, fmtClock, type IsoDate } from '../../lib/time';
+
+/** Thứ của ngày chọn — ô ngày đã hiện số, nên bên cạnh chỉ cần cho biết là thứ mấy. */
+const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const weekdayOf = (d: IsoDate) => THU[new Date(d + 'T12:00:00').getDay()];
 import { isRealEnter } from '../../lib/keys';
 import { deleteGoalTask, scheduleGoalTask, setGoalTaskDuration, unscheduleGoalTask, updateGoalTask } from '../../store/goals';
 import { Sheet } from '../../ui/Sheet';
@@ -119,14 +123,14 @@ export function SchedSheet({ goalId, target, td, onClose }: { goalId: string; ta
           {pickDay && (
             <div className="inpRow" style={{ marginTop: 10 }}>
               <input type="date" lang="vi" className="inp" style={{ width: '11em' }} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Chọn ngày làm" />
-              <span className="lnote">{date ? fmtDate(date, td) : ''}</span>
+              <span className="lnote">{date ? weekdayOf(date) : ''}</span>
             </div>
           )}
         </Fld>
         <Fld label="Giờ bắt đầu" optional>
           <div className="inpRow">
             <TimeInput className="inp t" value={time} onChange={setTime} placeholder="--:--" aria-label="Giờ bắt đầu (không bắt buộc)" />
-            {start !== undefined && <span className="lnote num">– {fmtClock(start + dur)}</span>}
+            {start !== undefined && <span className="lnote num">đến {fmtClock(start + dur)}</span>}
           </div>
         </Fld>
         <Fld label="Thời lượng">

@@ -566,3 +566,12 @@ body.calDragging .hbar{display:none!important}
 .lc-m3 button{min-height:64px;gap:6px;background:#ffffff0f;color:#f1eaf6;font-weight:500;font-size:14px;border-radius:12px}
 .lc-m3 button:hover{background:#ffffff1c}
 .lc-m3 svg.i{width:20px;height:20px;stroke-width:1.9}
+
+/* Dời việc máy tính (chuẩn 20/12): 4 nút dời là ô đều có nền; giờ trống là ô giờ, không phải chữ trôi */
+.lc-grid2{gap:8px;border-top:0}
+.lc-pill{justify-content:center;min-height:48px;border:0!important;border-radius:12px;background:#ffffff0f}
+.lc-pill:hover{background:#ffffff1c}
+.lc-pill svg.i{color:#e9e1f0}
+.lc-slots{gap:8px}
+.lc-slot{min-height:44px;padding:0 14px;border-radius:10px;background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent);color:#fff;font-size:15px}
+.lc-slot:hover{text-decoration:none;background:color-mix(in srgb,var(--acc) 24%,transparent)}

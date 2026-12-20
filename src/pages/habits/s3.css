@@ -586,3 +586,9 @@
 .s3 .stats .msLine{color:var(--soft)}
 .s3 .stats .hotn .msLine{color:color-mix(in srgb,var(--peach) 80%,#fff)}
 @media (max-width:900px){ .s3 .stats{grid-template-columns:repeat(2,minmax(0,1fr))} }
+/* giờ kết thúc nằm ngay cạnh ô giờ, kể cả trên điện thoại */
+.s3 .inpRow:has(.inp.t){flex-wrap:nowrap;align-items:center;flex-direction:row}
+.s3 .inpRow:has(.inp.t) .lnote{margin:0;white-space:nowrap}
+.s3 .inpRow:has(.inp.t){justify-content:flex-start}
+.s3 .inpRow:has(.inp.t) .lnote{flex:none;margin-left:2px}
+.s3 .inpRow:has(.inp.t)>.vi-clock{flex:0 0 auto;width:150px}

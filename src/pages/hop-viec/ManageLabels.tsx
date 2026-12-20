@@ -45,9 +45,10 @@ export function ManageLabels({ open, onClose }: { open: boolean; onClose: () => 
                   }}
                   onKeyDown={(e) => isRealEnter(e) && (e.target as HTMLInputElement).blur()}
                 />
-                <span className="hv-lnum" title="Số việc mang nhãn này">{n}</span>
+                <span className="hv-lnum" title="Số việc mang nhãn này">{n} việc</span>
+                {/* nhãn gốc không xóa được: chừa chỗ trống thay cho chữ "gốc" khó hiểu */}
                 {l.core ? (
-                  <span className="hv-lock" title="Nhãn gốc: đổi tên, đổi màu được, không xóa">gốc</span>
+                  <span className="hv-lock" aria-hidden="true" />
                 ) : (
                   <button type="button" className="hv-ibtn" aria-label={`Xóa nhãn ${l.name}`} title="Xóa nhãn" onClick={() => removeLabel(l.id)}>
                     <HI name="trash" size={18} />

@@ -435,3 +435,11 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 .hv-due.bad{color:#ffb3a2;font-weight:600}
 .hv-hot,.hv-mini .hv-hot{padding:0 8px;border-radius:999px;background:#ff9d8a24;color:#ffbcab;font-size:12.5px;font-weight:600;line-height:20px}
 .hv-meta{font-size:13.5px;color:#d6cde2}
+
+/* Quản lý nhãn (chuẩn 20/12): không kẻ từng dòng; tên nhãn lộ là sửa được khi rê; số việc rõ nghĩa */
+.hv-lrow{border-bottom:0;border-radius:12px}
+@media (hover:hover){.hv-lrow:hover{background:#ffffff08}.hv-lrow:hover .hv-lname:not(:focus){border-bottom-color:#ffffff2e}}
+.hv-lnum{font-size:13.5px;color:#cdc3da;min-width:52px}
+.hv-lock{min-width:44px}
+.hv-mlabels .hv-lnew{margin-top:6px;padding-top:10px;border-top:1px solid var(--hair)}
+.ts.hv-mlabels .hv-lnew{color:#f4eef8}
