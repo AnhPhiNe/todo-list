@@ -50,7 +50,7 @@ USER_MESSAGE = "Mai xếp slide lúc 10h, đọc sách 20h trong 1 tiếng rư�
 
 
 def build() -> dict[str, Any]:
-    from app.graph import bound_schemas
+    from app.messages import bound_schemas
     from app.prompts import static_prompt, system_prompt
     from app.schemas import Snapshot
     from app.tools import Ctx, run_tool

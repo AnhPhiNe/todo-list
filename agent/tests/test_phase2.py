@@ -4,7 +4,8 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from app import main
-from app.graph import build_graph, guard_ops
+from app.graph import build_graph
+from app.guard import guard_ops
 from app.llm import ScriptedModel
 from app.schemas import BusyBlock, Memory, Op, Rule
 from app.telemetry import UsageBreakdown, estimate_cost_usd, extract_usage, record_event

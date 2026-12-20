@@ -1,9 +1,9 @@
 """Khả năng 4: xếp nhiều việc qua nhiều ngày, sắp xếp lại khi lỡ kế hoạch. CN 22/11/2026 14:30, giờ vàng 10:00–12:00."""
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.schemas import Op, Task
 from app.tools import MAX_OPS, Ctx, run_tool
-from app.week import HARD_DAY_CAP, golden_window
+from app.tools.week import HARD_DAY_CAP, golden_window
 
 T, M = "2026-11-22", "2026-11-23"
 
@@ -19,7 +19,7 @@ def by_id(r):
 
 
 def test_khong_con_so_sanh_hai_phuong_an():
-    from app.week import WeekPlanArgs
+    from app.tools.week import WeekPlanArgs
 
     assert not {"preview_only", "style"} & set(WeekPlanArgs.model_fields)
 

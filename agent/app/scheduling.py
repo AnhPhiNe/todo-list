@@ -9,11 +9,11 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from .defaults import DAY_END as DAY_END
 from .schemas import Task
 
 GRID_START = 0  # 00:00; 24:00 is the end boundary
 GRID_END = 1440  # 24:00, cuối lưới Lịch: giờ người dùng tự chọn được tới đây (khớp slotError của src/lib/agentOps.ts)
-DAY_END = 1320  # End of the preferred daytime window, not a hard limit.
 FALLBACK_WINDOWS = ((DAY_END, GRID_END), (360, GRID_END), (GRID_START, GRID_END))
 SNAP = 15
 TIME_STEP = 5

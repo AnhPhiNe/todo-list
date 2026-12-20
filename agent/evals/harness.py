@@ -11,7 +11,8 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.graph import build_graph, final_text, history_messages
+from app.graph import build_graph
+from app.history import final_text, history_messages
 from app.prompts import PROMPT_VERSION
 from app.schemas import Snapshot
 from app.telemetry import CACHE_WRITE_MULTIPLIER
@@ -284,10 +285,9 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["forbid_task"] = not any(o["args"].get("task_id") in e["forbid_task"] for o in run.ops)
     if "max_day_load" in e:
         snap = snapshot_for(case)
-        # cùng định nghĩa tải với Agent (app.week.day_load), so với tải trước khi có đề xuất
+        # cùng định nghĩa tải với Agent (app.tools.day_load), so với tải trước khi có đề xuất
         from app.schemas import Op
-        from app.tools import Ctx
-        from app.week import day_load
+        from app.tools import Ctx, day_load
 
         after = Ctx(snap=snap, ops=[Op.model_validate(o) for o in run.ops])
         before = Ctx(snap=snap)

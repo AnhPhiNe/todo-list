@@ -45,7 +45,7 @@ def test_week_plan_prefers_early_morning_to_midnight():
     r = run_tool(ctx, "propose_week_plan", dict(task_ids=["t"], date_from=DAY, date_to=DAY, max_minutes_per_day=600))
     assert [p["start"] for p in r["placed"]] in (["06:00"], ["06:15"]), r
     # Máy chủ gắn cờ khi kiểm lại: dòng 6:00 do Trợ lý tự chọn không được tích sẵn.
-    from app.graph import guard_ops
+    from app.guard import guard_ops
 
     (op,), _ = guard_ops(ctx.snap, ctx.ops)
     assert op.args["off_hours"] == "sớm" and op.risk == "medium"

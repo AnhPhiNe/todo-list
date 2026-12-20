@@ -3,7 +3,7 @@
 Mỗi ca dưới đây là một lỗ hổng bài rà soát độc lập đã tái hiện (repro.py, repro2.py): trước bản sửa đều ok:true.
 """
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.memory import violation
 from app.schemas import Memory, Op, Rule, Task, TaskSeries
 from app.tools import Ctx, run_tool

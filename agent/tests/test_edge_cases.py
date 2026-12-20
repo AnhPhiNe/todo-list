@@ -5,10 +5,10 @@ from datetime import date, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.graph import MAX_OPS, guard_ops
+from app.guard import guard_ops
 from app.schemas import ChatRequest, FocusSession, Op, SnapshotSettings, Task
 from app.timeparse import WhenError, resolve_day
-from app.tools import Ctx, run_tool
+from app.tools import MAX_OPS, Ctx, run_tool
 
 T = "2026-11-22"  # CN, 14:30
 

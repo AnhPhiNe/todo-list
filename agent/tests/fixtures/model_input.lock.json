@@ -2168,6 +2168,7 @@
    "result": {
     "error": "Chưa đối soát hết bản nháp. Giữ mọi việc có giờ phù hợp; mục cần hoãn đưa vào deferred với draft_id và lý do.",
     "error_code": "INVALID_ARGUMENT",
+    "retryable": true,
     "unaccounted": [
      {
       "op_id": "op4",

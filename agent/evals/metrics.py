@@ -307,7 +307,8 @@ def revalidate(case: dict[str, Any], run: Row) -> list[dict[str, Any]]:
     Replay recorded day windows when present. Older runs only have the snapshot and message."""
     from langchain_core.messages import HumanMessage
 
-    from app.graph import guard_ops, history_messages, user_text
+    from app.guard import guard_ops
+    from app.history import history_messages, user_text
     from app.schemas import Op
 
     out = []

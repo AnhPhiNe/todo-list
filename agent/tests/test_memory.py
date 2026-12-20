@@ -1,7 +1,7 @@
 """Khả năng 8: trí nhớ sở thích. CN 22/11/2026 14:30; 23 là thứ 2, 28 là thứ 7."""
 
 from app import memory
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import system_prompt
 from app.schemas import Memory, Op
 from app.tools import Ctx, run_tool
@@ -179,7 +179,7 @@ def test_trich_khong_vuong_dau_cau(snap):
 def test_xac_nhan_ngan_dung_cau_truoc():
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from app.graph import user_text
+    from app.history import user_text
 
     said = "Tối thứ 3 nào mình cũng bận học tiếng Anh"
     msgs = [HumanMessage(said), AIMessage("Bạn muốn mình nhớ luôn không?"), HumanMessage("Có")]

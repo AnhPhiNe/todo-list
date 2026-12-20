@@ -11,6 +11,7 @@ import re
 from collections import Counter
 from datetime import date
 
+from .defaults import DAY_END, DEFAULT_EARLIEST
 from .scheduling import fmt_clock
 from .schemas import MAX_MEMORIES as MAX_MEMORIES  # dùng lại từ schemas để hai bên cùng một trần
 from .schemas import Memory, Rule
@@ -118,7 +119,7 @@ def blocked_span(r: Rule) -> tuple[int, int] | None:
 
 
 # Khung giờ thường (08:00–22:00): luật giờ chặn quá nửa khung này thì thẻ duyệt cảnh báo.
-USUAL_DAY = (480, 1320)
+USUAL_DAY = (DEFAULT_EARLIEST, DAY_END)
 
 
 def blocks_most_of_day(r: Rule) -> bool:

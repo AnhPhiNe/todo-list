@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC
 from app.recurrence import default_series_until, monthly_date, moved_month_day, phase_start, series_occurs
 from app.schemas import Snapshot, Task, TaskSeries

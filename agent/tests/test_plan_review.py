@@ -1,6 +1,6 @@
 import pytest
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.schemas import BusyBlock
 from app.tools import Ctx, run_tool
 
@@ -214,7 +214,7 @@ def test_group_plan_keeps_every_selected_task(snap):
 
 
 def test_guard_checks_all_rules_without_replaying_the_schedule(snap, monkeypatch):
-    import app.graph as graph
+    import app.guard as guard
 
     ctx = Ctx(snap=snap, user_message="Đừng xếp sau 18 giờ. Thứ 2 mình nghỉ.")
     for args in [
@@ -224,14 +224,14 @@ def test_guard_checks_all_rules_without_replaying_the_schedule(snap, monkeypatch
         assert run_tool(ctx, "propose_remember", args)["ok"]
     assert run_tool(ctx, "propose_add_task", {"title": "Viết tài liệu", "date": "2026-11-23", "start": "19:00", "duration": 30})["ok"]
     count = 0
-    validate = graph._validate_ops
+    validate = guard._validate_ops
 
     def counted(*args, **kwargs):
         nonlocal count
         count += 1
         return validate(*args, **kwargs)
 
-    monkeypatch.setattr(graph, "_validate_ops", counted)
+    monkeypatch.setattr(guard, "_validate_ops", counted)
     kept, notes = guard_ops(snap, ctx.ops, user_message=ctx.user_message)
     assert count == 1 and not notes
     assert kept[-1].args["incompatible_with"] == ["op1", "op2"]

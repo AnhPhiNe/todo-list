@@ -2,8 +2,8 @@
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from app.graph import compact_history
 from app.memory import violation
+from app.messages import compact_history
 from app.schemas import Memory, Rule
 from app.tools import Ctx, run_tool
 from evals.harness import load_cases, snapshot_for

@@ -44,7 +44,8 @@ from .budget import (
     used_micros,
 )
 from .config import get_settings
-from .graph import build_graph, final_text, history_messages, text_of
+from .graph import build_graph
+from .history import final_text, history_messages, text_of
 from .images import MAX_IMAGE_DATA_URL_CHARS, current_image
 from .llm import RuleModel, make_model
 from .prompts import PROMPT_VERSION

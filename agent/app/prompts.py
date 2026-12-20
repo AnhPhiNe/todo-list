@@ -49,7 +49,7 @@ from .scheduling import DAY_END, GRID_START, fmt_clock
 from .schemas import Snapshot
 from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, week_range
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
-from .week import SOFT_DAY_CAP
+from .tools.week import SOFT_DAY_CAP
 
 PROMPT_VERSION = "v29.1"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).

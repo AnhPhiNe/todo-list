@@ -18,18 +18,12 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Literal
 
+from .defaults import PERIODS as PERIODS
+
 WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
 WEEKDAY_LONG = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
 WEEK_NAMES = ["tuần này", "tuần sau", "tuần sau nữa"]
 
-# buổi trong ngày (mô hình chọn khi người dùng nói buổi mà không nói giờ): khoảng phút [từ, đến)
-PERIODS = {
-    "sang": (480, 720),  # buổi sáng tính từ 8:00, 6:00 quá sớm với đa số
-    "trua": (690, 810),
-    "chieu": (780, 1080),
-    "toi": (1080, 1320),
-    "dem": (1260, 1440),  # đêm 21:00–24:00: người dùng nói "đêm" là chủ động chọn giờ muộn, tới cuối lưới Lịch
-}
 Period = Literal["sang", "trua", "chieu", "toi", "dem"]
 Span = Literal["week", "workdays", "weekend", "days"]
 

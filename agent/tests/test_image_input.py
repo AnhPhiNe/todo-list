@@ -17,7 +17,6 @@ from pydantic import SecretStr, ValidationError
 from app import main
 from app.budget import TurnMeter, current_meter, image_reserve_micros, reserve_micros, step_reserve_micros, turn_micros
 from app.config import Settings
-from app.graph import _fit_messages, _msg_bytes, prompt_messages
 from app.images import (
     IMAGE_DETAIL,
     IMAGE_PLACEHOLDER,
@@ -28,6 +27,7 @@ from app.images import (
     with_turn_image,
 )
 from app.llm import ScriptedModel, make_model
+from app.messages import _fit_messages, _msg_bytes, prompt_messages
 from app.schemas import ChatRequest
 from app.supabase_auth import ConsumeResult, QuotaInfo, VerifiedUser, clear_token_cache
 

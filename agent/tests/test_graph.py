@@ -8,8 +8,11 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langgraph.types import Command
 
 from app import main
-from app.graph import _fit_messages, build_graph, final_text, guard_ops, text_of
+from app.graph import build_graph
+from app.guard import guard_ops
+from app.history import final_text, text_of
 from app.llm import ScriptedModel
+from app.messages import _fit_messages
 from app.schemas import Op
 
 TOMORROW = "2026-11-23"

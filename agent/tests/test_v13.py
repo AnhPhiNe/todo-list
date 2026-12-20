@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC
 from app.schemas import Snapshot, Task, TaskSeries
 from app.tools import SERIES_DEFAULT_WEEKS, Ctx, default_series_until, run_tool

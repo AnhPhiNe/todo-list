@@ -1,6 +1,6 @@
 """v20: Trợ lý tạo nhãn mới ngay trong đề xuất thêm việc / chuỗi (new_label), một nhãn cho cả nhóm."""
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import STATIC
 from app.schemas import Label, Snapshot
 from app.tools import Ctx, run_tool

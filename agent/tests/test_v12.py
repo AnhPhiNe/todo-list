@@ -1,6 +1,6 @@
 """Bước 7–8: buổi lặp ảo trong công cụ đọc, giờ bận Google trong tải ngày, preview add_task, lời nhắc v12."""
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC, static_prompt, system_prompt
 from app.schemas import BusyBlock, Snapshot, Task, TaskSeries
 from app.tools import HARD_DAY_CAP, Ctx, day_load, run_tool

@@ -11,43 +11,40 @@ from typing import Any, Literal, NamedTuple
 
 from pydantic import BaseModel, Field
 
-from . import memory
-from .scheduling import DAY_END, FALLBACK_WINDOWS, GRID_END, GRID_START, Ev, fmt_clock, free_slots, next_free_start, overlaps
-from .schemas import Task
-from .timeparse import PERIODS
-from .tools import (
-    DEFAULT_EARLIEST,
-    HARD_DAY_CAP,
-    MAX_OPS,
-    TASK_ID_DESC,
-    Ctx,
-    Evidence,
-    _busy,
-    _day_label,
-    _earliest_today,
-    _err,
-    _moved_ids,
-    _new_op,
-    _search_busy,
-    app_unscheduled_ids,
+from .. import memory
+from ..defaults import DAY_BANDS, DEFAULT_EARLIEST, HARD_DAY_CAP, PLAN_GAP, SOFT_DAY_CAP
+from ..scheduling import (
+    DAY_END,
+    FALLBACK_WINDOWS,
+    GRID_END,
+    GRID_START,
+    Ev,
+    fmt_clock,
+    free_slots,
+    next_free_start,
+    overlaps,
+)
+from ..schemas import Task
+from ..timeparse import (
+    PERIODS,
+)
+from .base import MAX_OPS, TASK_ID_DESC, Ctx, tool_error
+from .common import (
+    busy_events,
     check_slot,
+    day_label,
     day_load,
     day_tasks,
+    earliest_today,
     external_minutes,
-    golden_label,
-    golden_window,
-    is_unscheduled,
-    peer_args,
-    plan_group,
-    task_detail,
+    moved_ids,
+    new_op,
+    search_busy,
 )
+from .read import app_unscheduled_ids, golden_label, golden_window, is_unscheduled
+from .selection import Evidence, peer_args, plan_group, task_detail
 
-SOFT_DAY_CAP = 360  # mặc định không xếp quá 6 giờ bận mỗi ngày (tính cả giờ bận Google, như day_load)
-# trần cứng 10 giờ bận mỗi ngày nằm ở tools.HARD_DAY_CAP (check_slot và guard cùng dùng)
 MAX_PLAN_DAYS = 14
-PLAN_GAP = 15  # chừa tối thiểu 15 phút nghỉ giữa hai việc khi còn chỗ
-# Ba buổi chính trong ngày để rải việc tự nhiên thay vì dồn sát từ đầu buổi sáng
-DAY_BANDS: tuple[tuple[int, int], ...] = ((DEFAULT_EARLIEST, 720), (810, 1050), (1110, DAY_END))
 PERIOD_DESC = "chỉ xếp trong buổi này: " + ", ".join(f"{k} {fmt_clock(s)}–{fmt_clock(e)}" for k, (s, e) in PERIODS.items())
 
 
@@ -147,21 +144,21 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
     try:
         d0 = date.fromisoformat(a.date_from)
     except ValueError:
-        return _err("INVALID_ARGUMENT", "Ngày không hợp lệ, dùng YYYY-MM-DD.")
+        return tool_error("INVALID_ARGUMENT", "Ngày không hợp lệ, dùng YYYY-MM-DD.")
     out = []
     for i in range(a.days):
         day = (d0 + timedelta(days=i)).isoformat()
-        busy = _busy(ctx, day)
+        busy = busy_events(ctx, day)
         # Union of occupied intervals over the whole day, even for overlapping tasks.
         used = GRID_END - sum(e - s for s, e in free_slots(busy, GRID_START, GRID_END, min_len=1))
         # giờ bận Google cả ngày, phần không trùng với khối của Nhịp
         google = external_minutes(ctx, day, busy, GRID_START, GRID_END)
         off = memory.day_off(ctx.snap.memories, day)
-        free = 0 if off else sum(e - s for s, e in free_slots(_search_busy(ctx, day), GRID_START, GRID_END, min_len=1))
+        free = 0 if off else sum(e - s for s, e in free_slots(search_busy(ctx, day), GRID_START, GRID_END, min_len=1))
         out.append(
             {
                 "date": day,
-                "day": _day_label(day, ctx.today),
+                "day": day_label(day, ctx.today),
                 "busy_minutes": used + google,
                 "free_minutes": free,
                 "restricted_minutes": GRID_END - used - google - free,
@@ -215,21 +212,21 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     if a.busy_today:
         start, end = a.busy_today
         if not 0 <= start < end <= 1440:
-            return {"error": "Khoảng bận hôm nay phải có giờ đầu trước giờ cuối và nằm trong ngày."}
+            return tool_error("INVALID_ARGUMENT", "Khoảng bận hôm nay phải có giờ đầu trước giờ cuối và nằm trong ngày.")
         if not a.task_ids:
-            return {"error": "Chọn rõ các việc cần dời trong khoảng bận mới trước khi xếp."}
+            return tool_error("INVALID_ARGUMENT", "Chọn rõ các việc cần dời trong khoảng bận mới trước khi xếp.")
     try:
         d0, d1 = date.fromisoformat(a.date_from), date.fromisoformat(a.date_to)
     except ValueError:
-        return _err("INVALID_ARGUMENT", "Ngày không hợp lệ, dùng YYYY-MM-DD.")
+        return tool_error("INVALID_ARGUMENT", "Ngày không hợp lệ, dùng YYYY-MM-DD.")
     if d1 < d0 or (d1 - d0).days >= MAX_PLAN_DAYS:
-        return {"error": f"Khoảng ngày phải từ 1 đến {MAX_PLAN_DAYS} ngày."}
+        return tool_error("INVALID_ARGUMENT", f"Khoảng ngày phải từ 1 đến {MAX_PLAN_DAYS} ngày.")
     days = [(d0 + timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
     days = [d for d in days if d >= ctx.snap.today and d not in set(a.avoid_dates)]
     if not days:
-        return {"error": "Không còn ngày nào để xếp (đã qua hoặc bị tránh hết)."}
+        return tool_error("INVALID_ARGUMENT", "Không còn ngày nào để xếp (đã qua hoặc bị tránh hết).")
 
-    taken = _moved_ids(ctx)
+    taken = moved_ids(ctx)
     errors: list[str] = []
     chosen = set(a.task_ids) if a.task_ids else None
     if a.task_ids:
@@ -256,7 +253,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         tasks = [t for t in ctx.snap.tasks if t.id not in taken and is_unscheduled(ctx, t, app_ids)]
     # Mô hình đã chọn các việc (cả nhóm như "xếp tất cả slide" thì truyền đủ id); mỗi dòng thẻ ghi ngày giờ gốc của việc.
     if not tasks:
-        return {"error": "Không có việc nào để xếp." + (" " + "; ".join(errors) if errors else "")}
+        return tool_error("INVALID_ARGUMENT", "Không có việc nào để xếp." + (" " + "; ".join(errors) if errors else ""))
 
     tasks.sort(key=lambda t: (0 if t.urgent else 1, t.due or "9999-12-31", t.date or "", t.start or 0, -t.duration))
     fixed = PERIODS[a.period] if a.period else None
@@ -281,7 +278,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             if load + t.duration > a.max_minutes_per_day:
                 reasons.add("các ngày đã đủ tải")
                 continue
-            busy = _search_busy(ctx, day, ignore_id=t.id, label_id=t.label_id)
+            busy = search_busy(ctx, day, ignore_id=t.id, label_id=t.label_id)
             if day == ctx.snap.today and a.busy_today:
                 start, end = a.busy_today
                 busy.append(Ev("busy-today", "Bận theo yêu cầu", day, start, end - start, False))
@@ -292,7 +289,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 if preferred:
                     attempts.insert(0, (*preferred, PLAN_GAP, False))
             for w0, w1, gap, in_golden in attempts:
-                frm = max(w0, _earliest_today(ctx, day))
+                frm = max(w0, earliest_today(ctx, day))
                 if day == ctx.snap.today and a.late_minutes:
                     frm = max(frm, ctx.snap.now_minutes + a.late_minutes)
                 end = min(w1, t.due_time) if day == t.due and t.due_time is not None else w1
@@ -329,12 +326,12 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         # group: kế hoạch chọn cả nhóm việc cùng tên; guard_ops phát lại kiểm tra chọn việc theo cờ này
         group = plan_group(ctx, t, chosen)
         args |= peer_args(ctx, t, (a.evidence or {}).get(t.id)) | {"group": group}
-        op = _new_op(
+        op = new_op(
             ctx,
             "move" if moving else "schedule",
             args,
             f"{'Dời' if moving else 'Xếp'} “{t.title}”{task_detail(ctx, t, args.get('peer_ids'))} "
-            f"{'sang' if moving else 'vào'} {_day_label(day, ctx.today)} "
+            f"{'sang' if moving else 'vào'} {day_label(day, ctx.today)} "
             f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}",
             "medium" if moving else "low",
         )

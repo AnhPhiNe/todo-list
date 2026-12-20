@@ -1,7 +1,7 @@
 """v14: AI hiểu, code tính. Cờ thay chặn cho lựa chọn chủ động của người dùng, điều kiện tiên quyết khi dời,
 tìm việc theo độ khớp, rút lại đề xuất chưa duyệt, ngày giờ có cấu trúc trong lời nhắc."""
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC, system_prompt
 from app.schemas import Memory, Op, Rule, Snapshot, Task, TaskSeries
 from app.tools import HARD_DAY_CAP, MAX_DURATION, Ctx, match_score, run_tool, slot_review

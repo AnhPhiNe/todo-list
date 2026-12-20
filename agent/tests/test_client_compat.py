@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from langchain_core.messages import HumanMessage
 
-from app.graph import history_messages, user_text
+from app.history import history_messages, user_text
 from app.schemas import ChatRequest, ResumeRequest
 from tests.acceptance_client import MOMS, TODAY, Chat, task
 

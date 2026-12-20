@@ -14,8 +14,10 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import SecretStr
 
 from app.config import Settings
-from app.graph import STATIC_BREAKPOINT, build_graph, prompt_messages, text_of
+from app.graph import build_graph
+from app.history import text_of
 from app.llm import ScriptedModel, make_model
+from app.messages import STATIC_BREAKPOINT, prompt_messages
 from app.prompts import PROMPT_CACHE_KEY, PROMPT_VERSION, static_prompt
 from app.schemas import Memory
 from app.tools import openai_tool_schemas

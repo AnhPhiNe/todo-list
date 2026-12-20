@@ -5,8 +5,11 @@ from datetime import date, timedelta
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.graph import _BASE_REQUEST_BYTES, _msg_bytes, build_graph, final_text, guard_ops, prompt_messages
+from app.graph import build_graph
+from app.guard import guard_ops
+from app.history import final_text
 from app.llm import ScriptedModel
+from app.messages import _BASE_REQUEST_BYTES, _msg_bytes, prompt_messages
 from app.prompts import PROMPT_VERSION, STATIC
 from app.schemas import Task, TaskSeries
 from app.tools import MAX_OPS, Ctx, check_slot, run_tool
