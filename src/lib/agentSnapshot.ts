@@ -1,5 +1,5 @@
 import { addDays, type IsoDate } from './time';
-import { MAX_MEMORIES, type AppData, type Task } from '../store/types';
+import { MAX_MEMORIES, type AppData, type Memory, type PreferredPeriod, type Task } from '../store/types';
 import { seriesOccursOn } from '../store/repeat';
 import type { BusyBlock } from './calendar';
 import { buildViews, type AgentViews } from './agentViews';
@@ -86,6 +86,13 @@ function capTasksForAgent(tasks: Task[], days: ReadonlySet<IsoDate>, today: IsoD
 }
 
 /** Dấu vân tay của phần dữ liệu Agent có thể đổi (việc và trí nhớ). Đề xuất dựa trên phiên bản cũ thì phải kiểm lại trước khi áp. */
+/** Sở thích buổi lưu trước khi có trường period (app tự ghi đúng ba câu này): gắn period để Trợ lý chỉ đọc trường có cấu trúc. */
+const LEGACY_PERIOD_TEXT: Record<string, PreferredPeriod> = {
+  'Ưu tiên xếp việc vào buổi sáng': 'sang', 'Ưu tiên xếp việc vào buổi chiều': 'chieu', 'Ưu tiên xếp việc vào buổi tối': 'toi',
+};
+const withPeriod = (m: Memory): Memory =>
+  m.source === 'schedule_feedback' && !m.period && LEGACY_PERIOD_TEXT[m.text] ? { ...m, period: LEGACY_PERIOD_TEXT[m.text] } : m;
+
 export function snapshotVersion(tasks: Task[], memories: AppData['memories'] = [], busy: readonly BusyBlock[] = [], series: AppData['taskSeries'] = []): string {
   let h = 5381;
   const taskStr = tasks
@@ -112,7 +119,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
   // `moves` là số đếm riêng của app để thống kê, không gửi cho Trợ lý
   const forAgent = capTasksForAgent(tasks, days, today, message, d.memories).map(({ moves: _moves, ...rest }) => rest);
   const habitFrom = addDays(today, -27);
-  const memories = d.memories.slice(0, MAX_MEMORIES);
+  const memories = d.memories.slice(0, MAX_MEMORIES).map(withPeriod);
   const focusFrom = addDays(today, -29);
   const focus = d.focus.filter((f) => f.date >= focusFrom && f.date <= today);
   const cappedFocus = focus.slice(-MAX_AGENT_FOCUS).map(({ date, start, minutes, labelId }) => ({ date, start, minutes, labelId }));

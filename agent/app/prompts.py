@@ -32,6 +32,9 @@ v28: tìm giờ cả ngày, kiểm bằng chứng giờ, ngày và thời lượ
 v27: bằng chứng chọn việc trùng tên, phạm vi nhóm, xác nhận có cấu trúc và kiểm tra độ phủ yêu cầu.
 v29 (tinh gọn): bỏ sổ yêu cầu (declare_requests, bản ghi xác nhận, cờ recheck đọc câu chữ), bỏ biệt danh việc, bỏ so sánh
 phương án và gợi ý chia nhỏ việc. Bản v28.3 còn ở tag git agent-v28.3-so-yeu-cau.
+v29.1: mã không đọc chữ tiếng Việt nữa (bỏ quote khi ghi nhớ và trong evidence, bỏ đoán thứ từ số, thời lượng chỉ nhận số phút);
+propose_schedule cho việc đã có giờ thì thành dời; gọi lại cùng loại đề xuất cho cùng việc thì thay bản nháp cũ; quá hạn chót
+và giờ người dùng nói ngoài buổi đã khai là cờ trên thẻ, không chặn.
 """
 
 from __future__ import annotations
@@ -48,7 +51,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v29"
+PROMPT_VERSION = "v29.1"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph

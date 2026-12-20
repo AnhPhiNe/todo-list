@@ -13,12 +13,11 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal
 from functools import cached_property
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
-from pydantic.json_schema import SkipJsonSchema, WithJsonSchema
+from pydantic.json_schema import SkipJsonSchema
 
 from . import memory
 from .recurrence import (
@@ -81,33 +80,8 @@ MAX_DURATION = GRID_END - GRID_START
 LONG_DURATION = 480
 
 
-def _duration_minutes(value: Any) -> Any:
-    """Normalize a tool argument, never infer units from the user's message or from a bare fraction."""
-    if not isinstance(value, str):
-        return value
-    text = fold(value).strip()
-    if text in ("nua gio", "nua tieng"):
-        return 30
-    if text in ("mot gio ruoi", "mot tieng ruoi"):
-        return 90
-    compound = re.fullmatch(r"([0-9]{1,4})\s*(?:h|gio|tieng)\s*(ruoi|[0-9]{1,2})(?:\s*(?:phut|min))?", text)
-    if compound:
-        tail = compound[2]
-        minutes = 30 if tail == "ruoi" else int(tail)
-        if minutes >= 60:
-            raise ValueError("Phần phút sau giờ phải nhỏ hơn 60.")
-        return int(compound[1]) * 60 + minutes
-    amount = re.fullmatch(r"([0-9]{1,5}(?:[.,][0-9]{1,6})?)\s*(h|gio|tieng|phut|min)", text)
-    if amount:
-        minutes = Decimal(amount[1].replace(",", ".")) * (60 if amount[2] in ("h", "gio", "tieng") else 1)
-        if minutes != minutes.to_integral_value():
-            raise ValueError("Thời lượng phải quy đổi được thành số phút nguyên.")
-        return int(minutes)
-    return value
-
-
-Duration = Annotated[Annotated[int, Field(ge=5, le=MAX_DURATION)], BeforeValidator(_duration_minutes, json_schema_input_type=int | str)]
-DURATION_DESC = "Phút hoặc chuỗi có đơn vị: '1.5 tiếng', '1h30'"
+Duration = Annotated[int, Field(ge=5, le=MAX_DURATION)]
+DURATION_DESC = "Số phút (1 tiếng rưỡi = 90)"
 
 
 def _clock_value(v: Any) -> Any:
@@ -147,7 +121,7 @@ START_DESC = CLOCK_DESC + ", bước 5 phút, giữ đúng giờ người dùng 
 
 
 # Mã lỗi công cụ gắn ngay tại chỗ phát sinh; đồ thị đọc error_code/retryable thay vì đoán từ câu chữ.
-ErrorCode = Literal["INVALID_ARGUMENT", "NOT_FOUND", "TIME_CONFLICT", "NEED_CONFIRMATION", "DUPLICATE", "DEADLINE", "TOOL_REJECTED"]
+ErrorCode = Literal["INVALID_ARGUMENT", "NOT_FOUND", "TIME_CONFLICT", "NEED_CONFIRMATION", "DUPLICATE", "TOOL_REJECTED"]
 # gọi lại trong cùng lượt không giúp được: phải hỏi người dùng hoặc hoãn mục đó
 FINAL_ERRORS = frozenset({"NEED_CONFIRMATION", "DUPLICATE"})
 
@@ -506,11 +480,14 @@ def _earliest_today(ctx: Ctx, day: str) -> int:
     return max(GRID_START, ctx.snap.now_minutes) if day == ctx.snap.today else GRID_START
 
 
-def slot_review(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | None = None) -> tuple[str | None, list[dict], int | None]:
+def slot_review(
+    ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | None = None, *, in_windows: bool = True
+) -> tuple[str | None, list[dict], int | None]:
     """Kiểm một khối giờ. Trả (lỗi cứng, các khối trùng giờ, tổng phút bận nếu vượt HARD_DAY_CAP).
 
     Lỗi cứng là vi phạm thật, không đề xuất được: ngày sai hay đã qua, giờ hôm nay đã qua, ngoài lưới Lịch, ngoài khung
-    buổi người dùng nói. Trùng giờ và quá tải là chuyện người dùng có thể chủ động chọn: xem slot_flags.
+    buổi người dùng nói (in_windows=False khi chính người dùng nói rõ giờ: giờ đó thắng). Trùng giờ và quá tải là chuyện
+    người dùng có thể chủ động chọn: xem slot_flags.
     """
     try:
         d = date.fromisoformat(day)
@@ -535,7 +512,7 @@ def slot_review(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | 
     if start + duration > GRID_END:
         return f"Lịch chỉ hiển thị từ {fmt_clock(GRID_START)} đến 24:00: việc phải kết thúc trước nửa đêm. Nói rõ với người dùng.", [], None
     # khung buổi người dùng nói ("tối mai") kết thúc ở mốc mặc định 22:00 chỉ giới hạn việc TỰ tìm giờ
-    wins = [(w0, GRID_END if w1 >= DAY_END else w1) for w0, w1 in ctx.windows.get(day, [])]
+    wins = [(w0, GRID_END if w1 >= DAY_END else w1) for w0, w1 in ctx.windows.get(day, [])] if in_windows else []
     if wins and not any(w0 <= start and start + duration <= w1 for w0, w1 in wins):
         shown = ", ".join(f"{fmt_clock(w0)}–{fmt_clock(w1)}" for w0, w1 in wins)
         return (
@@ -589,9 +566,9 @@ def slot_flags(
         if not isinstance(task_period, str) or task_period not in PERIODS:
             return "Buổi của việc không hợp lệ.", {}
         lower, upper = PERIODS[task_period]
-        if start < lower or start + duration > upper:
+        if not user_specified and (start < lower or start + duration > upper):
             return f"Ngoài khung {fmt_clock(lower)}–{fmt_clock(upper)} đã yêu cầu cho riêng việc này.", {}
-    hard, conflicts, over = slot_review(ctx, day, start, duration, ignore_id)
+    hard, conflicts, over = slot_review(ctx, day, start, duration, ignore_id, in_windows=not user_specified)
     if hard:
         return hard, {}
     if not user_specified and (conflicts or over):
@@ -1521,7 +1498,7 @@ MAX_SKIP_ITEMS = 8
 MAX_SKIP_DAYS = 120
 MAX_SKIPPED = 512  # trần skipped của một chuỗi (schemas.TaskSeries), app cũng từ chối quá trần
 _ISO_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_RANGE_SEP = re.compile(r"\s*(?:/|\.\.|–|—|-|đến|to)?\s*")
+_RANGE_SEP = re.compile(r"\s*(?:/|\.\.)?\s*")
 
 
 def _skip_ranges(items: list[str]) -> list[tuple[str, str]] | str:
@@ -1871,16 +1848,15 @@ class Evidence(BaseModel):
 
     model_config = ConfigDict(json_schema_extra=lambda schema: schema.pop("required", None))
 
-    quote: str | None = Field(None, max_length=300)
     date: IsoDate | None = None
     start: Clock | None = None
-    duration: Annotated[Duration, WithJsonSchema({"type": "integer"})] | None = None
+    duration: Duration | None = None
     label_id: str | None = None
     due: IsoDate | None = None
 
 
 class ProposeScheduleArgs(BaseModel):
-    """Đề xuất xếp một việc CÓ SẴN (chưa có giờ) vào lịch. Người dùng sẽ duyệt."""
+    """Đề xuất xếp một việc CÓ SẴN vào ngày giờ; việc đã có giờ thì thành dời. Người dùng sẽ duyệt."""
 
     task_id: str = Field(description=TASK_ID_DESC)
     evidence: Evidence | None = None
@@ -2803,15 +2779,13 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
     if t.status == "done":
         return _err("TOOL_REJECTED", "Việc đã xong, không xếp lại.", retry=False)
     if t.start is not None and t.status == "scheduled":
-        return {"error": "Việc đã có giờ; dùng propose_move để dời."}
+        return propose_move(ctx, ProposeMoveArgs(**a.model_dump()))  # việc đã có giờ: xếp lại chính là dời
     if a.task_id in _moved_ids(ctx):
         return _err("DUPLICATE", "Đã có đề xuất cho việc này trong lượt này.")
     err, flags = slot_flags(ctx, a.date, a.start, t.duration, t.id, a.user_specified, a.task_period)
     if err:
         return _slot_err(err)
-    late = _after_due(t, a.date, a.start)
-    if late and t.due_time is not None and a.date == t.due and not a.user_specified:
-        return _err("DEADLINE", f"Việc kết thúc sau hạn {fmt_clock(t.due_time)}. Chọn giờ kết thúc kịp hạn hoặc hỏi người dùng.")
+    late = _after_due(t, a.date, a.start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
     broke = _breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
     peer = peer_args(ctx, t, a.evidence)
     op = _new_op(
@@ -2845,9 +2819,7 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
     err, flags = slot_flags(ctx, a.date, a.start, t.duration, t.id, a.user_specified, a.task_period)
     if err:
         return _slot_err(err)
-    late = _after_due(t, a.date, a.start)
-    if late and t.due_time is not None and a.date == t.due and not a.user_specified:
-        return _err("DEADLINE", f"Việc kết thúc sau hạn {fmt_clock(t.due_time)}. Chọn giờ kết thúc kịp hạn hoặc hỏi người dùng.")
+    late = _after_due(t, a.date, a.start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
     broke = _breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
     peer = peer_args(ctx, t, a.evidence)
     op = _new_op(
@@ -3226,7 +3198,6 @@ class ProposeRememberArgs(BaseModel):
     valid_from: IsoDate | None = None
     valid_until: IsoDate | None = None
     label_id: str | None = None
-    quote: str = Field(min_length=4, max_length=300, description="trích NGUYÊN VĂN đoạn trong câu người dùng vừa gửi")
     rule_type: Literal["no_after", "no_before", "day_off", "busy"] | None = Field(
         None, description="no_after: không kết thúc sau end; no_before: không bắt đầu trước start; day_off: nghỉ cả ngày; busy: bận lặp lại"
     )
@@ -3277,7 +3248,7 @@ def _memory_err(err: str) -> dict[str, Any]:
 
 def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | None:
     """Lý do không ghi nhớ được, hoặc None. Dùng chung cho công cụ và guard."""
-    quote, text, said = _norm(args.get("quote") or ""), _norm(args.get("text") or ""), _norm(ctx.user_message)
+    text = _norm(args.get("text") or "")
     scoped = [k for k in ("valid_from", "valid_until", "label_id") if args.get(k) is not None]
     if scoped and not ctx.snap.supports_memory_scope:
         return SCOPE_UNSUPPORTED
@@ -3286,13 +3257,11 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
         return "Khoảng ghi nhớ đã hết hạn hoặc bị đảo ngày."
     if label and not any(lb.id == label for lb in ctx.snap.labels):
         return "Không tìm thấy nhãn áp dụng."
-    if len(quote) < 8 or f" {quote} " not in f" {said} ":
-        return "quote phải trích nguyên văn câu người dùng vừa gửi. Chỉ ghi nhớ điều chính người dùng nói ở lượt này."
     rule = args.get("rule")
     if rule:
         parsed = Rule.model_validate(rule)
         if err := memory.rule_error(parsed) or memory.rule_digits_error(
-            parsed, args.get("quote") or "", ctx.user_message, args.get("text") or "", (start_date, end_date)
+            parsed, ctx.user_message, args.get("text") or "", (start_date, end_date)
         ):
             return f"Luật không hợp lệ: {err}."
     rep = args.get("replaces")
@@ -3343,7 +3312,7 @@ def propose_remember(ctx: Ctx, a: ProposeRememberArgs) -> dict[str, Any]:
     if a.rule_type:
         rule = {"type": a.rule_type, "days": a.days, "start": a.start, "end": a.end}
         rule = {k: v for k, v in rule.items() if v is not None}
-    args = {"text": text, "kind": "rule" if rule else "pref", "rule": rule, "quote": a.quote, "replaces": a.replaces}
+    args = {"text": text, "kind": "rule" if rule else "pref", "rule": rule, "replaces": a.replaces}
     for key in ("valid_from", "valid_until", "label_id"):
         if getattr(a, key):
             args[key] = getattr(a, key)
@@ -3485,6 +3454,34 @@ def _target_check(ctx: Ctx, name: str, args: Any) -> dict[str, Any] | None:
     return None
 
 
+# Gọi lại cùng loại đề xuất cho cùng một việc trong lượt là mô hình đổi ý: bản mới thay bản nháp cũ (khác loại thì vẫn từ chối,
+# vì "dời và đổi thời lượng" là hai thay đổi khác nhau).
+_SAME_DRAFT_KINDS = {
+    "propose_schedule": ("schedule", "move"),
+    "propose_move": ("schedule", "move"),
+    "propose_complete": ("complete",),
+    "propose_update_task": ("update_task",),
+}
+
+
+def _take_earlier_drafts(ctx: Ctx, name: str, args: BaseModel) -> list[tuple[int, Op]]:
+    """Gỡ (và trả về, kèm vị trí) bản nháp cũ mà lời gọi này sẽ thay."""
+    if name == "propose_add_task":
+        key, day = _norm(getattr(args, "title", "") or ""), getattr(args, "date", None)
+        hit = lambda op: op.type == "add_task" and op.args.get("date") == day and _norm(op.args.get("title") or "") == key  # noqa: E731
+    elif kinds := _SAME_DRAFT_KINDS.get(name):
+        task_id = getattr(args, "task_id", None)
+        if any(op.args.get("task_id") == task_id and op.type not in kinds for op in ctx.ops):
+            return []
+        hit = lambda op: op.type in kinds and op.args.get("task_id") == task_id  # noqa: E731
+    else:
+        return []
+    taken = [(i, op) for i, op in enumerate(ctx.ops) if hit(op)]
+    for i, _ in reversed(taken):
+        del ctx.ops[i]
+    return taken
+
+
 def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
     spec = BY_NAME.get(name)
     if not spec:
@@ -3522,7 +3519,14 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
             return _err("TOOL_REJECTED", "Ảnh chụp thiếu một phần lịch. Chưa thể xác minh toàn bộ phương án nhiều ngày.")
     if err := _target_check(ctx, name, args):
         return err
+    earlier = _take_earlier_drafts(ctx, name, args)
     result = spec.fn(ctx, args)
+    if earlier:
+        if "error" in result:
+            for index, op in earlier:  # đề xuất mới không thành: giữ nguyên bản nháp cũ
+                ctx.ops.insert(index, op)
+        else:
+            result["replaced"] = [op.id for _, op in earlier]
     if "error" in result and "error_code" not in result:
         result |= {"error_code": "TOOL_REJECTED", "retryable": True}
     if ctx.snap.omitted.get("tasks") and name in ("get_tasks", "get_calendar", "get_missed", "get_day_brief"):

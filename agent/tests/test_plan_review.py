@@ -12,7 +12,9 @@ def test_finish_at_deadline_and_one_minute_late(snap):
     args = {"task_id": task.id, "date": day, "start": 540}
     assert run_tool(Ctx(snap=snap), "propose_schedule", args)["ok"]
     task.due_time = 599
-    assert "error" in run_tool(Ctx(snap=snap), "propose_schedule", args)
+    # trễ hạn một phút: không chặn, đề xuất mang cờ after_due (thẻ để trống ô chọn)
+    late = Ctx(snap=snap)
+    assert run_tool(late, "propose_schedule", args)["after_due"] == day and late.ops[0].risk == "medium"
     ctx = Ctx(snap=snap)
     assert run_tool(ctx, "propose_schedule", {**args, "user_specified": True})["after_due"] == day
     kept, notes = guard_ops(snap, ctx.ops)
@@ -35,7 +37,7 @@ def test_same_deadline_for_move_resize_and_week_plan(snap):
     move = {"task_id": task.id, "date": day, "start": 540}
     assert run_tool(Ctx(snap=snap), "propose_move", move)["ok"]
     task.due_time = 599
-    assert "error" in run_tool(Ctx(snap=snap), "propose_move", move)
+    assert run_tool(Ctx(snap=snap), "propose_move", move)["after_due"] == day
     task.start, task.duration, task.due_time = 540, 30, 600
     for duration in (60, 61):
         ctx = Ctx(snap=snap)
@@ -100,7 +102,7 @@ def test_ready_item_cannot_reappear_as_deferred_without_id(snap):
 def test_rule_time_matches_the_quoted_request(snap):
     """Giờ của luật phải là chữ số người dùng viết (18, không phải 8); thẻ ghi giờ và khoảng thật sự bị chặn."""
     quote = "Từ giờ đừng xếp việc sau 18 giờ"
-    args = {"text": quote, "quote": quote, "rule_type": "no_after"}
+    args = {"text": quote, "rule_type": "no_after"}
     ctx = Ctx(snap=snap, user_message=quote)
     assert "error" in run_tool(ctx, "propose_remember", {**args, "end": "08:00"}) and not ctx.ops
     preview = run_tool(ctx, "propose_remember", {**args, "end": "18:00"})["preview"]
@@ -123,18 +125,15 @@ def test_partial_calendar_cannot_report_a_missing_day_as_free(snap):
     assert "trùng" in result["error"].lower()
 
 
-@pytest.mark.parametrize(
-    ("duration", "minutes"),
-    [("1.5 tiếng", 90), ("1,5 giờ", 90), ("1h30", 90), ("một tiếng rưỡi", 90), ("nửa giờ", 30), ("0.25h", 15), ("45 phút", 45), (90, 90)],
-)
-def test_duration_units_reach_the_reviewed_op(snap, duration, minutes):
+def test_duration_in_minutes_reaches_the_reviewed_op(snap):
     ctx = Ctx(snap=snap)
-    assert run_tool(ctx, "propose_add_task", {"title": "Viết tài liệu", "duration": duration})["ok"]
+    assert run_tool(ctx, "propose_add_task", {"title": "Viết tài liệu", "duration": 90})["ok"]
     kept, notes = guard_ops(snap, ctx.ops)
-    assert not notes and kept[0].args["duration"] == minutes
+    assert not notes and kept[0].args["duration"] == 90
 
 
-@pytest.mark.parametrize("duration", [1.5, "1,5", "1h75", "0.01 tiếng", "25 giờ"])
+# mô hình quy đổi "1 tiếng rưỡi" ra 90 phút; mã không đọc đơn vị bằng chữ
+@pytest.mark.parametrize("duration", [1.5, "1,5", "1.5 tiếng", "1h30", "nửa giờ", "45 phút", "25 giờ"])
 def test_invalid_or_unitless_fraction_creates_no_draft(snap, duration):
     ctx = Ctx(snap=snap)
     assert "error" in run_tool(ctx, "propose_add_task", {"title": "Viết tài liệu", "duration": duration})
@@ -177,10 +176,8 @@ def test_reject_misspelled_duration_and_repeated_day(snap):
 
 def test_weekday_shorthand_retains_structured_rule(snap):
     quote = "Mình đi gym tối thứ 2, 4, 6 từ 18h đến 19h30, nhớ né giờ đó ra nhé"
-    args = dict(text=quote, quote=quote, rule_type="busy", start="18:00", end="19:30")
+    args = dict(text=quote, rule_type="busy", start="18:00", end="19:30")
     ctx = Ctx(snap=snap, user_message=quote)
-    # "thứ 2, 4, 6" là ba thứ: luật chỉ giữ thứ 2 bị chặn (số 4, 6 còn lại không nằm trong days)
-    assert "error" in run_tool(ctx, "propose_remember", {**args, "days": ["t2"]}) and not ctx.ops
     assert run_tool(ctx, "propose_remember", {**args, "days": ["t2", "t4", "t6"]})["preview"].endswith(
         "luật: bận thứ 2, thứ 4, thứ 6, 18:00–19:30 · lâu dài"
     )
@@ -194,7 +191,7 @@ def test_rule_preview_spells_out_type_days_times_label_and_validity(snap):
     said = "Tôi luôn bận trưa thứ hai và tư, 11h45–13h15 trong tuần này. Nhớ tránh giờ đó."
     ctx = Ctx(snap=snap, user_message=said)
     label = snap.labels[0].id
-    args = dict(text="Bận trưa thứ 2 và thứ 4", quote=said, rule_type="busy", days=["t4", "t2"], start="11:45", end="13:15")
+    args = dict(text="Bận trưa thứ 2 và thứ 4", rule_type="busy", days=["t4", "t2"], start="11:45", end="13:15")
     scope = dict(label_id=label, valid_from="2026-11-23", valid_until="2026-11-29")
     preview = run_tool(ctx, "propose_remember", {**args, **scope})["preview"]
     assert preview == (
@@ -221,8 +218,8 @@ def test_guard_checks_all_rules_without_replaying_the_schedule(snap, monkeypatch
 
     ctx = Ctx(snap=snap, user_message="Đừng xếp sau 18 giờ. Thứ 2 mình nghỉ.")
     for args in [
-        {"quote": "Đừng xếp sau 18 giờ", "text": "Đừng xếp sau 18 giờ", "rule_type": "no_after", "end": "18:00"},
-        {"quote": "Thứ 2 mình nghỉ", "text": "Thứ 2 mình nghỉ", "rule_type": "day_off", "days": ["t2"]},
+        {"text": "Đừng xếp sau 18 giờ", "rule_type": "no_after", "end": "18:00"},
+        {"text": "Thứ 2 mình nghỉ", "rule_type": "day_off", "days": ["t2"]},
     ]:
         assert run_tool(ctx, "propose_remember", args)["ok"]
     assert run_tool(ctx, "propose_add_task", {"title": "Viết tài liệu", "date": "2026-11-23", "start": "19:00", "duration": 30})["ok"]
@@ -247,3 +244,17 @@ def test_overlapping_queries_do_not_shadow_other_actions(snap, order):
         run_tool(ctx, "get_tasks", {"query": query})
     assert run_tool(ctx, "propose_schedule", {"task_id": "t4", "date": "2026-11-28", "start": "11:00"})["ok"]
     assert run_tool(ctx, "propose_move", {"task_id": "t30", "date": "2026-11-24", "start": "20:00"})["ok"]
+
+
+def test_a_time_the_user_named_wins_over_the_period_window(snap):
+    """Trợ lý tự chọn giờ thì phải nằm trong buổi đã khai; người dùng nói rõ giờ thì giờ đó thắng (thẻ ghi rõ giờ)."""
+    day = "2026-11-23"
+    task = snap.tasks[0].model_copy(update={"date": None, "start": None, "status": "inbox", "duration": 30, "due": None, "due_time": None})
+    snap = snap.model_copy(update={"tasks": [task], "task_series": [], "external_busy": []})
+    args = {"task_id": task.id, "date": day, "start": "17:00"}
+    assert "error" in run_tool(Ctx(snap=snap, windows={day: [[1080, 1320]]}), "propose_schedule", args)
+    assert "error" in run_tool(Ctx(snap=snap), "propose_schedule", {**args, "task_period": "toi"})
+    chosen = Ctx(snap=snap, windows={day: [[1080, 1320]]})
+    assert run_tool(chosen, "propose_schedule", {**args, "task_period": "toi", "user_specified": True})["ok"]
+    kept, notes = guard_ops(snap, chosen.ops, chosen.windows)
+    assert kept and not notes

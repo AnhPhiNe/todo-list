@@ -42,7 +42,6 @@ from .tools import (
     task_detail,
 )
 
-FOCUS_LABELS = {"hoc", "viec"}
 SOFT_DAY_CAP = 360  # mặc định không xếp quá 6 giờ bận mỗi ngày (tính cả giờ bận Google, như day_load)
 # trần cứng 10 giờ bận mỗi ngày nằm ở tools.HARD_DAY_CAP (check_slot và guard cùng dùng)
 MAX_PLAN_DAYS = 14
@@ -89,8 +88,8 @@ def _window_attempts(
 
 
 def needs_focus(t: Task) -> bool:
-    """Việc đáng dành giờ vàng: việc dài, hoặc việc học/công việc từ 30 phút. Việc vặt ngắn không giành giờ vàng."""
-    return t.duration >= 45 or (t.label_id in FOCUS_LABELS and t.duration >= 30)
+    """Việc đáng dành giờ vàng: việc từ 45 phút. Việc vặt ngắn không giành giờ vàng."""
+    return t.duration >= 45
 
 
 # ------------------------------------------------------------------ tham số

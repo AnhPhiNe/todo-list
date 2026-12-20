@@ -87,7 +87,7 @@ def test_identical_titles_need_evidence_and_card_names_distinguishing_fields(sna
     assert (error["error_code"], error["retryable"]) == ("NEED_CONFIRMATION", False) and not ctx.ops
     assert {c["id"] for c in error["candidates"]} == {"tue", "thu"}
     ctx = Ctx(snap=snap, user_message=f"Dời buổi tập gym thứ {day} sang 18h nhé")
-    evidence = {"quote": f"tập gym thứ {day}", "date": ctx.task(tid).date}
+    evidence = {"date": ctx.task(tid).date}
     result = run_tool(ctx, "propose_move", {**move, "evidence": evidence})
     assert result["preview"] == f"Dời “Tập gym” ({where} · 60 phút · Công việc) sang Thứ 6 27/11 18:00"
     args = ctx.ops[0].args
@@ -107,12 +107,12 @@ def test_evidence_must_be_said_must_match_one_task_and_never_be_the_destination(
     # chưa có evidence nào thì vẫn hỏi lại
     assert code("Dời tập gym sang 18h", None) == "NEED_CONFIRMATION"
     # evidence tả việc thu nhưng chọn tue
-    assert code("Dời tập gym thứ 5 sang 18h", {"quote": "tập gym thứ 5", "date": "2026-11-26"}) == "NEED_CONFIRMATION"
+    assert code("Dời tập gym thứ 5 sang 18h", {"date": "2026-11-26"}) == "NEED_CONFIRMATION"
     # ngày người dùng nói là ngày ĐÍCH (24/11): không chỉ ra việc nguồn
     target = {"date": "2026-11-24", "start": "18:00"}
-    assert code("Dời tập gym sang thứ 3 lúc 18h", {"quote": "tập gym sang thứ 3", "date": "2026-11-24"}, **target) == "NEED_CONFIRMATION"
+    assert code("Dời tập gym sang thứ 3 lúc 18h", {"date": "2026-11-24"}, **target) == "NEED_CONFIRMATION"
     # giờ gốc 09:00 cả hai việc cùng có: không phân biệt được việc nào
-    assert code("Dời tập gym hôm trước sang 18h", {"quote": "tập gym hôm trước", "start": "09:00"}) == "NEED_CONFIRMATION"
+    assert code("Dời tập gym hôm trước sang 18h", {"start": "09:00"}) == "NEED_CONFIRMATION"
 
 
 def test_evidence_selects_by_duration_and_interchangeable_peers_need_none(snap):
@@ -123,9 +123,9 @@ def test_evidence_selects_by_duration_and_interchangeable_peers_need_none(snap):
     slot = {"date": "2026-11-23", "start": "10:00", "user_specified": True}
     ctx = Ctx(snap=snap, user_message="Xếp gọi mẹ 30 phút lúc 10h mai")
     assert run_tool(ctx, "propose_schedule", {"task_id": "short", **slot})["error_code"] == "NEED_CONFIRMATION"
-    wrong = run_tool(ctx, "propose_schedule", {"task_id": "short", **slot, "evidence": {"quote": "gọi mẹ 30 phút", "duration": 30}})
+    wrong = run_tool(ctx, "propose_schedule", {"task_id": "short", **slot, "evidence": {"duration": 30}})
     assert wrong["error_code"] == "NEED_CONFIRMATION"
-    ok = run_tool(ctx, "propose_schedule", {"task_id": "long", **slot, "evidence": {"quote": "gọi mẹ 30 phút", "duration": 30}})
+    ok = run_tool(ctx, "propose_schedule", {"task_id": "long", **slot, "evidence": {"duration": 30}})
     assert ok["ok"] and ctx.ops[0].args["peer_ids"] == ["short"]
     # bản giống hệt mọi trường: chọn bản nào cũng như nhau
     snap.tasks = [_task(snap, "a", title="Gọi mẹ"), _task(snap, "b", title="Gọi mẹ")]
@@ -185,7 +185,7 @@ def test_group_plan_with_identical_titles(snap):
     ctx = Ctx(snap=snap, user_message="Xếp slide vào tuần sau")
     error = run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["s1"]})
     assert (error["error_code"], error["task_id"]) == ("NEED_CONFIRMATION", "s1") and not ctx.ops
-    plan_ev = {**plan, "task_ids": ["s1"], "evidence": {"s1": {"quote": "slide 30 phút", "duration": 30}}}
+    plan_ev = {**plan, "task_ids": ["s1"], "evidence": {"s1": {"duration": 30}}}
     ctx = Ctx(snap=snap, user_message="Xếp slide 30 phút vào tuần sau")
     assert [row["id"] for row in run_tool(ctx, "propose_week_plan", plan_ev)["placed"]] == ["s1"]
 
@@ -240,7 +240,7 @@ def test_tool_errors_carry_code_and_retryable(snap):
     assert code("propose_schedule", {"task_id": "t1", "date": "2026-11-22", "start": "15:15"}) == ("TIME_CONFLICT", True)
     assert code("propose_schedule", {"task_id": "t2", "date": "2026-11-24", "start": "23:50"}) == ("INVALID_ARGUMENT", True)
     assert run_tool(ctx, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": "09:00"})["ok"]
-    assert code("propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": "10:00"}) == ("DUPLICATE", False)
+    assert code("propose_complete", {"task_id": "t1"}) == ("DUPLICATE", False)  # khác loại với bản nháp đang có
     assert code("propose_add_task", {"title": "Gia hạn thẻ thư viện"}) == ("DUPLICATE", True)  # đổi sang propose_schedule
     assert code("propose_complete", {"task_id": "t22"}) == ("DUPLICATE", False)  # đã xong rồi
     assert code("propose_move", {"task_id": "t30", "date": "2026-11-24", "start": "19:00"}) == ("DUPLICATE", False)
@@ -256,7 +256,7 @@ def test_terminal_memory_errors_stop_retries(snap):
     said = "Từ giờ đừng xếp việc sau 22 giờ"
     snap.memories = [Memory(id="m1", text=said)]
     ctx = Ctx(snap=snap, user_message=said)
-    error = run_tool(ctx, "propose_remember", {"quote": said, "text": said})
+    error = run_tool(ctx, "propose_remember", {"text": said})
     assert (error["error_code"], error["retryable"]) == ("DUPLICATE", False), error
     assert run_tool(ctx, "propose_forget", {"memory_id": "nope"})["error_code"] == "NOT_FOUND"
 

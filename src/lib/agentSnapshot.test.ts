@@ -34,6 +34,18 @@ describe('ảnh chụp cho Trợ lý Nhịp', () => {
     expect(result.focus.every(f => !('title' in f))).toBe(true);
   });
 
+  it('sở thích buổi gửi bằng trường period, kể cả bản lưu trước khi có trường này', () => {
+    const data = seedData(TODAY);
+    data.memories = [
+      { id: 'old', text: 'Ưu tiên xếp việc vào buổi tối', kind: 'pref', source: 'schedule_feedback', createdAt: TODAY },
+      { id: 'note', text: 'Ưu tiên xếp việc vào buổi tối', kind: 'pref', createdAt: TODAY },
+    ];
+    const sent = buildSnapshot(data, TODAY, NOW).memories;
+    expect(sent.find((m) => m.id === 'old')?.period).toBe('toi');
+    expect(sent.find((m) => m.id === 'note')?.period).toBeUndefined(); // chỉ bản app tự ghi sau thẻ xếp lịch
+    expect(data.memories[0].period).toBeUndefined(); // không sửa dữ liệu đã lưu
+  });
+
   it('không gửi số lần dời (moves) cho Trợ lý và không đổi dấu vân tay', () => {
     const d = seedData(TODAY);
     const marked = { ...d, tasks: d.tasks.map((t, i) => (i === 0 ? { ...t, moves: 3 } : t)) };

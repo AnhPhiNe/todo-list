@@ -50,12 +50,12 @@ def script(body):
     if body["message"].startswith("Thêm Gọi bác"):
         return [
             tool_calls("propose_add_task", [{"title": "Gọi bác", "date": d} for d in [day, "2026-12-11", "2026-12-11"]]),
-            tool_calls("finalize_plan", [{"ready_ids": [], "save_without_time_ids": ["op1", "op2"]}]),
+            tool_calls("finalize_plan", [{"ready_ids": [], "save_without_time_ids": ["op1", "op3"]}]),  # op3 thay op2 (cùng tên, cùng ngày)
         ]
     if body["message"].startswith("Từ giờ đừng xếp sau"):
         # Trích ngắn bỏ mất giờ, luật ghi 08:00: giờ của luật phải là chữ số người dùng nói (18), nên bị chặn.
         quote = "Từ giờ đừng xếp"
-        rule = {"text": quote, "quote": quote, "rule_type": "no_after", "end": "08:00"}
+        rule = {"text": quote, "rule_type": "no_after", "end": "08:00"}
         return [tool_calls("propose_remember", [rule]), AIMessage("Chưa lưu luật.")]
     if body["message"].startswith("Email nhãn Work"):
         draft = tool_calls("propose_add_task", [{"title": "Email", "date": day, "start": "17:00", "label_id": "work", "duration": 30}])
@@ -73,11 +73,11 @@ def script(body):
         return [drafts, tool_calls("finalize_plan", [{"ready_ids": ["op1", "op2", "op3"]}])]
     if "18 giờ" in body["message"]:
         quote = "Từ giờ đừng xếp việc sau 18 giờ"
-        memory = tool_calls("propose_remember", [{"text": quote, "quote": quote, "rule_type": "no_after", "end": "18:00"}])
+        memory = tool_calls("propose_remember", [{"text": quote, "rule_type": "no_after", "end": "18:00"}])
         task = tool_calls("propose_add_task", [{"title": "Tập đàn", "date": day, "start": "19:00", "duration": 30}])
         return [task, memory, tool_calls("finalize_plan", [{"ready_ids": ["op1", "op2"]}])]
     if "1.5 tiếng" in body["message"]:
-        draft = tool_calls("propose_add_task", [{"title": "Viết tài liệu", "date": day, "start": "17:00", "duration": "1.5 tiếng"}])
+        draft = tool_calls("propose_add_task", [{"title": "Viết tài liệu", "date": day, "start": "17:00", "duration": 90}])
         return [draft, tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]
     if body["message"].startswith("Còn những"):
         return [AIMessage("Đã nhận kết quả của lượt trước.")]

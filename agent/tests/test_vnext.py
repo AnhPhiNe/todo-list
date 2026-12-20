@@ -30,7 +30,7 @@ def test_memory_scope_dates_and_labels(snap):
     assert violation([m], "2026-11-22", 1080, 60, "hoc") is None
     # "tuần này": mô hình điền valid_until; mã không đoán thời hạn từ chữ mà thẻ ghi rõ hạn (hoặc "lâu dài" nếu bỏ trống)
     said = "Tuần này mình nghỉ vào thứ hai"
-    args = dict(text=said, quote=said, rule_type="day_off", days=["t2"])
+    args = dict(text=said, rule_type="day_off", days=["t2"])
     ctx = Ctx(snap=snap, user_message=said)
     assert run_tool(ctx, "propose_remember", args)["preview"].endswith("luật: nghỉ cả ngày thứ 2 · lâu dài")
     ctx = Ctx(snap=snap, user_message=said)
@@ -67,7 +67,7 @@ def test_extended_benchmark_is_disjoint_and_loadable():
 
 def test_feedback_only_changes_a_free_choice(snap):
     task = snap.tasks[0].model_copy(update={"due": None, "status": "inbox", "start": None, "date": None})
-    m = Memory(id="feedback", text="Ưu tiên xếp việc vào buổi chiều", source="schedule_feedback")
+    m = Memory(id="feedback", text="Ưu tiên xếp việc vào buổi chiều", source="schedule_feedback", period="chieu")
     snap = snap.model_copy(update={"tasks": [task], "memories": [m], "task_series": [], "external_busy": []})
     request = {"date_from": "2026-11-23", "date_to": "2026-11-23", "task_ids": [task.id]}
     ctx = Ctx(snap=snap)

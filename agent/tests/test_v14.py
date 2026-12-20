@@ -188,7 +188,7 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v29"
+    assert PROMPT_VERSION == "v29.1"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
     assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in STATIC and "monthly=true" in STATIC
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC
@@ -211,7 +211,8 @@ def test_khong_de_xuat_them_moi_hai_lan_trong_mot_luot():
     assert run_tool(ctx, "propose_add_series", series)["ok"]
     assert "lần hai" in run_tool(ctx, "propose_add_series", series | {"title": "học  Piano"})["error"]
     assert run_tool(ctx, "propose_add_task", {"title": "Gọi mẹ", "date": MON, "start": "09:00", "duration": 15})["ok"]
-    assert "lần hai" in run_tool(ctx, "propose_add_task", {"title": "gọi mẹ", "date": MON, "start": "10:00", "duration": 15})["error"]
+    again = run_tool(ctx, "propose_add_task", {"title": "gọi mẹ", "date": MON, "start": "10:00", "duration": 15})
+    assert again["replaced"] and [o.args["start"] for o in ctx.ops if o.type == "add_task"] == [600]  # bản mới thay bản cũ
     assert run_tool(ctx, "propose_add_task", {"title": "Gọi mẹ", "date": WED, "start": "09:00", "duration": 15})["ok"]  # ngày khác
     # việc chưa xong cùng tên đã có: chỉ tới id đó thay vì tạo bản sao; người dùng thật sự muốn thì duplicate_ok
     have = Ctx(snap(tasks=[task("t8", "Gia hạn thẻ thư viện"), task("d", "Đi chợ", status="done")]))

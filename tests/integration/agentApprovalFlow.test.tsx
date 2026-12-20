@@ -99,7 +99,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         await vi.waitFor(()=>expect(decisions[0]?.[0].applied).toBe(true));
         expect(useStore.getState().data.tasks).toHaveLength(1);
         expect(eventsOf(useStore.getState().data.tasks,day)).toMatchObject([{title:'Đọc sách',start:1020,duration:90}]);
-        fireEvent.change(screen.getByLabelText('Buổi ưu tiên xếp việc'),{ target:{value:'buổi chiều'} });
+        fireEvent.change(screen.getByLabelText('Buổi ưu tiên xếp việc'),{ target:{value:'chieu'} });
         expect(useStore.getState().data.memories).toHaveLength(0);
         fireEvent.click(screen.getByRole('button',{name:'Lưu sở thích'}));
         expect(useStore.getState().data.memories[0]?.source).toBe('schedule_feedback');

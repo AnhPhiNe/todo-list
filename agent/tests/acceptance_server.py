@@ -56,7 +56,7 @@ def same_title_ask(body, turn):
 
 def same_title_evidence(body, turn):
     day = tomorrow(body)
-    evidence = {"quote": "gọi mẹ 15 phút", "duration": 15}
+    evidence = {"duration": 15}
     return [
         step(("get_tasks", {"query": "gọi mẹ"})),
         step(("propose_schedule", {"task_id": "gm1", "date": day, "start": "09:00", "user_specified": True, "evidence": evidence})),
@@ -71,7 +71,7 @@ def same_title_date(body, turn):
         # no evidence: the model cannot say which of the two it means
         step(("propose_move", move)),
         # source date taken from the user's own words ("ngày 12")
-        step(("propose_move", {**move, "evidence": {"quote": "Nộp báo cáo ngày 12", "date": "2026-12-12"}})),
+        step(("propose_move", {**move, "evidence": {"date": "2026-12-12"}})),
         step(("finalize_plan", {"ready_ids": ["op1"]})),
     ]
 
@@ -85,12 +85,12 @@ RULE_QUOTE = "Từ giờ đừng xếp việc sau 21h"
 
 def rule_wrong_hour(body, turn):
     # the model reads "21h" but writes 22:00: the digit check refuses the rule
-    rule = {"text": "Không xếp việc sau 22:00", "quote": RULE_QUOTE, "rule_type": "no_after", "end": "22:00"}
+    rule = {"text": "Không xếp việc sau 22:00", "rule_type": "no_after", "end": "22:00"}
     return [step(("propose_remember", rule)), say("Bạn muốn mình nhớ là không xếp việc sau 21h, đúng không?")]
 
 
 def rule_correct(body, turn):
-    rule = {"text": "Không xếp việc sau 21:00", "quote": RULE_QUOTE, "rule_type": "no_after", "end": "21:00"}
+    rule = {"text": "Không xếp việc sau 21:00", "rule_type": "no_after", "end": "21:00"}
     return [step(("propose_remember", rule)), step(("finalize_plan", {"ready_ids": ["op1"]}))]
 
 
@@ -158,10 +158,8 @@ def yes_after_question(body, turn):
 def remember_temporary(body, turn):
     """A rule that is temporary and limited to one label: the scope lives in valid_from/valid_until/label_id of the op."""
     day = body["snapshot"]["today"]
-    said = "Từ nay đến 13/12 việc cá nhân đừng xếp sau 20h"
     rule = {
         "text": "Đến 13/12 không xếp việc cá nhân sau 20:00",
-        "quote": said,
         "rule_type": "no_after",
         "end": "20:00",
         "valid_from": day,
@@ -172,7 +170,7 @@ def remember_temporary(body, turn):
 
 
 def complete_twin(body, turn):
-    evidence = {"quote": "gọi mẹ 15 phút", "duration": 15}
+    evidence = {"duration": 15}
     return [step(("propose_complete", {"task_id": "gm1", "evidence": evidence})), step(("finalize_plan", {"ready_ids": ["op1"]}))]
 
 

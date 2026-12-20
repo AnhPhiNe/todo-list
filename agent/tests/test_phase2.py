@@ -81,7 +81,7 @@ def test_propose_update_task_doi_thoi_luong_han_nhan_va_de_sau(snap):
     assert args == {"task_id": "t2", "duration": 90, "due": "2026-11-28", "label_id": "viec", "urgent": False}
 
     # Không được sửa cùng việc 2 lần trong một lượt
-    assert "Đã có đề xuất" in run_tool(c, "propose_update_task", {"task_id": "t2", "status": "later"})["error"]
+    assert run_tool(c, "propose_update_task", {"task_id": "t2", "status": "later"})["replaced"] == ["op1"]  # bản mới thay bản cũ
 
     # Bỏ hạn ("") và chuyển sang Để sau cho t3 / t21
     r_clear = run_tool(c, "propose_update_task", {"task_id": "t3", "due": ""})

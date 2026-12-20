@@ -86,7 +86,7 @@ def test_xep_ca_tuan_ne_ngay_nghi_va_gio_ban(snap):
 
 
 def remember(cx, **kw):
-    return run_tool(cx, "propose_remember", {"text": "Không xếp việc sau 21:00", "quote": "đừng xếp việc gì sau 9 giờ tối"} | kw)
+    return run_tool(cx, "propose_remember", {"text": "Không xếp việc sau 21:00"} | kw)
 
 
 def test_ghi_nho_luat(snap):
@@ -98,41 +98,32 @@ def test_ghi_nho_luat(snap):
     assert "21:00" in cx.ops[0].preview
 
 
-def test_trich_phai_dung_nguyen_van_cau_nguoi_dung(snap):
-    cx = ctx(snap, said="Hộp việc của mình có gì?")
-    r = remember(cx, quote="người dùng muốn làm việc đến 2 giờ sáng")
-    assert "nguyên văn" in r["error"] and not cx.ops
-    # không cần đúng dấu và hoa thường
-    cx2 = ctx(snap, said="Từ giờ ĐỪNG xếp việc gì sau 9 giờ tối")
-    assert remember(cx2, quote="dung xep viec gi sau 9 gio toi")["ok"]
-
-
 def test_luat_cung_loai_phai_thay_the(snap):
     said = "Đổi lại giúp mình: đừng xếp gì sau 8 giờ tối nữa"
     cx = ctx(snap, NO_AFTER_21, said=said)
-    r = remember(cx, text="Không xếp việc sau 20:00", quote="đừng xếp gì sau 8 giờ tối", rule_type="no_after", end=1200)
+    r = remember(cx, text="Không xếp việc sau 20:00", rule_type="no_after", end=1200)
     assert "replaces" in r["error"]
-    r = remember(cx, text="Không xếp việc sau 20:00", quote="đừng xếp gì sau 8 giờ tối", rule_type="no_after", end=1200, replaces="m1")
+    r = remember(cx, text="Không xếp việc sau 20:00", rule_type="no_after", end=1200, replaces="m1")
     assert r["ok"] and "thay cho" in cx.ops[0].preview
 
 
 def test_luat_sai_va_trung_lap(snap):
     said = "Nhớ giúp mình thứ 7 nghỉ"
     cx = ctx(snap, SAT_OFF, said=said)
-    assert "days" in remember(cx, text="Nghỉ", quote="thứ 7 nghỉ", rule_type="day_off")["error"]
-    assert "rồi" in remember(cx, text="Thứ 7 nghỉ", quote="thứ 7 nghỉ")["error"]
-    assert "id" in remember(cx, text="Thứ 7 mình nghỉ hẳn", quote="thứ 7 nghỉ", replaces="khong-co")["error"]
+    assert "days" in remember(cx, text="Nghỉ", rule_type="day_off")["error"]
+    assert "rồi" in remember(cx, text="Thứ 7 nghỉ")["error"]
+    assert "id" in remember(cx, text="Thứ 7 mình nghỉ hẳn", replaces="khong-co")["error"]
 
 
 def test_bo_nho_day(snap):
     full = [mem(f"f{i}", f"Sở thích {i}") for i in range(30)]
     said = "Nhớ giúp mình là mình thích làm việc khó vào đầu giờ chiều"
     cx = ctx(snap, *full, said=said)
-    r = remember(cx, text="Thích làm việc khó đầu giờ chiều", quote="mình thích làm việc khó vào đầu giờ chiều")
+    r = remember(cx, text="Thích làm việc khó đầu giờ chiều")
     assert "tối đa" in r["error"]
     # quên một điều trong cùng lượt thì có chỗ
     assert run_tool(cx, "propose_forget", {"memory_id": "f0"})["ok"]
-    assert remember(cx, text="Thích làm việc khó đầu giờ chiều", quote="mình thích làm việc khó vào đầu giờ chiều")["ok"]
+    assert remember(cx, text="Thích làm việc khó đầu giờ chiều")["ok"]
 
 
 def test_quen(snap):
@@ -148,12 +139,6 @@ def test_quen(snap):
 
 def op(id_, type_, args, preview="x"):
     return Op(id=id_, type=type_, args=args, preview=preview)
-
-
-def test_guard_bo_ghi_nho_khong_trich_tu_cau_nguoi_dung(snap):
-    fake = op("op1", "remember", {"text": "Làm đến 2h sáng", "kind": "pref", "rule": None, "quote": "làm đến 2h sáng"})
-    kept, notes = guard_ops(with_mem(snap), [fake], user_message="Hộp việc của mình có gì?")
-    assert kept == [] and notes
 
 
 def test_guard_tinh_lai_co_trai_luat(snap):
@@ -188,7 +173,7 @@ def test_loi_nhac_co_dieu_da_nho_dang_du_lieu(snap):
 
 def test_trich_khong_vuong_dau_cau(snap):
     cx = ctx(snap, said="Từ giờ, đừng xếp việc gì sau 9 giờ tối nhé!")
-    assert remember(cx, quote="Từ giờ đừng xếp việc gì sau 9 giờ tối", rule_type="no_after", end=1260)["ok"]
+    assert remember(cx, rule_type="no_after", end=1260)["ok"]
 
 
 def test_xac_nhan_ngan_dung_cau_truoc():

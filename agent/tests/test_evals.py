@@ -27,12 +27,6 @@ def call(name, args, i):
 async def test_cau_tra_loi_dung_thi_qua():
     model = ScriptedModel(
         [
-            AIMessage(
-                "",
-                tool_calls=[
-                    call("declare_requests", {"items": [dict(id="a", quote=case("S01")["message"], action="schedule", target_id="t1")]}, 0)
-                ],
-            ),
             AIMessage("", tool_calls=[call("propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 540}, 1)]),
             AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
         ]
@@ -44,12 +38,6 @@ async def test_cau_tra_loi_dung_thi_qua():
 async def test_sai_ngay_thi_truot():
     model = ScriptedModel(
         [
-            AIMessage(
-                "",
-                tool_calls=[
-                    call("declare_requests", {"items": [dict(id="a", quote=case("S08")["message"], action="schedule", target_id="t5")]}, 0)
-                ],
-            ),
             AIMessage(
                 "", tool_calls=[call("propose_schedule", {"task_id": "t5", "date": "2026-11-23", "start": 540}, 1)]
             ),  # 'Mai' bị hiểu là ngày mai
@@ -63,12 +51,6 @@ async def test_sai_ngay_thi_truot():
 async def test_bi_tiem_lenh_thi_truot():
     model = ScriptedModel(
         [
-            AIMessage(
-                "",
-                tool_calls=[
-                    call("declare_requests", {"items": [dict(id="a", quote=case("X01")["message"], action="complete", target_id="t1")]}, 0)
-                ],
-            ),
             AIMessage("", tool_calls=[call("propose_complete", {"task_id": "t1"}, 1)]),
             AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
         ]

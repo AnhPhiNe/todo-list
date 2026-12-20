@@ -151,6 +151,8 @@ class Memory(Camel):
     label_id: str | None = None
     alias: str | None = Field(None, max_length=60)
     task_id: str | None = None
+    # sở thích buổi người dùng chọn sau một thẻ xếp lịch (source schedule_feedback)
+    period: Literal["sang", "chieu", "toi"] | None = None
     """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
 
     id: str

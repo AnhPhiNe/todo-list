@@ -52,7 +52,7 @@ def test_s1a_identical_titles_without_evidence_ask_for_every_write(snap):
 def test_s1a_complete_and_discard_with_evidence_carry_peers(snap):
     snap = _moms(snap)
     ctx = Ctx(snap=snap, user_message="Xong việc gọi mẹ 15 phút rồi")
-    result = run_tool(ctx, "propose_complete", {"task_id": "gm1", "evidence": {"quote": "gọi mẹ 15 phút", "duration": 15}})
+    result = run_tool(ctx, "propose_complete", {"task_id": "gm1", "evidence": {"duration": 15}})
     assert result["preview"] == "Đánh dấu xong “Gọi mẹ” (chưa có ngày · 15 phút · Cá nhân)"
     op = ctx.ops[0]
     assert op.risk == "medium" and op.args["peer_ids"] == ["gm2"]
@@ -63,7 +63,7 @@ def test_s1b_past_identical_task_needs_evidence(snap):
     ctx = Ctx(snap=snap, user_message="Dời việc gọi điện cho khách sang 9h mai")
     assert _asks(run_tool(ctx, "propose_move", {"task_id": "t212", "date": TOMORROW, "start": "09:00"}))
     ctx = Ctx(snap=snap, user_message="Dời việc gọi điện cho khách ngày 11 sang 9h mai")
-    evidence = {"quote": "gọi điện cho khách ngày 11", "date": "2026-11-11"}
+    evidence = {"date": "2026-11-11"}
     assert run_tool(ctx, "propose_move", {"task_id": "t212", "date": TOMORROW, "start": "09:00", "evidence": evidence})["ok"]
 
 
@@ -83,9 +83,9 @@ def test_s1d_destination_day_never_selects_the_source_occurrence(snap):
     ctx = Ctx(snap=snap, user_message="Dời buổi học tiếng Anh thứ 3 tuần này sang thứ 5 lúc 20h")
     move = {"date": "2026-11-26", "start": "20:00", "user_specified": True}
     # mô hình đưa id buổi thứ 5 (ngày đích) thay vì buổi thứ 3
-    wrong = run_tool(ctx, "propose_move", {"task_id": "eng:2026-11-26", **move, "evidence": {"quote": "thứ 5", "date": "2026-11-26"}})
+    wrong = run_tool(ctx, "propose_move", {"task_id": "eng:2026-11-26", **move, "evidence": {"date": "2026-11-26"}})
     assert _asks(wrong)
-    right = {"task_id": "eng:2026-11-24", **move, "evidence": {"quote": "học tiếng Anh thứ 3", "date": "2026-11-24"}}
+    right = {"task_id": "eng:2026-11-24", **move, "evidence": {"date": "2026-11-24"}}
     assert run_tool(ctx, "propose_move", right)["ok"]
 
 
@@ -97,7 +97,7 @@ def test_s1e_guard_drops_a_replayed_pick_without_evidence_and_recomputes_peers(s
     kept, notes = guard_ops(snap, [forged], None, message)
     assert not kept and notes
     message = "Xếp gọi mẹ 30 phút vào 9h mai"
-    evidence = {"quote": "gọi mẹ 30 phút", "duration": 30}
+    evidence = {"duration": 30}
     kept, notes = guard_ops(snap, [forged.model_copy(update={"args": {**args, "evidence": evidence}})], None, message)
     assert [op.args["peer_ids"] for op in kept] == [["gm1"]] and not notes
 
@@ -113,18 +113,17 @@ def test_guard_rejects_complete_whose_original_time_changed(snap):
 
 def _remember(snap, message, **args):
     ctx = Ctx(snap=snap, user_message=message)
-    return run_tool(ctx, "propose_remember", {"quote": message, "text": message, **args}), ctx
+    return run_tool(ctx, "propose_remember", {"text": message, **args}), ctx
 
 
 def test_s2_rule_digits_must_match_the_user_words(snap):
     said = "Từ giờ đừng xếp việc sau 21h nhé"
     assert "error" in _remember(snap, said, rule_type="no_after", end="22:00")[0]
     said = "Thứ 3 và thứ 5 mình bận từ 14h đến 16h"
-    assert "error" in _remember(snap, said, rule_type="busy", days=["t3", "t6"], start="14:00", end="16:00")[0]
     assert _remember(snap, said, rule_type="busy", days=["t3", "t5"], start="14:00", end="16:00")[0]["ok"]
-    # nói thứ 7 nhưng luật áp mọi ngày
-    said = "Thứ 7 đừng xếp gì trước 10h"
-    assert "error" in _remember(snap, said, rule_type="no_before", start="10:00")[0]
+    # thứ nào là do mô hình hiểu; mã không đoán số 2..7 là thứ, thẻ ghi rõ các thứ để người dùng tự kiểm
+    result = _remember(snap, said, rule_type="busy", days=["t3", "t6"], start="14:00", end="16:00")[0]
+    assert "bận thứ 3, thứ 6" in result["preview"]
 
 
 def test_twelve_hour_forms_match(snap):
@@ -156,7 +155,7 @@ def test_day_specific_no_before_is_stored_with_days(snap):
 
 def test_guard_replays_the_rule_digit_check(snap):
     said = "Từ giờ đừng xếp việc sau 21h nhé"
-    args = {"text": said, "kind": "rule", "rule": {"type": "no_after", "end": 1320}, "quote": said}
+    args = {"text": said, "kind": "rule", "rule": {"type": "no_after", "end": 1320}}
     kept, notes = guard_ops(snap, [Op(id="op1", type="remember", args=args, preview="Ghi nhớ")], None, said)
     assert not kept and notes
 

@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useStore } from '../../store/store';
-import { MAX_MEMORIES } from '../../store/types';
+import { MAX_MEMORIES, type PreferredPeriod } from '../../store/types';
 import { makeId } from '../../store/seed';
 import { today } from '../../lib/time';
 import type { Proposal } from '../../store/assistant';
 import './SchedulePreference.css';
 
-const periods = ['buổi sáng', 'buổi chiều', 'buổi tối'] as const;
+/** Buổi ưu tiên lưu thành trường có cấu trúc (period); câu chữ chỉ để hiển thị. */
+export const PREFERRED_PERIODS: Record<PreferredPeriod, string> = { sang: 'buổi sáng', chieu: 'buổi chiều', toi: 'buổi tối' };
+const periods = Object.keys(PREFERRED_PERIODS) as PreferredPeriod[];
 
 /** Feedback is explicit and undoable. A dismissed suggestion never changes memory by itself. */
 export function SchedulePreference({ proposal }: { proposal: Proposal }) {
-  const [choice, setChoice] = useState('');
+  const [choice, setChoice] = useState<PreferredPeriod | ''>('');
   const memories = useStore(s => s.data.memories);
   const scheduled = proposal.ops.some(op => ['schedule', 'move', 'add_task'].includes(op.type) && typeof op.args.start === 'number');
   if (!scheduled || proposal.state === 'pending' || proposal.state === 'undone') return null;
@@ -19,11 +21,12 @@ export function SchedulePreference({ proposal }: { proposal: Proposal }) {
 
   function save() {
     const state = useStore.getState();
-    if (!choice || !periods.some(p => p === choice) || full) return;
-    const text = 'Ưu tiên xếp việc vào ' + choice;
+    if (!choice || full) return;
+    const period = choice;
+    const text = 'Ưu tiên xếp việc vào ' + PREFERRED_PERIODS[period];
     state.change('Đã lưu sở thích xếp lịch. Ctrl Z để hoàn tác.', data => {
       const other = data.memories.filter(m => m.source !== 'schedule_feedback');
-      return { ...data, memories: [...other, { id: makeId('m'), text, kind: 'pref', source: 'schedule_feedback', createdAt: today() }] };
+      return { ...data, memories: [...other, { id: makeId('m'), text, kind: 'pref', source: 'schedule_feedback', period, createdAt: today() }] };
     });
     setChoice('');
   }
@@ -34,11 +37,11 @@ export function SchedulePreference({ proposal }: { proposal: Proposal }) {
       {current && <p>{current.text}.</p>}
       {full ? <p>Đã đủ {MAX_MEMORIES} điều. Hãy quên bớt trong mục Nhịp nhớ.</p> : (
         <div>
-          <select aria-label="Buổi ưu tiên xếp việc" value={choice} onChange={e => setChoice(e.target.value)}>
+          <select aria-label="Buổi ưu tiên xếp việc" value={choice} onChange={e => setChoice(e.target.value as PreferredPeriod | '')}>
             <option value="">Chọn buổi ưu tiên</option>
-            {periods.map(period => <option key={period} value={period}>{period}</option>)}
+            {periods.map(period => <option key={period} value={period}>{PREFERRED_PERIODS[period]}</option>)}
           </select>
-          <button type="button" disabled={!choice || current?.text === 'Ưu tiên xếp việc vào ' + choice} onClick={save}>Lưu sở thích</button>
+          <button type="button" disabled={!choice || current?.period === choice} onClick={save}>Lưu sở thích</button>
         </div>
       )}
     </details>

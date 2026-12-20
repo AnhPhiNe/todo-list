@@ -53,12 +53,18 @@ def test_viec_da_xong_tren_lich_van_chiem_cho(snap):
 def test_hai_de_xuat_cung_viec_trong_mot_luot(snap):
     cx = c(snap)
     assert sched(cx, "t1", "2026-11-23", 540)["ok"]
-    assert "Đã có đề xuất" in sched(cx, "t1", "2026-11-24", 540)["error"]
+    # mô hình đổi ý: cùng loại đề xuất cho cùng việc thì bản mới thay bản cũ
+    again = sched(cx, "t1", "2026-11-24", 540)
+    assert again["replaced"] == ["op1"] and [(o.id, o.args["date"]) for o in cx.ops] == [("op2", "2026-11-24")]
+    # bản mới lỗi thì bản cũ vẫn còn
+    assert "error" in sched(cx, "t1", "2026-11-20", 540) and [o.id for o in cx.ops] == ["op2"]
+    # khác loại (đánh dấu xong một việc vừa xếp) vẫn từ chối
     assert "Đã có đề xuất" in run_tool(cx, "propose_complete", {"task_id": "t1"})["error"]
 
 
-def test_xep_viec_da_co_gio_phai_dung_doi(snap):
-    assert "propose_move" in sched(c(snap), "t20", "2026-11-23", 540)["error"]
+def test_xep_viec_da_co_gio_thanh_doi(snap):
+    cx = c(snap)
+    assert sched(cx, "t20", "2026-11-23", 540)["ok"] and cx.ops[0].type == "move"
 
 
 def test_dien_kin_ca_ngay(snap):

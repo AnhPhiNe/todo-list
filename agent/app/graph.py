@@ -191,8 +191,6 @@ def _validate_ops(
                     err = "điều kiện ngày giờ gốc không khớp với việc"
                 else:
                     err, flags = slot_flags(ctx, a["date"], a["start"], t.duration, t.id, user_specified, a.get("task_period"))
-                    if not user_specified and a["date"] == t.due and past_deadline(a["date"], a["start"], t.duration, t.due, t.due_time):
-                        err = "giờ tự xếp vượt giờ hạn chót"
             elif "original_date" in a and (a.get("original_date") != t.date or a.get("original_start") != t.start):
                 err = "điều kiện ngày giờ gốc không khớp với việc"
             if not err and t:
