@@ -46,17 +46,19 @@ describe('Trang Tập trung', () => {
 
   it('phím Space bắt đầu và tạm dừng phiên, nhưng không kích hoạt khi đang gõ ô ghi nhanh', () => {
     const { container } = mount();
-    fireEvent.click(screen.getByRole('button', { name: /Ghi nhanh/ }));
-    const input = screen.getByLabelText('Ghi nhanh một việc vào Hộp việc');
-    fireEvent.keyDown(input, { code: 'Space' });
-    expect(screen.getByRole('button', { name: /^Bắt đầu$/ })).toBeInTheDocument();
-
+    // chưa bắt đầu: chỉ còn Âm thanh nền và Tùy chọn (Tập trung v3)
+    expect(screen.queryByRole('button', { name: /Ghi nhanh/ })).not.toBeInTheDocument();
     fireEvent.keyDown(document.body, { code: 'Space' });
     expect(screen.getByRole('button', { name: 'Tạm dừng' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '+5 phút' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kết thúc' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Đổi việc/ })).not.toBeInTheDocument();
     expect(container.querySelector('.fcv.act')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Ghi nhanh/ }));
+    const input = screen.getByLabelText('Ghi nhanh một việc vào Hộp việc');
+    fireEvent.keyDown(input, { code: 'Space' });
+    expect(screen.getByRole('button', { name: 'Tạm dừng' })).toBeInTheDocument();
 
     fireEvent.keyDown(document.body, { code: 'Space' });
     expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeInTheDocument();
@@ -65,6 +67,7 @@ describe('Trang Tập trung', () => {
 
   it('Ghi nhanh gõ rồi Enter đưa việc vào Hộp việc', () => {
     mount();
+    fireEvent.click(screen.getByRole('button', { name: /^Bắt đầu$/ }));
     fireEvent.click(screen.getByRole('button', { name: /Ghi nhanh/ }));
     const input = screen.getByLabelText('Ghi nhanh một việc vào Hộp việc');
     fireEvent.change(input, { target: { value: 'Mua pin' } });
@@ -134,7 +137,7 @@ describe('Trang Tập trung', () => {
       },
     });
     mount();
-    expect(screen.getByRole("button", { name: /Xem các phiên hôm nay/ })).toHaveTextContent(/25 phút · mục tiêu \d+/);
+    expect(screen.getByRole("button", { name: /Xem các phiên hôm nay/ })).toHaveTextContent(/25 \/ \d+ phút/);
     expect(screen.queryByText('Ôn chương 4')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Xem các phiên hôm nay/ }));
     expect(screen.getByText('Ôn chương 4')).toBeInTheDocument();
@@ -183,5 +186,42 @@ describe('Trang Tập trung', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kết thúc' }));
     expect(loadRun()).toBeNull();
     expect(screen.getByRole('button', { name: /^Bắt đầu$/ })).toBeInTheDocument();
+  });
+  it('Chỉ 10 phút: có nút ngại thì thử; hết 10 phút hỏi làm tiếp 15 phút, nghỉ hay dừng', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: '10 phút' }));
+    expect(screen.getByText(/Chỉ 10 phút thôi/)).toBeInTheDocument();
+    const now = Date.now();
+    const base = startRun({ phase: 'work', minutes: 10, title: 'Viết báo cáo', labelId: 'viec', work: 10, brk: 5 }, now - 10 * 60_000);
+    act(() => {
+      saveRun({ ...base, ended: true });
+    });
+    expect(screen.getByText('Xong 10 phút rồi. Làm tiếp chứ?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nghỉ 5 phút' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dừng ở đây' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Làm tiếp 15 phút' }));
+    expect(loadRun()?.work).toBe(15);
+    expect(loadRun()?.title).toBe('Viết báo cáo');
+  });
+
+  it('kết thúc phiên thường: một dòng tổng kết có số phút tuần này', () => {
+    useStore.setState({ data: { ...seedData(today()), focus: [{ id: 'f1', date: today(), start: 540, minutes: 40, title: 'Ôn', labelId: 'hoc' } as never] } });
+    mount();
+    const now = Date.now();
+    const base = startRun({ phase: 'work', minutes: 25, title: 'Đọc', labelId: 'viec', work: 25, brk: 5 }, now - 25 * 60_000);
+    act(() => {
+      saveRun({ ...base, ended: true });
+    });
+    expect(screen.getByText(/Vừa tập trung 25 phút · tuần này 40 phút/)).toBeInTheDocument();
+  });
+
+  it('Âm thanh nền mở bảng 5 âm, có âm lượng và Nhỏ dần khi hết phiên', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Âm thanh nền/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Âm thanh nền' });
+    for (const n of ['Sóng hồ', 'Mưa nhẹ', 'Ồn nâu', 'Lửa trại', 'Gió nhẹ']) expect(dlg).toHaveTextContent(n);
+    expect(screen.getByRole('switch', { name: /Nhỏ dần khi hết phiên/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('switch', { name: /Nhỏ dần khi hết phiên/ }));
+    expect(JSON.parse(localStorage.getItem('nhip-am-nen') ?? '{}').fade).toBe(false);
   });
 });

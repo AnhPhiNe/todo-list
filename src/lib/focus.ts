@@ -15,10 +15,15 @@ export const GRACE_SEC = 10;
 export const FLOW_PING_SEC = 15 * 60;
 
 export const PRESETS = [
+  /** "Chỉ 10 phút thôi" (Tập trung v3): ngại bắt đầu thì thử 10 phút, hết giờ hỏi làm tiếp hay nghỉ */
+  { work: 10, brk: 5 },
   { work: 25, brk: 5 },
   { work: 50, brk: 10 },
   { work: 90, brk: 15 },
 ] as const;
+
+/** Phiên thử 10 phút: hết giờ không tự nghỉ mà hỏi người dùng. */
+export const isTryRun = (r: { phase: string; work: number; total: number }) => r.phase === 'work' && r.work === 10 && Math.round(r.total / 60) === 10;
 
 export const isPreset = (work: number, brk: number) => PRESETS.some((p) => p.work === work && p.brk === brk);
 

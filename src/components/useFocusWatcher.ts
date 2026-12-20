@@ -8,6 +8,7 @@ import {
   isInGrace,
   isOver,
   isOvertime,
+  isTryRun,
   isPaused,
   overtimeSeconds,
   tabTitleForRun,
@@ -118,6 +119,14 @@ export function useFocusWatcher(): void {
         }
         if (!fresh) {
           finishRun(run, now);
+          resetTitle();
+          return;
+        }
+        // phiên thử 10 phút: dừng lại hỏi làm tiếp hay nghỉ, không tự sang giờ nghỉ hay đếm thêm
+        if (isTryRun(run)) {
+          finishRun(run, now);
+          sound(chime);
+          notifyEnd(run, now, 'Xong 10 phút rồi. Làm tiếp chứ?');
           resetTitle();
           return;
         }

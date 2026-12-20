@@ -16,6 +16,7 @@ import {
   isOvertime,
   isPaused,
   isPreset,
+  isTryRun,
   labelOfTitle,
   leftSeconds,
   nextOnCalendar,
@@ -31,7 +32,8 @@ import {
   type FocusRun,
 } from '../../lib/focus';
 import { isRealEnter } from '../../lib/keys';
-import { fmtClock, fmtDuration } from '../../lib/time';
+import { addDays, fmtClock, fmtDuration, startOfWeek } from '../../lib/time';
+import { AM_LIST, playAm, releaseAm, resumeAm, setAmAudible, setAmFade, setAmVolume, stopAm, useAmNen, type AmKey } from '../../lib/amNen';
 import { useClock } from '../../lib/useClock';
 import { captureTask, completeWorkToBreak, enterOvertime, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../../store/focus';
 import { workspaceKey } from '../../store/workspace';
@@ -71,6 +73,31 @@ const SlidersIcon = () => (
     <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4" />
   </svg>
 );
+
+const AM_ICON: Record<AmKey, string> = {
+  song: 'M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0',
+  mua: 'M7 15a4 4 0 0 1-.5-8A6 6 0 0 1 18 8a3.5 3.5 0 0 1-.5 7M8 18l-1 2M12 18l-1 2M16 18l-1 2',
+  nau: 'M3 12h2l2-5 3 10 3-8 2 6 2-3h4',
+  lua: 'M12 21c-3.5 0-6-2.3-6-5.6 0-3.4 3-5.2 3.5-8.4 2 1.5 2.5 3 2.5 4.5 1-1 1.5-2.3 1.5-3.5 2.3 1.8 4.5 4.3 4.5 7.4 0 3.3-2.5 5.6-6 5.6z',
+  gio: 'M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7',
+};
+const AmIcon = ({ k }: { k: AmKey }) => (
+  <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+    <path d={AM_ICON[k]} />
+  </svg>
+);
+const NoteIcon = () => (
+  <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M9 18V6l11-2v12" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="17.5" cy="16" r="2.5" />
+  </svg>
+);
+/** cảnh mưa gợi ý Mưa nhẹ, cảnh đêm gợi ý Sóng hồ */
+const amForScene = (): AmKey | null => {
+  const c = typeof document === 'undefined' ? '' : document.documentElement.dataset.canh;
+  return c === 'rain' ? 'mua' : c === 'night' ? 'song' : null;
+};
 
 /** Hàng có dấu ✓ bên phải: bật hoặc tắt một tùy chọn. */
 function TickRow({ text, sub, on, onToggle }: { text: string; sub: string; on: boolean; onToggle: () => void }) {
@@ -112,6 +139,8 @@ export function FocusView() {
   const [capOpen, setCapOpen] = useState(false);
   const [optsOpen, setOptsOpen] = useState(false);
   const [sessOpen, setSessOpen] = useState(false);
+  const [amOpen, setAmOpen] = useState(false);
+  const am = useAmNen();
   const primary = useRef<HTMLButtonElement>(null);
   const capInput = useRef<HTMLInputElement>(null);
 
@@ -309,12 +338,21 @@ export function FocusView() {
   const plannedMin = run ? Math.round(run.total / 60) : work;
   const doneTotalMin = run ? Math.max(1, run.overSec ? Math.round((run.total + run.overSec) / 60) : workedMinutes(run, now)) : plannedMin;
 
+  const tryRun = !!run && isTryRun(run);
+  const weekMin = useMemo(() => {
+    const a = startOfWeek(td);
+    const b = addDays(a, 6);
+    return data.focus.reduce((s, f) => (f.date >= a && f.date <= b ? s + f.minutes : s), 0);
+  }, [data.focus, td]);
+
   const phaseTxt = !run
     ? ''
     : ended
       ? isBrk
         ? 'Hết giờ nghỉ'
-        : 'Xong một phiên'
+        : tryRun
+          ? 'Xong 10 phút rồi. Làm tiếp chứ?'
+          : 'Xong một phiên'
       : inGrace
         ? 'Hết giờ'
         : overtime
@@ -327,11 +365,15 @@ export function FocusView() {
               ? 'Đang tạm dừng'
               : 'Đang làm';
   const stTxt = !run
-    ? `${work} phút làm${brk > 0 ? `, ${brk} phút nghỉ` : ', không nghỉ'}. Sẵn sàng thì bắt đầu.`
+    ? work === 10 && !custom
+      ? 'Chỉ 10 phút thôi. Hết giờ Nhịp hỏi bạn làm tiếp hay nghỉ.'
+      : `Làm ${work} phút${brk > 0 ? `, nghỉ ${brk} phút` : ', không nghỉ'}.`
     : ended
       ? isBrk
         ? `Nghỉ đủ rồi. Làm tiếp ${run.work} phút nhé?`
-        : `Xong ${fmtDuration(doneTotalMin)}. ${run.brk > 0 ? `Nghỉ ${run.brk} phút hay làm tiếp?` : 'Làm tiếp nhé?'}`
+        : tryRun
+          ? 'Khó nhất là bắt đầu, bạn đã qua rồi.'
+          : `Vừa tập trung ${fmtDuration(doneTotalMin)} · tuần này ${fmtDuration(weekMin)}`
       : inGrace
         ? `Hết giờ làm rồi. Tự nghỉ sau ${graceLeft} giây nếu bạn không chọn.`
         : overtime
@@ -375,6 +417,18 @@ export function FocusView() {
   };
   useEffect(() => stopAllAudio, []);
 
+  /* âm thanh nền: phát khi đang làm hoặc chưa bắt đầu; tạm dừng thì tắt; giờ nghỉ / hết phiên thì nhỏ dần nếu bật */
+  const quiet = paused || (am.prefs.fade && ((isBrk && active) || ended || inGrace));
+  useEffect(() => setAmAudible(!quiet), [quiet]);
+  useEffect(() => releaseAm, []);
+  const pickAm = (k: AmKey) => {
+    void playAm(k).then((r) => {
+      if (r === 'error') say('Máy này chưa phát được âm thanh.');
+    });
+  };
+  const amName = am.prefs.key ? AM_LIST.find((a) => a.key === am.prefs.key)?.ten : '';
+  const amSuggest = amOpen ? amForScene() : null;
+
   /* không gian yên tĩnh */
   useEffect(() => {
     document.body.classList.add('nhip-focus-pg');
@@ -411,7 +465,7 @@ export function FocusView() {
     if (captureTask(cap)) setCap('');
   };
 
-  const cls = ['fcv', active ? 'act' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', overtime ? 'over' : '', inGrace ? 'grace' : '', zen ? 'zen' : ''].filter(Boolean).join(' ');
+  const cls = ['fcv', active ? 'act' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', overtime ? 'over' : '', inGrace ? 'grace' : '', zen ? 'zen' : '', am.prefs.key ? 'snd' : '', !active ? 'idle' : '', ended ? 'end' : ''].filter(Boolean).join(' ');
   const name = shown.title || 'Tập trung tự do';
   const nameColor = shown.title ? colorOf(shown.labelId) : FREE_COLOR;
   const ctlBtn = (text: string, onClick: () => void, o: { icon?: 'play' | 'pause'; ref?: boolean; disabled?: boolean } = {}) => (
@@ -482,6 +536,7 @@ export function FocusView() {
                       }}
                     >
                       {p.work}
+                      {p.work === 10 && <small>ngại thì thử</small>}
                     </button>
                   );
                 })}
@@ -521,15 +576,39 @@ export function FocusView() {
               </>
             )}
             {run && !ended && !inGrace && !overtime && (
+              <div className="fcv-tiles">
+                <button type="button" className="t main" onClick={togglePause}>
+                  <Icon name={paused ? 'play' : 'pause'} />
+                  {paused ? 'Tiếp tục' : 'Tạm dừng'}
+                </button>
+                {!isBrk && (
+                  <button type="button" className="t" aria-expanded={capOpen} onClick={() => setCapOpen((o) => !o)}>
+                    <Icon name="pen" />
+                    Ghi nhanh
+                  </button>
+                )}
+                {!isBrk && (
+                  <button type="button" className="t" disabled={!canExtend(run)} onClick={plus}>
+                    <Icon name="plus" />
+                    {`+${EXTRA_MIN} phút`}
+                  </button>
+                )}
+                <button type="button" className="t" onClick={stop}>
+                  <Icon name={isBrk ? 'later' : 'check'} />
+                  {isBrk ? 'Bỏ qua nghỉ' : 'Kết thúc'}
+                </button>
+              </div>
+            )}
+            {run && ended && tryRun && (
               <>
-                {ctlBtn(paused ? 'Tiếp tục' : 'Tạm dừng', togglePause, { icon: paused ? 'play' : 'pause' })}
+                {ctlBtn('Làm tiếp 15 phút', () => startWork(15, 15, 5, run.title, run.labelId), { ref: true })}
                 <div className="fcv-act">
-                  {!isBrk && textBtn(`+${EXTRA_MIN} phút`, plus, !canExtend(run))}
-                  {textBtn(isBrk ? 'Bỏ qua nghỉ' : 'Kết thúc', stop)}
+                  {textBtn('Nghỉ 5 phút', startBreak)}
+                  {textBtn('Dừng ở đây', finishAll)}
                 </div>
               </>
             )}
-            {run && ended && (
+            {run && ended && !tryRun && (
               <>
                 {!isBrk && run.brk > 0 ? ctlBtn(`Nghỉ ${run.brk} phút`, startBreak, { ref: true }) : ctlBtn(`Làm tiếp ${run.work} phút`, again, { ref: true })}
                 <div className="fcv-act">
@@ -540,19 +619,28 @@ export function FocusView() {
             )}
           </div>
 
-          <div className="fcv-mini">
+          <div className={'fcv-mini' + (run && !ended && !inGrace && !overtime ? ' run' : '')}>
+            {run && (inGrace || overtime) && (
+              <Button
+                variant="text"
+                aria-expanded={capOpen}
+                onClick={() => {
+                  setCapOpen((o) => !o);
+                  setOptsOpen(false);
+                }}
+              >
+                <Icon name="pen" />
+                Ghi nhanh
+              </Button>
+            )}
+            {!am.prefs.key || !run || ended ? (
+              <Button variant="text" aria-haspopup="dialog" onClick={() => setAmOpen(true)}>
+                <NoteIcon />
+                Âm thanh nền
+              </Button>
+            ) : null}
             <Button
-              variant="text"
-              aria-expanded={capOpen}
-              onClick={() => {
-                setCapOpen((o) => !o);
-                setOptsOpen(false);
-              }}
-            >
-              <Icon name="pen" />
-              Ghi nhanh
-            </Button>
-            <Button
+              className="fcv-opts"
               variant="text"
               aria-expanded={optsOpen}
               onClick={() => {
@@ -603,13 +691,13 @@ export function FocusView() {
             <button type="button" className="ln" aria-expanded={sessOpen} aria-label="Xem các phiên hôm nay" onClick={() => setSessOpen((o) => !o)}>
               <span className="k">Hôm nay</span>
               <span className="v">
-                {stats.total} phút<span className="of"> · mục tiêu {goal}</span>
+                {stats.total}<span className="of"> / {goal} phút</span>
+              </span>
+              <span className="pb" aria-hidden="true">
+                <i style={{ width: `${goalPct}%` }} />
               </span>
               <Icon name={sessOpen ? 'chevU' : 'chevD'} />
             </button>
-            <div className="pb" aria-hidden="true">
-              <i style={{ width: `${goalPct}%` }} />
-            </div>
             {sessOpen &&
               (stats.list.length ? (
                 <ul className="sess">
@@ -625,14 +713,14 @@ export function FocusView() {
                 <p className="sess-empty">Chưa có phiên nào hôm nay.</p>
               ))}
             {next ? (
-              <button type="button" className="ln" aria-label={`Tập trung việc tiếp theo: ${next.title}`} aria-disabled={active} onClick={() => pickNext(next)}>
+              <button type="button" className="ln nx" aria-label={`Tập trung việc tiếp theo: ${next.title}`} aria-disabled={active} onClick={() => pickNext(next)}>
                 <span className="k">Tiếp theo</span>
                 <span className="v">{next.title}</span>
                 <span className="r">{fmtClock(next.start as number)}</span>
                 <Icon name="chevR" />
               </button>
             ) : (
-              <Link className="ln" to="/lich">
+              <Link className="ln nx" to="/lich">
                 <span className="k">Tiếp theo</span>
                 <span className="v">Không còn việc nào trên lịch</span>
                 <Icon name="chevR" />
@@ -641,6 +729,66 @@ export function FocusView() {
           </div>
         </div>
       </div>
+
+      {am.prefs.key && (
+        <div className={'fcv-snd' + (am.playing ? ' on' : '')} role="group" aria-label="Âm thanh nền">
+          {am.playing ? (
+            <span className="eq" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            <button type="button" className="ic" aria-label={`Phát ${amName}`} onClick={() => void resumeAm()}>
+              <Icon name="play" />
+            </button>
+          )}
+          <button type="button" className="nm" aria-haspopup="dialog" onClick={() => setAmOpen(true)}>
+            {am.loading ? 'Đang tạo âm…' : amName}
+          </button>
+          <input type="range" min={0} max={100} value={am.prefs.vol} aria-label="Âm lượng" onChange={(e) => setAmVolume(Number(e.target.value))} />
+          <button type="button" className="ic" aria-label="Tắt âm thanh nền" onClick={stopAm}>
+            <Icon name="x" />
+          </button>
+        </div>
+      )}
+
+      <Sheet
+        open={amOpen}
+        onClose={() => setAmOpen(false)}
+        title="Âm thanh nền"
+        mid={560}
+        className="fcv-am"
+        footer={
+          <>
+            {am.prefs.key && (
+              <Button variant="text" onClick={stopAm}>
+                Tắt
+              </Button>
+            )}
+            <button type="button" className="u-btn u-btn--primary" onClick={() => setAmOpen(false)}>
+              Xong
+            </button>
+          </>
+        }
+      >
+        <p className="fcv-am-lead">Bấm một ô để nghe. Âm nhỏ, đều, không lời, để bạn tập trung.</p>
+        <div className="fcv-am-grid" role="group" aria-label="Chọn âm thanh">
+          {AM_LIST.map((a) => (
+            <button key={a.key} type="button" className="fcv-am-t" aria-pressed={am.prefs.key === a.key && (am.playing || am.loading)} onClick={() => pickAm(a.key)}>
+              <AmIcon k={a.key} />
+              <b>{a.ten}</b>
+              <small>{amSuggest === a.key ? 'Hợp cảnh này' : a.mo}</small>
+            </button>
+          ))}
+        </div>
+        <label className="fcv-am-vol">
+          <NoteIcon />
+          <input type="range" min={0} max={100} value={am.prefs.vol} aria-label="Âm lượng" onChange={(e) => setAmVolume(Number(e.target.value))} />
+        </label>
+        <TickRow text="Nhỏ dần khi hết phiên" sub="Giờ nghỉ yên tĩnh, vào phiên mới thì phát lại" on={am.prefs.fade} onToggle={() => setAmFade(!am.prefs.fade)} />
+        <p className="fcv-am-note">Âm thanh tạo ngay trên máy, không cần mạng.</p>
+      </Sheet>
 
       <Sheet
         open={pickOpen && !active}
