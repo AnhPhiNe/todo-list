@@ -112,49 +112,52 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
   const todo = habits.filter((h) => !h.log[today] || wet === h.id);
   const vis = todo.slice(0, narrow ? 1 : 2);
   const more = todo.length - vis.length;
-  const C = 2 * Math.PI * 9.5;
+  const C = 2 * Math.PI * 20.5;
   return (
     <div className="hn-garden hn-garden2" id="garden">
+      {/* cùng dáng khối "Tiếp theo" bên trái: vòng tròn 44px + hai dòng (nhãn nhỏ, nội dung) */}
       <button type="button" className="hn-hring" onClick={onOpen} aria-label={`Thói quen: ${count} trên ${n} đã xong. Mở danh sách`}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9.5" className="tr" />
-          <circle cx="12" cy="12" r="9.5" className="fg" strokeDasharray={`${(C * count) / n} ${C}`} transform="rotate(-90 12 12)" />
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="20.5" className="tr" />
+          <circle cx="22" cy="22" r="20.5" className="fg" strokeDasharray={`${(C * count) / n} ${C}`} transform="rotate(-90 22 22)" />
         </svg>
         <b>
           {count}/{n}
         </b>
       </button>
-      {todo.length ? (
-        <div className="hn-todo">
-          {vis.map((h) => {
-            const on = Boolean(h.log[today]);
-            return (
-              <button
-                key={h.id}
-                type="button"
-                className={'hn-htk' + (on ? ' on' : '') + (wet === h.id ? ' wet' : '')}
-                aria-pressed={on}
-                title={h.name}
-                aria-label={`${on ? 'Bỏ đánh dấu' : 'Đánh dấu'} ${h.name}`}
-                onClick={() => water(h)}
-              >
-                <i aria-hidden="true">{on && <Icon name="check" />}</i>
-                <span>{h.name}</span>
+      <div className="hn-hpeek">
+        <button type="button" className="hn-hkick" onClick={onOpen}>
+          Thói quen <Icon name="chevR" />
+        </button>
+        {todo.length ? (
+          <div className="hn-todo">
+            {vis.map((h) => {
+              const on = Boolean(h.log[today]);
+              return (
+                <button
+                  key={h.id}
+                  type="button"
+                  className={'hn-htk' + (on ? ' on' : '') + (wet === h.id ? ' wet' : '')}
+                  aria-pressed={on}
+                  title={h.name}
+                  aria-label={`${on ? 'Bỏ đánh dấu' : 'Đánh dấu'} ${h.name}`}
+                  onClick={() => water(h)}
+                >
+                  <i aria-hidden="true">{on && <Icon name="check" />}</i>
+                  <span>{h.name}</span>
+                </button>
+              );
+            })}
+            {more > 0 && (
+              <button type="button" className="hn-tmore" onClick={onOpen} aria-label={`Xem thêm ${more} thói quen`}>
+                +{more}
               </button>
-            );
-          })}
-          {more > 0 && (
-            <button type="button" className="hn-tmore" onClick={onOpen} aria-label={`Xem thêm ${more} thói quen`}>
-              +{more}
-            </button>
-          )}
-        </div>
-      ) : (
-        <span className="hn-alldone">Đủ {n} thói quen hôm nay</span>
-      )}
-      <button type="button" className="hn-hlink" onClick={onOpen}>
-        Thói quen <Icon name="chevR" />
-      </button>
+            )}
+          </div>
+        ) : (
+          <span className="hn-alldone">Đủ {n} thói quen hôm nay</span>
+        )}
+      </div>
     </div>
   );
 }

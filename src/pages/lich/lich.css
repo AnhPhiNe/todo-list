@@ -561,3 +561,8 @@ body.calDragging .hbar{display:none!important}
 .lc-m3 button{flex-direction:column;gap:4px;min-height:62px;background:none;color:#e9e1f0;font-weight:500;font-size:14px;border-radius:10px}
 .lc-m3 button:hover{background:#ffffff12;color:#fff}
 @media (max-width:340px){.lc-m3 svg.i{display:block}}
+/* sửa lần 2: nút phụ là ô có nền nhạt, đều nhau, icon rõ — không để chữ "bay" giữa khoảng trống */
+.lc-m3{gap:8px;margin:2px 0 10px}
+.lc-m3 button{min-height:64px;gap:6px;background:#ffffff0f;color:#f1eaf6;font-weight:500;font-size:14px;border-radius:12px}
+.lc-m3 button:hover{background:#ffffff1c}
+.lc-m3 svg.i{width:20px;height:20px;stroke-width:1.9}
