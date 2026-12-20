@@ -151,7 +151,7 @@
   .rl-tm{display:flex;align-items:center;gap:12px}
   .rl-tm b{flex:none;font:500 30px/1.15 var(--serif);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
   .rl-meta{display:flex;flex-direction:column;min-width:0;line-height:1.3}
-  .rl-d{font:600 11.5px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:#d8cde6;white-space:nowrap}
+  .rl-d{font:600 13.5px var(--sans);letter-spacing:0;color:#d8cde6;white-space:nowrap}
   .rl-c{font:400 13px var(--sans);color:#ffe3bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rl-wv{display:block;width:100%;height:8px;margin-top:4px;fill:none;stroke:#ffffff55;stroke-width:1.2}
   .rail{padding-top:22px}

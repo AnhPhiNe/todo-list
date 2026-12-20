@@ -246,7 +246,7 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-dacts kbd{font:11px var(--sans);color:var(--dim)}
 .hv-link.skip{margin-top:-4px}
 .hv-dend{margin:28px auto 0;max-width:520px;padding:34px 26px;text-align:center;border-radius:26px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}
-.hv-kick{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.hv-kick{margin:0;font-size:13.5px;letter-spacing:0;color:var(--soft)}
 .hv-dend-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
 
 /* Bảng */
@@ -339,7 +339,7 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 }
 @media (prefers-reduced-motion:reduce){.hv *{animation:none!important;transition:none!important}}
 .hv-empty h3,.hv-dend h3{font-style:normal;font-size:32px}
-.hv-arch .hv-gh h3{font:600 12.5px/26px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.hv-arch .hv-gh h3{font:600 13.5px/26px var(--sans);letter-spacing:0;color:var(--soft)}
 .hv-arch .hv-gh h3 small{font-size:12.5px}
 .hv-find{margin-left:4px}
 @media (max-width:840px){
@@ -428,3 +428,10 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
   .hv-empty .hv-seeds button svg{flex:none;color:var(--acc)}
   .hv-empty .hv-seeds button .hv-sm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* 20/12: pill chỉ dùng cho cờ Gấp (đáng chú ý, cần nổi); hạn chót là chữ thường cho hàng đỡ rối */
+.hv-due,.hv-mini .hv-due{padding:0;border-radius:0;background:none;box-shadow:none;line-height:inherit;font-size:inherit}
+.hv-due{color:#ffe2bd}
+.hv-due.bad{color:#ffb3a2;font-weight:600}
+.hv-hot,.hv-mini .hv-hot{padding:0 8px;border-radius:999px;background:#ff9d8a24;color:#ffbcab;font-size:12.5px;font-weight:600;line-height:20px}
+.hv-meta{font-size:13.5px;color:#d6cde2}

@@ -238,7 +238,7 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
 
   if (p.kind === 'ngay') {
     if (p.isCurrent && missed.length) {
-      notes.push({ key: 'lo', icon: '!', color: '#ff9e88', title: `${missed.length} việc bị lỡ hôm nay`, sub: titles(missed.map((m) => m.title)), action: { label: 'Dời vào giờ trống', to: '/lich' } });
+      notes.push({ key: 'lo', icon: 'clock', color: '#ff9e88', title: `${missed.length} việc bị lỡ hôm nay`, sub: titles(missed.map((m) => m.title)), action: { label: 'Dời vào giờ trống', to: '/lich' } });
     }
     const tt = hours.map((h) => h.reduce((a, x) => a + x.minutes, 0));
     const mx = Math.max(0, ...tt);
@@ -251,7 +251,7 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
       const sum = tt.slice(a, b + 1).reduce((x, y) => x + y, 0);
       notes.push({
         key: 'vang',
-        icon: '☀',
+        icon: 'sun',
         color: '#7fdcb7',
         title: `Giờ vàng ${HOUR_FIRST + a}–${HOUR_FIRST + b + 1}h`,
         sub: `${fmtG(sum)} tập trung, nhiều nhất trong ngày`,
@@ -261,29 +261,29 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
   } else {
     if (p.kind === 'tuan' && p.isCurrent) {
       if (missed.length) {
-        notes.push({ key: 'do', icon: '↻', color: '#ff9e88', title: `${missed.length} việc còn dở`, sub: titles(missed.map((m) => m.title)), action: { label: 'Xếp sang tuần tới', onClick: () => planAll() } });
+        notes.push({ key: 'do', icon: 'repeat', color: '#ff9e88', title: `${missed.length} việc còn dở`, sub: titles(missed.map((m) => m.title)), action: { label: 'Xếp sang tuần tới', onClick: () => planAll() } });
       } else if (planned > 0) {
-        notes.push({ key: 'do', icon: '✓', color: '#7fdcb7', title: `Đã xếp ${planned} việc sang tuần tới` });
+        notes.push({ key: 'do', icon: 'check', color: '#7fdcb7', title: `Đã xếp ${planned} việc sang tuần tới` });
       }
     }
     if (p.kind === 'thang') {
       const miles = milestonesIn(data.goals, p);
-      if (miles.length) notes.push({ key: 'moc', icon: '★', color: '#ffc9a3', title: `Đạt ${miles.length} cột mốc`, sub: titles(miles.map((m) => m.title)) });
+      if (miles.length) notes.push({ key: 'moc', icon: 'flag', color: '#ffc9a3', title: `Đạt ${miles.length} cột mốc`, sub: titles(miles.map((m) => m.title)) });
       let best: { name: string; n: number } | null = null;
       for (const h of data.habits) {
         const n = longestStreak(h, today);
         if (n >= 7 && (!best || n > best.n)) best = { name: h.name, n };
       }
-      if (best) notes.push({ key: 'chuoi', icon: '↑', color: '#7fdcb7', title: `Chuỗi dài nhất: ${best.name} ${best.n} ngày`, sub: 'Kỷ lục của bạn tới nay' });
+      if (best) notes.push({ key: 'chuoi', icon: 'sprig', color: '#7fdcb7', title: `Chuỗi dài nhất: ${best.name} ${best.n} ngày`, sub: 'Kỷ lục của bạn tới nay' });
     }
-    if (gold.enough) notes.push({ key: 'vang', icon: '☀', color: '#7fdcb7', title: `Giờ vàng ${goldenText(gold)}`, sub: 'Tập trung tốt nhất vào khung này', action: p.isCurrent ? { label: 'Mở Lịch', to: '/lich' } : undefined });
+    if (gold.enough) notes.push({ key: 'vang', icon: 'sun', color: '#7fdcb7', title: `Giờ vàng ${goldenText(gold)}`, sub: 'Tập trung tốt nhất vào khung này', action: p.isCurrent ? { label: 'Mở Lịch', to: '/lich' } : undefined });
     if (p.isCurrent) {
       let worst: { name: string; wd: number; misses: number; weeks: number } | null = null;
       for (const h of data.habits) {
         const w = worstDay(h, today);
         if (w && (!worst || w.misses > worst.misses)) worst = { name: h.name, wd: w.weekday, misses: w.misses, weeks: w.weeks };
       }
-      if (worst) notes.push({ key: 'lo-tq', icon: '◔', color: '#f49ac1', title: `Hay lỡ ${worst.name} vào ${WEEKDAY_LONG[worst.wd]}`, sub: `${worst.misses} trong ${worst.weeks} tuần gần đây`, action: { label: 'Đặt nhắc', to: '/thoi-quen' } });
+      if (worst) notes.push({ key: 'lo-tq', icon: 'bell', color: '#f49ac1', title: `Hay lỡ ${worst.name} vào ${WEEKDAY_LONG[worst.wd]}`, sub: `${worst.misses} trong ${worst.weeks} tuần gần đây`, action: { label: 'Đặt nhắc', to: '/thoi-quen' } });
     }
   }
   const shownNotes = notes.slice(0, 3);

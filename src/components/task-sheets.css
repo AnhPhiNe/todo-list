@@ -8,7 +8,7 @@
 .ts-for small{flex:none;display:inline-flex;align-items:center;gap:6px;max-width:48%;font-size:14px;color:var(--dim);white-space:nowrap}
 .ts-for small .ts-dot{margin-left:2px}
 .ts-for-l{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.ts-h{margin:18px 0 6px;font:600 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.ts-h{margin:18px 0 6px;font:600 13.5px var(--sans);letter-spacing:0;color:var(--soft)}
 .ts-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--lc)}
 .ts-q{margin:10px 0 0;font-size:14px;color:var(--soft)}
 .ts-warn{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#f6a07e1c;color:#ffd2b5;font-size:14px}

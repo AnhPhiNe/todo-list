@@ -55,7 +55,7 @@
 .dHead{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 4px 4px}
 .dName{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:58px;min-width:44px;padding:4px 10px;border-radius:14px}
 .dName:hover{background:#ffffff0d}
-.dName small{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.dName small{font-size:13.5px;letter-spacing:0;color:var(--dim)}
 .dName b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font:400 22px/1 var(--serif);color:var(--ink)}
 .dHead.isToday .dName{background:var(--acc);border-radius:10px}
 .dHead.isToday .dName small,.dHead.isToday .dName b{color:var(--accInk)}
@@ -542,3 +542,13 @@ body.calDragging .hbar{display:none!important}
   .pg-lich .nowText .nt{color:#efe7f5}
   .pg-lich .nowText .nt.load{color:#cfc5da}
 }
+
+/* 20/12 bớt AI slop: "Dời N việc lỡ" là chữ san hô có gạch chân, không phải viên thuốc */
+.overTag{border-radius:6px;background:none;padding:0 4px;font-size:13.5px;text-decoration:underline;text-decoration-color:#ffb8a655;text-underline-offset:4px}
+.overTag:hover{background:#ff8f7a14}
+/* khối việc: màu nhãn trong hơn, rõ chữ, không nâu đục */
+.ev{background:color-mix(in srgb,var(--c) 34%,#1d2350)}
+.ev:hover{background:color-mix(in srgb,var(--c) 44%,#1d2350)}
+.ev b{color:#fff}
+.ev small{color:#ece4f3}
+.ev.missed{background:color-mix(in srgb,var(--c) 12%,#1d2350)}

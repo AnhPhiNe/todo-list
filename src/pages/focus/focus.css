@@ -12,7 +12,7 @@
 .fcv-task .nm{display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;font-size:17px;font-weight:550;color:#fff8ee;text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 14px color-mix(in srgb,var(--scrim) 80%,transparent)}
 .fcv-task .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fcv-task .fcv-swap{flex:none;padding:0 10px}
-.fcv-phase{margin-top:6px;font:600 13px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:#ffe9cf;text-shadow:0 0 14px var(--scrim)}
+.fcv-phase{margin-top:6px;font:600 13px/1 var(--sans);letter-spacing:0;color:#ffe9cf;text-shadow:0 0 14px var(--scrim)}
 .fcv-clock{margin-top:2px;font:400 clamp(108px,11.5vw,168px)/1.04 var(--serif);letter-spacing:-.02em;color:#fff8ee;font-variant-numeric:tabular-nums;text-shadow:0 2px 30px color-mix(in srgb,var(--scrim) 70%,transparent)}
 .fcv-clock.over{color:var(--acc)}
 .fcv.pause .fcv-clock{opacity:.78}
@@ -34,7 +34,7 @@
 /* Tùy chỉnh: hai ô có viền (tập trung, nghỉ) */
 .fcv-cus{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;width:100%;max-width:300px;text-align:left;color:#fff3e4;font-size:15px}
 .fcv-cus label{display:grid;gap:8px}
-.fcv-cus .eb{font:600 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:#f0e8f6;text-shadow:0 1px 3px var(--scrim)}
+.fcv-cus .eb{font:600 13.5px/1 var(--sans);letter-spacing:0;color:#f0e8f6;text-shadow:0 1px 3px var(--scrim)}
 .fcv-cus .u{display:flex;align-items:center;gap:8px}
 .fcv-cus input{width:76px;min-height:46px;padding:0 8px;border:0;border-radius:10px;background:color-mix(in srgb,var(--scrim) 45%,transparent);box-shadow:inset 0 0 0 1px #ffffff55;color:#fff;text-align:center;font:600 17px var(--sans);outline:none}
 .fcv-cus input:focus{box-shadow:inset 0 0 0 2px var(--acc)}
@@ -82,7 +82,7 @@
 .fcv-info .sess-empty{margin:0;padding:4px 0 6px 88px;font-size:14.5px;color:#e6dcee}
 
 /* Chọn việc: máy tính hộp giữa màn, điện thoại bảng trượt dưới (Sheet) */
-.fcv-pick .fcv-grp{margin-top:8px;font:600 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.fcv-pick .fcv-grp{margin-top:8px;font:600 13.5px/1 var(--sans);letter-spacing:0;color:var(--dim)}
 .fcv-pick .fcv-grp:first-child{margin-top:0}
 .fcv-pick .none{margin:0;font-size:14.5px;color:var(--dim)}
 .fcv-pk{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0;border:0;background:none;color:var(--soft);font:15.5px var(--sans);text-align:left;cursor:pointer}

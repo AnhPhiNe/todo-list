@@ -11,7 +11,7 @@
 .s3 button:focus-visible,.s3 input:focus-visible{outline:2px solid var(--peach);outline-offset:2px}
 .s3 svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .s3 .cd{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--lc,#b9b3c6)}
-.s3 .eyebrow{font:600 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.s3 .eyebrow{font:600 13.5px/1 var(--sans);letter-spacing:0;color:var(--dim)}
 .s3 .num{font-variant-numeric:tabular-nums}
 .s3 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .s3page{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:30px clamp(20px,4vw,48px) 110px;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}

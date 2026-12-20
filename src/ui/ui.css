@@ -56,7 +56,7 @@
 
 /* ---------- Field ---------- */
 .u-field{display:flex;flex-direction:column;gap:6px;min-width:0}
-.u-field-l{font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.u-field-l{font-size:13.5px;font-weight:600;letter-spacing:0;color:var(--soft)}
 .u-field-opt{font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--soft)}
 .u-input{width:100%;min-height:46px;padding:10px 2px;border:0;border-bottom:1px solid #ffffff26;border-radius:0;background:none;color:#fff;font-family:var(--sans);font-size:17px;line-height:1.5;outline:none;transition:border-color .15s}
 .u-input::placeholder{color:#ffffff5c}

@@ -136,3 +136,8 @@
 .r3Week{padding-right:56px}
 .r3Bars .goal span{right:auto;left:100%;top:-9px;padding-left:8px;line-height:1.2;white-space:nowrap}
 @media (max-width:900px){ .r3Week{padding-right:30px} }
+
+/* 20/12 bớt AI slop: icon nét theo màu, không đặt trong ô tô màu */
+.r3Note .ic{width:22px;height:22px;border-radius:0;background:none;margin-top:1px}
+.r3Note .ic svg.i{width:20px;height:20px}
+@media (max-width:900px){.v2pg .r3Note .go{margin-left:34px}}

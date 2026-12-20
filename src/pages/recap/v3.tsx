@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { fmtG, HOUR_COUNT, HOUR_FIRST, type HabitStat, type LabelSlice, type Period } from '../../lib/recap';
 import { addDays, fromIso, WEEKDAY_SHORT } from '../../lib/time';
 import { toggleHabitDay } from '../../store/habits';
+import { Icon } from '../../components/Icon';
+import type { IconName } from '../../components/icons';
 
 type ColorOf = (id: string) => string;
 type NameOf = (id: string) => string;
@@ -154,7 +156,7 @@ export function LabelSplit({ alloc, colorOf, nameOf }: { alloc: LabelSlice[]; co
 
 export interface Note {
   key: string;
-  icon: string;
+  icon: IconName;
   color: string;
   title: string;
   sub?: string;
@@ -171,8 +173,8 @@ export function Notes({ notes }: { notes: Note[] }) {
       <ul className="r3Notes">
         {notes.map((n) => (
           <li key={n.key} className="r3Note">
-            <span className="ic" style={css({ '--c': n.color })} aria-hidden="true">
-              {n.icon}
+            <span className="ic" style={css({ '--c': n.color })}>
+              <Icon name={n.icon} />
             </span>
             <span className="tx">
               <b>{n.title}</b>
