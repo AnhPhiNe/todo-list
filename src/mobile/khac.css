@@ -70,3 +70,7 @@
   .kh-row{padding:0 10px;gap:8px}
   .kh-new{padding:1px 6px}
 }
+/* gương mặt sáng rõ hơn trên nền tối (góp ý 21/12) */
+.kh-faces button{color:#f1eaf7;background:#ffffff17}
+.kh-faces .fc{stroke-width:1.9}
+.kh-faces button[aria-checked=true]{background:color-mix(in srgb,var(--mc) 34%,transparent);color:#fff8ee}
