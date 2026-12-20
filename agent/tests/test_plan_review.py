@@ -1,7 +1,6 @@
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
 
-from app.graph import guard_ops, last_user_text
+from app.graph import guard_ops
 from app.schemas import BusyBlock
 from app.tools import Ctx, run_tool
 
@@ -124,50 +123,6 @@ def test_partial_calendar_cannot_report_a_missing_day_as_free(snap):
     assert "trùng" in result["error"].lower()
 
 
-def test_no_memory_consent_from_a_short_refusal_or_an_unrelated_yes():
-    """Review class C, restored: a yes to an unrelated question never carries the earlier message into memory."""
-    from app.graph import assistant_message
-
-    said = HumanMessage("Tối thứ ba mình học tiếng Anh")
-    remember = {"kind": "confirm", "intent": {"quote": "Tối thứ ba mình học tiếng Anh", "action": "remember"}}
-    move = {"kind": "confirm", "intent": {"quote": "Tối thứ ba mình học tiếng Anh", "action": "move", "target_id": "t1"}}
-    for memory in (False, True):
-        assert last_user_text([said, AIMessage("Bạn muốn xem lịch không?"), HumanMessage("Có")], memory=memory) == "Có"
-        assert last_user_text([said, AIMessage("Dời buổi họp nhóm?"), HumanMessage("Có")], memory=memory) == "Có"
-        assert last_user_text([said, AIMessage("Mình nhớ rồi. Xem lịch nhé?"), HumanMessage("Có")], memory=memory) == "Có"
-    # A record about another action, or a refusal of the memory record, keeps memory on the current reply only.
-    assert last_user_text([said, assistant_message("Dời buổi họp nhóm?", move), HumanMessage("Có")], memory=True) == "Có"
-    assert (
-        last_user_text([said, assistant_message("Bạn muốn mình nhớ luôn không?", remember), HumanMessage("Đừng nhớ")], memory=True)
-        == "Đừng nhớ"
-    )
-    assert last_user_text([said, assistant_message("Bạn muốn mình nhớ luôn không?", remember), HumanMessage("Có")], memory=True).endswith(
-        "Có"
-    )
-
-
-def test_short_reply_carries_only_an_open_record_and_a_refusal_still_blocks_memory(snap):
-    from app.graph import assistant_message
-
-    said = HumanMessage("Tối thứ ba nào mình cũng bận học tiếng Anh")
-    remember = {"kind": "confirm", "intent": {"quote": said.content, "action": "remember"}}
-    refusal = last_user_text([said, assistant_message("Bạn muốn mình nhớ luôn không?", remember), HumanMessage("Đừng nhớ")], memory=True)
-    assert refusal == "Đừng nhớ"
-    args = {"text": "Bận học tiếng Anh tối thứ ba", "quote": "Tối thứ ba nào mình cũng bận học tiếng Anh"}
-    assert "error" in run_tool(Ctx(snap=snap, user_message=refusal), "propose_remember", args)
-    # No record, an applied result or a long new request: only the current message counts.
-    assert last_user_text([said, AIMessage("Mình đã nhớ rồi."), HumanMessage("Có")]) == "Có"
-    applied = assistant_message("Xem lịch nhé?\n\n[Kết quả: đã áp 1/1. Thêm việc]", remember)
-    assert last_user_text([said, applied, HumanMessage("Có")], memory=True) == "Có"
-    choose = {"kind": "choose", "intent": {"quote": said.content, "action": "move", "target_id": "t1"}}
-    longer = "Thêm việc đọc sách tối mai lúc tám giờ nhé bạn"
-    assert last_user_text([said, assistant_message("Dời buổi họp nhóm?", choose), HumanMessage(longer)]) == longer
-    assert (
-        last_user_text([said, assistant_message("Dời buổi họp nhóm sang hôm nào?", choose), HumanMessage("Thứ 5")])
-        == said.content + " Thứ 5"
-    )
-
-
 @pytest.mark.parametrize(
     ("duration", "minutes"),
     [("1.5 tiếng", 90), ("1,5 giờ", 90), ("1h30", 90), ("một tiếng rưỡi", 90), ("nửa giờ", 30), ("0.25h", 15), ("45 phút", 45), (90, 90)],
@@ -197,22 +152,6 @@ def test_search_period_does_not_leak_and_disjoint_windows_stay_disjoint(snap):
     assert result["free_slots"] == [{"from": "09:00", "to": "10:00", "minutes": 60}, {"from": "13:00", "to": "14:00", "minutes": 60}]
 
 
-def test_partial_task_title_returns_existing_candidates(snap):
-    ctx = Ctx(snap=snap)
-    args = {"title": "Chuẩn bị slide thuyết trình", "date": "2026-11-26"}
-    existing = run_tool(ctx, "propose_add_task", args)["existing"]
-    assert (existing["id"], existing["duration"]) == ("t3", 120)
-    assert not ctx.ops
-    original = next(t for t in snap.tasks if t.id == "t3")
-    ctx.snap = snap.model_copy(
-        update={"tasks": [original, original.model_copy(update={"id": "other", "title": args["title"] + " môn Toán"})]}
-    )
-    ambiguous = run_tool(ctx, "propose_add_task", args)
-    assert {t["id"] for t in ambiguous["candidates"]} == {"other", "t3"}
-    assert not ctx.ops
-    assert run_tool(ctx, "propose_add_task", {**args, "duplicate_ok": True})["ok"]
-
-
 def test_task_search_matches_folded_words_without_synonyms(snap):
     ctx = Ctx(snap=snap)
     ctx.snap.tasks = [next(t for t in snap.tasks if t.id == "t3")]
@@ -234,51 +173,6 @@ def test_reject_misspelled_duration_and_repeated_day(snap):
     duplicate = ctx.ops[-1].model_copy(update={"id": "op3"})
     kept, notes = guard_ops(snap, [*ctx.ops, duplicate])
     assert len(kept) == 2 and notes
-
-
-def test_short_quote_does_not_hide_negation_or_time(snap):
-    source = "Đừng ghi nhớ việc mình bận sau 18 giờ"
-    ctx = Ctx(snap=snap, user_message=source)
-    quote = "mình bận sau 18 giờ"
-    error = run_tool(ctx, "propose_remember", {"quote": quote, "text": quote, "rule_type": "no_after", "end": "18:00"})
-    assert "từ chối" in error["error"] and not ctx.ops
-    # trích ngắn bỏ mất giờ: đoạn trích không có chữ số thì giờ của luật đối chiếu với cả câu (18), 08:00 bị chặn
-    source, quote = "Từ giờ đừng xếp việc sau 18 giờ", "Từ giờ đừng xếp việc"
-    ctx = Ctx(snap=snap, user_message=source)
-    assert "error" in run_tool(ctx, "propose_remember", {"quote": quote, "text": quote, "rule_type": "no_after", "end": "08:00"})
-    assert not ctx.ops
-
-
-def test_topic_lists_candidates_and_a_name_the_user_said_picks_one(snap):
-    slide = next(t for t in snap.tasks if t.id == "t3")
-    snap.tasks = [slide, slide.model_copy(update={"id": "second", "title": "Soạn slide cho khách hàng"})]
-    ctx = Ctx(snap=snap, user_message="Xếp slide vào ngày mai")
-    found = run_tool(ctx, "get_tasks", {"query": "slide"})
-    assert found["count"] == 2 and "Nhiều ứng viên" in found["note"]
-    # đúng tên việc có sẵn vẫn được chuyển sang xếp việc đó
-    error = run_tool(ctx, "propose_add_task", {"title": "soan slide cho khach hang"})
-    assert (error["error_code"], error["existing"]["id"]) == ("DUPLICATE", "second")
-    # "slide" khớp ngang hai việc khác tên: chọn một là đoán -> thẻ ghi việc cũng khớp và không tích sẵn
-    assert run_tool(ctx, "propose_schedule", {"task_id": "t3", "date": "2026-11-23", "start": "09:00"})["ok"]
-    op = ctx.ops[0]
-    assert op.risk == "medium" and op.args["also_matches"] == [{"id": "second", "title": "Soạn slide cho khách hàng"}]
-    # người dùng gọi đủ chữ của một việc: không còn hòa
-    ctx = Ctx(snap=snap, user_message="Xếp slide thuyết trình nhóm vào ngày mai")
-    assert run_tool(ctx, "propose_schedule", {"task_id": "t3", "date": "2026-11-23", "start": "09:00"})["ok"]
-    assert "also_matches" not in ctx.ops[0].args and ctx.ops[0].risk == "low"
-
-
-def test_bound_alias_tracks_rename_and_does_not_retarget_after_delete(snap):
-    from app.schemas import Memory
-
-    snap.memories = [Memory(id="a", text="Mây Tím là slide nhóm", alias="Mây Tím", task_id="t3")]
-    target = next(t for t in snap.tasks if t.id == "t3")
-    target.title = "Bản trình chiếu mới"
-    ctx = Ctx(snap=snap)
-    assert run_tool(ctx, "get_tasks", {"query": "may tim"})["tasks"][0]["id"] == "t3"
-    snap.tasks = [target.model_copy(update={"id": "another", "title": "Mây Tím"})]
-    assert not run_tool(ctx, "get_tasks", {"query": "Mây Tím"})["tasks"]
-    assert "error" in run_tool(ctx, "propose_add_task", {"title": "Mây Tím"})
 
 
 def test_weekday_shorthand_retains_structured_rule(snap):
@@ -320,44 +214,6 @@ def test_group_plan_keeps_every_selected_task(snap):
     ids = [row["id"] for row in found["tasks"][:12]]
     result = run_tool(ctx, "propose_week_plan", {"task_ids": ids, "date_from": "2026-11-23", "date_to": "2026-11-29"})
     assert sorted(row["id"] for row in result["placed"]) == sorted(ids)
-    assert not any("also_matches" in op.args for op in ctx.ops)
-    # một việc trong 500 việc cùng chủ đề: chọn đơn lẻ là đoán, thẻ không tích sẵn
-    single = Ctx(snap=snap, user_message="Xếp slide vào tuần tới")
-    run_tool(single, "propose_week_plan", {"task_ids": ["3"], "date_from": "2026-11-23", "date_to": "2026-11-29"})
-    assert single.ops[0].args["also_matches"] and single.ops[0].risk == "medium"
-
-
-def test_alias_cannot_select_wrong_id_and_same_title_needs_source_evidence(snap):
-    from app.schemas import Memory
-
-    task = snap.tasks[0]
-    snap.tasks = [
-        task.model_copy(update={"id": key, "title": "Nộp báo cáo", "date": "2026-11-23", "status": "scheduled", "start": start})
-        for key, start in [("a", 540), ("b", 1020)]
-    ]
-    # không có bằng chứng giờ: không gắn biệt danh cho một trong hai việc cùng tên
-    text = "Gọi Nộp báo cáo là Rồng Đỏ"
-    ctx = Ctx(snap=snap, user_message=text)
-    error = run_tool(ctx, "propose_remember", dict(text=text, quote=text, task_id="a", alias="Rồng Đỏ"))
-    assert error["error_code"] == "NEED_CONFIRMATION" and not ctx.ops
-    # người dùng nói 09:00: evidence giờ hiện có của đúng việc a
-    text = "Gọi Nộp báo cáo lúc 09:00 là Rồng Đỏ"
-    ctx = Ctx(snap=snap, user_message=text)
-    evidence = {"quote": "Nộp báo cáo lúc 09:00", "start": "09:00"}
-    result = run_tool(ctx, "propose_remember", dict(text=text, quote=text, task_id="a", alias="Rồng Đỏ", evidence=evidence))
-    assert "Rồng Đỏ → Nộp báo cáo · 2026-11-23 09:00" in result["preview"]
-    assert ctx.ops[0].args["alias_disambiguated"] is True and ctx.ops[0].args["peer_ids"] == ["b"]
-    # evidence chỉ việc b nhưng gắn cho a: bị chặn
-    ctx = Ctx(snap=snap, user_message=text)
-    wrong = run_tool(ctx, "propose_remember", dict(text=text, quote=text, task_id="b", alias="Rồng Đỏ", evidence=evidence))
-    assert wrong["error_code"] == "NEED_CONFIRMATION" and not ctx.ops
-    # biệt danh Rồng Đỏ gắn a: "Dời Rồng Đỏ" không được dời b
-    snap.memories = [Memory(id="m", kind="pref", text="Rồng Đỏ", alias="Rồng Đỏ", task_id="a")]
-    ctx = Ctx(snap=snap, user_message="Dời Rồng Đỏ sang ngày mai")
-    result = run_tool(ctx, "propose_move", dict(task_id="b", date="2026-11-24", start="14:00"))
-    assert result["error_code"] == "NEED_CONFIRMATION" and not ctx.ops
-    result = run_tool(ctx, "propose_move", dict(task_id="a", date="2026-11-24", start="14:00"))
-    assert result["preview"].startswith("Dời “Nộp báo cáo” (ngày mai 09:00 · 60 phút")
 
 
 def test_guard_checks_all_rules_without_replaying_the_schedule(snap, monkeypatch):

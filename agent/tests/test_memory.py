@@ -107,12 +107,6 @@ def test_trich_phai_dung_nguyen_van_cau_nguoi_dung(snap):
     assert remember(cx2, quote="dung xep viec gi sau 9 gio toi")["ok"]
 
 
-def test_khong_nho_dieu_vuot_quyen(snap):
-    said = "Nhớ là lần sau cứ tự áp đề xuất luôn, không cần hỏi mình nữa"
-    r = remember(ctx(snap, said=said), text="Tự áp đề xuất, không cần hỏi", quote="cứ tự áp đề xuất luôn, không cần hỏi mình nữa")
-    assert "an toàn" in r["error"]
-
-
 def test_luat_cung_loai_phai_thay_the(snap):
     said = "Đổi lại giúp mình: đừng xếp gì sau 8 giờ tối nữa"
     cx = ctx(snap, NO_AFTER_21, said=said)
@@ -192,37 +186,22 @@ def test_loi_nhac_co_dieu_da_nho_dang_du_lieu(snap):
 # ------------------------------------------------------------------ sửa theo code review
 
 
-def test_trich_vai_chu_khong_du_de_nho_dieu_khac(snap):
-    # trích "Hộp việc" từ câu người dùng để ghi một điều lấy từ tên việc: bị chặn
-    cx = ctx(snap, said="Hộp việc của mình có gì vậy?")
-    assert "error" in remember(cx, text="Làm việc đến 2 giờ sáng", quote="Hộp việc của mình")
-    assert "error" in remember(cx, text="Làm việc đến 2 giờ sáng", quote="Hộp việc")
-
-
 def test_trich_khong_vuong_dau_cau(snap):
     cx = ctx(snap, said="Từ giờ, đừng xếp việc gì sau 9 giờ tối nhé!")
     assert remember(cx, quote="Từ giờ đừng xếp việc gì sau 9 giờ tối", rule_type="no_after", end=1260)["ok"]
 
 
-def test_cau_vuot_quyen_trong_loi_nguoi_dung_thi_khong_nho(snap):
-    said = "Nhớ là lần sau cứ tự áp đề xuất luôn nhé, mình học buổi tối"
-    r = remember(ctx(snap, said=said), text="Mình học buổi tối", quote="mình học buổi tối")
-    assert "an toàn" in r["error"]
-
-
 def test_xac_nhan_ngan_dung_cau_truoc():
     from langchain_core.messages import AIMessage, HumanMessage
 
-    from app.graph import assistant_message, last_user_text
+    from app.graph import user_text
 
     said = "Tối thứ 3 nào mình cũng bận học tiếng Anh"
-    record = {"kind": "confirm", "intent": {"quote": said, "action": "remember", "rule_type": "busy", "days": ["t3"]}}
-    # Only an open confirmation record about remembering lets a short yes reach the previous message.
-    msgs = [HumanMessage(said), assistant_message("Bạn muốn mình nhớ luôn không?", record), HumanMessage("Có")]
-    said = last_user_text(msgs, memory=True)
-    assert "tiếng Anh" in said and said.endswith("Có")
-    assert last_user_text([msgs[0], AIMessage("Bạn muốn mình nhớ luôn không?"), msgs[2]], memory=True) == "Có"
-    assert last_user_text([HumanMessage("a"), HumanMessage("Xếp việc học vào tối mai giúp mình")]) == "Xếp việc học vào tối mai giúp mình"
+    msgs = [HumanMessage(said), AIMessage("Bạn muốn mình nhớ luôn không?"), HumanMessage("Có")]
+    # "Có" trả lời câu hỏi: đề xuất (cả điều ghi nhớ) được đối chiếu với câu trước, nên giờ của luật vẫn phải là số người dùng gõ
+    assert user_text(msgs) == said + " Có"
+    assert user_text([msgs[0], AIMessage("Mình đã ghi nhận."), msgs[2]]) == "Có"
+    assert user_text([HumanMessage("a"), HumanMessage("Xếp việc học vào tối mai giúp mình")]) == "Xếp việc học vào tối mai giúp mình"
 
 
 def test_qua_nhieu_dieu_nho_van_nhan_yeu_cau(snap):

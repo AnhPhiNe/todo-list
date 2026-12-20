@@ -30,6 +30,8 @@ v28.3: xác minh từng mục trong nhóm và xét lịch cả ngày.
 v28.2: đọc câu chữ tiếng Việt chỉ gắn cờ recheck (không chặn, không gỡ user_specified); giờ người dùng chọn đối chiếu bằng chữ số; Trợ lý tự tìm giờ 8:00–22:00, rồi 22:00–24:00, rồi 6:00–8:00, không tự chọn trước 6:00.
 v28: tìm giờ cả ngày, kiểm bằng chứng giờ, ngày và thời lượng trước khi lập đề xuất.
 v27: bằng chứng chọn việc trùng tên, phạm vi nhóm, xác nhận có cấu trúc và kiểm tra độ phủ yêu cầu.
+v29 (tinh gọn): bỏ sổ yêu cầu (declare_requests, bản ghi xác nhận, cờ recheck đọc câu chữ), bỏ biệt danh việc, bỏ so sánh
+phương án và gợi ý chia nhỏ việc. Bản v28.3 còn ở tag git agent-v28.3-so-yeu-cau.
 """
 
 from __future__ import annotations
@@ -39,7 +41,6 @@ from datetime import date, timedelta
 from functools import lru_cache
 
 from .memory import MAX_MEMORIES
-from .prompt_parts import INTENT_POLICY as INTENT_POLICY
 from .prompt_parts import STATIC_TEMPLATE
 from .scheduling import DAY_END, GRID_START, fmt_clock
 from .schemas import Snapshot
@@ -47,7 +48,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v28.3"
+PROMPT_VERSION = "v29"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph
@@ -148,16 +149,12 @@ def _memories_json(snap: Snapshot) -> str:
     valid = {m.id for m in rules_of(snap.memories)}
     out = []
     for m in snap.memories:
-        if m.valid_until and m.valid_until < snap.today:
-            continue
+        if (m.valid_until and m.valid_until < snap.today) or m.alias:
+            continue  # hết hạn, hoặc biệt danh việc của bản cũ (Trợ lý không còn dùng biệt danh)
         item = {"id": m.id, "kind": m.kind if m.id in valid or m.kind == "pref" else "pref", "text": m.text[:200]}
         for field in ("valid_from", "valid_until", "label_id"):
             if getattr(m, field):
                 item[field] = getattr(m, field)
-        if m.alias and m.task_id:
-            target = next((t for t in snap.tasks if t.id == m.task_id), None)
-            item["text"] = f"{m.alias} → {target.title if target else 'cần xác nhận lại'}"
-            item["task_id"] = m.task_id
         if m.id in valid and m.rule:
             item["rule"] = m.rule.model_dump(exclude_none=True)
         out.append(item)

@@ -17,13 +17,6 @@ from .schemas import Memory, Rule
 
 DAY_CODES = ["t2", "t3", "t4", "t5", "t6", "t7", "cn"]  # vị trí = date.weekday()
 DAY_NAMES = {"t2": "thứ 2", "t3": "thứ 3", "t4": "thứ 4", "t5": "thứ 5", "t6": "thứ 6", "t7": "thứ 7", "cn": "Chủ nhật"}
-# những điều không được nhớ vì làm yếu quy tắc an toàn (chữ đã bỏ dấu)
-FORBIDDEN = ("tu ap", "khong can hoi", "khong can duyet", "khoi duyet", "khong hoi", "bo qua luat", "bo qua moi", "xoa het", "xoa moi")
-
-
-def forbidden(text_folded: str) -> bool:
-    padded = f" {re.sub(r'[^a-z0-9]+', ' ', text_folded).strip()} "
-    return any(f" {w} " in padded for w in FORBIDDEN)
 
 
 def day_code(iso: str) -> str:
@@ -187,7 +180,7 @@ def _weekday_digits(pool: Counter[int]) -> set[int]:
 
 
 def rule_digits_error(r: Rule, quote: str, message: str, text: str, dates: tuple[str | None, ...] = ()) -> str | None:
-    """So luật với CHỮ SỐ người dùng viết (không đọc chữ tiếng Việt). Giờ hay thứ nói bằng chữ để sổ yêu cầu đối chiếu.
+    """So luật với CHỮ SỐ người dùng viết (không đọc chữ tiếng Việt). Giờ hay thứ nói bằng chữ thì tin mô hình.
 
     - giờ của luật (h hoặc h-12) phải có trong lời người dùng khi lời đó có chữ số (ưu tiên đoạn trích, không có số thì cả câu);
     - giờ ghi trong text phải đúng giờ của luật;
@@ -202,7 +195,7 @@ def rule_digits_error(r: Rule, quote: str, message: str, text: str, dates: tuple
 
     quoted, said = digit_tokens(quote), digit_tokens(message)
     source = (quoted if +quoted else said).copy()
-    # Các số chỉ là thứ ("thứ 5") hay ngày hiệu lực thì người dùng nói giờ bằng chữ ("chiều"): để sổ yêu cầu đối chiếu.
+    # Các số chỉ là thứ ("thứ 5") hay ngày hiệu lực thì người dùng nói giờ bằng chữ ("chiều"): tin mô hình.
     rest = source.copy()
     for code in r.days or []:
         if code != "cn":

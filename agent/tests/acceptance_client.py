@@ -17,11 +17,6 @@ def task(id, title, duration=30, status="inbox", **fields):
     return {"id": id, "title": title, "labelId": "canhan", "duration": duration, "status": status, "createdAt": TODAY, **fields}
 
 
-def alias(task_id):
-    return {"id": "m1", "text": "Mây Tím → Soạn slide nhóm", "kind": "pref", "alias": "Mây Tím", "taskId": task_id, "createdAt": TODAY}
-
-
-GROUP_AND_CLIENT = [task("slide", "Soạn slide nhóm", 120), task("client", "Soạn slide khách hàng", 60)]
 MOMS = [task("gm1", "Gọi mẹ", 15), task("gm2", "Gọi mẹ", 30)]
 REPORTS = [
     task("b1", "Nộp báo cáo", status="scheduled", date=TOMORROW, start=1080),
@@ -82,8 +77,6 @@ class Chat:
         assert response.status_code == 200, response.text
         turn = Turn(response.text)
         self.history += [{"role": "user", "content": message}, {"role": "assistant", "content": turn.text}]
-        if confirm := turn.final.get("confirm"):
-            self.history[-1]["pending"] = confirm  # what the browser sends back while the question is still open
         return turn
 
     def approve(self, turn: Turn, note: str = "đã áp") -> None:
@@ -91,4 +84,3 @@ class Chat:
         assert self.client.post("/agent/resume", json={"thread_id": turn.final["thread_id"], "decisions": decisions}).status_code == 200
         # the browser closes the record by writing the outcome into the history note
         self.history[-1]["content"] += f"\n\n[Kết quả: {note} {len(turn.ops)}/{len(turn.ops)}]"
-        self.history[-1].pop("pending", None)

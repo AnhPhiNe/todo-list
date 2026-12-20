@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
+from pydantic.json_schema import SkipJsonSchema
 
 from .images import validate_image_data_url
 
@@ -239,7 +240,7 @@ class Snapshot(Camel):
     supports_series_skip: bool = False
     # app tạo được nhãn mới khi áp đề xuất thêm việc / chuỗi (new_label)
     supports_new_label: bool = False
-    # app lưu được phạm vi ghi nhớ (valid_from, valid_until, label_id) và biệt danh (alias, task_id). App cũ bỏ các trường
+    # app lưu được phạm vi ghi nhớ (valid_from, valid_until, label_id). App cũ bỏ các trường
     # này khi lưu: luật "đến hết 13/12, chỉ nhãn Cá nhân" thành luật lâu dài mọi nhãn, nên không đề xuất chúng cho app cũ.
     supports_memory_scope: bool = False
     # app cũ không gửi: công cụ tự tính theo cùng công thức (bản dự phòng)
@@ -277,44 +278,16 @@ class Op(Camel):
     risk: Literal["low", "medium"] = "low"
 
 
-# The one action an assistant turn asked the user to confirm (confirm) or to complete (choose). intent is a
-# declare_requests item without id. The browser returns the record on that assistant turn while it is still open; a short
-# yes in the next turn binds only to it (graph.binding). No docstring: it would become the tool schema description.
-class ConfirmRecord(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    kind: Literal["confirm", "choose"]
-    intent: dict[str, Any] = Field(description="Mục declare_requests không id; choose: bỏ trống phần cần chọn")
-    options: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default_factory=list, max_length=4)
-    op_ids: list[str] = Field(default_factory=list, max_length=24)
-
-    @field_validator("intent")
-    @classmethod
-    def _request_shape(cls, v: dict[str, Any]) -> dict[str, Any]:
-        from .intent import record_intent  # schemas is imported by intent; resolve at call time
-
-        return record_intent(v)
-
-
 class ChatTurn(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(max_length=4000)
-    # Assistant turns only: the confirmation record of that turn while it is still open (no approved/dismissed card).
-    pending: ConfirmRecord | None = None
+    # App bản v26–v28 gửi kèm bản ghi câu hỏi chờ xác nhận ở lượt Trợ lý. Từ v29 không còn dùng: nhận rồi bỏ qua.
+    pending: SkipJsonSchema[Any] = Field(None, exclude=True)
 
-    @field_validator("pending", mode="wrap")
+    @field_validator("pending", mode="before")
     @classmethod
-    def _drop_invalid_record(cls, v: Any, handler: Any) -> ConfirmRecord | None:
-        # A record that no longer validates (old client, edited data) binds nothing: the short reply stays unbound.
-        try:
-            return handler(v)
-        except ValueError:
-            return None
-
-    @model_validator(mode="after")
-    def _assistant_only(self) -> ChatTurn:
-        if self.pending is not None and self.role != "assistant":
-            raise ValueError("Chỉ lượt của Trợ lý mới có câu hỏi chờ xác nhận.")
-        return self
+    def _ignore_record(cls, v: Any) -> None:
+        return None
 
 
 class ChatRequest(BaseModel):

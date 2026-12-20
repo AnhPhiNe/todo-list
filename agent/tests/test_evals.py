@@ -144,7 +144,8 @@ def test_score_uses_end_minute_and_effective_label():
     assert score(c, run)["respects_memory"]
 
 
-async def test_scripted_eval_requires_ledger():
+async def test_scripted_eval_requires_a_final_plan():
+    # a draft the model never closes with finalize_plan reaches no card, exactly as on the server
     model = ScriptedModel([AIMessage("", tool_calls=[call("propose_schedule", dict(task_id="t1", date="2026-11-23", start=540), 1)])])
     run = await run_case(model, case("S01"))
-    assert not run.ops and any("declare_requests" in msg for msg in run.tool_failures)
+    assert not run.ops and "chưa chốt" in run.text and run.outcome != "dung"

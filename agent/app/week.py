@@ -6,7 +6,6 @@ Mọi phép tính (tải ngày, hạn chót, giờ vàng, giờ trống) bằng 
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any, Literal, NamedTuple
 
@@ -139,8 +138,6 @@ class WeekPlanArgs(BaseModel):
     busy_today: tuple[int, int] | None = Field(
         None, description="Khoảng bận mới người dùng nêu rõ hôm nay, [phút bắt đầu, phút kết thúc]; không ghi thêm việc lên lịch"
     )
-    style: Literal["spread", "compact"] = Field("spread", description="spread rải theo buổi; compact ưu tiên giờ còn trống sớm")
-    preview_only: bool = Field(False, description="Xem phương án để so sánh. Không tạo thẻ duyệt hay giữ giờ.")
     evidence: dict[str, Evidence] | None = Field(None, description="theo id việc")
 
 
@@ -216,11 +213,6 @@ def get_missed(ctx: Ctx, a: MissedArgs) -> dict[str, Any]:
 
 
 def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
-    if a.preview_only:
-        preview = propose_week_plan(replace(ctx, ops=list(ctx.ops)), a.model_copy(update={"preview_only": False}))
-        for row in preview.get("placed", []):
-            row.pop("op_id", None)
-        return {**preview, "preview_only": True}
     if a.busy_today:
         start, end = a.busy_today
         if not 0 <= start < end <= 1440:
@@ -269,7 +261,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
 
     tasks.sort(key=lambda t: (0 if t.urgent else 1, t.due or "9999-12-31", t.date or "", t.start or 0, -t.duration))
     fixed = PERIODS[a.period] if a.period else None
-    gw = golden_window(ctx) if a.use_golden and a.style == "spread" else None
+    gw = golden_window(ctx) if a.use_golden else None
 
     placed: list[dict[str, Any]] = []
     unplaced: list[dict[str, Any]] = []
@@ -295,7 +287,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 start, end = a.busy_today
                 busy.append(Ev("busy-today", "Bận theo yêu cầu", day, start, end - start, False))
             user_windows = [(w[0], w[1]) for w in ctx.windows.get(day, [])]
-            attempts = _window_attempts(busy, t, gw, fixed, user_windows, len(tasks) > 1 and a.style == "spread")
+            attempts = _window_attempts(busy, t, gw, fixed, user_windows, len(tasks) > 1)
             if not fixed and not user_windows:
                 preferred = memory.preferred_window(ctx.snap.memories, day, t.label_id)
                 if preferred:
@@ -318,7 +310,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         if not cands:
             unplaced.append({"id": t.id, "title": t.title, "reason": ", ".join(sorted(reasons)) or "không còn chỗ"})
             continue
-        if a.busy_today or t.urgent or a.style == "compact":
+        if a.busy_today or t.urgent:
             pick = cands[0]  # việc gấp: ngày sớm nhất còn chỗ
         elif t.due:
             # có hạn: ưu tiên giờ vàng (chừa khoảng thở trước), không có thì ngày sớm nhất có chỗ thoáng
@@ -337,7 +329,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}
         # group: kế hoạch chọn cả nhóm việc cùng tên; guard_ops phát lại kiểm tra chọn việc theo cờ này
         group = plan_group(ctx, t, chosen)
-        args |= peer_args(ctx, t, (a.evidence or {}).get(t.id), single=not group) | {"group": group}
+        args |= peer_args(ctx, t, (a.evidence or {}).get(t.id)) | {"group": group}
         op = _new_op(
             ctx,
             "move" if moving else "schedule",
@@ -345,7 +337,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             f"{'Dời' if moving else 'Xếp'} “{t.title}”{task_detail(ctx, t, args.get('peer_ids'))} "
             f"{'sang' if moving else 'vào'} {_day_label(day, ctx.today)} "
             f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}",
-            "medium" if moving or args.get("also_matches") or args.get("unnamed") else "low",
+            "medium" if moving else "low",
         )
         placed.append(
             {

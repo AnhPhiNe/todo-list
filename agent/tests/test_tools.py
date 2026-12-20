@@ -201,13 +201,6 @@ def test_them_viec_sau_han_co_risk_medium_va_ghi_chu(snap):
     assert cx.ops[0].risk == "medium"
 
 
-def test_nho_khong_nhan_cau_chi_toan_tu_dung(snap):
-    cx = ctx(snap)
-    cx.user_message = "Mình thích làm việc buổi tối nhé"
-    r = run_tool(cx, "propose_remember", {"text": "của cho nhé", "quote": "buổi tối nhé"})
-    assert "error" in r and not cx.ops
-
-
 def test_find_free_slots_tra_them_gio_co_khoang_tho(snap):
     c = ctx(snap)
     assert run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 540})["ok"]

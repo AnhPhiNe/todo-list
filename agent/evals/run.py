@@ -70,7 +70,7 @@ async def main() -> None:
     splits.add_argument("--held-out", dest="split", action="store_const", const="held-out", help="chỉ 86 ca giữ riêng để đánh giá")
     ap.add_argument(
         "--ablate",
-        choices=("full", "context", "memory", "correction"),
+        choices=("full", "context", "memory"),
         default="full",
         help="tắt riêng một thành phần để so với cấu hình đầy đủ (full)",
     )

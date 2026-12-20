@@ -263,7 +263,6 @@ def build_agent_graph(model: Any) -> Any:
         max_steps=settings.max_steps,
         max_input_bytes=settings.max_model_input_bytes,
         require_final_plan=True,
-        require_intent=not settings.agent_fake,
     )
 
 
@@ -499,9 +498,6 @@ async def _run(
             # Legacy clients have no per-row IDs. Their only safe fallback is closing the pending cards.
             if any(key.startswith("prev") for key in final["withdrawn"]):
                 final["withdraw_pending"] = True
-        if state.values.get("confirm") and not meter.budget_stopped:
-            # câu hỏi chờ xác nhận của lượt: app giữ trên tin nhắn và gửi lại ở lượt sau khi nó còn mở
-            final["confirm"] = state.values["confirm"]
         yield _sse("final", final)
     except asyncio.CancelledError:
         log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens, "model_calls": meter.model_calls}))

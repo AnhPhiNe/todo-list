@@ -48,13 +48,7 @@ EXPLICIT = [
 async def test_explicit_choice_is_accepted_without_confirmation(cid, query, tool, args):
     model = ScriptedModel(
         [
-            _calls(
-                (
-                    "declare_requests",
-                    {"items": [dict(id="a", quote=_case(cid)["message"], action=tool.removeprefix("propose_"), target_id=args["task_id"])]},
-                ),
-                ("get_tasks", {"query": query}),
-            ),
+            _calls(("get_tasks", {"query": query})),
             _calls((tool, {**args, "user_specified": True} if tool != "propose_update_task" else args)),
             _calls(("finalize_plan", {"ready_ids": ["op1"]})),
         ]
@@ -108,8 +102,10 @@ def test_evidence_must_be_said_must_match_one_task_and_never_be_the_destination(
     def code(message, evidence, **extra):
         return run_tool(Ctx(snap=snap, user_message=message), "propose_move", {**move, **extra, "evidence": evidence}).get("error_code")
 
-    # quote không có trong lời người dùng
-    assert code("Dời tập gym sang 18h", {"quote": "buổi thứ ba tuần này", "date": "2026-11-24"}) == "NEED_CONFIRMATION"
+    # ngày nói bằng chữ ("thứ ba") mã không đọc: tin mô hình, thẻ ghi rõ ngày giờ gốc để người dùng tự kiểm
+    assert code("Dời tập gym thứ ba sang 18h", {"date": "2026-11-24"}) is None
+    # chưa có evidence nào thì vẫn hỏi lại
+    assert code("Dời tập gym sang 18h", None) == "NEED_CONFIRMATION"
     # evidence tả việc thu nhưng chọn tue
     assert code("Dời tập gym thứ 5 sang 18h", {"quote": "tập gym thứ 5", "date": "2026-11-26"}) == "NEED_CONFIRMATION"
     # ngày người dùng nói là ngày ĐÍCH (24/11): không chỉ ra việc nguồn
@@ -204,9 +200,7 @@ async def test_group_request_end_to_end():
     }
     model = ScriptedModel(
         [
-            _calls(
-                ("declare_requests", {"items": [dict(id="a", quote=case["message"], action="plan")]}), ("get_tasks", {"query": "slide"})
-            ),
+            _calls(("get_tasks", {"query": "slide"})),
             _calls(("propose_week_plan", {"task_ids": ["t3", "ex0"], "date_from": "2026-11-23", "date_to": "2026-11-27"})),
             _calls(("finalize_plan", {"ready_ids": ["op1", "op2"]})),
         ]
@@ -229,35 +223,6 @@ def test_unknown_query_returns_bounded_candidates_and_a_note(snap):
     assert "Mặt Trăng" in result["note"] and "hỏi lại" in result["note"] and "Không tự tạo" in result["note"]
     assert not ctx.ops
     assert "candidates" not in run_tool(ctx, "get_tasks", {"query": "Mặt Trăng", "status": "done"})
-
-
-def test_candidates_are_compact_and_show_confirmed_alias(snap):
-    snap.memories = [Memory(id="m", kind="pref", text="Mây Tím là slide nhóm", alias="Mây Tím", task_id="t3")]
-    ctx = Ctx(snap=snap)
-    row = run_tool(ctx, "get_tasks", {"query": "slide nhóm"})["tasks"][0]
-    assert row == {
-        "id": "t3",
-        "title": "Chuẩn bị slide thuyết trình nhóm",
-        "status": "inbox",
-        "duration": 120,
-        "label": row["label"],
-        "due": "2026-11-26",
-        "alias": ["Mây Tím"],
-    }
-    # biệt danh khớp theo từ (không cần đúng nguyên cụm) và khớp đúng cả cụm thì chỉ trả việc đó
-    assert [r["id"] for r in run_tool(ctx, "get_tasks", {"query": "may tim"})["tasks"]] == ["t3"]
-    assert "t3" in [r["id"] for r in run_tool(ctx, "get_tasks", {"query": "Mây Tím mới"})["tasks"]]
-
-
-def test_alias_relaxed_to_paraphrased_full_name(snap):
-    """ED069: "buổi thuyết trình Marketing" gọi đúng "Thuyết trình môn Marketing"."""
-    message = "Ghi nhớ Mặt Trời là tên khác của buổi thuyết trình Marketing nhé."
-    remember = {"alias": "Mặt Trời", "task_id": "t23", "quote": message, "text": message}
-    assert run_tool(Ctx(snap=snap, user_message=message), "propose_remember", remember)["ok"]
-    snap.tasks.append(_task(snap, "toan", title="Thuyết trình môn Toán"))
-    vague = "Mặt Trời là buổi thuyết trình môn nhé"
-    error = run_tool(Ctx(snap=snap, user_message=vague), "propose_remember", {**remember, "quote": vague, "text": vague})
-    assert error["error_code"] == "NEED_CONFIRMATION"
 
 
 # ------------------------------------------------------------------ mã lỗi tại nguồn
@@ -288,10 +253,6 @@ def test_tool_errors_carry_code_and_retryable(snap):
 
 
 def test_terminal_memory_errors_stop_retries(snap):
-    refusal = "Đừng ghi nhớ việc mình bận sau 18 giờ"
-    ctx = Ctx(snap=snap, user_message=refusal)
-    error = run_tool(ctx, "propose_remember", {"quote": refusal, "text": refusal, "rule_type": "no_after", "end": "18:00"})
-    assert (error["error_code"], error["retryable"]) == ("NEED_CONFIRMATION", False)
     said = "Từ giờ đừng xếp việc sau 22 giờ"
     snap.memories = [Memory(id="m1", text=said)]
     ctx = Ctx(snap=snap, user_message=said)

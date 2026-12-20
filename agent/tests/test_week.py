@@ -18,12 +18,10 @@ def by_id(r):
     return {p["id"]: p for p in r["placed"]}
 
 
-def test_xem_thu_hai_phuong_an_khong_tao_the(snap):
-    for style in ("compact", "spread"):
-        cx, result = plan(snap, task_ids=["t2", "t3"], preview_only=True, style=style)
-        assert result["preview_only"]
-        assert result["placed"] and all("end" in row and "op_id" not in row for row in result["placed"])
-        assert not cx.ops
+def test_khong_con_so_sanh_hai_phuong_an():
+    from app.week import WeekPlanArgs
+
+    assert not {"preview_only", "style"} & set(WeekPlanArgs.model_fields)
 
 
 def test_gio_vang_tinh_tu_du_lieu(snap):

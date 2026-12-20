@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 from langchain_core.messages import HumanMessage
 
-from app.graph import binding, history_messages
+from app.graph import history_messages, user_text
 from app.schemas import ChatRequest, ResumeRequest
-from tests.acceptance_client import MOMS, REVIEW, TODAY, Chat, task
+from tests.acceptance_client import MOMS, TODAY, Chat, task
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SEED = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "seed-snapshot.json").read_text(encoding="utf-8"))
@@ -89,8 +89,9 @@ def test_old_backend_accepts_the_new_clients_request_and_ignores_what_it_does_no
     assert old.message == "Có" and [t.role for t in old.history] == ["user", "assistant"]
     assert not hasattr(old.history[1], "pending")  # the record is dropped, so an old backend can never bind "Có" to it
     assert old.snapshot.memories[0].id == "m1"
+    # a v26–v28 client still sends the record; from v29 the backend accepts it and ignores it
     new = ChatRequest.model_validate(body)
-    assert new.history[1].pending is not None and new.history[1].pending.intent["start"] == 1020
+    assert new.history[1].pending is None and "pending" not in new.history[1].model_dump()
 
 
 def test_old_backend_accepts_the_new_resume_payload():
@@ -133,19 +134,15 @@ def test_new_backend_accepts_the_full_old_snapshot_and_a_maximal_history():
     assert ChatRequest.model_validate(body).snapshot.memories[1].valid_until is None
 
 
-def test_yes_to_a_question_whose_record_an_old_client_never_returned_binds_to_nothing():
+def test_yes_to_a_question_reads_the_previous_user_message_with_or_without_a_record():
     question = "Bạn có muốn mình xếp “Ôn bài” vào hôm nay 10/12 lúc 17:00 không?"
-    history = [
-        {"role": "user", "content": "Ôn bài chiều nay nhé"},
-        {"role": "assistant", "content": "Chiều nay bạn còn trống.\n" + question},
-    ]
-    state = binding([*history_messages(history), HumanMessage("Có")])
-    assert state.record is None and state.affirmed is False and state.pending_card is False
-    chat = Chat("legacyYes", REVIEW)
-    chat.history = history
-    turn = chat.say("Có")
-    assert not turn.ops and turn.failed == ["propose_schedule", "declare_requests"]
-    assert "Gọi declare_requests" in turn.errors and "quote của d phải lấy từ lời người dùng" in turn.errors
+    for pending in (None, RECORD):
+        history = [
+            {"role": "user", "content": "Ôn bài chiều nay nhé"},
+            {"role": "assistant", "content": "Chiều nay bạn còn trống.\n" + question, **({"pending": pending} if pending else {})},
+        ]
+        turns = [t.model_dump() for t in ChatRequest.model_validate({"message": "Có", "history": history, "snapshot": SEED}).history]
+        assert user_text([*history_messages(turns), HumanMessage("Có")]) == "Ôn bài chiều nay nhé Có"
 
 
 def test_legacy_withdraw_note_without_ids_sets_the_boolean_the_old_client_reads():
@@ -191,15 +188,15 @@ def test_new_only_final_fields_are_absent_unless_used():
     assert "confirm" not in turn.final and "withdrawn" not in turn.final and "withdraw_pending" not in turn.final
 
 
-def test_the_remember_op_carries_the_alias_fields_only_a_new_client_stores():
-    # what an old client does with these fields is covered in tests/integration/agentCompat.test.tsx
-    op = Chat("rememberAlias", [task("slide", "Soạn slide nhóm", 120)]).say("Gọi Soạn slide nhóm là Mây Tím nhé").ops[0]
-    assert op["type"] == "remember" and op["args"]["alias"] == "Mây Tím" and op["args"]["task_id"] == "slide"
-
-
-def test_an_old_client_is_never_offered_a_scoped_rule_or_alias_it_would_store_wrongly():
+def test_an_old_client_is_never_offered_a_scoped_rule_it_would_store_wrongly():
     """App cũ không gửi supportsMemoryScope và bỏ các trường phạm vi khi lưu: không có thẻ, Trợ lý nhờ tải lại app."""
-    alias = Chat("rememberAlias", [task("slide", "Soạn slide nhóm", 120)], legacy=True).say("Gọi Soạn slide nhóm là Mây Tím nhé")
-    assert not alias.ops and "propose_remember" in alias.failed and "tải lại" in alias.errors
     temporary = Chat("rememberTemporary", [], legacy=True).say("Từ nay đến 13/12 việc cá nhân đừng xếp sau 20h")
     assert not temporary.ops and "tải lại" in temporary.errors
+
+
+def test_old_alias_memories_are_not_shown_to_the_model():
+    from app.prompts import context_prompt
+    from app.schemas import Snapshot
+
+    prompt = context_prompt(Snapshot.model_validate(new_client_snapshot()))
+    assert "Mây Tím" not in prompt and "Đến 13/12 không xếp sau 20:00" in prompt
