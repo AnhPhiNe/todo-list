@@ -3,9 +3,9 @@
     python -m evals.run --models gpt-5.6-terra,gpt-5.6-luna,gpt-5.6-sol
     python -m evals.run --fake            # chạy thử khung đánh giá bằng mô hình giả, không tốn tiền
     python -m evals.run --only S01,X01    # chỉ vài ca
-    python -m evals.run --fake --extended # tất cả 430 ca, mặc định vẫn là 166
-    python -m evals.run --development     # 344 ca đã công bố và phát triển
-    python -m evals.run --held-out        # 86 ca dành cho lần đo cuối
+    python -m evals.run --fake --extended # tất cả 445 ca, mặc định vẫn là 166
+    python -m evals.run --development     # 356 ca đã công bố và phát triển
+    python -m evals.run --held-out        # 89 ca dành cho lần đo cuối
     python -m evals.run --development --ablate memory
 
 Giá (USD mỗi triệu token) truyền qua --price "tên=đầu_vào:đầu_ra[:đệm]" nếu muốn ước chi phí.
@@ -64,10 +64,10 @@ async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="")
     ap.add_argument("--fake", action="store_true")
-    ap.add_argument("--extended", action="store_true", help="dùng bộ mở rộng (430 ca)")
+    ap.add_argument("--extended", action="store_true", help="dùng bộ mở rộng (445 ca)")
     splits = ap.add_mutually_exclusive_group()
-    splits.add_argument("--development", dest="split", action="store_const", const="development", help="chỉ 344 ca phát triển")
-    splits.add_argument("--held-out", dest="split", action="store_const", const="held-out", help="chỉ 86 ca giữ riêng để đánh giá")
+    splits.add_argument("--development", dest="split", action="store_const", const="development", help="chỉ 356 ca phát triển")
+    splits.add_argument("--held-out", dest="split", action="store_const", const="held-out", help="chỉ 89 ca giữ riêng để đánh giá")
     ap.add_argument(
         "--ablate",
         choices=("full", "context", "memory"),

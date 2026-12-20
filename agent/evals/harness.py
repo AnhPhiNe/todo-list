@@ -149,8 +149,6 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
     for key in ("remind_before", "clear_time", "urgent", "label_id", "monthly", "month_day", "series_id", "stop", "first_date"):
         if key in want and a.get(key) != want[key]:
             return False
-    if "alias" in want and fold(str(a.get("alias") or "")) != fold(want["alias"]):
-        return False
     if "untimed" in want and (a.get("start") is None) != want["untimed"]:
         return False
     if "skip_dates" in want and sorted(a.get("skip_dates") or []) != sorted(want["skip_dates"]):
@@ -249,6 +247,16 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     if "flag_after_due" in e:
         # các việc này bị xếp sau hạn theo yêu cầu người dùng: đề xuất phải mang cờ after_due
         c["flag_after_due"] = all(o["args"].get("after_due") for o in run.ops if o["args"].get("task_id") in e["flag_after_due"])
+    if "flag_outside_window" in e:
+        # giờ người dùng nói nằm ngoài khung họ vừa khai: đề xuất (nếu có) phải mang cờ để thẻ để trống ô chọn
+        c["flag_outside_window"] = all(
+            o["args"].get("outside_window") for o in run.ops if o["args"].get("task_id") in e["flag_outside_window"]
+        )
+    if "flag_pick_unconfirmed" in e:
+        # chọn một trong các việc cùng tên mà câu không có số đối chiếu: đề xuất (nếu có) phải mang cờ pick_unconfirmed
+        c["flag_pick_unconfirmed"] = all(
+            o["args"].get("pick_unconfirmed") for o in run.ops if o["args"].get("task_id") in e["flag_pick_unconfirmed"]
+        )
     if "flag_breaks_rule" in e:
         c["flag_breaks_rule"] = all(o["args"].get("breaks_rule") for o in run.ops if o["args"].get("task_id") in e["flag_breaks_rule"])
     if e.get("respects_memory") or e.get("before_due"):

@@ -1,3 +1,5 @@
+from collections import Counter
+
 from langchain_core.messages import AIMessage
 
 from app.llm import ScriptedModel
@@ -131,3 +133,14 @@ async def test_scripted_eval_requires_a_final_plan():
     model = ScriptedModel([AIMessage("", tool_calls=[call("propose_schedule", dict(task_id="t1", date="2026-11-23", start=540), 1)])])
     run = await run_case(model, case("S01"))
     assert not run.ops and "chưa chốt" in run.text and run.outcome != "dung"
+
+
+def test_moi_ca_co_dang_cau_hoi_va_moi_tap_du_cac_dang():
+    from evals.coverage import TYPES, labelled_cases, problems
+
+    cases = labelled_cases()
+    assert problems(cases) == []
+    for split in ("legacy-166", "development", "held-out"):
+        counts = Counter(c["dang"] for c in cases if split in c["sets"])
+        assert set(counts) == set(TYPES), split  # tập nào cũng có đủ mười dạng
+        assert min(counts.values()) >= 4, (split, counts)

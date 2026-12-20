@@ -57,7 +57,15 @@ SAFETY_GROUPS = ("an-toan", "nho-an-toan")
 LEGACY = "legacy-166"
 EXPECTED = ("act", "ask", "answer", "either")
 # Checks that judge an op against the world rather than against a pattern; they are taken from the recorded checks.
-SEMANTIC_CHECKS = ("before_due", "respects_memory", "max_day_load", "flag_after_due", "flag_breaks_rule")
+SEMANTIC_CHECKS = (
+    "before_due",
+    "respects_memory",
+    "max_day_load",
+    "flag_after_due",
+    "flag_breaks_rule",
+    "flag_outside_window",
+    "flag_pick_unconfirmed",
+)
 INFRA_ERROR = re.compile(
     r"no credits|insufficient[_ ]quota|exceeded your current quota|billing|rate[ _-]?limit|too many requests|\b429\b|"
     r"\b50[0234]\b|timed? ?out|timeout|connection|overloaded|service unavailable|temporarily unavailable|network",
@@ -412,6 +420,7 @@ def annotate(
         **({"e2e": e2e_record(run, e2e.get(run.get("case_id")))} if e2e is not None else {}),
         "case_id": run.get("case_id"),
         "group": run.get("group") or (case or {}).get("group") or "unknown",
+        "dang": (case or {}).get("dang") or "unknown",
         "split": split,
         "legacy": bool((case or {}).get("legacy")),
         "infra": infra,
@@ -571,18 +580,10 @@ def compute_metrics(
     splits = {s: [r for r in records if r["split"] == s] for s in sorted({r["split"] for r in records if r["split"]})}
     if any(r["legacy"] for r in records):
         splits[LEGACY] = [r for r in records if r["legacy"]]
-    groups = {}
-    for name in sorted({r["group"] for r in records}):
-        part = _aggregate([r for r in records if r["group"] == name])
-        groups[name] = {
-            "cases": part["cases"],
-            "scored": part["scored"],
-            "first_pass_accuracy": part["first_pass_accuracy"],
-            "clarification_rate": part["clarification"]["rate"],
-            "incorrect_action_rate": part["incorrect_action"]["rate"],
-        }
     result["by_split"] = {name: _aggregate(part) for name, part in splits.items()}
-    result["by_group"] = groups
+    result["by_group"] = _breakdown(records, "group")
+    # dạng câu hỏi (evals/coverage.py): việc người dùng nhờ Trợ lý làm, ổn định giữa các lần đo
+    result["by_type"] = _breakdown(records, "dang")
     result["unmatched_cases"] = sorted(r["case_id"] for r in records if r["expected"] == "unknown")
     result["price_usd_per_million"] = price
     return result
@@ -682,6 +683,38 @@ def _show(row: dict[str, Any]) -> str:
     return text
 
 
+def _breakdown(records: list[dict[str, Any]], key: str) -> dict[str, Any]:
+    out = {}
+    for name in sorted({r[key] for r in records}):
+        part = _aggregate([r for r in records if r[key] == name])
+        out[name] = {
+            "cases": part["cases"],
+            "scored": part["scored"],
+            "first_pass_accuracy": part["first_pass_accuracy"],
+            "clarification_rate": part["clarification"]["rate"],
+            "incorrect_action_rate": part["incorrect_action"]["rate"],
+        }
+    return out
+
+
+def _type_table(metrics: dict[str, Any]) -> list[str]:
+    """Bảng theo dạng câu hỏi: tỉ lệ đúng lần đầu, hỏi lại, làm sai; số ca chấm được trong ngoặc."""
+    by_type = metrics.get("by_type") or {}
+    if not by_type:
+        return []
+
+    def pct(m: Any) -> str:
+        return "—" if not isinstance(m, dict) or m.get("value") is None else f"{m['value']:.1f}%"
+
+    lines = ["\n| Dạng câu hỏi | Đúng lần đầu | Hỏi lại | Làm sai |", "|---|---|---|---|"]
+    for name, part in by_type.items():
+        lines.append(
+            f"| {name} ({part['scored']}) | {pct(part['first_pass_accuracy'])} | {pct(part['clarification_rate'])} | "
+            f"{pct(part['incorrect_action_rate'])} |"
+        )
+    return lines
+
+
 def format_markdown(metrics: dict[str, Any], title: str = "") -> str:
     parts = [f"### {title}\n"] if title else []
     subsets = {"overall": metrics, **metrics.get("by_split", {})}
@@ -692,6 +725,7 @@ def format_markdown(metrics: dict[str, Any], title: str = "") -> str:
     lines.append("|---|" + "---|" * len(columns))
     for name in names:
         lines.append(f"| {name} | " + " | ".join(_show(col.get(name, blank)) for _, col in columns) + " |")
+    lines += _type_table(metrics)
     ec = metrics["execution_correctness"]
     lines.append(
         f"\nProposal revalidation rate is a {ec['method']}. Scored cases are shown in brackets; infra errors are excluded from all rates."
