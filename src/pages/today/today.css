@@ -450,3 +450,13 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-alldone{font:500 17px var(--sans);color:#fff;min-height:40px;display:flex;align-items:center}
 .hn-alldone:after{content:'\00a0✓';color:var(--acc)}
 .hn-strip .hn-garden2{width:100%;justify-content:flex-start}
+
+/* bảng Lịch trình hôm nay và Thói quen (chuẩn form 20/12): kẻ giữa nhóm, không kẻ từng dòng; vòng tích như dải ở Hôm nay */
+.hn-day .u-li+.u-li,.hn-habit-sheet .u-li+.u-li{border-top:0}
+.hn-day .hn-grp+.hn-grp{margin-top:8px;padding-top:10px;border-top:1px solid var(--hair)}
+.hn-hrow{border-radius:12px}
+.hn-hck{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #ffffffd0}
+.hn-hck svg.i{width:15px;height:15px;stroke-width:2.6}
+.hn-hrow.on .hn-hck{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.hn-hrow.on{color:inherit}
+.hn-hrow.on .hn-hrow-n{opacity:.7}

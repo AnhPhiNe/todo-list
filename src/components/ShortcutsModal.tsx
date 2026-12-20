@@ -26,7 +26,7 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="nmod" role="dialog" aria-modal="true" aria-label="Phím tắt">
+      <div className="nmod nmod-keys" role="dialog" aria-modal="true" aria-label="Phím tắt">
         <div className="nmod-h">
           <h3>Phím tắt</h3>
           <button type="button" className="nx" onClick={onClose} aria-label="Đóng">

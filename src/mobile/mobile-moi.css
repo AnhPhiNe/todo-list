@@ -88,3 +88,10 @@ html[data-ngam] .agent-fab-wrap{display:none}
 .m-find-r{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
 .m-find-r button{font-size:14.5px;font-weight:500}
 .m-find-r svg{flex:none;color:var(--soft)}
+
+/* chuẩn form 20/12: menu dài chỉ kẻ giữa các nhóm, không kẻ từng dòng */
+.m-hub-row{border-top:0}
+.m-hub-row:hover{background:#ffffff0b}
+.m-hub-grid .m-hub-item{border-top:0}
+.m-hub-grid .m-hub-item:hover{background:#ffffff0b}
+.m-hub-grid+.m-hub-list,.m-hub-list+.m-hub-list{margin-top:6px;padding-top:6px;border-top:1px solid var(--hair)}

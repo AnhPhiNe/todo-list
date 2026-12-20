@@ -111,3 +111,14 @@
 .ts-m .u-sheet-f{position:static;flex:none}
 .ts-m .u-sheet-b{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:16px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
 .tm-m .u-sheet-b{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:16px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+
+/* chuẩn form 20/12 (lần 2): nút chính rộng cả hàng, nút phụ là ô có nền đều nhau, công cụ cũng là ô */
+.tm-main{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tm-main .tm-cta{grid-column:1/-1;justify-content:center;min-height:48px}
+.tm-main .tm-act{justify-content:center;min-height:52px;background:#ffffff0f;border-radius:12px;font-weight:500;color:#f1eaf6}
+@media (hover:hover){.tm-main .tm-act:hover{background:#ffffff1c}}
+.tm-tools{gap:6px;padding:12px 0 4px}
+.tm-tool{background:#ffffff0a;min-height:62px;color:#e9e1f0}
+.tm-tool svg{color:#e9e1f0;width:19px;height:19px}
+.tm-tool.bad{background:#ff9d8a14}
+@media (max-width:360px){.tm-tools{gap:4px}}

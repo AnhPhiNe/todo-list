@@ -265,3 +265,9 @@
 .tf-sheet .u-sheet-b{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:16px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
 /* kẻ mảnh giữa các phần (Khi nào · Thời lượng · Nhãn · Thêm chi tiết) để mắt chia nhóm; không kẻ trong từng phần */
 .tf>.u-field,.tf>.tf-fld{padding:14px 0}
+
+/* chuẩn form 20/12: "Thêm chi tiết" không đóng hộp trong modal (hộp lồng hộp); các dòng nằm thẳng lề, kẻ mảnh */
+.tf-morebox{margin:0;background:none;box-shadow:none;border-radius:0}
+.tf-row-h{padding:0 2px}
+.tf-row-b{padding:0 2px 14px}
+@media (hover:hover){.tf-row-h:hover{background:#ffffff08;border-radius:10px}}

@@ -3,7 +3,6 @@ import { Icon } from '../../components/Icon';
 import { haptic } from '../../lib/useDragMove';
 import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
-import { Flower } from './Garden';
 
 /**
  * Bảng "Thói quen" ngay trên Hôm nay (mockup ven-ho.js habitList): danh sách thói quen để tưới, chạm là tưới, chạm lại là bỏ
@@ -50,10 +49,9 @@ export function HabitSheet({ open, onClose, today, onNew, onOpenPage }: { open: 
                   if (!on) haptic(12);
                 }}
               >
-                <Flower on={on} />
+                {/* cùng vòng tích với dải thói quen ở Hôm nay: thấy là hiểu, không cần chữ "Đã xong" */}
+                <i className="hn-hck" aria-hidden="true">{on && <Icon name="check" />}</i>
                 <span className="hn-hrow-n">{h.name}</span>
-                {on && <span className="hn-hrow-s">Đã xong</span>}
-                {on && <Icon name="check" />}
               </Row>
             );
           })}
