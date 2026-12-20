@@ -202,7 +202,7 @@ export function HabitsPage() {
     }
   };
 
-  const sub = habits.length === 0 ? 'Gieo việc nhỏ, tích mỗi ngày' : `${doneToday === habits.length ? 'Xong hết hôm nay' : `Hôm nay ${doneToday}/${habits.length}`} · tuần ${prog.got}/${prog.total}`;
+  const sub = habits.length === 0 ? 'Gieo việc nhỏ, tích mỗi ngày' : `${doneToday === habits.length ? 'Xong hết hôm nay' : `Hôm nay ${doneToday}/${habits.length}`} · tuần này ${prog.got}/${prog.total} lần`;
 
   return (
     <div className="s3 s3page pg-habits">

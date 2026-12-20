@@ -141,3 +141,9 @@
 .r3Note .ic{width:22px;height:22px;border-radius:0;background:none;margin-top:1px}
 .r3Note .ic svg.i{width:20px;height:20px}
 @media (max-width:900px){.v2pg .r3Note .go{margin-left:34px}}
+/* điện thoại (rà 20/12): số trên đầu cột chỉ giữ ngày cao nhất và hôm nay, đỡ rối; chạm cột vẫn đọc được qua nhãn */
+@media (max-width:900px){
+  .v2pg .r3Bars .c:not(.td):not(.mx) b.num{display:none}
+  .v2pg .r3Note .go::after{content:'›';margin-left:6px;font-weight:500}
+  .v2pg .r3Note .go{font-size:14px}
+}

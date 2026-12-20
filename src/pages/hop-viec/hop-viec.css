@@ -443,3 +443,8 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 .hv-lock{min-width:44px}
 .hv-mlabels .hv-lnew{margin-top:6px;padding-top:10px;border-top:1px solid var(--hair)}
 .ts.hv-mlabels .hv-lnew{color:#f4eef8}
+/* điện thoại (rà 20/12): hàng "Rảnh 15 phút · 30 phút · 1 giờ" có chữ dẫn để khỏi đoán, nền tối nhẹ để đọc được trên tranh */
+@media (max-width:900px){
+  .hv-ranh-lead{font-size:14px;gap:6px;margin:0 4px 0 8px}
+  .hv-dial .hv-ranh{background:color-mix(in srgb,var(--scrim) 55%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px #ffffff14}
+}

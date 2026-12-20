@@ -57,6 +57,7 @@ export function WeekStack({ days, order, colorOf, goal, today }: { days: Array<{
   const H = 104; // chừa chỗ cho số giờ trên đầu cột
   const top = Math.max(goal, ...days.map((d) => total(d.slices)), 60);
   const scale = H / (top * 1.05);
+  const peak = Math.max(...days.filter((d) => d.date <= today).map((d) => total(d.slices)), 0);
   return (
     <div className="r3Week">
       <div className="r3Bars">
@@ -70,7 +71,7 @@ export function WeekStack({ days, order, colorOf, goal, today }: { days: Array<{
           const t = total(d.slices);
           const fut = d.date > today;
           return (
-            <div key={d.date} className={'c' + (fut ? ' fut' : '') + (d.date === today ? ' td' : '')} aria-label={`${WEEKDAY_SHORT[i]}: ${fut ? 'chưa tới' : t ? fmtG(t) : 'chưa có phiên'}`} role="img">
+            <div key={d.date} className={'c' + (fut ? ' fut' : '') + (d.date === today ? ' td' : '') + (t > 0 && t === peak ? ' mx' : '')} aria-label={`${WEEKDAY_SHORT[i]}: ${fut ? 'chưa tới' : t ? fmtG(t) : 'chưa có phiên'}`} role="img">
               {!fut && t > 0 && <b className="num">{fmtG(t)}</b>}
               {!fut && t > 0 && (
                 <span className="stk">
