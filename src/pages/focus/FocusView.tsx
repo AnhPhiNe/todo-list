@@ -339,6 +339,8 @@ export function FocusView() {
   const doneTotalMin = run ? Math.max(1, run.overSec ? Math.round((run.total + run.overSec) / 60) : workedMinutes(run, now)) : plannedMin;
 
   const tryRun = !!run && isTryRun(run);
+  /* 5 phút cuối: mới cần +5 phút (điện thoại chỉ hiện ô này lúc đó cho gọn) */
+  const late = !!run && !ended && !isBrk && !inGrace && !overtime && left <= 5 * 60;
   const weekMin = useMemo(() => {
     const a = startOfWeek(td);
     const b = addDays(a, 6);
@@ -465,7 +467,7 @@ export function FocusView() {
     if (captureTask(cap)) setCap('');
   };
 
-  const cls = ['fcv', active ? 'act' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', overtime ? 'over' : '', inGrace ? 'grace' : '', zen ? 'zen' : '', am.prefs.key ? 'snd' : '', !active ? 'idle' : '', ended ? 'end' : ''].filter(Boolean).join(' ');
+  const cls = ['fcv', active ? 'act' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', overtime ? 'over' : '', inGrace ? 'grace' : '', zen ? 'zen' : '', am.prefs.key ? 'snd' : '', !active ? 'idle' : '', ended ? 'end' : '', late ? 'late' : ''].filter(Boolean).join(' ');
   const name = shown.title || 'Tập trung tự do';
   const nameColor = shown.title ? colorOf(shown.labelId) : FREE_COLOR;
   const ctlBtn = (text: string, onClick: () => void, o: { icon?: 'play' | 'pause'; ref?: boolean; disabled?: boolean } = {}) => (
@@ -588,7 +590,7 @@ export function FocusView() {
                   </button>
                 )}
                 {!isBrk && (
-                  <button type="button" className="t" disabled={!canExtend(run)} onClick={plus}>
+                  <button type="button" className="t ext" disabled={!canExtend(run)} onClick={plus}>
                     <Icon name="plus" />
                     {`+${EXTRA_MIN} phút`}
                   </button>

@@ -265,3 +265,27 @@ body.nhip-zen .fcv-snd{bottom:24px}
   .fcv-mini{justify-content:center;column-gap:18px}
   .fcv.snd.act{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 }
+
+/* ===== Điện thoại gọn (20/12): mỗi màn chỉ giữ việc, đồng hồ, nút cần lúc đó ===== */
+@media (max-width:900px){
+  /* chưa bắt đầu: bỏ câu nhắc lặp lại số phút (đã có trên nhóm 10/25/50/90) */
+  .fcv.idle .fcv-st{display:none}
+  .fcv.idle .fcv-dur{margin-top:18px}
+  /* đang chạy: đồng hồ tự nói đang làm, bỏ nhãn + câu nhắc; ô +5 phút chỉ hiện 5 phút cuối */
+  .fcv.act:not(.end):not(.over):not(.grace) .fcv-phase{display:none}
+  .fcv.act:not(.end):not(.over):not(.grace):not(.pause) .fcv-st{display:none}
+  .fcv-tiles{grid-template-columns:repeat(3,1fr)}
+  .fcv.late .fcv-tiles{grid-template-columns:repeat(4,1fr)}
+  .fcv:not(.late) .fcv-tiles .t.ext{display:none}
+  .fcv-tiles .t{min-height:56px}
+  /* đang chạy: Tùy chọn để trước khi bắt đầu, không chen giữa nút và thanh âm thanh */
+  .fcv-mini.run{display:none}
+  .fcv.snd.act{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  /* thanh âm thanh: chỉ tên + tắt; âm lượng chỉnh trong bảng */
+  .fcv-snd input{display:none}
+  .fcv-snd{padding:2px 2px 2px 14px}
+  /* hết phiên: câu tổng kết đã có số phút tuần này, bỏ đáy và hàng nút phụ */
+  .fcv.end .fcv-info,.fcv.end .fcv-mini{display:none}
+  .fcv.end .fcv-act{margin-top:4px}
+}
+.fcv-st,.fcv.end .fcv-phase{text-wrap:balance}
