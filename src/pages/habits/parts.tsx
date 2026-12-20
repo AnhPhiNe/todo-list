@@ -43,7 +43,7 @@ export function BloomMotes({ color, className = 'ck-mote' }: { color: string; cl
   return (
     <>
       {MOTE_DIRS.map(([dx, dy, rot, tone], i) => {
-        const fill = tone === 'mint' ? '#7CE3B0' : tone === 'gold' ? '#FFD27A' : color;
+        const fill = tone === 'mint' ? '#7CE3B0' : tone === 'gold' ? '#FFD2A1' : color;
         return (
           <svg
             key={i}

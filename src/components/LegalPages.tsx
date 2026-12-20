@@ -22,7 +22,7 @@ function LegalShell({ title, updated, children }: { title: string; updated: stri
       }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <Link to="/hom-nay" style={{ color: '#FFD27A', fontWeight: 700, textDecoration: 'none' }}>
+        <Link to="/hom-nay" style={{ color: '#FFD2A1', fontWeight: 700, textDecoration: 'none' }}>
           ← Quay lại Nhịp
         </Link>
         <span style={{ fontSize: 12.5, opacity: 0.72 }}>{updated}</span>
@@ -126,7 +126,7 @@ export function PrivacyPolicyPage() {
 
       <p style={{ margin: '8px 0 0', fontSize: 13, opacity: 0.8 }}>
         Xem thêm:{' '}
-        <Link to="/dieu-khoan" style={{ color: '#FFD27A' }}>
+        <Link to="/dieu-khoan" style={{ color: '#FFD2A1' }}>
           Điều khoản sử dụng
         </Link>
       </p>
@@ -181,7 +181,7 @@ export function TermsPage() {
         <p style={{ margin: 0 }}>
           Bạn có thể ngừng sử dụng hoặc xóa vĩnh viễn tài khoản trong Cài đặt bằng xác nhận <b>{DELETE_CONFIRM_WORD}</b>. Nếu có thắc mắc về gói lượt, hoàn tiền hoặc quyền riêng tư, hãy liên hệ{' '}
           {CONTACT_THREADS_URL ? (
-            <a href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer" style={{ color: '#FFD27A' }}>
+            <a href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer" style={{ color: '#FFD2A1' }}>
               Threads của Nhịp
             </a>
           ) : (
@@ -193,7 +193,7 @@ export function TermsPage() {
 
       <p style={{ margin: '8px 0 0', fontSize: 13, opacity: 0.8 }}>
         Xem thêm:{' '}
-        <Link to="/chinh-sach-rieng-tu" style={{ color: '#FFD27A' }}>
+        <Link to="/chinh-sach-rieng-tu" style={{ color: '#FFD2A1' }}>
           Chính sách riêng tư
         </Link>
       </p>

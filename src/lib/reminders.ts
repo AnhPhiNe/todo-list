@@ -259,7 +259,7 @@ export function computeReminders(data: AppData, now: Date, notify: NotifySetting
         icon: reminderIconFor('digest'),
         date: day,
         start: digestMin,
-        labelColor: '#FFD27A',
+        labelColor: '#FFD2A1',
       });
     }
   }

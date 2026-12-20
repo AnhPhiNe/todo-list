@@ -17,3 +17,9 @@
 .v2pg .vSecHd h2 small,.v2pg .vSecHd h2 span{font-style:normal}
 
 .vSec+.vSec,.s3 .sec{border-top:0!important;background-image:var(--wave);background-repeat:repeat-x;background-position:top left}
+
+/* Màu (chốt 20/12): chữ phụ, link và nút chữ dùng màu trắng — màu nhấn chỉ cho nút chính, mục đang chọn, vòng tích */
+.u-btn--text,.hv-link,.lc-link,.mSumLink,.hn-grp-a,.tmMore,.hn-open,.v2pg .vMore,.v2pg .r3Note .go,
+.tf-cols .tf-newlab-btn,.lc-labs .plus,.tmOpts .acc,.tm-newlab,.lc-add .u-sheet-f .lc-add-more,.tf-more{color:#f4eef8}
+.u-btn--text,.hv-link,.lc-link,.mSumLink,.hn-grp-a,.tmMore,.v2pg .vMore{font-weight:600}
+@media (hover:hover){.u-btn--text:hover,.hv-link:hover,.lc-link:hover,.mSumLink:hover,.hn-grp-a:hover,.hn-open:hover,.v2pg .vMore:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}}

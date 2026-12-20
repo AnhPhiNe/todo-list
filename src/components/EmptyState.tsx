@@ -4,7 +4,7 @@ import './empty-state.css';
 export type EmptyArt = 'goal' | 'inbox' | 'habit' | 'journal';
 
 const MINT = '#7CE3B0';
-const GOLD = '#FFD27A';
+const GOLD = '#FFD2A1';
 const SOIL = 'rgba(255,255,255,.1)';
 const LINE = 'rgba(255,255,255,.55)';
 const PAPER = 'rgba(255,255,255,.07)';

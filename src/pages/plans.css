@@ -26,24 +26,24 @@
 .pl-plans{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pl-plan{position:relative;display:flex;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);transition:border-color .2s,background .2s,box-shadow .2s}
 .pl-plan-pick{position:relative;display:flex;flex-direction:column;gap:2px;width:100%;padding:14px 14px 12px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.pl-plan-pick:focus-visible{outline:2px solid #FFD27A;outline-offset:2px}
+.pl-plan-pick:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* gói đang chọn: viền sáng + chấm tròn đã tích ở góc dưới */
 .pl-plan.on{border-color:#fff;box-shadow:0 0 0 1px #fff inset;background:rgba(255,255,255,.12)}
-.pl-plan--best.on{border-color:#FFD27A;box-shadow:0 0 0 1px #FFD27A inset;background:rgba(255,210,122,.14)}
+.pl-plan--best.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset;background:rgba(255,210,161,.14)}
 .pl-tick{position:absolute;right:12px;bottom:12px;width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.45)}
 .pl-plan.on .pl-tick{border-color:transparent;background:#fff}
-.pl-plan--best.on .pl-tick{background:#FFD27A}
+.pl-plan--best.on .pl-tick{background:var(--acc)}
 .pl-plan.on .pl-tick::after{content:'';position:absolute;left:6px;top:2.5px;width:5px;height:10px;border:solid #2A2140;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-.pl-plan--best{border-color:rgba(255,210,122,.6);background:rgba(255,210,122,.08)}
+.pl-plan--best{border-color:rgba(255,210,161,.6);background:rgba(255,210,161,.08)}
 .pl-plan b{font-size:14px;padding-right:20px}
 .pl-plan span{display:block}
-.pl-badge{position:absolute;top:-10px;right:12px;padding:2px 10px;border-radius:99px;background:#FFD27A;color:#3A2A00;font:800 11.5px/1.5 var(--fb,inherit);font-style:normal}
-.pl-price{font:800 22px/1.2 var(--fd,inherit);color:#FFD27A;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.pl-badge{position:absolute;top:-10px;right:12px;padding:2px 10px;border-radius:99px;background:var(--acc);color:#3A2A00;font:800 11.5px/1.5 var(--fb,inherit);font-style:normal}
+.pl-price{font:800 22px/1.2 var(--fd,inherit);color:var(--acc);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .pl-credits{font-size:14px;font-weight:700;color:#fff}
 .pl-pnote{font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.86)}
 .pl-acts{display:flex;flex-wrap:wrap;gap:8px}
 /* Hết lượt: thẻ số dư chuyển vàng nắng */
-.pl-hero--out{background:linear-gradient(135deg,rgba(255,210,122,.22),rgba(255,170,90,.08)),rgba(255,255,255,.04);border-color:rgba(255,210,122,.55)}
+.pl-hero--out{background:linear-gradient(135deg,rgba(255,210,161,.22),rgba(255,170,90,.08)),rgba(255,255,255,.04);border-color:rgba(255,210,161,.55)}
 .pl-hero--out .pl-sub{line-height:1.5}
 /* Dòng nhỏ dưới nút Liên hệ mua gói; chép xong lời nhắn thì xanh */
 .pl-buy-hint{margin:0;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.72);text-align:center}
@@ -82,7 +82,7 @@
 .pl-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
 .pl-input{flex:1 1 220px;min-width:0;height:44px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);color:#fff;font:700 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;outline:none;text-transform:uppercase}
 .pl-input::placeholder{color:rgba(255,255,255,.62);text-transform:none}
-.pl-input:focus-visible{border-color:#FFD27A;box-shadow:0 0 0 3px rgba(255,210,122,.28)}
+.pl-input:focus-visible{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,210,161,.28)}
 .pl--desktop .pl-row .b{height:44px}
 .pl-row button:disabled{opacity:.55;cursor:not-allowed}
 .pl-result{margin:0;min-height:20px;font-size:13px;font-weight:700;line-height:1.45}

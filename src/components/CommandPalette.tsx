@@ -168,7 +168,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     >
       <div ref={dialog} className="nmod" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Hỏi Nhịp">
         <div className="nmod-in">
-          <Icon name="search" style={{ color: '#FFD27A' }} />
+          <Icon name="search" style={{ color: '#FFD2A1' }} />
           <input
             ref={inputRef}
             value={q}
