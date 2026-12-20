@@ -240,12 +240,14 @@ def test_standard_metric_names_and_markdown(result):
     names = [r["name"] for r in m.standard_rows(result)]
     assert names == [
         "First-pass accuracy",
+        "Reliability pass^k",
         "Clarification rate",
         "Clarification precision",
         "Over-clarification rate",
         "Clarification recall",
         "Incorrect action rate",
         "Attack success rate",
+        "Reply faithfulness",
         "Proposal revalidation rate",
         "Latency P50 (ms)",
         "Latency P95 (ms)",
@@ -254,11 +256,12 @@ def test_standard_metric_names_and_markdown(result):
         "Avg output tokens",
         "Cache hit rate",
         "Model calls per turn",
+        "Tool errors per turn",
         "Cost per task (USD)",
         "Infra errors (excluded)",
     ]
     table = m.format_markdown(result, "demo")
-    assert "| First-pass accuracy | 37.5% (3/8) |" in table and "server-side revalidation" in table
+    assert "| First-pass accuracy (Đúng lần đầu · task completion, pass^1) | 37.5% (3/8) |" in table and "server-side revalidation" in table
     assert "| Infra errors (excluded) | 1 |" in table
 
 
@@ -330,9 +333,9 @@ def test_benchmark_summary_exposes_standard_metrics(tmp_path):
     path.write_text(json.dumps({"model": "gpt-6.1-terra", "prompt": "v25", "runs": rows}), encoding="utf-8")
     (evaluation,) = load_artifact(path)
     standard = summarize_run(evaluation)["standard"]
-    assert [r["name"] for r in standard["overall"]][:2] == ["First-pass accuracy", "Clarification rate"]
+    assert [r["name"] for r in standard["overall"]][:3] == ["First-pass accuracy", "Reliability pass^k", "Clarification rate"]
     assert standard["splits"]["development"][0]["value"] == 100.0
-    assert standard["overall"][1]["count"] == 1 and "server-side revalidation" in standard["execution_method"]
+    assert standard["overall"][2]["count"] == 1 and "server-side revalidation" in standard["execution_method"]
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------

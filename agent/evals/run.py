@@ -77,6 +77,7 @@ async def main() -> None:
     ap.add_argument("--only", default="")
     ap.add_argument("--group", default="", help="chỉ chạy các nhóm này, cách nhau dấu phẩy (ví dụ tuan,lo-ke-hoach)")
     ap.add_argument("--price", action="append", default=[])
+    ap.add_argument("--repeat", type=int, default=1, help="chạy mỗi ca k lần để đo độ ổn định pass^k (chi phí gấp k)")
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--fail-on-error", action="store_true")
     ap.add_argument("--retries", type=int, default=2, help="số lần tự chờ rồi gọi lại khi bị giới hạn tốc độ (429)")
@@ -111,25 +112,26 @@ async def main() -> None:
     for name in names:
         sem = asyncio.Semaphore(args.concurrency)
 
-        async def one(case, name=name, sem=sem):
+        async def one(case, trial=0, name=name, sem=sem):
             async with sem:
                 # Giới hạn token mỗi phút báo lỗi giữa luồng (không phải mã 429) nên thư viện không tự gọi lại: chờ rồi chạy lại cả ca.
                 for attempt in range(args.retries + 1):
                     model = RuleModel() if name == "fake" else make_model(settings, name, responses=args.prod, retries=args.retries)
                     run = await run_case(model, case, settings.max_steps, ablate=args.ablate)
+                    run.trial = trial
                     if not (run.error and "Rate limit" in run.error) or attempt == args.retries:
                         return run
                     await asyncio.sleep(min(30, 2 + 3 * attempt))
                 return run
 
-        progress = Progress(name, len(cases))
+        progress = Progress(name, len(cases) * args.repeat)
         order = {c["id"]: i for i, c in enumerate(cases)}
         runs = []
-        for fut in asyncio.as_completed([one(c) for c in cases]):
+        for fut in asyncio.as_completed([one(c, t) for t in range(args.repeat) for c in cases]):
             r = await fut
             runs.append(r)
             progress.tick(r)
-        runs.sort(key=lambda r: order[r.case_id])
+        runs.sort(key=lambda r: (order[r.case_id], r.trial))
         pin, pout, pcached = prices.get(name, (None, None, None))
         rows.append(summarize(name, runs, pin, pout, pcached))
         all_runs[name] = runs

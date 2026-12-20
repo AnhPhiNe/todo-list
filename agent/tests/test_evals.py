@@ -144,3 +144,24 @@ def test_moi_ca_co_dang_cau_hoi_va_moi_tap_du_cac_dang():
         counts = Counter(c["dang"] for c in cases if split in c["sets"])
         assert set(counts) == set(TYPES), split  # tập nào cũng có đủ mười dạng
         assert min(counts.values()) >= 4, (split, counts)
+
+
+def test_pass_mu_k_chi_tinh_ca_dung_moi_lan():
+    from evals.metrics import _pass_hat_k
+
+    runs = [{"case_id": "a", "passed": p} for p in (True, True, True)] + [{"case_id": "b", "passed": p} for p in (True, False, True)]
+    got = _pass_hat_k(runs)
+    assert got["k"] == 3 and got["count"] == 1 and got["value"] == 50.0 and got["flaky_case_ids"] == ["b"]
+    assert _pass_hat_k([{"case_id": "a", "passed": True}])["value"] is None  # chạy một lần thì chưa đo được
+
+
+def test_loi_noi_khop_de_xuat():
+    from evals.faithfulness import reply_faithful, ungrounded
+
+    c = case("S01")  # xếp t1 vào sáng mai
+    op = {"type": "schedule", "args": {"task_id": "t1", "date": "2026-11-23", "start": 540, "duration": 60}}
+    good = {"text": "Mình đề xuất xếp “Sửa lỗi đăng nhập” vào 9:00–10:00 sáng mai.", "ops": [op]}
+    bad = {"text": "Mình đã xếp việc này lúc 10h30 sáng mai.", "ops": [op]}
+    assert reply_faithful(c, good) is True
+    assert reply_faithful(c, bad) is False and ungrounded(c, bad) == ["10:30"]
+    assert reply_faithful(c, {"text": "Bạn muốn xếp lúc nào?", "ops": []}) is None  # không nêu giờ: không chấm

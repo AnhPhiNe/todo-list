@@ -93,6 +93,7 @@ class Run:
     split: str = ""
     variant: str = "full"
     windows: dict[str, list[list[int]]] = field(default_factory=dict)
+    trial: int = 0  # lần chạy thứ mấy của cùng ca (run.py --repeat), để tính pass^k
 
     @property
     def passed(self) -> bool:

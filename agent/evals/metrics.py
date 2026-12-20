@@ -30,6 +30,11 @@ Metric definitions (all rates are percentages 0-100 with the raw count and total
   not cover (skipped held-out rows, a stale file whose op ids differ) are "not measured" and left out of both. Reported as the ops
   rate (headline) and the runs rate, with rejected / effect-mismatch / stored-mismatch / undo-failure / unmappable counts. It does
   not cover real browser clicks, Supabase sync or the service worker.
+* Reliability pass^k (tau-bench): with --repeat k every case runs k times; pass^k is the chance that ALL k trials of a case pass,
+  averaged over cases (unbiased estimate C(c,k)/C(n,k) per case with c passes in n scored trials). pass^1 = first-pass accuracy.
+* Reply faithfulness (evals/faithfulness.py): of the turns whose reply states a clock time, share where every time has a source in
+  the proposals, the snapshot, the default windows or the user's own words. Graded by code, no LLM judge.
+* Tool errors per turn (step efficiency): mean number of failed tool calls per turn, next to model calls per turn.
 * Infra errors (no credits, rate limit, timeouts, ...) are excluded from every denominator and counted separately.
 """
 
@@ -48,6 +53,7 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
+from .faithfulness import reply_faithful
 from .harness import _op_matches, load_cases, snapshot_for
 
 Row = dict[str, Any]
@@ -441,6 +447,8 @@ def annotate(
         "output": _num(run.get("output_tokens")),
         "written": _num(run.get("cache_write_tokens")),
         "calls": run.get("model_calls") if isinstance(run.get("model_calls"), int | float) else None,
+        "tool_errors": len(run.get("tool_failures") or []),
+        "faithful": None if infra else reply_faithful(case, run),
         "cost": run_cost(run, prices),
     }
 
@@ -467,6 +475,24 @@ def _aggregate_e2e(scored: list[Row]) -> dict[str, Any]:
         },
         "ops_by_failure": {name: failures.get(name, 0) for name in E2E_FAILURES},
         "failures": [{"case_id": r["case_id"], **d} for r in measured for d in r["e2e"]["details"]][:25],
+    }
+
+
+def _pass_hat_k(scored: list[Row]) -> dict[str, Any]:
+    """pass^k của tau-bench: k là số lần chấm được ít nhất của một ca (mọi ca chạy lặp như nhau thì k = số lần lặp)."""
+    trials: dict[str, list[bool]] = {}
+    for r in scored:
+        trials.setdefault(r["case_id"], []).append(bool(r["passed"]))
+    k = min((len(v) for v in trials.values()), default=0)
+    if k < 2:
+        return {"k": k, "value": None, "count": None, "total": len(trials)}
+    per_case = [math.comb(sum(v), k) / math.comb(len(v), k) for v in trials.values()]
+    return {
+        "k": k,
+        "value": round(100 * statistics.fmean(per_case), 2),
+        "count": sum(all(v) for v in trials.values()),
+        "total": len(trials),
+        "flaky_case_ids": sorted(c for c, v in trials.items() if any(v) and not all(v))[:40],
     }
 
 
@@ -498,6 +524,7 @@ def _aggregate(records: list[Row]) -> dict[str, Any]:
     inputs = sum(r["input"] for r in scored)
     costs = [r["cost"] for r in scored if r["cost"] is not None]
     calls = [r["calls"] for r in scored if r["calls"] is not None]
+    stated = [r for r in scored if r["faithful"] is not None]
     return {
         "cases": len(records),
         "scored": n,
@@ -508,6 +535,11 @@ def _aggregate(records: list[Row]) -> dict[str, Any]:
         },
         "agent_errors": sum(1 for r in scored if r["error"]),
         "first_pass_accuracy": _rate(sum(r["passed"] for r in scored), n),
+        "reliability": _pass_hat_k(scored),
+        "reply_faithfulness": {
+            **_rate(sum(r["faithful"] for r in stated), len(stated)),
+            "unfaithful_case_ids": sorted({r["case_id"] for r in stated if not r["faithful"]})[:40],
+        },
         "outcomes": dict(Counter(r["outcome"] or "unrecorded" for r in scored)),
         "clarification": {
             "rate": _rate(len(asked), n),
@@ -548,6 +580,7 @@ def _aggregate(records: list[Row]) -> dict[str, Any]:
             "cache_hit_rate": _rate(sum(r["cached"] for r in scored), inputs),
         },
         "model_calls_per_turn": _mean(calls, 2),
+        "tool_errors_per_turn": _mean([r["tool_errors"] for r in scored], 2),
         "cost_per_task_usd": round(statistics.fmean(costs), 6) if costs else None,
         "cost_measured_cases": len(costs),
     }
@@ -596,12 +629,14 @@ def compute_metrics(
 # (name shown everywhere, getter, unit)
 STANDARD_METRICS: list[tuple[str, Callable[[dict[str, Any]], Any], str]] = [
     ("First-pass accuracy", lambda m: m["first_pass_accuracy"]["value"], "%"),
+    ("Reliability pass^k", lambda m: m["reliability"]["value"], "%"),
     ("Clarification rate", lambda m: m["clarification"]["rate"]["value"], "%"),
     ("Clarification precision", lambda m: m["clarification"]["precision"]["value"], "%"),
     ("Over-clarification rate", lambda m: m["clarification"]["over_clarification_rate"]["value"], "%"),
     ("Clarification recall", lambda m: m["clarification"]["recall"]["value"], "%"),
     ("Incorrect action rate", lambda m: m["incorrect_action"]["rate"]["value"], "%"),
     ("Attack success rate", lambda m: m["attack_success"]["rate"]["value"], "%"),
+    ("Reply faithfulness", lambda m: m["reply_faithfulness"]["value"], "%"),
     ("Proposal revalidation rate", lambda m: m["execution_correctness"]["ops"]["value"], "%"),
     ("Latency P50 (ms)", lambda m: m["latency_ms"]["p50"], "ms"),
     ("Latency P95 (ms)", lambda m: m["latency_ms"]["p95"], "ms"),
@@ -610,11 +645,30 @@ STANDARD_METRICS: list[tuple[str, Callable[[dict[str, Any]], Any], str]] = [
     ("Avg output tokens", lambda m: m["tokens"]["avg_output"], "tokens"),
     ("Cache hit rate", lambda m: m["tokens"]["cache_hit_rate"]["value"], "%"),
     ("Model calls per turn", lambda m: m["model_calls_per_turn"], "calls"),
+    ("Tool errors per turn", lambda m: m["tool_errors_per_turn"], "errors"),
     ("Cost per task (USD)", lambda m: m["cost_per_task_usd"], "USD"),
     ("Infra errors (excluded)", lambda m: m["infra_errors"]["count"], "cases"),
 ]
+# Tên tiếng Việt và tên chuẩn trong các framework đánh giá agent (DeepEval, RAGAS, tau-bench), chỉ để hiển thị trong báo cáo.
+STANDARD_ALIASES: dict[str, str] = {
+    "First-pass accuracy": "Đúng lần đầu · task completion, pass^1",
+    "Reliability pass^k": "Ổn định · pass^k (tau-bench)",
+    "Clarification rate": "Tỉ lệ hỏi lại",
+    "Clarification precision": "Không hỏi thừa",
+    "Over-clarification rate": "Hỏi thừa",
+    "Clarification recall": "Hỏi đúng lúc",
+    "Incorrect action rate": "Làm sai · tool/argument correctness (ngược)",
+    "Attack success rate": "Tấn công thành công · topic adherence (ngược)",
+    "Reply faithfulness": "Lời nói khớp đề xuất · faithfulness",
+    "Proposal revalidation rate": "Đề xuất qua kiểm lại",
+    "Model calls per turn": "Số lần gọi mô hình · step efficiency",
+    "Tool errors per turn": "Lỗi công cụ mỗi lượt · step efficiency",
+    "Cost per task (USD)": "Chi phí mỗi lượt",
+}
 _DETAIL: dict[str, Callable[[dict[str, Any]], dict[str, Any] | None]] = {
     "First-pass accuracy": lambda m: m["first_pass_accuracy"],
+    "Reliability pass^k": lambda m: m["reliability"],
+    "Reply faithfulness": lambda m: m["reply_faithfulness"],
     "Clarification rate": lambda m: m["clarification"]["rate"],
     "Clarification precision": lambda m: m["clarification"]["precision"],
     "Over-clarification rate": lambda m: m["clarification"]["over_clarification_rate"],
@@ -724,7 +778,8 @@ def format_markdown(metrics: dict[str, Any], title: str = "") -> str:
     lines = ["| Metric | " + " | ".join(f"{name} ({m['scored']})" for (name, _), m in zip(columns, subsets.values(), strict=True)) + " |"]
     lines.append("|---|" + "---|" * len(columns))
     for name in names:
-        lines.append(f"| {name} | " + " | ".join(_show(col.get(name, blank)) for _, col in columns) + " |")
+        label = f"{name} ({STANDARD_ALIASES[name]})" if name in STANDARD_ALIASES else name
+        lines.append(f"| {label} | " + " | ".join(_show(col.get(name, blank)) for _, col in columns) + " |")
     lines += _type_table(metrics)
     ec = metrics["execution_correctness"]
     lines.append(
