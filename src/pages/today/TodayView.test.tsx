@@ -58,7 +58,7 @@ describe('Hôm nay · bảng Thói quen ngay trên trang', () => {
   it('"+n" khi có hơn 4 thói quen mở bảng; chưa có thói quen thì bảng mời thêm', () => {
     load({ habits: ['a', 'b', 'c', 'd', 'e'].map((x) => habit({ id: x, name: 'TQ ' + x })) });
     const { unmount } = mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 2 thói quen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 3 thói quen' }));
     expect(screen.getByRole('dialog', { name: 'Thói quen' })).toBeInTheDocument();
     unmount();
     load({});

@@ -403,7 +403,7 @@ body.calDragging .hbar{display:none!important}
 .lc-wait button:hover{background:#ffffff14}
 .lc-add .u-sheet-f{flex-wrap:nowrap}
 .lc-add .u-sheet-f .u-btn--primary{min-height:44px;padding:0 22px;font-size:16px;flex:none}
-.lc-add .u-sheet-f .u-btn--primary:disabled{opacity:1;background:transparent;box-shadow:inset 0 0 0 1px #ffffff2b;color:#ffffff8c}
+.lc-add .u-sheet-f .u-btn--primary:disabled{opacity:1;background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--acc) 72%,transparent);box-shadow:none}
 .lc-add .u-sheet-f .u-btn--text{color:#fff;flex:none;padding:0 12px}
 .lc-add .u-sheet-f .lc-add-more{margin-left:auto;margin-right:-8px;color:var(--acc)}
 @media (max-width:400px){.lc-add .u-sheet-f{flex-wrap:wrap;gap:0 6px}.lc-add .u-sheet-f .u-btn--primary{padding:0 16px}}
@@ -552,3 +552,12 @@ body.calDragging .hbar{display:none!important}
 .ev b{color:#fff}
 .ev small{color:#ece4f3}
 .ev.missed{background:color-mix(in srgb,var(--c) 12%,#1d2350)}
+
+/* menu việc theo chuẩn form 20/12: nút chính lớn + hàng nút phụ icon trên chữ (không nền, không cắt chữ) */
+.lc-mgo{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:0 0 6px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:600 15.5px var(--sans);cursor:pointer}
+.lc-mgo svg.i{width:18px;height:18px}
+.lc-mgo:hover{background:color-mix(in srgb,var(--acc) 88%,#fff)}
+.lc-m3{gap:4px;margin:0 0 8px}
+.lc-m3 button{flex-direction:column;gap:4px;min-height:62px;background:none;color:#e9e1f0;font-weight:500;font-size:14px;border-radius:10px}
+.lc-m3 button:hover{background:#ffffff12;color:#fff}
+@media (max-width:340px){.lc-m3 svg.i{display:block}}

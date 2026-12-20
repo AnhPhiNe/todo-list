@@ -22,6 +22,7 @@ import { addManyParsed } from '../store/hopViec';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
+import { Icon } from '../components/Icon';
 import './them-viec-m.css';
 
 /** Báo cho khung ứng dụng biết bảng đang mở để ẩn thông báo nổi (bảng có thông báo riêng ngay trên nó). */
@@ -371,6 +372,7 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                   data-c="dur"
                   onClick={() => toggleRow('dur')}
                 >
+                  <Icon name="clock" />
                   <span>{durChipText(chips.duration)}</span>
                 </button>
               )}
@@ -383,6 +385,7 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                   data-c="day"
                   onClick={() => toggleRow('day')}
                 >
+                  <Icon name="cal" />
                   <span>{dayText(chips.day)}</span>
                 </button>
               )}
@@ -393,6 +396,7 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                 data-c="urgent"
                 onClick={() => touch('urgent', !chips.urgent)}
               >
+                <Icon name="flag" />
                 <span>Gấp</span>
               </button>
             </div>
@@ -501,11 +505,11 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
               </div>
             )}
             <footer className="tmFt">
-              <button type="button" className="tmMore" aria-label="Chi tiết: mở form đầy đủ" onClick={details}>
-                Chi tiết ›
-              </button>
               <button type="button" className="tmGo" disabled={!canAdd} onClick={add}>
                 {goLabel}
+              </button>
+              <button type="button" className="tmMore" aria-label="Chi tiết: mở form đầy đủ" onClick={details}>
+                Chi tiết
               </button>
             </footer>
           </div>

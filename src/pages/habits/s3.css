@@ -553,7 +553,7 @@
 .s3-sheet .inp.big:focus,.s3-sheet .inp.big:focus-visible{outline:0;border-bottom-color:var(--acc)}
 .s3-sheet .inp.big::placeholder{font-family:var(--sans);font-size:17px;color:#ffffff66}
 /* nút chính khi chưa bấm được: viền mảnh, chữ mờ — như nút "Thêm lúc …" */
-.s3.s3f .btn:disabled,.s3.s3f .btn:disabled:hover{opacity:1;background:transparent!important;color:#ffffff8c!important;box-shadow:inset 0 0 0 1px #ffffff2b}
+.s3.s3f .btn:disabled,.s3.s3f .btn:disabled:hover{opacity:1;background:color-mix(in srgb,var(--acc) 18%,transparent)!important;color:color-mix(in srgb,var(--acc) 72%,transparent)!important;box-shadow:none!important}
 /* ===== Mục tiêu / Thói quen (máy tính): đầu trang gọn — tiêu đề + dòng phụ cùng hàng, bỏ nút góc phải (dùng dòng "+ Thêm …" trong danh sách) ===== */
 @media (min-width:901px){
   .s3page .head{align-items:baseline;justify-content:flex-start;gap:0 14px;padding:8px 4px 16px}

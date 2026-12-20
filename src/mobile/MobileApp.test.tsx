@@ -88,8 +88,10 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: 'Ôn đề 30p' } });
     const submit = within(dialog).getByRole('button', { name: 'Thêm' });
-    submit.focus();
-    fireEvent.keyDown(submit, { key: 'Tab' });
+    // nút cuối bảng là "Chi tiết" (nút chính Thêm đứng trước, chuẩn form 20/12): Tab từ đó quay về Đóng
+    const last = within(dialog).getByRole('button', { name: /^Chi tiết/ });
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
     expect(within(dialog).getByRole('button', { name: 'Đóng' })).toHaveFocus();
     fireEvent.click(submit);
 

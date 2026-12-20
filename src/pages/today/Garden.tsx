@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { bushLabel, bushStage } from '../../lib/insights';
-import { streak } from '../../lib/habits';
 import { PALETTE } from '../../lib/palette';
 import { haptic } from '../../lib/useDragMove';
+import { useMedia } from '../../lib/useMedia';
 import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
 import type { Habit, Label } from '../../store/types';
@@ -43,6 +42,8 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
   const habits = useStore((s) => s.data.habits);
   const labels = useStore((s) => s.data.labels);
   const [wet, setWet] = useState<string | null>(null);
+  // màn hẹp (≤ 1240px): một thói quen chưa làm, đủ tên, còn lại gộp vào "+n"
+  const narrow = useMedia('(max-width: 1240px)');
   useEffect(() => {
     if (!wet) return;
     const id = setTimeout(() => setWet(null), 700);
@@ -61,32 +62,6 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
       haptic(12);
     }
   };
-
-  const sprigs = mobile ? [] : habits.slice(0, show).map((h, i) => {
-    const on = Boolean(h.log[today]);
-    const st = streak(h, today);
-    return (
-      <button
-        key={h.id}
-        type="button"
-        className={'hn-sprig' + (wet === h.id ? ' wet' : '')}
-        aria-pressed={on}
-        aria-label={bushLabel(h.name, on, st)}
-        title={`${on ? 'Bỏ đánh dấu' : 'Đánh dấu'} ${h.name}${bushStage(st) > 0 ? ` · chuỗi ${st} ngày` : ''}`}
-        onClick={() => water(h)}
-        data-key={i + 1}
-      >
-        <Flower on={on} />
-        <span>{h.name}</span>
-      </button>
-    );
-  });
-  const rest =
-    n > show ? (
-      <button type="button" className="hn-rest" aria-label={`Xem thêm ${n - show} thói quen`} onClick={onOpen}>
-        +{n - show}
-      </button>
-    ) : null;
 
   if (mobile) {
     // Điện thoại: bốn nụ sát nhau không đủ chỗ cho bốn vùng chạm 44px, nên cả cụm nụ là MỘT nút mở bảng thói quen
@@ -132,20 +107,54 @@ export function Garden({ today, mobile, onOpen }: { today: string; mobile: boole
     );
   }
 
+  // Máy tính (chuẩn form 20/12): vòng tiến độ thay chữ "2 / 4 đã xong"; chỉ hiện thói quen chưa làm, đủ tên,
+  // chạm vòng tròn là tích luôn. Vừa tích thì giữ lại một nhịp (đã tô) rồi mới rời đi, để mắt kịp thấy.
+  const todo = habits.filter((h) => !h.log[today] || wet === h.id);
+  const vis = todo.slice(0, narrow ? 1 : 2);
+  const more = todo.length - vis.length;
+  const C = 2 * Math.PI * 9.5;
   return (
-    <div className="hn-garden" id="garden">
-      <button type="button" className="hn-habit" onClick={onOpen}>
-        <span>
-          Thói quen <Icon name="chevR" />
-        </span>
-        <strong>{n ? `${count} / ${n} đã xong` : 'Thêm thói quen'}</strong>
+    <div className="hn-garden hn-garden2" id="garden">
+      <button type="button" className="hn-hring" onClick={onOpen} aria-label={`Thói quen: ${count} trên ${n} đã xong. Mở danh sách`}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5" className="tr" />
+          <circle cx="12" cy="12" r="9.5" className="fg" strokeDasharray={`${(C * count) / n} ${C}`} transform="rotate(-90 12 12)" />
+        </svg>
+        <b>
+          {count}/{n}
+        </b>
       </button>
-      {n > 0 && (
-        <div className="hn-flowers" style={{ ['--slots' as string]: Math.min(4, n) }}>
-          {sprigs}
-          {rest}
+      {todo.length ? (
+        <div className="hn-todo">
+          {vis.map((h) => {
+            const on = Boolean(h.log[today]);
+            return (
+              <button
+                key={h.id}
+                type="button"
+                className={'hn-htk' + (on ? ' on' : '') + (wet === h.id ? ' wet' : '')}
+                aria-pressed={on}
+                title={h.name}
+                aria-label={`${on ? 'Bỏ đánh dấu' : 'Đánh dấu'} ${h.name}`}
+                onClick={() => water(h)}
+              >
+                <i aria-hidden="true">{on && <Icon name="check" />}</i>
+                <span>{h.name}</span>
+              </button>
+            );
+          })}
+          {more > 0 && (
+            <button type="button" className="hn-tmore" onClick={onOpen} aria-label={`Xem thêm ${more} thói quen`}>
+              +{more}
+            </button>
+          )}
         </div>
+      ) : (
+        <span className="hn-alldone">Đủ {n} thói quen hôm nay</span>
       )}
+      <button type="button" className="hn-hlink" onClick={onOpen}>
+        Thói quen <Icon name="chevR" />
+      </button>
     </div>
   );
 }

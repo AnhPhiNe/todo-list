@@ -55,7 +55,7 @@
 .tmFt{display:flex;align-items:center;gap:8px;flex:none;margin-top:10px}
 .tmMore{flex:none;min-height:52px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--acc);font:600 15px/1 var(--sans);white-space:nowrap;cursor:pointer}
 .tmGo{flex:1;min-width:0;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 17px/1 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.tmGo:disabled{background:transparent;box-shadow:inset 0 0 0 1px #ffffff2b;color:#ffffff8c;cursor:not-allowed}
+.tmGo:disabled{background:color-mix(in srgb,var(--acc) 18%,transparent);box-shadow:none;color:color-mix(in srgb,var(--acc) 72%,transparent);cursor:not-allowed}
 .tmWrap button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 @media (max-width:360px){.tmGo{font-size:16px}.tmMore{padding:0 6px}}
 
@@ -64,3 +64,6 @@
 .tmToast span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tmToast button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--acc);font:650 15px/1 var(--sans);cursor:pointer}
 .tmWhen{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+/* chuẩn form 20/12: tùy chọn có icon để nhìn là biết */
+.tmCh svg.i{width:17px;height:17px;flex:none;opacity:.85}
+.tmCh.set svg.i{opacity:1}

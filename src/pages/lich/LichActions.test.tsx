@@ -217,12 +217,12 @@ describe('Lịch · dời không cần kéo', () => {
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     await user.click(evOf('a'));
-    await user.click(screen.getByRole('button', { name: /^Dời…/ }));
+    await user.click(screen.getByRole('button', { name: /^Dời$/ }));
     await user.click(screen.getByRole('button', { name: /Muộn 15 phút/ }));
     expect(tk('a').start).toBe(615);
     expect(tk('a').date).toBe(TOMORROW());
     await user.click(evOf('a'));
-    await user.click(screen.getByRole('button', { name: /^Dời…/ }));
+    await user.click(screen.getByRole('button', { name: /^Dời$/ }));
     await user.click(screen.getByRole('button', { name: /^Dời sang mai/ }));
     expect(tk('a').date).toBe(addDays(TOMORROW(), 1));
     expect(tk('a').start).toBe(615);

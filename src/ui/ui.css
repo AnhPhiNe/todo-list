@@ -9,8 +9,8 @@
 .u-btn svg.i{width:17px;height:17px}
 .u-btn:disabled{opacity:.45;cursor:default}
 .u-btn--primary{background:var(--acc);color:var(--accInk)}
-/* Quy tắc nút khóa: nút chính khi chưa bấm được = trong suốt, viền 1px, chữ mờ (không để thành màu đào đục). Bật lên mới có nền đào. */
-.u-btn.u-btn--primary:disabled,.u-btn.u-btn--primary[aria-disabled=true]{background:transparent;color:#ffffff8c;box-shadow:inset 0 0 0 1px #ffffff2b;opacity:1;cursor:not-allowed}
+/* Nút chính chưa bấm được (chuẩn form 20/12): vẫn màu nhấn nhưng nhạt, không thành nút xám có viền */
+.u-btn.u-btn--primary:disabled,.u-btn.u-btn--primary[aria-disabled=true]{background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--acc) 72%,transparent);box-shadow:none;opacity:1;cursor:not-allowed}
 .u-btn--primary:hover:not(:disabled),.u-btn--primary.is-hover{background:color-mix(in srgb,var(--acc) 88%,#fff)}
 .u-btn--primary:active:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#000)}
 .u-btn--text{min-height:44px;min-width:44px;padding:0 12px;background:none;color:var(--acc)}
@@ -125,7 +125,7 @@
 /* ===== Thẻ nhãn dùng chung cho mọi form (Thêm/Sửa việc, menu việc, Thêm nhanh, Mục tiêu, Thói quen, Lịch) =====
    nền nhạt theo màu nhãn + viền mảnh cùng màu; nhãn chọn: nền đậm hơn, viền rõ, chữ trắng đậm, dấu ✓ */
 .tf-cols,.lc-labs,.tmOpts:has(.tmLab){display:flex!important;flex-wrap:wrap;gap:8px!important;margin-left:0!important;grid-template-columns:none!important}
-.tmOpts:has(.tmLab){flex-wrap:nowrap}
+.tmOpts:has(.tmLab){flex-wrap:wrap}
 .tf-cols button[role=radio],.lc-labs button[role=radio],.tmOpts>button.tmLab,.tm-lab,.s3 .dtl button[role=radio]{
   --lab:var(--c,var(--lc));display:inline-flex!important;align-items:center;gap:8px!important;flex:none!important;width:auto!important;max-width:100%;min-height:40px!important;padding:0 12px!important;border-radius:10px!important;
   background:color-mix(in srgb,var(--lab) 14%,transparent)!important;border:1px solid transparent!important;color:#e9e1f0!important;font:500 14.5px var(--sans)!important}

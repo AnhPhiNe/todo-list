@@ -421,3 +421,35 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-livebar{display:block;width:180px;height:3px;margin:6px 0 12px;border-radius:3px;background:#ffffff33;overflow:hidden}
 .hn-livebar i{display:block;height:100%;background:#ffdfaa}
 @media (max-width:900px){.hn-sumrow{margin-top:0;gap:0 14px}.hn-sumrow .hn-nhac{font-size:14px}}
+
+/* Dải thói quen máy tính (chuẩn form 20/12): vòng tiến độ · việc chưa làm có vòng tích · Thói quen › */
+.hn-garden2{gap:20px;text-shadow:var(--hn-shadow)}
+.hn-hring{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;border-radius:10px;font:600 16px var(--sans);color:#fff;font-variant-numeric:tabular-nums}
+.hn-hring:hover{background:#ffffff12}
+.hn-hring svg{width:24px;height:24px;filter:drop-shadow(0 1px 3px #0008)}
+.hn-hring circle{fill:none;stroke-width:2.6}
+.hn-hring .tr{stroke:#ffffff40}
+.hn-hring .fg{stroke:var(--acc);stroke-linecap:round;transition:stroke-dasharray .4s ease}
+.hn-todo{display:flex;align-items:center;gap:4px 14px;min-width:0}
+.hn-htk{display:inline-flex;align-items:center;gap:9px;min-height:44px;max-width:220px;padding:0 8px 0 4px;border-radius:10px;font:500 15.5px var(--sans);color:#fff}
+.hn-htk:hover{background:#ffffff12}
+.hn-htk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hn-htk i{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.8px solid #ffffffd9;box-shadow:0 0 6px #0006}
+.hn-htk i svg.i{width:13px;height:13px;stroke-width:2.4}
+.hn-htk:hover i{border-color:var(--acc)}
+.hn-htk.on i{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.hn-htk.on span{opacity:.7}
+.hn-htk.wet i{animation:hnBloom .42s ease-out}
+.hn-tmore{min-width:44px;min-height:44px;border-radius:10px;font-size:14.5px;color:#ffe8c4}
+.hn-tmore:hover{background:#ffffff12}
+.hn-alldone{font:500 15.5px var(--sans);color:#fff}
+.hn-alldone:after{content:' ✓';color:var(--acc)}
+.hn-hlink{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 6px;border-radius:10px;font-size:15px;font-weight:600;color:var(--acc);white-space:nowrap}
+.hn-hlink svg.i{width:15px;height:15px}
+.hn-hlink:hover{background:#ffffff12}
+/* tên thói quen không được co mất: dải chiếm hết cột phải, tên tối thiểu đủ đọc */
+.hn-strip .hn-garden2{width:100%;justify-content:flex-end}
+.hn-garden2 .hn-todo{flex:0 1 auto}
+.hn-garden2 .hn-htk{flex:0 1 auto;min-width:120px}
+/* màn vừa: vòng tiến độ đã mở được bảng thói quen, bỏ chữ "Thói quen ›" để tên thói quen đủ chỗ */
+@media (max-width:1366px){.hn-garden2 .hn-hlink{display:none}}

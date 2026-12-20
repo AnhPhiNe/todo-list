@@ -16,7 +16,7 @@
 .nm-sw button svg{width:14px;height:14px;fill:none;stroke:#1b1630;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .nm-sw button[aria-checked=true] span{outline:2px solid #fff;outline-offset:3px}
 .nm .u-sheet-f .u-btn--primary{min-height:44px;padding:0 22px;font-size:16px}
-.nm .u-sheet-f .u-btn--primary:disabled,.sj-foot .u-btn--primary:disabled{opacity:1;background:transparent;box-shadow:inset 0 0 0 1px #ffffff2b;color:#ffffff8c}
+.nm .u-sheet-f .u-btn--primary:disabled,.sj-foot .u-btn--primary:disabled{opacity:1;background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--acc) 72%,transparent);box-shadow:none}
 .nm .u-sheet-f .u-btn--text{color:#fff}
 @media (max-width:900px){
   .nm .u-sheet-b{padding-top:4px}

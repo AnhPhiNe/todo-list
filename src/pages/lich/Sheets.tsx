@@ -140,18 +140,21 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
             Dời vào giờ trống
           </button>
         )}
+        {/* chuẩn form 20/12: một nút chính lớn (Tập trung) khi không có việc gấp hơn (lỡ, trùng giờ),
+            rồi hàng nút phụ icon trên chữ ngắn, không còn chữ bị cắt "Dời…" */}
+        {!done && !missed && hit.length === 0 && (
+          <button type="button" className="lc-mgo" onClick={run(() => api.focus(t))}>
+            <Icon name="play" />
+            Tập trung
+          </button>
+        )}
         <div className="lc-m3">
-          {timed && <button type="button" onClick={() => api.setSheet({ k: 'move', id: t.id })}><Icon name="arrow" />Dời…</button>}
           <button type="button" onClick={run(() => api.toggleDone(t.id))}><Icon name="check" />{done ? 'Mở lại' : 'Xong'}</button>
-          {!done && <button type="button" onClick={run(() => api.focus(t))}><Icon name="play" />Tập trung</button>}
+          {timed && <button type="button" onClick={() => api.setSheet({ k: 'move', id: t.id })}><Icon name="arrow" />Dời</button>}
+          {timed && <button type="button" onClick={() => api.unplace(t.id) && close()}><Icon name="inbox" />Chưa xếp</button>}
+          {!done && (missed || hit.length > 0) && <button type="button" onClick={run(() => api.focus(t))}><Icon name="play" />Tập trung</button>}
         </div>
         <div className="lc-opts">
-          {timed && (
-            <button type="button" className="lc-opt" onClick={() => api.unplace(t.id) && close()}>
-              <Icon name="inbox" />
-              <span className="l">Về chưa xếp giờ</span>
-            </button>
-          )}
           <button type="button" className="lc-opt" onClick={() => api.setSheet({ k: 'edit', id: t.id })}>
             <Icon name="pen" />
             <span className="l">Sửa chi tiết</span>

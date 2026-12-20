@@ -157,3 +157,10 @@ body.nhip-zen .m-nav,body.nhip-zen .m-head{display:none}
 .fcv-info .sess li span:last-child{color:#fff;text-align:right}
 @media (max-width:900px){.fcv-info .sess{padding-left:82px}.fcv-info .sess li{padding-left:0}}
 @media (max-width:360px){.fcv-info .sess{padding-left:74px}}
+
+/* chuẩn form 20/12: danh sách dài chỉ kẻ giữa các nhóm, không kẻ từng dòng */
+.fcv-pk+.fcv-pk{border-top:0}
+.fcv-pk{min-height:46px;margin:0 -10px;padding:0 10px;width:calc(100% + 20px);border-radius:10px}
+.fcv-pk:hover{background:#ffffff0d}
+.fcv-pick .fcv-grp{margin-top:12px;padding-top:14px;border-top:1px solid var(--hair)}
+.fcv-pick .fcv-grp:first-child{padding-top:0;border-top:0}

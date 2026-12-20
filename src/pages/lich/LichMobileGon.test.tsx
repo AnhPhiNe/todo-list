@@ -40,7 +40,7 @@ describe('Lịch trên điện thoại: Dời việc', () => {
     const user = userEvent.setup();
     renderLich();
     openDetail('a');
-    await user.click(screen.getByRole('button', { name: /^Dời…/ }));
+    await user.click(screen.getByRole('button', { name: /^Dời$/ }));
     const dlg = within(screen.getByRole('dialog', { name: 'Dời việc' }));
     for (const n of [/Giờ trống kế tiếp/, /15 phút sau/, /Tối/, /Ngày mai/, /Chọn giờ khác/]) expect(dlg.getByRole('button', { name: n })).toBeInTheDocument();
     await user.click(dlg.getByRole('button', { name: /Ngày mai/ }));
@@ -53,7 +53,7 @@ describe('Lịch trên điện thoại: Dời việc', () => {
     const user = userEvent.setup();
     renderLich();
     openDetail('a');
-    await user.click(screen.getByRole('button', { name: /^Dời…/ }));
+    await user.click(screen.getByRole('button', { name: /^Dời$/ }));
     await user.click(screen.getByRole('button', { name: /Chọn giờ khác/ }));
     const dlg = within(screen.getByRole('dialog', { name: 'Dời việc' }));
     for (const n of ['Sớm 15 phút', 'Muộn 15 phút', 'Hôm trước', 'Hôm sau']) expect(dlg.getByRole('button', { name: n })).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe('Lịch trên điện thoại: Menu Lịch của việc', () => {
     openDetail('a');
     const dlg = within(screen.getByRole('dialog'));
     expect(dlg.getByText(/Trùng giờ với/)).toBeInTheDocument();
-    for (const n of [/^Dời…/, /^Xong/, /^Tập trung/, /Về chưa xếp giờ/, /Sửa chi tiết/, /^Xóa/]) expect(dlg.getByRole('button', { name: n })).toBeInTheDocument();
+    for (const n of [/^Dời$/, /^Xong/, /^Tập trung/, /^Chưa xếp$/, /Sửa chi tiết/, /^Xóa/]) expect(dlg.getByRole('button', { name: n })).toBeInTheDocument();
     await user.click(dlg.getByRole('button', { name: /Đẩy việc sau xuống/ }));
     expect(tk('b').start).toBe(660);
   });

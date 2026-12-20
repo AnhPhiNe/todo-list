@@ -4,6 +4,7 @@ import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { Icon } from './Icon';
 import { useDialogFocus } from './useDialogFocus';
+import './auth-modal.css';
 
 export function GoogleMark() {
   return (
@@ -68,43 +69,30 @@ export function AuthModal() {
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div ref={dialog} className="nmod nmod-sm" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Đăng nhập Nhịp">
-        <div className="nmod-h">
-          <span className="nmod-av">
-            <Icon name="spark" size={18} />
-          </span>
-          <div>
-            <h3>Đăng nhập Nhịp</h3>
-            <span className="nsub">Một chạm với Google — dữ liệu đồng bộ giữa mọi thiết bị</span>
-          </div>
+      <div ref={dialog} className="nmod nmod-sm auth2" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Đăng nhập Nhịp">
+        <div className="auth2-h">
+          <h3>Lưu và đồng bộ</h3>
           <button type="button" className="nx" onClick={close} aria-label="Đóng">
             <Icon name="x" />
           </button>
         </div>
 
-        <div className="nmod-b" style={{ gap: 12, padding: '16px 20px 20px' }}>
-          <ul className="auth-perks">
-            <li>
-              <Icon name="firefly" size={15} style={{ color: '#FFD27A' }} />
-              <span>Dùng thử <b>Trợ lý Nhịp</b> để xếp lịch và chuẩn bị ngày mới</span>
-            </li>
-            <li>
-              <Icon name="cloud" size={15} style={{ color: '#7CE3B0' }} />
-              <span><b>Đồng bộ tự động</b> giữa máy tính và điện thoại</span>
-            </li>
-            <li>
-              <Icon name="book" size={15} style={{ color: '#C9BEFF' }} />
-              <span>Dữ liệu được tách theo tài khoản. Bạn có thể chọn nhập dữ liệu khách từ Cài đặt.</span>
-            </li>
-          </ul>
+        <div className="auth2-b">
+          {/* hình máy tính ⇄ điện thoại nói thay ba dòng giải thích (chuẩn form 20/12) */}
+          <div className="auth2-sync" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="10" rx="1.5" /><path d="M2.5 18.5h19" /></svg>
+            <svg viewBox="0 0 44 20" className="ar"><path d="M4 7h34l-5-4M40 13H6l5 4" /></svg>
+            <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.2" /><path d="M11 18h2" /></svg>
+          </div>
+          <p className="auth2-lead">Việc, lịch, thói quen theo bạn trên mọi máy.</p>
 
           {inApp && (
-            <div className="auth-warn" role="note">
+            <div className="auth2-warn" role="note">
               <p>
-                Bạn đang mở Nhịp trong trình duyệt của <b>Threads / mạng xã hội</b> — Google thường chặn đăng nhập ở đây. Hãy bấm <b>••• → Mở bằng Safari / Chrome</b> rồi đăng nhập nhé.
+                Google thường chặn đăng nhập trong trình duyệt của mạng xã hội. Bấm <b>••• → Mở bằng Safari / Chrome</b>.
               </p>
-              <button type="button" className="b sm" onClick={() => void copyLink()}>
-                {copied ? 'Đã sao chép đường dẫn ✓' : 'Sao chép đường dẫn'}
+              <button type="button" className="u-btn u-btn--text" onClick={() => void copyLink()}>
+                {copied ? 'Đã sao chép ✓' : 'Sao chép đường dẫn'}
               </button>
             </div>
           )}
@@ -112,24 +100,20 @@ export function AuthModal() {
           {err && <div className="auth-err">{err}</div>}
 
           {configured ? (
-            <button type="button" className="b w auth-google" disabled={busy} aria-busy={busy} onClick={() => void handleGoogle()}>
+            <button type="button" className="auth2-google" disabled={busy} aria-busy={busy} onClick={() => void handleGoogle()}>
               <GoogleMark />
               <span>{busy ? 'Đang chuyển tới Google…' : 'Tiếp tục với Google'}</span>
             </button>
           ) : (
-            <div className="auth-warn">
-              <p>Ứng dụng đang chạy ở chế độ cục bộ (chưa gắn cấu hình Supabase). Bạn vẫn dùng trọn vẹn mọi tính năng ngay trên máy này.</p>
-            </div>
+            <p className="auth2-local">{import.meta.env.DEV ? 'Chế độ cục bộ: chưa gắn Supabase.' : 'Đồng bộ chưa sẵn sàng. Dữ liệu vẫn được lưu trên máy này.'}</p>
           )}
 
-          <p style={{ margin: '2px 0 0', textAlign: 'center', fontSize: 12, opacity: 0.72 }}>
-            <a href="/chinh-sach-rieng-tu" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-              Chính sách riêng tư
-            </a>
+          <p className="auth2-tiny">
+            Dữ liệu trên máy này được giữ nguyên.
+            <br />
+            <a href="/chinh-sach-rieng-tu">Riêng tư</a>
             {' · '}
-            <a href="/dieu-khoan" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-              Điều khoản
-            </a>
+            <a href="/dieu-khoan">Điều khoản</a>
           </p>
         </div>
       </div>
