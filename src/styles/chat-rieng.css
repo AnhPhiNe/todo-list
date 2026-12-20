@@ -27,3 +27,14 @@
 /* Góp ý có tin mới (20/12): chấm ở menu tài khoản, chữ "Mới" ở Menu điện thoại */
 .acct-dot{width:8px;height:8px;margin-left:auto;border-radius:50%;background:var(--acc);flex:none}
 .m-hub-row>small.m-hub-new{color:var(--accInk);background:var(--acc);padding:0 8px;border-radius:999px;font-weight:700;font-size:11.5px;line-height:20px}
+
+/* Rà tổng 20/12: CSS của từng trang nạp sau file này nên cùng độ ưu tiên thì màu mơ của trang thắng.
+ * Gắn thêm html để quy tắc trắng thắng, và thêm các link phụ còn sót: Xếp lịch / Xếp ở mỗi hàng việc,
+ * Thêm mục tiêu / Thêm thói quen, Đặt nhắc, link trong Đáng chú ý của Nhìn lại, "1 việc đã lỡ" ở Hôm nay. */
+html :is(.hn-open,.v2pg .r3Note .go,.hv-act:first-child,.ti-b.txt,.s3 .foldRow:not([aria-expanded]),.s3 .tbtn.acc){color:#f4eef8}
+html .s3 .tbtn.acc svg{color:#f4eef8}
+html :is(.hv-act:first-child,.ti-b.txt,.s3 .tbtn.acc,.s3 .foldRow:not([aria-expanded])){font-weight:600}
+html .s3 .lst .addRow .foldRow{color:#f4eef8!important}
+html .s3 .lst .addRow .foldRow svg{border-color:#ffffff66!important}
+html .s3 .lst .addRow .foldRow:hover{background:#ffffff0f}
+html .v2pg .nkMon .ar:not(:disabled){color:#f4eef8}
