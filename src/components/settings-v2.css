@@ -130,3 +130,5 @@
 /* nền đặc: màu panel của cảnh phủ trên nền tối, không để chữ trang sau lộ qua */
 .nmod.settings-shell.st-dlg,.m-sheet-surface.settings-shell{background:linear-gradient(var(--panel,#1c2050f2),var(--panel,#1c2050f2)),#12163a}
 .st-pane .settings-status{background:linear-gradient(var(--panel,#1c2050f2),var(--panel,#1c2050f2)),#12163a}
+/* điện thoại (21/12): Dữ liệu gộp dưới Tài khoản, ngăn bằng một đường */
+.st--mobile .st-merge{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair)}

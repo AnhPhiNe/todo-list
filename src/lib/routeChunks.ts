@@ -20,6 +20,7 @@ export const mobilePages = {
   '/nhat-ky': lazyPage(() => import('../mobile/MobileJournal').then((m) => ({ default: m.MobileJournal }))),
   '/tro-ly': lazyPage(() => import('../mobile/MobileAssistant').then((m) => ({ default: m.MobileAssistant }))),
   '/gop-y': lazyPage(() => import('../pages/GopYPage').then((m) => ({ default: m.GopYPage }))),
+  '/khac': lazyPage(() => import('../mobile/MobileKhac').then((m) => ({ default: m.MobileKhacPage }))),
 } satisfies Record<string, LazyPage>;
 
 type Pages = Record<string, LazyPage>;

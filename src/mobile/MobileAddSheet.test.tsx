@@ -100,7 +100,7 @@ describe('chip và câu gõ (thuần)', () => {
 describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   it('mở từ nút Thêm ở dock: ô gõ có focus, hàng chip đúng thứ tự, chữ ngày mặc định "Chưa xếp"', async () => {
     await open('/lich');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc nhanh' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Thêm việc nhanh/ }));
     expect(box()).toHaveFocus();
     expect(box()).toHaveAttribute('enterkeyhint', 'send');
     expect(box()).toHaveAttribute('placeholder', 'Ôn từ vựng 30 phút #học mai');

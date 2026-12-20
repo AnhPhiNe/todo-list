@@ -88,6 +88,8 @@ const NAV: ReadonlyArray<{ key: Panel; label: string; icon: IconName }> = [
   { key: 'data', label: 'Dữ liệu', icon: 'inbox' },
   { key: 'support', label: 'Hỗ trợ', icon: 'chat' },
 ];
+/** Điện thoại (A+ 21/12): gộp Dữ liệu vào Tài khoản; Hỗ trợ đã có ở tab Khác (Góp ý, Báo lỗi gấp). */
+const MOBILE_NAV = NAV.filter((n) => n.key !== 'data' && n.key !== 'support').map((n) => (n.key === 'account' ? { ...n, label: 'Tài khoản & dữ liệu' } : n));
 
 /** Công tắc bật/tắt theo chuẩn form (role="switch"). */
 function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: () => void }) {
@@ -415,6 +417,17 @@ export function SettingsContent({
   const current = NAV.find((n) => n.key === panel);
 
   if (mobile) {
+    const mCurrent = MOBILE_NAV.find((n) => n.key === panel) ?? current;
+    const body = (k: Panel) =>
+      k === 'account' ? (
+        <>
+          {sections.account}
+          <div className="st-merge" aria-label="Dữ liệu" role="group">{sections.data}</div>
+          <p className="st-note st-legal"><a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a></p>
+        </>
+      ) : (
+        sections[k]
+      );
     return (
       <div className="st st--mobile">
         <header className="st-mhead">
@@ -423,20 +436,20 @@ export function SettingsContent({
               <Icon name="chevL" size={20} />
             </button>
           )}
-          <h2>{current ? current.label : 'Cài đặt'}</h2>
+          <h2>{mCurrent ? mCurrent.label : 'Cài đặt'}</h2>
           <button type="button" className="st-icon" aria-label="Đóng" onClick={onClose}>
             <Icon name="x" size={20} />
           </button>
         </header>
         <div className="st-mbody">
           {current ? (
-            <section className="st-sec" aria-label={current.label}>{sections[current.key]}</section>
+            <section className="st-sec" aria-label={mCurrent?.label ?? current.label}>{body(current.key)}</section>
           ) : (
             <nav className="st-list" aria-label="Mục cài đặt">
-              {NAV.map((n) => (
+              {MOBILE_NAV.map((n) => (
                 <button key={n.key} type="button" className={`st-li${n.key === 'memory' ? ' st-li--gap' : ''}`} onClick={() => go(n.key)}>
                   <Icon name={n.icon} size={19} />
-                  <span className="st-t"><b>{n.label}</b><small>{summary[n.key]}</small></span>
+                  <span className="st-t"><b>{n.label}</b><small>{n.key === 'account' && !accountName ? 'Chưa đăng nhập · sao lưu, nhập tệp' : summary[n.key]}</small></span>
                   <Icon name="chevR" size={16} />
                 </button>
               ))}

@@ -36,21 +36,19 @@ afterEach(() => {
 });
 
 describe('Phím Back với menu phụ', () => {
-  it('mở một mục trong Menu không để lại bước lịch sử thừa', async () => {
+  it('tab Khác là một trang: mở Mục tiêu từ đó không để lại bước bảng đáy nào', async () => {
     window.history.replaceState(null, '', '/hom-nay');
     render(
       <BrowserRouter>
         <App />
       </BrowserRouter>,
     );
-    const moreBtn = await screen.findByRole('button', { name: 'Menu' });
-    fireEvent.click(moreBtn);
-    await waitFor(() => expect(window.history.state?.sheet).toBe(1));
-    const withMenu = window.history.length;
-    const dlg = screen.getByRole('dialog', { name: 'Menu' });
-    fireEvent.click(within(dlg).getByRole('button', { name: /Mục tiêu/ }));
+    const nav = await screen.findByRole('navigation', { name: 'Điều hướng chính' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Khác' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/khac'));
+    const goals = await screen.findByRole('region', { name: 'Mục tiêu' });
+    fireEvent.click(within(goals).getByRole('button', { name: /^Mục tiêu/ }));
     await waitFor(() => expect(window.location.pathname).toBe('/muc-tieu'));
-    expect(window.history.length).toBe(withMenu);
     expect((window.history.state as { sheet?: number } | null)?.sheet).toBeUndefined();
   });
 

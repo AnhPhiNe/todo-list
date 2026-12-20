@@ -105,77 +105,63 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks[0].status).toBe('scheduled');
   });
 
-  it('render 5 tab đáy, mở menu phụ cân 6 thẻ và đóng bằng Escape hoặc nền mờ', async () => {
-    const { container } = await renderMobile('/hom-nay');
+  it('thanh dưới có Khác thay Trợ lý; đầu trang có Trợ lý và ô tài khoản; tab Khác có 5 ô làm ngay', async () => {
+    await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
-    expect(nav).toBeInTheDocument();
-
     const inboxCount = useStore.getState().data.tasks.filter((t) => t.status === 'inbox').length;
     expect(within(nav).getByText(String(inboxCount))).toBeInTheDocument();
+    expect(within(nav).queryByRole('button', { name: 'Trợ lý' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Trợ lý Nhịp' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
 
-    const moreBtn = screen.getByRole('button', { name: 'Menu' });
-    fireEvent.click(moreBtn);
-    const dlg = screen.getByRole('dialog', { name: 'Menu' });
-    expect(dlg).toBeInTheDocument();
-    expect(within(dlg).getByRole('button', { name: /Tập trung/i })).toBeInTheDocument();
-    expect(within(dlg).getByRole('button', { name: /Cài đặt/i })).toBeInTheDocument();
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
-
-    fireEvent.click(moreBtn);
-    fireEvent.click(container.querySelector('.m-sheet-backdrop')!);
-    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
-
-    fireEvent.click(moreBtn);
-    // đã bỏ Tìm nhanh: Menu không còn lối vào tìm
-    expect(within(screen.getByRole('dialog', { name: 'Menu' })).queryByRole('button', { name: /Tìm nhanh/i })).toBeNull();
+    fireEvent.click(within(nav).getByRole('button', { name: 'Khác' }));
+    for (const n of ['Tập trung', 'Thói quen', 'Nhật ký', 'Mục tiêu', 'Nhìn lại']) expect(await screen.findByRole('region', { name: n })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Khác' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Bắt đầu tập trung 25 phút' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Cảm xúc hôm nay' })).toBeInTheDocument();
+    // đã bỏ khỏi menu cũ: Hoàn tác, Tiếng sóng
+    expect(screen.queryByRole('button', { name: /Tiếng sóng/ })).toBeNull();
   });
 
-  it('Menu gọn: 5 trang ở lưới, mục phụ là danh sách chữ có Góp ý và Báo lỗi gấp, không còn mục gập', async () => {
-    await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    const dlg = screen.getByRole('dialog', { name: 'Menu' });
-    expect(dlg.querySelectorAll('.m-hub-grid .m-hub-item')).toHaveLength(5);
-    const rows = Array.from(dlg.querySelectorAll('.m-hub-list .m-hub-row')).map((r) => r.querySelector('span')?.textContent);
-    expect(rows).toEqual(expect.arrayContaining(['Cài đặt', 'Góp ý', 'Báo lỗi gấp']));
-    expect(dlg.querySelector('details')).toBeNull();
-    fireEvent.click(within(dlg).getByRole('button', { name: /Báo lỗi gấp/ }));
+  it('Khác: tích thói quen ngay trong ô, chọn cảm xúc mở Nhật ký, Báo lỗi gấp mở bảng', async () => {
+    await renderMobile('/khac');
+    const hab = await screen.findByRole('region', { name: 'Thói quen' });
+    const first = within(hab).queryAllByRole('button', { name: /^Đánh dấu đã làm/ })[0];
+    if (first) {
+      const before = useStore.getState().data.habits.filter((h) => Object.keys(h.log).includes(today())).length;
+      fireEvent.click(first);
+      expect(useStore.getState().data.habits.filter((h) => Object.keys(h.log).includes(today())).length).toBe(before + 1);
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Báo lỗi gấp/ }));
     expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();
   });
 
-  it('Menu luôn có lối Cài Nhịp: trình duyệt chưa cho hộp cài thì hiện cách cài tay', async () => {
-    await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
+  it('Khác có lối Cài Nhịp: trình duyệt chưa cho hộp cài thì hiện cách cài tay', async () => {
+    await renderMobile('/khac');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
     const help = await screen.findByRole('dialog', { name: 'Cài Nhịp lên màn hình chính' });
     expect(help).toHaveTextContent('Cài đặt ứng dụng');
     fireEvent.click(within(help).getByRole('button', { name: 'Đã hiểu' }));
   });
 
-  it('Menu > Cài Nhịp khi Chrome có hộp cài: giữ Menu mở lúc hộp cài hiện (đóng Menu sẽ làm Chrome hủy hộp cài)', async () => {
+  it('Khác > Cài Nhịp khi Chrome có hộp cài: gọi hộp cài, từ chối thì nhắc chỗ cài lại', async () => {
     const { useInstall } = await import('../lib/install');
-    let menuOpenAtPrompt = false;
     let choose: (v: { outcome: 'accepted' | 'dismissed' }) => void = () => {};
     const ev = {
-      prompt: vi.fn(async () => {
-        menuOpenAtPrompt = Boolean(screen.queryByRole('dialog', { name: 'Menu' }));
-      }),
+      prompt: vi.fn(async () => {}),
       userChoice: new Promise<{ outcome: 'accepted' | 'dismissed' }>((r) => (choose = r)),
       preventDefault() {},
     };
     useInstall.setState({ deferred: ev as never, installed: false });
-    await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
+    await renderMobile('/khac');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
     expect(ev.prompt).toHaveBeenCalledTimes(1);
-    expect(menuOpenAtPrompt).toBe(true);
     await act(async () => choose({ outcome: 'dismissed' }));
     expect(await screen.findByText(/Chưa cài Nhịp/)).toBeInTheDocument();
     useInstall.setState({ deferred: null });
   });
 
-  it('Bắt đầu: dải mảnh trong Hôm nay, ẩn được kèm Hoàn tác và mở lại từ Menu kèm tiến độ', async () => {
+  it('Bắt đầu: dải mảnh trong Hôm nay, ẩn được kèm Hoàn tác và mở lại từ tab Khác kèm tiến độ', async () => {
     useStore.setState({ data: emptyData() });
     localStorage.setItem('nhip-start', 'on');
     await renderMobile('/hom-nay');
@@ -192,10 +178,11 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
     expect(await screen.findByRole('region', { name: 'Bắt đầu' })).toBeInTheDocument();
 
-    // ẩn lần nữa; Menu có dòng Bắt đầu kèm 0/4, bấm vào thì bật lại
+    // ẩn lần nữa; tab Khác có dòng Bắt đầu kèm 0/4, bấm vào thì bật lại
     fireEvent.click(within(screen.getByRole('region', { name: 'Bắt đầu' })).getByRole('button', { name: 'Ẩn hướng dẫn' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Bắt đầu, xong 0 trên 4 bước' }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByRole('button', { name: 'Khác' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu, xong 0 trên 4 bước' }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByRole('button', { name: 'Hôm nay' }));
     expect(await screen.findByRole('region', { name: 'Bắt đầu' })).toBeInTheDocument();
     expect(localStorage.getItem('nhip-start')).toBe('on');
 
@@ -205,44 +192,48 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.queryByRole('region', { name: 'Bắt đầu' })).toBeNull();
   });
 
-  it('Menu ảnh đại diện có Tiếng sóng; trình duyệt không mở được âm thanh thì báo bằng toast', async () => {
+  it('giữ nút Thêm mở 3 việc nhanh; bấm thường vẫn mở bảng Thêm việc', async () => {
     await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    const row = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: /Tiếng sóng/ });
-    expect(row).toHaveTextContent('Tắt');
-    fireEvent.click(row);
-    // jsdom không có AudioContext
-    expect(await screen.findByText('Không bật được tiếng sóng trên thiết bị này.')).toBeInTheDocument();
+    const add = screen.getByRole('button', { name: /^Thêm việc nhanh/ });
+    fireEvent.pointerDown(add);
+    await new Promise((r) => setTimeout(r, 520));
+    fireEvent.pointerUp(add);
+    fireEvent.click(add);
+    const menu = await screen.findByRole('menu', { name: 'Thêm nhanh' });
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent?.trim())).toEqual(['Việc mới', 'Tập trung 25 phút', 'Viết nhật ký']);
+    expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).toBeNull();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Việc mới' }));
+    expect(await screen.findByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
   });
 
   it('phím Back (popstate) đóng bảng đáy và nút đóng không đóng kép', async () => {
     // chờ các lần back tự dọn của bài trước hết hạn
     await new Promise((r) => setTimeout(r, 450));
     await renderMobile('/hom-nay');
-    const moreBtn = screen.getByRole('button', { name: 'Menu' });
+    const moreBtn = screen.getByRole('button', { name: 'Tài khoản và cài đặt' });
 
     fireEvent.click(moreBtn);
-    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Cài đặt' })).toBeInTheDocument();
     expect(window.history.state).toMatchObject({ sheet: 1 });
 
     // Back của hệ điều hành: popstate đóng bảng
     fireEvent(window, new PopStateEvent('popstate'));
-    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Cài đặt' })).not.toBeInTheDocument();
 
     // Mở bảng khác bằng nút rồi đóng bằng Escape: không còn bảng nào bị đóng thêm
     fireEvent.click(moreBtn);
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Cài đặt' })).not.toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 30));
     fireEvent.click(moreBtn);
-    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Cài đặt' })).toBeInTheDocument();
   });
 
   it('Hôm nay mobile: tab đang chọn có aria-current, đầu trang có Đổi cảnh, Tìm, Ngắm cảnh, thói quen là một cụm nút mở bảng (không tưới nhầm)', async () => {
     await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
-    for (const n of ['Đổi cảnh', 'Ngắm cảnh', 'Menu']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
+    for (const n of ['Đổi cảnh', 'Ngắm cảnh', 'Trợ lý Nhịp', 'Tài khoản và cài đặt']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
     // bốn nụ sát nhau không đủ chỗ cho vùng chạm 44px: cả cụm là một nút mở bảng, không có nút tưới lẻ
     expect(document.querySelectorAll('.hn-sprig')).toHaveLength(0);
     expect(document.querySelector('.hn-buds')?.tagName).toBe('BUTTON');
@@ -258,8 +249,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
   it('cho phép chỉnh mục tiêu tập trung (có ô Khác) và mở ngăn thu gọn trong Cài đặt mobile', async () => {
     await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(screen.getByRole('button', { name: /Cài đặt/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tài khoản và cài đặt' }));
     const dlg = screen.getByRole('dialog', { name: 'Cài đặt' });
     expect(dlg).toBeInTheDocument();
 
@@ -278,7 +268,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     // Trang con Dữ liệu: quay lại danh sách mục rồi mở, mới hiện nút Đặt lại mẫu
     fireEvent.click(within(dlg).getByRole('button', { name: 'Quay lại' }));
     expect(within(dlg).queryByRole('button', { name: 'Đặt lại mẫu' })).toBeNull();
-    fireEvent.click(within(dlg).getByRole('button', { name: /^Dữ liệu/ }));
+    expect(within(dlg).queryByRole('button', { name: /^Hỗ trợ/ })).toBeNull();
+    fireEvent.click(within(dlg).getByRole('button', { name: /^Tài khoản & dữ liệu/ }));
     expect(within(dlg).getByRole('button', { name: 'Đặt lại mẫu' })).toBeInTheDocument();
   });
 
@@ -337,7 +328,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
   it('render Hộp việc, chuyển Từng việc và thêm việc qua QuickAdd NLP', async () => {
     await renderMobile('/hop-viec');
     const before = useStore.getState().data.tasks.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc nhanh' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm việc nhanh/ }));
     const input = screen.getByLabelText('Tên việc');
     fireEvent.change(input, { target: { value: 'Ôn đề thứ 6 9h 45p #học-tập gấp' } });
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Thêm việc' })).getByRole('button', { name: 'Thêm' }));
