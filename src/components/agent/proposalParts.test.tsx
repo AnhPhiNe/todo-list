@@ -110,20 +110,42 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     expect(screen.getByText(preview)).toBeInTheDocument();
   });
 
-  it('luật mới, xong hay xóa một việc cùng tên không được tích sẵn', () => {
+  it('điều cần nhớ và thao tác trên một trong các việc cùng tên không được tích sẵn', () => {
     const rule = typed('remember', { text: 'Không xếp sau 18:00', rule: { type: 'no_after', end: 1080 } });
     const pref = typed('remember', { text: 'Thích làm buổi sáng' });
     const complete = typed('complete', { task_id: 'gm2', peer_ids: ['gm1'] });
     const lone = typed('complete', { task_id: 't1' });
-    expect([rule, pref, complete, lone].map(needsOptIn)).toEqual([true, false, true, false]);
-    const ids = initialChoice({ threadId: 't', version: 'v', state: 'pending', ops: [{ ...rule, id: 'r' }, { ...pref, id: 'p' }] });
-    expect([...ids]).toEqual(['p']);
+    const pickedMove = typed('move', { task_id: 'gm2', date: '2026-11-23', start: 540, peer_ids: ['gm1'], pick_unconfirmed: true });
+    const checkedMove = typed('move', { task_id: 'gm2', date: '2026-11-23', start: 540, peer_ids: ['gm1'] });
+    const plainMove = typed('move', { task_id: 't1', date: '2026-11-23', start: 540 });
+    expect([rule, pref, complete, lone, pickedMove, checkedMove, plainMove].map(needsOptIn)).toEqual([true, true, true, false, true, false, false]);
+    const ids = initialChoice({ threadId: 't', version: 'v', state: 'pending', ops: [{ ...rule, id: 'r' }, { ...pref, id: 'p' }, { ...plainMove, id: 'm' }] });
+    expect([...ids]).toEqual(['m']);
     render(
       <>
         <RuleNote o={rule} />
+        <RuleNote o={pref} />
+        <RuleNote o={pickedMove} />
       </>,
     );
     expect(screen.getByText(/tự áp cho mọi lần xếp sau/)).toBeInTheDocument();
+    expect(screen.getByText(/Trợ lý sẽ nhớ điều này/)).toBeInTheDocument();
+    expect(screen.getByText(/Có việc cùng tên/)).toBeInTheDocument();
+  });
+
+  it('giờ người dùng nói ngoài buổi đã khai: để trống ô chọn và ghi rõ khung', () => {
+    const outside = typed('schedule', { task_id: 't3', date: '2026-11-23', start: 420, user_specified: true, outside_window: '13:00–18:00' });
+    expect(needsOptIn(outside)).toBe(true);
+    const ops = [{ ...outside, id: '0' }];
+    expect(groupPickable({ threadId: 't', version: 'v', state: 'pending', ops }, ops)).toEqual([]);
+    render(
+      <>
+        <ProposalTags o={outside} />
+        <RuleNote o={outside} />
+      </>,
+    );
+    expect(screen.getByText('ngoài buổi đã nói')).toBeInTheDocument();
+    expect(screen.getByText(/nằm ngoài 13:00–18:00 bạn đã nói/)).toBeInTheDocument();
   });
 
   it('ô chọn cả nhóm bỏ qua giờ Trợ lý tự chọn ngoài khung thường', () => {

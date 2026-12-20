@@ -160,6 +160,14 @@ describe('áp đề xuất của Trợ lý', () => {
     expect(results[4].reason).toBe('loại đề xuất không hợp lệ');
   });
 
+  it('thêm hai việc cùng tên cùng ngày khác giờ là hai việc; trùng cả giờ thì bỏ bản sau', () => {
+    const d = seedData(TODAY);
+    const pill = (start: number) => op({ type: 'add_task', args: { title: 'Uống thuốc', duration: 5, date: '2026-11-23', start } });
+    const { results, data } = applyOps(d, [pill(480), pill(1200), pill(1200)], TODAY, id);
+    expect(results.map((r) => r.ok)).toEqual([true, true, false]);
+    expect(data.tasks.filter((t) => t.title === 'Uống thuốc').map((t) => t.start).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([480, 1200]);
+  });
+
   it('readSse xử lý đúng CRLF cắt ngang chunk và khối cuối không có dòng trống kết thúc', async () => {
     const parts = ['event: token\r\ndata: {"text":"A"}\r', '\n\r\nevent: final\r\ndata: {"text":"B"}'];
     const body = new ReadableStream<Uint8Array>({

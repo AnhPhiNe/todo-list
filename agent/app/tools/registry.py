@@ -142,11 +142,30 @@ _SAME_DRAFT_KINDS = {
 }
 
 
+def _merged_update(ctx: Ctx, spec: ToolSpec, args: BaseModel) -> BaseModel:
+    """Sửa cùng một việc lần nữa trong lượt ("90 phút" rồi "hạn thứ 6"): gộp với bản nháp sửa trước, trường mới thắng khi trùng,
+    để bản thay thế không làm mất thay đổi cũ."""
+    task_id = getattr(args, "task_id", None)
+    prior = next((op for op in ctx.ops if op.type == "update_task" and op.args.get("task_id") == task_id), None)
+    if not prior:
+        return args
+    fields = spec.args.model_fields.keys() - {"evidence"}
+    try:
+        return spec.args.model_validate({k: v for k, v in prior.args.items() if k in fields} | args.model_dump(exclude_unset=True))
+    except ValidationError:
+        return args
+
+
 def _take_earlier_drafts(ctx: Ctx, name: str, args: BaseModel) -> list[tuple[int, Op]]:
     """Gỡ (và trả về, kèm vị trí) bản nháp cũ mà lời gọi này sẽ thay."""
     if name == "propose_add_task":
-        key, day = norm(getattr(args, "title", "") or ""), getattr(args, "date", None)
-        hit = lambda op: op.type == "add_task" and op.args.get("date") == day and norm(op.args.get("title") or "") == key  # noqa: E731
+        key, day, start = norm(getattr(args, "title", "") or ""), getattr(args, "date", None), getattr(args, "start", None)
+        hit = lambda op: (  # noqa: E731
+            op.type == "add_task"
+            and op.args.get("date") == day
+            and op.args.get("start") == start
+            and norm(op.args.get("title") or "") == key
+        )
     elif kinds := _SAME_DRAFT_KINDS.get(name):
         task_id = getattr(args, "task_id", None)
         if any(op.args.get("task_id") == task_id and op.type not in kinds for op in ctx.ops):
@@ -197,6 +216,8 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
             return tool_error("TOOL_REJECTED", "Ảnh chụp thiếu một phần lịch. Chưa thể xác minh toàn bộ phương án nhiều ngày.")
     if err := _target_check(ctx, name, args):
         return err
+    if name == "propose_update_task":
+        args = _merged_update(ctx, spec, args)
     earlier = _take_earlier_drafts(ctx, name, args)
     result = spec.fn(ctx, args)
     if earlier:

@@ -34,7 +34,9 @@ export const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.a
 
 /**
  * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi, dừng cả chuỗi hay nghỉ các buổi trong khoảng ngày), sau hạn chót,
- * trái điều đã nhớ, trùng giờ, luật mới cần nhớ, đánh dấu xong hay xóa một trong các việc cùng tên.
+ * trái điều đã nhớ, trùng giờ, giờ nằm ngoài buổi người dùng vừa nói, mọi điều cần nhớ (lưu lâu dài, kể cả khi đó là câu trả lời
+ * ngắn kiểu "Có"/"Không"), đánh dấu xong hay xóa một trong các việc cùng tên, hoặc việc cùng tên được chọn mà không có số
+ * người dùng gõ để đối chiếu (máy chủ gắn pick_unconfirmed).
  * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp (xem `groupPickable`).
  */
 export const needsOptIn = (o: AgentOp) => Boolean(
@@ -43,8 +45,9 @@ export const needsOptIn = (o: AgentOp) => Boolean(
   (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null))
     || (o.type === 'update_series' && (o.args.stop === true || o.args.skip_dates != null))
     || afterDue(o) || breaksRule(o) || conflictsOf(o).length
-    || isRuleMemory(o)
-    || ((o.type === 'complete' || (o.type === 'update_task' && o.args.discard != null)) && peerIdsOf(o).length > 0),
+    || o.type === 'remember' || Boolean(o.args.outside_window)
+    || ((o.type === 'complete' || (o.type === 'update_task' && o.args.discard != null)) && peerIdsOf(o).length > 0)
+    || o.args.pick_unconfirmed === true,
 );
 /** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
 export const goneReason = (p: Proposal, o: AgentOp): string => p.superseded?.[o.id] ?? '';
@@ -261,7 +264,8 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   const warn = warnings(o);
   const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên'
     : o.type === 'update_series' && o.args.stop === true ? 'dừng lặp' : o.type === 'update_series' && o.args.skip_dates != null ? 'nghỉ' : '';
-  const optIn = Boolean(due || broke || clash.length);
+  const outside = typeof o.args.outside_window === 'string' ? o.args.outside_window : '';
+  const optIn = Boolean(due || broke || clash.length || outside);
   if (!optIn && !warn.length && !kindTag) return null;
   const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;
   return (
@@ -273,6 +277,7 @@ export function ProposalTags({ o }: { o: AgentOp }) {
         </em>
       )}
       {clash.length > 0 && <em className="late">{clashDays > 0 ? `trùng ${clashDays} buổi` : 'trùng giờ'}</em>}
+      {outside && <em className="late">ngoài buổi đã nói</em>}
       {warn.map((w) => (
         <em key={w}>{w}</em>
       ))}
@@ -293,8 +298,12 @@ export function RuleNote({ o }: { o: AgentOp }) {
   else if (typeof a.over_capacity === 'number') notes.push(`Ngày này sẽ bận khoảng ${hoursText(a.over_capacity)}.`);
   if (o.args.incompatible_with) notes.push('Mục này trái với một luật đang chờ duyệt trong cùng lượt.');
   const checks: string[] = [];
+  if (typeof a.outside_window === 'string' && a.outside_window) checks.push(`Giờ này nằm ngoài ${a.outside_window} bạn đã nói: tích nếu đúng ý.`);
   if (isRuleMemory(o)) checks.push('Luật này tự áp cho mọi lần xếp sau: xem khoảng giờ bị chặn rồi tích.');
-  if ((o.type === 'complete' || o.args.discard != null) && peerIdsOf(o).length) checks.push('Có việc cùng tên: xem ngày giờ, thời lượng rồi tích.');
+  else if (o.type === 'remember') checks.push('Trợ lý sẽ nhớ điều này cho các lần sau: tích nếu đúng ý bạn.');
+  if (peerIdsOf(o).length && (o.type === 'complete' || o.args.discard != null || o.args.pick_unconfirmed === true)) {
+    checks.push('Có việc cùng tên: xem ngày giờ, thời lượng rồi tích.');
+  }
   if (!broke && !due && !clash.length && !notes.length && !checks.length) return null;
   return (
     <>
@@ -393,4 +402,4 @@ export const hasSlotWarning = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(
  * nghỉ chuỗi vẫn để trống sẵn, nhưng tích ô nhóm là một lần đồng ý chủ động cho cả nhóm người dùng vừa yêu cầu.
  */
 export const groupPickable = (p: Proposal, ops: readonly AgentOp[]) => ops.filter((o) => !goneReason(p, o) && !hasSlotWarning(o)
-  && !(o.args.off_hours && !o.args.user_specified));
+  && !o.args.outside_window && !(o.args.off_hours && !o.args.user_specified));

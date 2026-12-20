@@ -333,6 +333,19 @@ def slot_err(message: str) -> dict[str, Any]:
     return tool_error("TIME_CONFLICT" if message.endswith(SOFT_HINT) else "INVALID_ARGUMENT", message)
 
 
+def outside_windows(ctx: Ctx, day: str, start: int, duration: int, task_period: Period | None) -> str:
+    """Khung đã khai (buổi riêng của việc, hoặc khung giờ của ngày) mà giờ này nằm ngoài; rỗng nếu nằm trong hoặc chưa khai.
+    Giờ người dùng nói rõ không bị chặn vì khung, nhưng nằm ngoài khung họ vừa nói thì có thể là hiểu nhầm giờ: thẻ để trống ô chọn."""
+    if task_period in PERIODS:
+        lower, upper = PERIODS[task_period]
+        if start < lower or start + duration > upper:
+            return f"{fmt_clock(lower)}–{fmt_clock(upper)}"
+    wins = [(w0, GRID_END if w1 >= DAY_END else w1) for w0, w1 in ctx.windows.get(day, [])]
+    if wins and not any(w0 <= start and start + duration <= w1 for w0, w1 in wins):
+        return ", ".join(f"{fmt_clock(w0)}–{fmt_clock(w1)}" for w0, w1 in wins)
+    return ""
+
+
 def slot_flags(
     ctx: Ctx,
     day: str,
@@ -354,9 +367,12 @@ def slot_flags(
     hard, conflicts, over = slot_review(ctx, day, start, duration, ignore_id, in_windows=not user_specified)
     if hard:
         return hard, {}
+    outside = outside_windows(ctx, day, start, duration, task_period) if user_specified else ""
     if not user_specified and (conflicts or over):
         return (check_slot(ctx, day, start, duration, ignore_id) or "") + SOFT_HINT, {}
     flags: dict[str, Any] = {"task_period": task_period} if task_period else {}
+    if outside:
+        flags["outside_window"] = outside
     if conflicts:
         flags["conflicts"] = conflicts
     if over:
@@ -396,9 +412,16 @@ CONFLICT_NOTE = (
 )
 OVER_NOTE = f"Ngày này sẽ bận hơn {HARD_DAY_CAP // 60} giờ (over_capacity, phút): nhắc nhẹ, không hỏi chặn."
 LONG_NOTE = f"Thời lượng trên {LONG_DURATION // 60} giờ (long_duration): giao diện nhắc người dùng kiểm lại; không hỏi chặn."
-FLAG_NOTES = {"conflicts": CONFLICT_NOTE, "over_capacity": OVER_NOTE, "off_hours": OFF_HOURS_NOTE, "long_duration": LONG_NOTE}
+OUTSIDE_NOTE = "Giờ người dùng nói nằm ngoài khung họ đã khai (outside_window): thẻ để trống ô chọn; nghi hiểu nhầm giờ thì hỏi lại."
+FLAG_NOTES = {
+    "outside_window": OUTSIDE_NOTE,
+    "conflicts": CONFLICT_NOTE,
+    "over_capacity": OVER_NOTE,
+    "off_hours": OFF_HOURS_NOTE,
+    "long_duration": LONG_NOTE,
+}
 # cờ máy chủ gắn vào đề xuất: guard tính lại, không tin cờ có sẵn (khớp DISPLAY_ARGS ở src/lib/agentOps.ts)
-FLAG_KEYS = ("deadline_minute", "after_due", "breaks_rule", "conflicts", "over_capacity", "off_hours", "long_duration", "recheck")
+FLAG_KEYS = ("deadline_minute", "after_due", "breaks_rule", "outside_window", "conflicts", "over_capacity", "off_hours", "long_duration")
 
 
 def off_hours(start: int | None, duration: int) -> str:
@@ -426,10 +449,19 @@ def op_reply(op: Op, after_due: str | None = None, broke: str = "", flags: dict[
     return out | ({"note": " ".join(notes)} if notes else {})
 
 
-def duplicate_draft(ctx: Ctx, title: str, day: str | None) -> Op | None:
+def duplicate_draft(ctx: Ctx, title: str, day: str | None, start: int | None) -> Op | None:
+    """Bản nháp thêm việc cùng tên, cùng ngày và cùng giờ bắt đầu. Cùng tên khác giờ ("uống thuốc 8h và 20h") là hai việc."""
     key = norm(title)
     return next(
-        (op for op in ctx.ops if op.type == "add_task" and op.args.get("date") == day and norm(op.args.get("title") or "") == key), None
+        (
+            op
+            for op in ctx.ops
+            if op.type == "add_task"
+            and op.args.get("date") == day
+            and op.args.get("start") == start
+            and norm(op.args.get("title") or "") == key
+        ),
+        None,
     )
 
 

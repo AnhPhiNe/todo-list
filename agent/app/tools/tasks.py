@@ -204,9 +204,9 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     title = " ".join(a.title.split())
     if not title:
         return tool_error("INVALID_ARGUMENT", "Tên việc không được để trống.")
-    if dup := duplicate_draft(ctx, title, a.date):
+    if dup := duplicate_draft(ctx, title, a.date, a.start):
         return tool_error(
-            "DUPLICATE", f"Đã có đề xuất thêm “{dup.args['title']}” cho ngày này trong lượt này ({dup.id}); không đề xuất lại lần hai."
+            "DUPLICATE", f"Đã có đề xuất thêm “{dup.args['title']}” vào đúng ngày giờ này trong lượt ({dup.id}); không đề xuất lại lần hai."
         )
     # Chống tạo bản sao của việc đã có: trùng tên, hay cụm tên dài gần trùng. Một việc khớp: mô hình đổi sang
     # propose_schedule/propose_move với id đó (gọi lại được). Nhiều việc: hỏi. Thẻ duyệt vẫn ghi rõ "Thêm".

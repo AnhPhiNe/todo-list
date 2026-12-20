@@ -35,6 +35,8 @@ phương án và gợi ý chia nhỏ việc. Bản v28.3 còn ở tag git agent-
 v29.1: mã không đọc chữ tiếng Việt nữa (bỏ quote khi ghi nhớ và trong evidence, bỏ đoán thứ từ số, thời lượng chỉ nhận số phút);
 propose_schedule cho việc đã có giờ thì thành dời; gọi lại cùng loại đề xuất cho cùng việc thì thay bản nháp cũ; quá hạn chót
 và giờ người dùng nói ngoài buổi đã khai là cờ trên thẻ, không chặn.
+v29.2: thêm việc cùng tên cùng ngày nhưng khác giờ là hai việc (chỉ trùng cả giờ mới thay nháp); sửa một việc lần nữa thì
+gộp với bản nháp sửa trước; giờ người dùng nói ngoài khung đã khai mang cờ outside_window (thẻ để trống ô chọn).
 """
 
 from __future__ import annotations
@@ -51,7 +53,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .tools.week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v29.1"
+PROMPT_VERSION = "v29.2"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph

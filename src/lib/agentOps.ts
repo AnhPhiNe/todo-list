@@ -529,9 +529,10 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         fail(`đã có việc “${existing.title}”, cần xác nhận trước khi thêm bản khác`);
         continue;
       }
-      const draftKey = JSON.stringify([nameKey, date]);
+      // cùng tên khác giờ ("uống thuốc 8h và 20h") là hai việc; trùng cả ngày lẫn giờ mới là bản sao
+      const draftKey = JSON.stringify([nameKey, date, date ? (num(a.start) ?? null) : null]);
       if (added.has(draftKey)) {
-        fail('đã thêm việc cùng tên và ngày trong nhóm này');
+        fail('đã thêm việc cùng tên, cùng ngày giờ trong nhóm này');
         continue;
       }
       const start = date ? num(a.start) : undefined;
@@ -815,8 +816,8 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
   return { data: cur(), results };
 }
 
-/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools.py. */
-const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified']);
+/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools/common.py. */
+const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'outside_window', 'pick_unconfirmed']);
 
 const ORIGINAL_FIELDS: Record<string, keyof Task> = {
   status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent', due_time: 'dueTime', remind_before: 'remindBefore',

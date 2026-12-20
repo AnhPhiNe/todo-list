@@ -206,11 +206,20 @@ def destination_of(kind: str, a: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
+def _pick_confirmed(ctx: Ctx, ev: dict[str, Any]) -> bool:
+    """Việc được chọn giữa các việc cùng tên có số người dùng gõ khớp trường của nó (ngày, giờ, thời lượng). Chọn chỉ theo
+    chữ ("thứ Ba", "bản dài") hay theo nhãn thì mã không xác nhận được: thẻ để người dùng tự tích."""
+    pool = memory.digit_tokens(ctx.user_message)
+    return any(_take_forms(pool, _number_forms(key, ev[key])) for key in ("date", "start", "duration") if ev.get(key) is not None)
+
+
 def peer_args(ctx: Ctx, t: Task, evidence: Any = None) -> dict[str, Any]:
-    """peer_ids (việc cùng tên lúc đề xuất, chỉ khi có; app từ chối áp nếu tập này đã đổi) và evidence lưu kèm đề xuất."""
+    """peer_ids (việc cùng tên lúc đề xuất, chỉ khi có; app từ chối áp nếu tập này đã đổi), evidence lưu kèm đề xuất, và
+    pick_unconfirmed khi lựa chọn không có số người dùng gõ đối chiếu (giao diện để trống ô chọn)."""
     ev = evidence.model_dump(exclude_none=True) if isinstance(evidence, BaseModel) else evidence
     ids = [p.id for p in peers(ctx, t)]
-    return ({"peer_ids": ids} if ids else {}) | ({"evidence": ev} if ev else {})
+    unconfirmed = bool(ids) and not _pick_confirmed(ctx, ev or {})
+    return ({"peer_ids": ids} if ids else {}) | ({"evidence": ev} if ev else {}) | ({"pick_unconfirmed": True} if unconfirmed else {})
 
 
 def task_detail(ctx: Ctx, t: Task, peer_ids: list[str] | None = None) -> str:

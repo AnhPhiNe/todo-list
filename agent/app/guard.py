@@ -175,8 +175,8 @@ def _validate_ops(
             dur = a.get("duration")
             if not isinstance(title, str) or not title.strip():
                 err = "tên việc không hợp lệ"
-            elif duplicate_draft(ctx, title, a.get("date")):
-                err = "đã có việc cùng tên và ngày trong lượt"
+            elif duplicate_draft(ctx, title, a.get("date"), a.get("start")):
+                err = "đã có việc cùng tên, cùng ngày giờ trong lượt"
             elif not _is_int(dur) or not (5 <= dur <= MAX_DURATION):
                 err = "thời lượng không hợp lệ"
             elif a.get("start") is not None and a.get("date") is None:
@@ -227,7 +227,7 @@ def _validate_ops(
                     args["deadline_minute"] = t.due_time
             if m:
                 args["breaks_rule"] = m.text
-            risky = due or m or flags.get("conflicts") or (flags.get("off_hours") and not user_specified)
+            risky = due or m or flags.get("conflicts") or flags.get("outside_window") or (flags.get("off_hours") and not user_specified)
             op = op.model_copy(update={"args": args, "risk": "medium" if risky else op.risk})
         elif op.type == "update_task" and t:
             m = None
