@@ -305,3 +305,9 @@ body.nhip-zen .fcv-snd{bottom:24px}
   .fcv-info .sess{padding-left:0;max-width:340px;margin-inline:auto}
   .fcv-info .sess-empty{padding-left:0;text-align:center}
 }
+/* điện thoại, chưa bắt đầu (20/12, theo góp ý): cả cụm đẩy lên dưới đầu trang, cảnh lộ ở phía dưới */
+@media (max-width:900px){
+  .fcv.idle .fcv-w{justify-content:flex-start}
+  .fcv.idle .fcv-top{flex:none;justify-content:flex-start;padding-top:clamp(8px,6vh,64px)}
+  .fcv.idle .fcv-bot{background:none;padding-top:14px}
+}
