@@ -275,9 +275,10 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.settings.focusGoalMinutes).toBe(165);
     expect(within(dlg).getByRole('button', { name: /2 giờ 45/i })).toHaveTextContent('2g45');
 
-    // Ngăn Dữ liệu & Quyền riêng tư mặc định đóng gọn, bấm vào mới hiện nút Đặt lại mẫu
+    // Trang con Dữ liệu: quay lại danh sách mục rồi mở, mới hiện nút Đặt lại mẫu
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Quay lại' }));
     expect(within(dlg).queryByRole('button', { name: 'Đặt lại mẫu' })).toBeNull();
-    fireEvent.click(within(dlg).getByRole('button', { name: /Dữ liệu & Quyền riêng tư/i }));
+    fireEvent.click(within(dlg).getByRole('button', { name: /^Dữ liệu/ }));
     expect(within(dlg).getByRole('button', { name: 'Đặt lại mẫu' })).toBeInTheDocument();
   });
 

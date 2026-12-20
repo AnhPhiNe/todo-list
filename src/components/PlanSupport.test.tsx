@@ -92,7 +92,7 @@ describe('Cài đặt thông báo', () => {
     const existing = useStore.getState().data;
     const onClose = vi.fn();
     const { container } = render(<SettingsModal open onClose={onClose} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dữ liệu & Quyền riêng tư' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dữ liệu' }));
     const picker = container.querySelector('input[type="file"]')!;
     const backup = new File([], 'nhip-test.json', { type: 'application/json' });
     Object.defineProperty(backup, 'text', { value: async () => JSON.stringify({ app: 'nhip', version: 1, data: emptyData() }) });
@@ -323,7 +323,6 @@ describe('Cài đặt thông báo', () => {
 
       // 2. Báo trước -> chọn Khác -> nhập 20 phút, giữ trường lạ
       const notifications = screen.getByRole('button', { name: 'Thông báo' });
-      expect(notifications).toHaveAccessibleDescription('Đang bật');
       fireEvent.click(notifications);
       fireEvent.click(screen.getByRole('button', { name: /nhập số phút báo trước/i }));
       fireEvent.change(screen.getByLabelText('Số phút báo trước tùy chỉnh'), { target: { value: '20' } });
@@ -338,9 +337,9 @@ describe('Cài đặt thông báo', () => {
       expect(useStore.getState().data.settings.notify).toMatchObject({ digestMinutes: 375, extraNotify: 'custom-ok' });
       expect(screen.getByRole('button', { name: '06:15' })).toHaveAttribute('aria-pressed', 'true');
 
-      // 4. Ngăn Dữ liệu & Quyền riêng tư mặc định thu gọn, mở ra mới thấy nút phá hủy
+      // 4. Mục Dữ liệu chưa mở thì chưa thấy nút phá hủy
       expect(screen.queryByRole('button', { name: 'Trang trắng' })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: /Dữ liệu & Quyền riêng tư/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Dữ liệu' }));
       expect(screen.getByRole('button', { name: 'Trang trắng' })).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();

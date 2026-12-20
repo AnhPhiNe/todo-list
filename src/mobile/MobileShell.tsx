@@ -10,7 +10,7 @@ import { ScenePanel } from '../components/ScenePanel';
 import { Avatar } from '../ui/Avatar';
 import { useCanh } from '../lib/useCanh';
 import { haptic } from '../lib/useDragMove';
-import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/SettingsModal';
+import { SettingsContent, SettingsStatus } from '../components/SettingsModal';
 import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
 import { BatDauHost, useGuideStatus } from '../components/BatDauStrip';
 import { openGuide } from '../lib/onboarding';
@@ -389,7 +389,6 @@ export function MobileShell() {
 
       <InstallHelpSheet kind={installHelp} onClose={() => setInstallHelp(null)} />
       <BottomSheet open={settingsOpen} onClose={closeSettings} label="Cài đặt" surfaceClassName="settings-shell">
-        <SettingsHeader onClose={closeSettings} />
         <SettingsContent variant="mobile" onClose={closeSettings} />
         <SettingsStatus />
       </BottomSheet>
