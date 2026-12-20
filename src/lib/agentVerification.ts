@@ -132,7 +132,6 @@ export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppDa
     return Boolean(memory && hasFields(memory, {
       text: String(a.text).trim().slice(0, 200), kind: a.rule ? 'rule' : 'pref', createdAt: day,
       rule: a.rule ? memoryRuleSchema.parse(a.rule) : undefined,
-      alias: a.alias || undefined, taskId: a.alias ? a.task_id : undefined,
       validFrom: a.valid_from ?? undefined, validUntil: a.valid_until ?? undefined, labelId: a.label_id ?? undefined,
     }) && !after.memories.some(item => item.id === a.replaces));
   }

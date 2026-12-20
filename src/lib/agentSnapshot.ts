@@ -74,10 +74,9 @@ function capTasksForAgent(tasks: Task[], days: ReadonlySet<IsoDate>, today: IsoD
     .sort((a, b) => (b.doneAt ?? b.date ?? '').localeCompare(a.doneAt ?? a.date ?? ''));
   const ranked = [...active, ...done];
   const query = ' ' + taskNameKey(message) + ' ';
-  const bound = new Set(memories.filter(m => m.alias && query.includes(' ' + taskNameKey(m.alias) + ' ')).map(m => m.taskId));
   const priority = ranked.map(task => {
     const title = taskNameKey(task.title);
-    const score = bound.has(task.id) ? 4 : title && query.includes(' ' + title + ' ') ? 3
+    const score = title && query.includes(' ' + title + ' ') ? 3
       : task.date && days.has(task.date) ? 2
       : title.split(' ').some(word => word.length >= 4 && query.includes(' ' + word + ' ')) ? 1 : 0;
     return { task, score };

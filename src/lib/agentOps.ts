@@ -27,7 +27,7 @@ export function reviewContext(data: AppData, busy: readonly BusyBlock[], op: Age
     : '';
   const rules = (day || isSeries) ? data.memories.filter(m => m.kind === 'rule') : [];
   const label = typeof a.label_id === 'string' ? data.labels.find(l => l.id === a.label_id)?.name : undefined;
-  const sameTitle = op.type === 'add_task' || op.type === 'add_series' || a.alias
+  const sameTitle = op.type === 'add_task' || op.type === 'add_series'
     ? [...data.tasks.filter(t => t.status !== 'done'), ...(data.taskSeries ?? [])]
       .filter(t => taskNameKey(t.title) === taskNameKey(String(a.title ?? target?.title ?? ""))).map(t => t.id).sort() : [];
   const start = num(a.start) ?? target?.start;
@@ -78,7 +78,7 @@ const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d
 function memoryScope(a: AgentOp['args'], labels?: readonly Label[]): Pick<Memory, 'validFrom' | 'validUntil' | 'labelId'> | null {
   const { valid_from: validFrom, valid_until: validUntil, label_id: labelId } = a;
   if (validFrom == null && validUntil == null && labelId == null) return {};
-  if (a.alias != null || (validFrom != null && !isDate(validFrom)) || (validUntil != null && !isDate(validUntil))
+  if ((validFrom != null && !isDate(validFrom)) || (validUntil != null && !isDate(validUntil))
     || (validFrom && validUntil && validFrom > validUntil)
     || (labelId != null && (typeof labelId !== 'string' || !labelId || (labels && !labels.some(l => l.id === labelId))))) return null;
   return { ...(validFrom ? { validFrom } : {}), ...(validUntil ? { validUntil } : {}), ...(labelId ? { labelId } : {}) };
@@ -461,19 +461,8 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       const rule = a.rule ? memoryRuleSchema.safeParse(a.rule) : null;
       const scope = memoryScope(a, labels);
       const replaces = str(a.replaces);
-      const alias = str(a.alias);
-      const taskId = str(a.task_id);
-      if (alias && taskId) {
-        const target = tasks.find(t => t.id === taskId);
-        if (target && tasks.some(t => t.id !== taskId && t.status !== 'done' && taskNameKey(t.title) === taskNameKey(target.title))
-          && !a.alias_disambiguated) {
-          fail('có nhiều việc cùng tên, cần xác nhận ngày hoặc giờ trước khi lưu biệt danh');
-          continue;
-        }
-      }
-      if (alias && (!taskId || !tasks.some(t => t.id === taskId && t.status !== 'done')
-        || memories.some(m => m.id !== replaces && m.alias && foldName(m.alias) === foldName(alias)))) {
-        fail('biệt danh hoặc việc đã thay đổi');
+      if (a.alias != null) {
+        fail('Trợ lý không còn lưu biệt danh việc');
         continue;
       }
       if (!text || !scope || (rule && !rule.success)) {
@@ -495,7 +484,6 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
         id: 'm' + makeId(),
         text,
         kind: rule?.success ? 'rule' : 'pref',
-        ...(alias && taskId ? { alias, taskId } : {}),
         ...(rule?.success ? { rule: rule.data } : {}),
         ...scope,
         createdAt: today,
@@ -828,7 +816,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
 }
 
 /** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools.py. */
-const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'recheck']);
+const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified']);
 
 const ORIGINAL_FIELDS: Record<string, keyof Task> = {
   status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent', due_time: 'dueTime', remind_before: 'remindBefore',

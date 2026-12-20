@@ -298,6 +298,7 @@ const memoryShape = {
   validFrom: isoDate.optional(),
   validUntil: isoDate.optional(),
   labelId: z.string().optional(),
+  /** biệt danh việc của bản cũ: giữ để không mất dữ liệu đã lưu, Trợ lý không dùng nữa */
   alias: z.string().max(60).optional(),
   taskId: z.string().optional(),
   /** sở thích buổi do người dùng chọn sau một thẻ xếp lịch (source schedule_feedback) */

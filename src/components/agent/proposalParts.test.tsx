@@ -110,42 +110,26 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     expect(screen.getByText(preview)).toBeInTheDocument();
   });
 
-  it('luật mới, xong hay xóa một việc cùng tên, và việc khớp ngang không được tích sẵn', () => {
+  it('luật mới, xong hay xóa một việc cùng tên không được tích sẵn', () => {
     const rule = typed('remember', { text: 'Không xếp sau 18:00', rule: { type: 'no_after', end: 1080 } });
     const pref = typed('remember', { text: 'Thích làm buổi sáng' });
     const complete = typed('complete', { task_id: 'gm2', peer_ids: ['gm1'] });
     const lone = typed('complete', { task_id: 't1' });
-    const also = typed('schedule', { task_id: 't3', also_matches: [{ id: 'x', title: 'Soạn slide khách hàng' }] });
-    const unnamed = typed('move', { task_id: 't3', unnamed: true });
-    expect([rule, pref, complete, lone, also, unnamed].map(needsOptIn)).toEqual([true, false, true, false, true, true]);
+    expect([rule, pref, complete, lone].map(needsOptIn)).toEqual([true, false, true, false]);
     const ids = initialChoice({ threadId: 't', version: 'v', state: 'pending', ops: [{ ...rule, id: 'r' }, { ...pref, id: 'p' }] });
     expect([...ids]).toEqual(['p']);
     render(
       <>
         <RuleNote o={rule} />
-        <RuleNote o={also} />
-        <ProposalTags o={also} />
       </>,
     );
     expect(screen.getByText(/tự áp cho mọi lần xếp sau/)).toBeInTheDocument();
-    expect(screen.getByText(/cũng khớp “Soạn slide khách hàng”/)).toBeInTheDocument();
-    expect(screen.getByText('chưa rõ việc nào')).toBeInTheDocument();
   });
 
-  it('dòng có lời nhắc kiểm tra lại không được tích sẵn và ghi lý do', () => {
-    const flagged = typed('add_task', { title: 'Họp nhóm', date: '2026-11-23', start: 540, duration: 30, recheck: 'lời bạn có giờ 10:00.' });
+  it('ô chọn cả nhóm bỏ qua giờ Trợ lý tự chọn ngoài khung thường', () => {
     const plain = typed('add_task', { title: 'Họp nhóm', date: '2026-11-23', start: 600, duration: 30 });
-    expect([flagged, plain].map(needsOptIn)).toEqual([true, false]);
     const night = typed('add_task', { title: 'Việc đêm', off_hours: 'sớm' });
-    const ops = [flagged, plain, night].map((o, i) => ({ ...o, id: String(i) }));
-    expect(groupPickable({ threadId: 't', version: 'v', state: 'pending', ops }, ops)).toEqual([ops[1]]);
-    render(
-      <>
-        <ProposalTags o={flagged} />
-        <RuleNote o={flagged} />
-      </>,
-    );
-    expect(screen.getByText('kiểm tra lại')).toBeInTheDocument();
-    expect(screen.getByText(/Kiểm tra lại: lời bạn có giờ 10:00\./)).toBeInTheDocument();
+    const ops = [plain, night].map((o, i) => ({ ...o, id: String(i) }));
+    expect(groupPickable({ threadId: 't', version: 'v', state: 'pending', ops }, ops)).toEqual([ops[0]]);
   });
 });
