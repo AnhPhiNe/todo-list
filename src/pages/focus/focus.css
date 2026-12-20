@@ -289,3 +289,9 @@ body.nhip-zen .fcv-snd{bottom:24px}
   .fcv.end .fcv-act{margin-top:4px}
 }
 .fcv-st,.fcv.end .fcv-phase{text-wrap:balance}
+/* điện thoại, chưa bắt đầu (sửa 20/12): đồng hồ to như lúc chạy, giữ dòng làm/nghỉ để khối chữ đầy đặn hơn */
+@media (max-width:900px){
+  .fcv.idle .fcv-clock{font-size:clamp(96px,30vw,128px)}
+  .fcv.idle .fcv-st{display:block;margin-top:8px}
+  .fcv.idle .fcv-dur{margin-top:0}
+}
