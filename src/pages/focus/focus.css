@@ -295,3 +295,13 @@ body.nhip-zen .fcv-snd{bottom:24px}
   .fcv.idle .fcv-st{display:block;margin-top:8px}
   .fcv.idle .fcv-dur{margin-top:0}
 }
+/* điện thoại (sửa 20/12): dòng Hôm nay gom lại giữa, thanh tiến độ sát số phút; bỏ đường kẻ */
+@media (max-width:900px){
+  .fcv-info{border-top:0;margin-top:4px;padding-top:0}
+  .fcv-info>.ln{justify-content:center;gap:10px}
+  .fcv-info>.ln .k{width:auto;color:#d9cfe2}
+  .fcv-info>.ln .v{flex:none}
+  .fcv-info>.ln .pb{width:72px}
+  .fcv-info .sess{padding-left:0;max-width:340px;margin-inline:auto}
+  .fcv-info .sess-empty{padding-left:0;text-align:center}
+}
