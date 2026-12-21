@@ -49,7 +49,7 @@ describe('Trang Lượt Trợ lý', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('Mỗi ngày 3 lượt miễn phí, làm mới lúc 0 giờ.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Đôi lời từ người làm Nhịp' })).toBeInTheDocument();
-    expect(screen.getByText(/cần thêm lượt để trải nghiệm kỹ hơn, cứ nhắn mình qua Threads/)).toBeInTheDocument();
+    expect(screen.getByText('Cần thêm lượt để trải nghiệm? Nhắn mình qua Threads nhé.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/29\.000đ|59\.000đ|Mua gói|mua gói|Lợi hơn/);
     expect(screen.queryByText(/lượt dự phòng/)).toBeNull();
     expect(screen.getByText('Bạn chưa nạp mã nào.')).toBeInTheDocument();

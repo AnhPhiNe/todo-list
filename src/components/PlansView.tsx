@@ -135,14 +135,10 @@ export function PlansView({ variant }: { variant: Variant }) {
           Đôi lời từ người làm Nhịp
         </h2>
         <p className="pl-note">
-          Nhịp do một bạn sinh viên tự làm, bắt đầu từ chuyện lịch của chính mình cứ xáo trộn mỗi tuần. Trợ lý chạy bằng AI
-          nên lượt nào cũng tốn chút chi phí. Mình để miễn phí {FREE_DAILY_TURNS} lượt mỗi ngày cho mọi người, để ai cũng dùng
-          được mà Nhịp vẫn đi đường dài.
+          Nhịp do một bạn sinh viên tự làm. Trợ lý chạy bằng AI nên lượt nào cũng tốn chút phí, vì vậy mỗi ngày bạn có{' '}
+          {FREE_DAILY_TURNS} lượt miễn phí.
         </p>
-        <p className="pl-note">
-          Nếu bạn cần thêm lượt để trải nghiệm kỹ hơn, cứ nhắn mình qua Threads nhé. Kể mình nghe bạn đang dùng Nhịp thế nào
-          thì càng vui.
-        </p>
+        <p className="pl-note">Cần thêm lượt để trải nghiệm? Nhắn mình qua Threads nhé.</p>
         <p className="pl-sign">Người làm Nhịp</p>
         {ready ? (
           <div className="pl-ready" role="region" aria-label="Nhắn xin thêm lượt">
