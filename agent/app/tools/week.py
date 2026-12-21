@@ -30,6 +30,7 @@ from ..timeparse import (
 )
 from .base import MAX_OPS, TASK_ID_DESC, Clock, Ctx, tool_error
 from .common import (
+    OFF_HOURS_NOTE,
     busy_events,
     check_slot,
     day_label,
@@ -39,6 +40,7 @@ from .common import (
     external_minutes,
     moved_ids,
     new_op,
+    off_hours,
     search_busy,
 )
 from .read import app_unscheduled_ids, golden_label, golden_window, is_unscheduled
@@ -322,7 +324,9 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}
         # group: kế hoạch chọn cả nhóm việc cùng tên; guard_ops phát lại kiểm tra chọn việc theo cờ này
         group = plan_group(ctx, t, chosen)
-        args |= peer_args(ctx, t) | {"group": group}
+        args |= peer_args(ctx, t, group=group) | {"group": group}
+        if odd := off_hours(s, t.duration):
+            args["off_hours"] = odd  # chỉ còn giờ ngoài khung thường (thường vì hạn chót): thẻ để trống ô chọn
         op = new_op(
             ctx,
             "move" if moving else "schedule",
@@ -341,6 +345,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 "start": fmt_clock(s),
                 "end": fmt_clock(s + t.duration),
                 "golden": golden,
+                **({"off_hours": args["off_hours"]} if "off_hours" in args else {}),
             }
         )
 
@@ -352,4 +357,5 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         "unplaced": unplaced,
         "day_load_minutes": dict(sorted(loads.items())),
         "notes": errors or None,
+        **({"off_hours_note": OFF_HOURS_NOTE} if any("off_hours" in p for p in placed) else {}),
     }

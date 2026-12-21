@@ -176,6 +176,8 @@ def test_group_plan_with_identical_titles(snap):
     dated = next(op for op in ctx.ops if op.args["task_id"] == "s2")
     assert dated.preview.startswith("Xếp “Soạn slide” (Thứ 3 24/11, chưa có giờ") and dated.args["original_date"] == "2026-11-24"
     assert all(op.args["group"] is True for op in ctx.ops)
+    # "tất cả": đã chọn cả nhóm nên không có gì để xác nhận, thẻ tích sẵn mọi dòng
+    assert not any(op.args.get("pick_unconfirmed") for op in ctx.ops)
     # chọn một trong hai bản cùng tên khác thời lượng: số của người dùng chỉ ra bản kia thì hỏi lại
     ctx = Ctx(snap=snap, user_message="Xếp slide 60 phút vào tuần sau")
     error = run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["s1"]})

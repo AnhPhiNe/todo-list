@@ -39,7 +39,10 @@ def test_same_deadline_for_move_resize_and_week_plan(snap):
     for deadline in (540, 539):  # Trợ lý tự xếp sớm nhất 08:00: 60 phút xong lúc 09:00
         task.due_time = deadline
         ctx = Ctx(snap=snap)
-        run_tool(ctx, "propose_week_plan", {"task_ids": [task.id], "date_from": day, "date_to": day})
+        result = run_tool(ctx, "propose_week_plan", {"task_ids": [task.id], "date_from": day, "date_to": day})
+        # giờ ngoài khung thường được báo ngay cho mô hình (để nói rõ trong câu trả lời), không đợi bước kiểm cuối
+        late = deadline == 539
+        assert bool(result["placed"][0].get("off_hours")) == late and ("off_hours_note" in result) == late
         kept, notes = guard_ops(snap, ctx.ops)
         op = kept[0]
         assert not notes and op.args["start"] + 60 <= deadline  # không bao giờ trễ hạn

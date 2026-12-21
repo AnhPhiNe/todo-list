@@ -185,11 +185,12 @@ def destination_of(kind: str, a: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
-def peer_args(ctx: Ctx, t: Task, destination: dict[str, Any] | None = None) -> dict[str, Any]:
+def peer_args(ctx: Ctx, t: Task, destination: dict[str, Any] | None = None, group: bool = False) -> dict[str, Any]:
     """peer_ids (việc cùng tên lúc đề xuất, chỉ khi có; app từ chối áp nếu tập này đã đổi) và pick_unconfirmed khi câu người
-    dùng không có chữ số nào khớp việc được chọn (chọn theo chữ như "thứ Ba", "bản dài": giao diện để trống ô chọn)."""
+    dùng không có chữ số nào khớp việc được chọn (chọn theo chữ như "thứ Ba", "bản dài": giao diện để trống ô chọn).
+    Chọn cả nhóm cùng tên (group, "xếp tất cả slide") thì không có gì để xác nhận."""
     ids = [p.id for p in peers(ctx, t)]
-    unconfirmed = bool(ids) and not _named_by_numbers(t, _user_numbers(ctx, destination or {}))
+    unconfirmed = bool(ids) and not group and not _named_by_numbers(t, _user_numbers(ctx, destination or {}))
     return ({"peer_ids": ids} if ids else {}) | ({"pick_unconfirmed": True} if unconfirmed else {})
 
 
