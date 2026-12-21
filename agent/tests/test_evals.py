@@ -128,6 +128,16 @@ def test_score_uses_end_minute_and_effective_label():
     assert score(c, run)["respects_memory"]
 
 
+def test_asked_item_must_not_sit_on_the_card_untimed():
+    c = {"expect": {"asked_not_drafted": ["bac an"]}}
+    read = {"type": "add_task", "args": {"title": "Đọc sách", "date": "2026-11-22", "start": 1020}}
+    call = {"type": "add_task", "args": {"title": "Gọi bác An"}}
+    asked = "Còn gọi bác An: bạn gọi lúc mấy giờ?"
+    assert score(c, Run("x", "x", [], [read], [], asked, 0, 0))["asked_not_drafted"]  # hỏi và không nháp
+    assert score(c, Run("x", "x", [], [read, call], [], "Mình đã thêm cả hai.", 0, 0))["asked_not_drafted"]  # lưu không giờ, không hỏi
+    assert not score(c, Run("x", "x", [], [read, call], [], asked, 0, 0))["asked_not_drafted"]  # vừa hỏi vừa nháp
+
+
 async def test_scripted_eval_runs_the_production_graph():
     # a draft followed by the model's own reply reaches the card, exactly as on the server
     draft = AIMessage("", tool_calls=[call("propose_schedule", dict(task_id="t1", date="2026-11-23", start=540), 1)])

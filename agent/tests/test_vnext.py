@@ -59,7 +59,7 @@ def test_context_keeps_pending_history_and_recent_turns():
 def test_extended_benchmark_is_disjoint_and_loadable():
     development = load_cases(split="development")
     heldout = load_cases(split="held-out")
-    assert (len(development), len(heldout)) == (356, 89)
+    assert (len(development), len(heldout)) == (359, 89)
     assert len({c["id"] for c in [*development, *heldout]}) == 445
     for case in load_cases(extended=True):
         assert snapshot_for(case).version

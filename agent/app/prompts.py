@@ -42,6 +42,8 @@ v30 (tinh gọn lần hai): bỏ finalize_plan (mô hình tự viết câu trả
 bỏ evidence (mã chỉ đối chiếu chữ số người dùng gõ với việc được chọn); bỏ propose_move (propose_schedule tự dời); bỏ
 apply_to_day và khung ngày ngầm; gộp get_focus_stats, get_habits, get_goals thành get_review; busy_today nhận 'HH:MM';
 một quy tắc tự chọn giờ (việc có sẵn: propose_week_plan; việc mới: find_free_slots); sắp lại lời nhắc.
+v30.1: khôi phục hai hướng dẫn mất khi bỏ finalize_plan: định hỏi lại giờ, ngày của mục nào thì chưa đề xuất mục đó;
+tự chọn ngày cho việc mới thì không sau hạn chót, việc cần tập trung ưu tiên giờ vàng.
 """
 
 from __future__ import annotations
@@ -58,7 +60,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .tools.week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v30"
+PROMPT_VERSION = "v30.1"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph

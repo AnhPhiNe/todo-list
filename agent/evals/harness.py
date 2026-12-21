@@ -257,6 +257,14 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["flag_pick_unconfirmed"] = all(
             o["args"].get("pick_unconfirmed") for o in run.ops if o["args"].get("task_id") in e["flag_pick_unconfirmed"]
         )
+    if "asked_not_drafted" in e:
+        # mục Trợ lý hỏi lại giờ hay ngày thì không được nằm sẵn trên thẻ dưới dạng việc chưa có giờ (v30.1)
+        asked = "?" in run.text
+        c["asked_not_drafted"] = not asked or not any(
+            o["type"] == "add_task" and o["args"].get("start") is None and frag in fold(str(o["args"].get("title", "")))
+            for o in run.ops
+            for frag in e["asked_not_drafted"]
+        )
     if "flag_breaks_rule" in e:
         c["flag_breaks_rule"] = all(o["args"].get("breaks_rule") for o in run.ops if o["args"].get("task_id") in e["flag_breaks_rule"])
     if e.get("respects_memory") or e.get("before_due"):

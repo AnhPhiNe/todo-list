@@ -67,10 +67,15 @@ def distinct_peers(ctx: Ctx, t: Task, kind: str | None = None) -> list[Task]:
 
 
 def _number_forms(key: str, value: Any) -> list[list[int]]:
-    """Các cách người dùng viết trường này bằng chữ số; mỗi phần tử là một nhóm số phải cùng có mặt."""
+    """Các cách người dùng viết trường này bằng chữ số; mỗi phần tử là một nhóm số phải cùng có mặt. Giá trị sai định dạng
+    (mô hình truyền hạn "thứ 6" trước khi công cụ kiểm tham số) thì không có cách viết nào: công cụ sẽ tự báo lỗi tham số."""
     if key in ("date", "due"):
+        if not isinstance(value, str) or not valid_date(value):
+            return []
         d = date.fromisoformat(value)
         return [[d.day]] + ([[d.weekday() + 2]] if d.weekday() < 6 else [])  # ngày trong tháng, hoặc "thứ 2".."thứ 7"
+    if not isinstance(value, int) or isinstance(value, bool):
+        return []
     if key == "start":
         minute = value % 60
         return [[h] + ([minute] if minute else []) for h in memory.hour_forms(value)]

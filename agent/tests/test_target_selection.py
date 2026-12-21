@@ -128,6 +128,14 @@ def test_duration_digits_pick_among_twins_and_interchangeable_peers_need_nothing
     assert run_tool(ctx, "propose_schedule", {"task_id": "b", **slot})["ok"]
 
 
+def test_malformed_due_on_a_twin_is_a_tool_error_not_a_crash(snap):
+    """Kiểm chọn việc chạy trước khi công cụ kiểm tham số: hạn sai định dạng không được làm hỏng cả lượt."""
+    snap.tasks = [_task(snap, "short", title="Gọi mẹ", duration=15), _task(snap, "long", title="Gọi mẹ", duration=30)]
+    ctx = Ctx(snap=snap, user_message="Đặt hạn gọi mẹ 15 phút vào thứ 6")
+    result = run_tool(ctx, "propose_update_task", {"task_id": "short", "due": "thứ 6"})
+    assert result["error_code"] == "INVALID_ARGUMENT" and not ctx.ops
+
+
 def test_every_write_on_a_task_names_its_original_date_and_time(snap):
     snap = _gyms(snap)
     snap.tasks.append(_task(snap, "day", title="Tập gym", status="scheduled", date="2026-11-25", duration=60))
