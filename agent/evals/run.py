@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import random
 import time
 from pathlib import Path
 
@@ -85,7 +86,7 @@ async def main() -> None:
         "--concurrency", type=int, default=16, help="số ca chạy cùng lúc, chung cho mọi mô hình và mức suy luận (429 thì tự chờ, chạy lại)"
     )
     ap.add_argument("--fail-on-error", action="store_true")
-    ap.add_argument("--retries", type=int, default=2, help="số lần tự chờ rồi gọi lại khi bị giới hạn tốc độ (429)")
+    ap.add_argument("--retries", type=int, default=8, help="số lần tự chờ rồi chạy lại ca khi chạm giới hạn tốc độ (429, token mỗi phút)")
     ap.add_argument("--prod", action="store_true", help="gọi như máy chủ thật: Responses API, trần MAX_MODEL_OUTPUT_TOKENS")
     args = ap.parse_args()
 
@@ -134,7 +135,8 @@ async def main() -> None:
                 run.trial = trial
                 if not (run.error and "Rate limit" in run.error) or attempt == args.retries:
                     return name, run
-                await asyncio.sleep(min(30, 2 + 3 * attempt))
+                # chờ tăng dần có nhiễu (1, 2, 4… tối đa 60 giây) để các luồng không cùng gọi lại một lúc
+                await asyncio.sleep(min(60, 2**attempt) * (0.5 + random.random()))
             return name, run
 
     progress = Progress(", ".join(n for n, _, _ in runs_for), len(cases) * args.repeat * len(runs_for))
