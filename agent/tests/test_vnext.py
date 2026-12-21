@@ -31,9 +31,9 @@ def test_memory_scope_dates_and_labels(snap):
     # "tuần này": mô hình điền valid_until; mã không đoán thời hạn từ chữ mà thẻ ghi rõ hạn (hoặc "lâu dài" nếu bỏ trống)
     said = "Tuần này mình nghỉ vào thứ hai"
     args = dict(text=said, rule_type="day_off", days=["t2"])
-    ctx = Ctx(snap=snap, user_message=said)
+    ctx = Ctx(snap=snap)
     assert run_tool(ctx, "propose_remember", args)["preview"].endswith("luật: nghỉ cả ngày thứ 2 · lâu dài")
-    ctx = Ctx(snap=snap, user_message=said)
+    ctx = Ctx(snap=snap)
     preview = run_tool(ctx, "propose_remember", {**args, "valid_until": "2026-11-29"})["preview"]
     assert preview.endswith("luật: nghỉ cả ngày thứ 2 · đến hết ngày 29/11 (Chủ nhật)")
 
@@ -80,7 +80,7 @@ def test_feedback_only_changes_a_free_choice(snap):
 
 def test_typo_returns_candidates_and_the_model_picks(snap):
     t = snap.tasks[0].model_copy(update={"title": "Marketing", "status": "inbox", "date": None, "start": None})
-    ctx = Ctx(snap=snap.model_copy(update={"tasks": [t]}), user_message="Xếp Marketnig ngày mai")
+    ctx = Ctx(snap=snap.model_copy(update={"tasks": [t]}))
     result = run_tool(ctx, "get_tasks", {"query": "Marketnig"})
     assert not result["tasks"] and result["count"] == 0
     assert [c["id"] for c in result["candidates"]] == [t.id] and "hỏi lại" in result["note"]

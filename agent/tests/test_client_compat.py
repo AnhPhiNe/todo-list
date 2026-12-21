@@ -15,9 +15,8 @@ import types
 from pathlib import Path
 
 import pytest
-from langchain_core.messages import HumanMessage
 
-from app.history import history_messages, user_text
+from app.history import history_messages
 from app.schemas import ChatRequest, ResumeRequest
 from tests.acceptance_client import MOMS, TODAY, Chat, task
 
@@ -134,7 +133,7 @@ def test_new_backend_accepts_the_full_old_snapshot_and_a_maximal_history():
     assert ChatRequest.model_validate(body).snapshot.memories[1].valid_until is None
 
 
-def test_yes_to_a_question_reads_the_previous_user_message_with_or_without_a_record():
+def test_history_with_or_without_a_legacy_pending_record_reaches_the_model_unchanged():
     question = "Bạn có muốn mình xếp “Ôn bài” vào hôm nay 10/12 lúc 17:00 không?"
     for pending in (None, RECORD):
         history = [
@@ -142,7 +141,8 @@ def test_yes_to_a_question_reads_the_previous_user_message_with_or_without_a_rec
             {"role": "assistant", "content": "Chiều nay bạn còn trống.\n" + question, **({"pending": pending} if pending else {})},
         ]
         turns = [t.model_dump() for t in ChatRequest.model_validate({"message": "Có", "history": history, "snapshot": SEED}).history]
-        assert user_text([*history_messages(turns), HumanMessage("Có")]) == "Ôn bài chiều nay nhé Có"
+        msgs = history_messages(turns)
+        assert [m.content for m in msgs] == ["Ôn bài chiều nay nhé", history[1]["content"]]
 
 
 def test_legacy_withdraw_note_without_ids_sets_the_boolean_the_old_client_reads():

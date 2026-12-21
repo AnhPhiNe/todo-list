@@ -64,11 +64,10 @@ def test_revising_one_draft_never_reuses_its_approval_id(snap):
 
 
 def test_rule_time_matches_the_quoted_request(snap):
-    """Giờ của luật phải là chữ số người dùng viết (18, không phải 8); thẻ ghi giờ và khoảng thật sự bị chặn."""
+    """Giờ của luật do mô hình hiểu; thẻ ghi giờ và khoảng thật sự bị chặn để người dùng tự kiểm."""
     quote = "Từ giờ đừng xếp việc sau 18 giờ"
     args = {"text": quote, "rule_type": "no_after"}
-    ctx = Ctx(snap=snap, user_message=quote)
-    assert "error" in run_tool(ctx, "propose_remember", {**args, "end": "08:00"}) and not ctx.ops
+    ctx = Ctx(snap=snap)
     preview = run_tool(ctx, "propose_remember", {**args, "end": "18:00"})["preview"]
     assert preview == f"Ghi nhớ: “{quote}” — luật: không xếp việc kết thúc sau 18:00, mọi ngày (chặn 18:00–24:00 mọi ngày) · lâu dài"
     assert ctx.ops[0].args["rule"] == {"type": "no_after", "end": 1080}
@@ -130,7 +129,7 @@ def test_reject_misspelled_duration_and_repeated_day(snap):
 def test_weekday_shorthand_retains_structured_rule(snap):
     quote = "Mình đi gym tối thứ 2, 4, 6 từ 18h đến 19h30, nhớ né giờ đó ra nhé"
     args = dict(text=quote, rule_type="busy", start="18:00", end="19:30")
-    ctx = Ctx(snap=snap, user_message=quote)
+    ctx = Ctx(snap=snap)
     assert run_tool(ctx, "propose_remember", {**args, "days": ["t2", "t4", "t6"]})["preview"].endswith(
         "luật: bận thứ 2, thứ 4, thứ 6, 18:00–19:30 · lâu dài"
     )
@@ -141,8 +140,7 @@ def test_rule_preview_spells_out_type_days_times_label_and_validity(snap):
     from app.memory import describe
     from app.schemas import Rule
 
-    said = "Tôi luôn bận trưa thứ hai và tư, 11h45–13h15 trong tuần này. Nhớ tránh giờ đó."
-    ctx = Ctx(snap=snap, user_message=said)
+    ctx = Ctx(snap=snap)
     label = snap.labels[0].id
     args = dict(text="Bận trưa thứ 2 và thứ 4", rule_type="busy", days=["t4", "t2"], start="11:45", end="13:15")
     scope = dict(label_id=label, valid_from="2026-11-23", valid_until="2026-11-29")
@@ -158,7 +156,7 @@ def test_rule_preview_spells_out_type_days_times_label_and_validity(snap):
 def test_group_plan_keeps_every_selected_task(snap):
     task = next(t for t in snap.tasks if t.id == "t3")
     snap.tasks = [task.model_copy(update={"title": f"Slide nhóm {i}", "id": str(i), "duration": 30}) for i in range(500)]
-    ctx = Ctx(snap=snap, user_message="Xếp tất cả slide vào tuần tới")
+    ctx = Ctx(snap=snap)
     found = run_tool(ctx, "get_tasks", {"query": "slide"})
     assert found["truncated"] and len(found["tasks"]) == 40
     ids = [row["id"] for row in found["tasks"][:12]]
@@ -169,7 +167,7 @@ def test_group_plan_keeps_every_selected_task(snap):
 def test_guard_checks_all_rules_without_replaying_the_schedule(snap, monkeypatch):
     import app.guard as guard
 
-    ctx = Ctx(snap=snap, user_message="Đừng xếp sau 18 giờ. Thứ 2 mình nghỉ.")
+    ctx = Ctx(snap=snap)
     for args in [
         {"text": "Đừng xếp sau 18 giờ", "rule_type": "no_after", "end": "18:00"},
         {"text": "Thứ 2 mình nghỉ", "rule_type": "day_off", "days": ["t2"]},
@@ -185,14 +183,14 @@ def test_guard_checks_all_rules_without_replaying_the_schedule(snap, monkeypatch
         return validate(*args, **kwargs)
 
     monkeypatch.setattr(guard, "_validate_ops", counted)
-    kept, notes = guard_ops(snap, ctx.ops, user_message=ctx.user_message)
+    kept, notes = guard_ops(snap, ctx.ops)
     assert count == 1 and not notes
     assert kept[-1].args["incompatible_with"] == ["op1", "op2"]
 
 
 @pytest.mark.parametrize("order", [("de 4", "on chuong 4 giai tich"), ("on chuong 4 giai tich", "de 4")])
 def test_overlapping_queries_do_not_shadow_other_actions(snap, order):
-    ctx = Ctx(snap=snap, user_message="xep viec on chuong 4 giai tich vao sang thu 7, va doi viec de 4 sang 20h cung ngay")
+    ctx = Ctx(snap=snap)
     for query in order:
         run_tool(ctx, "get_tasks", {"query": query})
     assert run_tool(ctx, "propose_schedule", {"task_id": "t4", "date": "2026-11-28", "start": "11:00"})["ok"]

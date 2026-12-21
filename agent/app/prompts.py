@@ -56,6 +56,8 @@ v33: sửa theo tập dev độc lập (Sonnet, 21/12): kế hoạch tuần luô
 ngày cụ thể (cả "tuần này"); ví dụ chữ không dấu hai nghĩa; cảnh báo do mã gắn không tắt được, không ghi nhớ việc bỏ cảnh báo.
 v34: gỡ Google Calendar (giờ bận Google, google_conflicts); kế hoạch tuần nhận trần tải tới cả ngày khi người dùng tự chọn
 ngày, ngày bận quá trần cứng thì đề xuất mang cờ over_capacity thay vì bị bỏ.
+v35: mã không còn đọc câu người dùng: bỏ chặn thêm việc tên gần giống, bỏ đối chiếu chữ số (giờ người dùng chọn, giờ của luật,
+chọn giữa việc cùng tên); việc cùng tên mang peer_ids nên thẻ để trống ô chọn. Khóa bằng tests/test_text_rules.py.
 """
 
 from __future__ import annotations
@@ -73,7 +75,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .tools.week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v34"
+PROMPT_VERSION = "v35"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph

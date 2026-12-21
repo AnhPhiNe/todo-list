@@ -510,7 +510,7 @@ async def _run(
 
 
 IMAGE_UNSUPPORTED_MESSAGE = "Trợ lý không còn nhận ảnh gửi kèm. Bạn tải lại trang để cập nhật Nhịp, rồi gõ hoặc dán lịch vào ô chat nhé."
-AI_OUT_OF_FUNDS_MESSAGE = "Trợ lý Nhịp tạm hết ngân sách AI. Lượt của bạn vẫn còn nguyên, Nhịp sẽ mở lại sớm."
+AI_OUT_OF_FUNDS_MESSAGE = "Trợ lý Nhịp tạm hết ngân sách AI, Nhịp sẽ mở lại sớm."
 
 
 def _provider_out_of_funds(exc: BaseException) -> bool:

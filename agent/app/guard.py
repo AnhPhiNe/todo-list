@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
 from datetime import date
 from typing import Any
 
@@ -17,7 +16,6 @@ from .tools import (
     MAX_OPS,
     SERIES_OPS,
     Ctx,
-    destination_of,
     duplicate_draft,
     forget_error,
     label_args,
@@ -26,7 +24,6 @@ from .tools import (
     remember_error,
     run_tool,
     slot_flags,
-    target_error,
     update_flags,
     update_task_error,
 )
@@ -60,18 +57,6 @@ def _is_valid_date(v: Any) -> bool:
         return False
 
 
-def start_in_digits(message: str, start: int) -> bool:
-    """Giờ "người dùng chọn" phải có trong chữ số người dùng gõ: 21:00 là "21" hoặc "9"; 8:45 cũng có thể là "9 kém 15".
-    Câu không có số nào (giờ nói bằng chữ, "bảy giờ tối") thì không kiểm được: tin mô hình. Không đọc chữ tiếng Việt."""
-    said = Counter({n: c for n, c in memory.digit_tokens(message).items() if n <= 24})
-    if not said:
-        return True
-    if any(said[h] for h in memory.hour_forms(start)):
-        return True
-    minute = start % 60
-    return bool(minute and said[60 - minute] and any(said[h] for h in memory.hour_forms(start + 60 - minute)))
-
-
 def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
     """peer_ids tính lại trên ảnh chụp sạch (chỉ có khi có việc cùng tên), không tin danh sách có sẵn."""
     ids = [p.id for p in peers(ctx, t)]
@@ -81,17 +66,16 @@ def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
 def _validate_ops(
     snap: Snapshot,
     ops: list[Op],
-    user_message: str,
     slots: dict[str, set[tuple[str, int, int]]],
 ) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
     Phát lại từng đề xuất trên một ảnh chụp sạch; cái nào sai (loại lạ, id không có, vi phạm thật như ngày đã qua hay
     ngoài lưới Lịch, trùng việc) bị bỏ kèm lý do. Mọi cờ (after_due, breaks_rule, conflicts, over_capacity, off_hours,
-    long_duration) được tính lại ở đây, không tin cờ có sẵn. Trùng giờ và quá tải chỉ được thành cờ khi đề xuất đánh dấu
-    user_specified (người dùng nói rõ giờ đó, và giờ đó có trong chữ số họ gõ); còn lại vẫn là lỗi.
+    long_duration) được tính lại ở đây, không tin cờ có sẵn. Trùng giờ và quá tải chỉ được thành cờ khi mô hình đánh dấu
+    user_specified (người dùng nói rõ giờ đó, kể cả "30 phút nữa"); còn lại vẫn là lỗi. Mã không đọc câu chữ để đoán điều này.
     """
-    ctx = Ctx(snap=snap, user_message=user_message)
+    ctx = Ctx(snap=snap)
     kept: list[Op] = []
     notes: list[str] = []
     seen_tasks: set[str] = set()
@@ -102,15 +86,10 @@ def _validate_ops(
         t = None
         flags: dict[str, Any] = {}
         user_specified = a.get("user_specified") is True
-        if user_specified and _is_int(a.get("start")) and not start_in_digits(user_message, a["start"]):
-            # Mô hình gắn "người dùng chọn" cho một giờ không có trong lời họ: xét như giờ tự chọn (chặt hơn).
-            user_specified = False
-            a = {k: v for k, v in a.items() if k != "user_specified"}
-            op = op.model_copy(update={"args": a})
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
         elif op.type in SERIES_OPS or op.type == "update_series":
-            trial = Ctx(snap=snap, ops=list(ctx.ops), user_message=user_message, reviewed_slots=slots.setdefault(op.id, set()))
+            trial = Ctx(snap=snap, ops=list(ctx.ops), reviewed_slots=slots.setdefault(op.id, set()))
             name = f"propose_{op.type}"
             # Stored ops also carry preview flags and original values. Only replay tool input fields.
             result = run_tool(trial, name, {key: value for key, value in a.items() if key in BY_NAME[name].args.model_fields})
@@ -144,11 +123,6 @@ def _validate_ops(
             elif "original_date" in a and (a.get("original_date") != t.date or a.get("original_start") != t.start):
                 err = "điều kiện ngày giờ gốc không khớp với việc"
             if not err and t:
-                # bất biến 1 và 3 phát lại trên ảnh chụp sạch: kế hoạch tuần mang cờ group (chọn cả nhóm cùng tên)
-                kind = "plan" if "group" in a else op.type
-                found = target_error(ctx, kind, t.id, a.get("group") is True, destination_of(op.type, a))
-                err = found["error"] if found else None
-            if not err and t:
                 task_seen = t.id
                 a = _with_peers(ctx, a, t)
                 op = op.model_copy(update={"args": a})
@@ -156,8 +130,6 @@ def _validate_ops(
             err, t = update_task_error(ctx, a)
             if not err and t and t.id in seen_tasks:
                 err = "hai đề xuất cho cùng một việc"
-            if not err and t and (found := target_error(ctx, "update_task", t.id, False, destination_of(op.type, a))):
-                err = found["error"]
             if not err and t:
                 a = _with_peers(ctx, a, t)
                 op = op.model_copy(update={"args": a})
@@ -252,11 +224,10 @@ def _validate_ops(
 def guard_ops(
     snap: Snapshot,
     ops: list[Op],
-    user_message: str = "",
 ) -> tuple[list[Op], list[str]]:
     # Reuse the exact occurrence intervals visited by validation; never replay the full plan per rule.
     slots: dict[str, set[tuple[str, int, int]]] = {}
-    kept, notes = _validate_ops(snap, ops, user_message, slots)
+    kept, notes = _validate_ops(snap, ops, slots)
     rules = [Memory.model_validate({**op.args, "id": op.id}) for op in kept if op.type == "remember" and op.args.get("rule")]
     if not rules:
         return kept, notes

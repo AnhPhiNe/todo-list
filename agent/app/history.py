@@ -1,4 +1,4 @@
-"""Lịch sử chat: đổi lịch sử của app thành tin nhắn, lời người dùng để đối chiếu, thẻ cũ còn chờ duyệt."""
+"""Lịch sử chat: đổi lịch sử của app thành tin nhắn, tìm thẻ cũ còn chờ duyệt, lấy câu trả lời của lượt."""
 
 from __future__ import annotations
 
@@ -10,9 +10,6 @@ from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 PENDING_MARK = "[Kết quả: người dùng chưa duyệt"
 # Mã mục trên thẻ chưa duyệt do app ghi: "[Kết quả: người dùng chưa duyệt …: 12.op1: Xếp … | 12.op2: …]"
 _PENDING_ITEM = re.compile(r"(\d+\.op\d+): ([^|\]]*)")
-# Câu trả lời ngắn ("Buổi tối cơ", "thêm 1 cái nữa") cho câu hỏi hay thẻ chưa duyệt của lượt trước mang theo câu người dùng
-# ngay trước làm user_message. Đếm từ, không đọc chữ.
-SHORT_REPLY_WORDS = 6
 
 
 def history_message(role: str, content: str) -> AnyMessage:
@@ -22,43 +19,6 @@ def history_message(role: str, content: str) -> AnyMessage:
 def history_messages(history: list[dict[str, Any]]) -> list[AnyMessage]:
     """Mười lượt gần nhất. Trường pending của app cũ (bản ghi câu hỏi chờ xác nhận, v26–v28) bị bỏ qua."""
     return [history_message(t["role"], t["content"]) for t in history[-10:]]
-
-
-def _previous_turn(messages: list[AnyMessage]) -> tuple[HumanMessage, AIMessage] | None:
-    """(câu người dùng, câu trả lời) của lượt ngay trước lượt hiện tại, hoặc None."""
-    humans = [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
-    if not humans or humans[-1] < 2:
-        return None
-    current = humans[-1]
-    said, reply = messages[current - 2], messages[current - 1]
-    if not isinstance(said, HumanMessage) or not isinstance(reply, AIMessage) or reply.tool_calls:
-        return None
-    return said, reply
-
-
-def current_text(messages: list[AnyMessage]) -> str:
-    said = [text_of(m.content) for m in messages if isinstance(m, HumanMessage)]
-    return said[-1] if said else ""
-
-
-def open_request(messages: list[AnyMessage]) -> str:
-    """Câu người dùng của lượt trước khi câu hiện tại là câu trả lời ngắn cho câu hỏi hay thẻ chưa duyệt của lượt đó."""
-    current = current_text(messages)
-    previous = _previous_turn(messages)
-    if not previous or len(current.split()) > SHORT_REPLY_WORDS:
-        return ""
-    said, reply = previous
-    text = text_of(reply.content)
-    asked = PENDING_MARK in text or text.split("[Kết quả:", 1)[0].rstrip().endswith("?")
-    return text_of(said.content) if asked else ""
-
-
-def user_text(messages: list[AnyMessage]) -> str:
-    """Lời người dùng mà đề xuất được đối chiếu: câu hiện tại, nối sau câu trước khi đây là câu trả lời ngắn cho nó.
-    Lời của Trợ lý không bao giờ được tính."""
-    previous = open_request(messages)
-    current = current_text(messages)
-    return f"{previous} {current}" if previous else current
 
 
 def pending_cards(messages: list[AnyMessage]) -> dict[str, str]:

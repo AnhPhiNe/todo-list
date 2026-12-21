@@ -62,7 +62,7 @@ async def test_buoc_kiem_cuoi_bo_de_xuat_thi_noi_them_vao_cau_tra_loi(snap, monk
     """Câu trả lời do mô hình viết trước khi mã kiểm lại: bỏ đề xuất nào thì nối một dòng lưu ý vào đúng câu đó, không nhân đôi."""
     import app.graph as graph
 
-    def dropping(snapshot, ops, user_message=""):
+    def dropping(snapshot, ops):
         return (ops[:1] if keep else []), ["Bỏ đề xuất “x”: lỗi"]
 
     monkeypatch.setattr(graph, "guard_ops", dropping)

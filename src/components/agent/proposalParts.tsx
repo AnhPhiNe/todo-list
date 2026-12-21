@@ -29,14 +29,16 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
 /** Các việc chưa xong cùng tên với việc được chọn (máy chủ gắn peer_ids): dòng ghi thêm trường phân biệt. */
 export const peerIdsOf = (o: AgentOp): string[] =>
   Array.isArray(o.args.peer_ids) ? o.args.peer_ids.filter((x): x is string => typeof x === 'string') : [];
+/** Mục nhắm một trong các việc cùng tên mà không phải chọn cả nhóm: người dùng tự tích sau khi xem đúng việc. */
+export const isTwinPick = (o: AgentOp) => peerIdsOf(o).length > 0 && o.args.group !== true;
 /** Điều cần nhớ là luật giờ / ngày nghỉ: tự áp lên mọi lần xếp sau này. */
 export const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.args.rule);
 
 /**
  * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi, dừng cả chuỗi hay nghỉ các buổi trong khoảng ngày), sau hạn chót,
  * trái điều đã nhớ, trùng giờ, giờ nằm ngoài buổi người dùng vừa nói, mọi điều cần nhớ (lưu lâu dài, kể cả khi đó là câu trả lời
- * ngắn kiểu "Có"/"Không"), đánh dấu xong hay xóa một trong các việc cùng tên, hoặc việc cùng tên được chọn mà không có số
- * người dùng gõ để đối chiếu (máy chủ gắn pick_unconfirmed).
+ * ngắn kiểu "Có"/"Không"), hoặc mọi thao tác trên một trong các việc cùng tên (có peer_ids, trừ khi chọn cả nhóm "xếp tất cả":
+ * group). Trợ lý tự chọn giữa các việc cùng tên nên người dùng xem ngày giờ, thời lượng rồi tự tích.
  * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp (xem `groupPickable`).
  */
 export const needsOptIn = (o: AgentOp) => Boolean(
@@ -46,8 +48,7 @@ export const needsOptIn = (o: AgentOp) => Boolean(
     || (o.type === 'update_series' && (o.args.stop === true || o.args.skip_dates != null))
     || afterDue(o) || breaksRule(o) || conflictsOf(o).length
     || o.type === 'remember' || Boolean(o.args.outside_window)
-    || ((o.type === 'complete' || (o.type === 'update_task' && o.args.discard != null)) && peerIdsOf(o).length > 0)
-    || o.args.pick_unconfirmed === true,
+    || isTwinPick(o),
 );
 /** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
 export const goneReason = (p: Proposal, o: AgentOp): string => p.superseded?.[o.id] ?? '';
@@ -301,7 +302,7 @@ export function RuleNote({ o }: { o: AgentOp }) {
   if (typeof a.outside_window === 'string' && a.outside_window) checks.push(`Giờ này nằm ngoài ${a.outside_window} bạn đã nói: tích nếu đúng ý.`);
   if (isRuleMemory(o)) checks.push('Luật này tự áp cho mọi lần xếp sau: xem khoảng giờ bị chặn rồi tích.');
   else if (o.type === 'remember') checks.push('Trợ lý sẽ nhớ điều này cho các lần sau: tích nếu đúng ý bạn.');
-  if (peerIdsOf(o).length && (o.type === 'complete' || o.args.discard != null || o.args.pick_unconfirmed === true)) {
+  if (isTwinPick(o)) {
     checks.push('Có việc cùng tên: xem ngày giờ, thời lượng rồi tích.');
   }
   if (!broke && !due && !clash.length && !notes.length && !checks.length) return null;

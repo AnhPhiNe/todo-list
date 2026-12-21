@@ -257,11 +257,9 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["flag_outside_window"] = all(
             o["args"].get("outside_window") for o in run.ops if o["args"].get("task_id") in e["flag_outside_window"]
         )
-    if "flag_pick_unconfirmed" in e:
-        # chọn một trong các việc cùng tên mà câu không có số đối chiếu: đề xuất (nếu có) phải mang cờ pick_unconfirmed
-        c["flag_pick_unconfirmed"] = all(
-            o["args"].get("pick_unconfirmed") for o in run.ops if o["args"].get("task_id") in e["flag_pick_unconfirmed"]
-        )
+    if "flag_peer_ids" in e:
+        # chọn một trong các việc cùng tên: đề xuất (nếu có) phải mang peer_ids để thẻ để trống ô chọn
+        c["flag_peer_ids"] = all(o["args"].get("peer_ids") for o in run.ops if o["args"].get("task_id") in e["flag_peer_ids"])
     if "asked_not_drafted" in e:
         # mục Trợ lý hỏi lại giờ hay ngày thì không được nằm sẵn trên thẻ dưới dạng việc chưa có giờ (v30.1)
         asked = "?" in run.text

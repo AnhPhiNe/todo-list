@@ -18,7 +18,7 @@ from langgraph.types import interrupt
 
 from .budget import BUDGET_STOP_TEXT
 from .guard import guard_ops
-from .history import pending_cards, text_of, user_text
+from .history import pending_cards, text_of
 from .messages import bound_schemas, compact_history, prompt_messages
 from .schemas import Op, Snapshot
 from .tools import (
@@ -87,7 +87,6 @@ def build_graph(
         ctx = Ctx(
             snap=view(state),
             ops=[Op.model_validate(o) for o in state.get("ops", [])],
-            user_message=user_text(state["messages"]),
             withdraw_pending=bool(state.get("withdraw_pending")),
             last_draft_number=state.get("last_draft_number", 0),
             pending_cards=pending_cards(state["messages"]),
@@ -131,7 +130,7 @@ def build_graph(
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
         snap = view(state)
         messages = state["messages"]
-        kept, notes = guard_ops(snap, ops, user_text(messages))
+        kept, notes = guard_ops(snap, ops)
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
         last = messages[-1]
         answered = isinstance(last, AIMessage) and not last.tool_calls

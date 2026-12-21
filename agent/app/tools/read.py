@@ -189,9 +189,6 @@ def match_score(query: str, title: str) -> float:
 
 
 MIN_MATCH = 0.5
-# Trước khi thêm việc: chỉ đưa việc trùng phần lớn chữ (tên ngắn chung một động từ như "Gọi cho mẹ" / "Gọi điện…" thì không),
-# để không thêm một vòng gọi công cụ cho mọi việc mới
-SIMILAR_ADD_MATCH = 0.75
 
 
 def _active_series(ctx: Ctx, a: GetTasksArgs, query: str | None) -> list[dict[str, Any]]:
@@ -237,19 +234,6 @@ def _name_score(query: str, names: list[str]) -> float:
     """Độ khớp của query với tên việc: cụm con liền (bỏ dấu) hoặc tỉ lệ từ khớp (match_score)."""
     key = norm(query)
     return max((1.25 if key and f" {key} " in f" {norm(name)} " else match_score(query, name) for name in names), default=0.0)
-
-
-def similar_open_tasks(ctx: Ctx, title: str) -> list[Task]:
-    """Việc chưa xong (không tính việc có giờ đã qua) có tên khớp như get_tasks tìm: chỉ để mô hình xem và tự quyết khi
-    định thêm việc mới, mã không tự cho là trùng."""
-    scored = [
-        (score, t)
-        for t in ctx.snap.tasks
-        if t.status != "done"
-        and not (t.status == "scheduled" and t.date and t.date < ctx.snap.today)
-        and (score := _name_score(title, [t.title])) >= SIMILAR_ADD_MATCH
-    ]
-    return [t for _, t in sorted(scored, key=lambda x: -x[0])]
 
 
 def _fallback_order(ctx: Ctx, t: Task) -> tuple[int, int, int]:

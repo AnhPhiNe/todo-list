@@ -115,17 +115,17 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     const pref = typed('remember', { text: 'Thích làm buổi sáng' });
     const complete = typed('complete', { task_id: 'gm2', peer_ids: ['gm1'] });
     const lone = typed('complete', { task_id: 't1' });
-    const pickedMove = typed('move', { task_id: 'gm2', date: '2026-11-23', start: 540, peer_ids: ['gm1'], pick_unconfirmed: true });
-    const checkedMove = typed('move', { task_id: 'gm2', date: '2026-11-23', start: 540, peer_ids: ['gm1'] });
+    const twinMove = typed('move', { task_id: 'gm2', date: '2026-11-23', start: 540, peer_ids: ['gm1'] });
+    const groupMove = typed('schedule', { task_id: 'gm2', date: '2026-11-23', start: 540, peer_ids: ['gm1'], group: true });
     const plainMove = typed('move', { task_id: 't1', date: '2026-11-23', start: 540 });
-    expect([rule, pref, complete, lone, pickedMove, checkedMove, plainMove].map(needsOptIn)).toEqual([true, true, true, false, true, false, false]);
+    expect([rule, pref, complete, lone, twinMove, groupMove, plainMove].map(needsOptIn)).toEqual([true, true, true, false, true, false, false]);
     const ids = initialChoice({ threadId: 't', version: 'v', state: 'pending', ops: [{ ...rule, id: 'r' }, { ...pref, id: 'p' }, { ...plainMove, id: 'm' }] });
     expect([...ids]).toEqual(['m']);
     render(
       <>
         <RuleNote o={rule} />
         <RuleNote o={pref} />
-        <RuleNote o={pickedMove} />
+        <RuleNote o={twinMove} />
       </>,
     );
     expect(screen.getByText(/tự áp cho mọi lần xếp sau/)).toBeInTheDocument();

@@ -83,9 +83,7 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
     rule = args.get("rule")
     if rule:
         parsed = Rule.model_validate(rule)
-        if err := memory.rule_error(parsed) or memory.rule_digits_error(
-            parsed, ctx.user_message, args.get("text") or "", (start_date, end_date)
-        ):
+        if err := memory.rule_error(parsed) or memory.rule_text_error(parsed, args.get("text") or ""):
             return f"Luật không hợp lệ: {err}."
     rep = args.get("replaces")
     if rep and not _memory(ctx, rep):

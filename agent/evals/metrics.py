@@ -70,7 +70,7 @@ SEMANTIC_CHECKS = (
     "flag_after_due",
     "flag_breaks_rule",
     "flag_outside_window",
-    "flag_pick_unconfirmed",
+    "flag_peer_ids",
 )
 INFRA_ERROR = re.compile(
     r"no credits|insufficient[_ ]quota|exceeded your current quota|spend limit|billing|rate[ _-]?limit|too many requests|\b429\b|"
@@ -321,18 +321,13 @@ def passed(run: Row) -> bool:
 
 def revalidate(case: dict[str, Any], run: Row) -> list[dict[str, Any]]:
     """Replay the proposed ops through graph.guard_ops on the case snapshot. One entry per op: unchanged or why not."""
-    from langchain_core.messages import HumanMessage
-
     from app.guard import guard_ops
-    from app.history import history_messages, user_text
     from app.schemas import Op
 
     out = []
     try:
-        history = history_messages(case.get("history", []))
-        messages = [*history, HumanMessage(case["message"])]
         ops = [Op.model_validate(o) for o in run.get("ops") or []]
-        kept, notes = guard_ops(snapshot_for(case), ops, user_text(messages))
+        kept, notes = guard_ops(snapshot_for(case), ops)
     except Exception as ex:  # noqa: BLE001 - a replay failure is a result, not a crash
         return [
             {"op_id": o.get("id"), "type": o.get("type"), "unchanged": False, "reason": f"{type(ex).__name__}: {ex}"[:160]}

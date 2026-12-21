@@ -88,15 +88,14 @@ def test_sua_mot_viec_hai_lan_thi_gop(snap):
 
 def test_gio_nguoi_dung_noi_ngoai_khung_da_khai_co_co(snap):
     # buổi người dùng khai do mô hình hiểu và truyền qua task_period; mã chỉ so giờ với buổi đó
-    said = "chiều mai xếp đọc sách, à 7h nhé"
-    cx = Ctx(snap=snap, user_message=said)
+    cx = Ctx(snap=snap)
     args = {"task_id": "t3", "date": "2026-11-23", "start": 420, "user_specified": True, "task_period": "chieu"}
     out = run_tool(cx, "propose_schedule", args)
     assert out["ok"] and out["outside_window"] == "13:00–18:00" and "outside_window" in out["note"]
-    kept, _ = guard_ops(snap, cx.ops, said)
+    kept, _ = guard_ops(snap, cx.ops)
     assert kept[0].args["outside_window"] == "13:00–18:00" and kept[0].risk == "medium"
     # trong khung thì không có cờ
-    cx2 = Ctx(snap=snap, user_message="chiều mai 15h")
+    cx2 = Ctx(snap=snap)
     assert "outside_window" not in run_tool(cx2, "propose_schedule", {**args, "start": 900})
 
 
@@ -284,17 +283,14 @@ def test_guard_op_loi_khong_chan_oan_op_hop_le_va_tinh_lai_after_due(snap):
     assert kept[2].args["after_due"] == "2026-11-24" and kept[2].risk == "medium"
 
 
-def test_chon_viec_cung_ten_khong_co_so_doi_chieu_thi_de_trong(snap):
+def test_chon_viec_cung_ten_mang_peer_ids(snap):
     from app.schemas import Task as T_
 
     snap.tasks += [
         T_(id="gm1", title="Gọi mẹ", label_id="canhan", duration=15, status="inbox"),
         T_(id="gm2", title="Gọi mẹ", label_id="canhan", duration=30, status="inbox"),
     ]
-    # "lúc 9h mai": số 9 là giờ đích, không nói gì về việc nguồn; mô hình chọn bản 30 phút thì thẻ để trống ô chọn
-    cx = Ctx(snap=snap, user_message="Xếp gọi mẹ lúc 9h mai")
+    # mô hình chọn bản 30 phút: đề xuất mang peer_ids nên thẻ để trống ô chọn, mã không đọc câu người dùng
+    cx = Ctx(snap=snap)
     args = {"task_id": "gm2", "date": "2026-11-23", "start": 540}
-    assert run_tool(cx, "propose_schedule", args)["ok"] and cx.ops[0].args["pick_unconfirmed"] is True
-    # người dùng gõ "30 phút": số khớp trường của việc được chọn, thẻ tích sẵn được
-    cx2 = Ctx(snap=snap, user_message="Xếp gọi mẹ 30 phút lúc 9h mai")
-    assert run_tool(cx2, "propose_schedule", args)["ok"] and "pick_unconfirmed" not in cx2.ops[0].args
+    assert run_tool(cx, "propose_schedule", args)["ok"] and cx.ops[0].args["peer_ids"] == ["gm1"]

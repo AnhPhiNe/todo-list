@@ -460,7 +460,7 @@ async def test_openai_out_of_funds_refunds_with_clear_message(priced, ledger, sn
     ticket = _ticket()
     events = await _drain(_turn(TwoMeasuredThen(broke), snap, ticket, "t-funds"))
     err = next(d for ev, d in events if ev == "error")
-    assert err["code"] == "ai_out_of_funds" and "còn nguyên" in err["message"]
+    assert err["code"] == "ai_out_of_funds" and "hết ngân sách AI" in err["message"]
     assert ledger.settles[-1]["refund"] is True
     assert [d for ev, d in events if ev == "quota"][-1]["remaining"] == 5
 

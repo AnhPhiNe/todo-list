@@ -97,39 +97,41 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
   describe('1. same-title tasks', () => {
     const moms = (data: ReturnType<typeof emptyData>) => { data.tasks = [task('gm1', 'Gọi mẹ', 15), task('gm2', 'Gọi mẹ', 30)]; };
 
-    it('no number names the task: the pick reaches the card unticked and nothing is saved until ticked', () => withScenario('sameTitleGuess', moms, async run => {
+    it('a pick among same-title tasks reaches the card unticked and nothing is saved until ticked', () => withScenario('sameTitleGuess', moms, async run => {
       await run.ask('Xếp gọi mẹ lúc 9h sáng mai');
       expect(failedSteps()).toHaveLength(0);
-      expect(run.reply().proposal?.ops).toMatchObject([{ type: 'schedule', args: { task_id: 'gm1', peer_ids: ['gm2'], pick_unconfirmed: true } }]);
+      expect(run.reply().proposal?.ops).toMatchObject([{ type: 'schedule', args: { task_id: 'gm1', peer_ids: ['gm2'] } }]);
       expect(rows()[0]).not.toBeChecked();
       expect(screen.getByRole('button', { name: 'Duyệt' })).toBeDisabled();
       expect(tasks().map(t => t.status)).toEqual(['inbox', 'inbox']);
       expect(useStore.getState().history).toHaveLength(0);
     }));
 
-    it('duration in the user words: the named task is scheduled, the twin is untouched', () => withScenario('sameTitleNumbers', moms, async run => {
+    it('the user ticks the twin the assistant picked: that task is scheduled, the other is untouched', () => withScenario('sameTitleNumbers', moms, async run => {
       await run.ask('Xếp gọi mẹ 15 phút lúc 9h sáng mai');
       expect(failedSteps()).toHaveLength(0);
       expect(run.reply().proposal?.ops).toMatchObject([{ type: 'schedule', args: { task_id: 'gm1', date: tomorrow, start: 540, duration: 15, peer_ids: ['gm2'] } }]);
       const pick = rows()[0];
-      expect(pick).toBeChecked();
+      expect(pick).not.toBeChecked();
+      fireEvent.click(pick);
       await approve(run);
       expect(run.decisions[0]).toMatchObject([{ accept: true, applied: true }]);
       expect(eventsOf(tasks(), tomorrow)).toMatchObject([{ id: 'gm1', start: 540, duration: 15 }]);
       expect(tasks().find(t => t.id === 'gm2')).toMatchObject({ status: 'inbox', duration: 30 });
     }));
 
-    it('source date in the user words: the dated task moves, the other keeps its slot', () => withScenario('sameTitleDate', data => {
+    it('the assistant picks the twin by its date: once ticked it moves, the other keeps its slot', () => withScenario('sameTitleDate', data => {
       data.tasks = [
         task('b1', 'Nộp báo cáo', 30, { status: 'scheduled', date: tomorrow, start: 1080 }),
         task('b2', 'Nộp báo cáo', 30, { status: 'scheduled', date: '2026-12-12', start: 1080 }),
       ];
     }, async run => {
       await run.ask('Dời Nộp báo cáo ngày 12 sang 9h sáng ngày 14');
-      expect(failedSteps().map(step => step.tool)).toEqual(['propose_schedule']); // the first pick was the other twin
-      expect(run.reply().proposal?.ops).toMatchObject([{ type: 'move', args: { task_id: 'b2', original_date: '2026-12-12', date: '2026-12-14', start: 540 } }]);
+      expect(failedSteps()).toHaveLength(0);
+      expect(run.reply().proposal?.ops).toMatchObject([{ type: 'move', args: { task_id: 'b2', original_date: '2026-12-12', date: '2026-12-14', start: 540, peer_ids: ['b1'] } }]);
       const pick = rows()[0];
-      expect(pick).toBeChecked();
+      expect(pick).not.toBeChecked();
+      fireEvent.click(pick);
       await approve(run);
       expect(tasks().find(t => t.id === 'b2')).toMatchObject({ date: '2026-12-14', start: 540 });
       expect(tasks().find(t => t.id === 'b1')).toMatchObject({ date: tomorrow, start: 1080 });
@@ -137,7 +139,7 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
   });
 
   describe('2. remembered rules', () => {
-    it('an hour other than the user digits: no card, no rule stored', () => withScenario('ruleWrongHour', () => {}, async run => {
+    it('rule text and rule hour disagree: no card, no rule stored', () => withScenario('ruleWrongHour', () => {}, async run => {
       await run.ask('Từ giờ đừng xếp việc sau 21h nhé');
       noCard();
       expect(failedSteps().map(step => step.tool)).toEqual(['propose_remember']);
@@ -159,14 +161,13 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
     }));
   });
 
-  describe('3. a time the user never wrote', () => {
-    it('loses the user-choice mark, so the guard treats it as a time the assistant chose', () => withScenario('unsaidTime', data => {
+  describe('3. a relative time the user said', () => {
+    it('keeps the user-choice mark the model set; the code does not read the wording', () => withScenario('relativeTime', data => {
       data.tasks = [task('review', 'Ôn bài', 60)];
     }, async run => {
-      await run.ask('Xếp ôn bài 17h hôm nay');
+      await run.ask('Xếp ôn bài một tiếng nữa nhé');
       const [op] = run.reply().proposal!.ops;
-      expect(op).toMatchObject({ type: 'schedule', args: { task_id: 'review', start: 1080 } });
-      expect(op.args).not.toHaveProperty('user_specified');
+      expect(op).toMatchObject({ type: 'schedule', args: { task_id: 'review', start: 1080, user_specified: true } });
     }));
   });
 

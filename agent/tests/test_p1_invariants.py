@@ -1,4 +1,4 @@
-"""Bất biến 1–3 (gói P1), kiểm bằng cấu trúc: trường đã lưu, chữ trong tên/biệt danh, chữ số trong lời người dùng.
+"""Bất biến 1–3 (gói P1), kiểm bằng cấu trúc: trường đã lưu, tên trùng hệt, luật đã nhớ. Mã không đọc câu người dùng.
 
 Mỗi ca dưới đây là một lỗ hổng bài rà soát độc lập đã tái hiện (repro.py, repro2.py): trước bản sửa đều ok:true.
 """
@@ -37,78 +37,57 @@ def _asks(result):
 # ------------------------------------------------------------------ bất biến 1: việc cùng tên
 
 
-def test_s1a_identical_titles_without_numbers_reach_the_card_unticked(snap):
+def test_s1a_identical_titles_carry_peer_ids_so_the_card_leaves_them_unticked(snap):
+    """Mô hình chọn việc; mã không đọc câu. Việc có bản cùng tên luôn mang peer_ids: thẻ để trống ô chọn, app kiểm lại tập này."""
     snap = _moms(snap)
     slot = {"date": TOMORROW, "start": "09:00"}
-    for tid in ("gm1", "gm2"):
-        for message, tool, args in [
-            ("Xếp gọi mẹ vào 9h mai", "propose_schedule", {"task_id": tid, **slot}),
-            ("Xong việc gọi mẹ rồi", "propose_complete", {"task_id": tid}),
-            ("Xóa việc gọi mẹ", "propose_update_task", {"task_id": tid, "discard": "task"}),
+    for tid, other in (("gm1", "gm2"), ("gm2", "gm1")):
+        for tool, args in [
+            ("propose_schedule", {"task_id": tid, **slot}),
+            ("propose_complete", {"task_id": tid}),
+            ("propose_update_task", {"task_id": tid, "discard": "task"}),
         ]:
-            ctx = Ctx(snap=snap, user_message=message)
-            assert run_tool(ctx, tool, args)["ok"] and ctx.ops[0].args["pick_unconfirmed"] is True
-    found = run_tool(Ctx(snap=snap, user_message="Xếp gọi mẹ"), "get_tasks", {"query": "gọi mẹ"})
+            ctx = Ctx(snap=snap)
+            assert run_tool(ctx, tool, args)["ok"] and ctx.ops[0].args["peer_ids"] == [other]
+            assert "pick_unconfirmed" not in ctx.ops[0].args
+    found = run_tool(Ctx(snap=snap), "get_tasks", {"query": "gọi mẹ"})
     groups = {row["id"]: row.get("same_title_group") for row in found["tasks"]}
     assert groups["gm1"] == groups["gm2"] is not None and "hỏi lại" in found["note"]
 
 
-def test_s1a_numbers_naming_the_other_twin_ask_and_naming_the_pick_carry_peers(snap):
+def test_s1a_complete_of_a_twin_names_distinguishing_fields(snap):
     snap = _moms(snap)
-    assert _asks(run_tool(Ctx(snap=snap, user_message="Xong việc gọi mẹ 30 phút rồi"), "propose_complete", {"task_id": "gm1"}))
-    ctx = Ctx(snap=snap, user_message="Xong việc gọi mẹ 15 phút rồi")
+    ctx = Ctx(snap=snap)
     result = run_tool(ctx, "propose_complete", {"task_id": "gm1"})
     assert result["preview"] == "Đánh dấu xong “Gọi mẹ” (chưa có ngày · 15 phút · Cá nhân)"
     op = ctx.ops[0]
-    assert op.risk == "medium" and op.args["peer_ids"] == ["gm2"] and "pick_unconfirmed" not in op.args
+    assert op.risk == "medium" and op.args["peer_ids"] == ["gm2"]
     assert (op.args["original_date"], op.args["original_start"]) == (None, None)
 
 
-def test_s1b_past_identical_task_is_confirmed_by_its_date(snap):
-    ctx = Ctx(snap=snap, user_message="Dời việc gọi điện cho khách sang 9h mai")
-    assert run_tool(ctx, "propose_schedule", {"task_id": "t212", "date": TOMORROW, "start": "09:00"})["ok"]
-    assert ctx.ops[0].args["pick_unconfirmed"] is True
-    ctx = Ctx(snap=snap, user_message="Dời việc gọi điện cho khách ngày 11 sang 9h mai")
-    assert run_tool(ctx, "propose_schedule", {"task_id": "t212", "date": TOMORROW, "start": "09:00"})["ok"]
-    assert "pick_unconfirmed" not in ctx.ops[0].args
-
-
-def test_s1c_week_plan_single_pick_of_identical_titles(snap):
+def test_s1c_week_plan_single_pick_of_identical_titles_carries_peers(snap):
     snap = _moms(snap)
     plan = {"date_from": TOMORROW, "date_to": "2026-11-27"}
-    ctx = Ctx(snap=snap, user_message="Xếp gọi mẹ 15 phút vào tuần sau")
-    assert _asks(run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["gm2"]})) and not ctx.ops
-    ctx = Ctx(snap=snap, user_message="Xếp gọi mẹ vào tuần sau")
+    ctx = Ctx(snap=snap)
     assert len(run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["gm2"]})["placed"]) == 1
-    assert ctx.ops[0].args["pick_unconfirmed"] is True
-    # cả nhóm: không cần chọn
-    ctx = Ctx(snap=snap, user_message="Xếp gọi mẹ vào tuần sau")
+    assert ctx.ops[0].args["peer_ids"] == ["gm1"] and ctx.ops[0].args["group"] is False
+    # cả nhóm: group=true
+    ctx = Ctx(snap=snap)
     assert len(run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["gm1", "gm2"]})["placed"]) == 2
+    assert all(op.args["group"] is True for op in ctx.ops)
 
 
-def test_s1d_destination_day_never_selects_the_source_occurrence(snap):
-    snap.task_series = [TaskSeries.model_validate(SERIES)]
-    snap.supports_series = True
-    ctx = Ctx(snap=snap, user_message="Dời buổi học tiếng Anh thứ 3 tuần này sang thứ 5 lúc 20h")
-    move = {"date": "2026-11-26", "start": "20:00", "user_specified": True}
-    # mô hình đưa id buổi thứ 5 (ngày đích) thay vì buổi thứ 3
-    assert _asks(run_tool(ctx, "propose_schedule", {"task_id": "eng:2026-11-26", **move}))
-    assert run_tool(ctx, "propose_schedule", {"task_id": "eng:2026-11-24", **move})["ok"]
-
-
-def test_s1e_guard_replays_the_digit_check_and_recomputes_peers(snap):
+def test_s1e_guard_recomputes_peers_on_a_clean_snapshot(snap):
     snap = _moms(snap)
     args = {"task_id": "gm2", "title": "Gọi mẹ", "date": TOMORROW, "start": 540, "duration": 30, "peer_ids": []}
     forged = Op(id="op1", type="schedule", args=args, preview="Xếp “Gọi mẹ”", risk="low")
-    kept, notes = guard_ops(snap, [forged], "Xếp gọi mẹ 15 phút vào 9h mai")
-    assert not kept and notes
-    kept, notes = guard_ops(snap, [forged], "Xếp gọi mẹ 30 phút vào 9h mai")
+    kept, notes = guard_ops(snap, [forged])
     assert [op.args["peer_ids"] for op in kept] == [["gm1"]] and not notes
 
 
 def test_guard_rejects_complete_whose_original_time_changed(snap):
     args = {"task_id": "t20", "title": "x", "original_date": "2026-11-21", "original_start": 840}
-    kept, notes = guard_ops(snap, [Op(id="op1", type="complete", args=args, preview="Xong")], "Xong gọi điện chốt tiến độ")
+    kept, notes = guard_ops(snap, [Op(id="op1", type="complete", args=args, preview="Xong")])
     assert not kept and notes
 
 
@@ -116,7 +95,7 @@ def test_guard_rejects_complete_whose_original_time_changed(snap):
 
 
 def _remember(snap, message, **args):
-    ctx = Ctx(snap=snap, user_message=message)
+    ctx = Ctx(snap=snap)
     return run_tool(ctx, "propose_remember", {"text": message, **args}), ctx
 
 
@@ -157,10 +136,11 @@ def test_day_specific_no_before_is_stored_with_days(snap):
     assert violation([m], "2026-11-27", 540, 30) is None  # thứ 6
 
 
-def test_guard_replays_the_rule_digit_check(snap):
+def test_guard_replays_the_rule_text_check(snap):
+    # text của luật ghi 21h nhưng luật là 22:00: hai trường do mô hình viết không khớp nhau
     said = "Từ giờ đừng xếp việc sau 21h nhé"
     args = {"text": said, "kind": "rule", "rule": {"type": "no_after", "end": 1320}}
-    kept, notes = guard_ops(snap, [Op(id="op1", type="remember", args=args, preview="Ghi nhớ")], said)
+    kept, notes = guard_ops(snap, [Op(id="op1", type="remember", args=args, preview="Ghi nhớ")])
     assert not kept and notes
 
 
@@ -193,25 +173,18 @@ def _yoga(snap):
 
 def test_same_day_move_of_one_occurrence_is_not_a_same_title_pick(snap):
     """SR03: các buổi cùng chuỗi khác nhau ở ngày (thẻ nêu ngày giờ gốc), không phải việc cùng tên cần đối chiếu."""
-    ctx = Ctx(snap=_yoga(snap), user_message="Riêng thứ 4 này lớp Yoga lùi sang 19h nhé, các tuần khác giữ nguyên")
+    ctx = Ctx(snap=_yoga(snap))
     result = run_tool(ctx, "propose_schedule", {"task_id": "s1:2026-11-25", "date": "2026-11-25", "start": "19:00", "user_specified": True})
     assert result["ok"], result
-    kept, notes = guard_ops(ctx.snap, ctx.ops, ctx.user_message)
+    kept, notes = guard_ops(ctx.snap, ctx.ops)
     assert len(kept) == 1 and not notes
 
 
-def test_occurrence_named_by_another_weekday_still_asks(snap):
-    """Nói thứ 2 (buổi khác cùng chuỗi) mà chọn buổi thứ 4 khi dời trong ngày: hỏi lại (bất biến 1, cấu trúc chữ số)."""
-    ctx = Ctx(snap=_yoga(snap), user_message="Buổi yoga thứ 2 lùi sang 19h nhé")
-    result = run_tool(ctx, "propose_schedule", {"task_id": "s1:2026-11-25", "date": "2026-11-25", "start": "19:00", "user_specified": True})
-    assert _asks(result) and not ctx.ops
-    monday = {"task_id": "s1:2026-11-23", "date": "2026-11-23", "start": "19:00", "user_specified": True}
-    assert run_tool(ctx, "propose_schedule", monday)["ok"]
-
-
-def test_weekday_digit_alone_does_not_demand_clock_digits(snap):
-    """LL03: "chiều thứ 5" - số 5 là thứ, giờ nói bằng chữ: không đòi 13/18 là chữ số. Giờ có chữ số thì vẫn kiểm."""
+def test_rule_days_are_the_models_reading_and_the_card_spells_them(snap):
+    """Thứ nào là do mô hình hiểu; mã không đối chiếu với câu người dùng. Thẻ ghi rõ các thứ để người dùng tự kiểm."""
     said = "Nhớ giúp mình chiều thứ 5 nào mình cũng bận, đừng xếp gì vào đó nhé"
     assert _remember(snap, said, rule_type="busy", days=["t5"], start="13:00", end="18:00")[0]["ok"]
+    result = _remember(snap, said, rule_type="busy", days=["t6"], start="13:00", end="18:00")[0]
+    assert result["ok"] and "thứ 6" in result["preview"]
+    # text ghi giờ khác giờ của luật thì vẫn lỗi (nhất quán giữa hai trường mô hình viết)
     assert "error" in _remember(snap, "Thứ 5 mình bận sau 21h", rule_type="no_after", days=["t5"], end="22:00")[0]
-    assert "error" in _remember(snap, said, rule_type="busy", days=["t6"], start="13:00", end="18:00")[0]

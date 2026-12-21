@@ -355,7 +355,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}
         # group: kế hoạch chọn cả nhóm việc cùng tên; guard_ops phát lại kiểm tra chọn việc theo cờ này
         group = plan_group(ctx, t, chosen)
-        args |= peer_args(ctx, t, group=group) | {"group": group}
+        args |= peer_args(ctx, t) | {"group": group}
         if odd := off_hours(s, t.duration):
             args["off_hours"] = odd  # chỉ còn giờ ngoài khung thường (thường vì hạn chót): thẻ để trống ô chọn
         if a.max_minutes_per_day > HARD_DAY_CAP:

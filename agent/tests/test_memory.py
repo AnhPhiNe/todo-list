@@ -25,7 +25,7 @@ def with_mem(snap, *ms):
 
 
 def ctx(snap, *ms, said=""):
-    return Ctx(snap=with_mem(snap, *ms), user_message=said)
+    return Ctx(snap=with_mem(snap, *ms))
 
 
 # ------------------------------------------------------------------ luật
@@ -175,19 +175,6 @@ def test_loi_nhac_co_dieu_da_nho_dang_du_lieu(snap):
 def test_trich_khong_vuong_dau_cau(snap):
     cx = ctx(snap, said="Từ giờ, đừng xếp việc gì sau 9 giờ tối nhé!")
     assert remember(cx, rule_type="no_after", end=1260)["ok"]
-
-
-def test_xac_nhan_ngan_dung_cau_truoc():
-    from langchain_core.messages import AIMessage, HumanMessage
-
-    from app.history import user_text
-
-    said = "Tối thứ 3 nào mình cũng bận học tiếng Anh"
-    msgs = [HumanMessage(said), AIMessage("Bạn muốn mình nhớ luôn không?"), HumanMessage("Có")]
-    # "Có" trả lời câu hỏi: đề xuất (cả điều ghi nhớ) được đối chiếu với câu trước, nên giờ của luật vẫn phải là số người dùng gõ
-    assert user_text(msgs) == said + " Có"
-    assert user_text([msgs[0], AIMessage("Mình đã ghi nhận."), msgs[2]]) == "Có"
-    assert user_text([HumanMessage("a"), HumanMessage("Xếp việc học vào tối mai giúp mình")]) == "Xếp việc học vào tối mai giúp mình"
 
 
 def test_qua_nhieu_dieu_nho_van_nhan_yeu_cau(snap):

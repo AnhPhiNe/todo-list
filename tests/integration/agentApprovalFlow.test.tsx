@@ -138,7 +138,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         return;
       }
       if (mode === 'incompleteQuote') {
-        // luật ghi 08:00 trong khi người dùng gõ 18 giờ: giờ của luật phải là chữ số người dùng viết
+        // mô hình ghi 18:00 trong text của luật nhưng 08:00 trong luật: công cụ từ chối, không có thẻ
         await ask('Từ giờ đừng xếp sau 18 giờ');
         const reply = useAssistant.getState().msgs.at(-1)!;
         expect(reply.error).toBeUndefined();

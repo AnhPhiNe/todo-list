@@ -93,8 +93,6 @@ def tool_error(code: ErrorCode, message: str, retry: bool | None = None, **detai
 class Ctx:
     snap: Snapshot
     ops: list[Op] = field(default_factory=list)
-    # câu người dùng vừa gửi: điều được ghi nhớ phải trích từ chính câu này
-    user_message: str = ""
     # mô hình rút lại các đề xuất chưa duyệt của lượt trước (withdraw_pending): app đóng các thẻ cũ còn chờ
     withdraw_pending: bool = False
     last_draft_number: int = 0

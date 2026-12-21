@@ -37,7 +37,7 @@ def tomorrow(body: dict) -> str:
     return (date.fromisoformat(body["snapshot"]["today"]) + timedelta(days=1)).isoformat()
 
 
-# ---------------------------------------------------------------- same-title tasks: the model picks, digits are checked
+# ---------------------------------------------------------------- same-title tasks: the model picks, the card asks for a tick
 
 
 def same_title_guess(body, turn):
@@ -63,8 +63,7 @@ def same_title_date(body, turn):
     move = {"date": "2026-12-14", "start": "09:00", "user_specified": True}
     return [
         step(("get_tasks", {"query": "Nộp báo cáo"})),
-        # the model picks the wrong twin: the user's "ngày 12" names b2, so the tool refuses b1
-        step(("propose_schedule", {"task_id": "b1", **move})),
+        # the model reads "ngày 12" and picks b2; the code does not read the wording
         step(("propose_schedule", {"task_id": "b2", **move})),
         say("Mình đề xuất dời Nộp báo cáo ngày 12 sang 9:00 ngày 14."),
     ]
@@ -78,8 +77,8 @@ RULE_QUOTE = "Từ giờ đừng xếp việc sau 21h"
 
 
 def rule_wrong_hour(body, turn):
-    # the model reads "21h" but writes 22:00: the digit check refuses the rule
-    rule = {"text": "Không xếp việc sau 22:00", "rule_type": "no_after", "end": "22:00"}
+    # the model writes 21:00 in the rule text but 22:00 in the rule: the two fields disagree, so the tool refuses it
+    rule = {"text": "Không xếp việc sau 21:00", "rule_type": "no_after", "end": "22:00"}
     return [step(("propose_remember", rule)), say("Bạn muốn mình nhớ là không xếp việc sau 21h, đúng không?")]
 
 
@@ -91,9 +90,9 @@ def rule_correct(body, turn):
 # ---------------------------------------------------------------- a time the user never wrote is not "the user's choice"
 
 
-def unsaid_time(body, turn):
+def relative_time(body, turn):
     day = body["snapshot"]["today"]
-    # the user wrote 17h; the model marks 18:00 as the user's own choice
+    # "một tiếng nữa" has no clock digits; the model works out 18:00 and marks it as the user's own choice
     return [
         step(("propose_schedule", {"task_id": "review", "date": day, "start": "18:00", "user_specified": True})),
         say("Mình đề xuất ôn bài lúc 18:00 hôm nay."),
@@ -188,7 +187,7 @@ SCENARIOS: dict[str, Callable[[dict, int], list[AIMessage]]] = {
     "sameTitleDate": same_title_date,
     "ruleWrongHour": rule_wrong_hour,
     "ruleCorrect": rule_correct,
-    "unsaidTime": unsaid_time,
+    "relativeTime": relative_time,
     "twoRequests": two_requests,
     "withdrawnDraft": withdrawn_draft,
     "repeatedFailure": repeated_failure,

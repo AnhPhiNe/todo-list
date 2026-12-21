@@ -56,8 +56,7 @@ from .common import (
     slot_err,
     slot_flags,
 )
-from .read import similar_open_tasks
-from .selection import destination_of, peer_args, task_detail
+from .selection import peer_args, task_detail
 from .series import remind_text, repeat_support_error
 
 
@@ -97,7 +96,7 @@ class ProposeAddTaskArgs(BaseModel):
     task_period: Period | None = Field(None, description="Buổi bắt buộc của riêng việc này; bỏ trống nếu chỉ là sở thích")
     user_specified: bool = Field(False, description=USER_SPECIFIED_DESC)
     duplicate_ok: bool = Field(
-        False, description="true khi đã xem candidates và người dùng thật sự muốn thêm việc mới dù có việc trùng hay gần giống tên"
+        False, description="true khi đã xem candidates và người dùng thật sự muốn thêm việc mới dù có việc trùng tên"
     )
 
 
@@ -148,7 +147,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
         return slot_err(err)
     late = after_due_suffix(t, a.date, a.start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
     broke = breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
-    peer = peer_args(ctx, t, {"date": a.date, "start": a.start})
+    peer = peer_args(ctx, t)
     op = new_op(
         ctx,
         "schedule",
@@ -182,7 +181,7 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
         return slot_err(err)
     late = after_due_suffix(t, a.date, a.start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
     broke = breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
-    peer = peer_args(ctx, t, {"date": a.date, "start": a.start})
+    peer = peer_args(ctx, t)
     op = new_op(
         ctx,
         "move",
@@ -208,8 +207,8 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         return tool_error(
             "DUPLICATE", f"Đã có đề xuất thêm “{dup.args['title']}” vào đúng ngày giờ này trong lượt ({dup.id}); không đề xuất lại lần hai."
         )
-    # Chống tạo bản sao của việc đã có: trùng tên, hay cụm tên dài gần trùng. Một việc khớp: mô hình đổi sang
-    # propose_schedule với id đó (gọi lại được). Nhiều việc: hỏi. Thẻ duyệt vẫn ghi rõ "Thêm".
+    # Chống tạo bản sao của việc đã có: chỉ khi trùng hệt tên (kiểm cấu trúc). Tên gần giống thì mô hình tự đối chiếu
+    # qua get_tasks, mã không đoán. Một việc khớp: mô hình đổi sang propose_schedule với id đó. Nhiều việc: hỏi.
     if not a.duplicate_ok and (matches := existing_candidates(ctx, title)):
         candidates = [candidate_row(ctx, task) for task in matches[:MAX_LIST]]
         if len(matches) > 1:
@@ -226,15 +225,6 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
             "propose_schedule. Chỉ dùng duplicate_ok=true khi người dùng muốn tạo việc khác.",
             retry=True,
             existing=candidates[0],
-        )
-    if not a.duplicate_ok and (similar := similar_open_tasks(ctx, title)):
-        # tên gần giống: mã không phán là trùng, chỉ đưa ra để mô hình đối chiếu với câu người dùng
-        return tool_error(
-            "DUPLICATE",
-            "Có việc chưa xong tên gần giống việc định thêm (candidates). Người dùng nói tới một việc có sẵn thì xếp việc đó "
-            "(propose_schedule hay propose_week_plan với id, giữ thời lượng); việc mới thật thì gọi lại với duplicate_ok=true.",
-            retry=True,
-            candidates=[candidate_row(ctx, task) for task in similar[:MAX_LIST]],
         )
     label, err = label_args(ctx, a.label_id, a.new_label)
     if err:
@@ -524,7 +514,7 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
     if "remind_before" in args:
         parts.append(remind_text(args["remind_before"]).removeprefix(" · "))
 
-    peer = peer_args(ctx, t, destination_of("update_task", args))
+    peer = peer_args(ctx, t)
     name = f"“{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))}"
     if a.discard:
         preview = f"{'Bỏ qua buổi' if a.discard == 'occurrence' else 'Xóa'} {name}"

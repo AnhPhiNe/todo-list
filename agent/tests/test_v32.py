@@ -17,16 +17,15 @@ def test_tim_viec_bao_viec_khop_ten_bi_bo_loc_che(snap):
     assert [t["id"] for t in today["matches_outside_filters"]] == ["t4"]
 
 
-def test_them_viec_ten_gan_giong_viec_co_san_thi_dua_ung_vien_de_mo_hinh_quyet():
+def test_them_viec_ten_gan_giong_viec_co_san_khong_bi_ma_chan():
+    """Tên gần giống không phải lý do để mã chặn: mô hình tự đối chiếu qua get_tasks. Chỉ trùng hệt tên mới bị báo."""
     snap = snapshot_for(CASES["S02"])
     cx = Ctx(snap=snap)
-    r = run_tool(cx, "propose_add_task", {"title": "Gửi email cho thầy", "date": "2026-11-26", "start": "10:00"})
-    assert r["error_code"] == "DUPLICATE" and r["retryable"] and [c["id"] for c in r["candidates"]] == ["t2"] and not cx.ops
-    # mô hình đã xem và người dùng muốn việc mới thật
-    ok = run_tool(cx, "propose_add_task", {"title": "Gửi email cho thầy", "date": "2026-11-26", "start": "10:00", "duplicate_ok": True})
+    ok = run_tool(cx, "propose_add_task", {"title": "Gửi email cho thầy", "date": "2026-11-26", "start": "10:00"})
     assert ok["ok"] and len(cx.ops) == 1
-    # chỉ chung một động từ thì không chặn
-    assert run_tool(Ctx(snap=snap), "propose_add_task", {"title": "Gọi cho mẹ", "date": "2026-11-26", "start": "10:00"})["ok"]
+    same = next(t for t in snap.tasks if t.id == "t2")
+    dup = run_tool(Ctx(snap=snap), "propose_add_task", {"title": same.title, "date": "2026-11-26", "start": "10:00"})
+    assert dup["error_code"] == "DUPLICATE" and dup["existing"]["id"] == "t2"
 
 
 def test_chuoi_khong_noi_ngay_bat_dau_thi_ma_lay_buoi_ke_tiep():

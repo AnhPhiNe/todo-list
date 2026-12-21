@@ -53,7 +53,7 @@ def build() -> dict[str, Any]:
     from app.tools import Ctx, run_tool
 
     snap = Snapshot.model_validate(json.loads((ROOT / "fixtures" / "seed-snapshot.json").read_text(encoding="utf-8")))
-    ctx = Ctx(snap=snap, user_message=USER_MESSAGE)
+    ctx = Ctx(snap=snap)
     results = [{"call": name, "args": args, "result": run_tool(ctx, name, dict(args))} for name, args in CALLS]
     return {
         "tool_schemas": bound_schemas(),

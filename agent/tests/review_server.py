@@ -52,9 +52,8 @@ def script(body):
             AIMessage("Mình đề xuất thêm Gọi bác hôm nay và ngày mai."),  # op3 thay op2 (cùng tên, cùng ngày)
         ]
     if body["message"].startswith("Từ giờ đừng xếp sau"):
-        # Trích ngắn bỏ mất giờ, luật ghi 08:00: giờ của luật phải là chữ số người dùng nói (18), nên bị chặn.
-        quote = "Từ giờ đừng xếp"
-        rule = {"text": quote, "rule_type": "no_after", "end": "08:00"}
+        # Mô hình ghi 18:00 trong text nhưng 08:00 trong luật: hai trường mô hình viết không khớp nhau, nên bị chặn.
+        rule = {"text": "Không xếp việc sau 18:00", "rule_type": "no_after", "end": "08:00"}
         return [tool_calls("propose_remember", [rule]), AIMessage("Chưa lưu luật.")]
     if body["message"].startswith("Email nhãn Work"):
         draft = tool_calls("propose_add_task", [{"title": "Email", "date": day, "start": "17:00", "label_id": "work", "duration": 30}])

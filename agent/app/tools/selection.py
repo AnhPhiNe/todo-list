@@ -1,23 +1,21 @@
-"""Chọn đúng việc giữa các việc cùng tên và các buổi của cùng chuỗi lặp: mô hình chọn, mã chỉ đối chiếu chữ số người dùng gõ."""
+"""Việc cùng tên: mô hình hiểu câu và chọn việc; mã chỉ liệt kê các việc cùng tên (peer_ids) để thẻ và app kiểm, không đọc câu chữ."""
 
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any
 
-from .. import memory
 from ..scheduling import (
     fmt_clock,
 )
 from ..schemas import Task
-from .base import MAX_FALLBACK, Ctx, norm, short_date, tool_error, valid_date
-from .common import candidate_row, day_label, task_at
+from .base import Ctx, norm, short_date, valid_date
+from .common import day_label, task_at
 
 # ------------------------------------------------------------------ đúng việc: việc cùng tên
 #
-# Mô hình hiểu câu và chọn việc. Mã không đọc chữ: chỉ đối chiếu chữ số người dùng gõ (sau khi trừ số của ngày giờ đích) với
-# ngày, giờ, thời lượng, hạn của việc được chọn và của các việc cùng tên.
+# Mô hình hiểu câu và chọn việc. Mã không đọc câu người dùng: chỉ tìm các việc trùng hệt tên với việc được chọn, để thẻ nêu
+# điểm phân biệt và app để trống ô chọn (người dùng tự tích), app từ chối áp nếu tập việc cùng tên đã đổi.
 
 # buổi lặp ảo cùng tên được tính là việc cùng tên trong khoảng này quanh hôm nay (và quanh ngày của việc được chọn)
 PEER_PAST_DAYS = 7
@@ -65,137 +63,10 @@ def distinct_peers(ctx: Ctx, t: Task, kind: str | None = None) -> list[Task]:
     return [p for p in peers(ctx, t, kind) if not interchangeable(t, p)]
 
 
-def _number_forms(key: str, value: Any) -> list[list[int]]:
-    """Các cách người dùng viết trường này bằng chữ số; mỗi phần tử là một nhóm số phải cùng có mặt. Giá trị sai định dạng
-    (mô hình truyền hạn "thứ 6" trước khi công cụ kiểm tham số) thì không có cách viết nào: công cụ sẽ tự báo lỗi tham số."""
-    if key in ("date", "due"):
-        if not isinstance(value, str) or not valid_date(value):
-            return []
-        d = date.fromisoformat(value)
-        return [[d.day]] + ([[d.weekday() + 2]] if d.weekday() < 6 else [])  # ngày trong tháng, hoặc "thứ 2".."thứ 7"
-    if not isinstance(value, int) or isinstance(value, bool):
-        return []
-    if key == "start":
-        minute = value % 60
-        return [[h] + ([minute] if minute else []) for h in memory.hour_forms(value)]
-    if key == "duration":
-        h, minute = divmod(value, 60)
-        forms = [[value]]
-        if h:
-            forms.append([h, minute] if minute else [h])
-            if minute == 30:
-                forms.append([h, 5])  # "1,5 tiếng"
-        return forms
-    return []
-
-
-def _take_forms(pool: Any, forms: list[list[int]]) -> bool:
-    for form in forms:
-        need = defaultdict(int)
-        for n in form:
-            need[n] += 1
-        if all(pool[n] >= c for n, c in need.items()):
-            for n, c in need.items():
-                pool[n] -= c
-            return True
-    return False
-
-
-NUMERIC_KEYS = ("date", "start", "duration", "due")
-
-
-def _user_numbers(ctx: Ctx, destination: dict[str, Any]) -> Any:
-    """Chữ số trong câu người dùng, trừ các số đã dùng cho ngày giờ đích (ngày giờ mới không bao giờ chỉ ra việc nguồn)."""
-    pool = memory.digit_tokens(ctx.user_message)
-    for key, value in destination.items():
-        if key in NUMERIC_KEYS and value not in (None, ""):
-            _take_forms(pool, _number_forms(key, value))
-    return pool
-
-
-def _named_by_numbers(t: Task, pool: Any) -> bool:
-    """Câu người dùng có chữ số khớp một trường của việc t (ngày, giờ, thời lượng, hạn)."""
-    return any(
-        any(all(pool[n] > 0 for n in form) for form in _number_forms(key, value))
-        for key in NUMERIC_KEYS
-        if (value := getattr(t, key)) not in (None, "") and (key not in ("date", "due") or valid_date(value))
-    )
-
-
-def _ask_which(ctx: Ctx, message: str, cands: list[Task], **details: Any) -> dict[str, Any]:
-    return tool_error(
-        "NEED_CONFIRMATION", message, candidates=[candidate_row(ctx, c, created=True) for c in cands[:MAX_FALLBACK]], **details
-    )
-
-
-def _siblings(ctx: Ctx, t: Task) -> list[Task]:
-    """Các buổi khác (chưa xong) của cùng chuỗi lặp với buổi t, trong khoảng ngày quanh t."""
-    own = t.repeat_series_id or (t.id.split(":", 1)[0] if ":" in t.id else None)
-    if own is None:
-        return []
-    out = {x.id: x for x in ctx.snap.tasks if x.id != t.id and x.status != "done" and x.repeat_series_id == own}
-    for day in _peer_days(ctx, t):
-        out.update({v.id: v for v in ctx.virtual_on(day) if v.id != t.id and v.id.startswith(f"{own}:")})
-    return [x for x in out.values() if x.date]
-
-
-def sibling_error(ctx: Ctx, t: Task, destination: dict[str, Any]) -> dict[str, Any] | None:
-    """Buổi lặp khác nhau ở ngày (thẻ nêu ngày giờ gốc), nên chọn buổi nào cũng rõ trên thẻ. Nhưng nếu sau khi trừ số của
-    đích và của chính buổi t, lời người dùng còn số ngày hay thứ của MỘT buổi khác cùng chuỗi ("dời buổi thứ 3 sang thứ 5"
-    mà chọn buổi thứ 5) thì hỏi lại."""
-    if not ctx.user_message or not t.date or not valid_date(t.date):
-        return None
-    pool = memory.digit_tokens(ctx.user_message)
-    for key, value in destination.items():
-        if key in ("date", "start") and value not in (None, ""):
-            _take_forms(pool, _number_forms(key, value))
-    _take_forms(pool, _number_forms("date", t.date))
-    named = [x for x in _siblings(ctx, t) if x.date != t.date and any(all(pool[n] > 0 for n in f) for f in _number_forms("date", x.date))]
-    if not named:
-        return None
-    return _ask_which(ctx, "Người dùng nói ngày hay thứ của một buổi khác trong chuỗi này. Chọn đúng buổi đó hoặc hỏi lại.", [t, *named])
-
-
-def target_error(
-    ctx: Ctx,
-    kind: str,
-    task_id: Any,
-    group: bool = False,
-    destination: dict[str, Any] | None = None,
-) -> dict[str, Any] | None:
-    """Chốt chặn chung (run_tool và guard_ops) khi chọn một việc có việc cùng tên: chữ số người dùng gõ khớp việc KHÁC cùng tên
-    mà không khớp việc được chọn thì báo để mô hình chọn lại hoặc hỏi. Không có số đối chiếu thì tin mô hình (thẻ để trống ô
-    chọn, xem peer_args). Bản giống hệt (interchangeable) hay chọn cả nhóm (group) thì chọn bản nào cũng được. Câu rỗng (gọi
-    nội bộ, kiểm thử) thì bỏ qua: câu người dùng thật luôn có chữ."""
-    if group or not ctx.user_message or not isinstance(task_id, str) or not (t := ctx.task(task_id)):
-        return None
-    others = distinct_peers(ctx, t, kind)
-    if not others:
-        return sibling_error(ctx, t, destination or {})
-    pool = _user_numbers(ctx, destination or {})
-    named = [c for c in others if _named_by_numbers(c, pool)]
-    if not named or _named_by_numbers(t, pool):
-        return None
-    message = "Số người dùng nói khớp một việc cùng tên khác, không khớp việc đã chọn. Chọn đúng việc đó hoặc hỏi lại."
-    return _ask_which(ctx, message, [t, *named])
-
-
-def destination_of(kind: str, a: dict[str, Any]) -> dict[str, Any]:
-    """Giá trị đích của đề xuất: không bao giờ được dùng làm bằng chứng cho việc nguồn."""
-    if kind in ("schedule", "move"):
-        return {"date": a.get("date"), "start": a.get("start")}
-    if kind == "update_task":
-        return {k: a[k] for k in ("duration", "due", "label_id") if a.get(k) not in (None, "")}
-    return {}
-
-
-def peer_args(ctx: Ctx, t: Task, destination: dict[str, Any] | None = None, group: bool = False) -> dict[str, Any]:
-    """peer_ids (việc cùng tên lúc đề xuất, chỉ khi có; app từ chối áp nếu tập này đã đổi) và pick_unconfirmed khi câu người
-    dùng không có chữ số nào khớp việc được chọn (chọn theo chữ như "thứ Ba", "bản dài": giao diện để trống ô chọn).
-    Chọn cả nhóm cùng tên (group, "xếp tất cả slide") thì không có gì để xác nhận."""
+def peer_args(ctx: Ctx, t: Task) -> dict[str, Any]:
+    """peer_ids: việc cùng tên lúc đề xuất, chỉ khi có. App để trống ô chọn cho mục này và từ chối áp nếu tập này đã đổi."""
     ids = [p.id for p in peers(ctx, t)]
-    unconfirmed = bool(ids) and not group and not _named_by_numbers(t, _user_numbers(ctx, destination or {}))
-    return ({"peer_ids": ids} if ids else {}) | ({"pick_unconfirmed": True} if unconfirmed else {})
+    return {"peer_ids": ids} if ids else {}
 
 
 def task_detail(ctx: Ctx, t: Task, peer_ids: list[str] | None = None) -> str:

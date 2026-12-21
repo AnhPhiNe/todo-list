@@ -22,7 +22,7 @@ def test_same_title_pick_without_numbers_reaches_the_card_unticked():
     turn = Chat("sameTitleGuess", MOMS).say("Xếp gọi mẹ lúc 9h sáng mai")
     op = only_op(turn)
     assert not turn.failed and op["args"]["task_id"] == "gm1" and op["args"]["peer_ids"] == ["gm2"]
-    assert op["args"]["pick_unconfirmed"] is True
+    assert "pick_unconfirmed" not in op["args"]
 
 
 def test_same_title_named_by_duration_is_ticked():
@@ -33,20 +33,19 @@ def test_same_title_named_by_duration_is_ticked():
     assert "pick_unconfirmed" not in op["args"]
 
 
-def test_same_title_wrong_pick_is_refused_when_the_users_date_names_the_twin():
+def test_same_title_pick_by_source_date_is_the_models_and_carries_peers():
     turn = Chat("sameTitleDate", REPORTS).say("Dời Nộp báo cáo ngày 12 sang 9h sáng ngày 14")
     op = only_op(turn)
-    assert turn.failed == ["propose_schedule"] and "khớp một việc cùng tên khác" in turn.errors
-    assert op["type"] == "move" and op["args"]["task_id"] == "b2" and "pick_unconfirmed" not in op["args"]
+    assert not turn.failed and op["type"] == "move" and op["args"]["task_id"] == "b2" and op["args"]["peer_ids"] == ["b1"]
     assert (op["args"]["original_date"], op["args"]["date"], op["args"]["start"]) == ("2026-12-12", "2026-12-14", 540)
 
 
 # ------------------------------------------------------------------ remembered rules
 
 
-def test_rule_with_an_hour_other_than_the_users_digits_never_reaches_a_card():
+def test_rule_whose_text_and_hour_disagree_never_reaches_a_card():
     turn = Chat("ruleWrongHour", []).say("Từ giờ đừng xếp việc sau 21h nhé")
-    assert not turn.ops and turn.failed == ["propose_remember"] and "22:00 của luật không có trong lời người dùng" in turn.errors
+    assert not turn.ops and turn.failed == ["propose_remember"] and "text ghi 21:00 nhưng luật là 22:00" in turn.errors
     assert "21h" in turn.text
 
 
@@ -60,9 +59,10 @@ def test_correct_rule_is_an_unticked_medium_risk_row_that_spells_the_blocked_spa
 # ------------------------------------------------------------------ a time the user never wrote
 
 
-def test_a_time_missing_from_the_users_digits_loses_the_user_choice_mark():
-    op = only_op(Chat("unsaidTime", REVIEW).say("Xếp ôn bài 17h hôm nay"))
-    assert op["args"]["start"] == 1080 and "user_specified" not in op["args"]
+def test_a_relative_time_keeps_the_user_choice_mark_the_model_set():
+    # mã không đọc câu chữ để đoán giờ có phải người dùng chọn: tin mô hình, thẻ vẫn hiện cờ để người dùng duyệt
+    op = only_op(Chat("relativeTime", REVIEW).say("Xếp ôn bài một tiếng nữa nhé"))
+    assert op["args"]["start"] == 1080 and op["args"]["user_specified"] is True
 
 
 # ------------------------------------------------------------------ several requests, withdrawn drafts

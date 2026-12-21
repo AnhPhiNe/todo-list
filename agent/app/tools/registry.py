@@ -27,7 +27,6 @@ from .read import (
     resolve_when_tool,
 )
 from .remember import ProposeForgetArgs, ProposeRememberArgs, propose_forget, propose_remember
-from .selection import destination_of, plan_group, target_error
 from .series import (
     AddSeriesArgs,
     MoveSeriesArgs,
@@ -98,29 +97,6 @@ def _drop_empty(model: type[BaseModel], raw: dict[str, Any]) -> dict[str, Any]:
                 continue
         out[key] = value
     return out
-
-
-_TARGET_TOOLS = {
-    "propose_schedule": "schedule",
-    "propose_complete": "complete",
-    "propose_update_task": "update_task",
-}
-
-
-def _target_check(ctx: Ctx, name: str, args: Any) -> dict[str, Any] | None:
-    """Chốt chặn chung cho mọi công cụ ghi nhắm một việc có sẵn (bất biến 1 và 3); guard_ops phát lại đúng kiểm tra này."""
-    if name in _TARGET_TOOLS:
-        kind = _TARGET_TOOLS[name]
-        t = ctx.task(args.task_id)
-        if kind == "schedule" and t and t.status == "scheduled" and t.start is not None:
-            kind = "move"  # việc đã có giờ: propose_schedule là dời, xét cả việc cùng tên đã có giờ
-        return target_error(ctx, kind, args.task_id, destination=destination_of(kind, args.model_dump()))
-    if name == "propose_week_plan" and args.task_ids:
-        chosen = set(args.task_ids)
-        for tid in dict.fromkeys(args.task_ids):
-            if (t := ctx.task(tid)) and (err := target_error(ctx, "plan", tid, plan_group(ctx, t, chosen))):
-                return err | {"task_id": tid}
-    return None
 
 
 # Gọi lại cùng loại đề xuất cho cùng một việc trong lượt là mô hình đổi ý: bản mới thay bản nháp cũ (khác loại thì vẫn từ chối,
@@ -204,8 +180,6 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
             name == "propose_update_series" and not (args.stop or args.skip_dates)
         ):
             return tool_error("TOOL_REJECTED", "Ảnh chụp thiếu một phần lịch. Chưa thể xác minh toàn bộ phương án nhiều ngày.")
-    if err := _target_check(ctx, name, args):
-        return err
     if name == "propose_update_task":
         args = _merged_update(ctx, spec, args)
     earlier = _take_earlier_drafts(ctx, name, args)

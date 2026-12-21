@@ -600,7 +600,7 @@
       },
       "duplicate_ok": {
        "default": false,
-       "description": "true khi đã xem candidates và người dùng thật sự muốn thêm việc mới dù có việc trùng hay gần giống tên",
+       "description": "true khi đã xem candidates và người dùng thật sự muốn thêm việc mới dù có việc trùng tên",
        "type": "boolean"
       }
      },

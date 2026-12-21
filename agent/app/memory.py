@@ -8,7 +8,6 @@ Trình duyệt giữ danh sách điều nhớ và gửi kèm ảnh chụp; máy 
 from __future__ import annotations
 
 import re
-from collections import Counter
 from datetime import date
 
 from .defaults import DAY_END, DEFAULT_EARLIEST
@@ -139,31 +138,8 @@ def blocked_text(r: Rule) -> str:
     return f"chặn {fmt_clock(span[0])}–{fmt_clock(span[1])} {days}"
 
 
-_DIGIT = re.compile(r"[0-9]+")
-# giờ mô hình viết trong text: "21:00", "21h", "21h30" (chữ số, không đọc chữ)
+# giờ mô hình viết trong text của luật: "21:00", "21h", "21h30"
 _TEXT_CLOCK = re.compile(r"(?<![0-9])([0-9]{1,2})(?::([0-9]{2})|h([0-9]{2})?)(?![0-9])")
-
-
-def digit_tokens(text: str) -> Counter[int]:
-    """Các số người dùng viết bằng chữ số ("21h" -> 21, "19h30" -> 19 và 30, "thứ 2, 4" -> 2 và 4)."""
-    return Counter(int(x) for x in _DIGIT.findall(text))
-
-
-def hour_forms(clock: int) -> list[int]:
-    """Cách viết giờ bằng số: 21:00 là "21" hoặc "9" (9 giờ tối); 24:00 / 0:00 là "24", "0" hoặc "12"."""
-    h = clock // 60
-    if h in (0, 24):
-        return [h, 24 - h, 12]
-    return [h, h - 12] if h > 12 else [h]
-
-
-def take(pool: Counter[int], options: list[int]) -> bool:
-    """Lấy một số trong pool khớp một trong options (mỗi chữ số người dùng viết chỉ làm bằng chứng một lần)."""
-    hit = next((o for o in options if pool[o] > 0), None)
-    if hit is None:
-        return False
-    pool[hit] -= 1
-    return True
 
 
 def rule_clocks(r: Rule) -> list[int]:
@@ -176,30 +152,14 @@ def rule_clocks(r: Rule) -> list[int]:
     return []
 
 
-def rule_digits_error(r: Rule, message: str, text: str, dates: tuple[str | None, ...] = ()) -> str | None:
-    """So luật với CHỮ SỐ người dùng gõ (không đọc chữ tiếng Việt):
-    - giờ ghi trong text phải đúng giờ của luật (text và luật do mô hình viết, phải khớp nhau);
-    - trừ các số đã giải thích được bằng chính luật (thứ trong days, ngày/tháng của valid_from/valid_until), nếu còn chữ số
-      thì giờ của luật phải là một trong số đó. Giờ nói bằng chữ ("chiều") thì tin mô hình."""
+def rule_text_error(r: Rule, text: str) -> str | None:
+    """Giờ ghi trong text của luật phải đúng giờ của luật. Cả hai do mô hình viết: đây là kiểm nhất quán giữa hai trường,
+    không đọc câu người dùng (thẻ hiện khoảng giờ bị chặn để người dùng tự kiểm)."""
     clocks = rule_clocks(r)
     for raw_h, colon_m, h_m in _TEXT_CLOCK.findall(text):
         shown = int(raw_h) * 60 + int(colon_m or h_m or 0)
         if not any(shown == c or (shown < 780 and shown + 720 == c) for c in clocks):
             return f"text ghi {fmt_clock(shown)} nhưng luật là {', '.join(fmt_clock(c) for c in clocks) or 'không có giờ'}"
-    said = digit_tokens(message)
-    rest = said.copy()
-    for code in r.days or []:
-        if code != "cn":
-            take(rest, [DAY_CODES.index(code) + 2])
-    for iso in dates:
-        if iso:
-            d = date.fromisoformat(iso)
-            take(rest, [d.day])
-            take(rest, [d.month])
-    if +rest:
-        for c in clocks:
-            if not take(said, hour_forms(c)):
-                return f"giờ {fmt_clock(c)} của luật không có trong lời người dùng"
     return None
 
 

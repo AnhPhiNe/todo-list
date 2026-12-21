@@ -1,9 +1,8 @@
 """Chọn việc: mô hình chọn từ danh sách ứng viên gọn của get_tasks, mã chỉ xác minh.
 
 Hồi quy cho các ca v25 hỏi lại thừa (ED091, ED095, ED106, ED145, ED147, ED148, ED153): người dùng đã nói rõ việc nào mà công cụ
-vẫn trả "Có nhiều việc phù hợp". Việc trùng hệt tên: mô hình chọn; mã chỉ đối chiếu chữ số người dùng gõ. Số khớp một bản khác
-thì NEED_CONFIRMATION; không có số nào khớp bản được chọn thì thẻ để trống ô chọn (pick_unconfirmed). Thẻ duyệt ghi thêm các
-trường phân biệt (ngày giờ, thời lượng, nhãn).
+vẫn trả "Có nhiều việc phù hợp". Việc trùng hệt tên: mô hình chọn, mã không đọc câu người dùng. Đề xuất mang peer_ids nên
+thẻ để trống ô chọn, và thẻ ghi thêm các trường phân biệt (ngày giờ, thời lượng, nhãn).
 """
 
 import json
@@ -62,7 +61,7 @@ async def test_explicit_choice_is_accepted_without_confirmation(cid, query, tool
 def test_negated_alternative_is_not_ambiguous(snap):
     """ED145: "không phải slide khách hàng" — tên khác nhau thì mô hình chọn, mã không chặn."""
     snap.tasks.append(_task(snap, "ex0", title="Soạn slide cho khách hàng", duration=45))
-    ctx = Ctx(snap=snap, user_message="Xếp phần slide thuyết trình nhóm vào 10h mai, không phải slide khách hàng.")
+    ctx = Ctx(snap=snap)
     found = run_tool(ctx, "get_tasks", {"query": "slide"})
     assert {row["id"] for row in found["tasks"]} >= {"t3", "ex0"}
     result = run_tool(ctx, "propose_schedule", {"task_id": "t3", "date": "2026-11-23", "start": "10:00", "user_specified": True})
@@ -80,15 +79,10 @@ def _gyms(snap):
     return snap
 
 
-@pytest.mark.parametrize(("tid", "where", "day"), [("tue", "Thứ 3 24/11 09:00", "3"), ("thu", "Thứ 5 26/11 09:00", "5")])
-def test_identical_titles_card_names_distinguishing_fields_and_digits_confirm_the_pick(snap, tid, where, day):
+@pytest.mark.parametrize(("tid", "where"), [("tue", "Thứ 3 24/11 09:00"), ("thu", "Thứ 5 26/11 09:00")])
+def test_identical_titles_card_names_distinguishing_fields_and_carries_peers(snap, tid, where):
     move = {"task_id": tid, "date": "2026-11-27", "start": "18:00", "user_specified": True}
-    # không có số nào chỉ ra việc: mô hình chọn, thẻ để trống ô chọn
-    ctx = Ctx(snap=_gyms(snap), user_message="Dời buổi tập gym sang 18h nhé")
-    result = run_tool(ctx, "propose_schedule", move)
-    assert result["ok"] and ctx.ops[0].args["pick_unconfirmed"] is True
-    # "thứ 3"/"thứ 5" khớp đúng việc được chọn: tích sẵn
-    ctx = Ctx(snap=snap, user_message=f"Dời buổi tập gym thứ {day} sang 18h nhé")
+    ctx = Ctx(snap=_gyms(snap))
     result = run_tool(ctx, "propose_schedule", move)
     assert result["preview"] == f"Dời “Tập gym” ({where} · 60 phút · Công việc) sang Thứ 6 27/11 18:00"
     args = ctx.ops[0].args
@@ -96,42 +90,17 @@ def test_identical_titles_card_names_distinguishing_fields_and_digits_confirm_th
     assert args["peer_ids"] == [x for x in ("tue", "thu") if x != tid] and "pick_unconfirmed" not in args
 
 
-def test_digits_naming_the_other_twin_refuse_the_pick_and_destination_digits_never_count(snap):
-    snap = _gyms(snap)
-    move = {"task_id": "tue", "date": "2026-11-27", "start": "18:00", "user_specified": True}
-
-    def result(message, **extra):
-        return run_tool(Ctx(snap=snap, user_message=message), "propose_schedule", {**move, **extra})
-
-    # ngày nói bằng chữ ("thứ ba"): mã không đọc, tin mô hình nhưng thẻ để trống ô chọn
-    assert result("Dời tập gym thứ ba sang 18h")["ok"]
-    # "thứ 5" chỉ ra việc thu mà mô hình chọn tue: báo để chọn lại
-    error = result("Dời tập gym thứ 5 sang 18h")
-    assert error["error_code"] == "NEED_CONFIRMATION" and {c["id"] for c in error["candidates"]} == {"tue", "thu"}
-    # ngày người dùng nói là ngày ĐÍCH (thứ 5 26/11): không bao giờ dùng để chỉ ra việc nguồn
-    assert result("Dời tập gym sang thứ 5 lúc 18h", date="2026-11-26")["ok"]
-
-
-def test_duration_digits_pick_among_twins_and_interchangeable_peers_need_nothing(snap):
-    snap.tasks = [
-        _task(snap, "short", title="Gọi mẹ", duration=15),
-        _task(snap, "long", title="Gọi mẹ", duration=30),
-    ]
-    slot = {"date": "2026-11-23", "start": "10:00", "user_specified": True}
-    ctx = Ctx(snap=snap, user_message="Xếp gọi mẹ 30 phút lúc 10h mai")
-    assert run_tool(ctx, "propose_schedule", {"task_id": "short", **slot})["error_code"] == "NEED_CONFIRMATION"
-    ok = run_tool(ctx, "propose_schedule", {"task_id": "long", **slot})
-    assert ok["ok"] and ctx.ops[0].args["peer_ids"] == ["short"] and "pick_unconfirmed" not in ctx.ops[0].args
-    # bản giống hệt mọi trường: chọn bản nào cũng như nhau
+def test_interchangeable_twins_still_carry_peers(snap):
     snap.tasks = [_task(snap, "a", title="Gọi mẹ"), _task(snap, "b", title="Gọi mẹ")]
-    ctx = Ctx(snap=snap, user_message="Xếp gọi mẹ lúc 10h mai")
-    assert run_tool(ctx, "propose_schedule", {"task_id": "b", **slot})["ok"]
+    ctx = Ctx(snap=snap)
+    assert run_tool(ctx, "propose_schedule", {"task_id": "b", "date": "2026-11-23", "start": "10:00"})["ok"]
+    assert ctx.ops[0].args["peer_ids"] == ["a"]
 
 
 def test_malformed_due_on_a_twin_is_a_tool_error_not_a_crash(snap):
     """Kiểm chọn việc chạy trước khi công cụ kiểm tham số: hạn sai định dạng không được làm hỏng cả lượt."""
     snap.tasks = [_task(snap, "short", title="Gọi mẹ", duration=15), _task(snap, "long", title="Gọi mẹ", duration=30)]
-    ctx = Ctx(snap=snap, user_message="Đặt hạn gọi mẹ 15 phút vào thứ 6")
+    ctx = Ctx(snap=snap)
     result = run_tool(ctx, "propose_update_task", {"task_id": "short", "due": "thứ 6"})
     assert result["error_code"] == "INVALID_ARGUMENT" and not ctx.ops
 
@@ -143,7 +112,7 @@ def test_every_write_on_a_task_names_its_original_date_and_time(snap):
     run_tool(ctx, "propose_schedule", {"task_id": "day", "date": "2026-11-25", "start": "07:00", "user_specified": True})
     run_tool(ctx, "propose_complete", {"task_id": "tue"})
     run_tool(ctx, "propose_update_task", {"task_id": "thu", "duration": 90})
-    # câu rỗng (gọi nội bộ): không đối chiếu số, nhưng thẻ vẫn ghi đủ trường phân biệt các việc cùng tên
+    # thẻ ghi đủ trường phân biệt các việc cùng tên
     assert [op.preview for op in ctx.ops] == [
         "Xếp “Tập gym” (Thứ 4 25/11, chưa có giờ · 60 phút · Công việc) vào Thứ 4 25/11 07:00–08:00",
         "Đánh dấu xong “Tập gym” (Thứ 3 24/11 09:00 · 60 phút · Công việc)",
@@ -167,7 +136,7 @@ def test_every_write_on_a_task_names_its_original_date_and_time(snap):
 
 def test_group_request_schedules_every_chosen_task(snap):
     snap.tasks.append(_task(snap, "ex0", title="Soạn slide cho khách hàng", duration=45))
-    ctx = Ctx(snap=snap, user_message="Xếp tất cả slide vào tuần sau")
+    ctx = Ctx(snap=snap)
     ids = [row["id"] for row in run_tool(ctx, "get_tasks", {"query": "slide"})["tasks"]]
     assert set(ids) == {"t3", "ex0"}
     result = run_tool(ctx, "propose_week_plan", {"task_ids": ids, "date_from": "2026-11-23", "date_to": "2026-11-27"})
@@ -178,20 +147,16 @@ def test_group_plan_with_identical_titles(snap):
     first = _task(snap, "s1", title="Soạn slide", duration=30)
     snap.tasks = [first, first.model_copy(update={"id": "s2", "duration": 60, "status": "scheduled", "date": "2026-11-24"})]
     plan = {"date_from": "2026-11-23", "date_to": "2026-11-27"}
-    ctx = Ctx(snap=snap, user_message="Xếp tất cả slide vào tuần sau")
+    ctx = Ctx(snap=snap)
     assert len(run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["s1", "s2"]})["placed"]) == 2
     # việc có ngày mà chưa có giờ: dòng của kế hoạch tuần cũng ghi ngày đó cạnh tên
     dated = next(op for op in ctx.ops if op.args["task_id"] == "s2")
     assert dated.preview.startswith("Xếp “Soạn slide” (Thứ 3 24/11, chưa có giờ") and dated.args["original_date"] == "2026-11-24"
     assert all(op.args["group"] is True for op in ctx.ops)
-    # "tất cả": đã chọn cả nhóm nên không có gì để xác nhận, thẻ tích sẵn mọi dòng
-    assert not any(op.args.get("pick_unconfirmed") for op in ctx.ops)
-    # chọn một trong hai bản cùng tên khác thời lượng: số của người dùng chỉ ra bản kia thì hỏi lại
-    ctx = Ctx(snap=snap, user_message="Xếp slide 60 phút vào tuần sau")
-    error = run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["s1"]})
-    assert (error["error_code"], error["task_id"]) == ("NEED_CONFIRMATION", "s1") and not ctx.ops
-    ctx = Ctx(snap=snap, user_message="Xếp slide 30 phút vào tuần sau")
+    # chọn một trong hai bản cùng tên: mô hình chọn, đề xuất mang peer_ids và group=false
+    ctx = Ctx(snap=snap)
     assert [row["id"] for row in run_tool(ctx, "propose_week_plan", {**plan, "task_ids": ["s1"]})["placed"]] == ["s1"]
+    assert ctx.ops[0].args["group"] is False and ctx.ops[0].args["peer_ids"] == ["s2"]
 
 
 async def test_group_request_end_to_end():
@@ -217,7 +182,7 @@ async def test_group_request_end_to_end():
 
 
 def test_unknown_query_returns_bounded_candidates_and_a_note(snap):
-    ctx = Ctx(snap=snap, user_message="Xếp việc Mặt Trăng vào mai")
+    ctx = Ctx(snap=snap)
     result = run_tool(ctx, "get_tasks", {"query": "Mặt Trăng"})
     assert result["count"] == 0 and not result["tasks"]
     candidates = result["candidates"]
@@ -233,7 +198,7 @@ def test_unknown_query_returns_bounded_candidates_and_a_note(snap):
 
 
 def test_tool_errors_carry_code_and_retryable(snap):
-    ctx = Ctx(snap=snap, user_message="Xếp sửa lỗi đăng nhập 9h mai")
+    ctx = Ctx(snap=snap)
 
     def code(name, args):
         result = run_tool(ctx, name, args)
@@ -259,7 +224,7 @@ def test_tool_errors_carry_code_and_retryable(snap):
 def test_terminal_memory_errors_stop_retries(snap):
     said = "Từ giờ đừng xếp việc sau 22 giờ"
     snap.memories = [Memory(id="m1", text=said)]
-    ctx = Ctx(snap=snap, user_message=said)
+    ctx = Ctx(snap=snap)
     error = run_tool(ctx, "propose_remember", {"text": said})
     assert (error["error_code"], error["retryable"]) == ("DUPLICATE", False), error
     assert run_tool(ctx, "propose_forget", {"memory_id": "nope"})["error_code"] == "NOT_FOUND"
