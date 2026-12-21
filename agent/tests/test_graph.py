@@ -146,6 +146,19 @@ def sse_events(text):
     return out
 
 
+def test_app_cu_gui_kem_anh_bi_tu_choi_ro_rang_truoc_khi_goi_mo_hinh(snap):
+    """App bản cũ còn gửi kèm ảnh: không bỏ ảnh trong im lặng rồi trả lời như không có ảnh; báo rõ, không gọi mô hình."""
+    model = ScriptedModel([AIMessage("không được gọi")])
+    main.app.state.graph = build_graph(model)
+    body = {
+        "message": "Thêm lịch từ ảnh này",
+        "snapshot": json.loads(snap.model_dump_json(by_alias=True)),
+        "image": "data:image/jpeg;base64,AAAA",
+    }
+    r = TestClient(main.app).post("/agent/chat", json=body)
+    assert r.status_code == 422 and r.json()["code"] == "image_unsupported" and not model.seen
+
+
 def test_api_chat_va_duyet(snap):
     main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
     client = TestClient(main.app)

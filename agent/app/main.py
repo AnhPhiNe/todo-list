@@ -500,6 +500,7 @@ async def _run(
         current_meter.set(None)
 
 
+IMAGE_UNSUPPORTED_MESSAGE = "Trợ lý không còn nhận ảnh gửi kèm. Bạn tải lại trang để cập nhật Nhịp, rồi gõ hoặc dán lịch vào ô chat nhé."
 AI_OUT_OF_FUNDS_MESSAGE = "Trợ lý Nhịp tạm hết ngân sách AI. Lượt của bạn vẫn còn nguyên, Nhịp sẽ mở lại sớm."
 
 
@@ -544,6 +545,9 @@ TURN_REJECTIONS: dict[str, tuple[int, str]] = {
 @limiter.limit(settings.rate_limit)
 async def chat(request: Request, body: ChatRequest):
     request_start = time.perf_counter()
+    if body.image is not None:
+        # app bản cũ gửi kèm ảnh: báo rõ và không trừ lượt, thay vì bỏ ảnh trong im lặng rồi trả lời như không có ảnh
+        return JSONResponse({"error": IMAGE_UNSUPPORTED_MESSAGE, "code": "image_unsupported"}, status_code=422)
     if not settings.auth_enabled:
         if not settings.agent_fake and not (
             settings.allow_local_paid_ai and request.client and request.client.host in ("127.0.0.1", "::1")

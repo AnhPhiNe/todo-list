@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
+from pydantic.json_schema import SkipJsonSchema
 
 DATE = r"^\d{4}-\d{2}-\d{2}$"
 MAX_MEMORIES = 30  # trần số điều Nhịp nhớ, khớp MAX_MEMORIES của app
@@ -286,6 +287,8 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
     snapshot: Snapshot
+    # App bản cũ (trước v29.3) còn gửi kèm ảnh: chỉ nhận để từ chối rõ ràng trước khi giữ chỗ lượt; không bao giờ tới mô hình.
+    image: SkipJsonSchema[Any] = Field(None, exclude=True)
 
     @field_validator("message")
     @classmethod
