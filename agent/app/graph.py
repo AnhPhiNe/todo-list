@@ -49,6 +49,9 @@ class State(TypedDict, total=False):
     decisions: list[dict[str, Any]] | None
 
 
+EMPTY_TEXT = "Mình chưa soạn được câu trả lời cho câu này. Bạn nhắn lại giúp mình nhé."
+
+
 def _snap(state: State) -> Snapshot:
     return Snapshot.model_validate(state["snapshot"])
 
@@ -132,6 +135,10 @@ def build_graph(
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
         last = messages[-1]
         answered = isinstance(last, AIMessage) and not last.tool_calls
+        empty = answered and not text_of(last.content).strip()
+        if empty:
+            # mô hình dừng mà không viết câu trả lời (hiếm, gặp khi suy luận dài): dùng câu dự phòng như khi hết bước
+            answered = False
         if answered and text_of(last.content) == BUDGET_STOP_TEXT:
             # hết ngân sách giữa lượt: mô hình chưa kịp nói gì về các bản nháp, không đưa thẻ dở dang cho người dùng
             update["ops"] = []
@@ -145,6 +152,8 @@ def build_graph(
             text = (
                 f"Mình đã soạn {n} đề xuất, bạn xem bên dưới nhé. Muốn xếp thêm thì nhắn mình tiếp."
                 if n
+                else EMPTY_TEXT
+                if empty
                 else "Việc này cần nhiều bước hơn mình được phép trong một lượt. Bạn hỏi cụ thể hơn (một ngày, vài việc) nhé."
             )
             update["messages"] = [AIMessage(text)]

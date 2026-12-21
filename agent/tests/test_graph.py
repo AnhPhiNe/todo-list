@@ -113,6 +113,21 @@ async def test_gioi_han_so_buoc(snap):
     assert "nhiều bước hơn" in final_text(st.values["messages"])
 
 
+async def test_mo_hinh_dung_ma_khong_viet_cau_tra_loi_thi_co_cau_du_phong(snap):
+    """Mô hình kết thúc bằng câu trả lời rỗng: có đề xuất thì nói đã soạn đề xuất, không có thì nhờ nhắn lại."""
+    script = xep_t1_script()[:-1] + [AIMessage("")]
+    g = build_graph(ScriptedModel(script))
+    cfg = {"configurable": {"thread_id": "rong"}}
+    await g.ainvoke(start(snap), cfg)
+    st = await g.aget_state(cfg)
+    assert st.next == ("approve",) and "đã soạn 1 đề xuất" in final_text(st.values["messages"])
+    g = build_graph(ScriptedModel([AIMessage("")]))
+    cfg = {"configurable": {"thread_id": "rong2"}}
+    await g.ainvoke(start(snap), cfg)
+    st = await g.aget_state(cfg)
+    assert not st.next and "nhắn lại" in final_text(st.values["messages"])
+
+
 def test_guard_bo_de_xuat_sai(snap):
     ops = [
         Op(id="op1", type="schedule", args={"task_id": "t1", "date": TOMORROW, "start": 540, "duration": 60}, preview="a"),
