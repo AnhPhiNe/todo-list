@@ -30,14 +30,14 @@ import {
   type Period,
   type RecapKind,
 } from '../lib/recap';
-import { longestStreak, worstDay } from '../lib/habits';
+import { longestStreak, streak, worstDay } from '../lib/habits';
 import { buildSeries, minutesByDay } from '../lib/stats';
 import { fmtClock, fmtDayMonth, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
 import { Bars, Dot, IC, SecHead, readOf } from './recap/parts';
-import { HabitDetail } from './StatsHabits';
+import { HabitWeekdays } from './StatsHabits';
 import { WL as WEEKDAY_LONG } from './habits/parts';
 import { Habits3, HourCols, LabelSplit, MonthHeat, Notes, WeekStack, type Note } from './recap/v3';
 import './recap/base.css';
@@ -398,7 +398,6 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
           </small>
           {IC.chev}
         </button>
-        {open && <Detail p={p} data={data} c={c} alloc={alloc} missed={missed} miles={miles} today={today} colorOf={colorOf} nameOf={nameOf} reschedule={reschedule} stats={stats} />}
       </section>
     </div>
   );
@@ -406,6 +405,7 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
     <div className="vCols">
       {left}
       {right}
+      {open && <Detail p={p} data={data} c={c} missed={missed} miles={miles} today={today} colorOf={colorOf} reschedule={reschedule} stats={stats} />}
     </div>
   );
 }
@@ -414,78 +414,231 @@ interface DetailProps {
   p: Period;
   data: AppData;
   c: BarChart;
-  alloc: ReturnType<typeof byLabelIn>;
   missed: MissedRow[];
   miles: ReturnType<typeof milestonesIn>;
   today: string;
   colorOf: (id: string) => string;
-  nameOf: (id: string) => string;
   reschedule: (id: string) => void;
   stats: ReturnType<typeof habitStats>;
 }
 
-/** Mục gập: những số liệu app có mà màn chính không vẽ, cùng phong cách. */
-function Detail({ p, data, c, alloc, missed, miles, today, colorOf, nameOf, reschedule, stats }: DetailProps) {
+/** Mục gập (làm lại 21/12): hai cột trải ngang dưới màn chính. Trái: giờ tập trung (30 ngày / 12 tuần) kèm câu tóm tắt,
+ * thanh đôi theo tuần (đã làm / đã xếp lịch), việc lỡ, việc hay dời. Phải: thói quen theo thứ, mục tiêu, cột mốc, chuỗi đang giữ,
+ * giờ vàng. Mục chưa có dữ liệu gom thành một dòng nhắc. */
+function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }: DetailProps) {
   const goal = data.settings.focusGoalMinutes;
-  const mx = alloc[0]?.minutes ?? 1;
   const gold = useMemo(() => goldenIn(data.focus, p), [data.focus, p]);
   const gv = Math.max(...gold.values, 1);
   const byGoal = useMemo(() => doneByGoal(data, p), [data, p]);
   const plan = useMemo(() => planRows(data.tasks, data.focus, p, today), [data.tasks, data.focus, p, today]);
   const moved = useMemo(() => movedIn(data.tasks, p), [data.tasks, p]);
-  const planMax = Math.max(1, ...plan.flatMap((r) => [r.planned, r.actual]));
-  const planSum = plan.reduce((a, r) => a + r.planned, 0);
-  const actSum = plan.reduce((a, r) => a + r.actual, 0);
   const [allMissed, setAllMissed] = useState(false);
   const missedShown = allMissed ? missed : missed.slice(0, 6);
 
   const t30 = useMemo(() => trend(30, today, data.focus, goal), [today, data.focus, goal]);
   const t12 = useMemo(() => trend(90, today, data.focus, goal), [today, data.focus, goal]);
-  const [s30, setS30] = useState<number | null>(null);
-  const [s12, setS12] = useState<number | null>(null);
+  const [range, setRange] = useState<30 | 90>(30);
+  const [sel, setSel] = useState<number | null>(null);
+  const tr = range === 30 ? t30 : t12;
+  const trSum = tr.bars.reduce((a, b) => a + b.value, 0);
+  const trTop = tr.bars.reduce((m, b, i) => (b.value > tr.bars[m].value ? i : m), 0);
+  const avg = range === 30 ? Math.round(trSum / Math.max(1, tr.bars.length)) : Math.round(trSum / Math.max(1, tr.bars.length));
+
+  /* theo tuần (tháng) hoặc theo ngày (tuần): đã làm so với đã xếp lịch; chưa xếp lịch gì thì so với chỉ tiêu */
+  const rows = plan.length
+    ? plan.map((r) => ({ key: r.full, label: r.label, full: r.full, act: r.actual, ref: r.planned }))
+    : c.bars.filter((b) => !b.ghost).map((b) => ({ key: b.from, label: b.label, full: b.full, act: b.value, ref: c.target }));
+  const refName = plan.length ? 'đã xếp lịch' : 'chỉ tiêu';
+  const rowMax = Math.max(1, ...rows.flatMap((r) => [r.act, r.ref]));
+  const anyRow = rows.some((r) => r.act || r.ref);
+
+  const habitsById = useMemo(() => new Map(data.habits.map((h) => [h.id, h])), [data.habits]);
+  const streaks = stats.map((st) => ({ id: st.id, name: st.name, n: habitsById.get(st.id) ? streak(habitsById.get(st.id)!, today) : 0 })).filter((x) => x.n > 0);
 
   return (
-    <div className="vFoldBody" id="rc-detail">
-      {miles.length > 0 && (
-        <div>
-          <p className="vSub">Cột mốc</p>
-          {miles.map((m) => (
-            <div className="vKv" key={m.key}>
-              <span>
-                <Dot color={colorOf(m.labelId)} />
-                <span>
-                  {m.title} · {m.goal}
-                </span>
-              </span>
-              <b className="num">{fmtDayMonth(m.date)}</b>
-            </div>
+    <section className="vSec r3Detail" id="rc-detail" aria-label={`Chi tiết ${p.kind === 'thang' ? 'tháng' : 'tuần'}`}>
+      <div className="r3DMain">
+        <div className="vSecHd">
+          <h2>Giờ tập trung</h2>
+          <span>chỉ tiêu {fmtG(goal)}/ngày</span>
+        </div>
+        <div className="r3Tabs" role="tablist" aria-label="Khoảng thời gian">
+          {([30, 90] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              role="tab"
+              aria-selected={range === r}
+              onClick={() => {
+                setRange(r);
+                setSel(null);
+              }}
+            >
+              {r === 30 ? '30 ngày' : '12 tuần'}
+            </button>
           ))}
         </div>
-      )}
-      <div>
-        <p className="vSub">Giờ tập trung theo nhãn</p>
-        {alloc.length ? (
-          alloc.map((a) => (
-            <div className="vLab" key={a.labelId} style={{ '--c': colorOf(a.labelId) } as React.CSSProperties}>
-              <i className="dot" />
-              <span>{nameOf(a.labelId)}</span>
-              <span className="bar">
-                <i style={{ width: `${Math.round((a.minutes / mx) * 100)}%` }} />
-              </span>
-              <span className="v num">{fmtG(a.minutes)}</span>
-            </div>
-          ))
+        {trSum ? (
+          <>
+            <Bars chart={tr} sel={sel ?? tr.def} onSel={setSel} dense step={range === 30 ? 7 : 3} />
+            <p className="r3Sum" aria-live="polite">
+              {sel !== null ? (
+                readOf(tr.bars[sel])
+              ) : (
+                <>
+                  Trung bình <b>{fmtG(avg)}</b> mỗi ngày · cao nhất <b>{tr.bars[trTop].full.replace(' · trung bình ngày', '')}</b> với {fmtG(tr.bars[trTop].value)}
+                  {range === 90 ? '/ngày' : ''}.
+                </>
+              )}
+            </p>
+          </>
         ) : (
-          <p className="vOk dim">Chưa có giờ tập trung trong kỳ này.</p>
+          <p className="vOk dim">{range === 30 ? '30 ngày qua chưa có phiên tập trung nào.' : '12 tuần qua chưa có phiên tập trung nào.'}</p>
+        )}
+
+        {anyRow && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>{p.kind === 'tuan' ? 'Theo ngày' : 'Theo tuần'}</h2>
+              <span>đã làm / {refName}</span>
+            </div>
+            {rows.map((r) => (
+              <div className="r3W" key={r.key} role="img" aria-label={`${r.full}: tập trung ${fmtG(r.act)}, ${refName} ${fmtG(r.ref)}`}>
+                <span>{r.label}</span>
+                <span className="tr">
+                  {r.ref > 0 && <i className="pl" style={{ width: `${(r.ref / rowMax) * 100}%` }} />}
+                  <i className={'ac' + (r.ref > 0 && r.act >= r.ref ? ' ok' : '')} style={{ width: `${(r.act / rowMax) * 100}%` }} />
+                </span>
+                <span className="num">
+                  <b>{r.act ? fmtG(r.act) : '0'}</b> / {fmtG(r.ref)}
+                </span>
+              </div>
+            ))}
+            <div className="r3Leg" aria-hidden="true">
+              <span>
+                <i className="ac" />
+                đã tập trung
+              </span>
+              <span>
+                <i className="ac ok" />
+                đạt
+              </span>
+              <span>
+                <i className="pl" />
+                {refName}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {missed.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Việc bị lỡ</h2>
+              <span>{missed.length}</span>
+            </div>
+            <ul className="vRows" aria-label="Việc bị lỡ">
+              {missedShown.map((m) => (
+                <li key={m.key}>
+                  <div className="vRow" style={{ minHeight: 48 }}>
+                    <Dot color={colorOf(m.labelId)} />
+                    <span className="tx">
+                      <b style={{ fontWeight: 500 }}>{m.title}</b>
+                      <small>
+                        {m.count > 1 ? `lỡ ${m.count} lần · gần nhất ` : ''}
+                        {WEEKDAY_SHORT[weekday(m.latest.date!)]} {fmtDayMonth(m.latest.date!)}
+                        {m.count === 1 && m.latest.start !== undefined ? ` · ${fmtClock(m.latest.start)}` : ''}
+                      </small>
+                    </span>
+                    <button type="button" className="vLater" aria-label={`Xếp lại: ${m.title}`} onClick={() => reschedule(m.latest.id)}>
+                      Xếp lại
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {missed.length > 6 && (
+              <button type="button" className="vMore" aria-expanded={allMissed} onClick={() => setAllMissed((v) => !v)}>
+                {allMissed ? 'Thu gọn' : `Xem thêm ${missed.length - 6}`}
+              </button>
+            )}
+          </div>
+        )}
+        {moved.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Việc hay bị dời</h2>
+            </div>
+            {moved.map((m) => (
+              <div className="vKv" key={m.key}>
+                <span>
+                  <Dot color={colorOf(m.labelId)} />
+                  <span>{m.title}</span>
+                </span>
+                <b className="num">dời {m.moves} lần</b>
+              </div>
+            ))}
+          </div>
         )}
       </div>
-      <div>
-        <p className="vSub">Giờ vàng</p>
+
+      <div className="r3DSide">
+        <HabitWeekdays habits={data.habits} p={p} />
+        {byGoal.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Mục tiêu</h2>
+              <span>việc xong {p.kind === 'thang' ? 'tháng này' : 'tuần này'}</span>
+            </div>
+            {byGoal.map((g) => (
+              <div className="vKv" key={g.key}>
+                <span>
+                  <Dot color={colorOf(g.labelId)} />
+                  <span>{g.title}</span>
+                </span>
+                <b className="num">{g.count} việc</b>
+              </div>
+            ))}
+          </div>
+        )}
+        {miles.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Cột mốc</h2>
+            </div>
+            {miles.map((m) => (
+              <div className="vKv" key={m.key}>
+                <span>
+                  <Dot color={colorOf(m.labelId)} />
+                  <span>
+                    {m.title} · {m.goal}
+                  </span>
+                </span>
+                <b className="num">{fmtDayMonth(m.date)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+        {streaks.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Chuỗi đang giữ</h2>
+            </div>
+            <div className="r3Chips">
+              {streaks.map((x) => (
+                <span key={x.id}>
+                  {x.name}
+                  <b className="num">{x.n} ngày</b>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
         {gold.enough ? (
-          <>
-            <div className="vKv">
-              <span>Hay tập trung nhất lúc</span>
-              <b>{goldenText(gold)}</b>
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Giờ vàng</h2>
+              <span>{goldenText(gold)}</span>
             </div>
             <div className="vStrip" role="img" aria-label={`Giờ tập trung trong ngày từ 5 đến 23 giờ, nhiều nhất ${goldenText(gold)}`}>
               {gold.values.map((v, i) => {
@@ -493,125 +646,20 @@ function Detail({ p, data, c, alloc, missed, miles, today, colorOf, nameOf, resc
                 return <i key={h} className={h >= gold.from && h < gold.to ? 'pk' : ''} style={{ height: `${v ? Math.max(8, (v / gv) * 100) : 4}%` }} />;
               })}
             </div>
-          </>
+          </div>
         ) : (
-          <p className="vOk dim">Cần thêm vài phiên tập trung để tìm ra khung giờ bạn làm tốt nhất.</p>
+          <p className="r3Lack">
+            <svg viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5M12 16h.01" />
+            </svg>
+            <span>
+              Cần thêm vài phiên tập trung để thấy <b>giờ vàng</b> của bạn.
+            </span>
+          </p>
         )}
       </div>
-      {byGoal.length > 0 && (
-        <div>
-          <p className="vSub">Việc đã xong theo mục tiêu</p>
-          {byGoal.map((g) => (
-            <div className="vKv" key={g.key}>
-              <span>
-                <Dot color={colorOf(g.labelId)} />
-                <span>{g.title}</span>
-              </span>
-              <b className="num">{g.count} việc</b>
-            </div>
-          ))}
-        </div>
-      )}
-      {plan.length > 0 && (
-        <div>
-          <p className="vSub">
-            Kế hoạch so với thực tế · {fmtG(actSum)} tập trung / {fmtG(planSum)} xếp lịch
-          </p>
-          {plan.map((r) => (
-            <div className="vLab" key={r.full} style={{ gridTemplateColumns: '3.6em minmax(0,1fr) 5.2em' }}>
-              <span>{r.label}</span>
-              <span className="bar" role="img" aria-label={`${r.full}: xếp lịch ${fmtG(r.planned)}, tập trung ${fmtG(r.actual)}`} style={{ position: 'relative', height: 14, background: 'none' }}>
-                <i style={{ position: 'absolute', left: 0, top: 0, height: 5, width: `${(r.planned / planMax) * 100}%`, background: '#ffffff40', opacity: 1 }} />
-                <i style={{ position: 'absolute', left: 0, bottom: 0, height: 5, width: `${(r.actual / planMax) * 100}%`, background: '#b8a9d6d9', opacity: 1 }} />
-              </span>
-              <span className="v num">
-                {fmtG(r.actual)}/{fmtG(r.planned)}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-      {missed.length > 0 && (
-        <div>
-          <p className="vSub">Việc bị lỡ</p>
-          <ul className="vRows" aria-label="Việc bị lỡ">
-            {missedShown.map((m) => (
-              <li key={m.key}>
-                <div className="vRow" style={{ minHeight: 48 }}>
-                  <Dot color={colorOf(m.labelId)} />
-                  <span className="tx">
-                    <b style={{ fontWeight: 500 }}>{m.title}</b>
-                    <small>
-                      {m.count > 1 ? `lỡ ${m.count} lần · gần nhất ` : ''}
-                      {WEEKDAY_SHORT[weekday(m.latest.date!)]} {fmtDayMonth(m.latest.date!)}
-                      {m.count === 1 && m.latest.start !== undefined ? ` · ${fmtClock(m.latest.start)}` : ''}
-                    </small>
-                  </span>
-                  <button type="button" className="vLater" aria-label={`Xếp lại: ${m.title}`} onClick={() => reschedule(m.latest.id)}>
-                    Xếp lại
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {missed.length > 6 && (
-            <button type="button" className="vMore" aria-expanded={allMissed} onClick={() => setAllMissed((v) => !v)}>
-              {allMissed ? 'Thu gọn' : `Xem thêm ${missed.length - 6}`}
-            </button>
-          )}
-        </div>
-      )}
-      {moved.length > 0 && (
-        <div>
-          <p className="vSub">Việc hay bị dời</p>
-          {moved.map((m) => (
-            <div className="vKv" key={m.key}>
-              <span>
-                <Dot color={colorOf(m.labelId)} />
-                <span>{m.title}</span>
-              </span>
-              <b className="num">dời {m.moves} lần</b>
-            </div>
-          ))}
-        </div>
-      )}
-      <div>
-        <p className="vSub">{t30.title}</p>
-        <p className="vSub" style={{ color: 'var(--acc)' }} aria-live="polite">
-          {readOf(t30.bars[s30 ?? t30.def])}
-        </p>
-        <Bars chart={t30} sel={s30 ?? t30.def} onSel={setS30} dense step={7} />
-      </div>
-      <div>
-        <p className="vSub">{t12.title}</p>
-        <p className="vSub" style={{ color: 'var(--acc)' }} aria-live="polite">
-          {readOf(t12.bars[s12 ?? t12.def])}
-        </p>
-        <Bars chart={t12} sel={s12 ?? t12.def} onSel={setS12} dense step={3} />
-      </div>
-      <div>
-        <p className="vSub">{p.kind === 'tuan' ? 'Bảng theo ngày' : 'Bảng theo tuần'}</p>
-        <table className="vTbl">
-          <thead>
-            <tr>
-              <th>{p.kind === 'tuan' ? 'Ngày' : 'Tuần'}</th>
-              <th>Giờ tập trung</th>
-              <th>Chỉ tiêu {c.targetLabel}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {c.bars.map((b) => (
-              <tr key={b.from}>
-                <td>{b.full}</td>
-                <td className="num">{b.ghost ? '–' : fmtG(b.value)}</td>
-                <td className={!b.ghost && b.value >= c.target ? 'ok' : ''}>{b.ghost ? '' : b.value >= c.target ? 'Đạt' : 'Chưa'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <HabitDetail habits={data.habits} stats={stats} p={p} today={today} />
-    </div>
+    </section>
   );
 }
 

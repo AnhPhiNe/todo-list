@@ -126,11 +126,10 @@ describe('Trang Mục tiêu (mockup v2)', () => {
     expect(data().goals[0].milestones.at(-1)?.title).toBe('Chặng cuối');
   });
 
-  it('chi tiết gập: Chi tiết (Mỗi tuần, Xong khi), Thói quen đi cùng, Thêm', () => {
+  it('cột phụ: Dành mỗi tuần hiện sẵn, Thói quen đi cùng gập', () => {
     view();
     const d = detail();
-    fireEvent.click(within(d).getByRole('button', { name: /^Chi tiết/ }));
-    expect(within(d).getByText('Mỗi tuần')).toBeInTheDocument();
+    expect(within(d).getByText('Dành mỗi tuần')).toBeInTheDocument();
     fireEvent.click(within(d).getByRole('button', { name: /^Thói quen đi cùng/ }));
     fireEvent.click(within(d).getByRole('button', { name: 'Thêm thói quen' }));
     expect(within(d).getByRole('group', { name: 'Cách thêm thói quen' }) || within(d).getByLabelText('Tên thói quen mới')).toBeTruthy();
@@ -155,8 +154,7 @@ describe('Trang Mục tiêu (mockup v2)', () => {
     view();
     const d = detail();
     const id = data().goals[0].id;
-    fireEvent.click(within(d).getByRole('button', { name: /^Thêm\s?Hoàn thành/ }));
-    fireEvent.click(within(d).getByRole('button', { name: 'Đánh dấu hoàn thành mục tiêu' }));
+    fireEvent.click(within(d).getByRole('button', { name: 'Hoàn thành mục tiêu' }));
     expect(data().goals.find((x) => x.id === id)?.done).toBe(true);
     fireEvent.click(within(detail()).getByRole('button', { name: 'Mở lại mục tiêu' }));
     expect(data().goals.find((x) => x.id === id)?.done).toBeFalsy();

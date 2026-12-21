@@ -406,11 +406,10 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     useStore.setState(({ data }) => ({ data: { ...data, journal: [] } }));
     await renderMobile('/nhat-ky');
     const memBefore = useStore.getState().data.journal.length;
-    const save = await screen.findByRole('button', { name: 'Lưu' });
+    const save = await screen.findByRole('button', { name: 'Chọn cảm xúc để lưu' });
     expect(save).toBeDisabled();
-    expect(screen.getByText('Chọn một gương mặt trước')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nhật ký' }));
     expect(useStore.getState().data.journal.length).toBe(memBefore + 1);
   });
 

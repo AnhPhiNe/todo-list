@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { streak } from '../lib/habits';
 import { weekdayPattern } from '../lib/habitTrends';
 import type { HabitStat, Period } from '../lib/recap';
 import type { Habit } from '../store/types';
@@ -88,48 +87,28 @@ export function HabitSection({ stats, p }: { stats: HabitStat[]; p: Period }) {
   );
 }
 
-/** Trong mục gập: nhịp theo thứ, chuỗi từng thói quen, liên kết sang trang Thói quen. */
-export function HabitDetail({ habits, stats, p, today }: { habits: Habit[]; stats: HabitStat[]; p: Period; today: string }) {
+/** Trong mục gập (21/12): tỉ lệ làm đủ theo thứ, 7 ô đậm nhạt theo tỉ lệ; thứ tốt nhất và kém nhất được đánh dấu. */
+export function HabitWeekdays({ habits, p }: { habits: Habit[]; p: Period }) {
   const pattern = useMemo(() => weekdayPattern(habits, p.through, Math.max(1, p.daysThrough)), [habits, p.through, p.daysThrough]);
   const started = pattern.days.some((d) => d.pct !== null);
-  const bestPct = pattern.best !== null ? pattern.days[pattern.best].pct : null;
+  if (!habits.length || !started) return null;
   const weakPct = pattern.weakest !== null ? pattern.days[pattern.weakest].pct : null;
-  const byId = useMemo(() => new Map(habits.map((h) => [h.id, h])), [habits]);
-  if (!habits.length) return null;
+  const bestPct = pattern.best !== null ? pattern.days[pattern.best].pct : null;
   return (
-    <>
-      {started && (
-        <div>
-          <p className="vSub">Thói quen theo thứ trong tuần</p>
-          <div className="vWd" role="img" aria-label={pattern.days.map((d) => `${WEEKDAY_LONG[d.weekday]} ${d.pct ?? 0}%`).join(', ')}>
-            {pattern.days.map((d) => (
-              <div key={d.weekday} className={d.pct !== null && d.pct === bestPct ? 'best' : d.pct !== null && d.pct === weakPct && weakPct !== bestPct ? 'weak' : ''}>
-                <b className="num">{d.pct === null ? '–' : `${d.pct}%`}</b>
-                {WEEKDAY_SHORT[d.weekday]}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      <div>
-        <p className="vSub">Chuỗi hiện tại từng thói quen</p>
-        {stats.map((s) => {
-          const h = byId.get(s.id);
-          const n = h ? streak(h, today) : 0;
-          return (
-            <div className="vKv" key={s.id}>
-              <span>
-                <span>{s.name}</span>
-              </span>
-              <b className="num">{n ? `${n} ngày` : 'chưa có'}</b>
-            </div>
-          );
-        })}
-        <Link className="vLink" to="/thoi-quen">
-          Mở trang Thói quen
-          {IC.next}
-        </Link>
+    <div className="r3Blk">
+      <div className="vSecHd">
+        <h2>Thói quen theo thứ</h2>
+        <span>tỉ lệ làm đủ</span>
       </div>
-    </>
+      <div className="r3Wd" role="img" aria-label={pattern.days.map((d) => `${WEEKDAY_LONG[d.weekday]} ${d.pct ?? 0}%`).join(', ')}>
+        {pattern.days.map((d) => (
+          <div key={d.weekday} className={d.pct !== null && d.pct === weakPct && weakPct !== bestPct ? 'weak' : undefined}>
+            <i style={{ opacity: d.pct === null ? 0.08 : 0.16 + (d.pct / 100) * 0.84 }} />
+            {WEEKDAY_SHORT[d.weekday]}
+            <b className="num">{d.pct === null ? '–' : `${d.pct}%`}</b>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

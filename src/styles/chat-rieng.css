@@ -16,7 +16,8 @@
 .s3 .sec>.eyebrow em{font-style:normal}
 .v2pg .vSecHd h2 small,.v2pg .vSecHd h2 span{font-style:normal}
 
-.vSec+.vSec,.s3 .sec{border-top:0!important;background-image:var(--wave);background-repeat:repeat-x;background-position:top left}
+/* 21/12: bỏ đường gợn giữa các mục (rối, lặp); ngăn bằng khoảng trống */
+.vSec+.vSec,.s3 .sec{border-top:0!important;background-image:none}
 
 /* Màu (chốt 20/12): chữ phụ, link và nút chữ dùng màu trắng — màu nhấn chỉ cho nút chính, mục đang chọn, vòng tích */
 .u-btn--text,.hv-link,.lc-link,.mSumLink,.hn-grp-a,.tmMore,.hn-open,.v2pg .vMore,.v2pg .r3Note .go,

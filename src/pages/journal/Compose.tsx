@@ -6,7 +6,7 @@ import { fmtClock, type IsoDate } from '../../lib/time';
 import { clearDraft, deleteEntry, findTomorrowTask, getDrafts, planForTomorrow, saveEntry, setDraft, tomorrowStart, useDrafts } from '../../store/journal';
 import { useStore } from '../../store/store';
 import type { JournalEntry } from '../../store/types';
-import { BACK, CAL, CHEV, Face, Glyph, NEXT } from './parts';
+import { BACK, CAL, Face, Glyph, NEXT } from './parts';
 import { useMedia } from '../../lib/useMedia';
 
 interface Props {
@@ -25,7 +25,7 @@ interface Props {
 }
 
 const CHIPS: ReadonlyArray<readonly string[]> = [['Xong việc đúng hạn', 'Giữ trọn sự tập trung', 'Dành thời gian cho bản thân'], ['Tin nhắn làm gián đoạn', 'Ôm hơi nhiều việc', 'Ngủ hơi muộn'], []];
-const LABELS = ['Vui', 'Vướng', 'Mai'] as const;
+const LABELS = ['Điều vui', 'Điều vướng', 'Việc đầu tiên mai'] as const;
 
 /** Phần viết của một ngày: chọn cảm xúc, ba vùng chữ Vui/Vướng/Mai, "Viết thêm" gập. Chữ được giữ thành nháp ngay khi gõ. */
 export function Compose({ date, isToday, entry, streakDays, title, summary, onLeave, onBack }: Props) {
@@ -177,8 +177,8 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
   const saved = Boolean(entry);
   const noMood = draft.mood === null;
   const lock = noMood || (saved && !dirty);
-  const label = saved ? (isToday ? 'Lưu cập nhật' : 'Lưu trang này') : isToday ? 'Lưu' : 'Lưu trang này';
-  const why = noMood ? 'Chọn một gương mặt trước' : saved && !dirty ? 'Chưa có gì thay đổi' : saved ? 'Có thay đổi chưa lưu, nháp đã được giữ' : 'Nháp tự lưu trên máy';
+  const label = noMood ? 'Chọn cảm xúc để lưu' : saved ? (isToday ? 'Lưu cập nhật' : 'Lưu trang này') : isToday ? 'Lưu nhật ký' : 'Lưu trang này';
+  const why = noMood ? '' : saved && !dirty ? 'Chưa có gì thay đổi' : saved ? 'Có thay đổi chưa lưu, nháp đã được giữ' : 'Nháp tự lưu trên máy';
 
   const field = (i: number, extra?: ReactNode) => (
     <div className="nkF" key={i}>
@@ -201,21 +201,25 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
         onFocus={() => setFocus(i)}
         onBlur={() => setFocus((f) => (f === i ? null : f))}
       />
-      {CHIPS[i].length > 0 && (focus === i || (!narrow && !draft.answers[i].trim())) && (
+      {CHIPS[i].length > 0 && (focus === i || !narrow) && (
         <div className="nkChips" role="group" aria-label={`Gợi ý cho ${LABELS[i]}`}>
-          {CHIPS[i].map((t) => (
-            <button
-              key={t}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setAnswer(i, addChip(draft.answers[i], t));
-                refs.current[i]?.focus();
-              }}
-            >
-              + {t}
-            </button>
-          ))}
+          {CHIPS[i].map((t) => {
+            const on = draft.answers[i].toLowerCase().includes(t.toLowerCase());
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={on}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (!on) setAnswer(i, addChip(draft.answers[i], t));
+                  refs.current[i]?.focus();
+                }}
+              >
+                {t}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -242,10 +246,14 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
       {summary && (
         <Link className="nkSum" to="/nhin-lai?k=ngay" aria-label={`${summary}. Mở Nhìn lại ngày`}>
           {summary}
+          {isToday && streakDays > 1 ? ` · chuỗi ${streakDays} ngày viết` : ''}
           <Glyph d={NEXT} size={15} />
         </Link>
       )}
 
+      <p className="nkQ" id={`nkQ-${date}`}>
+        {isToday ? 'Hôm nay bạn thấy thế nào?' : 'Hôm đó bạn thấy thế nào?'}
+      </p>
       <div ref={moodsRef} className={'nkMood' + (nudge ? ' nudge' : '')} role="radiogroup" aria-label={isToday ? 'Cảm xúc hôm nay' : 'Cảm xúc hôm đó'} onKeyDown={onMoodKey}>
         {MOODS.map((m, i) => (
           <button
@@ -259,13 +267,12 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
             onClick={() => update({ mood: i })}
           >
             <Face mood={i} />
+            <span className="nkMn" aria-hidden="true">
+              {m.name}
+            </span>
           </button>
         ))}
       </div>
-      <p className="nkCap">
-        <span>{draft.mood === null ? (isToday ? 'Hôm nay bạn thấy thế nào?' : 'Hôm đó bạn thấy thế nào?') : <b style={{ color: `var(--m${draft.mood})` }}>{MOODS[draft.mood].name}</b>}</span>
-        {isToday && streakDays > 0 && <span className="nkSt">Chuỗi {streakDays} ngày</span>}
-      </p>
       <p className="nkWh" aria-live="polite">
         {draft.mood === null ? '' : whisper(draft.mood)}
       </p>
@@ -283,7 +290,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
               </button>
             ) : undefined,
           )}
-        {narrow && (!shownF(1) || !shownF(2) || !more) && (
+        {(narrow ? !shownF(1) || !shownF(2) || !more : !more) && (
           <div className="nkAdd" role="group" aria-label="Viết thêm ý">
             {!shownF(1) && (
               <button type="button" onClick={() => openField(1)}>
@@ -329,20 +336,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
               onBlur={() => setFocus((f) => (f === 3 ? null : f))}
             />
           </div>
-        ) : narrow ? null : (
-          <button
-            type="button"
-            className="nkMore"
-            aria-expanded="false"
-            onClick={() => {
-              focusMore.current = true;
-              setMore(true);
-            }}
-          >
-            Viết thêm
-            <Glyph d={CHEV} size={16} />
-          </button>
-        )}
+        ) : null}
         <p className="nkHint">{focus !== null && !touch ? (focus === 3 ? 'Ctrl+Enter để lưu' : 'Enter qua ô tiếp · Ctrl+Enter lưu') : ''}</p>
       </div>
 

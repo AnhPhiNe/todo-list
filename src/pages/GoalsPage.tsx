@@ -25,7 +25,7 @@ import type { Goal, Label } from '../store/types';
 import { GoalForm } from './goals/GoalForm';
 import { GoalHabits } from './goals/GoalHabits';
 import { SchedSheet, TaskSheet, type TaskTarget } from './goals/TaskSheets';
-import { Bar, Chev, Fold, TickBtn } from './habits/s3';
+import { Bar, Chev, TickBtn } from './habits/s3';
 import './goals.css';
 
 /** "T6 15/01/2027" */
@@ -297,8 +297,6 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
   const [addingMs, setAddingMs] = useState(false);
   const [msName, setMsName] = useState('');
   const [firstTask, setFirstTask] = useState('');
-  const [infoOpen, setInfoOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [taskT, setTaskT] = useState<TaskTarget | null>(null);
   const [schedT, setSchedT] = useState<TaskTarget | null>(null);
@@ -368,27 +366,51 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
         </button>
       </div>
       <h2>{g.title}</h2>
-      {(g.due || paceTxt) && (
+      {g.due && (
         <p className="dueLn num">
-          {g.due && `Hạn ${fullDate(g.due)}`}
-          {g.due && !g.done && (
+          Hạn {fullDate(g.due)}
+          {!g.done && (
             <>
               {' · '}
               {overdue ? <span className="lte">{dueRel}</span> : dueRel}
             </>
           )}
-          {!g.done && !overdue && counts.taskTotal > 0 && (
-            <>
-              {g.due ? ' · ' : ''}
-              <b className={pc.tone === 'lag' ? 'lte' : 'acc'}>{paceTxt}</b>
-            </>
-          )}
         </p>
       )}
-      <div className="prog">
-        <Bar pct={pct} label="Tiến độ mục tiêu" />
-        <span>{counts.taskTotal > 0 || g.done ? `${pct}% · ${counts.taskDone}/${counts.taskTotal} việc` : 'Chưa có việc'}</span>
+      {/* trạng thái (21/12): thẻ nhịp độ + số việc; thanh tiến độ chia theo chặng, tên chặng đang làm sáng lên */}
+      <div className="gStat">
+        {!g.done && !overdue && counts.taskTotal > 0 && paceTxt && <span className={'gPace' + (pc.tone === 'lag' ? ' lag' : '')}>{pc.text}</span>}
+        <span className="num">{counts.taskTotal > 0 || g.done ? `${pct}% · ${counts.taskDone}/${counts.taskTotal} việc` : 'Chưa có việc'}</span>
       </div>
+      {g.milestones.length > 1 && !g.done ? (
+        <div className="gSeg" role="progressbar" aria-label="Tiến độ mục tiêu" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${pct}%, ${counts.stagesDone} trên ${counts.stageTotal} chặng xong`}>
+          <div className="bars">
+            {g.milestones.map((m, i) => {
+              const real = m.tasks.filter((t) => !t.suggested);
+              const k = real.filter((t) => goalTaskDone(t, tasksIdx)).length;
+              return (
+                <span key={m.id} style={{ flex: Math.max(1, real.length) }}>
+                  <i style={{ width: `${real.length ? (k / real.length) * 100 : milestoneDone(m, tasksIdx) ? 100 : 0}%` }} />
+                </span>
+              );
+            })}
+          </div>
+          <div className="names" aria-hidden="true">
+            {g.milestones.map((m, i) => (
+              <span key={m.id} className={i === ci ? 'on' : undefined} style={{ flex: Math.max(1, m.tasks.filter((t) => !t.suggested).length) }}>
+                {i === ci ? m.title : ''}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="prog">
+          <Bar pct={pct} label="Tiến độ mục tiêu" />
+        </div>
+      )}
+
+      <div className="gCols">
+      <div className="gMain">
 
       {g.done ? (
         <div className="sec">
@@ -410,24 +432,24 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
           </button>
         </div>
       ) : nx && nxMs ? (
-        <div className="sec">
-          <div className="eyebrow">Bước tiếp theo</div>
-          <div className="nextRow">
+        <div className="gNext">
+          <div className="gNextL">Bước tiếp theo</div>
+          <div className="gNextR">
             <TickBtn on={false} color={c} label={`Đánh dấu xong ${nxTitle}`} onClick={() => toggleGoalTask(g.id, nxMs.id, nx.task.id)} />
             <span className="tt">
-              <span className="tn">{nxTitle}</span>
+              <b className="tn">{nxTitle}</b>
+              <small>{[goalTaskWhen(nx.task, tasksIdx, td), nxMin ? fmtDuration(nxMin) : ''].filter(Boolean).join(' · ') || (one ? '' : `Chặng ${nxMs.title}`)}</small>
             </span>
-            {nxMin ? <span className="val">{fmtDuration(nxMin)}</span> : null}
-          </div>
-          <div className="nextAct">
-            <button type="button" className="tbtn" onClick={() => onFocus(nxTitle)}>
-              <Icon name="focusPlay" />
-              Tập trung
-            </button>
-            <button type="button" className="tbtn" onClick={openSchedNext}>
-              <Icon name="cal" />
-              Xếp lịch
-            </button>
+            <div className="gNextA">
+              <button type="button" className="btn fill" onClick={() => onFocus(nxTitle)}>
+                <Icon name="play" />
+                Tập trung
+              </button>
+              <button type="button" className="tbtn" onClick={openSchedNext}>
+                <Icon name="cal" />
+                {targetOf(nxMs.id, nx.task).start !== undefined ? 'Đổi giờ' : 'Xếp lịch'}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -471,12 +493,14 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
             const lateS = !isDone && !!m.due && diffDays(m.due, td) < 0;
             const heading = one && m.title === 'Các việc cần làm' ? 'Danh sách việc' : m.title;
             return (
-              <li key={m.id} className={'stg' + (isOpen ? ' open' : '')}>
+              <li key={m.id} className={'stg' + (isOpen ? ' open' : '') + (isDone ? ' sDone' : isActive ? ' sCur' : '')}>
                 <button type="button" className="stgHd" aria-expanded={isOpen} onClick={() => setOvr((o) => ({ ...o, [m.id]: !isOpen }))}>
-                  <Chev />
+                  <span className="sDot" aria-hidden="true">
+                    {isDone && <Icon name="check" />}
+                  </span>
                   <span className="tx">{heading}</span>
-                  <span className={'val num' + (isDone ? ' ok' : lateS ? ' lte' : '')} aria-label={isDone ? 'Đã xong' : `${nDone} trên ${realTasks.length} việc${lateS ? ', quá hạn' : ''}`}>
-                    {isDone ? <Icon name="check" /> : `${nDone}/${realTasks.length}`}
+                  <span className={'val num' + (lateS ? ' lte' : '')} aria-label={isDone ? 'Đã xong' : `${nDone} trên ${realTasks.length} việc${lateS ? ', quá hạn' : ''}`}>
+                    {realTasks.length ? `${nDone}/${realTasks.length}` : isOpen ? '' : 'chưa có việc ›'}
                   </span>
                 </button>
                 {isOpen && (
@@ -572,9 +596,9 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
                             </div>
                           </div>
                         ) : (
-                          <button type="button" className="tbtn acc" onClick={() => setAddingTo(m.id)}>
-                            <Icon name="plus" />
-                            Thêm việc
+                          <button type="button" className="gAddT" aria-label="Thêm việc" onClick={() => setAddingTo(m.id)}>
+                            <i aria-hidden="true" />
+                            Thêm việc…
                           </button>
                         )}
                       </div>
@@ -615,37 +639,34 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
               </button>
             </div>
           ) : (
-            <button type="button" className="tbtn acc" style={{ marginLeft: -12 }} onClick={() => setAddingMs(true)}>
-              <Icon name="plus" />
+            <button type="button" className="gAddS" onClick={() => setAddingMs(true)}>
+              <span className="sDot" aria-hidden="true">
+                <Icon name="plus" />
+              </span>
               {g.milestones.length > 1 ? 'Thêm chặng' : 'Chia thành nhiều chặng'}
             </button>
           ))}
       </div>
 
-      <Fold title="Chi tiết" summary={`${g.hours ?? 3} giờ/tuần`} open={infoOpen} onToggle={() => setInfoOpen((v) => !v)}>
-        <div className="mtx">
-          {g.doneWhen && (
-            <div className="r">
-              <span>Xong khi</span>
-              <span>{g.doneWhen}</span>
-            </div>
-          )}
-          <div className="r">
-            <span>Mỗi tuần</span>
-            <span className="num">{g.hours ?? 3} giờ</span>
-          </div>
-          {g.why && (
-            <div className="r">
-              <span>Vì sao</span>
-              <span>{g.why}</span>
-            </div>
-          )}
+      </div>
+      <div className="gSide">
+        <div className="gTile">
+          <small>Dành mỗi tuần</small>
+          <b className="num">{g.hours ?? 3} giờ</b>
         </div>
-      </Fold>
-
-      <GoalHabits goal={g} td={td} readOnly={g.done} />
-
-      <Fold title="Thêm" summary={g.done ? 'Xóa mục tiêu' : 'Hoàn thành, xóa'} open={menuOpen} onToggle={() => setMenuOpen((v) => !v)}>
+        {g.doneWhen && (
+          <div className="gTile">
+            <small>Xong khi</small>
+            <b className="txt">{g.doneWhen}</b>
+          </div>
+        )}
+        {g.why && (
+          <div className="gTile">
+            <small>Lý do</small>
+            <b className="txt">{g.why}</b>
+          </div>
+        )}
+        <GoalHabits goal={g} td={td} readOnly={g.done} />
         {confirmDel ? (
           <div className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu">
             Xóa mục tiêu <b>“{g.title}”</b>? Các chặng sẽ bị xóa; việc đã đưa lên Lịch hoặc Hộp việc vẫn được giữ nguyên. Bạn vẫn có thể Hoàn tác ngay sau đó.
@@ -666,35 +687,20 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onDeleted
             </div>
           </div>
         ) : (
-          <ul className="tlist">
-            {!g.done && (
-              <li>
-                <button type="button" className="trow" style={{ minHeight: 48 }} onClick={toggleDone}>
-                  <span className="tx">Đánh dấu hoàn thành mục tiêu</span>
-                </button>
-              </li>
-            )}
-            <li>
-              <button type="button" className="trow lte" style={{ minHeight: 48, color: 'var(--late)' }} onClick={() => setConfirmDel(true)}>
-                <span className="tx">Xóa mục tiêu</span>
+          <div className="gEnd">
+            {!g.done && !finished && (
+              <button type="button" className="gFin" onClick={toggleDone}>
+                <Icon name="check" />
+                Hoàn thành mục tiêu
               </button>
-            </li>
-          </ul>
+            )}
+            <button type="button" className="gDel" onClick={() => setConfirmDel(true)}>
+              Xóa mục tiêu
+            </button>
+          </div>
         )}
-      </Fold>
-
-      {!g.done && !finished && nx && (
-        <div className="stick">
-          <button type="button" className="btn fill" onClick={() => onFocus(nxTitle)}>
-            <Icon name="play" />
-            Tập trung
-          </button>
-          <button type="button" className="tbtn" onClick={openSchedNext}>
-            <Icon name="cal" />
-            Xếp lịch
-          </button>
-        </div>
-      )}
+      </div>
+      </div>
 
       {taskT && (
         <TaskSheet

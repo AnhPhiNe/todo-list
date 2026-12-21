@@ -136,3 +136,47 @@
 .v2pg .nkAdd button span{color:var(--acc);font-size:18px;font-weight:400}
 .v2pg .nkAdd button:hover{text-decoration:underline;text-underline-offset:4px}
 @media (max-width:360px){.v2pg .nkAdd{gap:0 16px}.v2pg .nkAdd button{font-size:14.5px}}
+
+/* ===== Viết nhật ký (mockup 21/12): câu hỏi trên hàng mặt, mỗi mặt có tên, gợi ý là thẻ bo tròn, nút Lưu nói rõ cần gì ===== */
+.v2pg .nkQ{margin:18px 0 0;font-size:15px;color:var(--soft)}
+.v2pg .nkMood{margin-top:10px}
+.v2pg .nkMood button{flex-direction:column;align-items:center;gap:4px;min-height:84px;padding:6px 0 8px;background:none}
+.v2pg .nkMood button .fc{padding:5px;border-radius:14px;width:52px;height:52px;box-sizing:border-box;transition:background .15s}
+.v2pg .nkMood button:hover{background:none}
+@media (hover:hover){.v2pg .nkMood button:hover .fc{background:var(--fill)}}
+.v2pg .nkMood button[aria-checked=true]{background:none;color:var(--mc)}
+.v2pg .nkMood button[aria-checked=true] .fc{background:color-mix(in srgb,var(--mc) 24%,transparent)}
+.nkMn{font-size:12.5px;color:var(--dim);white-space:nowrap}
+.v2pg .nkMood button[aria-checked=true] .nkMn{color:var(--mc);font-weight:650}
+.v2pg .nkWh{margin-top:8px!important;font:italic 400 16px/1.4 var(--serif);color:#e6dcee}
+.v2pg .nkF{margin-top:20px}
+.v2pg .nkLb{letter-spacing:0;font-size:14px}
+/* gợi ý: thẻ bo tròn bấm để điền; đã có trong ô thì sáng màu nhấn */
+.v2pg .nkChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.v2pg .nkChips button,.v2pg .nkChips button:hover{min-height:32px;padding:0 12px;border-radius:999px;background:#ffffff12;font-size:13.5px;font-weight:500;color:#e6dcee;text-decoration:none}
+@media (hover:hover){.v2pg .nkChips button:hover{background:#ffffff1f;color:#fff}}
+.v2pg .nkChips button[aria-pressed=true]{background:#ffd2a133;color:#ffe3c4}
+/* hàng mở thêm ô: cả máy tính lẫn điện thoại */
+.v2pg .nkAdd{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:14px}
+.v2pg .nkAdd button,.v2pg .nkAdd button:hover{flex:none;min-height:44px;padding:0;border-radius:0;background:none;color:#f4eef8;font:500 15px var(--sans);white-space:nowrap;gap:6px}
+.v2pg .nkAdd button span{color:var(--acc);font-size:18px;font-weight:400}
+@media (hover:hover){.v2pg .nkAdd button:hover{text-decoration:underline;text-underline-offset:4px}}
+/* nút Lưu: không kẻ ngang phía trên; chưa chọn mặt thì mờ và ghi rõ */
+.v2pg .nkAct{margin-top:16px;padding-top:0;border-top:0}
+.v2pg .nkAct .vCta:disabled{background:#ffffff14;color:#a79dba;opacity:1}
+.nkWhy:empty{display:none}
+@media (max-width:900px){
+  .v2pg .nkChips{gap:6px}
+  .v2pg .nkChips button{min-height:34px}
+  .v2pg .nkMood button{min-height:80px}
+  .v2pg .nkAct{margin-top:20px}
+}
+@media (max-width:360px){
+  .v2pg .nkMood button .fc{width:46px;height:46px;padding:4px}
+  .nkMn{font-size:11.5px}
+  .v2pg .nkAdd{gap:0 16px}
+  .v2pg .nkAdd button{font-size:14.5px}
+}
+.v2pg .nkLb{flex-wrap:wrap;row-gap:0}
+.v2pg .nkLb label{white-space:nowrap}
+@media (max-width:360px){.nkMn{font-size:11px;letter-spacing:-.01em}.v2pg .nkLb .nkCal{font-size:13.5px}}

@@ -27,19 +27,19 @@ describe('trang Nhật ký', () => {
     expect(screen.getByText('Các trang bạn viết sẽ nằm ở đây.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /^Hôm nay · CN 22\/11$/ })).toBeInTheDocument();
     expect(screen.getByText('Chỉ bạn đọc · Trợ lý không xem')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Lưu' })).toBeDisabled();
-    expect(screen.getByText('Chọn một gương mặt trước')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chọn cảm xúc để lưu' })).toBeDisabled();
+    expect(screen.queryByText('Chọn một gương mặt trước')).toBeNull();
     expect(screen.queryByText('Các ngày trước')).toBeNull();
   });
 
   it('ba vùng chữ Vui, Vướng, Mai; Viết thêm gập; phím tắt chỉ hiện khi đang gõ', () => {
     render(page());
-    expect(screen.getByLabelText('Vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm nay khiến bạn vui…');
-    expect(screen.getByLabelText('Vướng')).toBeInTheDocument();
-    expect(screen.getByLabelText('Mai')).toBeInTheDocument();
+    expect(screen.getByLabelText('Điều vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm nay khiến bạn vui…');
+    expect(screen.getByLabelText('Điều vướng')).toBeInTheDocument();
+    expect(screen.getByLabelText('Việc đầu tiên mai')).toBeInTheDocument();
     expect(screen.queryByLabelText('Viết thêm')).toBeNull();
     expect(screen.queryByText(/Ctrl\+Enter/)).toBeNull();
-    const vui = screen.getByLabelText('Vui');
+    const vui = screen.getByLabelText('Điều vui');
     act(() => vui.focus());
     expect(screen.getByText(/Ctrl\+Enter lưu/)).toBeInTheDocument();
     act(() => vui.blur());
@@ -53,17 +53,17 @@ describe('trang Nhật ký', () => {
     render(page());
     fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
     expect(screen.getByText(/giữ đúng nhịp của riêng mình/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Vui'), { target: { value: 'Xong việc sớm' } });
+    fireEvent.change(screen.getByLabelText('Điều vui'), { target: { value: 'Xong việc sớm' } });
     // chưa lưu: chưa vào nhật ký, mới là nháp
     expect(useStore.getState().data.journal).toHaveLength(0);
     expect(screen.getByText('Nháp tự lưu trên máy')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nhật ký' }));
     expect(useStore.getState().data.journal).toEqual([{ date: '2026-11-22', mood: 3, answers: ['Xong việc sớm', '', ''] }]);
     expect(screen.getByRole('button', { name: 'Lưu cập nhật' })).toBeDisabled();
     expect(screen.getByText(/Đã khép lại ✓/)).toBeInTheDocument();
     act(() => useStore.getState().undo());
     expect(useStore.getState().data.journal).toHaveLength(0);
-    expect(screen.getByLabelText('Vui')).toHaveValue('Xong việc sớm');
+    expect(screen.getByLabelText('Điều vui')).toHaveValue('Xong việc sớm');
   });
 
   it('Viết thêm lưu vào phần ghi chú tự do', () => {
@@ -71,13 +71,13 @@ describe('trang Nhật ký', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Tuyệt' }));
     fireEvent.click(screen.getByRole('button', { name: /^Viết thêm/ }));
     fireEvent.change(screen.getByLabelText('Viết thêm'), { target: { value: 'Một ngày dài' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nhật ký' }));
     expect(useStore.getState().data.journal).toEqual([{ date: '2026-11-22', mood: 4, answers: [], free: 'Một ngày dài' }]);
   });
 
   it('chưa chọn cảm xúc thì Ctrl+Enter nhắc thay vì lưu; phím 1–5 chọn cảm xúc', () => {
     render(page());
-    const vui = screen.getByLabelText('Vui');
+    const vui = screen.getByLabelText('Điều vui');
     fireEvent.change(vui, { target: { value: 'chỉ chữ' } });
     fireEvent.keyDown(vui, { key: 'Enter', ctrlKey: true, keyCode: 13 });
     expect(useStore.getState().data.journal).toHaveLength(0);
@@ -91,18 +91,18 @@ describe('trang Nhật ký', () => {
 
   it('Enter qua ô tiếp, Enter đang chốt chữ bằng bộ gõ thì không qua', () => {
     render(page());
-    const vui = screen.getByLabelText('Vui');
+    const vui = screen.getByLabelText('Điều vui');
     act(() => vui.focus());
     fireEvent.keyDown(vui, { key: 'Enter', keyCode: 229, isComposing: true });
     expect(document.activeElement).toBe(vui);
     fireEvent.keyDown(vui, { key: 'Enter', keyCode: 13 });
-    expect(document.activeElement).toBe(screen.getByLabelText('Vướng'));
+    expect(document.activeElement).toBe(screen.getByLabelText('Điều vướng'));
   });
 
   it('gợi ý "+ Xong việc đúng hạn" thêm vào ô Vui', () => {
     render(page());
-    fireEvent.click(screen.getByRole('button', { name: '+ Xong việc đúng hạn' }));
-    expect(screen.getByLabelText('Vui')).toHaveValue('Xong việc đúng hạn');
+    fireEvent.click(screen.getByRole('button', { name: 'Xong việc đúng hạn' }));
+    expect(screen.getByLabelText('Điều vui')).toHaveValue('Xong việc đúng hạn');
   });
 
   it('lịch tâm trạng: chạm một ngày hiện tóm tắt một dòng, Đọc mở trang, Sửa và Xóa có hoàn tác', () => {
@@ -118,7 +118,7 @@ describe('trang Nhật ký', () => {
     expect(screen.getByRole('heading', { name: 'Thứ Bảy 21/11' })).toBeInTheDocument();
     expect(screen.getByText('Ngủ ít')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sửa trang này' }));
-    expect(screen.getByLabelText('Vui')).toHaveValue('Chạy liền 7 km');
+    expect(screen.getByLabelText('Điều vui')).toHaveValue('Chạy liền 7 km');
     expect(screen.getByRole('button', { name: 'Lưu trang này' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }));
     fireEvent.click(screen.getByRole('button', { name: /Chạy liền 7 km/ }));
@@ -135,7 +135,7 @@ describe('trang Nhật ký', () => {
     fireEvent.click(within(document.querySelector('.nkPick') as HTMLElement).getByRole('button', { name: /Viết bù/ }));
     expect(screen.getByRole('heading', { name: 'Viết bù T6 20/11' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Mệt' }));
-    fireEvent.change(screen.getByLabelText('Vui'), { target: { value: 'Bù' } });
+    fireEvent.change(screen.getByLabelText('Điều vui'), { target: { value: 'Bù' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lưu trang này' }));
     expect(useStore.getState().data.journal.find((e) => e.date === '2026-11-20')).toMatchObject({ mood: 0, answers: ['Bù', '', ''] });
   });
@@ -159,14 +159,14 @@ describe('trang Nhật ký', () => {
     render(page());
     expect(screen.getByRole('heading', { name: /22\/11/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Hơi chán' }));
-    fireEvent.change(screen.getByLabelText('Vui'), { target: { value: 'dở dang' } });
+    fireEvent.change(screen.getByLabelText('Điều vui'), { target: { value: 'dở dang' } });
     // sau nửa đêm nhưng trước 4 giờ sáng vẫn còn là trang hôm qua: đang gõ không bị đổi trang
     pin('2026-11-23', 5);
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(screen.getByRole('heading', { name: /22\/11/ })).toBeInTheDocument();
-    expect(screen.getByLabelText('Vui')).toHaveValue('dở dang');
+    expect(screen.getByLabelText('Điều vui')).toHaveValue('dở dang');
     // qua 4 giờ sáng thì sang ngày mới
     pin('2026-11-23', 250);
     act(() => {
@@ -174,10 +174,10 @@ describe('trang Nhật ký', () => {
     });
     expect(screen.getByRole('heading', { name: /23\/11/ })).toBeInTheDocument();
     expect(screen.getByText('Nháp')).toBeInTheDocument();
-    expect(screen.getByLabelText('Vui')).toHaveValue('');
+    expect(screen.getByLabelText('Điều vui')).toHaveValue('');
     // mở lại nháp hôm qua: chữ còn nguyên
     fireEvent.click(screen.getByRole('button', { name: /nháp chưa khép/ }));
-    expect(screen.getByLabelText('Vui')).toHaveValue('dở dang');
-    expect(screen.getByLabelText('Vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm đó khiến bạn vui…');
+    expect(screen.getByLabelText('Điều vui')).toHaveValue('dở dang');
+    expect(screen.getByLabelText('Điều vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm đó khiến bạn vui…');
   });
 });

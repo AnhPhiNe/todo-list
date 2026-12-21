@@ -128,19 +128,20 @@ describe.each([
     expect(screen.getByTestId('where').textContent).toMatch(/editTask=p\d/);
   });
 
-  it('Chi tiết tuần gập: mở ra có nhãn, giờ vàng, kế hoạch, việc lỡ, việc hay dời, xu hướng, bảng, chuỗi thói quen', () => {
+  it('Chi tiết tuần gập: mở ra có giờ tập trung (30 ngày/12 tuần), theo ngày, việc lỡ, việc hay dời, giờ vàng', () => {
     open(view());
-    expect(screen.queryByText('Giờ tập trung theo nhãn')).not.toBeInTheDocument();
     const fold = screen.getByRole('button', { name: /Chi tiết tuần/ });
     expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('tab', { name: '12 tuần' })).toBeNull();
     fireEvent.click(fold);
     expect(fold).toHaveAttribute('aria-expanded', 'true');
-    for (const t of ['Giờ tập trung theo nhãn', 'Giờ vàng', 'Việc bị lỡ', 'Việc hay bị dời', 'Xu hướng 30 ngày', 'Bảng theo ngày', 'Chuỗi hiện tại từng thói quen']) {
-      expect(screen.getByText(t)).toBeInTheDocument();
-    }
-    expect(screen.getByText(/Kế hoạch so với thực tế/)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '30 ngày' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: '12 tuần' }));
+    expect(screen.getByRole('tab', { name: '12 tuần' })).toHaveAttribute('aria-selected', 'true');
+    for (const t of ['Theo ngày', 'Việc bị lỡ', 'Việc hay bị dời']) expect(screen.getByText(t)).toBeInTheDocument();
+    expect(screen.getAllByText(/giờ vàng/i).length).toBeGreaterThan(0);
     expect(screen.getByText('dời 3 lần')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Mở trang Thói quen/ })).toHaveAttribute('href', '/thoi-quen');
+    expect(screen.queryByText('Giờ tập trung theo nhãn')).toBeNull();
   });
 
   it('chưa có dữ liệu nào: màn trống có hai lối đi', () => {

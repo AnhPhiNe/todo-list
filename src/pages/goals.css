@@ -10,3 +10,73 @@
 .pg-goals .addIn{display:flex;align-items:center;gap:4px;width:100%}
 .pg-goals .addIn .inp{flex:1;min-width:0;min-height:44px}
 .pg-goals .stgFoot .addIn{margin-left:12px}
+
+/* ===== Chi tiết mục tiêu (mockup 21/12): thẻ nhịp độ, thanh chia chặng, ô Bước tiếp theo có nút, đường đi các chặng, cột phụ ===== */
+.pg-goals .det .gStat{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14.5px;color:var(--soft)}
+.pg-goals .det .gPace{padding:2px 10px;border-radius:999px;background:#8fd3c02b;color:#a9e6d4;font-size:12.5px;font-weight:650}
+.pg-goals .det .gPace.lag{background:#ffb3a326;color:#ffc5b8}
+.pg-goals .det .prog{margin:12px 0 0}
+.pg-goals .det .gSeg{margin-top:12px}
+.pg-goals .det .gSeg .bars,.pg-goals .det .gSeg .names{display:flex;gap:4px}
+.pg-goals .det .gSeg .bars span{height:8px;border-radius:4px;background:#ffffff17;overflow:hidden;min-width:10px}
+.pg-goals .det .gSeg .bars i{display:block;height:100%;background:var(--lc);border-radius:4px}
+.pg-goals .det .gSeg .names{margin-top:6px;font-size:12.5px;color:var(--dim)}
+.pg-goals .det .gSeg .names span{min-width:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pg-goals .det .gSeg .names span.on{color:#fff;font-weight:600}
+/* ô Bước tiếp theo */
+.pg-goals .det .gNext{margin-top:26px;padding:12px 14px 14px 6px;border-radius:14px;background:#ffffff0f}
+.pg-goals .det .gNextL{padding-left:8px;font-size:13px;color:var(--dim)}
+.pg-goals .det .gNextR{display:flex;align-items:center;gap:6px;margin-top:2px}
+.pg-goals .det .gNextR .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pg-goals .det .gNextR .tn{font-size:17px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pg-goals .det .gNextR small{font-size:13.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-goals .det .gNextA{display:flex;align-items:center;gap:4px;flex:none}
+.pg-goals .det .gNextA .btn{min-height:42px;padding:0 16px;font-size:15px}
+.pg-goals .det .gNextA .btn svg{width:13px;height:13px}
+/* đường đi các chặng: chấm + đường nối, không kẻ ngang giữa các chặng */
+.pg-goals .det .rows>li+li,.pg-goals .det .stg+.stg{border-top:0}
+.pg-goals .det .stg{position:relative}
+.pg-goals .det .stg:not(:last-child)::before{content:"";position:absolute;left:11px;top:40px;bottom:-12px;width:2px;background:#ffffff17}
+.pg-goals .det .stg.sDone:not(:last-child)::before{background:color-mix(in srgb,var(--lc) 55%,transparent)}
+.pg-goals .det .stgHd{gap:14px;min-height:50px}
+.pg-goals .det .sDot{display:grid;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1.6px #ffffff45;background:#151836;position:relative}
+.pg-goals .det .sDone .sDot{background:var(--lc);box-shadow:none;color:#1a1622}
+.pg-goals .det .sDot svg{width:13px;height:13px;stroke-width:3}
+.pg-goals .det .sCur .sDot{box-shadow:inset 0 0 0 2px var(--lc)}
+.pg-goals .det .sCur .sDot::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--lc)}
+.pg-goals .det .sDone .stgHd .tx{color:var(--dim);font-weight:500}
+.pg-goals .det .stg .tasks{padding:0 0 6px 34px}
+.pg-goals .det .stgFoot{margin:0}
+.pg-goals .det .gAddT{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 0 0 2px;font-size:15px;color:var(--dim)}
+.pg-goals .det .gAddT i{width:20px;height:20px;border-radius:50%;outline:1.4px dashed #ffffff50;outline-offset:-1.4px;margin-left:10px}
+@media (hover:hover){.pg-goals .det .gAddT:hover{color:#fff}}
+.pg-goals .det .gAddS{display:flex;align-items:center;gap:14px;min-height:48px;margin-top:2px;padding:0;font-size:15px;color:var(--dim)}
+.pg-goals .det .gAddS .sDot{background:none;box-shadow:none;outline:1.4px dashed #ffffff55;outline-offset:-2px;color:var(--dim)}
+@media (hover:hover){.pg-goals .det .gAddS:hover{color:#fff}}
+/* cột phụ */
+.pg-goals .det .gSide{display:flex;flex-direction:column;gap:10px;margin-top:26px}
+.pg-goals .det .gTile{padding:12px 14px;border-radius:14px;background:#ffffff0f}
+.pg-goals .det .gTile small{display:block;font-size:12.5px;color:var(--dim)}
+.pg-goals .det .gTile b{display:block;margin-top:3px;font-size:15.5px;font-weight:600;color:#fff}
+.pg-goals .det .gTile b.txt{font-size:14.5px;font-weight:500;line-height:1.4}
+.pg-goals .det .gSide .mre{border-top:0;border-radius:14px;background:#ffffff0f;padding:0 14px}
+.pg-goals .det .gEnd{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:6px}
+.pg-goals .det .gFin{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:12px;background:#ffffff14;color:#fff;font-size:15px;font-weight:600}
+.pg-goals .det .gFin svg{width:16px;height:16px}
+@media (hover:hover){.pg-goals .det .gFin:hover{background:#ffffff1f}}
+.pg-goals .det .gDel{align-self:center;min-height:44px;padding:0 8px;color:var(--late);font-size:14.5px}
+@media (hover:hover){.pg-goals .det .gDel:hover{text-decoration:underline;text-underline-offset:3px}}
+.pg-goals .det .gSide .conf{margin-top:6px}
+.pg-goals .det .gMain .sec{margin-top:26px}
+@media (min-width:1101px){
+  .pg-goals .det .gCols{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:0 22px;align-items:start}
+}
+@media (max-width:900px){
+  .pg-goals .det .gNextR{flex-wrap:wrap}
+  .pg-goals .det .gNextA{width:100%;padding-left:46px;margin-top:6px;gap:8px}
+  .pg-goals .det .gNextA .btn{flex:none}
+  .pg-goals .det .gSide{margin-top:22px}
+  .pg-goals .det .gDel{margin-top:8px}
+}
+.pg-goals .det .gSeg .names span{overflow:visible}
+.pg-goals .det .gSeg .names span.on{white-space:nowrap}
