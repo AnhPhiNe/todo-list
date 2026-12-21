@@ -18,7 +18,7 @@ PERIODS = {
     "dem": (1260, 1440),  # đêm 21:00–24:00: người dùng nói "đêm" là chủ động chọn giờ muộn, tới cuối lưới Lịch
 }
 
-# Tải một ngày (tính cả giờ bận Google): kế hoạch tuần không xếp quá trần mềm; Trợ lý tự chọn giờ không vượt trần cứng
+# Tải một ngày: kế hoạch tuần không xếp quá trần mềm; Trợ lý tự chọn giờ không vượt trần cứng
 SOFT_DAY_CAP = 360
 HARD_DAY_CAP = 600
 

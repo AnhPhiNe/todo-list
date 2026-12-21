@@ -32,27 +32,28 @@ from .base import MAX_OPS, TASK_ID_DESC, Clock, Ctx, tool_error
 from .common import (
     OFF_HOURS_NOTE,
     busy_events,
-    check_slot,
     day_label,
     day_load,
     day_tasks,
     earliest_today,
-    external_minutes,
+    extra_minutes,
     moved_ids,
     new_op,
     off_hours,
     search_busy,
+    slot_flags,
 )
 from .read import app_unscheduled_ids, golden_label, golden_window, is_unscheduled
 from .selection import peer_args, plan_group, task_detail
 
 MAX_PLAN_DAYS = 14
+DAY_MINUTES = 1440  # trần tải cao nhất người dùng có thể chọn: cả ngày
 USER_DATE_REASONS = {"sau hạn chót", "ngày nghỉ theo điều đã nhớ"}
 FULL_REASON = "các ngày đã đủ tải"
 FULL_NOTE = (
-    "Việc chưa xếp vì các ngày đã đủ tải (trần max_minutes_per_day, tính cả giờ bận Google): người dùng tự chọn ngày, muốn "
-    f"dồn hay xếp dày thì gọi lại với max_minutes_per_day={HARD_DAY_CAP}; vẫn không đủ chỗ thì nói rõ ngày đã kín và gợi ý "
-    "ngày khác."
+    "Việc chưa xếp vì các ngày đã đủ tải (trần max_minutes_per_day): người dùng tự chọn ngày, muốn dồn hay xếp dày thì gọi "
+    f"lại với max_minutes_per_day={DAY_MINUTES}; ngày bận quá {HARD_DAY_CAP // 60} giờ thì đề xuất mang cờ over_capacity. "
+    "Vẫn không còn giờ trống thì nói rõ ngày đã kín và gợi ý ngày khác."
 )
 USER_DATE_NOTE = (
     "Việc chưa xếp vì sau hạn chót hay ngày nghỉ đã nhớ: chỉ khi chính người dùng gọi đích danh việc đó kèm ngày này thì "
@@ -106,7 +107,7 @@ def needs_focus(t: Task) -> bool:
 
 
 class WeekLoadArgs(BaseModel):
-    """Chỉ số tải từng ngày (không liệt kê việc): phút bận (gồm giờ bận Google), phút trống trong 00:00–24:00, số khối,
+    """Chỉ số tải từng ngày (không liệt kê việc): phút bận, phút trống trong 00:00–24:00, số khối,
     và giờ vàng. Dùng khi hỏi về cả tuần hoặc cần biết ngày nào thoáng trước khi xếp nhiều việc;
     muốn biết việc cụ thể thì dùng get_calendar, tổng quan một ngày thì dùng get_day_brief."""
 
@@ -141,8 +142,11 @@ class WeekPlanArgs(BaseModel):
     max_minutes_per_day: int = Field(
         SOFT_DAY_CAP,
         ge=60,
-        le=HARD_DAY_CAP,
-        description=f"trần phút bận mỗi ngày (gồm giờ bận Google), mặc định {SOFT_DAY_CAP}; tới {HARD_DAY_CAP} khi người dùng muốn dày hơn",
+        le=DAY_MINUTES,
+        description=(
+            f"trần phút bận mỗi ngày, mặc định {SOFT_DAY_CAP} khi bạn tự rải việc; người dùng tự chọn ngày, muốn dồn hay xếp dày "
+            f"thì đặt tới {DAY_MINUTES}: ngày bận quá {HARD_DAY_CAP // 60} giờ thì đề xuất mang cờ over_capacity, không bị chặn"
+        ),
     )
     use_golden: bool = Field(True, description="đặt việc cần tập trung vào giờ vàng nếu còn trống; false khi người dùng không cần giờ vàng")
     busy_today: tuple[Clock, Clock] | None = Field(
@@ -189,7 +193,7 @@ def _find_slots(
                 frm = max(frm, ctx.snap.now_minutes + a.late_minutes)
             end = min(w1, t.due_time) if day == t.due and t.due_time is not None else w1
             s = next_free_start(busy, frm, t.duration, to=end, gap=gap)
-            if s is None or check_slot(ctx, day, s, t.duration, ignore_id=t.id) is not None:
+            if s is None or slot_flags(ctx, day, s, t.duration, t.id, dense_ok=a.max_minutes_per_day > HARD_DAY_CAP)[0]:
                 continue
             if memory.violation(ctx.snap.memories, day, s, t.duration, t.label_id) is None:
                 cands.append(_Placement(day, s, load, in_golden, gap == 0))
@@ -213,20 +217,20 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
         busy = busy_events(ctx, day)
         # Union of occupied intervals over the whole day, even for overlapping tasks.
         used = GRID_END - sum(e - s for s, e in free_slots(busy, GRID_START, GRID_END, min_len=1))
-        # giờ bận Google cả ngày, phần không trùng với khối của Nhịp
-        google = external_minutes(ctx, day, busy, GRID_START, GRID_END)
+        # phần lịch bổ sung cả ngày, phần không trùng với các khối đã có
+        extra = extra_minutes(ctx, day, busy, GRID_START, GRID_END)
         off = memory.day_off(ctx.snap.memories, day)
         free = 0 if off else sum(e - s for s, e in free_slots(search_busy(ctx, day), GRID_START, GRID_END, min_len=1))
         out.append(
             {
                 "date": day,
                 "day": day_label(day, ctx.today),
-                "busy_minutes": used + google,
+                "busy_minutes": used + extra,
                 "free_minutes": free,
-                "restricted_minutes": GRID_END - used - google - free,
+                "restricted_minutes": GRID_END - used - extra - free,
                 "blocks": len(busy),
             }
-            | ({"google_busy_minutes": google} if google else {})
+            | ({"other_busy_minutes": extra} if extra else {})
             | ({"day_off": True} if off else {})
         )
     return {"days": out, "golden_hours": golden_label(ctx)}
@@ -354,6 +358,10 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         args |= peer_args(ctx, t, group=group) | {"group": group}
         if odd := off_hours(s, t.duration):
             args["off_hours"] = odd  # chỉ còn giờ ngoài khung thường (thường vì hạn chót): thẻ để trống ô chọn
+        if a.max_minutes_per_day > HARD_DAY_CAP:
+            args["dense_ok"] = True  # người dùng muốn xếp dày: guard_ops coi quá tải là cờ, không bỏ đề xuất
+            if (over := day_load(ctx, day, ignore_id=t.id) + t.duration) > HARD_DAY_CAP:
+                args["over_capacity"] = over
         op = new_op(
             ctx,
             "move" if moving else "schedule",
@@ -373,6 +381,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 "end": fmt_clock(s + t.duration),
                 "golden": golden,
                 **({"off_hours": args["off_hours"]} if "off_hours" in args else {}),
+                **({"over_capacity": args["over_capacity"]} if "over_capacity" in args else {}),
             }
         )
 
@@ -386,5 +395,5 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         "notes": errors or None,
         **({"off_hours_note": OFF_HOURS_NOTE} if any("off_hours" in p for p in placed) else {}),
         **({"user_date_note": USER_DATE_NOTE} if any(USER_DATE_REASONS & set(u["reason"].split(", ")) for u in unplaced) else {}),
-        **({"full_note": FULL_NOTE} if a.max_minutes_per_day < HARD_DAY_CAP and any(FULL_REASON in u["reason"] for u in unplaced) else {}),
+        **({"full_note": FULL_NOTE} if a.max_minutes_per_day < DAY_MINUTES and any(FULL_REASON in u["reason"] for u in unplaced) else {}),
     }

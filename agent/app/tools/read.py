@@ -44,14 +44,14 @@ from ..timeparse import (
 from .base import CLOCK_DESC, DURATION_DESC, MAX_FALLBACK, MAX_LIST, Clock, Ctx, Duration, norm, tool_error
 from .common import (
     busy_events,
-    calendar_busy,
     candidate_row,
     day_events,
     day_label,
     day_load,
     day_tasks,
     earliest_today,
-    external_minutes,
+    extra_busy,
+    extra_minutes,
     off_hours,
     search_busy,
     task_view,
@@ -86,7 +86,7 @@ class GetTasksArgs(BaseModel):
 
 
 class GetCalendarArgs(BaseModel):
-    """Lịch theo ngày (tối đa 14 ngày), gồm buổi lặp và Google. Tổng quan một ngày dùng get_day_brief, tải tuần dùng get_week_load."""
+    """Lịch theo ngày (tối đa 14 ngày), gồm buổi lặp. Tổng quan một ngày dùng get_day_brief, tải tuần dùng get_week_load."""
 
     date_from: str = Field(description="YYYY-MM-DD")
     date_to: str = Field(description="YYYY-MM-DD, cách date_from tối đa 13 ngày")
@@ -96,7 +96,7 @@ PERIOD_FIELD_DESC = "buổi người dùng nói khi không nói giờ cụ thể
 
 
 class FindFreeSlotsArgs(BaseModel):
-    """Tìm giờ trống trong một ngày, đã né việc, giờ bận Google, luật đã nhớ và các đề xuất của lượt này. Dùng cho việc mới
+    """Tìm giờ trống trong một ngày, đã né việc, luật đã nhớ và các đề xuất của lượt này. Dùng cho việc mới
     hoặc khi người dùng hỏi giờ rảnh; xếp việc có sẵn mà Trợ lý tự chọn giờ thì dùng propose_week_plan."""
 
     label_id: str | None = Field(None, description="nhãn của việc cần xếp: luật đã nhớ theo nhãn được áp")
@@ -157,7 +157,7 @@ class ResolveWhenArgs(BaseModel):
 
 
 class GetDayBriefArgs(BaseModel):
-    """Xem một ngày: lịch, trùng giờ, Google, hạn chót, thói quen, khoảng trống."""
+    """Xem một ngày: lịch, trùng giờ, hạn chót, thói quen, khoảng trống."""
 
     date: str = Field(description="YYYY-MM-DD (ví dụ ngày mai hoặc hôm nay)")
 
@@ -388,23 +388,19 @@ def get_calendar(ctx: Ctx, a: GetCalendarArgs) -> dict[str, Any]:
     for i in range((d1 - d0).days + 1):
         iso = (d0 + timedelta(days=i)).isoformat()
         evs = day_events(ctx, iso)
-        external = calendar_busy(ctx, iso)
+        extra = extra_busy(ctx, iso)
         open_evs = [e for e in evs if not e.done]
         days.append(
             {
                 "date": iso,
                 "day": day_label(iso, ctx.today),
-                # phút bận của việc chưa xong cộng giờ bận Google không trùng với chúng
-                "busy_minutes": sum(e.duration for e in open_evs) + external_minutes(ctx, iso, open_evs),
+                # phút bận của việc chưa xong cộng phần lịch bổ sung không trùng với chúng
+                "busy_minutes": sum(e.duration for e in open_evs) + extra_minutes(ctx, iso, open_evs),
                 "blocks": [
                     {"id": e.id, "title": e.title, "start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration), "done": e.done}
                     for e in evs
                 ],
-                **(
-                    {"external_busy": [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in external]}
-                    if external
-                    else {}
-                ),
+                **({"other_busy": [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in extra]} if extra else {}),
             }
         )
     return {"days": days}
@@ -436,7 +432,7 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
             for s, e, m in memory.blocks(ctx.snap.memories, a.date, a.label_id)
             if m.id != off.id
         ]
-        busy = sorted(busy_events(ctx, a.date) + calendar_busy(ctx, a.date) + rules, key=lambda e: (e.start, -e.duration))
+        busy = sorted(busy_events(ctx, a.date) + extra_busy(ctx, a.date) + rules, key=lambda e: (e.start, -e.duration))
     slots = free_slots(busy, frm, to, min_len=a.duration)
 
     # Rank preferred hours without excluding starts that cross a preference boundary.
@@ -511,23 +507,9 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         for eb in evs[i + 1 :]:
             if not eb.done and overlaps(ea.start, ea.duration, eb.start, eb.duration):
                 conflicts.append({"a": ea.title, "b": eb.title, "at": fmt_clock(max(ea.start, eb.start))})
-    external = calendar_busy(ctx, a.date)
-    # việc chưa xong trùng giờ bận Google (như lý do "google" khi Xếp lại trong app): nên dời
+    extra = extra_busy(ctx, a.date)
     open_evs = [e for e in evs if not e.done]
-    google_conflicts: list[dict[str, str]] = []
-    for e in open_evs:
-        hit = next((b for b in external if overlaps(b.start, b.duration, e.start, e.duration)), None)
-        if hit:
-            google_conflicts.append(
-                {
-                    "id": e.id,
-                    "title": e.title,
-                    "start": fmt_clock(e.start),
-                    "end": fmt_clock(e.start + e.duration),
-                    "google_busy": f"{fmt_clock(hit.start)}–{fmt_clock(hit.start + hit.duration)}",
-                }
-            )
-    busy_minutes = sum(e.duration for e in open_evs) + external_minutes(ctx, a.date, open_evs)
+    busy_minutes = sum(e.duration for e in open_evs) + extra_minutes(ctx, a.date, open_evs)
     due_on_day = [task_view(ctx, t) for t in ctx.snap.tasks if t.status != "done" and t.due == a.date]
     overdue_tasks = sorted(
         (t for t in ctx.snap.tasks if t.status != "done" and t.due and t.due < a.date),
@@ -569,7 +551,7 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         "weekday": WEEKDAY_LONG[d.weekday()],
         "blocks": blocks,
         "busy_minutes": busy_minutes,
-        # cùng thước đo với trần HARD_DAY_CAP của check_slot: tính cả việc đã xong và giờ bận Google
+        # cùng thước đo với trần HARD_DAY_CAP của check_slot: tính cả việc đã xong
         "remaining_capacity_minutes": max(0, HARD_DAY_CAP - day_load(ctx, a.date)),
         "conflicts": conflicts,
         "due_on_day": due_on_day,
@@ -581,11 +563,8 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         # đúng số app hiện ở Hộp việc: việc chưa có ngày + việc có ngày mà chưa có giờ
         "unscheduled_count": sum(1 for t in ctx.snap.tasks if is_unscheduled(ctx, t, app_ids)),
     }
-    if external:
-        out["external_busy"] = [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in external]
-    if google_conflicts:
-        out["google_conflicts"] = google_conflicts
-        out["google_note"] = "Các việc này trùng giờ bận Google Calendar: báo người dùng và gợi ý dời (propose_schedule)."
+    if extra:
+        out["other_busy"] = [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in extra]
     if off:
         out["day_off"] = off.text
     if rules_used:

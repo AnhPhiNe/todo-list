@@ -74,26 +74,25 @@ def test_week_plan_doi_buoi_lap_gan_nguon_chuoi():
 # ------------------------------------------------------------------ 7.4 giờ bận Google trong tải ngày
 
 
-def test_gio_ban_google_tinh_vao_tran_ngay_va_khong_cong_trung():
+def test_lich_bo_sung_tinh_vao_tran_ngay_va_khong_cong_trung():
     meeting = Task(id="m", title="Họp", label_id="viec", duration=120, status="scheduled", date=THU, start=540)
-    google = [BusyBlock(date=THU, start=600, duration=420)]  # 10:00–17:00, trùng 1 giờ với buổi họp
-    ctx = Ctx(snap(tasks=[meeting], external_busy=google))
+    extra = [BusyBlock(date=THU, start=600, duration=420)]  # 10:00–17:00, trùng 1 giờ với buổi họp
+    ctx = Ctx(snap(tasks=[meeting], additional_busy=extra))
     assert day_load(ctx, THU) == 120 + 360  # phần trùng 10:00–11:00 chỉ tính một lần
     # còn 120 phút trước trần 10 giờ: việc 150 phút bị chặn dù giờ 17:00–19:30 trống
     add = {"title": "Viết báo cáo", "duration": 150, "date": THU, "start": 1020}
-    assert "Google" in run_tool(ctx, "propose_add_task", add)["error"]
+    assert "bận quá 10 giờ" in run_tool(ctx, "propose_add_task", add)["error"]
     assert run_tool(ctx, "propose_add_task", add | {"duration": 90})["ok"]
     week = run_tool(Ctx(ctx.snap), "get_week_load", {"date_from": THU, "days": 1})["days"][0]
-    assert week["busy_minutes"] == 480 and week["google_busy_minutes"] == 360
+    assert week["busy_minutes"] == 480 and week["other_busy_minutes"] == 360
     brief = run_tool(Ctx(ctx.snap), "get_day_brief", {"date": THU})
     assert brief["remaining_capacity_minutes"] == HARD_DAY_CAP - 480
-    assert brief["google_conflicts"][0]["id"] == "m" and brief["google_conflicts"][0]["google_busy"] == "10:00–17:00"
 
 
-def test_week_plan_tran_mem_tinh_ca_gio_ban_google():
-    google = [BusyBlock(date=THU, start=480, duration=330)]  # 5,5 giờ bận Google
+def test_week_plan_tran_mem_tinh_ca_lich_bo_sung():
+    extra = [BusyBlock(date=THU, start=480, duration=330)]  # 5,5 giờ bận của việc không gửi chi tiết
     task = Task(id="t", title="Ôn bài", label_id="hoc", duration=60, status="inbox")
-    ctx = Ctx(snap(tasks=[task], external_busy=google))
+    ctx = Ctx(snap(tasks=[task], additional_busy=extra))
     r = run_tool(ctx, "propose_week_plan", {"date_from": THU, "date_to": THU})
     assert not r["placed"] and "đủ tải" in r["unplaced"][0]["reason"]
 
@@ -124,7 +123,7 @@ def test_get_tasks_loc_theo_nhan_va_period_dem():
 
 def test_loi_nhac_co_gio_bang_phut_va_gioi_han_buoc_that():
     p = system_prompt(snap(now_minutes=870), max_steps=6)
-    assert PROMPT_VERSION == "v33"
+    assert PROMPT_VERSION == "v34"
     assert "Bây giờ: 14:30." in p and "870 phút" not in p
     assert "tối đa 5 vòng gọi công cụ" in p and "24 đề xuất" in p
     assert "tối đa 9 vòng gọi công cụ" in STATIC and STATIC == static_prompt(10)

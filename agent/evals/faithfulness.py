@@ -65,7 +65,7 @@ def _snapshot_part(case: dict[str, Any], days: set[str]) -> dict[str, Any]:
     snap = snapshot_for(case).model_dump()
     if not days:
         return snap
-    dated = ("tasks", "external_busy", "additional_busy")
+    dated = ("tasks", "additional_busy")
     # phiên tập trung, thói quen, mục tiêu không liên quan tới một đề xuất xếp lịch
     unrelated = ("focus", "habits", "goals")
     return {k: ([x for x in v if x.get("date") in days] if k in dated else v) for k, v in snap.items() if k not in unrelated}

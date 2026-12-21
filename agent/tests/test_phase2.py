@@ -20,17 +20,18 @@ def _call(name, args, i=1):
     return {"name": name, "args": args, "id": f"c{i}", "type": "tool_call"}
 
 
-def test_google_busy_blocks_slot_search_and_guard(snap):
-    s = snap.model_copy(update={"tasks": [], "external_busy": [BusyBlock(date=TOMORROW, start=540, duration=60)]})
+def test_extra_busy_blocks_slot_search_and_guard(snap):
+    """Khối bận của việc Nhịp không gửi chi tiết (ảnh chụp bị giới hạn) vẫn được né khi tìm giờ và khi kiểm cuối."""
+    s = snap.model_copy(update={"tasks": [], "additional_busy": [BusyBlock(date=TOMORROW, start=540, duration=60)]})
     ctx = Ctx(snap=s)
     brief = run_tool(ctx, "get_day_brief", {"date": TOMORROW})
-    assert brief["external_busy"] == [{"start": "09:00", "end": "10:00"}]
+    assert brief["other_busy"] == [{"start": "09:00", "end": "10:00"}]
     slots = run_tool(ctx, "find_free_slots", {"date": TOMORROW, "earliest": 540, "duration": 30})
     assert mins(slots["suggested_starts"])[0] == 600
     op = Op(id="blocked", type="add_task", args={"title": "Việc mới", "date": TOMORROW, "start": 555, "duration": 30}, preview="Đề xuất")
     kept, notes = guard_ops(s, [op])
     assert kept == []
-    assert "Google Calendar" in notes[0]
+    assert "việc khác trong Nhịp" in notes[0]
 
 
 def test_get_day_brief_gop_lich_trung_gio_han_chot_va_luat(snap):

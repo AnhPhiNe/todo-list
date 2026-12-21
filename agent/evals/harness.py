@@ -58,10 +58,13 @@ def snapshot_for(case: dict[str, Any]) -> Snapshot:
         raw["labels"] = [lb | {"name": name} if lb["id"] == lid else lb for lb in raw["labels"]]
     if "memories" in patch:
         raw["memories"] = patch["memories"]
-    # giờ bận Google Calendar và chuỗi lặp (dạng camelCase như app gửi)
-    for k in ("externalBusy", "taskSeries"):
-        if k in patch:
-            raw[k] = patch[k]
+    # chuỗi lặp (dạng camelCase như app gửi)
+    if "taskSeries" in patch:
+        raw["taskSeries"] = patch["taskSeries"]
+    # Ca cũ ghi giờ bận Google Calendar (đã gỡ 21/12): giữ là khoảng bận không tên, như phần lịch app không gửi chi tiết,
+    # để các ca né giờ bận vẫn kiểm đúng điều cần kiểm.
+    if "externalBusy" in patch:
+        raw["additionalBusy"] = raw.get("additionalBusy", []) + patch["externalBusy"]
     for k in ("today", "nowMinutes"):
         if k in patch:
             raw[k] = patch[k]

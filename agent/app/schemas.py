@@ -211,7 +211,7 @@ class Snapshot(Camel):
     """Ảnh chụp dữ liệu tối thiểu trình duyệt gửi kèm mỗi câu hỏi. Không có Nhật ký."""
 
     version: str
-    omitted: dict[Literal["tasks", "externalBusy", "series", "focus", "habits", "goals", "labels"], int] = Field(default_factory=dict)
+    omitted: dict[Literal["tasks", "series", "focus", "habits", "goals", "labels"], int] = Field(default_factory=dict)
     additional_busy: list[BusyBlock] = Field(default_factory=list, max_length=500)
     covered_dates: list[IsoDate] = Field(default_factory=list, max_length=15)
     incomplete_calendar: bool = False
@@ -225,7 +225,6 @@ class Snapshot(Camel):
     focus: list[FocusSession] = Field(default_factory=list, max_length=1000)
     settings: SnapshotSettings = Field(default_factory=SnapshotSettings)
     memories: list[Memory] = Field(default_factory=list)
-    external_busy: list[BusyBlock] = Field(default_factory=list, max_length=500)
     task_series: list[TaskSeries] = Field(default_factory=list, max_length=128)
     supports_series: bool = False
     supports_task_removal_actions: bool = False

@@ -138,7 +138,9 @@ def _validate_ops(
                 elif op.type == "move" and (a.get("original_date") != t.date or a.get("original_start") != t.start):
                     err = "điều kiện ngày giờ gốc không khớp với việc"
                 else:
-                    err, flags = slot_flags(ctx, a["date"], a["start"], t.duration, t.id, user_specified, a.get("task_period"))
+                    err, flags = slot_flags(
+                        ctx, a["date"], a["start"], t.duration, t.id, user_specified, a.get("task_period"), a.get("dense_ok") is True
+                    )
             elif "original_date" in a and (a.get("original_date") != t.date or a.get("original_start") != t.start):
                 err = "điều kiện ngày giờ gốc không khớp với việc"
             if not err and t:

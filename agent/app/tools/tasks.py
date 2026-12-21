@@ -41,12 +41,12 @@ from .common import (
     after_due_suffix,
     breaks_rule,
     busy_events,
-    calendar_busy,
     candidate_row,
     day_label,
     day_load,
     duplicate_draft,
     existing_candidates,
+    extra_busy,
     label_args,
     moved_ids,
     new_label_text,
@@ -445,7 +445,7 @@ def update_flags(ctx: Ctx, a: dict[str, Any], t: Task) -> dict[str, Any]:
             flags["deadline_minute"] = due_time
     conflicts = [
         {"title": e.title, "time": f"{fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)}"}
-        for e in busy_events(ctx, t.date, t.id) + calendar_busy(ctx, t.date)
+        for e in busy_events(ctx, t.date, t.id) + extra_busy(ctx, t.date)
         if overlaps(e.start, e.duration, t.start, dur)
     ]
     if conflicts:

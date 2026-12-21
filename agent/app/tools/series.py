@@ -60,8 +60,8 @@ from .common import (
     FLAG_KEYS,
     breaks_rule,
     busy_events,
-    calendar_busy,
     earliest_today,
+    extra_busy,
     follows_template,
     label_args,
     moved_ids,
@@ -206,7 +206,6 @@ def _series_dates(ctx: Ctx, first: date, end: date, occ: Occurs, extra_anchors: 
         first,
         *extra_anchors,
         *(date.fromisoformat(t.date) for t in ctx.snap.tasks if t.date),
-        *(date.fromisoformat(b.date) for b in ctx.snap.external_busy),
     }
     for series in ctx.snap.task_series:
         anchors.add(date.fromisoformat(series.first_date))
@@ -218,7 +217,7 @@ def _series_dates(ctx: Ctx, first: date, end: date, occ: Occurs, extra_anchors: 
         for key in ("date", "first_date", "until"):
             if op.args.get(key):
                 anchors.add(date.fromisoformat(op.args[key]))
-    work_per_day = 1 + len(ctx.snap.tasks) + len(ctx.snap.external_busy) + sum(1 + len(s.skipped) for s in ctx.snap.task_series)
+    work_per_day = 1 + len(ctx.snap.tasks) + sum(1 + len(s.skipped) for s in ctx.snap.task_series)
     for anchor in anchors:
         for i in range(max(first.toordinal(), anchor.toordinal()), min(end.toordinal(), anchor.toordinal() + window) + 1):
             candidate = date.fromordinal(i)
@@ -651,7 +650,7 @@ def _update_conflicts(ctx: Ctx, args: dict[str, Any], s: TaskSeries) -> tuple[li
         own = next((t.id for t in ctx.snap.tasks if t.repeat_series_id == s.id and t.repeat_on == iso), f"{s.id}:{iso}")
         out += [
             {"date": iso, "title": e.title, "time": f"{fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)}"}
-            for e in busy_events(ctx, iso, own) + calendar_busy(ctx, iso)
+            for e in busy_events(ctx, iso, own) + extra_busy(ctx, iso)
             if overlaps(e.start, e.duration, s.start, dur)
         ]
         if ctx.reviewed_slots is not None:

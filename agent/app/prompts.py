@@ -54,6 +54,8 @@ còn tới, "sang hôm khác" thì tự chọn ngày; "xếp/đặt/dời việc
 v33: sửa theo tập dev độc lập (Sonnet, 21/12): kế hoạch tuần luôn theo hạn chót và ngày nghỉ (bỏ user_dated_ids vì mô hình
 đưa cả việc nó tự chọn vào), việc gọi đích danh kèm ngày thì propose_schedule mang cờ; ghi chú Chủ nhật thành chỉ dẫn có
 ngày cụ thể (cả "tuần này"); ví dụ chữ không dấu hai nghĩa; cảnh báo do mã gắn không tắt được, không ghi nhớ việc bỏ cảnh báo.
+v34: gỡ Google Calendar (giờ bận Google, google_conflicts); kế hoạch tuần nhận trần tải tới cả ngày khi người dùng tự chọn
+ngày, ngày bận quá trần cứng thì đề xuất mang cờ over_capacity thay vì bị bỏ.
 """
 
 from __future__ import annotations
@@ -71,7 +73,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .tools.week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v33"
+PROMPT_VERSION = "v34"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph

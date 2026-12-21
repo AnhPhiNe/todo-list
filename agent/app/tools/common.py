@@ -214,35 +214,32 @@ def _merge(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return out
 
 
-def external_minutes(ctx: Ctx, day: str, cover: list[Ev], lo: int = 0, hi: int = 1440) -> int:
-    """Phút bận Google Calendar trong [lo, hi) mà các khối `cover` chưa chiếm (để chỗ trùng không bị cộng hai lần)."""
+def extra_minutes(ctx: Ctx, day: str, cover: list[Ev], lo: int = 0, hi: int = 1440) -> int:
+    """Phút bận của phần lịch bổ sung trong [lo, hi) mà các khối `cover` chưa chiếm (để chỗ trùng không bị cộng hai lần)."""
     taken = _merge([(max(e.start, lo), min(e.start + e.duration, hi)) for e in cover])
     total = 0
-    for s, e in _merge([(max(b.start, lo), min(b.start + b.duration, hi)) for b in calendar_busy(ctx, day)]):
+    for s, e in _merge([(max(b.start, lo), min(b.start + b.duration, hi)) for b in extra_busy(ctx, day)]):
         total += e - s - sum(max(0, min(e, te) - max(s, ts)) for ts, te in taken)
     return total
 
 
 def day_load(ctx: Ctx, day: str, ignore_id: str | None = None) -> int:
-    """Phút bận trong ngày: khối sẵn có (trừ việc đang được dời đi), các đề xuất đang chờ và giờ bận Google.
+    """Phút bận trong ngày: khối sẵn có (trừ việc đang được dời đi), các đề xuất đang chờ và phần lịch bổ sung.
     Trần HARD_DAY_CAP ở check_slot, guard và trần mềm của propose_week_plan đều đo bằng hàm này."""
     busy = busy_events(ctx, day, ignore_id)
-    return sum(e.duration for e in busy) + external_minutes(ctx, day, busy)
+    return sum(e.duration for e in busy) + extra_minutes(ctx, day, busy)
 
 
 def search_busy(ctx: Ctx, day: str, ignore_id: str | None = None, label_id: str | None = None) -> list[Ev]:
     """Như busy_events, cộng các khoảng bị luật đã nhớ chặn. Chỉ dùng để TÌM giờ, không dùng để tính tải ngày."""
     extra = [Ev(f"rule:{m.id}", m.text, day, s, e - s, False) for s, e, m in memory.blocks(ctx.snap.memories, day, label_id)]
-    return sorted(busy_events(ctx, day, ignore_id) + calendar_busy(ctx, day) + extra, key=lambda e: (e.start, -e.duration))
+    return sorted(busy_events(ctx, day, ignore_id) + extra_busy(ctx, day) + extra, key=lambda e: (e.start, -e.duration))
 
 
-def calendar_busy(ctx: Ctx, day: str) -> list[Ev]:
+def extra_busy(ctx: Ctx, day: str) -> list[Ev]:
+    """Khối bận của các việc Nhịp không gửi chi tiết (ảnh chụp bị giới hạn): chỉ có giờ, không có tên."""
     return [
-        Ev(f"google-busy:{i}", "Bận (Google Calendar)", day, block.start, block.duration, False)
-        for i, block in enumerate(ctx.snap.external_busy)
-        if block.date == day
-    ] + [
-        Ev(f"extra:{i}", "Bận (phần lịch bổ sung)", day, block.start, block.duration, False)
+        Ev(f"extra:{i}", "Bận (việc khác trong Nhịp)", day, block.start, block.duration, False)
         for i, block in enumerate(ctx.snap.additional_busy)
         if block.date == day
     ]
@@ -293,7 +290,7 @@ def slot_review(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | 
         return f"Lịch chỉ hiển thị từ {fmt_clock(GRID_START)} đến 24:00: việc phải kết thúc trước nửa đêm. Nói rõ với người dùng.", [], None
     conflicts = [
         {"title": e.title, "time": f"{fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)}"}
-        for e in busy_events(ctx, day, ignore_id) + calendar_busy(ctx, day)
+        for e in busy_events(ctx, day, ignore_id) + extra_busy(ctx, day)
         if overlaps(e.start, e.duration, start, duration)
     ]
     load = day_load(ctx, day, ignore_id) + duration
@@ -306,7 +303,7 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
     if hard:
         return hard
     if over:
-        return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ (tính cả giờ bận Google). Chọn ngày khác, hoặc nói rõ với người dùng."
+        return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ. Chọn ngày khác, hoặc nói rõ với người dùng."
     if conflicts:
         return f"Trùng giờ với “{conflicts[0]['title']}” ({conflicts[0]['time']})."
     return None
@@ -338,10 +335,12 @@ def slot_flags(
     ignore_id: str | None = None,
     user_specified: bool = False,
     task_period: Period | None = None,
+    dense_ok: bool = False,
 ) -> tuple[str | None, dict[str, Any]]:
     """Một nguyên tắc cho lựa chọn chủ động của người dùng: giờ họ nói rõ thì đề xuất đúng như nói, kèm cờ
     (conflicts, over_capacity, off_hours, long_duration) để giao diện bỏ tích sẵn hoặc cảnh báo; giờ Trợ lý tự chọn thì
-    trùng giờ hay quá tải là lỗi để nó chọn giờ khác. Vi phạm thật (slot_review) luôn là lỗi."""
+    trùng giờ hay quá tải là lỗi để nó chọn giờ khác. dense_ok: người dùng tự chọn ngày và muốn xếp dày (kế hoạch tuần với
+    trần trên HARD_DAY_CAP), quá tải thành cờ. Vi phạm thật (slot_review) luôn là lỗi."""
     if task_period is not None:
         if not isinstance(task_period, str) or task_period not in PERIODS:
             return "Buổi của việc không hợp lệ.", {}
@@ -352,7 +351,7 @@ def slot_flags(
     if hard:
         return hard, {}
     outside = outside_period(start, duration, task_period) if user_specified else ""
-    if not user_specified and (conflicts or over):
+    if not user_specified and (conflicts or (over and not dense_ok)):
         return (check_slot(ctx, day, start, duration, ignore_id) or "") + SOFT_HINT, {}
     flags: dict[str, Any] = {"task_period": task_period} if task_period else {}
     if outside:
