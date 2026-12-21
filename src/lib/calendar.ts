@@ -33,16 +33,6 @@ export interface BusyBlock {
   duration: number;
 }
 
-export function busyEventsOn(blocks: readonly BusyBlock[], date: IsoDate): Ev[] {
-  return blocks.filter((block) => block.date === date).map((block, index) => ({
-    ...block,
-    id: `google-busy:${date}:${index}`,
-    title: 'Bận (Google Calendar)',
-    labelId: 'canhan',
-    done: false,
-  }));
-}
-
 export function toEv(t: Task): Ev | null {
   if (t.date === undefined || t.start === undefined) return null;
   if (t.status !== 'scheduled' && t.status !== 'done') return null;
@@ -168,7 +158,6 @@ export interface SmartSlotSuggestion {
  */
 export function smartSlotOptions(
   tasks: Task[],
-  busy: readonly BusyBlock[],
   preferredDate: IsoDate,
   todayDate: IsoDate,
   nowMin: number,
@@ -179,7 +168,7 @@ export function smartSlotOptions(
   const baseDate = preferredDate < todayDate ? todayDate : preferredDate;
   for (let offset = 0; offset < 7; offset++) {
     const d = offset === 0 ? baseDate : addDays(baseDate, offset);
-    const dayEvs = [...eventsOf(tasks, d), ...busyEventsOn(busy, d)];
+    const dayEvs = eventsOf(tasks, d);
     const from = d === todayDate ? Math.max(DAY_PREF_START, Math.ceil((nowMin + 10) / SNAP) * SNAP) : DAY_PREF_START;
     const starts = freeStartOptions(dayEvs, from, duration, max, ignoreId);
     if (starts.length > 0) return { date: d, fallback: offset > 0, starts };

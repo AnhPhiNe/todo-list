@@ -41,8 +41,8 @@ describe('replay đề xuất của Trợ lý qua mã áp thật của app', () 
 
   it('hiệu ứng lưu khác với điều đã duyệt thì bị bắt và không ghi gì vào kho', () => {
     // the app verifies each op against the state around it, so show the verifier a state where t2 landed 5 minutes late
-    const wrapped = ((data, ops, day, makeId, busy, minute, review, onEffect) =>
-      applyOps(data, ops, day, makeId, busy, minute, review, onEffect && ((o, before, after) =>
+    const wrapped = ((data, ops, day, makeId, minute, review, onEffect) =>
+      applyOps(data, ops, day, makeId, minute, review, onEffect && ((o, before, after) =>
         onEffect(o, before, { ...after, tasks: after.tasks.map(t => (t.id === 't2' ? { ...t, start: 965 } : t)) })))) as typeof applyOps;
     const run = replayOps(CASE, [schedule('a', 't2', 960), schedule('b', 't5', 1080)], { apply: wrapped });
     expect(run.ops.map(o => o.failure)).toEqual(['effect_mismatch', 'batch_aborted']);
@@ -67,7 +67,7 @@ describe('replay đề xuất của Trợ lý qua mã áp thật của app', () 
 
   it('lô báo thành công mà dữ liệu không đổi bị app coi là không xác nhận được', () => {
     // applyOps normally refuses such an op; a batch that nevertheless reports success without moving the data is what the app flags
-    const noop = ((data, ops, _day, _id, _busy, _minute, _review, onEffect) => {
+    const noop = ((data, ops, _day, _id, _minute, _review, onEffect) => {
       for (const o of ops) onEffect?.(o, data, data);
       return { data, results: ops.map(o => ({ op: o, ok: true })) };
     }) as typeof applyOps;
@@ -105,7 +105,8 @@ describe('replay đề xuất của Trợ lý qua mã áp thật của app', () 
         taskSeries: [{ id: 's1', title: 'Chạy bộ', labelId: 'sk', firstDate: '2026-11-23', cadence: 'weekly', weekdays: [0], skipped: [], start: 360, duration: 30 }],
       },
     });
-    expect(world).toMatchObject({ today: '2026-11-24', nowMinutes: 600, busy: [{ date: '2026-11-24', start: 600, duration: 60 }] });
+    expect(world).toMatchObject({ today: '2026-11-24', nowMinutes: 600 });
+    expect(world.data.tasks.find(t => t.id === 'busy:0')).toMatchObject({ date: '2026-11-24', start: 600, duration: 60, status: 'scheduled' });
     expect(world.data.tasks.find(t => t.id === 'n1')).toMatchObject({ createdAt: '2026-11-24' });
     expect('date' in world.data.tasks.find(t => t.id === 'n1')!).toBe(false);
     expect('due' in world.data.tasks.find(t => t.id === 't1')!).toBe(false);

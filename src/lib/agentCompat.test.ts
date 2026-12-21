@@ -128,14 +128,14 @@ describe('new frontend applying what an OLD backend proposes', () => {
       { id: 'op3', type: 'add_task', args: { title: 'Họp nhóm', duration: 30, date: day, start: 1020 }, preview: 'a', risk: 'low' },
       { id: 'op4', type: 'complete', args: { task_id: 'c' }, preview: 'c', risk: 'low' },
     ];
-    const { results } = applyOps(data, ops, '2099-01-01', () => 'new', [], 0);
+    const { results } = applyOps(data, ops, '2099-01-01', () => 'new', 0);
     expect(results.map(r => r.ok)).toEqual([true, true, true, true]);
   });
 
   it('DEGRADE: a deliberate same-title add_task is refused, because only the new backend sends duplicate_ok in the op', () => {
     const data = { ...emptyData(), tasks: [{ id: 'a', title: 'Gọi mẹ', duration: 15, status: 'inbox' as const, labelId: 'canhan', createdAt: day }] };
     const add = { id: 'op1', type: 'add_task' as const, args: { title: 'Gọi mẹ', duration: 15 }, preview: 'x', risk: 'low' as const };
-    expect(applyOps(data, [add], '2099-01-01', () => 'n', []).results[0]).toMatchObject({ ok: false });
-    expect(applyOps(data, [{ ...add, args: { ...add.args, duplicate_ok: true } }], '2099-01-01', () => 'n', []).results[0]).toMatchObject({ ok: true });
+    expect(applyOps(data, [add], '2099-01-01', () => 'n').results[0]).toMatchObject({ ok: false });
+    expect(applyOps(data, [{ ...add, args: { ...add.args, duplicate_ok: true } }], '2099-01-01', () => 'n').results[0]).toMatchObject({ ok: true });
   });
 });

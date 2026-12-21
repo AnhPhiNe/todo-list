@@ -8,7 +8,6 @@ import { ScheduleTimeFields } from './ScheduleTimeFields';
 import { TaskMoreOptions } from './TaskMoreOptions';
 import { useDialogFocus } from './useDialogFocus';
 import { GRID_START } from '../lib/calendar';
-import { useGoogleBusy } from '../lib/googleCalendar';
 import { isRealEnter } from '../lib/keys';
 import {
   clashesFor,
@@ -111,7 +110,6 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
   const labels = useStore((s) => s.data.labels);
   const settings = useStore((s) => s.data.settings);
   const notify = useMemo(() => notifyOf({ settings }), [settings]);
-  const busy = useGoogleBusy();
   const uid = useId();
   const ownTitleRef = useRef<HTMLInputElement>(null);
   const resolvedTitleRef = titleRef ?? ownTitleRef;
@@ -173,8 +171,8 @@ function EditorBody({ taskId, variant, onClose, onSaved, embedded, titleRef, sch
   const remindChoices = [...new Set([...REMIND_CHOICES, ...(draft.remind !== '' ? [Number(draft.remind)] : [])])].sort((a, b) => a - b);
   const result = useMemo(() => evaluateDraft(task, draft, inActiveSeries, seriesRemind), [task, draft, inActiveSeries, seriesRemind]);
   const clashes = useMemo(
-    () => (result.placed && !draft.done ? clashesFor(task.id, result.placed, tasks, busy, taskSeries) : []),
-    [result.placed, draft.done, task.id, tasks, busy, taskSeries],
+    () => (result.placed && !draft.done ? clashesFor(task.id, result.placed, tasks, taskSeries) : []),
+    [result.placed, draft.done, task.id, tasks, taskSeries],
   );
   const hasErrors = Object.keys(result.errors).length > 0 || !repeatOk;
   // tên, thời lượng, nhãn của một buổi lặp: hỏi áp cho riêng buổi này hay cả các buổi sau

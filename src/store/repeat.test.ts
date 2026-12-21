@@ -33,14 +33,13 @@ it('sinh các buổi đúng thứ từ ngày bắt đầu tới hết học kỳ
   expect(appDataSchema.parse(next).taskSeries).toEqual([classSeries]);
 });
 
-it('kiểm tra trùng với buổi tương lai chưa hiển thị, ngoại lệ đã dời và giờ bận Google', () => {
+it('kiểm tra trùng với buổi tương lai chưa hiển thị và ngoại lệ đã dời', () => {
   const data = createSeries(emptyData(), classSeries);
   expect(recurrenceConflict(data, '2026-12-17', 1140, 60)).toBe('Ôn TOEIC');
   const thursday = data.tasks.find((t) => t.date === '2026-12-03')!;
   thursday.date = '2026-12-04';
   expect(recurrenceConflict(data, '2026-12-03', 1140, 60)).toBeUndefined();
   expect(recurrenceConflict(data, '2026-12-04', 1140, 60)).toBe('Ôn TOEIC');
-  expect(recurrenceConflict(data, '2026-12-04', 1200, 60, [{ date: '2026-12-04', start: 1230, duration: 60 }])).toBe('Google Calendar');
 });
 
 it('dời các buổi thứ Năm từ một mốc, giữ thứ Ba và ngoại lệ bỏ qua', () => {

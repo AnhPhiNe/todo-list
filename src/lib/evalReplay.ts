@@ -1,7 +1,6 @@
 import type { AgentOp } from './agentClient';
 import { applyOps, type OpResult } from './agentOps';
 import { expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
-import type { BusyBlock } from './calendar';
 import { seedData } from '../store/seed';
 import { useStore } from '../store/store';
 import { appDataSchema, memorySchema, taskSchema, type AppData, type Memory, type Task, type TaskSeries } from '../store/types';
@@ -32,15 +31,18 @@ import { appDataSchema, memorySchema, taskSchema, type AppData, type Memory, typ
  *    case's today (as store.addTask / remember do for a new record). Listed in `notes`.
  *  - A null in the patch (Pydantic Optional = None, e.g. memory `rule: null`) is the same as an absent key in the app, so the key
  *    is dropped; in set_tasks it clears the field.
- *  - externalBusy becomes the `busy` argument of applyOps (currentGoogleBusy() in the app). today / nowMinutes override the
- *    clock exactly as in the snapshot; the base data itself is not shifted, like the Python side.
+ *  - externalBusy (legacy cases from the removed Google Calendar link) becomes unnamed scheduled tasks titled like the server's
+ *    stand-in for busy time it has no detail for, so conflicts the server flagged match by title. today / nowMinutes override
+ *    the clock exactly as in the snapshot; the base data itself is not shifted, like the Python side.
  *  - Not modelled: tasks the app would have materialised for taskSeries (applyOps creates the occurrence it needs on demand),
- *    Supabase sync, Google Calendar fetching, the review-context staleness check (the context is taken from the same data, so it
+ *    Supabase sync, the review-context staleness check (the context is taken from the same data, so it
  *    can never differ here), the browser UI and the service worker.
  */
 
 export const BASE_TODAY = '2026-11-22';
 export const BASE_NOW = 870;
+/** Tên máy chủ đặt cho khoảng bận không có chi tiết (agent/app/tools/common.py extra_busy). */
+const EXTRA_BUSY_TITLE = 'Bận (việc khác trong Nhịp)';
 
 export interface CasePatch {
   add_tasks?: Array<Record<string, unknown>>;
@@ -62,7 +64,6 @@ export interface CaseWorld {
   data: AppData;
   today: string;
   nowMinutes: number;
-  busy: BusyBlock[];
   notes: string[];
 }
 
@@ -157,12 +158,12 @@ export function buildCaseWorld(c: ReplayCase): CaseWorld {
       return raw as unknown as TaskSeries;
     });
   }
-  const busy = (patch.externalBusy ?? []).map(block => {
+  (patch.externalBusy ?? []).forEach((block, i) => {
     const { date, start, duration } = block as Record<string, unknown>;
     if (typeof date !== 'string' || typeof start !== 'number' || typeof duration !== 'number') throw new Unmappable('externalBusy entry is not {date, start, duration}');
     const bad = unknownKeys(block, new Set(['date', 'start', 'duration']));
     if (bad.length) throw new Unmappable(`externalBusy: unexpected field ${bad.join(', ')}`);
-    return { date, start, duration };
+    tasks = [...tasks, { id: `busy:${i}`, title: EXTRA_BUSY_TITLE, labelId: labels[0]?.id ?? 'canhan', status: 'scheduled', date, start, duration, createdAt: day }];
   });
 
   const data: AppData = { ...base, labels, tasks, memories, ...(taskSeries ? { taskSeries } : {}) };
@@ -171,7 +172,7 @@ export function buildCaseWorld(c: ReplayCase): CaseWorld {
   if ((parsed.data.taskSeries?.length ?? 0) !== (data.taskSeries?.length ?? 0)) {
     throw new Unmappable('a taskSeries entry is dropped by the app schema (invalid series)');
   }
-  return { data, today: day, nowMinutes, busy, notes };
+  return { data, today: day, nowMinutes, notes };
 }
 
 export type OpFailure =
@@ -245,7 +246,7 @@ export function replayOps(c: ReplayCase, ops: AgentOp[], hooks: ReplayHooks = {}
       ops: ops.map(op => outcomeFor(op, { failure: 'unmappable', reason: error.message })),
     };
   }
-  const { data, today: day, nowMinutes, busy, notes } = world;
+  const { data, today: day, nowMinutes, notes } = world;
   pinClock(day, nowMinutes);
   localStorage.clear();
   useStore.setState({ data, history: [], toast: null, cloudVersion: null, cloudPending: false, cloudBase: null });
@@ -273,7 +274,7 @@ export function replayOps(c: ReplayCase, ops: AgentOp[], hooks: ReplayHooks = {}
   // 1. apply, exactly as decidePendingProposal calls it ("Duyệt tất cả": every op chosen, none superseded)
   let out: { data: AppData; results: OpResult[] };
   try {
-    out = (hooks.apply ?? applyOps)(state.data, ops, day, () => `teval${++serial}`, busy, nowMinutes, true, (op, before, after) => {
+    out = (hooks.apply ?? applyOps)(state.data, ops, day, () => `teval${++serial}`, nowMinutes, true, (op, before, after) => {
       if (matchesApprovedEffect(op, before, after, day)) verified.add(op);
       else outcomes.get(op)!.effect = false;
     });

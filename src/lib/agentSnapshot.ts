@@ -19,7 +19,6 @@ export interface AgentSnapshot {
   settings: { focusGoalMinutes: number };
   /** điều người dùng đã duyệt cho Trợ lý nhớ */
   memories: AppData['memories'];
-  externalBusy?: readonly BusyBlock[];
   taskSeries?: AppData['taskSeries'];
   supportsSeries?: boolean;
   supportsTaskRemovalActions?: boolean;
@@ -92,7 +91,7 @@ const LEGACY_PERIOD_TEXT: Record<string, PreferredPeriod> = {
 const withPeriod = (m: Memory): Memory =>
   m.source === 'schedule_feedback' && !m.period && LEGACY_PERIOD_TEXT[m.text] ? { ...m, period: LEGACY_PERIOD_TEXT[m.text] } : m;
 
-export function snapshotVersion(tasks: Task[], memories: AppData['memories'] = [], busy: readonly BusyBlock[] = [], series: AppData['taskSeries'] = []): string {
+export function snapshotVersion(tasks: Task[], memories: AppData['memories'] = [], series: AppData['taskSeries'] = []): string {
   let h = 5381;
   const taskStr = tasks
     .map((t) => `${t.id}|${t.status}|${t.date ?? ''}|${t.start ?? ''}|${t.duration}`)
@@ -100,14 +99,13 @@ export function snapshotVersion(tasks: Task[], memories: AppData['memories'] = [
     .join(';');
   // Chỉ nối thêm trí nhớ khi có dữ liệu để giữ nguyên dấu vân tay gốc của seed-snapshot (memories rỗng)
   const memStr = memories.length ? '||' + memories.map((m) => `${m.id}|${m.text}`).sort().join(';') : '';
-  const busyStr = busy.length ? '||' + busy.map((block) => `${block.date}|${block.start}|${block.duration}`).sort().join(';') : '';
   const seriesStr = series.length ? '||' + JSON.stringify([...series].sort((a, b) => a.id.localeCompare(b.id))) : '';
-  const s = taskStr + memStr + busyStr + seriesStr;
+  const s = taskStr + memStr + seriesStr;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 }
 
-export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, busy: readonly BusyBlock[] = [], message = ''): AgentSnapshot {
+export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, message = ''): AgentSnapshot {
   const days = new Set<IsoDate>();
   for (const match of message.matchAll(/\b(\d{4}-\d{2}-\d{2})\b|\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g)) {
     days.add(match[1] ?? `${match[4]}-${match[3].padStart(2, '0')}-${match[2].padStart(2, '0')}`);
@@ -122,7 +120,6 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
   const focusFrom = addDays(today, -29);
   const focus = d.focus.filter((f) => f.date >= focusFrom && f.date <= today);
   const cappedFocus = focus.slice(-MAX_AGENT_FOCUS).map(({ date, start, minutes, labelId }) => ({ date, start, minutes, labelId }));
-  const cappedBusy = busy.length > MAX_AGENT_BUSY ? busy.slice(0, MAX_AGENT_BUSY) : busy;
   const cappedSeries = d.taskSeries?.length ? d.taskSeries.slice(0, MAX_AGENT_SERIES) : [];
   // tính trên toàn bộ dữ liệu (cả nhật ký thói quen cũ hơn 28 ngày), rồi chỉ giữ id có trong ảnh chụp
   const sent = new Set(forAgent.map((t) => t.id));
@@ -130,14 +127,13 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
   const goals = d.goals.slice(0, MAX_AGENT_GOALS);
   const views = buildViews({ tasks: d.tasks, habits, goals }, today, nowMinutes);
   const omitted = Object.fromEntries(Object.entries({
-    tasks: tasks.length - forAgent.length, externalBusy: busy.length - cappedBusy.length,
+    tasks: tasks.length - forAgent.length,
     series: (d.taskSeries?.length ?? 0) - cappedSeries.length, focus: focus.length - cappedFocus.length,
     habits: Math.max(0, d.habits.length - MAX_AGENT_HABITS), goals: Math.max(0, d.goals.length - MAX_AGENT_GOALS),
     labels: Math.max(0, d.labels.length - MAX_AGENT_LABELS),
   }).filter(([, count]) => count > 0));
   const missingDays = new Set<IsoDate>();
   for (const t of tasks) if (!sent.has(t.id) && t.date && t.start !== undefined) missingDays.add(t.date);
-  for (const block of busy.slice(cappedBusy.length)) missingDays.add(block.date);
   const incompleteCalendar = Boolean(omitted.series) || missingDays.size > 128;
   // When rows were dropped, still supply occupied intervals for nearby days. Never mark a
   // day covered unless all of its extra blocks fit, including virtual recurring events.
@@ -147,12 +143,10 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     const omittedTasks = tasks.filter(t => !sent.has(t.id) && t.start !== undefined && (t.status === 'scheduled' || t.status === 'done'));
     const overflowSeries = (d.taskSeries ?? []).slice(MAX_AGENT_SERIES);
     const materialized = new Set(d.tasks.filter(t => t.repeatSeriesId).map(t => t.repeatSeriesId + '/' + t.repeatOn));
-    const overflowBusy = busy.slice(cappedBusy.length);
     const coverage = new Set([...days, ...Array.from({ length: WINDOW_DAYS + 1 }, (_, offset) => addDays(today, offset))]);
     for (const date of [...coverage].slice(0, WINDOW_DAYS + 1)) {
       if (addDays(date, 0) !== date) continue;
       const blocks = [
-        ...overflowBusy.filter(b => b.date === date),
         ...omittedTasks.filter(t => t.date === date).map(t => ({ date, start: t.start!, duration: t.duration })),
         ...overflowSeries.filter(s => s.start !== undefined && !materialized.has(s.id + '/' + date) && seriesOccursOn(s, date))
           .map(s => ({ date, start: s.start!, duration: s.duration })),
@@ -173,7 +167,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
   views.unscheduledIds = views.unscheduledIds.filter((id) => sent.has(id));
   views.missed = views.missed.filter((m) => sent.has(m.id));
   return {
-    version: snapshotVersion(d.tasks, memories, busy, d.taskSeries),
+    version: snapshotVersion(d.tasks, memories, d.taskSeries),
     ...(coveredDates.length ? { coveredDates, additionalBusy } : {}),
     ...(Object.keys(omitted).length ? { omitted } : {}),
     ...(incompleteCalendar ? { incompleteCalendar: true } : missingDays.size ? { incompleteCalendarDates: [...missingDays].sort() } : {}),
@@ -193,7 +187,6 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, bu
     focus: cappedFocus,
     settings: { focusGoalMinutes: d.settings.focusGoalMinutes },
     memories,
-    ...(cappedBusy.length ? { externalBusy: cappedBusy } : {}),
     ...(cappedSeries.length ? { taskSeries: cappedSeries } : {}),
     supportsSeries: true,
     supportsTaskRemovalActions: true,

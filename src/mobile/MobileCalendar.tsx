@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarQuickAdd } from '../components/CalendarQuickAdd';
 import { CalendarSlotDraft } from '../components/CalendarSlotDraft';
-import { GoogleBusyNotice } from '../components/GoogleBusyNotice';
 import { MemoryBlocks } from '../components/MemoryBlocks';
 import { MoveRepeatEditor } from '../components/RepeatPicker';
 import { TaskEditor } from '../components/TaskEditor';
@@ -12,7 +11,6 @@ import {
   GRID_HOURS,
   GRID_START,
   addMonths,
-  busyEventsOn,
   clashes,
   eventsOf,
   layoutLanes,
@@ -24,7 +22,6 @@ import {
 import { displayLinkTitle } from '../lib/taskLinks';
 import { makeId } from '../store/seed';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
-import { useGoogleBusy } from '../lib/googleCalendar';
 import {
   WEEKDAY_SHORT,
   addDays,
@@ -88,7 +85,6 @@ export function MobileCalendar() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { today, now } = useClock();
-  const busy = useGoogleBusy();
 
   const data = useStore((s) => s.data);
   const addTask = useStore((s) => s.addTask);
@@ -177,7 +173,7 @@ export function MobileCalendar() {
     (ev: Ev, nextDate: IsoDate, nextStart: number) => {
       const latestTasks = useStore.getState().data.tasks;
       const probe: Ev = { ...ev, date: nextDate, start: nextStart };
-      const cf = clashes(probe, [...eventsOf(latestTasks, nextDate), ...busyEventsOn(busy, nextDate)]);
+      const cf = clashes(probe, eventsOf(latestTasks, nextDate));
       const when = `${WEEKDAY_SHORT[weekday(nextDate)]} ${fmtClock(nextStart)} – ${fmtEndClock(nextStart + ev.duration)}`;
       const clashNote = cf.length ? ` · trùng với “${cf[0].title}”` : '';
       patchTask(
@@ -186,14 +182,14 @@ export function MobileCalendar() {
         `Đã dời “${ev.title}” sang ${when}${clashNote}`,
       );
     },
-    [busy, patchTask],
+    [patchTask],
   );
 
   const commitResize = useCallback(
     (ev: Ev, nextDuration: number) => {
       const latestTasks = useStore.getState().data.tasks;
       const probe: Ev = { ...ev, duration: nextDuration };
-      const cf = clashes(probe, [...eventsOf(latestTasks, ev.date), ...busyEventsOn(busy, ev.date)]);
+      const cf = clashes(probe, eventsOf(latestTasks, ev.date));
       const clashNote = cf.length ? ` · trùng với “${cf[0].title}”` : '';
       patchTask(
         ev.id,
@@ -201,7 +197,7 @@ export function MobileCalendar() {
         `Đã đổi thời lượng “${ev.title}” thành ${fmtDuration(nextDuration)}${clashNote}`,
       );
     },
-    [busy, patchTask],
+    [patchTask],
   );
 
   const touch = useTouchSchedule({
@@ -357,7 +353,6 @@ export function MobileCalendar() {
 
         <AiScheduleButton dismissKey={view} onClick={() => askAgent('Xem giúp lịch hôm nay và đề xuất giờ phù hợp cho các việc còn trống nhé.')} />
       </header>
-      <GoogleBusyNotice date={selDate} blocks={busy} />
 
       <div
         key={view}

@@ -411,8 +411,6 @@ html[data-nen="lai"] .page{background:rgba(14,24,44,.76);background:radial-gradi
 .plan-interest{align-self:flex-start;display:grid;gap:8px;max-width:380px;padding:12px 14px;border:1px solid var(--line2);border-radius:14px;background:rgba(13,24,43,.76);color:#fff}
 .plan-interest p{margin:0;font-size:14px;line-height:1.45}
 .plan-interest div{display:flex;flex-wrap:wrap;gap:6px}
-.cal-busy-notice{margin:0 14px 8px;padding:7px 10px;border-radius:10px;background:rgba(12,27,48,.76);color:#e8effa;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
-.cal-busy-notice strong{margin-inline-end:6px;color:#fff}
 .wl-hd h2:focus{outline:none}
 @media (max-width:620px){.nmod.wl{width:calc(100vw - 24px);padding:20px 16px 16px}.wl-ft{flex-direction:column;align-items:stretch}}
 @media (max-width:540px){.nmod-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-sec{grid-template-columns:1fr}}

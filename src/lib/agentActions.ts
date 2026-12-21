@@ -11,7 +11,6 @@ import { useStore } from '../store/store';
 import { workspaceAccount, workspaceKey } from '../store/workspace';
 import type { AppData } from '../store/types';
 import type { IsoDate } from './time';
-import { currentGoogleBusy } from './googleCalendar';
 import { recordAppliedReplan } from './betaInterest';
 import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
 import { createTokenBuffer } from './tokenBuffer';
@@ -83,8 +82,7 @@ export async function sendToAgent(raw: string): Promise<void> {
   setFallback(nextFallback ? { ...nextFallback, msgId: id } : null);
   nextFallback = null;
   const baseline = useStore.getState().data;
-  const busyAtRequest = currentGoogleBusy();
-  const snapshot = buildSnapshot(baseline, today(), nowMinutes(), busyAtRequest, message);
+  const snapshot = buildSnapshot(baseline, today(), nowMinutes(), message);
   const sentAt = Date.now();
   setBusy(true);
   const controller = new AbortController();
@@ -128,7 +126,7 @@ export async function sendToAgent(raw: string): Promise<void> {
             proposal: {
               threadId: ev.thread_id, ops, version: snapshot.version, state: 'pending',
               proposalMs: Math.max(0, Date.now() - sentAt),
-              contexts: Object.fromEntries(ops.map(op => [op.id, reviewContext(baseline, busyAtRequest, op)])),
+              contexts: Object.fromEntries(ops.map(op => [op.id, reviewContext(baseline, op)])),
               ...(meanwhile.length ? { superseded: Object.fromEntries(meanwhile.map((x) => [x, APPLIED_MEANWHILE])) } : {}),
             },
           }));
@@ -295,9 +293,8 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
       .getState()
       .msgs.flatMap((x) => (x.id !== msgId && x.proposal?.state === 'applied' ? (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op) : []));
     const { fresh, repeats } = splitAlreadyApplied(accepted, appliedBefore);
-    const busy = currentGoogleBusy();
     const changed = fresh.filter(op => p.contexts?.[op.id] !== undefined
-      && p.contexts[op.id] !== reviewContext(st.data, busy, op));
+      && p.contexts[op.id] !== reviewContext(st.data, op));
     const changedIds = new Set(changed.map(op => op.id));
     const applicable = fresh.filter(op => !changedIds.has(op.id));
     const day = today();
@@ -305,7 +302,7 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
     let failed: string | undefined;
     let applied: NonNullable<Proposal['results']>;
     try {
-      const out = applyOps(st.data, applicable, day, () => makeId('t'), busy, nowMinutes(), Boolean(p.contexts), (op, before, after) => {
+      const out = applyOps(st.data, applicable, day, () => makeId('t'), nowMinutes(), Boolean(p.contexts), (op, before, after) => {
         if (matchesApprovedEffect(op, before, after, day)) verified.add(op);
       });
       applied = out.results;

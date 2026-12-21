@@ -47,7 +47,7 @@ async function proposed(scenario: string, data: AppData, message: string, legacy
 }
 
 const withTasks = (...tasks: Task[]): AppData => ({ ...emptyData(), tasks });
-const newClient = (data: AppData, ops: AgentOp[]) => applyOps(data, ops, day, () => 'n', [], NOW, true);
+const newClient = (data: AppData, ops: AgentOp[]) => applyOps(data, ops, day, () => 'n', NOW, true);
 const oldClient = (data: AppData, ops: AgentOp[]) => applyOpsLegacy(data, ops, day, () => 'n', []);
 
 describe.skipIf(!existsSync(python))('Old frontend applying what the current backend proposes', { timeout: 60000 }, () => {

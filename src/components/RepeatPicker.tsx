@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { useGoogleBusy } from '../lib/googleCalendar';
 import { addDays, fmtClock, fmtDateShort, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../lib/time';
 import { DateInput, TimeInput } from './DateTimeFields';
 import { Icon } from './Icon';
@@ -31,7 +30,6 @@ export function RepeatPicker({ rule, onChange, date, start, duration, hideLabel 
   rule?: RepeatRule; onChange: (rule?: RepeatRule) => void; date: string; start: number; duration: number; hideLabel?: boolean;
 }) {
   const data = useStore((s) => s.data);
-  const busy = useGoogleBusy();
   const weekdays = rule?.weekdays ?? [weekday(date)];
   const kind = kindOf(rule);
   const interval = rule ? seriesInterval(rule) : 1;
@@ -39,7 +37,7 @@ export function RepeatPicker({ rule, onChange, date, start, duration, hideLabel 
   const horizon = addDays(date, 365);
   const dates = pattern ? repeatDates(pattern, date, horizon) : [];
   const conflicts = dates.flatMap((day) => {
-    const conflict = recurrenceConflict(data, day, start, duration, busy);
+    const conflict = recurrenceConflict(data, day, start, duration);
     return conflict ? [`${dayLabel(day)} · ${conflict}`] : [];
   });
   const pickKind = (next: RepeatKind) => {
@@ -117,7 +115,7 @@ const REPEAT_RAIL_OPTS: ReadonlyArray<{ kind: RepeatKind; label: string }> = [
   { kind: 'monthly', label: 'Lặp mỗi tháng' },
 ];
 
-/** Dòng chọn lặp lại chuẩn Icon-Rail (Google Calendar): 1 dòng dropdown + chi tiết gọn thụt thẳng hàng khi bật lặp. */
+/** Dòng chọn lặp lại chuẩn Icon-Rail: 1 dòng dropdown + chi tiết gọn thụt thẳng hàng khi bật lặp. */
 export function RepeatRailRow({
   rule,
   onChange,
@@ -132,7 +130,6 @@ export function RepeatRailRow({
   duration: number;
 }) {
   const data = useStore((s) => s.data);
-  const busy = useGoogleBusy();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -143,7 +140,7 @@ export function RepeatRailRow({
   const horizon = addDays(date, 365);
   const dates = pattern ? repeatDates(pattern, date, horizon) : [];
   const conflicts = dates.flatMap((day) => {
-    const conflict = recurrenceConflict(data, day, start, duration, busy);
+    const conflict = recurrenceConflict(data, day, start, duration);
     return conflict ? [`${dayLabel(day)} · ${conflict}`] : [];
   });
 
@@ -291,7 +288,6 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
   const data = useStore((s) => s.data);
   const task = data.tasks.find((item) => item.id === taskId);
   const source = data.taskSeries?.find((s) => s.id === task?.repeatSeriesId);
-  const busy = useGoogleBusy();
   const [open, setOpen] = useState(Boolean(initial));
   const [date, setDate] = useState(initial?.date ?? task?.date ?? '');
   const initialStart = initial?.start ?? task?.start;
@@ -334,7 +330,7 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
   const conflicts = dates.flatMap((day) => {
     const session = future ? previewedSessions.get(day) : task;
     if (future && session && (session.status !== 'scheduled' || session.date !== day || session.start !== start)) return [];
-    const clash = recurrenceConflict(preview, day, start, session?.duration ?? future?.duration ?? task.duration, busy, session?.id ?? `${previewId}:${day}`);
+    const clash = recurrenceConflict(preview, day, start, session?.duration ?? future?.duration ?? task.duration, session?.id ?? `${previewId}:${day}`);
     return clash ? [`${dayLabel(day)} · ${clash}`] : [];
   });
   return <div className="repeat-editor repeat-move">

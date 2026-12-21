@@ -1,9 +1,7 @@
-import type { Session } from '@supabase/supabase-js';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as time from '../lib/time';
 import { useAuth } from '../store/auth';
-import { useGoogleCalendar } from '../lib/googleCalendar';
 import { useStore } from '../store/store';
 import { setWorkspaceAccount } from '../store/workspace';
 import type { Task } from '../store/types';
@@ -25,7 +23,6 @@ afterEach(() => {
   useStore.setState(initial);
   useAuth.getState().setSession(null);
   setWorkspaceAccount(null);
-  useGoogleCalendar.setState({ ownerId: null, blocks: [], status: 'idle', error: null, updatedAt: null });
 });
 
 it('chỉ dời việc được chọn và hoàn tác cả lượt trong một bước', async () => {
@@ -79,20 +76,4 @@ it('thu gọn các việc chưa xếp được khi còn việc dời trong ngày
   expect(summary.closest('details')).toHaveAttribute('open');
   expect(screen.getByRole('button', { name: 'Chỉnh lịch Học TOEIC' })).toBeInTheDocument();
   expect(useStore.getState().data.tasks).toEqual(data.tasks);
-});
-
-it('Google lỗi vẫn cho xếp lại, bỏ qua giờ bận cũ và báo rõ', async () => {
-  useAuth.getState().setSession({ user: { id: 'u1' } } as Session);
-  setWorkspaceAccount('u1');
-  useGoogleCalendar.setState({ ownerId: 'u1', status: 'error', error: 'Chưa đọc được giờ bận.', blocks: [{ date, start: 660, duration: 60 }] });
-  const data = useStore.getState().data;
-  useStore.setState({ data: { ...data, tasks: [...data.tasks, task('Việc C', 660)] } });
-  const close = vi.fn();
-  render(<ReplanDialog date={date} onClose={close} />);
-  expect(await screen.findByText('Không đọc được Google Calendar, Nhịp xếp lại không tính giờ bận Google.')).toBeInTheDocument();
-  expect(screen.queryByText(/Trùng lịch Google/)).not.toBeInTheDocument();
-  expect(screen.queryByRole('checkbox', { name: /Việc C/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Dời 2 việc' }));
-  await waitFor(() => expect(close).toHaveBeenCalledOnce());
-  expect(useStore.getState().data.tasks.map((t) => t.start)).toEqual([600, 630, 660]);
 });

@@ -120,12 +120,12 @@ describe('taskEdit: kiểm tra hợp lệ', () => {
       skipped: [],
     };
     const t = base({ id: 't1', date: '2026-12-02', start: 600 });
-    const futureClash = clashesFor(t.id, { date: '2026-12-10', start: 570, duration: 45 }, [t], [], [series]);
+    const futureClash = clashesFor(t.id, { date: '2026-12-10', start: 570, duration: 45 }, [t], [series]);
     expect(futureClash.map((c) => c.title)).toEqual(['Học tiếng Anh']);
 
     // chỉnh chính buổi thuộc chuỗi đó vào đúng ngày repeatOn không tự trùng chính nó
     const occ = occurrence(series, '2026-12-02');
-    const selfCheck = clashesFor(occ.id, { date: '2026-12-02', start: 540, duration: 60 }, [occ], [], [series]);
+    const selfCheck = clashesFor(occ.id, { date: '2026-12-02', start: 540, duration: 60 }, [occ], [series]);
     expect(selfCheck).toEqual([]);
   });
 });

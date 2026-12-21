@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { askAgent } from '../lib/agentActions';
 import { autoPlan } from '../lib/autoplan';
-import { DAY_START, busyEventsOn, eventsOf, nextFreeStart } from '../lib/calendar';
-import { useGoogleBusy } from '../lib/googleCalendar';
+import { DAY_START, eventsOf, nextFreeStart } from '../lib/calendar';
 import { dueInfo, dueIsSoon } from '../lib/due';
 import { unscheduledTasks } from '../lib/agentViews';
 import { useHint } from '../lib/hint';
@@ -39,7 +38,6 @@ function pickCardSwipe(dx: number, dy: number): CardDir | null {
 export function MobileInbox() {
   const navigate = useNavigate();
   const { today, now } = useClock();
-  const busy = useGoogleBusy();
 
   const data = useStore((s) => s.data);
   const historyLen = useStore((s) => s.history.length);
@@ -69,11 +67,11 @@ export function MobileInbox() {
   const filtered = filter === 'all' ? inboxAll : inboxAll.filter((t) => t.labelId === filter);
   const datedFiltered = filter === 'all' ? dated : dated.filter((t) => t.labelId === filter);
   const labelsById = new Map(data.labels.map((l) => [l.id, l]));
-  const todayEvs = useMemo(() => [...eventsOf(data.tasks, today), ...busyEventsOn(busy, today)], [data.tasks, busy, today]);
+  const todayEvs = useMemo(() => eventsOf(data.tasks, today), [data.tasks, today]);
   const fromNow = ceilTo(now + 10, 15);
 
   const runFallbackAutoPlan = () => {
-    const res = autoPlan(inboxAll, data.tasks, { today, now, busy });
+    const res = autoPlan(inboxAll, data.tasks, { today, now });
     if (!res.patches.size) {
       say('Hộp việc đã gọn gàng rồi.');
       return;
@@ -142,7 +140,7 @@ export function MobileInbox() {
     if (act === 'sched') {
       const date = todayStart === null ? addDays(today, 1) : today;
       const start = todayStart ?? nextFreeStart(
-        [...eventsOf(data.tasks, date), ...busyEventsOn(busy, date)],
+        eventsOf(data.tasks, date),
         DAY_START,
         top.duration,
       );

@@ -1,4 +1,4 @@
-import { GRID_START, busyEventsOn, eventsOf, overlaps, type BusyBlock } from './calendar';
+import { GRID_START, eventsOf, overlaps } from './calendar';
 import { addDays, fromIso, toIso, weekday, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Label, type Memory, type Task, type TaskSeries } from '../store/types';
@@ -11,7 +11,7 @@ import {
 } from '../store/repeat';
 
 /** Keep the inputs that affect an already-reviewed exception or the identity of its target. */
-export function reviewContext(data: AppData, busy: readonly BusyBlock[], op: AgentOp): string {
+export function reviewContext(data: AppData, op: AgentOp): string {
   const a = op.args;
   const seriesId = a.series_id ?? a.source_series_id;
   const target = a.task_id ? data.tasks.find(t => t.id === a.task_id) : undefined;
@@ -22,8 +22,7 @@ export function reviewContext(data: AppData, busy: readonly BusyBlock[], op: Age
     && (!a.from_date || (t.repeatOn ?? '') >= String(a.from_date))) : [];
   // Compare identities as well as titles before carrying a flagged conflict into the current calendar.
   const calendar = Array.isArray(a.conflicts) && a.conflicts.length
-    ? snapshotVersion(isSeries ? data.tasks : data.tasks.filter(t => t.date === day), [],
-      isSeries ? busy : busy.filter(b => b.date === day), data.taskSeries)
+    ? snapshotVersion(isSeries ? data.tasks : data.tasks.filter(t => t.date === day), [], data.taskSeries)
     : '';
   const rules = (day || isSeries) ? data.memories.filter(m => m.kind === 'rule') : [];
   const label = typeof a.label_id === 'string' ? data.labels.find(l => l.id === a.label_id)?.name : undefined;
@@ -33,25 +32,13 @@ export function reviewContext(data: AppData, busy: readonly BusyBlock[], op: Age
   const start = num(a.start) ?? target?.start;
   const duration = num(a.duration) ?? target?.duration;
   const load = day && start !== undefined && duration !== undefined && ['move','schedule','add_task','update_task'].includes(op.type)
-    ? prospectiveLoad(data, busy, day, duration, a.task_id) : 0;
+    ? prospectiveLoad(data, day, duration, a.task_id) : 0;
   return JSON.stringify([target, series, affected, rules, calendar, label, sameTitle, load > 600 ? load : null]);
 }
 
-function prospectiveLoad(data: AppData, busy: readonly BusyBlock[], day: IsoDate, duration: number, ignoreId: unknown): number {
+function prospectiveLoad(data: AppData, day: IsoDate, duration: number, ignoreId: unknown): number {
   const events = eventsOf(extendRepeatingTasks(data, day, day).tasks, day).filter(e => e.id !== ignoreId);
-  let minutes = duration;
-  const occupied = new Uint8Array(1440);
-  for (const event of events) {
-    minutes += event.duration;
-    occupied.fill(1, event.start, event.start + event.duration);
-  }
-  for (const block of busy) if (block.date === day) {
-    for (let i = block.start; i < Math.min(1440, block.start + block.duration); i++) {
-      if (!occupied[i]) minutes++;
-      occupied[i] = 1;
-    }
-  }
-  return minutes;
+  return events.reduce((minutes, event) => minutes + event.duration, duration);
 }
 
 export function selectionConflict(ops: readonly AgentOp[], chosen: ReadonlySet<string>, labels?: readonly Label[]): string {
@@ -93,21 +80,21 @@ function lateWithoutApproval(t: Task, date: IsoDate, start: number, args: Record
   return late && (args.after_due !== t.due || (t.dueTime ?? null) !== (args.deadline_minute ?? null));
 }
 
-/** Tên chỗ trùng máy chủ đã gắn cờ (người dùng chủ động chọn giờ đó). Giờ bận Google mang tên khác nhau ở hai bên nên quy về một. */
+/** Tên chỗ trùng máy chủ đã gắn cờ (người dùng chủ động chọn giờ đó). */
 function flaggedTitles(a: Record<string, unknown>): Set<string> {
   const list = Array.isArray(a.conflicts) ? a.conflicts : [];
   return new Set(list.flatMap((c) => (c && typeof c === 'object' && typeof (c as { title?: unknown }).title === 'string' ? [norm((c as { title: string }).title)] : [])));
 }
-const norm = (title: string) => (/google calendar/i.test(title) ? 'google calendar' : title.trim().toLowerCase());
+const norm = (title: string) => title.trim().toLowerCase();
 
 /**
  * Vi phạm thật (ngày đã qua, ngoài lưới Lịch) luôn bị từ chối. Trùng giờ chỉ được chấp nhận khi đúng các chỗ trùng máy chủ đã gắn
  * cờ lúc đề xuất (người dùng chủ động chọn và tự tích); chỗ trùng mới xuất hiện sau đó nghĩa là dữ liệu đã đổi.
  */
-function slotError(d: AppData, date: IsoDate, start: number, duration: number, today: IsoDate, busy: readonly BusyBlock[], ignoreId?: string, allowed: Set<string> = new Set()): string | null {
+function slotError(d: AppData, date: IsoDate, start: number, duration: number, today: IsoDate, ignoreId?: string, allowed: Set<string> = new Set()): string | null {
   if (date < today) return 'ngày đã qua';
   if (start < GRID_START || start + duration > 1440) return 'ngoài khung giờ';
-  const clash = recurrenceConflicts(d, date, start, duration, busy, ignoreId).find((title) => !allowed.has(norm(title)));
+  const clash = recurrenceConflicts(d, date, start, duration, ignoreId).find((title) => !allowed.has(norm(title)));
   return clash ? `trùng giờ với “${clash}”` : null;
 }
 
@@ -118,7 +105,7 @@ const FULL_SCAN_DAYS = 800;
 
 // Between changes to weekly rules every seven-day window has the same overlap pattern. Có chuỗi cách tuần / hằng tháng thì
 // quét trọn các buổi trong FULL_SCAN_DAYS ngày đầu, sau đó kiểm 12 tuần (bội chung của 1..4 tuần) quanh mỗi mốc.
-function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly BusyBlock[], allowedDates: ReadonlySet<string> = new Set()): string | undefined {
+function firstSeriesConflict(data: AppData, series: TaskSeries, allowedDates: ReadonlySet<string> = new Set()): string | undefined {
   const special = isSpecial(series) || (data.taskSeries ?? []).some(isSpecial);
   const window = special ? 84 : 7;
   const anchors = new Set([series.firstDate]);
@@ -131,7 +118,6 @@ function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly B
     if (t.date) anchors.add(t.date);
     if (t.repeatOn) anchors.add(t.repeatOn);
   }
-  for (const b of busy) anchors.add(b.date);
   const checked = new Set<string>();
   const ranges: Array<[IsoDate, IsoDate]> = special ? [[series.firstDate, addDays(series.firstDate, FULL_SCAN_DAYS)]] : [];
   for (const anchor of [...anchors].sort()) ranges.push([anchor, addDays(anchor, window)]);
@@ -142,7 +128,7 @@ function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly B
       checked.add(day);
       const item = data.tasks.find(t => t.repeatSeriesId === series.id && t.repeatOn === day);
       if (item && (item.status !== 'scheduled' || item.date !== day || item.start !== series.start)) continue;
-      const conflict = recurrenceConflict(data, day, series.start!, item?.duration ?? series.duration, busy, item?.id ?? `${series.id}:${day}`);
+      const conflict = recurrenceConflict(data, day, series.start!, item?.duration ?? series.duration, item?.id ?? `${series.id}:${day}`);
       if (conflict) return `buổi ${day} trùng giờ với “${conflict}”`;
     }
   }
@@ -164,7 +150,7 @@ function remindArg(v: unknown): number | null | undefined | 'bad' {
   return validRemind(v) ?? 'bad';
 }
 
-function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string, busy: readonly BusyBlock[]): AppData | string {
+function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string): AppData | string {
   const a = op.args;
   const start = num(a.start);
   // giờ người dùng nói được lẻ 5 phút như ô sửa việc (tiết học 8:55), khớp TIME_STEP của Trợ lý
@@ -239,7 +225,7 @@ function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => s
   if (!series || next === data) return 'không thể tạo chuỗi';
   // người dùng chủ động chọn lịch lặp và tự tích đề xuất có cờ trùng giờ: các buổi đã báo trùng được chấp nhận
   if (a.conflicts_all === true && Array.isArray(a.conflicts) && a.conflicts.length) return next;
-  return firstSeriesConflict(next, series, busy, flaggedDates(a)) ?? next;
+  return firstSeriesConflict(next, series, flaggedDates(a)) ?? next;
 }
 
 /** Ngày của các buổi trùng máy chủ đã báo (người dùng tự tích đề xuất có cờ trùng giờ). */
@@ -253,7 +239,7 @@ function flaggedDates(a: Record<string, unknown>): Set<string> {
  * Sửa hay dừng cả chuỗi từ from_date (update_series). Điều kiện tiên quyết: chuỗi còn đúng như lúc Trợ lý đọc (source_*).
  * Thời lượng dài hơn thì kiểm trùng giờ các buổi như khi tạo chuỗi; chỗ trùng máy chủ đã báo được chấp nhận.
  */
-function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string, busy: readonly BusyBlock[]): AppData | string {
+function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string): AppData | string {
   const a = op.args;
   const source = data.taskSeries?.find((s) => s.id === a.series_id);
   if (!source || source.title !== a.source_title || source.duration !== a.source_duration || source.labelId !== a.source_label_id
@@ -309,7 +295,7 @@ function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: (
   if (change.duration !== undefined && change.duration > source.duration && source.start !== undefined
     && !(a.conflicts_all === true && Array.isArray(a.conflicts) && a.conflicts.length)) {
     const series = next.taskSeries?.find((s) => s.id === branchId) ?? next.taskSeries?.find((s) => s.id === source.id);
-    const clash = series ? firstSeriesConflict(next, series, busy, flaggedDates(a)) : undefined;
+    const clash = series ? firstSeriesConflict(next, series, flaggedDates(a)) : undefined;
     if (clash) return clash;
   }
   return next;
@@ -383,7 +369,7 @@ export function peersChanged(d: AppData, a: AgentOp['args']): boolean {
   return now.length !== then.length || now.some((x, i) => x !== then[i]);
 }
 
-export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string, busy: readonly BusyBlock[] = [], currentMinute = 0, checkReviewedLoad = false,
+export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string, currentMinute = 0, checkReviewedLoad = false,
   onEffect?: (op: AgentOp, before: AppData, after: AppData) => void,
 ): { data: AppData; results: OpResult[] } {
   const conflict = selectionConflict(ops, new Set(ops.map(op => op.id)), d.labels);
@@ -413,7 +399,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       results.push({ op, ok: true });
     };
     const loadChanged = (date: IsoDate, duration: number) => checkReviewedLoad
-      && prospectiveLoad(cur(), busy, date, duration, a.task_id) > Math.max(600, num(a.over_capacity) ?? 0);
+      && prospectiveLoad(cur(), date, duration, a.task_id) > Math.max(600, num(a.over_capacity) ?? 0);
 
     if ((op.type === 'schedule' || op.type === 'move' || op.type === 'add_task' || op.type === 'move_series')
       && a.date === today && typeof a.start === 'number' && a.start < currentMinute) {
@@ -440,7 +426,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       }
       const base = created ? { ...cur(), labels: created.labels } : cur();
       const withLabel = created ? { ...op, args: { ...a, label_id: created.id } } : op;
-      const next = op.type === 'update_series' ? applyUpdateSeries(base, op, today, makeId, busy) : applySeries(base, withLabel, today, makeId, busy);
+      const next = op.type === 'update_series' ? applyUpdateSeries(base, op, today, makeId) : applySeries(base, withLabel, today, makeId);
       if (typeof next === 'string') fail(next);
       else {
         if ((op.type === 'add_series' || op.type === 'reschedule_series') && typeof a.start === 'number' && a.start < currentMinute
@@ -541,7 +527,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
           fail('tải ngày vượt mức đã xem trên thẻ, cần đề xuất lại');
           continue;
         }
-        const err = slotError(cur(), date, start, duration, today, busy, undefined, flaggedTitles(a));
+        const err = slotError(cur(), date, start, duration, today, undefined, flaggedTitles(a));
         if (err) {
           fail(err);
           continue;
@@ -737,7 +723,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
           continue;
         }
         const allowed = flaggedTitles(a);
-        const candidates = [...eventsOf(base, next.date).filter((e) => e.id !== t.id), ...busyEventsOn(busy, next.date)];
+        const candidates = eventsOf(base, next.date).filter((e) => e.id !== t.id);
         const clash = candidates.find((e) => overlaps(e, { start: next.start!, duration: next.duration }) && !allowed.has(norm(e.title)));
         if (clash) {
           fail(`trùng giờ với “${clash.title}”`);
@@ -801,7 +787,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       fail('hạn chót đã thay đổi, cần xem lại');
       continue;
     }
-    const err = slotError({ ...cur(), tasks: available }, date, start, t.duration, today, busy, t.id, flaggedTitles(a));
+    const err = slotError({ ...cur(), tasks: available }, date, start, t.duration, today, t.id, flaggedTitles(a));
     if (err) {
       fail(err);
       continue;

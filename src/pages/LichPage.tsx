@@ -3,14 +3,12 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { CalendarQuickAdd } from '../components/CalendarQuickAdd';
-import { GoogleBusyNotice } from '../components/GoogleBusyNotice';
 import { PageHeader } from '../components/PageHeader';
 import { autoPlan } from '../lib/autoplan';
 import { askAgent } from '../lib/agentActions';
 import {
   addMonths,
   monthGrid,
-  busyEventsOn,
   busyMinutes,
   clampStart,
   clashes,
@@ -25,7 +23,6 @@ import {
   type Ev,
 } from '../lib/calendar';
 import { freeSlots } from '../lib/schedule';
-import { currentGoogleBusy, useGoogleBusy } from '../lib/googleCalendar';
 import { flyToToday, useFreshKeys } from '../lib/feedback';
 import { skyAt, mix } from '../lib/sky';
 import {
@@ -110,7 +107,6 @@ export function LichPage() {
   const [sp, setSp] = useSearchParams();
 
   const { today: td, now } = useClock();
-  const busy = useGoogleBusy();
   const view: View = sp.get('v') === 'd' ? 'd' : sp.get('v') === 'm' ? 'm' : 'w';
   // chuyển Ngày / 7 ngày / Tháng mượt bằng fade nhẹ nội dung lưới, tránh chồng chữ toàn trang
   const setView = (v: View) => {
@@ -202,12 +198,11 @@ export function LichPage() {
     return base.sort((a, b) => a.start - b.start || b.duration - a.duration);
   };
   const allOn = (date: IsoDate) => eventsOn(date, false);
-  const blockedOn = (date: IsoDate) => [...allOn(date), ...busyEventsOn(busy, date)];
 
   const slotsOn = (date: IsoDate) => {
     if (date < td) return [];
     const from = date === td ? Math.max(ceilTo(now + 5, 15), 480) : 480;
-    return freeSlots(blockedOn(date), from, 1320, 30);
+    return freeSlots(allOn(date), from, 1320, 30);
   };
 
   /* ---------- điều hướng ---------- */
@@ -349,7 +344,7 @@ export function LichPage() {
       say('Hộp việc đang trống, không có gì cần xếp');
       return;
     }
-    const plan = autoPlan(tray, fresh, { today: today(), now: nowMinutes(), busy: currentGoogleBusy() });
+    const plan = autoPlan(tray, fresh, { today: today(), now: nowMinutes() });
     useStore.getState().change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
       ...d,
       tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
@@ -692,7 +687,7 @@ export function LichPage() {
   const openNew = () => {
     const day = view === 'w' && !weekDays.includes(selDay) ? weekStart : selDay;
     const from = day === td ? Math.max(ceilTo(now + 5, 15), DAY_PREF_START) : 9 * 60;
-    const start = nextFreeStart(blockedOn(day), from, 30) ?? clampStart(from, 30);
+    const start = nextFreeStart(allOn(day), from, 30) ?? clampStart(from, 30);
     setPop(null);
     openDraft({ date: day, start, duration: 30 });
   };
@@ -903,7 +898,6 @@ export function LichPage() {
           {SCHEDULE_LABEL}
         </button>
       </PageHeader>
-      <GoogleBusyNotice date={selDay} blocks={busy} />
 
       <div className="subb">
         <button className="lc trb" type="button" aria-expanded={trayOpen} id="trayB" data-tour="tray" onClick={() => setTrayOpen((v) => !v)}>
@@ -1261,7 +1255,7 @@ export function LichPage() {
         <DetailPopover
           ev={popEvent}
           task={popTask}
-          all={blockedOn(popEvent.date)}
+          all={allOn(popEvent.date)}
           label={labelOf(popEvent.labelId)}
           labels={labels}
           repeatLabel={activeRepeat ? repeatSummary(activeRepeat, popEvent.date) : undefined}
@@ -1281,7 +1275,7 @@ export function LichPage() {
             moveTomorrow(popEvent);
           }}
           onMoveFree={() => {
-            const others = blockedOn(popEvent.date).filter((o) => o.id !== popEvent.id);
+            const others = allOn(popEvent.date).filter((o) => o.id !== popEvent.id);
             const cl = clashes(popEvent, others);
             const after = Math.max(popEvent.start + popEvent.duration, ...cl.map((c) => c.start + c.duration));
             const s = nextFreeStart(others, after, popEvent.duration);
@@ -1304,7 +1298,7 @@ export function LichPage() {
           onReschedule={
             !popEvent.done && popEvent.date < td
               ? () => {
-                  const s0 = nextFreeStart(blockedOn(td).filter((o) => o.id !== popEvent.id), Math.max(ceilTo(now + 5, 15), 480), popEvent.duration);
+                  const s0 = nextFreeStart(allOn(td).filter((o) => o.id !== popEvent.id), Math.max(ceilTo(now + 5, 15), 480), popEvent.duration);
                   setPop(null);
                   if (s0 === null) say(`Hôm nay không còn giờ trống đủ ${fmtDuration(popEvent.duration)}`);
                   else commitMove(popEvent.id, td, s0, popEvent.duration, 'Đã dời');

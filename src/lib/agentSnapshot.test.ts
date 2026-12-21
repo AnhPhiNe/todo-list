@@ -96,14 +96,16 @@ describe('ảnh chụp cho Trợ lý Nhịp', () => {
     expect(capped.focus).toHaveLength(1000);
   });
 
-  it('giữ khoảng bận trong ngày dù khối Google vượt trần chi tiết', () => {
-    const busy = [
-      ...Array.from({ length: 500 }, () => ({ date: '2027-01-01', start: 600, duration: 15 })),
-      { date: TODAY, start: 900, duration: 30 },
-      { date: TODAY, start: 920, duration: 30 },
+  it('giữ khoảng bận trong ngày của các việc bị bỏ khỏi ảnh chụp khi vượt trần', () => {
+    const d = seedData(TODAY);
+    const base = { ...d.tasks[0], status: 'scheduled' as const, duration: 15 };
+    const tasks = [
+      ...Array.from({ length: 500 }, (_, i) => ({ ...base, id: `xa${i}`, date: '2027-01-01', start: 600 })),
+      { ...base, id: 'xong1', status: 'done' as const, date: TODAY, start: 900, duration: 30 },
+      { ...base, id: 'xong2', status: 'done' as const, date: TODAY, start: 920, duration: 30 },
     ];
-    const snapshot = buildSnapshot(seedData(TODAY), TODAY, NOW, busy);
-    expect(snapshot.omitted?.externalBusy).toBe(2);
+    const snapshot = buildSnapshot({ ...d, tasks }, TODAY, NOW);
+    expect(snapshot.omitted?.tasks).toBe(2);
     expect(snapshot.coveredDates).toContain(TODAY);
     expect(snapshot.additionalBusy).toEqual([{ date: TODAY, start: 900, duration: 50 }]);
   });
@@ -116,7 +118,7 @@ describe('ảnh chụp cho Trợ lý Nhịp', () => {
     const full = {...d, tasks:[old,...many]};
     const limited = buildSnapshot(full, TODAY, NOW);
     expect(limited.incompleteCalendarDates).toContain(old.date);
-    const targeted = buildSnapshot(full, TODAY, NOW, [], 'Ngày 01/01/2025 có việc nào?');
+    const targeted = buildSnapshot(full, TODAY, NOW, 'Ngày 01/01/2025 có việc nào?');
     expect(targeted.tasks[0].id).toBe(old.id);
     expect(targeted.incompleteCalendarDates).not.toContain(old.date);
   });

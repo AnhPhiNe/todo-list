@@ -3,7 +3,6 @@ import { selectionConflict } from '../../lib/agentOps';
 import { memo, useState } from 'react';
 import type { AgentOp } from '../../lib/agentClient';
 import { snapshotVersion } from '../../lib/agentSnapshot';
-import { useGoogleBusy } from '../../lib/googleCalendar';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { MAX_MEMORIES } from '../../store/types';
@@ -52,8 +51,7 @@ export const ProposalCard = memo(function ProposalCard({ m, p, onDecide }: { m: 
       else n.add(o.id);
       return n;
     });
-  const busy = useGoogleBusy();
-  const stale = p.state === 'pending' && p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busy, series);
+  const stale = p.state === 'pending' && p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), series);
   const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
   const live = p.ops.filter((o) => !goneReason(p, o));
   const toggleMany = (pickable: AgentOp[]) => {

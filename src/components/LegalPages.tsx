@@ -106,19 +106,13 @@ export function PrivacyPolicyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="5. Google Calendar (tùy chọn)">
-        <p style={{ margin: 0 }}>
-          Nếu bạn kết nối Google Calendar, Nhịp chỉ đọc các khung giờ bận của lịch chính trong 14 ngày tới, không đọc tên hay nội dung sự kiện. Khi bạn hỏi Trợ lý, các khung giờ bận này được gửi kèm để xếp lịch. Bạn có thể ngắt kết nối bất kỳ lúc nào trong Cài đặt.
-        </p>
-      </LegalSection>
-
-      <LegalSection heading="6. Đo lường Vercel Analytics & góp ý">
+      <LegalSection heading="5. Đo lường Vercel Analytics & góp ý">
         <p style={{ margin: 0 }}>
           Nhịp sử dụng Vercel Analytics để đếm lượt truy cập theo trang mà <b>không dùng cookie theo dõi</b>, không ghi lại tên công việc hay nội dung cá nhân bạn nhập. Khi bạn gửi góp ý, Nhịp chỉ lưu thông tin liên hệ (email hoặc @Threads) nếu bạn tự nguyện nhập để phản hồi.
         </p>
       </LegalSection>
 
-      <LegalSection heading="7. Xóa tài khoản vĩnh viễn">
+      <LegalSection heading="6. Xóa tài khoản vĩnh viễn">
         <p style={{ margin: 0 }}>
           Bạn có thể xóa tài khoản bất kỳ lúc nào trong Cài đặt bằng cách gõ xác nhận chữ <b>{DELETE_CONFIRM_WORD}</b>. Toàn bộ việc, lịch, thói quen, mục tiêu, Nhật ký đã đồng bộ và hồ sơ trên Supabase sẽ bị xóa vĩnh viễn. Nhịp chỉ giữ lại một mã băm một chiều (không lưu email hay tên) để tránh cấp lại lượt dùng thử miễn phí nếu tạo lại tài khoản.
         </p>

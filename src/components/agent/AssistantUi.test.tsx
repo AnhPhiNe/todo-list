@@ -187,21 +187,21 @@ describe('buildExample', () => {
   const task = (id: string, duration: number, extra: Partial<Task> = {}): Task => ({ id, title: `Việc ${id}`, labelId: 'x', duration, status: 'inbox', createdAt: '2026-11-23', ...extra });
 
   it('xếp việc Hộp việc vào khung trống chiều nay', () => {
-    const ex = buildExample([task('a', 30), task('b', 60)], [], '2026-11-23', 600);
+    const ex = buildExample([task('a', 30), task('b', 60)], '2026-11-23', 600);
     expect(ex.real).toBe(true);
     expect(ex.headline).toBe('Mình có thể xếp 2 việc vào 14:00–15:30 chiều nay');
     expect(ex.rows).toHaveLength(2);
   });
 
-  it('né việc đã xếp và giờ bận Google', () => {
-    const tasks = [task('a', 60), task('z', 60, { status: 'scheduled', date: '2026-11-23', start: 840 })];
-    const ex = buildExample(tasks, [{ date: '2026-11-23', start: 900, duration: 60 }], '2026-11-23', 600);
+  it('né việc đã xếp', () => {
+    const tasks = [task('a', 60), task('z', 120, { status: 'scheduled', date: '2026-11-23', start: 840 })];
+    const ex = buildExample(tasks, '2026-11-23', 600);
     expect(ex.rows[0].time).toBe('16:00–17:00');
   });
 
   it('chiều nay đã qua thì dùng chiều mai; không có việc thì ví dụ tĩnh', () => {
-    expect(buildExample([task('a', 30)], [], '2026-11-23', 1100).headline).toContain('chiều mai');
-    const none = buildExample([], [], '2026-11-23', 600);
+    expect(buildExample([task('a', 30)], '2026-11-23', 1100).headline).toContain('chiều mai');
+    const none = buildExample([], '2026-11-23', 600);
     expect(none.real).toBe(false);
     expect(none.rows).toHaveLength(0);
   });

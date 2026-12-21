@@ -31,7 +31,6 @@ import {
 import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../lib/agentActions';
 import { warmAgent, type AgentOp } from '../lib/agentClient';
 import { snapshotVersion } from '../lib/agentSnapshot';
-import { useGoogleBusy } from '../lib/googleCalendar';
 import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -297,9 +296,8 @@ const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; 
   const conflict = selectionConflict(p.ops, chosen, labels);
   const memories = useStore((s) => s.data.memories);
   const series = useStore((s) => s.data.taskSeries);
-  const busyWindows = useGoogleBusy();
   const pending = p.state === 'pending';
-  const stale = pending && snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), busyWindows, series) !== p.version;
+  const stale = pending && snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), series) !== p.version;
   const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
   const colorOf = (o: AgentOp) => opLabelColor(o, tasks, labels);
 

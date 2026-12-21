@@ -6,7 +6,6 @@ import { TaskEditor } from '../components/TaskEditor';
 import { PageHeader } from '../components/PageHeader';
 import { autoPlan } from '../lib/autoplan';
 import { askAgent } from '../lib/agentActions';
-import { currentGoogleBusy } from '../lib/googleCalendar';
 import { dropPatch, type Column } from '../lib/board';
 import { dueInfo, dueIsSoon } from '../lib/due';
 import { unscheduledTasks } from '../lib/agentViews';
@@ -596,7 +595,7 @@ export function InboxPage() {
                 useStore.getState().say('Hộp việc đã trống rồi.');
                 return;
               }
-              const plan = autoPlan(pending, fresh, { today: today(), now: nowMinutes(), busy: currentGoogleBusy() });
+              const plan = autoPlan(pending, fresh, { today: today(), now: nowMinutes() });
               change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
                 ...d,
                 tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),

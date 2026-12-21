@@ -38,15 +38,6 @@ describe('áp đề xuất của Trợ lý', () => {
     expect(result.data.tasks.some((item) => item.id === 't21')).toBe(true);
   });
 
-  it('kiểm lại giờ bận mới đọc từ Google trước khi áp đề xuất cũ', () => {
-    const d = seedData(TODAY);
-    const date = '2026-11-27';
-    const suggestion = op({ type: 'add_task', args: { title: 'Ôn đề', duration: 30, date, start: 540 } });
-    const { data, results } = applyOps(d, [suggestion], TODAY, id, [{ date, start: 555, duration: 30 }]);
-    expect(results[0]).toMatchObject({ ok: false, reason: expect.stringContaining('Google Calendar') });
-    expect(data.tasks).toEqual(d.tasks);
-  });
-
   it('xếp, thêm, đánh dấu xong trong một lần', () => {
     const d = seedData(TODAY);
     const { data, results } = applyOps(

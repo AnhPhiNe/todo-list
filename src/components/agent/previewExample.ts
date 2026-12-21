@@ -1,6 +1,5 @@
 import { addDays, fmtClock, type IsoDate } from '../../lib/time';
 import { ceil15, earliestStart, type Block } from '../../lib/schedule';
-import type { BusyBlock } from '../../lib/calendar';
 import type { Task } from '../../store/types';
 
 export interface ExampleRow {
@@ -30,7 +29,7 @@ const STATIC_EXAMPLE: AssistantExample = {
  * đặt vào khung trống đầu tiên của buổi chiều (hôm nay, hoặc ngày mai nếu chiều nay đã qua).
  * Không có việc hoặc không còn chỗ trống thì trả ví dụ tĩnh.
  */
-export function buildExample(tasks: readonly Task[], busy: readonly BusyBlock[], today: IsoDate, now: number): AssistantExample {
+export function buildExample(tasks: readonly Task[], today: IsoDate, now: number): AssistantExample {
   const inbox = tasks
     .filter((t) => t.status === 'inbox' && t.duration > 0 && t.duration <= 120)
     .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.duration - b.duration);
@@ -39,10 +38,9 @@ export function buildExample(tasks: readonly Task[], busy: readonly BusyBlock[],
   const afternoonLeft = ceil15(now + 5) < AFTERNOON_TO - 30;
   const date = afternoonLeft ? today : addDays(today, 1);
   const from = afternoonLeft ? Math.max(AFTERNOON_FROM, ceil15(now + 5)) : AFTERNOON_FROM;
-  const blocks: Block[] = [
-    ...tasks.filter((t) => t.date === date && t.start !== undefined && t.status !== 'inbox' && t.status !== 'done').map((t) => ({ start: t.start as number, duration: t.duration })),
-    ...busy.filter((b) => b.date === date).map((b) => ({ start: b.start, duration: b.duration })),
-  ];
+  const blocks: Block[] = tasks
+    .filter((t) => t.date === date && t.start !== undefined && t.status !== 'inbox' && t.status !== 'done')
+    .map((t) => ({ start: t.start as number, duration: t.duration }));
 
   const rows: ExampleRow[] = [];
   let first = -1;

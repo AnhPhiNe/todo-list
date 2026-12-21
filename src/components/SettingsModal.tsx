@@ -9,7 +9,6 @@ import { appDataSchema, type AppData } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
-import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { MemorySection } from './MemorySection';
@@ -248,7 +247,6 @@ export function SettingsContent({
           </div>
         )}
         <SyncActions buttonClass={btn} exportData={exportData} exportRemote={(snapshot) => exportSnapshot(snapshot, '-dong-bo')} />
-        <GoogleCalendarSettings buttonClass={btn} />
       </SettingsGroup>
 
       <SettingsGroup title="Cá nhân" summary={`Tập trung ${fmtGoalLong(goal)} mỗi ngày`} icon="leaf" {...group('personal')}>

@@ -228,16 +228,7 @@ Mã đã gắn `@vercel/analytics` (chỉ chạy ở bản production, xem `src/
 - Service worker không cache `/_vercel/*`. Chặn quảng cáo có thể chặn script này nên số liệu thường thấp hơn thực tế một chút.
 - Câu nói về Analytics nằm ở `AccountPrivacy.tsx`; gỡ Analytics thì gỡ cả câu đó.
 
-## 4. Thử đọc giờ bận Google Calendar trên preview
-
-1. Bật Google Calendar API trong project Google Cloud dùng cho OAuth preview. Dùng URL preview ổn định và thêm đường dẫn `/lich` của URL đó vào danh sách redirect được phép trong Supabase.
-2. Chỉ đặt `VITE_GOOGLE_CALENDAR_PREVIEW=true` ở môi trường Preview của Vercel và build lại. Trong Nhịp, đăng nhập Google, mở Cài đặt và chọn **Kết nối Google Calendar**. Bước này xin quyền `calendar.freebusy` riêng để đọc giờ bận của lịch chính.
-3. Kiểm một khung qua nửa đêm, khung trùng nhau và khung bận đúng lúc đề xuất xếp việc. Xác nhận cả Xếp nhanh và Trợ lý tránh các khung đó, kể cả khi dữ liệu mới được đọc sau lúc tạo đề xuất.
-4. Kiểm hết quyền, đổi tài khoản và **Ngắt kết nối trong Nhịp**. Ngắt kết nối xóa các khung bận trong Nhịp và dừng đọc tiếp. Nếu muốn thu hồi luôn quyền Google, quản lý quyền của ứng dụng trong tài khoản Google.
-
-Khi dùng Trợ lý, dữ liệu Calendar của tích hợp này chỉ gồm ngày và khoảng giờ bận. Tên sự kiện và token Google không được đưa vào yêu cầu Trợ lý. Kiểm quy trình xác minh OAuth trước khi bật tính năng cho người dùng ngoài nhóm test.
-
-## 5. Thông báo đẩy
+## 4. Thông báo đẩy
 
 Nhịp gửi nhắc việc và thói quen bằng Web Push, kể cả khi người dùng đã đóng app. Tính năng chỉ dành cho tài khoản đã đăng nhập; dữ liệu khách chỉ nằm trên máy nên không có nhắc từ server.
 

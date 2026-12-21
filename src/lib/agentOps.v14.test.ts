@@ -27,10 +27,7 @@ describe('trùng giờ người dùng chủ động chọn', () => {
     expect(applyOps(data([meeting, other]), [flagged], TODAY, id).results[0]).toMatchObject({ ok: false, reason: 'trùng giờ với “Ăn trưa”' });
   });
 
-  it('giờ bận Google đã gắn cờ cũng được chấp nhận, vi phạm thật vẫn từ chối', () => {
-    const busy = [{ date: MON, start: 600, duration: 60 }];
-    const flagged = op({ type: 'add_task', args: { title: 'X', duration: 30, date: MON, start: 600, conflicts: [{ title: 'Bận (Google Calendar)', time: '10:00–11:00' }] } });
-    expect(applyOps(data(), [flagged], TODAY, id, busy).results[0].ok).toBe(true);
+  it('vi phạm thật vẫn từ chối dù đề xuất có cờ trùng giờ', () => {
     const past = op({ type: 'add_task', args: { title: 'X', duration: 30, date: '2026-11-21', start: 600, conflicts: [{ title: 'Y' }] } });
     expect(applyOps(data(), [past], TODAY, id).results[0]).toMatchObject({ ok: false, reason: 'ngày đã qua' });
   });
