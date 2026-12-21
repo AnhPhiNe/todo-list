@@ -45,7 +45,7 @@ describe('Trang Gói và lượt', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Gói và lượt' })).toBeInTheDocument();
     expect(screen.getByText('62')).toBeInTheDocument();
     expect(screen.getByText('2 lượt thử · 60 lượt đã mua')).toBeInTheDocument();
-    expect(screen.getByText('Mỗi lượt là một lần nhờ Trợ lý, gửi kèm ảnh tính 2 lượt. Duyệt đề xuất không tốn lượt.')).toBeInTheDocument();
+    expect(screen.getByText('Mỗi lượt là một lần nhờ Trợ lý. Duyệt đề xuất không tốn lượt.')).toBeInTheDocument();
     expect(screen.getByText('29.000đ')).toBeInTheDocument();
     expect(screen.getByText('59.000đ')).toBeInTheDocument();
     expect(screen.getByText('30 lượt Trợ lý')).toBeInTheDocument();

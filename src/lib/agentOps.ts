@@ -461,10 +461,6 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
       const rule = a.rule ? memoryRuleSchema.safeParse(a.rule) : null;
       const scope = memoryScope(a, labels);
       const replaces = str(a.replaces);
-      if (a.alias != null) {
-        fail('Trợ lý không còn lưu biệt danh việc');
-        continue;
-      }
       if (!text || !scope || (rule && !rule.success)) {
         fail('điều cần nhớ không hợp lệ');
         continue;

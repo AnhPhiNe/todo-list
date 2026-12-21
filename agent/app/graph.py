@@ -19,7 +19,6 @@ from langgraph.types import interrupt
 from .budget import BUDGET_STOP_TEXT
 from .guard import card_summary, guard_ops
 from .history import pending_cards, text_of, user_text
-from .images import with_turn_image
 from .messages import bound_schemas, compact_history, prompt_messages
 from .schemas import Op, Snapshot
 from .tools import (
@@ -51,8 +50,6 @@ class State(TypedDict, total=False):
     # mã các mục thẻ cũ đã rút (withdraw_pending.pending_ids)
     withdrawn_ids: list[str]
     decisions: list[dict[str, Any]] | None
-    # lượt này người dùng gửi kèm một ảnh; bản thân ảnh không nằm trong trạng thái (xem images.current_image)
-    image_turn: bool
 
 
 def _snap(state: State) -> Snapshot:
@@ -79,8 +76,7 @@ def build_graph(
         return snap
 
     async def plan(state: State) -> dict[str, Any]:
-        # Ảnh gửi kèm đi cùng MỌI lần gọi model của lượt, đúng vị trí cũ trong tiền tố: từ bước 2 ảnh trúng đệm prompt.
-        turn = with_turn_image(list(state["messages"]), bool(state.get("image_turn")))
+        turn = list(state["messages"])
         snap = view(state)
         if ablate != "context":
             turn = compact_history(turn)

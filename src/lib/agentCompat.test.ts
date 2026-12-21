@@ -1,7 +1,7 @@
 import { useAssistant, type Msg } from '../store/assistant';
 import { useStore } from '../store/store';
 import { emptyData } from '../store/seed';
-import type { AgentOp, ConfirmRecord } from './agentClient';
+import type { AgentOp } from './agentClient';
 import { CONSENT_KEY, outcomeNote, sendToAgent } from './agentActions';
 import { WITHDRAWN, applyOps } from './agentOps';
 
@@ -37,7 +37,6 @@ describe('new frontend, old backend: events', () => {
     stream([['proposal', { thread_id: 'th', ops: [op('op1')] }], oldFinal({ pending: true, text: 'Chờ bạn duyệt 1 đề xuất' })]);
     await sendToAgent('Thêm họp 9h');
     expect(answer()).toMatchObject({ text: 'Chờ bạn duyệt 1 đề xuất', streaming: false, proposal: { state: 'pending', threadId: 'th' } });
-    expect(answer().confirm).toBeUndefined();
     expect(answer().proposal?.ops).toHaveLength(1);
   });
 
@@ -70,24 +69,12 @@ describe('new frontend, old backend: events', () => {
 describe('new frontend, old backend: requests', () => {
   const sent = (calls: unknown[][]) => calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)));
 
-  it('history turns carry only role, content and (for the newest open question) pending', async () => {
-    const record: ConfirmRecord = { kind: 'confirm', intent: { quote: 'Ôn bài chiều nay', action: 'schedule', target_id: 'review', date: '2099-01-05', start: 1020 } };
-    const fetchChat = stream([oldFinal({ text: 'Ôn bài chiều nay lúc 17:00, bạn đồng ý không?', confirm: record })]);
+  it('history turns carry only role and content', async () => {
+    const fetchChat = stream([oldFinal({ text: 'Ôn bài chiều nay lúc 17:00, bạn đồng ý không?' })]);
     await sendToAgent('Ôn bài chiều nay nhé');
     await sendToAgent('Có');
     const [, second] = sent(fetchChat.mock.calls);
-    expect(second.history.map((turn: object) => Object.keys(turn).sort())).toEqual([['content', 'role'], ['content', 'pending', 'role']]);
-    expect(second.history[1].pending).toEqual(record);
-    // an old backend's pydantic ignores unknown keys (agent/tests/test_client_compat.py), so the extra key is harmless there
-    // only the newest answer can carry its record: the earlier open one (turn 1) is not sent again once a newer answer exists
-    await sendToAgent('Cảm ơn');
-    const third = sent(fetchChat.mock.calls)[2];
-    expect(third.history.map((turn: { pending?: unknown }) => Boolean(turn.pending))).toEqual([false, false, false, true]);
-    stream([oldFinal()]);
-    await sendToAgent('Ok');
-    await sendToAgent('Vậy thôi');
-    const last = sent(vi.mocked(globalThis.fetch).mock.calls).at(-1);
-    expect(last.history.some((turn: { pending?: unknown }) => turn.pending)).toBe(false);
+    expect(second.history.map((turn: object) => Object.keys(turn).sort())).toEqual([['content', 'role'], ['content', 'role']]);
   });
 
   it('resume sends op_id and accept first-class, and the extras are additive', async () => {

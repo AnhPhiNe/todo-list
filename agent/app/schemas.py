@@ -9,9 +9,6 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
-from pydantic.json_schema import SkipJsonSchema
-
-from .images import validate_image_data_url
 
 DATE = r"^\d{4}-\d{2}-\d{2}$"
 MAX_MEMORIES = 30  # trần số điều Nhịp nhớ, khớp MAX_MEMORIES của app
@@ -149,8 +146,6 @@ class Memory(Camel):
     valid_from: IsoDate | None = None
     valid_until: IsoDate | None = None
     label_id: str | None = None
-    alias: str | None = Field(None, max_length=60)
-    task_id: str | None = None
     # sở thích buổi người dùng chọn sau một thẻ xếp lịch (source schedule_feedback)
     period: Literal["sang", "chieu", "toi"] | None = None
     """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
@@ -283,13 +278,7 @@ class Op(Camel):
 class ChatTurn(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(max_length=4000)
-    # App bản v26–v28 gửi kèm bản ghi câu hỏi chờ xác nhận ở lượt Trợ lý. Từ v29 không còn dùng: nhận rồi bỏ qua.
-    pending: SkipJsonSchema[Any] = Field(None, exclude=True)
-
-    @field_validator("pending", mode="before")
-    @classmethod
-    def _ignore_record(cls, v: Any) -> None:
-        return None
+    # App bản v26–v28 còn gửi `pending` (bản ghi câu hỏi chờ xác nhận): trường lạ, pydantic bỏ qua.
 
 
 class ChatRequest(BaseModel):
@@ -297,22 +286,12 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
     snapshot: Snapshot
-    # Một ảnh gửi kèm (data URL JPEG/PNG/WebP, đã nén ở trình duyệt). Kiểm chặt ở app/images.py trước khi giữ chỗ lượt.
-    image: str | None = None
 
     @field_validator("message")
     @classmethod
     def _not_blank(cls, v: str) -> str:
         if not v.strip():
             raise ValueError("Câu hỏi không được để trống.")
-        return v
-
-    @field_validator("image")
-    @classmethod
-    def _valid_image(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        validate_image_data_url(v)
         return v
 
 

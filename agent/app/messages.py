@@ -8,7 +8,6 @@ from typing import Any
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 
 from .history import text_of
-from .images import sized_content
 from .prompts import DEFAULT_MAX_STEPS, context_prompt, static_prompt
 from .schemas import Snapshot
 from .tools import (
@@ -30,8 +29,7 @@ def _json_bytes(value: Any) -> int:
 
 def _msg_bytes(message: AnyMessage) -> int:
     # Tool outputs and call arguments are themselves JSON strings inside the provider request.
-    # Image data URLs are excluded: image tokens have their own reserve (llm.check_payload excludes them the same way).
-    size = _json_bytes(sized_content(message.content)) + 128
+    size = _json_bytes(message.content) + 128
     for call in getattr(message, "tool_calls", []) or []:
         size += _json_bytes({"name": call["name"], "call_id": call["id"], "arguments": json.dumps(call["args"], ensure_ascii=False)}) + 64
     return size

@@ -37,6 +37,7 @@ propose_schedule cho việc đã có giờ thì thành dời; gọi lại cùng 
 và giờ người dùng nói ngoài buổi đã khai là cờ trên thẻ, không chặn.
 v29.2: thêm việc cùng tên cùng ngày nhưng khác giờ là hai việc (chỉ trùng cả giờ mới thay nháp); sửa một việc lần nữa thì
 gộp với bản nháp sửa trước; giờ người dùng nói ngoài khung đã khai mang cờ outside_window (thẻ để trống ô chọn).
+v29.3: bỏ gửi kèm ảnh (lời nhắc chỉ còn hướng dẫn lịch dán dạng chữ).
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .tools.week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v29.2"
+PROMPT_VERSION = "v29.3"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph
@@ -154,8 +155,8 @@ def _memories_json(snap: Snapshot) -> str:
     valid = {m.id for m in rules_of(snap.memories)}
     out = []
     for m in snap.memories:
-        if (m.valid_until and m.valid_until < snap.today) or m.alias:
-            continue  # hết hạn, hoặc biệt danh việc của bản cũ (Trợ lý không còn dùng biệt danh)
+        if m.valid_until and m.valid_until < snap.today:
+            continue  # hết hạn
         item = {"id": m.id, "kind": m.kind if m.id in valid or m.kind == "pref" else "pref", "text": m.text[:200]}
         for field in ("valid_from", "valid_until", "label_id"):
             if getattr(m, field):

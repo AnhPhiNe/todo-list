@@ -1,5 +1,5 @@
 import { CONSENT_KEY, hasConsent } from './agentConsent';
-import { chat, resume, warmAgent, type AgentOp, type ChatTurn, type ConfirmRecord } from './agentClient';
+import { chat, resume, warmAgent, type AgentOp, type ChatTurn } from './agentClient';
 import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, reviewContext, sharedEntity, splitAlreadyApplied } from './agentOps';
 import { UNVERIFIED_APPLY, UNVERIFIED_UNDO, expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
 import { buildSnapshot } from './agentSnapshot';
@@ -14,7 +14,6 @@ import type { IsoDate } from './time';
 import { currentGoogleBusy } from './googleCalendar';
 import { recordAppliedReplan } from './betaInterest';
 import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
-import { DEFAULT_IMAGE_PROMPT, IMAGE_HISTORY_MARKER } from './imageAttach';
 import { createTokenBuffer } from './tokenBuffer';
 
 /** Hành động của Trợ lý dùng chung cho trang Trợ lý, khung trượt, Ctrl K và các nút trong app (không phụ thuộc React). */
@@ -65,26 +64,9 @@ export function resetAgentWorkspace() {
   useAssistant.getState().setPanel(false);
 }
 
-/**
- * Câu hỏi chờ xác nhận còn mở: chỉ của câu trả lời mới nhất (không lỗi), và thẻ của nó (nếu có) chưa được duyệt hay bỏ qua.
- * Có câu trả lời mới hơn, hoặc thẻ đã quyết, thì một lời "Có" không còn gắn với câu hỏi đó.
- */
-export function openConfirm(msgs: readonly Msg[], m: Msg): ConfirmRecord | undefined {
-  if (!m.confirm || m.error || msgs.filter((x) => x.role === 'assistant').at(-1)?.id !== m.id) return undefined;
-  return !m.proposal || m.proposal.state === 'pending' ? m.confirm : undefined;
-}
-
-/** Câu người dùng trong lịch sử gửi lại Trợ lý: câu từng kèm ảnh chỉ mang dấu "[đã gửi kèm 1 ảnh]", không gửi lại ảnh. */
-function historyText(m: Pick<Msg, 'text' | 'image'>): string {
-  return m.image ? `${IMAGE_HISTORY_MARKER} ${m.text}` : m.text;
-}
-
-/**
- * Gửi một câu cho Trợ lý và cập nhật cuộc trò chuyện theo luồng sự kiện.
- * `image`: một ảnh đã nén (data URL) gửi kèm; chỉ chọn ảnh mà không gõ gì thì gửi kèm câu mặc định.
- */
-export async function sendToAgent(raw: string, image?: string): Promise<void> {
-  const message = raw.trim() || (image ? DEFAULT_IMAGE_PROMPT : '');
+/** Gửi một câu cho Trợ lý và cập nhật cuộc trò chuyện theo luồng sự kiện. */
+export async function sendToAgent(raw: string): Promise<void> {
+  const message = raw.trim();
   const st = useAssistant.getState();
   if (!message || st.busy) return;
   const scope = useAuth.getState().user?.id ?? 'guest';
@@ -92,10 +74,9 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
     .filter((m) => m.text && !m.error)
     .map((m) => {
       const note = outcomeNote(m);
-      const pending = openConfirm(st.msgs, m);
-      return { role: m.role, content: historyText(m).slice(0, Math.max(0, 4000 - note.length)) + note, ...(pending ? { pending } : {}) };
+      return { role: m.role, content: m.text.slice(0, Math.max(0, 4000 - note.length)) + note };
     });
-  st.push({ role: 'user', text: message, ...(image ? { image } : {}), steps: [] });
+  st.push({ role: 'user', text: message, steps: [] });
   const id = st.push({ role: 'assistant', text: '', steps: [], streaming: true });
   const { patch, setBusy, setFallback } = useAssistant.getState();
   // phương án dự phòng chỉ thuộc về câu này; câu gõ tay thì không có
@@ -111,13 +92,11 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
   // chữ chảy về theo từng mẩu: gom lại, mỗi khung hình ghi một lần; mọi cập nhật khác ghi phần chữ đang chờ trước
   const tokens = createTokenBuffer((text) => patch(id, (m) => ({ ...m, text: m.text + text })));
   try {
-    // cùng câu nhưng khác ảnh là lượt khác: dấu vân tay gồm cả ảnh
-    const request = await beginAgentRequest(scope, image ? `${message}\n${image}` : message);
+    const request = await beginAgentRequest(scope, message);
     if (controller !== abort || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    const sent = historyText({ text: message, image });
-    if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === sent) history.pop();
+    if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === message) history.pop();
     let draft: { thread_id: string; ops: AgentOp[] } | undefined;
-    for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal, image)) {
+    for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal)) {
       if (controller !== abort) return;
       if (ev.type === 'token') {
         tokens.push(ev.text);
@@ -161,7 +140,7 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
         if (ids.length) closeWithdrawn(id, ids);
         else if (ev.withdraw_pending) closeOlderProposals(id, null, WITHDRAWN);
         patch(id, (m) => ({
-          ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms }, ...(ev.confirm ? { confirm: ev.confirm } : {}),
+          ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms },
         }));
       } else if (ev.type === 'error') {
         if (!shouldKeepAgentRequest(ev.code)) request.finish();

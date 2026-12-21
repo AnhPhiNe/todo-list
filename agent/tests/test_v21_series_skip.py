@@ -270,5 +270,5 @@ async def test_lich_day_nghi_tet_de_xuat_dung_cac_chuoi_co_buoi():
 
 
 def test_loi_nhac_v21():
-    assert PROMPT_VERSION == "v29.2"
+    assert PROMPT_VERSION == "v29.3"
     assert "skip_dates" in STATIC and "Không tự suy ngày lễ" in STATIC

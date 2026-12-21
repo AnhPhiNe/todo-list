@@ -91,7 +91,7 @@ def test_old_backend_accepts_the_new_clients_request_and_ignores_what_it_does_no
     assert old.snapshot.memories[0].id == "m1"
     # a v26–v28 client still sends the record; from v29 the backend accepts it and ignores it
     new = ChatRequest.model_validate(body)
-    assert new.history[1].pending is None and "pending" not in new.history[1].model_dump()
+    assert not hasattr(new.history[1], "pending") and "pending" not in new.history[1].model_dump()
 
 
 def test_old_backend_accepts_the_new_resume_payload():
@@ -194,9 +194,11 @@ def test_an_old_client_is_never_offered_a_scoped_rule_it_would_store_wrongly():
     assert not temporary.ops and "tải lại" in temporary.errors
 
 
-def test_old_alias_memories_are_not_shown_to_the_model():
+def test_old_alias_memories_reach_the_model_as_plain_preferences():
+    """Biệt danh lưu từ bản cũ chỉ còn là câu sở thích: mô hình tự hiểu "Mây Tím → Soạn slide nhóm", mã không đọc trường alias."""
     from app.prompts import context_prompt
     from app.schemas import Snapshot
 
     prompt = context_prompt(Snapshot.model_validate(new_client_snapshot()))
-    assert "Mây Tím" not in prompt and "Đến 13/12 không xếp sau 20:00" in prompt
+    assert "Mây Tím → Soạn slide nhóm" in prompt and "Đến 13/12 không xếp sau 20:00" in prompt
+    assert '"alias"' not in prompt

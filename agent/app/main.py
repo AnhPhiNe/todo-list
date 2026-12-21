@@ -19,8 +19,6 @@ from typing import Any
 
 import anyio
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.exception_handlers import request_validation_exception_handler
-from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
@@ -37,7 +35,6 @@ from .budget import (
     TurnMeter,
     current_meter,
     estimated_micros,
-    image_reserve_micros,
     reserve_micros,
     step_reserve_micros,
     turn_micros,
@@ -46,7 +43,6 @@ from .budget import (
 from .config import get_settings
 from .graph import build_graph
 from .history import final_text, history_messages, text_of
-from .images import MAX_IMAGE_DATA_URL_CHARS, current_image
 from .llm import RuleModel, make_model
 from .prompts import PROMPT_VERSION
 from .schemas import ChatRequest, ResumeRequest
@@ -98,27 +94,9 @@ async def lifespan(_app: FastAPI):
         yield
 
 
-# Phần chữ (câu hỏi, lịch sử, ảnh chụp dữ liệu) cộng đúng chỗ cho MỘT ảnh gửi kèm đã nén (data URL tối đa ~2 MB).
-# Trần tổng chặn khi đang nhận; phần chữ (thân trừ data URL của ảnh) vẫn chỉ tới TEXT_BODY_LIMIT_BYTES, kể cả khi không có ảnh.
-TEXT_BODY_LIMIT_BYTES = 600_000
-CHAT_BODY_LIMIT_BYTES = TEXT_BODY_LIMIT_BYTES + MAX_IMAGE_DATA_URL_CHARS + 64
+# Thân /agent/chat: câu hỏi, lịch sử và ảnh chụp dữ liệu. Chặn ngay khi đang nhận, trước khi kiểm thân, giữ chỗ lượt hay ngân sách.
+CHAT_BODY_LIMIT_BYTES = 600_000
 RESUME_BODY_LIMIT_BYTES = 32_000
-# Lượt có ảnh gửi kèm tốn ~2 lần lượt thường (~0,025 so với ~0,012 USD) nên trừ 2 lượt; khớp IMAGE_TURN_CREDITS ở src/lib/plans.ts.
-IMAGE_TURN_CREDITS = 2
-
-
-def text_part_too_large(body: bytes) -> bool:
-    """Phần chữ của thân /agent/chat (cả thân trừ data URL ảnh gửi kèm) vượt TEXT_BODY_LIMIT_BYTES. Thân không phải JSON
-    thì cả thân tính là chữ."""
-    if len(body) <= TEXT_BODY_LIMIT_BYTES:
-        return False
-    try:
-        parsed = json.loads(body)
-    except ValueError:
-        return True
-    image = parsed.get("image") if isinstance(parsed, dict) else None
-    image_len = len(image) if isinstance(image, str) else 0
-    return len(body) - image_len > TEXT_BODY_LIMIT_BYTES
 
 
 class _BodyTooLarge(HTTPException):
@@ -139,7 +117,6 @@ class ChatBodyLimit:
         max_bytes = CHAT_BODY_LIMIT_BYTES if is_chat else RESUME_BODY_LIMIT_BYTES
         size = 0
         started = False
-        chunks: list[bytes] = []
 
         async def limited_receive():
             nonlocal size
@@ -150,11 +127,6 @@ class ChatBodyLimit:
             size += len(chunk)
             if size > max_bytes:
                 raise _BodyTooLarge
-            if is_chat:
-                chunks.append(chunk)
-                # đã nhận đủ: phần chữ (không tính ảnh) quá lớn thì chặn trước khi kiểm thân yêu cầu, giữ chỗ lượt hay ngân sách
-                if not msg.get("more_body", False) and size > TEXT_BODY_LIMIT_BYTES and text_part_too_large(b"".join(chunks)):
-                    raise _BodyTooLarge
             return msg
 
         async def tracked_send(message):
@@ -191,19 +163,6 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "Authorization", "X-Nhip-Device"],
 )
-
-
-@app.exception_handler(RequestValidationError)
-async def _invalid_request(request: Request, exc: RequestValidationError):
-    """Ảnh gửi kèm sai (định dạng, cỡ, base64) thì trả câu tiếng Việt rõ ràng; lỗi khác giữ dạng mặc định của FastAPI.
-
-    Kiểm tra thân yêu cầu xảy ra trước khi vào hàm xử lý, nên chưa giữ chỗ lượt hay ngân sách nào.
-    """
-    for err in exc.errors():
-        if "image" in err.get("loc", ()):
-            msg = str(err.get("msg", "")).removeprefix("Value error, ")
-            return JSONResponse({"error": msg or "Ảnh gửi kèm không hợp lệ.", "code": "invalid_image"}, status_code=422)
-    return await request_validation_exception_handler(request, exc)
 
 
 class Usage:
@@ -347,7 +306,7 @@ def _turn_cost(meter: TurnMeter, msgs: list[Any], steps: int) -> tuple[int, int,
     measured = calls > 0 and measured_calls == calls and usage_info.total_tokens > 0
     cost = used_micros(settings, usage_info, measured)
     if cost is None:
-        cost = estimated_micros(settings, calls) + calls * meter.image_micros
+        cost = estimated_micros(settings, calls)
     return cost, calls, usage_info
 
 
@@ -373,7 +332,6 @@ async def _run(
     ticket: TurnTicket | None = None,
     owner_id: str | None = None,
     meter: TurnMeter | None = None,
-    image: str | None = None,
     entered: list[bool] | None = None,
     request_start: float | None = None,
     quota_ms: float = 0,
@@ -388,8 +346,6 @@ async def _run(
     meter = meter or TurnMeter()
     # Node của LangGraph chạy trong task con, chép ngữ cảnh này nên MeteredModel thấy đúng bộ đếm của lượt.
     current_meter.set(meter)
-    # Ảnh gửi kèm đi theo ngữ cảnh của lượt, không vào checkpoint; đồ thị chỉ đính nó vào lần gọi model đầu.
-    current_image.set(image)
     config = trace_config(settings, thread_id, "nhip-turn")
     t0 = request_start or time.perf_counter()
     first_token_ms = proposal_ms = None
@@ -466,7 +422,6 @@ async def _run(
             "asked_back": not pending and "?" in final_text(msgs),
             "steps": steps,
             "model_calls": calls,
-            "image": image is not None,
             "budget_stopped": meter.budget_stopped,
             "tools_called": tools_used,
             "tool_errors": tool_errors,
@@ -544,7 +499,6 @@ async def _run(
             with anyio.CancelScope(shield=True):
                 await _settle_unfinished(ticket, meter, server_fault=False)
         current_meter.set(None)
-        current_image.set(None)
 
 
 AI_OUT_OF_FUNDS_MESSAGE = "Trợ lý Nhịp tạm hết ngân sách AI. Lượt của bạn vẫn còn nguyên, Nhịp sẽ mở lại sớm."
@@ -610,9 +564,8 @@ async def chat(request: Request, body: ChatRequest):
         if body.request_id is None:
             return JSONResponse({"error": "Thiếu mã nhận diện lượt AI.", "code": "request_id_required"}, status_code=422)
         try:
-            reservation = reserve_micros(settings, image=body.image is not None)
-            # lượt có ảnh: ảnh đi cùng mọi bước nên mỗi lần gia hạn cũng kèm phần ảnh
-            step_micros = step_reserve_micros(settings, image=body.image is not None)
+            reservation = reserve_micros(settings)
+            step_micros = step_reserve_micros(settings)
         except RuntimeError as exc:
             return JSONResponse({"error": str(exc), "code": "budget_config"}, status_code=503)
         owner_id = user.user_id
@@ -626,8 +579,7 @@ async def chat(request: Request, body: ChatRequest):
         salt = effective_salt(settings)
         device_hash = hash_identifier(request.headers.get("X-Nhip-Device", "")[:128], salt)
         ip_hash = hash_identifier(get_remote_address(request) or "", salt)
-        credits = IMAGE_TURN_CREDITS if body.image is not None else 1
-        reserved = await reserve_turn(ticket, device_hash, ip_hash, reservation, settings, credits=credits)
+        reserved = await reserve_turn(ticket, device_hash, ip_hash, reservation, settings)
         if not reserved.ok:
             code = reserved.reason or "quota_unavailable"
             status, message = TURN_REJECTIONS.get(code, (503, "Chưa kiểm tra được lượt AI. Bạn thử lại sau nhé."))
@@ -646,10 +598,8 @@ async def chat(request: Request, body: ChatRequest):
         "steps": 0,
         "guard_notes": [],
         "decisions": None,
-        "image_turn": body.image is not None,
     }
-    image_micros = image_reserve_micros(settings) if ticket and body.image else 0
-    meter = TurnMeter(_extender(ticket, step_micros) if ticket else None, image_micros=image_micros, has_image=body.image is not None)
+    meter = TurnMeter(_extender(ticket, step_micros) if ticket else None)
     entered: list[bool] = [False]
 
     async def _cleanup_unstarted() -> None:
@@ -665,7 +615,6 @@ async def chat(request: Request, body: ChatRequest):
             ticket=ticket,
             owner_id=owner_id,
             meter=meter,
-            image=body.image,
             entered=entered,
             request_start=request_start,
             quota_ms=1000 * (time.perf_counter() - request_start) if ticket else 0,

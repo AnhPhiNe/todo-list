@@ -22,7 +22,7 @@ import { ProposalCard } from './ProposalCard';
 import { ErrorNote, elapsedLabel } from './proposalParts';
 import '../../pages/assistant.css';
 import { Firefly } from './Firefly';
-import { AttachButton, AttachPreview, pastedImage, UserBubble, useImageAttachment } from './ImageAttach';
+import { UserBubble } from './UserBubble';
 import { markAskedAssistant } from '../../lib/onboarding';
 
 export interface ExampleCard {
@@ -31,7 +31,7 @@ export interface ExampleCard {
   title: string;
   sub: string;
   prompt: string;
-  /** Câu mở đầu cần người dùng viết tiếp (dán lịch, kèm ảnh): điền vào ô nhập thay vì gửi ngay. */
+  /** Câu mở đầu cần người dùng viết tiếp (dán lịch): điền vào ô nhập thay vì gửi ngay. */
   fill?: boolean;
 }
 
@@ -46,10 +46,10 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
     prompt: 'Chuẩn bị cho ngày mai',
   },
   {
-    icon: 'image',
+    icon: 'repeat',
     tone: 'mint',
     title: 'Nhập thời khóa biểu, lịch ca',
-    sub: 'Dán lịch hoặc gửi ảnh, mình tạo lịch lặp',
+    sub: 'Gõ hoặc dán lịch, mình tạo lịch lặp',
     prompt: 'Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ',
     fill: true,
   },
@@ -277,7 +277,6 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const profile = useAuth((s) => s.profile);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const [text, setText] = useState('');
-  const attach = useImageAttachment();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const wasBusy = useRef(busy);
@@ -300,14 +299,11 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const left = remainingCredits(profile);
   const outOfCredits = configured && Boolean(user) && left <= 0;
 
-  const send = (raw: string, image?: string | null) => {
-    if ((!raw.trim() && !image) || busy || outOfCredits || attach.working) return;
+  const send = (raw: string) => {
+    if (!raw.trim() || busy || outOfCredits) return;
     markAskedAssistant(); // bước "Hỏi Trợ lý một câu" trong Bắt đầu với Nhịp
     setText('');
-    if (image) {
-      attach.clear();
-      void sendToAgent(raw, image);
-    } else void sendToAgent(raw);
+    void sendToAgent(raw);
   };
   const last = msgs[msgs.length - 1];
 
@@ -431,17 +427,13 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         </div>
       ) : (
         <div className="composer-wrap">
-          <AttachPreview image={attach.image} working={attach.working} error={attach.error} onRemove={attach.clear} disabled={busy} />
           <form
             className="composer"
             onSubmit={(e) => {
               e.preventDefault();
-              send(text, attach.image);
+              send(text);
             }}
           >
-            <AttachButton className="attach-btn" onPick={(f) => void attach.pick(f)} disabled={busy || attach.working}>
-              <Icon name="image" size={18} />
-            </AttachButton>
             <textarea
             data-tour="ask"
               ref={inputRef}
@@ -451,14 +443,10 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               placeholder="Hỏi Trợ lý, ví dụ: dời việc tối sang sáng mai…"
               aria-label="Câu hỏi cho Trợ lý"
               onChange={(e) => setText(e.target.value)}
-              onPaste={(e) => {
-                const file = busy ? undefined : pastedImage(e);
-                if (file) void attach.pick(file);
-              }}
               onKeyDown={(e) => {
                 if (isRealEnter(e) && !e.shiftKey) {
                   e.preventDefault();
-                  send(text, attach.image);
+                  send(text);
                 }
               }}
             />
@@ -471,7 +459,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               <button
                 className="b w send-btn"
                 type="submit"
-                disabled={(!text.trim() && !attach.image) || attach.working}
+                disabled={!text.trim()}
                 aria-label="Gửi"
                 title="Gửi (Enter)"
               >

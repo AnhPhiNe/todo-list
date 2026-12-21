@@ -45,7 +45,7 @@ import { MemoryButton } from '../components/MemoryDialog';
 import { MIcon } from './MobileIcons';
 import './assistant.css';
 import { Firefly } from '../components/agent/Firefly';
-import { AttachButton, AttachPreview, UserBubble, useImageAttachment } from '../components/agent/ImageAttach';
+import { UserBubble } from '../components/agent/UserBubble';
 import { markAskedAssistant } from '../lib/onboarding';
 
 export function MobileAssistant() {
@@ -67,7 +67,6 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const profile = useAuth((s) => s.profile);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const [text, setText] = useState('');
-  const attach = useImageAttachment();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -82,14 +81,11 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const left = remainingCredits(profile);
   const outOfCredits = configured && Boolean(user) && left <= 0;
 
-  const send = (raw: string, image?: string | null) => {
-    if ((!raw.trim() && !image) || busy || outOfCredits || attach.working) return;
+  const send = (raw: string) => {
+    if (!raw.trim() || busy || outOfCredits) return;
     markAskedAssistant(); // bước "Hỏi Trợ lý một câu" trong Bắt đầu với Nhịp
     setText('');
-    if (image) {
-      attach.clear();
-      void sendToAgent(raw, image);
-    } else void sendToAgent(raw);
+    void sendToAgent(raw);
   };
 
   const last = msgs[msgs.length - 1];
@@ -232,17 +228,13 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
               </div>
             ) : (
               <>
-                <AttachPreview image={attach.image} working={attach.working} error={attach.error} onRemove={attach.clear} disabled={busy} />
                 <form
                   className="m-ai-form"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    send(text, attach.image);
+                    send(text);
                   }}
                 >
-                  <AttachButton className="m-ai-attach" onPick={(f) => void attach.pick(f)} disabled={busy || attach.working}>
-                    <MIcon name="image" size={19} />
-                  </AttachButton>
                   <input
                     data-tour="ask"
                     ref={inputRef}
@@ -252,7 +244,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                     onKeyDown={(e) => {
                       if (isRealEnter(e) && !e.shiftKey) {
                         e.preventDefault();
-                        send(text, attach.image);
+                        send(text);
                       }
                     }}
                     placeholder="Nhắn Nhịp xếp việc, dời giờ..."
@@ -263,7 +255,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                       Dừng
                     </button>
                   ) : (
-                    <button type="submit" className="m-btn m-btn--primary" disabled={(!text.trim() && !attach.image) || attach.working}>
+                    <button type="submit" className="m-btn m-btn--primary" disabled={!text.trim()}>
                       Gửi
                     </button>
                   )}

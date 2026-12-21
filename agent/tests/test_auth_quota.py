@@ -534,7 +534,7 @@ async def test_reserve_turn_parses_paid_quota_and_paid_cap_reason(monkeypatch):
     assert result == ConsumeResult(False, "paid_daily_budget", QuotaInfo("free", 5, 5, 60, paid_credits=60))
 
 
-async def test_reserve_turn_sends_p_credits_only_for_image_turns(monkeypatch):
+async def test_reserve_turn_always_takes_one_credit(monkeypatch):
     payloads: list[dict] = []
 
     async def fake_rpc(_name, payload, _settings):
@@ -544,10 +544,8 @@ async def test_reserve_turn_sends_p_credits_only_for_image_turns(monkeypatch):
     monkeypatch.setattr(supabase_auth, "_budget_rpc", fake_rpc)
     ticket = TurnTicket("u", REQUEST_ID, "lease")
     await supabase_auth.reserve_turn(ticket, "", "", 0, Settings(_env_file=None))
-    await supabase_auth.reserve_turn(ticket, "", "", 0, Settings(_env_file=None), credits=2)
-    # lượt thường không gửi p_credits (DB chưa có migration vẫn chạy); lượt có ảnh gửi 2
+    # mỗi lượt trừ đúng một lượt: không gửi p_credits, DB dùng mặc định 1
     assert "p_credits" not in payloads[0]
-    assert payloads[1]["p_credits"] == 2
 
 
 async def test_paid_cap_rejection_returns_friendly_message_and_quota(auth_app, snap, monkeypatch):
