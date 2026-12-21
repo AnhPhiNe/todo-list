@@ -73,7 +73,8 @@ SEMANTIC_CHECKS = (
     "flag_pick_unconfirmed",
 )
 INFRA_ERROR = re.compile(
-    r"no credits|insufficient[_ ]quota|exceeded your current quota|billing|rate[ _-]?limit|too many requests|\b429\b|"
+    r"no credits|insufficient[_ ]quota|exceeded your current quota|spend limit|billing|rate[ _-]?limit|too many requests|\b429\b|"
+    r"invalid api key|incorrect api key|\b40[13]\b|"
     r"\b50[0234]\b|timed? ?out|timeout|connection|overloaded|service unavailable|temporarily unavailable|network",
     re.IGNORECASE,
 )

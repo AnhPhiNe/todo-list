@@ -464,3 +464,13 @@ def test_e2e_for_another_model_is_ignored_and_comparison_needs_both_sides():
 def test_gia_khong_phu_thuoc_muc_suy_luan_trong_ten_chay():
     """evals.run --effort đặt tên lượt chạy là mô hình@mức; giá vẫn tra theo tên mô hình."""
     assert m.default_prices("gpt-6-luna@high") == m.default_prices("gpt-6-luna") is not None
+
+
+def test_khoa_api_het_han_muc_la_loi_ha_tang_khong_phai_tra_loi_sai():
+    """Khóa chạm hạn mức chi tiêu hay sai khóa: mô hình chưa trả lời, không được tính vào tỉ lệ đúng/sai."""
+    for error in (
+        "APIError: Your API key has reached its configured spend limit. Update your limit at ...",
+        "AuthenticationError: Error code: 401 - Incorrect API key provided",
+    ):
+        assert m.is_infra_error({"error": error})
+    assert not m.is_infra_error({"error": "ValueError: invalid date"})
