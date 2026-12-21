@@ -48,6 +48,12 @@ from .selection import peer_args, plan_group, task_detail
 
 MAX_PLAN_DAYS = 14
 USER_DATE_REASONS = {"sau hạn chót", "ngày nghỉ theo điều đã nhớ"}
+FULL_REASON = "các ngày đã đủ tải"
+FULL_NOTE = (
+    "Việc chưa xếp vì các ngày đã đủ tải (trần max_minutes_per_day, tính cả giờ bận Google): người dùng tự chọn ngày, muốn "
+    f"dồn hay xếp dày thì gọi lại với max_minutes_per_day={HARD_DAY_CAP}; vẫn không đủ chỗ thì nói rõ ngày đã kín và gợi ý "
+    "ngày khác."
+)
 USER_DATE_NOTE = (
     "Việc chưa xếp vì sau hạn chót hay ngày nghỉ đã nhớ: chỉ khi chính người dùng gọi đích danh việc đó kèm ngày này thì "
     "find_free_slots rồi propose_schedule vào ngày họ nói (đề xuất mang cờ after_due / breaks_rule); xếp chung nhiều việc "
@@ -166,7 +172,7 @@ def _find_slots(
             continue
         load = day_load(ctx, day, ignore_id=t.id)
         if load + t.duration > a.max_minutes_per_day:
-            reasons.add("các ngày đã đủ tải")
+            reasons.add(FULL_REASON)
             continue
         busy = search_busy(ctx, day, ignore_id=t.id, label_id=t.label_id)
         if day == ctx.snap.today and a.busy_today:
@@ -380,4 +386,5 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         "notes": errors or None,
         **({"off_hours_note": OFF_HOURS_NOTE} if any("off_hours" in p for p in placed) else {}),
         **({"user_date_note": USER_DATE_NOTE} if any(USER_DATE_REASONS & set(u["reason"].split(", ")) for u in unplaced) else {}),
+        **({"full_note": FULL_NOTE} if a.max_minutes_per_day < HARD_DAY_CAP and any(FULL_REASON in u["reason"] for u in unplaced) else {}),
     }

@@ -308,6 +308,11 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
                 f"Không có việc khớp “{a.query}” trong bộ lọc đã chọn (trạng thái, ngày, nhãn), nhưng có ngoài bộ lọc "
                 "(matches_outside_filters, vd. việc trong Hộp việc hay Để sau): dùng id đó nếu đúng việc người dùng nói."
             )
+    goals = [g for g in ctx.snap.goals if a.query and not g.done and _name_score(a.query, [g.title]) >= MIN_MATCH]
+    if goals:
+        # tên người dùng nói có thể là một mục tiêu (trang Mục tiêu), không phải việc: đưa ra để mô hình tự quyết
+        res["goal_matches"] = [{"id": g.id, "title": g.title, "due": g.due} for g in goals[:MAX_LIST]]
+        notes.append("Có mục tiêu khớp tên (goal_matches): người dùng hỏi về mục tiêu (hạn, tiến độ, chặng) thì gọi get_goals.")
     if a.query and not out and not other and not series:
         active = sorted((t for t in scope if t.status != "done"), key=lambda t: _fallback_order(ctx, t))
         if active:
