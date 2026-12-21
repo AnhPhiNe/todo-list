@@ -27,7 +27,7 @@ def make_model(
                 raise ValueError("input_too_large")
 
         limits = {
-            "base_url": "https://api.openai.com/v1",
+            "base_url": settings.openai_base_url or "https://api.openai.com/v1",
             "max_completion_tokens": settings.max_model_output_tokens,
             "service_tier": "default",
             "use_responses_api": True,
@@ -43,6 +43,8 @@ def make_model(
             "store": False,
             "use_previous_response_id": False,
         }
+    if settings.openai_base_url and "base_url" not in limits:
+        limits["base_url"] = settings.openai_base_url
     return ChatOpenAI(
         model=model or settings.openai_model,
         api_key=settings.openai_api_key,

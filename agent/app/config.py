@@ -14,6 +14,8 @@ class Settings(BaseSettings):
 
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-6-luna"
+    # Cổng API tương thích OpenAI của bên thứ ba (để trống = OpenAI). Phải hỗ trợ Responses API, reasoning_effort và gọi công cụ.
+    openai_base_url: str | None = None
     agent_fake: bool = False  # chỉ khi phát triển: mô hình giả theo luật, không cần khóa
     max_steps: int = Field(default=10, ge=1, le=10)
     # mức suy luận của mô hình (low nhanh và rẻ hơn); để trống thì dùng mặc định của mô hình

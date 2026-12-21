@@ -43,7 +43,7 @@ class Progress:
         self.file = RESULTS / "progress.txt"
         self.file.write_text(f"{name}: bắt đầu {total} ca\n", encoding="utf-8")
 
-    def tick(self, run) -> None:  # type: ignore[no-untyped-def]
+    def tick(self, run, label: str | None = None) -> None:  # type: ignore[no-untyped-def]
         self.done += 1
         self.passed += run.passed
         elapsed = time.perf_counter() - self.t0
@@ -52,7 +52,7 @@ class Progress:
         bar = "█" * fill + "░" * (self.WIDTH - fill)
         mark = "✓" if run.passed else "✗"
         line = (
-            f"{self.name} [{bar}] {self.done}/{self.total} · {run.case_id} {mark} {run.ms / 1000:.1f}s"
+            f"{label or self.name} [{bar}] {self.done}/{self.total} · {run.case_id} {mark} {run.ms / 1000:.1f}s"
             f" · qua {self.passed}/{self.done} · còn ~{eta:.0f}s"
         )
         print(line, flush=True)
@@ -81,7 +81,9 @@ async def main() -> None:
     ap.add_argument("--group", default="", help="chỉ chạy các nhóm này, cách nhau dấu phẩy (ví dụ tuan,lo-ke-hoach)")
     ap.add_argument("--price", action="append", default=[])
     ap.add_argument("--repeat", type=int, default=1, help="chạy mỗi ca k lần để đo độ ổn định pass^k (chi phí gấp k)")
-    ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument(
+        "--concurrency", type=int, default=16, help="số ca chạy cùng lúc, chung cho mọi mô hình và mức suy luận (429 thì tự chờ, chạy lại)"
+    )
     ap.add_argument("--fail-on-error", action="store_true")
     ap.add_argument("--retries", type=int, default=2, help="số lần tự chờ rồi gọi lại khi bị giới hạn tốc độ (429)")
     ap.add_argument("--prod", action="store_true", help="gọi như máy chủ thật: Responses API, trần MAX_MODEL_OUTPUT_TOKENS")
@@ -118,34 +120,34 @@ async def main() -> None:
         for m in models
         for e in (efforts if efforts and m != "fake" else [""])
     ]
+    # Mọi mô hình, mức suy luận và lần lặp chạy chung một hàng đợi: tổng số ca cùng lúc là --concurrency.
+    sem = asyncio.Semaphore(args.concurrency)
+
+    async def one(case, trial, name, model_name, run_settings):  # type: ignore[no-untyped-def]
+        async with sem:
+            # Giới hạn token mỗi phút báo lỗi giữa luồng (không phải mã 429) nên thư viện không tự gọi lại: chờ rồi chạy lại cả ca.
+            for attempt in range(args.retries + 1):
+                model = (
+                    RuleModel() if model_name == "fake" else make_model(run_settings, model_name, responses=args.prod, retries=args.retries)
+                )
+                run = await run_case(model, case, settings.max_steps, ablate=args.ablate)
+                run.trial = trial
+                if not (run.error and "Rate limit" in run.error) or attempt == args.retries:
+                    return name, run
+                await asyncio.sleep(min(30, 2 + 3 * attempt))
+            return name, run
+
+    progress = Progress(", ".join(n for n, _, _ in runs_for), len(cases) * args.repeat * len(runs_for))
+    order = {c["id"]: i for i, c in enumerate(cases)}
+    collected: dict[str, list] = {n: [] for n, _, _ in runs_for}
+    jobs = [one(c, t, *combo) for combo in runs_for for t in range(args.repeat) for c in cases]
+    for fut in asyncio.as_completed(jobs):
+        label, r = await fut
+        collected[label].append(r)
+        progress.tick(r, label)
     rows, all_runs = [], {}
-    for name, model_name, run_settings in runs_for:
-        sem = asyncio.Semaphore(args.concurrency)
-
-        async def one(case, trial=0, model_name=model_name, run_settings=run_settings, sem=sem):
-            async with sem:
-                # Giới hạn token mỗi phút báo lỗi giữa luồng (không phải mã 429) nên thư viện không tự gọi lại: chờ rồi chạy lại cả ca.
-                for attempt in range(args.retries + 1):
-                    model = (
-                        RuleModel()
-                        if model_name == "fake"
-                        else make_model(run_settings, model_name, responses=args.prod, retries=args.retries)
-                    )
-                    run = await run_case(model, case, settings.max_steps, ablate=args.ablate)
-                    run.trial = trial
-                    if not (run.error and "Rate limit" in run.error) or attempt == args.retries:
-                        return run
-                    await asyncio.sleep(min(30, 2 + 3 * attempt))
-                return run
-
-        progress = Progress(name, len(cases) * args.repeat)
-        order = {c["id"]: i for i, c in enumerate(cases)}
-        runs = []
-        for fut in asyncio.as_completed([one(c, t) for t in range(args.repeat) for c in cases]):
-            r = await fut
-            runs.append(r)
-            progress.tick(r)
-        runs.sort(key=lambda r: (order[r.case_id], r.trial))
+    for name, model_name, _ in runs_for:
+        runs = sorted(collected[name], key=lambda r: (order[r.case_id], r.trial))
         pin, pout, pcached = prices.get(name) or prices.get(model_name, (None, None, None))
         rows.append(summarize(name, runs, pin, pout, pcached))
         all_runs[name] = runs

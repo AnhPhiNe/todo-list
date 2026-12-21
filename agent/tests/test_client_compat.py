@@ -202,3 +202,15 @@ def test_old_alias_memories_reach_the_model_as_plain_preferences():
     prompt = context_prompt(Snapshot.model_validate(new_client_snapshot()))
     assert "Mây Tím → Soạn slide nhóm" in prompt and "Đến 13/12 không xếp sau 20:00" in prompt
     assert '"alias"' not in prompt
+
+
+def test_cong_api_ben_thu_ba_dung_cho_ca_may_chu_that_lan_bo_cham():
+    """OPENAI_BASE_URL đặt cổng API tương thích OpenAI cho cả máy chủ (bounded) lẫn bộ chấm; để trống thì gọi thẳng OpenAI."""
+    from app.config import Settings
+    from app.llm import make_model
+
+    third = Settings(openai_api_key="sk-test", openai_base_url="https://proxy.example/v1", _env_file=None)
+    assert str(make_model(third, bounded=True).openai_api_base) == "https://proxy.example/v1"
+    assert str(make_model(third).openai_api_base) == "https://proxy.example/v1"
+    direct = Settings(openai_api_key="sk-test", _env_file=None)
+    assert str(make_model(direct, bounded=True).openai_api_base) == "https://api.openai.com/v1"
