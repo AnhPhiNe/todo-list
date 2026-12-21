@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CONTACT_THREADS_URL, PLANS, PLAN_NO_EXPIRY, PLAN_UNIT_NOTE, REFUND_NOTE, fmtVnd } from '../lib/plans';
+import { CONTACT_THREADS_URL, PLAN_UNIT_NOTE, REFUND_NOTE } from '../lib/plans';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
-import { FREE_BETA_CREDITS } from '../store/auth';
+import { FREE_DAILY_TURNS } from '../store/auth';
 import { DELETE_CONFIRM_WORD } from './AccountPrivacy';
 import { PageHeader } from './PageHeader';
 
@@ -154,16 +154,15 @@ export function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="3. Trợ lý AI & các gói lượt">
+      <LegalSection heading="3. Trợ lý AI & lượt dùng">
         <p style={{ margin: 0 }}>
-          Tài khoản đăng ký mới nhận sẵn <b>{FREE_BETA_CREDITS} lượt dùng thử Trợ lý</b>. {PLAN_UNIT_NOTE}
+          Mỗi tài khoản có <b>{FREE_DAILY_TURNS} lượt Trợ lý miễn phí mỗi ngày</b>, làm mới lúc 0 giờ (giờ Việt Nam); lượt chưa dùng
+          không cộng dồn. {PLAN_UNIT_NOTE}
         </p>
         <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
-          {PLANS.map((plan) => (
-            <li key={plan.id}>
-              <b>Gói {plan.name}</b>: {fmtVnd(plan.priceVnd)} cho {plan.credits} lượt Trợ lý ({plan.note}). {PLAN_NO_EXPIRY}.
-            </li>
-          ))}
+          <li>Lượt thêm nhận bằng mã (khi bạn nhắn xin) chỉ dùng sau khi hết lượt trong ngày và không hết hạn.</li>
+          <li>Để giữ chi phí AI trong tầm, Nhịp có thể đổi số lượt miễn phí hoặc tạm dừng Trợ lý khi chạm trần chi phí.</li>
+          <li>Mỗi thiết bị và mỗi mạng có giới hạn số tài khoản và số lượt để chống lạm dụng.</li>
         </ul>
       </LegalSection>
 

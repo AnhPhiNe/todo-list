@@ -402,15 +402,15 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         </div>
       )}
       {outOfCredits ? (
-        // hết lượt thì không còn ô hỏi: bước "Hỏi Trợ lý" của hướng dẫn Bắt đầu chỉ vào khung này (có nút Xem gói)
+        // hết lượt thì không còn ô hỏi: bước "Hỏi Trợ lý" của hướng dẫn Bắt đầu chỉ vào khung này (có nút Cần thêm lượt?)
         <div className="ai-out" data-tour="ask">
           <div>
-            <b>Bạn đã dùng hết lượt Trợ lý Nhịp.</b>
-            <span>Bạn vẫn dùng được Lịch, Hộp việc, Tập trung, Thói quen và Nhật ký.</span>
+            <b>Hôm nay bạn đã dùng hết lượt Trợ lý.</b>
+            <span>Lượt mới có lúc 0 giờ. Bạn vẫn dùng được Lịch, Hộp việc, Tập trung, Thói quen và Nhật ký.</span>
           </div>
           <div className="po-acts">
             <Link to="/goi" className="b w sm" onClick={() => useAssistant.getState().setPanel(false)}>
-              Xem gói
+              Cần thêm lượt?
             </Link>
             <button type="button" className="b sm" onClick={openFeedback}>
               Góp ý cho Nhịp

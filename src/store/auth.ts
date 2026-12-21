@@ -14,6 +14,11 @@ export interface UserProfile {
   aiPaidCredits?: number;
   /** đã nhận lượt tặng khi gửi góp ý đầu tiên; chưa biết (cột chưa có) thì để trống */
   feedbackBonusGranted?: boolean;
+  /** lượt miễn phí mỗi ngày; 0 khi máy chủ chưa có lượt ngày (cột chưa có) */
+  aiDailyLimit?: number;
+  /** ngày (giờ Việt Nam, YYYY-MM-DD) của aiDailyUsed; khác hôm nay thì coi như chưa dùng lượt nào */
+  aiDailyDay?: string | null;
+  aiDailyUsed?: number;
 }
 
 export interface QuotaUpdate {
@@ -23,12 +28,21 @@ export interface QuotaUpdate {
   remaining?: number;
   trial_exempt?: boolean;
   paid_credits?: number;
+  daily_limit?: number;
+  daily_used?: number;
 }
 
 export type FeedbackPurpose = 'general' | 'plan-interest' | 'urgent-bug' | 'buy-plan';
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
-/** Lượt thử của tài khoản mới (khớp mặc định profiles.ai_credits và free_ai_credits của backend). Góp ý không còn được tặng lượt (từ 08/12/2026). */
-export const FREE_BETA_CREDITS = 3;
+/** Lượt thử trọn đời của tài khoản mới (khớp mặc định profiles.ai_credits và free_ai_credits của backend): 0 từ 21/12/2026. */
+export const FREE_BETA_CREDITS = 0;
+/** Lượt Trợ lý miễn phí mỗi ngày, làm mới lúc 0 giờ Việt Nam (khớp beta_ai_switch.free_daily_turns). */
+export const FREE_DAILY_TURNS = 3;
+
+/** Hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD (cùng mốc làm mới lượt với máy chủ). */
+export function vnToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
 
 export const SYNC_LABEL: Record<SyncState, string> = {
   idle: 'Chờ đồng bộ',
@@ -83,28 +97,41 @@ function fallbackAvatar(user: User | null): string | null {
   return av || null;
 }
 
-export function remainingCredits(profile: UserProfile | null): number {
-  if (!profile) return FREE_BETA_CREDITS;
-  if (profile.aiTrialExempt || profile.plan === 'pro') return 999;
+/** Lượt miễn phí mỗi ngày của tài khoản (0 khi máy chủ chưa có lượt ngày). */
+export function dailyLimit(profile: UserProfile | null): number {
+  return profile ? (profile.aiDailyLimit ?? 0) : FREE_DAILY_TURNS;
+}
+
+/** Lượt miễn phí còn lại hôm nay. */
+export function dailyLeft(profile: UserProfile | null, today: string = vnToday()): number {
+  const limit = dailyLimit(profile);
+  const used = profile && profile.aiDailyDay === today ? (profile.aiDailyUsed ?? 0) : 0;
+  return Math.max(0, limit - used);
+}
+
+/** Lượt dự phòng không hết hạn (lượt thử cũ còn lại và lượt nhận bằng mã), dùng sau khi hết lượt ngày. */
+export function reserveCredits(profile: UserProfile | null): number {
+  if (!profile) return 0;
   return Math.max(0, profile.aiCredits + (profile.aiPaidCredits ?? 0) - profile.aiUsed);
 }
 
-/** Tổng lượt được cấp (thử + đã mua), dùng làm mẫu số "Còn X/Y". */
-export function totalCredits(profile: UserProfile | null): number {
-  return (profile?.aiCredits ?? FREE_BETA_CREDITS) + (profile?.aiPaidCredits ?? 0);
+export function remainingCredits(profile: UserProfile | null): number {
+  if (profile?.aiTrialExempt || profile?.plan === 'pro') return 999;
+  return dailyLeft(profile) + reserveCredits(profile);
 }
 
-/** Tách số còn lại thành lượt thử và lượt đã mua (lượt thử dùng trước). */
-export function creditBreakdown(profile: UserProfile | null): { trial: number; paid: number; total: number } {
+/** Tách số còn lại thành lượt hôm nay và lượt dự phòng (lượt ngày dùng trước). */
+export function creditBreakdown(profile: UserProfile | null): { daily: number; reserve: number; total: number } {
   const total = remainingCredits(profile);
-  if (!profile || profile.aiTrialExempt || profile.plan === 'pro') return { trial: 0, paid: 0, total };
-  const trial = Math.min(total, Math.max(0, profile.aiCredits - profile.aiUsed));
-  return { trial, paid: total - trial, total };
+  if (profile?.aiTrialExempt || profile?.plan === 'pro') return { daily: 0, reserve: 0, total };
+  return { daily: dailyLeft(profile), reserve: reserveCredits(profile), total };
 }
 
-/** "Còn 2/3 lượt" khi chỉ có lượt thử; có lượt mua thì chỉ nói số còn lại ("Còn 62 lượt"). */
+/** "Còn 2/3 lượt hôm nay" khi chỉ có lượt ngày; có lượt dự phòng thì chỉ nói tổng số còn lại ("Còn 12 lượt"). */
 function creditsPhrase(profile: UserProfile | null): string {
-  return (profile?.aiPaidCredits ?? 0) > 0 ? `Còn ${remainingCredits(profile)} lượt` : `Còn ${remainingCredits(profile)}/${totalCredits(profile)} lượt`;
+  const limit = dailyLimit(profile);
+  if (reserveCredits(profile) > 0 || limit === 0) return `Còn ${remainingCredits(profile)} lượt`;
+  return `Còn ${dailyLeft(profile)}/${limit} lượt hôm nay`;
 }
 
 export function trialQuotaLabel(profile: UserProfile | null): string {
@@ -150,6 +177,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
             plan: 'free',
             aiCredits: FREE_BETA_CREDITS,
             aiUsed: 0,
+            aiDailyLimit: FREE_DAILY_TURNS,
           }
         : null,
       syncState: s.user?.id === session?.user.id ? s.syncState : 'idle',
@@ -170,13 +198,34 @@ export const useAuth = create<AuthState>()((set, get) => ({
         plan: 'free',
         aiCredits: FREE_BETA_CREDITS,
         aiUsed: 0,
+        aiDailyLimit: FREE_DAILY_TURNS,
       };
       const plan = q.plan === 'free' || q.plan === 'pro' ? q.plan : base.plan;
       const aiCredits = typeof q.credits === 'number' ? q.credits : base.aiCredits;
       const aiPaidCredits = typeof q.paid_credits === 'number' ? q.paid_credits : base.aiPaidCredits;
+      // số lượt ngày máy chủ gửi là của hôm nay (giờ Việt Nam)
+      const daily =
+        typeof q.daily_limit === 'number' && typeof q.daily_used === 'number'
+          ? { aiDailyLimit: q.daily_limit, aiDailyUsed: q.daily_used, aiDailyDay: vnToday() }
+          : {};
+      const dailyRemaining = typeof q.daily_limit === 'number' && typeof q.daily_used === 'number' ? Math.max(0, q.daily_limit - q.daily_used) : 0;
       const aiUsed =
-        typeof q.used === 'number' ? q.used : typeof q.remaining === 'number' ? Math.max(0, aiCredits + (aiPaidCredits ?? 0) - q.remaining) : base.aiUsed;
-      return { profile: { ...base, plan, aiCredits, aiUsed, aiTrialExempt: q.trial_exempt ?? base.aiTrialExempt, ...(aiPaidCredits !== undefined ? { aiPaidCredits } : {}) } };
+        typeof q.used === 'number'
+          ? q.used
+          : typeof q.remaining === 'number'
+            ? Math.max(0, aiCredits + (aiPaidCredits ?? 0) - (q.remaining - dailyRemaining))
+            : base.aiUsed;
+      return {
+        profile: {
+          ...base,
+          plan,
+          aiCredits,
+          aiUsed,
+          aiTrialExempt: q.trial_exempt ?? base.aiTrialExempt,
+          ...(aiPaidCredits !== undefined ? { aiPaidCredits } : {}),
+          ...daily,
+        },
+      };
     }),
 
   setSyncState: (syncState, syncedAt) =>
@@ -198,8 +247,9 @@ export const useAuth = create<AuthState>()((set, get) => ({
     if (!supabase || !user) return;
     const columns = 'display_name,avatar_url,plan,ai_credits,ai_used,ai_trial_exempt';
     const read = (list: string) => supabase!.from('profiles').select(list).eq('user_id', user.id).maybeSingle();
-    // cột ai_paid_credits / feedback_bonus_granted chưa có trên máy chủ cũ thì thử lại bớt cột, cuối cùng đọc như cũ
+    // cột lượt ngày / ai_paid_credits / feedback_bonus_granted chưa có trên máy chủ cũ thì thử lại bớt cột, cuối cùng đọc như cũ
     const attempts = [
+      `${columns},ai_paid_credits,feedback_bonus_granted,ai_daily_day,ai_daily_used`,
       `${columns},ai_paid_credits,feedback_bonus_granted`,
       `${columns},ai_paid_credits`,
       `${columns},feedback_bonus_granted`,
@@ -219,6 +269,14 @@ export const useAuth = create<AuthState>()((set, get) => ({
         aiTrialExempt: data.ai_trial_exempt === true,
         ...(typeof data.ai_paid_credits === 'number' ? { aiPaidCredits: data.ai_paid_credits } : {}),
         ...(typeof data.feedback_bonus_granted === 'boolean' ? { feedbackBonusGranted: data.feedback_bonus_granted } : {}),
+        // có cột lượt ngày thì máy chủ đã có lượt ngày; giới hạn lấy theo mặc định, sự kiện quota của Trợ lý chỉnh lại nếu khác
+        ...(typeof data.ai_daily_used === 'number'
+          ? {
+              aiDailyLimit: get().profile?.aiDailyLimit || FREE_DAILY_TURNS,
+              aiDailyUsed: data.ai_daily_used,
+              aiDailyDay: typeof data.ai_daily_day === 'string' ? data.ai_daily_day : null,
+            }
+          : {}),
       },
     });
   },

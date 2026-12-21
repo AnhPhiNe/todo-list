@@ -27,7 +27,7 @@ interface Item {
 }
 
 /**
- * Thẻ tài khoản một hàng ở đáy thanh bên + menu nổi: Gói và lượt, Cài đặt, Góp ý, Báo lỗi gấp, Đăng xuất.
+ * Thẻ tài khoản một hàng ở đáy thanh bên + menu nổi: Lượt Trợ lý, Cài đặt, Góp ý, Báo lỗi gấp, Đăng xuất.
  * Chưa đăng nhập: hàng "Đăng nhập" kèm nút ba chấm mở menu Cài đặt và Góp ý.
  * Menu vẽ qua portal vì thanh bên có overflow và backdrop-filter (cả hai đều nhốt hoặc cắt phần tử nổi).
  */
@@ -59,7 +59,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
 
   const items: Item[] = user
     ? [
-        { key: 'goi', label: 'Gói và lượt', icon: 'spark', hint: profile && !profile.aiTrialExempt && profile.plan !== 'pro' ? `${remainingCredits(profile)}` : undefined, run: () => navigate('/goi') },
+        { key: 'goi', label: 'Lượt Trợ lý', icon: 'spark', hint: profile && !profile.aiTrialExempt && profile.plan !== 'pro' ? `${remainingCredits(profile)}` : undefined, run: () => navigate('/goi') },
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
         { key: 'gop-y', label: 'Góp ý', icon: 'chat', run: openFeedback },
         { key: 'loi', label: 'Hỗ trợ, báo lỗi gấp', icon: 'flag', run: openUrgentBug },

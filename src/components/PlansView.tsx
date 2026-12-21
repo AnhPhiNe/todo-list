@@ -1,11 +1,11 @@
 import { fmtDateFull, toIso } from '../lib/time';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { listMyCreditKeys, redeemCreditKey, type CreditKeyRecord } from '../lib/credits';
-import { CONTACT_THREADS_URL, PLAN_NO_EXPIRY, PLAN_UNIT_NOTE, PLANS, REFUND_NOTE, accountCode, bestValuePlanId, fmtVnd, savingsPct, type Plan } from '../lib/plans';
+import { CONTACT_THREADS_URL, PLAN_UNIT_NOTE, REFUND_NOTE, accountCode } from '../lib/plans';
 import { copyText } from '../lib/clipboard';
 import { usePlanContact } from '../lib/usePlanContact';
 import { AccountCode } from './AccountCode';
-import { FREE_BETA_CREDITS, creditBreakdown, useAuth } from '../store/auth';
+import { FREE_DAILY_TURNS, creditBreakdown, dailyLimit, useAuth } from '../store/auth';
 import '../pages/plans.css';
 
 type Variant = 'desktop' | 'mobile';
@@ -17,13 +17,12 @@ function fmtDate(iso: string): string {
   return fmtDateFull(toIso(d));
 }
 
-/** Phần thân trang "Gói và lượt", dùng chung cho desktop và điện thoại. */
+/** Phần thân trang "Lượt Trợ lý" (đường dẫn /goi), dùng chung cho desktop và điện thoại. */
 export function PlansView({ variant }: { variant: Variant }) {
   const mobile = variant === 'mobile';
   const user = useAuth((s) => s.user);
   const profile = useAuth((s) => s.profile);
   const openAuth = useAuth((s) => s.openAuthModal);
-  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const contact = usePlanContact(variant);
   const primary = mobile ? 'm-btn m-btn--primary' : 'b w';
   const ghost = mobile ? 'm-btn' : 'b sm';
@@ -37,7 +36,6 @@ export function PlansView({ variant }: { variant: Variant }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [history, setHistory] = useState<CreditKeyRecord[] | null | undefined>(undefined);
-  const [pick, setPick] = useState<Plan['id'] | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -76,26 +74,24 @@ export function PlansView({ variant }: { variant: Variant }) {
   const exempt = Boolean(profile?.aiTrialExempt);
   const isPro = profile?.plan === 'pro';
   const unlimited = exempt || isPro;
-  const { trial, paid, total } = creditBreakdown(profile);
+  const { reserve, total } = creditBreakdown(profile);
+  const limit = dailyLimit(profile) || FREE_DAILY_TURNS;
   const out = Boolean(user && profile && !unlimited && total <= 0);
-  const best = bestValuePlanId();
-  const chosen = PLANS.find((p) => p.id === pick) ?? PLANS.find((p) => p.id === best) ?? PLANS[PLANS.length - 1];
   const acct = accountCode(user?.id);
 
-  const buyMsg = `Chào Nhịp, mình muốn mua gói ${chosen.name} (${fmtVnd(chosen.priceVnd)}, ${chosen.credits} lượt).${acct ? ` Mã tài khoản: ${acct}.` : ''}`;
+  const askMsg = `Chào Nhịp, mình muốn xin thêm lượt Trợ lý để trải nghiệm.${acct ? ` Mã tài khoản: ${acct}.` : ''}`;
   // Bước 1: chép lời nhắn (trong cú bấm nên được quyền ghi bộ nhớ tạm) và hiện khung hướng dẫn ngay trong Nhịp,
   // chưa rời trang, để người dùng biết lời nhắn đã chép và cần làm gì ở Threads.
-  // Không có Threads thì mở thẳng hộp "Liên hệ mua gói" trong app như trước.
-  const buy = () => {
+  // Không có Threads thì mở thẳng hộp góp ý trong app.
+  const ask = () => {
     if (!CONTACT_THREADS_URL) {
       contact();
       return;
     }
     setCopied(null);
     setReady(true);
-    void copyText(buyMsg).then(setCopied);
+    void copyText(askMsg).then(setCopied);
   };
-
 
   return (
     <div className={`pl pl--${variant}`}>
@@ -115,74 +111,63 @@ export function PlansView({ variant }: { variant: Variant }) {
                 <p className="pl-big">
                   <b className="m-num">{total}</b> lượt còn lại
                 </p>
-                {out ? (
-                  <p className="pl-sub">Đã hết lượt. Liên hệ mua gói bên dưới để dùng tiếp.</p>
-                ) : (
-                  <p className="pl-sub m-num">
-                    {trial} lượt thử · {paid} lượt đã mua
-                  </p>
-                )}
+                <p className="pl-sub">
+                  {out
+                    ? `Hôm nay bạn đã dùng hết ${limit} lượt. Lượt mới có lúc 0 giờ.`
+                    : `Mỗi ngày ${limit} lượt miễn phí, làm mới lúc 0 giờ.`}
+                </p>
+                {reserve > 0 && <p className="pl-sub m-num">Thêm {reserve} lượt dự phòng, không hết hạn.</p>}
               </>
             )}
           </div>
         </section>
       ) : (
         <section className="pl-login" aria-label="Đăng nhập">
-          <p>Đăng nhập để xem số lượt còn lại. Bạn nhận {FREE_BETA_CREDITS} lượt thử khi đăng ký.</p>
+          <p>Đăng nhập để dùng {FREE_DAILY_TURNS} lượt Trợ lý miễn phí mỗi ngày.</p>
           <button type="button" className={ghost} onClick={openAuth}>
             Đăng nhập
           </button>
         </section>
       )}
 
-      <section className="pl-sec" aria-labelledby={`${inputId}-plans`}>
-        <h2 id={`${inputId}-plans`} className="pl-h">
-          Liên hệ để mua gói
+      <section className="pl-sec pl-letter" aria-labelledby={`${inputId}-letter`}>
+        <h2 id={`${inputId}-letter`} className="pl-h">
+          Đôi lời từ người làm Nhịp
         </h2>
-        <ul className="pl-plans" aria-label="Các gói Trợ lý">
-          {PLANS.map((p) => (
-            <li key={p.id} className={'pl-plan' + (p.id === best ? ' pl-plan--best' : '') + (p.id === chosen.id ? ' on' : '')}>
-              <button type="button" className="pl-plan-pick" aria-pressed={p.id === chosen.id} onClick={() => {
-                  setPick(p.id);
-                  setReady(false); // đổi gói thì lời nhắn đã chép không còn đúng: quay về nút Liên hệ
-                }}>
-                {p.id === best && <em className="pl-badge">{savingsPct(p) > 0 ? `Lợi hơn · −${savingsPct(p)}%` : 'Lợi hơn'}</em>}
-                <b>{p.name}</b>
-                <span className="pl-price">{fmtVnd(p.priceVnd)}</span>
-                <span className="pl-credits">{p.credits} lượt Trợ lý</span>
-                <span className="pl-pnote">{PLAN_NO_EXPIRY}</span>
-                <i className="pl-tick" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <p className="pl-note">
+          Nhịp do một bạn sinh viên tự làm, bắt đầu từ chuyện lịch của chính mình cứ xáo trộn mỗi tuần. Trợ lý chạy bằng AI
+          nên lượt nào cũng tốn chút chi phí. Mình để miễn phí {FREE_DAILY_TURNS} lượt mỗi ngày cho mọi người, để ai cũng dùng
+          được mà Nhịp vẫn đi đường dài.
+        </p>
+        <p className="pl-note">
+          Nếu bạn cần thêm lượt để trải nghiệm kỹ hơn, cứ nhắn mình qua Threads nhé. Kể mình nghe bạn đang dùng Nhịp thế nào
+          thì càng vui.
+        </p>
+        <p className="pl-sign">Người làm Nhịp</p>
         {ready ? (
-          <div className="pl-ready" role="region" aria-label="Liên hệ mua gói">
+          <div className="pl-ready" role="region" aria-label="Nhắn xin thêm lượt">
             <p className="pl-ready-h" aria-live="polite">
-              {copied === false ? 'Chưa chép được, bạn bấm Chép lại nhé' : `Đã chép lời nhắn mua gói ${chosen.name}`}
+              {copied === false ? 'Chưa chép được, bạn bấm Chép lại nhé' : 'Đã chép lời nhắn cho bạn'}
             </p>
-            <blockquote className="pl-ready-msg">{buyMsg}</blockquote>
+            <blockquote className="pl-ready-msg">{askMsg}</blockquote>
             <p className="pl-ready-how">
-              Mở Threads, bấm <b>Nhắn tin</b> trên trang của mình, dán lời nhắn rồi gửi. Mình trả lời trong 24 giờ.
+              Mở Threads, bấm <b>Nhắn tin</b> trên trang của mình, dán lời nhắn rồi gửi. Mình thường trả lời trong 24 giờ.
             </p>
             <div className="pl-ready-acts">
               <button type="button" className={primary} onClick={contact}>
                 Mở Threads
               </button>
-              <button type="button" className={ghost} onClick={() => void copyText(buyMsg).then(setCopied)}>
+              <button type="button" className={ghost} onClick={() => void copyText(askMsg).then(setCopied)}>
                 {copied === true ? 'Đã chép' : 'Chép lại'}
               </button>
             </div>
           </div>
         ) : (
-          <>
-            <div className="pl-acts">
-              <button type="button" className={primary + ' pl-buy'} onClick={buy}>
-                Liên hệ mua gói {chosen.name}
-              </button>
-            </div>
-            <p className="pl-buy-hint">Nhịp chép sẵn lời nhắn có mã tài khoản cho bạn.</p>
-          </>
+          <div className="pl-acts">
+            <button type="button" className={primary + ' pl-buy'} onClick={ask}>
+              Nhắn mình qua Threads
+            </button>
+          </div>
         )}
         {user && <AccountCode userId={user.id} buttonClass="pl-mini" />}
       </section>
@@ -196,7 +181,7 @@ export function PlansView({ variant }: { variant: Variant }) {
             aria-controls={redeemPanelId}
             onClick={() => setRedeemOpen((v) => !v)}
           >
-            Đã có mã? <span>Nhập mã</span>
+            Có mã thêm lượt? <span>Nhập mã</span>
             <i aria-hidden="true">›</i>
           </button>
           <form id={redeemPanelId} className="pl-redeem" hidden={!redeemOpen} onSubmit={(e) => void submit(e)} noValidate>
@@ -223,7 +208,7 @@ export function PlansView({ variant }: { variant: Variant }) {
               </button>
             </div>
             <p id={hintId} className="pl-hint">
-              Mã nhận được sau khi mua gói. Mỗi mã dùng một lần.
+              Mã do Nhịp gửi khi bạn nhắn xin thêm lượt. Mỗi mã dùng một lần.
             </p>
             <p className={`pl-result${feedback ? ` pl-result--${feedback.tone}` : ''}`} role="status" aria-live="polite">
               {feedback?.text ?? ''}
@@ -236,10 +221,12 @@ export function PlansView({ variant }: { variant: Variant }) {
         <details className="pl-fold">
           <summary>Lịch sử nạp</summary>
           <ul className="pl-history">
-            <li>
-              <span>Lượt thử và lượt tặng</span>
-              <b className="m-num">+{profile?.aiCredits ?? FREE_BETA_CREDITS} lượt</b>
-            </li>
+            {(profile?.aiCredits ?? 0) > 0 && (
+              <li>
+                <span>Lượt thử cũ và lượt tặng</span>
+                <b className="m-num">+{profile?.aiCredits} lượt</b>
+              </li>
+            )}
             {(history ?? []).map((r, i) => (
               <li key={`${r.codeTail}-${r.redeemedAt}-${i}`}>
                 <span>
@@ -253,7 +240,7 @@ export function PlansView({ variant }: { variant: Variant }) {
             ))}
           </ul>
           {history === null && <p className="pl-hint">Chưa đọc được lịch sử nạp lúc này.</p>}
-          {history && history.length === 0 && <p className="pl-hint">Bạn chưa nạp mã nào.</p>}
+          {history && history.length === 0 && !(profile?.aiCredits ?? 0) && <p className="pl-hint">Bạn chưa nạp mã nào.</p>}
         </details>
       )}
 
@@ -265,14 +252,14 @@ export function PlansView({ variant }: { variant: Variant }) {
             <dd>{PLAN_UNIT_NOTE}</dd>
           </div>
           <div>
-            <dt>Thanh toán thế nào?</dt>
-            <dd>Chuyển khoản theo hướng dẫn khi bạn liên hệ. Bạn nhận mã trong 24 giờ.</dd>
+            <dt>Lượt làm mới khi nào?</dt>
+            <dd>Mỗi ngày lúc 0 giờ (giờ Việt Nam). Lượt chưa dùng không cộng dồn sang hôm sau.</dd>
           </div>
           <div>
-            <dt>Lượt có hết hạn không?</dt>
-            <dd>Không. Lượt mua dùng đến khi hết.</dd>
+            <dt>Lượt dự phòng là gì?</dt>
+            <dd>Lượt nhận bằng mã. Nhịp chỉ dùng tới khi bạn đã hết lượt trong ngày, và lượt này không hết hạn.</dd>
           </div>
-          {REFUND_NOTE.length > 0 && (
+          {REFUND_NOTE.length > 0 && (profile?.aiPaidCredits ?? 0) > 0 && (
             <div>
               <dt>Hoàn tiền?</dt>
               <dd>
@@ -284,21 +271,6 @@ export function PlansView({ variant }: { variant: Variant }) {
               </dd>
             </div>
           )}
-          <div>
-            <dt>Muốn thử thêm?</dt>
-            <dd>
-              Kể mình nghe bạn đã dùng Trợ lý thế nào, mình tặng thêm lượt nhé.{' '}
-              {CONTACT_THREADS_URL ? (
-                <a className="pl-mini" href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
-                  Nhắn mình qua Threads
-                </a>
-              ) : (
-                <button type="button" className="pl-mini" onClick={openFeedback}>
-                  Nhắn mình
-                </button>
-              )}
-            </dd>
-          </div>
         </dl>
       </details>
 

@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { GoogleMark } from '../AuthModal';
 import { useGoogleBusy } from '../../lib/googleCalendar';
 import { useClock } from '../../lib/useClock';
-import { FREE_BETA_CREDITS, useAuth } from '../../store/auth';
+import { FREE_DAILY_TURNS, useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
 import { InAppBrowserNotice } from '../InAppBrowserNotice';
 import { AssistantDataNotice } from './AssistantDataNotice';
@@ -70,7 +70,7 @@ export function SignInAssistant({ icon, buttonClass }: { icon: ReactNode; button
       <div className="ic">{icon}</div>
       <h2>Đăng nhập để dùng Trợ lý Nhịp</h2>
       <p>
-        Đăng nhập Google 1 chạm để nhận ngay <b>{FREE_BETA_CREDITS} lượt trải nghiệm AI miễn phí</b> và đồng bộ dữ liệu giữa các máy.
+        Đăng nhập Google 1 chạm để nhận ngay <b>{FREE_DAILY_TURNS} lượt Trợ lý miễn phí mỗi ngày</b> và đồng bộ dữ liệu giữa các máy.
       </p>
       <p className="ai-pledge">Bạn duyệt trước khi có gì thay đổi. Nhật ký không bao giờ gửi tới AI, các tính năng khác vẫn miễn phí.</p>
       <button className={buttonClass} type="button" onClick={openAuth} data-tour="ask">

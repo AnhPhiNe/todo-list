@@ -289,7 +289,8 @@ def test_hash_identifier_is_deterministic_and_salted():
 
 
 def test_trial_full_message_matches_product_copy():
-    assert main.TURN_REJECTIONS["trial_full"] == (429, "Hôm nay đã hết suất dùng thử Trợ lý, mai quay lại nhé.")
+    assert main.TURN_REJECTIONS["trial_full"] == (429, "Hôm nay Trợ lý đã nhận đủ người dùng mới, mai quay lại nhé.")
+    assert "0 giờ" in main.TURN_REJECTIONS["no_credits"][1]
 
 
 async def _true(*_args) -> bool:
@@ -501,9 +502,12 @@ def test_read_quota_counts_paid_credits(data, expected):
 
 
 async def test_get_user_quota_reads_paid_credits(monkeypatch):
+    """DB cũ chưa có get_beta_ai_quota (404): đọc bảng profiles như trước."""
     seen: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/rpc/get_beta_ai_quota"):
+            return httpx.Response(404, json={"code": "PGRST202"})
         seen.append(request.url.params["select"])
         return httpx.Response(200, json=[{"plan": "free", "ai_credits": 5, "ai_paid_credits": 60, "ai_used": 6, "ai_trial_exempt": False}])
 
@@ -514,11 +518,33 @@ async def test_get_user_quota_reads_paid_credits(monkeypatch):
     assert quota.to_dict() == {"plan": "free", "credits": 5, "paid_credits": 60, "used": 6, "remaining": 59, "trial_exempt": False}
 
 
-async def test_get_user_quota_without_profile_uses_default_trial(monkeypatch):
-    _mock_supabase(monkeypatch, lambda _request: httpx.Response(200, json=[]))
+async def test_get_user_quota_without_profile_uses_daily_turns(monkeypatch):
+    _mock_supabase(monkeypatch, lambda _request: httpx.Response(200, content=b"null"))
     settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
-    assert settings.free_ai_credits == 3
-    assert await supabase_auth.get_user_quota("u-new", settings) == QuotaInfo("free", 3, 0, 3)
+    assert settings.free_ai_credits == 0 and settings.free_daily_turns == 3
+    assert await supabase_auth.get_user_quota("u-new", settings) == QuotaInfo("free", 0, 0, 3, daily_limit=3)
+
+
+async def test_get_user_quota_reads_daily_turns_from_rpc(monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/rpc/get_beta_ai_quota") and json.loads(request.content) == {"p_user_id": "u-1"}
+        return httpx.Response(
+            200,
+            json={"plan": "free", "credits": 0, "paid_credits": 2, "used": 1, "remaining": 2, "daily_limit": 3, "daily_used": 2},
+        )
+
+    _mock_supabase(monkeypatch, handler)
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    quota = await supabase_auth.get_user_quota("u-1", settings)
+    assert quota == QuotaInfo("free", 0, 1, 2, paid_credits=2, daily_limit=3, daily_used=2)
+    assert quota.to_dict()["daily_limit"] == 3 and quota.to_dict()["daily_used"] == 2
+
+
+def test_read_quota_daily_turns_come_first():
+    q = supabase_auth._read_quota({"plan": "free", "credits": 0, "used": 0, "daily_limit": 3, "daily_used": 3})
+    assert q.remaining == 0 and q.daily_used == 3
+    # số lỗi (âm, sai kiểu) thì bỏ qua lượt ngày như DB cũ
+    assert supabase_auth._read_quota({"plan": "free", "credits": 2, "used": 0, "daily_limit": -1}).remaining == 2
 
 
 async def test_reserve_turn_parses_paid_quota_and_paid_cap_reason(monkeypatch):

@@ -522,22 +522,22 @@ def _provider_out_of_funds(exc: BaseException) -> bool:
 
 
 TURN_REJECTIONS: dict[str, tuple[int, str]] = {
-    "no_credits": (402, "Bạn đã dùng hết lượt Trợ lý Nhịp."),
-    "device_limit": (429, "Thiết bị này đã đạt giới hạn số tài khoản nhận lượt dùng thử."),
+    "no_credits": (402, "Bạn đã dùng hết lượt Trợ lý hôm nay. Lượt mới có lúc 0 giờ, hẹn bạn ngày mai nhé."),
+    "device_limit": (429, "Thiết bị này đã đạt giới hạn số tài khoản dùng Trợ lý miễn phí."),
     "ip_limit": (429, "Mạng hiện tại đã đạt giới hạn dùng Trợ lý hôm nay."),
     "account_rate": (429, "Bạn hỏi hơi nhanh. Hãy thử lại sau một phút."),
     "turn_in_progress": (409, "Một lượt của tài khoản này đang được xử lý. Bạn thử lại sau nhé."),
     "turn_already_seen": (409, "Lượt này đã được ghi nhận. Nhịp giữ nguyên số lượt của bạn."),
     "daily_budget": (429, "Lượt dùng AI hôm nay đang chạm trần chi phí. Bạn thử lại sau nhé."),
-    "beta_budget": (429, "Nhịp đã dùng hết ngân sách AI của đợt beta."),
+    "beta_budget": (429, "Trợ lý đã chạm trần chi phí của tháng này. Bạn vẫn dùng được Hộp việc và Lịch."),
     # Trần riêng của lượt đã mua chỉ để chặn sự cố; lượt bị từ chối thì chưa bị trừ.
     "paid_daily_budget": (
         429,
         "Trợ lý đang tạm nghỉ để kiểm tra chi phí hôm nay. Lượt đã mua của bạn vẫn còn nguyên, bạn thử lại sau nhé.",
     ),
     "ai_paused": (503, "Trợ lý đang tạm dừng. Bạn vẫn dùng được Hộp việc và Lịch."),
-    "trial_full": (429, "Hôm nay đã hết suất dùng thử Trợ lý, mai quay lại nhé."),
-    "device_required": (403, "Nhịp chưa nhận diện được thiết bị này nên chưa cấp lượt dùng thử. Bạn tải lại trang rồi thử lại nhé."),
+    "trial_full": (429, "Hôm nay Trợ lý đã nhận đủ người dùng mới, mai quay lại nhé."),
+    "device_required": (403, "Nhịp chưa nhận diện được thiết bị này nên chưa cấp lượt miễn phí. Bạn tải lại trang rồi thử lại nhé."),
 }
 
 

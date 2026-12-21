@@ -59,9 +59,9 @@ class VerifiedUser:
 
 @dataclass(frozen=True)
 class QuotaInfo:
-    """Lượt Trợ lý của một tài khoản. `credits` là lượt thử (kể cả lượt tặng), `paid_credits` là lượt mua bằng mã.
-
-    `used` đếm mọi lượt đã dùng; còn lại = credits + paid_credits - used (không âm), lượt thử dùng trước.
+    """Lượt Trợ lý của một tài khoản. `daily_limit` lượt miễn phí mỗi ngày (`daily_used` đã dùng hôm nay), dùng trước.
+    Hết lượt ngày thì tới kho cũ: `credits` lượt thử trọn đời cũ, `paid_credits` lượt mua bằng mã, `used` đếm lượt đã trừ
+    vào kho cũ. Còn lại = lượt ngày còn + kho cũ còn (không âm). DB cũ chưa có lượt ngày thì daily_limit = 0.
     """
 
     plan: str
@@ -70,9 +70,11 @@ class QuotaInfo:
     remaining: int
     trial_exempt: bool = False
     paid_credits: int = 0
+    daily_limit: int = 0
+    daily_used: int = 0
 
     def to_dict(self) -> dict[str, str | int | bool]:
-        return {
+        out: dict[str, str | int | bool] = {
             "plan": self.plan,
             "credits": self.credits,
             "paid_credits": self.paid_credits,
@@ -80,6 +82,9 @@ class QuotaInfo:
             "remaining": self.remaining,
             "trial_exempt": self.trial_exempt,
         }
+        if self.daily_limit:
+            out |= {"daily_limit": self.daily_limit, "daily_used": self.daily_used}
+        return out
 
 
 @dataclass(frozen=True)
@@ -221,20 +226,57 @@ def _read_quota(data: object) -> QuotaInfo | None:
     if plan not in ("free", "pro") or any(type(n) is not int or n < 0 for n in (credits, used, paid)):
         return None
     exempt = data.get("trial_exempt") is True
+    # Lượt ngày (từ migration 20261221090000): thiếu hay sai kiểu thì coi như DB cũ, không có lượt ngày.
+    limit, daily = data.get("daily_limit", 0), data.get("daily_used", 0)
+    if type(limit) is not int or type(daily) is not int or limit < 0 or daily < 0:
+        limit = daily = 0
+    daily = min(daily, limit)
     return QuotaInfo(
         plan=plan,
         credits=credits,
         used=used,
-        remaining=999 if exempt or plan == "pro" else max(0, credits + paid - used),
+        remaining=999 if exempt or plan == "pro" else (limit - daily) + max(0, credits + paid - used),
         trial_exempt=exempt,
         paid_credits=paid,
+        daily_limit=limit,
+        daily_used=daily,
+    )
+
+
+def _new_account_quota(settings: Settings) -> QuotaInfo:
+    """Tài khoản chưa có hồ sơ: đủ lượt ngày, kho cũ theo mặc định."""
+    return QuotaInfo(
+        "free",
+        settings.free_ai_credits,
+        0,
+        settings.free_daily_turns + settings.free_ai_credits,
+        daily_limit=settings.free_daily_turns,
     )
 
 
 async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
-    """Đọc số lượt AI hiện tại của tài khoản từ bảng profiles."""
+    """Đọc số lượt AI hiện tại của tài khoản: hàm get_beta_ai_quota (có lượt ngày), DB cũ thì đọc bảng profiles."""
     if not settings.supabase_url or not settings.supabase_service_role_key:
         raise AuthUnavailable()
+    try:
+        async with _client() as client:
+            resp = await client.post(
+                f"{_base_url(settings)}/rest/v1/rpc/get_beta_ai_quota",
+                headers=_service_headers(settings),
+                json={"p_user_id": user_id},
+            )
+        if resp.status_code != 404:  # 404: DB chưa có hàm này, đọc bảng như cũ
+            resp.raise_for_status()
+            data = resp.json()
+            if data is None:  # chưa có hồ sơ
+                return _new_account_quota(settings)
+            quota = _read_quota(data)
+            if not quota:
+                raise AuthUnavailable()
+            return quota
+    except (httpx.HTTPError, ValueError) as exc:
+        log.warning("supabase_quota_rpc_err err=%s", type(exc).__name__)
+        raise AuthUnavailable() from exc
 
     url = f"{_base_url(settings)}/rest/v1/profiles"
     params = {"user_id": f"eq.{user_id}", "select": "plan,ai_credits,ai_paid_credits,ai_used,ai_trial_exempt"}
@@ -249,7 +291,7 @@ async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
     if not isinstance(rows, list):
         raise AuthUnavailable()
     if not rows:
-        return QuotaInfo("free", settings.free_ai_credits, 0, settings.free_ai_credits)
+        return _new_account_quota(settings)
     row = rows[0]
     if not isinstance(row, dict):
         raise AuthUnavailable()

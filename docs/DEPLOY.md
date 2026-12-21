@@ -96,12 +96,13 @@ Tắt mặc định. Bật bằng ba biến môi trường thật của Space �
 - **Đối soát.** Lượt xong thì ghi chi phí đo từ token, token trúng đệm tính theo `CACHED_USD_PER_MILLION`, token ghi đệm (`cache_write_tokens`, gpt-5.6 trở lên kể cả gpt-6.1-terra) tính theo giá ghi đệm. Token được đo theo từng bước model. Lượt bị hủy, lỗi hay hết giờ thì sổ ghi token đo được của các bước đã xong, cộng dự trù một bước cho mỗi bước đã gửi mà chưa đo được (bước đang dở). Bước bị chặn trên máy vì quá cỡ và lượt chưa gọi model thì ghi 0. **Hoàn lượt:** lỗi phía máy chủ (quá cỡ, hết giờ, lỗi model) luôn hoàn; người dùng tự ngắt thì chỉ hoàn khi chưa gọi model. Lượt đã hoàn vẫn cộng chi phí thật vào trần ngày/tổng. Hoàn lượt khi đã gọi model cần migration `20261206120000_beta_ai_server_fault_refund.sql`; chưa áp thì DB vẫn chỉ hoàn khi chưa gọi model, chi phí vẫn ghi đúng.
 - **Trần trong Table Editor → `beta_ai_switch`.** Sửa trực tiếp, không cần migration:
   - `daily_cap_micros`: trần theo ngày Việt Nam, mặc định `2000000` = 2 USD. Đổi số này thì đổi cả `BETA_DAILY_CAP_MICROS` của Space.
-  - `total_cap_micros`: trần cả đợt beta, mặc định `20000000` = 20 USD.
+  - `total_cap_micros`: từ migration `20261221090000_free_daily_turns.sql` là **trần theo tháng** (giờ Việt Nam) của lượt miễn phí, đặt `30000000` = 30 USD; trước đó là trần cả đợt beta 20 USD.
+  - `free_daily_turns`: số lượt Trợ lý miễn phí mỗi ngày cho mỗi tài khoản, mặc định `3` (khớp `FREE_DAILY_TURNS` của backend và của app).
   - `new_trial_accounts_per_day`: số tài khoản mới được nhận lượt dùng thử mỗi ngày, mặc định `60`. Người đến sau vẫn dùng app bình thường; Trợ lý báo `trial_full`.
   - `paid_daily_cap_micros`: trần riêng theo ngày cho lượt trả phí, mặc định `10000000` = 10 USD. Lượt trả phí không tính vào `daily_cap_micros` và `total_cap_micros`. Chạm trần này thì Trợ lý báo `paid_daily_budget` và không trừ lượt.
   - `enabled`: công tắc AI (áp cho mọi lượt, kể cả lượt trả phí). Tắt thì lượt mới bị từ chối và lượt đang chạy dừng ở bước kế tiếp.
 - **Xem chi phí:** view `beta_ai_daily_cost` (chỉ service role/quản trị đọc được) có số lượt, lượt đang mở, lượt hoàn, `spent_micros`/`spent_usd`, số bước model và token vào/đệm/ra theo ngày. Hai cột `paid_turns`, `paid_spent_micros` là phần của lượt trả phí. Sau 2–3 ngày đầu, đo lại và chỉnh trần.
-- **Lượt dùng thử:** tài khoản mới có 3 lượt (`profiles.ai_credits`, khớp `FREE_AI_CREDITS` của backend và `FREE_BETA_CREDITS` của app, mặc định `3`; trước 06/12/2026 là 5, 06–08/12/2026 là 3, sáng 08/12/2026 là 4, đổi bằng migration `20261208120000_trial_credits_3_again.sql`). Tài khoản đã có giữ nguyên số lượt. Từ migration `20261208090000_trial_credits_4_no_feedback_bonus.sql` góp ý không còn được tặng lượt (cột `profiles.feedback_bonus_granted` giữ lại cho dữ liệu cũ); muốn tặng thêm cho ai thì cộng tay vào `ai_credits`. Không có header `X-Nhip-Device` thì không cấp lượt thử (`device_required`). Duyệt đề xuất không tốn lượt.
+- **Lượt dùng thử (trước 21/12/2026):** tài khoản mới có 3 lượt (`profiles.ai_credits`, khớp `FREE_AI_CREDITS` của backend và `FREE_BETA_CREDITS` của app, mặc định `3`; trước 06/12/2026 là 5, 06–08/12/2026 là 3, sáng 08/12/2026 là 4, đổi bằng migration `20261208120000_trial_credits_3_again.sql`). Tài khoản đã có giữ nguyên số lượt. Từ migration `20261208090000_trial_credits_4_no_feedback_bonus.sql` góp ý không còn được tặng lượt (cột `profiles.feedback_bonus_granted` giữ lại cho dữ liệu cũ); muốn tặng thêm cho ai thì cộng tay vào `ai_credits`. Không có header `X-Nhip-Device` thì không cấp lượt thử (`device_required`). Duyệt đề xuất không tốn lượt.
 - **Xóa tài khoản:** `POST /agent/account/delete` kèm Bearer JWT. Backend gỡ liên hệ trong `feedback`, ẩn danh `beta_ai_turns` (giữ chi phí để trần không bị nới), ghi dấu danh tính đã băm (từ migration `20261201090000_trial_identity_claims.sql`, xem mục **Chống nhận lại lượt thử khi xóa tài khoản**), rồi xóa auth user bằng Admin API. `user_states` và `profiles` bị xóa theo.
 - Mỗi tài khoản giới hạn 3 góp ý mỗi ngày, toàn hệ thống tối đa 300 góp ý mỗi ngày.
 
@@ -192,6 +193,16 @@ Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `aut
     );
   ```
 - **Hạn giữ (tùy chọn, sau beta):** `delete from public.trial_identity_claims where user_id is null and updated_at < now() - interval '180 days';`. Nêu việc giữ băm danh tính để chống lạm dụng lượt dùng thử trong chính sách quyền riêng tư.
+
+### Lượt miễn phí mỗi ngày (migration `20261221090000_free_daily_turns.sql`)
+
+Áp **sau** `20261212090000_agent_extension_receipts.sql` và **trước** khi deploy backend mới (backend mới gọi `get_beta_ai_quota`; DB cũ thì backend tự đọc bảng `profiles` như trước). Sau khi áp, chạy `supabase/tests/free_daily_turns.sql` (tệp tự hoàn tác).
+
+- Mỗi tài khoản có `free_daily_turns` lượt mỗi ngày (mặc định 3), làm mới lúc 0 giờ giờ Việt Nam, không cộng dồn. Đếm ở `profiles.ai_daily_day` / `ai_daily_used`.
+- Lượt ngày dùng trước. Hết lượt ngày thì dùng kho cũ nếu còn: lượt thử cũ còn lại rồi lượt nhận bằng mã (`ai_paid_credits`, không hết hạn). Tài khoản mới không còn lượt thử trọn đời (`ai_credits` mặc định `0`).
+- Chống lạm dụng giữ nguyên: cần mã thiết bị, mỗi thiết bị tối đa 2 tài khoản, giới hạn IP mỗi ngày, 3 lượt/phút, suất tài khoản mới mỗi ngày. Xóa tài khoản rồi tạo lại trong ngày không có thêm lượt (số lượt ngày đã dùng được chốt vào `trial_identity_claims.daily_day` / `daily_used`).
+- **Tặng thêm lượt cho người nhắn xin qua Threads:** tạo mã bằng `admin_create_credit_keys` như mục **Bán gói lượt bằng mã** rồi gửi mã; người dùng nhập ở trang **Lượt Trợ lý** (`/goi`).
+- Lỗi phía máy chủ thì hoàn đúng loại lượt đã trừ (lượt ngày hay kho cũ), vẫn tối đa 2 lần hoàn mỗi ngày cho lượt đã gọi model.
 
 8. Sau khi xác nhận ca OAuth, trừ và hoàn lượt, đồng thời và khôi phục, quản trị viên bật AI ở hàng `public.beta_ai_switch`. Tắt lại hàng này để từ chối lượt AI mới. Kiểm thêm giới hạn chi tiêu cấp project OpenAI làm lớp dự phòng.
 

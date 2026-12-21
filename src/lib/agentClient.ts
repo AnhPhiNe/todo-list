@@ -16,8 +16,8 @@ function authHeaders(): Record<string, string> {
 
 /** Lý do từ chối lượt dùng thử mà máy chủ không kèm câu giải thích. */
 const REFUSAL_FALLBACK: Record<string, string> = {
-  trial_full: 'Hôm nay đã hết suất dùng thử Trợ lý, mai bạn quay lại nhé. Phần còn lại của Nhịp vẫn dùng bình thường.',
-  device_required: 'Trình duyệt chưa gửi được mã thiết bị nên chưa mở được lượt dùng thử. Hãy tải lại trang rồi thử lại.',
+  trial_full: 'Hôm nay Trợ lý đã nhận đủ người dùng mới, mai bạn quay lại nhé. Phần còn lại của Nhịp vẫn dùng bình thường.',
+  device_required: 'Trình duyệt chưa gửi được mã thiết bị nên chưa mở được lượt miễn phí. Hãy tải lại trang rồi thử lại.',
 };
 
 /**

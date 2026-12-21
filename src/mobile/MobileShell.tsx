@@ -50,7 +50,7 @@ export interface MobileOutletCtx {
   openSearch: () => void;
 }
 
-/** Dòng "Gói và lượt · còn N" ở hub Thêm và sheet Cài đặt, dẫn tới /goi. */
+/** Dòng "Lượt Trợ lý · còn N" ở hub Thêm và sheet Cài đặt, dẫn tới /goi. */
 function PlansRow({ onGo }: { onGo: () => void }) {
   const navigate = useNavigate();
   const profile = useAuth((s) => s.profile);
@@ -66,15 +66,15 @@ function PlansRow({ onGo }: { onGo: () => void }) {
       }}
     >
       <MIcon name="spark" size={17} style={{ color: '#CFC6FF' }} />
-      <b>Gói và lượt{unlimited ? '' : ` · còn ${remainingCredits(profile)}`}</b>
+      <b>Lượt Trợ lý{unlimited ? '' : ` · còn ${remainingCredits(profile)}`}</b>
       <span aria-hidden="true">›</span>
     </button>
   );
 }
 
 /**
- * Thẻ lượt Trợ lý ở đầu Menu: luôn thấy số lượt còn lại và lối mua gói.
- * Hết lượt thì đổi sang vàng nắng và nói rõ "Đã hết lượt". Người dùng không giới hạn thì không hiện (vẫn có dòng trong Hỗ trợ).
+ * Thẻ lượt Trợ lý ở đầu Menu: luôn thấy số lượt còn lại hôm nay, dẫn tới trang Lượt Trợ lý.
+ * Hết lượt thì đổi sang vàng nắng và nói rõ lúc có lượt mới. Người dùng không giới hạn thì không hiện (vẫn có dòng trong Hỗ trợ).
  */
 function HubCreditsCard({ onGo }: { onGo: () => void }) {
   const navigate = useNavigate();
@@ -82,20 +82,19 @@ function HubCreditsCard({ onGo }: { onGo: () => void }) {
   if (!profile || profile.aiTrialExempt || profile.plan === 'pro') return null;
   const left = remainingCredits(profile);
   const out = left <= 0;
-  const low = !out && left <= 2;
   const go = () => {
     onGo();
     navigate('/goi', { replace: true });
   };
-  // còn nhiều lượt: một dòng mảnh; sắp hết hoặc hết: thẻ vàng nổi bật có nút Mua gói
-  if (!out && !low) {
+  // còn lượt: một dòng mảnh; hết lượt: thẻ vàng nổi bật nói lúc có lượt mới
+  if (!out) {
     return (
       <button type="button" className="m-hub-credits slim" onClick={go}>
         <MIcon name="spark" size={16} />
         <span className="m-hub-credits-txt">
           <b>Còn {left} lượt Trợ lý</b>
         </span>
-        <span className="m-hub-credits-link">Xem gói ›</span>
+        <span className="m-hub-credits-link">Xem ›</span>
       </button>
     );
   }
@@ -103,10 +102,10 @@ function HubCreditsCard({ onGo }: { onGo: () => void }) {
     <button type="button" className="m-hub-credits out" onClick={go}>
       <MIcon name="spark" size={18} />
       <span className="m-hub-credits-txt">
-        <b>{out ? 'Đã hết lượt Trợ lý' : `Sắp hết lượt · còn ${left}`}</b>
-        <small>{out ? 'Mua gói để dùng tiếp, lượt mua không hết hạn' : 'Mua thêm để không bị gián đoạn'}</small>
+        <b>Hôm nay đã hết lượt Trợ lý</b>
+        <small>Lượt mới có lúc 0 giờ. Cần thêm thì nhắn Nhịp nhé.</small>
       </span>
-      <span className="m-hub-credits-cta">Mua gói</span>
+      <span className="m-hub-credits-cta">Xem</span>
     </button>
   );
 }
@@ -284,7 +283,7 @@ export function MobileShell() {
                 setMoreOpen(false);
                 navigate('/goi', { replace: true });
               }}>
-                <MIcon name="spark" size={17} /> <span>Gói và lượt</span> <i aria-hidden="true">›</i>
+                <MIcon name="spark" size={17} /> <span>Lượt Trợ lý</span> <i aria-hidden="true">›</i>
               </button>
             )}
             <button type="button" className="m-hub-row" onClick={() => {

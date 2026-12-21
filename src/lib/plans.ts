@@ -22,7 +22,7 @@ export const CONTACT_THREADS_URL: string = 'https://www.threads.com/@a.fee_1011'
 /** Lượt mua không hết hạn. */
 export const PLAN_KEEP_NOTE = 'Lượt mua không hết hạn.';
 /**
- * Chính sách hoàn tiền (chủ dự án duyệt 07/12/2026); để trống thì trang Gói và lượt không hiện mục này; mỗi phần tử một dòng.
+ * Chính sách hoàn tiền (chủ dự án duyệt 07/12/2026); để trống thì trang Lượt Trợ lý không hiện mục này; mỗi phần tử một dòng.
  * Cách tính và thao tác trong DB: docs/DEPLOY.md mục Hoàn tiền.
  */
 export const REFUND_NOTE: readonly string[] = [
