@@ -459,3 +459,8 @@ def test_e2e_for_another_model_is_ignored_and_comparison_needs_both_sides():
     assert "End-to-end execution correctness" not in one_sided["delta"]
     both = m.compare_metrics(base, base, CASES, PRICES, PRICES, baseline_e2e=E2E, candidate_e2e=E2E)
     assert both["delta"]["End-to-end execution correctness"]["delta"] == 0.0
+
+
+def test_gia_khong_phu_thuoc_muc_suy_luan_trong_ten_chay():
+    """evals.run --effort đặt tên lượt chạy là mô hình@mức; giá vẫn tra theo tên mô hình."""
+    assert m.default_prices("gpt-6-luna@high") == m.default_prices("gpt-6-luna") is not None

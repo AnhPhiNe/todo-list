@@ -227,6 +227,19 @@ def test_khong_de_xuat_them_moi_hai_lan_trong_mot_luot():
     assert run_tool(have, "propose_add_task", {"title": "Đi chợ", "date": WED})["ok"]  # việc đã xong không tính
 
 
+def test_doi_lich_chuoi_sau_khi_thay_nhap_khong_trung_ma_de_xuat():
+    """Bản nháp bị thay trong lượt làm số mã lớn hơn số đề xuất còn lại: đổi lịch chuỗi không được cấp lại mã đang dùng."""
+    yoga = TaskSeries(id="y", title="Yoga", label_id="sk", duration=60, start=1080, cadence="weekly", weekdays=[0], first_date=MON)
+    ctx = Ctx(snap(task_series=[yoga], tasks=[task("b", "Đọc sách")]))
+    assert run_tool(ctx, "propose_add_task", {"title": "Họp nhóm", "date": WED, "start": "09:00"})["ok"]
+    assert run_tool(ctx, "propose_schedule", {"task_id": "b", "date": WED, "start": "14:00"})["ok"]
+    assert run_tool(ctx, "propose_add_task", {"title": "Họp nhóm", "date": WED, "start": "09:00", "duration": 90})["ok"]
+    assert run_tool(ctx, "propose_reschedule_series", {"series_id": "y", "start": "19:30"})["ok"]
+    assert run_tool(ctx, "propose_add_task", {"title": "Gọi mẹ", "date": WED})["ok"]
+    ids = [op.id for op in ctx.ops]
+    assert len(ids) == len(set(ids)) == 4
+
+
 def test_doi_gio_chuoi_nhieu_thu_phai_noi_ro_pham_vi():
     yoga = TaskSeries(id="y", title="Yoga", label_id="sk", duration=60, start=1080, cadence="weekly", weekdays=[0, 2], first_date=MON)
     ctx = Ctx(snap(task_series=[yoga]))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -551,7 +552,9 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
     closed = (
         [source.model_copy(update={"until": (date.fromisoformat(frm) - timedelta(days=1)).isoformat()})] if frm > source.first_date else []
     )
-    trial = Ctx(
+    # bản sao giữ mọi trường của ctx (cả số mã đề xuất đã dùng), chỉ thay ảnh chụp
+    trial = replace(
+        ctx,
         snap=ctx.snap.model_copy(
             update={
                 "task_series": [x for s in ctx.snap.task_series for x in (closed if s.id == source.id else [s])],
@@ -562,9 +565,6 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
                 ],
             }
         ),
-        ops=ctx.ops,
-        user_message=ctx.user_message,
-        reviewed_slots=ctx.reviewed_slots,
     )
     args = {
         "series_id": source.id,
@@ -593,7 +593,9 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
         args["remind_before"] = a.remind_before
     old_rule = describe_repeat(old_days, every, month_day)
     before = f"{old_rule}, {fmt_clock(source.start)}" if source.start is not None else old_rule
-    return _review_series(trial, args, kind="reschedule_series", action=f"Đổi lịch chuỗi từ {frm} (trước: {before})")
+    out = _review_series(trial, args, kind="reschedule_series", action=f"Đổi lịch chuỗi từ {frm} (trước: {before})")
+    ctx.last_draft_number = trial.last_draft_number  # mã đề xuất kế tiếp không trùng mã vừa cấp
+    return out
 
 
 class UpdateSeriesArgs(BaseModel):

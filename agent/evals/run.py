@@ -1,6 +1,6 @@
 """Chạy bộ đánh giá trên một hay nhiều mô hình rồi in bảng so sánh.
 
-    python -m evals.run --models gpt-5.6-terra,gpt-5.6-luna,gpt-5.6-sol
+    python -m evals.run --models gpt-6-luna --effort medium,high   # mỗi mức suy luận chạy riêng, báo cáo ghi gpt-6-luna@medium…
     python -m evals.run --fake            # chạy thử khung đánh giá bằng mô hình giả, không tốn tiền
     python -m evals.run --only S01,X01    # chỉ vài ca
     python -m evals.run --fake --extended # tất cả 448 ca, mặc định vẫn là 166
@@ -63,6 +63,9 @@ class Progress:
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="")
+    ap.add_argument(
+        "--effort", default="", help="mức suy luận, cách nhau dấu phẩy (medium,high); mỗi mức chạy riêng như một mô hình tên@mức"
+    )
     ap.add_argument("--fake", action="store_true")
     ap.add_argument("--extended", action="store_true", help="dùng bộ mở rộng (448 ca)")
     splits = ap.add_mutually_exclusive_group()
@@ -107,16 +110,27 @@ async def main() -> None:
             ap.error(f"--price không hợp lệ: {p}")
 
     settings = get_settings()
-    names = ["fake"] if args.fake else [m for m in args.models.split(",") if m] or [settings.openai_model]
+    models = ["fake"] if args.fake else [m for m in args.models.split(",") if m] or [settings.openai_model]
+    efforts = [e for e in args.effort.split(",") if e]
+    # (tên trong báo cáo, mô hình, cấu hình): --effort cho mỗi mô hình một lượt chạy theo từng mức suy luận
+    runs_for = [
+        (f"{m}@{e}" if efforts and m != "fake" else m, m, settings.model_copy(update={"openai_reasoning_effort": e}) if e else settings)
+        for m in models
+        for e in (efforts if efforts and m != "fake" else [""])
+    ]
     rows, all_runs = [], {}
-    for name in names:
+    for name, model_name, run_settings in runs_for:
         sem = asyncio.Semaphore(args.concurrency)
 
-        async def one(case, trial=0, name=name, sem=sem):
+        async def one(case, trial=0, model_name=model_name, run_settings=run_settings, sem=sem):
             async with sem:
                 # Giới hạn token mỗi phút báo lỗi giữa luồng (không phải mã 429) nên thư viện không tự gọi lại: chờ rồi chạy lại cả ca.
                 for attempt in range(args.retries + 1):
-                    model = RuleModel() if name == "fake" else make_model(settings, name, responses=args.prod, retries=args.retries)
+                    model = (
+                        RuleModel()
+                        if model_name == "fake"
+                        else make_model(run_settings, model_name, responses=args.prod, retries=args.retries)
+                    )
                     run = await run_case(model, case, settings.max_steps, ablate=args.ablate)
                     run.trial = trial
                     if not (run.error and "Rate limit" in run.error) or attempt == args.retries:
@@ -132,7 +146,7 @@ async def main() -> None:
             runs.append(r)
             progress.tick(r)
         runs.sort(key=lambda r: (order[r.case_id], r.trial))
-        pin, pout, pcached = prices.get(name, (None, None, None))
+        pin, pout, pcached = prices.get(name) or prices.get(model_name, (None, None, None))
         rows.append(summarize(name, runs, pin, pout, pcached))
         all_runs[name] = runs
         print(f"{name}: {rows[-1]['pass']} qua ({len(runs)} ca)")
@@ -145,7 +159,9 @@ async def main() -> None:
     # Standard offline metrics (evals/metrics.py): infra errors leave the denominators, held-out cases only appear if they were run.
     legacy = legacy_ids()
     scored_cases = [c | {"legacy": c["id"] in legacy} for c in cases]
-    metrics = {n: compute_metrics(dump(r), scored_cases, prices.get(n), model=n) for n, r in all_runs.items()}
+    metrics = {
+        n: compute_metrics(dump(r), scored_cases, prices.get(n) or prices.get(n.split("@")[0]), model=n) for n, r in all_runs.items()
+    }
     for n, m in metrics.items():
         print(format_markdown(m, f"{n}: standard metrics"))
     RESULTS.mkdir(exist_ok=True)

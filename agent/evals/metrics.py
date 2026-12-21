@@ -160,8 +160,11 @@ def load_cases_for(runs: Iterable[Row]) -> list[dict[str, Any]]:
 
 
 def default_prices(model: str) -> Prices | None:
-    """The project's own price table (app/telemetry.py), matched by exact model name or '<model>-' prefix."""
+    """The project's own price table (app/telemetry.py), matched by exact model name or '<model>-' prefix.
+    A reasoning-effort suffix from evals.run --effort ('gpt-6-luna@high') is ignored: the price does not depend on it."""
     from app.telemetry import CACHE_WRITE_MULTIPLIER, MODEL_PRICING_PER_1M
+
+    model = model.split("@", 1)[0]
 
     key = next((k for k in MODEL_PRICING_PER_1M if model == k or model.startswith(k + "-")), None)
     if key is None:

@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", env_ignore_empty=True, extra="ignore")
 
     openai_api_key: SecretStr | None = None
-    openai_model: str = "gpt-6.1-terra"
+    openai_model: str = "gpt-6-luna"
     agent_fake: bool = False  # chỉ khi phát triển: mô hình giả theo luật, không cần khóa
     max_steps: int = Field(default=10, ge=1, le=10)
     # mức suy luận của mô hình (low nhanh và rẻ hơn); để trống thì dùng mặc định của mô hình
@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     output_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     # Giá token đầu vào trúng bộ nhớ đệm; để trống thì tính như giá đầu vào đầy đủ.
     cached_usd_per_million: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
-    # Giá token đầu vào được ghi vào bộ nhớ đệm (gpt-5.6 trở lên, kể cả gpt-6.1-terra: 1,25 × giá đầu vào với đệm 30 phút).
+    # Giá token đầu vào được ghi vào bộ nhớ đệm (gpt-5.6 trở lên, kể cả gpt-6-luna: 1,25 × giá đầu vào với đệm 30 phút).
     # Để trống thì tính 1,25 × giá đầu vào (an toàn cho mọi model: model cũ không thu phí ghi thì chỉ ước cao hơn).
     cache_write_usd_per_million: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
     # Trần ngày dùng để kiểm cấu hình lúc khởi động; đặt khớp beta_ai_switch.daily_cap_micros trong Supabase.
