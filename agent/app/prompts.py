@@ -58,6 +58,7 @@ v34: gỡ Google Calendar (giờ bận Google, google_conflicts); kế hoạch t
 ngày, ngày bận quá trần cứng thì đề xuất mang cờ over_capacity thay vì bị bỏ.
 v35: mã không còn đọc câu người dùng: bỏ chặn thêm việc tên gần giống, bỏ đối chiếu chữ số (giờ người dùng chọn, giờ của luật,
 chọn giữa việc cùng tên); việc cùng tên mang peer_ids nên thẻ để trống ô chọn. Khóa bằng tests/test_text_rules.py.
+v36: nói rõ Nhịp không lưu biệt danh cho việc: nói chưa hỗ trợ, hỏi có muốn đổi tên, không tự đổi tên hay thêm việc.
 """
 
 from __future__ import annotations
@@ -75,7 +76,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .tools.week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v35"
+PROMPT_VERSION = "v36"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph
