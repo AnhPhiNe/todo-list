@@ -102,7 +102,7 @@ export function PrivacyPolicyPage() {
           Chỉ khi bạn chủ động hỏi Trợ lý, Nhịp mới gửi câu hỏi cùng việc, lịch, thói quen, mục tiêu, số liệu tập trung và sở thích đã nhớ tới máy chủ Trợ lý và <b>OpenAI</b> để trả lời. Nhật ký không nằm trong số đó.
         </p>
         <p style={{ margin: 0 }}>
-          Mỗi lượt hỏi được ghi lại ở <b>LangSmith</b> (dịch vụ theo dõi lỗi AI) trong <b>14 ngày</b> để Nhịp kiểm tra khi Trợ lý trả lời sai. Bản ghi có nội dung lượt hỏi nhưng không kèm email hay tên của bạn, và ảnh gửi kèm không được lưu ở đó. Xóa tài khoản không xóa các bản ghi này; chúng tự hết hạn sau 14 ngày.
+          Mỗi lượt hỏi được ghi lại ở <b>LangSmith</b> (dịch vụ theo dõi lỗi AI) trong <b>14 ngày</b> để Nhịp kiểm tra khi Trợ lý trả lời sai. Bản ghi có nội dung lượt hỏi nhưng không kèm email hay tên của bạn. Xóa tài khoản không xóa các bản ghi này; chúng tự hết hạn sau 14 ngày.
         </p>
       </LegalSection>
 

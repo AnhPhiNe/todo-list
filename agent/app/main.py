@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langgraph.types import Command
+from langsmith import tracing_context
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -62,7 +63,7 @@ from .supabase_auth import (
     verify_user_token,
 )
 from .telemetry import UsageBreakdown, estimate_cost_usd, extract_usage, record_event
-from .tracing import trace_config
+from .tracing import record_decision, trace_config
 
 log = logging.getLogger("nhip.agent")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -189,24 +190,31 @@ PENDING_TTL_S = 30 * 60
 MAX_PENDING_THREADS = 1000
 pending_threads: dict[str, float] = {}
 thread_owners: dict[str, str] = {}
+# mã vết gốc của lượt đang chờ duyệt, để gắn kết quả duyệt vào đúng vết
+thread_runs: dict[str, uuid.UUID] = {}
 resuming_threads: set[str] = set()
+# giữ tham chiếu tới việc nền gắn kết quả duyệt cho tới khi xong
+_background: set[asyncio.Task] = set()
 
 
 def _forget(graph: Any, thread_id: str) -> None:
     pending_threads.pop(thread_id, None)
     thread_owners.pop(thread_id, None)
+    thread_runs.pop(thread_id, None)
     saver = getattr(graph, "checkpointer", None)
     if saver is not None:
         saver.delete_thread(thread_id)
 
 
-def _remember_pending(graph: Any, thread_id: str, owner_id: str | None) -> None:
+def _remember_pending(graph: Any, thread_id: str, owner_id: str | None, run_id: uuid.UUID | None = None) -> None:
     if thread_id not in pending_threads and len(pending_threads) >= MAX_PENDING_THREADS:
         oldest = min(pending_threads, key=lambda k: pending_threads[k])
         _forget(graph, oldest)
     pending_threads[thread_id] = time.time()
     if owner_id:
         thread_owners[thread_id] = owner_id
+    if run_id:
+        thread_runs[thread_id] = run_id
 
 
 def _purge_expired(graph: Any, now: float | None = None) -> None:
@@ -345,7 +353,8 @@ async def _run(
     meter = meter or TurnMeter()
     # Node của LangGraph chạy trong task con, chép ngữ cảnh này nên MeteredModel thấy đúng bộ đếm của lượt.
     current_meter.set(meter)
-    config = trace_config(settings, thread_id, "nhip-turn")
+    run_id = uuid.uuid4()
+    config = trace_config(settings, thread_id, "nhip-turn", run_id)
     t0 = request_start or time.perf_counter()
     first_token_ms = proposal_ms = None
     tool_failures = 0
@@ -438,7 +447,7 @@ async def _run(
         record_event(settings.telemetry_path, turn_rec)
         usage.add(tokens)
         if pending:
-            _remember_pending(graph, thread_id, owner_id)
+            _remember_pending(graph, thread_id, owner_id, run_id)
         else:
             _forget(graph, thread_id)
         completed = True
@@ -656,11 +665,14 @@ async def resume(request: Request, body: ResumeRequest):
     try:
         _purge_expired(graph)
         config = trace_config(settings, body.thread_id, "nhip-resume")
-        state = await graph.aget_state(config)
-        if not state.next:
-            _forget(graph, body.thread_id)
-            return {"ok": False, "error": "Lượt này không còn chờ duyệt."}
-        await graph.ainvoke(Command(resume=[d.model_dump() for d in body.decisions]), config)
+        run_id = thread_runs.get(body.thread_id)
+        # bước duyệt không gọi mô hình: không ghi vết riêng, kết quả duyệt gắn vào vết của lượt (record_decision)
+        with tracing_context(enabled=False):
+            state = await graph.aget_state(config)
+            if not state.next:
+                _forget(graph, body.thread_id)
+                return {"ok": False, "error": "Lượt này không còn chờ duyệt."}
+            await graph.ainvoke(Command(resume=[d.model_dump() for d in body.decisions]), config)
         _forget(graph, body.thread_id)
         accepted = sum(d.accept for d in body.decisions)
         dec_rec = {"ev": "decision", "thread_id": body.thread_id, "accepted": accepted, "total": len(body.decisions)}
@@ -669,6 +681,10 @@ async def resume(request: Request, body: ResumeRequest):
         dec_rec.update(apply_ms=body.apply_ms, proposal_ms=body.proposal_ms)
         log.info(json.dumps(dec_rec, ensure_ascii=False))
         record_event(settings.telemetry_path, dec_rec)
+        if run_id:
+            task = asyncio.create_task(asyncio.to_thread(record_decision, run_id, accepted, len(body.decisions), dec_rec.get("applied")))
+            _background.add(task)
+            task.add_done_callback(_background.discard)
         return {"ok": True, "accepted": accepted}
     finally:
         resuming_threads.discard(body.thread_id)

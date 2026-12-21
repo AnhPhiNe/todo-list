@@ -337,3 +337,18 @@ def test_chat_records_stage_times_and_client_approval(snap, monkeypatch):
         },
     )
     assert recorded[-1]["apply_ms"] == 7 and recorded[-1]["proposal_ms"] == 1500
+
+
+def test_duyet_gan_ket_qua_vao_vet_cua_luot(snap, monkeypatch):
+    """Lượt có đề xuất nhớ mã vết gốc; bước duyệt gắn kết quả vào đúng mã đó rồi quên mã khi xong."""
+    sent = []
+    monkeypatch.setattr(main, "record_decision", lambda run_id, accepted, total, applied: sent.append((run_id, accepted, total, applied)))
+    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    client = TestClient(main.app)
+    body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
+    final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
+    run_id = main.thread_runs[final["thread_id"]]
+    decisions = [{"op_id": "op1", "accept": True, "applied": True}]
+    assert client.post("/agent/resume", json={"thread_id": final["thread_id"], "decisions": decisions}).json()["ok"]
+    assert sent == [(run_id, 1, 1, 1)]
+    assert final["thread_id"] not in main.thread_runs
