@@ -155,6 +155,8 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "date" in want and a.get("date") != want["date"]:
         return False
+    if "date_any" in want and a.get("date") not in want["date_any"]:  # câu đọc được vài nghĩa: nhận đúng các ngày này
+        return False
     if "start" in want and not _in(a.get("start"), want["start"]):
         return False
     if "every_weeks" in want and a.get("every_weeks", 1) != want["every_weeks"]:
