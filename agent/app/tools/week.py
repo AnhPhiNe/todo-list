@@ -116,7 +116,7 @@ class MissedArgs(BaseModel):
 
 class WeekPlanArgs(BaseModel):
     """Xếp hay dời MỘT hoặc nhiều việc có sẵn khi Trợ lý tự chọn giờ (người dùng chỉ nói ngày, buổi, hoặc không nói), một lần gọi
-    cho cả nhóm. Mã chọn giờ: việc gấp và hạn gần trước, không sau hạn chót hay vào ngày nghỉ (trừ user_chose_dates), việc cần
+    cho cả nhóm. Mã chọn giờ: việc gấp và hạn gần trước, không sau hạn chót hay vào ngày nghỉ (trừ user_dated_ids), việc cần
     tập trung vào giờ vàng, cân tải giữa các ngày, không trùng giờ. Việc chưa có giờ được đề xuất xếp; việc đã có giờ (sắp xếp
     lại, việc lỡ) được đề xuất dời.
     Trả về việc đã xếp, việc chưa xếp được kèm lý do, và tải từng ngày. Người dùng nói rõ giờ thì dùng propose_schedule."""
@@ -141,12 +141,12 @@ class WeekPlanArgs(BaseModel):
     busy_today: tuple[Clock, Clock] | None = Field(
         None, description="Khoảng bận mới người dùng nêu rõ hôm nay, ['HH:MM' bắt đầu, 'HH:MM' kết thúc]; không ghi thêm việc lên lịch"
     )
-    user_chose_dates: bool = Field(
-        False,
+    user_dated_ids: list[str] = Field(
+        default_factory=list,
         description=(
-            "true khi chính người dùng nói ngày cho các việc này (vd. 'xếp X vào sáng mai'): không còn chỗ hợp lệ thì vẫn xếp "
+            "id các việc người dùng gọi đích danh kèm ngày (vd. 'xếp X vào sáng mai'): không còn chỗ hợp lệ thì vẫn xếp việc đó "
             "trong ngày họ nói dù sau hạn chót hay vào ngày nghỉ đã nhớ, kèm cờ after_due / breaks_rule. "
-            "false khi bạn tự chọn ngày hay xếp chung cả Hộp việc"
+            "Bỏ trống khi xếp chung (cả Hộp việc, 'các việc học') hay bạn tự chọn ngày"
         ),
     )
 
@@ -337,7 +337,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             continue
         reasons: set[str] = set()
         cands = _find_slots(ctx, a, t, days, gw, fixed, len(tasks) > 1, reasons, relax=False)
-        if not cands and a.user_chose_dates:
+        if not cands and t.id in a.user_dated_ids:
             # ngày người dùng nói là lựa chọn của họ: nới hạn chót và ngày nghỉ (luật giờ vẫn giữ), đề xuất mang cờ
             cands = _find_slots(ctx, a, t, days, gw, fixed, len(tasks) > 1, set(), relax=True)
         if not cands:

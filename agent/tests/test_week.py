@@ -234,9 +234,9 @@ def test_ke_hoach_tuan_van_xep_sat_khi_lich_day(snap):
 
 
 def test_nguoi_dung_chon_ngay_sau_han_thi_van_xep_kem_co(snap):
-    """Người dùng tự nói ngày (user_chose_dates) mà ngày đó đã sau hạn chót: vẫn xếp, gắn after_due, không trả "không xếp
-    được". Không có cờ này (xếp chung cả Hộp việc, mô hình liệt kê đủ id) thì không xếp sau hạn."""
-    cx, r = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"], user_chose_dates=True)
+    """Người dùng gọi đích danh việc kèm ngày (user_dated_ids) mà ngày đó đã sau hạn chót: vẫn xếp, gắn after_due, không trả "không xếp
+    được". Việc không nằm trong user_dated_ids (xếp chung cả Hộp việc) thì không xếp sau hạn."""
+    cx, r = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"], user_dated_ids=["t2"])
     row = by_id(r)["t2"]
     assert row["date"] == "2026-11-26" and row["after_due"] == "2026-11-24" and "user_date_note" in r
     assert cx.ops[0].args["after_due"] == "2026-11-24" and cx.ops[0].risk == "medium"
@@ -244,7 +244,7 @@ def test_nguoi_dung_chon_ngay_sau_han_thi_van_xep_kem_co(snap):
     assert kept and kept[0].args["after_due"] == "2026-11-24"
     _, bulk = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"])
     assert "t2" not in by_id(bulk) and any(u["id"] == "t2" and "hạn" in u["reason"] for u in bulk["unplaced"])
-    _, wide = plan(snap, task_ids=["t2"], user_chose_dates=True)
+    _, wide = plan(snap, task_ids=["t2"], user_dated_ids=["t2"])
     assert by_id(wide)["t2"]["date"] <= "2026-11-24" and "after_due" not in by_id(wide)["t2"]
 
 
@@ -256,7 +256,15 @@ def test_nguoi_dung_chon_ngay_nghi_da_nho_thi_xep_kem_co_breaks_rule(snap):
     sat = "2026-11-28"
     _, strict = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"])
     assert "t7" not in by_id(strict)
-    cx, r = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"], user_chose_dates=True)
+    cx, r = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"], user_dated_ids=["t7"])
     assert by_id(r)["t7"]["date"] == sat and by_id(r)["t7"]["breaks_rule"] == "Thứ 7 nghỉ"
     kept, _ = guard_ops(cx.snap, cx.ops)
     assert kept and kept[0].args["breaks_rule"] == "Thứ 7 nghỉ" and kept[0].risk == "medium"
+
+
+def test_noi_han_chi_ap_cho_viec_duoc_goi_ten(snap):
+    """Xếp chung nhiều việc vào một ngày đã qua hạn của t1, t2: chỉ việc trong user_dated_ids được xếp sau hạn."""
+    day = "2026-11-27"
+    _, r = plan(snap, date_from=day, date_to=day, task_ids=["t1", "t2", "t4"], user_dated_ids=["t2"])
+    placed = by_id(r)
+    assert placed["t2"]["after_due"] == "2026-11-24" and "t4" in placed and "t1" not in placed

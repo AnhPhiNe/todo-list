@@ -49,7 +49,7 @@ ngày, giờ, thời lượng, buổi nêu một lần trong lời nhắc (tham 
 resolve_when, trần ngày, mã thứ) chuyển vào mô tả công cụ; bớt chữ in hoa cho các quyết định cần cân nhắc, giữ cho quy tắc an
 toàn; gộp các chỗ lặp (kế hoạch tuần, dời buổi lặp, chuỗi trùng giờ, ngày kết thúc mặc định).
 v32: sửa theo lần đo gpt-6-luna đầu tiên (21/12), quy tắc chung chứ không theo từng ca: thứ không kèm tuần là ngày gần nhất
-còn tới, "sang hôm khác" thì tự chọn ngày; "xếp/đặt/dời việc X" là việc có sẵn; user_chose_dates cho kế hoạch tuần; chỉ tạo
+còn tới, "sang hôm khác" thì tự chọn ngày; "xếp/đặt/dời việc X" là việc có sẵn; user_dated_ids cho kế hoạch tuần; chỉ tạo
 chuỗi khi người dùng nói lặp, "né/chừa" thì ghi nhớ; dời buổi lặp chưa rõ phạm vi thì hỏi; bận một lần không ghi nhớ; không
 đề xuất xóa hàng loạt.
 """
