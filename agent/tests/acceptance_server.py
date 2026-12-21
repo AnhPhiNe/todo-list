@@ -1,8 +1,8 @@
 """Production-configuration transport for tests/integration/agentAcceptance.test.tsx.
 
 Unlike review_server.py, nothing here is generated: every scenario is a HAND-WRITTEN sequence of model replies, the way a real
-model reads, drafts and closes the turn with finalize_plan. The graph is built by `main.build_agent_graph` itself, so the flags
-are the ones production uses (`require_final_plan=True`). Only the model is scripted, and it is never an OpenAI call.
+model reads, drafts and then answers in its own words. The graph is built by `main.build_agent_graph` itself, so it is the one
+production uses. Only the model is scripted, and it is never an OpenAI call.
 
 Run: python -m tests.acceptance_server <scenario>   (reads [path, body] JSON lines on stdin, writes [status, text] lines).
 """
@@ -33,46 +33,40 @@ def say(text: str) -> AIMessage:
     return AIMessage(text)
 
 
-def finalize(**plan) -> AIMessage:
-    return step(("finalize_plan", {"ready_ids": [], **plan}))
-
-
 def tomorrow(body: dict) -> str:
     return (date.fromisoformat(body["snapshot"]["today"]) + timedelta(days=1)).isoformat()
 
 
-# ---------------------------------------------------------------- same-title tasks need evidence
+# ---------------------------------------------------------------- same-title tasks: the model picks, digits are checked
 
 
-def same_title_ask(body, turn):
+def same_title_guess(body, turn):
     day = tomorrow(body)
     return [
         step(("get_tasks", {"query": "gọi mẹ"})),
-        # two "Gọi mẹ" differ in duration; the user named neither, so picking gm1 is a guess
+        # two "Gọi mẹ" differ in duration and the user named neither: the pick goes through but the card leaves it unticked
         step(("propose_schedule", {"task_id": "gm1", "date": day, "start": "09:00", "user_specified": True})),
-        say("Bạn muốn xếp việc Gọi mẹ 15 phút hay 30 phút lúc 9h sáng mai?"),
+        say("Mình đề xuất gọi mẹ (15 phút) lúc 9:00 sáng mai. Có hai việc Gọi mẹ, bạn xem đúng việc rồi tích nhé."),
     ]
 
 
-def same_title_evidence(body, turn):
+def same_title_numbers(body, turn):
     day = tomorrow(body)
-    evidence = {"duration": 15}
     return [
         step(("get_tasks", {"query": "gọi mẹ"})),
-        step(("propose_schedule", {"task_id": "gm1", "date": day, "start": "09:00", "user_specified": True, "evidence": evidence})),
-        step(("finalize_plan", {"ready_ids": ["op1"]})),
+        step(("propose_schedule", {"task_id": "gm1", "date": day, "start": "09:00", "user_specified": True})),
+        say("Mình đề xuất gọi mẹ 15 phút lúc 9:00 sáng mai."),
     ]
 
 
 def same_title_date(body, turn):
-    move = {"task_id": "b2", "date": "2026-12-14", "start": "09:00", "user_specified": True}
+    move = {"date": "2026-12-14", "start": "09:00", "user_specified": True}
     return [
         step(("get_tasks", {"query": "Nộp báo cáo"})),
-        # no evidence: the model cannot say which of the two it means
-        step(("propose_move", move)),
-        # source date taken from the user's own words ("ngày 12")
-        step(("propose_move", {**move, "evidence": {"date": "2026-12-12"}})),
-        step(("finalize_plan", {"ready_ids": ["op1"]})),
+        # the model picks the wrong twin: the user's "ngày 12" names b2, so the tool refuses b1
+        step(("propose_schedule", {"task_id": "b1", **move})),
+        step(("propose_schedule", {"task_id": "b2", **move})),
+        say("Mình đề xuất dời Nộp báo cáo ngày 12 sang 9:00 ngày 14."),
     ]
 
 
@@ -91,7 +85,7 @@ def rule_wrong_hour(body, turn):
 
 def rule_correct(body, turn):
     rule = {"text": "Không xếp việc sau 21:00", "rule_type": "no_after", "end": "21:00"}
-    return [step(("propose_remember", rule)), step(("finalize_plan", {"ready_ids": ["op1"]}))]
+    return [step(("propose_remember", rule)), say("Mình đề xuất ghi nhớ: không xếp việc sau 21:00.")]
 
 
 # ---------------------------------------------------------------- a time the user never wrote is not "the user's choice"
@@ -102,24 +96,29 @@ def unsaid_time(body, turn):
     # the user wrote 17h; the model marks 18:00 as the user's own choice
     return [
         step(("propose_schedule", {"task_id": "review", "date": day, "start": "18:00", "user_specified": True})),
-        step(("finalize_plan", {"ready_ids": ["op1"]})),
+        say("Mình đề xuất ôn bài lúc 18:00 hôm nay."),
     ]
 
 
-# ---------------------------------------------------------------- several requests, finalize_plan and failures
+# ---------------------------------------------------------------- several requests, withdrawn drafts and failures
 
 
 def two_requests(body, turn):
     day = body["snapshot"]["today"]
     draft = {"title": "Đọc sách", "date": day, "start": "17:00", "duration": 30, "user_specified": True}
-    deferred = [{"title": "Gọi bác An", "reason": "needs_time", "question": "Bạn gọi lúc mấy giờ?"}]
-    return [step(("propose_add_task", draft)), step(("finalize_plan", {"ready_ids": ["op1"], "deferred": deferred}))]
+    return [step(("propose_add_task", draft)), say("Mình đề xuất thêm Đọc sách lúc 17:00 hôm nay. Còn Gọi bác An: bạn gọi lúc mấy giờ?")]
 
 
-def unfinalized(body, turn):
+def withdrawn_draft(body, turn):
     day = body["snapshot"]["today"]
-    draft = {"title": "Đọc sách", "date": day, "start": "17:00", "duration": 30, "user_specified": True}
-    return [step(("propose_add_task", draft)), say("Mình đã soạn việc đọc sách."), say("Mình đã soạn việc đọc sách.")]
+    read = {"title": "Đọc sách", "date": day, "start": "17:00", "duration": 30, "user_specified": True}
+    call = {"title": "Gọi bác An", "duration": 15}
+    # the model drafts both, then takes the untimed call back to ask about it first
+    return [
+        step(("propose_add_task", read), ("propose_add_task", call)),
+        step(("withdraw_pending", {"draft_ids": ["op2"]})),
+        say("Mình đề xuất thêm Đọc sách lúc 17:00 hôm nay. Còn Gọi bác An: bạn gọi lúc mấy giờ?"),
+    ]
 
 
 def repeated_failure(body, turn):
@@ -130,12 +129,7 @@ def repeated_failure(body, turn):
         step(("propose_schedule", {"task_id": "lib", "date": day, "start": "09:00", "user_specified": True}), ("propose_schedule", bad)),
         step(("propose_schedule", bad)),
         step(("propose_schedule", bad)),
-        step(
-            (
-                "finalize_plan",
-                {"ready_ids": ["op1"], "deferred": [{"title": "Gửi email cho thầy", "reason": "needs_target"}]},
-            )
-        ),
+        say("Mình đề xuất gia hạn thẻ thư viện lúc 9:00 sáng mai. Mình chưa tìm thấy việc Gửi email cho thầy, bạn kiểm tra lại tên nhé."),
     ]
 
 
@@ -148,7 +142,7 @@ def yes_after_question(body, turn):
         return [say("Chiều nay bạn còn trống từ 17:00. Bạn có muốn mình xếp Ôn bài lúc 17:00 không?")]
     return [
         step(("propose_schedule", {"task_id": "review", "date": day, "start": "17:00"})),
-        step(("finalize_plan", {"ready_ids": ["op1"]})),
+        say("Mình đề xuất ôn bài lúc 17:00 chiều nay."),
     ]
 
 
@@ -166,20 +160,18 @@ def remember_temporary(body, turn):
         "valid_until": "2026-12-13",
         "label_id": "canhan",
     }
-    return [step(("propose_remember", rule)), step(("finalize_plan", {"ready_ids": ["op1"]}))]
+    return [step(("propose_remember", rule)), say("Mình đề xuất ghi nhớ tạm đến 13/12.")]
 
 
 def complete_twin(body, turn):
-    evidence = {"duration": 15}
-    return [step(("propose_complete", {"task_id": "gm1", "evidence": evidence})), step(("finalize_plan", {"ready_ids": ["op1"]}))]
+    return [step(("propose_complete", {"task_id": "gm1"})), say("Mình đề xuất đánh dấu xong Gọi mẹ (15 phút).")]
 
 
 def withdraw(key: str):
     def script(body, turn):
-        reason = "người dùng bỏ buổi họp"
         return [
-            step(("withdraw_pending", {"pending_ids": [key], "reason": reason})),
-            step(("finalize_plan", {"ready_ids": [], "follow_up": "Mình đã bỏ đề xuất họp. Bạn cần mình xếp gì khác không?"})),
+            step(("withdraw_pending", {"pending_ids": [key]})),
+            say("Mình đã bỏ đề xuất họp. Bạn cần mình xếp gì khác không?"),
         ]
 
     return script
@@ -191,14 +183,14 @@ def plain(body, turn):
 
 
 SCENARIOS: dict[str, Callable[[dict, int], list[AIMessage]]] = {
-    "sameTitleAsk": same_title_ask,
-    "sameTitleEvidence": same_title_evidence,
+    "sameTitleGuess": same_title_guess,
+    "sameTitleNumbers": same_title_numbers,
     "sameTitleDate": same_title_date,
     "ruleWrongHour": rule_wrong_hour,
     "ruleCorrect": rule_correct,
     "unsaidTime": unsaid_time,
     "twoRequests": two_requests,
-    "unfinalized": unfinalized,
+    "withdrawnDraft": withdrawn_draft,
     "repeatedFailure": repeated_failure,
     "yesAfterQuestion": yes_after_question,
     "rememberTemporary": remember_temporary,

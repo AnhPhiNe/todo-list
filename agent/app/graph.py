@@ -10,14 +10,14 @@ import json
 import time
 from typing import Annotated, Any, Protocol, TypedDict
 
-from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
 
 from .budget import BUDGET_STOP_TEXT
-from .guard import card_summary, guard_ops
+from .guard import guard_ops
 from .history import pending_cards, text_of, user_text
 from .messages import bound_schemas, compact_history, prompt_messages
 from .schemas import Op, Snapshot
@@ -37,11 +37,8 @@ class State(TypedDict, total=False):
     ops: list[dict[str, Any]]
     steps: int
     guard_notes: list[str]
-    windows: dict[str, list[list[int]]]
     # mô hình đã rút lại các đề xuất chưa duyệt của lượt trước (withdraw_pending)
     withdraw_pending: bool
-    follow_up: str | None
-    withdrawn_drafts: list[str]
     last_draft_number: int
     tools_ms: float
     guard_ms: float
@@ -61,11 +58,9 @@ def build_graph(
     max_steps: int = 10,
     checkpointer: Any | None = None,
     max_input_bytes: int = 128_000,
-    require_final_plan: bool = False,
     ablate: str | None = None,
 ):
-    """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này.
-    require_final_plan: lượt có bản nháp phải chốt bằng finalize_plan (máy chủ thật và bộ đánh giá đều bật)."""
+    """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này."""
     schemas = bound_schemas()
     bound = model.bind_tools(schemas)
 
@@ -81,13 +76,6 @@ def build_graph(
         if ablate != "context":
             turn = compact_history(turn)
         msgs = prompt_messages(snap, turn, max_steps=max_steps, max_input_bytes=max_input_bytes)
-        if (
-            require_final_plan
-            and (state.get("ops") or state.get("withdrawn_drafts"))
-            and isinstance(turn[-1], AIMessage)
-            and not turn[-1].tool_calls
-        ):
-            msgs.append(SystemMessage("Chốt bản nháp bằng finalize_plan. Chỉ chọn op_id đã sẵn sàng; phần cần hỏi đưa vào follow_up."))
         resp = await bound.ainvoke(msgs)
         return {"messages": [resp], "steps": state.get("steps", 0) + 1}
 
@@ -96,10 +84,8 @@ def build_graph(
         ctx = Ctx(
             snap=view(state),
             ops=[Op.model_validate(o) for o in state.get("ops", [])],
-            windows=dict(state.get("windows") or {}),
             user_message=user_text(state["messages"]),
             withdraw_pending=bool(state.get("withdraw_pending")),
-            withdrawn_drafts=list(state.get("withdrawn_drafts", [])),
             last_draft_number=state.get("last_draft_number", 0),
             pending_cards=pending_cards(state["messages"]),
             withdrawn_ids=list(state.get("withdrawn_ids", [])),
@@ -110,9 +96,7 @@ def build_graph(
         for call in calls:
             name, args = call["name"], call.get("args") or {}
             signature = hashlib.sha256(json.dumps([name, args], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
-            if name == "finalize_plan" and len(calls) != 1:
-                result = {"error": "Gọi finalize_plan riêng sau khi đã có kết quả của mọi công cụ.", "error_code": "INVALID_ARGUMENT"}
-            elif failures.get(signature, 0) >= 2:
+            if failures.get(signature, 0) >= 2:
                 result = {
                     "error": "Lời gọi này đã lỗi hai lần. Đừng gọi lại: hỏi người dùng hoặc trả lời bằng những gì đã có.",
                     "error_code": "REPEATED_ERROR",
@@ -129,29 +113,14 @@ def build_graph(
             "withdrawn_ids": ctx.withdrawn_ids,
             "tools_ms": state.get("tools_ms", 0) + 1000 * (time.perf_counter() - started),
             "ops": [o.model_dump() for o in ctx.ops],
-            "windows": ctx.windows,
             "withdraw_pending": ctx.withdraw_pending,
-            "withdrawn_drafts": ctx.withdrawn_drafts,
-            "follow_up": ctx.follow_up,
             "last_draft_number": ctx.last_draft_number,
         }
 
     def route(state: State) -> str:
         last = state["messages"][-1]
-        calls = getattr(last, "tool_calls", [])
-        if len(calls) == 1 and calls[0]["name"] == "finalize_plan":
-            return "tools"
         if isinstance(last, AIMessage) and last.tool_calls and state.get("steps", 0) < max_steps:
             return "tools"
-        if (
-            require_final_plan
-            and (state.get("ops") or state.get("withdrawn_drafts"))
-            and text_of(last.content) != BUDGET_STOP_TEXT
-            and state.get("steps", 0) < max_steps
-        ):
-            previous = state["messages"][-2]
-            if not isinstance(previous, AIMessage) or previous.tool_calls:
-                return "plan"
         return "guard"
 
     def guard(state: State) -> dict[str, Any]:
@@ -159,18 +128,17 @@ def build_graph(
         ops = [Op.model_validate(o) for o in state.get("ops", [])]
         snap = view(state)
         messages = state["messages"]
-        kept, notes = guard_ops(snap, ops, state.get("windows"), user_text(messages))
+        kept, notes = guard_ops(snap, ops, user_text(messages))
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
         last = messages[-1]
         answered = isinstance(last, AIMessage) and not last.tool_calls
-        withdrawn = ["Bản nháp đã rút:", *state["withdrawn_drafts"]] if state.get("withdrawn_drafts") else []
-        if state.get("follow_up") is not None:
-            # finalize_plan chose what reaches the card; code writes the summary from the surviving drafts
-            update["messages"] = [AIMessage("\n".join(card_summary(snap, kept, notes, withdrawn, state["follow_up"])))]
-        elif require_final_plan and (ops or state.get("withdrawn_drafts")):
+        if answered and text_of(last.content) == BUDGET_STOP_TEXT:
+            # hết ngân sách giữa lượt: mô hình chưa kịp nói gì về các bản nháp, không đưa thẻ dở dang cho người dùng
             update["ops"] = []
-            if text_of(last.content) != BUDGET_STOP_TEXT:
-                update["messages"] = [AIMessage("\n".join([UNSETTLED_TEXT, *withdrawn]))]
+        elif answered and notes:
+            # câu trả lời do mô hình viết trước khi mã kiểm lại: báo phần đã bị bỏ khỏi thẻ (cùng id nên thay đúng câu đó)
+            note = DROPPED_ALL_TEXT if not kept else DROPPED_SOME_TEXT
+            update["messages"] = [AIMessage(f"{text_of(last.content).rstrip()}\n\n{note}", id=last.id)]
         elif not answered:
             # hết số bước mà mô hình vẫn muốn gọi tiếp (hoặc lượt dừng ở kết quả công cụ): dừng gọn, không để câu trả lời trống
             n = len(kept)
@@ -196,15 +164,12 @@ def build_graph(
     g.add_node("guard", guard)
     g.add_node("approve", approve)
     g.add_edge(START, "plan")
-    g.add_conditional_edges("plan", route, {"tools": "tools", "guard": "guard", "plan": "plan"})
-    g.add_conditional_edges(
-        "tools",
-        lambda s: "guard" if s.get("follow_up") is not None or s["steps"] >= max_steps else "plan",
-        {"guard": "guard", "plan": "plan"},
-    )
+    g.add_conditional_edges("plan", route, {"tools": "tools", "guard": "guard"})
+    g.add_conditional_edges("tools", lambda s: "guard" if s["steps"] >= max_steps else "plan", {"guard": "guard", "plan": "plan"})
     g.add_conditional_edges("guard", route_after_guard, {"approve": "approve", END: END})
     g.add_edge("approve", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 
 
-UNSETTLED_TEXT = "Mình chưa chốt được phương án ở lượt này. Bạn muốn ưu tiên việc nào trước?"
+DROPPED_SOME_TEXT = "Lưu ý: một số đề xuất không còn hợp lệ khi kiểm lại nên đã được bỏ khỏi thẻ."
+DROPPED_ALL_TEXT = "Lưu ý: khi kiểm lại, các đề xuất này không còn hợp lệ nên chưa có gì để duyệt. Bạn nhắn lại để mình xếp lại nhé."

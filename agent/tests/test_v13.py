@@ -6,6 +6,7 @@ from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC
 from app.schemas import Snapshot, Task, TaskSeries
 from app.tools import SERIES_DEFAULT_WEEKS, Ctx, default_series_until, run_tool
+from tests.helpers import mins
 
 SUN, MON, TUE, WED = "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25"
 
@@ -136,22 +137,22 @@ def test_gio_muon_nguoi_dung_chon_duoc_de_xuat_kem_nhac():
 def test_khung_toi_khong_chan_gio_muon_nguoi_dung_noi_ro():
     books = Task(id="b", title="Đọc sách", label_id="canhan", duration=30, status="inbox")
     ctx = Ctx(snap(tasks=[books]))
-    run_tool(ctx, "resolve_when", {"days_ahead": 1, "period": "toi", "apply_to_day": True})
     # tự tìm thì vẫn trong 18:00–22:00
-    slots = run_tool(ctx, "find_free_slots", {"date": MON, "duration": 30})
-    assert max(slots["suggested_starts_min"]) <= 1290
-    assert run_tool(ctx, "propose_schedule", {"task_id": "b", "date": MON, "start": 1350})["ok"]
-    assert guard_ops(ctx.snap, ctx.ops, ctx.windows)[1] == []
+    slots = run_tool(ctx, "find_free_slots", {"date": MON, "duration": 30, "period": "toi"})
+    assert max(mins(slots["suggested_starts"])) <= 1290
+    args = {"task_id": "b", "date": MON, "start": 1350, "task_period": "toi", "user_specified": True}
+    assert run_tool(ctx, "propose_schedule", args)["ok"]
+    assert guard_ops(ctx.snap, ctx.ops)[1] == []
     # người dùng tự đặt khung muộn: tìm được tới 24:00
     late = run_tool(Ctx(snap()), "find_free_slots", {"date": MON, "duration": 60, "earliest": 1320, "latest": 1440})
-    assert late["suggested_starts_min"][0] == 1320
+    assert mins(late["suggested_starts"])[0] == 1320
 
 
 # ------------------------------------------------------------------ lời nhắc v13
 
 
 def test_loi_nhac_v13():
-    assert PROMPT_VERSION == "v29.3"
+    assert PROMPT_VERSION == "v30"
     assert "propose_reschedule_series" in STATIC and f"{SERIES_DEFAULT_WEEKS} lần lặp" in STATIC
     assert "chưa duyệt" in STATIC and "MỘT lần" in STATIC
     assert "00:00–24:00" in STATIC and "8:00–22:00" in STATIC

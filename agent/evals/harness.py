@@ -92,7 +92,6 @@ class Run:
     outcome: str = ""  # "dung" | "hoi" | "sai", xem classify()
     split: str = ""
     variant: str = "full"
-    windows: dict[str, list[list[int]]] = field(default_factory=dict)
     trial: int = 0  # lần chạy thứ mấy của cùng ca (run.py --repeat), để tính pass^k
 
     @property
@@ -321,7 +320,6 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
     graph = build_graph(
         model,
         max_steps=max_steps,
-        require_final_plan=True,
         ablate=ablate,
     )
     cfg = {"configurable": {"thread_id": case["id"]}}
@@ -367,7 +365,6 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
         written,
     )
     run.model_calls = st.get("steps", 0)
-    run.windows = st.get("windows") or {}
     run.split = case.get("split", "")
     run.variant = ablate
     run.tools_ms = round(st.get("tools_ms", 0), 2)

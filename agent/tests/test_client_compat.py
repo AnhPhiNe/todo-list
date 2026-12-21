@@ -165,7 +165,7 @@ def test_keyed_withdraw_leaves_the_legacy_boolean_off_so_only_named_rows_close()
 
 
 def test_old_resume_decisions_are_accepted_and_counted():
-    chat = Chat("sameTitleEvidence", MOMS)
+    chat = Chat("sameTitleNumbers", MOMS)
     turn = chat.say("Xếp gọi mẹ 15 phút lúc 9h sáng mai")
     assert len(turn.ops) == 1
     old = {"thread_id": turn.final["thread_id"], "decisions": [{"op_id": turn.ops[0]["id"], "accept": True}]}
@@ -174,7 +174,7 @@ def test_old_resume_decisions_are_accepted_and_counted():
 
 
 def test_every_field_the_old_client_reads_is_still_in_the_stream():
-    chat = Chat("sameTitleEvidence", MOMS)
+    chat = Chat("sameTitleNumbers", MOMS)
     turn = chat.say("Xếp gọi mẹ 15 phút lúc 9h sáng mai")
     assert {"text", "thread_id", "tokens", "ms", "pending"} <= set(turn.final)
     assert {"id", "type", "args", "preview", "risk"} <= set(turn.ops[0])
@@ -184,7 +184,7 @@ def test_every_field_the_old_client_reads_is_still_in_the_stream():
 
 
 def test_new_only_final_fields_are_absent_unless_used():
-    turn = Chat("sameTitleEvidence", MOMS).say("Xếp gọi mẹ 15 phút lúc 9h sáng mai")
+    turn = Chat("sameTitleNumbers", MOMS).say("Xếp gọi mẹ 15 phút lúc 9h sáng mai")
     assert "confirm" not in turn.final and "withdrawn" not in turn.final and "withdraw_pending" not in turn.final
 
 

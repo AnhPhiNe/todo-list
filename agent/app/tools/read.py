@@ -98,9 +98,10 @@ PERIOD_FIELD_DESC = "buổi người dùng nói khi KHÔNG nói giờ cụ thể
 
 
 class FindFreeSlotsArgs(BaseModel):
-    """Tìm giờ trống, né việc, Google, luật và nháp. period chỉ lọc lần tìm này. Dùng task_period để ràng buộc khi đề xuất."""
+    """Tìm giờ trống trong một ngày, đã né việc, giờ bận Google, luật đã nhớ và các đề xuất của lượt này. Dùng cho việc mới
+    hoặc khi người dùng hỏi giờ rảnh; xếp việc có sẵn mà Trợ lý tự chọn giờ thì dùng propose_week_plan."""
 
-    label_id: str | None = None
+    label_id: str | None = Field(None, description="nhãn của việc cần xếp: luật đã nhớ theo nhãn được áp")
     date: str = Field(description="YYYY-MM-DD")
     duration: Duration = Field(description=DURATION_DESC)
     period: Period | None = Field(None, description=PERIOD_FIELD_DESC)
@@ -109,13 +110,18 @@ class FindFreeSlotsArgs(BaseModel):
 
 
 class StatsArgs(BaseModel):
-    """Tổng, trung bình, nhãn, số ngày đạt mục tiêu tập trung. Giờ vàng đã có trong bối cảnh."""
-
     days: Literal[7, 30] = Field(7, description="số ngày nhìn lại")
 
 
 class EmptyArgs(BaseModel):
     pass
+
+
+class ReviewArgs(BaseModel):
+    """Nhìn lại: số liệu tập trung (tổng, trung bình, nhãn, số ngày đạt mục tiêu), thói quen (tuần này, chuỗi, tỉ lệ 30 ngày)
+    và mục tiêu (tiến độ, chặng hiện tại). Cùng cách tính với các trang của app. Giờ vàng đã có trong bối cảnh."""
+
+    days: Literal[7, 30] = Field(7, description="số ngày nhìn lại cho phần tập trung")
 
 
 class ResolveWhenArgs(BaseModel):
@@ -146,7 +152,6 @@ class ResolveWhenArgs(BaseModel):
         description="khoảng ngày: week = cả tuần, workdays = thứ 2–6, weekend = thứ 7–Chủ nhật (dùng weeks_ahead), days = n_days ngày",
     )
     n_days: int | None = Field(None, ge=1, le=31, description="số ngày của span days, tính cả ngày đầu (mặc định bắt đầu hôm nay)")
-    apply_to_day: bool = Field(False, description="Chỉ bật khi người dùng giới hạn mọi việc của ngày vào buổi này")
     period: Period | None = Field(None, description=PERIOD_FIELD_DESC)
     start: Clock | None = Field(None, description=CLOCK_DESC)
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM'; nửa đêm cuối ngày là '24:00'")
@@ -302,13 +307,13 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
 
 
 SAME_TITLE_NOTE = (
-    "Việc cùng same_title_group trùng tên nhau: chọn một việc thì truyền evidence (ngày/giờ/thời lượng/nhãn/hạn hiện có "
-    "mà người dùng nói về việc đó); chưa rõ thì hỏi lại."
+    "Việc cùng same_title_group trùng tên nhau: chọn đúng việc người dùng nói tới (ngày, giờ, thời lượng, nhãn, hạn); "
+    "câu không chỉ ra việc nào thì hỏi lại, kèm ngày giờ từng việc."
 )
 
 
 def _mark_same_title(ctx: Ctx, tasks: list[Task], rows: list[dict[str, Any]]) -> bool:
-    """Gắn same_title_group cho ứng viên có việc cùng tên khác ngày giờ, thời lượng hay nhãn (cần evidence khi chọn)."""
+    """Gắn same_title_group cho ứng viên có việc cùng tên khác ngày giờ, thời lượng hay nhãn."""
     groups: dict[str, str] = {}
     for t, row in zip(tasks, rows, strict=False):
         if t.status != "done" and distinct_peers(ctx, t):
@@ -381,16 +386,11 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         return tool_error("INVALID_ARGUMENT", "Ngày không hợp lệ, dùng YYYY-MM-DD.")
     if d < ctx.today:
         return tool_error("INVALID_ARGUMENT", "Ngày đã qua.")
-    # A search narrows this query only. Explicit day-wide constraints live in ctx.windows.
-    wins = ctx.windows.get(a.date, [])
     earliest, latest = a.earliest, a.latest
     if a.period:
         lower, upper = PERIODS[a.period]
         earliest = max(lower, earliest) if earliest is not None else lower
         latest = min(upper, latest) if latest is not None else upper
-    elif wins:
-        earliest = min(w[0] for w in wins) if earliest is None else earliest
-        latest = max(w[1] for w in wins) if latest is None else latest
     frm = max(earliest_today(ctx, a.date), earliest if earliest is not None else GRID_START)
     to = GRID_END if latest is None else min(GRID_END, latest)
     off = memory.day_off(ctx.snap.memories, a.date, a.label_id)
@@ -406,15 +406,12 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
             if m.id != off.id
         ]
         busy = sorted(busy_events(ctx, a.date) + calendar_busy(ctx, a.date) + rules, key=lambda e: (e.start, -e.duration))
-    if wins:
-        allowed = [Ev("allowed", "", a.date, lo, hi - lo, False) for lo, hi in wins]
-        busy += [Ev("outside", "", a.date, lo, hi - lo, False) for lo, hi in free_slots(allowed, frm, to, min_len=1) if hi > lo]
     slots = free_slots(busy, frm, to, min_len=a.duration)
 
     # Rank preferred hours without excluding starts that cross a preference boundary.
     def suggestions(gap: int, step: int) -> list[int]:
         bounds = [(frm, to)]
-        if not wins and not a.period:
+        if not a.period:
             preferred = memory.preferred_window(ctx.snap.memories, a.date, a.label_id)
             # An explicit early start ("từ 6h30") is the user's own daytime; a cutoff alone still ranks 8:00 first.
             day_from = frm if earliest is not None else DEFAULT_EARLIEST
@@ -447,9 +444,7 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
             "day": day_label(a.date, ctx.today),
             "free_slots": [{"from": fmt_clock(x), "to": fmt_clock(y), "minutes": y - x} for x, y in slots],
             "suggested_starts": [fmt_clock(x) for x in starts],
-            "suggested_starts_min": starts,
             "spaced_starts": [fmt_clock(x) for x in spaced],
-            "spaced_starts_min": spaced,
             "note": note,
         }
         | ({"memory_rules_applied": rules_used} if rules_used else {})
@@ -559,7 +554,7 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
         out["external_busy"] = [{"start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration)} for e in external]
     if google_conflicts:
         out["google_conflicts"] = google_conflicts
-        out["google_note"] = "Các việc này trùng giờ bận Google Calendar: báo người dùng và gợi ý dời (propose_move)."
+        out["google_note"] = "Các việc này trùng giờ bận Google Calendar: báo người dùng và gợi ý dời (propose_schedule)."
     if off:
         out["day_off"] = off.text
     if rules_used:
@@ -778,13 +773,6 @@ def get_goals(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
     return {"goals": out}
 
 
-def _remember_window(ctx: Ctx, day: str, window: tuple[int, int]) -> None:
-    """Buổi người dùng nói cho một ngày (mô hình điền period): mọi đề xuất cho ngày đó phải nằm trong khung."""
-    wins = ctx.windows.setdefault(day, [])
-    if list(window) not in wins:
-        wins.append(list(window))
-
-
 def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
     out: dict[str, Any] = {}
     notes: list[str] = []
@@ -843,14 +831,6 @@ def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
             notes.append("Đã có giờ cụ thể nên không áp khung buổi.")
         else:
             out["window"] = [fmt_clock(PERIODS[a.period][0]), fmt_clock(PERIODS[a.period][1])]
-            days = [out["date"]] if out.get("date") else []
-            if out.get("date_from"):
-                d0, d1 = date.fromisoformat(out["date_from"]), date.fromisoformat(out["date_to"])
-                days = [(d0 + timedelta(days=i)).isoformat() for i in range((d1 - d0).days + 1)]
-            if days and a.apply_to_day:
-                for day in days:
-                    _remember_window(ctx, day, PERIODS[a.period])
-                notes.append("Đã nhớ khung buổi cho ngày này: find_free_slots tự tìm trong khung, đề xuất ngoài khung bị từ chối.")
     if not out:
         return tool_error("INVALID_ARGUMENT", "Chưa có gì để tính: điền ngày (weekday, days_ahead, day_of_month, date), span, hoặc giờ.")
     if notes:
@@ -869,3 +849,12 @@ def _day_from(ctx: Ctx, a: ResolveWhenArgs):  # noqa: ANN202
         month=a.month,
         month_offset=a.month_offset,
     )
+
+
+def get_review(ctx: Ctx, a: ReviewArgs) -> dict[str, Any]:
+    """Một lần gọi cho câu hỏi nhìn lại: tập trung, thói quen và mục tiêu."""
+    return {
+        "focus": get_focus_stats(ctx, StatsArgs(days=a.days)),
+        **get_habits(ctx, EmptyArgs()),
+        "goals": get_goals(ctx, EmptyArgs())["goals"],
+    }

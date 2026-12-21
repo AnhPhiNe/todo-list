@@ -28,7 +28,7 @@ from ..schemas import Task
 from ..timeparse import (
     PERIODS,
 )
-from .base import MAX_OPS, TASK_ID_DESC, Ctx, tool_error
+from .base import MAX_OPS, TASK_ID_DESC, Clock, Ctx, tool_error
 from .common import (
     busy_events,
     check_slot,
@@ -42,7 +42,7 @@ from .common import (
     search_busy,
 )
 from .read import app_unscheduled_ids, golden_label, golden_window, is_unscheduled
-from .selection import Evidence, peer_args, plan_group, task_detail
+from .selection import peer_args, plan_group, task_detail
 
 MAX_PLAN_DAYS = 14
 PERIOD_DESC = "chỉ xếp trong buổi này: " + ", ".join(f"{k} {fmt_clock(s)}–{fmt_clock(e)}" for k, (s, e) in PERIODS.items())
@@ -67,19 +67,18 @@ def _window_attempts(
     t: Task,
     gw: tuple[int, int] | None,
     fixed: tuple[int, int] | None,
-    user_windows: list[tuple[int, int]],
     spread: bool,
 ) -> list[tuple[int, int, int, bool]]:
     """Danh sách (w0, w1, gap, in_golden): ưu tiên chừa 15 phút và rải đều sang buổi còn thoáng; lịch dày mới sát giờ."""
-    if fixed or user_windows:
-        windows = [(start, end, False) for start, end in ([fixed] if fixed else user_windows)]
+    if fixed:
+        windows = [(fixed[0], fixed[1], False)]
     else:
         windows = [(gw[0], gw[1], True)] if gw and needs_focus(t) else []
         if spread and not t.urgent:
             windows.extend((start, end, False) for start, end in sorted(DAY_BANDS, key=lambda band: _band_load(busy, band)))
         windows.append((DEFAULT_EARLIEST, DAY_END, False))
     attempts = [(start, end, gap, golden) for gap in (PLAN_GAP, 0) for start, end, golden in windows]
-    if not fixed and not user_windows:
+    if not fixed:
         attempts.extend((lo, hi, 0, False) for lo, hi in FALLBACK_WINDOWS)
     return attempts
 
@@ -131,10 +130,9 @@ class WeekPlanArgs(BaseModel):
         description=f"trần phút bận mỗi ngày (gồm giờ bận Google); tăng tới {HARD_DAY_CAP} khi người dùng muốn xếp dày hơn",
     )
     use_golden: bool = Field(True, description="đặt việc cần tập trung vào giờ vàng nếu còn trống; false khi người dùng không cần giờ vàng")
-    busy_today: tuple[int, int] | None = Field(
-        None, description="Khoảng bận mới người dùng nêu rõ hôm nay, [phút bắt đầu, phút kết thúc]; không ghi thêm việc lên lịch"
+    busy_today: tuple[Clock, Clock] | None = Field(
+        None, description="Khoảng bận mới người dùng nêu rõ hôm nay, ['HH:MM' bắt đầu, 'HH:MM' kết thúc]; không ghi thêm việc lên lịch"
     )
-    evidence: dict[str, Evidence] | None = Field(None, description="theo id việc")
 
 
 # ------------------------------------------------------------------ công cụ
@@ -282,9 +280,8 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             if day == ctx.snap.today and a.busy_today:
                 start, end = a.busy_today
                 busy.append(Ev("busy-today", "Bận theo yêu cầu", day, start, end - start, False))
-            user_windows = [(w[0], w[1]) for w in ctx.windows.get(day, [])]
-            attempts = _window_attempts(busy, t, gw, fixed, user_windows, len(tasks) > 1)
-            if not fixed and not user_windows:
+            attempts = _window_attempts(busy, t, gw, fixed, len(tasks) > 1)
+            if not fixed:
                 preferred = memory.preferred_window(ctx.snap.memories, day, t.label_id)
                 if preferred:
                     attempts.insert(0, (*preferred, PLAN_GAP, False))
@@ -317,15 +314,15 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         moving = t.status == "scheduled" and t.start is not None
         args = {"task_id": t.id, "title": t.title, "date": day, "start": s, "duration": t.duration}
         if moving:
-            args |= {"original_date": t.date, "original_start": t.start}  # điều kiện tiên quyết như propose_move
+            args |= {"original_date": t.date, "original_start": t.start}  # điều kiện tiên quyết như khi dời một việc
         elif t.date:
             args["original_date"] = t.date  # như propose_schedule: chỉ để thẻ ghi ngày việc đang nằm
         if t.repeat_series_id and t.repeat_on:
-            # như propose_move: app cần hai trường này để tạo bản ghi riêng cho buổi lặp trước khi dời
+            # như khi dời một việc: app cần hai trường này để tạo bản ghi riêng cho buổi lặp trước khi dời
             args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}
         # group: kế hoạch chọn cả nhóm việc cùng tên; guard_ops phát lại kiểm tra chọn việc theo cờ này
         group = plan_group(ctx, t, chosen)
-        args |= peer_args(ctx, t, (a.evidence or {}).get(t.id)) | {"group": group}
+        args |= peer_args(ctx, t) | {"group": group}
         op = new_op(
             ctx,
             "move" if moving else "schedule",

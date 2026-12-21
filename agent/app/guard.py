@@ -8,11 +8,9 @@ from datetime import date
 from typing import Any
 
 from . import memory
-from .scheduling import DAY_END, fmt_clock
 from .schemas import Memory, Op, Snapshot
 from .tools import (
     BY_NAME,
-    DEFAULT_EARLIEST,
     FLAG_KEYS,
     LONG_DURATION,
     MAX_DURATION,
@@ -83,7 +81,6 @@ def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
 def _validate_ops(
     snap: Snapshot,
     ops: list[Op],
-    windows: dict[str, list[list[int]]] | None,
     user_message: str,
     slots: dict[str, set[tuple[str, int, int]]],
 ) -> tuple[list[Op], list[str]]:
@@ -94,7 +91,7 @@ def _validate_ops(
     long_duration) được tính lại ở đây, không tin cờ có sẵn. Trùng giờ và quá tải chỉ được thành cờ khi đề xuất đánh dấu
     user_specified (người dùng nói rõ giờ đó, và giờ đó có trong chữ số họ gõ); còn lại vẫn là lỗi.
     """
-    ctx = Ctx(snap=snap, windows=windows or {}, user_message=user_message)
+    ctx = Ctx(snap=snap, user_message=user_message)
     kept: list[Op] = []
     notes: list[str] = []
     seen_tasks: set[str] = set()
@@ -113,9 +110,7 @@ def _validate_ops(
         if op.type not in OP_TYPES:
             err = "loại đề xuất không được phép"
         elif op.type in SERIES_OPS or op.type == "update_series":
-            trial = Ctx(
-                snap=snap, ops=list(ctx.ops), windows=ctx.windows, user_message=user_message, reviewed_slots=slots.setdefault(op.id, set())
-            )
+            trial = Ctx(snap=snap, ops=list(ctx.ops), user_message=user_message, reviewed_slots=slots.setdefault(op.id, set()))
             name = f"propose_{op.type}"
             # Stored ops also carry preview flags and original values. Only replay tool input fields.
             result = run_tool(trial, name, {key: value for key, value in a.items() if key in BY_NAME[name].args.model_fields})
@@ -149,7 +144,7 @@ def _validate_ops(
             if not err and t:
                 # bất biến 1 và 3 phát lại trên ảnh chụp sạch: kế hoạch tuần mang cờ group (chọn cả nhóm cùng tên)
                 kind = "plan" if "group" in a else op.type
-                found = target_error(ctx, kind, t.id, a.get("evidence"), a.get("group") is True, destination_of(op.type, a))
+                found = target_error(ctx, kind, t.id, a.get("group") is True, destination_of(op.type, a))
                 err = found["error"] if found else None
             if not err and t:
                 task_seen = t.id
@@ -159,7 +154,7 @@ def _validate_ops(
             err, t = update_task_error(ctx, a)
             if not err and t and t.id in seen_tasks:
                 err = "hai đề xuất cho cùng một việc"
-            if not err and t and (found := target_error(ctx, "update_task", t.id, a.get("evidence"), False, destination_of(op.type, a))):
+            if not err and t and (found := target_error(ctx, "update_task", t.id, False, destination_of(op.type, a))):
                 err = found["error"]
             if not err and t:
                 a = _with_peers(ctx, a, t)
@@ -255,12 +250,11 @@ def _validate_ops(
 def guard_ops(
     snap: Snapshot,
     ops: list[Op],
-    windows: dict[str, list[list[int]]] | None = None,
     user_message: str = "",
 ) -> tuple[list[Op], list[str]]:
     # Reuse the exact occurrence intervals visited by validation; never replay the full plan per rule.
     slots: dict[str, set[tuple[str, int, int]]] = {}
-    kept, notes = _validate_ops(snap, ops, windows, user_message, slots)
+    kept, notes = _validate_ops(snap, ops, user_message, slots)
     rules = [Memory.model_validate({**op.args, "id": op.id}) for op in kept if op.type == "remember" and op.args.get("rule")]
     if not rules:
         return kept, notes
@@ -286,27 +280,3 @@ def guard_ops(
         if op.id in incompatible:
             kept[index] = op.model_copy(update={"args": {**op.args, "incompatible_with": incompatible[op.id]}, "risk": "medium"})
     return kept, notes
-
-
-def card_summary(snap: Snapshot, kept: list[Op], notes: list[str], withdrawn: list[str], follow_up: str) -> list[str]:
-    """Câu trả lời của lượt có finalize_plan: mã viết từ các đề xuất còn lại sau guard, rồi tới phần mô hình cần hỏi."""
-    summary = [f"Chờ bạn duyệt {len(kept)} đề xuất:"] + [f"• {op.preview}" for op in kept] if kept else []
-    if snap.now_minutes < 360:
-        days = sorted({op.args["date"] for op in kept if op.args.get("date")})
-        if days:
-            summary.append("Ngày áp dụng: " + ", ".join(date.fromisoformat(day).strftime("%d/%m") for day in days))
-    if any(op.args.get("remind_before") is not None and op.args["remind_before"] >= 0 for op in kept):
-        summary.append("Để nhận lời nhắc, hãy bật Thông báo trong Cài đặt.")
-    for rule in dict.fromkeys(op.args.get("breaks_rule") for op in kept):
-        if rule:
-            summary.append(f"Có đề xuất trái luật đã nhớ: {rule}. Chỉ tích mục này nếu bạn muốn ngoại lệ.")
-    if any(op.type in ("schedule", "move", "add_task") and op.args.get("off_hours") and not op.args.get("user_specified") for op in kept):
-        summary.append(f"Giờ gợi ý ngoài {fmt_clock(DEFAULT_EARLIEST)}–{fmt_clock(DAY_END)} cần bạn tự chọn trước khi duyệt.")
-    if notes:
-        summary.append("Một số mục không còn hợp lệ nên đã được bỏ khỏi thẻ.")
-    if any(op.args.get("incompatible_with") for op in kept):
-        summary.append("Có việc trái luật ghi nhớ trong cùng lượt. Chọn luật hoặc chọn việc; hai mục này không áp cùng nhau.")
-    summary.extend(withdrawn)
-    if follow_up:
-        summary.append(follow_up)
-    return summary

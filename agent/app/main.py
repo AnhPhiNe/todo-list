@@ -222,7 +222,6 @@ def build_agent_graph(model: Any) -> Any:
         MeteredModel(model),
         max_steps=settings.max_steps,
         max_input_bytes=settings.max_model_input_bytes,
-        require_final_plan=True,
     )
 
 

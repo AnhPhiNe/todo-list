@@ -10,6 +10,7 @@ from app.llm import ScriptedModel
 from app.schemas import BusyBlock, Memory, Op, Rule
 from app.telemetry import UsageBreakdown, estimate_cost_usd, extract_usage, record_event
 from app.tools import Ctx, run_tool
+from tests.helpers import mins
 
 TODAY = "2026-11-22"
 TOMORROW = "2026-11-23"
@@ -25,7 +26,7 @@ def test_google_busy_blocks_slot_search_and_guard(snap):
     brief = run_tool(ctx, "get_day_brief", {"date": TOMORROW})
     assert brief["external_busy"] == [{"start": "09:00", "end": "10:00"}]
     slots = run_tool(ctx, "find_free_slots", {"date": TOMORROW, "earliest": 540, "duration": 30})
-    assert slots["suggested_starts_min"][0] == 600
+    assert mins(slots["suggested_starts"])[0] == 600
     op = Op(id="blocked", type="add_task", args={"title": "Việc mới", "date": TOMORROW, "start": 555, "duration": 30}, preview="Đề xuất")
     kept, notes = guard_ops(s, [op])
     assert kept == []

@@ -23,34 +23,33 @@ def script(body):
         return [
             tool_calls("get_tasks", [{"query": "slide"}]),
             tool_calls("propose_week_plan", [{"task_ids": ["one", "two"], "date_from": "2026-12-11", "date_to": "2026-12-11"}]),
-            tool_calls("finalize_plan", [{"ready_ids": ["op1", "op2"]}]),
+            AIMessage("Mình đề xuất như thẻ bên dưới."),
         ]
     if body["message"].startswith("Xếp tự động"):
         return [
             tool_calls("propose_week_plan", [{"task_ids": ["night"], "date_from": "2026-12-11", "date_to": "2026-12-11"}]),
-            tool_calls("finalize_plan", [{"ready_ids": ["op1"]}]),
+            AIMessage("Mình đề xuất như thẻ bên dưới."),
         ]
     if body["message"].startswith("Xếp Báo cáo cuối kỳ"):
         return [
             tool_calls("get_tasks", [{"query": "Báo cáo cuối kỳ"}]),
             tool_calls("propose_schedule", [{"task_id": "buried", "date": day, "start": "17:00"}]),
-            tool_calls("finalize_plan", [{"ready_ids": ["op1"]}]),
+            AIMessage("Mình đề xuất như thẻ bên dưới."),
         ]
     if body["message"].startswith("Lên lịch đọc"):
         draft = {"title": "Đọc sách", "date": day, "start": "17:00", "duration": 90}
-        deferred = [{"title": "Gọi bác An", "reason": "needs_time", "question": "Bạn gọi lúc mấy giờ?"}]
-        return [tool_calls("propose_add_task", [draft]), tool_calls("finalize_plan", [{"ready_ids": ["op1"], "deferred": deferred}])]
+        return [tool_calls("propose_add_task", [draft]), AIMessage("Mình đề xuất đọc sách lúc 17:00. Còn Gọi bác An: bạn gọi lúc mấy giờ?")]
     if body["message"].startswith("Thêm họp Delta"):
         meeting = {"title": "Họp Delta", "date": day, "start": "17:00"}
         return [
             tool_calls("propose_add_task", [{**meeting, "duraton": 90}]),
             tool_calls("propose_add_task", [{**meeting, "duration": 90}]),
-            tool_calls("finalize_plan", [{"ready_ids": ["op1"]}]),
+            AIMessage("Mình đề xuất như thẻ bên dưới."),
         ]
     if body["message"].startswith("Thêm Gọi bác"):
         return [
             tool_calls("propose_add_task", [{"title": "Gọi bác", "date": d} for d in [day, "2026-12-11", "2026-12-11"]]),
-            tool_calls("finalize_plan", [{"ready_ids": [], "save_without_time_ids": ["op1", "op3"]}]),  # op3 thay op2 (cùng tên, cùng ngày)
+            AIMessage("Mình đề xuất thêm Gọi bác hôm nay và ngày mai."),  # op3 thay op2 (cùng tên, cùng ngày)
         ]
     if body["message"].startswith("Từ giờ đừng xếp sau"):
         # Trích ngắn bỏ mất giờ, luật ghi 08:00: giờ của luật phải là chữ số người dùng nói (18), nên bị chặn.
@@ -59,7 +58,7 @@ def script(body):
         return [tool_calls("propose_remember", [rule]), AIMessage("Chưa lưu luật.")]
     if body["message"].startswith("Email nhãn Work"):
         draft = tool_calls("propose_add_task", [{"title": "Email", "date": day, "start": "17:00", "label_id": "work", "duration": 30}])
-        return [draft, tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]
+        return [draft, AIMessage("Mình đề xuất như thẻ bên dưới.")]
     if body["message"].startswith("Thử biên giờ"):
         # Tên và giờ của mỗi việc đều do người dùng nói rõ.
         drafts = tool_calls(
@@ -70,20 +69,20 @@ def script(body):
                 {"title": "Cuối ngày", "date": day, "start": "23:30", "end": "24:00", "user_specified": True},
             ],
         )
-        return [drafts, tool_calls("finalize_plan", [{"ready_ids": ["op1", "op2", "op3"]}])]
+        return [drafts, AIMessage("Mình đề xuất như thẻ bên dưới.")]
     if "18 giờ" in body["message"]:
         quote = "Từ giờ đừng xếp việc sau 18 giờ"
         memory = tool_calls("propose_remember", [{"text": quote, "rule_type": "no_after", "end": "18:00"}])
         task = tool_calls("propose_add_task", [{"title": "Tập đàn", "date": day, "start": "19:00", "duration": 30}])
-        return [task, memory, tool_calls("finalize_plan", [{"ready_ids": ["op1", "op2"]}])]
+        return [task, memory, AIMessage("Mình đề xuất như thẻ bên dưới.")]
     if "1.5 tiếng" in body["message"]:
         draft = tool_calls("propose_add_task", [{"title": "Viết tài liệu", "date": day, "start": "17:00", "duration": 90}])
-        return [draft, tool_calls("finalize_plan", [{"ready_ids": ["op1"]}])]
+        return [draft, AIMessage("Mình đề xuất như thẻ bên dưới.")]
     if body["message"].startswith("Còn những"):
         return [AIMessage("Đã nhận kết quả của lượt trước.")]
     if body["message"].startswith("Lưu bốn"):
         drafts = tool_calls("propose_add_task", [{"title": title} for title in ["API", "PR", "Slide", "Email"]])
-        return [drafts, tool_calls("finalize_plan", [{"ready_ids": [], "save_without_time_ids": ["op1", "op2", "op3", "op4"]}])]
+        return [drafts, AIMessage("Mình đề xuất lưu bốn việc vào Hộp việc.")]
     if body["message"].startswith("Xếp hai việc"):
         drafts = tool_calls(
             "propose_add_task",
@@ -92,11 +91,11 @@ def script(body):
                 {"title": "Email", "date": day, "duration": 30, "start": "17:00"},
             ],
         )
-        return [drafts, tool_calls("finalize_plan", [{"ready_ids": ["op1", "op2"]}])]
+        return [drafts, AIMessage("Mình đề xuất như thẻ bên dưới.")]
     if body["message"].startswith("Dừng"):
         series = body["snapshot"]["taskSeries"]
         drafts = tool_calls("propose_update_series", [{"series_id": s["id"], "stop": True} for s in series])
-        return [drafts, tool_calls("finalize_plan", [{"ready_ids": [f"op{i + 1}" for i in range(len(series))]}])]
+        return [drafts, AIMessage("Mình đề xuất như thẻ bên dưới.")]
     drafts = tool_calls(
         "propose_add_task",
         [
@@ -104,22 +103,8 @@ def script(body):
             for title, duration in [("API", 120), ("Review PR", 45), ("Slide", 90), ("Email", 30)]
         ],
     )
-    return [
-        drafts,
-        tool_calls(
-            "finalize_plan",
-            [
-                {
-                    "ready_ids": ["op4"],
-                    "deferred": [
-                        {"title": t, "draft_id": f"op{i}", "reason": "Không đủ giờ hôm nay"}
-                        for i, t in enumerate(["API", "Review PR", "Slide"], 1)
-                    ],
-                    "follow_up": "Chuyển ba việc còn lại sang mai?",
-                }
-            ],
-        ),
-    ]
+    # chỉ Email có giờ; ba việc còn lại không đủ giờ hôm nay nên mô hình rút bản nháp và hỏi
+    return [drafts, tool_calls("withdraw_pending", [{"draft_ids": ["op1", "op2", "op3"]}]), AIMessage("Chuyển ba việc còn lại sang mai?")]
 
 
 def serve():
@@ -133,7 +118,7 @@ def serve():
         for line in sys.stdin:
             path, body = json.loads(line)
             if path == "/agent/chat":
-                main.app.state.graph = build_graph(ScriptedModel(script(body)), require_final_plan=True)
+                main.app.state.graph = build_graph(ScriptedModel(script(body)))
             response = client.post(path, json=body)
             print(json.dumps([response.status_code, response.text]), flush=True)
 

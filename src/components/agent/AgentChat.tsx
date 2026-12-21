@@ -106,12 +106,9 @@ export const STEP_LABEL: Record<string, string> = {
   get_calendar: 'Xem lịch',
   get_day_brief: 'Xem tổng quan ngày',
   find_free_slots: 'Tìm giờ trống',
-  get_focus_stats: 'Xem số liệu tập trung',
-  get_habits: 'Xem thói quen',
-  get_goals: 'Xem mục tiêu',
+  get_review: 'Xem tập trung, thói quen, mục tiêu',
   resolve_when: 'Tính ngày giờ',
   propose_schedule: 'Soạn đề xuất xếp lịch',
-  propose_move: 'Soạn đề xuất dời việc',
   propose_add_task: 'Soạn đề xuất thêm việc',
   propose_complete: 'Soạn đề xuất đánh dấu xong',
   propose_update_task: 'Soạn đề xuất sửa việc',
@@ -125,8 +122,6 @@ export const STEP_LABEL: Record<string, string> = {
   propose_reschedule_series: 'Soạn đề xuất đổi lịch lặp',
   propose_update_series: 'Soạn đề xuất sửa cả chuỗi lặp',
   withdraw_pending: 'Rút lại đề xuất chưa duyệt',
-  declare_requests: 'Xác định yêu cầu',
-  finalize_plan: 'Chốt các mục chờ duyệt',
   guard: 'Kiểm tra đề xuất',
 };
 

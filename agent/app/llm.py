@@ -104,8 +104,8 @@ class RuleModel:
         call = lambda name, args: AIMessage("", tool_calls=[{"name": name, "args": args, "id": f"f{len(responses)}", "type": "tool_call"}])  # noqa: E731
         if "tập trung" in question:
             if not results:
-                return call("get_focus_stats", {"days": 7})
-            r = results[0]
+                return call("get_review", {"days": 7})
+            r = results[0]["focus"]
             return AIMessage(f"7 ngày qua bạn tập trung {r['total_minutes']} phút, trung bình {r['avg_minutes_per_day']} phút mỗi ngày.")
         tomorrow = (today + timedelta(days=1)).isoformat()
         if "chuẩn bị" in question or ("ngày mai" in question and "xếp" not in question and "dời" not in question):
@@ -122,8 +122,12 @@ class RuleModel:
             if not results:
                 end = (today + timedelta(days=7)).isoformat()
                 return call("propose_week_plan", {"date_from": tomorrow, "date_to": end})
-            ready = [row["op_id"] for row in results[0].get("placed", []) if "op_id" in row]
-            return call("finalize_plan", {"ready_ids": ready}) if ready else AIMessage("Mình chưa xếp được việc nào.")
+            placed = [row for row in results[0].get("placed", []) if "op_id" in row]
+            return (
+                AIMessage(f"Mình đề xuất xếp {len(placed)} việc, bạn xem thẻ bên dưới.")
+                if placed
+                else AIMessage("Mình chưa xếp được việc nào.")
+            )
         if not results:
             return call("get_tasks", {"status": "unscheduled"})
         tasks = results[0].get("tasks", [])
@@ -132,9 +136,11 @@ class RuleModel:
         if len(results) == 1:
             return call("find_free_slots", {"date": tomorrow, "duration": tasks[0]["duration"]})
         if len(results) == 2:
-            starts = results[1].get("suggested_starts_min") or []
+            starts = results[1].get("suggested_starts") or []
             if not starts:
                 return AIMessage("Ngày mai kín lịch rồi.")
             return call("propose_schedule", {"task_id": tasks[0]["id"], "date": tomorrow, "start": starts[0]})
-        op_id = results[-1].get("op_id")
-        return call("finalize_plan", {"ready_ids": [op_id]}) if op_id else AIMessage("Mình chưa xếp được việc này.")
+        if results[-1].get("op_id"):
+            start = (results[1].get("suggested_starts") or ["?"])[0]
+            return AIMessage(f"Mình đề xuất xếp “{tasks[0].get('title', '')}” vào ngày mai lúc {start}, bạn duyệt nhé.")
+        return AIMessage("Mình chưa xếp được việc này.")

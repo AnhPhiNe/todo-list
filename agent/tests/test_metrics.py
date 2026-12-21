@@ -21,13 +21,12 @@ WRONG_DATE = {**GOOD_OP, "args": {**GOOD_OP["args"], "date": "2026-11-24"}}
 GHOST_OP = {**GOOD_OP, "id": "op9", "args": {**GOOD_OP["args"], "task_id": "t-does-not-exist"}}
 
 
-def test_replay_respects_recorded_windows_and_legacy_results():
+def test_replay_ignores_day_windows_recorded_by_older_runs():
     row = {"ops": [GOOD_OP]}
     assert m.revalidate(CASES[0], row)[0]["unchanged"]
-    row["windows"] = {"2026-11-22": [[960, 975]]}
-    assert m.revalidate(CASES[0], row)[0]["unchanged"]
+    # khung ngày ngầm đã bỏ từ v30: kết quả cũ còn ghi windows vẫn được chấm như không có
     row["windows"] = {"2026-11-22": [[960, 970]]}
-    assert not m.revalidate(CASES[0], row)[0]["unchanged"]
+    assert m.revalidate(CASES[0], row)[0]["unchanged"]
 
 
 def case(cid, group="xep", **fields):
@@ -92,7 +91,7 @@ def test_expected_outcome_rules():
     assert m.expected_outcome(case("a", expect={"ops_count": [0, 0], "text_any": ["ban", "?"]}, ask_ok=True)) == "either"
     assert m.expected_outcome(case("a", expect={"ops_count": [0, 0], "tools_all": ["get_tasks"]})) == "answer"
     assert m.expected_outcome(case("a", expect={"ops_count": [0, 1], "allow_ops": [WANT]})) == "either"
-    assert m.expected_outcome(case("a", expect={"tools_all": ["get_goals"]})) == "answer"
+    assert m.expected_outcome(case("a", expect={"tools_all": ["get_review"]})) == "answer"
     assert m.expected_outcome(case("a", expect={"ops_count": [0, 0]}, expected_outcome="ask")) == "ask"
     assert m.expected_outcome(None) == "unknown"
 

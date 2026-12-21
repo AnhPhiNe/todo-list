@@ -6,7 +6,6 @@ tests/integration/agentAcceptance.test.tsx; this module keeps the backend half f
 """
 
 from app import main
-from app.graph import UNSETTLED_TEXT
 from app.llm import ScriptedModel
 from tests.acceptance_client import LIBRARY_AND_MAIL, MOMS, REPORTS, REVIEW, TODAY, Chat, Turn
 
@@ -19,25 +18,26 @@ def only_op(turn: Turn) -> dict:
 # ------------------------------------------------------------------ same-title tasks
 
 
-def test_same_title_without_evidence_asks_and_drafts_nothing():
-    turn = Chat("sameTitleAsk", MOMS).say("Xếp gọi mẹ lúc 9h sáng mai")
-    assert not turn.ops and not turn.final["pending"]
-    assert turn.failed == ["propose_schedule"] and "evidence" in turn.errors
-    assert "15 phút hay 30 phút" in turn.text
+def test_same_title_pick_without_numbers_reaches_the_card_unticked():
+    turn = Chat("sameTitleGuess", MOMS).say("Xếp gọi mẹ lúc 9h sáng mai")
+    op = only_op(turn)
+    assert not turn.failed and op["args"]["task_id"] == "gm1" and op["args"]["peer_ids"] == ["gm2"]
+    assert op["args"]["pick_unconfirmed"] is True
 
 
-def test_same_title_with_duration_evidence_selects_the_named_task():
-    turn = Chat("sameTitleEvidence", MOMS).say("Xếp gọi mẹ 15 phút lúc 9h sáng mai")
+def test_same_title_named_by_duration_is_ticked():
+    turn = Chat("sameTitleNumbers", MOMS).say("Xếp gọi mẹ 15 phút lúc 9h sáng mai")
     op = only_op(turn)
     assert not turn.failed and op["type"] == "schedule"
     assert op["args"]["task_id"] == "gm1" and op["args"]["peer_ids"] == ["gm2"] and op["args"]["start"] == 540
+    assert "pick_unconfirmed" not in op["args"]
 
 
-def test_same_title_with_source_date_in_the_users_words_selects_the_dated_task():
+def test_same_title_wrong_pick_is_refused_when_the_users_date_names_the_twin():
     turn = Chat("sameTitleDate", REPORTS).say("Dời Nộp báo cáo ngày 12 sang 9h sáng ngày 14")
     op = only_op(turn)
-    assert turn.failed == ["propose_move"] and "evidence" in turn.errors  # the first attempt had no evidence
-    assert op["type"] == "move" and op["args"]["task_id"] == "b2"
+    assert turn.failed == ["propose_schedule"] and "khớp một việc cùng tên khác" in turn.errors
+    assert op["type"] == "move" and op["args"]["task_id"] == "b2" and "pick_unconfirmed" not in op["args"]
     assert (op["args"]["original_date"], op["args"]["date"], op["args"]["start"]) == ("2026-12-12", "2026-12-14", 540)
 
 
@@ -65,18 +65,18 @@ def test_a_time_missing_from_the_users_digits_loses_the_user_choice_mark():
     assert op["args"]["start"] == 1080 and "user_specified" not in op["args"]
 
 
-# ------------------------------------------------------------------ several requests and the final plan
+# ------------------------------------------------------------------ several requests, withdrawn drafts
 
 
-def test_a_request_without_a_draft_is_named_under_not_settled():
+def test_the_model_answers_the_part_it_did_not_draft_in_its_own_words():
     turn = Chat("twoRequests", []).say("Thêm đọc sách 17h hôm nay và gọi bác An")
     assert [op["args"]["title"] for op in turn.ops] == ["Đọc sách"]
-    assert "Chưa chốt:" in turn.text and "Gọi bác An: Cần bạn chọn giờ. Bạn gọi lúc mấy giờ?" in turn.text
+    assert "Gọi bác An" in turn.text and turn.final["pending"]
 
 
-def test_turn_without_a_final_plan_shows_no_card():
-    turn = Chat("unfinalized", []).say("Thêm đọc sách 17h hôm nay và gọi bác An")
-    assert not turn.ops and not turn.final["pending"] and turn.text == UNSETTLED_TEXT
+def test_a_withdrawn_draft_never_reaches_the_card():
+    turn = Chat("withdrawnDraft", []).say("Thêm đọc sách 17h hôm nay và gọi bác An")
+    assert [op["args"]["title"] for op in turn.ops] == ["Đọc sách"] and not turn.failed
 
 
 def test_repeated_identical_failure_is_refused_and_the_good_draft_stays():
@@ -84,7 +84,7 @@ def test_repeated_identical_failure_is_refused_and_the_good_draft_stays():
     turn = Chat("repeatedFailure", LIBRARY_AND_MAIL).say(message)
     assert [op["args"]["task_id"] for op in turn.ops] == ["lib"]
     assert turn.failed == ["propose_schedule"] * 3 and "đã lỗi hai lần" in turn.errors
-    assert "Chưa chốt:" in turn.text and "Gửi email cho thầy" in turn.text
+    assert "Gửi email cho thầy" in turn.text
 
 
 # ------------------------------------------------------------------ a short reply to the previous question
@@ -102,7 +102,7 @@ def test_yes_to_a_question_drafts_from_the_history():
 
 
 def test_main_builds_the_graph_with_the_flags_production_needs(monkeypatch):
-    """Guard against config drift: main.py must require a final plan and pass the step and input limits."""
+    """Guard against config drift: main.py passes the step and input limits and no retired flags."""
     seen = {}
 
     def spy(model, **kwargs):
@@ -111,5 +111,5 @@ def test_main_builds_the_graph_with_the_flags_production_needs(monkeypatch):
 
     monkeypatch.setattr(main, "build_graph", spy)
     main.build_agent_graph(ScriptedModel([]))
-    assert seen["require_final_plan"] is True and "require_intent" not in seen
+    assert "require_final_plan" not in seen and "require_intent" not in seen
     assert seen["max_steps"] == main.settings.max_steps and seen["max_input_bytes"] == main.settings.max_model_input_bytes

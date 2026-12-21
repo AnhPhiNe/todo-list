@@ -25,13 +25,11 @@ CALLS: list[tuple[str, dict[str, Any]]] = [
     ("get_day_brief", {"date": "2026-11-23"}),
     ("get_missed", {}),
     ("get_week_load", {"date_from": "2026-11-23", "days": 7}),
-    ("get_focus_stats", {"days": 7}),
-    ("get_habits", {}),
-    ("get_goals", {}),
+    ("get_review", {"days": 7}),
     ("propose_schedule", {"task_id": "t3", "date": "2026-11-23", "start": "10:00", "user_specified": True}),
     ("propose_schedule", {"task_id": "t3", "date": "2026-11-23", "start": "15:00"}),
     ("propose_schedule", {"task_id": "t1", "date": "2026-11-22", "start": "15:15"}),
-    ("propose_move", {"task_id": "t20", "date": "2026-11-24", "start": "09:00"}),
+    ("propose_schedule", {"task_id": "t20", "date": "2026-11-24", "start": "09:00"}),
     ("propose_add_task", {"title": "Đọc sách", "date": "2026-11-23", "start": "20:00", "duration": 90}),
     ("propose_add_task", {"title": "Gia hạn thẻ thư viện"}),
     ("propose_add_task", {"title": "Viết tài liệu", "duration": "1.5 tiếng"}),
@@ -42,9 +40,8 @@ CALLS: list[tuple[str, dict[str, Any]]] = [
     ("propose_add_series", {"title": "Học piano", "first_date": "2026-11-24", "weekdays": [1, 3], "start": "19:00", "end": "20:00"}),
     ("propose_update_series", {"series_id": "khong-co", "stop": True}),
     ("propose_forget", {"memory_id": "khong-co"}),
-    ("withdraw_pending", {"draft_ids": ["op99"], "reason": "thử"}),
-    ("withdraw_pending", {"draft_ids": ["op10"], "reason": "người dùng đổi ý"}),
-    ("finalize_plan", {"ready_ids": ["op2", "op3"], "deferred": [{"title": "Gọi bác An", "reason": "needs_time"}]}),
+    ("withdraw_pending", {"draft_ids": ["op99"]}),
+    ("withdraw_pending", {"draft_ids": ["op10"]}),
 ]
 USER_MESSAGE = "Mai xếp slide lúc 10h, đọc sách 20h trong 1 tiếng rưỡi, và từ giờ đừng xếp việc sau 21h nhé"
 

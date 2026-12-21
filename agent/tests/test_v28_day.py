@@ -4,6 +4,7 @@ import pytest
 
 from app.schemas import Memory, Snapshot, Task
 from app.tools import Ctx, run_tool
+from tests.helpers import mins
 
 DAY = "2026-11-23"
 
@@ -21,7 +22,7 @@ def test_daytime_first_with_overnight_warning():
     ctx = Ctx(Snapshot(today="2026-11-22", now_minutes=600, version="v28"))
     slots = run_tool(ctx, "find_free_slots", dict(date=DAY, duration=30))
     assert slots["free_slots"] == [{"from": "00:00", "to": "24:00", "minutes": 1440}]
-    assert slots["suggested_starts_min"][0] == 480
+    assert mins(slots["suggested_starts"])[0] == 480
     assert run_tool(ctx, "propose_add_task", dict(title="Đêm", date=DAY, start=60, duration=30))["off_hours"] == "sớm"
     late = run_tool(ctx, "propose_add_task", dict(title="Muộn", date=DAY, start=1410, duration=30))
     assert late["ok"] and late["off_hours"] == "muộn"
@@ -33,10 +34,10 @@ def test_daytime_first_with_overnight_warning():
 def test_packed_daytime_falls_back_to_late_evening_then_early_morning():
     ctx = Ctx(Snapshot(today="2026-11-22", now_minutes=600, version="v28", tasks=packed_daytime()))
     r = run_tool(ctx, "find_free_slots", dict(date=DAY, duration=60))
-    assert r["suggested_starts_min"][0] == 1320 and min(r["suggested_starts_min"]) >= 360
+    assert mins(r["suggested_starts"])[0] == 1320 and min(mins(r["suggested_starts"])) >= 360
     late = Ctx(Snapshot(today="2026-11-22", now_minutes=600, version="v28", tasks=[*packed_daytime(), _task("late", 1320, 120)]))
     r = run_tool(late, "find_free_slots", dict(date=DAY, duration=60))
-    assert r["suggested_starts_min"][0] == 360 and min(r["suggested_starts_min"]) >= 360
+    assert mins(r["suggested_starts"])[0] == 360 and min(mins(r["suggested_starts"])) >= 360
 
 
 def test_week_plan_prefers_early_morning_to_midnight():
@@ -71,19 +72,19 @@ def test_daily_counts_use_same_24h_window():
 def test_partial_bounds(bounds, expected):
     ctx = Ctx(Snapshot(today="2026-11-22", now_minutes=600, version="v28"))
     r = run_tool(ctx, "find_free_slots", dict(date=DAY, duration=30, **bounds))
-    assert r["suggested_starts_min"][0] == r["spaced_starts_min"][0] == expected
+    assert mins(r["suggested_starts"])[0] == mins(r["spaced_starts"])[0] == expected
 
 
 def test_a_cutoff_before_six_allows_overnight():
     ctx = Ctx(Snapshot(today="2026-11-22", now_minutes=600, version="v28"))
     r = run_tool(ctx, "find_free_slots", dict(date=DAY, duration=30, latest="06:00"))
-    assert r["suggested_starts_min"][0] == 0 and not r["note"]
+    assert mins(r["suggested_starts"])[0] == 0 and not r["note"]
 
 
 def test_last_five_minutes_of_today_are_bookable():
     ctx = Ctx(Snapshot(today=DAY, now_minutes=1435, version="v28"))
     r = run_tool(ctx, "find_free_slots", dict(date=DAY, duration=5))
-    assert r["suggested_starts_min"] == [1435] and not r["note"]
+    assert mins(r["suggested_starts"]) == [1435] and not r["note"]
     assert run_tool(ctx, "propose_add_task", dict(title="Đọc sách", date=DAY, start=1435, duration=5))["ok"]
 
 
@@ -93,4 +94,4 @@ def test_crossing_preferred_boundaries(start, end):
     day = run_tool(c, "get_week_load", dict(date_from=DAY, days=1))["days"][0]
     assert day["free_minutes"] == 1440
     result = run_tool(c, "find_free_slots", dict(date=DAY, duration=60, earliest=start, latest=end))
-    assert result["suggested_starts_min"] == [start] and result["note"] is None
+    assert mins(result["suggested_starts"]) == [start] and result["note"] is None

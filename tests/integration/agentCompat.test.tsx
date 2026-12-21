@@ -54,7 +54,7 @@ describe.skipIf(!existsSync(python))('Old frontend applying what the current bac
   const moms = () => withTasks(task('gm1', 'Gọi mẹ', 15), task('gm2', 'Gọi mẹ', 30));
 
   it.each([
-    ['same-title twin picked by evidence', 'sameTitleEvidence', 'Xếp gọi mẹ 15 phút lúc 9h sáng mai', moms],
+    ['same-title twin named by its duration', 'sameTitleNumbers', 'Xếp gọi mẹ 15 phút lúc 9h sáng mai', moms],
     ['dated twin moved by source date', 'sameTitleDate', 'Dời Nộp báo cáo ngày 12 sang 9h sáng ngày 14', () => withTasks(
       task('b1', 'Nộp báo cáo', 30, { status: 'scheduled', date: '2026-12-11', start: 1080 }),
       task('b2', 'Nộp báo cáo', 30, { status: 'scheduled', date: '2026-12-12', start: 1080 }))],
@@ -86,9 +86,9 @@ describe.skipIf(!existsSync(python))('Old frontend applying what the current bac
     expect(old.data.tasks.filter(t => t.status === 'done').map(t => t.id)).toEqual(['gm1']); // the approved task, nothing else
   });
 
-  it('DEGRADE: a new twin appears after the proposal; the old client does not re-check peer_ids and still schedules the task selected with evidence', async () => {
+  it('DEGRADE: a new twin appears after the proposal; the old client does not re-check peer_ids and still schedules the task the user named', async () => {
     const data = moms();
-    const { ops } = await proposed('sameTitleEvidence', data, 'Xếp gọi mẹ 15 phút lúc 9h sáng mai');
+    const { ops } = await proposed('sameTitleNumbers', data, 'Xếp gọi mẹ 15 phút lúc 9h sáng mai');
     const more: AppData = { ...data, tasks: [...data.tasks, task('gm3', 'Gọi mẹ', 45)] };
     expect(newClient(more, ops).results[0]).toMatchObject({ ok: false });
     const old = oldClient(more, ops);

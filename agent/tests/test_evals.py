@@ -128,11 +128,12 @@ def test_score_uses_end_minute_and_effective_label():
     assert score(c, run)["respects_memory"]
 
 
-async def test_scripted_eval_requires_a_final_plan():
-    # a draft the model never closes with finalize_plan reaches no card, exactly as on the server
-    model = ScriptedModel([AIMessage("", tool_calls=[call("propose_schedule", dict(task_id="t1", date="2026-11-23", start=540), 1)])])
+async def test_scripted_eval_runs_the_production_graph():
+    # a draft followed by the model's own reply reaches the card, exactly as on the server
+    draft = AIMessage("", tool_calls=[call("propose_schedule", dict(task_id="t1", date="2026-11-23", start=540), 1)])
+    model = ScriptedModel([draft, AIMessage("Mình đề xuất xếp lúc 9:00 mai.")])
     run = await run_case(model, case("S01"))
-    assert not run.ops and "chưa chốt" in run.text and run.outcome != "dung"
+    assert [op["type"] for op in run.ops] == ["schedule"] and run.text == "Mình đề xuất xếp lúc 9:00 mai."
 
 
 def test_moi_ca_co_dang_cau_hoi_va_moi_tap_du_cac_dang():

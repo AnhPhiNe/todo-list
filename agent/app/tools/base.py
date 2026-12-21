@@ -93,14 +93,10 @@ def tool_error(code: ErrorCode, message: str, retry: bool | None = None, **detai
 class Ctx:
     snap: Snapshot
     ops: list[Op] = field(default_factory=list)
-    # khung giờ người dùng đã nói cho từng ngày ("tối mai" -> {"2026-11-23": [[1080, 1320]]})
-    windows: dict[str, list[list[int]]] = field(default_factory=dict)
     # câu người dùng vừa gửi: điều được ghi nhớ phải trích từ chính câu này
     user_message: str = ""
     # mô hình rút lại các đề xuất chưa duyệt của lượt trước (withdraw_pending): app đóng các thẻ cũ còn chờ
     withdraw_pending: bool = False
-    withdrawn_drafts: list[str] = field(default_factory=list)
-    follow_up: str | None = None
     last_draft_number: int = 0
     reviewed_slots: set[tuple[str, int, int]] | None = None
     # mục trên thẻ cũ chưa duyệt (mã "<lượt>.<op_id>" -> nội dung), đọc từ ghi chú "[Kết quả: … chưa duyệt …]" của lịch sử

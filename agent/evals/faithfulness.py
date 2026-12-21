@@ -79,8 +79,6 @@ def grounded_times(case: dict[str, Any], run: dict[str, Any]) -> set[int]:
     _collect(ops, out)
     days = {a.get(k) for a in ops for k in ("date", "original_date", "source_date") if a.get(k)}
     _collect(_snapshot_part(case, days), out)
-    for wins in (run.get("windows") or {}).values():
-        out |= {m for w in wins for m in w}
     said = " ".join([case.get("message", "")] + [t.get("content", "") for t in case.get("history") or []])
     return out | _user_times(said)
 

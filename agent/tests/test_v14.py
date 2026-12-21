@@ -5,6 +5,7 @@ from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC, system_prompt
 from app.schemas import Memory, Op, Rule, Snapshot, Task, TaskSeries
 from app.tools import HARD_DAY_CAP, MAX_DURATION, Ctx, match_score, run_tool, slot_review
+from tests.helpers import mins
 
 SUN, MON, TUE, WED, FRI = "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-27"
 
@@ -115,11 +116,12 @@ def test_chuoi_bat_dau_hom_nay_da_qua_gio_thi_bat_dau_buoi_ke_tiep():
 
 def test_doi_mang_ngay_gio_goc_va_guard_kiem():
     ctx = Ctx(snap(tasks=[MEETING]))
-    r = run_tool(ctx, "propose_move", {"task_id": "m", "date": MON, "start": "14:00"})
+    r = run_tool(ctx, "propose_schedule", {"task_id": "m", "date": MON, "start": "14:00"})
     assert r["ok"] and ctx.ops[0].args["original_date"] == MON and ctx.ops[0].args["original_start"] == 600
     stale = ctx.ops[0].model_copy(update={"args": ctx.ops[0].args | {"original_start": 540}})
     assert "gốc" in guard_ops(ctx.snap, [stale])[1][0]
-    assert "đúng ngày giờ" in run_tool(Ctx(snap(tasks=[MEETING])), "propose_move", {"task_id": "m", "date": MON, "start": "10:00"})["error"]
+    same = run_tool(Ctx(snap(tasks=[MEETING])), "propose_schedule", {"task_id": "m", "date": MON, "start": "10:00"})
+    assert "đúng ngày giờ" in same["error"]
 
 
 def test_sua_viec_mang_gia_tri_goc():
@@ -152,7 +154,7 @@ def test_tim_viec_xep_hang_theo_tu_khong_can_chuoi_con():
 def test_find_free_slots_chi_gioi_han_rieng_viec():
     ctx = Ctx(snap(tasks=[task("a", "Đọc sách")]))
     r = run_tool(ctx, "find_free_slots", {"date": MON, "duration": 60, "period": "chieu"})
-    assert r["suggested_starts_min"][0] == 780 and not ctx.windows
+    assert mins(r["suggested_starts"])[0] == 780
     wrong = run_tool(ctx, "propose_schedule", {"task_id": "a", "date": MON, "start": "09:00", "task_period": "chieu"})
     assert "Ngoài khung" in wrong["error"]
 
@@ -168,9 +170,10 @@ def test_tre_late_minutes_ma_tu_cong():
 def test_rut_lai_de_xuat_chua_duyet():
     ctx = Ctx(snap(), pending_cards={"4.op1": "Thêm lịch bơi"})
     # phải nêu đúng mã mục trên thẻ cũ; không còn rút hàng loạt
-    assert "error" in run_tool(ctx, "withdraw_pending", {"reason": "bỏ lịch bơi"}) and not ctx.withdraw_pending
-    assert run_tool(ctx, "withdraw_pending", {"pending_ids": ["4.op1"], "reason": "bỏ lịch bơi"})["ok"] and ctx.withdraw_pending
-    assert ctx.withdrawn_ids == ["4.op1"] and ctx.withdrawn_drafts == ["• Thêm lịch bơi: bỏ lịch bơi"]
+    assert run_tool(ctx, "withdraw_pending", {})["error_code"] == "INVALID_ARGUMENT" and not ctx.withdraw_pending
+    assert run_tool(ctx, "withdraw_pending", {"pending_ids": ["9.op1"]})["error_code"] == "NOT_FOUND"
+    assert run_tool(ctx, "withdraw_pending", {"pending_ids": ["4.op1"]})["ok"] and ctx.withdraw_pending
+    assert ctx.withdrawn_ids == ["4.op1"]
 
 
 def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
@@ -188,7 +191,7 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v29.3"
+    assert PROMPT_VERSION == "v30"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
     assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in STATIC and "monthly=true" in STATIC
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC
@@ -253,7 +256,7 @@ def test_cham_buoi_dau_thuc_te_cua_chuoi():
 
 
 def test_loi_nhac_ngay_nguoi_dung_chon_va_tuan_sau_vao_chu_nhat():
-    assert "Ngày họ nói vẫn là lựa chọn của họ" in STATIC
+    assert "Ngày người dùng nói vẫn là lựa chọn của họ" in STATIC
     assert '"tuần sau", "tuần tới" nói chung' in STATIC and '"thứ X tuần sau" nói vào Chủ nhật' in STATIC
     assert "spaced_starts" in STATIC
     note = system_prompt(snap())

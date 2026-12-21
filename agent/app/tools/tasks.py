@@ -56,15 +56,15 @@ from .common import (
     slot_err,
     slot_flags,
 )
-from .selection import Evidence, peer_args, task_detail
+from .selection import destination_of, peer_args, task_detail
 from .series import remind_text, repeat_support_error
 
 
 class ProposeScheduleArgs(BaseModel):
-    """Đề xuất xếp một việc CÓ SẴN vào ngày giờ; việc đã có giờ thì thành dời. Người dùng sẽ duyệt."""
+    """Đề xuất xếp hoặc dời một việc CÓ SẴN sang ngày giờ: việc chưa có giờ thì xếp, việc đã có giờ thì dời; buổi lặp thì chỉ
+    dời riêng buổi đó. Người dùng sẽ duyệt."""
 
     task_id: str = Field(description=TASK_ID_DESC)
-    evidence: Evidence | None = None
     date: IsoDate = Field(description="YYYY-MM-DD")
     start: Clock = Field(description=START_DESC)
     task_period: Period | None = Field(None, description="Buổi bắt buộc của riêng việc này; bỏ trống nếu chỉ là sở thích")
@@ -72,10 +72,9 @@ class ProposeScheduleArgs(BaseModel):
 
 
 class ProposeMoveArgs(BaseModel):
-    """Đề xuất dời một việc đã có giờ sang ngày giờ khác; với buổi lặp thì chỉ dời riêng buổi đó. Người dùng sẽ duyệt."""
+    """Tham số nội bộ của propose_move (propose_schedule gọi khi việc đã có giờ); không gửi cho mô hình."""
 
     task_id: str = Field(description=TASK_ID_DESC)
-    evidence: Evidence | None = None
     date: IsoDate = Field(description="YYYY-MM-DD")
     start: Clock = Field(description=START_DESC)
     task_period: Period | None = Field(None, description="Buổi bắt buộc của riêng việc này; bỏ trống nếu chỉ là sở thích")
@@ -103,7 +102,6 @@ class ProposeCompleteArgs(BaseModel):
     """Đề xuất đánh dấu một việc là đã xong. Người dùng sẽ duyệt."""
 
     task_id: str = Field(description=TASK_ID_DESC)
-    evidence: Evidence | None = None
 
 
 class ProposeUpdateTaskArgs(BaseModel):
@@ -111,7 +109,6 @@ class ProposeUpdateTaskArgs(BaseModel):
     clear_time bỏ giờ; discard xóa một việc hay bỏ một buổi chỉ khi người dùng yêu cầu rõ."""
 
     task_id: str = Field(description=TASK_ID_DESC)
-    evidence: Evidence | None = None
     duration: Duration | None = Field(None, description=DURATION_DESC)
     due: str | None = Field(None, description="Hạn chót mới YYYY-MM-DD, hoặc chuỗi rỗng '' để bỏ hạn")
     label_id: str | None = Field(None, description="id nhãn mới (trong danh sách Nhãn)")
@@ -148,7 +145,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
         return slot_err(err)
     late = after_due_suffix(t, a.date, a.start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
     broke = breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
-    peer = peer_args(ctx, t, a.evidence)
+    peer = peer_args(ctx, t, {"date": a.date, "start": a.start})
     op = new_op(
         ctx,
         "schedule",
@@ -182,7 +179,7 @@ def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
         return slot_err(err)
     late = after_due_suffix(t, a.date, a.start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
     broke = breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
-    peer = peer_args(ctx, t, a.evidence)
+    peer = peer_args(ctx, t, {"date": a.date, "start": a.start})
     op = new_op(
         ctx,
         "move",
@@ -209,7 +206,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
             "DUPLICATE", f"Đã có đề xuất thêm “{dup.args['title']}” vào đúng ngày giờ này trong lượt ({dup.id}); không đề xuất lại lần hai."
         )
     # Chống tạo bản sao của việc đã có: trùng tên, hay cụm tên dài gần trùng. Một việc khớp: mô hình đổi sang
-    # propose_schedule/propose_move với id đó (gọi lại được). Nhiều việc: hỏi. Thẻ duyệt vẫn ghi rõ "Thêm".
+    # propose_schedule với id đó (gọi lại được). Nhiều việc: hỏi. Thẻ duyệt vẫn ghi rõ "Thêm".
     if not a.duplicate_ok and (matches := existing_candidates(ctx, title)):
         candidates = [candidate_row(ctx, task) for task in matches[:MAX_LIST]]
         if len(matches) > 1:
@@ -223,7 +220,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         return tool_error(
             "DUPLICATE",
             f"Có việc phù hợp “{same.title}” (id {same.id}). Nếu đang xếp việc đó, giữ thời lượng hiện có và dùng "
-            "propose_schedule hoặc propose_move. Chỉ dùng duplicate_ok=true khi người dùng muốn tạo việc khác.",
+            "propose_schedule. Chỉ dùng duplicate_ok=true khi người dùng muốn tạo việc khác.",
             retry=True,
             existing=candidates[0],
         )
@@ -295,7 +292,7 @@ def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
         return tool_error("DUPLICATE", "Việc đã xong rồi.")
     if a.task_id in moved_ids(ctx):
         return tool_error("DUPLICATE", "Đã có đề xuất cho việc này trong lượt này.")
-    peer = peer_args(ctx, t, a.evidence)
+    peer = peer_args(ctx, t)
     # ngày giờ gốc: app từ chối nếu việc đã dời từ lúc Trợ lý đọc
     args = {"task_id": t.id, "title": t.title, "original_date": t.date, "original_start": t.start} | peer
     preview = f"Đánh dấu xong “{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))}"
@@ -515,7 +512,7 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
     if "remind_before" in args:
         parts.append(remind_text(args["remind_before"]).removeprefix(" · "))
 
-    peer = peer_args(ctx, t, a.evidence)
+    peer = peer_args(ctx, t, destination_of("update_task", args))
     name = f"“{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))}"
     if a.discard:
         preview = f"{'Bỏ qua buổi' if a.discard == 'occurrence' else 'Xóa'} {name}"

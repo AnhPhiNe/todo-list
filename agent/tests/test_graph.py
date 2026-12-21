@@ -57,8 +57,28 @@ async def test_vong_lap_de_xuat_roi_cho_duyet(snap):
     assert not st.next and st.values["decisions"] == [{"op_id": "op1", "accept": True}]
 
 
+@pytest.mark.parametrize("keep", [False, True], ids=["bo-het", "bo-mot-phan"])
+async def test_buoc_kiem_cuoi_bo_de_xuat_thi_noi_them_vao_cau_tra_loi(snap, monkeypatch, keep):
+    """Câu trả lời do mô hình viết trước khi mã kiểm lại: bỏ đề xuất nào thì nối một dòng lưu ý vào đúng câu đó, không nhân đôi."""
+    import app.graph as graph
+
+    def dropping(snapshot, ops, user_message=""):
+        return (ops[:1] if keep else []), ["Bỏ đề xuất “x”: lỗi"]
+
+    monkeypatch.setattr(graph, "guard_ops", dropping)
+    model = ScriptedModel(xep_t1_script())
+    g = build_graph(model)
+    cfg = {"configurable": {"thread_id": f"drop-{keep}"}}
+    await g.ainvoke(start(snap), cfg)
+    st = await g.aget_state(cfg)
+    replies = [m for m in st.values["messages"] if isinstance(m, AIMessage) and not m.tool_calls]
+    note = graph.DROPPED_SOME_TEXT if keep else graph.DROPPED_ALL_TEXT
+    assert len(replies) == 1 and replies[0].content.endswith(note) and replies[0].content.startswith("Mình đề xuất xếp")
+    assert len(st.values["ops"]) == (1 if keep else 0) and (st.next == ("approve",)) == keep
+
+
 async def test_chi_doc_thi_khong_cho_duyet(snap):
-    model = ScriptedModel([AIMessage("", tool_calls=[call("get_focus_stats", {"days": 7})]), AIMessage("Tuần này bạn tập trung khá đều.")])
+    model = ScriptedModel([AIMessage("", tool_calls=[call("get_review", {"days": 7})]), AIMessage("Tuần này bạn tập trung khá đều.")])
     g = build_graph(model)
     cfg = {"configurable": {"thread_id": "b"}}
     await g.ainvoke(start(snap, "Tuần này mình tập trung thế nào?"), cfg)
@@ -84,7 +104,7 @@ async def test_loi_cong_cu_tra_ve_de_mo_hinh_tu_sua(snap):
 
 
 async def test_gioi_han_so_buoc(snap):
-    loop = [AIMessage("", tool_calls=[call("get_habits", {}, i)]) for i in range(10)]
+    loop = [AIMessage("", tool_calls=[call("get_review", {}, i)]) for i in range(10)]
     g = build_graph(ScriptedModel(loop), max_steps=3)
     cfg = {"configurable": {"thread_id": "d"}}
     await g.ainvoke(start(snap), cfg)
@@ -252,8 +272,8 @@ def test_fit_messages_cat_lich_su_va_tool_cu_giu_luot_hien_tai():
     cur_h = HumanMessage("câu hiện tại")
     call_1 = AIMessage("", tool_calls=[call("get_tasks", {}, 1)])
     tool_1 = ToolMessage(content=json.dumps({"tasks": [{"title": "x" * 2500}]}), tool_call_id="c1", name="get_tasks")
-    call_2 = AIMessage("", tool_calls=[call("get_habits", {}, 2)])
-    tool_2 = ToolMessage(content=json.dumps({"habits": ["h1"]}), tool_call_id="c2", name="get_habits")
+    call_2 = AIMessage("", tool_calls=[call("get_review", {}, 2)])
+    tool_2 = ToolMessage(content=json.dumps({"habits": ["h1"]}), tool_call_id="c2", name="get_review")
 
     # Cắt lịch sử cũ trước để giữ lại câu hỏi và vòng công cụ hiện tại
     trimmed_hist = _fit_messages(sys_msg, [old_h, old_a, cur_h], max_input_bytes=1200, overhead_bytes=0)

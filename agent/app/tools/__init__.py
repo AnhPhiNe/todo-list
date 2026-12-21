@@ -5,7 +5,7 @@
 Sai thì trả `{"error": ..., "error_code": ...}` để mô hình tự sửa.
 
 Các module: base (Ctx, mã lỗi, giới hạn), common (lịch, khối giờ, cờ), selection (chọn đúng việc), read (công cụ đọc),
-tasks (đề xuất cho từng việc), series (chuỗi lặp), week (kế hoạch nhiều ngày), remember (ghi nhớ), finalize (chốt lượt),
+tasks (đề xuất cho từng việc), series (chuỗi lặp), week (kế hoạch nhiều ngày), remember (ghi nhớ), withdraw (rút đề xuất chưa duyệt),
 registry (danh sách công cụ, run_tool, mô tả gửi mô hình). Ở đây chỉ gom các tên mà phần còn lại của Agent dùng.
 """
 

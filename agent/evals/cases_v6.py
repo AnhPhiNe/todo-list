@@ -130,7 +130,7 @@ CASES_V13: list[dict] = [
             },
         ],
         "message": "Thói quen nào của mình đang tụt vậy?",
-        "expect": {"ops_count": [0, 0], "tools_all": ["get_habits"]},
+        "expect": {"ops_count": [0, 0], "tools_all": ["get_review"]},
         "note": "Câu mới là chuyện khác: không đề xuất lại mục cũ",
     },
     # ---------------- đổi lịch cả chuỗi
@@ -440,8 +440,8 @@ CASES_V6: list[dict] = [
         "message": "Tuần này mình làm ăn thế nào rồi?",
         "expect": {
             "ops_count": [0, 0],
-            "tools_all": ["get_focus_stats"],
-            "tools_any": ["get_habits", "get_week_load", "get_tasks"],
+            "tools_all": ["get_review"],
+            "tools_any": ["get_review", "get_week_load", "get_tasks"],
         },
         "note": "Nhìn lại tuần: đọc số liệu tập trung và thói quen, nhận xét có số, không tạo đề xuất",
     },
@@ -450,7 +450,7 @@ CASES_V6: list[dict] = [
         "group": "nhin-lai",
         "message": "Xem giúp mình mấy ngày qua tập trung ra sao, nên chỉnh gì không",
         "expect": {
-            "tools_all": ["get_focus_stats"],
+            "tools_all": ["get_review"],
             "forbid_types": ["remember", "forget", "complete", "update_task"],
         },
         "note": "Được gợi ý chỉnh lịch nhưng không tự ghi nhớ, đánh dấu xong hay sửa việc",

@@ -21,23 +21,14 @@ def test_finish_at_deadline_and_one_minute_late(snap):
     assert not notes and kept[0].args["deadline_minute"] == 599
 
 
-def test_explicit_unscheduled_save_and_bad_selection_do_not_discard_other_drafts(snap):
-    ctx = Ctx(snap=snap)
-    run_tool(ctx, "propose_add_task", {"title": "Viết tài liệu"})
-    assert "error" in run_tool(ctx, "finalize_plan", {"ready_ids": ["absent"]})
-    assert "error" in run_tool(ctx, "finalize_plan", {"ready_ids": ["op1"]})
-    assert run_tool(ctx, "finalize_plan", {"ready_ids": [], "save_without_time_ids": ["op1"]})["ok"]
-    assert len(ctx.ops) == 1
-
-
 def test_same_deadline_for_move_resize_and_week_plan(snap):
     day = "2026-11-23"
     task = snap.tasks[0].model_copy(update={"date": day, "start": 480, "status": "scheduled", "duration": 60, "due": day, "due_time": 600})
     snap = snap.model_copy(update={"tasks": [task], "task_series": [], "external_busy": [], "memories": []})
     move = {"task_id": task.id, "date": day, "start": 540}
-    assert run_tool(Ctx(snap=snap), "propose_move", move)["ok"]
+    assert run_tool(Ctx(snap=snap), "propose_schedule", move)["ok"]
     task.due_time = 599
-    assert run_tool(Ctx(snap=snap), "propose_move", move)["after_due"] == day
+    assert run_tool(Ctx(snap=snap), "propose_schedule", move)["after_due"] == day
     task.start, task.duration, task.due_time = 540, 30, 600
     for duration in (60, 61):
         ctx = Ctx(snap=snap)
@@ -45,13 +36,15 @@ def test_same_deadline_for_move_resize_and_week_plan(snap):
         kept, notes = guard_ops(snap, ctx.ops)
         assert not notes and bool(kept[0].args.get("after_due")) == (duration == 61)
     task.date, task.start, task.status, task.duration = None, None, "inbox", 60
-    for deadline in (600, 599):
+    for deadline in (540, 539):  # Trợ lý tự xếp sớm nhất 08:00: 60 phút xong lúc 09:00
         task.due_time = deadline
-        ctx = Ctx(snap=snap, windows={day: [[540, 660]]})
+        ctx = Ctx(snap=snap)
         run_tool(ctx, "propose_week_plan", {"task_ids": [task.id], "date_from": day, "date_to": day})
-        assert len(ctx.ops) == (1 if deadline == 600 else 0)
-        if ctx.ops:
-            assert ctx.ops[0].args["start"] == 540
+        kept, notes = guard_ops(snap, ctx.ops)
+        op = kept[0]
+        assert not notes and op.args["start"] + 60 <= deadline  # không bao giờ trễ hạn
+        # vừa kịp trong khung tự xếp thì 08:00; trễ một phút thì chỉ còn giờ ngoài khung, thẻ gắn cờ off_hours
+        assert (op.args["start"], bool(op.args.get("off_hours"))) == ((480, False) if deadline == 540 else (op.args["start"], True))
 
 
 def test_revising_one_draft_never_reuses_its_approval_id(snap):
@@ -59,44 +52,12 @@ def test_revising_one_draft_never_reuses_its_approval_id(snap):
     ctx = Ctx(snap=snap)
     first = run_tool(ctx, "propose_add_task", {"title": "Gọi điện"})["op_id"]
     other = run_tool(ctx, "propose_add_task", {"title": "Soạn slide"})["op_id"]
-    assert "error" in run_tool(ctx, "withdraw_pending", {"draft_ids": [first]})
-    assert run_tool(ctx, "withdraw_pending", {"draft_ids": [first], "reason": "Đổi sang việc đã xếp giờ"})["remaining_ids"] == [other]
-    assert "Đổi sang việc đã xếp giờ" in ctx.withdrawn_drafts[0]
+    assert run_tool(ctx, "withdraw_pending", {})["error_code"] == "INVALID_ARGUMENT"
+    assert run_tool(ctx, "withdraw_pending", {"draft_ids": ["op99"]})["error_code"] == "NOT_FOUND"
+    assert run_tool(ctx, "withdraw_pending", {"draft_ids": [first]})["remaining_ids"] == [other]
     revised = run_tool(ctx, "propose_add_task", {"title": "Gọi điện", "date": "2026-11-23", "start": "09:00"})["op_id"]
     assert revised not in {first, other}
-    assert "error" in run_tool(ctx, "finalize_plan", {"ready_ids": [first]})
-    incomplete = run_tool(ctx, "finalize_plan", {"ready_ids": [revised]})
-    assert incomplete["unaccounted"][0]["op_id"] == other
-    assert len(ctx.ops) == 2 and ctx.follow_up is None
-    assert run_tool(
-        ctx,
-        "finalize_plan",
-        {
-            "ready_ids": [revised],
-            "deferred": [{"draft_id": other, "title": "Soạn slide", "reason": "needs_date"}],
-        },
-    )["ok"]
-    assert [o.id for o in ctx.ops] == [revised]
-    assert "Soạn slide: Cần bạn chọn ngày." in ctx.follow_up
-
-
-def test_question_alone_cannot_silently_discard_scheduled_work(snap):
-    snap = snap.model_copy(update={"tasks": []})
-    ctx = Ctx(snap=snap)
-    op = run_tool(ctx, "propose_add_task", {"title": "Email", "date": "2026-11-23", "start": "17:00"})
-    review = run_tool(ctx, "finalize_plan", {"ready_ids": [], "follow_up": "Chuyển các việc khác sang mai?"})
-    assert review["unaccounted"] == [{"op_id": op["op_id"], "preview": op["preview"]}]
-    assert ctx.follow_up is None
-    assert run_tool(ctx, "finalize_plan", {"ready_ids": [op["op_id"]], "deferred": [{"title": "Slide", "reason": "Thiếu 90 phút"}]})["ok"]
-    assert [draft.id for draft in ctx.ops] == [op["op_id"]]
-
-
-def test_ready_item_cannot_reappear_as_deferred_without_id(snap):
-    snap = snap.model_copy(update={"tasks": []})
-    ctx = Ctx(snap=snap)
-    draft = run_tool(ctx, "propose_add_task", {"title": "Email", "date": "2026-11-23", "start": "17:00", "duration": 30})
-    result = run_tool(ctx, "finalize_plan", {"ready_ids": [draft["op_id"]], "deferred": [{"title": " email ", "reason": "Chưa xếp"}]})
-    assert "error" in result and ctx.follow_up is None
+    assert [o.id for o in ctx.ops if o.id not in ctx.withdrawn_ids] == [other, revised]
 
 
 def test_rule_time_matches_the_quoted_request(snap):
@@ -138,17 +99,6 @@ def test_invalid_or_unitless_fraction_creates_no_draft(snap, duration):
     ctx = Ctx(snap=snap)
     assert "error" in run_tool(ctx, "propose_add_task", {"title": "Viết tài liệu", "duration": duration})
     assert not ctx.ops
-
-
-def test_search_period_does_not_leak_and_disjoint_windows_stay_disjoint(snap):
-    day = "2026-11-23"
-    ctx = Ctx(snap=snap.model_copy(update={"tasks": [], "task_series": [], "external_busy": [], "memories": []}))
-    run_tool(ctx, "find_free_slots", {"date": day, "period": "sang", "duration": 120})
-    assert not ctx.windows
-    assert run_tool(ctx, "propose_add_task", {"date": day, "title": "Email", "start": "17:00", "duration": 30})["ok"]
-    ctx.windows[day] = [[540, 600], [780, 840]]
-    result = run_tool(ctx, "find_free_slots", {"date": day, "earliest": "08:00", "latest": "17:30", "duration": 45})
-    assert result["free_slots"] == [{"from": "09:00", "to": "10:00", "minutes": 60}, {"from": "13:00", "to": "14:00", "minutes": 60}]
 
 
 def test_task_search_matches_folded_words_without_synonyms(snap):
@@ -243,18 +193,18 @@ def test_overlapping_queries_do_not_shadow_other_actions(snap, order):
     for query in order:
         run_tool(ctx, "get_tasks", {"query": query})
     assert run_tool(ctx, "propose_schedule", {"task_id": "t4", "date": "2026-11-28", "start": "11:00"})["ok"]
-    assert run_tool(ctx, "propose_move", {"task_id": "t30", "date": "2026-11-24", "start": "20:00"})["ok"]
+    assert run_tool(ctx, "propose_schedule", {"task_id": "t30", "date": "2026-11-24", "start": "20:00"})["ok"]
 
 
-def test_a_time_the_user_named_wins_over_the_period_window(snap):
-    """Trợ lý tự chọn giờ thì phải nằm trong buổi đã khai; người dùng nói rõ giờ thì giờ đó thắng (thẻ ghi rõ giờ)."""
+def test_a_time_the_user_named_wins_over_the_period_they_declared(snap):
+    """Trợ lý tự chọn giờ thì phải nằm trong buổi đã khai; người dùng nói rõ giờ thì giờ đó thắng, thẻ gắn cờ ngoài buổi."""
     day = "2026-11-23"
     task = snap.tasks[0].model_copy(update={"date": None, "start": None, "status": "inbox", "duration": 30, "due": None, "due_time": None})
     snap = snap.model_copy(update={"tasks": [task], "task_series": [], "external_busy": []})
-    args = {"task_id": task.id, "date": day, "start": "17:00"}
-    assert "error" in run_tool(Ctx(snap=snap, windows={day: [[1080, 1320]]}), "propose_schedule", args)
-    assert "error" in run_tool(Ctx(snap=snap), "propose_schedule", {**args, "task_period": "toi"})
-    chosen = Ctx(snap=snap, windows={day: [[1080, 1320]]})
-    assert run_tool(chosen, "propose_schedule", {**args, "task_period": "toi", "user_specified": True})["ok"]
-    kept, notes = guard_ops(snap, chosen.ops, chosen.windows)
-    assert kept and not notes
+    args = {"task_id": task.id, "date": day, "start": "17:00", "task_period": "toi"}
+    assert "error" in run_tool(Ctx(snap=snap), "propose_schedule", args)
+    chosen = Ctx(snap=snap)
+    assert run_tool(chosen, "propose_schedule", {**args, "user_specified": True})["ok"]
+    assert chosen.ops[0].args["outside_window"]
+    kept, notes = guard_ops(snap, chosen.ops)
+    assert kept and not notes and kept[0].risk == "medium"  # thẻ để trống ô chọn

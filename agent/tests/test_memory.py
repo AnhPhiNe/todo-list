@@ -5,6 +5,7 @@ from app.guard import guard_ops
 from app.prompts import system_prompt
 from app.schemas import Memory, Op
 from app.tools import Ctx, run_tool
+from tests.helpers import mins
 
 M, SAT = "2026-11-23", "2026-11-28"
 
@@ -49,7 +50,7 @@ def test_luat_hong_coi_nhu_so_thich(snap):
 def test_tim_gio_trong_ne_luat(snap):
     cx = ctx(snap, GYM, NO_AFTER_21)
     r = run_tool(cx, "find_free_slots", {"date": M, "duration": 30, "earliest": 1080})
-    starts = r["suggested_starts_min"]
+    starts = mins(r["suggested_starts"])
     assert starts and all(s >= 1170 and s + 30 <= 1260 for s in starts)
     assert r["memory_rules_applied"]
 

@@ -97,16 +97,17 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
   describe('1. same-title tasks', () => {
     const moms = (data: ReturnType<typeof emptyData>) => { data.tasks = [task('gm1', 'Gọi mẹ', 15), task('gm2', 'Gọi mẹ', 30)]; };
 
-    it('no evidence: nothing approvable, the assistant asks', () => withScenario('sameTitleAsk', moms, async run => {
+    it('no number names the task: the pick reaches the card unticked and nothing is saved until ticked', () => withScenario('sameTitleGuess', moms, async run => {
       await run.ask('Xếp gọi mẹ lúc 9h sáng mai');
-      noCard();
-      expect(failedSteps().map(step => step.tool)).toEqual(['propose_schedule']);
-      expect(run.reply().text).toContain('15 phút hay 30 phút');
+      expect(failedSteps()).toHaveLength(0);
+      expect(run.reply().proposal?.ops).toMatchObject([{ type: 'schedule', args: { task_id: 'gm1', peer_ids: ['gm2'], pick_unconfirmed: true } }]);
+      expect(rows()[0]).not.toBeChecked();
+      expect(screen.getByRole('button', { name: 'Duyệt' })).toBeDisabled();
       expect(tasks().map(t => t.status)).toEqual(['inbox', 'inbox']);
       expect(useStore.getState().history).toHaveLength(0);
     }));
 
-    it('duration in the user words: the named task is scheduled, the twin is untouched', () => withScenario('sameTitleEvidence', moms, async run => {
+    it('duration in the user words: the named task is scheduled, the twin is untouched', () => withScenario('sameTitleNumbers', moms, async run => {
       await run.ask('Xếp gọi mẹ 15 phút lúc 9h sáng mai');
       expect(failedSteps()).toHaveLength(0);
       expect(run.reply().proposal?.ops).toMatchObject([{ type: 'schedule', args: { task_id: 'gm1', date: tomorrow, start: 540, duration: 15, peer_ids: ['gm2'] } }]);
@@ -125,7 +126,7 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
       ];
     }, async run => {
       await run.ask('Dời Nộp báo cáo ngày 12 sang 9h sáng ngày 14');
-      expect(failedSteps().map(step => step.tool)).toEqual(['propose_move']); // the first try had no evidence
+      expect(failedSteps().map(step => step.tool)).toEqual(['propose_schedule']); // the first pick was the other twin
       expect(run.reply().proposal?.ops).toMatchObject([{ type: 'move', args: { task_id: 'b2', original_date: '2026-12-12', date: '2026-12-14', start: 540 } }]);
       const pick = rows()[0];
       expect(pick).toBeChecked();
@@ -169,21 +170,21 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
     }));
   });
 
-  describe('4. several requests and the final plan', () => {
-    it('a request without a draft is named under "Chưa chốt" and never saved', () => withScenario('twoRequests', () => {}, async run => {
+  describe('4. several requests and withdrawn drafts', () => {
+    it('the part without a draft is answered in the reply and never saved', () => withScenario('twoRequests', () => {}, async run => {
       await run.ask('Thêm đọc sách 17h hôm nay và gọi bác An');
-      expect(run.reply().text).toContain('Chưa chốt:');
       expect(run.reply().text).toContain('Gọi bác An');
       expect(run.reply().proposal?.ops).toHaveLength(1);
       await approve(run);
       expect(tasks()).toMatchObject([{ title: 'Đọc sách', date: day, start: 1020, duration: 30 }]);
     }));
 
-    it('a draft the model never finalized reaches no card and says the turn is not settled', () => withScenario('unfinalized', () => {}, async run => {
+    it('a draft the model withdrew never reaches the card', () => withScenario('withdrawnDraft', () => {}, async run => {
       await run.ask('Thêm đọc sách 17h hôm nay và gọi bác An');
-      noCard();
-      expect(run.reply().text).toContain('chưa chốt');
-      expect(tasks()).toHaveLength(0);
+      expect(failedSteps()).toHaveLength(0);
+      expect(run.reply().proposal?.ops.map(op => op.args.title)).toEqual(['Đọc sách']);
+      await approve(run);
+      expect(tasks()).toMatchObject([{ title: 'Đọc sách', date: day, start: 1020 }]);
     }));
 
     it('the same failing call a third time is refused, the good draft stays', () => withScenario('repeatedFailure', data => {
@@ -191,7 +192,6 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
     }, async run => {
       await run.ask('Mai xếp gia hạn thẻ thư viện 9h và gửi email cho thầy 10h');
       expect(failedSteps()).toHaveLength(3);
-      expect(run.reply().text).toContain('Chưa chốt:');
       expect(run.reply().text).toContain('Gửi email cho thầy');
       expect(run.reply().proposal?.ops).toMatchObject([{ type: 'schedule', args: { task_id: 'lib', date: tomorrow, start: 540 } }]);
       await approve(run);

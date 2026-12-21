@@ -64,4 +64,4 @@ def test_loi_nhan_moi_va_app_cu():
 
 
 def test_loi_nhac_nhan_moi():
-    assert "new_label" in STATIC and "dùng nhãn có sẵn nếu hợp" in STATIC
+    assert "new_label" in STATIC and "Không nhãn có sẵn nào hợp" in STATIC

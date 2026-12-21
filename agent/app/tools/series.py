@@ -106,7 +106,7 @@ class AddSeriesArgs(BaseModel):
 
 class MoveSeriesArgs(BaseModel):
     """Dời buổi được chỉ định VÀ các buổi cùng thứ sau đó (chuỗi hằng ngày, hằng tháng thì mọi buổi sau đó).
-    Chỉ dùng khi người dùng muốn đổi từ buổi này trở đi; dời riêng một buổi thì dùng propose_move."""
+    Chỉ dùng khi người dùng muốn đổi từ buổi này trở đi; dời riêng một buổi thì dùng propose_schedule."""
 
     task_id: str = Field(description="id buổi đầu tiên cần đổi, dạng <series_id>:YYYY-MM-DD (lấy từ get_tasks với date)")
     date: IsoDate = Field(description="ngày mới của buổi này, YYYY-MM-DD; các buổi sau theo thứ của ngày mới")
@@ -116,7 +116,7 @@ class MoveSeriesArgs(BaseModel):
 class RescheduleSeriesArgs(BaseModel):
     """Đổi lịch CẢ một chuỗi lặp từ một ngày trở đi trong MỘT đề xuất: đổi tập thứ trong tuần và/hoặc giờ bắt đầu
     (ví dụ chuỗi thứ 3, 5, 7 đổi sang thứ 2, 4, 6) và/hoặc nhắc. Buổi trước from_date và buổi đã sửa riêng giữ nguyên; tên,
-    thời lượng, nhãn, ngày kết thúc, kiểu lặp giữ như cũ. Dời riêng một buổi dùng propose_move; chỉ dời các buổi của MỘT thứ từ một buổi
+    thời lượng, nhãn, ngày kết thúc, kiểu lặp giữ như cũ. Dời riêng một buổi dùng propose_schedule; chỉ dời các buổi của MỘT thứ từ một buổi
     trở đi dùng propose_move_series. Người dùng sẽ duyệt."""
 
     series_id: str = Field(description="id chuỗi: series_id trong kết quả get_tasks (mục series hoặc buổi lặp)")
@@ -567,7 +567,6 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
             }
         ),
         ops=ctx.ops,
-        windows=ctx.windows,
         user_message=ctx.user_message,
         reviewed_slots=ctx.reviewed_slots,
     )

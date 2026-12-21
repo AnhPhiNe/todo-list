@@ -263,14 +263,11 @@ def earliest_today(ctx: Ctx, day: str) -> int:
     return max(GRID_START, ctx.snap.now_minutes) if day == ctx.snap.today else GRID_START
 
 
-def slot_review(
-    ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | None = None, *, in_windows: bool = True
-) -> tuple[str | None, list[dict], int | None]:
+def slot_review(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | None = None) -> tuple[str | None, list[dict], int | None]:
     """Kiểm một khối giờ. Trả (lỗi cứng, các khối trùng giờ, tổng phút bận nếu vượt HARD_DAY_CAP).
 
-    Lỗi cứng là vi phạm thật, không đề xuất được: ngày sai hay đã qua, giờ hôm nay đã qua, ngoài lưới Lịch, ngoài khung
-    buổi người dùng nói (in_windows=False khi chính người dùng nói rõ giờ: giờ đó thắng). Trùng giờ và quá tải là chuyện
-    người dùng có thể chủ động chọn: xem slot_flags.
+    Lỗi cứng là vi phạm thật, không đề xuất được: ngày sai hay đã qua, giờ hôm nay đã qua, ngoài lưới Lịch. Trùng giờ và quá
+    tải là chuyện người dùng có thể chủ động chọn: xem slot_flags.
     """
     try:
         d = date.fromisoformat(day)
@@ -294,16 +291,6 @@ def slot_review(
         )
     if start + duration > GRID_END:
         return f"Lịch chỉ hiển thị từ {fmt_clock(GRID_START)} đến 24:00: việc phải kết thúc trước nửa đêm. Nói rõ với người dùng.", [], None
-    # khung buổi người dùng nói ("tối mai") kết thúc ở mốc mặc định 22:00 chỉ giới hạn việc TỰ tìm giờ
-    wins = [(w0, GRID_END if w1 >= DAY_END else w1) for w0, w1 in ctx.windows.get(day, [])] if in_windows else []
-    if wins and not any(w0 <= start and start + duration <= w1 for w0, w1 in wins):
-        shown = ", ".join(f"{fmt_clock(w0)}–{fmt_clock(w1)}" for w0, w1 in wins)
-        return (
-            f"Ngoài khung buổi người dùng nói ({shown}). Chọn giờ trong khung; "
-            "nếu khung đã kín thì nói rõ và đề xuất khung khác hoặc hỏi lại, đừng tự chuyển sang buổi khác.",
-            [],
-            None,
-        )
     conflicts = [
         {"title": e.title, "time": f"{fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)}"}
         for e in busy_events(ctx, day, ignore_id) + calendar_busy(ctx, day)
@@ -333,16 +320,13 @@ def slot_err(message: str) -> dict[str, Any]:
     return tool_error("TIME_CONFLICT" if message.endswith(SOFT_HINT) else "INVALID_ARGUMENT", message)
 
 
-def outside_windows(ctx: Ctx, day: str, start: int, duration: int, task_period: Period | None) -> str:
-    """Khung đã khai (buổi riêng của việc, hoặc khung giờ của ngày) mà giờ này nằm ngoài; rỗng nếu nằm trong hoặc chưa khai.
-    Giờ người dùng nói rõ không bị chặn vì khung, nhưng nằm ngoài khung họ vừa nói thì có thể là hiểu nhầm giờ: thẻ để trống ô chọn."""
+def outside_period(start: int, duration: int, task_period: Period | None) -> str:
+    """Buổi đã khai cho riêng việc (task_period) mà giờ này nằm ngoài; rỗng nếu nằm trong hoặc chưa khai. Giờ người dùng nói
+    rõ không bị chặn vì buổi, nhưng nằm ngoài buổi họ vừa nói thì có thể là hiểu nhầm giờ: thẻ để trống ô chọn."""
     if task_period in PERIODS:
         lower, upper = PERIODS[task_period]
         if start < lower or start + duration > upper:
             return f"{fmt_clock(lower)}–{fmt_clock(upper)}"
-    wins = [(w0, GRID_END if w1 >= DAY_END else w1) for w0, w1 in ctx.windows.get(day, [])]
-    if wins and not any(w0 <= start and start + duration <= w1 for w0, w1 in wins):
-        return ", ".join(f"{fmt_clock(w0)}–{fmt_clock(w1)}" for w0, w1 in wins)
     return ""
 
 
@@ -364,10 +348,10 @@ def slot_flags(
         lower, upper = PERIODS[task_period]
         if not user_specified and (start < lower or start + duration > upper):
             return f"Ngoài khung {fmt_clock(lower)}–{fmt_clock(upper)} đã yêu cầu cho riêng việc này.", {}
-    hard, conflicts, over = slot_review(ctx, day, start, duration, ignore_id, in_windows=not user_specified)
+    hard, conflicts, over = slot_review(ctx, day, start, duration, ignore_id)
     if hard:
         return hard, {}
-    outside = outside_windows(ctx, day, start, duration, task_period) if user_specified else ""
+    outside = outside_period(start, duration, task_period) if user_specified else ""
     if not user_specified and (conflicts or over):
         return (check_slot(ctx, day, start, duration, ignore_id) or "") + SOFT_HINT, {}
     flags: dict[str, Any] = {"task_period": task_period} if task_period else {}

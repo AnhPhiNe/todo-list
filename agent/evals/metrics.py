@@ -316,9 +316,7 @@ def passed(run: Row) -> bool:
 
 
 def revalidate(case: dict[str, Any], run: Row) -> list[dict[str, Any]]:
-    """Replay the proposed ops through graph.guard_ops on the case snapshot. One entry per op: unchanged or why not.
-
-    Replay recorded day windows when present. Older runs only have the snapshot and message."""
+    """Replay the proposed ops through graph.guard_ops on the case snapshot. One entry per op: unchanged or why not."""
     from langchain_core.messages import HumanMessage
 
     from app.guard import guard_ops
@@ -330,7 +328,7 @@ def revalidate(case: dict[str, Any], run: Row) -> list[dict[str, Any]]:
         history = history_messages(case.get("history", []))
         messages = [*history, HumanMessage(case["message"])]
         ops = [Op.model_validate(o) for o in run.get("ops") or []]
-        kept, notes = guard_ops(snapshot_for(case), ops, run.get("windows"), user_text(messages))
+        kept, notes = guard_ops(snapshot_for(case), ops, user_text(messages))
     except Exception as ex:  # noqa: BLE001 - a replay failure is a result, not a crash
         return [
             {"op_id": o.get("id"), "type": o.get("type"), "unchanged": False, "reason": f"{type(ex).__name__}: {ex}"[:160]}

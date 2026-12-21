@@ -1,5 +1,6 @@
 from app.scheduling import Ev, next_free_start
 from app.tools import BY_NAME, Ctx, check_slot, openai_tool_schemas, run_tool
+from tests.helpers import mins
 
 TODAY = "2026-11-22"  # 14:30; bận 14:00–14:45, 15:15–15:45, 17:00–17:45, 20:30–21:00
 
@@ -61,9 +62,9 @@ def test_viec_chua_xep(snap):
 
 def test_tim_gio_trong_tinh_ca_gio_hien_tai(snap):
     r = run_tool(ctx(snap), "find_free_slots", {"date": TODAY, "duration": 60})
-    assert r["suggested_starts_min"][0] == 945  # 15:45, không phải trước 14:30
+    assert mins(r["suggested_starts"])[0] == 945  # 15:45, không phải trước 14:30
     r30 = run_tool(ctx(snap), "find_free_slots", {"date": TODAY, "duration": 30})
-    assert r30["suggested_starts_min"][0] == 885  # 14:45 vừa khít trước 15:15
+    assert mins(r30["suggested_starts"])[0] == 885  # 14:45 vừa khít trước 15:15
 
 
 def test_lich_toi_da_14_ngay(snap):
@@ -74,16 +75,16 @@ def test_lich_toi_da_14_ngay(snap):
 
 
 def test_so_lieu_tap_trung(snap):
-    r = run_tool(ctx(snap), "get_focus_stats", {"days": 7})
+    r = run_tool(ctx(snap), "get_review", {"days": 7})["focus"]
     assert r["total_minutes"] > 0
     assert r["best_hour"]
     assert len(r["by_day"]) == 7
 
 
 def test_thoi_quen_va_muc_tieu(snap):
-    h = run_tool(ctx(snap), "get_habits", {})["habits"]
+    h = run_tool(ctx(snap), "get_review", {})["habits"]
     assert len(h) == 4 and all(0 <= x["rate_30_days_pct"] <= 100 for x in h)
-    g = run_tool(ctx(snap), "get_goals", {})["goals"]
+    g = run_tool(ctx(snap), "get_review", {})["goals"]
     assert len(g) == 4 and all(0 <= x["progress_pct"] <= 100 for x in g)
 
 
@@ -126,7 +127,7 @@ def test_hai_de_xuat_khong_duoc_trung_nhau(snap):
     assert "Trùng giờ" in r["error"]
     # tìm giờ trống cũng thấy chỗ đã được đề xuất
     s = run_tool(c, "find_free_slots", {"date": "2026-11-23", "duration": 60, "earliest": 540})
-    assert s["suggested_starts_min"][0] == 600
+    assert mins(s["suggested_starts"])[0] == 600
 
 
 def test_khong_xep_vao_qua_khu_hoac_ngoai_luoi(snap):
@@ -147,13 +148,13 @@ def test_id_bia_bi_tu_choi(snap):
 
 def test_viec_da_xong_khong_dung_toi(snap):
     c = ctx(snap)
-    assert "error" in run_tool(c, "propose_move", {"task_id": "t22", "date": "2026-11-23", "start": 540})
+    assert "error" in run_tool(c, "propose_schedule", {"task_id": "t22", "date": "2026-11-23", "start": 540})
     assert "error" in run_tool(c, "propose_complete", {"task_id": "t22"})
 
 
 def test_doi_viec_bo_qua_cho_cu_cua_chinh_no(snap):
     c = ctx(snap)
-    r = run_tool(c, "propose_move", {"task_id": "t21", "date": TODAY, "start": 900})  # dời 15:15 lên 15:00, đè lên chỗ cũ của nó
+    r = run_tool(c, "propose_schedule", {"task_id": "t21", "date": TODAY, "start": 900})  # dời 15:15 lên 15:00, đè lên chỗ cũ của nó
     assert r["ok"] and c.ops[0].risk == "medium"
 
 
@@ -188,9 +189,9 @@ def test_dinh_nghia_cong_cu_cho_mo_hinh():
 
 def test_gio_trong_mac_dinh_tu_8h(snap):
     r = run_tool(ctx(snap), "find_free_slots", {"date": "2026-11-23", "duration": 60})
-    assert r["suggested_starts_min"][0] == 480
+    assert mins(r["suggested_starts"])[0] == 480
     r = run_tool(ctx(snap), "find_free_slots", {"date": "2026-11-23", "duration": 60, "earliest": 360})
-    assert r["suggested_starts_min"][0] == 360  # người dùng muốn sớm thì vẫn được
+    assert mins(r["suggested_starts"])[0] == 360  # người dùng muốn sớm thì vẫn được
 
 
 def test_them_viec_sau_han_co_risk_medium_va_ghi_chu(snap):
@@ -205,6 +206,6 @@ def test_find_free_slots_tra_them_gio_co_khoang_tho(snap):
     c = ctx(snap)
     assert run_tool(c, "propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 540})["ok"]
     r = run_tool(c, "find_free_slots", {"date": "2026-11-23", "duration": 60, "earliest": 540})
-    assert r["suggested_starts_min"][0] == 600  # giữ khả năng xếp khít
-    assert r["spaced_starts_min"][0] == 615  # gợi ý mặc định chừa 15 phút nghỉ sau 09:00–10:00
-    assert r["spaced_starts_min"][1] - r["spaced_starts_min"][0] >= 90
+    assert mins(r["suggested_starts"])[0] == 600  # giữ khả năng xếp khít
+    assert mins(r["spaced_starts"])[0] == 615  # gợi ý mặc định chừa 15 phút nghỉ sau 09:00–10:00
+    assert mins(r["spaced_starts"])[1] - mins(r["spaced_starts"])[0] >= 90

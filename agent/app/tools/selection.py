@@ -1,4 +1,4 @@
-"""Chọn đúng việc: việc trùng tên cần bằng chứng khớp dữ liệu đã lưu, buổi khác của cùng chuỗi lặp."""
+"""Chọn đúng việc giữa các việc cùng tên và các buổi của cùng chuỗi lặp: mô hình chọn, mã chỉ đối chiếu chữ số người dùng gõ."""
 
 from __future__ import annotations
 
@@ -6,22 +6,19 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
-
 from .. import memory
 from ..scheduling import (
     fmt_clock,
 )
-from ..schemas import IsoDate, Task
-from .base import MAX_FALLBACK, Clock, Ctx, Duration, norm, short_date, tool_error, valid_date
+from ..schemas import Task
+from .base import MAX_FALLBACK, Ctx, norm, short_date, tool_error, valid_date
 from .common import candidate_row, day_label, task_at
 
-# ------------------------------------------------------------------ đúng việc: việc cùng tên, tên gần giống
+# ------------------------------------------------------------------ đúng việc: việc cùng tên
 #
-# Mô hình đọc câu tiếng Việt và điền evidence (đoạn người dùng nói + ngày/giờ/thời lượng/nhãn/hạn HIỆN CÓ của việc nguồn).
-# Mã chỉ so cấu trúc: trường đã lưu bằng nhau, chữ số có trong lời người dùng, độ trùng từ của đoạn trích. Không đọc câu.
+# Mô hình hiểu câu và chọn việc. Mã không đọc chữ: chỉ đối chiếu chữ số người dùng gõ (sau khi trừ số của ngày giờ đích) với
+# ngày, giờ, thời lượng, hạn của việc được chọn và của các việc cùng tên.
 
-EVIDENCE_KEYS = ("date", "start", "duration", "label_id", "due")
 TARGET_OPS = ("schedule", "move", "complete", "update_task")
 # buổi lặp ảo cùng tên được tính là việc cùng tên trong khoảng này quanh hôm nay (và quanh ngày của việc được chọn)
 PEER_PAST_DAYS = 7
@@ -100,34 +97,25 @@ def _take_forms(pool: Any, forms: list[list[int]]) -> bool:
     return False
 
 
-def _evidence_problem(ctx: Ctx, t: Task, cands: list[Task], evidence: dict[str, Any] | None, destination: dict[str, Any]) -> str | None:
-    """Lý do evidence chưa chỉ ra đúng việc t trong cands, hoặc None. Chỉ so cấu trúc, không đọc chữ:
-    (1) các trường evidence bằng đúng trường đã lưu của MỘT việc và đó là t (trường bằng giá trị đích như ngày giờ mới không bao
-    giờ dùng để chọn việc nguồn); (2) khi lời người dùng còn chữ số (sau khi trừ các số của đích), trường có số phải có số đó
-    trong lời họ. Ngày giờ nói bằng chữ ("thứ Ba", "buổi chiều") thì tin mô hình."""
-    if not evidence:
-        return (
-            "Có việc cùng tên khác ngày giờ, thời lượng hay nhãn. Truyền evidence (trường hiện có người dùng nói về việc đó) hoặc hỏi lại."
-        )
+NUMERIC_KEYS = ("date", "start", "duration", "due")
+
+
+def _user_numbers(ctx: Ctx, destination: dict[str, Any]) -> Any:
+    """Chữ số trong câu người dùng, trừ các số đã dùng cho ngày giờ đích (ngày giờ mới không bao giờ chỉ ra việc nguồn)."""
     pool = memory.digit_tokens(ctx.user_message)
     for key, value in destination.items():
-        if key in ("date", "due", "start", "duration") and value not in (None, ""):
+        if key in NUMERIC_KEYS and value not in (None, ""):
             _take_forms(pool, _number_forms(key, value))
-    numeric = +pool
-    usable: dict[str, Any] = {}
-    for key in EVIDENCE_KEYS:
-        value = evidence.get(key)
-        if value is None or destination.get(key) == value:
-            continue
-        if getattr(t, key) != value:
-            return f"evidence.{key} không khớp việc đã chọn (id {t.id}): evidence tả việc nguồn đúng như đang lưu."
-        if key == "label_id" or not numeric or _take_forms(pool, _number_forms(key, value)):
-            usable[key] = value
-    if not usable:
-        return "evidence chưa có trường nào người dùng thật sự nói về việc nguồn (ngày giờ đích không chỉ ra việc nguồn). Hỏi lại."
-    if [c.id for c in cands if all(getattr(c, k) == v for k, v in usable.items())] != [t.id]:
-        return "evidence chưa phân biệt được một việc duy nhất. Hỏi lại."
-    return None
+    return pool
+
+
+def _named_by_numbers(t: Task, pool: Any) -> bool:
+    """Câu người dùng có chữ số khớp một trường của việc t (ngày, giờ, thời lượng, hạn)."""
+    return any(
+        any(all(pool[n] > 0 for n in form) for form in _number_forms(key, value))
+        for key in NUMERIC_KEYS
+        if (value := getattr(t, key)) not in (None, "") and (key not in ("date", "due") or valid_date(value))
+    )
 
 
 def _ask_which(ctx: Ctx, message: str, cands: list[Task], **details: Any) -> dict[str, Any]:
@@ -148,7 +136,7 @@ def _siblings(ctx: Ctx, t: Task) -> list[Task]:
 
 
 def sibling_error(ctx: Ctx, t: Task, destination: dict[str, Any]) -> dict[str, Any] | None:
-    """Buổi lặp khác nhau ở ngày (thẻ nêu ngày giờ gốc), nên không cần evidence như việc cùng tên. Nhưng nếu sau khi trừ số của
+    """Buổi lặp khác nhau ở ngày (thẻ nêu ngày giờ gốc), nên chọn buổi nào cũng rõ trên thẻ. Nhưng nếu sau khi trừ số của
     đích và của chính buổi t, lời người dùng còn số ngày hay thứ của MỘT buổi khác cùng chuỗi ("dời buổi thứ 3 sang thứ 5"
     mà chọn buổi thứ 5) thì hỏi lại."""
     if not ctx.user_message or not t.date or not valid_date(t.date):
@@ -164,37 +152,28 @@ def sibling_error(ctx: Ctx, t: Task, destination: dict[str, Any]) -> dict[str, A
     return _ask_which(ctx, "Người dùng nói ngày hay thứ của một buổi khác trong chuỗi này. Chọn đúng buổi đó hoặc hỏi lại.", [t, *named])
 
 
-def selection_error(
+def target_error(
     ctx: Ctx,
+    kind: str,
     task_id: Any,
-    evidence: dict[str, Any] | None,
     group: bool = False,
-    *,
     destination: dict[str, Any] | None = None,
-    kind: str | None = None,
 ) -> dict[str, Any] | None:
-    """Bất biến 1: không chọn giữa các việc cùng tên mà không có bằng chứng. Bản giống hệt (interchangeable) thì chọn bản nào
-    cũng được; chọn cả nhóm (group) cũng được. Câu rỗng (gọi nội bộ, kiểm thử) thì bỏ qua: câu người dùng thật luôn có chữ."""
+    """Chốt chặn chung (run_tool và guard_ops) khi chọn một việc có việc cùng tên: chữ số người dùng gõ khớp việc KHÁC cùng tên
+    mà không khớp việc được chọn thì báo để mô hình chọn lại hoặc hỏi. Không có số đối chiếu thì tin mô hình (thẻ để trống ô
+    chọn, xem peer_args). Bản giống hệt (interchangeable) hay chọn cả nhóm (group) thì chọn bản nào cũng được. Câu rỗng (gọi
+    nội bộ, kiểm thử) thì bỏ qua: câu người dùng thật luôn có chữ."""
     if group or not ctx.user_message or not isinstance(task_id, str) or not (t := ctx.task(task_id)):
         return None
     others = distinct_peers(ctx, t, kind)
     if not others:
         return sibling_error(ctx, t, destination or {})
-    if not (problem := _evidence_problem(ctx, t, [t, *others], evidence, destination or {})):
+    pool = _user_numbers(ctx, destination or {})
+    named = [c for c in others if _named_by_numbers(c, pool)]
+    if not named or _named_by_numbers(t, pool):
         return None
-    return _ask_which(ctx, problem, [t, *others])
-
-
-def target_error(
-    ctx: Ctx,
-    kind: str,
-    task_id: Any,
-    evidence: dict[str, Any] | None,
-    group: bool = False,
-    destination: dict[str, Any] | None = None,
-) -> dict[str, Any] | None:
-    """Chốt chặn chung (run_tool và guard_ops): chọn giữa các việc trùng tên phải có bằng chứng."""
-    return selection_error(ctx, task_id, evidence, group, destination=destination, kind=kind)
+    message = "Số người dùng nói khớp một việc cùng tên khác, không khớp việc đã chọn. Chọn đúng việc đó hoặc hỏi lại."
+    return _ask_which(ctx, message, [t, *named])
 
 
 def destination_of(kind: str, a: dict[str, Any]) -> dict[str, Any]:
@@ -206,20 +185,12 @@ def destination_of(kind: str, a: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
-def _pick_confirmed(ctx: Ctx, ev: dict[str, Any]) -> bool:
-    """Việc được chọn giữa các việc cùng tên có số người dùng gõ khớp trường của nó (ngày, giờ, thời lượng). Chọn chỉ theo
-    chữ ("thứ Ba", "bản dài") hay theo nhãn thì mã không xác nhận được: thẻ để người dùng tự tích."""
-    pool = memory.digit_tokens(ctx.user_message)
-    return any(_take_forms(pool, _number_forms(key, ev[key])) for key in ("date", "start", "duration") if ev.get(key) is not None)
-
-
-def peer_args(ctx: Ctx, t: Task, evidence: Any = None) -> dict[str, Any]:
-    """peer_ids (việc cùng tên lúc đề xuất, chỉ khi có; app từ chối áp nếu tập này đã đổi), evidence lưu kèm đề xuất, và
-    pick_unconfirmed khi lựa chọn không có số người dùng gõ đối chiếu (giao diện để trống ô chọn)."""
-    ev = evidence.model_dump(exclude_none=True) if isinstance(evidence, BaseModel) else evidence
+def peer_args(ctx: Ctx, t: Task, destination: dict[str, Any] | None = None) -> dict[str, Any]:
+    """peer_ids (việc cùng tên lúc đề xuất, chỉ khi có; app từ chối áp nếu tập này đã đổi) và pick_unconfirmed khi câu người
+    dùng không có chữ số nào khớp việc được chọn (chọn theo chữ như "thứ Ba", "bản dài": giao diện để trống ô chọn)."""
     ids = [p.id for p in peers(ctx, t)]
-    unconfirmed = bool(ids) and not _pick_confirmed(ctx, ev or {})
-    return ({"peer_ids": ids} if ids else {}) | ({"evidence": ev} if ev else {}) | ({"pick_unconfirmed": True} if unconfirmed else {})
+    unconfirmed = bool(ids) and not _named_by_numbers(t, _user_numbers(ctx, destination or {}))
+    return ({"peer_ids": ids} if ids else {}) | ({"pick_unconfirmed": True} if unconfirmed else {})
 
 
 def task_detail(ctx: Ctx, t: Task, peer_ids: list[str] | None = None) -> str:
@@ -239,18 +210,6 @@ def task_detail(ctx: Ctx, t: Task, peer_ids: list[str] | None = None) -> str:
     if t.repeat_series_id:
         parts.append("buổi lặp")
     return f" ({' · '.join(parts)})"
-
-
-class Evidence(BaseModel):
-    """khi same_title_group: trường hiện có của việc nguồn mà người dùng nói tới"""
-
-    model_config = ConfigDict(json_schema_extra=lambda schema: schema.pop("required", None))
-
-    date: IsoDate | None = None
-    start: Clock | None = None
-    duration: Duration | None = None
-    label_id: str | None = None
-    due: IsoDate | None = None
 
 
 def plan_group(ctx: Ctx, t: Task, chosen: set[str] | None) -> bool:
