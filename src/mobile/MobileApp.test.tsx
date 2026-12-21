@@ -105,7 +105,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks[0].status).toBe('scheduled');
   });
 
-  it('thanh dưới có Khác thay Trợ lý; đầu trang có Trợ lý và ô tài khoản; tab Khác có 5 ô làm ngay', async () => {
+  it('thanh dưới có Khác thay Trợ lý; đầu trang có Trợ lý và ô tài khoản; tab Khác là danh sách 5 trang, có nút tập trung ngay', async () => {
     await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     const inboxCount = useStore.getState().data.tasks.filter((t) => t.status === 'inbox').length;
@@ -115,23 +115,18 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Khác' }));
-    for (const n of ['Tập trung', 'Thói quen', 'Nhật ký', 'Mục tiêu', 'Nhìn lại']) expect(await screen.findByRole('region', { name: n })).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: 'Các trang' });
+    for (const n of ['Tập trung', 'Thói quen', 'Nhật ký', 'Mục tiêu', 'Nhìn lại']) expect(within(list).getByRole('button', { name: new RegExp(`^${n}`) })).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: 'Khác' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Bắt đầu tập trung 25 phút' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Cảm xúc hôm nay' })).toBeInTheDocument();
     // đã bỏ khỏi menu cũ: Hoàn tác, Tiếng sóng
     expect(screen.queryByRole('button', { name: /Tiếng sóng/ })).toBeNull();
   });
 
-  it('Khác: tích thói quen ngay trong ô, chọn cảm xúc mở Nhật ký, Báo lỗi gấp mở bảng', async () => {
+  it('Khác: bấm dòng mở trang, nút 25′ bắt đầu tập trung, Báo lỗi gấp mở bảng', async () => {
     await renderMobile('/khac');
-    const hab = await screen.findByRole('region', { name: 'Thói quen' });
-    const first = within(hab).queryAllByRole('button', { name: /^Đánh dấu đã làm/ })[0];
-    if (first) {
-      const before = useStore.getState().data.habits.filter((h) => Object.keys(h.log).includes(today())).length;
-      fireEvent.click(first);
-      expect(useStore.getState().data.habits.filter((h) => Object.keys(h.log).includes(today())).length).toBe(before + 1);
-    }
+    const list = await screen.findByRole('list', { name: 'Các trang' });
+    expect(within(list).getByRole('button', { name: /^Thói quen/ })).toHaveTextContent(/hôm nay|tiếp:|Gieo/);
     fireEvent.click(screen.getByRole('button', { name: /Báo lỗi gấp/ }));
     expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();
   });

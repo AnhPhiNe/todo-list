@@ -46,8 +46,8 @@ describe('Phím Back với menu phụ', () => {
     const nav = await screen.findByRole('navigation', { name: 'Điều hướng chính' });
     fireEvent.click(within(nav).getByRole('button', { name: 'Khác' }));
     await waitFor(() => expect(window.location.pathname).toBe('/khac'));
-    const goals = await screen.findByRole('region', { name: 'Mục tiêu' });
-    fireEvent.click(within(goals).getByRole('button', { name: /^Mục tiêu/ }));
+    const list = await screen.findByRole('list', { name: 'Các trang' });
+    fireEvent.click(within(list).getByRole('button', { name: /^Mục tiêu/ }));
     await waitFor(() => expect(window.location.pathname).toBe('/muc-tieu'));
     expect((window.history.state as { sheet?: number } | null)?.sheet).toBeUndefined();
   });

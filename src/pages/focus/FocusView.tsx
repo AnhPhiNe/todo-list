@@ -724,7 +724,8 @@ export function FocusView() {
             ) : (
               <Link className="ln nx" to="/lich">
                 <span className="k">Tiếp theo</span>
-                <span className="v">Không còn việc nào trên lịch</span>
+                <span className="v">Lịch đã trống</span>
+                <span className="r">Xếp việc</span>
                 <Icon name="chevR" />
               </Link>
             )}

@@ -23,7 +23,7 @@ describe('Trang Tập trung', () => {
     expect(screen.getByRole('timer')).toHaveTextContent('25:00');
     expect(screen.getByText('Tập trung tự do')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Đổi việc/ })).toBeInTheDocument();
-    expect(screen.getByText('Không còn việc nào trên lịch')).toBeInTheDocument();
+    expect(screen.getByText('Lịch đã trống')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Tiếp theo/ })).toHaveAttribute('href', '/lich');
     expect(screen.queryByText(/chỉ tiêu/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Xem các phiên/)).not.toBeInTheDocument();

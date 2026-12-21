@@ -448,3 +448,5 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
   .hv-ranh-lead{font-size:14px;gap:6px;margin:0 4px 0 8px}
   .hv-dial .hv-ranh{background:color-mix(in srgb,var(--scrim) 55%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px #ffffff14}
 }
+/* 21/12: "Quá hạn" cũng là chữ thường như hạn chót (luật .hv-due.bad cũ còn sót nền và viền vuông) */
+.hv-due.bad,.hv-mini .hv-due.bad{padding:0;border-radius:0;background:none;box-shadow:none}
