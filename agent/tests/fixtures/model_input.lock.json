@@ -261,7 +261,7 @@
    "type": "function",
    "function": {
     "name": "propose_schedule",
-    "description": "Đề xuất xếp hoặc dời một việc CÓ SẴN sang ngày giờ: việc chưa có giờ thì xếp, việc đã có giờ thì dời; buổi lặp thì chỉ\ndời riêng buổi đó. Người dùng sẽ duyệt.",
+    "description": "Đề xuất xếp hoặc dời một việc CÓ SẴN sang ngày giờ người dùng nói: việc chưa có giờ thì xếp, việc đã có giờ thì dời;\nbuổi lặp thì chỉ dời riêng buổi đó. Trợ lý tự chọn giờ thì dùng propose_week_plan. Người dùng sẽ duyệt.",
     "parameters": {
      "properties": {
       "task_id": {
@@ -483,6 +483,7 @@
        "description": "từ ngày này, YYYY-MM-DD; bỏ trống = hôm nay"
       },
       "title": {
+       "description": "tên mới của các buổi",
        "maxLength": 120,
        "minLength": 1,
        "type": "string"
@@ -494,6 +495,7 @@
        "type": "integer"
       },
       "label_id": {
+       "description": "id nhãn mới (trong danh sách Nhãn)",
        "type": "string"
       },
       "until": {
@@ -549,7 +551,7 @@
        "maximum": 1440,
        "minimum": 5,
        "type": "integer",
-       "description": "Số phút (1 tiếng rưỡi = 90); mặc định 30 phút"
+       "description": "Số phút (1 tiếng rưỡi = 90); người dùng không nói thì ước lượng theo loại việc"
       },
       "label_id": {
        "type": "string",
@@ -716,13 +718,16 @@
        "type": "string"
       },
       "valid_from": {
-       "type": "string"
+       "type": "string",
+       "description": "áp từ ngày này, YYYY-MM-DD; chỉ khi người dùng nói điều này có thời hạn"
       },
       "valid_until": {
-       "type": "string"
+       "type": "string",
+       "description": "áp đến hết ngày này, YYYY-MM-DD ('tuần này', 'tháng này')"
       },
       "label_id": {
-       "type": "string"
+       "type": "string",
+       "description": "chỉ áp cho việc có nhãn này; bỏ trống = mọi việc"
       },
       "rule_type": {
        "enum": [
@@ -779,6 +784,7 @@
     "parameters": {
      "properties": {
       "memory_id": {
+       "description": "id trong danh sách Điều đã nhớ",
        "type": "string"
       }
      },
@@ -870,7 +876,7 @@
    "type": "function",
    "function": {
     "name": "propose_week_plan",
-    "description": "Lập kế hoạch cho NHIỀU việc qua nhiều ngày trong một lần gọi, bằng mã: việc gấp và hạn gần trước,\nkhông xếp sau hạn chót, việc cần tập trung vào giờ vàng, cân tải giữa các ngày, không trùng giờ.\nViệc chưa có giờ được đề xuất xếp; việc đã có giờ (sắp xếp lại, việc lỡ) được đề xuất dời.\nTrả về việc đã xếp, việc chưa xếp được kèm lý do, và tải từng ngày. Dùng thay cho gọi propose_schedule nhiều lần.",
+    "description": "Xếp hay dời MỘT hoặc nhiều việc có sẵn khi Trợ lý tự chọn giờ (người dùng chỉ nói ngày, buổi, hoặc không nói), một lần gọi\ncho cả nhóm. Mã chọn giờ: việc gấp và hạn gần trước, không xếp sau hạn chót, việc cần tập trung vào giờ vàng, cân tải giữa\ncác ngày, không trùng giờ. Việc chưa có giờ được đề xuất xếp; việc đã có giờ (sắp xếp lại, việc lỡ) được đề xuất dời.\nTrả về việc đã xếp, việc chưa xếp được kèm lý do, và tải từng ngày. Người dùng nói rõ giờ thì dùng propose_schedule.",
     "parameters": {
      "properties": {
       "date_from": {

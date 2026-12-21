@@ -19,7 +19,6 @@ from .common import candidate_row, day_label, task_at
 # Mô hình hiểu câu và chọn việc. Mã không đọc chữ: chỉ đối chiếu chữ số người dùng gõ (sau khi trừ số của ngày giờ đích) với
 # ngày, giờ, thời lượng, hạn của việc được chọn và của các việc cùng tên.
 
-TARGET_OPS = ("schedule", "move", "complete", "update_task")
 # buổi lặp ảo cùng tên được tính là việc cùng tên trong khoảng này quanh hôm nay (và quanh ngày của việc được chọn)
 PEER_PAST_DAYS = 7
 PEER_AHEAD_DAYS = 21

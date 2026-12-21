@@ -61,8 +61,8 @@ from .series import remind_text, repeat_support_error
 
 
 class ProposeScheduleArgs(BaseModel):
-    """Đề xuất xếp hoặc dời một việc CÓ SẴN sang ngày giờ: việc chưa có giờ thì xếp, việc đã có giờ thì dời; buổi lặp thì chỉ
-    dời riêng buổi đó. Người dùng sẽ duyệt."""
+    """Đề xuất xếp hoặc dời một việc CÓ SẴN sang ngày giờ người dùng nói: việc chưa có giờ thì xếp, việc đã có giờ thì dời;
+    buổi lặp thì chỉ dời riêng buổi đó. Trợ lý tự chọn giờ thì dùng propose_week_plan. Người dùng sẽ duyệt."""
 
     task_id: str = Field(description=TASK_ID_DESC)
     date: IsoDate = Field(description="YYYY-MM-DD")
@@ -85,7 +85,7 @@ class ProposeAddTaskArgs(BaseModel):
     """Thêm việc MỚI. date+start đặt lên lịch; chỉ date là thuộc ngày đó nhưng chưa có giờ; thiếu cả hai vào Hộp việc."""
 
     title: str = Field(min_length=1, max_length=120, description="tên việc ngắn gọn, giữ đúng dấu tiếng Việt")
-    duration: Duration | None = Field(None, description=DURATION_DESC + "; mặc định 30 phút")
+    duration: Duration | None = Field(None, description=DURATION_DESC + "; người dùng không nói thì ước lượng theo loại việc")
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
     new_label: str | SkipJsonSchema[None] = Field(None, description=NEW_LABEL_DESC)
     date: IsoDate | None = Field(None, description="ngày làm việc, YYYY-MM-DD")

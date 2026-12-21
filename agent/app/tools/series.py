@@ -509,10 +509,6 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
     return _review_series(ctx, args, source, selected)
 
 
-def _series_days(s: TaskSeries) -> list[int]:
-    return series_rule(s)[0]
-
-
 def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, Any]:
     if not ctx.snap.supports_series:
         return tool_error("TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp.", retry=False)
@@ -607,9 +603,9 @@ class UpdateSeriesArgs(BaseModel):
 
     series_id: str = Field(description="series_id từ get_tasks")
     from_date: IsoDate | None = Field(None, description="từ ngày này, YYYY-MM-DD; bỏ trống = hôm nay")
-    title: str | SkipJsonSchema[None] = Field(None, min_length=1, max_length=120)
+    title: str | SkipJsonSchema[None] = Field(None, min_length=1, max_length=120, description="tên mới của các buổi")
     duration: Duration | SkipJsonSchema[None] = Field(None, description=DURATION_DESC)
-    label_id: str | SkipJsonSchema[None] = None
+    label_id: str | SkipJsonSchema[None] = Field(None, description="id nhãn mới (trong danh sách Nhãn)")
     until: str | SkipJsonSchema[None] = Field(None, description="ngày kết thúc YYYY-MM-DD, '' = lặp không ngày kết thúc")
     remind_before: RemindEditArg = Field(None, description=REMIND_EDIT_DESC)
     include_finished_today: bool = Field(False, description="chỉ true khi người dùng yêu cầu rõ bỏ cả buổi hôm nay đã kết thúc")

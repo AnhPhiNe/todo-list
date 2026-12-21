@@ -23,9 +23,9 @@ class ProposeRememberArgs(BaseModel):
     Có giờ hoặc ngày đo được thì điền rule_type (no_after, no_before, day_off, busy) để app tự áp; còn lại để trống (sở thích)."""
 
     text: str = Field(min_length=3, max_length=160, description="câu ngắn, ngôi thứ ba, ví dụ 'Không xếp việc sau 21:00'")
-    valid_from: IsoDate | None = None
-    valid_until: IsoDate | None = None
-    label_id: str | None = None
+    valid_from: IsoDate | None = Field(None, description="áp từ ngày này, YYYY-MM-DD; chỉ khi người dùng nói điều này có thời hạn")
+    valid_until: IsoDate | None = Field(None, description="áp đến hết ngày này, YYYY-MM-DD ('tuần này', 'tháng này')")
+    label_id: str | None = Field(None, description="chỉ áp cho việc có nhãn này; bỏ trống = mọi việc")
     rule_type: Literal["no_after", "no_before", "day_off", "busy"] | None = Field(
         None, description="no_after: không kết thúc sau end; no_before: không bắt đầu trước start; day_off: nghỉ cả ngày; busy: bận lặp lại"
     )
@@ -40,7 +40,7 @@ class ProposeRememberArgs(BaseModel):
 class ProposeForgetArgs(BaseModel):
     """Đề xuất quên một điều đã nhớ (id trong danh sách điều đã nhớ). Người dùng sẽ duyệt."""
 
-    memory_id: str
+    memory_id: str = Field(description="id trong danh sách Điều đã nhớ")
 
 
 def _memory(ctx: Ctx, mid: str | None) -> Any:

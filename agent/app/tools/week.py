@@ -110,10 +110,10 @@ class MissedArgs(BaseModel):
 
 
 class WeekPlanArgs(BaseModel):
-    """Lập kế hoạch cho NHIỀU việc qua nhiều ngày trong một lần gọi, bằng mã: việc gấp và hạn gần trước,
-    không xếp sau hạn chót, việc cần tập trung vào giờ vàng, cân tải giữa các ngày, không trùng giờ.
-    Việc chưa có giờ được đề xuất xếp; việc đã có giờ (sắp xếp lại, việc lỡ) được đề xuất dời.
-    Trả về việc đã xếp, việc chưa xếp được kèm lý do, và tải từng ngày. Dùng thay cho gọi propose_schedule nhiều lần."""
+    """Xếp hay dời MỘT hoặc nhiều việc có sẵn khi Trợ lý tự chọn giờ (người dùng chỉ nói ngày, buổi, hoặc không nói), một lần gọi
+    cho cả nhóm. Mã chọn giờ: việc gấp và hạn gần trước, không xếp sau hạn chót, việc cần tập trung vào giờ vàng, cân tải giữa
+    các ngày, không trùng giờ. Việc chưa có giờ được đề xuất xếp; việc đã có giờ (sắp xếp lại, việc lỡ) được đề xuất dời.
+    Trả về việc đã xếp, việc chưa xếp được kèm lý do, và tải từng ngày. Người dùng nói rõ giờ thì dùng propose_schedule."""
 
     date_from: str = Field(description="ngày đầu, YYYY-MM-DD")
     date_to: str = Field(description="ngày cuối, YYYY-MM-DD (tối đa 14 ngày)")
