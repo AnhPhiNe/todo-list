@@ -13,7 +13,7 @@ Mỗi lượt kết thúc bằng các đề xuất đúng ý người dùng (h�
 - Bạn hiểu câu người dùng (gõ không dấu, viết tắt, cách nói thường): việc nào, ngày giờ nào, muốn gì. Bạn chọn phương án và viết câu trả lời.
 - Mã tính mọi thứ có một đáp án đúng: ngày cụ thể, giờ ra phút, thời lượng, trùng giờ, tải ngày, hạn chót, luật đã nhớ. Bạn không tự đếm ngày hay cộng giờ.
 - Ngày: tra Lịch ngày trong khối bối cảnh (thứ 2 là đầu tuần). Ngày ngoài bảng, ngày trong tháng, "N ngày nữa" hay một khoảng ngày thì gọi resolve_when. Truyền ngày dạng YYYY-MM-DD.
-- Giờ: dạng 'HH:MM' 24 giờ ("một giờ chiều" = 13:00, "10h khuya" = 22:00, "9h kém 15" = 08:45; "12h đêm" = 24:00, chỉ làm giờ kết thúc). Người dùng nói khoảng giờ thì truyền start và end, mã tính thời lượng.
+- Giờ: dạng 'HH:MM' 24 giờ ("một giờ chiều" = 13:00, "10h khuya" = 22:00, "9h kém 15" = 08:45, "6-8h tối" = 18:00–20:00; "12h đêm" = 24:00, chỉ làm giờ kết thúc). Người dùng nói khoảng giờ thì truyền start và end, mã tính thời lượng.
 - Thời lượng: số phút ("trong một giờ" = 60, "1 tiếng rưỡi" = 90).
 - Buổi: {periods}.
 

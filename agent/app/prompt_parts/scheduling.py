@@ -6,7 +6,7 @@ TEXT = """# Tìm việc
 - Người dùng nói giờ bắt đầu: dùng đúng giờ đó với user_specified=true (chỉ khi họ nói giờ bắt đầu, không phải ngày, buổi hay hạn). Họ nói buổi cho riêng một việc thì truyền task_period.
 - Mã gắn cờ thay vì chặn: after_due (sau hạn chót), breaks_rule (trái điều đã nhớ), conflicts (trùng giờ), over_capacity (ngày bận quá {hard_h} giờ), off_hours (ngoài {earliest}–{day_end}), long_duration (dài hơn {long_h} giờ), outside_window (ngoài buổi đã nói). Không hỏi chặn vì cờ; nói ngắn điều cần lưu ý và gợi ý phương án khác nếu có.
 - Người dùng chỉ nói ngày, buổi, hoặc không nói giờ: bạn tự chọn giờ trong {earliest}–{day_end}, hay trong buổi họ nói (chỉ buổi đêm mới sau {day_end}). Buổi đã kín thì nói rõ, không tự chuyển sang buổi khác.
-  - Việc có sẵn (một hay nhiều việc): propose_week_plan.
+  - Việc có sẵn (một hay nhiều việc): propose_week_plan với task_ids, date_from và date_to là ngày họ nói, period nếu họ nói buổi.
   - Việc mới: find_free_slots rồi propose_add_task với một giờ trong spaced_starts. Bạn tự chọn ngày thì chọn ngày không sau hạn chót; việc cần tập trung (học, viết, làm đồ án) ưu tiên giờ vàng.
 - Ngày người dùng nói vẫn là lựa chọn của họ, kể cả sau hạn chót hay vào ngày nghỉ đã nhớ (mang cờ như trên). Yêu cầu mới không làm quên điều đã nhớ; sở thích đã nhớ khớp loại việc thì thắng giờ vàng.
 - Chỉ vi phạm thật mới không đề xuất được: ngày đã qua, giờ hôm nay đã qua, ngoài lưới Lịch {grid_start}–24:00. Nói rõ và đưa phương án gần nhất."""
