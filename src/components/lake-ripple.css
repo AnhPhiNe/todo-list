@@ -1,0 +1,8 @@
+/* Mặt hồ gợn sóng (đợt wow 21/12): ba vòng elip mảnh loang ra rồi tan; nằm trên tranh, dưới mọi nội dung.
+   Viền trắng kèm bóng tối mảnh để thấy được cả trên mặt nước sáng (cảnh ngày) lẫn tối (cảnh đêm). */
+.lr{position:fixed;z-index:0;width:0;height:0;pointer-events:none}
+.lr i{position:absolute;left:calc(var(--w) / -2);top:calc(var(--w) * -.075);width:var(--w);height:calc(var(--w) * .15);border-radius:50%;border:2px solid #fffdf8;box-shadow:0 1.5px 0 #0b1a3a33,inset 0 -1.5px 0 #0b1a3a26;opacity:0;transform:scale(.05);animation:lrRing 2.4s cubic-bezier(.2,.7,.2,1) forwards}
+.lr i:nth-child(2){animation-delay:.35s}
+.lr i:nth-child(3){animation-delay:.7s}
+@keyframes lrRing{12%{opacity:.95}100%{opacity:0;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.lr{display:none}}

@@ -373,9 +373,14 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       <div className="hn-main">
         <section className="hn-hero">
           {mobile && (
+            /* đợt wow 21/12: giờ to là điểm nhìn chính, ngày nhỏ bên cạnh */
             <div className="hn-meta hn-meta--m">
-              {dateText}
-              <span>{fmtClock(m.now)}</span>
+              <b className="hn-big">{fmtClock(m.now)}</b>
+              <span className="hn-day">
+                {WEEKDAY_NAME[weekday(m.today)]}
+                <br />
+                {dateText.split(', ')[1]}
+              </span>
             </div>
           )}
           <h1>

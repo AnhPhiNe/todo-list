@@ -188,7 +188,8 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     fireEvent.click(sheet().getByRole('button', { name: 'Thêm' }));
     fireEvent.click(sheet().getByRole('button', { name: 'Đóng' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    // Hộp việc đã có việc thì hàng Thêm việc ẩn; mở lại bằng nút Thêm ở thanh dưới
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm việc nhanh/ }));
     expect(pickedLab()).toEqual([]);
     expect(chip(/^Thời lượng/)).toHaveTextContent('30 phút');
     expect(chip(/^Ngày/)).toHaveTextContent('Chưa xếp');

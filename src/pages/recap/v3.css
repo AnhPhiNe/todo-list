@@ -147,3 +147,12 @@
   .v2pg .r3Note .go::after{content:'›';margin-left:6px;font-weight:500}
   .v2pg .r3Note .go{font-size:14px}
 }
+/* đợt wow 21/12 (điện thoại): mỗi mục một dòng, nút hành động là ô nhỏ bên phải */
+@media (max-width:900px){
+  .r3Note{flex-wrap:nowrap;align-items:center;gap:12px;min-height:60px}
+  .r3Note .ic{margin-top:0}
+  .r3Note .tx{flex:1 1 auto}
+  .r3Note .tx span{white-space:nowrap}
+  .v2pg .r3Note .go{margin-left:0;min-height:36px;padding:0 12px;border-radius:10px;background:#ffffff14;color:#f4eef8;font-size:13.5px}
+  .v2pg .r3Note .go::after{content:none}
+}

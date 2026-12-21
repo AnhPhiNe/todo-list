@@ -32,6 +32,8 @@ export function JournalPage() {
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState<number | null>(null);
   const [peek, setPeek] = useState<IsoDate | null>(null);
+  /** điện thoại (đợt wow 21/12): tab Hôm nay (viết) và Đã viết (lịch tâm trạng, các ngày trước) */
+  const [tab, setTab] = useState<'viet' | 'da'>('viet');
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,6 +58,7 @@ export function JournalPage() {
   const pick = (date: IsoDate) => {
     setSel(date === td ? null : date);
     setPeek(date);
+    setTab('viet');
     // ngày đã qua chưa có trang nào: mở thẳng khung viết bù
     setEditing(date !== td && !entries.some((e) => e.date === date));
   };
@@ -100,10 +103,18 @@ export function JournalPage() {
             <Glyph d={LOCK} size={15} />
             Chỉ bạn đọc · Trợ lý không xem
           </p>
+          <div className="nkTabs" role="tablist" aria-label="Nhật ký">
+            <button type="button" role="tab" aria-selected={tab === 'viet'} onClick={() => setTab('viet')}>
+              {shown ? 'Đang xem' : 'Hôm nay'}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'da'} onClick={() => setTab('da')}>
+              Đã viết
+            </button>
+          </div>
         </header>
         <div style={{ height: 16 }} />
         <div className="vPanel">
-          <div className="vCols">
+          <div className="vCols" data-tab={tab}>
             <div aria-label="Khép lại ngày">
               {reading && selEntry ? (
                 <ReadView

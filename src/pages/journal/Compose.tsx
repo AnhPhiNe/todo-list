@@ -7,6 +7,7 @@ import { clearDraft, deleteEntry, findTomorrowTask, getDrafts, planForTomorrow, 
 import { useStore } from '../../store/store';
 import type { JournalEntry } from '../../store/types';
 import { BACK, CAL, CHEV, Face, Glyph, NEXT } from './parts';
+import { useMedia } from '../../lib/useMedia';
 
 interface Props {
   date: IsoDate;
@@ -39,6 +40,10 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
   const [nudge, setNudge] = useState(0);
   const [armed, setArmed] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
+  /* điện thoại (đợt wow 21/12): ô Vướng và Mai gập thành nút, bấm mới mở; gợi ý chỉ hiện dưới ô đang gõ */
+  const narrow = useMedia();
+  const [openF, setOpenF] = useState<Record<number, boolean>>({});
+  const focusOpen = useRef<number | null>(null);
   // máy cảm ứng không có bàn phím: không gợi ý phím tắt
   const [touch] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches);
   const refs = useRef<Array<HTMLTextAreaElement | null>>([]);
@@ -65,6 +70,14 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
       t.style.height = `${Math.max(t.scrollHeight + 2, t.rows === 3 ? 92 : 64)}px`;
     }
   });
+
+  useEffect(() => {
+    const i = focusOpen.current;
+    if (i !== null && openF[i]) {
+      focusOpen.current = null;
+      refs.current[i]?.focus();
+    }
+  }, [openF]);
 
   useEffect(() => {
     if (more && focusMore.current) {
@@ -188,7 +201,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
         onFocus={() => setFocus(i)}
         onBlur={() => setFocus((f) => (f === i ? null : f))}
       />
-      {CHIPS[i].length > 0 && (focus === i || !draft.answers[i].trim()) && (
+      {CHIPS[i].length > 0 && (focus === i || (!narrow && !draft.answers[i].trim())) && (
         <div className="nkChips" role="group" aria-label={`Gợi ý cho ${LABELS[i]}`}>
           {CHIPS[i].map((t) => (
             <button
@@ -207,6 +220,13 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
       )}
     </div>
   );
+
+  /** trên điện thoại ô 1, 2 chỉ hiện khi đã mở hoặc đã có chữ */
+  const shownF = (i: number) => !narrow || openF[i] || Boolean(draft.answers[i].trim());
+  const openField = (i: number) => {
+    focusOpen.current = i;
+    setOpenF((o) => ({ ...o, [i]: true }));
+  };
 
   return (
     <article className="nkCompose">
@@ -252,15 +272,41 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
 
       <div className="nkFs">
         {field(0)}
-        {field(1)}
-        {field(
-          2,
-          isToday ? (
-            <button type="button" className="nkCal" aria-pressed={Boolean(sent)} onClick={toCal}>
-              <Glyph d={CAL} size={16} />
-              {calLabel}
-            </button>
-          ) : undefined,
+        {shownF(1) && field(1)}
+        {shownF(2) &&
+          field(
+            2,
+            isToday ? (
+              <button type="button" className="nkCal" aria-pressed={Boolean(sent)} onClick={toCal}>
+                <Glyph d={CAL} size={16} />
+                {calLabel}
+              </button>
+            ) : undefined,
+          )}
+        {narrow && (!shownF(1) || !shownF(2) || !more) && (
+          <div className="nkAdd">
+            {!shownF(1) && (
+              <button type="button" onClick={() => openField(1)}>
+                + Điều vướng
+              </button>
+            )}
+            {!shownF(2) && (
+              <button type="button" onClick={() => openField(2)}>
+                + Việc đầu tiên mai
+              </button>
+            )}
+            {!more && (
+              <button
+                type="button"
+                onClick={() => {
+                  focusMore.current = true;
+                  setMore(true);
+                }}
+              >
+                + Viết thêm
+              </button>
+            )}
+          </div>
         )}
         {more ? (
           <div className="nkF">
@@ -283,7 +329,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
               onBlur={() => setFocus((f) => (f === 3 ? null : f))}
             />
           </div>
-        ) : (
+        ) : narrow ? null : (
           <button
             type="button"
             className="nkMore"

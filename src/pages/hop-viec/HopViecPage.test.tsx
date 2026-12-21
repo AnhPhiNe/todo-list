@@ -183,12 +183,15 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     expect(screen.queryByRole('toolbar')).toBeNull();
   });
 
-  it('điện thoại: chip Nhãn lọc bung danh sách nhãn ngay dưới hàng chip, chọn xong thu lại', () => {
+  it('điện thoại: Lọc theo nhãn ở menu ⋯ bung danh sách nhãn dưới hàng chip, chọn xong thu lại', () => {
     if (!mobile) return;
     load([task('a', 'Việc A'), task('b', 'Việc B', { labelId: 'hoc' })]);
     renderPage();
-    const chip = () => screen.getByRole('button', { name: /^Nhãn/ });
-    fireEvent.click(chip());
+    expect(screen.queryByRole('button', { name: /^Nhãn/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thêm việc' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Lọc theo nhãn' }));
+    const chip = () => screen.getByRole('button', { name: /^Nhãn$/ });
     expect(chip()).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(within(screen.getByRole('group', { name: 'Lọc theo nhãn' })).getByRole('button', { name: 'Học tập' }));

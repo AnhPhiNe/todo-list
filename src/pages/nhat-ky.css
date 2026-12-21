@@ -116,3 +116,17 @@
   .nkMon span{min-width:6.4em;font-size:14px}
 }
 @media (prefers-reduced-motion:reduce){.nkMood.nudge{animation:none}}
+
+/* Điện thoại (đợt wow 21/12): 2 tab, ô Vướng/Mai/Viết thêm gập thành nút */
+.nkTabs{display:none}
+.nkAdd{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.v2pg .nkAdd button{flex:1 1 140px;justify-content:flex-start;min-height:44px;padding:0 12px;border-radius:12px;background:#ffffff0f;color:#f4eef8;font:500 14.5px var(--sans)}
+.v2pg .nkAdd button:hover{background:#ffffff17}
+@media (max-width:900px){
+  .v2pg .nkTabs{display:flex;gap:22px;margin-top:10px}
+  .v2pg .nkTabs button{min-height:40px;padding:0;border-radius:0;background:none;color:#e6dcee;font:500 15.5px var(--sans);border-bottom:2px solid transparent}
+  .v2pg .nkTabs button[aria-selected=true]{color:#fff;font-weight:600;border-bottom-color:var(--acc)}
+  .pg-journal .vCols[data-tab=viet]>div:last-child,.pg-journal .vCols[data-tab=da]>div:first-child{display:none}
+}
+@media (max-width:900px){.pg-journal .vCols[data-tab=da]>div+div{margin-top:0;padding-top:0;border-top:0}}
+@media (max-width:360px){.v2pg .nkAdd button{flex-basis:120px;padding:0 10px;font-size:14px;white-space:nowrap}}

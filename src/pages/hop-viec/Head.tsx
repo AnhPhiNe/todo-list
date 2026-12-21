@@ -13,9 +13,10 @@ const fits = (h: Hop, m: number) => h.pending.filter((t) => t.duration <= m).len
 const RANH: Record<number, string> = { 15: '15 phút', 30: '30 phút', 60: '1 giờ' };
 
 /** Một hàng chữ có nhãn "Mình rảnh": 15 phút, 30 phút, 1 giờ (kèm số việc vừa) | Việc nhẹ (kèm số). */
-export function Dial({ h, withLabel, arch }: { h: Hop; withLabel?: boolean; arch?: string | null }) {
+export function Dial({ h, withLabel, arch, lab }: { h: Hop; withLabel?: boolean; arch?: string | null; lab?: [boolean, (v: boolean | ((o: boolean) => boolean)) => void] }) {
   const { filter, patchFilter, filtered, hasFilter, today, now } = h;
-  const [labOpen, setLabOpen] = useState(false);
+  const own = useState(false);
+  const [labOpen, setLabOpen] = lab ?? own;
   if (arch == null && !h.pending.length) return null;
   const label = h.data.labels.find((l) => l.id === filter.label)?.name;
   return (
@@ -83,6 +84,8 @@ export function Head({ h, onManage }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
   const undo = useStore((s) => s.undo);
   const canUndo = useStore((s) => s.history.length > 0);
+  /* điện thoại (đợt wow 21/12): lọc nhãn ở Đang chờ chuyển vào menu ⋯; nút nhãn chỉ hiện khi đang lọc hoặc đang chọn */
+  const lab = useState(false);
   useEffect(() => {
     if (h.qOpen) searchRef.current?.focus();
   }, [h.qOpen]);
@@ -109,6 +112,7 @@ export function Head({ h, onManage }: Props) {
     }
     items.push({ label: h.isSelecting ? 'Thôi chọn nhiều' : 'Chọn nhiều', onClick: () => (h.isSelecting ? h.clearSel() : h.setSelecting(true)), disabled: !h.pending.length || view === 'don' });
   }
+  if (xem === 'cho' && mobile && h.pending.length) items.push({ label: h.filter.label ? 'Đổi nhãn đang lọc' : 'Lọc theo nhãn', onClick: () => lab[1](true) });
   items.push({ label: 'Quản lý nhãn', onClick: onManage });
   items.push({ label: 'Nhịp xếp giúp', onClick: h.askPlan, disabled: !h.pending.length, sep: true });
   if (mobile) items.push({ label: 'Hoàn tác', onClick: undo, disabled: !canUndo });
@@ -186,7 +190,7 @@ export function Head({ h, onManage }: Props) {
       </div>
       )}
       </div>
-      {xem === 'cho' && view !== 'don' && <Dial h={h} withLabel={mobile && h.pending.length > 0} />}
+      {xem === 'cho' && view !== 'don' && <Dial h={h} lab={lab} withLabel={mobile && h.pending.length > 0 && (Boolean(h.filter.label) || lab[0])} />}
       {xem !== 'cho' && <Dial h={h} arch={summary} withLabel={mobile} />}
     </header>
   );

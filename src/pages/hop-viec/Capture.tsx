@@ -135,6 +135,8 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
   const drop = (i: number) => setText(lines.filter((_, k) => k !== i).join('\n'));
 
   if (mobile) {
+    // đợt wow 21/12: nút Thêm ở thanh dưới đã làm việc này; chỉ giữ hàng Thêm việc khi danh sách còn trống
+    if (h.pending.length > 0 || h.xem !== 'cho') return null;
     return (
       <div className="hv-capwrap hv-capwrap--m">
         <button type="button" className="hv-addrow" data-tour="add" aria-label="Thêm việc" onClick={() => openSheet()}>

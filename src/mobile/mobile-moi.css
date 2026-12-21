@@ -105,3 +105,7 @@ html[data-ngam] .agent-fab-wrap{display:none}
 @keyframes mQuick{from{opacity:0;transform:translate(-50%,8px)}}
 @media (prefers-reduced-motion:reduce){.m-quick{animation:none}}
 .m-tab--add{-webkit-touch-callout:none;user-select:none}
+
+/* đợt wow 21/12: lớp tối mờ đầu các trang làm việc */
+.m-topfade{position:fixed;left:0;right:0;top:0;height:min(300px,40vh);z-index:0;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 88%,transparent) 0,color-mix(in srgb,var(--scrim) 62%,transparent) 55%,transparent 100%)}
+html[data-ngam] .m-topfade{display:none}
