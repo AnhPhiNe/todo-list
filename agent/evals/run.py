@@ -78,6 +78,7 @@ async def main() -> None:
         default="full",
         help="tắt riêng một thành phần để so với cấu hình đầy đủ (full)",
     )
+    ap.add_argument("--cases", default="", help="chạy một tệp ca riêng (.jsonl), vd. evals/dev_v2_sonnet.jsonl")
     ap.add_argument("--only", default="")
     ap.add_argument("--group", default="", help="chỉ chạy các nhóm này, cách nhau dấu phẩy (ví dụ tuan,lo-ke-hoach)")
     ap.add_argument("--price", action="append", default=[])
@@ -90,7 +91,9 @@ async def main() -> None:
     ap.add_argument("--prod", action="store_true", help="gọi như máy chủ thật: Responses API, trần MAX_MODEL_OUTPUT_TOKENS")
     args = ap.parse_args()
 
-    cases = load_cases(extended=args.extended, split=args.split)
+    if args.cases and (args.extended or args.split):
+        ap.error("--cases không dùng chung với --extended / --development / --held-out.")
+    cases = load_cases(Path(args.cases)) if args.cases else load_cases(extended=args.extended, split=args.split)
     if args.only:
         keep = set(args.only.split(","))
         cases = [c for c in cases if c["id"] in keep]
