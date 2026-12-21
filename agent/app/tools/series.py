@@ -82,7 +82,10 @@ class AddSeriesArgs(BaseModel):
     không chặn: đề xuất liệt kê các buổi trùng (conflicts). Người dùng sẽ duyệt."""
 
     title: str = Field(min_length=1, max_length=120, description="tên các buổi trong chuỗi")
-    first_date: IsoDate = Field(description="ngày bắt đầu chuỗi (buổi đầu tiên), YYYY-MM-DD, không trước hôm nay")
+    first_date: IsoDate | None = Field(
+        None,
+        description=("ngày bắt đầu, YYYY-MM-DD, chỉ khi người dùng nói (bắt buộc với monthly); bỏ trống thì mã lấy buổi kế tiếp còn tới"),
+    )
     until: IsoDate | None = Field(
         None,
         description=(
@@ -99,7 +102,9 @@ class AddSeriesArgs(BaseModel):
     remind_before: RemindArg = Field(None, description=REMIND_DESC)
     start: Clock = Field(description=START_DESC)
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM' nếu người dùng nói khoảng giờ (mã tự tính thời lượng)")
-    duration: Duration | None = Field(None, description=DURATION_DESC)
+    duration: Duration | None = Field(
+        None, description=f"{DURATION_DESC} mỗi buổi; người dùng không nói giờ kết thúc thì ước lượng theo loại hoạt động và nói ra"
+    )
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
     new_label: str | SkipJsonSchema[None] = Field(None, description=NEW_LABEL_DESC)
     skip_conflicts: bool = Field(False, description="true CHỈ khi người dùng muốn bỏ qua các buổi trùng giờ việc khác")
@@ -384,7 +389,12 @@ def _conflict_groups(conflicts: list[dict[str, str]]) -> list[str]:
 
 def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
     args = a.model_dump(exclude={"end"})
-    first = date.fromisoformat(a.first_date)
+    if a.first_date is None:
+        if a.monthly:
+            return tool_error("INVALID_ARGUMENT", "Chuỗi hằng tháng cần first_date (ngày trong tháng của buổi đầu).")
+        # bắt đầu từ hôm nay; buổi hôm nay đã qua giờ hay hôm nay không phải thứ lặp thì _review_series dời tới buổi kế tiếp
+        args["first_date"] = ctx.snap.today
+    first = date.fromisoformat(args["first_date"])
     if a.monthly:
         # hằng tháng: thứ chỉ để bản app cũ còn đọc được chuỗi (hiểu thành hằng tuần); ngày trong tháng ghi rõ để giữ 31 khi
         # buổi đầu rơi vào ngày cuối của tháng ngắn hơn
@@ -442,7 +452,7 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
         args.pop("skip_conflicts")
     defaulted = a.until is None
     if defaulted:
-        args["until"] = default_series_until(a.first_date, args.get("every_weeks", 1), a.monthly)
+        args["until"] = default_series_until(args["first_date"], args.get("every_weeks", 1), a.monthly)
     out = _review_series(ctx, args)
     if defaulted and out.get("ok"):
         until = date.fromisoformat(args["until"])

@@ -189,6 +189,9 @@ def match_score(query: str, title: str) -> float:
 
 
 MIN_MATCH = 0.5
+# Trước khi thêm việc: chỉ đưa việc trùng phần lớn chữ (tên ngắn chung một động từ như "Gọi cho mẹ" / "Gọi điện…" thì không),
+# để không thêm một vòng gọi công cụ cho mọi việc mới
+SIMILAR_ADD_MATCH = 0.75
 
 
 def _active_series(ctx: Ctx, a: GetTasksArgs, query: str | None) -> list[dict[str, Any]]:
@@ -236,6 +239,19 @@ def _name_score(query: str, names: list[str]) -> float:
     return max((1.25 if key and f" {key} " in f" {norm(name)} " else match_score(query, name) for name in names), default=0.0)
 
 
+def similar_open_tasks(ctx: Ctx, title: str) -> list[Task]:
+    """Việc chưa xong (không tính việc có giờ đã qua) có tên khớp như get_tasks tìm: chỉ để mô hình xem và tự quyết khi
+    định thêm việc mới, mã không tự cho là trùng."""
+    scored = [
+        (score, t)
+        for t in ctx.snap.tasks
+        if t.status != "done"
+        and not (t.status == "scheduled" and t.date and t.date < ctx.snap.today)
+        and (score := _name_score(title, [t.title])) >= SIMILAR_ADD_MATCH
+    ]
+    return [t for _, t in sorted(scored, key=lambda x: -x[0])]
+
+
 def _fallback_order(ctx: Ctx, t: Task) -> tuple[int, int, int]:
     """Danh sách thay thế: việc chưa xếp giờ trước, rồi việc sắp tới theo ngày giờ, Để sau, cuối cùng việc đã qua ngày."""
     day = date.fromisoformat(t.date).toordinal() if t.date else 0
@@ -281,7 +297,24 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     if series:
         res["series"] = series[:MAX_LIST]
     notes: list[str] = []
-    if a.query and not out and not series:
+    other: list[Task] = []
+    if a.query and not out and a.status != "all":
+        # bộ lọc trạng thái che mất việc khớp tên (vd. tìm "unscheduled" mà việc nằm ở Để sau): đưa ra để mô hình tự quyết
+        other = [
+            t
+            for t in ctx.snap.tasks
+            if t not in scope
+            and (not a.date or t.date == a.date)
+            and (not a.label_id or t.label_id == a.label_id)
+            and _name_score(a.query, [t.title]) >= MIN_MATCH
+        ]
+        if other:
+            res["other_status_matches"] = [candidate_row(ctx, t) for t in other[:MAX_LIST]]
+            notes.append(
+                f"Không có việc khớp “{a.query}” với status={a.status}, nhưng có ở trạng thái khác (other_status_matches, "
+                "vd. Để sau): dùng id đó nếu đúng việc người dùng nói."
+            )
+    if a.query and not out and not other and not series:
         active = sorted((t for t in scope if t.status != "done"), key=lambda t: _fallback_order(ctx, t))
         if active:
             # không khớp tên nào: đưa các việc chưa xong trong phạm vi để mô hình chọn hoặc hỏi lại, không tự chọn

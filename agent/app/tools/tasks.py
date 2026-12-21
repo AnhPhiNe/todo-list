@@ -56,6 +56,7 @@ from .common import (
     slot_err,
     slot_flags,
 )
+from .read import similar_open_tasks
 from .selection import destination_of, peer_args, task_detail
 from .series import remind_text, repeat_support_error
 
@@ -95,7 +96,9 @@ class ProposeAddTaskArgs(BaseModel):
     remind_before: RemindArg = Field(None, description=REMIND_DESC)
     task_period: Period | None = Field(None, description="Buổi bắt buộc của riêng việc này; bỏ trống nếu chỉ là sở thích")
     user_specified: bool = Field(False, description=USER_SPECIFIED_DESC)
-    duplicate_ok: bool = Field(False, description="true chỉ khi người dùng thật sự muốn thêm việc mới trùng tên một việc chưa xong")
+    duplicate_ok: bool = Field(
+        False, description="true khi đã xem candidates và người dùng thật sự muốn thêm việc mới dù có việc trùng hay gần giống tên"
+    )
 
 
 class ProposeCompleteArgs(BaseModel):
@@ -223,6 +226,15 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
             "propose_schedule. Chỉ dùng duplicate_ok=true khi người dùng muốn tạo việc khác.",
             retry=True,
             existing=candidates[0],
+        )
+    if not a.duplicate_ok and (similar := similar_open_tasks(ctx, title)):
+        # tên gần giống: mã không phán là trùng, chỉ đưa ra để mô hình đối chiếu với câu người dùng
+        return tool_error(
+            "DUPLICATE",
+            "Có việc chưa xong tên gần giống việc định thêm (candidates). Người dùng nói tới một việc có sẵn thì xếp việc đó "
+            "(propose_schedule hay propose_week_plan với id, giữ thời lượng); việc mới thật thì gọi lại với duplicate_ok=true.",
+            retry=True,
+            candidates=[candidate_row(ctx, task) for task in similar[:MAX_LIST]],
         )
     label, err = label_args(ctx, a.label_id, a.new_label)
     if err:

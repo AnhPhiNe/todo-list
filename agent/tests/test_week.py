@@ -233,14 +233,30 @@ def test_ke_hoach_tuan_van_xep_sat_khi_lich_day(snap):
     assert [p["start"] for p in r["placed"]] == ["10:00"]
 
 
-def test_ngay_nguoi_dung_chon_deu_sau_han_thi_van_xep_kem_co(snap):
-    """Người dùng chỉ định một ngày đã quá hạn (vd. "sáng mai" mà hạn là hôm nay): đó là lựa chọn của họ, xếp và gắn cờ
-    after_due như propose_schedule, không trả "không xếp được". Khoảng còn ngày kịp hạn thì vẫn chỉ xếp vào ngày kịp hạn."""
-    cx, r = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"])
+def test_nguoi_dung_chon_ngay_sau_han_thi_van_xep_kem_co(snap):
+    """Người dùng tự nói ngày (user_chose_dates) mà ngày đó đã sau hạn chót: vẫn xếp, gắn after_due, không trả "không xếp
+    được". Không có cờ này (xếp chung cả Hộp việc, mô hình liệt kê đủ id) thì không xếp sau hạn."""
+    cx, r = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"], user_chose_dates=True)
     row = by_id(r)["t2"]
-    assert row["date"] == "2026-11-26" and row["after_due"] == "2026-11-24" and "after_due_note" in r
+    assert row["date"] == "2026-11-26" and row["after_due"] == "2026-11-24" and "user_date_note" in r
     assert cx.ops[0].args["after_due"] == "2026-11-24" and cx.ops[0].risk == "medium"
     kept, _ = guard_ops(cx.snap, cx.ops)
     assert kept and kept[0].args["after_due"] == "2026-11-24"
-    _, wide = plan(snap, task_ids=["t2"])
+    _, bulk = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"])
+    assert "t2" not in by_id(bulk) and any(u["id"] == "t2" and "hạn" in u["reason"] for u in bulk["unplaced"])
+    _, wide = plan(snap, task_ids=["t2"], user_chose_dates=True)
     assert by_id(wide)["t2"]["date"] <= "2026-11-24" and "after_due" not in by_id(wide)["t2"]
+
+
+def test_nguoi_dung_chon_ngay_nghi_da_nho_thi_xep_kem_co_breaks_rule(snap):
+    """Ngày nghỉ đã nhớ: mặc định không xếp; người dùng tự chọn đúng ngày đó thì vẫn xếp, mang cờ breaks_rule."""
+    from app.schemas import Memory, Rule
+
+    snap.memories.append(Memory(id="m9", text="Thứ 7 nghỉ", kind="rule", rule=Rule(type="day_off", days=["t7"])))
+    sat = "2026-11-28"
+    _, strict = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"])
+    assert "t7" not in by_id(strict)
+    cx, r = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"], user_chose_dates=True)
+    assert by_id(r)["t7"]["date"] == sat and by_id(r)["t7"]["breaks_rule"] == "Thứ 7 nghỉ"
+    kept, _ = guard_ops(cx.snap, cx.ops)
+    assert kept and kept[0].args["breaks_rule"] == "Thứ 7 nghỉ" and kept[0].risk == "medium"

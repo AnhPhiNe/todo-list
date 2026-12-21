@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     openai_base_url: str | None = None
     agent_fake: bool = False  # chỉ khi phát triển: mô hình giả theo luật, không cần khóa
     max_steps: int = Field(default=10, ge=1, le=10)
-    # mức suy luận của mô hình (low nhanh và rẻ hơn); để trống thì dùng mặc định của mô hình
-    openai_reasoning_effort: str | None = "medium"
+    # mức suy luận: high là mức đã chốt (đo 21/12 trên gpt-6-luna: hỏi thừa ít hơn medium, cùng chi phí); trống = mặc định của mô hình
+    openai_reasoning_effort: str | None = "high"
     rate_limit: str = "20/minute"
     daily_token_cap: int = 2_000_000
     allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5190,http://127.0.0.1:5190"

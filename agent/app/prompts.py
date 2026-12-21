@@ -48,6 +48,10 @@ v31: viết lại theo hướng dẫn prompt của OpenAI cho model suy luận: 
 ngày, giờ, thời lượng, buổi nêu một lần trong lời nhắc (tham số công cụ chỉ ghi kiểu); chi tiết riêng từng công cụ (ví dụ
 resolve_when, trần ngày, mã thứ) chuyển vào mô tả công cụ; bớt chữ in hoa cho các quyết định cần cân nhắc, giữ cho quy tắc an
 toàn; gộp các chỗ lặp (kế hoạch tuần, dời buổi lặp, chuỗi trùng giờ, ngày kết thúc mặc định).
+v32: sửa theo lần đo gpt-6-luna đầu tiên (21/12), quy tắc chung chứ không theo từng ca: thứ không kèm tuần là ngày gần nhất
+còn tới, "sang hôm khác" thì tự chọn ngày; "xếp/đặt/dời việc X" là việc có sẵn; user_chose_dates cho kế hoạch tuần; chỉ tạo
+chuỗi khi người dùng nói lặp, "né/chừa" thì ghi nhớ; dời buổi lặp chưa rõ phạm vi thì hỏi; bận một lần không ghi nhớ; không
+đề xuất xóa hàng loạt.
 """
 
 from __future__ import annotations
@@ -65,7 +69,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .tools.week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v31"
+PROMPT_VERSION = "v32"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph

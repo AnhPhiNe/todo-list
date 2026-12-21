@@ -48,7 +48,10 @@ from .read import app_unscheduled_ids, golden_label, golden_window, is_unschedul
 from .selection import peer_args, plan_group, task_detail
 
 MAX_PLAN_DAYS = 14
-AFTER_DUE_NOTE = "Ngày người dùng chọn đều sau hạn chót nên việc được xếp kèm cờ after_due: nói rõ và gợi ý ngày kịp hạn nếu còn."
+USER_DATE_NOTE = (
+    "Việc mang after_due hay breaks_rule nằm sau hạn chót hay vào ngày nghỉ đã nhớ vì người dùng chọn ngày đó: nói rõ cờ "
+    "và gợi ý ngày khác nếu còn."
+)
 PERIOD_DESC = "chỉ xếp trong buổi này: " + ", ".join(f"{k} {fmt_clock(s)}–{fmt_clock(e)}" for k, (s, e) in PERIODS.items())
 
 
@@ -113,8 +116,9 @@ class MissedArgs(BaseModel):
 
 class WeekPlanArgs(BaseModel):
     """Xếp hay dời MỘT hoặc nhiều việc có sẵn khi Trợ lý tự chọn giờ (người dùng chỉ nói ngày, buổi, hoặc không nói), một lần gọi
-    cho cả nhóm. Mã chọn giờ: việc gấp và hạn gần trước, không xếp sau hạn chót, việc cần tập trung vào giờ vàng, cân tải giữa
-    các ngày, không trùng giờ. Việc chưa có giờ được đề xuất xếp; việc đã có giờ (sắp xếp lại, việc lỡ) được đề xuất dời.
+    cho cả nhóm. Mã chọn giờ: việc gấp và hạn gần trước, không sau hạn chót hay vào ngày nghỉ (trừ user_chose_dates), việc cần
+    tập trung vào giờ vàng, cân tải giữa các ngày, không trùng giờ. Việc chưa có giờ được đề xuất xếp; việc đã có giờ (sắp xếp
+    lại, việc lỡ) được đề xuất dời.
     Trả về việc đã xếp, việc chưa xếp được kèm lý do, và tải từng ngày. Người dùng nói rõ giờ thì dùng propose_schedule."""
 
     date_from: str = Field(description="ngày đầu, YYYY-MM-DD")
@@ -137,6 +141,70 @@ class WeekPlanArgs(BaseModel):
     busy_today: tuple[Clock, Clock] | None = Field(
         None, description="Khoảng bận mới người dùng nêu rõ hôm nay, ['HH:MM' bắt đầu, 'HH:MM' kết thúc]; không ghi thêm việc lên lịch"
     )
+    user_chose_dates: bool = Field(
+        False,
+        description=(
+            "true khi chính người dùng nói ngày cho các việc này (vd. 'xếp X vào sáng mai'): không còn chỗ hợp lệ thì vẫn xếp "
+            "trong ngày họ nói dù sau hạn chót hay vào ngày nghỉ đã nhớ, kèm cờ after_due / breaks_rule. "
+            "false khi bạn tự chọn ngày hay xếp chung cả Hộp việc"
+        ),
+    )
+
+
+def _find_slots(
+    ctx: Ctx,
+    a: WeekPlanArgs,
+    t: Task,
+    days: list[str],
+    gw: tuple[int, int] | None,
+    fixed: tuple[int, int] | None,
+    spread: bool,
+    reasons: set[str],
+    *,
+    relax: bool,
+) -> list[_Placement]:
+    """Chỗ đầu tiên hợp lệ ở từng ngày. relax (người dùng tự chọn ngày, lượt đầu không còn chỗ): bỏ qua hạn chót và ngày nghỉ
+    đã nhớ; luật giờ, trùng giờ và trần tải vẫn giữ. Lý do ngày bị loại ghi vào reasons."""
+    cands: list[_Placement] = []
+    for day in days:
+        off = memory.day_off(ctx.snap.memories, day, t.label_id)
+        if not relax:
+            if t.due and day > t.due:
+                reasons.add("sau hạn chót")
+                continue
+            if off:
+                reasons.add("ngày nghỉ theo điều đã nhớ")
+                continue
+        load = day_load(ctx, day, ignore_id=t.id)
+        if load + t.duration > a.max_minutes_per_day:
+            reasons.add("các ngày đã đủ tải")
+            continue
+        busy = search_busy(ctx, day, ignore_id=t.id, label_id=t.label_id)
+        if off and relax:
+            busy = [e for e in busy if e.id != f"rule:{off.id}"]
+        if day == ctx.snap.today and a.busy_today:
+            start, end = a.busy_today
+            busy.append(Ev("busy-today", "Bận theo yêu cầu", day, start, end - start, False))
+        attempts = _window_attempts(busy, t, gw, fixed, spread)
+        if not fixed:
+            preferred = memory.preferred_window(ctx.snap.memories, day, t.label_id)
+            if preferred:
+                attempts.insert(0, (*preferred, PLAN_GAP, False))
+        for w0, w1, gap, in_golden in attempts:
+            frm = max(w0, earliest_today(ctx, day))
+            if day == ctx.snap.today and a.late_minutes:
+                frm = max(frm, ctx.snap.now_minutes + a.late_minutes)
+            end = min(w1, t.due_time) if day == t.due and t.due_time is not None else w1
+            s = next_free_start(busy, frm, t.duration, to=end, gap=gap)
+            if s is None or check_slot(ctx, day, s, t.duration, ignore_id=t.id) is not None:
+                continue
+            broken = memory.violation(ctx.snap.memories, day, s, t.duration, t.label_id)
+            if broken is None or (relax and off is not None and broken.id == off.id):
+                cands.append(_Placement(day, s, load, in_golden, gap == 0))
+                break
+        else:
+            reasons.add("không còn giờ trống phù hợp")
+    return cands
 
 
 # ------------------------------------------------------------------ công cụ
@@ -267,46 +335,11 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         if len(ctx.ops) >= MAX_OPS:
             unplaced.append({"id": t.id, "title": t.title, "reason": f"đạt giới hạn {MAX_OPS} đề xuất mỗi lượt, để lượt sau"})
             continue
-        cands: list[_Placement] = []
         reasons: set[str] = set()
-        # Việc được gọi tên (task_ids) mà mọi ngày người dùng chọn đều sau hạn chót: đó là lựa chọn của họ, xếp và gắn cờ
-        # after_due như propose_schedule. Xếp cả Hộp việc (không gọi tên) hay còn ngày kịp hạn thì không xếp sau hạn.
-        past_due_only = bool(t.due) and bool(a.task_ids) and t.id in a.task_ids and all(day > t.due for day in days)
-        for day in days:
-            if t.due and day > t.due and not past_due_only:
-                reasons.add("sau hạn chót")
-                continue
-            if memory.day_off(ctx.snap.memories, day, t.label_id):
-                reasons.add("ngày nghỉ theo điều đã nhớ")
-                continue
-            load = day_load(ctx, day, ignore_id=t.id)
-            if load + t.duration > a.max_minutes_per_day:
-                reasons.add("các ngày đã đủ tải")
-                continue
-            busy = search_busy(ctx, day, ignore_id=t.id, label_id=t.label_id)
-            if day == ctx.snap.today and a.busy_today:
-                start, end = a.busy_today
-                busy.append(Ev("busy-today", "Bận theo yêu cầu", day, start, end - start, False))
-            attempts = _window_attempts(busy, t, gw, fixed, len(tasks) > 1)
-            if not fixed:
-                preferred = memory.preferred_window(ctx.snap.memories, day, t.label_id)
-                if preferred:
-                    attempts.insert(0, (*preferred, PLAN_GAP, False))
-            for w0, w1, gap, in_golden in attempts:
-                frm = max(w0, earliest_today(ctx, day))
-                if day == ctx.snap.today and a.late_minutes:
-                    frm = max(frm, ctx.snap.now_minutes + a.late_minutes)
-                end = min(w1, t.due_time) if day == t.due and t.due_time is not None else w1
-                s = next_free_start(busy, frm, t.duration, to=end, gap=gap)
-                if (
-                    s is not None
-                    and check_slot(ctx, day, s, t.duration, ignore_id=t.id) is None
-                    and memory.violation(ctx.snap.memories, day, s, t.duration, t.label_id) is None
-                ):
-                    cands.append(_Placement(day, s, load, in_golden, gap == 0))
-                    break
-            else:
-                reasons.add("không còn giờ trống phù hợp")
+        cands = _find_slots(ctx, a, t, days, gw, fixed, len(tasks) > 1, reasons, relax=False)
+        if not cands and a.user_chose_dates:
+            # ngày người dùng nói là lựa chọn của họ: nới hạn chót và ngày nghỉ (luật giờ vẫn giữ), đề xuất mang cờ
+            cands = _find_slots(ctx, a, t, days, gw, fixed, len(tasks) > 1, set(), relax=True)
         if not cands:
             unplaced.append({"id": t.id, "title": t.title, "reason": ", ".join(sorted(reasons)) or "không còn chỗ"})
             continue
@@ -335,6 +368,9 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         late = after_due_suffix(t, day, s)
         if late:
             args["after_due"] = t.due  # sau hạn chót: thẻ để trống ô chọn (guard_ops tính lại cờ này)
+        broken = memory.violation(ctx.snap.memories, day, s, t.duration, t.label_id)
+        if broken:
+            args["breaks_rule"] = broken.text  # chỉ khi người dùng tự chọn ngày nghỉ đã nhớ (guard_ops tính lại cờ này)
         op = new_op(
             ctx,
             "move" if moving else "schedule",
@@ -342,7 +378,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             f"{'Dời' if moving else 'Xếp'} “{t.title}”{task_detail(ctx, t, args.get('peer_ids'))} "
             f"{'sang' if moving else 'vào'} {day_label(day, ctx.today)} "
             f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}{late}",
-            "medium" if moving or late else "low",
+            "medium" if moving or late or broken else "low",
         )
         placed.append(
             {
@@ -355,6 +391,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 "golden": golden,
                 **({"off_hours": args["off_hours"]} if "off_hours" in args else {}),
                 **({"after_due": t.due} if late else {}),
+                **({"breaks_rule": broken.text} if broken else {}),
             }
         )
 
@@ -367,5 +404,5 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         "day_load_minutes": dict(sorted(loads.items())),
         "notes": errors or None,
         **({"off_hours_note": OFF_HOURS_NOTE} if any("off_hours" in p for p in placed) else {}),
-        **({"after_due_note": AFTER_DUE_NOTE} if any("after_due" in p for p in placed) else {}),
+        **({"user_date_note": USER_DATE_NOTE} if any("after_due" in p or "breaks_rule" in p for p in placed) else {}),
     }
