@@ -6,12 +6,15 @@ from evals.harness import load_cases, snapshot_for
 CASES = {c["id"]: c for c in load_cases()}
 
 
-def test_tim_viec_bao_viec_khop_ten_bi_bo_loc_trang_thai_che(snap):
-    """Tìm "chưa xếp" mà việc nằm ở Để sau: báo ở other_status_matches thay vì "không có việc nào"."""
+def test_tim_viec_bao_viec_khop_ten_bi_bo_loc_che(snap):
+    """Bộ lọc trạng thái hay ngày che mất việc khớp tên: báo ở matches_outside_filters thay vì "không có việc nào"."""
     snap = snapshot_for(CASES["W07"])
     r = run_tool(Ctx(snap=snap), "get_tasks", {"query": "học guitar cơ bản", "status": "unscheduled"})
-    assert [t["id"] for t in r["other_status_matches"]] == ["t25"] and "candidates" not in r
+    assert [t["id"] for t in r["matches_outside_filters"]] == ["t25"] and "candidates" not in r
     assert "Không việc nào có tên khớp" not in r["note"]
+    # lọc theo ngày hôm nay mà việc còn trong Hộp việc (chưa có ngày)
+    today = run_tool(Ctx(snap=snap), "get_tasks", {"query": "ôn chương 4", "date": snap.today})
+    assert [t["id"] for t in today["matches_outside_filters"]] == ["t4"]
 
 
 def test_them_viec_ten_gan_giong_viec_co_san_thi_dua_ung_vien_de_mo_hinh_quyet():

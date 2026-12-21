@@ -70,10 +70,12 @@ def sunday_note(today: date) -> str:
     if today.weekday() != 6:
         return ""
     mon, sun = week_range(today, 1)
+    thu = mon + timedelta(days=3)
     return (
-        f"Hôm nay là Chủ nhật, ngày cuối của tuần này: 'tuần sau', 'tuần tới' là {short_label(mon)}–{short_label(sun)} "
-        "(bắt đầu từ mai). Riêng 'thứ X tuần sau' nói vào Chủ nhật có người hiểu là tuần kế tiếp nữa (lệch 7 ngày): "
-        "câu không tự phân định thì hỏi lại, nêu cả hai ngày."
+        f"Hôm nay là Chủ nhật, ngày cuối của tuần này: 'tuần sau', 'tuần tới' (không kèm thứ) là {short_label(mon)}–"
+        f"{short_label(sun)}. 'Thứ X tuần sau' nói hôm nay có hai cách hiểu lệch 7 ngày (vd. 'thứ 5 tuần sau' là "
+        f"{short_label(thu)} hay {short_label(thu + timedelta(days=7))}): hỏi lại, nêu cả hai ngày, trừ khi câu có ngày tháng "
+        "cụ thể. 'Tuần này' chỉ còn hôm nay: muốn xếp việc 'trong tuần này' thì hỏi họ muốn hôm nay hay tuần sau."
     )
 
 

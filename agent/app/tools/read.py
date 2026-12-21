@@ -298,21 +298,15 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
         res["series"] = series[:MAX_LIST]
     notes: list[str] = []
     other: list[Task] = []
-    if a.query and not out and a.status != "all":
-        # bộ lọc trạng thái che mất việc khớp tên (vd. tìm "unscheduled" mà việc nằm ở Để sau): đưa ra để mô hình tự quyết
-        other = [
-            t
-            for t in ctx.snap.tasks
-            if t not in scope
-            and (not a.date or t.date == a.date)
-            and (not a.label_id or t.label_id == a.label_id)
-            and _name_score(a.query, [t.title]) >= MIN_MATCH
-        ]
+    if a.query and not out and (a.status != "all" or a.date or a.label_id):
+        # bộ lọc (trạng thái, ngày, nhãn) che mất việc khớp tên, vd. tìm "hôm nay" mà việc còn trong Hộp việc, hay tìm
+        # "unscheduled" mà việc nằm ở Để sau: đưa ra để mô hình tự quyết
+        other = [t for t in ctx.snap.tasks if t not in scope and _name_score(a.query, [t.title]) >= MIN_MATCH]
         if other:
-            res["other_status_matches"] = [candidate_row(ctx, t) for t in other[:MAX_LIST]]
+            res["matches_outside_filters"] = [candidate_row(ctx, t) for t in other[:MAX_LIST]]
             notes.append(
-                f"Không có việc khớp “{a.query}” với status={a.status}, nhưng có ở trạng thái khác (other_status_matches, "
-                "vd. Để sau): dùng id đó nếu đúng việc người dùng nói."
+                f"Không có việc khớp “{a.query}” trong bộ lọc đã chọn (trạng thái, ngày, nhãn), nhưng có ngoài bộ lọc "
+                "(matches_outside_filters, vd. việc trong Hộp việc hay Để sau): dùng id đó nếu đúng việc người dùng nói."
             )
     if a.query and not out and not other and not series:
         active = sorted((t for t in scope if t.status != "done"), key=lambda t: _fallback_order(ctx, t))

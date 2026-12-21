@@ -233,38 +233,26 @@ def test_ke_hoach_tuan_van_xep_sat_khi_lich_day(snap):
     assert [p["start"] for p in r["placed"]] == ["10:00"]
 
 
-def test_nguoi_dung_chon_ngay_sau_han_thi_van_xep_kem_co(snap):
-    """Người dùng gọi đích danh việc kèm ngày (user_dated_ids) mà ngày đó đã sau hạn chót: vẫn xếp, gắn after_due, không trả "không xếp
-    được". Việc không nằm trong user_dated_ids (xếp chung cả Hộp việc) thì không xếp sau hạn."""
-    cx, r = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"], user_dated_ids=["t2"])
-    row = by_id(r)["t2"]
-    assert row["date"] == "2026-11-26" and row["after_due"] == "2026-11-24" and "user_date_note" in r
-    assert cx.ops[0].args["after_due"] == "2026-11-24" and cx.ops[0].risk == "medium"
-    kept, _ = guard_ops(cx.snap, cx.ops)
-    assert kept and kept[0].args["after_due"] == "2026-11-24"
-    _, bulk = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"])
-    assert "t2" not in by_id(bulk) and any(u["id"] == "t2" and "hạn" in u["reason"] for u in bulk["unplaced"])
-    _, wide = plan(snap, task_ids=["t2"], user_dated_ids=["t2"])
-    assert by_id(wide)["t2"]["date"] <= "2026-11-24" and "after_due" not in by_id(wide)["t2"]
-
-
-def test_nguoi_dung_chon_ngay_nghi_da_nho_thi_xep_kem_co_breaks_rule(snap):
-    """Ngày nghỉ đã nhớ: mặc định không xếp; người dùng tự chọn đúng ngày đó thì vẫn xếp, mang cờ breaks_rule."""
+def test_ke_hoach_tuan_khong_xep_sau_han_hay_ngay_nghi_ma_chi_sang_propose_schedule(snap):
+    """Kế hoạch tuần (Trợ lý tự chọn) luôn theo hạn chót và ngày nghỉ đã nhớ; việc bị loại vì hai lý do đó kèm ghi chú: người
+    dùng gọi đích danh việc kèm ngày thì propose_schedule (mang cờ) chứ không phải kế hoạch tuần."""
     from app.schemas import Memory, Rule
+
+    _, late = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"])
+    assert "t2" not in by_id(late) and "user_date_note" in late
+    assert any(u["id"] == "t2" and "hạn" in u["reason"] for u in late["unplaced"])
+    cx = Ctx(snap=snap)
+    r = run_tool(cx, "propose_schedule", {"task_id": "t2", "date": "2026-11-26", "start": "09:00"})
+    assert r["ok"] and cx.ops[0].args["after_due"] == "2026-11-24"
 
     snap.memories.append(Memory(id="m9", text="Thứ 7 nghỉ", kind="rule", rule=Rule(type="day_off", days=["t7"])))
     sat = "2026-11-28"
-    _, strict = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"])
-    assert "t7" not in by_id(strict)
-    cx, r = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"], user_dated_ids=["t7"])
-    assert by_id(r)["t7"]["date"] == sat and by_id(r)["t7"]["breaks_rule"] == "Thứ 7 nghỉ"
+    _, off = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"])
+    assert "t7" not in by_id(off) and "user_date_note" in off
+    cx = Ctx(snap=snap)
+    r = run_tool(cx, "propose_schedule", {"task_id": "t7", "date": sat, "start": "09:00"})
+    assert r["ok"]
     kept, _ = guard_ops(cx.snap, cx.ops)
-    assert kept and kept[0].args["breaks_rule"] == "Thứ 7 nghỉ" and kept[0].risk == "medium"
-
-
-def test_noi_han_chi_ap_cho_viec_duoc_goi_ten(snap):
-    """Xếp chung nhiều việc vào một ngày đã qua hạn của t1, t2: chỉ việc trong user_dated_ids được xếp sau hạn."""
-    day = "2026-11-27"
-    _, r = plan(snap, date_from=day, date_to=day, task_ids=["t1", "t2", "t4"], user_dated_ids=["t2"])
-    placed = by_id(r)
-    assert placed["t2"]["after_due"] == "2026-11-24" and "t4" in placed and "t1" not in placed
+    assert kept and kept[0].args["breaks_rule"] == "Thứ 7 nghỉ"
+    _, ok = plan(snap, task_ids=["t4"])
+    assert "user_date_note" not in ok

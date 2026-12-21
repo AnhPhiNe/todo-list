@@ -49,9 +49,11 @@ ngày, giờ, thời lượng, buổi nêu một lần trong lời nhắc (tham 
 resolve_when, trần ngày, mã thứ) chuyển vào mô tả công cụ; bớt chữ in hoa cho các quyết định cần cân nhắc, giữ cho quy tắc an
 toàn; gộp các chỗ lặp (kế hoạch tuần, dời buổi lặp, chuỗi trùng giờ, ngày kết thúc mặc định).
 v32: sửa theo lần đo gpt-6-luna đầu tiên (21/12), quy tắc chung chứ không theo từng ca: thứ không kèm tuần là ngày gần nhất
-còn tới, "sang hôm khác" thì tự chọn ngày; "xếp/đặt/dời việc X" là việc có sẵn; user_dated_ids cho kế hoạch tuần; chỉ tạo
-chuỗi khi người dùng nói lặp, "né/chừa" thì ghi nhớ; dời buổi lặp chưa rõ phạm vi thì hỏi; bận một lần không ghi nhớ; không
-đề xuất xóa hàng loạt.
+còn tới, "sang hôm khác" thì tự chọn ngày; "xếp/đặt/dời việc X" là việc có sẵn; chỉ tạo chuỗi khi người dùng nói lặp,
+"né/chừa" thì ghi nhớ; dời buổi lặp chưa rõ phạm vi thì hỏi; bận một lần không ghi nhớ; không đề xuất xóa hàng loạt.
+v33: sửa theo tập dev độc lập (Sonnet, 21/12): kế hoạch tuần luôn theo hạn chót và ngày nghỉ (bỏ user_dated_ids vì mô hình
+đưa cả việc nó tự chọn vào), việc gọi đích danh kèm ngày thì propose_schedule mang cờ; ghi chú Chủ nhật thành chỉ dẫn có
+ngày cụ thể (cả "tuần này"); ví dụ chữ không dấu hai nghĩa; cảnh báo do mã gắn không tắt được, không ghi nhớ việc bỏ cảnh báo.
 """
 
 from __future__ import annotations
@@ -69,7 +71,7 @@ from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, wee
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, golden_label
 from .tools.week import SOFT_DAY_CAP
 
-PROMPT_VERSION = "v32"
+PROMPT_VERSION = "v33"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph
