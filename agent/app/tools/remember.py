@@ -30,7 +30,7 @@ class ProposeRememberArgs(BaseModel):
         None, description="no_after: không kết thúc sau end; no_before: không bắt đầu trước start; day_off: nghỉ cả ngày; busy: bận lặp lại"
     )
     days: list[Literal["t2", "t3", "t4", "t5", "t6", "t7", "cn"]] | None = Field(
-        None, description="thứ áp dụng, ví dụ ['t2','t4']; bắt buộc cho day_off, busy; no_before/no_after bỏ trống = mọi ngày"
+        None, description="thứ áp dụng, 't2'..'t7' và 'cn' (Chủ nhật); bắt buộc cho day_off, busy; no_before/no_after bỏ trống = mọi ngày"
     )
     start: Clock | None = Field(None, description="cho no_before và busy: giờ 'HH:MM'")
     end: Clock | None = Field(None, description="cho no_after và busy: giờ 'HH:MM' ('24:00' là nửa đêm)")

@@ -6,7 +6,7 @@ from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC
 from app.schemas import Snapshot, Task, TaskSeries
 from app.tools import SERIES_DEFAULT_WEEKS, Ctx, default_series_until, run_tool
-from tests.helpers import mins
+from tests.helpers import mins, model_text
 
 SUN, MON, TUE, WED = "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25"
 
@@ -152,7 +152,7 @@ def test_khung_toi_khong_chan_gio_muon_nguoi_dung_noi_ro():
 
 
 def test_loi_nhac_v13():
-    assert PROMPT_VERSION == "v30.1"
-    assert "propose_reschedule_series" in STATIC and f"{SERIES_DEFAULT_WEEKS} lần lặp" in STATIC
-    assert "chưa duyệt" in STATIC and "MỘT lần" in STATIC
+    assert PROMPT_VERSION == "v31"
+    assert "propose_reschedule_series" in STATIC and f"{SERIES_DEFAULT_WEEKS} lần lặp" in model_text()
+    assert "chưa duyệt" in STATIC and "một lần propose_week_plan" in STATIC
     assert "00:00–24:00" in STATIC and "8:00–22:00" in STATIC

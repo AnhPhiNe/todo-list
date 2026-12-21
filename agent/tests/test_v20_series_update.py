@@ -307,7 +307,7 @@ async def test_xoa_toan_bo_lich_day_chi_de_xuat_dung_13_chuoi():
 
 
 def test_loi_nhac_v20():
-    assert "propose_update_series" in STATIC and "series_only=true" in STATIC and "stop=true" in STATIC
+    assert "propose_update_series" in STATIC and "series_only=true" in STATIC and "dừng hay xóa chuỗi" in STATIC
     assert "Chưa chắc chuỗi nào thuộc yêu cầu thì liệt kê và hỏi" in STATIC
 
 

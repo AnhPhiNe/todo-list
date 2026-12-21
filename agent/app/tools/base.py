@@ -39,7 +39,7 @@ MAX_DURATION = GRID_END - GRID_START
 
 
 Duration = Annotated[int, Field(ge=5, le=MAX_DURATION)]
-DURATION_DESC = "Số phút (1 tiếng rưỡi = 90)"
+DURATION_DESC = "số phút"
 
 
 def _clock_value(v: Any) -> Any:
@@ -54,7 +54,7 @@ def _clock_value(v: Any) -> Any:
     raise ValueError("Giờ phải là chuỗi 'HH:MM'.")
 
 
-CLOCK_DESC = "HH:MM 24 giờ (10 giờ khuya là '22:00', 9 giờ kém 15 là '08:45')"
+CLOCK_DESC = "giờ 'HH:MM' 24 giờ"
 Clock = Annotated[int, BeforeValidator(_clock_value, json_schema_input_type=str)]
 USER_SPECIFIED_DESC = (
     "true khi CHÍNH người dùng nói rõ giờ: trùng giờ, quá tải thành cờ cảnh báo thay vì chặn. Tự chọn giờ thì false, chọn giờ trống."
@@ -69,13 +69,13 @@ RemindArg = Annotated[int, Field(ge=0, le=1440)] | None
 RemindEditArg = Annotated[int, Field(ge=-1, le=1440)] | None
 
 
-NEW_LABEL_DESC = "tên nhãn MỚI (≤30 ký tự) cho cả nhóm khi không nhãn nào hợp; thay label_id"
+NEW_LABEL_DESC = "tên nhãn mới (≤30 ký tự) cho cả nhóm khi không nhãn có sẵn nào hợp; thay label_id"
 MAX_LABEL_NAME = 30
 
 
 # mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
 TASK_ID_DESC = "id từ get_tasks; buổi lặp dạng <series_id>:YYYY-MM-DD"
-START_DESC = CLOCK_DESC + ", bước 5 phút, giữ đúng giờ người dùng nói"
+START_DESC = "giờ bắt đầu 'HH:MM' 24 giờ, bước 5 phút"
 
 
 # Mã lỗi công cụ gắn ngay tại chỗ phát sinh; đồ thị đọc error_code/retryable thay vì đoán từ câu chữ.

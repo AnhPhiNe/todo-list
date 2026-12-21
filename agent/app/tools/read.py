@@ -92,9 +92,7 @@ class GetCalendarArgs(BaseModel):
     date_to: str = Field(description="YYYY-MM-DD, cách date_from tối đa 13 ngày")
 
 
-PERIOD_FIELD_DESC = "buổi người dùng nói khi KHÔNG nói giờ cụ thể: " + ", ".join(
-    f"{k} {fmt_clock(s)}–{fmt_clock(e)}" for k, (s, e) in PERIODS.items()
-)
+PERIOD_FIELD_DESC = "buổi người dùng nói khi không nói giờ cụ thể (khung giờ ở mục Buổi của lời nhắc)"
 
 
 class FindFreeSlotsArgs(BaseModel):
@@ -125,10 +123,11 @@ class ReviewArgs(BaseModel):
 
 
 class ResolveWhenArgs(BaseModel):
-    """Mã tính ngày giờ từ cấu trúc BẠN điền sau khi hiểu câu người dùng (bạn không tự đếm ngày, không tự đổi giờ ra phút).
-    Chỉ ngày bằng MỘT cách: weekday (+ weeks_ahead), days_ahead, day_of_month (+ month hoặc month_offset), hoặc date.
-    Khoảng ngày (cuối tuần, cả tuần sau, N ngày tới) dùng span. Giờ dạng 'HH:MM' 24 giờ; có start và end thì mã tính
-    thời lượng. Kết quả nêu thứ, ngày, tuần nào, và ghi chú (ngày đã qua, Chủ nhật…) để bạn đối chiếu với câu người dùng."""
+    """Tính ngày giờ cụ thể từ cấu trúc bạn điền sau khi hiểu câu người dùng. Dùng khi ngày không có trong Lịch ngày, hay là
+    ngày trong tháng, "N ngày nữa", một khoảng ngày. Chỉ ngày bằng một cách: weekday (+ weeks_ahead), days_ahead, day_of_month
+    (+ month hoặc month_offset), hoặc date; khoảng ngày dùng span. Ví dụ: "sáng thứ 5 tuần sau nữa" = weekday=3, weeks_ahead=2,
+    period=sang; "cuối tuần sau" = span=weekend, weeks_ahead=1; "5 hôm nữa" = days_ahead=5; "mùng 10" = day_of_month=10.
+    Kết quả nêu thứ, ngày, tuần nào và ghi chú (ngày đã qua, Chủ nhật…) để bạn đối chiếu với câu người dùng."""
 
     weekday: int | None = Field(None, ge=0, le=6, description="thứ trong tuần: 0 = thứ 2, …, 5 = thứ 7, 6 = Chủ nhật")
     weeks_ahead: int | None = Field(

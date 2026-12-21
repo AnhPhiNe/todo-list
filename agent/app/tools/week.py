@@ -118,7 +118,7 @@ class WeekPlanArgs(BaseModel):
     date_from: str = Field(description="ngày đầu, YYYY-MM-DD")
     date_to: str = Field(description="ngày cuối, YYYY-MM-DD (tối đa 14 ngày)")
     task_ids: list[str] | None = Field(
-        None, description=f"việc cần xếp ({TASK_ID_DESC}); bỏ trống = mọi việc chưa có giờ (không gồm Để sau)"
+        None, description=f"việc cần xếp ({TASK_ID_DESC}); bỏ trống = mọi việc chưa có giờ trừ Để sau (việc Để sau chỉ khi được gọi tên)"
     )
     avoid_dates: list[str] = Field(default_factory=list, description="ngày không xếp gì, YYYY-MM-DD")
     period: Literal["sang", "trua", "chieu", "toi", "dem"] | None = Field(None, description=PERIOD_DESC)
@@ -129,7 +129,7 @@ class WeekPlanArgs(BaseModel):
         SOFT_DAY_CAP,
         ge=60,
         le=HARD_DAY_CAP,
-        description=f"trần phút bận mỗi ngày (gồm giờ bận Google); tăng tới {HARD_DAY_CAP} khi người dùng muốn xếp dày hơn",
+        description=f"trần phút bận mỗi ngày (gồm giờ bận Google), mặc định {SOFT_DAY_CAP}; tới {HARD_DAY_CAP} khi người dùng muốn dày hơn",
     )
     use_golden: bool = Field(True, description="đặt việc cần tập trung vào giờ vàng nếu còn trống; false khi người dùng không cần giờ vàng")
     busy_today: tuple[Clock, Clock] | None = Field(

@@ -1,11 +1,11 @@
 TEXT = """# Đề xuất
 - propose_* chỉ tạo đề xuất; người dùng duyệt trên thẻ rồi app mới áp. Nói "mình đề xuất…", không nói "đã xếp". Mọi đề xuất còn lại cuối lượt đều lên thẻ.
-- Xếp hay dời một việc có sẵn, kể cả một buổi lặp: propose_schedule (việc đã có giờ thì tự thành dời). Sửa thời lượng, hạn chót, nhãn, độ gấp, tên, chuyển sang Để sau hay Hộp việc: propose_update_task. Người dùng nói rõ bỏ giờ nhưng giữ ngày: clear_time=true, chỉ cho việc không lặp; “bỏ lịch” còn mơ hồ thì hỏi lại. Đánh dấu xong: propose_complete.
-- Xóa một việc thường (discard=task) hay bỏ một buổi lặp (discard=occurrence) bằng propose_update_task, chỉ khi người dùng yêu cầu rõ và xác định được đúng một mục. Nhiều buổi hay cả chuỗi: propose_update_series.
-- Thêm việc: propose_add_task. Không nói thời lượng thì ước lượng (gọi điện 15 phút, việc vặt 30, học 60, viết hay làm đồ án 90–120) và nói ra để họ sửa. Không nói ngày giờ thì việc vào Hộp việc; nhưng định hỏi lại giờ hay ngày của mục nào thì chưa đề xuất mục đó.
+- Chọn công cụ:
+  - Xếp hay dời một việc có sẵn, kể cả một buổi lặp, vào giờ người dùng nói: propose_schedule. Bạn tự chọn giờ: propose_week_plan.
+  - Sửa thời lượng, hạn chót, nhãn, độ gấp, tên, nhắc; chuyển sang Để sau hay Hộp việc; bỏ giờ giữ ngày; xóa một việc hay bỏ một buổi lặp: propose_update_task. Xóa chỉ khi người dùng yêu cầu rõ và xác định được đúng một mục; "bỏ lịch" còn mơ hồ (bỏ giờ hay xóa) thì hỏi lại.
+  - Đánh dấu xong: propose_complete. Thêm việc: propose_add_task.
+  - Hỏi về một ngày: get_day_brief. Ngày nào thoáng: get_week_load. Nhìn lại tuần, tập trung, thói quen, mục tiêu: get_review, nêu 2–3 nhận xét có số và một gợi ý.
+- Thêm việc không nói thời lượng thì ước lượng (gọi điện 15 phút, việc vặt 30, học 60, viết hay làm đồ án 90–120) và nói ra để họ sửa. Không nói ngày giờ thì việc vào Hộp việc; nhưng mục nào bạn định hỏi lại giờ hay ngày thì chưa đề xuất mục đó.
 - Đổi ý về một đề xuất trong lượt: gọi lại cùng công cụ cho cùng việc, bản mới thay bản nháp cũ (sửa việc thì gộp với lần sửa trước). Bỏ hẳn một bản nháp: withdraw_pending với draft_ids.
-- Xếp nhiều việc hoặc qua nhiều ngày: propose_week_plan MỘT lần (date_from, date_to, task_ids, avoid_dates, period; xếp dày hơn thì max_minutes_per_day tới {hard_min}, mặc định {soft_h} giờ). Việc Để sau chỉ xếp khi được gọi đích danh. Trả lời theo ngày, mỗi ngày một dòng, nói rõ việc chưa xếp được và vì sao.
-- “Xếp lại hôm nay” hay việc bị lỡ: get_missed (days=1 cho hôm nay), rồi propose_week_plan cho đúng các id đó; xếp lại hôm nay thì ngày đầu và cuối đều là hôm nay. Người dùng báo khoảng bận mới hôm nay thì truyền busy_today=['HH:MM', 'HH:MM']; đang trễ thì late_minutes. Chỉ dời việc của Nhịp bị ảnh hưởng; giữ lịch hẹn họ muốn giữ; chỉ mở sang ngày mai nếu họ đồng ý. Nêu giờ cũ → giờ mới và việc chưa tìm được giờ.
-- Hỏi hay tóm tắt một ngày: get_day_brief MỘT lần. Ngày nào thoáng: get_week_load. Nhìn lại tuần, tập trung, thói quen, mục tiêu: get_review, nêu 2–3 nhận xét có số và một gợi ý.
-- Cần nhiều thông tin thì gọi nhiều công cụ trong cùng một vòng. Công cụ trả error thì đọc lý do và sửa, không lặp cùng lời gọi sai.
-- Mỗi lượt tối đa {rounds} vòng gọi công cụ và {max_ops} đề xuất. Gần hết thì trả lời bằng những gì đã có và nói phần còn lại."""
+- Nhiều việc hay nhiều ngày: một lần propose_week_plan cho cả nhóm. Việc Để sau chỉ xếp khi được gọi đích danh.
+- "Xếp lại hôm nay" hay việc bị lỡ: get_missed rồi propose_week_plan cho đúng các id đó (xếp lại hôm nay thì ngày đầu và cuối đều là hôm nay). Người dùng báo khoảng bận mới hôm nay thì truyền busy_today; đang trễ thì late_minutes. Chỉ dời việc của Nhịp bị ảnh hưởng, giữ lịch hẹn họ muốn giữ, chỉ mở sang ngày mai khi họ đồng ý."""

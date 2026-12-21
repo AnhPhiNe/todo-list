@@ -5,7 +5,7 @@ from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC, system_prompt
 from app.schemas import Memory, Op, Rule, Snapshot, Task, TaskSeries
 from app.tools import HARD_DAY_CAP, MAX_DURATION, Ctx, match_score, run_tool, slot_review
-from tests.helpers import mins
+from tests.helpers import mins, model_text
 
 SUN, MON, TUE, WED, FRI = "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-27"
 
@@ -191,9 +191,9 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v30.1"
+    assert PROMPT_VERSION == "v31"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
-    assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in STATIC and "monthly=true" in STATIC
+    assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in model_text() and "monthly" in model_text()
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC
     # câu khuôn cũ của few-shot không còn
     assert "cũng được" not in STATIC and "còn trống" not in STATIC
@@ -270,7 +270,7 @@ def test_cham_buoi_dau_thuc_te_cua_chuoi():
 
 def test_loi_nhac_ngay_nguoi_dung_chon_va_tuan_sau_vao_chu_nhat():
     assert "Ngày người dùng nói vẫn là lựa chọn của họ" in STATIC
-    assert '"tuần sau", "tuần tới" nói chung' in STATIC and '"thứ X tuần sau" nói vào Chủ nhật' in STATIC
+    assert '"tuần sau", "tuần tới" không kèm thứ' in STATIC and '"thứ X tuần sau" nói vào Chủ nhật' in STATIC
     assert "spaced_starts" in STATIC
     note = system_prompt(snap())
     assert "'tuần sau', 'tuần tới' là T2 23/11–CN 29/11" in note and "Riêng 'thứ X tuần sau'" in note
