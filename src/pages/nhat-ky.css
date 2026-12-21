@@ -130,3 +130,9 @@
 }
 @media (max-width:900px){.pg-journal .vCols[data-tab=da]>div+div{margin-top:0;padding-top:0;border-top:0}}
 @media (max-width:360px){.v2pg .nkAdd button{flex-basis:120px;padding:0 10px;font-size:14px;white-space:nowrap}}
+/* 21/12 thiết kế lại: một hàng nút chữ gọn dưới ô Vui (không ô nền, không xuống dòng trong nút) */
+.v2pg .nkAdd{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:2px}
+.v2pg .nkAdd button,.v2pg .nkAdd button:hover{flex:none;min-height:44px;padding:0;border-radius:0;background:none;color:#f4eef8;font:500 15px var(--sans);white-space:nowrap;gap:6px}
+.v2pg .nkAdd button span{color:var(--acc);font-size:18px;font-weight:400}
+.v2pg .nkAdd button:hover{text-decoration:underline;text-underline-offset:4px}
+@media (max-width:360px){.v2pg .nkAdd{gap:0 16px}.v2pg .nkAdd button{font-size:14.5px}}

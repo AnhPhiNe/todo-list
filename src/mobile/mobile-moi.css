@@ -109,3 +109,6 @@ html[data-ngam] .agent-fab-wrap{display:none}
 /* đợt wow 21/12: lớp tối mờ đầu các trang làm việc */
 .m-topfade{position:fixed;left:0;right:0;top:0;height:min(300px,40vh);z-index:0;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 88%,transparent) 0,color-mix(in srgb,var(--scrim) 62%,transparent) 55%,transparent 100%)}
 html[data-ngam] .m-topfade{display:none}
+/* 21/12: thông báo trải đủ ngang, nền đặc, chữ được 2 dòng (không cắt "…"); bóng phủ lên mép nút bên dưới */
+.m-toast,.m-toast--today,.m-toast--calendar,.m-toast--inbox{width:calc(100vw - 20px);max-width:560px;background:color-mix(in srgb,var(--scrim) 97%,transparent);box-shadow:inset 0 0 0 1px var(--panelEdge),0 -10px 24px -6px #000a,0 18px 40px -18px #000c}
+.m-toast span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;padding:6px 0}

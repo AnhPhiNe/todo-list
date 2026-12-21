@@ -284,15 +284,15 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
             ) : undefined,
           )}
         {narrow && (!shownF(1) || !shownF(2) || !more) && (
-          <div className="nkAdd">
+          <div className="nkAdd" role="group" aria-label="Viết thêm ý">
             {!shownF(1) && (
               <button type="button" onClick={() => openField(1)}>
-                + Điều vướng
+                <span aria-hidden="true">+</span> Điều vướng
               </button>
             )}
             {!shownF(2) && (
-              <button type="button" onClick={() => openField(2)}>
-                + Việc đầu tiên mai
+              <button type="button" aria-label="Việc đầu tiên ngày mai" onClick={() => openField(2)}>
+                <span aria-hidden="true">+</span> Việc mai
               </button>
             )}
             {!more && (
@@ -303,7 +303,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
                   setMore(true);
                 }}
               >
-                + Viết thêm
+                <span aria-hidden="true">+</span> Viết thêm
               </button>
             )}
           </div>
