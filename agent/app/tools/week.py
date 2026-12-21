@@ -31,6 +31,7 @@ from ..timeparse import (
 from .base import MAX_OPS, TASK_ID_DESC, Clock, Ctx, tool_error
 from .common import (
     OFF_HOURS_NOTE,
+    after_due_suffix,
     busy_events,
     check_slot,
     day_label,
@@ -47,6 +48,7 @@ from .read import app_unscheduled_ids, golden_label, golden_window, is_unschedul
 from .selection import peer_args, plan_group, task_detail
 
 MAX_PLAN_DAYS = 14
+AFTER_DUE_NOTE = "Ngày người dùng chọn đều sau hạn chót nên việc được xếp kèm cờ after_due: nói rõ và gợi ý ngày kịp hạn nếu còn."
 PERIOD_DESC = "chỉ xếp trong buổi này: " + ", ".join(f"{k} {fmt_clock(s)}–{fmt_clock(e)}" for k, (s, e) in PERIODS.items())
 
 
@@ -267,8 +269,11 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             continue
         cands: list[_Placement] = []
         reasons: set[str] = set()
+        # Việc được gọi tên (task_ids) mà mọi ngày người dùng chọn đều sau hạn chót: đó là lựa chọn của họ, xếp và gắn cờ
+        # after_due như propose_schedule. Xếp cả Hộp việc (không gọi tên) hay còn ngày kịp hạn thì không xếp sau hạn.
+        past_due_only = bool(t.due) and bool(a.task_ids) and t.id in a.task_ids and all(day > t.due for day in days)
         for day in days:
-            if t.due and day > t.due:
+            if t.due and day > t.due and not past_due_only:
                 reasons.add("sau hạn chót")
                 continue
             if memory.day_off(ctx.snap.memories, day, t.label_id):
@@ -327,14 +332,17 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         args |= peer_args(ctx, t, group=group) | {"group": group}
         if odd := off_hours(s, t.duration):
             args["off_hours"] = odd  # chỉ còn giờ ngoài khung thường (thường vì hạn chót): thẻ để trống ô chọn
+        late = after_due_suffix(t, day, s)
+        if late:
+            args["after_due"] = t.due  # sau hạn chót: thẻ để trống ô chọn (guard_ops tính lại cờ này)
         op = new_op(
             ctx,
             "move" if moving else "schedule",
             args,
             f"{'Dời' if moving else 'Xếp'} “{t.title}”{task_detail(ctx, t, args.get('peer_ids'))} "
             f"{'sang' if moving else 'vào'} {day_label(day, ctx.today)} "
-            f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}",
-            "medium" if moving else "low",
+            f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}{late}",
+            "medium" if moving or late else "low",
         )
         placed.append(
             {
@@ -346,6 +354,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
                 "end": fmt_clock(s + t.duration),
                 "golden": golden,
                 **({"off_hours": args["off_hours"]} if "off_hours" in args else {}),
+                **({"after_due": t.due} if late else {}),
             }
         )
 
@@ -358,4 +367,5 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         "day_load_minutes": dict(sorted(loads.items())),
         "notes": errors or None,
         **({"off_hours_note": OFF_HOURS_NOTE} if any("off_hours" in p for p in placed) else {}),
+        **({"after_due_note": AFTER_DUE_NOTE} if any("after_due" in p for p in placed) else {}),
     }

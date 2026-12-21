@@ -231,3 +231,16 @@ def test_ke_hoach_tuan_van_xep_sat_khi_lich_day(snap):
     clean_snap = snap.model_copy(update={"tasks": clean_tasks})
     _, r = plan(clean_snap, date_from=day, date_to=day, task_ids=["fit"], period="sang", use_golden=False)
     assert [p["start"] for p in r["placed"]] == ["10:00"]
+
+
+def test_ngay_nguoi_dung_chon_deu_sau_han_thi_van_xep_kem_co(snap):
+    """Người dùng chỉ định một ngày đã quá hạn (vd. "sáng mai" mà hạn là hôm nay): đó là lựa chọn của họ, xếp và gắn cờ
+    after_due như propose_schedule, không trả "không xếp được". Khoảng còn ngày kịp hạn thì vẫn chỉ xếp vào ngày kịp hạn."""
+    cx, r = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"])
+    row = by_id(r)["t2"]
+    assert row["date"] == "2026-11-26" and row["after_due"] == "2026-11-24" and "after_due_note" in r
+    assert cx.ops[0].args["after_due"] == "2026-11-24" and cx.ops[0].risk == "medium"
+    kept, _ = guard_ops(cx.snap, cx.ops)
+    assert kept and kept[0].args["after_due"] == "2026-11-24"
+    _, wide = plan(snap, task_ids=["t2"])
+    assert by_id(wide)["t2"]["date"] <= "2026-11-24" and "after_due" not in by_id(wide)["t2"]
