@@ -299,7 +299,6 @@ body.calDragging .hbar{display:none!important}
   .pg-lich.mob.vm .mSumList{padding-bottom:2px}
   .pg-lich.mob.vm .mSumList li{min-height:23px}
 }
-}
 @media (max-width:1180px) and (min-width:901px){.trayTog span{display:none}.calTools .u-tabs{margin:0 4px}.calBody.withTray{grid-template-columns:minmax(0,1fr) 270px}.calHead h1{font-size:38px}}
 @media (max-width:360px){.pg-lich.mob .calHead .range{display:none}
   .pg-lich.mob .calTools .pillTxt{padding:0 6px;gap:5px}
