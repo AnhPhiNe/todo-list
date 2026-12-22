@@ -7,10 +7,10 @@ import type { Proposal } from '../../store/assistant';
 import './SchedulePreference.css';
 
 /** Buổi ưu tiên lưu thành trường có cấu trúc (period); câu chữ chỉ để hiển thị. */
-export const PREFERRED_PERIODS: Record<PreferredPeriod, string> = { sang: 'buổi sáng', chieu: 'buổi chiều', toi: 'buổi tối' };
+const PREFERRED_PERIODS: Record<PreferredPeriod, string> = { sang: 'buổi sáng', chieu: 'buổi chiều', toi: 'buổi tối' };
 const periods = Object.keys(PREFERRED_PERIODS) as PreferredPeriod[];
 
-/** Feedback is explicit and undoable. A dismissed suggestion never changes memory by itself. */
+/** Hỏi buổi ưu tiên sau khi duyệt. Chỉ ghi nhớ khi người dùng tự chọn và hoàn tác được; bỏ qua thẻ không đổi trí nhớ. */
 export function SchedulePreference({ proposal }: { proposal: Proposal }) {
   const [choice, setChoice] = useState<PreferredPeriod | ''>('');
   const memories = useStore(s => s.data.memories);

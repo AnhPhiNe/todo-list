@@ -18,7 +18,7 @@ import { createTokenBuffer } from './tokenBuffer';
 
 export { CONSENT_KEY, hasConsent };
 
-export function giveConsent(): void {
+function giveConsent(): void {
   try {
     localStorage.setItem(workspaceKey(CONSENT_KEY), '1');
   } catch {
@@ -208,7 +208,7 @@ function appliedMeanwhile(ops: readonly AgentOp[], msgId: number, sentAt: number
 }
 
 /** Câu trả lời của Trợ lý ngay trước câu trả lời `msgId` (lượt kế trước). */
-export function previousAnswerId(msgs: readonly Msg[], msgId: number): number | undefined {
+function previousAnswerId(msgs: readonly Msg[], msgId: number): number | undefined {
   return msgs.filter((x) => x.role === 'assistant' && x.id < msgId).at(-1)?.id;
 }
 
@@ -246,8 +246,8 @@ function commitVerifiedProposal(msgId: number, day: IsoDate, before: ReturnType<
     useStore.setState({ toast: { ...actual.toast, message: `Trợ lý đã áp ${count} đề xuất. Ctrl Z để hoàn tác.` } });
     return;
   }
-  // Restore the entire approval batch so a failure cannot leave half a series or a new label without its task.
-  // When another edit has already added an undo step, don't replace that edit with the older baseline.
+  // khôi phục trọn lần duyệt để lỗi không để lại nửa chuỗi hay nhãn mới không có việc; nếu đã có thay đổi khác thêm bước
+  // hoàn tác thì không ghi đè thay đổi đó bằng dữ liệu cũ
   if (ownsWrite || actual.history === before.history) {
     if (ownsWrite || storedValue(actual.data) !== original) {
       const data = storedValue(before.data) === original ? before.data : JSON.parse(original) as AppData;

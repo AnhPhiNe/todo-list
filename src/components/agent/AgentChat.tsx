@@ -24,7 +24,7 @@ import { Firefly } from './Firefly';
 import { UserBubble } from './UserBubble';
 import { markAskedAssistant } from '../../lib/onboarding';
 
-export interface ExampleCard {
+interface ExampleCard {
   icon: IconName;
   tone: 'ai' | 'gold' | 'mint' | 'rose';
   title: string;
@@ -36,7 +36,7 @@ export interface ExampleCard {
 
 /** Thẻ gợi ý ở màn chào; thứ tự là thứ tự ưu tiên khi khung hẹp chỉ hiện vài thẻ đầu. Giữ 4 thẻ cho đủ 2 hàng chẵn
  *  (xem tập trung tuần đã có ở trang Thống kê). */
-export const EXAMPLE_CARDS: ExampleCard[] = [
+const EXAMPLE_CARDS: ExampleCard[] = [
   {
     icon: 'moon',
     tone: 'ai',
@@ -69,7 +69,7 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
 ];
 
 /** Buổi còn kịp để xếp việc, theo giờ hiện tại: chiều nay (trước 17:00), tối nay (trước 21:00), sau đó là ngày mai. */
-export function scheduleWhen(now: number): string {
+function scheduleWhen(now: number): string {
   if (now < 17 * 60) return 'chiều nay';
   if (now < 21 * 60) return 'tối nay';
   return 'ngày mai';
@@ -100,7 +100,7 @@ export function pickExample(
   });
 }
 
-export const STEP_LABEL: Record<string, string> = {
+const STEP_LABEL: Record<string, string> = {
   get_tasks: 'Xem danh sách việc',
   get_calendar: 'Xem lịch',
   get_day_brief: 'Xem tổng quan ngày',
@@ -163,7 +163,7 @@ function renderInlineBold(line: string) {
 }
 
 /** Hiển thị đoạn văn, danh sách gạch đầu dòng và chữ in đậm (**...**) gọn gàng dùng chung cho Desktop và Mobile. */
-export function RichText({ text }: { text: string }) {
+function RichText({ text }: { text: string }) {
   const blocks: Array<{ kind: 'p'; lines: string[] } | { kind: 'ul'; items: string[] }> = [];
   for (const raw of text.split(/\r?\n/)) {
     const trimmed = raw.trim();
@@ -211,7 +211,7 @@ export function RichText({ text }: { text: string }) {
 }
 
 /** Tóm tắt hôm nay ở màn chào. */
-export function pulseOf(data: AppData, today: string) {
+function pulseOf(data: AppData, today: string) {
   return {
     inbox: unscheduledTasks(data.tasks).length,
     habitsTotal: data.habits.length,

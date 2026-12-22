@@ -4,7 +4,7 @@ import { useClock } from '../../lib/useClock';
 import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
 import { WEEKDAY_SHORT, fmtDate, fmtDateShort, fromIso, weekday } from '../../lib/time';
-import { fold } from '../../lib/quickadd';
+import { foldName } from '../../lib/fold';
 import { nextLabelColor } from '../../store/labelColors';
 import { repeatSummary } from '../../store/repeat';
 import type { Msg, Proposal } from '../../store/assistant';
@@ -13,26 +13,26 @@ import { friendlyError, isConnectionError, retryAgent } from './agentErrors';
 /** Phần hiển thị đề xuất dùng chung cho Trợ lý desktop và mobile; mỗi bản chỉ khác cách trình bày. */
 
 /** Hạn chót nếu đề xuất này xếp việc sau hạn (máy chủ gắn cờ after_due). */
-export const afterDue = (o: AgentOp): string => (typeof o.args.after_due === 'string' ? o.args.after_due : '');
+const afterDue = (o: AgentOp): string => (typeof o.args.after_due === 'string' ? o.args.after_due : '');
 /** Điều đã nhớ mà đề xuất này trái (máy chủ gắn cờ breaks_rule khi người dùng chủ động chọn giờ đó). */
-export const breaksRule = (o: AgentOp): string => (typeof o.args.breaks_rule === 'string' ? o.args.breaks_rule : '');
-export interface Conflict {
+const breaksRule = (o: AgentOp): string => (typeof o.args.breaks_rule === 'string' ? o.args.breaks_rule : '');
+interface Conflict {
   date?: string;
   title: string;
   time?: string;
 }
 /** Chỗ trùng giờ máy chủ gắn khi người dùng chủ động chọn giờ đó (chuỗi lặp: có ngày của từng buổi). */
-export const conflictsOf = (o: AgentOp): Conflict[] =>
+const conflictsOf = (o: AgentOp): Conflict[] =>
   Array.isArray(o.args.conflicts)
     ? o.args.conflicts.filter((c): c is Conflict => Boolean(c) && typeof c === 'object' && typeof (c as Conflict).title === 'string')
     : [];
 /** Các việc chưa xong cùng tên với việc được chọn (máy chủ gắn peer_ids): dòng ghi thêm trường phân biệt. */
-export const peerIdsOf = (o: AgentOp): string[] =>
+const peerIdsOf = (o: AgentOp): string[] =>
   Array.isArray(o.args.peer_ids) ? o.args.peer_ids.filter((x): x is string => typeof x === 'string') : [];
 /** Mục nhắm một trong các việc cùng tên (hay một buổi của việc lặp) mà không phải chọn cả nhóm: người dùng tự tích sau khi xem. */
-export const isTwinPick = (o: AgentOp) => peerIdsOf(o).length > 0 && o.args.group !== true;
+const isTwinPick = (o: AgentOp) => peerIdsOf(o).length > 0 && o.args.group !== true;
 /** Điều cần nhớ là luật giờ / ngày nghỉ: tự áp lên mọi lần xếp sau này. */
-export const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.args.rule);
+const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.args.rule);
 
 /**
  * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi, dừng cả chuỗi hay nghỉ các buổi trong khoảng ngày), sau hạn chót,
@@ -96,7 +96,7 @@ export function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
 }
 
 /** Tên nhãn mới đề xuất tạo cho việc / chuỗi này (app tạo khi áp), hoặc rỗng. */
-export const newLabelOf = (o: AgentOp): string => (typeof o.args.new_label === 'string' ? o.args.new_label.trim() : '');
+const newLabelOf = (o: AgentOp): string => (typeof o.args.new_label === 'string' ? o.args.new_label.trim() : '');
 const newLabelText = (name: string) => (name ? ` · nhãn mới “${name}”` : '');
 
 const untilOf = (o: AgentOp) => (typeof o.args.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.args.until) ? o.args.until : '');
@@ -152,7 +152,7 @@ export function remindText(o: AgentOp): string {
 }
 
 /** " (T3 24/11, chưa có giờ)" khi xếp giờ cho việc đã có ngày (máy chủ ghi `original_date`), để nhận ra đúng việc; rỗng nếu không. */
-export function originalDayText(o: AgentOp): string {
+function originalDayText(o: AgentOp): string {
   const d = o.type === 'schedule' && typeof o.args.original_date === 'string' ? o.args.original_date : '';
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? ` (${dayName(d)}, chưa có giờ)` : '';
 }
@@ -217,10 +217,10 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
   );
 }
 
-/** Thẻ đề xuất đổi theo trời như đom đóm: trời sáng là tờ giấy kem, trời tối (khoảng 18h45 đến 6h30) là thẻ xanh đêm để không chói giữa khung tối. */
 /** Trang Trợ lý toàn màn hình nằm trên lớp kính tối như các trang khác nên luôn dùng tông tối; khung trượt và điện thoại vẫn theo trời. */
 export const CardToneOverride = createContext<'light' | 'dark' | null>(null);
 
+/** Thẻ đề xuất đổi theo trời như đom đóm: trời sáng là tờ giấy kem, trời tối (khoảng 18h45 đến 6h30) là thẻ xanh đêm để không chói giữa khung tối. */
 export function useCardTone(): 'light' | 'dark' {
   const forced = useContext(CardToneOverride);
   const { now } = useClock();
@@ -234,7 +234,7 @@ export function opLabelColor(o: AgentOp, tasks: readonly { id: string; labelId: 
   const a = o.args;
   // nhãn mới: màu của nhãn cùng tên nếu đã có, không thì màu app sẽ chọn cho nhãn mới
   const fresh = newLabelOf(o);
-  if (fresh) return labels.find((l) => l.name !== undefined && fold(l.name.trim()) === fold(fresh))?.color ?? nextLabelColor(labels);
+  if (fresh) return labels.find((l) => l.name !== undefined && foldName(l.name) === foldName(fresh))?.color ?? nextLabelColor(labels);
   const direct = typeof a.labelId === 'string' ? a.labelId : typeof a.label_id === 'string' ? a.label_id : '';
   const taskId = typeof a.task_id === 'string' ? a.task_id : '';
   const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
@@ -397,7 +397,7 @@ export function ErrorNote({ m, canRetry }: { m: Msg; canRetry: boolean }) {
 }
 
 /** Mục có cảnh báo về chỗ xếp (sau hạn chót, trái điều đã nhớ, trùng giờ): người dùng phải xem và tích riêng từng mục. */
-export const hasSlotWarning = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o) || conflictsOf(o).length);
+const hasSlotWarning = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o) || conflictsOf(o).length);
 /**
  * Mục ô "Chọn mọi đề xuất" của một nhóm chọn được: mọi mục còn duyệt được trừ mục cần kiểm tra giờ hoặc ý định riêng. Mục xóa, dừng hay
  * nghỉ chuỗi vẫn để trống sẵn, nhưng tích ô nhóm là một lần đồng ý chủ động cho cả nhóm người dùng vừa yêu cầu.

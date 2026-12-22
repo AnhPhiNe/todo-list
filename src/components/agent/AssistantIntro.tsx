@@ -8,7 +8,7 @@ import { AssistantDataNotice } from './AssistantDataNotice';
 import { buildExample } from './previewExample';
 
 /** Thẻ "Ví dụ với dữ liệu của bạn": cho thấy Trợ lý làm được gì trước khi người dùng bật. Không gọi AI. */
-export function ExamplePreview() {
+function ExamplePreview() {
   const tasks = useStore((s) => s.data.tasks);
   const { today, now } = useClock();
   const ex = useMemo(() => buildExample(tasks, today, now), [tasks, today, now]);
@@ -33,7 +33,7 @@ export function ExamplePreview() {
 }
 
 /** Phần dữ liệu gửi đi, thu gọn: ai cần mới mở ra. */
-export function DataNoticeDetails() {
+function DataNoticeDetails() {
   return (
     <details className="ai-why">
       <summary>Dữ liệu nào được gửi?</summary>

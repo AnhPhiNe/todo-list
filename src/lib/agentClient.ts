@@ -14,7 +14,7 @@ function authHeaders(): Record<string, string> {
   return h;
 }
 
-/** Lý do từ chối lượt dùng thử mà máy chủ không kèm câu giải thích. */
+/** Lý do từ chối lượt mà máy chủ không kèm câu giải thích. */
 const REFUSAL_FALLBACK: Record<string, string> = {
   trial_full: 'Hôm nay Trợ lý đã nhận đủ người dùng mới, mai bạn quay lại nhé. Phần còn lại của Nhịp vẫn dùng bình thường.',
   device_required: 'Trình duyệt chưa gửi được mã thiết bị nên chưa mở được lượt miễn phí. Hãy tải lại trang rồi thử lại.',
@@ -71,7 +71,7 @@ export interface AgentOp {
   risk: 'low' | 'medium';
 }
 
-export interface AgentQuota {
+interface AgentQuota {
   plan: string;
   credits: number;
   used: number;
@@ -80,7 +80,7 @@ export interface AgentQuota {
   paid_credits?: number;
 }
 
-export type AgentEvent =
+type AgentEvent =
   | ({ type: 'quota' } & AgentQuota)
   | { type: 'token'; text: string }
   | { type: 'step'; tool: string; phase: 'start' | 'end'; ok?: boolean; error?: string | null; notes?: string[]; args?: Record<string, unknown> }

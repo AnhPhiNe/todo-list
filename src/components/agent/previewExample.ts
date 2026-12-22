@@ -2,12 +2,12 @@ import { addDays, fmtClock, type IsoDate } from '../../lib/time';
 import { ceil15, earliestStart, type Block } from '../../lib/schedule';
 import type { Task } from '../../store/types';
 
-export interface ExampleRow {
+interface ExampleRow {
   time: string;
   title: string;
 }
 
-export interface AssistantExample {
+interface AssistantExample {
   /** true khi dựng từ việc thật trong Hộp việc; false là ví dụ tĩnh */
   real: boolean;
   headline: string;

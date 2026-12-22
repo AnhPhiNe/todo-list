@@ -34,11 +34,6 @@
   flex-shrink: 0;
 }
 
-.m-ai-gold {
-  display: inline-flex;
-  color: #FFD27A;
-}
-
 .m-ai-h1 {
   margin: 0;
   font-size: 17px;
@@ -327,12 +322,6 @@
 .m-ai-out b {
   display: block;
   color: #fff;
-}
-
-.m-ai-out-acts {
-  display: grid;
-  gap: 6px;
-  flex-shrink: 0;
 }
 
 /* thẻ đề xuất giấy sáng trên điện thoại (xem phần cuối src/pages/assistant.css) */

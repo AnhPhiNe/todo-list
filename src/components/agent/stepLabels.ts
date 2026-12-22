@@ -1,5 +1,5 @@
 /** Chữ "đang làm" cho bước công cụ của Trợ lý, dùng ở cả desktop và mobile. */
-export const RUNNING_LABEL: Record<string, string> = {
+const RUNNING_LABEL: Record<string, string> = {
   get_tasks: 'Đang xem danh sách việc…',
   get_calendar: 'Đang xem lịch tuần…',
   get_day_brief: 'Đang xem tổng quan ngày…',

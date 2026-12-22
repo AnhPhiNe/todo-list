@@ -3,6 +3,7 @@ import { addDays, fromIso, toIso, weekday, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Label, type Memory, type Task, type TaskSeries } from '../store/types';
 import { snapshotVersion, taskNameKey } from './agentSnapshot';
+import { foldName } from './fold';
 import { nextLabelColor } from '../store/labelColors';
 import {
   createSeries, dayOfMonth, defaultSeriesUntil, extendRepeatingTasks, firstRepeatDate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict,
@@ -10,7 +11,7 @@ import {
   type SeriesChange,
 } from '../store/repeat';
 
-/** Keep the inputs that affect an already-reviewed exception or the identity of its target. */
+/** Các dữ liệu làm thay đổi một ngoại lệ người dùng đã xem trên thẻ, hoặc thay đổi chính việc / chuỗi được chọn. */
 export function reviewContext(data: AppData, op: AgentOp): string {
   const a = op.args;
   const seriesId = a.series_id ?? a.source_series_id;
@@ -20,7 +21,7 @@ export function reviewContext(data: AppData, op: AgentOp): string {
   const isSeries = op.type.endsWith('_series');
   const affected = isSeries && seriesId ? data.tasks.filter(t => t.repeatSeriesId === seriesId
     && (!a.from_date || (t.repeatOn ?? '') >= String(a.from_date))) : [];
-  // Compare identities as well as titles before carrying a flagged conflict into the current calendar.
+  // chỗ trùng giờ đã báo chỉ còn giá trị khi lịch ngày đó vẫn gồm đúng các việc cũ (so cả id, không chỉ tên)
   const calendar = Array.isArray(a.conflicts) && a.conflicts.length
     ? snapshotVersion(isSeries ? data.tasks : data.tasks.filter(t => t.date === day), [], data.taskSeries)
     : '';
@@ -71,7 +72,7 @@ function memoryScope(a: AgentOp['args'], labels?: readonly Label[]): Pick<Memory
   return { ...(validFrom ? { validFrom } : {}), ...(validUntil ? { validUntil } : {}), ...(labelId ? { labelId } : {}) };
 }
 
-/** Thời lượng tối đa: việc người dùng chỉ định dài tới hết lưới Lịch 0:00–24:00 (khớp MAX_DURATION ở agent/app/tools.py). */
+/** Thời lượng tối đa: việc người dùng chỉ định dài tới hết lưới Lịch 0:00–24:00 (khớp MAX_DURATION ở agent/app/tools/base.py). */
 export const MAX_DURATION = 1440 - GRID_START;
 
 function lateWithoutApproval(t: Task, date: IsoDate, start: number, args: Record<string, unknown>): boolean {
@@ -103,8 +104,10 @@ const isSpecial = (s: TaskSeries) => seriesInterval(s) > 1 || seriesMonthDay(s) 
 /** Quét trọn từng buổi trong chừng này ngày đầu của chuỗi khi có mẫu cách tuần / hằng tháng. */
 const FULL_SCAN_DAYS = 800;
 
-// Between changes to weekly rules every seven-day window has the same overlap pattern. Có chuỗi cách tuần / hằng tháng thì
-// quét trọn các buổi trong FULL_SCAN_DAYS ngày đầu, sau đó kiểm 12 tuần (bội chung của 1..4 tuần) quanh mỗi mốc.
+/**
+ * Buổi đầu tiên của chuỗi bị trùng giờ. Giữa hai mốc thay đổi, lịch hằng tuần lặp lại y hệt nên chỉ cần kiểm 7 ngày sau mỗi mốc.
+ * Có chuỗi cách tuần / hằng tháng thì quét trọn FULL_SCAN_DAYS ngày đầu, rồi kiểm 12 tuần (bội chung của 1..4 tuần) sau mỗi mốc.
+ */
 function firstSeriesConflict(data: AppData, series: TaskSeries, allowedDates: ReadonlySet<string> = new Set()): string | undefined {
   const special = isSpecial(series) || (data.taskSeries ?? []).some(isSpecial);
   const window = special ? 84 : 7;
@@ -303,7 +306,7 @@ function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: (
 
 /** Trần ngày bỏ qua của một chuỗi (khớp max_length của skipped ở agent/app/schemas.py và kiểm ảnh chụp ở agentClient). */
 const MAX_SKIPPED = 512;
-/** Trần mục và tổng số ngày nghỉ của một đề xuất (khớp MAX_SKIP_ITEMS, MAX_SKIP_DAYS ở agent/app/tools.py). */
+/** Trần mục và tổng số ngày nghỉ của một đề xuất (khớp MAX_SKIP_ITEMS, MAX_SKIP_DAYS ở agent/app/tools/series.py). */
 const MAX_SKIP_ITEMS = 8;
 const MAX_SKIP_DAYS = 120;
 
@@ -327,7 +330,7 @@ function skipRanges(v: unknown, today: IsoDate): Array<[IsoDate, IsoDate]> | str
   return out.length ? out : 'những ngày nghỉ đã qua';
 }
 
-/** Độ dài tối đa tên nhãn mới Trợ lý đề xuất (khớp MAX_LABEL_NAME ở agent/app/tools.py). */
+/** Độ dài tối đa tên nhãn mới Trợ lý đề xuất (khớp MAX_LABEL_NAME ở agent/app/tools/base.py). */
 export const MAX_NEW_LABEL = 30;
 
 /**
@@ -344,11 +347,8 @@ function resolveNewLabel(labels: Label[], value: unknown, makeId: () => string):
   return { id: label.id, labels: [...labels, label] };
 }
 
-/**
- * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
- * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
- */
-const VIRTUAL_ID = /^(.+):\d{4}-\d{2}-\d{2}$/;
+/** Id của buổi lặp ảo (chưa có bản ghi thật): "chuỗi:ngày". */
+const VIRTUAL_ID = /^(.+):(\d{4}-\d{2}-\d{2})$/;
 
 /**
  * peer_ids: các việc chưa xong cùng tên với việc được chọn lúc Trợ lý đọc (máy chủ chỉ chọn một trong số đó khi có bằng chứng).
@@ -369,6 +369,10 @@ export function peersChanged(d: AppData, a: AgentOp['args']): boolean {
   return now.length !== then.length || now.some((x, i) => x !== then[i]);
 }
 
+/**
+ * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
+ * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
+ */
 export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string, currentMinute = 0, checkReviewedLoad = false,
   onEffect?: (op: AgentOp, before: AppData, after: AppData) => void,
 ): { data: AppData; results: OpResult[] } {
@@ -386,7 +390,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
    * Trả về danh sách việc để tìm và sửa; việc thường thì giữ nguyên.
    */
   const withOccurrence = (id: string | undefined, sourceDate?: unknown): Task[] => {
-    const match = id ? /^(.+):(\d{4}-\d{2}-\d{2})$/.exec(id) : null;
+    const match = id ? VIRTUAL_ID.exec(id) : null;
     const date = isDate(sourceDate) ? sourceDate : match && isDate(match[2]) && taskSeries?.some((s) => s.id === match[1]) ? match[2] : undefined;
     return date ? extendRepeatingTasks(cur(), date, date).tasks : tasks;
   };
@@ -819,17 +823,17 @@ function sameAsOriginal(t: Task, original: unknown): boolean {
 
 /** Khóa so trùng của một đề xuất: cùng loại và cùng tham số (chuẩn hóa thứ tự khóa, khoảng trắng và hoa thường của chữ). */
 export function opKey(op: AgentOp): string {
-  const norm = (v: unknown): unknown => {
+  const canonical = (v: unknown): unknown => {
     if (typeof v === 'string') return v.replace(/\s+/g, ' ').trim().toLowerCase();
-    if (Array.isArray(v)) return v.map(norm);
+    if (Array.isArray(v)) return v.map(canonical);
     if (v && typeof v === 'object') {
       const o = v as Record<string, unknown>;
-      return Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined && o[k] !== null).sort().map((k) => [k, norm(o[k])]));
+      return Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined && o[k] !== null).sort().map((k) => [k, canonical(o[k])]));
     }
     return v;
   };
   const args = Object.fromEntries(Object.entries(op.args).filter(([k]) => !DISPLAY_ARGS.has(k)));
-  return op.type + ':' + JSON.stringify(norm(args));
+  return op.type + ':' + JSON.stringify(canonical(args));
 }
 
 export const ALREADY_APPLIED = 'đã áp ở đề xuất trước';
@@ -847,13 +851,6 @@ export function splitAlreadyApplied(ops: AgentOp[], appliedBefore: readonly Agen
     else fresh.push(op);
   }
   return { fresh, repeats };
-}
-
-/** Chuẩn hóa tên để so: bỏ dấu, chữ thường, gộp khoảng trắng ("Gọi  Mẹ" và "goi me" là một). */
-function foldName(v: unknown): string {
-  return typeof v === 'string'
-    ? v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').replace(/\s+/g, ' ').trim().toLowerCase()
-    : '';
 }
 
 /**

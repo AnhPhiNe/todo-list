@@ -1,3 +1,4 @@
+import { foldVi } from './fold';
 import { addDays, type IsoDate } from './time';
 import { MAX_MEMORIES, type AppData, type Memory, type PreferredPeriod, type Task } from '../store/types';
 import { seriesOccursOn } from '../store/repeat';
@@ -32,7 +33,7 @@ export interface AgentSnapshot {
   supportsSeriesSkip?: boolean;
   /** app tạo được nhãn mới (new_label) khi áp đề xuất thêm việc / chuỗi */
   supportsNewLabel?: boolean;
-  /** app lưu đúng phạm vi ghi nhớ (thời hạn, nhãn) và biệt danh: máy chủ chỉ đề xuất các trường này khi có cờ */
+  /** app lưu đúng phạm vi ghi nhớ (thời hạn, nhãn): máy chủ chỉ đề xuất các trường này khi có cờ */
   supportsMemoryScope?: boolean;
   /** các con số app đang hiển thị (khay Chưa xếp giờ, việc bị lỡ, thói quen, mục tiêu): Trợ lý đọc thay vì tự tính */
   views?: AgentViews;
@@ -52,10 +53,9 @@ const MAX_AGENT_FOCUS = 1000;
 const MAX_AGENT_BUSY = 500;
 const MAX_AGENT_SERIES = 128;
 
-/** Khóa so tên việc: bỏ dấu, chữ thường, dấu câu thành khoảng trắng. Không gộp từ đồng nghĩa (khớp máy chủ: tools._norm). */
+/** Khóa so tên việc: bỏ dấu, chữ thường, dấu câu thành khoảng trắng. Không gộp từ đồng nghĩa (khớp norm ở agent/app/tools/base.py). */
 export function taskNameKey(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ').trim();
+  return foldVi(value).replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 function capTasksForAgent(tasks: Task[], days: ReadonlySet<IsoDate>, today: IsoDate, message: string, memories: AppData['memories']): Task[] {
@@ -83,7 +83,6 @@ function capTasksForAgent(tasks: Task[], days: ReadonlySet<IsoDate>, today: IsoD
   return priority.sort((a,b) => b.score - a.score).slice(0, MAX_AGENT_TASKS).map(r => r.task);
 }
 
-/** Dấu vân tay của phần dữ liệu Agent có thể đổi (việc và trí nhớ). Đề xuất dựa trên phiên bản cũ thì phải kiểm lại trước khi áp. */
 /** Sở thích buổi lưu trước khi có trường period (app tự ghi đúng ba câu này): gắn period để Trợ lý chỉ đọc trường có cấu trúc. */
 const LEGACY_PERIOD_TEXT: Record<string, PreferredPeriod> = {
   'Ưu tiên xếp việc vào buổi sáng': 'sang', 'Ưu tiên xếp việc vào buổi chiều': 'chieu', 'Ưu tiên xếp việc vào buổi tối': 'toi',
@@ -91,6 +90,7 @@ const LEGACY_PERIOD_TEXT: Record<string, PreferredPeriod> = {
 const withPeriod = (m: Memory): Memory =>
   m.source === 'schedule_feedback' && !m.period && LEGACY_PERIOD_TEXT[m.text] ? { ...m, period: LEGACY_PERIOD_TEXT[m.text] } : m;
 
+/** Dấu vân tay của phần dữ liệu Trợ lý có thể đổi (việc, trí nhớ, chuỗi). Đề xuất dựa trên phiên bản cũ thì phải kiểm lại trước khi áp. */
 export function snapshotVersion(tasks: Task[], memories: AppData['memories'] = [], series: AppData['taskSeries'] = []): string {
   let h = 5381;
   const taskStr = tasks
@@ -110,8 +110,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, me
   for (const match of message.matchAll(/\b(\d{4}-\d{2}-\d{2})\b|\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g)) {
     days.add(match[1] ?? `${match[4]}-${match[3].padStart(2, '0')}-${match[2].padStart(2, '0')}`);
   }
-  // Keep historical rows too. When capped, omitted counts and incomplete days must
-  // be computed against the full store so a missing historical day is never reported empty.
+  // giữ cả việc cũ; khi phải cắt bớt, số bị cắt và ngày thiếu tính trên toàn bộ kho để không báo nhầm một ngày cũ là trống
   const tasks = d.tasks;
   // `moves` là số đếm riêng của app để thống kê, không gửi cho Trợ lý
   const forAgent = capTasksForAgent(tasks, days, today, message, d.memories).map(({ moves: _moves, ...rest }) => rest);
@@ -135,8 +134,8 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, me
   const missingDays = new Set<IsoDate>();
   for (const t of tasks) if (!sent.has(t.id) && t.date && t.start !== undefined) missingDays.add(t.date);
   const incompleteCalendar = Boolean(omitted.series) || missingDays.size > 128;
-  // When rows were dropped, still supply occupied intervals for nearby days. Never mark a
-  // day covered unless all of its extra blocks fit, including virtual recurring events.
+  // có việc bị cắt thì vẫn gửi các khoảng bận của những ngày gần đây; chỉ ghi một ngày là đủ khi mọi khoảng bận của nó
+  // (kể cả buổi lặp ảo) đều gửi được
   const coveredDates: IsoDate[] = [];
   const additionalBusy: BusyBlock[] = [];
   if (incompleteCalendar || missingDays.size) {

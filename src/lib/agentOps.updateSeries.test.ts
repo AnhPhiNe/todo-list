@@ -7,7 +7,7 @@ import { useStore } from '../store/store';
 import { occurrence } from '../store/repeat';
 import type { AppData, TaskSeries } from '../store/types';
 
-/* update_series: Trợ lý sửa hay dừng cả chuỗi. Tham số khớp propose_update_series ở agent/app/tools.py. */
+/* update_series: Trợ lý sửa hay dừng cả chuỗi. Tham số khớp propose_update_series ở agent/app/tools/series.py. */
 
 const TODAY = '2026-11-22'; // Chủ nhật
 let n = 0;
