@@ -271,14 +271,22 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-tha input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .hn-tha .u-btn{min-height:48px;border-radius:12px;white-space:nowrap}
 
-/* nút trong suốt trên từng bông (HoHits); rê chuột hay Tab tới thì hiện giờ và tên việc */
+/* hành trình một ngày: đường chấm, nút trong suốt trên từng chiếc, giờ và tên việc bên dưới (HoHits) */
 .hn-hits{position:fixed;inset:0;z-index:1;pointer-events:none}
+.hn-hits svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:hnVe 2.4s .5s cubic-bezier(.35,.1,.3,1) both}
+@keyframes hnVe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.hn-hits path{fill:none;stroke:#ffffffa6;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:.1 11}
+.hn-hits path:last-of-type{stroke:var(--acc);stroke-width:3.4}
 .hn-hits button{position:absolute;left:0;top:0;pointer-events:auto}
-.hn-hits span{position:absolute;left:50%;bottom:100%;transform:translate(-50%,6px);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;color:#fff;text-shadow:0 0 10px #150f33,0 0 3px #150f33;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
-.hn-hits b{margin-right:7px;font-weight:600;color:var(--acc);font-variant-numeric:tabular-nums}
-.hn-hits button:is(:hover,:focus-visible) span{opacity:1;transform:translate(-50%,0)}
-@media (hover:none){.hn-hits span{display:none}}
-.hn-hits .hn-hon{min-height:44px;margin:-52px 0 0 -10px;padding:0 10px;font-size:14px;color:#fff;white-space:nowrap;text-shadow:0 0 10px #150f33,0 0 3px #150f33}
+.hn-hits span{position:absolute;left:50%;top:100%;display:flex;flex-direction:column;align-items:center;gap:2px;width:max-content;max-width:clamp(110px,12vw,190px);margin-top:6px;transform:translateX(-50%);color:#fff;text-shadow:0 0 14px #0a1030,0 0 6px #0a1030e6,0 1px 2px #0a1030;pointer-events:none;animation:hnHien .7s 1.5s ease-out both;transition:opacity .3s}
+@keyframes hnHien{from{opacity:0}}
+.hn-hits span b{font:400 23px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.hn-hits span i{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 14.5px/1.3 var(--sans)}
+.hn-hits .lo b{color:#ffd6c6}
+.hn-hits button[aria-pressed=true] span,.hn-hits.che span{visibility:hidden}
+@media (hover:hover){.hn-hits button:hover span b{color:var(--acc)}}
+@media (max-width:900px){.hn-hits span{margin-top:2px}.hn-hits span b{font-size:18px;font-weight:500}.hn-hits span i{display:none}}
+.hn-hits .hn-hon{min-height:44px;margin:-48px 0 0 -10px;padding:0 10px;font-size:14px;color:#fff;white-space:nowrap;text-shadow:0 0 10px #150f33,0 0 3px #150f33}
 
 /* thanh "Xong · tên việc  Hoàn tác": nổi ngay trên khối việc, không che nút của việc kế tiếp */
 .hn-bar2{position:absolute;left:0;bottom:100%;z-index:8;display:flex;align-items:center;gap:6px;height:46px;width:min(440px,100%);padding:0 4px 0 16px;border-radius:12px;background:#1d1b34;color:#f3ecf6;font-size:14.5px;animation:hnBar .22s .08s ease-out both}
@@ -296,8 +304,6 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
   .hn-sub>*+*{margin-left:8px;padding-left:10px}
   .hn-sub button{padding-left:10px}
   .hn-work{width:100%;padding-top:14px;isolation:isolate}
-  /* nước buổi chiều rất sáng: lớp tối mờ dần từ sau khối việc xuống thanh dưới */
-  .hn-work::before{content:'';position:absolute;z-index:-1;inset:-34px -5vw -140px;pointer-events:none;background:linear-gradient(#0d102a00,#0d102a8c 90px,#0d102a8c)}
   .hn-title{margin-bottom:10px}
   .hn-actions{gap:6px 10px}
   .hn-goiy{gap:0 16px}
@@ -306,4 +312,36 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
   .hn-end{flex-wrap:nowrap;gap:2px}
 }
 @media (max-width:360px){.hn-tha .u-btn{padding:0 12px}.hn-hero h1{font-size:28px}.hn-sub{font-size:13.5px}.hn-sub>*+*{margin-left:6px;padding-left:8px}.hn-sub button{padding-left:8px}}
-@media (prefers-reduced-motion:reduce){.hn-bar2{animation:none!important}.hn-hits span{transition:none}}
+@media (prefers-reduced-motion:reduce){.hn-bar2{animation:none!important}}
+
+/* ---------- khối việc của Hành trình một ngày (22/12): tên việc chữ lớn, nút cùng một hàng ---------- */
+.hn-when{font-size:15px;font-weight:600}
+.hn-when.live{display:flex;align-items:center;gap:12px}
+.hn-when.live::before{content:'';flex:none;width:9px;height:9px;margin-left:5px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 5px #ffd2a133}
+.hn-title{letter-spacing:-.018em}
+.hn-work:has(.hn-when--link) .hn-title{font-size:clamp(28px,3vw,44px)}
+.hn-actions{gap:10px}
+.hn-actions>:is(.u-btn,.hn-text){min-height:52px;padding:0 22px;border-radius:14px;font-size:16.5px;font-weight:600}
+.hn-actions>.hn-text{background:#ffffff1f;text-shadow:none}
+.hn-actions>.hn-text:hover{background:#ffffff2e}
+@media (min-width:901px){
+  .hn-hero{padding-bottom:30px}
+  .hn-title{font-size:clamp(30px,8.6vw - 80px,52px);line-height:1.08;text-wrap:balance}
+  .hn-title .hn-title-b{-webkit-line-clamp:2;line-clamp:2}
+  .hn-title .hn-pen{width:36px;margin-right:-44px}
+  .hn-work{width:min(980px,100vw - 640px)}
+}
+@media (min-width:1181px){
+  .hn[data-state=dang-lam] .hn-work,.hn[data-state=sap-toi] .hn-work,.hn[data-state=tre] .hn-work,.hn[data-state=phien] .hn-work,
+  .hn:is([data-state=dang-lam],[data-state=sap-toi],[data-state=tre],[data-state=phien]) .hn-out{display:grid;grid-template-columns:minmax(0,auto) auto;justify-content:start;align-items:end;column-gap:44px}
+  .hn:is([data-state=dang-lam],[data-state=sap-toi],[data-state=tre],[data-state=phien]) .hn-work :is(.hn-when,.hn-title){grid-column:1}
+  .hn:is([data-state=dang-lam],[data-state=sap-toi],[data-state=tre],[data-state=phien]) .hn-work .hn-title{margin-bottom:0}
+  .hn:is([data-state=dang-lam],[data-state=sap-toi],[data-state=tre],[data-state=phien]) .hn-work .hn-actions{grid-column:2;grid-row:1/3;flex-wrap:nowrap}
+}
+@media (max-width:900px){
+  .hn-title{font-size:clamp(27px,8vw,34px);line-height:1.12}
+  .hn-actions{flex-wrap:nowrap;gap:8px}
+  .hn-actions>.u-btn:first-child{flex:1;justify-content:center}
+  .hn-actions:has(>:nth-child(3))>:is(.u-btn,.hn-text){padding:0 13px;font-size:15.5px;white-space:nowrap}
+}
+@media (max-width:360px){.hn-actions>:is(.u-btn,.hn-text){min-height:48px;padding:0 14px;font-size:15px}.hn-actions:has(>:nth-child(3))>:is(.u-btn,.hn-text){padding:0 9px;font-size:14px;gap:5px}}

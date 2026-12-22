@@ -32,7 +32,6 @@ export interface WorkActions {
   planToday: () => void;
 }
 
-const KHUYA_ROWS = 3;
 const SEEDS = ['Ôn TOEIC 19h30 45 phút', 'Đi bộ 18h30 30 phút', 'Đọc sách 21h 20 phút'];
 /** Hạt giống của màn trống: chạm là thêm việc vào hôm nay. */
 export const EMPTY_SEEDS = ['Học 20 từ vựng 20 phút', 'Đi bộ 15 phút', 'Gửi email cho thầy về đề cương'];
@@ -192,44 +191,19 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
       );
     case 'khuya': {
       const rest = m.tasks.filter((t) => t.status === 'scheduled');
-      // mỗi việc một dòng, chỉ 3 việc đầu; phần còn lại mở danh sách đầy đủ (bộ lọc Chưa xong)
-      const shown = rest.slice(0, KHUYA_ROWS);
+      // tên và giờ đã nằm dưới từng chiếc đèn trên hồ; danh sách đầy đủ mở bằng dòng nhỏ
       return rest.length ? (
         <>
-          {mobile ? (
-            <button type="button" className="hn-when hn-when--link" aria-label={`Xem cả ${rest.length} việc còn lại`} onClick={() => a.openList('open')}>
-              Khép lại hôm nay · xem {rest.length} việc
-              <Icon name="chevR" />
-            </button>
-          ) : (
-            <div className="hn-when">Khép lại hôm nay{m.doneCount ? ` · đã xong ${m.doneCount} việc` : ''}</div>
-          )}
+          <button type="button" className="hn-when hn-when--link" aria-label={`Xem cả ${rest.length} việc còn lại`} onClick={() => a.openList('open')}>
+            Khép lại hôm nay · xem {rest.length} việc
+            <Icon name="chevR" />
+          </button>
           <h3 className="hn-title">Dời {rest.length} việc sang mai?</h3>
-          {mobile ? null : (
-            <>
-              <ul className="hn-left hn-left--m">
-                {shown.map((t) => (
-                  <li key={t.id}>
-                    <button type="button" className="hn-tickoff" onClick={() => a.done(t.id, null)} aria-label={`Thật ra đã xong: ${t.title}`} title="Thật ra đã xong" />
-                    <time>{t.start !== undefined ? fmtClock(t.start) : '--:--'}</time>
-                    <span>{t.title}</span>
-                  </li>
-                ))}
-              </ul>
-              {rest.length > shown.length && (
-                <button type="button" className="hn-more" onClick={() => a.openList('open')}>
-                  <span>
-                    Và {rest.length - shown.length} việc nữa · xem cả {rest.length}
-                  </span>
-                </button>
-              )}
-            </>
-          )}
           <div className="hn-actions">
             <Button icon="moon" onClick={() => a.moveTomorrow(rest.map((t) => t.id))}>
               Dời {rest.length} việc sang mai
             </Button>
-            <button type="button" className="hn-text hn-text--u" onClick={() => a.go('/nhat-ky')}>
+            <button type="button" className="hn-text" onClick={() => a.go('/nhat-ky')}>
               {!mobile && <Icon name="book" />}
               Viết vài dòng
             </button>
@@ -339,18 +313,18 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
       // việc đang tới giờ thì mời tập trung; việc chưa tới giờ mà mở ra thì thường là để đánh dấu xong
       const vao = Boolean(m.session) || isLive(c, m.now);
       const focus = (
-        <Button key="f" variant={vao ? undefined : 'text'} className={vao ? undefined : 'hn-text'} data-tour="tap-trung" onClick={() => a.focus(c)}>
+        <Button key="f" icon="focusPlay" variant={vao ? undefined : 'text'} className={vao ? undefined : 'hn-text'} data-tour="tap-trung" onClick={() => a.focus(c)}>
           {m.session ? 'Về phiên' : 'Tập trung'}
         </Button>
       );
       const done = (
-        <Button key="d" ref={doneRef} variant={vao ? 'text' : undefined} className={'hn-done' + (vao ? ' hn-text' : '')} data-tour="done" onClick={(e) => a.done(c.id, e.currentTarget)}>
+        <Button key="d" icon="check" ref={doneRef} variant={vao ? 'text' : undefined} className={'hn-done' + (vao ? ' hn-text' : '')} data-tour="done" onClick={(e) => a.done(c.id, e.currentTarget)}>
           Xong
         </Button>
       );
       return (
         <>
-          <div className={'hn-when' + (isLate(c, m.now) ? ' late' : '')}>{whenOf(c, m)}</div>
+          <div className={'hn-when' + (isLate(c, m.now) ? ' late' : isLive(c, m.now) || m.session ? ' live' : '')}>{whenOf(c, m)}</div>
           {title(c)}
           <div className="hn-actions">{vao ? [focus, done] : [done, focus]}</div>
         </>

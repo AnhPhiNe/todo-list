@@ -60,17 +60,17 @@ const AMB: Record<Tranh, [RGB, RGB]> = {
 
 /* chỗ của từng chiếc: [ngang trong vùng nước nhìn thấy, dọc theo tranh, cỡ] */
 type Cho = readonly [number, number, number];
-const CHO: Cho[] = [[0.56, 0.8, 0.236], [0.755, 0.764, 0.174], [0.205, 0.712, 0.136], [0.866, 0.716, 0.108], [0.65, 0.703, 0.09]];
-const CHO_DT: Cho[] = [[0.42, 0.8, 0.215], [0.8, 0.76, 0.15], [0.15, 0.728, 0.125], [0.66, 0.703, 0.092], [0.33, 0.684, 0.066]];
-const CHO_THAP: Cho[] = [[0.42, 0.776, 0.18], [0.8, 0.744, 0.135], [0.15, 0.718, 0.112], [0.66, 0.698, 0.084], [0.33, 0.683, 0.062]];
-const LAC: Cho[] = [[0.94, 0.816, 0.16], [0.49, 0.79, 0.18]];
-const LAC_DT: Cho[] = [[0.2, 0.762, 0.158], [0.52, 0.8, 0.184]];
+/** Hành trình một ngày: thuyền xếp trái sang phải theo giờ, chiếc của việc đang nói tới to nhất. Hàng thứ n là ngày có n chiếc hiện rõ. */
+const DAI = [[], [0.5], [0.32, 0.72], [0.18, 0.5, 0.82], [0.125, 0.385, 0.645, 0.87]];
+const DAI_DT = [[], [0.44], [0.26, 0.74], [0.14, 0.5, 0.86], [0.11, 0.42, 0.74, 0.93]];
+const DAI_Y = [0.708, 0.716, 0.72, 0.706];
+const DAI_S = [0.115, 0.125, 0.14, 0.1];
 const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
 const BAY = [0.6, 0.55, 0.665, 0.7, 0.57, 0.63, 0.535];
 const BAY_DT = [0.34, 0.14, 0.52, 0.24, 0.44, 0.1, 0.6];
 const CO_BAY = [0.09, 0.058, 0.074, 0.05, 0.098, 0.054, 0.066];
 /** số chiếc hiện rõ; nhiều hơn thì nhỏ dần ở xa */
-const GAN = 5;
+const GAN = 4;
 
 type Khoa = 'x' | 'y' | 's' | 'op' | 'lit' | 'al' | 'tilt';
 type Em = (t: number) => number;
@@ -210,50 +210,36 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
 
   /* ---------- xếp chỗ ---------- */
   const no = (o: Bong) => (o.data.done || o.id === sel || o.data.live !== undefined ? 1 : o.data.late ? 0.62 : o.data.t === undefined ? 0.35 : cl(0.86 - (o.data.t - S.h) / 6.5, 0.02, 0.86));
-  const sang = (o: Bong) => (o.data.done ? 1 : phien && o.id === sel ? 0.85 : o.data.live !== undefined ? 0.3 + 0.55 * o.data.live : 0);
+  const sang = (o: Bong) => (o.data.done ? 1 : phien && o.id === sel ? 0.85 : o.data.live !== undefined ? 0.3 + 0.55 * o.data.live : o.id === sel ? 0.4 : 0);
   const dem = () => S.h >= 18 || S.h < 4.5;
   const xep = (d: number) => {
     const cho = bongs.filter((o) => !o.bo && !o.data.done);
-    const lac = cho.filter((o) => o.data.late).slice(0, 2);
-    const thuong = cho.filter((o) => !lac.includes(o)).sort((a, b) => Number(b.id === sel) - Number(a.id === sel));
-    const tr = oTranh(VW, VH);
-    const C = VH < 700 && nar() ? CHO_THAP : nar() ? CHO_DT : CHO;
-    const ids = thuong.map((_, k) => (lac.length ? [1, 3, 4, 5, 6, 7, 8][k] ?? k + 2 : k));
-    // thuyền đang trên mặt nước giữ thứ tự trái sang phải, để không bơi cắt mặt nhau
-    if (d > 0.1) {
-      const gan = ids.map((_, j) => j).filter((j) => j >= (lac.length ? 0 : 1) && ids[j]! < GAN && !thuong[j]!.xa);
-      const q = gan.map((j) => ids[j]!).sort((a, b) => C[a]![0] - C[b]![0]);
-      [...gan].sort((a, b) => thuong[a]!.x - thuong[b]!.x).forEach((j, i) => (ids[j] = q[i]!));
-    }
+    const thuong = [...cho].sort((a, b) => (a.data.t ?? 99) - (b.data.t ?? 99) || a.i - b.i);
+    // đông việc: giữ một chiếc ngay trước việc đang nói tới và các chiếc sau nó, còn lại nhỏ dần ở xa
+    const dau = max(0, min(thuong.findIndex((o) => o.id === sel) - 1, thuong.length - GAN));
+    const nGan = min(GAN, thuong.length);
     const den = (o: Bong, x: number, y: number, s: number, tilt = 0) => {
       tw(o, 'x', x, d);
       tw(o, 'y', y, d);
       tw(o, 's', s, d);
       tw(o, 'tilt', tilt, d);
     };
+    let xa = 0;
     thuong.forEach((o, j) => {
-      const k = ids[j]!;
-      o.xa = k >= GAN;
+      const k = j - dau;
+      o.xa = k < 0 || k >= GAN;
       o.fly = false;
       if (!o.xa) {
-        const [a0, y, s] = C[k]!;
-        // máy tính màn thấp: chiếc bên trái sẽ chạm khối chữ ở góc dưới, đưa nó vào giữa
-        const a = !nar() && k === 2 && tr.y + tr.h * (y + s * 0.34) > VH - 190 ? 0.4 : a0;
-        den(o, sx(a), y, s);
+        const to = o.id === sel;
+        const x = (nar() ? DAI_DT : DAI)[nGan]![k]!;
+        const s = to ? (nar() ? 0.2 : 0.225) : DAI_S[k]! * (nar() ? 0.84 : 1);
+        den(o, sx(x), to ? (nar() ? 0.73 : 0.742) : DAI_Y[k]! - (nar() ? 0.008 : 0), s, o.data.late && !to ? 0.13 : 0);
         tw(o, 'op', no(o), d);
       } else {
-        const q = (k - GAN) % 9;
-        den(o, sx((nar() ? 0.06 : 0.05) + q * (nar() ? 0.075 : 0.042) + ((q * 7) % 3) * 0.008), 0.662 + ((q * 5) % 4) * 0.0065, 0.036 + ((q * 5) % 4) * 0.005);
+        const q = xa++ % 9;
+        den(o, sx((nar() ? 0.545 : 0.5) + q * (nar() ? 0.022 : 0.016) + ((q * 7) % 3) * 0.005), 0.66 + ((q * 5) % 4) * 0.004, 0.032 + ((q * 5) % 4) * 0.004);
         tw(o, 'op', 0, d);
       }
-      tw(o, 'lit', sang(o), 1.2);
-    });
-    lac.forEach((o, k) => {
-      const [a, y, s] = (nar() ? LAC_DT : LAC)[k]!;
-      o.xa = false;
-      o.fly = false;
-      den(o, sx(a), y, s, k ? -0.13 : 0.17);
-      tw(o, 'op', no(o), d);
       tw(o, 'lit', sang(o), 1.2);
     });
     const xong = bongs.filter((o) => !o.bo && o.data.done);
@@ -449,7 +435,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   };
   /** từng chiếc hiện ra: nhỏ rồi lớn dần, đèn sáng lên sau */
   const noRa = (t0: number, cach: number) => {
-    const A = bongs.filter((o) => !o.data.done).sort((a, b) => b.s - a.s);
+    const A = bongs.filter((o) => !o.data.done).sort((a, b) => Number(a.xa) - Number(b.xa) || a.x - b.x);
     const Z = bongs.filter((o) => o.data.done);
     if (tinh()) {
       for (const o of bongs) o.al = 1;
@@ -476,20 +462,20 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   };
 
   /* ---------- vịt ---------- */
-  const vit = { x: 0.6, y: 0.74, s: 0.08, dir: -1, tx: 0.6, ty: 0.74, t: 0 };
+  const vit = { x: 0.6, y: 0.682, s: 0.06, dir: -1, tx: 0.6, ty: 0.682, t: 0 };
   const boi = (dt: number) => {
     if ((vit.t -= dt) < 0 || hypot(vit.tx - vit.x, vit.ty - vit.y) < 0.004) {
       vit.t = rnd(9, 16);
       vit.tx = sx(rnd(0.06, 0.94));
       for (const o of bongs) if (!o.fly && o.s > 0.1 && abs(o.x - vit.tx) < o.s * 0.36 + 0.03) vit.tx = o.x + (vit.tx < o.x ? -1 : 1) * (o.s * 0.36 + 0.035);
-      vit.ty = rnd(0.71, 0.738);
+      // có thuyền thì bơi phía sau hàng thuyền, khỏi che giờ và tên việc
+      vit.ty = bongs.some((o) => !o.fly && !o.xa) ? rnd(0.676, 0.688) : rnd(0.71, 0.738);
     }
     const dx = vit.tx - vit.x;
     if (abs(dx) > 0.002) vit.dir = dx > 0 ? 1 : -1;
     vit.x += cl(dx, -1, 1) * min(1, dt * 0.18);
     // gặp thuyền lớn thì bơi ra phía trước, không chui sau cột buồm
-    let ty = vit.ty;
-    for (const o of bongs) if (!o.fly && o.s > 0.1 && abs(o.x - vit.x) < o.s * 0.42 + 0.02) ty = max(ty, min(0.835, o.y + 0.014));
+    const ty = vit.ty;
     vit.y += (ty - vit.y) * dt * 0.5;
     vit.s = 0.056 + 0.05 * cl((vit.y - 0.7) / 0.11);
     if (Math.random() < dt * 0.4) gon(vit.x, vit.y);
