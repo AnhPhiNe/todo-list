@@ -117,8 +117,13 @@
 .hv-list,.hv-arch,.s3 .lst,.s3 .det,.vPanel,.gy-panel,.hv-side,.calGrid,.lcTray .card{
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   background-color:color-mix(in srgb,var(--scrim) 80%,transparent)!important}
-/* điện thoại: chi tiết Mục tiêu/Thói quen là lớp phủ kín màn hình, nền phải đặc để không lộ danh sách bên dưới */
-@media (max-width:900px){.s3 .det{background-color:color-mix(in srgb,var(--scrim) 97%,#000)!important}}
+/* điện thoại: chi tiết Mục tiêu/Thói quen phủ kín màn hình; ẩn mọi thứ bên dưới, chỉ để cảnh hồ thấy qua lớp nền */
+@media (max-width:900px){
+  .s3 .det.open{background-color:color-mix(in srgb,var(--scrim) 70%,transparent)!important;border-radius:0!important;box-shadow:none!important}
+  :root:has(.s3 .det.open) :is(.m-head,.m-nav,.m-topfade,.rail,.s3 .head,.s3 .cols){visibility:hidden}
+  :root .s3 .det.open{visibility:visible}
+  :root[data-canh=night] .s3 .det.open{background-color:color-mix(in srgb,var(--scrim) 52%,transparent)!important}
+  .s3 .det .stick{background:color-mix(in srgb,var(--scrim) 94%,transparent)!important}}
 /* giờ bắt đầu – kết thúc: hai ô nhỏ có viền, gõ tay 24h; thời lượng tự tính bên cạnh */
 .lc-tr{display:inline-flex;align-items:center;gap:8px;color:var(--dim)}
 .lc-clk{width:4.4em;min-height:40px;padding:0;border:1px solid #ffffff38;border-radius:10px;background:#ffffff0a;color:#fff;font:600 16px var(--sans);font-variant-numeric:tabular-nums;text-align:center}

@@ -34,6 +34,12 @@
 .pg-goals .gKeN .btn svg{width:14px;height:14px}
 .pg-goals .det .gMain .stg+.stg{border-top:1px solid #ffffff1c}
 .pg-goals .det .stgHd{min-height:56px}
+.pg-goals .det :is(.stgHd,.gDa) .chev{flex:none;width:18px;height:18px;color:#ffffffc4;transform:rotate(90deg)!important;transition:transform .2s}
+.pg-goals .det :is(.stgHd,.gDa)[aria-expanded=true] .chev{transform:rotate(-90deg)!important}
+.pg-goals .det .stgHd[aria-expanded=true] .chev{color:var(--peach)}
+.pg-goals .det .gDa{gap:6px}
+.pg-goals .det .gDa .chev{width:16px;height:16px}
+@media (prefers-reduced-motion:reduce){.pg-goals .det .chev{transition:none}}
 .pg-goals .det .stgHd .tx{font-size:17px;font-weight:600}
 .pg-goals .det .stgHd .val{font-size:15px;color:var(--soft)}
 .pg-goals .det .stgHd .val.lte{color:var(--late)}
@@ -81,5 +87,5 @@
 }
 .fm-kem .moreHd{min-height:48px!important}
 .fm-kem .moreHd b{color:var(--acc)}
-.fm-kem .moreHd .chev{width:14px!important;height:14px!important;color:var(--acc)!important}
+.fm-kem .moreHd .chev{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:14px!important;height:14px!important;color:var(--acc)!important}
 .fm-kem .moreHd span{color:#ffffffd9!important;font-size:15.5px!important;font-weight:500}

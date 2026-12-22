@@ -448,6 +448,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
                   <span className={'val num' + (lateS ? ' lte' : '')} aria-label={isDone ? 'Đã xong' : `${nDone} trên ${realTasks.length} việc${lateS ? ', quá hạn' : ''}`}>
                     {isDone ? 'Xong' : realTasks.length ? `${nDone}/${realTasks.length}` : isOpen ? '' : 'chưa có việc'}
                   </span>
+                  <Chev />
                 </button>
                 {isOpen && (
                   <div className="tasks">
@@ -499,6 +500,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
                     {daXong.length > 0 && !isDone && (
                       <button type="button" className="gDa" aria-expanded={moXong} onClick={() => setXemXong((x) => ({ ...x, [m.id]: !moXong }))}>
                         {moXong ? 'Ẩn việc đã xong' : `Xem ${daXong.length} việc đã xong`}
+                        <Chev />
                       </button>
                     )}
                     {!g.done && (
