@@ -1,22 +1,20 @@
-"""Công cụ đọc: tìm việc, lịch, giờ trống, tóm tắt ngày, số liệu tập trung, thói quen, mục tiêu, tính ngày giờ."""
+"""Công cụ đọc lịch: tìm việc, xem lịch, tìm giờ trống, tóm tắt một ngày."""
 
 from __future__ import annotations
 
-from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from .. import memory
-from ..defaults import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION
+from ..defaults import DEFAULT_EARLIEST, HARD_DAY_CAP
 from ..recurrence import rule_text, series_rule
 from ..scheduling import (
     DAY_END,
     FALLBACK_WINDOWS,
     GRID_END,
     GRID_START,
-    TIME_STEP,
     Ev,
     events_of,
     fmt_clock,
@@ -24,20 +22,13 @@ from ..scheduling import (
     next_free_start,
     overlaps,
 )
-from ..schemas import GoalTask, Habit, IsoDate, Task, TaskSeries
+from ..schemas import Task, TaskSeries
 from ..timeparse import (
     PERIODS,
     WEEKDAY_LONG,
     Period,
-    Span,
-    WhenError,
-    long_label,
-    relative_label,
-    resolve_day,
-    resolve_span,
-    short_label,
 )
-from .base import CLOCK_DESC, DURATION_DESC, MAX_FALLBACK, MAX_LIST, Clock, Ctx, Duration, norm, tool_error
+from .base import CLOCK_DESC, DURATION_DESC, MAX_FALLBACK, MAX_LIST, PERIOD_FIELD_DESC, Clock, Ctx, Duration, norm, tool_error
 from .common import (
     busy_events,
     candidate_row,
@@ -48,7 +39,6 @@ from .common import (
     earliest_today,
     extra_busy,
     extra_minutes,
-    off_hours,
     search_busy,
     task_view,
 )
@@ -87,9 +77,6 @@ class GetCalendarArgs(BaseModel):
     date_to: str = Field(description="YYYY-MM-DD, cách date_from tối đa 13 ngày")
 
 
-PERIOD_FIELD_DESC = "buổi người dùng nói khi không nói giờ cụ thể (khung giờ ở mục Buổi của lời nhắc)"
-
-
 class FindFreeSlotsArgs(BaseModel):
     """Tìm giờ trống trong một ngày, đã né việc, luật đã nhớ và các đề xuất của lượt này. Dùng cho việc mới
     hoặc khi người dùng hỏi giờ rảnh; xếp việc có sẵn mà Trợ lý tự chọn giờ thì dùng propose_week_plan."""
@@ -100,47 +87,6 @@ class FindFreeSlotsArgs(BaseModel):
     period: Period | None = Field(None, description=PERIOD_FIELD_DESC)
     earliest: Clock | None = Field(None, description=f"{CLOCK_DESC}; sớm nhất {fmt_clock(GRID_START)}")
     latest: Clock | None = Field(None, description="giờ kết thúc muộn nhất 'HH:MM'; mặc định 24:00")
-
-
-class ReviewArgs(BaseModel):
-    """Nhìn lại: số liệu tập trung (tổng, trung bình, nhãn, số ngày đạt mục tiêu), thói quen (tuần này, chuỗi, tỉ lệ 30 ngày)
-    và mục tiêu (tiến độ, chặng hiện tại). Cùng cách tính với các trang của app. Giờ vàng đã có trong bối cảnh."""
-
-    days: Literal[7, 30] = Field(7, description="số ngày nhìn lại cho phần tập trung")
-
-
-class ResolveWhenArgs(BaseModel):
-    """Tính ngày giờ cụ thể từ cấu trúc bạn điền sau khi hiểu câu người dùng. Dùng khi ngày không có trong Lịch ngày, hay là
-    ngày trong tháng, "N ngày nữa", một khoảng ngày. Chỉ ngày bằng một cách: weekday (+ weeks_ahead), days_ahead, day_of_month
-    (+ month hoặc month_offset), hoặc date; khoảng ngày dùng span. Ví dụ: "sáng thứ 5 tuần sau nữa" = weekday=3, weeks_ahead=2,
-    period=sang; "cuối tuần sau" = span=weekend, weeks_ahead=1; "5 hôm nữa" = days_ahead=5; "mùng 10" = day_of_month=10.
-    Kết quả nêu thứ, ngày, tuần nào và ghi chú (ngày đã qua, Chủ nhật…) để bạn đối chiếu với câu người dùng."""
-
-    weekday: int | None = Field(None, ge=0, le=6, description="thứ trong tuần: 0 = thứ 2, …, 5 = thứ 7, 6 = Chủ nhật")
-    weeks_ahead: int | None = Field(
-        None,
-        ge=0,
-        le=8,
-        description="0 = tuần này, 1 = tuần sau, 2 = tuần sau nữa (thứ 2 là đầu tuần); bỏ trống = thứ đó gần nhất từ hôm nay",
-    )
-    days_ahead: int | None = Field(
-        None,
-        ge=-120,
-        le=120,
-        description="số ngày tính từ hôm nay: 0 hôm nay, 1 mai, 2 mốt/ngày kia, 4 = '4 ngày nữa', -1 hôm qua, -2 hôm kia",
-    )
-    day_of_month: int | None = Field(None, ge=1, le=31, description="ngày trong tháng ('ngày 12'); không nói tháng thì là lần tới gần nhất")
-    month: int | None = Field(None, ge=1, le=12, description="tháng (1–12) đi cùng day_of_month khi người dùng nói rõ tháng")
-    month_offset: int | None = Field(None, ge=0, le=12, description="0 = tháng này, 1 = tháng sau, đi cùng day_of_month")
-    date: IsoDate | None = Field(None, description="ngày cụ thể YYYY-MM-DD khi người dùng nói đủ ngày tháng năm")
-    span: Span | None = Field(
-        None,
-        description="khoảng ngày: week = cả tuần, workdays = thứ 2–6, weekend = thứ 7–Chủ nhật (dùng weeks_ahead), days = n_days ngày",
-    )
-    n_days: int | None = Field(None, ge=1, le=31, description="số ngày của span days, tính cả ngày đầu (mặc định bắt đầu hôm nay)")
-    period: Period | None = Field(None, description=PERIOD_FIELD_DESC)
-    start: Clock | None = Field(None, description=CLOCK_DESC)
-    end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM'; nửa đêm cuối ngày là '24:00'")
 
 
 class GetDayBriefArgs(BaseModel):
@@ -537,301 +483,3 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
     if rules_used:
         out["memory_rules_applied"] = rules_used
     return out
-
-
-def golden_window(ctx: Ctx) -> tuple[int, int] | None:
-    """Giờ vàng: khung 2 giờ tập trung tốt nhất trong 6:00–22:00 của 30 ngày qua; None nếu chưa đủ 2 giờ tập trung.
-    Một định nghĩa duy nhất cho lời nhắc, get_review, get_week_load và propose_week_plan."""
-    start = ctx.today - timedelta(days=29)
-    per_hour = [0] * 24
-    for f in ctx.snap.focus:
-        if start <= date.fromisoformat(f.date) <= ctx.today:
-            for m in range(f.start, min(f.start + f.minutes, 1440)):
-                per_hour[m // 60] += 1
-    if sum(per_hour[6:22]) < 120:
-        return None
-    best_h = max(range(6, 21), key=lambda h: per_hour[h] + per_hour[h + 1])
-    return (best_h * 60, (best_h + 2) * 60)
-
-
-def golden_label(ctx: Ctx) -> str | None:
-    gw = golden_window(ctx)
-    return f"{fmt_clock(gw[0])}–{fmt_clock(gw[1])}" if gw else None
-
-
-def _focus_stats(ctx: Ctx, days: int) -> dict[str, Any]:
-    start = ctx.today - timedelta(days=days - 1)
-    per_day: dict[str, int] = defaultdict(int)
-    per_label: dict[str, int] = defaultdict(int)
-    per_hour = [0] * 24
-    for f in ctx.snap.focus:
-        d = date.fromisoformat(f.date)
-        if not (start <= d <= ctx.today):
-            continue
-        per_day[f.date] += f.minutes
-        per_label[ctx.label_name(f.label_id)] += f.minutes
-        for m in range(f.start, min(f.start + f.minutes, 1440)):
-            per_hour[m // 60] += 1
-    total = sum(per_day.values())
-    goal = ctx.snap.settings.focus_goal_minutes
-    peak = max(range(24), key=lambda h: per_hour[h]) if total else None
-    return {
-        "days": days,
-        "total_minutes": total,
-        "avg_minutes_per_day": round(total / days),
-        "goal_minutes_per_day": goal,
-        "days_hit_goal": sum(1 for v in per_day.values() if v >= goal),
-        "by_day": [
-            {"date": (start + timedelta(days=i)).isoformat(), "minutes": per_day.get((start + timedelta(days=i)).isoformat(), 0)}
-            for i in range(days)
-        ],
-        "by_label": dict(sorted(per_label.items(), key=lambda kv: -kv[1])),
-        "best_hour": f"{peak}:00–{peak + 1}:00" if peak is not None else None,
-        "golden_hours": golden_label(ctx),
-    }
-
-
-def _habit_done_days(h: Habit, today: date) -> set[date]:
-    out: set[date] = set()
-    for k, v in h.log.items():
-        if not v:
-            continue
-        try:
-            d = date.fromisoformat(k)
-        except ValueError:
-            continue
-        if d <= today:
-            out.add(d)
-    return out
-
-
-def _habit_streak(done: set[date], per_week: int, today: date) -> int:
-    """Chuỗi ngày như app (src/lib/habits.ts streak): mỗi tuần thứ hai–chủ nhật được nghỉ 7 - per_week ngày;
-    ngày nghỉ giữa hai ngày đã làm được tính, hôm nay chưa tick thì chưa đứt chuỗi."""
-    if not done:
-        return 0
-    first, allow = min(done), 7 - per_week
-    n = pend = used = 0
-    seen = False
-    wk: date | None = None
-    d = today
-    while d >= first:
-        monday = d - timedelta(days=d.weekday())
-        if monday != wk:
-            wk, used = monday, 0
-        if d in done:
-            if seen:
-                n += pend
-            n, pend, seen = n + 1, 0, True
-        elif d != today:
-            used += 1
-            if used > allow:
-                break
-            if seen:
-                pend += 1
-        d -= timedelta(days=1)
-    return n
-
-
-def _habit_stats(ctx: Ctx) -> dict[str, Any]:
-    """Số liệu cùng cách tính với trang Thói quen của app: tuần tính từ thứ hai, chuỗi cho phép ngày nghỉ, tỉ lệ 30 ngày."""
-    today = ctx.today
-    monday = today - timedelta(days=today.weekday())
-    app = {v.id: v for v in ctx.snap.views.habits} if ctx.snap.views else {}
-    out = []
-    for h in ctx.snap.habits:
-        v = app.get(h.id)
-        if v:  # đúng số app đang hiện
-            last7 = sum(1 for i in range(7) if h.log.get((today - timedelta(days=i)).isoformat()))
-            days_left = 6 - today.weekday() + (0 if v.done_today else 1)
-            out.append(
-                {
-                    "id": h.id,
-                    "name": h.name,
-                    "per_week": v.per_week,
-                    "done_today": v.done_today,
-                    "this_week": v.this_week,
-                    "rest_days_left_this_week": v.rest_left,
-                    "streak_days": v.streak,
-                    "rate_30_days_pct": v.rate30,
-                    "last_7_days": last7,
-                    "slipping": v.this_week + days_left < v.per_week,
-                }
-            )
-            continue
-        per = min(7, max(1, h.per_week))
-        done = _habit_done_days(h, today)
-        week = sum(1 for d in done if d >= monday)
-        first = min(done) if done else None
-        # như restLeft của app: ngày chưa làm từ thứ hai (hoặc lần làm đầu tiên) tới trước hôm nay
-        frm_week = max(monday, first) if first else today
-        missed_before_today = sum(1 for i in range((today - frm_week).days) if frm_week + timedelta(days=i) not in done)
-        rate = 0
-        if first:
-            frm = max(first, today - timedelta(days=29))
-            span = (today - frm).days + 1
-            rate = min(100, round(100 * sum(1 for d in done if d >= frm) / (span * per / 7)))
-        days_left = 6 - today.weekday() + (0 if today in done else 1)  # hôm nay chưa làm thì vẫn còn tính
-        out.append(
-            {
-                "id": h.id,
-                "name": h.name,
-                "per_week": per,
-                "done_today": today in done,
-                "this_week": week,
-                "rest_days_left_this_week": max(0, 7 - per - missed_before_today),
-                "streak_days": _habit_streak(done, per, today),
-                "rate_30_days_pct": rate,
-                "last_7_days": sum(1 for d in done if d > today - timedelta(days=7)),
-                # tuần này không còn đủ ngày để đạt mục tiêu buổi
-                "slipping": week + days_left < per,
-            }
-        )
-    return {"habits": out, "note": "this_week tính từ thứ hai như app; streak_days cho phép nghỉ 7 - per_week ngày mỗi tuần."}
-
-
-def _goal_stats(ctx: Ctx) -> dict[str, Any]:
-    """Cùng cách tính với trang Mục tiêu (src/lib/goals.ts): tính trung thực trên việc thật,
-    chặng hiện tại là chặng đầu chưa xong, việc tiếp theo tìm từ chặng hiện tại."""
-    tasks = {t.id: t for t in ctx.snap.tasks}
-
-    def done(gt: GoalTask) -> bool:
-        linked = tasks.get(gt.task_id) if gt.task_id else None
-        return linked.status == "done" if linked else gt.done
-
-    app = {v.id: v for v in ctx.snap.views.goals} if ctx.snap.views else {}
-    out = []
-    for g in ctx.snap.goals:
-        v = app.get(g.id)
-        if v:  # đúng số app đang hiện
-            row_app: dict[str, Any] = {
-                "id": g.id,
-                "title": g.title,
-                "due": g.due,
-                "done": bool(g.done),
-                "progress_pct": v.progress_pct,
-                "tasks_done": v.tasks_done,
-                "tasks_total": v.tasks_total,
-                "stages_done": v.stages_done,
-                "stages_total": v.stages_total,
-                "empty_stages": v.empty_stages,
-                "next_task": v.next_task,
-            }
-            if v.current_stage and 0 < v.current_stage <= len(g.milestones):
-                row_app["current_stage"] = f"{v.current_stage}/{v.stages_total} · {g.milestones[v.current_stage - 1].title}"
-            if v.pace:
-                row_app["pace"] = v.pace
-            out.append(row_app)
-            continue
-        reals = [[gt for gt in m.tasks if not gt.suggested] for m in g.milestones]
-        total = sum(len(r) for r in reals)
-        got = sum(1 for r in reals for gt in r if done(gt))
-        stage_done = [bool(r) and all(done(gt) for gt in r) for r in reals]
-        cur = next((i for i, ok in enumerate(stage_done) if not ok), len(reals))
-        nxt = None
-        if not g.done:
-            nxt = next((gt.title for r in reals[cur:] for gt in r if not done(gt)), None)
-        row: dict[str, Any] = {
-            "id": g.id,
-            "title": g.title,
-            "due": g.due,
-            "done": bool(g.done),
-            "progress_pct": round(100 * got / total) if total else 0,
-            "tasks_done": got,
-            "tasks_total": sum(len(r) for r in reals),
-            "stages_done": sum(stage_done),
-            "stages_total": len(reals),
-            "empty_stages": sum(1 for r in reals if not r),
-            "next_task": nxt,
-        }
-        if g.milestones and not g.done and cur < len(reals):
-            row["current_stage"] = f"{cur + 1}/{len(reals)} · {g.milestones[cur].title}"
-        out.append(row)
-    return {"goals": out}
-
-
-def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    notes: list[str] = []
-    try:
-        if a.span:
-            first = None
-            if a.span == "days" and (a.days_ahead is not None or a.date or a.weekday is not None or a.day_of_month):
-                first = _day_from(ctx, a).day
-            sp = resolve_span(ctx.today, a.span, weeks_ahead=a.weeks_ahead, n_days=a.n_days, start=first)
-            out |= {
-                "date_from": sp.start.isoformat(),
-                "date_to": sp.end.isoformat(),
-                "days": [f"{short_label(d)} = {d.isoformat()}" for d in sp.days()][:31],
-            }
-            notes += sp.notes
-        elif any(x is not None for x in (a.weekday, a.days_ahead, a.day_of_month, a.date)):
-            res = _day_from(ctx, a)
-            out |= {"date": res.day.isoformat(), "day": long_label(res.day), "relative": relative_label(res.day, ctx.today)}
-            notes += res.notes
-        start = a.start
-        end = a.end
-        if start is not None:
-            if start >= 1440:
-                raise WhenError("Giờ bắt đầu 24:00 là nửa đêm, ngoài lưới Lịch (0:00–24:00). Nói rõ với người dùng.")
-            out["start"] = fmt_clock(start)
-            out["start_min"] = start
-            if start % TIME_STEP:
-                lo = start - start % TIME_STEP
-                notes.append(
-                    f"Lịch xếp theo bội {TIME_STEP} phút: {fmt_clock(start)} không chẵn, "
-                    f"gần nhất là {fmt_clock(lo)} hoặc {fmt_clock(lo + TIME_STEP)}."
-                )
-        if end is not None:
-            if start is None:
-                raise WhenError("Có end thì cần start.")
-            if end <= start:
-                raise WhenError(
-                    f"Giờ kết thúc {fmt_clock(end)} không sau giờ bắt đầu {fmt_clock(start)}: Lịch không có việc qua nửa đêm. "
-                    "Kiểm lại cách hiểu (ví dụ '7-9' buổi tối là 19:00–21:00) hoặc hỏi lại."
-                )
-            out["end"] = "24:00" if end == GRID_END else fmt_clock(end)
-            out["duration"] = end - start
-        if start is not None:
-            dur = out.get("duration", 0)
-            if start < GRID_START or start + dur > GRID_END:
-                notes.append(f"Ngoài lưới Lịch {fmt_clock(GRID_START)}–24:00: không đặt được, nói rõ với người dùng.")
-            elif odd := off_hours(start, dur):
-                frame = f"{fmt_clock(DEFAULT_EARLIEST)}–{fmt_clock(DAY_END)}"
-                notes.append(f"Giờ {odd} hơn khung {frame} Trợ lý tự tìm; vẫn đặt được.")
-            if out.get("duration", 0) > LONG_DURATION:
-                notes.append(f"Thời lượng {out['duration']} phút (trên {LONG_DURATION // 60} giờ): vẫn đặt được, đề xuất sẽ có cờ nhắc.")
-    except WhenError as e:
-        return tool_error("INVALID_ARGUMENT", str(e))
-    if a.period:
-        if start is not None:
-            notes.append("Đã có giờ cụ thể nên không áp khung buổi.")
-        else:
-            out["window"] = [fmt_clock(PERIODS[a.period][0]), fmt_clock(PERIODS[a.period][1])]
-    if not out:
-        return tool_error("INVALID_ARGUMENT", "Chưa có gì để tính: điền ngày (weekday, days_ahead, day_of_month, date), span, hoặc giờ.")
-    if notes:
-        out["notes"] = notes
-    return out
-
-
-def _day_from(ctx: Ctx, a: ResolveWhenArgs):  # noqa: ANN202
-    return resolve_day(
-        ctx.today,
-        iso=a.date,
-        weekday=a.weekday,
-        weeks_ahead=a.weeks_ahead if a.weekday is not None else None,
-        days_ahead=a.days_ahead,
-        day_of_month=a.day_of_month,
-        month=a.month,
-        month_offset=a.month_offset,
-    )
-
-
-def get_review(ctx: Ctx, a: ReviewArgs) -> dict[str, Any]:
-    """Một lần gọi cho câu hỏi nhìn lại: tập trung, thói quen và mục tiêu."""
-    return {
-        "focus": _focus_stats(ctx, a.days),
-        **_habit_stats(ctx),
-        "goals": _goal_stats(ctx)["goals"],
-    }

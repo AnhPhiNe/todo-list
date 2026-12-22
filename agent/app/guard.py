@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any, get_args
 
 from . import memory
-from .schemas import Memory, Op, OpType, Snapshot
+from .schemas import Memory, Op, OpType, Snapshot, Task
 from .tools import (
     BY_NAME,
     FLAG_KEYS,
@@ -16,6 +17,7 @@ from .tools import (
     Ctx,
     duplicate_draft,
     forget_error,
+    is_int,
     label_args,
     past_deadline,
     pick_peer_ids,
@@ -29,24 +31,181 @@ from .tools import (
 )
 
 OP_TYPES = frozenset(get_args(OpType))
+# các khoảng (ngày, giờ bắt đầu, thời lượng) mỗi đề xuất chiếm, để so với luật mới đang chờ duyệt
+Slots = dict[str, set[tuple[str, int, int]]]
 
 
-def _is_int(v: Any) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool)
-
-
-def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
+def _with_peers(ctx: Ctx, a: dict[str, Any], t: Task) -> dict[str, Any]:
     """peer_ids (và pick_unconfirmed cho app cũ) tính lại trên ảnh chụp sạch, không tin giá trị có sẵn."""
     ids = pick_peer_ids(ctx, t)
     kept = {k: v for k, v in a.items() if k not in ("peer_ids", "pick_unconfirmed")}
     return kept | twin_flags(ids, a.get("group") is True)
 
 
-def _validate_ops(
-    snap: Snapshot,
-    ops: list[Op],
-    slots: dict[str, set[tuple[str, int, int]]],
-) -> tuple[list[Op], list[str]]:
+@dataclass
+class _Checked:
+    """Kết quả kiểm một đề xuất: lỗi (thì bỏ), việc có sẵn nó đụng tới, và các cờ tính lại."""
+
+    op: Op
+    err: str | None = None
+    task: Task | None = None
+    # id việc đã có đề xuất, để chặn hai đề xuất cho cùng một việc
+    task_id: str | None = None
+    flags: dict[str, Any] = field(default_factory=dict)
+
+
+SAME_TASK = "hai đề xuất cho cùng một việc"
+
+
+def _check_series(ctx: Ctx, op: Op, seen: set[str], slots: Slots) -> _Checked:
+    """Chuỗi lặp: chạy lại đúng công cụ đã soạn đề xuất trên ảnh chụp sạch."""
+    trial = Ctx(snap=ctx.snap, ops=list(ctx.ops), reviewed_slots=slots.setdefault(op.id, set()))
+    name = f"propose_{op.type}"
+    # đề xuất còn mang cờ hiển thị và giá trị gốc: chỉ chạy lại các trường đầu vào của công cụ
+    result = run_tool(trial, name, {key: value for key, value in op.args.items() if key in BY_NAME[name].args.model_fields})
+    if not result.get("ok"):
+        return _Checked(op, result.get("error", "chuỗi không hợp lệ"))
+    op = trial.ops[-1].model_copy(update={"id": op.id})
+    task_id = op.args.get("task_id")
+    return _Checked(op, SAME_TASK if task_id in seen else None, task_id=task_id)
+
+
+def _check_existing(ctx: Ctx, op: Op, seen: set[str]) -> _Checked:
+    """Xếp, dời hay đánh dấu xong một việc có sẵn."""
+    a = op.args
+    t = ctx.task(a.get("task_id", ""))
+    if not t:
+        return _Checked(op, "việc không tồn tại")
+    if t.status == "done":
+        return _Checked(op, "việc đã xong")
+    if t.id in seen:
+        return _Checked(op, SAME_TASK)
+    moved = a.get("original_date") != t.date or a.get("original_start") != t.start
+    err: str | None = None
+    flags: dict[str, Any] = {}
+    if op.type == "complete":
+        if "original_date" in a and moved:
+            err = "điều kiện ngày giờ gốc không khớp với việc"
+    elif a.get("duration") != t.duration:
+        err = "thời lượng không khớp với việc"
+    elif not valid_date(a.get("date")) or not is_int(a.get("start")):
+        err = "thiếu hoặc sai ngày giờ"
+    elif op.type == "move" and moved:
+        err = "điều kiện ngày giờ gốc không khớp với việc"
+    else:
+        err, flags = slot_flags(
+            ctx, a["date"], a["start"], t.duration, t.id, a.get("user_specified") is True, a.get("task_period"), a.get("dense_ok") is True
+        )
+    if err:
+        return _Checked(op, err)
+    return _Checked(op.model_copy(update={"args": _with_peers(ctx, a, t)}), None, t, t.id, flags)
+
+
+def _check_update(ctx: Ctx, op: Op, seen: set[str]) -> _Checked:
+    err, t = update_task_error(ctx, op.args)
+    if not err and t and t.id in seen:
+        err = SAME_TASK
+    if err or not t:
+        return _Checked(op, err)
+    args = _with_peers(ctx, op.args, t)
+    return _Checked(op.model_copy(update={"args": args}), None, t, t.id, update_flags(ctx, args, t))
+
+
+def _add_task_error(ctx: Ctx, a: dict[str, Any]) -> str | None:
+    """Các trường của việc mới có hợp lệ không (chưa xét chỗ trên lịch)."""
+    title, dur, day, remind = a.get("title"), a.get("duration"), a.get("date"), a.get("remind_before")
+    if not isinstance(title, str) or not title.strip():
+        return "tên việc không hợp lệ"
+    if duplicate_draft(ctx, title, day, a.get("start")):
+        return "đã có việc cùng tên, cùng ngày giờ trong lượt"
+    if not is_int(dur) or not 5 <= dur <= MAX_DURATION:
+        return "thời lượng không hợp lệ"
+    if a.get("start") is not None and day is None:
+        return "có giờ thì phải có ngày"
+    if a.get("due") is not None and not valid_date(a.get("due")):
+        return "hạn chót không hợp lệ"
+    if "new_label" in a and (label_err := label_args(ctx, a.get("label_id"), a["new_label"])[1]):
+        return label_err
+    if remind is not None and (not is_int(remind) or not 0 <= remind <= 1440 or not ctx.snap.supports_remind_before):
+        return "nhắc riêng không hợp lệ hoặc ứng dụng chưa hỗ trợ"
+    if day is not None and not valid_date(day):
+        return "ngày không hợp lệ"
+    if a.get("start") is not None and not is_int(a.get("start")):
+        return "giờ bắt đầu không hợp lệ"
+    if day is not None and a.get("start") is None and day < ctx.snap.today:
+        return "ngày đã qua"
+    return None
+
+
+def _check_add_task(ctx: Ctx, op: Op) -> _Checked:
+    a = op.args
+    err = _add_task_error(ctx, a)
+    flags: dict[str, Any] = {}
+    if not err and a.get("start") is not None:
+        err, flags = slot_flags(ctx, a["date"], a["start"], a["duration"], None, a.get("user_specified") is True, a.get("task_period"))
+    if not err and a["duration"] > LONG_DURATION:
+        flags["long_duration"] = a["duration"]
+    return _Checked(op, err, flags=flags)
+
+
+def _check(ctx: Ctx, op: Op, seen: set[str], slots: Slots) -> _Checked:
+    if op.type not in OP_TYPES:
+        return _Checked(op, "loại đề xuất không được phép")
+    if op.type in SERIES_OPS or op.type == "update_series":
+        return _check_series(ctx, op, seen, slots)
+    if op.type in ("schedule", "move", "complete"):
+        return _check_existing(ctx, op, seen)
+    if op.type == "update_task":
+        return _check_update(ctx, op, seen)
+    if op.type == "add_task":
+        return _check_add_task(ctx, op)
+    if op.type == "remember":
+        return _Checked(op, remember_error(ctx, op.args, ctx.ops))
+    return _Checked(op, forget_error(ctx, op.args.get("memory_id", ""), ctx.ops))
+
+
+def _flag_placed(snap: Snapshot, c: _Checked, slots: Slots) -> Op:
+    """Gắn cờ sau hạn và trái điều đã nhớ cho đề xuất đặt một việc vào ngày giờ."""
+    op, t, a = c.op, c.task, c.op.args
+    day, start = a.get("date"), a.get("start")
+    broken = None
+    if day and start is not None:
+        slots[op.id] = {(day, start, a["duration"])}
+        broken = memory.violation(snap.memories, day, start, a.get("duration") or 0, t.label_id if t else a.get("label_id"))
+    elif day:
+        slots[op.id] = {(day, 0, 0)}
+        broken = memory.day_off(snap.memories, day, a.get("label_id"))
+    if op.type == "add_task":
+        due = a.get("due") if (a.get("due") and day and day > a["due"]) else None
+    else:
+        due = t.due if t and day and past_deadline(day, start, t.duration, t.due, t.due_time) else None
+    args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | c.flags
+    if due:
+        args["after_due"] = due
+        if t and t.due_time is not None:
+            args["deadline_minute"] = t.due_time
+    if broken:
+        args["breaks_rule"] = broken.text
+    unasked_odd_hour = c.flags.get("off_hours") and a.get("user_specified") is not True
+    risky = due or broken or c.flags.get("conflicts") or c.flags.get("outside_window") or unasked_odd_hour
+    return op.model_copy(update={"args": args, "risk": "medium" if risky else op.risk})
+
+
+def _flag_updated(snap: Snapshot, c: _Checked, t: Task, slots: Slots) -> Op:
+    """Gắn cờ trái điều đã nhớ khi đổi thời lượng một việc đang có giờ."""
+    op, a = c.op, c.op.args
+    broken = None
+    keeps_slot = not a.get("clear_time") and a.get("status") not in ("later", "inbox")
+    if t.status == "scheduled" and t.date and t.start is not None and a.get("duration") is not None and keeps_slot:
+        slots[op.id] = {(t.date, t.start, a["duration"])}
+        broken = memory.violation(snap.memories, t.date, t.start, a["duration"], a.get("label_id") or t.label_id)
+    args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | c.flags
+    if broken:
+        args["breaks_rule"] = broken.text
+    return op.model_copy(update={"args": args, "risk": "medium" if broken or c.flags.get("conflicts") else op.risk})
+
+
+def _validate_ops(snap: Snapshot, ops: list[Op], slots: Slots) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
     Phát lại từng đề xuất trên một ảnh chụp sạch; cái nào sai (loại lạ, id không có, vi phạm thật như ngày đã qua hay
@@ -55,157 +214,32 @@ def _validate_ops(
     user_specified (người dùng nói rõ giờ đó, kể cả "30 phút nữa"); còn lại vẫn là lỗi. Mã không đọc câu chữ để đoán điều này.
     """
     ctx = Ctx(snap=snap)
-    kept: list[Op] = []
     notes: list[str] = []
-    seen_tasks: set[str] = set()
+    seen: set[str] = set()
     for op in ops[:MAX_OPS]:
-        a = op.args
-        err: str | None = None
-        task_seen: str | None = None
-        t = None
-        flags: dict[str, Any] = {}
-        user_specified = a.get("user_specified") is True
-        if op.type not in OP_TYPES:
-            err = "loại đề xuất không được phép"
-        elif op.type in SERIES_OPS or op.type == "update_series":
-            trial = Ctx(snap=snap, ops=list(ctx.ops), reviewed_slots=slots.setdefault(op.id, set()))
-            name = f"propose_{op.type}"
-            # Stored ops also carry preview flags and original values. Only replay tool input fields.
-            result = run_tool(trial, name, {key: value for key, value in a.items() if key in BY_NAME[name].args.model_fields})
-            if not result.get("ok"):
-                err = result.get("error", "chuỗi không hợp lệ")
-            else:
-                op = trial.ops[-1].model_copy(update={"id": op.id})
-                a = op.args
-                task_seen = a.get("task_id")
-                if task_seen in seen_tasks:
-                    err = "hai đề xuất cho cùng một việc"
-        elif op.type in ("schedule", "move", "complete"):
-            t = ctx.task(a.get("task_id", ""))
-            if not t:
-                err = "việc không tồn tại"
-            elif t.status == "done":
-                err = "việc đã xong"
-            elif t.id in seen_tasks:
-                err = "hai đề xuất cho cùng một việc"
-            elif op.type != "complete":
-                if a.get("duration") != t.duration:
-                    err = "thời lượng không khớp với việc"
-                elif not valid_date(a.get("date")) or not _is_int(a.get("start")):
-                    err = "thiếu hoặc sai ngày giờ"
-                elif op.type == "move" and (a.get("original_date") != t.date or a.get("original_start") != t.start):
-                    err = "điều kiện ngày giờ gốc không khớp với việc"
-                else:
-                    err, flags = slot_flags(
-                        ctx, a["date"], a["start"], t.duration, t.id, user_specified, a.get("task_period"), a.get("dense_ok") is True
-                    )
-            elif "original_date" in a and (a.get("original_date") != t.date or a.get("original_start") != t.start):
-                err = "điều kiện ngày giờ gốc không khớp với việc"
-            if not err and t:
-                task_seen = t.id
-                a = _with_peers(ctx, a, t)
-                op = op.model_copy(update={"args": a})
-        elif op.type == "update_task":
-            err, t = update_task_error(ctx, a)
-            if not err and t and t.id in seen_tasks:
-                err = "hai đề xuất cho cùng một việc"
-            if not err and t:
-                a = _with_peers(ctx, a, t)
-                op = op.model_copy(update={"args": a})
-                task_seen = t.id
-                flags = update_flags(ctx, a, t)
-        elif op.type == "remember":
-            err = remember_error(ctx, a, ctx.ops)
-        elif op.type == "forget":
-            err = forget_error(ctx, a.get("memory_id", ""), ctx.ops)
-        elif op.type == "add_task":
-            title = a.get("title")
-            dur = a.get("duration")
-            if not isinstance(title, str) or not title.strip():
-                err = "tên việc không hợp lệ"
-            elif duplicate_draft(ctx, title, a.get("date"), a.get("start")):
-                err = "đã có việc cùng tên, cùng ngày giờ trong lượt"
-            elif not _is_int(dur) or not (5 <= dur <= MAX_DURATION):
-                err = "thời lượng không hợp lệ"
-            elif a.get("start") is not None and a.get("date") is None:
-                err = "có giờ thì phải có ngày"
-            elif a.get("due") is not None and not valid_date(a.get("due")):
-                err = "hạn chót không hợp lệ"
-            elif "new_label" in a and (label_err := label_args(ctx, a.get("label_id"), a["new_label"])[1]):
-                err = label_err
-            elif a.get("remind_before") is not None and (
-                not _is_int(a["remind_before"]) or not 0 <= a["remind_before"] <= 1440 or not snap.supports_remind_before
-            ):
-                err = "nhắc riêng không hợp lệ hoặc ứng dụng chưa hỗ trợ"
-            elif a.get("date") is not None:
-                if not valid_date(a.get("date")):
-                    err = "ngày không hợp lệ"
-                elif a.get("start") is not None:
-                    if not _is_int(a.get("start")):
-                        err = "giờ bắt đầu không hợp lệ"
-                    else:
-                        err, flags = slot_flags(ctx, a["date"], a["start"], dur, None, user_specified, a.get("task_period"))
-                elif a["date"] < snap.today:
-                    err = "ngày đã qua"
-            if not err and _is_int(dur) and dur > LONG_DURATION:
-                flags["long_duration"] = dur
-        if err:
-            notes.append(f"Bỏ đề xuất “{op.preview}”: {err}")
+        c = _check(ctx, op, seen, slots)
+        if c.err:
+            notes.append(f"Bỏ đề xuất “{c.op.preview}”: {c.err}")
             continue
-        if task_seen:
-            seen_tasks.add(task_seen)
+        if c.task_id:
+            seen.add(c.task_id)
         if op.type in ("schedule", "move", "add_task"):
-            day = a.get("date")
-            if day:
-                slots[op.id] = {(day, a["start"], a["duration"])} if a.get("start") is not None else {(day, 0, 0)}
-                if a.get("start") is not None:
-                    m = memory.violation(snap.memories, day, a["start"], a.get("duration") or 0, t.label_id if t else a.get("label_id"))
-                else:
-                    m = memory.day_off(snap.memories, day, a.get("label_id"))
-            else:
-                m = None
-            if op.type == "add_task":
-                due = a.get("due") if (a.get("due") and day and day > a["due"]) else None
-            else:
-                due = t.due if t and day and past_deadline(day, a.get("start"), t.duration, t.due, t.due_time) else None
-            args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | flags
-            if due:
-                args["after_due"] = due
-                if t and t.due_time is not None:
-                    args["deadline_minute"] = t.due_time
-            if m:
-                args["breaks_rule"] = m.text
-            risky = due or m or flags.get("conflicts") or flags.get("outside_window") or (flags.get("off_hours") and not user_specified)
-            op = op.model_copy(update={"args": args, "risk": "medium" if risky else op.risk})
-        elif op.type == "update_task" and t:
-            m = None
-            if (
-                t.status == "scheduled"
-                and t.date
-                and t.start is not None
-                and a.get("duration") is not None
-                and not a.get("clear_time")
-                and a.get("status") not in ("later", "inbox")
-            ):
-                slots[op.id] = {(t.date, t.start, a["duration"])}
-                m = memory.violation(snap.memories, t.date, t.start, a["duration"], a.get("label_id") or t.label_id)
-            args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | flags
-            if m:
-                args["breaks_rule"] = m.text
-            op = op.model_copy(update={"args": args, "risk": "medium" if m or flags.get("conflicts") else op.risk})
-        ctx.ops.append(op)
-        kept.append(op)
+            c.op = _flag_placed(snap, c, slots)
+        elif op.type == "update_task" and c.task:
+            c.op = _flag_updated(snap, c, c.task, slots)
+        ctx.ops.append(c.op)
     if len(ops) > MAX_OPS:
         notes.append(f"Chỉ giữ {MAX_OPS} đề xuất đầu tiên.")
-    return kept, notes
+    return list(ctx.ops), notes
 
 
 def guard_ops(
     snap: Snapshot,
     ops: list[Op],
 ) -> tuple[list[Op], list[str]]:
-    # Reuse the exact occurrence intervals visited by validation; never replay the full plan per rule.
-    slots: dict[str, set[tuple[str, int, int]]] = {}
+    """Đề xuất còn hợp lệ kèm cờ, và lý do của các mục bị bỏ. Mục trái một luật mới trong cùng lượt mang cờ incompatible_with."""
+    # dùng lại đúng các khoảng bước kiểm đã đi qua, không phát lại cả kế hoạch cho từng luật
+    slots: Slots = {}
     kept, notes = _validate_ops(snap, ops, slots)
     rules = [Memory.model_validate({**op.args, "id": op.id}) for op in kept if op.type == "remember" and op.args.get("rule")]
     if not rules:

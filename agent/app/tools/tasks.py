@@ -29,6 +29,7 @@ from .base import (
     Reason,
     RemindArg,
     RemindEditArg,
+    is_int,
     rejected,
     tool_error,
     valid_date,
@@ -258,6 +259,69 @@ def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
     return {"ok": True, "op_id": op.id, "preview": op.preview}
 
 
+def _removal_error(ctx: Ctx, a: dict[str, Any], t: Task) -> str | None:
+    """Bỏ giờ, xóa việc hay bỏ một buổi: phải là thao tác riêng, đúng loại việc."""
+    if not ctx.snap.supports_task_removal_actions:
+        return "Bản Nhịp này chưa hỗ trợ thao tác. Hãy cập nhật ứng dụng."
+    if any(a.get(k) is not None for k in ("status", "duration", "due", "label_id", "urgent", "title", "remind_before")):
+        return "Hãy đề xuất riêng thao tác bỏ giờ, bỏ buổi hoặc xóa."
+    action = a.get("discard")
+    if not action:
+        return None
+    if any(op.type == "update_task" and op.args.get("discard") for op in ctx.ops):
+        return "Mỗi thẻ chỉ được đề xuất xóa một việc hoặc bỏ một buổi lặp."
+    if a.get("clear_time") or action not in ("task", "occurrence"):
+        return "Chọn đúng một thao tác."
+    if action == "task" and t.repeat_series_id:
+        return "Việc thuộc chuỗi lặp. Chọn một buổi cụ thể để bỏ qua."
+    if action == "occurrence" and not (t.repeat_series_id and t.repeat_on and ctx.series(t.repeat_series_id)):
+        return "Không tìm thấy buổi thuộc chuỗi lặp đang hoạt động."
+    return None
+
+
+def _edit_error(ctx: Ctx, a: dict[str, Any]) -> str | None:
+    """Giá trị mới của từng trường có hợp lệ không."""
+    title, dur, due, label_id = a.get("title"), a.get("duration"), a.get("due"), a.get("label_id")
+    if title is not None and not isinstance(title, str):
+        return "Tên việc không hợp lệ."
+    if title is not None and not 1 <= len(" ".join(title.split())) <= 120:
+        return "Tên việc phải từ 1 đến 120 ký tự."
+    if dur is not None and not (is_int(dur) and 5 <= dur <= MAX_DURATION):
+        return f"Thời lượng phải là số nguyên từ 5 đến {MAX_DURATION} phút."
+    if due is not None and not isinstance(due, str):
+        return "Hạn chót không hợp lệ."
+    if due and not valid_date(due):
+        return f"Hạn chót {due} không hợp lệ, dùng YYYY-MM-DD."
+    if label_id is not None and not any(lb.id == label_id for lb in ctx.snap.labels):
+        return f"Không có nhãn id {label_id}."
+    if a.get("urgent") is not None and not isinstance(a["urgent"], bool):
+        return "Cờ gấp phải là true/false."
+    remind = a.get("remind_before")
+    if remind is not None and not (is_int(remind) and -1 <= remind <= 1440):
+        return "Nhắc trước phải là số phút từ 0 đến 1440, hoặc -1 để theo cài đặt chung."
+    if remind is not None and not ctx.snap.supports_remind_before:
+        return "Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng từng việc. Hãy nhờ người dùng tải lại Nhịp."
+    if a.get("status") is not None and a["status"] not in ("later", "inbox"):
+        return "Trạng thái mới chỉ có thể là 'later' hoặc 'inbox'."
+    return None
+
+
+def _changes_something(a: dict[str, Any], t: Task) -> bool:
+    now = {
+        "title": t.title,
+        "duration": t.duration,
+        "due": t.due or "",
+        "label_id": t.label_id,
+        "urgent": bool(t.urgent),
+        "remind_before": -1 if t.remind_before is None else t.remind_before,
+        "status": t.status,
+    }
+    new = {k: a[k] for k in now if a.get(k) is not None}
+    if "title" in new:
+        new["title"] = " ".join(new["title"].split())
+    return a.get("clear_time") is True or any(new[k] != now[k] for k in new)
+
+
 def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | None]:
     """Kiểm tra hợp lệ cho đề xuất sửa việc; dùng chung giữa propose_update_task và guard_ops."""
     tid = a.get("task_id")
@@ -268,102 +332,20 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
         return Reason("Việc đã xong, không sửa.", "TOOL_REJECTED", retry=False), t
     if t.id in moved_ids(ctx):
         return "Đã có đề xuất cho việc này trong lượt này.", t
-
-    if a.get("clear_time") or a.get("discard"):
-        if not ctx.snap.supports_task_removal_actions:
-            return "Bản Nhịp này chưa hỗ trợ thao tác. Hãy cập nhật ứng dụng.", t
-        if any(a.get(k) is not None for k in ("status", "duration", "due", "label_id", "urgent", "title", "remind_before")):
-            return "Hãy đề xuất riêng thao tác bỏ giờ, bỏ buổi hoặc xóa.", t
+    if (a.get("clear_time") or a.get("discard")) and (err := _removal_error(ctx, a, t)):
+        return err, t
     if a.get("discard"):
-        action = a["discard"]
-        if any(op.type == "update_task" and op.args.get("discard") for op in ctx.ops):
-            return "Mỗi thẻ chỉ được đề xuất xóa một việc hoặc bỏ một buổi lặp.", t
-        if a.get("clear_time") or action not in ("task", "occurrence"):
-            return "Chọn đúng một thao tác.", t
-        if action == "task" and t.repeat_series_id:
-            return "Việc thuộc chuỗi lặp. Chọn một buổi cụ thể để bỏ qua.", t
-        if action == "occurrence" and (
-            not t.repeat_series_id or not t.repeat_on or not any(s.id == t.repeat_series_id for s in ctx.snap.task_series)
-        ):
-            return "Không tìm thấy buổi thuộc chuỗi lặp đang hoạt động.", t
         return None, t
-
-    changed = False
-    if "title" in a and a["title"] is not None:
-        raw_t = a["title"]
-        if not isinstance(raw_t, str):
-            return "Tên việc không hợp lệ.", t
-        cleaned = " ".join(raw_t.split())
-        if not cleaned or len(cleaned) > 120:
-            return "Tên việc phải từ 1 đến 120 ký tự.", t
-        if cleaned != t.title:
-            changed = True
-
-    new_dur = t.duration
-    if "duration" in a and a["duration"] is not None:
-        dv = a["duration"]
-        if not isinstance(dv, int) or isinstance(dv, bool) or not (5 <= dv <= MAX_DURATION):
-            return f"Thời lượng phải là số nguyên từ 5 đến {MAX_DURATION} phút.", t
-        new_dur = dv
-        if dv != t.duration:
-            changed = True
-
-    if "due" in a and a["due"] is not None:
-        du = a["due"]
-        if not isinstance(du, str):
-            return "Hạn chót không hợp lệ.", t
-        if du == "":
-            if t.due is not None:
-                changed = True
-        else:
-            if not valid_date(du):
-                return f"Hạn chót {du} không hợp lệ, dùng YYYY-MM-DD.", t
-            if du != t.due:
-                changed = True
-
-    if "label_id" in a and a["label_id"] is not None:
-        lb_id = a["label_id"]
-        if not isinstance(lb_id, str) or not any(lb.id == lb_id for lb in ctx.snap.labels):
-            return f"Không có nhãn id {lb_id}.", t
-        if lb_id != t.label_id:
-            changed = True
-
-    if "urgent" in a and a["urgent"] is not None:
-        ug = a["urgent"]
-        if not isinstance(ug, bool):
-            return "Cờ gấp phải là true/false.", t
-        if ug != bool(t.urgent):
-            changed = True
-
-    if "remind_before" in a and a["remind_before"] is not None:
-        rb = a["remind_before"]
-        if not isinstance(rb, int) or isinstance(rb, bool) or not -1 <= rb <= 1440:
-            return "Nhắc trước phải là số phút từ 0 đến 1440, hoặc -1 để theo cài đặt chung.", t
-        if not ctx.snap.supports_remind_before:
-            return "Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng từng việc. Hãy nhờ người dùng tải lại Nhịp.", t
-        if (None if rb == -1 else rb) != t.remind_before:
-            changed = True
-
-    new_status = a.get("status")
-    if new_status is not None:
-        if new_status not in ("later", "inbox"):
-            return "Trạng thái mới chỉ có thể là 'later' hoặc 'inbox'.", t
-        if new_status != t.status:
-            changed = True
-
-    if a.get("clear_time") is True:
-        if new_status is not None or t.status != "scheduled" or not t.date or t.start is None or t.repeat_series_id:
-            return "Chỉ bỏ giờ, giữ ngày cho việc có giờ, không lặp và không đổi trạng thái cùng lúc.", t
-        changed = True
-
-    if not changed:
+    if err := _edit_error(ctx, a):
+        return err, t
+    timed = t.status == "scheduled" and t.date and t.start is not None
+    if a.get("clear_time") is True and (a.get("status") is not None or not timed or t.repeat_series_id):
+        return "Chỉ bỏ giờ, giữ ngày cho việc có giờ, không lặp và không đổi trạng thái cùng lúc.", t
+    if not _changes_something(a, t):
         return Reason("Chưa có thay đổi nào so với việc hiện tại.", "DUPLICATE"), t
-
-    if "duration" in a and a["duration"] is not None and not a.get("clear_time") and new_status not in ("later", "inbox"):
-        if t.status == "scheduled" and t.date and t.start is not None and new_dur != t.duration:
-            if t.start + new_dur > GRID_END:
-                return "Lịch chỉ hiển thị tới 24:00: thời lượng mới làm việc kết thúc sau nửa đêm.", t
-
+    dur = a.get("duration")
+    if dur is not None and dur != t.duration and timed and not a.get("clear_time") and a.get("status") is None and t.start + dur > GRID_END:
+        return "Lịch chỉ hiển thị tới 24:00: thời lượng mới làm việc kết thúc sau nửa đêm.", t
     return None, t
 
 

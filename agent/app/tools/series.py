@@ -48,10 +48,12 @@ from .base import (
     Clock,
     Ctx,
     Duration,
+    Reason,
     RemindArg,
     RemindEditArg,
     in_ranges,
     norm,
+    rejected,
     short_date,
     tool_error,
     valid_date,
@@ -224,6 +226,91 @@ def _series_dates(ctx: Ctx, first: date, end: date, occ: Occurs, extra_anchors: 
     return dates
 
 
+def _series_error(ctx: Ctx, args: dict[str, Any], first: date, end: date) -> str | None:
+    """Vi phạm thật của cả chuỗi: app chưa hỗ trợ, khoảng ngày hay thứ sai, giờ ngoài lưới Lịch."""
+    if not ctx.snap.supports_series:
+        return Reason("Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp.", "TOOL_REJECTED", retry=False)
+    if err := repeat_support_error(ctx, args):
+        return err
+    if first < ctx.today or end < first or any(d not in range(7) for d in op_rule(args)[0]):
+        return "Kiểm tra lại ngày bắt đầu, ngày kết thúc và các thứ đã chọn."
+    if args["start"] < GRID_START or args["start"] + args["duration"] > GRID_END or args["start"] % TIME_STEP:
+        grid = f"{fmt_clock(GRID_START)}–24:00"
+        return f"Giờ mỗi buổi phải nằm trong lưới Lịch {grid} và chia hết cho {TIME_STEP} phút. Nói rõ với người dùng."
+    return None
+
+
+class _MovedFrom:
+    """Chuỗi gốc khi dời từ một buổi: buổi thứ k của chuỗi mới ứng với buổi thứ k của chuỗi gốc, kể cả buổi đã bỏ hay sửa riêng."""
+
+    def __init__(self, ctx: Ctx, source: TaskSeries, selected: Task, first: date) -> None:
+        self.source, self.selected = source, selected
+        self.cutoff = date.fromisoformat(selected.repeat_on or "")
+        self.shift = first - self.cutoff
+        self.skipped = set(source.skipped)
+        self.exceptions = {t.repeat_on: t for t in ctx.snap.tasks if t.repeat_series_id == source.id and t.repeat_on}
+        # chuỗi hằng tháng khớp theo số tháng, không theo số ngày
+        self.month_day = series_rule(source)[2]
+        self.month_shift = month_index(first) - month_index(self.cutoff)
+
+    def anchors(self) -> list[date]:
+        """Ngày mới ứng với các buổi đã bỏ hay sửa riêng: phải kiểm riêng vì không theo mẫu lặp."""
+        days = (date.fromisoformat(value).toordinal() + self.shift.days for value in [*self.exceptions, *self.skipped])
+        return [date.fromordinal(d) for d in days if 0 < d <= date.max.toordinal()]
+
+    def _original_day(self, day: date) -> str | None:
+        if self.month_day:
+            return monthly_date(month_index(day) - self.month_shift, self.month_day).isoformat()
+        nominal = day.toordinal() - self.shift.days
+        return date.fromordinal(nominal).isoformat() if 1 <= nominal <= date.max.toordinal() else None
+
+    def has_slot(self, day: date) -> bool:
+        """Ngày này có buổi mới không: buổi gốc đã bỏ hay đã sửa riêng thì không dời theo."""
+        nominal = self._original_day(day)
+        if nominal is None or nominal in self.skipped:
+            return False
+        own = self.exceptions.get(nominal)
+        return not own or own.id == self.selected.id or self._as_template(own, nominal)
+
+    def replaced(self, day: date) -> str | None:
+        """Id buổi cũ nhường chỗ cho buổi mới cùng ngày, để không báo chuỗi trùng giờ với chính nó."""
+        if day < self.cutoff or not (self.source.cadence == "daily" or self.month_day or day.weekday() == self.cutoff.weekday()):
+            return None
+        iso = day.isoformat()
+        old = self.exceptions.get(iso)
+        if old is None:
+            return f"{self.source.id}:{iso}"
+        return old.id if old.id == self.selected.id or self._as_template(old, iso) else None
+
+    def _as_template(self, t: Task, day: str) -> bool:
+        return t.status == "scheduled" and t.date == day and t.start == self.source.start
+
+
+def _first_dates(first: date, end: date, occ: Occurs, every: int, month_day: int | None, skipped: list[str]) -> list[str]:
+    """Ba buổi đầu của chuỗi, để ghi lên thẻ."""
+    if month_day:
+        horizon = 100
+    else:
+        horizon = 7 * every * 3 + 6 if every > 1 else 27
+    days = (date.fromordinal(i) for i in range(first.toordinal(), min(end.toordinal(), first.toordinal() + horizon) + 1))
+    return [d.isoformat() for d in days if occ(d) and d.isoformat() not in skipped][:3]
+
+
+def _series_preview(args: dict[str, Any], action: str, conflicts: list[dict[str, str]], upcoming: list[str]) -> str:
+    """Câu mô tả chuỗi trên thẻ duyệt: mẫu lặp, giờ, ngày kết thúc, các buổi đầu và số buổi trùng."""
+    times = f"{fmt_clock(args['start'])}–{fmt_clock(args['start'] + args['duration'])}"
+    ending = f" đến hết {args['until']}" if args.get("until") else ""
+    tail = ""
+    if conflicts:
+        tail += f" Trùng giờ {len({c['date'] for c in conflicts})} buổi."
+    if args.get("skipped"):
+        tail += f" Bỏ {len(args['skipped'])} buổi trùng giờ."
+    return (
+        f"{action} · {args['title']} · {rule_text(*op_rule(args))}, {times}{ending}"
+        f"{remind_text(args.get('remind_before'))}{new_label_text(args)}. Các buổi đầu: {', '.join(upcoming)}.{tail}"
+    )
+
+
 def _review_series(
     ctx: Ctx,
     args: dict[str, Any],
@@ -234,20 +321,11 @@ def _review_series(
 ) -> dict[str, Any]:
     """Kiểm một chuỗi như sau khi áp. Vi phạm thật (ngày đã qua, ngoài lưới Lịch) là lỗi; trùng giờ và quá tải thành cờ
     (người dùng chủ động chọn lịch lặp nên không chặn cả chuỗi vì vài buổi trùng)."""
-    if not ctx.snap.supports_series:
-        return tool_error("TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp.", retry=False)
-    if err := repeat_support_error(ctx, args):
-        return tool_error("INVALID_ARGUMENT", err)
     first = date.fromisoformat(args["first_date"])
     end = date.fromisoformat(args["until"]) if args.get("until") else date.max
+    if err := _series_error(ctx, args, first, end):
+        return rejected(err)
     weekdays, every, month_day = op_rule(args)
-    if first < ctx.today or end < first or any(d not in range(7) for d in weekdays):
-        return tool_error("INVALID_ARGUMENT", "Kiểm tra lại ngày bắt đầu, ngày kết thúc và các thứ đã chọn.")
-    if args["start"] < GRID_START or args["start"] + args["duration"] > GRID_END or args["start"] % TIME_STEP:
-        grid = f"{fmt_clock(GRID_START)}–24:00"
-        return tool_error(
-            "INVALID_ARGUMENT", f"Giờ mỗi buổi phải nằm trong lưới Lịch {grid} và chia hết cho {TIME_STEP} phút. Nói rõ với người dùng."
-        )
     anchor = first
     special = every > 1 or bool(month_day)
 
@@ -263,69 +341,35 @@ def _review_series(
             args["first_date"] = first.isoformat()
             if "from_date" in args:
                 args["from_date"] = first.isoformat()
-    cutoff = date.fromisoformat(selected.repeat_on) if selected and selected.repeat_on else None
-    delta = first - cutoff if cutoff else timedelta(0)
-    exceptions: dict[str, Task] = {}
-    skipped: set[str] = set()
-    if selected and source:
-        skipped = set(source.skipped)
-        exceptions = {t.repeat_on: t for t in ctx.snap.tasks if t.repeat_series_id == source.id and t.repeat_on}
-    extra = [
-        date.fromordinal(d)
-        for value in [*exceptions, *skipped]
-        if 0 < (d := date.fromisoformat(value).toordinal() + delta.days) <= date.max.toordinal()
-    ]
-    dates = _series_dates(ctx, first, end, occ, extra, special)
+    moved = _MovedFrom(ctx, source, selected, first) if source and selected else None
+    dates = _series_dates(ctx, first, end, occ, moved.anchors() if moved else [], special)
     if dates is None:
         return tool_error("INVALID_ARGUMENT", "Có quá nhiều buổi cần kiểm tra trùng giờ. Hãy chia chuỗi thành khoảng ngắn hơn.")
-    # chuỗi gốc hằng tháng: buổi thứ k của chuỗi mới ứng với buổi thứ k (theo tháng) của chuỗi gốc, không theo số ngày
-    source_month_day = series_rule(source)[2] if source else None
-    month_shift = month_index(first) - month_index(cutoff) if cutoff else 0
+
+    start, duration = args["start"], args["duration"]
     rule = ""
     conflicts: list[dict[str, str]] = []
     over_dates: list[str] = []
     for day in sorted(dates):
+        if moved and not moved.has_slot(day):
+            continue
         iso = day.isoformat()
-        ignore = None
-        if source and selected and cutoff:
-            if source_month_day:
-                nominal = monthly_date(month_index(day) - month_shift, source_month_day).isoformat()
-            else:
-                nominal_day = day.toordinal() - delta.days
-                if not 1 <= nominal_day <= date.max.toordinal():
-                    continue
-                nominal = date.fromordinal(nominal_day).isoformat()
-            previous = exceptions.get(nominal)
-            if nominal in skipped or (
-                previous
-                and previous.id != selected.id
-                and (previous.status != "scheduled" or previous.date != nominal or previous.start != source.start)
-            ):
-                continue
-            if day >= cutoff and (source.cadence == "daily" or source_month_day or day.weekday() == cutoff.weekday()):
-                old = exceptions.get(iso)
-                if old is None or old.id == selected.id or (old.status == "scheduled" and old.date == iso and old.start == source.start):
-                    ignore = old.id if old else f"{source.id}:{iso}"
-        hard, clash, over = slot_review(ctx, iso, args["start"], args["duration"], ignore)
+        hard, clash, over = slot_review(ctx, iso, start, duration, moved.replaced(day) if moved else None)
         if hard:
             return tool_error("INVALID_ARGUMENT", f"Buổi {iso}: {hard}")
         conflicts += [{"date": iso, **c} for c in clash]
         if over:
             over_dates.append(iso)
         if ctx.reviewed_slots is not None and not (clash and args.get("skip_conflicts")):
-            ctx.reviewed_slots.add((iso, args["start"], args["duration"]))
-        rule = rule or breaks_rule(ctx, iso, args["start"], args["duration"], args.get("label_id") or args.get("source_label_id"))
+            ctx.reviewed_slots.add((iso, start, duration))
+        rule = rule or breaks_rule(ctx, iso, start, duration, args.get("label_id") or args.get("source_label_id"))
+
     for k in (*FLAG_KEYS, "conflicts_all", "skipped"):
         args.pop(k, None)
     if args.get("skip_conflicts") and conflicts:
         args["skipped"] = sorted({c["date"] for c in conflicts})
         conflicts = []
-    horizon = 27 if not special else 7 * every * 3 + 6 if not month_day else 100
-    upcoming = [
-        date.fromordinal(i).isoformat()
-        for i in range(first.toordinal(), min(end.toordinal(), first.toordinal() + horizon) + 1)
-        if occ(date.fromordinal(i)) and date.fromordinal(i).isoformat() not in (args.get("skipped") or [])
-    ][:3]
+    upcoming = _first_dates(first, end, occ, every, month_day, args.get("skipped") or [])
     if not upcoming:
         return tool_error("INVALID_ARGUMENT", "Không có buổi nào trong khoảng ngày đã chọn.")
     if rule:
@@ -336,30 +380,14 @@ def _review_series(
             args["conflicts_all"] = True  # danh sách không đủ mọi buổi: app cho phép mọi buổi trùng của đề xuất này
     if over_dates:
         args["over_capacity"] = over_dates
-    if odd := off_hours(args["start"], args["duration"]):
+    if odd := off_hours(start, duration):
         args["off_hours"] = odd
-    if args["duration"] > LONG_DURATION:
-        args["long_duration"] = args["duration"]
-    times = f"{fmt_clock(args['start'])}–{fmt_clock(args['start'] + args['duration'])}"
-    ending = f" đến hết {end.isoformat()}" if args.get("until") else ""
-    action = action or ("Dời từ buổi " + selected.repeat_on if selected and selected.repeat_on else "Tạo chuỗi")
-    tail = ""
-    if conflicts:
-        tail += f" Trùng giờ {len({c['date'] for c in conflicts})} buổi."
-    if args.get("skipped"):
-        tail += f" Bỏ {len(args['skipped'])} buổi trùng giờ."
-    remind = remind_text(args.get("remind_before"))
-    preview = (
-        f"{action} · {args['title']} · {rule_text(weekdays, every, month_day)}, {times}{ending}{remind}{new_label_text(args)}. "
-        f"Các buổi đầu: {', '.join(upcoming)}.{tail}"
-    )
+    if duration > LONG_DURATION:
+        args["long_duration"] = duration
+    preview = _series_preview(args, action or (f"Dời từ buổi {selected.repeat_on}" if selected else "Tạo chuỗi"), conflicts, upcoming)
     op = new_op(ctx, kind or ("move_series" if source else "add_series"), args, preview, "medium" if rule or conflicts else "low")
-    flags: dict[str, Any] = {}
-    if conflicts:
-        flags["conflicts"] = _conflict_groups(conflicts)
-    for k in ("over_capacity", "off_hours", "long_duration"):
-        if k in args:
-            flags[k] = args[k]
+    flags: dict[str, Any] = {"conflicts": _conflict_groups(conflicts)} if conflicts else {}
+    flags |= {k: args[k] for k in ("over_capacity", "off_hours", "long_duration") if k in args}
     out = op_reply(op, None, rule, flags)
     if args.get("skipped"):
         out["skipped"] = args["skipped"]
@@ -783,6 +811,95 @@ def _series_source(source: TaskSeries) -> dict[str, Any]:
     return out
 
 
+def _edit_from(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries) -> str:
+    """Ngày bắt đầu áp dụng. Dừng chuỗi mà buổi hôm nay đã kết thúc thì tính từ mai, trừ khi người dùng muốn bỏ cả buổi đó."""
+    frm = max(a.from_date or ctx.snap.today, source.first_date)
+    if not a.stop or a.include_finished_today or frm != ctx.snap.today or not series_occurs(source, ctx.today):
+        return frm
+    task = next((t for t in ctx.snap.tasks if t.repeat_series_id == source.id and t.repeat_on == frm), None)
+    if task and task.date != frm:
+        return frm
+    start, duration = (task.start, task.duration) if task else (source.start, source.duration)
+    finished = start is not None and start + duration <= ctx.snap.now_minutes
+    return (ctx.today + timedelta(days=1)).isoformat() if finished else frm
+
+
+def _series_edits(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries, frm: str) -> tuple[dict[str, Any], list[str]] | str:
+    """Các trường thật sự đổi và phần mô tả của từng trường, hoặc lý do từ chối."""
+    args: dict[str, Any] = {}
+    parts: list[str] = []
+    title = " ".join(a.title.split()) if a.title is not None else source.title
+    if not title:
+        return "Tên chuỗi không được để trống."
+    if title != source.title:
+        args["title"] = title
+        parts.append(f"tên “{title}”")
+    if a.duration is not None and a.duration != source.duration:
+        if source.start is not None and source.start + a.duration > GRID_END:
+            return "Lịch chỉ hiển thị tới 24:00: thời lượng mới làm các buổi kết thúc sau nửa đêm. Nói rõ với người dùng."
+        args["duration"] = a.duration
+        parts.append(f"{source.duration}′ → {a.duration}′")
+    if a.label_id is not None and a.label_id != source.label_id:
+        if not any(lb.id == a.label_id for lb in ctx.snap.labels):
+            return Reason(f"Không có nhãn id {a.label_id}.", "NOT_FOUND")
+        args["label_id"] = a.label_id
+        parts.append(f"nhãn {ctx.label_name(a.label_id)}")
+    if a.until == "" and source.until:
+        args["until"] = ""
+        parts.append("bỏ ngày kết thúc")
+    elif a.until:
+        if not valid_date(a.until):
+            return "until phải là ngày YYYY-MM-DD, hoặc '' để bỏ ngày kết thúc."
+        if a.until < frm:
+            return f"Ngày kết thúc phải từ {frm} trở đi."
+        if a.until != source.until:
+            args["until"] = a.until
+            parts.append(f"đến {short_date(a.until)}")
+    if a.remind_before is not None:
+        if not ctx.snap.supports_remind_before:
+            return Reason("Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng. Hãy nhờ người dùng tải lại Nhịp.", "TOOL_REJECTED", retry=False)
+        if (None if a.remind_before == -1 else a.remind_before) != source.remind_before:
+            args["remind_before"] = a.remind_before
+            parts.append(remind_text(a.remind_before).removeprefix(" · "))
+    return (args, parts) if parts else Reason("Chưa có thay đổi nào so với chuỗi hiện tại.", "DUPLICATE")
+
+
+def _first_stopped(ctx: Ctx, source: TaskSeries, frm: str) -> str | None:
+    """Ngày của buổi đầu tiên bị bỏ khi dừng chuỗi: buổi đã có bản ghi, hoặc buổi theo mẫu chưa có bản ghi."""
+    records = [t for t in ctx.snap.tasks if t.repeat_series_id == source.id]
+    found = [t.date for t in records if t.repeat_on and t.repeat_on >= frm and t.date and t.status != "done"]
+    taken = {t.repeat_on for t in records} | set(source.skipped)
+    days, every, month_day = series_rule(source)
+    cursor = date.fromisoformat(frm)
+    while day := next_occurrence(date.fromisoformat(source.first_date), cursor, days, every, month_day):
+        if source.until and day.isoformat() > source.until:
+            break
+        if day.isoformat() not in taken:
+            found.append(day.isoformat())
+            break
+        cursor = day + timedelta(days=1)
+    return min(found, default=None)
+
+
+def _propose_stop(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries, frm: str) -> dict[str, Any]:
+    """Dừng chuỗi. Bỏ qua mọi trường sửa khác: model hay gửi kèm giá trị hiện tại (tên, nhắc, ngày kết thúc) cho "đủ", và dừng
+    thì các trường đó không còn ý nghĩa, nên không báo lỗi làm hỏng cả lượt xóa hàng loạt."""
+    args: dict[str, Any] = {"series_id": source.id, "from_date": frm, "stop": True}
+    if a.include_finished_today:
+        args["include_finished_today"] = True
+    args |= _series_source(source)
+    summary = rule_text(*series_rule(source))
+    if source.start is not None:
+        summary += f" · {fmt_clock(source.start)}–{fmt_clock(source.start + source.duration)}"
+    args["repeat_summary"] = summary
+    preview = f"Dừng lặp “{source.title}” từ {short_date(frm)}" if _has_past(source, frm) else f"Xóa chuỗi “{source.title}”"
+    preview += f" · {summary}"
+    if first := _first_stopped(ctx, source, frm):
+        args["first_affected"] = first
+        preview += f" · buổi đầu bị bỏ: {short_date(first)}"
+    return op_reply(new_op(ctx, "update_series", args, preview, "medium"), None, "", {})
+
+
 def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
     if not ctx.snap.supports_series_update:
         return tool_error(
@@ -795,103 +912,22 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
         return tool_error("DUPLICATE", SERIES_ONCE)
     if a.skip_dates is not None:
         return _propose_skip(ctx, a, source)
-    frm = a.from_date or ctx.snap.today
-    if frm < ctx.snap.today:
+    if a.from_date and a.from_date < ctx.snap.today:
         return tool_error("INVALID_ARGUMENT", "Không sửa chuỗi từ một ngày đã qua.")
-    frm = max(frm, source.first_date)
-    if a.stop and not a.include_finished_today and frm == ctx.snap.today and series_occurs(source, ctx.today):
-        task = next((t for t in ctx.snap.tasks if t.repeat_series_id == source.id and t.repeat_on == frm), None)
-        start = task.start if task else source.start
-        if (
-            (not task or task.date == frm)
-            and start is not None
-            and start + (task.duration if task else source.duration) <= ctx.snap.now_minutes
-        ):
-            frm = (ctx.today + timedelta(days=1)).isoformat()
+    frm = _edit_from(ctx, a, source)
     if source.until and frm > source.until:
         return tool_error("TOOL_REJECTED", f"Chuỗi đã kết thúc ngày {source.until}, không còn buổi nào để sửa.", retry=False)
-    args: dict[str, Any] = {"series_id": source.id, "from_date": frm}
-    parts: list[str] = []
     if a.stop:
-        # Dừng lặp bỏ qua mọi trường sửa khác: model hay gửi kèm giá trị hiện tại (tên, nhắc, ngày kết thúc) cho "đủ";
-        # dừng thì các trường đó không còn ý nghĩa, nên không báo lỗi làm hỏng cả lượt xóa hàng loạt.
-        args["stop"] = True
-        if a.include_finished_today:
-            args["include_finished_today"] = True
-    else:
-        title = " ".join(a.title.split()) if a.title is not None else source.title
-        if not title:
-            return tool_error("INVALID_ARGUMENT", "Tên chuỗi không được để trống.")
-        if title != source.title:
-            args["title"] = title
-            parts.append(f"tên “{title}”")
-        if a.duration is not None and a.duration != source.duration:
-            if source.start is not None and source.start + a.duration > GRID_END:
-                return tool_error(
-                    "INVALID_ARGUMENT",
-                    "Lịch chỉ hiển thị tới 24:00: thời lượng mới làm các buổi kết thúc sau nửa đêm. Nói rõ với người dùng.",
-                )
-            args["duration"] = a.duration
-            parts.append(f"{source.duration}′ → {a.duration}′")
-        if a.label_id is not None and a.label_id != source.label_id:
-            if not any(lb.id == a.label_id for lb in ctx.snap.labels):
-                return tool_error("NOT_FOUND", f"Không có nhãn id {a.label_id}.")
-            args["label_id"] = a.label_id
-            parts.append(f"nhãn {ctx.label_name(a.label_id)}")
-        if a.until == "" and source.until:
-            args["until"] = ""
-            parts.append("bỏ ngày kết thúc")
-        elif a.until:
-            if not valid_date(a.until):
-                return tool_error("INVALID_ARGUMENT", "until phải là ngày YYYY-MM-DD, hoặc '' để bỏ ngày kết thúc.")
-            if a.until < frm:
-                return tool_error("INVALID_ARGUMENT", f"Ngày kết thúc phải từ {frm} trở đi.")
-            if a.until != source.until:
-                args["until"] = a.until
-                parts.append(f"đến {short_date(a.until)}")
-        if a.remind_before is not None:
-            if not ctx.snap.supports_remind_before:
-                return tool_error(
-                    "TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ nhắc riêng. Hãy nhờ người dùng tải lại Nhịp.", retry=False
-                )
-            if (None if a.remind_before == -1 else a.remind_before) != source.remind_before:
-                args["remind_before"] = a.remind_before
-                parts.append(remind_text(a.remind_before).removeprefix(" · "))
-        if not parts:
-            return tool_error("DUPLICATE", "Chưa có thay đổi nào so với chuỗi hiện tại.")
-    args |= _series_source(source)
-    if a.stop:
-        preview = f"Dừng lặp “{source.title}” từ {short_date(frm)}" if _has_past(source, frm) else f"Xóa chuỗi “{source.title}”"
-    else:
-        preview = f"Cả chuỗi “{source.title}” từ {short_date(frm)}: " + ", ".join(parts)
+        return _propose_stop(ctx, a, source, frm)
+
+    edits = _series_edits(ctx, a, source, frm)
+    if isinstance(edits, str):
+        return rejected(edits)
+    changed, parts = edits
+    args: dict[str, Any] = {"series_id": source.id, "from_date": frm, **changed, **_series_source(source)}
     flags: dict[str, Any] = {}
-    if a.stop:
-        days, every, month_day = series_rule(source)
-        args["repeat_summary"] = rule_text(days, every, month_day)
-        if source.start is not None:
-            args["repeat_summary"] += f" · {fmt_clock(source.start)}–{fmt_clock(source.start + source.duration)}"
-        candidates = [
-            t.date
-            for t in ctx.snap.tasks
-            if t.repeat_series_id == source.id and t.repeat_on and t.repeat_on >= frm and t.date and t.status != "done"
-        ]
-        covered = {t.repeat_on for t in ctx.snap.tasks if t.repeat_series_id == source.id}
-        cursor = date.fromisoformat(frm)
-        while True:
-            first = next_occurrence(date.fromisoformat(source.first_date), cursor, days, every, month_day)
-            if first is None or (source.until and first.isoformat() > source.until):
-                break
-            if first.isoformat() not in covered and first.isoformat() not in source.skipped:
-                candidates.append(first.isoformat())
-                break
-            cursor = first + timedelta(days=1)
-        if candidates:
-            args["first_affected"] = min(candidates)
-        preview += f" · {args['repeat_summary']}"
-        if candidates:
-            preview += f" · buổi đầu bị bỏ: {short_date(min(candidates))}"
     rule = ""
-    if "duration" in args and args["duration"] > source.duration and source.start is not None:
+    if args.get("duration", 0) > source.duration and source.start is not None:
         conflicts, partial, rule = _update_conflicts(ctx, args, source)
         if conflicts:
             args["conflicts"] = conflicts[:MAX_LISTED_CONFLICTS]
@@ -902,5 +938,6 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
             args["breaks_rule"] = rule
     if args.get("duration", 0) > LONG_DURATION:
         args["long_duration"] = flags["long_duration"] = args["duration"]
-    op = new_op(ctx, "update_series", args, preview, "medium" if a.stop or rule or flags.get("conflicts") else "low")
+    preview = f"Cả chuỗi “{source.title}” từ {short_date(frm)}: " + ", ".join(parts)
+    op = new_op(ctx, "update_series", args, preview, "medium" if rule or "conflicts" in flags else "low")
     return op_reply(op, None, rule, flags)

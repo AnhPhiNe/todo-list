@@ -4,18 +4,20 @@
 - Công cụ ghi (propose_*) KHÔNG ghi gì: chúng kiểm tra rồi thêm một đề xuất (`Op`) vào danh sách chờ duyệt.
 Sai thì trả `{"error": ..., "error_code": ...}` để mô hình tự sửa.
 
-Các module: base (Ctx, mã lỗi, giới hạn), common (lịch, khối giờ, cờ), selection (chọn đúng việc), read (công cụ đọc),
-tasks (đề xuất cho từng việc), series (chuỗi lặp), week (kế hoạch nhiều ngày), remember (ghi nhớ), withdraw (rút đề xuất chưa duyệt),
-registry (danh sách công cụ, run_tool, mô tả gửi mô hình). Ở đây chỉ gom các tên mà phần còn lại của Agent dùng.
+Các module: base (Ctx, mã lỗi, giới hạn), common (lịch, khối giờ, cờ), selection (chọn đúng việc), read (tìm việc, xem lịch),
+when (tính ngày giờ), review (nhìn lại, giờ vàng), tasks (đề xuất cho từng việc), series (chuỗi lặp), week (kế hoạch nhiều ngày),
+remember (ghi nhớ), withdraw (rút đề xuất chưa duyệt), registry (danh sách công cụ, run_tool, mô tả gửi mô hình).
+Ở đây chỉ gom các tên mà phần còn lại của Agent dùng.
 """
 
 from ..defaults import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION
 from ..recurrence import default_series_until
-from .base import MAX_DURATION, MAX_FALLBACK, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, valid_date
+from .base import MAX_DURATION, MAX_FALLBACK, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, is_int, valid_date
 from .common import FLAG_KEYS, SERIES_OPS, check_slot, day_load, duplicate_draft, label_args, past_deadline, slot_flags, slot_review
-from .read import golden_label, match_score
+from .read import match_score
 from .registry import BY_NAME, openai_tool_schemas, run_tool
 from .remember import forget_error, remember_error
+from .review import golden_label
 from .selection import peers, pick_peer_ids, twin_flags
 from .tasks import update_flags, update_task_error
 
@@ -37,6 +39,7 @@ __all__ = [
     "duplicate_draft",
     "forget_error",
     "golden_label",
+    "is_int",
     "label_args",
     "match_score",
     "openai_tool_schemas",

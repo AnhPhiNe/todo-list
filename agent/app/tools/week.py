@@ -41,7 +41,8 @@ from .common import (
     search_busy,
     slot_flags,
 )
-from .read import app_unscheduled_ids, golden_label, golden_window, is_unscheduled
+from .read import app_unscheduled_ids, is_unscheduled
+from .review import golden_label, golden_window
 from .selection import peer_args, plan_group, task_detail
 
 MAX_PLAN_DAYS = 14

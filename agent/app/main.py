@@ -12,7 +12,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date
 from typing import Any
@@ -312,6 +312,140 @@ async def _settle_unfinished(ticket: TurnTicket, meter: TurnMeter, *, server_fau
     return await settle_turn(ticket, turn_micros(settings, meter), refund, settings, model_calls=calls, usage=usage_info)
 
 
+class _TurnStream:
+    """Đổi các bước của đồ thị thành sự kiện SSE, đồng thời ghi số liệu của lượt cho nhật ký."""
+
+    def __init__(self, started: float) -> None:
+        self.started = started
+        self.first_token_ms: int | None = None
+        self.proposal_ms: int | None = None
+        self.proposal: list[dict] | None = None
+        self.tools_used: list[str] = []
+        self.tool_failures = 0
+        # lỗi công cụ (chuỗi do máy chủ soạn, cắt ngắn) để chẩn đoán lượt hỏng từ nhật ký mà không cần người dùng chụp màn hình
+        self.tool_errors: list[str] = []
+        self.plan_tokens = 0
+
+    def elapsed_ms(self) -> int:
+        return round(1000 * (time.perf_counter() - self.started))
+
+    def events(self, mode: str, chunk: Any) -> Iterator[dict[str, str]]:
+        if mode == "messages":
+            yield from self._token(*chunk)
+            return
+        for node, update in chunk.items():
+            if node == "__interrupt__":
+                # thẻ duyệt chỉ gửi cho app sau khi checkpoint đã xong và chủ phiên đã được ghi nhận (xem _run)
+                self.proposal = update[0].value["ops"]
+                self.proposal_ms = self.elapsed_ms()
+            elif node == "plan" and update:
+                yield from self._tool_starts(update.get("messages", []))
+            elif node == "tools" and update:
+                yield from self._tool_ends(update.get("messages", []))
+            elif node == "guard" and update and update.get("guard_notes"):
+                yield _sse("step", {"tool": "guard", "phase": "end", "ok": False, "notes": update["guard_notes"]})
+
+    def _token(self, msg: Any, meta: dict[str, Any]) -> Iterator[dict[str, str]]:
+        if meta.get("langgraph_node") == "plan" and isinstance(msg, AIMessageChunk) and (text := text_of(msg.content)):
+            if self.first_token_ms is None:
+                self.first_token_ms = self.elapsed_ms()
+            yield _sse("token", {"text": text})
+
+    def _tool_starts(self, messages: list[Any]) -> Iterator[dict[str, str]]:
+        for m in messages:
+            if isinstance(m, AIMessage):
+                self.plan_tokens += (getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0)
+            for call in getattr(m, "tool_calls", []) or []:
+                self.tools_used.append(call["name"])
+                yield _sse("step", {"tool": call["name"], "args": call.get("args", {}), "phase": "start"})
+
+    def _tool_ends(self, messages: list[Any]) -> Iterator[dict[str, str]]:
+        for m in messages:
+            if not isinstance(m, ToolMessage):
+                continue
+            short = _short(str(m.content))
+            if short.get("error"):
+                self.tool_failures += 1
+                if len(self.tool_errors) < 8:
+                    self.tool_errors.append(f"{m.name}: {str(short['error'])[:120]}")
+            yield _sse("step", {"tool": m.name, "phase": "end", **short})
+
+
+def _turn_record(
+    thread_id: str,
+    values: dict[str, Any],
+    stream: _TurnStream,
+    meter: TurnMeter,
+    *,
+    pending: bool,
+    ms: int,
+    quota_ms: float,
+    settled_micros: int | None,
+) -> dict[str, Any]:
+    """Bản ghi một lượt cho nhật ký: thời gian từng phần, công cụ đã gọi, token và chi phí. Không có nội dung chat."""
+    used = meter.usage
+    model_name = "fake" if settings.agent_fake else settings.openai_model
+    return {
+        "ev": "turn",
+        "thread_id": thread_id,
+        "model": model_name,
+        "prompt_version": PROMPT_VERSION,
+        "latency_ms": ms,
+        "first_token_ms": stream.first_token_ms,
+        "proposal_ready_ms": stream.proposal_ms,
+        "quota_ms": round(quota_ms + 1000 * meter.quota_seconds),
+        "model_ms": round(1000 * meter.model_seconds),
+        "tools_ms": round(values.get("tools_ms", 0)),
+        "guard_ms": round(values.get("guard_ms", 0)),
+        "tool_failures": stream.tool_failures,
+        "asked_back": not pending and "?" in final_text(values.get("messages", [])),
+        "steps": values.get("steps") or 0,
+        "model_calls": meter.model_calls,
+        "budget_stopped": meter.budget_stopped,
+        "tools_called": stream.tools_used,
+        "tool_errors": stream.tool_errors,
+        "ops_proposed": len(values.get("ops") or []),
+        "guard_dropped": len(values.get("guard_notes") or []),
+        "pending": pending,
+        "input_tokens": used.input_tokens,
+        "output_tokens": used.output_tokens,
+        "cached_tokens": used.cached_tokens,
+        "total_tokens": used.total_tokens or stream.plan_tokens,
+        "estimated_usd": estimate_cost_usd(model_name, used),
+        "settled_micros": settled_micros,
+    }
+
+
+def _final_event(thread_id: str, values: dict[str, Any], *, tokens: int, ms: int, pending: bool, budget_stopped: bool) -> dict[str, Any]:
+    text = final_text(values.get("messages", []))
+    final: dict[str, Any] = {"text": text, "thread_id": thread_id, "tokens": tokens, "ms": ms, "pending": pending}
+    if budget_stopped:
+        final["budget_stopped"] = True
+    if withdrawn := values.get("withdrawn_ids"):
+        # mô hình rút lại đúng các mục này trên thẻ cũ chưa duyệt: app chỉ đóng các mục đó
+        final["withdrawn"] = list(withdrawn)
+        # app bản cũ không gửi mã từng mục: chỉ còn cách đóng cả các thẻ đang chờ
+        if any(key.startswith("prev") for key in withdrawn):
+            final["withdraw_pending"] = True
+    return final
+
+
+def _error_event(e: Exception, thread_id: str) -> dict[str, str]:
+    """Câu báo lỗi gọn cho người dùng; chi tiết chỉ nằm trong nhật ký máy chủ."""
+    if _provider_out_of_funds(e):
+        # khóa OpenAI chạm trần chi tiêu chủ dự án đặt: ghi sự kiện riêng để dễ thấy
+        log.error(json.dumps({"ev": "openai_quota_exhausted", "thread": thread_id}))
+        record_event(settings.telemetry_path, {"ev": "openai_quota_exhausted", "thread_id": thread_id})
+        return {"message": AI_OUT_OF_FUNDS_MESSAGE, "code": "ai_out_of_funds"}
+    if isinstance(e, TimeoutError):
+        return {"message": "Trợ lý xử lý lâu hơn dự kiến. Bạn thử hỏi cụ thể hơn nhé.", "code": "turn_timeout"}
+    if "input_too_large" in str(e):
+        return {"message": "Dữ liệu của lượt này quá lớn để Trợ lý xử lý.", "code": "input_too_large"}
+    if "reasoning_effort" in str(e):
+        return {"message": "Máy chủ Trợ lý đang cấu hình sai mô hình.", "code": "model_config"}
+    return {"message": "Trợ lý gặp trục trặc, bạn thử lại sau ít phút nhé.", "code": "agent_error"}
+
+
 async def _run(
     graph: Any,
     payload: Any,
@@ -337,96 +471,31 @@ async def _run(
     current_meter.set(meter)
     run_id = uuid.uuid4()
     config = trace_config(settings, thread_id, "nhip-turn", run_id)
-    t0 = request_start or time.perf_counter()
-    first_token_ms = proposal_ms = None
-    tool_failures = 0
-    tools_used: list[str] = []
-    # lỗi công cụ (chuỗi do máy chủ soạn, cắt ngắn) để chẩn đoán lượt hỏng từ nhật ký mà không cần người dùng chụp màn hình
-    tool_errors: list[str] = []
-    plan_tokens = 0
+    stream = _TurnStream(request_start or time.perf_counter())
     completed = settled = False
-    proposal: list[dict] | None = None
     try:
         if quota_info is not None:
             yield _sse("quota", quota_info)
         async with asyncio.timeout(TURN_TIMEOUT_S):
             async for mode, chunk in graph.astream(payload, config, stream_mode=["messages", "updates"]):
-                if mode == "messages":
-                    msg, meta = chunk
-                    if meta.get("langgraph_node") == "plan" and isinstance(msg, AIMessageChunk):
-                        text = text_of(msg.content)
-                        if text:
-                            if first_token_ms is None:
-                                first_token_ms = round(1000 * (time.perf_counter() - t0))
-                            yield _sse("token", {"text": text})
-                    continue
-                for node, update in chunk.items():
-                    if node == "__interrupt__":
-                        # Công bố sau khi checkpoint đã xong và chủ phiên đã được ghi nhận.
-                        proposal = update[0].value["ops"]
-                        proposal_ms = round(1000 * (time.perf_counter() - t0))
-                    elif node == "plan" and update:
-                        for m in update.get("messages", []):
-                            if isinstance(m, AIMessage):
-                                plan_tokens += (getattr(m, "usage_metadata", None) or {}).get("total_tokens", 0)
-                            for call in getattr(m, "tool_calls", []) or []:
-                                tools_used.append(call["name"])
-                                yield _sse("step", {"tool": call["name"], "args": call.get("args", {}), "phase": "start"})
-                    elif node == "tools" and update:
-                        for m in update.get("messages", []):
-                            if isinstance(m, ToolMessage):
-                                short = _short(str(m.content))
-                                if short.get("error"):
-                                    tool_failures += 1
-                                if short.get("error") and len(tool_errors) < 8:
-                                    tool_errors.append(f"{m.name}: {str(short['error'])[:120]}")
-                                yield _sse("step", {"tool": m.name, "phase": "end", **short})
-                    elif node == "guard" and update and update.get("guard_notes"):
-                        yield _sse("step", {"tool": "guard", "phase": "end", "ok": False, "notes": update["guard_notes"]})
+                for event in stream.events(mode, chunk):
+                    yield event
             state = await graph.aget_state(config)
-        msgs = state.values.get("messages", [])
-        steps = state.values.get("steps") or 0
-        cost, calls, usage_info = turn_micros(settings, meter), meter.model_calls, meter.usage
-        tokens = usage_info.total_tokens or plan_tokens
+        cost = turn_micros(settings, meter)
         if ticket:
             settle_start = time.perf_counter()
-            await settle_turn(ticket, cost, False, settings, model_calls=calls, usage=usage_info)
+            await settle_turn(ticket, cost, False, settings, model_calls=meter.model_calls, usage=meter.usage)
             quota_ms += 1000 * (time.perf_counter() - settle_start)
             settled = True
-        model_name = "fake" if settings.agent_fake else settings.openai_model
-        ms = round((time.perf_counter() - t0) * 1000)
-        pending = bool(state.next) and proposal is not None
-        turn_rec = {
-            "ev": "turn",
-            "thread_id": thread_id,
-            "model": model_name,
-            "prompt_version": PROMPT_VERSION,
-            "latency_ms": ms,
-            "first_token_ms": first_token_ms,
-            "proposal_ready_ms": proposal_ms,
-            "quota_ms": round(quota_ms + 1000 * meter.quota_seconds),
-            "model_ms": round(1000 * meter.model_seconds),
-            "tools_ms": round(state.values.get("tools_ms", 0)),
-            "guard_ms": round(state.values.get("guard_ms", 0)),
-            "tool_failures": tool_failures,
-            "asked_back": not pending and "?" in final_text(msgs),
-            "steps": steps,
-            "model_calls": calls,
-            "budget_stopped": meter.budget_stopped,
-            "tools_called": tools_used,
-            "tool_errors": tool_errors,
-            "ops_proposed": len(state.values.get("ops") or []),
-            "guard_dropped": len(state.values.get("guard_notes") or []),
-            "pending": pending,
-            "input_tokens": usage_info.input_tokens,
-            "output_tokens": usage_info.output_tokens,
-            "cached_tokens": usage_info.cached_tokens,
-            "total_tokens": tokens,
-            "estimated_usd": estimate_cost_usd(model_name, usage_info),
-            "settled_micros": cost if ticket else None,
-        }
-        log.info(json.dumps(turn_rec, ensure_ascii=False))
-        record_event(settings.telemetry_path, turn_rec)
+        ms = stream.elapsed_ms()
+        pending = bool(state.next) and stream.proposal is not None
+        settled_micros = cost if ticket else None
+        record = _turn_record(
+            thread_id, state.values, stream, meter, pending=pending, ms=ms, quota_ms=quota_ms, settled_micros=settled_micros
+        )
+        log.info(json.dumps(record, ensure_ascii=False))
+        record_event(settings.telemetry_path, record)
+        tokens = record["total_tokens"]
         usage.add(tokens)
         if pending:
             _remember_pending(graph, thread_id, owner_id, run_id)
@@ -434,19 +503,11 @@ async def _run(
             _forget(graph, thread_id)
         completed = True
         if pending:
-            yield _sse("proposal", {"thread_id": thread_id, "ops": proposal})
-        final: dict[str, Any] = {"text": final_text(msgs), "thread_id": thread_id, "tokens": tokens, "ms": ms, "pending": pending}
-        if meter.budget_stopped:
-            final["budget_stopped"] = True
-        if state.values.get("withdrawn_ids"):
-            # mô hình rút lại đúng các mục này trên thẻ cũ chưa duyệt: app chỉ đóng các mục đó
-            final["withdrawn"] = list(state.values["withdrawn_ids"])
-            # Legacy clients have no per-row IDs. Their only safe fallback is closing the pending cards.
-            if any(key.startswith("prev") for key in final["withdrawn"]):
-                final["withdraw_pending"] = True
+            yield _sse("proposal", {"thread_id": thread_id, "ops": stream.proposal})
+        final = _final_event(thread_id, state.values, tokens=tokens, ms=ms, pending=pending, budget_stopped=meter.budget_stopped)
         yield _sse("final", final)
     except asyncio.CancelledError:
-        log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": plan_tokens, "model_calls": meter.model_calls}))
+        log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": stream.plan_tokens, "model_calls": meter.model_calls}))
         raise
     except Exception as e:  # noqa: BLE001 — máy chủ chỉ gửi thông báo gọn qua SSE
         log.error(
@@ -457,32 +518,19 @@ async def _run(
             meter.measured_calls,
         )
         _forget(graph, thread_id)
-        if plan_tokens:
-            usage.add(plan_tokens)
+        if stream.plan_tokens:
+            usage.add(stream.plan_tokens)
         completed = True
         if ticket and not settled:
             settled = True
             updated = await _settle_unfinished(ticket, meter, server_fault=True)
             if updated:
                 yield _sse("quota", updated.to_dict())
-        if _provider_out_of_funds(e):
-            # Khóa OpenAI chạm trần chi tiêu chủ dự án đặt: lượt đã hoàn ở trên, ghi sự kiện riêng để dễ thấy.
-            log.error(json.dumps({"ev": "openai_quota_exhausted", "thread": thread_id}))
-            record_event(settings.telemetry_path, {"ev": "openai_quota_exhausted", "thread_id": thread_id})
-            info = {"message": AI_OUT_OF_FUNDS_MESSAGE, "code": "ai_out_of_funds"}
-        elif isinstance(e, TimeoutError):
-            info = {"message": "Trợ lý xử lý lâu hơn dự kiến. Bạn thử hỏi cụ thể hơn nhé.", "code": "turn_timeout"}
-        elif "input_too_large" in str(e):
-            info = {"message": "Dữ liệu của lượt này quá lớn để Trợ lý xử lý.", "code": "input_too_large"}
-        elif "reasoning_effort" in str(e):
-            info = {"message": "Máy chủ Trợ lý đang cấu hình sai mô hình.", "code": "model_config"}
-        else:
-            info = {"message": "Trợ lý gặp trục trặc, bạn thử lại sau ít phút nhé.", "code": "agent_error"}
-        yield _sse("error", info)
+        yield _sse("error", _error_event(e, thread_id))
     finally:
         if not completed:
-            if plan_tokens:
-                usage.add(plan_tokens)
+            if stream.plan_tokens:
+                usage.add(stream.plan_tokens)
             _forget(graph, thread_id)
         if ticket and not settled:
             # Hủy hoặc ngắt luồng giữa chừng: đối soát trong vùng chắn hủy để sổ không giữ trọn khoản dự trù.

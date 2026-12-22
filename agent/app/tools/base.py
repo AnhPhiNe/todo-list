@@ -73,6 +73,7 @@ MAX_LABEL_NAME = 30
 
 # mô tả tham số dùng chung (mô hình đọc các mô tả này để biết cách gọi công cụ)
 TASK_ID_DESC = "id từ get_tasks; buổi lặp dạng <series_id>:YYYY-MM-DD"
+PERIOD_FIELD_DESC = "buổi người dùng nói khi không nói giờ cụ thể (khung giờ ở mục Buổi của lời nhắc)"
 START_DESC = "giờ bắt đầu 'HH:MM' 24 giờ, bước 5 phút"
 
 
@@ -221,6 +222,11 @@ class Ctx:
 def short_date(iso: str) -> str:
     d = date.fromisoformat(iso)
     return f"{d.day}/{d.month}"
+
+
+def is_int(v: Any) -> bool:
+    """Số nguyên thật: True/False không tính."""
+    return isinstance(v, int) and not isinstance(v, bool)
 
 
 def valid_date(v: Any) -> bool:
