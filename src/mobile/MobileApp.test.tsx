@@ -330,7 +330,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks.length).toBe(before + 1);
 
     fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Từng việc' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
     expect(screen.getByRole('button', { name: /Làm ngay/ })).toBeVisible();
   });
 
@@ -344,7 +344,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     ] } });
     await renderMobile('/hop-viec');
     fireEvent.click(await screen.findByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Từng việc' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
     // hôm nay kín: không còn khung tối nay, phím 3 xếp vào sáng mai
     expect(screen.getByRole('button', { name: /Hết chỗ tối nay/ })).toBeDisabled();
     // bảng Báo lỗi gấp của test trước có thể còn mở trong store dùng chung: đóng để phím tắt của Dọn chạy
@@ -417,7 +417,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
     await renderMobile('/hop-viec');
     fireEvent.click(await screen.findByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Từng việc' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
     const topCard = document.querySelector('.hv-dcard') as HTMLElement;
     const cardTitle = within(topCard).getByRole('heading', { level: 3 }).textContent ?? '';
     fireEvent.pointerDown(topCard, { pointerId: 10, clientX: 100, clientY: 100, button: 0, isPrimary: true });

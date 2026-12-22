@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { addDays, today } from '../../lib/time';
@@ -128,7 +128,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     await user.click(evOf('r1'));
-    await user.click(screen.getByText('Thêm tùy chọn'));
+    await user.click(screen.getByRole('button', { name: /^Nhãn/ }));
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     let dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
     expect(tk('r1').labelId).toBe('hoc');
@@ -136,7 +136,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     expect(tk('r1').labelId).toBe('hoc');
     // mở lại, chọn chỉ buổi này
     await user.click(evOf('r1'));
-    await user.click(screen.getByText('Thêm tùy chọn'));
+    await user.click(screen.getByRole('button', { name: /^Nhãn/ }));
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
     await user.click(within(dlg).getByRole('button', { name: /Chỉ buổi này/ }));
@@ -149,7 +149,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     await user.click(evOf('r1'));
-    await user.click(screen.getByText('Thêm tùy chọn'));
+    await user.click(screen.getByRole('button', { name: /^Nhãn/ }));
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     await user.click(within(screen.getByRole('dialog', { name: 'Việc lặp lại' })).getByRole('button', { name: /Từ buổi này trở đi/ }));
     const d = useStore.getState().data;
@@ -162,7 +162,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     await user.click(evOf('a'));
-    await user.click(screen.getByText('Thêm tùy chọn'));
+    await user.click(screen.getByRole('button', { name: /^Nhãn/ }));
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     expect(tk('a').labelId).toBe('sk');
     expect(screen.queryByRole('dialog', { name: 'Việc lặp lại' })).toBeNull();
@@ -212,18 +212,19 @@ describe('Lịch · dời không cần kéo', () => {
     expect(tk('a').duration).toBe(45);
   });
 
-  it('bảng Dời…: Muộn 15 phút và Dời sang mai (giữ giờ)', async () => {
+  it('bảng Dời…: Muộn 15 phút (trong Chọn giờ khác) và Hôm sau (giữ giờ)', async () => {
     load([mk('a', { title: 'Soạn slide', start: 600, duration: 60 })]);
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     await user.click(evOf('a'));
     await user.click(screen.getByRole('button', { name: /^Dời$/ }));
+    await user.click(screen.getByRole('button', { name: /Chọn giờ khác/ }));
     await user.click(screen.getByRole('button', { name: /Muộn 15 phút/ }));
     expect(tk('a').start).toBe(615);
     expect(tk('a').date).toBe(TOMORROW());
     await user.click(evOf('a'));
     await user.click(screen.getByRole('button', { name: /^Dời$/ }));
-    await user.click(screen.getByRole('button', { name: /^Dời sang mai/ }));
+    await user.click(screen.getByRole('button', { name: /^Hôm sau/ }));
     expect(tk('a').date).toBe(addDays(TOMORROW(), 1));
     expect(tk('a').start).toBe(615);
   });
@@ -439,6 +440,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     await user.type(box, 'Ôn từ vựng 20 phút #hoc');
     expect(within(dlg).getByRole('radio', { name: 'Học tập' })).toHaveAttribute('aria-checked', 'true');
     await user.click(within(dlg).getByRole('radio', { name: 'Thể thao' }));
+    await waitFor(() => expect(box).toHaveFocus()); // focus về ô gõ sau một khung hình
     await user.keyboard('{Enter}');
     expect(added()[0]).toMatchObject({ title: 'Ôn từ vựng', duration: 20, labelId: 'sk' });
   });

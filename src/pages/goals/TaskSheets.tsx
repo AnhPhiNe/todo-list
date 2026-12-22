@@ -154,7 +154,8 @@ export function SchedSheet({ goalId, target, td, onClose }: { goalId: string; ta
   );
 }
 
-/** Menu một việc (gọn một bước): tên sửa ngay tại chỗ, dưới là các thao tác có biểu tượng. */
+/** Menu một việc (gọn một bước): tên sửa ngay tại chỗ, dưới là các thao tác có biểu tượng.
+ *  Chân bảng (Lưu, Hủy) chỉ hiện khi tên đã đổi; đóng bằng ✕ vẫn giữ tên mới. */
 export function TaskSheet({ goalId, target, onClose, onSchedule, onFocus }: { goalId: string; target: TaskTarget; onClose: () => void; onSchedule: () => void; onFocus?: () => void }) {
   const [title, setTitle] = useState(target.title);
   const [dur, setDur] = useState<number | undefined>(target.duration);
@@ -173,11 +174,16 @@ export function TaskSheet({ goalId, target, onClose, onSchedule, onFocus }: { go
       className="s3-sheet"
       onClose={close}
       footer={
-        <div className="s3 s3f">
-          <button type="button" className="btn" disabled={!title.trim()} onClick={close}>
-            {changed ? 'Lưu' : 'Xong'}
-          </button>
-        </div>
+        changed ? (
+          <div className="s3 s3f">
+            <button type="button" className="btn" onClick={close}>
+              Lưu
+            </button>
+            <button type="button" className="tbtn" onClick={onClose}>
+              Hủy
+            </button>
+          </div>
+        ) : undefined
       }
     >
       <div className="s3 tskMenu">
@@ -198,6 +204,7 @@ export function TaskSheet({ goalId, target, onClose, onSchedule, onFocus }: { go
               <button type="button" className="trow" onClick={() => (saveName(), onFocus())}>
                 <Icon name="focusPlay" />
                 <span className="tx">Tập trung việc này</span>
+                <Icon name="chevR" />
               </button>
             </li>
           )}
@@ -205,6 +212,7 @@ export function TaskSheet({ goalId, target, onClose, onSchedule, onFocus }: { go
             <button type="button" className="trow" onClick={() => (saveName(), onSchedule())}>
               <Icon name="cal" />
               <span className="tx">{target.isLinked ? 'Đổi lịch hoặc gỡ khỏi Lịch' : 'Xếp vào Lịch'}</span>
+              <Icon name="chevR" />
             </button>
           </li>
           <li>

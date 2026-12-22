@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
+import { ExpandRow } from '../../components/ExpandRow';
+import { LabelRow, MenuRow, MenuTool } from '../../components/TaskMenuParts';
+import { HI, type HIconName } from '../hop-viec/icons';
 import { MoveRepeatEditor } from '../../components/RepeatPicker';
 import { TaskForm } from '../../components/task-form/TaskForm';
 import { addDays, fmtClock, fmtDateLong, fmtDuration, fmtDurationShort, WEEKDAY_NAME, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
@@ -36,89 +39,48 @@ function Choice({ icon, title, hint, onClick, tone }: { icon?: IconName; title: 
 const focusBlock = (id: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`.pg-lich .ev[data-id="${id}"]`)?.focus());
 
 /* ---------- chi tiết một việc ---------- */
+/** Cùng khung với menu việc ở Hộp việc (TaskMenuSheet): tên việc, nút chính, hai nút phụ, dòng bấm, hàng ô công cụ.
+ *  Khác ở nút chính: Lịch là Tập trung; việc bị lỡ là Dời vào giờ trống; trùng giờ là Đẩy việc sau xuống. */
 function DetailSheet({ L, id }: { L: Lich; id: string }) {
   const { api, data, td, now } = L;
-  const mobile = useMedia(MOBILE_Q);
+  const [sub, setSub] = useState<null | 'label' | 'more'>(null);
   const t = L.tasksById.get(id);
   if (!t || t.date === undefined) return null;
   const close = () => api.setSheet(null);
   const timed = t.start !== undefined;
-  const ev: Ev | null = timed ? { id: t.id, title: t.title, labelId: t.labelId, date: t.date, start: t.start!, duration: t.duration, done: t.status === 'done' } : null;
+  const done = t.status === 'done';
+  const ev: Ev | null = timed ? { id: t.id, title: t.title, labelId: t.labelId, date: t.date, start: t.start!, duration: t.duration, done } : null;
   const missed = ev ? isMissed(ev, td, now) : false;
   const live = ev ? L.isLive(ev) : false;
   const hit = ev && !ev.done ? L.blockedOn(t.date).filter((o) => o.id !== t.id && !o.done && overlaps(o, ev)) : [];
-  const label = L.labelOf(t.labelId);
   const series = data.taskSeries?.find((s) => s.id === t.repeatSeriesId);
   const repeat = Boolean(series && t.repeatOn);
-  const done = t.status === 'done';
   const subs = t.subtasks ?? [];
+  const links = t.links ?? [];
   const run = (fn: () => void) => () => {
     close();
     fn();
   };
-  const heading = done ? 'Đã xong' : missed ? 'Việc bị lỡ' : live ? 'Đang diễn ra' : timed ? 'Việc' : 'Chưa có giờ';
-  const moreBlock = (
-      <details className="lc-more">
-        <summary>
-          <span>Thêm tùy chọn</span>
-          <Icon name="chevD" />
-        </summary>
-        <div className="lc-acts">
-          <Choice icon="layers" title="Nhân bản sang mai" onClick={run(() => api.duplicate(t.id))} />
-          {timed && !repeat && <Choice icon="later" title="Bỏ giờ, giữ ngày" onClick={() => api.unplace(t.id, true) && close()} />}
-          {repeat && series && <Choice icon="repeat" title="Dừng lặp" onClick={run(() => useStore.getState().stopRepeat(series.id))} />}
-          {repeat && !done && <Choice icon="x" title="Bỏ qua kỳ này" onClick={run(() => useStore.getState().removeTask(t.id))} />}
-        </div>
-        <p className="lc-cl">Nhãn</p>
-        <div className="lc-chips" role="group" aria-label="Đổi nhãn nhanh">
-          {data.labels.map((lb) => (
-            <button
-              key={lb.id}
-              type="button"
-              className={'lc-chip' + (lb.id === t.labelId ? ' on' : '')}
-              aria-pressed={lb.id === t.labelId}
-              style={{ ['--c' as string]: lb.color }}
-              title={lb.name}
-              onClick={() => api.setLabel(t.id, lb.id)}
-            >
-              <i />
-              <span>{lb.name}</span>
-              {lb.id === t.labelId && (
-                <svg className="lc-tick" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 12.5l4.5 4.5L19 7" />
-                </svg>
-              )}
-            </button>
-          ))}
-        </div>
-        {subs.length > 0 && (
-          <div className="lc-subs">
-            <h4>Các bước nhỏ · {subs.filter((s) => s.done).length}/{subs.length}</h4>
-            {subs.map((s) => (
-              <button key={s.id} type="button" role="checkbox" aria-checked={s.done} className={'lc-sub' + (s.done ? ' done' : '')} onClick={() => api.toggleSubtask(t.id, s.id)}>
-                <span aria-hidden="true">{s.done ? '✓' : ''}</span>
-                {s.title}
-              </button>
-            ))}
-          </div>
-        )}
-        {(t.links ?? []).map((lk, i) => (
-          <a key={i} className="lc-link" href={lk.url} target="_blank" rel="noopener noreferrer">
-            <Icon name="link" /> {displayLinkTitle(lk)}
-          </a>
-        ))}
-        {repeat && <MoveRepeatEditor key={t.id} taskId={t.id} onDone={close} />}
-      </details>
-  );
-  const kicker = repeat && !done ? 'Việc lặp' : heading;
-  {
-    const range = ev ? `${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}` : '';
-    const shortLab = label.name.length > 18 ? `${label.name.slice(0, 16)}…` : label.name;
-    const meta = [ev && !done ? fmtDateLong(t.date, td) : ev ? range : fmtDateLong(t.date, td), shortLab, repeat && series ? repeatSummary(series, t.repeatOn) : ev && !done ? '' : fmtDurationShort(t.duration)].filter(Boolean).join(' · ');
-    return (
-      <Sheet open onClose={close} title={kicker} className="lc-menu-m">
-        <h3 className={'lc-mname' + (done ? ' done' : '')} title={t.title}>{t.title}</h3>
-        <p className="lc-mmeta">{meta}</p>
+  const state = done ? 'Đã xong' : missed ? 'Bị lỡ' : live ? 'Đang diễn ra' : '';
+  const range = ev ? `${fmtClock(ev.start)}–${endClock(ev.start + ev.duration)}` : '';
+  const meta = [state, fmtDateLong(t.date, td), done ? range : '', timed ? '' : fmtDurationShort(t.duration), repeat && series ? repeatSummary(series, t.repeatOn) : ''].filter(Boolean).join(' · ');
+  const focusNow = run(() => api.focus(t));
+  const main: [HIconName, string, () => void] | null = done
+    ? null
+    : hit.length > 0
+      ? ['later', 'Đẩy việc sau xuống', run(() => api.pushDown(t.id))]
+      : missed
+        ? ['clock', 'Dời vào giờ trống', run(() => api.rescueOne(t.id))]
+        : ['play', 'Tập trung', focusNow];
+  const acts: Array<[HIconName, string, () => void]> = [[done ? 'reopen' : 'check', done ? 'Mở lại' : 'Xong', run(() => api.toggleDone(t.id))]];
+  if (timed) acts.push(['cal', 'Dời', () => api.setSheet({ k: 'move', id: t.id })]);
+  if (main && main[1] !== 'Tập trung') acts.push(['play', 'Tập trung', focusNow]);
+  const more = [subs.length > 0 && `${subs.filter((s) => s.done).length}/${subs.length} bước`, links.length > 0 && `${links.length} liên kết`, repeat && 'lặp lại'].filter(Boolean).join(' · ');
+  const toggle = (k: 'label' | 'more') => () => setSub(sub === k ? null : k);
+  return (
+    <Sheet open onClose={close} title={t.title} className={'tm-m' + (done ? ' tm-m--done' : '')}>
+      <div className="tm">
+        <p className="tm-meta">{meta}</p>
         {ev && !done && (
           <ClockPair key={`${ev.start}-${ev.duration}`} from={ev.start} dur={ev.duration} onChange={(s0, d0) => api.moveTo(t.id, t.date!, s0, { duration: d0 })} />
         )}
@@ -128,54 +90,62 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
             <span>Trùng giờ với “{hit[0].title}” {fmtClock(hit[0].start)}{hit.length > 1 ? ` và ${hit.length - 1} việc khác` : ''}</span>
           </p>
         )}
-        {hit.length > 0 && (
-          <button type="button" className="lc-mbig" onClick={run(() => api.pushDown(t.id))}>
-            <Icon name="chevD" />
-            Đẩy việc sau xuống
-          </button>
-        )}
-        {missed && !done && (
-          <button type="button" className="lc-mbig" onClick={run(() => api.rescueOne(t.id))}>
-            <Icon name="clock" />
-            Dời vào giờ trống
-          </button>
-        )}
-        {/* chuẩn form 20/12: một nút chính lớn (Tập trung) khi không có việc gấp hơn (lỡ, trùng giờ),
-            rồi hàng nút phụ icon trên chữ ngắn, không còn chữ bị cắt "Dời…" */}
-        {!done && !missed && hit.length === 0 && (
-          <button type="button" className="lc-mgo" onClick={run(() => api.focus(t))}>
-            <Icon name="play" />
-            Tập trung
-          </button>
-        )}
-        <div className="lc-m3">
-          <button type="button" onClick={run(() => api.toggleDone(t.id))}><Icon name="check" />{done ? 'Mở lại' : 'Xong'}</button>
-          {timed && <button type="button" onClick={() => api.setSheet({ k: 'move', id: t.id })}><Icon name="arrow" />Dời</button>}
-          {timed && <button type="button" onClick={() => api.unplace(t.id) && close()}><Icon name="inbox" />Chưa xếp</button>}
-          {!done && (missed || hit.length > 0) && <button type="button" onClick={run(() => api.focus(t))}><Icon name="play" />Tập trung</button>}
+        <div className={'tm-main' + (acts.length === 3 ? ' tm-main--3' : '')}>
+          {main && <button type="button" className="tm-cta" onClick={main[2]}><HI name={main[0]} size={18} /><span>{main[1]}</span></button>}
+          {acts.map(([ic, name, fn]) => (
+            <button key={name} type="button" className="tm-act" onClick={fn}><HI name={ic} size={18} /><span>{name}</span></button>
+          ))}
         </div>
-        <div className="lc-opts">
-          <button type="button" className="lc-opt" onClick={() => api.setSheet({ k: 'edit', id: t.id })}>
-            <Icon name="pen" />
-            <span className="l">Sửa chi tiết</span>
-            <Icon name="chevR" />
-          </button>
-          <button type="button" className="lc-opt danger" onClick={() => api.remove(t.id)}>
-            <Icon name="trash" />
-            <span className="l">{repeat && !done ? 'Xóa…' : 'Xóa'}</span>
-            <Icon name="chevR" />
-          </button>
+        <MenuRow icon="edit" label="Sửa chi tiết" onClick={() => api.setSheet({ k: 'edit', id: t.id })} />
+        <LabelRow
+          labels={data.labels}
+          value={t.labelId}
+          open={sub === 'label'}
+          onToggle={toggle('label')}
+          onPick={(lid) => {
+            setSub(null);
+            if (lid !== t.labelId) api.setLabel(t.id, lid);
+          }}
+        />
+        {more && (
+          <ExpandRow icon="list" label="Thêm chi tiết" value={more} open={sub === 'more'} onToggle={toggle('more')} kind="more">
+            {subs.length > 0 && (
+              <div className="lc-subs">
+                <h4>Các bước nhỏ</h4>
+                {subs.map((s) => (
+                  <button key={s.id} type="button" role="checkbox" aria-checked={s.done} className={'lc-sub' + (s.done ? ' done' : '')} onClick={() => api.toggleSubtask(t.id, s.id)}>
+                    <span aria-hidden="true">{s.done ? '✓' : ''}</span>
+                    {s.title}
+                  </button>
+                ))}
+              </div>
+            )}
+            {links.map((lk, i) => (
+              <a key={i} className="lc-link" href={lk.url} target="_blank" rel="noopener noreferrer">
+                <Icon name="link" /> {displayLinkTitle(lk)}
+              </a>
+            ))}
+            {repeat && <MoveRepeatEditor key={t.id} taskId={t.id} onDone={close} />}
+          </ExpandRow>
+        )}
+        <div className="tm-tools">
+          {timed && <MenuTool icon="box" label="Chưa xếp" onClick={() => api.unplace(t.id) && close()} />}
+          {timed && !repeat && <MenuTool icon="clock" label="Bỏ giờ" full="Bỏ giờ, giữ ngày" onClick={() => api.unplace(t.id, true) && close()} />}
+          {repeat && !done && <MenuTool icon="next" label="Bỏ buổi" full="Bỏ buổi này" onClick={run(() => useStore.getState().removeTask(t.id))} />}
+          {repeat && series && <MenuTool icon="x" label="Dừng lặp" onClick={run(() => useStore.getState().stopRepeat(series.id))} />}
+          <MenuTool icon="copy" label="Nhân bản" full="Nhân bản sang mai" onClick={run(() => api.duplicate(t.id))} />
+          <MenuTool icon="trash" label={repeat && !done ? 'Xóa…' : 'Xóa'} bad onClick={() => api.remove(t.id)} />
         </div>
-        {moreBlock}
-      </Sheet>
-    );
-  }
+      </div>
+    </Sheet>
+  );
 }
 
 /* ---------- Dời… (không cần kéo) ---------- */
+/** Máy tính và điện thoại cùng một danh sách: lựa chọn bên trái, giờ mới bên phải.
+ *  "Chọn giờ khác…" mở các giờ trống, sớm/muộn 15 phút, hôm trước/sau. */
 function MoveSheet({ L, id }: { L: Lich; id: string }) {
   const { api, td, now } = L;
-  const mobile = useMedia(MOBILE_Q);
   const [more, setMore] = useState(false);
   const t = L.tasksById.get(id);
   if (!t?.date || t.start === undefined) return null;
@@ -184,19 +154,9 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
     close();
     api.moveTo(id, date, start, { focus: true });
   };
-  const others = L.blockedOn(t.date).filter((e) => e.id !== id);
-  const gaps = freeGaps(others, t.date, td, now).filter((g) => g.end - g.start >= t.duration).slice(0, 4);
   const base = t.date < td ? td : t.date;
-  const nf = nextFreeIn(L.blockedOn(base).filter((e) => e.id !== id), base, td, now, t.duration);
-  const tm = addDays(base, 1);
-  const rows: Array<[IconName, string, number, number]> = [
-    ['chevU', 'Sớm 15 phút', 0, -15],
-    ['chevD', 'Muộn 15 phút', 0, 15],
-    ['chevL', 'Hôm trước', -1, 0],
-    ['chevR', 'Hôm sau', 1, 0],
-  ];
-  if (mobile && !more) {
-    // điện thoại (mockup mobile-goi ?s=doi): một danh sách 5 lựa chọn có giá trị bên phải; sớm/muộn 15 phút, hôm trước/sau nằm ở "Chọn giờ khác…"
+  if (!more) {
+    const nf = nextFreeIn(L.blockedOn(base).filter((e) => e.id !== id), base, td, now, t.duration);
     const at = (d: IsoDate, m: number) => (d === td ? fmtClock(m) : `${dayWord(d, td, wk(d))} ${fmtClock(m)}`);
     const ahead = base === td ? Math.ceil((now + 15) / 5) * 5 : t.start + 15;
     const tonight = 21 * 60;
@@ -204,7 +164,7 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
     if (nf !== null) opts.push(['clock', 'Giờ trống kế tiếp', at(base, nf), () => go(base, nf), true]);
     if (ahead + t.duration <= 1440) opts.push(['arrow', '15 phút sau', at(base, ahead), () => go(base, ahead)]);
     if (tonight + t.duration <= 1440 && (base !== td || tonight > now)) opts.push(['moon', base === td ? 'Tối nay' : `Tối ${dayWord(base, td, wk(base)).toLowerCase()}`, fmtClock(tonight), () => go(base, tonight)]);
-    opts.push(['sun', 'Ngày mai', fmtClock(t.start), () => go(tm, t.start!)]);
+    opts.push(['sun', base === td ? 'Ngày mai' : 'Hôm sau', at(addDays(base, 1), t.start), () => go(addDays(base, 1), t.start!)]);
     return (
       <Sheet open onClose={close} title="Dời việc" className="lc-move-m">
         <p className="lc-of lc-of--1" title={t.title}>
@@ -227,19 +187,18 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
       </Sheet>
     );
   }
+  const gaps = freeGaps(L.blockedOn(t.date).filter((e) => e.id !== id), t.date, td, now).filter((g) => g.end - g.start >= t.duration).slice(0, 4);
+  const rows: Array<[IconName, string, number, number]> = [
+    ['chevU', 'Sớm 15 phút', 0, -15],
+    ['chevD', 'Muộn 15 phút', 0, 15],
+    ['chevL', 'Hôm trước', -1, 0],
+    ['chevR', 'Hôm sau', 1, 0],
+  ];
   return (
     <Sheet open onClose={close} title="Dời việc">
       <p className="lc-of" title={t.title}>
         {t.title}
       </p>
-      <div className="lc-grid2">
-        {rows.map(([ic, label, dd, mm]) => (
-          <button key={label} type="button" className="lc-pill" onClick={() => go(addDays(t.date!, dd), Math.max(0, Math.min(1440 - t.duration, t.start! + mm)))}>
-            <Icon name={ic} />
-            {label}
-          </button>
-        ))}
-      </div>
       <h4 className="lc-h">Giờ trống</h4>
       <div className="lc-slots">
         {gaps.length ? (
@@ -252,10 +211,14 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
           <p className="lc-quiet">Ngày này không còn khoảng trống đủ {fmtDuration(t.duration)}.</p>
         )}
       </div>
-      <h4 className="lc-h">Nhanh</h4>
-      <div className="lc-acts">
-        {nf !== null && <Choice icon="clock" title="Giờ trống kế tiếp" hint={`${dayWord(base, td, wk(base))} ${fmtClock(nf)}`} onClick={() => go(base, nf)} />}
-        <Choice icon="sun" title="Dời sang mai" hint={`${dayWord(tm, td, wk(tm))}, giữ giờ ${fmtClock(t.start)}`} onClick={() => go(tm, t.start!)} />
+      <h4 className="lc-h">Nhích từ {fmtClock(t.start)}</h4>
+      <div className="lc-grid2">
+        {rows.map(([ic, label, dd, mm]) => (
+          <button key={label} type="button" className="lc-pill" onClick={() => go(addDays(t.date!, dd), Math.max(0, Math.min(1440 - t.duration, t.start! + mm)))}>
+            <Icon name={ic} />
+            {label}
+          </button>
+        ))}
       </div>
     </Sheet>
   );

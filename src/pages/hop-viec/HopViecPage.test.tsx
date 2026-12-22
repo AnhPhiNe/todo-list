@@ -116,7 +116,7 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     renderPage();
     if (mobile) {
       fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Từng việc' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
     } else fireEvent.click(screen.getByRole('button', { name: 'Dọn' }));
     expect(screen.getByRole('heading', { level: 3, name: 'Việc cũ A' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: '5' });

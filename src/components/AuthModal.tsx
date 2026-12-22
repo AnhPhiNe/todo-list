@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { isInAppBrowser } from '../lib/supabase';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
-import { Icon } from './Icon';
-import { useDialogFocus } from './useDialogFocus';
+import { Sheet } from '../ui/Sheet';
 import './auth-modal.css';
 
 export function GoogleMark() {
@@ -27,7 +26,6 @@ export function AuthModal() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const dialog = useDialogFocus(open, close);
 
   const inApp = isInAppBrowser();
 
@@ -63,60 +61,48 @@ export function AuthModal() {
   };
 
   return (
-    <div
-      className="nscrim show"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-    >
-      <div ref={dialog} className="nmod nmod-sm auth2" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Đăng nhập Nhịp">
-        <div className="auth2-h">
-          <h3>Lưu và đồng bộ</h3>
-          <button type="button" className="nx" onClick={close} aria-label="Đóng">
-            <Icon name="x" />
-          </button>
-        </div>
-
-        <div className="auth2-b">
-          {/* hình máy tính ⇄ điện thoại nói thay ba dòng giải thích (chuẩn form 20/12) */}
-          <div className="auth2-sync" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="10" rx="1.5" /><path d="M2.5 18.5h19" /></svg>
-            <svg viewBox="0 0 44 20" className="ar"><path d="M4 7h34l-5-4M40 13H6l5 4" /></svg>
-            <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.2" /><path d="M11 18h2" /></svg>
-          </div>
-          <p className="auth2-lead">Việc, lịch, thói quen theo bạn trên mọi máy.</p>
-
-          {inApp && (
-            <div className="auth2-warn" role="note">
-              <p>
-                Google thường chặn đăng nhập trong trình duyệt của mạng xã hội. Bấm <b>••• → Mở bằng Safari / Chrome</b>.
-              </p>
-              <button type="button" className="u-btn u-btn--text" onClick={() => void copyLink()}>
-                {copied ? 'Đã sao chép ✓' : 'Sao chép đường dẫn'}
-              </button>
-            </div>
-          )}
-
-          {err && <div className="auth-err">{err}</div>}
-
-          {configured ? (
+    <Sheet
+      open
+      onClose={close}
+      title="Lưu và đồng bộ"
+      className="auth2"
+      mid={460}
+      footer={
+        configured ? (
+          <>
             <button type="button" className="auth2-google" disabled={busy} aria-busy={busy} onClick={() => void handleGoogle()}>
               <GoogleMark />
               <span>{busy ? 'Đang chuyển tới Google…' : 'Tiếp tục với Google'}</span>
             </button>
-          ) : (
-            <p className="auth2-local">{import.meta.env.DEV ? 'Chế độ cục bộ: chưa gắn Supabase.' : 'Đồng bộ chưa sẵn sàng. Dữ liệu vẫn được lưu trên máy này.'}</p>
-          )}
+            <button type="button" className="auth2-cancel" onClick={close}>
+              Hủy
+            </button>
+          </>
+        ) : undefined
+      }
+    >
+      <p className="auth2-lead">Việc, lịch, thói quen theo bạn trên mọi máy. Dữ liệu trên máy này được giữ nguyên.</p>
 
-          <p className="auth2-tiny">
-            Dữ liệu trên máy này được giữ nguyên.
-            <br />
-            <a href="/chinh-sach-rieng-tu">Riêng tư</a>
-            {' · '}
-            <a href="/dieu-khoan">Điều khoản</a>
+      {inApp && (
+        <div className="auth2-warn" role="note">
+          <p>
+            Google thường chặn đăng nhập trong trình duyệt của mạng xã hội. Bấm <b>••• → Mở bằng Safari / Chrome</b>.
           </p>
+          <button type="button" className="u-btn u-btn--text" onClick={() => void copyLink()}>
+            {copied ? 'Đã sao chép ✓' : 'Sao chép đường dẫn'}
+          </button>
         </div>
-      </div>
-    </div>
+      )}
+
+      {err && <div className="auth-err" role="alert">{err}</div>}
+
+      {!configured && <p className="auth2-local">{import.meta.env.DEV ? 'Chế độ cục bộ: chưa gắn Supabase.' : 'Đồng bộ chưa sẵn sàng. Dữ liệu vẫn được lưu trên máy này.'}</p>}
+
+      <p className="auth2-tiny">
+        <a href="/chinh-sach-rieng-tu">Riêng tư</a>
+        {' · '}
+        <a href="/dieu-khoan">Điều khoản</a>
+      </p>
+    </Sheet>
   );
 }

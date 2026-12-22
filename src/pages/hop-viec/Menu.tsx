@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Sheet } from '../../ui/Sheet';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
-import { HI } from './icons';
+import { HI, type HIconName } from './icons';
 
 export interface MenuItem {
   label: string;
@@ -9,6 +9,10 @@ export interface MenuItem {
   disabled?: boolean;
   pressed?: boolean;
   sep?: boolean;
+  /** biểu tượng đầu dòng (bảng trên điện thoại) */
+  icon?: HIconName;
+  /** cách xem: gom thành ô chọn ở đầu bảng, tách khỏi các thao tác */
+  view?: boolean;
 }
 
 /** Menu "⋯" nhỏ: nút tròn mở danh sách chữ, Esc hoặc bấm ra ngoài thì đóng. */
@@ -42,11 +46,20 @@ export function MoreMenu({ items, label = 'Thêm thao tác', title = 'Hộp vi�
       </button>
       {open && mobile && (
         <Sheet open onClose={() => setOpen(false)} title={title} className="hv-bulk-sheet">
+          {items.some((it) => it.view) && (
+            <div className="tf-opts hv-viewopts" role="group" aria-label="Cách xem">
+              {items.filter((it) => it.view).map((it) => (
+                <button key={it.label} type="button" disabled={it.disabled} aria-pressed={!!it.pressed} onClick={() => { setOpen(false); it.onClick(); }}>
+                  {it.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="hv-opts">
-            {items.map((it, i) => (
-              <button key={i} type="button" role="menuitem" className="hv-opt" disabled={it.disabled} aria-pressed={it.pressed} onClick={() => { setOpen(false); it.onClick(); }}>
+            {items.filter((it) => !it.view).map((it) => (
+              <button key={it.label} type="button" role="menuitem" className="hv-opt" disabled={it.disabled} onClick={() => { setOpen(false); it.onClick(); }}>
+                {it.icon && <HI name={it.icon} size={22} />}
                 <span style={{ flex: 1 }}>{it.label}</span>
-                {it.pressed && <HI name="check" size={18} />}
               </button>
             ))}
           </div>

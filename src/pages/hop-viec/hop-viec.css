@@ -450,3 +450,9 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 }
 /* 21/12: "Quá hạn" cũng là chữ thường như hạn chót (luật .hv-due.bad cũ còn sót nền và viền vuông) */
 .hv-due.bad,.hv-mini .hv-due.bad{padding:0;border-radius:0;background:none;box-shadow:none}
+
+/* mở Trợ lý cạnh trang (body.ap-open): phần còn lại không đủ hai cột thì ẩn cột phải, danh sách lấy hết bề ngang */
+@media (min-width:1360px) and (max-width:1740px){
+  body.ap-open .hv{grid-template-columns:minmax(0,1fr)}
+  body.ap-open .hv-side{display:none}
+}

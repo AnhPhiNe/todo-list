@@ -104,18 +104,18 @@ export function Head({ h, onManage }: Props) {
   const items: MenuItem[] = [];
   const stale = xem === 'cho' ? staleTasks(h.pending, h.today).length : 0;
   if (xem === 'cho' && mobile && stale > 0 && view !== 'don') {
-    items.push({ label: `Dọn ${stale} việc chưa đụng`, onClick: () => setView('don') });
+    items.push({ label: `Dọn ${stale} việc chưa đụng`, icon: 'cards', onClick: () => setView('don') });
   }
   if (xem === 'cho') {
     if (mobile) {
-      items.push({ label: 'Danh sách', onClick: () => setView('list'), pressed: view !== 'don' }, { label: 'Từng việc', onClick: () => setView('don'), pressed: view === 'don', disabled: !h.pending.length });
+      items.push({ label: 'Danh sách', view: true, onClick: () => setView('list'), pressed: view !== 'don' }, { label: 'Từng việc', view: true, onClick: () => setView('don'), pressed: view === 'don', disabled: !h.pending.length });
     }
-    items.push({ label: h.isSelecting ? 'Thôi chọn nhiều' : 'Chọn nhiều', onClick: () => (h.isSelecting ? h.clearSel() : h.setSelecting(true)), disabled: !h.pending.length || view === 'don' });
+    items.push({ label: h.isSelecting ? 'Thôi chọn nhiều' : 'Chọn nhiều', icon: 'check', onClick: () => (h.isSelecting ? h.clearSel() : h.setSelecting(true)), disabled: !h.pending.length || view === 'don' });
   }
-  if (xem === 'cho' && mobile && h.pending.length) items.push({ label: h.filter.label ? 'Đổi nhãn đang lọc' : 'Lọc theo nhãn', onClick: () => lab[1](true) });
-  items.push({ label: 'Quản lý nhãn', onClick: onManage });
-  items.push({ label: 'Nhịp xếp giúp', onClick: h.askPlan, disabled: !h.pending.length, sep: true });
-  if (mobile) items.push({ label: 'Hoàn tác', onClick: undo, disabled: !canUndo });
+  if (xem === 'cho' && mobile && h.pending.length) items.push({ label: h.filter.label ? 'Đổi nhãn đang lọc' : 'Lọc theo nhãn', icon: 'search', onClick: () => lab[1](true) });
+  items.push({ label: 'Quản lý nhãn', icon: 'tag', onClick: onManage });
+  items.push({ label: 'Nhịp xếp giúp', icon: 'cal', onClick: h.askPlan, disabled: !h.pending.length, sep: true });
+  if (mobile) items.push({ label: 'Hoàn tác', icon: 'undo', onClick: undo, disabled: !canUndo });
 
   return (
     <header className="hv-head">

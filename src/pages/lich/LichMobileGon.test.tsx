@@ -35,15 +35,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Lịch trên điện thoại: Dời việc', () => {
-  it('hiện 5 lựa chọn một danh sách; Ngày mai dời sang hôm sau và giữ giờ', async () => {
+  it('hiện 5 lựa chọn một danh sách; Hôm sau dời một ngày và giữ giờ', async () => {
     load([mk('a', { title: 'Việc A', start: 600, duration: 60 })]);
     const user = userEvent.setup();
     renderLich();
     openDetail('a');
     await user.click(screen.getByRole('button', { name: /^Dời$/ }));
     const dlg = within(screen.getByRole('dialog', { name: 'Dời việc' }));
-    for (const n of [/Giờ trống kế tiếp/, /15 phút sau/, /Tối/, /Ngày mai/, /Chọn giờ khác/]) expect(dlg.getByRole('button', { name: n })).toBeInTheDocument();
-    await user.click(dlg.getByRole('button', { name: /Ngày mai/ }));
+    for (const n of [/Giờ trống kế tiếp/, /15 phút sau/, /Tối/, /Hôm sau/, /Chọn giờ khác/]) expect(dlg.getByRole('button', { name: n })).toBeInTheDocument();
+    await user.click(dlg.getByRole('button', { name: /Hôm sau/ }));
     expect(tk('a').date).toBe(addDays(TOMORROW(), 1));
     expect(tk('a').start).toBe(600);
   });

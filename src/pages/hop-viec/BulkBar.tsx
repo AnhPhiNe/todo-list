@@ -47,7 +47,7 @@ export function BulkBar({ h }: { h: Hop }) {
   return (
     <>
     {pick && n > 0 && (
-      <div className="hv-bulk-pick" role="group" aria-label={pick === 'label' ? `Đổi nhãn cho ${n} việc` : `Đặt ngày làm cho ${n} việc`}>
+      <div className="hv-bulk-pick" data-pick={pick} role="group" aria-label={pick === 'label' ? `Đổi nhãn cho ${n} việc` : `Đặt ngày làm cho ${n} việc`}>
         {pick === 'label'
           ? h.data.labels.map((l) => (
               <button key={l.id} type="button" onClick={finish(() => patchTasks(ids, { labelId: l.id }, `Đã đổi nhãn ${n} việc`))}>

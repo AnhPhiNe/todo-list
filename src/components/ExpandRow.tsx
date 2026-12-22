@@ -14,8 +14,8 @@ export function ExpandRow({ icon, label, value, open, onToggle, children, kind =
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
-  /** opts: lưới 3 cột, chọn = nền nhạt; labels: lưới 2 cột chấm màu + tên, chọn = nền theo màu nhãn + dấu tích */
-  kind?: 'opts' | 'labels';
+  /** opts: lưới 3 cột, chọn = nền nhạt; labels: lưới 2 cột chấm màu + tên, chọn = nền theo màu nhãn + dấu tích; more: nội dung tự do */
+  kind?: 'opts' | 'labels' | 'more';
 }) {
   const id = useId();
   return (

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { buildShortcuts } from '../lib/shortcuts';
-import { Icon } from './Icon';
+import { Sheet } from '../ui/Sheet';
 import { startGuide } from '../lib/onboarding';
 
 /** Danh sách phím đọc từ bộ đăng ký (lib/shortcuts.ts), không ghi tay ở đây. */
@@ -18,47 +18,39 @@ function useGroups(): Array<{ title: string; rows: Array<[string, string]> }> {
 
 export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const GROUPS = useGroups();
-  if (!open) return <div className="nscrim" />;
   return (
-    <div
-      className="nscrim show"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Phím tắt"
+      className="keys-sheet"
+      mid={560}
+      footer={
+        <button
+          type="button"
+          className="keys-guide"
+          onClick={() => {
+            startGuide();
+            onClose();
+          }}
+        >
+          Xem lại Bắt đầu
+        </button>
+      }
     >
-      <div className="nmod nmod-keys" role="dialog" aria-modal="true" aria-label="Phím tắt">
-        <div className="nmod-h">
-          <h3>Phím tắt</h3>
-          <button type="button" className="nx" onClick={onClose} aria-label="Đóng">
-            <Icon name="x" />
-          </button>
-        </div>
-        <div className="nmod-b">
-          <button
-            type="button"
-            className="nmod-guide"
-            onClick={() => {
-              startGuide();
-              onClose();
-            }}
-          >
-            Xem lại Bắt đầu
-          </button>
-          {GROUPS.map((g) => (
-            <div key={g.title} className="nmod-sec">
-              <div className="nmod-k">{g.title}</div>
-              {g.rows.map(([k, d]) => (
-                <div key={k + d} className="nset-row" style={{ padding: '7px 8px' }}>
-                  <div>
-                    <b style={{ fontWeight: 600 }}>{d}</b>
-                  </div>
-                  <kbd style={{ font: '700 12px var(--fb)', background: 'rgba(255,255,255,.16)', borderRadius: 6, padding: '3px 8px', whiteSpace: 'nowrap' }}>{k}</kbd>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+      {GROUPS.map((g) => (
+        <section key={g.title} className="keys-sec">
+          <h3>{g.title}</h3>
+          <dl>
+            {g.rows.map(([k, d]) => (
+              <div key={k + d}>
+                <dt>{d}</dt>
+                <dd><kbd>{k}</kbd></dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </Sheet>
   );
 }
