@@ -10,9 +10,9 @@ export function taskLinkDate(params: URLSearchParams): string | null {
 export function taskLink(task: Task): string {
   const query = new URLSearchParams({ editTask: task.id });
   if (task.status === 'done' || task.status === 'later') {
-    query.set('tab', task.status);
+    query.set('xem', task.status === 'done' ? 'da-xong' : 'de-sau');
     query.set('id', task.id);
-    return `/de-sau?${query}`;
+    return `/hop-viec?${query}`;
   }
   if (task.status === 'scheduled' && task.date) {
     query.set('v', 'd');

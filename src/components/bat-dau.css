@@ -1,0 +1,44 @@
+/* Nhịp · "Bắt đầu" ở Hôm nay: một dòng chữ nhỏ không khung dưới "N/M việc đã xong", chạm mở bảng 4 bước. Giá trị theo mockup bat-dau-a / bat-dau-bang. */
+.bdLine{display:flex;align-items:center;flex-wrap:wrap;gap:0 2px;align-self:flex-start;max-width:100%;min-height:44px;margin:0 0 0 -8px;font-size:14.5px;color:#e6dcee;text-shadow:var(--hn-shadow,none)}
+.bdLine>button{font:inherit;color:inherit;background:none;border:0;box-shadow:none;text-shadow:none;cursor:pointer}
+.bdOpen{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;border-radius:8px;white-space:nowrap}
+.bdOpen i{font-style:normal;color:#ffffff66}
+.bdOpen b{font-weight:650;color:var(--acc)}
+.bdOpen svg{width:15px;height:15px;flex:none;color:var(--acc)}
+.bdOpen:hover,.bdX:hover{background:#ffffff12}
+.bdDone{padding:0 8px;font-weight:500}
+.bdX{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border-radius:8px;color:#d0c6dd}
+.bdX svg{width:16px;height:16px}
+.bdLine>:is(button,a):focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+
+/* bảng 4 bước: thẻ nhỏ giữa màn ở máy tính, bảng đáy ở điện thoại (Sheet lo phần đó) */
+.u-scrim:has(> .bd-sheet){justify-content:center;align-items:center}
+.u-sheet.bd-sheet:not(.u-sheet--m){width:520px;height:auto;max-height:88vh;border-radius:16px;box-shadow:inset 0 0 0 1px var(--panelEdge),0 18px 40px -18px #000c;overflow:hidden}
+.bd-sheet .u-sheet-b{gap:0}
+.bdSub{margin:0 0 12px;font-size:15px;line-height:1.5;color:var(--dim)}
+.bdSub b{color:var(--ink);font-weight:600}
+.bdSteps{margin:0;padding:0;list-style:none}
+.bdSteps li{display:flex;align-items:center;gap:14px;min-height:60px;border-bottom:1px solid var(--hair)}
+.bdSteps .mk{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;box-shadow:inset 0 0 0 1.5px #ffffff66;color:var(--accInk)}
+.bdSteps .mk svg{width:16px;height:16px;stroke-width:3;display:none}
+.bdSteps .done .mk{background:var(--acc);box-shadow:none}
+.bdSteps .done .mk svg{display:block}
+.bdSteps .t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.bdSteps .t b{font-weight:600;font-size:16.5px}
+.bdSteps .t small{font-size:13.5px;color:var(--dim)}
+.bdSteps .done .t b{color:#d0c6dd;font-weight:500;text-decoration:line-through;text-decoration-color:#ffffff55}
+.bdSteps button{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--acc);font:650 15.5px var(--sans);white-space:nowrap;cursor:pointer}
+.bdSteps button svg{width:15px;height:15px}
+.bdSteps button:hover,.bdAsk:hover{background:#ffffff14}
+.bdAsk{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;margin-top:8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--dim);font:500 15px var(--sans);cursor:pointer}
+.bdAsk svg{width:16px;height:16px}
+.bd-sheet .bdHideB{color:var(--ink)}
+@media (max-width:420px){.bd-sheet .u-sheet-f{flex-wrap:wrap}}
+
+/* điện thoại: dải Bắt đầu một dòng, ✕ luôn nằm cuối dòng (không rớt xuống hàng dưới khi tên bước dài, kể cả ở 320px) */
+@media (max-width:900px){
+  .bdLine{flex-wrap:nowrap;align-self:stretch;margin-right:-6px}
+  .bdOpen{min-width:0;flex:0 1 auto}
+  .bdOpen b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .bdX{margin-left:auto}
+}

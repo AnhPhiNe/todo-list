@@ -1,0 +1,69 @@
+/* Nhịp · Cảnh theo giờ: token màu theo cảnh, tranh nền (SceneArt), chữ, bảng màu nhận diện và tâm trạng.
+ * Giá trị lấy từ mockup Bên hồ chiều (reports/ben-ho-chieu/ngay/canh-chung.css), đã đo lại trong trình duyệt.
+ * Không còn --acc2 và --glow: không đổ màu chuyển, không phát sáng.
+ *   --acc / --accInk   màu nhấn và chữ đặt trên nền màu nhấn — MỘT màu mơ chung mọi cảnh (chốt 20/12):
+ *                      nút chính, mục đang chọn, vòng tích. Cảnh chỉ đổi nền, khung, viền, lớp phủ.
+ *   --panel / --panelEdge  tấm kính sau danh sách, lưới, bảng nổi và viền trong 1px
+ *   --scrim            màu phủ dưới chân tranh để chữ nổi
+ */
+:root,:root[data-canh=sunset]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#171c4294;--panelEdge:#ffe7c81f;--scrim:#120f2e}
+:root[data-canh=dawn]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#2a1f3fa3;--panelEdge:#ffd9e21f;--scrim:#24183a}
+:root[data-canh=day]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1b2a48bf;--panelEdge:#ffffff26;--scrim:#16243f}
+:root[data-canh=rain]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1c2533ad;--panelEdge:#dcebff1f;--scrim:#141c28}
+:root[data-canh=night]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#0f14339e;--panelEdge:#dfe6ff1a;--scrim:#070a1f}
+
+/* chữ và đường kẻ (đo trên hop-viec-moi.html và muc-tieu-moi.html) */
+:root{--ink:#fff9ef;--soft:#d9cfe2;--dim:#b3a8c4;--hair:#ffe7c81c;--serif:'Newsreader',Georgia,serif;--sans:'DM Sans','Segoe UI',sans-serif;
+  /* bí danh: token cũ trong khung.css trỏ sang token mới để trang cũ không vỡ */
+  --tx2:var(--soft);--tx3:var(--dim);--line:var(--hair);--line2:#ffe7c833}
+
+/* bảng màu nhận diện (nhãn, mục tiêu, thói quen) */
+:root{--id-1:#8fb8ff;--id-2:#7fd6b8;--id-3:#f4cf6b;--id-4:#f6a07e;--id-5:#b79cf2;--id-6:#f28fb8}
+/* bảng màu tâm trạng 0 đến 4: Mệt, Hơi chán, Bình thường, Ổn, Tuyệt */
+:root{--mood-0:#7f8fe0;--mood-1:#78c2d6;--mood-2:#9fd39a;--mood-3:#f4cf6b;--mood-4:#f6a07e}
+
+html[data-canh] body{background:var(--scrim)}
+/* chữ trên tranh: bóng mềm để đọc được ở mọi cảnh */
+.u-shadow,.page .ph h1{text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 22px color-mix(in srgb,var(--scrim) 80%,transparent)}
+
+/* ---------- SceneArt: lớp tranh + lớp phủ ---------- */
+.sa{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:var(--scrim)}
+.sa-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:88% 50%;display:block;user-select:none}
+.sa-pic.sa-in{animation:saIn .7s ease-out both}
+.sa-pic.sa-out{animation:saOut .7s ease-out both}
+@keyframes saIn{from{opacity:0}to{opacity:1}}
+@keyframes saOut{from{opacity:1}to{opacity:0}}
+.sa-shade{position:absolute;inset:0;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 30%,transparent) 0,color-mix(in srgb,var(--scrim) 10%,transparent) 120px,color-mix(in srgb,var(--scrim) 55%,transparent) 300px,color-mix(in srgb,var(--scrim) 82%,transparent) 560px,color-mix(in srgb,var(--scrim) 90%,transparent) 100%)}
+.sa[data-canh=day] .sa-shade{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 45%,transparent) 0,color-mix(in srgb,var(--scrim) 30%,transparent) 140px,color-mix(in srgb,var(--scrim) 68%,transparent) 300px,color-mix(in srgb,var(--scrim) 88%,transparent) 560px)}
+@media (max-width:840px){.sa-pic{object-position:86% 100%}}
+@media (prefers-reduced-motion:reduce){.sa-pic.sa-in,.sa-pic.sa-out{animation:none}}
+
+/* ---------- SceneArt: bố cục Hôm nay (lớp phủ ngang cho chữ bên trái) và màn Chào ---------- */
+.sa[data-v=today]{background:#10162e}
+.sa[data-v=today] .sa-shade{background:
+  linear-gradient(90deg,#0a0f2b59 0,#0b102e8c 244px,#10173880 calc(244px + 16%),#15183a40 44%,#1518380f 58%,transparent 68%),
+  linear-gradient(180deg,transparent 58%,#1218342e 74%,#0f1530b8 92%,#0d1330e6 100%)}
+.sa[data-v=today][data-canh=day] .sa-shade,.sa[data-v=today][data-canh=dawn] .sa-shade{background:
+  linear-gradient(90deg,#0c1530a6 0,#0d1832b3 244px,#12203cad calc(244px + 18%),#1a28456b 46%,#1a284514 60%,transparent 70%),
+  linear-gradient(180deg,transparent 58%,#121a3433 74%,#0f1830bd 92%,#0d1530eb 100%)}
+.sa[data-v=today][data-canh=rain] .sa-shade{background:
+  linear-gradient(90deg,#0b122b80 0,#0c132e99 244px,#12193a80 calc(244px + 16%),#1518383d 44%,transparent 64%),
+  linear-gradient(180deg,transparent 58%,#121834 74%,#0f1530c0 92%,#0d1330e6 100%)}
+@media (max-width:840px){
+  /* tranh chiếm 72% phía trên, ghim phải để thấy ngôi nhà; phần dưới tan vào nền */
+  .sa[data-v=today] .sa-pic{height:72%;object-position:91.8% 0}
+  .sa[data-v=today] .sa-shade{background:linear-gradient(#10162bc9,#1818318f 23%,transparent 40%,transparent 58%,#12182bd9 80%,#141a30e6)}
+  .sa[data-v=today][data-canh=day] .sa-shade,.sa[data-v=today][data-canh=dawn] .sa-shade{background:linear-gradient(#0e1a34d9,#14203c99 24%,transparent 40%,transparent 56%,#121a30e6 78%,#141a30f2)}
+}
+@media (max-width:840px) and (min-aspect-ratio:7/10){.sa[data-v=today] .sa-pic{height:85%;object-position:90% -10vh}}
+/* màn Chào: tranh phủ kín, neo đáy, lớp phủ nhẹ để thẻ kính nổi lên */
+.sa[data-v=chao] .sa-pic{object-position:50% 100%}
+.sa[data-v=chao] .sa-shade{background:linear-gradient(color-mix(in srgb,var(--scrim) 48%,transparent),color-mix(in srgb,var(--scrim) 22%,transparent) 45%,color-mix(in srgb,var(--scrim) 34%,transparent))}
+@media (max-width:840px){.sa[data-v=chao] .sa-pic{object-position:86% 100%}}
+
+/* ---------- SceneFx: canvas hiệu ứng đè lên tranh, không chặn chạm ---------- */
+.sfx{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
+/* điện thoại: hiệu ứng cảnh nằm trên tranh nhưng dưới nội dung trang (.m-layer vẽ sau nên nổi lên trên) */
+.m-stage>.sfx{z-index:0}

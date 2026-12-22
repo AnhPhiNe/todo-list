@@ -1,0 +1,47 @@
+/* Tab Khác (bản gọn 21/12): hai khối danh sách đặc trên tranh. Mỗi trang một dòng hai tầng, biểu tượng
+   trong ô màu riêng để dò nhanh; chỉ một nút làm ngay (Tập trung 25′) dùng màu nhấn mơ. */
+.kh{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:4px 12px calc(96px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;color:#f4eef8;font-family:var(--sans)}
+.kh::-webkit-scrollbar{display:none}
+.kh-title{margin:6px 4px 2px;font:400 34px/1.1 var(--serif);color:#fff8ee;text-shadow:0 2px 18px color-mix(in srgb,var(--scrim) 80%,transparent)}
+
+.kh-list{list-style:none;margin:0;padding:4px 0;border-radius:16px;background:color-mix(in srgb,var(--scrim) 90%,transparent);box-shadow:inset 0 0 0 1px #ffffff14}
+.kh-li{position:relative;display:flex;align-items:center;padding-right:12px}
+/* đường ngăn mảnh, thụt vào sau biểu tượng; không kẻ dòng cuối */
+.kh-li+.kh-li::before,.kh-plain>*+*::before{content:"";position:absolute;top:0;left:62px;right:0;height:1px;background:#ffffff12}
+.kh-go{display:flex;align-items:center;gap:14px;flex:1;min-width:0;min-height:66px;padding:0 0 0 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kh-go .ic{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:color-mix(in srgb,var(--hue) 20%,transparent);color:var(--hue)}
+.kh-go .t{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.kh-go b{font-size:16px;font-weight:600;line-height:1.2}
+.kh-go small{font-size:13.5px;color:#d9cfe2;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kh-go>.i,.kh-row>.i{width:16px;height:16px;color:#aaa0bb;flex:none}
+.kh-go:active,.kh-row:active{background:#ffffff0a}
+
+.kh-start{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:40px;margin-left:10px;padding:0 14px;border:0;border-radius:10px;background:var(--acc);color:#1c2434;font:600 15px var(--sans);cursor:pointer}
+.kh-start .i{width:12px;height:12px}
+.kh-start:active{transform:scale(.97)}
+.kh-live{width:10px;height:10px;margin:0 6px 0 10px;border-radius:50%;background:var(--acc);flex:none;animation:khLive 1.6s ease-in-out infinite}
+@keyframes khLive{50%{opacity:.35}}
+
+.kh-plain{display:flex;flex-direction:column}
+.kh-plain>*{position:relative}
+.kh-row{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 12px 0 21px;border:0;background:none;color:#f4eef8;font:500 15.5px var(--sans);text-align:left;cursor:pointer}
+.kh-row>svg:first-child{flex:none;color:#d9cfe2}
+.kh-row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kh-plain>*+*::before{left:54px}
+.kh-extra{display:contents}
+.kh-extra .kh-row b{font-size:13px;color:#d9cfe2;font-weight:500}
+.kh-new{padding:1px 8px;border-radius:999px;background:var(--acc);color:#1c2434;font:600 12px var(--sans);font-style:normal}
+
+.kh-urgent{align-self:center;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:0;background:none;color:#d9cfe2;font:500 13.5px var(--sans);cursor:pointer;text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 90%,transparent)}
+.kh button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:12px}
+
+@media (max-width:350px){
+  .kh{padding-left:8px;padding-right:8px}
+  .kh-go{gap:12px;padding-left:12px}
+  .kh-li+.kh-li::before{left:58px}
+  .kh-start{padding:0 11px;margin-left:6px}
+}
+@media (prefers-reduced-motion:reduce){.kh-live{animation:none}}
+.kh-extra>.kh-row{position:relative}
+.kh-extra>.kh-row::before{content:"";position:absolute;top:0;left:54px;right:0;height:1px;background:#ffffff12}
+.kh-go .ic{background:color-mix(in srgb,var(--hue) 26%,transparent)}

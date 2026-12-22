@@ -16,102 +16,119 @@ const view = () =>
       <HabitsPage />
     </MemoryRouter>,
   );
+const habits = () => useStore.getState().data.habits;
 
-describe('Trang Thói quen (máy tính)', () => {
-  it('vòng đầu trang là tiến độ hôm nay, không còn viên chuỗi trùng', () => {
+describe('Trang Thói quen (mockup v2)', () => {
+  it('đầu trang ghi tiến độ hôm nay và tuần; danh sách theo buổi, không còn ô ngày hay mũi tên', () => {
     view();
-    const habits = useStore.getState().data.habits;
-    const done = habits.filter((h) => h.log[today()]).length;
-    const ring = screen.getByRole('progressbar', { name: 'Thói quen đã làm hôm nay' });
-    expect(ring).toHaveAttribute('aria-valuenow', String(done));
-    expect(ring).toHaveAttribute('aria-valuemax', String(habits.length));
-    expect(document.querySelector('.wbest')).toBeNull();
-    expect(document.querySelector('.gh')).not.toHaveClass('stuck');
-    expect(document.querySelector('.gh-count')).toHaveTextContent(`${habits.length} thói quen`);
+    const done = habits().filter((h) => h.log[today()]).length;
+    expect(screen.getByText(new RegExp(`Hôm nay ${done}/${habits().length}`))).toBeInTheDocument();
+    expect(document.querySelectorAll('.hrow').length).toBe(habits().length);
+    expect(document.querySelector('.wk7, .day-btn, .legend')).toBeNull();
+    expect(screen.getAllByText(/tuần này/).length).toBeGreaterThan(0);
   });
 
-  it('chú giải hiện sẵn một dòng gọn, bỏ ô thêm thói quen thừa ở cuối và thẻ Hành trình lặp lại', () => {
+  it('vòng tích bật rồi bỏ hôm nay, có aria-pressed', () => {
     view();
-    const legend = screen.getByRole('group', { name: 'Chú giải ô màu' });
-    for (const t of ['Đã làm', 'Nghỉ hợp lệ', 'Chưa làm', 'Hôm nay', 'Chưa tới']) expect(within(legend).getByText(t)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Chú giải ô màu và phím tắt' })).not.toBeInTheDocument();
-    expect(document.querySelector('.addtile')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Hành trình' })).not.toBeInTheDocument();
+    const h = habits().find((x) => !x.log[today()])!;
+    const btn = screen.getByRole('button', { name: `Đánh dấu đã làm ${h.name}` });
+    expect(btn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(btn);
+    expect(habits().find((x) => x.id === h.id)!.log[today()]).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: `Bỏ đánh dấu ${h.name}` }));
+    expect(habits().find((x) => x.id === h.id)!.log[today()]).toBeFalsy();
   });
 
-  it('nút "+ Thói quen" và phím N (keyup) mở hộp thoại kính căn giữa đầy đủ, không lọt chữ "n" vào ô Tên', () => {
+  it('nút Thói quen mới và phím N (keyup) mở form; không lọt chữ n vào ô Tên', () => {
     view();
-    const before = useStore.getState().data.habits.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Thói quen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thói quen mới' }));
     let dlg = screen.getByRole('dialog', { name: 'Thói quen mới' });
-    expect(dlg).toHaveAttribute('aria-modal', 'true');
-    expect(within(dlg).getByLabelText('Tên')).toHaveValue('');
-    expect(within(dlg).getByRole('group', { name: 'Nhãn' })).toBeInTheDocument();
-    expect(within(dlg).getByRole('group', { name: 'Số lần mỗi tuần' })).toBeInTheDocument();
+    expect(within(dlg).getByLabelText('Tên thói quen')).toHaveValue('');
+    expect(within(dlg).getByRole('group', { name: 'Số buổi mỗi tuần' })).toBeInTheDocument();
     expect(within(dlg).getByLabelText('Giờ nhắc')).toBeInTheDocument();
-    expect(within(dlg).getByLabelText('Giúp đạt mục tiêu')).toBeInTheDocument();
-    expect(useStore.getState().data.habits.length).toBe(before);
-
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Đóng' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
+    expect(within(dlg).getByRole('radiogroup', { name: 'Nhãn' })).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.keyDown(document.body, { key: 'n' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.keyUp(document.body, { key: 'n' });
     dlg = screen.getByRole('dialog', { name: 'Thói quen mới' });
-    expect(within(dlg).getByLabelText('Tên')).toHaveValue('');
+    expect(within(dlg).getByLabelText('Tên thói quen')).toHaveValue('');
   });
 
-  it('lưu từ hộp thoại: giữ đúng nhãn, xóa giờ 1 chạm và báo lỗi khi nhập giờ sai', () => {
+  it('lưu: báo lỗi giờ sai, xóa giờ một chạm, giữ nhãn đã chọn và số buổi', () => {
     view();
-    fireEvent.click(screen.getByRole('button', { name: 'Thói quen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thói quen mới' }));
     const dlg = screen.getByRole('dialog', { name: 'Thói quen mới' });
-    fireEvent.change(within(dlg).getByLabelText('Tên'), { target: { value: 'Uống đủ nước' } });
-
-    // nhập giờ sai rồi bấm Lưu ngay → báo lỗi rõ ràng
+    fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: 'Uống đủ nước' } });
     fireEvent.change(within(dlg).getByLabelText('Giờ nhắc'), { target: { value: '99:99' } });
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Thêm thói quen' }));
     expect(within(dlg).getByRole('alert')).toHaveTextContent('Giờ nhắc chưa đúng');
-
-    // bấm xóa giờ 1 chạm rồi chọn nhãn và lưu
     fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa giờ nhắc' }));
-    const labels = useStore.getState().data.labels;
-    const pick = labels.find((l) => l.id !== 'canhan')!;
-    fireEvent.click(within(within(dlg).getByRole('group', { name: 'Nhãn' })).getByRole('button', { name: pick.name }));
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
-
-    const h = useStore.getState().data.habits.find((x) => x.name === 'Uống đủ nước');
-    expect(h?.labelId).toBe(pick.id);
+    const pick = useStore.getState().data.labels.find((l) => l.id !== 'canhan')!;
+    fireEvent.click(within(within(dlg).getByRole('radiogroup', { name: 'Nhãn' })).getByRole('radio', { name: pick.name }));
+    fireEvent.click(within(within(dlg).getByRole('group', { name: 'Số buổi mỗi tuần' })).getByRole('button', { name: '3' }));
+    expect(within(dlg).getByText(/Được nghỉ/)).toHaveTextContent('4 ngày');
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Thêm thói quen' }));
+    const h = habits().find((x) => x.name === 'Uống đủ nước');
+    expect(h).toMatchObject({ labelId: pick.id, perWeek: 3 });
     expect(h?.at).toBeUndefined();
   });
 
-  it('trang trống: nút thêm thói quen nổi bật và mở cùng hộp thoại', () => {
+  it('trang trống mời thêm thói quen đầu tiên và gợi ý điền sẵn tên', () => {
     useStore.setState({ data: { ...seedData(today()), habits: [] } });
     view();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm thói quen' }));
-    expect(screen.getByRole('dialog', { name: 'Thói quen mới' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Uống đủ nước' }));
+    const dlg = screen.getByRole('dialog', { name: 'Thói quen mới' });
+    expect(within(dlg).getByLabelText('Tên thói quen')).toHaveValue('Uống đủ nước');
   });
 
-  it('cột chi tiết tích hợp Mốc kế tiếp và xác nhận xóa 2 bước ngay tại chỗ (Hoàn tác được)', () => {
+  it('chi tiết: vòng chuỗi kèm mốc, nút Xong hôm nay, tuần này tích bù, heatmap 12 tuần, Xóa hai bước và Hoàn tác', () => {
     view();
-    const first = useStore.getState().data.habits[0];
-    const countBefore = useStore.getState().data.habits.length;
+    const first = habits()[0];
+    const n = habits().length;
     const detail = screen.getByRole('complementary', { name: new RegExp(`^Chi tiết thói quen ${first.name}`) });
-    expect(within(detail).getByRole('progressbar', { name: 'Tiến độ tới mốc kế tiếp' })).toBeInTheDocument();
+    expect(within(detail).queryByRole('progressbar', { name: 'Tiến độ tới mốc kế tiếp' })).toBeNull();
+    expect(detail.querySelector('.hdHero .msLine')?.textContent).toMatch(/[Mm]ốc/);
+    expect(within(detail).getByRole('button', { name: /xong hôm nay$/i })).toBeInTheDocument();
+    expect(within(detail).getByRole('group', { name: /Tuần này/ })).toBeInTheDocument();
+    expect(within(detail).getAllByRole('button', { pressed: false }).length).toBeGreaterThan(0);
+    const grid = within(detail).getByRole('group', { name: /12 tuần gần nhất/ });
+    expect(grid.querySelectorAll('.hc').length).toBeGreaterThan(70);
+    expect(within(detail).getByText('Theo thứ')).toBeInTheDocument();
 
-    // bấm xóa lần 1 chỉ mở xác nhận 2 bước, chưa xóa ngay
-    fireEvent.click(within(detail).getByRole('button', { name: `Xóa thói quen ${first.name}` }));
-    expect(useStore.getState().data.habits).toHaveLength(countBefore);
-    const confirm = within(detail).getByRole('alertdialog', { name: 'Xác nhận xóa thói quen' });
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Giữ lại' }));
-    expect(within(detail).queryByRole('alertdialog')).toBeNull();
-    expect(useStore.getState().data.habits).toHaveLength(countBefore);
-
-    // xác nhận xóa thực sự + hoàn tác
-    fireEvent.click(within(detail).getByRole('button', { name: `Xóa thói quen ${first.name}` }));
     fireEvent.click(within(detail).getByRole('button', { name: 'Xóa thói quen' }));
-    expect(useStore.getState().data.habits).toHaveLength(countBefore - 1);
+    expect(habits()).toHaveLength(n);
+    fireEvent.click(within(within(detail).getByRole('alertdialog')).getByRole('button', { name: 'Giữ lại' }));
+    fireEvent.click(within(detail).getByRole('button', { name: 'Xóa thói quen' }));
+    fireEvent.click(within(within(detail).getByRole('alertdialog')).getByRole('button', { name: 'Xóa thói quen' }));
+    expect(habits()).toHaveLength(n - 1);
     act(() => useStore.getState().undo());
-    expect(useStore.getState().data.habits).toHaveLength(countBefore);
+    expect(habits()).toHaveLength(n);
+  });
+
+  it('tích bù một ngày đã qua ở ô heatmap', () => {
+    view();
+    const h = habits()[0];
+    const detail = screen.getByRole('complementary', { name: new RegExp(`^Chi tiết thói quen ${h.name}`) });
+    const cell = within(detail).getAllByRole('button', { name: /chưa làm \(chạm để tích bù\)/ }).find((b) => b.classList.contains('hc'))!;
+    const before = Object.values(habits()[0].log).filter(Boolean).length;
+    fireEvent.click(cell);
+    expect(Object.values(habits()[0].log).filter(Boolean).length).toBe(before + 1);
+  });
+
+  it('sửa thói quen: đổi tên, giữ lịch sử; tên rỗng báo lỗi', () => {
+    view();
+    const h = habits()[0];
+    const logBefore = { ...h.log };
+    fireEvent.click(screen.getByRole('button', { name: `Sửa thói quen ${h.name}` }));
+    const dlg = screen.getByRole('dialog', { name: 'Sửa thói quen' });
+    fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: '' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+    expect(within(dlg).getByRole('alert')).toHaveTextContent('Cần có tên');
+    fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: 'Tên mới' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+    expect(habits()[0].name).toBe('Tên mới');
+    expect(habits()[0].log).toEqual(logBefore);
   });
 });

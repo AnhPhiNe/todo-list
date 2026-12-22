@@ -1,0 +1,313 @@
+/* Nhịp · Tập trung (mockup Tập trung v2, 16/12/2026). Dùng chung máy tính và điện thoại.
+ * Phẳng: không viên, không gradient, không phát sáng trên nút. Màu theo cảnh: --acc, --accInk, --ink, --soft, --dim, --scrim. */
+.fcv{flex:1;min-height:0;display:flex;justify-content:center;overflow-y:auto;overscroll-behavior:contain;padding:46px 20px 110px;scrollbar-width:none;color:var(--ink);font-family:var(--sans)}
+.fcv::-webkit-scrollbar{display:none}
+.fcv button{-webkit-tap-highlight-color:transparent}
+.fcv-w{width:100%;max-width:640px;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:min-content}
+.fcv-top{display:flex;flex-direction:column;align-items:center;width:100%;padding-top:4vh}
+.fcv .cd{width:9px;height:9px;border-radius:50%;flex:none}
+
+/* tên việc 1 dòng + Đổi việc */
+.fcv-task{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;max-width:600px;min-height:44px}
+.fcv-task .nm{display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;font-size:17px;font-weight:550;color:#fff8ee;text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 14px color-mix(in srgb,var(--scrim) 80%,transparent)}
+.fcv-task .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcv-task .fcv-swap{flex:none;padding:0 10px}
+.fcv-phase{margin-top:6px;font:600 13px/1 var(--sans);letter-spacing:0;color:#ffe9cf;text-shadow:0 0 14px var(--scrim)}
+.fcv-clock{margin-top:2px;font:400 clamp(108px,11.5vw,168px)/1.04 var(--serif);letter-spacing:-.02em;color:#fff8ee;font-variant-numeric:tabular-nums;text-shadow:0 2px 30px color-mix(in srgb,var(--scrim) 70%,transparent)}
+.fcv-clock.over{color:var(--acc)}
+.fcv.pause .fcv-clock{opacity:.78}
+.fcv-bar{width:min(300px,70%);height:3px;margin-top:2px;border-radius:2px;background:#ffffff33;overflow:hidden}
+.fcv-bar i{display:block;height:100%;border-radius:2px;background:var(--acc);transition:width .9s linear}
+.fcv-bar.brk i{background:#9fe0c8}
+.fcv-st{margin:14px 0 0;font-size:16.5px;color:#fff3e4;text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 16px color-mix(in srgb,var(--scrim) 80%,transparent);max-width:30em}
+
+.fcv-bot{display:flex;flex-direction:column;align-items:center;width:100%;margin-top:26px}
+
+/* 25 / 50 / 90 / Tùy chỉnh: nhóm phân đoạn liền */
+.fcv-dur{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:20px}
+.fcv-seg{display:flex;gap:2px;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--scrim) 55%,transparent);box-shadow:inset 0 0 0 1px #ffffff1c}
+.fcv-seg button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:none;color:var(--soft);font:550 15.5px var(--sans);white-space:nowrap;cursor:pointer}
+.fcv-seg button:hover{background:#ffffff12}
+.fcv-seg button[aria-pressed=true]{background:#ffffff2b;color:#fff;font-weight:650}
+.fcv-seg button:focus-visible,.fcv-trow:focus-visible,.fcv-pk:focus-visible,.fcv-info .ln:focus-visible,.fcv-cap input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* Tùy chỉnh: hai ô có viền (tập trung, nghỉ) */
+.fcv-cus{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;width:100%;max-width:300px;text-align:left;color:#fff3e4;font-size:15px}
+.fcv-cus label{display:grid;gap:8px}
+.fcv-cus .eb{font:600 13.5px/1 var(--sans);letter-spacing:0;color:#f0e8f6;text-shadow:0 1px 3px var(--scrim)}
+.fcv-cus .u{display:flex;align-items:center;gap:8px}
+.fcv-cus input{width:76px;min-height:46px;padding:0 8px;border:0;border-radius:10px;background:color-mix(in srgb,var(--scrim) 45%,transparent);box-shadow:inset 0 0 0 1px #ffffff55;color:#fff;text-align:center;font:600 17px var(--sans);outline:none}
+.fcv-cus input:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.fcv-cus input[aria-invalid=true]{box-shadow:inset 0 0 0 2px #ffb3a3}
+.fcv-cus .hint{grid-column:1/-1;margin-top:8px;font-size:13px;color:#ffb3a3}
+
+/* nút chính phẳng + chữ phụ */
+.fcv-ctl{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+.fcv .fcv-big{min-width:210px;min-height:56px;padding:0 30px;border-radius:12px;font-size:17px}
+.fcv-act{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px}
+.fcv-act .u-btn--text{color:#fff;text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 90%,transparent)}
+.fcv-act .u-btn--text:disabled{color:#ffffff8c}
+.fcv-mini{display:flex;justify-content:center;gap:4px;margin-top:6px}
+.fcv-mini .u-btn--text{color:var(--soft);font-weight:500}
+.fcv-mini .u-btn--text[aria-expanded=true]{color:var(--acc)}
+
+/* Tùy chọn / Ghi nhanh gập ra dưới nút */
+.fcv-panel{width:100%;max-width:440px;margin-top:8px;padding:6px 20px 10px;border-radius:18px;background:var(--panel);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:inset 0 0 0 1px var(--panelEdge);text-align:left}
+.fcv-trow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border:0;border-radius:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.fcv-trow+.fcv-trow{border-top:1px solid var(--hair)}
+.fcv-trow .tx{flex:1;min-width:0;font-size:15.5px;line-height:1.3}
+.fcv-trow small{display:block;margin-top:2px;font-size:13px;color:var(--dim)}
+.fcv-trow .i{flex:none;width:18px;height:18px;stroke:var(--acc);stroke-width:2.4;opacity:0}
+.fcv-trow[aria-checked=true] .i{opacity:1}
+.fcv-cap{display:flex;align-items:center;gap:10px;min-height:52px}
+.fcv-cap .i{flex:none;width:18px;height:18px;color:var(--soft)}
+.fcv-cap input{flex:1;min-width:0;min-height:44px;padding:0 2px;border:0;border-bottom:1px solid #ffffff26;background:none;color:#fff;font:17px var(--sans);outline:none}
+.fcv-cap input:focus{border-bottom-color:var(--acc);outline:none}
+.fcv-cap input::placeholder{color:#ffffff5c}
+
+/* Hôm nay / Tiếp theo: hai dòng chữ nhẹ bấm được */
+.fcv-info{width:100%;max-width:440px;margin-top:30px;text-align:left;font-size:15px;color:#f0e8f6;text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 90%,transparent),0 0 14px color-mix(in srgb,var(--scrim) 85%,transparent)}
+.fcv-info .ln{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.fcv-info .ln .k{flex:none;width:76px;white-space:nowrap;color:#e0d6ec}
+.fcv-info .ln .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcv-info .ln .r{flex:none;color:#fff;font-variant-numeric:tabular-nums}
+.fcv-info .ln .i{flex:none;width:16px;height:16px;color:#e0d6ec;margin-left:2px}
+.fcv-info .ln:hover .v{color:#fff}
+.fcv-info .pb{height:3px;margin:-6px 0 6px 88px;border-radius:2px;background:#ffffff33;overflow:hidden}
+.fcv-info .pb i{display:block;height:100%;background:var(--acc)}
+.fcv-info .sess{list-style:none;margin:0;padding:0}
+.fcv-info .sess li{display:flex;gap:12px;padding:4px 0 4px 88px;font-size:14.5px;color:#e6dcee}
+.fcv-info .sess li span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcv-info .sess .num{font-variant-numeric:tabular-nums}
+.fcv-info .sess-empty{margin:0;padding:4px 0 6px 88px;font-size:14.5px;color:#e6dcee}
+
+/* Chọn việc: máy tính hộp giữa màn, điện thoại bảng trượt dưới (Sheet) */
+.fcv-pick .fcv-grp{margin-top:8px;font:600 13.5px/1 var(--sans);letter-spacing:0;color:var(--dim)}
+.fcv-pick .fcv-grp:first-child{margin-top:0}
+.fcv-pick .none{margin:0;font-size:14.5px;color:var(--dim)}
+.fcv-pk{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0;border:0;background:none;color:var(--soft);font:15.5px var(--sans);text-align:left;cursor:pointer}
+.fcv-pk+.fcv-pk{border-top:1px solid var(--hair)}
+.fcv-pk .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcv-pk .val{flex:none;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+.fcv-pk .i{flex:none;width:17px;height:17px;stroke:var(--acc);stroke-width:2.4;opacity:0}
+.fcv-pk[aria-pressed=true]{color:#fff}
+.fcv-pk[aria-pressed=true] .i{opacity:1}
+.fcv-pk .cd{width:10px;height:10px;border-radius:50%;flex:none}
+@media (min-width:901px){
+  .u-scrim--mid:has(.fcv-pick){align-items:center}
+  .u-sheet--mid.fcv-pick{border-radius:20px;max-height:86vh;box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 80px #0009}
+}
+
+/* Điện thoại: đồng hồ giữa, nút chính rộng hết ngang ở tầm ngón cái */
+@media (max-width:900px){
+  .fcv{padding:6px 16px calc(96px + env(safe-area-inset-bottom))}
+  .fcv-w{min-height:100%}
+  .fcv-top{flex:1;justify-content:center;padding-top:0}
+  .fcv-clock{font-size:clamp(84px,27vw,122px)}
+  .fcv-st{font-size:15.5px;padding:0 4px}
+  .fcv-bot{margin-top:14px}
+  .fcv-dur{width:100%;margin-bottom:14px}
+  .fcv-seg{display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr;width:100%}
+  .fcv-seg button{padding:0 2px}
+  .fcv .fcv-big{width:100%}
+  .fcv-act,.fcv-mini{width:100%;justify-content:space-around}
+  .fcv-info{margin-top:18px;font-size:14.5px}
+  .fcv-info .ln .k{width:70px}
+  .fcv-info .pb{margin-left:82px}
+  .fcv-info .sess li,.fcv-info .sess-empty{padding-left:82px}
+  .fcv-panel{max-width:none}
+}
+@media (max-width:360px){
+  .fcv-info .ln .k{width:62px}
+  .fcv-info .pb{margin-left:74px}
+  .fcv-info .sess li,.fcv-info .sess-empty{padding-left:74px}
+  .fcv-task .fcv-swap{padding:0 6px}
+  .fcv-seg button{font-size:15px}
+}
+
+/* Điện thoại (sửa 16/12): cảnh ở trên, đồng hồ hạ xuống sát cụm nút; cụm nút nằm trên một dải nền tràn ngang
+   như khối việc ở Hôm nay, nên không còn khoảng trống lơ lửng giữa đồng hồ và nút. */
+@media (max-width:900px){
+  .fcv-top{justify-content:flex-end;padding-bottom:4px}
+  .fcv-bot{margin:10px -16px 0;width:calc(100% + 32px);padding:22px 16px 2px;background:linear-gradient(180deg,#0d132600,color-mix(in srgb,var(--scrim) 62%,transparent) 26px,color-mix(in srgb,var(--scrim) 62%,transparent))}
+  .fcv-seg{background:none;box-shadow:none;padding:0;gap:4px}
+  .fcv-seg button{color:#f0e8f6;text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 90%,transparent)}
+  .fcv-seg button[aria-pressed=true]{background:#ffffff26;text-shadow:none}
+  .fcv-info{margin-top:10px;padding-top:6px;border-top:1px solid #ffffff1f}
+}
+
+/* Không gian yên tĩnh: ẩn thanh bên (máy tính), đầu trang và thanh dưới (điện thoại) */
+body.nhip-focus-pg .rail,
+body.nhip-focus-pg .page{transition:left .42s cubic-bezier(.22,1,.36,1),opacity .36s,transform .42s cubic-bezier(.22,1,.36,1),visibility 0s}
+body.nhip-focus-pg.nhip-zen .rail{opacity:0;visibility:hidden;transform:translateX(-28px);pointer-events:none;transition:opacity .36s,transform .42s cubic-bezier(.22,1,.36,1),visibility 0s .42s}
+body.nhip-focus-pg.nhip-zen .page{left:16px}
+body.nhip-focus-pg.nhip-zen .toast{left:50%}
+body.nhip-zen .m-nav,body.nhip-zen .m-head{display:none}
+
+@media (prefers-reduced-motion:reduce){
+  body.nhip-focus-pg .rail,body.nhip-focus-pg .page{transition:none}
+  .fcv-bar i{transition:none}
+}
+/* danh sách phiên hôm nay: ba cột thẳng (giờ · việc · phút), canh theo chữ "Hôm nay" */
+.fcv-info .ln .v .of{color:#d9cfe2;font-weight:400}
+.fcv-info .sess{margin:2px 0 6px;padding:2px 0 2px 88px}
+.fcv-info .sess li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:5px 0}
+.fcv-info .sess li span:nth-child(2){flex:none}
+.fcv-info .sess li span:first-child{color:#d9cfe2}
+.fcv-info .sess li span:last-child{color:#fff;text-align:right}
+@media (max-width:900px){.fcv-info .sess{padding-left:82px}.fcv-info .sess li{padding-left:0}}
+@media (max-width:360px){.fcv-info .sess{padding-left:74px}}
+
+/* chuẩn form 20/12: danh sách dài chỉ kẻ giữa các nhóm, không kẻ từng dòng */
+.fcv-pk+.fcv-pk{border-top:0}
+.fcv-pk{min-height:46px;margin:0 -10px;padding:0 10px;width:calc(100% + 20px);border-radius:10px}
+.fcv-pk:hover{background:#ffffff0d}
+.fcv-pick .fcv-grp{margin-top:12px;padding-top:14px;border-top:1px solid var(--hair)}
+.fcv-pick .fcv-grp:first-child{padding-top:0;border-top:0}
+
+/* ===== Tập trung v3 (20/12): chờ thì gọn, chạy thì đồng hồ to; đáy một dòng; âm thanh nền ===== */
+.fcv.idle .fcv-clock{font-size:clamp(88px,7.8vw,112px)}
+.fcv.act .fcv-clock{font-size:clamp(120px,12.5vw,176px)}
+.fcv.idle .fcv-top{padding-top:7vh}
+.fcv-seg button small{display:block;margin-top:1px;font-size:11px;font-weight:500;line-height:1;color:#ffffffb8}
+.fcv-seg button:has(small){flex-direction:column;padding-top:4px}
+.fcv-dur{margin-bottom:16px}
+.fcv-st{font-size:15.5px}
+
+/* đang chạy: hàng ô phẳng nhỏ thay cho nút to + chữ */
+.fcv-tiles{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.fcv-tiles .t{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:color-mix(in srgb,var(--scrim) 55%,transparent);box-shadow:inset 0 0 0 1px #ffffff1c;color:#f4eef8;font:550 15px var(--sans);cursor:pointer}
+.fcv-tiles .t .i{width:17px;height:17px}
+.fcv-tiles .t:hover{background:color-mix(in srgb,var(--scrim) 72%,transparent)}
+.fcv-tiles .t:disabled{opacity:.5;cursor:default}
+.fcv-tiles .t[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.fcv-tiles .t:focus-visible,.fcv-snd button:focus-visible,.fcv-am-t:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fcv-mini.run{margin-top:4px}
+
+/* đáy: Hôm nay · Tiếp theo trên một dòng (máy tính) */
+.fcv-info .ln .pb{flex:none;display:block;width:64px;height:3px;margin:0;border-radius:2px;background:#ffffff33;overflow:hidden}
+.fcv-info .ln .pb i{display:block;height:100%;background:var(--acc)}
+@media (min-width:901px){
+  .fcv-w{min-height:100%}
+  .fcv-info{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 28px;max-width:640px;margin-top:auto;padding-top:28px}
+  .fcv-info>.ln{width:auto;max-width:300px}
+  .fcv-info>.ln .k{width:auto}
+  .fcv-info>.ln.nx{position:relative;padding-left:28px}
+  .fcv-info>.ln.nx::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:1px;background:#ffffff33}
+  .fcv-info .sess{order:3;flex-basis:100%;max-width:420px;padding-left:0}
+  .fcv-info .sess-empty{order:3;flex-basis:100%;padding-left:0;text-align:center}
+}
+@media (max-width:900px){
+  .fcv.idle .fcv-clock{font-size:clamp(76px,22vw,92px)}
+  .fcv.act .fcv-clock{font-size:clamp(92px,29vw,128px)}
+  .fcv-tiles{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:6px}
+  .fcv-tiles .t{flex-direction:column;justify-content:center;gap:4px;min-height:60px;padding:6px 2px;font-size:13.5px;line-height:1.15}
+  .fcv-tiles .t .i{width:19px;height:19px}
+  .fcv-seg{grid-template-columns:1.15fr 1fr 1fr 1fr 1.6fr}
+  .fcv.idle .fcv-info .ln.nx{display:none}
+  .fcv.act.snd .fcv-info{display:none}
+  .fcv-info .ln .pb{width:56px}
+}
+
+/* thanh âm thanh nền khi đã chọn âm */
+.fcv-snd{position:fixed;right:24px;bottom:24px;z-index:5;display:flex;align-items:center;gap:8px;padding:4px 4px 4px 14px;border-radius:12px;background:color-mix(in srgb,var(--scrim) 82%,transparent);box-shadow:inset 0 0 0 1px #ffffff1f;color:#f4eef8;font:14px var(--sans)}
+.fcv-snd .nm{min-height:40px;padding:0 4px;border:0;background:none;color:inherit;font:600 14px var(--sans);cursor:pointer}
+.fcv-snd input{width:96px;accent-color:var(--acc)}
+.fcv-snd .ic{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:8px;background:none;color:#e6dcee;cursor:pointer}
+.fcv-snd .ic:hover{background:#ffffff14}
+.fcv-snd .ic .i{width:16px;height:16px}
+.fcv-snd:has(.ic:first-child){padding-left:4px}
+.fcv-snd .eq{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+.fcv-snd .eq i{width:3px;height:4px;border-radius:1px;background:var(--acc);animation:fcvEq 1.2s ease-in-out infinite}
+.fcv-snd .eq i:nth-child(2){animation-delay:-.4s}
+.fcv-snd .eq i:nth-child(3){animation-delay:-.8s}
+@keyframes fcvEq{0%,100%{height:4px}50%{height:14px}}
+@media (prefers-reduced-motion:reduce){.fcv-snd .eq i{animation:none;height:10px}}
+@media (max-width:900px){
+  .fcv-snd{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom))}
+  .fcv-snd .nm{flex:1;text-align:left}
+  .fcv.idle .fcv-snd,.fcv.idle ~ .fcv-snd{display:none}
+}
+body.nhip-zen .fcv-snd{bottom:24px}
+
+/* bảng Âm thanh nền */
+.fcv-am-lead{margin:0 0 14px;font-size:14.5px;color:var(--dim)}
+.fcv-am-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.fcv-am-t{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:112px;padding:14px 6px 10px;border:0;border-radius:12px;background:#ffffff0f;color:#f4eef8;font:inherit;text-align:center;cursor:pointer}
+.fcv-am-t:hover{background:#ffffff17}
+.fcv-am-t .i{width:26px;height:26px;stroke-width:1.6}
+.fcv-am-t b{font-size:14.5px;font-weight:600}
+.fcv-am-t small{font-size:12px;line-height:1.3;color:var(--dim)}
+.fcv-am-t[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.fcv-am-t[aria-pressed=true] .i{color:var(--acc)}
+.fcv-am-vol{display:flex;align-items:center;gap:12px;margin:16px 0 6px;color:var(--dim)}
+.fcv-am-vol .i{width:18px;height:18px}
+.fcv-am-vol input{flex:1;accent-color:var(--acc)}
+.fcv-am .fcv-trow{border-top:1px solid var(--hair);padding-top:10px}
+.fcv-am-note{margin:8px 0 0;font-size:13px;color:var(--dim)}
+@media (min-width:901px){
+  .u-scrim--mid:has(.fcv-am){align-items:center}
+  .u-sheet--mid.fcv-am{border-radius:20px;box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 80px #0009}
+}
+@media (max-width:640px){.fcv-am-grid{grid-template-columns:repeat(3,1fr)}}
+/* v3 sửa sau khi tự xem: hết phiên không hiện 00:00, câu hỏi là tiêu đề; nút phụ xuống dòng gọn; chừa chỗ thanh âm thanh */
+.fcv.idle .fcv-bar{visibility:hidden}
+.fcv.end .fcv-clock,.fcv.end .fcv-bar{display:none}
+.fcv.end .fcv-phase{margin:18px 0 2px;font:400 clamp(30px,3vw,40px)/1.15 var(--serif);color:#fff8ee;text-shadow:0 2px 24px color-mix(in srgb,var(--scrim) 80%,transparent)}
+.fcv-mini{flex-wrap:wrap;column-gap:10px}
+.fcv-am .u-sheet-f{justify-content:flex-end}
+@media (min-width:901px){
+  .fcv-bot{flex:1}
+  .fcv.end .fcv-top{padding-top:12vh}
+}
+@media (max-width:900px){
+  .fcv.end .fcv-phase{font-size:28px;padding:0 8px}
+  .fcv-mini{justify-content:center;column-gap:18px}
+  .fcv.snd.act{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+}
+
+/* ===== Điện thoại gọn (20/12): mỗi màn chỉ giữ việc, đồng hồ, nút cần lúc đó ===== */
+@media (max-width:900px){
+  /* chưa bắt đầu: bỏ câu nhắc lặp lại số phút (đã có trên nhóm 10/25/50/90) */
+  .fcv.idle .fcv-st{display:none}
+  .fcv.idle .fcv-dur{margin-top:18px}
+  /* đang chạy: đồng hồ tự nói đang làm, bỏ nhãn + câu nhắc; ô +5 phút chỉ hiện 5 phút cuối */
+  .fcv.act:not(.end):not(.over):not(.grace) .fcv-phase{display:none}
+  .fcv.act:not(.end):not(.over):not(.grace):not(.pause) .fcv-st{display:none}
+  .fcv-tiles{grid-template-columns:repeat(3,1fr)}
+  .fcv.late .fcv-tiles{grid-template-columns:repeat(4,1fr)}
+  .fcv:not(.late) .fcv-tiles .t.ext{display:none}
+  .fcv-tiles .t{min-height:56px}
+  /* đang chạy: Tùy chọn để trước khi bắt đầu, không chen giữa nút và thanh âm thanh */
+  .fcv-mini.run{display:none}
+  .fcv.snd.act{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  /* thanh âm thanh: chỉ tên + tắt; âm lượng chỉnh trong bảng */
+  .fcv-snd input{display:none}
+  .fcv-snd{padding:2px 2px 2px 14px}
+  /* hết phiên: câu tổng kết đã có số phút tuần này, bỏ đáy và hàng nút phụ */
+  .fcv.end .fcv-info,.fcv.end .fcv-mini{display:none}
+  .fcv.end .fcv-act{margin-top:4px}
+}
+.fcv-st,.fcv.end .fcv-phase{text-wrap:balance}
+/* điện thoại, chưa bắt đầu (sửa 20/12): đồng hồ to như lúc chạy, giữ dòng làm/nghỉ để khối chữ đầy đặn hơn */
+@media (max-width:900px){
+  .fcv.idle .fcv-clock{font-size:clamp(96px,30vw,128px)}
+  .fcv.idle .fcv-st{display:block;margin-top:8px}
+  .fcv.idle .fcv-dur{margin-top:0}
+}
+/* điện thoại (sửa 20/12): dòng Hôm nay gom lại giữa, thanh tiến độ sát số phút; bỏ đường kẻ */
+@media (max-width:900px){
+  .fcv-info{border-top:0;margin-top:4px;padding-top:0}
+  .fcv-info>.ln{justify-content:center;gap:10px}
+  .fcv-info>.ln .k{width:auto;color:#d9cfe2}
+  .fcv-info>.ln .v{flex:none}
+  .fcv-info>.ln .pb{width:72px}
+  .fcv-info .sess{padding-left:0;max-width:340px;margin-inline:auto}
+  .fcv-info .sess-empty{padding-left:0;text-align:center}
+}
+/* điện thoại, chưa bắt đầu (20/12, theo góp ý): cả cụm đẩy lên dưới đầu trang, cảnh lộ ở phía dưới */
+@media (max-width:900px){
+  .fcv.idle .fcv-w{justify-content:flex-start}
+  .fcv.idle .fcv-top{flex:none;justify-content:flex-start;padding-top:clamp(8px,6vh,64px)}
+  .fcv.idle .fcv-bot{background:none;padding-top:14px}
+}

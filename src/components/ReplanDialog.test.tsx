@@ -64,16 +64,13 @@ it('yêu cầu duyệt lại khi khung giờ đề xuất vừa bị chiếm', a
   expect(useStore.getState().data.tasks[0].start).toBe(480);
 });
 
-it('thu gọn các việc chưa xếp được khi còn việc dời trong ngày', async () => {
+it('hiện luôn các việc không còn chỗ hôm nay bên dưới việc dời được', async () => {
   vi.mocked(time.nowMinutes).mockReturnValue(21 * 60 + 21);
   const data = { ...initial.data, tasks: [{ ...task('Học TOEIC', 1035), duration: 135 }, task('Đọc sách', 1080)], memories: [] };
   useStore.setState({ data });
   render(<ReplanDialog date={date} onClose={() => {}} />);
-  const summary = await screen.findByText('Cần xếp lại · 1');
-  expect(summary.closest('details')).not.toHaveAttribute('open');
+  expect(await screen.findByText('Không còn chỗ hôm nay · 1')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Dời 1 việc' })).toBeVisible();
-  fireEvent.click(summary);
-  expect(summary.closest('details')).toHaveAttribute('open');
   expect(screen.getByRole('button', { name: 'Chỉnh lịch Học TOEIC' })).toBeInTheDocument();
   expect(useStore.getState().data.tasks).toEqual(data.tasks);
 });

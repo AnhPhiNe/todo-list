@@ -302,7 +302,7 @@ export function FeedbackModal() {
                       onChange={(e) => setContact(e.target.value)}
                     />
                   </div>
-                  <div className="fb-meta">Nếu bạn nhập email hoặc @Threads, Nhịp lưu thông tin này cùng góp ý để phản hồi. Bạn có thể bỏ trống.</div>
+                  <div className="fb-meta">Nhịp lưu thông tin này cùng góp ý để trả lời bạn. Có thể bỏ trống.</div>
                 </>
               )}
 

@@ -15,10 +15,15 @@ export const GRACE_SEC = 10;
 export const FLOW_PING_SEC = 15 * 60;
 
 export const PRESETS = [
+  /** "Chỉ 10 phút thôi" (Tập trung v3): ngại bắt đầu thì thử 10 phút, hết giờ hỏi làm tiếp hay nghỉ */
+  { work: 10, brk: 5 },
   { work: 25, brk: 5 },
   { work: 50, brk: 10 },
   { work: 90, brk: 15 },
 ] as const;
+
+/** Phiên thử 10 phút: hết giờ không tự nghỉ mà hỏi người dùng. */
+export const isTryRun = (r: { phase: string; work: number; total: number }) => r.phase === 'work' && r.work === 10 && Math.round(r.total / 60) === 10;
 
 export const isPreset = (work: number, brk: number) => PRESETS.some((p) => p.work === work && p.brk === brk);
 
@@ -226,9 +231,9 @@ export function goalDots(total: number, goal: number): { count: number; filled: 
 }
 
 /** Việc đã xếp lịch hôm nay có giờ, chưa xong, bắt đầu sau `now`: việc gần nhất. */
-export function nextOnCalendar(tasks: Task[], date: IsoDate, now: number): Task | null {
+export function nextOnCalendar(tasks: Task[], date: IsoDate, now: number, skipTitle?: string): Task | null {
   const list = tasks
-    .filter((t) => t.date === date && t.start !== undefined && t.status === 'scheduled' && t.start > now)
+    .filter((t) => t.date === date && t.start !== undefined && t.status === 'scheduled' && t.start > now && (!skipTitle || t.title !== skipTitle))
     .sort((a, b) => (a.start as number) - (b.start as number));
   return list[0] ?? null;
 }

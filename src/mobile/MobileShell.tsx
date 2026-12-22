@@ -2,24 +2,30 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
-import { NightDecor } from '../components/NightDecor';
-import { Scene } from '../components/Scene';
-import { SettingsContent, SettingsHeader, SettingsStatus } from '../components/SettingsModal';
-import { Welcome, isWelcomed } from '../components/Welcome';
-import { StartGuide, useGuideStatus } from '../components/StartGuide';
+import { SceneArt } from '../components/SceneArt';
+import { SceneFx } from '../components/SceneFx';
+import { LakeRipple } from '../components/LakeRipple';
+import { useTodayUi } from '../store/todayUi';
+import { ScenePanel } from '../components/ScenePanel';
+import { Avatar } from '../ui/Avatar';
+import { useCanh } from '../lib/useCanh';
+import { haptic } from '../lib/useDragMove';
+import { SettingsContent, SettingsStatus } from '../components/SettingsModal';
+import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
+import { BatDauHost, useGuideStatus } from '../components/BatDauStrip';
 import { openGuide } from '../lib/onboarding';
 import { InstallHelpSheet, useInstallHelpKind, type InstallHelpKind } from '../components/InstallPrompt';
 import { promptInstall } from '../lib/install';
-import { CONTACT_THREADS_URL, SUPPORT_PLEDGE } from '../lib/plans';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
-import { computeSky } from '../lib/sky';
-import { useClock } from '../lib/useClock';
+import { today, fmtDateShort, fmtClock } from '../lib/time';
 import { useAssistant } from '../store/assistant';
-import { remainingCredits, useAuth } from '../store/auth';
+import { useAuth } from '../store/auth';
+import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
+import { Icon } from '../components/Icon';
 import { MIcon, type MIconName } from './MobileIcons';
 import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
@@ -29,105 +35,45 @@ import { pageShowsUnscheduledCount } from '../lib/labels';
 
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
+import { MobileAddSheet, useAddSheetOpen, type AddDetails } from './MobileAddSheet';
+import { TaskForm } from '../components/task-form/TaskForm';
+import { isBarToast } from '../components/Toast';
+import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
+import './mobile-moi.css';
 
-const SUB_ROUTES: Array<{ path: string; name: string; icon: MIconName }> = [
-  { path: '/hom-nay', name: 'Hôm nay', icon: 'sun' },
-  { path: '/hop-viec', name: 'Hộp việc', icon: 'inbox' },
-  { path: '/lich', name: 'Lịch', icon: 'cal' },
-  { path: '/tro-ly', name: 'Trợ lý Nhịp', icon: 'firefly' },
-  { path: '/tap-trung', name: 'Tập trung', icon: 'timer' },
-  { path: '/thoi-quen', name: 'Thói quen', icon: 'leaf' },
-  { path: '/muc-tieu', name: 'Mục tiêu', icon: 'goal' },
-  { path: '/thong-ke', name: 'Thống kê', icon: 'chart' },
-  { path: '/nhat-ky', name: 'Nhật ký', icon: 'book' },
-  { path: '/de-sau', name: 'Để sau & Đã xong', icon: 'later' },
-];
+const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
-const MORE_PATHS = new Set(['/tap-trung', '/thoi-quen', '/muc-tieu', '/thong-ke', '/nhat-ky', '/goi', '/de-sau']);
+const MORE_PATHS = new Set(['/khac', '/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/gop-y']);
+/** giữ nút Thêm bao lâu thì mở 3 việc nhanh */
+const LONG_PRESS_MS = 450;
 
 export interface MobileOutletCtx {
-  openSearch: () => void;
-}
-
-/** Dòng "Lượt Trợ lý · còn N" ở hub Thêm và sheet Cài đặt, dẫn tới /goi. */
-function PlansRow({ onGo }: { onGo: () => void }) {
-  const navigate = useNavigate();
-  const profile = useAuth((s) => s.profile);
-  // hồ sơ chưa tải xong thì không đoán số lượt (tránh hiện "còn 5" với người đã mua)
-  const unlimited = !profile || Boolean(profile.aiTrialExempt) || profile.plan === 'pro';
-  return (
-    <button
-      type="button"
-      className="m-plan-row"
-      onClick={() => {
-        onGo();
-        navigate('/goi', { replace: true }); // thay mục lịch sử của bảng, Back không lùi qua một bước thừa
-      }}
-    >
-      <MIcon name="spark" size={17} style={{ color: '#CFC6FF' }} />
-      <b>Lượt Trợ lý{unlimited ? '' : ` · còn ${remainingCredits(profile)}`}</b>
-      <span aria-hidden="true">›</span>
-    </button>
-  );
-}
-
-/**
- * Thẻ lượt Trợ lý ở đầu Menu: luôn thấy số lượt còn lại hôm nay, dẫn tới trang Lượt Trợ lý.
- * Hết lượt thì đổi sang vàng nắng và nói rõ lúc có lượt mới. Người dùng không giới hạn thì không hiện (vẫn có dòng trong Hỗ trợ).
- */
-function HubCreditsCard({ onGo }: { onGo: () => void }) {
-  const navigate = useNavigate();
-  const profile = useAuth((s) => s.profile);
-  if (!profile || profile.aiTrialExempt || profile.plan === 'pro') return null;
-  const left = remainingCredits(profile);
-  const out = left <= 0;
-  const go = () => {
-    onGo();
-    navigate('/goi', { replace: true });
-  };
-  // còn lượt: một dòng mảnh; hết lượt: thẻ vàng nổi bật nói lúc có lượt mới
-  if (!out) {
-    return (
-      <button type="button" className="m-hub-credits slim" onClick={go}>
-        <MIcon name="spark" size={16} />
-        <span className="m-hub-credits-txt">
-          <b>Còn {left} lượt Trợ lý</b>
-        </span>
-        <span className="m-hub-credits-link">Xem ›</span>
-      </button>
-    );
-  }
-  return (
-    <button type="button" className="m-hub-credits out" onClick={go}>
-      <MIcon name="spark" size={18} />
-      <span className="m-hub-credits-txt">
-        <b>Hôm nay đã hết lượt Trợ lý</b>
-        <small>Lượt mới có lúc 0 giờ. Cần thêm thì nhắn Nhịp nhé.</small>
-      </span>
-      <span className="m-hub-credits-cta">Xem</span>
-    </button>
-  );
+  /** mở tab Khác (thay cho Menu cũ, A+ 21/12) */
+  openMenu: () => void;
+  /** mở bảng Cài đặt */
+  openSettings: () => void;
+  /** dòng phụ cho tab Khác: Cài Nhịp lên màn hình chính, Bắt đầu x/4 (chỉ hiện khi cần) */
+  khacExtra?: React.ReactNode;
 }
 
 export function MobileShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { now } = useClock();
   useFocusWatcher();
+  useFeedbackBoot();
 
   const data = useStore((s) => s.data);
   const toast = useStore((s) => s.toast);
+  const dialogOpen = useAnyDialogOpen();
   const dismissToast = useStore((s) => s.dismissToast);
   const undo = useStore((s) => s.undo);
+  const profile = useAuth((s) => s.profile);
 
   const panelOpen = useAssistant((s) => s.panelOpen);
   const setPanel = useAssistant((s) => s.setPanel);
-  const openFeedback = useAuth((s) => s.openFeedbackModal);
   const user = useAuth((s) => s.user);
-  const hasCreditsCard = useAuth((s) => Boolean(s.profile && !s.profile.aiTrialExempt && s.profile.plan !== 'pro'));
-  const openUrgentBug = useAuth((s) => s.openUrgentBug);
-  // làm xong cả 5 bước thì thôi hiện "Hướng dẫn bắt đầu" trong Menu cho gọn
+  // làm xong cả 4 bước thì thôi hiện "Bắt đầu" trong Menu cho gọn
   const guide = useGuideStatus();
   // Menu luôn có lối cài Nhịp khi chưa cài (thẻ mời ở Hôm nay có thể đã bị ẩn hoặc Chrome chưa cho hộp cài)
   const installKind = useInstallHelpKind();
@@ -135,8 +81,15 @@ export function MobileShell() {
   const say = useStore((s) => s.say);
 
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const moreOpen = false;
+  /** giữ nút Thêm: 3 việc hay làm */
+  const [quick, setQuick] = useState(false);
+  const pressTimer = useRef<number | null>(null);
+  const longFired = useRef(false);
+  /** bảng Thêm việc dùng chung (mở bằng nút Thêm ở dock hoặc sự kiện nhip:add); `text` là chữ điền sẵn */
+  const [add, setAdd] = useState<{ text?: string; today?: boolean } | null>(null);
+  const [detail, setDetail] = useState<AddDetails | null>(null);
+  const addSheetOpen = useAddSheetOpen((s) => s.open > 0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
@@ -149,7 +102,7 @@ export function MobileShell() {
   }, []);
 
   useEffect(() => {
-    setMoreOpen(false);
+    setQuick(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -160,66 +113,213 @@ export function MobileShell() {
 
   const isToday = pathname.startsWith('/hom-nay');
   const isAiPage = pathname.startsWith('/tro-ly');
+  // trang có nút Đổi cảnh và Ngắm cảnh ở đầu trang (mockup Bên hồ chiều). Hôm nay tự lo hai bảng này trong TodayView.
+  const sceneBtns = isToday || SCENE_PAGES.has(pathname);
+  const shellScene = !isToday && SCENE_PAGES.has(pathname);
   const inMore = MORE_PATHS.has(pathname);
-  const sky = useMemo(() => computeSky(now), [now]);
-  const sceneBg: React.CSSProperties = {
-    background: `linear-gradient(180deg, ${sky.vars['--band0']}, ${sky.vars['--band1']} 62%, ${sky.vars['--band2']})`,
-  };
+  const canh = useCanh();
+  const chao = !welcomed || pathname === '/chao';
 
+  // thông báo cập nhật (goi-thong-bao.css) tránh dải đáy của Hôm nay
   useEffect(() => {
     const root = document.documentElement;
-    Object.entries(sky.vars).forEach(([k, v]) => root.style.setProperty(k, v));
-    root.dataset.nen = 'lai';
-    if (sky.night >= 0.5) root.dataset.night = '1';
-    else delete root.dataset.night;
-  }, [sky]);
+    if (isToday) root.dataset.today = '1';
+    else delete root.dataset.today;
+    return () => {
+      delete root.dataset.today;
+    };
+  }, [isToday]);
+
+  // "Thêm việc" từ trang (nút ở Hôm nay, bảng Lịch hôm nay) dùng chung bảng thêm nhanh của khung
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ text?: string; today?: boolean } | undefined>).detail;
+      setAdd({ ...(d?.text ? { text: d.text } : {}), ...(d?.today ? { today: true } : {}) });
+    };
+    window.addEventListener('nhip:add', on);
+    return () => window.removeEventListener('nhip:add', on);
+  }, []);
+  const setScenePanel = useTodayUi((s) => s.setScenePanel);
+  const setNgam = useTodayUi((s) => s.setNgam);
+  const ngam = useTodayUi((s) => s.ngam);
+  const scenePanel = useTodayUi((s) => s.scenePanel);
+  const canhChon = useStore((s) => s.data.settings.canh) ?? 'auto';
+
+  // Ngắm cảnh ở Hộp việc, Lịch: ẩn đầu trang, nội dung và thanh dưới; chạm bất kỳ đâu hoặc Esc để hiện lại
+  useEffect(() => {
+    if (!shellScene || !ngam) return;
+    const root = document.documentElement;
+    root.dataset.ngam = '1';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNgam(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      delete root.dataset.ngam;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [shellScene, ngam, setNgam]);
+  // rời trang thì thôi ngắm và đóng bảng cảnh
+  useEffect(() => {
+    if (isToday) return;
+    useTodayUi.getState().setNgam(false);
+    useTodayUi.getState().setScenePanel(false);
+  }, [pathname, isToday]);
 
   const inboxCount = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
-  const closeMore = () => {
-    setMoreOpen(false);
+  const closeSettings = () => {
+    setSettingsOpen(false);
     requestAnimationFrame(() => moreBtnRef.current?.focus());
   };
-  const closeSettings = () => setSettingsOpen(false);
 
-  const hubItems = SUB_ROUTES.slice(4);
+  const khacExtra =
+    installKind || !guide.visible ? (
+      <div className="kh-extra">
+        {installKind && (
+          <button type="button" className="kh-row" onClick={() => {
+            if (installKind !== 'prompt') return setInstallHelp(installKind);
+            void promptInstall().then((r) => {
+              if (r === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính nhé.');
+              else if (r === 'unavailable') setInstallHelp('manual');
+              else say('Chưa cài Nhịp. Lúc nào cần thì vào Khác, chọn Cài Nhịp nhé.');
+            });
+          }}>
+            <MIcon name="install" size={18} />
+            <span>Cài Nhịp lên màn hình chính</span>
+          </button>
+        )}
+        {!guide.visible && guide.count < guide.total && (
+          <button type="button" className="kh-row" aria-label={`Bắt đầu, xong ${guide.count} trên ${guide.total} bước`} onClick={() => openGuide()}>
+            <MIcon name="check" size={18} />
+            <span>Bắt đầu</span>
+            <b className="m-num">{guide.count}/{guide.total}</b>
+          </button>
+        )}
+      </div>
+    ) : null;
 
-  const ctx: MobileOutletCtx = { openSearch: () => setSearchOpen(true) };
+  const ctx: MobileOutletCtx = { openMenu: () => navigate('/khac'), openSettings: () => setSettingsOpen(true), khacExtra };
+
+  const startPress = () => {
+    longFired.current = false;
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+    pressTimer.current = window.setTimeout(() => {
+      longFired.current = true;
+      haptic(15);
+      setQuick(true);
+    }, LONG_PRESS_MS);
+  };
+  const endPress = () => {
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  };
+  const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
 
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
-      <div className={`m-stage${!isToday ? ' m-stage--work' : ''}`}>
-        {!isToday && (
-          <div className="m-scene-wrap" style={sceneBg} aria-hidden="true">
-            <Scene blur={36} sat={1.05} />
+      <div className="m-stage m-stage--work">
+        <SceneArt canh={canh} variant={chao ? 'chao' : isToday ? 'today' : undefined} />
+        {!chao && <LakeRipple />}
+        {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}
+        {!chao && !isToday && !pathname.startsWith('/tap-trung') && <div className="m-topfade" aria-hidden="true" />}
+        <SceneFx canh={canh} variant={isToday && !chao ? 'today' : 'page'} />
+        {!chao && (
+          <header className="m-head">
+            <div className="m-head-logo">
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <circle fill="currentColor" stroke="none" cx="16" cy="13" r="6" />
+                <path d="M5 16a11 11 0 0 1 22 0M2 20q6-3 14 0t14 0M6 24q5-2.3 10 0t10 0M12 28q3-1 8 0" />
+              </svg>
+              Nhịp
+            </div>
+            <div className="m-head-acts">
+              {sceneBtns && (
+                <button type="button" className="m-head-btn" aria-label="Đổi cảnh" onClick={() => setScenePanel(true)}>
+                  <Icon name="horizon" size={21} />
+                </button>
+              )}
+              {sceneBtns && (
+                <button type="button" className="m-head-btn" aria-label="Ngắm cảnh" onClick={() => setNgam(true)}>
+                  <MIcon name="eye" size={21} />
+                </button>
+              )}
+              {!isAiPage && (
+                <button type="button" className="m-head-btn m-head-ai" aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
+                  <MIcon name="spark" size={21} />
+                </button>
+              )}
+              <button ref={moreBtnRef} type="button" className="m-head-btn m-head-avatar" aria-label="Tài khoản và cài đặt" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
+                <Avatar name={displayName} src={profile?.avatarUrl ?? undefined} size={32} />
+              </button>
+            </div>
+          </header>
+        )}
+        {chao ? (
+          pathname === '/chao' && welcomed ? (
+            <ChaoPage onDone={() => navigate('/hom-nay')} />
+          ) : (
+            <ChaoPage onDone={() => setWelcomed(true)} />
+          )
+        ) : (
+          <div className="m-layer">
+            <div key={pathname} className="m-page-anim">
+              <Outlet context={ctx} />
+            </div>
           </div>
         )}
-        {!isToday && (
-          <div className="m-horizon" aria-hidden="true">
-            <NightDecor night={sky.night} variant="mobile" />
-            <svg viewBox="0 0 600 90" preserveAspectRatio="none">
-              <path d="M0 70 Q160 32 330 56 T600 44 L600 90 L0 90 Z" fill="var(--s2)" opacity=".14" />
-              <path d="M0 78 Q210 50 410 68 T600 58 L600 90 L0 90 Z" fill="var(--s1)" opacity=".1" />
-            </svg>
-          </div>
-        )}
-        {!isToday && <div className="m-noise" aria-hidden="true" />}
-        <div className="m-layer">
-          <div key={pathname} className="m-page-anim">
-            <Outlet context={ctx} />
-          </div>
-        </div>
       </div>
 
-      {/* Floating Frosted Bottom Tab Bar */}
-      <nav className={`m-nav${isToday ? ' m-nav--today' : ''}`} aria-label="Điều hướng chính">
+      {shellScene && (
+        <>
+          <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={canhChon} />
+          {ngam && (
+            <button type="button" className="m-ngam-restore" onClick={() => setNgam(false)}>
+              <MIcon name="eye" size={18} />
+              Hiện lại
+            </button>
+          )}
+        </>
+      )}
+
+      {/* Dock 5 mục: Hôm nay, Hộp việc, Thêm, Lịch, Trợ lý (kính --panel, nằm trong vùng ngón cái) */}
+      {!chao && <nav className={`m-nav${isToday ? ' m-nav--today' : ''}`} aria-label="Điều hướng chính">
         {[
-          { path: '/hom-nay', label: 'Hôm nay', icon: 'sun' as MIconName },
+          { path: '/hom-nay', label: 'Hôm nay', icon: 'horizon' as MIconName },
           // trang đã tự hiện số việc chưa xếp giờ thì thanh dưới không lặp lại
           { path: '/hop-viec', label: 'Hộp việc', icon: 'inbox' as MIconName, badge: pageShowsUnscheduledCount(pathname) ? 0 : inboxCount },
+          { path: '', label: 'Thêm', icon: 'plus' as MIconName },
           { path: '/lich', label: 'Lịch', icon: 'cal' as MIconName },
-          { path: '/tro-ly', label: 'Trợ lý', icon: 'firefly' as MIconName },
+          { path: '/khac', label: 'Khác', icon: 'grid' as MIconName },
         ].map((t) => {
-          const on = !moreOpen && pathname.startsWith(t.path);
+          if (!t.path) {
+            return (
+              <button
+                key="add"
+                type="button"
+                className="m-tab m-tab--add"
+                data-tour="add"
+                aria-label="Thêm việc nhanh (giữ để mở thêm lựa chọn)"
+                aria-haspopup="menu"
+                aria-expanded={quick}
+                onPointerDown={startPress}
+                onPointerUp={endPress}
+                onPointerLeave={endPress}
+                onPointerCancel={endPress}
+                onContextMenu={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (longFired.current) {
+                    longFired.current = false;
+                    return;
+                  }
+                  setAdd({});
+                }}
+              >
+                <MIcon name={t.icon} size={20} />
+                <span>{t.label}</span>
+              </button>
+            );
+          }
+          const on = !moreOpen && (t.path === '/khac' ? inMore : pathname.startsWith(t.path));
           return (
             <button key={t.path} type="button" className={`m-tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onPointerDown={() => prefetchRoute(t.path)} onClick={() => navigate(t.path)}>
               <MIcon name={t.icon} size={20} />
@@ -228,127 +328,41 @@ export function MobileShell() {
             </button>
           );
         })}
-        <button
-          ref={moreBtnRef}
-          type="button"
-          className={`m-tab${moreOpen || inMore ? ' on' : ''}`}
-          aria-expanded={moreOpen}
-          aria-haspopup="dialog"
-          onClick={() => setMoreOpen((v) => !v)}
-        >
-          <MIcon name="more" size={20} />
-          <span>Menu</span>
-        </button>
-      </nav>
+      </nav>}
+      {add && (
+        <MobileAddSheet
+          today={today()}
+          destination={isToday || add.today ? 'today' : 'inbox'}
+          {...(add.text ? { initialText: add.text } : {})}
+          onClose={() => setAdd(null)}
+          onDetails={(init) => {
+            setAdd(null);
+            setDetail(init);
+          }}
+        />
+      )}
+      {detail && <TaskForm initial={detail} onClose={() => setDetail(null)} />}
 
-      <BottomSheet open={moreOpen} onClose={closeMore} label="Menu">
-        <div className="m-sheet-body m-hub-body">
-          <div className="m-sheet-head m-hub-head">
-            <h3>Menu</h3>
-            <button type="button" className="m-icon-btn" aria-label="Đóng Menu" onClick={closeMore}>
-              <MIcon name="x" size={17} />
+      {quick && (
+        <>
+          <div className="m-quick-scrim" onClick={() => setQuick(false)} aria-hidden="true" />
+          <div className="m-quick" role="menu" aria-label="Thêm nhanh">
+            <button type="button" role="menuitem" autoFocus onClick={() => { setQuick(false); setAdd({}); }}>
+              <MIcon name="plus" size={20} /> Việc mới
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setQuick(false); navigate('/tap-trung?min=25&go=1'); }}>
+              <MIcon name="timer" size={20} /> Tập trung 25 phút
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setQuick(false); navigate('/nhat-ky'); }}>
+              <MIcon name="journal" size={20} /> Viết nhật ký
             </button>
           </div>
-          <button type="button" className="m-hub-search" onClick={() => {
-            setMoreOpen(false);
-            setSearchOpen(true);
-          }}>
-            <MIcon name="search" size={18} />
-            Tìm nhanh việc hoặc trang
-          </button>
-          {/* các trang: lưới 3 cột, biểu tượng trên chữ, là phần nổi nhất của Menu */}
-          <div className="m-hub-grid">
-            {hubItems.map(({ path, name, icon }) => {
-              const active = pathname === path;
-              return (
-                <button key={path} type="button" className="m-hub-item"
-                  aria-current={active ? 'page' : undefined}
-                  onPointerDown={() => prefetchRoute(path)}
-                  onClick={() => {
-                    setMoreOpen(false);
-                    navigate(path, { replace: true });
-                  }}>
-                  <MIcon name={icon} size={20} />
-                  <span>{name}</span>
-                </button>
-              );
-            })}
-          </div>
-          {user && <HubCreditsCard onGo={() => setMoreOpen(false)} />}
+        </>
+      )}
 
-          {/* mục phụ: danh sách chữ, không viền, nhẹ hơn các trang */}
-          <div className="m-hub-list">
-            {user && !hasCreditsCard && (
-              <button type="button" className="m-hub-row" onClick={() => {
-                setMoreOpen(false);
-                navigate('/goi', { replace: true });
-              }}>
-                <MIcon name="spark" size={17} /> <span>Lượt Trợ lý</span> <i aria-hidden="true">›</i>
-              </button>
-            )}
-            <button type="button" className="m-hub-row" onClick={() => {
-              setMoreOpen(false);
-              setSettingsOpen(true);
-            }}>
-              <MIcon name="gear" size={17} /> <span>Cài đặt</span> <i aria-hidden="true">›</i>
-            </button>
-            {installKind && (
-              <button type="button" className="m-hub-row" onClick={() => {
-                if (installKind !== 'prompt') {
-                  setMoreOpen(false);
-                  return setInstallHelp(installKind);
-                }
-                // Giữ Menu mở trong lúc hộp cài của Chrome hiện: đóng Menu là lùi lịch sử, Chrome hiểu là rời trang và hủy hộp cài
-                void promptInstall().then((r) => {
-                  setMoreOpen(false);
-                  if (r === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính nhé.');
-                  else if (r === 'unavailable') setInstallHelp('manual');
-                  else say('Chưa cài Nhịp. Lúc nào cần thì vào Menu, chọn Cài Nhịp nhé.');
-                });
-              }}>
-                <MIcon name="install" size={17} /> <span>Cài Nhịp lên màn hình chính</span> <i aria-hidden="true">›</i>
-              </button>
-            )}
-            {!guide.all && (
-              <button type="button" className="m-hub-row" aria-label={`Hướng dẫn bắt đầu, xong ${guide.count} trên ${guide.total} bước`} onClick={() => {
-                setMoreOpen(false);
-                openGuide();
-              }}>
-                <MIcon name="check" size={17} /> <span>Hướng dẫn bắt đầu</span>
-                <b className="m-hub-count m-num" aria-hidden="true">{guide.count}/{guide.total}</b>
-                <i aria-hidden="true">›</i>
-              </button>
-            )}
-            <button type="button" className="m-hub-row" onClick={() => {
-              setMoreOpen(false);
-              openFeedback();
-            }}>
-              <MIcon name="chat" size={17} /> <span>Góp ý cho bản Beta</span> <small>15 giây</small> <i aria-hidden="true">›</i>
-            </button>
-            <button type="button" className="m-hub-row" onClick={() => {
-              setMoreOpen(false);
-              openUrgentBug();
-            }}>
-              <MIcon name="flag" size={17} /> <span>Báo lỗi gấp</span> <i aria-hidden="true">›</i>
-            </button>
-          </div>
-          <p className="m-hub-foot">
-            {SUPPORT_PLEDGE}
-            {CONTACT_THREADS_URL && (
-              <>
-                {' '}
-                <a href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">Nhắn qua Threads</a>
-              </>
-            )}
-          </p>
-        </div>
-      </BottomSheet>
-
-      <MobileSearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
       <InstallHelpSheet kind={installHelp} onClose={() => setInstallHelp(null)} />
       <BottomSheet open={settingsOpen} onClose={closeSettings} label="Cài đặt" surfaceClassName="settings-shell">
-        <SettingsHeader onClose={closeSettings} />
-        <SettingsContent variant="mobile" onClose={closeSettings} plans={<PlansRow onGo={closeSettings} />} />
+        <SettingsContent variant="mobile" onClose={closeSettings} />
         <SettingsStatus />
       </BottomSheet>
 
@@ -367,9 +381,9 @@ export function MobileShell() {
         </Suspense>
       </BottomSheet>
 
-      {toast && !settingsOpen && (
+      {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && (
         <div
-          className={`m-toast${isToday && !moreOpen && !searchOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
+          className={`m-toast${dialogOpen ? ' m-toast--over' : ''}${isToday && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
         >
@@ -379,117 +393,24 @@ export function MobileShell() {
               Hoàn tác
             </button>
           )}
+          {toast.action && !toast.undoable && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.action?.run();
+                dismissToast();
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
         </div>
       )}
 
-      {welcomed && <StartGuide variant="mobile" />}
-      {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
+      {!chao && <BatDauHost variant="mobile" />}
       <AuthModal />
       <FeedbackModal />
       <MobileMemorySheet />
     </div>
-  );
-}
-
-function MobileSearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const navigate = useNavigate();
-  const data = useStore((s) => s.data);
-  const [q, setQ] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) {
-      setQ('');
-    }
-  }, [open]);
-
-  const norm = foldVi(q.trim());
-  const matchedRoutes = SUB_ROUTES.filter((r) => !norm || foldVi(r.name).includes(norm));
-  // việc đang mở lên trước, việc đã xong xếp sau
-  const matchedTasks = norm
-    ? [
-        ...data.tasks.filter((t) => t.status !== 'done' && foldVi(t.title).includes(norm)),
-        ...data.tasks.filter((t) => t.status === 'done' && foldVi(t.title).includes(norm)),
-      ].slice(0, 6)
-    : [];
-
-  return (
-    <BottomSheet open={open} onClose={onClose} label="Tìm nhanh" initialFocus={inputRef}>
-      <div className="m-sheet-body" style={{ maxHeight: '72dvh' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: 16, padding: '0 6px 0 12px' }}>
-          <MIcon name="firefly" size={16} style={{ color: '#FFD27A' }} />
-          <input
-            ref={inputRef}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm trang, việc… hoặc hỏi Nhịp"
-            aria-label="Tìm nhanh"
-            style={{ flex: 1, height: 46, background: 'transparent', border: 0, outline: 'none', fontSize: 14 }}
-          />
-          <button type="button" className="m-icon-btn" style={{ background: 'transparent' }} onClick={onClose} aria-label="Đóng">
-            <MIcon name="x" size={17} />
-          </button>
-        </div>
-
-        {norm && (
-          <button
-            type="button"
-            className="m-ai-card"
-            style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', fontSize: 13, fontWeight: 700 }}
-            onClick={() => {
-              onClose();
-              askAgent(q.trim());
-            }}
-          >
-            <MIcon name="firefly" size={16} style={{ color: '#FFD27A' }} />
-            <span className="m-trunc">Hỏi Trợ lý Nhịp: “{q.trim()}”</span>
-          </button>
-        )}
-
-        {matchedTasks.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div className="m-sheet-kicker">Việc tìm thấy</div>
-            {matchedTasks.map((t) => {
-              const lb = data.labels.find((l) => l.id === t.labelId);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  className="m-card"
-                  style={{ padding: '10px 12px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}
-                  onClick={() => {
-                    onClose();
-                    navigate(taskLink(t), { replace: true });
-                  }}
-                >
-                  <i style={{ width: 8, height: 8, borderRadius: 999, background: lb?.color ?? '#FF9AC6', flexShrink: 0 }} />
-                  <span className="m-trunc" style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{t.title}</span>
-                  {t.status === 'done' && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>Đã xong</span>}
-                  {t.status === 'later' && <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>Để sau</span>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          {matchedRoutes.map((r) => (
-            <button
-              key={r.path}
-              type="button"
-              className="m-card"
-              style={{ padding: '10px 12px', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700 }}
-              onClick={() => {
-                onClose();
-                navigate(r.path, { replace: true });
-              }}
-            >
-              <MIcon name={r.icon} size={15} />
-              <span className="m-trunc">{r.name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </BottomSheet>
   );
 }

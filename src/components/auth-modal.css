@@ -1,0 +1,33 @@
+/* Modal Đăng nhập theo chuẩn form 20/12: phẳng, một nút chính, hình nói thay chữ */
+.nmod.auth2{width:420px;border-radius:18px;background:var(--scrim,#1d2350);background:color-mix(in srgb,var(--scrim,#141836) 70%,#2a3168);box-shadow:inset 0 1px 0 #ffffff24,inset 0 0 0 1px #ffffff1a,0 30px 80px #0009;overflow:hidden}
+.auth2-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 20px 4px 24px}
+.auth2-h h3{margin:0;font:400 28px/1.2 var(--serif);color:#fff8ee}
+.auth2-h .nx{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:#e6dcee}
+.auth2-h .nx:hover{background:#ffffff12}
+.auth2-b{display:grid;gap:16px;padding:6px 24px 22px}
+.auth2-sync{display:flex;align-items:center;justify-content:center;gap:14px;padding:14px 0 0;color:#e6dcee}
+.auth2-sync svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.auth2-sync svg.ar{width:44px;height:20px;color:var(--acc);stroke-width:1.6}
+.auth2-lead{margin:0;text-align:center;font-size:15.5px;color:#ece4f3}
+.auth2-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;border-radius:12px;background:#fff;color:#1f1f1f;font:600 15.5px var(--sans);cursor:pointer}
+.auth2-google:hover:not(:disabled){background:#f1f1f1}
+.auth2-google:disabled{opacity:.7;cursor:default}
+.auth2-google:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.auth2-local{margin:0;text-align:center;font-size:14px;color:#cdc3da}
+.auth2-warn{display:grid;gap:4px;font-size:14px;line-height:1.45;color:#ffe2bd}
+.auth2-warn p{margin:0}
+.auth2-warn .u-btn{justify-self:start;padding:0;min-height:36px}
+.auth2-tiny{margin:0;text-align:center;font-size:13px;line-height:1.6;color:#cdc3da}
+.auth2-tiny a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:520px){.nmod.auth2{width:100%}}
+/* sửa lần 2: hình to và rõ hơn, khoảng cách chặt hơn, chữ không lọt thỏm */
+.nmod.auth2{width:440px}
+.auth2-h{padding:24px 20px 0 28px}
+.auth2-b{gap:18px;padding:4px 28px 24px}
+.auth2-sync{gap:18px;padding:22px 0 6px;color:#f1eaf6}
+.auth2-sync svg{width:60px;height:60px;stroke-width:1.3}
+.auth2-sync svg:last-child{width:44px;height:52px}
+.auth2-sync svg.ar{width:52px;height:24px;stroke-width:1.8}
+.auth2-lead{font-size:16.5px;line-height:1.45;color:#fff}
+.auth2-local{margin:-8px 0 0;font-size:13.5px}
+.auth2-tiny{font-size:13.5px}

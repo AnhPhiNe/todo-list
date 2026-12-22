@@ -14,64 +14,86 @@ beforeEach(() => {
   useStore.setState({ data: { ...d, tasks: [], focus: [] } });
 });
 
-describe('Trang Tập trung — Desktop', () => {
-  it('trạng thái chờ không lặp nút Bắt đầu ở cột phải và thu gọn khối Tiếp theo khi hết lịch', () => {
-    const { container } = render(
-      <MemoryRouter initialEntries={['/tap-trung']}>
-        <FocusPage />
-      </MemoryRouter>,
-    );
-    expect(screen.getAllByRole('button', { name: /Bắt đầu phiên/ })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Bắt đầu phiên đầu tiên' })).not.toBeInTheDocument();
-    expect(screen.getByText('Không còn việc nào trên lịch')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Mở Lịch/ })).toHaveAttribute('href', '/lich');
-    expect(container.querySelectorAll('.side .pip').length).toBeGreaterThanOrEqual(4);
+const mount = (ui = <FocusPage />) => render(<MemoryRouter initialEntries={['/tap-trung']}>{ui}</MemoryRouter>);
+
+describe('Trang Tập trung', () => {
+  it('chờ bắt đầu: đồng hồ lớn, nút Bắt đầu duy nhất, không còn thẻ Hôm nay/Tiếp theo cũ', () => {
+    const { container } = mount();
+    expect(screen.getAllByRole('button', { name: /^Bắt đầu$/ })).toHaveLength(1);
+    expect(screen.getByRole('timer')).toHaveTextContent('25:00');
+    expect(screen.getByText('Tập trung tự do')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Đổi việc/ })).toBeInTheDocument();
+    expect(screen.getByText('Lịch đã trống')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Tiếp theo/ })).toHaveAttribute('href', '/lich');
+    expect(screen.queryByText(/chỉ tiêu/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Xem các phiên/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Tập trung việc này')).not.toBeInTheDocument();
+    expect(container.querySelector('.side, .scard')).toBeNull();
+  });
+
+  it('25/50/90/Tùy chỉnh là nhóm liền; Tùy chỉnh mở hai ô tập trung và nghỉ', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: '50 phút' }));
+    expect(screen.getByRole('button', { name: '50 phút' })).toHaveAttribute('aria-pressed', 'true');
+    expect(loadPrefs().work).toBe(50);
+    expect(screen.getByRole('timer')).toHaveTextContent('50:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chỉnh' }));
+    const w = screen.getByLabelText('Số phút tập trung');
+    expect(screen.getByLabelText('Số phút nghỉ')).toBeInTheDocument();
+    fireEvent.change(w, { target: { value: '40' } });
+    expect(loadPrefs().work).toBe(40);
   });
 
   it('phím Space bắt đầu và tạm dừng phiên, nhưng không kích hoạt khi đang gõ ô ghi nhanh', () => {
-    const { container } = render(
-      <MemoryRouter initialEntries={['/tap-trung']}>
-        <FocusPage />
-      </MemoryRouter>,
-    );
-    const input = screen.getByLabelText('Ghi nhanh một việc vào Hộp việc');
-    fireEvent.keyDown(input, { code: 'Space' });
-    expect(screen.getByRole('button', { name: /Bắt đầu phiên/ })).toBeInTheDocument();
-
+    const { container } = mount();
+    // chưa bắt đầu: chỉ còn Âm thanh nền và Tùy chọn (Tập trung v3)
+    expect(screen.queryByRole('button', { name: /Ghi nhanh/ })).not.toBeInTheDocument();
     fireEvent.keyDown(document.body, { code: 'Space' });
     expect(screen.getByRole('button', { name: 'Tạm dừng' })).toBeInTheDocument();
-    expect(container.querySelector('.pg-focus.act.run')).not.toBeNull();
-    expect(container.querySelector('.side .pip.now')).not.toBeNull();
+    expect(screen.getByRole('button', { name: '+5 phút' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Kết thúc' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Đổi việc/ })).not.toBeInTheDocument();
+    expect(container.querySelector('.fcv.act')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Ghi nhanh/ }));
+    const input = screen.getByLabelText('Ghi nhanh một việc vào Hộp việc');
+    fireEvent.keyDown(input, { code: 'Space' });
+    expect(screen.getByRole('button', { name: 'Tạm dừng' })).toBeInTheDocument();
 
     fireEvent.keyDown(document.body, { code: 'Space' });
     expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeInTheDocument();
-    expect(container.querySelector('.pg-focus.pause')).not.toBeNull();
+    expect(container.querySelector('.fcv.pause')).not.toBeNull();
   });
 
-  it('loa chuông báo: mặc định bật, bấm để tắt và nhớ lựa chọn, không còn âm thanh nền', () => {
-    render(
-      <MemoryRouter initialEntries={['/tap-trung']}>
-        <FocusPage />
-      </MemoryRouter>,
-    );
-    expect(screen.queryByRole('button', { name: /Âm thanh nền/ })).not.toBeInTheDocument();
-    const speaker = screen.getByRole('button', { name: /Chuông báo xong phiên: đang bật/ });
-    expect(speaker).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(speaker);
-    expect(screen.getByRole('button', { name: /Chuông báo xong phiên: đang tắt/ })).toHaveAttribute('aria-pressed', 'false');
+  it('Ghi nhanh gõ rồi Enter đưa việc vào Hộp việc', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /^Bắt đầu$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ghi nhanh/ }));
+    const input = screen.getByLabelText('Ghi nhanh một việc vào Hộp việc');
+    fireEvent.change(input, { target: { value: 'Mua pin' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    expect(useStore.getState().data.tasks.some((t) => t.title === 'Mua pin')).toBe(true);
+    expect(input).toHaveValue('');
+  });
+
+  it('Tùy chọn gập thành các dòng có tích: chuông mặc định bật, tắt thì nhớ lựa chọn', () => {
+    mount();
+    expect(screen.queryByRole('switch', { name: /Chuông báo/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Tùy chọn/ }));
+    const chimeRow = screen.getByRole('switch', { name: /Chuông báo khi xong phiên/ });
+    expect(chimeRow).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(chimeRow);
+    expect(chimeRow).toHaveAttribute('aria-checked', 'false');
     expect(loadPrefs().chime).toBe(false);
+    expect(screen.getByRole('switch', { name: /Không gian yên tĩnh/ })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('lưu công tắc Tự động nghỉ sau 10s, hỗ trợ 10s chờ và chuyển sang Đang flow đếm dư', () => {
-    render(
-      <MemoryRouter initialEntries={['/tap-trung']}>
-        <FocusPage />
-      </MemoryRouter>,
-    );
-    const sw = screen.getByRole('switch', { name: /Tự động nghỉ sau 10s/ });
+  it('lưu Tự nghỉ sau 10 giây, hết giờ có 10s chờ rồi chuyển sang Đang flow đếm dư', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Tùy chọn/ }));
+    const sw = screen.getByRole('switch', { name: /Tự nghỉ sau 10 giây/ });
     expect(sw).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(sw);
-    expect(sw).toHaveAttribute('aria-checked', 'false');
     expect(loadPrefs().autoBreak).toBe(false);
 
     const now = Date.now();
@@ -81,10 +103,10 @@ describe('Trang Tập trung — Desktop', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Nghỉ ngay (5p)' })).toBeInTheDocument();
-    expect(screen.getByText(/Nghỉ 5 phút sẽ tự bắt đầu sau/)).toBeInTheDocument();
+    expect(screen.getByText(/Hết giờ làm rồi. Tự nghỉ sau \d+ giây/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Đang flow, làm tiếp' }));
-    expect(screen.getByText(/Đang flow/)).toBeInTheDocument();
+    expect(screen.getByText('Đếm thêm')).toBeInTheDocument();
     expect(screen.getByRole('timer')).toHaveTextContent(/^\+\d+:\d{2}$/);
     expect(screen.getByRole('button', { name: 'Nghỉ 5 phút' })).toBeInTheDocument();
     expect(loadRun()?.overtime).toBe(true);
@@ -94,65 +116,112 @@ describe('Trang Tập trung — Desktop', () => {
     const now = Date.now();
     const base = startRun({ phase: 'work', minutes: 25, title: 'Viết báo cáo', labelId: 'viec', work: 25, brk: 5 }, now - 37 * 60_000);
     saveRun({ ...base, overtime: true });
-
-    render(
-      <MemoryRouter initialEntries={['/tap-trung']}>
-        <FocusPage />
-      </MemoryRouter>,
-    );
+    mount();
     expect(screen.getByRole('timer')).toHaveTextContent('+12:00');
     fireEvent.click(screen.getByRole('button', { name: 'Nghỉ 5 phút' }));
     const sessions = useStore.getState().data.focus;
     expect(sessions[sessions.length - 1]).toMatchObject({ minutes: 37, title: 'Viết báo cáo' });
-    expect(screen.getByText('Giờ nghỉ nhẹ')).toBeInTheDocument();
-  });
-});
-
-describe('Trang Tập trung — Mobile', () => {
-  it('hiển thị Aura, 5 viên nhịp kính, nút loa chuông báo và nút Kết thúc dịu mắt', () => {
-    const { container } = render(
-      <MemoryRouter initialEntries={['/tap-trung']}>
-        <MobileFocus />
-      </MemoryRouter>,
-    );
-    expect(container.querySelector('.m-fc-aura')).not.toBeNull();
-    expect(container.querySelectorAll('.m-fc-pip').length).toBeGreaterThanOrEqual(4);
-
-    expect(screen.queryByRole('button', { name: /Âm nền:/ })).not.toBeInTheDocument();
-    const speaker = screen.getByRole('switch', { name: /Chuông báo: Bật/ });
-    fireEvent.click(speaker);
-    expect(speaker).toHaveAttribute('aria-checked', 'false');
-    expect(loadPrefs().chime).toBe(false);
-
-    fireEvent.click(screen.getByRole('button', { name: /Bắt đầu phiên/ }));
-    expect(container.querySelector('.m-fc-stage.is-run')).not.toBeNull();
-    expect(container.querySelector('.m-btn--stop-calm')).not.toBeNull();
-    expect(container.querySelector('.m-fc-pip.now')).not.toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: /Tạm dừng/ }));
-    expect(container.querySelector('.m-fc-stage.is-pause')).not.toBeNull();
+    expect(screen.getByText('Nghỉ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bỏ qua nghỉ' })).toBeInTheDocument();
   });
 
-  it('mobile hỗ trợ bật/tắt Tự động nghỉ, 10s chờ và đếm dư flow', () => {
-    render(
-      <MemoryRouter initialEntries={['/tap-trung']}>
-        <MobileFocus />
-      </MemoryRouter>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Tùy chỉnh' }));
-    fireEvent.click(screen.getByRole('switch', { name: /Tự động nghỉ sau 10s/ }));
-    expect(loadPrefs().autoBreak).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
-
-    const now = Date.now();
-    const base = startRun({ phase: 'work', minutes: 25, title: 'Học từ vựng', labelId: 'hoc', work: 25, brk: 5 }, now - 25 * 60_000);
-    act(() => {
-      saveRun({ ...base, graceEnd: now + 9000 });
+  it('Hôm nay xổ danh sách phiên; Tiếp theo chọn việc đó để tập trung', () => {
+    const d = seedData(today());
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const start = Math.min(23 * 60 + 30, nowMin + 40);
+    useStore.setState({
+      data: {
+        ...d,
+        tasks: [{ id: 'tx', title: 'Đi bộ ven hồ', date: today(), start, duration: 30, labelId: 'canhan', status: 'scheduled', done: false } as never],
+        focus: [{ id: 'f1', date: today(), start: 540, minutes: 25, title: 'Ôn chương 4', labelId: 'hoc' } as never],
+      },
     });
-    expect(screen.getByRole('button', { name: 'Nghỉ ngay (5p)' })).toBeInTheDocument();
+    mount();
+    expect(screen.getByRole("button", { name: /Xem các phiên hôm nay/ })).toHaveTextContent(/25 \/ \d+ phút/);
+    expect(screen.queryByText('Ôn chương 4')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Xem các phiên hôm nay/ }));
+    expect(screen.getByText('Ôn chương 4')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đang flow, làm tiếp' }));
-    expect(screen.getByRole('timer')).toHaveTextContent(/^\+\d+:\d{2}$/);
-    expect(screen.getByRole('button', { name: 'Nghỉ 5p' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Tập trung việc tiếp theo: Đi bộ ven hồ/ }));
+    expect(screen.getByText('Đi bộ ven hồ', { selector: '.fcv-task .nm span' })).toBeInTheDocument();
+  });
+
+  it('Đổi việc mở danh sách Hôm nay / Hộp việc / Tự do và chọn được việc', () => {
+    const d = seedData(today());
+    useStore.setState({
+      data: {
+        ...d,
+        tasks: [
+          { id: 'a', title: 'Làm slide', date: today(), start: 600, duration: 30, labelId: 'hoc', status: 'scheduled', done: false } as never,
+          { id: 'b', title: 'Nộp bảng chấm công', labelId: 'viec', duration: 15, status: 'inbox', done: false } as never,
+        ],
+        focus: [],
+      },
+    });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Đổi việc/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Việc hiện tại' });
+    expect(dlg).toHaveTextContent('Hôm nay');
+    expect(dlg).toHaveTextContent('Trong Hộp việc');
+    expect(dlg).toHaveTextContent('Tự do');
+    fireEvent.click(screen.getByRole('button', { name: /Nộp bảng chấm công/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Nộp bảng chấm công', { selector: '.fcv-task .nm span' })).toBeInTheDocument();
+  });
+
+  it('Không gian yên tĩnh bật từ Tùy chọn và thoát bằng Esc', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Tùy chọn/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Không gian yên tĩnh/ }));
+    expect(document.body.classList.contains('nhip-zen')).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.body.classList.contains('nhip-zen')).toBe(false);
+  });
+
+  it('điện thoại dùng cùng giao diện: Bắt đầu, Tạm dừng, Kết thúc', () => {
+    mount(<MobileFocus />);
+    fireEvent.click(screen.getByRole('button', { name: /^Bắt đầu$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }));
+    expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Kết thúc' }));
+    expect(loadRun()).toBeNull();
+    expect(screen.getByRole('button', { name: /^Bắt đầu$/ })).toBeInTheDocument();
+  });
+  it('Chỉ 10 phút: có nút ngại thì thử; hết 10 phút hỏi làm tiếp 15 phút, nghỉ hay dừng', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: '10 phút' }));
+    expect(screen.getByText(/Chỉ 10 phút thôi/)).toBeInTheDocument();
+    const now = Date.now();
+    const base = startRun({ phase: 'work', minutes: 10, title: 'Viết báo cáo', labelId: 'viec', work: 10, brk: 5 }, now - 10 * 60_000);
+    act(() => {
+      saveRun({ ...base, ended: true });
+    });
+    expect(screen.getByText('Xong 10 phút rồi. Làm tiếp chứ?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nghỉ 5 phút' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dừng ở đây' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Làm tiếp 15 phút' }));
+    expect(loadRun()?.work).toBe(15);
+    expect(loadRun()?.title).toBe('Viết báo cáo');
+  });
+
+  it('kết thúc phiên thường: một dòng tổng kết có số phút tuần này', () => {
+    useStore.setState({ data: { ...seedData(today()), focus: [{ id: 'f1', date: today(), start: 540, minutes: 40, title: 'Ôn', labelId: 'hoc' } as never] } });
+    mount();
+    const now = Date.now();
+    const base = startRun({ phase: 'work', minutes: 25, title: 'Đọc', labelId: 'viec', work: 25, brk: 5 }, now - 25 * 60_000);
+    act(() => {
+      saveRun({ ...base, ended: true });
+    });
+    expect(screen.getByText(/Vừa tập trung 25 phút · tuần này 40 phút/)).toBeInTheDocument();
+  });
+
+  it('Âm thanh nền mở bảng 5 âm, có âm lượng và Nhỏ dần khi hết phiên', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Âm thanh nền/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Âm thanh nền' });
+    for (const n of ['Sóng hồ', 'Mưa nhẹ', 'Ồn nâu', 'Lửa trại', 'Gió nhẹ']) expect(dlg).toHaveTextContent(n);
+    expect(screen.getByRole('switch', { name: /Nhỏ dần khi hết phiên/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('switch', { name: /Nhỏ dần khi hết phiên/ }));
+    expect(JSON.parse(localStorage.getItem('nhip-am-nen') ?? '{}').fade).toBe(false);
   });
 });

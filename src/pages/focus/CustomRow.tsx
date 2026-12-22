@@ -92,14 +92,21 @@ export function CustomRow({
   const [badW, setBadW] = useState(false);
   const [badB, setBadB] = useState(false);
   return (
-    <div className="cust">
-      <span>Tập trung</span>
-      <Field value={work} min={WORK_MIN} max={WORK_MAX} label="Số phút tập trung" autoFocus={autoFocus} onValid={onWork} onBad={setBadW} />
-      <span>phút</span>
-      <span style={{ opacity: 0.4 }}>·</span>
-      <span>Nghỉ</span>
-      <Field value={brk} min={BREAK_MIN} max={BREAK_MAX} label="Số phút nghỉ" onValid={onBrk} onBad={setBadB} />
-      <span>phút</span>
+    <div className="fcv-cus">
+      <label>
+        <span className="eb">Tập trung</span>
+        <span className="u">
+          <Field value={work} min={WORK_MIN} max={WORK_MAX} label="Số phút tập trung" autoFocus={autoFocus} onValid={onWork} onBad={setBadW} />
+          phút
+        </span>
+      </label>
+      <label>
+        <span className="eb">Nghỉ</span>
+        <span className="u">
+          <Field value={brk} min={BREAK_MIN} max={BREAK_MAX} label="Số phút nghỉ" onValid={onBrk} onBad={setBadB} />
+          phút
+        </span>
+      </label>
       {(badW || badB) && (
         <span className="hint" role="status">
           {badW ? `Tập trung từ ${WORK_MIN} đến ${WORK_MAX} phút` : `Nghỉ từ ${BREAK_MIN} đến ${BREAK_MAX} phút (0 là không nghỉ)`}

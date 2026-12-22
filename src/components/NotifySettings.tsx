@@ -173,7 +173,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
         icon: reminderIconFor('digest'),
         date: td,
         start: digestMin,
-        labelColor: '#FFD27A',
+        labelColor: '#FFD2A1',
       };
     }
     return sampleTask();

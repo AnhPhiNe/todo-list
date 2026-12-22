@@ -1,0 +1,114 @@
+/* Nhịp · Khung mobile theo mockup Bên hồ chiều (S0): đầu trang, dock 5 mục, toast, Menu dạng danh sách.
+ * Nạp sau mobile.css nên đè các luật cũ cùng độ ưu tiên. Giá trị đo ở hop-viec-moi.html 390x844. */
+.m-root{background:var(--scrim)}
+.m-stage--work{background:none}
+.m-stage--work .m-topbar{padding-top:4px}
+
+/* ---------- đầu trang ---------- */
+.m-head{position:relative;z-index:2;flex:none;display:flex;align-items:center;justify-content:space-between;height:calc(56px + max(8px,env(safe-area-inset-top)));padding:max(8px,env(safe-area-inset-top)) 10px 0 16px}
+.m-head-logo{display:flex;align-items:center;gap:8px;font:500 28px/30px var(--serif);letter-spacing:-.03em;color:var(--ink)}
+.m-head-logo svg{width:30px;height:30px;fill:none;stroke:var(--acc);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.m-head-acts{display:flex;align-items:center;gap:4px}
+.m-head-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--ink);cursor:pointer}
+.m-head-btn:active{background:#ffffff14}
+.m-head-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+
+/* ---------- dock ---------- */
+.m-nav{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));height:66px;padding:5px 6px;border-radius:22px;gap:2px;
+  background:var(--panel);border:0;box-shadow:inset 0 0 0 1px var(--panelEdge),0 14px 34px -12px rgba(5,8,28,.7);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+.m-nav--today{background:rgba(10,18,34,.5)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.m-nav{background:color-mix(in srgb,var(--scrim) 94%,#fff)}}
+.m-tab{height:54px;min-width:44px;padding:3px 6px;border-radius:16px;gap:3px;font-size:13px;font-weight:400;color:#e8e2ef}
+.m-tab:active{transform:none;background:#ffffff14}
+.m-tab.on{background:rgba(255,220,170,.08);box-shadow:none;color:#ffddac;font-weight:600}
+.m-tab.on svg{animation:none}
+.m-tab--add{color:#ffddac;font-weight:650}
+.m-tab:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.m-tab-badge{background:var(--acc);color:var(--accInk)}
+
+/* nút + nổi cũ của Hộp việc: đã có nút Thêm trên dock */
+.m-fab{display:none}
+
+/* ---------- toast: giữa màn, cao hơn dock ---------- */
+.m-toast{left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 14px);min-height:50px;padding:10px 10px 10px 20px;border-radius:14px;gap:6px 18px;
+  background:color-mix(in srgb,var(--scrim) 88%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border:0;box-shadow:inset 0 0 0 1px var(--panelEdge),0 18px 40px -18px #000c;
+  color:#fff;font-size:14.5px;font-weight:400;line-height:1.4;animation:mToastIn .22s ease-out}
+.m-toast button{color:var(--acc);font-weight:650;font-size:15px;margin:-6px 0;border-radius:8px}
+/* mọi màn: sát đáy, ngay trên dock; một dòng (chữ dài thì rút bằng …) */
+.m-toast,.m-toast--today,.m-toast--calendar,.m-toast--inbox{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 6px);animation:mToastIn .22s ease-out}
+.m-toast{max-width:calc(100vw - 20px);min-height:48px;padding:0 6px 0 16px;flex-wrap:nowrap;gap:4px;font-size:14px}
+.m-toast span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-toast button{flex:none;min-height:44px;min-width:44px;margin:0;padding:0 10px}
+/* có bảng đang mở: thông báo lên đầu màn hình, không che nội dung bảng */
+.m-toast.m-toast--over{top:calc(max(10px,env(safe-area-inset-top)) + 12px);bottom:auto;z-index:400}
+@media (prefers-reduced-motion:reduce){.m-toast,.m-toast--inbox,.m-toast--today{animation:none}}
+
+/* ---------- Menu: danh sách phẳng ---------- */
+.m-hub-grid{display:flex;flex-direction:column;gap:0}
+.m-hub-grid .m-hub-item,.m-hub-row{flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;min-height:48px;padding:0 4px;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;color:var(--ink);font-size:15px;font-weight:500;text-align:left}
+.m-hub-grid .m-hub-item:first-child{border-top:0}
+.m-hub-grid .m-hub-item svg,.m-hub-row>svg{color:var(--soft)}
+.m-hub-item[aria-current="page"],.m-hub-grid .m-hub-item[aria-current="page"]{background:none;color:var(--acc)}
+.m-hub-item[aria-current="page"] svg{color:var(--acc)}
+.m-hub-undo{margin:0 0 4px;border-top:0;border-bottom:1px solid var(--hair);cursor:pointer}
+.m-hub-undo:disabled{opacity:.5;cursor:default}
+.m-hub-row:active,.m-hub-grid .m-hub-item:active{background:#ffffff0d}
+.m-hub-search{border:0;border-radius:10px;background:#ffffff12;box-shadow:none}
+/* tiêu đề serif và ✕ phẳng như các bảng khác */
+.m-hub-head h3{font:400 26px/1.15 var(--serif);letter-spacing:-.01em}
+.m-hub-head .m-icon-btn{width:44px;height:44px;border-radius:10px;background:none;box-shadow:none}
+.m-hub-head .m-icon-btn:active{background:#ffffff12}
+.m-hub-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-hub-row>small{white-space:nowrap;flex:none}
+@media (max-width:340px){.m-hub-row{gap:10px}.m-hub-row>small{font-size:11.5px}}
+
+/* nhãn dock một dòng ở màn hẹp (320); màu mục đang chọn theo cảnh */
+.m-tab{white-space:nowrap}
+.m-tab.on,.m-tab--add{color:var(--acc)}
+.m-tab.on{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+@media (max-width:360px){.m-nav{left:6px;right:6px;padding:5px 3px}.m-tab{padding:3px 2px;font-size:11.5px;letter-spacing:-.1px}}
+
+/* Ngắm cảnh ở Hộp việc, Lịch (Hôm nay tự lo trong today.css): chỉ còn tranh và nút Hiện lại */
+html[data-ngam]:not([data-today]) .m-head,
+html[data-ngam]:not([data-today]) .m-layer,
+html[data-ngam]:not([data-today]) .m-nav{visibility:hidden}
+html[data-ngam] .agent-fab-wrap{display:none}
+.m-ngam-restore{position:fixed;z-index:60;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:rgba(18,22,45,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:500 15px var(--sans)}
+.m-ngam-restore:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* Tìm nhanh (Ctrl K trên điện thoại): dòng phẳng, tên tối đa 2 dòng, dòng phụ ngày giờ nhỏ */
+.m-find{display:flex;flex-direction:column}
+.m-find-t,.m-find-r button{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 4px;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.m-find-t:active,.m-find-r button:active{background:#ffffff0d}
+.m-find-t>i{flex:none;width:8px;height:8px;border-radius:50%}
+.m-find-x{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.m-find-x b{font-size:14.5px;font-weight:500;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.m-find-x em{font-style:normal;font-size:12px;color:var(--soft)}
+.m-find-t small{flex:none;font-size:12px;color:var(--soft)}
+.m-find-r{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+.m-find-r button{font-size:14.5px;font-weight:500}
+.m-find-r svg{flex:none;color:var(--soft)}
+
+/* chuẩn form 20/12: menu dài chỉ kẻ giữa các nhóm, không kẻ từng dòng */
+.m-hub-row{border-top:0}
+.m-hub-row:hover{background:#ffffff0b}
+.m-hub-grid .m-hub-item{border-top:0}
+.m-hub-grid .m-hub-item:hover{background:#ffffff0b}
+.m-hub-grid+.m-hub-list,.m-hub-list+.m-hub-list{margin-top:6px;padding-top:6px;border-top:1px solid var(--hair)}
+
+/* A+ (21/12): giữ nút Thêm mở 3 việc nhanh, ngay trên thanh dưới */
+.m-quick-scrim{position:fixed;inset:0;z-index:58;background:#05081a8c}
+.m-quick{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:59;width:min(260px,calc(100vw - 32px));padding:6px;border-radius:16px;background:#1d2547;box-shadow:inset 0 0 0 1px #ffffff26,0 18px 40px #0008;animation:mQuick .16s ease-out}
+.m-quick button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 12px;border:0;border-radius:10px;background:none;color:#f4eef8;font:500 15.5px var(--sans);text-align:left;cursor:pointer}
+.m-quick button:first-child{background:#ffffff12}
+.m-quick button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+@keyframes mQuick{from{opacity:0;transform:translate(-50%,8px)}}
+@media (prefers-reduced-motion:reduce){.m-quick{animation:none}}
+.m-tab--add{-webkit-touch-callout:none;user-select:none}
+
+/* đợt wow 21/12: lớp tối mờ đầu các trang làm việc */
+.m-topfade{position:fixed;left:0;right:0;top:0;height:min(300px,40vh);z-index:0;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 88%,transparent) 0,color-mix(in srgb,var(--scrim) 62%,transparent) 55%,transparent 100%)}
+html[data-ngam] .m-topfade{display:none}
+/* 21/12: thông báo trải đủ ngang, nền đặc, chữ được 2 dòng (không cắt "…"); bóng phủ lên mép nút bên dưới */
+.m-toast,.m-toast--today,.m-toast--calendar,.m-toast--inbox{width:calc(100vw - 20px);max-width:560px;background:color-mix(in srgb,var(--scrim) 97%,transparent);box-shadow:inset 0 0 0 1px var(--panelEdge),0 -10px 24px -6px #000a,0 18px 40px -18px #000c}
+.m-toast span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;padding:6px 0}

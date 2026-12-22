@@ -56,3 +56,6 @@ vapid.local.txt
 .slide-build/
 output/
 ai-lesson-cover.png
+
+# Ảnh sinh bởi scripts/ui-check, không commit
+scripts/ui-check/out/

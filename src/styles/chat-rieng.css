@@ -1,0 +1,41 @@
+/* Chất riêng của Nhịp (20/12, bản nhẹ đã duyệt)
+ * 1. Khung theo cảnh: ban ngày khung xanh trời trong hơn, bình minh tím hồng; hoàng hôn, đêm giữ nguyên.
+ *    Mép trên khung có vệt sáng mảnh như mặt kính bắt sáng.
+ * 2. Tiêu đề mục trong trang: serif nghiêng màu kem (cùng họ với "Cần gấp" của Hộp việc).
+ *    Không áp cho nhãn ô nhập trong form: form cần chữ rõ để thao tác.
+ * 3. Ngăn giữa các mục lớn: đường gợn mặt nước. Ngăn giữa từng dòng vẫn là kẻ thẳng mảnh.
+ */
+:root[data-canh=day]{--panel:#2a4a80c4;--panelEdge:#ffffff38}
+:root[data-canh=dawn]{--panel:#3a2c58b8}
+:root{--wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='6'%3E%3Cpath d='M0 3 Q12 0 24 3 T48 3' fill='none' stroke='%23ffe7c8' stroke-opacity='.24' stroke-width='1.2'/%3E%3C/svg%3E")}
+
+.vPanel,.s3 .panel:not(.cols),.s3 .cols>.bgp,.hv-list,.hv-arch,.hv-card,.hv-col,.hv-cap,.calGrid,.lcTray .card,.fcv-panel,.u-panel{
+  box-shadow:inset 0 1px 0 #ffffff24,inset 0 0 0 1px var(--panelEdge)}
+
+.v2pg .vSec h2:not(.nkTitle h2),.s3 .sec>.eyebrow{font:italic 400 21px/1.3 var(--serif)!important;color:#ffe2bd!important;letter-spacing:0!important}
+.s3 .sec>.eyebrow em{font-style:normal}
+.v2pg .vSecHd h2 small,.v2pg .vSecHd h2 span{font-style:normal}
+
+/* 21/12: bỏ đường gợn giữa các mục (rối, lặp); ngăn bằng khoảng trống */
+.vSec+.vSec,.s3 .sec{border-top:0!important;background-image:none}
+
+/* Màu (chốt 20/12): chữ phụ, link và nút chữ dùng màu trắng — màu nhấn chỉ cho nút chính, mục đang chọn, vòng tích */
+.u-btn--text,.hv-link,.lc-link,.mSumLink,.hn-grp-a,.tmMore,.hn-open,.v2pg .vMore,.v2pg .r3Note .go,
+.tf-cols .tf-newlab-btn,.lc-labs .plus,.tmOpts .acc,.tm-newlab,.ts .hv-lnew,.hv-lnew,.lc-add .u-sheet-f .lc-add-more,.tf-more{color:#f4eef8}
+.u-btn--text,.hv-link,.lc-link,.mSumLink,.hn-grp-a,.tmMore,.v2pg .vMore{font-weight:600}
+@media (hover:hover){.u-btn--text:hover,.hv-link:hover,.lc-link:hover,.mSumLink:hover,.hn-grp-a:hover,.hn-open:hover,.v2pg .vMore:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}}
+
+/* Góp ý có tin mới (20/12): chấm ở menu tài khoản, chữ "Mới" ở Menu điện thoại */
+.acct-dot{width:8px;height:8px;margin-left:auto;border-radius:50%;background:var(--acc);flex:none}
+.m-hub-row>small.m-hub-new{color:var(--accInk);background:var(--acc);padding:0 8px;border-radius:999px;font-weight:700;font-size:11.5px;line-height:20px}
+
+/* Rà tổng 20/12: CSS của từng trang nạp sau file này nên cùng độ ưu tiên thì màu mơ của trang thắng.
+ * Gắn thêm html để quy tắc trắng thắng, và thêm các link phụ còn sót: Xếp lịch / Xếp ở mỗi hàng việc,
+ * Thêm mục tiêu / Thêm thói quen, Đặt nhắc, link trong Đáng chú ý của Nhìn lại, "1 việc đã lỡ" ở Hôm nay. */
+html :is(.hn-open,.v2pg .r3Note .go,.hv-act:first-child,.ti-b.txt,.s3 .foldRow:not([aria-expanded]),.s3 .tbtn.acc){color:#f4eef8}
+html .s3 .tbtn.acc svg{color:#f4eef8}
+html :is(.hv-act:first-child,.ti-b.txt,.s3 .tbtn.acc,.s3 .foldRow:not([aria-expanded])){font-weight:600}
+html .s3 .lst .addRow .foldRow{color:#f4eef8!important}
+html .s3 .lst .addRow .foldRow svg{border-color:#ffffff66!important}
+html .s3 .lst .addRow .foldRow:hover{background:#ffffff0f}
+html .v2pg .nkMon .ar:not(:disabled){color:#f4eef8}

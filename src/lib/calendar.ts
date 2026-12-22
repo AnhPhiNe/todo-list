@@ -9,6 +9,8 @@ export const DAY_START = 360;
 export const DAY_PREF_START = 480;
 export const SNAP = 15;
 export const DAY_END = 1320;
+/** Sức chứa mỗi ngày (phút): 8 giờ. Cài đặt sẽ cho chỉnh ở S5. */
+export const CAP = 480;
 
 export interface CalendarSlot {
   date: IsoDate;

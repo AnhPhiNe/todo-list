@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { addMonthsKeepDay } from '../lib/goals';
+import { addMonthsKeepDay, goalTaskDone, indexTasks } from '../lib/goals';
 import { today } from '../lib/time';
 import { useStore } from '../store/store';
 import { GoalsPage } from './GoalsPage';
@@ -11,231 +11,225 @@ beforeEach(() => {
   useStore.getState().resetDemo();
 });
 
-describe('GoalsPage', () => {
-  it('cho phép thu gọn và mở lại chặng đang làm hiện tại', () => {
-    render(
-      <MemoryRouter initialEntries={['/muc-tieu']}>
-        <GoalsPage />
-      </MemoryRouter>,
-    );
-
-    const header = screen.getByRole('button', { name: /^Luyện 8 đề Listening/i });
-    expect(header).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByPlaceholderText('Thêm việc…')).toBeInTheDocument();
-
-    fireEvent.click(header);
-    expect(header).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByPlaceholderText('Thêm việc…')).not.toBeInTheDocument();
-    // mỗi chặng ghi rõ trạng thái bằng chữ, kể cả khi thu gọn
-    expect(screen.getByText('Đang làm')).toBeInTheDocument();
-    expect(screen.getAllByText('Sắp tới').length).toBeGreaterThan(0);
-
-    fireEvent.click(header);
-    expect(header).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByPlaceholderText('Thêm việc…')).toBeInTheDocument();
-  });
-});
-
-const renderPage = () =>
+const view = () =>
   render(
     <MemoryRouter initialEntries={['/muc-tieu']}>
       <GoalsPage />
     </MemoryRouter>,
   );
 const data = () => useStore.getState().data;
+const openNew = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Mục tiêu mới' }));
+  return screen.getByRole('dialog', { name: 'Mục tiêu mới' });
+};
+const detail = () => screen.getByRole('region', { name: 'Chi tiết mục tiêu' });
 
-describe('GoalsPage · form Mục tiêu mới gọn', () => {
-  const openNew = () => {
-    fireEvent.click(screen.getByTitle('Thêm mục tiêu (phím N)'));
-    return screen.getByRole('dialog', { name: 'Mục tiêu mới' });
-  };
+describe('Trang Mục tiêu (mockup v2)', () => {
+  it('danh sách: tên, "Chặng n/m · tên", phần trăm; chi tiết có dòng hạn, tiến độ và Bước tiếp theo', () => {
+    view();
+    expect(screen.getByRole('button', { name: /^Đạt TOEIC 750/ })).toBeInTheDocument();
+    expect(screen.getByText(/Chặng 2\/4 · Luyện 8 đề Listening/)).toBeInTheDocument();
+    const d = detail();
+    expect(within(d).getByRole('heading', { name: 'Đạt TOEIC 750' })).toBeInTheDocument();
+    expect(within(d).getByText(/^Hạn T\d|^Hạn CN/)).toBeInTheDocument();
+    expect(within(d).getByRole('progressbar', { name: 'Tiến độ mục tiêu' })).toBeInTheDocument();
+    expect(within(d).getByText('Bước tiếp theo')).toBeInTheDocument();
+    expect(within(d).getAllByRole('button', { name: 'Tập trung' }).length).toBeGreaterThan(0);
+    expect(within(d).getAllByRole('button', { name: 'Xếp lịch' }).length).toBeGreaterThan(0);
+  });
 
-  it('chỉ hiện Tên, Đích cụ thể (không bắt buộc), Hạn chót; phần chi tiết thu gọn sẵn và tạo được ngay chỉ với Tên', () => {
-    renderPage();
+  it('chặng là dòng gập mở; đầu chặng chỉ hiện số việc hoặc dấu xong', () => {
+    view();
+    const header = screen.getByRole('button', { name: /^Luyện 8 đề Listening/ });
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    expect(header).toHaveTextContent('3/8');
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /^Nắm chắc ngữ pháp nền/ })).toHaveAccessibleName(/Đã xong/);
+  });
+
+  it('thêm việc vào chặng và đánh dấu xong bước tiếp theo', () => {
+    view();
+    const g = data().goals[0];
+    const before = g.milestones.reduce((a, m) => a + m.tasks.length, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm việc' }));
+    const input = screen.getByLabelText('Thêm việc');
+    fireEvent.change(input, { target: { value: 'Việc mới' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(data().goals[0].milestones.reduce((a, m) => a + m.tasks.length, 0)).toBe(before + 1);
+    fireEvent.click(within(detail()).getAllByRole('button', { name: /^Đánh dấu xong Đề 4/ })[0]);
+    const ms = data().goals[0].milestones[1];
+    const idx = indexTasks(data().tasks);
+    expect(goalTaskDone(ms.tasks.find((t) => t.title === 'Đề 4')!, idx)).toBe(true);
+  });
+
+  it('chạm tên một việc mở menu: sửa tên, xếp lịch hôm nay, gỡ khỏi Lịch, xóa', () => {
+    view();
+    fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5/ }));
+    let dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Xếp vào Lịch' }));
+    dlg = screen.getByRole('dialog', { name: 'Xếp vào Lịch' });
+    expect(within(dlg).getByRole('button', { name: 'Hôm nay' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(dlg).getByRole('button', { name: '1 giờ' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Xếp lịch' }));
+    const t = data().tasks.find((x) => x.title === 'Đề 5' && x.date === today());
+    expect(t).toBeTruthy();
+    expect(t!.duration).toBe(60);
+    fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi lịch hoặc gỡ khỏi Lịch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gỡ khỏi Lịch' }));
+    expect(data().tasks.find((x) => x.id === t!.id)).toBeUndefined();
+
+    fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5/ }));
+    fireEvent.change(screen.getByLabelText('Tên việc'), { target: { value: 'Đề 5 đã sửa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(data().goals[0].milestones[1].tasks.some((x) => x.title === 'Đề 5 đã sửa')).toBe(true);
+
+    fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 5 đã sửa/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa việc' }));
+    expect(data().goals[0].milestones[1].tasks.some((x) => x.title === 'Đề 5 đã sửa')).toBe(false);
+  });
+
+  it('thêm việc gõ kèm thời lượng; menu Sửa việc đặt/bỏ thời lượng; không đoán 45 phút', () => {
+    view();
+    const ms = data().goals[0].milestones[1];
+    fireEvent.click(within(detail()).getAllByRole('button', { name: 'Thêm việc' })[0]);
+    const input = screen.getByLabelText('Thêm việc');
+    fireEvent.change(input, { target: { value: 'Đề 9 2 giờ' } });
+    const durs = screen.getByRole('group', { name: 'Thời lượng (không bắt buộc)' });
+    expect(within(durs).getByRole('button', { name: '2 giờ' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    const added = data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 9');
+    expect(added?.duration).toBe(120);
+    // chọn chip thời lượng rồi gõ tên: việc nhận thời lượng của chip
+    fireEvent.click(within(durs).getByRole('button', { name: '30p' }));
+    fireEvent.change(input, { target: { value: 'Đề 11' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 11')?.duration).toBe(30);
+    void ms;
+    fireEvent.click(within(detail()).getByRole('button', { name: /^Việc Đề 9/ }));
+    const dlg = screen.getByRole('dialog', { name: 'Sửa việc' });
+    fireEvent.click(within(dlg).getByRole('button', { name: '30p' }));
+    expect(data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 9')?.duration).toBe(30);
+    fireEvent.click(within(dlg).getByRole('button', { name: '30p' }));
+    expect(data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 9')?.duration).toBeUndefined();
+  });
+
+  it('thêm chặng mới', () => {
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm chặng' }));
+    const input = screen.getByLabelText('Tên chặng mới');
+    fireEvent.change(input, { target: { value: 'Chặng cuối' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(data().goals[0].milestones.at(-1)?.title).toBe('Chặng cuối');
+  });
+
+  it('cột phụ: Dành mỗi tuần hiện sẵn, Thói quen đi cùng gập', () => {
+    view();
+    const d = detail();
+    expect(within(d).getByText('Dành mỗi tuần')).toBeInTheDocument();
+    fireEvent.click(within(d).getByRole('button', { name: /^Thói quen đi cùng/ }));
+    fireEvent.click(within(d).getByRole('button', { name: 'Thêm thói quen' }));
+    expect(within(d).getByRole('group', { name: 'Cách thêm thói quen' }) || within(d).getByLabelText('Tên thói quen mới')).toBeTruthy();
+  });
+
+  it('thói quen đi cùng: tạo mới gắn sẵn rồi bỏ gắn', () => {
+    view();
+    const d = detail();
+    const g = data().goals[0];
+    fireEvent.click(within(d).getByRole('button', { name: /^Thói quen đi cùng/ }));
+    fireEvent.click(within(d).getByRole('button', { name: 'Thêm thói quen' }));
+    fireEvent.click(within(d).getByRole('button', { name: 'Tạo mới' }));
+    fireEvent.change(within(d).getByLabelText('Tên thói quen mới'), { target: { value: 'Luyện nghe 20 phút' } });
+    fireEvent.click(within(d).getByRole('button', { name: 'Thêm' }));
+    const h = data().habits.find((x) => x.name === 'Luyện nghe 20 phút');
+    expect(h?.goalId).toBe(g.id);
+    fireEvent.click(within(d).getByRole('button', { name: 'Bỏ gắn Luyện nghe 20 phút' }));
+    expect(data().habits.find((x) => x.name === 'Luyện nghe 20 phút')?.goalId).toBeUndefined();
+  });
+
+  it('hoàn thành, mở lại và xóa mục tiêu (xác nhận, Hoàn tác được)', () => {
+    view();
+    const d = detail();
+    const id = data().goals[0].id;
+    fireEvent.click(within(d).getByRole('button', { name: 'Hoàn thành mục tiêu' }));
+    expect(data().goals.find((x) => x.id === id)?.done).toBe(true);
+    fireEvent.click(within(detail()).getByRole('button', { name: 'Mở lại mục tiêu' }));
+    expect(data().goals.find((x) => x.id === id)?.done).toBeFalsy();
+
+    const n = data().goals.length;
+    fireEvent.click(within(detail()).getByRole('button', { name: 'Xóa mục tiêu' }));
+    expect(data().goals).toHaveLength(n);
+    fireEvent.click(within(within(detail()).getByRole('alertdialog')).getByRole('button', { name: 'Giữ lại' }));
+    fireEvent.click(within(detail()).getByRole('button', { name: 'Xóa mục tiêu' }));
+    fireEvent.click(within(within(detail()).getByRole('alertdialog')).getByRole('button', { name: 'Xóa mục tiêu' }));
+    expect(data().goals).toHaveLength(n - 1);
+    act(() => useStore.getState().undo());
+    expect(data().goals).toHaveLength(n);
+  });
+});
+
+describe('Form Mục tiêu', () => {
+  it('chỉ có Tên, Hạn (nhóm phân đoạn), Nhãn; Chia chặng và Thêm chi tiết gập sẵn; tạo được chỉ với Tên', () => {
+    view();
     const dlg = openNew();
     expect(within(dlg).getByLabelText('Tên mục tiêu')).toBeInTheDocument();
-    expect(within(dlg).getByLabelText('Đích cụ thể')).toBeInTheDocument();
-    expect(within(dlg).getByText('Hạn chót')).toBeInTheDocument();
-    expect(within(dlg).queryByText('Mỗi tuần')).toBeNull();
-    expect(within(dlg).queryByLabelText('Lý do')).toBeNull();
-    const more = within(dlg).getByRole('button', { name: /Thêm chi tiết/ });
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    expect(more).toHaveTextContent('3 giờ/tuần · Học tập');
-
-    fireEvent.click(more);
-    expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(within(dlg).getByText('Mỗi tuần')).toBeInTheDocument();
-    expect(within(dlg).getByLabelText('Lý do')).toBeInTheDocument();
-    expect(more).not.toHaveTextContent('giờ/tuần');
-  });
-
-  it('bấm ví dụ điền tên, đích, hạn, giờ và nhãn hợp; con trỏ về cuối ô Tên; ví dụ ẩn khi form đã có chữ', () => {
-    renderPage();
-    const dlg = openNew();
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Chạy bộ' }));
-    const name = within(dlg).getByLabelText('Tên mục tiêu') as HTMLInputElement;
-    expect(name.value).toBe('Chạy bộ');
-    expect(within(dlg).getByLabelText('Đích cụ thể')).toHaveValue('Chạy liền 5 km');
-    expect(document.activeElement).toBe(name);
-    expect(name.selectionStart).toBe('Chạy bộ'.length);
-    expect(within(dlg).getByRole('button', { name: /Thêm chi tiết/ })).toHaveTextContent('3 giờ/tuần · Thể thao');
-    expect(within(dlg).queryByRole('group', { name: 'Ví dụ mục tiêu' })).toBeNull();
-
-    const n = data().goals.length;
+    const due = within(dlg).getByRole('group', { name: 'Hạn chót' });
+    expect(within(due).getByRole('button', { name: '3 tháng' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dlg).getByRole('radiogroup', { name: 'Nhãn' })).toBeInTheDocument();
+    expect(within(dlg).queryByLabelText('Đích cụ thể')).toBeNull();
+    expect(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' })).toBeDisabled();
+    fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'Học đàn' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' }));
-    expect(data().goals).toHaveLength(n + 1);
-    expect(data().goals[0]).toMatchObject({ title: 'Chạy bộ', doneWhen: 'Chạy liền 5 km', hours: 3, labelId: 'sk', due: addMonthsKeepDay(today(), 2) });
-    expect(data().goals[0].milestones).toHaveLength(0);
+    const g = data().goals.find((x) => x.title === 'Học đàn')!;
+    expect(g.due).toBe(addMonthsKeepDay(today(), 3));
+    expect(g.hours).toBe(3);
   });
 
-  it('tạo mục tiêu không cần Đích cụ thể, hỗ trợ chia chặng ban đầu và giữ mặc định 3 giờ/tuần', () => {
-    renderPage();
+  it('đổi hạn 6 tháng, giờ mỗi tuần, đích, lý do và chia chặng ban đầu', () => {
+    view();
     const dlg = openNew();
-    fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'TOEIC 900+' } });
-    expect(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' })).toBeEnabled();
-    fireEvent.click(within(dlg).getByRole('button', { name: /Chia chặng ban đầu/ }));
+    fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'Đạt TOEIC 900+' } });
+    fireEvent.click(within(within(dlg).getByRole('group', { name: 'Hạn chót' })).getByRole('button', { name: '6 tháng' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: /^Chia chặng/ }));
     fireEvent.change(within(dlg).getByLabelText('Chặng 1'), { target: { value: 'Ôn ngữ pháp' } });
-    fireEvent.change(within(dlg).getByLabelText('Chặng 2'), { target: { value: 'Luyện 10 đề ETS' } });
+    fireEvent.change(within(dlg).getByLabelText('Chặng 2'), { target: { value: 'Luyện đề' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: /^Thêm chi tiết/ }));
+    fireEvent.click(within(within(dlg).getByRole('group', { name: 'Giờ mỗi tuần' })).getByRole('button', { name: '6' }));
+    fireEvent.change(within(dlg).getByLabelText('Đích cụ thể'), { target: { value: '900 điểm' } });
+    fireEvent.change(within(dlg).getByLabelText('Lý do'), { target: { value: 'Đi làm' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' }));
-    expect(data().goals[0]).toMatchObject({ title: 'TOEIC 900+', hours: 3, labelId: 'hoc', due: addMonthsKeepDay(today(), 3) });
-    expect(data().goals[0].doneWhen).toBeUndefined();
-    expect(data().goals[0].milestones.map((m) => m.title)).toEqual(['Ôn ngữ pháp', 'Luyện 10 đề ETS']);
+    const g = data().goals.find((x) => x.title === 'Đạt TOEIC 900+')!;
+    expect(g).toMatchObject({ hours: 6, doneWhen: '900 điểm', why: 'Đi làm', due: addMonthsKeepDay(today(), 6) });
+    expect(g.milestones.map((m) => m.title)).toEqual(['Ôn ngữ pháp', 'Luyện đề']);
   });
 
-  it('xóa mục tiêu trên Desktop phải qua bước xác nhận 2 lớp', () => {
-    renderPage();
-    const n = data().goals.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
+  it('ví dụ điền sẵn tên, đích, hạn; ẩn khi đã có chữ', () => {
+    view();
+    const dlg = openNew();
+    fireEvent.click(within(dlg).getAllByRole('button', { name: /./ }).find((b) => b.closest('.tryRow'))!);
+    expect((within(dlg).getByLabelText('Tên mục tiêu') as HTMLInputElement).value.length).toBeGreaterThan(2);
+    expect(dlg.querySelector('.tryRow')).toBeNull();
+  });
+
+  it('sửa: giữ chặng và việc, đổi tên chặng/thứ tự/xóa ngay trong mục Các chặng, xóa mục tiêu có xác nhận', () => {
+    view();
+    const g0 = data().goals[0];
+    fireEvent.click(screen.getByRole('button', { name: `Sửa mục tiêu ${g0.title}` }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa mục tiêu' });
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa' }));
-    expect(data().goals).toHaveLength(n);
-    const confirm = within(dlg).getByRole('alertdialog', { name: 'Xác nhận xóa mục tiêu' });
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Xóa mục tiêu' }));
-    expect(data().goals).toHaveLength(n - 1);
-  });
-
-  it('sửa mục tiêu có giá trị khác mặc định thì phần chi tiết tự mở', () => {
-    renderPage();
-    // mục tiêu mẫu đầu tiên đặt 4 giờ mỗi tuần
-    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
-    const dlg = screen.getByRole('dialog', { name: 'Sửa mục tiêu' });
-    expect(within(dlg).getByRole('button', { name: /Thêm chi tiết/ })).toHaveAttribute('aria-expanded', 'true');
-    expect(within(dlg).queryByRole('group', { name: 'Ví dụ mục tiêu' })).toBeNull();
-  });
-});
-
-describe('GoalsPage · thói quen giúp đạt mục tiêu', () => {
-  it('gắn thói quen có sẵn, thấy tiến độ tuần, bỏ gắn, tạo thói quen mới gắn sẵn', () => {
-    renderPage();
-    const g = data().goals[0];
-    expect(screen.getByText('Thói quen đi kèm')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
-    const pick = screen.getByRole('group', { name: 'Chọn thói quen để gắn' });
-    fireEvent.click(within(pick).getByRole('button', { name: /Thể dục/ }));
-    const h2 = data().habits.find((h) => h.name === 'Thể dục')!;
-    expect(h2.goalId).toBe(g.id);
-    expect(screen.getByText(new RegExp(`/${h2.perWeek} buổi tuần này`))).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Bỏ gắn Thể dục' }));
-    expect(data().habits.find((h) => h.name === 'Thể dục')?.goalId).toBeUndefined();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Tạo mới' }));
-    const input = screen.getByLabelText('Tên thói quen mới');
-    fireEvent.change(input, { target: { value: 'Luyện nghe 20 phút' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(data().habits.at(-1)).toMatchObject({ name: 'Luyện nghe 20 phút', perWeek: 3, labelId: g.labelId, goalId: g.id });
-    expect(screen.getByText('Luyện nghe 20 phút')).toBeInTheDocument();
-  });
-
-  it('thói quen đang ở mục tiêu khác: bộ chọn ghi rõ và gắn vào đây là chuyển sang', () => {
-    const [g1, g2] = data().goals;
-    useStore.setState((s) => ({ data: { ...s.data, habits: s.data.habits.map((h) => (h.name === 'Thể dục' ? { ...h, goalId: g2.id } : h)) } }));
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
-    const opt = within(screen.getByRole('group', { name: 'Chọn thói quen để gắn' })).getByRole('button', { name: /Thể dục/ });
-    expect(opt).toHaveTextContent(`đang ở “${g2.title}”`);
-    fireEvent.click(opt);
-    expect(data().habits.find((h) => h.name === 'Thể dục')?.goalId).toBe(g1.id);
-  });
-});
-
-describe('GoalsPage · các chặng & CRUD trực tiếp', () => {
-  it('hiện đủ các chặng, sửa/đổi thứ tự/xóa chặng, ẩn thanh chọn khi chỉ có 1 mục tiêu', () => {
-    renderPage();
-    const g = data().goals[0];
-    expect(screen.getByText(g.milestones[0].title, { selector: '.sn' })).toBeInTheDocument();
-    expect(screen.getByText('Đã xong', { selector: '.smeta-ok' })).toBeInTheDocument();
-    expect(screen.getByText(`Đã xong 1/${g.milestones.length} chặng`)).toBeInTheDocument();
-    expect(screen.getAllByRole('checkbox', { checked: true }).length).toBeGreaterThan(0);
-    expect(screen.getByText(/^Xong \d+\/\d+ việc/)).toBeInTheDocument();
-    expect(screen.getByText('Hạn chót')).toBeInTheDocument();
-    expect(screen.getByText('Mỗi tuần')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Đánh dấu hoàn thành' })).toBeInTheDocument();
-    // mục tiêu đã hoàn thành gom gọn vào nút Đã xong (1)
-    fireEvent.click(screen.getByRole('button', { name: /Đã xong \(1\)/ }));
-    expect(within(screen.getByRole('menu')).getByText('Đọc xong 6 cuốn sách')).toBeInTheDocument();
-
-    // sửa tên chặng inline
-    fireEvent.click(screen.getByRole('button', { name: `Sửa chặng ${g.milestones[2].title}` }));
-    fireEvent.change(screen.getByLabelText('Tên chặng'), { target: { value: 'Thi thử 3 đề ETS' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
-    expect(data().goals[0].milestones[2].title).toBe('Thi thử 3 đề ETS');
-
-    // xóa chặng
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa chặng Thi thử 3 đề ETS' }));
-    expect(data().goals[0].milestones).toHaveLength(g.milestones.length - 1);
-  });
-
-  it('ẩn thanh chọn mục tiêu ngang khi chỉ còn 1 mục tiêu', () => {
-    useStore.setState((s) => ({ data: { ...s.data, goals: [s.data.goals[0]] } }));
-    renderPage();
-    expect(screen.queryByRole('navigation', { name: 'Danh sách mục tiêu' })).toBeNull();
-  });
-
-  it('xếp lịch trực tiếp cho từng việc (Hôm nay / gỡ khỏi Lịch), xóa hạn chặng 1 bấm và chọn lại mục tiêu đang làm sau khi xóa', () => {
-    renderPage();
-    const g = data().goals[0];
-    const beforeTasks = data().tasks.length;
-
-    // xếp trực tiếp 1 việc lên Hôm nay qua popover Xếp lịch (không còn nút Hộp việc)
-    expect(screen.queryByText(/vào Hộp việc/)).toBeNull();
-    const fifthTitle = g.milestones[1].tasks[4].title;
-    fireEvent.click(screen.getByRole('button', { name: `Xếp lịch việc ${fifthTitle}` }));
-    const pop = screen.getByRole('dialog', { name: `Xếp lịch cho ${fifthTitle}` });
-    fireEvent.click(within(pop).getByRole('button', { name: /Làm hôm nay/ }));
-    expect(data().tasks.length).toBe(beforeTasks + 1);
-    expect(data().tasks[0]).toMatchObject({ title: fifthTitle, status: 'scheduled', date: today() });
-
-    // bấm vào nhãn Hôm nay để gỡ khỏi Lịch
-    fireEvent.click(screen.getByRole('button', { name: `Đổi lịch việc ${fifthTitle}` }));
-    fireEvent.click(screen.getByRole('button', { name: 'Gỡ khỏi Lịch' }));
-    expect(data().tasks.length).toBe(beforeTasks);
-
-    // xóa hạn chặng 1 bấm ở trình sửa chặng inline
-    fireEvent.click(screen.getByRole('button', { name: `Sửa chặng ${g.milestones[1].title}` }));
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa hạn chặng' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
-    expect(data().goals[0].milestones[1].due).toBeUndefined();
-
-    // khi mục tiêu đầu bị xóa mà mục tiêu đã xong nằm ngay trước, ưu tiên rơi về mục tiêu đang làm
-    const activeG = data().goals.find((x) => !x.done)!;
-    const doneG = data().goals.find((x) => x.done)!;
-    const otherActive = data().goals.find((x) => !x.done && x.id !== activeG.id)!;
-    act(() => {
-      useStore.setState((s) => ({ data: { ...s.data, goals: [doneG, activeG, otherActive] } }));
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Sửa' }));
-    const dlg = screen.getByRole('dialog', { name: 'Sửa mục tiêu' });
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa' }));
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa mục tiêu' }));
-    expect(screen.getByRole('heading', { level: 2, name: otherActive.title })).toBeInTheDocument();
-
-    // phím tắt N mở modal sau keyup với ô Tên mục tiêu trống hoàn toàn
-    fireEvent.keyDown(document.body, { key: 'n' });
-    fireEvent.keyUp(document.body, { key: 'n' });
-    const newDlg = screen.getByRole('dialog', { name: 'Mục tiêu mới' });
-    expect(within(newDlg).getByLabelText('Tên mục tiêu')).toHaveValue('');
+    fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'TOEIC 800' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: /^Các chặng/ }));
+    const second = g0.milestones[1];
+    fireEvent.click(within(dlg).getByRole('button', { name: `Đẩy chặng ${second.title} lên trên` }));
+    expect(data().goals[0].milestones[0].id).toBe(second.id);
+    const inp = within(dlg).getByLabelText('Tên chặng 1');
+    fireEvent.change(inp, { target: { value: 'Chặng đổi tên' } });
+    fireEvent.blur(inp);
+    expect(data().goals[0].milestones[0].title).toBe('Chặng đổi tên');
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+    expect(data().goals[0].title).toBe('TOEIC 800');
+    expect(data().goals[0].milestones.length).toBe(g0.milestones.length);
   });
 });

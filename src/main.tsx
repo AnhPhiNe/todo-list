@@ -9,6 +9,10 @@ import { preventIosInputZoom } from './lib/iosInputZoom';
 import { registerServiceWorker } from './lib/pwa';
 import { applyResetParam } from './store/store';
 import './styles/khung.css';
+import './styles/canh.css';
+import './styles/khung-moi.css';
+import './ui/ui.css';
+import './styles/chat-rieng.css';
 import './styles/goi-thong-bao.css';
 
 applyResetParam();

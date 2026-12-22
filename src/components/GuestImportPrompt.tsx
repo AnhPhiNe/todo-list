@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { canImportGuestData, hasContent, importGuestData } from '../lib/cloudSync';
 import { describeGuest, guestSummary, type GuestSummary } from '../lib/guestImport';
+import { setGuestImportOpen } from '../lib/guestImportOpen';
 import { useAuth } from '../store/auth';
 import { readGuestData, useStore } from '../store/store';
 import { workspaceKey } from '../store/workspace';
@@ -62,12 +63,17 @@ export function GuestImportPrompt() {
     setOffer(null);
     say('Khi tài khoản còn trống, bạn vẫn nhập được trong Cài đặt.');
   };
+  // báo cho dải Bắt đầu: hộp đang mở thì dải ẩn, đóng thì hiện lại
+  useEffect(() => {
+    setGuestImportOpen(open);
+    return () => setGuestImportOpen(false);
+  }, [open]);
   const dialog = useDialogFocus(open, later);
   if (!open || !offer) return null;
 
   return (
-    <div className="nscrim show">
-      <div ref={dialog} className="nmod nmod-sm" role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="gi-title">
+    <div className="gi-wrap">
+      <div ref={dialog} className="nmod nmod-sm gi-sheet" role="dialog" tabIndex={-1} aria-modal="false" aria-labelledby="gi-title">
         <div className="nmod-h">
           <h3 id="gi-title">Nhập dữ liệu có sẵn trên máy?</h3>
         </div>

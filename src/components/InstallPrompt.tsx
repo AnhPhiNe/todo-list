@@ -43,7 +43,7 @@ function StepShare() {
         <path d="M82 41.5c3-1.5 6-1.5 8 0v10c-2-1.5-5-1.5-8 0zM90 41.5c2-1.5 5-1.5 8 0v10c-3-1.5-6-1.5-8 0z" />
         <rect x="102" y="41" width="9" height="9" rx="2" />
       </g>
-      <circle className="inst-pulse" cx="60" cy="47" r="12" fill="rgba(255,210,122,.2)" stroke="#FFD27A" strokeWidth="1.4" />
+      <circle className="inst-pulse" cx="60" cy="47" r="12" fill="rgba(255,210,161,.2)" stroke="#FFD2A1" strokeWidth="1.4" />
       <ShareGlyph x={60} y={47.5} s={0.95} color="#FFE29E" />
     </svg>
   );
@@ -61,7 +61,7 @@ function StepAdd() {
         <rect x="18" y="17" width="34" height="4" rx="2" />
         <rect x="18" y="55" width="28" height="4" rx="2" />
       </g>
-      <rect className="inst-pulse" x="9" y="29" width="102" height="18" rx="6" fill="rgba(255,210,122,.2)" stroke="#FFD27A" strokeWidth="1.4" />
+      <rect className="inst-pulse" x="9" y="29" width="102" height="18" rx="6" fill="rgba(255,210,161,.2)" stroke="#FFD2A1" strokeWidth="1.4" />
       <rect x="15" y="33" width="58" height="4.5" rx="2.25" fill="#FFE29E" />
       <rect x="15" y="40" width="38" height="3.5" rx="1.75" fill="rgba(255,226,158,.55)" />
       <g transform="translate(98,38)" fill="none" stroke="#FFE29E" strokeWidth="1.6" strokeLinecap="round">
@@ -84,7 +84,7 @@ function StepOpen() {
       {tiles.map(([x, y]) => (
         <rect key={`${x}-${y}`} x={x + 4} y={y} width="24" height="24" rx="7" fill="rgba(255,255,255,.14)" />
       ))}
-      <circle className="inst-pulse" cx="60" cy="48" r="13" fill="rgba(255,210,122,.16)" stroke="#FFD27A" strokeWidth="1.4" />
+      <circle className="inst-pulse" cx="60" cy="48" r="13" fill="rgba(255,210,161,.16)" stroke="#FFD2A1" strokeWidth="1.4" />
       <g transform="translate(50,38) scale(0.2)">
         <NhipMarkShapes clipId={clipId} />
       </g>

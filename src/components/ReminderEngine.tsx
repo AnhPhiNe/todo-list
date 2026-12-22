@@ -91,15 +91,15 @@ function BotanicalGlyph({ kind, color }: { kind: 'task' | 'habit' | 'digest'; co
         <path d="M18 28V16" stroke="#7CE3B0" strokeWidth="2.4" strokeLinecap="round" />
         <path d="M18 18C14 14 9 15 8 19.5C12 21.5 16.5 20.5 18 18Z" fill="#7CE3B0" />
         <path d="M18 16.5C21.5 11.5 27.5 12.2 28.5 17.2C24.2 19.8 19.8 19 18 16.5Z" fill="#A9F3CE" />
-        <path d="M25.5 7.5L26.6 10.1L29.2 11.2L26.6 12.3L25.5 14.9L24.4 12.3L21.8 11.2L24.4 10.1Z" fill="#FFD27A" />
+        <path d="M25.5 7.5L26.6 10.1L29.2 11.2L26.6 12.3L25.5 14.9L24.4 12.3L21.8 11.2L24.4 10.1Z" fill="#FFD2A1" />
       </svg>
     );
   }
   if (kind === 'digest') {
     return (
       <svg viewBox="0 0 36 36" className="lrem-svg" aria-hidden="true">
-        <circle cx="18" cy="16.5" r="7.5" fill="#FFD27A" />
-        <circle cx="18" cy="16.5" r="10.8" fill="#FFD27A" opacity="0.2" />
+        <circle cx="18" cy="16.5" r="7.5" fill="#FFD2A1" />
+        <circle cx="18" cy="16.5" r="10.8" fill="#FFD2A1" opacity="0.2" />
         <path d="M4 26.5Q12 22 20 25.5T32 24.5V31H4Z" fill="#5F9F5C" opacity="0.85" />
         <path d="M4 28.5Q15 25.5 24 27.8T32 27V32H4Z" fill="#2A5B46" />
       </svg>
@@ -133,7 +133,7 @@ function LiveReminderItem({ item }: { item: Reminder }) {
   const cardRef = useRef<HTMLElement>(null);
 
   const kind = item.kind ?? (item.key.startsWith('digest:') ? 'digest' : item.key.startsWith('habit:') ? 'habit' : 'task');
-  const accent = item.labelColor ?? (kind === 'habit' ? '#7CE3B0' : kind === 'digest' ? '#FFD27A' : '#FFB45C');
+  const accent = item.labelColor ?? (kind === 'habit' ? '#7CE3B0' : kind === 'digest' ? '#FFD2A1' : '#FFB45C');
 
   useEffect(() => {
     if (paused) return;

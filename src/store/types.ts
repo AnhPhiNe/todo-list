@@ -138,6 +138,8 @@ const taskShape = {
   links: z.array(taskLinkSchema).optional(),
   /** các bước nhỏ (checklist con trong 1 việc) */
   subtasks: z.array(subtaskSchema).optional(),
+  /** ghim lên đầu Hộp việc (tùy chọn; dữ liệu cũ không có trường này vẫn mở bình thường) */
+  pinned: z.boolean().optional(),
 };
 export const taskSchema = z.looseObject(taskShape);
 export type Task = Shape<typeof taskShape>;
@@ -187,6 +189,8 @@ const goalTaskShape = {
   taskId: z.string().optional(),
   /** Nhịp mới đề xuất, chưa được nhận */
   suggested: z.boolean().optional(),
+  /** thời lượng người dùng đặt (phút); chưa đặt thì không đoán */
+  duration: z.number().int().positive().optional(),
 };
 export const goalTaskSchema = z.looseObject(goalTaskShape);
 export type GoalTask = {
@@ -196,6 +200,7 @@ export type GoalTask = {
   date?: string;
   taskId?: string;
   suggested?: boolean;
+  duration?: number;
 };
 
 const goalMilestoneShape = {
@@ -270,6 +275,10 @@ const settingsShape = {
   focusGoalMinutes: z.number().int().positive(),
   displayName: z.string().trim().optional(),
   notify: notifySchema.optional(),
+  /** cảnh nền: 'auto' (hoặc không có) là theo giờ; chọn tay thì giữ nguyên cảnh đó. Dữ liệu cũ không có trường này. */
+  canh: z.enum(['auto', 'dawn', 'day', 'sunset', 'rain', 'night']).optional(),
+  /** hiệu ứng cảnh (hoa rơi, mưa…): đầy đủ, nhẹ (mặc định) hoặc tắt. Sprint S0 chỉ lưu giá trị. */
+  hieuUng: z.enum(['full', 'light', 'off']).optional(),
 };
 export const settingsSchema = z.looseObject(settingsShape);
 export type Settings = {
@@ -277,6 +286,8 @@ export type Settings = {
   focusGoalMinutes: number;
   displayName?: string;
   notify?: NotifySettings;
+  canh?: 'auto' | 'dawn' | 'day' | 'sunset' | 'rain' | 'night';
+  hieuUng?: 'full' | 'light' | 'off';
 };
 
 export const DAY_CODES = ['t2', 't3', 't4', 't5', 't6', 't7', 'cn'] as const;

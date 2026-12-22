@@ -40,3 +40,47 @@ export const BOOK = (
     <path d="M4 19V5M9 7h6" />
   </>
 );
+
+/** Mặt cười nét mảnh của Nhật ký (5 mức, 0 mệt ... 4 tuyệt). Màu theo `currentColor`. */
+const EYES = (
+  <>
+    <circle cx="12.6" cy="15" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="23.4" cy="15" r="1.4" fill="currentColor" stroke="none" />
+  </>
+);
+const FACES: ReactNode[] = [
+  <>
+    <path d="M10.5 15.2q2.5 2.4 5 0M20.5 15.2q2.5 2.4 5 0" />
+    <path d="M13 26q5-4.2 10 0" />
+  </>,
+  <>
+    {EYES}
+    <path d="M13 25.8q5-2.8 10 0" />
+  </>,
+  <>
+    {EYES}
+    <path d="M13 24.5h10" />
+  </>,
+  <>
+    {EYES}
+    <path d="M12.5 23q5.5 4.2 11 0" />
+  </>,
+  <>
+    <path d="M10.5 16.2q2.5-3.8 5 0M20.5 16.2q2.5-3.8 5 0" />
+    <path d="M11.5 21.6q6.5 8.4 13 0Z" />
+  </>,
+];
+
+export function Face({ mood }: { mood: number }) {
+  return (
+    <svg className="fc" viewBox="0 0 36 36" aria-hidden="true">
+      <circle cx="18" cy="18" r="16.4" />
+      {FACES[mood] ?? FACES[2]}
+    </svg>
+  );
+}
+
+export const NEXT = <path d="M9 6l6 6-6 6" />;
+export const CHEV = <path d="M6 9l6 6 6-6" />;
+export const BACK = <path d="M15 6l-6 6 6 6" />;
+export const EDIT = <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />;

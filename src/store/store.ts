@@ -8,7 +8,7 @@ import { appDataSchema, MAX_SERIES_TITLE, type AppData, type Task, type Label, t
 import { createSeries, dayOfMonth, extendRepeatingTasks, firstRepeatDate, seriesMonthDay, validRemind } from './repeat';
 import { stampMoves } from '../lib/insights';
 
-import { LABEL_SWATCHES } from './labelColors';
+import { LABEL_SWATCHES, migrateCoreLabelColors } from './labelColors';
 import { useSaveHealth } from './saveHealth';
 
 export { LABEL_SWATCHES };
@@ -48,6 +48,8 @@ interface Toast {
   message: string;
   /** thông báo này có nút Hoàn tác */
   undoable?: boolean;
+  /** nút phụ thay cho Hoàn tác, ví dụ "Xem" ở thông báo Nhịp vừa cập nhật */
+  action?: { label: string; run: () => void };
 }
 
 const HISTORY_LIMIT = 30;
@@ -423,7 +425,7 @@ export const useStore = create<State>()(
           const baseline = saved?.cloudPending === true ? appDataSchema.safeParse(saved.cloudBase) : null;
           return {
             ...base,
-            data: parsed.data,
+            data: { ...parsed.data, labels: migrateCoreLabelColors(parsed.data.labels) },
             cloudVersion: typeof version === 'number' && Number.isSafeInteger(version) && version >= 0 ? version : null,
             cloudPending: saved?.cloudPending === true,
             cloudBase: baseline?.success ? baseline.data : null,

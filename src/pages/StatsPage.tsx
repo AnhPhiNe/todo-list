@@ -1,863 +1,679 @@
-import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { DeltaArrow } from '../components/DeltaArrow';
-import { Icon } from '../components/Icon';
-import { PageHeader } from '../components/PageHeader';
-import { ProgressRing } from '../components/ProgressRing';
-import { PlanActualChart, StatsPanel, StatsTabs, useStatsTab } from '../components/StatsCharts';
-import { useFirstViewToday } from '../lib/feedback';
-import { compareRanges, fmtCompact, missedGroups, missedTasks, movedGroups, planVsActual } from '../lib/insights';
 import {
-  buildSeries,
-  byLabel,
-  GOLD_FIRST_HOUR,
-  goldenHours,
-  habitRate,
-  monotonePath,
-  summarize,
-  tasksDone,
-  type Range,
-  type SeriesPoint,
-} from '../lib/stats';
-import { fmtClock, fmtDayMonth, fmtDuration, WEEKDAY_SHORT, weekday } from '../lib/time';
+  barChart,
+  byLabelIn,
+  comparePeriod,
+  dailyIn,
+  doneByGoal,
+  earliestData,
+  focusIn,
+  fmtG,
+  goalDaysIn,
+  goldenIn,
+  goldenText,
+  habitStats,
+  hourlyIn,
+  HOUR_FIRST,
+  milestonesIn,
+  minOffset,
+  missedIn,
+  movedIn,
+  periodOf,
+  planRows,
+  planToNextWeek,
+  sayOf,
+  tasksDoneIn,
+  totalsOf,
+  type BarChart,
+  type MissedRow,
+  type Period,
+  type RecapKind,
+} from '../lib/recap';
+import { longestStreak, streak, worstDay } from '../lib/habits';
+import { buildSeries, minutesByDay } from '../lib/stats';
+import { fmtClock, fmtDayMonth, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
-import { StatsHabits } from './StatsHabits';
+import type { AppData } from '../store/types';
+import { Bars, Dot, IC, SecHead, readOf } from './recap/parts';
+import { HabitWeekdays } from './StatsHabits';
+import { WL as WEEKDAY_LONG } from './habits/parts';
+import { Habits3, HourCols, LabelSplit, MonthHeat, Notes, WeekStack, type Note } from './recap/v3';
+import './recap/base.css';
 import './stats.css';
+import './recap/v3.css';
 
-// Clear Sky cho tập trung; Dusk Iris dành riêng cho Trợ lý Nhịp (DESIGN.md)
-const SKY = '#9EC2FF';
-const RANGES: Array<[Range, string]> = [
-  [7, '7 ngày'],
-  [30, '30 ngày'],
-  [90, '3 tháng'],
+const KINDS: Array<[RecapKind, string]> = [
+  ['ngay', 'Ngày'],
+  ['tuan', 'Tuần'],
+  ['thang', 'Tháng'],
 ];
 
-/** Đo kích thước phần tử bằng callback ref: đổi tab hay ẩn/hiện lại luôn gắn lại ResizeObserver, không bị SVG rỗng. */
-function useSize<T extends HTMLElement>() {
-  const [el, setEl] = useState<T | null>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    if (!el) return;
-    const read = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    read();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [el]);
-  return [setEl, size] as const;
-}
-
-interface Tip {
-  x: number;
-  y: number;
-  title: string;
-  text: string;
-}
-
-/** Thanh cột góc trên bo tròn, chân phẳng tựa trục 0 giờ. */
-function roundedBar(x: number, y: number, w: number, h: number): string {
-  if (h <= 0) return '';
-  const r = Math.min(8, h / 2, w / 2);
-  return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`;
-}
-
-/** Một mục của dải "So với kỳ trước": mũi tên lên/xuống vẽ bằng SVG, chênh lệch và tên chỉ số. */
-function CmpItem({ value, fmt, unit, full }: { value: number | null; fmt: (n: number) => string; unit: string; full: string }) {
-  if (value === null) return null;
-  if (value === 0) {
-    return (
-      <span className="cmp" role="img" aria-label={`Bằng kỳ trước, ${full}`}>
-        <b>Ngang kỳ trước</b>
-      </span>
-    );
-  }
-  const up = value > 0;
+function Delta({ cur, prev, fmt, what }: { cur: number; prev: number; fmt: (n: number) => string; what: string }) {
+  const d = cur - prev;
+  if (d === 0) return <em className="eq">không đổi</em>;
   return (
-    <span className={'cmp ' + (up ? 'up' : 'dn')} role="img" aria-label={`${up ? 'Tăng' : 'Giảm'} ${fmt(Math.abs(value))} ${full}`}>
-      <DeltaArrow up={up} />
-      <b>{fmt(Math.abs(value))}</b>
-      {unit ? ` ${unit}` : ''}
-    </span>
+    <em className={d > 0 ? 'up' : ''}>
+      <span aria-hidden="true">
+        {d > 0 ? '+' : '−'}
+        {fmt(Math.abs(d))}
+      </span>
+      <span className="sr-only">
+        {d > 0 ? 'nhiều hơn' : 'ít hơn'} {fmt(Math.abs(d))} {what}
+      </span>
+    </em>
   );
 }
 
+/** Trang Nhìn lại cho cả máy tính và điện thoại: Ngày, Tuần, Tháng, mỗi kỳ có kỳ liền trước để so. */
 export function StatsPage() {
   const data = useStore((s) => s.data);
   const { today, now } = useClock();
-  const firstView = useFirstViewToday('stats', today);
-  const [rise, setRise] = useState(firstView);
-  useEffect(() => {
-    if (!rise) return;
-    const id = setTimeout(() => setRise(false), 900);
-    return () => clearTimeout(id);
-  }, [rise]);
-
   const [sp, setSp] = useSearchParams();
-  const range: Range = sp.get('r') === '30' ? 30 : sp.get('r') === '90' ? 90 : 7;
-  const setRange = (r: Range) =>
+  const k = sp.get('k');
+  const kind: RecapKind = k === 'ngay' || k === 'thang' ? k : 'tuan';
+  const earliest = useMemo(() => earliestData(data), [data]);
+  const minOff = minOffset(kind, today, earliest);
+  const raw = Number.parseInt(sp.get('o') ?? '0', 10);
+  const off = Math.max(minOff, Math.min(0, Number.isFinite(raw) ? -Math.abs(raw) : 0));
+  const [open, setOpen] = useState(false);
+
+  const go = (nk: RecapKind, no: number) =>
     setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        n.set('r', String(r));
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        n.set('k', nk);
+        if (no) n.set('o', String(-no)); // đổi dấu: lưu số kỳ lùi lại dạng dương
+        else n.delete('o');
         return n;
       },
       { replace: true },
     );
-
-  const [tab, setTab] = useStatsTab();
-  const [table, setTable] = useState(false);
-  const [tip, setTip] = useState<Tip | null>(null);
-  const [hoverBar, setHoverBar] = useState<number | null>(null);
-  const [hoverLabel, setHoverLabel] = useState<string | null>(null);
-  const [showAllShares, setShowAllShares] = useState(false);
-  const [chartRef, size] = useSize<HTMLDivElement>();
-
-  const goal = data.settings.focusGoalMinutes;
-  const labelOf = (id: string) => data.labels.find((l) => l.id === id);
-
-  const series = useMemo(() => buildSeries(range, today, data.focus), [range, today, data.focus]);
-  const summary = useMemo(() => summarize(data.focus, today, range), [data.focus, today, range]);
-  const done = useMemo(() => tasksDone(data.tasks, today, range), [data.tasks, today, range]);
-  const hRate = useMemo(() => habitRate(data.habits, today, range), [data.habits, today, range]);
-  const shares = useMemo(() => byLabel(data.focus, today, range), [data.focus, today, range]);
-  const gold = useMemo(() => goldenHours(data.focus, today, range), [data.focus, today, range]);
-  const cmp = useMemo(() => compareRanges(data, today, range), [data, today, range]);
-  const plan = useMemo(() => planVsActual(data.tasks, data.focus, today, range), [data.tasks, data.focus, today, range]);
-  const moved = useMemo(() => movedGroups(data.tasks, today, range), [data.tasks, today, range]);
-  const missed = useMemo(() => missedTasks(data.tasks, today, now, range), [data.tasks, today, now, range]);
-  const missedG = useMemo(() => missedGroups(missed), [missed]);
-  const [showAllMissed, setShowAllMissed] = useState(false);
-
-  const planTotal = plan.reduce((a, d) => a + d.planned, 0);
-  const actualTotal = plan.reduce((a, d) => a + d.actual, 0);
-  const planPct = planTotal ? Math.min(100, Math.round((actualTotal / planTotal) * 100)) : 0;
-  const planCaption = range === 7 ? '7 ngày gần nhất' : range === 30 ? '4 tuần gần nhất' : '12 tuần gần nhất';
-  const rangeName = range === 90 ? '3 tháng' : `${range} ngày`;
-  const best = series.reduce<SeriesPoint | null>((a, p) => (!a || p.minutes > a.minutes ? p : a), null);
-  const hit = series.filter((p) => p.minutes >= goal).length;
-  const empty = summary.totalMinutes === 0;
-  const hasAny = data.focus.length > 0;
-  const shareSum = shares.reduce((a, s) => a + s.minutes, 0) || 1;
-  const goldInsight = useMemo(() => {
-    if (!gold.enough) return null;
-    const peakMins = Math.round(
-      gold.values
-        .slice(Math.max(0, gold.from - GOLD_FIRST_HOUR), Math.max(1, gold.to - GOLD_FIRST_HOUR))
-        .reduce((a, b) => Math.max(a, b), 0),
-    );
-    let morning = 0;
-    let afternoon = 0;
-    let evening = 0;
-    gold.values.forEach((v, i) => {
-      const h = i + GOLD_FIRST_HOUR;
-      if (h < 12) morning += v;
-      else if (h < 18) afternoon += v;
-      else evening += v;
-    });
-    const total = morning + afternoon + evening;
-    const [bestPeriod, bestVal] = ([
-      ['buổi sáng', morning],
-      ['buổi chiều', afternoon],
-      ['buổi tối', evening],
-    ] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
-    return { peakMins, bestPeriod, bestPct: total > 0 ? Math.round((bestVal / total) * 100) : 0 };
-  }, [gold]);
-
-  const showTip = (x: number, y: number, title: string, text: string) =>
-    setTip({ x: Math.max(100, Math.min(innerWidth - 100, x)), y: Math.max(58, y), title, text });
-  const hideTip = () => {
-    setTip(null);
-    setHoverBar(null);
-  };
-
-  /** Xếp lại việc bị lỡ: mở trình sửa việc sẵn có của app (?editTask=...). */
-  const reschedule = (id: string) =>
-    setSp((p) => {
-      const n = new URLSearchParams(p);
-      n.set('editTask', id);
-      return n;
-    });
-
-  /* ----- Biểu đồ chính (Hướng A): đạt mục tiêu = Clear Sky sáng trong, chưa đạt = xanh sương kính mờ ----- */
-  const goalText = `Mục tiêu ${fmtCompact(goal)}`;
-  const pillW = Math.max(74, Math.ceil(goalText.length * 6.6 + 18));
-  const W = size.w;
-  const H = Math.max(150, size.h - 4);
-  const L = 40;
-  const PR = Math.max(L + 80, W - pillW - 14);
-  const T = 26;
-  const B = 28;
-  const base = H - B;
-  const n = series.length;
-  const mx = Math.max(0, ...series.map((p) => p.minutes));
-  const max = Math.ceil((Math.max(goal, mx) + 10) / 60) * 60;
-  const yv = (v: number) => T + (1 - v / max) * (H - T - B);
-  const yGoal = yv(goal);
-
-  const chart = (() => {
-    if (!W || empty) return null;
-    const grid: React.ReactNode[] = [];
-    const yStep = max > 360 ? 120 : 60;
-    for (let g = 0; g <= max; g += yStep)
-      grid.push(
-        <g key={g}>
-          <line className={g === 0 ? 'gl base' : 'gl'} x1={L} x2={PR} y1={yv(g)} y2={yv(g)} />
-          <text x={L - 10} y={yv(g) + 4} textAnchor="end">
-            {g / 60}g
-          </text>
-        </g>,
-      );
-    const goalLine = (
-      <g>
-        <line className="goal" x1={L} x2={PR} y1={yGoal} y2={yGoal} />
-        <rect x={PR + 8} y={yGoal - 11} width={pillW} height={22} rx={11} fill="rgba(255,210,122,.14)" stroke="rgba(255,210,122,.5)" />
-        <text x={PR + 8 + pillW / 2} y={yGoal + 3.5} textAnchor="middle" style={{ fill: '#FFE29E', fontSize: 11, fontWeight: 700 }}>
-          {goalText}
-        </text>
-      </g>
-    );
-    const defs = (
-      <defs>
-        {/* Hướng A: Đạt mục tiêu = Clear Sky sáng trong; Chưa đạt = sương kính xanh dịu để tách bạch ngay */}
-        <linearGradient id="gbHit" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#CFE3FF" />
-          <stop offset="1" stopColor="#7DA7E6" />
-        </linearGradient>
-        <linearGradient id="gbPeak" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#E1EEFF" />
-          <stop offset="1" stopColor="#8DB6F0" />
-        </linearGradient>
-        <linearGradient id="gbSub" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#9EC2FF" stopOpacity=".36" />
-          <stop offset="1" stopColor="#7DA3E0" stopOpacity=".2" />
-        </linearGradient>
-        <linearGradient id="gbToday" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#9EC2FF" stopOpacity=".46" />
-          <stop offset="1" stopColor="#7DA3E0" stopOpacity=".24" />
-        </linearGradient>
-        <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={SKY} stopOpacity=".28" />
-          <stop offset="1" stopColor={SKY} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-    );
-
-    if (range === 7) {
-      const bw = (PR - L) / n;
-      const w = Math.min(38, Math.max(22, bw * 0.34));
-      return (
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Biểu đồ giờ tập trung 7 ngày gần nhất">
-          {defs}
-          {grid}
-          {goalLine}
-          {series.map((p, i) => {
-            const x = L + i * bw + (bw - w) / 2;
-            const y = yv(p.minutes);
-            const h = base - y;
-            const isHit = p.minutes >= goal;
-            const isBest = p === best && p.minutes > 0;
-            const cx = x + w / 2;
-            let labelY = p.isToday && !isHit ? Math.min(yGoal, y) - 9 : y - 8;
-            if (!isHit && !p.isToday && Math.abs(labelY - yGoal) < 12) labelY = y + 14;
-            if (isHit && yGoal - labelY < 13) labelY = Math.max(12, Math.min(labelY, yGoal - 13));
-            const lbl = fmtCompact(p.minutes);
-            const hovered = hoverBar === i;
-            const tipForBar = (el: SVGRectElement) => {
-              const svg = el.ownerSVGElement;
-              if (!svg) return;
-              const r = svg.getBoundingClientRect();
-              showTip(
-                r.left + cx,
-                r.top + Math.max(18, y - 16),
-                p.label,
-                `${fmtCompact(p.minutes)} · ${isHit ? 'Đạt mục tiêu' : `còn ${fmtCompact(goal - p.minutes)} nữa`}`,
-              );
-            };
-            return (
-              <g key={p.date} className={hovered ? 'bar-g on' : 'bar-g'}>
-                {p.isToday && !isHit ? (
-                  <>
-                    <path d={roundedBar(x, yGoal, w, base - yGoal)} fill="rgba(255,210,122,.05)" stroke="rgba(255,226,158,.72)" strokeWidth="1.5" strokeDasharray="4 3" />
-                    {h > 0 && <path className="bar" d={roundedBar(x, y, w, h)} fill="url(#gbToday)" stroke="rgba(190,214,255,.4)" strokeWidth="1" />}
-                  </>
-                ) : (
-                  <>
-                    {h > 0 ? (
-                      <path
-                        className="bar"
-                        d={roundedBar(x, y, w, h)}
-                        fill={isBest ? 'url(#gbPeak)' : isHit ? 'url(#gbHit)' : 'url(#gbSub)'}
-                        stroke={!isHit ? 'rgba(190,214,255,.42)' : undefined}
-                        strokeWidth={!isHit ? 1 : undefined}
-                      />
-                    ) : (
-                      <line x1={x} x2={x + w} y1={base - 1} y2={base - 1} stroke="rgba(158,194,255,.32)" strokeWidth="2" strokeLinecap="round" />
-                    )}
-                    {isHit && <line x1={x + 6} x2={x + w - 6} y1={y + 1.5} y2={y + 1.5} stroke="#EBF4FF" strokeWidth="2" strokeLinecap="round" />}
-                  </>
-                )}
-                {p.minutes > 0 && (
-                  <text className="vl" x={cx} y={labelY} textAnchor="middle" style={{ fill: isBest ? '#EEF5FF' : isHit ? '#DCEBFF' : '#C8D6EE' }}>
-                    {lbl}
-                  </text>
-                )}
-                {p.isToday && <rect x={cx - 33} y={H - 22} width={66} height={20} rx={10} fill="rgba(255,255,255,.14)" stroke="rgba(255,255,255,.32)" />}
-                <text x={cx} y={H - 8} textAnchor="middle" style={p.isToday ? { fill: '#fff', fontWeight: 700 } : undefined}>
-                  {p.isToday ? 'Hôm nay' : p.label.split(' ')[0]}
-                </text>
-                <rect
-                  className="hit"
-                  x={L + i * bw}
-                  y={0}
-                  width={bw}
-                  height={base}
-                  tabIndex={0}
-                  role="img"
-                  aria-label={`${p.label}: ${fmtDuration(p.minutes)}`}
-                  onMouseMove={(e) => {
-                    setHoverBar(i);
-                    tipForBar(e.currentTarget);
-                  }}
-                  onFocus={(e) => {
-                    setHoverBar(i);
-                    tipForBar(e.currentTarget);
-                  }}
-                  onBlur={hideTip}
-                  onMouseLeave={hideTip}
-                />
-              </g>
-            );
-          })}
-        </svg>
-      );
-    }
-
-    const line = series[n - 1].isToday && series[n - 1].minutes === 0 ? series.slice(0, -1) : series;
-    const m = line.length;
-    const xv = (i: number) => L + 12 + (i * (PR - L - 24)) / Math.max(1, m - 1);
-    const pts = line.map((p, i): [number, number] => [xv(i), yv(p.minutes)]);
-    const d = monotonePath(pts);
-    const bi = best ? line.indexOf(best) : -1;
-    const step = range === 90 ? 2 : 5;
-    return (
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Biểu đồ giờ tập trung ${range === 90 ? '12 tuần' : '30 ngày'} gần nhất`}>
-        {defs}
-        {grid}
-        {goalLine}
-        <path d={`${d}L${xv(m - 1)} ${base}L${xv(0)} ${base}Z`} fill="url(#ga)" />
-        <path d={d} fill="none" stroke={SKY} strokeWidth="2.4" strokeLinecap="round" />
-        {line.map((p, i) =>
-          i % step === 0 || i === m - 1 ? (
-            <text key={p.date} x={xv(i)} y={H - 8} textAnchor="middle">
-              {p.short}
-            </text>
-          ) : null,
-        )}
-        {best && bi >= 0 && best.minutes > 0 && (
-          <g>
-            <circle cx={xv(bi)} cy={yv(best.minutes)} r={9} fill={SKY} opacity=".2" />
-            <circle cx={xv(bi)} cy={yv(best.minutes)} r={4.5} fill="#E6F2FF" stroke="#16233C" strokeWidth="2" />
-            <text x={Math.max(L + 36, Math.min(PR - 36, xv(bi)))} y={Math.max(14, yv(best.minutes) - 11)} textAnchor="middle" style={{ fill: '#E6F2FF', fontSize: 11.5, fontWeight: 700 }}>
-              {fmtCompact(best.minutes)}
-            </text>
-          </g>
-        )}
-        <circle cx={xv(m - 1)} cy={yv(line[m - 1].minutes)} r={4.5} fill={SKY} stroke="#16233C" strokeWidth="2" />
-        <HoverLine xv={xv} yv={yv} series={line} range={range} L={L} PR={PR} T={T} H={H} B={B} showTip={showTip} hideTip={hideTip} />
-      </svg>
-    );
-  })();
+  const p = useMemo(() => periodOf(kind, today, off), [kind, today, off]);
+  const noData = earliest === null;
 
   return (
-    <div className="pg-stats" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title="Thống kê">
-        <div className="seg" role="group" aria-label="Khoảng thời gian">
-          {RANGES.map(([r, label]) => (
-            <button key={r} type="button" aria-pressed={range === r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
-              {label}
+    <div className="v2pg pg-stats">
+      <div className="v2in">
+        <header className="vHead">
+          <h1>Nhìn lại</h1>
+        </header>
+        <div className="vBar">
+          <div className="vTabs" role="tablist" aria-label="Kỳ xem">
+            {KINDS.map(([key, name]) => (
+              <button key={key} type="button" role="tab" id={`rc-tab-${key}`} aria-selected={kind === key} aria-controls="rc-panel" onClick={() => go(key, 0)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <div className="vNav">
+            <button type="button" className="ar" aria-label="Kỳ trước" disabled={noData || off <= minOff} onClick={() => go(kind, off - 1)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
             </button>
-          ))}
+            <span className="lb" aria-live="polite">
+              {p.sub}
+            </span>
+            <button type="button" className="ar" aria-label="Kỳ sau" disabled={noData || off >= 0} onClick={() => go(kind, off + 1)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
         </div>
-      </PageHeader>
-
-      <div className="body">
-        <StatsTabs tab={tab} onTab={setTab} className="st-tabs" />
-        <StatsPanel tab={tab} className="st-panel st-fade">
-          {tab === 'tap-trung' && (
-            <>
-              <div className="st-top">
-                <div className="st-lead">
-                  {!empty && (
-                    <ProgressRing pct={(hit / n) * 100} size={64} stroke={6} color={['#FFE29E', '#FFB45C']} label={`Đạt mục tiêu ${hit} trên ${n} ${range === 90 ? 'tuần' : 'ngày'}`}>
-                      <span className="ring-n">
-                        {hit}
-                        <small>/{n}</small>
-                      </span>
-                    </ProgressRing>
-                  )}
-                  <div>
-                    <div className="st-lead-val">
-                      <b>{fmtCompact(summary.avgMinutes)}</b>
-                      <span className="st-unit">mỗi ngày</span>
-                    </div>
-                    <div className="st-story">
-                      Tổng <strong>{fmtCompact(summary.totalMinutes)}</strong>
-                      {!empty && (
-                        <>
-                          {' · '}
-                          <strong>{hit}</strong> {range === 90 ? 'tuần' : 'ngày'} đạt mục tiêu {fmtCompact(goal)}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="st-cmp" role="group" aria-label={`So với ${rangeName} liền trước`}>
-                  <span className="st-cmp-h">So với {rangeName} trước</span>
-                  {cmp.focusAvg === null ? (
-                    <span className="st-cmp-none">Chưa có kỳ trước để so</span>
-                  ) : (
-                    <CmpItem value={Math.abs(cmp.focusAvg) < 5 ? 0 : cmp.focusAvg} fmt={fmtCompact} unit="mỗi ngày" full="tập trung mỗi ngày" />
-                  )}
-                </div>
-              </div>
-
-              <section className="chcard" aria-label="Giờ tập trung theo thời gian">
-                <div className="sec">
-                  Nhịp tập trung
-                  {range === 7 && !table && !empty && (
-                    <div className="ckey">
-                      <span>
-                        <i style={{ background: 'linear-gradient(180deg,#CFE3FF,#7DA7E6)' }} />
-                        Đạt mục tiêu
-                      </span>
-                      <span>
-                        <i style={{ background: 'rgba(158,194,255,.28)', border: '1px solid rgba(190,214,255,.42)' }} />
-                        Chưa đạt
-                      </span>
-                    </div>
-                  )}
-                  {!empty && (
-                    <button className="tbtn" type="button" onClick={() => setTable((v) => !v)}>
-                      {table ? 'Xem biểu đồ' : 'Xem dạng bảng'}
-                    </button>
-                  )}
-                </div>
-                <div className={'cv' + (table ? ' tb' : '') + (rise ? ' rise' : '')} ref={chartRef} onMouseLeave={hideTip}>
-                  {empty ? (
-                    <div style={{ height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center', color: 'var(--tx2)', padding: 24 }}>
-                      <div>
-                        <div style={{ font: '800 22px var(--fd)', color: '#F5F7FC', marginBottom: 6 }}>
-                          {hasAny ? `Chưa có phiên nào trong ${rangeName} qua` : 'Chưa có phiên tập trung nào'}
-                        </div>
-                        <div style={{ marginBottom: 16 }}>
-                          {hasAny ? 'Thử xem khoảng dài hơn, hoặc bắt đầu một phiên mới.' : 'Khi bạn hoàn thành các phiên, biểu đồ sẽ hiện ở đây.'}
-                        </div>
-                        <Link className="b w" to="/tap-trung">
-                          Bắt đầu một phiên
-                        </Link>
-                      </div>
-                    </div>
-                  ) : table ? (
-                    <table className="tbl">
-                      <thead>
-                        <tr>
-                          <th>{range === 90 ? 'Tuần' : 'Ngày'}</th>
-                          <th>Giờ tập trung</th>
-                          <th>Mục tiêu {fmtCompact(goal)}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {series.map((p) => (
-                          <tr key={p.date}>
-                            <td>{p.label}</td>
-                            <td>{fmtCompact(p.minutes)}</td>
-                            <td style={{ color: p.minutes >= goal ? '#9BF0C6' : 'var(--tx3)' }}>{p.minutes >= goal ? 'Đạt ✓' : 'Chưa'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    chart
-                  )}
-                </div>
-              </section>
-
-              <div className={'low' + (showAllShares || shares.length > 4 ? ' low-start' : '')}>
-                <section className="lsec st-card" aria-label="Giờ tập trung theo nhãn">
-                  <div className="sec">
-                    Phân bổ theo nhãn
-                    {shares.length > 0 && <span className="lsec-sum">Tổng {fmtCompact(summary.totalMinutes)}</span>}
-                  </div>
-                  {shares.length === 0 ? (
-                    <p className="note">Chưa có giờ tập trung trong khoảng này.</p>
-                  ) : (() => {
-                    const hasMore = shares.length > 5;
-                    const topShares = hasMore ? shares.slice(0, 5) : shares;
-                    const otherShares = hasMore ? shares.slice(5) : [];
-                    const otherIds = new Set(otherShares.map((s) => s.labelId));
-                    const otherMinutes = otherShares.reduce((a, s) => a + s.minutes, 0);
-                    const segItems = [
-                      ...topShares.map((s) => ({
-                        key: s.labelId,
-                        name: labelOf(s.labelId)?.name ?? 'Khác',
-                        color: labelOf(s.labelId)?.color ?? '#9EC2FF',
-                        minutes: s.minutes,
-                        isOther: false,
-                      })),
-                      ...(hasMore
-                        ? [
-                            {
-                              key: '__other__',
-                              name: `${otherShares.length} nhãn khác`,
-                              color: 'rgba(216,228,248,.3)',
-                              minutes: otherMinutes,
-                              isOther: true,
-                            },
-                          ]
-                        : []),
-                    ];
-                    const visibleShares = hasMore && !showAllShares ? topShares : shares;
-                    return (
-                      <div
-                        className="share-box"
-                        onMouseLeave={() => {
-                          setHoverLabel(null);
-                          hideTip();
-                        }}
-                      >
-                        <div className="segbar" role="img" aria-label={segItems.map((s) => `${s.name} ${Math.round((s.minutes / shareSum) * 100)}%`).join(', ')}>
-                          {segItems.map((s) => {
-                            const pct = Math.round((s.minutes / shareSum) * 100);
-                            const on = hoverLabel === s.key || (s.isOther && hoverLabel !== null && otherIds.has(hoverLabel));
-                            const dim = hoverLabel !== null && !on;
-                            return (
-                              <span
-                                key={s.key}
-                                className={'segbar-part' + (on ? ' on' : dim ? ' dim' : '')}
-                                style={{ flexGrow: Math.max(1, s.minutes), background: s.color }}
-                                onMouseMove={(e) => {
-                                  setHoverLabel(s.key);
-                                  const r = e.currentTarget.getBoundingClientRect();
-                                  showTip(r.left + r.width / 2, r.top - 6, s.name, `${fmtCompact(s.minutes)} · ${pct}%`);
-                                }}
-                              />
-                            );
-                          })}
-                        </div>
-                        <div className="lrows">
-                          {visibleShares.map((s) => {
-                            const lb = labelOf(s.labelId);
-                            const color = lb?.color ?? '#9EC2FF';
-                            const name = lb?.name ?? 'Khác';
-                            const pct = Math.round((s.minutes / shareSum) * 100);
-                            const on = hoverLabel === s.labelId || (hoverLabel === '__other__' && otherIds.has(s.labelId));
-                            const dim = hoverLabel !== null && !on;
-                            return (
-                              <div
-                                key={s.labelId}
-                                className={'lrow' + (on ? ' on' : dim ? ' dim' : '')}
-                                onMouseEnter={() => setHoverLabel(s.labelId)}
-                                onMouseMove={(e) => {
-                                  const r = e.currentTarget.getBoundingClientRect();
-                                  showTip(r.left + r.width / 2, r.top - 6, name, `${fmtCompact(s.minutes)} · ${pct}%`);
-                                }}
-                              >
-                                <span className="lrow-nm">
-                                  <i style={{ background: color }} />
-                                  <em>{name}</em>
-                                </span>
-                                <b className="lrow-t">{fmtCompact(s.minutes)}</b>
-                                <small className="lrow-p">{pct}%</small>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        {hasMore && (
-                          <div className="share-more">
-                            <button type="button" className="rl-more-btn" aria-expanded={showAllShares} onClick={() => setShowAllShares((v) => !v)}>
-                              {showAllShares ? 'Thu gọn' : `Xem thêm ${otherShares.length} nhãn`}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </section>
-                <section className="lsec st-card" aria-label="Giờ vàng">
-                  <div className="sec">
-                    Giờ vàng trong ngày
-                    {gold.enough ? (
-                      <span className="gold-pill">
-                        {String(gold.from).padStart(2, '0')}:00 – {String(gold.to).padStart(2, '0')}:00
-                      </span>
-                    ) : (
-                      <span className="lsec-sum">chưa đủ dữ liệu</span>
-                    )}
-                  </div>
-                  {gold.enough ? (
-                    <>
-                      <div className="strip" onMouseLeave={hideTip}>
-                        {gold.values.map((v, i) => {
-                          const mxv = Math.max(...gold.values) || 1;
-                          const a = v / mxv;
-                          const h = i + GOLD_FIRST_HOUR;
-                          const isPeak = h >= gold.from && (h < gold.to || (gold.from === gold.to && h === gold.from));
-                          const pctH = v === 0 ? 0 : Math.max(16, Math.round(16 + Math.pow(a, 0.72) * 84));
-                          const bg = isPeak
-                            ? 'linear-gradient(180deg,#FFE49E 0%,rgba(255,210,122,.46) 100%)'
-                            : v > 0
-                              ? `linear-gradient(180deg,rgba(170,200,245,${(0.62 + a * 0.38).toFixed(2)}) 0%,rgba(120,156,214,${(0.62 + a * 0.38).toFixed(2)}) 100%)`
-                              : undefined;
-                          const showSlot = (el: HTMLElement) => {
-                            const r = el.getBoundingClientRect();
-                            showTip(r.left + r.width / 2, r.top - 6, `${h}:00 – ${h + 1}:00`, v ? `${fmtCompact(v)} mỗi ngày` : 'Chưa có phiên nào');
-                          };
-                          return (
-                            <span
-                              key={h}
-                              className={'gcol' + (isPeak ? ' pk' : '')}
-                              tabIndex={0}
-                              role="img"
-                              aria-label={`${h} đến ${h + 1} giờ: ${v ? `${fmtCompact(v)} mỗi ngày` : 'chưa có phiên'}`}
-                              onMouseMove={(e) => showSlot(e.currentTarget)}
-                              onFocus={(e) => showSlot(e.currentTarget)}
-                              onBlur={hideTip}
-                            >
-                              {v > 0 && <i className={isPeak ? 'pk' : 'act'} style={{ height: `${pctH}%`, background: bg }} />}
-                            </span>
-                          );
-                        })}
-                      </div>
-                      <div className="sl">
-                        {[6, 10, 14, 18, 22].map((h) => (
-                          <span key={h} style={{ gridColumn: h - GOLD_FIRST_HOUR + 1 }}>
-                            {h}g
-                          </span>
-                        ))}
-                      </div>
-                      {goldInsight && (
-                        <p className="coach-note">
-                          <Icon name="spark" />
-                          <span>
-                            Đỉnh <strong>{fmtCompact(goldInsight.peakMins)}/ngày</strong> · tập trung tốt nhất {goldInsight.bestPeriod} ({goldInsight.bestPct}%)
-                          </span>
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <p className="note">Cần thêm vài phiên tập trung để Nhịp tìm ra khung giờ bạn làm tốt nhất.</p>
-                  )}
-                </section>
-              </div>
-            </>
-          )}
-
-          {tab === 'ke-hoach' && (
-            <div className="st-pl">
-              <div className="kpis" role="group" aria-label="Tóm tắt kế hoạch">
-                {planTotal > 0 && (
-                  <div className="kpi kpi-ring">
-                    <ProgressRing pct={planPct} size={52} stroke={5.5} color={['#FFE29E', '#FFB45C']} label={`Tập trung bằng ${planPct}% giờ đã xếp lịch`}>
-                      {planPct}%
-                    </ProgressRing>
-                    <span>
-                      <b>
-                        {fmtCompact(actualTotal)}
-                        <small> / {fmtCompact(planTotal)}</small>
-                      </b>
-                      <em>tập trung / xếp lịch</em>
-                    </span>
-                  </div>
-                )}
-                <div className="kpi">
-                  <Icon name="flag" />
-                  <span>
-                    <b>
-                      {done}
-                      {cmp.done !== null && cmp.done !== 0 && (
-                        <small className={'kpi-d' + (cmp.done > 0 ? ' up' : '')} aria-label={`${cmp.done > 0 ? 'nhiều hơn' : 'ít hơn'} kỳ trước ${Math.abs(cmp.done)} việc`}>
-                          <DeltaArrow up={cmp.done > 0} />
-                          {Math.abs(cmp.done)}
-                        </small>
-                      )}
-                    </b>
-                    <em>việc xong</em>
-                  </span>
-                </div>
-                <div className={'kpi' + (missed.length ? ' warn' : ' calm')}>
-                  <Icon name="clock" />
-                  <span>
-                    <b>{missed.length}</b>
-                    <em>việc chưa làm kịp</em>
-                  </span>
-                </div>
-                {moved.length > 0 && (
-                  <div className="kpi">
-                    <Icon name="repeat" />
-                    <span>
-                      <b>{moved.length}</b>
-                      <em>việc hay dời</em>
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <section className="lsec st-plcard" aria-label="Kế hoạch so với thực tế">
-                <div className="sec">
-                  Kế hoạch so với thực tế
-                  <span className="pl-cap">· {planCaption}</span>
-                  <div className="ckey">
-                    <span>
-                      <i className="k-plan" />
-                      Đã xếp lịch
-                    </span>
-                    <span>
-                      <i className="k-act" />
-                      Tập trung thực tế
-                    </span>
-                  </div>
-                </div>
-                {planTotal === 0 && actualTotal === 0 ? (
-                  <p className="note">Chưa có việc xếp lịch hay phiên tập trung nào trong {rangeName} qua.</p>
-                ) : (
-                  <PlanActualChart days={plan} rise={rise} showTip={showTip} hideTip={hideTip} />
-                )}
-              </section>
-
-              {(moved.length > 0 || missedG.length > 0) && (
-                <section className="lsec st-todo" aria-label="Cần xếp lại">
-                  <div className="sec">
-                    Cần xếp lại<span>{missed.length > 0 ? `${missed.length} việc bị lỡ` : ''}</span>
-                  </div>
-                  {missedG.length > 0 && (() => {
-                    const canCollapse = missedG.length > 7;
-                    const visibleMissed = canCollapse && !showAllMissed ? missedG.slice(0, 6) : missedG;
-                    return (
-                      <ul className={'rowlist rowlist-missed' + (visibleMissed.length >= 2 ? ' two' : '')} aria-label="Việc bị lỡ">
-                        {visibleMissed.map((g) => (
-                          <li key={g.latest.id}>
-                            <i style={{ background: labelOf(g.labelId)?.color ?? '#888' }} aria-hidden="true" />
-                            <div className="rl-main">
-                              <span className="rl-nm" title={g.title}>
-                                {g.title}
-                              </span>
-                              <span className="rl-n">
-                                {g.count > 1 ? `lỡ ${g.count} lần · gần nhất ` : ''}
-                                {WEEKDAY_SHORT[weekday(g.latest.date!)]} {fmtDayMonth(g.latest.date!)}
-                                {g.count === 1 && g.latest.start !== undefined ? ` · ${fmtClock(g.latest.start)}` : ''}
-                              </span>
-                            </div>
-                            <button type="button" className="rl-act" aria-label={`Xếp lại: ${g.title}`} title="Chọn ngày giờ mới" onClick={() => reschedule(g.latest.id)}>
-                              Xếp lại
-                            </button>
-                          </li>
-                        ))}
-                        {canCollapse && (
-                          <li className="rl-more">
-                            <button type="button" className="rl-more-btn" aria-expanded={showAllMissed} onClick={() => setShowAllMissed((v) => !v)}>
-                              {showAllMissed ? 'Thu gọn' : `Xem thêm ${missedG.length - 6}`}
-                            </button>
-                          </li>
-                        )}
-                      </ul>
-                    );
-                  })()}
-                  {moved.length > 0 && (
-                    <>
-                      {missedG.length > 0 && <div className="st-sub">Hay bị dời</div>}
-                      <ul className={'rowlist' + (moved.length >= 2 ? ' two' : '')} aria-label="Việc hay bị dời">
-                        {moved.map((g) => (
-                          <li key={g.latest.id}>
-                            <i style={{ background: labelOf(g.labelId)?.color ?? '#888' }} aria-hidden="true" />
-                            <span className="rl-nm" title={g.title}>
-                              {g.title}
-                            </span>
-                            <span className="rl-n">dời {g.moves} lần</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </section>
-              )}
-
-              {!missed.length && (
-                <p className="st-pl-quiet">
-                  <span>
-                    <Icon name="spark" /> Không có việc bị lỡ trong {rangeName} qua
-                  </span>
-                </p>
-              )}
-            </div>
-          )}
-
-          {tab === 'thoi-quen' && (
-            <StatsHabits habits={data.habits} labels={data.labels} today={today} range={range} rangeName={rangeName} rate={hRate} delta={cmp.habit} showTip={showTip} hideTip={hideTip} />
-          )}
-        </StatsPanel>
+        <div className="vPanel" role="tabpanel" id="rc-panel" aria-labelledby={`rc-tab-${kind}`}>
+          {noData ? <Empty /> : <Content key={`${kind}:${off}`} p={p} data={data} today={today} now={now} open={open} setOpen={setOpen} setSp={setSp} />}
+        </div>
       </div>
-
-      {tip &&
-        createPortal(
-          <div className="pg-stats" style={{ display: 'contents' }}>
-            <div className="tip" style={{ left: tip.x, top: tip.y, opacity: 1 }}>
-              <b>{tip.title}</b>
-              <span>{tip.text}</span>
-            </div>
-          </div>,
-          document.body,
-        )}
     </div>
   );
 }
 
-interface HoverProps {
-  xv: (i: number) => number;
-  yv: (v: number) => number;
-  series: SeriesPoint[];
-  range: Range;
-  L: number;
-  PR: number;
-  T: number;
-  H: number;
-  B: number;
-  showTip: (x: number, y: number, title: string, text: string) => void;
-  hideTip: () => void;
+function Empty() {
+  return (
+    <div className="vEmpty">
+      <h2>Chưa có gì để nhìn lại</h2>
+      <p>Khi bạn xong một việc hoặc bắt đầu một phiên tập trung, mọi thứ sẽ hiện ở đây. Chưa có gì cũng không sao, cứ bắt đầu từ việc nhỏ nhất.</p>
+      <ul className="vRows">
+        <li>
+          <Link className="vRow" to="/hop-viec">
+            <span className="tx">
+              <b>Mở Hộp việc</b>
+              <small>Ghi những việc cần làm</small>
+            </span>
+            {IC.next}
+          </Link>
+        </li>
+        <li>
+          <Link className="vRow" to="/tap-trung">
+            <span className="tx">
+              <b>Bắt đầu một phiên tập trung</b>
+              <small>25 phút là đủ để khởi động</small>
+            </span>
+            {IC.next}
+          </Link>
+        </li>
+      </ul>
+    </div>
+  );
 }
 
-/** Đường kẻ dọc và chấm khi rê chuột trên biểu đồ đường. */
-function HoverLine({ xv, yv, series, range, L, PR, T, H, B, showTip, hideTip }: HoverProps) {
-  const [i, setI] = useState<number | null>(null);
-  const n = series.length;
-  return (
-    <g>
-      {i !== null && (
-        <>
-          <line x1={xv(i)} x2={xv(i)} y1={T} y2={H - B} stroke="rgba(158,194,255,.35)" />
-          <circle cx={xv(i)} cy={yv(series[i].minutes)} r={5} fill={SKY} stroke="#16233C" strokeWidth="2" />
-        </>
-      )}
-      <rect
-        className="hit"
-        x={L}
-        y={0}
-        width={PR - L}
-        height={H - B}
-        onMouseMove={(e) => {
-          const svg = e.currentTarget.ownerSVGElement as SVGSVGElement;
-          const r = svg.getBoundingClientRect();
-          const idx = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left - L - 12) / Math.max(1, (PR - L - 24) / Math.max(1, n - 1)))));
-          setI(idx);
-          showTip(r.left + xv(idx), r.top + Math.max(18, yv(series[idx].minutes) - 14), series[idx].label, `${fmtCompact(series[idx].minutes)}${range === 90 ? ' mỗi ngày' : ' tập trung'}`);
-        }}
-        onMouseLeave={() => {
-          setI(null);
-          hideTip();
-        }}
-      />
-    </g>
+interface ContentProps {
+  p: Period;
+  data: AppData;
+  today: string;
+  now: number;
+  open: boolean;
+  setOpen: (v: boolean) => void;
+  setSp: ReturnType<typeof useSearchParams>[1];
+}
+
+function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
+  const goal = data.settings.focusGoalMinutes;
+  const labelOf = (id: string) => data.labels.find((l) => l.id === id);
+  const colorOf = (id: string) => labelOf(id)?.color ?? '#b9b3c6';
+  const nameOf = (id: string) => labelOf(id)?.name ?? 'Khác';
+
+  const cmp = useMemo(() => comparePeriod(p, today), [p, today]);
+  const tot = useMemo(() => totalsOf(data, p, today), [data, p, today]);
+  const prev = useMemo(() => totalsOf(data, cmp.prev, today), [data, cmp, today]);
+  const stats = useMemo(() => habitStats(data.habits, p, today), [data.habits, p, today]);
+  const alloc = useMemo(() => byLabelIn(data.focus, p), [data.focus, p]);
+  const order = alloc.map((a) => a.labelId);
+  const say = sayOf(p, tot, alloc[0] ? nameOf(alloc[0].labelId) : null, goalDaysIn(data.focus, p, goal));
+  const chart = useMemo(() => barChart(data.focus, p, today, goal), [data.focus, p, today, goal]);
+  const gold = useMemo(() => goldenIn(data.focus, p), [data.focus, p]);
+  const [planned, setPlanned] = useState(0);
+  const [moreDang, setMoreDang] = useState(false);
+  const missed = useMemo(() => missedIn(data.tasks, p, today, now), [data.tasks, p, today, now]);
+
+  const showDelta = prev.any;
+  const habitText = tot.habitTotal ? `${tot.habitMet}/${tot.habitTotal}` : '–';
+
+  const reschedule = (id: string) =>
+    setSp((q) => {
+      const n = new URLSearchParams(q);
+      n.set('editTask', id);
+      return n;
+    });
+
+  const summary = (
+    <section className="vSec">
+      <p className="vSay">{say}</p>
+      <div className="vNums">
+        <div className="vNum">
+          <b className="num">{tot.done}</b>
+          <small>việc xong</small>
+          {showDelta && <Delta cur={tot.done} prev={prev.done} fmt={(x) => String(x)} what="việc" />}
+        </div>
+        <div className="vNum">
+          <b className="num">{fmtG(tot.minutes)}</b>
+          <small>tập trung</small>
+          {showDelta && <Delta cur={tot.minutes} prev={prev.minutes} fmt={fmtG} what="tập trung" />}
+        </div>
+        <div className="vNum">
+          <b className="num">{habitText}</b>
+          <small>thói quen</small>
+          {showDelta && tot.habitTotal > 0 && <Delta cur={tot.habitMet} prev={prev.habitMet} fmt={(x) => String(x)} what="thói quen đạt" />}
+        </div>
+      </div>
+      {showDelta && <p className="vNote">{cmp.text}</p>}
+    </section>
   );
+
+  const timeHead = (aside: string) => (
+    <div className="vSecHd">
+      <h2>Thời gian đi đâu</h2>
+      <span className="num">{aside}</span>
+    </div>
+  );
+
+  /* ----- đáng chú ý ----- */
+  const notes: Note[] = [];
+  const titles = (xs: string[]) => (xs.length > 2 ? `${xs.slice(0, 2).join(', ')}…` : xs.join(', '));
+  const nowHour = p.kind === 'ngay' && p.isCurrent ? Math.floor(now / 60) : null;
+  const hours = useMemo(() => (p.kind === 'ngay' ? hourlyIn(data.focus, p) : []), [data.focus, p]);
+
+  if (p.kind === 'ngay') {
+    if (p.isCurrent && missed.length) {
+      notes.push({ key: 'lo', icon: 'clock', color: '#ff9e88', title: `${missed.length} việc bị lỡ hôm nay`, sub: titles(missed.map((m) => m.title)), action: { label: 'Dời vào giờ trống', to: '/lich' } });
+    }
+    const tt = hours.map((h) => h.reduce((a, x) => a + x.minutes, 0));
+    const mx = Math.max(0, ...tt);
+    if (mx >= 20) {
+      const pk = tt.indexOf(mx);
+      let a = pk;
+      while (a > 0 && tt[a - 1] >= mx * 0.75) a--;
+      let b = pk;
+      while (b < tt.length - 1 && tt[b + 1] >= mx * 0.75) b++;
+      const sum = tt.slice(a, b + 1).reduce((x, y) => x + y, 0);
+      notes.push({
+        key: 'vang',
+        icon: 'sun',
+        color: '#7fdcb7',
+        title: `Giờ vàng ${HOUR_FIRST + a}–${HOUR_FIRST + b + 1}h`,
+        sub: `${fmtG(sum)} tập trung, nhiều nhất trong ngày`,
+        action: p.isCurrent ? { label: 'Xem lịch mai', to: '/lich' } : undefined,
+      });
+    }
+  } else {
+    if (p.kind === 'tuan' && p.isCurrent) {
+      if (missed.length) {
+        notes.push({ key: 'do', icon: 'repeat', color: '#ff9e88', title: `${missed.length} việc còn dở`, sub: titles(missed.map((m) => m.title)), action: { label: 'Xếp sang tuần tới', onClick: () => planAll() } });
+      } else if (planned > 0) {
+        notes.push({ key: 'do', icon: 'check', color: '#7fdcb7', title: `Đã xếp ${planned} việc sang tuần tới` });
+      }
+    }
+    if (p.kind === 'thang') {
+      const miles = milestonesIn(data.goals, p);
+      if (miles.length) notes.push({ key: 'moc', icon: 'flag', color: '#ffc9a3', title: `Đạt ${miles.length} cột mốc`, sub: titles(miles.map((m) => m.title)) });
+      let best: { name: string; n: number } | null = null;
+      for (const h of data.habits) {
+        const n = longestStreak(h, today);
+        if (n >= 7 && (!best || n > best.n)) best = { name: h.name, n };
+      }
+      if (best) notes.push({ key: 'chuoi', icon: 'sprig', color: '#7fdcb7', title: `Chuỗi dài nhất: ${best.name} ${best.n} ngày`, sub: 'Kỷ lục của bạn tới nay' });
+    }
+    if (gold.enough) notes.push({ key: 'vang', icon: 'sun', color: '#7fdcb7', title: `Giờ vàng ${goldenText(gold)}`, sub: 'Tập trung tốt nhất vào khung này', action: p.isCurrent ? { label: 'Mở Lịch', to: '/lich' } : undefined });
+    if (p.isCurrent) {
+      let worst: { name: string; wd: number; misses: number; weeks: number } | null = null;
+      for (const h of data.habits) {
+        const w = worstDay(h, today);
+        if (w && (!worst || w.misses > worst.misses)) worst = { name: h.name, wd: w.weekday, misses: w.misses, weeks: w.weeks };
+      }
+      if (worst) notes.push({ key: 'lo-tq', icon: 'bell', color: '#f49ac1', title: `Hay lỡ ${worst.name} vào ${WEEKDAY_LONG[worst.wd]}`, sub: `${worst.misses} trong ${worst.weeks} tuần gần đây`, action: { label: 'Đặt nhắc', to: '/thoi-quen' } });
+    }
+  }
+  const shownNotes = notes.slice(0, 3);
+
+  const planAll = () => {
+    const ids = missed.flatMap((m) => m.ids);
+    const patches = planToNextWeek(data.tasks, ids, today);
+    useStore.getState().change(`Đã xếp ${ids.length} việc sang tuần tới`, (d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => (patches.has(t.id) ? ({ ...t, ...patches.get(t.id) } as typeof t) : t)),
+    }));
+    setPlanned(ids.length);
+  };
+
+  const habits = <Habits3 stats={stats} p={p} today={today} colorOf={colorOf} labelOf={(h) => h.labelId} />;
+
+  /* ----- ngày ----- */
+  if (p.kind === 'ngay') {
+    const sess = focusIn(data.focus, p);
+    const done = tasksDoneIn(data.tasks, p);
+    const doneShown = moreDang ? done : done.slice(0, 5);
+    const sessOf = (title: string) => sess.filter((f) => f.title.trim().toLowerCase() === title.trim().toLowerCase()).length;
+    return (
+      <div className="vCols">
+        <div>
+          {summary}
+          <section className="vSec">
+            {timeHead(tot.minutes ? `${fmtG(tot.minutes)} tập trung` : 'chưa có phiên')}
+            <HourCols hours={hours} order={order} colorOf={colorOf} nowHour={nowHour} />
+            <LabelSplit alloc={alloc} colorOf={colorOf} nameOf={nameOf} />
+          </section>
+          <section className="vSec">
+            <SecHead title="Đã xong" aside={`${done.length} việc`} />
+            {done.length ? (
+              <>
+                <ul className="r3Habs">
+                  {doneShown.map((t) => {
+                    const n = sessOf(t.title);
+                    const meta = [t.start !== undefined ? fmtClock(t.start) : '', n > 1 ? `${n} phiên` : ''].filter(Boolean).join(' · ');
+                    return (
+                      <li key={t.id} className="r3Hab done">
+                        <span className="chk on" style={{ '--c': colorOf(t.labelId) } as React.CSSProperties} aria-hidden="true">
+                          <svg viewBox="0 0 24 24">
+                            <path d="M5 12.5l4.5 4.5L19 7.5" />
+                          </svg>
+                        </span>
+                        <span className="nm">{t.title}</span>
+                        {meta && <span className="st num">{meta}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {done.length > 5 && (
+                  <button type="button" className="vMore" onClick={() => setMoreDang((v) => !v)}>
+                    {moreDang ? 'Thu gọn' : `Xem thêm ${done.length - 5}`}
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="vOk dim">Chưa có việc nào xong.</p>
+            )}
+          </section>
+        </div>
+        <div>
+          <Notes notes={shownNotes} />
+          {habits}
+          {p.off === 0 && (
+            <section className="vSec r3Jr">
+              <Link className="vLink" to="/nhat-ky">
+                {IC.book}
+                Viết nhật ký hôm nay
+                {IC.next}
+              </Link>
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  /* ----- tuần, tháng ----- */
+  const c = chart as BarChart;
+  const miles = p.kind === 'thang' ? milestonesIn(data.goals, p) : [];
+  const left = (
+    <div>
+      {summary}
+      <section className="vSec">
+        {p.kind === 'tuan' ? (
+          <>
+            {timeHead(tot.minutes ? `${fmtG(tot.minutes)} ${p.isCurrent ? 'tuần này' : 'cả tuần'}` : 'chưa có phiên')}
+            <WeekStack days={dailyIn(data.focus, p)} order={order} colorOf={colorOf} goal={goal} today={today} />
+          </>
+        ) : (
+          <>
+            {timeHead(tot.minutes ? `${fmtG(tot.minutes)} · ${p.daysThrough} ngày` : 'chưa có phiên')}
+            <MonthHeat p={p} minutes={minutesByDay(focusIn(data.focus, p))} today={today} />
+          </>
+        )}
+        <LabelSplit alloc={alloc} colorOf={colorOf} nameOf={nameOf} />
+      </section>
+    </div>
+  );
+  const right = (
+    <div>
+      <Notes notes={shownNotes} />
+      {habits}
+      <section className="vSec">
+        <button type="button" className="vFold" aria-expanded={open} aria-controls="rc-detail" onClick={() => setOpen(!open)}>
+          Chi tiết {p.kind === 'thang' ? 'tháng' : 'tuần'}
+          <small className="r3FoldSub">
+            {tot.done} việc xong{miles.length ? ` · ${miles.length} cột mốc` : missed.length ? ` · ${missed.length} việc lỡ` : ''}
+          </small>
+          {IC.chev}
+        </button>
+      </section>
+    </div>
+  );
+  return (
+    <div className="vCols">
+      {left}
+      {right}
+      {open && <Detail p={p} data={data} c={c} missed={missed} miles={miles} today={today} colorOf={colorOf} reschedule={reschedule} stats={stats} />}
+    </div>
+  );
+}
+
+interface DetailProps {
+  p: Period;
+  data: AppData;
+  c: BarChart;
+  missed: MissedRow[];
+  miles: ReturnType<typeof milestonesIn>;
+  today: string;
+  colorOf: (id: string) => string;
+  reschedule: (id: string) => void;
+  stats: ReturnType<typeof habitStats>;
+}
+
+/** Mục gập (làm lại 21/12): hai cột trải ngang dưới màn chính. Trái: giờ tập trung (30 ngày / 12 tuần) kèm câu tóm tắt,
+ * thanh đôi theo tuần (đã làm / đã xếp lịch), việc lỡ, việc hay dời. Phải: thói quen theo thứ, mục tiêu, cột mốc, chuỗi đang giữ,
+ * giờ vàng. Mục chưa có dữ liệu gom thành một dòng nhắc. */
+function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }: DetailProps) {
+  const goal = data.settings.focusGoalMinutes;
+  const gold = useMemo(() => goldenIn(data.focus, p), [data.focus, p]);
+  const gv = Math.max(...gold.values, 1);
+  const byGoal = useMemo(() => doneByGoal(data, p), [data, p]);
+  const plan = useMemo(() => planRows(data.tasks, data.focus, p, today), [data.tasks, data.focus, p, today]);
+  const moved = useMemo(() => movedIn(data.tasks, p), [data.tasks, p]);
+  const [allMissed, setAllMissed] = useState(false);
+  const missedShown = allMissed ? missed : missed.slice(0, 6);
+
+  const t30 = useMemo(() => trend(30, today, data.focus, goal), [today, data.focus, goal]);
+  const t12 = useMemo(() => trend(90, today, data.focus, goal), [today, data.focus, goal]);
+  const [range, setRange] = useState<30 | 90>(30);
+  const [sel, setSel] = useState<number | null>(null);
+  const tr = range === 30 ? t30 : t12;
+  const trSum = tr.bars.reduce((a, b) => a + b.value, 0);
+  const trTop = tr.bars.reduce((m, b, i) => (b.value > tr.bars[m].value ? i : m), 0);
+  const avg = range === 30 ? Math.round(trSum / Math.max(1, tr.bars.length)) : Math.round(trSum / Math.max(1, tr.bars.length));
+
+  /* theo tuần (tháng) hoặc theo ngày (tuần): đã làm so với đã xếp lịch; chưa xếp lịch gì thì so với chỉ tiêu */
+  const rows = plan.length
+    ? plan.map((r) => ({ key: r.full, label: r.label, full: r.full, act: r.actual, ref: r.planned }))
+    : c.bars.filter((b) => !b.ghost).map((b) => ({ key: b.from, label: b.label, full: b.full, act: b.value, ref: c.target }));
+  const refName = plan.length ? 'đã xếp lịch' : 'chỉ tiêu';
+  const rowMax = Math.max(1, ...rows.flatMap((r) => [r.act, r.ref]));
+  const anyRow = rows.some((r) => r.act || r.ref);
+
+  const habitsById = useMemo(() => new Map(data.habits.map((h) => [h.id, h])), [data.habits]);
+  const streaks = stats.map((st) => ({ id: st.id, name: st.name, n: habitsById.get(st.id) ? streak(habitsById.get(st.id)!, today) : 0 })).filter((x) => x.n > 0);
+
+  return (
+    <section className="vSec r3Detail" id="rc-detail" aria-label={`Chi tiết ${p.kind === 'thang' ? 'tháng' : 'tuần'}`}>
+      <div className="r3DMain">
+        <div className="vSecHd">
+          <h2>Giờ tập trung</h2>
+          <span>chỉ tiêu {fmtG(goal)}/ngày</span>
+        </div>
+        <div className="r3Tabs" role="tablist" aria-label="Khoảng thời gian">
+          {([30, 90] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              role="tab"
+              aria-selected={range === r}
+              onClick={() => {
+                setRange(r);
+                setSel(null);
+              }}
+            >
+              {r === 30 ? '30 ngày' : '12 tuần'}
+            </button>
+          ))}
+        </div>
+        {trSum ? (
+          <>
+            <Bars chart={tr} sel={sel ?? tr.def} onSel={setSel} dense step={range === 30 ? 7 : 3} />
+            <p className="r3Sum" aria-live="polite">
+              {sel !== null ? (
+                readOf(tr.bars[sel])
+              ) : (
+                <>
+                  Trung bình <b>{fmtG(avg)}</b> mỗi ngày · cao nhất <b>{tr.bars[trTop].full.replace(' · trung bình ngày', '')}</b> với {fmtG(tr.bars[trTop].value)}
+                  {range === 90 ? '/ngày' : ''}.
+                </>
+              )}
+            </p>
+          </>
+        ) : (
+          <p className="vOk dim">{range === 30 ? '30 ngày qua chưa có phiên tập trung nào.' : '12 tuần qua chưa có phiên tập trung nào.'}</p>
+        )}
+
+        {anyRow && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>{p.kind === 'tuan' ? 'Theo ngày' : 'Theo tuần'}</h2>
+              <span>đã làm / {refName}</span>
+            </div>
+            {rows.map((r) => (
+              <div className="r3W" key={r.key} role="img" aria-label={`${r.full}: tập trung ${fmtG(r.act)}, ${refName} ${fmtG(r.ref)}`}>
+                <span>{r.label}</span>
+                <span className="tr">
+                  {r.ref > 0 && <i className="pl" style={{ width: `${(r.ref / rowMax) * 100}%` }} />}
+                  <i className={'ac' + (r.ref > 0 && r.act >= r.ref ? ' ok' : '')} style={{ width: `${(r.act / rowMax) * 100}%` }} />
+                </span>
+                <span className="num">
+                  <b>{r.act ? fmtG(r.act) : '0'}</b> / {fmtG(r.ref)}
+                </span>
+              </div>
+            ))}
+            <div className="r3Leg" aria-hidden="true">
+              <span>
+                <i className="ac" />
+                đã tập trung
+              </span>
+              <span>
+                <i className="ac ok" />
+                đạt
+              </span>
+              <span>
+                <i className="pl" />
+                {refName}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {missed.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Việc bị lỡ</h2>
+              <span>{missed.length}</span>
+            </div>
+            <ul className="vRows" aria-label="Việc bị lỡ">
+              {missedShown.map((m) => (
+                <li key={m.key}>
+                  <div className="vRow" style={{ minHeight: 48 }}>
+                    <Dot color={colorOf(m.labelId)} />
+                    <span className="tx">
+                      <b style={{ fontWeight: 500 }}>{m.title}</b>
+                      <small>
+                        {m.count > 1 ? `lỡ ${m.count} lần · gần nhất ` : ''}
+                        {WEEKDAY_SHORT[weekday(m.latest.date!)]} {fmtDayMonth(m.latest.date!)}
+                        {m.count === 1 && m.latest.start !== undefined ? ` · ${fmtClock(m.latest.start)}` : ''}
+                      </small>
+                    </span>
+                    <button type="button" className="vLater" aria-label={`Xếp lại: ${m.title}`} onClick={() => reschedule(m.latest.id)}>
+                      Xếp lại
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {missed.length > 6 && (
+              <button type="button" className="vMore" aria-expanded={allMissed} onClick={() => setAllMissed((v) => !v)}>
+                {allMissed ? 'Thu gọn' : `Xem thêm ${missed.length - 6}`}
+              </button>
+            )}
+          </div>
+        )}
+        {moved.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Việc hay bị dời</h2>
+            </div>
+            {moved.map((m) => (
+              <div className="vKv" key={m.key}>
+                <span>
+                  <Dot color={colorOf(m.labelId)} />
+                  <span>{m.title}</span>
+                </span>
+                <b className="num">dời {m.moves} lần</b>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="r3DSide">
+        <HabitWeekdays habits={data.habits} p={p} />
+        {byGoal.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Mục tiêu</h2>
+              <span>việc xong {p.kind === 'thang' ? 'tháng này' : 'tuần này'}</span>
+            </div>
+            {byGoal.map((g) => (
+              <div className="vKv" key={g.key}>
+                <span>
+                  <Dot color={colorOf(g.labelId)} />
+                  <span>{g.title}</span>
+                </span>
+                <b className="num">{g.count} việc</b>
+              </div>
+            ))}
+          </div>
+        )}
+        {miles.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Cột mốc</h2>
+            </div>
+            {miles.map((m) => (
+              <div className="vKv" key={m.key}>
+                <span>
+                  <Dot color={colorOf(m.labelId)} />
+                  <span>
+                    {m.title} · {m.goal}
+                  </span>
+                </span>
+                <b className="num">{fmtDayMonth(m.date)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+        {streaks.length > 0 && (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Chuỗi đang giữ</h2>
+            </div>
+            <div className="r3Chips">
+              {streaks.map((x) => (
+                <span key={x.id}>
+                  {x.name}
+                  <b className="num">{x.n} ngày</b>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        {gold.enough ? (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Giờ vàng</h2>
+              <span>{goldenText(gold)}</span>
+            </div>
+            <div className="vStrip" role="img" aria-label={`Giờ tập trung trong ngày từ 5 đến 23 giờ, nhiều nhất ${goldenText(gold)}`}>
+              {gold.values.map((v, i) => {
+                const h = i + 5;
+                return <i key={h} className={h >= gold.from && h < gold.to ? 'pk' : ''} style={{ height: `${v ? Math.max(8, (v / gv) * 100) : 4}%` }} />;
+              })}
+            </div>
+          </div>
+        ) : (
+          <p className="r3Lack">
+            <svg viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5M12 16h.01" />
+            </svg>
+            <span>
+              Cần thêm vài phiên tập trung để thấy <b>giờ vàng</b> của bạn.
+            </span>
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Xu hướng 30 ngày hoặc 12 tuần gần nhất (cột mảnh, cùng kiểu với biểu đồ chính). */
+function trend(range: 30 | 90, today: string, focus: AppData['focus'], goal: number): BarChart {
+  const series = buildSeries(range, today, focus);
+  const bars = series.map((s) => ({ label: s.short, full: range === 90 ? `${s.label} · trung bình ngày` : s.label, value: s.minutes, from: s.date, to: s.date, now: s.isToday, ghost: false }));
+  const top = Math.max(goal, ...bars.map((b) => b.value));
+  return {
+    title: range === 30 ? 'Xu hướng 30 ngày' : 'Xu hướng 12 tuần (trung bình mỗi ngày)',
+    bars,
+    target: goal,
+    targetLabel: fmtG(goal),
+    max: Math.max(60, Math.ceil((top * 1.15) / 30) * 30),
+    def: bars.length - 1,
+  };
 }

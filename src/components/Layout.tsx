@@ -1,22 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from './AuthModal';
-import { CommandPalette } from './CommandPalette';
 import { FeedbackModal } from './FeedbackModal';
 import { MemoryDialog } from './MemoryDialog';
 import { Rail } from './Rail';
-import { Scene } from './Scene';
-import { SkyBand } from './SkyBand';
+import { SceneArt } from './SceneArt';
+import { LakeRipple } from './LakeRipple';
+import { SceneFx } from './SceneFx';
 import { SettingsModal } from './SettingsModal';
 import { ShortcutsModal } from './ShortcutsModal';
+import { createChordHandler, isTodayKey } from '../lib/shortcuts';
+import { useCanh } from '../lib/useCanh';
 import { useStore } from '../store/store';
 import { useAuth } from '../store/auth';
+import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { Toast } from './Toast';
 import { AgentNudge } from './agent/AgentNudge';
 import { AgentPanel } from './agent/AgentPanel';
 import { useFocusWatcher } from './useFocusWatcher';
-import { isWelcomed, Welcome } from './Welcome';
-import { StartGuide } from './StartGuide';
+import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
+import { BatDauHost } from './BatDauStrip';
 
 const isTyping = (t: EventTarget | null) => {
   const el = t as HTMLElement | null;
@@ -26,32 +29,35 @@ const isTyping = (t: EventTarget | null) => {
 /** Khung chung: cảnh nền, thanh bên, tấm kính nội dung, thông báo, Hỏi Nhịp và Cài đặt. */
 export function Layout() {
   const { pathname } = useLocation();
-  const full = pathname.startsWith('/hom-nay');
-  const [palette, setPalette] = useState(false);
+  const navigate = useNavigate();
+  const isToday = pathname.startsWith('/hom-nay');
   const [settings, setSettings] = useState(false);
   const [help, setHelp] = useState(false);
   useFocusWatcher();
-  // trang Hôm nay giữ nguyên màu thanh bên và nền ban đêm riêng của nó
+  useFeedbackBoot();
+  const canh = useCanh();
+  const chord = useRef(createChordHandler());
+  const navRef = useRef({ navigate, pathname });
+  navRef.current = { navigate, pathname };
+  // thông báo cập nhật (goi-thong-bao.css) tránh dải đáy của Hôm nay
   useEffect(() => {
     const root = document.documentElement;
-    if (full) root.dataset.today = '1';
+    if (isToday) root.dataset.today = '1';
     else delete root.dataset.today;
     return () => {
       delete root.dataset.today;
     };
-  }, [full]);
+  }, [isToday]);
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
-  const stateRef = useRef({ palette, settings, help, welcomed });
-  stateRef.current = { palette, settings, help, welcomed };
+  // màn Chào lần đầu (hoặc đường dẫn /chao): không thanh bên, không phím tắt của app
+  const chao = !welcomed || pathname === '/chao';
+  const stateRef = useRef({ settings, help, welcomed: welcomed && !chao });
+  stateRef.current = { settings, help, welcomed: welcomed && !chao };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const cur = stateRef.current;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        if (!cur.welcomed) return;
-        e.preventDefault();
-        setPalette((v) => !v);
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !isTyping(e.target)) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !isTyping(e.target)) {
         e.preventDefault();
         useStore.getState().undo();
       } else if (e.key === '?' && !isTyping(e.target)) {
@@ -60,49 +66,67 @@ export function Layout() {
         setHelp(true);
       } else if (e.key === 'Escape' && !e.isComposing) {
         // Chỉ chặn lan truyền khi hộp thoại của chính Layout đang mở; hộp thoại riêng của trang con (vd GoalForm) tự xử lý Esc
-        if (cur.palette || cur.settings || cur.help) e.preventDefault();
-        setPalette(false);
+        if (cur.settings || cur.help) e.preventDefault();
         setSettings(false);
         setHelp(false);
+      } else if (cur.welcomed) {
+        // phím một chữ cái: N thêm việc, G rồi chữ cái chuyển trang (bỏ qua khi đang gõ, khi có hộp thoại mở)
+        const r = chord.current(e, {
+          path: navRef.current.pathname,
+          dialogOpen: cur.settings || cur.help || Boolean(document.querySelector('[aria-modal="true"]')),
+        });
+        if (r?.type === 'go') {
+          e.preventDefault();
+          navRef.current.navigate(r.path);
+        } else if (r?.type === 'add') {
+          e.preventDefault();
+          window.dispatchEvent(new Event('nhip:add'));
+        } else if (!r && navRef.current.pathname.startsWith('/hom-nay') && isTodayKey(e, cur.settings || cur.help)) {
+          // Hôm nay: F tập trung, D hoàn thành, V ngắm cảnh, 1 đến 4 tưới thói quen; TodayView lo phần làm
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('nhip:hn-key', { detail: e.key.toLowerCase() }));
+        }
       }
     };
     const onHelp = () => stateRef.current.welcomed && setHelp(true);
-    const onAsk = () => stateRef.current.welcomed && setPalette(true);
     document.addEventListener('keydown', onKey);
     window.addEventListener('nhip:help', onHelp);
-    window.addEventListener('nhip:ask', onAsk);
     return () => {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('nhip:help', onHelp);
-      window.removeEventListener('nhip:ask', onAsk);
     };
   }, []);
 
   return (
     <>
-      <Scene hidden={full} />
-      <Rail onAsk={() => setPalette(true)} onSettings={() => setSettings(true)} />
-      {full ? (
-        <Outlet />
+      <SceneArt canh={canh} variant={chao ? 'chao' : isToday ? 'today' : undefined} />
+      {!chao && <LakeRipple />}
+      <SceneFx canh={canh} variant={isToday && !chao ? 'today' : 'page'} />
+      {chao ? (
+        pathname === '/chao' && welcomed ? (
+          <ChaoPage onDone={() => navigate('/hom-nay')} />
+        ) : (
+          <ChaoPage onDone={() => setWelcomed(true)} />
+        )
       ) : (
-        <main className="page">
-          <SkyBand />
-          <div key={pathname} className="page-anim">
-            <Outlet />
-          </div>
-        </main>
+        <>
+          <Rail onSettings={() => setSettings(true)} />
+          <main className="page">
+            <div key={pathname} className="page-anim">
+              <Outlet />
+            </div>
+          </main>
+        </>
       )}
-      <Toast hidden={settings} />
-      <AgentPanel />
-      <AgentNudge />
-      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <Toast hidden={settings} quiet={pathname === '/lich'} />
+      {!chao && <AgentPanel />}
+      {!chao && <AgentNudge />}
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />
       <AuthModal />
       <FeedbackModal />
       <MemoryDialog />
-      {welcomed && <StartGuide variant="desktop" />}
-      {!welcomed && <Welcome onDone={() => setWelcomed(true)} />}
+      {!chao && <BatDauHost variant="desktop" />}
     </>
   );
 }

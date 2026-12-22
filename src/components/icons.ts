@@ -1,8 +1,15 @@
 /** Biểu tượng nét mảnh dùng chung (đường dẫn SVG, viewBox 24x24). */
 export const ICONS = {
+  horizon: '<path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 3v3M3 6l2 2M21 6l-2 2"/>',
+  // thanh bên theo mockup Bên hồ chiều: Mục tiêu, Thói quen, Nhìn lại, Nhật ký, nút thu gọn
+  target: '<path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 12L21 3"/>',
+  sprig: '<path d="M3 20Q5 10 17 8M6 16Q-1 5 21 3Q22 22 6 16"/>',
+  review: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4M12 8v4l3 2"/>',
+  journal: '<path d="M12 6Q7 3 2 5v15q5-2 10 0 5-2 10 0V5q-5-2-10 1v14"/>',
+  fold: '<path d="M3 4h18v16H3ZM9 4v16M16 9l-3 3 3 3"/>',
   sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
   inbox: "<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 2h6l1-2h5\"/>",
-  cal: "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>",
+  cal: "<path d=\"M3 6h18v15H3ZM8 3v5M16 3v5M3 11h18\"/>",
   goal: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/>",
   leaf: "<path d=\"M12 21v-9\"/><path d=\"M12 12c0-4-3-6-8-6 0 4 3 6 8 6zM12 14c0-3 2-5 8-5 0 3-2 5-8 5z\"/>",
   chart: "<path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/>",
@@ -27,6 +34,8 @@ export const ICONS = {
   chevD: "<path d=\"M6 9l6 6 6-6\"/>",
   check: "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>",
   more: "<circle cx=\"5\" cy=\"12\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"19\" cy=\"12\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/>",
+  // nút Tập trung của mockup: vòng đồng hồ hở cùng tam giác đặc
+  focusPlay: '<path d="M18.75 5.25a9.75 9.75 0 1 0 2.6 3.75"/><circle cx="18.75" cy="5.25" r="1.5" fill="currentColor" stroke="none"/><path d="M9.75 7.9 16.5 12l-6.75 4.1Z" fill="currentColor" stroke="none"/>',
   play: "<path d=\"M7 5l12 7-12 7z\" fill=\"currentColor\" stroke=\"none\"/>",
   tag: "<path d=\"M3 12V4h8l10 10-8 8L3 12z\"/><circle cx=\"7.5\" cy=\"8.5\" r=\"1.3\"/>",
   heart: "<path d=\"M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z\"/>",
@@ -38,11 +47,19 @@ export const ICONS = {
   send: "<path d=\"M12 19V5M5 12l7-7 7 7\"/>",
   stop: "<rect x=\"6.5\" y=\"6.5\" width=\"11\" height=\"11\" rx=\"2.5\" fill=\"currentColor\" stroke=\"none\"/>",
   search: "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>",
+  image: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"3\"/><circle cx=\"9\" cy=\"10\" r=\"1.8\"/><path d=\"M21 16l-5-5-8 9\"/>",
   later: "<path d=\"M20 12a8 8 0 11-2.34-5.66\"/><path d=\"M20 4.5V8h-3.5\"/><path d=\"M12 8v4l2.5 1.5\"/>",
   repeat: "<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a4 4 0 014-4h14\"/><path d=\"M7 22l-4-4 4-4\"/><path d=\"M21 13v2a4 4 0 01-4 4H3\"/>",
   link: "<path d=\"M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71\"/>",
   note: "<path d=\"M4 6h16M4 12h16M4 18h10\"/>",
   checklist: "<path d=\"M10 6h10M10 12h10M10 18h10M4 6.5l1.5 1.5 2.5-3M4 12.5l1.5 1.5 2.5-3M4 18.5l1.5 1.5 2.5-3\"/>",
+  eye: "<path d=\"M2 12Q12 -2 22 12Q12 26 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  sound: "<path d=\"M3 14v-4h4l5-4v12l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12\"/>",
+  mute: "<path d=\"M3 14v-4h4l5-4v12l-5-4H3zM16 10l6 5m0-5l-6 5\"/>",
+  wind: "<path d=\"M3 8h9a3 3 0 1 0-3-3M3 12h16a3 3 0 1 0-3-3M3 16h9a3 3 0 1 1-3 3\"/>",
+  pause: "<path d=\"M9 5v14M15 5v14\"/>",
+  back: "<path d=\"M20 12H4M11 5l-7 7 7 7\"/>",
+  tray: "<path d=\"M12 3v11M7.5 10l4.5 4.5 4.5-4.5M3.5 14v5.5h17V14\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

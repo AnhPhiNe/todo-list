@@ -1,0 +1,134 @@
+/* Cài đặt v2 (mockup cai-dat-v2.html, duyệt 20/12): máy tính một hộp có cột mục bên trái; điện thoại danh sách → trang con.
+ * Theo chuẩn form: công tắc và mục đang chọn màu nhấn, chữ phụ trắng nhạt, ô nút nền nhạt, kẻ mảnh giữa nhóm. */
+.nmod.settings-shell.st-dlg{width:min(800px,calc(100vw - 48px));height:min(620px,calc(100vh - 48px));max-height:none;padding:0;overflow:hidden;border-radius:20px;background:color-mix(in srgb,var(--panel,#1c2050) 92%,#0b0f26);box-shadow:inset 0 1px 0 #ffffff24,inset 0 0 0 1px #ffffff1f,0 30px 80px #0009}
+.st{--st-dim:#c9bfd9;--st-hair:#ffffff17;color:var(--ink,#fff8ee);font-family:var(--sans,inherit)}
+.st--desktop{display:grid;grid-template-columns:216px minmax(0,1fr);height:100%}
+.st-nav{display:flex;flex-direction:column;gap:2px;padding:22px 12px;background:#ffffff08;border-right:1px solid var(--st-hair);overflow:auto}
+.st-nav h2,.st-mhead h2{font:400 26px/1.2 var(--serif);margin:0 10px 14px;color:#fff8ee}
+.st-nb{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 12px;border:0;border-radius:10px;background:none;color:#e6dcee;font:500 15px var(--sans,inherit);text-align:left;cursor:pointer}
+.st-nb:hover{background:#ffffff0d;color:#fff}
+.st-nb[aria-current=page]{background:#ffffff17;color:#fff;font-weight:600}
+.st-nb[aria-current=page] svg{color:var(--acc)}
+.st-pane{position:relative;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:24px 30px 0}
+.st-icon{width:44px;height:44px;flex:none;border:0;border-radius:10px;background:none;color:#e6dcee;display:grid;place-items:center;cursor:pointer}
+.st-icon:hover{background:#ffffff14;color:#fff}
+.st-close{position:absolute;top:12px;right:12px}
+.st-sec{flex:1;padding-bottom:26px}
+.st-sec>h3{font:400 26px/1.2 var(--serif);margin:2px 0 16px;color:#fff8ee}
+.st-pane .settings-status{position:sticky;bottom:0;margin:0 -30px;padding:10px 30px;background:color-mix(in srgb,var(--panel,#1c2050) 96%,#000);border-top:1px solid var(--st-hair)}
+
+/* hàng, nhóm, chú thích */
+.st-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.st-t b{font-weight:500;font-size:15.5px}
+.st-t small{font-size:13.5px;color:var(--st-dim);line-height:1.35}
+.st-row{display:flex;align-items:center;gap:14px;min-height:56px;padding:6px 0}
+.st-row--box{margin-top:8px;padding:6px 14px;min-height:52px;border-radius:12px;background:#ffffff0b}
+.st-grp,.st-sec .notify-sec>.notify-row:not(:first-child){border-top:1px solid var(--st-hair)}
+.st-grp{margin-top:18px;padding-top:16px}
+.st-grp>h4,.st-h4{font:italic 400 19px var(--serif);color:var(--cream,#ffe2bd);margin:0 0 10px}
+.st-lead{margin:-6px 0 14px;font-size:14.5px;color:var(--st-dim);line-height:1.45}
+.st-note{margin:10px 0 0;font-size:13.5px;color:var(--st-dim);line-height:1.45}
+.st-note a,.st-sec a{color:#f4eef8;text-underline-offset:3px}
+
+/* công tắc */
+.st-sw{position:relative;width:46px;height:28px;flex:none;border:0;border-radius:999px;background:#ffffff26;cursor:pointer;padding:0}
+.st-sw i{position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.st-sw.on{background:var(--acc)}
+.st-sw.on i{left:22px;background:var(--accInk)}
+.st .nsw{width:46px;height:28px;border:0;background:#ffffff26;box-shadow:none}
+.st .nsw i{top:4px;left:4px;width:20px;height:20px;background:#fff;box-shadow:none}
+.st .nsw.on{background:var(--acc);border:0}
+.st .nsw.on i{transform:translateX(18px);background:var(--accInk)}
+
+/* hàng nút liền (mục tiêu, phút nhắc, giờ bản tin) */
+.st .nseg-bar{border-radius:12px;padding:3px;gap:0;background:#ffffff0d;border:0;box-shadow:inset 0 0 0 1px #ffffff1f}
+.st .nseg-btn{min-height:40px;border-radius:9px;font:500 14.5px var(--sans,inherit);color:#e6dcee}
+.st .nseg-btn:active{transform:none}
+.st .nseg-btn.on{background:#ffffff1f;color:#fff;font-weight:600;box-shadow:none}
+
+/* ô nút */
+.st-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.st-tiles--top{margin-top:18px}
+.st-tile{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 14px;border:0;border-radius:12px;background:#ffffff0f;color:#f1eaf6;font:500 15px var(--sans,inherit);text-align:left;text-decoration:none;cursor:pointer}
+.st-tile:hover{background:#ffffff1c}
+.st-tile span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.st-tile small{font-size:12.5px;font-weight:400;color:var(--st-dim)}
+.st-tile--warn{color:#ffc8bb}
+.st-confirm p{margin:0 0 10px;font-size:14.5px}
+
+/* tài khoản */
+.st-me{display:flex;align-items:center;gap:14px;padding:14px;border-radius:14px;background:#ffffff0b}
+.st-me--guest{flex-wrap:wrap}
+.st-av{width:48px;height:48px;flex:none;border-radius:50%;background:var(--acc);color:var(--accInk);display:grid;place-items:center;font:600 20px var(--sans,inherit)}
+.st-me .st-t b{font-size:17px;font-weight:600}
+.st-sync{display:inline-flex;align-items:center;gap:6px;margin-top:2px;font-size:13px;color:#b5efd3}
+.st-sync::before{content:"";width:7px;height:7px;border-radius:50%;background:#9be3c0}
+.st-sync--error,.st-sync--conflict{color:#ffc8bb}.st-sync--error::before,.st-sync--conflict::before{background:#ff9f8f}
+.st-sync--offline,.st-sync--syncing,.st-sync--idle{color:var(--st-dim)}.st-sync--offline::before,.st-sync--syncing::before,.st-sync--idle::before{background:#ffffff66}
+.st .sync-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.st .sync-actions p,.st .sync-review p{font-size:13.5px;color:var(--st-dim)}
+
+/* cảnh */
+.st-scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st-scene{position:relative;height:72px;padding:0;border:0;border-radius:12px;overflow:hidden;cursor:pointer;background:#2a3168;box-shadow:inset 0 0 0 1px #ffffff22}
+.st-scene img{width:100%;height:100%;object-fit:cover;display:block}
+.st-scene span{position:absolute;left:9px;bottom:6px;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 4px #000c}
+.st-scene[aria-pressed=true]{box-shadow:0 0 0 2px var(--acc)}
+.st-scene[aria-pressed=true] img{opacity:1}
+
+/* thông báo: bỏ viền thẻ cũ, chữ to hơn */
+.st .notify-row{min-height:56px;padding:10px 0}
+.st .notify-sec b{font-size:15.5px;font-weight:500}
+.st .notify-row span,.st .notify-hint{font-size:13.5px;color:var(--st-dim)}
+.st .notify-demo{border-top:1px solid var(--st-hair)}
+.st .notify-demo summary{font-size:14px;color:#f4eef8}
+
+/* trí nhớ */
+.st .mem-list{max-height:none;overflow:visible;display:flex;flex-direction:column;gap:6px}
+.st .mem-row{min-height:48px;padding:0 4px 0 14px;border:0;border-radius:12px;background:#ffffff0b;font-size:14.5px}
+.st .mem-row button{min-width:44px;min-height:44px}
+.st .mem-all{margin-top:10px;color:#ffc8bb}
+
+/* tên gọi: ô gạch chân */
+.st .settings-field>b{font:italic 400 19px var(--serif);color:var(--cream,#ffe2bd)}
+.st .settings-field>input[type=text]{min-height:46px;border:0;border-bottom:1px solid #ffffff38;border-radius:0;background:none;padding:0 2px;font-size:16px;color:#fff}
+.st .settings-field>input[type=text]:focus{outline:none;border-bottom-color:var(--acc)}
+
+/* quyền riêng tư gọn */
+.st-more summary{min-height:44px;display:flex;align-items:center;font-size:14.5px;color:#f4eef8;cursor:pointer}
+.st-privacy b{display:none!important}
+.st-privacy p{opacity:1!important;font-size:13.5px!important;color:var(--st-dim)}
+.st .st-danger{margin-top:6px;background:none!important;border:0!important;padding:0!important;min-height:44px;color:#ffb3a3!important;font-weight:600}
+.st .nset-row{border-bottom:0;padding-inline:0}
+
+/* ---------- điện thoại ---------- */
+.m-sheet-surface.settings-shell{background:color-mix(in srgb,var(--panel,#1c2050) 94%,#0b0f26)}
+.st--mobile{display:flex;flex-direction:column;min-height:0}
+.st-mhead{display:flex;align-items:center;gap:4px;padding:4px 8px 8px 18px}
+.st-mhead h2{flex:1;margin:0}
+.st-mhead .st-icon:first-child{margin-left:-12px}
+.st-mbody{padding:0 18px 22px}
+.st-list{display:flex;flex-direction:column}
+.st-li{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:0 2px;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.st-li>svg:first-child{color:#e6dcee}
+.st-li>svg:last-child{color:var(--st-dim)}
+.st-li .st-t b{font-size:16px}
+.st-li .st-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-li--gap{margin-top:6px;border-top:1px solid var(--st-hair);padding-top:6px;min-height:64px}
+.st--mobile .st-tiles{grid-template-columns:1fr}
+.st--mobile .st-scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.st--mobile .st-me--guest .u-btn{width:100%}
+/* không có Google Calendar (bản chưa bật / chưa đăng nhập): ẩn cả nhóm Kết nối */
+.st-grp--cal:not(:has(section)){display:none}
+/* xóa tài khoản: nhóm đã có tiêu đề, chỉ giữ một dòng mô tả và nút đỏ */
+.st .st-grp .nset-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:0}
+.st .st-grp .nset-row b{display:none}
+.st .st-grp .nset-row p,.st .st-grp .nset-row span{font-size:13.5px;color:var(--st-dim)}
+/* điện thoại: bảng giữ chiều cao khi chuyển trang con, không nhảy lên xuống */
+.st--mobile{min-height:min(500px,78dvh)}
+.st .st-grp .nset-row{margin-top:10px}.st .st-danger{font-size:15px!important}
+/* nền đặc: màu panel của cảnh phủ trên nền tối, không để chữ trang sau lộ qua */
+.nmod.settings-shell.st-dlg,.m-sheet-surface.settings-shell{background:linear-gradient(var(--panel,#1c2050f2),var(--panel,#1c2050f2)),#12163a}
+.st-pane .settings-status{background:linear-gradient(var(--panel,#1c2050f2),var(--panel,#1c2050f2)),#12163a}
+/* điện thoại (21/12): Dữ liệu gộp dưới Tài khoản, ngăn bằng một đường */
+.st--mobile .st-merge{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair)}
