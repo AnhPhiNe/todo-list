@@ -31,7 +31,8 @@ const coWebgl = () => typeof WebGL2RenderingContext !== 'undefined' && typeof ma
 export type HoTrang = 'nay' | 'tt' | 'lam';
 export const hoTrang = (path: string): HoTrang => (path.startsWith('/hom-nay') ? 'nay' : path.startsWith('/tap-trung') ? 'tt' : 'lam');
 
-export function LakeScene({ canh, trang: noi = 'nay' }: { canh: Canh; trang?: HoTrang }) {
+/** `an`: trang đang mở có nền riêng (Trợ lý). Hồ vẫn giữ nguyên, chỉ ẩn và ngừng vẽ, để quay lại là có ngay chứ không dựng lại từ đầu. */
+export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh; trang?: HoTrang; an?: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const fx = useRef<HTMLCanvasElement>(null);
   const ho = useRef<Ho | null>(null);
@@ -39,7 +40,9 @@ export function LakeScene({ canh, trang: noi = 'nay' }: { canh: Canh; trang?: Ho
   const settings = useStore((s) => s.data.settings);
   const level = hieuUngCuaSettings(settings);
   const feed = useHoFeed((s) => s.feed);
-  const dialog = useAnyDialogOpen();
+  const dialog = useAnyDialogOpen() || an;
+  const [can, setCan] = useState(!an);
+  if (!an && !can) setCan(true);
   const [san, setSan] = useState(false);
   const [hong, setHong] = useState(false);
   const tuDong = !canhGhiDe() && !isCanh(settings.canh);
@@ -49,7 +52,7 @@ export function LakeScene({ canh, trang: noi = 'nay' }: { canh: Canh; trang?: Ho
   moi.current = { h, rain, level, feed, dialog, noi };
 
   useEffect(() => {
-    if (!coWebgl() || hong) return;
+    if (!can || !coWebgl() || hong) return;
     let bo = false;
     void import('./engine')
       .then(({ taoHo }) => {
@@ -59,7 +62,7 @@ export function LakeScene({ canh, trang: noi = 'nay' }: { canh: Canh; trang?: Ho
           level: v.level,
           left: () => document.querySelector('.rail')?.getBoundingClientRect().right ?? 0,
           pha: trang(today).pha,
-          onFrame: (hits, more) => hoBus.onFrame?.(hits, more),
+          onFrame: (hits, more, xong) => hoBus.onFrame?.(hits, more, xong),
           onReady: () => setSan(true),
           onLost: () => {
             setSan(false);
@@ -84,7 +87,7 @@ export function LakeScene({ canh, trang: noi = 'nay' }: { canh: Canh; trang?: Ho
       setSan(false);
     };
     // qua ngày mới thì dựng lại để đổi tuổi trăng
-  }, [today, hong]);
+  }, [today, hong, can]);
 
   useEffect(() => {
     if (noi === 'nay' && ho.current && lanDauTrongNgay(today)) ho.current.moDau();
@@ -96,7 +99,7 @@ export function LakeScene({ canh, trang: noi = 'nay' }: { canh: Canh; trang?: Ho
   useEffect(() => ho.current?.pause(dialog), [dialog]);
 
   return (
-    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} aria-hidden="true">
+    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden' } : undefined} aria-hidden="true">
       <img className="ho-tranh" src={`/ho/${canh}.webp`} srcSet={`/ho/${canh}-900.webp 900w, /ho/${canh}.webp 1600w`} sizes="(max-width: 900px) 140vh, 102vw" alt="" decoding="async" draggable={false} />
       <div className="ho-diu" />
       {!hong && (

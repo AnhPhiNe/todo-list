@@ -19,24 +19,26 @@ function duongQua(P: Array<[number, number]>): string {
 /**
  * Hành trình một ngày: đường chấm nối các chiếc theo giờ, đoạn đã qua (tới phút này) màu nhấn; dưới mỗi chiếc là giờ và tên việc.
  * Nút trong suốt đặt đúng lên từng chiếc thuyền, chiếc đèn (bộ vẽ hồ báo vị trí mỗi khung hình, ghi thẳng vào style).
+ * Các chiếc nhỏ phía sau là việc đã xong: có chữ ghi rõ, chạm để xem.
  * Chạm một chiếc là đưa việc đó lên khối chính.
  * Chưa có hồ động (máy không vẽ được) thì các nút nằm ẩn, danh sách "x/y việc" vẫn đủ dùng.
  */
-export function HoHits({ tasks, sel, now, off, onPick, onMore }: { tasks: Task[]; sel: string | null; now: number; off: boolean; onPick: (id: string) => void; onMore: () => void }) {
+export function HoHits({ tasks, sel, now, off, onPick, onMore, onDone }: { tasks: Task[]; sel: string | null; now: number; off: boolean; onPick: (id: string) => void; onMore: () => void; onDone: () => void }) {
   const els = useRef(new Map<string, HTMLButtonElement>());
   const moreRef = useRef<HTMLButtonElement>(null);
+  const xongRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const veRef = useRef<SVGSVGElement>(null);
-  const live = useRef({ tasks, now });
-  live.current = { tasks, now };
+  const live = useRef({ tasks, now, sel });
+  live.current = { tasks, now, sel };
   useEffect(() => {
     if (off) return;
     let dem = 0;
     let dCu = '';
     const veDuong = (hits: HoHit[]) => {
-      const { tasks: ts, now: phut } = live.current;
+      const { tasks: ts, now: phut, sel: chon } = live.current;
       const gio = new Map(ts.map((t) => [t.id, t.start]));
-      const P = hits.filter((h) => h.show && gio.has(h.id)).map((h) => ({ x: h.x + h.w / 2, y: h.y + h.h * 0.88, t: gio.get(h.id), day: h.y + h.h })).sort((a, b) => a.x - b.x);
+      const P = hits.filter((h) => h.show && gio.has(h.id)).map((h) => ({ x: h.x + h.w / 2, y: h.y + h.h * 0.88, t: gio.get(h.id), day: h.id === chon ? 0 : h.y + h.h })).sort((a, b) => a.x - b.x);
       const svg = veRef.current;
       const box = boxRef.current;
       if (!svg || !box) return;
@@ -61,15 +63,25 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore }: { tasks: Task[]
         else xNay = co[j - 1]!.x + ((co[j]!.x - co[j - 1]!.x) * (phut - co[j - 1]!.t)) / (co[j]!.t - co[j - 1]!.t);
       }
       svg.querySelector('clipPath rect')!.setAttribute('width', Math.max(0, xNay).toFixed(1));
-      // khối việc cao (khép ngày, trùng giờ…) chạm tới hàng chữ thì cất chữ đi
+      // khối việc cao (khép ngày, trùng giờ…) chạm tới hàng chữ thì cất tên việc trước, chật nữa mới cất giờ.
+      // Chiếc đang chọn không tính: tên và giờ của nó đã ở khối chính.
       if (dem++ % 20 === 0) {
         // máy tính: khối việc ở trên trời, dưới hồ chỉ có dòng ngày
         const w = hep ? document.getElementById('work') : document.querySelector('.hn-sub');
         const tren = (w?.getBoundingClientRect().top ?? 1e4) + parseFloat(w ? getComputedStyle(w).paddingTop || '0' : '0');
-        box.classList.toggle('che', Math.max(...P.map((q) => q.day)) + (hep ? 24 : 42) > tren);
+        const day = Math.max(...P.map((q) => q.day));
+        box.classList.toggle('che-ten', day + 44 > tren);
+        box.classList.toggle('che', day + 24 > tren);
       }
     };
-    hoBus.onFrame = (hits, more) => {
+    const datChu = (b: HTMLButtonElement | null, o: { n: number; x: number; y: number } | null | undefined, chu: string) => {
+      if (!b) return;
+      b.style.visibility = o ? 'visible' : 'hidden';
+      if (!o) return;
+      if (b.textContent !== chu) b.textContent = chu;
+      b.style.transform = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px)`;
+    };
+    hoBus.onFrame = (hits, more, xong) => {
       veDuong(hits);
       const con = new Set(els.current.keys());
       for (const h of hits) {
@@ -83,14 +95,8 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore }: { tasks: Task[]
         el.style.height = `${Math.round(h.h)}px`;
       }
       for (const id of con) els.current.get(id)!.style.visibility = 'hidden';
-      const b = moreRef.current;
-      if (!b) return;
-      b.style.visibility = more ? 'visible' : 'hidden';
-      if (more) {
-        const chu = `và ${more.n} việc nữa`;
-        if (b.textContent !== chu) b.textContent = chu;
-        b.style.transform = `translate(${more.x.toFixed(1)}px,${more.y.toFixed(1)}px)`;
-      }
+      datChu(moreRef.current, more, `và ${more?.n} việc nữa`);
+      datChu(xongRef.current, xong, `${xong?.n} việc đã xong`);
     };
     return () => {
       hoBus.onFrame = null;
@@ -129,6 +135,7 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore }: { tasks: Task[]
           </button>
         ))}
       <button type="button" ref={moreRef} className="hn-hon" style={{ visibility: 'hidden' }} onClick={onMore} />
+      <button type="button" ref={xongRef} className="hn-hon hn-daxong" style={{ visibility: 'hidden' }} onClick={onDone} />
     </div>
   );
 }

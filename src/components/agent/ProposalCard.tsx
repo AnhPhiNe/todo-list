@@ -33,6 +33,7 @@ import {
   startOf,
 } from './proposalParts';
 import { TimeEdit } from './TimeEdit';
+import { TenViec } from '../../ui/TenViec';
 
 /** Còn mục duyệt được. */
 export const isOpen = (m: Msg | undefined): boolean => Boolean(m?.proposal && m.proposal.state === 'pending' && m.proposal.ops.some((o) => !goneReason(m.proposal!, o)));
@@ -77,7 +78,7 @@ function ClashRow({ msgId, p, o }: { msgId: number; p: Proposal; o: AgentOp }) {
   const other = reasonsOf({ ...o, args: { ...o.args, conflicts: undefined } });
   return (
     <div className="tro-clash" role="group" aria-label={`${rowText(o).title}, trùng giờ`}>
-      <b>{rowText(o).title}</b>
+      <TenViec ten={rowText(o).title} />
       <p className="tro-why">
         {series || startOf(o) < 0
           ? conflictText(conflictsOf(o))
@@ -130,7 +131,7 @@ function OpRow({ msgId, p, o, on, shared }: { msgId: number; p: Proposal; o: Age
         <span className="tro-time">{time}</span>
       ))}
       <div className="tro-name">
-        <b>{title}</b>
+        <TenViec ten={title} />
         {!dropped && (timed || sub) && <span>{[timed ? fmtDuration(durationOf(o)!) : '', sub].filter(Boolean).join(' · ')}</span>}
         {gone ? <span>Không duyệt được: {gone}.</span> : dropped && <span>Không thêm</span>}
         {!gone && !dropped && reasons.map((r) => (

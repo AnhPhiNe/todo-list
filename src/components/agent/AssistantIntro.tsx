@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Icon } from '../Icon';
 import { GoogleMark } from '../AuthModal';
 import { FREE_DAILY_TURNS, useAuth } from '../../store/auth';
 import { InAppBrowserNotice } from '../InAppBrowserNotice';
@@ -8,9 +9,9 @@ import { Demo, type CauMau } from './Demo';
 const DOI_MS = 5200;
 /** Ba điều nổi bật của Trợ lý, mỗi điều một câu mẫu kèm kết quả. */
 const DIEU: ReadonlyArray<CauMau & { ten: string }> = [
-  { ten: 'Xếp lịch', cau: 'Mai 9h nộp hồ sơ, tối học guitar 1 tiếng', lam: 'Nhịp tìm giờ trống', ra: [['9:00', 'Nộp hồ sơ'], ['19:00', 'Học guitar']] },
-  { ten: 'Dời lịch', cau: 'Chiều nay bận, dời hết sang mai', lam: 'Dời sang ngày mai', ra: [['14:00', 'Họp nhóm'], ['15:30', 'Sửa slide']] },
-  { ten: 'Ghi nhớ', cau: 'Từ giờ đừng xếp việc sau 21h', lam: 'Nhịp nhớ cho lần sau', ra: [['21:00', 'Không xếp việc sau giờ này']] },
+  { ten: 'Xếp lịch', cau: 'Mai [9h] nộp hồ sơ, [tối] học guitar [1 tiếng]', tranh: { kieu: 'ngay', ten: 'Ngày mai', viec: [['9:00', 'Nộp hồ sơ'], ['19:00', 'Học guitar', '20:00']] } },
+  { ten: 'Dời lịch', cau: '[Chiều nay] bận, dời hết [sang mai]', tranh: { kieu: 'doi', tu: 'Chiều nay', den: 'Ngày mai', viec: [['14:00', 'Họp nhóm'], ['15:30', 'Sửa slide']] } },
+  { ten: 'Ghi nhớ', cau: '[Từ giờ] đừng xếp việc [sau 21h]', tranh: { kieu: 'trong', ten: 'Từ nay, tối nào cũng vậy' } },
 ];
 
 /** Màn giới thiệu cho người chưa bật hoặc chưa đăng nhập: ví dụ tự chạy, chạm vào mục nào thì dừng ở mục đó. */
@@ -25,8 +26,11 @@ function GioiThieu({ nut, phu }: { nut: ReactNode; phu?: ReactNode }) {
   return (
     <div className="tro-mo tro-gt" onFocus={() => setTuChay(false)}>
       <InAppBrowserNotice />
-      <h2>Nhắn một câu, Nhịp xếp lịch</h2>
-      <div className="tro-seg" role="group" aria-label="Trợ lý làm được gì">
+      <h2>
+        Nhắn một câu, <em>Nhịp xếp lịch</em>
+      </h2>
+      <div className="tro-gt-the">
+      <div className={'tro-seg' + (tuChay ? ' chay' : '')} role="group" aria-label="Trợ lý làm được gì">
         {DIEU.map((d, k) => (
           <button
             key={d.ten}
@@ -42,9 +46,19 @@ function GioiThieu({ nut, phu }: { nut: ReactNode; phu?: ReactNode }) {
         ))}
       </div>
       <Demo key={i} mau={DIEU[i]!} />
+      </div>
       <div className="tro-gt-cuoi">
         {nut}
-        <p>Bạn duyệt thì lịch mới đổi. Miễn phí {FREE_DAILY_TURNS} lượt mỗi ngày.</p>
+        <ul>
+          <li>
+            <Icon name="check" size={18} />
+            Bạn duyệt thì lịch mới đổi
+          </li>
+          <li>
+            <Icon name="check" size={18} />
+            Miễn phí {FREE_DAILY_TURNS} lượt mỗi ngày
+          </li>
+        </ul>
         {phu}
       </div>
     </div>

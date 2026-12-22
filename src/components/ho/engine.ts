@@ -1,6 +1,6 @@
 import type { HieuUng } from '../../lib/canh';
 import type { HoFeed, HoHit, HoTapTrung, HoTask } from './feed';
-import { sangNha } from '../../lib/ho';
+import { oTranh, sangNha } from '../../lib/ho';
 import { CANH, FULL, MAN, VAT_F, VAT_V } from './shaders';
 
 /**
@@ -41,13 +41,6 @@ const trongSo = (h: number): Trong => {
   return o;
 };
 
-/** Tranh nằm ở đâu trên màn. Màn dọc: tranh cao 88,5% màn, canh vào nhà bên hồ; màn ngang: phủ kín, canh phải. */
-export function oTranh(vw: number, vh: number) {
-  const doc = vw / vh < 0.8;
-  const h = doc ? vh * 0.885 : max(vw / 1.6, vh) * 1.025;
-  const w = h * 1.6;
-  return { x: doc ? max(vw - w, vw / 2 - w * 0.755) : (vw - w) * 0.88, y: doc ? 0 : (vh - h) * 0.62, w, h };
-}
 
 type RGB = [number, number, number];
 const AMB: Record<Tranh, [RGB, RGB]> = {
@@ -67,11 +60,15 @@ const DAI_DT = [[], [0.44], [0.26, 0.74], [0.14, 0.5, 0.86], [0.11, 0.42, 0.74, 
 const DAI_Y = [0.75, 0.765, 0.77, 0.752];
 const DAI_S = [0.15, 0.16, 0.175, 0.14];
 const DAI_Y_DT = [0.7, 0.708, 0.712, 0.698];
+/* điện thoại đủ cao: xếp so le, chiếc xa nhỏ và sát chân trời, chiếc gần to và thấp hơn */
+const SO_LE: Cho[] = [[0, 0.732, 0.122], [0, 0.684, 0.086], [0, 0.738, 0.126], [0, 0.69, 0.09]];
 const DAI_S_DT = [0.097, 0.105, 0.118, 0.084];
 const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
 const BAY = [0.6, 0.55, 0.665, 0.7, 0.57, 0.63, 0.535];
 const BAY_DT = [0.34, 0.14, 0.52, 0.24, 0.44, 0.1, 0.6];
 const CO_BAY = [0.09, 0.058, 0.074, 0.05, 0.098, 0.054, 0.066];
+/** một tấm cảnh chia thành từng này dải ngang, vẽ rải qua nhiều nhịp để không nhịp nào phải gánh cả tấm */
+const SO_DAI = 10;
 /** số chiếc hiện rõ; nhiều hơn thì nhỏ dần ở xa */
 const GAN = 4;
 
@@ -107,7 +104,7 @@ export interface HoOpts {
   /** mép trái của vùng nhìn thấy (chừa thanh bên trên máy tính) */
   left: () => number;
   pha: number;
-  onFrame: (hits: HoHit[], more: { n: number; x: number; y: number } | null) => void;
+  onFrame: (hits: HoHit[], more: { n: number; x: number; y: number } | null, xong: { n: number; x: number; y: number } | null) => void;
   onReady: () => void;
   onLost: () => void;
 }
@@ -156,7 +153,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let nhaDich = nha;
   /** trang làm việc: hồ lặng dần rồi đứng yên cho đỡ tốn máy (mốc bắt đầu, ms) */
   let yen = 0;
-  let song = 0; // còn chuyển động tới thời điểm này (ms) thì chạy đủ khung
   const tro = [0, 0];
 
   const mapping = () => {
@@ -215,6 +211,22 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const no = (o: Bong) => (o.data.done || o.id === sel || o.data.live !== undefined ? 1 : o.data.late ? 0.62 : o.data.t === undefined ? 0.35 : cl(0.86 - (o.data.t - S.h) / 6.5, 0.02, 0.86));
   const sang = (o: Bong) => (o.data.done ? 1 : phien && o.id === sel ? 0.85 : o.data.live !== undefined ? 0.3 + 0.55 * o.data.live : o.id === sel ? 0.4 : 0);
   const dem = () => S.h >= 18 || S.h < 4.5;
+  /** chỗ các chiếc đã xong tụ lại (ngang theo tranh): khoảng nước trống giữa hai chiếc phía trước, để không nấp sau chiếc nào */
+  let ben = 0.709;
+  /** điện thoại đã kín chỗ: cất nhóm đã xong (số việc xong có ở đầu trang) */
+  let cat = false;
+  /** điện thoại, từ ba chiếc trở lên: chia theo bề ngang thật của từng chiếc, chiếc to ở mép cũng không bị cắt */
+  const chiaDeu = (co: number[]): number[] => {
+    const h = oTranh(VW, VH).h;
+    const rong = co.map((s) => s * 0.74 * h);
+    const ho = (VW - rong.reduce((a, b) => a + b, 0)) / (co.length + 1);
+    let x = 0;
+    return rong.map((r) => {
+      const giua = x + ho + r / 2;
+      x += ho + r;
+      return giua / VW;
+    });
+  };
   const xep = (d: number) => {
     const cho = bongs.filter((o) => !o.bo && !o.data.done);
     const thuong = [...cho].sort((a, b) => (a.data.t ?? 99) - (b.data.t ?? 99) || a.i - b.i);
@@ -227,6 +239,12 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       tw(o, 's', s, d);
       tw(o, 'tilt', tilt, d);
     };
+    const soLe = nar() && VH >= 600 && nGan > 1;
+    const coDT = thuong.slice(dau, dau + nGan).map((o, k) => (o.id === sel ? 0.18 : soLe ? SO_LE[k]![2] : DAI_S_DT[k]!));
+    const ngang = nar() ? (nGan > 2 ? chiaDeu(coDT) : DAI_DT[nGan]!) : DAI[nGan]!;
+    const g = nGan === 4 && thuong.length <= GAN ? 1 : nGan === 3 ? 1 : 0;
+    ben = nGan < 2 ? 0.709 : sx((ngang[g]! + ngang[g + 1]!) / 2);
+    cat = nar() && nGan > 2;
     let xa = 0;
     const thap = !nar() && VH < 800; // màn máy tính thấp: thuyền nép lên để đủ chỗ cho giờ và dòng ngày
     thuong.forEach((o, j) => {
@@ -235,9 +253,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       o.fly = false;
       if (!o.xa) {
         const to = o.id === sel;
-        const x = (nar() ? DAI_DT : DAI)[nGan]![k]!;
-        const s = to ? (nar() ? 0.2 : thap ? 0.27 : 0.3) : (nar() ? DAI_S_DT : DAI_S)[k]!;
-        den(o, sx(x), to ? (nar() ? 0.73 : thap ? 0.77 : 0.8) : (nar() ? DAI_Y_DT : DAI_Y)[k]! - (thap ? 0.026 : 0), s, o.data.late && !to ? 0.13 : 0);
+        const x = ngang[k]!;
+        const s = nar() ? coDT[k]! : to ? (thap ? 0.27 : 0.3) : DAI_S[k]!;
+        den(o, sx(x), to ? (soLe ? 0.742 : nar() ? 0.73 : thap ? 0.77 : 0.8) : (soLe ? SO_LE[k]![1] : (nar() ? DAI_Y_DT : DAI_Y)[k]!) - (thap ? 0.026 : 0), s, o.data.late && !to ? 0.13 : 0);
         tw(o, 'op', no(o), d);
       } else {
         const q = xa++ % 9;
@@ -266,8 +284,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       } else {
         const [a, y, s] = XA[k % XA.length]!;
         o.fly = false;
-        den(o, 0.709 + a, y, s);
+        den(o, ben + a, y, s);
       }
+      tw(o, 'al', cat && !o.fly ? 0 : 1, d ? 0.8 : 0);
       tw(o, 'op', 1, d);
       tw(o, 'lit', 1, 1.2);
     });
@@ -290,7 +309,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const nhanTT = (t: HoTapTrung) => {
     const cu = tt;
     tt = t;
-    song = performance.now() + 4000;
     let o = bongs.find((b) => b.id === 'tt' && !b.bo);
     const data: HoTask = { id: 'tt', done: false, late: false };
     if (!o) {
@@ -306,7 +324,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     if (!cu) return;
     if (t.xong && !cu.xong) {
       // trọn phiên: gió nổi, cánh hoa bay qua, thuyền ra khơi; buổi tối thả thêm vài chiếc đèn trời
-      song = performance.now() + 12000;
       tw(o, 'lit', 1.3, 0.8, 0, ra);
       tw(o, 'lit', 1, 2, 3);
       const [a, y, s] = choTT(true);
@@ -367,7 +384,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       sel = null;
       return;
     }
-    song = performance.now() + 9000;
     const cu = new Map(bongs.filter((o) => !o.bo).map((o) => [o.id, o]));
     const truocSel = sel;
     sel = f.sel;
@@ -396,7 +412,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         tw(o, 'lit', 1.25, 1, 0, ra);
         gon(o.x, o.y);
         for (let j = 1; j < 6; j++) sauDo(0.4 + j * 0.9, () => gon(o.x, o.y));
-        tw(o, 'x', 0.709 + a, 6, 0.9);
+        tw(o, 'x', ben + a, 6, 0.9);
         tw(o, 'y', y, 6, 0.9);
         tw(o, 's', s, 6, 0.9);
         tw(o, 'tilt', 0, 2, 0.9);
@@ -440,9 +456,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   /** từng chiếc hiện ra: nhỏ rồi lớn dần, đèn sáng lên sau */
   const noRa = (t0: number, cach: number) => {
     const A = bongs.filter((o) => !o.data.done).sort((a, b) => Number(a.xa) - Number(b.xa) || a.x - b.x);
-    const Z = bongs.filter((o) => o.data.done);
+    const Z = bongs.filter((o) => o.data.done && !(cat && !o.fly));
     if (tinh()) {
-      for (const o of bongs) o.al = 1;
+      for (const o of [...A, ...Z]) o.al = 1;
       return;
     }
     A.forEach((o, i) => {
@@ -462,7 +478,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       o.al = 0;
       tw(o, 'al', 1, 1.2, t0 + 0.4 + i * 0.12);
     });
-    song = performance.now() + 9000;
   };
 
   /* ---------- vịt ---------- */
@@ -511,6 +526,20 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     fg.fill();
     fg.restore();
   };
+  /** đốm sáng của đom đóm, dựng sẵn một lần */
+  const dom = document.createElement('canvas');
+  dom.width = dom.height = 52;
+  {
+    const c = dom.getContext('2d');
+    if (c) {
+      const r = c.createRadialGradient(26, 26, 0, 26, 26, 26);
+      r.addColorStop(0, 'rgba(255,236,160,1)');
+      r.addColorStop(0.16, 'rgba(255,214,120,.55)');
+      r.addColorStop(1, 'rgba(255,190,90,0)');
+      c.fillStyle = r;
+      c.fillRect(0, 0, 52, 52);
+    }
+  }
   const ve2d = (dt: number, o: Trong) => {
     const d = min(devicePixelRatio || 1, 1.5);
     const w = Math.round(VW * d);
@@ -559,12 +588,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         const Y = p.y * VH;
         const q = max(0, sin(T * 1.1 * p.v + p.a)) ** 2 * nf;
         if (q < 0.02) return;
-        const r = fg.createRadialGradient(X, Y, 0, X, Y, 13);
-        r.addColorStop(0, `rgba(255,236,160,${q})`);
-        r.addColorStop(0.16, `rgba(255,214,120,${q * 0.55})`);
-        r.addColorStop(1, 'rgba(255,190,90,0)');
-        fg.fillStyle = r;
-        fg.fillRect(X - 13, Y - 13, 26, 26);
+        fg.globalAlpha = min(1, q);
+        fg.drawImage(dom, X - 13, Y - 13, 26, 26);
+        fg.globalAlpha = 1;
       });
     if (S.rain > 0.02) {
       fg.strokeStyle = `rgba(214,232,236,${0.34 * S.rain})`;
@@ -610,12 +636,26 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const dangTai = new Set<string>();
   const PR = {} as Record<'canh' | 'man' | 'vat', Prog>;
   let fbo: WebGLFramebuffer | null = null;
-  let ftex: WebGLTexture | null = null;
+  /** ba tấm cảnh (tranh, nước, trời): tấm trước, tấm mới và tấm đang vẽ dở. Màn hình luôn hòa từ tấm trước sang tấm mới nên nước trôi mượt */
+  const tam: Array<{ t: WebGLTexture; map: typeof map }> = [];
+  let iTr = 0;
+  let iMoi = 0;
+  /** tấm đang vẽ đã xong mấy dải */
+  let dai = 0;
+  let quy = 0;
+  let coAnh = false;
+  let mocDoi = 0;
+  let chuKy = 34;
+  let datCanh: (() => void) | null = null;
   let fw = 0;
   let fh = 0;
   let ready = false;
   let huy = false;
-  let scale = min(devicePixelRatio || 1, 1.35);
+  /** độ nét của nền: tranh vẽ nên không cần đủ từng điểm ảnh, nhất là trang làm việc (nền đã phủ tối); máy chậm thì tự hạ thêm */
+  let ha = 1;
+  /** trang làm việc lúc đứng yên: vẽ một tấm cuối thật nét rồi nghỉ */
+  let net1 = false;
+  const doNet = () => (net1 ? min(devicePixelRatio || 1, 1.6) : min(devicePixelRatio || 1, 1.35, Math.sqrt((yen ? 0.8e6 : 1.25e6) / (VW * VH))) * ha);
   const bind = (i: number, t: WebGLTexture | null) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -661,6 +701,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     ['uA', 'uB', 'uM', 'uS', 'uV'].forEach((n, i) => u[n] && gl.uniform1i(u[n], i));
     if (u.uT0) gl.uniform1i(u.uT0, 6);
+    if (u.uT1) gl.uniform1i(u.uT1, 5);
     return { p, u };
   };
 
@@ -672,12 +713,52 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     for (const k of [a, b, ...(S.rain > 0 ? ['rain'] : [])]) void tai(k).catch(() => undefined);
   };
 
+  const iLam = () => (iTr === iMoi ? (iMoi + 1) % 3 : 3 - iTr - iMoi);
+  /** Vẽ tiếp n dải của tấm cảnh đang làm; đủ dải thì đưa tấm đó lên màn. */
+  const veDai = (n: number) => {
+    if (!datCanh) return;
+    if (dai >= SO_DAI) {
+      // xong sớm: chờ tấm trước hòa hết rồi mới đổi, để không có bước nhảy
+      if (performance.now() - mocDoi < chuKy) return;
+      const luc = performance.now();
+      const i = iLam();
+      iTr = iMoi;
+      iMoi = i;
+      chuKy = cl(luc - mocDoi, 24, 90);
+      mocDoi = luc;
+      dai = 0;
+    }
+    if (!dai) datCanh();
+    gl.useProgram(PR.canh.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tam[iLam()]!.t, 0);
+    gl.viewport(0, 0, fw, fh);
+    gl.disable(gl.BLEND);
+    const den = min(SO_DAI, dai + n);
+    const y0 = Math.round((fh * dai) / SO_DAI);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, y0, fw, Math.round((fh * den) / SO_DAI) - y0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+    dai = den;
+  };
+
   const ve = (dt: number) => {
     mapping();
     const hits: HoHit[] = [];
     const xaHon = { n: 0, x: 0, y: 0 };
+    const daXong = { n: 0, x: 0, y: VH };
     for (const o of bongs) {
-      if (tt || o.bo || o.data.done) continue;
+      if (tt || o.bo) continue;
+      if (o.data.done) {
+        // chỉ đếm các chiếc đã về chỗ (không tính chiếc đang trôi hay đang bay)
+        if (o.fly || o.al < 0.5 || T < o.di) continue;
+        const [x, y] = toPx(o.x, o.y);
+        daXong.n++;
+        daXong.x += x;
+        daXong.y = min(daXong.y, y - o.s * map.h * 0.5);
+        continue;
+      }
       const [x, y] = toPx(o.x, o.y);
       const s = o.s * map.h;
       if (o.xa) {
@@ -687,7 +768,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       const w = max(48, s * 0.86);
       hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && o.al > 0.5 });
     }
-    opts.onFrame(hits, xaHon.n ? xaHon : null);
+    daXong.x /= daXong.n || 1;
+    opts.onFrame(hits, xaHon.n ? xaHon : null, daXong.n ? daXong : null);
 
     let [a, b, m] = capTranh(S.h) as [string, string, number];
     let o = trongSo(S.h);
@@ -710,8 +792,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const D = DPR();
     const W = Math.round(VW * D);
     const H = Math.round(VH * D);
-    const w = Math.round(VW * scale);
-    const h = Math.round(VH * scale);
+    const net = doNet();
+    const w = Math.round(VW * net);
+    const h = Math.round(VH * net);
     if (cv.width !== W || cv.height !== H) {
       cv.width = W;
       cv.height = H;
@@ -719,22 +802,22 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     if (fw !== w || fh !== h) {
       fw = w;
       fh = h;
-      ftex ??= gl.createTexture();
-      bind(6, ftex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
-      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ftex, 0);
+      coAnh = false;
+      for (let i = 0; i < 3; i++) {
+        tam[i] ??= { t: gl.createTexture(), map };
+        bind(6, tam[i]!.t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+        for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      }
     }
     const rn = S.rain;
     const k = 1 - rn;
     const co = (n: string, thay: string) => TX[n] ?? TX[thay] ?? TX.dawn ?? TX.day ?? TX.sunset ?? TX.night ?? TX.rain ?? null;
     const A = rn > 0 ? (m > 0.5 ? b : a) : a;
     const B = rn > 0 ? 'rain' : b;
-    bind(6, null);
-    bind(0, co(A, B));
-    bind(1, co(B, A));
+    const tA = co(A, B);
+    const tB = co(B, A);
     bind(2, TX['mat-na'] ?? null);
     bind(3, TX.thuyen ?? null);
     bind(4, TX.vat ?? null);
@@ -748,6 +831,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       if (al > 0.01 && s > 0.004) vis.push([x, y, s, lit, col, tilt, al, dir, fly]);
     };
     const nhun = (ph: number, s: number) => (tinh() ? 0 : sin(T * 1.05 + ph) * 0.0014 * (s / 0.13) * (1 + rn));
+    // trôi lững lờ qua lại một chút, mỗi chiếc một nhịp
+    const troi = (ph: number) => (tinh() || tt ? 0 : (sin(T * 0.31 + ph) + 0.5 * sin(T * 0.19 + ph * 2.3)) * 0.0028);
     const lac = (ph: number) => (tinh() ? 0 : sin(T * 0.8 + ph) * 0.022 * (1 + rn * 1.6));
     
     for (const q of bongs) {
@@ -760,10 +845,10 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         {
           const e = hh < 4.5 ? 1 : ss(17.3 + min(q.i, 9) * 0.04, 17.5 + min(q.i, 9) * 0.04, hh);
           // thuyền luôn căng hết buồm; việc đã xong nhận ra bằng đèn sáng trên thuyền
-          if (e < 1) put(q.x, y, q.s * 1.12, q.lit * (q.data.done ? 1.15 : 0.8), 4.98, q.tilt + lac(q.ph), q.al * k * (1 - e), 1, 0);
-          if (e > 0) put(q.x, y, q.s * 0.94, lit * (0.6 + 0.4 * cl(q.op)), q.i % 2 ? 11 : 8, q.tilt * 0.6 + lac(q.ph), q.al * k * e, 1, 0);
+          if (e < 1) put(q.x + troi(q.ph), y, q.s * 1.12, q.lit * (q.data.done ? 1.15 : 0.8), 4.98, q.tilt + lac(q.ph), q.al * k * (1 - e), 1, 0);
+          if (e > 0) put(q.x + troi(q.ph), y, q.s * 0.94, lit * (0.6 + 0.4 * cl(q.op)), q.i % 2 ? 11 : 8, q.tilt * 0.6 + lac(q.ph), q.al * k * e, 1, 0);
         }
-        put(q.x, y, q.s * 0.92, lit, 6, q.tilt + lac(q.ph), q.al * rn, 1, 0);
+        put(q.x + troi(q.ph), y, q.s * 0.92, lit, 6, q.tilt + lac(q.ph), q.al * rn, 1, 0);
       }
     }
     put(vit.x, vit.y + nhun(0, vit.s), vit.s, 0, o.night > 0.5 && k > 0.5 ? 10 : 9, lac(0), 1, vit.dir, 0);
@@ -785,12 +870,14 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       gl.uniform1f(u.uDimX!, nar() ? 0.34 : 0.74);
       gl.uniform1f(u.uNar!, nar() ? 1 : 0);
     };
-    {
+    // chốt mọi số liệu cho một tấm cảnh; các dải của tấm đó vẽ sau, rải qua vài nhịp màn hình
+    const canhNay = { ...map };
+    datCanh = () => {
       const { p, u } = PR.canh;
       const f = (n: string, v: number) => u[n] && gl.uniform1f(u[n], v);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.viewport(0, 0, w, h);
-      gl.disable(gl.BLEND);
+      bind(0, tA);
+      bind(1, tB);
+      tam[iLam()]!.map = canhNay;
       gl.useProgram(p);
       chung(u);
       gl.uniform2f(u.uRes!, w, h);
@@ -812,21 +899,45 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       const moon = (hh < 5 ? 1 - ss(4.4, 5, hh) : ss(18.9, 19.7, hh)) * k * sangTroi;
       // Tập trung: trăng dạt sang trời trống bên trái (điện thoại: hạ sát núi), mặt trời hạ thấp, để không nằm sau hàng nút
       const tap = tinh() ? (tt ? 1 : 0) : S.tap;
-      const ySun = lerp(0.4, 0.6, cl((hh - 17.6) / 1.5));
-      const yMoon = hh < 5 ? 0.4 : lerp(0.56, 0.37, ss(18.7, 21.4, hh));
+      // điện thoại thấp: tranh được nâng lên nên trăng, mặt trời hạ bớt cho khỏi chạm chữ đầu trang
+      const ha0 = map.y < 0 && nar() ? 0.09 : 0;
+      const ySun = min(0.6, lerp(0.4, 0.6, cl((hh - 17.6) / 1.5)) + ha0);
+      const yMoon = min(0.56, (hh < 5 ? 0.4 : lerp(0.56, 0.37, ss(18.7, 21.4, hh))) + ha0);
       gl.uniform4f(u.uSun!, 0.7153, lerp(ySun, max(ySun, 0.51), tap), 0.05, sun);
-      gl.uniform4f(u.uMoon!, lerp(0.709, nar() ? 0.655 : 0.33, tap), lerp(yMoon, nar() ? max(yMoon, VH < 700 ? 0.53 : 0.48) : yMoon - 0.06, tap), 0.04, moon);
+      gl.uniform4f(u.uMoon!, lerp(0.709, nar() ? 0.655 : 0.33, tap), lerp(yMoon, nar() ? max(yMoon, VH < 700 ? 0.53 + ha0 : 0.48 + ha0) : yMoon - 0.06, tap), 0.04, moon);
       gl.uniform1i(u.uN!, vis.length);
       gl.uniform3fv(u.uR!, rip.flat());
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    if (!dt || !coAnh) {
+      dai = 0;
+      veDai(SO_DAI);
+      iMoi = iLam();
+      iTr = iMoi;
+      dai = 0;
+      mocDoi = performance.now();
+      coAnh = true;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
-    bind(6, ftex);
-    gl.useProgram(PR.man.p);
-    gl.uniform2f(PR.man.u.uOut!, W, H);
-    gl.uniform2f(PR.man.u.uIn!, w, h);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+    bind(5, tam[iTr]!.t);
+    bind(6, tam[iMoi]!.t);
+    {
+      const { p, u } = PR.man;
+      gl.useProgram(p);
+      gl.uniform2f(u.uOut!, W, H);
+      gl.uniform2f(u.uIn!, w, h);
+      gl.uniform1f(u.uHoa!, iTr === iMoi ? 1 : cl((performance.now() - mocDoi) / chuKy));
+      // tấm vẽ lúc cảnh đang phóng/lùi: đặt lại cho khớp với vị trí thuyền lúc này
+      const khop = (n: 'uK0' | 'uK1', q: typeof map) => {
+        const kx = q.w / map.w;
+        const ky = q.h / map.h;
+        gl.uniform4f(u[n]!, kx, ky, (q.x - map.x * kx) / VW, 1 - ky - (q.y - map.y * ky) / VH);
+      };
+      khop('uK0', tam[iMoi]!.map);
+      khop('uK1', tam[iTr]!.map);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     {
       const { p, u } = PR.vat;
       gl.enable(gl.BLEND);
@@ -842,6 +953,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let raf = 0;
   let last = 0;
   let cham = 0;
+  let nhuong = 0;
+  let truoc = 0;
   let dung = false;
   let dich = { h: 12, rain: 0 };
   function veNgay() {
@@ -849,17 +962,32 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   }
   const buoc = (ms: number) => {
     raf = requestAnimationFrame(buoc);
+    const nhip = min(100, ms - truoc);
+    truoc = ms;
+    if (ms < nhuong) return;
+    const nhe = yen > 0 || level === 'light';
     const khoang = ms - last;
-    const nhanh = ms < song || S.mist > 0.01 || doi !== null;
-    if (!nhanh && khoang < 31) return;
-    if (level === 'light' && khoang < 31) return;
+    // thuyền, vịt, cánh hoa: theo nhịp màn hình, tối đa khoảng 80 hình/giây. Nhịp nào không trình bày thì dồn cho việc vẽ cảnh
+    const trinh = khoang >= (nhe ? 31 : 12);
+    if (ready && coAnh) {
+      quy = min(SO_DAI, quy + (nhip / (nhe ? 60 : 33)) * SO_DAI);
+      if (!trinh || nhip > 12) {
+        const n = Math.floor(quy);
+        quy -= n;
+        if (n) veDai(n);
+      }
+    }
+    if (!trinh) return;
     let dt = min(0.1, khoang / 1000);
     last = ms;
     if (yen && ready) {
-      const con = 1 - ss(5000, 8500, ms - yen);
+      const con = 1 - ss(1600, 3400, ms - yen);
       if (con <= 0 && !doi && S.h === dich.h && S.rain === dich.rain) {
         cancelAnimationFrame(raf);
         raf = 0;
+        net1 = true;
+        ve(0);
+        net1 = false;
         return;
       }
       dt *= max(con, 0.15);
@@ -877,16 +1005,17 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     e('gust', 0, 1.1);
     e('tap', tt ? 1 : 0, 2.2);
     nha = nha.map((v, i) => (abs(nhaDich[i]! - v) < 0.004 ? nhaDich[i]! : v + (nhaDich[i]! - v) * min(1, dt * 1.3))) as typeof nha;
-    S.px += (tro[0]! - S.px) * 0.045;
-    S.py += (tro[1]! - S.py) * 0.045;
+    const em = 1 - Math.exp(-dt * 2.6);
+    S.px += (tro[0]! - S.px) * em;
+    S.py += (tro[1]! - S.py) * em;
     boi(dt);
-    if (tien()) song = max(song, ms + 200);
+    tien();
     // máy chậm: hạ độ nét của nền, hoa vẫn nét
-    if (nhanh && ready && T > 4) {
-      if (khoang > 27) cham++;
+    if (ready && T > 4) {
+      if (khoang > (nhe ? 46 : 27)) cham++;
       else if (cham > 0) cham -= 0.5;
-      if (cham > 24 && scale > 0.6) {
-        scale *= 0.84;
+      if (cham > 24 && ha > 0.5) {
+        ha *= 0.84;
         cham = 0;
       }
     }
@@ -911,6 +1040,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       return;
     }
     last = performance.now();
+    truoc = last;
     raf = requestAnimationFrame(buoc);
   };
   const onResize = () => {
@@ -921,10 +1051,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     if (tinh() || !raf) ve(0);
   };
   const onMove = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse' || tinh()) return;
+    if (e.pointerType !== 'mouse' || yen || dung || tinh()) return;
     tro[0] = -(e.clientX / VW - 0.5) * 0.034;
     tro[1] = -(e.clientY / VH - 0.5) * 0.02;
-    song = max(song, performance.now() + 900);
   };
   const onLost = (e: Event) => {
     e.preventDefault();
@@ -971,7 +1100,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         doi = { tu: S.h, m: 0 };
         S.h = h;
       }
-      song = performance.now() + 3000;
       const [a, b] = capTranh(h);
       const can = rain ? ['rain'] : [a, b];
       void Promise.all(can.map(tai)).catch(() => undefined);
@@ -999,13 +1127,13 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     yen(v) {
       if (v === yen > 0) return;
       yen = v ? performance.now() : 0;
+      nhuong = v ? yen + 380 : 0;
       if (!raf) chay();
     },
     poke(x, y, move) {
       if (tinh()) return;
       const a = (x - map.x) / map.w;
       const b = (y - map.y) / map.h;
-      song = max(song, performance.now() + 1500);
       if (b > 0.642 && b < 0.95) {
         const cuoi = rip[(ri + 7) % 8]![2]!;
         if (move && T - cuoi < 0.16) return;
@@ -1027,7 +1155,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       S.zoom = 1.24;
       S.mist = 1.1;
       S.gust = 0.9;
-      song = performance.now() + 9000;
     },
     destroy() {
       huy = true;
@@ -1037,7 +1164,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       document.removeEventListener('visibilitychange', chay);
       cv.removeEventListener('webglcontextlost', onLost);
       for (const t of Object.values(TX)) gl.deleteTexture(t);
-      if (ftex) gl.deleteTexture(ftex);
+      for (const t of tam) gl.deleteTexture(t.t);
       gl.deleteFramebuffer(fbo);
     },
   };

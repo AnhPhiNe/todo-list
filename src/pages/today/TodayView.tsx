@@ -313,7 +313,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         </header>
       )}
 
-      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} onPick={setPicked} onMore={() => openList('open')} />
+      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} onPick={setPicked} onMore={() => openList('open')} onDone={() => openList('done')} />
       <div className="hn-main">
         <section className="hn-hero">
           <div className="hn-chao">

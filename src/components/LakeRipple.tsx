@@ -25,7 +25,7 @@ function counts(d: AppData, td: string) {
 function lakePoint(): { x: number; y: number; w: number } | null {
   // trang có hồ sống: tranh nằm trong khung vẽ, mặt nước quanh 2/3 chiều cao màn. Trang Hôm nay và Tập trung hồ tự gợn.
   const ho = document.querySelector<HTMLElement>('.ho');
-  if (ho) return ho.dataset.trang === 'lam' ? { x: innerWidth * (innerWidth > 900 ? 0.62 : 0.5), y: innerHeight * 0.68, w: innerWidth > 900 ? 320 : 190 } : null;
+  if (ho && !document.querySelector('.sa')) return ho.dataset.trang === 'lam' ? { x: innerWidth * (innerWidth > 900 ? 0.62 : 0.5), y: innerHeight * 0.68, w: innerWidth > 900 ? 320 : 190 } : null;
   const imgs = document.querySelectorAll<HTMLImageElement>('.sa .sa-pic');
   const img = imgs[imgs.length - 1];
   if (!img || !img.naturalWidth) return null;

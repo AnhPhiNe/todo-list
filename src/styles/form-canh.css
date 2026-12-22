@@ -10,7 +10,7 @@
 :root,:root[data-canh=sunset]{--glass:linear-gradient(160deg,#3d2747f5,#2a1f40f7);--glass-solid:#30223f;--glass-edge:#ffd9c22e;--g-mute:#c9b8d4}
 :root[data-canh=dawn]{--glass:linear-gradient(160deg,#4a3250f5,#33243ff7);--glass-solid:#3a2946;--glass-edge:#ffd9e638;--g-mute:#cdbbd3}
 :root[data-canh=day]{--glass:linear-gradient(160deg,#2b4068f5,#1f2f52f7);--glass-solid:#243758;--glass-edge:#d8e8ff33;--g-mute:#bccbe2}
-:root[data-canh=night]{--glass:linear-gradient(160deg,#1b2348f5,#121834f7);--glass-solid:#161d3e;--glass-edge:#b9c6ff2e;--g-mute:#a9b1d4}
+:root[data-canh=night]{--glass:linear-gradient(160deg,#232c5cf7,#1a2148f9);--glass-solid:#1f2753;--glass-edge:#b9c6ff2e;--g-mute:#c3cae6}
 :root[data-canh=rain]{--glass:linear-gradient(160deg,#283446f5,#1c2636f7);--glass-solid:#222d3e;--glass-edge:#dcebff2b;--g-mute:#b3c0cf}
 
 /* ---------- khung ---------- */

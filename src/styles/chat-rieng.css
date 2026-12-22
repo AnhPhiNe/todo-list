@@ -5,8 +5,8 @@
  *    Không áp cho nhãn ô nhập trong form: form cần chữ rõ để thao tác.
  * 3. Ngăn giữa các mục lớn: đường gợn mặt nước. Ngăn giữa từng dòng vẫn là kẻ thẳng mảnh.
  */
-:root[data-canh=day]{--panel:#2a4a80c4;--panelEdge:#ffffff38}
-:root[data-canh=dawn]{--panel:#3a2c58b8}
+:root[data-canh=day]{--panel:#294676f0;--panelEdge:#ffffff38}
+:root[data-canh=dawn]{--panel:#3a2c58f0}
 :root{--wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='6'%3E%3Cpath d='M0 3 Q12 0 24 3 T48 3' fill='none' stroke='%23ffe7c8' stroke-opacity='.24' stroke-width='1.2'/%3E%3C/svg%3E")}
 
 .vPanel,.gy-panel,.s3 .panel:not(.cols),.s3 .cols>.bgp,.hv-list,.hv-arch,.hv-card,.hv-col,.hv-cap,.calGrid,.lcTray .card,.fcv-panel,.u-panel{

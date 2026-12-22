@@ -93,8 +93,9 @@ void main(){
 }`;
 
 export const MAN = `#version 300 es
-precision highp float;uniform sampler2D uT0;uniform vec2 uOut,uIn;out vec4 o;
-void main(){vec2 u=gl_FragCoord.xy/uOut,p=1./uIn;vec3 c=texture(uT0,u).rgb;vec3 b=texture(uT0,u+vec2(p.x,0.)).rgb+texture(uT0,u-vec2(p.x,0.)).rgb+texture(uT0,u+vec2(0.,p.y)).rgb+texture(uT0,u-vec2(0.,p.y)).rgb;o=vec4(clamp(c+(c-b*.25)*.35,0.,1.),1.);}`;
+precision highp float;uniform sampler2D uT0,uT1;uniform vec2 uOut,uIn;uniform float uHoa;uniform vec4 uK0,uK1;out vec4 o;
+void main(){vec2 v=gl_FragCoord.xy/uOut,u=v*uK0.xy+uK0.zw,p=1./uIn;vec3 c=texture(uT0,u).rgb;vec3 b=texture(uT0,u+vec2(p.x,0.)).rgb+texture(uT0,u-vec2(p.x,0.)).rgb+texture(uT0,u+vec2(0.,p.y)).rgb+texture(uT0,u-vec2(0.,p.y)).rgb;
+  vec3 m=uHoa<.999?mix(texture(uT1,v*uK1.xy+uK1.zw).rgb,c,uHoa):c;o=vec4(clamp(m+(c-b*.25)*.35,0.,1.),1.);}`;
 
 export const VAT_V = `#version 300 es
 precision highp float;

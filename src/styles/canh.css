@@ -8,14 +8,14 @@
  */
 /* nút chính (chốt 22/12): trắng kem như cánh buồm, chữ xanh đậm, biểu tượng đỏ san hô như thân thuyền; một màu cho mọi cảnh */
 :root{--nut:#fff3e0;--nutInk:#1c2350;--nutIc:#c9452f}
-:root,:root[data-canh=sunset]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#171c4294;--panelEdge:#ffe7c81f;--scrim:#120f2e}
-:root[data-canh=dawn]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#2a1f3fa3;--panelEdge:#ffd9e21f;--scrim:#24183a}
-:root[data-canh=day]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1b2a48bf;--panelEdge:#ffffff26;--scrim:#16243f}
-:root[data-canh=rain]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1c2533ad;--panelEdge:#dcebff1f;--scrim:#141c28}
-:root[data-canh=night]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#0f14339e;--panelEdge:#dfe6ff1a;--scrim:#070a1f}
+:root,:root[data-canh=sunset]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#2b2350f0;--panelEdge:#ffe7c82b;--scrim:#120f2e}
+:root[data-canh=dawn]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#33264bf0;--panelEdge:#ffd9e21f;--scrim:#24183a}
+:root[data-canh=day]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1f3054f0;--panelEdge:#ffffff26;--scrim:#16243f}
+:root[data-canh=rain]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#232e40f0;--panelEdge:#dcebff1f;--scrim:#141c28}
+:root[data-canh=night]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1b2250f2;--panelEdge:#dfe6ff2b;--scrim:#070a1f}
 
 /* chữ và đường kẻ (đo trên hop-viec-moi.html và muc-tieu-moi.html) */
-:root{--ink:#fff9ef;--soft:#d9cfe2;--dim:#b3a8c4;--hair:#ffe7c81c;--serif:'Newsreader',Georgia,serif;--sans:'DM Sans','Segoe UI',sans-serif;
+:root{--ink:#fff9ef;--soft:#e6deee;--dim:#cbc3dc;--hair:#ffe7c826;--serif:'Newsreader',Georgia,serif;--sans:'DM Sans','Segoe UI',sans-serif;
   /* bí danh: token cũ trong khung.css trỏ sang token mới để trang cũ không vỡ */
   --tx2:var(--soft);--tx3:var(--dim);--line:var(--hair);--line2:#ffe7c833}
 

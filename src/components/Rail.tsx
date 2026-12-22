@@ -99,28 +99,22 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
         </button>
       </div>
       <RailCreate />
-      {GROUPS.map((g, gi) => (
-        <div key={g} style={{ display: 'contents' }}>
-          {gi > 0 && <hr className="rl-sep" />}
-          {ROUTES.filter((r) => r.group === g).map((r) => (
-            <NavLink
-              key={r.key}
-              to={r.path}
-              className={({ isActive }) => 'nv' + (isActive ? ' on' : '')}
-              title={gon ? r.label : undefined}
-              onMouseEnter={() => prefetchRoute(r.path)}
-              onFocus={() => prefetchRoute(r.path)}
-            >
-              <Icon name={r.icon} />
-              <span className="nv-t">{r.label}</span>
-              {extra(r.key)}
-              <svg className="nv-wave" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3Q6 0 12.500 3T25 3T37.500 3T50 3T62.500 3T75 3T87.500 3T100 3" /></svg>
-            </NavLink>
-          ))}
-        </div>
+      {/* một danh sách cách đều, không chia nhóm: khoảng ngắt mà không có tên nhóm thì người xem phải đoán */}
+      {GROUPS.flatMap((g) => ROUTES.filter((r) => r.group === g)).map((r) => (
+        <NavLink
+          key={r.key}
+          to={r.path}
+          className={({ isActive }) => 'nv' + (isActive ? ' on' : '')}
+          title={gon ? r.label : undefined}
+          onMouseEnter={() => prefetchRoute(r.path)}
+          onFocus={() => prefetchRoute(r.path)}
+        >
+          <Icon name={r.icon} />
+          <span className="nv-t">{r.label}</span>
+          {extra(r.key)}
+          <svg className="nv-wave" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3Q6 0 12.500 3T25 3T37.500 3T50 3T62.500 3T75 3T87.500 3T100 3" /></svg>
+        </NavLink>
       ))}
-      <div className="sp" />
-      {!gon && <RailInstallCard busy={authOpen || !(user || isWelcomed())} />}
       {/* ở Hôm nay: mở khung chat cạnh hồ thay vì rời trang (bấm lần nữa để đóng); trong khung có nút mở toàn trang */}
       <NavLink
         to="/tro-ly"
@@ -130,10 +124,13 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
           const s = useAssistant.getState();
           s.setPanel(!s.panelOpen);
         }}
-        title={gon ? 'Trợ lý Nhịp' : undefined} className={({ isActive }) => 'rl-assist' + (isActive ? ' on' : '')} onMouseEnter={() => prefetchRoute('/tro-ly')} onFocus={() => prefetchRoute('/tro-ly')}>
+        title={gon ? 'Trợ lý Nhịp' : undefined} className={({ isActive }) => 'nv rl-assist' + (isActive ? ' on' : '')} onMouseEnter={() => prefetchRoute('/tro-ly')} onFocus={() => prefetchRoute('/tro-ly')}>
         <Icon name="spark" />
         <span className="nv-t">Trợ lý Nhịp</span>
+        <svg className="nv-wave" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3Q6 0 12.500 3T25 3T37.500 3T50 3T62.500 3T75 3T87.500 3T100 3" /></svg>
       </NavLink>
+      <div className="sp" />
+      {!gon && <RailInstallCard busy={authOpen || !(user || isWelcomed())} />}
       <AccountMenu onSettings={onSettings} />
     </nav>
   );

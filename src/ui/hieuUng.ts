@@ -74,6 +74,44 @@ export function hoaTaiChoCham() {
   cham = null;
 }
 
+/** Khung cuộn gần nhất chứa phần tử (không có thì cả trang). */
+function khungCuon(e: Element): HTMLElement {
+  for (let c = e.parentElement; c && c !== document.body; c = c.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(c).overflowY) && c.scrollHeight > c.clientHeight + 1) return c;
+  }
+  return (document.scrollingElement ?? document.documentElement) as HTMLElement;
+}
+
+const NOI = /absolute|fixed/;
+
+/** Vừa bấm mở một phần gập (nút có aria-expanded): nếu phần đó nằm dưới mép màn hình thì cuộn vừa đủ để thấy, nút vẫn còn trong tầm mắt. */
+function cuonToi(nut: HTMLElement) {
+  if (nut.getAttribute('aria-expanded') !== 'false' || nut.hasAttribute('aria-haspopup') || typeof MutationObserver === 'undefined') return;
+  const them = new Set<Element>();
+  const cuon = khungCuon(nut);
+  const xem = new MutationObserver((ds) => {
+    for (const d of ds) for (const n of d.addedNodes) if (n instanceof Element && !n.classList.contains('gon-khung')) them.add(n);
+  });
+  xem.observe(cuon, { childList: true, subtree: true });
+  setTimeout(() => {
+    xem.disconnect();
+    if (!nut.isConnected || nut.getAttribute('aria-expanded') !== 'true') return;
+    const id = nut.getAttribute('aria-controls');
+    const vung = (id && document.getElementById(id)) || null;
+    const ds = vung ? [vung] : [...them].filter((n) => n.isConnected && !NOI.test(getComputedStyle(n).position));
+    if (!ds.length && nut.nextElementSibling) ds.push(nut.nextElementSibling);
+    const tren = nut.getBoundingClientRect().top;
+    const day = Math.max(...ds.map((n) => n.getBoundingClientRect()).filter((r) => r.height && r.bottom > tren).map((r) => r.bottom), 0);
+    const goc = cuon === document.scrollingElement;
+    const k = cuon.getBoundingClientRect();
+    const nav = document.querySelector('.m-nav')?.getBoundingClientRect();
+    const duoi = Math.min(goc ? innerHeight : k.bottom, innerHeight, nav && nav.height && !nut.closest('.m-sheet-surface') ? nav.top : Infinity) - 16;
+    const dinh = Math.max(goc ? 0 : k.top, 0) + 72;
+    const can = Math.min(day - duoi, tren - dinh);
+    if (can > 8) cuon.scrollBy({ top: can, behavior: it() ? 'auto' : 'smooth' });
+  }, 120);
+}
+
 export function ganHieuUng() {
   document.addEventListener(
     'pointerdown',
@@ -89,6 +127,8 @@ export function ganHieuUng() {
   document.addEventListener(
     'click',
     (e) => {
+      const mo = (e.target as Element | null)?.closest?.<HTMLElement>('[aria-expanded]');
+      if (mo && !mo.closest(TRO_LY)) cuonToi(mo);
       const hang = (e.target as Element | null)?.closest?.<HTMLElement>(HANG);
       if (!hang || it() || hang.closest(TRO_LY)) return;
       const cu = hang.querySelector(CHON);

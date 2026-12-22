@@ -431,9 +431,7 @@ interface DetailProps {
   stats: ReturnType<typeof habitStats>;
 }
 
-/** Mục gập (làm lại 21/12): hai cột trải ngang dưới màn chính. Trái: giờ tập trung (30 ngày / 12 tuần) kèm câu tóm tắt,
- * thanh đôi theo tuần (đã làm / đã xếp lịch), việc lỡ, việc hay dời. Phải: thói quen theo thứ, mục tiêu, cột mốc, chuỗi đang giữ,
- * giờ vàng. Mục chưa có dữ liệu gom thành một dòng nhắc. */
+/** Mục gập: chia ba phần Thời gian, Việc, Thói quen và mỗi lần chỉ xem một phần, để không phải nhìn cả chục biểu đồ cùng lúc. */
 function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }: DetailProps) {
   const goal = data.settings.focusGoalMinutes;
   const gold = useMemo(() => goldenIn(data.focus, p), [data.focus, p]);
@@ -442,7 +440,7 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
   const plan = useMemo(() => planRows(data.tasks, data.focus, p, today), [data.tasks, data.focus, p, today]);
   const moved = useMemo(() => movedIn(data.tasks, p), [data.tasks, p]);
   const [allMissed, setAllMissed] = useState(false);
-  const missedShown = allMissed ? missed : missed.slice(0, 6);
+  const missedShown = allMissed ? missed : missed.slice(0, 5);
 
   const t30 = useMemo(() => trend(30, today, data.focus, goal), [today, data.focus, goal]);
   const t12 = useMemo(() => trend(90, today, data.focus, goal), [today, data.focus, goal]);
@@ -464,9 +462,29 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
   const habitsById = useMemo(() => new Map(data.habits.map((h) => [h.id, h])), [data.habits]);
   const streaks = stats.map((st) => ({ id: st.id, name: st.name, n: habitsById.get(st.id) ? streak(habitsById.get(st.id)!, today) : 0 })).filter((x) => x.n > 0);
 
+  const coViec = missed.length + moved.length + byGoal.length + miles.length > 0;
+  const muc = [
+    { id: 'gio', ten: 'Thời gian' },
+    ...(coViec ? [{ id: 'viec', ten: 'Việc' }] : []),
+    ...(data.habits.length ? [{ id: 'quen', ten: 'Thói quen' }] : []),
+  ];
+  const [chon, setChon] = useState('gio');
+  const xem = muc.some((m) => m.id === chon) ? chon : 'gio';
+
   return (
     <section className="vSec r3Detail" id="rc-detail" aria-label={`Chi tiết ${p.kind === 'thang' ? 'tháng' : 'tuần'}`}>
-      <div className="r3DMain">
+      {muc.length > 1 && (
+        <div className="r3Muc" role="tablist" aria-label="Xem chi tiết về">
+          {muc.map((m) => (
+            <button key={m.id} type="button" role="tab" aria-selected={xem === m.id} onClick={() => setChon(m.id)}>
+              {m.ten}
+            </button>
+          ))}
+        </div>
+      )}
+      {xem === 'gio' && (
+        <div className="r3Hai">
+        <div>
         <div className="vSecHd">
           <h2>Giờ tập trung</h2>
           <span>chỉ tiêu {fmtG(goal)}/ngày</span>
@@ -505,6 +523,8 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
           <p className="vOk dim">{range === 30 ? '30 ngày qua chưa có phiên tập trung nào.' : '12 tuần qua chưa có phiên tập trung nào.'}</p>
         )}
 
+        </div>
+        <div>
         {anyRow && (
           <div className="r3Blk">
             <div className="vSecHd">
@@ -540,6 +560,37 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
           </div>
         )}
 
+        {gold.enough ? (
+          <div className="r3Blk">
+            <div className="vSecHd">
+              <h2>Giờ vàng</h2>
+              <span>{goldenText(gold)}</span>
+            </div>
+            <div className="vStrip" role="img" aria-label={`Giờ tập trung trong ngày từ 5 đến 23 giờ, nhiều nhất ${goldenText(gold)}`}>
+              {gold.values.map((v, i) => {
+                const h = i + 5;
+                return <i key={h} className={h >= gold.from && h < gold.to ? 'pk' : ''} style={{ height: `${v ? Math.max(8, (v / gv) * 100) : 4}%` }} />;
+              })}
+            </div>
+          </div>
+        ) : (
+          <p className="r3Lack">
+            <svg viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5M12 16h.01" />
+            </svg>
+            <span>
+              Cần thêm vài phiên tập trung để thấy <b>giờ vàng</b> của bạn.
+            </span>
+          </p>
+        )}
+        </div>
+        </div>
+      )}
+      {xem === 'viec' && (
+        <div className="r3Hai">
+        {(missed.length > 0 || moved.length > 0) && (
+        <div>
         {missed.length > 0 && (
           <div className="r3Blk">
             <div className="vSecHd">
@@ -566,9 +617,9 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
                 </li>
               ))}
             </ul>
-            {missed.length > 6 && (
+            {missed.length > 5 && (
               <button type="button" className="vMore" aria-expanded={allMissed} onClick={() => setAllMissed((v) => !v)}>
-                {allMissed ? 'Thu gọn' : `Xem thêm ${missed.length - 6}`}
+                {allMissed ? 'Thu gọn' : `Xem thêm ${missed.length - 5} việc`}
               </button>
             )}
           </div>
@@ -589,10 +640,10 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
             ))}
           </div>
         )}
-      </div>
-
-      <div className="r3DSide">
-        <HabitWeekdays habits={data.habits} p={p} />
+        </div>
+        )}
+        {(byGoal.length > 0 || miles.length > 0) && (
+        <div>
         {byGoal.length > 0 && (
           <div className="r3Blk">
             <div className="vSecHd">
@@ -628,6 +679,16 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
             ))}
           </div>
         )}
+        </div>
+        )}
+        </div>
+      )}
+      {xem === 'quen' && (
+        <div className="r3Hai">
+        <div>
+        <HabitWeekdays habits={data.habits} p={p} />
+        </div>
+        <div>
         {streaks.length > 0 && (
           <div className="r3Blk">
             <div className="vSecHd">
@@ -643,31 +704,9 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
             </div>
           </div>
         )}
-        {gold.enough ? (
-          <div className="r3Blk">
-            <div className="vSecHd">
-              <h2>Giờ vàng</h2>
-              <span>{goldenText(gold)}</span>
-            </div>
-            <div className="vStrip" role="img" aria-label={`Giờ tập trung trong ngày từ 5 đến 23 giờ, nhiều nhất ${goldenText(gold)}`}>
-              {gold.values.map((v, i) => {
-                const h = i + 5;
-                return <i key={h} className={h >= gold.from && h < gold.to ? 'pk' : ''} style={{ height: `${v ? Math.max(8, (v / gv) * 100) : 4}%` }} />;
-              })}
-            </div>
-          </div>
-        ) : (
-          <p className="r3Lack">
-            <svg viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 8v5M12 16h.01" />
-            </svg>
-            <span>
-              Cần thêm vài phiên tập trung để thấy <b>giờ vàng</b> của bạn.
-            </span>
-          </p>
-        )}
-      </div>
+        </div>
+        </div>
+      )}
     </section>
   );
 }

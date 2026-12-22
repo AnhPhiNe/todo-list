@@ -39,7 +39,7 @@ export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; qui
 
   if (hidden || (quiet && isBarToast(toast))) return null;
   return (
-    <div className={'toast' + (toast ? ' show' : '') + (over ? ' toast--over' : '')} role="status" aria-live="polite">
+    <div className={'toast' + (toast ? ' show' : '') + (over ? ' toast--over' : toast?.message.startsWith('Nhịp vừa cập nhật') ? ' toast--tin' : '')} role="status" aria-live="polite">
       {isWinToast(toast?.message) && <Duck key={toast?.message} state="done" size={40} className="toast-duck" />}
       <span>{toast?.message}</span>
       {toast?.undoable && (

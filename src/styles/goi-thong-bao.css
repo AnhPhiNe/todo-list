@@ -230,11 +230,10 @@
 .m-ai-out{flex-direction:column!important;align-items:stretch!important;max-height:min(66dvh,520px);overflow-y:auto;overscroll-behavior:contain}
 
 /* ---- Thanh "Có bản mới — Tải lại" ---- */
-.pwa-update{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:99px;background:#0D162A;color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:0 16px 40px -16px rgba(0,0,0,.7);font:700 13.5px var(--fb,inherit)}
-.pwa-update button{height:36px;min-width:44px;padding:0 16px;border-radius:99px;background:#fff;color:#13221A;font:800 13px var(--fb,inherit)}
+.pwa-update{position:fixed;right:20px;top:64px;z-index:60;display:flex;align-items:center;gap:8px;padding:4px 6px 4px 18px;border-radius:14px;background:var(--glass-solid);box-shadow:inset 0 0 0 1px var(--glass-edge),0 18px 44px -18px #000a;color:#fff;font:500 15px var(--sans)}
+.pwa-update button{min-height:44px;padding:0 12px;border:0;background:none;color:var(--acc);font:600 15px var(--sans);cursor:pointer}
 /* trang Hôm nay có dòng gợi ý ở đáy: đẩy thanh bản mới lên trên để không đè chữ */
-@media (min-width:768px){html[data-today] .pwa-update{bottom:64px}}
-@media (max-width:767px){.pwa-update{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:900px){.pwa-update{left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));justify-content:space-between}}
 
 /* ---- Cảnh báo "Chưa lưu được trên máy này": ở đỉnh màn hình, không tự ẩn ---- */
 .save-fail{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:70;width:min(560px,calc(100vw - 24px));box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 10px 10px 16px;border-radius:18px;background:#3A1420;color:#FFF1F3;border:1px solid #F29AAE;box-shadow:0 16px 40px -16px rgba(0,0,0,.7);font:500 13.5px/1.4 var(--fb,inherit)}

@@ -11,7 +11,6 @@ import { nextFrame } from '../../lib/tokenBuffer';
 import { useAssistant, type Msg } from '../../store/assistant';
 import { dailyLimit, remainingCredits, turnsLine, useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
-import { moXepNhanh } from '../xep-nhanh/mo';
 import { anMung } from '../../ui/anMung';
 import { EnableAssistant, SignInAssistant } from './AssistantIntro';
 import { errorText, retryAgent } from './agentErrors';
@@ -37,12 +36,6 @@ const HAPPY_MS = 4000;
 const UNDO_NEW_MS = 8000;
 /** Cách đáy bao nhiêu px thì vẫn coi là đang ở cuối cuộc trò chuyện. */
 const NEAR_BOTTOM = 80;
-
-/** Mở bảng Xếp nhanh; khung nổi đóng trước để không chồng hai bảng. */
-const xepNhanh = () => {
-  useAssistant.getState().setPanel(false);
-  moXepNhanh();
-};
 
 /** Trợ lý đang làm gì, nói bằng chữ thường. */
 function thinkingLabel(m: Msg): string {
@@ -261,7 +254,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
                 out ? (
                   <OutOfTurns />
                 ) : (
-                  <LoiChao waiting={waiting} gui={send} dien={fill} keViec={() => fill('', CAU_KE)} xemMeo={() => setMeo(true)} />
+                  <LoiChao waiting={waiting} gui={send} keViec={() => fill('', CAU_KE)} xemMeo={() => setMeo(true)} />
                 )
               ) : (
                 <>
@@ -428,12 +421,9 @@ function OutOfTurns({ small = false }: { small?: boolean }) {
   return (
     <div className={small ? 'tro-card small' : 'tro-start'} data-tour="ask">
       <h2>{limit ? `Bạn đã dùng hết ${limit} lượt hôm nay` : 'Bạn đã dùng hết lượt'}</h2>
-      <p>{limit ? 'Lượt mới có lúc 0 giờ. ' : ''}Trong lúc chờ, Xếp nhanh vẫn tìm giờ trống cho việc của bạn, không giới hạn.</p>
+      {limit && <p>Lượt mới có lúc 0 giờ.</p>}
       <div className="tro-start-acts">
-        <button type="button" className="u-btn u-btn--primary" onClick={xepNhanh}>
-          Xếp nhanh, không tốn lượt
-        </button>
-        <Link to="/goi" className="tro-link" onClick={() => useAssistant.getState().setPanel(false)}>
+        <Link to="/goi" className="u-btn u-btn--primary" onClick={() => useAssistant.getState().setPanel(false)}>
           Xin thêm lượt
         </Link>
       </div>
@@ -464,9 +454,6 @@ const Answer = memo(function Answer({ m, text, canRetry, out, inline }: { m: Msg
             <div className="tro-links">
               <button type="button" className="tro-link" onClick={() => retryAgent(m.id)}>
                 Thử lại
-              </button>
-              <button type="button" className="tro-link" onClick={xepNhanh}>
-                Xếp nhanh, không tốn lượt
               </button>
             </div>
           )}

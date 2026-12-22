@@ -1,5 +1,5 @@
-import { capTranh, oTranh } from '../components/ho/engine';
-import { cauHo, gioCanh, sangNha, trang, vatCua } from './ho';
+import { capTranh } from '../components/ho/engine';
+import { cauHo, gioCanh, oTranh, sangNha, trang, vatCua } from './ho';
 
 const cau = (o: Partial<Parameters<typeof cauHo>[0]>) => cauHo({ key: 'sap-toi', open: 3, done: 1, late: 0, h: 11, rain: false, name: 'Hà', hour: 11, ...o }).join(' ');
 

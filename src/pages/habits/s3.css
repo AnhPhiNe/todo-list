@@ -502,11 +502,10 @@
 /* việc trong chặng: bên phải là giờ đã xếp; chưa xếp thì rê chuột hiện "Xếp lịch" */
 .s3 .tsk{position:relative}
 .s3 .tsk .wh{flex:none;margin-left:12px;font-size:13.5px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
-.s3 .tsk .wh.act{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;color:var(--soft);opacity:0;transition:opacity .15s}
+.s3 .tsk .wh.act{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;color:var(--ink)}
 .s3 .tsk .wh.act svg.i{width:15px;height:15px}
-.s3 .tsk:hover .wh.act,.s3 .tsk .wh.act:focus-visible{opacity:1}
 .s3 .tsk .wh.act:hover{color:var(--peach)}
-@media (hover:none),(max-width:900px){.s3 .tsk .wh.act{display:none}}
+@media (max-width:900px){.s3 .tsk .wh.act{min-height:44px}}
 /* máy tính: danh sách và chi tiết là hai tấm riêng; danh sách ôm vừa nội dung, không còn mảng trống bên trái */
 @media (min-width:901px){
   .s3 .cols{gap:16px}

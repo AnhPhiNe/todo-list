@@ -55,10 +55,11 @@
 /* ăn mừng theo cảnh (ui/anMung.ts): đèn trời, đàn chim, gợn nước */
 .an-mung{position:fixed;inset:0;z-index:60;overflow:hidden;pointer-events:none}
 .sa>.an-mung{z-index:0}
-.am-den,.troi span{position:absolute;bottom:-60px;width:var(--w);aspect-ratio:.78;background:url(/ho/den-troi.webp) center/contain no-repeat}
+.am-troi{position:absolute;inset:0 0 auto}
+.am-den,.troi span{position:absolute;bottom:0;width:var(--w);aspect-ratio:.78;background:url(/ho/den-troi.webp) center/contain no-repeat}
 .am-den::before,.troi span::before{content:'';position:absolute;inset:-70% -90%;z-index:-1;background:radial-gradient(closest-side,#ffb45c66,#ff9a4a1f 55%,transparent)}
 .am-den{animation:amBay 11s cubic-bezier(.25,.5,.5,1) both}
-@keyframes amBay{0%{transform:translate(0,0) rotate(-3deg) scale(.8);opacity:0}8%{opacity:1}35%{transform:translate(12px,-34vh) rotate(3deg)}70%{transform:translate(-8px,-66vh) rotate(-2deg);opacity:1}100%{transform:translate(-22px,-100vh) scale(.8);opacity:0}}
+@keyframes amBay{0%{transform:translate(0,0) scale(.22);opacity:0}10%{transform:translate(0,calc(var(--cao)*-.05)) scale(.34);opacity:1}45%{transform:translate(calc(var(--lech)*.5),calc(var(--cao)*-.4)) rotate(3deg) scale(.8)}80%{opacity:1}100%{transform:translate(var(--lech),calc(var(--cao)*-1)) rotate(-2deg) scale(1.1);opacity:0}}
 .am-dan{position:absolute;left:0;top:19vh;animation:amLuot 7.5s linear both}
 @keyframes amLuot{from{transform:translate(-40px,60px)}to{transform:translate(calc(100vw + 260px),-70px)}}
 .am-chim{position:absolute;width:26px;height:13px}

@@ -48,7 +48,7 @@ export const useHoFeed = create<{ feed: HoFeed | null; setFeed: (f: HoFeed | nul
 
 /** Nối hai chiều theo từng khung hình, không qua React để không dựng lại trang 60 lần mỗi giây. */
 export const hoBus: {
-  onFrame: ((hits: HoHit[], more: { n: number; x: number; y: number } | null) => void) | null;
+  onFrame: ((hits: HoHit[], more: { n: number; x: number; y: number } | null, xong?: { n: number; x: number; y: number } | null) => void) | null;
   /** chạm mặt nước hoặc cành hoa tại điểm màn hình */
   poke: ((x: number, y: number, move: boolean) => void) | null;
 } = { onFrame: null, poke: null };

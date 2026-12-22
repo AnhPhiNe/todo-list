@@ -227,7 +227,8 @@ export function MobileShell() {
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className="m-stage m-stage--work">
-        {coHo ? <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} /> : <SceneArt canh={canh} />}
+        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo} />
+      {!coHo && <SceneArt canh={canh} />}
         {!chao && <LakeRipple />}
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}
         {!chao && !isToday && !pathname.startsWith('/tap-trung') && <div className="m-topfade" aria-hidden="true" />}
@@ -379,7 +380,7 @@ export function MobileShell() {
 
       {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && (
         <div
-          className={`m-toast${dialogOpen ? ' m-toast--over' : ''}${isToday && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
+          className={`m-toast${dialogOpen ? ' m-toast--over' : toast.message.startsWith('Nhịp vừa cập nhật') ? ' m-toast--tin' : ''}${isToday && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
         >

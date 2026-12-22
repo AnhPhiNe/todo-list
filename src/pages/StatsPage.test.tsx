@@ -124,6 +124,7 @@ describe.each([
   it('Chi tiết: bấm Xếp lại ở việc lỡ mở trình sửa việc đó (?editTask)', () => {
     open(view());
     fireEvent.click(screen.getByRole('button', { name: /^Chi tiết tuần/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Việc' }));
     fireEvent.click(screen.getAllByRole('button', { name: /^Xếp lại: Việc dở/ })[0]);
     expect(screen.getByTestId('where').textContent).toMatch(/editTask=p\d/);
   });
@@ -138,8 +139,13 @@ describe.each([
     expect(screen.getByRole('tab', { name: '30 ngày' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('tab', { name: '12 tuần' }));
     expect(screen.getByRole('tab', { name: '12 tuần' })).toHaveAttribute('aria-selected', 'true');
-    for (const t of ['Theo ngày', 'Việc bị lỡ', 'Việc hay bị dời']) expect(screen.getByText(t)).toBeInTheDocument();
+    expect(screen.getByText('Theo ngày')).toBeInTheDocument();
     expect(screen.getAllByText(/giờ vàng/i).length).toBeGreaterThan(0);
+    // mỗi lần chỉ một phần: chưa bấm Việc thì chưa có danh sách việc lỡ
+    expect(screen.queryByText('Việc bị lỡ')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Việc' }));
+    for (const t of ['Việc bị lỡ', 'Việc hay bị dời']) expect(screen.getByText(t)).toBeInTheDocument();
+    expect(screen.queryByText('Theo ngày')).toBeNull();
     expect(screen.getByText('dời 3 lần')).toBeInTheDocument();
     expect(screen.queryByText('Giờ tập trung theo nhãn')).toBeNull();
   });

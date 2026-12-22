@@ -207,3 +207,12 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 @media (max-width:350px){.fcv-tiles .t:not(.them) svg{display:none}}
 @media (max-width:360px){.fcv-tiles .t{min-width:66px;font-size:14px}.fcv-task .fcv-swap{padding:0 4px}}
 @media (prefers-reduced-motion:reduce){body.nhip-focus-pg :is(.rail,.m-nav,.m-head){transition:none}.fcv-snd .eq i{animation:none;height:10px}}
+
+/* việc đang chọn tách khỏi đồng hồ; đồng hồ, câu tóm tắt và nút Bắt đầu đứng gần nhau thành một cụm */
+.fcv-task{margin-bottom:clamp(10px,2.4vh,22px)}
+@media (min-width:901px) and (min-height:721px){
+  .fcv-st{margin-top:2px}
+  .fcv-bot{margin-top:4px}
+  .fcv-dur{gap:2px;margin-bottom:12px}
+}
+@media (max-height:700px){.fcv-task{margin-bottom:6px}}

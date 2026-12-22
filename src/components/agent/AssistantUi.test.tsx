@@ -128,11 +128,9 @@ describe('Thẻ đề xuất mobile', () => {
     expect(screen.getByText('Chuẩn bị ngày mai')).toBeInTheDocument();
   });
 
-  it('thẻ nhập lịch điền câu mở đầu vào ô nhập chứ không gửi; thẻ thường gửi ngay', () => {
+  it('Chuẩn bị ngày mai gửi ngay; Trợ lý không có nút Xếp nhanh', () => {
     render(<AgentChat variant="mobile" />);
-    fireEvent.click(screen.getByText('Gõ lịch học, lịch ca'));
-    expect(sendToAgent).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' })).toHaveValue('Lịch của mình: thứ 2 và thứ 4 học Toán 7h đến 9h');
+    expect(screen.queryByRole('button', { name: /Xếp nhanh/ })).toBeNull();
     fireEvent.click(screen.getByText('Chuẩn bị ngày mai'));
     expect(sendToAgent).toHaveBeenCalledWith('Chuẩn bị cho ngày mai');
   });
@@ -159,7 +157,7 @@ describe('Lỗi mất kết nối', () => {
     mount();
     expect(screen.getByText(/Chưa kết nối được với Trợ lý/)).toBeInTheDocument();
     expect(screen.queryByText(/máy chủ|lượt cũ/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xếp nhanh, không tốn lượt' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Xếp nhanh/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(sendToAgent).toHaveBeenCalledWith('Chuẩn bị cho ngày mai');
     expect(useAssistant.getState().msgs).toHaveLength(0);
@@ -170,10 +168,11 @@ describe('Màn Bật Trợ lý', () => {
   it('giới thiệu ba điều kèm ví dụ, chạm vào mục nào hiện ví dụ mục đó; dữ liệu thu gọn trong details', () => {
     localStorage.removeItem(CONSENT_KEY);
     const { container } = render(<AgentChat />);
-    expect(screen.getByText('Mai 9h nộp hồ sơ, tối học guitar 1 tiếng')).toBeInTheDocument();
+    expect(container.querySelector('.tro-me')).toHaveTextContent('Mai 9h nộp hồ sơ, tối học guitar 1 tiếng');
     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhớ' }));
-    expect(screen.getByText('Từ giờ đừng xếp việc sau 21h')).toBeInTheDocument();
-    expect(screen.getByText('Bạn duyệt thì lịch mới đổi. Miễn phí 3 lượt mỗi ngày.')).toBeInTheDocument();
+    expect(container.querySelector('.tro-me')).toHaveTextContent('Từ giờ đừng xếp việc sau 21h');
+    expect(screen.getByText('Bạn duyệt thì lịch mới đổi')).toBeInTheDocument();
+    expect(screen.getByText('Miễn phí 3 lượt mỗi ngày')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bật Trợ lý' })).toBeInTheDocument();
     const details = container.querySelector('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
@@ -184,25 +183,31 @@ describe('Màn Bật Trợ lý', () => {
 describe('Màn mở đầu', () => {
   it('còn việc chưa có giờ: nút chính nhờ Trợ lý xếp', () => {
     render(<AgentChat variant="mobile" />);
-    fireEvent.click(screen.getByRole('button', { name: /^Xếp giúp \d+ việc chưa có giờ$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Nhờ Nhịp xếp \d+ việc chưa có giờ$/ }));
     expect(sendToAgent).toHaveBeenCalledWith('Xếp giúp mình các việc chưa có giờ');
   });
 
   it('người mới chưa có việc nào: mời kể việc, không nhắc đi xếp việc', () => {
     useStore.setState((s) => ({ data: { ...s.data, tasks: [] } }));
     render(<AgentChat variant="mobile" />);
-    expect(screen.queryByRole('button', { name: /^Xếp giúp/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Nhờ Nhịp xếp/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Kể việc cần làm' }));
     expect(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' })).toHaveAttribute('placeholder', 'Ví dụ: ôn thi 2 tiếng, mua quà');
     expect(sendToAgent).not.toHaveBeenCalled();
   });
 
   it('Cách nhắn hiệu quả: xem từng mẹo, dùng thử thì điền câu vào ô nhắn chứ không gửi', () => {
+    Element.prototype.scrollTo = (() => Promise.resolve()) as unknown as typeof Element.prototype.scrollTo;
     render(<AgentChat />);
-    fireEvent.click(screen.getByRole('button', { name: 'Xem cách nhắn hiệu quả' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cách nhắn hiệu quả' }));
     const dlg = screen.getByRole('dialog', { name: 'Cách nhắn hiệu quả' });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Mẹo tiếp' }));
     expect(within(dlg).getByText('Nói rõ làm bao lâu')).toBeInTheDocument();
+    // scrollTo trả Promise như trình duyệt mới: xem hết các mẹo không được vỡ trang
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Mẹo tiếp' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Mẹo tiếp' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Mẹo trước' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Mẹo trước' }));
     fireEvent.click(within(dlg).getByRole('button', { name: 'Dùng thử câu này' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' })).toHaveValue('Mai ôn thi từ 14h đến 16h');

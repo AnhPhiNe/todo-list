@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../Icon';
 import { Sheet } from '../../ui/Sheet';
+import { TenViec } from '../../ui/TenViec';
 import { QUICK_PLAN_LABEL } from '../../lib/labels';
 import { isRealEnter } from '../../lib/keys';
 import { addDays, diffDays, fmtClock, fmtDateShort, fmtDuration, fmtEndClock, parseClockLoose, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
@@ -162,7 +163,7 @@ function Bang() {
                       <small>{fmtEndClock(c.start + t.duration)}</small>
                     </button>
                     <div className="xn-ten">
-                      <b>{t.title}</b>
+                      <TenViec ten={t.title} />
                       <span>{on ? [fmtDuration(t.duration), bao ? '' : hanCua(t, today)].filter(Boolean).join(' · ') : 'Không xếp lần này'}</span>
                       {bao && <span className="xn-bao">{bao}</span>}
                     </div>

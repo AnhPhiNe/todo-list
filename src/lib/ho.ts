@@ -95,3 +95,12 @@ export function trang(iso: string): { ngay: number; pha: number } {
   const ngay = jd - dau(k) + 1;
   return { ngay, pha: 2 * Math.PI * Math.min(1, (ngay - 0.5) / 29.53) };
 }
+
+/** Tranh nằm ở đâu trên màn. Màn dọc: tranh cao 88,5% màn, canh vào nhà bên hồ; màn ngang: phủ kín, canh phải.
+ * Điện thoại thấp: nâng tranh lên để mặt nước đủ chỗ cho các chiếc thuyền và giờ (cùng số với .ho-tranh trong ho.css). */
+export function oTranh(vw: number, vh: number) {
+  const doc = vw / vh < 0.8;
+  const h = doc ? vh * 0.885 : Math.max(vw / 1.6, vh) * 1.025;
+  const w = h * 1.6;
+  return { x: doc ? Math.max(vw - w, vw / 2 - w * 0.755) : (vw - w) * 0.88, y: doc ? (vh <= 780 ? vh * -0.08 : 0) : (vh - h) * 0.62, w, h };
+}

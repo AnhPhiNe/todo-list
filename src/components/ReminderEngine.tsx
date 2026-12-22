@@ -416,7 +416,7 @@ export function PwaUpdateBanner() {
   if (!waiting) return null;
   return (
     <div className="pwa-update" role="status" aria-live="polite">
-      <span>Có bản mới —</span>
+      <span>Nhịp có bản mới</span>
       <button type="button" onClick={() => void applyPwaUpdate()}>Tải lại</button>
     </div>
   );

@@ -1,6 +1,8 @@
 import { indexTasks, milestoneDone } from '../lib/goals';
 import { today } from '../lib/time';
 import { hieuUngCuaSettings } from '../lib/canh';
+import { oTranh } from '../lib/ho';
+import { artBox } from '../components/SceneFx';
 import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
 
@@ -8,6 +10,14 @@ import type { AppData } from '../store/types';
  * Vài giây rồi tự hết, không chặn chạm. Không chạy khi máy đặt giảm chuyển động hoặc người dùng tắt hiệu ứng cảnh. */
 
 const CHO_DEN = [60, 82, 70, 90, 56, 76, 64, 86];
+/** Mép bờ xa của hồ trên màn (px từ đỉnh): đèn thả từ đây lên trời, không bay ra từ mặt nước. */
+const MEP_BO = 0.642;
+function mepBo(): number {
+  const o = document.querySelector('.sa') ? null : oTranh(innerWidth, innerHeight);
+  if (o) return o.y + o.h * MEP_BO;
+  const a = artBox(innerWidth, innerHeight, 'page');
+  return a.top + a.height * MEP_BO;
+}
 const el = (lop: string, cha: Element, css = '') => {
   const e = document.createElement('i');
   e.className = lop;
@@ -27,7 +37,12 @@ export function anMung(so: number, { sau = false } = {}) {
   lop.setAttribute('aria-hidden', 'true');
   const n = Math.min(8, so);
   if (canh === 'night' || canh === 'sunset') {
-    for (let i = 0; i < n; i++) el('am-den', lop, `left:${CHO_DEN[i]}%;--w:${24 + (i % 3) * 7}px;animation-delay:${0.1 + i * 0.55}s`);
+    const bo = Math.round(mepBo());
+    const troi = document.createElement('div');
+    troi.className = 'am-troi';
+    troi.style.cssText = `height:${bo}px;--cao:${bo}px`;
+    lop.append(troi);
+    for (let i = 0; i < n; i++) el('am-den', troi, `left:${CHO_DEN[i]}%;--w:${24 + (i % 3) * 7}px;--lech:${(i % 2 ? 1 : -1) * (14 + i * 7)}px;animation-delay:${0.1 + i * 0.55}s`);
   } else if (canh === 'rain') {
     for (let i = 0; i < n + 4; i++) el('am-gon', lop, `left:${8 + ((i * 37) % 84)}%;top:${56 + ((i * 23) % 36)}%;--w:${90 + (i % 4) * 50}px;animation-delay:${i * 0.22}s`);
   } else {
@@ -44,7 +59,9 @@ export function anMung(so: number, { sau = false } = {}) {
     lop.append(dan);
     for (let i = 0; i < 14; i++) el('am-hoa', lop, `left:${20 + ((i * 29) % 84)}%;animation-duration:${4.6 + (i % 5) * 0.7}s;animation-delay:${i * 0.16}s`);
   }
-  (sau ? (document.querySelector('.sa') ?? document.body) : document.body).append(lop);
+  // trang làm việc: bay sau các tấm nội dung, không che chữ và nút
+  const nen = sau ? document.querySelector('.sa') : document.querySelector('.ho[data-trang=lam]');
+  (nen ?? document.body).append(lop);
   setTimeout(() => lop.remove(), 17000);
 }
 
