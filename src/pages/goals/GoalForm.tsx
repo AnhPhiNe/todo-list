@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNhap } from '../../lib/giuNhap';
 import { DateInput } from '../../components/DateTimeFields';
 import { Icon } from '../../components/Icon';
 import { CauViec, OBuoc, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from '../../components/task-form/moi';
@@ -39,16 +40,27 @@ interface Props {
 export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDone }: Props) {
   const defLabel = defaultGoalLabel(labels);
   const ex0 = !editing ? example : null;
-  const [raw, setRaw] = useState(editing?.title ?? (ex0 ? cauMau(ex0) : ''));
-  const [doneWhen, setDoneWhen] = useState(editing?.doneWhen ?? ex0?.doneWhen ?? '');
-  const [why, setWhy] = useState(editing?.why ?? '');
+  const nhap = useNhap(`muc-tieu:${editing?.id ?? 'moi'}:${ex0?.title ?? ''}`, () => ({
+    raw: editing?.title ?? (ex0 ? cauMau(ex0) : ''),
+    doneWhen: editing?.doneWhen ?? ex0?.doneWhen ?? '',
+    why: editing?.why ?? '',
+    nen: { due: editing?.due ?? addMonthsKeepDay(td, 3), moc: (editing?.due ? 'x' : '3') as HanKey },
+    tay: false,
+    hours: editing?.hours ?? ex0?.hours ?? DEFAULT_GOAL_HOURS,
+    labelId: editing?.labelId ?? (ex0 ? exampleLabelId(ex0, labels, defLabel) : defLabel),
+    chang: [] as string[],
+  }));
+  const { dau } = nhap;
+  const [raw, setRaw] = useState(dau.raw);
+  const [doneWhen, setDoneWhen] = useState(dau.doneWhen);
+  const [why, setWhy] = useState(dau.why);
   // hạn chạm tay chọn; câu gõ nhắc tới thì câu thắng, cho tới khi chạm lại
-  const [nen, setNen] = useState<{ due: IsoDate; moc: HanKey }>(() => (editing ? { due: editing.due ?? addMonthsKeepDay(td, 3), moc: editing.due ? 'x' : '3' } : { due: addMonthsKeepDay(td, 3), moc: '3' }));
-  const [tay, setTay] = useState(false);
-  const [hours, setHours] = useState(editing?.hours ?? ex0?.hours ?? DEFAULT_GOAL_HOURS);
+  const [nen, setNen] = useState(dau.nen);
+  const [tay, setTay] = useState(dau.tay);
+  const [hours, setHours] = useState(dau.hours);
   const [gioGo, setGioGo] = useState<string | null>(null);
-  const [labelId, setLabelId] = useState(editing?.labelId ?? (ex0 ? exampleLabelId(ex0, labels, defLabel) : defLabel));
-  const [chang, setChang] = useState<string[]>([]);
+  const [labelId, setLabelId] = useState(dau.labelId);
+  const [chang, setChang] = useState(dau.chang);
   const [more, setMore] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const nameRef = useRef<HTMLTextAreaElement>(null);
@@ -94,6 +106,7 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDon
   const submit = () => {
     if (!hints.valid) return;
     const input = { title, doneWhen, hours, labelId, why, due, ...(!editing && stages.length ? { stages: stages.map((s) => ({ title: s })) } : {}) };
+    nhap.bo();
     if (editing) {
       updateGoal(editing.id, input);
       onSaved(null);
@@ -115,7 +128,14 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDon
       tall
       title={editing ? 'Sửa mục tiêu' : 'Mục tiêu mới'}
       className="tf-sheet tf-new"
-      onClose={onClose}
+      onClose={() => {
+        nhap.giu({ raw, doneWhen, why, nen, tay, hours, labelId, chang });
+        onClose();
+      }}
+      onCloseButton={() => {
+        nhap.bo();
+        onClose();
+      }}
       initialFocus={nameRef}
       tren={<VatForm qua={title ? 0.6 + (cau.doan.length + chang.length) * 0.2 : 0} vatRef={vatRef} />}
       footer={

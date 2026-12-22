@@ -78,6 +78,18 @@ export function choDat(lich: LichNho, m: MucKeo, phut: number): ChoDat | null {
   return start === null ? null : { start, duration: m.t.duration };
 }
 
+/** Vì sao không thả được việc đang kéo vào ngày này; null là vẫn còn chỗ. */
+export function hetCho(lich: LichNho, m: MucKeo): string | null {
+  if (m.kieu === 'dai') return null;
+  const slots = m.kieu === 'doi' ? freeSlots(lich.evs.filter((e) => e.id !== m.t.id), lich.tu, NGAY_DAI, 15) : lich.slots;
+  if (slots.some((s) => s.end - s.start >= m.t.duration)) return null;
+  const dai = fmtDuration(m.t.duration);
+  if (lich.ngay === 'mai') return `Ngày mai không còn chỗ trống ${dai}.`;
+  const con = NGAY_DAI - lich.tu;
+  const vi = con < 15 ? 'Hôm nay đã hết giờ' : con < m.t.duration ? `Hôm nay chỉ còn ${fmtDuration(con)}, việc này cần ${dai}` : `Hôm nay không còn chỗ trống ${dai}`;
+  return `${vi}. Đưa lên “Ngày mai” để xếp.`;
+}
+
 interface Props {
   h: Hop;
   lich: LichNho;
@@ -95,27 +107,27 @@ interface Props {
 
 /** Cột phải (máy tính ≥ 1101px): lịch nhỏ hôm nay hoặc ngày mai. Kéo việc vào để xếp, kéo khối để dời giờ, kéo mép dưới để đổi độ dài. */
 export function Side({ h, lich, onNgay, keo, tren, vua, onMo, onKeo, onPhim, cuonRef }: Props) {
-  const { evs, slots, ngay, trong } = lich;
+  const { evs, ngay, trong } = lich;
   const y = (m: number) => (m / 60) * GIO_PX;
   const gio = Array.from({ length: 25 }, (_, i) => i * 60);
   // mở ra là thấy giờ cần xem: hôm nay từ giờ hiện tại, ngày mai từ 08:00
   useLayoutEffect(() => {
     if (cuonRef.current) cuonRef.current.scrollTop = ngay === 'nay' ? y(Math.min(h.now, 20 * 60)) - 14 : y(DAY_PREF_START);
   }, [ngay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chat = keo?.kieu === 'xep' && !slots.some((s) => s.end - s.start >= keo.t.duration);
+  const het = keo ? hetCho(lich, keo) : null;
   const viecCua = (id: string) => h.data.tasks.find((t) => t.id === id);
   return (
     <aside className={'hv-side' + (keo ? ' keo' : '')} aria-label="Lịch nhỏ">
       <div className="hv-ngay" role="group" aria-label="Xem ngày">
         {(['nay', 'mai'] as const).map((k) => (
-          <button key={k} type="button" data-ngay={k} aria-pressed={ngay === k} onClick={() => onNgay(k)}>
+          <button key={k} type="button" className={het && ngay === 'nay' && k === 'mai' ? 'moi' : undefined} data-ngay={k} aria-pressed={ngay === k} onClick={() => onNgay(k)}>
             {k === 'nay' ? 'Hôm nay' : 'Ngày mai'}
           </button>
         ))}
       </div>
       <p className="hv-side-chi" aria-live="polite">
-        {chat
-          ? `Không còn khoảng nào đủ ${fmtDuration(keo.t.duration)}.${ngay === 'nay' ? ' Đưa lên “Ngày mai” để đổi ngày.' : ''}`
+        {het
+          ? het
           : trong
             ? `${ngay === 'nay' ? 'Từ giờ' : 'Từ 08:00'} đến 22:00 còn trống ${fmtDuration(trong)}. Kéo để xếp hoặc dời giờ.`
             : 'Kéo để xếp hoặc dời giờ.'}

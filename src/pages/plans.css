@@ -126,3 +126,18 @@
 .pl--mobile .pl-redeem-sec{padding:2px 2px 6px}
 
 @media (prefers-reduced-motion:reduce){.pl-link i,.pl-fold>summary::after{transition:none}}
+
+/* Các thẻ nằm trên tranh: nền đục đủ để đọc, chữ to hơn, nút phẳng như phần còn lại của app */
+.pl .pl-hero,.pl .pl-login,.pl .pl-letter{border:0;border-radius:18px;background:color-mix(in srgb,var(--scrim) 88%,transparent);box-shadow:inset 0 0 0 1px #ffffff1f}
+.pl .pl-hero--out{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acc) 70%,transparent)}
+.pl .pl-letter{padding:18px 18px 16px}
+.pl .pl-note,.pl .pl-sub,.pl .pl-login p{font-size:15px;line-height:1.5;color:#ece5f3}
+.pl .pl-hero-txt{gap:6px}
+.pl .pl-hero-txt .pl-h{font-size:15px}
+.pl .pl-letter .pl-h{font-size:17px}
+.pl .pl-sign{color:var(--acc)}
+.pl--mobile .m-btn{min-height:46px;border:0;border-radius:12px;background:#ffffff14;color:#fff;font:600 15.5px var(--sans);box-shadow:none}
+.pl--mobile .m-btn--primary{background:var(--nut);color:var(--nutInk)}
+.pl--desktop .b.w{border:0;border-radius:12px;background:var(--nut);color:var(--nutInk);font:600 15px var(--sans);box-shadow:none}
+.pl .pl-mini{border:0;border-radius:10px;background:#ffffff14;font:600 14px var(--sans)}
+.pl-luat{display:inline-flex;align-items:center;min-height:44px;margin-right:16px;color:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px}

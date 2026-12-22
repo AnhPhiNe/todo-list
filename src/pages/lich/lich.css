@@ -478,7 +478,7 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 .pg-lich:not(.mob) .mList{flex-flow:column wrap;align-content:flex-start;column-gap:20px}
 .pg-lich:not(.mob) .mList i{flex:none;width:100%;box-sizing:border-box}
 /* điện thoại: việc lỡ gọn thành một chữ ở cuối hàng tiêu đề (bớt một hàng) */
-.missM{flex:none;margin-left:auto;text-shadow:0 1px 3px #0a0f2e,0 0 12px #0a0f2e;min-height:36px;padding:0 4px;color:#ffc2b2;font:500 13.5px var(--sans);white-space:nowrap;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ff9e8888}
+.missM{flex:none;margin-left:auto;text-shadow:0 1px 3px #0a0f2e,0 0 12px #0a0f2e;min-height:44px;padding:0 4px;color:#ffc2b2;font:500 13.5px var(--sans);white-space:nowrap;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#ff9e8888}
 .pg-lich.mob .calHead .headL{align-items:baseline}
 /* tháng trên điện thoại: số ngày luôn thẳng hàng ở trên, cây (nếu có) nằm dưới — ô không có cây không bị tụt số */
 @media (max-width:900px){.pg-lich.mob.vm .mCell{justify-content:flex-start;padding-top:6px}}

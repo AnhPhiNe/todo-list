@@ -1,6 +1,7 @@
 import { VatForm } from '../components/task-form/moi';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BangChon, BangNho } from '../ui/BangNho';
 import { Icon } from '../components/Icon';
 import { periodOf, weekProgress, type Period } from '../lib/habits';
 import { goalOfHabit } from '../lib/habits';
@@ -11,7 +12,6 @@ import type { Habit, Label } from '../store/types';
 import { HabitDetail } from './habits/HabitDetail';
 import { HabitFormModal } from './habits/HabitForm';
 import { HabitRow } from './habits/HabitRow';
-import { Chips } from './habits/s3';
 import './thoi-quen.css';
 
 type ModalState = { habit: Habit | null; name?: string } | null;
@@ -245,27 +245,30 @@ export function HabitsPage() {
             <i className="bgp" />
             <section className="lst" aria-label="Danh sách thói quen">
               {usedLabels.length > 1 && (
-                <>
                   <div className="filt">
-                    <button type="button" className="tbtn" aria-expanded={fltOpen} onClick={() => setFltOpen((v) => !v)}>
-                      {activeFilter === 'all' ? 'Tất cả nhãn' : labelOf(activeFilter).name}
-                      <Icon name={fltOpen ? 'chevU' : 'chevD'} />
-                    </button>
-                  </div>
-                  {fltOpen && (
-                    <div className="filtList">
-                      <Chips
-                        label="Lọc theo nhãn"
-                        items={[{ id: 'all', name: 'Tất cả', color: '#cfc5dc' }, ...usedLabels.map((l) => ({ id: l.id, name: l.name, color: l.color }))]}
+                    <BangNho
+                      open={fltOpen}
+                      onOpen={setFltOpen}
+                      title="Lọc theo nhãn"
+                      rong={280}
+                      canh="trai"
+                      nut={
+                        <button type="button" className="tbtn">
+                          {activeFilter === 'all' ? 'Tất cả nhãn' : labelOf(activeFilter).name}
+                          <Icon name={fltOpen ? 'chevU' : 'chevD'} />
+                        </button>
+                      }
+                    >
+                      <BangChon
+                        items={[{ id: 'all', name: 'Tất cả nhãn' }, ...usedLabels.map((l) => ({ id: l.id, name: l.name, color: l.color }))]}
                         value={activeFilter}
                         onPick={(id) => {
                           setFilter(id);
                           setFltOpen(false);
                         }}
                       />
-                    </div>
-                  )}
-                </>
+                    </BangNho>
+                  </div>
               )}
               <div ref={listRef} onKeyDown={onListKey}>
                 {groups.map((g) => (

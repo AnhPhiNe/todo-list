@@ -1,3 +1,4 @@
+import { onTestFinished, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FocusPage } from './FocusPage';
@@ -131,9 +132,11 @@ describe('Trang Tập trung', () => {
   });
 
   it('Hôm nay xổ danh sách phiên; Tiếp theo chọn việc đó để tập trung', () => {
+    // giờ cố định: chạy test lúc gần nửa đêm thì việc "tiếp theo" vẫn còn ở phía trước
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 10, 0) });
+    onTestFinished(() => void vi.useRealTimers());
     const d = seedData(today());
-    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-    const start = Math.min(23 * 60 + 30, nowMin + 40);
+    const start = 10 * 60 + 40;
     useStore.setState({
       data: {
         ...d,

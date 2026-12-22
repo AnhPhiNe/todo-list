@@ -54,7 +54,7 @@ const AMB: Record<Tranh, [RGB, RGB]> = {
 /* chỗ của từng chiếc: [ngang trong vùng nước nhìn thấy, dọc theo tranh, cỡ] */
 type Cho = readonly [number, number, number];
 /** Hành trình một ngày: thuyền xếp trái sang phải theo giờ, chiếc của việc đang nói tới to nhất. Hàng thứ n là ngày có n chiếc hiện rõ. */
-const DAI = [[], [0.5], [0.32, 0.72], [0.18, 0.5, 0.82], [0.125, 0.385, 0.645, 0.87]];
+const DAI = [[], [0.5], [0.27, 0.73], [0.15, 0.5, 0.85], [0.11, 0.37, 0.63, 0.88]];
 const DAI_DT = [[], [0.44], [0.26, 0.74], [0.14, 0.5, 0.86], [0.11, 0.42, 0.74, 0.93]];
 /* máy tính: khối việc ở trên trời nên thuyền to và gần hơn; điện thoại: khối việc ở dưới nên thuyền nép lên */
 const DAI_Y = [0.75, 0.765, 0.77, 0.752];
@@ -64,6 +64,8 @@ const DAI_Y_DT = [0.7, 0.708, 0.712, 0.698];
 const SO_LE: Cho[] = [[0, 0.732, 0.122], [0, 0.684, 0.086], [0, 0.738, 0.126], [0, 0.69, 0.09]];
 const DAI_S_DT = [0.097, 0.105, 0.118, 0.084];
 const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
+/** mỗi nhóm nhỏ ở xa vẽ nhiều nhất từng này chiếc */
+const XA_TOI_DA = 5;
 const BAY = [0.6, 0.55, 0.665, 0.7, 0.57, 0.63, 0.535];
 const BAY_DT = [0.34, 0.14, 0.52, 0.24, 0.44, 0.1, 0.6];
 const CO_BAY = [0.09, 0.058, 0.074, 0.05, 0.098, 0.054, 0.066];
@@ -213,6 +215,10 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const dem = () => S.h >= 18 || S.h < 4.5;
   /** chỗ các chiếc đã xong tụ lại (ngang theo tranh): khoảng nước trống giữa hai chiếc phía trước, để không nấp sau chiếc nào */
   let ben = 0.709;
+  /** chỗ các chiếc chưa tới lượt: khoảng nước trống kế bên, không chung chỗ với nhóm đã xong */
+  let benXa = 0.709;
+  /** một chiếc vừa xong đang lùi ra xa: tới lúc này các chiếc khác mới dịch chỗ, để không có hai chiếc chồng nhau */
+  let khoaXep = 0;
   /** điện thoại đã kín chỗ: cất nhóm đã xong (số việc xong có ở đầu trang) */
   let cat = false;
   /** điện thoại, từ ba chiếc trở lên: chia theo bề ngang thật của từng chiếc, chiếc to ở mép cũng không bị cắt */
@@ -242,9 +248,12 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const soLe = nar() && VH >= 600 && nGan > 1;
     const coDT = thuong.slice(dau, dau + nGan).map((o, k) => (o.id === sel ? 0.18 : soLe ? SO_LE[k]![2] : DAI_S_DT[k]!));
     const ngang = nar() ? (nGan > 2 ? chiaDeu(coDT) : DAI_DT[nGan]!) : DAI[nGan]!;
-    const g = nGan === 4 && thuong.length <= GAN ? 1 : nGan === 3 ? 1 : 0;
-    ben = nGan < 2 ? 0.709 : sx((ngang[g]! + ngang[g + 1]!) / 2);
+    // nhóm đã xong và nhóm chưa tới lượt: mỗi nhóm một khoảng nước trống giữa hai chiếc phía trước
+    const khe = (k: number) => sx((ngang[k]! + ngang[k + 1]!) / 2);
+    ben = nGan < 2 ? 0.709 : khe(nGan === 3 ? 1 : 0);
+    benXa = nGan === 4 ? khe(1) : ben;
     cat = nar() && nGan > 2;
+    const soXa = min(thuong.length - nGan, nar() ? 3 : XA_TOI_DA);
     let xa = 0;
     const thap = !nar() && VH < 800; // màn máy tính thấp: thuyền nép lên để đủ chỗ cho giờ và dòng ngày
     thuong.forEach((o, j) => {
@@ -252,15 +261,19 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       o.xa = k < 0 || k >= GAN;
       o.fly = false;
       if (!o.xa) {
+        if (o.al < 1 && !o.tw.al) tw(o, 'al', 1, d ? 0.8 : 0);
         const to = o.id === sel;
         const x = ngang[k]!;
         const s = nar() ? coDT[k]! : to ? (thap ? 0.27 : 0.3) : DAI_S[k]!;
         den(o, sx(x), to ? (soLe ? 0.742 : nar() ? 0.73 : thap ? 0.77 : 0.8) : (soLe ? SO_LE[k]![1] : (nar() ? DAI_Y_DT : DAI_Y)[k]!) - (thap ? 0.026 : 0), s, o.data.late && !to ? 0.13 : 0);
         tw(o, 'op', no(o), d);
       } else {
-        const q = xa++ % 9;
-        den(o, sx((nar() ? 0.545 : 0.5) + q * (nar() ? 0.022 : 0.016) + ((q * 7) % 3) * 0.005), 0.66 + ((q * 5) % 4) * 0.004, 0.032 + ((q * 5) % 4) * 0.004);
+        // chỉ vẽ vài chiếc cách nhau cho thoáng, số còn lại đã ghi trên thẻ
+        const q = xa++;
+        const v = min(q, soXa - 1);
+        den(o, benXa + (v - (soXa - 1) / 2) * 0.031, 0.664 + (v % 2) * 0.009, 0.034 + (v % 2) * 0.005);
         tw(o, 'op', 0, d);
+        tw(o, 'al', q < soXa ? 1 : 0, d ? 0.8 : 0);
       }
       tw(o, 'lit', sang(o), 1.2);
     });
@@ -286,7 +299,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         o.fly = false;
         den(o, ben + a, y, s);
       }
-      tw(o, 'al', cat && !o.fly ? 0 : 1, d ? 0.8 : 0);
+      tw(o, 'al', (cat || k >= XA_TOI_DA) && !o.fly ? 0 : 1, d ? 0.8 : 0);
       tw(o, 'op', 1, d);
       tw(o, 'lit', 1, 1.2);
     });
@@ -385,7 +398,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       return;
     }
     const cu = new Map(bongs.filter((o) => !o.bo).map((o) => [o.id, o]));
-    const truocSel = sel;
     sel = f.sel;
     phien = f.session;
     const moi: Bong[] = [];
@@ -407,18 +419,20 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         vuaXong = true;
         const k = f.tasks.filter((q) => q.done).length - 1;
         const [a, y, s] = XA[k % XA.length]!;
-        o.di = T + 6.4;
+        o.di = T + 4.6;
+        khoaXep = T + 2.7;
         tw(o, 'op', 1, 1);
         tw(o, 'lit', 1.25, 1, 0, ra);
         gon(o.x, o.y);
-        for (let j = 1; j < 6; j++) sauDo(0.4 + j * 0.9, () => gon(o.x, o.y));
-        tw(o, 'x', ben + a, 6, 0.9);
-        tw(o, 'y', y, 6, 0.9);
-        tw(o, 's', s, 6, 0.9);
+        for (let j = 1; j < 5; j++) sauDo(0.4 + j * 0.8, () => gon(o.x, o.y));
+        // lùi xa và nhỏ lại trước, rồi mới trôi ngang về nhóm đã xong
+        tw(o, 'y', y, 2.4, 0.7);
+        tw(o, 's', s, 2.4, 0.7);
+        tw(o, 'x', ben + a, 3.4, 1.2);
         tw(o, 'tilt', 0, 2, 0.9);
         const [X, Y] = toPx(o.x, o.y);
         if (S.rain < 0.5) hoaRoi(X, Y - o.s * map.h * 0.2, 8);
-        sauDo(6.5, () => xep(3));
+        sauDo(4.7, () => xep(2.4));
       }
       if (!t.done && xongTruoc) o.di = 0;
     });
@@ -434,41 +448,49 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       noRa(choMo ? 0.25 : 0.05, choMo ? 0.2 : 0.1);
       choMo = false;
     } else {
-      if (moi.length) {
-        for (const o of moi) o.al = tinh() ? 1 : 0;
-        xep(vuaXong ? 0 : 2.4);
-        for (const [j, o] of moi.entries()) {
+      // vừa có chiếc xong thì chờ nó lùi ra xa đã
+      const cho = tinh() ? 0 : max(0, khoaXep - T);
+      const lam = () => {
+        if (!moi.length) return xep(vuaXong ? 3 : 2.2);
+        const them = moi.filter((o) => !o.bo);
+        for (const o of them) o.al = tinh() ? 1 : 0;
+        xep(cho ? 3 : 2.4);
+        for (const [j, o] of them.entries()) {
           // đèn mới chạm nước từ phía bờ gần
           const dich = { x: o.tw.x?.b ?? o.x, y: o.tw.y?.b ?? o.y, s: o.tw.s?.b ?? o.s };
+          const hien = o.tw.al ? o.tw.al.b : o.al;
           o.x = dich.x;
+          delete o.tw.x;
           o.y = min(0.86, dich.y + 0.05);
           o.s = dich.s * 1.1;
-          tw(o, 'al', 1, 0.6, j * 0.15);
+          tw(o, 'al', hien, 0.6, j * 0.15);
           tw(o, 'y', dich.y, 1.5, j * 0.15, ra);
           tw(o, 's', dich.s, 1.5, j * 0.15, ra);
-          sauDo(0.6 + j * 0.15, () => gon(o.x, o.y));
+          if (hien) sauDo(0.6 + j * 0.15, () => gon(o.x, o.y));
         }
-      } else if (vuaXong) sauDo(1.6, () => xep(3.6));
-      else xep(truocSel === sel ? 2.2 : 2);
+      };
+      if (cho) sauDo(cho, lam);
+      else lam();
     }
     veNgay();
   };
   /** từng chiếc hiện ra: nhỏ rồi lớn dần, đèn sáng lên sau */
   const noRa = (t0: number, cach: number) => {
     const A = bongs.filter((o) => !o.data.done).sort((a, b) => Number(a.xa) - Number(b.xa) || a.x - b.x);
-    const Z = bongs.filter((o) => o.data.done && !(cat && !o.fly));
+    const Z = bongs.filter((o) => o.data.done && o.al > 0.5);
     if (tinh()) {
-      for (const o of [...A, ...Z]) o.al = 1;
+      for (const o of A) if (!o.xa) o.al = 1;
       return;
     }
     A.forEach((o, i) => {
       const { s, op, lit } = o;
+      const al = o.xa ? o.al : 1;
       const t = t0 + min(i, 8) * cach;
       o.al = 0;
       o.op = 0;
       o.lit = 0;
       o.s = s * 0.35;
-      tw(o, 'al', 1, 0.7, t);
+      tw(o, 'al', al, 0.7, t);
       tw(o, 's', s, 1.8, t, ra);
       tw(o, 'op', op, 2.4, t + 0.3);
       if (lit) tw(o, 'lit', lit, 2, t + 0.9);
@@ -748,13 +770,16 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const hits: HoHit[] = [];
     const xaHon = { n: 0, x: 0, y: VH };
     const daXong = { n: 0, x: 0, y: VH };
+    let veXong = 0;
     for (const o of bongs) {
       if (tt || o.bo) continue;
       if (o.data.done) {
         // chỉ đếm các chiếc đã về chỗ (không tính chiếc đang trôi hay đang bay)
-        if (o.fly || o.al < 0.5 || T < o.di) continue;
-        const [x, y] = toPx(o.x, o.y);
+        if (o.fly || cat || T < o.di) continue;
         daXong.n++;
+        if (o.al < 0.5) continue;
+        const [x, y] = toPx(o.x, o.y);
+        veXong++;
         daXong.x += x;
         daXong.y = min(daXong.y, y - o.s * map.h * 0.5);
         continue;
@@ -767,12 +792,12 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         xaHon.y = min(xaHon.y, y - s * 0.5);
       }
       const w = max(48, s * 0.86);
-      hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && o.al > 0.5 });
+      hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && o.al > 0.5, di: !!o.tw.x && abs(o.tw.x.b - o.x) > 0.006 });
     }
     // nhãn đứng giữa cụm, ngay trên chiếc cao nhất
-    daXong.x /= daXong.n || 1;
+    daXong.x /= veXong || 1;
     xaHon.x /= xaHon.n || 1;
-    opts.onFrame(hits, xaHon.n ? xaHon : null, daXong.n ? daXong : null);
+    opts.onFrame(hits, xaHon.n ? xaHon : null, veXong ? daXong : null);
 
     let [a, b, m] = capTranh(S.h) as [string, string, number];
     let o = trongSo(S.h);

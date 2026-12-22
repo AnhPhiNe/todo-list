@@ -4,6 +4,7 @@ import { useDragMove } from '../../lib/useDragMove';
 import { fmtDuration } from '../../lib/time';
 import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
+import { viTriThe } from './viTriThe';
 import type { Hop } from './useHop';
 
 /**
@@ -112,7 +113,7 @@ export function Board({ h, onMenu }: { h: Hop; onMenu: (t: Task) => void }) {
           </section>
         ))}
       </div>
-      {drag.drag && <div className="hv-ghost" style={{ left: drag.drag.point.x + 10, top: drag.drag.point.y + 10 }}>{drag.drag.item.title}</div>}
+      {drag.drag && <div className="hv-ghost" style={viTriThe(drag.drag.point)}>{drag.drag.item.title}</div>}
     </div>
   );
 }

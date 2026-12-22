@@ -155,7 +155,7 @@ describe('trang Nhật ký', () => {
     expect(within(sec).getAllByRole('listitem')).toHaveLength(9);
     fireEvent.click(within(sec).getByRole('button', { name: 'Thu gọn' }));
     fireEvent.click(within(sec).getByRole('button', { name: 'Lọc' }));
-    fireEvent.click(within(sec).getByRole('button', { name: /Lọc ngày Tuyệt/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Lọc theo tâm trạng' })).getByRole('button', { name: /^Tuyệt/ }));
     expect(within(sec).getAllByRole('listitem')).toHaveLength(4);
     expect(within(sec).getByRole('button', { name: /^Lọc · Tuyệt/ })).toBeInTheDocument();
   });

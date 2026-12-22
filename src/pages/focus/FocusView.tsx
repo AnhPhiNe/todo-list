@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
+import { BangNho } from '../../ui/BangNho';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
 import {
@@ -536,6 +537,55 @@ export function FocusView() {
     </button>
   );
 
+  /* bảng nhỏ gắn vào nút: mở ra không đẩy đồng hồ và các nút khác */
+  const bangGhi = (nut: ReactElement) => (
+    <BangNho open={capOpen} onOpen={setCapOpen} title="Ghi nhanh" rong={400} nut={nut}>
+      <div className="fcv-cap">
+                <Icon name="inbox" />
+                <input
+                  ref={capInput}
+                  value={cap}
+                  placeholder="Ghi nhanh việc khác, gõ rồi Enter"
+                  aria-label="Ghi nhanh một việc vào Hộp việc"
+                  autoComplete="off"
+                  maxLength={200}
+                  onChange={(e) => setCap(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (!isRealEnter(e)) return;
+                    e.preventDefault();
+                    submitCap();
+                  }}
+                />
+                {cap.trim() && (
+                  <Button variant="text" onClick={submitCap}>
+                    Thêm
+                  </Button>
+                )}
+              </div>
+    </BangNho>
+  );
+  const bangTuyChon = (nut: ReactElement) => (
+    <BangNho open={optsOpen} onOpen={setOptsOpen} title="Tùy chọn" rong={400} nut={nut}>
+      {dangChay && (
+                <>
+                  {!isBrk && (
+                    <button type="button" className="fcv-trow go" disabled={!canExtend(run!)} onClick={plus}>
+                      <span className="tx">{`+${EXTRA_MIN} phút`}</span>
+                      <Icon name="plus" />
+                    </button>
+                  )}
+                  <button type="button" className="fcv-trow go" aria-haspopup="dialog" onClick={() => { setOptsOpen(false); setAmOpen(true); }}>
+                    <span className="tx">Âm thanh nền{amName ? ` · ${amName}` : ''}</span>
+                    <Icon name="chevR" />
+                  </button>
+                </>
+              )}
+              <TickRow text="Chuông báo khi xong phiên" sub="Cả phiên làm và phiên nghỉ" on={chimeOn} onToggle={toggleChime} />
+              <TickRow text="Tự nghỉ sau 10 giây" sub="Hết giờ làm thì tự chuyển sang nghỉ" on={autoBreak} onToggle={toggleAutoBreak} />
+              {!dangChay && <TickRow text="Không gian yên tĩnh" sub="Ẩn thanh bên, Esc để thoát" on={zen} onToggle={() => { setOptsOpen(false); setZen((z) => !z); }} />}
+    </BangNho>
+  );
+
   return (
     <div className={cls} onClick={cham}>
       <div className="fcv-w">
@@ -635,28 +685,22 @@ export function FocusView() {
                   <Icon name={paused ? 'play' : 'pause'} />
                   {paused ? 'Tiếp tục' : 'Tạm dừng'}
                 </button>
-                {!isBrk && (
-                  <button type="button" className="t" aria-expanded={capOpen} onClick={() => { setCapOpen((o) => !o); setOptsOpen(false); }}>
+                {!isBrk && bangGhi(
+                  <button type="button" className="t">
                     <Icon name="pen" />
                     Ghi nhanh
-                  </button>
+                  </button>,
                 )}
                 <button type="button" className="t" onClick={stop}>
                   <Icon name={isBrk ? 'later' : 'check'} />
                   {isBrk ? 'Bỏ qua nghỉ' : 'Kết thúc'}
                 </button>
-                <button
-                  type="button"
-                  className="t them"
-                  aria-label="Tùy chọn"
-                  aria-expanded={optsOpen}
-                  onClick={() => {
-                    setOptsOpen((o) => !o);
-                    setCapOpen(false);
-                  }}
-                >
-                  <SlidersIcon />
-                </button>
+                {bangTuyChon(
+                  <button type="button" className="t them" aria-label="Tùy chọn" title="Tùy chọn">
+                    <SlidersIcon />
+                    <span>Tùy chọn</span>
+                  </button>,
+                )}
               </div>
             )}
             {run && ended && tryRun && (
@@ -680,18 +724,11 @@ export function FocusView() {
           </div>
 
           {!dangChay && <div className="fcv-mini">
-            {run && (inGrace || overtime) && (
-              <Button
-                variant="text"
-                aria-expanded={capOpen}
-                onClick={() => {
-                  setCapOpen((o) => !o);
-                  setOptsOpen(false);
-                }}
-              >
+            {run && (inGrace || overtime) && bangGhi(
+              <Button variant="text">
                 <Icon name="pen" />
                 Ghi nhanh
-              </Button>
+              </Button>,
             )}
             {!am.prefs.key || !run || ended ? (
               <Button variant="text" aria-haspopup="dialog" onClick={() => setAmOpen(true)}>
@@ -699,70 +736,21 @@ export function FocusView() {
                 Âm thanh nền
               </Button>
             ) : null}
-            <Button
-              className="fcv-opts"
-              variant="text"
-              aria-expanded={optsOpen}
-              onClick={() => {
-                setOptsOpen((o) => !o);
-                setCapOpen(false);
-              }}
-            >
-              <SlidersIcon />
-              Tùy chọn
-            </Button>
+            {bangTuyChon(
+              <Button className="fcv-opts" variant="text">
+                <SlidersIcon />
+                Tùy chọn
+              </Button>,
+            )}
           </div>}
 
-          {capOpen && (
-            <div className="fcv-panel">
-              <div className="fcv-cap">
-                <Icon name="inbox" />
-                <input
-                  ref={capInput}
-                  value={cap}
-                  placeholder="Ghi nhanh việc khác, gõ rồi Enter"
-                  aria-label="Ghi nhanh một việc vào Hộp việc"
-                  autoComplete="off"
-                  maxLength={200}
-                  onChange={(e) => setCap(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (!isRealEnter(e)) return;
-                    e.preventDefault();
-                    submitCap();
-                  }}
-                />
-                {cap.trim() && (
-                  <Button variant="text" onClick={submitCap}>
-                    Thêm
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
-          {optsOpen && (
-            <div className="fcv-panel">
-              {dangChay && (
-                <>
-                  {!isBrk && (
-                    <button type="button" className="fcv-trow go" disabled={!canExtend(run!)} onClick={plus}>
-                      <span className="tx">{`+${EXTRA_MIN} phút`}</span>
-                      <Icon name="plus" />
-                    </button>
-                  )}
-                  <button type="button" className="fcv-trow go" aria-haspopup="dialog" onClick={() => setAmOpen(true)}>
-                    <span className="tx">Âm thanh nền{amName ? ` · ${amName}` : ''}</span>
-                    <Icon name="chevR" />
-                  </button>
-                </>
-              )}
-              <TickRow text="Chuông báo khi xong phiên" sub="Cả phiên làm và phiên nghỉ" on={chimeOn} onToggle={toggleChime} />
-              <TickRow text="Tự nghỉ sau 10 giây" sub="Hết giờ làm thì tự chuyển sang nghỉ" on={autoBreak} onToggle={toggleAutoBreak} />
-              {!dangChay && <TickRow text="Không gian yên tĩnh" sub="Ẩn thanh bên, Esc để thoát" on={zen} onToggle={() => setZen((z) => !z)} />}
-            </div>
-          )}
-
           <div className="fcv-info">
-            <button type="button" className="ln" aria-expanded={sessOpen} aria-label="Xem các phiên hôm nay" onClick={() => setSessOpen((o) => !o)}>
+            <BangNho
+              open={sessOpen}
+              onOpen={setSessOpen}
+              title="Các phiên hôm nay"
+              nut={
+                <button type="button" className="ln" aria-label="Xem các phiên hôm nay">
               <span className="k">Hôm nay</span>
               <span className="v">
                 {stats.total}<span className="of"> / {goal} phút</span>
@@ -770,10 +758,11 @@ export function FocusView() {
               <span className="pb" aria-hidden="true">
                 <i style={{ width: `${goalPct}%` }} />
               </span>
-              <Icon name={sessOpen ? 'chevU' : 'chevD'} />
+              <Icon name="chevU" />
             </button>
-            {sessOpen &&
-              (stats.list.length ? (
+              }
+            >
+              {stats.list.length ? (
                 <ul className="sess">
                   {stats.list.map((s) => (
                     <li key={s.id}>
@@ -785,7 +774,8 @@ export function FocusView() {
                 </ul>
               ) : (
                 <p className="sess-empty">Chưa có phiên nào hôm nay.</p>
-              ))}
+              )}
+            </BangNho>
             {next ? (
               <button type="button" className="ln nx" aria-label={`Tập trung việc tiếp theo: ${next.title}`} aria-disabled={active} onClick={() => pickNext(next)}>
                 <span className="k">Tiếp theo</span>

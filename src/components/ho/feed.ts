@@ -38,6 +38,8 @@ export interface HoHit {
   w: number;
   h: number;
   show: boolean;
+  /** đang đổi chỗ: tạm cất giờ và tên để không lướt đè lên nhau */
+  di?: boolean;
 }
 
 /** Trang Hôm nay và Tập trung ghi vào đây, lớp cảnh của khung ứng dụng (LakeScene) đọc và vẽ. Không lưu. */

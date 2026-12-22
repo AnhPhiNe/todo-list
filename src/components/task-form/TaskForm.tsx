@@ -76,6 +76,7 @@ export interface NewInit {
 /** Bỏ bản nháp việc mới còn giữ trong bộ nhớ (dùng cho test). */
 export function clearTaskFormDraft() {
   keptDraft = null;
+  suaDo.clear();
 }
 
 export function addTaskFromForm(n: NewTask): string {
@@ -146,6 +147,8 @@ interface Kept {
   repeat?: RepeatRule;
 }
 let keptDraft: Kept | null = null;
+/** Phần đang sửa dở của từng việc; mở lại thì trộn với bản mới nhất trong kho như khi form vẫn mở. */
+const suaDo = new Map<string, { base: TaskDraft; edited: TaskDraft; repeat?: RepeatRule }>();
 
 interface Common {
   onClose: () => void;
@@ -222,7 +225,9 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
   const slot = createProps?.slot;
   const [restored] = useState(() => (createProps && !createProps.initial && keptDraft && keptDraft.inbox === !slot ? keptDraft : null));
+  const [dangSua] = useState(() => (editProps && !schedule ? suaDo.get(task.id) : undefined));
   const [{ base, edited }, setEdit] = useState(() => {
+    if (dangSua) return { base: dangSua.base, edited: dangSua.edited };
     if (restored) return { base: latest, edited: restored.draft };
     if (schedule) {
       return { base: latest, edited: { ...latest, date: schedule.date, time: schedule.start === undefined ? '' : fmtClock(schedule.start), later: false } };
@@ -265,7 +270,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const dong = useMemo(() => (edit ? [] : splitLines(raw)), [edit, raw]);
   const nhieu = dong.length > 1;
 
-  const [newRepeat, setNewRepeat] = useState<RepeatRule | undefined>(restored?.repeat);
+  const [newRepeat, setNewRepeat] = useState<RepeatRule | undefined>(restored?.repeat ?? dangSua?.repeat);
   const [untilText, setUntilText] = useState(() => restored?.repeat?.until ? dmy(restored.repeat.until) : '');
   const [when, setWhen] = useState<When>(() => whenOf(draft.date));
   const [dateText, setDateText] = useState(() => dmy(draft.date));
@@ -414,6 +419,18 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   }, [edit]);
   const cancel = () => {
     discard.current = true;
+    onClose();
+  };
+  // sửa việc: chạm ra ngoài hoặc Esc khi đang sửa dở thì giữ lại; Lưu, Hủy, ✕ thì bỏ
+  useEffect(() => {
+    if (dangSua) suaDo.delete(task.id); // đã nạp vào form: Lưu, Hủy, ✕ không cần dọn thêm
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const dongTam = () => {
+    if (edit && !schedule && (JSON.stringify(edited) !== JSON.stringify(base) || newRepeat !== undefined)) {
+      suaDo.set(task.id, { base, edited, repeat: newRepeat });
+      useStore.getState().say('Đã giữ phần đang sửa. Mở lại để sửa tiếp.');
+    }
     onClose();
   };
 
@@ -1214,7 +1231,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       tall
       title={heading}
       className={'tf-sheet' + (slot ? ' tf-cal' : '') + ' tf-new'}
-      onClose={onClose}
+      onClose={dongTam}
       onCloseButton={cancel}
       initialFocus={edit && mobile ? bodyRef : titleRef}
       footer={footer}

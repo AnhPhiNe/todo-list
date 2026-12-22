@@ -21,7 +21,8 @@ import { Don } from './Don';
 import { Head } from './Head';
 import { ManageLabels } from './ManageLabels';
 import { Pending } from './Pending';
-import { choDat, GIO_PX, Side, useLichNho, type ChoDat, type MucKeo } from './Side';
+import { choDat, hetCho, GIO_PX, Side, useLichNho, type ChoDat, type MucKeo } from './Side';
+import { viTriThe } from './viTriThe';
 import { useHop } from './useHop';
 import './hop-viec.css';
 
@@ -90,7 +91,13 @@ export function HopViecPage() {
         else patchTask(t.id, { status: 'inbox', date: undefined, start: undefined }, `Đã bỏ giờ “${t.title}”, việc về lại Hộp việc`);
         return;
       }
-      if (!cho || (t.status === 'scheduled' && t.date === lich.date && t.start === cho.start && t.duration === cho.duration)) return;
+      if (!cho) {
+        // thả vào lịch mà hết chỗ thì nói lý do; thả lại danh sách là đổi ý, không cần báo
+        const het = hetCho(lich, m);
+        if (het && !document.elementFromPoint(p.x, p.y)?.closest('.hv-main')) useStore.getState().say(het);
+        return;
+      }
+      if (t.status === 'scheduled' && t.date === lich.date && t.start === cho.start && t.duration === cho.duration) return;
       if (m.kieu === 'dai') return dat(t, cho, `Đã đổi “${t.title}” thành ${fmtDuration(cho.duration)}`);
       if (m.kieu === 'xep') hoaRoi(p.x, p.y, 8);
       setVua(t.id);
@@ -98,6 +105,8 @@ export function HopViecPage() {
     },
     onCancel: () => { thoiKeo(); daKeo.current = false; },
   });
+  // lời trên thẻ đang kéo khi chỗ này không thả được
+  const nhac = keo.drag && tren === null ? hetCho(lich, keo.drag.item) ?? (keo.drag.item.kieu !== 'doi' ? null : keo.drag.item.t.date === lich.date ? 'Thả ở đây thì giữ giờ cũ' : 'Kéo xuống lịch để chọn giờ') : null;
   const batKeo = (e: PointerEvent, m: MucKeo) => {
     daKeo.current = false;
     keo.begin(e, m);
@@ -233,7 +242,7 @@ export function HopViecPage() {
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}
       </div>
       {!mobile && view === 'list' && <Side h={h} lich={lich} onNgay={setNgay} keo={keo.drag?.item ?? null} tren={tren} vua={vua} onKeo={batKeo} onPhim={phimKhoi} onMo={(id) => { if (!daKeo.current) setEditId(id); }} cuonRef={cuonRef} />}
-      {keo.drag && tren === null && createPortal(<div className="hv-ghost" style={{ left: keo.drag.point.x + 12, top: keo.drag.point.y + 10 }}>{keo.drag.item.t.title}{boGio && <small>Thả để bỏ giờ</small>}</div>, document.body)}
+      {keo.drag && tren === null && createPortal(<div className="hv-ghost" style={viTriThe(keo.drag.point)}>{keo.drag.item.t.title}{(boGio || nhac) && <small>{boGio ? 'Thả để bỏ giờ' : nhac}</small>}</div>, document.body)}
       {xem === 'cho' && view === 'list' && h.isSelecting && <BulkBar h={h} />}
 
       <TaskMenuSheet task={menuTask} onClose={() => setMenuId(null)} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onDetail={(t) => setEditId(t.id)} />

@@ -1,4 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactElement } from 'react';
+import { BangChon, BangNho } from '../../ui/BangNho';
+import { MAU_TT } from './mau';
 import { dayLabel, draftDiffers, draftHasText, entryQuote, listEntries, MOODS, moodDef } from '../../lib/journal';
 import { fromIso, toIso, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import type { Drafts } from '../../store/journal';
@@ -156,32 +158,28 @@ export function PastColumn({ entries, drafts, today, selected, peek, onPeek, fil
       <section className="vSec" aria-label="Các ngày trước">
         <div className="vSecHd">
           <h2>Các ngày trước</h2>
-          <button type="button" className="vLink nkFilt" aria-expanded={filtOpen} onClick={() => setFiltOpen((v) => !v)}>
-            {filter === null ? 'Lọc' : `Lọc · ${MOODS[filter].name}`}
-          </button>
-        </div>
-        {filtOpen && (
-          <div className="nkTags" role="group" aria-label="Lọc theo tâm trạng">
-            <button type="button" aria-pressed={filter === null} className={filter === null ? 'on' : ''} onClick={() => onFilter(null)}>
-              Tất cả{filter === null ? ' ✓' : ''}
-            </button>
-            {MOODS.map((m, i) => (
-              <button
-                key={m.name}
-                type="button"
-                aria-pressed={filter === i}
-                aria-label={`Lọc ngày ${m.name}, ${counts[i]} ngày`}
-                className={filter === i ? 'on' : ''}
-                style={{ '--c': `var(--m${i})` } as CSSProperties}
-                onClick={() => onFilter(filter === i ? null : i)}
-              >
-                <i className="dot" />
-                {m.name}
-                {filter === i ? ' ✓' : ''}
+          <BangNho
+            open={filtOpen}
+            onOpen={setFiltOpen}
+            title="Lọc theo tâm trạng"
+            rong={280}
+            canh="phai"
+            nut={
+              <button type="button" className="vLink nkFilt">
+                {filter === null ? 'Lọc' : `Lọc · ${MOODS[filter].name}`}
               </button>
-            ))}
-          </div>
-        )}
+            }
+          >
+            <BangChon
+              items={[{ id: '', name: 'Tất cả' }, ...MOODS.map((m, i) => ({ id: String(i), name: m.name, color: MAU_TT[i], so: counts[i] }))]}
+              value={filter === null ? '' : String(filter)}
+              onPick={(id) => {
+                onFilter(id === '' ? null : Number(id));
+                setFiltOpen(false);
+              }}
+            />
+          </BangNho>
+        </div>
         {shown.length > 0 && (
           <ul className="vRows">
             {shown.map((it) => {

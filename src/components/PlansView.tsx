@@ -109,6 +109,7 @@ export function PlansView({ variant }: { variant: Variant }) {
                     ? `Hôm nay bạn đã dùng hết ${limit} lượt. Lượt mới có lúc 0 giờ.`
                     : `Mỗi ngày ${limit} lượt miễn phí, làm mới lúc 0 giờ.`}
                 </p>
+                <p className="pl-sub">Trợ lý chỉ hỏi lại cho rõ thì không tính lượt, tối đa 2 lần mỗi ngày.</p>
                 {reserve > 0 && <p className="pl-sub m-num">Thêm {reserve} lượt dự phòng, không hết hạn.</p>}
               </>
             )}
@@ -264,11 +265,11 @@ export function PlansView({ variant }: { variant: Variant }) {
       </details>
 
       <p className="pl-hint" style={{ paddingTop: 10 }}>
-        <a href="/chinh-sach-rieng-tu" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+        <a href="/chinh-sach-rieng-tu" className="pl-luat">
           Chính sách riêng tư
         </a>
-        {' · '}
-        <a href="/dieu-khoan" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+        {' '}
+        <a href="/dieu-khoan" className="pl-luat">
           Điều khoản
         </a>
       </p>

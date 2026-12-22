@@ -59,10 +59,10 @@ function Ghost({ pv }: { pv: Pv }) {
           {pv.k === 'rz' ? ` · ${fmtDuration(pv.duration!)}` : ''}
         </b>
         <small>{pv.title}</small>
-        {hit && (
+        {(hit || pv.qua) && (
           <span className="ghostTip">
             <Icon name="flag" />
-            {`Đè lên “${hit.title}”`}
+            {hit ? `Đè lên “${hit.title}”` : 'Giờ này đã qua'}
           </span>
         )}
       </>

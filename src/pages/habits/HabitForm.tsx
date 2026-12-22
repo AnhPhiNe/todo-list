@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { useNhap } from '../../lib/giuNhap';
 import { CauViec, OBuoc, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from '../../components/task-form/moi';
 import { LabelSwatches } from '../../components/task-form/parts';
 import { Icon } from '../../components/Icon';
@@ -62,13 +63,22 @@ export function Gap({ ten, tom, mo, onToggle, children }: { ten: string; tom?: s
 
 /** Form Thói quen mới / Sửa. Tạo mới thì gõ một câu là đủ ("Đọc sách 4 buổi một tuần 9h tối"); Enter lưu, Esc đóng. */
 export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialName, onSubmit, onDelete, onClose }: Props) {
-  const [raw, setRaw] = useState(habit?.name ?? initialName ?? '');
-  const [labelId, setLabelId] = useState(habit?.labelId ?? defaultLabelId);
+  const nhap = useNhap(`thoi-quen:${habit?.id ?? 'moi'}:${initialName ?? ''}`, () => ({
+    raw: habit?.name ?? initialName ?? '',
+    labelId: habit?.labelId ?? defaultLabelId,
+    nenBuoi: habit?.perWeek ?? 5,
+    nenGio: habit ? (habit.at ?? '') : '07:00',
+    tay: { buoi: false, gio: false },
+    goalId: habit && goals ? (goalOfHabit(habit, goals)?.id ?? '') : '',
+  }));
+  const { dau } = nhap;
+  const [raw, setRaw] = useState(dau.raw);
+  const [labelId, setLabelId] = useState(dau.labelId);
   // giá trị chạm tay chọn; câu gõ nhắc tới thì câu thắng, cho tới khi chạm lại
-  const [nenBuoi, setNenBuoi] = useState(habit?.perWeek ?? 5);
-  const [nenGio, setNenGio] = useState(habit ? (habit.at ?? '') : '07:00');
-  const [tay, setTay] = useState({ buoi: false, gio: false });
-  const [goalId, setGoalId] = useState(() => (habit && goals ? (goalOfHabit(habit, goals)?.id ?? '') : ''));
+  const [nenBuoi, setNenBuoi] = useState(dau.nenBuoi);
+  const [nenGio, setNenGio] = useState(dau.nenGio);
+  const [tay, setTay] = useState(dau.tay);
+  const [goalId, setGoalId] = useState(dau.goalId);
   const [goalOpen, setGoalOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
@@ -110,6 +120,7 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
     if (!habit && !cau.ten) return;
     const r = onSubmit({ name: cau.ten, labelId, perWeek, at: chuanGio(at), ...(goalChoices.length ? { goalId: goalId || null } : {}) });
     if (r.ok) {
+      nhap.bo();
       if (!habit) thaXuongHo(vatRef.current);
       return;
     }
@@ -128,7 +139,14 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
       tall
       title={habit ? 'Sửa thói quen' : 'Thói quen mới'}
       className="tf-sheet tf-new"
-      onClose={onClose}
+      onClose={() => {
+        nhap.giu({ raw, labelId, nenBuoi, nenGio, tay, goalId });
+        onClose();
+      }}
+      onCloseButton={() => {
+        nhap.bo();
+        onClose();
+      }}
       initialFocus={nameRef}
       tren={<VatForm qua={cau.ten ? 0.6 + cau.doan.length * 0.2 : 0} vatRef={vatRef} />}
       footer={

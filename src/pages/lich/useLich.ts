@@ -88,6 +88,8 @@ export interface Pv {
   start?: number;
   duration?: number;
   hit: Ev[];
+  /** cả khung giờ đã trôi qua (vẫn thả được, để ghi lại việc đã làm) */
+  qua?: boolean;
   rect?: { left: number; width: number; top: number; height: number };
   canOut?: boolean;
   /** lý do không đưa ra ngoài lưới được (việc lặp, thói quen) */
@@ -549,12 +551,24 @@ export function useLich() {
   const compute = (item: DragItem, p: DragPoint): Pv | null => {
     const { data: d, view: v, mobile: mb, early: er } = L.current;
     const els = document.elementsFromPoint(p.x, p.y);
-    const col = els.find((e) => (e as HTMLElement).classList?.contains('col')) as HTMLElement | undefined;
+    // trỏ vào dải thu gọn giờ sớm, giờ khuya ở hai đầu lưới thì tính là cột ngày ngay trên hoặc dưới nó, lấy giờ sát mép
+    const trongLuoi = els.some((e) => e.classList?.contains('gScroll'));
+    const dung = els.find((e) => e.classList?.contains('col'));
+    const col = (dung ??
+      (trongLuoi
+        ? [...document.querySelectorAll('.pg-lich .gScroll .col[data-day]')].find((e) => {
+            const o = e.getBoundingClientRect();
+            return p.x >= o.left && p.x < o.right;
+          })
+        : undefined)) as HTMLElement | undefined;
     const task = 'id' in item ? d.tasks.find((t) => t.id === item.id) : undefined;
     const title = item.k === 'new' ? 'Việc mới' : (task?.title ?? '');
     const color = item.k === 'new' ? '#ffd2a1' : labelOf(task?.labelId ?? 'canhan').color;
     const base = { k: item.k, title, color, point: p, hit: [] as Ev[] };
-    const minAt = (c: HTMLElement) => +(c.dataset.from ?? 360) + (p.y - c.getBoundingClientRect().top) / +(c.dataset.ppm ?? 1.25);
+    const minAt = (c: HTMLElement) => {
+      const o = c.getBoundingClientRect();
+      return +(c.dataset.from ?? 360) + ((!dung && c === col ? Math.max(o.top, Math.min(o.bottom, p.y)) : p.y) - o.top) / +(c.dataset.ppm ?? 1.25);
+    };
     const rectOf = (c: HTMLElement, start: number, duration: number) => {
       const r = c.getBoundingClientRect();
       const ppm = +(c.dataset.ppm ?? 1.25);
@@ -572,7 +586,9 @@ export function useLich() {
       const date = col.dataset.day as IsoDate;
       const start = Math.max(0, Math.min(1440 - task.duration, snapMinutes(minAt(col) - grab)));
       const hit = hitsAt(blockedOnLatest(date), { id: task.id, date, start, duration: task.duration });
-      return { ...base, date, start, duration: task.duration, hit, rect: rectOf(col, start, task.duration), canOut };
+      const { td: homNay, now: luc } = L.current;
+      const qua = date < homNay || (date === homNay && start + task.duration <= luc);
+      return { ...base, date, start, duration: task.duration, hit, qua, rect: rectOf(col, start, task.duration), canOut };
     }
     if (item.k === 'rz') {
       if (!task?.date || task.start === undefined) return null;

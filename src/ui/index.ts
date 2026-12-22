@@ -1,4 +1,5 @@
 export { Avatar } from './Avatar';
+export { BangChon, BangNho } from './BangNho';
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { DayMark } from './DayMark';
 export { Field, Input, Textarea } from './Field';

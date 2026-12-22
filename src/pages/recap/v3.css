@@ -7,7 +7,7 @@
   .pg-stats .vBar{flex:1;min-width:0;gap:0 22px;margin:0 0 16px}
   .pg-stats .vPanel{flex:1 1 100%}
 }
-.v2pg .vNav .ar{width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;color:#fff8ee;border-radius:10px}
+.v2pg .vNav .ar{width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;color:#fff8ee;border-radius:10px}
 .v2pg .vNav .ar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .v2pg .vNav .ar:disabled{color:#fff8ee;opacity:.28}
 .pg-stats .vNav{gap:2px;margin-left:0}
