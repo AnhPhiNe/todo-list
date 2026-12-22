@@ -77,7 +77,7 @@ describe('lịch', () => {
     ];
     expect(untimedOf(tasks, td).map((t) => t.id)).toEqual(['u1']);
     // 23:30 tối hôm nay: hết giờ sinh hoạt (<= 22:00) -> tự gợi ý ngày mai từ 08:00
-    const res = smartSlotOptions(tasks, [], td, td, 23 * 60 + 30, 60);
+    const res = smartSlotOptions(tasks, td, td, 23 * 60 + 30, 60);
     expect(res.date).toBe('2026-12-10');
     expect(res.fallback).toBe(true);
     expect(res.starts[0]).toBe(480);

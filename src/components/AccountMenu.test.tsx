@@ -51,8 +51,8 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     fireEvent.click(btn);
     expect(btn).toHaveAttribute('aria-expanded', 'true');
     const items = screen.getAllByRole('menuitem').map((e) => e.textContent);
-    expect(items).toEqual(['Bật tiếng sóng', 'Cài đặt', 'Góp ý', 'Hỗ trợ, báo lỗi gấp', 'Đăng xuất']);
-    expect(screen.getByRole('menuitem', { name: 'Bật tiếng sóng' })).toHaveFocus();
+    expect(items).toEqual(['Lượt Trợ lý62 lượt', 'Bật tiếng sóng', 'Cài đặt', 'Góp ý', 'Hỗ trợ, báo lỗi gấp', 'Đăng xuất']);
+    expect(screen.getByRole('menuitem', { name: /Lượt Trợ lý/ })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(btn).toHaveFocus();
@@ -64,18 +64,20 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tài khoản Minh Anh/ }));
     const menu = screen.getByRole('menu');
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(screen.getByRole('menuitem', { name: 'Cài đặt' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Bật tiếng sóng' })).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
     expect(screen.getByRole('menuitem', { name: 'Đăng xuất' })).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'Home' });
-    expect(screen.getByRole('menuitem', { name: 'Bật tiếng sóng' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: /Lượt Trợ lý/ })).toHaveFocus();
   });
 
-  it('không còn mục Gói và lượt (bản beta miễn phí, chốt 20/12)', () => {
+  it('mục Lượt Trợ lý điều hướng tới /goi và đóng menu', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Tài khoản Minh Anh/ }));
-    expect(screen.queryByRole('menuitem', { name: /Gói và lượt/ })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Lượt Trợ lý/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/goi');
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('Cài đặt, Góp ý và Báo lỗi gấp gọi đúng hành động', () => {
@@ -118,7 +120,7 @@ describe('Thẻ tài khoản ở thanh bên', () => {
 
   it('thanh bên không còn chip lượt, nút Cài đặt và Góp ý rời nhau', () => {
     render(<MemoryRouter><Rail onAsk={() => {}} onSettings={() => {}} /></MemoryRouter>);
-    expect(screen.queryByRole('link', { name: /Gói và lượt/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Lượt Trợ lý/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Góp ý' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cài đặt' })).toBeNull();
   });

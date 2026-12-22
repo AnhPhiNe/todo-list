@@ -1,4 +1,3 @@
-import type { BusyBlock } from '../lib/calendar';
 import { addDays, diffDays, startOfWeek, weekday, WEEKDAY_LONG, WEEKDAY_SHORT, type IsoDate } from '../lib/time';
 import { MAX_SERIES_TITLE, type AppData, type RepeatRule, type Task, type TaskSeries } from './types';
 
@@ -452,7 +451,7 @@ export function stopSeriesFrom(data: AppData, seriesId: string, from: IsoDate): 
  * có buổi theo mẫu được thêm vào `skipped`. Bản ghi buổi chưa xong có ngày gốc và ngày đang xếp đều trong khoảng nghỉ bị bỏ, kể
  * cả buổi đã sửa riêng (đổi giờ, đổi tên): người dùng đã nói cả khoảng đó nghỉ. Giữ nguyên buổi đã xong, buổi đã dời ra ngoài
  * khoảng nghỉ và buổi đã gỡ khỏi lịch (Để sau, Hộp việc) vì người dùng đã tự xử lý riêng buổi đó; ngày của chúng không thêm vào
- * `skipped`. Khớp _skip_days ở agent/app/tools.py. Không có buổi nào để nghỉ thì trả nguyên dữ liệu.
+ * `skipped`. Khớp _skip_days ở agent/app/tools/series.py. Không có buổi nào để nghỉ thì trả nguyên dữ liệu.
  */
 export function skipSeriesDates(data: AppData, seriesId: string, ranges: ReadonlyArray<readonly [IsoDate, IsoDate]>): AppData {
   const source = data.taskSeries?.find((s) => s.id === seriesId);
@@ -471,12 +470,12 @@ export function skipSeriesDates(data: AppData, seriesId: string, ranges: Readonl
   };
 }
 
-export function recurrenceConflict(data: AppData, date: IsoDate, start: number, duration: number, busy: readonly BusyBlock[] = [], ignoreTaskId?: string): string | undefined {
-  return recurrenceConflicts(data, date, start, duration, busy, ignoreTaskId)[0];
+export function recurrenceConflict(data: AppData, date: IsoDate, start: number, duration: number, ignoreTaskId?: string): string | undefined {
+  return recurrenceConflicts(data, date, start, duration, ignoreTaskId)[0];
 }
 
-/** Mọi khối trùng giờ (tên việc, tên chuỗi, hoặc 'Google Calendar'), để so với các chỗ trùng người dùng đã chấp nhận. */
-export function recurrenceConflicts(data: AppData, date: IsoDate, start: number, duration: number, busy: readonly BusyBlock[] = [], ignoreTaskId?: string): string[] {
+/** Mọi khối trùng giờ (tên việc hoặc tên chuỗi), để so với các chỗ trùng người dùng đã chấp nhận. */
+export function recurrenceConflicts(data: AppData, date: IsoDate, start: number, duration: number, ignoreTaskId?: string): string[] {
   const overlaps = (other: number, length: number) => start < other + length && other < start + duration;
   const occupied = new Set<string>();
   const out: string[] = [];
@@ -489,6 +488,5 @@ export function recurrenceConflicts(data: AppData, date: IsoDate, start: number,
     if (!occupied.has(series.id) && `${series.id}:${date}` !== ignoreTaskId && seriesOccursOn(series, date)
         && series.start !== undefined && overlaps(series.start, series.duration)) out.push(series.title);
   }
-  if (busy.some((block) => block.date === date && overlaps(block.start, block.duration))) out.push('Google Calendar');
   return out;
 }

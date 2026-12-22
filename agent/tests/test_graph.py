@@ -8,9 +8,12 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langgraph.types import Command
 
 from app import main
-from app.graph import _fit_messages, build_graph, final_text, guard_ops, text_of
-from app.llm import ScriptedModel
+from app.graph import build_graph
+from app.guard import guard_ops
+from app.history import final_text, text_of
+from app.messages import _fit_messages
 from app.schemas import Op
+from tests.scripted_model import ScriptedModel
 
 TOMORROW = "2026-11-23"
 
@@ -54,8 +57,28 @@ async def test_vong_lap_de_xuat_roi_cho_duyet(snap):
     assert not st.next and st.values["decisions"] == [{"op_id": "op1", "accept": True}]
 
 
+@pytest.mark.parametrize("keep", [False, True], ids=["bo-het", "bo-mot-phan"])
+async def test_buoc_kiem_cuoi_bo_de_xuat_thi_noi_them_vao_cau_tra_loi(snap, monkeypatch, keep):
+    """Câu trả lời do mô hình viết trước khi mã kiểm lại: bỏ đề xuất nào thì nối một dòng lưu ý vào đúng câu đó, không nhân đôi."""
+    import app.graph as graph
+
+    def dropping(snapshot, ops):
+        return (ops[:1] if keep else []), ["Bỏ đề xuất “x”: lỗi"]
+
+    monkeypatch.setattr(graph, "guard_ops", dropping)
+    model = ScriptedModel(xep_t1_script())
+    g = build_graph(model)
+    cfg = {"configurable": {"thread_id": f"drop-{keep}"}}
+    await g.ainvoke(start(snap), cfg)
+    st = await g.aget_state(cfg)
+    replies = [m for m in st.values["messages"] if isinstance(m, AIMessage) and not m.tool_calls]
+    note = graph.DROPPED_SOME_TEXT if keep else graph.DROPPED_ALL_TEXT
+    assert len(replies) == 1 and replies[0].content.endswith(note) and replies[0].content.startswith("Mình đề xuất xếp")
+    assert len(st.values["ops"]) == (1 if keep else 0) and (st.next == ("approve",)) == keep
+
+
 async def test_chi_doc_thi_khong_cho_duyet(snap):
-    model = ScriptedModel([AIMessage("", tool_calls=[call("get_focus_stats", {"days": 7})]), AIMessage("Tuần này bạn tập trung khá đều.")])
+    model = ScriptedModel([AIMessage("", tool_calls=[call("get_review", {"days": 7})]), AIMessage("Tuần này bạn tập trung khá đều.")])
     g = build_graph(model)
     cfg = {"configurable": {"thread_id": "b"}}
     await g.ainvoke(start(snap, "Tuần này mình tập trung thế nào?"), cfg)
@@ -81,13 +104,28 @@ async def test_loi_cong_cu_tra_ve_de_mo_hinh_tu_sua(snap):
 
 
 async def test_gioi_han_so_buoc(snap):
-    loop = [AIMessage("", tool_calls=[call("get_habits", {}, i)]) for i in range(10)]
+    loop = [AIMessage("", tool_calls=[call("get_review", {}, i)]) for i in range(10)]
     g = build_graph(ScriptedModel(loop), max_steps=3)
     cfg = {"configurable": {"thread_id": "d"}}
     await g.ainvoke(start(snap), cfg)
     st = await g.aget_state(cfg)
     assert st.values["steps"] == 3
     assert "nhiều bước hơn" in final_text(st.values["messages"])
+
+
+async def test_mo_hinh_dung_ma_khong_viet_cau_tra_loi_thi_co_cau_du_phong(snap):
+    """Mô hình kết thúc bằng câu trả lời rỗng: có đề xuất thì nói đã soạn đề xuất, không có thì nhờ nhắn lại."""
+    script = xep_t1_script()[:-1] + [AIMessage("")]
+    g = build_graph(ScriptedModel(script))
+    cfg = {"configurable": {"thread_id": "rong"}}
+    await g.ainvoke(start(snap), cfg)
+    st = await g.aget_state(cfg)
+    assert st.next == ("approve",) and "đã soạn 1 đề xuất" in final_text(st.values["messages"])
+    g = build_graph(ScriptedModel([AIMessage("")]))
+    cfg = {"configurable": {"thread_id": "rong2"}}
+    await g.ainvoke(start(snap), cfg)
+    st = await g.aget_state(cfg)
+    assert not st.next and "nhắn lại" in final_text(st.values["messages"])
 
 
 def test_guard_bo_de_xuat_sai(snap):
@@ -123,8 +161,21 @@ def sse_events(text):
     return out
 
 
+def test_app_cu_gui_kem_anh_bi_tu_choi_ro_rang_truoc_khi_goi_mo_hinh(snap):
+    """App bản cũ còn gửi kèm ảnh: không bỏ ảnh trong im lặng rồi trả lời như không có ảnh; báo rõ, không gọi mô hình."""
+    model = ScriptedModel([AIMessage("không được gọi")])
+    main.app.state.graph = main.build_agent_graph(model)
+    body = {
+        "message": "Thêm lịch từ ảnh này",
+        "snapshot": json.loads(snap.model_dump_json(by_alias=True)),
+        "image": "data:image/jpeg;base64,AAAA",
+    }
+    r = TestClient(main.app).post("/agent/chat", json=body)
+    assert r.status_code == 422 and r.json()["code"] == "image_unsupported" and not model.seen
+
+
 def test_api_chat_va_duyet(snap):
-    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
     client = TestClient(main.app)
     body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
     r = client.post("/agent/chat", json=body)
@@ -148,16 +199,16 @@ def test_api_tu_choi_du_lieu_sai(snap):
 
 
 def test_luot_xong_hoac_qua_han_bi_xoa_khoi_bo_nho(snap):
-    from app.llm import ScriptedModel as SM
+    from tests.scripted_model import ScriptedModel as SM
 
-    main.app.state.graph = build_graph(SM([AIMessage("Chào bạn!")]))
+    main.app.state.graph = main.build_agent_graph(SM([AIMessage("Chào bạn!")]))
     client = TestClient(main.app)
     body = {"message": "Chào", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
     final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
     saver = main.app.state.graph.checkpointer
     assert not saver.storage.get(final["thread_id"])  # lượt không chờ duyệt: xóa ngay
     # lượt chờ duyệt quá hạn bị dọn khi có lượt mới
-    main.app.state.graph = build_graph(SM(xep_t1_script() + [AIMessage("ok")]))
+    main.app.state.graph = main.build_agent_graph(SM(xep_t1_script() + [AIMessage("ok")]))
     final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
     assert final["thread_id"] in main.pending_threads
     main._purge_expired(main.app.state.graph, now=main.pending_threads[final["thread_id"]] + main.PENDING_TTL_S + 1)
@@ -212,7 +263,7 @@ async def test_huy_luong_sse_xoa_checkpointer_va_van_cong_token(snap):
 
 def test_api_resume_het_han_khoa_dong_thoi_va_gioi_han_luot(snap):
     main.limiter._storage.reset()
-    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
     client = TestClient(main.app)
     try:
         body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
@@ -249,8 +300,8 @@ def test_fit_messages_cat_lich_su_va_tool_cu_giu_luot_hien_tai():
     cur_h = HumanMessage("câu hiện tại")
     call_1 = AIMessage("", tool_calls=[call("get_tasks", {}, 1)])
     tool_1 = ToolMessage(content=json.dumps({"tasks": [{"title": "x" * 2500}]}), tool_call_id="c1", name="get_tasks")
-    call_2 = AIMessage("", tool_calls=[call("get_habits", {}, 2)])
-    tool_2 = ToolMessage(content=json.dumps({"habits": ["h1"]}), tool_call_id="c2", name="get_habits")
+    call_2 = AIMessage("", tool_calls=[call("get_review", {}, 2)])
+    tool_2 = ToolMessage(content=json.dumps({"habits": ["h1"]}), tool_call_id="c2", name="get_review")
 
     # Cắt lịch sử cũ trước để giữ lại câu hỏi và vòng công cụ hiện tại
     trimmed_hist = _fit_messages(sys_msg, [old_h, old_a, cur_h], max_input_bytes=1200, overhead_bytes=0)
@@ -267,7 +318,7 @@ def test_fit_messages_cat_lich_su_va_tool_cu_giu_luot_hien_tai():
 def test_chat_records_stage_times_and_client_approval(snap, monkeypatch):
     recorded = []
     monkeypatch.setattr(main, "record_event", lambda _, event: recorded.append(event))
-    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
     client = TestClient(main.app)
     body = {"message": "Xếp việc sửa lỗi", "snapshot": snap.model_dump(by_alias=True)}
     response = client.post("/agent/chat", json=body)
@@ -286,3 +337,18 @@ def test_chat_records_stage_times_and_client_approval(snap, monkeypatch):
         },
     )
     assert recorded[-1]["apply_ms"] == 7 and recorded[-1]["proposal_ms"] == 1500
+
+
+def test_duyet_gan_ket_qua_vao_vet_cua_luot(snap, monkeypatch):
+    """Lượt có đề xuất nhớ mã vết gốc; bước duyệt gắn kết quả vào đúng mã đó rồi quên mã khi xong."""
+    sent = []
+    monkeypatch.setattr(main, "record_decision", lambda run_id, accepted, total, applied: sent.append((run_id, accepted, total, applied)))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
+    client = TestClient(main.app)
+    body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
+    final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
+    run_id = main.thread_runs[final["thread_id"]]
+    decisions = [{"op_id": "op1", "accept": True, "applied": True}]
+    assert client.post("/agent/resume", json={"thread_id": final["thread_id"], "decisions": decisions}).json()["ok"]
+    assert sent == [(run_id, 1, 1, 1)]
+    assert final["thread_id"] not in main.thread_runs

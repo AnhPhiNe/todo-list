@@ -1,5 +1,5 @@
 import { CONSENT_KEY, hasConsent } from './agentConsent';
-import { chat, resume, warmAgent, type AgentOp, type ChatTurn, type ConfirmRecord } from './agentClient';
+import { chat, resume, warmAgent, type AgentOp, type ChatTurn } from './agentClient';
 import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, reviewContext, sharedEntity, splitAlreadyApplied } from './agentOps';
 import { UNVERIFIED_APPLY, UNVERIFIED_UNDO, expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
 import { buildSnapshot } from './agentSnapshot';
@@ -11,17 +11,14 @@ import { useStore } from '../store/store';
 import { workspaceAccount, workspaceKey } from '../store/workspace';
 import type { AppData } from '../store/types';
 import type { IsoDate } from './time';
-import { currentGoogleBusy } from './googleCalendar';
-import { recordAppliedReplan } from './betaInterest';
 import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
-import { DEFAULT_IMAGE_PROMPT, IMAGE_HISTORY_MARKER } from './imageAttach';
 import { createTokenBuffer } from './tokenBuffer';
 
 /** Hành động của Trợ lý dùng chung cho trang Trợ lý, khung trượt, Ctrl K và các nút trong app (không phụ thuộc React). */
 
 export { CONSENT_KEY, hasConsent };
 
-export function giveConsent(): void {
+function giveConsent(): void {
   try {
     localStorage.setItem(workspaceKey(CONSENT_KEY), '1');
   } catch {
@@ -65,26 +62,9 @@ export function resetAgentWorkspace() {
   useAssistant.getState().setPanel(false);
 }
 
-/**
- * Câu hỏi chờ xác nhận còn mở: chỉ của câu trả lời mới nhất (không lỗi), và thẻ của nó (nếu có) chưa được duyệt hay bỏ qua.
- * Có câu trả lời mới hơn, hoặc thẻ đã quyết, thì một lời "Có" không còn gắn với câu hỏi đó.
- */
-export function openConfirm(msgs: readonly Msg[], m: Msg): ConfirmRecord | undefined {
-  if (!m.confirm || m.error || msgs.filter((x) => x.role === 'assistant').at(-1)?.id !== m.id) return undefined;
-  return !m.proposal || m.proposal.state === 'pending' ? m.confirm : undefined;
-}
-
-/** Câu người dùng trong lịch sử gửi lại Trợ lý: câu từng kèm ảnh chỉ mang dấu "[đã gửi kèm 1 ảnh]", không gửi lại ảnh. */
-function historyText(m: Pick<Msg, 'text' | 'image'>): string {
-  return m.image ? `${IMAGE_HISTORY_MARKER} ${m.text}` : m.text;
-}
-
-/**
- * Gửi một câu cho Trợ lý và cập nhật cuộc trò chuyện theo luồng sự kiện.
- * `image`: một ảnh đã nén (data URL) gửi kèm; chỉ chọn ảnh mà không gõ gì thì gửi kèm câu mặc định.
- */
-export async function sendToAgent(raw: string, image?: string): Promise<void> {
-  const message = raw.trim() || (image ? DEFAULT_IMAGE_PROMPT : '');
+/** Gửi một câu cho Trợ lý và cập nhật cuộc trò chuyện theo luồng sự kiện. */
+export async function sendToAgent(raw: string): Promise<void> {
+  const message = raw.trim();
   const st = useAssistant.getState();
   if (!message || st.busy) return;
   const scope = useAuth.getState().user?.id ?? 'guest';
@@ -92,18 +72,16 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
     .filter((m) => m.text && !m.error)
     .map((m) => {
       const note = outcomeNote(m);
-      const pending = openConfirm(st.msgs, m);
-      return { role: m.role, content: historyText(m).slice(0, Math.max(0, 4000 - note.length)) + note, ...(pending ? { pending } : {}) };
+      return { role: m.role, content: m.text.slice(0, Math.max(0, 4000 - note.length)) + note };
     });
-  st.push({ role: 'user', text: message, ...(image ? { image } : {}), steps: [] });
+  st.push({ role: 'user', text: message, steps: [] });
   const id = st.push({ role: 'assistant', text: '', steps: [], streaming: true });
   const { patch, setBusy, setFallback } = useAssistant.getState();
   // phương án dự phòng chỉ thuộc về câu này; câu gõ tay thì không có
   setFallback(nextFallback ? { ...nextFallback, msgId: id } : null);
   nextFallback = null;
   const baseline = useStore.getState().data;
-  const busyAtRequest = currentGoogleBusy();
-  const snapshot = buildSnapshot(baseline, today(), nowMinutes(), busyAtRequest, message);
+  const snapshot = buildSnapshot(baseline, today(), nowMinutes(), message);
   const sentAt = Date.now();
   setBusy(true);
   const controller = new AbortController();
@@ -111,13 +89,11 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
   // chữ chảy về theo từng mẩu: gom lại, mỗi khung hình ghi một lần; mọi cập nhật khác ghi phần chữ đang chờ trước
   const tokens = createTokenBuffer((text) => patch(id, (m) => ({ ...m, text: m.text + text })));
   try {
-    // cùng câu nhưng khác ảnh là lượt khác: dấu vân tay gồm cả ảnh
-    const request = await beginAgentRequest(scope, image ? `${message}\n${image}` : message);
+    const request = await beginAgentRequest(scope, message);
     if (controller !== abort || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    const sent = historyText({ text: message, image });
-    if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === sent) history.pop();
+    if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === message) history.pop();
     let draft: { thread_id: string; ops: AgentOp[] } | undefined;
-    for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal, image)) {
+    for await (const ev of chat(message, history.slice(-10), snapshot, request.id, controller.signal)) {
       if (controller !== abort) return;
       if (ev.type === 'token') {
         tokens.push(ev.text);
@@ -149,7 +125,7 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
             proposal: {
               threadId: ev.thread_id, ops, version: snapshot.version, state: 'pending',
               proposalMs: Math.max(0, Date.now() - sentAt),
-              contexts: Object.fromEntries(ops.map(op => [op.id, reviewContext(baseline, busyAtRequest, op)])),
+              contexts: Object.fromEntries(ops.map(op => [op.id, reviewContext(baseline, op)])),
               ...(meanwhile.length ? { superseded: Object.fromEntries(meanwhile.map((x) => [x, APPLIED_MEANWHILE])) } : {}),
             },
           }));
@@ -161,7 +137,7 @@ export async function sendToAgent(raw: string, image?: string): Promise<void> {
         if (ids.length) closeWithdrawn(id, ids);
         else if (ev.withdraw_pending) closeOlderProposals(id, null, WITHDRAWN);
         patch(id, (m) => ({
-          ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms }, ...(ev.confirm ? { confirm: ev.confirm } : {}),
+          ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms },
         }));
       } else if (ev.type === 'error') {
         if (!shouldKeepAgentRequest(ev.code)) request.finish();
@@ -232,7 +208,7 @@ function appliedMeanwhile(ops: readonly AgentOp[], msgId: number, sentAt: number
 }
 
 /** Câu trả lời của Trợ lý ngay trước câu trả lời `msgId` (lượt kế trước). */
-export function previousAnswerId(msgs: readonly Msg[], msgId: number): number | undefined {
+function previousAnswerId(msgs: readonly Msg[], msgId: number): number | undefined {
   return msgs.filter((x) => x.role === 'assistant' && x.id < msgId).at(-1)?.id;
 }
 
@@ -270,8 +246,8 @@ function commitVerifiedProposal(msgId: number, day: IsoDate, before: ReturnType<
     useStore.setState({ toast: { ...actual.toast, message: `Trợ lý đã áp ${count} đề xuất. Ctrl Z để hoàn tác.` } });
     return;
   }
-  // Restore the entire approval batch so a failure cannot leave half a series or a new label without its task.
-  // When another edit has already added an undo step, don't replace that edit with the older baseline.
+  // khôi phục trọn lần duyệt để lỗi không để lại nửa chuỗi hay nhãn mới không có việc; nếu đã có thay đổi khác thêm bước
+  // hoàn tác thì không ghi đè thay đổi đó bằng dữ liệu cũ
   if (ownsWrite || actual.history === before.history) {
     if (ownsWrite || storedValue(actual.data) !== original) {
       const data = storedValue(before.data) === original ? before.data : JSON.parse(original) as AppData;
@@ -316,9 +292,8 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
       .getState()
       .msgs.flatMap((x) => (x.id !== msgId && x.proposal?.state === 'applied' ? (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op) : []));
     const { fresh, repeats } = splitAlreadyApplied(accepted, appliedBefore);
-    const busy = currentGoogleBusy();
     const changed = fresh.filter(op => p.contexts?.[op.id] !== undefined
-      && p.contexts[op.id] !== reviewContext(st.data, busy, op));
+      && p.contexts[op.id] !== reviewContext(st.data, op));
     const changedIds = new Set(changed.map(op => op.id));
     const applicable = fresh.filter(op => !changedIds.has(op.id));
     const day = today();
@@ -326,7 +301,7 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
     let failed: string | undefined;
     let applied: NonNullable<Proposal['results']>;
     try {
-      const out = applyOps(st.data, applicable, day, () => makeId('t'), busy, nowMinutes(), Boolean(p.contexts), (op, before, after) => {
+      const out = applyOps(st.data, applicable, day, () => makeId('t'), nowMinutes(), Boolean(p.contexts), (op, before, after) => {
         if (matchesApprovedEffect(op, before, after, day)) verified.add(op);
       });
       applied = out.results;
@@ -349,8 +324,6 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
     if (failed) useStore.getState().say(failed);
     else if (!fresh.length) st.say('Các đề xuất đã chọn đều đã áp ở đề xuất trước.');
     else if (!results.some(r => r.ok)) st.say('Không áp được đề xuất nào vì dữ liệu đã đổi.');
-    const userId = useAuth.getState().user?.id;
-    if (userId && results.some((r) => r.ok && r.op.type === 'move')) recordAppliedReplan(userId, p.threadId);
   }
   useAssistant.getState().patch(msgId, (x) => ({
     ...x,

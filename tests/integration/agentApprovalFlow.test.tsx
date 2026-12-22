@@ -18,7 +18,7 @@ const day = '2026-12-10';
 
 // With the backend venv installed these scenarios exercise the real API, SSE and approval controls together.
 describe.skipIf(!existsSync(python))('Agent approval from request through stored calendar', () => {
-  it.each(['approve', 'late', 'verifyStored', 'disconnect', 'series', 'singleSeries', 'elapsedSeries', 'partialHistory', 'conflict', 'duration', 'ruleOnly', 'taskOnly', 'both', 'clockLimits', 'labelChanged', 'sameTitle', 'capacity', 'groupCapacity', 'alias', 'typo', 'sameDay', 'uncertain', 'refusal', 'incompleteQuote', 'ledger', 'bulk', 'overnight', 'aliasCollision', 'overflow', 'confirmYes', 'confirmNo'])('%s', async mode => {
+  it.each(['approve', 'late', 'verifyStored', 'disconnect', 'series', 'singleSeries', 'elapsedSeries', 'partialHistory', 'conflict', 'duration', 'ruleOnly', 'taskOnly', 'both', 'clockLimits', 'labelChanged', 'sameTitle', 'capacity', 'groupCapacity', 'typo', 'sameDay', 'incompleteQuote', 'deferred', 'bulk', 'overnight', 'overflow'])('%s', async mode => {
     vi.setSystemTime(new Date(2026, 11, 10, 16, 32));
     const server = spawn(python, ['-X', 'utf8', '-u', '-m', 'tests.review_server'], {
       cwd: 'agent', stdio: ['pipe', 'pipe', 'inherit'],
@@ -63,18 +63,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         }));
         data.tasks = data.taskSeries.map((s, i) => occurrence(s, ['2026-12-07', '2026-12-09', '2026-12-11'][i]));
       }
-      if (mode === 'alias' || mode === 'uncertain') {
-        data.tasks = [{ id:'slide', title:'Soạn slide nhóm', duration:120, status:'inbox', labelId:'canhan' }];
-        if (mode === 'uncertain') data.tasks.push({ ...data.tasks[0], id:'client', title:'Soạn slide khách hàng' });
-      }
-      if (mode === 'bulk' || mode === 'aliasCollision') {
-        data.tasks = ['one','two'].map((id,i) => ({
-          id, labelId:'canhan', title:mode === 'bulk' ? 'Slide ' + id : 'Nộp báo cáo', duration:30,
-          status:mode === 'bulk' ? 'inbox' : 'scheduled',
-          ...(mode === 'aliasCollision' ? { date:day, start:1080 + 60*i } : {}),
-        }));
-      }
-      if (mode === 'confirmYes' || mode === 'confirmNo') data.tasks = [{id:'review',title:'Ôn bài',duration:60,status:'inbox',labelId:'canhan'}];
+      if (mode === 'bulk') data.tasks = ['one','two'].map(id => ({ id, labelId:'canhan', title:'Slide ' + id, duration:30, status:'inbox' as const }));
       if (mode === 'overnight') data.tasks = [{id:'night',title:'Báo cáo',duration:60,status:'inbox',labelId:'canhan',due:'2026-12-11',dueTime:420}];
       if (mode === 'overflow') {
         data.tasks = Array.from({length:500}, (_,i)=>({id:String(i),title:'Lịch '+i,duration:5,status:'scheduled' as const,date:'2026-12-13',start:600,labelId:'canhan'}));
@@ -84,11 +73,13 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
       useStore.setState({ data, history: [] });
       useAssistant.getState().clear();
       const chatView = render(<AgentChat />);
-      const checkCalendar = async (labels: RegExp[]) => {
+      const checkCalendar = async (labels: RegExp[], openFolds = false) => {
         chatView.unmount();
         await act(async () => { await useStore.persist.rehydrate(); });
         vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
         render(<MemoryRouter initialEntries={['/lich']}><LichPage /></MemoryRouter>);
+        // lưới gập 0:00–6:00 và 23:00–24:00; việc ở đó hiện dấu "có việc" và mở ra mới thấy
+        if (openFolds) for (const fold of screen.getAllByRole('button', { name: /có việc · mở/ })) fireEvent.click(fold);
         for (const label of labels) expect(screen.getAllByLabelText(label)).toHaveLength(1);
       };
       const ask = async (followUp?: string) => {
@@ -100,57 +91,23 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         fireEvent.click(screen.getByLabelText('Gửi'));
         await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false), { timeout: 20000 });
       };
-      if (mode === 'ledger') {
+      if (mode === 'deferred') {
         await ask('Lên lịch đọc sách 1.5 tiếng lúc 17:00 hôm nay và gọi bác An');
         const reply=useAssistant.getState().msgs.at(-1)!;
-        expect(reply.steps.filter(step=>step.ok===false)).toHaveLength(2);
+        expect(reply.steps.filter(step=>step.ok===false)).toHaveLength(0);
         expect(reply.text).toContain('Gọi bác An');
         expect(reply.proposal?.ops).toHaveLength(1);
         fireEvent.click(screen.getByRole('button',{name:'Duyệt tất cả'}));
         await vi.waitFor(()=>expect(decisions[0]?.[0].applied).toBe(true));
         expect(useStore.getState().data.tasks).toHaveLength(1);
         expect(eventsOf(useStore.getState().data.tasks,day)).toMatchObject([{title:'Đọc sách',start:1020,duration:90}]);
-        fireEvent.change(screen.getByLabelText('Buổi ưu tiên xếp việc'),{ target:{value:'buổi chiều'} });
+        fireEvent.change(screen.getByLabelText('Buổi ưu tiên xếp việc'),{ target:{value:'chieu'} });
         expect(useStore.getState().data.memories).toHaveLength(0);
         fireEvent.click(screen.getByRole('button',{name:'Lưu sở thích'}));
         expect(useStore.getState().data.memories[0]?.source).toBe('schedule_feedback');
         act(()=>useStore.getState().undo());
         expect(useStore.getState().data.memories).toHaveLength(0);
         await checkCalendar([/^Đọc sách, 17:00 đến 18:30/]);
-        return;
-      }
-      if (mode === 'confirmYes' || mode === 'confirmNo') {
-        // the assistant asks about exactly one request; a short reply binds only to that recorded request
-        await ask('Ôn bài chiều nay nhé');
-        const question = useAssistant.getState().msgs.at(-1)!;
-        expect(question.confirm?.intent).toMatchObject({ action:'schedule', target_id:'review', date:day, start:1020 });
-        expect(question.text).toContain('Bạn có muốn mình xếp “Ôn bài” vào hôm nay 10/12 lúc 17:00 không?');
-        expect(question.proposal).toBeUndefined();
-        await ask(mode === 'confirmYes' ? 'Có' : 'Không');
-        expect(history.at(-1)).toMatchObject({ role:'assistant', pending:{ kind:'confirm', intent:{ start:1020 } } });
-        const reply = useAssistant.getState().msgs.at(-1)!;
-        if (mode === 'confirmNo') {
-          expect(reply.text).toBe('Vâng, mình chưa xếp.');
-          expect(reply.proposal).toBeUndefined();
-          expect(screen.queryByRole('button', { name:/^Duyệt/ })).toBeNull();
-          return;
-        }
-        // a different time than the recorded one never reaches the card
-        expect(reply.steps.filter(step => step.ok === false)).toHaveLength(1);
-        expect(reply.proposal?.ops).toMatchObject([{ type:'schedule', args:{ task_id:'review', date:day, start:1020 } }]);
-        fireEvent.click(screen.getByRole('button', { name:'Duyệt tất cả' }));
-        await vi.waitFor(() => expect(decisions).toHaveLength(1));
-        expect(eventsOf(useStore.getState().data.tasks, day)).toMatchObject([{ id:'review', start:1020, duration:60 }]);
-        return;
-      }
-      if (mode === 'aliasCollision') {
-        // hai việc cùng tên khác giờ, người dùng không nói giờ: không có thẻ duyệt nào gắn biệt danh sai
-        await ask('Gọi Nộp báo cáo là Rồng Đỏ');
-        expect(useAssistant.getState().msgs.at(-1)?.text).toContain('buổi nào');
-        // bước declare_requests đứng trước; bước ghi nhớ biệt danh phải bị từ chối
-        expect(useAssistant.getState().msgs.at(-1)?.steps.some(step => step.ok === false)).toBe(true);
-        expect(screen.queryByRole('button',{name:/^Duyệt/})).toBeNull();
-        expect(useStore.getState().data.memories).toHaveLength(0);
         return;
       }
       if (mode === 'bulk' || mode === 'overnight' || mode === 'overflow') {
@@ -173,23 +130,6 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         if (mode === 'overnight') await checkCalendar([/^Báo cáo, 0?6:00 đến 0?7:00/]);
         return;
       }
-      if (mode === 'alias') {
-        await ask('Ghi nhớ biệt danh Mây Tím cho việc Soạn slide nhóm');
-        expect(useStore.getState().data.memories).toHaveLength(0);
-        fireEvent.click(screen.getByRole('button', { name:'Duyệt tất cả' }));
-        await vi.waitFor(()=>expect(decisions).toHaveLength(1));
-        expect(useStore.getState().data.memories[0]).toMatchObject({ alias:'Mây Tím', taskId:'slide' });
-        act(()=>{
-          useAssistant.getState().clear();
-          useStore.getState().updateTask('slide', { title:'Bản trình chiếu mới' });
-        });
-        await ask('Xếp Mây Tím lúc 17h hôm nay');
-        expect(history).toHaveLength(0);
-        fireEvent.click(screen.getByRole('button', { name:'Duyệt tất cả' }));
-        await vi.waitFor(()=>expect(decisions).toHaveLength(2));
-        expect(eventsOf(useStore.getState().data.tasks,day)).toMatchObject([{id:'slide',title:'Bản trình chiếu mới',start:1020,duration:120}]);
-        return;
-      }
       if (mode === 'typo' || mode === 'sameDay') {
         await ask(mode === 'typo' ? 'Thêm họp Delta 17h trong 90 phút' : 'Thêm Gọi bác hôm nay và ngày mai');
         fireEvent.click(screen.getByRole('button', { name:'Duyệt tất cả' }));
@@ -199,9 +139,9 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         else expect(saved.map(t=>t.date).sort()).toEqual([day,'2026-12-11']);
         return;
       }
-      if (['uncertain','refusal','incompleteQuote'].includes(mode)) {
-        const messages = { uncertain:'Xếp làm deck hôm nay lúc 17h', refusal:'Đừng ghi nhớ việc mình bận sau 18 giờ', incompleteQuote:'Từ giờ đừng xếp sau 18 giờ' };
-        await ask(messages[mode as keyof typeof messages]);
+      if (mode === 'incompleteQuote') {
+        // mô hình ghi 18:00 trong text của luật nhưng 08:00 trong luật: công cụ từ chối, không có thẻ
+        await ask('Từ giờ đừng xếp sau 18 giờ');
         const reply = useAssistant.getState().msgs.at(-1)!;
         expect(reply.error).toBeUndefined();
         expect(reply.steps.some(step => step.ok === false)).toBe(true);
@@ -216,7 +156,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         expect(eventsOf(useStore.getState().data.tasks, day).map(e => [e.start,e.duration])).toEqual([[995,15],[1410,30]]);
         expect(eventsOf(useStore.getState().data.tasks, '2026-12-11').map(e => e.start)).toEqual([0]);
         await vi.waitFor(() => expect(decisions[0]?.filter(d => d.applied)).toHaveLength(3));
-        await checkCalendar([/^Giờ lẻ, 16:35 đến 16:50/, /^Cuối ngày, 23:30 đến 24:00/, /^Nửa đêm, 0?0:00 đến 0?0:30/]);
+        await checkCalendar([/^Giờ lẻ, 16:35 đến 16:50/, /^Cuối ngày, 23:30 đến 24:00/, /^Nửa đêm, 0?0:00 đến 0?0:30/], true);
         return;
       }
       if (['labelChanged','sameTitle','capacity'].includes(mode)) {

@@ -47,24 +47,20 @@ async function proposed(scenario: string, data: AppData, message: string, legacy
 }
 
 const withTasks = (...tasks: Task[]): AppData => ({ ...emptyData(), tasks });
-const newClient = (data: AppData, ops: AgentOp[]) => applyOps(data, ops, day, () => 'n', [], NOW, true);
+const newClient = (data: AppData, ops: AgentOp[]) => applyOps(data, ops, day, () => 'n', NOW, true);
 const oldClient = (data: AppData, ops: AgentOp[]) => applyOpsLegacy(data, ops, day, () => 'n', []);
 
 describe.skipIf(!existsSync(python))('Old frontend applying what the current backend proposes', { timeout: 60000 }, () => {
   const moms = () => withTasks(task('gm1', 'Gọi mẹ', 15), task('gm2', 'Gọi mẹ', 30));
 
   it.each([
-    ['same-title twin picked by evidence', 'sameTitleEvidence', 'Xếp gọi mẹ 15 phút lúc 9h sáng mai', moms],
+    ['same-title twin named by its duration', 'sameTitleNumbers', 'Xếp gọi mẹ 15 phút lúc 9h sáng mai', moms],
     ['dated twin moved by source date', 'sameTitleDate', 'Dời Nộp báo cáo ngày 12 sang 9h sáng ngày 14', () => withTasks(
       task('b1', 'Nộp báo cáo', 30, { status: 'scheduled', date: '2026-12-11', start: 1080 }),
       task('b2', 'Nộp báo cáo', 30, { status: 'scheduled', date: '2026-12-12', start: 1080 }))],
     ['completing one twin', 'completeTwin', 'Xong việc gọi mẹ 15 phút rồi', moms],
-    ['alias-bound schedule', 'aliasRight', 'Xếp Mây Tím lúc 17h hôm nay', () => ({
-      ...withTasks(task('slide', 'Soạn slide nhóm', 120), task('client', 'Soạn slide khách hàng', 60)),
-      memories: [{ id: 'm1', text: 'Mây Tím → Soạn slide nhóm', kind: 'pref' as const, alias: 'Mây Tím', taskId: 'slide', createdAt: day }],
-    })],
     ['a rule that spells its blocked span', 'ruleCorrect', 'Từ giờ đừng xếp việc sau 21h nhé', () => emptyData()],
-    ['one request saved, one deferred', 'ledgerOmitted', 'Thêm đọc sách 17h hôm nay và gọi bác An', () => emptyData()],
+    ['one request saved, one deferred', 'twoRequests', 'Thêm đọc sách 17h hôm nay và gọi bác An', () => emptyData()],
   ])('SAME: %s ends in the same stored data as with the new client', async (_name, scenario, message, make) => {
     const data = make();
     const { ops } = await proposed(scenario, data, message);
@@ -90,9 +86,9 @@ describe.skipIf(!existsSync(python))('Old frontend applying what the current bac
     expect(old.data.tasks.filter(t => t.status === 'done').map(t => t.id)).toEqual(['gm1']); // the approved task, nothing else
   });
 
-  it('DEGRADE: a new twin appears after the proposal; the old client does not re-check peer_ids and still schedules the task selected with evidence', async () => {
+  it('DEGRADE: a new twin appears after the proposal; the old client does not re-check peer_ids and still schedules the task the user named', async () => {
     const data = moms();
-    const { ops } = await proposed('sameTitleEvidence', data, 'Xếp gọi mẹ 15 phút lúc 9h sáng mai');
+    const { ops } = await proposed('sameTitleNumbers', data, 'Xếp gọi mẹ 15 phút lúc 9h sáng mai');
     const more: AppData = { ...data, tasks: [...data.tasks, task('gm3', 'Gọi mẹ', 45)] };
     expect(newClient(more, ops).results[0]).toMatchObject({ ok: false });
     const old = oldClient(more, ops);
@@ -101,7 +97,7 @@ describe.skipIf(!existsSync(python))('Old frontend applying what the current bac
   });
 
   // Trước đây (KNOWN GAP): app cũ bỏ valid_from/valid_until/label_id khi lưu, luật "đến hết 13/12, chỉ nhãn Cá nhân" thành
-  // luật lâu dài mọi nhãn; biệt danh thành ghi chú thường. Nay máy chủ chỉ đề xuất các trường này khi app gửi supportsMemoryScope.
+  // luật lâu dài mọi nhãn. Nay máy chủ chỉ đề xuất các trường này khi app gửi supportsMemoryScope.
   it('FIXED: a temporary, label-scoped rule is offered only to a client that stores its scope', async () => {
     const data = emptyData();
     const message = 'Từ nay đến 13/12 việc cá nhân đừng xếp sau 20h';
@@ -114,12 +110,4 @@ describe.skipIf(!existsSync(python))('Old frontend applying what the current bac
     expect(oldClient(data, legacy.ops).data.memories).toEqual([]);
   });
 
-  it('FIXED: an alias is offered only to a client that binds it to the task', async () => {
-    const data = withTasks(task('slide', 'Soạn slide nhóm', 120));
-    const message = 'Gọi Soạn slide nhóm là Mây Tím nhé';
-    const { ops } = await proposed('rememberAlias', data, message);
-    expect(newClient(data, ops).data.memories).toMatchObject([{ alias: 'Mây Tím', taskId: 'slide' }]);
-    const legacy = await proposed('rememberAlias', data, message, true);
-    expect(legacy.ops).toEqual([]);
-  });
 });

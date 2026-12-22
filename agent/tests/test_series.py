@@ -1,4 +1,4 @@
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.schemas import Snapshot, TaskSeries
 from app.tools import Ctx, run_tool
 
@@ -57,7 +57,7 @@ def test_series_move_discovers_virtual_sessions_and_scopes_to_one_weekday():
     assert ctx.ops[0].args["weekdays"] == [4]
     assert guard_ops(ctx.snap, ctx.ops)[0] == ctx.ops
     single = Ctx(ctx.snap)
-    assert run_tool(single, "propose_move", move)["ok"]
+    assert run_tool(single, "propose_schedule", move)["ok"]
     assert single.ops[0].type == "move" and single.ops[0].args["source_date"] == "2026-12-10"
 
 

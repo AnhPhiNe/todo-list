@@ -4,11 +4,12 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from app import main
-from app.graph import build_graph, guard_ops
-from app.llm import ScriptedModel
+from app.guard import guard_ops
 from app.schemas import BusyBlock, Memory, Op, Rule
 from app.telemetry import UsageBreakdown, estimate_cost_usd, extract_usage, record_event
 from app.tools import Ctx, run_tool
+from tests.helpers import mins
+from tests.scripted_model import ScriptedModel
 
 TODAY = "2026-11-22"
 TOMORROW = "2026-11-23"
@@ -18,17 +19,18 @@ def _call(name, args, i=1):
     return {"name": name, "args": args, "id": f"c{i}", "type": "tool_call"}
 
 
-def test_google_busy_blocks_slot_search_and_guard(snap):
-    s = snap.model_copy(update={"tasks": [], "external_busy": [BusyBlock(date=TOMORROW, start=540, duration=60)]})
+def test_extra_busy_blocks_slot_search_and_guard(snap):
+    """Khối bận của việc Nhịp không gửi chi tiết (ảnh chụp bị giới hạn) vẫn được né khi tìm giờ và khi kiểm cuối."""
+    s = snap.model_copy(update={"tasks": [], "additional_busy": [BusyBlock(date=TOMORROW, start=540, duration=60)]})
     ctx = Ctx(snap=s)
     brief = run_tool(ctx, "get_day_brief", {"date": TOMORROW})
-    assert brief["external_busy"] == [{"start": "09:00", "end": "10:00"}]
+    assert brief["other_busy"] == [{"start": "09:00", "end": "10:00"}]
     slots = run_tool(ctx, "find_free_slots", {"date": TOMORROW, "earliest": 540, "duration": 30})
-    assert slots["suggested_starts_min"][0] == 600
+    assert mins(slots["suggested_starts"])[0] == 600
     op = Op(id="blocked", type="add_task", args={"title": "Việc mới", "date": TOMORROW, "start": 555, "duration": 30}, preview="Đề xuất")
     kept, notes = guard_ops(s, [op])
     assert kept == []
-    assert "Google Calendar" in notes[0]
+    assert "việc khác trong Nhịp" in notes[0]
 
 
 def test_get_day_brief_gop_lich_trung_gio_han_chot_va_luat(snap):
@@ -81,7 +83,7 @@ def test_propose_update_task_doi_thoi_luong_han_nhan_va_de_sau(snap):
     assert args == {"task_id": "t2", "duration": 90, "due": "2026-11-28", "label_id": "viec", "urgent": False}
 
     # Không được sửa cùng việc 2 lần trong một lượt
-    assert "Đã có đề xuất" in run_tool(c, "propose_update_task", {"task_id": "t2", "status": "later"})["error"]
+    assert run_tool(c, "propose_update_task", {"task_id": "t2", "status": "later"})["replaced"] == ["op1"]  # bản mới thay bản cũ
 
     # Bỏ hạn ("") và chuyển sang Để sau cho t3 / t21
     r_clear = run_tool(c, "propose_update_task", {"task_id": "t3", "due": ""})
@@ -145,8 +147,8 @@ def test_telemetry_usage_cost_va_khong_luu_noi_dung_nhay_cam(snap, tmp_path, mon
     ]
     ub = extract_usage(msgs)
     assert ub == UsageBreakdown(input_tokens=2200, output_tokens=130, cached_tokens=1800, total_tokens=2330)
-    # (400 * 0.40 + 1800 * 0.10 + 130 * 1.60) / 1_000_000 = 0.000548
-    assert estimate_cost_usd("gpt-4.1-mini", ub) == 0.000548
+    # (400 * 0.10 + 1800 * 0.01 + 130 * 0.50) / 1_000_000 = 0.000123
+    assert estimate_cost_usd("gpt-6-luna", ub) == 0.000123
     assert estimate_cost_usd("fake", ub) is None
 
     script = [
@@ -158,7 +160,7 @@ def test_telemetry_usage_cost_va_khong_luu_noi_dung_nhay_cam(snap, tmp_path, mon
         ),
         AIMessage("Mình đề xuất tăng thời lượng, bạn duyệt nhé.", usage_metadata=msgs[1].usage_metadata),
     ]
-    main.app.state.graph = build_graph(ScriptedModel(script))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(script))
     client = TestClient(main.app)
     secret_msg = "BÍ MẬT RIÊNG TƯ: chuẩn bị ngày mai giúp mình"
     r = client.post("/agent/chat", json={"message": secret_msg, "snapshot": json.loads(snap.model_dump_json(by_alias=True))})

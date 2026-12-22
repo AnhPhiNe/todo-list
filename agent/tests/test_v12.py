@@ -1,6 +1,6 @@
 """Bước 7–8: buổi lặp ảo trong công cụ đọc, giờ bận Google trong tải ngày, preview add_task, lời nhắc v12."""
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC, static_prompt, system_prompt
 from app.schemas import BusyBlock, Snapshot, Task, TaskSeries
 from app.tools import HARD_DAY_CAP, Ctx, day_load, run_tool
@@ -74,26 +74,25 @@ def test_week_plan_doi_buoi_lap_gan_nguon_chuoi():
 # ------------------------------------------------------------------ 7.4 giờ bận Google trong tải ngày
 
 
-def test_gio_ban_google_tinh_vao_tran_ngay_va_khong_cong_trung():
+def test_lich_bo_sung_tinh_vao_tran_ngay_va_khong_cong_trung():
     meeting = Task(id="m", title="Họp", label_id="viec", duration=120, status="scheduled", date=THU, start=540)
-    google = [BusyBlock(date=THU, start=600, duration=420)]  # 10:00–17:00, trùng 1 giờ với buổi họp
-    ctx = Ctx(snap(tasks=[meeting], external_busy=google))
+    extra = [BusyBlock(date=THU, start=600, duration=420)]  # 10:00–17:00, trùng 1 giờ với buổi họp
+    ctx = Ctx(snap(tasks=[meeting], additional_busy=extra))
     assert day_load(ctx, THU) == 120 + 360  # phần trùng 10:00–11:00 chỉ tính một lần
     # còn 120 phút trước trần 10 giờ: việc 150 phút bị chặn dù giờ 17:00–19:30 trống
     add = {"title": "Viết báo cáo", "duration": 150, "date": THU, "start": 1020}
-    assert "Google" in run_tool(ctx, "propose_add_task", add)["error"]
+    assert "bận quá 10 giờ" in run_tool(ctx, "propose_add_task", add)["error"]
     assert run_tool(ctx, "propose_add_task", add | {"duration": 90})["ok"]
     week = run_tool(Ctx(ctx.snap), "get_week_load", {"date_from": THU, "days": 1})["days"][0]
-    assert week["busy_minutes"] == 480 and week["google_busy_minutes"] == 360
+    assert week["busy_minutes"] == 480 and week["other_busy_minutes"] == 360
     brief = run_tool(Ctx(ctx.snap), "get_day_brief", {"date": THU})
     assert brief["remaining_capacity_minutes"] == HARD_DAY_CAP - 480
-    assert brief["google_conflicts"][0]["id"] == "m" and brief["google_conflicts"][0]["google_busy"] == "10:00–17:00"
 
 
-def test_week_plan_tran_mem_tinh_ca_gio_ban_google():
-    google = [BusyBlock(date=THU, start=480, duration=330)]  # 5,5 giờ bận Google
+def test_week_plan_tran_mem_tinh_ca_lich_bo_sung():
+    extra = [BusyBlock(date=THU, start=480, duration=330)]  # 5,5 giờ bận của việc không gửi chi tiết
     task = Task(id="t", title="Ôn bài", label_id="hoc", duration=60, status="inbox")
-    ctx = Ctx(snap(tasks=[task], external_busy=google))
+    ctx = Ctx(snap(tasks=[task], additional_busy=extra))
     r = run_tool(ctx, "propose_week_plan", {"date_from": THU, "date_to": THU})
     assert not r["placed"] and "đủ tải" in r["unplaced"][0]["reason"]
 
@@ -124,11 +123,11 @@ def test_get_tasks_loc_theo_nhan_va_period_dem():
 
 def test_loi_nhac_co_gio_bang_phut_va_gioi_han_buoc_that():
     p = system_prompt(snap(now_minutes=870), max_steps=6)
-    assert PROMPT_VERSION == "v28.2"
-    assert "Bây giờ: 14:30 (= 870 phút)" in p
+    assert PROMPT_VERSION == "v38"
+    assert "Bây giờ: 14:30." in p and "870 phút" not in p
     assert "tối đa 5 vòng gọi công cụ" in p and "24 đề xuất" in p
     assert "tối đa 9 vòng gọi công cụ" in STATIC and STATIC == static_prompt(10)
-    assert "8:00–22:00" in STATIC and f"{HARD_DAY_CAP // 60} giờ mỗi ngày" in STATIC
+    assert "8:00–22:00" in STATIC and f"ngày bận quá {HARD_DAY_CAP // 60} giờ" in STATIC
     assert "{" not in STATIC and "}" not in STATIC
     assert "Điều đã nhớ (0/30" in p
 
@@ -178,7 +177,7 @@ def test_get_habits_tinh_nhu_trang_thoi_quen():
     # WED = thứ tư 25/11; tuần từ thứ hai 23/11. Làm T2, T3; tuần trước làm T5, T6, CN
     log = {d: True for d in ["2026-11-19", "2026-11-20", "2026-11-22", "2026-11-23", "2026-11-24"]}
     h = Habit(id="hb", name="Chạy", label_id="sk", per_week=5, log=log)
-    out = run_tool(Ctx(snap(habits=[h])), "get_habits", {})["habits"][0]
+    out = run_tool(Ctx(snap(habits=[h])), "get_review", {})["habits"][0]
     assert out["this_week"] == 2 and out["done_today"] is False
     assert out["rest_days_left_this_week"] == 2  # chưa bỏ ngày nào từ thứ hai tới hôm qua
     # chuỗi: 19,20,(21 nghỉ),22,23,24 = 6 ngày; hôm nay chưa tick không làm đứt chuỗi
@@ -197,9 +196,9 @@ def test_get_goals_tinh_nhu_trang_muc_tieu():
             Milestone(id="m3", title="Thi thử"),  # chặng trống: không làm tụt % việc thật, như app
         ],
     )  # fmt: skip
-    out = run_tool(Ctx(snap(goals=[g])), "get_goals", {})["goals"][0]
+    out = run_tool(Ctx(snap(goals=[g])), "get_review", {})["goals"][0]
     assert out["progress_pct"] == 67  # 2 xong / 3 việc thật
     assert (out["tasks_done"], out["tasks_total"], out["stages_done"], out["empty_stages"]) == (2, 3, 1, 1)
     assert out["current_stage"].startswith("2/3") and out["next_task"] == "C"
     done_goal = g.model_copy(update={"done": True})
-    assert run_tool(Ctx(snap(goals=[done_goal])), "get_goals", {})["goals"][0]["next_task"] is None
+    assert run_tool(Ctx(snap(goals=[done_goal])), "get_review", {})["goals"][0]["next_task"] is None

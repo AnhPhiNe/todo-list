@@ -1,4 +1,5 @@
 import type { AgentOp } from './agentClient';
+import { foldName } from './fold';
 import { bumpMoves } from './insights';
 import { addDays, weekday, type IsoDate } from './time';
 import { dayOfMonth, defaultSeriesUntil, phaseStart, repeatDates, seriesHasOccurrenceBefore, validRemind } from '../store/repeat';
@@ -7,7 +8,7 @@ import { memoryRuleSchema, type AppData, type TaskSeries } from '../store/types'
 export const UNVERIFIED_APPLY = 'Không xác nhận được thay đổi trên lịch và dữ liệu của bạn.';
 export const UNVERIFIED_UNDO = 'Không xác nhận được việc hoàn tác các thay đổi của Trợ lý.';
 
-/** Compare persisted values independently of object key order while retaining the order of tasks and other lists. */
+/** Chuỗi để so hai giá trị đã lưu: không phụ thuộc thứ tự khóa, nhưng giữ thứ tự của danh sách. */
 export function storedValue(value: unknown): string {
   return JSON.stringify(value, (_, item: unknown) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
@@ -16,7 +17,7 @@ export function storedValue(value: unknown): string {
   }) ?? '';
 }
 
-/** The store also stamps completion dates and counts moves when committing a change. */
+/** Dữ liệu kho sẽ có sau khi áp: kho còn tự ghi ngày xong và đếm số lần dời. */
 export function expectedStoredValue(before: AppData, next: AppData, day: IsoDate): string {
   if (next.tasks === before.tasks) return storedValue(next);
   const previous = new Map(before.tasks.map(task => [task.id, task]));
@@ -43,8 +44,7 @@ function hasFields(record: object, fields: Record<string, unknown>): boolean {
 
 function checkLabel(data: AppData, labelId: string, args: AgentOp['args']): boolean {
   if (typeof args.new_label !== 'string') return labelId === (data.labels.some(label => label.id === args.label_id) ? args.label_id : 'canhan');
-  const fold = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').trim().replace(/\s+/g, ' ').toLowerCase();
-  return data.labels.some(label => label.id === labelId && fold(label.name) === fold(args.new_label as string));
+  return data.labels.some(label => label.id === labelId && foldName(label.name) === foldName(args.new_label));
 }
 
 function checkSeries(op: AgentOp, before: AppData, after: AppData, day: IsoDate): boolean {
@@ -113,7 +113,7 @@ function checkSeries(op: AgentOp, before: AppData, after: AppData, day: IsoDate)
   const updated = split ? newRecord(before.taskSeries, all) : source;
   const until = a.until === '' ? undefined : a.until ?? old.until;
   if (split && !closed) return false;
-  // An earlier end may leave no scheduled occurrence to split off.
+  // ngày kết thúc sớm hơn có thể không để lại buổi nào để tách thành chuỗi mới
   if (split && !updated) return typeof until === 'string' && !repeatDates(old, from, until, 1).length;
   return Boolean(updated && hasFields(updated, {
     title: typeof a.title === 'string' ? a.title.trim().replace(/\s+/g, ' ') : old.title,
@@ -122,7 +122,7 @@ function checkSeries(op: AgentOp, before: AppData, after: AppData, day: IsoDate)
   }));
 }
 
-/** Match a planned operation to its approved arguments before trusting the plan's reported success. */
+/** Thay đổi thật có đúng những gì người dùng đã duyệt không, kiểm trước khi báo là đã áp. */
 export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppData, day: IsoDate): boolean {
   const a = op.args;
   if (op.type.endsWith('_series')) return checkSeries(op, before, after, day);
@@ -132,7 +132,6 @@ export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppDa
     return Boolean(memory && hasFields(memory, {
       text: String(a.text).trim().slice(0, 200), kind: a.rule ? 'rule' : 'pref', createdAt: day,
       rule: a.rule ? memoryRuleSchema.parse(a.rule) : undefined,
-      alias: a.alias || undefined, taskId: a.alias ? a.task_id : undefined,
       validFrom: a.valid_from ?? undefined, validUntil: a.valid_until ?? undefined, labelId: a.label_id ?? undefined,
     }) && !after.memories.some(item => item.id === a.replaces));
   }

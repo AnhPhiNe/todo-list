@@ -1,5 +1,5 @@
 import { MAX_DURATION } from './agentOps';
-import { busyEventsOn, eventsOf, GRID_START, overlaps, type BusyBlock, type Ev } from './calendar';
+import { eventsOf, GRID_START, overlaps, type Ev } from './calendar';
 import { fmtClock, fromIso, parseClock, toIso } from './time';
 import { createSeries, dayOfMonth, firstRepeatDate, seriesMonthDay, seriesOccursOn, setSeriesRemind, updateSeriesFrom, validRemind, type SeriesChange } from '../store/repeat';
 import { makeId } from '../store/seed';
@@ -314,19 +314,18 @@ export function saveTaskEdit(
   });
 }
 
-/** Các việc (gồm cả buổi lặp chưa mở trên lịch và giờ bận Google) trùng với khoảng giờ sắp lưu, không tính chính việc này. */
+/** Các việc (gồm cả buổi lặp chưa mở trên lịch) trùng với khoảng giờ sắp lưu, không tính chính việc này. */
 export function clashesFor(
   taskId: string,
   placed: { date: string; start: number; duration: number },
   tasks: Task[],
-  busy: readonly BusyBlock[] = [],
   taskSeries: readonly TaskSeries[] = [],
 ): Ev[] {
-  return occupiedOn(taskId, placed.date, tasks, busy, taskSeries).filter((e) => overlaps(e, placed));
+  return occupiedOn(taskId, placed.date, tasks, taskSeries).filter((e) => overlaps(e, placed));
 }
 
-/** Mọi thứ đang chiếm giờ trong một ngày (việc chưa xong, buổi lặp chưa mở, giờ bận Google), không tính chính việc này. */
-export function occupiedOn(taskId: string, date: string, tasks: Task[], busy: readonly BusyBlock[] = [], taskSeries: readonly TaskSeries[] = []): Ev[] {
+/** Mọi thứ đang chiếm giờ trong một ngày (việc chưa xong, buổi lặp chưa mở), không tính chính việc này. */
+export function occupiedOn(taskId: string, date: string, tasks: Task[], taskSeries: readonly TaskSeries[] = []): Ev[] {
   const occupiedSeries = new Set<string>();
   const materializedIds = new Set<string>();
   for (const t of tasks) {
@@ -339,5 +338,5 @@ export function occupiedOn(taskId: string, date: string, tasks: Task[], busy: re
     if (occupiedSeries.has(s.id) || materializedIds.has(vid) || vid === taskId || s.start === undefined || !seriesOccursOn(s, date)) continue;
     virtual.push({ id: vid, title: s.title, labelId: s.labelId, date, start: s.start, duration: s.duration, done: false });
   }
-  return [...eventsOf(tasks, date), ...virtual, ...busyEventsOn(busy, date)].filter((e) => e.id !== taskId && !e.done);
+  return [...eventsOf(tasks, date), ...virtual].filter((e) => e.id !== taskId && !e.done);
 }

@@ -4,7 +4,6 @@ import { DAY_PREF_START, freeStartOptions, GRID_START, nextFreeStart, SNAP, type
 import { splitLines } from '../../lib/hopViec';
 import { fold, parseQuickAdd, type QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
-import { useGoogleBusy } from '../../lib/googleCalendar';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
 import { fmtDuration, fmtDate, fmtDateShort, fmtEndClock, addDays, fmtClock, parseClock, today, weekday, type IsoDate } from '../../lib/time';
 import { notifyOf, remindChip, fmtRemind } from '../../lib/reminders';
@@ -204,7 +203,6 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const labels = useStore((s) => s.data.labels);
   const settings = useStore((s) => s.data.settings);
   const notify = useMemo(() => notifyOf({ settings }), [settings]);
-  const busy = useGoogleBusy();
   const uid = useId();
   const mobile = useMedia(MOBILE_Q);
 
@@ -313,7 +311,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
   const td = today();
   const vatRef = useRef<HTMLDivElement>(null);
-  const chiem = (d: IsoDate) => occupiedOn(task.id, d, tasks, busy, taskSeries);
+  const chiem = (d: IsoDate) => occupiedOn(task.id, d, tasks, taskSeries);
   const tuGio = (d: IsoDate) => (d === td ? Math.max(DAY_PREF_START, Math.ceil((now + 10) / SNAP) * SNAP) : DAY_PREF_START);
   /** Tạo mới, đã chọn ngày mà chưa nói giờ: điền giờ trống gần nhất. Xóa ô giờ thì việc nằm trong ngày, không giờ. */
   const dienGio = (d: TaskDraft, t: Tay, docGio: boolean): TaskDraft => {
@@ -386,8 +384,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const placed = placing.placed;
   const placeErrors = Object.keys(placing.errors).length > 0;
   const clashes = useMemo(
-    () => (placed && !eff.done ? clashesFor(task.id, placed, tasks, busy, taskSeries) : []),
-    [placed, eff.done, task.id, tasks, busy, taskSeries],
+    () => (placed && !eff.done ? clashesFor(task.id, placed, tasks, taskSeries) : []),
+    [placed, eff.done, task.id, tasks, taskSeries],
   );
   const scheduleMissing = Boolean(schedule && !eff.time);
   const hasErrors = Object.keys(result.errors).length > 0 || !repeatOk || dateInvalid || !dueTextOk || untilInvalid || scheduleMissing;
@@ -499,9 +497,9 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     () => {
       if (when === 'later' || !eff.date || eff.date < td || eff.done) return [];
       const l = durNumber > 0 ? durNumber : 30;
-      return freeStartOptions(occupiedOn(task.id, eff.date, tasks, busy, taskSeries), eff.date === td ? Math.max(DAY_PREF_START, Math.ceil((now + 10) / SNAP) * SNAP) : DAY_PREF_START, l, 4);
+      return freeStartOptions(occupiedOn(task.id, eff.date, tasks, taskSeries), eff.date === td ? Math.max(DAY_PREF_START, Math.ceil((now + 10) / SNAP) * SNAP) : DAY_PREF_START, l, 4);
     },
-    [when, eff.date, eff.done, td, durNumber, task.id, tasks, busy, taskSeries, now],
+    [when, eff.date, eff.done, td, durNumber, task.id, tasks, taskSeries, now],
   );
 
   /* ---------- Thời lượng ---------- */

@@ -1,6 +1,6 @@
 """v20: Trợ lý tạo nhãn mới ngay trong đề xuất thêm việc / chuỗi (new_label), một nhãn cho cả nhóm."""
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import STATIC
 from app.schemas import Label, Snapshot
 from app.tools import Ctx, run_tool
@@ -64,4 +64,4 @@ def test_loi_nhan_moi_va_app_cu():
 
 
 def test_loi_nhac_nhan_moi():
-    assert "new_label" in STATIC and "dùng nhãn có sẵn nếu hợp" in STATIC
+    assert "new_label" in STATIC and "Không nhãn có sẵn nào hợp" in STATIC

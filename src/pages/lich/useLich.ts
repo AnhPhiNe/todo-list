@@ -5,16 +5,13 @@ import { autoPlan } from '../../lib/autoplan';
 import {
   GRID_START,
   addMonths,
-  busyEventsOn,
   eventsOf,
   monthGrid,
   snap15,
-  type BusyBlock,
   type CalendarSlot,
   type Ev,
 } from '../../lib/calendar';
 import { flyToToday } from '../../lib/feedback';
-import { currentGoogleBusy, useGoogleBusy } from '../../lib/googleCalendar';
 import { QUICK_PLAN_LABEL, SCHEDULE_LABEL } from '../../lib/labels';
 import {
   FREE_MIN,
@@ -124,7 +121,6 @@ export function useLich() {
   const [sp, setSp] = useSearchParams();
   const data = useStore((s) => s.data);
   const { today: td, now } = useClock();
-  const busy = useGoogleBusy();
   const view = viewOf(sp.get('v'), mobile);
 
   const linkedDay = taskLinkDate(sp);
@@ -183,17 +179,17 @@ export function useLich() {
     },
     [evCache, data.tasks],
   );
-  const blockedCache = useMemo(() => new Map<IsoDate, Ev[]>(), [data.tasks, busy]);
+  const blockedCache = useMemo(() => new Map<IsoDate, Ev[]>(), [data.tasks]);
   const blockedOn = useCallback(
     (date: IsoDate): Ev[] => {
       let r = blockedCache.get(date);
       if (!r) {
-        r = [...evsOn(date), ...busyEventsOn(busy as BusyBlock[], date)];
+        r = [...evsOn(date)];
         blockedCache.set(date, r);
       }
       return r;
     },
-    [blockedCache, evsOn, busy],
+    [blockedCache, evsOn],
   );
   const labelOf = useCallback((id: string) => data.labels.find((l) => l.id === id) ?? data.labels[data.labels.length - 1], [data.labels]);
   const tray = useMemo(
@@ -241,8 +237,8 @@ export function useLich() {
 
   /* ---------- thay đổi ---------- */
   const act = useRef<(typeof actions) | null>(null);
-  const L = useRef({ data, td, now, busy, view, selDay, mobile, days, early, late });
-  L.current = { data, td, now, busy, view, selDay, mobile, days, early, late };
+  const L = useRef({ data, td, now, view, selDay, mobile, days, early, late });
+  L.current = { data, td, now, view, selDay, mobile, days, early, late };
 
   const setSheet = useCallback((s: LichSheet) => setSheetState(s), []);
   const whenText = (date: IsoDate, start: number) => `${date === todayFn() ? 'hôm nay' : WEEKDAY_SHORT[weekday(date)] + ' ' + Number(date.slice(8)) + '/' + Number(date.slice(5, 7))} ${fmtClock(start)}`;
@@ -382,9 +378,9 @@ export function useLich() {
 
     /** Dời hết việc lỡ vào giờ trống đầu tiên, hết chỗ thì sang mai. Một bước hoàn tác. */
     rescue: () => {
-      const { td: t0, now: n0, busy: b0 } = L.current;
+      const { td: t0, now: n0 } = L.current;
       const d = fresh();
-      const plan = rescuePlan(d.tasks, b0, t0, n0);
+      const plan = rescuePlan(d.tasks, t0, n0);
       if (!plan.length) {
         useStore.getState().say('Không có việc bị lỡ nào cần dời');
         return;
@@ -398,13 +394,13 @@ export function useLich() {
     },
     /** Dời một việc lỡ vào giờ trống hôm nay (hết chỗ thì mai). */
     rescueOne: (id: string) => {
-      const { td: t0, now: n0, busy: b0 } = L.current;
+      const { td: t0, now: n0 } = L.current;
       const d = fresh();
       const t = d.tasks.find((x) => x.id === id);
       if (!t) return;
       for (let i = 0; i < 7; i++) {
         const date = addDays(t0, i);
-        const blocks = [...eventsOf(d.tasks.filter((x) => x.id !== id), date), ...busyEventsOn(b0 as BusyBlock[], date)];
+        const blocks = eventsOf(d.tasks.filter((x) => x.id !== id), date);
         const s = nextFreeIn(blocks, date, t0, n0, t.duration);
         if (s !== null) {
           actions.moveTo(id, date, s);
@@ -460,8 +456,8 @@ export function useLich() {
     },
 
     lighten: (ids: string[], to: IsoDate) => {
-      const { td: t0, now: n0, busy: b0 } = L.current;
-      const patch = lightenSlots(ids, fresh().tasks, b0 as BusyBlock[], to, t0, n0);
+      const { td: t0, now: n0 } = L.current;
+      const patch = lightenSlots(ids, fresh().tasks, to, t0, n0);
       if (!patch.size) return;
       setBarExtra(null);
       useStore.getState().change(`Đã dời ${patch.size} việc sang ${whenText(to, 0).split(' ').slice(0, -1).join(' ')}`, (dd) => ({
@@ -480,7 +476,7 @@ export function useLich() {
         useStore.getState().say('Mọi việc đã có giờ, không có gì cần xếp');
         return;
       }
-      const plan = autoPlan(list, fresh, { today: todayFn(), now: nowMinutes(), busy: currentGoogleBusy() });
+      const plan = autoPlan(list, fresh, { today: todayFn(), now: nowMinutes() });
       setBarExtra(null);
       useStore.getState().change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (dd) => ({
         ...dd,
@@ -553,10 +549,7 @@ export function useLich() {
     setDraftPreview,
   };
   act.current = actions;
-  const blockedOnLatest = (date: IsoDate): Ev[] => {
-    const { busy: b0 } = L.current;
-    return [...eventsOf(fresh().tasks, date), ...busyEventsOn(b0 as BusyBlock[], date)];
-  };
+  const blockedOnLatest = (date: IsoDate): Ev[] => eventsOf(fresh().tasks, date);
   // bản ổn định: các hàm bên trong luôn đọc dữ liệu mới nhất qua L.current, nên khối lưới không phải vẽ lại khi kéo
   const api = useMemo(
     () =>
@@ -702,7 +695,7 @@ export function useLich() {
 
   return {
     mobile, view, days, monthDays, selDay, td, now, data, early, late, trayOpen, selId, sheet, tray, missed, live, next,
-    busyBlocks: busy as BusyBlock[], pv, drag, begin, movedRef, newSlot, newInit, newPreview, closeDraft, setDraftPreview,
+    pv, drag, begin, movedRef, newSlot, newInit, newPreview, closeDraft, setDraftPreview,
     evsOn, blockedOn, labelOf, tasksById, seriesIds, api, keyMove, linkedTask, sp, setSp,
     isRepeat: (t: Task | undefined) => isActiveRepeat(t, seriesIds),
     isMissedEv: (e: Ev) => isMissed(e, td, now),

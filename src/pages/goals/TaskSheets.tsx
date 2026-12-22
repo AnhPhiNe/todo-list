@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { ChonLuc, useLuc } from '../../components/task-form/ChonLuc';
-import { useGoogleBusy } from '../../lib/googleCalendar';
 import { occupiedOn } from '../../lib/taskEdit';
 import { fmtClock, type IsoDate } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
@@ -72,9 +71,8 @@ export function SchedSheet({ goalId, target, td, onClose }: { goalId: string; ta
   const { now } = useClock();
   const tasks = useStore((s) => s.data.tasks);
   const series = useStore((s) => s.data.taskSeries);
-  const busy = useGoogleBusy();
   const id = useStore((s) => s.data.goals.find((g) => g.id === goalId)?.milestones.find((m) => m.id === target.msId)?.tasks.find((t) => t.id === target.gtId)?.taskId) ?? '';
-  const banNgay = (d: IsoDate) => occupiedOn(id, d, tasks, busy, series);
+  const banNgay = (d: IsoDate) => occupiedOn(id, d, tasks, series);
   const { luc, doi, duoc } = useLuc({ date: target.date < td ? td : target.date, start: target.start, dur: target.duration ?? 30 }, banNgay, td, now);
   const save = (start: number | undefined) => {
     scheduleGoalTask(goalId, target.msId, target.gtId, luc.date, start, luc.dur);

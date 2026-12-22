@@ -309,8 +309,8 @@ const memoryShape = {
   validFrom: isoDate.optional(),
   validUntil: isoDate.optional(),
   labelId: z.string().optional(),
-  alias: z.string().max(60).optional(),
-  taskId: z.string().optional(),
+  /** sở thích buổi do người dùng chọn sau một thẻ xếp lịch (source schedule_feedback) */
+  period: z.enum(['sang', 'chieu', 'toi']).optional(),
   id: z.string(),
   text: z.string().min(1).max(200),
   /** rule: app và Trợ lý tự áp; pref: sở thích Trợ lý cân nhắc */
@@ -319,13 +319,13 @@ const memoryShape = {
   createdAt: isoDate,
 };
 export const memorySchema = z.looseObject(memoryShape);
+export type PreferredPeriod = 'sang' | 'chieu' | 'toi';
 export type Memory = {
   source?: string;
   validFrom?: IsoDate;
   validUntil?: IsoDate;
   labelId?: string;
-  alias?: string;
-  taskId?: string;
+  period?: PreferredPeriod;
   id: string;
   text: string;
   kind: 'rule' | 'pref';

@@ -1,10 +1,11 @@
 """v14: AI hiểu, code tính. Cờ thay chặn cho lựa chọn chủ động của người dùng, điều kiện tiên quyết khi dời,
 tìm việc theo độ khớp, rút lại đề xuất chưa duyệt, ngày giờ có cấu trúc trong lời nhắc."""
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.prompts import PROMPT_VERSION, STATIC, system_prompt
 from app.schemas import Memory, Op, Rule, Snapshot, Task, TaskSeries
 from app.tools import HARD_DAY_CAP, MAX_DURATION, Ctx, match_score, run_tool, slot_review
+from tests.helpers import mins, model_text
 
 SUN, MON, TUE, WED, FRI = "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-27"
 
@@ -115,11 +116,12 @@ def test_chuoi_bat_dau_hom_nay_da_qua_gio_thi_bat_dau_buoi_ke_tiep():
 
 def test_doi_mang_ngay_gio_goc_va_guard_kiem():
     ctx = Ctx(snap(tasks=[MEETING]))
-    r = run_tool(ctx, "propose_move", {"task_id": "m", "date": MON, "start": "14:00"})
+    r = run_tool(ctx, "propose_schedule", {"task_id": "m", "date": MON, "start": "14:00"})
     assert r["ok"] and ctx.ops[0].args["original_date"] == MON and ctx.ops[0].args["original_start"] == 600
     stale = ctx.ops[0].model_copy(update={"args": ctx.ops[0].args | {"original_start": 540}})
     assert "gốc" in guard_ops(ctx.snap, [stale])[1][0]
-    assert "đúng ngày giờ" in run_tool(Ctx(snap(tasks=[MEETING])), "propose_move", {"task_id": "m", "date": MON, "start": "10:00"})["error"]
+    same = run_tool(Ctx(snap(tasks=[MEETING])), "propose_schedule", {"task_id": "m", "date": MON, "start": "10:00"})
+    assert "đúng ngày giờ" in same["error"]
 
 
 def test_sua_viec_mang_gia_tri_goc():
@@ -152,7 +154,7 @@ def test_tim_viec_xep_hang_theo_tu_khong_can_chuoi_con():
 def test_find_free_slots_chi_gioi_han_rieng_viec():
     ctx = Ctx(snap(tasks=[task("a", "Đọc sách")]))
     r = run_tool(ctx, "find_free_slots", {"date": MON, "duration": 60, "period": "chieu"})
-    assert r["suggested_starts_min"][0] == 780 and not ctx.windows
+    assert mins(r["suggested_starts"])[0] == 780
     wrong = run_tool(ctx, "propose_schedule", {"task_id": "a", "date": MON, "start": "09:00", "task_period": "chieu"})
     assert "Ngoài khung" in wrong["error"]
 
@@ -168,9 +170,10 @@ def test_tre_late_minutes_ma_tu_cong():
 def test_rut_lai_de_xuat_chua_duyet():
     ctx = Ctx(snap(), pending_cards={"4.op1": "Thêm lịch bơi"})
     # phải nêu đúng mã mục trên thẻ cũ; không còn rút hàng loạt
-    assert "error" in run_tool(ctx, "withdraw_pending", {"reason": "bỏ lịch bơi"}) and not ctx.withdraw_pending
-    assert run_tool(ctx, "withdraw_pending", {"pending_ids": ["4.op1"], "reason": "bỏ lịch bơi"})["ok"] and ctx.withdraw_pending
-    assert ctx.withdrawn_ids == ["4.op1"] and ctx.withdrawn_drafts == ["• Thêm lịch bơi: bỏ lịch bơi"]
+    assert run_tool(ctx, "withdraw_pending", {})["error_code"] == "INVALID_ARGUMENT" and not ctx.withdraw_pending
+    assert run_tool(ctx, "withdraw_pending", {"pending_ids": ["9.op1"]})["error_code"] == "NOT_FOUND"
+    assert run_tool(ctx, "withdraw_pending", {"pending_ids": ["4.op1"]})["ok"] and ctx.withdraw_pending
+    assert ctx.withdrawn_ids == ["4.op1"]
 
 
 def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
@@ -188,9 +191,9 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v28.2"
+    assert PROMPT_VERSION == "v38"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
-    assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in STATIC and "monthly=true" in STATIC
+    assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in model_text() and "monthly" in model_text()
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC
     # câu khuôn cũ của few-shot không còn
     assert "cũng được" not in STATIC and "còn trống" not in STATIC
@@ -211,7 +214,10 @@ def test_khong_de_xuat_them_moi_hai_lan_trong_mot_luot():
     assert run_tool(ctx, "propose_add_series", series)["ok"]
     assert "lần hai" in run_tool(ctx, "propose_add_series", series | {"title": "học  Piano"})["error"]
     assert run_tool(ctx, "propose_add_task", {"title": "Gọi mẹ", "date": MON, "start": "09:00", "duration": 15})["ok"]
-    assert "lần hai" in run_tool(ctx, "propose_add_task", {"title": "gọi mẹ", "date": MON, "start": "10:00", "duration": 15})["error"]
+    again = run_tool(ctx, "propose_add_task", {"title": "gọi mẹ", "date": MON, "start": "09:00", "duration": 20})
+    assert again["replaced"] and [o.args["duration"] for o in ctx.ops if o.type == "add_task"] == [20]  # cùng ngày giờ: bản mới thay
+    # khác giờ là việc thứ hai (gọi mẹ sáng và tối), không thay
+    assert "replaced" not in run_tool(ctx, "propose_add_task", {"title": "Gọi mẹ", "date": MON, "start": "20:00", "duration": 15})
     assert run_tool(ctx, "propose_add_task", {"title": "Gọi mẹ", "date": WED, "start": "09:00", "duration": 15})["ok"]  # ngày khác
     # việc chưa xong cùng tên đã có: chỉ tới id đó thay vì tạo bản sao; người dùng thật sự muốn thì duplicate_ok
     have = Ctx(snap(tasks=[task("t8", "Gia hạn thẻ thư viện"), task("d", "Đi chợ", status="done")]))
@@ -219,6 +225,19 @@ def test_khong_de_xuat_them_moi_hai_lan_trong_mot_luot():
     assert "t8" in r["error"] and r["existing"]["id"] == "t8" and not have.ops
     assert run_tool(have, "propose_add_task", {"title": "Gia hạn thẻ thư viện", "date": WED, "duplicate_ok": True})["ok"]
     assert run_tool(have, "propose_add_task", {"title": "Đi chợ", "date": WED})["ok"]  # việc đã xong không tính
+
+
+def test_doi_lich_chuoi_sau_khi_thay_nhap_khong_trung_ma_de_xuat():
+    """Bản nháp bị thay trong lượt làm số mã lớn hơn số đề xuất còn lại: đổi lịch chuỗi không được cấp lại mã đang dùng."""
+    yoga = TaskSeries(id="y", title="Yoga", label_id="sk", duration=60, start=1080, cadence="weekly", weekdays=[0], first_date=MON)
+    ctx = Ctx(snap(task_series=[yoga], tasks=[task("b", "Đọc sách")]))
+    assert run_tool(ctx, "propose_add_task", {"title": "Họp nhóm", "date": WED, "start": "09:00"})["ok"]
+    assert run_tool(ctx, "propose_schedule", {"task_id": "b", "date": WED, "start": "14:00"})["ok"]
+    assert run_tool(ctx, "propose_add_task", {"title": "Họp nhóm", "date": WED, "start": "09:00", "duration": 90})["ok"]
+    assert run_tool(ctx, "propose_reschedule_series", {"series_id": "y", "start": "19:30"})["ok"]
+    assert run_tool(ctx, "propose_add_task", {"title": "Gọi mẹ", "date": WED})["ok"]
+    ids = [op.id for op in ctx.ops]
+    assert len(ids) == len(set(ids)) == 4
 
 
 def test_doi_gio_chuoi_nhieu_thu_phai_noi_ro_pham_vi():
@@ -250,8 +269,8 @@ def test_cham_buoi_dau_thuc_te_cua_chuoi():
 
 
 def test_loi_nhac_ngay_nguoi_dung_chon_va_tuan_sau_vao_chu_nhat():
-    assert "Ngày họ nói vẫn là lựa chọn của họ" in STATIC
-    assert '"tuần sau", "tuần tới" nói chung' in STATIC and '"thứ X tuần sau" nói vào Chủ nhật' in STATIC
+    assert "Ngày người dùng nói vẫn là lựa chọn của họ" in STATIC
+    assert '"tuần sau", "tuần tới" không kèm thứ' in STATIC and '"thứ X tuần sau" nói vào Chủ nhật' in STATIC
     assert "spaced_starts" in STATIC
     note = system_prompt(snap())
-    assert "'tuần sau', 'tuần tới' là T2 23/11–CN 29/11" in note and "Riêng 'thứ X tuần sau'" in note
+    assert "'tuần sau', 'tuần tới' (không kèm thứ) là T2 23/11–CN 29/11" in note and "'Thứ X tuần sau' nói hôm nay có hai cách hiểu" in note

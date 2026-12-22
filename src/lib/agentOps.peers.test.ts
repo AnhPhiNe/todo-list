@@ -31,6 +31,19 @@ describe('việc cùng tên lúc duyệt (peer_ids)', () => {
     expect(peersChanged(added, { task_id: 'gm2' })).toBe(false);
   });
 
+  it('một buổi của việc lặp: buổi đã lưu thật nằm trong peer_ids, buổi ảo bỏ qua, áp được', () => {
+    const base = seedData(TODAY);
+    const run = (day: string): Task => ({ id: `run:${day}`, title: 'Chạy bộ', duration: 40, status: 'scheduled', date: day, start: 360, labelId: 'canhan', createdAt: TODAY, repeatSeriesId: 'run', repeatOn: day });
+    const data = {
+      ...base,
+      tasks: [...base.tasks, run('2026-11-24'), run('2026-11-28')],
+      taskSeries: [{ id: 'run', title: 'Chạy bộ', duration: 40, start: 360, firstDate: '2026-11-02', cadence: 'weekly' as const, weekdays: [2, 6], skipped: [], labelId: 'canhan' }],
+    };
+    const move = op({ type: 'move', args: { task_id: 'run:2026-11-24', title: 'Chạy bộ', date: '2026-11-25', start: 420, duration: 40, original_date: '2026-11-24', original_start: 360, peer_ids: ['run:2026-11-28', 'run:2026-12-01'] } });
+    expect(peersChanged(data, move.args)).toBe(false);
+    expect(applyOps(data, [move], TODAY, id).results[0].ok).toBe(true);
+  });
+
   it('đánh dấu xong từ chối khi ngày giờ gốc đã đổi', () => {
     const data = seedData(TODAY);
     const task = data.tasks.find(t => t.id === 't20')!;

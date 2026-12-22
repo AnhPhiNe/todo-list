@@ -1,6 +1,7 @@
 # Snapshot of agent/app/schemas.py as deployed at commit daa8059 (the frontend/backend contract before the intent ledger).
-# Kept verbatim except the images import, so tests can parse what a NEW client sends with the OLD request models without
-# git history. Do not edit; regenerate from git only if the compatibility baseline itself moves.
+# Kept verbatim except the images import (app/images.py is gone: a stub that accepts any image stands in), so tests can parse
+# what a NEW client sends with the OLD request models without git history. Do not edit otherwise; regenerate from git only if
+# the compatibility baseline itself moves.
 """Mô hình dữ liệu trao đổi với trình duyệt. Bám sát src/store/types.ts (tên trường camelCase qua alias)."""
 
 from __future__ import annotations
@@ -13,7 +14,10 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
-from app.images import validate_image_data_url
+
+
+def validate_image_data_url(url: str) -> None:  # stub of the removed app.images check
+    return None
 
 DATE = r"^\d{4}-\d{2}-\d{2}$"
 MAX_MEMORIES = 30  # trần số điều Nhịp nhớ, khớp MAX_MEMORIES của app

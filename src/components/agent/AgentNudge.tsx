@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { askAgent, hasConsent } from '../../lib/agentActions';
+import { unscheduledTasks } from '../../lib/agentViews';
 import { today } from '../../lib/time';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
@@ -24,7 +25,7 @@ export function AgentNudge() {
   const tasks = useStore((s) => s.data.tasks);
   const panelOpen = useAssistant((s) => s.panelOpen);
   const [off, setOff] = useState(dismissedToday);
-  const n = tasks.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.start === undefined)).length;
+  const n = unscheduledTasks(tasks).length;
   if (!onToday || panelOpen) return null;
 
   const showTip = !off && n >= MIN_UNSCHEDULED;

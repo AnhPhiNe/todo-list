@@ -5,10 +5,11 @@ from datetime import date, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.graph import MAX_OPS, guard_ops
+from app.guard import guard_ops
 from app.schemas import ChatRequest, FocusSession, Op, SnapshotSettings, Task
 from app.timeparse import WhenError, resolve_day
-from app.tools import Ctx, run_tool
+from app.tools import MAX_OPS, Ctx, run_tool
+from tests.helpers import mins
 
 T = "2026-11-22"  # CN, 14:30
 
@@ -53,12 +54,54 @@ def test_viec_da_xong_tren_lich_van_chiem_cho(snap):
 def test_hai_de_xuat_cung_viec_trong_mot_luot(snap):
     cx = c(snap)
     assert sched(cx, "t1", "2026-11-23", 540)["ok"]
-    assert "Đã có đề xuất" in sched(cx, "t1", "2026-11-24", 540)["error"]
+    # mô hình đổi ý: cùng loại đề xuất cho cùng việc thì bản mới thay bản cũ
+    again = sched(cx, "t1", "2026-11-24", 540)
+    assert again["replaced"] == ["op1"] and [(o.id, o.args["date"]) for o in cx.ops] == [("op2", "2026-11-24")]
+    # bản mới lỗi thì bản cũ vẫn còn
+    assert "error" in sched(cx, "t1", "2026-11-20", 540) and [o.id for o in cx.ops] == ["op2"]
+    # khác loại (đánh dấu xong một việc vừa xếp) vẫn từ chối
     assert "Đã có đề xuất" in run_tool(cx, "propose_complete", {"task_id": "t1"})["error"]
 
 
-def test_xep_viec_da_co_gio_phai_dung_doi(snap):
-    assert "propose_move" in sched(c(snap), "t20", "2026-11-23", 540)["error"]
+def test_them_viec_cung_ten_khac_gio_la_hai_viec(snap):
+    # "uống thuốc 8h và 20h": cùng tên, cùng ngày nhưng khác giờ thì giữ cả hai; trùng cả giờ mới là đổi ý
+    cx = c(snap)
+    add = lambda start: run_tool(cx, "propose_add_task", {"title": "Uống thuốc", "date": "2026-11-23", "start": start, "duration": 5})  # noqa: E731
+    assert add(480)["ok"] and add(1200)["ok"]
+    assert [o.args["start"] for o in cx.ops] == [480, 1200]
+    again = add(1200)
+    assert again["replaced"] == ["op2"] and [o.args["start"] for o in cx.ops] == [480, 1200]
+    kept, _ = guard_ops(snap, cx.ops)
+    assert [o.args["start"] for o in kept] == [480, 1200]
+
+
+def test_sua_mot_viec_hai_lan_thi_gop(snap):
+    cx = c(snap)
+    assert run_tool(cx, "propose_update_task", {"task_id": "t3", "duration": 90})["ok"]
+    merged = run_tool(cx, "propose_update_task", {"task_id": "t3", "due": "2026-11-27"})
+    assert merged["replaced"] == ["op1"] and len(cx.ops) == 1
+    assert cx.ops[0].args["duration"] == 90 and cx.ops[0].args["due"] == "2026-11-27"
+    # trường mới thắng khi trùng
+    assert run_tool(cx, "propose_update_task", {"task_id": "t3", "duration": 60})["ok"]
+    assert cx.ops[0].args["duration"] == 60 and cx.ops[0].args["due"] == "2026-11-27"
+
+
+def test_gio_nguoi_dung_noi_ngoai_khung_da_khai_co_co(snap):
+    # buổi người dùng khai do mô hình hiểu và truyền qua task_period; mã chỉ so giờ với buổi đó
+    cx = Ctx(snap=snap)
+    args = {"task_id": "t3", "date": "2026-11-23", "start": 420, "user_specified": True, "task_period": "chieu"}
+    out = run_tool(cx, "propose_schedule", args)
+    assert out["ok"] and out["outside_window"] == "13:00–18:00" and "outside_window" in out["note"]
+    kept, _ = guard_ops(snap, cx.ops)
+    assert kept[0].args["outside_window"] == "13:00–18:00" and kept[0].risk == "medium"
+    # trong khung thì không có cờ
+    cx2 = Ctx(snap=snap)
+    assert "outside_window" not in run_tool(cx2, "propose_schedule", {**args, "start": 900})
+
+
+def test_xep_viec_da_co_gio_thanh_doi(snap):
+    cx = c(snap)
+    assert sched(cx, "t20", "2026-11-23", 540)["ok"] and cx.ops[0].type == "move"
 
 
 def test_dien_kin_ca_ngay(snap):
@@ -74,7 +117,7 @@ def test_dien_kin_ca_ngay(snap):
     # giờ thứ 11 vẫn trống trên lịch nhưng ngày đã đủ 10 giờ: bị từ chối ngay ở công cụ, không đợi tới guard
     assert "bận quá 10 giờ" in sched(cx, ids[10], d, 1080)["error"]
     full = run_tool(cx, "find_free_slots", {"date": d, "duration": 15})
-    assert full["suggested_starts_min"] == [] and "10 giờ" in full["note"]
+    assert mins(full["suggested_starts"]) == [] and "10 giờ" in full["note"]
 
 
 def test_viec_dai_hon_ca_ngay(snap):
@@ -93,7 +136,7 @@ def test_xep_ca_tuan_moi_ngay_mot_viec(snap):
     days = [(date(2026, 11, 23) + timedelta(days=i)).isoformat() for i in range(7)]
     for i, d in enumerate(days):
         snap.tasks.append(Task(id=f"w{i}", title=f"Tuần {i}", label_id="hoc", duration=90, status="inbox"))
-        slot = run_tool(cx, "find_free_slots", {"date": d, "duration": 90})["suggested_starts_min"][0]
+        slot = mins(run_tool(cx, "find_free_slots", {"date": d, "duration": 90})["suggested_starts"])[0]
         assert sched(cx, f"w{i}", d, slot)["ok"]
     kept, notes = guard_ops(snap, cx.ops)
     assert len(kept) == 7 and not notes
@@ -147,7 +190,7 @@ def test_guard_chan_loai_la_va_tham_so_thieu(snap):
 
 def test_viec_den_han_hom_nay_van_xep_duoc_toi_nay(snap):
     # t1 hạn hôm nay: tối nay còn chỗ
-    slot = run_tool(c(snap), "find_free_slots", {"date": T, "duration": 60, "earliest": 1080})["suggested_starts_min"][0]
+    slot = mins(run_tool(c(snap), "find_free_slots", {"date": T, "duration": 60, "earliest": 1080})["suggested_starts"])[0]
     assert slot == 1080
 
 
@@ -171,36 +214,20 @@ def test_khong_them_viec_vao_ngay_da_qua(snap):
     assert not kept and notes
 
 
-# ---------------- khung giờ người dùng nói ("tối mai") được ép
+# ---------------- buổi người dùng nói ("tối mai"): mô hình truyền period/task_period, không còn khung ngầm theo ngày
 
 
-def test_khung_gio_duoc_ghi_va_tu_ap_dung(snap):
+def test_buoi_nguoi_dung_noi_di_qua_tham_so(snap):
     cx = c(snap)
-    r = run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi", "apply_to_day": True})
-    assert r["window"] == ["18:00", "22:00"] and cx.windows == {"2026-11-23": [[1080, 1320]]}
-    s = run_tool(cx, "find_free_slots", {"date": "2026-11-23", "duration": 60})
-    assert s["suggested_starts_min"][0] == 1080  # tự tìm trong khung tối, không phải 8:00
-    assert "Ngoài khung" in sched(cx, "t4", "2026-11-23", 480)["error"]
-    assert sched(cx, "t4", "2026-11-23", 1140)["ok"]
-    # ngày khác không bị ràng buộc
+    r = run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi"})
+    assert r["date"] == "2026-11-23" and r["window"] == ["18:00", "22:00"]  # chỉ để mô hình biết khung, không ghi nhớ
+    s = run_tool(cx, "find_free_slots", {"date": "2026-11-23", "period": "toi", "duration": 60})
+    assert mins(s["suggested_starts"])[0] == 1080  # tìm trong buổi tối, không phải 8:00
+    late = {"task_id": "t4", "date": "2026-11-23", "start": "08:00", "task_period": "toi"}
+    assert "Ngoài khung" in run_tool(cx, "propose_schedule", late)["error"]
+    assert run_tool(cx, "propose_schedule", {**late, "start": "19:00"})["ok"]
+    # không có task_period thì không ràng buộc buổi
     assert sched(cx, "t1", "2026-11-24", 480)["ok"]
-
-
-def test_guard_ep_khung_gio(snap):
-    op = Op(id="o", type="schedule", args={"task_id": "t1", "date": "2026-11-23", "start": 480, "duration": 60}, preview="x")
-    kept, notes = guard_ops(snap, [op], {"2026-11-23": [[1080, 1320]]})
-    assert not kept and "Ngoài khung" in notes[0]
-    kept, _ = guard_ops(snap, [op])  # không có khung thì vẫn hợp lệ
-    assert kept
-
-
-def test_hai_khung_cung_ngay(snap):
-    cx = c(snap)
-    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "sang", "apply_to_day": True})
-    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi", "apply_to_day": True})
-    assert sched(cx, "t1", "2026-11-23", 540)["ok"]
-    assert sched(cx, "t4", "2026-11-23", 1140)["ok"]
-    assert "Ngoài khung" in sched(cx, "t7", "2026-11-23", 840)["error"]  # 14:00 không thuộc sáng hay tối
 
 
 # ---------------- gia cố schema và guard_ops
@@ -254,3 +281,16 @@ def test_guard_op_loi_khong_chan_oan_op_hop_le_va_tinh_lai_after_due(snap):
     assert kept[0].args["after_due"] == "2026-11-22" and kept[0].risk == "medium"
     assert "after_due" not in kept[1].args
     assert kept[2].args["after_due"] == "2026-11-24" and kept[2].risk == "medium"
+
+
+def test_chon_viec_cung_ten_mang_peer_ids(snap):
+    from app.schemas import Task as T_
+
+    snap.tasks += [
+        T_(id="gm1", title="Gọi mẹ", label_id="canhan", duration=15, status="inbox"),
+        T_(id="gm2", title="Gọi mẹ", label_id="canhan", duration=30, status="inbox"),
+    ]
+    # mô hình chọn bản 30 phút: đề xuất mang peer_ids nên thẻ để trống ô chọn, mã không đọc câu người dùng
+    cx = Ctx(snap=snap)
+    args = {"task_id": "gm2", "date": "2026-11-23", "start": 540}
+    assert run_tool(cx, "propose_schedule", args)["ok"] and cx.ops[0].args["peer_ids"] == ["gm1"]

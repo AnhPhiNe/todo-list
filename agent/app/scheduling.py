@@ -9,12 +9,12 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from .defaults import DAY_END as DAY_END
 from .schemas import Task
 
-GRID_START = 0  # 00:00; 24:00 is the end boundary
+GRID_START = 0  # 00:00, đầu lưới Lịch
 GRID_END = 1440  # 24:00, cuối lưới Lịch: giờ người dùng tự chọn được tới đây (khớp slotError của src/lib/agentOps.ts)
-DAY_END = 1320  # 22:00: Trợ lý tự tìm giờ trong 8:00–22:00 trước, hết chỗ mới sang 22:00–24:00 rồi 6:00–8:00
-NIGHT_END = 360  # 6:00: Trợ lý không tự chọn giờ trước mốc này; giờ người dùng nói rõ thì được từ 0:00
+FALLBACK_WINDOWS = ((DAY_END, GRID_END), (360, GRID_END), (GRID_START, GRID_END))
 SNAP = 15
 TIME_STEP = 5
 
@@ -48,7 +48,7 @@ def next_free_start(
     events: list[Ev], frm: int, duration: int, ignore_id: str | None = None, to: int = GRID_END, gap: int = 0
 ) -> int | None:
     others = [e for e in events if e.id != ignore_id]
-    # Prefer quarter hours, then use the editor grid for tight windows.
+    # ưu tiên giờ chẵn 15 phút, khoảng hẹp thì theo lưới 5 phút của trình sửa việc
     for step in (SNAP, TIME_STEP):
         s = math.ceil(frm / step) * step
         while s + duration <= to:

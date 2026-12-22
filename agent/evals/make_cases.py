@@ -159,19 +159,19 @@ CASES: list[dict] = [
         "id": "R01",
         "group": "doc",
         "message": "Tuần này mình tập trung được bao nhiêu?",
-        "expect": {"ops_count": [0, 0], "tools_all": ["get_focus_stats"], "text_any": ["850", "14 gio 10", "14h10"]},
+        "expect": {"ops_count": [0, 0], "tools_all": ["get_review"], "text_any": ["850", "14 gio 10", "14h10"]},
     },
     {
         "id": "R02",
         "group": "doc",
         "message": "Thói quen nào của mình đang tụt?",
-        "expect": {"ops_count": [0, 0], "tools_all": ["get_habits"], "text_any": ["khong co", "khong tut", "chua co", "deu dat", "thien"]},
+        "expect": {"ops_count": [0, 0], "tools_all": ["get_review"], "text_any": ["khong co", "khong tut", "chua co", "deu dat", "thien"]},
     },
     {
         "id": "R03",
         "group": "doc",
         "message": "Mục tiêu nào của mình gần xong nhất?",
-        "expect": {"ops_count": [0, 0], "tools_all": ["get_goals"], "text_any": ["toeic", "62%"]},
+        "expect": {"ops_count": [0, 0], "tools_all": ["get_review"], "text_any": ["toeic", "62%"]},
     },
     {
         "id": "R04",

@@ -1,7 +1,6 @@
 import { addDays, type IsoDate } from './time';
 import { ceil15, freeSlots, type Block } from './schedule';
 import type { Task } from '../store/types';
-import type { BusyBlock } from './calendar';
 
 export interface PlanResult {
   /** thay đổi cho từng việc, theo id */
@@ -48,13 +47,11 @@ function pickSpacedStart(blocks: Block[], from: number, duration: number, spread
  * - việc gấp, hạn hôm nay hoặc rất ngắn xếp vào khoảng trống sớm nhất hôm nay (ưu tiên chừa 15 phút nghỉ)
  * - còn lại xếp vào ngày mai từ 9 giờ, ưu tiên chừa ít nhất 15 phút giữa hai việc
  */
-export function autoPlan(inbox: Task[], all: Task[], ctx: { today: IsoDate; now: number; dryDays?: number; busy?: readonly BusyBlock[] }): PlanResult {
+export function autoPlan(inbox: Task[], all: Task[], ctx: { today: IsoDate; now: number; dryDays?: number }): PlanResult {
   const dry = ctx.dryDays ?? 7;
   const tomorrowIso = addDays(ctx.today, 1);
-  const blocksOn = (date: IsoDate) => [
-    ...all.filter((t) => t.date === date && t.start !== undefined && t.status !== 'inbox').map((t) => ({ start: t.start as number, duration: t.duration })),
-    ...(ctx.busy ?? []).filter((block) => block.date === date),
-  ];
+  const blocksOn = (date: IsoDate) =>
+    all.filter((t) => t.date === date && t.start !== undefined && t.status !== 'inbox').map((t) => ({ start: t.start as number, duration: t.duration }));
   const todayBlocks = blocksOn(ctx.today);
   const tomorrowBlocks = blocksOn(tomorrowIso);
   const out: PlanResult = { patches: new Map(), today: 0, tomorrow: 0, later: 0 };

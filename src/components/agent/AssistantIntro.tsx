@@ -1,19 +1,17 @@
 import { useMemo, type ReactNode } from 'react';
 import { GoogleMark } from '../AuthModal';
-import { useGoogleBusy } from '../../lib/googleCalendar';
 import { useClock } from '../../lib/useClock';
-import { FREE_BETA_CREDITS, useAuth } from '../../store/auth';
+import { FREE_DAILY_TURNS, useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
 import { InAppBrowserNotice } from '../InAppBrowserNotice';
 import { AssistantDataNotice } from './AssistantDataNotice';
 import { buildExample } from './previewExample';
 
 /** Thẻ "Ví dụ với dữ liệu của bạn": cho thấy Trợ lý làm được gì trước khi người dùng bật. Không gọi AI. */
-export function ExamplePreview() {
+function ExamplePreview() {
   const tasks = useStore((s) => s.data.tasks);
-  const busy = useGoogleBusy();
   const { today, now } = useClock();
-  const ex = useMemo(() => buildExample(tasks, busy, today, now), [tasks, busy, today, now]);
+  const ex = useMemo(() => buildExample(tasks, today, now), [tasks, today, now]);
   return (
     <div className="ai-example" aria-label={ex.real ? 'Ví dụ với dữ liệu của bạn' : 'Ví dụ minh họa'}>
       <span className="ai-example-tag">{ex.real ? 'Ví dụ với dữ liệu của bạn' : 'Ví dụ minh họa'}</span>
@@ -35,7 +33,7 @@ export function ExamplePreview() {
 }
 
 /** Phần dữ liệu gửi đi, thu gọn: ai cần mới mở ra. */
-export function DataNoticeDetails() {
+function DataNoticeDetails() {
   return (
     <details className="ai-why">
       <summary>Dữ liệu nào được gửi?</summary>
@@ -70,7 +68,7 @@ export function SignInAssistant({ icon, buttonClass }: { icon: ReactNode; button
       <div className="ic">{icon}</div>
       <h2>Đăng nhập để dùng Trợ lý Nhịp</h2>
       <p>
-        Đăng nhập Google 1 chạm để nhận ngay <b>{FREE_BETA_CREDITS} lượt trải nghiệm AI miễn phí</b> và đồng bộ dữ liệu giữa các máy.
+        Đăng nhập Google 1 chạm để nhận ngay <b>{FREE_DAILY_TURNS} lượt Trợ lý miễn phí mỗi ngày</b> và đồng bộ dữ liệu giữa các máy.
       </p>
       <p className="ai-pledge">Bạn duyệt trước khi có gì thay đổi. Nhật ký không bao giờ gửi tới AI, các tính năng khác vẫn miễn phí.</p>
       <button className={buttonClass} type="button" onClick={openAuth} data-tour="ask">

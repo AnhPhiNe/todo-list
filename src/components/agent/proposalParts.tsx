@@ -3,8 +3,8 @@ import { dayAt } from '../../lib/sky';
 import { useClock } from '../../lib/useClock';
 import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
-import { WEEKDAY_SHORT, fmtDate, fmtDateShort, fromIso, weekday } from '../../lib/time';
-import { fold } from '../../lib/quickadd';
+import { WEEKDAY_SHORT, fmtDate, fmtDateShort } from '../../lib/time';
+import { foldName } from '../../lib/fold';
 import { nextLabelColor } from '../../store/labelColors';
 import { repeatSummary } from '../../store/repeat';
 import type { Msg, Proposal } from '../../store/assistant';
@@ -13,38 +13,32 @@ import { friendlyError, isConnectionError, retryAgent } from './agentErrors';
 /** Phần hiển thị đề xuất dùng chung cho Trợ lý desktop và mobile; mỗi bản chỉ khác cách trình bày. */
 
 /** Hạn chót nếu đề xuất này xếp việc sau hạn (máy chủ gắn cờ after_due). */
-export const afterDue = (o: AgentOp): string => (typeof o.args.after_due === 'string' ? o.args.after_due : '');
+const afterDue = (o: AgentOp): string => (typeof o.args.after_due === 'string' ? o.args.after_due : '');
 /** Điều đã nhớ mà đề xuất này trái (máy chủ gắn cờ breaks_rule khi người dùng chủ động chọn giờ đó). */
-export const breaksRule = (o: AgentOp): string => (typeof o.args.breaks_rule === 'string' ? o.args.breaks_rule : '');
-export interface Conflict {
+const breaksRule = (o: AgentOp): string => (typeof o.args.breaks_rule === 'string' ? o.args.breaks_rule : '');
+interface Conflict {
   date?: string;
   title: string;
   time?: string;
 }
 /** Chỗ trùng giờ máy chủ gắn khi người dùng chủ động chọn giờ đó (chuỗi lặp: có ngày của từng buổi). */
-export const conflictsOf = (o: AgentOp): Conflict[] =>
+const conflictsOf = (o: AgentOp): Conflict[] =>
   Array.isArray(o.args.conflicts)
     ? o.args.conflicts.filter((c): c is Conflict => Boolean(c) && typeof c === 'object' && typeof (c as Conflict).title === 'string')
     : [];
 /** Các việc chưa xong cùng tên với việc được chọn (máy chủ gắn peer_ids): dòng ghi thêm trường phân biệt. */
-export const peerIdsOf = (o: AgentOp): string[] =>
+const peerIdsOf = (o: AgentOp): string[] =>
   Array.isArray(o.args.peer_ids) ? o.args.peer_ids.filter((x): x is string => typeof x === 'string') : [];
-/** Việc khác tên mà lời người dùng khớp ngang việc được chọn (máy chủ gắn also_matches). */
-export const alsoMatchesOf = (o: AgentOp): string[] =>
-  Array.isArray(o.args.also_matches)
-    ? o.args.also_matches.flatMap((m) => (m && typeof m === 'object' && typeof (m as { title?: unknown }).title === 'string' ? [(m as { title: string }).title] : []))
-    : [];
-/** Người dùng không gọi tên việc này (máy chủ gắn unnamed): Trợ lý chọn theo ngữ cảnh. */
-export const isUnnamed = (o: AgentOp) => o.args.unnamed === true;
-/** Lời người dùng có vẻ khác đề xuất (máy chủ gắn recheck, đọc câu có thể sai nên chỉ nhắc): lý do ngắn, rỗng nếu không có. */
-export const recheckOf = (o: AgentOp): string => (typeof o.args.recheck === 'string' ? o.args.recheck : '');
+/** Mục nhắm một trong các việc cùng tên (hay một buổi của việc lặp) mà không phải chọn cả nhóm: người dùng tự tích sau khi xem. */
+const isTwinPick = (o: AgentOp) => peerIdsOf(o).length > 0 && o.args.group !== true;
 /** Điều cần nhớ là luật giờ / ngày nghỉ: tự áp lên mọi lần xếp sau này. */
-export const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.args.rule);
+const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.args.rule);
 
 /**
  * Đề xuất cần người dùng tự tích: xóa (một việc, một buổi, dừng cả chuỗi hay nghỉ các buổi trong khoảng ngày), sau hạn chót,
- * trái điều đã nhớ, trùng giờ, luật mới cần nhớ, đánh dấu xong hay xóa một trong các việc cùng tên, hoặc việc mà lời người
- * dùng cũng khớp với việc khác.
+ * trái điều đã nhớ, trùng giờ, giờ nằm ngoài buổi người dùng vừa nói, mọi điều cần nhớ (lưu lâu dài, kể cả khi đó là câu trả lời
+ * ngắn kiểu "Có"/"Không"), hoặc mọi thao tác trên một trong các việc cùng tên (có peer_ids, trừ khi chọn cả nhóm "xếp tất cả":
+ * group). Trợ lý tự chọn giữa các việc cùng tên nên người dùng xem ngày giờ, thời lượng rồi tự tích.
  * Xóa nhiều chuỗi một lần vẫn chỉ cần một chạm nhờ ô "Chọn mọi đề xuất" của nhóm Lịch lặp (xem `groupPickable`).
  */
 export const needsOptIn = (o: AgentOp) => Boolean(
@@ -53,9 +47,8 @@ export const needsOptIn = (o: AgentOp) => Boolean(
   (o.type === 'update_task' && (o.args.clear_time === true || o.args.discard != null))
     || (o.type === 'update_series' && (o.args.stop === true || o.args.skip_dates != null))
     || afterDue(o) || breaksRule(o) || conflictsOf(o).length
-    || isRuleMemory(o)
-    || ((o.type === 'complete' || (o.type === 'update_task' && o.args.discard != null)) && peerIdsOf(o).length > 0)
-    || alsoMatchesOf(o).length > 0 || isUnnamed(o) || Boolean(recheckOf(o)),
+    || o.type === 'remember' || Boolean(o.args.outside_window)
+    || isTwinPick(o),
 );
 /** Lý do mục không còn duyệt được (thẻ mới thay, Trợ lý rút lại, đã áp ở thẻ khác); rỗng nếu vẫn duyệt được. */
 export const goneReason = (p: Proposal, o: AgentOp): string => p.superseded?.[o.id] ?? '';
@@ -103,7 +96,7 @@ export function groupByDay(ops: AgentOp[]): Array<[string, AgentOp[]]> {
 }
 
 /** Tên nhãn mới đề xuất tạo cho việc / chuỗi này (app tạo khi áp), hoặc rỗng. */
-export const newLabelOf = (o: AgentOp): string => (typeof o.args.new_label === 'string' ? o.args.new_label.trim() : '');
+const newLabelOf = (o: AgentOp): string => (typeof o.args.new_label === 'string' ? o.args.new_label.trim() : '');
 const newLabelText = (name: string) => (name ? ` · nhãn mới “${name}”` : '');
 
 const untilOf = (o: AgentOp) => (typeof o.args.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.args.until) ? o.args.until : '');
@@ -159,7 +152,7 @@ export function remindText(o: AgentOp): string {
 }
 
 /** " (T3 24/11, chưa có giờ)" khi xếp giờ cho việc đã có ngày (máy chủ ghi `original_date`), để nhận ra đúng việc; rỗng nếu không. */
-export function originalDayText(o: AgentOp): string {
+function originalDayText(o: AgentOp): string {
   const d = o.type === 'schedule' && typeof o.args.original_date === 'string' ? o.args.original_date : '';
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? ` (${dayName(d)}, chưa có giờ)` : '';
 }
@@ -224,10 +217,10 @@ export function CompactLine({ o, inGroup = false }: { o: AgentOp; inGroup?: bool
   );
 }
 
-/** Thẻ đề xuất đổi theo trời như đom đóm: trời sáng là tờ giấy kem, trời tối (khoảng 18h45 đến 6h30) là thẻ xanh đêm để không chói giữa khung tối. */
 /** Trang Trợ lý toàn màn hình nằm trên lớp kính tối như các trang khác nên luôn dùng tông tối; khung trượt và điện thoại vẫn theo trời. */
 export const CardToneOverride = createContext<'light' | 'dark' | null>(null);
 
+/** Thẻ đề xuất đổi theo trời như đom đóm: trời sáng là tờ giấy kem, trời tối (khoảng 18h45 đến 6h30) là thẻ xanh đêm để không chói giữa khung tối. */
 export function useCardTone(): 'light' | 'dark' {
   const forced = useContext(CardToneOverride);
   const { now } = useClock();
@@ -241,7 +234,7 @@ export function opLabelColor(o: AgentOp, tasks: readonly { id: string; labelId: 
   const a = o.args;
   // nhãn mới: màu của nhãn cùng tên nếu đã có, không thì màu app sẽ chọn cho nhãn mới
   const fresh = newLabelOf(o);
-  if (fresh) return labels.find((l) => l.name !== undefined && fold(l.name.trim()) === fold(fresh))?.color ?? nextLabelColor(labels);
+  if (fresh) return labels.find((l) => l.name !== undefined && foldName(l.name) === foldName(fresh))?.color ?? nextLabelColor(labels);
   const direct = typeof a.labelId === 'string' ? a.labelId : typeof a.label_id === 'string' ? a.label_id : '';
   const taskId = typeof a.task_id === 'string' ? a.task_id : '';
   const lid = direct || tasks.find((t) => t.id === taskId)?.labelId || '';
@@ -272,9 +265,8 @@ export function ProposalTags({ o }: { o: AgentOp }) {
   const warn = warnings(o);
   const kindTag = o.type === 'move' ? 'dời lịch' : o.type === 'forget' ? 'quên'
     : o.type === 'update_series' && o.args.stop === true ? 'dừng lặp' : o.type === 'update_series' && o.args.skip_dates != null ? 'nghỉ' : '';
-  const also = alsoMatchesOf(o);
-  const recheck = recheckOf(o);
-  const optIn = Boolean(due || broke || clash.length || also.length || isUnnamed(o) || recheck);
+  const outside = typeof o.args.outside_window === 'string' ? o.args.outside_window : '';
+  const optIn = Boolean(due || broke || clash.length || outside);
   if (!optIn && !warn.length && !kindTag) return null;
   const clashDays = new Set(clash.map((c) => c.date).filter(Boolean)).size;
   return (
@@ -286,8 +278,7 @@ export function ProposalTags({ o }: { o: AgentOp }) {
         </em>
       )}
       {clash.length > 0 && <em className="late">{clashDays > 0 ? `trùng ${clashDays} buổi` : 'trùng giờ'}</em>}
-      {(also.length > 0 || isUnnamed(o)) && <em className="late">chưa rõ việc nào</em>}
-      {recheck && !also.length && !isUnnamed(o) && <em className="late">kiểm tra lại</em>}
+      {outside && <em className="late">ngoài buổi đã nói</em>}
       {warn.map((w) => (
         <em key={w}>{w}</em>
       ))}
@@ -307,14 +298,13 @@ export function RuleNote({ o }: { o: AgentOp }) {
   if (overDays) notes.push(`${overDays} ngày sẽ bận hơn 10 giờ.`);
   else if (typeof a.over_capacity === 'number') notes.push(`Ngày này sẽ bận khoảng ${hoursText(a.over_capacity)}.`);
   if (o.args.incompatible_with) notes.push('Mục này trái với một luật đang chờ duyệt trong cùng lượt.');
-  const also = alsoMatchesOf(o);
   const checks: string[] = [];
-  if (also.length) checks.push(`Lời bạn cũng khớp ${also.map((t) => `“${t}”`).join(', ')}: tích nếu đúng việc này.`);
-  else if (isUnnamed(o)) checks.push('Bạn chưa gọi tên việc này: tích nếu đúng việc.');
-  const recheck = recheckOf(o);
-  if (recheck) checks.push(`Kiểm tra lại: ${recheck} Tích nếu đề xuất vẫn đúng ý bạn.`);
+  if (typeof a.outside_window === 'string' && a.outside_window) checks.push(`Giờ này nằm ngoài ${a.outside_window} bạn đã nói: tích nếu đúng ý.`);
   if (isRuleMemory(o)) checks.push('Luật này tự áp cho mọi lần xếp sau: xem khoảng giờ bị chặn rồi tích.');
-  if ((o.type === 'complete' || o.args.discard != null) && peerIdsOf(o).length) checks.push('Có việc cùng tên: xem ngày giờ, thời lượng rồi tích.');
+  else if (o.type === 'remember') checks.push('Trợ lý sẽ nhớ điều này cho các lần sau: tích nếu đúng ý bạn.');
+  if (isTwinPick(o)) {
+    checks.push('Có việc hoặc buổi lặp cùng tên: xem ngày giờ rồi tích.');
+  }
   if (!broke && !due && !clash.length && !notes.length && !checks.length) return null;
   return (
     <>
@@ -364,6 +354,7 @@ export function ResultNote({ p, o }: { p: Proposal; o: AgentOp }) {
   return <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>;
 }
 
+export const STALE_NOTE = 'Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.';
 export const NEWER_PROPOSAL_NOTE = 'Có đề xuất mới bên dưới';
 
 /** Thẻ còn chờ duyệt mà sau nó trong cuộc trò chuyện đã có thẻ đề xuất mới (thường gồm cả các mục của thẻ này). */
@@ -407,9 +398,10 @@ export function ErrorNote({ m, canRetry }: { m: Msg; canRetry: boolean }) {
 }
 
 /** Mục có cảnh báo về chỗ xếp (sau hạn chót, trái điều đã nhớ, trùng giờ): người dùng phải xem và tích riêng từng mục. */
-export const hasSlotWarning = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o) || conflictsOf(o).length);
+const hasSlotWarning = (o: AgentOp) => Boolean(afterDue(o) || breaksRule(o) || conflictsOf(o).length);
 /**
- * Mục ô "Chọn mọi đề xuất" của một nhóm chọn được: mọi mục còn duyệt được trừ mục có cảnh báo về chỗ xếp. Mục xóa, dừng hay
+ * Mục ô "Chọn mọi đề xuất" của một nhóm chọn được: mọi mục còn duyệt được trừ mục cần kiểm tra giờ hoặc ý định riêng. Mục xóa, dừng hay
  * nghỉ chuỗi vẫn để trống sẵn, nhưng tích ô nhóm là một lần đồng ý chủ động cho cả nhóm người dùng vừa yêu cầu.
  */
-export const groupPickable = (p: Proposal, ops: readonly AgentOp[]) => ops.filter((o) => !goneReason(p, o) && !hasSlotWarning(o));
+export const groupPickable = (p: Proposal, ops: readonly AgentOp[]) => ops.filter((o) => !goneReason(p, o) && !hasSlotWarning(o)
+  && !o.args.outside_window && !(o.args.off_hours && !o.args.user_specified));

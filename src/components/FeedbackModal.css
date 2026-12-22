@@ -11,9 +11,8 @@
   line-height: 1.45;
 }
 
-/* Nút chọn loại/câu trả lời/gói: cao theo nội dung, chữ dài xuống hai dòng. */
+/* Nút chọn loại góp ý: cao theo nội dung, chữ dài xuống hai dòng. */
 .nmod-fb .fb-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.nmod-fb .fb-kinds.fb-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .nmod-fb .fb-kind {
   height: auto;
   min-height: 38px;

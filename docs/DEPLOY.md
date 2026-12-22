@@ -30,7 +30,7 @@ Kiến trúc sản phẩm sử dụng 3 nền tảng miễn phí/chi phí thấp
 
 Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nhip`. Dữ liệu thử được hoàn tác và AI vẫn tắt. Google OAuth đang tắt tại lần kiểm tra, cần cấu hình trước khi kiểm luồng đăng nhập thật.
 >
-> Để tặng thêm lượt thử cho một người dùng cụ thể, mở **Table Editor → `profiles`** và tăng cột `ai_credits` (hoặc đổi `plan` thành `pro`). Lượt bán cho người dùng thì cấp bằng mã, xem mục **Bán gói lượt bằng mã** bên dưới. Để đọc góp ý người dùng Threads, mở **Table Editor → `feedback`**.
+> Để tặng thêm lượt thử cho một người dùng cụ thể, mở **Table Editor → `profiles`** và tăng cột `ai_credits` (hoặc đổi `plan` thành `pro`). Cách nên dùng là gửi mã, xem mục **Tặng lượt bằng mã** bên dưới. Để đọc góp ý người dùng Threads, mở **Table Editor → `feedback`**.
 >
 > Sau khi áp migration beta, chủ dự án có thể miễn lượt thử cho tài khoản của mình. Lấy đúng `User UID` trong **Authentication → Users**, tìm hàng tương ứng trong `profiles` rồi đặt `ai_trial_exempt` thành `true`. Các lượt đó vẫn tính chi phí vào ngân sách chung và chịu giới hạn tần suất. Quyền này chỉ tác động đến lượt thử AI. RLS vẫn giới hạn dữ liệu theo tài khoản.
 
@@ -60,8 +60,10 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
      - `IP_HASH_SALT` = chuỗi ngẫu nhiên bất kỳ dài >= 24 ký tự
      - `LANGSMITH_API_KEY` = khóa LangSmith, **chỉ khi bật vết** (xem mục "Vết LangSmith" bên dưới)
    - **Variables**:
-     - `OPENAI_MODEL` = `gpt-6.1-terra` *(hoặc model bạn muốn)*
-     - `OPENAI_REASONING_EFFORT` = `medium` *(hoặc `low` để nhanh và rẻ hơn)*
+     - `OPENAI_MODEL` = `gpt-6-luna`
+     - `OPENAI_BASE_URL` = cổng API tương thích OpenAI nếu dùng bên thứ ba *(để trống = gọi thẳng OpenAI)*. Cổng phải hỗ trợ Responses API, `reasoning_effort` và gọi công cụ; giá ở `INPUT/OUTPUT/CACHED_USD_PER_MILLION` đặt theo giá của bên đó.
+     - `OPENAI_REASONING_EFFORT` = `high` *(mức đã chốt; `medium` nhanh hơn chút nhưng hỏi thừa nhiều hơn)*
+     - `MAX_STEPS` = `10` và `MAX_MODEL_OUTPUT_TOKENS` = `8000` *(hoặc xóa hai biến này để dùng mặc định; số nhỏ hơn làm yêu cầu dài bị ngắt)*
      - `SUPABASE_URL` = `https://veupiwccwwfwyyemwyio.supabase.co`
      - `ALLOWED_ORIGINS` = `https://<domain-vercel-cua-ban>.vercel.app`
      - `DEPLOYMENT` = `beta`
@@ -69,8 +71,8 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
      - `RATE_LIMIT` = `10/minute`
      - `IP_DAILY_AI_LIMIT` = `40`
      - `MAX_ACCOUNTS_PER_DEVICE` = `2`
-     - `INPUT_USD_PER_MILLION` và `OUTPUT_USD_PER_MILLION` = giá Standard USD cho mỗi triệu token của model đang dùng. Ví dụ giá GPT‑6.1 Terra là `1` và `5` theo [trang model OpenAI](https://developers.openai.com/api/docs/models/gpt-6.1-terra). Kiểm lại giá khi đổi model hoặc trước khi mở beta.
-     - `CACHED_USD_PER_MILLION` = giá token đầu vào trúng bộ nhớ đệm (ví dụ `0.05` hoặc `0.1`, kiểm trên trang giá). Để trống thì sổ tính token đệm theo giá đầy đủ, ghi cao hơn chi thực khoảng 2 lần.
+     - `INPUT_USD_PER_MILLION` và `OUTPUT_USD_PER_MILLION` = giá Standard USD cho mỗi triệu token của model đang dùng. Giá GPT‑6 Luna là `0.10` và `0.50` (tra 21/12/2026 qua các trang trích bảng giá OpenAI). Kiểm lại trên trang giá OpenAI khi đổi model hoặc trước khi mở beta.
+     - `CACHED_USD_PER_MILLION` = giá token đầu vào trúng bộ nhớ đệm (gpt-6-luna: `0.01`, kiểm trên trang giá). Để trống thì sổ tính token đệm theo giá đầy đủ, ghi cao hơn chi thực khoảng 2 lần.
      - `BETA_DAILY_CAP_MICROS` = trần ngày đang đặt ở `beta_ai_switch.daily_cap_micros` (mặc định `2000000`). Backend từ chối khởi động nếu dự trù 1 bước model lớn hơn 25% số này.
      - `LANGSMITH_TRACING` = `true` và `LANGSMITH_PROJECT` = `nhip-beta` *(chỉ khi bật vết, đi cùng secret `LANGSMITH_API_KEY`)*
 5. Kiểm tra endpoint sống: `https://<user>-<space>.hf.space/health` phải trả đúng `{"ok": true, "auth": true}` (bản beta không lộ model, khóa hay phiên bản lời nhắc). `/docs`, `/redoc` và `/openapi.json` bị tắt ở beta, truy cập phải trả 404.
@@ -79,42 +81,45 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
 
 ### Vết LangSmith (`agent/app/tracing.py`)
 
-Tắt mặc định. Bật bằng ba biến môi trường thật của Space ở bước 4, không ghi vào `agent/.env` (`LANGSMITH_TRACING=true`, `LANGSMITH_PROJECT=nhip-beta`, secret `LANGSMITH_API_KEY`); thiếu khóa thì mã không ghi gì. Mỗi lượt (`nhip-turn`) và mỗi lần duyệt (`nhip-resume`) có thẻ `nhip`, `beta`, `prompt-<phiên bản>` và siêu dữ liệu `prompt_version`, `deployment`, `thread_id` ngẫu nhiên của lượt. **Không gắn user_id, email hay token.**
+Tắt mặc định. Bật bằng ba biến môi trường thật của Space ở bước 4, không ghi vào `agent/.env` (`LANGSMITH_TRACING=true`, `LANGSMITH_PROJECT=nhip-beta`, secret `LANGSMITH_API_KEY`); thiếu khóa thì mã không ghi gì. Mỗi lượt (`nhip-turn`) có thẻ `nhip`, `beta`, `prompt-<phiên bản>` và siêu dữ liệu `prompt_version`, `model`, `reasoning_effort`, `deployment`, `thread_id` ngẫu nhiên của lượt. **Không gắn user_id, email hay token.** Bước duyệt không gọi mô hình nên không có vết riêng; kết quả duyệt được gắn thành phản hồi trên vết của lượt: `nhan_de_xuat` (tỉ lệ đề xuất người dùng nhận) và `ap_duoc` (tỉ lệ app áp được). Lọc `nhan_de_xuat < 1` trên LangSmith để xem các lượt người dùng bỏ thẻ, nguồn cho tập ca giữ riêng mới. Phản hồi gắn với `extend_trace_retention=False` nên không kéo dài hạn giữ vết.
 
-- **Gì nằm trong vết:** lời nhắc, ảnh chụp dữ liệu gửi cho mô hình (việc, lịch, thói quen, mục tiêu, giờ bận Google, điều đã nhớ), chữ người dùng gõ, lời gọi công cụ và câu trả lời. Ảnh gửi kèm bị thay bằng chữ `[ảnh đã bỏ khỏi vết]` ngay trên máy chủ trước khi gửi đi. Nhật ký không bao giờ tới Trợ lý nên không có trong vết.
-- **Giữ 14 ngày: CHƯA kiểm.** Thời hạn giữ do LangSmith quyết định (theo loại trace và gói của bạn), không do mã; API không cho đọc nên phải mở một vết trên giao diện LangSmith xem hạn hết hạn. **Kiểm tay một lần** sau khi bật và khớp với chữ "14 ngày" trong `AssistantDataNotice.tsx`, `GoogleCalendarSettings.tsx`, `AccountPrivacy.tsx`, `docs/agent-design.md`.
+- **Gì nằm trong vết:** lời nhắc, ảnh chụp dữ liệu gửi cho mô hình (việc, lịch, thói quen, mục tiêu, điều đã nhớ), chữ người dùng gõ, lời gọi công cụ và câu trả lời. Trợ lý không nhận ảnh. Nhật ký không bao giờ tới Trợ lý nên không có trong vết.
+- **Giữ 14 ngày: CHƯA kiểm.** Thời hạn giữ do LangSmith quyết định (theo loại trace và gói của bạn), không do mã; API không cho đọc nên phải mở một vết trên giao diện LangSmith xem hạn hết hạn. **Kiểm tay một lần** sau khi bật và khớp với chữ "14 ngày" trong `AssistantDataNotice.tsx`, `LegalPages.tsx`, `AccountPrivacy.tsx`, `docs/agent-design.md`.
 - **Xóa tài khoản không xóa vết.** Vết không có định danh nên không tìm theo tài khoản được; chúng tự hết hạn. Câu này đã có ở màn hình dữ liệu AI và hộp xóa tài khoản.
-- **Kiểm sau khi bật:** gửi một lượt có ảnh, mở vết trên LangSmith, tìm `base64` hoặc `data:image` (không được có). Bộ chấm (`evals.run`) chỉ ghi vết khi chạy máy bạn có đặt các biến trên; chạy chấm thì không đặt `LANGSMITH_TRACING`.
+- **Kiểm sau khi bật:** gửi một lượt có đề xuất rồi duyệt thẻ, mở vết `nhip-turn` trên LangSmith: phải có siêu dữ liệu `model`, `reasoning_effort` và hai phản hồi `nhan_de_xuat`, `ap_duoc`; không có vết `nhip-resume`. Xem hạn hết hạn của vết vẫn là 14 ngày. Bộ chấm (`evals.run`) chỉ ghi vết khi chạy máy bạn có đặt các biến trên; chạy chấm thì không đặt `LANGSMITH_TRACING`.
 - **Tắt khẩn cấp:** đặt `LANGSMITH_TRACING=false` trên Space (khởi động lại tự áp).
 
 ### Sổ ngân sách beta (từ migration `20261129100000_beta_ai_step_reserve.sql`)
 
 **Áp lần lượt `20261129100000_beta_ai_step_reserve.sql`, `20261129100100_account_security.sql`, `20261130090000_push_reminders.sql` và `20261130120000_ai_credit_keys.sql` trước khi deploy backend mới.** Backend mới gọi `extend_beta_ai_turn`, `prepare_account_deletion`, gửi số token khi đối soát và đọc cột `profiles.ai_paid_credits` (thiếu cột này thì `/agent/quota` trả 503). Backend cũ vẫn chạy được sau migration. Sau đó áp `20261201090000_trial_identity_claims.sql` (migration tự tạo salt trong Vault nếu chưa có, xem mục **Chống nhận lại lượt thử khi xóa tài khoản**); migration này không cần đổi backend.
 
-- **Dự trù theo bước.** Khi nhận lượt, sổ chỉ giữ chỗ cho 1 bước model: đầu vào tối đa `MAX_MODEL_INPUT_BYTES` + 4096 token theo giá cao nhất (giá ghi đệm `CACHE_WRITE_USD_PER_MILLION`, để trống thì 1,25 × giá đầu vào), cộng `MAX_MODEL_OUTPUT_TOKENS` token ra. Với giới hạn mặc định 128.000 byte đầu vào, 2.500 token đầu ra và giá 1/5 USD mỗi triệu token, mỗi bước dự trù 0,17762 USD; với `MAX_MODEL_INPUT_BYTES=64000` là 0,09762 USD. Lượt có ảnh gửi kèm (thời khóa biểu, lịch ca…) gửi ảnh cùng mọi bước của lượt đó (đúng vị trí trong tiền tố, từ bước 2 ảnh thường tính giá đệm), nên mỗi bước của lượt, cả giữ chỗ lẫn gia hạn, thêm `MAX_IMAGE_INPUT_TOKENS` (mặc định 6144) token theo giá cao nhất, tức thêm 0,00768 USD mỗi bước; lượt sau không gửi lại ảnh. Máy chủ không khởi động nếu bước đắt nhất (một bước của lượt có ảnh) vượt 25% `BETA_DAILY_CAP_MICROS`. Biến môi trường MAX_MODEL_INPUT_BYTES đang đặt ở máy chủ sẽ ghi đè mặc định này. Từ bước thứ 2, backend xin thêm 1 bước (`extend_beta_ai_turn`) ngay trước khi gọi model. Bị từ chối thì Trợ lý dừng gọn, báo "Trợ lý đã chạm giới hạn chi phí hôm nay" và vẫn giữ các đề xuất đã soạn.
-- **Đối soát.** Lượt xong thì ghi chi phí đo từ token, token trúng đệm tính theo `CACHED_USD_PER_MILLION`, token ghi đệm (`cache_write_tokens`, gpt-5.6 trở lên kể cả gpt-6.1-terra) tính theo giá ghi đệm. Token được đo theo từng bước model. Lượt bị hủy, lỗi hay hết giờ thì sổ ghi token đo được của các bước đã xong, cộng dự trù một bước cho mỗi bước đã gửi mà chưa đo được (bước đang dở). Bước bị chặn trên máy vì quá cỡ và lượt chưa gọi model thì ghi 0. **Hoàn lượt:** lỗi phía máy chủ (quá cỡ, hết giờ, lỗi model) luôn hoàn; người dùng tự ngắt thì chỉ hoàn khi chưa gọi model. Lượt đã hoàn vẫn cộng chi phí thật vào trần ngày/tổng. Hoàn lượt khi đã gọi model cần migration `20261206120000_beta_ai_server_fault_refund.sql`; chưa áp thì DB vẫn chỉ hoàn khi chưa gọi model, chi phí vẫn ghi đúng.
+- **Dự trù theo bước.** Khi nhận lượt, sổ chỉ giữ chỗ cho 1 bước model: đầu vào tối đa `MAX_MODEL_INPUT_BYTES` + 4096 token theo giá cao nhất (giá ghi đệm `CACHE_WRITE_USD_PER_MILLION`, để trống thì 1,25 × giá đầu vào), cộng `MAX_MODEL_OUTPUT_TOKENS` token ra. Với giới hạn mặc định 128.000 byte đầu vào, 8.000 token đầu ra và giá 1/5 USD mỗi triệu token, mỗi bước dự trù 0,20512 USD; với `MAX_MODEL_INPUT_BYTES=64000` là 0,12512 USD. Lượt có ảnh gửi kèm (thời khóa biểu, lịch ca…) gửi ảnh cùng mọi bước của lượt đó (đúng vị trí trong tiền tố, từ bước 2 ảnh thường tính giá đệm), nên mỗi bước của lượt, cả giữ chỗ lẫn gia hạn, thêm `MAX_IMAGE_INPUT_TOKENS` (mặc định 6144) token theo giá cao nhất, tức thêm 0,00768 USD mỗi bước; lượt sau không gửi lại ảnh. Máy chủ không khởi động nếu bước đắt nhất (một bước của lượt có ảnh) vượt 25% `BETA_DAILY_CAP_MICROS`. Biến môi trường MAX_MODEL_INPUT_BYTES đang đặt ở máy chủ sẽ ghi đè mặc định này. Từ bước thứ 2, backend xin thêm 1 bước (`extend_beta_ai_turn`) ngay trước khi gọi model. Bị từ chối thì Trợ lý dừng gọn, báo "Trợ lý đã chạm giới hạn chi phí hôm nay" và vẫn giữ các đề xuất đã soạn.
+- **Đối soát.** Lượt xong thì ghi chi phí đo từ token, token trúng đệm tính theo `CACHED_USD_PER_MILLION`, token ghi đệm (`cache_write_tokens`, gpt-5.6 trở lên kể cả gpt-6.1-terra) tính theo giá ghi đệm. Token được đo theo từng bước model. Lượt bị hủy, lỗi hay hết giờ thì sổ ghi token đo được của các bước đã xong, cộng dự trù một bước cho mỗi bước đã gửi mà chưa đo được (bước đang dở). Bước bị chặn trên máy vì quá cỡ và lượt chưa gọi model thì ghi 0. **Hoàn lượt:** lỗi phía máy chủ (quá cỡ, hết giờ, lỗi model) và lượt dừng dở mà chưa có đề xuất hay câu trả lời nào thì hoàn; người dùng tự ngắt thì chỉ hoàn khi chưa gọi model. Lượt đã hoàn vẫn cộng chi phí thật vào trần ngày/tổng. Hoàn lượt khi đã gọi model cần migration `20261206120000_beta_ai_server_fault_refund.sql`; chưa áp thì DB vẫn chỉ hoàn khi chưa gọi model, chi phí vẫn ghi đúng.
 - **Trần trong Table Editor → `beta_ai_switch`.** Sửa trực tiếp, không cần migration:
   - `daily_cap_micros`: trần theo ngày Việt Nam, mặc định `2000000` = 2 USD. Đổi số này thì đổi cả `BETA_DAILY_CAP_MICROS` của Space.
-  - `total_cap_micros`: trần cả đợt beta, mặc định `20000000` = 20 USD.
+  - `total_cap_micros`: từ migration `20261221090000_free_daily_turns.sql` là **trần theo tháng** (giờ Việt Nam) của lượt miễn phí, đặt `30000000` = 30 USD; trước đó là trần cả đợt beta 20 USD.
+  - `free_daily_turns`: số lượt Trợ lý miễn phí mỗi ngày cho mỗi tài khoản, mặc định `3` (khớp `FREE_DAILY_TURNS` của backend và của app).
   - `new_trial_accounts_per_day`: số tài khoản mới được nhận lượt dùng thử mỗi ngày, mặc định `60`. Người đến sau vẫn dùng app bình thường; Trợ lý báo `trial_full`.
   - `paid_daily_cap_micros`: trần riêng theo ngày cho lượt trả phí, mặc định `10000000` = 10 USD. Lượt trả phí không tính vào `daily_cap_micros` và `total_cap_micros`. Chạm trần này thì Trợ lý báo `paid_daily_budget` và không trừ lượt.
   - `enabled`: công tắc AI (áp cho mọi lượt, kể cả lượt trả phí). Tắt thì lượt mới bị từ chối và lượt đang chạy dừng ở bước kế tiếp.
 - **Xem chi phí:** view `beta_ai_daily_cost` (chỉ service role/quản trị đọc được) có số lượt, lượt đang mở, lượt hoàn, `spent_micros`/`spent_usd`, số bước model và token vào/đệm/ra theo ngày. Hai cột `paid_turns`, `paid_spent_micros` là phần của lượt trả phí. Sau 2–3 ngày đầu, đo lại và chỉnh trần.
-- **Lượt dùng thử:** tài khoản mới có 3 lượt (`profiles.ai_credits`, khớp `FREE_AI_CREDITS` của backend và `FREE_BETA_CREDITS` của app, mặc định `3`; trước 06/12/2026 là 5, 06–08/12/2026 là 3, sáng 08/12/2026 là 4, đổi bằng migration `20261208120000_trial_credits_3_again.sql`). Tài khoản đã có giữ nguyên số lượt. Từ migration `20261208090000_trial_credits_4_no_feedback_bonus.sql` góp ý không còn được tặng lượt (cột `profiles.feedback_bonus_granted` giữ lại cho dữ liệu cũ); muốn tặng thêm cho ai thì cộng tay vào `ai_credits`. Không có header `X-Nhip-Device` thì không cấp lượt thử (`device_required`). Duyệt đề xuất không tốn lượt.
+- **Lượt dùng thử (trước 21/12/2026):** tài khoản mới có 3 lượt (`profiles.ai_credits`, khớp `FREE_AI_CREDITS` của backend và `FREE_BETA_CREDITS` của app, mặc định `3`; trước 06/12/2026 là 5, 06–08/12/2026 là 3, sáng 08/12/2026 là 4, đổi bằng migration `20261208120000_trial_credits_3_again.sql`). Tài khoản đã có giữ nguyên số lượt. Từ migration `20261208090000_trial_credits_4_no_feedback_bonus.sql` góp ý không còn được tặng lượt (cột `profiles.feedback_bonus_granted` giữ lại cho dữ liệu cũ); muốn tặng thêm cho ai thì cộng tay vào `ai_credits`. Không có header `X-Nhip-Device` thì không cấp lượt thử (`device_required`). Duyệt đề xuất không tốn lượt.
 - **Xóa tài khoản:** `POST /agent/account/delete` kèm Bearer JWT. Backend gỡ liên hệ trong `feedback`, ẩn danh `beta_ai_turns` (giữ chi phí để trần không bị nới), ghi dấu danh tính đã băm (từ migration `20261201090000_trial_identity_claims.sql`, xem mục **Chống nhận lại lượt thử khi xóa tài khoản**), rồi xóa auth user bằng Admin API. `user_states` và `profiles` bị xóa theo.
 - Mỗi tài khoản giới hạn 3 góp ý mỗi ngày, toàn hệ thống tối đa 300 góp ý mỗi ngày.
 
-### Bán gói lượt bằng mã (từ migration `20261130120000_ai_credit_keys.sql`)
+### Tặng lượt bằng mã (từ migration `20261130120000_ai_credit_keys.sql`)
 
-Người dùng trả tiền xong, chủ dự án gửi một mã `NHIP-XXXX-XXXX-XXXX`. Người dùng nhập mã trong app (RPC `redeem_credit_key`) để cộng lượt mua vào `profiles.ai_paid_credits`. **Lượt mua không hết hạn.**
+Từ 21/12/2026 Trợ lý miễn phí, app không còn bán gói. Mã vẫn dùng để tặng thêm lượt cho người nhắn xin và cho người đã mua trước đó. Trong DB các lượt này vẫn mang tên "lượt mua", "lượt trả phí".
+
+Chủ dự án gửi một mã `NHIP-XXXX-XXXX-XXXX`. Người dùng nhập mã trong app (RPC `redeem_credit_key`) để cộng lượt mua vào `profiles.ai_paid_credits`. **Lượt mua không hết hạn.**
 
 - **Cách tính lượt.** `ai_credits` là lượt thử (kể cả lượt tặng), `ai_paid_credits` là lượt mua, `ai_used` đếm mọi lượt đã dùng. Còn lại = `ai_credits + ai_paid_credits - ai_used`. Lần hỏi có ảnh gửi kèm trừ 2 lượt (còn 1 lượt thì chỉ trừ 1), số lượt đã trừ ghi ở `beta_ai_turns.credits_charged` và được trả lại đủ khi hoàn. Lượt thử dùng trước, hết lượt thử mới trừ vào lượt mua. Người dùng không tự sửa được các cột này.
 - **Lượt trả phí** là lượt nhận khi lượt thử đã hết và còn lượt mua (cột `beta_ai_turns.paid`). Lượt này không bị chặn bởi trần ngày/tổng của lượt thử, `device_required`, `device_limit`, `trial_full`. Giới hạn tần suất theo tài khoản/IP và công tắc `enabled` vẫn áp. Người đã nạp mã nhưng còn lượt thử mà đường lượt thử bị chặn (ví dụ trần ngày lượt thử đã đầy) cũng được nhận lượt, tính vào nhóm trả phí. Lượt hoàn (chưa gọi model) trả về đúng nhóm đã trừ.
 - **Tạo mã** trong **SQL Editor** (chạy bằng quyền chủ DB; app và người dùng không gọi được hàm này):
   ```sql
-  select * from public.admin_create_credit_keys(5, 30, 'Gói Nhẹ');   -- Nhẹ 29.000đ = 30 lượt, Pro 59.000đ = 75 lượt (src/lib/plans.ts, từ 09/12/2026)
+  select * from public.admin_create_credit_keys(5, 10, 'Tặng thêm');   -- 5 mã, mỗi mã 10 lượt
   -- tham số: số mã (1..100), số lượt mỗi mã (1..1000), tên gói, hạn dùng (tùy chọn, null = không hết hạn)
-  select * from public.admin_create_credit_keys(1, 75, 'Gói Pro', now() + interval '30 days');
+  select * from public.admin_create_credit_keys(1, 10, 'Tặng thêm', now() + interval '30 days');
   ```
   **Mã gốc chỉ hiện một lần ở kết quả câu lệnh này.** DB chỉ lưu băm SHA-256 và 4 ký tự cuối, không ai (kể cả chủ dự án) đọc lại được mã gốc. Sao mã vào trình quản lý mật khẩu hoặc tệp riêng ngoài repo, ghi kèm đơn hàng và người mua. Tuyệt đối không commit mã vào repo hay dán vào kênh công khai. Mất mã chưa gửi thì vô hiệu mã đó (xem bên dưới) và tạo mã mới.
 - **Nhập mã.** Bỏ khoảng trắng, không phân biệt hoa thường, gõ liền không gạch nối cũng được. Mỗi mã dùng đúng một lần. Mã sai, đã dùng hay hết hạn đều trả `invalid`. Mỗi tài khoản tối đa 5 lần nhập sai trong 1 giờ, quá thì `rate_limited` (kể cả mã đúng) cho tới khi lần sai cũ nhất qua 1 giờ. Phiên ẩn danh hoặc chưa đăng nhập nhận `not_signed_in`. Người dùng xem các mã mình đã nạp qua RPC `my_credit_keys`.
@@ -131,7 +136,7 @@ Người dùng trả tiền xong, chủ dự án gửi một mã `NHIP-XXXX-XXXX
   Hàng có `redeemed_at` mà `redeemed_by` trống là mã đã dùng bởi tài khoản sau đó bị xóa.
 - **Vô hiệu một mã chưa dùng** (lộ mã, khách hủy đơn): `update public.ai_credit_keys set expires_at = now() where code_tail = 'XXXX' and redeemed_at is null;` (kiểm lại số hàng bị ảnh hưởng là 1). Mã đã nạp thì chỉnh trực tiếp `profiles.ai_paid_credits` của người đó.
 - **Đổi trần chi phí lượt trả phí:** `update public.beta_ai_switch set paid_daily_cap_micros = 20000000;` (20 USD/ngày), hoặc sửa trong Table Editor. Trần này chỉ để chặn sự cố; đặt cao hơn chi phí dự kiến của người mua trong một ngày.
-- **Hoàn tiền** (chính sách hiện trên trang Gói và lượt, `REFUND_NOTE` trong `src/lib/plans.ts`):
+- **Hoàn tiền cho người đã mua trước 21/12/2026** (`REFUND_NOTE` trong `src/lib/plans.ts`):
   - Chưa dùng lượt mua nào và trong 7 ngày kể từ lúc nạp mã: hoàn đủ giá gói.
   - Đã dùng một phần, trong 30 ngày kể từ lúc nạp: hoàn `lượt mua còn lại × giá mỗi lượt` (giá gói ÷ số lượt: Nhẹ 725đ, Pro 590đ), làm tròn lên nghìn đồng. Nạp nhiều mã thì coi lượt dùng trừ vào mã nạp trước.
   - Quá 30 ngày: không hoàn, trừ khi Nhịp ngừng Trợ lý (khi đó hoàn lượt mua còn lại theo cách tính trên, báo trước ít nhất 14 ngày).
@@ -192,6 +197,16 @@ Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `aut
   ```
 - **Hạn giữ (tùy chọn, sau beta):** `delete from public.trial_identity_claims where user_id is null and updated_at < now() - interval '180 days';`. Nêu việc giữ băm danh tính để chống lạm dụng lượt dùng thử trong chính sách quyền riêng tư.
 
+### Lượt miễn phí mỗi ngày (migration `20261221090000_free_daily_turns.sql`)
+
+Áp **sau** `20261212090000_agent_extension_receipts.sql` và **trước** khi deploy backend mới (backend mới gọi `get_beta_ai_quota`; DB cũ thì backend tự đọc bảng `profiles` như trước). Sau khi áp, chạy `supabase/tests/free_daily_turns.sql` (tệp tự hoàn tác).
+
+- Mỗi tài khoản có `free_daily_turns` lượt mỗi ngày (mặc định 3), làm mới lúc 0 giờ giờ Việt Nam, không cộng dồn. Đếm ở `profiles.ai_daily_day` / `ai_daily_used`.
+- Lượt ngày dùng trước. Hết lượt ngày thì dùng kho cũ nếu còn: lượt thử cũ còn lại rồi lượt nhận bằng mã (`ai_paid_credits`, không hết hạn). Tài khoản mới không còn lượt thử trọn đời (`ai_credits` mặc định `0`).
+- Chống lạm dụng giữ nguyên: cần mã thiết bị, mỗi thiết bị tối đa 2 tài khoản, giới hạn IP mỗi ngày, 3 lượt/phút, suất tài khoản mới mỗi ngày. Xóa tài khoản rồi tạo lại trong ngày không có thêm lượt (số lượt ngày đã dùng được chốt vào `trial_identity_claims.daily_day` / `daily_used`).
+- **Tặng thêm lượt cho người nhắn xin qua Threads:** tạo mã bằng `admin_create_credit_keys` như mục **Tặng lượt bằng mã** rồi gửi mã; người dùng nhập ở trang **Lượt Trợ lý** (`/goi`).
+- Lỗi phía máy chủ thì hoàn đúng loại lượt đã trừ (lượt ngày hay kho cũ), vẫn tối đa 2 lần hoàn mỗi ngày cho lượt đã gọi model.
+
 8. Sau khi xác nhận ca OAuth, trừ và hoàn lượt, đồng thời và khôi phục, quản trị viên bật AI ở hàng `public.beta_ai_switch`. Tắt lại hàng này để từ chối lượt AI mới. Kiểm thêm giới hạn chi tiêu cấp project OpenAI làm lớp dự phòng.
 
 ---
@@ -206,7 +221,7 @@ Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `aut
 3. Deploy và kiểm tra:
    - Mở thử bằng khách (không cần đăng nhập) → dùng mượt `Hôm nay`, `Hộp việc`, `Lịch`, `Nhật ký`.
    - Đăng nhập Google rồi gửi **Góp ý** ở đáy Sidebar hoặc Hub Mobile. Kiểm bảng `feedback`, và xác nhận gửi lại ngay bị giới hạn.
-   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 5 lượt AI ban đầu và từ chối khi hết lượt. Nạp thử một mã gói lượt và kiểm số lượt còn lại tăng đúng. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
+   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 3 lượt miễn phí trong ngày và từ chối khi hết lượt. Nạp thử một mã tặng lượt và kiểm số lượt còn lại tăng đúng. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
 
 ### Vercel Web Analytics (theo dõi lượt truy cập)
 
@@ -216,16 +231,7 @@ Mã đã gắn `@vercel/analytics` (chỉ chạy ở bản production, xem `src/
 - Service worker không cache `/_vercel/*`. Chặn quảng cáo có thể chặn script này nên số liệu thường thấp hơn thực tế một chút.
 - Câu nói về Analytics nằm ở `AccountPrivacy.tsx`; gỡ Analytics thì gỡ cả câu đó.
 
-## 4. Thử đọc giờ bận Google Calendar trên preview
-
-1. Bật Google Calendar API trong project Google Cloud dùng cho OAuth preview. Dùng URL preview ổn định và thêm đường dẫn `/lich` của URL đó vào danh sách redirect được phép trong Supabase.
-2. Chỉ đặt `VITE_GOOGLE_CALENDAR_PREVIEW=true` ở môi trường Preview của Vercel và build lại. Trong Nhịp, đăng nhập Google, mở Cài đặt và chọn **Kết nối Google Calendar**. Bước này xin quyền `calendar.freebusy` riêng để đọc giờ bận của lịch chính.
-3. Kiểm một khung qua nửa đêm, khung trùng nhau và khung bận đúng lúc đề xuất xếp việc. Xác nhận cả Xếp nhanh và Trợ lý tránh các khung đó, kể cả khi dữ liệu mới được đọc sau lúc tạo đề xuất.
-4. Kiểm hết quyền, đổi tài khoản và **Ngắt kết nối trong Nhịp**. Ngắt kết nối xóa các khung bận trong Nhịp và dừng đọc tiếp. Nếu muốn thu hồi luôn quyền Google, quản lý quyền của ứng dụng trong tài khoản Google.
-
-Khi dùng Trợ lý, dữ liệu Calendar của tích hợp này chỉ gồm ngày và khoảng giờ bận. Tên sự kiện và token Google không được đưa vào yêu cầu Trợ lý. Kiểm quy trình xác minh OAuth trước khi bật tính năng cho người dùng ngoài nhóm test.
-
-## 5. Thông báo đẩy
+## 4. Thông báo đẩy
 
 Nhịp gửi nhắc việc và thói quen bằng Web Push, kể cả khi người dùng đã đóng app. Tính năng chỉ dành cho tài khoản đã đăng nhập; dữ liệu khách chỉ nằm trên máy nên không có nhắc từ server.
 

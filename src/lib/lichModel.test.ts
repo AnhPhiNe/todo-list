@@ -29,7 +29,7 @@ describe('lichModel', () => {
     const ts = [task('late', { date: '2026-12-12', start: 600 }), task('now', { start: 480, duration: 30 })];
     expect(missedList(ts, T, 840).map((t) => t.id).sort()).toEqual(['late', 'now']);
     expect(isMissed(toEv(ts[0])!, T, 840)).toBe(true);
-    const plan = rescuePlan(ts, [], T, 840);
+    const plan = rescuePlan(ts, T, 840);
     expect(plan).toHaveLength(2);
     for (const m of plan) expect(m.date === T ? m.start : 9999).toBeGreaterThan(840);
     expect(new Set(plan.map((m) => `${m.date}${m.start}`)).size).toBe(2);
@@ -46,7 +46,7 @@ describe('lichModel', () => {
   it('khay: việc vừa khung, gợi ý giờ có nhãn dày, giờ trống kế tiếp', () => {
     const tray = [task('x', { status: 'inbox', date: undefined, start: undefined, duration: 30 }), task('y', { status: 'inbox', date: undefined, start: undefined, duration: 120, urgent: true })];
     expect(fitTasks(tray, 45).map((t) => t.id)).toEqual(['x']);
-    const opts = placeOptions(tray[0], tray, [], T, 840);
+    const opts = placeOptions(tray[0], tray, T, 840);
     expect(opts.length).toBeGreaterThan(0);
     expect(opts.length).toBeLessThanOrEqual(5);
     expect(nextFreeIn(evs([task('a', { date: '2026-12-14', start: 480, duration: 120 })]), '2026-12-14', T, 840, 30)).toBe(600);
@@ -55,10 +55,10 @@ describe('lichModel', () => {
 
   it('placeOptions: tối đa 3 gợi ý, mỗi ngày một giờ trước, không qua hạn chót', () => {
     const x = task('x', { status: 'inbox', date: undefined, start: undefined, duration: 60 });
-    const opts = placeOptions(x, [x], [], T, 840);
+    const opts = placeOptions(x, [x], T, 840);
     expect(opts.length).toBe(3);
     expect(new Set(opts.map((o) => o.date)).size).toBe(3);
-    const due = placeOptions({ ...x, due: addDays(T, 1) }, [x], [], T, 840);
+    const due = placeOptions({ ...x, due: addDays(T, 1) }, [x], T, 840);
     expect(due.every((o) => o.date <= addDays(T, 1))).toBe(true);
   });
 
@@ -85,14 +85,12 @@ describe('lichModel', () => {
     expect(pushDownAt(withTray, { id: 't', date: D, start: 600, duration: 45 }).get('b')).toBe(645);
   });
 
-  it('lightenSlots: tính cả lịch bận Google và việc có sẵn ở ngày đích', () => {
+  it('lightenSlots: tính cả việc có sẵn ở ngày đích', () => {
     const D = '2026-12-14';
-    const ts = [task('a', { date: T, start: 600, duration: 60 }), task('b', { date: T, start: 700, duration: 30 }), task('x', { date: D, start: 480, duration: 60 })];
-    // ngày đích: việc x 8:00-9:00, Google bận 9:00-11:00 -> việc đầu vào 11:00, việc sau nối tiếp
-    const slots = lightenSlots(['a', 'b'], ts, [{ date: D, start: 540, duration: 120 }], D, T, 0);
+    const ts = [task('a', { date: T, start: 600, duration: 60 }), task('b', { date: T, start: 700, duration: 30 }), task('x', { date: D, start: 480, duration: 180 })];
+    // ngày đích: việc x 8:00-11:00 -> việc đầu vào 11:00, việc sau nối tiếp
+    const slots = lightenSlots(['a', 'b'], ts, D, T, 0);
     expect(slots.get('a')).toBe(660);
     expect(slots.get('b')).toBe(720);
-    // không có lịch bận thì vào ngay 9:00
-    expect(lightenSlots(['a'], ts, [], D, T, 0).get('a')).toBe(540);
   });
 });

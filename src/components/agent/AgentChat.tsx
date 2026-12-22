@@ -4,7 +4,6 @@ import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 import { warmAgent } from '../../lib/agentClient';
 import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../../lib/agentActions';
-import { PlanInterestPrompt } from './PlanInterestPrompt';
 import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 import { isRealEnter } from '../../lib/keys';
 import { fmtDuration } from '../../lib/time';
@@ -22,22 +21,23 @@ import { ProposalCard } from './ProposalCard';
 import { ErrorNote, elapsedLabel } from './proposalParts';
 import '../../pages/assistant.css';
 import { Firefly } from './Firefly';
-import { AttachButton, AttachPreview, pastedImage, UserBubble, useImageAttachment } from './ImageAttach';
+import { OverLimitNote, isOverLimit } from './OverLimitNote';
+import { UserBubble } from './UserBubble';
 import { markAskedAssistant } from '../../lib/onboarding';
 
-export interface ExampleCard {
+interface ExampleCard {
   icon: IconName;
   tone: 'ai' | 'gold' | 'mint' | 'rose';
   title: string;
   sub: string;
   prompt: string;
-  /** Câu mở đầu cần người dùng viết tiếp (dán lịch, kèm ảnh): điền vào ô nhập thay vì gửi ngay. */
+  /** Câu mở đầu cần người dùng viết tiếp (dán lịch): điền vào ô nhập thay vì gửi ngay. */
   fill?: boolean;
 }
 
 /** Thẻ gợi ý ở màn chào; thứ tự là thứ tự ưu tiên khi khung hẹp chỉ hiện vài thẻ đầu. Giữ 4 thẻ cho đủ 2 hàng chẵn
  *  (xem tập trung tuần đã có ở trang Thống kê). */
-export const EXAMPLE_CARDS: ExampleCard[] = [
+const EXAMPLE_CARDS: ExampleCard[] = [
   {
     icon: 'moon',
     tone: 'ai',
@@ -46,10 +46,10 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
     prompt: 'Chuẩn bị cho ngày mai',
   },
   {
-    icon: 'image',
+    icon: 'repeat',
     tone: 'mint',
     title: 'Nhập thời khóa biểu, lịch ca',
-    sub: 'Dán lịch hoặc gửi ảnh, mình tạo lịch lặp',
+    sub: 'Gõ hoặc dán lịch, mình tạo lịch lặp',
     prompt: 'Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ',
     fill: true,
   },
@@ -70,7 +70,7 @@ export const EXAMPLE_CARDS: ExampleCard[] = [
 ];
 
 /** Buổi còn kịp để xếp việc, theo giờ hiện tại: chiều nay (trước 17:00), tối nay (trước 21:00), sau đó là ngày mai. */
-export function scheduleWhen(now: number): string {
+function scheduleWhen(now: number): string {
   if (now < 17 * 60) return 'chiều nay';
   if (now < 21 * 60) return 'tối nay';
   return 'ngày mai';
@@ -101,17 +101,14 @@ export function pickExample(
   });
 }
 
-export const STEP_LABEL: Record<string, string> = {
+const STEP_LABEL: Record<string, string> = {
   get_tasks: 'Xem danh sách việc',
   get_calendar: 'Xem lịch',
   get_day_brief: 'Xem tổng quan ngày',
   find_free_slots: 'Tìm giờ trống',
-  get_focus_stats: 'Xem số liệu tập trung',
-  get_habits: 'Xem thói quen',
-  get_goals: 'Xem mục tiêu',
+  get_review: 'Xem tập trung, thói quen, mục tiêu',
   resolve_when: 'Tính ngày giờ',
   propose_schedule: 'Soạn đề xuất xếp lịch',
-  propose_move: 'Soạn đề xuất dời việc',
   propose_add_task: 'Soạn đề xuất thêm việc',
   propose_complete: 'Soạn đề xuất đánh dấu xong',
   propose_update_task: 'Soạn đề xuất sửa việc',
@@ -125,8 +122,6 @@ export const STEP_LABEL: Record<string, string> = {
   propose_reschedule_series: 'Soạn đề xuất đổi lịch lặp',
   propose_update_series: 'Soạn đề xuất sửa cả chuỗi lặp',
   withdraw_pending: 'Rút lại đề xuất chưa duyệt',
-  declare_requests: 'Xác định yêu cầu',
-  finalize_plan: 'Chốt các mục chờ duyệt',
   guard: 'Kiểm tra đề xuất',
 };
 
@@ -169,7 +164,7 @@ function renderInlineBold(line: string) {
 }
 
 /** Hiển thị đoạn văn, danh sách gạch đầu dòng và chữ in đậm (**...**) gọn gàng dùng chung cho Desktop và Mobile. */
-export function RichText({ text }: { text: string }) {
+function RichText({ text }: { text: string }) {
   const blocks: Array<{ kind: 'p'; lines: string[] } | { kind: 'ul'; items: string[] }> = [];
   for (const raw of text.split(/\r?\n/)) {
     const trimmed = raw.trim();
@@ -217,7 +212,7 @@ export function RichText({ text }: { text: string }) {
 }
 
 /** Tóm tắt hôm nay ở màn chào. */
-export function pulseOf(data: AppData, today: string) {
+function pulseOf(data: AppData, today: string) {
   return {
     inbox: unscheduledTasks(data.tasks).length,
     habitsTotal: data.habits.length,
@@ -277,7 +272,6 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const profile = useAuth((s) => s.profile);
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const [text, setText] = useState('');
-  const attach = useImageAttachment();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const wasBusy = useRef(busy);
@@ -300,14 +294,11 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const left = remainingCredits(profile);
   const outOfCredits = configured && Boolean(user) && left <= 0;
 
-  const send = (raw: string, image?: string | null) => {
-    if ((!raw.trim() && !image) || busy || outOfCredits || attach.working) return;
+  const send = (raw: string) => {
+    if (!raw.trim() || isOverLimit(raw) || busy || outOfCredits) return;
     markAskedAssistant(); // bước "Hỏi Trợ lý một câu" trong Bắt đầu với Nhịp
     setText('');
-    if (image) {
-      attach.clear();
-      void sendToAgent(raw, image);
-    } else void sendToAgent(raw);
+    void sendToAgent(raw);
   };
   const last = msgs[msgs.length - 1];
 
@@ -400,7 +391,6 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
             {fallback.label}
           </button>
         )}
-        {!busy && <PlanInterestPrompt buttonClass="b sm" />}
       </div>
       {configured && user && (
         <div className="ai-qbar">
@@ -411,15 +401,15 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         </div>
       )}
       {outOfCredits ? (
-        // hết lượt thì không còn ô hỏi: bước "Hỏi Trợ lý" của hướng dẫn Bắt đầu chỉ vào khung này (có nút Xem gói)
+        // hết lượt thì không còn ô hỏi: bước "Hỏi Trợ lý" của hướng dẫn Bắt đầu chỉ vào khung này (có nút Cần thêm lượt?)
         <div className="ai-out" data-tour="ask">
           <div>
-            <b>Bạn đã dùng hết lượt Trợ lý Nhịp.</b>
-            <span>Bạn vẫn dùng được Lịch, Hộp việc, Tập trung, Thói quen và Nhật ký.</span>
+            <b>Hôm nay bạn đã dùng hết lượt Trợ lý.</b>
+            <span>Lượt mới có lúc 0 giờ. Bạn vẫn dùng được Lịch, Hộp việc, Tập trung, Thói quen và Nhật ký.</span>
           </div>
           <div className="po-acts">
             <Link to="/goi" className="b w sm" onClick={() => useAssistant.getState().setPanel(false)}>
-              Xem gói
+              Cần thêm lượt?
             </Link>
             <button type="button" className="b sm" onClick={openFeedback}>
               Góp ý cho Nhịp
@@ -431,34 +421,26 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         </div>
       ) : (
         <div className="composer-wrap">
-          <AttachPreview image={attach.image} working={attach.working} error={attach.error} onRemove={attach.clear} disabled={busy} />
+          <OverLimitNote text={text} />
           <form
             className="composer"
             onSubmit={(e) => {
               e.preventDefault();
-              send(text, attach.image);
+              send(text);
             }}
           >
-            <AttachButton className="attach-btn" onPick={(f) => void attach.pick(f)} disabled={busy || attach.working}>
-              <Icon name="image" size={18} />
-            </AttachButton>
             <textarea
             data-tour="ask"
               ref={inputRef}
               rows={1}
               value={text}
-              maxLength={2000}
               placeholder="Hỏi Trợ lý, ví dụ: dời việc tối sang sáng mai…"
               aria-label="Câu hỏi cho Trợ lý"
               onChange={(e) => setText(e.target.value)}
-              onPaste={(e) => {
-                const file = busy ? undefined : pastedImage(e);
-                if (file) void attach.pick(file);
-              }}
               onKeyDown={(e) => {
                 if (isRealEnter(e) && !e.shiftKey) {
                   e.preventDefault();
-                  send(text, attach.image);
+                  send(text);
                 }
               }}
             />
@@ -471,7 +453,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               <button
                 className="b w send-btn"
                 type="submit"
-                disabled={(!text.trim() && !attach.image) || attach.working}
+                disabled={!text.trim() || isOverLimit(text)}
                 aria-label="Gửi"
                 title="Gửi (Enter)"
               >

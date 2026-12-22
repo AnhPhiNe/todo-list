@@ -14,10 +14,13 @@ function authHeaders(): Record<string, string> {
   return h;
 }
 
-/** Lý do từ chối lượt dùng thử mà máy chủ không kèm câu giải thích. */
+/** Lý do từ chối lượt mà máy chủ không kèm câu giải thích. */
+/** Số ký tự tối đa của một câu, khớp ChatRequest.message ở agent/app/schemas.py. */
+export const MAX_MESSAGE = 4000;
+
 const REFUSAL_FALLBACK: Record<string, string> = {
-  trial_full: 'Hôm nay đã hết suất dùng thử Trợ lý, mai bạn quay lại nhé. Phần còn lại của Nhịp vẫn dùng bình thường.',
-  device_required: 'Trình duyệt chưa gửi được mã thiết bị nên chưa mở được lượt dùng thử. Hãy tải lại trang rồi thử lại.',
+  trial_full: 'Hôm nay Trợ lý đã nhận đủ người dùng mới, mai bạn quay lại nhé. Phần còn lại của Nhịp vẫn dùng bình thường.',
+  device_required: 'Trình duyệt chưa gửi được mã thiết bị nên chưa mở được lượt miễn phí. Hãy tải lại trang rồi thử lại.',
 };
 
 /**
@@ -71,7 +74,7 @@ export interface AgentOp {
   risk: 'low' | 'medium';
 }
 
-export interface AgentQuota {
+interface AgentQuota {
   plan: string;
   credits: number;
   used: number;
@@ -80,7 +83,7 @@ export interface AgentQuota {
   paid_credits?: number;
 }
 
-export type AgentEvent =
+type AgentEvent =
   | ({ type: 'quota' } & AgentQuota)
   | { type: 'token'; text: string }
   | { type: 'step'; tool: string; phase: 'start' | 'end'; ok?: boolean; error?: string | null; notes?: string[]; args?: Record<string, unknown> }
@@ -90,24 +93,12 @@ export type AgentEvent =
       /** mã các mục trên thẻ cũ Trợ lý rút lại ("<id tin nhắn>.<op_id>"), chỉ đóng đúng các mục này */
       withdrawn?: string[];
       withdraw_pending?: boolean;
-      /** câu hỏi chờ xác nhận của lượt này (một việc duy nhất) */
-      confirm?: ConfirmRecord;
     }
   | { type: 'error'; message: string; code?: string; quota?: AgentQuota };
-
-/** Một việc Trợ lý hỏi người dùng đồng ý (confirm) hoặc chọn phần còn trống (choose). Máy chủ kiểm cấu trúc. */
-export interface ConfirmRecord {
-  kind: 'confirm' | 'choose';
-  intent: Record<string, unknown>;
-  options?: string[];
-  op_ids?: string[];
-}
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;
-  /** chỉ ở câu trả lời ngay trước câu hỏi mới, khi câu hỏi chờ xác nhận của nó còn mở */
-  pending?: ConfirmRecord;
 }
 
 /** Đọc luồng SSE từ một phản hồi fetch (EventSource không gửi được POST). */
@@ -160,7 +151,6 @@ export async function* chat(
   snapshot: AgentSnapshot,
   requestId: string,
   signal?: AbortSignal,
-  image?: string,
 ): AsyncGenerator<AgentEvent> {
   if (snapshot.taskSeries && (snapshot.taskSeries.length > 128 || snapshot.taskSeries.some(s => s.skipped.length > 512))) {
     yield { type: 'error', code: 'series_context_limit', message: 'Lịch có quá nhiều chuỗi hoặc buổi đã bỏ qua để Trợ lý kiểm tra an toàn. Bạn vẫn có thể chỉnh chuỗi trong Lịch.' };
@@ -171,7 +161,7 @@ export async function* chat(
     res = await fetch(`${BASE}/agent/chat`, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ request_id: requestId, message, history, snapshot, ...(image ? { image } : {}) }),
+      body: JSON.stringify({ request_id: requestId, message, history, snapshot }),
       signal,
     });
   } catch (e) {
@@ -201,9 +191,7 @@ export async function* chat(
       msg = 'Chưa kết nối được máy chủ Trợ lý. Gửi lại cùng câu để Nhịp kiểm tra lượt cũ.';
     }
     if (res.status === 429 && !fromServer) msg = 'Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.';
-    if (res.status === 413) {
-      msg = image ? 'Ảnh gửi kèm quá lớn. Bạn chọn ảnh nhỏ hơn hoặc cắt bớt rồi thử lại nhé.' : 'Dữ liệu gửi tới Trợ lý quá lớn.';
-    }
+    if (res.status === 413) msg = 'Dữ liệu gửi tới Trợ lý quá lớn.';
     if (!fromServer && code && REFUSAL_FALLBACK[code]) msg = REFUSAL_FALLBACK[code];
     yield { type: 'error', message: msg, code, quota };
     return;

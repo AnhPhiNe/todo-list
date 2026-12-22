@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { busyEventsOn, eventsOf } from '../../lib/calendar';
-import { useGoogleBusy } from '../../lib/googleCalendar';
+import { eventsOf } from '../../lib/calendar';
 import { DAY_END_MIN } from '../../lib/hopViec';
 import { freeSlots, type Slot } from '../../lib/schedule';
 import { fmtClock, fmtDuration } from '../../lib/time';
@@ -8,11 +7,10 @@ import type { Hop } from './useHop';
 
 /** Các khoảng trống từ giờ tới 22:00 hôm nay, kể cả lịch bận Google. Giờ bắt đầu làm tròn lên 15 phút. */
 export function useGioTrong(h: Hop): Slot[] {
-  const busy = useGoogleBusy();
   const { data, today, now } = h;
   return useMemo(
-    () => freeSlots([...eventsOf(data.tasks, today), ...busyEventsOn(busy, today)], Math.ceil((now + 5) / 15) * 15, DAY_END_MIN, 15).slice(0, 6),
-    [data.tasks, busy, today, now],
+    () => freeSlots(eventsOf(data.tasks, today), Math.ceil((now + 5) / 15) * 15, DAY_END_MIN, 15).slice(0, 6),
+    [data.tasks, today, now],
   );
 }
 

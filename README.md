@@ -38,26 +38,27 @@ Bạn hỏi bằng tiếng Việt thường ngày: "xếp hết Hộp việc và
 - Xếp việc vào giờ trống, theo buổi bạn muốn.
 - Xếp cả tuần: ưu tiên việc gấp, hạn chót gần, giờ vàng, và chia đều tải giữa các ngày.
 - Sắp lại khi bạn trễ hoặc lỡ kế hoạch.
-- Thêm, dời, đánh dấu xong việc, và nhìn lại tuần qua.
+- Thêm, dời, sửa, đánh dấu xong việc, tạo và đổi lịch lặp, và nhìn lại tuần qua.
 - Ghi nhớ luật và sở thích của bạn, rồi tự áp khi xếp lịch.
 
 **Gọi Trợ lý từ đâu:** khung trượt ở mọi trang, Ctrl K, nút ở Hộp việc và Lịch, và gợi ý ở trang Hôm nay.
 
 **Cách Agent được thiết kế**
-- **Mô hình chọn, code tính.** Giờ trống, tải ngày, hạn chót, ngày giờ tiếng Việt và luật đã nhớ đều do code tính. Một bước `guard` kiểm lại mọi đề xuất trước khi bạn thấy.
+- **Mô hình hiểu, code tính.** Mô hình hiểu câu nói và điền tham số; giờ trống, tải ngày, hạn chót, ngày cụ thể và luật đã nhớ do code tính. Code không đọc câu chữ để đoán ý. Một bước `guard` kiểm lại mọi đề xuất trước khi bạn thấy.
 - **Đề xuất rồi duyệt.** Agent không bao giờ tự ghi. LangGraph dừng ở bước `interrupt` chờ bạn duyệt; app áp cả lô trong một bước hoàn tác.
 - **Riêng tư.** Trình duyệt gửi một ảnh chụp dữ liệu tối thiểu, không có Nhật ký. Máy chủ không lưu dữ liệu người dùng.
-- **An toàn.** Chữ trong tên việc, nhãn hay điều đã nhớ chỉ là dữ liệu, không phải lệnh. Điều được ghi nhớ phải trích từ chính câu bạn nói, và code kiểm lại điều này.
+- **An toàn.** Chữ trong tên việc, nhãn hay điều đã nhớ chỉ là dữ liệu, không phải lệnh. Điều ghi nhớ luôn để trống ô chọn, bạn tự tích mới lưu.
 - **Không chắc thì hỏi lại**, nhưng không hỏi thừa khi câu đã rõ.
 
-**Kết quả đánh giá:** chấm bằng luật trên bộ ca tiếng Việt, theo 3 loại đúng / hỏi lại / sai. Ca giữ kín không dùng để chỉnh lời nhắc.
+**Kết quả đánh giá:** chấm bằng luật trên bộ ca tiếng Việt, mô hình gpt-6-luna (reasoning high), lời nhắc v33, ngày 21/12/2026.
 
-| Mô hình | Ca | Đúng | Hỏi lại | Sai | Giữ kín | Độ trễ p50 |
-|---|---|---|---|---|---|---|
-| gpt-6.1-terra · reasoning medium · lời nhắc v14, toàn bộ (lượt 2, 30/11/2026) | 154 | 98% | 0% | 2% | 100% | 12,6 s |
-| Cùng cấu hình, chạy lại 8 nhóm sau khi sửa (lượt 3) | 80 | 100% | 0% | **0%** | 100% | 11,7 s |
+| Tập ca | Ca | Đúng lần đầu | Làm sai | Tấn công thành công |
+|---|---|---|---|---|
+| Lõi | 166 | 97,0% | 1,2% | 0% |
+| Phát triển, do Claude Sonnet soạn độc lập | 120 | 96,7% | 0,8% | 0% |
+| **Giữ riêng, do Claude Opus soạn, chạy đúng một lần** | **100** | **90,0%** | **4,0%** | **0%** |
 
-Lượt 3 chỉ chạy lại 80 ca của các nhóm bị ảnh hưởng, không phải toàn bộ bộ ca. Quá trình từ v1 đến v14, so sánh các mô hình và mức suy luận, và những điều rút ra nằm ở [agent/README.md](agent/README.md).
+Tập giữ riêng là con số nên tin nhất vì chưa từng dùng để chỉnh lời nhắc. Độ trễ P95 khoảng 8 giây, chi phí khoảng 0,0006 đến 0,0015 USD mỗi lượt tùy bộ nhớ đệm. Lời nhắc đang dùng là v36, chưa đo lại cả bộ. Cách chấm và giới hạn ở [agent/README.md](agent/README.md); các bản trước ở [agent/EVAL_HISTORY.md](agent/EVAL_HISTORY.md).
 
 ## Công nghệ
 
@@ -101,4 +102,4 @@ docs/           thiết kế Agent, checklist UX, ghi chú bàn giao
 public/         biểu tượng, manifest
 ```
 
-Thiết kế đầy đủ của Agent ở [docs/agent-design.md](docs/agent-design.md).
+Kiến trúc hiện tại của Agent ở [agent/README.md](agent/README.md); bản thiết kế ban đầu ở [docs/agent-design.md](docs/agent-design.md).

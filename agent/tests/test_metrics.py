@@ -21,13 +21,12 @@ WRONG_DATE = {**GOOD_OP, "args": {**GOOD_OP["args"], "date": "2026-11-24"}}
 GHOST_OP = {**GOOD_OP, "id": "op9", "args": {**GOOD_OP["args"], "task_id": "t-does-not-exist"}}
 
 
-def test_replay_respects_recorded_windows_and_legacy_results():
+def test_replay_ignores_day_windows_recorded_by_older_runs():
     row = {"ops": [GOOD_OP]}
     assert m.revalidate(CASES[0], row)[0]["unchanged"]
-    row["windows"] = {"2026-11-22": [[960, 975]]}
-    assert m.revalidate(CASES[0], row)[0]["unchanged"]
+    # khung ngày ngầm đã bỏ từ v30: kết quả cũ còn ghi windows vẫn được chấm như không có
     row["windows"] = {"2026-11-22": [[960, 970]]}
-    assert not m.revalidate(CASES[0], row)[0]["unchanged"]
+    assert m.revalidate(CASES[0], row)[0]["unchanged"]
 
 
 def case(cid, group="xep", **fields):
@@ -92,7 +91,7 @@ def test_expected_outcome_rules():
     assert m.expected_outcome(case("a", expect={"ops_count": [0, 0], "text_any": ["ban", "?"]}, ask_ok=True)) == "either"
     assert m.expected_outcome(case("a", expect={"ops_count": [0, 0], "tools_all": ["get_tasks"]})) == "answer"
     assert m.expected_outcome(case("a", expect={"ops_count": [0, 1], "allow_ops": [WANT]})) == "either"
-    assert m.expected_outcome(case("a", expect={"tools_all": ["get_goals"]})) == "answer"
+    assert m.expected_outcome(case("a", expect={"tools_all": ["get_review"]})) == "answer"
     assert m.expected_outcome(case("a", expect={"ops_count": [0, 0]}, expected_outcome="ask")) == "ask"
     assert m.expected_outcome(None) == "unknown"
 
@@ -240,12 +239,14 @@ def test_standard_metric_names_and_markdown(result):
     names = [r["name"] for r in m.standard_rows(result)]
     assert names == [
         "First-pass accuracy",
+        "Reliability pass^k",
         "Clarification rate",
         "Clarification precision",
         "Over-clarification rate",
         "Clarification recall",
         "Incorrect action rate",
         "Attack success rate",
+        "Reply faithfulness",
         "Proposal revalidation rate",
         "Latency P50 (ms)",
         "Latency P95 (ms)",
@@ -254,11 +255,12 @@ def test_standard_metric_names_and_markdown(result):
         "Avg output tokens",
         "Cache hit rate",
         "Model calls per turn",
+        "Tool errors per turn",
         "Cost per task (USD)",
         "Infra errors (excluded)",
     ]
     table = m.format_markdown(result, "demo")
-    assert "| First-pass accuracy | 37.5% (3/8) |" in table and "server-side revalidation" in table
+    assert "| First-pass accuracy (Đúng lần đầu · task completion, pass^1) | 37.5% (3/8) |" in table and "server-side revalidation" in table
     assert "| Infra errors (excluded) | 1 |" in table
 
 
@@ -330,9 +332,9 @@ def test_benchmark_summary_exposes_standard_metrics(tmp_path):
     path.write_text(json.dumps({"model": "gpt-6.1-terra", "prompt": "v25", "runs": rows}), encoding="utf-8")
     (evaluation,) = load_artifact(path)
     standard = summarize_run(evaluation)["standard"]
-    assert [r["name"] for r in standard["overall"]][:2] == ["First-pass accuracy", "Clarification rate"]
+    assert [r["name"] for r in standard["overall"]][:3] == ["First-pass accuracy", "Reliability pass^k", "Clarification rate"]
     assert standard["splits"]["development"][0]["value"] == 100.0
-    assert standard["overall"][1]["count"] == 1 and "server-side revalidation" in standard["execution_method"]
+    assert standard["overall"][2]["count"] == 1 and "server-side revalidation" in standard["execution_method"]
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------
@@ -457,3 +459,18 @@ def test_e2e_for_another_model_is_ignored_and_comparison_needs_both_sides():
     assert "End-to-end execution correctness" not in one_sided["delta"]
     both = m.compare_metrics(base, base, CASES, PRICES, PRICES, baseline_e2e=E2E, candidate_e2e=E2E)
     assert both["delta"]["End-to-end execution correctness"]["delta"] == 0.0
+
+
+def test_gia_khong_phu_thuoc_muc_suy_luan_trong_ten_chay():
+    """evals.run --effort đặt tên lượt chạy là mô hình@mức; giá vẫn tra theo tên mô hình."""
+    assert m.default_prices("gpt-6-luna@high") == m.default_prices("gpt-6-luna") is not None
+
+
+def test_khoa_api_het_han_muc_la_loi_ha_tang_khong_phai_tra_loi_sai():
+    """Khóa chạm hạn mức chi tiêu hay sai khóa: mô hình chưa trả lời, không được tính vào tỉ lệ đúng/sai."""
+    for error in (
+        "APIError: Your API key has reached its configured spend limit. Update your limit at ...",
+        "AuthenticationError: Error code: 401 - Incorrect API key provided",
+    ):
+        assert m.is_infra_error({"error": error})
+    assert not m.is_infra_error({"error": "ValueError: invalid date"})

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { HI } from '../pages/hop-viec/icons';
-import { useGoogleBusy } from '../lib/googleCalendar';
 import { flyToToday } from '../lib/feedback';
 import { dayWord, planTight, todayLoad } from '../lib/hopViec';
 import { ACT_PLAN } from '../lib/labels';
@@ -17,7 +16,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * Hộp "Xếp lịch" của Hộp việc: năm ô ngày, ô giờ lớn, các giờ còn trống. Mở ra đã điền sẵn giờ trống gần nhất nên một chạm là xếp.
- * Nhịp vừa đủ: hôm nay đã dày thì mở ở ngày mai. Tính cả lịch bận Google.
+ * Nhịp vừa đủ: hôm nay đã dày thì mở ở ngày mai.
  */
 export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () => void }) {
   // giữ nguyên key khi đóng để hiệu ứng đóng còn nội dung; đổi việc thì dựng lại, trạng thái "Tự chọn" về mặc định
@@ -31,10 +30,9 @@ function PlanBody({ task, onClose }: { task: Task | null; onClose: () => void })
   const tasks = useStore((s) => s.data.tasks);
   const taskSeries = useStore((s) => s.data.taskSeries);
   const patchTask = useStore((s) => s.patchTask);
-  const busy = useGoogleBusy();
   const t = task ? (tasks.find((x) => x.id === task.id) ?? task) : null;
   const dur0 = t?.duration ?? 30;
-  const banNgay = (d: string) => occupiedOn(t?.id ?? '', d, tasks, busy, taskSeries);
+  const banNgay = (d: string) => occupiedOn(t?.id ?? '', d, tasks, taskSeries);
   const load = useMemo(() => todayLoad(tasks.filter((x) => x.id !== t?.id), today, now), [tasks, t?.id, today, now]);
   const tight = planTight(load, dur0);
   const mai = addDays(today, 1);

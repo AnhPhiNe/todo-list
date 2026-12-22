@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../ui/Button';
-import { busyEventsOn, eventsOf, nextFreeStart } from '../../lib/calendar';
-import { useGoogleBusy } from '../../lib/googleCalendar';
+import { eventsOf, nextFreeStart } from '../../lib/calendar';
 import { ageDays, dayWord, donOrder, isOverdue, STALE_DAYS, tonightSlots } from '../../lib/hopViec';
 import { useDragMove } from '../../lib/useDragMove';
 import { addDays, fmtClock, fmtDuration } from '../../lib/time';
@@ -26,7 +25,6 @@ export function Don({ h, onFocusTask }: { h: Hop; onFocusTask: (t: Task) => void
   const tasksAll = useStore((s) => s.data.tasks);
   const patchTask = useStore((s) => s.patchTask);
   const removeTask = useStore((s) => s.removeTask);
-  const busy = useGoogleBusy();
   const init = useMemo(() => {
     const q = donOrder(h.pending, today);
     return { q: q.map((t) => t.id), before: q.map((t) => ({ ...t })) };
@@ -49,7 +47,7 @@ export function Don({ h, onFocusTask }: { h: Hop; onFocusTask: (t: Task) => void
     return k;
   })();
   const t = idx < init.q.length ? tasksAll.find((x) => x.id === init.q[idx]) : undefined;
-  const dayEvs = (date: string, ignore?: string) => [...eventsOf(tasksAll.filter((x) => x.id !== ignore), date), ...busyEventsOn(busy, date)];
+  const dayEvs = (date: string, ignore?: string) => eventsOf(tasksAll.filter((x) => x.id !== ignore), date);
   const slot = t ? tonightSlots(dayEvs(today, t.id), now + 10, t.duration, undefined, 1)[0] : undefined;
   const maiStart = t ? (nextFreeStart(dayEvs(addDays(today, 1), t.id), 540, t.duration) ?? 540) : 540;
 

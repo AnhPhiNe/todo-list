@@ -14,7 +14,6 @@ import { MOBILE_Q, useMedia } from './lib/useMedia';
 import { useAuth } from './store/auth';
 import { useClock } from './lib/useClock';
 import { useStore } from './store/store';
-import { restoreGoogleCalendar } from './lib/googleCalendar';
 
 // Mỗi thiết bị chỉ tải nhánh giao diện của mình
 const DesktopRoutes = lazy(() => import('./DesktopRoutes').then((m) => ({ default: m.DesktopRoutes })));
@@ -38,11 +37,7 @@ export function App() {
   const [params] = useSearchParams();
   const ready = useAuth((s) => s.ready);
   const scope = useAuth((s) => s.user?.id ?? 'guest');
-  const session = useAuth((s) => s.session);
   const signedIn = useAuth((s) => Boolean(s.user));
-  useEffect(() => {
-    if (ready) restoreGoogleCalendar(session);
-  }, [ready, session]);
   // tải trước các trang còn lại khi rảnh, để chuyển trang không khựng
   useEffect(() => {
     if (!ready) return;

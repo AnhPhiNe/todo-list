@@ -4,7 +4,7 @@ export function MobilePlans() {
   return (
     <>
       <header className="m-topbar">
-        <h1 className="m-topbar-title">Gói và lượt</h1>
+        <h1 className="m-topbar-title">Lượt Trợ lý</h1>
       </header>
       <div className="m-scroll-area m-no-sb">
         <PlansView variant="mobile" />
