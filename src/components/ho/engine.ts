@@ -1,5 +1,6 @@
 import type { HieuUng } from '../../lib/canh';
 import type { HoFeed, HoHit, HoTapTrung, HoTask } from './feed';
+import { sangNha } from '../../lib/ho';
 import { CANH, FULL, MAN, VAT_F, VAT_V } from './shaders';
 
 /**
@@ -45,7 +46,7 @@ export function oTranh(vw: number, vh: number) {
   const doc = vw / vh < 0.8;
   const h = doc ? vh * 0.885 : max(vw / 1.6, vh) * 1.025;
   const w = h * 1.6;
-  return { x: doc ? vw / 2 - w * 0.715 : (vw - w) * 0.88, y: doc ? 0 : (vh - h) * 0.62, w, h };
+  return { x: doc ? max(vw - w, vw / 2 - w * 0.755) : (vw - w) * 0.88, y: doc ? 0 : (vh - h) * 0.62, w, h };
 }
 
 type RGB = [number, number, number];
@@ -137,7 +138,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let VH = innerHeight;
   let map = { x: 0, y: 0, w: 1, h: 1 };
   const nar = () => VW <= 900;
-  const S = { h: 12, rain: 0, zoom: 1, mist: 0, gust: 0, px: 0, py: 0 };
+  const S = { h: 12, rain: 0, zoom: 1, mist: 0, gust: 0, tap: 0, px: 0, py: 0 };
   let doi: { tu: number; m: number } | null = null; // đổi hẳn sang cảnh khác (chọn tay): hòa thẳng, không tua qua cả ngày
   let T = 0;
   let coCanh = false;
@@ -147,6 +148,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let lanDau = true;
   let choMo = false;
   let tt: HoTapTrung | null = null;
+  /** ba ô cửa sổ của căn nhà sáng tới đâu (hiện tại, đích) */
+  let nha: [number, number, number] = [1, 1, 1];
+  let nhaDich = nha;
   /** trang làm việc: hồ lặng dần rồi đứng yên cho đỡ tốn máy (mốc bắt đầu, ms) */
   let yen = 0;
   let song = 0; // còn chuyển động tới thời điểm này (ms) thì chạy đủ khung
@@ -283,7 +287,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const choTT = (xong: boolean): Cho => {
     const thap = VH < 700;
     if (xong) return nar() ? [0.5, 0.735, 0.17] : [0.5, 0.73, 0.17];
-    return nar() ? [0.5, thap ? 0.785 : 0.815, thap ? 0.25 : 0.32] : thap ? [0.5, 0.765, 0.27] : [0.5, 0.835, 0.36];
+    return nar() ? [0.5, thap ? 0.82 : 0.845, thap ? 0.25 : 0.32] : thap ? [0.5, 0.765, 0.27] : [0.5, 0.835, 0.36];
   };
   const xepTT = (d: number) => {
     const o = bongs.find((b) => b.id === 'tt' && !b.bo);
@@ -346,6 +350,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   };
 
   const nhan = (f: HoFeed | null) => {
+    nhaDich = f && !f.tt ? sangNha(f.tasks.filter((t) => t.done).length, f.tasks.length) : [1, 1, 1];
+    if (!ready) nha = nhaDich;
     if (f?.tt) {
       for (const o of bongs)
         if (o.id !== 'tt' && !o.id.startsWith('bay') && !o.bo) {
@@ -805,11 +811,19 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       f('uDay', o.day * k);
       f('uMist', (o.dawn * 0.75 + o.sunset * 0.06) * k + S.mist);
       f('uGust', S.gust);
+      // chỉ chiều tối: ban ngày kính cửa không sáng, sáng sớm nhà để đèn như tranh
+      const toi = cl(o.sunset + o.night);
+      const [c0, c1, c2] = (tinh() ? nhaDich : nha).map((v) => (1 - v) * toi) as typeof nha;
+      gl.uniform3f(u.uCua!, c0, c1, c2);
       f('uPhase', opts.pha);
       const sun = ss(16.2, 17.2, hh) * (1 - ss(18.9, 19.2, hh)) * k * sangTroi;
       const moon = (hh < 5 ? 1 - ss(4.4, 5, hh) : ss(18.9, 19.7, hh)) * k * sangTroi;
-      gl.uniform4f(u.uSun!, 0.7153, lerp(0.4, 0.6, cl((hh - 17.6) / 1.5)), 0.05, sun);
-      gl.uniform4f(u.uMoon!, 0.709, hh < 5 ? 0.4 : lerp(0.56, 0.37, ss(18.7, 21.4, hh)), 0.04, moon);
+      // Tập trung: trăng dạt sang trời trống bên trái (điện thoại: hạ sát núi), mặt trời hạ thấp, để không nằm sau hàng nút
+      const tap = tinh() ? (tt ? 1 : 0) : S.tap;
+      const ySun = lerp(0.4, 0.6, cl((hh - 17.6) / 1.5));
+      const yMoon = hh < 5 ? 0.4 : lerp(0.56, 0.37, ss(18.7, 21.4, hh));
+      gl.uniform4f(u.uSun!, 0.7153, lerp(ySun, max(ySun, 0.51), tap), 0.05, sun);
+      gl.uniform4f(u.uMoon!, lerp(0.709, nar() ? 0.655 : 0.33, tap), lerp(yMoon, nar() ? max(yMoon, VH < 700 ? 0.53 : 0.48) : yMoon - 0.06, tap), 0.04, moon);
       gl.uniform1i(u.uN!, vis.length);
       gl.uniform3fv(u.uR!, rip.flat());
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -859,7 +873,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       dt *= max(con, 0.15);
     }
     T += dt;
-    const e = (k: 'rain' | 'zoom' | 'mist' | 'gust', b: number, toc: number) => (S[k] = abs(b - S[k]) < 0.002 ? b : S[k] + (b - S[k]) * min(1, dt * toc));
+    const e = (k: 'rain' | 'zoom' | 'mist' | 'gust' | 'tap', b: number, toc: number) => (S[k] = abs(b - S[k]) < 0.002 ? b : S[k] + (b - S[k]) * min(1, dt * toc));
     if (doi) {
       doi.m += dt / 1.8;
       if (doi.m >= 1) doi = null;
@@ -869,6 +883,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     e('zoom', tt?.chay ? 1.06 : 1, tt ? 0.5 : 1.5);
     e('mist', 0, 0.75);
     e('gust', 0, 1.1);
+    e('tap', tt ? 1 : 0, 2.2);
+    nha = nha.map((v, i) => (abs(nhaDich[i]! - v) < 0.004 ? nhaDich[i]! : v + (nhaDich[i]! - v) * min(1, dt * 1.3))) as typeof nha;
     S.px += (tro[0]! - S.px) * 0.045;
     S.py += (tro[1]! - S.py) * 0.045;
     boi(dt);

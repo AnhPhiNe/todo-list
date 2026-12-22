@@ -471,6 +471,8 @@ export function FocusView() {
       if (r === 'error') say('Máy này chưa phát được âm thanh.');
     });
   };
+  /** phiên đang đếm hoặc tạm dừng: mọi việc phụ gom vào một nút Tùy chọn */
+  const dangChay = !!run && !ended && !inGrace && !overtime;
   const amName = am.prefs.key ? AM_LIST.find((a) => a.key === am.prefs.key)?.ten : '';
   const amSuggest = amOpen ? amForScene() : null;
 
@@ -634,20 +636,26 @@ export function FocusView() {
                   {paused ? 'Tiếp tục' : 'Tạm dừng'}
                 </button>
                 {!isBrk && (
-                  <button type="button" className="t" aria-expanded={capOpen} onClick={() => setCapOpen((o) => !o)}>
+                  <button type="button" className="t" aria-expanded={capOpen} onClick={() => { setCapOpen((o) => !o); setOptsOpen(false); }}>
                     <Icon name="pen" />
                     Ghi nhanh
-                  </button>
-                )}
-                {!isBrk && (
-                  <button type="button" className="t ext" disabled={!canExtend(run)} onClick={plus}>
-                    <Icon name="plus" />
-                    {`+${EXTRA_MIN} phút`}
                   </button>
                 )}
                 <button type="button" className="t" onClick={stop}>
                   <Icon name={isBrk ? 'later' : 'check'} />
                   {isBrk ? 'Bỏ qua nghỉ' : 'Kết thúc'}
+                </button>
+                <button
+                  type="button"
+                  className="t them"
+                  aria-label="Tùy chọn"
+                  aria-expanded={optsOpen}
+                  onClick={() => {
+                    setOptsOpen((o) => !o);
+                    setCapOpen(false);
+                  }}
+                >
+                  <SlidersIcon />
                 </button>
               </div>
             )}
@@ -671,7 +679,7 @@ export function FocusView() {
             )}
           </div>
 
-          <div className={'fcv-mini' + (run && !ended && !inGrace && !overtime ? ' run' : '')}>
+          {!dangChay && <div className="fcv-mini">
             {run && (inGrace || overtime) && (
               <Button
                 variant="text"
@@ -703,7 +711,7 @@ export function FocusView() {
               <SlidersIcon />
               Tùy chọn
             </Button>
-          </div>
+          </div>}
 
           {capOpen && (
             <div className="fcv-panel">
@@ -733,9 +741,23 @@ export function FocusView() {
           )}
           {optsOpen && (
             <div className="fcv-panel">
+              {dangChay && (
+                <>
+                  {!isBrk && (
+                    <button type="button" className="fcv-trow go" disabled={!canExtend(run!)} onClick={plus}>
+                      <span className="tx">{`+${EXTRA_MIN} phút`}</span>
+                      <Icon name="plus" />
+                    </button>
+                  )}
+                  <button type="button" className="fcv-trow go" aria-haspopup="dialog" onClick={() => setAmOpen(true)}>
+                    <span className="tx">Âm thanh nền{amName ? ` · ${amName}` : ''}</span>
+                    <Icon name="chevR" />
+                  </button>
+                </>
+              )}
               <TickRow text="Chuông báo khi xong phiên" sub="Cả phiên làm và phiên nghỉ" on={chimeOn} onToggle={toggleChime} />
               <TickRow text="Tự nghỉ sau 10 giây" sub="Hết giờ làm thì tự chuyển sang nghỉ" on={autoBreak} onToggle={toggleAutoBreak} />
-              <TickRow text="Không gian yên tĩnh" sub="Ẩn thanh bên, Esc để thoát" on={zen} onToggle={() => setZen((z) => !z)} />
+              {!dangChay && <TickRow text="Không gian yên tĩnh" sub="Ẩn thanh bên, Esc để thoát" on={zen} onToggle={() => setZen((z) => !z)} />}
             </div>
           )}
 

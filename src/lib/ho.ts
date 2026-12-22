@@ -62,6 +62,13 @@ export function cauHo(o: { key: TodayKey; open: number; done: number; late: numb
   }
 }
 
+/** Căn nhà bên hồ lúc chiều tối: ba ô cửa sổ dưới sáng dần theo phần việc đã xong (0..1 mỗi ô). Ô tròn trên gác luôn sáng, nhà không bao giờ tối hẳn. Ngày không có việc thì sáng cả. */
+export function sangNha(xong: number, tong: number): [number, number, number] {
+  const v = tong > 0 ? (xong / tong) * 3 : 3;
+  const o = (i: number) => Math.min(1, Math.max(0, v - i));
+  return [o(0), o(1), o(2)];
+}
+
 /** Ngày sóc thứ k (công thức Meeus rút gọn), trả về ngày Julius. */
 function soc(k: number): number {
   const T = k / 1236.85;

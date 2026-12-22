@@ -50,7 +50,12 @@ describe('Trang Tập trung', () => {
     expect(screen.queryByRole('button', { name: /Ghi nhanh/ })).not.toBeInTheDocument();
     fireEvent.keyDown(document.body, { code: 'Space' });
     expect(screen.getByRole('button', { name: 'Tạm dừng' })).toBeInTheDocument();
+    // +5 phút và Âm thanh nền nằm trong Tùy chọn, hàng nút chỉ còn ba việc chính
+    expect(screen.queryByRole('button', { name: '+5 phút' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn' }));
     expect(screen.getByRole('button', { name: '+5 phút' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Âm thanh nền/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn' }));
     expect(screen.getByRole('button', { name: 'Kết thúc' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Đổi việc/ })).not.toBeInTheDocument();
     expect(container.querySelector('.fcv.act')).not.toBeNull();

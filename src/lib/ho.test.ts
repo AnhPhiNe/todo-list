@@ -1,5 +1,5 @@
 import { capTranh, oTranh } from '../components/ho/engine';
-import { cauHo, gioCanh, trang, vatCua } from './ho';
+import { cauHo, gioCanh, sangNha, trang, vatCua } from './ho';
 
 const cau = (o: Partial<Parameters<typeof cauHo>[0]>) => cauHo({ key: 'sap-toi', open: 3, done: 1, late: 0, h: 11, rain: false, name: 'Hà', hour: 11, ...o }).join(' ');
 
@@ -41,6 +41,13 @@ describe('giờ, tranh và trăng', () => {
       expect(o.x).toBeLessThanOrEqual(0);
       expect(o.x + o.w).toBeGreaterThanOrEqual(w);
     }
+  });
+  it('cửa sổ nhà sáng dần theo việc đã xong, hết việc hay không có việc thì sáng cả', () => {
+    expect(sangNha(0, 6)).toEqual([0, 0, 0]);
+    expect(sangNha(1, 6)).toEqual([0.5, 0, 0]);
+    expect(sangNha(4, 6)).toEqual([1, 1, 0]);
+    expect(sangNha(6, 6)).toEqual([1, 1, 1]);
+    expect(sangNha(0, 0)).toEqual([1, 1, 1]);
   });
   it('ngày âm lịch', () => {
     expect(trang('2026-02-17').ngay).toBe(1); // mùng 1 Tết Bính Ngọ

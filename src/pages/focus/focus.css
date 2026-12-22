@@ -49,15 +49,17 @@
 .fcv :is(.fcv-act,.fcv-mini) .u-btn--text:is(:hover,[aria-expanded=true]){color:var(--acc)}
 .fcv-act .u-btn--text:disabled{opacity:.6}
 .fcv-tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px}
-.fcv-tiles .t{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;border:0;background:none;color:#fff;font:500 16px var(--sans);text-shadow:inherit;cursor:pointer}
+.fcv-tiles .t{white-space:nowrap;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;border:0;background:none;color:#fff;font:500 16px var(--sans);text-shadow:inherit;cursor:pointer}
 .fcv-tiles .t .i{width:18px;height:18px}
 .fcv-tiles .t:is(:hover,[aria-expanded=true]){color:var(--acc)}
 .fcv-tiles .t:disabled{opacity:.55;cursor:default}
 
 /* đáy màn: đang chạy thì hàng nút, còn lại là Âm thanh nền, Tùy chọn và Hôm nay */
 .fcv-mini{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px;margin-top:auto}
-.fcv.act:not(.end,.grace,.over) .fcv-ctl{margin-top:auto}
-.fcv.act:not(.end,.grace,.over) .fcv-mini{margin-top:0}
+.fcv-tiles .t.them{justify-content:center;min-width:48px;padding:0 12px}
+.fcv-tiles .t svg{width:18px;height:18px}
+.fcv-trow.go .i{opacity:1}
+.fcv-trow.go:disabled{opacity:.5;cursor:default}
 .fcv-info{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 28px;width:100%;font-size:15.5px}
 .fcv-info .ln{display:flex;align-items:center;gap:10px;min-height:44px;max-width:320px;padding:0;border:0;background:none;color:#fff;font:inherit;text-decoration:none;text-shadow:inherit;cursor:pointer}
 .fcv-info .ln .k{flex:none}
@@ -75,12 +77,6 @@
 /* đang chạy: chỉ còn việc, giờ và hàng nút */
 .fcv.act:not(.end,.grace,.over) :is(.fcv-info,.fcv-phase){display:none}
 .fcv.act.brk:not(.end) .fcv-phase{display:block}
-@media (min-width:901px){
-  .fcv.act:not(.end,.grace,.over) .fcv-bot{flex-flow:row wrap;justify-content:center;align-content:flex-end}
-  .fcv.act:not(.end,.grace,.over) :is(.fcv-ctl,.fcv-mini){width:auto;margin-top:0}
-  .fcv.act:not(.end,.grace,.over) .fcv-panel{flex:1 0 100%;order:-1;margin-inline:auto}
-}
-
 /* Tùy chọn / Ghi nhanh gập ra dưới nút */
 .fcv-panel{width:100%;max-width:440px;margin-top:8px;padding:6px 20px 10px;border-radius:18px;background:var(--panel);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:inset 0 0 0 1px var(--panelEdge);text-align:left}
 .fcv-trow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border:0;border-radius:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -188,10 +184,8 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
   .fcv.end .fcv-ctl{margin-top:auto;gap:2px 8px}
   .fcv.end :is(.fcv-mini,.fcv-info){display:none}
   .fcv-tiles{gap:0;flex-wrap:nowrap}
-  .fcv-tiles .t{flex-direction:column;justify-content:center;gap:4px;min-width:78px;min-height:58px;padding:4px 6px;font-size:14.5px}
-  .fcv-tiles .t .i{width:20px;height:20px}
-  .fcv:not(.late) .fcv-tiles .t.ext{display:none}
-  .fcv.act:not(.end,.grace,.over) .fcv-mini .fcv-opts{display:none}
+  .fcv-tiles .t{gap:6px;padding:0 9px;font-size:15px}
+  .fcv-tiles .t:not(.them) svg{width:16px;height:16px}
   .fcv-info .ln.nx{display:none}
   .fcv-panel{max-width:none}
   .fcv-snd{left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));justify-content:center}
@@ -210,5 +204,6 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
   .fcv .fcv-big{min-height:48px}
   .fcv.idle .fcv-info{display:none}
 }
+@media (max-width:350px){.fcv-tiles .t:not(.them) svg{display:none}}
 @media (max-width:360px){.fcv-tiles .t{min-width:66px;font-size:14px}.fcv-task .fcv-swap{padding:0 4px}}
 @media (prefers-reduced-motion:reduce){body.nhip-focus-pg :is(.rail,.m-nav,.m-head){transition:none}.fcv-snd .eq i{animation:none;height:10px}}
