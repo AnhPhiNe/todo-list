@@ -2,8 +2,8 @@ from collections import Counter
 
 from langchain_core.messages import AIMessage
 
-from app.llm import ScriptedModel
 from evals.harness import Run, classify, load_cases, run_case, score, snapshot_for, summarize
+from tests.scripted_model import ScriptedModel
 
 
 def case(cid):

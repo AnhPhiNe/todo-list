@@ -64,11 +64,6 @@ def step_reserve_micros(settings: Settings) -> int:
     return _ceil(Decimal(tokens_in) * worst_in + Decimal(settings.max_model_output_tokens) * price_out)
 
 
-def reserve_micros(settings: Settings) -> int:
-    """Khoản giữ chỗ khi nhận lượt: chỉ bước đầu tiên. Các bước sau được gia hạn lần lượt, mỗi lần cùng mức này."""
-    return step_reserve_micros(settings)
-
-
 def estimated_micros(settings: Settings, model_calls: int) -> int:
     """Chi phí ước theo mức xấu nhất cho các bước không đo được token. 0 bước thì 0."""
     if settings.agent_fake or model_calls <= 0:

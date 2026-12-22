@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import re
-from datetime import date
-from typing import Any
+from typing import Any, get_args
 
 from . import memory
-from .schemas import Memory, Op, Snapshot
+from .schemas import Memory, Op, OpType, Snapshot
 from .tools import (
     BY_NAME,
     FLAG_KEYS,
@@ -27,35 +25,14 @@ from .tools import (
     twin_flags,
     update_flags,
     update_task_error,
+    valid_date,
 )
 
-OP_TYPES = {
-    "schedule",
-    "add_task",
-    "move",
-    "complete",
-    "update_task",
-    "remember",
-    "forget",
-    "add_series",
-    "move_series",
-    "reschedule_series",
-    "update_series",
-}
+OP_TYPES = frozenset(get_args(OpType))
 
 
 def _is_int(v: Any) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
-
-
-def _is_valid_date(v: Any) -> bool:
-    if not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
-        return False
-    try:
-        date.fromisoformat(v)
-        return True
-    except ValueError:
-        return False
 
 
 def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
@@ -114,7 +91,7 @@ def _validate_ops(
             elif op.type != "complete":
                 if a.get("duration") != t.duration:
                     err = "thời lượng không khớp với việc"
-                elif not _is_valid_date(a.get("date")) or not _is_int(a.get("start")):
+                elif not valid_date(a.get("date")) or not _is_int(a.get("start")):
                     err = "thiếu hoặc sai ngày giờ"
                 elif op.type == "move" and (a.get("original_date") != t.date or a.get("original_start") != t.start):
                     err = "điều kiện ngày giờ gốc không khớp với việc"
@@ -152,7 +129,7 @@ def _validate_ops(
                 err = "thời lượng không hợp lệ"
             elif a.get("start") is not None and a.get("date") is None:
                 err = "có giờ thì phải có ngày"
-            elif a.get("due") is not None and not _is_valid_date(a.get("due")):
+            elif a.get("due") is not None and not valid_date(a.get("due")):
                 err = "hạn chót không hợp lệ"
             elif "new_label" in a and (label_err := label_args(ctx, a.get("label_id"), a["new_label"])[1]):
                 err = label_err
@@ -161,7 +138,7 @@ def _validate_ops(
             ):
                 err = "nhắc riêng không hợp lệ hoặc ứng dụng chưa hỗ trợ"
             elif a.get("date") is not None:
-                if not _is_valid_date(a.get("date")):
+                if not valid_date(a.get("date")):
                     err = "ngày không hợp lệ"
                 elif a.get("start") is not None:
                     if not _is_int(a.get("start")):

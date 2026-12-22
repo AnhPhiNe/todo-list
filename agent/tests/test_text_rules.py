@@ -17,14 +17,13 @@ from app.tools import Ctx
 APP = Path(__file__).resolve().parents[1] / "app"
 
 TEXT_HANDLING = re.compile(
-    r"\b(?:fold|norm|match_score|_name_score|_words)\("
+    r"\b(?:fold|norm|match_score|_name_score)\("
     r"|\bre\.(?:search|match|fullmatch|findall|finditer|sub|split|compile)\("
     r"|\.lower\(\)|\.casefold\(\)|\bunicodedata\."
 )
 
 # file -> (số chỗ, lý do). Chỉ hai loại được phép: tìm / xếp thứ tự ứng viên cho mô hình chọn, hoặc kiểm cấu trúc.
 ALLOWED: dict[str, tuple[int, str]] = {
-    "guard.py": (1, "định dạng: ngày YYYY-MM-DD trong đề xuất do mô hình viết"),
     "history.py": (1, "định dạng máy: mã mục thẻ cũ '12.op1' do app ghi vào lịch sử"),
     "llm.py": (2, "RuleModel: mô hình giả cho kiểm thử và eval giả, không chạy thật"),
     "main.py": (1, "định dạng: tiêu đề Authorization 'Bearer …'"),
@@ -34,12 +33,10 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "timeparse.py": (5, "định nghĩa fold (bỏ dấu) và đọc giờ 'HH:MM' do mô hình viết"),
     "tools/base.py": (4, "định nghĩa norm, kiểm ngày YYYY-MM-DD"),
     "tools/common.py": (8, "cấu trúc: việc mới trùng hệt tên, nháp trùng hệt, nhãn trùng hệt tên"),
-    "tools/read.py": (16, "tìm: chấm điểm tên để tìm và xếp ứng viên cho mô hình chọn; gom việc trùng hệt tên"),
-    "tools/registry.py": (2, "cấu trúc: nháp thêm việc trùng hệt tên cùng ngày giờ thì thay nháp cũ"),
+    "tools/read.py": (13, "tìm: chấm điểm tên để tìm và xếp ứng viên cho mô hình chọn; gom việc trùng hệt tên"),
     "tools/remember.py": (3, "cấu trúc: điều cần nhớ trùng hệt câu đã nhớ hay đang chờ duyệt"),
     "tools/selection.py": (4, "cấu trúc: liệt kê việc trùng hệt tên (peer_ids) để thẻ để trống ô chọn"),
     "tools/series.py": (4, "cấu trúc: chuỗi trùng hệt tên; định dạng ngày và khoảng ngày nghỉ do mô hình viết"),
-    "tools/tasks.py": (1, "định dạng: hạn chót YYYY-MM-DD do mô hình viết"),
 }
 
 

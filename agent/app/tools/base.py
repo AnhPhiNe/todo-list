@@ -11,9 +11,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BeforeValidator, Field
 
-from ..recurrence import (
-    series_occurs,
-)
+from ..recurrence import SERIES_DEFAULT_PERIODS, series_occurs
 from ..scheduling import (
     GRID_END,
     GRID_START,
@@ -31,8 +29,8 @@ MAX_FALLBACK = 20
 # Một thời khóa biểu cả tuần cần ~20 tiết; khớp trần 24 quyết định của /agent/resume.
 MAX_OPS = 24
 # Chuỗi lặp người dùng không nói ngày kết thúc: lặp 12 chu kỳ (12 tuần; 12 × N tuần với chuỗi N tuần một lần; 12 tháng với
-# chuỗi hằng tháng) rồi để họ đổi (khớp SERIES_DEFAULT_WEEKS ở src/store/repeat.ts, xem app/recurrence.py)
-SERIES_DEFAULT_WEEKS = 12
+# chuỗi hằng tháng) rồi để họ đổi
+SERIES_DEFAULT_WEEKS = SERIES_DEFAULT_PERIODS
 # Thời lượng: việc người dùng chỉ định dài tới hết lưới Lịch (0:00–24:00, khớp MAX_DURATION ở src/lib/agentOps.ts);
 # trên LONG_DURATION thì đề xuất mang cờ long_duration để giao diện nhắc.
 MAX_DURATION = GRID_END - GRID_START
@@ -87,6 +85,26 @@ FINAL_ERRORS = frozenset({"NEED_CONFIRMATION", "DUPLICATE"})
 def tool_error(code: ErrorCode, message: str, retry: bool | None = None, **details: Any) -> dict[str, Any]:
     """Lỗi công cụ có mã. retry mặc định theo mã: NEED_CONFIRMATION và DUPLICATE không gọi lại được."""
     return {"error": message, "error_code": code, "retryable": code not in FINAL_ERRORS if retry is None else retry, **details}
+
+
+class Reason(str):
+    """Câu lý do từ chối kèm mã lỗi, gắn ngay tại chỗ phát sinh. Bước kiểm cuối dùng như chuỗi thường; công cụ đổi thành lỗi
+    bằng rejected(), không phải dò lại câu chữ để đoán mã."""
+
+    code: ErrorCode
+    retry: bool | None
+
+    def __new__(cls, text: str, code: ErrorCode, retry: bool | None = None) -> Reason:
+        self = super().__new__(cls, text)
+        self.code, self.retry = code, retry
+        return self
+
+
+def rejected(reason: str, default: ErrorCode = "INVALID_ARGUMENT") -> dict[str, Any]:
+    """Lỗi công cụ từ một lý do; lý do là chuỗi thường thì dùng mã default."""
+    if isinstance(reason, Reason):
+        return tool_error(reason.code, str(reason), reason.retry)
+    return tool_error(default, reason)
 
 
 @dataclass
@@ -205,11 +223,15 @@ def short_date(iso: str) -> str:
     return f"{d.day}/{d.month}"
 
 
-def valid_date(v: str) -> bool:
+def valid_date(v: Any) -> bool:
+    """Chuỗi YYYY-MM-DD là một ngày có thật."""
+    if not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+        return False
     try:
-        return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)) and bool(date.fromisoformat(v))
+        date.fromisoformat(v)
     except ValueError:
         return False
+    return True
 
 
 def _stored_ranges(items: Any) -> list[tuple[str, str]]:
@@ -226,5 +248,5 @@ def in_ranges(ranges: list[tuple[str, str]], day: str | None) -> bool:
 
 
 def norm(s: str) -> str:
-    """Bỏ dấu, chữ thường, mọi dấu câu thành khoảng trắng: so trích dẫn không vướng dấu phẩy hay ngoặc kép."""
+    """Bỏ dấu, chữ thường, mọi dấu câu thành khoảng trắng: để so trùng hệt tên và tìm theo tên."""
     return " ".join(re.sub(r"[^a-z0-9]+", " ", fold(s)).split())

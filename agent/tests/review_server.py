@@ -9,8 +9,7 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from app import main
-from app.graph import build_graph
-from app.llm import ScriptedModel
+from tests.scripted_model import ScriptedModel
 
 
 def tool_calls(name, arguments):
@@ -117,7 +116,7 @@ def serve():
         for line in sys.stdin:
             path, body = json.loads(line)
             if path == "/agent/chat":
-                main.app.state.graph = build_graph(ScriptedModel(script(body)))
+                main.app.state.graph = main.build_agent_graph(ScriptedModel(script(body)))
             response = client.post(path, json=body)
             print(json.dumps([response.status_code, response.text]), flush=True)
 

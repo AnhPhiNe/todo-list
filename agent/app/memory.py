@@ -10,9 +10,8 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from .defaults import DAY_END, DEFAULT_EARLIEST
+from .defaults import DAY_END, DEFAULT_EARLIEST, PERIODS
 from .scheduling import fmt_clock
-from .schemas import MAX_MEMORIES as MAX_MEMORIES  # dùng lại từ schemas để hai bên cùng một trần
 from .schemas import Memory, Rule
 
 DAY_CODES = ["t2", "t3", "t4", "t5", "t6", "t7", "cn"]  # vị trí = date.weekday()
@@ -164,8 +163,6 @@ def rule_text_error(r: Rule, text: str) -> str | None:
 
 
 def preferred_window(memories: list[Memory], day: str, label_id: str | None = None) -> tuple[int, int] | None:
-    from .timeparse import PERIODS
-
     for item in reversed(memories):
         if item.source != "schedule_feedback" or item.kind != "pref" or not applies(item, day, label_id):
             continue

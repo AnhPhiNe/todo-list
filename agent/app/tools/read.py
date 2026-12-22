@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any, Literal
@@ -11,9 +10,7 @@ from pydantic import BaseModel, Field
 
 from .. import memory
 from ..defaults import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION
-from ..recurrence import (
-    series_rule,
-)
+from ..recurrence import rule_text, series_rule
 from ..scheduling import (
     DAY_END,
     FALLBACK_WINDOWS,
@@ -34,7 +31,6 @@ from ..timeparse import (
     Period,
     Span,
     WhenError,
-    fold,
     long_label,
     relative_label,
     resolve_day,
@@ -57,7 +53,6 @@ from .common import (
     task_view,
 )
 from .selection import distinct_peers
-from .series import describe_repeat
 
 # ------------------------------------------------------------------ tham số
 
@@ -105,14 +100,6 @@ class FindFreeSlotsArgs(BaseModel):
     period: Period | None = Field(None, description=PERIOD_FIELD_DESC)
     earliest: Clock | None = Field(None, description=f"{CLOCK_DESC}; sớm nhất {fmt_clock(GRID_START)}")
     latest: Clock | None = Field(None, description="giờ kết thúc muộn nhất 'HH:MM'; mặc định 24:00")
-
-
-class StatsArgs(BaseModel):
-    days: Literal[7, 30] = Field(7, description="số ngày nhìn lại")
-
-
-class EmptyArgs(BaseModel):
-    pass
 
 
 class ReviewArgs(BaseModel):
@@ -165,10 +152,6 @@ class GetDayBriefArgs(BaseModel):
 # ------------------------------------------------------------------ công cụ đọc
 
 
-def _words(s: str) -> list[str]:
-    return [w for w in re.sub(r"[^a-z0-9]+", " ", fold(s)).split() if w]
-
-
 # từ chức năng không dùng để xếp hạng khi tìm việc ("việc gọi mẹ" -> "goi", "me")
 _QUERY_STOP = {"viec", "cai", "cua", "voi", "cho", "va", "la", "nhe", "nha", "di", "the", "ma", "o", "vao", "trong"}
 
@@ -176,11 +159,11 @@ _QUERY_STOP = {"viec", "cai", "cua", "voi", "cho", "va", "la", "nhe", "nha", "di
 def match_score(query: str, title: str) -> float:
     """Độ khớp từ của query trong tên việc (0..1): tỉ lệ từ của query có trong tên, cộng thêm khi cụm liền khớp nguyên.
     Chỉ so chữ đã bỏ dấu, không từ đồng nghĩa: mô hình đọc câu và truyền đúng chữ có trong tên việc."""
-    query_words = _words(query)
+    query_words = norm(query).split()
     q = [w for w in query_words if w not in _QUERY_STOP] or query_words
     if not q:
         return 0.0
-    words = _words(title)
+    words = norm(title).split()
     hit = sum(1 for w in q if w in words or (len(w) >= 3 and any(x.startswith(w) for x in words)))
     score = hit / len(q)
     if " ".join(q) in " ".join(words):
@@ -230,10 +213,10 @@ def is_unscheduled(ctx: Ctx, t: Task, app_ids: set[str] | None) -> bool:
     return t.status == "inbox" or (t.status == "scheduled" and t.start is None)
 
 
-def _name_score(query: str, names: list[str]) -> float:
+def _name_score(query: str, name: str) -> float:
     """Độ khớp của query với tên việc: cụm con liền (bỏ dấu) hoặc tỉ lệ từ khớp (match_score)."""
     key = norm(query)
-    return max((1.25 if key and f" {key} " in f" {norm(name)} " else match_score(query, name) for name in names), default=0.0)
+    return 1.25 if key and f" {key} " in f" {norm(name)} " else match_score(query, name)
 
 
 def _fallback_order(ctx: Ctx, t: Task) -> tuple[int, int, int]:
@@ -267,7 +250,7 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
         if a.label_id and t.label_id != a.label_id:
             continue
         scope.append(t)
-        score = _name_score(a.query, [t.title]) if a.query else 1.0
+        score = _name_score(a.query, t.title) if a.query else 1.0
         if score >= MIN_MATCH:
             found.append((score, t))
     if a.sort == "newest":
@@ -285,14 +268,14 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     if a.query and not out and (a.status != "all" or a.date or a.label_id):
         # bộ lọc (trạng thái, ngày, nhãn) che mất việc khớp tên, vd. tìm "hôm nay" mà việc còn trong Hộp việc, hay tìm
         # "unscheduled" mà việc nằm ở Để sau: đưa ra để mô hình tự quyết
-        other = [t for t in ctx.snap.tasks if t not in scope and _name_score(a.query, [t.title]) >= MIN_MATCH]
+        other = [t for t in ctx.snap.tasks if t not in scope and _name_score(a.query, t.title) >= MIN_MATCH]
         if other:
             res["matches_outside_filters"] = [candidate_row(ctx, t) for t in other[:MAX_LIST]]
             notes.append(
                 f"Không có việc khớp “{a.query}” trong bộ lọc đã chọn (trạng thái, ngày, nhãn), nhưng có ngoài bộ lọc "
                 "(matches_outside_filters, vd. việc trong Hộp việc hay Để sau): dùng id đó nếu đúng việc người dùng nói."
             )
-    goals = [g for g in ctx.snap.goals if a.query and not g.done and _name_score(a.query, [g.title]) >= MIN_MATCH]
+    goals = [g for g in ctx.snap.goals if a.query and not g.done and _name_score(a.query, g.title) >= MIN_MATCH]
     if goals:
         # tên người dùng nói có thể là một mục tiêu (trang Mục tiêu), không phải việc: đưa ra để mô hình tự quyết
         res["goal_matches"] = [{"id": g.id, "title": g.title, "due": g.due} for g in goals[:MAX_LIST]]
@@ -343,7 +326,7 @@ def _series_view(ctx: Ctx, s: TaskSeries) -> dict[str, Any]:
         "title": s.title,
         "label": ctx.label_name(s.label_id),
         "weekdays": days,
-        "days": describe_repeat(days, every, month_day),
+        "days": rule_text(days, every, month_day),
         "duration": s.duration,
         "first_date": s.first_date,
         "until": s.until,
@@ -558,7 +541,7 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
 
 def golden_window(ctx: Ctx) -> tuple[int, int] | None:
     """Giờ vàng: khung 2 giờ tập trung tốt nhất trong 6:00–22:00 của 30 ngày qua; None nếu chưa đủ 2 giờ tập trung.
-    Một định nghĩa duy nhất cho get_focus_stats, get_week_load và propose_week_plan."""
+    Một định nghĩa duy nhất cho lời nhắc, get_review, get_week_load và propose_week_plan."""
     start = ctx.today - timedelta(days=29)
     per_hour = [0] * 24
     for f in ctx.snap.focus:
@@ -576,8 +559,8 @@ def golden_label(ctx: Ctx) -> str | None:
     return f"{fmt_clock(gw[0])}–{fmt_clock(gw[1])}" if gw else None
 
 
-def get_focus_stats(ctx: Ctx, a: StatsArgs) -> dict[str, Any]:
-    start = ctx.today - timedelta(days=a.days - 1)
+def _focus_stats(ctx: Ctx, days: int) -> dict[str, Any]:
+    start = ctx.today - timedelta(days=days - 1)
     per_day: dict[str, int] = defaultdict(int)
     per_label: dict[str, int] = defaultdict(int)
     per_hour = [0] * 24
@@ -593,14 +576,14 @@ def get_focus_stats(ctx: Ctx, a: StatsArgs) -> dict[str, Any]:
     goal = ctx.snap.settings.focus_goal_minutes
     peak = max(range(24), key=lambda h: per_hour[h]) if total else None
     return {
-        "days": a.days,
+        "days": days,
         "total_minutes": total,
-        "avg_minutes_per_day": round(total / a.days),
+        "avg_minutes_per_day": round(total / days),
         "goal_minutes_per_day": goal,
         "days_hit_goal": sum(1 for v in per_day.values() if v >= goal),
         "by_day": [
             {"date": (start + timedelta(days=i)).isoformat(), "minutes": per_day.get((start + timedelta(days=i)).isoformat(), 0)}
-            for i in range(a.days)
+            for i in range(days)
         ],
         "by_label": dict(sorted(per_label.items(), key=lambda kv: -kv[1])),
         "best_hour": f"{peak}:00–{peak + 1}:00" if peak is not None else None,
@@ -650,7 +633,7 @@ def _habit_streak(done: set[date], per_week: int, today: date) -> int:
     return n
 
 
-def get_habits(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
+def _habit_stats(ctx: Ctx) -> dict[str, Any]:
     """Số liệu cùng cách tính với trang Thói quen của app: tuần tính từ thứ hai, chuỗi cho phép ngày nghỉ, tỉ lệ 30 ngày."""
     today = ctx.today
     monday = today - timedelta(days=today.weekday())
@@ -707,7 +690,7 @@ def get_habits(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
     return {"habits": out, "note": "this_week tính từ thứ hai như app; streak_days cho phép nghỉ 7 - per_week ngày mỗi tuần."}
 
 
-def get_goals(ctx: Ctx, _: EmptyArgs) -> dict[str, Any]:
+def _goal_stats(ctx: Ctx) -> dict[str, Any]:
     """Cùng cách tính với trang Mục tiêu (src/lib/goals.ts): tính trung thực trên việc thật,
     chặng hiện tại là chặng đầu chưa xong, việc tiếp theo tìm từ chặng hiện tại."""
     tasks = {t.id: t for t in ctx.snap.tasks}
@@ -848,7 +831,7 @@ def _day_from(ctx: Ctx, a: ResolveWhenArgs):  # noqa: ANN202
 def get_review(ctx: Ctx, a: ReviewArgs) -> dict[str, Any]:
     """Một lần gọi cho câu hỏi nhìn lại: tập trung, thói quen và mục tiêu."""
     return {
-        "focus": get_focus_stats(ctx, StatsArgs(days=a.days)),
-        **get_habits(ctx, EmptyArgs()),
-        "goals": get_goals(ctx, EmptyArgs())["goals"],
+        "focus": _focus_stats(ctx, a.days),
+        **_habit_stats(ctx),
+        "goals": _goal_stats(ctx)["goals"],
     }

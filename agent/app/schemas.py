@@ -59,7 +59,6 @@ class Task(Camel):
     due_time: int | None = Field(default=None, ge=0, le=1439)
     urgent: bool | None = None
     created_at: str | None = None
-    done_at: str | None = None
     habit_id: str | None = None
     repeat_series_id: str | None = None
     repeat_on: IsoDate | None = None
@@ -112,7 +111,6 @@ class Goal(Camel):
     id: str
     title: str
     label_id: str
-    done_when: str | None = None
     due: str | None = None
     done: bool | None = None
     milestones: list[Milestone] = Field(default_factory=list)
@@ -143,14 +141,14 @@ class Rule(Camel):
 
 
 class Memory(Camel):
+    """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
+
     source: str | None = None
     valid_from: IsoDate | None = None
     valid_until: IsoDate | None = None
     label_id: str | None = None
     # sở thích buổi người dùng chọn sau một thẻ xếp lịch (source schedule_feedback)
     period: Literal["sang", "chieu", "toi"] | None = None
-    """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
-
     id: str
     text: str = Field(min_length=1, max_length=200)
     kind: Literal["rule", "pref"] = "pref"

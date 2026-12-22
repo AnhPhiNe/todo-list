@@ -8,11 +8,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from .. import memory
-from ..schemas import IsoDate, Op, Rule
-from ..timeparse import (
-    WEEKDAY_LONG,
-)
-from .base import Clock, Ctx, norm, tool_error
+from ..schemas import MAX_MEMORIES, IsoDate, Op, Rule
+from ..timeparse import WEEKDAY_LONG
+from .base import Clock, Ctx, Reason, norm, rejected
 from .common import new_op
 
 # ------------------------------------------------------------------ trí nhớ
@@ -47,26 +45,12 @@ def _memory(ctx: Ctx, mid: str | None) -> Any:
     return next((m for m in ctx.snap.memories if m.id == mid), None)
 
 
-# Lỗi ghi nhớ/quên mà gọi lại với tham số khác cũng không giúp: người dùng từ chối, đã nhớ, đã có đề xuất trong lượt.
-_MEMORY_FINAL = (
-    ("Đã nhớ điều này rồi", "DUPLICATE"),
-    ("Đã có đề xuất ghi nhớ điều này", "DUPLICATE"),
-    ("Điều này đã có đề xuất", "DUPLICATE"),
-    ("Không có điều đã nhớ id", "NOT_FOUND"),
-)
-
-
-SCOPE_UNSUPPORTED = (
+SCOPE_UNSUPPORTED = Reason(
     "Bản app người dùng đang mở chưa lưu được ghi nhớ có thời hạn hay theo nhãn (sẽ thành luật lâu dài). "
-    "Không ghi nhớ thay bằng luật khác: nhờ người dùng tải lại app rồi nói lại."
+    "Không ghi nhớ thay bằng luật khác: nhờ người dùng tải lại app rồi nói lại.",
+    "TOOL_REJECTED",
+    retry=False,
 )
-
-
-def _memory_err(err: str) -> dict[str, Any]:
-    if err == SCOPE_UNSUPPORTED:
-        return tool_error("TOOL_REJECTED", err, retry=False)
-    code = next((c for prefix, c in _MEMORY_FINAL if err.startswith(prefix)), "TOOL_REJECTED")
-    return tool_error(code, err)  # type: ignore[arg-type]
 
 
 def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | None:
@@ -87,12 +71,12 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
             return f"Luật không hợp lệ: {err}."
     rep = args.get("replaces")
     if rep and not _memory(ctx, rep):
-        return f"Không có điều đã nhớ id {rep}."
+        return Reason(f"Không có điều đã nhớ id {rep}.", "NOT_FOUND")
     gone = {o.args.get("memory_id") for o in pending if o.type == "forget"} | {
         o.args.get("replaces") for o in pending if o.type == "remember"
     }
     if rep and rep in gone:
-        return "Điều này đã có đề xuất thay hoặc quên trong lượt này."
+        return Reason("Điều này đã có đề xuất thay hoặc quên trong lượt này.", "DUPLICATE")
     for m in ctx.snap.memories:
         if m.id == rep:
             continue
@@ -105,7 +89,7 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
         ):
             continue
         if norm(m.text) == text:
-            return f"Đã nhớ điều này rồi (id {m.id})."
+            return Reason(f"Đã nhớ điều này rồi (id {m.id}).", "DUPLICATE")
         if (
             rule
             and rule["type"] in ("no_after", "no_before")
@@ -116,13 +100,12 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
         ):
             return f'Đã nhớ một luật cùng loại (id {m.id}: “{m.text}”). Nếu người dùng muốn đổi, truyền replaces="{m.id}".'
     if any(norm(o.args.get("text") or "") == text for o in pending if o.type == "remember"):
-        return "Đã có đề xuất ghi nhớ điều này trong lượt này."
+        return Reason("Đã có đề xuất ghi nhớ điều này trong lượt này.", "DUPLICATE")
     count = len(ctx.snap.memories) - len(gone & {m.id for m in ctx.snap.memories})
     count += sum(1 for o in pending if o.type == "remember")
-    if count + (0 if rep else 1) > memory.MAX_MEMORIES:
+    if count + (0 if rep else 1) > MAX_MEMORIES:
         return (
-            f"Đã nhớ tối đa {memory.MAX_MEMORIES} điều. Nói người dùng xóa bớt trong Cài đặt, mục Nhịp nhớ gì về bạn, "
-            "hoặc nói điều nào cần quên."
+            f"Đã nhớ tối đa {MAX_MEMORIES} điều. Nói người dùng xóa bớt trong Cài đặt, mục Nhịp nhớ gì về bạn, hoặc nói điều nào cần quên."
         )
     return None
 
@@ -138,7 +121,7 @@ def propose_remember(ctx: Ctx, a: ProposeRememberArgs) -> dict[str, Any]:
         if getattr(a, key):
             args[key] = getattr(a, key)
     if err := remember_error(ctx, args, ctx.ops):
-        return _memory_err(err)
+        return rejected(err, "TOOL_REJECTED")
     old = _memory(ctx, a.replaces)
     preview = f"Ghi nhớ: “{text}”" + remember_scope(ctx, args)
     # luật tự áp lên mọi lần xếp sau này: thẻ để trống ô chọn (medium), người dùng đọc khoảng giờ bị chặn rồi mới tích
@@ -179,15 +162,15 @@ def remember_scope(ctx: Ctx, args: dict[str, Any]) -> str:
 
 def forget_error(ctx: Ctx, mid: str, pending: list[Op]) -> str | None:
     if not _memory(ctx, mid):
-        return f"Không có điều đã nhớ id {mid}."
+        return Reason(f"Không có điều đã nhớ id {mid}.", "NOT_FOUND")
     if any(o.args.get("memory_id") == mid or o.args.get("replaces") == mid for o in pending if o.type in ("forget", "remember")):
-        return "Điều này đã có đề xuất trong lượt này."
+        return Reason("Điều này đã có đề xuất trong lượt này.", "DUPLICATE")
     return None
 
 
 def propose_forget(ctx: Ctx, a: ProposeForgetArgs) -> dict[str, Any]:
     if err := forget_error(ctx, a.memory_id, ctx.ops):
-        return _memory_err(err)
+        return rejected(err, "TOOL_REJECTED")
     m = _memory(ctx, a.memory_id)
     op = new_op(ctx, "forget", {"memory_id": m.id, "text": m.text}, f"Quên: “{m.text}”", "medium")
     return {"ok": True, "op_id": op.id, "preview": op.preview}

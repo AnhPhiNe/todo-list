@@ -35,11 +35,8 @@ from .budget import (
     MeteredModel,
     TurnMeter,
     current_meter,
-    estimated_micros,
-    reserve_micros,
     step_reserve_micros,
     turn_micros,
-    used_micros,
 )
 from .config import get_settings
 from .graph import build_graph
@@ -62,7 +59,7 @@ from .supabase_auth import (
     settle_turn,
     verify_user_token,
 )
-from .telemetry import UsageBreakdown, estimate_cost_usd, extract_usage, record_event
+from .telemetry import estimate_cost_usd, record_event
 from .tracing import record_decision, trace_config
 
 log = logging.getLogger("nhip.agent")
@@ -100,9 +97,12 @@ CHAT_BODY_LIMIT_BYTES = 600_000
 RESUME_BODY_LIMIT_BYTES = 32_000
 
 
+BODY_TOO_LARGE = "Dữ liệu gửi tới Trợ lý quá lớn."
+
+
 class _BodyTooLarge(HTTPException):
     def __init__(self) -> None:
-        super().__init__(status_code=413, detail="Dữ liệu gửi tới Trợ lý quá lớn.")
+        super().__init__(status_code=413, detail=BODY_TOO_LARGE)
 
 
 class ChatBodyLimit:
@@ -141,7 +141,7 @@ class ChatBodyLimit:
         except _BodyTooLarge:
             if started:
                 raise
-            resp = JSONResponse({"detail": "Dữ liệu gửi tới Trợ lý quá lớn."}, status_code=413)
+            resp = JSONResponse({"detail": BODY_TOO_LARGE}, status_code=413)
             await resp(scope, receive, send)
 
 
@@ -274,7 +274,7 @@ async def _authenticated_user(request: Request) -> VerifiedUser | JSONResponse:
 @app.get("/agent/quota")
 @limiter.limit("30/minute")
 async def quota(request: Request):
-    """Trả số lượt dùng thử AI còn lại của tài khoản đang đăng nhập."""
+    """Trả số lượt Trợ lý còn lại của tài khoản đang đăng nhập."""
     if not settings.auth_enabled:
         return {"plan": "local", "credits": 999, "paid_credits": 0, "used": 0, "remaining": 999, "auth_required": False}
     user = await _authenticated_user(request)
@@ -297,24 +297,6 @@ def _short(result: str) -> dict[str, Any]:
     except ValueError:
         return {"ok": False}
     return {"ok": "error" not in r, "error": r.get("error")}
-
-
-def _turn_cost(meter: TurnMeter, msgs: list[Any], steps: int) -> tuple[int, int, UsageBreakdown]:
-    """Chi phí của lượt đã chạy xong.
-
-    Đồ thị bọc `MeteredModel`: lấy số đo từng bước của `TurnMeter` (bước thiếu số đo tính mức xấu nhất).
-    Đồ thị không bọc: đo bằng token nếu mọi bước đều có số đo, nếu không thì ước theo số bước của đồ thị.
-    """
-    if meter.model_calls:
-        return turn_micros(settings, meter), meter.model_calls, meter.usage
-    calls = steps
-    usage_info = extract_usage(msgs)
-    measured_calls = sum(bool(getattr(m, "usage_metadata", None)) for m in msgs if isinstance(m, AIMessage))
-    measured = calls > 0 and measured_calls == calls and usage_info.total_tokens > 0
-    cost = used_micros(settings, usage_info, measured)
-    if cost is None:
-        cost = estimated_micros(settings, calls)
-    return cost, calls, usage_info
 
 
 async def _settle_unfinished(ticket: TurnTicket, meter: TurnMeter, *, server_fault: bool) -> QuotaInfo | None:
@@ -404,7 +386,7 @@ async def _run(
             state = await graph.aget_state(config)
         msgs = state.values.get("messages", [])
         steps = state.values.get("steps") or 0
-        cost, calls, usage_info = _turn_cost(meter, msgs, steps)
+        cost, calls, usage_info = turn_micros(settings, meter), meter.model_calls, meter.usage
         tokens = usage_info.total_tokens or plan_tokens
         if ticket:
             settle_start = time.perf_counter()
@@ -576,7 +558,6 @@ async def chat(request: Request, body: ChatRequest):
         if body.request_id is None:
             return JSONResponse({"error": "Thiếu mã nhận diện lượt AI.", "code": "request_id_required"}, status_code=422)
         try:
-            reservation = reserve_micros(settings)
             step_micros = step_reserve_micros(settings)
         except RuntimeError as exc:
             return JSONResponse({"error": str(exc), "code": "budget_config"}, status_code=503)
@@ -591,7 +572,7 @@ async def chat(request: Request, body: ChatRequest):
         salt = effective_salt(settings)
         device_hash = hash_identifier(request.headers.get("X-Nhip-Device", "")[:128], salt)
         ip_hash = hash_identifier(get_remote_address(request) or "", salt)
-        reserved = await reserve_turn(ticket, device_hash, ip_hash, reservation, settings)
+        reserved = await reserve_turn(ticket, device_hash, ip_hash, step_micros, settings)
         if not reserved.ok:
             code = reserved.reason or "quota_unavailable"
             status, message = TURN_REJECTIONS.get(code, (503, "Chưa kiểm tra được lượt AI. Bạn thử lại sau nhé."))
@@ -705,14 +686,7 @@ async def account_delete(request: Request):
         deleted = False
     if not deleted:
         return JSONResponse({"error": "Chưa xóa được tài khoản. Bạn thử lại sau ít phút nhé.", "code": "delete_failed"}, status_code=503)
-    graph = getattr(app.state, "graph", None)
-    for tid, owner in list(thread_owners.items()):
-        if owner != user.user_id:
-            continue
-        if graph is not None:
-            _forget(graph, tid)
-        else:
-            pending_threads.pop(tid, None)
-            thread_owners.pop(tid, None)
+    for tid in [tid for tid, owner in thread_owners.items() if owner == user.user_id]:
+        _forget(getattr(app.state, "graph", None), tid)
     log.info(json.dumps({"ev": "account_deleted"}))
     return Response(status_code=204)

@@ -7,11 +7,11 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from app.graph import build_graph
 from app.guard import guard_ops
 from app.history import final_text
-from app.llm import ScriptedModel
 from app.messages import _BASE_REQUEST_BYTES, _msg_bytes, bound_schemas, prompt_messages, schema_budget
 from app.prompts import STATIC
 from app.schemas import Label, Snapshot, Task, TaskSeries
 from app.tools import MAX_OPS, Ctx, check_slot, run_tool
+from tests.scripted_model import ScriptedModel
 
 TODAY = "2026-11-22"  # Chủ nhật
 MAX_INPUT = 90_000  # MAX_MODEL_INPUT_BYTES trên Space, như tests/test_v17_timetable.py

@@ -145,10 +145,6 @@ def _days_text(weekdays: list[int]) -> str:
     return ", ".join(WEEKDAY_LONG[d] for d in sorted(weekdays))
 
 
-def describe_repeat(weekdays: list[int], every_weeks: int = 1, month_day: int | None = None) -> str:
-    return rule_text(weekdays, every_weeks, month_day, list(WEEKDAY_LONG))
-
-
 def remind_text(minutes: int | None) -> str:
     if minutes is None:
         return ""
@@ -354,7 +350,7 @@ def _review_series(
         tail += f" Bỏ {len(args['skipped'])} buổi trùng giờ."
     remind = remind_text(args.get("remind_before"))
     preview = (
-        f"{action} · {args['title']} · {describe_repeat(weekdays, every, month_day)}, {times}{ending}{remind}{new_label_text(args)}. "
+        f"{action} · {args['title']} · {rule_text(weekdays, every, month_day)}, {times}{ending}{remind}{new_label_text(args)}. "
         f"Các buổi đầu: {', '.join(upcoming)}.{tail}"
     )
     op = new_op(ctx, kind or ("move_series" if source else "add_series"), args, preview, "medium" if rule or conflicts else "low")
@@ -600,7 +596,7 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
         args |= {"monthly": True, "month_day": month_day, "source_month_day": month_day}
     if remind_changed:
         args["remind_before"] = a.remind_before
-    old_rule = describe_repeat(old_days, every, month_day)
+    old_rule = rule_text(old_days, every, month_day)
     before = f"{old_rule}, {fmt_clock(source.start)}" if source.start is not None else old_rule
     out = _review_series(trial, args, kind="reschedule_series", action=f"Đổi lịch chuỗi từ {frm} (trước: {before})")
     ctx.last_draft_number = trial.last_draft_number  # mã đề xuất kế tiếp không trùng mã vừa cấp
@@ -754,7 +750,7 @@ def _propose_skip(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries) -> dict[str
         end = f", đến {short_date(source.until)}" if source.until else ""
         return tool_error(
             "INVALID_ARGUMENT",
-            f"Chuỗi “{source.title}” ({describe_repeat(days, every, month_day)}, từ {short_date(source.first_date)}{end}) "
+            f"Chuỗi “{source.title}” ({rule_text(days, every, month_day)}, từ {short_date(source.first_date)}{end}) "
             f"không có buổi nào trong {_range_text(ranges)}: bỏ qua chuỗi này.",
         )
     if len(set(source.skipped) | set(off)) > MAX_SKIPPED:
@@ -871,7 +867,7 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
     flags: dict[str, Any] = {}
     if a.stop:
         days, every, month_day = series_rule(source)
-        args["repeat_summary"] = describe_repeat(days, every, month_day)
+        args["repeat_summary"] = rule_text(days, every, month_day)
         if source.start is not None:
             args["repeat_summary"] += f" · {fmt_clock(source.start)}–{fmt_clock(source.start + source.duration)}"
         candidates = [

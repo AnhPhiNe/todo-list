@@ -11,7 +11,8 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from ..schemas import Op
-from .base import Ctx, norm, tool_error
+from .base import Ctx, tool_error
+from .common import duplicate_draft
 from .read import (
     FindFreeSlotsArgs,
     GetCalendarArgs,
@@ -58,7 +59,6 @@ class ToolSpec:
     name: str
     args: type[BaseModel]
     fn: Callable[[Ctx, Any], dict[str, Any]]
-    writes: bool = False
 
 
 TOOLS: list[ToolSpec] = [
@@ -68,17 +68,20 @@ TOOLS: list[ToolSpec] = [
     ToolSpec("find_free_slots", FindFreeSlotsArgs, find_free_slots_tool),
     ToolSpec("get_review", ReviewArgs, get_review),
     ToolSpec("resolve_when", ResolveWhenArgs, resolve_when_tool),
-    ToolSpec("propose_schedule", ProposeScheduleArgs, propose_schedule, True),
-    ToolSpec("propose_add_series", AddSeriesArgs, propose_add_series, True),
-    ToolSpec("propose_move_series", MoveSeriesArgs, propose_move_series, True),
-    ToolSpec("propose_reschedule_series", RescheduleSeriesArgs, propose_reschedule_series, True),
-    ToolSpec("propose_update_series", UpdateSeriesArgs, propose_update_series, True),
-    ToolSpec("propose_add_task", ProposeAddTaskArgs, propose_add_task, True),
-    ToolSpec("propose_complete", ProposeCompleteArgs, propose_complete, True),
-    ToolSpec("propose_update_task", ProposeUpdateTaskArgs, propose_update_task, True),
-    ToolSpec("propose_remember", ProposeRememberArgs, propose_remember, True),
-    ToolSpec("propose_forget", ProposeForgetArgs, propose_forget, True),
+    ToolSpec("propose_schedule", ProposeScheduleArgs, propose_schedule),
+    ToolSpec("propose_add_series", AddSeriesArgs, propose_add_series),
+    ToolSpec("propose_move_series", MoveSeriesArgs, propose_move_series),
+    ToolSpec("propose_reschedule_series", RescheduleSeriesArgs, propose_reschedule_series),
+    ToolSpec("propose_update_series", UpdateSeriesArgs, propose_update_series),
+    ToolSpec("propose_add_task", ProposeAddTaskArgs, propose_add_task),
+    ToolSpec("propose_complete", ProposeCompleteArgs, propose_complete),
+    ToolSpec("propose_update_task", ProposeUpdateTaskArgs, propose_update_task),
+    ToolSpec("propose_remember", ProposeRememberArgs, propose_remember),
+    ToolSpec("propose_forget", ProposeForgetArgs, propose_forget),
     ToolSpec("withdraw_pending", WithdrawArgs, withdraw_pending),
+    ToolSpec("get_week_load", WeekLoadArgs, get_week_load),
+    ToolSpec("get_missed", MissedArgs, get_missed),
+    ToolSpec("propose_week_plan", WeekPlanArgs, propose_week_plan),
 ]
 BY_NAME = {t.name: t for t in TOOLS}
 
@@ -124,14 +127,9 @@ def _merged_update(ctx: Ctx, spec: ToolSpec, args: BaseModel) -> BaseModel:
 
 def _take_earlier_drafts(ctx: Ctx, name: str, args: BaseModel) -> list[tuple[int, Op]]:
     """Gỡ (và trả về, kèm vị trí) bản nháp cũ mà lời gọi này sẽ thay."""
-    if name == "propose_add_task":
-        key, day, start = norm(getattr(args, "title", "") or ""), getattr(args, "date", None), getattr(args, "start", None)
-        hit = lambda op: (  # noqa: E731
-            op.type == "add_task"
-            and op.args.get("date") == day
-            and op.args.get("start") == start
-            and norm(op.args.get("title") or "") == key
-        )
+    if isinstance(args, ProposeAddTaskArgs):
+        same = duplicate_draft(ctx, args.title, args.date, args.start)
+        hit = lambda op: op is same  # noqa: E731
     elif kinds := _SAME_DRAFT_KINDS.get(name):
         task_id = getattr(args, "task_id", None)
         if any(op.args.get("task_id") == task_id and op.type not in kinds for op in ctx.ops):
@@ -143,6 +141,29 @@ def _take_earlier_drafts(ctx: Ctx, name: str, args: BaseModel) -> list[tuple[int
     for i, _ in reversed(taken):
         del ctx.ops[i]
     return taken
+
+
+def _incomplete_calendar_error(ctx: Ctx, name: str, args: Any) -> dict[str, Any] | None:
+    """Ảnh chụp thiếu lịch ở những ngày công cụ cần: từ chối, thay vì báo trống một ngày chưa thấy hết."""
+    missing = ctx.snap.incomplete_calendar_dates
+    if not (ctx.snap.incomplete_calendar or missing):
+        return None
+    if name in ("get_calendar", "get_week_load", "propose_week_plan"):
+        try:
+            start = date.fromisoformat(args.date_from)
+            length = args.days if name == "get_week_load" else (date.fromisoformat(args.date_to) - start).days + 1
+            days = [(start + timedelta(days=i)).isoformat() for i in range(min(14, length))]
+        except ValueError:
+            days = []  # công cụ tự báo ngày sai
+    else:
+        days = [args.date] if name in ("get_day_brief", "find_free_slots") else []
+    if any(d not in ctx.snap.covered_dates and (ctx.snap.incomplete_calendar or d in missing) for d in days):
+        return tool_error("TOOL_REJECTED", "Dữ liệu lịch trong phạm vi này chưa đầy đủ. Chưa thể xác nhận giờ trống.")
+    if name in ("propose_add_series", "propose_move_series", "propose_reschedule_series") or (
+        name == "propose_update_series" and not (args.stop or args.skip_dates)
+    ):
+        return tool_error("TOOL_REJECTED", "Ảnh chụp thiếu một phần lịch. Chưa thể xác minh toàn bộ phương án nhiều ngày.")
+    return None
 
 
 def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
@@ -161,25 +182,8 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
         return tool_error(
             "INVALID_ARGUMENT", "Tham số không hợp lệ: " + "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())
         )
-    missing = ctx.snap.incomplete_calendar_dates
-    if ctx.snap.incomplete_calendar or missing:
-        if name in ("get_calendar", "get_day_brief", "find_free_slots", "get_week_load", "propose_week_plan"):
-            day = getattr(args, "date", None)
-            if name in ("get_calendar", "get_week_load", "propose_week_plan"):
-                try:
-                    start = date.fromisoformat(args.date_from)
-                    length = args.days if name == "get_week_load" else (date.fromisoformat(args.date_to) - start).days + 1
-                    days = [(start + timedelta(days=i)).isoformat() for i in range(min(14, length))]
-                except ValueError:
-                    days = []
-            else:
-                days = [day]
-            if any(d not in ctx.snap.covered_dates and (ctx.snap.incomplete_calendar or d in missing) for d in days):
-                return tool_error("TOOL_REJECTED", "Dữ liệu lịch trong phạm vi này chưa đầy đủ. Chưa thể xác nhận giờ trống.")
-        if name in ("propose_add_series", "propose_move_series", "propose_reschedule_series") or (
-            name == "propose_update_series" and not (args.stop or args.skip_dates)
-        ):
-            return tool_error("TOOL_REJECTED", "Ảnh chụp thiếu một phần lịch. Chưa thể xác minh toàn bộ phương án nhiều ngày.")
+    if err := _incomplete_calendar_error(ctx, name, args):
+        return err
     if name == "propose_update_task":
         args = _merged_update(ctx, spec, args)
     earlier = _take_earlier_drafts(ctx, name, args)
@@ -237,11 +241,3 @@ def openai_tool_schemas() -> list[dict[str, Any]]:
         schema.pop("description", None)
         out.append({"type": "function", "function": {"name": t.name, "description": desc, "parameters": schema, "strict": False}})
     return out
-
-
-TOOLS += [
-    ToolSpec("get_week_load", WeekLoadArgs, get_week_load),
-    ToolSpec("get_missed", MissedArgs, get_missed),
-    ToolSpec("propose_week_plan", WeekPlanArgs, propose_week_plan, True),
-]
-BY_NAME.update({t.name: t for t in TOOLS})

@@ -15,12 +15,13 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import SecretStr
 
 from app import main
-from app.budget import BUDGET_STOP_TEXT, TurnMeter, estimated_micros, reserve_micros, step_reserve_micros, used_micros
+from app.budget import BUDGET_STOP_TEXT, TurnMeter, estimated_micros, step_reserve_micros, used_micros
 from app.config import Settings
-from app.llm import RuleModel, ScriptedModel, make_model
+from app.llm import RuleModel, make_model
 from app.main import app
 from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser, clear_token_cache
 from app.telemetry import UsageBreakdown
+from tests.scripted_model import ScriptedModel
 
 REQUEST_ID = "397d6800-85af-483a-9430-a14926681fde"
 STEP = 177620  # (128000 + 4096) * 1,25 (giá ghi đệm, cao nhất) + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
@@ -45,7 +46,6 @@ def _beta(**kw) -> Settings:
 def test_cost_reserves_one_step_and_prices_cached_tokens():
     settings = _priced()
     assert step_reserve_micros(settings) == STEP
-    assert reserve_micros(settings) == STEP
     assert estimated_micros(settings, 0) == 0
     assert estimated_micros(settings, 2) == 2 * STEP
     # Không khai giá đệm: token đệm tính theo giá đầu vào đầy đủ.
@@ -57,7 +57,7 @@ def test_cost_reserves_one_step_and_prices_cached_tokens():
     # Số đệm lớn hơn đầu vào bị chặn lại, không ra chi phí âm.
     assert used_micros(cached, UsageBreakdown(input_tokens=10, output_tokens=0, cached_tokens=50), True) == 1
     fake = Settings(_env_file=None, agent_fake=True)
-    assert reserve_micros(fake) == 0 and estimated_micros(fake, 5) == 0
+    assert step_reserve_micros(fake) == 0 and estimated_micros(fake, 5) == 0
 
 
 def test_cache_write_tokens_priced_at_write_rate():

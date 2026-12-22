@@ -9,7 +9,6 @@ import pytest
 
 from app import main, supabase_auth
 from app.config import Settings
-from app.graph import build_graph
 from app.llm import RuleModel
 from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser, _service_headers, clear_token_cache, hash_identifier
 from app.telemetry import UsageBreakdown
@@ -51,7 +50,7 @@ def auth_app(monkeypatch):
     monkeypatch.setattr(main.settings, "require_auth", True)
     monkeypatch.setattr(main.settings, "supabase_url", "https://example.supabase.co")
     prev_graph = getattr(main.app.state, "graph", None)
-    main.app.state.graph = build_graph(RuleModel())
+    main.app.state.graph = main.build_agent_graph(RuleModel())
     monkeypatch.setattr(main.usage, "tokens", 0)
     main.pending_threads.clear()
     main.thread_owners.clear()
@@ -93,7 +92,7 @@ async def test_beta_checks_browser_origin_before_auth(auth_app, monkeypatch, ori
 
 async def test_quota_endpoint_requires_and_returns_user_quota(auth_app, monkeypatch):
     async def fake_verify(token, _settings):
-        return VerifiedUser(user_id="u-1", email="a@example.com") if token == "good-tok" else None
+        return VerifiedUser(user_id="u-1") if token == "good-tok" else None
 
     async def fake_quota(uid, _settings):
         assert uid == "u-1"
@@ -501,21 +500,11 @@ def test_read_quota_counts_paid_credits(data, expected):
     assert supabase_auth._read_quota(data) == expected
 
 
-async def test_get_user_quota_reads_paid_credits(monkeypatch):
-    """DB cũ chưa có get_beta_ai_quota (404): đọc bảng profiles như trước."""
-    seen: list[str] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/rpc/get_beta_ai_quota"):
-            return httpx.Response(404, json={"code": "PGRST202"})
-        seen.append(request.url.params["select"])
-        return httpx.Response(200, json=[{"plan": "free", "ai_credits": 5, "ai_paid_credits": 60, "ai_used": 6, "ai_trial_exempt": False}])
-
-    _mock_supabase(monkeypatch, handler)
+async def test_get_user_quota_unavailable_when_rpc_fails(monkeypatch):
+    _mock_supabase(monkeypatch, lambda _request: httpx.Response(404, json={"code": "PGRST202"}))
     settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
-    quota = await supabase_auth.get_user_quota("u-paid", settings)
-    assert seen == ["plan,ai_credits,ai_paid_credits,ai_used,ai_trial_exempt"]
-    assert quota.to_dict() == {"plan": "free", "credits": 5, "paid_credits": 60, "used": 6, "remaining": 59, "trial_exempt": False}
+    with pytest.raises(supabase_auth.AuthUnavailable):
+        await supabase_auth.get_user_quota("u-1", settings)
 
 
 async def test_get_user_quota_without_profile_uses_daily_turns(monkeypatch):

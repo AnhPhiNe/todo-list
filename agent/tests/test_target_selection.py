@@ -10,10 +10,10 @@ import json
 import pytest
 from langchain_core.messages import AIMessage
 
-from app.llm import ScriptedModel
 from app.schemas import Memory, Task
 from app.tools import MAX_FALLBACK, Ctx, openai_tool_schemas, run_tool
 from evals.harness import load_cases, run_case
+from tests.scripted_model import ScriptedModel
 
 TODAY = "2026-11-22"  # Chủ nhật trong ảnh chụp mẫu
 

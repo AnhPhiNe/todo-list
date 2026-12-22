@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Literal, NamedTuple
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel, Field
 
@@ -25,9 +25,7 @@ from ..scheduling import (
     overlaps,
 )
 from ..schemas import Task
-from ..timeparse import (
-    PERIODS,
-)
+from ..timeparse import PERIODS, Period
 from .base import MAX_OPS, TASK_ID_DESC, Clock, Ctx, tool_error
 from .common import (
     OFF_HOURS_NOTE,
@@ -135,7 +133,7 @@ class WeekPlanArgs(BaseModel):
         None, description=f"việc cần xếp ({TASK_ID_DESC}); bỏ trống = mọi việc chưa có giờ trừ Để sau (việc Để sau chỉ khi được gọi tên)"
     )
     avoid_dates: list[str] = Field(default_factory=list, description="ngày không xếp gì, YYYY-MM-DD")
-    period: Literal["sang", "trua", "chieu", "toi", "dem"] | None = Field(None, description=PERIOD_DESC)
+    period: Period | None = Field(None, description=PERIOD_DESC)
     late_minutes: int | None = Field(
         None, ge=0, le=720, description="người dùng đang trễ bao nhiêu phút: hôm nay chỉ xếp từ bây giờ + số phút này (mã tự cộng)"
     )
@@ -327,6 +325,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
 
     placed: list[dict[str, Any]] = []
     unplaced: list[dict[str, Any]] = []
+    blockers: set[str] = set()  # mọi lý do khiến có việc chưa xếp được
     for t in tasks:
         if len(ctx.ops) >= MAX_OPS:
             unplaced.append({"id": t.id, "title": t.title, "reason": f"đạt giới hạn {MAX_OPS} đề xuất mỗi lượt, để lượt sau"})
@@ -334,6 +333,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         reasons: set[str] = set()
         cands = _find_slots(ctx, a, t, days, gw, fixed, len(tasks) > 1, reasons)
         if not cands:
+            blockers |= reasons
             unplaced.append({"id": t.id, "title": t.title, "reason": ", ".join(sorted(reasons)) or "không còn chỗ"})
             continue
         if a.busy_today or t.urgent:
@@ -394,6 +394,6 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         "day_load_minutes": dict(sorted(loads.items())),
         "notes": errors or None,
         **({"off_hours_note": OFF_HOURS_NOTE} if any("off_hours" in p for p in placed) else {}),
-        **({"user_date_note": USER_DATE_NOTE} if any(USER_DATE_REASONS & set(u["reason"].split(", ")) for u in unplaced) else {}),
-        **({"full_note": FULL_NOTE} if a.max_minutes_per_day < DAY_MINUTES and any(FULL_REASON in u["reason"] for u in unplaced) else {}),
+        **({"user_date_note": USER_DATE_NOTE} if USER_DATE_REASONS & blockers else {}),
+        **({"full_note": FULL_NOTE} if a.max_minutes_per_day < DAY_MINUTES and FULL_REASON in blockers else {}),
     }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from datetime import date
 from typing import Any, Literal
 
@@ -11,15 +10,9 @@ from pydantic.json_schema import SkipJsonSchema
 
 from .. import memory
 from ..defaults import HARD_DAY_CAP, LONG_DURATION
-from ..scheduling import (
-    GRID_END,
-    fmt_clock,
-    overlaps,
-)
+from ..scheduling import GRID_END, fmt_clock, overlaps
 from ..schemas import IsoDate, Task
-from ..timeparse import (
-    Period,
-)
+from ..timeparse import Period
 from .base import (
     DURATION_DESC,
     MAX_DURATION,
@@ -33,9 +26,12 @@ from .base import (
     Clock,
     Ctx,
     Duration,
+    Reason,
     RemindArg,
     RemindEditArg,
+    rejected,
     tool_error,
+    valid_date,
 )
 from .common import (
     after_due_suffix,
@@ -44,7 +40,6 @@ from .common import (
     candidate_row,
     day_label,
     day_load,
-    duplicate_draft,
     existing_candidates,
     extra_busy,
     label_args,
@@ -53,7 +48,6 @@ from .common import (
     new_op,
     op_reply,
     past_deadline,
-    slot_err,
     slot_flags,
 )
 from .selection import peer_args, task_detail
@@ -63,16 +57,6 @@ from .series import remind_text, repeat_support_error
 class ProposeScheduleArgs(BaseModel):
     """Đề xuất xếp hoặc dời một việc CÓ SẴN sang ngày giờ người dùng nói: việc chưa có giờ thì xếp, việc đã có giờ thì dời;
     buổi lặp thì chỉ dời riêng buổi đó. Trợ lý tự chọn giờ thì dùng propose_week_plan. Người dùng sẽ duyệt."""
-
-    task_id: str = Field(description=TASK_ID_DESC)
-    date: IsoDate = Field(description="YYYY-MM-DD")
-    start: Clock = Field(description=START_DESC)
-    task_period: Period | None = Field(None, description="Buổi bắt buộc của riêng việc này; bỏ trống nếu chỉ là sở thích")
-    user_specified: bool = Field(False, description=USER_SPECIFIED_DESC)
-
-
-class ProposeMoveArgs(BaseModel):
-    """Tham số nội bộ của propose_move (propose_schedule gọi khi việc đã có giờ); không gửi cho mô hình."""
 
     task_id: str = Field(description=TASK_ID_DESC)
     date: IsoDate = Field(description="YYYY-MM-DD")
@@ -133,69 +117,45 @@ def _slot_args(flags: dict[str, Any], user_specified: bool) -> dict[str, Any]:
 
 
 def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
+    """Xếp việc chưa có giờ, hoặc dời việc đã có giờ sang ngày giờ khác."""
     t = ctx.task(a.task_id)
     if not t:
         return tool_error("NOT_FOUND", f"Không có việc id {a.task_id}. Dùng get_tasks để tìm id.")
     if t.status == "done":
         return tool_error("TOOL_REJECTED", "Việc đã xong, không xếp lại.", retry=False)
-    if t.start is not None and t.status == "scheduled":
-        return propose_move(ctx, ProposeMoveArgs(**a.model_dump()))  # việc đã có giờ: xếp lại chính là dời
     if a.task_id in moved_ids(ctx):
         return tool_error("DUPLICATE", "Đã có đề xuất cho việc này trong lượt này.")
-    err, flags = slot_flags(ctx, a.date, a.start, t.duration, t.id, a.user_specified, a.task_period)
-    if err:
-        return slot_err(err)
-    late = after_due_suffix(t, a.date, a.start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
-    broke = breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
-    peer = peer_args(ctx, t)
-    op = new_op(
-        ctx,
-        "schedule",
-        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
-        # chỉ để hiển thị: thẻ ghi ngày việc đang nằm (có ngày, chưa có giờ) cạnh tên việc
-        | ({"original_date": t.date} if t.date else {})
-        | ({"source_series_id": t.repeat_series_id, "source_date": t.repeat_on} if t.repeat_series_id and t.repeat_on else {})
-        | ({"after_due": t.due} if late else {})
-        | ({"breaks_rule": broke} if broke else {})
-        | _slot_args(flags, a.user_specified)
-        | peer,
-        f"Xếp “{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))} vào {day_label(a.date, ctx.today)} "
-        f"{fmt_clock(a.start)}–{fmt_clock(a.start + t.duration)}{late}",
-        "medium" if late or broke or flags.get("conflicts") else "low",
-    )
-    return op_reply(op, t.due if late else None, broke, flags)
-
-
-def propose_move(ctx: Ctx, a: ProposeMoveArgs) -> dict[str, Any]:
-    t = ctx.task(a.task_id)
-    if not t:
-        return tool_error("NOT_FOUND", f"Không có việc id {a.task_id}. Dùng get_tasks để tìm id.")
-    if t.status == "done":
-        return tool_error("TOOL_REJECTED", "Việc đã xong, không dời.", retry=False)
-    if a.task_id in moved_ids(ctx):
-        return tool_error("DUPLICATE", "Đã có đề xuất cho việc này trong lượt này.")
-    if t.date == a.date and t.start == a.start:
+    moving = t.start is not None and t.status == "scheduled"
+    if moving and (t.date, t.start) == (a.date, a.start):
         return tool_error("DUPLICATE", "Việc đã ở đúng ngày giờ này rồi.")
     err, flags = slot_flags(ctx, a.date, a.start, t.duration, t.id, a.user_specified, a.task_period)
     if err:
-        return slot_err(err)
+        return rejected(err)
     late = after_due_suffix(t, a.date, a.start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
     broke = breaks_rule(ctx, a.date, a.start, t.duration, t.label_id)
     peer = peer_args(ctx, t)
-    op = new_op(
-        ctx,
-        "move",
-        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
+    if moving:
         # điều kiện tiên quyết: app từ chối nếu việc đã được dời hay đổi giờ từ lúc Trợ lý đọc (thẻ cũ duyệt muộn)
-        | {"original_date": t.date, "original_start": t.start}
+        original = {"original_date": t.date, "original_start": t.start}
+    else:
+        # chỉ để hiển thị: thẻ ghi ngày việc đang nằm (có ngày, chưa có giờ) cạnh tên việc
+        original = {"original_date": t.date} if t.date else {}
+    args = (
+        {"task_id": t.id, "title": t.title, "date": a.date, "start": a.start, "duration": t.duration}
+        | original
         | ({"source_series_id": t.repeat_series_id, "source_date": t.repeat_on} if t.repeat_series_id and t.repeat_on else {})
         | ({"after_due": t.due} if late else {})
         | ({"breaks_rule": broke} if broke else {})
         | _slot_args(flags, a.user_specified)
-        | peer,
-        f"Dời “{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))} sang {day_label(a.date, ctx.today)} {fmt_clock(a.start)}{late}",
-        "medium",
+        | peer
     )
+    name = f"“{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))}"
+    when = f"{day_label(a.date, ctx.today)} {fmt_clock(a.start)}"
+    if moving:
+        op = new_op(ctx, "move", args, f"Dời {name} sang {when}{late}", "medium")
+    else:
+        risk = "medium" if late or broke or flags.get("conflicts") else "low"
+        op = new_op(ctx, "schedule", args, f"Xếp {name} vào {when}–{fmt_clock(a.start + t.duration)}{late}", risk)
     return op_reply(op, t.due if late else None, broke, flags)
 
 
@@ -203,10 +163,6 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     title = " ".join(a.title.split())
     if not title:
         return tool_error("INVALID_ARGUMENT", "Tên việc không được để trống.")
-    if dup := duplicate_draft(ctx, title, a.date, a.start):
-        return tool_error(
-            "DUPLICATE", f"Đã có đề xuất thêm “{dup.args['title']}” vào đúng ngày giờ này trong lượt ({dup.id}); không đề xuất lại lần hai."
-        )
     # Chống tạo bản sao của việc đã có: chỉ khi trùng hệt tên (kiểm cấu trúc). Tên gần giống thì mô hình tự đối chiếu
     # qua get_tasks, mã không đoán. Một việc khớp: mô hình đổi sang propose_schedule với id đó. Nhiều việc: hỏi.
     if not a.duplicate_ok and (matches := existing_candidates(ctx, title)):
@@ -250,7 +206,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     if a.date and a.start is not None:
         err, flags = slot_flags(ctx, a.date, a.start, duration, None, a.user_specified, a.task_period)
         if err:
-            return slot_err(err)
+            return rejected(err)
         where = f"{day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + duration)}"
     elif a.date:
         # app đặt việc có ngày mà chưa có giờ là "scheduled" không có start (agentOps.ts): nằm trong ngày đó, không vào Hộp việc
@@ -309,7 +265,7 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
     if not t:
         return f"Không có việc id {tid}. Dùng get_tasks để tìm id.", None
     if t.status == "done" and a.get("discard") != "task":
-        return "Việc đã xong, không sửa.", t
+        return Reason("Việc đã xong, không sửa.", "TOOL_REJECTED", retry=False), t
     if t.id in moved_ids(ctx):
         return "Đã có đề xuất cho việc này trong lượt này.", t
 
@@ -360,11 +316,7 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
             if t.due is not None:
                 changed = True
         else:
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", du):
-                return f"Hạn chót {du} không hợp lệ, dùng YYYY-MM-DD.", t
-            try:
-                date.fromisoformat(du)
-            except ValueError:
+            if not valid_date(du):
                 return f"Hạn chót {du} không hợp lệ, dùng YYYY-MM-DD.", t
             if du != t.due:
                 changed = True
@@ -405,7 +357,7 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
         changed = True
 
     if not changed:
-        return "Chưa có thay đổi nào so với việc hiện tại.", t
+        return Reason("Chưa có thay đổi nào so với việc hiện tại.", "DUPLICATE"), t
 
     if "duration" in a and a["duration"] is not None and not a.get("clear_time") and new_status not in ("later", "inbox"):
         if t.status == "scheduled" and t.date and t.start is not None and new_dur != t.duration:
@@ -492,9 +444,7 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
 
     err, _ = update_task_error(ctx, args)
     if err:
-        if err.startswith("Chưa có thay đổi nào"):
-            return tool_error("DUPLICATE", err)
-        return tool_error("TOOL_REJECTED", err, retry=False) if err.startswith("Việc đã xong") else tool_error("INVALID_ARGUMENT", err)
+        return rejected(err)
 
     parts: list[str] = []
     if a.clear_time:

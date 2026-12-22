@@ -6,8 +6,8 @@ import re
 from fastapi.testclient import TestClient
 
 from app import main
-from app.llm import ScriptedModel
 from tests.acceptance_server import SCENARIOS, production_graph
+from tests.scripted_model import ScriptedModel
 
 TODAY = "2026-12-10"
 TOMORROW = "2026-12-11"

@@ -29,7 +29,7 @@ from ..timeparse import (
     WEEKDAY_LONG,
     Period,
 )
-from .base import MAX_LABEL_NAME, Ctx, norm, tool_error
+from .base import MAX_LABEL_NAME, Ctx, Reason, norm
 
 # ------------------------------------------------------------------ tiện ích
 
@@ -52,8 +52,9 @@ def task_at(t: Task, today: date) -> str:
     return f" ({day_label(t.date, today)}{clock})"
 
 
-def task_view(ctx: Ctx, t: Task) -> dict[str, Any]:
-    v: dict[str, Any] = {"id": t.id, "title": t.title, "label": ctx.label_name(t.label_id), "duration": t.duration, "status": t.status}
+def _when_fields(t: Task) -> dict[str, Any]:
+    """Ngày, giờ, hạn, cờ gấp của việc; mục nào trống thì bỏ."""
+    v: dict[str, Any] = {}
     if t.date:
         v["date"] = t.date
     if t.start is not None:
@@ -62,6 +63,13 @@ def task_view(ctx: Ctx, t: Task) -> dict[str, Any]:
         v["due"] = t.due
     if t.urgent:
         v["urgent"] = True
+    return v
+
+
+def task_view(ctx: Ctx, t: Task) -> dict[str, Any]:
+    """Một việc trong get_day_brief."""
+    v = {"id": t.id, "title": t.title, "label": ctx.label_name(t.label_id), "duration": t.duration, "status": t.status}
+    v |= _when_fields(t)
     if t.repeat_series_id and t.repeat_on:
         v.update(series_id=t.repeat_series_id, occurrence_date=t.repeat_on)
     if t.remind_before is not None:
@@ -74,15 +82,8 @@ def task_view(ctx: Ctx, t: Task) -> dict[str, Any]:
 def candidate_row(ctx: Ctx, t: Task, *, created: bool = False) -> dict[str, Any]:
     """Một ứng viên gọn của get_tasks để mô hình chọn đúng việc: id, tên, ngày giờ, thời lượng, trạng thái, nhãn, hạn.
     Buổi lặp có id dạng <series_id>:YYYY-MM-DD."""
-    v: dict[str, Any] = {"id": t.id, "title": t.title, "status": t.status, "duration": t.duration, "label": ctx.label_name(t.label_id)}
-    if t.date:
-        v["date"] = t.date
-    if t.start is not None:
-        v["start"] = fmt_clock(t.start)
-    if t.due:
-        v["due"] = t.due
-    if t.urgent:
-        v["urgent"] = True
+    v = {"id": t.id, "title": t.title, "status": t.status, "duration": t.duration, "label": ctx.label_name(t.label_id)}
+    v |= _when_fields(t)
     if t.repeat_series_id:
         v["series_id"] = t.repeat_series_id
     if t.remind_before is not None:
@@ -312,11 +313,6 @@ def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | N
 SOFT_HINT = " Nếu chính người dùng nói rõ giờ này thì gọi lại với user_specified=true: đề xuất sẽ mang cờ thay vì bị chặn."
 
 
-def slot_err(message: str) -> dict[str, Any]:
-    """Lỗi của slot_flags: trùng giờ hay quá tải khi Trợ lý tự chọn giờ (kèm SOFT_HINT) là TIME_CONFLICT, còn lại là giờ sai."""
-    return tool_error("TIME_CONFLICT" if message.endswith(SOFT_HINT) else "INVALID_ARGUMENT", message)
-
-
 def outside_period(start: int, duration: int, task_period: Period | None) -> str:
     """Buổi đã khai cho riêng việc (task_period) mà giờ này nằm ngoài; rỗng nếu nằm trong hoặc chưa khai. Giờ người dùng nói
     rõ không bị chặn vì buổi, nhưng nằm ngoài buổi họ vừa nói thì có thể là hiểu nhầm giờ: thẻ để trống ô chọn."""
@@ -352,7 +348,7 @@ def slot_flags(
         return hard, {}
     outside = outside_period(start, duration, task_period) if user_specified else ""
     if not user_specified and (conflicts or (over and not dense_ok)):
-        return (check_slot(ctx, day, start, duration, ignore_id) or "") + SOFT_HINT, {}
+        return Reason((check_slot(ctx, day, start, duration, ignore_id) or "") + SOFT_HINT, "TIME_CONFLICT"), {}
     flags: dict[str, Any] = {"task_period": task_period} if task_period else {}
     if outside:
         flags["outside_window"] = outside
@@ -435,17 +431,8 @@ def op_reply(op: Op, after_due: str | None = None, broke: str = "", flags: dict[
 def duplicate_draft(ctx: Ctx, title: str, day: str | None, start: int | None) -> Op | None:
     """Bản nháp thêm việc cùng tên, cùng ngày và cùng giờ bắt đầu. Cùng tên khác giờ ("uống thuốc 8h và 20h") là hai việc."""
     key = norm(title)
-    return next(
-        (
-            op
-            for op in ctx.ops
-            if op.type == "add_task"
-            and op.args.get("date") == day
-            and op.args.get("start") == start
-            and norm(op.args.get("title") or "") == key
-        ),
-        None,
-    )
+    same = (op for op in ctx.ops if op.type == "add_task" and op.args.get("date") == day and op.args.get("start") == start)
+    return next((op for op in same if norm(op.args.get("title") or "") == key), None)
 
 
 def existing_candidates(ctx: Ctx, title: str) -> list[Task]:
@@ -461,13 +448,16 @@ def existing_candidates(ctx: Ctx, title: str) -> list[Task]:
     return matches
 
 
+DEFAULT_LABEL = "canhan"  # nhãn Cá nhân, luôn có trong app
+
+
 def label_args(ctx: Ctx, label_id: Any, new_label: Any) -> tuple[dict[str, Any], str | None]:
     """Nhãn của việc / chuỗi mới: {"label_id"} có sẵn (bỏ trống hay sai thì Cá nhân), hoặc {"new_label"} để app tạo khi áp.
     Nhãn mới trùng tên (bỏ dấu, hoa thường) với nhãn có sẵn thì dùng nhãn đó; trùng nhãn mới của đề xuất khác trong lượt thì
     lấy đúng tên đó, để app chỉ tạo MỘT nhãn. Dùng chung cho công cụ và guard_ops."""
     if new_label is None:
         ok = isinstance(label_id, str) and any(lb.id == label_id for lb in ctx.snap.labels)
-        return {"label_id": label_id if ok else "canhan"}, None
+        return {"label_id": label_id if ok else DEFAULT_LABEL}, None
     if label_id:
         return {}, "Chỉ truyền label_id (nhãn có sẵn) hoặc new_label (nhãn mới), không cả hai."
     if not ctx.snap.supports_new_label:

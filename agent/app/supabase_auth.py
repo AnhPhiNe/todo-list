@@ -1,4 +1,4 @@
-"""Xác thực Supabase JWT và kiểm tra/trừ lượt dùng thử AI atomic phía server.
+"""Xác thực Supabase JWT và đọc, giữ chỗ, đối soát lượt Trợ lý qua các hàm SQL phía máy chủ.
 
 Không bao giờ ghi IP thô, device ID thô hay access token vào log.
 """
@@ -54,7 +54,6 @@ _token_cache: dict[str, tuple[VerifiedUser, float]] = {}
 @dataclass(frozen=True)
 class VerifiedUser:
     user_id: str
-    email: str | None = None
 
 
 @dataclass(frozen=True)
@@ -196,7 +195,7 @@ async def verify_user_token(token: str, settings: Settings) -> VerifiedUser | No
     if settings.beta and (not is_google or not data.get("email_confirmed_at")):
         return None
 
-    user = VerifiedUser(user_id=uid, email=data.get("email") if isinstance(data.get("email"), str) else None)
+    user = VerifiedUser(user_id=uid)
     if len(_token_cache) >= _TOKEN_CACHE_MAX:
         # Dọn các mục hết hạn trước; nếu vẫn đầy thì bỏ bớt mục cũ nhất
         expired = [k for k, (_, exp) in _token_cache.items() if exp <= now]
@@ -255,7 +254,7 @@ def _new_account_quota(settings: Settings) -> QuotaInfo:
 
 
 async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
-    """Đọc số lượt AI hiện tại của tài khoản: hàm get_beta_ai_quota (có lượt ngày), DB cũ thì đọc bảng profiles."""
+    """Đọc số lượt AI hiện tại của tài khoản bằng hàm SQL get_beta_ai_quota."""
     if not settings.supabase_url or not settings.supabase_service_role_key:
         raise AuthUnavailable()
     try:
@@ -265,45 +264,14 @@ async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
                 headers=_service_headers(settings),
                 json={"p_user_id": user_id},
             )
-        if resp.status_code != 404:  # 404: DB chưa có hàm này, đọc bảng như cũ
-            resp.raise_for_status()
-            data = resp.json()
-            if data is None:  # chưa có hồ sơ
-                return _new_account_quota(settings)
-            quota = _read_quota(data)
-            if not quota:
-                raise AuthUnavailable()
-            return quota
+        resp.raise_for_status()
+        data = resp.json()
     except (httpx.HTTPError, ValueError) as exc:
         log.warning("supabase_quota_rpc_err err=%s", type(exc).__name__)
         raise AuthUnavailable() from exc
-
-    url = f"{_base_url(settings)}/rest/v1/profiles"
-    params = {"user_id": f"eq.{user_id}", "select": "plan,ai_credits,ai_paid_credits,ai_used,ai_trial_exempt"}
-    try:
-        async with _client() as client:
-            resp = await client.get(url, headers=_service_headers(settings), params=params)
-        resp.raise_for_status()
-        rows = resp.json()
-    except (httpx.HTTPError, ValueError) as exc:
-        log.warning("supabase_quota_read_err err=%s", type(exc).__name__)
-        raise AuthUnavailable() from exc
-    if not isinstance(rows, list):
-        raise AuthUnavailable()
-    if not rows:
+    if data is None:  # chưa có hồ sơ
         return _new_account_quota(settings)
-    row = rows[0]
-    if not isinstance(row, dict):
-        raise AuthUnavailable()
-    quota = _read_quota(
-        {
-            "plan": row.get("plan"),
-            "credits": row.get("ai_credits"),
-            "paid_credits": row.get("ai_paid_credits"),
-            "used": row.get("ai_used"),
-            "trial_exempt": row.get("ai_trial_exempt"),
-        }
-    )
+    quota = _read_quota(data)
     if not quota:
         raise AuthUnavailable()
     return quota

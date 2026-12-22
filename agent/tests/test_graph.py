@@ -11,9 +11,9 @@ from app import main
 from app.graph import build_graph
 from app.guard import guard_ops
 from app.history import final_text, text_of
-from app.llm import ScriptedModel
 from app.messages import _fit_messages
 from app.schemas import Op
+from tests.scripted_model import ScriptedModel
 
 TOMORROW = "2026-11-23"
 
@@ -164,7 +164,7 @@ def sse_events(text):
 def test_app_cu_gui_kem_anh_bi_tu_choi_ro_rang_truoc_khi_goi_mo_hinh(snap):
     """App bản cũ còn gửi kèm ảnh: không bỏ ảnh trong im lặng rồi trả lời như không có ảnh; báo rõ, không gọi mô hình."""
     model = ScriptedModel([AIMessage("không được gọi")])
-    main.app.state.graph = build_graph(model)
+    main.app.state.graph = main.build_agent_graph(model)
     body = {
         "message": "Thêm lịch từ ảnh này",
         "snapshot": json.loads(snap.model_dump_json(by_alias=True)),
@@ -175,7 +175,7 @@ def test_app_cu_gui_kem_anh_bi_tu_choi_ro_rang_truoc_khi_goi_mo_hinh(snap):
 
 
 def test_api_chat_va_duyet(snap):
-    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
     client = TestClient(main.app)
     body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
     r = client.post("/agent/chat", json=body)
@@ -199,16 +199,16 @@ def test_api_tu_choi_du_lieu_sai(snap):
 
 
 def test_luot_xong_hoac_qua_han_bi_xoa_khoi_bo_nho(snap):
-    from app.llm import ScriptedModel as SM
+    from tests.scripted_model import ScriptedModel as SM
 
-    main.app.state.graph = build_graph(SM([AIMessage("Chào bạn!")]))
+    main.app.state.graph = main.build_agent_graph(SM([AIMessage("Chào bạn!")]))
     client = TestClient(main.app)
     body = {"message": "Chào", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
     final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
     saver = main.app.state.graph.checkpointer
     assert not saver.storage.get(final["thread_id"])  # lượt không chờ duyệt: xóa ngay
     # lượt chờ duyệt quá hạn bị dọn khi có lượt mới
-    main.app.state.graph = build_graph(SM(xep_t1_script() + [AIMessage("ok")]))
+    main.app.state.graph = main.build_agent_graph(SM(xep_t1_script() + [AIMessage("ok")]))
     final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")
     assert final["thread_id"] in main.pending_threads
     main._purge_expired(main.app.state.graph, now=main.pending_threads[final["thread_id"]] + main.PENDING_TTL_S + 1)
@@ -263,7 +263,7 @@ async def test_huy_luong_sse_xoa_checkpointer_va_van_cong_token(snap):
 
 def test_api_resume_het_han_khoa_dong_thoi_va_gioi_han_luot(snap):
     main.limiter._storage.reset()
-    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
     client = TestClient(main.app)
     try:
         body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
@@ -318,7 +318,7 @@ def test_fit_messages_cat_lich_su_va_tool_cu_giu_luot_hien_tai():
 def test_chat_records_stage_times_and_client_approval(snap, monkeypatch):
     recorded = []
     monkeypatch.setattr(main, "record_event", lambda _, event: recorded.append(event))
-    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
     client = TestClient(main.app)
     body = {"message": "Xếp việc sửa lỗi", "snapshot": snap.model_dump(by_alias=True)}
     response = client.post("/agent/chat", json=body)
@@ -343,7 +343,7 @@ def test_duyet_gan_ket_qua_vao_vet_cua_luot(snap, monkeypatch):
     """Lượt có đề xuất nhớ mã vết gốc; bước duyệt gắn kết quả vào đúng mã đó rồi quên mã khi xong."""
     sent = []
     monkeypatch.setattr(main, "record_decision", lambda run_id, accepted, total, applied: sent.append((run_id, accepted, total, applied)))
-    main.app.state.graph = build_graph(ScriptedModel(xep_t1_script()))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
     client = TestClient(main.app)
     body = {"message": "Xếp việc sửa lỗi vào sáng mai", "snapshot": json.loads(snap.model_dump_json(by_alias=True))}
     final = next(d for e, d in sse_events(client.post("/agent/chat", json=body).text) if e == "final")

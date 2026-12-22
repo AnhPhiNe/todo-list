@@ -6,8 +6,8 @@ tests/integration/agentAcceptance.test.tsx; this module keeps the backend half f
 """
 
 from app import main
-from app.llm import ScriptedModel
 from tests.acceptance_client import LIBRARY_AND_MAIL, MOMS, REPORTS, REVIEW, TODAY, Chat, Turn
+from tests.scripted_model import ScriptedModel
 
 
 def only_op(turn: Turn) -> dict:

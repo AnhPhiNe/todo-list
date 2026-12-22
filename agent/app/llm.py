@@ -59,25 +59,6 @@ def make_model(
     )
 
 
-class ScriptedModel:
-    """Mô hình giả cho kiểm thử: trả lần lượt các câu trả lời đã soạn sẵn, ghi lại những gì nó nhận."""
-
-    def __init__(self, replies: list[AIMessage]):
-        self.replies = list(replies)
-        self.seen: list[list[Any]] = []
-        self.tools: list[dict[str, Any]] = []
-
-    def bind_tools(self, tools: list[dict[str, Any]]) -> ScriptedModel:
-        self.tools = tools
-        return self
-
-    async def ainvoke(self, messages: list[Any]) -> AIMessage:
-        self.seen.append(messages)
-        if not self.replies:
-            return AIMessage("(hết câu trả lời soạn sẵn)")
-        return self.replies.pop(0)
-
-
 class RuleModel:
     """Mô hình giả theo luật, CHỈ để thử giao diện khi chưa có khóa (AGENT_FAKE=1). Không dùng để đánh giá.
 

@@ -17,19 +17,11 @@ from langchain_core.messages import AIMessage
 
 log = logging.getLogger("nhip.telemetry")
 
-# Bảng giá USD / 1M token: (input, cached_input, output). Ghi đệm: xem CACHE_WRITE_MULTIPLIER.
+# Bảng giá USD / 1M token của các model đã đo: (input, cached_input, output). Máy chủ tính tiền theo giá trong Settings, bảng này
+# chỉ cho nhật ký và bộ đánh giá. Ghi đệm: xem CACHE_WRITE_MULTIPLIER.
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float, float]] = {
     "gpt-6.1-terra": (1.00, 0.05, 5.00),
     "gpt-6-luna": (0.10, 0.01, 0.50),
-    "gpt-4.1-mini": (0.40, 0.10, 1.60),
-    "gpt-4.1-nano": (0.10, 0.025, 0.40),
-    "gpt-4.1": (2.00, 0.50, 8.00),
-    "gpt-4o-mini": (0.15, 0.075, 0.60),
-    "gpt-4o": (2.50, 1.25, 10.00),
-    "gpt-5-mini": (0.25, 0.025, 2.00),
-    "gpt-5-nano": (0.05, 0.005, 0.40),
-    "gpt-5": (1.25, 0.125, 10.00),
-    "o4-mini": (1.10, 0.275, 4.40),
 }
 
 # Hệ số giá ghi đệm so với giá đầu vào (gpt-5.6 trở lên, đệm 30 phút). Model không có ở đây: không thu phí ghi.

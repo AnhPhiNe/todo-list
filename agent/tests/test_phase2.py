@@ -4,13 +4,12 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from app import main
-from app.graph import build_graph
 from app.guard import guard_ops
-from app.llm import ScriptedModel
 from app.schemas import BusyBlock, Memory, Op, Rule
 from app.telemetry import UsageBreakdown, estimate_cost_usd, extract_usage, record_event
 from app.tools import Ctx, run_tool
 from tests.helpers import mins
+from tests.scripted_model import ScriptedModel
 
 TODAY = "2026-11-22"
 TOMORROW = "2026-11-23"
@@ -148,8 +147,8 @@ def test_telemetry_usage_cost_va_khong_luu_noi_dung_nhay_cam(snap, tmp_path, mon
     ]
     ub = extract_usage(msgs)
     assert ub == UsageBreakdown(input_tokens=2200, output_tokens=130, cached_tokens=1800, total_tokens=2330)
-    # (400 * 0.40 + 1800 * 0.10 + 130 * 1.60) / 1_000_000 = 0.000548
-    assert estimate_cost_usd("gpt-4.1-mini", ub) == 0.000548
+    # (400 * 0.10 + 1800 * 0.01 + 130 * 0.50) / 1_000_000 = 0.000123
+    assert estimate_cost_usd("gpt-6-luna", ub) == 0.000123
     assert estimate_cost_usd("fake", ub) is None
 
     script = [
@@ -161,7 +160,7 @@ def test_telemetry_usage_cost_va_khong_luu_noi_dung_nhay_cam(snap, tmp_path, mon
         ),
         AIMessage("Mình đề xuất tăng thời lượng, bạn duyệt nhé.", usage_metadata=msgs[1].usage_metadata),
     ]
-    main.app.state.graph = build_graph(ScriptedModel(script))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(script))
     client = TestClient(main.app)
     secret_msg = "BÍ MẬT RIÊNG TƯ: chuẩn bị ngày mai giúp mình"
     r = client.post("/agent/chat", json={"message": secret_msg, "snapshot": json.loads(snap.model_dump_json(by_alias=True))})

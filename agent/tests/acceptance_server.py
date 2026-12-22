@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from app import main
-from app.llm import ScriptedModel
+from tests.scripted_model import ScriptedModel
 
 _ids = itertools.count(1)
 
