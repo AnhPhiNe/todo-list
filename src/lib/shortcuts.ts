@@ -52,7 +52,7 @@ export function buildShortcuts(): ShortcutDef[] {
     { id: 'today-f', group: 'Hôm nay', keys: 'F', desc: 'Tập trung vào việc đang chọn', owner: 'page', combo: 'f' },
     { id: 'today-d', group: 'Hôm nay', keys: 'D', desc: 'Hoàn thành việc đang chọn (Hoàn tác được)', owner: 'page', combo: 'd' },
     { id: 'today-v', group: 'Hôm nay', keys: 'V', desc: 'Ngắm cảnh (Esc hoặc chạm tranh để thoát)', owner: 'page', combo: 'v' },
-    { id: 'today-water', group: 'Hôm nay', keys: '1 đến 4', desc: 'Tưới thói quen thứ 1 đến 4', owner: 'page', combo: '1' },
+    { id: 'today-water', group: 'Hôm nay', keys: '1 đến 4', desc: 'Đánh dấu thói quen thứ 1 đến 4', owner: 'page', combo: '1' },
 
     { id: 'inbox-j', group: 'Hộp việc', keys: 'J  K', desc: 'Chọn việc kế, việc trước', owner: 'page', combo: 'j' },
     { id: 'inbox-n', group: 'Hộp việc', keys: 'N', desc: 'Gõ việc mới', owner: 'page', combo: 'n' },

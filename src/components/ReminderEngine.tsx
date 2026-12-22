@@ -7,6 +7,7 @@ import { applyPwaUpdate, usePwa } from '../lib/pwa';
 import { pushReminders, subscribePush, unsubscribePush, VAPID_PUBLIC_KEY } from '../lib/push';
 import { computeReminders, dueReminders, noticePayloadForReminder, notificationText, notifyOf, type Reminder } from '../lib/reminders';
 import { today } from '../lib/time';
+import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 
@@ -83,47 +84,6 @@ export function resetLiveReminders(): void {
   snoozeTimers.clear();
 }
 
-function BotanicalGlyph({ kind, color }: { kind: 'task' | 'habit' | 'digest'; color: string }) {
-  if (kind === 'habit') {
-    return (
-      <svg viewBox="0 0 36 36" className="lrem-svg" aria-hidden="true">
-        <ellipse cx="18" cy="29" rx="9" ry="2.6" fill="rgba(124,227,176,0.28)" />
-        <path d="M18 28V16" stroke="#7CE3B0" strokeWidth="2.4" strokeLinecap="round" />
-        <path d="M18 18C14 14 9 15 8 19.5C12 21.5 16.5 20.5 18 18Z" fill="#7CE3B0" />
-        <path d="M18 16.5C21.5 11.5 27.5 12.2 28.5 17.2C24.2 19.8 19.8 19 18 16.5Z" fill="#A9F3CE" />
-        <path d="M25.5 7.5L26.6 10.1L29.2 11.2L26.6 12.3L25.5 14.9L24.4 12.3L21.8 11.2L24.4 10.1Z" fill="#FFD2A1" />
-      </svg>
-    );
-  }
-  if (kind === 'digest') {
-    return (
-      <svg viewBox="0 0 36 36" className="lrem-svg" aria-hidden="true">
-        <circle cx="18" cy="16.5" r="7.5" fill="#FFD2A1" />
-        <circle cx="18" cy="16.5" r="10.8" fill="#FFD2A1" opacity="0.2" />
-        <path d="M4 26.5Q12 22 20 25.5T32 24.5V31H4Z" fill="#5F9F5C" opacity="0.85" />
-        <path d="M4 28.5Q15 25.5 24 27.8T32 27V32H4Z" fill="#2A5B46" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 36 36" className="lrem-svg" aria-hidden="true">
-      {[0, 60, 120, 180, 240, 300].map((deg) => (
-        <ellipse
-          key={deg}
-          cx="18"
-          cy="11.2"
-          rx="4.3"
-          ry="6.4"
-          fill={color}
-          opacity="0.92"
-          transform={`rotate(${deg} 18 18)`}
-        />
-      ))}
-      <circle cx="18" cy="18" r="4.2" fill="#FFE6A3" />
-    </svg>
-  );
-}
-
 function LiveReminderItem({ item }: { item: Reminder }) {
   const navigate = useNavigate();
   const dismiss = useLiveReminders((s) => s.dismiss);
@@ -157,12 +117,12 @@ function LiveReminderItem({ item }: { item: Reminder }) {
     dismiss(item.key);
   };
 
-  const onWaterHabit = () => {
+  const onDoneHabit = () => {
     const day = item.date ?? today();
     if (item.habitId) {
       const cur = useStore.getState().data.habits.find((h) => h.id === item.habitId);
       if (cur && !cur.log[day]) toggleHabit(item.habitId, day);
-      useStore.getState().say(`Đã tưới “${item.title}” hôm nay`);
+      useStore.getState().say(`Đã đánh dấu “${item.title}” hôm nay`);
     }
     dismiss(item.key);
   };
@@ -181,9 +141,6 @@ function LiveReminderItem({ item }: { item: Reminder }) {
       }}
     >
       <div className="lrem-top">
-        <div className="lrem-badge">
-          <BotanicalGlyph kind={kind} color={accent} />
-        </div>
         <div className="lrem-main">
           <div className="lrem-title-row">
             <strong className="lrem-title">{item.title}</strong>
@@ -210,29 +167,26 @@ function LiveReminderItem({ item }: { item: Reminder }) {
         {kind === 'task' && (
           <>
             <button type="button" className="lrem-btn lrem-btn--primary" onClick={onStartFocus}>
-              <svg viewBox="0 0 12 12" width="10" height="10" fill="currentColor" aria-hidden="true">
-                <path d="M2.5 1.5l8 4.5-8 4.5z" />
-              </svg>
-              <span>Tập trung</span>
+              Tập trung
             </button>
             {item.taskId && (
-              <button type="button" className="lrem-btn lrem-btn--mint" onClick={onDoneTask}>
-                ✓ Xong
+              <button type="button" className="lrem-btn" onClick={onDoneTask}>
+                Xong
               </button>
             )}
             <button type="button" className="lrem-btn lrem-btn--ghost" onClick={() => snoozeLiveReminder(item, 10)}>
-              +10p
+              Nhắc lại sau 10 phút
             </button>
           </>
         )}
 
         {kind === 'habit' && (
           <>
-            <button type="button" className="lrem-btn lrem-btn--primary" onClick={onWaterHabit}>
-              ✓ Tưới xong
+            <button type="button" className="lrem-btn lrem-btn--primary" onClick={onDoneHabit}>
+              Đã làm
             </button>
             <button type="button" className="lrem-btn lrem-btn--ghost" onClick={() => snoozeLiveReminder(item, 15)}>
-              +15p
+              Nhắc lại sau 15 phút
             </button>
           </>
         )}
@@ -272,6 +226,7 @@ export function LiveReminderStack() {
   const tasks = useStore((s) => s.data.tasks);
   const habits = useStore((s) => s.data.habits);
   const dismiss = useLiveReminders((s) => s.dismiss);
+  const mobile = useMedia(MOBILE_Q);
 
   // Tự thu dọn thẻ nếu người dùng vừa đánh dấu xong việc hoặc thói quen ở màn hình chính
   useEffect(() => {
@@ -290,7 +245,8 @@ export function LiveReminderStack() {
   if (!items.length) return null;
   return (
     <div className="lrem-stack" role="region" aria-label="Nhắc việc đến hạn" aria-live="polite">
-      {items.map((item) => (
+      {/* điện thoại: một thẻ mỗi lần, đóng thẻ này thì thẻ kia hiện ra */}
+      {items.slice(0, mobile ? 1 : 2).map((item) => (
         <LiveReminderItem key={item.key} item={item} />
       ))}
     </div>
@@ -299,7 +255,7 @@ export function LiveReminderStack() {
 
 /**
  * Bộ nhắc việc và thói quen:
- * - Mức Online (khi đang mở ứng dụng): hiện thẻ kính thực vật có nút Tập trung / Đánh dấu xong / Hẹn lại.
+ * - Mức Online (khi đang mở ứng dụng): hiện thẻ có nút Tập trung, Xong, Nhắc lại sau.
  * - Mức B (đã đăng nhập, bật thông báo, có khóa VAPID): đăng ký đẩy rồi đồng bộ lịch nhắc 7 ngày lên máy chủ.
  * - Mức A (mọi người, kể cả khách): thông báo hệ điều hành qua Service Worker; tự im khi mức B đang chạy để không báo đôi.
  */

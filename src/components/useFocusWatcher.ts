@@ -66,7 +66,7 @@ export function useFocusWatcher(): void {
         run.phase === 'break'
           ? {
               title: 'Hết giờ nghỉ',
-              body: 'Khu vườn đã sẵn sàng cho phiên tập trung tiếp theo.',
+              body: 'Bạn có thể bắt đầu phiên tập trung tiếp theo.',
               url: '/tap-trung',
               tag: 'focus-end',
               icon: reminderIconFor('focus'),

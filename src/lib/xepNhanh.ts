@@ -23,7 +23,7 @@ export const ngayCua = (k: NgayXep, today: IsoDate): IsoDate[] => (k === 'nay' ?
 
 /** Việc chưa có giờ mà Xếp nhanh lo được; việc đã hẹn một ngày sau ba ngày tới thì giữ nguyên ngày đó. */
 export function viecCanXep(tasks: readonly Task[], today: IsoDate): Task[] {
-  return unscheduledTasks(tasks).filter((t) => !t.date || t.date <= addDays(today, 2));
+  return unscheduledTasks(tasks, today).filter((t) => !t.date || t.date <= addDays(today, 2));
 }
 
 interface Khoi {

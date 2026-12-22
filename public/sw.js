@@ -123,7 +123,8 @@ self.addEventListener('fetch', (event) => {
     caches.match(req, { ignoreVary: true }).then((cached) => {
       const networkFetch = fetch(req)
         .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
+          // file cũ không còn trên máy chủ thì nhận về trang HTML: không lưu dưới tên file đó
+          if (res && res.status === 200 && res.type === 'basic' && !(res.headers.get('content-type') || '').includes('text/html')) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(req, clone));
           }
@@ -220,7 +221,7 @@ function buildRichPushOptions(payload, title) {
     actionUrls = { focus: '/tap-trung?' + fp.toString(), calendar: '/lich' };
   } else if (kind === 'habit') {
     actions = [
-      { action: 'habits', title: 'Tưới thói quen' },
+      { action: 'habits', title: 'Mở Thói quen' },
       { action: 'today', title: 'Mở Hôm nay' },
     ];
     actionUrls = { habits: '/thoi-quen', today: '/hom-nay' };

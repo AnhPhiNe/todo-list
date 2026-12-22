@@ -3,7 +3,7 @@
  * Trợ lý đọc đúng các số này thay vì tự tính lại bằng Python, nên app hiện gì thì Trợ lý nói đúng như vậy.
  * Khay "Chưa xếp giờ" của Lịch và mục "bị lỡ" của Thống kê cũng dùng chung các hàm ở đây.
  */
-import { addDays, type IsoDate } from './time';
+import { addDays, today as todayNow, type IsoDate } from './time';
 import type { Goal, Habit, Task } from '../store/types';
 import { currentMilestone, goalTaskDone, indexTasks, milestoneDone, nextTask, pace, progress, type TaskIndex } from './goals';
 import { rate30, restLeft, streak, weekCount } from './habits';
@@ -12,11 +12,25 @@ import { rate30, restLeft, streak, weekCount } from './habits';
 const MISSED_VIEW_DAYS = 14;
 const MAX_IDS = 500;
 
-/** Khay "Chưa xếp giờ": việc có ngày mà chưa có giờ (ngày sớm trước), rồi việc trong Hộp việc. */
-export function unscheduledTasks(tasks: readonly Task[]): Task[] {
-  const dated = tasks
+/** Mỗi chuỗi lặp chỉ giữ một buổi: buổi gần nhất từ hôm nay, không có thì buổi đã qua gần đây nhất. `dated` xếp theo ngày. */
+function oneOfSeries(dated: Task[], today: IsoDate): Task[] {
+  const keep = new Map<string, Task>();
+  for (const t of dated) {
+    if (!t.repeatSeriesId) continue;
+    const cur = keep.get(t.repeatSeriesId);
+    if (!cur || (cur.date ?? '') < today) keep.set(t.repeatSeriesId, t);
+  }
+  return dated.filter((t) => !t.repeatSeriesId || keep.get(t.repeatSeriesId) === t);
+}
+
+/**
+ * Khay "Chưa xếp giờ": việc có ngày mà chưa có giờ (ngày sớm trước), rồi việc trong Hộp việc.
+ * "Uống nước mỗi ngày" là một dòng chứ không phải tám dòng giống nhau.
+ */
+export function unscheduledTasks(tasks: readonly Task[], today: IsoDate = todayNow()): Task[] {
+  const dated = oneOfSeries(tasks
     .filter((t) => t.status === 'scheduled' && t.start === undefined)
-    .sort((a, b) => (a.date ?? '9999-99-99').localeCompare(b.date ?? '9999-99-99'));
+    .sort((a, b) => (a.date ?? '9999-99-99').localeCompare(b.date ?? '9999-99-99')), today);
   return [...dated, ...tasks.filter((t) => t.status === 'inbox')];
 }
 
@@ -100,7 +114,7 @@ function goalView(g: Goal, idx: TaskIndex, today: IsoDate): GoalView {
 export function buildViews(d: { tasks: Task[]; habits: Habit[]; goals: Goal[] }, today: IsoDate, now: number): AgentViews {
   const idx = indexTasks(d.tasks);
   return {
-    unscheduledIds: unscheduledTasks(d.tasks).slice(0, MAX_IDS).map((t) => t.id),
+    unscheduledIds: unscheduledTasks(d.tasks, today).slice(0, MAX_IDS).map((t) => t.id),
     missed: missedSince(d.tasks, addDays(today, -(MISSED_VIEW_DAYS - 1)), today, now)
       .slice(0, MAX_IDS)
       .map((t) => ({ id: t.id, date: t.date! })),

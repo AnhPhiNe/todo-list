@@ -1,5 +1,5 @@
 import type { HieuUng } from '../../lib/canh';
-import type { HoFeed, HoHit, HoTapTrung, HoTask } from './feed';
+import { hoBus, type HoFeed, type HoHit, type HoTapTrung, type HoTask } from './feed';
 import { oTranh, sangNha } from '../../lib/ho';
 import { CANH, FULL, HOA_F, HOA_V, MAN, VAT_F, VAT_V } from './shaders';
 
@@ -793,7 +793,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const den = min(SO_DAI, dai + n);
     const y0 = Math.round((fh * dai) / SO_DAI);
     gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, y0, fw, Math.round((fh * den) / SO_DAI) - y0);
+    gl.scissor(0, y0, fw, Math.max(0, Math.round((fh * den) / SO_DAI) - y0));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
     dai = den;
@@ -1141,6 +1141,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     e.preventDefault();
     huy = true;
     cancelAnimationFrame(raf);
+    hoBus.onFrame?.([], null, null); // không còn hồ thì cất luôn giờ và tên việc trên mặt nước
     opts.onLost();
   };
   window.addEventListener('resize', onResize);

@@ -92,7 +92,7 @@ export function JournalPage() {
 
   const title = (d: IsoDate) => `${WEEKDAY_NAME[wd(d)]} ${dm(d)}`;
   const short = (d: IsoDate) => `${WEEKDAY_SHORT[wd(d)]} ${dm(d)}`;
-  const writeTitle = writeDate === td ? `Hôm nay · ${short(td)}` : `${entries.some((e) => e.date === writeDate) ? 'Sửa' : 'Viết bù'} ${short(writeDate)}`;
+  const writeTitle = writeDate === td ? `${td === clockToday ? 'Hôm nay' : 'Đêm qua'} · ${short(td)}` : `${entries.some((e) => e.date === writeDate) ? 'Sửa' : 'Viết bù'} ${short(writeDate)}`;
 
   return (
     <div className="v2pg pg-journal" ref={rootRef}>

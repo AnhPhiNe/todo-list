@@ -148,9 +148,11 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
         return;
       }
       // chặn chạm lặp: nút Xong của việc mới nằm đúng chỗ ngón tay vừa bấm
-      if (Date.now() < lockUntil.current) return;
-      lockUntil.current = Date.now() + 700;
       const main = from?.closest('.hn-work') ? workRef.current : null;
+      if (main) {
+        if (Date.now() < lockUntil.current) return;
+        lockUntil.current = Date.now() + 700;
+      }
       const snap = main && motion && main.querySelector('.hn-done') ? main.innerHTML.replace(/ data-tour="[^"]*"/g, '') : null;
       setPicked(null);
       patchTask(id, { status: 'done' }, 'Xong');

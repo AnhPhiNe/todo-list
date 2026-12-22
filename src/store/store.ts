@@ -100,6 +100,8 @@ interface State {
 }
 
 let toastSeq = 0;
+/** Bằng giới hạn tên việc của máy chủ Trợ lý. */
+const MAX_QUICK_TITLE = 300;
 
 /** Việc vừa chuyển sang xong thì ghi ngày xong; bỏ xong thì xóa ngày đó. Để thống kê đếm đúng ngày làm xong. */
 function stampDone(before: AppData, after: AppData): AppData {
@@ -157,8 +159,9 @@ export const useStore = create<State>()(
       resetDemo: () => set({ data: seedData(today()), toast: null, history: [] }),
       // điều Trợ lý đã nhớ là của người dùng, không phải dữ liệu mẫu: giữ lại
       resetDemoUndoable: () => get().change('Đã đặt lại dữ liệu mẫu', (d) => ({ ...seedData(today()), memories: d.memories })),
-      addQuickTask: (parsed, scheduledDate, start) => {
-        if (!parsed.title) return null;
+      addQuickTask: (input, scheduledDate, start) => {
+        if (!input.title) return null;
+        const parsed = { ...input, title: input.title.slice(0, MAX_QUICK_TITLE) };
         const { date: targetDate, start: targetStart, duration, issue } = quickTaskSchedule(parsed, scheduledDate, start);
         if (issue) {
           get().say(issue);
@@ -374,18 +377,19 @@ export const useStore = create<State>()(
         get().change(`Đã xóa “${t.title}”`, (d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== id) }));
       },
       toggleHabit: (habitId, date) =>
-        set((s) => ({
-          data: {
-            ...s.data,
-            habits: s.data.habits.map((h) => {
+        set((s) => {
+          const on = !s.data.habits.find((h) => h.id === habitId)?.log[date];
+          const mark = (d: AppData): AppData => ({
+            ...d,
+            habits: d.habits.map((h) => {
               if (h.id !== habitId) return h;
-              const log = { ...h.log };
-              if (log[date]) delete log[date];
-              else log[date] = true;
-              return { ...h, log };
+              const { [date]: _was, ...log } = h.log;
+              return { ...h, log: on ? { ...log, [date]: true } : log };
             }),
-          },
-        })),
+          });
+          // ghi cả vào các bản để Hoàn tác, để hoàn tác một việc khác không làm mất dấu thói quen vừa đánh
+          return { data: mark(s.data), history: s.history.map((entry) => ({ ...entry, data: mark(entry.data) })) };
+        }),
       addLabel: (name, color) => {
         const existing = get().data.labels.find((l) => fold(l.name) === fold(name));
         if (existing) {

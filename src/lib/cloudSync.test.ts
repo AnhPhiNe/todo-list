@@ -189,6 +189,18 @@ it('chỉ yêu cầu chọn mục trùng thay đổi và giữ nguyên các mụ
   expect(db.rows.get('a')?.data.tasks.map((t) => t.title)).toEqual(['Tên trên máy', 'Một việc mới']);
 });
 
+it('máy mới, mạng chậm: việc thêm trước khi dữ liệu về được ghép vào, không bắt chọn bản', async () => {
+  const cloud = withTask('Việc trên đám mây');
+  db.rows.set('a', { version: 4, data: cloud });
+  const session = { user: { id: 'a' }, access_token: 'test' } as Session;
+  db.onAuth?.('SIGNED_IN', session);
+  vi.advanceTimersByTime(0);
+  useStore.getState().addTask({ title: 'Việc mới' });
+  await vi.runAllTimersAsync();
+  expect(useAuth.getState().syncState).toBe('synced');
+  expect(db.rows.get('a')?.data.tasks.map((t) => t.title).sort()).toEqual(['Việc mới', 'Việc trên đám mây']);
+});
+
 it('không áp lựa chọn cũ nếu cloud đã đổi thêm', async () => {
   db.rows.set('a', { version: 1, data: withTask('Ban đầu') });
   await login('a');

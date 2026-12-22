@@ -57,6 +57,30 @@ function DaySummary({ L, date }: { L: Lich; date: IsoDate }) {
   );
 }
 
+type Laid = ReturnType<typeof layoutLanesMin>[number] & { hep?: boolean };
+
+/** Từ ba việc trùng giờ: làn đầu đủ rộng để đọc tên, các việc còn lại gộp theo từng khoảng giờ liền nhau ở bên phải. */
+function gopLan(all: Laid[]): { laid: Laid[]; gop: Array<{ start: number; end: number; n: number }> } {
+  const laid: Laid[] = [];
+  const gop: Array<{ start: number; end: number; n: number }> = [];
+  const du: Laid[] = [];
+  for (const x of all) {
+    if (x.lanes <= 2) laid.push(x);
+    else if (x.lane === 0) laid.push({ ...x, lanes: 1, hep: true });
+    else du.push(x);
+  }
+  for (const x of du.sort((p, q) => p.ev.start - q.ev.start)) {
+    const { start } = x.ev;
+    const end = start + Math.max(x.ev.duration, 30);
+    const last = gop.at(-1);
+    if (last && start < last.end) {
+      last.end = Math.max(last.end, end);
+      last.n++;
+    } else gop.push({ start, end, n: 1 });
+  }
+  return { laid, gop };
+}
+
 function TimeGridBase({ L, liftId }: Props) {
   const { view, mobile, days, early, late, td, now, selId, api, evsOn, labelOf, tasksById, begin, movedRef, tray, keyMove } = L;
   const k = ppmOf(view, mobile);
@@ -156,7 +180,9 @@ function TimeGridBase({ L, liftId }: Props) {
           </div>
           {days.map((d) => {
             const list = evsOn(d).filter((e) => e.start + e.duration > a && e.start < b);
-            const laid = layoutLanesMin(list);
+            const xepLan = layoutLanesMin(list);
+            // cột ngày hẹp mà nhiều việc trùng giờ: việc đầu hiện đủ, phần còn lại gộp thành "+N việc"
+            const { laid, gop } = days.length > 1 ? gopLan(xepLan) : { laid: xepLan as Laid[], gop: [] };
             return (
               <div
                 key={d}
@@ -201,7 +227,7 @@ function TimeGridBase({ L, liftId }: Props) {
                 }}
               >
                 <div className="hbar" aria-hidden="true" />
-                {laid.map(({ ev, lane, lanes }) => {
+                {laid.map(({ ev, lane, lanes, hep }) => {
                   const task = tasksById.get(ev.id);
                   const clashing = !ev.done && L.blockedOn(d).some((o) => o.id !== ev.id && !o.done && o.start < ev.start + ev.duration && ev.start < o.start + o.duration);
                   const missed = L.isMissedEv(ev);
@@ -210,7 +236,7 @@ function TimeGridBase({ L, liftId }: Props) {
                   const ht = Math.max(22, (Math.min(ev.start + ev.duration, b) - Math.max(ev.start, a)) * k - 3);
                   const cls =
                     'ev' + (ev.done ? ' done' : '') + (clashing ? ' clash' : '') + (missed ? ' missed' : '') + (liveNow ? ' live' : '') + (task?.repeatSeriesId ? ' rep' : '') +
-                    (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (ht < 30 ? ' tiny' : '') + (ht >= 40 && ht < 66 ? ' snug' : '') + (lanes > 1 ? ' lane' : '') + (liftId === ev.id ? ' lifting' : '');
+                    (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (ht < 30 ? ' tiny' : '') + (ht >= 40 && ht < 66 ? ' snug' : '') + (lanes > 1 ? ' lane' : '') + (hep ? ' hep' : '') + (liftId === ev.id ? ' lifting' : '');
                   return (
                     <div
                       key={ev.id}
@@ -219,7 +245,7 @@ function TimeGridBase({ L, liftId }: Props) {
                       role="button"
                       data-id={ev.id}
                       aria-label={`${ev.title}, ${fmtClock(ev.start)} đến ${endClock(ev.start + ev.duration)}${clashing ? ', trùng giờ' : ''}${missed ? ', bị lỡ' : ''}. Mũi tên để dời, Enter để mở`}
-                      style={{ ['--c' as string]: labelOf(ev.labelId).color, top, height: ht, left: `calc(${(lane / lanes) * 100}% + 3px)`, width: `calc(${100 / lanes}% - 6px)` }}
+                      style={{ ['--c' as string]: labelOf(ev.labelId).color, top, height: ht, left: `calc(${(lane / lanes) * 100}% + 3px)`, width: hep ? 'calc(62% - 6px)' : `calc(${100 / lanes}% - 6px)` }}
                       onPointerDown={(e) => onEvDown(e, ev)}
                       onClick={() => {
                         if (movedRef.current) return;
@@ -262,6 +288,20 @@ function TimeGridBase({ L, liftId }: Props) {
                     </div>
                   );
                 })}
+                {gop.map((g) => (
+                  <button
+                    key={`gop${g.start}`}
+                    type="button"
+                    className="evGop"
+                    style={{ top: (Math.max(g.start, a) - a) * k, height: Math.max(22, (Math.min(g.end, b) - Math.max(g.start, a)) * k - 3) }}
+                    aria-label={`Còn ${g.n} việc trùng giờ. Xem ngày này`}
+                    title="Xem cả ngày"
+                    onClick={() => api.goDay(d, 'd')}
+                  >
+                    +{g.n}
+                    <span> việc</span>
+                  </button>
+                ))}
                 {L.newPreview?.date === d && (
                   <div className="draft" style={{ top: (L.newPreview.start - a) * k, height: Math.max(22, L.newPreview.duration * k - 3) }} aria-hidden="true">
                     {fmtClock(L.newPreview.start)}–{endClock(L.newPreview.start + L.newPreview.duration)}

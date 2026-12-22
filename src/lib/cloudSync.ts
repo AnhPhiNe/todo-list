@@ -136,7 +136,9 @@ async function syncAccount(
     if (!keepLocal && version !== local.cloudVersion && !(version === 0 && local.cloudVersion === null)) {
       // Chỉ ghép nếu có bản nền. Các bản lưu trước khi tính năng này ra mắt vẫn giữ luồng xác nhận cũ.
       const choices = selection?.review.version === version && selection.review.local === local.data ? selection.choices : undefined;
-      const merged = local.cloudBase && row ? mergeCloudData(local.cloudBase, local.data, remote, choices) : null;
+      // Máy chưa từng đồng bộ (vừa đăng nhập, mạng chậm) thì bản nền là dữ liệu trống: việc vừa thêm được ghép vào.
+      const base = local.cloudBase ?? (local.cloudVersion === null ? emptyData() : null);
+      const merged = base && row ? mergeCloudData(base, local.data, remote, choices) : null;
       if (!merged || merged.conflicts.length) {
         const previous = useCloudReview.getState().review;
         if (!merged || previous?.version !== version || previous.local !== local.data) {

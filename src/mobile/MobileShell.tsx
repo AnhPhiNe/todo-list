@@ -90,6 +90,7 @@ export function MobileShell() {
   const [quick, setQuick] = useState(false);
   const pressTimer = useRef<number | null>(null);
   const longFired = useRef(false);
+  const scrimDown = useRef(false);
   /** bảng Thêm việc dùng chung (mở bằng nút Thêm ở dock hoặc sự kiện nhip:add); `text` là chữ điền sẵn */
   const [add, setAdd] = useState<{ text?: string; today?: boolean } | null>(null);
   const addSheetOpen = useAddSheetOpen((s) => s.open > 0);
@@ -217,6 +218,7 @@ export function MobileShell() {
     if (pressTimer.current) window.clearTimeout(pressTimer.current);
     pressTimer.current = window.setTimeout(() => {
       longFired.current = true;
+      scrimDown.current = false;
       haptic(15);
       setQuick(true);
     }, LONG_PRESS_MS);
@@ -227,7 +229,7 @@ export function MobileShell() {
   };
   // hồ là nền chung của mọi trang, trừ màn Chào và trang Trợ lý
   const coHo = !isAiPage;
-  const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
+  const displayName = data.settings.displayName?.trim() || profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
 
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
@@ -345,7 +347,13 @@ export function MobileShell() {
 
       {quick && (
         <>
-          <div className="m-quick-scrim" onClick={() => setQuick(false)} aria-hidden="true" />
+          <div
+            className="m-quick-scrim"
+            // lần nhấc tay sau khi giữ nút Thêm cũng rơi vào nền: chỉ đóng khi ngón tay chạm xuống từ nền
+            onPointerDown={() => { scrimDown.current = true; }}
+            onClick={() => { if (scrimDown.current) setQuick(false); }}
+            aria-hidden="true"
+          />
           <div className="m-quick" role="menu" aria-label="Thêm nhanh">
             <button type="button" role="menuitem" autoFocus onClick={() => { setQuick(false); setAdd({}); }}>
               <MIcon name="plus" size={20} /> Việc mới
@@ -383,7 +391,7 @@ export function MobileShell() {
 
       {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && (
         <div
-          className={`m-toast${dialogOpen ? ' m-toast--over' : toast.message.startsWith('Nhịp vừa cập nhật') ? ' m-toast--tin' : ''}${isToday && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
+          className={`m-toast${dialogOpen ? ' m-toast--over' : toast.message.startsWith('Nhịp vừa cập nhật') ? ' m-toast--tin' : ''}${(isToday || pathname === '/tap-trung') && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
         >

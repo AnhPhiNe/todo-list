@@ -130,7 +130,7 @@ export function buildMorningDigest(withRepeats: AppData, day: IsoDate): { title:
       ? `Hôm nay · ${taskTotal} việc · ${undoneHabits.length} thói quen`
       : taskTotal > 0
         ? `Hôm nay · ${taskTotal} việc`
-        : `Hôm nay · ${undoneHabits.length} thói quen chờ tưới`;
+        : `Hôm nay · ${undoneHabits.length} thói quen chưa làm`;
 
   const lines: string[] = [];
   for (const t of timed.slice(0, 3)) {
@@ -311,7 +311,7 @@ export function noticePayloadForReminder(
       tag: r.key,
       icon,
       actions: [
-        { action: 'habits', title: 'Tưới thói quen' },
+        { action: 'habits', title: 'Mở Thói quen' },
         { action: 'today', title: 'Mở Hôm nay' },
       ],
       actionUrls: { habits: '/thoi-quen', today: '/hom-nay' },

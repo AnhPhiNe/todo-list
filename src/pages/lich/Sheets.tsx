@@ -435,7 +435,7 @@ export function TrayList({ L }: { L: Lich }) {
       ro?.disconnect();
     };
   }, [tray.length]);
-  if (!tray.length) return <p className="emptyTray">Mọi việc đã có giờ. Mặt hồ phẳng lặng.</p>;
+  if (!tray.length) return <p className="emptyTray">{L.data.tasks.length ? 'Việc nào cũng đã có giờ.' : 'Chưa có việc nào.'}</p>;
   return (
     <>
     <button type="button" className="u-btn u-btn--quiet ti-nhanh" onClick={() => { api.setSheet(null); api.quickPlan(); }}>

@@ -129,7 +129,7 @@ export function Side({ h, lich, onNgay, keo, tren, vua, onMo, onKeo, onPhim, cuo
         {het
           ? het
           : trong
-            ? `${ngay === 'nay' ? 'Từ giờ' : 'Từ 08:00'} đến 22:00 còn trống ${fmtDuration(trong)}. Kéo để xếp hoặc dời giờ.`
+            ? `${ngay === 'nay' && h.now >= DAY_PREF_START ? 'Từ giờ' : 'Từ 08:00'} đến 22:00 còn trống ${fmtDuration(trong)}. Kéo để xếp hoặc dời giờ.`
             : 'Kéo để xếp hoặc dời giờ.'}
       </p>
       <div className="hv-cuon" ref={cuonRef}>

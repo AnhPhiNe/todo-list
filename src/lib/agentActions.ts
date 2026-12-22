@@ -87,8 +87,9 @@ export async function sendToAgent(raw: string): Promise<void> {
   abort = controller;
   // chữ chảy về theo từng mẩu: gom lại, mỗi khung hình ghi một lần; mọi cập nhật khác ghi phần chữ đang chờ trước
   const tokens = createTokenBuffer((text) => patch(id, (m) => ({ ...m, text: m.text + text })));
+  let request: Awaited<ReturnType<typeof beginAgentRequest>> | undefined;
   try {
-    const request = await beginAgentRequest(scope, message);
+    request = await beginAgentRequest(scope, message);
     if (controller !== abort || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
     if (request.repeated && history.at(-1)?.role === 'user' && history.at(-1)?.content === message) history.pop();
     let draft: { thread_id: string; ops: AgentOp[] } | undefined;
@@ -152,6 +153,8 @@ export async function sendToAgent(raw: string): Promise<void> {
     tokens.flush();
     // luồng bị đứt giữa chừng: bấm Dừng thì im lặng, còn lại báo rõ để người dùng biết thử lại
     if ((e as Error).name === 'AbortError') {
+      // máy chủ đã khép lượt vừa dừng: gửi lại đúng câu cũ phải là một lượt mới
+      request?.finish();
       const a = useAssistant.getState();
       const answer = a.msgs.find((m) => m.id === id);
       // chưa kịp trả lời gì thì trả câu về ô nhập để sửa rồi gửi lại

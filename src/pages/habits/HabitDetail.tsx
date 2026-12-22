@@ -1,5 +1,6 @@
 import { memo, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../components/Icon';
+import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { longestStreak, matrix12, mondayOf, MATRIX_WEEKS, restLeft, streak, weekCount, weekStates, worstDay } from '../../lib/habits';
 import { MILESTONES, nextMilestoneFor } from '../../lib/habitTrends';
 import type { Goal, Habit, Label } from '../../store/types';
@@ -37,6 +38,8 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
   const [tabDate, setTabDate] = useState<string | null>(null);
   const [theoThu, setTheoThu] = useState(false);
   const tabStop = tabDate ?? today;
+  const mobile = useMedia(MOBILE_Q);
+  const [xemO, setXemO] = useState<string | null>(null);
 
   /** số buổi đã làm mỗi cột (tuần), để biết tuần nào đủ buổi */
   const colCounts = useMemo(() => Array.from({ length: MATRIX_WEEKS }, (_, c) => rows.reduce((a, row) => a + (row[c].state === 'done' ? 1 : 0), 0)), [rows]);
@@ -209,12 +212,23 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
             </div>
             <div className="hm" ref={gridRef} role="group" aria-label="12 tuần gần nhất, chạm một ô để tích bù" onKeyDown={onGridKey}>
               {rows.map((row, r) => (
-                <HmRow key={r} r={r} row={row} name={h.name} tabStop={row.some((c) => c.date === tabStop) ? tabStop : ''} onToggleDay={onToggleDay} onFocusCell={setTabDate} />
+                <HmRow key={r} r={r} row={row} name={h.name} tabStop={row.some((c) => c.date === tabStop) ? tabStop : ''} onToggleDay={mobile ? setXemO : onToggleDay} onFocusCell={setTabDate} dang={mobile && row.some((c) => c.date === xemO) ? xemO : null} />
               ))}
             </div>
           </div>
         </div>
-        <p className="hmChi">Ô màu là đã làm. Quên tích thì chạm để bù.</p>
+        {mobile && xemO ? (
+          <div className="hmO" role="status">
+            <span>
+              {WL[(new Date(`${xemO}T00:00`).getDay() + 6) % 7]} {dm(xemO)}, {h.log[xemO] ? 'đã làm' : 'chưa làm'}
+            </span>
+            <button type="button" className="tbtn acc" onClick={() => onToggleDay(xemO)}>
+              {h.log[xemO] ? 'Bỏ đánh dấu' : 'Đánh dấu đã làm'}
+            </button>
+          </div>
+        ) : (
+          <p className="hmChi">{mobile ? 'Ô màu là đã làm. Chạm một ô để xem ngày đó.' : 'Ô màu là đã làm. Quên tích thì bấm để bù.'}</p>
+        )}
       </div>
       </div>
       <div className="hdSide">
@@ -278,6 +292,7 @@ const HmRow = memo(function HmRow({
   tabStop,
   onToggleDay,
   onFocusCell,
+  dang,
 }: {
   r: number;
   row: ReturnType<typeof matrix12>[number];
@@ -285,6 +300,8 @@ const HmRow = memo(function HmRow({
   tabStop: string;
   onToggleDay: (date: string) => void;
   onFocusCell: (date: string) => void;
+  /** ô đang xem (điện thoại: chạm là xem, không đổi dữ liệu ngay) */
+  dang: string | null;
 }) {
   return (
     <>
@@ -299,7 +316,7 @@ const HmRow = memo(function HmRow({
             type="button"
             data-r={r}
             data-c={c}
-            className={'hc' + (done ? ' on' : '') + (cell.isToday ? ' now' : '')}
+            className={'hc' + (done ? ' on' : '') + (cell.isToday ? ' now' : '') + (cell.date === dang ? ' dang' : '')}
             title={title}
             aria-label={`${name}, ${title}`}
             aria-pressed={done}

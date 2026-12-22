@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { eventsOf, nextFreeStart } from '../lib/calendar';
-import { asTaskTitle, draftIsEmpty, removeEntry, upsertEntry, type Draft } from '../lib/journal';
+import { asTaskTitle, draftIsEmpty, emptyDraft, removeEntry, upsertEntry, type Draft } from '../lib/journal';
 import { addDays, diffDays, fmtClock, type IsoDate } from '../lib/time';
 import { makeId } from './seed';
 import { useStore } from './store';
@@ -45,14 +45,21 @@ function readDrafts(): Drafts {
 }
 
 let drafts: Drafts = readDrafts();
+/** lần ghi gần nhất có vào được máy không; không thì bản trong bộ nhớ mới là bản đúng */
+let stored = true;
 const listeners = new Set<() => void>();
+
+/** Bản nháp mới nhất, kể cả phần tab khác vừa gõ. */
+const latest = (): Drafts => (stored ? readDrafts() : drafts);
 
 function commit(next: Drafts) {
   drafts = next;
   try {
     if (Object.keys(next).length) localStorage.setItem(workspaceKey(DRAFT_KEY), JSON.stringify(next));
     else localStorage.removeItem(workspaceKey(DRAFT_KEY));
+    stored = true;
   } catch {
+    stored = false;
     /* hết chỗ lưu thì nháp chỉ còn trong phiên này */
   }
   listeners.forEach((l) => l());
@@ -72,18 +79,30 @@ export function getDrafts(): Drafts {
   return drafts;
 }
 
+/** Lấy các ô vừa đổi ở tab này, các ô còn lại giữ theo bản mới nhất (tab khác có thể đang viết cùng ngày). */
+function mergeDraft(before: Draft | undefined, draft: Draft, fresh: Draft | undefined): Draft {
+  if (!before || !fresh) return draft;
+  return {
+    mood: draft.mood !== before.mood ? draft.mood : fresh.mood,
+    answers: draft.answers.map((a, i) => (a !== before.answers[i] ? a : fresh.answers[i])) as Draft['answers'],
+    free: draft.free !== before.free ? draft.free : fresh.free,
+  };
+}
+
 /** Ghi nháp của một ngày. Nháp trống hẳn thì xóa luôn. */
 export function setDraft(date: IsoDate, draft: Draft) {
-  if (draftIsEmpty(draft)) {
+  const all = latest();
+  const next = mergeDraft(drafts[date] ?? emptyDraft(), draft, all[date]);
+  if (draftIsEmpty(next)) {
     clearDraft(date);
     return;
   }
-  commit({ ...drafts, [date]: draft });
+  commit({ ...all, [date]: next });
 }
 
 export function clearDraft(date: IsoDate) {
-  if (!(date in drafts)) return;
-  const next = { ...drafts };
+  const next = latest();
+  if (!(date in drafts) && !(date in next)) return;
   delete next[date];
   commit(next);
 }
@@ -93,7 +112,15 @@ export function resetDraftsFromStorage(today?: IsoDate) {
   const all = readDrafts();
   if (today) for (const d of Object.keys(all)) if (diffDays(today, d) > DRAFT_KEEP_DAYS) delete all[d];
   drafts = all;
+  stored = true;
   listeners.forEach((l) => l());
+}
+
+// tab khác vừa ghi nháp: đọc lại để hai tab luôn thấy cùng một bản
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === null || e.key === workspaceKey(DRAFT_KEY)) resetDraftsFromStorage();
+  });
 }
 
 /* ---------- lưu, sửa, xóa nhật ký (đều hoàn tác được) ---------- */

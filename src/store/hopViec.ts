@@ -137,10 +137,24 @@ export function duplicateTask(t: Task, today: IsoDate) {
   });
 }
 
-/** Xóa nhiều việc, một bước hoàn tác. */
+/** Xóa nhiều việc, một bước hoàn tác. Buổi của việc lặp thì ghi vào chuỗi là đã bỏ, để lần mở app sau không sinh lại. */
 export function removeTasks(ids: string[]) {
   const set = new Set(ids);
-  useStore.getState().change(`Đã xóa ${ids.length} việc`, (d) => ({ ...d, tasks: d.tasks.filter((t) => !set.has(t.id)) }));
+  const { data, change } = useStore.getState();
+  const series = new Set((data.taskSeries ?? []).map((s) => s.id));
+  const skips = new Map<string, IsoDate[]>();
+  for (const t of data.tasks) {
+    if (!set.has(t.id) || !t.repeatSeriesId || !t.repeatOn || !series.has(t.repeatSeriesId)) continue;
+    skips.set(t.repeatSeriesId, [...(skips.get(t.repeatSeriesId) ?? []), t.repeatOn]);
+  }
+  const note = skips.size ? '. Việc lặp chỉ bỏ buổi này' : '';
+  change(`Đã xóa ${ids.length} việc${note}`, (d) => ({
+    ...d,
+    tasks: d.tasks.filter((t) => !set.has(t.id)),
+    ...(skips.size
+      ? { taskSeries: d.taskSeries?.map((s) => (skips.has(s.id) ? { ...s, skipped: [...new Set([...s.skipped, ...skips.get(s.id)!])] } : s)) }
+      : {}),
+  }));
 }
 
 /** Đặt ngày làm cho nhiều việc (chưa chọn giờ), một bước hoàn tác. */

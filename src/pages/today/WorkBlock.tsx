@@ -136,17 +136,11 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
     </>
   );
   const c = m.chosen;
-  const more = (id: string) => (
-    <button type="button" className="hn-pen" aria-label="Sửa việc" title="Sửa việc" onClick={() => a.edit(id)}>
-      <Icon name="pen" />
-    </button>
-  );
   const title = (t: DayTask) => (
     <h3 className="hn-title">
       <button type="button" className="hn-title-b" onClick={() => a.edit(t.id)} aria-label={`Sửa việc ${t.title}`}>
         {t.title}
       </button>
-      {more(t.id)}
     </h3>
   );
 
@@ -326,7 +320,16 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
         <>
           <div className={'hn-when' + (isLate(c, m.now) ? ' late' : isLive(c, m.now) || m.session ? ' live' : '')}>{whenOf(c, m)}</div>
           {title(c)}
-          <div className="hn-actions">{vao ? [focus, done] : [done, focus]}</div>
+          <div className="hn-actions">
+            {vao ? [focus, done] : [done, focus]}
+            {/* điện thoại chật: bấm vào tên việc là sửa */}
+            {!mobile && (
+              <button type="button" className="hn-text" onClick={() => a.edit(c.id)}>
+                <Icon name="pen" />
+                Sửa
+              </button>
+            )}
+          </div>
         </>
       );
     }

@@ -20,8 +20,8 @@ export function splitLines(text: string): string[] {
 }
 
 /** Việc đang chờ: trong Hộp việc, cộng việc đã có ngày mà chưa có giờ (không để việc biến mất). */
-export function pendingTasks(tasks: readonly Task[]): Task[] {
-  return unscheduledTasks(tasks).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+export function pendingTasks(tasks: readonly Task[], today?: IsoDate): Task[] {
+  return unscheduledTasks(tasks, today).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 }
 
 export const ageDays = (t: Task, today: IsoDate) => Math.max(0, diffDays(today, t.createdAt));

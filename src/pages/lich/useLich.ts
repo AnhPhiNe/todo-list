@@ -36,6 +36,7 @@ import type { QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
 import { haptic, moveByKey, snapMinutes, useDragMove, type DragPoint } from '../../lib/useDragMove';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
+import { unscheduledTasks } from '../../lib/agentViews';
 import { addDays, ceilTo, fmtClock, fmtDuration, nowMinutes, today as todayFn, weekday, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import { moveSeriesFrom, moveSeriesIssue, stopSeriesFrom, updateSeriesFrom } from '../../store/repeat';
 import { makeId } from '../../store/seed';
@@ -145,7 +146,7 @@ export function useLich() {
   const movedRef = useRef(false);
 
   const setView = useCallback(
-    (v: LichView) => {
+    (v: LichView, giuDuongVe = false) => {
       setSheetState(null);
       setSp(
         (p) => {
@@ -153,7 +154,7 @@ export function useLich() {
           n.set('v', v);
           return n;
         },
-        { replace: true },
+        { replace: !giuDuongVe },
       );
     },
     [setSp],
@@ -188,11 +189,8 @@ export function useLich() {
   );
   const labelOf = useCallback((id: string) => data.labels.find((l) => l.id === id) ?? data.labels[data.labels.length - 1], [data.labels]);
   const tray = useMemo(
-    () => {
-      const dated = data.tasks.filter((t) => t.status === 'scheduled' && t.start === undefined).sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'));
-      return [...dated, ...data.tasks.filter((t) => t.status === 'inbox')].sort(soUuTien);
-    },
-    [data.tasks],
+    () => unscheduledTasks(data.tasks, td).sort(soUuTien),
+    [data.tasks, td],
   );
 
   /* ---------- khoảng đang xem ---------- */
@@ -527,7 +525,8 @@ export function useLich() {
     },
     goDay: (d: IsoDate, v: LichView = 'd') => {
       setSelDay(d);
-      setView(v);
+      // từ Tháng mở một ngày: nút Quay lại phải về Tháng
+      setView(v, L.current.view === 'm' && v !== 'm');
     },
     setSelDay,
     toggleFold: (k: 'early' | 'late') => (k === 'early' ? setEarly((v) => !v) : setLate((v) => !v)),

@@ -189,6 +189,23 @@ describe('gom chữ đang chảy về', () => {
   });
 });
 
+it('bấm Dừng rồi gửi lại đúng câu cũ là một lượt mới', async () => {
+  localStorage.setItem(CONSENT_KEY, '1');
+  const ids: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+    ids.push(JSON.parse(String(init?.body)).requestId ?? JSON.parse(String(init?.body)).request_id);
+    return new Promise((_ok, fail) => init?.signal?.addEventListener('abort', () => fail(new DOMException('Aborted', 'AbortError'))));
+  });
+  for (const lan of [1, 2]) {
+    const run = sendToAgent('Xếp giúp mình');
+    await vi.waitFor(() => expect(ids).toHaveLength(lan));
+    stopAgent();
+    await run;
+  }
+  expect(ids[0]).toBeTruthy();
+  expect(ids[1]).not.toBe(ids[0]);
+});
+
 describe('duyệt đề xuất', () => {
   it('chỉ áp một lần, cả lô một bước Hoàn tác', () => {
     useStore.getState().updateTask('t1', { due: undefined });

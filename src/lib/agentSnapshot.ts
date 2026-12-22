@@ -45,6 +45,8 @@ export interface AgentSnapshot {
 }
 
 const WINDOW_DAYS = 14;
+/** Máy chủ từ chối cả lượt khi có một tên việc dài hơn (agent/app/schemas.py). */
+export const MAX_TASK_TITLE = 300;
 const MAX_AGENT_LABELS = 100;
 const MAX_AGENT_TASKS = 500;
 const MAX_AGENT_HABITS = 100;
@@ -112,8 +114,10 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, me
   }
   // giữ cả việc cũ; khi phải cắt bớt, số bị cắt và ngày thiếu tính trên toàn bộ kho để không báo nhầm một ngày cũ là trống
   const tasks = d.tasks;
-  // `moves` là số đếm riêng của app để thống kê, không gửi cho Trợ lý
-  const forAgent = capTasksForAgent(tasks, days, today, message, d.memories).map(({ moves: _moves, ...rest }) => rest);
+  // `moves` là số đếm riêng của app; ghi chú, liên kết, bước nhỏ và ghim thì máy chủ không dùng: không gửi
+  const forAgent = capTasksForAgent(tasks, days, today, message, d.memories).map(
+    ({ moves: _moves, note: _note, links: _links, subtasks: _subtasks, pinned: _pinned, ...rest }) => ({ ...rest, title: rest.title.slice(0, MAX_TASK_TITLE) }),
+  );
   const habitFrom = addDays(today, -27);
   const memories = d.memories.slice(0, MAX_MEMORIES).map(withPeriod);
   const focusFrom = addDays(today, -29);

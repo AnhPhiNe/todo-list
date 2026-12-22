@@ -35,13 +35,15 @@
   color:#fff;font-size:14.5px;font-weight:400;line-height:1.4;animation:mToastIn .22s ease-out}
 .m-toast button{color:var(--acc);font-weight:650;font-size:15px;margin:-6px 0;border-radius:8px}
 /* mọi màn: sát đáy, ngay trên dock; một dòng (chữ dài thì rút bằng …) */
-.m-toast,.m-toast--today,.m-toast--calendar,.m-toast--inbox{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 6px);animation:mToastIn .22s ease-out}
+.m-toast,.m-toast--calendar,.m-toast--inbox{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 6px);animation:mToastIn .22s ease-out}
 .m-toast{max-width:calc(100vw - 20px);min-height:48px;padding:0 6px 0 16px;flex-wrap:nowrap;gap:4px;font-size:14px}
 .m-toast span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-toast button{flex:none;min-height:44px;min-width:44px;margin:0;padding:0 10px}
 /* có bảng đang mở: thông báo lên đầu màn hình, không che nội dung bảng */
 /* tin bản mới tự hiện lúc vào app: nằm dưới hàng đầu trang, khỏi che ô nhắn và các nút */
 .m-toast.m-toast--tin{top:calc(max(8px,env(safe-area-inset-top)) + 56px);bottom:auto}
+/* Hôm nay và Tập trung có hàng nút lớn ở đáy: thông báo lên trên, kẻo "Hoàn tác" nằm đè đúng nút đó */
+.m-toast.m-toast--today{top:calc(max(8px,env(safe-area-inset-top)) + 56px);bottom:auto}
 .m-toast.m-toast--over{top:calc(max(10px,env(safe-area-inset-top)) + 12px);bottom:auto;z-index:400}
 @media (prefers-reduced-motion:reduce){.m-toast,.m-toast--inbox,.m-toast--today{animation:none}}
 

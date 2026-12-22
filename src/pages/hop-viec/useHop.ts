@@ -102,7 +102,7 @@ export function useHop() {
     setSelecting(false);
   };
   // việc đang chọn không còn trong Đang chờ (đồng bộ, đã làm) thì bỏ khỏi lựa chọn
-  const pending = useMemo(() => pendingTasks(data.tasks), [data.tasks]);
+  const pending = useMemo(() => pendingTasks(data.tasks, today), [data.tasks, today]);
   useEffect(() => {
     setSel((s) => {
       if (!s.size) return s;
