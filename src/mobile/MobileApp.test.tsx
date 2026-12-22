@@ -129,8 +129,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
   it('Tất cả có lối Cài Nhịp: trình duyệt chưa cho hộp cài thì hiện cách cài tay', async () => {
     await renderMobile('/khac');
-    fireEvent.click(await screen.findByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
-    const help = await screen.findByRole('dialog', { name: 'Cài Nhịp lên màn hình chính' });
+    fireEvent.click(await screen.findByRole('button', { name: /^Cài Nhịp lên điện thoại/ }));
+    const help = await screen.findByRole('dialog', { name: 'Cài Nhịp lên điện thoại' });
     expect(help).toHaveTextContent('Cài đặt ứng dụng');
     fireEvent.click(within(help).getByRole('button', { name: 'Đã hiểu' }));
   });
@@ -145,7 +145,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     };
     useInstall.setState({ deferred: ev as never, installed: false });
     await renderMobile('/khac');
-    fireEvent.click(await screen.findByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Cài Nhịp lên điện thoại/ }));
     expect(ev.prompt).toHaveBeenCalledTimes(1);
     await act(async () => choose({ outcome: 'dismissed' }));
     expect(await screen.findByText(/Chưa cài Nhịp/)).toBeInTheDocument();

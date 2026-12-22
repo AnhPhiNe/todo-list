@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toggleSong, useSongOn } from '../lib/tiengSong';
 import { SYNC_LABEL, remainingCredits, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
+import { promptInstall, useInstall } from '../lib/install';
 import { useGopYHasNews } from '../lib/useFeedbackBoot';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
@@ -46,6 +47,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
   const signOut = useAuth((s) => s.signOut);
   const say = useStore((s) => s.say);
   const song = useSongOn();
+  const canInstall = useInstall((s) => Boolean(s.deferred) && !s.installed);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; bottom: number; width: number } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -74,10 +76,16 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
     },
   };
 
+  // chỉ có khi trình duyệt cho cài (Chrome, Edge) và chưa cài: chỗ tìm lại sau khi bấm "Để sau" ở thẻ mời
+  const installItem: Item[] = canInstall
+    ? [{ key: 'cai', label: 'Cài Nhịp lên máy', icon: 'install', run: () => void promptInstall().then((r) => r === 'accepted' && say('Đã cài Nhịp. Lần sau mở từ Desktop hoặc thanh tác vụ nhé.')) }]
+    : [];
+
   const items: Item[] = user
     ? [
         { key: 'goi', label: 'Lượt Trợ lý', icon: 'spark', hint: profile && !profile.aiTrialExempt && profile.plan !== 'pro' ? `${remainingCredits(profile)}` : undefined, run: () => navigate('/goi') },
         songItem,
+        ...installItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
         { key: 'gop-y', label: 'Góp ý', icon: 'chat', dot: gopyNews, run: () => navigate('/gop-y') },
         { key: 'loi', label: 'Hỗ trợ, báo lỗi gấp', icon: 'flag', run: openUrgentBug },
@@ -98,6 +106,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
       ]
     : [
         songItem,
+        ...installItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
         { key: 'gop-y', label: 'Góp ý', icon: 'chat', dot: gopyNews, run: () => navigate('/gop-y') },
       ];

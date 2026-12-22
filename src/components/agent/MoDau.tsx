@@ -4,7 +4,9 @@ import { useStore } from '../../store/store';
 import { useCanh } from '../../lib/useCanh';
 import type { Canh } from '../../lib/canh';
 
-const CHAO: Record<Canh, string> = { dawn: 'Chào buổi sáng', day: 'Chào buổi trưa', sunset: 'Chào buổi chiều', night: 'Chào buổi tối', rain: 'Chào ngày mưa' };
+const CHAO: Record<Canh, string> = { dawn: 'Chào buổi sáng', day: '', sunset: 'Chào buổi chiều', night: 'Chào buổi tối', rain: 'Chào ngày mưa' };
+/** Cảnh ngày kéo dài từ sáng tới chiều nên phải xem giờ, không thì 9 giờ sáng cũng chào buổi trưa. */
+const chao = (canh: Canh, h = new Date().getHours()) => CHAO[canh] || (h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : 'Chào buổi chiều');
 export const CAU_XEP = 'Xếp giúp mình các việc chưa có giờ';
 
 /** Lời chào và các nút của màn mở đầu. `gui`: gửi ngay; `keViec`: đưa con trỏ vào ô nhắn. */
@@ -23,7 +25,7 @@ export function LoiChao({ waiting, gui, keViec, xemMeo }: { waiting: number; gui
   );
   return (
     <div className="tro-mo">
-      <h2>{CHAO[canh]}</h2>
+      <h2>{chao(canh)}</h2>
       <p>{chuaCoGi ? 'Kể vài việc cần làm, Nhịp chia giờ giúp bạn' : 'Nhắn một câu, Nhịp lo phần xếp lịch'}</p>
       <div className="tro-mo-nut">
         {chuaCoGi ? (

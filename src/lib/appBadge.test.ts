@@ -42,6 +42,6 @@ describe('manifest', () => {
     const html = indexHtml;
     const hrefs = [...html.matchAll(/apple-touch-startup-image" href="([^"]+)"/g)].map((x) => x[1]);
     expect(hrefs.length).toBeGreaterThanOrEqual(8);
-    for (const h of hrefs) expect(files.has(h), h).toBe(true);
+    for (const h of hrefs) expect(files.has(h.split('?')[0]), h).toBe(true);
   });
 });

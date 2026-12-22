@@ -7,6 +7,7 @@ export const ICONS = {
   sprig: '<path d="M3 20Q5 10 17 8M6 16Q-1 5 21 3Q22 22 6 16"/>',
   review: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4M12 8v4l3 2"/>',
   journal: '<path d="M12 6Q7 3 2 5v15q5-2 10 0 5-2 10 0V5q-5-2-10 1v14"/>',
+  install: '<path d="M12 3v11M7.5 10L12 14.5 16.5 10M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   fold: '<path d="M3 4h18v16H3ZM9 4v16M16 9l-3 3 3 3"/>',
   sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
   inbox: "<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 2h6l1-2h5\"/>",

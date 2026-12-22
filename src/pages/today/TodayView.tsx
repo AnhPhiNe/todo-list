@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BatDauStrip } from '../../components/BatDauStrip';
 import { Icon } from '../../components/Icon';
@@ -44,7 +44,7 @@ const LEVEL_TEXT: Record<HieuUng, string> = { full: 'Hiệu ứng: đầy đủ'
  * Trang Hôm nay, dùng chung cho máy tính và điện thoại: mỗi việc là một chiếc thuyền (tối là đèn) trên hồ (LakeScene do khung ứng dụng vẽ),
  * một câu lớn cho biết còn bao nhiêu, một khối việc chính (chọn bởi stateOf, hoặc chiếc vừa chạm).
  */
-export function TodayView({ mobile }: { mobile: boolean }) {
+export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactNode }) {
   const nav = useNavigate();
   const [pinned, setPinned] = useState<string | null>(null);
   const [keepPlan, setKeepPlan] = useState(false);
@@ -353,6 +353,8 @@ export function TodayView({ mobile }: { mobile: boolean }) {
             )}
           </div>
           <BatDauStrip />
+          {/* neo ngay dưới dòng ngày: lời chào dài mấy dòng cũng không bị thẻ đè */}
+          {loiMoi && <div className="hn-inst">{loiMoi}</div>}
           <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>
             <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} closed={closed} inboxN={inboxN} />
             {ghost && <div className="hn-out" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ghost }} />}

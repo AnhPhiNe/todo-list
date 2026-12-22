@@ -10,6 +10,7 @@ import { useAssistant } from '../store/assistant';
 import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
 import { RailInstallCard } from './InstallPrompt';
+import { NhipGlyph } from './NhipMark';
 import { isWelcomed } from '../pages/ChaoPage';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
@@ -82,10 +83,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   return (
     <nav className="rail" aria-label="Điều hướng">
       <div className="brand2">
-        <svg className="logo-glyph" viewBox="0 0 32 32" aria-hidden="true">
-          <circle fill="currentColor" stroke="none" cx="16" cy="13" r="6" />
-          <path d="M5 16a11 11 0 0 1 22 0M2 20q6-3 14 0t14 0M6 24q5-2.3 10 0t10 0M12 28q3-1 8 0" />
-        </svg>
+        <NhipGlyph className="logo-glyph" />
         <span className="brand-t">Nhịp</span>
         <button
           type="button"

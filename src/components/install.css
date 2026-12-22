@@ -1,45 +1,30 @@
 /* Lời mời cài Nhịp (PWA): thẻ trên Hôm nay (mobile), bản gọn ở thanh bên (máy tính) và bảng hướng dẫn iPhone. */
 
-.inst-card {
-  position: relative;
-  z-index: 10;
-  margin: 14px 14px 0;
-  padding: 12px 12px 12px 14px;
-  border-radius: 22px;
-  background: linear-gradient(155deg, rgba(12, 22, 42, 0.74), rgba(10, 18, 36, 0.82));
-  -webkit-backdrop-filter: blur(22px) saturate(1.35);
-  backdrop-filter: blur(22px) saturate(1.35);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
-  gap: 4px 12px;
-  text-align: left;
-  animation: instIn 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+/* thẻ mời trên Hôm nay: nằm trên vùng trời, không che việc và nút chính ở dưới */
+.inst-card{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 12px;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--scrim) 90%,transparent);box-shadow:inset 0 0 0 1px #ffffff24,0 12px 30px #0006;text-align:left;animation:instIn .32s cubic-bezier(.2,.8,.2,1)}
+.inst-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.inst-txt b{font-size:17px;font-weight:600;line-height:1.25}
+.inst-txt span{font-size:14.5px;line-height:1.35;color:#ece5f3}
+.inst-act{grid-column:1/-1;display:flex;gap:8px}
+.inst-go,.inst-later{min-height:44px;border:0;border-radius:12px;font:600 15.5px var(--sans);cursor:pointer}
+.inst-go{flex:1;background:var(--nut);color:var(--nutInk)}
+.inst-later{padding:0 18px;background:none;color:#f4eef8}
+.inst-go:active,.inst-later:active{transform:scale(.98)}
+
+/* màn thấp: một hàng, để không che thuyền và đèn */
+@media (max-height:720px){
+  .inst-card{grid-template-columns:auto 1fr auto;padding:8px 8px 8px 10px}
+  .inst-card>svg{width:38px;height:38px}
+  .inst-txt span{display:none}
+  .inst-txt b{font-size:15.5px;text-wrap:balance}
+  .inst-act{grid-column:auto;gap:0}
+  .inst-go{padding:0 13px}
+  .inst-later{padding:0 10px}
 }
-.inst-card > svg { margin-top: 2px; border-radius: 9px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); }
-.inst-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
-.inst-txt b { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
-.inst-txt span { font-size: 12.5px; line-height: 1.42; color: rgba(255, 255, 255, 0.78); }
-.inst-x {
-  width: 44px;
-  height: 44px;
-  margin: -10px -8px -10px 0;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(255, 255, 255, 0.7);
+@media (max-height:720px) and (max-width:350px){
+  .inst-card>svg{display:none}
+  .inst-card{grid-template-columns:1fr auto}
 }
-.inst-x:hover { color: #fff; }
-.inst-act {
-  grid-column: 2 / -1;
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-.inst-act .m-btn { padding: 0 18px; }
 
 .inst-inapp { position: relative; z-index: 10; margin: 14px 14px 0; }
 .inst-inapp .inapp-note {
@@ -60,34 +45,14 @@
 /* Bảng hướng dẫn */
 .inst-sheet { display: flex; flex-direction: column; gap: 14px; }
 .inst-sheet-act { display: flex; gap: 10px; }
-.inst-sheet-act .m-btn { flex: 1; }
+.inst-sheet .inst-sheet-act .m-btn { flex: 1; min-height: 46px; border: 0; border-radius: 12px; background: #ffffff14; color: #fff; font: 600 15.5px var(--sans); box-shadow: none; }
+.inst-sheet .inst-sheet-act .m-btn--primary { background: var(--nut); color: var(--nutInk); }
 
-.inst-guide { display: flex; flex-direction: column; gap: 14px; text-align: left; }
-.inst-perks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-.inst-perks li {
-  position: relative;
-  padding: 0 0 0 18px;
-  font-size: 12.5px;
-  line-height: 1.42;
-}
-.inst-perks li::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #7CE3B0;
-}
-.inst-perks b { display: block; font-weight: 700; }
-.inst-perks span { color: var(--tx3, rgba(255, 255, 255, 0.72)); }
+.inst-guide{display:flex;flex-direction:column;gap:12px;text-align:left}
+.inst-loi{margin:0;font-size:15px;line-height:1.45;color:#ece5f3}
+.inst-nhac{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acc) 70%,transparent)}
+.inst-nhac p{flex:1;margin:0;font-size:14.5px;line-height:1.4}
+.inst-nhac button{flex:none;min-height:44px;padding:0 6px;border:0;background:none;color:#fff;font:600 15px var(--sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 
 .inst-steps {
   list-style: none;
@@ -109,12 +74,12 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 .inst-steps li > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.inst-steps b { font-size: 13.5px; font-weight: 700; line-height: 1.3; }
+.inst-steps b { font-size: 16px; font-weight: 600; line-height: 1.3; }
 .inst-steps b::before {
   content: counter(inst) '. ';
   color: var(--acc);
 }
-.inst-steps span { font-size: 12px; line-height: 1.42; color: var(--tx3, rgba(255, 255, 255, 0.72)); }
+.inst-steps span { font-size: 14px; line-height: 1.4; color: #ece5f3; }
 .inst-art { width: 112px; height: 71px; display: block; }
 .inst-pulse { transform-box: fill-box; transform-origin: center; animation: instPulse 2.4s ease-in-out infinite; }
 @keyframes instPulse {
@@ -153,7 +118,6 @@
 }
 .rail-install-head { display: flex; align-items: center; gap: 8px; }
 .rail-install-head b { flex: 1; min-width: 0; font: 700 13px var(--fb, inherit); }
-.rail-install-head .inst-x { width: 32px; height: 32px; margin: -6px -6px -6px 0; }
 .rail-install > span { color: rgba(255, 255, 255, 0.76); line-height: 1.4; }
 .rail-install-act { display: flex; gap: 6px; }
 .rail-install-act button {
@@ -181,13 +145,15 @@
 /* Cài tay (Menu > Cài Nhịp): các bước chữ, không hình */
 .inst-manual { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: instm; text-align: left; }
 .inst-manual li { counter-increment: instm; display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
-.inst-manual b { font-size: 13.5px; font-weight: 700; line-height: 1.3; }
+.inst-manual b { font-size: 16px; font-weight: 700; line-height: 1.3; }
 .inst-manual b::before { content: counter(instm) '. '; color: var(--acc); }
-.inst-manual span { font-size: 12.5px; line-height: 1.45; color: var(--tx3, rgba(255, 255, 255, 0.72)); }
+.inst-manual span { font-size: 14.5px; line-height: 1.45; color: #ece5f3; }
 /* 21/12, nút phẳng theo chuẩn: nút chính màu nhấn mơ bo 10, "Để sau" là chữ; thẻ đặc như các khối khác */
+.rail-install-head b{font:600 15px var(--sans)}
+.rail-install>span{font-size:14px;color:#ece5f3}
 .rail-install{border-radius:14px;background:color-mix(in srgb,var(--scrim) 88%,transparent);border-color:#ffffff1a;gap:8px}
 .rail-install-act{gap:4px;margin-top:2px}
-.rail-install-act button{min-height:36px;border:0;border-radius:10px;font-weight:600}
+.rail-install-act button{font-size:14px;min-height:38px;border:0;border-radius:10px;font-weight:600}
 .rail-install-go{background:var(--nut);color:var(--nutInk)}
 .rail-install-go:hover{background:var(--acc);filter:brightness(1.06)}
 .rail-install-later{color:#f4eef8}

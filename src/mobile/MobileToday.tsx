@@ -24,10 +24,5 @@ export function MobileToday() {
   // thẻ cài app chỉ hiện khi dải đã xong hoặc đã ẩn, hoặc từ ngày thứ 2 dùng Nhịp trên máy này
   const day2 = recordFirstSeen() < today;
   const inviteBusy = toastOn || sheetsOpen || authOpen || assistantOpen || !(user || isWelcomed()) || (guide.visible && !day2);
-  return (
-    <>
-      <TodayView mobile />
-      <div className="hn-inst"><MobileInstallCard busy={inviteBusy} /></div>
-    </>
-  );
+  return <TodayView mobile loiMoi={<MobileInstallCard busy={inviteBusy} />} />;
 }

@@ -18,6 +18,7 @@ import { BatDauHost, useGuideStatus } from '../components/BatDauStrip';
 import { openGuide } from '../lib/onboarding';
 import { InstallHelpSheet, useInstallHelpKind, type InstallHelpKind } from '../components/InstallPrompt';
 import { promptInstall } from '../lib/install';
+import { NhipGlyph, NhipMark } from '../components/NhipMark';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
 import { today, fmtDateShort, fmtClock } from '../lib/time';
@@ -56,7 +57,7 @@ export interface MobileOutletCtx {
   openMenu: () => void;
   /** mở bảng Cài đặt */
   openSettings: () => void;
-  /** dòng phụ cho tab Tất cả: Cài Nhịp lên màn hình chính, Bắt đầu x/4 (chỉ hiện khi cần) */
+  /** dòng phụ cho tab Tất cả: Cài Nhịp lên điện thoại, Bắt đầu x/4 (chỉ hiện khi cần) */
   khacExtra?: React.ReactNode;
 }
 
@@ -183,16 +184,20 @@ export function MobileShell() {
     installKind || !guide.visible ? (
       <div className="kh-extra">
         {installKind && (
-          <button type="button" className="kh-row" onClick={() => {
+          <button type="button" className="kh-cai" onClick={() => {
             if (installKind !== 'prompt') return setInstallHelp(installKind);
             void promptInstall().then((r) => {
               if (r === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính nhé.');
               else if (r === 'unavailable') setInstallHelp('manual');
-              else say('Chưa cài Nhịp. Lúc nào cần thì vào Tất cả, chọn Cài Nhịp nhé.');
+              else say('Chưa cài Nhịp. Lúc nào cần thì vào Tất cả, chọn Cài Nhịp lên điện thoại nhé.');
             });
           }}>
-            <MIcon name="install" size={18} />
-            <span>Cài Nhịp lên màn hình chính</span>
+            <NhipMark size={44} />
+            <span>
+              <b>Cài Nhịp lên điện thoại</b>
+              <small>{installKind === 'ios' ? 'Mở như app, nhắc việc trên màn hình khóa' : 'Mở như app, không cần vào trình duyệt'}</small>
+            </span>
+            <Icon name="chevR" size={18} />
           </button>
         )}
         {!guide.visible && guide.count < guide.total && (
@@ -237,10 +242,7 @@ export function MobileShell() {
         {!chao && !isAiPage && (
           <header className="m-head">
             <div className="m-head-logo">
-              <svg viewBox="0 0 32 32" aria-hidden="true">
-                <circle fill="currentColor" stroke="none" cx="16" cy="13" r="6" />
-                <path d="M5 16a11 11 0 0 1 22 0M2 20q6-3 14 0t14 0M6 24q5-2.3 10 0t10 0M12 28q3-1 8 0" />
-              </svg>
+              <NhipGlyph />
               Nhịp
             </div>
             <div className="m-head-acts">

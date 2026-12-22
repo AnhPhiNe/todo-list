@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { readInstallPref, useInstall, useInstallPref, type BeforeInstallPromptEvent } from '../lib/install';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { readInstallPref, snoozeInstall, useInstall, useInstallPref, type BeforeInstallPromptEvent } from '../lib/install';
+import { useAuth } from '../store/auth';
 import { InstallHelpSheet, MobileInstallCard, RailInstallCard } from './InstallPrompt';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
@@ -28,8 +29,8 @@ describe('MobileInstallCard', () => {
   it('iPhone Safari: mời xem cách thêm, mở bảng 3 bước', () => {
     useUa(IPHONE);
     render(<MobileInstallCard busy={false} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Xem cách thêm' }));
-    expect(screen.getByRole('dialog', { name: 'Thêm Nhịp vào Màn hình chính' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem cách cài' }));
+    expect(screen.getByRole('dialog', { name: 'Cài Nhịp lên điện thoại' })).toBeInTheDocument();
     expect(screen.getByText('Chạm nút Chia sẻ')).toBeInTheDocument();
     expect(screen.getByText('Mở Nhịp từ biểu tượng mới')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Mình đã thêm rồi' }));
@@ -55,18 +56,33 @@ describe('MobileInstallCard', () => {
   it('Để sau thì ẩn ngay; đang bận thì chưa hiện', () => {
     useUa(IPHONE);
     const { rerender } = render(<MobileInstallCard busy />);
-    expect(screen.queryByRole('region', { name: 'Cài Nhịp lên màn hình chính' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Cài Nhịp lên điện thoại' })).toBeNull();
     rerender(<MobileInstallCard busy={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Để sau' }));
-    expect(screen.queryByRole('region', { name: 'Cài Nhịp lên màn hình chính' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Cài Nhịp lên điện thoại' })).toBeNull();
     expect(readInstallPref().snoozedUntil).toBeGreaterThan(Date.now());
+    // lần đầu còn mời lại sau 7 ngày, lần thứ hai thì thôi hẳn
+    expect(readInstallPref().off).toBe(false);
+    snoozeInstall();
+    expect(readInstallPref().off).toBe(true);
+  });
+
+  it('iPhone chưa đăng nhập: nhắc đăng nhập trước vì app trên Màn hình chính có bộ nhớ riêng', () => {
+    useUa(IPHONE);
+    useAuth.setState({ configured: true, user: null });
+    const { rerender } = render(<InstallHelpSheet kind="ios" onClose={() => {}} />);
+    expect(screen.getByRole('note')).toHaveTextContent('Bạn nên đăng nhập trước');
+    act(() => useAuth.setState({ user: { id: 'u1' } as never }));
+    rerender(<InstallHelpSheet kind="ios" onClose={() => {}} />);
+    expect(screen.queryByRole('note')).toBeNull();
+    useAuth.setState({ configured: false, user: null });
   });
 
   it('trong Threads: không mời cài mà nhắc mở bằng Safari/Chrome', () => {
     useUa(THREADS);
     render(<MobileInstallCard busy={false} />);
     expect(screen.getByRole('note')).toHaveTextContent('Mở bằng Safari / Chrome');
-    expect(screen.queryByRole('button', { name: /Cài Nhịp|Xem cách thêm/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Cài Nhịp|Xem cách cài/ })).toBeNull();
   });
 
   it('mở từ Threads lần đầu (chưa làm gì): nhắc mở bằng Safari/Chrome ngay', () => {
@@ -100,9 +116,9 @@ describe('InstallHelpSheet (Menu > Cài Nhịp)', () => {
   it('iPhone hiện 3 bước Chia sẻ; trong Threads nhắc mở bằng Safari/Chrome và có nút Sao chép link', () => {
     useUa(IPHONE);
     const { rerender } = render(<InstallHelpSheet kind="ios" onClose={() => {}} />);
-    expect(screen.getByRole('dialog', { name: 'Thêm Nhịp vào Màn hình chính' })).toHaveTextContent('Chạm nút Chia sẻ');
+    expect(screen.getByRole('dialog', { name: 'Cài Nhịp lên điện thoại' })).toHaveTextContent('Chạm nút Chia sẻ');
     rerender(<InstallHelpSheet kind="inapp" onClose={() => {}} />);
-    const sheet = screen.getByRole('dialog', { name: 'Cài Nhịp lên màn hình chính' });
+    const sheet = screen.getByRole('dialog', { name: 'Cài Nhịp lên điện thoại' });
     expect(sheet).toHaveTextContent('Mở Nhịp bằng Safari hoặc Chrome');
     expect(within(sheet).getByRole('button', { name: 'Sao chép link' })).toBeInTheDocument();
   });

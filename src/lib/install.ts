@@ -24,12 +24,16 @@ export const useInstall = create<{ deferred: BeforeInstallPromptEvent | null; in
 const PREF_KEY = 'nhip.install';
 const SEEN_KEY = 'nhip.install.firstSeen';
 export const SNOOZE_DAYS = 7;
+/** Tự mời tối đa hai lần, để lời mời không thành phiền. */
+export const MAX_INVITES = 2;
 const DAY_MS = 86_400_000;
 
 export interface InstallPref {
   /** Mốc (ms) trước đó không mời lại, sau khi bấm "Để sau". */
   snoozedUntil?: number;
-  /** Đã đóng hẳn hoặc đã cài: không mời lại nữa. */
+  /** Số lần đã bấm "Để sau". */
+  later?: number;
+  /** Đã cài, hoặc đã "Để sau" đủ số lần: không tự mời nữa (vẫn cài được từ tab Tất cả hay menu tài khoản). */
   off?: boolean;
 }
 
@@ -38,6 +42,7 @@ export function readInstallPref(): InstallPref {
     const raw = JSON.parse(localStorage.getItem(PREF_KEY) ?? 'null') as InstallPref | null;
     return {
       snoozedUntil: typeof raw?.snoozedUntil === 'number' ? raw.snoozedUntil : undefined,
+      later: typeof raw?.later === 'number' ? raw.later : undefined,
       off: raw?.off === true,
     };
   } catch {
@@ -58,7 +63,9 @@ function writeInstallPref(pref: InstallPref) {
 export const useInstallPref = create<{ pref: InstallPref }>()(() => ({ pref: readInstallPref() }));
 
 export function snoozeInstall(now = Date.now()) {
-  writeInstallPref({ ...readInstallPref(), snoozedUntil: now + SNOOZE_DAYS * DAY_MS });
+  const pref = readInstallPref();
+  const later = (pref.later ?? 0) + 1;
+  writeInstallPref({ ...pref, later, snoozedUntil: now + SNOOZE_DAYS * DAY_MS, off: pref.off || later >= MAX_INVITES });
 }
 
 export function dismissInstall() {

@@ -42,6 +42,13 @@
 /* số nút lẻ thì nút cuối trải hết hàng; dòng cài app luôn trải hết hàng */
 .kh-phu>.kh-row:nth-child(odd):is(:last-child,:has(+.kh-extra)),.kh-extra>.kh-row{grid-column:1/-1}
 .kh-extra{display:contents}
+/* cài app đứng trên hàng Cài đặt để thấy ngay, khỏi cuộn */
+.kh-cai{order:-1;grid-column:1/-1;display:flex;align-items:center;gap:13px;min-height:70px;padding:10px 14px;border:0;border-radius:18px;background:color-mix(in srgb,var(--scrim) 86%,#ffd2a1);box-shadow:inset 0 0 0 1px #ffd2a155;color:#fff;text-align:left;cursor:pointer}
+.kh-cai:active{transform:scale(.985)}
+.kh-cai>svg{flex:none}
+.kh-cai span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.kh-cai b{font-size:17px;font-weight:600;line-height:1.25}
+.kh-cai small{font-size:14px;line-height:1.35;color:#ece5f3}
 .kh-new{padding:1px 8px;border-radius:999px;background:var(--acc);color:#1c2434;font:600 12px var(--sans);font-style:normal}
 .kh button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 

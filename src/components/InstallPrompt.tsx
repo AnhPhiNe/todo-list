@@ -16,6 +16,7 @@ import {
 } from '../lib/install';
 import { useClock } from '../lib/useClock';
 import { BottomSheet } from '../mobile/BottomSheet';
+import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { InAppBrowserNotice } from './InAppBrowserNotice';
 import { copyText } from '../lib/clipboard';
@@ -93,25 +94,23 @@ function StepOpen() {
   );
 }
 
-/** Ba bước thêm Nhịp vào Màn hình chính trên iPhone/iPad, kèm lợi ích thật. Dùng chung cho bảng mời và Cài đặt. */
+/** Ba bước thêm Nhịp vào Màn hình chính trên iPhone/iPad, dòng đầu nói cài xong được gì. Dùng chung cho bảng mời và Cài đặt. */
 export function InstallGuide() {
   const otherBrowser = isIosNonSafari();
+  // iPhone cho app trên Màn hình chính một bộ nhớ riêng, không dùng chung với Safari: chưa đăng nhập thì mở ra sẽ trống
+  const guest = useAuth((s) => s.configured && !s.user);
+  const openAuth = useAuth((s) => s.openAuthModal);
   return (
     <div className="inst-guide">
-      <ul className="inst-perks" aria-label="Lợi ích">
-        <li>
-          <b>Mở nhanh như app</b>
-          <span>Một chạm từ Màn hình chính, không phải tìm lại thẻ.</span>
-        </li>
-        <li>
-          <b>Chạy toàn màn hình</b>
-          <span>Không còn thanh địa chỉ chiếm chỗ.</span>
-        </li>
-        <li>
-          <b>Nhắc việc trên màn hình khóa</b>
-          <span>iPhone chỉ nhận thông báo khi mở Nhịp từ Màn hình chính (iOS 16.4 trở lên).</span>
-        </li>
-      </ul>
+      <p className="inst-loi">Xong ba bước này, Nhịp mở toàn màn hình như app và nhắc việc được trên màn hình khóa.</p>
+      {guest && (
+        <div className="inst-nhac" role="note">
+          <p>Bạn nên đăng nhập trước. iPhone không chuyển dữ liệu từ trình duyệt sang app, phải có tài khoản thì việc của bạn mới đi theo.</p>
+          <button type="button" onClick={openAuth}>
+            Đăng nhập
+          </button>
+        </div>
+      )}
       <ol className="inst-steps">
         <li>
           <StepShare />
@@ -120,7 +119,7 @@ export function InstallGuide() {
             <span>
               {otherBrowser
                 ? 'Nút này nằm ở thanh địa chỉ. Nếu không thấy, mở Nhịp bằng Safari.'
-                : 'Ở thanh dưới của Safari. Trên iPad, nút nằm góc trên bên phải.'}
+                : 'Ở thanh dưới của Safari. Không thấy thì chạm nút ••• trước.'}
             </span>
           </div>
         </li>
@@ -128,14 +127,14 @@ export function InstallGuide() {
           <StepAdd />
           <div>
             <b>Chọn “Thêm vào Màn hình chính”</b>
-            <span>Kéo danh sách lên nếu chưa thấy, rồi bấm Thêm.</span>
+            <span>Chưa thấy thì kéo danh sách lên. Chọn xong, bấm Thêm.</span>
           </div>
         </li>
         <li>
           <StepOpen />
           <div>
             <b>Mở Nhịp từ biểu tượng mới</b>
-            <span>Từ giờ Nhịp chạy toàn màn hình, dữ liệu vẫn giữ nguyên.</span>
+            <span>Đăng nhập cùng tài khoản để thấy đủ việc và lịch.</span>
           </div>
         </li>
       </ol>
@@ -147,10 +146,10 @@ export function InstallGuide() {
 export function InstallGuideSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone?: () => void }) {
   if (typeof document === 'undefined') return null;
   return createPortal(
-    <BottomSheet open={open} onClose={onClose} label="Thêm Nhịp vào Màn hình chính">
+    <BottomSheet open={open} onClose={onClose} label="Cài Nhịp lên điện thoại">
       <div className="m-sheet-body inst-sheet">
         <div className="m-sheet-head">
-          <h3>Thêm Nhịp vào Màn hình chính</h3>
+          <h3>Cài Nhịp lên điện thoại</h3>
           <button type="button" className="m-icon-btn" aria-label="Đóng hướng dẫn" onClick={onClose}>
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
@@ -206,10 +205,10 @@ export function InstallHelpSheet({ kind, onClose }: { kind: Exclude<InstallHelpK
   }
   const inApp = shown === 'inapp';
   return createPortal(
-    <BottomSheet open={kind === 'manual' || kind === 'inapp'} onClose={onClose} label="Cài Nhịp lên màn hình chính">
+    <BottomSheet open={kind === 'manual' || kind === 'inapp'} onClose={onClose} label="Cài Nhịp lên điện thoại">
       <div className="m-sheet-body inst-sheet">
         <div className="m-sheet-head">
-          <h3>Cài Nhịp lên màn hình chính</h3>
+          <h3>Cài Nhịp lên điện thoại</h3>
           <button type="button" className="m-icon-btn" aria-label="Đóng hướng dẫn" onClick={onClose}>
             <CloseGlyph />
           </button>
@@ -221,7 +220,7 @@ export function InstallHelpSheet({ kind, onClose }: { kind: Exclude<InstallHelpK
               <span>Bạn đang xem trong trình duyệt của ứng dụng khác (Threads, Facebook, Zalo...), ở đây không cài được và dữ liệu dễ mất. Bấm ••• rồi chọn Mở bằng trình duyệt, hoặc sao chép link dán vào Safari/Chrome.</span>
             </li>
             <li>
-              <b>Vào Menu, chọn “Cài Nhịp” lần nữa</b>
+              <b>Vào Tất cả, chọn “Cài Nhịp lên điện thoại”</b>
               <span>Lúc đó Nhịp sẽ chỉ đúng cách cài cho máy của bạn.</span>
             </li>
           </ol>
@@ -300,27 +299,25 @@ export function MobileInstallCard({ busy }: { busy: boolean }) {
     if (result === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính nhé.');
   };
 
+  const later = () => {
+    snoozeInstall();
+    say('Khi cần, vào Tất cả để cài Nhịp nhé.');
+  };
+
   return (
     <>
       {show && !guideOpen && (
-        <section className="inst-card" aria-label="Cài Nhịp lên màn hình chính">
-          <NhipMark />
+        <section className="inst-card" aria-label="Cài Nhịp lên điện thoại">
+          <NhipMark size={48} />
           <div className="inst-txt">
-            <b>Đặt Nhịp lên màn hình chính</b>
-            <span>
-              {offer === 'ios'
-                ? 'Mở nhanh như app, chạy toàn màn hình và nhận nhắc việc trên màn hình khóa.'
-                : 'Mở nhanh như app, chạy toàn màn hình, không lẫn giữa các thẻ.'}
-            </span>
+            <b>Cài Nhịp lên điện thoại</b>
+            <span>{offer === 'ios' ? 'Mở như app, nhắc việc trên màn hình khóa.' : 'Mở như app, không cần vào trình duyệt.'}</span>
           </div>
-          <button type="button" className="inst-x" aria-label="Không mời cài nữa" onClick={dismissInstall}>
-            <CloseGlyph />
-          </button>
           <div className="inst-act">
-            <button type="button" className="m-btn m-btn--primary" onClick={() => void install()}>
-              {offer === 'ios' ? 'Xem cách thêm' : 'Cài Nhịp'}
+            <button type="button" className="inst-go" onClick={() => void install()}>
+              {offer === 'ios' ? 'Xem cách cài' : 'Cài Nhịp'}
             </button>
-            <button type="button" className="m-btn" onClick={() => snoozeInstall()}>
+            <button type="button" className="inst-later" onClick={later}>
               Để sau
             </button>
           </div>
@@ -350,23 +347,23 @@ export function RailInstallCard({ busy }: { busy: boolean }) {
   if (offer !== 'prompt' || !show) return null;
   const install = async () => {
     const result = await promptInstall();
-    if (result === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính hoặc thanh tác vụ nhé.');
+    if (result === 'accepted') say('Đã cài Nhịp. Lần sau mở từ Desktop hoặc thanh tác vụ nhé.');
   };
   return (
     <section className="rail-install" aria-label="Cài Nhịp lên máy">
       <div className="rail-install-head">
-        <NhipMark size={24} />
+        <NhipMark size={32} />
         <b>Cài Nhịp lên máy</b>
-        <button type="button" className="inst-x" aria-label="Không mời cài nữa" onClick={dismissInstall}>
-          <CloseGlyph />
-        </button>
       </div>
       <span>Mở trong cửa sổ riêng, nhanh như app.</span>
       <div className="rail-install-act">
         <button type="button" className="rail-install-go" onClick={() => void install()}>
           Cài Nhịp
         </button>
-        <button type="button" className="rail-install-later" onClick={() => snoozeInstall()}>
+        <button type="button" className="rail-install-later" onClick={() => {
+          snoozeInstall();
+          say('Khi cần, mở menu tài khoản để cài Nhịp nhé.');
+        }}>
           Để sau
         </button>
       </div>
