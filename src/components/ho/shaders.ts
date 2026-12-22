@@ -29,14 +29,17 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 float fb(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}
 vec3 M1(vec2 a){return textureLod(uM,vec2(a.x,clamp(a.y,0.,.996)*.5),0.).rgb;}
 vec3 M2(vec2 a,float l){return textureLod(uM,vec2(a.x,clamp(a.y,.004,1.)*.5+.5),l).rgb;}
+/* Cành hoa và khoảng trời quanh nó dịch cùng nhau, thưa dần rất êm. Đừng dịch theo đúng viền cánh hoa: hoa vẽ liền trong tranh nên mép sẽ bị xé, nhân đôi. */
+float vung(vec2 a){return smoothstep(.46,.66,a.x)*(1.-smoothstep(.37,.47,a.y));}
+float sau(vec2 a){return mix(.02,M1(a).r,smoothstep(.38,.43,a.y))+vung(a)*.4;}
 vec3 sc(vec2 a,float l){float d=abs(a.y-.56)*.84;float k=smoothstep(0.,1.,clamp(uMix*1.48-d*.6,0.,1.));
   return mix(textureLod(uA,a,l).rgb,textureLod(uB,a,l).rgb,k);}
 ${CHUNG}
 void main(){
   vec2 px=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uDpr; vec2 sz=uRes/uDpr; vec2 uv=px/sz;
   vec2 a=(px-uMap.xy)/uMap.zw; float low=max(a.y-.992,0.); if(a.y>.992)a.y=1.984-a.y;
-  float d=M1(a).r; vec2 b=a+uPar*(d-.12); d=M1(b).r; b=a+uPar*(d-.12);
-  float sw=M1(b).b; float gu=.55+.45*sin(uT*.23+a.x*2.)+uGust;
+  float d=sau(a); vec2 b=a+uPar*(d-.12); d=sau(b); b=a+uPar*(d-.12);
+  float sw=vung(b)*smoothstep(1.,.72,b.x); float gu=.55+.45*sin(uT*.23+a.x*2.)+uGust;
   vec2 s=b+sw*gu*vec2(sin(uT*.95+b.x*9.+b.y*4.)*.0042+sin(uT*2.3+b.x*41.)*.0012,sin(uT*1.2+b.x*13.)*.0016);
   vec3 m1=M1(s),m2=M2(s,0.); float front=m2.r,water=m1.g*(1.-front),sky=m2.g; float lod=uLod;
   vec2 k=vec2(1.6,1.); vec3 c;

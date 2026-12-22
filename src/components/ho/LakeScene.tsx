@@ -61,6 +61,12 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
         const e = taoHo(cv.current, fx.current, {
           level: v.level,
           left: () => document.querySelector('.rail')?.getBoundingClientRect().right ?? 0,
+          khe: () => {
+            const o = (c: string) => document.querySelector(c)?.getBoundingClientRect();
+            const tren = o('.fcv-ctl')?.bottom;
+            const duoi = [o('.fcv-mini'), o('.fcv-info')].find((r) => r?.height)?.top ?? window.innerHeight;
+            return tren && duoi > tren ? { tren, duoi } : null;
+          },
           pha: trang(today).pha,
           onFrame: (hits, more, xong) => hoBus.onFrame?.(hits, more, xong),
           onReady: () => setSan(true),

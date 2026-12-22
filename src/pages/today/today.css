@@ -283,7 +283,7 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 /* bóng tối mềm sau chữ: giờ và tên vẫn rõ khi nằm trên vệt trăng, vệt đèn */
 .hn-hits button>span::before{content:'';position:absolute;z-index:-1;inset:-10px -22px;background:radial-gradient(closest-side,#0a1030bf,#0a103080 55%,#0a103000)}
 .hn-hits .lo b{color:#ffd6c6}
-.hn-hits button[aria-pressed=true] span,.hn-hits.che span,.hn-hits .dang-di span{visibility:hidden}
+.hn-hits.che span,.hn-hits .dang-di span{visibility:hidden}
 .hn-hits.che-ten span i{display:none}
 @media (hover:hover){.hn-hits button:hover span b{color:var(--acc)}}
 @media (max-width:900px){.hn-hits span{margin-top:2px}.hn-hits span b{font-size:18px;font-weight:500}.hn-hits span i{display:none}}

@@ -8,7 +8,7 @@ import type { Task } from '../../store/types';
  * Các chiếc xếp trái sang phải theo giờ; dưới mỗi chiếc là giờ và tên việc.
  * Nút trong suốt đặt đúng lên từng chiếc thuyền, chiếc đèn (bộ vẽ hồ báo vị trí mỗi khung hình, ghi thẳng vào style).
  * Cụm chiếc nhỏ phía sau có thẻ ghi rõ còn mấy việc, đã xong mấy việc; chạm để xem danh sách.
- * Chạm một chiếc là đưa việc đó lên khối chính.
+ * Chạm một chiếc là đưa việc đó lên khối chính; chạm chiếc đang ở khối chính thì mở việc đó ra.
  * Chưa có hồ động (máy không vẽ được) thì các nút nằm ẩn, danh sách "x/y việc" vẫn đủ dùng.
  */
 export function HoHits({ tasks, sel, now, off, onPick, onMore, onDone }: { tasks: Task[]; sel: string | null; now: number; off: boolean; onPick: (id: string) => void; onMore: (ids: string[]) => void; onDone: () => void }) {
@@ -18,8 +18,6 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore, onDone }: { tasks
   const boxRef = useRef<HTMLDivElement>(null);
   /** các việc nằm trong cụm xa (không có nút riêng) */
   const xaIds = useRef<string[]>([]);
-  const live = useRef(sel);
-  live.current = sel;
   useEffect(() => {
     if (off) return;
     let dem = 0;
@@ -28,12 +26,11 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore, onDone }: { tasks
       if (!box) return;
       const hep = window.innerWidth <= 900;
       // khối việc cao (khép ngày, trùng giờ…) chạm tới hàng chữ thì cất tên việc trước, chật nữa mới cất giờ.
-      // Chiếc đang chọn không tính: tên và giờ của nó đã ở khối chính.
       if (dem++ % 20 === 0) {
         // máy tính: khối việc ở trên trời, dưới hồ chỉ có dòng ngày
         const w = hep ? document.getElementById('work') : document.querySelector('.hn-sub');
         const tren = (w?.getBoundingClientRect().top ?? 1e4) + parseFloat(w ? getComputedStyle(w).paddingTop || '0' : '0');
-        const day = Math.max(0, ...hits.filter((h) => h.show && h.id !== live.current).map((h) => h.y + h.h));
+        const day = Math.max(0, ...hits.filter((h) => h.show).map((h) => h.y + h.h));
         box.classList.toggle('che-ten', day + 44 > tren);
         box.classList.toggle('che', day + 24 > tren);
       }
@@ -108,7 +105,8 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore, onDone }: { tasks
               else els.current.delete(t.id);
             }}
             style={{ visibility: 'hidden' }}
-            aria-label={`Chọn việc ${t.title}`}
+            aria-label={`${sel === t.id ? 'Mở' : 'Chọn'} việc ${t.title}`}
+            title={sel === t.id ? 'Bấm để mở việc này' : undefined}
             aria-pressed={sel === t.id}
             className={t.start !== undefined && t.start + (t.duration || 0) <= now ? 'lo' : undefined}
             onClick={() => onPick(t.id)}

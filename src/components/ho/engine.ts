@@ -58,7 +58,7 @@ const DAI = [[], [0.5], [0.27, 0.73], [0.15, 0.5, 0.85], [0.11, 0.37, 0.63, 0.88
 const DAI_DT = [[], [0.44], [0.26, 0.74], [0.14, 0.5, 0.86], [0.11, 0.42, 0.74, 0.93]];
 /* máy tính: khối việc ở trên trời nên thuyền to và gần hơn; điện thoại: khối việc ở dưới nên thuyền nép lên */
 const DAI_Y = [0.75, 0.765, 0.77, 0.752];
-const DAI_S = [0.15, 0.16, 0.175, 0.14];
+const DAI_S = [0.135, 0.145, 0.155, 0.13];
 const DAI_Y_DT = [0.7, 0.708, 0.712, 0.698];
 /* điện thoại đủ cao: xếp so le, chiếc xa nhỏ và sát chân trời, chiếc gần to và thấp hơn */
 const SO_LE: Cho[] = [[0, 0.732, 0.122], [0, 0.684, 0.086], [0, 0.738, 0.126], [0, 0.69, 0.09]];
@@ -106,6 +106,8 @@ export interface HoOpts {
   /** mép trái của vùng nhìn thấy (chừa thanh bên trên máy tính) */
   left: () => number;
   pha: number;
+  /** trang Tập trung: khoảng trống (px) giữa hàng nút và các nút dưới cùng, chiếc giữa hồ nằm gọn trong đó */
+  khe: () => { tren: number; duoi: number } | null;
   onFrame: (hits: HoHit[], more: { n: number; x: number; y: number } | null, xong: { n: number; x: number; y: number } | null) => void;
   onReady: () => void;
   onLost: () => void;
@@ -246,7 +248,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       tw(o, 'tilt', tilt, d);
     };
     const soLe = nar() && VH >= 600 && nGan > 1;
-    const coDT = thuong.slice(dau, dau + nGan).map((o, k) => (o.id === sel ? 0.18 : soLe ? SO_LE[k]![2] : DAI_S_DT[k]!));
+    const coDT = thuong.slice(dau, dau + nGan).map((o, k) => (o.id === sel ? 0.145 : soLe ? SO_LE[k]![2] : DAI_S_DT[k]!));
     const ngang = nar() ? (nGan > 2 ? chiaDeu(coDT) : DAI_DT[nGan]!) : DAI[nGan]!;
     // nhóm đã xong và nhóm chưa tới lượt: mỗi nhóm một khoảng nước trống giữa hai chiếc phía trước
     const khe = (k: number) => sx((ngang[k]! + ngang[k + 1]!) / 2);
@@ -264,8 +266,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         if (o.al < 1 && !o.tw.al) tw(o, 'al', 1, d ? 0.8 : 0);
         const to = o.id === sel;
         const x = ngang[k]!;
-        const s = nar() ? coDT[k]! : to ? (thap ? 0.27 : 0.3) : DAI_S[k]!;
-        den(o, sx(x), to ? (soLe ? 0.742 : nar() ? 0.73 : thap ? 0.77 : 0.8) : (soLe ? SO_LE[k]![1] : (nar() ? DAI_Y_DT : DAI_Y)[k]!) - (thap ? 0.026 : 0), s, o.data.late && !to ? 0.13 : 0);
+        const s = nar() ? coDT[k]! : to ? (thap ? 0.19 : 0.21) : DAI_S[k]!;
+        den(o, sx(x), to ? (soLe ? 0.742 : nar() ? 0.73 : thap ? 0.73 : 0.785) : (soLe ? SO_LE[k]![1] : (nar() ? DAI_Y_DT : DAI_Y)[k]!) - (thap ? 0.026 : 0), s, o.data.late && !to ? 0.13 : 0);
         tw(o, 'op', no(o), d);
       } else {
         // chỉ vẽ vài chiếc cách nhau cho thoáng, số còn lại đã ghi trên thẻ
@@ -309,7 +311,15 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const choTT = (xong: boolean): Cho => {
     const thap = VH < 700;
     if (xong) return nar() ? [0.5, 0.735, 0.17] : [0.5, 0.73, 0.17];
-    return nar() ? [0.5, thap ? 0.82 : 0.845, thap ? 0.25 : 0.32] : thap ? [0.5, 0.765, 0.27] : [0.5, 0.835, 0.36];
+    const to = nar() ? 0.24 : 0.27;
+    const k = opts.khe();
+    if (!k) return [0.5, thap ? 0.77 : 0.81, to * 0.85];
+    // cao nhất là thuyền: từ đỉnh buồm tới mặt nước khoảng 0,8 lần cỡ; chừa 24px mỗi đầu cho thoáng
+    const { y: goc, h } = oTranh(VW, VH);
+    const trong = max(0, k.duoi - k.tren - 48);
+    const s = cl(trong / (0.8 * h), 0.09, to);
+    const day = k.tren + 24 + (trong + 0.8 * s * h) / 2;
+    return [0.5, max(0.68, (day - goc) / h), s];
   };
   const xepTT = (d: number) => {
     const o = bongs.find((b) => b.id === 'tt' && !b.bo);
@@ -476,8 +486,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   };
   /** từng chiếc hiện ra: nhỏ rồi lớn dần, đèn sáng lên sau */
   const noRa = (t0: number, cach: number) => {
-    const A = bongs.filter((o) => !o.data.done).sort((a, b) => Number(a.xa) - Number(b.xa) || a.x - b.x);
-    const Z = bongs.filter((o) => o.data.done && o.al > 0.5);
+    // chiếc của trang trước đang tan đi (bo) thì để nó tan, không gọi hiện lại
+    const A = bongs.filter((o) => !o.bo && !o.data.done).sort((a, b) => Number(a.xa) - Number(b.xa) || a.x - b.x);
+    const Z = bongs.filter((o) => !o.bo && o.data.done && o.al > 0.5);
     if (tinh()) {
       for (const o of A) if (!o.xa) o.al = 1;
       return;
