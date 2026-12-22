@@ -324,13 +324,20 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
       <div className="hn-main">
         <section className="hn-hero">
           <div className="hn-chao">
-            {!mobile && <time className="hn-gio">{fmtClock(m.now)}</time>}
+            {mobile ? (
+              <p className="hn-gio nho">
+                <time>{fmtClock(m.now)}</time>
+                <span>{dateText}</span>
+              </p>
+            ) : (
+              <time className="hn-gio">{fmtClock(m.now)}</time>
+            )}
             <h1>
               <span>{cau[0]}</span> <em>{cau[1]}</em>
             </h1>
           </div>
           <div className="hn-sub">
-            <span>{dateText}</span>
+            {!mobile && <span>{dateText}</span>}
             {showSummary && (
               <button type="button" onClick={() => openList(summaryFilter)} aria-label={`${summary} · Xem lịch hôm nay`}>
                 {day.doneCount}/{day.total} việc
