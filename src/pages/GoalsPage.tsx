@@ -1,5 +1,5 @@
 import { VatForm } from '../components/task-form/moi';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GoalBloom } from '../components/GoalBloom';
 import { Icon } from '../components/Icon';
@@ -27,6 +27,7 @@ import type { Goal, Label } from '../store/types';
 import { GoalForm } from './goals/GoalForm';
 import { SchedSheet, TaskSheet, type TaskTarget } from './goals/TaskSheets';
 import { Bar, Chev, TickBtn } from './habits/s3';
+import { EM, itChuyenDong, Xo } from '../ui/Xo';
 import './goals.css';
 
 /** "T6 15/01/2027" */
@@ -339,8 +340,37 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
 
   const one = g.milestones.length === 1;
 
+  // tích xong việc kế tiếp: việc cũ mờ đi, việc sau trượt lên, các hàng bên dưới dồn vào chỗ trống
+  const det = useRef<HTMLDivElement>(null);
+  const viTri = useRef<Map<Element, number> | null>(null);
+  const [vuaXong, setVuaXong] = useState<string | null>(null);
+  const hangDuoi = () => det.current?.querySelectorAll('.stgHd,.tsk,.gDa,.stgFoot,.gAddS') ?? [];
+  const xongKeTiep = () => {
+    if (!nx || !nxMs) return;
+    if (!itChuyenDong()) {
+      viTri.current = new Map([...hangDuoi()].map((e) => [e, e.getBoundingClientRect().top]));
+      setVuaXong(nxTitle);
+    }
+    toggleGoalTask(g.id, nxMs.id, nx.task.id);
+  };
+  const nxId = nx?.task.id;
+  useLayoutEffect(() => {
+    const cu = viTri.current;
+    viTri.current = null;
+    if (!cu) return;
+    for (const e of hangDuoi()) {
+      const lech = (cu.get(e) ?? NaN) - e.getBoundingClientRect().top;
+      if (lech && typeof e.animate === 'function') e.animate([{ transform: `translateY(${lech}px)` }, { transform: 'none' }], { duration: 360, delay: 120, easing: EM, fill: 'backwards' });
+    }
+  }, [nxId]);
+  useEffect(() => {
+    if (vuaXong === null) return;
+    const id = window.setTimeout(() => setVuaXong(null), 620);
+    return () => window.clearTimeout(id);
+  }, [vuaXong, nxId]);
+
   return (
-    <div className={'det' + (open ? ' open' : '')} style={{ ['--lc' as string]: c }} aria-label="Chi tiết mục tiêu" role="region">
+    <div ref={det} className={'det' + (open ? ' open' : '')} style={{ ['--lc' as string]: c }} aria-label="Chi tiết mục tiêu" role="region">
       <button type="button" className="back" onClick={onBack}>
         <Icon name="chevL" />
         Mục tiêu
@@ -388,21 +418,34 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
           </button>
         </div>
       ) : nx && nxMs && nxTg ? (
-        <div className="gKe">
-          <TickBtn on={false} color={c} label={`Đánh dấu xong ${nxTitle}`} onClick={() => toggleGoalTask(g.id, nxMs.id, nx.task.id)} />
-          <button type="button" className="gKeT" aria-label={`Việc ${nxTitle}${nxTg.when ? `, ${nxTg.when}` : ''}. Chạm để sửa, xếp lịch hoặc xóa`} onClick={() => setTaskT(nxTg)}>
-            <small>Kế tiếp</small>
-            <b>{nxTitle}</b>
-          </button>
-          <div className="gKeN">
-            <button type="button" className="gGio" aria-label={nxTg.start !== undefined ? `Đổi giờ, đang là ${nxTg.when}` : 'Xếp giờ'} onClick={() => setSchedT(nxTg)}>
-              {nxTg.start !== undefined ? nxTg.when : 'Xếp giờ'}
+        <div className="gKeO">
+          <div key={nxId} className={'gKe' + (vuaXong !== null ? ' moi' : '')}>
+            <TickBtn on={false} color={c} label={`Đánh dấu xong ${nxTitle}`} onClick={xongKeTiep} />
+            <button type="button" className="gKeT" aria-label={`Việc ${nxTitle}${nxTg.when ? `, ${nxTg.when}` : ''}. Chạm để sửa, xếp lịch hoặc xóa`} onClick={() => setTaskT(nxTg)}>
+              <small>Kế tiếp</small>
+              <b>{nxTitle}</b>
             </button>
-            <button type="button" className="btn" onClick={() => onFocus(nxTitle)}>
-              <Icon name="play" />
-              Tập trung
-            </button>
+            <div className="gKeN">
+              <button type="button" className="gGio" aria-label={nxTg.start !== undefined ? `Đổi giờ, đang là ${nxTg.when}` : 'Xếp giờ'} onClick={() => setSchedT(nxTg)}>
+                {nxTg.start !== undefined ? nxTg.when : 'Xếp giờ'}
+              </button>
+              <button type="button" className="btn" onClick={() => onFocus(nxTitle)}>
+                <Icon name="play" />
+                Tập trung
+              </button>
+            </div>
           </div>
+          {vuaXong !== null && (
+            <div key={`xong-${nxId}`} className="gKe cu" aria-hidden="true">
+              <span className="gKeV">
+                <Icon name="check" />
+              </span>
+              <span className="gKeT">
+                <small>Vừa xong</small>
+                <b>{vuaXong}</b>
+              </span>
+            </div>
+          )}
         </div>
       ) : null}
 
@@ -441,6 +484,50 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
             const daXong = realTasks.filter((t) => goalTaskDone(t, tasksIdx));
             const moXong = xemXong[m.id] ?? isDone;
             const heading = one && m.title === 'Các việc cần làm' ? 'Danh sách việc' : m.title;
+            const hang = (t: (typeof m.tasks)[number]) => {
+
+              if (t.suggested) {
+                return (
+                  <li key={t.id} className="tsk ai">
+                    <span className="aiDot" aria-hidden="true">
+                      <Icon name="spark" />
+                    </span>
+                    <span className="tt">{t.title}</span>
+                    <button type="button" className="tbtn acc sm2" onClick={() => acceptSuggestion(g.id, m.id, t.id)}>
+                      Nhận
+                    </button>
+                    <button type="button" className="tbtn dim sm2" onClick={() => rejectSuggestion(g.id, m.id, t.id)}>
+                      Bỏ
+                    </button>
+                  </li>
+                );
+              }
+              const tDone = goalTaskDone(t, tasksIdx);
+              const tg = targetOf(m.id, t);
+              return (
+                <li key={t.id} className={'tsk' + (tDone ? ' done' : '')}>
+                  <TickBtn small on={tDone} color={c} label={`${tDone ? 'Bỏ đánh dấu xong' : 'Đánh dấu xong'} ${tg.title}`} onClick={() => toggleGoalTask(g.id, m.id, t.id)} />
+                  {g.done ? (
+                    <span className="tt">{tg.title}</span>
+                  ) : (
+                    <button type="button" className="tt" title={tg.when ? `${tg.title} · ${tg.when}` : tg.title} aria-label={`Việc ${tg.title}${tg.when ? `, ${tg.when}` : ''}. Chạm để sửa, xếp lịch hoặc xóa`} onClick={() => setTaskT(tg)}>
+                      {tg.title}
+                    </button>
+                  )}
+                  {!tDone && !g.done &&
+                    (tg.when ? (
+                      <span className="wh">{tg.duration ? `${tg.when} · ${fmtDuration(tg.duration)}` : tg.when}</span>
+                    ) : tg.duration ? (
+                      <span className="wh">{fmtDuration(tg.duration)}</span>
+                    ) : (
+                      <button type="button" className="wh act" onClick={() => setSchedT(tg)}>
+                        <Icon name="cal" />
+                        Xếp lịch
+                      </button>
+                    ))}
+                </li>
+              );
+            };
             return (
               <li key={m.id} className={'stg' + (isOpen ? ' open' : '') + (isDone ? ' sDone' : isActive ? ' sCur' : '')}>
                 <button type="button" className="stgHd" aria-expanded={isOpen} onClick={() => setOvr((o) => ({ ...o, [m.id]: !isOpen }))}>
@@ -450,53 +537,14 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
                   </span>
                   <Chev />
                 </button>
-                {isOpen && (
+                <Xo open={isOpen}>
                   <div className="tasks">
-                    <ul>
-                      {[...conLai, ...(moXong ? daXong : [])].map((t) => {
-                        if (t.suggested) {
-                          return (
-                            <li key={t.id} className="tsk ai">
-                              <span className="aiDot" aria-hidden="true">
-                                <Icon name="spark" />
-                              </span>
-                              <span className="tt">{t.title}</span>
-                              <button type="button" className="tbtn acc sm2" onClick={() => acceptSuggestion(g.id, m.id, t.id)}>
-                                Nhận
-                              </button>
-                              <button type="button" className="tbtn dim sm2" onClick={() => rejectSuggestion(g.id, m.id, t.id)}>
-                                Bỏ
-                              </button>
-                            </li>
-                          );
-                        }
-                        const tDone = goalTaskDone(t, tasksIdx);
-                        const tg = targetOf(m.id, t);
-                        return (
-                          <li key={t.id} className={'tsk' + (tDone ? ' done' : '')}>
-                            <TickBtn small on={tDone} color={c} label={`${tDone ? 'Bỏ đánh dấu xong' : 'Đánh dấu xong'} ${tg.title}`} onClick={() => toggleGoalTask(g.id, m.id, t.id)} />
-                            {g.done ? (
-                              <span className="tt">{tg.title}</span>
-                            ) : (
-                              <button type="button" className="tt" title={tg.when ? `${tg.title} · ${tg.when}` : tg.title} aria-label={`Việc ${tg.title}${tg.when ? `, ${tg.when}` : ''}. Chạm để sửa, xếp lịch hoặc xóa`} onClick={() => setTaskT(tg)}>
-                                {tg.title}
-                              </button>
-                            )}
-                            {!tDone && !g.done &&
-                              (tg.when ? (
-                                <span className="wh">{tg.duration ? `${tg.when} · ${fmtDuration(tg.duration)}` : tg.when}</span>
-                              ) : tg.duration ? (
-                                <span className="wh">{fmtDuration(tg.duration)}</span>
-                              ) : (
-                                <button type="button" className="wh act" onClick={() => setSchedT(tg)}>
-                                  <Icon name="cal" />
-                                  Xếp lịch
-                                </button>
-                              ))}
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    {conLai.length > 0 && <ul>{conLai.map(hang)}</ul>}
+                    {daXong.length > 0 && (
+                      <Xo open={moXong}>
+                        <ul>{daXong.map(hang)}</ul>
+                      </Xo>
+                    )}
                     {daXong.length > 0 && !isDone && (
                       <button type="button" className="gDa" aria-expanded={moXong} onClick={() => setXemXong((x) => ({ ...x, [m.id]: !moXong }))}>
                         {moXong ? 'Ẩn việc đã xong' : `Xem ${daXong.length} việc đã xong`}
@@ -557,7 +605,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
                       </div>
                     )}
                   </div>
-                )}
+                </Xo>
               </li>
             );
           })}

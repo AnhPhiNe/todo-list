@@ -45,7 +45,7 @@
 .pg-goals .det .stgHd .val.lte{color:var(--late)}
 .pg-goals .det .stgHd[aria-expanded=true] .tx{color:var(--peach)}
 .pg-goals .det .sDone .stgHd .tx{color:var(--soft);font-weight:500}
-.pg-goals .det .stg .tasks{padding:0 0 10px;animation:vaoDan .32s var(--em)}
+.pg-goals .det .stg .tasks{padding:0 0 10px}
 .pg-goals .det .stg .tasks .tsk{min-height:46px}
 .pg-goals .det .tsk .tt{font-size:16px}
 .pg-goals .det .tsk .wh{font-size:14.5px;color:var(--soft)}
@@ -89,3 +89,13 @@
 .fm-kem .moreHd b{color:var(--acc)}
 .fm-kem .moreHd .chev{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:14px!important;height:14px!important;color:var(--acc)!important}
 .fm-kem .moreHd span{color:#ffffffd9!important;font-size:15.5px!important;font-weight:500}
+/* đổi việc kế tiếp */
+.pg-goals .gKeO{position:relative}
+.pg-goals .gKe.moi{animation:keVao .42s .16s var(--em) backwards}
+.pg-goals .gKe.cu{position:absolute;inset:0 0 auto 0;margin-top:0;align-items:flex-start;pointer-events:none;animation:keRa .5s var(--em) forwards}
+.pg-goals .gKe.cu .gKeT b{text-decoration:line-through;text-decoration-thickness:1px}
+.pg-goals .gKeV{display:grid;place-items:center;flex:none;width:44px;height:52px;margin:0 10px 0 -10px}
+.pg-goals .gKeV svg{box-sizing:border-box;width:26px;height:26px;padding:5px;border-radius:50%;background:var(--lc);color:#1f1626;stroke:#1f1626;stroke-width:3}
+@keyframes keVao{from{opacity:0;transform:translateY(26px)}}
+@keyframes keRa{25%{opacity:1;transform:none}to{opacity:0;transform:translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){.pg-goals .gKe.moi,.pg-goals .gKe.cu{animation:none}.pg-goals .gKe.cu{display:none}}
