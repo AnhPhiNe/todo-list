@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CONTACT_THREADS_URL, REFUND_NOTE } from '../lib/plans';
+import { CONTACT_THREADS_URL, PLAN_UNIT_NOTE, REFUND_NOTE } from '../lib/plans';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
+import { FREE_DAILY_TURNS } from '../store/auth';
 import { DELETE_CONFIRM_WORD } from './AccountPrivacy';
 import { PageHeader } from './PageHeader';
 
@@ -98,26 +99,20 @@ export function PrivacyPolicyPage() {
 
       <LegalSection heading="4. Trợ lý AI, OpenAI & LangSmith">
         <p style={{ margin: 0 }}>
-          Chỉ khi bạn chủ động hỏi Trợ lý, Nhịp mới gửi câu hỏi (và ảnh nếu bạn đính kèm) cùng việc, lịch, thói quen, mục tiêu, số liệu tập trung và sở thích đã nhớ tới máy chủ Trợ lý và <b>OpenAI</b> để trả lời. Nhật ký không nằm trong số đó.
+          Chỉ khi bạn chủ động hỏi Trợ lý, Nhịp mới gửi câu hỏi cùng việc, lịch, thói quen, mục tiêu, số liệu tập trung và sở thích đã nhớ tới máy chủ Trợ lý và <b>OpenAI</b> để trả lời. Nhật ký không nằm trong số đó.
         </p>
         <p style={{ margin: 0 }}>
-          Mỗi lượt hỏi được ghi lại ở <b>LangSmith</b> (dịch vụ theo dõi lỗi AI) trong <b>14 ngày</b> để Nhịp kiểm tra khi Trợ lý trả lời sai. Bản ghi có nội dung lượt hỏi nhưng không kèm email hay tên của bạn, và ảnh gửi kèm không được lưu ở đó. Xóa tài khoản không xóa các bản ghi này; chúng tự hết hạn sau 14 ngày.
+          Mỗi lượt hỏi được ghi lại ở <b>LangSmith</b> (dịch vụ theo dõi lỗi AI) trong <b>14 ngày</b> để Nhịp kiểm tra khi Trợ lý trả lời sai. Bản ghi có nội dung lượt hỏi nhưng không kèm email hay tên của bạn. Xóa tài khoản không xóa các bản ghi này; chúng tự hết hạn sau 14 ngày.
         </p>
       </LegalSection>
 
-      <LegalSection heading="5. Google Calendar (tùy chọn)">
-        <p style={{ margin: 0 }}>
-          Nếu bạn kết nối Google Calendar, Nhịp chỉ đọc các khung giờ bận của lịch chính trong 14 ngày tới, không đọc tên hay nội dung sự kiện. Khi bạn hỏi Trợ lý, các khung giờ bận này được gửi kèm để xếp lịch. Bạn có thể ngắt kết nối bất kỳ lúc nào trong Cài đặt.
-        </p>
-      </LegalSection>
-
-      <LegalSection heading="6. Đo lường Vercel Analytics & góp ý">
+      <LegalSection heading="5. Đo lường Vercel Analytics & góp ý">
         <p style={{ margin: 0 }}>
           Nhịp sử dụng Vercel Analytics để đếm lượt truy cập theo trang mà <b>không dùng cookie theo dõi</b>, không ghi lại tên công việc hay nội dung cá nhân bạn nhập. Khi bạn gửi góp ý, Nhịp chỉ lưu thông tin liên hệ (email hoặc @Threads) nếu bạn tự nguyện nhập để phản hồi.
         </p>
       </LegalSection>
 
-      <LegalSection heading="7. Xóa tài khoản vĩnh viễn">
+      <LegalSection heading="6. Xóa tài khoản vĩnh viễn">
         <p style={{ margin: 0 }}>
           Bạn có thể xóa tài khoản bất kỳ lúc nào trong Cài đặt bằng cách gõ xác nhận chữ <b>{DELETE_CONFIRM_WORD}</b>. Toàn bộ việc, lịch, thói quen, mục tiêu, Nhật ký đã đồng bộ và hồ sơ trên Supabase sẽ bị xóa vĩnh viễn. Nhịp chỉ giữ lại một mã băm một chiều (không lưu email hay tên) để tránh cấp lại lượt dùng thử miễn phí nếu tạo lại tài khoản.
         </p>
@@ -153,10 +148,16 @@ export function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="3. Trợ lý AI">
+      <LegalSection heading="3. Trợ lý AI & lượt dùng">
         <p style={{ margin: 0 }}>
-          Trong giai đoạn beta, Nhịp được dùng miễn phí. Trợ lý có giới hạn số lượt mỗi ngày để giữ chi phí máy chủ; giới hạn có thể thay đổi và luôn hiện trong app.
+          Mỗi tài khoản có <b>{FREE_DAILY_TURNS} lượt Trợ lý miễn phí mỗi ngày</b>, làm mới lúc 0 giờ (giờ Việt Nam); lượt chưa dùng
+          không cộng dồn. {PLAN_UNIT_NOTE}
         </p>
+        <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
+          <li>Lượt thêm nhận bằng mã (khi bạn nhắn xin) chỉ dùng sau khi hết lượt trong ngày và không hết hạn.</li>
+          <li>Để giữ chi phí AI trong tầm, Nhịp có thể đổi số lượt miễn phí hoặc tạm dừng Trợ lý khi chạm trần chi phí.</li>
+          <li>Mỗi thiết bị và mỗi mạng có giới hạn số tài khoản và số lượt để chống lạm dụng.</li>
+        </ul>
       </LegalSection>
 
       {REFUND_NOTE.length > 0 && (

@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { useAuth } from '../store/auth';
+import { remainingCredits, useAuth } from '../store/auth';
 import type { MobileOutletCtx } from './MobileShell';
 import { useStore } from '../store/store';
 import { useClock } from '../lib/useClock';
@@ -24,6 +24,8 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   const data = useStore((s) => s.data);
   const { today: td, now } = useClock();
   const gopyNews = useGopYHasNews();
+  const profile = useAuth((s) => s.profile);
+  const metered = Boolean(profile && !profile.aiTrialExempt && profile.plan !== 'pro');
   const go = (p: string) => navigate(p);
 
   /* Tập trung */
@@ -124,6 +126,13 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
           {gopyNews && <em className="kh-new">Mới</em>}
           <Icon name="chevR" />
         </button>
+        {metered && (
+          <button type="button" className="kh-row" onPointerDown={() => prefetchRoute('/goi')} onClick={() => go('/goi')}>
+            <MIcon name="spark" size={19} />
+            <span>Lượt Trợ lý · còn {remainingCredits(profile)}</span>
+            <Icon name="chevR" />
+          </button>
+        )}
         {extra}
       </div>
       <button type="button" className="kh-urgent" onClick={onUrgentBug}>

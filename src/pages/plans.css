@@ -1,4 +1,4 @@
-/* Gói và lượt: một cột kính tối, tím Dusk Iris chỉ cho phần lượt AI */
+/* Lượt Trợ lý (/goi): một cột kính tối, tím Dusk Iris chỉ cho phần lượt AI */
 .pg-plans .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 26px 24px}
 .pg-plans .ph{width:100%;max-width:812px;margin-inline:auto;padding-inline:26px;box-sizing:border-box}
 .pl{display:flex;flex-direction:column;gap:0;max-width:760px;margin:0 auto;color:#fff}
@@ -21,6 +21,17 @@
 .pl-login{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:18px;background:rgba(255,255,255,.08)}
 .pl-login p{margin:0;flex:1 1 240px;font-size:13px;line-height:1.5;color:rgba(255,255,255,.9)}
 .pl-login button{flex:none}
+
+/* Lời nhắn của người làm Nhịp: thẻ giấy nhạt như một lá thư ngắn, chữ ký nghiêng cuối thư */
+.pl-letter{margin-top:14px;padding:20px 22px 18px;border:1px solid rgba(255,255,255,.12);border-radius:20px;background:rgba(255,255,255,.05)}
+.pl-hero+.pl-letter,.pl-login+.pl-letter{border-top:1px solid rgba(255,255,255,.12);padding-top:20px}
+.pl-letter .pl-h{font-size:16px}
+.pl-letter .pl-note{font-size:14px;line-height:1.65;color:rgba(255,255,255,.9);text-wrap:pretty}
+.pl-sign{margin:2px 0 4px;font:italic 600 14px/1.4 var(--fd,inherit);color:#FFD27A;text-align:right}
+.pl-sign::before{content:'— '}
+.pl-letter .pl-acts{margin-top:2px}
+.pl-letter+.pl-sec,.pl-letter+.pl-fold{margin-top:14px}
+.pl--mobile .pl-letter{padding:18px 16px 16px}
 
 /* Hai gói cạnh nhau, kể cả ở 375px */
 .pl-plans{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

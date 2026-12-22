@@ -14,6 +14,8 @@ import calendar
 from datetime import date, timedelta
 from typing import Any
 
+from .timeparse import WEEKDAY_LONG
+
 # Chuỗi không nói ngày kết thúc: 12 chu kỳ (12 tuần, 12 × N tuần, 12 tháng). Khớp SERIES_DEFAULT_WEEKS ở src/store/repeat.ts.
 SERIES_DEFAULT_PERIODS = 12
 MAX_EVERY_WEEKS = 4
@@ -103,12 +105,11 @@ def default_series_until(first_date: str, every_weeks: int = 1, monthly: bool = 
     return (first + timedelta(weeks=SERIES_DEFAULT_PERIODS * max(1, every_weeks), days=-1)).isoformat()
 
 
-def rule_text(weekdays: list[int], every_weeks: int = 1, month_day: int | None = None, long_names: list[str] | None = None) -> str:
+def rule_text(weekdays: list[int], every_weeks: int = 1, month_day: int | None = None) -> str:
     """'Thứ 2, Thứ 4', 'Thứ 3, cách tuần', 'Thứ 5, 3 tuần một lần', 'ngày 15 hằng tháng'."""
     if month_day:
         return f"ngày {month_day} hằng tháng" + (" (tháng thiếu ngày này thì ngày cuối tháng)" if month_day > 28 else "")
-    names = long_names or ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
-    days = ", ".join(names[d] for d in sorted(set(weekdays)))
+    days = ", ".join(WEEKDAY_LONG[d] for d in sorted(set(weekdays)))
     if every_weeks <= 1:
         return days
     return f"{days}, " + ("cách tuần" if every_weeks == 2 else f"{every_weeks} tuần một lần")

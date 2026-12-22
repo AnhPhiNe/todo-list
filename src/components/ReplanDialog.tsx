@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { currentGoogleBusy, refreshConnectedCalendar, useGoogleCalendar } from '../lib/googleCalendar';
 import { planDayChanges, suggestNextDay, type DayMove } from '../lib/replan';
-import { fmtClock, nowMinutes, today, fmtStamp } from '../lib/time';
+import { fmtClock, nowMinutes, today } from '../lib/time';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { workspaceAccount } from '../store/workspace';
@@ -10,27 +9,17 @@ import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/Button';
 import './replan.css';
 
-const GOOGLE_WARNING = 'Không đọc được Google Calendar, Nhịp xếp lại không tính giờ bận Google.';
-
-/** Google lỗi thì vẫn xếp lại được, chỉ là không biết giờ bận Google (busy rỗng). */
-function plan(date: string, ignoreGoogle: boolean) {
-  return planDayChanges(useStore.getState().data, ignoreGoogle ? [] : currentGoogleBusy(), date, date === today() ? nowMinutes() : 0);
-}
-
-function calendarFailure(owner: string | null) {
-  const calendar = useGoogleCalendar.getState();
-  return owner && calendar.ownerId === owner && calendar.status !== 'ready'
-    ? calendar.error ?? 'Chưa cập nhật được lịch Google.' : null;
+function plan(date: string) {
+  return planDayChanges(useStore.getState().data, date, date === today() ? nowMinutes() : 0);
 }
 
 function matches(a: DayMove, b?: DayMove) {
-  return b && a.id === b.id && a.from === b.from && a.to === b.to && a.duration === b.duration && a.title === b.title && a.reason === b.reason;
+  return b && a.id === b.id && a.from === b.from && a.to === b.to && a.duration === b.duration && a.title === b.title;
 }
 
 export function ReplanDialog({ date, onClose }: { date: string; onClose: () => void }) {
   const [manual, setManual] = useState<{ id: string; date: string; start?: number } | null>(null);
   const owner = useAuth((s) => s.user?.id ?? null);
-  const updatedAt = useGoogleCalendar((s) => owner && owner === s.ownerId ? s.updatedAt : null);
   const initialOwner = useRef(owner).current;
   const editing = owner === initialOwner ? manual : null;
   const mounted = useRef(false);
@@ -39,44 +28,33 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [degraded, setDegraded] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     mounted.current = true;
-    let current = true;
-    setBusy(true);
     setError('');
-    void refreshConnectedCalendar().then(() => {
-      if (!current || initialOwner !== (useAuth.getState().user?.id ?? null)) return;
-      const problem = calendarFailure(initialOwner);
-      setDegraded(Boolean(problem));
-      const next = plan(date, Boolean(problem));
+    if (initialOwner === (useAuth.getState().user?.id ?? null)) {
+      const next = plan(date);
       setMoves(next);
       setSelected(new Set(next.filter((m) => m.to !== null).map((m) => m.id)));
       setBusy(false);
-    });
-    return () => { mounted.current = false; current = false; };
+    }
+    return () => { mounted.current = false; };
   }, [attempt, date, initialOwner]);
 
-  const apply = async () => {
-    setBusy(true);
-    await refreshConnectedCalendar();
+  const apply = () => {
     if (!mounted.current) return;
     if (initialOwner !== (useAuth.getState().user?.id ?? null) || workspaceAccount() !== initialOwner || date < today()) {
       setError('Ngày hoặc tài khoản đã thay đổi. Hãy mở lại lịch.');
       setBusy(false);
       return;
     }
-    const problem = calendarFailure(owner);
-    setDegraded(Boolean(problem));
-    const next = plan(date, Boolean(problem));
+    const next = plan(date);
     const chosen = moves.filter((m) => selected.has(m.id) && m.to !== null);
     if (!chosen.every((m) => matches(m, next.find((item) => item.id === m.id)))) {
       setNotice('Lịch vừa thay đổi. Hãy xem lại các giờ được đề xuất.');
       setMoves(next);
       setSelected(new Set(next.filter((m) => selected.has(m.id) && m.to !== null).map((m) => m.id)));
-      setBusy(false);
       return;
     }
     const starts = new Map(chosen.map((m) => [m.id, m.to!]));
@@ -89,8 +67,8 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
   const ready = moves.filter((move): move is DayMove & { to: number } => move.to !== null);
   const unplaced = moves.filter((move) => move.to === null);
   const range = (start: number, duration: number) => `${fmtClock(start)}–${fmtClock(start + duration)}`;
-  const nextDay = !degraded && date === today()
-    ? suggestNextDay(useStore.getState().data, currentGoogleBusy(), date, nowMinutes(), new Set(unplaced.map((m) => m.id)))
+  const nextDay = date === today()
+    ? suggestNextDay(useStore.getState().data, date, nowMinutes(), new Set(unplaced.map((m) => m.id)))
     : null;
   if (editing) {
     return <TaskForm taskId={editing.id}
@@ -105,22 +83,17 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
   };
   const ok = owner === initialOwner && !busy && !error;
   const footer = ok && ready.length > 0
-    ? <Button className="rp-go" disabled={!selected.size} onClick={() => void apply()}>
+    ? <Button className="rp-go" disabled={!selected.size} onClick={apply}>
         {selected.size ? `Dời ${selected.size} việc` : 'Chọn việc cần dời'}
       </Button>
     : undefined;
   return <Sheet open onClose={onClose} title={title} mid={480} className="rp" footer={footer}>
-    {updatedAt && owner === initialOwner && <p className="rp-note">Lịch Google cập nhật {fmtStamp(updatedAt)}</p>}
     {owner !== initialOwner ? <p role="alert" className="rp-note">Tài khoản đã thay đổi. Hãy mở lại lịch.</p>
     : busy ? <p role="status" className="rp-note">Đang kiểm tra lịch…</p>
     : error ? <div className="rp-warn" role="alert"><p>{error}</p><Button variant="text" onClick={() => setAttempt((n) => n + 1)}>Thử lại</Button></div>
     : <>
-      {degraded && <div className="rp-warn" role="alert">
-        <p>{GOOGLE_WARNING}</p>
-        <Button variant="text" onClick={() => setAttempt((n) => n + 1)}>Thử đọc lại Google</Button>
-      </div>}
       {notice && <p role="status" className="rp-note">{notice}</p>}
-      {!moves.length && <p className="rp-note">{degraded ? 'Không có việc đã lỡ trong ngày này.' : 'Không có việc đã lỡ hoặc trùng giờ bận trong ngày này.'}</p>}
+      {!moves.length && <p className="rp-note">Không có việc đã lỡ trong ngày này.</p>}
       {ready.length > 0 && <section aria-labelledby="replan-ready" className="rp-sec">
         <h3 id="replan-ready" className="rp-h">Dời vào giờ trống hôm nay</h3>
         <ul className="rp-list">

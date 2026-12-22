@@ -1,9 +1,9 @@
 """Khả năng 4: xếp nhiều việc qua nhiều ngày, sắp xếp lại khi lỡ kế hoạch. CN 22/11/2026 14:30, giờ vàng 10:00–12:00."""
 
-from app.graph import guard_ops
+from app.guard import guard_ops
 from app.schemas import Op, Task
 from app.tools import MAX_OPS, Ctx, run_tool
-from app.week import HARD_DAY_CAP, golden_window
+from app.tools.week import HARD_DAY_CAP, golden_window
 
 T, M = "2026-11-22", "2026-11-23"
 
@@ -18,12 +18,10 @@ def by_id(r):
     return {p["id"]: p for p in r["placed"]}
 
 
-def test_xem_thu_hai_phuong_an_khong_tao_the(snap):
-    for style in ("compact", "spread"):
-        cx, result = plan(snap, task_ids=["t2", "t3"], preview_only=True, style=style)
-        assert result["preview_only"]
-        assert result["placed"] and all("end" in row and "op_id" not in row for row in result["placed"])
-        assert not cx.ops
+def test_khong_con_so_sanh_hai_phuong_an():
+    from app.tools.week import WeekPlanArgs
+
+    assert not {"preview_only", "style"} & set(WeekPlanArgs.model_fields)
 
 
 def test_gio_vang_tinh_tu_du_lieu(snap):
@@ -148,8 +146,7 @@ def test_de_xuat_sau_han_mang_co_va_ghi_chu(snap):
 
 def test_ke_hoach_tuan_tim_trong_khung_nguoi_dung_noi(snap):
     cx = Ctx(snap=snap)
-    run_tool(cx, "resolve_when", {"days_ahead": 1, "period": "toi", "apply_to_day": True})
-    r = run_tool(cx, "propose_week_plan", {"date_from": M, "date_to": M, "task_ids": ["t6", "t8"]})
+    r = run_tool(cx, "propose_week_plan", {"date_from": M, "date_to": M, "task_ids": ["t6", "t8"], "period": "toi"})
     assert len(r["placed"]) == 2 and all(p["start"] >= "18:00" for p in r["placed"])
 
 
@@ -202,7 +199,7 @@ def test_gio_vang_gioi_han_trong_luoi_va_tai_tuan_khong_tru_trung(snap):
     )
     snap2 = snap.model_copy(update={"memories": [busy_mem]})
     r = run_tool(Ctx(snap=snap2), "get_week_load", {"date_from": T, "days": 1})
-    assert base_free == 570 and r["days"][0]["free_minutes"] == base_free - 30
+    assert base_free == 1170 and r["days"][0]["free_minutes"] == base_free - 30
 
 
 def test_ke_hoach_tuan_rai_buoi_va_chua_khoang_tho(snap):
@@ -234,3 +231,28 @@ def test_ke_hoach_tuan_van_xep_sat_khi_lich_day(snap):
     clean_snap = snap.model_copy(update={"tasks": clean_tasks})
     _, r = plan(clean_snap, date_from=day, date_to=day, task_ids=["fit"], period="sang", use_golden=False)
     assert [p["start"] for p in r["placed"]] == ["10:00"]
+
+
+def test_ke_hoach_tuan_khong_xep_sau_han_hay_ngay_nghi_ma_chi_sang_propose_schedule(snap):
+    """Kế hoạch tuần (Trợ lý tự chọn) luôn theo hạn chót và ngày nghỉ đã nhớ; việc bị loại vì hai lý do đó kèm ghi chú: người
+    dùng gọi đích danh việc kèm ngày thì propose_schedule (mang cờ) chứ không phải kế hoạch tuần."""
+    from app.schemas import Memory, Rule
+
+    _, late = plan(snap, date_from="2026-11-26", date_to="2026-11-26", task_ids=["t2"])
+    assert "t2" not in by_id(late) and "user_date_note" in late
+    assert any(u["id"] == "t2" and "hạn" in u["reason"] for u in late["unplaced"])
+    cx = Ctx(snap=snap)
+    r = run_tool(cx, "propose_schedule", {"task_id": "t2", "date": "2026-11-26", "start": "09:00"})
+    assert r["ok"] and cx.ops[0].args["after_due"] == "2026-11-24"
+
+    snap.memories.append(Memory(id="m9", text="Thứ 7 nghỉ", kind="rule", rule=Rule(type="day_off", days=["t7"])))
+    sat = "2026-11-28"
+    _, off = plan(snap, date_from=sat, date_to=sat, task_ids=["t7"])
+    assert "t7" not in by_id(off) and "user_date_note" in off
+    cx = Ctx(snap=snap)
+    r = run_tool(cx, "propose_schedule", {"task_id": "t7", "date": sat, "start": "09:00"})
+    assert r["ok"]
+    kept, _ = guard_ops(cx.snap, cx.ops)
+    assert kept and kept[0].args["breaks_rule"] == "Thứ 7 nghỉ"
+    _, ok = plan(snap, task_ids=["t4"])
+    assert "user_date_note" not in ok

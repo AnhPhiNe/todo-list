@@ -1,4 +1,4 @@
-"""Xác thực Supabase JWT và kiểm tra/trừ lượt dùng thử AI atomic phía server.
+"""Xác thực Supabase JWT và đọc, giữ chỗ, đối soát lượt Trợ lý qua các hàm SQL phía máy chủ.
 
 Không bao giờ ghi IP thô, device ID thô hay access token vào log.
 """
@@ -54,14 +54,13 @@ _token_cache: dict[str, tuple[VerifiedUser, float]] = {}
 @dataclass(frozen=True)
 class VerifiedUser:
     user_id: str
-    email: str | None = None
 
 
 @dataclass(frozen=True)
 class QuotaInfo:
-    """Lượt Trợ lý của một tài khoản. `credits` là lượt thử (kể cả lượt tặng), `paid_credits` là lượt mua bằng mã.
-
-    `used` đếm mọi lượt đã dùng; còn lại = credits + paid_credits - used (không âm), lượt thử dùng trước.
+    """Lượt Trợ lý của một tài khoản. `daily_limit` lượt miễn phí mỗi ngày (`daily_used` đã dùng hôm nay), dùng trước.
+    Hết lượt ngày thì tới kho cũ: `credits` lượt thử trọn đời cũ, `paid_credits` lượt mua bằng mã, `used` đếm lượt đã trừ
+    vào kho cũ. Còn lại = lượt ngày còn + kho cũ còn (không âm). DB cũ chưa có lượt ngày thì daily_limit = 0.
     """
 
     plan: str
@@ -70,9 +69,11 @@ class QuotaInfo:
     remaining: int
     trial_exempt: bool = False
     paid_credits: int = 0
+    daily_limit: int = 0
+    daily_used: int = 0
 
     def to_dict(self) -> dict[str, str | int | bool]:
-        return {
+        out: dict[str, str | int | bool] = {
             "plan": self.plan,
             "credits": self.credits,
             "paid_credits": self.paid_credits,
@@ -80,6 +81,9 @@ class QuotaInfo:
             "remaining": self.remaining,
             "trial_exempt": self.trial_exempt,
         }
+        if self.daily_limit:
+            out |= {"daily_limit": self.daily_limit, "daily_used": self.daily_used}
+        return out
 
 
 @dataclass(frozen=True)
@@ -138,7 +142,7 @@ def _service_headers(settings: Settings) -> dict[str, str]:
         "apikey": key,
         "Content-Type": "application/json",
     }
-    # The Supabase gateway translates secret API keys from the apikey header.
+    # khóa sb_secret_ chỉ gửi ở header apikey, cổng Supabase tự đổi sang quyền tương ứng
     if not key.startswith("sb_secret_"):
         headers["Authorization"] = f"Bearer {key}"
     return headers
@@ -191,7 +195,7 @@ async def verify_user_token(token: str, settings: Settings) -> VerifiedUser | No
     if settings.beta and (not is_google or not data.get("email_confirmed_at")):
         return None
 
-    user = VerifiedUser(user_id=uid, email=data.get("email") if isinstance(data.get("email"), str) else None)
+    user = VerifiedUser(user_id=uid)
     if len(_token_cache) >= _TOKEN_CACHE_MAX:
         # Dọn các mục hết hạn trước; nếu vẫn đầy thì bỏ bớt mục cũ nhất
         expired = [k for k, (_, exp) in _token_cache.items() if exp <= now]
@@ -221,47 +225,53 @@ def _read_quota(data: object) -> QuotaInfo | None:
     if plan not in ("free", "pro") or any(type(n) is not int or n < 0 for n in (credits, used, paid)):
         return None
     exempt = data.get("trial_exempt") is True
+    # Lượt ngày (từ migration 20261221090000): thiếu hay sai kiểu thì coi như DB cũ, không có lượt ngày.
+    limit, daily = data.get("daily_limit", 0), data.get("daily_used", 0)
+    if type(limit) is not int or type(daily) is not int or limit < 0 or daily < 0:
+        limit = daily = 0
+    daily = min(daily, limit)
     return QuotaInfo(
         plan=plan,
         credits=credits,
         used=used,
-        remaining=999 if exempt or plan == "pro" else max(0, credits + paid - used),
+        remaining=999 if exempt or plan == "pro" else (limit - daily) + max(0, credits + paid - used),
         trial_exempt=exempt,
         paid_credits=paid,
+        daily_limit=limit,
+        daily_used=daily,
+    )
+
+
+def _new_account_quota(settings: Settings) -> QuotaInfo:
+    """Tài khoản chưa có hồ sơ: đủ lượt ngày, kho cũ theo mặc định."""
+    return QuotaInfo(
+        "free",
+        settings.free_ai_credits,
+        0,
+        settings.free_daily_turns + settings.free_ai_credits,
+        daily_limit=settings.free_daily_turns,
     )
 
 
 async def get_user_quota(user_id: str, settings: Settings) -> QuotaInfo:
-    """Đọc số lượt AI hiện tại của tài khoản từ bảng profiles."""
+    """Đọc số lượt AI hiện tại của tài khoản bằng hàm SQL get_beta_ai_quota."""
     if not settings.supabase_url or not settings.supabase_service_role_key:
         raise AuthUnavailable()
-
-    url = f"{_base_url(settings)}/rest/v1/profiles"
-    params = {"user_id": f"eq.{user_id}", "select": "plan,ai_credits,ai_paid_credits,ai_used,ai_trial_exempt"}
     try:
         async with _client() as client:
-            resp = await client.get(url, headers=_service_headers(settings), params=params)
+            resp = await client.post(
+                f"{_base_url(settings)}/rest/v1/rpc/get_beta_ai_quota",
+                headers=_service_headers(settings),
+                json={"p_user_id": user_id},
+            )
         resp.raise_for_status()
-        rows = resp.json()
+        data = resp.json()
     except (httpx.HTTPError, ValueError) as exc:
-        log.warning("supabase_quota_read_err err=%s", type(exc).__name__)
+        log.warning("supabase_quota_rpc_err err=%s", type(exc).__name__)
         raise AuthUnavailable() from exc
-    if not isinstance(rows, list):
-        raise AuthUnavailable()
-    if not rows:
-        return QuotaInfo("free", settings.free_ai_credits, 0, settings.free_ai_credits)
-    row = rows[0]
-    if not isinstance(row, dict):
-        raise AuthUnavailable()
-    quota = _read_quota(
-        {
-            "plan": row.get("plan"),
-            "credits": row.get("ai_credits"),
-            "paid_credits": row.get("ai_paid_credits"),
-            "used": row.get("ai_used"),
-            "trial_exempt": row.get("ai_trial_exempt"),
-        }
-    )
+    if data is None:  # chưa có hồ sơ
+        return _new_account_quota(settings)
+    quota = _read_quota(data)
     if not quota:
         raise AuthUnavailable()
     return quota
@@ -290,10 +300,8 @@ def _ticket_payload(ticket: TurnTicket) -> dict[str, str]:
     return {"p_user_id": ticket.user_id, "p_request_id": ticket.request_id, "p_lease_id": ticket.lease_id}
 
 
-async def reserve_turn(
-    ticket: TurnTicket, device_hash: str, ip_hash: str, reserved_micros: int, settings: Settings, *, credits: int = 1
-) -> ConsumeResult:
-    """Giữ chỗ một lượt. `credits`: số lượt trừ (lượt có ảnh là 2; DB chỉ trừ tối đa số lượt còn lại)."""
+async def reserve_turn(ticket: TurnTicket, device_hash: str, ip_hash: str, reserved_micros: int, settings: Settings) -> ConsumeResult:
+    """Giữ chỗ một lượt (trừ một lượt)."""
     payload: dict[str, object] = {
         **_ticket_payload(ticket),
         "p_device_hash": device_hash,
@@ -302,9 +310,6 @@ async def reserve_turn(
         "p_max_accounts_per_device": settings.max_accounts_per_device,
         "p_ip_daily_limit": settings.ip_daily_ai_limit,
     }
-    # chỉ gửi khi khác 1: DB chưa có migration image_turn_credits vẫn nhận lượt thường như cũ
-    if credits != 1:
-        payload["p_credits"] = credits
     data = await _budget_rpc("reserve_beta_ai_turn", payload, settings)
     if not isinstance(data, dict):
         return ConsumeResult(False, "unavailable")
@@ -317,7 +322,7 @@ async def reserve_turn(
 
 async def extend_turn(ticket: TurnTicket, extra_micros: int, settings: Settings) -> bool:
     """Xin thêm dự trù cho một bước model. Không xác nhận được (từ chối, lỗi mạng) thì coi như bị từ chối."""
-    # Allocate once outside the RPC retry loop.
+    # tạo mã bước một lần, ngoài vòng thử lại, để gọi lại không giữ chỗ hai lần
     payload = {**_ticket_payload(ticket), "p_extra_micros": extra_micros, "p_step_id": str(uuid.uuid4())}
     data = await _budget_rpc("extend_beta_ai_turn_once", payload, settings)
     if isinstance(data, dict) and data.get("ok") is True:

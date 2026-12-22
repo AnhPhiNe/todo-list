@@ -9,8 +9,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
-
-from .images import validate_image_data_url
+from pydantic.json_schema import SkipJsonSchema
 
 DATE = r"^\d{4}-\d{2}-\d{2}$"
 MAX_MEMORIES = 30  # trần số điều Nhịp nhớ, khớp MAX_MEMORIES của app
@@ -60,7 +59,6 @@ class Task(Camel):
     due_time: int | None = Field(default=None, ge=0, le=1439)
     urgent: bool | None = None
     created_at: str | None = None
-    done_at: str | None = None
     habit_id: str | None = None
     repeat_series_id: str | None = None
     repeat_on: IsoDate | None = None
@@ -113,7 +111,6 @@ class Goal(Camel):
     id: str
     title: str
     label_id: str
-    done_when: str | None = None
     due: str | None = None
     done: bool | None = None
     milestones: list[Milestone] = Field(default_factory=list)
@@ -144,14 +141,14 @@ class Rule(Camel):
 
 
 class Memory(Camel):
+    """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
+
     source: str | None = None
     valid_from: IsoDate | None = None
     valid_until: IsoDate | None = None
     label_id: str | None = None
-    alias: str | None = Field(None, max_length=60)
-    task_id: str | None = None
-    """Một điều Nhịp nhớ về người dùng. Người dùng đã duyệt khi ghi, xem và xóa được trong Cài đặt."""
-
+    # sở thích buổi người dùng chọn sau một thẻ xếp lịch (source schedule_feedback)
+    period: Literal["sang", "chieu", "toi"] | None = None
     id: str
     text: str = Field(min_length=1, max_length=200)
     kind: Literal["rule", "pref"] = "pref"
@@ -212,7 +209,7 @@ class Snapshot(Camel):
     """Ảnh chụp dữ liệu tối thiểu trình duyệt gửi kèm mỗi câu hỏi. Không có Nhật ký."""
 
     version: str
-    omitted: dict[Literal["tasks", "externalBusy", "series", "focus", "habits", "goals", "labels"], int] = Field(default_factory=dict)
+    omitted: dict[Literal["tasks", "series", "focus", "habits", "goals", "labels"], int] = Field(default_factory=dict)
     additional_busy: list[BusyBlock] = Field(default_factory=list, max_length=500)
     covered_dates: list[IsoDate] = Field(default_factory=list, max_length=15)
     incomplete_calendar: bool = False
@@ -226,7 +223,6 @@ class Snapshot(Camel):
     focus: list[FocusSession] = Field(default_factory=list, max_length=1000)
     settings: SnapshotSettings = Field(default_factory=SnapshotSettings)
     memories: list[Memory] = Field(default_factory=list)
-    external_busy: list[BusyBlock] = Field(default_factory=list, max_length=500)
     task_series: list[TaskSeries] = Field(default_factory=list, max_length=128)
     supports_series: bool = False
     supports_task_removal_actions: bool = False
@@ -239,7 +235,7 @@ class Snapshot(Camel):
     supports_series_skip: bool = False
     # app tạo được nhãn mới khi áp đề xuất thêm việc / chuỗi (new_label)
     supports_new_label: bool = False
-    # app lưu được phạm vi ghi nhớ (valid_from, valid_until, label_id) và biệt danh (alias, task_id). App cũ bỏ các trường
+    # app lưu được phạm vi ghi nhớ (valid_from, valid_until, label_id). App cũ bỏ các trường
     # này khi lưu: luật "đến hết 13/12, chỉ nhãn Cá nhân" thành luật lâu dài mọi nhãn, nên không đề xuất chúng cho app cũ.
     supports_memory_scope: bool = False
     # app cũ không gửi: công cụ tự tính theo cùng công thức (bản dự phòng)
@@ -277,67 +273,25 @@ class Op(Camel):
     risk: Literal["low", "medium"] = "low"
 
 
-# The one action an assistant turn asked the user to confirm (confirm) or to complete (choose). intent is a
-# declare_requests item without id. The browser returns the record on that assistant turn while it is still open; a short
-# yes in the next turn binds only to it (graph.binding). No docstring: it would become the tool schema description.
-class ConfirmRecord(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    kind: Literal["confirm", "choose"]
-    intent: dict[str, Any] = Field(description="Mục declare_requests không id; choose: bỏ trống phần cần chọn")
-    options: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default_factory=list, max_length=4)
-    op_ids: list[str] = Field(default_factory=list, max_length=24)
-
-    @field_validator("intent")
-    @classmethod
-    def _request_shape(cls, v: dict[str, Any]) -> dict[str, Any]:
-        from .intent import record_intent  # schemas is imported by intent; resolve at call time
-
-        return record_intent(v)
-
-
 class ChatTurn(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(max_length=4000)
-    # Assistant turns only: the confirmation record of that turn while it is still open (no approved/dismissed card).
-    pending: ConfirmRecord | None = None
-
-    @field_validator("pending", mode="wrap")
-    @classmethod
-    def _drop_invalid_record(cls, v: Any, handler: Any) -> ConfirmRecord | None:
-        # A record that no longer validates (old client, edited data) binds nothing: the short reply stays unbound.
-        try:
-            return handler(v)
-        except ValueError:
-            return None
-
-    @model_validator(mode="after")
-    def _assistant_only(self) -> ChatTurn:
-        if self.pending is not None and self.role != "assistant":
-            raise ValueError("Chỉ lượt của Trợ lý mới có câu hỏi chờ xác nhận.")
-        return self
+    # App bản v26–v28 còn gửi `pending` (bản ghi câu hỏi chờ xác nhận): trường lạ, pydantic bỏ qua.
 
 
 class ChatRequest(BaseModel):
     request_id: UUID | None = None
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(min_length=1, max_length=4000)  # khớp MAX_MESSAGE của src/lib/agentClient.ts
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
     snapshot: Snapshot
-    # Một ảnh gửi kèm (data URL JPEG/PNG/WebP, đã nén ở trình duyệt). Kiểm chặt ở app/images.py trước khi giữ chỗ lượt.
-    image: str | None = None
+    # App bản cũ (trước v29.3) còn gửi kèm ảnh: chỉ nhận để từ chối rõ ràng trước khi giữ chỗ lượt; không bao giờ tới mô hình.
+    image: SkipJsonSchema[Any] = Field(None, exclude=True)
 
     @field_validator("message")
     @classmethod
     def _not_blank(cls, v: str) -> str:
         if not v.strip():
             raise ValueError("Câu hỏi không được để trống.")
-        return v
-
-    @field_validator("image")
-    @classmethod
-    def _valid_image(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        validate_image_data_url(v)
         return v
 
 

@@ -4,11 +4,14 @@ import json
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.graph import _BASE_REQUEST_BYTES, _msg_bytes, bound_schemas, build_graph, final_text, guard_ops, prompt_messages, schema_budget
-from app.llm import ScriptedModel
+from app.graph import build_graph
+from app.guard import guard_ops
+from app.history import final_text
+from app.messages import _BASE_REQUEST_BYTES, _msg_bytes, bound_schemas, prompt_messages, schema_budget
 from app.prompts import STATIC
 from app.schemas import Label, Snapshot, Task, TaskSeries
 from app.tools import MAX_OPS, Ctx, check_slot, run_tool
+from tests.scripted_model import ScriptedModel
 
 TODAY = "2026-11-22"  # Chủ nhật
 MAX_INPUT = 90_000  # MAX_MODEL_INPUT_BYTES trên Space, như tests/test_v17_timetable.py
@@ -259,8 +262,8 @@ def test_doi_ca_thoi_khoa_bieu_mot_vong_vua_dau_vao():
     margin = MAX_INPUT - used
     print(f"v20 bulk 13 series: used {used} B, margin {margin} B")
     assert margin > 20_000
-    production = schema_budget(bound_schemas(True))
-    actual = prompt_messages(snap, msgs, max_input_bytes=MAX_INPUT, require_intent=True, extra_bytes=production - _BASE_REQUEST_BYTES)
+    production = schema_budget(bound_schemas())
+    actual = prompt_messages(snap, msgs, max_input_bytes=MAX_INPUT, extra_bytes=production - _BASE_REQUEST_BYTES)
     assert not any('"truncated"' in m.content for m in actual if isinstance(m, ToolMessage))
     assert MAX_INPUT - production - sum(_msg_bytes(m) for m in actual) > 20_000
 
@@ -304,8 +307,8 @@ async def test_xoa_toan_bo_lich_day_chi_de_xuat_dung_13_chuoi():
 
 
 def test_loi_nhac_v20():
-    assert "propose_update_series" in STATIC and "series_only=true" in STATIC and "stop=true" in STATIC
-    assert "liệt kê ứng viên và hỏi" in STATIC
+    assert "propose_update_series" in STATIC and "series_only=true" in STATIC and "dừng hay xóa chuỗi" in STATIC
+    assert "Chưa chắc chuỗi nào thuộc yêu cầu thì liệt kê và hỏi" in STATIC
 
 
 # ------------------------------------------------------------------ ô tùy chọn để trống

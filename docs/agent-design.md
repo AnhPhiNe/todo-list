@@ -1,5 +1,7 @@
 # Trợ lý Nhịp: bản thiết kế Agent (v1)
 
+> **Tài liệu lưu trữ.** Đây là bản thiết kế viết trước và trong lúc làm đợt đầu (tháng 11/2026). Mục tiêu và nguyên tắc vẫn đúng; tên công cụ, mô hình, khung giờ và số đo thì đã đổi. Hiện trạng ở [agent/README.md](../agent/README.md), thay đổi theo từng bản ở [agent/PROMPT_HISTORY.md](../agent/PROMPT_HISTORY.md).
+
 Mục tiêu kép: (1) một Agent thật sự giúp người dùng Nhịp sắp xếp ngày; (2) một dự án đáng đưa vào CV AI Engineer Intern: có công cụ, có vòng lặp Agent, có người duyệt trước khi ghi, có đánh giá bằng số liệu.
 
 ## 1. Agent làm gì: chín khả năng, ba đợt

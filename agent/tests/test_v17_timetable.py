@@ -4,7 +4,7 @@ import json
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.graph import _msg_bytes, prompt_messages
+from app.messages import _msg_bytes, prompt_messages
 from app.tools import MAX_OPS, Ctx, run_tool
 
 # (tên, các thứ, giờ bắt đầu): thứ 2 = 0. Cùng lớp cùng giờ ở nhiều thứ đã gộp thành một chuỗi.

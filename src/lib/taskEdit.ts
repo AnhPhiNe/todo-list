@@ -1,5 +1,5 @@
 import { MAX_DURATION } from './agentOps';
-import { busyEventsOn, eventsOf, GRID_START, overlaps, type BusyBlock, type Ev } from './calendar';
+import { eventsOf, GRID_START, overlaps, type Ev } from './calendar';
 import { fmtClock, fromIso, parseClock, toIso } from './time';
 import { createSeries, dayOfMonth, firstRepeatDate, seriesMonthDay, seriesOccursOn, setSeriesRemind, updateSeriesFrom, validRemind, type SeriesChange } from '../store/repeat';
 import { makeId } from '../store/seed';
@@ -314,12 +314,11 @@ export function saveTaskEdit(
   });
 }
 
-/** Các việc (gồm cả buổi lặp chưa mở trên lịch và giờ bận Google) trùng với khoảng giờ sắp lưu, không tính chính việc này. */
+/** Các việc (gồm cả buổi lặp chưa mở trên lịch) trùng với khoảng giờ sắp lưu, không tính chính việc này. */
 export function clashesFor(
   taskId: string,
   placed: { date: string; start: number; duration: number },
   tasks: Task[],
-  busy: readonly BusyBlock[] = [],
   taskSeries: readonly TaskSeries[] = [],
 ): Ev[] {
   const occupiedSeries = new Set<string>();
@@ -334,6 +333,6 @@ export function clashesFor(
     if (occupiedSeries.has(s.id) || materializedIds.has(vid) || vid === taskId || s.start === undefined || !seriesOccursOn(s, placed.date)) continue;
     virtual.push({ id: vid, title: s.title, labelId: s.labelId, date: placed.date, start: s.start, duration: s.duration, done: false });
   }
-  const others = [...eventsOf(tasks, placed.date), ...virtual, ...busyEventsOn(busy, placed.date)].filter((e) => e.id !== taskId && !e.done);
+  const others = [...eventsOf(tasks, placed.date), ...virtual].filter((e) => e.id !== taskId && !e.done);
   return others.filter((e) => overlaps(e, placed));
 }

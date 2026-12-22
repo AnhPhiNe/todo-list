@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useMedia } from '../../lib/useMedia';
 import { createPortal } from 'react-dom';
 import { TaskForm } from '../../components/task-form/TaskForm';
-import { GoogleBusyNotice } from '../../components/GoogleBusyNotice';
 import { Icon } from '../../components/Icon';
 import { QUICK_PLAN_LABEL, SCHEDULE_LABEL, UNSCHEDULED_TITLE } from '../../lib/labels';
 import { fmtClock, fmtDuration, fromIso, WEEKDAY_LONG, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
@@ -375,7 +374,6 @@ export function LichView() {
           <MoreMenu L={L} />
         </div>
       </header>
-      <GoogleBusyNotice date={selDay} blocks={L.busyBlocks} />
       {!mobile ? <NowText L={L} /> : view !== 'm' && L.live.length > 1 ? <NowText L={L} /> : null}
       {dayOver && (
         <button type="button" className="nt over" onClick={() => api.setSheet({ k: 'lighten', date: selDay })}>

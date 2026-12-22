@@ -33,9 +33,9 @@ it('xóa tài khoản: không gọi máy chủ khi chưa đăng nhập, báo l�
   expect(offline.error).toContain('chưa bị xóa');
 });
 
-it('lý do từ chối hết suất dùng thử có câu thân thiện khi máy chủ không kèm lời giải thích', async () => {
+it('lý do từ chối hết suất người dùng mới có câu thân thiện khi máy chủ không kèm lời giải thích', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code: 'trial_full' }, { status: 429 })));
   const events = [];
   for await (const ev of chat('Xếp lịch', [], {} as AgentSnapshot, 'req1')) events.push(ev);
-  expect(events).toMatchObject([{ type: 'error', code: 'trial_full', message: expect.stringContaining('hết suất dùng thử') }]);
+  expect(events).toMatchObject([{ type: 'error', code: 'trial_full', message: expect.stringContaining('nhận đủ người dùng mới') }]);
 });

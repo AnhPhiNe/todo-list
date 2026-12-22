@@ -8,7 +8,6 @@ import { CANH_LIST, canhGhiDe, canhHienTai, hieuUngCuaSettings, type HieuUng } f
 import { greetingName } from '../../lib/greetingName';
 import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays } from '../../lib/time';
 import { parseQuickAdd } from '../../lib/quickadd';
-import { currentGoogleBusy } from '../../lib/googleCalendar';
 import { fmtHm, type DayTask } from '../../lib/todayState';
 import { isLive } from '../../lib/todayState';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
@@ -178,13 +177,13 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     const st = useStore.getState();
     const r = parseQuickAdd(text, { today: m.today, labels: st.data.labels, now: m.now });
     if (!r.title) return;
-    const at = slotToday(st.data.tasks, m.today, m.now, r.duration ?? 30, currentGoogleBusy());
+    const at = slotToday(st.data.tasks, m.today, m.now, r.duration ?? 30);
     if (st.addQuickTask(r, m.today, at ?? undefined)) showBar('Đã thêm', r.title);
   };
   const planToday = () => {
     const st = useStore.getState();
     const inbox = st.data.tasks.filter((t) => t.status === 'inbox');
-    const plan = planIntoToday(inbox, st.data.tasks, m.today, m.now, currentGoogleBusy());
+    const plan = planIntoToday(inbox, st.data.tasks, m.today, m.now);
     if (!plan.placed) {
       st.say('Hôm nay không còn chỗ trống. Thử xếp sang ngày mai trong Hộp việc.');
       return;

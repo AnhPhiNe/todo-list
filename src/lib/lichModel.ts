@@ -2,7 +2,7 @@
  * Logic thuần của trang Lịch (khung trống, mực nước, việc bị lỡ, gợi ý giờ, đẩy việc sau xuống), dùng chung cho máy tính và điện thoại.
  * Không đọc kho dữ liệu: nhận việc và giờ hiện tại làm tham số để dễ kiểm thử.
  */
-import { CAP, busyEventsOn, clashes, eventsOf, overlaps, toEv, type BusyBlock, type Ev } from './calendar';
+import { CAP, clashes, eventsOf, overlaps, toEv, type Ev } from './calendar';
 import { isLiveAt, isPastAt } from './nextUp';
 import { freeSlots, type Slot } from './schedule';
 import { addDays, ceilTo, type IsoDate } from './time';
@@ -67,7 +67,6 @@ export interface PlaceOption {
 export function placeOptions(
   task: Pick<Task, 'id' | 'duration'> & { due?: IsoDate },
   tasks: readonly Task[],
-  busy: readonly BusyBlock[],
   today: IsoDate,
   now: number,
   max = 3,
@@ -76,7 +75,7 @@ export function placeOptions(
   for (let i = 0; i < 4; i++) {
     const date = addDays(today, i);
     if (task.due && date > task.due) break;
-    const evs = [...eventsOf(tasks.filter((t) => t.id !== task.id), date), ...busyEventsOn(busy, date)];
+    const evs = eventsOf(tasks.filter((t) => t.id !== task.id), date);
     const load = dayLoad(evs, date, today, now);
     if (load + task.duration > CAP + 60) continue;
     perDay.push(freeGaps(evs, date, today, now).filter((g) => g.end - g.start >= task.duration).map((g) => ({ date, start: g.start, dense: load + task.duration > CAP })));
@@ -118,14 +117,14 @@ export interface MovePatch {
  * Dời hết việc lỡ vào giờ trống đầu tiên hôm nay (không sớm hơn bây giờ); hết chỗ thì sang mai, hết chỗ nữa thì sang ngày kế.
  * Mỗi việc được xếp vào chỗ vừa tìm được nên hai việc không đè nhau.
  */
-export function rescuePlan(tasks: readonly Task[], busy: readonly BusyBlock[], today: IsoDate, now: number): MovePatch[] {
+export function rescuePlan(tasks: readonly Task[], today: IsoDate, now: number): MovePatch[] {
   const miss = missedList(tasks, today, now);
   const ids = new Set(miss.map((t) => t.id));
   const taken = new Map<IsoDate, Array<{ start: number; duration: number }>>();
   const blocksOn = (d: IsoDate) => {
     let list = taken.get(d);
     if (!list) {
-      list = [...eventsOf(tasks.filter((t) => !ids.has(t.id)), d), ...busyEventsOn(busy, d)];
+      list = eventsOf(tasks.filter((t) => !ids.has(t.id)), d);
       taken.set(d, list);
     }
     return list;
@@ -210,10 +209,10 @@ export function pushDownAt(tasks: readonly Task[], probe: { id: string; date: Is
 
 /**
  * Giờ mới cho các việc `ids` khi dời sang ngày `to` (Nhẹ bớt): lần lượt vào giờ trống đầu tiên của ngày đó,
- * tính cả việc đang có và lịch bận Google; hết chỗ thì giữ giờ cũ.
+ * tính cả việc đang có; hết chỗ thì giữ giờ cũ.
  */
-export function lightenSlots(ids: readonly string[], tasks: readonly Task[], busy: readonly BusyBlock[], to: IsoDate, today: IsoDate, now: number): Map<string, number> {
-  const taken: Array<{ start: number; duration: number }> = [...eventsOf(tasks as Task[], to), ...busyEventsOn(busy, to)];
+export function lightenSlots(ids: readonly string[], tasks: readonly Task[], to: IsoDate, today: IsoDate, now: number): Map<string, number> {
+  const taken: Array<{ start: number; duration: number }> = [...eventsOf(tasks as Task[], to)];
   const out = new Map<string, number>();
   for (const id of ids) {
     const t = tasks.find((x) => x.id === id);

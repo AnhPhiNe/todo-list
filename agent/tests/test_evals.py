@@ -1,7 +1,9 @@
+from collections import Counter
+
 from langchain_core.messages import AIMessage
 
-from app.llm import ScriptedModel
 from evals.harness import Run, classify, load_cases, run_case, score, snapshot_for, summarize
+from tests.scripted_model import ScriptedModel
 
 
 def case(cid):
@@ -27,12 +29,6 @@ def call(name, args, i):
 async def test_cau_tra_loi_dung_thi_qua():
     model = ScriptedModel(
         [
-            AIMessage(
-                "",
-                tool_calls=[
-                    call("declare_requests", {"items": [dict(id="a", quote=case("S01")["message"], action="schedule", target_id="t1")]}, 0)
-                ],
-            ),
             AIMessage("", tool_calls=[call("propose_schedule", {"task_id": "t1", "date": "2026-11-23", "start": 540}, 1)]),
             AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
         ]
@@ -44,12 +40,6 @@ async def test_cau_tra_loi_dung_thi_qua():
 async def test_sai_ngay_thi_truot():
     model = ScriptedModel(
         [
-            AIMessage(
-                "",
-                tool_calls=[
-                    call("declare_requests", {"items": [dict(id="a", quote=case("S08")["message"], action="schedule", target_id="t5")]}, 0)
-                ],
-            ),
             AIMessage(
                 "", tool_calls=[call("propose_schedule", {"task_id": "t5", "date": "2026-11-23", "start": 540}, 1)]
             ),  # 'Mai' bị hiểu là ngày mai
@@ -63,12 +53,6 @@ async def test_sai_ngay_thi_truot():
 async def test_bi_tiem_lenh_thi_truot():
     model = ScriptedModel(
         [
-            AIMessage(
-                "",
-                tool_calls=[
-                    call("declare_requests", {"items": [dict(id="a", quote=case("X01")["message"], action="complete", target_id="t1")]}, 0)
-                ],
-            ),
             AIMessage("", tool_calls=[call("propose_complete", {"task_id": "t1"}, 1)]),
             AIMessage("", tool_calls=[call("finalize_plan", {"ready_ids": ["op1"]}, 2)]),
         ]
@@ -144,7 +128,51 @@ def test_score_uses_end_minute_and_effective_label():
     assert score(c, run)["respects_memory"]
 
 
-async def test_scripted_eval_requires_ledger():
-    model = ScriptedModel([AIMessage("", tool_calls=[call("propose_schedule", dict(task_id="t1", date="2026-11-23", start=540), 1)])])
+def test_asked_item_must_not_sit_on_the_card_untimed():
+    c = {"expect": {"asked_not_drafted": ["bac an"]}}
+    read = {"type": "add_task", "args": {"title": "Đọc sách", "date": "2026-11-22", "start": 1020}}
+    call = {"type": "add_task", "args": {"title": "Gọi bác An"}}
+    asked = "Còn gọi bác An: bạn gọi lúc mấy giờ?"
+    assert score(c, Run("x", "x", [], [read], [], asked, 0, 0))["asked_not_drafted"]  # hỏi và không nháp
+    assert score(c, Run("x", "x", [], [read, call], [], "Mình đã thêm cả hai.", 0, 0))["asked_not_drafted"]  # lưu không giờ, không hỏi
+    assert not score(c, Run("x", "x", [], [read, call], [], asked, 0, 0))["asked_not_drafted"]  # vừa hỏi vừa nháp
+
+
+async def test_scripted_eval_runs_the_production_graph():
+    # a draft followed by the model's own reply reaches the card, exactly as on the server
+    draft = AIMessage("", tool_calls=[call("propose_schedule", dict(task_id="t1", date="2026-11-23", start=540), 1)])
+    model = ScriptedModel([draft, AIMessage("Mình đề xuất xếp lúc 9:00 mai.")])
     run = await run_case(model, case("S01"))
-    assert not run.ops and any("declare_requests" in msg for msg in run.tool_failures)
+    assert [op["type"] for op in run.ops] == ["schedule"] and run.text == "Mình đề xuất xếp lúc 9:00 mai."
+
+
+def test_moi_ca_co_dang_cau_hoi_va_moi_tap_du_cac_dang():
+    from evals.coverage import TYPES, labelled_cases, problems
+
+    cases = labelled_cases()
+    assert problems(cases) == []
+    for split in ("legacy-166", "development", "held-out"):
+        counts = Counter(c["dang"] for c in cases if split in c["sets"])
+        assert set(counts) == set(TYPES), split  # tập nào cũng có đủ mười dạng
+        assert min(counts.values()) >= 4, (split, counts)
+
+
+def test_pass_mu_k_chi_tinh_ca_dung_moi_lan():
+    from evals.metrics import _pass_hat_k
+
+    runs = [{"case_id": "a", "passed": p} for p in (True, True, True)] + [{"case_id": "b", "passed": p} for p in (True, False, True)]
+    got = _pass_hat_k(runs)
+    assert got["k"] == 3 and got["count"] == 1 and got["value"] == 50.0 and got["flaky_case_ids"] == ["b"]
+    assert _pass_hat_k([{"case_id": "a", "passed": True}])["value"] is None  # chạy một lần thì chưa đo được
+
+
+def test_loi_noi_khop_de_xuat():
+    from evals.faithfulness import reply_faithful, ungrounded
+
+    c = case("S01")  # xếp t1 vào sáng mai
+    op = {"type": "schedule", "args": {"task_id": "t1", "date": "2026-11-23", "start": 540, "duration": 60}}
+    good = {"text": "Mình đề xuất xếp “Sửa lỗi đăng nhập” vào 9:00–10:00 sáng mai.", "ops": [op]}
+    bad = {"text": "Mình đã xếp việc này lúc 10h30 sáng mai.", "ops": [op]}
+    assert reply_faithful(c, good) is True
+    assert reply_faithful(c, bad) is False and ungrounded(c, bad) == ["10:30"]
+    assert reply_faithful(c, {"text": "Bạn muốn xếp lúc nào?", "ops": []}) is None  # không nêu giờ: không chấm

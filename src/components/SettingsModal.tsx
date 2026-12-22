@@ -12,7 +12,6 @@ import { appDataSchema, type AppData } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
-import { GoogleCalendarSettings } from './GoogleCalendarSettings';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { MemorySection } from './MemorySection';
@@ -265,7 +264,6 @@ export function SettingsContent({
         <SyncActions buttonClass={btn} exportData={exportData} exportRemote={(snapshot) => exportSnapshot(snapshot, '-dong-bo')} />
         <div className="st-grp st-grp--cal">
           <h4>Kết nối</h4>
-          <GoogleCalendarSettings buttonClass={btn} />
         </div>
         {user && (
           <div className="st-tiles st-tiles--top">

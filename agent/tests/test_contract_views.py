@@ -39,13 +39,13 @@ def test_tro_ly_ra_dung_so_cua_app(with_views: bool) -> None:
     missed = run_tool(ctx, "get_missed", {"days": 14})["missed"]
     assert {(m["id"], m["date"]) for m in missed} == {(m["id"], m["date"]) for m in exp["missed"]}
 
-    habits = {h["id"]: h for h in run_tool(ctx, "get_habits", {})["habits"]}
+    habits = {h["id"]: h for h in run_tool(ctx, "get_review", {})["habits"]}
     for e in exp["habits"]:
         h = habits[e["id"]]
         got = (h["per_week"], h["done_today"], h["this_week"], h["rest_days_left_this_week"], h["streak_days"], h["rate_30_days_pct"])
         assert got == (e["perWeek"], e["doneToday"], e["thisWeek"], e["restLeft"], e["streak"], e["rate30"]), e["id"]
 
-    goals = {g["id"]: g for g in run_tool(ctx, "get_goals", {})["goals"]}
+    goals = {g["id"]: g for g in run_tool(ctx, "get_review", {})["goals"]}
     for e in exp["goals"]:
         g = goals[e["id"]]
         got = (g["progress_pct"], g["tasks_done"], g["tasks_total"], g["stages_done"], g["stages_total"], g["empty_stages"])

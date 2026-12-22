@@ -14,7 +14,7 @@ const blend = (a: Pal, b: Pal, f: number): Pal => ({
 });
 
 /** Bảng màu đom đóm theo phút trong ngày: trời xanh ban ngày, cam tím lúc chạng vạng, xanh đêm và đèn sáng rực ban đêm. */
-export function fireflyPalette(t: number) {
+function fireflyPalette(t: number) {
   const day = dayAt(t);
   const warm = Math.min(1, warmAt(t));
   const p = blend(blend(DAY, DUSK, warm), NIGHT, 1 - day);

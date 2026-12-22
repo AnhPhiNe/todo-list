@@ -5,11 +5,14 @@ from datetime import date, timedelta
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.graph import _BASE_REQUEST_BYTES, _msg_bytes, build_graph, final_text, guard_ops, prompt_messages
-from app.llm import ScriptedModel
+from app.graph import build_graph
+from app.guard import guard_ops
+from app.history import final_text
+from app.messages import _BASE_REQUEST_BYTES, _msg_bytes, prompt_messages
 from app.prompts import PROMPT_VERSION, STATIC
 from app.schemas import Task, TaskSeries
 from app.tools import MAX_OPS, Ctx, check_slot, run_tool
+from tests.scripted_model import ScriptedModel
 
 from .test_v20_series_update import MAX_INPUT, _bulk_round, call, other, snapshot, teaching
 
@@ -267,5 +270,5 @@ async def test_lich_day_nghi_tet_de_xuat_dung_cac_chuoi_co_buoi():
 
 
 def test_loi_nhac_v21():
-    assert PROMPT_VERSION == "v28.2"
+    assert PROMPT_VERSION == "v38"
     assert "skip_dates" in STATIC and "Không tự suy ngày lễ" in STATIC

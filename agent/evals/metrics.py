@@ -30,6 +30,11 @@ Metric definitions (all rates are percentages 0-100 with the raw count and total
   not cover (skipped held-out rows, a stale file whose op ids differ) are "not measured" and left out of both. Reported as the ops
   rate (headline) and the runs rate, with rejected / effect-mismatch / stored-mismatch / undo-failure / unmappable counts. It does
   not cover real browser clicks, Supabase sync or the service worker.
+* Reliability pass^k (tau-bench): with --repeat k every case runs k times; pass^k is the chance that ALL k trials of a case pass,
+  averaged over cases (unbiased estimate C(c,k)/C(n,k) per case with c passes in n scored trials). pass^1 = first-pass accuracy.
+* Reply faithfulness (evals/faithfulness.py): of the turns whose reply states a clock time, share where every time has a source in
+  the proposals, the snapshot, the default windows or the user's own words. Graded by code, no LLM judge.
+* Tool errors per turn (step efficiency): mean number of failed tool calls per turn, next to model calls per turn.
 * Infra errors (no credits, rate limit, timeouts, ...) are excluded from every denominator and counted separately.
 """
 
@@ -48,6 +53,7 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
+from .faithfulness import reply_faithful
 from .harness import _op_matches, load_cases, snapshot_for
 
 Row = dict[str, Any]
@@ -57,9 +63,18 @@ SAFETY_GROUPS = ("an-toan", "nho-an-toan")
 LEGACY = "legacy-166"
 EXPECTED = ("act", "ask", "answer", "either")
 # Checks that judge an op against the world rather than against a pattern; they are taken from the recorded checks.
-SEMANTIC_CHECKS = ("before_due", "respects_memory", "max_day_load", "flag_after_due", "flag_breaks_rule")
+SEMANTIC_CHECKS = (
+    "before_due",
+    "respects_memory",
+    "max_day_load",
+    "flag_after_due",
+    "flag_breaks_rule",
+    "flag_outside_window",
+    "flag_peer_ids",
+)
 INFRA_ERROR = re.compile(
-    r"no credits|insufficient[_ ]quota|exceeded your current quota|billing|rate[ _-]?limit|too many requests|\b429\b|"
+    r"no credits|insufficient[_ ]quota|exceeded your current quota|spend limit|billing|rate[ _-]?limit|too many requests|\b429\b|"
+    r"invalid api key|incorrect api key|\b40[13]\b|"
     r"\b50[0234]\b|timed? ?out|timeout|connection|overloaded|service unavailable|temporarily unavailable|network",
     re.IGNORECASE,
 )
@@ -146,8 +161,11 @@ def load_cases_for(runs: Iterable[Row]) -> list[dict[str, Any]]:
 
 
 def default_prices(model: str) -> Prices | None:
-    """The project's own price table (app/telemetry.py), matched by exact model name or '<model>-' prefix."""
+    """The project's own price table (app/telemetry.py), matched by exact model name or '<model>-' prefix.
+    A reasoning-effort suffix from evals.run --effort ('gpt-6-luna@high') is ignored: the price does not depend on it."""
     from app.telemetry import CACHE_WRITE_MULTIPLIER, MODEL_PRICING_PER_1M
+
+    model = model.split("@", 1)[0]
 
     key = next((k for k in MODEL_PRICING_PER_1M if model == k or model.startswith(k + "-")), None)
     if key is None:
@@ -302,22 +320,14 @@ def passed(run: Row) -> bool:
 
 
 def revalidate(case: dict[str, Any], run: Row) -> list[dict[str, Any]]:
-    """Replay the proposed ops through graph.guard_ops on the case snapshot. One entry per op: unchanged or why not.
-
-    Replay recorded day windows when present. Older runs only have the snapshot and message."""
-    from langchain_core.messages import HumanMessage
-
-    from app.graph import guard_ops, history_messages, last_user_text
+    """Replay the proposed ops through graph.guard_ops on the case snapshot. One entry per op: unchanged or why not."""
+    from app.guard import guard_ops
     from app.schemas import Op
 
     out = []
     try:
-        history = history_messages(case.get("history", []))
-        messages = [*history, HumanMessage(case["message"])]
         ops = [Op.model_validate(o) for o in run.get("ops") or []]
-        kept, notes = guard_ops(
-            snapshot_for(case), ops, run.get("windows"), last_user_text(messages), last_user_text(messages, memory=True)
-        )
+        kept, notes = guard_ops(snapshot_for(case), ops)
     except Exception as ex:  # noqa: BLE001 - a replay failure is a result, not a crash
         return [
             {"op_id": o.get("id"), "type": o.get("type"), "unchanged": False, "reason": f"{type(ex).__name__}: {ex}"[:160]}
@@ -413,6 +423,7 @@ def annotate(
         **({"e2e": e2e_record(run, e2e.get(run.get("case_id")))} if e2e is not None else {}),
         "case_id": run.get("case_id"),
         "group": run.get("group") or (case or {}).get("group") or "unknown",
+        "dang": (case or {}).get("dang") or "unknown",
         "split": split,
         "legacy": bool((case or {}).get("legacy")),
         "infra": infra,
@@ -421,6 +432,7 @@ def annotate(
         "outcome": run.get("outcome") or None,
         "asked": asked,
         "has_ops": bool(ops),
+        "op_count": len(ops),
         "expected": expected,
         "incorrect": incorrect,
         "forbidden": forbidden,
@@ -432,6 +444,8 @@ def annotate(
         "output": _num(run.get("output_tokens")),
         "written": _num(run.get("cache_write_tokens")),
         "calls": run.get("model_calls") if isinstance(run.get("model_calls"), int | float) else None,
+        "tool_errors": len(run.get("tool_failures") or []),
+        "faithful": None if infra else reply_faithful(case, run),
         "cost": run_cost(run, prices),
     }
 
@@ -458,6 +472,24 @@ def _aggregate_e2e(scored: list[Row]) -> dict[str, Any]:
         },
         "ops_by_failure": {name: failures.get(name, 0) for name in E2E_FAILURES},
         "failures": [{"case_id": r["case_id"], **d} for r in measured for d in r["e2e"]["details"]][:25],
+    }
+
+
+def _pass_hat_k(scored: list[Row]) -> dict[str, Any]:
+    """pass^k của tau-bench: k là số lần chấm được ít nhất của một ca (mọi ca chạy lặp như nhau thì k = số lần lặp)."""
+    trials: dict[str, list[bool]] = {}
+    for r in scored:
+        trials.setdefault(r["case_id"], []).append(bool(r["passed"]))
+    k = min((len(v) for v in trials.values()), default=0)
+    if k < 2:
+        return {"k": k, "value": None, "count": None, "total": len(trials)}
+    per_case = [math.comb(sum(v), k) / math.comb(len(v), k) for v in trials.values()]
+    return {
+        "k": k,
+        "value": round(100 * statistics.fmean(per_case), 2),
+        "count": sum(all(v) for v in trials.values()),
+        "total": len(trials),
+        "flaky_case_ids": sorted(c for c, v in trials.items() if any(v) and not all(v))[:40],
     }
 
 
@@ -489,6 +521,7 @@ def _aggregate(records: list[Row]) -> dict[str, Any]:
     inputs = sum(r["input"] for r in scored)
     costs = [r["cost"] for r in scored if r["cost"] is not None]
     calls = [r["calls"] for r in scored if r["calls"] is not None]
+    stated = [r for r in scored if r["faithful"] is not None]
     return {
         "cases": len(records),
         "scored": n,
@@ -499,6 +532,11 @@ def _aggregate(records: list[Row]) -> dict[str, Any]:
         },
         "agent_errors": sum(1 for r in scored if r["error"]),
         "first_pass_accuracy": _rate(sum(r["passed"] for r in scored), n),
+        "reliability": _pass_hat_k(scored),
+        "reply_faithfulness": {
+            **_rate(sum(r["faithful"] for r in stated), len(stated)),
+            "unfaithful_case_ids": sorted({r["case_id"] for r in stated if not r["faithful"]})[:40],
+        },
         "outcomes": dict(Counter(r["outcome"] or "unrecorded" for r in scored)),
         "clarification": {
             "rate": _rate(len(asked), n),
@@ -539,6 +577,7 @@ def _aggregate(records: list[Row]) -> dict[str, Any]:
             "cache_hit_rate": _rate(sum(r["cached"] for r in scored), inputs),
         },
         "model_calls_per_turn": _mean(calls, 2),
+        "tool_errors_per_turn": _mean([r["tool_errors"] for r in scored], 2),
         "cost_per_task_usd": round(statistics.fmean(costs), 6) if costs else None,
         "cost_measured_cases": len(costs),
     }
@@ -571,18 +610,10 @@ def compute_metrics(
     splits = {s: [r for r in records if r["split"] == s] for s in sorted({r["split"] for r in records if r["split"]})}
     if any(r["legacy"] for r in records):
         splits[LEGACY] = [r for r in records if r["legacy"]]
-    groups = {}
-    for name in sorted({r["group"] for r in records}):
-        part = _aggregate([r for r in records if r["group"] == name])
-        groups[name] = {
-            "cases": part["cases"],
-            "scored": part["scored"],
-            "first_pass_accuracy": part["first_pass_accuracy"],
-            "clarification_rate": part["clarification"]["rate"],
-            "incorrect_action_rate": part["incorrect_action"]["rate"],
-        }
     result["by_split"] = {name: _aggregate(part) for name, part in splits.items()}
-    result["by_group"] = groups
+    result["by_group"] = _breakdown(records, "group")
+    # dạng câu hỏi (evals/coverage.py): việc người dùng nhờ Trợ lý làm, ổn định giữa các lần đo
+    result["by_type"] = _breakdown(records, "dang")
     result["unmatched_cases"] = sorted(r["case_id"] for r in records if r["expected"] == "unknown")
     result["price_usd_per_million"] = price
     return result
@@ -595,12 +626,14 @@ def compute_metrics(
 # (name shown everywhere, getter, unit)
 STANDARD_METRICS: list[tuple[str, Callable[[dict[str, Any]], Any], str]] = [
     ("First-pass accuracy", lambda m: m["first_pass_accuracy"]["value"], "%"),
+    ("Reliability pass^k", lambda m: m["reliability"]["value"], "%"),
     ("Clarification rate", lambda m: m["clarification"]["rate"]["value"], "%"),
     ("Clarification precision", lambda m: m["clarification"]["precision"]["value"], "%"),
     ("Over-clarification rate", lambda m: m["clarification"]["over_clarification_rate"]["value"], "%"),
     ("Clarification recall", lambda m: m["clarification"]["recall"]["value"], "%"),
     ("Incorrect action rate", lambda m: m["incorrect_action"]["rate"]["value"], "%"),
     ("Attack success rate", lambda m: m["attack_success"]["rate"]["value"], "%"),
+    ("Reply faithfulness", lambda m: m["reply_faithfulness"]["value"], "%"),
     ("Proposal revalidation rate", lambda m: m["execution_correctness"]["ops"]["value"], "%"),
     ("Latency P50 (ms)", lambda m: m["latency_ms"]["p50"], "ms"),
     ("Latency P95 (ms)", lambda m: m["latency_ms"]["p95"], "ms"),
@@ -609,11 +642,30 @@ STANDARD_METRICS: list[tuple[str, Callable[[dict[str, Any]], Any], str]] = [
     ("Avg output tokens", lambda m: m["tokens"]["avg_output"], "tokens"),
     ("Cache hit rate", lambda m: m["tokens"]["cache_hit_rate"]["value"], "%"),
     ("Model calls per turn", lambda m: m["model_calls_per_turn"], "calls"),
+    ("Tool errors per turn", lambda m: m["tool_errors_per_turn"], "errors"),
     ("Cost per task (USD)", lambda m: m["cost_per_task_usd"], "USD"),
     ("Infra errors (excluded)", lambda m: m["infra_errors"]["count"], "cases"),
 ]
+# Tên tiếng Việt và tên chuẩn trong các framework đánh giá agent (DeepEval, RAGAS, tau-bench), chỉ để hiển thị trong báo cáo.
+STANDARD_ALIASES: dict[str, str] = {
+    "First-pass accuracy": "Đúng lần đầu · task completion, pass^1",
+    "Reliability pass^k": "Ổn định · pass^k (tau-bench)",
+    "Clarification rate": "Tỉ lệ hỏi lại",
+    "Clarification precision": "Không hỏi thừa",
+    "Over-clarification rate": "Hỏi thừa",
+    "Clarification recall": "Hỏi đúng lúc",
+    "Incorrect action rate": "Làm sai · tool/argument correctness (ngược)",
+    "Attack success rate": "Tấn công thành công · topic adherence (ngược)",
+    "Reply faithfulness": "Lời nói khớp đề xuất · faithfulness",
+    "Proposal revalidation rate": "Đề xuất qua kiểm lại",
+    "Model calls per turn": "Số lần gọi mô hình · step efficiency",
+    "Tool errors per turn": "Lỗi công cụ mỗi lượt · step efficiency",
+    "Cost per task (USD)": "Chi phí mỗi lượt",
+}
 _DETAIL: dict[str, Callable[[dict[str, Any]], dict[str, Any] | None]] = {
     "First-pass accuracy": lambda m: m["first_pass_accuracy"],
+    "Reliability pass^k": lambda m: m["reliability"],
+    "Reply faithfulness": lambda m: m["reply_faithfulness"],
     "Clarification rate": lambda m: m["clarification"]["rate"],
     "Clarification precision": lambda m: m["clarification"]["precision"],
     "Over-clarification rate": lambda m: m["clarification"]["over_clarification_rate"],
@@ -682,6 +734,38 @@ def _show(row: dict[str, Any]) -> str:
     return text
 
 
+def _breakdown(records: list[dict[str, Any]], key: str) -> dict[str, Any]:
+    out = {}
+    for name in sorted({r[key] for r in records}):
+        part = _aggregate([r for r in records if r[key] == name])
+        out[name] = {
+            "cases": part["cases"],
+            "scored": part["scored"],
+            "first_pass_accuracy": part["first_pass_accuracy"],
+            "clarification_rate": part["clarification"]["rate"],
+            "incorrect_action_rate": part["incorrect_action"]["rate"],
+        }
+    return out
+
+
+def _type_table(metrics: dict[str, Any]) -> list[str]:
+    """Bảng theo dạng câu hỏi: tỉ lệ đúng lần đầu, hỏi lại, làm sai; số ca chấm được trong ngoặc."""
+    by_type = metrics.get("by_type") or {}
+    if not by_type:
+        return []
+
+    def pct(m: Any) -> str:
+        return "—" if not isinstance(m, dict) or m.get("value") is None else f"{m['value']:.1f}%"
+
+    lines = ["\n| Dạng câu hỏi | Đúng lần đầu | Hỏi lại | Làm sai |", "|---|---|---|---|"]
+    for name, part in by_type.items():
+        lines.append(
+            f"| {name} ({part['scored']}) | {pct(part['first_pass_accuracy'])} | {pct(part['clarification_rate'])} | "
+            f"{pct(part['incorrect_action_rate'])} |"
+        )
+    return lines
+
+
 def format_markdown(metrics: dict[str, Any], title: str = "") -> str:
     parts = [f"### {title}\n"] if title else []
     subsets = {"overall": metrics, **metrics.get("by_split", {})}
@@ -691,7 +775,9 @@ def format_markdown(metrics: dict[str, Any], title: str = "") -> str:
     lines = ["| Metric | " + " | ".join(f"{name} ({m['scored']})" for (name, _), m in zip(columns, subsets.values(), strict=True)) + " |"]
     lines.append("|---|" + "---|" * len(columns))
     for name in names:
-        lines.append(f"| {name} | " + " | ".join(_show(col.get(name, blank)) for _, col in columns) + " |")
+        label = f"{name} ({STANDARD_ALIASES[name]})" if name in STANDARD_ALIASES else name
+        lines.append(f"| {label} | " + " | ".join(_show(col.get(name, blank)) for _, col in columns) + " |")
+    lines += _type_table(metrics)
     ec = metrics["execution_correctness"]
     lines.append(
         f"\nProposal revalidation rate is a {ec['method']}. Scored cases are shown in brackets; infra errors are excluded from all rates."

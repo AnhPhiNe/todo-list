@@ -9,7 +9,7 @@ import type { AppData, Task, TaskSeries } from '../store/types';
 import { ProposalTags, initialChoice, needsOptIn } from '../components/agent/proposalParts';
 import type { Proposal } from '../store/assistant';
 
-/* update_series với skip_dates: nghỉ mọi buổi của chuỗi trong các ngày người dùng nói. Khớp _propose_skip ở agent/app/tools.py. */
+/* update_series với skip_dates: nghỉ mọi buổi của chuỗi trong các ngày người dùng nói. Khớp _propose_skip ở agent/app/tools/series.py. */
 
 const TODAY = '2026-11-22'; // Chủ nhật
 const BREAK = '2026-12-21/2027-01-03'; // T2 21/12 – CN 3/1

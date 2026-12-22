@@ -1,5 +1,7 @@
 # Nhịp Agent vNext
 
+> **Tài liệu lưu trữ:** ghi chú lúc làm v25 (13/12/2026). Sổ yêu cầu và tìm kiếm lai nhắc ở đây đã bị gỡ. Hiện trạng ở [README.md](README.md).
+
 Cập nhật ngày 13/12/2026. Bắt đầu từ cây làm việc trên main tại daa8059, gồm các thay đổi v24 chưa commit. Giữ nguyên các thay đổi riêng của người dùng.
 
 ## Baseline v24

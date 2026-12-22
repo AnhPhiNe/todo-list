@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
 import { HI } from '../pages/hop-viec/icons';
-import { busyEventsOn, eventsOf } from '../lib/calendar';
-import { useGoogleBusy } from '../lib/googleCalendar';
+import { eventsOf } from '../lib/calendar';
 import { flyToToday } from '../lib/feedback';
 import { DAY_END_MIN, dayWord, planTight, todayLoad, tonightSlots } from '../lib/hopViec';
 import { isRealEnter } from '../lib/keys';
@@ -26,7 +25,7 @@ const DAYS: ReadonlyArray<{ key: Day; label: string }> = [
 /**
  * Bảng "Xếp lịch" dùng chung (Hộp việc, Lịch). GỢI Ý: tối đa 3 khung trống (giờ trống kế tiếp hôm nay, sáng mai, chiều mai…).
  * TỰ CHỌN: ngày (Hôm nay · Ngày mai · Chọn ngày) + giờ bắt đầu – kết thúc như form việc; sửa giờ kết thúc thì đổi thời lượng.
- * Nhịp vừa đủ: hôm nay đã dày thì không gợi ý hôm nay. Tính cả lịch bận Google.
+ * Nhịp vừa đủ: hôm nay đã dày thì không gợi ý hôm nay.
  */
 export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () => void }) {
   // giữ nguyên key khi đóng để hiệu ứng đóng còn nội dung; đổi việc thì dựng lại, trạng thái "Tự chọn" về mặc định
@@ -41,15 +40,14 @@ function PlanBody({ task, onClose }: { task: Task | null; onClose: () => void })
   const taskSeries = useStore((s) => s.data.taskSeries);
   const labels = useStore((s) => s.data.labels);
   const patchTask = useStore((s) => s.patchTask);
-  const busy = useGoogleBusy();
   const t = task ? (tasks.find((x) => x.id === task.id) ?? task) : null;
   const dur0 = t?.duration ?? 30;
-  const dayBusy = (date: string) => [...eventsOf(tasks.filter((x) => x.id !== t?.id), date), ...busyEventsOn(busy, date)];
+  const dayBusy = (date: string) => eventsOf(tasks.filter((x) => x.id !== t?.id), date);
   const load = useMemo(() => todayLoad(tasks.filter((x) => x.id !== t?.id), today, now), [tasks, t?.id, today, now]);
   const tight = planTight(load, dur0);
   const tomorrow = addDays(today, 1);
   const lab = t ? labels.find((l) => l.id === t.labelId) : undefined;
-  const c = usePlanCustom({ t, now, today, tomorrow, busy, tasks, taskSeries });
+  const c = usePlanCustom({ t, now, today, tomorrow, tasks, taskSeries });
 
   const sugg = useMemo(() => {
     const out: Array<{ date: string; start: number }> = [];
@@ -64,7 +62,7 @@ function PlanBody({ task, onClose }: { task: Task | null; onClose: () => void })
     add(tomorrow, Math.max(14 * 60, morning !== undefined ? morning + 60 : 0));
     add(addDays(today, 2), 9 * 60);
     return out.slice(0, 3);
-  }, [tasks, busy, today, tomorrow, now, dur0, tight, t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tasks, today, tomorrow, now, dur0, tight, t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = (patch: Partial<Task>, msg: string, date: string | undefined, from?: Element | null) => {
     if (!t) return;
@@ -149,14 +147,13 @@ function PlanBody({ task, onClose }: { task: Task | null; onClose: () => void })
   );
 }
 
-function usePlanCustom({ t, now, today, tomorrow, busy, tasks, taskSeries }: {
+function usePlanCustom({ t, now, today, tomorrow, tasks, taskSeries }: {
   t: Task | null;
   now: number;
   today: string;
   tomorrow: string;
-  busy: ReturnType<typeof useGoogleBusy>;
   tasks: Task[];
-  taskSeries: Parameters<typeof clashesFor>[4];
+  taskSeries: Parameters<typeof clashesFor>[3];
 }) {
   const [day, setDay] = useState<Day>('today');
   const [dateText, setDateText] = useState('');
@@ -173,8 +170,8 @@ function usePlanCustom({ t, now, today, tomorrow, busy, tasks, taskSeries }: {
   const valid = dateOk && start !== null && endOk;
   const endValue = endEdit ?? (endOk ? fmtEndClock(start + dur) : '');
   const clashes = useMemo(
-    () => (t && valid && date ? clashesFor(t.id, { date, start: start as number, duration: dur }, tasks, busy, taskSeries) : []),
-    [t, valid, date, start, dur, tasks, busy, taskSeries],
+    () => (t && valid && date ? clashesFor(t.id, { date, start: start as number, duration: dur }, tasks, taskSeries) : []),
+    [t, valid, date, start, dur, tasks, taskSeries],
   );
 
   const pickDay = (d: Day) => {

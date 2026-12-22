@@ -9,7 +9,7 @@ import { currentMilestone, goalTaskDone, indexTasks, milestoneDone, nextTask, pa
 import { rate30, restLeft, streak, weekCount } from './habits';
 
 /** Số ngày nhìn lại cho danh sách việc bị lỡ gửi Trợ lý (get_missed nhận tối đa 14 ngày). */
-export const MISSED_VIEW_DAYS = 14;
+const MISSED_VIEW_DAYS = 14;
 const MAX_IDS = 500;
 
 /** Khay "Chưa xếp giờ": việc có ngày mà chưa có giờ (ngày sớm trước), rồi việc trong Hộp việc. */
@@ -33,7 +33,7 @@ export function missedSince(tasks: readonly Task[], from: IsoDate, today: IsoDat
     .sort((a, b) => (a.date! < b.date! ? 1 : a.date! > b.date! ? -1 : (b.start ?? 0) - (a.start ?? 0)));
 }
 
-export interface HabitView {
+interface HabitView {
   id: string;
   perWeek: number;
   doneToday: boolean;
@@ -46,7 +46,7 @@ export interface HabitView {
   rate30: number;
 }
 
-export interface GoalView {
+interface GoalView {
   id: string;
   progressPct: number;
   tasksDone: number;
@@ -68,7 +68,7 @@ export interface AgentViews {
   goals: GoalView[];
 }
 
-export function habitView(h: Pick<Habit, 'id' | 'perWeek' | 'log'>, today: IsoDate): HabitView {
+function habitView(h: Pick<Habit, 'id' | 'perWeek' | 'log'>, today: IsoDate): HabitView {
   return {
     id: h.id,
     perWeek: h.perWeek,
@@ -80,7 +80,7 @@ export function habitView(h: Pick<Habit, 'id' | 'perWeek' | 'log'>, today: IsoDa
   };
 }
 
-export function goalView(g: Goal, idx: TaskIndex, today: IsoDate): GoalView {
+function goalView(g: Goal, idx: TaskIndex, today: IsoDate): GoalView {
   const reals = g.milestones.map((m) => m.tasks.filter((t) => !t.suggested));
   const cur = currentMilestone(g, idx);
   return {

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { askAgent } from '../../lib/agentActions';
 import { autoPlan } from '../../lib/autoplan';
-import { currentGoogleBusy } from '../../lib/googleCalendar';
 import { applyFilter, doneGroups, groupInbox, hasFilter, NO_FILTER, pendingTasks, todayLoad, type HopFilter } from '../../lib/hopViec';
 import { QUICK_PLAN_LABEL } from '../../lib/labels';
 import { useClock } from '../../lib/useClock';
@@ -139,7 +138,7 @@ export function useHop() {
       useStore.getState().say('Hộp việc đã trống rồi.');
       return;
     }
-    const plan = autoPlan(inbox, fresh, { today: todayNow(), now: nowMinutes(), busy: currentGoogleBusy() });
+    const plan = autoPlan(inbox, fresh, { today: todayNow(), now: nowMinutes() });
     useStore.getState().change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
       ...d,
       tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),

@@ -422,7 +422,7 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
 function PlaceSheet({ L, id }: { L: Lich; id: string }) {
   const { api, td, now, data } = L;
   const t = L.tasksById.get(id);
-  const opts = useMemo(() => (t ? placeOptions(t, data.tasks, L.busyBlocks, td, now) : []), [t, data.tasks, L.busyBlocks, td, now]);
+  const opts = useMemo(() => (t ? placeOptions(t, data.tasks, td, now) : []), [t, data.tasks, td, now]);
   if (!t) return null;
   const close = () => api.setSheet(null);
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

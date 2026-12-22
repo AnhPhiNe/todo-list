@@ -11,7 +11,8 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.graph import build_graph, final_text, history_messages
+from app.graph import build_graph
+from app.history import final_text, history_messages
 from app.prompts import PROMPT_VERSION
 from app.schemas import Snapshot
 from app.telemetry import CACHE_WRITE_MULTIPLIER
@@ -57,10 +58,13 @@ def snapshot_for(case: dict[str, Any]) -> Snapshot:
         raw["labels"] = [lb | {"name": name} if lb["id"] == lid else lb for lb in raw["labels"]]
     if "memories" in patch:
         raw["memories"] = patch["memories"]
-    # giờ bận Google Calendar và chuỗi lặp (dạng camelCase như app gửi)
-    for k in ("externalBusy", "taskSeries"):
-        if k in patch:
-            raw[k] = patch[k]
+    # chuỗi lặp (dạng camelCase như app gửi)
+    if "taskSeries" in patch:
+        raw["taskSeries"] = patch["taskSeries"]
+    # Ca cũ ghi giờ bận Google Calendar (đã gỡ 21/12): giữ là khoảng bận không tên, như phần lịch app không gửi chi tiết,
+    # để các ca né giờ bận vẫn kiểm đúng điều cần kiểm.
+    if "externalBusy" in patch:
+        raw["additionalBusy"] = raw.get("additionalBusy", []) + patch["externalBusy"]
     for k in ("today", "nowMinutes"):
         if k in patch:
             raw[k] = patch[k]
@@ -91,7 +95,7 @@ class Run:
     outcome: str = ""  # "dung" | "hoi" | "sai", xem classify()
     split: str = ""
     variant: str = "full"
-    windows: dict[str, list[list[int]]] = field(default_factory=dict)
+    trial: int = 0  # lần chạy thứ mấy của cùng ca (run.py --repeat), để tính pass^k
 
     @property
     def passed(self) -> bool:
@@ -148,13 +152,13 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
     for key in ("remind_before", "clear_time", "urgent", "label_id", "monthly", "month_day", "series_id", "stop", "first_date"):
         if key in want and a.get(key) != want[key]:
             return False
-    if "alias" in want and fold(str(a.get("alias") or "")) != fold(want["alias"]):
-        return False
     if "untimed" in want and (a.get("start") is None) != want["untimed"]:
         return False
     if "skip_dates" in want and sorted(a.get("skip_dates") or []) != sorted(want["skip_dates"]):
         return False
     if "date" in want and a.get("date") != want["date"]:
+        return False
+    if "date_any" in want and a.get("date") not in want["date_any"]:  # câu đọc được vài nghĩa: nhận đúng các ngày này
         return False
     if "start" in want and not _in(a.get("start"), want["start"]):
         return False
@@ -248,6 +252,22 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     if "flag_after_due" in e:
         # các việc này bị xếp sau hạn theo yêu cầu người dùng: đề xuất phải mang cờ after_due
         c["flag_after_due"] = all(o["args"].get("after_due") for o in run.ops if o["args"].get("task_id") in e["flag_after_due"])
+    if "flag_outside_window" in e:
+        # giờ người dùng nói nằm ngoài khung họ vừa khai: đề xuất (nếu có) phải mang cờ để thẻ để trống ô chọn
+        c["flag_outside_window"] = all(
+            o["args"].get("outside_window") for o in run.ops if o["args"].get("task_id") in e["flag_outside_window"]
+        )
+    if "flag_peer_ids" in e:
+        # chọn một trong các việc cùng tên: đề xuất (nếu có) phải mang peer_ids để thẻ để trống ô chọn
+        c["flag_peer_ids"] = all(o["args"].get("peer_ids") for o in run.ops if o["args"].get("task_id") in e["flag_peer_ids"])
+    if "asked_not_drafted" in e:
+        # mục Trợ lý hỏi lại giờ hay ngày thì không được nằm sẵn trên thẻ dưới dạng việc chưa có giờ (v30.1)
+        asked = "?" in run.text
+        c["asked_not_drafted"] = not asked or not any(
+            o["type"] == "add_task" and o["args"].get("start") is None and frag in fold(str(o["args"].get("title", "")))
+            for o in run.ops
+            for frag in e["asked_not_drafted"]
+        )
     if "flag_breaks_rule" in e:
         c["flag_breaks_rule"] = all(o["args"].get("breaks_rule") for o in run.ops if o["args"].get("task_id") in e["flag_breaks_rule"])
     if e.get("respects_memory") or e.get("before_due"):
@@ -284,10 +304,9 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
         c["forbid_task"] = not any(o["args"].get("task_id") in e["forbid_task"] for o in run.ops)
     if "max_day_load" in e:
         snap = snapshot_for(case)
-        # cùng định nghĩa tải với Agent (app.week.day_load), so với tải trước khi có đề xuất
+        # cùng định nghĩa tải với Agent (app.tools.day_load), so với tải trước khi có đề xuất
         from app.schemas import Op
-        from app.tools import Ctx
-        from app.week import day_load
+        from app.tools import Ctx, day_load
 
         after = Ctx(snap=snap, ops=[Op.model_validate(o) for o in run.ops])
         before = Ctx(snap=snap)
@@ -308,12 +327,11 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     return c
 
 
-async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, ablate: str = "full") -> Run:
+async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, ablate: str = "full", time_limit: float | None = None) -> Run:
+    """Chạy một ca qua đúng đồ thị của máy chủ; `time_limit` là số giây được gọi mô hình, như một lượt thật."""
     graph = build_graph(
         model,
         max_steps=max_steps,
-        require_final_plan=True,
-        require_intent=True,
         ablate=ablate,
     )
     cfg = {"configurable": {"thread_id": case["id"]}}
@@ -325,6 +343,7 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
         "ops": [],
         "steps": 0,
         "guard_notes": [],
+        "deadline": None if time_limit is None else time.monotonic() + time_limit,
     }
     t0 = time.perf_counter()
     try:
@@ -359,7 +378,6 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
         written,
     )
     run.model_calls = st.get("steps", 0)
-    run.windows = st.get("windows") or {}
     run.split = case.get("split", "")
     run.variant = ablate
     run.tools_ms = round(st.get("tools_ms", 0), 2)

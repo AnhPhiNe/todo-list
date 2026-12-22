@@ -9,7 +9,6 @@ import pytest
 
 from app import main, supabase_auth
 from app.config import Settings
-from app.graph import build_graph
 from app.llm import RuleModel
 from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser, _service_headers, clear_token_cache, hash_identifier
 from app.telemetry import UsageBreakdown
@@ -51,7 +50,7 @@ def auth_app(monkeypatch):
     monkeypatch.setattr(main.settings, "require_auth", True)
     monkeypatch.setattr(main.settings, "supabase_url", "https://example.supabase.co")
     prev_graph = getattr(main.app.state, "graph", None)
-    main.app.state.graph = build_graph(RuleModel())
+    main.app.state.graph = main.build_agent_graph(RuleModel())
     monkeypatch.setattr(main.usage, "tokens", 0)
     main.pending_threads.clear()
     main.thread_owners.clear()
@@ -93,7 +92,7 @@ async def test_beta_checks_browser_origin_before_auth(auth_app, monkeypatch, ori
 
 async def test_quota_endpoint_requires_and_returns_user_quota(auth_app, monkeypatch):
     async def fake_verify(token, _settings):
-        return VerifiedUser(user_id="u-1", email="a@example.com") if token == "good-tok" else None
+        return VerifiedUser(user_id="u-1") if token == "good-tok" else None
 
     async def fake_quota(uid, _settings):
         assert uid == "u-1"
@@ -170,6 +169,10 @@ async def test_chat_emits_quota_event_and_passes_hashed_ids(auth_app, snap, monk
         assert ticket.request_id == REQUEST_ID and used == 0 and not refund
         return QuotaInfo("free", 5, 1, 4)
 
+    async def fake_extend(*_a, **_kw):
+        return True
+
+    monkeypatch.setattr(main, "extend_turn", fake_extend)
     monkeypatch.setattr(main, "verify_user_token", fake_verify)
     monkeypatch.setattr(main, "reserve_turn", fake_reserve)
     monkeypatch.setattr(main, "settle_turn", fake_settle)
@@ -289,7 +292,8 @@ def test_hash_identifier_is_deterministic_and_salted():
 
 
 def test_trial_full_message_matches_product_copy():
-    assert main.TURN_REJECTIONS["trial_full"] == (429, "Hôm nay đã hết suất dùng thử Trợ lý, mai quay lại nhé.")
+    assert main.TURN_REJECTIONS["trial_full"] == (429, "Hôm nay Trợ lý đã nhận đủ người dùng mới, mai quay lại nhé.")
+    assert "0 giờ" in main.TURN_REJECTIONS["no_credits"][1]
 
 
 async def _true(*_args) -> bool:
@@ -500,25 +504,40 @@ def test_read_quota_counts_paid_credits(data, expected):
     assert supabase_auth._read_quota(data) == expected
 
 
-async def test_get_user_quota_reads_paid_credits(monkeypatch):
-    seen: list[str] = []
+async def test_get_user_quota_unavailable_when_rpc_fails(monkeypatch):
+    _mock_supabase(monkeypatch, lambda _request: httpx.Response(404, json={"code": "PGRST202"}))
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    with pytest.raises(supabase_auth.AuthUnavailable):
+        await supabase_auth.get_user_quota("u-1", settings)
 
+
+async def test_get_user_quota_without_profile_uses_daily_turns(monkeypatch):
+    _mock_supabase(monkeypatch, lambda _request: httpx.Response(200, content=b"null"))
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    assert settings.free_ai_credits == 0 and settings.free_daily_turns == 3
+    assert await supabase_auth.get_user_quota("u-new", settings) == QuotaInfo("free", 0, 0, 3, daily_limit=3)
+
+
+async def test_get_user_quota_reads_daily_turns_from_rpc(monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.params["select"])
-        return httpx.Response(200, json=[{"plan": "free", "ai_credits": 5, "ai_paid_credits": 60, "ai_used": 6, "ai_trial_exempt": False}])
+        assert request.url.path.endswith("/rpc/get_beta_ai_quota") and json.loads(request.content) == {"p_user_id": "u-1"}
+        return httpx.Response(
+            200,
+            json={"plan": "free", "credits": 0, "paid_credits": 2, "used": 1, "remaining": 2, "daily_limit": 3, "daily_used": 2},
+        )
 
     _mock_supabase(monkeypatch, handler)
     settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
-    quota = await supabase_auth.get_user_quota("u-paid", settings)
-    assert seen == ["plan,ai_credits,ai_paid_credits,ai_used,ai_trial_exempt"]
-    assert quota.to_dict() == {"plan": "free", "credits": 5, "paid_credits": 60, "used": 6, "remaining": 59, "trial_exempt": False}
+    quota = await supabase_auth.get_user_quota("u-1", settings)
+    assert quota == QuotaInfo("free", 0, 1, 2, paid_credits=2, daily_limit=3, daily_used=2)
+    assert quota.to_dict()["daily_limit"] == 3 and quota.to_dict()["daily_used"] == 2
 
 
-async def test_get_user_quota_without_profile_uses_default_trial(monkeypatch):
-    _mock_supabase(monkeypatch, lambda _request: httpx.Response(200, json=[]))
-    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
-    assert settings.free_ai_credits == 3
-    assert await supabase_auth.get_user_quota("u-new", settings) == QuotaInfo("free", 3, 0, 3)
+def test_read_quota_daily_turns_come_first():
+    q = supabase_auth._read_quota({"plan": "free", "credits": 0, "used": 0, "daily_limit": 3, "daily_used": 3})
+    assert q.remaining == 0 and q.daily_used == 3
+    # số lỗi (âm, sai kiểu) thì bỏ qua lượt ngày như DB cũ
+    assert supabase_auth._read_quota({"plan": "free", "credits": 2, "used": 0, "daily_limit": -1}).remaining == 2
 
 
 async def test_reserve_turn_parses_paid_quota_and_paid_cap_reason(monkeypatch):
@@ -534,7 +553,7 @@ async def test_reserve_turn_parses_paid_quota_and_paid_cap_reason(monkeypatch):
     assert result == ConsumeResult(False, "paid_daily_budget", QuotaInfo("free", 5, 5, 60, paid_credits=60))
 
 
-async def test_reserve_turn_sends_p_credits_only_for_image_turns(monkeypatch):
+async def test_reserve_turn_always_takes_one_credit(monkeypatch):
     payloads: list[dict] = []
 
     async def fake_rpc(_name, payload, _settings):
@@ -544,10 +563,8 @@ async def test_reserve_turn_sends_p_credits_only_for_image_turns(monkeypatch):
     monkeypatch.setattr(supabase_auth, "_budget_rpc", fake_rpc)
     ticket = TurnTicket("u", REQUEST_ID, "lease")
     await supabase_auth.reserve_turn(ticket, "", "", 0, Settings(_env_file=None))
-    await supabase_auth.reserve_turn(ticket, "", "", 0, Settings(_env_file=None), credits=2)
-    # lượt thường không gửi p_credits (DB chưa có migration vẫn chạy); lượt có ảnh gửi 2
+    # mỗi lượt trừ đúng một lượt: không gửi p_credits, DB dùng mặc định 1
     assert "p_credits" not in payloads[0]
-    assert payloads[1]["p_credits"] == 2
 
 
 async def test_paid_cap_rejection_returns_friendly_message_and_quota(auth_app, snap, monkeypatch):

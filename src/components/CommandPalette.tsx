@@ -1,3 +1,4 @@
+import { MAX_MESSAGE } from '../lib/agentClient';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
@@ -172,7 +173,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           <input
             ref={inputRef}
             value={q}
-            maxLength={2000}
+            maxLength={MAX_MESSAGE}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}
             placeholder="Tìm, hỏi Nhịp, hoặc gõ để thêm việc mới"

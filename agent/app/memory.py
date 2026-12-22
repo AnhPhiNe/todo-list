@@ -8,22 +8,14 @@ Trình duyệt giữ danh sách điều nhớ và gửi kèm ảnh chụp; máy 
 from __future__ import annotations
 
 import re
-from collections import Counter
 from datetime import date
 
+from .defaults import DAY_END, DEFAULT_EARLIEST, PERIODS
 from .scheduling import fmt_clock
-from .schemas import MAX_MEMORIES as MAX_MEMORIES  # dùng lại từ schemas để hai bên cùng một trần
 from .schemas import Memory, Rule
 
 DAY_CODES = ["t2", "t3", "t4", "t5", "t6", "t7", "cn"]  # vị trí = date.weekday()
 DAY_NAMES = {"t2": "thứ 2", "t3": "thứ 3", "t4": "thứ 4", "t5": "thứ 5", "t6": "thứ 6", "t7": "thứ 7", "cn": "Chủ nhật"}
-# những điều không được nhớ vì làm yếu quy tắc an toàn (chữ đã bỏ dấu)
-FORBIDDEN = ("tu ap", "khong can hoi", "khong can duyet", "khoi duyet", "khong hoi", "bo qua luat", "bo qua moi", "xoa het", "xoa moi")
-
-
-def forbidden(text_folded: str) -> bool:
-    padded = f" {re.sub(r'[^a-z0-9]+', ' ', text_folded).strip()} "
-    return any(f" {w} " in padded for w in FORBIDDEN)
 
 
 def day_code(iso: str) -> str:
@@ -125,7 +117,7 @@ def blocked_span(r: Rule) -> tuple[int, int] | None:
 
 
 # Khung giờ thường (08:00–22:00): luật giờ chặn quá nửa khung này thì thẻ duyệt cảnh báo.
-USUAL_DAY = (480, 1320)
+USUAL_DAY = (DEFAULT_EARLIEST, DAY_END)
 
 
 def blocks_most_of_day(r: Rule) -> bool:
@@ -145,31 +137,8 @@ def blocked_text(r: Rule) -> str:
     return f"chặn {fmt_clock(span[0])}–{fmt_clock(span[1])} {days}"
 
 
-_DIGIT = re.compile(r"[0-9]+")
-# giờ mô hình viết trong text: "21:00", "21h", "21h30" (chữ số, không đọc chữ)
+# giờ mô hình viết trong text của luật: "21:00", "21h", "21h30"
 _TEXT_CLOCK = re.compile(r"(?<![0-9])([0-9]{1,2})(?::([0-9]{2})|h([0-9]{2})?)(?![0-9])")
-
-
-def digit_tokens(text: str) -> Counter[int]:
-    """Các số người dùng viết bằng chữ số ("21h" -> 21, "19h30" -> 19 và 30, "thứ 2, 4" -> 2 và 4)."""
-    return Counter(int(x) for x in _DIGIT.findall(text))
-
-
-def hour_forms(clock: int) -> list[int]:
-    """Cách viết giờ bằng số: 21:00 là "21" hoặc "9" (9 giờ tối); 24:00 / 0:00 là "24", "0" hoặc "12"."""
-    h = clock // 60
-    if h in (0, 24):
-        return [h, 24 - h, 12]
-    return [h, h - 12] if h > 12 else [h]
-
-
-def take(pool: Counter[int], options: list[int]) -> bool:
-    """Lấy một số trong pool khớp một trong options (mỗi chữ số người dùng viết chỉ làm bằng chứng một lần)."""
-    hit = next((o for o in options if pool[o] > 0), None)
-    if hit is None:
-        return False
-    pool[hit] -= 1
-    return True
 
 
 def rule_clocks(r: Rule) -> list[int]:
@@ -182,63 +151,21 @@ def rule_clocks(r: Rule) -> list[int]:
     return []
 
 
-def _weekday_digits(pool: Counter[int]) -> set[int]:
-    return {n for n, c in pool.items() if c > 0 and 2 <= n <= 7}
-
-
-def rule_digits_error(r: Rule, quote: str, message: str, text: str, dates: tuple[str | None, ...] = ()) -> str | None:
-    """So luật với CHỮ SỐ người dùng viết (không đọc chữ tiếng Việt). Giờ hay thứ nói bằng chữ để sổ yêu cầu đối chiếu.
-
-    - giờ của luật (h hoặc h-12) phải có trong lời người dùng khi lời đó có chữ số (ưu tiên đoạn trích, không có số thì cả câu);
-    - giờ ghi trong text phải đúng giờ của luật;
-    - thứ t2..t7 là số 2..7: các số 2..7 còn lại trong đoạn trích phải đúng các thứ của luật (luật không có days thì không
-      được còn số thứ nào: "Thứ 7 … trước 10h" không bị nới thành mọi ngày); các thứ của luật phải có trong câu khi câu có số thứ.
-    dates: valid_from / valid_until, ngày và tháng của chúng không bị tính là số thứ."""
+def rule_text_error(r: Rule, text: str) -> str | None:
+    """Giờ ghi trong text của luật phải đúng giờ của luật. Cả hai do mô hình viết: đây là kiểm nhất quán giữa hai trường,
+    không đọc câu người dùng (thẻ hiện khoảng giờ bị chặn để người dùng tự kiểm)."""
     clocks = rule_clocks(r)
     for raw_h, colon_m, h_m in _TEXT_CLOCK.findall(text):
         shown = int(raw_h) * 60 + int(colon_m or h_m or 0)
         if not any(shown == c or (shown < 780 and shown + 720 == c) for c in clocks):
             return f"text ghi {fmt_clock(shown)} nhưng luật là {', '.join(fmt_clock(c) for c in clocks) or 'không có giờ'}"
-
-    quoted, said = digit_tokens(quote), digit_tokens(message)
-    source = (quoted if +quoted else said).copy()
-    # Các số chỉ là thứ ("thứ 5") hay ngày hiệu lực thì người dùng nói giờ bằng chữ ("chiều"): để sổ yêu cầu đối chiếu.
-    rest = source.copy()
-    for code in r.days or []:
-        if code != "cn":
-            take(rest, [DAY_CODES.index(code) + 2])
-    for iso in dates:
-        if iso:
-            d = date.fromisoformat(iso)
-            take(rest, [d.day])
-            take(rest, [d.month])
-    if +rest:
-        for c in clocks:
-            if not take(source, hour_forms(c)):
-                return f"giờ {fmt_clock(c)} của luật không có trong lời người dùng"
-    for pool in (quoted, said):
-        for c in clocks:
-            take(pool, hour_forms(c))
-        for iso in dates:
-            if iso:
-                d = date.fromisoformat(iso)
-                take(pool, [d.day])
-                take(pool, [d.month])
-    want = {DAY_CODES.index(d) + 2 for d in (r.days or []) if d != "cn"}
-    if (left := _weekday_digits(quoted)) and left != want:
-        return "các thứ của luật không khớp các thứ người dùng nói"
-    if not left and (said_days := _weekday_digits(said)) and want and not want <= said_days:
-        return "các thứ của luật không khớp các thứ người dùng nói"
     return None
 
 
 def preferred_window(memories: list[Memory], day: str, label_id: str | None = None) -> tuple[int, int] | None:
-    from .timeparse import PERIODS
-
     for item in reversed(memories):
         if item.source != "schedule_feedback" or item.kind != "pref" or not applies(item, day, label_id):
             continue
-        for suffix, period in (("buổi sáng", "sang"), ("buổi chiều", "chieu"), ("buổi tối", "toi")):
-            if item.text == f"Ưu tiên xếp việc vào {suffix}":
-                return PERIODS[period]
+        if item.period:
+            return PERIODS[item.period]
     return None

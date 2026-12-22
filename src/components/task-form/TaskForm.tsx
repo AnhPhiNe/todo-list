@@ -1,7 +1,6 @@
 import { isRealEnter } from '../../lib/keys';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GRID_START, type CalendarSlot } from '../../lib/calendar';
-import { useGoogleBusy } from '../../lib/googleCalendar';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
 import { fmtDuration, fmtDate, fmtDateShort, fmtEndClock, addDays, fmtClock, parseClock, today, weekday, type IsoDate } from '../../lib/time';
 import { notifyOf, remindChip, fmtRemind } from '../../lib/reminders';
@@ -198,7 +197,6 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const labels = useStore((s) => s.data.labels);
   const settings = useStore((s) => s.data.settings);
   const notify = useMemo(() => notifyOf({ settings }), [settings]);
-  const busy = useGoogleBusy();
   const uid = useId();
   const mobile = useMedia(MOBILE_Q);
 
@@ -315,8 +313,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const placed = placing.placed;
   const placeErrors = Object.keys(placing.errors).length > 0;
   const clashes = useMemo(
-    () => (placed && !eff.done ? clashesFor(task.id, placed, tasks, busy, taskSeries) : []),
-    [placed, eff.done, task.id, tasks, busy, taskSeries],
+    () => (placed && !eff.done ? clashesFor(task.id, placed, tasks, taskSeries) : []),
+    [placed, eff.done, task.id, tasks, taskSeries],
   );
   const scheduleMissing = Boolean(schedule && !eff.time);
   const hasErrors = Object.keys(result.errors).length > 0 || !repeatOk || dateInvalid || !dueTextOk || untilInvalid || scheduleMissing;

@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { useGoogleBusy } from '../../lib/googleCalendar';
 import { addDays, fmtDateShort, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../../lib/time';
 import { dayOfMonth, recurrenceConflict, repeatDates, seriesInterval } from '../../store/repeat';
 import { useStore } from '../../store/store';
@@ -30,7 +29,6 @@ export function RepeatSection({ rule, onChange, date, start, duration, untilText
   untilError?: string;
 }) {
   const data = useStore((s) => s.data);
-  const busy = useGoogleBusy();
   const kind = kindOf(rule);
   const weekdays = rule?.weekdays ?? [weekday(date)];
   const interval = rule ? seriesInterval(rule) : 1;
@@ -39,10 +37,10 @@ export function RepeatSection({ rule, onChange, date, start, duration, untilText
   const conflicts = useMemo(
     () =>
       dates.flatMap((day) => {
-        const conflict = recurrenceConflict(data, day, start, duration, busy);
+        const conflict = recurrenceConflict(data, day, start, duration);
         return conflict ? [`${fmtDateShort(day)} · ${conflict}`] : [];
       }),
-    [dates, data, start, duration, busy],
+    [dates, data, start, duration],
   );
   const pick = (next: RepeatKind | 'none') => {
     const until = rule?.until;

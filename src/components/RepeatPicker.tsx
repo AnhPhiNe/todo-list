@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useGoogleBusy } from '../lib/googleCalendar';
 import { addDays, fmtClock, fmtDateShort, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../lib/time';
 import { DateInput, TimeInput } from './DateTimeFields';
 import { makeId } from '../store/seed';
@@ -31,7 +30,6 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
   const data = useStore((s) => s.data);
   const task = data.tasks.find((item) => item.id === taskId);
   const source = data.taskSeries?.find((s) => s.id === task?.repeatSeriesId);
-  const busy = useGoogleBusy();
   const [open, setOpen] = useState(Boolean(initial));
   const [date, setDate] = useState(initial?.date ?? task?.date ?? '');
   const initialStart = initial?.start ?? task?.start;
@@ -74,7 +72,7 @@ export function MoveRepeatEditor({ taskId, onDone, initial }: {
   const conflicts = dates.flatMap((day) => {
     const session = future ? previewedSessions.get(day) : task;
     if (future && session && (session.status !== 'scheduled' || session.date !== day || session.start !== start)) return [];
-    const clash = recurrenceConflict(preview, day, start, session?.duration ?? future?.duration ?? task.duration, busy, session?.id ?? `${previewId}:${day}`);
+    const clash = recurrenceConflict(preview, day, start, session?.duration ?? future?.duration ?? task.duration, session?.id ?? `${previewId}:${day}`);
     return clash ? [`${dayLabel(day)} · ${clash}`] : [];
   });
   return <div className="repeat-editor repeat-move">

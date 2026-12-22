@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { showLocalNotification } from '../lib/notify';
-import { accountCode, CONTACT_THREADS_URL, fmtVnd, PLANS, planLine } from '../lib/plans';
+import { accountCode, CONTACT_THREADS_URL } from '../lib/plans';
 import { useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
@@ -23,13 +23,9 @@ it('đường liên hệ chính là Threads của chủ dự án (không có ?hl
   expect(CONTACT_THREADS_URL).toBe('https://www.threads.com/@a.fee_1011');
 });
 
-it('định dạng giá và mã tài khoản', () => {
-  expect(fmtVnd(29000)).toBe('29.000đ');
-  expect(fmtVnd(1250000)).toBe('1.250.000đ');
+it('định dạng mã tài khoản', () => {
   expect(accountCode(USER.id)).toBe('A1B2-C3D4');
   expect(accountCode(null)).toBe('');
-  expect(PLANS.map((p) => p.id)).toEqual(['nhe', 'pro']);
-  expect(planLine(PLANS[0]!)).toBe('29.000đ · 30 lượt · khoảng 1 lần/ngày trong 1 tháng');
 });
 
 describe('Hộp góp ý theo mục đích', () => {
@@ -50,24 +46,6 @@ describe('Hộp góp ý theo mục đích', () => {
     expect(row.message).toContain('Mã tài khoản: A1B2-C3D4');
     expect(row.message).toContain('/lich');
     expect(row.page).toBe('/lich');
-  });
-
-  it('liên hệ mua gói: cần chọn gói và cách liên hệ, ghi lại gói cùng mã tài khoản', async () => {
-    useAuth.setState({ feedbackModalOpen: true, feedbackPurpose: 'buy-plan' });
-    render(<MemoryRouter><FeedbackModal /></MemoryRouter>);
-    expect(screen.getByRole('dialog', { name: 'Liên hệ mua gói' })).toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: 'Gửi yêu cầu' });
-    expect(submit).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: /Pro · 59\.000đ/ }));
-    expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Cách để mình nhắn lại'), { target: { value: '@tester' } });
-    expect(submit).toBeEnabled();
-    fireEvent.click(submit);
-    await waitFor(() => expect(screen.getByText('Cảm ơn bạn nhiều!')).toBeInTheDocument());
-    const [row] = saved();
-    expect(row.kind).toBe('idea');
-    expect(row.message).toBe('[Mua gói] Gói Pro (59.000đ, 75 lượt). Mã tài khoản: A1B2-C3D4');
-    expect(row.contact).toBe('@tester');
   });
 });
 

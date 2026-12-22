@@ -15,16 +15,16 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import SecretStr
 
 from app import main
-from app.budget import BUDGET_STOP_TEXT, TurnMeter, estimated_micros, reserve_micros, step_reserve_micros, used_micros
+from app.budget import BUDGET_STOP_TEXT, TurnMeter, estimated_micros, step_reserve_micros, used_micros
 from app.config import Settings
-from app.llm import RuleModel, ScriptedModel, make_model
+from app.llm import RuleModel, make_model
 from app.main import app
 from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser, clear_token_cache
 from app.telemetry import UsageBreakdown
+from tests.scripted_model import ScriptedModel
 
 REQUEST_ID = "397d6800-85af-483a-9430-a14926681fde"
-STEP = 177620  # (128000 + 4096) * 1,25 (giá ghi đệm, cao nhất) + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
-IMAGE_STEP = STEP + 7680  # bước đầu của lượt có ảnh: thêm 6144 token ảnh * 1,25
+STEP = 205120  # (128000 + 4096) * 1,25 (giá ghi đệm, cao nhất) + 8000 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
 
 
 def _priced(**kw) -> Settings:
@@ -46,7 +46,6 @@ def _beta(**kw) -> Settings:
 def test_cost_reserves_one_step_and_prices_cached_tokens():
     settings = _priced()
     assert step_reserve_micros(settings) == STEP
-    assert reserve_micros(settings) == STEP
     assert estimated_micros(settings, 0) == 0
     assert estimated_micros(settings, 2) == 2 * STEP
     # Không khai giá đệm: token đệm tính theo giá đầu vào đầy đủ.
@@ -58,7 +57,7 @@ def test_cost_reserves_one_step_and_prices_cached_tokens():
     # Số đệm lớn hơn đầu vào bị chặn lại, không ra chi phí âm.
     assert used_micros(cached, UsageBreakdown(input_tokens=10, output_tokens=0, cached_tokens=50), True) == 1
     fake = Settings(_env_file=None, agent_fake=True)
-    assert reserve_micros(fake) == 0 and estimated_micros(fake, 5) == 0
+    assert step_reserve_micros(fake) == 0 and estimated_micros(fake, 5) == 0
 
 
 def test_cache_write_tokens_priced_at_write_rate():
@@ -96,10 +95,10 @@ def test_extract_usage_reads_cache_creation():
 
 def test_validate_deployment_rejects_step_above_quarter_of_daily_cap():
     _beta().validate_deployment()
-    # bước đắt nhất (bước đầu của lượt có ảnh) phải nằm trong 25% trần ngày
+    # một bước model phải nằm trong 25% trần ngày
     with pytest.raises(RuntimeError, match="25%"):
-        _beta(beta_daily_cap_micros=4 * IMAGE_STEP - 1).validate_deployment()
-    _beta(beta_daily_cap_micros=4 * IMAGE_STEP).validate_deployment()
+        _beta(beta_daily_cap_micros=4 * STEP - 1).validate_deployment()
+    _beta(beta_daily_cap_micros=4 * STEP).validate_deployment()
     with pytest.raises(RuntimeError, match="CACHED_USD_PER_MILLION"):
         _beta(cached_usd_per_million=Decimal(2)).validate_deployment()
 
@@ -257,6 +256,7 @@ async def test_server_error_after_model_call_refunds_and_charges_unmeasured_step
 
 async def test_rejected_extension_stops_without_publishing_drafts(priced, ledger, snap):
     # RuleModel: get_tasks -> find_free_slots -> propose_schedule -> trả lời. Cho gia hạn 2 lần, lần thứ 3 bị từ chối.
+    # Người dùng chưa nhận được gì nên lượt được hoàn; chi phí vẫn ghi đủ.
     ledger.allow_extends = 2
     ticket = _ticket()
     graph = main.build_agent_graph(RuleModel())
@@ -269,7 +269,7 @@ async def test_rejected_extension_stops_without_publishing_drafts(priced, ledger
     assert final["text"] == BUDGET_STOP_TEXT and final["budget_stopped"] is True
     assert len(ledger.extends) == 3
     assert ledger.settles == [
-        {"request_id": REQUEST_ID, "used": 3 * STEP, "refund": False, "model_calls": 3, "usage": ledger.settles[0]["usage"]}
+        {"request_id": REQUEST_ID, "used": 3 * STEP, "refund": True, "model_calls": 3, "usage": ledger.settles[0]["usage"]}
     ]
     main._forget(graph, "t-stop")
 
@@ -461,7 +461,7 @@ async def test_openai_out_of_funds_refunds_with_clear_message(priced, ledger, sn
     ticket = _ticket()
     events = await _drain(_turn(TwoMeasuredThen(broke), snap, ticket, "t-funds"))
     err = next(d for ev, d in events if ev == "error")
-    assert err["code"] == "ai_out_of_funds" and "còn nguyên" in err["message"]
+    assert err["code"] == "ai_out_of_funds" and "hết ngân sách AI" in err["message"]
     assert ledger.settles[-1]["refund"] is True
     assert [d for ev, d in events if ev == "quota"][-1]["remaining"] == 5
 

@@ -1,8 +1,9 @@
-import { GRID_START, busyEventsOn, eventsOf, overlaps, type BusyBlock } from './calendar';
+import { GRID_START, eventsOf, overlaps } from './calendar';
 import { addDays, fromIso, toIso, weekday, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Label, type Memory, type Task, type TaskSeries } from '../store/types';
 import { snapshotVersion, taskNameKey } from './agentSnapshot';
+import { foldName } from './fold';
 import { nextLabelColor } from '../store/labelColors';
 import {
   createSeries, dayOfMonth, defaultSeriesUntil, extendRepeatingTasks, firstRepeatDate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict,
@@ -10,8 +11,8 @@ import {
   type SeriesChange,
 } from '../store/repeat';
 
-/** Keep the inputs that affect an already-reviewed exception or the identity of its target. */
-export function reviewContext(data: AppData, busy: readonly BusyBlock[], op: AgentOp): string {
+/** Các dữ liệu làm thay đổi một ngoại lệ người dùng đã xem trên thẻ, hoặc thay đổi chính việc / chuỗi được chọn. */
+export function reviewContext(data: AppData, op: AgentOp): string {
   const a = op.args;
   const seriesId = a.series_id ?? a.source_series_id;
   const target = a.task_id ? data.tasks.find(t => t.id === a.task_id) : undefined;
@@ -20,38 +21,25 @@ export function reviewContext(data: AppData, busy: readonly BusyBlock[], op: Age
   const isSeries = op.type.endsWith('_series');
   const affected = isSeries && seriesId ? data.tasks.filter(t => t.repeatSeriesId === seriesId
     && (!a.from_date || (t.repeatOn ?? '') >= String(a.from_date))) : [];
-  // Compare identities as well as titles before carrying a flagged conflict into the current calendar.
+  // chỗ trùng giờ đã báo chỉ còn giá trị khi lịch ngày đó vẫn gồm đúng các việc cũ (so cả id, không chỉ tên)
   const calendar = Array.isArray(a.conflicts) && a.conflicts.length
-    ? snapshotVersion(isSeries ? data.tasks : data.tasks.filter(t => t.date === day), [],
-      isSeries ? busy : busy.filter(b => b.date === day), data.taskSeries)
+    ? snapshotVersion(isSeries ? data.tasks : data.tasks.filter(t => t.date === day), [], data.taskSeries)
     : '';
   const rules = (day || isSeries) ? data.memories.filter(m => m.kind === 'rule') : [];
   const label = typeof a.label_id === 'string' ? data.labels.find(l => l.id === a.label_id)?.name : undefined;
-  const sameTitle = op.type === 'add_task' || op.type === 'add_series' || a.alias
+  const sameTitle = op.type === 'add_task' || op.type === 'add_series'
     ? [...data.tasks.filter(t => t.status !== 'done'), ...(data.taskSeries ?? [])]
       .filter(t => taskNameKey(t.title) === taskNameKey(String(a.title ?? target?.title ?? ""))).map(t => t.id).sort() : [];
   const start = num(a.start) ?? target?.start;
   const duration = num(a.duration) ?? target?.duration;
   const load = day && start !== undefined && duration !== undefined && ['move','schedule','add_task','update_task'].includes(op.type)
-    ? prospectiveLoad(data, busy, day, duration, a.task_id) : 0;
+    ? prospectiveLoad(data, day, duration, a.task_id) : 0;
   return JSON.stringify([target, series, affected, rules, calendar, label, sameTitle, load > 600 ? load : null]);
 }
 
-function prospectiveLoad(data: AppData, busy: readonly BusyBlock[], day: IsoDate, duration: number, ignoreId: unknown): number {
+function prospectiveLoad(data: AppData, day: IsoDate, duration: number, ignoreId: unknown): number {
   const events = eventsOf(extendRepeatingTasks(data, day, day).tasks, day).filter(e => e.id !== ignoreId);
-  let minutes = duration;
-  const occupied = new Uint8Array(1440);
-  for (const event of events) {
-    minutes += event.duration;
-    occupied.fill(1, event.start, event.start + event.duration);
-  }
-  for (const block of busy) if (block.date === day) {
-    for (let i = block.start; i < Math.min(1440, block.start + block.duration); i++) {
-      if (!occupied[i]) minutes++;
-      occupied[i] = 1;
-    }
-  }
-  return minutes;
+  return events.reduce((minutes, event) => minutes + event.duration, duration);
 }
 
 export function selectionConflict(ops: readonly AgentOp[], chosen: ReadonlySet<string>, labels?: readonly Label[]): string {
@@ -78,13 +66,13 @@ const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d
 function memoryScope(a: AgentOp['args'], labels?: readonly Label[]): Pick<Memory, 'validFrom' | 'validUntil' | 'labelId'> | null {
   const { valid_from: validFrom, valid_until: validUntil, label_id: labelId } = a;
   if (validFrom == null && validUntil == null && labelId == null) return {};
-  if (a.alias != null || (validFrom != null && !isDate(validFrom)) || (validUntil != null && !isDate(validUntil))
+  if ((validFrom != null && !isDate(validFrom)) || (validUntil != null && !isDate(validUntil))
     || (validFrom && validUntil && validFrom > validUntil)
     || (labelId != null && (typeof labelId !== 'string' || !labelId || (labels && !labels.some(l => l.id === labelId))))) return null;
   return { ...(validFrom ? { validFrom } : {}), ...(validUntil ? { validUntil } : {}), ...(labelId ? { labelId } : {}) };
 }
 
-/** Thời lượng tối đa: việc người dùng chỉ định dài tới hết lưới Lịch 0:00–24:00 (khớp MAX_DURATION ở agent/app/tools.py). */
+/** Thời lượng tối đa: việc người dùng chỉ định dài tới hết lưới Lịch 0:00–24:00 (khớp MAX_DURATION ở agent/app/tools/base.py). */
 export const MAX_DURATION = 1440 - GRID_START;
 
 function lateWithoutApproval(t: Task, date: IsoDate, start: number, args: Record<string, unknown>): boolean {
@@ -93,21 +81,21 @@ function lateWithoutApproval(t: Task, date: IsoDate, start: number, args: Record
   return late && (args.after_due !== t.due || (t.dueTime ?? null) !== (args.deadline_minute ?? null));
 }
 
-/** Tên chỗ trùng máy chủ đã gắn cờ (người dùng chủ động chọn giờ đó). Giờ bận Google mang tên khác nhau ở hai bên nên quy về một. */
+/** Tên chỗ trùng máy chủ đã gắn cờ (người dùng chủ động chọn giờ đó). */
 function flaggedTitles(a: Record<string, unknown>): Set<string> {
   const list = Array.isArray(a.conflicts) ? a.conflicts : [];
   return new Set(list.flatMap((c) => (c && typeof c === 'object' && typeof (c as { title?: unknown }).title === 'string' ? [norm((c as { title: string }).title)] : [])));
 }
-const norm = (title: string) => (/google calendar/i.test(title) ? 'google calendar' : title.trim().toLowerCase());
+const norm = (title: string) => title.trim().toLowerCase();
 
 /**
  * Vi phạm thật (ngày đã qua, ngoài lưới Lịch) luôn bị từ chối. Trùng giờ chỉ được chấp nhận khi đúng các chỗ trùng máy chủ đã gắn
  * cờ lúc đề xuất (người dùng chủ động chọn và tự tích); chỗ trùng mới xuất hiện sau đó nghĩa là dữ liệu đã đổi.
  */
-function slotError(d: AppData, date: IsoDate, start: number, duration: number, today: IsoDate, busy: readonly BusyBlock[], ignoreId?: string, allowed: Set<string> = new Set()): string | null {
+function slotError(d: AppData, date: IsoDate, start: number, duration: number, today: IsoDate, ignoreId?: string, allowed: Set<string> = new Set()): string | null {
   if (date < today) return 'ngày đã qua';
   if (start < GRID_START || start + duration > 1440) return 'ngoài khung giờ';
-  const clash = recurrenceConflicts(d, date, start, duration, busy, ignoreId).find((title) => !allowed.has(norm(title)));
+  const clash = recurrenceConflicts(d, date, start, duration, ignoreId).find((title) => !allowed.has(norm(title)));
   return clash ? `trùng giờ với “${clash}”` : null;
 }
 
@@ -116,9 +104,11 @@ const isSpecial = (s: TaskSeries) => seriesInterval(s) > 1 || seriesMonthDay(s) 
 /** Quét trọn từng buổi trong chừng này ngày đầu của chuỗi khi có mẫu cách tuần / hằng tháng. */
 const FULL_SCAN_DAYS = 800;
 
-// Between changes to weekly rules every seven-day window has the same overlap pattern. Có chuỗi cách tuần / hằng tháng thì
-// quét trọn các buổi trong FULL_SCAN_DAYS ngày đầu, sau đó kiểm 12 tuần (bội chung của 1..4 tuần) quanh mỗi mốc.
-function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly BusyBlock[], allowedDates: ReadonlySet<string> = new Set()): string | undefined {
+/**
+ * Buổi đầu tiên của chuỗi bị trùng giờ. Giữa hai mốc thay đổi, lịch hằng tuần lặp lại y hệt nên chỉ cần kiểm 7 ngày sau mỗi mốc.
+ * Có chuỗi cách tuần / hằng tháng thì quét trọn FULL_SCAN_DAYS ngày đầu, rồi kiểm 12 tuần (bội chung của 1..4 tuần) sau mỗi mốc.
+ */
+function firstSeriesConflict(data: AppData, series: TaskSeries, allowedDates: ReadonlySet<string> = new Set()): string | undefined {
   const special = isSpecial(series) || (data.taskSeries ?? []).some(isSpecial);
   const window = special ? 84 : 7;
   const anchors = new Set([series.firstDate]);
@@ -131,7 +121,6 @@ function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly B
     if (t.date) anchors.add(t.date);
     if (t.repeatOn) anchors.add(t.repeatOn);
   }
-  for (const b of busy) anchors.add(b.date);
   const checked = new Set<string>();
   const ranges: Array<[IsoDate, IsoDate]> = special ? [[series.firstDate, addDays(series.firstDate, FULL_SCAN_DAYS)]] : [];
   for (const anchor of [...anchors].sort()) ranges.push([anchor, addDays(anchor, window)]);
@@ -142,7 +131,7 @@ function firstSeriesConflict(data: AppData, series: TaskSeries, busy: readonly B
       checked.add(day);
       const item = data.tasks.find(t => t.repeatSeriesId === series.id && t.repeatOn === day);
       if (item && (item.status !== 'scheduled' || item.date !== day || item.start !== series.start)) continue;
-      const conflict = recurrenceConflict(data, day, series.start!, item?.duration ?? series.duration, busy, item?.id ?? `${series.id}:${day}`);
+      const conflict = recurrenceConflict(data, day, series.start!, item?.duration ?? series.duration, item?.id ?? `${series.id}:${day}`);
       if (conflict) return `buổi ${day} trùng giờ với “${conflict}”`;
     }
   }
@@ -164,7 +153,7 @@ function remindArg(v: unknown): number | null | undefined | 'bad' {
   return validRemind(v) ?? 'bad';
 }
 
-function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string, busy: readonly BusyBlock[]): AppData | string {
+function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string): AppData | string {
   const a = op.args;
   const start = num(a.start);
   // giờ người dùng nói được lẻ 5 phút như ô sửa việc (tiết học 8:55), khớp TIME_STEP của Trợ lý
@@ -239,7 +228,7 @@ function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => s
   if (!series || next === data) return 'không thể tạo chuỗi';
   // người dùng chủ động chọn lịch lặp và tự tích đề xuất có cờ trùng giờ: các buổi đã báo trùng được chấp nhận
   if (a.conflicts_all === true && Array.isArray(a.conflicts) && a.conflicts.length) return next;
-  return firstSeriesConflict(next, series, busy, flaggedDates(a)) ?? next;
+  return firstSeriesConflict(next, series, flaggedDates(a)) ?? next;
 }
 
 /** Ngày của các buổi trùng máy chủ đã báo (người dùng tự tích đề xuất có cờ trùng giờ). */
@@ -253,7 +242,7 @@ function flaggedDates(a: Record<string, unknown>): Set<string> {
  * Sửa hay dừng cả chuỗi từ from_date (update_series). Điều kiện tiên quyết: chuỗi còn đúng như lúc Trợ lý đọc (source_*).
  * Thời lượng dài hơn thì kiểm trùng giờ các buổi như khi tạo chuỗi; chỗ trùng máy chủ đã báo được chấp nhận.
  */
-function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string, busy: readonly BusyBlock[]): AppData | string {
+function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => string): AppData | string {
   const a = op.args;
   const source = data.taskSeries?.find((s) => s.id === a.series_id);
   if (!source || source.title !== a.source_title || source.duration !== a.source_duration || source.labelId !== a.source_label_id
@@ -309,7 +298,7 @@ function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: (
   if (change.duration !== undefined && change.duration > source.duration && source.start !== undefined
     && !(a.conflicts_all === true && Array.isArray(a.conflicts) && a.conflicts.length)) {
     const series = next.taskSeries?.find((s) => s.id === branchId) ?? next.taskSeries?.find((s) => s.id === source.id);
-    const clash = series ? firstSeriesConflict(next, series, busy, flaggedDates(a)) : undefined;
+    const clash = series ? firstSeriesConflict(next, series, flaggedDates(a)) : undefined;
     if (clash) return clash;
   }
   return next;
@@ -317,7 +306,7 @@ function applyUpdateSeries(data: AppData, op: AgentOp, today: IsoDate, makeId: (
 
 /** Trần ngày bỏ qua của một chuỗi (khớp max_length của skipped ở agent/app/schemas.py và kiểm ảnh chụp ở agentClient). */
 const MAX_SKIPPED = 512;
-/** Trần mục và tổng số ngày nghỉ của một đề xuất (khớp MAX_SKIP_ITEMS, MAX_SKIP_DAYS ở agent/app/tools.py). */
+/** Trần mục và tổng số ngày nghỉ của một đề xuất (khớp MAX_SKIP_ITEMS, MAX_SKIP_DAYS ở agent/app/tools/series.py). */
 const MAX_SKIP_ITEMS = 8;
 const MAX_SKIP_DAYS = 120;
 
@@ -341,7 +330,7 @@ function skipRanges(v: unknown, today: IsoDate): Array<[IsoDate, IsoDate]> | str
   return out.length ? out : 'những ngày nghỉ đã qua';
 }
 
-/** Độ dài tối đa tên nhãn mới Trợ lý đề xuất (khớp MAX_LABEL_NAME ở agent/app/tools.py). */
+/** Độ dài tối đa tên nhãn mới Trợ lý đề xuất (khớp MAX_LABEL_NAME ở agent/app/tools/base.py). */
 export const MAX_NEW_LABEL = 30;
 
 /**
@@ -358,11 +347,8 @@ function resolveNewLabel(labels: Label[], value: unknown, makeId: () => string):
   return { id: label.id, labels: [...labels, label] };
 }
 
-/**
- * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
- * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
- */
-const VIRTUAL_ID = /^(.+):\d{4}-\d{2}-\d{2}$/;
+/** Id của buổi lặp ảo (chưa có bản ghi thật): "chuỗi:ngày". */
+const VIRTUAL_ID = /^(.+):(\d{4}-\d{2}-\d{2})$/;
 
 /**
  * peer_ids: các việc chưa xong cùng tên với việc được chọn lúc Trợ lý đọc (máy chủ chỉ chọn một trong số đó khi có bằng chứng).
@@ -383,452 +369,331 @@ export function peersChanged(d: AppData, a: AgentOp['args']): boolean {
   return now.length !== then.length || now.some((x, i) => x !== then[i]);
 }
 
-export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string, busy: readonly BusyBlock[] = [], currentMinute = 0, checkReviewedLoad = false,
+type Args = AgentOp['args'];
+
+/** Một lần duyệt đang áp dở: dữ liệu tới hiện tại và những gì các đề xuất trước trong cùng lần duyệt đã làm. */
+interface Batch {
+  /** dữ liệu trước khi áp đề xuất nào */
+  readonly before: AppData;
+  data: AppData;
+  readonly today: IsoDate;
+  readonly currentMinute: number;
+  readonly checkReviewedLoad: boolean;
+  readonly makeId: () => string;
+  /** việc đã thêm (tên, ngày, giờ) để không thêm hai bản giống hệt */
+  readonly added: Set<string>;
+  /** đã xóa một việc hay bỏ một buổi: mỗi lần duyệt chỉ một */
+  discarded: boolean;
+}
+
+/** Áp một đề xuất: trả dữ liệu mới, hoặc lý do không áp được. */
+type Applied = AppData | string;
+
+/**
+ * Danh sách việc để tìm và sửa. Buổi lặp ảo chưa có bản ghi thật nên được tạo bản ghi cho ngày đó trước;
+ * việc thường thì giữ nguyên danh sách.
+ */
+function tasksWith(data: AppData, id: string | undefined, sourceDate?: unknown): Task[] {
+  const match = id ? VIRTUAL_ID.exec(id) : null;
+  const date = isDate(sourceDate) ? sourceDate : match && isDate(match[2]) && data.taskSeries?.some((s) => s.id === match[1]) ? match[2] : undefined;
+  return date ? extendRepeatingTasks(data, date, date).tasks : data.tasks;
+}
+
+const LOAD_CHANGED = 'tải ngày vượt mức đã xem trên thẻ, cần đề xuất lại';
+function loadChanged(b: Batch, a: Args, date: IsoDate, duration: number): boolean {
+  return b.checkReviewedLoad && prospectiveLoad(b.data, date, duration, a.task_id) > Math.max(600, num(a.over_capacity) ?? 0);
+}
+
+/** Việc đã rời ngày giờ lúc Trợ lý đọc: thẻ cũ duyệt muộn không được lặng lẽ sửa theo giờ cũ (cũng là dấu nhận ra đúng việc cùng tên). */
+const movedSince = (t: Task, a: Args): boolean =>
+  'original_date' in a && ((t.date ?? null) !== (a.original_date ?? null) || (t.start ?? null) !== (a.original_start ?? null));
+
+/** Lý do đề xuất đã hết hạn so với giờ hiện tại hoặc các việc cùng tên, chung cho mọi loại. */
+function outdatedReason(b: Batch, op: AgentOp): string | null {
+  const a = op.args;
+  if ((op.type === 'schedule' || op.type === 'move' || op.type === 'add_task' || op.type === 'move_series')
+    && a.date === b.today && typeof a.start === 'number' && a.start < b.currentMinute) return 'giờ bắt đầu đã qua, cần chọn lại giờ';
+  if (peersChanged(b.before, a)) return 'các việc cùng tên đã thay đổi từ lúc Trợ lý đọc, cần đề xuất lại';
+  if (op.type === 'update_series' && a.stop && !a.include_finished_today && a.first_affected === b.today) {
+    const task = b.data.tasks.find(t => t.repeatSeriesId === a.series_id && t.date === b.today && t.status !== 'done');
+    const start = task?.start ?? num(a.source_start);
+    if (start !== undefined && start + (task?.duration ?? num(a.source_duration) ?? 0) <= b.currentMinute) {
+      return 'buổi đầu đã kết thúc từ lúc đề xuất, cần xem lại phạm vi dừng';
+    }
+  }
+  return null;
+}
+
+function applySeriesOp(b: Batch, op: AgentOp): Applied {
+  const a = op.args;
+  const created = op.type === 'add_series' ? resolveNewLabel(b.data.labels, a.new_label, b.makeId) : undefined;
+  if (created === 'bad') return 'tên nhãn mới không hợp lệ';
+  const base = created ? { ...b.data, labels: created.labels } : b.data;
+  const labelled = created ? { ...op, args: { ...a, label_id: created.id } } : op;
+  const next = op.type === 'update_series' ? applyUpdateSeries(base, op, b.today, b.makeId) : applySeries(base, labelled, b.today, b.makeId);
+  if (typeof next === 'string') return next;
+  if ((op.type === 'add_series' || op.type === 'reschedule_series') && typeof a.start === 'number' && a.start < b.currentMinute
+    && next.taskSeries?.some(s => !base.taskSeries?.some(old => old.id === s.id) && s.start === a.start
+      && repeatDates(s, b.today, b.today).length > 0)) return 'buổi đầu đã qua giờ bắt đầu, cần xem lại lịch lặp';
+  return next;
+}
+
+function applyRemember(b: Batch, a: Args): Applied {
+  const { memories, labels } = b.data;
+  const text = str(a.text)?.trim().slice(0, 200);
+  const rule = a.rule ? memoryRuleSchema.safeParse(a.rule) : null;
+  const scope = memoryScope(a, labels);
+  const replaces = str(a.replaces);
+  if (!text || !scope || (rule && !rule.success)) return 'điều cần nhớ không hợp lệ';
+  // điều cũ đã bị xóa trước khi duyệt thì việc "thay" coi như xong, vẫn ghi điều mới
+  const rest = replaces ? memories.filter((m) => m.id !== replaces) : memories;
+  if (rest.some(m => m.text.toLowerCase() === text.toLowerCase() && m.validFrom === scope.validFrom
+    && m.validUntil === scope.validUntil && m.labelId === scope.labelId)) return 'đã nhớ điều này rồi';
+  if (rest.length >= MAX_MEMORIES) return `đã nhớ đủ ${MAX_MEMORIES} điều, xóa bớt trong Cài đặt`;
+  const memory: Memory = {
+    id: 'm' + b.makeId(),
+    text,
+    kind: rule?.success ? 'rule' : 'pref',
+    ...(rule?.success ? { rule: rule.data } : {}),
+    ...scope,
+    createdAt: b.today,
+  };
+  return { ...b.data, memories: [...rest, memory] };
+}
+
+function applyForget(b: Batch, a: Args): Applied {
+  const { memories } = b.data;
+  if (!memories.some((m) => m.id === a.memory_id)) return 'điều này không còn trong trí nhớ';
+  return { ...b.data, memories: memories.filter((m) => m.id !== a.memory_id) };
+}
+
+function applyAddTask(b: Batch, a: Args): Applied {
+  const title = str(a.title)?.trim().slice(0, 120);
+  const duration = a.duration === undefined ? 30 : num(a.duration);
+  if (!title || duration === undefined || duration <= 0 || duration > MAX_DURATION) return 'thông tin việc không hợp lệ';
+  if (a.date !== undefined && a.date !== null && !isDate(a.date)) return 'ngày giờ không hợp lệ';
+  const date = isDate(a.date) ? a.date : undefined;
+  if (a.start !== undefined && a.start !== null && (!date || num(a.start) === undefined)) return 'ngày giờ không hợp lệ';
+  if (a.due !== undefined && a.due !== null && !isDate(a.due)) return 'hạn chót không hợp lệ';
+  const nameKey = taskNameKey(title);
+  const existing = b.before.tasks.find(t => t.status !== 'done' && !(t.status === 'scheduled' && t.date && t.date < b.today)
+    && taskNameKey(t.title) === nameKey);
+  if (existing && a.duplicate_ok !== true) return `đã có việc “${existing.title}”, cần xác nhận trước khi thêm bản khác`;
+  const start = date ? num(a.start) : undefined;
+  // cùng tên khác giờ ("uống thuốc 8h và 20h") là hai việc; trùng cả ngày lẫn giờ mới là bản sao
+  const draftKey = JSON.stringify([nameKey, date, start ?? null]);
+  if (b.added.has(draftKey)) return 'đã thêm việc cùng tên, cùng ngày giờ trong nhóm này';
+  if (date && start === undefined && date < b.today) return 'ngày đã qua';
+  if (date && start !== undefined) {
+    if (loadChanged(b, a, date, duration)) return LOAD_CHANGED;
+    const err = slotError(b.data, date, start, duration, b.today, undefined, flaggedTitles(a));
+    if (err) return err;
+  }
+  const remind = remindArg(a.remind_before);
+  if (remind === 'bad') return 'số phút nhắc trước không hợp lệ';
+  const created = resolveNewLabel(b.data.labels, a.new_label, b.makeId);
+  if (created === 'bad') return 'tên nhãn mới không hợp lệ';
+  const labels = created?.labels ?? b.data.labels;
+  const task: Task = {
+    id: b.makeId(),
+    title,
+    labelId: created ? created.id : labels.some((l) => l.id === a.label_id) ? (a.label_id as string) : 'canhan',
+    duration,
+    status: date ? 'scheduled' : 'inbox',
+    createdAt: b.today,
+    ...(date ? { date } : {}),
+    ...(start !== undefined ? { start } : {}),
+    ...(isDate(a.due) ? { due: a.due } : {}),
+    ...(typeof remind === 'number' ? { remindBefore: remind } : {}),
+  };
+  b.added.add(draftKey);
+  return { ...b.data, labels, tasks: [task, ...b.data.tasks] };
+}
+
+/** Xóa một việc, hoặc bỏ một buổi của chuỗi (ngày đó thêm vào `skipped`). */
+function applyDiscard(b: Batch, a: Args, available: Task[], t: Task): Applied {
+  const series = b.data.taskSeries?.find((item) => item.id === t.repeatSeriesId);
+  const day = t.repeatOn;
+  const inScope = a.discard === 'task' ? !t.repeatSeriesId
+    : a.discard === 'occurrence' && series && day && a.source_series_id === series.id && a.source_date === day;
+  if (a.clear_time === true || !inScope || b.discarded) return 'phạm vi xóa hoặc bỏ buổi không hợp lệ';
+  b.discarded = true;
+  const tasks = available.filter((item) => item.id !== t.id);
+  if (!series || !day) return { ...b.data, tasks };
+  const taskSeries = b.data.taskSeries?.map((item) => (item.id === series.id ? { ...item, skipped: [...new Set([...item.skipped, day])] } : item));
+  return { ...b.data, tasks, taskSeries };
+}
+
+/** Việc sau khi sửa các trường trong đề xuất, hoặc lý do một giá trị không hợp lệ. */
+function editedTask(t: Task, a: Args, labels: readonly Label[]): Task | string {
+  const next: Task = { ...t };
+  const given = (key: string) => a[key] !== undefined && a[key] !== null;
+  if (a.clear_time === true) {
+    if (given('status') || t.status !== 'scheduled' || !t.date || t.start === undefined || t.repeatSeriesId) {
+      return 'chỉ bỏ giờ, giữ ngày cho việc có giờ và không lặp';
+    }
+    delete next.start;
+  }
+  if (given('title')) {
+    const title = str(a.title)?.replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!title) return 'tên việc không hợp lệ';
+    next.title = title;
+  }
+  if (given('duration')) {
+    const duration = num(a.duration);
+    if (duration === undefined || duration < 5 || duration > MAX_DURATION) return 'thời lượng không hợp lệ';
+    next.duration = duration;
+  }
+  if (a.due === '') {
+    if (t.due !== undefined) {
+      delete next.due;
+      delete next.dueTime;
+    }
+  } else if (given('due')) {
+    if (!isDate(a.due)) return 'hạn chót không hợp lệ';
+    next.due = a.due;
+  }
+  if (given('label_id')) {
+    if (typeof a.label_id !== 'string' || !labels.some((l) => l.id === a.label_id)) return 'nhãn không hợp lệ';
+    next.labelId = a.label_id;
+  }
+  if (given('urgent')) {
+    if (typeof a.urgent !== 'boolean') return 'trạng thái gấp không hợp lệ';
+    if (a.urgent) next.urgent = true;
+    else if (t.urgent) delete next.urgent;
+  }
+  const remind = remindArg(a.remind_before);
+  if (remind === 'bad') return 'số phút nhắc trước không hợp lệ';
+  if (remind !== undefined && (remind ?? undefined) !== validRemind(t.remindBefore)) {
+    if (remind === null) delete next.remindBefore;
+    else next.remindBefore = remind;
+  }
+  if (given('status')) {
+    if (a.status !== 'later' && a.status !== 'inbox') return 'trạng thái mới không hợp lệ';
+    if (a.status !== t.status) {
+      next.status = a.status;
+      delete next.date;
+      delete next.start;
+    }
+  }
+  const keys = Object.keys({ ...t, ...next }) as Array<keyof Task>;
+  return keys.every((key) => next[key] === t[key]) ? 'chưa có thay đổi nào' : next;
+}
+
+/** Việc đang có giờ mà dài ra: kiểm lại tải ngày, hạn chót, lưới Lịch và chỗ trùng như khi xếp giờ mới. */
+function longerSlotError(b: Batch, a: Args, available: Task[], next: Task): string | null {
+  const { date, start, duration } = next;
+  if (next.status !== 'scheduled' || !date || start === undefined) return null;
+  if (loadChanged(b, a, date, duration)) return LOAD_CHANGED;
+  if (lateWithoutApproval(next, date, start, a)) return 'thời lượng mới vượt hạn chót, cần xem lại';
+  if (start + duration > 1440) return 'ngoài khung giờ';
+  const allowed = flaggedTitles(a);
+  const clash = eventsOf(available, date).find((e) => e.id !== next.id && overlaps(e, { start, duration }) && !allowed.has(norm(e.title)));
+  return clash ? `trùng giờ với “${clash.title}”` : null;
+}
+
+function applyUpdateTask(b: Batch, a: Args): Applied {
+  const id = str(a.task_id);
+  const available = tasksWith(b.data, id);
+  const t = available.find((x) => x.id === id);
+  if (!t) return 'việc không còn nữa';
+  if (t.status === 'done' && a.discard !== 'task') return 'việc đã xong';
+  // thẻ cũ duyệt muộn không ghi đè thay đổi người dùng đã làm
+  if (!sameAsOriginal(t, a.original)) return 'việc đã thay đổi từ lúc Trợ lý đọc';
+  if ((a.clear_time === true || a.discard != null)
+    && (!a.original || typeof a.original !== 'object' || !('date' in a.original) || !('start' in a.original)
+      || ['status', 'duration', 'due', 'label_id', 'urgent', 'title', 'remind_before'].some((key) => a[key] != null))) {
+    return 'đề xuất thiếu dữ liệu đối chiếu hoặc gộp nhiều thao tác';
+  }
+  if (a.discard != null) return applyDiscard(b, a, available, t);
+  const next = editedTask(t, a, b.before.labels);
+  if (typeof next === 'string') return next;
+  const err = next.duration > t.duration ? longerSlotError(b, a, available, next) : null;
+  return err ?? { ...b.data, tasks: available.map((x) => (x.id === t.id ? next : x)) };
+}
+
+function applyComplete(b: Batch, a: Args): Applied {
+  const id = str(a.task_id);
+  const available = tasksWith(b.data, id);
+  const t = available.find((x) => x.id === id);
+  if (!t) return 'việc không còn nữa';
+  if (t.status === 'done') return 'việc đã xong';
+  if (movedSince(t, a)) return 'việc đã được dời từ lúc Trợ lý đọc';
+  return { ...b.data, tasks: available.map((x) => (x.id === t.id ? { ...x, status: 'done' as const } : x)) };
+}
+
+/** Xếp giờ cho việc chưa có giờ (schedule) hoặc dời việc đã có giờ (move). */
+function applyPlace(b: Batch, op: AgentOp): Applied {
+  const a = op.args;
+  const id = str(a.task_id);
+  const available = tasksWith(b.data, id, op.type === 'move' && a.source_series_id ? a.source_date : undefined);
+  const t = available.find((x) => x.id === id);
+  if (!t) return 'việc không còn nữa';
+  if (t.status === 'done') return 'việc đã xong';
+  const date = a.date;
+  const start = num(a.start);
+  if (!isDate(date) || start === undefined) return 'ngày giờ không hợp lệ';
+  if (op.type === 'schedule' && t.status === 'scheduled' && t.start !== undefined) return 'việc đã được xếp giờ khác';
+  if (op.type === 'move' && movedSince(t, a)) return 'việc đã được dời từ lúc Trợ lý đọc';
+  if ((typeof a.duration === 'number' && t.duration !== a.duration) || (typeof a.title === 'string' && t.title !== a.title)) {
+    return 'tên hoặc thời lượng việc đã đổi từ lúc Trợ lý đọc';
+  }
+  if (loadChanged(b, a, date, t.duration)) return LOAD_CHANGED;
+  if (lateWithoutApproval(t, date, start, a)) return 'hạn chót đã thay đổi, cần xem lại';
+  const err = slotError({ ...b.data, tasks: available }, date, start, t.duration, b.today, t.id, flaggedTitles(a));
+  return err ?? { ...b.data, tasks: available.map((x) => (x.id === t.id ? { ...x, status: 'scheduled' as const, date, start } : x)) };
+}
+
+function applyOne(b: Batch, op: AgentOp): Applied {
+  const outdated = outdatedReason(b, op);
+  if (outdated) return outdated;
+  switch (op.type) {
+    case 'add_series':
+    case 'move_series':
+    case 'reschedule_series':
+    case 'update_series':
+      return applySeriesOp(b, op);
+    case 'remember':
+      return applyRemember(b, op.args);
+    case 'forget':
+      return applyForget(b, op.args);
+    case 'add_task':
+      return applyAddTask(b, op.args);
+    case 'update_task':
+      return applyUpdateTask(b, op.args);
+    case 'complete':
+      return applyComplete(b, op.args);
+    case 'schedule':
+    case 'move':
+      return applyPlace(b, op);
+    default:
+      return 'loại đề xuất không hợp lệ';
+  }
+}
+
+/**
+ * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
+ * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
+ */
+export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () => string, currentMinute = 0, checkReviewedLoad = false,
   onEffect?: (op: AgentOp, before: AppData, after: AppData) => void,
 ): { data: AppData; results: OpResult[] } {
   const conflict = selectionConflict(ops, new Set(ops.map(op => op.id)), d.labels);
   if (conflict) return { data: d, results: ops.map(op => ({ op, ok: false, reason: conflict })) };
-  let tasks = d.tasks;
-  let taskSeries = d.taskSeries;
-  let memories = d.memories;
-  let labels = d.labels;
-  const results: OpResult[] = [];
-  const added = new Set<string>();
-  const cur = (): AppData => ({ ...d, labels, tasks, memories, ...(taskSeries ? { taskSeries } : {}) });
-  /**
-   * Buổi lặp ảo (id "chuỗi:ngày") chưa có bản ghi thật; tạo bản ghi cho ngày đó trước khi tìm việc.
-   * Trả về danh sách việc để tìm và sửa; việc thường thì giữ nguyên.
-   */
-  const withOccurrence = (id: string | undefined, sourceDate?: unknown): Task[] => {
-    const match = id ? /^(.+):(\d{4}-\d{2}-\d{2})$/.exec(id) : null;
-    const date = isDate(sourceDate) ? sourceDate : match && isDate(match[2]) && taskSeries?.some((s) => s.id === match[1]) ? match[2] : undefined;
-    return date ? extendRepeatingTasks(cur(), date, date).tasks : tasks;
-  };
-  for (const op of ops) {
-    const a = op.args;
-    const fail = (reason: string) => results.push({ op, ok: false, reason });
-    const before = onEffect ? cur() : undefined;
-    const succeed = () => {
-      if (before) onEffect?.(op, before, cur());
-      results.push({ op, ok: true });
-    };
-    const loadChanged = (date: IsoDate, duration: number) => checkReviewedLoad
-      && prospectiveLoad(cur(), busy, date, duration, a.task_id) > Math.max(600, num(a.over_capacity) ?? 0);
-
-    if ((op.type === 'schedule' || op.type === 'move' || op.type === 'add_task' || op.type === 'move_series')
-      && a.date === today && typeof a.start === 'number' && a.start < currentMinute) {
-      fail('giờ bắt đầu đã qua, cần chọn lại giờ');
-      continue;
-    }
-    if (peersChanged(d, a)) {
-      fail('các việc cùng tên đã thay đổi từ lúc Trợ lý đọc, cần đề xuất lại');
-      continue;
-    }
-    if (op.type === 'update_series' && a.stop && !a.include_finished_today && a.first_affected === today) {
-      const task = tasks.find(t => t.repeatSeriesId === a.series_id && t.date === today && t.status !== 'done');
-      const start = task?.start ?? num(a.source_start);
-      if (start !== undefined && start + (task?.duration ?? num(a.source_duration) ?? 0) <= currentMinute) {
-        fail('buổi đầu đã kết thúc từ lúc đề xuất, cần xem lại phạm vi dừng');
-        continue;
-      }
-    }
-    if (op.type === 'add_series' || op.type === 'move_series' || op.type === 'reschedule_series' || op.type === 'update_series') {
-      const created = op.type === 'add_series' ? resolveNewLabel(labels, a.new_label, makeId) : undefined;
-      if (created === 'bad') {
-        fail('tên nhãn mới không hợp lệ');
-        continue;
-      }
-      const base = created ? { ...cur(), labels: created.labels } : cur();
-      const withLabel = created ? { ...op, args: { ...a, label_id: created.id } } : op;
-      const next = op.type === 'update_series' ? applyUpdateSeries(base, op, today, makeId, busy) : applySeries(base, withLabel, today, makeId, busy);
-      if (typeof next === 'string') fail(next);
-      else {
-        if ((op.type === 'add_series' || op.type === 'reschedule_series') && typeof a.start === 'number' && a.start < currentMinute
-          && next.taskSeries?.some(s => !base.taskSeries?.some(old => old.id === s.id) && s.start === a.start
-            && repeatDates(s, today, today).length > 0)) {
-          fail('buổi đầu đã qua giờ bắt đầu, cần xem lại lịch lặp');
-          continue;
-        }
-        tasks = next.tasks;
-        taskSeries = next.taskSeries;
-        labels = next.labels;
-        succeed();
-      }
-      continue;
-    }
-    if (op.type === 'remember') {
-      const text = str(a.text)?.trim().slice(0, 200);
-      const rule = a.rule ? memoryRuleSchema.safeParse(a.rule) : null;
-      const scope = memoryScope(a, labels);
-      const replaces = str(a.replaces);
-      const alias = str(a.alias);
-      const taskId = str(a.task_id);
-      if (alias && taskId) {
-        const target = tasks.find(t => t.id === taskId);
-        if (target && tasks.some(t => t.id !== taskId && t.status !== 'done' && taskNameKey(t.title) === taskNameKey(target.title))
-          && !a.alias_disambiguated) {
-          fail('có nhiều việc cùng tên, cần xác nhận ngày hoặc giờ trước khi lưu biệt danh');
-          continue;
-        }
-      }
-      if (alias && (!taskId || !tasks.some(t => t.id === taskId && t.status !== 'done')
-        || memories.some(m => m.id !== replaces && m.alias && foldName(m.alias) === foldName(alias)))) {
-        fail('biệt danh hoặc việc đã thay đổi');
-        continue;
-      }
-      if (!text || !scope || (rule && !rule.success)) {
-        fail('điều cần nhớ không hợp lệ');
-        continue;
-      }
-      // điều cũ đã bị xóa trước khi duyệt thì việc "thay" coi như xong, vẫn ghi điều mới
-      const rest = replaces ? memories.filter((m) => m.id !== replaces) : memories;
-      if (rest.some(m => m.text.toLowerCase() === text.toLowerCase() && m.validFrom === scope.validFrom
-        && m.validUntil === scope.validUntil && m.labelId === scope.labelId)) {
-        fail('đã nhớ điều này rồi');
-        continue;
-      }
-      if (rest.length >= MAX_MEMORIES) {
-        fail(`đã nhớ đủ ${MAX_MEMORIES} điều, xóa bớt trong Cài đặt`);
-        continue;
-      }
-      const mem: Memory = {
-        id: 'm' + makeId(),
-        text,
-        kind: rule?.success ? 'rule' : 'pref',
-        ...(alias && taskId ? { alias, taskId } : {}),
-        ...(rule?.success ? { rule: rule.data } : {}),
-        ...scope,
-        createdAt: today,
-      };
-      memories = [...rest, mem];
-      succeed();
-      continue;
-    }
-    if (op.type === 'forget') {
-      const id = str(a.memory_id);
-      if (!memories.some((m) => m.id === id)) {
-        fail('điều này không còn trong trí nhớ');
-        continue;
-      }
-      memories = memories.filter((m) => m.id !== id);
-      succeed();
-      continue;
-    }
-    if (op.type === 'add_task') {
-      const title = str(a.title)?.trim().slice(0, 120);
-      const duration = a.duration === undefined ? 30 : num(a.duration);
-      if (!title || duration === undefined || duration <= 0 || duration > MAX_DURATION) {
-        fail('thông tin việc không hợp lệ');
-        continue;
-      }
-      if (a.date !== undefined && a.date !== null && !isDate(a.date)) {
-        fail('ngày giờ không hợp lệ');
-        continue;
-      }
-      const date = isDate(a.date) ? a.date : undefined;
-      if (a.start !== undefined && a.start !== null && (!date || num(a.start) === undefined)) {
-        fail('ngày giờ không hợp lệ');
-        continue;
-      }
-      if (a.due !== undefined && a.due !== null && !isDate(a.due)) {
-        fail('hạn chót không hợp lệ');
-        continue;
-      }
-      const nameKey = taskNameKey(title);
-      const existing = d.tasks.find(t => t.status !== 'done' && !(t.status === 'scheduled' && t.date && t.date < today)
-        && taskNameKey(t.title) === nameKey);
-      if (existing && a.duplicate_ok !== true) {
-        fail(`đã có việc “${existing.title}”, cần xác nhận trước khi thêm bản khác`);
-        continue;
-      }
-      const draftKey = JSON.stringify([nameKey, date]);
-      if (added.has(draftKey)) {
-        fail('đã thêm việc cùng tên và ngày trong nhóm này');
-        continue;
-      }
-      const start = date ? num(a.start) : undefined;
-      if (date && start === undefined && date < today) {
-        fail('ngày đã qua');
-        continue;
-      }
-      if (date && start !== undefined) {
-        if (loadChanged(date, duration)) {
-          fail('tải ngày vượt mức đã xem trên thẻ, cần đề xuất lại');
-          continue;
-        }
-        const err = slotError(cur(), date, start, duration, today, busy, undefined, flaggedTitles(a));
-        if (err) {
-          fail(err);
-          continue;
-        }
-      }
-      const remind = remindArg(a.remind_before);
-      if (remind === 'bad') {
-        fail('số phút nhắc trước không hợp lệ');
-        continue;
-      }
-      const created = resolveNewLabel(labels, a.new_label, makeId);
-      if (created === 'bad') {
-        fail('tên nhãn mới không hợp lệ');
-        continue;
-      }
-      if (created) labels = created.labels;
-      const labelId = created ? created.id : labels.some((l) => l.id === a.label_id) ? (a.label_id as string) : 'canhan';
-      const task: Task = {
-        id: makeId(),
-        title,
-        labelId,
-        duration,
-        status: date ? 'scheduled' : 'inbox',
-        createdAt: today,
-        ...(date ? { date } : {}),
-        ...(start !== undefined ? { start } : {}),
-        ...(isDate(a.due) ? { due: a.due } : {}),
-        ...(typeof remind === 'number' ? { remindBefore: remind } : {}),
-      };
-      added.add(draftKey);
-      tasks = [task, ...tasks];
-      succeed();
-      continue;
-    }
-    if (op.type === 'update_task') {
-      const id = str(a.task_id);
-      const base = withOccurrence(id);
-      const t = base.find((x) => x.id === id);
-      if (!t) {
-        fail('việc không còn nữa');
-        continue;
-      }
-      if (t.status === 'done' && a.discard !== 'task') {
-        fail('việc đã xong');
-        continue;
-      }
-      // điều kiện tiên quyết: việc phải còn như lúc Trợ lý đọc (thẻ cũ duyệt muộn không ghi đè thay đổi người dùng đã làm)
-      if (!sameAsOriginal(t, a.original)) {
-        fail('việc đã thay đổi từ lúc Trợ lý đọc');
-        continue;
-      }
-      if (a.clear_time === true || a.discard != null) {
-        if (!a.original || typeof a.original !== 'object' || !('date' in a.original) || !('start' in a.original)
-          || ['status', 'duration', 'due', 'label_id', 'urgent', 'title', 'remind_before'].some((key) => a[key] != null)) {
-          fail('đề xuất thiếu dữ liệu đối chiếu hoặc gộp nhiều thao tác');
-          continue;
-        }
-      }
-      if (a.discard != null) {
-        const series = taskSeries?.find((item) => item.id === t.repeatSeriesId);
-        if (a.clear_time === true || (a.discard === 'task' ? Boolean(t.repeatSeriesId)
-          : a.discard !== 'occurrence' || !series || !t.repeatOn || a.source_series_id !== series.id || a.source_date !== t.repeatOn)
-          || results.some((item) => item.ok && item.op.type === 'update_task' && item.op.args.discard != null)) {
-          fail('phạm vi xóa hoặc bỏ buổi không hợp lệ');
-          continue;
-        }
-        tasks = base.filter((item) => item.id !== id);
-        if (series && t.repeatOn) {
-          const occurrenceDay = t.repeatOn;
-          taskSeries = taskSeries?.map((item) => item.id === series.id
-            ? { ...item, skipped: [...new Set([...item.skipped, occurrenceDay])] } : item);
-        }
-        succeed();
-        continue;
-      }
-      const next: Task = { ...t };
-      let changed = false;
-
-      if (a.clear_time === true) {
-        if (a.status != null || t.status !== 'scheduled' || !t.date || t.start === undefined || t.repeatSeriesId) {
-          fail('chỉ bỏ giờ, giữ ngày cho việc có giờ và không lặp');
-          continue;
-        }
-        delete next.start;
-        changed = true;
-      }
-
-      if (a.title !== undefined && a.title !== null) {
-        const cleaned = str(a.title)?.replace(/\s+/g, ' ').trim().slice(0, 120);
-        if (!cleaned) {
-          fail('tên việc không hợp lệ');
-          continue;
-        }
-        if (cleaned !== t.title) {
-          next.title = cleaned;
-          changed = true;
-        }
-      }
-
-      if (a.duration !== undefined && a.duration !== null) {
-        const dur = num(a.duration);
-        if (dur === undefined || dur < 5 || dur > MAX_DURATION) {
-          fail('thời lượng không hợp lệ');
-          continue;
-        }
-        if (dur !== t.duration) {
-          next.duration = dur;
-          changed = true;
-        }
-      }
-
-      if (a.due !== undefined && a.due !== null) {
-        if (a.due === '') {
-          if (t.due !== undefined) {
-            delete next.due;
-            delete next.dueTime;
-            changed = true;
-          }
-        } else if (isDate(a.due)) {
-          if (a.due !== t.due) {
-            next.due = a.due;
-            changed = true;
-          }
-        } else {
-          fail('hạn chót không hợp lệ');
-          continue;
-        }
-      }
-
-      if (a.label_id !== undefined && a.label_id !== null) {
-        if (typeof a.label_id !== 'string' || !d.labels.some((l) => l.id === a.label_id)) {
-          fail('nhãn không hợp lệ');
-          continue;
-        }
-        if (a.label_id !== t.labelId) {
-          next.labelId = a.label_id;
-          changed = true;
-        }
-      }
-
-      if (a.urgent !== undefined && a.urgent !== null) {
-        if (typeof a.urgent !== 'boolean') {
-          fail('trạng thái gấp không hợp lệ');
-          continue;
-        }
-        if (a.urgent !== Boolean(t.urgent)) {
-          if (a.urgent) next.urgent = true;
-          else delete next.urgent;
-          changed = true;
-        }
-      }
-
-      const remind = remindArg(a.remind_before);
-      if (remind === 'bad') {
-        fail('số phút nhắc trước không hợp lệ');
-        continue;
-      }
-      if (remind !== undefined && (remind ?? undefined) !== validRemind(t.remindBefore)) {
-        if (remind === null) delete next.remindBefore;
-        else next.remindBefore = remind;
-        changed = true;
-      }
-
-      if (a.status !== undefined && a.status !== null) {
-        if (a.status !== 'later' && a.status !== 'inbox') {
-          fail('trạng thái mới không hợp lệ');
-          continue;
-        }
-        if (a.status !== t.status) {
-          next.status = a.status;
-          delete next.date;
-          delete next.start;
-          changed = true;
-        }
-      }
-
-      if (!changed) {
-        fail('chưa có thay đổi nào');
-        continue;
-      }
-
-      if (next.status === 'scheduled' && next.date && next.start !== undefined && next.duration > t.duration) {
-        if (loadChanged(next.date, next.duration)) {
-          fail('tải ngày vượt mức đã xem trên thẻ, cần đề xuất lại');
-          continue;
-        }
-        if (lateWithoutApproval(next, next.date, next.start, a)) {
-          fail('thời lượng mới vượt hạn chót, cần xem lại');
-          continue;
-        }
-        if (next.start + next.duration > 1440) {
-          fail('ngoài khung giờ');
-          continue;
-        }
-        const allowed = flaggedTitles(a);
-        const candidates = [...eventsOf(base, next.date).filter((e) => e.id !== t.id), ...busyEventsOn(busy, next.date)];
-        const clash = candidates.find((e) => overlaps(e, { start: next.start!, duration: next.duration }) && !allowed.has(norm(e.title)));
-        if (clash) {
-          fail(`trùng giờ với “${clash.title}”`);
-          continue;
-        }
-      }
-
-      tasks = base.map((x) => (x.id === t.id ? next : x));
-      succeed();
-      continue;
-    }
-    if (op.type !== 'complete' && op.type !== 'schedule' && op.type !== 'move') {
-      fail('loại đề xuất không hợp lệ');
-      continue;
-    }
-    const id = str(a.task_id);
-    const available = withOccurrence(id, op.type === 'move' && a.source_series_id ? a.source_date : undefined);
-    const t = available.find((x) => x.id === id);
-    if (!t) {
-      fail('việc không còn nữa');
-      continue;
-    }
-    if (t.status === 'done') {
-      fail('việc đã xong');
-      continue;
-    }
-    if (op.type === 'complete') {
-      // điều kiện tiên quyết như dời: việc còn ở ngày giờ lúc Trợ lý đọc (giữa các việc cùng tên đây là dấu nhận ra đúng việc)
-      if ('original_date' in a && ((t.date ?? null) !== (a.original_date ?? null) || (t.start ?? null) !== (a.original_start ?? null))) {
-        fail('việc đã được dời từ lúc Trợ lý đọc');
-        continue;
-      }
-      tasks = available.map((x) => (x.id === t.id ? { ...x, status: 'done' as const } : x));
-      succeed();
-      continue;
-    }
-    const date = a.date;
-    const start = num(a.start);
-    if (!isDate(date) || start === undefined) {
-      fail('ngày giờ không hợp lệ');
-      continue;
-    }
-    if (op.type === 'schedule' && t.status === 'scheduled' && t.start !== undefined) {
-      fail('việc đã được xếp giờ khác');
-      continue;
-    }
-    // điều kiện tiên quyết của dời: việc còn ở ngày giờ lúc Trợ lý đọc (thẻ cũ duyệt muộn không lặng lẽ dời về giờ cũ)
-    if (op.type === 'move' && 'original_date' in a && ((t.date ?? null) !== (a.original_date ?? null) || (t.start ?? null) !== (a.original_start ?? null))) {
-      fail('việc đã được dời từ lúc Trợ lý đọc');
-      continue;
-    }
-    if ((typeof a.duration === 'number' && t.duration !== a.duration) || (typeof a.title === 'string' && t.title !== a.title)) {
-      fail('tên hoặc thời lượng việc đã đổi từ lúc Trợ lý đọc');
-      continue;
-    }
-    if (loadChanged(date, t.duration)) {
-      fail('tải ngày vượt mức đã xem trên thẻ, cần đề xuất lại');
-      continue;
-    }
-    if (lateWithoutApproval(t, date, start, a)) {
-      fail('hạn chót đã thay đổi, cần xem lại');
-      continue;
-    }
-    const err = slotError({ ...cur(), tasks: available }, date, start, t.duration, today, busy, t.id, flaggedTitles(a));
-    if (err) {
-      fail(err);
-      continue;
-    }
-    tasks = available.map((x) => (x.id === t.id ? { ...x, status: 'scheduled' as const, date, start } : x));
-    succeed();
-  }
-  return { data: cur(), results };
+  const b: Batch = { before: d, data: { ...d }, today, currentMinute, checkReviewedLoad, makeId, added: new Set(), discarded: false };
+  const results = ops.map((op): OpResult => {
+    const next = applyOne(b, op);
+    if (typeof next === 'string') return { op, ok: false, reason: next };
+    const before = b.data;
+    b.data = next;
+    onEffect?.(op, before, next);
+    return { op, ok: true };
+  });
+  return { data: b.data, results };
 }
 
-/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools.py. */
-const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'recheck']);
+/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools/common.py. */
+const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'outside_window', 'pick_unconfirmed']);
 
 const ORIGINAL_FIELDS: Record<string, keyof Task> = {
   status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent', due_time: 'dueTime', remind_before: 'remindBefore',
@@ -848,17 +713,17 @@ function sameAsOriginal(t: Task, original: unknown): boolean {
 
 /** Khóa so trùng của một đề xuất: cùng loại và cùng tham số (chuẩn hóa thứ tự khóa, khoảng trắng và hoa thường của chữ). */
 export function opKey(op: AgentOp): string {
-  const norm = (v: unknown): unknown => {
+  const canonical = (v: unknown): unknown => {
     if (typeof v === 'string') return v.replace(/\s+/g, ' ').trim().toLowerCase();
-    if (Array.isArray(v)) return v.map(norm);
+    if (Array.isArray(v)) return v.map(canonical);
     if (v && typeof v === 'object') {
       const o = v as Record<string, unknown>;
-      return Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined && o[k] !== null).sort().map((k) => [k, norm(o[k])]));
+      return Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined && o[k] !== null).sort().map((k) => [k, canonical(o[k])]));
     }
     return v;
   };
   const args = Object.fromEntries(Object.entries(op.args).filter(([k]) => !DISPLAY_ARGS.has(k)));
-  return op.type + ':' + JSON.stringify(norm(args));
+  return op.type + ':' + JSON.stringify(canonical(args));
 }
 
 export const ALREADY_APPLIED = 'đã áp ở đề xuất trước';
@@ -876,13 +741,6 @@ export function splitAlreadyApplied(ops: AgentOp[], appliedBefore: readonly Agen
     else fresh.push(op);
   }
   return { fresh, repeats };
-}
-
-/** Chuẩn hóa tên để so: bỏ dấu, chữ thường, gộp khoảng trắng ("Gọi  Mẹ" và "goi me" là một). */
-function foldName(v: unknown): string {
-  return typeof v === 'string'
-    ? v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').replace(/\s+/g, ' ').trim().toLowerCase()
-    : '';
 }
 
 /**
