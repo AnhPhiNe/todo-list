@@ -120,7 +120,7 @@ async def test_mo_hinh_dung_ma_khong_viet_cau_tra_loi_thi_co_cau_du_phong(snap):
     cfg = {"configurable": {"thread_id": "rong"}}
     await g.ainvoke(start(snap), cfg)
     st = await g.aget_state(cfg)
-    assert st.next == ("approve",) and "đã soạn 1 đề xuất" in final_text(st.values["messages"])
+    assert st.next == ("approve",) and "mới soạn được 1 đề xuất" in final_text(st.values["messages"])
     g = build_graph(ScriptedModel([AIMessage("")]))
     cfg = {"configurable": {"thread_id": "rong2"}}
     await g.ainvoke(start(snap), cfg)

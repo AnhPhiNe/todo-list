@@ -351,13 +351,48 @@ async def settle_turn(
     return _read_quota(await _budget_rpc("settle_beta_ai_turn", payload, settings))
 
 
+FEEDBACK_BUCKET = "feedback-shots"
+_SHOTS_PER_PAGE = 100
+_MAX_SHOT_PAGES = 50
+
+
+async def _delete_feedback_shots(uid: str, settings: Settings) -> bool:
+    """Xóa mọi ảnh góp ý của người này. Supabase không cho xóa tài khoản còn là chủ của file trong Storage."""
+    base = f"{_base_url(settings)}/storage/v1/object"
+    headers = _service_headers(settings)
+    try:
+        async with _client() as client:
+            for _ in range(_MAX_SHOT_PAGES):
+                listed = await client.post(
+                    f"{base}/list/{FEEDBACK_BUCKET}", headers=headers, json={"prefix": f"{uid}/", "limit": _SHOTS_PER_PAGE, "offset": 0}
+                )
+                if not listed.is_success:
+                    log.warning("feedback_shots_list_failed status=%s", listed.status_code)
+                    return False
+                paths = [f"{uid}/{item['name']}" for item in listed.json()]
+                if not paths:
+                    return True
+                removed = await client.request("DELETE", f"{base}/{FEEDBACK_BUCKET}", headers=headers, json={"prefixes": paths})
+                if not removed.is_success:
+                    log.warning("feedback_shots_delete_failed status=%s", removed.status_code)
+                    return False
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        log.warning("feedback_shots_err err=%s", type(exc).__name__)
+        return False
+    log.warning("feedback_shots_not_empty")
+    return False
+
+
 async def delete_account(user_id: str, settings: Settings) -> bool:
-    """Gỡ liên hệ trong góp ý, ẩn danh sổ lượt AI rồi xóa auth user bằng Admin API (kéo theo user_states, profiles)."""
+    """Xóa ảnh góp ý, gỡ liên hệ trong góp ý, ẩn danh sổ lượt AI rồi xóa auth user bằng Admin API (kéo theo user_states, profiles)."""
     if not settings.supabase_url or not settings.supabase_service_role_key:
         raise AuthUnavailable()
     try:
         uid = str(uuid.UUID(user_id))
     except ValueError:
+        return False
+    # làm trước bước gỡ sổ: xóa ảnh lỗi thì dừng, sổ lượt và giới hạn vẫn nguyên
+    if not await _delete_feedback_shots(uid, settings):
         return False
     if await _budget_rpc("prepare_account_deletion", {"p_user_id": uid}, settings) is not True:
         return False

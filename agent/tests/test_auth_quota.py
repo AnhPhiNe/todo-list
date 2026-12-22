@@ -416,11 +416,17 @@ def _mock_supabase(monkeypatch, handler):
 async def test_delete_account_anonymizes_then_deletes_auth_user(monkeypatch):
     uid = "5d3b1f4e-1111-4222-8333-944455556666"
     seen: list[tuple[str, str, object]] = []
+    shots = ["a.jpg", "b.jpg"]
 
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else None
         seen.append((request.method, request.url.path, body))
         assert request.headers["apikey"] == "sb_secret_test"
+        if request.url.path == "/storage/v1/object/list/feedback-shots":
+            return httpx.Response(200, json=[{"name": n} for n in shots])
+        if request.url.path == "/storage/v1/object/feedback-shots":
+            shots.clear()
+            return httpx.Response(200, json=[])
         if request.url.path.endswith("/rpc/prepare_account_deletion"):
             return httpx.Response(200, json=True)
         return httpx.Response(200, json={})
@@ -429,7 +435,11 @@ async def test_delete_account_anonymizes_then_deletes_auth_user(monkeypatch):
     settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
     supabase_auth._token_cache["h"] = (VerifiedUser(uid), 1e18)
     assert await supabase_auth.delete_account(uid, settings) is True
+    listing = ("POST", "/storage/v1/object/list/feedback-shots", {"prefix": f"{uid}/", "limit": 100, "offset": 0})
     assert seen == [
+        listing,
+        ("DELETE", "/storage/v1/object/feedback-shots", {"prefixes": [f"{uid}/a.jpg", f"{uid}/b.jpg"]}),
+        listing,
         ("POST", "/rest/v1/rpc/prepare_account_deletion", {"p_user_id": uid}),
         ("DELETE", f"/auth/v1/admin/users/{uid}", None),
     ]
@@ -437,10 +447,51 @@ async def test_delete_account_anonymizes_then_deletes_auth_user(monkeypatch):
     assert await supabase_auth.delete_account("../../etc", settings) is False
 
 
+async def test_delete_account_keeps_ledger_when_shots_cannot_be_deleted(monkeypatch):
+    paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return httpx.Response(500)
+
+    _mock_supabase(monkeypatch, handler)
+    settings = Settings(_env_file=None, supabase_url="https://example.supabase.co", supabase_service_role_key="sb_secret_test")
+    assert await supabase_auth.delete_account("5d3b1f4e-1111-4222-8333-944455556666", settings) is False
+    assert paths == ["/storage/v1/object/list/feedback-shots"]
+
+
+async def test_chat_returns_the_turn_when_reserve_reply_is_lost(auth_app, monkeypatch, snap):
+    settled: list[tuple] = []
+
+    async def lost(*_a, **_k):
+        return ConsumeResult(False, "unavailable")
+
+    async def settle(ticket, micros, refund, _settings, **kw):
+        settled.append((micros, refund, kw))
+        return QuotaInfo("free", 3, 0, 3)
+
+    async def verify(_token, _settings):
+        return VerifiedUser("5d3b1f4e-1111-4222-8333-944455556666")
+
+    monkeypatch.setattr(main, "verify_user_token", verify)
+    monkeypatch.setattr(main, "reserve_turn", lost)
+    monkeypatch.setattr(main, "settle_turn", settle)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=auth_app), base_url="http://test") as client:
+        r = await client.post(
+            "/agent/chat",
+            headers={"Authorization": "Bearer tok", "X-Nhip-Device": "dev"},
+            json={"request_id": REQUEST_ID, "message": "Chào Nhịp", "history": [], "snapshot": snap.model_dump()},
+        )
+    assert r.status_code == 503 and r.json()["code"] == "turn_returned" and "quota" in r.json()
+    assert settled == [(0, True, {"model_calls": 0})]
+
+
 async def test_delete_account_stops_when_ledger_step_fails(monkeypatch):
     methods: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if "/storage/" in request.url.path:
+            return httpx.Response(200, json=[])
         methods.append(request.method)
         return httpx.Response(400, json={"message": "nope"})
 

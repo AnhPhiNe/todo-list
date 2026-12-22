@@ -119,7 +119,7 @@ def _day_from(ctx: Ctx, a: ResolveWhenArgs):  # noqa: ANN202
         ctx.today,
         iso=a.date,
         weekday=a.weekday,
-        weeks_ahead=a.weeks_ahead if a.weekday is not None else None,
+        weeks_ahead=a.weeks_ahead,
         days_ahead=a.days_ahead,
         day_of_month=a.day_of_month,
         month=a.month,

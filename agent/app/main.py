@@ -300,6 +300,11 @@ def _short(result: str) -> dict[str, Any]:
     return {"ok": "error" not in r, "error": r.get("error")}
 
 
+def _error_code(result: str) -> str:
+    code = json.loads(result).get("error_code")
+    return code if isinstance(code, str) else "UNKNOWN"
+
+
 async def _settle_unfinished(ticket: TurnTicket, meter: TurnMeter, *, server_fault: bool) -> QuotaInfo | None:
     """Đối soát lượt dừng giữa chừng.
 
@@ -368,7 +373,8 @@ class _TurnStream:
             if short.get("error"):
                 self.tool_failures += 1
                 if len(self.tool_errors) < 8:
-                    self.tool_errors.append(f"{m.name}: {str(short['error'])[:120]}")
+                    # chỉ ghi mã: câu báo lỗi có thể chứa tên việc hay điều đã nhớ của người dùng
+                    self.tool_errors.append(f"{m.name}: {_error_code(str(m.content))}")
             yield _sse("step", {"tool": m.name, "phase": "end", **short})
 
 
@@ -633,6 +639,13 @@ async def chat(request: Request, body: ChatRequest):
         reserved = await reserve_turn(ticket, device_hash, ip_hash, step_micros, settings)
         if not reserved.ok:
             code = reserved.reason or "quota_unavailable"
+            if code == "unavailable":
+                # Mất phản hồi: sổ có thể đã trừ lượt. Trả lại ngay; chưa trừ thì bước này không đổi gì.
+                returned = await settle_turn(ticket, 0, True, settings, model_calls=0)
+                if returned:
+                    # mã riêng để app gửi lại bằng mã yêu cầu mới, vì mã cũ đã khép trong sổ
+                    info = {"error": "Chưa kết nối được Trợ lý. Bạn gửi lại giúp mình nhé.", "code": "turn_returned"}
+                    return JSONResponse({**info, "quota": returned.to_dict()}, status_code=503)
             status, message = TURN_REJECTIONS.get(code, (503, "Chưa kiểm tra được lượt AI. Bạn thử lại sau nhé."))
             info: dict[str, Any] = {"error": message, "code": code if code in TURN_REJECTIONS else "quota_unavailable"}
             if reserved.quota:

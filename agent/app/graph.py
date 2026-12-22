@@ -209,7 +209,7 @@ def build_graph(
             # hết bước, hết giờ hay bị cắt mãi mà mô hình chưa trả lời: giữ phần đã soạn, không để câu trả lời trống
             n = len(kept)
             text = (
-                f"Mình đã soạn {n} đề xuất, bạn xem bên dưới nhé. Muốn xếp thêm thì nhắn mình tiếp."
+                f"Mình mới soạn được {n} đề xuất, có thể còn phần chưa làm kịp. Bạn xem bên dưới rồi nhắn mình phần còn thiếu nhé."
                 if n
                 else TIMEOUT_TEXT
                 if state.get("timed_out")

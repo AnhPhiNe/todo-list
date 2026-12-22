@@ -33,7 +33,7 @@ Quyết định chính:
 - **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi kèm phần dữ liệu cần thiết, **không có Nhật ký**. Công cụ là hàm thuần trên ảnh chụp; công cụ `propose_*` chỉ trả về một `Op`. Máy chủ không lưu dữ liệu người dùng.
 - **Người duyệt là cuối cùng.** `guard` kiểm cấu trúc của mọi đề xuất. `approve` dùng `interrupt` của LangGraph để chờ duyệt. App kiểm lại từng `Op` trên dữ liệu hiện tại trước khi áp.
 - **Cờ thay cho chặn.** Khi người dùng đã chọn rõ, đề xuất quá hạn chót hay trái luật đã nhớ vẫn tới thẻ kèm lý do và **ô chọn để trống**, nên không thể vô tình duyệt. Việc còn trùng tên cũng để trống ô chọn.
-- **Yêu cầu dài không bị ngắt ngang.** Mô hình bị cắt vì quá dài thì đồ thị cho làm tiếp; sắp hết bước hay hết giờ thì mô hình chốt câu trả lời và nói phần chưa làm. Đề xuất đã soạn luôn được giữ; lượt không ra kết quả thì được hoàn.
+- **Yêu cầu dài không bị ngắt ngang.** Mô hình bị cắt vì quá dài thì đồ thị cho làm tiếp; sắp hết bước hay hết giờ thì mô hình chốt câu trả lời và nói phần chưa làm. Đề xuất đã soạn được giữ, trừ khi lượt dừng vì chạm trần chi phí; lượt không ra kết quả thì được hoàn.
 - **Giới hạn cứng:** 10 bước, 90 giây, 24 đề xuất và 4.000 ký tự mỗi lượt, 3 lượt miễn phí mỗi ngày cho mỗi tài khoản, trần chi phí theo ngày và theo tháng (xem [docs/DEPLOY.md](../docs/DEPLOY.md)).
 
 ## Agent làm được và không được
