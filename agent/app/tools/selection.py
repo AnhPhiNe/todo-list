@@ -30,12 +30,13 @@ def _peer_days(ctx: Ctx, t: Task) -> list[str]:
     return sorted(d.isoformat() for d in days)
 
 
-def peers(ctx: Ctx, t: Task, kind: str | None = None) -> list[Task]:
+def peers(ctx: Ctx, t: Task, kind: str | None = None, sessions: bool = False) -> list[Task]:
     """Việc chưa xong (và buổi lặp ảo trong khoảng xét) cùng tên đã bỏ dấu với t, trừ chính t.
-    kind="schedule": chỉ việc chưa có giờ (xếp giờ chỉ áp cho việc chưa có giờ); kind="plan": cùng trạng thái giờ với t."""
+    kind="schedule": chỉ việc chưa có giờ (xếp giờ chỉ áp cho việc chưa có giờ); kind="plan": cùng trạng thái giờ với t.
+    sessions=True: tính cả các buổi khác của cùng chuỗi lặp (thẻ để trống ô chọn để người dùng xem đúng buổi)."""
     key = norm(t.title)
-    # Các buổi của CÙNG một chuỗi lặp khác nhau ở ngày (thẻ nêu rõ ngày giờ gốc), không phải việc cùng tên khác nhau.
-    own = t.repeat_series_id or (t.id.split(":", 1)[0] if ":" in t.id else None)
+    # Khi tìm việc, các buổi của CÙNG một chuỗi lặp khác nhau ở ngày, không phải việc cùng tên khác nhau.
+    own = None if sessions else t.repeat_series_id or (t.id.split(":", 1)[0] if ":" in t.id else None)
 
     def sibling(x: Task) -> bool:
         return own is not None and (x.repeat_series_id == own or x.id.startswith(f"{own}:"))
@@ -63,11 +64,15 @@ def distinct_peers(ctx: Ctx, t: Task, kind: str | None = None) -> list[Task]:
     return [p for p in peers(ctx, t, kind) if not interchangeable(t, p)]
 
 
+def pick_peer_ids(ctx: Ctx, t: Task) -> list[str]:
+    """Việc cùng tên, kể cả các buổi khác của cùng chuỗi lặp: chọn một trong số đó thì người dùng tự tích sau khi xem."""
+    return [p.id for p in peers(ctx, t, sessions=True)]
+
+
 def peer_args(ctx: Ctx, t: Task, group: bool = False) -> dict[str, Any]:
-    """peer_ids: việc cùng tên lúc đề xuất, chỉ khi có. App để trống ô chọn cho mục này và từ chối áp nếu tập này đã đổi.
-    Chọn cả nhóm cùng tên (group) thì không có gì để xác nhận."""
-    ids = [p.id for p in peers(ctx, t)]
-    return twin_flags(ids, group)
+    """peer_ids: việc cùng tên (và buổi cùng chuỗi) lúc đề xuất, chỉ khi có. App để trống ô chọn cho mục này và từ chối áp
+    nếu tập này đã đổi. Chọn cả nhóm cùng tên (group) thì không có gì để xác nhận."""
+    return twin_flags(pick_peer_ids(ctx, t), group)
 
 
 def twin_flags(ids: list[str], group: bool) -> dict[str, Any]:

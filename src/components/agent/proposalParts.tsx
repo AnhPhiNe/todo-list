@@ -29,7 +29,7 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
 /** Các việc chưa xong cùng tên với việc được chọn (máy chủ gắn peer_ids): dòng ghi thêm trường phân biệt. */
 export const peerIdsOf = (o: AgentOp): string[] =>
   Array.isArray(o.args.peer_ids) ? o.args.peer_ids.filter((x): x is string => typeof x === 'string') : [];
-/** Mục nhắm một trong các việc cùng tên mà không phải chọn cả nhóm: người dùng tự tích sau khi xem đúng việc. */
+/** Mục nhắm một trong các việc cùng tên (hay một buổi của việc lặp) mà không phải chọn cả nhóm: người dùng tự tích sau khi xem. */
 export const isTwinPick = (o: AgentOp) => peerIdsOf(o).length > 0 && o.args.group !== true;
 /** Điều cần nhớ là luật giờ / ngày nghỉ: tự áp lên mọi lần xếp sau này. */
 export const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.args.rule);
@@ -303,7 +303,7 @@ export function RuleNote({ o }: { o: AgentOp }) {
   if (isRuleMemory(o)) checks.push('Luật này tự áp cho mọi lần xếp sau: xem khoảng giờ bị chặn rồi tích.');
   else if (o.type === 'remember') checks.push('Trợ lý sẽ nhớ điều này cho các lần sau: tích nếu đúng ý bạn.');
   if (isTwinPick(o)) {
-    checks.push('Có việc cùng tên: xem ngày giờ, thời lượng rồi tích.');
+    checks.push('Có việc hoặc buổi lặp cùng tên: xem ngày giờ rồi tích.');
   }
   if (!broke && !due && !clash.length && !notes.length && !checks.length) return null;
   return (

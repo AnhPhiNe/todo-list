@@ -130,7 +130,7 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     );
     expect(screen.getByText(/tự áp cho mọi lần xếp sau/)).toBeInTheDocument();
     expect(screen.getByText(/Trợ lý sẽ nhớ điều này/)).toBeInTheDocument();
-    expect(screen.getByText(/Có việc cùng tên/)).toBeInTheDocument();
+    expect(screen.getByText(/Có việc hoặc buổi lặp cùng tên/)).toBeInTheDocument();
   });
 
   it('giờ người dùng nói ngoài buổi đã khai: để trống ô chọn và ghi rõ khung', () => {

@@ -242,3 +242,23 @@ def test_old_clients_get_pick_unconfirmed_except_for_a_whole_group():
     assert twin_flags([], False) == {}
     assert twin_flags(["b"], False) == {"peer_ids": ["b"], "pick_unconfirmed": True}
     assert twin_flags(["b"], True) == {"peer_ids": ["b"]}
+
+
+def test_one_session_of_a_series_reaches_the_card_unticked():
+    """Model chọn một buổi của việc lặp: các buổi khác đi kèm peer_ids nên thẻ để trống ô chọn, người dùng xem đúng ngày rồi tích.
+    Bước kiểm cuối tính lại đúng tập này. Kết quả tìm việc (get_tasks) không gom các buổi của cùng chuỗi."""
+    from app.guard import guard_ops
+    from app.tools import peers
+
+    from .test_v20_series_update import snapshot
+
+    snap = snapshot()
+    ctx = Ctx(snap=snap)
+    move = {"task_id": "rp-run:2026-11-24", "date": "2026-11-25", "start": "07:00", "user_specified": True}
+    assert run_tool(ctx, "propose_schedule", move)["ok"]
+    args = ctx.ops[0].args
+    assert {"rp-run:2026-11-28", "rp-run:2026-12-01"} <= set(args["peer_ids"]) and args["pick_unconfirmed"] is True
+    assert "rp-run:2026-11-24" not in args["peer_ids"]
+    kept, _ = guard_ops(snap, ctx.ops)
+    assert kept[0].args["peer_ids"] == args["peer_ids"] and kept[0].args["pick_unconfirmed"] is True
+    assert peers(ctx, ctx.task("rp-run:2026-11-24")) == []  # tìm việc: buổi cùng chuỗi không phải việc cùng tên

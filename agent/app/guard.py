@@ -20,7 +20,7 @@ from .tools import (
     forget_error,
     label_args,
     past_deadline,
-    peers,
+    pick_peer_ids,
     remember_error,
     run_tool,
     slot_flags,
@@ -60,7 +60,7 @@ def _is_valid_date(v: Any) -> bool:
 
 def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
     """peer_ids (và pick_unconfirmed cho app cũ) tính lại trên ảnh chụp sạch, không tin giá trị có sẵn."""
-    ids = [p.id for p in peers(ctx, t)]
+    ids = pick_peer_ids(ctx, t)
     kept = {k: v for k, v in a.items() if k not in ("peer_ids", "pick_unconfirmed")}
     return kept | twin_flags(ids, a.get("group") is True)
 
