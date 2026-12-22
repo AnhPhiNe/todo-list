@@ -1,5 +1,4 @@
 import { SchedulePreference } from '../components/agent/SchedulePreference';
-import { selectionConflict } from '../lib/agentOps';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Answer, exampleCards, pickExample, useAssistantPulse, useStickToBottom } from '../components/agent/AgentChat';
 import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
@@ -9,27 +8,23 @@ import {
   GoneNote,
   NEWER_PROPOSAL_NOTE,
   ProposalRowBody,
-  opLabelColor,
   useCardTone,
   ResultNote,
   RuleNote,
+  STALE_NOTE,
   approveLabel,
   dateOf,
   dayName,
   groupTitle,
   goneReason,
-  groupPickable,
-  groupByDay,
-  hasNewerProposal,
-  initialChoice,
   isMemoryOp,
   isSeriesOp,
   proposalHeading,
   startOf,
 } from '../components/agent/proposalParts';
+import { useProposalChoice } from '../components/agent/useProposalChoice';
 import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../lib/agentActions';
 import { warmAgent, type AgentOp } from '../lib/agentClient';
-import { snapshotVersion } from '../lib/agentSnapshot';
 import { isRealEnter } from '../lib/keys';
 import { fmtDuration } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -37,8 +32,6 @@ import { UNSCHEDULED } from '../lib/labels';
 import { useAssistant, type Msg, type Proposal } from '../store/assistant';
 import { Link } from 'react-router-dom';
 import { remainingCredits, trialQuotaShort, trialQuotaTiny, useAuth } from '../store/auth';
-import { useStore } from '../store/store';
-import { MAX_MEMORIES } from '../store/types';
 import { MemoryButton } from '../components/MemoryDialog';
 import { MIcon } from './MobileIcons';
 import './assistant.css';
@@ -284,103 +277,63 @@ const renderMobileProposal = (mm: Msg, p: Proposal) => <MobileProposalCard m={mm
 /** memo như ProposalCard: thẻ chỉ dùng `m.id` và `p`. */
 const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; p: Proposal }) {
   const tone = useCardTone();
-  // đề xuất sau hạn chót, trái điều đã nhớ hoặc trùng giờ để trống sẵn, giống desktop
-  const [picked, setChosen] = useState<Set<string>>(() => initialChoice(p));
-  // mục bị thẻ mới thay hay bị rút lại: bỏ khỏi lựa chọn, không duyệt được nữa
-  const chosen = new Set([...picked].filter((id) => !p.superseded?.[id]));
-  const live = p.ops.filter((o) => !goneReason(p, o));
-  const tasks = useStore((s) => s.data.tasks);
-  const labels = useStore((s) => s.data.labels);
-  const conflict = selectionConflict(p.ops, chosen, labels);
-  const memories = useStore((s) => s.data.memories);
-  const series = useStore((s) => s.data.taskSeries);
-  const pending = p.state === 'pending';
-  const stale = pending && snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), series) !== p.version;
-  const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
-  const colorOf = (o: AgentOp) => opLabelColor(o, tasks, labels);
-
-  const toggleOp = (id: string) => {
-    if (!pending || p.superseded?.[id]) return;
-    setChosen((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-  const toggleMany = (pickable: AgentOp[]) => {
-    if (!pending || !pickable.length) return;
-    setChosen((prev) => {
-      const next = new Set(prev);
-      const all = pickable.every((o) => next.has(o.id));
-      pickable.forEach((o) => (all ? next.delete(o.id) : next.add(o.id)));
-      return next;
-    });
-  };
-
-  const groups = groupByDay(p.ops);
+  const { pending, chosen, toggle, newer, stale, conflict, liveCount, colorOf, groups } = useProposalChoice(m, p);
   return (
     <div className={`prop m-prop ${p.state} ${tone}`}>
       <div className="ph2">{proposalHeading(p)}</div>
       {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
-      {stale && <div className="warn">Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.</div>}
-      {groups.map(([day, ops]) => {
-        const pickable = groupPickable(p, ops);
-        const allPicked = pickable.length > 0 && pickable.every((o) => chosen.has(o.id));
-        const somePicked = pickable.some((o) => chosen.has(o.id));
-        return (
-          <div key={day || 'all'}>
-            {day && ops.length === 1 && (
-              // nhóm một mục: chỉ ghi tên nhóm, ô tích của chính mục đó là đủ
-              <div className="m-pday solo">
-                {groupTitle(day, ops)}
-              </div>
-            )}
-            {day && ops.length > 1 && (
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={allPicked ? true : somePicked ? 'mixed' : false}
-                aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
-                className="m-pday"
-                disabled={!pending || pickable.length === 0}
-                onClick={() => toggleMany(pickable)}
-              >
-                <span className={`m-chk${allPicked || somePicked ? ' on' : ''}`} aria-hidden="true">
-                  <MIcon name="check" size={14} />
-                </span>
-                {groupTitle(day, ops)}
-                <small>
-                  {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
-                </small>
-              </button>
-            )}
-            <ul className={day ? 'grouped' : ''}>
-              {ops.map((o) => {
-                const checked = chosen.has(o.id);
-                const dot = colorOf(o);
-                const gone = Boolean(goneReason(p, o));
-                return (
-                  <li key={o.id} className={gone ? 'gone' : undefined}>
-                    <button type="button" role="checkbox" aria-checked={checked} className="m-row" disabled={!pending || gone} onClick={() => toggleOp(o.id)}>
-                      <span className={`m-chk${checked ? ' on' : ''}`} aria-hidden="true">
-                        <MIcon name="check" size={14} />
-                      </span>
-                      <ProposalRowBody o={o} color={dot}>
-                        {day || o.type === 'add_series' ? <CompactLine o={o} inGroup={Boolean(day)} /> : <DatedLine o={o} />}
-                      </ProposalRowBody>
-                    </button>
-                    <GoneNote p={p} o={o} />
-                    {!gone && <RuleNote o={o} />}
-                    <ResultNote p={p} o={o} />
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
-      {pending && live.length > 0 && (
+      {stale && <div className="warn">{STALE_NOTE}</div>}
+      {groups.map(({ day, ops, pickable, allPicked, somePicked }) => (
+        <div key={day || 'all'}>
+          {day && ops.length === 1 && (
+            // nhóm một mục: chỉ ghi tên nhóm, ô tích của chính mục đó là đủ
+            <div className="m-pday solo">
+              {groupTitle(day, ops)}
+            </div>
+          )}
+          {day && ops.length > 1 && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={allPicked ? true : somePicked ? 'mixed' : false}
+              aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
+              className="m-pday"
+              disabled={!pending || pickable.length === 0}
+              onClick={() => toggle(pickable)}
+            >
+              <span className={`m-chk${allPicked || somePicked ? ' on' : ''}`} aria-hidden="true">
+                <MIcon name="check" size={14} />
+              </span>
+              {groupTitle(day, ops)}
+              <small>
+                {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
+              </small>
+            </button>
+          )}
+          <ul className={day ? 'grouped' : ''}>
+            {ops.map((o) => {
+              const checked = chosen.has(o.id);
+              const gone = Boolean(goneReason(p, o));
+              return (
+                <li key={o.id} className={gone ? 'gone' : undefined}>
+                  <button type="button" role="checkbox" aria-checked={checked} className="m-row" disabled={!pending || gone} onClick={() => toggle([o])}>
+                    <span className={`m-chk${checked ? ' on' : ''}`} aria-hidden="true">
+                      <MIcon name="check" size={14} />
+                    </span>
+                    <ProposalRowBody o={o} color={colorOf(o)}>
+                      {day || o.type === 'add_series' ? <CompactLine o={o} inGroup={Boolean(day)} /> : <DatedLine o={o} />}
+                    </ProposalRowBody>
+                  </button>
+                  <GoneNote p={p} o={o} />
+                  {!gone && <RuleNote o={o} />}
+                  <ResultNote p={p} o={o} />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      {pending && liveCount > 0 && (
         <div className="acts">
           {conflict && <span role="alert">{conflict}</span>}
           {chosen.size === 0 && <span className="acts-hint">{APPROVE_HINT}</span>}
@@ -388,7 +341,7 @@ const MobileProposalCard = memo(function MobileProposalCard({ m, p }: { m: Msg; 
             Bỏ qua
           </button>
           <button type="button" className="m-btn m-btn--primary" disabled={chosen.size === 0 || Boolean(conflict)} onClick={() => decideProposal(m, chosen)}>
-            {approveLabel(chosen.size, live.length)}
+            {approveLabel(chosen.size, liveCount)}
           </button>
         </div>
       )}

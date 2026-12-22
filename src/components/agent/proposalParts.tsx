@@ -3,7 +3,7 @@ import { dayAt } from '../../lib/sky';
 import { useClock } from '../../lib/useClock';
 import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
-import { WEEKDAY_SHORT, fmtDate, fmtDateShort, fromIso, weekday } from '../../lib/time';
+import { WEEKDAY_SHORT, fmtDate, fmtDateShort } from '../../lib/time';
 import { foldName } from '../../lib/fold';
 import { nextLabelColor } from '../../store/labelColors';
 import { repeatSummary } from '../../store/repeat';
@@ -354,6 +354,7 @@ export function ResultNote({ p, o }: { p: Proposal; o: AgentOp }) {
   return <small className={r.ok ? 'ok' : 'bad'}>{r.ok ? 'Đã áp' : `Không áp: ${r.reason}`}</small>;
 }
 
+export const STALE_NOTE = 'Dữ liệu đã đổi từ lúc Trợ lý đọc. Mình sẽ kiểm lại từng đề xuất khi áp.';
 export const NEWER_PROPOSAL_NOTE = 'Có đề xuất mới bên dưới';
 
 /** Thẻ còn chờ duyệt mà sau nó trong cuộc trò chuyện đã có thẻ đề xuất mới (thường gồm cả các mục của thẻ này). */
