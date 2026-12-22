@@ -344,13 +344,11 @@ html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;backgrou
 .wl-input::placeholder{color:rgba(255,255,255,.72)}
 
 /* khung chờ: trang lazy, dữ liệu đám mây đang kéo về lần đầu */
+.tai-trang{display:grid;place-content:center;justify-items:center;gap:4px;flex:1;min-height:min(60vh,520px);animation:taiHien .3s both}
+.tai-trang .boot-canh{width:150px;height:90px}
+.tai-trang p{margin:0;color:#fff;font:500 16px var(--sans);text-shadow:0 1px 8px color-mix(in srgb,var(--scrim) 90%,transparent)}
+@keyframes taiHien{from{opacity:0}}
 .skel-page{display:grid;gap:12px;padding:28px 6px;align-content:start}
-.skel-list{display:grid;gap:10px;padding:4px 0}
-.skel{border-radius:16px;background:linear-gradient(90deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.14) 50%,rgba(255,255,255,.07) 100%);background-size:200% 100%;animation:skelSweep 1.5s ease-in-out infinite}
-.skel-title{height:34px;width:42%;max-width:320px}
-.skel-row{height:58px}
-@keyframes skelSweep{from{background-position:100% 0}to{background-position:-100% 0}}
-@media (prefers-reduced-motion:reduce){.skel{animation:none}}
 .chunk-fail{justify-items:start;color:var(--tx2)}
 .chunk-retry{height:40px;padding:0 18px;border-radius:99px;background:#fff;color:#13221A;font-weight:700}
 .cloud-gate{display:grid;gap:12px;align-content:start;padding:8px 0}

@@ -32,7 +32,7 @@ describe('Lazy + khung chờ trễ', () => {
     });
     const skel = screen.getByRole('status');
     expect(skel).toHaveAttribute('aria-busy', 'true');
-    expect(skel.querySelectorAll('.skel').length).toBeGreaterThan(1);
+    expect(skel.querySelector('.boot-canh')).not.toBeNull();
     await act(async () => {
       d.resolve({ default: () => <p>Trang đã tải</p> });
     });

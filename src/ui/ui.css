@@ -160,3 +160,7 @@
 .ten-viec[role=button]{margin:-6px 0;padding:6px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ten-viec[role=button]:focus-visible{outline:2px solid var(--acc);outline-offset:1px;border-radius:6px}
 @media (max-width:900px){.ten-viec:not(.du),:root .hv-row .hv-name,.pg-lich.mob .ti b{display:block!important;overflow:hidden;white-space:nowrap!important;text-overflow:ellipsis}}
+
+/* thẻ ưu tiên: gấp, quá hạn, tới hạn hôm nay (components/UuTien) */
+.ut{display:inline-block;margin-left:7px;white-space:nowrap}
+.ut.nong{padding:0 8px;border-radius:99px;background:#ff9d8a33;color:#ffc9bd;font-weight:600;line-height:1.5}

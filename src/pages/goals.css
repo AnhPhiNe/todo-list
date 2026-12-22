@@ -104,3 +104,55 @@
 .pg-goals .gGio{gap:8px}
 .pg-goals .gGio svg{width:16px;height:16px;flex:none}
 .pg-goals .gDong b,.pg-goals .gDong span{white-space:nowrap}
+
+/* ===== mục tiêu gọn lại (22/12): đích, việc đầu tiên, ô thêm việc một khung ===== */
+.pg-goals .gDich{margin:2px 0 0;font:italic 400 20px/1.35 var(--serif);color:#ffe2bd}
+.pg-goals .gDich+.gDong{margin-top:6px}
+.pg-goals .gDau{margin:4px 0 22px}
+.pg-goals .gDau h3{margin:0;font:400 27px/1.25 var(--serif);color:#fff}
+.pg-goals .gDau p{margin:4px 0 12px;font-size:15.5px;color:var(--soft)}
+.pg-goals .gThem{box-sizing:border-box;width:100%;min-width:0;margin:4px 0 12px;border-radius:14px;background:#ffffff14}
+.pg-goals .gThem:focus-within{background:#ffffff1f}
+.pg-goals .gThemO{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 16px}
+.pg-goals .gThemO input{flex:1;min-width:0;height:46px;padding:0;border:0;outline:0;background:none;color:#fff;font:500 17px var(--sans);text-overflow:ellipsis}
+.pg-goals .gThemO input::placeholder{color:#ffffffb3}
+.pg-goals .gThem button{white-space:nowrap}
+.pg-goals .gThemX{min-height:44px;padding:0 10px;border-radius:10px;color:var(--soft);font-weight:600;font-size:15px}
+.pg-goals .gThemN{min-height:44px;padding:0 16px;border-radius:10px;background:var(--nut);color:var(--nutInk);font-weight:650;font-size:15.5px}
+.pg-goals .gThemN:disabled{background:#ffffff1f;color:#ffffffb3}
+.pg-goals .gThemD{display:flex;flex-wrap:wrap;align-items:center;gap:0 2px;padding:0 10px 4px 16px;border-top:1px solid #ffffff1a}
+.pg-goals .gThemD span{margin-right:4px;font-size:15px;color:var(--soft)}
+.pg-goals .gThemD button{position:relative;min-height:44px;padding:0 9px;color:#fff;font-weight:500;font-size:15px}
+.pg-goals .gThemD :is(button[aria-pressed=true],b){color:var(--acc);font-weight:600;font-size:15px}
+.pg-goals .gThemD button[aria-pressed=true]::after{content:'';position:absolute;inset:auto 9px 7px;height:2px;border-radius:2px;background:var(--acc)}
+@media (hover:hover){.pg-goals .gThem :is(.gThemX,.gThemD button):hover{color:var(--acc)}}
+@media (max-width:480px){.pg-goals .gThemD span{display:none}.pg-goals .gThemD{padding-left:7px}}
+@media (max-width:360px){.pg-goals .gThemO{padding-left:12px}.pg-goals .gThemD{padding-left:4px}}
+
+/* form mục tiêu: mỗi mục gập một hàng, kẻ mảnh ngăn giữa, mũi tên ở cuối hàng */
+.fm-gap,.fm .fm-kem .mre{margin:0;border-top:1px solid #ffffff24!important}
+.fm-gap>button,.fm-kem .moreHd{min-height:54px!important;color:#fff!important}
+.fm-kem .moreHd b{color:#fff!important}
+.fm-gap>button[aria-expanded=true] svg{margin-left:auto}
+.fm-gap>button svg,.fm-kem .moreHd .chev{order:3;color:#ffffffbf!important}
+.fm-kem{margin:0}
+.fm-gap>:last-child:not(button){padding-bottom:12px}
+.fm-dat{justify-content:center;width:100%;min-height:50px!important;margin-top:18px;border-radius:12px;background:#ffffff1a!important}
+@media (hover:hover){.fm-dat:hover{background:#ffffff2b!important}}
+.fm-ch .han{flex:none;width:auto}
+.fm-ch .han>input{width:72px;height:44px;border:0;font-weight:400}
+.fm-ch .han{--vi-pad:0px;--vi-size:15px;--vi-color:#ffffffd9}
+.fm-ch .han::after{text-align:right}
+.fm-ch .han>input::-webkit-calendar-picker-indicator{opacity:0;position:absolute;inset:0;width:100%;height:100%}
+.fm-ch li button.them{width:auto;padding:0 12px;color:var(--acc);font:600 15.5px var(--sans)}
+.fm-ch li.mo{flex-wrap:wrap}
+.fm-ch li .viec{display:flex;flex-basis:100%;gap:4px;margin:-4px 0 6px 22px}
+.fm-ch li .viec button{display:inline-flex;align-items:center;gap:7px;width:auto;margin:0;padding:0 10px;border-radius:10px;color:#fff;font:500 15px var(--sans);white-space:nowrap}
+.fm-ch li .viec button:disabled{opacity:.4}
+.fm-ch li .viec button.xoa{margin-left:auto;color:#ffb3a2}
+@media (hover:hover){.fm-ch li .viec button:not(:disabled):hover{background:#ffffff1a}}
+@media (max-width:360px){.fm-ch li{gap:10px}.fm-ch li .viec{margin-left:18px;gap:0}.fm-ch li .viec button{padding:0 7px}.fm-ch .han>input{width:64px}}
+.pg-goals .gBut+.gBut{margin-left:-6px}
+.pg-goals .gT~.conf{margin:12px 0 16px}
+@media (hover:hover){.pg-goals .gXoa:hover{color:#ffb3a2!important}}
+@media (max-width:900px){.pg-goals .gT .gBut svg{display:none}.pg-goals .gT .gBut{padding:0 10px!important}}

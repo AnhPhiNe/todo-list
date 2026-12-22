@@ -104,7 +104,7 @@ describe('Trang Mục tiêu (mockup v2)', () => {
     const added = data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 9');
     expect(added?.duration).toBe(120);
     // chọn chip thời lượng rồi gõ tên: việc nhận thời lượng của chip
-    fireEvent.click(within(durs).getByRole('button', { name: '30p' }));
+    fireEvent.click(within(durs).getByRole('button', { name: '30 phút' }));
     fireEvent.change(input, { target: { value: 'Đề 11' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(data().goals[0].milestones.flatMap((m) => m.tasks).find((x) => x.title === 'Đề 11')?.duration).toBe(30);
@@ -185,6 +185,19 @@ describe('Trang Mục tiêu (mockup v2)', () => {
   });
 });
 
+it('xóa mục tiêu ngay ở trang chi tiết: hỏi lại, xóa, hoàn tác được', () => {
+  view();
+  const g = data().goals[0];
+  const n = data().goals.length;
+  const d = screen.getByRole('region', { name: 'Chi tiết mục tiêu' });
+  fireEvent.click(within(d).getByRole('button', { name: `Xóa mục tiêu ${g.title}` }));
+  expect(data().goals).toHaveLength(n);
+  fireEvent.click(within(within(d).getByRole('alertdialog')).getByRole('button', { name: 'Xóa mục tiêu' }));
+  expect(data().goals.some((x) => x.id === g.id)).toBe(false);
+  act(() => useStore.getState().undo());
+  expect(data().goals).toHaveLength(n);
+});
+
 describe('Form Mục tiêu', () => {
   it('có Tên, Hạn, Các chặng, Nhãn; Thêm chi tiết gập sẵn; tạo được chỉ với Tên', () => {
     view();
@@ -243,6 +256,7 @@ describe('Form Mục tiêu', () => {
     fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'TOEIC 800' } });
     fireEvent.click(within(dlg).getByRole('button', { name: /^Các chặng/ }));
     const second = g0.milestones[1];
+    fireEvent.click(within(dlg).getByRole('button', { name: `Đổi chỗ hoặc xóa chặng ${second.title}` }));
     fireEvent.click(within(dlg).getByRole('button', { name: `Đẩy chặng ${second.title} lên trên` }));
     expect(data().goals[0].milestones[0].id).toBe(second.id);
     const inp = within(dlg).getByLabelText('Tên chặng 1');

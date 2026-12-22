@@ -241,12 +241,13 @@ describe('Lịch · kéo khoảng để tạo việc', () => {
     expect(document.querySelector('.ghost.clash')).not.toBeNull();
   });
 
-  it('kéo vào chỗ trống: bóng ghi Giờ này trống, không san hô', () => {
+  it('kéo vào chỗ trống: bóng ghi khung giờ, không báo trùng', () => {
     load([mk('b', { title: 'Việc B', start: 600, duration: 60 })]);
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     pointer('pointerdown', colOf(), 50, yOf(795));
     pointer('pointermove', window, 50, yOf(840));
-    expect(document.body).toHaveTextContent('Giờ này trống');
+    expect(document.querySelector('.ghost b')).toHaveTextContent(/^\d{2}:\d{2}–\d{2}:\d{2}/);
+    expect(document.body).not.toHaveTextContent('Đè lên');
     expect(document.querySelector('.ghost.clash')).toBeNull();
   });
 });

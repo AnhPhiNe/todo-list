@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as PhimKhoi, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { PlanSheet } from '../../components/PlanSheet';
 import { TaskForm } from '../../components/task-form/TaskForm';
 import { TaskMenuSheet } from '../../components/TaskMenuSheet';
 import { flyToToday } from '../../lib/feedback';
-import { fmtClock } from '../../lib/time';
-import { useDragMove } from '../../lib/useDragMove';
+import { isActiveRepeat, noOutReason } from '../../lib/viecLap';
+import { addDays, fmtClock, fmtDuration } from '../../lib/time';
+import { moveByKey, useDragMove } from '../../lib/useDragMove';
 import { hoaRoi } from '../../ui/hieuUng';
 import { doneTask, laterTask } from '../../store/hopViec';
 import { useAssistant } from '../../store/assistant';
@@ -20,7 +21,7 @@ import { Don } from './Don';
 import { Head } from './Head';
 import { ManageLabels } from './ManageLabels';
 import { Pending } from './Pending';
-import { Side, useGioTrong } from './Side';
+import { choDat, GIO_PX, Side, useLichNho, type ChoDat, type MucKeo } from './Side';
 import { useHop } from './useHop';
 import './hop-viec.css';
 
@@ -40,26 +41,78 @@ export function HopViecPage() {
 
   const byId = (id: string | null) => (id ? h.data.tasks.find((t) => t.id === id) ?? null : null);
   const order = useMemo(() => h.groups.flatMap((g) => g.tasks), [h.groups]);
-  // kéo một việc thả vào Giờ trống hôm nay (chỉ máy tính)
-  const slots = useGioTrong(h);
-  const [tren, setTren] = useState<number | null>(null);
+  // kéo một việc thả vào lịch nhỏ bên phải (chỉ máy tính)
+  const { lich, setNgay } = useLichNho(h);
+  const cuonRef = useRef<HTMLDivElement>(null);
+  const [tren, setTren] = useState<ChoDat | null>(null);
+  /** đang đưa một khối của lịch nhỏ ra danh sách: thả là bỏ giờ */
+  const [boGio, setBoGio] = useState(false);
+  const [vua, setVua] = useState<string | null>(null);
   const daKeo = useRef(false);
-  const oDuoi = (x: number, y: number, t: Task) => {
-    const el = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-slot]');
-    return el && Number(el.dataset.dai) >= t.duration ? Number(el.dataset.slot) : null;
+  const trongLich = useRef(false);
+  const seriesIds = useMemo(() => new Set((h.data.taskSeries ?? []).map((x) => x.id)), [h.data.taskSeries]);
+  const tenNgay = lich.ngay === 'nay' ? 'Hôm nay' : 'Ngày mai';
+  const duoi = (x: number, y: number, m: MucKeo): { cho: ChoDat | null; ra: boolean } => {
+    const el = document.elementFromPoint(x, y) as HTMLElement | null;
+    // đưa việc lên chữ "Hôm nay" hay "Ngày mai" thì lịch nhỏ đổi sang ngày đó
+    const ngay = el?.closest<HTMLElement>('[data-ngay]')?.dataset.ngay;
+    if (m.kieu !== 'dai' && ngay && ngay !== lich.ngay) setNgay(ngay === 'mai' ? 'mai' : 'nay');
+    const truc = (m.kieu === 'dai' ? cuonRef.current?.querySelector<HTMLElement>('[data-truc]') : el?.closest<HTMLElement>('[data-truc]')) ?? null;
+    trongLich.current = Boolean(truc);
+    if (!truc) return { cho: null, ra: m.kieu === 'doi' && Boolean(el?.closest('.hv-main')) };
+    return { cho: choDat(lich, m, ((y - truc.getBoundingClientRect().top) / GIO_PX) * 60), ra: false };
   };
-  const keo = useDragMove<Task>({
-    onStart: () => { daKeo.current = true; },
-    onMove: (t, p) => setTren(oDuoi(p.x, p.y, t)),
-    onDrop: (t, p) => {
-      setTren(null);
-      const start = oDuoi(p.x, p.y, t);
-      if (start === null) return;
-      hoaRoi(p.x, p.y, 8);
-      patchTask(t.id, { status: 'scheduled', date: h.today, start }, `Đã xếp vào Hôm nay ${fmtClock(start)}`);
+  const dat = (t: Task, cho: ChoDat, msg: string) =>
+    patchTask(t.id, { status: 'scheduled', date: lich.date, ...cho }, msg + (t.status === 'scheduled' && isActiveRepeat(t, seriesIds) ? ', chỉ buổi này' : ''));
+  const thoiKeo = () => {
+    setTren(null);
+    setBoGio(false);
+    trongLich.current = false;
+  };
+  const keo = useDragMove<MucKeo>({
+    maxScroll: 4,
+    scrollEl: () => (trongLich.current ? cuonRef.current : null),
+    onStart: () => { daKeo.current = true; setVua(null); },
+    onMove: (m, p) => {
+      const d = duoi(p.x, p.y, m);
+      setTren(d.cho);
+      setBoGio(d.ra);
     },
-    onCancel: () => { setTren(null); daKeo.current = false; },
+    onDrop: (m, p) => {
+      const { cho, ra } = duoi(p.x, p.y, m);
+      const { t } = m;
+      thoiKeo();
+      // cú bấm ngay sau khi thả không được mở form; lần bấm sau thì có
+      if (m.kieu !== 'xep') window.setTimeout(() => { daKeo.current = false; }, 0);
+      if (ra) {
+        const why = noOutReason(t, seriesIds);
+        if (why) useStore.getState().say(why);
+        else patchTask(t.id, { status: 'inbox', date: undefined, start: undefined }, `Đã bỏ giờ “${t.title}”, việc về lại Hộp việc`);
+        return;
+      }
+      if (!cho || (t.status === 'scheduled' && t.date === lich.date && t.start === cho.start && t.duration === cho.duration)) return;
+      if (m.kieu === 'dai') return dat(t, cho, `Đã đổi “${t.title}” thành ${fmtDuration(cho.duration)}`);
+      if (m.kieu === 'xep') hoaRoi(p.x, p.y, 8);
+      setVua(t.id);
+      dat(t, cho, `${m.kieu === 'xep' ? 'Đã xếp vào' : 'Đã dời sang'} ${tenNgay} ${fmtClock(cho.start)}`);
+    },
+    onCancel: () => { thoiKeo(); daKeo.current = false; },
   });
+  const batKeo = (e: PointerEvent, m: MucKeo) => {
+    daKeo.current = false;
+    keo.begin(e, m);
+  };
+  // bàn phím trên lịch nhỏ, cùng phím với trang Lịch: lên xuống dời 15 phút, Shift đổi độ dài, trái phải đổi ngày
+  const phimKhoi = (e: PhimKhoi, id: string) => {
+    const t = byId(id);
+    const day = lich.ngay === 'nay' ? 0 : 1;
+    const r = t?.start !== undefined && moveByKey(e, { minute: t.start, duration: t.duration, day }, { days: 2 });
+    if (!t || !r) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (r.day !== day) setNgay(r.day ? 'mai' : 'nay');
+    patchTask(id, { date: addDays(h.today, r.day), start: r.minute, duration: r.duration }, `“${t.title}” ${r.day ? 'Ngày mai' : 'Hôm nay'} ${fmtClock(r.minute)}, ${fmtDuration(r.duration)}`);
+  };
   const focusTask = (t: Task) => navigate(`/tap-trung?task=${encodeURIComponent(t.id)}`);
 
   // "Thêm việc" ở thanh bên, thanh dưới (điện thoại) và phím N đưa con trỏ vào ô ghi nhanh
@@ -173,14 +226,14 @@ export function HopViecPage() {
         )}
         {!selectingM && (xem !== 'cho' || view !== 'don') && <Capture ref={cap} h={h} />}
         {xem === 'cho' && view === 'list' && (
-          <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} onKeo={(e, t) => { daKeo.current = false; if (slots.length) keo.begin(e, t); }} vuaKeo={() => { const v = daKeo.current; daKeo.current = false; return v; }} nhac={keo.drag?.item.id ?? null} />
+          <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} onKeo={(e, t) => batKeo(e, { t, kieu: 'xep', nam: 0 })} vuaKeo={() => { const v = daKeo.current; daKeo.current = false; return v; }} nhac={keo.drag?.item.t.id ?? null} />
         )}
         {xem === 'cho' && view === 'board' && <Board h={h} onMenu={(t) => setMenuId(t.id)} />}
         {xem === 'cho' && view === 'don' && <Don h={h} onFocusTask={focusTask} />}
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}
       </div>
-      {!mobile && view === 'list' && <Side slots={slots} keo={keo.drag?.item.duration ?? null} tren={tren} />}
-      {keo.drag && createPortal(<div className="hv-ghost" style={{ left: keo.drag.point.x + 12, top: keo.drag.point.y + 10 }}>{keo.drag.item.title}</div>, document.body)}
+      {!mobile && view === 'list' && <Side h={h} lich={lich} onNgay={setNgay} keo={keo.drag?.item ?? null} tren={tren} vua={vua} onKeo={batKeo} onPhim={phimKhoi} onMo={(id) => { if (!daKeo.current) setEditId(id); }} cuonRef={cuonRef} />}
+      {keo.drag && tren === null && createPortal(<div className="hv-ghost" style={{ left: keo.drag.point.x + 12, top: keo.drag.point.y + 10 }}>{keo.drag.item.t.title}{boGio && <small>Thả để bỏ giờ</small>}</div>, document.body)}
       {xem === 'cho' && view === 'list' && h.isSelecting && <BulkBar h={h} />}
 
       <TaskMenuSheet task={menuTask} onClose={() => setMenuId(null)} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onDetail={(t) => setEditId(t.id)} />

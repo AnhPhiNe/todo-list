@@ -1,3 +1,6 @@
+import { dapXuong, hoaRoi } from '../../ui/hieuUng';
+import { isActiveRepeat, noOutReason } from '../../lib/viecLap';
+import { soUuTien } from '../../lib/uuTien';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { askAgent } from '../../lib/agentActions';
@@ -103,16 +106,7 @@ const viewOf = (raw: string | null, mobile: boolean): LichView => {
 /** Dữ liệu mới nhất trong kho. Hành động nối tiếp ngay sau một thay đổi phải đọc ở đây, không đọc bản của lần vẽ trước (L.current). */
 const fresh = () => useStore.getState().data;
 
-/** Lý do một khối không đưa ra ngoài lưới được, hoặc null nếu đưa được. */
-const noOutReason = (t: Task | undefined, ids: ReadonlySet<string>): string | null => {
-  if (!t) return null;
-  if (isActiveRepeat(t, ids)) return 'Việc lặp luôn có giờ, kéo vào lưới để dời';
-  if (t.habitId) return 'Thói quen luôn có giờ, kéo vào lưới để dời';
-  return null;
-};
 
-/** Việc lặp còn chuỗi (không phải việc đơn đã tách khỏi chuỗi). */
-const isActiveRepeat = (t: Task | undefined, ids: ReadonlySet<string>) => Boolean(t && t.repeatSeriesId && ids.has(t.repeatSeriesId) && t.repeatOn);
 
 export function useLich() {
   const mobile = useMedia(MOBILE_Q);
@@ -194,7 +188,7 @@ export function useLich() {
   const tray = useMemo(
     () => {
       const dated = data.tasks.filter((t) => t.status === 'scheduled' && t.start === undefined).sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'));
-      return [...dated, ...data.tasks.filter((t) => t.status === 'inbox')];
+      return [...dated, ...data.tasks.filter((t) => t.status === 'inbox')].sort(soUuTien);
     },
     [data.tasks],
   );
@@ -284,6 +278,7 @@ export function useLich() {
       }
       setSelId(id);
       haptic(10);
+      if (!o.focus && !resize) dapXuong(`.pg-lich [data-id="${id}"]`);
       if (o.focus) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`.pg-lich .ev[data-id="${id}"]`)?.focus()));
     },
 
@@ -452,6 +447,7 @@ export function useLich() {
       setBarExtra(hit.length ? { warn: `Đang trùng với “${hit[0].title}”`, fixId: id } : null);
       useStore.getState().patchTask(id, { status: 'scheduled', date, start }, `Đã xếp “${t.title}” vào ${whenText(date, start)}`);
       setSelId(id);
+      dapXuong(`.pg-lich [data-id="${id}"]`);
     },
 
     lighten: (ids: string[], to: IsoDate) => {
@@ -602,6 +598,7 @@ export function useLich() {
   };
 
   const { drag, begin } = useDragMove<DragItem>({
+    maxScroll: 6,
     scrollEl,
     onStart: () => {
       movedRef.current = true;
@@ -646,7 +643,10 @@ export function useLich() {
         setSheetState({ k: 'clash', id: task.id, date: g.date, start: g.start, hit: g.hit });
         return;
       }
-      if (item.k === 'tr') actions.place(task.id, g.date, g.start);
+      if (item.k === 'tr') {
+        hoaRoi(p.x, p.y, 8);
+        actions.place(task.id, g.date, g.start);
+      }
       else actions.moveTo(task.id, g.date, g.start);
     },
     onCancel: () => finish(),

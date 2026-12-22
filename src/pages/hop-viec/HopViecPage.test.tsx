@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { HopViecPage } from './HopViecPage';
 import { DeSauRedirect } from '../../lib/DeSauRedirect';
@@ -44,45 +44,79 @@ describe('/de-sau chuyển hướng', () => {
   });
 });
 
-describe('cột phải Giờ trống hôm nay và bộ lọc (máy tính)', () => {
+describe('cột phải lịch nhỏ và bộ lọc (máy tính)', () => {
   beforeEach(() => {
     mq(false);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-15T10:00:00'));
   });
   afterEach(() => vi.useRealTimers());
-  it('liệt kê khoảng trống quanh việc đã xếp, bỏ phần đã qua', () => {
+  it('lịch nhỏ có việc đã xếp, tổng giờ trống từ lúc này, đổi được sang ngày mai', () => {
     load([
       task('s', 'Họp nhóm', { status: 'scheduled', date: '2026-12-15', start: 13 * 60, duration: 60 }),
       task('a', 'Việc A', { createdAt: '2026-12-15' }),
     ]);
     renderPage();
-    const side = screen.getByRole('complementary', { name: 'Giờ trống hôm nay' });
-    expect(within(side).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['10:15trống 2 giờ 45', '14:00trống 8 giờ']);
+    const side = screen.getByRole('complementary', { name: 'Lịch nhỏ' });
+    expect(within(side).getByRole('button', { name: /^Họp nhóm, 13:00–14:00/ })).toBeInTheDocument();
+    expect(within(side).getByText(/Từ giờ đến 22:00 còn trống 10 giờ 45/)).toBeInTheDocument();
+    fireEvent.click(within(side).getByRole('button', { name: 'Ngày mai' }));
+    expect(within(side).queryByRole('button', { name: /^Họp nhóm/ })).toBeNull();
+    // đủ 24 giờ như trang Lịch; số giờ trống tính theo khung 08:00 đến 22:00
+    expect(within(side).getByText('00:00')).toBeInTheDocument();
+    expect(within(side).getByText('24:00')).toBeInTheDocument();
+    expect(within(side).getByText(/Từ 08:00 đến 22:00 còn trống 14 giờ/)).toBeInTheDocument();
   });
-  it('kéo việc thả vào giờ trống thì xếp vào đầu khoảng đó, hoàn tác được; khoảng ngắn hơn việc thì không nhận', () => {
+  it('kéo việc vào lịch nhỏ: thấy trước giờ sẽ đặt, thả thì vào khoảng gần nhất đủ dài và khối hiện ra; hoàn tác được', () => {
     load([
       task('s', 'Họp nhóm', { status: 'scheduled', date: '2026-12-15', start: 11 * 60, duration: 60 }),
       task('a', 'Việc A', { createdAt: '2026-12-15', duration: 60 }),
     ]);
     renderPage();
-    const o = screen.getAllByRole('listitem').filter((x) => x.dataset.slot);
+    const side = screen.getByRole('complementary', { name: 'Lịch nhỏ' });
     const cu = document.elementFromPoint;
-    const keo = (dich: HTMLElement) => {
-      document.elementFromPoint = () => dich;
-      const ten = screen.getByText('Việc A', { selector: '.hv-name' });
-      const o2 = { pointerId: 1, pointerType: 'mouse', button: 0 };
-      fireEvent.pointerDown(ten, { ...o2, clientX: 10, clientY: 10 });
-      fireEvent.pointerMove(window, { ...o2, clientX: 60, clientY: 60 });
-      fireEvent.pointerUp(window, { ...o2, clientX: 60, clientY: 60 });
-    };
-    keo(o[0]); // 10:15 đến 11:00, thiếu chỗ
-    expect(useStore.getState().data.tasks[1].status).toBe('inbox');
-    keo(o[1]);
+    document.elementFromPoint = () => side.querySelector('[data-truc]');
+    const o = { pointerId: 1, pointerType: 'mouse', button: 0 };
+    fireEvent.pointerDown(screen.getByText('Việc A', { selector: '.hv-name' }), { ...o, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { ...o, clientX: 60, clientY: 60 }); // trỏ vào giờ đã qua; 10:15 chỉ còn 45 phút nên không nhận
+    expect(within(side).getByText('12:00–13:00')).toBeInTheDocument();
+    fireEvent.pointerUp(window, { ...o, clientX: 60, clientY: 60 });
     document.elementFromPoint = cu;
     expect(useStore.getState().data.tasks[1]).toMatchObject({ status: 'scheduled', date: '2026-12-15', start: 720 });
-    useStore.getState().undo();
+    expect(within(side).getByRole('button', { name: /^Việc A, 12:00–13:00/ })).toBeInTheDocument();
+    act(() => useStore.getState().undo());
     expect(useStore.getState().data.tasks[1].status).toBe('inbox');
+  });
+  it('khối trong lịch nhỏ: kéo dời giờ, kéo mép dưới đổi độ dài, đưa ra danh sách là bỏ giờ, mũi tên dời 15 phút', () => {
+    load([
+      task('s', 'Họp nhóm', { status: 'scheduled', date: '2026-12-15', start: 12 * 60, duration: 60 }),
+      task('k', 'Ăn tối', { status: 'scheduled', date: '2026-12-15', start: 18 * 60, duration: 60 }),
+      task('a', 'Việc A', { createdAt: '2026-12-15' }),
+    ]);
+    renderPage();
+    const side = screen.getByRole('complementary', { name: 'Lịch nhỏ' });
+    const truc = side.querySelector('[data-truc]')!;
+    const cu = document.elementFromPoint;
+    const viec = () => useStore.getState().data.tasks[0];
+    const khoi = () => within(side).getByRole('button', { name: /^Họp nhóm/ });
+    const keo = (tu: Element, dich: Element, y: number) => {
+      document.elementFromPoint = () => dich;
+      const o = { pointerId: 1, pointerType: 'mouse', button: 0 };
+      fireEvent.pointerDown(tu, { ...o, clientX: 10, clientY: 0 });
+      fireEvent.pointerMove(window, { ...o, clientX: 60, clientY: y });
+      fireEvent.pointerUp(window, { ...o, clientX: 60, clientY: y });
+    };
+    keo(khoi(), truc, 15 * 44);
+    expect(viec()).toMatchObject({ start: 900, duration: 60 });
+    keo(khoi().parentElement!.querySelector('.hv-mep')!, truc, 17 * 44);
+    expect(viec()).toMatchObject({ start: 900, duration: 120 });
+    keo(khoi().parentElement!.querySelector('.hv-mep')!, truc, 20 * 44); // không đè lên Ăn tối lúc 18:00
+    expect(viec()).toMatchObject({ start: 900, duration: 180 });
+    fireEvent.keyDown(khoi(), { key: 'ArrowUp' });
+    expect(viec()).toMatchObject({ start: 885, duration: 180 });
+    keo(khoi(), document.querySelector('.hv-main')!, 100);
+    expect(viec()).toMatchObject({ status: 'inbox', start: undefined });
+    document.elementFromPoint = cu;
   });
   it('Đã xong lọc được theo nhãn, bấm lại nhãn thì bỏ lọc', () => {
     load([task('d1', 'Giải đề toán', { status: 'done', labelId: 'hoc', doneAt: today() }), task('d2', 'Nộp học phí', { status: 'done', labelId: 'viec', doneAt: today() })]);

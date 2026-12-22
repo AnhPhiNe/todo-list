@@ -68,6 +68,17 @@ export function hoaRoi(x: number, y: number, so = 12) {
   }
 }
 
+/** Khối lịch vừa thả xong thì đáp nhẹ xuống chỗ mới (cùng nhịp với lịch nhỏ ở Hộp việc). */
+export function dapXuong(chon: string) {
+  if (it()) return;
+  // chờ khối vẽ lại ở vị trí mới
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(chon)?.animate?.([{ opacity: 0, transform: 'scale(1.06) translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: EM }),
+    ),
+  );
+}
+
 /** Vừa xong một việc hay thói quen: nếu người dùng mới chạm (dưới một giây) thì hoa rơi từ đúng chỗ chạm. */
 export function hoaTaiChoCham() {
   if (cham && performance.now() - cham.t < 1000) hoaRoi(cham.x, cham.y);

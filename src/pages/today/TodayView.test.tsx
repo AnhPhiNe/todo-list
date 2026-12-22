@@ -211,7 +211,22 @@ describe('Hôm nay · mặt hồ', () => {
     mount();
     // bộ vẽ hồ báo vị trí thì nút mới hiện
     act(() => hoBus.onFrame!([{ id: 'b', x: 10, y: 20, w: 60, h: 50, show: true }], { n: 2, x: 1, y: 2 }));
-    expect(screen.getByRole('button', { name: 'và 2 việc nữa' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Còn 2 việc nữa' })).toBeInTheDocument();
+    // mỗi thẻ mở đúng nhóm của nó, rồi xem được cả ngày
+    act(() => hoBus.onFrame!([{ id: 'a', x: 0, y: 0, w: 60, h: 50, show: true }, { id: 'b', x: 10, y: 20, w: 60, h: 50, show: false }], { n: 1, x: 1, y: 2 }, { n: 1, x: 1, y: 90 }));
+    fireEvent.click(screen.getByRole('button', { name: '1 việc đã xong' }));
+    const xong = within(screen.getByRole('dialog', { name: '1 việc đã xong' }));
+    expect(xong.getAllByRole('button', { name: /^Sửa việc/ })).toHaveLength(1);
+    expect(xong.getByRole('button', { name: /^Mở lại/ })).toBeInTheDocument();
+    fireEvent.click(xong.getByRole('button', { name: 'Xem cả ngày' }));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' }), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Còn 1 việc nữa' }));
+    const nua = within(screen.getByRole('dialog', { name: 'Còn 1 việc nữa' }));
+    expect(nua.getAllByRole('button', { name: /^Sửa việc/ })).toHaveLength(1);
+    expect(nua.getByText('Đọc sách')).toBeInTheDocument();
+    fireEvent.click(nua.getByRole('button', { name: 'Xem cả ngày' }));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' }), { key: 'Escape' });
+    act(() => hoBus.onFrame!([{ id: 'b', x: 10, y: 20, w: 60, h: 50, show: true }], null));
     fireEvent.click(screen.getByRole('button', { name: 'Chọn việc Đọc sách' }));
     expect(screen.getByRole('button', { name: 'Sửa việc Đọc sách' })).toBeInTheDocument();
     expect(useHoFeed.getState().feed!.sel).toBe('b');

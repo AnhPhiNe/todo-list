@@ -52,11 +52,11 @@ const MORE_PATHS = new Set(['/khac', '/tap-trung', '/thoi-quen', '/muc-tieu', '/
 const LONG_PRESS_MS = 450;
 
 export interface MobileOutletCtx {
-  /** mở tab Khác (thay cho Menu cũ, A+ 21/12) */
+  /** mở tab Tất cả (thay cho Menu cũ, A+ 21/12) */
   openMenu: () => void;
   /** mở bảng Cài đặt */
   openSettings: () => void;
-  /** dòng phụ cho tab Khác: Cài Nhịp lên màn hình chính, Bắt đầu x/4 (chỉ hiện khi cần) */
+  /** dòng phụ cho tab Tất cả: Cài Nhịp lên màn hình chính, Bắt đầu x/4 (chỉ hiện khi cần) */
   khacExtra?: React.ReactNode;
 }
 
@@ -188,7 +188,7 @@ export function MobileShell() {
             void promptInstall().then((r) => {
               if (r === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính nhé.');
               else if (r === 'unavailable') setInstallHelp('manual');
-              else say('Chưa cài Nhịp. Lúc nào cần thì vào Khác, chọn Cài Nhịp nhé.');
+              else say('Chưa cài Nhịp. Lúc nào cần thì vào Tất cả, chọn Cài Nhịp nhé.');
             });
           }}>
             <MIcon name="install" size={18} />
@@ -250,7 +250,8 @@ export function MobileShell() {
                 </button>
               )}
               <button type="button" className="m-head-btn m-head-ai" aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
-                <MIcon name="spark" size={21} />
+                <MIcon name="spark" size={20} />
+                <span>Trợ lý</span>
               </button>
               <button ref={moreBtnRef} type="button" className="m-head-btn m-head-avatar" aria-label="Tài khoản và cài đặt" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
                 <Avatar name={displayName} src={profile?.avatarUrl ?? undefined} size={32} />
@@ -293,7 +294,7 @@ export function MobileShell() {
           { path: '/hop-viec', label: 'Hộp việc', icon: 'inbox' as MIconName, badge: pageShowsUnscheduledCount(pathname) ? 0 : inboxCount },
           { path: '', label: 'Thêm', icon: 'plus' as MIconName },
           { path: '/lich', label: 'Lịch', icon: 'cal' as MIconName },
-          { path: '/khac', label: 'Khác', icon: 'grid' as MIconName },
+          { path: '/khac', label: 'Tất cả', icon: 'grid' as MIconName },
         ].map((t) => {
           if (!t.path) {
             return (

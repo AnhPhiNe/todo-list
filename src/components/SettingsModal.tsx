@@ -87,7 +87,7 @@ const NAV: ReadonlyArray<{ key: Panel; label: string; icon: IconName }> = [
   { key: 'data', label: 'Dữ liệu', icon: 'inbox' },
   { key: 'support', label: 'Hỗ trợ', icon: 'chat' },
 ];
-/** Điện thoại (A+ 21/12): gộp Dữ liệu vào Tài khoản; Hỗ trợ đã có ở tab Khác (Góp ý, Báo lỗi gấp). */
+/** Điện thoại (A+ 21/12): gộp Dữ liệu vào Tài khoản; Hỗ trợ đã có ở tab Tất cả (Góp ý, Báo lỗi gấp). */
 const MOBILE_NAV = NAV.filter((n) => n.key !== 'data' && n.key !== 'support').map((n) => (n.key === 'account' ? { ...n, label: 'Tài khoản & dữ liệu' } : n));
 
 /** Công tắc bật/tắt theo chuẩn form (role="switch"). */

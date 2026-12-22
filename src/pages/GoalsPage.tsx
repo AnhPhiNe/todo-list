@@ -14,19 +14,19 @@ import {
   goalWeekMinutes,
   paceDays,
   progress,
-  splitTaskDuration,
 } from '../lib/goals';
 import { DEFAULT_GOAL_HOURS, GOAL_EXAMPLES, type GoalExample } from '../lib/goalForm';
 import { habitsOfGoal, weekCount } from '../lib/habits';
 import { isRealEnter } from '../lib/keys';
 import { diffDays, fmtDuration, WEEKDAY_SHORT, weekday, type IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
-import { acceptSuggestion, addFirstGoalTask, addGoalTask, addMilestone, rejectSuggestion, toggleGoalDone, toggleGoalTask } from '../store/goals';
+import { acceptSuggestion, addFirstGoalTask, deleteGoal, addGoalTask, addMilestone, rejectSuggestion, toggleGoalDone, toggleGoalTask } from '../store/goals';
 import { useStore } from '../store/store';
 import type { Goal, Label } from '../store/types';
+import { ThemViec } from './goals/ThemViec';
 import { GoalForm } from './goals/GoalForm';
 import { SchedSheet, TaskSheet, type TaskTarget } from './goals/TaskSheets';
-import { Bar, Chev, TickBtn } from './habits/s3';
+import { Bar, Chev, TickBtn, cuonToi } from './habits/s3';
 import { EM, itChuyenDong, Xo } from '../ui/Xo';
 import './goals.css';
 
@@ -280,21 +280,14 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
 
   const [ovr, setOvr] = useState<Record<string, boolean>>({});
   const [addingTo, setAddingTo] = useState<string | null>(null);
-  const [addTxt, setAddTxt] = useState('');
-  const addPrev = splitTaskDuration(addTxt);
-  const [addDur, setAddDur] = useState<number | null>(null);
-  const addOne = (gid: string, mid: string) => {
-    if (!addTxt.trim()) return;
-    addGoalTask(gid, mid, addPrev.minutes || !addDur ? addTxt : `${addTxt.trim()} ${addDur} phút`);
-    setAddTxt('');
-  };
   const [addingMs, setAddingMs] = useState(false);
   const [msName, setMsName] = useState('');
-  const [firstTask, setFirstTask] = useState('');
+  const coGoiY = g.milestones.some((m) => m.tasks.some((t) => t.suggested));
   /** chặng đang mở phần việc đã xong */
   const [xemXong, setXemXong] = useState<Record<string, boolean>>({});
   const [taskT, setTaskT] = useState<TaskTarget | null>(null);
   const [schedT, setSchedT] = useState<TaskTarget | null>(null);
+  const [hoiXoa, setHoiXoa] = useState(false);
   const [bloomKey, setBloomKey] = useState(0);
   useEffect(() => {
     if (!bloomKey) return;
@@ -381,13 +374,39 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
           <Icon name="pen" />
           Sửa
         </button>
+        <button type="button" className="gBut gXoa" onClick={() => setHoiXoa((v) => !v)} aria-expanded={hoiXoa} aria-label={`Xóa mục tiêu ${g.title}`}>
+          <Icon name="trash" />
+          Xóa
+        </button>
       </div>
+      {hoiXoa && (
+        <div ref={cuonToi} className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu">
+          Xóa mục tiêu <b>“{g.title}”</b>? Các chặng sẽ mất, việc đã đưa lên Lịch hoặc Hộp việc vẫn còn. Bạn có thể Hoàn tác ngay sau đó.
+          <div className="row">
+            <button
+              type="button"
+              className="tbtn lte"
+              onClick={() => {
+                setHoiXoa(false);
+                deleteGoal(g.id);
+                onBack();
+              }}
+            >
+              Xóa mục tiêu
+            </button>
+            <button type="button" className="tbtn" onClick={() => setHoiXoa(false)}>
+              Giữ lại
+            </button>
+          </div>
+        </div>
+      )}
+      {g.doneWhen && <p className="gDich">Đích: {g.doneWhen}</p>}
       <p className="gDong num">
-        {counts.taskTotal > 0 ? `${counts.taskDone}/${counts.taskTotal} việc` : g.done ? 'Đã xong' : 'Chưa có việc'}
+        {counts.taskTotal > 0 ? `${counts.taskDone}/${counts.taskTotal} việc` : g.done ? 'Đã xong' : ''}
         {!g.done && dueRel && (
           <>
-            {', '}
-            <span className={overdue ? 'lte' : undefined} title={`Hạn ${fullDate(g.due!)}`}>{dueRel}</span>
+            {counts.taskTotal > 0 ? ', ' : ''}
+            <span className={overdue ? 'lte' : undefined} title={`Hạn ${fullDate(g.due!)}`}>{counts.taskTotal > 0 ? dueRel : dueRel.replace(/^./, (x) => x.toUpperCase())}</span>
           </>
         )}
         {nhip && (
@@ -397,7 +416,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
           </>
         )}
       </p>
-      <Bar pct={pct} label="Tiến độ mục tiêu" />
+      {(counts.taskTotal > 0 || g.done) && <Bar pct={pct} label="Tiến độ mục tiêu" />}
 
       {g.done ? (
         <div className="sec">
@@ -451,35 +470,33 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
         </div>
       ) : null}
 
-      <div className="gCols">
-      <div className="gMain">
-        {g.milestones.length === 0 && !g.done && (
-          <form
-            className="addIn"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const id = addFirstGoalTask(g.id, firstTask);
+      {counts.taskTotal === 0 && !g.done && !coGoiY && (
+        <section className="gDau">
+          <h3>Việc đầu tiên là gì?</h3>
+          <p>Chọn một việc nhỏ làm được ngay tuần này.</p>
+          <ThemViec
+            nhan="Thêm việc đầu tiên"
+            onThem={(v) => {
+              const m0 = g.milestones[0];
+              const id = m0 ? (addGoalTask(g.id, m0.id, v), m0.id) : addFirstGoalTask(g.id, v);
               if (id) {
-                setFirstTask('');
                 setOvr((o) => ({ ...o, [id]: true }));
+                setAddingTo(id);
               }
             }}
-          >
-            <input className="inp" value={firstTask} onChange={(e) => setFirstTask(e.target.value)} placeholder="Thêm việc đầu tiên, nhấn Enter…" aria-label="Thêm việc đầu tiên" autoComplete="off" />
-            {firstTask.trim() && (
-              <button type="submit" className="tbtn acc">
-                Thêm
-              </button>
-            )}
-          </form>
-        )}
+          />
+        </section>
+      )}
+
+      <div className="gCols">
+      <div className="gMain">
         <ul className="rows">
           {g.milestones.map((m, i) => {
             const realTasks = m.tasks.filter((t) => !t.suggested);
             const nDone = realTasks.filter((t) => goalTaskDone(t, tasksIdx)).length;
             const isDone = milestoneDone(m, tasksIdx);
             const isActive = i === ci && !g.done;
-            const isOpen = ovr[m.id] ?? (isActive || one);
+            const isOpen = ovr[m.id] ?? ((isActive || one) && (counts.taskTotal > 0 || coGoiY));
             const lateS = !isDone && !!m.due && diffDays(m.due, td) < 0;
             // việc kế tiếp đã đứng riêng ở trên nên không lặp lại; việc xong gom thành một dòng, chạm mới mở
             const conLai = m.tasks.filter((t) => t.suggested || (!goalTaskDone(t, tasksIdx) && t.id !== nx?.task.id));
@@ -556,48 +573,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
                     {!g.done && (
                       <div className="stgFoot">
                         {addingTo === m.id ? (
-                          <div className="addIn">
-                            <input
-                              className="inp"
-                              autoFocus
-                              placeholder="Thêm việc… vd: Đề 7 2 giờ"
-                              aria-label="Thêm việc"
-                              autoComplete="off"
-                              value={addTxt}
-                              onChange={(e) => setAddTxt(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Escape') {
-                                  e.stopPropagation();
-                                  setAddTxt('');
-                                  setAddingTo(null);
-                                  return;
-                                }
-                                if (!isRealEnter(e)) return;
-                                addOne(g.id, m.id);
-                              }}
-                            />
-                            {addTxt.trim() ? (
-                              <button type="button" className="tbtn acc" onClick={() => addOne(g.id, m.id)}>
-                                Thêm
-                              </button>
-                            ) : (
-                              <button type="button" className="tbtn" onClick={() => setAddingTo(null)}>
-                                Xong
-                              </button>
-                            )}
-                            <div className="addDur" role="group" aria-label="Thời lượng (không bắt buộc)">
-                              <span className="addDurL">Thời lượng</span>
-                              {[15, 30, 60, 120].map((v) => {
-                                const on = addPrev.minutes ? addPrev.minutes === v : addDur === v;
-                                return (
-                                  <button key={v} type="button" aria-pressed={on} onMouseDown={(e) => e.preventDefault()} onClick={() => setAddDur(addDur === v ? null : v)}>
-                                    {v < 60 ? `${v}p` : `${v / 60} giờ`}
-                                  </button>
-                                );
-                              })}
-                              {addPrev.minutes && ![15, 30, 60, 120].includes(addPrev.minutes) ? <span className="addDurX">{fmtDuration(addPrev.minutes)}</span> : null}
-                            </div>
-                          </div>
+                          <ThemViec autoFocus nhan="Thêm việc" onThem={(v) => addGoalTask(g.id, m.id, v)} onDong={() => setAddingTo(null)} />
                         ) : (
                           <button type="button" className="gAddT" aria-label="Thêm việc" onClick={() => setAddingTo(m.id)}>
                             <Icon name="plus" />
@@ -614,32 +590,33 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
         </ul>
         {!g.done &&
           (addingMs ? (
-            <div className="addIn" style={{ marginTop: 6 }}>
-              <input
-                className="inp"
-                autoFocus
-                value={msName}
-                placeholder="Tên chặng mới, vd: Luyện 5 đề ETS đầu tiên"
-                aria-label="Tên chặng mới"
-                autoComplete="off"
-                onChange={(e) => setMsName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.stopPropagation();
-                    setMsName('');
-                    setAddingMs(false);
-                  } else if (isRealEnter(e)) {
-                    e.preventDefault();
-                    submitStage();
-                  }
-                }}
-              />
-              <button type="button" className="tbtn acc" disabled={!msName.trim()} onClick={submitStage}>
-                Thêm chặng
-              </button>
-              <button type="button" className="tbtn" onClick={() => setAddingMs(false)}>
-                Hủy
-              </button>
+            <div className="gThem">
+              <div className="gThemO">
+                <input
+                  autoFocus
+                  value={msName}
+                  placeholder="Tên chặng, vd: Luyện 5 đề ETS"
+                  aria-label="Tên chặng mới"
+                  autoComplete="off"
+                  onChange={(e) => setMsName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setMsName('');
+                      setAddingMs(false);
+                    } else if (isRealEnter(e)) {
+                      e.preventDefault();
+                      submitStage();
+                    }
+                  }}
+                />
+                <button type="button" className="gThemX" onClick={() => setAddingMs(false)}>
+                  Hủy
+                </button>
+                <button type="button" className="gThemN" disabled={!msName.trim()} onClick={submitStage}>
+                  Thêm
+                </button>
+              </div>
             </div>
           ) : (
             <button type="button" className="gAddS" onClick={() => setAddingMs(true)}>

@@ -22,6 +22,8 @@ export { ScenePanel } from "../../components/ScenePanel";
 
 /** Bộ lọc của danh sách cả ngày; "late" là các việc đã qua giờ mà chưa xong (mockup: "N việc đã lỡ ›" mở thẳng bộ lọc Đã lỡ). */
 export type DayFilter = "all" | "late" | "open" | "done";
+/** Nhóm việc của một thẻ trên hồ: các việc đã xong, hoặc các việc nằm ở cụm xa. */
+export type NhomViec = { k: "xong" } | { k: "nua"; ids: string[] };
 
 /** Lịch trình hôm nay: một danh sách chia nhóm Đã lỡ (kèm Xếp lại) · Còn lại · Đã xong (gập). Tích xong, chạm tên để sửa. */
 export function DayListSheet({
@@ -31,6 +33,8 @@ export function DayListSheet({
   now,
   focusId,
   filter = "all",
+  nhom = null,
+  onCaNgay,
   onReplan,
   onDone,
 }: {
@@ -42,6 +46,9 @@ export function DayListSheet({
   focusId?: string | null;
   /** "done": mở sẵn nhóm Đã xong; các giá trị khác chỉ để tương thích */
   filter?: DayFilter;
+  /** có thì bảng chỉ hiện nhóm này, kèm nút xem cả ngày */
+  nhom?: NhomViec | null;
+  onCaNgay?: () => void;
   onReplan: () => void;
   onDone: (t: Task) => void;
 }) {
@@ -56,6 +63,7 @@ export function DayListSheet({
   const lateTasks = tasks.filter(isLate);
   const rest = tasks.filter((t) => t.status !== "done" && !isLate(t));
   const doneTasks = tasks.filter((t) => t.status === "done");
+  const rieng = !nhom ? null : nhom.k === "xong" ? doneTasks : tasks.filter((t) => t.status !== "done" && nhom.ids.includes(t.id));
   const close = () => {
     setEditId(null);
     onClose();
@@ -92,9 +100,16 @@ export function DayListSheet({
     <Sheet
       open={open}
       onClose={close}
-      title="Lịch trình hôm nay"
+      title={!nhom ? "Lịch trình hôm nay" : nhom.k === "xong" ? `${doneTasks.length} việc đã xong` : `Còn ${rieng!.length} việc nữa`}
       className="hn-day"
       footer={
+        rieng ? (
+          <div className="hn-sh-act">
+            <Button variant="text" onClick={onCaNgay}>
+              Xem cả ngày
+            </Button>
+          </div>
+        ) : (
         <div className="hn-sh-act">
           <Button
             icon="plus"
@@ -106,9 +121,16 @@ export function DayListSheet({
             Thêm việc
           </Button>
         </div>
+        )
       }
     >
-      {tasks.length === 0 ? (
+      {rieng ? (
+        rieng.length ? (
+          <section className="hn-grp">{nhom!.k === "xong" ? rows(rieng) : <>{rows(rieng.filter((t) => !isLate(t)))}{rows(rieng.filter(isLate), true)}</>}</section>
+        ) : (
+          <p className="hn-sh-p">{nhom!.k === "xong" ? "Chưa có việc nào xong." : "Xong hết nhóm này rồi."}</p>
+        )
+      ) : tasks.length === 0 ? (
         <p className="hn-sh-p">Chưa có việc nào hôm nay. Thêm một việc, hoặc xếp từ Hộp việc nhé.</p>
       ) : (
         <>

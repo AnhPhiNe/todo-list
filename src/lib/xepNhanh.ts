@@ -1,6 +1,7 @@
 import { unscheduledTasks } from './agentViews';
 import { brokenRule } from './proposalEdit';
 import { ceil15 } from './schedule';
+import { soUuTien } from './uuTien';
 import { addDays, fmtClock, fmtDateShort, type IsoDate } from './time';
 import { extendRepeatingTasks } from '../store/repeat';
 import type { AppData, Task } from '../store/types';
@@ -66,7 +67,7 @@ export function xepNhanh(viec: readonly Task[], data: AppData, b: BoiCanh): Map<
     them(g.date, g.start, t.duration);
   }
   const tai = (d: IsoDate) => ban.filter((x) => x.date === d).reduce((n, x) => n + x.end - x.start, 0);
-  const thuTu = viec.filter((t) => !out.has(t.id)).sort((x, y) => Number(Boolean(y.urgent)) - Number(Boolean(x.urgent)) || (x.due ?? '9999').localeCompare(y.due ?? '9999'));
+  const thuTu = viec.filter((t) => !out.has(t.id)).sort(soUuTien);
   for (const t of thuTu) {
     let hop: IsoDate[];
     if (t.date && t.date >= b.today) hop = days.filter((d) => d === t.date);
@@ -93,6 +94,12 @@ export function xepNhanh(viec: readonly Task[], data: AppData, b: BoiCanh): Map<
     }
     return null;
   }
+}
+
+/** Giờ cứu một việc chưa đủ chỗ: trong 3 ngày tới, đúng hạn nếu còn, không thì sớm nhất dù trễ hạn. Các việc đang xếp đứng yên. */
+export function timCuu(t: Task, viec: readonly Task[], data: AppData, dang: ReadonlyMap<string, Cho>, b: { today: IsoDate; now: number }): Cho | null {
+  const thu = (x: Task) => xepNhanh([...viec.filter((v) => dang.has(v.id) && v.id !== t.id), x], data, { ...b, ngay: 'ba', buoi: 'ca', ghim: dang }).get(t.id) ?? null;
+  return thu(t) ?? thu({ ...t, due: undefined, dueTime: undefined, date: undefined, urgent: true });
 }
 
 /** Người dùng tự đổi giờ một việc: các việc khác đứng yên, chỉ việc bị đè lên mới được tìm giờ khác. */

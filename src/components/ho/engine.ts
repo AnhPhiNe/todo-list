@@ -746,7 +746,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const ve = (dt: number) => {
     mapping();
     const hits: HoHit[] = [];
-    const xaHon = { n: 0, x: 0, y: 0 };
+    const xaHon = { n: 0, x: 0, y: VH };
     const daXong = { n: 0, x: 0, y: VH };
     for (const o of bongs) {
       if (tt || o.bo) continue;
@@ -762,13 +762,16 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       const [x, y] = toPx(o.x, o.y);
       const s = o.s * map.h;
       if (o.xa) {
-        if (!xaHon.n) Object.assign(xaHon, { x, y });
         xaHon.n++;
+        xaHon.x += x;
+        xaHon.y = min(xaHon.y, y - s * 0.5);
       }
       const w = max(48, s * 0.86);
       hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && o.al > 0.5 });
     }
+    // nhãn đứng giữa cụm, ngay trên chiếc cao nhất
     daXong.x /= daXong.n || 1;
+    xaHon.x /= xaHon.n || 1;
     opts.onFrame(hits, xaHon.n ? xaHon : null, daXong.n ? daXong : null);
 
     let [a, b, m] = capTranh(S.h) as [string, string, number];
@@ -897,14 +900,16 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       f('uPhase', opts.pha);
       const sun = ss(16.2, 17.2, hh) * (1 - ss(18.9, 19.2, hh)) * k * sangTroi;
       const moon = (hh < 5 ? 1 - ss(4.4, 5, hh) : ss(18.9, 19.7, hh)) * k * sangTroi;
-      // Tập trung: trăng dạt sang trời trống bên trái (điện thoại: hạ sát núi), mặt trời hạ thấp, để không nằm sau hàng nút
-      const tap = tinh() ? (tt ? 1 : 0) : S.tap;
       // điện thoại thấp: tranh được nâng lên nên trăng, mặt trời hạ bớt cho khỏi chạm chữ đầu trang
       const ha0 = map.y < 0 && nar() ? 0.09 : 0;
       const ySun = min(0.6, lerp(0.4, 0.6, cl((hh - 17.6) / 1.5)) + ha0);
       const yMoon = min(0.56, (hh < 5 ? 0.4 : lerp(0.56, 0.37, ss(18.7, 21.4, hh))) + ha0);
-      gl.uniform4f(u.uSun!, 0.7153, lerp(ySun, max(ySun, 0.51), tap), 0.05, sun);
-      gl.uniform4f(u.uMoon!, lerp(0.709, nar() ? 0.655 : 0.33, tap), lerp(yMoon, nar() ? max(yMoon, VH < 700 ? 0.53 + ha0 : 0.48 + ha0) : yMoon - 0.06, tap), 0.04, moon);
+      // trăng, mặt trời không trượt ngang trời khi đổi trang: tan ở chỗ cũ rồi hiện ở chỗ mới
+      const tap = tinh() ? (tt ? 1 : 0) : S.tap;
+      const oTT = tap > 0.5;
+      const ro = ss(0.15, 1, abs(tap * 2 - 1));
+      gl.uniform4f(u.uSun!, 0.7153, oTT ? max(ySun, 0.51) : ySun, 0.05, sun * ro);
+      gl.uniform4f(u.uMoon!, oTT ? (nar() ? 0.655 : 0.33) : 0.709, oTT ? (nar() ? max(yMoon, VH < 700 ? 0.53 + ha0 : 0.48 + ha0) : yMoon - 0.06) : yMoon, 0.04, moon * ro);
       gl.uniform1i(u.uN!, vis.length);
       gl.uniform3fv(u.uR!, rip.flat());
     };
@@ -1077,6 +1082,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     await Promise.all(['mat-na', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
     if (huy) return;
     ready = true;
+    S.tap = tt ? 1 : 0;
     canTai();
     opts.onReady();
     chay();

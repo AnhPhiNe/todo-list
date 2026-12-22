@@ -42,19 +42,27 @@
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&display=swap" rel="stylesheet" />
     <style>
       html,body{margin:0;background:#0B1427}
-      .boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;color:#fff;background:linear-gradient(180deg,var(--boot-top,#070F24) 0%,var(--boot-hor,#22325C) 100%);font-family:"Bricolage Grotesque",system-ui,sans-serif;z-index:1}
-      .boot::after{content:"";position:absolute;inset:0;background:rgba(7,15,36,.42);pointer-events:none}
-      .boot>*{position:relative;z-index:1}
-      .boot-sun{width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 50% 45%,#FFE3A6,#FFD27A 62%,rgba(255,210,122,0) 72%);box-shadow:0 0 42px 8px rgba(255,210,122,.28);animation:boot-breathe 2.6s ease-in-out infinite}
-      .boot-word{font-size:2.25rem;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+      /* Màn chờ: mặt trời lên trên mặt hồ, thuyền nhỏ nhấp nhô. --t0 (âm) giữ nhịp khi React dựng lại đúng hình này. */
+      .boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;color:#fff;background:linear-gradient(180deg,var(--boot-top,#070a1f) 0%,var(--boot-hor,#1d2656) 100%);z-index:1}
+      .boot-canh{width:200px;height:120px;-webkit-mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000)}
+      .boot-sun{fill:#ffd2a1;animation:boot-len 1.5s cubic-bezier(.22,.9,.28,1) var(--t0,0s) both}
+      .boot-bong{fill:none;stroke:#ffd2a1;stroke-width:2.4;stroke-linecap:round;transform-origin:74px 80px;animation:boot-bong 2.8s ease-in-out var(--t0,0s) infinite}
+      .boot-song{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;animation:boot-song 2.4s linear var(--t0,0s) infinite}
+      .boot-thuyen{transform-origin:118px 66px;animation:boot-thuyen 2.8s ease-in-out var(--t0,0s) infinite}
+      .boot-word{font:400 44px/1.1 Newsreader,Georgia,serif}
       .boot-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-      @keyframes boot-breathe{0%,100%{transform:scale(.88);opacity:.72}50%{transform:scale(1.06);opacity:1}}
-      @media (prefers-reduced-motion:reduce){.boot-sun{animation:none}}
+      .boot-di{z-index:999;pointer-events:none;animation:boot-di .45s ease-out both}
+      @keyframes boot-len{from{transform:translateY(38px)}}
+      @keyframes boot-bong{0%,100%{transform:scaleX(.8);opacity:.45}50%{transform:scaleX(1.1);opacity:.85}}
+      @keyframes boot-song{to{transform:translateX(40px)}}
+      @keyframes boot-thuyen{0%,100%{transform:rotate(-4deg)}50%{transform:translateY(-2px) rotate(4deg)}}
+      @keyframes boot-di{to{opacity:0}}
+      @media (prefers-reduced-motion:reduce){.boot-sun,.boot-bong,.boot-song,.boot-thuyen{animation:none}}
     </style>
     <script src="/boot-sky.js"></script>
   </head>
   <body>
-    <div id="root"><div class="boot" role="status"><div class="boot-sun" aria-hidden="true"></div><div class="boot-word" aria-hidden="true">Nhịp</div><span class="boot-sr">Đang mở Nhịp…</span></div></div>
+    <div id="root"><div class="boot" role="status"><svg class="boot-canh" viewBox="0 0 160 96" aria-hidden="true"><clipPath id="boot-nuoc"><path d="M0 0h160v62H0z"/></clipPath><g clip-path="url(#boot-nuoc)"><circle class="boot-sun" cx="74" cy="48" r="22"/></g><path class="boot-bong" d="M56 72h36M62 80h24M68 88h12"/><g class="boot-thuyen"><path d="M118 44v14h-10z M120 47v11h7z" fill="#fff3e0"/><path d="M105 60h25q-3 7-8 7h-9q-5 0-8-7z" fill="#e0705a"/></g><path class="boot-song" d="M-40 62q10-5 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0"/></svg><div class="boot-word" aria-hidden="true">Nhịp</div><span class="boot-sr">Đang mở Nhịp…</span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

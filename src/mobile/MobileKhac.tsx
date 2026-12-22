@@ -12,12 +12,13 @@ import { journalDay, streak as journalStreak } from '../lib/journal';
 import { prefetchRoute } from '../lib/routeChunks';
 import { useGopYHasNews } from '../lib/useFeedbackBoot';
 import { MIcon, type MIconName } from './MobileIcons';
+import { Duck } from '../components/duck/Duck';
 import { Icon } from '../components/Icon';
 import './khac.css';
 
 /**
- * Tab "Khác" trên điện thoại (bản gọn 21/12, thay A+): một danh sách, mỗi trang một dòng hai tầng
- * (tên + trạng thái sống). Chỉ Tập trung có nút làm ngay; tích thói quen, chọn cảm xúc đã có ở Hôm nay và trang riêng.
+ * Tab "Tất cả" trên điện thoại (22/12, trước là "Khác"): mỗi trang một ô lớn có hình cho thấy đang tới đâu,
+ * để không ai bỏ lỡ chức năng; Trợ lý đứng đầu, Tập trung có nút làm ngay; cài đặt và hỗ trợ gom riêng ở dưới.
  */
 export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () => void; onUrgentBug: () => void; extra?: React.ReactNode }) {
   const navigate = useNavigate();
@@ -50,99 +51,144 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   const habits = data.habits;
   const doneN = habits.filter((h) => h.log[td]).length;
   const nextH = [...habits].filter((h) => !h.log[td]).sort((a, b) => (a.at ?? '99').localeCompare(b.at ?? '99'))[0];
-  const habitSub = !habits.length ? 'Gieo thói quen đầu tiên' : nextH ? `${doneN}/${habits.length} · tiếp: ${nextH.name}` : `Xong cả ${habits.length} hôm nay`;
+  const habitSub = !habits.length ? 'Gieo thói quen đầu tiên' : nextH ? `${doneN}/${habits.length}, tiếp: ${nextH.name}` : `Xong cả ${habits.length} hôm nay`;
 
   /* Nhật ký */
   const jd = journalDay(td, now);
   const entry = data.journal.find((e) => e.date === jd);
   const jStreak = useMemo(() => journalStreak(data.journal, jd), [data.journal, jd]);
-  const journalSub = entry ? `Đã viết hôm nay${jStreak > 1 ? ` · chuỗi ${jStreak} ngày` : ''}` : '';
+  const journalSub = entry ? `Đã viết hôm nay${jStreak > 1 ? ` · chuỗi ${jStreak} ngày` : ''}` : 'Hôm nay bạn thấy sao?';
 
   /* Mục tiêu: mục tiêu đang làm có hạn gần nhất */
   const idx = useMemo(() => indexTasks(data.tasks), [data.tasks]);
   const active = data.goals.filter((g) => !g.done);
   const g0 = [...active].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))[0];
-  const goalSub = g0 ? `${g0.title} · ${Math.round(progress(g0, idx) * 100)}%` : 'Đặt mục tiêu đầu tiên';
+  const goalSub = g0 ? `${Math.round(progress(g0, idx) * 100)}% · ${g0.title}` : 'Đặt mục tiêu đầu tiên';
 
   /* Nhìn lại: phút tập trung tuần này */
-  const weekMin = useMemo(() => {
+  const week = useMemo(() => {
     const mon = startOfWeek(td);
-    const days = new Set(Array.from({ length: 7 }, (_, i) => addDays(mon, i)));
-    return data.focus.reduce((s, f) => (days.has(f.date) ? s + f.minutes : s), 0);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(mon, i);
+      return data.focus.reduce((s, f) => (f.date === d ? s + f.minutes : s), 0);
+    });
   }, [data.focus, td]);
-  const reviewSub = weekMin ? `Tuần này tập trung ${fmtDuration(weekMin)}` : 'Tuần này chưa có phiên';
+  const weekMin = week.reduce((s, m) => s + m, 0);
+  const reviewSub = weekMin ? `Tuần này ${fmtDuration(weekMin)}` : 'Xem tuần qua làm được gì';
 
-  const row = (path: string, icon: MIconName, hue: string, name: string, sub: string, action?: React.ReactNode) => (
-    <li className="kh-li" style={{ ['--hue' as string]: hue }}>
-      <button type="button" className="kh-go" onPointerDown={() => prefetchRoute(path)} onClick={() => go(path)}>
+  /** ô của một trang: biểu tượng, tên, hình nhỏ cho thấy đang tới đâu, một dòng nói rõ */
+  const o = (path: string, icon: MIconName, hue: string, name: string, sub: string, hinh?: React.ReactNode) => (
+    <li className="kh-o" style={{ ['--hue' as string]: hue }}>
+      <button type="button" onPointerDown={() => prefetchRoute(path)} onClick={() => go(path)}>
         <span className="ic" aria-hidden="true">
-          <MIcon name={icon} size={19} />
+          <MIcon name={icon} size={22} />
         </span>
-        <span className="t">
-          <b>{name}</b>
-          {sub && <small>{sub}</small>}
-        </span>
-        {!action && <Icon name="chevR" />}
+        <b>{name}</b>
+        <small>{sub}</small>
+        {hinh && (
+          <span className="kh-hinh" aria-hidden="true">
+            {hinh}
+          </span>
+        )}
       </button>
-      {action}
     </li>
   );
+  const vach = (p: number) => (
+    <span className="kh-vach">
+      <i style={{ width: `${Math.max(0, Math.min(1, p)) * 100}%` }} />
+    </span>
+  );
+  const cao = Math.max(...week, 1);
 
   return (
     <div className="kh">
-      <h1 className="kh-title">Khác</h1>
+      <h1 className="kh-title">Tất cả</h1>
 
-      <ul className="kh-list" aria-label="Các trang">
-        {row(
-          '/tap-trung',
-          'timer',
-          '#ffd2a1',
-          'Tập trung',
-          focusSub,
-          running ? (
+      <ul className="kh-luoi" aria-label="Các trang">
+        <li className="kh-o kh-dai" style={{ ['--hue' as string]: '#ffd2a1' }}>
+          <button type="button" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => go('/tro-ly')}>
+            <Duck size={50} className="kh-vit" />
+            <span className="t">
+              <b>Trợ lý Nhịp</b>
+              <small>Nhắn một câu, Nhịp lo xếp lịch</small>
+            </span>
+            <Icon name="chevR" />
+          </button>
+        </li>
+        <li className="kh-o kh-dai" style={{ ['--hue' as string]: '#ffd2a1' }}>
+          <button type="button" onPointerDown={() => prefetchRoute('/tap-trung')} onClick={() => go('/tap-trung')}>
+            <span className="ic" aria-hidden="true">
+              <MIcon name="timer" size={22} />
+            </span>
+            <span className="t">
+              <b>Tập trung</b>
+              <small>{focusSub}</small>
+              {!running && vach(goal ? stats.total / goal : 0)}
+            </span>
+          </button>
+          {running ? (
             <span className="kh-live" aria-hidden="true" />
           ) : (
             <button type="button" className="kh-start" aria-label="Bắt đầu tập trung 25 phút" onClick={() => go('/tap-trung?min=25&go=1')}>
               <Icon name="play" />
               25 phút
             </button>
+          )}
+        </li>
+        {o(
+          '/thoi-quen',
+          'sprig',
+          '#8fd3c0',
+          'Thói quen',
+          habitSub,
+          habits.length > 0 && (
+            <span className="kh-cham">
+              {habits.slice(0, 8).map((h, i) => (
+                <i key={h.id} className={i < doneN ? 'on' : ''} />
+              ))}
+            </span>
           ),
         )}
-        {row('/thoi-quen', 'sprig', '#8fd3c0', 'Thói quen', habitSub)}
-        {row('/nhat-ky', 'journal', '#c3b0ec', 'Nhật ký', journalSub)}
-        {row('/muc-tieu', 'target', '#f3a9b9', 'Mục tiêu', goalSub)}
-        {row('/nhin-lai', 'review', '#9cc4f0', 'Nhìn lại', reviewSub)}
+        {o('/muc-tieu', 'target', '#f3a9b9', 'Mục tiêu', goalSub, g0 && vach(progress(g0, idx)))}
+        {o('/nhat-ky', 'journal', '#c3b0ec', 'Nhật ký', journalSub)}
+        {o(
+          '/nhin-lai',
+          'review',
+          '#9cc4f0',
+          'Nhìn lại',
+          reviewSub,
+          weekMin > 0 && (
+            <span className="kh-cot">
+              {week.map((m, i) => (
+                <i key={i} className={m ? 'on' : ''} style={{ height: `${Math.max(3, (m / cao) * 20)}px` }} />
+              ))}
+            </span>
+          ),
+        )}
       </ul>
 
-      <div className="kh-list kh-plain">
-        <button type="button" className="kh-row" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => go('/tro-ly')}>
-          <MIcon name="spark" size={19} />
-          <span>Trợ lý Nhịp</span>
-          <Icon name="chevR" />
-        </button>
+      <div className="kh-phu" role="group" aria-label="Cài đặt và hỗ trợ">
         <button type="button" className="kh-row" onClick={onSettings}>
           <MIcon name="gear" size={19} />
           <span>Cài đặt</span>
-          <Icon name="chevR" />
         </button>
         <button type="button" className="kh-row" onPointerDown={() => prefetchRoute('/gop-y')} onClick={() => go('/gop-y')}>
           <MIcon name="chat" size={19} />
           <span>Góp ý</span>
           {gopyNews && <em className="kh-new">Mới</em>}
-          <Icon name="chevR" />
         </button>
         {metered && (
           <button type="button" className="kh-row" onPointerDown={() => prefetchRoute('/goi')} onClick={() => go('/goi')}>
             <MIcon name="spark" size={19} />
-            <span>Lượt Trợ lý · còn {remainingCredits(profile)}</span>
-            <Icon name="chevR" />
+            <span>Còn {remainingCredits(profile)} lượt Trợ lý</span>
           </button>
         )}
+        <button type="button" className="kh-row" onClick={onUrgentBug}>
+          <MIcon name="flag" size={19} />
+          <span>Báo lỗi gấp</span>
+        </button>
         {extra}
       </div>
-      <button type="button" className="kh-urgent" onClick={onUrgentBug}>
-        <MIcon name="flag" size={15} /> Báo lỗi gấp
-      </button>
     </div>
   );
 }

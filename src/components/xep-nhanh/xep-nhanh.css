@@ -13,6 +13,8 @@
 .xn-gio small{display:block;font-size:14px;font-weight:500;color:var(--soft)}
 .xn-ten b{display:block;font-weight:600;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
 .xn-ten span{display:block;font-size:15px;line-height:1.4;color:var(--soft)}
+.xn .xn-ten .ut{display:inline-block}
+.xn .xn-ten .ut.nong{color:#ffc9bd}
 .xn .xn-bao{font-size:15px;color:#ffb3a2}
 .xn li.off :is(.xn-gio,b){opacity:.72}
 .xn li.off b{text-decoration:line-through;text-decoration-thickness:1px}
@@ -28,8 +30,12 @@
 .xn-sua select{flex:1;min-width:0;max-width:210px}
 .xn-sua option{color:#222}
 .xn-sua p{flex-basis:100%}
-.xn-het{margin-top:12px;padding:12px 14px;border-radius:14px;background:#ffffff12}
-.xn-het p{margin:2px 0 8px;font-size:15px;color:var(--soft)}
+.xn-het{margin:12px 0 4px;padding:12px 16px 4px;border-radius:14px;background:#ff9d8a1f}
+.xn-het h3{font:600 16px/1.4 var(--sans);color:#ffc9bd}
+.xn-het li{padding:8px 0 10px}
+.xn-het li+li{border-top:1px solid #ffffff1f}
+.xn-het .u-btn{min-height:44px;margin-top:8px}
+.xn-nho{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin-top:10px!important;padding-top:8px!important;border-top:1px solid var(--hair);font-size:15px;color:var(--soft)}
 .xn .xn-xep{flex:1;min-height:52px;font-size:17px}
 .xn :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (max-width:360px){.xn-ngay li{grid-template-columns:62px minmax(0,1fr) 44px;column-gap:9px}}

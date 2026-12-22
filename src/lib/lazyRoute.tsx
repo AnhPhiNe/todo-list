@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useEffect, useState, type ComponentType, type ErrorInfo, type LazyExoticComponent, type ReactNode } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
+import { CanhCho } from '../components/BootSplash';
 import { useStore } from '../store/store';
 import { today } from './time';
 
@@ -30,22 +31,9 @@ export function DelayedSkeleton({ delay = 150, label = 'Đang tải trang…' }:
   }, [delay]);
   if (!show) return null;
   return (
-    <div className="skel-page" role="status" aria-busy="true" aria-label={label}>
-      <div className="skel skel-title" />
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="skel skel-row" />
-      ))}
-    </div>
-  );
-}
-
-/** Khung xám dạng danh sách cho lúc dữ liệu đám mây đang kéo về lần đầu. */
-export function ListSkeleton({ rows = 4, label = 'Đang tải dữ liệu của bạn…' }: { rows?: number; label?: string }) {
-  return (
-    <div className="skel-list" role="status" aria-busy="true" aria-label={label}>
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="skel skel-row" />
-      ))}
+    <div className="tai-trang" role="status" aria-busy="true" aria-label={label}>
+      <CanhCho tuDau />
+      <p aria-hidden="true">{label}</p>
     </div>
   );
 }

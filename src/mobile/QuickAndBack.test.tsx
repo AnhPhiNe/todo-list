@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe('Phím Back với menu phụ', () => {
-  it('tab Khác là một trang: mở Mục tiêu từ đó không để lại bước bảng đáy nào', async () => {
+  it('tab Tất cả là một trang: mở Mục tiêu từ đó không để lại bước bảng đáy nào', async () => {
     window.history.replaceState(null, '', '/hom-nay');
     render(
       <BrowserRouter>
@@ -44,7 +44,7 @@ describe('Phím Back với menu phụ', () => {
       </BrowserRouter>,
     );
     const nav = await screen.findByRole('navigation', { name: 'Điều hướng chính' });
-    fireEvent.click(within(nav).getByRole('button', { name: 'Khác' }));
+    fireEvent.click(within(nav).getByRole('button', { name: 'Tất cả' }));
     await waitFor(() => expect(window.location.pathname).toBe('/khac'));
     const list = await screen.findByRole('list', { name: 'Các trang' });
     fireEvent.click(within(list).getByRole('button', { name: /^Mục tiêu/ }));

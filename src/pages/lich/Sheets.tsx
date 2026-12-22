@@ -1,3 +1,4 @@
+import { UuTien } from '../../components/UuTien';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
@@ -458,8 +459,7 @@ export function TrayList({ L }: { L: Lich }) {
             <small>
               {t.date ? `${dayWord(t.date, td, wk(t.date))} · ` : ''}
               {fmtDuration(t.duration)}
-              {t.due ? ` · hạn ${dayWord(t.due, td, wk(t.due))}` : ''}
-              {t.urgent ? ' · gấp' : ''}
+              <UuTien t={t} today={td} />
             </small>
           </span>
           <button type="button" className="ti-b" aria-label={`Sửa “${t.title}”`} onClick={() => api.setSheet({ k: 'edit', id: t.id })}>
@@ -478,7 +478,7 @@ export function TrayList({ L }: { L: Lich }) {
 function TraySheet({ L }: { L: Lich }) {
   return (
     <Sheet open onClose={() => L.api.setSheet(null)} title="Chưa xếp giờ">
-      <p className="lc-quiet">Bấm Xếp để Nhịp gợi ý giờ, hoặc kéo một việc vào lưới.</p>
+      <p className="lc-quiet">Việc gấp, gần hạn ở trên. Bấm Xếp để chọn giờ.</p>
       <TrayList L={L} />
     </Sheet>
   );

@@ -8,7 +8,7 @@ import { docMucTieu } from '../../lib/docCau';
 import { addMonthsKeepDay, MAX_HOURS_PER_WEEK, validateGoalForm } from '../../lib/goals';
 import { DEFAULT_GOAL_HOURS, defaultGoalLabel, exampleLabelId, GOAL_EXAMPLES, type GoalExample } from '../../lib/goalForm';
 import { isRealEnter } from '../../lib/keys';
-import { diffDays, type IsoDate } from '../../lib/time';
+import { diffDays, fmtDayMonth, type IsoDate } from '../../lib/time';
 import { addMilestone, createGoal, deleteGoal, deleteMilestone, moveMilestone, updateGoal, updateMilestone } from '../../store/goals';
 import { useStore } from '../../store/store';
 import type { Goal, Label } from '../../store/types';
@@ -238,24 +238,23 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDon
   );
 }
 
-/** Mục gập "Các chặng" của form Sửa: đổi tên, hạn riêng, đẩy lên/xuống, xóa, thêm chặng. Mỗi thao tác lưu ngay (Hoàn tác được). */
+/** Mục gập "Các chặng" của form Sửa: mỗi chặng một hàng (tên, hạn riêng, nút ba chấm để đổi chỗ hoặc xóa). Mỗi thao tác lưu ngay, Hoàn tác được. */
 function StagesEditor({ goal: g0 }: { goal: Goal }) {
   const goal = useStore((s) => s.data.goals.find((x) => x.id === g0.id)) ?? g0;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
+  const [mo, setMo] = useState<string | null>(null);
   const last = goal.milestones.length - 1;
   const add = () => {
     if (addMilestone(goal.id, name)) setName('');
   };
   return (
     <Gap ten="Các chặng" tom={goal.milestones.length ? `${goal.milestones.length} chặng` : 'Chưa có'} mo={open} onToggle={() => setOpen((v) => !v)}>
-      <div className="s3">
-      {goal.milestones.map((m, i) => (
-        <div key={m.id} className="stEd">
-          <div className="stRow">
-            <span className="n">{i + 1}</span>
+      <ul className="fm-ch">
+        {goal.milestones.map((m, i) => (
+          <li key={m.id} className={mo === m.id ? 'mo' : undefined}>
+            <i />
             <input
-              className="inp"
               defaultValue={m.title}
               aria-label={`Tên chặng ${i + 1}`}
               onBlur={(e) => {
@@ -265,35 +264,47 @@ function StagesEditor({ goal: g0 }: { goal: Goal }) {
               }}
               onKeyDown={(e) => isRealEnter(e) && (e.preventDefault(), e.stopPropagation(), e.currentTarget.blur())}
             />
-            <button type="button" className="rm" disabled={i === 0} aria-label={`Đẩy chặng ${m.title} lên trên`} onClick={() => moveMilestone(goal.id, m.id, -1)}>
-              <Icon name="chevU" />
+            <DateInput wrapClassName="han" format={fmtDayMonth} placeholder="Đặt hạn" value={m.due ?? ''} max={goal.due} aria-label={`Hạn chặng ${m.title}`} onChange={(v) => updateMilestone(goal.id, m.id, { due: v })} />
+            <button type="button" aria-expanded={mo === m.id} aria-label={`Đổi chỗ hoặc xóa chặng ${m.title}`} title="Đổi chỗ hoặc xóa" onClick={() => setMo((x) => (x === m.id ? null : m.id))}>
+              <Icon name="more" />
             </button>
-            <button type="button" className="rm" disabled={i === last} aria-label={`Đẩy chặng ${m.title} xuống dưới`} onClick={() => moveMilestone(goal.id, m.id, 1)}>
-              <Icon name="chevD" />
-            </button>
-            <button type="button" className="rm" aria-label={`Xóa chặng ${m.title}`} onClick={() => deleteMilestone(goal.id, m.id)}>
-              <Icon name="trash" />
-            </button>
-          </div>
-          <div className="stDue">
-            <span>Hạn chặng</span>
-            <DateInput className="inp" value={m.due ?? ''} max={goal.due} aria-label={`Hạn chặng ${m.title}`} onChange={(v) => updateMilestone(goal.id, m.id, { due: v })} />
-            {m.due && (
-              <button type="button" className="rm" aria-label={`Xóa hạn chặng ${m.title}`} onClick={() => updateMilestone(goal.id, m.id, { due: '' })}>
-                <Icon name="x" />
-              </button>
+            {mo === m.id && (
+              <div className="viec">
+                <button type="button" disabled={i === 0} aria-label={`Đẩy chặng ${m.title} lên trên`} onClick={() => moveMilestone(goal.id, m.id, -1)}>
+                  <Icon name="chevU" />
+                  Lên
+                </button>
+                <button type="button" disabled={i === last} aria-label={`Đẩy chặng ${m.title} xuống dưới`} onClick={() => moveMilestone(goal.id, m.id, 1)}>
+                  <Icon name="chevD" />
+                  Xuống
+                </button>
+                {m.due && (
+                  <button type="button" aria-label={`Xóa hạn chặng ${m.title}`} onClick={() => updateMilestone(goal.id, m.id, { due: '' })}>
+                    Bỏ hạn
+                  </button>
+                )}
+                <button type="button" className="xoa" aria-label={`Xóa chặng ${m.title}`} onClick={() => deleteMilestone(goal.id, m.id)}>
+                  Xóa
+                </button>
+              </div>
             )}
-          </div>
-        </div>
-      ))}
-      <div className="stRow" style={{ marginTop: 10 }}>
-        <span className="n" />
-        <input className="inp" value={name} placeholder="Tên chặng mới…" aria-label="Tên chặng mới" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => isRealEnter(e) && (e.preventDefault(), e.stopPropagation(), add())} />
-        <button type="button" className="tbtn acc" disabled={!name.trim()} onClick={add}>
-          Thêm
-        </button>
-      </div>
-      </div>
+          </li>
+        ))}
+        <li className="m">
+          <i />
+          <input value={name} placeholder="Thêm chặng" aria-label="Tên chặng mới" enterKeyHint="done" onChange={(e) => setName(e.target.value)} onBlur={add} onKeyDown={(e) => isRealEnter(e) && (e.preventDefault(), e.stopPropagation(), add())} />
+          {name.trim() && (
+            <button type="button" className="them">
+              Thêm
+            </button>
+          )}
+        </li>
+        <li className="k">
+          <i />
+          <span>{goal.title}</span>
+          {goal.due && <b>{fmtDayMonth(goal.due)}</b>}
+        </li>
+      </ul>
     </Gap>
   );
 }

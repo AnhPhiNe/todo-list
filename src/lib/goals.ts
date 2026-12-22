@@ -27,7 +27,7 @@ export function splitTaskDuration(input: string): { title: string; minutes?: num
   if (!m) return { title: s };
   const minutes = m[4] ? Number(m[4]) : Math.round(Number(m[2].replace(',', '.')) * 60) + (m[3] ? Number(m[3]) : 0);
   if (!Number.isFinite(minutes) || minutes < 5 || minutes > 720) return { title: s };
-  return { title: m[1].trim(), minutes };
+  return { title: m[1].replace(/\s+trong$/i, '').trim(), minutes };
 }
 
 export function goalTaskWhen(t: GoalTask, tasks: TaskIndex, today: IsoDate): string {

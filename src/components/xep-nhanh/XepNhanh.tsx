@@ -1,12 +1,16 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../Icon';
+import { UuTien } from '../UuTien';
 import { Sheet } from '../../ui/Sheet';
 import { TenViec } from '../../ui/TenViec';
 import { QUICK_PLAN_LABEL } from '../../lib/labels';
 import { isRealEnter } from '../../lib/keys';
-import { addDays, diffDays, fmtClock, fmtDateShort, fmtDuration, fmtEndClock, parseClockLoose, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
+import { diffDays, fmtClock, fmtDuration, fmtEndClock, parseClockLoose, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
-import { canhBao, doiGio, lichCo, ngayCua, viecCanXep, xepNhanh, type BuoiXep, type Cho, type NgayXep } from '../../lib/xepNhanh';
+import { canhBao, doiGio, lichCo, ngayCua, timCuu, viecCanXep, xepNhanh, type BuoiXep, type Cho, type NgayXep } from '../../lib/xepNhanh';
+import { soUuTien } from '../../lib/uuTien';
+import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
 import { dongXepNhanh, useXepNhanhMo } from './mo';
@@ -19,7 +23,6 @@ function tenNgay(d: IsoDate, today: IsoDate): string {
   const n = diffDays(d, today);
   return n === 0 ? 'Hôm nay' : n === 1 ? 'Ngày mai' : `${WEEKDAY_LONG[weekday(d)]}, ${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 }
-const hanCua = (t: Task, today: IsoDate) => (!t.due ? '' : t.due === today ? 'Hạn hôm nay' : t.due === addDays(today, 1) ? 'Hạn ngày mai' : `Hạn ${fmtDateShort(t.due)}`);
 
 function Chon<K extends string>({ ten, ds, gt, doi }: { ten: string; ds: ReadonlyArray<[K, string]>; gt: K; doi: (k: K) => void }) {
   return (
@@ -76,6 +79,7 @@ function SuaGio({ t, cho, today, now, xong, thoi }: { t: Task; cho: Cho; today: 
 function Bang() {
   const data = useStore((s) => s.data);
   const { today, now } = useClock();
+  const navigate = useNavigate();
   const [ngay, setNgay] = useState<NgayXep>('ba');
   const [buoi, setBuoi] = useState<BuoiXep>('ca');
   const [ghim, setGhim] = useState<ReadonlyMap<string, Cho>>(new Map());
@@ -86,7 +90,23 @@ function Bang() {
   const viec = useMemo(() => viecCanXep(data.tasks, today), [data.tasks, today]);
   const lich = useMemo(() => lichCo(data, today), [data, today]);
   const cho = useMemo(() => xepNhanh(viec, data, { today, now, ngay, buoi, ghim }), [viec, data, today, now, ngay, buoi, ghim]);
-  const chuaCho = viec.filter((t) => !cho.has(t.id));
+  // việc chưa đủ chỗ: nói rõ vì sao và đưa sẵn giờ gần nhất còn trống
+  const chuaCho = useMemo(
+    () => viec.filter((t) => !cho.has(t.id)).sort(soUuTien).map((t) => ({ t, cuu: timCuu(t, viec, data, cho, { today, now }) })),
+    [viec, cho, data, today, now],
+  );
+  const viSao = (t: Task) => {
+    const dau = ngayCua(ngay, today)[0]!;
+    if (t.due && t.due >= today && t.due < dau) return `Hạn ${tenNgay(t.due, today).toLowerCase()}, mà bạn đang xếp cho ngày mai.`;
+    if (t.date && t.date >= today && !ngayCua(ngay, today).includes(t.date)) return `Đã hẹn ${tenNgay(t.date, today).toLowerCase()}.`;
+    return `Không còn khoảng nào đủ ${fmtDuration(t.duration)}${t.due && t.due >= today ? ' trước hạn' : ''}.`;
+  };
+  const nhoTroLy = () => {
+    const a = useAssistant.getState();
+    if (!a.draft.trim()) a.setDraft('Xếp giúp mình các việc chưa có giờ, việc gấp và gần hạn làm trước');
+    dongXepNhanh();
+    navigate('/tro-ly');
+  };
   const chon = viec.filter((t) => cho.has(t.id) && !bo.has(t.id));
   const ngayCo = [...new Set([...cho.values()].map((c) => c.date))].sort();
 
@@ -134,10 +154,33 @@ function Bang() {
       }
     >
       <div className="xn-loc">
-        <p>Tự tìm giờ trống, không tốn lượt Trợ lý.</p>
+        <p>Việc gấp và gần hạn được giữ chỗ trước. Không tốn lượt Trợ lý.</p>
         <Chon ten="Xếp vào ngày nào" ds={NGAY} gt={ngay} doi={(k) => doiPham(() => setNgay(k))} />
         <Chon ten="Xếp vào buổi nào" ds={BUOI_CHON} gt={buoi} doi={(k) => doiPham(() => setBuoi(k))} />
       </div>
+      {chuaCho.length > 0 && (
+        <section className="xn-het" aria-label="Việc chưa đủ chỗ">
+          <h3>{chuaCho.length} việc chưa xếp được</h3>
+          <ul>
+            {chuaCho.map(({ t, cuu }) => (
+              <li key={t.id}>
+                <div className="xn-ten">
+                  <TenViec ten={t.title} />
+                  <span>{viSao(t)}{t.urgent && <UuTien t={{ urgent: true }} today={today} />}</span>
+                </div>
+                {cuu ? (
+                  <button type="button" className="u-btn u-btn--quiet" onClick={() => setGhim(new Map([...cho, [t.id, cuu]]))}>
+                    Xếp {tenNgay(cuu.date, today).toLowerCase()} {fmtClock(cuu.start)}
+                    {t.due && cuu.date > t.due ? ', trễ hạn' : ''}
+                  </button>
+                ) : (
+                  <span className="xn-bao">3 ngày tới đã kín giờ</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {ngayCo.map((d) => (
         <section key={d} className="xn-ngay">
           <h3>{tenNgay(d, today)}</h3>
@@ -164,7 +207,7 @@ function Bang() {
                     </button>
                     <div className="xn-ten">
                       <TenViec ten={t.title} />
-                      <span>{on ? [fmtDuration(t.duration), bao ? '' : hanCua(t, today)].filter(Boolean).join(' · ') : 'Không xếp lần này'}</span>
+                      <span>{on ? <>{fmtDuration(t.duration)}<UuTien t={bao ? { urgent: t.urgent } : t} today={today} /></> : 'Không xếp lần này'}</span>
                       {bao && <span className="xn-bao">{bao}</span>}
                     </div>
                     <button
@@ -198,17 +241,12 @@ function Bang() {
           </ul>
         </section>
       ))}
-      {chuaCho.length > 0 && (
-        <div className="xn-het">
-          <b>{chuaCho.length} việc chưa đủ chỗ</b>
-          <p>{chuaCho.map((t) => t.title).join(', ')}</p>
-          {(ngay !== 'ba' || buoi !== 'ca') && (
-            <button type="button" className="u-btn u-btn--quiet" onClick={() => doiPham(() => { setNgay('ba'); setBuoi('ca'); })}>
-              Tìm trong 3 ngày tới
-            </button>
-          )}
-        </div>
-      )}
+      <p className="xn-nho">
+        Có điều kiện riêng, như tránh buổi tối?
+        <button type="button" className="u-btn u-btn--quiet" onClick={nhoTroLy}>
+          Nhờ Trợ lý xếp
+        </button>
+      </p>
     </Sheet>
   );
 }

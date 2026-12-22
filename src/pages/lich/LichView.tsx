@@ -42,18 +42,29 @@ function Ghost({ pv }: { pv: Pv }) {
     const end = pv.start! + pv.duration!;
     const hit = pv.hit[0];
     if (hit) cls += ' clash';
-    style = { left: pv.rect.left, top: pv.rect.top, width: pv.rect.width, height: pv.rect.height };
+    // khối không tràn ra ngoài khung lưới, nhưng luôn còn đủ chỗ cho dòng giờ
+    const khung = document.querySelector('.pg-lich .gScroll')?.getBoundingClientRect();
+    let { top, height } = pv.rect;
+    if (khung?.height) {
+      const duoi = Math.min(top + height, khung.bottom - 2);
+      top = Math.max(khung.top + 2, Math.min(top, khung.bottom - 26));
+      height = Math.max(24, duoi - top);
+    }
+    if (height < 44) cls += ' ngan';
+    style = { left: pv.rect.left, top, width: pv.rect.width, height };
     body = (
       <>
         <b>
           {fmtClock(pv.start!)}–{endClock(end)}
           {pv.k === 'rz' ? ` · ${fmtDuration(pv.duration!)}` : ''}
         </b>
-        {pv.rect.height > 44 && <small>{pv.title}</small>}
-        <span className="ghostTip">
-          <Icon name={hit ? 'flag' : 'check'} />
-          {hit ? `Đè lên “${hit.title}”` : 'Giờ này trống'}
-        </span>
+        <small>{pv.title}</small>
+        {hit && (
+          <span className="ghostTip">
+            <Icon name="flag" />
+            {`Đè lên “${hit.title}”`}
+          </span>
+        )}
       </>
     );
   }
@@ -254,7 +265,7 @@ function Rail({ L }: { L: Lich }) {
         <h2>
           {UNSCHEDULED_TITLE} <small>{L.tray.length}</small>
         </h2>
-        {L.tray.length > 0 && <p className="quiet">Kéo vào khung trống để xếp giờ.</p>}
+        {L.tray.length > 0 && <p className="quiet">Việc gấp, gần hạn ở trên. Kéo vào khung trống để xếp giờ.</p>}
         <TrayList L={L} />
       </section>
     </aside>

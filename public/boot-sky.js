@@ -2,12 +2,12 @@
 (function () {
   try {
     var h = new Date().getHours(), c;
-    if (h >= 5 && h < 8) c = '#24183a';
-    else if (h >= 8 && h < 16) c = '#16243f';
-    else if (h >= 16 && h < 19) c = '#120f2e';
-    else c = '#070a1f';
+    if (h >= 5 && h < 8) c = ['#24183a', '#7a4a6c'];
+    else if (h >= 8 && h < 16) c = ['#16243f', '#3a6da6'];
+    else if (h >= 16 && h < 19) c = ['#120f2e', '#6b3a55'];
+    else c = ['#070a1f', '#1d2656'];
     var r = document.documentElement.style;
-    r.setProperty('--boot-top', c);
-    r.setProperty('--boot-hor', c);
+    r.setProperty('--boot-top', c[0]);
+    r.setProperty('--boot-hor', c[1]);
   } catch (e) {}
 })();

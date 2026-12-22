@@ -7,11 +7,11 @@
  * Không áp cho phần Trợ lý. Bộ chọn dùng :root để thắng CSS của từng form mà không phụ thuộc thứ tự nạp.
  * Không dùng backdrop-filter trên khung (từng gây giật khi cuộn), thay bằng nền gần đặc.
  */
-:root,:root[data-canh=sunset]{--glass:linear-gradient(160deg,#3d2747f5,#2a1f40f7);--glass-solid:#30223f;--glass-edge:#ffd9c22e;--g-mute:#c9b8d4}
-:root[data-canh=dawn]{--glass:linear-gradient(160deg,#4a3250f5,#33243ff7);--glass-solid:#3a2946;--glass-edge:#ffd9e638;--g-mute:#cdbbd3}
-:root[data-canh=day]{--glass:linear-gradient(160deg,#2b4068f5,#1f2f52f7);--glass-solid:#243758;--glass-edge:#d8e8ff33;--g-mute:#bccbe2}
-:root[data-canh=night]{--glass:linear-gradient(160deg,#232c5cf7,#1a2148f9);--glass-solid:#1f2753;--glass-edge:#b9c6ff2e;--g-mute:#c3cae6}
-:root[data-canh=rain]{--glass:linear-gradient(160deg,#283446f5,#1c2636f7);--glass-solid:#222d3e;--glass-edge:#dcebff2b;--g-mute:#b3c0cf}
+:root,:root[data-canh=sunset]{--glass:linear-gradient(160deg,#3d2747,#2a1f40);--glass-solid:#30223f;--glass-edge:#ffd9c22e;--g-mute:#c9b8d4}
+:root[data-canh=dawn]{--glass:linear-gradient(160deg,#4a3250,#33243f);--glass-solid:#3a2946;--glass-edge:#ffd9e638;--g-mute:#cdbbd3}
+:root[data-canh=day]{--glass:linear-gradient(160deg,#2b4068,#1f2f52);--glass-solid:#243758;--glass-edge:#d8e8ff33;--g-mute:#bccbe2}
+:root[data-canh=night]{--glass:linear-gradient(160deg,#232c5c,#1a2148);--glass-solid:#1f2753;--glass-edge:#b9c6ff2e;--g-mute:#c3cae6}
+:root[data-canh=rain]{--glass:linear-gradient(160deg,#283446,#1c2636);--glass-solid:#222d3e;--glass-edge:#dcebff2b;--g-mute:#b3c0cf}
 
 /* ---------- khung ---------- */
 :root .u-scrim{background:color-mix(in srgb,var(--scrim) 42%,transparent)}

@@ -101,7 +101,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks[0].status).toBe('scheduled');
   });
 
-  it('thanh dưới có Khác thay Trợ lý; đầu trang có Trợ lý và ô tài khoản; tab Khác là danh sách 5 trang, có nút tập trung ngay', async () => {
+  it('thanh dưới có Tất cả thay Trợ lý; đầu trang có Trợ lý và ô tài khoản; tab Tất cả là danh sách 5 trang, có nút tập trung ngay', async () => {
     await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     const inboxCount = useStore.getState().data.tasks.filter((t) => t.status === 'inbox').length;
@@ -110,16 +110,16 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('button', { name: 'Trợ lý Nhịp' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
 
-    fireEvent.click(within(nav).getByRole('button', { name: 'Khác' }));
+    fireEvent.click(within(nav).getByRole('button', { name: 'Tất cả' }));
     const list = await screen.findByRole('list', { name: 'Các trang' });
     for (const n of ['Tập trung', 'Thói quen', 'Nhật ký', 'Mục tiêu', 'Nhìn lại']) expect(within(list).getByRole('button', { name: new RegExp(`^${n}`) })).toBeInTheDocument();
-    expect(within(nav).getByRole('button', { name: 'Khác' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('button', { name: 'Tất cả' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Bắt đầu tập trung 25 phút' })).toBeInTheDocument();
     // đã bỏ khỏi menu cũ: Hoàn tác, Tiếng sóng
     expect(screen.queryByRole('button', { name: /Tiếng sóng/ })).toBeNull();
   });
 
-  it('Khác: bấm dòng mở trang, nút 25 phút bắt đầu tập trung, Báo lỗi gấp mở bảng', async () => {
+  it('Tất cả: bấm dòng mở trang, nút 25 phút bắt đầu tập trung, Báo lỗi gấp mở bảng', async () => {
     await renderMobile('/khac');
     const list = await screen.findByRole('list', { name: 'Các trang' });
     expect(within(list).getByRole('button', { name: /^Thói quen/ })).toHaveTextContent(/hôm nay|tiếp:|Gieo/);
@@ -127,7 +127,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();
   });
 
-  it('Khác có lối Cài Nhịp: trình duyệt chưa cho hộp cài thì hiện cách cài tay', async () => {
+  it('Tất cả có lối Cài Nhịp: trình duyệt chưa cho hộp cài thì hiện cách cài tay', async () => {
     await renderMobile('/khac');
     fireEvent.click(await screen.findByRole('button', { name: 'Cài Nhịp lên màn hình chính' }));
     const help = await screen.findByRole('dialog', { name: 'Cài Nhịp lên màn hình chính' });
@@ -135,7 +135,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(within(help).getByRole('button', { name: 'Đã hiểu' }));
   });
 
-  it('Khác > Cài Nhịp khi Chrome có hộp cài: gọi hộp cài, từ chối thì nhắc chỗ cài lại', async () => {
+  it('Tất cả > Cài Nhịp khi Chrome có hộp cài: gọi hộp cài, từ chối thì nhắc chỗ cài lại', async () => {
     const { useInstall } = await import('../lib/install');
     let choose: (v: { outcome: 'accepted' | 'dismissed' }) => void = () => {};
     const ev = {
@@ -152,7 +152,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     useInstall.setState({ deferred: null });
   });
 
-  it('Bắt đầu: dải mảnh trong Hôm nay, ẩn được kèm Hoàn tác và mở lại từ tab Khác kèm tiến độ', async () => {
+  it('Bắt đầu: dải mảnh trong Hôm nay, ẩn được kèm Hoàn tác và mở lại từ tab Tất cả kèm tiến độ', async () => {
     useStore.setState({ data: emptyData() });
     localStorage.setItem('nhip-start', 'on');
     await renderMobile('/hom-nay');
@@ -169,9 +169,9 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
     expect(await screen.findByRole('region', { name: 'Bắt đầu' })).toBeInTheDocument();
 
-    // ẩn lần nữa; tab Khác có dòng Bắt đầu kèm 0/4, bấm vào thì bật lại
+    // ẩn lần nữa; tab Tất cả có dòng Bắt đầu kèm 0/4, bấm vào thì bật lại
     fireEvent.click(within(screen.getByRole('region', { name: 'Bắt đầu' })).getByRole('button', { name: 'Ẩn hướng dẫn' }));
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByRole('button', { name: 'Khác' }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByRole('button', { name: 'Tất cả' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu, xong 0 trên 4 bước' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Điều hướng chính' })).getByRole('button', { name: 'Hôm nay' }));
     expect(await screen.findByRole('region', { name: 'Bắt đầu' })).toBeInTheDocument();

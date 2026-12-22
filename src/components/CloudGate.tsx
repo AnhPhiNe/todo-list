@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ListSkeleton } from '../lib/lazyRoute';
+import { DelayedSkeleton } from '../lib/lazyRoute';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 
@@ -26,14 +26,13 @@ export function useCloudLoading(): boolean {
   return loading;
 }
 
-/** Hôm nay, Hộp việc, Lịch: lúc dữ liệu đám mây chưa về, hiện khung xám dạng danh sách thay vì màn trống. */
+/** Hôm nay, Hộp việc, Lịch: lúc dữ liệu đám mây chưa về, hiện hình mặt hồ kèm lời báo thay vì màn trống. */
 export function CloudGate({ children, full = false }: { children: ReactNode; full?: boolean }) {
   const loading = useCloudLoading();
   if (!loading) return <>{children}</>;
   return (
     <div className={full ? 'cloud-gate cloud-gate--full' : 'cloud-gate'} data-testid="cloud-gate">
-      <div className="skel skel-title" aria-hidden="true" />
-      <ListSkeleton rows={full ? 5 : 4} />
+      <DelayedSkeleton delay={0} label="Đang tải dữ liệu của bạn…" />
     </div>
   );
 }

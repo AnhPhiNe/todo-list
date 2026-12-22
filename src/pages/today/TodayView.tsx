@@ -22,7 +22,7 @@ import { DoneBar } from './DoneBar';
 import { HoHits } from './HoHits';
 import { planIntoToday, slotToday } from './xepHomNay';
 import { HabitSheet } from './HabitSheet';
-import { DayListSheet, LightenSheet, ScenePanel, type DayFilter } from './TodaySheets';
+import { DayListSheet, LightenSheet, ScenePanel, type DayFilter, type NhomViec } from './TodaySheets';
 import { toDayTask, useToday, type TodayModel } from './useToday';
 import { WorkBlock, type WorkActions } from './WorkBlock';
 import './today.css';
@@ -71,6 +71,8 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const setScenePanel = useTodayUi((s) => s.setScenePanel);
   const song = useSongOn();
   const [listOpen, setListOpen] = useState(false);
+  /** mở từ thẻ trên hồ: chỉ hiện đúng nhóm việc của thẻ đó */
+  const [nhom, setNhom] = useState<NhomViec | null>(null);
   const [listFilter, setListFilter] = useState<DayFilter>('all');
   const [habitOpen, setHabitOpen] = useState(false);
   const [lightenOpen, setLightenOpen] = useState(false);
@@ -184,7 +186,12 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   };
 
   const openList = (filter: DayFilter = 'all') => {
+    setNhom(null);
     setListFilter(filter);
+    setListOpen(true);
+  };
+  const openNhom = (n: NhomViec) => {
+    setNhom(n);
     setListOpen(true);
   };
 
@@ -313,7 +320,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         </header>
       )}
 
-      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} onPick={setPicked} onMore={() => openList('open')} onDone={() => openList('done')} />
+      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} onPick={setPicked} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
       <div className="hn-main">
         <section className="hn-hero">
           <div className="hn-chao">
@@ -390,6 +397,8 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       />
       <DayListSheet
         filter={listFilter}
+        nhom={nhom}
+        onCaNgay={() => setNhom(null)}
         open={listOpen}
         onClose={() => setListOpen(false)}
         tasks={m.tasks}

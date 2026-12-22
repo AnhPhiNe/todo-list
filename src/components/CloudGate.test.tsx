@@ -23,11 +23,11 @@ describe('Khung chờ dữ liệu đám mây', () => {
     expect(screen.queryByTestId('cloud-gate')).toBeNull();
   });
 
-  it('đã đăng nhập, máy chưa kéo dữ liệu lần đầu: hiện khung xám dạng danh sách, rồi dữ liệu khi đồng bộ xong', () => {
+  it('đã đăng nhập, máy chưa kéo dữ liệu lần đầu: hiện màn chờ, rồi dữ liệu khi đồng bộ xong', () => {
     useAuth.setState({ session, user, syncState: 'syncing' });
     gate();
     const skel = screen.getByTestId('cloud-gate');
-    expect(skel.querySelectorAll('.skel-row').length).toBeGreaterThanOrEqual(3);
+    expect(skel.querySelector('.boot-canh')).not.toBeNull();
     expect(screen.getByRole('status', { name: /Đang tải dữ liệu/ })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Việc của bạn')).toBeNull();
     act(() => useAuth.getState().setSyncState('synced'));

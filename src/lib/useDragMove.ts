@@ -71,6 +71,8 @@ export interface DragPoint {
 export interface UseDragMoveOptions<T> {
   /** vùng cuộn để tự cuộn khi kéo sát mép (theo trục dọc) */
   scrollEl?: () => HTMLElement | null;
+  /** tốc độ tự cuộn tối đa mỗi khung hình (px); khung nhỏ nên để chậm */
+  maxScroll?: number;
   /** bắt đầu kéo (đã vượt ngưỡng, hoặc đã giữ đủ lâu trên cảm ứng) */
   onStart?: (item: T, p: DragPoint) => void;
   /** mỗi lần con trỏ hoặc vùng cuộn đổi: tính chỗ sẽ thả để hiện bóng khối và cảnh báo trùng giờ TRƯỚC khi thả */
@@ -126,7 +128,7 @@ export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
       const el = o().scrollEl?.();
       if (el) {
         const r = el.getBoundingClientRect();
-        const d = autoScrollDelta(p.y, r.top, r.bottom);
+        const d = autoScrollDelta(p.y, r.top, r.bottom, EDGE_ZONE, o().maxScroll ?? MAX_SCROLL_STEP);
         if (d) {
           el.scrollTop += d;
           o().onMove?.(item, p);
