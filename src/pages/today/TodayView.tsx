@@ -9,6 +9,7 @@ import { cauHo, gioCanh } from '../../lib/ho';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { greetingName } from '../../lib/greetingName';
 import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays } from '../../lib/time';
+import { unscheduledTasks } from '../../lib/agentViews';
 import { parseQuickAdd } from '../../lib/quickadd';
 import { currentGoogleBusy } from '../../lib/googleCalendar';
 import { fmtHm, isLate, isLive } from '../../lib/todayState';
@@ -242,6 +243,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     return () => window.removeEventListener('nhip:hn-key', on);
   }, [setNgam]);
 
+  const chuaGio = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc ở thanh bên
   const inboxN = m.key === 'trong' ? data.tasks.filter((t) => t.status === 'inbox').length : 0;
   const d = fromIso(m.today);
   const dateText = mobile ? `${WEEKDAY_NAME[weekday(m.today)]} ${d.getDate()}/${d.getMonth() + 1}` : `${WEEKDAY_NAME[weekday(m.today)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
@@ -315,9 +317,12 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} onPick={setPicked} onMore={() => openList('open')} />
       <div className="hn-main">
         <section className="hn-hero">
-          <h1>
-            <span>{cau[0]}</span> <em>{cau[1]}</em>
-          </h1>
+          <div className="hn-chao">
+            {!mobile && <time className="hn-gio">{fmtClock(m.now)}</time>}
+            <h1>
+              <span>{cau[0]}</span> <em>{cau[1]}</em>
+            </h1>
+          </div>
           <div className="hn-sub">
             <span>{dateText}</span>
             {showSummary && (
@@ -328,6 +333,11 @@ export function TodayView({ mobile }: { mobile: boolean }) {
             {!moi && (
               <button type="button" onClick={() => setHabitOpen(true)} aria-label={habitN ? `Thói quen: ${habitDone} trên ${habitN} đã xong. Mở danh sách` : 'Thêm thói quen'}>
                 {habitN ? `${habitDone}/${habitN} thói quen` : 'Thêm thói quen'}
+              </button>
+            )}
+            {!mobile && chuaGio > 0 && m.key !== 'trong' && (
+              <button type="button" onClick={() => nav('/hop-viec')} aria-label={`${chuaGio} việc chưa có giờ. Mở Hộp việc`}>
+                {chuaGio} việc chưa có giờ
               </button>
             )}
             {day.nudge && (

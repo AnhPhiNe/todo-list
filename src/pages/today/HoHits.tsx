@@ -63,9 +63,10 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore }: { tasks: Task[]
       svg.querySelector('clipPath rect')!.setAttribute('width', Math.max(0, xNay).toFixed(1));
       // khối việc cao (khép ngày, trùng giờ…) chạm tới hàng chữ thì cất chữ đi
       if (dem++ % 20 === 0) {
-        const w = document.getElementById('work');
+        // máy tính: khối việc ở trên trời, dưới hồ chỉ có dòng ngày
+        const w = hep ? document.getElementById('work') : document.querySelector('.hn-sub');
         const tren = (w?.getBoundingClientRect().top ?? 1e4) + parseFloat(w ? getComputedStyle(w).paddingTop || '0' : '0');
-        box.classList.toggle('che', Math.max(...P.map((q) => q.day)) + (hep ? 24 : 46) > tren);
+        box.classList.toggle('che', Math.max(...P.map((q) => q.day)) + (hep ? 24 : 42) > tren);
       }
     };
     hoBus.onFrame = (hits, more) => {

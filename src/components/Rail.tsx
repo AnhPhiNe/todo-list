@@ -6,6 +6,7 @@ import { RUN_EVENT, loadRun } from '../store/focus';
 import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { prefetchRoute } from '../lib/routeChunks';
+import { useAssistant } from '../store/assistant';
 import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
 import { RailInstallCard } from './InstallPrompt';
@@ -120,7 +121,16 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
       ))}
       <div className="sp" />
       {!gon && <RailInstallCard busy={authOpen || !(user || isWelcomed())} />}
-      <NavLink to="/tro-ly" title={gon ? 'Trợ lý Nhịp' : undefined} className={({ isActive }) => 'rl-assist' + (isActive ? ' on' : '')} onMouseEnter={() => prefetchRoute('/tro-ly')} onFocus={() => prefetchRoute('/tro-ly')}>
+      {/* ở Hôm nay: mở khung chat cạnh hồ thay vì rời trang (bấm lần nữa để đóng); trong khung có nút mở toàn trang */}
+      <NavLink
+        to="/tro-ly"
+        onClick={(e) => {
+          if (!pathname.startsWith('/hom-nay') || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+          e.preventDefault();
+          const s = useAssistant.getState();
+          s.setPanel(!s.panelOpen);
+        }}
+        title={gon ? 'Trợ lý Nhịp' : undefined} className={({ isActive }) => 'rl-assist' + (isActive ? ' on' : '')} onMouseEnter={() => prefetchRoute('/tro-ly')} onFocus={() => prefetchRoute('/tro-ly')}>
         <Icon name="spark" />
         <span className="nv-t">Trợ lý Nhịp</span>
       </NavLink>

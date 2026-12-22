@@ -16,7 +16,6 @@ import { useStore } from '../store/store';
 import { useAuth } from '../store/auth';
 import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { Toast } from './Toast';
-import { AgentNudge } from './agent/AgentNudge';
 import { AgentPanel } from './agent/AgentPanel';
 import { useFocusWatcher } from './useFocusWatcher';
 import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
@@ -123,7 +122,6 @@ export function Layout() {
       )}
       <Toast hidden={settings} quiet={pathname === '/lich'} />
       {!chao && <AgentPanel />}
-      {!chao && <AgentNudge />}
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />
       <AuthModal />

@@ -29,7 +29,6 @@
 .nv svg.i{width:22px;height:22px;flex:none}
 .nv:hover{background:#ffffff0d;color:#fff}
 .nv.on{background:#ffffff12;border-radius:10px;color:#ffddac;font-weight:600}
-.nv.on::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;background:var(--acc)}
 .askb kbd{white-space:nowrap}
 .askb-t{flex:1;min-width:0}
 /* số đếm: chữ mờ, không viên */
@@ -136,7 +135,7 @@
   html.rail-gon .rail .rl-sep{display:block;width:32px;margin:8px auto}
   html.rail-gon .rail .rail-create{width:56px}
   html.rail-gon .rail .rail-add{border-radius:8px}
-  html.rail-gon .rail .nv.on::before{left:-10px}
+  html.rail-gon .rail .nv.on::before{content:'';position:absolute;left:-10px;top:13px;bottom:13px;width:2px;border-radius:2px;background:var(--acc)}
   html.rail-gon .rail :is(.nv em,.nv .fbadge){position:absolute;top:7px;right:9px;width:7px;height:7px;padding:0;border-radius:50%;background:var(--acc);font-size:0;overflow:hidden}
   html.rail-gon .rail .nv .fbadge.p{background:var(--dim)}
   html.rail-gon .rail .me{flex-direction:column;gap:2px;width:56px}
@@ -161,7 +160,6 @@
   .nv-wave{position:absolute;left:47px;bottom:5px;width:56px;height:6px;overflow:visible;fill:none;stroke:var(--acc);stroke-width:1.3;stroke-linecap:round;pointer-events:none}
   .nv.on{background:none;border-radius:10px}
   .nv.on:hover{background:#ffffff10}
-  .nv.on::before{top:13px;bottom:13px}
   .nv.on .nv-wave{display:block}
   .brand2{margin-bottom:12px}
   html.rail-gon .rail-lake,html.rail-gon .rail .nv .nv-wave{display:none}
@@ -178,7 +176,12 @@
 /* ===== Khung không viền (22/12): thanh bên đặt thẳng lên cảnh, chỉ một dải tối tan dần sau chữ ===== */
 .rail{background-image:linear-gradient(90deg,color-mix(in srgb,var(--scrim) 74%,transparent) 0,color-mix(in srgb,var(--scrim) 46%,transparent) 62%,transparent 100%);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 80%,transparent),0 0 16px color-mix(in srgb,var(--scrim) 70%,transparent)}
 .rail-create,.rl-assist,.rl-assist.on{background:none;box-shadow:none}
-.rail-add,.rl-assist{color:var(--acc)}
+.rail-add{color:var(--acc)}
+.rl-assist{color:#f9f7ff}
+.rl-assist.on{color:var(--acc)}
+/* phím tắt chỉ hiện khi rê chuột hoặc Tab tới, khỏi lẫn với số đếm */
+.rail-add kbd{opacity:0;transition:opacity .15s}
+.rail-add:is(:hover,:focus-visible) kbd{opacity:1}
 .rl-assist:hover{background:#ffffff10;box-shadow:none}
 .rl-sep{height:0;margin-block:7px}
 .nv em,.nv .ct,.nv .fbadge.p,.rail-add kbd,.askb kbd{color:#fff}

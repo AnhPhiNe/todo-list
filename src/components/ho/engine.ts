@@ -63,8 +63,11 @@ type Cho = readonly [number, number, number];
 /** Hành trình một ngày: thuyền xếp trái sang phải theo giờ, chiếc của việc đang nói tới to nhất. Hàng thứ n là ngày có n chiếc hiện rõ. */
 const DAI = [[], [0.5], [0.32, 0.72], [0.18, 0.5, 0.82], [0.125, 0.385, 0.645, 0.87]];
 const DAI_DT = [[], [0.44], [0.26, 0.74], [0.14, 0.5, 0.86], [0.11, 0.42, 0.74, 0.93]];
-const DAI_Y = [0.708, 0.716, 0.72, 0.706];
-const DAI_S = [0.115, 0.125, 0.14, 0.1];
+/* máy tính: khối việc ở trên trời nên thuyền to và gần hơn; điện thoại: khối việc ở dưới nên thuyền nép lên */
+const DAI_Y = [0.75, 0.765, 0.77, 0.752];
+const DAI_S = [0.15, 0.16, 0.175, 0.14];
+const DAI_Y_DT = [0.7, 0.708, 0.712, 0.698];
+const DAI_S_DT = [0.097, 0.105, 0.118, 0.084];
 const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
 const BAY = [0.6, 0.55, 0.665, 0.7, 0.57, 0.63, 0.535];
 const BAY_DT = [0.34, 0.14, 0.52, 0.24, 0.44, 0.1, 0.6];
@@ -225,6 +228,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       tw(o, 'tilt', tilt, d);
     };
     let xa = 0;
+    const thap = !nar() && VH < 800; // màn máy tính thấp: thuyền nép lên để đủ chỗ cho giờ và dòng ngày
     thuong.forEach((o, j) => {
       const k = j - dau;
       o.xa = k < 0 || k >= GAN;
@@ -232,8 +236,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       if (!o.xa) {
         const to = o.id === sel;
         const x = (nar() ? DAI_DT : DAI)[nGan]![k]!;
-        const s = to ? (nar() ? 0.2 : 0.225) : DAI_S[k]! * (nar() ? 0.84 : 1);
-        den(o, sx(x), to ? (nar() ? 0.73 : 0.742) : DAI_Y[k]! - (nar() ? 0.008 : 0), s, o.data.late && !to ? 0.13 : 0);
+        const s = to ? (nar() ? 0.2 : thap ? 0.27 : 0.3) : (nar() ? DAI_S_DT : DAI_S)[k]!;
+        den(o, sx(x), to ? (nar() ? 0.73 : thap ? 0.77 : 0.8) : (nar() ? DAI_Y_DT : DAI_Y)[k]! - (thap ? 0.026 : 0), s, o.data.late && !to ? 0.13 : 0);
         tw(o, 'op', no(o), d);
       } else {
         const q = xa++ % 9;
@@ -469,7 +473,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       vit.tx = sx(rnd(0.06, 0.94));
       for (const o of bongs) if (!o.fly && o.s > 0.1 && abs(o.x - vit.tx) < o.s * 0.36 + 0.03) vit.tx = o.x + (vit.tx < o.x ? -1 : 1) * (o.s * 0.36 + 0.035);
       // có thuyền thì bơi phía sau hàng thuyền, khỏi che giờ và tên việc
-      vit.ty = bongs.some((o) => !o.fly && !o.xa) ? rnd(0.676, 0.688) : rnd(0.71, 0.738);
+      vit.ty = bongs.some((o) => !o.fly && !o.xa) ? rnd(0.676, 0.688) : nar() ? rnd(0.71, 0.738) : rnd(0.74, 0.8);
     }
     const dx = vit.tx - vit.x;
     if (abs(dx) > 0.002) vit.dir = dx > 0 ? 1 : -1;

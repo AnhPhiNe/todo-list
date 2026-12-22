@@ -16,7 +16,7 @@
 @media (max-width:900px){.ho[data-trang=tt] .ho-man{background:linear-gradient(#0c0e2ac2,#0c0e2a00 46%),linear-gradient(0deg,#0c0e2ae0 8%,#0c0e2a00 28%)}}
 @media (prefers-reduced-motion:reduce){.ho-man{transition:none}}
 
-/* Hôm nay: nước tối dần về phía khối việc */
-.ho[data-trang=nay] .ho-man{opacity:1;background:linear-gradient(#08103000 72%,#081030a6 88%,#081030cc)}
+/* Hôm nay: nước tối dần về phía khối việc (điện thoại) hoặc dòng ngày (máy tính) */
+.ho[data-trang=nay] .ho-man{opacity:1;background:linear-gradient(#08103000 84%,#08103080)}
 @media (max-width:900px){.ho[data-trang=nay] .ho-man{background:linear-gradient(#08103000 64%,#081030b3 78%,#081030e6)}}
 html[data-ngam] .ho[data-trang=nay] .ho-man{opacity:0}
