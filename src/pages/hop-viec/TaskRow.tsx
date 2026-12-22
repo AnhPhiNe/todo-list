@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { haptic } from '../../lib/useDragMove';
 import { ageDays, dayWord, isOverdue, STALE_DAYS } from '../../lib/hopViec';
 import { ACT_FOCUS, ACT_PLAN } from '../../lib/labels';
-import { fmtClock, fmtDurationShort } from '../../lib/time';
+import { fmtClock, fmtDuration } from '../../lib/time';
 import type { Label, Task } from '../../store/types';
 import { HI } from './icons';
 
@@ -154,7 +154,7 @@ export function TaskRow(p: Props) {
           </div>
         )}
       </div>
-      <span className="hv-dur" aria-hidden="true">{fmtDurationShort(t.duration)}</span>
+      <span className="hv-dur" aria-hidden="true">{fmtDuration(t.duration)}</span>
       <div className="hv-acts">
         <button type="button" className="hv-act" onClick={() => p.onPlan(t)} title={ACT_PLAN} aria-label={`${ACT_PLAN}: ${t.title}`}>
           <HI name="cal" />

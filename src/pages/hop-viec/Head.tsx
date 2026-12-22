@@ -58,7 +58,7 @@ export function Head({ h, onManage }: Props) {
   const items: MenuItem[] = [];
   const stale = xem === 'cho' ? staleTasks(h.pending, h.today).length : 0;
   if (xem === 'cho' && stale > 0 && view !== 'don') {
-    items.push({ label: `Dọn ${stale} việc chưa đụng`, icon: 'cards', onClick: () => setView('don') });
+    items.push({ label: `Dọn ${stale} việc để quá một tuần`, icon: 'cards', onClick: () => setView('don') });
   }
   if (xem === 'cho') {
     if (mobile) {
@@ -80,7 +80,7 @@ export function Head({ h, onManage }: Props) {
     <header className="hv-head">
       <div className="hv-ttl">
         <h1>Hộp việc</h1>
-        {xem === 'cho' && h.pending.length > 0 && <p className="hv-cau">{h.pending.length} việc chờ ra khơi.</p>}
+        {xem === 'cho' && h.pending.length > 0 && <p className="hv-cau">{h.pending.length} việc chưa có giờ làm.</p>}
         <NetStrip />
       </div>
       <div className="hv-tabrow">

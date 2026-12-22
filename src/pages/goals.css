@@ -99,3 +99,8 @@
 @keyframes keVao{from{opacity:0;transform:translateY(26px)}}
 @keyframes keRa{25%{opacity:1;transform:none}to{opacity:0;transform:translateY(-14px)}}
 @media (prefers-reduced-motion:reduce){.pg-goals .gKe.moi,.pg-goals .gKe.cu{animation:none}.pg-goals .gKe.cu{display:none}}
+.pg-goals .gBut{display:inline-flex!important;align-items:center;gap:8px;width:auto;padding:0 12px!important;font-size:15.5px!important;font-weight:600!important;color:#fff!important}
+.pg-goals .gBut svg{width:17px;height:17px}
+.pg-goals .gGio{gap:8px}
+.pg-goals .gGio svg{width:16px;height:16px;flex:none}
+.pg-goals .gDong b,.pg-goals .gDong span{white-space:nowrap}

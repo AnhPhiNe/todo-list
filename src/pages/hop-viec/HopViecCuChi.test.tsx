@@ -253,7 +253,7 @@ describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () =>
     const { unmount } = renderPage();
     expect(moreBtn().className).not.toMatch(/has-dot/);
     fireEvent.click(moreBtn());
-    expect(screen.queryByRole('menuitem', { name: /chưa đụng/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /để quá một tuần/ })).toBeNull();
     unmount();
     load([old('a', 'Việc cũ A'), old('b', 'Việc cũ B', 9), task('c', 'Việc mới')]);
     renderPage();
@@ -261,7 +261,7 @@ describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () =>
     expect(moreBtn()).toHaveAccessibleName(/có 2 việc chưa đụng hơn một tuần/);
     fireEvent.click(moreBtn());
     const items = screen.getAllByRole('menuitem');
-    expect(items[0]).toHaveTextContent('Dọn 2 việc chưa đụng');
+    expect(items[0]).toHaveTextContent('Dọn 2 việc để quá một tuần');
     fireEvent.click(items[0]);
     expect(screen.getByRole('heading', { level: 3, name: 'Việc cũ A' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dừng' })).toBeInTheDocument();

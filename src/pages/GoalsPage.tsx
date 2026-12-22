@@ -324,7 +324,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
   const dleft = g.due ? diffDays(g.due, td) : null;
   const overdue = !g.done && dleft !== null && dleft < 0;
   const dueRel = dleft === null ? '' : dleft > 0 ? `còn ${dleft} ngày` : dleft === 0 ? 'hạn hôm nay' : `quá ${-dleft} ngày`;
-  const nhip = som === null || overdue ? '' : som > 0 ? `sớm ${som} ngày` : som < 0 ? `chậm ${-som} ngày` : 'đúng nhịp';
+  const nhip = som === null || overdue ? '' : som > 0 ? `sớm hơn kế hoạch ${som} ngày` : som < 0 ? `chậm hơn kế hoạch ${-som} ngày` : 'đúng kế hoạch';
 
   const submitStage = () => {
     const id = addMilestone(g.id, msName);
@@ -379,6 +379,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
         <h2>{g.title}</h2>
         <button type="button" className="gBut" onClick={onEdit} aria-label={`Sửa mục tiêu ${g.title}`} title="Sửa">
           <Icon name="pen" />
+          Sửa
         </button>
       </div>
       <p className="gDong num">
@@ -427,7 +428,8 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
             </button>
             <div className="gKeN">
               <button type="button" className="gGio" aria-label={nxTg.start !== undefined ? `Đổi giờ, đang là ${nxTg.when}` : 'Xếp giờ'} onClick={() => setSchedT(nxTg)}>
-                {nxTg.start !== undefined ? nxTg.when : 'Xếp giờ'}
+                <Icon name="cal" />
+              {nxTg.start !== undefined ? nxTg.when : 'Xếp giờ'}
               </button>
               <button type="button" className="btn" onClick={() => onFocus(nxTitle)}>
                 <Icon name="play" />
@@ -650,7 +652,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
       {!g.done && (
         <div className="gSide">
           <div>
-            <p><span>Tuần này</span><b className="num">{tuan ? fmtDuration(tuan) : '0'} / {fmtDuration(gio)}</b></p>
+            <p><span>Tập trung tuần này</span><b className="num">{tuan ? fmtDuration(tuan) : '0'} / {fmtDuration(gio)}</b></p>
             <Bar pct={(tuan / gio) * 100} label="Giờ đã làm tuần này" />
           </div>
           {kem.map((h) => {

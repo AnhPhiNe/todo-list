@@ -27,7 +27,7 @@ export interface TaskTarget {
 }
 
 const DURS = [15, 30, 60, 120] as const;
-const durLabel = (m: number) => (m < 60 ? `${m}p` : m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)}g${m % 60}`);
+const durLabel = (m: number) => (m < 60 ? `${m}p` : m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)}h${m % 60}`);
 
 /** Hàng thời lượng: 15p · 30p · 1 giờ · 2 giờ · Khác (Khác mở ô số phút ngay trong hàng). `allowNone`: chạm lại mục đang chọn để bỏ. */
 export function DurRow({ value, onChange, allowNone, presets = DURS }: { value: number | undefined; onChange: (m: number | undefined) => void; allowNone?: boolean; presets?: readonly number[] }) {

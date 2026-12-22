@@ -298,16 +298,16 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       {!mobile && (
         <header className="hn-bar">
           <div className="hn-tools">
-            <button type="button" className="hn-glass ico" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`} title={`Đổi cảnh, đang là ${sceneLabel}`}>
-              <Icon name="horizon" />
+            <button type="button" className="hn-glass ico" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`}>
+              <Icon name="canh" />
             </button>
-            <button type="button" className="hn-glass ico" onClick={() => setNgam(true)} aria-label="Ngắm cảnh" title="Ngắm cảnh">
+            <button type="button" className="hn-glass ico" onClick={() => setNgam(true)} aria-label="Ngắm cảnh">
               <Icon name="eye" />
             </button>
-            <button type="button" className="hn-glass ico" aria-pressed={song} aria-label={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'} title={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'} onClick={toggleSound}>
+            <button type="button" className="hn-glass ico" aria-pressed={song} aria-label={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'} onClick={toggleSound}>
               <Icon name={song ? 'sound' : 'mute'} />
             </button>
-            <button type="button" className="hn-glass ico" data-level={level} aria-label={`${LEVEL_TEXT[level]}. Bấm để đổi`} title={LEVEL_TEXT[level]} onClick={cycleLevel}>
+            <button type="button" className="hn-glass ico" data-level={level} aria-label={`${LEVEL_TEXT[level]}. Bấm để đổi`} onClick={cycleLevel}>
               <Icon name="wind" />
             </button>
           </div>

@@ -186,7 +186,7 @@ export const Capture = forwardRef<CaptureApi, { h: Hop }>(function Capture({ h }
           <span aria-hidden="true">?</span>
         </button>
         <Button type="submit" variant="primary" className="hv-capgo" aria-label={many ? `Thêm ${lines.length} việc` : 'Thêm'}>
-          {tiny ? <HI name="plus" size={20} /> : many ? `Thêm ${lines.length} việc` : 'Thả vào bến'}
+          {tiny ? <HI name="plus" size={20} /> : many ? `Thêm ${lines.length} việc` : 'Thêm việc'}
         </Button>
         {tips && (
           <div id="hv-tips" ref={tipBox} className="hv-tips" role="group" aria-label="Cách gõ nhanh">

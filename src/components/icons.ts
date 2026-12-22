@@ -1,5 +1,6 @@
 /** Biểu tượng nét mảnh dùng chung (đường dẫn SVG, viewBox 24x24). */
 export const ICONS = {
+  canh: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.3" r="1.7"/><path d="M3.5 17.5l5-4.5 3.6 3 4.2-5 4.4 5"/>',
   horizon: '<path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 3v3M3 6l2 2M21 6l-2 2"/>',
   // thanh bên theo mockup Bên hồ chiều: Mục tiêu, Thói quen, Nhìn lại, Nhật ký, nút thu gọn
   target: '<path d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 12L21 3"/>',

@@ -157,7 +157,7 @@ describe('Lịch (dùng chung)', () => {
     const sum = screen.getByTestId('day-summary');
     expect(sum).toHaveTextContent('Đã xếp 9 giờ 15 phút trên 8 giờ');
     expect(sum).not.toHaveTextContent('còn trống');
-    await user.click(within(sum).getByRole('button', { name: 'Quá sức 1g15 · Nhẹ bớt' }));
+    await user.click(within(sum).getByRole('button', { name: 'Quá sức 1h15 · Nhẹ bớt' }));
     expect(screen.getByRole('dialog', { name: /Nhẹ bớt/ })).toBeInTheDocument();
   });
 

@@ -42,7 +42,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   const running = !!run && !run.ended;
   const focusSub = running
     ? `${run.phase === 'break' ? 'Đang nghỉ' : isPaused(run) ? 'Đang tạm dừng' : 'Đang tập trung'} · ${run.overtime ? 'đếm thêm' : `còn ${Math.max(1, Math.ceil(leftSeconds(run, Date.now()) / 60))} phút`}`
-    : `Hôm nay ${stats.total} / ${goal} phút`;
+    : `Hôm nay ${stats.total}/${goal} phút`;
 
   /* Thói quen: việc chưa tích hôm nay, theo giờ nhắc */
   const habits = data.habits;
@@ -102,7 +102,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
           ) : (
             <button type="button" className="kh-start" aria-label="Bắt đầu tập trung 25 phút" onClick={() => go('/tap-trung?min=25&go=1')}>
               <Icon name="play" />
-              25′
+              25 phút
             </button>
           ),
         )}
@@ -113,6 +113,11 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
       </ul>
 
       <div className="kh-list kh-plain">
+        <button type="button" className="kh-row" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => go('/tro-ly')}>
+          <MIcon name="spark" size={19} />
+          <span>Trợ lý Nhịp</span>
+          <Icon name="chevR" />
+        </button>
         <button type="button" className="kh-row" onClick={onSettings}>
           <MIcon name="gear" size={19} />
           <span>Cài đặt</span>

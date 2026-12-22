@@ -128,3 +128,4 @@
 
 @media (max-width:900px){:root .pg-gopy .gy-moods{gap:2px}:root .pg-gopy .gy-mood{font-size:12.5px;white-space:nowrap}}
 @media (max-width:360px){:root .pg-gopy .gy-mood{font-size:11.5px;letter-spacing:-.01em}}
+@media (max-width:900px){.pg-gopy .gy-foot{flex-wrap:wrap}.pg-gopy .gy-foot .gy-hoi{order:2;width:100%;height:44px;background:none;font-size:15px;font-weight:500}.pg-gopy .gy-foot #gy-kem{order:3}.pg-gopy .gy-foot .u-btn{width:100%}}

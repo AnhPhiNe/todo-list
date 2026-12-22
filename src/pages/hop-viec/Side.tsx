@@ -22,6 +22,8 @@ export function Side({ slots, keo, tren }: { slots: Slot[]; keo: number | null; 
     <aside className={'hv-side' + (keo !== null ? ' keo' : '')} aria-label="Giờ trống hôm nay">
       <h2>Giờ trống hôm nay</h2>
       {slots.length ? (
+        <>
+        <p className="hv-side-chi">Kéo việc vào một khoảng để xếp giờ.</p>
         <ul>
           {slots.map((s) => {
             const dai = s.end - s.start;
@@ -33,6 +35,7 @@ export function Side({ slots, keo, tren }: { slots: Slot[]; keo: number | null; 
             );
           })}
         </ul>
+        </>
       ) : (
         <p>Kín đến {fmtClock(DAY_END_MIN)}.</p>
       )}

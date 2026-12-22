@@ -142,7 +142,7 @@ describe('Trang Mục tiêu (mockup v2)', () => {
 
   it('cột phụ chỉ có tuần này và thói quen đi cùng; gắn thói quen nằm trong Sửa', () => {
     view();
-    expect(within(detail()).getByText('Tuần này')).toBeInTheDocument();
+    expect(within(detail()).getByText('Tập trung tuần này')).toBeInTheDocument();
     const d = moSua();
     fireEvent.click(within(d).getByRole('button', { name: /^Thói quen đi cùng/ }));
     fireEvent.click(within(d).getByRole('button', { name: 'Thêm thói quen' }));

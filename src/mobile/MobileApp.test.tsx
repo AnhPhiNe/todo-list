@@ -119,7 +119,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.queryByRole('button', { name: /Tiếng sóng/ })).toBeNull();
   });
 
-  it('Khác: bấm dòng mở trang, nút 25′ bắt đầu tập trung, Báo lỗi gấp mở bảng', async () => {
+  it('Khác: bấm dòng mở trang, nút 25 phút bắt đầu tập trung, Báo lỗi gấp mở bảng', async () => {
     await renderMobile('/khac');
     const list = await screen.findByRole('list', { name: 'Các trang' });
     expect(within(list).getByRole('button', { name: /^Thói quen/ })).toHaveTextContent(/hôm nay|tiếp:|Gieo/);
@@ -252,7 +252,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.change(within(dlg).getByLabelText('Số phút mục tiêu'), { target: { value: '45' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Áp dụng' }));
     expect(useStore.getState().data.settings.focusGoalMinutes).toBe(165);
-    expect(within(dlg).getByRole('button', { name: /2 giờ 45/i })).toHaveTextContent('2g45');
+    expect(within(dlg).getByRole('button', { name: /2 giờ 45/i })).toHaveTextContent('2h45');
 
     // Trang con Dữ liệu: quay lại danh sách mục rồi mở, mới hiện nút Đặt lại mẫu
     fireEvent.click(within(dlg).getByRole('button', { name: 'Quay lại' }));

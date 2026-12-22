@@ -89,7 +89,7 @@ function MoreMenu({ L }: { L: Lich }) {
   };
   return (
     <div className="lcMore" ref={ref}>
-      <IconButton icon="more" aria-label="Thêm tùy chọn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+      <IconButton icon="more" title="Thêm tùy chọn" aria-label="Thêm tùy chọn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
       {open && L.mobile && (
         <Sheet open onClose={() => setOpen(false)} title="Lịch" className="lc-move-m">
           <div className="lc-opts">
@@ -347,11 +347,11 @@ export function LichView() {
         <div className="calTools">
           {!mobile && (
             <div className="navPills" role="group" aria-label="Chuyển khoảng ngày">
-              <IconButton icon="chevL" round={false} aria-label="Trước" onClick={() => api.step(-1)} />
+              <IconButton icon="chevL" round={false} title="Trước" aria-label="Trước" onClick={() => api.step(-1)} />
               <button type="button" className="pillTxt" onClick={api.goToday}>
                 Hôm nay
               </button>
-              <IconButton icon="chevR" round={false} aria-label="Sau" onClick={() => api.step(1)} />
+              <IconButton icon="chevR" round={false} title="Sau" aria-label="Sau" onClick={() => api.step(1)} />
             </div>
           )}
           <Tabs<View> aria-label="Cách xem" items={viewItems.map(([key, label]) => ({ key, label }))} value={view} onChange={api.setView} />
@@ -364,7 +364,7 @@ export function LichView() {
             onClick={() => (mobile ? api.setSheet({ k: 'tray' }) : view === 'm' ? setMonthTray((v) => !v) : weekNarrow ? setNarrowWeekTray((v) => !v) : api.setTrayOpen((v) => !v))}
           >
             <Icon name="inbox" />
-            {!mobile && <span>{UNSCHEDULED_TITLE}</span>}
+            <span>{mobile ? 'Chưa xếp' : UNSCHEDULED_TITLE}</span>
             <b>{tray.length}</b>
           </button>
           {mobile && selDay !== td && days[0] !== td && (

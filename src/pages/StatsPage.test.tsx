@@ -63,16 +63,16 @@ describe.each([
     expect(screen.getByText('Tuần 07/12–13/12')).toBeInTheDocument();
     expect(screen.getByText('việc xong')).toBeInTheDocument();
     expect(screen.getByText('tập trung')).toBeInTheDocument();
-    expect(screen.getByText('thói quen')).toBeInTheDocument();
+    expect(screen.getByText('thói quen đạt')).toBeInTheDocument();
     // CN là ngày cuối tuần: so với trọn tuần trước, không còn dòng chú thích mũi tên
     expect(screen.getByText('So với tuần trước')).toBeInTheDocument();
     expect(screen.queryByText(/Mũi tên là/)).not.toBeInTheDocument();
     expect(screen.getByText('Thời gian đi đâu')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'T3: 1g40' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'T3: 1h40' })).toBeInTheDocument();
     expect(screen.getByText('Thói quen tuần này')).toBeInTheDocument();
-    expect(screen.getByText('1/1 đúng nhịp')).toBeInTheDocument();
-    // 3g10 tập trung (60 + 100 + 30 = 190 phút)
-    expect(screen.getAllByText('3g10').length).toBeGreaterThan(0);
+    expect(screen.getByText('1/1 đạt')).toBeInTheDocument();
+    // 3h10 tập trung (60 + 100 + 30 = 190 phút)
+    expect(screen.getAllByText('3h10').length).toBeGreaterThan(0);
   });
 
   it('mũi tên đổi kỳ: lùi một tuần, tiến lại; kỳ hiện tại khóa nút sau', () => {

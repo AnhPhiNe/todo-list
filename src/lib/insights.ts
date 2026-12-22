@@ -12,7 +12,7 @@ type Core = Pick<AppData, 'tasks' | 'focus' | 'habits'>;
 
 const dmShort = fmtDayMonth;
 
-/** Rút gọn thời lượng cho chỗ hẹp: 1g40, 2g05, 45p. Cùng một bộ với lib/time (fmtDurationShort). */
+/** Rút gọn thời lượng cho chỗ hẹp: 1h40, 2h05, 45p. Cùng một bộ với lib/time (fmtDurationShort). */
 export const fmtCompact = fmtDurationShort;
 
 /** Chênh lệch giờ tập trung, đọc được cả khi không thấy mũi tên: "1g10 nhiều hơn 7 ngày trước". */

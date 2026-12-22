@@ -278,6 +278,6 @@ describe('tỉ lệ giữ thói quen theo tuần', () => {
 
 describe('định dạng gọn', () => {
   it('fmtCompact', () => {
-    expect([45, 60, 100, 125, 0].map(fmtCompact)).toEqual(['45p', '1g', '1g40', '2g05', '0p']);
+    expect([45, 60, 100, 125, 0].map(fmtCompact)).toEqual(['45p', '1h', '1h40', '2h05', '0p']);
   });
 });

@@ -238,7 +238,7 @@ export function MobileShell() {
             <div className="m-head-acts">
               {sceneBtns && (
                 <button type="button" className="m-head-btn" aria-label="Đổi cảnh" onClick={() => setScenePanel(true)}>
-                  <Icon name="horizon" size={21} />
+                  <Icon name="canh" size={21} />
                 </button>
               )}
               {sceneBtns && (

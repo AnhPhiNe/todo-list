@@ -530,3 +530,5 @@ body.calDragging .hbar{display:none!important}
 /* khay chưa xếp (22/12): hai nút chỉ hiện khi rê chuột hoặc focus; máy cảm ứng giữ một nút Xếp */
 @media (hover:hover){.ti .ti-b{opacity:0;width:0;min-width:0;padding:0;overflow:hidden;transition:opacity .15s}.ti:is(:hover,:focus-within) .ti-b{opacity:1;width:auto;min-width:40px}.ti:is(:hover,:focus-within) .ti-b.txt{padding:0 8px}}
 @media (hover:none){.ti .ti-b:not(.txt){display:none}}
+@media (max-width:900px){.pg-lich.mob .trayTog svg.i{display:none}.pg-lich.mob .calTools .trayTog{color:#fff}}
+@media (max-width:374px){.pg-lich.mob .trayTog span{display:none}.pg-lich.mob .trayTog svg.i{display:block}}

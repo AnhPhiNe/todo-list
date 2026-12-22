@@ -464,3 +464,7 @@ body:has(>.hv-ghost){cursor:grabbing}
 @media (prefers-reduced-motion:reduce){.hv-side li,.hv-nhan i,.hv-nhan span{transition:none}}
 @media (max-width:900px){.hv-tabrow{flex-wrap:nowrap;gap:0;margin-right:-8px}.hv-tabrow:has(.hv-find.open){flex-wrap:wrap}.hv .u-tabs{flex-wrap:nowrap;gap:0;margin-left:-8px}.hv .u-tab{padding:0 8px}.hv .u-tab[aria-selected=true]::after{left:8px;right:8px}}
 @media (max-width:360px){.hv .u-tab{padding:0 5px;font-size:14.5px}.hv .u-tab[aria-selected=true]::after{left:5px;right:5px}.hv .hv-locbtn,.hv .hv-tools .hv-more{width:40px;min-width:40px}}
+.hv-side .hv-side-chi{margin:-4px 0 6px;font-size:14px;line-height:1.4;color:var(--soft)}
+@media (min-width:375px) and (max-width:900px){.hv .hv-locbtn{width:auto;gap:5px;padding:0 6px;font-size:14.5px}.hv .hv-locbtn span{position:static;width:auto;height:auto;clip:auto;overflow:visible}}
+/* điện thoại: tên việc dài xuống tối đa hai dòng thay vì cụt giữa chừng */
+@media (max-width:900px){.hv-row:not(.hv-arow) .hv-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}}

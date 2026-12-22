@@ -194,7 +194,7 @@ export function GopYPage() {
 
             {guest ? (
               <input className="gy-contact" type="text" value={contact} maxLength={160} onChange={(e) => setContact(e.target.value)}
-                placeholder="Email hoặc @Threads để Nhịp trả lời (không bắt buộc)" aria-label="Liên hệ (không bắt buộc)" />
+                placeholder="Email hoặc @Threads (không bắt buộc)" aria-label="Liên hệ (không bắt buộc)" />
             ) : (
               <div className="gy-extra">
                 {image && preview && (
@@ -216,7 +216,7 @@ export function GopYPage() {
             {err && <p className="gy-err" role="alert">{err}</p>}
             <div className="gy-foot">
               <button type="button" className="gy-hoi" aria-label="Góp ý gửi kèm những gì?" aria-expanded={kem} aria-controls="gy-kem" onClick={() => setKem((v) => !v)}>
-                ?
+                Gửi kèm những gì?
               </button>
               <span id="gy-kem" className={'meta' + (kem ? '' : ' d-only')}>Kèm trang đang dùng và loại máy để Nhịp tìm lỗi nhanh hơn.</span>
               <button type="button" className="u-btn u-btn--primary" disabled={busy || message.trim().length < 3} aria-busy={busy} onClick={() => void send()}>

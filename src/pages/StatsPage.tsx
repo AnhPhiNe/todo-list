@@ -108,7 +108,7 @@ export function StatsPage() {
             ))}
           </div>
           <div className="vNav">
-            <button type="button" className="ar" aria-label="Kỳ trước" disabled={noData || off <= minOff} onClick={() => go(kind, off - 1)}>
+            <button type="button" className="ar" title="Kỳ trước" aria-label="Kỳ trước" disabled={noData || off <= minOff} onClick={() => go(kind, off - 1)}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M15 5l-7 7 7 7" />
               </svg>
@@ -116,7 +116,7 @@ export function StatsPage() {
             <span className="lb" aria-live="polite">
               {p.sub}
             </span>
-            <button type="button" className="ar" aria-label="Kỳ sau" disabled={noData || off >= 0} onClick={() => go(kind, off + 1)}>
+            <button type="button" className="ar" title="Kỳ sau" aria-label="Kỳ sau" disabled={noData || off >= 0} onClick={() => go(kind, off + 1)}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M9 5l7 7-7 7" />
               </svg>
@@ -215,11 +215,11 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
         </div>
         <div className="vNum">
           <b className="num">{habitText}</b>
-          <small>thói quen</small>
+          <small>thói quen đạt</small>
           {showDelta && tot.habitTotal > 0 && <Delta cur={tot.habitMet} prev={prev.habitMet} fmt={(x) => String(x)} what="thói quen đạt" />}
         </div>
       </div>
-      {showDelta && <p className="vNote d-only">{cmp.text}</p>}
+      {showDelta && <p className="vNote">{cmp.text}</p>}
     </section>
   );
 

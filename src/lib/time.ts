@@ -93,13 +93,13 @@ export function fmtMonthYear(s: IsoDate): string {
   return `Tháng ${d.getMonth() + 1}, ${d.getFullYear()}`;
 }
 
-/** Thời lượng dạng gọn cho chỗ chật (chip, nhãn cột): "45p", "2g", "1g15". Dùng nhất quán trong cùng một khối. */
+/** Thời lượng dạng gọn cho chỗ chật (chip, nhãn cột): "45p", "2h", "1h15". Dùng nhất quán trong cùng một khối. */
 export function fmtDurationShort(min: number): string {
   const m = Math.max(0, Math.round(min));
   const h = Math.floor(m / 60);
   const r = m % 60;
   if (!h) return `${r}p`;
-  return r ? `${h}g${pad(r)}` : `${h}g`;
+  return r ? `${h}h${pad(r)}` : `${h}h`;
 }
 
 /** Thời lượng dạng đầy đủ (mặc định ở mọi nơi): "5 giờ 30", "45 phút", "2 giờ" */

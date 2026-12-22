@@ -63,7 +63,8 @@ export function WeekStack({ days, order, colorOf, goal, today }: { days: Array<{
       <div className="r3Bars">
         <div className="goal" style={{ bottom: Math.round(goal * scale) }}>
           <span>
-            <span className="r3HideM">mục tiêu </span>
+            mục tiêu
+            <br />
             {fmtG(goal)}
           </span>
         </div>
@@ -215,7 +216,7 @@ export function Habits3({ stats, p, today, colorOf, labelOf }: { stats: HabitSta
   }
   const met = stats.filter((s) => s.met).length;
   const title = p.kind === 'ngay' ? (p.off === 0 ? 'Thói quen hôm nay' : 'Thói quen hôm đó') : p.kind === 'tuan' ? (p.isCurrent ? 'Thói quen tuần này' : 'Thói quen tuần đó') : p.isCurrent ? 'Thói quen tháng này' : 'Thói quen tháng đó';
-  const aside = p.kind === 'ngay' ? `${met}/${stats.length}` : p.kind === 'tuan' ? `${met}/${stats.length} đúng nhịp` : 'ngày đã làm / cần làm';
+  const aside = p.kind === 'ngay' ? `${met}/${stats.length}` : p.kind === 'tuan' ? `${met}/${stats.length} đạt` : 'ngày đã làm / cần làm';
   return (
     <section className="vSec">
       <div className="vSecHd">
@@ -258,7 +259,7 @@ export function Habits3({ stats, p, today, colorOf, labelOf }: { stats: HabitSta
                   ))}
                 </span>
                 <span className={'st' + (h.met ? ' ok' : '')}>
-                  {h.met ? 'đúng nhịp' : ''}
+                  {h.met ? 'đạt' : ''}
                   {!h.met && <span className="sr-only">thiếu {left} buổi</span>}
                 </span>
               </li>

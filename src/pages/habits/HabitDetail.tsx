@@ -143,7 +143,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
               `${msTitle} ✓`
             ) : (
               <>
-                Mốc kế <b>{ms.target} ngày</b> · còn {ms.left}
+                Còn <b>{ms.left} ngày</b> tới mốc {ms.target}
               </>
             )}
           </span>
@@ -214,6 +214,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
             </div>
           </div>
         </div>
+        <p className="hmChi">Ô màu là đã làm. Quên tích thì chạm để bù.</p>
       </div>
       </div>
       <div className="hdSide">
@@ -233,7 +234,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
           </button>
         </div>
       )}
-        <Fold title="Theo thứ" summary="12 tuần" open={theoThu} onToggle={() => setTheoThu((v) => !v)}>
+        <Fold title="Hay làm vào thứ mấy" summary="" open={theoThu} onToggle={() => setTheoThu((v) => !v)}>
           <div className="wd">
             {byDay.map((d, i) => (
               <div key={d.name} className={'wdR' + (d.pc < 40 || worst?.weekday === i ? ' lo' : '')}>

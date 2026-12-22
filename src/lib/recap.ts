@@ -216,7 +216,7 @@ export function fmtG(min: number): string {
   const m = Math.max(0, Math.round(min));
   const h = Math.floor(m / 60);
   const r = m % 60;
-  return h ? `${h}g${r ? p2(r) : ''}` : `${r}p`;
+  return h ? `${h}h${r ? p2(r) : ''}` : `${r}p`;
 }
 
 export function barChart(focus: FocusSession[], p: Period, today: IsoDate, goal: number): BarChart | null {

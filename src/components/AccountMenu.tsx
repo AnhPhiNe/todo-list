@@ -161,6 +161,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
       ref={triggerRef}
       type="button"
       className="me-trigger"
+      title="Cài đặt và Góp ý"
       aria-haspopup="menu"
       aria-expanded={open}
       aria-controls={open ? menuId : undefined}

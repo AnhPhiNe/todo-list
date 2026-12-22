@@ -45,7 +45,7 @@ describe('time', () => {
     expect(fmtStamp(new Date(2026, 11, 7, 9, 5))).toMatch(/^7\/12(\/2026)? 09:05$/);
   });
   it('thời lượng dạng gọn cho chỗ chật', () => {
-    expect([15, 45, 60, 75, 90, 120, 775].map(fmtDurationShort)).toEqual(['15p', '45p', '1g', '1g15', '1g30', '2g', '12g55']);
+    expect([15, 45, 60, 75, 90, 120, 775].map(fmtDurationShort)).toEqual(['15p', '45p', '1h', '1h15', '1h30', '2h', '12h55']);
     expect(fmtDuration(75)).toBe('1 giờ 15');
   });
   it('đọc giờ gõ tay kiểu 24 giờ', () => {

@@ -247,7 +247,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
       {summary && (
         <Link className="nkSum" to="/nhin-lai?k=ngay" aria-label={`${summary}. Mở Nhìn lại ngày`}>
           {summary}
-          {isToday && streakDays > 1 ? ` · chuỗi ${streakDays} ngày viết` : ''}
+          {isToday && streakDays > 1 ? ` · viết ${streakDays} ngày liền` : ''}
           <Glyph d={NEXT} size={15} />
         </Link>
       )}
