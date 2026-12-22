@@ -15,7 +15,7 @@ void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position
 
 export const CANH = `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform float uDpr,uT,uLod,uMix,uNight,uMist,uDim,uDimX,uNar,uDay,uPhase,uGust;
+uniform vec2 uRes; uniform float uDpr,uT,uLod,uMix,uNight,uMist,uDim,uDimX,uNar,uDay,uPhase;
 uniform vec4 uMap,uSun,uMoon; uniform vec2 uPar; uniform vec3 uAmb,uSunC; uniform float uRain;
 uniform sampler2D uA,uB,uM,uS,uV;
 uniform vec4 uL[30],uP[30]; uniform int uN; uniform vec3 uR[8]; uniform vec3 uCua;
@@ -29,21 +29,16 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 float fb(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}
 vec3 M1(vec2 a){return textureLod(uM,vec2(a.x,clamp(a.y,0.,.996)*.5),0.).rgb;}
 vec3 M2(vec2 a,float l){return textureLod(uM,vec2(a.x,clamp(a.y,.004,1.)*.5+.5),l).rgb;}
-/* Cành hoa và khoảng trời quanh nó dịch cùng nhau, thưa dần rất êm. Đừng dịch theo đúng viền cánh hoa: hoa vẽ liền trong tranh nên mép sẽ bị xé, nhân đôi. */
-float vung(vec2 a){return smoothstep(.46,.66,a.x)*(1.-smoothstep(.37,.47,a.y));}
-float sau(vec2 a){return mix(.02,M1(a).r,smoothstep(.38,.43,a.y))+vung(a)*.4;}
 vec3 sc(vec2 a,float l){float d=abs(a.y-.56)*.84;float k=smoothstep(0.,1.,clamp(uMix*1.48-d*.6,0.,1.));
   return mix(textureLod(uA,a,l).rgb,textureLod(uB,a,l).rgb,k);}
 ${CHUNG}
 void main(){
   vec2 px=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uDpr; vec2 sz=uRes/uDpr; vec2 uv=px/sz;
   vec2 a=(px-uMap.xy)/uMap.zw; float low=max(a.y-.992,0.); if(a.y>.992)a.y=1.984-a.y;
-  float d=sau(a); vec2 b=a+uPar*(d-.12); d=sau(b); b=a+uPar*(d-.12);
-  float sw=vung(b)*smoothstep(1.,.72,b.x); float gu=.55+.45*sin(uT*.23+a.x*2.)+uGust;
-  vec2 s=b+sw*gu*vec2(sin(uT*.95+b.x*9.+b.y*4.)*.0042+sin(uT*2.3+b.x*41.)*.0012,sin(uT*1.2+b.x*13.)*.0016);
-  vec3 m1=M1(s),m2=M2(s,0.); float front=m2.r,water=m1.g*(1.-front),sky=m2.g; float lod=uLod;
+  float d=M1(a).r; vec2 b=a+uPar*(d-.12); d=M1(b).r; b=a+uPar*(d-.12);
+  vec2 s=b; vec3 m1=M1(s),m2=M2(s,0.); float front=m2.r,water=m1.g*(1.-front),sky=m2.g; float lod=uLod;
   vec2 k=vec2(1.6,1.); vec3 c;
-  if(sky>.01){float nb=M2(s,5.).b;float v=.020*(1.-smoothstep(0.,.10,nb))*(1.-smoothstep(.33,.44,s.y))*smoothstep(0.,.04,1.-s.x);
+  if(sky>.01){float v=.020*(1.-smoothstep(.33,.44,s.y))*smoothstep(0.,.04,1.-s.x);
     float p1=fract(uT*.016),p2=fract(p1+.5);c=mix(sc(s-vec2((p1-.5)*v,0.),lod),sc(s-vec2((p2-.5)*v,0.),lod),abs(2.*p1-1.));}
   else c=sc(s,lod);
   /* nước */
@@ -99,6 +94,24 @@ export const MAN = `#version 300 es
 precision highp float;uniform sampler2D uT0,uT1;uniform vec2 uOut,uIn;uniform float uHoa;uniform vec4 uK0,uK1;out vec4 o;
 void main(){vec2 v=gl_FragCoord.xy/uOut,u=v*uK0.xy+uK0.zw,p=1./uIn;vec3 c=texture(uT0,u).rgb;vec3 b=texture(uT0,u+vec2(p.x,0.)).rgb+texture(uT0,u-vec2(p.x,0.)).rgb+texture(uT0,u+vec2(0.,p.y)).rgb+texture(uT0,u-vec2(0.,p.y)).rgb;
   vec3 m=uHoa<.999?mix(texture(uT1,v*uK1.xy+uK1.zw).rgb,c,uHoa):c;o=vec4(clamp(m+(c-b*.25)*.35,0.,1.),1.);}`;
+
+/* Cành hoa: lớp riêng (hoa.webp, tách bằng scripts/gen_canh_hoa.py), vẽ đúng độ nét màn hình và đổi màu theo cảnh.
+ * Gốc cành ở mép phải đứng yên, càng ra ngọn càng đưa nhiều; mỗi nhánh lệch nhịp nhau một chút. uCA, uCB: ma trận màu của hai cảnh đang hòa vào nhau. */
+export const HOA_V = `#version 300 es
+uniform vec4 uMap;uniform vec2 uCss;out vec2 vA;
+void main(){int v=gl_VertexID;vec2 c=vec2(v==1||v==2||v==4?1.:0.,v==2||v==4||v==5?1.:0.);vA=mix(vec2(.60,-.03),vec2(1.03,.46),c);
+  vec2 p=uMap.xy+vA*uMap.zw;gl_Position=vec4(p.x/uCss.x*2.-1.,1.-p.y/uCss.y*2.,0.,1.);}`;
+
+export const HOA_F = `#version 300 es
+precision highp float;
+uniform vec4 uMap;uniform vec2 uPar,uCss;uniform float uDpr,uT,uGust,uMix,uDim,uDimX,uNar;uniform vec3 uAmb,uSunC;uniform sampler2D uS,uV,uT1;uniform mat4x3 uCA,uCB;in vec2 vA;out vec4 o;
+${CHUNG}
+void main(){vec2 b=vA+uPar*.30;vec2 g=vec2((1.-b.x)*1.6,b.y-.12);float w=smoothstep(.0,.52,length(g));w*=w;
+  float gu=.55+.45*sin(uT*.23+b.x*2.)+uGust,f=b.x*7.+b.y*11.;
+  vec2 s=b+w*gu*vec2(sin(uT*.8+b.y*3.)*.0034+sin(uT*1.7+f)*.0011,sin(uT*.95+b.x*4.)*.0040+sin(uT*2.1+f*1.3)*.0010);
+  vec4 h=texture(uT1,(s*vec2(1600.,1001.)-vec2(992.,0.))/vec2(608.,440.));if(h.a<.004)discard;
+  float k=smoothstep(0.,1.,clamp(uMix*1.48-abs(vA.y-.56)*.504,0.,1.));
+  vec3 c=max(mix(uCA*h,uCB*h,k),0.);vec2 uv=vec2(gl_FragCoord.x/uDpr/uCss.x,1.-gl_FragCoord.y/uDpr/uCss.y);o=vec4(post(c,uv),h.a);}`;
 
 export const VAT_V = `#version 300 es
 precision highp float;

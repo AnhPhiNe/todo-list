@@ -1,7 +1,7 @@
 import type { HieuUng } from '../../lib/canh';
 import type { HoFeed, HoHit, HoTapTrung, HoTask } from './feed';
 import { oTranh, sangNha } from '../../lib/ho';
-import { CANH, FULL, MAN, VAT_F, VAT_V } from './shaders';
+import { CANH, FULL, HOA_F, HOA_V, MAN, VAT_F, VAT_V } from './shaders';
 
 /**
  * Bộ vẽ hồ (WebGL2) cho trang Hôm nay, Tập trung và làm nền các trang khác. Ba bước mỗi khung: cảnh vào khung nhỏ, phóng lên màn, rồi thuyền/đèn/vịt đúng độ nét màn hình.
@@ -22,6 +22,15 @@ type Tranh = 'dawn' | 'day' | 'sunset' | 'night' | 'rain';
 type Troi = Exclude<Tranh, 'rain'>;
 type Trong = Record<Troi, number>;
 const STOP: ReadonlyArray<readonly [number, Troi]> = [[0, 'night'], [4.3, 'night'], [5.7, 'dawn'], [6.9, 'dawn'], [8.6, 'day'], [15.6, 'day'], [17.2, 'sunset'], [18.3, 'sunset'], [19.6, 'night'], [24, 'night']];
+
+/** Màu cành hoa ở từng cảnh, tính từ hoa ban ngày (scripts/gen_canh_hoa.py in ra). */
+const MAU_HOA: Record<Tranh, readonly number[]> = {
+  dawn: [0.651, 0.058, 0.124, 0.138, 0.608, -0.016, 0.065, 0.125, 0.65, 0.165, 0.076, 0.119],
+  day: [0.957, 0.023, 0.018, -0.006, 0.949, 0.141, 0.035, 0.015, 0.823, -0.005, 0.002, 0.03],
+  sunset: [0.714, 0.132, 0.157, 0.388, 0.626, 0.148, -0.176, -0.125, 0.207, 0.021, 0.004, 0.096],
+  night: [0.594, 0.11, 0.224, 0.519, 0.686, 0.341, -0.24, -0.119, 0.246, -0.101, -0.039, 0.02],
+  rain: [0.502, 0.176, 0.173, 0.228, 0.285, 0.068, 0.078, 0.213, 0.473, -0.033, 0.037, 0.015],
+};
 
 /** Hai tranh đang hòa vào nhau ở giờ `h` và tỉ lệ của tranh sau. */
 export function capTranh(h: number): [Troi, Troi, number] {
@@ -667,7 +676,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   /* ---------- WebGL ---------- */
   const TX: Record<string, WebGLTexture> = {};
   const dangTai = new Set<string>();
-  const PR = {} as Record<'canh' | 'man' | 'vat', Prog>;
+  const PR = {} as Record<'canh' | 'man' | 'vat' | 'hoa', Prog>;
   let fbo: WebGLFramebuffer | null = null;
   /** ba tấm cảnh (tranh, nước, trời): tấm trước, tấm mới và tấm đang vẽ dở. Màn hình luôn hòa từ tấm trước sang tấm mới nên nước trôi mượt */
   const tam: Array<{ t: WebGLTexture; map: typeof map }> = [];
@@ -699,8 +708,21 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const im = new Image();
     im.decoding = 'async';
     im.src = `/ho/${ten}.webp`;
+    // tranh cảnh: vá trời vào chỗ cành hoa, vì cành hoa vẽ thành lớp riêng
+    const mieng = ten in MAU_HOA ? new Image() : null;
+    if (mieng) mieng.src = `/ho/troi-${ten}.webp`;
+    let anh: TexImageSource = im;
     try {
-      await im.decode();
+      await Promise.all([im.decode(), mieng?.decode()]);
+      if (mieng) {
+        const cv2 = document.createElement('canvas');
+        cv2.width = im.naturalWidth;
+        cv2.height = im.naturalHeight;
+        const c2 = cv2.getContext('2d')!;
+        c2.drawImage(im, 0, 0);
+        c2.drawImage(mieng, 992, 0);
+        anh = cv2;
+      }
     } catch {
       dangTai.delete(ten);
       throw new Error(`Không tải được ${ten}`);
@@ -711,7 +733,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     bind(7, t);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, ten === 'hoa');
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, anh);
     gl.generateMipmap(gl.TEXTURE_2D);
     TX[ten] = t;
     if (ready) veNgay();
@@ -857,7 +880,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const B = rn > 0 ? 'rain' : b;
     const tA = co(A, B);
     const tB = co(B, A);
-    bind(2, TX['mat-na'] ?? null);
+    bind(2, TX['mat-na-2'] ?? null);
     bind(3, TX.thuyen ?? null);
     bind(4, TX.vat ?? null);
     const mau = (j: 0 | 1): RGB => [0, 1, 2].map((i) => lerp(o.dawn * AMB.dawn[j][i]! + o.day * AMB.day[j][i]! + o.sunset * AMB.sunset[j][i]! + o.night * AMB.night[j][i]!, AMB.rain[j][i]!, rn)) as RGB;
@@ -928,7 +951,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       f('uNight', o.night * k);
       f('uDay', o.day * k);
       f('uMist', (o.dawn * 0.75 + o.sunset * 0.06) * k + S.mist);
-      f('uGust', S.gust);
       // chỉ chiều tối: ban ngày kính cửa không sáng, sáng sớm nhà để đèn như tranh
       const toi = cl(o.sunset + o.night);
       const [c0, c1, c2] = (tinh() ? nhaDich : nha).map((v) => (1 - v) * toi) as typeof nha;
@@ -987,6 +1009,25 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       gl.uniform2f(u.uCss!, VW, VH);
       gl.uniform1f(u.uDpr!, W / VW);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, vis.length);
+    }
+    {
+      const { p, u } = PR.hoa;
+      const mau = (n: string) => MAU_HOA[(TX[n] ? n : 'dawn') as Tranh];
+      gl.useProgram(p);
+      bind(5, TX.hoa ?? null);
+      gl.uniform4f(u.uMap!, map.x, map.y, map.w, map.h);
+      gl.uniform2f(u.uPar!, S.px, S.py);
+      gl.uniform2f(u.uCss!, VW, VH);
+      gl.uniform1f(u.uDpr!, W / VW);
+      gl.uniform1f(u.uT!, T0);
+      gl.uniform1f(u.uGust!, S.gust);
+      gl.uniform1f(u.uMix!, rn > 0 ? rn : m);
+      gl.uniform1f(u.uDim!, tt ? 0 : nar() ? 0.7 : 0.56);
+      gl.uniform1f(u.uDimX!, nar() ? 0.34 : 0.74);
+      gl.uniform1f(u.uNar!, nar() ? 1 : 0);
+      gl.uniformMatrix4x3fv(u.uCA!, false, mau(A));
+      gl.uniformMatrix4x3fv(u.uCB!, false, mau(B));
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
   };
 
@@ -1111,11 +1152,12 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     PR.canh = prog(FULL, CANH);
     PR.man = prog(FULL, MAN);
     PR.vat = prog(VAT_V, VAT_F);
+    PR.hoa = prog(HOA_V, HOA_F);
     gl.bindVertexArray(gl.createVertexArray());
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     fbo = gl.createFramebuffer();
     const [a, b] = capTranh(dich.h);
-    await Promise.all(['mat-na', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
+    await Promise.all(['mat-na-2', 'hoa', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
     if (huy) return;
     ready = true;
     S.tap = tt ? 1 : 0;
