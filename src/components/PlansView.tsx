@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { listMyCreditKeys, redeemCreditKey, type CreditKeyRecord } from '../lib/credits';
 import { CONTACT_THREADS_URL, PLAN_UNIT_NOTE, REFUND_NOTE, accountCode } from '../lib/plans';
 import { copyText } from '../lib/clipboard';
-import { usePlanContact } from '../lib/usePlanContact';
 import { AccountCode } from './AccountCode';
 import { FREE_DAILY_TURNS, creditBreakdown, dailyLimit, useAuth } from '../store/auth';
 import '../pages/plans.css';
@@ -23,7 +22,6 @@ export function PlansView({ variant }: { variant: Variant }) {
   const user = useAuth((s) => s.user);
   const profile = useAuth((s) => s.profile);
   const openAuth = useAuth((s) => s.openAuthModal);
-  const contact = usePlanContact(variant);
   const primary = mobile ? 'm-btn m-btn--primary' : 'b w';
   const ghost = mobile ? 'm-btn' : 'b sm';
   const inputId = useId();
@@ -82,12 +80,7 @@ export function PlansView({ variant }: { variant: Variant }) {
   const askMsg = `Chào Nhịp, mình muốn xin thêm lượt Trợ lý để trải nghiệm.${acct ? ` Mã tài khoản: ${acct}.` : ''}`;
   // Bước 1: chép lời nhắn (trong cú bấm nên được quyền ghi bộ nhớ tạm) và hiện khung hướng dẫn ngay trong Nhịp,
   // chưa rời trang, để người dùng biết lời nhắn đã chép và cần làm gì ở Threads.
-  // Không có Threads thì mở thẳng hộp góp ý trong app.
   const ask = () => {
-    if (!CONTACT_THREADS_URL) {
-      contact();
-      return;
-    }
     setCopied(null);
     setReady(true);
     void copyText(askMsg).then(setCopied);
@@ -150,7 +143,7 @@ export function PlansView({ variant }: { variant: Variant }) {
               Mở Threads, bấm <b>Nhắn tin</b> trên trang của mình, dán lời nhắn rồi gửi. Mình thường trả lời trong 24 giờ.
             </p>
             <div className="pl-ready-acts">
-              <button type="button" className={primary} onClick={contact}>
+              <button type="button" className={primary} onClick={() => window.open(CONTACT_THREADS_URL, '_blank', 'noopener,noreferrer')}>
                 Mở Threads
               </button>
               <button type="button" className={ghost} onClick={() => void copyText(askMsg).then(setCopied)}>

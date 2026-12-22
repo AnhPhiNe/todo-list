@@ -4,7 +4,6 @@ import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 import { warmAgent } from '../../lib/agentClient';
 import { consentAndSendPending, decideProposal, hasConsent, sendToAgent, stopAgent } from '../../lib/agentActions';
-import { PlanInterestPrompt } from './PlanInterestPrompt';
 import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 import { isRealEnter } from '../../lib/keys';
 import { fmtDuration } from '../../lib/time';
@@ -391,7 +390,6 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
             {fallback.label}
           </button>
         )}
-        {!busy && <PlanInterestPrompt buttonClass="b sm" />}
       </div>
       {configured && user && (
         <div className="ai-qbar">

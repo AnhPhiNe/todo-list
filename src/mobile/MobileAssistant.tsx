@@ -3,7 +3,6 @@ import { selectionConflict } from '../lib/agentOps';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Answer, exampleCards, pickExample, useAssistantPulse, useStickToBottom } from '../components/agent/AgentChat';
 import { EnableAssistant, SignInAssistant } from '../components/agent/AssistantIntro';
-import { PlanInterestPrompt } from '../components/agent/PlanInterestPrompt';
 import {
   APPROVE_HINT,
   CompactLine,
@@ -204,7 +203,6 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                 {fallback.label}
               </button>
             )}
-            {!busy && <PlanInterestPrompt buttonClass="m-btn" />}
           </div>
 
           <div className={'m-ai-dock' + (isSheet ? ' sheet' : '')}>
@@ -213,7 +211,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                 <div className="m-ai-out-row">
                   <b>Đã hết lượt Trợ lý</b>
                   <Link to="/goi" className="m-btn m-btn--primary" onClick={() => useAssistant.getState().setPanel(false)}>
-                    Xem gói
+                    Cần thêm lượt?
                   </Link>
                 </div>
                 <div className="m-ai-out-sub">

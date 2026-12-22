@@ -11,7 +11,6 @@ import { useStore } from '../store/store';
 import { workspaceAccount, workspaceKey } from '../store/workspace';
 import type { AppData } from '../store/types';
 import type { IsoDate } from './time';
-import { recordAppliedReplan } from './betaInterest';
 import { beginAgentRequest, shouldKeepAgentRequest } from './agentRequest';
 import { createTokenBuffer } from './tokenBuffer';
 
@@ -325,8 +324,6 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
     if (failed) useStore.getState().say(failed);
     else if (!fresh.length) st.say('Các đề xuất đã chọn đều đã áp ở đề xuất trước.');
     else if (!results.some(r => r.ok)) st.say('Không áp được đề xuất nào vì dữ liệu đã đổi.');
-    const userId = useAuth.getState().user?.id;
-    if (userId && results.some((r) => r.ok && r.op.type === 'move')) recordAppliedReplan(userId, p.threadId);
   }
   useAssistant.getState().patch(msgId, (x) => ({
     ...x,

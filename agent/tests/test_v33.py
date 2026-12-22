@@ -8,7 +8,7 @@ def test_tim_viec_bao_muc_tieu_khop_ten(snap):
     snap.goals.append(Goal(id="g9", title="Học xong khóa nhiếp ảnh", label_id=snap.labels[0].id, due="2027-02-01"))
     r = run_tool(Ctx(snap=snap), "get_tasks", {"query": "khóa nhiếp ảnh"})
     assert r["goal_matches"] == [{"id": "g9", "title": "Học xong khóa nhiếp ảnh", "due": "2027-02-01"}]
-    assert "get_goals" in r["note"]
+    assert "get_review" in r["note"]
     assert "goal_matches" not in run_tool(Ctx(snap=snap), "get_tasks", {"query": "ôn chương 4"})
 
 

@@ -50,20 +50,6 @@ describe('FeedbackModal', () => {
     expect(saved[0].contact).toBe('@tester');
   });
 
-  it('ghi nhận ý định dùng bản trả phí dưới dạng góp ý', async () => {
-    useAuth.setState({ user: { id: 'beta-user' } as User, feedbackPurpose: 'plan-interest' });
-    render(<MemoryRouter><FeedbackModal /></MemoryRouter>);
-    expect(screen.getByRole('dialog', { name: 'Góp ý cách xếp lại lịch' })).toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: 'Gửi góp ý' });
-    expect(submit).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cần dùng thêm' }));
-    fireEvent.change(screen.getByRole('textbox', { name: /Lợi ích đáng trả phí/ }), { target: { value: 'Bớt phải xếp lịch lại.' } });
-    fireEvent.click(submit);
-    await waitFor(() => expect(screen.getByText('Cảm ơn bạn nhiều!')).toBeInTheDocument());
-    const saved = JSON.parse(localStorage.getItem('nhip-local-feedback') || '[]');
-    expect(saved).toMatchObject([{ kind: 'idea', user_id: 'beta-user', message: 'Ý định trả phí cho xếp lại lịch: Cần dùng thêm\nBớt phải xếp lịch lại.' }]);
-  });
-
   const free = { displayName: null, avatarUrl: null, plan: 'free' as const, aiCredits: 5, aiUsed: 1 };
 
   it('không còn mời nhận lượt cho góp ý, vẫn nói rõ thông tin liên hệ được lưu', () => {

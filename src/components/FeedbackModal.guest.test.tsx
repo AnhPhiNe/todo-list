@@ -69,21 +69,4 @@ describe('FeedbackModal cho khách chưa đăng nhập', () => {
     expect(screen.queryByText('Cảm ơn bạn nhiều!')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Gửi góp ý' })).toBeEnabled();
   });
-
-  it('mua gói vẫn cần đăng nhập để biết cộng lượt cho ai', () => {
-    useAuth.setState({ feedbackPurpose: 'buy-plan' });
-    renderAt();
-    fireEvent.click(screen.getByRole('button', { name: /^Nhẹ/ }));
-    fireEvent.change(screen.getByLabelText('Cách để mình nhắn lại'), { target: { value: '@khach' } });
-    expect(screen.getByRole('button', { name: 'Gửi yêu cầu' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Đăng nhập Google để gửi' })).toBeInTheDocument();
-  });
-
-  it('câu hỏi ý định trả phí vẫn cần đăng nhập', () => {
-    useAuth.setState({ feedbackPurpose: 'plan-interest' });
-    renderAt();
-    fireEvent.click(screen.getByRole('button', { name: 'Cần dùng thêm' }));
-    expect(screen.getByRole('button', { name: 'Gửi góp ý' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Đăng nhập Google để gửi' })).toBeInTheDocument();
-  });
 });

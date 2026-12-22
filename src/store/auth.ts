@@ -32,7 +32,7 @@ export interface QuotaUpdate {
   daily_used?: number;
 }
 
-export type FeedbackPurpose = 'general' | 'plan-interest' | 'urgent-bug' | 'buy-plan';
+export type FeedbackPurpose = 'general' | 'urgent-bug';
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'conflict';
 /** Lượt thử trọn đời của tài khoản mới (khớp mặc định profiles.ai_credits và free_ai_credits của backend): 0 từ 21/12/2026. */
 export const FREE_BETA_CREDITS = 0;
@@ -72,9 +72,7 @@ interface AuthState {
   openAuthModal: () => void;
   closeAuthModal: () => void;
   openFeedbackModal: () => void;
-  openPlanInterest: () => void;
   openUrgentBug: () => void;
-  openBuyPlan: () => void;
   closeFeedbackModal: () => void;
   refreshProfile: () => Promise<void>;
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
@@ -237,9 +235,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
   openAuthModal: () => set({ authModalOpen: true }),
   closeAuthModal: () => set({ authModalOpen: false }),
   openFeedbackModal: () => set({ feedbackModalOpen: true, feedbackPurpose: 'general' }),
-  openPlanInterest: () => set({ feedbackModalOpen: true, feedbackPurpose: 'plan-interest' }),
   openUrgentBug: () => set({ feedbackModalOpen: true, feedbackPurpose: 'urgent-bug' }),
-  openBuyPlan: () => set({ feedbackModalOpen: true, feedbackPurpose: 'buy-plan' }),
   closeFeedbackModal: () => set({ feedbackModalOpen: false, feedbackPurpose: 'general' }),
 
   refreshProfile: async () => {

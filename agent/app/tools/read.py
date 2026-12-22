@@ -296,7 +296,7 @@ def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
     if goals:
         # tên người dùng nói có thể là một mục tiêu (trang Mục tiêu), không phải việc: đưa ra để mô hình tự quyết
         res["goal_matches"] = [{"id": g.id, "title": g.title, "due": g.due} for g in goals[:MAX_LIST]]
-        notes.append("Có mục tiêu khớp tên (goal_matches): người dùng hỏi về mục tiêu (hạn, tiến độ, chặng) thì gọi get_goals.")
+        notes.append("Có mục tiêu khớp tên (goal_matches): người dùng hỏi về mục tiêu (hạn, tiến độ, chặng) thì gọi get_review.")
     if a.query and not out and not other and not series:
         active = sorted((t for t in scope if t.status != "done"), key=lambda t: _fallback_order(ctx, t))
         if active:
