@@ -127,7 +127,7 @@
 .tf-cols,.lc-labs,.tmOpts:has(.tmLab){display:flex!important;flex-wrap:wrap;gap:8px!important;margin-left:0!important;grid-template-columns:none!important}
 .tmOpts:has(.tmLab){flex-wrap:wrap}
 .tf-cols button[role=radio],.lc-labs button[role=radio],.tmOpts>button.tmLab,.tm-lab,.s3 .dtl button[role=radio]{
-  --lab:var(--c,var(--lc));display:inline-flex!important;align-items:center;gap:8px!important;flex:none!important;width:auto!important;max-width:100%;min-height:40px!important;padding:0 12px!important;border-radius:10px!important;
+  --lab:var(--c,var(--lc));display:inline-flex!important;align-items:center;gap:8px!important;flex:none!important;width:auto!important;max-width:100%;min-height:40px!important;padding:0 14px!important;border-radius:999px!important;
   background:color-mix(in srgb,var(--lab) 14%,transparent)!important;border:1px solid transparent!important;color:#e9e1f0!important;font:500 14.5px var(--sans)!important}
 .tf-cols button[role=radio]:hover,.lc-labs button[role=radio]:hover,.tmOpts>button.tmLab:hover,.tm-lab:hover,.s3 .dtl button[role=radio]:hover{background:color-mix(in srgb,var(--lab) 22%,transparent)!important}
 .tf-cols button[aria-checked=true],.lc-labs button[aria-checked=true],.tmOpts>button.tmLab[aria-pressed=true],.tm-lab[aria-pressed=true],.s3 .dtl button[aria-pressed=true]{

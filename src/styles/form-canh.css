@@ -1,0 +1,108 @@
+/* Form và modal theo cảnh (mockup reports/ben-ho-chieu/ngay/form-canh-22-12.html, chốt bản A 22/12).
+ * - Khung modal, bảng trượt nhận màu theo cảnh (--glass), nền phía sau mờ nhẹ để vẫn thấy tranh.
+ * - Chọn một mốc (Khi nào, Thời lượng, Số buổi, Hạn chót…) là ô nhạt chia đều; mục chọn nền mơ nhạt, chữ mơ, viền mảnh.
+ *   Nhãn vẫn là thẻ màu bo tròn (không đụng tới ở đây).
+ * - Nhãn nhóm 13,5px rõ hơn, nhóm cách nhau đều; bớt đường kẻ: chỉ giữ ô tên, giữa hai dòng gập liền nhau,
+ *   và trên chân bảng điện thoại (nội dung cuộn dưới nút).
+ * Không áp cho phần Trợ lý. Bộ chọn dùng :root để thắng CSS của từng form mà không phụ thuộc thứ tự nạp.
+ * Không dùng backdrop-filter trên khung (từng gây giật khi cuộn), thay bằng nền gần đặc.
+ */
+:root,:root[data-canh=sunset]{--glass:linear-gradient(160deg,#3d2747f5,#2a1f40f7);--glass-solid:#30223f;--glass-edge:#ffd9c22e;--g-mute:#c9b8d4}
+:root[data-canh=dawn]{--glass:linear-gradient(160deg,#4a3250f5,#33243ff7);--glass-solid:#3a2946;--glass-edge:#ffd9e638;--g-mute:#cdbbd3}
+:root[data-canh=day]{--glass:linear-gradient(160deg,#2b4068f5,#1f2f52f7);--glass-solid:#243758;--glass-edge:#d8e8ff33;--g-mute:#bccbe2}
+:root[data-canh=night]{--glass:linear-gradient(160deg,#1b2348f5,#121834f7);--glass-solid:#161d3e;--glass-edge:#b9c6ff2e;--g-mute:#a9b1d4}
+:root[data-canh=rain]{--glass:linear-gradient(160deg,#283446f5,#1c2636f7);--glass-solid:#222d3e;--glass-edge:#dcebff2b;--g-mute:#b3c0cf}
+
+/* ---------- khung ---------- */
+:root .u-scrim{background:color-mix(in srgb,var(--scrim) 42%,transparent)}
+:root .u-sheet:not(.u-sheet--m),
+:root .u-sheet.s3-sheet:not(.u-sheet--m),
+:root .u-sheet.ts-m:not(.u-sheet--m),
+:root .u-sheet.tf-sheet:not(.u-sheet--m),
+:root .m-sheet-surface,
+:root .m-sheet-surface:has(.s3-sheet),
+:root .nmod:not(.settings-shell){background:var(--glass)!important;box-shadow:inset 0 0 0 1px var(--glass-edge),0 24px 60px #0007!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root .nmod.settings-shell{background:var(--glass)!important}
+:root .u-sheet--m,:root .u-sheet--m.s3-sheet{background:none!important}
+/* chân bảng: máy tính trong suốt, không kẻ; điện thoại giữ kẻ, nền đặc cùng màu kính để che nội dung cuộn */
+:root .u-sheet:not(.u-sheet--m) .u-sheet-f,
+:root .u-sheet.s3-sheet:not(.u-sheet--m) .u-sheet-f,
+:root .ts-m:not(.u-sheet--m) .u-sheet-f,
+:root .tf-sheet:not(.u-sheet--m) .u-sheet-f{background:transparent!important;border-top:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root .u-sheet--m .u-sheet-f,
+:root .u-sheet--m.ts-m .u-sheet-f,
+:root .u-sheet--m.tf-sheet .u-sheet-f,
+:root .u-sheet--m.s3-sheet .u-sheet-f{background:var(--glass-solid)!important;border-top:1px solid #ffffff17!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* đầu bảng điện thoại gọn: tiêu đề vừa, nút đóng chỉ là biểu tượng */
+@media (max-width:900px){
+  :root .u-sheet--m:not(.lc-menu-m) .u-sheet-h h2{font:400 24px/1.2 var(--serif)}
+  :root .u-sheet--m .u-sheet-h .u-ibtn{background:none!important;box-shadow:none!important;border:0!important}
+}
+
+/* ---------- chọn một mốc: ô nhạt chia đều ---------- */
+:root .tf-opts,:root .s3 .sgm,:root .tmOpts:not(.tmLabs):not(:has(.tmLab)),:root .nseg-bar,:root .gdue{display:grid!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important;gap:6px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;overflow:visible!important}
+:root .tf-opts button,:root .s3 .sgm button,:root .tmOpts:not(.tmLabs):not(:has(.tmLab))>button,:root .tmOpts:not(.tmLabs):not(:has(.tmLab))>.tmPickDate,:root .nseg-bar .nseg-btn,:root .gdue>button,:root .gdue>.gdue-pick{
+  position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:44px!important;height:auto!important;padding:0 6px!important;
+  border:0!important;border-radius:10px!important;background:#ffffff10!important;box-shadow:none!important;color:#f1e8f6!important;font:500 15px/1.15 var(--sans)!important;letter-spacing:0!important;white-space:nowrap!important;text-transform:none!important}
+@media (hover:hover){
+  :root .tf-opts button:hover,:root .s3 .sgm button:hover,:root .tmOpts:not(.tmLabs):not(:has(.tmLab))>button:hover,:root .nseg-bar .nseg-btn:hover,:root .gdue>button:hover{background:#ffffff1a!important;color:#fff!important}
+}
+:root .tf-opts button[aria-pressed=true],:root .s3 .sgm button[aria-pressed=true],:root .tmOpts:not(.tmLabs):not(:has(.tmLab))>button[aria-pressed=true],
+:root .nseg-bar .nseg-btn.on,:root .nseg-bar .nseg-btn[aria-pressed=true],:root .gdue>button.on,:root .gdue>.gdue-pick.on{
+  background:#ffd2a12b!important;color:var(--acc)!important;font-weight:600!important;box-shadow:inset 0 0 0 1px #ffd2a170!important}
+:root .tf-opts button::after,:root .s3 .sgm button::after,:root .tmOpts:not(.tmLabs):not(:has(.tmLab))>button::after,:root .tmOpts:not(.tmLabs):not(:has(.tmLab))>button:after{display:none!important}
+:root .tf-opts+.tf-opts{margin-top:6px!important}
+
+:root .tf-durrow .tf-opts{flex:1 1 auto!important}
+
+/* ---------- nhãn nhóm, khoảng cách ---------- */
+:root .tf-lab,:root .tf .u-field-l,:root .s3 .eyebrow{font:600 13.5px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:#f1e8f6}
+:root .tf-lab,:root .tf .u-field-l,:root .s3 .fld>.eyebrow{margin:0 0 10px}
+:root .s3 .fld{margin-top:24px}
+:root .s3 .fld .hint,:root .tf-hint{margin-top:8px;color:var(--g-mute)}
+
+/* bớt đường kẻ trong form việc: các nhóm ngăn bằng khoảng trống; dòng gập "Thêm chi tiết" không kẻ trên */
+:root .tf>.u-field,:root .tf>.tf-fld{border-top:0!important;padding:10px 0!important}
+:root .tf-more{border-top:0!important;margin-top:8px!important}
+/* nút đóng ở đầu khung chỉ là biểu tượng */
+:root .u-sheet-h .u-ibtn{background:none!important;box-shadow:none!important;border:0!important}
+@media (hover:hover){:root .u-sheet-h .u-ibtn:hover{background:#ffffff14!important}}
+/* dòng gập (Fold) trong form: dòng đầu không kẻ, chỉ kẻ giữa hai dòng gập liền nhau */
+:root .s3 .mre{border-top:0}
+:root .s3 .mre:first-child{margin-top:12px}
+:root .s3 .mre+.mre{border-top:1px solid #ffffff17;margin-top:0}
+
+/* ---------- hàng nhãn (chốt 22/12): chỉ chấm màu, nhãn đang chọn mới hiện tên ----------
+ * Một hàng, nhiều nhãn thì cuộn ngang. Chấm có title (rê chuột hiện tên) và tên vẫn đọc được bằng trình đọc màn hình.
+ * "Nhãn mới" là nút + tròn viền nét đứt. Thẻ "Gấp" của Thêm nhanh không phải nhãn nên giữ nguyên. */
+:root .tf-cols,:root .lc-labs,:root .s3 .dtl,:root .tmOpts.tmLabs{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:2px!important;margin-left:-8px!important;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+:root .tf-cols::-webkit-scrollbar,:root .lc-labs::-webkit-scrollbar,:root .s3 .dtl::-webkit-scrollbar{display:none}
+:root .tf-cols>button,:root .lc-labs>button,:root .s3 .dtl>button,:root .tmLabs>button{flex:none!important;width:auto!important}
+:root .tf-cols>button[role=radio]:not([aria-checked=true]),:root .s3 .dtl>button[role=radio]:not([aria-checked=true]),:root .lc-labs>button[role=radio]:not([aria-checked=true]),:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]){width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;justify-content:center!important;gap:0!important;border-radius:50%!important;background:none!important;border-color:transparent!important;box-shadow:none!important}
+:root .tf-cols>button[role=radio]:not([aria-checked=true]) span,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) span,:root .lc-labs>button[role=radio]:not([aria-checked=true]) span,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) span,:root .tf-cols>button[role=radio]:not([aria-checked=true]) .nm,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) .nm,:root .lc-labs>button[role=radio]:not([aria-checked=true]) .nm,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) .nm,:root .tf-cols>button[role=radio]:not([aria-checked=true]) .lname,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) .lname,:root .lc-labs>button[role=radio]:not([aria-checked=true]) .lname,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) .lname{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap}
+:root .tf-cols>button[role=radio]:not([aria-checked=true]) .tf-sw,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) .tf-sw,:root .lc-labs>button[role=radio]:not([aria-checked=true]) .tf-sw,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) .tf-sw,:root .tf-cols>button[role=radio]:not([aria-checked=true]) .cd,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) .cd,:root .lc-labs>button[role=radio]:not([aria-checked=true]) .cd,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) .cd,:root .tf-cols>button[role=radio]:not([aria-checked=true]) i,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) i,:root .lc-labs>button[role=radio]:not([aria-checked=true]) i,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) i,:root .tf-cols>button[role=radio]:not([aria-checked=true]) .tmDot,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) .tmDot,:root .lc-labs>button[role=radio]:not([aria-checked=true]) .tmDot,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) .tmDot{width:22px!important;height:22px!important;margin:0!important;border-radius:50%!important;background:var(--lab,var(--c))!important;box-shadow:none!important}
+:root .lc-labs>button[role=radio]:not([aria-checked=true])::after{display:none}
+:root .tf-cols .tf-newlab-btn,:root .s3 .dtl .newlab,:root .lc-labs .plus,:root .tmLabs .acc{flex:none!important;display:inline-grid!important;place-items:center;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border-radius:50%!important;border:0!important;background:none!important;color:#f1e8f6!important;font-size:0!important}
+:root .tf-cols .tf-newlab-btn > svg,:root .s3 .dtl .newlab > svg,:root .lc-labs .plus > svg,:root .tmLabs .acc > svg{display:none!important}
+:root .tf-cols .tf-newlab-btn > span,:root .s3 .dtl .newlab > span,:root .lc-labs .plus > span,:root .tmLabs .acc > span{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap}
+:root .tf-cols .tf-newlab-btn::before,:root .s3 .dtl .newlab::before,:root .lc-labs .plus::before,:root .tmLabs .acc::before{content:'+';display:grid;place-items:center;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff66;font:400 17px/1 var(--sans);color:#f1e8f6}
+
+:root .tf-cols>button[aria-checked=true],:root .lc-labs>button[aria-checked=true],:root .s3 .dtl>button[aria-checked=true],:root .tmLabs>button.tmLab[aria-pressed=true]{margin:0 6px!important}
+@media (max-width:360px){
+  :root .tf-cols,:root .lc-labs,:root .s3 .dtl,:root .tmOpts.tmLabs{gap:0!important}
+  :root .tf-cols>button,:root .lc-labs>button,:root .s3 .dtl>button,:root .tmLabs>button,:root .tf-cols .tf-newlab-btn,:root .s3 .dtl .newlab,:root .lc-labs .plus,:root .tmLabs .acc{min-width:36px!important;min-height:36px!important}
+  :root .tf-cols>button[role=radio]:not([aria-checked=true]),:root .s3 .dtl>button[role=radio]:not([aria-checked=true]),:root .lc-labs>button[role=radio]:not([aria-checked=true]),:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]),:root .tf-cols .tf-newlab-btn,:root .s3 .dtl .newlab,:root .lc-labs .plus,:root .tmLabs .acc{width:36px!important;height:36px!important}
+  :root .tf-cols .tf-tick,:root .s3 .dtl svg,:root .tmTick{display:none!important}
+  :root .tf-cols>button[aria-checked=true],:root .s3 .dtl>button[aria-checked=true],:root .tmLabs>button[aria-pressed=true]{padding:0 12px!important}
+}
+
+/* thông báo: tấm kính cùng màu cảnh; báo làm xong có vịt con */
+:root .toast{background:var(--glass)!important;box-shadow:inset 0 0 0 1px var(--glass-edge),0 16px 40px #0006!important}
+:root .toast .toast-duck{flex:none;margin:-8px -10px -8px -6px}
+:root .toast:has(.toast-duck){padding-left:10px}
+:root .m-toast{background:var(--glass)!important;box-shadow:inset 0 0 0 1px var(--glass-edge),0 16px 40px #0006!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root .m-toast .toast-duck{flex:none;margin:-8px -8px -8px -6px}
+:root .tmLabs .acc{margin:0!important;align-self:center!important}
+:root .tmToast{background:var(--glass)!important;box-shadow:inset 0 0 0 1px var(--glass-edge),0 12px 30px #0006!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root .tmToast .toast-duck{flex:none;margin:-8px -8px -8px -6px}

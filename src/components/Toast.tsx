@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
 import { useStore } from '../store/store';
 import { useAnyDialogOpen } from './useDialogFocus';
+import { Duck } from './duck/Duck';
+
+/** Lời nhắn báo làm xong việc gì đó: kèm vịt con ở trạng thái Xong. Lời báo lỗi, xóa hay hoàn tác thì không. */
+export function isWinToast(message: string | undefined) {
+  return Boolean(message && /^Đã (thêm|tạo|xếp|lưu|gắn|xong|hoàn thành|đặt|chuyển|ghi)/.test(message));
+}
 
 /** Thông báo ngắn ở đáy màn hình, có nút Hoàn tác khi thao tác đảo ngược được. */
 /** `quiet`: trang có thanh Hoàn tác riêng (Lịch) thì ẩn các thông báo hoàn tác được, vẫn hiện lời nhắn thường. */
@@ -23,6 +29,7 @@ export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; qui
   if (hidden || (quiet && isBarToast(toast))) return null;
   return (
     <div className={'toast' + (toast ? ' show' : '') + (over ? ' toast--over' : '')} role="status" aria-live="polite">
+      {isWinToast(toast?.message) && <Duck key={toast?.message} state="done" size={40} className="toast-duck" />}
       <span>{toast?.message}</span>
       {toast?.undoable && (
         <button type="button" onClick={undo}>

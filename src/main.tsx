@@ -14,6 +14,7 @@ import './styles/khung-moi.css';
 import './ui/ui.css';
 import './styles/chat-rieng.css';
 import './styles/goi-thong-bao.css';
+import './styles/form-canh.css';
 
 applyResetParam();
 preventIosInputZoom();

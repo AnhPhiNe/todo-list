@@ -23,6 +23,7 @@ import { useAssistant } from '../store/assistant';
 import { useAuth } from '../store/auth';
 import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { unscheduledTasks } from '../lib/agentViews';
+import { Duck } from '../components/duck/Duck';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from '../components/Icon';
@@ -37,7 +38,7 @@ const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((
 import { MobileMemorySheet } from './MobileMemorySheet';
 import { MobileAddSheet, useAddSheetOpen, type AddDetails } from './MobileAddSheet';
 import { TaskForm } from '../components/task-form/TaskForm';
-import { isBarToast } from '../components/Toast';
+import { isBarToast, isWinToast } from '../components/Toast';
 import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
 import './mobile-moi.css';
@@ -387,6 +388,7 @@ export function MobileShell() {
           role="status"
           aria-live="polite"
         >
+          {isWinToast(toast.message) && <Duck key={toast.message} state="done" size={40} className="toast-duck" />}
           <span>{toast.message}</span>
           {toast.undoable && (
             <button type="button" onClick={undo}>

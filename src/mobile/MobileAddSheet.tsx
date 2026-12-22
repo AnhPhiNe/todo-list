@@ -23,6 +23,8 @@ import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { MIcon } from './MobileIcons';
 import { Icon } from '../components/Icon';
+import { Duck } from '../components/duck/Duck';
+import { isWinToast } from '../components/Toast';
 import './them-viec-m.css';
 
 /** Báo cho khung ứng dụng biết bảng đang mở để ẩn thông báo nổi (bảng có thông báo riêng ngay trên nó). */
@@ -254,6 +256,7 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
         <div className="tmWrap" onMouseDown={keep} onPointerDown={keep}>
           {done && (
             <div className="tmToast" role="status" aria-live="polite">
+              {isWinToast(done.text) && <Duck key={done.id} state="done" size={40} className="toast-duck" />}
               <span>{done.text}</span>
               {done.undoable && (
                 <button
