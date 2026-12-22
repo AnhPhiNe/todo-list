@@ -107,6 +107,9 @@ export function TickBtn({ on, color, onClick, label, small, className }: { on: b
   );
 }
 
+/** Phần xác nhận vừa hiện thì cuộn tới để thấy đủ hai nút. */
+export const cuonToi = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'end' });
+
 export function Bar({ pct, color, label }: { pct: number; color?: string; label?: string }) {
   const v = Math.max(0, Math.min(100, Math.round(pct)));
   return (

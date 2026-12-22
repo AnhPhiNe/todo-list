@@ -380,7 +380,7 @@ body.calDragging .hbar{display:none!important}
 .lc-wait button{min-height:44px;min-width:44px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--acc);font:650 15.5px var(--sans);cursor:pointer}
 .lc-wait button:hover{background:#ffffff14}
 .lc-add .u-sheet-f{flex-wrap:nowrap}
-.lc-add .u-sheet-f .u-btn--primary{min-height:44px;padding:0 22px;font-size:16px;flex:none}
+.lc-add .u-sheet-f .u-btn--primary{min-height:52px;padding:0 22px;font-size:16.5px;flex:1}
 .lc-add .u-sheet-f .u-btn--primary:disabled{opacity:1;background:color-mix(in srgb,var(--nut) 18%,transparent);color:color-mix(in srgb,var(--nut) 72%,transparent);box-shadow:none}
 .lc-add .u-sheet-f .u-btn--text{color:#fff;flex:none;padding:0 12px}
 .lc-add .u-sheet-f .lc-add-more{margin-left:auto;margin-right:-8px;color:var(--acc)}
@@ -462,7 +462,6 @@ body.calDragging .hbar{display:none!important}
 .pg-lich:not(.mob) .lcTray.empty{align-self:start}
 .pg-lich:not(.mob) .lcTray.empty .card{flex:none}
 .lcTray.empty .emptyTray{margin:6px 0 2px;font-size:14px;color:var(--soft)}
-.lc-frame2{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:2px 0 4px;font-size:14.5px;color:var(--soft)}
 
 .lc-when2{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:6px 0 2px;font-size:14.5px;color:var(--soft)}
 /* Tháng (máy tính): ô hiện bao nhiêu việc vừa thì hiện, không ẩn cả danh sách theo chiều cao; bỏ vạch mực nước */
@@ -528,3 +527,6 @@ body.calDragging .hbar{display:none!important}
 
 /* máy tính: hàng nút có nền dịu để không lẫn vào cành hoa */
 @media (min-width:901px){.pg-lich .calTools{padding:0 6px;border-radius:14px;background:color-mix(in srgb,var(--scrim) 66%,transparent)}}
+/* khay chưa xếp (22/12): hai nút chỉ hiện khi rê chuột hoặc focus; máy cảm ứng giữ một nút Xếp */
+@media (hover:hover){.ti .ti-b{opacity:0;width:0;min-width:0;padding:0;overflow:hidden;transition:opacity .15s}.ti:is(:hover,:focus-within) .ti-b{opacity:1;width:auto;min-width:40px}.ti:is(:hover,:focus-within) .ti-b.txt{padding:0 8px}}
+@media (hover:none){.ti .ti-b:not(.txt){display:none}}

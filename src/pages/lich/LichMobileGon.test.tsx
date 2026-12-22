@@ -48,7 +48,7 @@ describe('Lịch trên điện thoại: Dời việc', () => {
     expect(tk('a').start).toBe(600);
   });
 
-  it('Chọn giờ khác… vẫn còn sớm/muộn 15 phút và hôm trước/hôm sau', async () => {
+  it('Chọn giờ khác… có ô ngày, ô giờ với nút sớm/muộn 15 phút', async () => {
     load([mk('a', { title: 'Việc A', start: 600, duration: 60 })]);
     const user = userEvent.setup();
     renderLich();
@@ -56,8 +56,9 @@ describe('Lịch trên điện thoại: Dời việc', () => {
     await user.click(screen.getByRole('button', { name: /^Dời$/ }));
     await user.click(screen.getByRole('button', { name: /Chọn giờ khác/ }));
     const dlg = within(screen.getByRole('dialog', { name: 'Dời việc' }));
-    for (const n of ['Sớm 15 phút', 'Muộn 15 phút', 'Hôm trước', 'Hôm sau']) expect(dlg.getByRole('button', { name: n })).toBeInTheDocument();
-    await user.click(dlg.getByRole('button', { name: 'Muộn 15 phút' }));
+    expect(dlg.getByRole('button', { name: 'Sớm hơn 15 phút' })).toBeInTheDocument();
+    await user.click(dlg.getByRole('button', { name: 'Muộn hơn 15 phút' }));
+    await user.click(dlg.getByRole('button', { name: 'Dời tới 10:15' }));
     expect(tk('a').start).toBe(615);
   });
 });

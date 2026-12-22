@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { PlanSheet } from './PlanSheet';
 import { addDays } from '../lib/time';
 import { emptyData } from '../store/seed';
@@ -22,15 +22,31 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Xếp lịch', () => {
-  it('chỉ gợi ý tối đa 3 khung, một tap xếp ngay', () => {
+  it('mở ra đã điền giờ trống gần nhất; chạm một giờ trống khác thì đổi, nút chính xếp', () => {
     load([mk('a', 'Việc A')]);
     const { dlg } = renderIt();
-    const sug = dlg.getAllByRole('button', { name: /^(Tối nay|Hôm nay|Mai|T\d|CN)\b.*\d\d:\d\d–\d\d:\d\d$/ });
-    expect(sug).toHaveLength(3);
-    expect(sug[0]).toHaveAccessibleName('Tối nay 18:15–18:45');
-    expect(sug[1]).toHaveAccessibleName('Mai 08:00–08:30');
-    fireEvent.click(sug[1]);
-    expect(get()).toMatchObject({ status: 'scheduled', date: addDays(TD, 1), start: 480 });
+    expect(dlg.getByRole('button', { name: 'Hôm nay' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dlg.getByLabelText('Giờ bắt đầu')).toHaveValue('18:15');
+    const trong = within(dlg.getByRole('group', { name: 'Giờ trống' })).getAllByRole('button');
+    expect(trong.length).toBeGreaterThan(1);
+    fireEvent.click(trong[1]);
+    fireEvent.click(dlg.getByRole('button', { name: `Xếp lúc ${trong[1].textContent}` }));
+    expect(get()).toMatchObject({ status: 'scheduled', date: TD });
+  });
+
+  it('phím 2 xếp ngay giờ trống thứ hai; Chưa cần giờ chỉ đặt ngày', () => {
+    load([mk('a', 'Việc A'), mk('b', 'Việc B')]);
+    const { dlg } = renderIt();
+    const hai = within(dlg.getByRole('group', { name: 'Giờ trống' })).getAllByRole('button')[1].textContent!;
+    fireEvent.keyDown(document.body, { key: '2' });
+    const [h, m] = hai.split(':').map(Number);
+    expect(get().start).toBe(h * 60 + m);
+    cleanup();
+    const { dlg: d2 } = renderIt('b');
+    fireEvent.click(d2.getByRole('button', { name: 'Ngày mai' }));
+    fireEvent.click(d2.getByRole('button', { name: 'Chưa cần giờ' }));
+    expect(get('b')).toMatchObject({ status: 'scheduled', date: addDays(TD, 1) });
+    expect(get('b').start).toBeUndefined();
   });
 
   it('tự chọn giờ: Ngày mai + 09:30, sửa giờ kết thúc đổi thời lượng', () => {
@@ -46,17 +62,18 @@ describe('Xếp lịch', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('Chọn ngày: nhập dd/mm/yyyy; sai ngày thì nút khóa', () => {
+  it('Chọn ngày xa bằng lịch tháng; giờ sai thì nút khóa', () => {
     load([mk('a', 'Việc A')]);
     const { dlg } = renderIt();
     fireEvent.click(dlg.getByRole('button', { name: 'Chọn ngày' }));
+    fireEvent.click(dlg.getByText('24', { selector: '.tf-thang button' }));
     const go = dlg.getByRole('button', { name: /^Xếp lúc/ });
-    fireEvent.change(dlg.getByLabelText(/^Ngày làm \(/), { target: { value: '31/02/2026' } });
+    fireEvent.change(dlg.getByLabelText('Giờ bắt đầu'), { target: { value: '29:00' } });
     expect(go).toBeDisabled();
-    fireEvent.change(dlg.getByLabelText(/^Ngày làm \(/), { target: { value: '20/12/2026' } });
+    fireEvent.change(dlg.getByLabelText('Giờ bắt đầu'), { target: { value: '8:00' } });
     expect(go).toBeEnabled();
     fireEvent.click(go);
-    expect(get()).toMatchObject({ date: '2026-12-20', start: 480 });
+    expect(get()).toMatchObject({ date: '2026-12-24', start: 480 });
   });
 
   it('cảnh báo đè lên việc khác nhưng vẫn xếp được', () => {

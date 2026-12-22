@@ -32,11 +32,15 @@ describe('trang Nhật ký', () => {
     expect(screen.queryByText('Các ngày trước')).toBeNull();
   });
 
-  it('ba vùng chữ Vui, Vướng, Mai; Viết thêm gập; phím tắt chỉ hiện khi đang gõ', () => {
+  it('chỉ mở sẵn ô Vui; Vướng, Mai, Viết thêm bấm mới mở; Enter mở ô kế; phím tắt chỉ hiện khi đang gõ', () => {
     render(page());
     expect(screen.getByLabelText('Điều vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm nay khiến bạn vui…');
-    expect(screen.getByLabelText('Điều vướng')).toBeInTheDocument();
-    expect(screen.getByLabelText('Việc đầu tiên mai')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Điều vướng')).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText('Điều vui'), { key: 'Enter' });
+    expect(screen.getByLabelText('Điều vướng')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Việc đầu tiên ngày mai' }));
+    expect(screen.getByLabelText('Việc đầu tiên mai')).toHaveFocus();
+    act(() => screen.getByLabelText('Việc đầu tiên mai').blur());
     expect(screen.queryByLabelText('Viết thêm')).toBeNull();
     expect(screen.queryByText(/Ctrl\+Enter/)).toBeNull();
     const vui = screen.getByLabelText('Điều vui');
@@ -101,6 +105,7 @@ describe('trang Nhật ký', () => {
 
   it('gợi ý "+ Xong việc đúng hạn" thêm vào ô Vui', () => {
     render(page());
+    act(() => screen.getByLabelText('Điều vui').focus());
     fireEvent.click(screen.getByRole('button', { name: 'Xong việc đúng hạn' }));
     expect(screen.getByLabelText('Điều vui')).toHaveValue('Xong việc đúng hạn');
   });

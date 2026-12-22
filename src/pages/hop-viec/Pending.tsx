@@ -22,25 +22,30 @@ interface Props {
   onFocus: (t: Task) => void;
   onMenu: (t: Task) => void;
   onLongPress: (t: Task) => void;
+  onKeo: (e: React.PointerEvent, t: Task) => void;
+  vuaKeo: () => boolean;
+  nhac: string | null;
 }
 
 /** Danh sách nhóm của "Đang chờ" kèm trạng thái trống. */
-export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress }: Props) {
+export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onKeo, vuaKeo, nhac }: Props) {
   const { groups, filtered, pending, filter, today, now, data } = h;
   const fresh = useFreshKeys(pending.map((t) => t.id));
   const [leaving, setLeaving] = useState<string | null>(null);
   const label = (t: Task) => data.labels.find((l) => l.id === t.labelId);
 
   const done = (t: Task, from: Element | null) => {
+    from?.closest('.hv-row')?.querySelector('.hv-name')?.classList.add('song-gach');
     flyToToday(from);
-    setLeaving(t.id);
     // dòng vừa xong khép lại, các dòng dưới dồn lên êm
     const row = from?.closest<HTMLElement>('.hv-row');
-    if (row) dong(row, [{ height: `${row.offsetHeight}px`, overflow: 'hidden' }, { height: '0px', paddingBlock: '0px', marginBlock: '0px', overflow: 'hidden' }], { duration: 220, easing: 'ease-in-out', fill: 'forwards' });
+    if (row) dong(row, [{ height: `${row.offsetHeight}px`, overflow: 'hidden' }, { height: '0px', paddingBlock: '0px', marginBlock: '0px', overflow: 'hidden' }], { duration: 220, delay: 300, easing: 'ease-in-out', fill: 'forwards' });
+    // gợn sóng gạch tên xong rồi dòng mới trôi đi
+    setTimeout(() => setLeaving(t.id), 300);
     setTimeout(() => {
       setLeaving(null);
       doneTask(t);
-    }, 220);
+    }, 520);
   };
 
   if (!pending.length) {
@@ -98,10 +103,7 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress }: P
         <section key={g.key} className={`hv-grp g-${g.key}`} aria-label={g.name}>
           <h3>
             {g.name}
-            <small>
-              {g.tasks.length}
-              <span className="d-only"> · {fmtDuration(g.minutes)}</span>
-            </small>
+            <small>{g.tasks.length}</small>
           </h3>
           <ul>
             {g.tasks.map((t) => (
@@ -124,6 +126,9 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress }: P
                 onToggleSel={(x) => h.toggleSel(x.id)}
                 onSwipePlan={onPlan}
                 onLongPress={onLongPress}
+                onKeo={onKeo}
+                vuaKeo={vuaKeo}
+                nhac={nhac === t.id}
               />
             ))}
           </ul>

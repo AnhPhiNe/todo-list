@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useStore } from '../store/store';
 import { useAnyDialogOpen } from './useDialogFocus';
 import { Duck } from './duck/Duck';
@@ -12,6 +12,17 @@ export function isWinToast(message: string | undefined) {
 /** `quiet`: trang có thanh Hoàn tác riêng (Lịch) thì ẩn các thông báo hoàn tác được, vẫn hiện lời nhắn thường. */
 export function isBarToast(t: { message: string; undoable?: boolean } | null | undefined) {
   return Boolean(t && (t.undoable || t.message === 'Đã hoàn tác'));
+}
+
+/** Vạch đếm giờ dưới thông báo hoàn tác được; mỗi thông báo mới chạy lại từ đầu. */
+export function ToastDem({ toast }: { toast: object }) {
+  const cu = useRef(toast);
+  const so = useRef(0);
+  if (cu.current !== toast) {
+    cu.current = toast;
+    so.current += 1;
+  }
+  return <i key={so.current} className="toast-dem" aria-hidden="true" />;
 }
 
 export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; quiet?: boolean }) {
@@ -47,6 +58,7 @@ export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; qui
           {toast.action.label}
         </button>
       )}
+      {toast?.undoable && <ToastDem toast={toast} />}
     </div>
   );
 }

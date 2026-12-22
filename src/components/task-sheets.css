@@ -16,31 +16,6 @@
 .ts-err,.ts-warnline{margin:8px 0 0;font-size:14px;line-height:1.45}
 .ts-err{color:#ffb3a3}
 .ts-warnline{color:#ffc29a}
-/* gợi ý: danh sách dòng, ngày bên trái (mờ), giờ bên phải (đậm), chạm là xếp */
-.ts-slots{list-style:none;margin:0;padding:0}
-.ts-slots li+li{border-top:1px solid var(--hair)}
-.ts-slot{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0 6px 0 0;border:0;border-radius:0;background:none;text-align:left;-webkit-tap-highlight-color:transparent}
-.ts-slot span{flex:1;min-width:0;font-size:15.5px;color:var(--soft)}
-.ts-slot b{font:600 16.5px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ts-slot svg{flex:none;color:#ffffff66}
-.ts-slot.hint span{color:var(--acc)}
-@media (hover:hover){.ts-slot:hover b,.ts-slot:hover svg{color:var(--acc)}}
-/* tự chọn: hôm nay / ngày mai / chọn ngày là một nhóm phân đoạn có viền */
-.ts-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 0 0;padding:4px;border:1px solid #ffffff2e;border-radius:12px}
-.ts-seg button{min-height:44px;padding:0 6px;border:0;border-radius:9px;background:none;color:var(--soft);font-size:15px;font-weight:500;white-space:nowrap}
-.ts-seg button[aria-pressed=true]{background:#ffffff26;color:#fff;font-weight:650}
-@media (hover:hover){.ts-seg button:hover:not([aria-pressed=true]){background:#ffffff12}}
-.ts-when{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-.ts-time{display:flex;align-items:center;gap:10px;color:var(--soft)}
-.ts-time .u-input,.ts-date{height:44px;min-height:44px;padding:0 10px;border:1px solid #ffffff38;border-radius:10px;background:#ffffff0a;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center}
-.ts-time .u-input{flex:none;width:5.4em;min-width:0}
-.ts-time .u-input:focus,.ts-date:focus{border-color:var(--acc);background:#ffffff12}
-.ts-time .u-input:disabled{opacity:.5}
-.ts-date{text-align:left;max-width:11em}
-.ts-time em{margin-left:6px;font-style:normal;font-size:14.5px;white-space:nowrap}
-.ts-line{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;margin:8px 0 0;padding:0;border:0;background:none;font-size:14.5px;color:var(--dim);text-align:left}
-.ts-line span{min-width:0;text-decoration:underline;text-decoration-color:#ffffff40;text-underline-offset:4px}
-@media (hover:hover){.ts-line:hover{color:#fff}}
 /* chân bảng: cùng màu bảng (không dải riêng), kẻ mảnh phía trên; một nút đào phẳng + chữ Hủy */
 .ts-m .u-sheet-f{background:transparent;border-top:1px solid var(--hair);gap:10px}
 .ts-m .ts-go{flex:none;min-width:150px;min-height:48px;padding:0 20px;border:0;border-radius:12px;background:var(--nut);color:var(--nutInk);font:650 16px var(--sans);cursor:pointer;white-space:nowrap}
@@ -49,7 +24,6 @@
 .ts-m .ts-cancel{min-height:48px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--soft);font:550 15.5px var(--sans);cursor:pointer}
 @media (hover:hover){.ts-m .ts-cancel:hover{background:#ffffff12;color:#fff}}
 .ts-m .ts-go:focus-visible,.ts-m .ts-cancel:focus-visible{outline:2px solid var(--nut);outline-offset:2px}
-@media (max-width:340px){.ts-seg button{font-size:14px}.ts-time{gap:6px}.ts-time .u-input{width:4.8em;padding:0 6px}.ts-for small{font-size:13px}.ts-m .ts-go{min-width:0;flex:1 1 auto}}
 .ts-acts{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;margin-top:20px}
 .ts-acts button{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 6px;border:0;border-bottom:1px solid #ffffff14;background:none;text-align:left;font-size:15px}
 .ts-acts button svg{color:var(--soft)}
@@ -122,3 +96,34 @@
 .tm-tool svg{color:#e9e1f0;width:19px;height:19px}
 .tm-tool.bad{background:#ff9d8a14}
 @media (max-width:360px){.tm-tools{gap:4px}}
+
+/* ===== khuôn hộp nhỏ (22/12): tên bằng chữ có chân, ô ngày, ô giờ lớn, giờ trống, nút chính rộng ===== */
+.hop .u-sheet-h h2{font:400 26px/1.2 var(--serif)}
+.u-sheet.hop .u-sheet-b{display:block;padding-top:2px}
+.hop-ten{margin:0 0 16px;font:italic 400 19px/1.35 var(--serif);color:#ffe2bd;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.hop .cluc .tf-gio{padding-top:14px}
+.hop .cluc .cluc-tr{padding-top:2px}
+.hop .tf-gio .het{color:#ffffffd9}
+.tf-saigio{margin:8px 0 0;color:#ffb3a0;font-size:14.5px;line-height:1.4}
+.ts-m.hop .u-sheet-f{border-top:0}
+.ts-m.hop .ts-go{flex:1;min-height:52px;font-size:16.5px}
+.ts-m.hop .ts-cancel{color:#fff}
+.hop .u-input{height:52px!important;font:400 23px var(--serif)!important}
+.hop .u-input::placeholder{color:#ffffffa8}
+@media (max-width:360px){.ts-m.hop .ts-go{padding:0 12px}.ts-m.hop .ts-cancel{padding:0 8px}.hop .u-input{font-size:20px!important}}
+.hop .u-input:focus,.m-add .tmIn:focus,.fm-in:focus{outline:0!important}
+.hop .u-input,.m-add .tmInBox{border-bottom:1.5px solid #ffffff3d!important;background:none!important;transition:border-color .25s}
+.hop .u-input:focus,.m-add .tmInBox:focus-within{border-bottom-color:#0000!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6'%3E%3Cpath d='M0 3q6-4 12 0t12 0' fill='none' stroke='%23ffd2a1' stroke-width='1.6'/%3E%3C/svg%3E") 0 100%/24px 6px repeat-x!important;box-shadow:none!important}
+.m-add .tmIn{font:400 22px/1.35 var(--serif)!important}
+.hop.lc-add .hop-ten{margin-bottom:4px}
+/* xác nhận xóa: hai nút ngang nhau, nút xóa màu san hô đặc */
+:root .s3 .conf .row{display:flex;gap:10px;margin-top:14px}
+:root .s3 .conf .row .tbtn{flex:1;justify-content:center;min-height:48px;margin:0;padding:0 12px;border-radius:12px;background:#ffffff17;color:#fff;font-weight:600}
+:root .s3 .conf .row .tbtn.lte{order:2;background:#ffb3a3;color:#2c1b2a}
+.cluc{display:block}
+.cluc button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hop .u-input{display:block;height:52px!important;min-height:0!important;line-height:32px!important;padding:12px 2px 6px!important;resize:none;overflow:hidden;white-space:nowrap}
+.hop .lc-labs .plus{position:relative}
+.hop .lc-labs .plus::before{position:absolute;inset:0;margin:auto}
+.ts-m.hop .ts-go,.ts-m.hop .ts-cancel{display:inline-flex!important;align-items:center;justify-content:center!important;text-align:center;white-space:nowrap}
+@media (max-width:360px){.ts-m.hop .ts-cancel{font-size:14.5px}}

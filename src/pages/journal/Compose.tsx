@@ -7,7 +7,6 @@ import { clearDraft, deleteEntry, findTomorrowTask, getDrafts, planForTomorrow, 
 import { useStore } from '../../store/store';
 import type { JournalEntry } from '../../store/types';
 import { BACK, CAL, Face, Glyph, NEXT } from './parts';
-import { useMedia } from '../../lib/useMedia';
 
 interface Props {
   date: IsoDate;
@@ -40,8 +39,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
   const [nudge, setNudge] = useState(0);
   const [armed, setArmed] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
-  /* điện thoại (đợt wow 21/12): ô Vướng và Mai gập thành nút, bấm mới mở; gợi ý chỉ hiện dưới ô đang gõ */
-  const narrow = useMedia();
+  /* ô Vướng và Mai gập thành nút, bấm mới mở; gợi ý chỉ hiện dưới ô đang gõ */
   const [openF, setOpenF] = useState<Record<number, boolean>>({});
   const focusOpen = useRef<number | null>(null);
   // máy cảm ứng không có bàn phím: không gợi ý phím tắt
@@ -149,7 +147,10 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
     }
     if (i === 3 || e.shiftKey) return; // "Viết thêm" và Shift+Enter: xuống dòng
     e.preventDefault();
-    if (i < 2) refs.current[i + 1]?.focus();
+    if (i < 2) {
+      if (refs.current[i + 1]) refs.current[i + 1]?.focus();
+      else openField(i + 1);
+    }
     else finish();
   };
 
@@ -201,7 +202,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
         onFocus={() => setFocus(i)}
         onBlur={() => setFocus((f) => (f === i ? null : f))}
       />
-      {CHIPS[i].length > 0 && (focus === i || !narrow) && (
+      {CHIPS[i].length > 0 && focus === i && (
         <div className="nkChips" role="group" aria-label={`Gợi ý cho ${LABELS[i]}`}>
           {CHIPS[i].map((t) => {
             const on = draft.answers[i].toLowerCase().includes(t.toLowerCase());
@@ -225,8 +226,8 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
     </div>
   );
 
-  /** trên điện thoại ô 1, 2 chỉ hiện khi đã mở hoặc đã có chữ */
-  const shownF = (i: number) => !narrow || openF[i] || Boolean(draft.answers[i].trim());
+  /** ô 1, 2 chỉ hiện khi đã mở hoặc đã có chữ */
+  const shownF = (i: number) => openF[i] || Boolean(draft.answers[i].trim());
   const openField = (i: number) => {
     focusOpen.current = i;
     setOpenF((o) => ({ ...o, [i]: true }));
@@ -290,7 +291,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
               </button>
             ) : undefined,
           )}
-        {(narrow ? !shownF(1) || !shownF(2) || !more : !more) && (
+        {(!shownF(1) || !shownF(2) || !more) && (
           <div className="nkAdd" role="group" aria-label="Viết thêm ý">
             {!shownF(1) && (
               <button type="button" onClick={() => openField(1)}>

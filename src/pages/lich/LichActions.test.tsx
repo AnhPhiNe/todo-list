@@ -219,7 +219,8 @@ describe('Lịch · dời không cần kéo', () => {
     await user.click(evOf('a'));
     await user.click(screen.getByRole('button', { name: /^Dời$/ }));
     await user.click(screen.getByRole('button', { name: /Chọn giờ khác/ }));
-    await user.click(screen.getByRole('button', { name: /Muộn 15 phút/ }));
+    await user.click(screen.getByRole('button', { name: 'Muộn hơn 15 phút' }));
+    await user.click(screen.getByRole('button', { name: 'Dời tới 10:15' }));
     expect(tk('a').start).toBe(615);
     expect(tk('a').date).toBe(TOMORROW());
     await user.click(evOf('a'));
@@ -465,7 +466,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     expect(added()[0]).toMatchObject({ title: 'Đọc chương 2', labelId: lb!.id });
   });
 
-  it('Esc đóng bảng Thêm việc; Hủy cũng đóng và không thêm gì', async () => {
+  it('Esc đóng bảng Thêm việc; nút ✕ cũng đóng và không thêm gì', async () => {
     load([mk('b', { title: 'Việc B', start: 540, duration: 60 })]);
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
@@ -474,7 +475,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).toBeNull();
     tapAt(555);
-    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+    await user.click(screen.getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).toBeNull();
     expect(added()).toHaveLength(0);
   });

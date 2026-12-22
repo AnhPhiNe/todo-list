@@ -257,7 +257,10 @@ export function Habits3({ stats, p, today, colorOf, labelOf }: { stats: HabitSta
                     <i key={i} className={x ? 'on' : x === null ? 'fut' : addDays(p.start, i) === today ? 'td' : ''} style={css({ '--c': c })} />
                   ))}
                 </span>
-                <span className={'st' + (h.met ? ' ok' : '')}>{h.met ? 'đúng nhịp' : `thiếu ${left}`}</span>
+                <span className={'st' + (h.met ? ' ok' : '')}>
+                  {h.met ? 'đúng nhịp' : ''}
+                  {!h.met && <span className="sr-only">thiếu {left} buổi</span>}
+                </span>
               </li>
             );
           }

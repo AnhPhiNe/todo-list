@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { TimeInput } from '../../components/DateTimeFields';
-import { addDays, fmtClock, type IsoDate } from '../../lib/time';
-
-/** Thứ của ngày chọn — ô ngày đã hiện số, nên bên cạnh chỉ cần cho biết là thứ mấy. */
-const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-const weekdayOf = (d: IsoDate) => THU[new Date(d + 'T12:00:00').getDay()];
+import { ChonLuc, useLuc } from '../../components/task-form/ChonLuc';
+import { useGoogleBusy } from '../../lib/googleCalendar';
+import { occupiedOn } from '../../lib/taskEdit';
+import { fmtClock, type IsoDate } from '../../lib/time';
+import { useClock } from '../../lib/useClock';
+import { useStore } from '../../store/store';
+import '../../components/task-sheets.css';
 import { isRealEnter } from '../../lib/keys';
 import { deleteGoalTask, scheduleGoalTask, setGoalTaskDuration, unscheduleGoalTask, updateGoalTask } from '../../store/goals';
 import { Sheet } from '../../ui/Sheet';
@@ -24,12 +25,6 @@ export interface TaskTarget {
   /** thời lượng thật: việc đã xếp lấy theo Lịch, chưa xếp lấy số người dùng đặt; không có thì không đoán */
   duration?: number;
 }
-
-const parseClockInput = (hhmm: string): number | undefined => {
-  if (!hhmm) return undefined;
-  const [h, m] = hhmm.split(':').map(Number);
-  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : undefined;
-};
 
 const DURS = [15, 30, 60, 120] as const;
 const durLabel = (m: number) => (m < 60 ? `${m}p` : m % 60 === 0 ? `${m / 60} giờ` : `${Math.floor(m / 60)}g${m % 60}`);
@@ -72,84 +67,55 @@ export function DurRow({ value, onChange, allowNone, presets = DURS }: { value: 
   );
 }
 
-/** Xếp một việc của mục tiêu vào Lịch: ngày (hôm nay / mai / chọn), giờ bắt đầu (không bắt buộc), thời lượng; gỡ khỏi Lịch nếu đã xếp. */
+/** Xếp một việc của mục tiêu vào Lịch: cùng khuôn chọn lúc với Hộp việc; gỡ khỏi Lịch nếu đã xếp. */
 export function SchedSheet({ goalId, target, td, onClose }: { goalId: string; target: TaskTarget; td: IsoDate; onClose: () => void }) {
-  const tomorrow = addDays(td, 1);
-  const [date, setDate] = useState<IsoDate>(target.date);
-  const [pickDay, setPickDay] = useState(target.date !== td && target.date !== tomorrow);
-  const [time, setTime] = useState(target.start !== undefined ? fmtClock(target.start) : '');
-  const [dur, setDur] = useState<number>(target.duration ?? 30);
-  const start = parseClockInput(time);
-  const dayKey = pickDay ? 'pick' : date === td ? 'td' : 'tm';
-  const save = () => {
-    if (!date || !dur) return;
-    scheduleGoalTask(goalId, target.msId, target.gtId, date, start, dur);
+  const { now } = useClock();
+  const tasks = useStore((s) => s.data.tasks);
+  const series = useStore((s) => s.data.taskSeries);
+  const busy = useGoogleBusy();
+  const id = useStore((s) => s.data.goals.find((g) => g.id === goalId)?.milestones.find((m) => m.id === target.msId)?.tasks.find((t) => t.id === target.gtId)?.taskId) ?? '';
+  const banNgay = (d: IsoDate) => occupiedOn(id, d, tasks, busy, series);
+  const { luc, doi, duoc } = useLuc({ date: target.date < td ? td : target.date, start: target.start, dur: target.duration ?? 30 }, banNgay, td, now);
+  const save = (start: number | undefined) => {
+    scheduleGoalTask(goalId, target.msId, target.gtId, luc.date, start, luc.dur);
     onClose();
+  };
+  const xep = () => {
+    if (duoc) save(luc.start as number);
   };
   return (
     <Sheet
       open
       title="Xếp vào Lịch"
-      className="s3-sheet"
+      mid={460}
+      className="ts-m hop"
       onClose={onClose}
       footer={
-        <div className="s3 s3f">
-          <button type="button" className="btn" disabled={!date || !dur} onClick={save}>
-            {start !== undefined ? `Xếp lúc ${fmtClock(start)}` : 'Xếp lịch'}
+        <>
+          <button type="button" className="ts-go" disabled={!duoc} onClick={xep}>
+            Xếp lúc {duoc ? fmtClock(luc.start as number) : '--:--'}
           </button>
-          <button type="button" className="tbtn" onClick={onClose}>
-            Hủy
-          </button>
-        </div>
+          {target.isLinked ? (
+            <button
+              type="button"
+              className="ts-cancel"
+              onClick={() => {
+                unscheduleGoalTask(goalId, target.msId, target.gtId);
+                onClose();
+              }}
+            >
+              Gỡ khỏi Lịch
+            </button>
+          ) : (
+            <button type="button" className="ts-cancel" onClick={() => save(undefined)}>
+              Chưa cần giờ
+            </button>
+          )}
+        </>
       }
     >
-      <div className="s3" role="group" aria-label={`Xếp lịch cho ${target.title}`}>
-        <p className="lnote" style={{ marginTop: 4 }}>
-          {target.title}
-          {target.when ? ` · đang ở ${target.when}` : ''}
-        </p>
-        <Fld label="Ngày">
-          <div className="sgm full" role="group" aria-label="Ngày">
-            <button type="button" aria-pressed={dayKey === 'td'} onClick={() => (setPickDay(false), setDate(td))}>
-              Hôm nay
-            </button>
-            <button type="button" aria-pressed={dayKey === 'tm'} onClick={() => (setPickDay(false), setDate(tomorrow))}>
-              Ngày mai
-            </button>
-            <button type="button" aria-pressed={dayKey === 'pick'} onClick={() => setPickDay(true)}>
-              Chọn ngày
-            </button>
-          </div>
-          {pickDay && (
-            <div className="inpRow" style={{ marginTop: 10 }}>
-              <input type="date" lang="vi" className="inp" style={{ width: '11em' }} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Chọn ngày làm" />
-              <span className="lnote">{date ? weekdayOf(date) : ''}</span>
-            </div>
-          )}
-        </Fld>
-        <Fld label="Giờ bắt đầu" optional>
-          <div className="inpRow">
-            <TimeInput className="inp t" value={time} onChange={setTime} placeholder="--:--" aria-label="Giờ bắt đầu (không bắt buộc)" />
-            {start !== undefined && <span className="lnote num">đến {fmtClock(start + dur)}</span>}
-          </div>
-        </Fld>
-        <Fld label="Thời lượng">
-          <DurRow value={dur} onChange={(m) => m && setDur(m)} />
-        </Fld>
-        {target.isLinked && (
-          <button
-            type="button"
-            className="tbtn delLink"
-            onClick={() => {
-              unscheduleGoalTask(goalId, target.msId, target.gtId);
-              onClose();
-            }}
-          >
-            <Icon name="x" />
-            Gỡ khỏi Lịch
-          </button>
-        )}
-      </div>
+      <p className="hop-ten">{target.title}</p>
+      <ChonLuc td={td} now={now} luc={luc} banNgay={banNgay} onChange={doi} onEnter={xep} />
     </Sheet>
   );
 }

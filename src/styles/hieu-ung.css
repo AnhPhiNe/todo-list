@@ -1,0 +1,54 @@
+/* Hiệu ứng dùng chung (mockup ben-dau-hai-trinh-22-12): gợn nước trên nút, sóng dưới tab, nền chọn trượt, hoa rơi,
+ * công tắc sóng, menu bung, hộp trồi lên, thông báo đếm giờ. Phần JS ở ui/hieuUng.ts. Không áp cho Trợ lý. */
+:root{--em:cubic-bezier(.22,.9,.28,1);--nay:cubic-bezier(.3,1.5,.5,1);
+  --song:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='6'%3E%3Cpath d='M0 3Q4.5 -.5 9 3T18 3' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3C/svg%3E")}
+.v2pg .nkTabs button{position:relative;border-bottom:0!important}
+.v2pg .nkTabs button[aria-selected=true]{color:var(--acc)!important}
+.v2pg .nkTabs button[aria-selected=true]::after{content:'';position:absolute;left:0;right:0;background:var(--acc)}
+@keyframes songTroi{to{-webkit-mask-position:18px 0;mask-position:18px 0}}
+
+/* nút chính gợn nước từ chỗ chạm */
+.gon-khung{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.gon-khung>i{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;border:2px solid currentColor;opacity:.5;animation:gonLan .75s ease-out forwards}
+.gon-khung>i+i{animation-delay:.12s}
+@keyframes gonLan{to{transform:scale(18);opacity:0}}
+.hoa-roi{position:fixed;z-index:9990;width:13px;height:11px;border-radius:80% 10% 80% 30%;background:#ff9dbb;pointer-events:none}
+
+/* tab: gạch chân là một gợn sóng, trôi nhẹ */
+.u-tabs .u-tab[aria-selected=true]::after,.v2pg .vTabs button[aria-selected=true]::after,.v2pg .nkTabs button[aria-selected=true]::after{height:6px;bottom:3px;border-radius:0;-webkit-mask:var(--song) 0/18px 6px repeat-x;mask:var(--song) 0/18px 6px repeat-x;animation:songTroi 1.8s linear infinite}
+
+/* hàng mốc: nền mục chọn nằm ở ::before để trượt được */
+:root :is(.tf-opts,.sgm,.nseg-bar,.gdue,.ts-seg,.tf-ngay,.tmOpts:not(.tmLabs):not(:has(.tmLab)))>:is(button,label,.gdue-pick):is([aria-pressed=true],[aria-checked=true],.on){position:relative!important;isolation:isolate;background:none!important;box-shadow:none!important;color:var(--acc)!important;font-weight:600!important}
+:root :is(.tf-opts,.sgm,.nseg-bar,.gdue,.ts-seg,.tf-ngay,.tmOpts:not(.tmLabs):not(:has(.tmLab)))>:is(button,label,.gdue-pick):is([aria-pressed=true],[aria-checked=true],.on)::before{content:'';display:block!important;position:absolute;inset:0;z-index:-1;width:auto;height:auto;margin:0;border-radius:inherit;background:#ffd2a12e;box-shadow:inset 0 0 0 1.5px #ffd2a19c;opacity:1}
+
+/* công tắc: mặt nước trôi phía dưới */
+:is(.st-sw,.nsw){overflow:hidden;transition:background .35s}
+:is(.st-sw,.nsw)::before{content:'';position:absolute;inset:auto -20px 5px 0;height:6px;background:#ffffff73;-webkit-mask:var(--song) 0/18px 6px repeat-x;mask:var(--song) 0/18px 6px repeat-x;animation:songTroi 1.8s linear infinite;pointer-events:none}
+:is(.st-sw,.nsw).on::before{background:#1c235080}
+.st-sw i{transition:left .32s var(--nay)}
+
+/* menu bung ra từ nút, bảng trồi lên, nội dung vào lần lượt */
+.hv-pop{transform-origin:100% 0;animation:bungRa .3s var(--nay)}
+@keyframes bungRa{from{transform:scale(.86);opacity:0}}
+.u-sheet--mid{animation:troiLen .42s var(--em)}
+@keyframes troiLen{from{transform:translateY(46px) scale(.97);opacity:0}}
+.u-sheet--mid .u-sheet-b>*{animation:vaoDan .42s .06s var(--em) backwards}
+.u-sheet--mid .u-sheet-b>:nth-child(n+3){animation-delay:.12s}
+.u-sheet--mid .u-sheet-f{animation:vaoDan .42s .16s var(--em) backwards}
+@keyframes vaoDan{from{transform:translateY(14px);opacity:0}}
+
+/* thông báo: vạch dưới cho biết còn bao lâu để Hoàn tác */
+.toast,.m-toast{overflow:hidden}
+.toast-dem{position:absolute;left:0;bottom:0;width:100%;height:3px;background:var(--acc);transform-origin:0 0;animation:toastDem 5s linear forwards}
+@keyframes toastDem{to{transform:scaleX(0)}}
+
+/* tích xong: tên bị một gợn sóng gạch từ trái sang */
+.song-gach{position:relative}
+.song-gach::after{content:'';position:absolute;left:0;right:0;top:calc(50% - 3px);height:6px;background:currentColor;-webkit-mask:var(--song) 0/18px 6px repeat-x;mask:var(--song) 0/18px 6px repeat-x;animation:songGach .36s var(--em)}
+@keyframes songGach{from{right:100%}}
+
+@media (prefers-reduced-motion:reduce){
+  .u-tabs .u-tab[aria-selected=true]::after,.vTabs button[aria-selected=true]::after,.nkTabs button[aria-selected=true]::after,:is(.st-sw,.nsw)::before,.hv-pop,.u-sheet--mid,.u-sheet--mid .u-sheet-b>*,.u-sheet--mid .u-sheet-f,.song-gach::after{animation:none}
+  .toast-dem{display:none}
+  .st-sw i{transition:none}
+}

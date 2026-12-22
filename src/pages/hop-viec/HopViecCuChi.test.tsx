@@ -25,6 +25,14 @@ const renderPage = () =>
 const old = (id: string, title: string, days = 12) => task(id, title, { createdAt: addDays(TD, -days) });
 const row = (title: string) => screen.getByText(title, { selector: '.hv-name' }).closest('li') as HTMLElement;
 const moreBtn = () => screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ });
+const moDon = () => {
+  fireEvent.click(moreBtn());
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Dọn/ }));
+};
+const moBang = () => {
+  fireEvent.click(moreBtn());
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Xem dạng bảng' }));
+};
 const status = (id: string) => useStore.getState().data.tasks.find((t) => t.id === id)?.status;
 
 beforeEach(() => {
@@ -44,7 +52,7 @@ describe('Dọn: Hoàn tác cả lượt, Esc', () => {
     const before = [old('a', 'Việc A', 14), old('b', 'Việc B', 11), old('c', 'Việc C', 9)];
     load(before);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Dọn' }));
+    moDon();
     fireEvent.keyDown(document, { key: '3' });
     await screen.findByRole('heading', { level: 3, name: 'Việc B' });
     expect(status('a')).toBe('scheduled');
@@ -63,7 +71,7 @@ describe('Dọn: Hoàn tác cả lượt, Esc', () => {
   it('Esc thoát Dọn về Danh sách như nút Dừng', () => {
     load([old('a', 'Việc A')]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Dọn' }));
+    moDon();
     expect(screen.getByRole('button', { name: 'Dừng' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('button', { name: 'Dừng' })).toBeNull();
@@ -73,7 +81,7 @@ describe('Dọn: Hoàn tác cả lượt, Esc', () => {
   it('Esc không thoát Dọn khi một bảng trượt đang mở', () => {
     load([old('a', 'Việc A')]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Dọn' }));
+    moDon();
     const modal = document.createElement('div');
     modal.setAttribute('aria-modal', 'true');
     document.body.appendChild(modal);
@@ -88,7 +96,7 @@ describe('Bảng: thả thẻ sang cột khác', () => {
   it('kéo thẻ sang cột Học tập đổi nhãn và có hoàn tác', () => {
     load([task('a', 'Việc A', { labelId: 'canhan' }), task('b', 'Việc B', { labelId: 'hoc' })]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    moBang();
     const target = document.querySelector<HTMLElement>('[data-col="hoc"]')!;
     const orig = document.elementFromPoint;
     document.elementFromPoint = () => target;
@@ -107,7 +115,7 @@ describe('Bảng: thả thẻ sang cột khác', () => {
   it('bấm vào thẻ (kể cả chỗ trống) mở cùng menu việc như ở Danh sách; không còn dòng gợi ý kéo thẻ', () => {
     load([task('a', 'Việc A', { labelId: 'canhan' })]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    moBang();
     expect(screen.queryByText(/Kéo thẻ sang cột khác/)).toBeNull();
     fireEvent.click(document.querySelector('.hv-bcard .hv-meta')!);
     const dlg = within(screen.getByRole('dialog'));
@@ -118,7 +126,7 @@ describe('Bảng: thả thẻ sang cột khác', () => {
   it('kéo từ ngay trên tên việc cũng đổi nhãn, và lần click sau khi thả không mở menu', () => {
     load([task('a', 'Việc A', { labelId: 'canhan' }), task('b', 'Việc B', { labelId: 'hoc' })]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    moBang();
     const target = document.querySelector<HTMLElement>('[data-col="hoc"]')!;
     const orig = document.elementFromPoint;
     document.elementFromPoint = () => target;
@@ -141,7 +149,7 @@ describe('Bảng: thả thẻ sang cột khác', () => {
   it('thả vào khe giữa hai cột hoặc khoảng trống dưới cột vẫn tính theo cột gần nhất', () => {
     load([task('a', 'Việc A', { labelId: 'canhan' }), task('b', 'Việc B', { labelId: 'hoc' })]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    moBang();
     const hoc = document.querySelector<HTMLElement>('[data-col="hoc"]')!;
     const board = document.querySelector<HTMLElement>('.hv-board')!;
     board.getBoundingClientRect = () => ({ left: 0, right: 1000, top: 0, bottom: 400, width: 1000, height: 400, x: 0, y: 0, toJSON() {} }) as DOMRect;
@@ -159,7 +167,7 @@ describe('Bảng: thả thẻ sang cột khác', () => {
   it('bàn phím: mũi tên phải trên thẻ chuyển sang cột nhãn kế bên', () => {
     load([task('a', 'Việc A', { labelId: 'canhan' }), task('b', 'Việc B', { labelId: 'hoc' })]);
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng' }));
+    moBang();
     const order = Array.from(document.querySelectorAll<HTMLElement>('[data-col]')).map((c) => c.dataset.col);
     const at = order.indexOf('canhan');
     const key = at < order.length - 1 ? 'ArrowRight' : 'ArrowLeft';
@@ -173,6 +181,7 @@ describe('Chip lọc "Mình rảnh": bấm lại chip đang bật thì bỏ lọ
   it('bật rồi tắt bằng chính chip; Esc bỏ lọc', () => {
     load([task('a', 'Việc ngắn', { duration: 15 }), task('b', 'Việc dài', { duration: 90 })]);
     renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
     const chip = () => screen.getByRole('button', { name: /^Rảnh 30 phút/ });
     fireEvent.click(chip());
     expect(chip()).toHaveAttribute('aria-pressed', 'true');
@@ -258,10 +267,10 @@ describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () =>
     expect(screen.getByRole('button', { name: 'Dừng' })).toBeInTheDocument();
   });
 
-  it('huy hiệu "đã N ngày" nằm ở dòng nhỏ của hàng việc cũ, việc mới không có', () => {
+  it('"Chờ N ngày" nằm ở dòng nhỏ của hàng việc cũ, việc mới không có', () => {
     load([old('a', 'Việc cũ A', 12), task('b', 'Việc mới')]);
     renderPage();
-    expect(row('Việc cũ A').querySelector('.hv-mini .hv-stale')).toHaveTextContent('đã 12 ngày');
+    expect(row('Việc cũ A').querySelector('.hv-mini .hv-stale')).toHaveTextContent('Chờ 12 ngày');
     expect(row('Việc mới').querySelector('.hv-stale')).toBeNull();
   });
 

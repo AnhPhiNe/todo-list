@@ -303,13 +303,14 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     await renderMobile('/hop-viec');
     fireEvent.click(await screen.findByRole('button', { name: 'Chuẩn bị tài liệu' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Chuẩn bị tài liệu' })).getByRole('button', { name: 'Xếp lịch' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Xếp lịch' })).getByRole('button', { name: 'Hôm nay 12:15–13:00' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Xếp lịch' })).getByRole('button', { name: 'Xếp lúc 12:15' }));
     expect(useStore.getState().data.tasks[0]).toMatchObject({ date: td, start: 735, status: 'scheduled' });
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
     expect(useStore.getState().data.tasks[0]).toMatchObject({ status: 'inbox' });
     fireEvent.click(screen.getByRole('button', { name: 'Chuẩn bị tài liệu' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Chuẩn bị tài liệu' })).getByRole('button', { name: 'Xếp lịch' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Xếp lịch' })).getByRole('button', { name: /Chỉ đặt ngày mai/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Xếp lịch' })).getByRole('button', { name: 'Ngày mai' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Xếp lịch' })).getByRole('button', { name: 'Chưa cần giờ' }));
     expect(useStore.getState().data.tasks[0]).toMatchObject({ date: addDays(td, 1), status: 'scheduled' });
     expect(useStore.getState().data.tasks[0].start).toBeUndefined();
   });

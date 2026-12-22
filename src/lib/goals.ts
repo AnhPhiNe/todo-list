@@ -1,4 +1,4 @@
-import { addDays, diffDays, fromIso, toIso, WEEKDAY_SHORT, weekday, fmtClock, fmtDate, fmtDateWords, type IsoDate } from './time';
+import { addDays, diffDays, fromIso, startOfWeek, toIso, WEEKDAY_SHORT, weekday, fmtClock, fmtDate, fmtDateWords, type IsoDate } from './time';
 import type { Goal, Task } from '../store/types';
 
 type GoalTask = Goal['milestones'][number]['tasks'][number];
@@ -125,6 +125,27 @@ export function pace(g: Goal, tasks: TaskIndex, today: IsoDate): Pace {
   if (d >= 0.12) return { tone: 'ok', text: 'Nhanh hơn dự kiến' };
   if (d >= -0.08) return { tone: 'ok', text: 'Đúng nhịp' };
   return { tone: 'lag', text: `Chậm khoảng ${Math.max(1, Math.round((-d * span) / 7))} tuần` };
+}
+
+/** Sớm (dương) hay chậm (âm) bao nhiêu ngày so với nhịp đều từ ngày bắt đầu tới hạn; trong khoảng "đúng nhịp" là 0; chưa đủ dữ liệu là null. */
+export function paceDays(g: Goal, tasks: TaskIndex, today: IsoDate): number | null {
+  if (g.done || !g.due || goalTaskCounts(g, tasks).taskTotal === 0) return null;
+  const start = g.start ?? today;
+  const span = Math.max(1, diffDays(g.due, start));
+  const d = progress(g, tasks) - Math.max(0, Math.min(1, diffDays(today, start) / span));
+  return d >= 0.12 || d < -0.08 ? Math.round(d * span) : 0;
+}
+
+/** Số phút việc của mục tiêu đã xong trong tuần này (theo thời lượng của việc trên Lịch). */
+export function goalWeekMinutes(g: Goal, tasks: TaskIndex, today: IsoDate): number {
+  const tu = startOfWeek(today);
+  let m = 0;
+  for (const ms of g.milestones)
+    for (const t of ms.tasks) {
+      const l = t.taskId ? tasks.get(t.taskId) : undefined;
+      if (l?.status === 'done' && l.doneAt && l.doneAt >= tu && l.doneAt <= today) m += l.duration;
+    }
+  return m;
 }
 
 /** Cộng tháng, giữ nguyên ngày trong tháng (cắt về cuối tháng nếu tháng ngắn hơn). */

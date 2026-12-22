@@ -44,22 +44,54 @@ describe('/de-sau chuyển hướng', () => {
   });
 });
 
-describe('cột phải cố định ở cả ba chế độ xem (máy tính)', () => {
-  beforeEach(() => mq(false));
-  it('Đã xong vẫn có Hôm nay của bạn và Nhãn; bấm nhãn lọc danh sách, Bỏ lọc trả lại', () => {
+describe('cột phải Giờ trống hôm nay và bộ lọc (máy tính)', () => {
+  beforeEach(() => {
+    mq(false);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T10:00:00'));
+  });
+  afterEach(() => vi.useRealTimers());
+  it('liệt kê khoảng trống quanh việc đã xếp, bỏ phần đã qua', () => {
     load([
-      task('d1', 'Giải đề toán', { status: 'done', labelId: 'hoc', doneAt: today() }),
-      task('d2', 'Nộp học phí', { status: 'done', labelId: 'viec', doneAt: today() }),
-      task('p1', 'Việc cũ chưa đụng', { createdAt: addDays(today(), -20) }),
+      task('s', 'Họp nhóm', { status: 'scheduled', date: '2026-12-15', start: 13 * 60, duration: 60 }),
+      task('a', 'Việc A', { createdAt: '2026-12-15' }),
     ]);
+    renderPage();
+    const side = screen.getByRole('complementary', { name: 'Giờ trống hôm nay' });
+    expect(within(side).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['10:15trống 2 giờ 45', '14:00trống 8 giờ']);
+  });
+  it('kéo việc thả vào giờ trống thì xếp vào đầu khoảng đó, hoàn tác được; khoảng ngắn hơn việc thì không nhận', () => {
+    load([
+      task('s', 'Họp nhóm', { status: 'scheduled', date: '2026-12-15', start: 11 * 60, duration: 60 }),
+      task('a', 'Việc A', { createdAt: '2026-12-15', duration: 60 }),
+    ]);
+    renderPage();
+    const o = screen.getAllByRole('listitem').filter((x) => x.dataset.slot);
+    const cu = document.elementFromPoint;
+    const keo = (dich: HTMLElement) => {
+      document.elementFromPoint = () => dich;
+      const ten = screen.getByText('Việc A', { selector: '.hv-name' });
+      const o2 = { pointerId: 1, pointerType: 'mouse', button: 0 };
+      fireEvent.pointerDown(ten, { ...o2, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { ...o2, clientX: 60, clientY: 60 });
+      fireEvent.pointerUp(window, { ...o2, clientX: 60, clientY: 60 });
+    };
+    keo(o[0]); // 10:15 đến 11:00, thiếu chỗ
+    expect(useStore.getState().data.tasks[1].status).toBe('inbox');
+    keo(o[1]);
+    document.elementFromPoint = cu;
+    expect(useStore.getState().data.tasks[1]).toMatchObject({ status: 'scheduled', date: '2026-12-15', start: 720 });
+    useStore.getState().undo();
+    expect(useStore.getState().data.tasks[1].status).toBe('inbox');
+  });
+  it('Đã xong lọc được theo nhãn, bấm lại nhãn thì bỏ lọc', () => {
+    load([task('d1', 'Giải đề toán', { status: 'done', labelId: 'hoc', doneAt: today() }), task('d2', 'Nộp học phí', { status: 'done', labelId: 'viec', doneAt: today() })]);
     renderPage('/hop-viec?xem=da-xong');
-    const side = screen.getByRole('complementary', { name: 'Hôm nay và nhãn' });
-    expect(within(side).getByText('Hôm nay của bạn')).toBeInTheDocument();
-    expect(within(side).queryByText(/chưa đụng hơn một tuần/)).toBeNull();
-    fireEvent.click(within(side).getByRole('button', { name: /Học tập/ }));
-    expect(screen.getByText('Giải đề toán')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Học tập' }));
     expect(screen.queryByText('Nộp học phí')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+    expect(screen.getByRole('button', { name: 'Lọc, đang chọn Học tập' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Học tập' }));
     expect(screen.getByText('Nộp học phí')).toBeInTheDocument();
   });
 });
@@ -117,7 +149,10 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     if (mobile) {
       fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
-    } else fireEvent.click(screen.getByRole('button', { name: 'Dọn' }));
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /^Dọn/ }));
+    }
     expect(screen.getByRole('heading', { level: 3, name: 'Việc cũ A' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: '5' });
     await waitFor(() => expect(useStore.getState().data.tasks[0].status).toBe('done'));
@@ -183,19 +218,12 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     expect(screen.queryByRole('toolbar')).toBeNull();
   });
 
-  it('điện thoại: Lọc theo nhãn ở menu ⋯ bung danh sách nhãn dưới hàng chip, chọn xong thu lại', () => {
-    if (!mobile) return;
+  it('nút Lọc mở hàng mốc rảnh và nhãn; chọn nhãn lọc danh sách', () => {
     load([task('a', 'Việc A'), task('b', 'Việc B', { labelId: 'hoc' })]);
     renderPage();
-    expect(screen.queryByRole('button', { name: /^Nhãn/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Thêm việc' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Lọc theo nhãn' }));
-    const chip = () => screen.getByRole('button', { name: /^Nhãn$/ });
-    expect(chip()).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(within(screen.getByRole('group', { name: 'Lọc theo nhãn' })).getByRole('button', { name: 'Học tập' }));
     expect(screen.queryByRole('group', { name: 'Lọc theo nhãn' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Lọc theo nhãn' })).getByRole('button', { name: 'Học tập' }));
     expect(screen.queryByText('Việc A')).toBeNull();
     expect(screen.getByText('Việc B')).toBeInTheDocument();
   });

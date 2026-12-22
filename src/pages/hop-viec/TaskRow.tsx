@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { haptic } from '../../lib/useDragMove';
 import { ageDays, dayWord, isOverdue, STALE_DAYS } from '../../lib/hopViec';
 import { ACT_FOCUS, ACT_PLAN } from '../../lib/labels';
-import { fmtClock, fmtDurationShort, fmtDuration } from '../../lib/time';
+import { fmtClock, fmtDurationShort } from '../../lib/time';
 import type { Label, Task } from '../../store/types';
 import { HI } from './icons';
 
@@ -27,12 +27,17 @@ interface Props extends RowHandlers {
   leaving: boolean;
   mobile: boolean;
   onLongPress: (t: Task) => void;
+  /** máy tính: bắt đầu kéo việc sang Giờ trống hôm nay */
+  onKeo?: (e: React.PointerEvent, t: Task) => void;
+  nhac?: boolean;
+  /** vừa thả xong: lần click ngay sau đó không mở menu */
+  vuaKeo?: () => boolean;
 }
 
 const LONG_MS = 450;
 const SWIPE_AT = 70;
 
-/** Hàng việc: tick, tên (bấm mở menu), meta, Xếp lịch, Tập trung, ⋯. Mobile: vuốt phải xong, vuốt trái Xếp lịch, giữ 450ms để chọn nhiều. */
+/** Hàng việc: tick, tên (bấm mở menu), hạn, thời lượng; rê chuột hay tới bằng phím mới hiện Xếp và Tập trung. Máy tính: kéo sang Giờ trống hôm nay. Mobile: vuốt phải xong, vuốt trái Xếp lịch, giữ 450ms để chọn nhiều. */
 export function TaskRow(p: Props) {
   const { t, label, today, now } = p;
   const li = useRef<HTMLLIElement>(null);
@@ -42,9 +47,10 @@ export function TaskRow(p: Props) {
   const age = ageDays(t, today);
   const dueText = t.due ? dayWord(t.due, today) : '';
   const dueClock = t.dueTime !== undefined ? ` ${fmtClock(t.dueTime)}` : '';
-  const mini = over ? 'Quá hạn' : t.urgent ? 'Gấp' : t.due ? `Hạn ${dueText}` : t.date ? `Làm ${dayWord(t.date, today)}` : '';
+  const mini = over ? `Quá hạn${t.due ? ` ${dueText}` : ''}` : t.urgent && t.pinned ? 'Gấp' : t.due ? `Hạn ${dueText}${dueClock}` : t.date ? `Làm ${dayWord(t.date, today)}` : '';
 
   const down = (e: React.PointerEvent) => {
+    if (!p.mobile && !p.selecting && !(e.target as HTMLElement).closest('.hv-acts,.hv-tick')) p.onKeo?.(e, t);
     if (!p.mobile || e.pointerType === 'mouse' || p.selecting) return;
     if ((e.target as HTMLElement).closest('.hv-acts,.hv-tick,.hv-pick')) return;
     const s = { x: e.clientX, y: e.clientY, swiping: false, dx: 0, timer: undefined as ReturnType<typeof setTimeout> | undefined };
@@ -110,6 +116,7 @@ export function TaskRow(p: Props) {
       suppress.current = false;
       return;
     }
+    if (p.vuaKeo?.()) return;
     if (p.selecting) p.onToggleSel(t);
     else p.onMenu(t);
   };
@@ -117,7 +124,7 @@ export function TaskRow(p: Props) {
   return (
     <li
       ref={li}
-      className={'hv-row' + (p.selected ? ' on' : '') + (p.cur ? ' cur' : '') + (t.pinned ? ' pinned' : '') + (p.fresh ? ' fresh' : '') + (p.leaving ? ' leaving' : '') + (p.selecting ? ' selecting' : '')}
+      className={'hv-row' + (p.selected ? ' on' : '') + (p.cur ? ' cur' : '') + (t.pinned ? ' pinned' : '') + (p.fresh ? ' fresh' : '') + (p.leaving ? ' leaving' : '') + (p.selecting ? ' selecting' : '') + (p.nhac ? ' nhac' : '')}
       data-id={t.id}
       style={{ ['--c' as string]: label?.color ?? '#b9b3c6' }}
       onPointerDown={down}
@@ -139,19 +146,11 @@ export function TaskRow(p: Props) {
         <button type="button" className="hv-name" onClick={click} onClickCapture={(e) => { if (e.shiftKey) { e.stopPropagation(); e.preventDefault(); p.onToggleSel(t); } }}>
           {t.title}
         </button>
-        <div className="hv-meta">
-          <span className="hv-lab"><i style={{ background: label?.color }} />{label?.name ?? 'Chưa có nhãn'}</span>
-          <span className="hv-dm">{fmtDuration(t.duration)}</span>
-          {over && t.due ? <span className="hv-due bad">Quá hạn {dueText}</span> : t.due ? <span className="hv-due">Hạn {dueText}{dueClock}</span> : null}
-          {t.urgent && <span className="hv-hot">Gấp</span>}
-          {t.date && !t.due && <span>Làm {dayWord(t.date, today)}</span>}
-          {t.date && t.due && <span>Làm {dayWord(t.date, today)}</span>}
-          {age > STALE_DAYS && <span className="hv-stale">đã {age} ngày</span>}
-        </div>
+        <span className="sr-only">{label?.name ?? 'Chưa có nhãn'}</span>
         {(mini || age > STALE_DAYS) && (
           <div className="hv-mini">
-            {mini && <span className={over ? 'hv-due bad' : t.urgent ? 'hv-hot' : ''}>{mini}</span>}
-            {age > STALE_DAYS && <span className="hv-stale">đã {age} ngày</span>}
+            {mini && <span className={over ? 'hv-due bad' : mini === 'Gấp' ? 'hv-hot' : ''}>{mini}</span>}
+            {!mini && <span className="hv-stale">Chờ {age} ngày</span>}
           </div>
         )}
       </div>
@@ -159,13 +158,10 @@ export function TaskRow(p: Props) {
       <div className="hv-acts">
         <button type="button" className="hv-act" onClick={() => p.onPlan(t)} title={ACT_PLAN} aria-label={`${ACT_PLAN}: ${t.title}`}>
           <HI name="cal" />
-          <span>{ACT_PLAN}</span>
+          <span>Xếp</span>
         </button>
         <button type="button" className="hv-act ic" onClick={() => p.onFocus(t)} title={ACT_FOCUS} aria-label={`${ACT_FOCUS} với ${t.title}`}>
           <HI name="play" />
-        </button>
-        <button type="button" className="hv-act ic" onClick={() => p.onMenu(t)} title="Thêm thao tác" aria-label={`Thêm thao tác cho ${t.title}`}>
-          <HI name="more" />
         </button>
       </div>
     </li>

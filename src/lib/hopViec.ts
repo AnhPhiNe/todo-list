@@ -58,26 +58,29 @@ export function nextAvail(avail: number | null): number | null {
   return AVAIL_STEPS.find((m) => m > avail) ?? null;
 }
 
-export type GroupKey = 'ghim' | 'quaHan' | 'gap' | 'sapHan' | 'conLai';
+export type GroupKey = 'ghim' | 'gap' | 'conLai';
 export interface TaskGroup {
   key: GroupKey;
   name: string;
   tasks: Task[];
   minutes: number;
 }
-const GROUP_NAMES: Record<GroupKey, string> = { ghim: 'Đang ghim', quaHan: 'Đã quá hạn', gap: 'Cần gấp', sapHan: 'Sắp đến hạn', conLai: 'Lúc nào rảnh' };
+const GROUP_NAMES: Record<GroupKey, string> = { ghim: 'Đang ghim', gap: 'Cần gấp', conLai: 'Lúc nào rảnh' };
 
-/** Năm nhóm theo thứ tự: ghim, quá hạn, gấp, sắp đến hạn (trong 3 ngày), còn lại (mới nhất trước). Nhóm rỗng bị bỏ. */
+/** Ba nhóm: ghim; cần gấp (quá hạn, rồi cờ gấp, rồi hạn trong 3 ngày); còn lại (mới nhất trước). Nhóm rỗng bị bỏ. */
 export function groupInbox(tasks: readonly Task[], today: IsoDate, now: number): TaskGroup[] {
-  const g: Record<GroupKey, Task[]> = { ghim: [], quaHan: [], gap: [], sapHan: [], conLai: [] };
+  const g: Record<GroupKey, Task[]> = { ghim: [], gap: [], conLai: [] };
+  const quaHan: Task[] = [];
+  const sapHan: Task[] = [];
   for (const t of tasks) {
     if (t.pinned) g.ghim.push(t);
-    else if (isOverdue(t, today, now)) g.quaHan.push(t);
+    else if (isOverdue(t, today, now)) quaHan.push(t);
     else if (t.urgent) g.gap.push(t);
-    else if (t.due && diffDays(t.due, today) <= 3) g.sapHan.push(t);
+    else if (t.due && diffDays(t.due, today) <= 3) sapHan.push(t);
     else g.conLai.push(t);
   }
-  g.sapHan.sort((a, b) => (a.due as string).localeCompare(b.due as string));
+  sapHan.sort((a, b) => (a.due as string).localeCompare(b.due as string));
+  g.gap = [...quaHan, ...g.gap, ...sapHan];
   g.conLai.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   return (Object.keys(GROUP_NAMES) as GroupKey[])
     .filter((k) => g[k].length)

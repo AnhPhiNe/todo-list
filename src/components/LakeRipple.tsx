@@ -3,6 +3,7 @@ import { useStore } from '../store/store';
 import { today } from '../lib/time';
 import { haptic } from '../lib/useDragMove';
 import type { AppData } from '../store/types';
+import { hoaTaiChoCham } from '../ui/hieuUng';
 import './lake-ripple.css';
 
 /** Mặt hồ trong cả 5 tranh cảnh nằm ở khoảng 70% ngang, 71% dọc của tranh (đo trên bản 900px). */
@@ -64,6 +65,7 @@ export function LakeRipple() {
       if (!done) return;
       n += 1;
       haptic(14);
+      hoaTaiChoCham();
       const p = reduced() ? null : lakePoint();
       if (p) setRip({ id: n, ...p });
     });

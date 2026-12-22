@@ -114,7 +114,7 @@
 
 /* Cuộn mượt: khung lớn nằm trong vùng cuộn không dùng kính mờ (backdrop-filter phải tính lại mỗi khung hình
    khi nội dung hoặc cảnh phía sau đổi). Thay bằng nền đặc hơn cùng tông cảnh; nhìn gần như cũ. */
-.hv-list,.hv-arch,.s3 .lst,.s3 .det,.vPanel,.calGrid,.lcTray .card{
+.hv-list,.hv-arch,.s3 .lst,.s3 .det,.vPanel,.gy-panel,.hv-side,.calGrid,.lcTray .card{
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   background-color:color-mix(in srgb,var(--scrim) 80%,transparent)!important}
 /* điện thoại: chi tiết Mục tiêu/Thói quen là lớp phủ kín màn hình, nền phải đặc để không lộ danh sách bên dưới */

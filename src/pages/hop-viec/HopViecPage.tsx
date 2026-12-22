@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PlanSheet } from '../../components/PlanSheet';
 import { TaskForm } from '../../components/task-form/TaskForm';
 import { TaskMenuSheet } from '../../components/TaskMenuSheet';
 import { flyToToday } from '../../lib/feedback';
+import { fmtClock } from '../../lib/time';
+import { useDragMove } from '../../lib/useDragMove';
+import { hoaRoi } from '../../ui/hieuUng';
 import { doneTask, laterTask } from '../../store/hopViec';
 import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
@@ -16,7 +20,7 @@ import { Don } from './Don';
 import { Head } from './Head';
 import { ManageLabels } from './ManageLabels';
 import { Pending } from './Pending';
-import { Side } from './Side';
+import { Side, useGioTrong } from './Side';
 import { useHop } from './useHop';
 import './hop-viec.css';
 
@@ -36,6 +40,26 @@ export function HopViecPage() {
 
   const byId = (id: string | null) => (id ? h.data.tasks.find((t) => t.id === id) ?? null : null);
   const order = useMemo(() => h.groups.flatMap((g) => g.tasks), [h.groups]);
+  // kéo một việc thả vào Giờ trống hôm nay (chỉ máy tính)
+  const slots = useGioTrong(h);
+  const [tren, setTren] = useState<number | null>(null);
+  const daKeo = useRef(false);
+  const oDuoi = (x: number, y: number, t: Task) => {
+    const el = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-slot]');
+    return el && Number(el.dataset.dai) >= t.duration ? Number(el.dataset.slot) : null;
+  };
+  const keo = useDragMove<Task>({
+    onStart: () => { daKeo.current = true; },
+    onMove: (t, p) => setTren(oDuoi(p.x, p.y, t)),
+    onDrop: (t, p) => {
+      setTren(null);
+      const start = oDuoi(p.x, p.y, t);
+      if (start === null) return;
+      hoaRoi(p.x, p.y, 8);
+      patchTask(t.id, { status: 'scheduled', date: h.today, start }, `Đã xếp vào Hôm nay ${fmtClock(start)}`);
+    },
+    onCancel: () => { setTren(null); daKeo.current = false; },
+  });
   const focusTask = (t: Task) => navigate(`/tap-trung?task=${encodeURIComponent(t.id)}`);
 
   // "Thêm việc" ở thanh bên, thanh dưới (điện thoại) và phím N đưa con trỏ vào ô ghi nhanh
@@ -149,13 +173,14 @@ export function HopViecPage() {
         )}
         {!selectingM && (xem !== 'cho' || view !== 'don') && <Capture ref={cap} h={h} />}
         {xem === 'cho' && view === 'list' && (
-          <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} />
+          <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} onKeo={(e, t) => { daKeo.current = false; if (slots.length) keo.begin(e, t); }} vuaKeo={() => { const v = daKeo.current; daKeo.current = false; return v; }} nhac={keo.drag?.item.id ?? null} />
         )}
         {xem === 'cho' && view === 'board' && <Board h={h} onMenu={(t) => setMenuId(t.id)} />}
         {xem === 'cho' && view === 'don' && <Don h={h} onFocusTask={focusTask} />}
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}
       </div>
-      {(xem !== 'cho' || view !== 'don') && <Side h={h} onDon={() => h.setView('don')} onManage={() => setManage(true)} />}
+      {!mobile && view === 'list' && <Side slots={slots} keo={keo.drag?.item.duration ?? null} tren={tren} />}
+      {keo.drag && createPortal(<div className="hv-ghost" style={{ left: keo.drag.point.x + 12, top: keo.drag.point.y + 10 }}>{keo.drag.item.title}</div>, document.body)}
       {xem === 'cho' && view === 'list' && h.isSelecting && <BulkBar h={h} />}
 
       <TaskMenuSheet task={menuTask} onClose={() => setMenuId(null)} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onDetail={(t) => setEditId(t.id)} />

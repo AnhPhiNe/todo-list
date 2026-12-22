@@ -10,6 +10,7 @@ import type { HabitForm as Form, HabitResult } from '../../store/habits';
 import type { Goal, Habit, Label } from '../../store/types';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
+import { cuonToi } from './s3';
 import '../../components/task-form/task-form.css';
 import '../../components/task-form/form-moi.css';
 
@@ -258,7 +259,7 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
 
         {habit && onDelete && confirmDel && (
           <div className="s3">
-            <div className="conf" role="alertdialog" aria-label="Xác nhận xóa thói quen" style={{ marginTop: 18 }}>
+            <div ref={cuonToi} className="conf" role="alertdialog" aria-label="Xác nhận xóa thói quen" style={{ marginTop: 18 }}>
               Xóa thói quen <b>“{habit.name}”</b>? Chuỗi và lịch sử sẽ mất, bạn vẫn Hoàn tác được ngay sau đó.
               <div className="row">
                 <button type="button" className="tbtn lte" onClick={onDelete}>

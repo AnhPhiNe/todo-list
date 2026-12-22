@@ -39,8 +39,9 @@ describe('nhóm', () => {
       mk('con'), mk('ghim', { pinned: true }), mk('qua', { due: '2026-12-01' }), mk('gap', { urgent: true }), mk('sap', { due: '2026-12-15' }),
     ];
     const g = groupInbox(ts, TODAY, 600);
-    expect(g.map((x) => x.key)).toEqual(['ghim', 'quaHan', 'gap', 'sapHan', 'conLai']);
-    expect(g[4].minutes).toBe(30);
+    expect(g.map((x) => x.key)).toEqual(['ghim', 'gap', 'conLai']);
+    expect(g[1].tasks.map((t) => t.id)).toEqual(['qua', 'gap', 'sap']);
+    expect(g[2].minutes).toBe(30);
   });
   it('việc có ngày chưa giờ vẫn nằm trong Đang chờ', () => {
     expect(pendingTasks([mk('a'), mk('b', { status: 'scheduled', date: '2026-12-14' }), mk('c', { status: 'scheduled', date: TODAY, start: 600 })]).map((t) => t.id).sort()).toEqual(['a', 'b']);

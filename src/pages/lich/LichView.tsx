@@ -255,7 +255,7 @@ function Rail({ L }: { L: Lich }) {
         <h2>
           {UNSCHEDULED_TITLE} <small>{L.tray.length}</small>
         </h2>
-        {L.tray.length > 0 && <p className="quiet">Kéo vào khung trống, hoặc bấm Xếp để Nhịp gợi ý giờ.</p>}
+        {L.tray.length > 0 && <p className="quiet">Kéo vào khung trống để xếp giờ.</p>}
         <TrayList L={L} />
       </section>
     </aside>

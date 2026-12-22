@@ -112,7 +112,7 @@ describe('Trang Thói quen (mockup v2)', () => {
     expect(within(detail).getAllByRole('button', { pressed: false }).length).toBeGreaterThan(0);
     const grid = within(detail).getByRole('group', { name: /12 tuần gần nhất/ });
     expect(grid.querySelectorAll('.hc').length).toBeGreaterThan(70);
-    expect(within(detail).getByText('Theo thứ')).toBeInTheDocument();
+    expect(within(detail).getByRole('button', { name: /^Theo thứ/ })).toBeInTheDocument();
 
     fireEvent.click(within(detail).getByRole('button', { name: 'Xóa thói quen' }));
     expect(habits()).toHaveLength(n);

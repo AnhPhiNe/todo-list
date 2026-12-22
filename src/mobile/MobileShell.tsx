@@ -39,7 +39,7 @@ const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((
 import { MobileMemorySheet } from './MobileMemorySheet';
 import { useAddSheetOpen } from './MobileAddSheet';
 import { TaskForm } from '../components/task-form/TaskForm';
-import { isBarToast, isWinToast } from '../components/Toast';
+import { isBarToast, isWinToast, ToastDem } from '../components/Toast';
 import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
 import './mobile-moi.css';
@@ -401,6 +401,7 @@ export function MobileShell() {
               {toast.action.label}
             </button>
           )}
+          {toast.undoable && <ToastDem toast={toast} />}
         </div>
       )}
 

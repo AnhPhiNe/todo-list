@@ -3,7 +3,7 @@ import { Icon } from '../../components/Icon';
 import { longestStreak, matrix12, mondayOf, MATRIX_WEEKS, restLeft, streak, weekCount, weekStates, worstDay } from '../../lib/habits';
 import { MILESTONES, nextMilestoneFor } from '../../lib/habitTrends';
 import type { Goal, Habit, Label } from '../../store/types';
-import { Bar } from './s3';
+import { Bar, Fold } from './s3';
 import { dm, WL, WN } from './parts';
 
 interface Props {
@@ -35,6 +35,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
   const wn = weekCount(h, today);
   const gridRef = useRef<HTMLDivElement>(null);
   const [tabDate, setTabDate] = useState<string | null>(null);
+  const [theoThu, setTheoThu] = useState(false);
   const tabStop = tabDate ?? today;
 
   /** số buổi đã làm mỗi cột (tuần), để biết tuần nào đủ buổi */
@@ -216,21 +217,6 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
       </div>
       </div>
       <div className="hdSide">
-          <div className="wd">
-            <div className="eyebrow wdT">
-              Theo thứ
-              <em className="num">12 tuần</em>
-            </div>
-            {byDay.map((d, i) => (
-              <div key={d.name} className={'wdR' + (d.pc < 40 || worst?.weekday === i ? ' lo' : '')}>
-                <span>{d.name}</span>
-                <Bar pct={d.pc} />
-                <b className="num">
-                  {d.k}/{d.n}
-                </b>
-              </div>
-            ))}
-          </div>
       {worst && (
         <div className="hdTip">
           <span className="ic" aria-hidden="true">
@@ -247,6 +233,19 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
           </button>
         </div>
       )}
+        <Fold title="Theo thứ" summary="12 tuần" open={theoThu} onToggle={() => setTheoThu((v) => !v)}>
+          <div className="wd">
+            {byDay.map((d, i) => (
+              <div key={d.name} className={'wdR' + (d.pc < 40 || worst?.weekday === i ? ' lo' : '')}>
+                <span>{d.name}</span>
+                <Bar pct={d.pc} />
+                <b className="num">
+                  {d.k}/{d.n}
+                </b>
+              </div>
+            ))}
+          </div>
+        </Fold>
       </div>
       </div>
 

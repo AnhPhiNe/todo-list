@@ -14,7 +14,9 @@ import { useStore } from '../../store/store';
 import type { Goal, Label } from '../../store/types';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
+import { cuonToi } from '../habits/s3';
 import { Gap, Nhom } from '../habits/HabitForm';
+import { GoalHabits } from './GoalHabits';
 import '../../components/task-form/task-form.css';
 import '../../components/task-form/form-moi.css';
 
@@ -29,10 +31,12 @@ interface Props {
   example?: GoalExample | null;
   onClose: () => void;
   onSaved: (id: string | null) => void;
+  /** đánh dấu cả mục tiêu đã đạt (chỉ khi sửa) */
+  onDone?: () => void;
 }
 
 /** Form Mục tiêu mới / Sửa. Tạo mới thì gõ một câu là đủ ("Đạt TOEIC 900 trong 6 tháng"); Enter lưu, Esc đóng. */
-export function GoalForm({ editing, labels, td, example, onClose, onSaved }: Props) {
+export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDone }: Props) {
   const defLabel = defaultGoalLabel(labels);
   const ex0 = !editing ? example : null;
   const [raw, setRaw] = useState(editing?.title ?? (ex0 ? cauMau(ex0) : ''));
@@ -195,9 +199,21 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved }: Pro
           </Nhom>
         </Gap>
 
+        {editing && (
+          <div className="s3 fm-kem">
+            <GoalHabits goal={editing} td={td} readOnly={editing.done} />
+            {!editing.done && onDone && (
+              <button type="button" className="fm-dat" onClick={onDone}>
+                <Icon name="check" />
+                Hoàn thành mục tiêu
+              </button>
+            )}
+          </div>
+        )}
+
         {editing && confirmDelete && (
           <div className="s3">
-            <div className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu" style={{ marginTop: 18 }}>
+            <div ref={cuonToi} className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu" style={{ marginTop: 18 }}>
               Xóa mục tiêu <b>“{editing.title}”</b>? Các chặng sẽ bị xóa; việc đã đưa lên Lịch hoặc Hộp việc vẫn được giữ nguyên. Bạn vẫn có thể Hoàn tác ngay sau đó.
               <div className="row">
                 <button

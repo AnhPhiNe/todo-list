@@ -3,13 +3,13 @@
  * Nút chính = một màu nhấn đặc, bo 12. Nút phụ = chữ. Chọn 1 trong vài mục = nhóm phân đoạn liền; giờ/ngày = ô có viền; nhãn = thẻ màu nhạt.
  * `.s3` là phạm vi dùng chung (cả trang lẫn form trong bảng); `.s3page` là khung trang. */
 .s3{--peach:var(--acc);--peachInk:var(--accInk,#2a1b22);--late:#ffb3a3;color:var(--ink);font-family:var(--sans)}
-.s3 :is(h1,h2,h3,h4,p):where(:not(.tf-new *)){margin:0}
-.s3 ul:where(:not(.tf-new *)){list-style:none;margin:0;padding:0}
-.s3 :is(i,em,u,b,small):where(:not(.tf-new *)){font-style:normal;text-decoration:none}
-.s3 button:where(:not(.tf-new *)){justify-content:flex-start;font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;box-shadow:none;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;text-shadow:none}
-.s3 button:where(:not(.tf-new *)):disabled{cursor:default}
-.s3 button:where(:not(.tf-new *)):focus-visible,.s3 input:focus-visible{outline:2px solid var(--peach);outline-offset:2px}
-.s3 svg:where(:not(.tf-new *)){width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.s3 :is(h1,h2,h3,h4,p):where(:not(.tf-new *,.hop *)){margin:0}
+.s3 ul:where(:not(.tf-new *,.hop *)){list-style:none;margin:0;padding:0}
+.s3 :is(i,em,u,b,small):where(:not(.tf-new *,.hop *)){font-style:normal;text-decoration:none}
+.s3 button:where(:not(.tf-new *,.hop *)){justify-content:flex-start;font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;box-shadow:none;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;text-shadow:none}
+.s3 button:where(:not(.tf-new *,.hop *)):disabled{cursor:default}
+.s3 button:where(:not(.tf-new *,.hop *)):focus-visible,.s3 input:focus-visible{outline:2px solid var(--peach);outline-offset:2px}
+.s3 svg:where(:not(.tf-new *,.hop *)){width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .s3 .cd{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--lc,#b9b3c6)}
 .s3 .eyebrow{font:600 13.5px/1 var(--sans);letter-spacing:0;color:var(--dim)}
 .s3 .num{font-variant-numeric:tabular-nums}
@@ -680,3 +680,6 @@
 .s3 .empty .tryRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center}
 @media (max-width:900px){.s3 .empty{padding-top:18px}}
 @media (max-width:360px){.s3 .empty h2{font-size:26px}}
+@media (max-width:900px){.s3 .det .hdSide>.mre{display:none}}
+.s3 .det .hdSide .mre{border-top:0;margin-top:14px}
+.tf-new .conf{scroll-margin-bottom:22px}

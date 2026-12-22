@@ -25,17 +25,16 @@ const openNew = () => {
 const detail = () => screen.getByRole('region', { name: 'Chi tiết mục tiêu' });
 
 describe('Trang Mục tiêu (mockup v2)', () => {
-  it('danh sách: tên, "Chặng n/m · tên", phần trăm; chi tiết có dòng hạn, tiến độ và Bước tiếp theo', () => {
+  it('danh sách: tên, phần trăm; chi tiết có một dòng tình hình, tiến độ và việc Kế tiếp', () => {
     view();
     expect(screen.getByRole('button', { name: /^Đạt TOEIC 750/ })).toBeInTheDocument();
-    expect(screen.getByText(/Chặng 2\/4 · Luyện 8 đề Listening/)).toBeInTheDocument();
     const d = detail();
     expect(within(d).getByRole('heading', { name: 'Đạt TOEIC 750' })).toBeInTheDocument();
-    expect(within(d).getByText(/^Hạn T\d|^Hạn CN/)).toBeInTheDocument();
+    expect(within(d).getByText(/^còn \d+ ngày$/)).toBeInTheDocument();
     expect(within(d).getByRole('progressbar', { name: 'Tiến độ mục tiêu' })).toBeInTheDocument();
-    expect(within(d).getByText('Bước tiếp theo')).toBeInTheDocument();
+    expect(within(d).getByText('Kế tiếp')).toBeInTheDocument();
     expect(within(d).getAllByRole('button', { name: 'Tập trung' }).length).toBeGreaterThan(0);
-    expect(within(d).getAllByRole('button', { name: 'Xếp lịch' }).length).toBeGreaterThan(0);
+    expect(within(d).getAllByRole('button', { name: /^(Xếp giờ|Đổi giờ|Xếp lịch)/ }).length).toBeGreaterThan(0);
   });
 
   it('chặng là dòng gập mở; đầu chặng chỉ hiện số việc hoặc dấu xong', () => {
@@ -72,8 +71,9 @@ describe('Trang Mục tiêu (mockup v2)', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: 'Xếp vào Lịch' }));
     dlg = screen.getByRole('dialog', { name: 'Xếp vào Lịch' });
     expect(within(dlg).getByRole('button', { name: 'Hôm nay' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(dlg).getByRole('button', { name: '1 giờ' }));
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Xếp lịch' }));
+    fireEvent.change(within(dlg).getByLabelText('Giờ bắt đầu'), { target: { value: '10:00' } });
+    fireEvent.change(within(dlg).getByLabelText('Giờ kết thúc'), { target: { value: '11:00' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Xếp lúc 10:00' }));
     const t = data().tasks.find((x) => x.title === 'Đề 5' && x.date === today());
     expect(t).toBeTruthy();
     expect(t!.duration).toBe(60);
@@ -126,10 +126,24 @@ describe('Trang Mục tiêu (mockup v2)', () => {
     expect(data().goals[0].milestones.at(-1)?.title).toBe('Chặng cuối');
   });
 
-  it('cột phụ: Dành mỗi tuần hiện sẵn, Thói quen đi cùng gập', () => {
+  it('việc đã xong gom một dòng, chạm mới mở', () => {
     view();
     const d = detail();
-    expect(within(d).getByText('Dành mỗi tuần')).toBeInTheDocument();
+    const so = () => within(d).queryAllByRole('button', { name: /^Bỏ đánh dấu xong/ }).length;
+    expect(so()).toBe(0);
+    fireEvent.click(within(d).getByRole('button', { name: 'Xem 3 việc đã xong' }));
+    expect(so()).toBe(3);
+  });
+
+  const moSua = () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Sửa mục tiêu / }));
+    return screen.getByRole('dialog', { name: 'Sửa mục tiêu' });
+  };
+
+  it('cột phụ chỉ có tuần này và thói quen đi cùng; gắn thói quen nằm trong Sửa', () => {
+    view();
+    expect(within(detail()).getByText('Tuần này')).toBeInTheDocument();
+    const d = moSua();
     fireEvent.click(within(d).getByRole('button', { name: /^Thói quen đi cùng/ }));
     fireEvent.click(within(d).getByRole('button', { name: 'Thêm thói quen' }));
     expect(within(d).getByRole('group', { name: 'Cách thêm thói quen' }) || within(d).getByLabelText('Tên thói quen mới')).toBeTruthy();
@@ -137,7 +151,7 @@ describe('Trang Mục tiêu (mockup v2)', () => {
 
   it('thói quen đi cùng: tạo mới gắn sẵn rồi bỏ gắn', () => {
     view();
-    const d = detail();
+    const d = moSua();
     const g = data().goals[0];
     fireEvent.click(within(d).getByRole('button', { name: /^Thói quen đi cùng/ }));
     fireEvent.click(within(d).getByRole('button', { name: 'Thêm thói quen' }));
@@ -152,19 +166,19 @@ describe('Trang Mục tiêu (mockup v2)', () => {
 
   it('hoàn thành, mở lại và xóa mục tiêu (xác nhận, Hoàn tác được)', () => {
     view();
-    const d = detail();
     const id = data().goals[0].id;
-    fireEvent.click(within(d).getByRole('button', { name: 'Hoàn thành mục tiêu' }));
+    fireEvent.click(within(moSua()).getByRole('button', { name: 'Hoàn thành mục tiêu' }));
     expect(data().goals.find((x) => x.id === id)?.done).toBe(true);
     fireEvent.click(within(detail()).getByRole('button', { name: 'Mở lại mục tiêu' }));
     expect(data().goals.find((x) => x.id === id)?.done).toBeFalsy();
 
     const n = data().goals.length;
-    fireEvent.click(within(detail()).getByRole('button', { name: 'Xóa mục tiêu' }));
+    const f = moSua();
+    fireEvent.click(within(f).getByRole('button', { name: 'Xóa mục tiêu' }));
     expect(data().goals).toHaveLength(n);
-    fireEvent.click(within(within(detail()).getByRole('alertdialog')).getByRole('button', { name: 'Giữ lại' }));
-    fireEvent.click(within(detail()).getByRole('button', { name: 'Xóa mục tiêu' }));
-    fireEvent.click(within(within(detail()).getByRole('alertdialog')).getByRole('button', { name: 'Xóa mục tiêu' }));
+    fireEvent.click(within(within(f).getByRole('alertdialog')).getByRole('button', { name: 'Giữ lại' }));
+    fireEvent.click(within(f).getByRole('button', { name: 'Xóa mục tiêu' }));
+    fireEvent.click(within(within(f).getByRole('alertdialog')).getByRole('button', { name: 'Xóa mục tiêu' }));
     expect(data().goals).toHaveLength(n - 1);
     act(() => useStore.getState().undo());
     expect(data().goals).toHaveLength(n);

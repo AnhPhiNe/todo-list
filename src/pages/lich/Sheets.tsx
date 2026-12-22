@@ -9,15 +9,18 @@ import { TaskForm } from '../../components/task-form/TaskForm';
 import { addDays, fmtClock, fmtDateLong, fmtDuration, fmtDurationShort, WEEKDAY_NAME, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
 import { fold, parseQuickAdd, quickTaskSchedule } from '../../lib/quickadd';
 import { CAP, overlaps, type Ev } from '../../lib/calendar';
-import { dayWord, fitTasks, freeGaps, hitsAt, isMissed, nextFreeIn, placeOptions } from '../../lib/lichModel';
+import { dayWord, fitTasks, hitsAt, isMissed, nextFreeIn, placeOptions } from '../../lib/lichModel';
 import { displayLinkTitle } from '../../lib/taskLinks';
 import { repeatSummary } from '../../store/repeat';
 import { useStore } from '../../store/store';
 import { NewLabelSheet } from '../../components/NewLabelSheet';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { ClockPair } from '../../components/ClockPair';
-import { Button, Input, Sheet } from '../../ui';
+import { ChonLuc, OGio, useLuc } from '../../components/task-form/ChonLuc';
+import { Button, Sheet } from '../../ui';
+import { isRealEnter } from '../../lib/keys';
 import { LichMobileAdd } from './MobileAdd';
+import type { Task } from '../../store/types';
 import type { Lich, Scope } from './useLich';
 
 const wk = (d: IsoDate) => WEEKDAY_SHORT[weekday(d)];
@@ -187,39 +190,32 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
       </Sheet>
     );
   }
-  const gaps = freeGaps(L.blockedOn(t.date).filter((e) => e.id !== id), t.date, td, now).filter((g) => g.end - g.start >= t.duration).slice(0, 4);
-  const rows: Array<[IconName, string, number, number]> = [
-    ['chevU', 'Sớm 15 phút', 0, -15],
-    ['chevD', 'Muộn 15 phút', 0, 15],
-    ['chevL', 'Hôm trước', -1, 0],
-    ['chevR', 'Hôm sau', 1, 0],
-  ];
+  return <DoiGio L={L} t={t as Task & { date: IsoDate; start: number }} onGo={go} onClose={close} />;
+}
+
+/** "Chọn giờ khác": khuôn chọn lúc chung, giữ nguyên thời lượng. */
+function DoiGio({ L, t, onGo, onClose }: { L: Lich; t: Task & { date: IsoDate; start: number }; onGo: (date: IsoDate, start: number) => void; onClose: () => void }) {
+  const { td, now } = L;
+  const banNgay = (d: IsoDate) => L.blockedOn(d).filter((e) => e.id !== t.id && !e.done);
+  const { luc, doi, duoc } = useLuc({ date: t.date < td ? td : t.date, start: t.start, dur: t.duration }, banNgay, td, now);
+  const xong = () => {
+    if (duoc) onGo(luc.date, luc.start as number);
+  };
   return (
-    <Sheet open onClose={close} title="Dời việc">
-      <p className="lc-of" title={t.title}>
-        {t.title}
-      </p>
-      <h4 className="lc-h">Giờ trống</h4>
-      <div className="lc-slots">
-        {gaps.length ? (
-          gaps.map((g) => (
-            <button key={g.start} type="button" className="lc-slot" onClick={() => go(t.date!, g.start)}>
-              {fmtClock(g.start)}–{fmtClock(g.start + t.duration)}
-            </button>
-          ))
-        ) : (
-          <p className="lc-quiet">Ngày này không còn khoảng trống đủ {fmtDuration(t.duration)}.</p>
-        )}
-      </div>
-      <h4 className="lc-h">Nhích từ {fmtClock(t.start)}</h4>
-      <div className="lc-grid2">
-        {rows.map(([ic, label, dd, mm]) => (
-          <button key={label} type="button" className="lc-pill" onClick={() => go(addDays(t.date!, dd), Math.max(0, Math.min(1440 - t.duration, t.start! + mm)))}>
-            <Icon name={ic} />
-            {label}
-          </button>
-        ))}
-      </div>
+    <Sheet
+      open
+      onClose={onClose}
+      title="Dời việc"
+      mid={460}
+      className="ts-m hop"
+      footer={
+        <button type="button" className="ts-go" disabled={!duoc} onClick={xong}>
+          Dời tới {duoc ? fmtClock(luc.start as number) : '--:--'}
+        </button>
+      }
+    >
+      <p className="hop-ten">{t.title}</p>
+      <ChonLuc coDinh td={td} now={now} luc={luc} banNgay={banNgay} onChange={doi} onEnter={xong} />
     </Sheet>
   );
 }
@@ -238,7 +234,7 @@ function MoveSheet({ L, id }: { L: Lich; id: string }) {
  */
 function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; start: number; duration?: number; free?: number }) {
   const { api, td, now, data } = L;
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const narrow = useMedia('(max-width: 400px)');
   const [text, setText] = useState('');
   const [durPick, setDurPick] = useState<{ v: number; over: number | undefined } | null>(null);
@@ -289,18 +285,15 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
     <>
       <Sheet
         open
-        mid={480}
+        mid={460}
         onClose={close}
         title="Thêm việc"
         initialFocus={input}
-        className="lc-add"
+        className="lc-add hop"
         footer={
           <>
             <Button disabled={!ok} onClick={submit}>
               {at !== date ? `Thêm vào ${wk(at)} ${dm(at)} ${fmtClock(from)}` : `Thêm lúc ${fmtClock(from)}`}
-            </Button>
-            <Button variant="text" onClick={close}>
-              Hủy
             </Button>
             <Button variant="text" className="lc-add-more" aria-label="Chi tiết, mở form đầy đủ" onClick={details}>
               Chi tiết ›
@@ -308,17 +301,21 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
           </>
         }
       >
-        <div className="lc-frame2">
-          <span>
-            {WEEKDAY_NAME[weekday(at)]} {dm(at)}
-          </span>
-          <ClockPair live from={from} dur={dur} onChange={setTime} onEnter={submit} />
-        </div>
-        <Input
+        <p className="hop-ten">
+          {WEEKDAY_NAME[weekday(at)]} {dm(at)}
+        </p>
+        {/* textarea một dòng: ô input cắt mất dấu mũ của chữ hoa ở phông có chân */}
+        <textarea
+          className="u-input"
+          rows={1}
           ref={input}
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          onEnter={submit}
+          onChange={(e) => setText(e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+          onKeyDown={(e) => {
+            if (!isRealEnter(e)) return;
+            e.preventDefault();
+            submit();
+          }}
           placeholder={narrow ? 'Ôn từ vựng 30 phút #học' : 'Ví dụ: Ôn từ vựng 30 phút #học thứ sáu'}
           aria-label="Tên việc"
           autoComplete="off"
@@ -326,6 +323,7 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
           enterKeyHint="done"
           {...(issue ? { 'aria-invalid': true } : {})}
         />
+        <OGio from={from} dur={dur} trung={hit[0]?.title} them={hit.length - 1} onChange={(m, d) => m !== null && setTime(m, Math.max(5, Math.min(d, 1440 - m)))} onEnter={submit} />
         {/* nhãn hiện sẵn dạng thẻ màu (chấm + tên), chạm một lần là chọn — không giấu sau nút */}
         <div className="lc-labs" role="radiogroup" aria-label="Nhãn">
           {data.labels.map((lb) => {
@@ -351,13 +349,6 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
         {issue && (
           <p className="lc-clash" role="alert">
             {issue}
-          </p>
-        )}
-        {hit.length > 0 && (
-          <p className="lc-clash">
-            <Icon name="flag" />
-            Đè lên “{hit[0].title}”
-            {hit.length > 1 ? ` và ${hit.length - 1} việc khác` : ''}
           </p>
         )}
         {waiting.length > 0 && (

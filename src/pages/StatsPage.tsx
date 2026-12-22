@@ -52,7 +52,7 @@ const KINDS: Array<[RecapKind, string]> = [
 
 function Delta({ cur, prev, fmt, what }: { cur: number; prev: number; fmt: (n: number) => string; what: string }) {
   const d = cur - prev;
-  if (d === 0) return <em className="eq d-only">không đổi</em>;
+  if (d === 0) return null;
   return (
     <em className={d > 0 ? 'up' : ''}>
       <span aria-hidden="true">
