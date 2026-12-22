@@ -220,17 +220,19 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Cài đặt' })).toBeInTheDocument();
   });
 
-  it('Hôm nay mobile: tab đang chọn có aria-current, đầu trang có Đổi cảnh, Tìm, Ngắm cảnh, thói quen là một nút mở bảng (không tưới nhầm)', async () => {
+  it('Hôm nay mobile: tab đang chọn có aria-current, đầu trang có Đổi cảnh, thói quen là một nút mở bảng (không tưới nhầm)', async () => {
     await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
-    for (const n of ['Đổi cảnh', 'Ngắm cảnh', 'Trợ lý Nhịp', 'Tài khoản và cài đặt']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
+    for (const n of ['Đổi cảnh', 'Trợ lý Nhịp', 'Tài khoản và cài đặt']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Thói quen: \d trên \d đã xong/ })).toBeInTheDocument();
   });
 
-  it('Ngắm cảnh ẩn thanh dưới và đầu trang, Hiện lại đưa mọi thứ về', async () => {
+  it('Ngắm cảnh trong bảng Đổi cảnh ẩn thanh dưới và đầu trang, Hiện lại đưa mọi thứ về', async () => {
     await renderMobile('/hom-nay');
-    fireEvent.click(screen.getByRole('button', { name: 'Ngắm cảnh' }));
+    expect(screen.queryByRole('button', { name: /^Ngắm cảnh/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi cảnh' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Ngắm cảnh/ }));
     expect(document.documentElement.dataset.ngam).toBe('1');
     fireEvent.click(screen.getByRole('button', { name: 'Hiện lại' }));
     expect(document.documentElement.dataset.ngam).toBeUndefined();

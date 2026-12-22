@@ -114,7 +114,7 @@ export function MobileShell() {
 
   const isToday = pathname.startsWith('/hom-nay');
   const isAiPage = pathname.startsWith('/tro-ly');
-  // trang có nút Đổi cảnh và Ngắm cảnh ở đầu trang (mockup Bên hồ chiều). Hôm nay tự lo hai bảng này trong TodayView.
+  // trang có nút Đổi cảnh ở đầu trang; Ngắm cảnh nằm trong bảng Đổi cảnh. Hôm nay tự lo hai bảng này trong TodayView.
   const sceneBtns = isToday || SCENE_PAGES.has(pathname);
   const shellScene = !isToday && SCENE_PAGES.has(pathname);
   const inMore = MORE_PATHS.has(pathname);
@@ -155,7 +155,12 @@ export function MobileShell() {
       if (e.key === 'Escape') setNgam(false);
     };
     document.addEventListener('keydown', onKey);
+    // gắn sau một nhịp để chính cú chạm vừa mở không tắt ngay
+    const cham = () => setNgam(false);
+    const hen = window.setTimeout(() => document.addEventListener('click', cham), 0);
     return () => {
+      window.clearTimeout(hen);
+      document.removeEventListener('click', cham);
       delete root.dataset.ngam;
       document.removeEventListener('keydown', onKey);
     };
@@ -241,11 +246,6 @@ export function MobileShell() {
                   <Icon name="canh" size={21} />
                 </button>
               )}
-              {sceneBtns && (
-                <button type="button" className="m-head-btn" aria-label="Ngắm cảnh" onClick={() => setNgam(true)}>
-                  <MIcon name="eye" size={21} />
-                </button>
-              )}
               {!isAiPage && (
                 <button type="button" className="m-head-btn m-head-ai" aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
                   <MIcon name="spark" size={21} />
@@ -274,7 +274,7 @@ export function MobileShell() {
 
       {shellScene && (
         <>
-          <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={canhChon} />
+          <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={canhChon} onNgam={() => setNgam(true)} />
           {ngam && (
             <button type="button" className="m-ngam-restore" onClick={() => setNgam(false)}>
               <MIcon name="eye" size={18} />

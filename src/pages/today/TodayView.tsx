@@ -375,7 +375,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         </button>
       )}
 
-      <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={data.settings.canh ?? 'auto'} />
+      <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={data.settings.canh ?? 'auto'} onNgam={mobile ? () => setNgam(true) : undefined} />
       <HabitSheet
         open={habitOpen}
         onClose={() => setHabitOpen(false)}

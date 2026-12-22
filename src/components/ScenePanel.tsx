@@ -4,8 +4,8 @@ import { CANH_LIST, type Canh, type CanhChon } from '../lib/canh';
 import { useStore } from '../store/store';
 import './scene-panel.css';
 
-/** Bảng chọn cảnh: 5 cảnh có ảnh nhỏ, và "Tự động theo giờ". Chọn xong đóng ngay. */
-export function ScenePanel({ open, onClose, current, chosen }: { open: boolean; onClose: () => void; current: Canh; chosen: CanhChon }) {
+/** Bảng chọn cảnh: 5 cảnh có ảnh nhỏ, và "Tự động theo giờ". Chọn xong đóng ngay. Điện thoại có thêm nút Ngắm cảnh (`onNgam`). */
+export function ScenePanel({ open, onClose, current, chosen, onNgam }: { open: boolean; onClose: () => void; current: Canh; chosen: CanhChon; onNgam?: () => void }) {
   const change = useStore((s) => s.change);
   const pick = (v: CanhChon) => {
     if (v !== chosen) change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, canh: v } }));
@@ -31,6 +31,22 @@ export function ScenePanel({ open, onClose, current, chosen }: { open: boolean; 
         </button>
       </div>
       <p className="sp-p sp-s">Đang hiện: {CANH_LIST.find((c) => c.key === current)?.ten}.</p>
+      {onNgam && (
+        <button
+          type="button"
+          className="sp-ngam"
+          onClick={() => {
+            onClose();
+            onNgam();
+          }}
+        >
+          <Icon name="eye" />
+          <span>
+            <b>Ngắm cảnh</b>
+            <small>Ẩn hết chữ, chạm để hiện lại</small>
+          </span>
+        </button>
+      )}
     </Sheet>
   );
 }

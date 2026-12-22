@@ -19,4 +19,4 @@
 /* Hôm nay: nước tối dần về phía khối việc (điện thoại) hoặc dòng ngày (máy tính) */
 .ho[data-trang=nay] .ho-man{opacity:1;background:linear-gradient(#08103000 84%,#08103080)}
 @media (max-width:900px){.ho[data-trang=nay] .ho-man{background:linear-gradient(#08103000 64%,#081030b3 78%,#081030e6)}}
-html[data-ngam] .ho[data-trang=nay] .ho-man{opacity:0}
+html[data-ngam] .ho[data-trang] .ho-man{opacity:0}
