@@ -24,10 +24,14 @@ function lanDauTrongNgay(today: string): boolean {
 const coWebgl = () => typeof WebGL2RenderingContext !== 'undefined' && typeof matchMedia === 'function';
 
 /**
- * Nền của trang Hôm nay: hồ động với mỗi việc là một bông sen (bộ vẽ ở engine.ts, tải sau khi trang đã hiện).
- * Tranh tĩnh nằm sẵn bên dưới: hiện ngay lập tức, và ở lại nếu máy không vẽ được. Việc đọc từ useHoFeed do trang Hôm nay ghi vào.
+ * Nền chung của app: hồ động (bộ vẽ ở engine.ts, tải sau khi trang đã hiện). Hôm nay: mỗi việc một chiếc thuyền, tối là đèn;
+ * Tập trung: một chiếc lớn giữa hồ; các trang khác: chỉ cảnh, vài giây sau thì lặng hẳn cho đỡ tốn máy.
+ * Tranh tĩnh nằm sẵn bên dưới: hiện ngay lập tức, và ở lại nếu máy không vẽ được. Dữ liệu đọc từ useHoFeed do từng trang ghi vào.
  */
-export function LakeScene({ canh }: { canh: Canh }) {
+export type HoTrang = 'nay' | 'tt' | 'lam';
+export const hoTrang = (path: string): HoTrang => (path.startsWith('/hom-nay') ? 'nay' : path.startsWith('/tap-trung') ? 'tt' : 'lam');
+
+export function LakeScene({ canh, trang: noi = 'nay' }: { canh: Canh; trang?: HoTrang }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const fx = useRef<HTMLCanvasElement>(null);
   const ho = useRef<Ho | null>(null);
@@ -41,8 +45,8 @@ export function LakeScene({ canh }: { canh: Canh }) {
   const tuDong = !canhGhiDe() && !isCanh(settings.canh);
   const { h, rain } = gioCanh(canh, tuDong, now);
   // giá trị mới nhất cho lúc bộ vẽ tải xong
-  const moi = useRef({ h, rain, level, feed, dialog });
-  moi.current = { h, rain, level, feed, dialog };
+  const moi = useRef({ h, rain, level, feed, dialog, noi });
+  moi.current = { h, rain, level, feed, dialog, noi };
 
   useEffect(() => {
     if (!coWebgl() || hong) return;
@@ -65,7 +69,8 @@ export function LakeScene({ canh }: { canh: Canh }) {
         if (!e) return setHong(true);
         ho.current = e;
         hoBus.poke = e.poke;
-        if (lanDauTrongNgay(today)) e.moDau();
+        if (v.noi === 'nay' && lanDauTrongNgay(today)) e.moDau();
+        e.yen(v.noi === 'lam');
         e.canh(v.h, v.rain);
         e.feed(v.feed);
         e.pause(v.dialog);
@@ -81,13 +86,17 @@ export function LakeScene({ canh }: { canh: Canh }) {
     // qua ngày mới thì dựng lại để đổi tuổi trăng
   }, [today, hong]);
 
+  useEffect(() => {
+    if (noi === 'nay' && ho.current && lanDauTrongNgay(today)) ho.current.moDau();
+    ho.current?.yen(noi === 'lam');
+  }, [noi, today]);
   useEffect(() => ho.current?.canh(h, rain), [h, rain]);
   useEffect(() => ho.current?.level(level), [level]);
   useEffect(() => ho.current?.feed(feed), [feed]);
   useEffect(() => ho.current?.pause(dialog), [dialog]);
 
   return (
-    <div className="ho" data-canh={canh} data-san={san ? '1' : undefined} aria-hidden="true">
+    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} aria-hidden="true">
       <img className="ho-tranh" src={`/ho/${canh}.webp`} srcSet={`/ho/${canh}-900.webp 900w, /ho/${canh}.webp 1600w`} sizes="(max-width: 900px) 140vh, 102vw" alt="" decoding="async" draggable={false} />
       <div className="ho-diu" />
       {!hong && (
@@ -96,6 +105,7 @@ export function LakeScene({ canh }: { canh: Canh }) {
           <canvas ref={fx} key={`f${today}`} className="ho-fx" />
         </>
       )}
+      <div className="ho-man" />
     </div>
   );
 }

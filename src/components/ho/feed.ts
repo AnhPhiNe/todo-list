@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-/** Một việc của hôm nay, đủ để vẽ một bông sen. */
+/** Một việc của hôm nay, đủ để vẽ một chiếc thuyền hay chiếc đèn. */
 export interface HoTask {
   id: string;
   /** giờ bắt đầu (7.5 = 7 giờ 30); thiếu = chưa có giờ */
@@ -11,15 +11,26 @@ export interface HoTask {
   live?: number;
 }
 
+/** Trang Tập trung: một chiếc thuyền (tối là đèn) lớn giữa hồ. */
+export interface HoTapTrung {
+  /** phần đã làm 0..1: buồm kéo tới đâu, đèn sáng tới đâu */
+  qua: number;
+  /** đang chạy (cảnh tiến lại gần một chút) */
+  chay: boolean;
+  /** vừa trọn phiên: thuyền ra khơi, đèn bay lên */
+  xong: boolean;
+}
+
 export interface HoFeed {
   tasks: HoTask[];
-  /** việc nổi ở khối chính: bông to nhất, gần bờ nhất */
+  /** việc nổi ở khối chính: chiếc to nhất, gần bờ nhất */
   sel: string | null;
   /** đang có phiên tập trung */
   session: boolean;
+  tt?: HoTapTrung;
 }
 
-/** Vị trí một bông trên màn hình (px), để đặt nút bấm trong suốt lên đúng chỗ. */
+/** Vị trí một chiếc trên màn hình (px), để đặt nút bấm trong suốt lên đúng chỗ. */
 export interface HoHit {
   id: string;
   x: number;
@@ -29,7 +40,7 @@ export interface HoHit {
   show: boolean;
 }
 
-/** Trang Hôm nay ghi việc vào đây, lớp cảnh của khung ứng dụng (LakeScene) đọc và vẽ. Không lưu. */
+/** Trang Hôm nay và Tập trung ghi vào đây, lớp cảnh của khung ứng dụng (LakeScene) đọc và vẽ. Không lưu. */
 export const useHoFeed = create<{ feed: HoFeed | null; setFeed: (f: HoFeed | null) => void }>((set) => ({
   feed: null,
   setFeed: (feed) => set({ feed }),

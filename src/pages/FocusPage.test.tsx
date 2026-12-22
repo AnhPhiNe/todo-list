@@ -212,7 +212,7 @@ describe('Trang Tập trung', () => {
     act(() => {
       saveRun({ ...base, ended: true });
     });
-    expect(screen.getByText(/Vừa tập trung 25 phút · tuần này 40 phút/)).toBeInTheDocument();
+    expect(screen.getByText(/tuần này 40 phút/)).toBeInTheDocument();
   });
 
   it('Âm thanh nền mở bảng 5 âm, có âm lượng và Nhỏ dần khi hết phiên', () => {

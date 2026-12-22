@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { SceneArt } from '../components/SceneArt';
-import { LakeScene } from '../components/ho/LakeScene';
+import { LakeScene, hoTrang } from '../components/ho/LakeScene';
 import { SceneFx } from '../components/SceneFx';
 import { LakeRipple } from '../components/LakeRipple';
 import { useTodayUi } from '../store/todayUi';
@@ -215,16 +215,18 @@ export function MobileShell() {
     if (pressTimer.current) window.clearTimeout(pressTimer.current);
     pressTimer.current = null;
   };
+  // hồ là nền chung của mọi trang, trừ màn Chào và trang Trợ lý
+  const coHo = !chao && !isAiPage;
   const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
 
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className="m-stage m-stage--work">
-        {isToday && !chao ? <LakeScene canh={canh} /> : <SceneArt canh={canh} variant={chao ? 'chao' : undefined} />}
+        {coHo ? <LakeScene canh={canh} trang={hoTrang(pathname)} /> : <SceneArt canh={canh} variant={chao ? 'chao' : undefined} />}
         {!chao && <LakeRipple />}
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}
         {!chao && !isToday && !pathname.startsWith('/tap-trung') && <div className="m-topfade" aria-hidden="true" />}
-        {(!isToday || chao) && <SceneFx canh={canh} variant="page" />}
+        {!coHo && <SceneFx canh={canh} variant="page" />}
         {!chao && (
           <header className="m-head">
             <div className="m-head-logo">

@@ -4,8 +4,8 @@ import { fmtClock } from '../../lib/time';
 import type { Task } from '../../store/types';
 
 /**
- * Nút trong suốt đặt đúng lên từng bông sen (bộ vẽ hồ báo vị trí mỗi khung hình, ghi thẳng vào style).
- * Chạm một bông là đưa việc đó lên khối chính. Rê chuột hoặc Tab tới thì hiện giờ và tên việc.
+ * Nút trong suốt đặt đúng lên từng chiếc thuyền, chiếc đèn (bộ vẽ hồ báo vị trí mỗi khung hình, ghi thẳng vào style).
+ * Chạm một chiếc là đưa việc đó lên khối chính. Rê chuột hoặc Tab tới thì hiện giờ và tên việc.
  * Chưa có hồ động (máy không vẽ được) thì các nút nằm ẩn, danh sách "x/y việc" vẫn đủ dùng.
  */
 export function HoHits({ tasks, sel, off, onPick, onMore }: { tasks: Task[]; sel: string | null; off: boolean; onPick: (id: string) => void; onMore: () => void }) {

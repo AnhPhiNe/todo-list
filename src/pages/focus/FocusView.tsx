@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../ui/Button';
@@ -34,7 +34,11 @@ import {
 import { isRealEnter } from '../../lib/keys';
 import { addDays, fmtClock, fmtDuration, startOfWeek } from '../../lib/time';
 import { AM_LIST, playAm, releaseAm, resumeAm, setAmAudible, setAmFade, setAmVolume, stopAm, useAmNen, type AmKey } from '../../lib/amNen';
+import { canhGhiDe, isCanh } from '../../lib/canh';
+import { gioCanh, hoaDau, vatCua } from '../../lib/ho';
+import { useCanh } from '../../lib/useCanh';
 import { useClock } from '../../lib/useClock';
+import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { captureTask, completeWorkToBreak, enterOvertime, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../../store/focus';
 import { workspaceKey } from '../../store/workspace';
 import { useStore } from '../../store/store';
@@ -113,12 +117,14 @@ function TickRow({ text, sub, on, onToggle }: { text: string; sub: string; on: b
 }
 
 /**
- * Trang Tập trung (mockup Tập trung v2): đồng hồ serif lớn là trọng tâm, một nút chính phẳng, phần phụ là chữ.
+ * Trang Tập trung (mockup 22/12): đồng hồ serif lớn trên trời, một chiếc thuyền giữa hồ kéo buồm dần theo phiên (tối là đèn sáng dần).
+ * Đang chạy thì khung điều hướng lặn đi; rê chuột vào mép trái hoặc chạm mặt hồ để hiện lại.
  * Dùng chung cho máy tính và điện thoại; bảng chọn việc là hộp giữa màn (máy tính) hoặc bảng trượt dưới (điện thoại).
  */
 export function FocusView() {
   const data = useStore((s) => s.data);
   const say = useStore((s) => s.say);
+  const patchTask = useStore((s) => s.patchTask);
   const { today: td, now: nowMin } = useClock();
   const [sp, setSp] = useSearchParams();
 
@@ -338,6 +344,41 @@ export function FocusView() {
   const plannedMin = run ? Math.round(run.total / 60) : work;
   const doneTotalMin = run ? Math.max(1, run.overSec ? Math.round((run.total + run.overSec) / 60) : workedMinutes(run, now)) : plannedMin;
 
+  /* chiếc thuyền (tối là đèn) giữa hồ */
+  const canh = useCanh();
+  const cho = gioCanh(canh, !canhGhiDe() && !isCanh(data.settings.canh), nowMin);
+  const vat = vatCua(cho.h, cho.rain);
+  const setFeed = useHoFeed((s) => s.setFeed);
+  const running = active && !ended && !paused && !inGrace && !isBrk;
+  const qua = workCompleted || isBrk ? 1 : active ? 0.1 + 0.9 * (Math.round(pct) / 100) : 0.06;
+  const daXong = workCompleted || (isBrk && active);
+  useEffect(() => setFeed({ tasks: [], sel: null, session: running, tt: { qua, chay: running, xong: daXong } }), [setFeed, qua, running, daXong]);
+  useEffect(() => () => setFeed(null), [setFeed]);
+
+  /* đang chạy: khung điều hướng lặn đi; chạm mặt hồ thì hiện lại vài giây */
+  const [hien, setHien] = useState(false);
+  const an = running && !hien;
+  useEffect(() => {
+    document.body.classList.toggle('nhip-tt-chay', an);
+    return () => document.body.classList.remove('nhip-tt-chay');
+  }, [an]);
+  useEffect(() => {
+    if (!hien) return;
+    const id = window.setTimeout(() => setHien(false), 5000);
+    return () => window.clearTimeout(id);
+  }, [hien]);
+  const cham = (e: MouseEvent) => {
+    if ((e.target as Element).closest('button,a,input,label,[role=dialog]')) return;
+    hoBus.poke?.(e.clientX, e.clientY, false);
+    if (running) setHien((v) => !v);
+  };
+  /* việc trong app ứng với phiên vừa xong, để bấm "Xong việc này" là gạch luôn */
+  const viecCuaPhien = run?.title ? data.tasks.find((t) => t.title === run.title && t.status !== 'done' && (!t.date || t.date === td)) : undefined;
+  const xongViec = () => {
+    if (viecCuaPhien) patchTask(viecCuaPhien.id, { status: 'done' }, 'Xong');
+    finishAll();
+  };
+
   const tryRun = !!run && isTryRun(run);
   /* 5 phút cuối: mới cần +5 phút (điện thoại chỉ hiện ô này lúc đó cho gọn) */
   const late = !!run && !ended && !isBrk && !inGrace && !overtime && left <= 5 * 60;
@@ -347,6 +388,8 @@ export function FocusView() {
     return data.focus.reduce((s, f) => (f.date >= a && f.date <= b ? s + f.minutes : s), 0);
   }, [data.focus, td]);
 
+  /* trọn phiên: [phần thường, phần nhấn] */
+  const cauXong = run && ended && !isBrk && !tryRun ? ([vat === 'chiếc đèn' ? 'Đèn đã sáng.' : 'Thuyền ra khơi.', `${hoaDau(fmtDuration(doneTotalMin))} trọn vẹn.`] as const) : null;
   const phaseTxt = !run
     ? ''
     : ended
@@ -354,7 +397,7 @@ export function FocusView() {
         ? 'Hết giờ nghỉ'
         : tryRun
           ? 'Xong 10 phút rồi. Làm tiếp chứ?'
-          : 'Xong một phiên'
+          : cauXong!.join(' ')
       : inGrace
         ? 'Hết giờ'
         : overtime
@@ -375,7 +418,7 @@ export function FocusView() {
         ? `Nghỉ đủ rồi. Làm tiếp ${run.work} phút nhé?`
         : tryRun
           ? 'Khó nhất là bắt đầu, bạn đã qua rồi.'
-          : `Vừa tập trung ${fmtDuration(doneTotalMin)} · tuần này ${fmtDuration(weekMin)}`
+          : `Hôm nay ${stats.total}/${goal} phút · tuần này ${fmtDuration(weekMin)}`
       : inGrace
         ? `Hết giờ làm rồi. Tự nghỉ sau ${graceLeft} giây nếu bạn không chọn.`
         : overtime
@@ -492,7 +535,7 @@ export function FocusView() {
   );
 
   return (
-    <div className={cls}>
+    <div className={cls} onClick={cham}>
       <div className="fcv-w">
         <div className="fcv-top">
           <div className="fcv-task">
@@ -507,12 +550,19 @@ export function FocusView() {
               </Button>
             )}
           </div>
-          {phaseTxt && <div className="fcv-phase">{phaseTxt}</div>}
+          {phaseTxt && (
+            <div className="fcv-phase">
+              {cauXong ? (
+                <>
+                  {cauXong[0]} <em>{cauXong[1]}</em>
+                </>
+              ) : (
+                phaseTxt
+              )}
+            </div>
+          )}
           <div className={'fcv-clock' + (overtime ? ' over' : '')} role="timer" aria-live="off">
             {timeTxt}
-          </div>
-          <div className={'fcv-bar' + (isBrk && active ? ' brk' : '')} aria-hidden="true">
-            <i style={{ width: `${pct}%` }} />
           </div>
           <p className="fcv-st" aria-live="polite">
             {stTxt}
@@ -538,19 +588,19 @@ export function FocusView() {
                       }}
                     >
                       {p.work}
-                      {p.work === 10 && <small>ngại thì thử</small>}
                     </button>
                   );
                 })}
                 <button
                   type="button"
                   aria-pressed={custom}
+                  aria-label="Tùy chỉnh"
                   onClick={() => {
                     setCustom(true);
                     setCustomFocus(true);
                   }}
                 >
-                  Tùy chỉnh
+                  Khác
                 </button>
               </div>
               {custom && <CustomRow work={work} brk={brk} autoFocus={customFocus} onWork={(n) => setMode(n, brk)} onBrk={(n) => setMode(work, n)} />}
@@ -614,8 +664,8 @@ export function FocusView() {
               <>
                 {!isBrk && run.brk > 0 ? ctlBtn(`Nghỉ ${run.brk} phút`, startBreak, { ref: true }) : ctlBtn(`Làm tiếp ${run.work} phút`, again, { ref: true })}
                 <div className="fcv-act">
-                  {!isBrk && run.brk > 0 && textBtn(`Làm tiếp ${run.work} phút`, again)}
-                  {textBtn('Xong', finishAll)}
+                  {isBrk || !viecCuaPhien ? textBtn('Xong', finishAll) : textBtn('Xong việc này', xongViec)}
+                  {!isBrk && run.brk > 0 && textBtn('Làm tiếp', again)}
                 </div>
               </>
             )}

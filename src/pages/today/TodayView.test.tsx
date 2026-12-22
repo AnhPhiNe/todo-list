@@ -193,7 +193,7 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
   });
 });
 
-describe('Hôm nay · hồ sen', () => {
+describe('Hôm nay · mặt hồ', () => {
   const three = () => [task({ id: 'a', title: 'Báo cáo', start: 960 }), task({ id: 'b', title: 'Đọc sách', start: 1200 }), task({ id: 'c', title: 'Đã làm', start: 600, status: 'done' as const })];
 
   it('ghi việc của hôm nay cho lớp cảnh, rời trang thì xóa', () => {
@@ -206,7 +206,7 @@ describe('Hôm nay · hồ sen', () => {
     expect(useHoFeed.getState().feed).toBeNull();
   });
 
-  it('chạm một bông: việc đó lên khối chính; xong rồi thì trở về việc kế tiếp', () => {
+  it('chạm một chiếc: việc đó lên khối chính; xong rồi thì trở về việc kế tiếp', () => {
     load({ tasks: three() });
     mount();
     // bộ vẽ hồ báo vị trí thì nút mới hiện
@@ -215,7 +215,7 @@ describe('Hôm nay · hồ sen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chọn việc Đọc sách' }));
     expect(screen.getByRole('button', { name: 'Sửa việc Đọc sách' })).toBeInTheDocument();
     expect(useHoFeed.getState().feed!.sel).toBe('b');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Còn hai bông sen. Cứ thong thả.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Còn hai chiếc thuyền. Cứ thong thả.');
     fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     expect(data().tasks.find((t) => t.id === 'b')?.status).toBe('done');
     expect(screen.getByRole('button', { name: 'Sửa việc Báo cáo' })).toBeInTheDocument();

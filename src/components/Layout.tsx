@@ -5,7 +5,7 @@ import { FeedbackModal } from './FeedbackModal';
 import { MemoryDialog } from './MemoryDialog';
 import { Rail } from './Rail';
 import { SceneArt } from './SceneArt';
-import { LakeScene } from './ho/LakeScene';
+import { LakeScene, hoTrang } from './ho/LakeScene';
 import { LakeRipple } from './LakeRipple';
 import { SceneFx } from './SceneFx';
 import { SettingsModal } from './SettingsModal';
@@ -52,6 +52,8 @@ export function Layout() {
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   // màn Chào lần đầu (hoặc đường dẫn /chao): không thanh bên, không phím tắt của app
   const chao = !welcomed || pathname === '/chao';
+  // hồ là nền chung của mọi trang, trừ màn Chào và trang Trợ lý
+  const coHo = !chao && !pathname.startsWith('/tro-ly');
   const stateRef = useRef({ settings, help, welcomed: welcomed && !chao });
   stateRef.current = { settings, help, welcomed: welcomed && !chao };
 
@@ -100,9 +102,9 @@ export function Layout() {
 
   return (
     <>
-      {isToday && !chao ? <LakeScene canh={canh} /> : <SceneArt canh={canh} variant={chao ? 'chao' : undefined} />}
+      {coHo ? <LakeScene canh={canh} trang={hoTrang(pathname)} /> : <SceneArt canh={canh} variant={chao ? 'chao' : undefined} />}
       {!chao && <LakeRipple />}
-      {(!isToday || chao) && <SceneFx canh={canh} variant="page" />}
+      {!coHo && <SceneFx canh={canh} variant="page" />}
       {chao ? (
         pathname === '/chao' && welcomed ? (
           <ChaoPage onDone={() => navigate('/hom-nay')} />

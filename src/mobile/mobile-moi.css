@@ -112,3 +112,11 @@ html[data-ngam] .m-topfade{display:none}
 /* 21/12: thông báo trải đủ ngang, nền đặc, chữ được 2 dòng (không cắt "…"); bóng phủ lên mép nút bên dưới */
 .m-toast,.m-toast--today,.m-toast--calendar,.m-toast--inbox{width:calc(100vw - 20px);max-width:560px;background:color-mix(in srgb,var(--scrim) 97%,transparent);box-shadow:inset 0 0 0 1px var(--panelEdge),0 -10px 24px -6px #000a,0 18px 40px -18px #000c}
 .m-toast span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;padding:6px 0}
+
+/* ===== Thanh dưới không khung (22/12): tan dần vào mặt hồ, mục đang chọn là chữ màu nhấn kèm gợn sóng ===== */
+.m-nav,.m-nav--today{left:0;right:0;bottom:0;height:auto;padding:24px 8px max(8px,env(safe-area-inset-bottom));border-radius:0;background:linear-gradient(0deg,color-mix(in srgb,var(--scrim) 97%,transparent) 46%,transparent);box-shadow:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+.m-nav .m-tab{pointer-events:auto;background:none;color:#fff;font-weight:500}
+.m-nav .m-tab:is(.on,.m-tab--add){color:var(--acc);font-weight:600}
+.m-nav .m-tab.on span::after{content:'';display:block;height:5px;margin:1px auto -6px;width:36px;background:var(--acc);-webkit-mask:var(--gon) center/18px 5px repeat-x;mask:var(--gon) center/18px 5px repeat-x}
+:root{--gon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='5'%3E%3Cpath d='M0 2.5q4.5-3 9 0t9 0' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E")}
+@media (max-width:360px){.m-nav,.m-nav--today{padding-inline:3px}.m-nav .m-tab{font-size:12.5px}}

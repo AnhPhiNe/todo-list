@@ -174,3 +174,11 @@
 .rail-create{margin-bottom:14px}
 
 /* Phím tắt theo chuẩn form 20/12: tiêu đề serif, nhóm có tiêu đề kem, không kẻ từng dòng */
+
+/* ===== Khung không viền (22/12): thanh bên đặt thẳng lên cảnh, chỉ một dải tối tan dần sau chữ ===== */
+.rail{background-image:linear-gradient(90deg,color-mix(in srgb,var(--scrim) 74%,transparent) 0,color-mix(in srgb,var(--scrim) 46%,transparent) 62%,transparent 100%);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 2px color-mix(in srgb,var(--scrim) 80%,transparent),0 0 16px color-mix(in srgb,var(--scrim) 70%,transparent)}
+.rail-create,.rl-assist,.rl-assist.on{background:none;box-shadow:none}
+.rail-add,.rl-assist{color:var(--acc)}
+.rl-assist:hover{background:#ffffff10;box-shadow:none}
+.rl-sep{height:0;margin-block:7px}
+.nv em,.nv .ct,.nv .fbadge.p,.rail-add kbd,.askb kbd{color:#fff}

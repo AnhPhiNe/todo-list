@@ -1,4 +1,4 @@
-/* Nền hồ của trang Hôm nay. Tranh tĩnh đặt đúng ô với bộ vẽ (oTranh trong engine.ts) để lúc chuyển sang hồ động không bị giật. */
+/* Nền hồ dùng chung cho các trang. Tranh tĩnh đặt đúng ô với bộ vẽ (oTranh trong engine.ts) để lúc chuyển sang hồ động không bị giật. */
 .ho{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#0c0f26}
 .ho-tranh{--h:calc(max(100vw / 1.6,100vh) * 1.025);position:absolute;height:var(--h);width:calc(var(--h) * 1.6);max-width:none;left:calc((100vw - var(--h) * 1.6) * .88);top:calc((100vh - var(--h)) * .62);display:block;user-select:none}
 @media (max-aspect-ratio:4/5){.ho-tranh{--h:88.5vh;left:calc(50vw - var(--h) * 1.6 * .715);top:0}}
@@ -7,3 +7,11 @@
 .ho-gl,.ho-fx{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .9s ease-out}
 .ho[data-san] :is(.ho-gl,.ho-fx){opacity:1}
 @media (prefers-reduced-motion:reduce){.ho-gl,.ho-fx{transition:none}}
+/* lớp dịu trên hồ, riêng theo trang: Hôm nay do bộ vẽ tự làm; Tập trung tối ở hai đầu; trang làm việc dịu cả màn cho dễ đọc */
+.ho-man{position:absolute;inset:0;opacity:0;transition:opacity .6s}
+.ho:not([data-trang=nay]) .ho-man{opacity:1}
+.ho[data-trang=tt] .ho-man{background:linear-gradient(#0c0e2a8f,#0c0e2a00 48%),linear-gradient(0deg,#0c0e2abf,#0c0e2a00 24%)}
+.ho[data-trang=lam] .ho-man{background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 34%,transparent) 0,color-mix(in srgb,var(--scrim) 22%,transparent) 120px,color-mix(in srgb,var(--scrim) 48%,transparent) 320px,color-mix(in srgb,var(--scrim) 66%,transparent) 100%)}
+.ho[data-trang=lam][data-canh=day] .ho-man{background:linear-gradient(180deg,color-mix(in srgb,var(--scrim) 46%,transparent) 0,color-mix(in srgb,var(--scrim) 38%,transparent) 140px,color-mix(in srgb,var(--scrim) 60%,transparent) 320px,color-mix(in srgb,var(--scrim) 74%,transparent) 100%)}
+@media (max-width:900px){.ho[data-trang=tt] .ho-man{background:linear-gradient(#0c0e2ac2,#0c0e2a00 46%),linear-gradient(0deg,#0c0e2ae0 8%,#0c0e2a00 28%)}}
+@media (prefers-reduced-motion:reduce){.ho-man{transition:none}}

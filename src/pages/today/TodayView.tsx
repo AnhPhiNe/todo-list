@@ -41,15 +41,15 @@ const LEVELS: HieuUng[] = ['full', 'light', 'off'];
 const LEVEL_TEXT: Record<HieuUng, string> = { full: 'Hiệu ứng: đầy đủ', light: 'Hiệu ứng: nhẹ', off: 'Hiệu ứng: tắt' };
 
 /**
- * Trang Hôm nay, dùng chung cho máy tính và điện thoại: mỗi việc là một bông sen trên hồ (LakeScene do khung ứng dụng vẽ),
- * một câu lớn cho biết còn bao nhiêu, một khối việc chính (chọn bởi stateOf, hoặc bông vừa chạm).
+ * Trang Hôm nay, dùng chung cho máy tính và điện thoại: mỗi việc là một chiếc thuyền (tối là đèn) trên hồ (LakeScene do khung ứng dụng vẽ),
+ * một câu lớn cho biết còn bao nhiêu, một khối việc chính (chọn bởi stateOf, hoặc chiếc vừa chạm).
  */
 export function TodayView({ mobile }: { mobile: boolean }) {
   const nav = useNavigate();
   const [pinned, setPinned] = useState<string | null>(null);
   const [keepPlan, setKeepPlan] = useState(false);
   const day = useToday(pinned, keepPlan);
-  // chạm một bông: việc của bông đó lên khối chính (câu lớn vẫn nói về cả ngày)
+  // chạm một chiếc: việc của chiếc đó lên khối chính (câu lớn vẫn nói về cả ngày)
   const [picked, setPicked] = useState<string | null>(null);
   const m = useMemo<TodayModel>(() => {
     const t = picked && !day.session ? day.tasks.find((x) => x.id === picked && x.status !== 'done') : undefined;
@@ -250,7 +250,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const openN = day.total - day.doneCount;
   const cau = cauHo({ key: day.key, open: openN, done: day.doneCount, late: day.late.length, h: gio, rain, name, hour: Math.floor(m.now / 60) });
 
-  // hồ: mỗi việc hôm nay một bông; việc đầu tiên còn ở Hộp việc cũng thả sẵn một nụ
+  // hồ: mỗi việc hôm nay một chiếc; việc đầu tiên còn ở Hộp việc cũng thả sẵn một chiếc
   const setFeed = useHoFeed((s) => s.setFeed);
   const nen = day.key === 'viec-dau' && day.firstTask ? [day.firstTask] : m.tasks;
   const feedKey = JSON.stringify({
