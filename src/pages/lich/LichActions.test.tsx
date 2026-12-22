@@ -463,6 +463,8 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     expect(lb).toBeDefined();
     expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
     expect(within(screen.getByRole('dialog', { name: 'Thêm việc' })).getByRole('radio', { name: 'Đọc sách' })).toHaveAttribute('aria-checked', 'true');
+    // focus về ô gõ sau một nhịp (bảng Nhãn mới còn đang đóng)
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Tên việc' })).toHaveFocus());
     await user.keyboard('{Enter}');
     expect(added()[0]).toMatchObject({ title: 'Đọc chương 2', labelId: lb!.id });
   });

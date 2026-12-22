@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { AgentChat } from '../../src/components/agent/AgentChat';
 import { CONSENT_KEY } from '../../src/lib/agentActions';
 import { eventsOf } from '../../src/lib/calendar';
@@ -64,10 +65,10 @@ async function withScenario(scenario: string, seed: (data: ReturnType<typeof emp
     seed(data);
     useStore.setState({ data, history: [] });
     useAssistant.getState().clear();
-    render(<AgentChat />);
+    render(<MemoryRouter><AgentChat /></MemoryRouter>);
     const ask = async (message: string) => {
-      fireEvent.change(screen.getByLabelText('Câu hỏi cho Trợ lý'), { target: { value: message } });
-      fireEvent.click(screen.getByLabelText('Gửi'));
+      fireEvent.change(screen.getByLabelText('Nhắn Trợ lý'), { target: { value: message } });
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
       await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false), { timeout: 20000 });
     };
     await body({ ask, reply: lastReply, decisions, bodies });
@@ -82,13 +83,13 @@ async function withScenario(scenario: string, seed: (data: ReturnType<typeof emp
 const failedSteps = () => lastReply().steps.filter(step => step.ok === false);
 const noCard = () => {
   expect(lastReply().proposal).toBeUndefined();
-  expect(screen.queryByRole('button', { name: /^Duyệt/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^(Duyệt|Chưa chọn)/ })).toBeNull();
 };
-const rows = () => screen.getAllByRole('checkbox').filter(el => !el.hasAttribute('aria-label'));
-/** Approve the newest card (older cards can still be open above it); one ticked row of one reads "Duyệt tất cả". */
+const rows = () => screen.getAllByRole('checkbox');
+/** Approve the newest card (older cards can still be open above it). */
 const approve = async (run: Run) => {
   const before = run.decisions.length;
-  fireEvent.click(screen.getAllByRole('button', { name: 'Duyệt tất cả' }).at(-1)!);
+  fireEvent.click(screen.getAllByRole('button', { name: /^Duyệt/ }).at(-1)!);
   await vi.waitFor(() => expect(run.decisions).toHaveLength(before + 1));
 };
 const tasks = () => useStore.getState().data.tasks;
@@ -102,7 +103,7 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
       expect(failedSteps()).toHaveLength(0);
       expect(run.reply().proposal?.ops).toMatchObject([{ type: 'schedule', args: { task_id: 'gm1', peer_ids: ['gm2'] } }]);
       expect(rows()[0]).not.toBeChecked();
-      expect(screen.getByRole('button', { name: 'Duyệt' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
       expect(tasks().map(t => t.status)).toEqual(['inbox', 'inbox']);
       expect(useStore.getState().history).toHaveLength(0);
     }));
@@ -152,8 +153,8 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
       expect(run.reply().proposal?.ops).toMatchObject([{ type: 'remember', risk: 'medium', args: { rule: { type: 'no_after', end: 1260 } } }]);
       const [row] = rows();
       expect(row).not.toBeChecked();
-      expect(row.closest('label')?.textContent).toContain('chặn 21:00–24:00 mọi ngày');
-      expect(screen.getByRole('button', { name: 'Duyệt' })).toBeDisabled();
+      expect(row.closest('li')?.textContent).toContain('chặn 21:00–24:00 mọi ngày');
+      expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
       expect(useStore.getState().data.memories).toHaveLength(0);
       fireEvent.click(row);
       await approve(run);

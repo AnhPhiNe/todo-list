@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { SchedulePreference } from '../../src/components/agent/SchedulePreference';
 import { AgentChat } from '../../src/components/agent/AgentChat';
 import { CONSENT_KEY, outcomeNote } from '../../src/lib/agentActions';
 import { eventsOf, untimedOf } from '../../src/lib/calendar';
@@ -72,7 +73,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
       data.tasks = data.tasks.map(t => ({ createdAt:day, ...t }));
       useStore.setState({ data, history: [] });
       useAssistant.getState().clear();
-      const chatView = render(<AgentChat />);
+      const chatView = render(<MemoryRouter><AgentChat /></MemoryRouter>);
       const checkCalendar = async (labels: RegExp[], openFolds = false) => {
         chatView.unmount();
         await act(async () => { await useStore.persist.rehydrate(); });
@@ -87,8 +88,8 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
           : mode === 'partialHistory' ? 'Lưu bốn việc API, PR, Slide và Email'
           : (mode === 'conflict' || mode === 'groupCapacity') ? 'Xếp hai việc gọi điện 16:45 và email 17:00'
           : 'Xếp API, review PR, slide và email. Email cuối ngày trước 17:30.');
-        fireEvent.change(screen.getByLabelText('Câu hỏi cho Trợ lý'), { target: { value: question } });
-        fireEvent.click(screen.getByLabelText('Gửi'));
+        fireEvent.change(screen.getByLabelText('Nhắn Trợ lý'), { target: { value: question } });
+        fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
         await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false), { timeout: 20000 });
       };
       if (mode === 'deferred') {
@@ -97,16 +98,18 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         expect(reply.steps.filter(step=>step.ok===false)).toHaveLength(0);
         expect(reply.text).toContain('Gọi bác An');
         expect(reply.proposal?.ops).toHaveLength(1);
-        fireEvent.click(screen.getByRole('button',{name:'Duyệt tất cả'}));
+        fireEvent.click(screen.getByRole('button',{ name: /^Duyệt/ }));
         await vi.waitFor(()=>expect(decisions[0]?.[0].applied).toBe(true));
         expect(useStore.getState().data.tasks).toHaveLength(1);
         expect(eventsOf(useStore.getState().data.tasks,day)).toMatchObject([{title:'Đọc sách',start:1020,duration:90}]);
-        fireEvent.change(screen.getByLabelText('Buổi ưu tiên xếp việc'),{ target:{value:'chieu'} });
+        // chọn buổi ưu tiên nay nằm trong bảng Điều đã nhớ, chạm một buổi là lưu
+        const pref = render(<SchedulePreference />);
         expect(useStore.getState().data.memories).toHaveLength(0);
-        fireEvent.click(screen.getByRole('button',{name:'Lưu sở thích'}));
+        fireEvent.click(screen.getByRole('button',{name:/chiều/i}));
         expect(useStore.getState().data.memories[0]?.source).toBe('schedule_feedback');
         act(()=>useStore.getState().undo());
         expect(useStore.getState().data.memories).toHaveLength(0);
+        pref.unmount();
         await checkCalendar([/^Đọc sách, 17:00 đến 18:30/]);
         return;
       }
@@ -115,12 +118,12 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         const proposed = useAssistant.getState().msgs.at(-1)?.proposal?.ops ?? [];
         expect(proposed).toHaveLength(mode === 'bulk' ? 2 : 1);
         if (mode === 'overnight') {
-          const row = screen.getAllByRole('checkbox').find(el=>!el.hasAttribute('aria-label'))!;
+          const row = screen.getAllByRole('checkbox')[0]!;
           expect(row).not.toBeChecked();
-          expect(screen.getByRole('button',{name:'Duyệt'})).toBeDisabled();
+          expect(screen.getByRole('button',{ name: 'Chưa chọn mục nào' })).toBeDisabled();
           fireEvent.click(row);
         }
-        fireEvent.click(screen.getByRole('button',{name:'Duyệt tất cả'}));
+        fireEvent.click(screen.getByRole('button',{ name: /^Duyệt/ }));
         await vi.waitFor(()=>expect(decisions[0]?.filter(d=>d.applied)).toHaveLength(proposed.length));
         const saved = eventsOf(useStore.getState().data.tasks,mode === 'overflow' ? day : '2026-12-11');
         expect(saved.map(e=>e.id).sort()).toEqual(mode === 'bulk' ? ['one','two'] : [mode === 'overflow' ? 'buried' : 'night']);
@@ -132,7 +135,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
       }
       if (mode === 'typo' || mode === 'sameDay') {
         await ask(mode === 'typo' ? 'Thêm họp Delta 17h trong 90 phút' : 'Thêm Gọi bác hôm nay và ngày mai');
-        fireEvent.click(screen.getByRole('button', { name:'Duyệt tất cả' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
         await vi.waitFor(()=>expect(decisions).toHaveLength(1));
         const saved = useStore.getState().data.tasks;
         if (mode === 'typo') expect(eventsOf(saved, day)).toMatchObject([{ start:1020, duration:90 }]);
@@ -145,14 +148,14 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         const reply = useAssistant.getState().msgs.at(-1)!;
         expect(reply.error).toBeUndefined();
         expect(reply.steps.some(step => step.ok === false)).toBe(true);
-        expect(screen.queryByRole('button', {name:/^Duyệt/})).toBeNull();
+        expect(screen.queryByRole('button', { name: /^(Duyệt|Chưa chọn)/ })).toBeNull();
         expect(useStore.getState().history).toHaveLength(0);
         return;
       }
       const ruleCase = ['ruleOnly', 'taskOnly', 'both'].includes(mode);
       await ask(mode === 'labelChanged' ? 'Email nhãn Work lúc 17:00' : mode === 'clockLimits' ? 'Thử biên giờ Giờ lẻ 16:35, Cuối ngày 23:30 đến 24h và Nửa đêm 0h mai' : ruleCase ? 'Từ giờ đừng xếp việc sau 18 giờ. Thêm Tập đàn lúc 19:00 hôm nay.' : mode === 'duration' ? 'Xếp viết tài liệu lúc 17:00 trong 1.5 tiếng' : undefined);
       if (mode === 'clockLimits') {
-        fireEvent.click(screen.getByRole('button', { name: 'Duyệt tất cả' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
         expect(eventsOf(useStore.getState().data.tasks, day).map(e => [e.start,e.duration])).toEqual([[995,15],[1410,30]]);
         expect(eventsOf(useStore.getState().data.tasks, '2026-12-11').map(e => e.start)).toEqual([0]);
         await vi.waitFor(() => expect(decisions[0]?.filter(d => d.applied)).toHaveLength(3));
@@ -165,24 +168,24 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
           : { ...d, tasks: [{ id: 'manual', labelId:'canhan', status:'scheduled', date:day,
             title: mode === 'capacity' ? 'Ca trực' : 'Email', start:360, duration:mode === 'capacity' ? 600 : 15 }] }));
         const before = useStore.getState().data;
-        fireEvent.click(screen.getByRole('button', { name: 'Duyệt tất cả' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
         await vi.waitFor(() => expect(decisions[0]?.[0]).toMatchObject({ accept:true, applied:false }));
         expect(useStore.getState().data).toEqual(before);
         return;
       }
       if (ruleCase) {
-        const rows = screen.getAllByRole('checkbox').filter(el => !el.hasAttribute('aria-label'));
-        const task = rows.find(el => el.closest('label')?.textContent?.includes('Tập đàn'))!;
+        const rows = screen.getAllByRole('checkbox');
+        const task = rows.find(el => el.closest('li')?.textContent?.includes('Tập đàn'))!;
         const memory = rows.find(el => el !== task)!;
         expect(task).not.toBeChecked();
         // luật tự áp lên mọi lần xếp sau: thẻ ghi khoảng bị chặn và để người dùng tự tích
         expect(memory).not.toBeChecked();
-        expect(memory.closest('label')?.textContent).toContain('chặn 18:00–24:00 mọi ngày');
+        expect(memory.closest('li')?.textContent).toContain('chặn 18:00–24:00 mọi ngày');
         if (mode !== 'taskOnly') fireEvent.click(memory);
         if (mode !== 'ruleOnly') fireEvent.click(task);
         if (mode === 'both') {
           expect(screen.getByRole('alert')).toHaveTextContent('trái luật');
-          const approve = screen.getByRole('button', { name: 'Duyệt tất cả' });
+          const approve = screen.getByRole('button', { name: /^Duyệt/ });
           expect(approve).toBeDisabled();
           fireEvent.click(approve);
           expect(decisions).toHaveLength(0);
@@ -190,38 +193,38 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
           expect(useStore.getState().data.tasks).toHaveLength(0);
           return;
         }
-        fireEvent.click(screen.getByRole('button', { name: 'Duyệt 1 đề xuất' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
         expect(useStore.getState().data.memories.map(m=>m.rule?.end)).toEqual(mode === 'ruleOnly' ? [1080] : []);
         expect(eventsOf(useStore.getState().data.tasks, day).map(e=>e.start)).toEqual(mode === 'taskOnly' ? [1140] : []);
         await vi.waitFor(()=>expect(decisions[0]?.filter(d=>d.applied)).toHaveLength(1));
         return;
       }
       if (mode === 'duration') {
-        const pick = screen.getAllByRole('checkbox').find(el => !el.hasAttribute('aria-label'));
-        expect(pick?.closest('label')?.textContent).toMatch(/17:00.*18:30/);
-        fireEvent.click(screen.getByRole('button', { name: 'Duyệt tất cả' }));
+        const pick = screen.getAllByRole('checkbox')[0];
+        expect(pick?.closest('li')?.textContent).toMatch(/17:00.*18:30/);
+        fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
         expect(eventsOf(useStore.getState().data.tasks, day)).toMatchObject([{ title: 'Viết tài liệu', start: 1020, duration: 90 }]);
         await vi.waitFor(() => expect(decisions[0]?.[0].applied).toBe(true));
         return;
       }
       if (single) {
-        const rows = screen.getAllByRole('checkbox').filter(el => !el.hasAttribute('aria-label'));
+        const rows = screen.getAllByRole('checkbox');
         expect(rows).toHaveLength(1);
-        expect(rows[0].closest('label')?.textContent).toContain('buổi đầu bị bỏ: 11/12');
+        expect(rows[0].closest('li')?.textContent).toContain('buổi đầu bị bỏ: 11/12');
         fireEvent.click(rows[0]);
-        fireEvent.click(screen.getByRole('button',{name:'Duyệt tất cả'}));
+        fireEvent.click(screen.getByRole('button',{ name: /^Duyệt/ }));
         expect(useStore.getState().data.tasks.map(t=>t.repeatOn)).toEqual(
           mode === 'elapsedSeries' ? ['2026-12-09',day] : ['2026-12-07','2026-12-09']);
         await vi.waitFor(()=>expect(decisions[0]?.filter(d=>d.applied)).toHaveLength(1));
         return;
       }
       if (mode === 'partialHistory') {
-        const rows = screen.getAllByRole('checkbox').filter(el => !el.hasAttribute('aria-label'));
+        const rows = screen.getAllByRole('checkbox');
         expect(rows).toHaveLength(4);
         for (const row of rows) {
-          if (!row.closest('label')?.textContent?.includes('Email')) fireEvent.click(row);
+          if (!row.closest('li')?.textContent?.includes('Email')) fireEvent.click(row);
         }
-        fireEvent.click(screen.getByRole('button',{name:'Duyệt 1 đề xuất'}));
+        fireEvent.click(screen.getByRole('button',{ name: /^Duyệt/ }));
         await vi.waitFor(()=>expect(decisions[0]?.filter(d=>d.applied)).toHaveLength(1));
         expect(useStore.getState().data.tasks.map(t=>t.title)).toEqual(['Email']);
         await ask('Còn những việc nào?');
@@ -232,17 +235,17 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
       }
       if (mode === 'disconnect') {
         expect(useAssistant.getState().msgs.at(-1)?.error).toBeTruthy();
-        expect(screen.queryByRole('button', { name: /^Duyệt/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^(Duyệt|Chưa chọn)/ })).toBeNull();
         expect(useStore.getState().data.tasks).toEqual([]);
         return;
       }
       if (mode === 'series') {
-        const rows = screen.getAllByRole('checkbox').filter(el => !el.hasAttribute('aria-label'));
+        const rows = screen.getAllByRole('checkbox');
         expect(rows).toHaveLength(3);
-        const friday = rows.find(el => el.closest('label')?.textContent?.includes('11/12'));
-        expect(friday, rows.map(el => el.closest('label')?.textContent).join(' | ')).toBeDefined();
+        const friday = rows.find(el => el.closest('li')?.textContent?.includes('11/12'));
+        expect(friday, rows.map(el => el.closest('li')?.textContent).join(' | ')).toBeDefined();
         fireEvent.click(friday!);
-        fireEvent.click(screen.getByRole('button', { name: 'Duyệt 1 đề xuất' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
         expect(useStore.getState().data.tasks.map(t => t.repeatOn)).toEqual(['2026-12-07','2026-12-09']);
         await vi.waitFor(() => expect(decisions[0]?.filter(d => d.applied)).toHaveLength(1));
         return;
@@ -251,7 +254,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         act(() => useStore.getState().change('Có thêm ca trực', d => ({
           ...d, tasks:[{id:'shift', title:'Ca trực', start:360, duration:570, date:day, status:'scheduled', labelId:'canhan'}],
         })));
-        fireEvent.click(screen.getByRole('button',{name:'Duyệt tất cả'}));
+        fireEvent.click(screen.getByRole('button',{ name: /^Duyệt/ }));
         await vi.waitFor(()=>expect(decisions[0]?.map(d=>d.applied)).toEqual([true,false]));
         expect(eventsOf(useStore.getState().data.tasks,day).map(e=>e.title)).toEqual(['Ca trực','Gọi điện']);
         return;
@@ -260,14 +263,14 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         act(() => useStore.getState().change('Thêm cuộc họp', d => ({
           ...d, tasks: [...d.tasks, { id: 'meeting', title: 'Họp', start: 1020, date: day, duration: 30, status: 'scheduled', labelId: 'viec' }],
         })));
-        fireEvent.click(screen.getByRole('button', { name: 'Duyệt tất cả' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
         await vi.waitFor(() => expect(decisions).toHaveLength(1));
         expect(decisions[0].map(d => [d.accept, d.applied])).toEqual([[true,true],[true,false]]);
         expect(eventsOf(useStore.getState().data.tasks, day).map(e => e.title)).toEqual(['Gọi điện','Họp']);
         expect(outcomeNote(useAssistant.getState().msgs.at(-1)!)).toMatch(/Email.*trùng giờ/);
         return;
       }
-      expect(screen.getByText('1 đề xuất chờ bạn duyệt')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: '1 đề xuất' })).toBeInTheDocument();
       expect(useStore.getState().data.tasks).toHaveLength(0);
       if (mode === 'verifyStored') {
         let corrupted = false;
@@ -277,7 +280,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
           useStore.setState({ data: { ...state.data, tasks: state.data.tasks.map(task => ({ ...task, start: 1095 })) } });
         });
         try {
-          fireEvent.click(screen.getByRole('button', { name: 'Duyệt tất cả' }));
+          fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
           await vi.waitFor(() => expect(decisions).toHaveLength(1));
           expect(decisions[0][0]).toMatchObject({ accept: true, applied: false });
           expect(eventsOf(useStore.getState().data.tasks, day)).toEqual([]);
@@ -289,7 +292,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         return;
       }
       if (mode === 'late') vi.setSystemTime(new Date(2026, 11, 10, 17, 12));
-      fireEvent.click(screen.getByRole('button', { name: 'Duyệt tất cả' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
       await vi.waitFor(() => expect(decisions).toHaveLength(1));
       expect(decisions[0][0]).toMatchObject({ accept: true, applied: mode !== 'late' });
       if (mode === 'late') {
@@ -303,7 +306,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
       expect(outcomeNote(useAssistant.getState().msgs.at(-1)!)).toContain('đã hoàn tác');
       vi.setSystemTime(new Date(2026, 11, 10, 16, 34));
       await ask();
-      fireEvent.click(screen.getByRole('button', { name: 'Duyệt tất cả' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
       expect(eventsOf(useStore.getState().data.tasks, day)).toHaveLength(1);
       await vi.waitFor(() => expect(decisions).toHaveLength(2));
     } finally {
