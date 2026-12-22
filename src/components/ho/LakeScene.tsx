@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from 'react';
+import { canhGhiDe, hieuUngCuaSettings, isCanh, type Canh } from '../../lib/canh';
+import { gioCanh, trang } from '../../lib/ho';
+import { useClock } from '../../lib/useClock';
+import { useStore } from '../../store/store';
+import { useAnyDialogOpen } from '../useDialogFocus';
+import type { Ho } from './engine';
+import { hoBus, useHoFeed } from './feed';
+import './ho.css';
+
+const KEY_MO = 'nhip-ho-mo';
+/** Màn mở đầu chỉ chạy một lần mỗi ngày trên máy này. */
+function lanDauTrongNgay(today: string): boolean {
+  try {
+    if (localStorage.getItem(KEY_MO) === today) return false;
+    localStorage.setItem(KEY_MO, today);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Trình duyệt vẽ được hồ động không (không có thì giữ tranh tĩnh). */
+const coWebgl = () => typeof WebGL2RenderingContext !== 'undefined' && typeof matchMedia === 'function';
+
+/**
+ * Nền của trang Hôm nay: hồ động với mỗi việc là một bông sen (bộ vẽ ở engine.ts, tải sau khi trang đã hiện).
+ * Tranh tĩnh nằm sẵn bên dưới: hiện ngay lập tức, và ở lại nếu máy không vẽ được. Việc đọc từ useHoFeed do trang Hôm nay ghi vào.
+ */
+export function LakeScene({ canh }: { canh: Canh }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const fx = useRef<HTMLCanvasElement>(null);
+  const ho = useRef<Ho | null>(null);
+  const { today, now } = useClock();
+  const settings = useStore((s) => s.data.settings);
+  const level = hieuUngCuaSettings(settings);
+  const feed = useHoFeed((s) => s.feed);
+  const dialog = useAnyDialogOpen();
+  const [san, setSan] = useState(false);
+  const [hong, setHong] = useState(false);
+  const tuDong = !canhGhiDe() && !isCanh(settings.canh);
+  const { h, rain } = gioCanh(canh, tuDong, now);
+  // giá trị mới nhất cho lúc bộ vẽ tải xong
+  const moi = useRef({ h, rain, level, feed, dialog });
+  moi.current = { h, rain, level, feed, dialog };
+
+  useEffect(() => {
+    if (!coWebgl() || hong) return;
+    let bo = false;
+    void import('./engine')
+      .then(({ taoHo }) => {
+        if (bo || !cv.current || !fx.current) return;
+        const v = moi.current;
+        const e = taoHo(cv.current, fx.current, {
+          level: v.level,
+          left: () => document.querySelector('.rail')?.getBoundingClientRect().right ?? 0,
+          pha: trang(today).pha,
+          onFrame: (hits, more) => hoBus.onFrame?.(hits, more),
+          onReady: () => setSan(true),
+          onLost: () => {
+            setSan(false);
+            setHong(true);
+          },
+        });
+        if (!e) return setHong(true);
+        ho.current = e;
+        hoBus.poke = e.poke;
+        if (lanDauTrongNgay(today)) e.moDau();
+        e.canh(v.h, v.rain);
+        e.feed(v.feed);
+        e.pause(v.dialog);
+      })
+      .catch(() => setHong(true));
+    return () => {
+      bo = true;
+      hoBus.poke = null;
+      ho.current?.destroy();
+      ho.current = null;
+      setSan(false);
+    };
+    // qua ngày mới thì dựng lại để đổi tuổi trăng
+  }, [today, hong]);
+
+  useEffect(() => ho.current?.canh(h, rain), [h, rain]);
+  useEffect(() => ho.current?.level(level), [level]);
+  useEffect(() => ho.current?.feed(feed), [feed]);
+  useEffect(() => ho.current?.pause(dialog), [dialog]);
+
+  return (
+    <div className="ho" data-canh={canh} data-san={san ? '1' : undefined} aria-hidden="true">
+      <img className="ho-tranh" src={`/ho/${canh}.webp`} srcSet={`/ho/${canh}-900.webp 900w, /ho/${canh}.webp 1600w`} sizes="(max-width: 900px) 140vh, 102vw" alt="" decoding="async" draggable={false} />
+      <div className="ho-diu" />
+      {!hong && (
+        <>
+          <canvas ref={cv} key={`g${today}`} className="ho-gl" />
+          <canvas ref={fx} key={`f${today}`} className="ho-fx" />
+        </>
+      )}
+    </div>
+  );
+}

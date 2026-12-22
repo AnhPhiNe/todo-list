@@ -83,13 +83,13 @@ describe('A3 · Lịch hôm nay: chỉ ô tích đánh dấu xong', () => {
 });
 
 describe('B5 · Thói quen ở Hôm nay', () => {
-  // điện thoại: cụm nụ là một nút mở bảng Thói quen; tưới trong bảng bằng đúng toggleHabitDay
+  // điện thoại: "0/1 thói quen" là một nút mở bảng Thói quen; tưới trong bảng bằng đúng toggleHabitDay
   const openSheet = () => {
     fireEvent.click(screen.getByRole('button', { name: /^Thói quen: \d trên \d đã xong/ }));
     return screen.getByRole('dialog', { name: 'Thói quen' });
   };
 
-  it('chạm cụm nụ mở bảng, không tưới nhầm; chạm hàng chưa tưới thì tưới, và vẫn có thể Hoàn tác', () => {
+  it('chạm dòng thói quen mở bảng, không tưới nhầm; chạm hàng chưa tưới thì tưới, và vẫn có thể Hoàn tác', () => {
     load({ habits: [habit({ log: {} })] });
     renderToday();
     const dlg = openSheet();
@@ -122,7 +122,7 @@ describe('B5 · Thói quen ở Hôm nay', () => {
   it('"Thói quen ›" mở bảng ngay trên Hôm nay, có lối "Thói quen mới" và "Mở trang Thói quen"', () => {
     load({ habits: [habit()] });
     renderToday();
-    fireEvent.click(screen.getByRole('button', { name: 'Thói quen' }));
+    openSheet();
     const dlg = screen.getByRole('dialog', { name: 'Thói quen' });
     expect(within(dlg).getByRole('button', { name: 'Thói quen mới' })).toBeInTheDocument();
     expect(within(dlg).getByRole('button', { name: 'Mở trang Thói quen' })).toBeInTheDocument();

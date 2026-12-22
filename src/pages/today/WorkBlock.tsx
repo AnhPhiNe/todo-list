@@ -38,12 +38,44 @@ const SEEDS = ['Ôn TOEIC 19h30 45 phút', 'Đi bộ 18h30 30 phút', 'Đọc s�
 export const EMPTY_SEEDS = ['Học 20 từ vựng 20 phút', 'Đi bộ 15 phút', 'Gửi email cho thầy về đề cương'];
 
 
-/** "Đang diễn ra · 17:30 – 18:30" */
+/** Dòng nhỏ trên tên việc: "19:15, còn 32 phút", "Đến 14:45, còn 24 phút". */
 function whenOf(t: DayTask, m: TodayModel): string {
-  if (t.start === undefined) return 'Hôm nay · chưa có giờ';
-  const span = `${fmtClock(t.start)} – ${fmtClock(t.start + t.duration)}`;
-  const lead = m.session ? 'Đang tập trung' : isLive(t, m.now) ? 'Đang diễn ra' : t.start > m.now ? 'Sắp tới' : 'Đã qua giờ';
-  return `${lead} · ${span}`;
+  if (m.session) return 'Đang tập trung';
+  if (t.start === undefined) return 'Hôm nay, chưa có giờ';
+  if (isLive(t, m.now)) return `Đến ${fmtClock(t.start + t.duration)}, còn ${fmtHm(t.start + t.duration - m.now)}`;
+  if (t.start > m.now) return `${fmtClock(t.start)}, còn ${fmtHm(t.start - m.now)}`;
+  return `Đã lỡ lúc ${fmtClock(t.start)}`;
+}
+
+/** Màn trống: viết một việc rồi thả xuống hồ; bên dưới là vài gợi ý, chạm là thêm ngay. */
+function ThaDauTien({ onAdd }: { onAdd: (text: string) => void }) {
+  const [text, setText] = useState('');
+  return (
+    <>
+      <form
+        className="hn-tha"
+        autoComplete="off"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!text.trim()) return;
+          onAdd(text.trim());
+          setText('');
+        }}
+      >
+        <input aria-label="Việc đầu tiên" placeholder="Gọi điện cho mẹ" maxLength={120} value={text} onChange={(e) => setText(e.target.value)} />
+        <Button type="submit">Thả xuống hồ</Button>
+      </form>
+      <ul className="hn-goiy" aria-label="Gợi ý">
+        {EMPTY_SEEDS.map((x) => (
+          <li key={x}>
+            <button type="button" onClick={() => onAdd(x)}>
+              {x}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
 /** Ô nhập việc đầu tiên: gõ tự nhiên, Nhịp hiểu giờ và thời lượng. */
@@ -89,11 +121,10 @@ function FirstAdd({ today, now }: { today: string; now: number }) {
 
 /** Khối việc chính: 9 trạng thái + "việc đầu tiên", chọn bởi stateOf (lib/todayState). */
 export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inboxN = 0 }: { m: TodayModel; a: WorkActions; doneRef: RefObject<HTMLButtonElement | null>; mobile?: boolean; closed?: boolean; inboxN?: number }) {
-  const lit = Math.min(6, m.doneCount);
   const khepBlock = (
     <>
       <div className="hn-when">Khép lại hôm nay</div>
-      <h3 className="hn-title hn-title--one">{lit ? `Hôm nay hồ sáng ${lit}\u00a0đốm.` : 'Hôm nay hồ lặng. Mai thắp đốm đầu tiên.'}</h3>
+      <h3 className="hn-title hn-title--one">{m.doneCount ? `Hôm nay bạn thả ${m.doneCount}\u00a0việc xuống hồ.` : 'Hôm nay hồ lặng. Mai mình thả bông đầu tiên.'}</h3>
       <div className="hn-actions">
         <Button onClick={a.tomorrow}>
           Sang ngày mai
@@ -147,7 +178,6 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
     case 'trung-gio':
       return (
         <>
-          <div className="hn-when">{m.live.length} việc cùng giờ</div>
           <h3 className="hn-title">Bạn muốn làm việc nào?</h3>
           <div className="hn-clash">
             {m.live.slice(0, 2).map((t) => (
@@ -210,17 +240,11 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
       );
     }
     case 'qua-tai': {
-      const first = m.load.open[0];
       const gaps = m.load.open.slice(1).filter((x, i) => (x.start as number) - ((m.load.open[i].start as number) + m.load.open[i].duration) >= 15).length;
       return (
         <>
-          <div className="hn-when heavy">Hôm nay hơi dày</div>
-          <h3 className="hn-title">
-            {fmtHm(m.load.min)} việc, {gaps ? `chỉ ${gaps} khoảng nghỉ` : 'gần như không có chỗ nghỉ'}.
-          </h3>
-          <p className={'hn-lead' + (mobile ? ' hn-lead--1' : '')}>
-            {mobile ? `Việc đầu lúc ${fmtClock(first.start as number)} · dời bớt từ sáng cho nhẹ.` : `Việc đầu tiên lúc ${fmtClock(first.start as number)}. Dời bớt từ sáng sẽ nhẹ nhàng hơn là đến tối mới thấy lỡ.`}
-          </p>
+          <div className="hn-when heavy">{gaps ? `Chỉ ${gaps} khoảng nghỉ` : 'Gần như không có chỗ nghỉ'}</div>
+          <h3 className="hn-title">{fmtHm(m.load.min)} việc</h3>
           <div className="hn-actions">
             <Button icon="spark" onClick={a.lighten}>
               Gợi ý dời bớt
@@ -248,6 +272,9 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
             <button type="button" className="hn-text" onClick={() => a.focus(c)}>
               Làm ngay
             </button>
+            <button type="button" ref={doneRef} className="hn-text hn-done" data-tour="done" onClick={(e) => a.done(c.id, e.currentTarget)}>
+              Đã xong
+            </button>
           </div>
         </>
       ) : null;
@@ -264,23 +291,7 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
         </>
       ) : (
         <>
-          <h3 className="hn-title">Hôm nay còn trống.</h3>
-          <p className="hn-lead">Thêm một việc, hoặc chạm một gợi ý.</p>
-          <div className="hn-actions">
-            <Button icon="plus" onClick={a.add}>
-              Thêm việc đầu tiên
-            </Button>
-          </div>
-          <ul className="hn-seedrows">
-            {EMPTY_SEEDS.map((x) => (
-              <li key={x}>
-                <button type="button" onClick={() => a.seed(x)}>
-                  <Icon name="plus" />
-                  <span>{x}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ThaDauTien onAdd={a.seed} />
           <button type="button" className="hn-text hn-free" onClick={() => a.focus(null)}>
             Tập trung tự do
           </button>
@@ -292,7 +303,7 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
       ) : (
         <>
           <div className="hn-when">{m.doneCount}/{m.total} việc đã xong</div>
-          <h3 className="hn-title">Xong hết việc hôm nay.</h3>
+          <h3 className="hn-title">Bạn đã thả hết xuống hồ.</h3>
           <div className="hn-actions hn-end">
             <Button icon="moon" onClick={a.close}>
               Khép lại hôm nay
@@ -325,33 +336,23 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
           </>
         );
       }
-      const live = isLive(c, m.now);
-      const p = live ? Math.min(100, Math.max(0, ((m.now - (c.start as number)) / c.duration) * 100)) : 0;
-      const left = live ? (c.start as number) + c.duration - m.now : 0;
+      // việc đang tới giờ thì mời tập trung; việc chưa tới giờ mà mở ra thì thường là để đánh dấu xong
+      const vao = Boolean(m.session) || isLive(c, m.now);
+      const focus = (
+        <Button key="f" variant={vao ? undefined : 'text'} className={vao ? undefined : 'hn-text'} data-tour="tap-trung" onClick={() => a.focus(c)}>
+          {m.session ? 'Về phiên' : 'Tập trung'}
+        </Button>
+      );
+      const done = (
+        <Button key="d" ref={doneRef} variant={vao ? 'text' : undefined} className={'hn-done' + (vao ? ' hn-text' : '')} data-tour="done" onClick={(e) => a.done(c.id, e.currentTarget)}>
+          Xong
+        </Button>
+      );
       return (
         <>
-          {/* một dòng: "Đang diễn ra · 21:00 – 22:00 · còn 43 phút", vạch tiến độ mảnh ngay dưới (không lặp chữ) */}
-          <div className={'hn-when' + (isLate(c, m.now) ? ' late' : '')}>
-            {whenOf(c, m)}
-            {live && <span className="hn-remain"> · còn {fmtHm(left)}</span>}
-          </div>
-          {live && (
-            <span className="hn-livebar" aria-hidden="true">
-              <i style={{ width: `${p.toFixed(1)}%` }} />
-            </span>
-          )}
+          <div className={'hn-when' + (isLate(c, m.now) ? ' late' : '')}>{whenOf(c, m)}</div>
           {title(c)}
-          <div className="hn-actions">
-            <Button icon="focusPlay" data-tour="tap-trung" onClick={() => a.focus(c)}>
-              {m.session ? 'Về phiên' : 'Tập trung'}
-            </Button>
-            <button ref={doneRef} type="button" className="hn-text hn-done" data-tour="done" onClick={(e) => a.done(c.id, e.currentTarget)}>
-              <span className="hn-donechk">
-                <Icon name="check" />
-              </span>
-              Hoàn thành
-            </button>
-          </div>
+          <div className="hn-actions">{vao ? [focus, done] : [done, focus]}</div>
         </>
       );
     }

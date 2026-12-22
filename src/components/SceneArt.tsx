@@ -23,9 +23,9 @@ function Pic({ canh, hieu }: { canh: Canh; hieu?: 'in' | 'out' }) {
  * Nền cho mọi trang trừ Hôm nay: tranh của cảnh đang dùng (chỉ tải một tranh, 900 hoặc 1600 theo độ rộng màn)
  * và lớp phủ .sa-shade: tranh rõ ở trên, dịu dần xuống vùng nội dung.
  * Đổi cảnh thì tranh mới hiện dần đè lên tranh cũ; bật giảm chuyển động thì đổi ngay, không hiệu ứng.
- * `variant`: 'today' là bố cục Hôm nay (chữ ở bên trái trên lớp phủ ngang, tranh ghim phải), 'chao' là màn Chào lần đầu (tranh phủ kín, neo đáy).
+ * `variant`: 'chao' là màn Chào lần đầu (tranh phủ kín, neo đáy).
  */
-export function SceneArt({ canh, variant }: { canh: Canh; variant?: 'today' | 'chao' }) {
+export function SceneArt({ canh, variant }: { canh: Canh; variant?: 'chao' }) {
   const [st, setSt] = useState<{ cur: Canh; prev: Canh | null }>({ cur: canh, prev: null });
   if (st.cur !== canh) setSt({ cur: canh, prev: giamChuyenDong() ? null : st.cur });
 

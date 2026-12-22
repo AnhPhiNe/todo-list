@@ -145,7 +145,7 @@ export function stateOf(input: TodayInput): TodayResult {
   } else if (late.length) {
     key = 'tre';
     chosen = late[0];
-  } else if (load.over && !keepPlan && open.length && open[0].start !== undefined && now < open[0].start) {
+  } else if (load.over && !keepPlan && !doneCount && open.length && open[0].start !== undefined && now < open[0].start) {
     key = 'qua-tai';
     chosen = base;
   } else if (!total) {

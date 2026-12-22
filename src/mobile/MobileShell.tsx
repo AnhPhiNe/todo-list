@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { SceneArt } from '../components/SceneArt';
+import { LakeScene } from '../components/ho/LakeScene';
 import { SceneFx } from '../components/SceneFx';
 import { LakeRipple } from '../components/LakeRipple';
 import { useTodayUi } from '../store/todayUi';
@@ -219,11 +220,11 @@ export function MobileShell() {
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className="m-stage m-stage--work">
-        <SceneArt canh={canh} variant={chao ? 'chao' : isToday ? 'today' : undefined} />
+        {isToday && !chao ? <LakeScene canh={canh} /> : <SceneArt canh={canh} variant={chao ? 'chao' : undefined} />}
         {!chao && <LakeRipple />}
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}
         {!chao && !isToday && !pathname.startsWith('/tap-trung') && <div className="m-topfade" aria-hidden="true" />}
-        <SceneFx canh={canh} variant={isToday && !chao ? 'today' : 'page'} />
+        {(!isToday || chao) && <SceneFx canh={canh} variant="page" />}
         {!chao && (
           <header className="m-head">
             <div className="m-head-logo">

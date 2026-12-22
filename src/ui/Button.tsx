@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/icons';
 
@@ -9,6 +9,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** biểu tượng đứng trước chữ */
   icon?: IconName;
   children?: ReactNode;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /**

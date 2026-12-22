@@ -74,13 +74,13 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.journal).toEqual([saved]);
     expect(getDrafts()[date]).toEqual(draft);
   });
-  it('gieo việc đầu tiên ngay trong Hôm nay và giữ Tab trong bảng thêm việc', async () => {
+  it('thêm việc từ thanh dưới ở Hôm nay còn trống và giữ Tab trong bảng thêm việc', async () => {
     // giữa ngày: sau 22:00 Hôm nay chuyển sang trạng thái khuya và không hiện khối việc
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(new Date().setHours(10, 30, 0, 0)));
     useStore.setState({ data: emptyData() });
     await renderMobile();
-    const trigger = screen.getByRole('button', { name: 'Thêm việc đầu tiên' });
+    const trigger = screen.getByRole('button', { name: /^Thêm việc nhanh/ });
     trigger.focus();
     fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Thêm việc' });
@@ -99,7 +99,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     // bảng không đóng sau khi thêm (để thêm tiếp); đóng rồi mới thấy việc trên trang
     fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
     expect(screen.getByRole('button', { name: 'Sửa việc Ôn đề' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     expect(useStore.getState().data.tasks[0].status).toBe('done');
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
     expect(useStore.getState().data.tasks[0].status).toBe('scheduled');
@@ -224,14 +224,12 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.getByRole('dialog', { name: 'Cài đặt' })).toBeInTheDocument();
   });
 
-  it('Hôm nay mobile: tab đang chọn có aria-current, đầu trang có Đổi cảnh, Tìm, Ngắm cảnh, thói quen là một cụm nút mở bảng (không tưới nhầm)', async () => {
+  it('Hôm nay mobile: tab đang chọn có aria-current, đầu trang có Đổi cảnh, Tìm, Ngắm cảnh, thói quen là một nút mở bảng (không tưới nhầm)', async () => {
     await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
     for (const n of ['Đổi cảnh', 'Ngắm cảnh', 'Trợ lý Nhịp', 'Tài khoản và cài đặt']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
-    // bốn nụ sát nhau không đủ chỗ cho vùng chạm 44px: cả cụm là một nút mở bảng, không có nút tưới lẻ
-    expect(document.querySelectorAll('.hn-sprig')).toHaveLength(0);
-    expect(document.querySelector('.hn-buds')?.tagName).toBe('BUTTON');
+    expect(screen.getByRole('button', { name: /^Thói quen: \d trên \d đã xong/ })).toBeInTheDocument();
   });
 
   it('Ngắm cảnh ẩn thanh dưới và đầu trang, Hiện lại đưa mọi thứ về', async () => {
@@ -273,8 +271,8 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(new Date().setHours(10, 30, 0, 0)));
     await renderMobile('/hom-nay');
-    expect(screen.getByRole('button', { name: 'Hoàn thành' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành' }));
+    expect(screen.getByRole('button', { name: 'Xong' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     expect(useStore.getState().data.tasks.some((t) => t.status === 'done' && t.doneAt === today())).toBe(true);
   });
 

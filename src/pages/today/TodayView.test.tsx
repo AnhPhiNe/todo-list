@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { emptyData } from '../../store/seed';
 import { useStore } from '../../store/store';
 import type { Habit, Task } from '../../store/types';
@@ -55,29 +56,23 @@ describe('Hôm nay · bảng Thói quen ngay trên trang', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/thoi-quen?them=1');
   });
 
-  it('"+n" khi có hơn 4 thói quen mở bảng; chưa có thói quen thì bảng mời thêm', () => {
-    load({ habits: ['a', 'b', 'c', 'd', 'e'].map((x) => habit({ id: x, name: 'TQ ' + x })) });
-    const { unmount } = mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 3 thói quen' }));
-    expect(screen.getByRole('dialog', { name: 'Thói quen' })).toBeInTheDocument();
-    unmount();
+  it('chưa có thói quen: "Thêm thói quen" mở bảng mời thêm', () => {
     load({});
     mount();
-    fireEvent.click(screen.getByRole('button', { name: /Thêm thói quen/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm thói quen' }));
     expect(screen.getByRole('dialog', { name: 'Thói quen' })).toHaveTextContent('Thêm điều bạn muốn làm đều đặn.');
   });
 
-  it('điện thoại: cả cụm nụ là một nút (không có nút tưới lẻ nhỏ hơn 44px)', () => {
+  it('điện thoại: một nút "0/2 thói quen" mở bảng, chạm không tưới nhầm', () => {
     load({ habits: [habit(), habit({ id: 'h2', name: 'Uống nước' })] });
     mount(true);
-    expect(document.querySelectorAll('.hn-sprig')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /^Thói quen: 0 trên 2 đã xong/ }));
     expect(data().habits.every((h) => !h.log[DAY])).toBe(true);
     expect(screen.getByRole('dialog', { name: 'Thói quen' })).toBeInTheDocument();
   });
 });
 
-describe('Hôm nay · "N việc đã lỡ ›" và nút Hoàn thành', () => {
+describe('Hôm nay · "N việc đã lỡ ›" và nút Xong', () => {
   it('"N việc đã lỡ ›" mở danh sách có nhóm Đã lỡ đứng đầu kèm Xếp lại; việc còn lại ở nhóm dưới', () => {
     load({ tasks: [task({ id: 'a', title: 'Họp nhóm', start: 780 }), task({ id: 'b', title: 'Luyện nghe', start: 830 }), task({ id: 'c', title: 'Đọc sách', start: 1200 })] });
     mount();
@@ -100,12 +95,18 @@ describe('Hôm nay · "N việc đã lỡ ›" và nút Hoàn thành', () => {
     expect(within(dlg).getByText('Đọc sách')).toBeInTheDocument();
   });
 
-  it('nút Hoàn thành là vòng tròn rỗng (tích chỉ hiện khi rê nhờ CSS) và bấm là hoàn thành', () => {
+  it('việc đang tới giờ: Tập trung là nút chính, Xong đứng sau; bấm Xong là hoàn thành', () => {
     load({ tasks: [task({ id: 'a', title: 'Đang làm', start: 880, duration: 60 })] });
     mount();
-    const b = screen.getByRole('button', { name: /Hoàn thành/ });
-    expect(b.querySelector('.hn-donechk')).not.toBeNull();
-    fireEvent.click(b);
+    expect(screen.getByRole('button', { name: 'Tập trung' })).toHaveClass('u-btn--primary');
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
+    expect(data().tasks[0].status).toBe('done');
+  });
+
+  it('việc đã lỡ: có "Đã xong" ngay cạnh Xếp lại', () => {
+    load({ tasks: [task({ id: 'a', title: 'Họp nhóm', start: 780 })] });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Đã xong' }));
     expect(data().tasks[0].status).toBe('done');
   });
 });
@@ -126,17 +127,17 @@ describe('Hôm nay (điện thoại) · Khép lại hôm nay gọn', () => {
 });
 
 describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
-  it('bấm Hoàn thành: việc kế tiếp nổi lên, thanh "Xong · tên việc  Hoàn tác" thay thông báo, chặn chạm lặp, Hoàn tác trả lại', () => {
+  it('bấm Xong: việc kế tiếp nổi lên, thanh "Xong · tên việc  Hoàn tác" thay thông báo, chặn chạm lặp, Hoàn tác trả lại', () => {
     load({ tasks: [task({ id: 'a', title: 'Việc một', start: 880, duration: 60 }), task({ id: 'b', title: 'Việc hai', start: 1000 })] });
     mount();
-    fireEvent.click(screen.getByRole('button', { name: /Hoàn thành/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Xong$/ }));
     expect(data().tasks.find((t) => t.id === 'a')?.status).toBe('done');
     expect(useStore.getState().toast).toBeNull();
     const bar = screen.getByRole('status');
     expect(bar).toHaveTextContent('Xong·Việc một');
     expect(screen.getByRole('button', { name: 'Sửa việc Việc hai' })).toBeInTheDocument();
-    // nút Hoàn thành của việc mới nằm đúng chỗ ngón tay: chạm lặp trong 0,7 giây bị bỏ qua
-    fireEvent.click(screen.getAllByRole('button', { name: /Hoàn thành/ })[0]);
+    // nút Xong của việc mới nằm đúng chỗ ngón tay: chạm lặp trong 0,7 giây bị bỏ qua
+    fireEvent.click(screen.getAllByRole('button', { name: /^Xong$/ })[0]);
     expect(data().tasks.find((t) => t.id === 'b')?.status).toBe('scheduled');
     fireEvent.click(within(bar).getByRole('button', { name: /Hoàn tác/ }));
     expect(data().tasks.find((t) => t.id === 'a')?.status).toBe('scheduled');
@@ -148,33 +149,34 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     vi.setSystemTime(new Date(2026, 11, 13, 15, 0));
     load({ tasks: [task({ id: 'a', title: 'Việc một', start: 880, duration: 60 })] });
     mount();
-    fireEvent.click(screen.getByRole('button', { name: /Hoàn thành/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Xong$/ }));
     expect(screen.getByRole('status')).toBeInTheDocument();
     act(() => void vi.advanceTimersByTime(6100));
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('việc cuối ngày: "6/6 việc đã xong", "Xong hết việc hôm nay.", Khép lại hôm nay rồi hiện số đốm', () => {
+  it('xong hết: câu lớn nói phần còn lại là của bạn, rồi Khép lại hôm nay', () => {
     load({ tasks: [1, 2, 3].map((i) => task({ id: 'k' + i, title: 'Việc ' + i, start: 300 + i * 60, status: 'done' })) });
     mount();
-    expect(screen.getByRole('heading', { name: 'Xong hết việc hôm nay.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hết việc rồi. Phần còn lại là của bạn.');
     expect(screen.getByText('3/3 việc đã xong')).toBeInTheDocument();
-    expect(document.querySelectorAll('.hn-lake i.on')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Khép lại hôm nay' }));
-    expect(screen.getByRole('heading', { name: /Hôm nay hồ sáng 3\s+đốm\./ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Hôm nay bạn thả 3\s+việc xuống hồ\./ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sang ngày mai/ })).toBeInTheDocument();
   });
 
-  it('đốm sáng tối đa 6', () => {
-    load({ tasks: Array.from({ length: 8 }, (_, i) => task({ id: 'k' + i, title: 'Việc ' + i, start: 300 + i * 30, status: 'done' })) });
+  it('màn trống: viết một việc rồi Thả xuống hồ', () => {
+    load({});
     mount();
-    expect(document.querySelectorAll('.hn-lake i.on')).toHaveLength(6);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Việc đầu tiên' }), { target: { value: 'Gọi cho mẹ 20h' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thả xuống hồ' }));
+    expect(data().tasks[0]).toMatchObject({ title: 'Gọi cho mẹ', status: 'scheduled', date: DAY, start: 1200 });
   });
 
   it('Hôm nay còn trống: chạm một gợi ý thêm việc ngay, có Hoàn tác', () => {
     load({});
     mount();
-    expect(screen.getByRole('heading', { name: 'Hôm nay còn trống.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Hồ đang lặng\./ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Đi bộ 15 phút/ }));
     expect(data().tasks).toHaveLength(1);
     expect(data().tasks[0]).toMatchObject({ title: 'Đi bộ', duration: 15, status: 'scheduled', date: DAY });
@@ -188,5 +190,34 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     expect(screen.getByRole('heading', { name: '2 việc chưa có giờ.' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xếp vào hôm nay' }));
     expect(data().tasks.every((t) => t.status === 'scheduled' && t.date === DAY && typeof t.start === 'number' && (t.start as number) >= 900)).toBe(true);
+  });
+});
+
+describe('Hôm nay · hồ sen', () => {
+  const three = () => [task({ id: 'a', title: 'Báo cáo', start: 960 }), task({ id: 'b', title: 'Đọc sách', start: 1200 }), task({ id: 'c', title: 'Đã làm', start: 600, status: 'done' as const })];
+
+  it('ghi việc của hôm nay cho lớp cảnh, rời trang thì xóa', () => {
+    load({ tasks: three() });
+    const { unmount } = mount();
+    const f = useHoFeed.getState().feed!;
+    expect(f.tasks.map((t) => [t.id, t.done])).toEqual([['c', true], ['a', false], ['b', false]]);
+    expect(f.sel).toBe('a');
+    unmount();
+    expect(useHoFeed.getState().feed).toBeNull();
+  });
+
+  it('chạm một bông: việc đó lên khối chính; xong rồi thì trở về việc kế tiếp', () => {
+    load({ tasks: three() });
+    mount();
+    // bộ vẽ hồ báo vị trí thì nút mới hiện
+    act(() => hoBus.onFrame!([{ id: 'b', x: 10, y: 20, w: 60, h: 50, show: true }], { n: 2, x: 1, y: 2 }));
+    expect(screen.getByRole('button', { name: 'và 2 việc nữa' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn việc Đọc sách' }));
+    expect(screen.getByRole('button', { name: 'Sửa việc Đọc sách' })).toBeInTheDocument();
+    expect(useHoFeed.getState().feed!.sel).toBe('b');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Còn hai bông sen. Cứ thong thả.');
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
+    expect(data().tasks.find((t) => t.id === 'b')?.status).toBe('done');
+    expect(screen.getByRole('button', { name: 'Sửa việc Báo cáo' })).toBeInTheDocument();
   });
 });

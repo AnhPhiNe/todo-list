@@ -1,0 +1,925 @@
+import type { HieuUng } from '../../lib/canh';
+import type { HoFeed, HoHit, HoTask } from './feed';
+import { CANH, FULL, MAN, VAT_F, VAT_V } from './shaders';
+
+/**
+ * Bộ vẽ hồ (WebGL2) cho trang Hôm nay. Ba bước mỗi khung: cảnh vào khung nhỏ, phóng lên màn, rồi hoa/thuyền/vịt đúng độ nét màn hình.
+ * Máy chậm chỉ hạ độ nét của nền, hoa luôn nét. Đứng yên thì 30 khung/giây, đang có chuyển động thì theo màn hình.
+ * Mức hiệu ứng "tắt" hoặc giảm chuyển động: không có vòng lặp, chỉ vẽ lại khi dữ liệu đổi.
+ * Toạ độ của vật tính theo tranh: x, y từ 0 đến 1; `s` là cỡ ô vẽ theo chiều cao tranh.
+ */
+const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const cl = (x: number, a = 0, b = 1) => min(b, max(a, x));
+const ss = (a: number, b: number, v: number) => {
+  const x = cl((v - a) / (b - a));
+  return x * x * (3 - 2 * x);
+};
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+type Tranh = 'dawn' | 'day' | 'sunset' | 'night' | 'rain';
+type Troi = Exclude<Tranh, 'rain'>;
+type Trong = Record<Troi, number>;
+const STOP: ReadonlyArray<readonly [number, Troi]> = [[0, 'night'], [4.3, 'night'], [5.7, 'dawn'], [6.9, 'dawn'], [8.6, 'day'], [15.6, 'day'], [17.2, 'sunset'], [18.3, 'sunset'], [19.6, 'night'], [24, 'night']];
+
+/** Hai tranh đang hòa vào nhau ở giờ `h` và tỉ lệ của tranh sau. */
+export function capTranh(h: number): [Troi, Troi, number] {
+  const x = cl(h, 0, 24);
+  for (let i = 1; i < STOP.length; i++) {
+    const [a, ta] = STOP[i - 1]!;
+    const [b, tb] = STOP[i]!;
+    if (x <= b) return [ta, tb, ta === tb ? 0 : (x - a) / (b - a)];
+  }
+  return ['night', 'night', 0];
+}
+const trongSo = (h: number): Trong => {
+  const [a, b, m] = capTranh(h);
+  const o: Trong = { dawn: 0, day: 0, sunset: 0, night: 0 };
+  o[a] += 1 - m;
+  o[b] += m;
+  return o;
+};
+
+/** Tranh nằm ở đâu trên màn. Màn dọc: tranh cao 88,5% màn, canh vào nhà bên hồ; màn ngang: phủ kín, canh phải. */
+export function oTranh(vw: number, vh: number) {
+  const doc = vw / vh < 0.8;
+  const h = doc ? vh * 0.885 : max(vw / 1.6, vh) * 1.025;
+  const w = h * 1.6;
+  return { x: doc ? vw / 2 - w * 0.715 : (vw - w) * 0.88, y: doc ? 0 : (vh - h) * 0.62, w, h };
+}
+
+type RGB = [number, number, number];
+const AMB: Record<Tranh, [RGB, RGB]> = {
+  dawn: [[0.94, 0.8, 0.9], [1.05, 0.74, 0.58]],
+  day: [[1, 1.04, 1.08], [1.25, 1.16, 0.98]],
+  sunset: [[0.66, 0.44, 0.6], [1.8, 0.86, 0.48]],
+  night: [[0.24, 0.27, 0.56], [0.62, 0.7, 1.05]],
+  rain: [[0.7, 0.84, 0.84], [0.22, 0.26, 0.26]],
+};
+
+/* chỗ của từng bông: [ngang trong vùng nước nhìn thấy, dọc theo tranh, cỡ] */
+type Cho = readonly [number, number, number];
+const CHO: Cho[] = [[0.56, 0.8, 0.236], [0.755, 0.764, 0.174], [0.395, 0.742, 0.146], [0.885, 0.722, 0.114], [0.65, 0.703, 0.09]];
+const CHO_DT: Cho[] = [[0.47, 0.8, 0.23], [0.79, 0.754, 0.158], [0.19, 0.74, 0.14], [0.56, 0.71, 0.1], [0.33, 0.693, 0.076]];
+const CHO_THAP: Cho[] = [[0.47, 0.776, 0.19], [0.8, 0.74, 0.14], [0.18, 0.728, 0.126], [0.56, 0.703, 0.092], [0.33, 0.689, 0.07]];
+const LAC: Cho[] = [[0.9, 0.812, 0.166], [0.49, 0.79, 0.18]];
+const LAC_DT: Cho[] = [[0.2, 0.762, 0.158], [0.52, 0.8, 0.184]];
+const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
+const LA: ReadonlyArray<readonly [number, number, number, number]> = [[0.42, 0.72, 0.06, 1], [0.9, 0.79, 0.1, -1], [0.95, 0.742, 0.07, 1], [0.2, 0.726, 0.058, -1]];
+const BAY = [0.6, 0.55, 0.665, 0.7, 0.57, 0.63, 0.535];
+const BAY_DT = [0.34, 0.14, 0.52, 0.24, 0.44, 0.1, 0.6];
+const CO_BAY = [0.09, 0.058, 0.074, 0.05, 0.098, 0.054, 0.066];
+/** số bông hiện rõ; nhiều hơn thì thành nụ nhỏ ở xa */
+const GAN = 5;
+
+type Khoa = 'x' | 'y' | 's' | 'op' | 'lit' | 'al' | 'tilt';
+type Em = (t: number) => number;
+const io: Em = (t) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
+const ra: Em = (t) => 1 - (1 - t) ** 3;
+interface Tw { a: number; b: number; t0: number; d: number; e: Em }
+
+interface Bong {
+  id: string;
+  x: number;
+  y: number;
+  s: number;
+  /** độ nở 0..1 */
+  op: number;
+  lit: number;
+  al: number;
+  tilt: number;
+  fly: boolean;
+  ph: number;
+  i: number;
+  data: HoTask;
+  xa: boolean;
+  /** đang trôi đi sau khi xong */
+  di: number;
+  bo: boolean;
+  tw: Partial<Record<Khoa, Tw>>;
+}
+
+export interface HoOpts {
+  level: HieuUng;
+  /** mép trái của vùng nhìn thấy (chừa thanh bên trên máy tính) */
+  left: () => number;
+  pha: number;
+  onFrame: (hits: HoHit[], more: { n: number; x: number; y: number } | null) => void;
+  onReady: () => void;
+  onLost: () => void;
+}
+
+export interface Ho {
+  feed: (f: HoFeed | null) => void;
+  canh: (h: number, rain: boolean) => void;
+  level: (v: HieuUng) => void;
+  pause: (v: boolean) => void;
+  poke: (x: number, y: number, move: boolean) => void;
+  /** màn mở đầu: sương tan, cảnh lùi ra, từng bông nở */
+  moDau: () => void;
+  destroy: () => void;
+}
+
+interface Prog { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
+
+export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts): Ho | null {
+  const g0 = cv.getContext('webgl2', { alpha: false, antialias: false });
+  const f0 = fc.getContext('2d');
+  if (!g0 || !f0) return null;
+  const gl = g0;
+  const fg = f0;
+  const giam = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let level = opts.level;
+  const tinh = () => giam || level === 'off';
+
+  let VW = innerWidth;
+  let VH = innerHeight;
+  let map = { x: 0, y: 0, w: 1, h: 1 };
+  const nar = () => VW <= 900;
+  const S = { h: 12, rain: 0, zoom: 1, mist: 0, gust: 0, px: 0, py: 0 };
+  let doi: { tu: number; m: number } | null = null; // đổi hẳn sang cảnh khác (chọn tay): hòa thẳng, không tua qua cả ngày
+  let T = 0;
+  let coCanh = false;
+  let bongs: Bong[] = [];
+  let sel: string | null = null;
+  let phien = false;
+  let lanDau = true;
+  let choMo = false;
+  let song = 0; // còn chuyển động tới thời điểm này (ms) thì chạy đủ khung
+  const tro = [0, 0];
+
+  const mapping = () => {
+    const o = oTranh(VW, VH);
+    const z = S.zoom;
+    map = { x: o.x + o.w * 0.72 * (1 - z), y: o.y + o.h * 0.6 * (1 - z), w: o.w * z, h: o.h * z };
+    if (z > 1) {
+      map.x = min(0, max(VW - map.w, map.x));
+      map.y = min(0, map.y);
+    }
+  };
+  const sau = (y: number) => 0.14 + 0.5 * cl((y - 0.641) / 0.2, 0, 1.6) ** 0.8;
+  const toPx = (x: number, y: number, d = sau(y)): [number, number] => [map.x + (x - S.px * (d - 0.12)) * map.w, map.y + (y - S.py * (d - 0.12)) * map.h];
+  const sx = (f: number) => {
+    const o = oTranh(VW, VH);
+    const l = max(0, (opts.left() - o.x) / o.w);
+    const r = min(1, (VW - o.x) / o.w);
+    return l + (r - l) * f;
+  };
+
+  /* ---------- gợn nước, chuyển động ---------- */
+  const rip = Array.from({ length: 8 }, () => [0, 0, -99]);
+  let ri = 0;
+  const gon = (x: number, y: number) => {
+    if (!tinh()) rip[ri++ % 8] = [x, y, T];
+  };
+  const hen: Array<{ t: number; f: () => void }> = [];
+  const sauDo = (d: number, f: () => void) => (tinh() ? f() : void hen.push({ t: T + d, f }));
+  const tw = (o: Bong, k: Khoa, b: number, d: number, delay = 0, e: Em = io) => {
+    if (tinh() || d <= 0) {
+      delete o.tw[k];
+      o[k] = b;
+      return;
+    }
+    o.tw[k] = { a: NaN, b, t0: T + delay, d, e };
+  };
+  const tien = () => {
+    let con = false;
+    for (const o of bongs)
+      for (const k of Object.keys(o.tw) as Khoa[]) {
+        const w = o.tw[k]!;
+        con = true;
+        if (T < w.t0) continue;
+        if (Number.isNaN(w.a)) w.a = o[k];
+        const t = cl((T - w.t0) / w.d);
+        o[k] = lerp(w.a, w.b, w.e(t));
+        if (t >= 1) delete o.tw[k];
+      }
+    for (let i = hen.length; i--; )
+      if (T >= hen[i]!.t) hen.splice(i, 1)[0]!.f();
+    bongs = bongs.filter((o) => !(o.bo && o.al < 0.02 && !o.tw.al));
+    return con || hen.length > 0;
+  };
+
+  /* ---------- xếp chỗ ---------- */
+  const no = (o: Bong) => (o.data.done || o.id === sel || o.data.live !== undefined ? 1 : o.data.late ? 0.62 : o.data.t === undefined ? 0.35 : cl(0.86 - (o.data.t - S.h) / 6.5, 0.02, 0.86));
+  const sang = (o: Bong) => (o.data.done ? 1 : phien && o.id === sel ? 0.85 : o.data.live !== undefined ? 0.3 + 0.55 * o.data.live : 0);
+  const dem = () => S.h >= 18 || S.h < 4.5;
+  const xep = (d: number) => {
+    const cho = bongs.filter((o) => !o.bo && !o.data.done);
+    const lac = cho.filter((o) => o.data.late).slice(0, 2);
+    const thuong = cho.filter((o) => !lac.includes(o)).sort((a, b) => Number(b.id === sel) - Number(a.id === sel));
+    const C = VH < 700 && nar() ? CHO_THAP : nar() ? CHO_DT : CHO;
+    const ids = thuong.map((_, k) => (lac.length ? [1, 3, 4, 5, 6, 7, 8][k] ?? k + 2 : k));
+    // bông đang trên mặt nước giữ thứ tự trái sang phải, để không bơi cắt mặt nhau
+    if (d > 0.1) {
+      const gan = ids.map((_, j) => j).filter((j) => j >= (lac.length ? 0 : 1) && ids[j]! < GAN && !thuong[j]!.xa);
+      const q = gan.map((j) => ids[j]!).sort((a, b) => C[a]![0] - C[b]![0]);
+      [...gan].sort((a, b) => thuong[a]!.x - thuong[b]!.x).forEach((j, i) => (ids[j] = q[i]!));
+    }
+    const den = (o: Bong, x: number, y: number, s: number, tilt = 0) => {
+      tw(o, 'x', x, d);
+      tw(o, 'y', y, d);
+      tw(o, 's', s, d);
+      tw(o, 'tilt', tilt, d);
+    };
+    thuong.forEach((o, j) => {
+      const k = ids[j]!;
+      o.xa = k >= GAN;
+      o.fly = false;
+      if (!o.xa) {
+        const [a, y, s] = C[k]!;
+        den(o, sx(a), y, s);
+        tw(o, 'op', no(o), d);
+      } else {
+        const q = (k - GAN) % 9;
+        den(o, sx((nar() ? 0.06 : 0.05) + q * (nar() ? 0.075 : 0.042) + ((q * 7) % 3) * 0.008), 0.662 + ((q * 5) % 4) * 0.0065, 0.036 + ((q * 5) % 4) * 0.005);
+        tw(o, 'op', 0, d);
+      }
+      tw(o, 'lit', sang(o), 1.2);
+    });
+    lac.forEach((o, k) => {
+      const [a, y, s] = (nar() ? LAC_DT : LAC)[k]!;
+      o.xa = false;
+      o.fly = false;
+      den(o, sx(a), y, s, k ? -0.13 : 0.17);
+      tw(o, 'op', no(o), d);
+      tw(o, 'lit', sang(o), 1.2);
+    });
+    const xong = bongs.filter((o) => !o.bo && o.data.done);
+    const bay = xong.length > 0 && !cho.length && dem() && S.rain < 0.5;
+    xong.forEach((o, k) => {
+      if (T < o.di) return;
+      if (bay && k < 7) {
+        const n = nar();
+        const yy = (n ? 0.35 : 0.14) + ((k * 3) % 7) * (n ? 0.03 : 0.052);
+        if (!o.fly) {
+          if (!tinh()) gon(o.x, o.y);
+          o.fly = true;
+        }
+        const dd = tinh() ? 0 : 9;
+        const tre = k * 0.5;
+        tw(o, 'x', sx((n ? BAY_DT : BAY)[k]!), dd, tre, ra);
+        tw(o, 'y', yy, dd, tre, ra);
+        tw(o, 's', CO_BAY[k]!, dd, tre, ra);
+        tw(o, 'tilt', 0, 1);
+      } else {
+        const [a, y, s] = XA[k % XA.length]!;
+        o.fly = false;
+        den(o, 0.709 + a, y, s);
+      }
+      tw(o, 'op', 1, d);
+      tw(o, 'lit', 1, 1.2);
+    });
+  };
+
+  const nhan = (f: HoFeed | null) => {
+    if (!f) {
+      for (const o of bongs) {
+        o.bo = true;
+        tw(o, 'al', 0, 0.5);
+      }
+      if (tinh()) bongs = [];
+      lanDau = true;
+      sel = null;
+      return;
+    }
+    song = performance.now() + 9000;
+    const cu = new Map(bongs.filter((o) => !o.bo).map((o) => [o.id, o]));
+    const truocSel = sel;
+    sel = f.sel;
+    phien = f.session;
+    const moi: Bong[] = [];
+    let vuaXong = false;
+    f.tasks.forEach((t, i) => {
+      const o = cu.get(t.id);
+      if (!o) {
+        const b: Bong = { id: t.id, x: 0.7, y: 0.7, s: 0.05, op: 0, lit: 0, al: 0, tilt: 0, fly: false, ph: i * 1.7, i, data: t, xa: false, di: 0, bo: false, tw: {} };
+        bongs.push(b);
+        moi.push(b);
+        return;
+      }
+      cu.delete(t.id);
+      const xongTruoc = o.data.done;
+      o.data = t;
+      o.i = i;
+      if (t.done && !xongTruoc && !lanDau) {
+        // vừa xong: sáng bừng, gợn sóng, rồi trôi về phía ánh trăng
+        vuaXong = true;
+        const k = f.tasks.filter((q) => q.done).length - 1;
+        const [a, y, s] = XA[k % XA.length]!;
+        o.di = T + 6.4;
+        tw(o, 'op', 1, 1);
+        tw(o, 'lit', 1.25, 1, 0, ra);
+        gon(o.x, o.y);
+        for (let j = 1; j < 6; j++) sauDo(0.4 + j * 0.9, () => gon(o.x, o.y));
+        tw(o, 'x', 0.709 + a, 6, 0.9);
+        tw(o, 'y', y, 6, 0.9);
+        tw(o, 's', s, 6, 0.9);
+        tw(o, 'tilt', 0, 2, 0.9);
+        const [X, Y] = toPx(o.x, o.y);
+        if (S.rain < 0.5) hoaRoi(X, Y - o.s * map.h * 0.2, 8);
+        sauDo(6.5, () => xep(3));
+      }
+      if (!t.done && xongTruoc) o.di = 0;
+    });
+    for (const o of cu.values()) {
+      o.bo = true;
+      tw(o, 'al', 0, 0.9);
+      tw(o, 's', o.s * 0.6, 0.9);
+    }
+    if (lanDau) {
+      lanDau = false;
+      Object.assign(vit, { x: sx(0.12), y: 0.674 });
+      xep(0);
+      noRa(choMo ? 0.9 : 0.05, choMo ? 0.38 : 0.12);
+      choMo = false;
+    } else {
+      if (moi.length) {
+        for (const o of moi) o.al = tinh() ? 1 : 0;
+        xep(vuaXong ? 0 : 2.4);
+        for (const [j, o] of moi.entries()) {
+          // đèn mới chạm nước từ phía bờ gần
+          const dich = { x: o.tw.x?.b ?? o.x, y: o.tw.y?.b ?? o.y, s: o.tw.s?.b ?? o.s };
+          o.x = dich.x;
+          o.y = min(0.86, dich.y + 0.05);
+          o.s = dich.s * 1.1;
+          tw(o, 'al', 1, 0.6, j * 0.15);
+          tw(o, 'y', dich.y, 1.5, j * 0.15, ra);
+          tw(o, 's', dich.s, 1.5, j * 0.15, ra);
+          sauDo(0.6 + j * 0.15, () => gon(o.x, o.y));
+        }
+      } else if (vuaXong) sauDo(1.6, () => xep(3.6));
+      else xep(truocSel === sel ? 2.2 : 2);
+    }
+    veNgay();
+  };
+  /** từng bông nở ra: nhỏ và khép, rồi lớn và mở */
+  const noRa = (t0: number, cach: number) => {
+    const A = bongs.filter((o) => !o.data.done).sort((a, b) => b.s - a.s);
+    const Z = bongs.filter((o) => o.data.done);
+    if (tinh()) {
+      for (const o of bongs) o.al = 1;
+      return;
+    }
+    A.forEach((o, i) => {
+      const { s, op, lit } = o;
+      const t = t0 + min(i, 8) * cach;
+      o.al = 0;
+      o.op = 0;
+      o.lit = 0;
+      o.s = s * 0.35;
+      tw(o, 'al', 1, 0.7, t);
+      tw(o, 's', s, 1.8, t, ra);
+      tw(o, 'op', op, 2.4, t + 0.3);
+      if (lit) tw(o, 'lit', lit, 2, t + 0.9);
+      if (i < GAN) sauDo(t + 0.2, () => gon(o.x, o.y));
+    });
+    Z.forEach((o, i) => {
+      o.al = 0;
+      tw(o, 'al', 1, 1.2, t0 + 0.4 + i * 0.12);
+    });
+    song = performance.now() + 9000;
+  };
+
+  /* ---------- vịt ---------- */
+  const vit = { x: 0.6, y: 0.74, s: 0.08, dir: -1, tx: 0.6, ty: 0.74, t: 0 };
+  const boi = (dt: number) => {
+    if ((vit.t -= dt) < 0 || hypot(vit.tx - vit.x, vit.ty - vit.y) < 0.004) {
+      vit.t = rnd(9, 16);
+      vit.tx = sx(rnd(0.06, 0.94));
+      vit.ty = rnd(0.71, 0.738);
+    }
+    const dx = vit.tx - vit.x;
+    if (abs(dx) > 0.002) vit.dir = dx > 0 ? 1 : -1;
+    vit.x += cl(dx, -1, 1) * min(1, dt * 0.18);
+    // gặp bông lớn thì lách ra phía sau, không chui vào giữa hoa
+    let ty = vit.ty;
+    for (const o of bongs) if (!o.fly && o.s > 0.1 && abs(o.x - vit.x) < o.s * 0.42 + 0.02) ty = min(ty, max(0.672, o.y - o.s * 0.52));
+    vit.y += (ty - vit.y) * dt * 0.5;
+    vit.s = 0.058 + 0.075 * cl((vit.y - 0.7) / 0.11);
+    if (Math.random() < dt * 0.4) gon(vit.x, vit.y);
+  };
+
+  /* ---------- lớp 2D: cánh hoa, đom đóm, chim, mưa ---------- */
+  const PT = Array.from({ length: 22 }, () => ({ x: rnd(-0.1, 1.1), y: rnd(-0.2, 1), z: rnd(0.35, 1), a: rnd(0, 6), b: rnd(0, 6), v: rnd(0.6, 1.3) }));
+  const FF = Array.from({ length: 20 }, () => ({ x: Math.random(), y: rnd(0.7, 0.97), a: rnd(0, 6), v: rnd(0.4, 1) }));
+  const RN = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: rnd(0.4, 1) }));
+  let burst: Array<{ x: number; y: number; vx: number; vy: number; a: number; b: number; z: number; l: number }> = [];
+  let chim = rnd(-0.3, 0.6);
+  function hoaRoi(x: number, y: number, n: number) {
+    if (tinh()) return;
+    for (let i = 0; i < n; i++) burst.push({ x, y, vx: rnd(-90, 130), vy: rnd(-150, 10), a: rnd(0, 6), b: rnd(0, 6), z: rnd(0.5, 1.05), l: 1 });
+  }
+  const canhHoa = (x: number, y: number, k: number, a: number, b: number, mau: string, al: number) => {
+    fg.save();
+    fg.globalAlpha = al;
+    fg.translate(x, y);
+    fg.rotate(a);
+    fg.scale(k, k * (0.25 + 0.75 * abs(cos(b))));
+    fg.fillStyle = mau;
+    fg.beginPath();
+    fg.moveTo(0, 7);
+    fg.bezierCurveTo(-8, 2, -7, -7, -1.6, -8);
+    fg.lineTo(0, -6);
+    fg.lineTo(1.6, -8);
+    fg.bezierCurveTo(7, -7, 8, 2, 0, 7);
+    fg.fill();
+    fg.restore();
+  };
+  const ve2d = (dt: number, o: Trong) => {
+    const d = min(devicePixelRatio || 1, 1.5);
+    const w = Math.round(VW * d);
+    const h = Math.round(VH * d);
+    if (fc.width !== w || fc.height !== h) {
+      fc.width = w;
+      fc.height = h;
+    }
+    fg.setTransform(d, 0, 0, d, 0, 0);
+    fg.clearRect(0, 0, VW, VH);
+    if (tinh()) return;
+    const kho = 1 - S.rain;
+    const it = level === 'light' ? 0.4 : 1;
+    const gio = 1 + S.gust * 5;
+    if (kho > 0.01) {
+      const cs = o.night > 0.5 ? ['#c98bd0', '#b678c4'] : ['#ffc4d2', '#f7a0b8', '#ffdbe2'];
+      PT.slice(0, Math.round((nar() ? 11 : 22) * it)).forEach((p, i) => {
+        p.x -= dt * 0.03 * p.v * gio * (0.7 + 0.5 * sin(T * 0.5 + p.b));
+        p.y += dt * 0.042 * p.v;
+        p.a += dt * 0.8 * p.v;
+        p.b += dt * 1.7 * p.v;
+        if (p.y > 1.05 || p.x < -0.12) {
+          const [X, Y] = toPx(rnd(0.72, 1.02), rnd(-0.05, 0.3), 0.92);
+          p.x = X / VW;
+          p.y = Y / VH;
+        }
+        canhHoa(p.x * VW, p.y * VH, p.z * (nar() ? 0.75 : 1), p.a, p.b, cs[i % cs.length]!, 0.85 * kho);
+      });
+    }
+    burst = burst.filter((p) => (p.l -= dt * 0.38) > 0);
+    for (const p of burst) {
+      p.vx *= 1 - dt * 0.9;
+      p.vy = (p.vy + dt * 70) * (1 - dt * 0.8);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.a += dt * 2;
+      p.b += dt * 3;
+      canhHoa(p.x, p.y, p.z, p.a, p.b, '#ffc1d0', min(1, p.l * 2));
+    }
+    const nf = (o.night + o.sunset * 0.55) * kho;
+    if (nf > 0.02)
+      FF.slice(0, Math.round(20 * it)).forEach((p, i) => {
+        p.x += sin(T * 0.31 * p.v + i) * dt * 0.01;
+        p.y += cos(T * 0.43 * p.v + i * 2) * dt * 0.012;
+        const X = p.x * VW;
+        const Y = p.y * VH;
+        const q = max(0, sin(T * 1.1 * p.v + p.a)) ** 2 * nf;
+        if (q < 0.02) return;
+        const r = fg.createRadialGradient(X, Y, 0, X, Y, 13);
+        r.addColorStop(0, `rgba(255,236,160,${q})`);
+        r.addColorStop(0.16, `rgba(255,214,120,${q * 0.55})`);
+        r.addColorStop(1, 'rgba(255,190,90,0)');
+        fg.fillStyle = r;
+        fg.fillRect(X - 13, Y - 13, 26, 26);
+      });
+    if (S.rain > 0.02) {
+      fg.strokeStyle = `rgba(214,232,236,${0.34 * S.rain})`;
+      fg.lineWidth = 1.1;
+      fg.beginPath();
+      for (const p of RN.slice(0, Math.round((nar() ? 46 : 90) * it))) {
+        p.y += dt * 1.5 * p.z;
+        p.x -= dt * 0.1 * p.z;
+        if (p.y > 1) {
+          p.y = -0.05;
+          p.x = Math.random() * 1.1;
+        }
+        const X = p.x * VW;
+        const Y = p.y * VH;
+        fg.moveTo(X, Y);
+        fg.lineTo(X - 1.6 * p.z, Y + 16 * p.z);
+      }
+      fg.stroke();
+    }
+    const nd = (1 - o.night) * kho;
+    if (nd > 0.3) {
+      chim += dt * 0.018;
+      if (chim > 1.3) chim = -0.4;
+      fg.strokeStyle = `rgba(38,28,62,${0.62 * nd})`;
+      fg.lineWidth = 1.5;
+      fg.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        const X = (chim + ((i * 37) % 9) * 0.012 - 0.1) * VW;
+        const Y = VH * (0.36 + 0.02 * sin(chim * 7)) + ((i * 53) % 8) * 6;
+        const f = sin(T * 5 + i) * 4;
+        const s = 5 + (i % 3);
+        fg.beginPath();
+        fg.moveTo(X - s, Y - f * 0.6);
+        fg.quadraticCurveTo(X - s * 0.4, Y - 2 - f * 0.3, X, Y);
+        fg.quadraticCurveTo(X + s * 0.4, Y - 2 - f * 0.3, X + s, Y - f * 0.6);
+        fg.stroke();
+      }
+    }
+  };
+
+  /* ---------- WebGL ---------- */
+  const TX: Record<string, WebGLTexture> = {};
+  const dangTai = new Set<string>();
+  const PR = {} as Record<'canh' | 'man' | 'vat', Prog>;
+  let fbo: WebGLFramebuffer | null = null;
+  let ftex: WebGLTexture | null = null;
+  let fw = 0;
+  let fh = 0;
+  let ready = false;
+  let huy = false;
+  let scale = min(devicePixelRatio || 1, 1.35);
+  const bind = (i: number, t: WebGLTexture | null) => {
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+  };
+  const tai = async (ten: string) => {
+    if (TX[ten] || dangTai.has(ten)) return;
+    dangTai.add(ten);
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = `/ho/${ten}.webp`;
+    try {
+      await im.decode();
+    } catch {
+      dangTai.delete(ten);
+      throw new Error(`Không tải được ${ten}`);
+    }
+    dangTai.delete(ten);
+    if (huy) return;
+    const t = gl.createTexture();
+    bind(7, t);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    TX[ten] = t;
+    if (ready) veNgay();
+  };
+  const prog = (v: string, f: string): Prog => {
+    const p = gl.createProgram();
+    for (const [k, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) {
+      const o = gl.createShader(k)!;
+      gl.shaderSource(o, s);
+      gl.compileShader(o);
+      gl.attachShader(p, o);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'shader');
+    gl.useProgram(p);
+    const u: Prog['u'] = {};
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; i < n; i++) {
+      const a = gl.getActiveUniform(p, i)!;
+      u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name);
+    }
+    ['uA', 'uB', 'uM', 'uS', 'uV'].forEach((n, i) => u[n] && gl.uniform1i(u[n], i));
+    if (u.uT0) gl.uniform1i(u.uT0, 6);
+    return { p, u };
+  };
+
+  const uL = new Float32Array(120);
+  const uP = new Float32Array(120);
+  const DPR = () => min(devicePixelRatio || 1, nar() ? 2.6 : 2);
+  const canTai = () => {
+    const [a, b] = capTranh(S.h);
+    for (const k of [a, b, ...(S.rain > 0 ? ['rain'] : [])]) void tai(k).catch(() => undefined);
+  };
+
+  const ve = (dt: number) => {
+    mapping();
+    const hits: HoHit[] = [];
+    const xaHon = { n: 0, x: 0, y: 0 };
+    for (const o of bongs) {
+      if (o.bo || o.data.done) continue;
+      const [x, y] = toPx(o.x, o.y);
+      const s = o.s * map.h;
+      if (o.xa) {
+        if (!xaHon.n) Object.assign(xaHon, { x, y });
+        xaHon.n++;
+      }
+      const w = max(48, s * 0.86);
+      hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && o.al > 0.5 });
+    }
+    opts.onFrame(hits, xaHon.n ? xaHon : null);
+
+    let [a, b, m] = capTranh(S.h) as [string, string, number];
+    let o = trongSo(S.h);
+    let sangTroi = 1;
+    let hh = S.h;
+    if (doi) {
+      const [a0, b0, m0] = capTranh(doi.tu);
+      const o0 = trongSo(doi.tu);
+      const t = io(doi.m);
+      const [a1, b1, m1] = capTranh(S.h);
+      a = m0 > 0.5 ? b0 : a0;
+      b = m1 > 0.5 ? b1 : a1;
+      m = t;
+      o = { dawn: lerp(o0.dawn, o.dawn, t), day: lerp(o0.day, o.day, t), sunset: lerp(o0.sunset, o.sunset, t), night: lerp(o0.night, o.night, t) };
+      hh = t < 0.5 ? doi.tu : S.h;
+      sangTroi = abs(2 * t - 1);
+    }
+    ve2d(dt, o);
+    if (!ready) return;
+    const D = DPR();
+    const W = Math.round(VW * D);
+    const H = Math.round(VH * D);
+    const w = Math.round(VW * scale);
+    const h = Math.round(VH * scale);
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+    }
+    if (fw !== w || fh !== h) {
+      fw = w;
+      fh = h;
+      ftex ??= gl.createTexture();
+      bind(6, ftex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ftex, 0);
+    }
+    const rn = S.rain;
+    const k = 1 - rn;
+    const co = (n: string, thay: string) => TX[n] ?? TX[thay] ?? TX.dawn ?? TX.day ?? TX.sunset ?? TX.night ?? TX.rain ?? null;
+    const A = rn > 0 ? (m > 0.5 ? b : a) : a;
+    const B = rn > 0 ? 'rain' : b;
+    bind(6, null);
+    bind(0, co(A, B));
+    bind(1, co(B, A));
+    bind(2, TX['mat-na'] ?? null);
+    bind(3, TX.sen ?? null);
+    bind(4, TX.vat ?? null);
+    const mau = (j: 0 | 1): RGB => [0, 1, 2].map((i) => lerp(o.dawn * AMB.dawn[j][i]! + o.day * AMB.day[j][i]! + o.sunset * AMB.sunset[j][i]! + o.night * AMB.night[j][i]!, AMB.rain[j][i]!, rn)) as RGB;
+    const am = mau(0);
+    const su = mau(1);
+
+    const T0 = tinh() ? 1.5 : T;
+    const vis: number[][] = [];
+    const put = (x: number, y: number, s: number, lit: number, col: number, tilt: number, al: number, dir: number, fly: number) => {
+      if (al > 0.01 && s > 0.004) vis.push([x, y, s, lit, col, tilt, al, dir, fly]);
+    };
+    const nhun = (ph: number, s: number) => (tinh() ? 0 : sin(T * 1.05 + ph) * 0.0014 * (s / 0.13) * (1 + rn));
+    const lac = (ph: number) => (tinh() ? 0 : sin(T * 0.8 + ph) * 0.022 * (1 + rn * 1.6));
+    LA.forEach(([f, y, s, d], i) => put(sx(f), y + nhun(i * 2.1, s), s, 0, 8, lac(i * 2.1), 1 - rn * 0.6, d, 0));
+    for (const q of bongs) {
+      // chập tối: sen thắp nến lần lượt; việc xong sáng hơn hẳn
+      const chap = q.fly ? 0 : (hh < 4.5 ? 1 : ss(17.6 + min(q.i, 9) * 0.045, 17.8 + min(q.i, 9) * 0.045, hh)) * 0.92 * k;
+      const lit = max(q.lit * (q.data.done && !q.fly ? lerp(1, 0.55, o.day * k) : 1), chap) * (tinh() ? 1 : 0.91 + 0.09 * sin(T * 7 + q.ph * 3) * sin(T * 3.1 + q.ph));
+      const y = q.y + (q.fly ? (tinh() ? 0 : sin(T * 0.35 + q.ph) * 0.008) : nhun(q.ph, q.s));
+      if (q.fly) put(q.x, y, q.s, lit, 7, q.tilt + lac(q.ph), q.al, 1, 1);
+      else {
+        put(q.x, y, q.s, lit, cl(q.op) * 4.98, q.tilt + lac(q.ph), q.al * k, 1, 0);
+        put(q.x, y, q.s * 0.92, lit, 6, q.tilt + lac(q.ph), q.al * rn, 1, 0);
+      }
+    }
+    put(vit.x, vit.y + nhun(0, vit.s), vit.s, 0, o.night > 0.5 && k > 0.5 ? 10 : 9, lac(0), 1, vit.dir, 0);
+    vis.sort((p, q) => p[8]! - q[8]! || p[1]! - q[1]!);
+    if (vis.length > 30) vis.splice(0, vis.length - 30);
+    vis.forEach((v, i) => {
+      uL.set(v.slice(0, 4), i * 4);
+      uP.set(v.slice(4, 8), i * 4);
+    });
+    const chung = (u: Prog['u']) => {
+      gl.uniform4f(u.uMap!, map.x, map.y, map.w, map.h);
+      gl.uniform2f(u.uPar!, S.px, S.py);
+      gl.uniform3f(u.uAmb!, ...am);
+      gl.uniform3f(u.uSunC!, ...su);
+      gl.uniform4fv(u.uL!, uL);
+      gl.uniform4fv(u.uP!, uP);
+      // lớp dịu sau chữ: máy tính bên trái, điện thoại phía trên
+      gl.uniform1f(u.uDim!, nar() ? 0.7 : 0.56);
+      gl.uniform1f(u.uDimX!, nar() ? 0.34 : 0.74);
+      gl.uniform1f(u.uNar!, nar() ? 1 : 0);
+    };
+    {
+      const { p, u } = PR.canh;
+      const f = (n: string, v: number) => u[n] && gl.uniform1f(u[n], v);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.BLEND);
+      gl.useProgram(p);
+      chung(u);
+      gl.uniform2f(u.uRes!, w, h);
+      f('uDpr', w / VW);
+      f('uT', T0);
+      f('uLod', max(0, Math.log2(1600 / ((map.w * w) / VW))));
+      f('uMix', rn > 0 ? rn : m);
+      f('uRain', rn);
+      f('uNight', o.night * k);
+      f('uDay', o.day * k);
+      f('uMist', (o.dawn * 0.75 + o.sunset * 0.06) * k + S.mist);
+      f('uGust', S.gust);
+      f('uPhase', opts.pha);
+      const sun = ss(16.2, 17.2, hh) * (1 - ss(18.9, 19.2, hh)) * k * sangTroi;
+      const moon = (hh < 5 ? 1 - ss(4.4, 5, hh) : ss(18.9, 19.7, hh)) * k * sangTroi;
+      gl.uniform4f(u.uSun!, 0.7153, lerp(0.4, 0.6, cl((hh - 17.6) / 1.5)), 0.05, sun);
+      gl.uniform4f(u.uMoon!, 0.709, hh < 5 ? 0.4 : lerp(0.56, 0.37, ss(18.7, 21.4, hh)), 0.04, moon);
+      gl.uniform1i(u.uN!, vis.length);
+      gl.uniform3fv(u.uR!, rip.flat());
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    bind(6, ftex);
+    gl.useProgram(PR.man.p);
+    gl.uniform2f(PR.man.u.uOut!, W, H);
+    gl.uniform2f(PR.man.u.uIn!, w, h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    {
+      const { p, u } = PR.vat;
+      gl.enable(gl.BLEND);
+      gl.useProgram(p);
+      chung(u);
+      gl.uniform2f(u.uCss!, VW, VH);
+      gl.uniform1f(u.uDpr!, W / VW);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, vis.length);
+    }
+  };
+
+  /* ---------- vòng lặp ---------- */
+  let raf = 0;
+  let last = 0;
+  let cham = 0;
+  let dung = false;
+  let dich = { h: 12, rain: 0 };
+  function veNgay() {
+    if (tinh() || dung) ve(0);
+  }
+  const buoc = (ms: number) => {
+    raf = requestAnimationFrame(buoc);
+    const khoang = ms - last;
+    const nhanh = ms < song || S.mist > 0.01 || doi !== null;
+    if (!nhanh && khoang < 31) return;
+    if (level === 'light' && khoang < 31) return;
+    const dt = min(0.1, khoang / 1000);
+    last = ms;
+    T += dt;
+    const e = (k: 'rain' | 'zoom' | 'mist' | 'gust', b: number, toc: number) => (S[k] = abs(b - S[k]) < 0.002 ? b : S[k] + (b - S[k]) * min(1, dt * toc));
+    if (doi) {
+      doi.m += dt / 1.8;
+      if (doi.m >= 1) doi = null;
+    }
+    S.h += cl(dich.h - S.h, -dt * 0.35, dt * 0.35);
+    e('rain', dich.rain, 1.6);
+    e('zoom', 1, 1.5);
+    e('mist', 0, 0.75);
+    e('gust', 0, 1.1);
+    S.px += (tro[0]! - S.px) * 0.045;
+    S.py += (tro[1]! - S.py) * 0.045;
+    boi(dt);
+    if (tien()) song = max(song, ms + 200);
+    // máy chậm: hạ độ nét của nền, hoa vẫn nét
+    if (nhanh && ready && T > 4) {
+      if (khoang > 27) cham++;
+      else if (cham > 0) cham -= 0.5;
+      if (cham > 24 && scale > 0.6) {
+        scale *= 0.84;
+        cham = 0;
+      }
+    }
+    ve(dt);
+  };
+  const chay = () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    if (huy || dung || document.hidden) return;
+    if (tinh()) {
+      S.zoom = 1;
+      S.mist = 0;
+      S.h = dich.h;
+      S.rain = dich.rain;
+      doi = null;
+      for (const o of bongs)
+        for (const k of Object.keys(o.tw) as Khoa[]) {
+          o[k] = o.tw[k]!.b;
+          delete o.tw[k];
+        }
+      ve(0);
+      return;
+    }
+    last = performance.now();
+    raf = requestAnimationFrame(buoc);
+  };
+  const onResize = () => {
+    VW = innerWidth;
+    VH = innerHeight;
+    if (bongs.length) xep(0);
+    if (tinh()) ve(0);
+  };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse' || tinh()) return;
+    tro[0] = -(e.clientX / VW - 0.5) * 0.034;
+    tro[1] = -(e.clientY / VH - 0.5) * 0.02;
+    song = max(song, performance.now() + 900);
+  };
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    huy = true;
+    cancelAnimationFrame(raf);
+    opts.onLost();
+  };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('pointermove', onMove, { passive: true });
+  document.addEventListener('visibilitychange', chay);
+  cv.addEventListener('webglcontextlost', onLost);
+
+  const batDau = async () => {
+    PR.canh = prog(FULL, CANH);
+    PR.man = prog(FULL, MAN);
+    PR.vat = prog(VAT_V, VAT_F);
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    fbo = gl.createFramebuffer();
+    const [a, b] = capTranh(dich.h);
+    await Promise.all(['mat-na', 'sen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
+    if (huy) return;
+    ready = true;
+    canTai();
+    opts.onReady();
+    chay();
+  };
+
+  return {
+    feed: nhan,
+    canh(h, rain) {
+      dich = { h, rain: rain ? 1 : 0 };
+      if (!coCanh) {
+        coCanh = true;
+        S.h = h;
+        S.rain = dich.rain;
+        batDau().catch(() => {
+          if (!huy) opts.onLost();
+        });
+        return;
+      }
+      const xa = abs(h - S.h) > 1.2;
+      if (xa && !tinh()) {
+        doi = { tu: S.h, m: 0 };
+        S.h = h;
+      }
+      song = performance.now() + 3000;
+      const [a, b] = capTranh(h);
+      const can = rain ? ['rain'] : [a, b];
+      void Promise.all(can.map(tai)).catch(() => undefined);
+      if (xa && bongs.length) xep(2.4);
+      if (tinh()) {
+        S.h = h;
+        S.rain = dich.rain;
+        ve(0);
+      }
+    },
+    level(v) {
+      if (v === level) return;
+      level = v;
+      chay();
+    },
+    pause(v) {
+      if (v === dung) return;
+      dung = v;
+      chay();
+    },
+    poke(x, y, move) {
+      if (tinh()) return;
+      const a = (x - map.x) / map.w;
+      const b = (y - map.y) / map.h;
+      song = max(song, performance.now() + 1500);
+      if (b > 0.642 && b < 0.95) {
+        const cuoi = rip[(ri + 7) % 8]![2]!;
+        if (move && T - cuoi < 0.16) return;
+        gon(a, b);
+        if (!move) {
+          sauDo(0.28, () => gon(a, b));
+          vit.tx = a;
+          vit.ty = cl(b, 0.7, 0.8);
+          vit.t = 9;
+        }
+      } else if (!move && b < 0.4 && a > 0.7) {
+        S.gust = 1.1;
+        hoaRoi(x, y, 22);
+      }
+    },
+    moDau() {
+      if (tinh()) return;
+      choMo = true;
+      S.zoom = 1.24;
+      S.mist = 1.1;
+      S.gust = 0.9;
+      song = performance.now() + 9000;
+    },
+    destroy() {
+      huy = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('visibilitychange', chay);
+      cv.removeEventListener('webglcontextlost', onLost);
+      for (const t of Object.values(TX)) gl.deleteTexture(t);
+      if (ftex) gl.deleteTexture(ftex);
+      gl.deleteFramebuffer(fbo);
+    },
+  };
+}

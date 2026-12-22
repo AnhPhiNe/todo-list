@@ -1,30 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BatDauStrip } from '../../components/BatDauStrip';
 import { Icon } from '../../components/Icon';
 import { ReplanDialog } from '../../components/ReplanDialog';
 import { TaskForm } from '../../components/task-form/TaskForm';
-import { CANH_LIST, canhGhiDe, canhHienTai, hieuUngCuaSettings, type HieuUng } from '../../lib/canh';
+import { CANH_LIST, canhGhiDe, canhHienTai, hieuUngCuaSettings, isCanh, type HieuUng } from '../../lib/canh';
+import { cauHo, gioCanh } from '../../lib/ho';
+import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { greetingName } from '../../lib/greetingName';
 import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays } from '../../lib/time';
 import { parseQuickAdd } from '../../lib/quickadd';
 import { currentGoogleBusy } from '../../lib/googleCalendar';
-import { fmtHm, type DayTask } from '../../lib/todayState';
-import { isLive } from '../../lib/todayState';
-import { useMedia, MOBILE_Q } from '../../lib/useMedia';
+import { fmtHm, isLate, isLive } from '../../lib/todayState';
 import { haptic } from '../../lib/useDragMove';
 import { stopSong, toggleSong, useSongOn } from '../../lib/tiengSong';
 import { useAuth } from '../../store/auth';
 import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
 import { useTodayUi } from '../../store/todayUi';
-import { Garden } from './Garden';
 import { DoneBar } from './DoneBar';
-import { Lake, LAKE_MAX } from './Lake';
+import { HoHits } from './HoHits';
 import { planIntoToday, slotToday } from './xepHomNay';
 import { HabitSheet } from './HabitSheet';
 import { DayListSheet, LightenSheet, ScenePanel, type DayFilter } from './TodaySheets';
-import { useToday } from './useToday';
+import { toDayTask, useToday, type TodayModel } from './useToday';
 import { WorkBlock, type WorkActions } from './WorkBlock';
 import './today.css';
 
@@ -38,26 +37,26 @@ export function clearOldTodayKeys(): void {
   }
 }
 
-const HELLO: Record<string, string> = {
-  dawn: 'Ngày mới rồi,',
-  day: 'Chào buổi sáng,',
-  sunset: 'Chiều chậm lại,',
-  rain: 'Mưa rồi,',
-  night: 'Tối rồi,',
-};
-
 const LEVELS: HieuUng[] = ['full', 'light', 'off'];
 const LEVEL_TEXT: Record<HieuUng, string> = { full: 'Hiệu ứng: đầy đủ', light: 'Hiệu ứng: nhẹ', off: 'Hiệu ứng: tắt' };
 
 /**
- * Trang Hôm nay, dùng chung cho máy tính và điện thoại: lời chào theo cảnh, một khối việc chính (chọn bởi stateOf),
- * ô "Tiếp theo", thói quen. Nền là tranh (SceneArt) cộng hiệu ứng (SceneFx) do khung ứng dụng vẽ.
+ * Trang Hôm nay, dùng chung cho máy tính và điện thoại: mỗi việc là một bông sen trên hồ (LakeScene do khung ứng dụng vẽ),
+ * một câu lớn cho biết còn bao nhiêu, một khối việc chính (chọn bởi stateOf, hoặc bông vừa chạm).
  */
 export function TodayView({ mobile }: { mobile: boolean }) {
   const nav = useNavigate();
   const [pinned, setPinned] = useState<string | null>(null);
   const [keepPlan, setKeepPlan] = useState(false);
-  const m = useToday(pinned, keepPlan);
+  const day = useToday(pinned, keepPlan);
+  // chạm một bông: việc của bông đó lên khối chính (câu lớn vẫn nói về cả ngày)
+  const [picked, setPicked] = useState<string | null>(null);
+  const m = useMemo<TodayModel>(() => {
+    const t = picked && !day.session ? day.tasks.find((x) => x.id === picked && x.status !== 'done') : undefined;
+    if (!t) return day;
+    const chosen = toDayTask(t);
+    return { ...day, chosen, key: isLive(chosen, day.now) ? 'dang-lam' : isLate(chosen, day.now) ? 'tre' : 'sap-toi' };
+  }, [day, picked]);
   const data = useStore((s) => s.data);
   const change = useStore((s) => s.change);
   const patchTask = useStore((s) => s.patchTask);
@@ -66,7 +65,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const name = greetingName(data.settings, useAuth((s) => s.profile));
   const canh = canhGhiDe() ?? canhHienTai(data.settings, m.now);
   const level = hieuUngCuaSettings(data.settings);
-  const isMobileMq = useMedia(MOBILE_Q);
   const ngam = useTodayUi((s) => s.ngam);
   const setNgam = useTodayUi((s) => s.setNgam);
   const scenePanel = useTodayUi((s) => s.scenePanel);
@@ -112,7 +110,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const lockUntil = useRef(0);
   const [ghost, setGhost] = useState<string | null>(null);
   const [workIn, setWorkIn] = useState(false);
-  const [pulse, setPulse] = useState<{ i: number; key: number } | null>(null);
   const [bar, setBar] = useState<{ key: number; lead: string; name: string; hlen: number } | null>(null);
   const [closed, setClosed] = useState(false);
   const seq = useRef(0);
@@ -126,11 +123,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     }, 520);
     return () => clearTimeout(id);
   }, [ghost, workIn]);
-  useEffect(() => {
-    if (!pulse) return;
-    const id = setTimeout(() => setPulse(null), 1600);
-    return () => clearTimeout(id);
-  }, [pulse]);
   const showBar = (lead: string, name: string) => {
     useStore.getState().dismissToast();
     setBar({ key: ++seq.current, lead, name, hlen: useStore.getState().history.length });
@@ -140,7 +132,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     if (bar && st.history.length === bar.hlen) st.undo();
     st.dismissToast();
     setBar(null);
-    setPulse(null);
     setGhost(null);
     setWorkIn(false);
     setClosed(false);
@@ -154,32 +145,31 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         patchTask(id, { status: 'scheduled' }, 'Đã mở lại việc');
         return;
       }
-      // chặn chạm lặp: nút Hoàn thành của việc mới nằm đúng chỗ ngón tay vừa bấm
+      // chặn chạm lặp: nút Xong của việc mới nằm đúng chỗ ngón tay vừa bấm
       if (Date.now() < lockUntil.current) return;
       lockUntil.current = Date.now() + 700;
       const main = from?.closest('.hn-work') ? workRef.current : null;
       const snap = main && motion && main.querySelector('.hn-done') ? main.innerHTML.replace(/ data-tour="[^"]*"/g, '') : null;
+      setPicked(null);
       patchTask(id, { status: 'done' }, 'Xong');
       haptic(14);
       showBar('Xong', t.title);
-      const n = m.doneCount + 1;
-      if (motion) {
-        setPulse({ i: Math.min(n, LAKE_MAX) - 1, key: ++seq.current });
-        if (snap) {
-          setGhost(snap);
-          setWorkIn(true);
-        }
+      if (motion && snap) {
+        setGhost(snap);
+        setWorkIn(true);
       }
     },
-    [m.byId, m.doneCount, patchTask, motion],
+    [m.byId, patchTask, motion],
   );
 
   const addSeed = (text: string) => {
     const st = useStore.getState();
     const r = parseQuickAdd(text, { today: m.today, labels: st.data.labels, now: m.now });
     if (!r.title) return;
-    const at = slotToday(st.data.tasks, m.today, m.now, r.duration ?? 30, currentGoogleBusy());
-    if (st.addQuickTask(r, m.today, at ?? undefined)) showBar('Đã thêm', r.title);
+    // người dùng đã ghi giờ hay ngày thì giữ đúng như vậy; không thì tìm chỗ trống hôm nay
+    const ngay = r.date ?? m.today;
+    const at = r.start === undefined && ngay === m.today ? slotToday(st.data.tasks, m.today, m.now, r.duration ?? 30, currentGoogleBusy()) : null;
+    if (st.addQuickTask(r, ngay, at ?? undefined)) showBar('Đã thêm', r.title);
   };
   const planToday = () => {
     const st = useStore.getState();
@@ -252,112 +242,65 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     return () => window.removeEventListener('nhip:hn-key', on);
   }, [setNgam]);
 
-  const unscheduledN = data.tasks.filter((t) => t.status === 'inbox').length;
+  const inboxN = m.key === 'trong' ? data.tasks.filter((t) => t.status === 'inbox').length : 0;
   const d = fromIso(m.today);
-  const dateText = `${WEEKDAY_NAME[weekday(m.today)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
+  const dateText = mobile ? `${WEEKDAY_NAME[weekday(m.today)]} ${d.getDate()}/${d.getMonth() + 1}` : `${WEEKDAY_NAME[weekday(m.today)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
   const sceneLabel = CANH_LIST.find((c) => c.key === canh)?.ten ?? '';
-  const first = m.key === 'lan-dau';
-  const inboxN = m.key === 'trong' ? unscheduledN : 0;
-  const khep = (m.key === 'xong' && closed) || (m.key === 'khuya' && !m.tasks.some((t) => t.status === 'scheduled'));
-  const hello = m.key === 'khuya' ? 'Khuya rồi,' : m.key === 'xong' ? 'Thảnh thơi rồi,' : first ? `Chào ${name},` : HELLO[canh];
-  const em = first ? 'mình là Nhịp.' : `${name} ơi.`;
+  const { h: gio, rain } = gioCanh(canh, !canhGhiDe() && !isCanh(data.settings.canh), m.now);
+  const openN = day.total - day.doneCount;
+  const cau = cauHo({ key: day.key, open: openN, done: day.doneCount, late: day.late.length, h: gio, rain, name, hour: Math.floor(m.now / 60) });
 
-  // dòng tóm tắt
-  const lateN = m.late.length;
-  const showSummary = m.total > 0 || Boolean(m.session);
-  let summary = 'Lịch hôm nay đang trống';
-  let more = 'Xem lịch';
-  // "N việc đã lỡ ›" mở thẳng danh sách đã lọc "Đã lỡ" (như mockup: chỉ khi không có việc trùng giờ)
+  // hồ: mỗi việc hôm nay một bông; việc đầu tiên còn ở Hộp việc cũng thả sẵn một nụ
+  const setFeed = useHoFeed((s) => s.setFeed);
+  const nen = day.key === 'viec-dau' && day.firstTask ? [day.firstTask] : m.tasks;
+  const feedKey = JSON.stringify({
+    tasks: nen.map((t) => {
+      const x = toDayTask(t);
+      return { id: x.id, t: x.start === undefined ? undefined : x.start / 60, done: x.done, late: isLate(x, m.now), live: isLive(x, m.now) ? (m.now - (x.start as number)) / x.duration : undefined };
+    }),
+    sel: m.chosen?.id ?? null,
+    session: Boolean(m.session),
+  });
+  useEffect(() => setFeed(JSON.parse(feedKey)), [feedKey, setFeed]);
+  useEffect(() => () => setFeed(null), [setFeed]);
+
+  // dòng nhỏ dưới câu lớn: ngày, việc (có việc lỡ thì mở thẳng nhóm Đã lỡ), thói quen
+  const lateN = day.late.length;
+  const showSummary = day.total > 0;
+  let summary = `${day.doneCount}/${day.total} việc đã xong`;
   let summaryFilter: DayFilter = 'all';
-  if (m.total) {
-    const open = m.total - m.doneCount;
-    if (!open) summary = `Đã xong cả ${m.doneCount} việc hôm nay`;
-    else {
-      summary = `${m.doneCount}/${m.total} việc đã xong`;
-      if (m.key !== 'khuya') {
-        if (m.live.length > 1) more = `${m.live.length} việc trùng giờ`;
-        else if (lateN) {
-          more = `${lateN} việc đã lỡ`;
-          summaryFilter = 'late';
-        }
-      }
+  if (openN && day.key !== 'khuya') {
+    if (day.live.length > 1) summary += ` · ${day.live.length} việc trùng giờ`;
+    else if (lateN) {
+      summary += ` · ${lateN} việc đã lỡ`;
+      summaryFilter = 'late';
     }
   }
-
-  // ô "Tiếp theo"
-  let nextKicker = 'Lịch hôm nay';
-  let nextTitle = 'Xem lịch hôm nay';
-  let nextTime: string | null = null;
-  let nextClick: () => void = () => openList();
-  let nextIcon: 'cal' | 'book' | 'clock' | 'sun' | 'inbox' = 'cal';
-  const unscheduled = unscheduledN;
-  switch (m.key) {
-    case 'lan-dau':
-      nextKicker = 'Không gian';
-      nextTitle = 'Chọn cảnh bạn thích';
-      nextIcon = 'sun';
-      nextClick = () => setScenePanel(true);
-      break;
-    case 'viec-dau':
-      nextKicker = 'Hộp việc';
-      nextTitle = unscheduled ? `${unscheduled} việc chưa xếp` : 'Mở Hộp việc';
-      nextIcon = 'inbox';
-      nextClick = () => nav('/hop-viec');
-      break;
-    case 'trong':
-      nextKicker = 'Hộp việc';
-      nextTitle = unscheduled ? `${unscheduled} việc chưa xếp` : 'Ghi nhanh một việc';
-      nextIcon = 'inbox';
-      nextClick = () => (unscheduled ? nav('/hop-viec') : window.dispatchEvent(new Event('nhip:add')));
-      break;
-    case 'xong':
-      nextKicker = 'Nhìn lại hôm nay';
-      nextTitle = 'Xem thống kê';
-      nextIcon = 'book';
-      nextClick = () => nav('/nhin-lai');
-      break;
-    case 'khuya':
-      nextKicker = 'Ngày mai';
-      nextTitle = m.tomorrowCount ? `${m.tomorrowCount} việc đã chờ sẵn` : 'Xem lịch ngày mai';
-      nextIcon = 'clock';
-      nextClick = () => nav('/lich');
-      break;
-    case 'trung-gio':
-      nextKicker = 'Lịch hôm nay';
-      nextTitle = 'Xem và dời việc';
-      break;
-    default: {
-      const nx: DayTask | null = m.next;
-      if (nx) {
-        const st = nx.start as number;
-        nextKicker = isLive(nx, m.now) ? 'Trùng giờ' : st > m.now ? 'Tiếp theo' : 'Đã lỡ';
-        nextTime = fmtClock(st);
-        nextTitle = nx.title;
-        nextIcon = 'clock';
-      }
-    }
-  }
+  const habitN = data.habits.length;
+  const habitDone = data.habits.filter((x) => x.log[m.today]).length;
+  const moi = day.key === 'lan-dau' || day.key === 'viec-dau';
 
   const editing = editId ? <TaskForm taskId={editId} onClose={() => setEditId(null)} /> : null;
 
+  // chạm mặt nước thì gợn sóng, chạm cành hoa thì rụng cánh (bấm trúng nút thì thôi)
+  const trong = (e: { target: EventTarget }) => !(e.target as Element).closest('button,a,input,form,[role=dialog]');
+  const cham = (e: MouseEvent<HTMLElement>) => {
+    if (trong(e)) hoBus.poke?.(e.clientX, e.clientY, false);
+  };
+  const luot = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'mouse' && trong(e)) hoBus.poke?.(e.clientX, e.clientY, true);
+  };
+
   return (
-    <div className="hn" data-state={m.key} data-mobile={mobile ? 'c' : undefined} data-ngam={ngam ? '1' : undefined} data-bar={bar ? '1' : undefined} onClick={ngam ? () => setNgam(false) : undefined}>
+    <div className="hn" data-state={day.key} data-mobile={mobile ? 'c' : undefined} data-ngam={ngam ? '1' : undefined} data-bar={bar ? '1' : undefined} onClick={ngam ? () => setNgam(false) : cham} onPointerMove={ngam ? undefined : luot}>
       {!mobile && (
         <header className="hn-bar">
-          <div className="hn-meta">
-            <Icon name="cal" />
-            {dateText}
-            <span>{fmtClock(m.now)}</span>
-            <button type="button" className="hn-sky" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`}>
-              <Icon name="horizon" />
-              {sceneLabel}
-              <Icon name="chevD" />
-            </button>
-          </div>
           <div className="hn-tools">
-            <button type="button" className="hn-glass" onClick={() => setNgam(true)}>
+            <button type="button" className="hn-glass ico" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`} title={`Đổi cảnh, đang là ${sceneLabel}`}>
+              <Icon name="horizon" />
+            </button>
+            <button type="button" className="hn-glass ico" onClick={() => setNgam(true)} aria-label="Ngắm cảnh" title="Ngắm cảnh">
               <Icon name="eye" />
-              Ngắm cảnh
             </button>
             <button type="button" className="hn-glass ico" aria-pressed={song} aria-label={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'} title={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'} onClick={toggleSound}>
               <Icon name={song ? 'sound' : 'mute'} />
@@ -369,47 +312,30 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         </header>
       )}
 
-      <Lake count={m.doneCount} pulse={pulse} khep={khep} />
+      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} off={ngam || Boolean(m.session)} onPick={setPicked} onMore={() => openList('open')} />
       <div className="hn-main">
         <section className="hn-hero">
-          {mobile && (
-            /* đợt wow 21/12: giờ to là điểm nhìn chính, ngày nhỏ bên cạnh */
-            <div className="hn-meta hn-meta--m">
-              <b className="hn-big">{fmtClock(m.now)}</b>
-              <span className="hn-day">
-                {WEEKDAY_NAME[weekday(m.today)]}
-                <br />
-                {dateText.split(', ')[1]}
-              </span>
-            </div>
-          )}
           <h1>
-            {hello}
-            <br /> <em>{em}</em>
+            <span>{cau[0]}</span> <em>{cau[1]}</em>
           </h1>
-          {/* một dòng tóm tắt: "2/5 việc đã xong · Xem lịch ›"; lịch dày thì thay "Xem lịch" bằng "Lịch dày · Nhẹ bớt ›" */}
-          {(showSummary || m.nudge) && (
-            <div className="hn-sumrow">
-              {showSummary && (
-                <button type="button" className="hn-sum" onClick={() => openList(summaryFilter)} aria-label={`${summary}${m.nudge && more === 'Xem lịch' ? '' : ` · ${more}`} · Xem lịch hôm nay`}>
-                  <span>{summary}</span>
-                  {!(m.nudge && more === 'Xem lịch') && (
-                    <span className="hn-open">
-                      {more}
-                      <Icon name="chevR" />
-                    </span>
-                  )}
-                </button>
-              )}
-              {m.nudge && (
-                <button type="button" className="hn-nhac" onClick={() => setLightenOpen(true)} title={`Lịch dày · còn ${fmtHm(m.load.min)} việc`} aria-label={`Lịch dày, còn ${fmtHm(m.load.min)} việc. Nhẹ bớt`}>
-                  <span className="dot" aria-hidden="true" />
-                  Lịch dày · <b>Nhẹ bớt</b>
-                  <Icon name="chevR" />
-                </button>
-              )}
-            </div>
-          )}
+          <div className="hn-sub">
+            <span>{dateText}</span>
+            {showSummary && (
+              <button type="button" onClick={() => openList(summaryFilter)} aria-label={`${summary} · Xem lịch hôm nay`}>
+                {day.doneCount}/{day.total} việc
+              </button>
+            )}
+            {!moi && (
+              <button type="button" onClick={() => setHabitOpen(true)} aria-label={habitN ? `Thói quen: ${habitDone} trên ${habitN} đã xong. Mở danh sách` : 'Thêm thói quen'}>
+                {habitN ? `${habitDone}/${habitN} thói quen` : 'Thêm thói quen'}
+              </button>
+            )}
+            {day.nudge && (
+              <button type="button" className="hn-nhac" onClick={() => setLightenOpen(true)} title={`Lịch dày · còn ${fmtHm(day.load.min)} việc`} aria-label={`Lịch dày, còn ${fmtHm(day.load.min)} việc. Nhẹ bớt`}>
+                Nhẹ bớt
+              </button>
+            )}
+          </div>
           <BatDauStrip />
           <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>
             <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} closed={closed} inboxN={inboxN} />
@@ -418,27 +344,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
           </div>
         </section>
 
-        <section className="hn-strip">
-          {/* Điện thoại: bỏ hàng "Tiếp theo" (việc sắp tới đã ở giữa màn, việc sau đó xem trong Lịch); chỉ giữ hàng Thói quen. */}
-          {!mobile && (
-            <button type="button" className="hn-next" id="next" onClick={nextClick}>
-            <span className="cue">
-              <Icon name={nextIcon} />
-            </span>
-            <span className="peek">
-              <span className="kicker">
-                {nextKicker}
-                {nextTime && <time> · {nextTime}</time>}
-              </span>
-              <span className="peekTitle">
-                <strong>{nextTitle}</strong>
-                <Icon name="chevR" />
-              </span>
-            </span>
-            </button>
-          )}
-          <Garden today={m.today} mobile={mobile} onOpen={() => setHabitOpen(true)} />
-        </section>
       </div>
 
       <button type="button" className="hn-restore" onClick={() => setNgam(false)} hidden={!ngam}>

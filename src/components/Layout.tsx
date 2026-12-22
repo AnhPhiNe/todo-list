@@ -5,6 +5,7 @@ import { FeedbackModal } from './FeedbackModal';
 import { MemoryDialog } from './MemoryDialog';
 import { Rail } from './Rail';
 import { SceneArt } from './SceneArt';
+import { LakeScene } from './ho/LakeScene';
 import { LakeRipple } from './LakeRipple';
 import { SceneFx } from './SceneFx';
 import { SettingsModal } from './SettingsModal';
@@ -99,9 +100,9 @@ export function Layout() {
 
   return (
     <>
-      <SceneArt canh={canh} variant={chao ? 'chao' : isToday ? 'today' : undefined} />
+      {isToday && !chao ? <LakeScene canh={canh} /> : <SceneArt canh={canh} variant={chao ? 'chao' : undefined} />}
       {!chao && <LakeRipple />}
-      <SceneFx canh={canh} variant={isToday && !chao ? 'today' : 'page'} />
+      {(!isToday || chao) && <SceneFx canh={canh} variant="page" />}
       {chao ? (
         pathname === '/chao' && welcomed ? (
           <ChaoPage onDone={() => navigate('/hom-nay')} />
