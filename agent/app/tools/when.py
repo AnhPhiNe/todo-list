@@ -49,6 +49,7 @@ class ResolveWhenArgs(BaseModel):
 
 
 def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
+    """Tính ngày và giờ cụ thể từ tham số có cấu trúc mà mô hình đã hiểu ra."""
     out: dict[str, Any] = {}
     notes: list[str] = []
     try:

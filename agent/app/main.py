@@ -259,7 +259,7 @@ def health() -> dict:
 
 async def _authenticated_user(request: Request) -> VerifiedUser | JSONResponse:
     origin = request.headers.get("origin")
-    # The hosting proxy can add CORS headers after the application responds.
+    # proxy của nơi chạy có thể tự thêm header CORS sau khi app trả lời, nên chặn nguồn lạ ngay tại đây
     if settings.beta and origin is not None and origin not in settings.origins:
         return JSONResponse({"error": "Địa chỉ này chưa được phép dùng Trợ lý Nhịp.", "code": "origin_not_allowed"}, status_code=403)
     try:

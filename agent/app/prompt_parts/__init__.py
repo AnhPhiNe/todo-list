@@ -1,4 +1,4 @@
-"""Versioned, shared static prefix. Each part owns a single set of instructions."""
+"""Phần cố định của lời nhắc, dùng chung cho mọi người dùng. Mỗi tệp giữ một nhóm chỉ dẫn."""
 
 from . import actions, core, memory, policy, recurrence, scheduling
 

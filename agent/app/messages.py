@@ -16,7 +16,7 @@ from .tools import (
 
 
 def schema_budget(schemas: list[dict[str, Any]]) -> int:
-    # Match compact JSON over the wire, plus the existing provider envelope allowance.
+    # đo đúng JSON gọn như khi gửi, cộng phần dư cho vỏ yêu cầu của nhà cung cấp
     return len(json.dumps(schemas, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 4096
 
 
@@ -28,7 +28,7 @@ def _json_bytes(value: Any) -> int:
 
 
 def _msg_bytes(message: AnyMessage) -> int:
-    # Tool outputs and call arguments are themselves JSON strings inside the provider request.
+    # kết quả công cụ và tham số lời gọi nằm trong yêu cầu dưới dạng chuỗi JSON
     size = _json_bytes(message.content) + 128
     for call in getattr(message, "tool_calls", []) or []:
         size += _json_bytes({"name": call["name"], "call_id": call["id"], "arguments": json.dumps(call["args"], ensure_ascii=False)}) + 64
@@ -36,7 +36,7 @@ def _msg_bytes(message: AnyMessage) -> int:
 
 
 def _compact_tool_msg(message: ToolMessage, budget: int = 0) -> ToolMessage:
-    """Keep result rows usable and linked to their call; measure the escaped output, including multibyte text."""
+    """Rút gọn kết quả công cụ mà vẫn dùng được và còn gắn với lời gọi; đo theo byte sau khi mã hóa JSON."""
     marker = {"truncated": True, "tool": message.name or "tool"}
 
     def replacement(payload: dict[str, Any]) -> ToolMessage:
@@ -76,13 +76,14 @@ def _fit_messages(
     *,
     overhead_bytes: int = _BASE_REQUEST_BYTES,
 ) -> list[AnyMessage]:
+    """Bỏ bớt lịch sử cho vừa trần byte đầu vào: lượt cũ trước, rồi rút gọn kết quả công cụ, rồi vòng công cụ cũ."""
     out = list(msgs)
     limit = max_input_bytes - overhead_bytes - _msg_bytes(sys_msg)
     size = sum(map(_msg_bytes, out))
     if size <= limit:
         return out
 
-    # Remove prior turns as units so each retained tool output still has its assistant call.
+    # bỏ trọn từng lượt cũ để kết quả công cụ còn lại luôn đi cùng lời gọi của nó
     while size > limit:
         next_human = next((i for i, msg in enumerate(out) if i and isinstance(msg, HumanMessage)), None)
         if next_human is None:
@@ -99,7 +100,7 @@ def _fit_messages(
         if not isinstance(msg, ToolMessage):
             continue
         old_size = _msg_bytes(msg)
-        # Preserve the newest results when possible. The budget excludes every other retained message.
+        # ưu tiên giữ kết quả mới nhất; phần được phép là chỗ còn lại sau mọi tin nhắn khác
         allowance = max(0, limit - (size - old_size)) if i >= tail else 0
         compact = _compact_tool_msg(msg, allowance)
         saved = old_size - _msg_bytes(compact)
@@ -107,8 +108,8 @@ def _fit_messages(
             out[i] = compact
             size -= saved
 
-    # Large historical call arguments may still overflow after shortening their results.
-    # Drop whole completed rounds, preserving the current question and newest tool exchange.
+    # rút gọn kết quả rồi mà tham số lời gọi cũ vẫn quá dài:
+    # bỏ trọn các vòng đã xong, giữ câu hỏi hiện tại và vòng công cụ mới nhất
     while size > limit and len(out) > 1 and isinstance(out[1], AIMessage):
         end = 2
         while end < len(out) and isinstance(out[end], ToolMessage):
@@ -121,7 +122,7 @@ def _fit_messages(
 
 
 def compact_history(messages: list[AnyMessage]) -> list[AnyMessage]:
-    """Shorten older prose only. Preserve user instructions, outcomes and every current tool round."""
+    """Chỉ rút ngắn lời kể cũ; giữ nguyên lời người dùng, kết quả duyệt và mọi vòng công cụ của lượt này."""
     humans = [i for i, m in enumerate(messages) if isinstance(m, HumanMessage)]
     if len(humans) < 4:
         return messages
@@ -175,7 +176,7 @@ def prompt_messages(
 
 
 def _strip_titles(node: Any) -> Any:
-    """Pydantic repeats every field and model name as "title"; the model never needs it."""
+    """Bỏ "title" mà Pydantic lặp lại cho từng trường; mô hình không cần."""
     if isinstance(node, list):
         return [_strip_titles(value) for value in node]
     if isinstance(node, dict):
@@ -184,5 +185,5 @@ def _strip_titles(node: Any) -> Any:
 
 
 def bound_schemas() -> list[dict[str, Any]]:
-    """Tool definitions sent to the model (part of the cached prefix, so keep them small and byte-stable)."""
+    """Mô tả công cụ gửi cho mô hình. Nằm trong phần được lưu đệm nên phải gọn và giống hệt từng byte giữa các lượt."""
     return _strip_titles(openai_tool_schemas())

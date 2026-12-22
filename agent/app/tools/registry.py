@@ -165,10 +165,11 @@ def _incomplete_calendar_error(ctx: Ctx, name: str, args: Any) -> dict[str, Any]
 
 
 def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
+    """Kiểm tham số rồi chạy một công cụ. Mọi lỗi trả về dưới dạng dữ liệu để mô hình tự sửa, không ném ra ngoài."""
     spec = BY_NAME.get(name)
     if not spec:
         return tool_error("INVALID_ARGUMENT", f"Không có công cụ {name}.")
-    # Older timetable callers attach this flag to explicit series times, which are always user-selected.
+    # giờ của chuỗi luôn do người dùng chọn nên cờ này thừa ở đây: bỏ qua thay vì báo lỗi
     if name in ("propose_add_series", "propose_move_series") and raw_args.get("user_specified") is True:
         raw_args = {k: v for k, v in raw_args.items() if k != "user_specified"}
     unknown = set(raw_args) - spec.args.model_fields.keys()

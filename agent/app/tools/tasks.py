@@ -161,6 +161,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
 
 
 def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
+    """Đề xuất thêm việc mới. Trùng hệt tên việc đã có thì trả ứng viên để mô hình chọn, không tự gộp."""
     title = " ".join(a.title.split())
     if not title:
         return tool_error("INVALID_ARGUMENT", "Tên việc không được để trống.")
@@ -390,6 +391,7 @@ def _original(t: Task) -> dict[str, Any]:
 
 
 def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
+    """Đề xuất sửa việc đã có; chỉ giữ những trường thật sự đổi."""
     t = ctx.task(a.task_id)
     if not t:
         return tool_error("NOT_FOUND", f"Không có việc id {a.task_id}. Dùng get_tasks để tìm id.")

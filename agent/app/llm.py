@@ -14,6 +14,7 @@ from .prompts import PROMPT_CACHE_KEY
 def make_model(
     settings: Settings, model: str | None = None, *, bounded: bool = False, responses: bool = False, retries: int | None = None
 ) -> Any:
+    """Tạo mô hình theo cấu hình máy chủ; bounded thì áp trần token và thời gian chờ cho lượt tính tiền."""
     from langchain_openai import ChatOpenAI
 
     if settings.openai_api_key is None:

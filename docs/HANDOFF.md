@@ -1,6 +1,18 @@
 # Bàn giao: Nhịp và Trợ lý Nhịp
 
-> **Cập nhật 02/12/2026, đọc trước.** Phần "Trạng thái" bên dưới viết ngày 29–30/11 và đã cũ ở nhiều chỗ:
+> **Cập nhật 22/12/2026, đọc trước.** Mục này là hiện trạng. Các phần có ngày 02/12 trở về trước ở bên dưới là lịch sử.
+>
+> **Trợ lý (nhánh `agent/tinh-gon`, đã gộp `main` vào, chưa push, chưa gộp ngược về `main`):**
+> - Mô hình `gpt-6-luna`, `reasoning_effort=high`; lời nhắc **v36**; 20 công cụ. Kiến trúc, số đo và cấu trúc thư mục ở [agent/README.md](../agent/README.md).
+> - Nguyên tắc đã chốt: **mô hình hiểu nghĩa, mã chỉ tìm, tính và kiểm cấu trúc**. Không thêm regex hay so từ để đoán ý người dùng (`agent/tests/test_text_rules.py` khóa điều này).
+> - Đã gỡ: sổ yêu cầu, biệt danh việc, gửi kèm ảnh, Google Calendar, so sánh phương án, chia nhỏ việc. Bản có sổ yêu cầu còn ở tag `agent-v28.3-so-yeu-cau`.
+> - Trợ lý miễn phí 3 lượt mỗi ngày cho mỗi tài khoản, không còn bán gói. Trang `/goi` là **Lượt Trợ lý**.
+>
+> **Production:** migration `20261212090000` và `20261221090000` đã áp lên Supabase `nhip` ngày 22/12/2026. Còn lại, theo thứ tự: gộp và push `main` → cập nhật Space (biến `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT`, ba biến giá) → Vercel. Chi tiết ở [DEPLOY.md](DEPLOY.md).
+>
+> **Sau khi deploy:** kiểm vết LangSmith; khi mọi người dùng đã tải bản mới thì gỡ nhánh cho app cũ (các cờ `supports_*`, từ chối ảnh gửi kèm).
+
+> **Cập nhật 02/12/2026 (lịch sử).** Phần "Trạng thái" bên dưới viết ngày 29–30/11 và đã cũ ở nhiều chỗ:
 > - Nhánh `ux/mobile`, các gói J–N và **trọn bộ lộ trình trước public beta (`Phase 0` + `P0–P7` theo `reports/ke-hoach-public-2026-12-01.md`)** đã hoàn tất, qua review độc lập mức High và gộp vào `main` (**chưa push**); lời nhắc Trợ lý là **v14**.
 > - **Tóm tắt P0–P7 đã vào `main`:**
 >   - **P0:** tắt `/docs`, `/redoc`, `/openapi.json` ở beta; `/health` beta chỉ trả `{"ok": true, "auth": ...}`.
@@ -23,8 +35,9 @@ Cập nhật ngày 29/11/2026 (đợt sửa trước khi public beta trên nhán
 **Trợ lý Nhịp** là AI Agent trong app (Python 3.11, FastAPI, LangGraph, OpenAI). Nó vừa phải giúp người dùng thật, vừa là dự án nổi bật trong CV xin thực tập AI Engineer của chủ dự án. Vì vậy phần đánh giá (eval), an toàn và tài liệu quan trọng ngang với tính năng.
 
 Tài liệu chính:
-- [agent/README.md](../agent/README.md): cách chạy, kiến trúc, **bảng kết quả eval từ v1 đến v9** và các bài học.
-- [docs/agent-design.md](agent-design.md): thiết kế đầy đủ. Mục 17 là kế hoạch đợt 2 và 3, kèm điều kiện gộp nhánh.
+- [agent/README.md](../agent/README.md): cách chạy, kiến trúc, công cụ và số đo hiện tại.
+- [agent/EVAL_HISTORY.md](../agent/EVAL_HISTORY.md) và [agent/PROMPT_HISTORY.md](../agent/PROMPT_HISTORY.md): số đo và thay đổi của từng bản trước.
+- [docs/agent-design.md](agent-design.md): bản thiết kế ban đầu (lưu trữ).
 - Các tài liệu khác của app: `docs/today-engine.md`, `docs/ux-checklist.md`. Mockup thiết kế, mã cũ và hướng dẫn chuyển mockup thành trang (`mockups/`, `legacy-src/`, `docs/page-port-guide.md`) chỉ nằm trên máy chủ dự án, đã gitignore.
 
 ## 2. Cách chủ dự án muốn làm việc (bắt buộc giữ)
@@ -39,7 +52,7 @@ Tài liệu chính:
 - **Remote:** `origin` là `https://github.com/AnhPhiNe/todo-list.git`, nhánh `main` đã push ngày 24/11/2026. Chỉ push khi chủ dự án bảo. Trước khi push, kiểm không có `.env` hay khóa trong lịch sử. Thao tác phá hủy thì xác nhận trước.
 - Commit message viết bằng tiếng Việt, mô tả cụ thể. Cuối message có dòng `Co-Authored-By` theo hướng dẫn của môi trường.
 
-## 3. Trạng thái hiện tại
+## 3. Trạng thái tới 30/11/2026 (lịch sử)
 
 ### Đợt sửa 29/11/2026 trên `ux/mobile` (chưa gộp `main`, chưa push)
 
@@ -78,13 +91,15 @@ Ca hỏi lại duy nhất trên lượt đầy đủ (`N09`, hỏi xác nhận p
 
 ## 4. Kiến trúc cần nắm
 
+Sơ đồ, danh sách công cụ và cấu trúc thư mục hiện tại ở [agent/README.md](../agent/README.md). Dưới đây là những điểm dễ làm hỏng khi sửa.
+
 - **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi kèm ảnh chụp dữ liệu tối thiểu (`src/lib/agentSnapshot.ts`, không có Nhật ký). `snapshotVersion(tasks, memories)` băm cả `tasks` lẫn `memories` để phát hiện dữ liệu hoặc trí nhớ đổi giữa lúc chờ duyệt.
-- **Công cụ là hàm thuần.** Công cụ `propose_*` chỉ tạo đề xuất (Op), không ghi gì. `guard_ops` trong `agent/app/graph.py` kiểm lại toàn bộ bằng code, không đánh dấu `seen_tasks` khi op bị loại, và tính lại đồng thời `after_due` lẫn `breaks_rule`.
+- **Công cụ là hàm thuần.** Công cụ `propose_*` chỉ tạo đề xuất (Op), không ghi gì. `guard_ops` trong `agent/app/guard.py` kiểm lại toàn bộ bằng code, không đánh dấu `seen_tasks` khi op bị loại, và tính lại đồng thời `after_due` lẫn `breaks_rule`.
 - **Chờ duyệt rồi mới áp.** `interrupt` của LangGraph dừng lại chờ người dùng duyệt. App áp các đề xuất trong một lần `change` (`src/lib/agentOps.ts`), nên một lần Ctrl+Z hoàn tác cả lô.
 - **Máy chủ không lưu dữ liệu người dùng và dọn khi hủy.** Thread bị xóa sau mỗi lượt hoặc ngay khi hủy/ngắt luồng SSE (`CancelledError`/`GeneratorExit`); lượt đang chờ duyệt hết hạn sau 30 phút (giới hạn 1000 thread trong bộ nhớ). `/agent/resume` có giới hạn lượt (`slowapi`), khóa xử lý đồng thời và tự dọn thread quá hạn. `Dockerfile` đặt mặc định `FORWARDED_ALLOW_IPS="127.0.0.1"`.
 - **Code tính, mô hình chọn.** Giờ trống, tải ngày, hạn chót, ngày giờ tiếng Việt (`timeparse.py`) và luật đã nhớ (`memory.py`) đều do code tính. Mô hình chỉ quyết định nên làm gì.
 - **Cờ để trống ô chọn.** Đề xuất mang cờ `after_due` (sau hạn chót) hoặc `breaks_rule` (trái điều đã nhớ) chỉ được tạo khi chính người dùng chọn ngày giờ đó. Giao diện để trống ô chọn để không thể vô tình duyệt; checkbox nhóm ngày cũng chỉ tự tích các thao tác an toàn.
-- **Lời nhắc hệ thống** ở `agent/app/prompts.py`, phiên bản **v9** (đã gỡ ví dụ trùng bộ đánh giá; phần cố định đứng trước để OpenAI lưu đệm, trúng đệm **91%**; dữ liệu người dùng nằm trong khối DỮ LIỆU ở cuối).
+- **Lời nhắc hệ thống** ở `agent/app/prompts.py` và `agent/app/prompt_parts/`, phiên bản ở `PROMPT_VERSION` (đã gỡ ví dụ trùng bộ đánh giá; phần cố định đứng trước để OpenAI lưu đệm, trúng đệm **91%**; dữ liệu người dùng nằm trong khối DỮ LIỆU ở cuối).
 - **Tương thích dữ liệu (P6):** mọi schema đối tượng trong `src/store/types.ts` dùng `z.looseObject` để giữ trường lạ ở mọi cấp dữ liệu, `settings.notify.leadMinutes` nhận mọi số phút nguyên `0..1440` và không bị ghi đè khi đổi công tắc khác. **Quy tắc nâng cấp schema:** chỉ thêm trường mới tùy chọn; **không** thêm giá trị enum mới (hay đổi kiểu trường cũ) cho tới khi mọi máy đã cập nhật bản có P6 (không dùng cơ chế cách ly giá trị enum lạ).
 - **Hợp đồng dữ liệu giữa hai phía:** `agent/fixtures/seed-snapshot.json` được sinh từ test của app. Khi đổi kiểu dữ liệu thì cập nhật bằng:
 
@@ -132,10 +147,10 @@ Lệnh kiểm tra (trong thư mục `agent`):
 4. Chạy eval thật cho nhóm mới, rồi **toàn bộ** để chắc không có ca sai mới.
 5. Thử trực tiếp trên trình duyệt với mô hình thật.
 6. Code review mức high, sửa hết, chạy lại eval nếu đụng Agent.
-7. Cập nhật README (bảng kết quả, nói thẳng mọi kỳ vọng đã đổi) và `docs/agent-design.md`.
+7. Cập nhật `agent/README.md` (bảng kết quả, nói thẳng mọi kỳ vọng đã đổi) và `agent/PROMPT_HISTORY.md`.
 8. Commit, gộp `--no-ff` vào `main`, tắt máy chủ, dọn trình duyệt, báo lại cho chủ dự án.
 
-## 7. Việc tiếp theo
+## 7. Việc tiếp theo (kế hoạch tháng 11, lịch sử)
 
 Chủ dự án quyết định **bỏ #5 (chia nhỏ mục tiêu)** vì trùng với phần gợi ý bước sẵn có ở trang Mục tiêu và ít được dùng, đồng thời **đã chốt lộ trình tiếp theo** (chưa làm MCP hay RAG ở giai đoạn này):
 

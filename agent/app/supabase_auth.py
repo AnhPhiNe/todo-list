@@ -142,7 +142,7 @@ def _service_headers(settings: Settings) -> dict[str, str]:
         "apikey": key,
         "Content-Type": "application/json",
     }
-    # The Supabase gateway translates secret API keys from the apikey header.
+    # khóa sb_secret_ chỉ gửi ở header apikey, cổng Supabase tự đổi sang quyền tương ứng
     if not key.startswith("sb_secret_"):
         headers["Authorization"] = f"Bearer {key}"
     return headers
@@ -322,7 +322,7 @@ async def reserve_turn(ticket: TurnTicket, device_hash: str, ip_hash: str, reser
 
 async def extend_turn(ticket: TurnTicket, extra_micros: int, settings: Settings) -> bool:
     """Xin thêm dự trù cho một bước model. Không xác nhận được (từ chối, lỗi mạng) thì coi như bị từ chối."""
-    # Allocate once outside the RPC retry loop.
+    # tạo mã bước một lần, ngoài vòng thử lại, để gọi lại không giữ chỗ hai lần
     payload = {**_ticket_payload(ticket), "p_extra_micros": extra_micros, "p_step_id": str(uuid.uuid4())}
     data = await _budget_rpc("extend_beta_ai_turn_once", payload, settings)
     if isinstance(data, dict) and data.get("ok") is True:

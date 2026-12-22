@@ -151,7 +151,7 @@ class Ctx:
 
     def task(self, task_id: str) -> Task | None:
         if len(self.task_index) != len(self.snap.tasks):
-            # Callers can append tasks while constructing a schedule.
+            # nơi gọi có thể thêm việc trong lúc dựng lịch: dựng lại chỉ mục
             for key in ("task_index", "events_by_day", "covered_by_day"):
                 self.__dict__.pop(key, None)
         saved = self.task_index.get(task_id) if isinstance(task_id, str) else None

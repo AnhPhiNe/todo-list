@@ -1,5 +1,7 @@
 # Đối chiếu ngoại tuyến trước khi đánh giá Agent
 
+> **Tài liệu lưu trữ:** đối chiếu của v24 tới v28.3 với gpt-6.1-terra. Câu trích và cờ `recheck` nhắc ở đây đã bị gỡ từ v29. Số đo hiện tại ở [../README.md](../README.md).
+
 ## Cách đọc kết quả từ v28.3
 
 Mỗi lượt lưu `review_quotes` theo mã thao tác để bộ chấm dùng lại đúng câu trích khi chạy guard. `Recheck rate` là tỷ lệ thao tác có cảnh báo trong các lượt có dữ liệu đo. Báo cáo JSON cũng có tỷ lệ theo lượt có đề xuất, mã các ca có cảnh báo và các ca vừa có cảnh báo vừa có hành động sai theo kỳ vọng. Hai sự kiện trong cùng một ca có thể thuộc hai thao tác khác nhau.

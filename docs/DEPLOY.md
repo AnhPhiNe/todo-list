@@ -30,7 +30,7 @@ Kiến trúc sản phẩm sử dụng 3 nền tảng miễn phí/chi phí thấp
 
 Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nhip`. Dữ liệu thử được hoàn tác và AI vẫn tắt. Google OAuth đang tắt tại lần kiểm tra, cần cấu hình trước khi kiểm luồng đăng nhập thật.
 >
-> Để tặng thêm lượt thử cho một người dùng cụ thể, mở **Table Editor → `profiles`** và tăng cột `ai_credits` (hoặc đổi `plan` thành `pro`). Lượt bán cho người dùng thì cấp bằng mã, xem mục **Bán gói lượt bằng mã** bên dưới. Để đọc góp ý người dùng Threads, mở **Table Editor → `feedback`**.
+> Để tặng thêm lượt thử cho một người dùng cụ thể, mở **Table Editor → `profiles`** và tăng cột `ai_credits` (hoặc đổi `plan` thành `pro`). Cách nên dùng là gửi mã, xem mục **Tặng lượt bằng mã** bên dưới. Để đọc góp ý người dùng Threads, mở **Table Editor → `feedback`**.
 >
 > Sau khi áp migration beta, chủ dự án có thể miễn lượt thử cho tài khoản của mình. Lấy đúng `User UID` trong **Authentication → Users**, tìm hàng tương ứng trong `profiles` rồi đặt `ai_trial_exempt` thành `true`. Các lượt đó vẫn tính chi phí vào ngân sách chung và chịu giới hạn tần suất. Quyền này chỉ tác động đến lượt thử AI. RLS vẫn giới hạn dữ liệu theo tài khoản.
 
@@ -106,17 +106,19 @@ Tắt mặc định. Bật bằng ba biến môi trường thật của Space �
 - **Xóa tài khoản:** `POST /agent/account/delete` kèm Bearer JWT. Backend gỡ liên hệ trong `feedback`, ẩn danh `beta_ai_turns` (giữ chi phí để trần không bị nới), ghi dấu danh tính đã băm (từ migration `20261201090000_trial_identity_claims.sql`, xem mục **Chống nhận lại lượt thử khi xóa tài khoản**), rồi xóa auth user bằng Admin API. `user_states` và `profiles` bị xóa theo.
 - Mỗi tài khoản giới hạn 3 góp ý mỗi ngày, toàn hệ thống tối đa 300 góp ý mỗi ngày.
 
-### Bán gói lượt bằng mã (từ migration `20261130120000_ai_credit_keys.sql`)
+### Tặng lượt bằng mã (từ migration `20261130120000_ai_credit_keys.sql`)
 
-Người dùng trả tiền xong, chủ dự án gửi một mã `NHIP-XXXX-XXXX-XXXX`. Người dùng nhập mã trong app (RPC `redeem_credit_key`) để cộng lượt mua vào `profiles.ai_paid_credits`. **Lượt mua không hết hạn.**
+Từ 21/12/2026 Trợ lý miễn phí, app không còn bán gói. Mã vẫn dùng để tặng thêm lượt cho người nhắn xin và cho người đã mua trước đó. Trong DB các lượt này vẫn mang tên "lượt mua", "lượt trả phí".
+
+Chủ dự án gửi một mã `NHIP-XXXX-XXXX-XXXX`. Người dùng nhập mã trong app (RPC `redeem_credit_key`) để cộng lượt mua vào `profiles.ai_paid_credits`. **Lượt mua không hết hạn.**
 
 - **Cách tính lượt.** `ai_credits` là lượt thử (kể cả lượt tặng), `ai_paid_credits` là lượt mua, `ai_used` đếm mọi lượt đã dùng. Còn lại = `ai_credits + ai_paid_credits - ai_used`. Lần hỏi có ảnh gửi kèm trừ 2 lượt (còn 1 lượt thì chỉ trừ 1), số lượt đã trừ ghi ở `beta_ai_turns.credits_charged` và được trả lại đủ khi hoàn. Lượt thử dùng trước, hết lượt thử mới trừ vào lượt mua. Người dùng không tự sửa được các cột này.
 - **Lượt trả phí** là lượt nhận khi lượt thử đã hết và còn lượt mua (cột `beta_ai_turns.paid`). Lượt này không bị chặn bởi trần ngày/tổng của lượt thử, `device_required`, `device_limit`, `trial_full`. Giới hạn tần suất theo tài khoản/IP và công tắc `enabled` vẫn áp. Người đã nạp mã nhưng còn lượt thử mà đường lượt thử bị chặn (ví dụ trần ngày lượt thử đã đầy) cũng được nhận lượt, tính vào nhóm trả phí. Lượt hoàn (chưa gọi model) trả về đúng nhóm đã trừ.
 - **Tạo mã** trong **SQL Editor** (chạy bằng quyền chủ DB; app và người dùng không gọi được hàm này):
   ```sql
-  select * from public.admin_create_credit_keys(5, 30, 'Gói Nhẹ');   -- Nhẹ 29.000đ = 30 lượt, Pro 59.000đ = 75 lượt (src/lib/plans.ts, từ 09/12/2026)
+  select * from public.admin_create_credit_keys(5, 10, 'Tặng thêm');   -- 5 mã, mỗi mã 10 lượt
   -- tham số: số mã (1..100), số lượt mỗi mã (1..1000), tên gói, hạn dùng (tùy chọn, null = không hết hạn)
-  select * from public.admin_create_credit_keys(1, 75, 'Gói Pro', now() + interval '30 days');
+  select * from public.admin_create_credit_keys(1, 10, 'Tặng thêm', now() + interval '30 days');
   ```
   **Mã gốc chỉ hiện một lần ở kết quả câu lệnh này.** DB chỉ lưu băm SHA-256 và 4 ký tự cuối, không ai (kể cả chủ dự án) đọc lại được mã gốc. Sao mã vào trình quản lý mật khẩu hoặc tệp riêng ngoài repo, ghi kèm đơn hàng và người mua. Tuyệt đối không commit mã vào repo hay dán vào kênh công khai. Mất mã chưa gửi thì vô hiệu mã đó (xem bên dưới) và tạo mã mới.
 - **Nhập mã.** Bỏ khoảng trắng, không phân biệt hoa thường, gõ liền không gạch nối cũng được. Mỗi mã dùng đúng một lần. Mã sai, đã dùng hay hết hạn đều trả `invalid`. Mỗi tài khoản tối đa 5 lần nhập sai trong 1 giờ, quá thì `rate_limited` (kể cả mã đúng) cho tới khi lần sai cũ nhất qua 1 giờ. Phiên ẩn danh hoặc chưa đăng nhập nhận `not_signed_in`. Người dùng xem các mã mình đã nạp qua RPC `my_credit_keys`.
@@ -133,7 +135,7 @@ Người dùng trả tiền xong, chủ dự án gửi một mã `NHIP-XXXX-XXXX
   Hàng có `redeemed_at` mà `redeemed_by` trống là mã đã dùng bởi tài khoản sau đó bị xóa.
 - **Vô hiệu một mã chưa dùng** (lộ mã, khách hủy đơn): `update public.ai_credit_keys set expires_at = now() where code_tail = 'XXXX' and redeemed_at is null;` (kiểm lại số hàng bị ảnh hưởng là 1). Mã đã nạp thì chỉnh trực tiếp `profiles.ai_paid_credits` của người đó.
 - **Đổi trần chi phí lượt trả phí:** `update public.beta_ai_switch set paid_daily_cap_micros = 20000000;` (20 USD/ngày), hoặc sửa trong Table Editor. Trần này chỉ để chặn sự cố; đặt cao hơn chi phí dự kiến của người mua trong một ngày.
-- **Hoàn tiền** (chính sách hiện trên trang Gói và lượt, `REFUND_NOTE` trong `src/lib/plans.ts`):
+- **Hoàn tiền cho người đã mua trước 21/12/2026** (`REFUND_NOTE` trong `src/lib/plans.ts`):
   - Chưa dùng lượt mua nào và trong 7 ngày kể từ lúc nạp mã: hoàn đủ giá gói.
   - Đã dùng một phần, trong 30 ngày kể từ lúc nạp: hoàn `lượt mua còn lại × giá mỗi lượt` (giá gói ÷ số lượt: Nhẹ 725đ, Pro 590đ), làm tròn lên nghìn đồng. Nạp nhiều mã thì coi lượt dùng trừ vào mã nạp trước.
   - Quá 30 ngày: không hoàn, trừ khi Nhịp ngừng Trợ lý (khi đó hoàn lượt mua còn lại theo cách tính trên, báo trước ít nhất 14 ngày).
@@ -201,7 +203,7 @@ Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `aut
 - Mỗi tài khoản có `free_daily_turns` lượt mỗi ngày (mặc định 3), làm mới lúc 0 giờ giờ Việt Nam, không cộng dồn. Đếm ở `profiles.ai_daily_day` / `ai_daily_used`.
 - Lượt ngày dùng trước. Hết lượt ngày thì dùng kho cũ nếu còn: lượt thử cũ còn lại rồi lượt nhận bằng mã (`ai_paid_credits`, không hết hạn). Tài khoản mới không còn lượt thử trọn đời (`ai_credits` mặc định `0`).
 - Chống lạm dụng giữ nguyên: cần mã thiết bị, mỗi thiết bị tối đa 2 tài khoản, giới hạn IP mỗi ngày, 3 lượt/phút, suất tài khoản mới mỗi ngày. Xóa tài khoản rồi tạo lại trong ngày không có thêm lượt (số lượt ngày đã dùng được chốt vào `trial_identity_claims.daily_day` / `daily_used`).
-- **Tặng thêm lượt cho người nhắn xin qua Threads:** tạo mã bằng `admin_create_credit_keys` như mục **Bán gói lượt bằng mã** rồi gửi mã; người dùng nhập ở trang **Lượt Trợ lý** (`/goi`).
+- **Tặng thêm lượt cho người nhắn xin qua Threads:** tạo mã bằng `admin_create_credit_keys` như mục **Tặng lượt bằng mã** rồi gửi mã; người dùng nhập ở trang **Lượt Trợ lý** (`/goi`).
 - Lỗi phía máy chủ thì hoàn đúng loại lượt đã trừ (lượt ngày hay kho cũ), vẫn tối đa 2 lần hoàn mỗi ngày cho lượt đã gọi model.
 
 8. Sau khi xác nhận ca OAuth, trừ và hoàn lượt, đồng thời và khôi phục, quản trị viên bật AI ở hàng `public.beta_ai_switch`. Tắt lại hàng này để từ chối lượt AI mới. Kiểm thêm giới hạn chi tiêu cấp project OpenAI làm lớp dự phòng.
@@ -218,7 +220,7 @@ Xóa tài khoản rồi đăng nhập lại cùng tài khoản Google tạo `aut
 3. Deploy và kiểm tra:
    - Mở thử bằng khách (không cần đăng nhập) → dùng mượt `Hôm nay`, `Hộp việc`, `Lịch`, `Nhật ký`.
    - Đăng nhập Google rồi gửi **Góp ý** ở đáy Sidebar hoặc Hub Mobile. Kiểm bảng `feedback`, và xác nhận gửi lại ngay bị giới hạn.
-   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 5 lượt AI ban đầu và từ chối khi hết lượt. Nạp thử một mã gói lượt và kiểm số lượt còn lại tăng đúng. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
+   - Đăng nhập bằng tài khoản thử mới. Kiểm đồng bộ giữa máy tính và điện thoại, 3 lượt miễn phí trong ngày và từ chối khi hết lượt. Nạp thử một mã tặng lượt và kiểm số lượt còn lại tăng đúng. Dùng lại cùng mã yêu cầu trong ca thử timeout để kiểm lượt chỉ được ghi nhận một lần.
 
 ### Vercel Web Analytics (theo dõi lượt truy cập)
 

@@ -411,6 +411,7 @@ def _conflict_groups(conflicts: list[dict[str, str]]) -> list[str]:
 
 
 def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
+    """Đề xuất tạo chuỗi lặp mới; thiếu ngày đầu hay ngày kết thúc thì tự điền và báo lại trong kết quả."""
     args = a.model_dump(exclude={"end"})
     if a.first_date is None:
         if a.monthly:
@@ -506,6 +507,7 @@ SERIES_ONCE = (
 
 
 def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
+    """Đề xuất dời một chuỗi, bắt đầu từ buổi được chọn."""
     selected = ctx.task(a.task_id)
     if not selected or selected.status != "scheduled" or not selected.repeat_on or a.task_id in moved_ids(ctx):
         return tool_error("INVALID_ARGUMENT", "Chọn một buổi đang xếp lịch trong chuỗi bằng get_tasks.")
@@ -544,6 +546,7 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
 
 
 def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, Any]:
+    """Đề xuất đổi thứ và giờ của cả chuỗi từ một ngày; các buổi trước ngày đó giữ nguyên."""
     if not ctx.snap.supports_series:
         return tool_error("TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ duyệt chuỗi lịch. Hãy tải lại Nhịp.", retry=False)
     source = next((s for s in ctx.snap.task_series if s.id == a.series_id), None)
@@ -755,6 +758,7 @@ def _echoed_edits(a: UpdateSeriesArgs, s: TaskSeries) -> list[str]:
 
 
 def _propose_skip(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries) -> dict[str, Any]:
+    """Đề xuất nghỉ mọi buổi của chuỗi trong những ngày người dùng nêu."""
     if not ctx.snap.supports_series_skip:
         return tool_error(
             "TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ nghỉ nhiều buổi của chuỗi. Hãy nhờ người dùng tải lại Nhịp.", retry=False
@@ -901,6 +905,7 @@ def _propose_stop(ctx: Ctx, a: UpdateSeriesArgs, source: TaskSeries, frm: str) -
 
 
 def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
+    """Đề xuất sửa, nghỉ vài buổi hay dừng một chuỗi."""
     if not ctx.snap.supports_series_update:
         return tool_error(
             "TOOL_REJECTED", "Phiên bản ứng dụng này chưa hỗ trợ sửa hay dừng cả chuỗi. Hãy nhờ người dùng tải lại Nhịp.", retry=False

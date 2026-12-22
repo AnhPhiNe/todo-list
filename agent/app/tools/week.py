@@ -206,6 +206,7 @@ def _find_slots(
 
 
 def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
+    """Phút bận và sức chứa còn lại của từng ngày."""
     try:
         d0 = date.fromisoformat(a.date_from)
     except ValueError:
@@ -214,7 +215,7 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
     for i in range(a.days):
         day = (d0 + timedelta(days=i)).isoformat()
         busy = busy_events(ctx, day)
-        # Union of occupied intervals over the whole day, even for overlapping tasks.
+        # tổng phút bận cả ngày, việc chồng nhau chỉ tính một lần
         used = GRID_END - sum(e - s for s, e in free_slots(busy, GRID_START, GRID_END, min_len=1))
         # phần lịch bổ sung cả ngày, phần không trùng với các khối đã có
         extra = extra_minutes(ctx, day, busy, GRID_START, GRID_END)
@@ -236,6 +237,7 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
 
 
 def get_missed(ctx: Ctx, a: MissedArgs) -> dict[str, Any]:
+    """Việc đã xếp mà lỡ, lấy theo danh sách app đang hiện, cộng buổi lặp đã qua."""
     out: list[dict[str, Any]] = []
     real_ids = {t.id for t in ctx.snap.tasks}  # buổi lặp ảo không giờ không nằm trong "Chưa xếp giờ" hay "bị lỡ" của app
     first_day = (ctx.today - timedelta(days=a.days - 1)).isoformat()
@@ -274,6 +276,7 @@ def get_missed(ctx: Ctx, a: MissedArgs) -> dict[str, Any]:
 
 
 def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
+    """Xếp nhiều việc vào nhiều ngày: theo hạn chót, giờ vàng, trần tải và luật đã nhớ."""
     if a.busy_today:
         start, end = a.busy_today
         if not 0 <= start < end <= 1440:

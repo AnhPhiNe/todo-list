@@ -176,6 +176,7 @@ def _fallback_order(ctx: Ctx, t: Task) -> tuple[int, int, int]:
 
 
 def get_tasks(ctx: Ctx, a: GetTasksArgs) -> dict[str, Any]:
+    """Lọc việc theo trạng thái, ngày, nhãn; có query thì xếp ứng viên theo độ khớp để mô hình chọn."""
     if a.series_only:
         series, note = _series_for_query(ctx, a)
         res: dict[str, Any] = {"count": len(series), "series": series[:MAX_LIST]} | ({"note": note} if note else {})
@@ -320,6 +321,7 @@ def get_calendar(ctx: Ctx, a: GetCalendarArgs) -> dict[str, Any]:
 
 
 def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
+    """Giờ trống của một ngày, kèm vài giờ gợi ý theo giờ ưu tiên và giờ vàng."""
     try:
         d = date.fromisoformat(a.date)
     except ValueError:
@@ -348,7 +350,7 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         busy = sorted(busy_events(ctx, a.date) + extra_busy(ctx, a.date) + rules, key=lambda e: (e.start, -e.duration))
     slots = free_slots(busy, frm, to, min_len=a.duration)
 
-    # Rank preferred hours without excluding starts that cross a preference boundary.
+    # giờ ưu tiên chỉ để xếp hạng, không loại giờ bắt đầu nằm vắt qua ranh giới ưu tiên
     def suggestions(gap: int, step: int) -> list[int]:
         bounds = [(frm, to)]
         if not a.period:
