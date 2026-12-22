@@ -17,6 +17,7 @@ from pydantic import SecretStr
 from app import main
 from app.budget import BUDGET_STOP_TEXT, TurnMeter, estimated_micros, step_reserve_micros, used_micros
 from app.config import Settings
+from app.history import asks_back
 from app.llm import RuleModel, make_model
 from app.main import app
 from app.supabase_auth import ConsumeResult, QuotaInfo, TurnTicket, VerifiedUser, clear_token_cache
@@ -297,6 +298,44 @@ async def test_partially_measured_turn_charges_worst_case_only_for_unmeasured_st
     # Bước 1 không có số đo: mức xấu nhất. Bước 2 đo được: 1000 * 1 + 100 * 5.
     assert ledger.settles[0]["used"] == STEP + 1500 and ledger.settles[0]["model_calls"] == 2
     assert ledger.settles[0]["refund"] is False
+
+
+async def test_asking_back_refunds_the_turn_but_still_records_its_cost(priced, ledger, snap):
+    usage = {"input_tokens": 1000, "output_tokens": 100, "total_tokens": 1100}
+    question = "Bạn muốn gọi cho mẹ lúc 8:00 sáng hay 20:00 tối thứ 2, 23/11?"
+    ticket = _ticket()
+    graph = main.build_agent_graph(ScriptedModel([AIMessage(question, usage_metadata=usage)]))
+    events = await _drain(main._run(graph, _payload(snap, "Gọi mẹ 8h thứ 2"), "t-ask", ticket=ticket, meter=_meter(ticket)))
+    assert (ledger.settles[0]["used"], ledger.settles[0]["refund"], ledger.settles[0]["model_calls"]) == (1500, True, 1)
+    # app nhận lại số lượt sau khi hoàn, trước câu trả lời cuối
+    assert [ev for ev, _ in events if ev in ("quota", "final")] == ["quota", "final"]
+    assert next(d for ev, d in events if ev == "quota")["remaining"] == 5
+
+
+async def test_a_turn_with_proposals_is_charged_even_if_the_reply_also_asks(priced, ledger, snap):
+    call = _call("propose_add_task", {"title": "Đọc sách", "date": "2026-11-24", "start": "17:00", "duration": 30}, "c1")
+    ticket = _ticket()
+    graph = main.build_agent_graph(ScriptedModel([call, AIMessage("Mình đã soạn việc đọc sách. Còn gọi bác An thì bạn muốn giờ nào?")]))
+    events = await _drain(main._run(graph, _payload(snap, "Đọc sách 17h và gọi bác An"), "t-ask-op", ticket=ticket, meter=_meter(ticket)))
+    assert any(ev == "proposal" for ev, _ in events)
+    assert ledger.settles[0]["refund"] is False
+    main._forget(graph, "t-ask-op")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Bạn muốn xếp việc nào vậy? Nói tên việc giúp mình nhé.", True),
+        ("Có 4 việc Ôn bài chưa xong. Bạn muốn xóa việc nào?\n\n- 3/11 lúc 9:00\n- 6/11 lúc 9:00", True),
+        ("Có hai việc trùng tên:\n- Gọi mẹ, 15 phút\n- Gọi mẹ, 30 phút\n\nBạn muốn xếp việc nào?", True),
+        ("Hôm nay bạn còn trống buổi chiều.", False),
+        ("Thứ Năm 26/11 hiện có:\n- 14:00 Thuyết trình\n- 18:30 Ăn tối với Mai\n\nBạn có muốn mình dời bớt không?", False),
+        ("Tuần này bạn làm xong 12 việc. " * 12 + "Bạn muốn xem thêm không?", False),
+        ("", False),
+    ],
+)
+def test_asks_back_only_matches_short_clarifying_questions(text, expected):
+    assert asks_back(text) is expected
 
 
 async def test_two_parallel_turns_are_both_admitted_and_metered_separately(priced, ledger, snap):

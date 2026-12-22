@@ -24,7 +24,11 @@ TEXT_HANDLING = re.compile(
 
 # file -> (số chỗ, lý do). Chỉ hai loại được phép: tìm / xếp thứ tự ứng viên cho mô hình chọn, hoặc kiểm cấu trúc.
 ALLOWED: dict[str, tuple[int, str]] = {
-    "history.py": (1, "định dạng máy: mã mục thẻ cũ '12.op1' do app ghi vào lịch sử"),
+    "history.py": (
+        3,
+        "định dạng máy: mã mục thẻ cũ '12.op1' do app ghi vào lịch sử; "
+        "asks_back: nhận ra câu trả lời do mô hình viết chỉ là câu hỏi lại, chỉ để hoàn lượt, không đụng tới đề xuất",
+    ),
     "llm.py": (2, "RuleModel: mô hình giả cho kiểm thử và eval giả, không chạy thật"),
     "main.py": (1, "định dạng: tiêu đề Authorization 'Bearer …'"),
     "memory.py": (1, "nhất quán: giờ ghi trong text của luật phải đúng giờ của luật (cả hai do mô hình viết)"),

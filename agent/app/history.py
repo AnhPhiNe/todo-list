@@ -49,6 +49,31 @@ def final_text(messages: list[AnyMessage]) -> str:
     return ""
 
 
+_BULLET = re.compile(r"^(?:[-•*]|\d+[.)])\s+")
+_PICK_ONE = re.compile(
+    r"(việc|cái|mục|buổi|chuỗi|giờ|ngày|khung|cách|lịch|lựa chọn|phương án|nhãn|ý) nào|chọn (một|cái|mục)|hay là", re.IGNORECASE
+)
+ASK_BACK_MAX_CHARS = 320
+
+
+def asks_back(text: str) -> bool:
+    """Câu trả lời chỉ là một câu hỏi lại ngắn, chưa làm được gì cho người dùng.
+
+    Câu trả lời có thông tin rồi mới hỏi thêm ở cuối ("Mai bạn có: … Muốn xếp thêm không?") không tính: phần chữ dài,
+    hoặc có danh sách mà câu hỏi đứng sau không phải để chọn một mục trong đó.
+    """
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    prose = [line for line in lines if not _BULLET.match(line)]
+    if "?" not in " ".join(prose) or len(" ".join(prose)) > ASK_BACK_MAX_CHARS:
+        return False
+    if len(prose) == len(lines):
+        return True
+    first = next(i for i, line in enumerate(lines) if _BULLET.match(line))
+    if first and "?" in lines[first - 1]:
+        return True
+    return any("?" in line and _PICK_ONE.search(line) for line in prose)
+
+
 def text_of(content: Any) -> str:
     if isinstance(content, str):
         return content

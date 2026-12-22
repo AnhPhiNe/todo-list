@@ -41,7 +41,7 @@ from .budget import (
 )
 from .config import get_settings
 from .graph import build_graph
-from .history import final_text, history_messages, text_of
+from .history import asks_back, final_text, history_messages, text_of
 from .llm import RuleModel, make_model
 from .prompts import PROMPT_VERSION
 from .schemas import ChatRequest, ResumeRequest
@@ -489,7 +489,9 @@ async def _run(
         if ticket:
             settle_start = time.perf_counter()
             # lượt dừng dở mà không có đề xuất nào: người dùng chưa nhận được gì nên hoàn lượt (SQL giữ trần số lần hoàn mỗi ngày)
-            refund = bool(state.values.get("unfinished")) and not state.values.get("ops")
+            # Trợ lý chỉ hỏi lại cho rõ thì cũng chưa làm được gì cho họ, nên hoàn như vậy.
+            nothing_yet = bool(state.values.get("unfinished")) or asks_back(final_text(state.values.get("messages", [])))
+            refund = nothing_yet and not state.values.get("ops")
             updated = await settle_turn(ticket, cost, refund, settings, model_calls=meter.model_calls, usage=meter.usage)
             if refund and updated:
                 yield _sse("quota", updated.to_dict())
