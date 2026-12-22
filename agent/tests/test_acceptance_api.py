@@ -22,7 +22,7 @@ def test_same_title_pick_without_numbers_reaches_the_card_unticked():
     turn = Chat("sameTitleGuess", MOMS).say("Xếp gọi mẹ lúc 9h sáng mai")
     op = only_op(turn)
     assert not turn.failed and op["args"]["task_id"] == "gm1" and op["args"]["peer_ids"] == ["gm2"]
-    assert "pick_unconfirmed" not in op["args"]
+    assert op["args"]["pick_unconfirmed"] is True  # app cũ (trước v35) chỉ để trống ô chọn khi có cờ này
 
 
 def test_same_title_named_by_duration_is_ticked():
@@ -30,7 +30,7 @@ def test_same_title_named_by_duration_is_ticked():
     op = only_op(turn)
     assert not turn.failed and op["type"] == "schedule"
     assert op["args"]["task_id"] == "gm1" and op["args"]["peer_ids"] == ["gm2"] and op["args"]["start"] == 540
-    assert "pick_unconfirmed" not in op["args"]
+    assert op["args"]["pick_unconfirmed"] is True
 
 
 def test_same_title_pick_by_source_date_is_the_models_and_carries_peers():

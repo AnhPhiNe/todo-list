@@ -16,7 +16,7 @@ from .common import FLAG_KEYS, SERIES_OPS, check_slot, day_load, duplicate_draft
 from .read import golden_label, match_score
 from .registry import BY_NAME, openai_tool_schemas, run_tool
 from .remember import forget_error, remember_error
-from .selection import peers
+from .selection import peers, twin_flags
 from .tasks import update_flags, update_task_error
 
 __all__ = [
@@ -42,6 +42,7 @@ __all__ = [
     "openai_tool_schemas",
     "past_deadline",
     "peers",
+    "twin_flags",
     "remember_error",
     "run_tool",
     "slot_flags",

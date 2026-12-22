@@ -25,7 +25,7 @@ const DAYS: ReadonlyArray<{ key: Day; label: string }> = [
 /**
  * Bảng "Xếp lịch" dùng chung (Hộp việc, Lịch). GỢI Ý: tối đa 3 khung trống (giờ trống kế tiếp hôm nay, sáng mai, chiều mai…).
  * TỰ CHỌN: ngày (Hôm nay · Ngày mai · Chọn ngày) + giờ bắt đầu – kết thúc như form việc; sửa giờ kết thúc thì đổi thời lượng.
- * Nhịp vừa đủ: hôm nay đã dày thì không gợi ý hôm nay. Tính cả lịch bận Google.
+ * Nhịp vừa đủ: hôm nay đã dày thì không gợi ý hôm nay.
  */
 export function PlanSheet({ task, onClose }: { task: Task | null; onClose: () => void }) {
   // giữ nguyên key khi đóng để hiệu ứng đóng còn nội dung; đổi việc thì dựng lại, trạng thái "Tự chọn" về mặc định

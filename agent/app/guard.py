@@ -24,6 +24,7 @@ from .tools import (
     remember_error,
     run_tool,
     slot_flags,
+    twin_flags,
     update_flags,
     update_task_error,
 )
@@ -58,9 +59,10 @@ def _is_valid_date(v: Any) -> bool:
 
 
 def _with_peers(ctx: Ctx, a: dict[str, Any], t: Any) -> dict[str, Any]:
-    """peer_ids tính lại trên ảnh chụp sạch (chỉ có khi có việc cùng tên), không tin danh sách có sẵn."""
+    """peer_ids (và pick_unconfirmed cho app cũ) tính lại trên ảnh chụp sạch, không tin giá trị có sẵn."""
     ids = [p.id for p in peers(ctx, t)]
-    return {k: v for k, v in a.items() if k != "peer_ids"} | ({"peer_ids": ids} if ids else {})
+    kept = {k: v for k, v in a.items() if k not in ("peer_ids", "pick_unconfirmed")}
+    return kept | twin_flags(ids, a.get("group") is True)
 
 
 def _validate_ops(

@@ -63,10 +63,18 @@ def distinct_peers(ctx: Ctx, t: Task, kind: str | None = None) -> list[Task]:
     return [p for p in peers(ctx, t, kind) if not interchangeable(t, p)]
 
 
-def peer_args(ctx: Ctx, t: Task) -> dict[str, Any]:
-    """peer_ids: việc cùng tên lúc đề xuất, chỉ khi có. App để trống ô chọn cho mục này và từ chối áp nếu tập này đã đổi."""
+def peer_args(ctx: Ctx, t: Task, group: bool = False) -> dict[str, Any]:
+    """peer_ids: việc cùng tên lúc đề xuất, chỉ khi có. App để trống ô chọn cho mục này và từ chối áp nếu tập này đã đổi.
+    Chọn cả nhóm cùng tên (group) thì không có gì để xác nhận."""
     ids = [p.id for p in peers(ctx, t)]
-    return {"peer_ids": ids} if ids else {}
+    return twin_flags(ids, group)
+
+
+def twin_flags(ids: list[str], group: bool) -> dict[str, Any]:
+    """peer_ids kèm pick_unconfirmed cho app bản cũ (trước v35 chỉ để trống ô chọn khi có cờ này). Bỏ cờ khi app cũ hết."""
+    if not ids:
+        return {}
+    return {"peer_ids": ids} | ({} if group else {"pick_unconfirmed": True})
 
 
 def task_detail(ctx: Ctx, t: Task, peer_ids: list[str] | None = None) -> str:

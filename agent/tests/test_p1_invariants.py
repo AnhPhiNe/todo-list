@@ -49,7 +49,7 @@ def test_s1a_identical_titles_carry_peer_ids_so_the_card_leaves_them_unticked(sn
         ]:
             ctx = Ctx(snap=snap)
             assert run_tool(ctx, tool, args)["ok"] and ctx.ops[0].args["peer_ids"] == [other]
-            assert "pick_unconfirmed" not in ctx.ops[0].args
+            assert ctx.ops[0].args["pick_unconfirmed"] is True  # cho app bản cũ
     found = run_tool(Ctx(snap=snap), "get_tasks", {"query": "gọi mẹ"})
     groups = {row["id"]: row.get("same_title_group") for row in found["tasks"]}
     assert groups["gm1"] == groups["gm2"] is not None and "hỏi lại" in found["note"]

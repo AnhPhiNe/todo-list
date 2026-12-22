@@ -87,7 +87,7 @@ def test_identical_titles_card_names_distinguishing_fields_and_carries_peers(sna
     assert result["preview"] == f"Dời “Tập gym” ({where} · 60 phút · Công việc) sang Thứ 6 27/11 18:00"
     args = ctx.ops[0].args
     assert (args["original_date"], args["original_start"]) == (ctx.task(tid).date, 540)
-    assert args["peer_ids"] == [x for x in ("tue", "thu") if x != tid] and "pick_unconfirmed" not in args
+    assert args["peer_ids"] == [x for x in ("tue", "thu") if x != tid] and args["pick_unconfirmed"] is True
 
 
 def test_interchangeable_twins_still_carry_peers(snap):
@@ -233,3 +233,12 @@ def test_terminal_memory_errors_stop_retries(snap):
 def test_tool_schemas_have_no_retrieval_ablation():
     text = json.dumps(openai_tool_schemas(), ensure_ascii=False)
     assert "simple_search" not in text and "suggestions" not in text
+
+
+def test_old_clients_get_pick_unconfirmed_except_for_a_whole_group():
+    """App trước v35 chỉ để trống ô chọn khi có pick_unconfirmed: máy chủ gửi kèm peer_ids, trừ khi chọn cả nhóm cùng tên."""
+    from app.tools import twin_flags
+
+    assert twin_flags([], False) == {}
+    assert twin_flags(["b"], False) == {"peer_ids": ["b"], "pick_unconfirmed": True}
+    assert twin_flags(["b"], True) == {"peer_ids": ["b"]}
