@@ -322,18 +322,22 @@ export function clashesFor(
   busy: readonly BusyBlock[] = [],
   taskSeries: readonly TaskSeries[] = [],
 ): Ev[] {
+  return occupiedOn(taskId, placed.date, tasks, busy, taskSeries).filter((e) => overlaps(e, placed));
+}
+
+/** Mọi thứ đang chiếm giờ trong một ngày (việc chưa xong, buổi lặp chưa mở, giờ bận Google), không tính chính việc này. */
+export function occupiedOn(taskId: string, date: string, tasks: Task[], busy: readonly BusyBlock[] = [], taskSeries: readonly TaskSeries[] = []): Ev[] {
   const occupiedSeries = new Set<string>();
   const materializedIds = new Set<string>();
   for (const t of tasks) {
     materializedIds.add(t.id);
-    if (t.repeatOn === placed.date && t.repeatSeriesId) occupiedSeries.add(t.repeatSeriesId);
+    if (t.repeatOn === date && t.repeatSeriesId) occupiedSeries.add(t.repeatSeriesId);
   }
   const virtual: Ev[] = [];
   for (const s of taskSeries) {
-    const vid = `${s.id}:${placed.date}`;
-    if (occupiedSeries.has(s.id) || materializedIds.has(vid) || vid === taskId || s.start === undefined || !seriesOccursOn(s, placed.date)) continue;
-    virtual.push({ id: vid, title: s.title, labelId: s.labelId, date: placed.date, start: s.start, duration: s.duration, done: false });
+    const vid = `${s.id}:${date}`;
+    if (occupiedSeries.has(s.id) || materializedIds.has(vid) || vid === taskId || s.start === undefined || !seriesOccursOn(s, date)) continue;
+    virtual.push({ id: vid, title: s.title, labelId: s.labelId, date, start: s.start, duration: s.duration, done: false });
   }
-  const others = [...eventsOf(tasks, placed.date), ...virtual, ...busyEventsOn(busy, placed.date)].filter((e) => e.id !== taskId && !e.done);
-  return others.filter((e) => overlaps(e, placed));
+  return [...eventsOf(tasks, date), ...virtual, ...busyEventsOn(busy, date)].filter((e) => e.id !== taskId && !e.done);
 }

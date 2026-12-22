@@ -102,7 +102,8 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress }: P
           <h3>
             {g.name}
             <small>
-              {g.tasks.length} · {fmtDuration(g.minutes)}
+              {g.tasks.length}
+              <span className="d-only"> · {fmtDuration(g.minutes)}</span>
             </small>
           </h3>
           <ul>

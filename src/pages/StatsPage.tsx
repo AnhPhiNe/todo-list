@@ -52,7 +52,7 @@ const KINDS: Array<[RecapKind, string]> = [
 
 function Delta({ cur, prev, fmt, what }: { cur: number; prev: number; fmt: (n: number) => string; what: string }) {
   const d = cur - prev;
-  if (d === 0) return <em className="eq">không đổi</em>;
+  if (d === 0) return <em className="eq d-only">không đổi</em>;
   return (
     <em className={d > 0 ? 'up' : ''}>
       <span aria-hidden="true">
@@ -219,7 +219,7 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
           {showDelta && tot.habitTotal > 0 && <Delta cur={tot.habitMet} prev={prev.habitMet} fmt={(x) => String(x)} what="thói quen đạt" />}
         </div>
       </div>
-      {showDelta && <p className="vNote">{cmp.text}</p>}
+      {showDelta && <p className="vNote d-only">{cmp.text}</p>}
     </section>
   );
 

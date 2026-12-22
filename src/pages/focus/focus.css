@@ -167,6 +167,10 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
   .fcv-bot{margin-top:4px}
   .fcv-dur{margin-bottom:4px;gap:2px}
   .fcv .fcv-big{min-height:48px}
+  /* màn thấp: nút phụ lên cùng hàng với Bắt đầu, nhường chỗ cho thuyền và đèn */
+  .fcv:not(.act,.end) .fcv-bot{flex-flow:row wrap;justify-content:center;align-content:flex-start;gap:4px 10px}
+  .fcv:not(.act,.end) .fcv-bot>*{flex:none;width:100%}
+  .fcv:not(.act,.end) .fcv-bot>:is(.fcv-ctl,.fcv-mini){width:auto;margin-top:0}
 }
 @media (max-width:900px){
   .fcv{padding:4px 16px calc(92px + env(safe-area-inset-bottom))}

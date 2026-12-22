@@ -119,3 +119,12 @@
 .pg-gopy .gy-mood .orb svg circle{fill:#1C2434;stroke:none}
 .pg-gopy .gy-mood .orb svg path{fill:none;stroke:#1C2434}
 .pg-gopy .gy-mood{text-align:center;line-height:1.25;align-items:center}
+/* điện thoại: ghi chú "gửi kèm những gì" thu vào nút ? */
+.pg-gopy .gy-foot .gy-hoi{display:none}
+@media (max-width:900px){
+  .pg-gopy .gy-foot{flex-flow:row wrap;align-items:center;gap:8px 10px}
+  .pg-gopy .gy-foot .u-btn{flex:1;width:auto}
+  .pg-gopy .gy-foot .meta{order:3;flex:1 0 100%}
+  .pg-gopy .gy-foot .gy-hoi{display:grid;place-items:center;flex:none;width:46px;height:50px;padding:0;border:0;border-radius:12px;background:#ffffff17;color:#fff;font:600 17px var(--sans);cursor:pointer}
+  .pg-gopy .gy-foot .gy-hoi[aria-expanded=true]{color:var(--acc)}
+}

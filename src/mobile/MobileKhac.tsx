@@ -54,7 +54,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   const jd = journalDay(td, now);
   const entry = data.journal.find((e) => e.date === jd);
   const jStreak = useMemo(() => journalStreak(data.journal, jd), [data.journal, jd]);
-  const journalSub = entry ? `Đã viết hôm nay${jStreak > 1 ? ` · chuỗi ${jStreak} ngày` : ''}` : 'Hôm nay bạn thấy sao?';
+  const journalSub = entry ? `Đã viết hôm nay${jStreak > 1 ? ` · chuỗi ${jStreak} ngày` : ''}` : '';
 
   /* Mục tiêu: mục tiêu đang làm có hạn gần nhất */
   const idx = useMemo(() => indexTasks(data.tasks), [data.tasks]);
@@ -78,7 +78,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
         </span>
         <span className="t">
           <b>{name}</b>
-          <small>{sub}</small>
+          {sub && <small>{sub}</small>}
         </span>
         {!action && <Icon name="chevR" />}
       </button>

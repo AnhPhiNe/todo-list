@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from '../App';
+import { TaskForm } from '../components/task-form/TaskForm';
 import { NO_PICKS, effectiveTask, rebase, resolveChips } from '../lib/addSheet';
 import { parseQuickAdd } from '../lib/quickadd';
 import { MOBILE_Q } from '../lib/useMedia';
+import { MobileAddSheet, type AddDetails } from './MobileAddSheet';
 import { addDays, today } from '../lib/time';
 import { emptyData, seedData } from '../store/seed';
 import { useStore } from '../store/store';
@@ -45,6 +48,19 @@ const open = async (path: string) => {
     </BrowserRouter>,
   );
 };
+/** Bảng mở riêng, không qua trang (hiện chỉ Lịch dùng bảng này; nút Thêm ở dock mở form Việc mới). */
+function Bang() {
+  const [mo, setMo] = useState(true);
+  const [init, setInit] = useState<AddDetails | null>(null);
+  return (
+    <>
+      <button type="button" onClick={() => setMo(true)}>Mở bảng</button>
+      {mo && <MobileAddSheet today={today()} onClose={() => setMo(false)} onDetails={(d) => { setMo(false); setInit(d); }} />}
+      {init && <TaskForm initial={init} onClose={() => setInit(null)} />}
+    </>
+  );
+}
+const openSheet = () => render(<Bang />);
 const sheet = () => within(screen.getByRole('dialog', { name: 'Thêm việc' }));
 const box = () => sheet().getByRole('textbox', { name: 'Tên việc' }) as HTMLTextAreaElement;
 const type = (v: string) => fireEvent.change(box(), { target: { value: v } });
@@ -98,9 +114,14 @@ describe('chip và câu gõ (thuần)', () => {
 });
 
 describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
-  it('mở từ nút Thêm ở dock: ô gõ có focus, hàng chip đúng thứ tự, chữ ngày mặc định "Chưa xếp"', async () => {
+  it('nút Thêm ở dock mở form Việc mới, ô câu có focus', async () => {
     await open('/lich');
     fireEvent.click(await screen.findByRole('button', { name: /^Thêm việc nhanh/ }));
+    expect(within(screen.getByRole('dialog', { name: 'Việc mới' })).getByLabelText('Tên việc')).toHaveFocus();
+  });
+
+  it('ô gõ có focus, hàng chip đúng thứ tự, chữ ngày mặc định "Chưa xếp"', async () => {
+    openSheet();
     expect(box()).toHaveFocus();
     expect(box()).toHaveAttribute('enterkeyhint', 'send');
     expect(box()).toHaveAttribute('placeholder', 'Ôn từ vựng 30 phút #học mai');
@@ -116,8 +137,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     expect(screen.queryByRole('textbox', { name: 'Ghi nhanh việc' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cách gõ nhanh' })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
-    expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
-    expect(box()).toHaveFocus();
+    expect(within(screen.getByRole('dialog', { name: 'Việc mới' })).getByLabelText('Tên việc')).toHaveFocus();
   });
 
   it('mở từ Lịch: hai ô giờ bắt đầu – kết thúc, chỉ chip nhãn và gấp, nút "Thêm lúc HH:MM"', async () => {
@@ -131,8 +151,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('gõ "45 phút #học mai gấp" thì chip tự cập nhật; thêm xong ra đúng việc', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     type('Ôn từ vựng 45 phút #học mai gấp');
     expect(chip(/^Thời lượng/)).toHaveTextContent('45 phút');
     expect(pickedLab()).toEqual([expect.stringContaining('Học tập')]);
@@ -143,8 +162,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('chip đã chạm thắng câu: gõ 45 phút rồi chọn 15 thì ra 15 phút', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     type('Ôn từ vựng 45 phút');
     fireEvent.click(chip(/^Thời lượng/));
     fireEvent.click(sheet().getByRole('button', { name: '15' }));
@@ -154,8 +172,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('thêm xong: bảng không đóng, ô trống và còn focus, chip được nhớ, giá trị đọc từ câu không được nhớ; Enter thêm', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     fireEvent.click(sheet().getByRole('button', { name: 'Công việc' }));
     fireEvent.click(chip(/^Ngày/));
     fireEvent.click(sheet().getByRole('button', { name: 'Hôm nay' }));
@@ -180,16 +197,14 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('đóng bảng rồi mở lại thì mọi chip về mặc định', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     fireEvent.click(sheet().getByRole('button', { name: 'Học tập' }));
     fireEvent.click(chip(/^Gấp$/));
     type('Việc một');
     fireEvent.click(sheet().getByRole('button', { name: 'Thêm' }));
     fireEvent.click(sheet().getByRole('button', { name: 'Đóng' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).not.toBeInTheDocument());
-    // Hộp việc đã có việc thì hàng Thêm việc ẩn; mở lại bằng nút Thêm ở thanh dưới
-    fireEvent.click(screen.getByRole('button', { name: /^Thêm việc nhanh/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở bảng' }));
     expect(pickedLab()).toEqual([]);
     expect(chip(/^Thời lượng/)).toHaveTextContent('30 phút');
     expect(chip(/^Ngày/)).toHaveTextContent('Chưa xếp');
@@ -197,8 +212,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('Hoàn tác trong thông báo trên bảng gỡ đúng việc vừa thêm, một lần', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     type('Việc một');
     fireEvent.click(sheet().getByRole('button', { name: 'Thêm' }));
     type('Việc hai');
@@ -211,8 +225,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('dán nhiều dòng: "Thêm N việc", dòng đếm, MỘT bước hoàn tác; Enter vẫn là Thêm', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     type('- Gửi email 15p\n• Mua sữa\n1. Đọc paper 60p');
     expect(sheet().getByText('3 việc, mỗi dòng một việc')).toBeInTheDocument();
     fireEvent.click(sheet().getByRole('button', { name: 'Thêm 3 việc' }));
@@ -224,8 +237,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('"Họp 9h mai" vào Lịch lúc 09:00 ngày mai; "Học mỗi ngày 20h" tạo chuỗi lặp; câu có giờ hiện dòng ghi chú', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     type('Họp 9h mai');
     expect(sheet().getByText('Lúc 09:00')).toBeInTheDocument();
     fireEvent.click(sheet().getByRole('button', { name: 'Thêm' }));
@@ -258,8 +270,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('"Chi tiết ›" mở form đầy đủ điền sẵn tên, nhãn, thời lượng', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     type('Ôn từ vựng 45 phút #học');
     fireEvent.click(sheet().getByRole('button', { name: /^Chi tiết/ }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).not.toBeInTheDocument());
@@ -269,8 +280,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
   });
 
   it('Esc và nút ✕ đóng bảng', async () => {
-    await open('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm việc' }));
+    openSheet();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).not.toBeInTheDocument());
   });

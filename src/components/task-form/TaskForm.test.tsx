@@ -45,7 +45,8 @@ const group = (name: string) => {
   return within(screen.getByRole('group', { name }));
 };
 const save = () => screen.getByRole('button', { name: 'Lưu thay đổi' });
-const addBtn = () => screen.getByRole('button', { name: 'Thêm việc' });
+const addBtn = () => screen.getByRole('button', { name: /^Thêm (vào|việc)/ });
+const datGio = (v: string) => fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: v } });
 
 beforeEach(() => {
   localStorage.clear();
@@ -187,13 +188,12 @@ describe('TaskForm: sửa việc', () => {
     expect(saved.urgent).toBeUndefined();
   });
 
-  it('chọn Chưa xếp giờ đưa việc về Hộp việc (bỏ ngày và giờ), ẩn giờ và ghi lời nhắn', async () => {
+  it('chọn Chưa xếp giờ đưa việc về Hộp việc (bỏ ngày và giờ), ẩn giờ', async () => {
     load([base()]);
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
     await user.click(group('Khi nào').getByRole('button', { name: 'Chưa xếp giờ' }));
     expect(screen.queryByLabelText('Giờ bắt đầu')).toBeNull();
-    expect(screen.getByText('Việc vào Hộp việc, xếp giờ sau.')).toBeInTheDocument();
     await user.click(save());
     const t = taskOf();
     expect(t.status).toBe('inbox');
@@ -316,12 +316,11 @@ describe('TaskForm: sửa việc', () => {
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '14:15' } });
-    expect(screen.getByText(/Trùng giờ với “Họp nhóm”/)).toBeInTheDocument();
-    expect(screen.getByText(/Vẫn lưu được/)).toBeInTheDocument();
+    expect(screen.getByText(/Trùng Họp nhóm/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Ngày làm (ngày/tháng/năm)'), { target: { value: '15/12/2026' } });
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), { target: { value: '15:15' } });
-    expect(screen.getByText(/Trùng giờ với “Luyện nghe”/)).toBeInTheDocument();
+    expect(screen.getByText(/Trùng Luyện nghe/)).toBeInTheDocument();
 
     await user.click(save());
     expect(taskOf()).toMatchObject({ date: '2026-12-15', start: 915 });
@@ -652,7 +651,7 @@ describe('TaskForm: việc mới', () => {
     render(<TaskForm onClose={() => {}} />);
     await user.type(screen.getByLabelText('Tên việc'), 'Họp');
     await user.click(group('Khi nào').getByRole('button', { name: 'Ngày mai' }));
-    await user.type(screen.getByLabelText('Giờ bắt đầu'), '20:00');
+    datGio('20:00');
     const end = screen.getByLabelText('Giờ kết thúc');
     await user.clear(end);
     await user.type(end, '21:15');
@@ -668,14 +667,54 @@ describe('TaskForm: việc mới', () => {
     expect(screen.getByLabelText('Tên việc')).toHaveFocus();
     await user.type(screen.getByLabelText('Tên việc'), 'Ôn từ vựng');
     await user.click(group('Khi nào').getByRole('button', { name: 'Ngày mai' }));
-    expect(screen.getByText('→ T2 14/12')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Giờ bắt đầu'), '20:00');
+    expect(group('Khi nào').getByRole('button', { name: 'Ngày mai' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Giờ bắt đầu')).toHaveValue('08:00'); // gợi ý giờ trống đầu tiên
+    datGio('20:00');
     expect(screen.getByLabelText('Giờ kết thúc')).toHaveValue('20:30');
     await user.click(addBtn());
 
-    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Ôn từ vựng', date: '2026-12-14', start: 1200, duration: 30, status: 'scheduled', labelId: 'canhan' });
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Ôn từ vựng', date: '2026-12-14', start: 1200, duration: 30, status: 'scheduled', labelId: 'hoc' });
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-12-14', start: 1200 }), expect.any(String));
     expect(onClose).toHaveBeenCalled();
+    expect(useStore.getState().history).toHaveLength(1);
+  });
+
+  it('một câu: đọc ngày, giờ, thời lượng, nhãn; tên chỉ còn phần không hiểu; chọn tay thắng chữ gõ', async () => {
+    const user = userEvent.setup();
+    render(<TaskForm onClose={() => undefined} />);
+    await user.type(screen.getByLabelText('Tên việc'), 'Rà soát biểu đồ mai 9h15 45 phút #học');
+    expect(addBtn()).toHaveTextContent('Thêm vào 09:15 mai');
+    expect(screen.getByLabelText('Giờ kết thúc')).toHaveValue('10:00');
+    await user.click(group('Thời lượng').getByRole('button', { name: '1 giờ' }));
+    await user.type(screen.getByLabelText('Tên việc'), ' nhắc trước 15 phút');
+    await user.click(addBtn());
+    expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Rà soát biểu đồ', date: '2026-12-14', start: 555, duration: 60, labelId: 'hoc', remindBefore: 15 });
+  });
+
+  it('giờ: gợi ý giờ trống né việc đã có, − + đổi 15 phút, xóa ô giờ thì việc nằm trong ngày không giờ', async () => {
+    load([base({ date: '2026-12-14', start: 480, duration: 60 })]);
+    const user = userEvent.setup();
+    render(<TaskForm onClose={() => undefined} />);
+    await user.type(screen.getByLabelText('Tên việc'), 'Gọi điện');
+    await user.click(group('Khi nào').getByRole('button', { name: 'Ngày mai' }));
+    expect(screen.getByLabelText('Giờ bắt đầu')).toHaveValue('09:00');
+    await user.click(screen.getByRole('button', { name: 'Sớm hơn 15 phút' }));
+    expect(screen.getByText(/Trùng Soạn slide/)).toBeInTheDocument();
+    await user.click(within(screen.getByRole('group', { name: 'Giờ trống' })).getAllByRole('button')[0]);
+    expect(screen.queryByText(/Trùng Soạn slide/)).toBeNull();
+    datGio('');
+    expect(addBtn()).toHaveTextContent('Thêm vào mai');
+    await user.click(addBtn());
+    const t = useStore.getState().data.tasks.find((x) => x.title === 'Gọi điện')!;
+    expect(t).toMatchObject({ date: '2026-12-14', status: 'scheduled' });
+    expect(t.start).toBeUndefined();
+  });
+
+  it('dán nhiều dòng: mỗi dòng một việc, một bước hoàn tác', () => {
+    render(<TaskForm onClose={() => undefined} />);
+    fireEvent.change(screen.getByLabelText('Tên việc'), { target: { value: '- Mua sữa\n- Gọi bảo hành mai 9h' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm 2 việc' }));
+    expect(useStore.getState().data.tasks.map((t) => t.title).sort()).toEqual(['Gọi bảo hành', 'Mua sữa']);
     expect(useStore.getState().history).toHaveLength(1);
   });
 
@@ -683,7 +722,7 @@ describe('TaskForm: việc mới', () => {
     const user = userEvent.setup();
     render(<TaskForm onClose={() => undefined} />);
     expect(group('Khi nào').getByRole('button', { name: 'Chưa xếp giờ' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Việc vào Hộp việc, xếp giờ sau.')).toBeInTheDocument();
+    expect(addBtn()).toHaveTextContent('Thêm vào Hộp việc');
     expect(screen.queryByLabelText('Giờ bắt đầu')).toBeNull();
     await user.type(screen.getByLabelText('Tên việc'), 'Đọc chương 4');
     await user.click(addBtn());
@@ -796,8 +835,8 @@ describe('TaskForm: việc mới', () => {
     expect(useStore.getState().data.tasks).toHaveLength(0);
     await user.clear(date);
     await user.type(date, '16/12/2026');
-    expect(screen.getByText('→ T4 16/12 2026')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Giờ bắt đầu'), '9h30');
+    expect(addBtn()).toHaveTextContent('Thêm vào 08:00 T4 16/12');
+    datGio('9h30');
     await user.click(addBtn());
     expect(useStore.getState().data.tasks[0]).toMatchObject({ date: '2026-12-16', start: 570, status: 'scheduled' });
   });
@@ -836,7 +875,7 @@ describe('TaskForm: việc mới', () => {
     render(<TaskForm onClose={() => undefined} />);
     await user.type(screen.getByLabelText('Tên việc'), 'Chạy bộ');
     await user.click(group('Khi nào').getByRole('button', { name: 'Hôm nay' }));
-    await user.type(screen.getByLabelText('Giờ bắt đầu'), '06:00');
+    datGio('06:00');
     await user.click(screen.getByRole('button', { name: /Thêm chi tiết/ }));
     await user.click(group('Lặp lại').getByRole('button', { name: 'Mỗi ngày' }));
     expect(screen.getByText(/Buổi sắp tới · CN 13\/12 · T2 14\/12/)).toBeInTheDocument();
@@ -880,7 +919,7 @@ describe('TaskForm: việc mới', () => {
     expect(preview).toHaveBeenLastCalledWith(null);
   });
 
-  it('bản nháp: chạm ra ngoài giữ chữ đã gõ, Hủy thì bỏ', async () => {
+  it('bản nháp: chạm ra ngoài giữ chữ đã gõ, ✕ thì bỏ', async () => {
     const user = userEvent.setup();
     const first = render(<TaskForm onClose={() => undefined} />);
     await user.type(screen.getByLabelText('Tên việc'), 'Họp nhóm');
@@ -888,7 +927,7 @@ describe('TaskForm: việc mới', () => {
     const second = render(<TaskForm onClose={() => undefined} />);
     expect(screen.getByLabelText('Tên việc')).toHaveValue('Họp nhóm');
     expect(screen.getByRole('status')).toHaveTextContent('khôi phục');
-    await user.click(screen.getByRole('button', { name: 'Hủy' }));
+    await user.click(screen.getByRole('button', { name: 'Đóng' }));
     second.unmount();
     render(<TaskForm onClose={() => undefined} />);
     expect(screen.getByLabelText('Tên việc')).toHaveValue('');

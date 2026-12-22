@@ -283,7 +283,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const choTT = (xong: boolean): Cho => {
     const thap = VH < 700;
     if (xong) return nar() ? [0.5, 0.735, 0.17] : [0.5, 0.73, 0.17];
-    return nar() ? [0.5, thap ? 0.785 : 0.815, thap ? 0.25 : 0.32] : [0.5, 0.835, 0.36];
+    return nar() ? [0.5, thap ? 0.785 : 0.815, thap ? 0.25 : 0.32] : thap ? [0.5, 0.765, 0.27] : [0.5, 0.835, 0.36];
   };
   const xepTT = (d: number) => {
     const o = bongs.find((b) => b.id === 'tt' && !b.bo);

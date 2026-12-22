@@ -37,7 +37,7 @@ import { pageShowsUnscheduledCount } from '../lib/labels';
 
 const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
 import { MobileMemorySheet } from './MobileMemorySheet';
-import { MobileAddSheet, useAddSheetOpen, type AddDetails } from './MobileAddSheet';
+import { useAddSheetOpen } from './MobileAddSheet';
 import { TaskForm } from '../components/task-form/TaskForm';
 import { isBarToast, isWinToast } from '../components/Toast';
 import { useAnyDialogOpen } from '../components/useDialogFocus';
@@ -90,7 +90,6 @@ export function MobileShell() {
   const longFired = useRef(false);
   /** bảng Thêm việc dùng chung (mở bằng nút Thêm ở dock hoặc sự kiện nhip:add); `text` là chữ điền sẵn */
   const [add, setAdd] = useState<{ text?: string; today?: boolean } | null>(null);
-  const [detail, setDetail] = useState<AddDetails | null>(null);
   const addSheetOpen = useAddSheetOpen((s) => s.open > 0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
@@ -334,18 +333,11 @@ export function MobileShell() {
         })}
       </nav>}
       {add && (
-        <MobileAddSheet
-          today={today()}
-          destination={isToday || add.today ? 'today' : 'inbox'}
-          {...(add.text ? { initialText: add.text } : {})}
+        <TaskForm
+          initial={add.text ? { title: add.text, text: add.text } : isToday || add.today ? { title: '', date: today() } : undefined}
           onClose={() => setAdd(null)}
-          onDetails={(init) => {
-            setAdd(null);
-            setDetail(init);
-          }}
         />
       )}
-      {detail && <TaskForm initial={detail} onClose={() => setDetail(null)} />}
 
       {quick && (
         <>

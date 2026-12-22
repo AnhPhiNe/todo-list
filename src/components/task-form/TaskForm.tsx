@@ -1,6 +1,9 @@
 import { isRealEnter } from '../../lib/keys';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { GRID_START, type CalendarSlot } from '../../lib/calendar';
+import { DAY_PREF_START, freeStartOptions, GRID_START, nextFreeStart, SNAP, type CalendarSlot } from '../../lib/calendar';
+import { splitLines } from '../../lib/hopViec';
+import { fold, parseQuickAdd, type QuickAddResult } from '../../lib/quickadd';
+import { useClock } from '../../lib/useClock';
 import { useGoogleBusy } from '../../lib/googleCalendar';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
 import { fmtDuration, fmtDate, fmtDateShort, fmtEndClock, addDays, fmtClock, parseClock, today, weekday, type IsoDate } from '../../lib/time';
@@ -11,6 +14,7 @@ import {
   evaluateDraft,
   isTaskInActiveSeries,
   mergeTaskDraft,
+  occupiedOn,
   saveTaskEdit,
   seriesCoversOccurrence,
   seriesRemindOf,
@@ -20,14 +24,17 @@ import {
   type EditScope,
   type TaskDraft,
 } from '../../lib/taskEdit';
+import { addManyParsed } from '../../store/hopViec';
 import { dayOfMonth, repeatSummary, stopSeriesFrom, validRemind } from '../../store/repeat';
 import { useStore } from '../../store/store';
+import { LABEL_SWATCHES } from '../../store/labelColors';
 import { REMIND_CHOICES, type RepeatRule, type Subtask, type Task, type TaskLink } from '../../store/types';
 import { Field, Textarea } from '../../ui/Field';
 import { Sheet } from '../../ui/Sheet';
 import { Button } from '../../ui/Button';
 import { validRepeat } from '../RepeatPicker';
 import { ChoiceRow, DetailRow, DetailsFold, FormGroup, LabelSwatches, LinkList, StepList } from './parts';
+import { CauViec, HangNgay, LichThang, ngayGan, thaXuongHo, VatForm } from './moi';
 import { RepeatSection } from './RepeatSection';
 import { dmy, looseClock, parseDmy } from './text';
 import './task-form.css';
@@ -53,6 +60,8 @@ export interface NewTask {
 /** Điền sẵn khi mở từ câu đã gõ ở bảng Thêm việc. */
 export interface NewInit {
   title: string;
+  /** câu gõ dở cần đọc ngày, giờ, nhãn (thay cho title) */
+  text?: string;
   labelId?: string;
   urgent?: boolean;
   due?: string;
@@ -91,15 +100,6 @@ export function addTaskFromForm(n: NewTask): string {
 type When = 'today' | 'tomorrow' | 'date' | 'later';
 type DuePick = 'none' | 'today' | 'weekend' | 'date';
 
-const WHEN_ALL = [
-  { key: 'today', label: 'Hôm nay' },
-  { key: 'tomorrow', label: 'Ngày mai' },
-  { key: 'date', label: 'Chọn ngày' },
-  { key: 'later', label: 'Chưa xếp giờ' },
-] as const;
-const WHEN_DATED = WHEN_ALL.slice(0, 3);
-/** Màn ≤360px: rút "Chưa xếp giờ" để bốn mục vừa một hàng. */
-const WHEN_NARROW = [...WHEN_DATED, { key: 'later', label: 'Chưa xếp' }] as const;
 const DURS = [
   { key: '15', label: '15 phút' },
   { key: '30', label: '30 phút' },
@@ -134,9 +134,14 @@ const whenOf = (date: string): When => {
 const weekendOf = () => addDays(today(), (5 - weekday(today()) + 7) % 7);
 const dueOf = (due: string): DuePick => (!due ? 'none' : due === today() ? 'today' : due === weekendOf() ? 'weekend' : 'date');
 
+/** Trường người dùng đã tự chọn: thắng giá trị đọc từ câu gõ. */
+type Tay = Partial<Record<'date' | 'time' | 'dur' | 'lab' | 'due' | 'remind' | 'urgent' | 'repeat', true>>;
+
 /** Bản nháp tạo việc giữ trong phiên: chạm ra ngoài hoặc Esc không làm mất chữ đã gõ; Hủy, nút đóng hoặc Lưu thì bỏ. */
 interface Kept {
   inbox: boolean;
+  raw: string;
+  tay: Tay;
   draft: TaskDraft;
   repeat?: RepeatRule;
 }
@@ -230,6 +235,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         edited: {
           ...latest,
           title: init?.title ?? '',
+          ...(init?.labelId ? { labelId: initialLabel } : {}),
           urgent: Boolean(init?.urgent),
           due: init?.due ?? '',
           ...(init?.duration ? { duration: String(init.duration) } : {}),
@@ -250,6 +256,15 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     setEdit({ base: nextBase, edited: next });
   };
   const set = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
+
+  /* ---------- câu gõ (chỉ khi tạo mới): đọc ngày, giờ, thời lượng, nhãn, hạn, lặp, nhắc ---------- */
+  const { now } = useClock();
+  const [raw, setRaw] = useState(() => restored?.raw ?? createProps?.initial?.title ?? '');
+  const goc = useRef(edited);
+  const [tay, setTay] = useState<Tay>(() => restored?.tay ?? {});
+  const cham = (...k: Array<keyof Tay>) => setTay((t) => ({ ...t, ...Object.fromEntries(k.map((x) => [x, true])) }));
+  const dong = useMemo(() => (edit ? [] : splitLines(raw)), [edit, raw]);
+  const nhieu = dong.length > 1;
 
   const [newRepeat, setNewRepeat] = useState<RepeatRule | undefined>(restored?.repeat);
   const [untilText, setUntilText] = useState(() => restored?.repeat?.until ? dmy(restored.repeat.until) : '');
@@ -288,6 +303,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const narrow = useMedia('(max-width:420px)');
+  const hep = useMedia('(max-width:360px)');
   const startRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const durRef = useRef<HTMLInputElement>(null);
@@ -295,6 +311,60 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const td = today();
+  const vatRef = useRef<HTMLDivElement>(null);
+  const chiem = (d: IsoDate) => occupiedOn(task.id, d, tasks, busy, taskSeries);
+  const tuGio = (d: IsoDate) => (d === td ? Math.max(DAY_PREF_START, Math.ceil((now + 10) / SNAP) * SNAP) : DAY_PREF_START);
+  /** Tạo mới, đã chọn ngày mà chưa nói giờ: điền giờ trống gần nhất. Xóa ô giờ thì việc nằm trong ngày, không giờ. */
+  const dienGio = (d: TaskDraft, t: Tay, docGio: boolean): TaskDraft => {
+    if (edit || t.time || docGio) return d;
+    if (!d.date) return d.time ? { ...d, time: '' } : d;
+    if (goc.current.time) return d;
+    const s = d.date < td ? null : nextFreeStart(chiem(d.date), tuGio(d.date), Number(d.duration) || 30);
+    return { ...d, time: s === null ? '' : fmtClock(s) };
+  };
+  const [doc, setDoc] = useState<QuickAddResult | null>(null);
+  const docCau = (v: string) => {
+    setRaw(v);
+    const ls = splitLines(v);
+    const p = ls.length === 1 ? parseQuickAdd(ls[0], { today: td, labels, now }) : null;
+    setDoc(p);
+    const g = goc.current;
+    // khung giờ trên Lịch ở ngày khác, câu chỉ nói giờ: giữ ngày của khung
+    const ngay = p?.date && !(slot && slot.date !== td && p.date === td && !/\bhom nay\b/.test(fold(v))) ? p.date : g.date;
+    const date = tay.date ? draft.date : ngay;
+    let next: TaskDraft = {
+      ...draft,
+      title: (ls.length === 1 ? p?.title ?? '' : ls.join(' ')).slice(0, TITLE_MAX),
+      date,
+      time: tay.time ? draft.time : p?.start !== undefined ? fmtClock(p.start) : g.time,
+      duration: tay.dur ? draft.duration : p?.duration ? String(p.duration) : g.duration,
+      labelId: tay.lab ? draft.labelId : p?.labelId ?? g.labelId,
+      ...(tay.due ? {} : { due: p?.due ?? g.due, dueTime: p?.due && p.dueTime !== undefined ? fmtClock(p.dueTime) : g.dueTime }),
+      ...(tay.remind ? {} : { remind: p?.remindBefore !== undefined ? String(p.remindBefore) : g.remind }),
+      ...(tay.urgent ? {} : { urgent: p?.urgent ?? g.urgent }),
+    };
+    if (next.date) next.later = false;
+    next = dienGio(next, tay, p?.start !== undefined);
+    setDraft(() => next);
+    if (!tay.date) {
+      setWhen(whenOf(next.date));
+      setDateText(dmy(next.date));
+    }
+    if (!tay.due) {
+      setDuePick(dueOf(next.due));
+      setDueText(dmy(next.due));
+    }
+    if (!tay.dur) setOtherDur(false);
+    if (!tay.repeat) setNewRepeat(p?.repeat && next.date ? { ...p.repeat } : undefined);
+  };
+  // mở kèm câu gõ dở (ví dụ câu mẫu ở Hộp việc): đọc ngay
+  useEffect(() => {
+    const t = createProps?.initial?.text;
+    if (t) docCau(t);
+    else if (!edit && !restored && draft.date && !draft.time) setDraft((d) => dienGio(d, tay, false)); // mở sẵn một ngày: gợi ý luôn giờ trống
+    // chỉ lúc mở
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // giờ gõ dễ dãi ("9h", "2000") hiểu thành HH:MM trước khi kiểm tra
   const eff = useMemo(() => ({ ...draft, time: looseClock(draft.time), dueTime: looseClock(draft.dueTime) }), [draft]);
   const dateParsed = parseDmy(dateText);
@@ -335,12 +405,12 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
   // bản nháp: giữ khi đóng bằng chạm ra ngoài/Esc, bỏ khi Hủy, ✕ hoặc Lưu
   const discard = useRef(false);
-  const snapshot = useRef<Kept>({ inbox: !slot, draft, repeat: newRepeat });
-  snapshot.current = { inbox: !slot, draft, repeat: newRepeat };
+  const snapshot = useRef<Kept>({ inbox: !slot, raw, tay, draft, repeat: newRepeat });
+  snapshot.current = { inbox: !slot, raw, tay, draft, repeat: newRepeat };
   useEffect(() => {
     if (edit) return;
     return () => {
-      keptDraft = !discard.current && snapshot.current.draft.title.trim() ? snapshot.current : null;
+      keptDraft = !discard.current && snapshot.current.raw.trim() ? snapshot.current : null;
     };
   }, [edit]);
   const cancel = () => {
@@ -351,14 +421,14 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   // ô tên việc tự giãn, tối đa 2 dòng
   useEffect(() => {
     const el = titleRef.current;
-    if (!el) return;
+    if (!el || !edit) return;
     el.style.height = 'auto';
     const cs = getComputedStyle(el);
     const line = parseFloat(cs.lineHeight) || 26;
     const max = line * 2 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 1;
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
     el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
-  }, [draft.title, narrow]);
+  }, [draft.title, narrow, edit]);
 
   // "Lên lịch" từ Lịch: nhảy vào ô giờ
   useEffect(() => {
@@ -380,27 +450,41 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       setDateText(dmy(draft.date));
     }
   }, [when, draft.date]);
-  const pickWhen = (w: When) => {
-    setWhen(w);
-    if (w === 'later') {
+  const [moLich, setMoLich] = useState(false);
+  const [thang, setThang] = useState<IsoDate>(() => (draft.date && draft.date > td ? draft.date : td));
+  const pickNgay = (d: IsoDate | null | 'khac') => {
+    if (d === null) {
+      cham('date');
+      setWhen('later');
+      setMoLich(false);
       setNewRepeat(undefined);
-      setDraft((d) => ({ ...d, date: '', time: '' }));
+      setTay((t) => ({ ...t, time: undefined }));
+      setDraft((x) => ({ ...x, date: '', time: '' }));
       return;
     }
-    if (w === 'date') {
+    if (d === 'khac') {
+      setWhen('date');
+      setMoLich((v) => !(v && when === 'date'));
       setDateText(dmy(draft.date));
-      setDraft((d) => ({ ...d, later: false }));
-      focusLater(dateRef);
+      if (draft.date > td) setThang(draft.date);
+      setDraft((x) => ({ ...x, later: false }));
+      if (!mobile) focusLater(dateRef);
       return;
     }
-    const date = w === 'today' ? td : addDays(td, 1);
-    setDateText(dmy(date));
-    setDraft((d) => ({ ...d, date, later: false }));
+    cham('date');
+    setMoLich(false);
+    setDateText(dmy(d));
+    setWhen(whenOf(d) === 'date' && !ngayGan(td).some((g) => g.date === d) ? 'date' : 'today');
+    setDraft((x) => dienGio({ ...x, date: d, later: false }, tay, doc?.start !== undefined));
   };
   const onDateText = (text: string) => {
     setDateText(text);
     const iso = parseDmy(text);
-    if (iso) setDraft((d) => ({ ...d, date: iso, later: false }));
+    if (iso) {
+      cham('date');
+      if (iso > td) setThang(iso);
+      setDraft((d) => dienGio({ ...d, date: iso, later: false }, tay, doc?.start !== undefined));
+    }
   };
   const startMinute = parseClock(eff.time);
   const durNumber = Number(eff.duration);
@@ -411,25 +495,42 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const onEndText = (v: string) => {
     setEndEdit(v);
     const m = parseClock(looseClock(v));
-    if (startMinute !== null && m !== null && m > startMinute) set('duration', String(m - startMinute));
+    if (startMinute !== null && m !== null && m > startMinute) {
+      cham('dur', 'time');
+      set('duration', String(m - startMinute));
+    }
   };
-  const shownDate = when !== 'later' && eff.date && !dateInvalid ? eff.date : '';
-  const dateLine = shownDate ? `→ ${fmtDateShort(shownDate)}${when === 'date' && shownDate.slice(0, 4) === td.slice(0, 4) ? ' ' + shownDate.slice(0, 4) : ''}` : '';
+  const buocGio = (d: number) => {
+    const m = startMinute ?? tuGio(eff.date || td);
+    const s = ((d > 0 ? Math.floor(m / 15) : Math.ceil(m / 15)) + d) * 15;
+    cham('time');
+    set('time', fmtClock((s + 1440) % 1440));
+  };
+  const gioTrong = useMemo(
+    () => {
+      if (when === 'later' || !eff.date || eff.date < td || eff.done) return [];
+      const l = durNumber > 0 ? durNumber : 30;
+      return freeStartOptions(occupiedOn(task.id, eff.date, tasks, busy, taskSeries), eff.date === td ? Math.max(DAY_PREF_START, Math.ceil((now + 10) / SNAP) * SNAP) : DAY_PREF_START, l, 4);
+    },
+    [when, eff.date, eff.done, td, durNumber, task.id, tasks, busy, taskSeries, now],
+  );
 
   /* ---------- Thời lượng ---------- */
   const durKey = otherDur || !DURS.some((d) => d.key === draft.duration) ? 'other' : draft.duration;
   const pickDur = (key: string) => {
+    cham('dur');
     if (key === 'other') {
       setOtherDur(true);
       focusLater(durRef);
       return;
     }
     setOtherDur(false);
-    set('duration', key);
+    setDraft((d) => dienGio({ ...d, duration: key }, tay, doc?.start !== undefined));
   };
 
   /* ---------- Hạn chót ---------- */
   const pickDue = (k: DuePick) => {
+    cham('due');
     if (duePick === k) {
       setDuePick('none');
       setDueText('');
@@ -521,6 +622,20 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   };
 
   const saveCreate = () => {
+    if (nhieu) {
+      const list = dong.map((l) => parseQuickAdd(l, { today: td, labels, now }));
+      if (!addManyParsed(list, td).added) return;
+      discard.current = true;
+      thaXuongHo(vatRef.current);
+      onClose();
+      return;
+    }
+    let labelId = eff.labelId;
+    if (!tay.lab && !doc?.labelId && doc?.newLabel) {
+      // #nhãn chưa có: tạo luôn như ô ghi nhanh
+      const name = doc.newLabel.charAt(0).toUpperCase() + doc.newLabel.slice(1);
+      labelId = labels.find((l) => fold(l.name) === fold(name))?.id ?? useStore.getState().addLabel(name, LABEL_SWATCHES[labels.length % LABEL_SWATCHES.length]);
+    }
     const date = eff.date || undefined;
     const clock = date && eff.time ? snapTimeText(eff.time) : null;
     const start = clock ? parseClock(clock) ?? undefined : undefined;
@@ -532,7 +647,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     const remind = eff.remind !== '' ? validRemind(Number(eff.remind)) : undefined;
     const created: NewTask = {
       title: eff.title.trim(),
-      labelId: eff.labelId,
+      labelId,
       duration: Number(eff.duration),
       ...(date ? { date, ...(start !== undefined ? { start } : {}) } : eff.later ? { later: true } : {}),
       ...(repeat ? { repeat } : {}),
@@ -547,10 +662,15 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     discard.current = true;
     const id = addTaskFromForm(created);
     createProps?.onCreated?.(created, id);
+    thaXuongHo(vatRef.current);
     onClose();
   };
 
   const submit = () => {
+    if (nhieu) {
+      saveCreate();
+      return;
+    }
     if (hasErrors) {
       setSubmitted(true);
       focusFirstError();
@@ -602,10 +722,18 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const titleError = edit || submitted ? result.errors.title : undefined;
   const dateError = dateInvalid && (submitted || (dateTouched && dateText.trim() !== '')) ? 'Nhập ngày dạng 16/12/2026' : result.errors.date;
   const heading = schedule ? 'Lên lịch' : edit ? 'Sửa việc' : 'Việc mới';
-  const primary = !edit ? 'Thêm việc' : schedule ? 'Lưu vào Lịch' : 'Lưu thay đổi';
+  const tenNgay = !eff.date ? '' : eff.date === td ? 'hôm nay' : eff.date === addDays(td, 1) ? 'mai' : fmtDateShort(eff.date);
+  const nutThem = nhieu
+    ? `Thêm ${dong.length} việc`
+    : placeErrors || dateInvalid
+      ? 'Thêm việc'
+      : !eff.date
+        ? draft.later ? 'Thêm vào Để sau' : 'Thêm vào Hộp việc'
+        : `Thêm vào ${eff.time ? `${eff.time} ` : ''}${tenNgay}`;
+  const primary = !edit ? nutThem : schedule ? 'Lưu vào Lịch' : 'Lưu thay đổi';
   const series = inActiveSeries ? taskSeries?.find((s) => s.id === task.repeatSeriesId) : undefined;
-  const whenItems = schedule || inActiveSeries ? WHEN_DATED : narrow ? WHEN_NARROW : WHEN_ALL;
   const showLater = !inActiveSeries && !schedule && !eff.date && when === 'later';
+  const batDau = editProps ? null : raw.trim() ? Math.min(1, 0.2 + raw.trim().length / 40 + (eff.date ? 0.2 : 0)) : 0;
   const errP = (id: string, text?: string) =>
     text ? (
       <p className="tf-err" id={`${uid}-${id}`} role="alert">
@@ -639,6 +767,29 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         </div>
       )}
 
+      {!edit ? (
+        <div className="tf-ten">
+          <CauViec
+            value={raw}
+            title={nhieu ? '' : doc ? doc.title : raw}
+            nhieu={nhieu}
+            taRef={titleRef}
+            maxLength={nhieu ? 6000 : TITLE_MAX}
+            placeholder="Ôn từ vựng mai 8h 30 phút"
+            invalid={Boolean(titleError)}
+            describedBy={titleError ? `${uid}-title` : undefined}
+            onChange={docCau}
+            onKeyDown={(e) => {
+              if (isRealEnter(e) && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          {errP('title', titleError)}
+          {nhieu && <p className="tf-note">Mỗi dòng một việc.</p>}
+        </div>
+      ) : (
       <Field label="Tên việc" error={titleError}>
         {(c) => (
           <textarea
@@ -662,6 +813,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           />
         )}
       </Field>
+      )}
 
       {restored && (
         <p className="tf-note" role="status">
@@ -674,97 +826,156 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         </p>
       )}
 
-      <FormGroup label="Khi nào">
-        <ChoiceRow label="Khi nào" items={whenItems} value={when} onPick={pickWhen} />
-        {when !== 'later' && (
-          <>
-            <div className={'tf-time tf-when' + (when === 'date' ? ' has-date' : '')}>
-              {when === 'date' && (
+      {!nhieu && <>
+      <div className="tf-khi">
+        <HangNgay
+          td={td}
+          date={when === 'later' || dateInvalid ? '' : (eff.date as IsoDate)}
+          khac={when === 'date'}
+          chuaXep={!schedule && !inActiveSeries}
+          soViec={(d) => chiem(d).length}
+          onPick={pickNgay}
+        />
+        {when === 'date' && (
+          <div className="tf-khac">
+            <input
+              ref={dateRef}
+              className="u-input tf-date"
+              inputMode="numeric"
+              aria-label="Ngày làm (ngày/tháng/năm)"
+              placeholder={dmy(addDays(td, 7))}
+              value={dateText}
+              autoComplete="off"
+              aria-invalid={dateError ? true : undefined}
+              aria-describedby={dateError ? `${uid}-date` : undefined}
+              onChange={(e) => onDateText(e.currentTarget.value)}
+              onBlur={() => setDateTouched(true)}
+              onKeyDown={(e) => {
+                if (isRealEnter(e)) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+            />
+            {errP('date', dateError)}
+            {moLich && (
+              <LichThang
+                thang={thang}
+                td={td}
+                date={dateInvalid ? '' : (eff.date as IsoDate)}
+                onThang={setThang}
+                onPick={(d) => {
+                  onDateText(dmy(d));
+                  setMoLich(false);
+                }}
+              />
+            )}
+          </div>
+        )}
+        {when !== 'later' && Boolean(draft.date) && (
+          <div className="tf-gio">
+            <div className="gi">
+              <div className={'og' + (timeError || clashes.length ? ' tg' : '')}>
+                <button type="button" aria-label="Sớm hơn 15 phút" onClick={() => buocGio(-1)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 12h12" />
+                  </svg>
+                </button>
                 <input
-                  ref={dateRef}
-                  className="u-input tf-date"
+                  ref={startRef}
                   inputMode="numeric"
-                  aria-label="Ngày làm (ngày/tháng/năm)"
-                  placeholder="16/12/2026"
-                  value={dateText}
+                  aria-label="Giờ bắt đầu"
+                  placeholder="--:--"
+                  value={draft.time}
                   autoComplete="off"
-                  aria-invalid={dateError ? true : undefined}
-                  aria-describedby={dateError ? `${uid}-date` : undefined}
-                  onChange={(e) => onDateText(e.currentTarget.value)}
-                  onBlur={() => setDateTouched(true)}
+                  aria-invalid={timeError ? true : undefined}
+                  aria-describedby={timeError ? `${uid}-time` : undefined}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => {
+                    cham('time');
+                    set('time', e.currentTarget.value);
+                  }}
+                  onBlur={(e) => {
+                    const snapped = snapTimeText(looseClock(e.currentTarget.value), task.start);
+                    if (snapped && snapped !== draft.time) set('time', snapped);
+                  }}
                   onKeyDown={(e) => {
                     if (isRealEnter(e)) {
                       e.preventDefault();
                       submit();
+                    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      buocGio(e.key === 'ArrowUp' ? 1 : -1);
                     }
                   }}
                 />
-              )}
-              <input
-                ref={startRef}
-                className="u-input"
-                inputMode="numeric"
-                aria-label="Giờ bắt đầu"
-                placeholder="20:00"
-                value={draft.time}
-                disabled={!draft.date}
-                autoComplete="off"
-                aria-invalid={timeError ? true : undefined}
-                aria-describedby={timeError ? `${uid}-time` : undefined}
-                onChange={(e) => set('time', e.currentTarget.value)}
-                onBlur={(e) => {
-                  const snapped = snapTimeText(looseClock(e.currentTarget.value), task.start);
-                  if (snapped && snapped !== draft.time) set('time', snapped);
-                }}
-                onKeyDown={(e) => {
-                  if (isRealEnter(e)) {
-                    e.preventDefault();
-                    submit();
-                  }
-                }}
-              />
-              <span className="tf-dash" aria-hidden="true">–</span>
-              <input
-                className="u-input"
-                inputMode="numeric"
-                aria-label="Giờ kết thúc"
-                placeholder="20:30"
-                value={endValue}
-                disabled={!draft.date || startMinute === null}
-                autoComplete="off"
-                onChange={(e) => onEndText(e.currentTarget.value)}
-                onBlur={() => setEndEdit(null)}
-                onKeyDown={(e) => {
-                  if (isRealEnter(e)) {
-                    e.preventDefault();
-                    submit();
-                  }
-                }}
-              />
-              {dateLine && when !== 'date' && <span className="tf-day">{dateLine}</span>}
+                <button type="button" aria-label="Muộn hơn 15 phút" onClick={() => buocGio(1)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 6v12M6 12h12" />
+                  </svg>
+                </button>
+              </div>
+              <div className="toi">
+                {startMinute !== null && (
+                  <label>
+                    tới
+                    <input
+                      inputMode="numeric"
+                      aria-label="Giờ kết thúc"
+                      placeholder="20:30"
+                      value={endValue}
+                      autoComplete="off"
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => onEndText(e.currentTarget.value)}
+                      onBlur={() => setEndEdit(null)}
+                      onKeyDown={(e) => {
+                        if (isRealEnter(e)) {
+                          e.preventDefault();
+                          submit();
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+                {clashes.length > 0 && (
+                  <span className="tr" role="status">
+                    Trùng {clashes[0].title}
+                    {clashes.length > 1 ? ` và ${clashes.length - 1} việc khác` : ''}
+                  </span>
+                )}
+              </div>
             </div>
-            {when === 'date' && dateLine && <p className="tf-to">{dateLine}</p>}
-            {when === 'date' && errP('date', dateError)}
             {errP('time', timeError)}
-          </>
+            {gioTrong.length > 0 && (
+              <div className="trong" role="group" aria-label="Giờ trống">
+                <span aria-hidden="true">Giờ trống</span>
+                {gioTrong.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={m === startMinute}
+                    onClick={() => {
+                      cham('time');
+                      set('time', fmtClock(m));
+                    }}
+                  >
+                    {fmtClock(m)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
-        {when === 'later' && <p className="tf-to">Việc vào Hộp việc, xếp giờ sau.</p>}
         {result.warnings.map((w) => (
           <p key={w} className="tf-warnline" role="status">
             {w}
           </p>
         ))}
-        {clashes.length > 0 && (
-          <p className="tf-warnline" role="status">
-            Trùng giờ với {clashes.slice(0, 2).map((c) => `“${c.title}”`).join(', ')}
-            {clashes.length > 2 ? ` và ${clashes.length - 2} việc khác` : ''}. Vẫn lưu được.
-          </p>
-        )}
-      </FormGroup>
+      </div>
 
       <FormGroup label="Thời lượng">
         <div className="tf-durrow">
-          <ChoiceRow label="Thời lượng" items={durKey === 'other' ? DURS.filter((d) => d.key !== 'other') : DURS} value={durKey} onPick={pickDur} />
+          <ChoiceRow label="Thời lượng" items={(durKey === 'other' ? DURS.filter((d) => d.key !== 'other') : DURS).map((d) => (hep ? { ...d, label: d.label.replace(' phút', 'p') } : d))} value={durKey} onPick={pickDur} />
           {durKey === 'other' && (
             <label className="tf-durin">
               <input
@@ -781,6 +992,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                 aria-invalid={result.errors.duration ? true : undefined}
                 aria-describedby={result.errors.duration ? `${uid}-duration` : undefined}
                 onChange={(e) => {
+                  cham('dur');
                   setOtherDur(true); // gõ trong ô thì giữ ô mở dù số phút trùng một mức có sẵn
                   set('duration', e.currentTarget.value);
                 }}
@@ -804,7 +1016,10 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       </FormGroup>
 
       <FormGroup label="Nhãn">
-        <LabelSwatches labels={labels} value={draft.labelId} onChange={(id) => set('labelId', id)} />
+        <LabelSwatches labels={labels} value={draft.labelId} onChange={(id) => {
+          cham('lab');
+          set('labelId', id);
+        }} />
       </FormGroup>
 
       <DetailsFold open={open} onToggle={() => {
@@ -860,7 +1075,10 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         </>)}
         {row('remind', 'Nhắc', draft.remind === '' ? 'Mặc định' : fmtRemind(Number(draft.remind)), draft.remind !== '', <>
         <FormGroup label="Nhắc" tag="trước giờ bắt đầu" hint={remindHint}>
-          <ChoiceRow label="Nhắc" items={remindItems} value={draft.remind === '' ? 'def' : draft.remind} onPick={(k) => set('remind', k === 'def' ? '' : k)} />
+          <ChoiceRow label="Nhắc" items={remindItems} value={draft.remind === '' ? 'def' : draft.remind} onPick={(k) => {
+            cham('remind');
+            set('remind', k === 'def' ? '' : k);
+          }} />
         </FormGroup>
 
         </>)}
@@ -888,7 +1106,10 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
               {canRepeat ? (
                 <RepeatSection
                   rule={newRepeat}
-                  onChange={setNewRepeat}
+                  onChange={(v) => {
+                    cham('repeat');
+                    setNewRepeat(v);
+                  }}
                   date={eff.date}
                   start={startMinute ?? GRID_START}
                   duration={durNumber > 0 ? durNumber : task.duration}
@@ -906,7 +1127,10 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         </>)}
         {row('urgent', 'Gấp', draft.urgent ? 'Gấp' : 'Không', draft.urgent, <>
         <FormGroup label="Gấp">
-          <ChoiceRow label="Gấp" items={URGENT} value={draft.urgent ? '1' : '0'} onPick={(k) => setDraft((d) => ({ ...d, urgent: k === '1', ...(k === '1' ? { later: false } : {}) }))} />
+          <ChoiceRow label="Gấp" items={URGENT} value={draft.urgent ? '1' : '0'} onPick={(k) => {
+            cham('urgent');
+            setDraft((d) => ({ ...d, urgent: k === '1', ...(k === '1' ? { later: false } : {}) }));
+          }} />
         </FormGroup>
 
         </>)}
@@ -945,6 +1169,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         </FormGroup>
         </>)}
       </DetailsFold>
+      </>}
     </form>
   );
 
@@ -982,9 +1207,11 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       <Button onClick={submit}>
         {primary}
       </Button>
-      <button type="button" className="tf-tx soft" onClick={cancel}>
-        Hủy
-      </button>
+      {edit && (
+        <button type="button" className="tf-tx soft" onClick={cancel}>
+          Hủy
+        </button>
+      )}
       {edit && !schedule && (
         <button type="button" className="tf-tx danger tf-del" onClick={onDelete}>
           Xóa
@@ -998,11 +1225,12 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       open
       tall
       title={heading}
-      className={slot ? "tf-sheet tf-cal" : "tf-sheet"}
+      className={'tf-sheet' + (slot ? ' tf-cal' : '') + (edit ? '' : ' tf-new')}
       onClose={onClose}
       onCloseButton={cancel}
       initialFocus={edit && mobile ? bodyRef : titleRef}
       footer={footer}
+      tren={batDau !== null ? <VatForm qua={batDau} vatRef={vatRef} /> : undefined}
     >
       <div ref={bodyRef} className="tf-wrap" tabIndex={-1}>
         {body}

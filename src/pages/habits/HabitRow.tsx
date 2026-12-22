@@ -26,7 +26,7 @@ export const HabitRow = memo(function HabitRow({ habit: h, label, today, selecte
           <span className="tx">
             <b>{h.name}</b>
             <small>
-              {wn}/{h.perWeek} tuần này{h.at ? ` · ${h.at}` : ''}
+              {wn}/{h.perWeek}<span className="d-only"> tuần này</span>{h.at ? ` · ${h.at}` : ''}
             </small>
           </span>
           <span className="streak" title="Chuỗi ngày hiện tại">

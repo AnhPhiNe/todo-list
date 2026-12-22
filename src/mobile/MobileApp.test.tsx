@@ -83,21 +83,17 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     const trigger = screen.getByRole('button', { name: /^Thêm việc nhanh/ });
     trigger.focus();
     fireEvent.click(trigger);
-    const dialog = screen.getByRole('dialog', { name: 'Thêm việc' });
+    const dialog = screen.getByRole('dialog', { name: 'Việc mới' });
     const input = within(dialog).getByRole('textbox', { name: 'Tên việc' });
     expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: 'Ôn đề 30p' } });
-    const submit = within(dialog).getByRole('button', { name: 'Thêm' });
-    // nút cuối bảng là "Chi tiết" (nút chính Thêm đứng trước, chuẩn form 20/12): Tab từ đó quay về Đóng
-    const last = within(dialog).getByRole('button', { name: /^Chi tiết/ });
-    last.focus();
-    fireEvent.keyDown(last, { key: 'Tab' });
+    const submit = within(dialog).getByRole('button', { name: /^Thêm vào/ });
+    submit.focus();
+    fireEvent.keyDown(submit, { key: 'Tab' });
     expect(within(dialog).getByRole('button', { name: 'Đóng' })).toHaveFocus();
     fireEvent.click(submit);
 
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Ôn đề', status: 'scheduled' });
-    // bảng không đóng sau khi thêm (để thêm tiếp); đóng rồi mới thấy việc trên trang
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
     expect(screen.getByRole('button', { name: 'Sửa việc Ôn đề' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     expect(useStore.getState().data.tasks[0].status).toBe('done');
@@ -187,7 +183,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(screen.queryByRole('region', { name: 'Bắt đầu' })).toBeNull();
   });
 
-  it('giữ nút Thêm mở 3 việc nhanh; bấm thường vẫn mở bảng Thêm việc', async () => {
+  it('giữ nút Thêm mở 3 việc nhanh; bấm thường vẫn mở form Việc mới', async () => {
     await renderMobile('/hom-nay');
     const add = screen.getByRole('button', { name: /^Thêm việc nhanh/ });
     fireEvent.pointerDown(add);
@@ -196,9 +192,9 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(add);
     const menu = await screen.findByRole('menu', { name: 'Thêm nhanh' });
     expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent?.trim())).toEqual(['Việc mới', 'Tập trung 25 phút', 'Viết nhật ký']);
-    expect(screen.queryByRole('dialog', { name: 'Thêm việc' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Việc mới' })).toBeNull();
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Việc mới' }));
-    expect(await screen.findByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Việc mới' })).toBeInTheDocument();
   });
 
   it('phím Back (popstate) đóng bảng đáy và nút đóng không đóng kép', async () => {
@@ -281,9 +277,9 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('button', { name: /việc đã xong/ }));
     const sheet = within(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' }));
     fireEvent.click(sheet.getByRole('button', { name: 'Thêm việc' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Thêm việc' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Việc mới' }));
     fireEvent.change(dialog.getByLabelText('Tên việc'), { target: { value: 'Đọc báo cáo thử' } });
-    fireEvent.click(dialog.getByRole('button', { name: 'Thêm' }));
+    fireEvent.click(dialog.getByRole('button', { name: /^Thêm vào/ }));
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Đọc báo cáo thử', status: 'scheduled', date: today() });
   });
   it('bảng Lịch trình hôm nay có Thêm việc và Xếp lại ở nhóm Đã lỡ', async () => {
@@ -295,7 +291,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(sheet.getByRole('button', { name: /Xếp lại vào giờ trống/ })).toBeInTheDocument();
     fireEvent.click(sheet.getByRole('button', { name: 'Thêm việc' }));
     expect(screen.queryByRole('dialog', { name: 'Lịch trình hôm nay' })).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Việc mới' })).toBeInTheDocument();
   });
   it('phân biệt xếp vào một khung giờ và đưa sang Hôm nay mà chưa đặt giờ', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -324,7 +320,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Thêm việc nhanh/ }));
     const input = screen.getByLabelText('Tên việc');
     fireEvent.change(input, { target: { value: 'Ôn đề thứ 6 9h 45p #học-tập gấp' } });
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Thêm việc' })).getByRole('button', { name: 'Thêm' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Việc mới' })).getByRole('button', { name: /^Thêm vào/ }));
     expect(useStore.getState().data.tasks.length).toBe(before + 1);
 
     fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
@@ -374,7 +370,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Thêm chi tiết/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: /^Lặp lại · / }));
     fireEvent.click(within(within(dialog).getByRole('group', { name: 'Lặp lại' })).getByRole('button', { name: 'Ngày cố định' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Thêm việc' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Thêm vào/ }));
     expect(useStore.getState().data.taskSeries).toMatchObject([{ title: 'Họp nhóm', cadence: 'weekly' }]);
     expect(useStore.getState().data.tasks).toHaveLength(2);
   });

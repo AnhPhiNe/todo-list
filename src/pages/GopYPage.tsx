@@ -95,6 +95,7 @@ export function GopYPage() {
   const { items, unavailable, seenAt, load, markSeen, prepend } = useFeedbackInbox();
   const userId = user && !user.is_anonymous ? user.id : null;
 
+  const [kem, setKem] = useState(false);
   const [kind, setKind] = useState<FeedbackKind>('idea');
   const [mood, setMood] = useState<number | null>(null);
   const [message, setMessage] = useState('');
@@ -152,7 +153,7 @@ export function GopYPage() {
       <div className="v2in">
         <header className="gy-head">
           <h1>Góp ý</h1>
-          <p>Mỗi góp ý đều được đọc. Bạn thấy được Nhịp đang làm gì với nó.</p>
+          <p className="d-only">Mỗi góp ý đều được đọc. Bạn thấy được Nhịp đang làm gì với nó.</p>
           {latest && (
             <button type="button" className="gy-news" onClick={() => openUpdates(true)} aria-label={`Nhịp vừa cập nhật: ${latest.title}. Xem các bản cập nhật`}>
               {unseen && <span className="dot" aria-hidden="true" />}
@@ -214,7 +215,10 @@ export function GopYPage() {
 
             {err && <p className="gy-err" role="alert">{err}</p>}
             <div className="gy-foot">
-              <span className="meta">Kèm trang đang dùng và loại máy để Nhịp tìm lỗi nhanh hơn.</span>
+              <button type="button" className="gy-hoi" aria-label="Góp ý gửi kèm những gì?" aria-expanded={kem} aria-controls="gy-kem" onClick={() => setKem((v) => !v)}>
+                ?
+              </button>
+              <span id="gy-kem" className={'meta' + (kem ? '' : ' d-only')}>Kèm trang đang dùng và loại máy để Nhịp tìm lỗi nhanh hơn.</span>
               <button type="button" className="u-btn u-btn--primary" disabled={busy || message.trim().length < 3} aria-busy={busy} onClick={() => void send()}>
                 {busy ? 'Đang gửi…' : 'Gửi góp ý'}
               </button>
