@@ -1,6 +1,6 @@
 import { Sheet } from '../ui';
 import { Icon } from './Icon';
-import { CANH_LIST, duongTranh, type Canh, type CanhChon } from '../lib/canh';
+import { CANH_LIST, type Canh, type CanhChon } from '../lib/canh';
 import { useStore } from '../store/store';
 import './scene-panel.css';
 
@@ -17,17 +17,19 @@ export function ScenePanel({ open, onClose, current, chosen }: { open: boolean; 
       <div className="hn-scenes" role="group" aria-label="Chọn cảnh">
         {CANH_LIST.map((c) => (
           <button key={c.key} type="button" className="hn-scene" aria-pressed={chosen === c.key} onClick={() => pick(c.key)}>
-            <img src={duongTranh(c.key, 900)} alt="" loading="lazy" width={96} height={60} />
+            <img src={`/ho/${c.key}-900.webp`} alt="" loading="lazy" width={96} height={60} />
             <span>{c.ten}</span>
             {chosen === c.key && <Icon name="check" />}
           </button>
         ))}
+        <button type="button" className="hn-scene hn-auto" aria-label="Tự động theo giờ" title="Tự động theo giờ" aria-pressed={chosen === 'auto'} onClick={() => pick('auto')}>
+          <i>
+            <Icon name="clock" />
+          </i>
+          <span>Theo giờ</span>
+          {chosen === 'auto' && <Icon name="check" />}
+        </button>
       </div>
-      <button type="button" className="hn-auto" aria-pressed={chosen === 'auto'} onClick={() => pick('auto')}>
-        <Icon name="clock" />
-        <span>Tự động theo giờ</span>
-        {chosen === 'auto' && <Icon name="check" />}
-      </button>
       <p className="sp-p sp-s">Đang hiện: {CANH_LIST.find((c) => c.key === current)?.ten}.</p>
     </Sheet>
   );

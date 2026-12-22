@@ -130,3 +130,8 @@
 .chao[data-vat=thuyen] .lanRef .rg{background:radial-gradient(closest-side,#1b2a4a55,#1b2a4a1a 60%,transparent)!important}
 .chao[data-vat=thuyen] .lanRef .rl{background:linear-gradient(90deg,transparent,#ffffff66,transparent)}
 .chao[data-vat=thuyen] .lanRef .rp{box-shadow:0 0 0 1px #ffffff55}
+
+/* 22/12: vật thả là chính chiếc thuyền buồm / hoa đăng của app (khung cuối: buồm căng, đèn sáng) */
+.chao .lan{left:calc(var(--u)*-75px);top:calc(var(--u)*-112px);width:calc(var(--u)*150px);height:calc(var(--u)*150px);background:url(/ho/form-den.webp) 100% 0/600% 100%;filter:none!important}
+.chao[data-vat=thuyen] .lan{background-image:url(/ho/form-thuyen.webp)}
+.chao .lanTxt{bottom:calc(var(--u)*118px)}

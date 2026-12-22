@@ -1,3 +1,4 @@
+import { VatForm } from '../components/task-form/moi';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -222,6 +223,7 @@ export function HabitsPage() {
         {habits.length === 0 ? (
           <div className="panel">
             <div className="empty">
+              <VatForm qua={0.6} yen />
               <h2>Chưa có thói quen nào</h2>
               <p>Gieo một thói quen nhỏ rồi tích mỗi ngày để lên chuỗi.</p>
               <button type="button" className="btn" data-tour="habit-add-d" onClick={() => openModal(null)}>

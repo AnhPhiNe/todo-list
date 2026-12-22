@@ -53,7 +53,7 @@ export function Layout() {
   // màn Chào lần đầu (hoặc đường dẫn /chao): không thanh bên, không phím tắt của app
   const chao = !welcomed || pathname === '/chao';
   // hồ là nền chung của mọi trang, trừ màn Chào và trang Trợ lý
-  const coHo = !chao && !pathname.startsWith('/tro-ly');
+  const coHo = !pathname.startsWith('/tro-ly');
   const stateRef = useRef({ settings, help, welcomed: welcomed && !chao });
   stateRef.current = { settings, help, welcomed: welcomed && !chao };
 
@@ -102,7 +102,7 @@ export function Layout() {
 
   return (
     <>
-      {coHo ? <LakeScene canh={canh} trang={hoTrang(pathname)} /> : <SceneArt canh={canh} variant={chao ? 'chao' : undefined} />}
+      {coHo ? <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} /> : <SceneArt canh={canh} />}
       {!chao && <LakeRipple />}
       {!coHo && <SceneFx canh={canh} variant="page" />}
       {chao ? (

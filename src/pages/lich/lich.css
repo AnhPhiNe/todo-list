@@ -154,9 +154,6 @@ body.calDragging .hbar{display:none!important}
 .mCell.out .mNum,.mCell.out .mList{opacity:.35}
 .mNum{font:400 20px/1.1 var(--serif);color:var(--ink)}
 .mCell.isToday .mNum{display:inline-grid;place-items:center;width:32px;height:32px;margin:-4px 0 0 -4px;border-radius:8px;color:var(--accInk);background:var(--acc);align-self:flex-start}
-.plant{position:absolute;right:10px;top:8px;width:28px;height:28px;fill:#8fdcae;stroke:none;opacity:.9}
-.plant .stem{stroke:#8fdcae;stroke-width:1.4;fill:none}
-.plant.bloom circle{fill:#ffd9a8}
 .mList{display:flex;flex-direction:column;gap:3px;margin-top:6px;min-width:0}
 .mList i{font-style:normal;font-size:12px;line-height:1.35;color:#e3d9ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:7px;border-left:2px solid var(--c)}
 .mList i.done{color:#8f86a3;text-decoration:line-through}
@@ -276,7 +273,6 @@ body.calDragging .hbar{display:none!important}
   .mGrid{border:0}
   .mNum{font-size:16px}
   .mCell.isToday .mNum{width:28px;height:28px;margin:-3px 0 0;align-self:center}
-  .plant{position:static;width:18px;height:18px;margin-top:2px}
   .mList{display:none}
   /* Tháng trên điện thoại: lưới co lại để bảng việc của ngày chọn luôn hiện trong màn */
   .pg-lich.mob.vm{padding-bottom:84px}
@@ -288,10 +284,9 @@ body.calDragging .hbar{display:none!important}
   .pg-lich.mob.vm .mHead{padding-bottom:2px}
   .pg-lich.mob.vm .mHead span{font-size:12px}
   .pg-lich.mob.vm .mSum{margin-top:6px;min-height:174px}
-  .pg-lich.mob.vm .plant{width:16px;height:16px;margin-top:0}
 }
 @media (max-width:900px) and (max-height:700px){
-  .pg-lich.mob.vm .plant,.pg-lich.mob.vm .mLoad{display:none}
+  .pg-lich.mob.vm .mLoad{display:none}
   .pg-lich.mob.vm .mCell.isToday .mNum{width:26px;height:26px;margin:0}
   .pg-lich.mob.vm .mSum{min-height:154px}
   .pg-lich.mob.vm .mSumHead{min-height:40px}
@@ -530,3 +525,6 @@ body.calDragging .hbar{display:none!important}
 .lc-slot:hover{text-decoration:none;background:color-mix(in srgb,var(--acc) 24%,transparent)}
 
 @media (max-width:900px){.repeat-move-toggle{min-height:44px}}
+
+/* máy tính: hàng nút có nền dịu để không lẫn vào cành hoa */
+@media (min-width:901px){.pg-lich .calTools{padding:0 6px;border-radius:14px;background:color-mix(in srgb,var(--scrim) 66%,transparent)}}

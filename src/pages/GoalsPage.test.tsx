@@ -172,14 +172,14 @@ describe('Trang Mục tiêu (mockup v2)', () => {
 });
 
 describe('Form Mục tiêu', () => {
-  it('chỉ có Tên, Hạn (nhóm phân đoạn), Nhãn; Chia chặng và Thêm chi tiết gập sẵn; tạo được chỉ với Tên', () => {
+  it('có Tên, Hạn, Các chặng, Nhãn; Thêm chi tiết gập sẵn; tạo được chỉ với Tên', () => {
     view();
     const dlg = openNew();
     expect(within(dlg).getByLabelText('Tên mục tiêu')).toBeInTheDocument();
     const due = within(dlg).getByRole('group', { name: 'Hạn chót' });
     expect(within(due).getByRole('button', { name: '3 tháng' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(dlg).getByRole('radiogroup', { name: 'Nhãn' })).toBeInTheDocument();
-    expect(within(dlg).queryByLabelText('Đích cụ thể')).toBeNull();
+    expect(within(dlg).queryByLabelText('Đạt được khi')).toBeNull();
     expect(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' })).toBeDisabled();
     fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'Học đàn' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' }));
@@ -193,12 +193,16 @@ describe('Form Mục tiêu', () => {
     const dlg = openNew();
     fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'Đạt TOEIC 900+' } });
     fireEvent.click(within(within(dlg).getByRole('group', { name: 'Hạn chót' })).getByRole('button', { name: '6 tháng' }));
-    fireEvent.click(within(dlg).getByRole('button', { name: /^Chia chặng/ }));
-    fireEvent.change(within(dlg).getByLabelText('Chặng 1'), { target: { value: 'Ôn ngữ pháp' } });
-    fireEvent.change(within(dlg).getByLabelText('Chặng 2'), { target: { value: 'Luyện đề' } });
+    const them = within(dlg).getByLabelText('Thêm chặng');
+    fireEvent.change(them, { target: { value: 'Ôn ngữ pháp' } });
+    fireEvent.keyDown(them, { key: 'Enter' });
+    expect(within(dlg).getByLabelText('Chặng 1')).toHaveValue('Ôn ngữ pháp');
+    // chặng đang gõ dở vẫn được giữ khi rời ô
+    fireEvent.change(them, { target: { value: 'Luyện đề' } });
+    fireEvent.blur(them);
     fireEvent.click(within(dlg).getByRole('button', { name: /^Thêm chi tiết/ }));
-    fireEvent.click(within(within(dlg).getByRole('group', { name: 'Giờ mỗi tuần' })).getByRole('button', { name: '6' }));
-    fireEvent.change(within(dlg).getByLabelText('Đích cụ thể'), { target: { value: '900 điểm' } });
+    fireEvent.change(within(dlg).getByLabelText('Giờ mỗi tuần'), { target: { value: '6' } });
+    fireEvent.change(within(dlg).getByLabelText('Đạt được khi'), { target: { value: '900 điểm' } });
     fireEvent.change(within(dlg).getByLabelText('Lý do'), { target: { value: 'Đi làm' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' }));
     const g = data().goals.find((x) => x.title === 'Đạt TOEIC 900+')!;
@@ -209,9 +213,12 @@ describe('Form Mục tiêu', () => {
   it('ví dụ điền sẵn tên, đích, hạn; ẩn khi đã có chữ', () => {
     view();
     const dlg = openNew();
-    fireEvent.click(within(dlg).getAllByRole('button', { name: /./ }).find((b) => b.closest('.tryRow'))!);
-    expect((within(dlg).getByLabelText('Tên mục tiêu') as HTMLInputElement).value.length).toBeGreaterThan(2);
-    expect(dlg.querySelector('.tryRow')).toBeNull();
+    fireEvent.click(within(within(dlg).getByRole('group', { name: 'Ví dụ' })).getByRole('button', { name: 'Đọc sách trong 6 tháng' }));
+    expect(within(dlg).getByLabelText('Tên mục tiêu')).toHaveValue('Đọc sách trong 6 tháng');
+    expect(within(within(dlg).getByRole('group', { name: 'Hạn chót' })).getByRole('button', { name: '6 tháng' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dlg).queryByRole('group', { name: 'Ví dụ' })).toBeNull();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' }));
+    expect(data().goals.find((x) => x.title === 'Đọc sách')).toMatchObject({ due: addMonthsKeepDay(today(), 6), doneWhen: 'Đọc xong 6 cuốn' });
   });
 
   it('sửa: giữ chặng và việc, đổi tên chặng/thứ tự/xóa ngay trong mục Các chặng, xóa mục tiêu có xác nhận', () => {

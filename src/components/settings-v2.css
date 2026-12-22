@@ -69,7 +69,8 @@
 .st .sync-actions p,.st .sync-review p{font-size:13.5px;color:var(--st-dim)}
 
 /* cảnh */
-.st-scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st-scenes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.st-scene{grid-column:span 2}.st-scene:nth-child(n+4){grid-column:span 3}
 .st-scene{position:relative;height:72px;padding:0;border:0;border-radius:12px;overflow:hidden;cursor:pointer;background:#2a3168;box-shadow:inset 0 0 0 1px #ffffff22}
 .st-scene img{width:100%;height:100%;object-fit:cover;display:block}
 .st-scene span{position:absolute;left:9px;bottom:6px;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 4px #000c}
@@ -117,6 +118,7 @@
 .st-li--gap{margin-top:6px;border-top:1px solid var(--st-hair);padding-top:6px;min-height:64px}
 .st--mobile .st-tiles{grid-template-columns:1fr}
 .st--mobile .st-scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.st--mobile .st-scene{grid-column:auto}.st--mobile .st-scene:last-child{grid-column:1/-1}
 .st--mobile .st-me--guest .u-btn{width:100%}
 /* không có Google Calendar (bản chưa bật / chưa đăng nhập): ẩn cả nhóm Kết nối */
 .st-grp--cal:not(:has(section)){display:none}

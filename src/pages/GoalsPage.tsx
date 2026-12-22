@@ -1,3 +1,4 @@
+import { VatForm } from '../components/task-form/moi';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GoalBloom } from '../components/GoalBloom';
@@ -173,6 +174,7 @@ export function GoalsPage() {
         {!g ? (
           <div className="panel">
             <div className="empty">
+              <VatForm qua={0.6} yen />
               <h2>Chưa có mục tiêu nào</h2>
               <p>Chọn một đích bạn muốn tới, chia thành vài chặng, rồi làm từng bước nhỏ mỗi ngày.</p>
               <button type="button" className="btn" onClick={() => openForm(null)}>

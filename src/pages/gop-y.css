@@ -24,8 +24,7 @@
 
 .gy-moods{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .gy-mood{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0 8px;border:0;border-radius:12px;background:none;color:var(--dim);font:13px var(--sans);cursor:pointer}
-.gy-mood .orb{width:36px;height:36px;border-radius:50%;background:var(--mc);display:grid;place-items:center}
-.gy-mood .orb svg{width:26px;height:26px}
+.gy-mood .fc{width:38px;height:38px;stroke-width:2}
 .gy-mood:hover{background:#ffffff0a}
 .gy-mood[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent);color:#fff}
 
@@ -91,7 +90,7 @@
   .gy-panel{padding:18px 16px;border-radius:18px}
   .gy-moods{gap:4px}
   .gy-mood{font-size:12px}
-  .gy-mood .orb{width:32px;height:32px}
+  .gy-mood .fc{width:34px;height:34px}
   .gy-extra{flex-wrap:wrap}
   .gy-shot{flex:1 1 100%}
   .gy-add{flex:1}
@@ -116,8 +115,6 @@
 @media (max-width:760px){.pg-gopy .gy-foot .u-btn{width:100%;min-height:50px}}
 
 /* mặt cảm xúc: .v2pg svg đặt fill:none + stroke trắng cho mọi svg, làm mắt thành vòng trắng — trả lại màu vẽ của MoodFace */
-.pg-gopy .gy-mood .orb svg circle{fill:#1C2434;stroke:none}
-.pg-gopy .gy-mood .orb svg path{fill:none;stroke:#1C2434}
 .pg-gopy .gy-mood{text-align:center;line-height:1.25;align-items:center}
 /* điện thoại: ghi chú "gửi kèm những gì" thu vào nút ? */
 .pg-gopy .gy-foot .gy-hoi{display:none}
@@ -128,3 +125,6 @@
   .pg-gopy .gy-foot .gy-hoi{display:grid;place-items:center;flex:none;width:46px;height:50px;padding:0;border:0;border-radius:12px;background:#ffffff17;color:#fff;font:600 17px var(--sans);cursor:pointer}
   .pg-gopy .gy-foot .gy-hoi[aria-expanded=true]{color:var(--acc)}
 }
+
+@media (max-width:900px){:root .pg-gopy .gy-moods{gap:2px}:root .pg-gopy .gy-mood{font-size:12.5px;white-space:nowrap}}
+@media (max-width:360px){:root .pg-gopy .gy-mood{font-size:11.5px;letter-spacing:-.01em}}

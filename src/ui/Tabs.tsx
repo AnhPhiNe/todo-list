@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
 export interface TabItem<K extends string = string> {
   key: K;
@@ -22,6 +22,20 @@ interface TabsProps<K extends string> {
 export function Tabs<K extends string>({ items, value, onChange, className, ...rest }: TabsProps<K>) {
   const base = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  // gạch chân trượt từ mục cũ sang mục mới
+  const cu = useRef(value);
+  useEffect(() => {
+    if (cu.current === value) return;
+    const nut = (k: K) => refs.current[items.findIndex((it) => it.key === k)];
+    const a = nut(cu.current);
+    const b = nut(value);
+    cu.current = value;
+    if (!a || !b || typeof b.animate !== 'function' || a.offsetTop !== b.offsetTop || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    b.animate(
+      [{ transformOrigin: '0 0', transform: `translateX(${a.offsetLeft - b.offsetLeft}px) scaleX(${a.offsetWidth / (b.offsetWidth || 1)})` }, { transformOrigin: '0 0', transform: 'none' }],
+      { duration: 260, easing: 'cubic-bezier(.22,.8,.3,1)', pseudoElement: '::after' },
+    );
+  }, [value, items]);
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const last = items.length - 1;
     const next = e.key === 'ArrowRight' ? (i === last ? 0 : i + 1) : e.key === 'ArrowLeft' ? (i === 0 ? last : i - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;

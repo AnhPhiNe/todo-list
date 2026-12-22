@@ -29,15 +29,16 @@ import { dayOfMonth, repeatSummary, stopSeriesFrom, validRemind } from '../../st
 import { useStore } from '../../store/store';
 import { LABEL_SWATCHES } from '../../store/labelColors';
 import { REMIND_CHOICES, type RepeatRule, type Subtask, type Task, type TaskLink } from '../../store/types';
-import { Field, Textarea } from '../../ui/Field';
+import { Textarea } from '../../ui/Field';
 import { Sheet } from '../../ui/Sheet';
 import { Button } from '../../ui/Button';
 import { validRepeat } from '../RepeatPicker';
 import { ChoiceRow, DetailRow, DetailsFold, FormGroup, LabelSwatches, LinkList, StepList } from './parts';
-import { CauViec, HangNgay, LichThang, ngayGan, thaXuongHo, VatForm } from './moi';
+import { CauViec, dong as chuyen, HangNgay, LichThang, ngayGan, phanDaHieu, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from './moi';
 import { RepeatSection } from './RepeatSection';
 import { dmy, looseClock, parseDmy } from './text';
 import './task-form.css';
+import './form-moi.css';
 
 /** Việc mới từ form: ngày/giờ có thì việc đã xếp lịch; không có ngày thì vào Hộp việc (hoặc Để sau). */
 export interface NewTask {
@@ -418,18 +419,6 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     onClose();
   };
 
-  // ô tên việc tự giãn, tối đa 2 dòng
-  useEffect(() => {
-    const el = titleRef.current;
-    if (!el || !edit) return;
-    el.style.height = 'auto';
-    const cs = getComputedStyle(el);
-    const line = parseFloat(cs.lineHeight) || 26;
-    const max = line * 2 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 1;
-    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
-    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
-  }, [draft.title, narrow, edit]);
-
   // "Lên lịch" từ Lịch: nhảy vào ô giờ
   useEffect(() => {
     if (!editProps?.focusSchedule) return;
@@ -734,6 +723,12 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const series = inActiveSeries ? taskSeries?.find((s) => s.id === task.repeatSeriesId) : undefined;
   const showLater = !inActiveSeries && !schedule && !eff.date && when === 'later';
   const batDau = editProps ? null : raw.trim() ? Math.min(1, 0.2 + raw.trim().length / 40 + (eff.date ? 0.2 : 0)) : 0;
+  useCaoEm(bodyRef);
+  // câu gõ vừa được hiểu thêm một phần: vật trên mép nghiêng nhẹ; giờ đổi thì số trượt vào
+  useKhiDoi(edit || nhieu || !doc ? 0 : phanDaHieu(raw, doc.title).filter((p) => p.hieu).length, (moi, cu) => moi > cu && rungVat(vatRef.current));
+  useKhiDoi(draft.time, (moi, cu) => {
+    if (document.activeElement !== startRef.current) chuyen(startRef.current, [{ transform: `translateY(${moi > cu ? 12 : -12}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240 });
+  });
   const errP = (id: string, text?: string) =>
     text ? (
       <p className="tf-err" id={`${uid}-${id}`} role="alert">
@@ -790,20 +785,15 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           {nhieu && <p className="tf-note">Mỗi dòng một việc.</p>}
         </div>
       ) : (
-      <Field label="Tên việc" error={titleError}>
-        {(c) => (
-          <textarea
-            {...c}
-            ref={titleRef}
-            className="u-input tf-title"
-            rows={1}
+        <div className="tf-ten">
+          <CauViec
             value={draft.title}
+            taRef={titleRef}
             maxLength={TITLE_MAX}
-            aria-label="Tên việc"
-            placeholder="Ví dụ: Ôn từ vựng"
-            autoComplete="off"
-            enterKeyHint="done"
-            onChange={(e) => set('title', e.currentTarget.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+            placeholder="Tên việc"
+            invalid={Boolean(titleError)}
+            describedBy={titleError ? `${uid}-title` : undefined}
+            onChange={(v) => set('title', v.replace(/\s*[\r\n]+\s*/g, ' '))}
             onKeyDown={(e) => {
               if (isRealEnter(e) && !e.shiftKey) {
                 e.preventDefault();
@@ -811,8 +801,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
               }
             }}
           />
-        )}
-      </Field>
+          {errP('title', titleError)}
+        </div>
       )}
 
       {restored && (
@@ -1225,12 +1215,12 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       open
       tall
       title={heading}
-      className={'tf-sheet' + (slot ? ' tf-cal' : '') + (edit ? '' : ' tf-new')}
+      className={'tf-sheet' + (slot ? ' tf-cal' : '') + ' tf-new'}
       onClose={onClose}
       onCloseButton={cancel}
       initialFocus={edit && mobile ? bodyRef : titleRef}
       footer={footer}
-      tren={batDau !== null ? <VatForm qua={batDau} vatRef={vatRef} /> : undefined}
+      tren={<VatForm qua={batDau ?? 1} vatRef={vatRef} />}
     >
       <div ref={bodyRef} className="tf-wrap" tabIndex={-1}>
         {body}

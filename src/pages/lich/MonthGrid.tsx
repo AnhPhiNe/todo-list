@@ -2,7 +2,6 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { CAP } from '../../lib/calendar';
 import { dayLoad } from '../../lib/lichModel';
 import { fmtClock, fromIso, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
-import { Plant } from './Plant';
 import type { Lich } from './useLich';
 
 const HEAD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -71,7 +70,6 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
               }}
             >
               <span className="mNum">{dm.getDate()}</span>
-              <Plant done={done} total={list.length} />
               <span className="mList">
                 {list.slice(0, shown).map((e) => {
                   const t = tasksById.get(e.id);

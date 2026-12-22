@@ -305,12 +305,13 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const data: HoTask = { id: 'tt', done: false, late: false };
     if (!o) {
       const [a, y, s] = choTT(t.xong);
-      o = { id: 'tt', x: sx(a), y, s: s * 0.8, op: 0, lit: 0, al: 0, tilt: 0, fly: false, ph: 0, i: 0, data, xa: false, di: 0, bo: false, tw: {} };
+      o = { id: 'tt', x: sx(a), y, s: s * 0.8, op: dem() ? 0 : 1, lit: 0, al: 0, tilt: 0, fly: false, ph: 0, i: 0, data, xa: false, di: 0, bo: false, tw: {} };
       bongs.push(o);
       tw(o, 'al', 1, 0.8);
       tw(o, 's', s, 1.6, 0, ra);
     }
-    tw(o, 'op', t.xong ? 1 : t.qua, cu ? 1.1 : 1.8);
+    // thuyền luôn căng buồm; đèn sáng dần theo phần đã làm
+    tw(o, 'op', t.xong || !dem() ? 1 : Math.max(0.35, t.qua), cu ? 1.1 : 1.8);
     tw(o, 'lit', t.xong ? 1 : t.chay ? 0.2 + 0.6 * t.qua : 0, 1.4);
     if (!cu) return;
     if (t.xong && !cu.xong) {

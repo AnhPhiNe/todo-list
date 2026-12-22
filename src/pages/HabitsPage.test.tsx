@@ -47,7 +47,7 @@ describe('Trang Thói quen (mockup v2)', () => {
     expect(within(dlg).getByRole('group', { name: 'Số buổi mỗi tuần' })).toBeInTheDocument();
     expect(within(dlg).getByLabelText('Giờ nhắc')).toBeInTheDocument();
     expect(within(dlg).getByRole('radiogroup', { name: 'Nhãn' })).toBeInTheDocument();
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Hủy' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.keyDown(document.body, { key: 'n' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -62,17 +62,34 @@ describe('Trang Thói quen (mockup v2)', () => {
     const dlg = screen.getByRole('dialog', { name: 'Thói quen mới' });
     fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: 'Uống đủ nước' } });
     fireEvent.change(within(dlg).getByLabelText('Giờ nhắc'), { target: { value: '99:99' } });
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Thêm thói quen' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Bắt đầu thói quen' }));
     expect(within(dlg).getByRole('alert')).toHaveTextContent('Giờ nhắc chưa đúng');
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Xóa giờ nhắc' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Không nhắc' }));
     const pick = useStore.getState().data.labels.find((l) => l.id !== 'canhan')!;
     fireEvent.click(within(within(dlg).getByRole('radiogroup', { name: 'Nhãn' })).getByRole('radio', { name: pick.name }));
     fireEvent.click(within(within(dlg).getByRole('group', { name: 'Số buổi mỗi tuần' })).getByRole('button', { name: '3' }));
-    expect(within(dlg).getByText(/Được nghỉ/)).toHaveTextContent('4 ngày');
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Thêm thói quen' }));
+    expect(within(dlg).getByText('nghỉ được 4 ngày')).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Bắt đầu thói quen' }));
     const h = habits().find((x) => x.name === 'Uống đủ nước');
     expect(h).toMatchObject({ labelId: pick.id, perWeek: 3 });
     expect(h?.at).toBeUndefined();
+  });
+
+  it('gõ một câu là đủ; chạm tay thì thắng câu, xóa chữ thì về giá trị đã chạm', () => {
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Thói quen mới' }));
+    const dlg = screen.getByRole('dialog', { name: 'Thói quen mới' });
+    const ten = within(dlg).getByLabelText('Tên thói quen');
+    const buoi = (n: string) => within(within(dlg).getByRole('group', { name: 'Số buổi mỗi tuần' })).getByRole('button', { name: n });
+    fireEvent.change(ten, { target: { value: 'Đọc sách 4 buổi một tuần 9h tối' } });
+    expect(buoi('4')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dlg).getByLabelText('Giờ nhắc')).toHaveValue('21:00');
+    fireEvent.click(buoi('6'));
+    expect(buoi('6')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(ten, { target: { value: 'Đọc sách 9h tối' } });
+    expect(buoi('6')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Bắt đầu, nhắc lúc 21:00' }));
+    expect(habits().find((x) => x.name === 'Đọc sách')).toMatchObject({ perWeek: 6, at: '21:00' });
   });
 
   it('trang trống mời thêm thói quen đầu tiên và gợi ý điền sẵn tên', () => {

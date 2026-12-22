@@ -1,17 +1,5 @@
 import type { ReactNode } from 'react';
-
-const MOUTHS = ['M6 14.2q4-2.8 8 0', 'M6.5 13.5q3.5-1.2 7 0', 'M6.5 13h7', 'M6 12q4 3 8 0', 'M5.5 11.4q4.5 4.8 9 0'];
-
-/** Gương mặt trong quả cầu cảm xúc. */
-export function MoodFace({ mood }: { mood: number }) {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="7" cy="8" r="1.25" fill="#1C2434" />
-      <circle cx="13" cy="8" r="1.25" fill="#1C2434" />
-      <path d={MOUTHS[mood] ?? MOUTHS[2]} stroke="#1C2434" strokeWidth="1.65" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { moodDef } from '../../lib/journal';
 
 /** Biểu tượng nét mảnh dùng riêng trong trang này. */
 export function Glyph({ d, size = 14 }: { d: ReactNode; size?: number }) {
@@ -41,7 +29,7 @@ export const BOOK = (
   </>
 );
 
-/** Mặt cười nét mảnh của Nhật ký (5 mức, 0 mệt ... 4 tuyệt). Màu theo `currentColor`. */
+/** Gương mặt cảm xúc dùng chung cho Nhật ký và Góp ý (5 mức, 0 mệt ... 4 tuyệt): mặt tròn đặc màu, nét đậm. */
 const EYES = (
   <>
     <circle cx="12.6" cy="15" r="1.4" fill="currentColor" stroke="none" />
@@ -73,8 +61,8 @@ const FACES: ReactNode[] = [
 
 export function Face({ mood }: { mood: number }) {
   return (
-    <svg className="fc" viewBox="0 0 36 36" aria-hidden="true">
-      <circle cx="18" cy="18" r="16.4" />
+    <svg className="fc" viewBox="0 0 36 36" aria-hidden="true" style={{ fill: 'none', stroke: '#1c2434', color: '#1c2434', strokeLinecap: 'round', strokeLinejoin: 'round' }}>
+      <circle cx="18" cy="18" r="17" fill={moodDef(mood).color} stroke="none" />
       {FACES[mood] ?? FACES[2]}
     </svg>
   );

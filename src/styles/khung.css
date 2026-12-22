@@ -227,9 +227,7 @@ html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;backgrou
 .fb-m:hover{transform:translateY(-2px);color:#fff}
 .fb-m.on{color:#fff;font-weight:700}
 .fb-m.dim{opacity:.56}
-.fb-morb{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 32% 28%,#fff 0,var(--mc) 48%,var(--mc2) 100%);box-shadow:0 4px 12px -4px var(--mc);transition:transform .3s var(--spring),box-shadow .25s}
-.fb-m:hover .fb-morb,.fb-m.on .fb-morb{transform:scale(1.12);box-shadow:0 6px 14px -4px var(--mc),0 0 0 2px rgba(255,255,255,.65)}
-.fb-morb svg{width:22px;height:22px}
+.fb-m .fc{width:36px;height:36px;stroke-width:2}
 .fb-field textarea,.fb-field input{width:100%;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);padding:11px 13px;font-size:14px;color:#fff;outline:none;transition:border-color .18s,background .18s}
 .fb-field textarea{resize:none;line-height:1.5}
 .fb-field textarea:focus,.fb-field input:focus{border-color:rgba(255,210,161,.5);background:rgba(255,255,255,.09)}

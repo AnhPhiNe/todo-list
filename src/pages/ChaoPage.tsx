@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InAppBrowserNotice } from '../components/InAppBrowserNotice';
-import { canhGhiDe, canhHienTai, duongTranh, type Canh } from '../lib/canh';
+import { hoBus, useHoFeed } from '../components/ho/feed';
+import { canhGhiDe, canhHienTai, type Canh } from '../lib/canh';
 import { closeGuide, startGuide } from '../lib/onboarding';
 import { parseQuickAdd } from '../lib/quickadd';
 import { nowMinutes, today } from '../lib/time';
@@ -33,8 +34,6 @@ export const CHAO_TASK_MAX = 120;
 /** Thời gian của khoảnh khắc thả (mili giây): 2,9 giây, rút còn 1,3 giây khi bật giảm chuyển động. */
 export const THA_MS = 2900;
 export const THA_MS_REDUCED = 1300;
-/** Chỗ thả trên tranh (tỉ lệ theo ảnh), mobile lệch .86. */
-const ANCHOR = { x: 0.845, y: 0.745 };
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -67,49 +66,6 @@ export function releaseFirstTask(text: string): string | null {
   const parsed = parseQuickAdd(text, { today: today(), labels: st.data.labels, now: nowMinutes() });
   return st.addQuickTask(parsed);
 }
-
-const LANTERN = (
-  <svg viewBox="0 0 64 46" aria-hidden="true">
-    <defs>
-      <radialGradient id="lanG" cx=".5" cy=".58" r=".6">
-        <stop offset="0" stopColor="#fffbe9" />
-        <stop offset=".45" stopColor="#ffe7b8" />
-        <stop offset="1" stopColor="#f1c986" />
-      </radialGradient>
-      <radialGradient id="lanC" cx=".5" cy=".5" r=".5">
-        <stop offset="0" stopColor="#fff9dd" stopOpacity=".95" />
-        <stop offset="1" stopColor="#ffd58a" stopOpacity="0" />
-      </radialGradient>
-    </defs>
-    <g stroke="#b98443" strokeWidth=".9" strokeLinejoin="round" strokeLinecap="round">
-      <path d="M32 3C39 9 41.5 15 40 24H24C22.5 15 25 9 32 3Z" fill="url(#lanG)" />
-      <path d="M16 11C24 12 29.5 18 29 26L11 25C9.5 19 11.5 14 16 11Z" fill="url(#lanG)" />
-      <path d="M48 11C40 12 34.5 18 35 26L53 25C54.5 19 52.5 14 48 11Z" fill="url(#lanG)" />
-      <path d="M5 24H59L51 40Q32 44 13 40Z" fill="url(#lanG)" />
-    </g>
-    <ellipse cx="32" cy="29" rx="17" ry="7" fill="url(#lanC)" />
-    <g fill="none" stroke="#b98443" strokeWidth=".6" opacity=".55" strokeLinecap="round">
-      <path d="M32 4V23" />
-      <path d="M13 14L27 24" />
-      <path d="M51 14L37 24" />
-      <path d="M14 31H50" />
-      <path d="M20 24L24 40M44 24L40 40" />
-    </g>
-  </svg>
-);
-
-const BOAT = (
-  <svg viewBox="0 0 64 46" aria-hidden="true">
-    <g stroke="#7d8596" strokeWidth=".9" strokeLinejoin="round">
-      <path d="M4 27H60L50 40H14Z" fill="#efeae1" />
-      <path d="M4 27L14 40H24L18 27Z" fill="#dcd5c9" />
-      <path d="M60 27L50 40H40L46 27Z" fill="#dcd5c9" />
-      <path d="M32 3L18 27H46Z" fill="#fbf8f2" />
-      <path d="M32 3L32 27H46Z" fill="#e6e0d5" />
-    </g>
-    <path d="M14 40H50" stroke="#5b6272" strokeWidth=".8" opacity=".5" />
-  </svg>
-);
 
 type Step = 1 | 2 | 3;
 
@@ -187,27 +143,28 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
     if (step === 3) taskRef.current?.focus({ preventScroll: true });
   }, [step]);
 
-  // chỗ thả: tính theo tranh phủ kín màn (object-fit: cover)
+  // hồ còn trống: chiếc thuyền (tối là đèn) đầu tiên chính là việc người dùng thả xuống
+  const setFeed = useHoFeed((x) => x.setFeed);
   useEffect(() => {
-    const img = new Image();
+    setFeed({ tasks: [], sel: null, session: false });
+    return () => setFeed(null);
+  }, [setFeed]);
+
+  // chỗ thả trên mặt hồ
+  useEffect(() => {
     const place = () => {
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const iw = img.naturalWidth || 1586;
-      const ih = img.naturalHeight || 992;
-      const sc = Math.max(W / iw, H / ih);
-      const dw = iw * sc;
-      const dh = ih * sc;
-      const ox = (W - dw) * (W <= 840 ? 0.86 : 0.5);
-      const oy = H - dh;
-      setPos({ x: ox + dw * ANCHOR.x, y: oy + dh * ANCHOR.y, u: Math.max(0.85, dw / 1440) });
+      const rong = window.innerWidth > 900;
+      setPos({ x: window.innerWidth * (rong ? 0.62 : 0.5), y: window.innerHeight * (rong ? 0.7 : 0.66), u: rong ? 1.25 : 1 });
     };
-    img.onload = place;
-    img.src = duongTranh(canh, 1600);
     window.addEventListener('resize', place);
     place();
     return () => window.removeEventListener('resize', place);
-  }, [canh]);
+  }, []);
+  useEffect(() => {
+    if (tha === null || !pos || settled) return;
+    const id = setTimeout(() => hoBus.poke?.(pos.x, pos.y, false), reducedMotion() ? 0 : 900);
+    return () => clearTimeout(id);
+  }, [tha, pos, settled]);
 
   const go = (n: Step) => setStep(n);
   const vat = ['dawn', 'day', 'rain'].includes(canh) ? 'thuyen' : 'den';
@@ -369,7 +326,7 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
               <i className="rl" />
             </div>
             <div className="lanDrift">
-              <div className="lan">{vat === 'thuyen' ? BOAT : LANTERN}</div>
+              <div className="lan"></div>
             </div>
           </div>
         </div>

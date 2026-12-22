@@ -40,12 +40,6 @@ html[data-canh] body{background:var(--scrim)}
 @media (max-width:840px){.sa-pic{object-position:86% 100%}}
 @media (prefers-reduced-motion:reduce){.sa-pic.sa-in,.sa-pic.sa-out{animation:none}}
 
-/* ---------- SceneArt: màn Chào (Hôm nay dùng hồ động, xem components/ho) ---------- */
-/* màn Chào: tranh phủ kín, neo đáy, lớp phủ nhẹ để thẻ kính nổi lên */
-.sa[data-v=chao] .sa-pic{object-position:50% 100%}
-.sa[data-v=chao] .sa-shade{background:linear-gradient(color-mix(in srgb,var(--scrim) 48%,transparent),color-mix(in srgb,var(--scrim) 22%,transparent) 45%,color-mix(in srgb,var(--scrim) 34%,transparent))}
-@media (max-width:840px){.sa[data-v=chao] .sa-pic{object-position:86% 100%}}
-
 /* ---------- SceneFx: canvas hiệu ứng đè lên tranh, không chặn chạm ---------- */
 .sfx{position:fixed;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
 /* điện thoại: hiệu ứng cảnh nằm trên tranh nhưng dưới nội dung trang (.m-layer vẽ sau nên nổi lên trên) */

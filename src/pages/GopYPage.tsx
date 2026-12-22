@@ -10,7 +10,7 @@ import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { Sheet } from '../ui/Sheet';
-import { MoodFace } from './journal/parts';
+import { Face } from './journal/parts';
 import './recap/base.css';
 import './gop-y.css';
 
@@ -181,7 +181,7 @@ export function GopYPage() {
               {MOODS.map((m, i) => (
                 <button key={m.name} type="button" className="gy-mood" aria-pressed={mood === i}
                   style={{ '--mc': m.color } as CSSProperties} onClick={() => setMood((c) => (c === i ? null : i))}>
-                  <span className="orb"><MoodFace mood={i} /></span>
+                  <Face mood={i} />
                   {m.name}
                 </button>
               ))}

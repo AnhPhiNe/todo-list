@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
-import { CANH_LIST, duongTranh, isCanh } from '../lib/canh';
+import { CANH_LIST, isCanh } from '../lib/canh';
 import { toggleSong, useSongOn } from '../lib/tiengSong';
 import { downloadBackup } from '../lib/backup';
 import { isRealEnter } from '../lib/keys';
@@ -298,7 +298,7 @@ export function SettingsContent({
         <div className="st-scenes" role="group" aria-label="Chọn cảnh">
           {CANH_LIST.map((c) => (
             <button key={c.key} type="button" className="st-scene" aria-pressed={canhChon === c.key} onClick={() => pickCanh(c.key)}>
-              <img src={duongTranh(c.key, 900)} alt="" loading="lazy" width={160} height={90} />
+              <img src={`/ho/${c.key}-900.webp`} alt="" loading="lazy" width={160} height={90} />
               <span>{c.ten}</span>
             </button>
           ))}

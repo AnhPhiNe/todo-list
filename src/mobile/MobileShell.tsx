@@ -215,13 +215,13 @@ export function MobileShell() {
     pressTimer.current = null;
   };
   // hồ là nền chung của mọi trang, trừ màn Chào và trang Trợ lý
-  const coHo = !chao && !isAiPage;
+  const coHo = !isAiPage;
   const displayName = profile?.displayName || (user ? 'Tài khoản' : 'Bạn');
 
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className="m-stage m-stage--work">
-        {coHo ? <LakeScene canh={canh} trang={hoTrang(pathname)} /> : <SceneArt canh={canh} variant={chao ? 'chao' : undefined} />}
+        {coHo ? <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} /> : <SceneArt canh={canh} />}
         {!chao && <LakeRipple />}
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}
         {!chao && !isToday && !pathname.startsWith('/tap-trung') && <div className="m-topfade" aria-hidden="true" />}

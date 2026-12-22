@@ -1,19 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
+import { DateInput } from '../../components/DateTimeFields';
 import { Icon } from '../../components/Icon';
-import { addMonthsKeepDay, MAX_HOURS_PER_WEEK, maxDue, validateGoalForm } from '../../lib/goals';
-import { DEFAULT_GOAL_HOURS, defaultGoalLabel, exampleLabelId, GOAL_EXAMPLES, goalExtrasSummary, hasGoalExtras, type GoalExample } from '../../lib/goalForm';
+import { CauViec, OBuoc, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from '../../components/task-form/moi';
+import { DuongChang, HanMuc, type HanKey } from '../../components/task-form/muc-tieu';
+import { LabelSwatches } from '../../components/task-form/parts';
+import { docMucTieu } from '../../lib/docCau';
+import { addMonthsKeepDay, MAX_HOURS_PER_WEEK, validateGoalForm } from '../../lib/goals';
+import { DEFAULT_GOAL_HOURS, defaultGoalLabel, exampleLabelId, GOAL_EXAMPLES, type GoalExample } from '../../lib/goalForm';
 import { isRealEnter } from '../../lib/keys';
-import { type IsoDate } from '../../lib/time';
+import { diffDays, type IsoDate } from '../../lib/time';
 import { addMilestone, createGoal, deleteGoal, deleteMilestone, moveMilestone, updateGoal, updateMilestone } from '../../store/goals';
 import { useStore } from '../../store/store';
 import type { Goal, Label } from '../../store/types';
+import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
-import { Fld, Fold, LabelChips, Seg } from '../habits/s3';
+import { Gap, Nhom } from '../habits/HabitForm';
+import '../../components/task-form/task-form.css';
+import '../../components/task-form/form-moi.css';
 
-type DueKey = '1' | '3' | '6' | 'pick';
-const DUE_ITEMS: ReadonlyArray<readonly [DueKey, string]> = [['1', '1 tháng'], ['3', '3 tháng'], ['6', '6 tháng'], ['pick', 'Tự chọn']];
-const HOUR_ITEMS: ReadonlyArray<readonly [string, string]> = [['2', '2'], ['4', '4'], ['6', '6'], ['10', '10'], ['x', 'Khác']];
-const PRESET_HOURS = [2, 4, 6, 10];
+const mocCua = (thang: number | undefined): HanKey => (thang === 1 || thang === 3 || thang === 6 ? (String(thang) as HanKey) : 'x');
+const cauMau = (e: GoalExample) => `${e.title} trong ${e.months} tháng`;
 
 interface Props {
   editing: Goal | null;
@@ -25,29 +31,39 @@ interface Props {
   onSaved: (id: string | null) => void;
 }
 
-/** Form Mục tiêu mới / Sửa: tên, hạn (nhóm phân đoạn), nhãn, "Chia chặng" và "Thêm chi tiết" gập; chân bảng cố định nút chính + Hủy. */
+/** Form Mục tiêu mới / Sửa. Tạo mới thì gõ một câu là đủ ("Đạt TOEIC 900 trong 6 tháng"); Enter lưu, Esc đóng. */
 export function GoalForm({ editing, labels, td, example, onClose, onSaved }: Props) {
   const defLabel = defaultGoalLabel(labels);
   const ex0 = !editing ? example : null;
-  const [title, setTitle] = useState(editing?.title ?? ex0?.title ?? '');
+  const [raw, setRaw] = useState(editing?.title ?? (ex0 ? cauMau(ex0) : ''));
   const [doneWhen, setDoneWhen] = useState(editing?.doneWhen ?? ex0?.doneWhen ?? '');
   const [why, setWhy] = useState(editing?.why ?? '');
-  const [due, setDue] = useState<IsoDate>(editing?.due ?? addMonthsKeepDay(td, ex0?.months ?? 3));
-  const [dueKey, setDueKey] = useState<DueKey>(editing ? 'pick' : ex0 && [1, 3, 6].includes(ex0.months) ? (String(ex0.months) as DueKey) : ex0 ? 'pick' : '3');
+  // hạn chạm tay chọn; câu gõ nhắc tới thì câu thắng, cho tới khi chạm lại
+  const [nen, setNen] = useState<{ due: IsoDate; moc: HanKey }>(() => (editing ? { due: editing.due ?? addMonthsKeepDay(td, 3), moc: editing.due ? 'x' : '3' } : { due: addMonthsKeepDay(td, 3), moc: '3' }));
+  const [tay, setTay] = useState(false);
   const [hours, setHours] = useState(editing?.hours ?? ex0?.hours ?? DEFAULT_GOAL_HOURS);
-  const [hOther, setHOther] = useState(() => !PRESET_HOURS.includes(editing?.hours ?? ex0?.hours ?? DEFAULT_GOAL_HOURS));
-  const [hDraft, setHDraft] = useState(String(editing?.hours ?? ex0?.hours ?? DEFAULT_GOAL_HOURS));
+  const [gioGo, setGioGo] = useState<string | null>(null);
   const [labelId, setLabelId] = useState(editing?.labelId ?? (ex0 ? exampleLabelId(ex0, labels, defLabel) : defLabel));
-  const [more, setMore] = useState(() => !!editing && hasGoalExtras({ hours: editing.hours ?? DEFAULT_GOAL_HOURS, labelId: editing.labelId, why: editing.why ?? '' }, defLabel));
-  const [stagesOpen, setStagesOpen] = useState(false);
-  const [draftStages, setDraftStages] = useState<string[]>(['', '']);
+  const [chang, setChang] = useState<string[]>([]);
+  const [more, setMore] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const nameRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLTextAreaElement>(null);
+  const vatRef = useRef<HTMLDivElement>(null);
+  const trong = useRef<HTMLDivElement>(null);
   const caretToEnd = useRef(!!ex0);
 
+  // sửa thì cả câu là tên, không đọc lại
+  const cau = editing ? { ten: raw.trim(), doan: [] } : docMucTieu(raw, td);
+  const doc = !tay && 'due' in cau && cau.due ? { due: cau.due, moc: mocCua(cau.thang) } : null;
+  const { due, moc } = doc ?? nen;
+  const title = cau.ten;
   const hints = validateGoalForm({ title, doneWhen, due, hours }, td);
-  const showExamples = !editing && !title.trim() && !doneWhen.trim();
-  const filledStages = draftStages.map((s) => s.trim()).filter(Boolean);
+  const stages = chang.map((s) => s.trim()).filter(Boolean);
+  const tuan = Math.round(diffDays(due, td) / 7);
+
+  useCaoEm(trong);
+  useKhiDoi(cau.doan.length, (moi, cu) => moi > cu && rungVat(vatRef.current));
+  useKhiDoi(chang.length, (moi, cu) => moi > cu && rungVat(vatRef.current, 0.7));
 
   useEffect(() => {
     if (!caretToEnd.current) return;
@@ -58,53 +74,32 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved }: Pro
     el.setSelectionRange(el.value.length, el.value.length);
   });
 
+  const go = (v: string) => {
+    if (tay && docMucTieu(v, td).due !== docMucTieu(raw, td).due) setTay(false);
+    setRaw(v.replace(/\s*[\r\n]+\s*/g, ' '));
+  };
   const applyExample = (e: GoalExample) => {
-    setTitle(e.title);
+    go(cauMau(e));
     setDoneWhen(e.doneWhen);
-    setDue(addMonthsKeepDay(td, e.months));
-    setDueKey([1, 3, 6].includes(e.months) ? (String(e.months) as DueKey) : 'pick');
     setHours(e.hours);
-    setHDraft(String(e.hours));
-    setHOther(!PRESET_HOURS.includes(e.hours));
     setLabelId((cur) => exampleLabelId(e, labels, cur));
     caretToEnd.current = true;
   };
-
-  const pickDue = (k: DueKey) => {
-    setDueKey(k);
-    if (k !== 'pick') setDue(addMonthsKeepDay(td, +k));
-  };
-  const pickHours = (k: string) => {
-    if (k === 'x') {
-      setHOther(true);
-      return;
-    }
-    setHOther(false);
-    setHours(+k);
-    setHDraft(k);
-  };
+  const datGio = (n: number) => setHours(Math.min(MAX_HOURS_PER_WEEK, Math.max(1, Math.round(n))));
 
   const submit = () => {
     if (!hints.valid) return;
-    const input = {
-      title,
-      doneWhen,
-      hours,
-      labelId,
-      why,
-      due,
-      ...(!editing && filledStages.length ? { stages: filledStages.map((s) => ({ title: s })) } : {}),
-    };
+    const input = { title, doneWhen, hours, labelId, why, due, ...(!editing && stages.length ? { stages: stages.map((s) => ({ title: s })) } : {}) };
     if (editing) {
       updateGoal(editing.id, input);
       onSaved(null);
     } else {
       onSaved(createGoal(input));
+      thaXuongHo(vatRef.current);
     }
   };
-
-  const onKey = (e: React.KeyboardEvent) => {
-    if (isRealEnter(e) && (e.target as HTMLElement).tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'date') {
+  const enterLuu = (e: React.KeyboardEvent) => {
+    if (isRealEnter(e)) {
       e.preventDefault();
       submit();
     }
@@ -115,147 +110,110 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved }: Pro
       open
       tall
       title={editing ? 'Sửa mục tiêu' : 'Mục tiêu mới'}
-      className="s3-sheet"
+      className="tf-sheet tf-new"
       onClose={onClose}
       initialFocus={nameRef}
+      tren={<VatForm qua={title ? 0.6 + (cau.doan.length + chang.length) * 0.2 : 0} vatRef={vatRef} />}
       footer={
-        <div className="s3 s3f">
-          <button type="button" className="btn" disabled={!hints.valid} onClick={submit}>
+        <div className="tf-foot">
+          <Button disabled={!hints.valid} onClick={submit}>
             {editing ? 'Lưu' : 'Tạo mục tiêu'}
-          </button>
-          <button type="button" className="tbtn" onClick={onClose}>
-            Hủy
-          </button>
+          </Button>
+          {editing && !confirmDelete && (
+            <button type="button" className="tf-tx danger tf-del" onClick={() => setConfirmDelete(true)}>
+              Xóa mục tiêu
+            </button>
+          )}
         </div>
       }
     >
-      <div className="s3" onKeyDown={onKey}>
-        <Fld label="Tên mục tiêu">
-          <input ref={nameRef} className="inp big" placeholder="Tên mục tiêu, vd: Đạt TOEIC 900+" aria-label="Tên mục tiêu" value={title} autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
-          {showExamples && (
-            <div className="tryRow" role="group" aria-label="Ví dụ mục tiêu">
-              <span>Thử ví dụ</span>
-              {GOAL_EXAMPLES.map((x) => (
-                <button key={x.title} type="button" className="tbtn" title={`Đích cụ thể: ${x.doneWhen}`} onClick={() => applyExample(x)}>
-                  {x.title}
-                </button>
-              ))}
-            </div>
-          )}
-        </Fld>
-
-        <Fld
-          label="Hạn chót"
-          warn={hints.time.tone === 'warn'}
-          hint={hints.time.text}
-        >
-          <Seg label="Hạn chót" items={DUE_ITEMS} value={dueKey} onPick={pickDue} />
-          {dueKey === 'pick' && (
-            <div className="inpRow" style={{ marginTop: 10 }}>
-              <input type="date" lang="vi" className="inp t" style={{ width: '11em' }} value={due} min={td} max={maxDue(td)} aria-label="Hạn chót (ngày)" onChange={(e) => e.target.value && setDue(e.target.value)} />
-            </div>
-          )}
-        </Fld>
-
-        <Fld label="Nhãn">
-          <LabelChips labels={labels} value={labelId} onChange={setLabelId} />
-        </Fld>
-
-        <div style={{ marginTop: 14 }}>
-          {!editing && (
-            <Fold title="Chia chặng" summary={filledStages.length ? `${filledStages.length} chặng sẽ tạo sẵn` : 'Không bắt buộc'} open={stagesOpen} onToggle={() => setStagesOpen((v) => !v)}>
-              {draftStages.map((val, idx) => (
-                <div key={idx} className="stRow">
-                  <span className="n">{idx + 1}</span>
-                  <input className="inp" value={val} placeholder={`Tên chặng ${idx + 1}…`} aria-label={`Chặng ${idx + 1}`} onChange={(e) => setDraftStages((list) => list.map((x, j) => (j === idx ? e.target.value : x)))} />
-                  <button
-                    type="button"
-                    className="rm"
-                    aria-label={`Bỏ chặng ${idx + 1}`}
-                    onClick={() => {
-                      if (draftStages.length > 1) setDraftStages((list) => list.filter((_, j) => j !== idx));
-                      else setDraftStages(['']);
-                    }}
-                  >
-                    <Icon name="x" />
-                  </button>
-                </div>
-              ))}
-              {draftStages.length < 6 && (
-                <button type="button" className="tbtn acc" style={{ margin: '8px 0 0 -12px' }} onClick={() => setDraftStages((list) => [...list, ''])}>
-                  <Icon name="plus" />
-                  Thêm chặng
-                </button>
-              )}
-            </Fold>
-          )}
-          {editing && <StagesEditor goal={editing} />}
-
-          <Fold title="Thêm chi tiết" summary={goalExtrasSummary({ hours, labelId, why }, labels)} open={more} onToggle={() => setMore((v) => !v)}>
-            <div className="fld" style={{ marginTop: 6 }}>
-              <span className="eyebrow">
-                Đích cụ thể<span className="opt">Không bắt buộc</span>
-              </span>
-              <input className="inp" placeholder="Vd: 750 điểm, hoàn thành 10 đề ETS…" aria-label="Đích cụ thể" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} />
-              {hints.doneWhen && <div className="hint w">{hints.doneWhen}</div>}
-            </div>
-            <div className="fld">
-              <span className="eyebrow">Giờ mỗi tuần</span>
-              <Seg label="Giờ mỗi tuần" items={HOUR_ITEMS} value={hOther ? 'x' : String(hours)} onPick={pickHours} />
-              {hOther && (
-                <div className="inpRow" style={{ marginTop: 10 }}>
-                  <input
-                    className="inp n"
-                    type="number"
-                    min={1}
-                    max={MAX_HOURS_PER_WEEK}
-                    step={1}
-                    aria-label="Số giờ mỗi tuần"
-                    value={hDraft}
-                    onFocus={(e) => e.currentTarget.select()}
-                    onChange={(e) => {
-                      setHDraft(e.target.value);
-                      const v = Math.round(+e.target.value);
-                      if (e.target.value !== '' && v >= 1 && v <= MAX_HOURS_PER_WEEK) setHours(v);
-                    }}
-                    onBlur={() => setHDraft(String(hours))}
-                  />
-                  <span>giờ mỗi tuần</span>
-                </div>
-              )}
-            </div>
-            <div className="fld">
-              <span className="eyebrow">
-                Lý do<span className="opt">Không bắt buộc</span>
-              </span>
-              <input className="inp" placeholder="Giúp bạn nhớ vì sao bắt đầu" aria-label="Lý do" value={why} onChange={(e) => setWhy(e.target.value)} />
-            </div>
-          </Fold>
-        </div>
-
-        {editing && !confirmDelete && (
-          <button type="button" className="tbtn delLink" onClick={() => setConfirmDelete(true)}>
-            <Icon name="trash" />
-            Xóa mục tiêu
-          </button>
+      <div ref={trong} className="fm">
+        <CauViec value={raw} doan={cau.doan} label="Tên mục tiêu" taRef={nameRef} maxLength={160} placeholder="Bạn muốn đạt điều gì?" onChange={go} onKeyDown={enterLuu} />
+        {!raw && !editing && (
+          <div className="fm-thu" role="group" aria-label="Ví dụ">
+            {GOAL_EXAMPLES.map((x) => (
+              <button key={x.title} type="button" title={`Đạt được khi: ${x.doneWhen}`} onClick={() => applyExample(x)}>
+                {cauMau(x)}
+              </button>
+            ))}
+          </div>
         )}
+
+        <Nhom ten="Hạn chót" phu={tuan > 0 ? `còn ${tuan} tuần` : undefined}>
+          <HanMuc
+            td={td}
+            han={due}
+            moc={moc}
+            onPick={(d, k) => {
+              setNen({ due: d, moc: k });
+              setTay(true);
+            }}
+          />
+          {hints.time.tone === 'warn' && <p className="fm-w">{hints.time.text}</p>}
+        </Nhom>
+
+        {!editing && (
+          <Nhom ten="Các chặng">
+            <DuongChang chang={chang} onChange={setChang} ten={title} han={due} />
+          </Nhom>
+        )}
+
+        <Nhom ten="Nhãn">
+          <LabelSwatches labels={labels} value={labelId} onChange={setLabelId} />
+        </Nhom>
+
+        {editing && <StagesEditor goal={editing} />}
+        <Gap ten="Thêm chi tiết" tom={`${hours} giờ mỗi tuần`} mo={more} onToggle={() => setMore((v) => !v)}>
+          <Nhom ten="Giờ mỗi tuần" phu={tuan > 0 ? `tổng khoảng ${hours * tuan} giờ` : undefined}>
+            <div className="tf-gio">
+              <div className="gi">
+                <OBuoc
+                  label="Giờ mỗi tuần"
+                  bot="Bớt 1 giờ"
+                  them="Thêm 1 giờ"
+                  value={gioGo ?? String(hours)}
+                  onText={(v) => {
+                    setGioGo(v);
+                    if (+v >= 1) datGio(+v);
+                  }}
+                  onXong={() => setGioGo(null)}
+                  onBuoc={(n) => {
+                    setGioGo(null);
+                    datGio(hours + n);
+                  }}
+                  onEnter={submit}
+                />
+                <span>giờ</span>
+              </div>
+            </div>
+          </Nhom>
+          <Nhom ten="Đạt được khi">
+            <input className="fm-in" placeholder="Vd: 750 điểm" aria-label="Đạt được khi" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} onKeyDown={enterLuu} />
+          </Nhom>
+          <Nhom ten="Lý do">
+            <input className="fm-in" placeholder="Vì sao bạn bắt đầu" aria-label="Lý do" value={why} onChange={(e) => setWhy(e.target.value)} onKeyDown={enterLuu} />
+          </Nhom>
+        </Gap>
+
         {editing && confirmDelete && (
-          <div className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu" style={{ marginTop: 18 }}>
-            Xóa mục tiêu <b>“{editing.title}”</b>? Các chặng sẽ bị xóa; việc đã đưa lên Lịch hoặc Hộp việc vẫn được giữ nguyên. Bạn vẫn có thể Hoàn tác ngay sau đó.
-            <div className="row">
-              <button
-                type="button"
-                className="tbtn lte"
-                onClick={() => {
-                  deleteGoal(editing.id);
-                  onSaved(null);
-                }}
-              >
-                Xóa mục tiêu
-              </button>
-              <button type="button" className="tbtn" onClick={() => setConfirmDelete(false)}>
-                Giữ lại
-              </button>
+          <div className="s3">
+            <div className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu" style={{ marginTop: 18 }}>
+              Xóa mục tiêu <b>“{editing.title}”</b>? Các chặng sẽ bị xóa; việc đã đưa lên Lịch hoặc Hộp việc vẫn được giữ nguyên. Bạn vẫn có thể Hoàn tác ngay sau đó.
+              <div className="row">
+                <button
+                  type="button"
+                  className="tbtn lte"
+                  onClick={() => {
+                    deleteGoal(editing.id);
+                    onSaved(null);
+                  }}
+                >
+                  Xóa mục tiêu
+                </button>
+                <button type="button" className="tbtn" onClick={() => setConfirmDelete(false)}>
+                  Giữ lại
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -274,7 +232,8 @@ function StagesEditor({ goal: g0 }: { goal: Goal }) {
     if (addMilestone(goal.id, name)) setName('');
   };
   return (
-    <Fold title="Các chặng" summary={goal.milestones.length ? `${goal.milestones.length} chặng` : 'Chưa có'} open={open} onToggle={() => setOpen((v) => !v)}>
+    <Gap ten="Các chặng" tom={goal.milestones.length ? `${goal.milestones.length} chặng` : 'Chưa có'} mo={open} onToggle={() => setOpen((v) => !v)}>
+      <div className="s3">
       {goal.milestones.map((m, i) => (
         <div key={m.id} className="stEd">
           <div className="stRow">
@@ -302,7 +261,7 @@ function StagesEditor({ goal: g0 }: { goal: Goal }) {
           </div>
           <div className="stDue">
             <span>Hạn chặng</span>
-            <input type="date" lang="vi" className="inp" value={m.due ?? ''} max={goal.due} aria-label={`Hạn chặng ${m.title}`} onChange={(e) => updateMilestone(goal.id, m.id, { due: e.target.value })} />
+            <DateInput className="inp" value={m.due ?? ''} max={goal.due} aria-label={`Hạn chặng ${m.title}`} onChange={(v) => updateMilestone(goal.id, m.id, { due: v })} />
             {m.due && (
               <button type="button" className="rm" aria-label={`Xóa hạn chặng ${m.title}`} onClick={() => updateMilestone(goal.id, m.id, { due: '' })}>
                 <Icon name="x" />
@@ -318,6 +277,7 @@ function StagesEditor({ goal: g0 }: { goal: Goal }) {
           Thêm
         </button>
       </div>
-    </Fold>
+      </div>
+    </Gap>
   );
 }

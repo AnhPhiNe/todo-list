@@ -179,3 +179,15 @@
    thay vì bóp các trang hai cột tới mức chữ xếp dọc. Hộp việc còn một cột nên co được từ 1360px. */
 @media (min-width:1180px) and (max-width:1740px){:root body.ap-open .page:not(:has(.hv)){right:0}}
 @media (min-width:1180px) and (max-width:1359px){:root body.ap-open .page{right:0}}
+
+/* ---------- 22/12: một lớp nền sau bảng cho cả app: mờ nhẹ, không nhòe, vẫn thấy hồ ---------- */
+:root .m-sheet-backdrop,:root .u-scrim:has(.s3-sheet){background:color-mix(in srgb,var(--scrim) 58%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* bảng cao trên điện thoại vừa nội dung: không thừa khoảng dưới chân, chân không bị cắt */
+:root .m-sheet-surface--tall:has(>.u-sheet--m){height:auto}
+:root .m-sheet-surface>.u-sheet--m{flex:0 1 auto;min-height:0;max-height:none}
+
+/* tiêu đề trang: một cỡ, một vị trí cho mọi trang */
+:root .hv-ttl h1,:root .calHead h1,:root .s3 .head h1,:root .pg-gopy .gy-head h1,:root .vHead h1{font:400 42px/1.1 var(--serif);letter-spacing:-.015em}
+@media (max-width:900px){:root .hv-ttl h1,:root .pg-lich.mob .calHead h1,:root .s3 .head h1,:root .pg-gopy .gy-head h1,:root .vHead h1,:root .kh-title{font:400 34px/1.1 var(--serif);letter-spacing:-.01em}}
+@media (min-width:901px){:root .hv-head{margin-top:8px}:root .calHead{margin-top:-4px}:root .s3page .head{margin-top:-8px}:root .vHead,:root .pg-gopy .gy-head{margin-top:2px}}
+@media (max-width:900px){:root .hv-head{margin-top:-4px}:root .pg-lich.mob .calHead{margin-top:4px}:root .s3page .head{margin-top:-10px}:root .vHead,:root .pg-gopy .gy-head{margin-top:6px}}

@@ -5,7 +5,7 @@ import { dismissPlanInterest } from '../lib/betaInterest';
 import { PLANS, accountCode, fmtVnd, type Plan } from '../lib/plans';
 import { GUEST_FEEDBACK_MAX_CHARS, submitFeedback, type FeedbackKind } from '../lib/supabase';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
-import { MoodFace } from '../pages/journal/parts';
+import { Face } from '../pages/journal/parts';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { AccountCode } from './AccountCode';
@@ -270,9 +270,7 @@ export function FeedbackModal() {
                           title={m.name}
                           onClick={() => setMood((cur) => (cur === i ? null : i))}
                         >
-                          <span className="fb-morb">
-                            <MoodFace mood={i} />
-                          </span>
+                          <Face mood={i} />
                           <span>{m.name}</span>
                         </button>
                       ))}
