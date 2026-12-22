@@ -153,7 +153,7 @@ export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppDa
   if (op.type === 'complete') return task.status === 'done';
   if (op.type === 'schedule' || op.type === 'move') {
     return hasFields(task, { date: a.date, start: a.start, status: 'scheduled',
-      ...(a.duration != null ? { duration: a.duration } : {}), ...(a.title != null ? { title: a.title } : {}),
+      ...(a.set_duration ?? a.duration) != null ? { duration: a.set_duration ?? a.duration } : {}, ...(a.title != null ? { title: a.title } : {}),
     });
   }
   if (op.type !== 'update_task') return false;

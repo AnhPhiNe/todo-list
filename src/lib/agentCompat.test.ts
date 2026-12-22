@@ -15,7 +15,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(CONSENT_KEY, '1');
   useStore.getState().resetDemo();
-  useAssistant.setState({ msgs: [], busy: false, panelOpen: false, fallback: null });
+  useAssistant.setState({ msgs: [], busy: false, panelOpen: false });
 });
 afterEach(() => {
   vi.restoreAllMocks();

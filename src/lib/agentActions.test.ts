@@ -16,7 +16,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   useStore.getState().resetDemo();
-  useAssistant.setState({ msgs: [], busy: false, panelOpen: false, fallback: null });
+  useAssistant.setState({ msgs: [], busy: false, panelOpen: false, draft: '' });
 });
 
 describe('Hỏi Nhịp từ Ctrl K', () => {
@@ -51,24 +51,23 @@ describe('askAgent', () => {
   it('đang trả lời câu trước thì báo, không lặng lẽ bỏ yêu cầu', () => {
     localStorage.setItem(CONSENT_KEY, '1');
     useAssistant.setState({ busy: true });
-    askAgent('Xếp giúp', { fallback: { label: 'Xếp nhanh', run: vi.fn() } });
+    askAgent('Xếp giúp');
     expect(useAssistant.getState().msgs).toHaveLength(0);
     expect(useStore.getState().toast?.message).toContain('đang trả lời');
   });
 
-  it('ở trang Trợ lý thì không mở khung; phương án dự phòng gắn đúng câu trả lời bị lỗi', async () => {
+  it('ở trang Trợ lý thì không mở khung; mất mạng thì báo lỗi ở câu trả lời', async () => {
     localStorage.setItem(CONSENT_KEY, '1');
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-    askAgent('Xếp giúp', { onAssistantPage: true, fallback: { label: 'Xếp nhanh', run: vi.fn() } });
+    askAgent('Xếp giúp', { onAssistantPage: true });
     await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false));
     const st = useAssistant.getState();
     const answer = st.msgs[st.msgs.length - 1];
     expect(st.panelOpen).toBe(false);
     expect(answer.error).toBeTruthy();
-    expect(st.fallback?.msgId).toBe(answer.id);
   });
 
-  it('luồng SSE đứt ngang không có final vẫn báo lỗi và giữ phương án dự phòng', async () => {
+  it('luồng SSE đứt ngang không có final vẫn báo lỗi', async () => {
     localStorage.setItem(CONSENT_KEY, '1');
     const body = new ReadableStream<Uint8Array>({
       start(c) {
@@ -77,23 +76,20 @@ describe('askAgent', () => {
       },
     });
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200 }));
-    askAgent('Xếp giúp', { onAssistantPage: true, fallback: { label: 'Xếp nhanh', run: vi.fn() } });
+    askAgent('Xếp giúp', { onAssistantPage: true });
     await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false));
     const st = useAssistant.getState();
     const answer = st.msgs[st.msgs.length - 1];
     expect(answer.error).toContain('Mất kết nối');
-    expect(st.fallback?.msgId).toBe(answer.id);
   });
 
-  it('hủy ngay lúc fetch vẫn ghi “Đã dừng.” và không báo lỗi', async () => {
+  it('dừng khi chưa có chữ nào thì trả câu về ô nhập, không báo lỗi', async () => {
     localStorage.setItem(CONSENT_KEY, '1');
     const err = new DOMException('Aborted', 'AbortError');
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(err);
     askAgent('Xếp giúp', { onAssistantPage: true });
     await vi.waitFor(() => expect(useAssistant.getState().busy).toBe(false));
-    const answer = useAssistant.getState().msgs[useAssistant.getState().msgs.length - 1];
-    expect(answer.text).toBe('Đã dừng.');
-    expect(answer.error).toBeUndefined();
+    expect(useAssistant.getState()).toMatchObject({ msgs: [], draft: 'Xếp giúp' });
   });
 
   it('gửi lại cùng câu sau lỗi kết nối với cùng mã lượt', async () => {

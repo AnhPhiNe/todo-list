@@ -1,5 +1,5 @@
 import { GRID_START, eventsOf, overlaps } from './calendar';
-import { addDays, fromIso, toIso, weekday, type IsoDate } from './time';
+import { addDays, fmtDateShort, fromIso, toIso, weekday, type IsoDate } from './time';
 import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Label, type Memory, type Task, type TaskSeries } from '../store/types';
 import { snapshotVersion, taskNameKey } from './agentSnapshot';
@@ -37,7 +37,7 @@ export function reviewContext(data: AppData, op: AgentOp): string {
   return JSON.stringify([target, series, affected, rules, calendar, label, sameTitle, load > 600 ? load : null]);
 }
 
-function prospectiveLoad(data: AppData, day: IsoDate, duration: number, ignoreId: unknown): number {
+export function prospectiveLoad(data: AppData, day: IsoDate, duration: number, ignoreId: unknown): number {
   const events = eventsOf(extendRepeatingTasks(data, day, day).tasks, day).filter(e => e.id !== ignoreId);
   return events.reduce((minutes, event) => minutes + event.duration, duration);
 }
@@ -132,7 +132,7 @@ function firstSeriesConflict(data: AppData, series: TaskSeries, allowedDates: Re
       const item = data.tasks.find(t => t.repeatSeriesId === series.id && t.repeatOn === day);
       if (item && (item.status !== 'scheduled' || item.date !== day || item.start !== series.start)) continue;
       const conflict = recurrenceConflict(data, day, series.start!, item?.duration ?? series.duration, item?.id ?? `${series.id}:${day}`);
-      if (conflict) return `buổi ${day} trùng giờ với “${conflict}”`;
+      if (conflict) return `buổi ${fmtDateShort(day)} trùng giờ với “${conflict}”`;
     }
   }
 }
@@ -638,10 +638,13 @@ function applyPlace(b: Batch, op: AgentOp): Applied {
   if ((typeof a.duration === 'number' && t.duration !== a.duration) || (typeof a.title === 'string' && t.title !== a.title)) {
     return 'tên hoặc thời lượng việc đã đổi từ lúc Trợ lý đọc';
   }
-  if (loadChanged(b, a, date, t.duration)) return LOAD_CHANGED;
-  if (lateWithoutApproval(t, date, start, a)) return 'hạn chót đã thay đổi, cần xem lại';
-  const err = slotError({ ...b.data, tasks: available }, date, start, t.duration, b.today, t.id, flaggedTitles(a));
-  return err ?? { ...b.data, tasks: available.map((x) => (x.id === t.id ? { ...x, status: 'scheduled' as const, date, start } : x)) };
+  // người dùng đổi giờ kết thúc ngay trên thẻ đề xuất
+  const duration = a.set_duration === undefined ? t.duration : num(a.set_duration);
+  if (duration === undefined || duration < 5 || duration > MAX_DURATION) return 'thời lượng không hợp lệ';
+  if (loadChanged(b, a, date, duration)) return LOAD_CHANGED;
+  if (lateWithoutApproval({ ...t, duration }, date, start, a)) return 'hạn chót đã thay đổi, cần xem lại';
+  const err = slotError({ ...b.data, tasks: available }, date, start, duration, b.today, t.id, flaggedTitles(a));
+  return err ?? { ...b.data, tasks: available.map((x) => (x.id === t.id ? { ...x, status: 'scheduled' as const, date, start, duration } : x)) };
 }
 
 function applyOne(b: Batch, op: AgentOp): Applied {

@@ -35,8 +35,8 @@ import { foldVi } from '../lib/fold';
 import { taskLink } from '../lib/taskLink';
 import { pageShowsUnscheduledCount } from '../lib/labels';
 
-const MobileAssistantContent = lazyPage(() => import('./MobileAssistant').then((m) => ({ default: m.MobileAssistantContent })));
-import { MobileMemorySheet } from './MobileMemorySheet';
+const AgentChat = lazyPage(() => import('../components/agent/AgentChat').then((m) => ({ default: m.AgentChat })));
+import { MemoryDialog } from '../components/MemoryDialog';
 import { useAddSheetOpen } from './MobileAddSheet';
 import { TaskForm } from '../components/task-form/TaskForm';
 import { isBarToast, isWinToast, ToastDem } from '../components/Toast';
@@ -373,7 +373,7 @@ export function MobileShell() {
         tall
       >
         <Suspense fallback={<DelayedSkeleton />}>
-          <MobileAssistantContent isSheet />
+          <AgentChat variant="sheet" />
         </Suspense>
       </BottomSheet>
 
@@ -408,7 +408,7 @@ export function MobileShell() {
       {!chao && <BatDauHost variant="mobile" />}
       <AuthModal />
       <FeedbackModal />
-      <MobileMemorySheet />
+      <MemoryDialog />
     </div>
   );
 }

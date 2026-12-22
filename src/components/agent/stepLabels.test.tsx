@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import { useAssistant, type Msg } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { CONSENT_KEY } from '../../lib/agentActions';
-import { MobileAssistantContent } from '../../mobile/MobileAssistant';
 import { AgentChat } from './AgentChat';
 import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 
@@ -14,7 +13,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(CONSENT_KEY, '1');
   useStore.getState().resetDemo();
-  useAssistant.setState({ msgs: [], busy: false, panelOpen: false, fallback: null });
+  useAssistant.setState({ msgs: [], busy: false, panelOpen: false });
 });
 
 describe('Nhãn bước công cụ của Trợ lý', () => {
@@ -43,7 +42,7 @@ describe('Nhãn bước công cụ của Trợ lý', () => {
 
   it('mobile: cùng nhãn cho bước đang chạy', () => {
     useAssistant.setState({ msgs: [streaming('get_calendar')], busy: true });
-    render(<MobileAssistantContent isSheet={false} />);
+    render(<AgentChat variant="mobile" />);
     expect(screen.getAllByText('Đang xem lịch tuần…').length).toBeGreaterThan(0);
     expect(screen.queryByText(/get_calendar/)).toBeNull();
   });

@@ -91,7 +91,7 @@ describe('update_series: sửa cả chuỗi', () => {
   it('kéo dài trùng giờ chưa được báo thì từ chối, không đổi dữ liệu', () => {
     const d = data();
     const { data: after, results } = applyOps(d, [update(teaching[3], { duration: 50 })], TODAY, id);
-    expect(results[0]).toMatchObject({ ok: false, reason: 'buổi 2026-11-25 trùng giờ với “10A13”' });
+    expect(results[0]).toMatchObject({ ok: false, reason: 'buổi T4 25/11 trùng giờ với “10A13”' });
     expect(after.taskSeries).toEqual(d.taskSeries);
   });
 

@@ -9,6 +9,7 @@ import { readGuestData, switchWorkspace, useStore } from '../store/store';
 import { appDataSchema, type AppData } from '../store/types';
 import { clearAccountStorage, workspaceAccount } from '../store/workspace';
 import { resetAgentWorkspace } from './agentActions';
+import { loadChat } from '../store/assistant';
 import { canonical, mergeCloudData, type CloudChoice, type CloudConflict } from './cloudMerge';
 import { supabase } from './supabase';
 
@@ -211,6 +212,7 @@ function setSession(session: Session | null) {
     resetLiveReminders();
     switchWorkspace(userId);
     resetDraftsFromStorage();
+    loadChat();
   }
   auth.setSession(session);
   auth.setReady(true);

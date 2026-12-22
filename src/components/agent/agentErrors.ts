@@ -27,3 +27,14 @@ export function retryAgent(errorMsgId: number): void {
   useAssistant.setState({ msgs: msgs.filter((m) => !drop.has(m.id)) });
   void sendToAgent(text);
 }
+
+/** Câu báo lỗi hiện cho người dùng: chuyện gì xảy ra, và có bị trừ lượt không khi máy chủ đã xác nhận. */
+export function errorText(message: string, refunded?: boolean): string {
+  if (isConnectionError(message)) {
+    return typeof navigator !== 'undefined' && navigator.onLine === false
+      ? 'Máy đang mất mạng. Câu của bạn vẫn ở đây, có mạng thì bấm Thử lại.'
+      : 'Chưa kết nối được với Trợ lý. Câu của bạn vẫn ở đây, bấm Thử lại nhé.';
+  }
+  const text = friendlyError(message);
+  return refunded && !/trừ lượt|tính lượt/i.test(text) ? `${text.replace(/([^.!?])$/, '$1.')} Bạn chưa bị trừ lượt.` : text;
+}

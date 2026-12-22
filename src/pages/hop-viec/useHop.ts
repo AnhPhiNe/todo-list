@@ -131,21 +131,7 @@ export function useHop() {
     setQOpen(false);
   }, [xem]);
 
-  const quickPlan = () => {
-    const fresh = useStore.getState().data.tasks;
-    const inbox = fresh.filter((t) => t.status === 'inbox');
-    if (!inbox.length) {
-      useStore.getState().say('Hộp việc đã trống rồi.');
-      return;
-    }
-    const plan = autoPlan(inbox, fresh, { today: todayNow(), now: nowMinutes() });
-    useStore.getState().change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (d) => ({
-      ...d,
-      tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
-    }));
-  };
-  const askPlan = () =>
-    askAgent('Xếp các việc chưa xếp giờ vào giờ trống mấy ngày tới giúp mình', { fallback: { label: QUICK_PLAN_LABEL, run: quickPlan } });
+  const askPlan = () => askAgent('Xếp các việc chưa xếp giờ vào giờ trống mấy ngày tới giúp mình');
 
   return {
     today, now, data, mobile, navigate, sp, setSp, xem, setXem, view, setView, donOn, setDonOn,

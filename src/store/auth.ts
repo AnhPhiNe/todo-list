@@ -145,6 +145,13 @@ export function trialQuotaShort(profile: UserProfile | null): string {
   return `${creditsPhrase(profile)} AI`;
 }
 
+/** Dòng lượt dưới tên trang Trợ lý. */
+export function turnsLine(profile: UserProfile | null): string {
+  if (profile?.aiTrialExempt || profile?.plan === 'pro') return 'Không giới hạn lượt';
+  if (remainingCredits(profile) > 0) return reserveCredits(profile) > 0 || !dailyLimit(profile) ? `Còn ${remainingCredits(profile)} lượt` : `Còn ${dailyLeft(profile)} lượt hôm nay`;
+  return 'Đã hết lượt';
+}
+
 /** Nhãn lượt rất gọn cho đầu trang Trợ lý trên điện thoại (chỗ hẹp cạnh tên trang); câu đầy đủ đặt ở title. */
 export function trialQuotaTiny(profile: UserProfile | null): string {
   if (profile?.aiTrialExempt) return '∞ lượt';

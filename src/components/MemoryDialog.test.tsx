@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useAssistant } from '../store/assistant';
 import { useStore } from '../store/store';
 import { MemoryBlocks } from './MemoryBlocks';
-import { MemoryButton, MemoryDialog } from './MemoryDialog';
+import { MemoryDialog } from './MemoryDialog';
 
 beforeEach(() => {
   useStore.getState().resetDemo();
@@ -13,24 +13,26 @@ beforeEach(() => {
   }));
 });
 
-describe('Nút Nhịp nhớ', () => {
-  it('hiện số điều nhớ và mở danh sách', () => {
-    render(
-      <>
-        <MemoryButton />
-        <MemoryDialog />
-      </>,
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Nhịp nhớ, 1 điều' }));
-    expect(screen.getByRole('dialog', { name: 'Điều Nhịp nhớ' })).toBeTruthy();
-    expect(screen.getAllByText('Đi dạy mỗi ngày 10:00–17:00').length).toBeGreaterThan(0);
+describe('Điều Nhịp đã nhớ', () => {
+  it('liệt kê điều đã nhớ, xóa được và hoàn tác được', () => {
+    useAssistant.setState({ memoryOpen: true });
+    render(<MemoryDialog />);
+    expect(screen.getByRole('dialog', { name: 'Điều Nhịp đã nhớ' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa “Đi dạy mỗi ngày 10:00–17:00”' }));
+    expect(screen.getByText('Chưa nhớ gì.')).toBeInTheDocument();
+    act(() => useStore.getState().undo());
+    expect(screen.getByText('Đi dạy mỗi ngày 10:00–17:00')).toBeInTheDocument();
   });
 
-  it('không có điều nhớ thì nút chỉ ghi Nhịp nhớ', () => {
-    useStore.setState((s) => ({ data: { ...s.data, memories: [] } }));
-    render(<MemoryButton />);
-    expect(screen.getByRole('button', { name: 'Nhịp nhớ' }).textContent).toBe('Nhịp nhớ');
+  it('chọn buổi ưu tiên lưu thành trường có cấu trúc, chạm lại thì bỏ', () => {
+    useAssistant.setState({ memoryOpen: true });
+    render(<MemoryDialog />);
+    const evening = screen.getByRole('button', { name: 'Tối' });
+    fireEvent.click(evening);
+    expect(evening).toHaveAttribute('aria-pressed', 'true');
+    expect(useStore.getState().data.memories.at(-1)).toMatchObject({ source: 'schedule_feedback', period: 'toi' });
+    fireEvent.click(evening);
+    expect(useStore.getState().data.memories).toHaveLength(1);
   });
 
   it('bấm nhãn khối bận trên Lịch mở danh sách', () => {

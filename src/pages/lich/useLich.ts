@@ -468,7 +468,7 @@ export function useLich() {
 
     /** Nhịp xếp giúp, hoặc xếp nhanh không cần Trợ lý. */
     askPlan: () =>
-      askAgent('Xếp các việc chưa có giờ vào lịch mấy ngày tới giúp mình', { fallback: { label: QUICK_PLAN_LABEL, run: () => actions.quickPlan() } }),
+      askAgent('Xếp các việc chưa có giờ vào lịch mấy ngày tới giúp mình'),
     quickPlan: () => {
       const fresh = useStore.getState().data.tasks;
       const list = fresh.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.date !== undefined && t.start === undefined));

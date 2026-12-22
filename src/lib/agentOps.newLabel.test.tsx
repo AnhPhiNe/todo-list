@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { applyOps } from './agentOps';
 import type { AgentOp } from './agentClient';
 import { buildSnapshot } from './agentSnapshot';
-import { CompactLine, SERIES_GROUP, groupTitle, opLabelColor } from '../components/agent/proposalParts';
+import { SERIES_GROUP, groupTitle, rowText } from '../components/agent/proposalParts';
 import { LABEL_SWATCHES, nextLabelColor } from '../store/labelColors';
 import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
@@ -74,13 +74,6 @@ describe('thẻ đề xuất hiện tên nhãn mới', () => {
     const ops = [series('a', [0], 420, { new_label: 'Lịch dạy' }), series('b', [1], 480, { new_label: 'Lịch dạy' })];
     // năm chỉ hiện khi khác năm hiện tại
     expect(groupTitle(SERIES_GROUP, ops)).toMatch(/^Lịch lặp · đến 14\/2(\/2027)? · nhãn mới “Lịch dạy”$/);
-    render(<><CompactLine o={ops[0]} /><CompactLine o={task('Họp', { new_label: 'Lịch dạy', date: '2026-11-28', start: 600 })} /></>);
-    expect(screen.getAllByText(/nhãn mới “Lịch dạy”/)).toHaveLength(2);
-  });
-
-  it('vạch màu: màu nhãn cùng tên nếu có, không thì màu app sẽ chọn', () => {
-    const labels = emptyData().labels;
-    expect(opLabelColor(task('Họp', { new_label: 'Lịch dạy' }), [], labels)).toBe(nextLabelColor(labels));
-    expect(opLabelColor(task('Họp', { new_label: labels[1].name.toUpperCase() }), [], labels)).toBe(labels[1].color);
+    for (const o of [ops[0], task('Họp', { new_label: 'Lịch dạy', date: '2026-11-28', start: 600 })]) expect(rowText(o).sub).toContain('nhãn mới “Lịch dạy”');
   });
 });

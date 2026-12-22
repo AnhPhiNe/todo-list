@@ -4,8 +4,8 @@ import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, 
 import { UNVERIFIED_APPLY, UNVERIFIED_UNDO, expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
 import { buildSnapshot } from './agentSnapshot';
 import { nowMinutes, today } from './time';
-import { useAssistant, type Fallback, type Msg, type Proposal } from '../store/assistant';
-import { useAuth } from '../store/auth';
+import { unloadChat, useAssistant, type Msg, type Proposal } from '../store/assistant';
+import { remainingCredits, useAuth } from '../store/auth';
 import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
 import { workspaceAccount, workspaceKey } from '../store/workspace';
@@ -58,7 +58,7 @@ export function resetAgentWorkspace() {
   stopAgent();
   abort = null;
   cancelPending();
-  useAssistant.getState().clear();
+  unloadChat();
   useAssistant.getState().setPanel(false);
 }
 
@@ -74,12 +74,11 @@ export async function sendToAgent(raw: string): Promise<void> {
       const note = outcomeNote(m);
       return { role: m.role, content: m.text.slice(0, Math.max(0, 4000 - note.length)) + note };
     });
-  st.push({ role: 'user', text: message, steps: [] });
+  st.forgetPrev();
+  const leftBefore = remainingCredits(useAuth.getState().profile);
+  const askedId = st.push({ role: 'user', text: message, steps: [] });
   const id = st.push({ role: 'assistant', text: '', steps: [], streaming: true });
-  const { patch, setBusy, setFallback } = useAssistant.getState();
-  // phương án dự phòng chỉ thuộc về câu này; câu gõ tay thì không có
-  setFallback(nextFallback ? { ...nextFallback, msgId: id } : null);
-  nextFallback = null;
+  const { patch, setBusy } = useAssistant.getState();
   const baseline = useStore.getState().data;
   const snapshot = buildSnapshot(baseline, today(), nowMinutes(), message);
   const sentAt = Date.now();
@@ -144,13 +143,22 @@ export async function sendToAgent(raw: string): Promise<void> {
         if (ev.quota) useAuth.getState().setQuota(ev.quota);
         else if (shouldKeepAgentRequest(ev.code)) void useAuth.getState().refreshProfile();
         if (ev.code === 'auth_required') useAuth.getState().openAuthModal();
-        patch(id, (m) => ({ ...m, error: ev.message, streaming: false }));
+        // chỉ nói "chưa bị trừ lượt" khi máy chủ gửi lại số lượt và số đó không giảm
+        const refunded = Boolean(ev.quota) && remainingCredits(useAuth.getState().profile) >= leftBefore;
+        patch(id, (m) => ({ ...m, error: ev.message, streaming: false, ...(refunded ? { refunded } : {}) }));
       }
     }
   } catch (e) {
     tokens.flush();
     // luồng bị đứt giữa chừng: bấm Dừng thì im lặng, còn lại báo rõ để người dùng biết thử lại
-    if ((e as Error).name === 'AbortError') patch(id, (m) => ({ ...m, text: m.text || 'Đã dừng.' }));
+    if ((e as Error).name === 'AbortError') {
+      const a = useAssistant.getState();
+      const answer = a.msgs.find((m) => m.id === id);
+      // chưa kịp trả lời gì thì trả câu về ô nhập để sửa rồi gửi lại
+      if (controller === abort && answer && !answer.text && !answer.proposal) {
+        useAssistant.setState({ msgs: a.msgs.filter((m) => m.id !== id && m.id !== askedId), draft: a.draft || message });
+      }
+    }
     else patch(id, (m) => ({ ...m, error: 'Mất kết nối với Trợ lý giữa chừng. Bạn thử lại nhé.' }));
   } finally {
     tokens.flush();
@@ -212,6 +220,27 @@ function previousAnswerId(msgs: readonly Msg[], msgId: number): number | undefin
   return msgs.filter((x) => x.role === 'assistant' && x.id < msgId).at(-1)?.id;
 }
 
+export const APPLIED_TOAST = 'Trợ lý đã áp';
+const undoOf = new Map<number, () => void>();
+
+/** Lần duyệt này còn là thay đổi mới nhất, nên hoàn tác đúng nó mà không đụng việc khác. */
+export const canUndoProposal = (msgId: number, last: (() => void) | undefined): boolean => last !== undefined && undoOf.get(msgId) === last;
+
+export function undoProposal(msgId: number): void {
+  const st = useStore.getState();
+  if (!canUndoProposal(msgId, st.history.at(-1)?.onUndo)) return;
+  st.undo();
+  // thẻ đã tự ghi kết quả; chỉ giữ thông báo khi hoàn tác có trục trặc
+  if (useStore.getState().toast?.message === 'Đã hoàn tác') st.dismissToast();
+}
+
+/** Mở lại thẻ đã bỏ qua hoặc đã hoàn tác để duyệt tiếp. */
+export function reopenProposal(msgId: number): void {
+  useAssistant.getState().patch(msgId, (m) => m.proposal && (m.proposal.state === 'dismissed' || m.proposal.state === 'undone')
+    ? { ...m, proposal: { ...m.proposal, state: 'pending', results: undefined, undoIssue: undefined, decidedAt: undefined } }
+    : m);
+}
+
 function commitVerifiedProposal(msgId: number, day: IsoDate, before: ReturnType<typeof useStore.getState>, plan: AppData, count: number): string | undefined {
   const account = workspaceAccount();
   const original = storedValue(before.data);
@@ -243,7 +272,8 @@ function commitVerifiedProposal(msgId: number, day: IsoDate, before: ReturnType<
   if (workspaceAccount() !== account) return UNVERIFIED_APPLY;
   if (!writeThrew && ownsWrite && storedValue(entry.data) === original && storedValue(actual.data) === expected && actual.toast?.message === checking) {
     committed = true;
-    useStore.setState({ toast: { ...actual.toast, message: `Trợ lý đã áp ${count} đề xuất. Ctrl Z để hoàn tác.` } });
+    undoOf.set(msgId, onUndo);
+    useStore.setState({ toast: { ...actual.toast, message: `${APPLIED_TOAST} ${count} đề xuất` } });
     return;
   }
   // khôi phục trọn lần duyệt để lỗi không để lại nửa chuỗi hay nhãn mới không có việc; nếu đã có thay đổi khác thêm bước
@@ -330,15 +360,14 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
     proposal: { ...p, ...x.proposal, state: x.proposal?.state === 'undone' ? 'undone' : accepted.length ? 'applied' : 'dismissed', results, decidedAt: Date.now() },
   }));
   const acceptedIds = new Set(accepted.map((o) => o.id));
-  void resume(p.threadId, p.ops.map((o) => ({ op_id: o.id, accept: acceptedIds.has(o.id), applied: results?.some((r) => r.ok && r.op.id === o.id) ?? false })), Math.round(performance.now() - applyStart), p.proposalMs);
+  if (p.threadId) void resume(p.threadId, p.ops.map((o) => ({ op_id: o.id, accept: acceptedIds.has(o.id), applied: results?.some((r) => r.ok && r.op.id === o.id) ?? false })), Math.round(performance.now() - applyStart), p.proposalMs);
 }
 
 /**
  * Hỏi Trợ lý từ bất cứ đâu trong app: mở khung trượt (trừ khi đang ở trang Trợ lý) rồi gửi câu hỏi.
  * Chưa đồng ý chia sẻ dữ liệu thì khung hiện màn đồng ý trước, câu hỏi được giữ lại và gửi sau khi bật.
- * `fallback` là phương án làm ngay không cần Trợ lý, hiện khi Trợ lý không trả lời được.
  */
-export function askAgent(message: string, opts: { fallback?: Fallback; onAssistantPage?: boolean } = {}): void {
+export function askAgent(message: string, opts: { onAssistantPage?: boolean } = {}): void {
   warmAgent();
   const st = useAssistant.getState();
   if (!opts.onAssistantPage) st.setPanel(true);
@@ -347,7 +376,6 @@ export function askAgent(message: string, opts: { fallback?: Fallback; onAssista
     useStore.getState().say('Trợ lý đang trả lời câu trước, bạn đợi chút rồi hỏi lại nhé.');
     return;
   }
-  nextFallback = opts.fallback ?? null;
   const auth = useAuth.getState();
   if (auth.configured && !auth.user) {
     pendingAsk = message;
@@ -360,13 +388,9 @@ export function askAgent(message: string, opts: { fallback?: Fallback; onAssista
   void sendToAgent(message);
 }
 
-/** Phương án dự phòng cho câu sắp gửi; sendToAgent gắn nó vào đúng câu trả lời. */
-let nextFallback: Fallback | null = null;
-
 /** Đóng khung khi chưa bật Trợ lý thì bỏ câu hỏi đang chờ, để nó không bị gửi bất ngờ về sau. */
 export function cancelPending(): void {
   pendingAsk = null;
-  nextFallback = null;
 }
 
 /** Câu hỏi chờ người dùng bật Trợ lý. */

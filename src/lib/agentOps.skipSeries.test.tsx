@@ -6,7 +6,7 @@ import { emptyData } from '../store/seed';
 import { useStore } from '../store/store';
 import { occurrence, skipSeriesDates } from '../store/repeat';
 import type { AppData, Task, TaskSeries } from '../store/types';
-import { ProposalTags, initialChoice, needsOptIn } from '../components/agent/proposalParts';
+import { initialChoice, needsOptIn } from '../components/agent/proposalParts';
 import type { Proposal } from '../store/assistant';
 
 /* update_series với skip_dates: nghỉ mọi buổi của chuỗi trong các ngày người dùng nói. Khớp _propose_skip ở agent/app/tools/series.py. */
@@ -129,10 +129,8 @@ describe('update_series: nghỉ các buổi trong khoảng ngày', () => {
     expect(skipSeriesDates(d, 'khong-co', [['2026-12-21', '2027-01-03']])).toBe(d);
   });
 
-  it('thẻ: dòng nghỉ có thẻ "nghỉ" và phải tự tích như mọi đề xuất xóa; khóa thực thể theo chuỗi', () => {
+  it('thẻ: dòng nghỉ phải tự tích như mọi đề xuất xóa; khóa thực thể theo chuỗi', () => {
     const ops = [skip(s0, [BREAK]), skip(teaching[1], [BREAK])];
-    render(<ProposalTags o={ops[0]} />);
-    expect(screen.getByText('nghỉ')).toBeInTheDocument();
     expect(ops.every(needsOptIn)).toBe(true);
     expect([...initialChoice({ ops, state: 'pending' } as unknown as Proposal)]).toEqual([]);
     expect(entityKeys(ops[0])).toEqual(['series:rp-tkb-0']);

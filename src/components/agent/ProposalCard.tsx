@@ -1,96 +1,271 @@
-import { SchedulePreference } from './SchedulePreference';
-import { memo } from 'react';
-import type { Msg, Proposal } from '../../store/assistant';
-import { useProposalChoice } from './useProposalChoice';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Icon } from '../Icon';
+import type { AgentOp } from '../../lib/agentClient';
+import { APPLIED_TOAST, canUndoProposal, decideProposal, reopenProposal, undoProposal } from '../../lib/agentActions';
+import { selectionConflict } from '../../lib/agentOps';
+import { snapshotVersion } from '../../lib/agentSnapshot';
+import { canEditTime, chosenOf, dropClash, durationOf, editSlot, keepClash, nextFree, othersOf, pickOps } from '../../lib/proposalEdit';
+import { fmtClock, fmtEndClock } from '../../lib/time';
+import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
+import { useStore } from '../../store/store';
+import { MAX_MEMORIES } from '../../store/types';
 import {
-  APPROVE_HINT,
-  CompactLine,
-  GoneNote,
   NEWER_PROPOSAL_NOTE,
-  ProposalRowBody,
-  useCardTone,
-  ResultNote,
-  RuleNote,
+  SERIES_GROUP,
   STALE_NOTE,
   approveLabel,
-  dayName,
-  groupTitle,
+  conflictText,
+  conflictsOf,
+  dateOf,
+  dayLabel,
   goneReason,
-  proposalHeading,
+  groupByDay,
+  groupPickable,
+  groupTitle,
+  hasNewerProposal,
+  isSeriesOp,
+  needsOptIn,
+  reasonsOf,
+  resultSummary,
+  rowText,
+  sharedOf,
+  startOf,
 } from './proposalParts';
+import { TimeEdit } from './TimeEdit';
 
-/**
- * Thẻ đề xuất của bản desktop và khung trượt. Bản mobile ở src/mobile/MobileAssistant.tsx dùng cùng các phần ở proposalParts.
- * memo: chữ của câu trả lời đổi (đang chảy về) mà đề xuất không đổi thì thẻ không vẽ lại. Thẻ chỉ dùng `m.id` và `m.proposal`
- * (chính là `p`), còn decideProposal đọc lại câu trả lời trong kho theo id.
- */
-export const ProposalCard = memo(function ProposalCard({ m, p, onDecide }: { m: Msg; p: Proposal; onDecide: (m: Msg, chosen: Set<string>) => void }) {
-  const { pending, chosen, toggle, newer, stale, conflict, liveCount, colorOf, groups } = useProposalChoice(m, p);
-  const tone = useCardTone();
+/** Còn mục duyệt được. */
+export const isOpen = (m: Msg | undefined): boolean => Boolean(m?.proposal && m.proposal.state === 'pending' && m.proposal.ops.some((o) => !goneReason(m.proposal!, o)));
+
+/** Áp các mục đang tích; thẻ tự báo kết quả nên không cần thêm thông báo nổi che ô nhập. */
+export function approve(m: Msg, chosen: Set<string>): void {
+  decideProposal(m, chosen);
+  const st = useStore.getState();
+  if (st.toast?.message.startsWith(APPLIED_TOAST)) st.dismissToast();
+}
+
+/** "Bỏ qua" và "Duyệt N mục". Thẻ mới nhất đặt cặp nút này cạnh vịt, ngay trên ô nhập; thẻ cũ hơn để trong thẻ. */
+export function DecideButtons({ m }: { m: Msg }) {
+  const labels = useStore((s) => s.data.labels);
+  const p = m.proposal!;
+  const chosen = chosenOf(p);
+  const conflict = selectionConflict(p.ops, chosen, labels);
   return (
-    <div className={`prop ${p.state} ${tone}`}>
-      <div className="ph2">{proposalHeading(p)}</div>
-      {newer && <div className="newer-note">{NEWER_PROPOSAL_NOTE}</div>}
-      {stale && <div className="warn">{STALE_NOTE}</div>}
-      {groups.map(({ day, ops, pickable, allPicked, somePicked }) => (
-        <div key={day || 'all'}>
-          {day && ops.length === 1 && (
-            // nhóm một mục: chỉ ghi tên nhóm, ô tích của chính mục đó là đủ
-            <div className="pday solo">
-              {groupTitle(day, ops)}
-            </div>
-          )}
-          {day && ops.length > 1 && (
-            <label className="pday">
-              <input
-                type="checkbox"
-                ref={(el) => {
-                  if (el) el.indeterminate = somePicked && !allPicked;
-                }}
-                checked={allPicked}
-                disabled={!pending || pickable.length === 0}
-                onChange={() => toggle(pickable)}
-                aria-label={`Chọn mọi đề xuất ${dayName(day)}`}
-              />
-              {groupTitle(day, ops)}
-              <small>
-                {ops.length} {day === 'Ghi nhớ' ? 'điều' : 'việc'}
-              </small>
-            </label>
-          )}
-          <ul className={day ? 'grouped' : ''}>
-            {ops.map((o) => {
-              const gone = Boolean(goneReason(p, o));
-              return (
-                <li key={o.id} className={gone ? 'gone' : undefined}>
-                  <label>
-                    <input type="checkbox" checked={chosen.has(o.id)} disabled={!pending || gone} onChange={() => toggle([o])} />
-                    <ProposalRowBody o={o} color={colorOf(o)}>
-                      {day || o.type === 'add_series' ? <CompactLine o={o} inGroup={Boolean(day)} /> : <span className="cl">{o.preview}</span>}
-                    </ProposalRowBody>
-                  </label>
-                  <GoneNote p={p} o={o} />
-                  {!gone && <RuleNote o={o} />}
-                  <ResultNote p={p} o={o} />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-      {pending && liveCount > 0 && (
-        <div className="acts">
-          {conflict && <span role="alert">{conflict}</span>}
-          {chosen.size === 0 && <span className="acts-hint">{APPROVE_HINT}</span>}
-          <button className="b sm" type="button" onClick={() => onDecide(m, new Set())}>
-            Bỏ qua
-          </button>
-          <button className="b w sm" type="button" disabled={chosen.size === 0 || Boolean(conflict)} onClick={() => onDecide(m, chosen)}>
-            {approveLabel(chosen.size, liveCount)}
-          </button>
-        </div>
+    <div className="tro-decide">
+      {conflict && (
+        <p role="alert" className="tro-why">
+          {conflict}
+        </p>
       )}
-      <SchedulePreference proposal={p} />
+      <button type="button" className="u-btn u-btn--quiet" onClick={() => approve(m, new Set())}>
+        Bỏ qua
+      </button>
+      <button type="button" className="u-btn u-btn--primary" disabled={!chosen.size || Boolean(conflict)} onClick={() => approve(m, chosen)}>
+        {approveLabel(chosen.size)}
+      </button>
     </div>
   );
-}, (a, b) => a.p === b.p && a.m.id === b.m.id && a.onDecide === b.onDecide);
+}
+
+const range = (o: AgentOp) => `${fmtClock(startOf(o))} – ${fmtEndClock(startOf(o) + (durationOf(o) ?? 0))}`;
+
+/** Mục trùng giờ: nói trùng với gì và cho chọn ngay cách xử lý. */
+function ClashRow({ msgId, p, o }: { msgId: number; p: Proposal; o: AgentOp }) {
+  const data = useStore((s) => s.data);
+  const free = useMemo(() => nextFree(data, o, othersOf(p, o)), [data, p, o]);
+  const series = isSeriesOp(o);
+  const other = reasonsOf({ ...o, args: { ...o.args, conflicts: undefined } });
+  return (
+    <div className="tro-clash" role="group" aria-label={`${rowText(o).title}, trùng giờ`}>
+      <b>{rowText(o).title}</b>
+      <p className="tro-why">
+        {series || startOf(o) < 0
+          ? conflictText(conflictsOf(o))
+          : `${dayLabel(dateOf(o))}, ${range(o)} trùng ${conflictsOf(o).map((c) => `“${c.title}”`).join(', ')}`}
+      </p>
+      {other.map((r) => (
+        <p key={r} className="tro-why">
+          {r}
+        </p>
+      ))}
+      <div>
+        {free !== null && (
+          <button type="button" className="u-btn u-btn--quiet" onClick={() => editSlot(msgId, o.id, { date: dateOf(o), start: free, end: free + (durationOf(o) ?? 30) })}>
+            Dời sang {fmtClock(free)}
+          </button>
+        )}
+        <button type="button" className="tro-link" onClick={() => keepClash(msgId, o.id)}>
+          {series || startOf(o) < 0 ? 'Vẫn thêm' : `Giữ ${fmtClock(startOf(o))}`}
+        </button>
+        <button type="button" className="tro-link" onClick={() => dropClash(msgId, o.id)}>
+          Bỏ
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function OpRow({ msgId, p, o, on, shared }: { msgId: number; p: Proposal; o: AgentOp; on: boolean; shared?: { end: string; label: string } }) {
+  const [editing, setEditing] = useState(false);
+  const timeRef = useRef<HTMLButtonElement>(null);
+  const { title, sub } = rowText(o, shared);
+  const gone = goneReason(p, o);
+  const timed = startOf(o) >= 0 && durationOf(o) !== undefined;
+  const optIn = needsOptIn(o) && !p.settled?.includes(o.id);
+  const reasons = reasonsOf(o);
+  const time = timed && (
+    <>
+      {fmtClock(startOf(o))}
+      <small>{fmtEndClock(startOf(o) + durationOf(o)!)}</small>
+    </>
+  );
+  const dropped = !on && !optIn;
+  return (
+    <li className={'tro-row' + (timed ? '' : ' no-time') + (dropped || gone ? ' off' : '')}>
+      {timed && (canEditTime(o) && !gone ? (
+        <button ref={timeRef} type="button" className="tro-time" aria-expanded={editing} aria-label={`Đổi giờ ${title}, đang là ${range(o)}`} onClick={() => setEditing((x) => !x)}>
+          {time}
+        </button>
+      ) : (
+        <span className="tro-time">{time}</span>
+      ))}
+      <div className="tro-name">
+        <b>{title}</b>
+        {sub && !dropped && <span>{sub}</span>}
+        {gone ? <span>Không duyệt được: {gone}.</span> : dropped && <span>Không thêm</span>}
+        {!gone && !dropped && reasons.map((r) => (
+          <span key={r} className={o.type === 'remember' ? undefined : 'tro-why'}>
+            {r}
+          </span>
+        ))}
+        {!gone && !on && optIn && <span>Tích nếu bạn đồng ý.</span>}
+      </div>
+      <button type="button" className="tro-tick" role="checkbox" aria-checked={on} aria-label={title} disabled={Boolean(gone)} onClick={() => pickOps(msgId, [o.id], !on)}>
+        <i>
+          <Icon name="check" size={16} />
+        </i>
+      </button>
+      {editing && (
+        <TimeEdit
+          msgId={msgId}
+          o={o}
+          onDone={() => {
+            setEditing(false);
+            timeRef.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
+    </li>
+  );
+}
+
+/** Thẻ sau khi đã quyết: thu gọn còn kết quả và việc có thể làm tiếp. */
+function DecidedCard({ m, p }: { m: Msg; p: Proposal }) {
+  const nav = useNavigate();
+  const undoable = useStore((s) => canUndoProposal(m.id, s.history.at(-1)?.onUndo));
+  if (p.state !== 'applied') {
+    const n = p.ops.length;
+    return (
+      <section className="tro-card small" aria-label="Đề xuất">
+        <p>{p.state === 'undone' ? 'Đã hoàn tác, lịch trở lại như trước.' : `Đã bỏ qua ${n} đề xuất.`}</p>
+        <div className="tro-links">
+          <button type="button" className="tro-link" onClick={() => reopenProposal(m.id)}>
+            Xem lại
+          </button>
+        </div>
+      </section>
+    );
+  }
+  const { heading, lines, day } = resultSummary(p);
+  return (
+    <section className="tro-card small" aria-label="Kết quả">
+      <h2>{heading}</h2>
+      {lines.map((l) => (
+        <p key={l}>{l}</p>
+      ))}
+      {p.undoIssue && <p className="tro-why">{p.undoIssue}</p>}
+      {(day || undoable) && (
+        <div className="tro-links">
+          {day && (
+            <button
+              type="button"
+              className="tro-link"
+              onClick={() => {
+                useAssistant.getState().setPanel(false);
+                nav(`/lich?v=d&date=${day}`);
+              }}
+            >
+              Xem Lịch
+            </button>
+          )}
+          {undoable && (
+            <button type="button" className="tro-link" onClick={() => undoProposal(m.id)}>
+              Hoàn tác
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PendingCard({ m, p, inline }: { m: Msg; p: Proposal; inline: boolean }) {
+  const tasks = useStore((s) => s.data.tasks);
+  const memories = useStore((s) => s.data.memories);
+  const series = useStore((s) => s.data.taskSeries);
+  const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
+  const stale = p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), series);
+  const chosen = chosenOf(p);
+  const clash = p.ops.filter((o) => conflictsOf(o).length > 0 && !goneReason(p, o) && !p.settled?.includes(o.id));
+  const rows = p.ops.filter((o) => !clash.includes(o));
+  const live = p.ops.filter((o) => !goneReason(p, o)).length;
+  const ref = useRef<HTMLElement>(null);
+  const settledCount = p.settled?.length ?? 0;
+  // chạm một nút xử lý trùng giờ thì nút đó biến mất: giữ focus trong thẻ cho người dùng bàn phím
+  useEffect(() => {
+    if (settledCount && document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, [settledCount, clash.length]);
+  return (
+    <section ref={ref} tabIndex={-1} className="tro-card" aria-label="Đề xuất">
+      <h2>{live ? `${live} đề xuất` : 'Không còn đề xuất chờ duyệt'}</h2>
+      {rows.some((o) => canEditTime(o) && !goneReason(p, o)) && <p className="tro-hint">Chạm vào giờ nếu muốn đổi.</p>}
+      {newer && live > 0 && <p className="tro-hint">{NEWER_PROPOSAL_NOTE}</p>}
+      {stale && live > 0 && <p className="tro-hint">{STALE_NOTE}</p>}
+      {clash.length > 0 && (
+        <div className="tro-clashes">
+          {clash.map((o) => (
+            <ClashRow key={o.id} msgId={m.id} p={p} o={o} />
+          ))}
+        </div>
+      )}
+      {groupByDay(rows).map(([key, ops]) => {
+        const left = groupPickable(p, ops).filter((o) => !chosen.has(o.id));
+        return (
+          <div key={key} className="tro-group">
+            <div className="tro-group-h">
+              <h3>{groupTitle(key, ops)}</h3>
+              {left.length > 1 && (
+                <button type="button" className="tro-link" onClick={() => pickOps(m.id, left.map((o) => o.id), true)}>
+                  Chọn cả {left.length} mục
+                </button>
+              )}
+            </div>
+            <ul>
+              {ops.map((o) => (
+                <OpRow key={o.id} msgId={m.id} p={p} o={o} on={chosen.has(o.id)} shared={key === SERIES_GROUP ? sharedOf(ops) : undefined} />
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      {inline && live > 0 && <DecideButtons m={m} />}
+    </section>
+  );
+}
+
+/** Thẻ đề xuất. `inline`: nút duyệt nằm trong thẻ (thẻ cũ, vì cặp nút cạnh vịt thuộc về thẻ mới nhất). */
+export const ProposalCard = memo(function ProposalCard({ m, inline }: { m: Msg; inline: boolean }) {
+  const p = m.proposal;
+  if (!p) return null;
+  return p.state === 'pending' ? <PendingCard m={m} p={p} inline={inline} /> : <DecidedCard m={m} p={p} />;
+}, (a, b) => a.m.proposal === b.m.proposal && a.m.id === b.m.id && a.inline === b.inline);

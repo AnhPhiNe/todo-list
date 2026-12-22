@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { CONSENT_KEY, decideProposal, sendToAgent } from '../../lib/agentActions';
 import type { AgentOp } from '../../lib/agentClient';
 import { snapshotVersion } from '../../lib/agentSnapshot';
 import { addDays, today } from '../../lib/time';
-import { MobileAssistantContent } from '../../mobile/MobileAssistant';
 import { useAssistant, type Msg } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
@@ -40,7 +40,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(CONSENT_KEY, '1');
   useStore.getState().resetDemo();
-  useAssistant.setState({ msgs: [], busy: false, panelOpen: false, fallback: null });
+  useAssistant.setState({ msgs: [], busy: false, panelOpen: false, draft: '', prev: null, restoredAt: null });
   vi.mocked(sendToAgent).mockClear();
 });
 
@@ -55,34 +55,32 @@ describe('Thẻ đề xuất mobile', () => {
       args: { task_id: task.id, clear_time: true, original: { date: task.date, start: task.start } },
     };
     useAssistant.setState({ msgs: [proposalMsg([proposal])] });
-    render(<MobileAssistantContent isSheet />);
+    render(<AgentChat variant="sheet" />);
     const checkbox = screen.getByRole('checkbox', { name: /Bỏ giờ, giữ ngày/ });
     expect(checkbox).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('button', { name: 'Duyệt' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
     fireEvent.click(checkbox);
     expect(checkbox).toHaveAttribute('aria-checked', 'true');
     expect(useStore.getState().data.tasks.find((item) => item.id === task.id)?.start).toBe(task.start);
   });
 
-  it('hiện ngày, tag sau hạn, ghi chú luật, và ô sau hạn để trống', () => {
+  it('hiện ngày, lý do sau hạn và trái điều đã nhớ, và ô sau hạn để trống', () => {
     const risky = op('b', { after_due: '2026-11-22', breaks_rule: 'Không xếp sau 21:00' }, 'Việc trễ hạn');
     useAssistant.setState({ msgs: [proposalMsg([op('a', {}, 'Việc ổn'), risky])] });
-    render(<MobileAssistantContent isSheet />);
+    render(<AgentChat variant="sheet" />);
     const boxes = screen.getAllByRole('checkbox');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toHaveAttribute('aria-checked', 'true');
     expect(boxes[1]).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getAllByText('T2 23/11')).toHaveLength(2);
-    expect(screen.getByText('sau hạn CN 22/11')).toBeInTheDocument();
-    expect(screen.getByText('trái điều đã nhớ')).toBeInTheDocument();
-    expect(screen.getByText('Trái điều đã nhớ: Không xếp sau 21:00')).toBeInTheDocument();
-    // chưa chọn gì thì giữ nhãn Duyệt (tắt) và gợi ý nhỏ
+    expect(screen.getAllByText('Thứ 2, 23/11')).toHaveLength(1);
+    expect(screen.getByText('Sau hạn chót CN 22/11.')).toBeInTheDocument();
+    expect(screen.getByText('Trái điều đã nhớ: Không xếp sau 21:00.')).toBeInTheDocument();
+    // chưa chọn gì thì nút tắt và nói rõ lý do
     fireEvent.click(boxes[0]);
-    expect(screen.getByRole('button', { name: 'Duyệt' })).toBeDisabled();
-    expect(screen.getByText('Chọn ít nhất một đề xuất')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
   });
 
-  it('từ 4 đề xuất thì gộp theo ngày và báo kết quả từng dòng sau khi áp', () => {
+  it('duyệt xong thì thẻ thu gọn: số việc đã thêm và lý do của mục không áp được', () => {
     const ops = [op('a', {}, 'Việc 1'), op('b', { start: 600 }, 'Việc 2'), op('c', { date: '2026-11-24' }, 'Việc 3'), op('d', { start: 660 }, 'Việc 4')];
     const m = proposalMsg(ops);
     m.proposal = {
@@ -96,13 +94,11 @@ describe('Thẻ đề xuất mobile', () => {
       ],
     };
     useAssistant.setState({ msgs: [m] });
-    render(<MobileAssistantContent isSheet />);
-    expect(screen.getByRole('checkbox', { name: 'Chọn mọi đề xuất T2 23/11' })).toBeInTheDocument();
-    // nhóm chỉ một mục: có tên nhóm nhưng không có ô "chọn mọi" trùng với ô của chính mục đó
-    expect(screen.getByText('T3 24/11')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Chọn mọi đề xuất T3 24/11' })).not.toBeInTheDocument();
-    expect(screen.getByText('Đã áp 3/4')).toBeInTheDocument();
-    expect(screen.getByText('Không áp: việc không còn nữa')).toBeInTheDocument();
+    render(<MemoryRouter><AgentChat variant="sheet" /></MemoryRouter>);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByText('Đã thêm 3 việc vào lịch')).toBeInTheDocument();
+    expect(screen.getByText('Chưa làm được “Việc 2”: việc không còn nữa.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xem Lịch' })).toBeInTheDocument();
   });
 
   it('thẻ cũ chưa duyệt ghi chú có đề xuất mới, vẫn duyệt được; mục trùng thẻ đã áp không áp lần hai', () => {
@@ -112,8 +108,10 @@ describe('Thẻ đề xuất mobile', () => {
     const oldCard = proposalMsg([add('o1', 'Soạn bài', 420)], { id: 10 });
     const newCard = proposalMsg([add('n1', 'Soạn bài', 420), add('n2', 'Đá banh', 1260)], { id: 12 });
     useAssistant.setState({ msgs: [oldCard, newCard] });
-    render(<MobileAssistantContent isSheet />);
-    expect(screen.getAllByText('Có đề xuất mới bên dưới')).toHaveLength(1);
+    render(<AgentChat variant="sheet" />);
+    expect(screen.getAllByText('Có đề xuất mới hơn ở bên dưới.')).toHaveLength(1);
+    // mỗi thẻ còn chờ có đúng một cặp nút duyệt
+    expect(screen.getAllByRole('button', { name: 'Bỏ qua' })).toHaveLength(2);
     // duyệt thẻ cũ trước, rồi thẻ mới: "Soạn bài" chỉ được tạo một lần
     decideProposal(useAssistant.getState().msgs[0], new Set(['o1']));
     decideProposal(useAssistant.getState().msgs[1], new Set(['n1', 'n2']));
@@ -126,18 +124,17 @@ describe('Thẻ đề xuất mobile', () => {
     ]);
   });
 
-  it('ẩn nút Mới khi chưa có hội thoại và hiện thẻ gợi ý ở màn chào', () => {
-    render(<MobileAssistantContent isSheet={false} />);
-    expect(screen.queryByRole('button', { name: 'Mới' })).not.toBeInTheDocument();
+  it('ẩn nút Chat mới khi chưa có hội thoại và hiện thẻ gợi ý ở màn chào', () => {
+    render(<AgentChat variant="mobile" />);
+    expect(screen.queryByRole('button', { name: 'Chat mới' })).not.toBeInTheDocument();
     expect(screen.getByText('Chuẩn bị cho ngày mai')).toBeInTheDocument();
-    expect(screen.queryByText(/Chạm một gợi ý/)).not.toBeInTheDocument();
   });
 
   it('thẻ nhập lịch điền câu mở đầu vào ô nhập chứ không gửi; thẻ thường gửi ngay', () => {
-    render(<MobileAssistantContent isSheet={false} />);
-    fireEvent.click(screen.getByText('Nhập thời khóa biểu, lịch ca'));
+    render(<AgentChat variant="mobile" />);
+    fireEvent.click(screen.getByText('Nhập thời khóa biểu'));
     expect(sendToAgent).not.toHaveBeenCalled();
-    expect(screen.getByPlaceholderText(/Nhắn Nhịp/)).toHaveValue('Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ');
+    expect(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' })).toHaveValue('Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ');
     fireEvent.click(screen.getByText('Chuẩn bị cho ngày mai'));
     expect(sendToAgent).toHaveBeenCalledWith('Chuẩn bị cho ngày mai');
   });
@@ -158,12 +155,13 @@ describe('Lỗi mất kết nối', () => {
 
   it.each([
     ['desktop', () => render(<AgentChat />)],
-    ['mobile', () => render(<MobileAssistantContent isSheet />)],
+    ['mobile', () => render(<AgentChat variant="sheet" />)],
   ])('%s: hiện câu thân thiện và Thử lại gửi lại đúng câu cũ', (_n, mount) => {
     useAssistant.setState({ msgs: failed });
     mount();
-    expect(screen.getByText('Nhịp đang mất kết nối.')).toBeInTheDocument();
+    expect(screen.getByText(/Chưa kết nối được với Trợ lý/)).toBeInTheDocument();
     expect(screen.queryByText(/máy chủ|lượt cũ/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xếp nhanh không cần AI' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(sendToAgent).toHaveBeenCalledWith('Chuẩn bị cho ngày mai');
     expect(useAssistant.getState().msgs).toHaveLength(0);
@@ -174,12 +172,12 @@ describe('Màn Bật Trợ lý', () => {
   it('ví dụ trước, cam kết, nút bật, dữ liệu thu gọn trong details', () => {
     localStorage.removeItem(CONSENT_KEY);
     const { container } = render(<AgentChat />);
-    expect(screen.getByText(/Ví dụ với dữ liệu của bạn|Ví dụ minh họa/)).toBeInTheDocument();
+    expect(screen.getByText(/^Ví dụ/)).toBeInTheDocument();
     expect(screen.getByText('Bạn duyệt trước khi có gì thay đổi, và luôn hoàn tác được.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bật Trợ lý' })).toBeInTheDocument();
-    const details = container.querySelector('details.ai-why') as HTMLDetailsElement;
+    const details = container.querySelector('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
-    expect(within(details).getByText('Dữ liệu nào được gửi?')).toBeInTheDocument();
+    expect(within(details).getByText('Dữ liệu nào được gửi cho AI?')).toBeInTheDocument();
   });
 });
 
@@ -210,10 +208,10 @@ describe('buildExample', () => {
 describe('Câu dài', () => {
   it.each([
     ['máy tính', () => <AgentChat />],
-    ['điện thoại', () => <MobileAssistantContent isSheet />],
+    ['điện thoại', () => <AgentChat variant="sheet" />],
   ])('trên %s: nhận đủ 4.000 ký tự nhiều dòng; dài hơn thì báo rõ và không gửi', (_name, ui) => {
     render(ui());
-    const box = screen.getByRole('textbox', { name: 'Câu hỏi cho Trợ lý' }) as HTMLTextAreaElement;
+    const box = screen.getByRole('textbox', { name: 'Nhắn Trợ lý' }) as HTMLTextAreaElement;
     const send = screen.getByRole('button', { name: 'Gửi' });
     fireEvent.change(box, { target: { value: 'x'.repeat(4001) } });
     expect(box.value).toHaveLength(4001); // không lặng lẽ cắt phần cuối

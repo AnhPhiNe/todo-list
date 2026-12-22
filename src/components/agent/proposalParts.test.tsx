@@ -1,23 +1,19 @@
-import { render, screen } from '@testing-library/react';
-import { CompactLine, RuleNote, ProposalTags, elapsedLabel, AFTER_DUE_NOTE, hasNewerProposal, groupPickable, initialChoice, needsOptIn, proposalHeading, opLabelColor } from './proposalParts';
+import { approveLabel, dayLabel, groupPickable, hasNewerProposal, initialChoice, needsOptIn, reasonsOf, resultSummary, rowText } from './proposalParts';
+import { addDays, today } from '../../lib/time';
 import type { AgentOp } from '../../lib/agentClient';
 
 const op = (args: Record<string, unknown>): AgentOp => ({ id: 'a', type: 'schedule', preview: 'x', args }) as AgentOp;
 
 describe('proposalParts', () => {
-  it('ẩn thời gian khi dưới 1 giây', () => {
-    expect(elapsedLabel(400)).toBe('');
-    expect(elapsedLabel(2400)).toBe(' · 2,4 giây');
+  it('tên ngày dễ đọc', () => {
+    expect(dayLabel(today())).toBe('Hôm nay');
+    expect(dayLabel(addDays(today(), 1))).toBe('Ngày mai');
+    expect(dayLabel('2026-11-23')).toBe('Thứ 2, 23/11');
+    expect(dayLabel('2026-11-22')).toBe('Chủ nhật, 22/11');
   });
-  it('đề xuất sau hạn có tag coral và câu giải thích', () => {
-    const { container } = render(
-      <>
-        <ProposalTags o={op({ after_due: '2026-12-04' })} />
-        <RuleNote o={op({ after_due: '2026-12-04' })} />
-      </>,
-    );
-    expect(container.querySelector('em.late')).not.toBeNull();
-    expect(screen.getByText(AFTER_DUE_NOTE)).toBeInTheDocument();
+  it('đề xuất sau hạn chót nói rõ hạn', () => {
+    expect(reasonsOf(op({ after_due: '2026-12-04', deadline_minute: 1020 }))).toEqual(['Sau hạn chót T6 4/12 17:00.']);
+    expect(needsOptIn(op({ after_due: '2026-12-04' }))).toBe(true);
   });
   it('thẻ còn chờ duyệt biết có thẻ đề xuất mới bên dưới', () => {
     const proposal = (state: 'pending' | 'applied') => ({ threadId: 't', ops: [], version: 'v', state });
@@ -30,74 +26,50 @@ describe('proposalParts', () => {
     expect(hasNewerProposal([{ ...oldCard, proposal: proposal('applied') }, newCard], { ...oldCard, proposal: proposal('applied') })).toBe(false);
   });
   it('đề xuất thường không có câu giải thích', () => {
-    const { container } = render(<RuleNote o={op({})} />);
-    expect(container.textContent).toBe('');
+    expect(reasonsOf(op({}))).toEqual([]);
   });
   it('trùng giờ hoặc giờ muộn tự xếp cần tự tích; quá tải và dài chỉ cảnh báo', () => {
     const clash = op({ conflicts: [{ title: 'Họp nhóm', time: '10:00–11:00' }], user_specified: true });
     expect(needsOptIn(clash)).toBe(true);
-    const { container } = render(
-      <>
-        <ProposalTags o={clash} />
-        <RuleNote o={clash} />
-      </>,
-    );
-    expect(container.querySelector('em.late')?.textContent).toBe('trùng giờ');
-    expect(screen.getByText(/Trùng giờ với Họp nhóm 10:00–11:00/)).toBeInTheDocument();
+    expect(reasonsOf(clash)[0]).toContain('Trùng giờ với Họp nhóm 10:00–11:00');
     const warn = op({ over_capacity: 660, long_duration: 540, off_hours: 'muộn' });
     expect(needsOptIn(warn)).toBe(true);
-    expect(needsOptIn(op({ off_hours: 'muộn', user_specified:true }))).toBe(false);
+    expect(needsOptIn(op({ off_hours: 'muộn', user_specified: true }))).toBe(false);
     expect(needsOptIn(op({ over_capacity: 660, long_duration: 540 }))).toBe(false);
-    render(<ProposalTags o={warn} />);
-    expect(screen.getByText('dài 9 giờ')).toBeInTheDocument();
-    expect(screen.getByText('khá muộn')).toBeInTheDocument();
-    expect(screen.getByText('ngày quá tải')).toBeInTheDocument();
+    expect(reasonsOf(warn)).toEqual(['Ngày này sẽ bận khoảng 11 giờ.', 'Giờ này khá muộn.', 'Dài 9 giờ.']);
   });
   it('chuỗi trùng vài buổi liệt kê ngày; mục bị thay không tích sẵn và không tính là chờ duyệt', () => {
     const series = { id: 's', type: 'add_series', preview: 'x', risk: 'low', args: { conflicts: [{ date: '2026-11-26', title: 'Marketing', time: '14:00–15:30' }] } } as AgentOp;
-    render(<RuleNote o={series} />);
-    expect(screen.getByText(/Trùng 1 buổi: T5 26\/11 Marketing/)).toBeInTheDocument();
+    expect(reasonsOf(series)[0]).toMatch(/Trùng 1 buổi: T5 26\/11 Marketing/);
     const plain = op({});
     const p = { threadId: 't', ops: [plain, { ...plain, id: 'b' }], version: 'v', state: 'pending' as const, superseded: { a: 'đã thay' } };
     expect([...initialChoice(p)]).toEqual(['b']);
-    expect(proposalHeading(p)).toBe('1 đề xuất chờ bạn duyệt');
-    expect(proposalHeading({ ...p, superseded: { a: 'x', b: 'y' } })).toBe('Không còn đề xuất chờ duyệt');
+    expect(approveLabel(1)).toBe('Duyệt 1 mục');
+    expect(approveLabel(0)).toBe('Chưa chọn mục nào');
   });
-  it('dòng gọn ghi ngày giờ gốc của việc được chọn (Trợ lý tự chọn khi nhiều việc trùng tên)', () => {
-    const line = (o: AgentOp) => render(<CompactLine o={o} inGroup />).container.textContent;
-    const dated = { id: 's', type: 'schedule', risk: 'low', preview: 'Xếp “Tập gym” (Thứ 4 25/11, chưa có giờ) vào Thứ 4 25/11 07:00–08:00',
+  it('mục việc ghi ngày giờ đang có; đánh dấu xong thì nguyên câu của máy chủ', () => {
+    const dated = { id: 's', type: 'schedule', risk: 'low', preview: 'Xếp “Tập gym”',
       args: { task_id: 'g', title: 'Tập gym', date: '2026-11-25', start: 420, duration: 60, original_date: '2026-11-25' } } as AgentOp;
-    expect(line(dated)).toBe('07:00–08:00Tập gym (T4 25/11, chưa có giờ)');
-    expect(line({ ...dated, args: { ...dated.args, original_date: undefined } })).toBe('07:00–08:00Tập gym');
+    expect(rowText(dated)).toEqual({ title: 'Tập gym', sub: 'đang ở T4 25/11, chưa có giờ' });
+    expect(rowText({ ...dated, args: { ...dated.args, original_date: undefined } }).sub).toBe('');
     const done = { id: 'c', type: 'complete', risk: 'low', preview: 'Đánh dấu xong “Tập gym” (Thứ 3 24/11 09:00)', args: { task_id: 'g', title: 'Tập gym' } } as AgentOp;
-    expect(line(done)).toBe('—Đánh dấu xong “Tập gym” (Thứ 3 24/11 09:00)');
-    const move = { id: 'm', type: 'move', risk: 'medium', preview: 'Dời “Tập gym” (Thứ 3 24/11 09:00) sang Thứ 6 27/11 18:00',
+    expect(rowText(done).title).toBe('Đánh dấu xong “Tập gym” (Thứ 3 24/11 09:00)');
+    const move = { id: 'm', type: 'move', risk: 'medium', preview: 'Dời “Tập gym”',
       args: { task_id: 'g', title: 'Tập gym', date: '2026-11-27', start: 1080, duration: 60, original_date: '2026-11-24', original_start: 540 } } as AgentOp;
-    expect(line(move)).toBe('18:00–19:00Dời “Tập gym” (Thứ 3 24/11 09:00) sang Thứ 6 27/11 18:00');
+    expect(rowText(move)).toEqual({ title: 'Tập gym', sub: 'dời từ T3 24/11 09:00' });
   });
-  it('dòng ghi nhớ là nguyên câu luật máy chủ viết (loại, thứ, giờ, nhãn, thời hạn)', () => {
+  it('dòng ghi nhớ hiện đủ câu và phần luật máy chủ hiểu (loại, thứ, giờ, thời hạn)', () => {
     const preview = 'Ghi nhớ: “Bận trưa thứ 2 và thứ 4” — luật: bận thứ 2, thứ 4, 11:45–13:15 · từ ngày mai 23/11 · đến hết ngày 29/11 (Chủ nhật)';
     const remember = { id: 'r', type: 'remember', risk: 'low', preview, args: { text: 'Bận trưa thứ 2 và thứ 4', rule: { type: 'busy', days: ['t2', 't4'], start: 705, end: 795 } } } as AgentOp;
-    expect(render(<CompactLine o={remember} inGroup />).container.textContent).toBe(preview);
+    expect(rowText(remember)).toEqual({ title: 'Bận trưa thứ 2 và thứ 4', sub: 'luật: bận thứ 2, thứ 4, 11:45–13:15 · từ ngày mai 23/11 · đến hết ngày 29/11 (Chủ nhật)' });
   });
-});
-
-describe('opLabelColor', () => {
-  const labels = [
-    { id: 'hoc', color: '#7CE3B0' },
-    { id: 'canhan', color: '#FF9AC6' },
-  ];
-  const tasks = [{ id: 't1', labelId: 'hoc' }];
-  const mk = (type: AgentOp['type'], args: Record<string, unknown>): AgentOp => ({ id: 'x', type, args, preview: '', risk: 'low' });
-  it('lấy nhãn ghi trong đề xuất, rồi nhãn của việc có sẵn', () => {
-    expect(opLabelColor(mk('add_task', { label_id: 'hoc' }), tasks, labels)).toBe('#7CE3B0');
-    expect(opLabelColor(mk('schedule', { task_id: 't1' }), tasks, labels)).toBe('#7CE3B0');
-  });
-  it('việc mới không ghi nhãn tô màu Cá nhân như khi lưu; ghi nhớ không có màu', () => {
-    expect(opLabelColor(mk('add_task', { title: 'Gọi mẹ' }), tasks, labels)).toBe('#FF9AC6');
-    expect(opLabelColor(mk('add_task', { title: 'Gọi mẹ', label_id: 'khong-co' }), tasks, labels)).toBe('#FF9AC6');
-    expect(opLabelColor(mk('remember', {}), tasks, labels)).toBeNull();
-    expect(opLabelColor(mk('schedule', { task_id: 'khong-co' }), tasks, labels)).toBeNull();
+  it('tóm tắt sau khi duyệt: việc đã thêm, điều đã nhớ, mục không thêm', () => {
+    const a = { ...op({ title: 'Ôn bài', date: '2026-11-24', start: 540 }), id: 'a' };
+    const b = { ...op({ title: 'Đi chợ', date: '2026-11-23', start: 600 }), id: 'b' };
+    const r = { id: 'r', type: 'remember', risk: 'low', preview: 'x', args: { text: 'Thích buổi sáng' } } as AgentOp;
+    const skip = { ...op({ title: 'Tập gym' }), id: 'k' };
+    expect(resultSummary({ threadId: 't', version: 'v', state: 'applied', ops: [a, b, r, skip], results: [a, b, r].map((o) => ({ op: o, ok: true })) }))
+      .toEqual({ heading: 'Đã thêm 2 việc vào lịch', lines: ['Đã nhớ thêm 1 điều.', 'Không thêm: “Tập gym”.'], day: '2026-11-23' });
   });
 });
 
@@ -106,8 +78,7 @@ describe('chọn đúng việc và luật cần nhớ', () => {
 
   it('dòng việc có bản cùng tên ghi trường phân biệt từ câu của máy chủ', () => {
     const preview = 'Xếp “Gọi mẹ” (chưa có ngày · 30 phút · Cá nhân) vào ngày mai 10:00–10:30';
-    render(<CompactLine o={typed('schedule', { title: 'Gọi mẹ', start: 600, duration: 30, peer_ids: ['gm1'] }, preview)} />);
-    expect(screen.getByText(preview)).toBeInTheDocument();
+    expect(rowText(typed('schedule', { title: 'Gọi mẹ', start: 600, duration: 30, peer_ids: ['gm1'] }, preview)).title).toBe(preview);
   });
 
   it('điều cần nhớ và thao tác trên một trong các việc cùng tên không được tích sẵn', () => {
@@ -121,16 +92,8 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     expect([rule, pref, complete, lone, twinMove, groupMove, plainMove].map(needsOptIn)).toEqual([true, true, true, false, true, false, false]);
     const ids = initialChoice({ threadId: 't', version: 'v', state: 'pending', ops: [{ ...rule, id: 'r' }, { ...pref, id: 'p' }, { ...plainMove, id: 'm' }] });
     expect([...ids]).toEqual(['m']);
-    render(
-      <>
-        <RuleNote o={rule} />
-        <RuleNote o={pref} />
-        <RuleNote o={twinMove} />
-      </>,
-    );
-    expect(screen.getByText(/tự áp cho mọi lần xếp sau/)).toBeInTheDocument();
-    expect(screen.getByText(/Trợ lý sẽ nhớ điều này/)).toBeInTheDocument();
-    expect(screen.getByText(/Có việc hoặc buổi lặp cùng tên/)).toBeInTheDocument();
+    expect(reasonsOf(rule)).toEqual(['Áp cho mọi lần xếp sau.']);
+    expect(reasonsOf(twinMove)[0]).toMatch(/Có việc cùng tên/);
   });
 
   it('giờ người dùng nói ngoài buổi đã khai: để trống ô chọn và ghi rõ khung', () => {
@@ -138,14 +101,7 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     expect(needsOptIn(outside)).toBe(true);
     const ops = [{ ...outside, id: '0' }];
     expect(groupPickable({ threadId: 't', version: 'v', state: 'pending', ops }, ops)).toEqual([]);
-    render(
-      <>
-        <ProposalTags o={outside} />
-        <RuleNote o={outside} />
-      </>,
-    );
-    expect(screen.getByText('ngoài buổi đã nói')).toBeInTheDocument();
-    expect(screen.getByText(/nằm ngoài 13:00–18:00 bạn đã nói/)).toBeInTheDocument();
+    expect(reasonsOf(outside)).toEqual(['Ngoài khung 13:00–18:00 bạn đã nói.']);
   });
 
   it('ô chọn cả nhóm bỏ qua giờ Trợ lý tự chọn ngoài khung thường', () => {

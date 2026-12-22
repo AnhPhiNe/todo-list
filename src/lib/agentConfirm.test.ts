@@ -6,7 +6,7 @@ import type { AgentOp } from './agentClient';
 const op = (id: string, preview: string): AgentOp => ({ id, type: 'add_task', args: { title: preview, duration: 30 }, preview, risk: 'low' });
 const card = (state: Proposal['state'], ops = [op('op1', 'Bơi')]): Proposal => ({ threadId: 'th', ops, version: 'v', state });
 
-beforeEach(() => useAssistant.setState({ msgs: [], busy: false, panelOpen: false, fallback: null }));
+beforeEach(() => useAssistant.setState({ msgs: [], busy: false, panelOpen: false }));
 
 describe('Câu hỏi chờ xác nhận', () => {
   it('ghi chú thẻ chưa duyệt mang mã từng mục, Trợ lý rút đúng mục đã nêu', () => {
