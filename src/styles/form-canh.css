@@ -84,11 +84,23 @@
 :root .tf-cols>button[role=radio]:not([aria-checked=true]) .tf-sw,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) .tf-sw,:root .lc-labs>button[role=radio]:not([aria-checked=true]) .tf-sw,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) .tf-sw,:root .tf-cols>button[role=radio]:not([aria-checked=true]) .cd,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) .cd,:root .lc-labs>button[role=radio]:not([aria-checked=true]) .cd,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) .cd,:root .tf-cols>button[role=radio]:not([aria-checked=true]) i,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) i,:root .lc-labs>button[role=radio]:not([aria-checked=true]) i,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) i,:root .tf-cols>button[role=radio]:not([aria-checked=true]) .tmDot,:root .s3 .dtl>button[role=radio]:not([aria-checked=true]) .tmDot,:root .lc-labs>button[role=radio]:not([aria-checked=true]) .tmDot,:root .tmLabs>button.tmLab:not(.urg):not([aria-pressed=true]) .tmDot{width:22px!important;height:22px!important;margin:0!important;border-radius:50%!important;background:var(--lab,var(--c))!important;box-shadow:none!important}
 :root .lc-labs>button[role=radio]:not([aria-checked=true])::after{display:none}
 :root .tf-cols .tf-newlab-btn,:root .s3 .dtl .newlab,:root .lc-labs .plus,:root .tmLabs .acc{flex:none!important;display:inline-grid!important;place-items:center;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border-radius:50%!important;border:0!important;background:none!important;color:#f1e8f6!important;font-size:0!important}
-:root .tf-cols .tf-newlab-btn > svg,:root .s3 .dtl .newlab > svg,:root .lc-labs .plus > svg,:root .tmLabs .acc > svg{display:none!important}
+:root .tf-cols .tf-newlab-btn > b,:root .tf-cols .tf-newlab-btn > svg,:root .s3 .dtl .newlab > svg,:root .lc-labs .plus > svg,:root .tmLabs .acc > svg{display:none!important}
 :root .tf-cols .tf-newlab-btn > span,:root .s3 .dtl .newlab > span,:root .lc-labs .plus > span,:root .tmLabs .acc > span{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap}
 :root .tf-cols .tf-newlab-btn::before,:root .s3 .dtl .newlab::before,:root .lc-labs .plus::before,:root .tmLabs .acc::before{content:'+';display:grid;place-items:center;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff66;font:400 17px/1 var(--sans);color:#f1e8f6}
 
 :root .tf-cols>button[aria-checked=true],:root .lc-labs>button[aria-checked=true],:root .s3 .dtl>button[aria-checked=true],:root .tmLabs>button.tmLab[aria-pressed=true]{margin:0 6px!important}
+
+/* menu việc (Thêm nhanh/Hộp việc) và menu việc ở Lịch: cùng kiểu chấm */
+:root .tm-exp--labels,:root .lc-chips{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:2px!important;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+:root .tm-exp--labels>button,:root .lc-chips>button{flex:none!important;width:auto!important}
+:root .tm-exp--labels>button.tm-lab:not([aria-pressed=true]),:root .lc-chips>button.lc-chip:not(.on){width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;justify-content:center!important;gap:0!important;border-radius:50%!important;background:none!important;border-color:transparent!important;box-shadow:none!important}
+:root .tm-exp--labels>button.tm-lab:not([aria-pressed=true]) span,:root .lc-chips>button.lc-chip:not(.on) span{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap}
+:root .tm-exp--labels>button.tm-lab:not([aria-pressed=true]) .ts-dot,:root .lc-chips>button.lc-chip:not(.on) i{width:22px!important;height:22px!important;margin:0!important;border-radius:50%!important;background:var(--lc,var(--c))!important;box-shadow:none!important}
+:root .tm-exp--labels>button.tm-lab[aria-pressed=true],:root .lc-chips>button.lc-chip.on{margin:0 6px!important;border-radius:999px!important}
+:root .tm-exp--labels .tm-newlab{flex:none!important;display:inline-grid!important;place-items:center;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;font-size:0!important}
+:root .tm-exp--labels .tm-newlab>span{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important}
+:root .tm-exp--labels .tm-newlab>b{display:grid!important;place-items:center;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff66;font:400 17px/1 var(--sans)!important;color:#f1e8f6!important;background:none!important}
+
 @media (max-width:360px){
   :root .tf-cols,:root .lc-labs,:root .s3 .dtl,:root .tmOpts.tmLabs{gap:0!important}
   :root .tf-cols>button,:root .lc-labs>button,:root .s3 .dtl>button,:root .tmLabs>button,:root .tf-cols .tf-newlab-btn,:root .s3 .dtl .newlab,:root .lc-labs .plus,:root .tmLabs .acc{min-width:36px!important;min-height:36px!important}
@@ -106,3 +118,9 @@
 :root .tmLabs .acc{margin:0!important;align-self:center!important}
 :root .tmToast{background:var(--glass)!important;box-shadow:inset 0 0 0 1px var(--glass-edge),0 12px 30px #0006!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 :root .tmToast .toast-duck{flex:none;margin:-8px -8px -8px -6px}
+@media (max-width:360px){
+  :root .tm-exp--labels,:root .lc-chips{gap:0!important}
+  :root .tm-exp--labels>button.tm-lab:not([aria-pressed=true]),:root .lc-chips>button.lc-chip:not(.on),:root .tm-exp--labels .tm-newlab{width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important}
+  :root .tm-exp--labels .tm-tick,:root .lc-chips .lc-tick{display:none!important}
+  :root .tm-exp--labels>button.tm-lab[aria-pressed=true],:root .lc-chips>button.lc-chip.on{padding:0 12px!important;margin:0 4px 0 0!important}
+}
