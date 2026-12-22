@@ -43,12 +43,12 @@
 @media (hover:hover){.ts-line:hover{color:#fff}}
 /* chân bảng: cùng màu bảng (không dải riêng), kẻ mảnh phía trên; một nút đào phẳng + chữ Hủy */
 .ts-m .u-sheet-f{background:transparent;border-top:1px solid var(--hair);gap:10px}
-.ts-m .ts-go{flex:none;min-width:150px;min-height:48px;padding:0 20px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 16px var(--sans);cursor:pointer;white-space:nowrap}
+.ts-m .ts-go{flex:none;min-width:150px;min-height:48px;padding:0 20px;border:0;border-radius:12px;background:var(--nut);color:var(--nutInk);font:650 16px var(--sans);cursor:pointer;white-space:nowrap}
 .ts-m .ts-go:disabled{background:#ffffff14;color:#ffffffa6;cursor:default}
-@media (hover:hover){.ts-m .ts-go:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 90%,#fff)}}
+@media (hover:hover){.ts-m .ts-go:hover:not(:disabled){background:color-mix(in srgb,var(--nut) 90%,#fff)}}
 .ts-m .ts-cancel{min-height:48px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--soft);font:550 15.5px var(--sans);cursor:pointer}
 @media (hover:hover){.ts-m .ts-cancel:hover{background:#ffffff12;color:#fff}}
-.ts-m .ts-go:focus-visible,.ts-m .ts-cancel:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ts-m .ts-go:focus-visible,.ts-m .ts-cancel:focus-visible{outline:2px solid var(--nut);outline-offset:2px}
 @media (max-width:340px){.ts-seg button{font-size:14px}.ts-time{gap:6px}.ts-time .u-input{width:4.8em;padding:0 6px}.ts-for small{font-size:13px}.ts-m .ts-go{min-width:0;flex:1 1 auto}}
 .ts-acts{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;margin-top:20px}
 .ts-acts button{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 6px;border:0;border-bottom:1px solid #ffffff14;background:none;text-align:left;font-size:15px}
@@ -66,9 +66,9 @@
 .tm-meta{margin:0 0 12px;font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tm-main{display:flex;align-items:center;gap:6px;padding-bottom:14px;border-bottom:1px solid var(--hair)}
 .tm-main button{display:inline-flex;align-items:center;gap:8px;min-height:44px;white-space:nowrap;border:0;cursor:pointer}
-.tm-cta{padding:0 18px;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 15.5px var(--sans)}
+.tm-cta{padding:0 18px;border-radius:12px;background:var(--nut);color:var(--nutInk);font:650 15.5px var(--sans)}
 .tm-act{padding:0 12px;border-radius:10px;background:none;color:#fff;font:550 15.5px var(--sans)}
-@media (hover:hover){.tm-cta:hover{background:color-mix(in srgb,var(--acc) 90%,#fff)}.tm-act:hover{background:#ffffff12}}
+@media (hover:hover){.tm-cta:hover{background:color-mix(in srgb,var(--nut) 90%,#fff)}.tm-act:hover{background:#ffffff12}}
 .tm-row{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;text-align:left;font:15.5px var(--sans);color:var(--ink);cursor:pointer}
 .tm-row>svg:first-child{color:var(--dim)}
 .tm-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

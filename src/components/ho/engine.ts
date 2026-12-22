@@ -411,7 +411,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       lanDau = false;
       Object.assign(vit, { x: sx(0.12), y: 0.674 });
       xep(0);
-      noRa(choMo ? 0.9 : 0.05, choMo ? 0.38 : 0.12);
+      noRa(choMo ? 0.25 : 0.05, choMo ? 0.2 : 0.1);
       choMo = false;
     } else {
       if (moi.length) {

@@ -240,7 +240,7 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-dacts button:hover:not(:disabled){background:#ffffff12;color:var(--ink)}
 .hv-dacts button:disabled{opacity:.4}
 .hv-dacts .orb{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff40}
-.hv-dacts .main .orb{background:var(--acc);color:var(--accInk);box-shadow:none}
+.hv-dacts .main .orb{background:var(--nut);color:var(--nutInk);box-shadow:none}
 .hv-dacts .bad{color:#ffb3a3}
 .hv-dacts kbd{font:11px var(--sans);color:var(--dim)}
 .hv-link.skip{margin-top:-4px}

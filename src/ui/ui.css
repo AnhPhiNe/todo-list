@@ -5,20 +5,24 @@
 .u-btn:focus-visible,.u-ibtn:focus-visible,.u-tab:focus-visible,.u-row--tap:focus-visible,.u-sw-i:focus-visible,.u-input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
 /* ---------- Button ---------- */
-.u-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 18px;border:0;border-radius:10px;font-size:15px;font-weight:600;line-height:1.2;letter-spacing:0;text-decoration:none;white-space:nowrap;transition:background-color .15s,box-shadow .15s,color .15s}
+.u-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 18px;border:0;border-radius:13px;font-size:15px;font-weight:600;line-height:1.2;letter-spacing:0;text-decoration:none;white-space:nowrap;transition:background-color .15s,box-shadow .15s,color .15s,scale .12s}
+.u-btn:active:not(:disabled){scale:.97}
+@media (prefers-reduced-motion:reduce){.u-btn:active:not(:disabled){scale:none}}
 .u-btn svg.i{width:17px;height:17px}
 .u-btn:disabled{opacity:.45;cursor:default}
-.u-btn--primary{background:var(--acc);color:var(--accInk)}
+.u-btn--primary{background:var(--nut);color:var(--nutInk)}
 /* Nút chính chưa bấm được (chuẩn form 20/12): vẫn màu nhấn nhưng nhạt, không thành nút xám có viền */
-.u-btn.u-btn--primary:disabled,.u-btn.u-btn--primary[aria-disabled=true]{background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--acc) 72%,transparent);box-shadow:none;opacity:1;cursor:not-allowed}
-.u-btn--primary:hover:not(:disabled),.u-btn--primary.is-hover{background:color-mix(in srgb,var(--acc) 88%,#fff)}
-.u-btn--primary:active:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#000)}
+.u-btn.u-btn--primary:disabled,.u-btn.u-btn--primary[aria-disabled=true]{background:color-mix(in srgb,var(--nut) 18%,transparent);color:color-mix(in srgb,var(--nut) 72%,transparent);box-shadow:none;opacity:1;cursor:not-allowed}
+.u-btn--primary:hover:not(:disabled),.u-btn--primary.is-hover{background:color-mix(in srgb,var(--nut) 88%,#fff)}
+.u-btn--primary:active:not(:disabled){background:color-mix(in srgb,var(--nut) 85%,#000)}
 .u-btn--text{min-height:44px;min-width:44px;padding:0 12px;background:none;color:var(--acc)}
 .u-btn--text:hover:not(:disabled),.u-btn--text.is-hover{background:#ffffff10}
 .u-btn--text:active:not(:disabled){background:#ffffff1a}
-.u-btn--quiet{min-height:44px;padding:0 16px;color:var(--acc);background:color-mix(in srgb,var(--scrim) 58%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
-.u-btn--quiet:hover:not(:disabled),.u-btn--quiet.is-hover{background:#ffffff10;box-shadow:inset 0 0 0 1px var(--acc)}
-.u-btn--quiet:active:not(:disabled){background:#ffffff1a}
+.u-btn--primary:not(:disabled):not([aria-disabled=true]) svg.i{color:var(--nutIc)}
+/* nút phụ: kính viền mảnh */
+.u-btn--quiet{min-height:44px;padding:0 16px;color:#fff;background:#ffffff1c;box-shadow:inset 0 0 0 1px #ffffff3d}
+.u-btn--quiet:hover:not(:disabled),.u-btn--quiet.is-hover{background:#ffffff2e}
+.u-btn--quiet:active:not(:disabled){background:#ffffff38}
 
 /* ---------- IconButton ---------- */
 .u-ibtn{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);flex:none;transition:background-color .15s}

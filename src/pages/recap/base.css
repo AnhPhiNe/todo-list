@@ -45,9 +45,9 @@
 .vLink svg{width:16px;height:16px}
 
 /* nút chính phẳng, một màu nhấn */
-.v2pg .vCta{justify-content:center;min-height:48px;padding:0 22px;border-radius:12px;background:var(--acc);color:var(--accInk);font-size:16px;font-weight:650;box-shadow:none}
-.v2pg .vCta:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 88%,#fff)}
-.v2pg .vCta:active:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#000)}
+.v2pg .vCta{justify-content:center;min-height:48px;padding:0 22px;border-radius:12px;background:var(--nut);color:var(--nutInk);font-size:16px;font-weight:650;box-shadow:none}
+.v2pg .vCta:hover:not(:disabled){background:color-mix(in srgb,var(--nut) 88%,#fff)}
+.v2pg .vCta:active:not(:disabled){background:color-mix(in srgb,var(--nut) 85%,#000)}
 .v2pg .vCta svg{width:18px;height:18px}
 .v2pg .vCta:disabled{background:#ffffff1c;color:#c7bdd4}
 

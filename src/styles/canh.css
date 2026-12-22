@@ -6,6 +6,8 @@
  *   --panel / --panelEdge  tấm kính sau danh sách, lưới, bảng nổi và viền trong 1px
  *   --scrim            màu phủ dưới chân tranh để chữ nổi
  */
+/* nút chính (chốt 22/12): trắng kem như cánh buồm, chữ xanh đậm, biểu tượng đỏ san hô như thân thuyền; một màu cho mọi cảnh */
+:root{--nut:#fff3e0;--nutInk:#1c2350;--nutIc:#c9452f}
 :root,:root[data-canh=sunset]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#171c4294;--panelEdge:#ffe7c81f;--scrim:#120f2e}
 :root[data-canh=dawn]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#2a1f3fa3;--panelEdge:#ffd9e21f;--scrim:#24183a}
 :root[data-canh=day]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1b2a48bf;--panelEdge:#ffffff26;--scrim:#16243f}

@@ -101,9 +101,9 @@
 
 /* .v2pg button đặt lại nền/đệm cho mọi nút: trả lại kiểu nút chuẩn cho các nút u-btn trong trang (kể cả bảng đáy điện thoại) */
 .pg-gopy .u-btn{justify-content:center;min-height:46px;padding:0 22px;border-radius:12px;font-weight:600}
-.pg-gopy .u-btn--primary{background:var(--acc);color:var(--accInk)}
-.pg-gopy .u-btn--primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 88%,#fff)}
-.pg-gopy .u-btn--primary:disabled{background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--acc) 72%,transparent)}
+.pg-gopy .u-btn--primary{background:var(--nut);color:var(--nutInk)}
+.pg-gopy .u-btn--primary:hover:not(:disabled){background:color-mix(in srgb,var(--nut) 88%,#fff)}
+.pg-gopy .u-btn--primary:disabled{background:color-mix(in srgb,var(--nut) 18%,transparent);color:color-mix(in srgb,var(--nut) 72%,transparent)}
 .pg-gopy .u-btn--quiet{background:#ffffff14;color:#f4eef8;box-shadow:none}
 .pg-gopy .gy-add{justify-content:center;padding:0 16px;background:#ffffff0f}
 .pg-gopy .gy-add:hover{background:#ffffff1c}

@@ -188,6 +188,6 @@
 .rail-install{border-radius:14px;background:color-mix(in srgb,var(--scrim) 88%,transparent);border-color:#ffffff1a;gap:8px}
 .rail-install-act{gap:4px;margin-top:2px}
 .rail-install-act button{min-height:36px;border:0;border-radius:10px;font-weight:600}
-.rail-install-go{background:var(--acc);color:#1c2434}
+.rail-install-go{background:var(--nut);color:var(--nutInk)}
 .rail-install-go:hover{background:var(--acc);filter:brightness(1.06)}
 .rail-install-later{color:#f4eef8}

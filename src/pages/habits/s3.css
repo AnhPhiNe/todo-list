@@ -24,10 +24,10 @@
 .s3 .conf .row{display:flex;gap:2px;margin:6px 0 0 -12px}
 
 /* ---------- nút ---------- */
-.s3 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:12px;background:var(--peach);color:var(--peachInk);font-weight:650;font-size:16px;white-space:nowrap;text-align:center}
-.s3 .btn:hover{background:color-mix(in srgb,var(--peach) 86%,#fff)}
-.s3 .btn svg{stroke:var(--peachInk)}
-.s3 .btn.fill svg{fill:var(--peachInk);stroke:none}
+.s3 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:12px;background:var(--nut);color:var(--nutInk);font-weight:650;font-size:16px;white-space:nowrap;text-align:center}
+.s3 .btn:hover{background:color-mix(in srgb,var(--nut) 86%,#fff)}
+.s3 .btn svg{stroke:var(--nutIc)}
+.s3 .btn.fill svg{fill:var(--nutIc);stroke:none}
 .s3 .tbtn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border-radius:10px;font-size:15.5px;font-weight:550;color:#fff;white-space:nowrap}
 .s3 .tbtn:hover{background:#ffffff14}
 .s3 .tbtn.dim{color:var(--soft);font-weight:500}
@@ -553,7 +553,7 @@
 .s3-sheet .inp.big:focus,.s3-sheet .inp.big:focus-visible{outline:0;border-bottom-color:var(--acc)}
 .s3-sheet .inp.big::placeholder{font-family:var(--sans);font-size:17px;color:#ffffff66}
 /* nút chính khi chưa bấm được: viền mảnh, chữ mờ — như nút "Thêm lúc …" */
-.s3.s3f .btn:disabled,.s3.s3f .btn:disabled:hover{opacity:1;background:color-mix(in srgb,var(--acc) 18%,transparent)!important;color:color-mix(in srgb,var(--acc) 72%,transparent)!important;box-shadow:none!important}
+.s3.s3f .btn:disabled,.s3.s3f .btn:disabled:hover{opacity:1;background:color-mix(in srgb,var(--nut) 18%,transparent)!important;color:color-mix(in srgb,var(--nut) 72%,transparent)!important;box-shadow:none!important}
 /* ===== Mục tiêu / Thói quen (máy tính): đầu trang gọn — tiêu đề + dòng phụ cùng hàng, bỏ nút góc phải (dùng dòng "+ Thêm …" trong danh sách) ===== */
 @media (min-width:901px){
   .s3page .head{align-items:baseline;justify-content:flex-start;gap:0 14px;padding:8px 4px 16px}

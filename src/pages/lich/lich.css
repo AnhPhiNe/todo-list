@@ -381,7 +381,7 @@ body.calDragging .hbar{display:none!important}
 .lc-wait button:hover{background:#ffffff14}
 .lc-add .u-sheet-f{flex-wrap:nowrap}
 .lc-add .u-sheet-f .u-btn--primary{min-height:44px;padding:0 22px;font-size:16px;flex:none}
-.lc-add .u-sheet-f .u-btn--primary:disabled{opacity:1;background:color-mix(in srgb,var(--acc) 18%,transparent);color:color-mix(in srgb,var(--acc) 72%,transparent);box-shadow:none}
+.lc-add .u-sheet-f .u-btn--primary:disabled{opacity:1;background:color-mix(in srgb,var(--nut) 18%,transparent);color:color-mix(in srgb,var(--nut) 72%,transparent);box-shadow:none}
 .lc-add .u-sheet-f .u-btn--text{color:#fff;flex:none;padding:0 12px}
 .lc-add .u-sheet-f .lc-add-more{margin-left:auto;margin-right:-8px;color:var(--acc)}
 @media (max-width:400px){.lc-add .u-sheet-f{flex-wrap:wrap;gap:0 6px}.lc-add .u-sheet-f .u-btn--primary{padding:0 16px}}

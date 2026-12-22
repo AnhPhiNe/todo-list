@@ -54,8 +54,8 @@
 .tmPickDate input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
 .tmFt{display:flex;align-items:center;gap:8px;flex:none;margin-top:10px}
 .tmMore{flex:none;min-height:52px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--acc);font:600 15px/1 var(--sans);white-space:nowrap;cursor:pointer}
-.tmGo{flex:1;min-width:0;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font:650 17px/1 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.tmGo:disabled{background:color-mix(in srgb,var(--acc) 18%,transparent);box-shadow:none;color:color-mix(in srgb,var(--acc) 72%,transparent);cursor:not-allowed}
+.tmGo{flex:1;min-width:0;min-height:52px;padding:0 12px;border:0;border-radius:12px;background:var(--nut);color:var(--nutInk);font:650 17px/1 var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.tmGo:disabled{background:color-mix(in srgb,var(--nut) 18%,transparent);box-shadow:none;color:color-mix(in srgb,var(--nut) 72%,transparent);cursor:not-allowed}
 .tmWrap button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 @media (max-width:360px){.tmGo{font-size:16px}.tmMore{padding:0 6px}}
 
