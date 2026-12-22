@@ -117,7 +117,7 @@ function TickRow({ text, sub, on, onToggle }: { text: string; sub: string; on: b
 }
 
 /**
- * Trang Tập trung (mockup 22/12): đồng hồ serif lớn trên trời, một chiếc thuyền giữa hồ kéo buồm dần theo phiên (tối là đèn sáng dần).
+ * Trang Tập trung (mockup 22/12): đồng hồ serif lớn trên trời, một chiếc thuyền căng buồm giữa hồ (tối là đèn sáng dần theo phiên).
  * Đang chạy thì khung điều hướng lặn đi; rê chuột vào mép trái hoặc chạm mặt hồ để hiện lại.
  * Dùng chung cho máy tính và điện thoại; bảng chọn việc là hộp giữa màn (máy tính) hoặc bảng trượt dưới (điện thoại).
  */

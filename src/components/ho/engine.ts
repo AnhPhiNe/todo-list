@@ -60,10 +60,10 @@ const AMB: Record<Tranh, [RGB, RGB]> = {
 
 /* chỗ của từng chiếc: [ngang trong vùng nước nhìn thấy, dọc theo tranh, cỡ] */
 type Cho = readonly [number, number, number];
-const CHO: Cho[] = [[0.56, 0.8, 0.236], [0.755, 0.764, 0.174], [0.205, 0.712, 0.136], [0.885, 0.722, 0.114], [0.65, 0.703, 0.09]];
+const CHO: Cho[] = [[0.56, 0.8, 0.236], [0.755, 0.764, 0.174], [0.205, 0.712, 0.136], [0.866, 0.716, 0.108], [0.65, 0.703, 0.09]];
 const CHO_DT: Cho[] = [[0.42, 0.8, 0.215], [0.8, 0.76, 0.15], [0.15, 0.728, 0.125], [0.66, 0.703, 0.092], [0.33, 0.684, 0.066]];
 const CHO_THAP: Cho[] = [[0.42, 0.776, 0.18], [0.8, 0.744, 0.135], [0.15, 0.718, 0.112], [0.66, 0.698, 0.084], [0.33, 0.683, 0.062]];
-const LAC: Cho[] = [[0.9, 0.812, 0.166], [0.49, 0.79, 0.18]];
+const LAC: Cho[] = [[0.94, 0.816, 0.16], [0.49, 0.79, 0.18]];
 const LAC_DT: Cho[] = [[0.2, 0.762, 0.158], [0.52, 0.8, 0.184]];
 const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
 const BAY = [0.6, 0.55, 0.665, 0.7, 0.57, 0.63, 0.535];
@@ -447,7 +447,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     veNgay();
   };
-  /** từng chiếc hiện ra: nhỏ, chưa kéo buồm, rồi lớn dần và kéo buồm */
+  /** từng chiếc hiện ra: nhỏ rồi lớn dần, đèn sáng lên sau */
   const noRa = (t0: number, cach: number) => {
     const A = bongs.filter((o) => !o.data.done).sort((a, b) => b.s - a.s);
     const Z = bongs.filter((o) => o.data.done);
@@ -769,7 +769,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       else {
         {
           const e = hh < 4.5 ? 1 : ss(17.3 + min(q.i, 9) * 0.04, 17.5 + min(q.i, 9) * 0.04, hh);
-          if (e < 1) put(q.x, y, q.s * 1.12, q.lit * 0.8, cl(q.op) * 4.98, q.tilt + lac(q.ph), q.al * k * (1 - e), 1, 0);
+          // thuyền luôn căng hết buồm; việc đã xong nhận ra bằng đèn sáng trên thuyền
+          if (e < 1) put(q.x, y, q.s * 1.12, q.lit * (q.data.done ? 1.15 : 0.8), 4.98, q.tilt + lac(q.ph), q.al * k * (1 - e), 1, 0);
           if (e > 0) put(q.x, y, q.s * 0.94, lit * (0.6 + 0.4 * cl(q.op)), q.i % 2 ? 11 : 8, q.tilt * 0.6 + lac(q.ph), q.al * k * e, 1, 0);
         }
         put(q.x, y, q.s * 0.92, lit, 6, q.tilt + lac(q.ph), q.al * rn, 1, 0);

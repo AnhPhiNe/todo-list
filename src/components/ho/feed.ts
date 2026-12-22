@@ -13,7 +13,7 @@ export interface HoTask {
 
 /** Trang Tập trung: một chiếc thuyền (tối là đèn) lớn giữa hồ. */
 export interface HoTapTrung {
-  /** phần đã làm 0..1: buồm kéo tới đâu, đèn sáng tới đâu */
+  /** phần đã làm 0..1: đèn sáng tới đâu (thuyền luôn căng buồm) */
   qua: number;
   /** đang chạy (cảnh tiến lại gần một chút) */
   chay: boolean;
