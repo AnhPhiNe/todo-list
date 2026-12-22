@@ -21,6 +21,7 @@ import random
 import time
 from pathlib import Path
 
+from app.budget import MODEL_DEADLINE_S
 from app.config import get_settings
 from app.llm import RuleModel, make_model
 
@@ -135,7 +136,9 @@ async def main() -> None:
                 model = (
                     RuleModel() if model_name == "fake" else make_model(run_settings, model_name, responses=args.prod, retries=args.retries)
                 )
-                run = await run_case(model, case, settings.max_steps, ablate=args.ablate)
+                run = await run_case(
+                    model, case, settings.max_steps, ablate=args.ablate, time_limit=MODEL_DEADLINE_S if args.prod else None
+                )
                 run.trial = trial
                 if not (run.error and "Rate limit" in run.error) or attempt == args.retries:
                     return name, run

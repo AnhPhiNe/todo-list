@@ -21,6 +21,7 @@ import { ProposalCard } from './ProposalCard';
 import { ErrorNote, elapsedLabel } from './proposalParts';
 import '../../pages/assistant.css';
 import { Firefly } from './Firefly';
+import { OverLimitNote, isOverLimit } from './OverLimitNote';
 import { UserBubble } from './UserBubble';
 import { markAskedAssistant } from '../../lib/onboarding';
 
@@ -294,7 +295,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
   const outOfCredits = configured && Boolean(user) && left <= 0;
 
   const send = (raw: string) => {
-    if (!raw.trim() || busy || outOfCredits) return;
+    if (!raw.trim() || isOverLimit(raw) || busy || outOfCredits) return;
     markAskedAssistant(); // bước "Hỏi Trợ lý một câu" trong Bắt đầu với Nhịp
     setText('');
     void sendToAgent(raw);
@@ -420,6 +421,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
         </div>
       ) : (
         <div className="composer-wrap">
+          <OverLimitNote text={text} />
           <form
             className="composer"
             onSubmit={(e) => {
@@ -432,7 +434,6 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               ref={inputRef}
               rows={1}
               value={text}
-              maxLength={2000}
               placeholder="Hỏi Trợ lý, ví dụ: dời việc tối sang sáng mai…"
               aria-label="Câu hỏi cho Trợ lý"
               onChange={(e) => setText(e.target.value)}
@@ -452,7 +453,7 @@ export function AgentChat({ compact = false }: { compact?: boolean }) {
               <button
                 className="b w send-btn"
                 type="submit"
-                disabled={!text.trim()}
+                disabled={!text.trim() || isOverLimit(text)}
                 aria-label="Gửi"
                 title="Gửi (Enter)"
               >

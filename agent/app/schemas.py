@@ -281,7 +281,7 @@ class ChatTurn(BaseModel):
 
 class ChatRequest(BaseModel):
     request_id: UUID | None = None
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(min_length=1, max_length=4000)  # khớp MAX_MESSAGE của src/lib/agentClient.ts
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
     snapshot: Snapshot
     # App bản cũ (trước v29.3) còn gửi kèm ảnh: chỉ nhận để từ chối rõ ràng trước khi giữ chỗ lượt; không bao giờ tới mô hình.

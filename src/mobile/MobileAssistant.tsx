@@ -36,6 +36,7 @@ import { MemoryButton } from '../components/MemoryDialog';
 import { MIcon } from './MobileIcons';
 import './assistant.css';
 import { Firefly } from '../components/agent/Firefly';
+import { OverLimitNote, isOverLimit } from '../components/agent/OverLimitNote';
 import { UserBubble } from '../components/agent/UserBubble';
 import { markAskedAssistant } from '../lib/onboarding';
 
@@ -59,7 +60,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const openFeedback = useAuth((s) => s.openFeedbackModal);
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const pulse = useAssistantPulse(today);
 
@@ -73,7 +74,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
   const outOfCredits = configured && Boolean(user) && left <= 0;
 
   const send = (raw: string) => {
-    if (!raw.trim() || busy || outOfCredits) return;
+    if (!raw.trim() || isOverLimit(raw) || busy || outOfCredits) return;
     markAskedAssistant(); // bước "Hỏi Trợ lý một câu" trong Bắt đầu với Nhịp
     setText('');
     void sendToAgent(raw);
@@ -218,6 +219,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
               </div>
             ) : (
               <>
+                <OverLimitNote text={text} />
                 <form
                   className="m-ai-form"
                   onSubmit={(e) => {
@@ -225,11 +227,11 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                     send(text);
                   }}
                 >
-                  <input
+                  <textarea
                     data-tour="ask"
                     ref={inputRef}
+                    rows={1}
                     value={text}
-                    maxLength={2000}
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => {
                       if (isRealEnter(e) && !e.shiftKey) {
@@ -245,7 +247,7 @@ export function MobileAssistantContent({ isSheet }: { isSheet: boolean }) {
                       Dừng
                     </button>
                   ) : (
-                    <button type="submit" className="m-btn m-btn--primary" disabled={!text.trim()}>
+                    <button type="submit" className="m-btn m-btn--primary" disabled={!text.trim() || isOverLimit(text)}>
                       Gửi
                     </button>
                   )}

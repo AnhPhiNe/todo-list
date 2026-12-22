@@ -327,7 +327,8 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
     return c
 
 
-async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, ablate: str = "full") -> Run:
+async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, ablate: str = "full", time_limit: float | None = None) -> Run:
+    """Chạy một ca qua đúng đồ thị của máy chủ; `time_limit` là số giây được gọi mô hình, như một lượt thật."""
     graph = build_graph(
         model,
         max_steps=max_steps,
@@ -342,6 +343,7 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
         "ops": [],
         "steps": 0,
         "guard_notes": [],
+        "deadline": None if time_limit is None else time.monotonic() + time_limit,
     }
     t0 = time.perf_counter()
     try:

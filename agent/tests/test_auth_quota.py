@@ -169,6 +169,10 @@ async def test_chat_emits_quota_event_and_passes_hashed_ids(auth_app, snap, monk
         assert ticket.request_id == REQUEST_ID and used == 0 and not refund
         return QuotaInfo("free", 5, 1, 4)
 
+    async def fake_extend(*_a, **_kw):
+        return True
+
+    monkeypatch.setattr(main, "extend_turn", fake_extend)
     monkeypatch.setattr(main, "verify_user_token", fake_verify)
     monkeypatch.setattr(main, "reserve_turn", fake_reserve)
     monkeypatch.setattr(main, "settle_turn", fake_settle)

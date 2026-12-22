@@ -2,6 +2,8 @@
 
 Phiên bản đang dùng: `PROMPT_VERSION` trong [app/prompts.py](app/prompts.py). Mới nhất ở trên.
 
+- **v38**: chỉ ghi nhớ điều Nhịp làm theo được; đòi bỏ bước duyệt thì nói chưa làm được, không ghi nhớ (Luna từng đề xuất nhớ "tự áp đề xuất").
+- **v37**: lời nhắc cố định không đổi. Thêm hai dòng nhắc chỉ gửi khi cần: phản hồi trước bị cắt vì quá dài (làm tiếp phần còn thiếu), và sắp hết bước hay hết giờ (chốt câu trả lời, nói rõ phần chưa làm).
 - **v36**: nói rõ Nhịp không lưu biệt danh cho việc: nói chưa hỗ trợ, hỏi có muốn đổi tên, không tự đổi tên hay thêm việc.
 - **v35**: mã không còn đọc câu người dùng: bỏ chặn thêm việc tên gần giống, bỏ đối chiếu chữ số (giờ người dùng chọn, giờ của luật, chọn giữa việc cùng tên); việc cùng tên mang peer_ids nên thẻ để trống ô chọn. Khóa bằng tests/test_text_rules.py.
 - **v34**: gỡ Google Calendar (giờ bận Google, google_conflicts); kế hoạch tuần nhận trần tải tới cả ngày khi người dùng tự chọn ngày, ngày bận quá trần cứng thì đề xuất mang cờ over_capacity thay vì bị bỏ.

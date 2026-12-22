@@ -206,3 +206,26 @@ describe('buildExample', () => {
     expect(none.rows).toHaveLength(0);
   });
 });
+
+describe('Câu dài', () => {
+  it.each([
+    ['máy tính', () => <AgentChat />],
+    ['điện thoại', () => <MobileAssistantContent isSheet />],
+  ])('trên %s: nhận đủ 4.000 ký tự nhiều dòng; dài hơn thì báo rõ và không gửi', (_name, ui) => {
+    render(ui());
+    const box = screen.getByRole('textbox', { name: 'Câu hỏi cho Trợ lý' }) as HTMLTextAreaElement;
+    const send = screen.getByRole('button', { name: 'Gửi' });
+    fireEvent.change(box, { target: { value: 'x'.repeat(4001) } });
+    expect(box.value).toHaveLength(4001); // không lặng lẽ cắt phần cuối
+    expect(screen.getByRole('alert')).toHaveTextContent('4.001 ký tự');
+    expect(send).toBeDisabled();
+    fireEvent.submit(box.closest('form')!);
+    expect(sendToAgent).not.toHaveBeenCalled();
+
+    const timetable = `Thứ 2: Toán 7h\n${'y'.repeat(3900)}`;
+    fireEvent.change(box, { target: { value: timetable } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.submit(box.closest('form')!);
+    expect(sendToAgent).toHaveBeenCalledWith(timetable);
+  });
+});

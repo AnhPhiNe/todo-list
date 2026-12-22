@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     forwarded_allow_ips: str = "127.0.0.1"
     allow_local_paid_ai: bool = False
     max_model_input_bytes: int = Field(default=128_000, ge=4096, le=200_000)
-    max_model_output_tokens: int = Field(default=2500, ge=256, le=16_000)
+    # gồm cả phần suy luận; đủ cho một thời khóa biểu khoảng 20 môn trong một vòng gọi công cụ
+    max_model_output_tokens: int = Field(default=8000, ge=256, le=16_000)
     input_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     output_usd_per_million: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
     # Giá token đầu vào trúng bộ nhớ đệm; để trống thì tính như giá đầu vào đầy đủ.

@@ -63,6 +63,7 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
      - `OPENAI_MODEL` = `gpt-6-luna`
      - `OPENAI_BASE_URL` = cổng API tương thích OpenAI nếu dùng bên thứ ba *(để trống = gọi thẳng OpenAI)*. Cổng phải hỗ trợ Responses API, `reasoning_effort` và gọi công cụ; giá ở `INPUT/OUTPUT/CACHED_USD_PER_MILLION` đặt theo giá của bên đó.
      - `OPENAI_REASONING_EFFORT` = `high` *(mức đã chốt; `medium` nhanh hơn chút nhưng hỏi thừa nhiều hơn)*
+     - `MAX_STEPS` = `10` và `MAX_MODEL_OUTPUT_TOKENS` = `8000` *(hoặc xóa hai biến này để dùng mặc định; số nhỏ hơn làm yêu cầu dài bị ngắt)*
      - `SUPABASE_URL` = `https://veupiwccwwfwyyemwyio.supabase.co`
      - `ALLOWED_ORIGINS` = `https://<domain-vercel-cua-ban>.vercel.app`
      - `DEPLOYMENT` = `beta`

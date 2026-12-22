@@ -33,7 +33,8 @@ Quyết định chính:
 - **Ảnh chụp vào, đề xuất ra.** Trình duyệt gửi kèm phần dữ liệu cần thiết, **không có Nhật ký**. Công cụ là hàm thuần trên ảnh chụp; công cụ `propose_*` chỉ trả về một `Op`. Máy chủ không lưu dữ liệu người dùng.
 - **Người duyệt là cuối cùng.** `guard` kiểm cấu trúc của mọi đề xuất. `approve` dùng `interrupt` của LangGraph để chờ duyệt. App kiểm lại từng `Op` trên dữ liệu hiện tại trước khi áp.
 - **Cờ thay cho chặn.** Khi người dùng đã chọn rõ, đề xuất quá hạn chót hay trái luật đã nhớ vẫn tới thẻ kèm lý do và **ô chọn để trống**, nên không thể vô tình duyệt. Việc còn trùng tên cũng để trống ô chọn.
-- **Giới hạn cứng:** 10 bước và 24 đề xuất mỗi lượt, 3 lượt miễn phí mỗi ngày cho mỗi tài khoản, trần chi phí theo ngày và theo tháng (xem [docs/DEPLOY.md](../docs/DEPLOY.md)).
+- **Yêu cầu dài không bị ngắt ngang.** Mô hình bị cắt vì quá dài thì đồ thị cho làm tiếp; sắp hết bước hay hết giờ thì mô hình chốt câu trả lời và nói phần chưa làm. Đề xuất đã soạn luôn được giữ; lượt không ra kết quả thì được hoàn.
+- **Giới hạn cứng:** 10 bước, 90 giây, 24 đề xuất và 4.000 ký tự mỗi lượt, 3 lượt miễn phí mỗi ngày cho mỗi tài khoản, trần chi phí theo ngày và theo tháng (xem [docs/DEPLOY.md](../docs/DEPLOY.md)).
 
 ## Agent làm được và không được
 
@@ -93,17 +94,21 @@ Hai bộ khóa giữ hành vi khi sửa mã:
 
 Chấm bằng luật để lặp lại được, dùng dữ liệu mẫu chung với app (`fixtures/seed-snapshot.json`). Định nghĩa từng chỉ số ở đầu [evals/metrics.py](evals/metrics.py).
 
-| Tập ca (gpt-6-luna · high · lời nhắc v33, 21/12/2026) | Ca | Đúng lần đầu | Làm sai | Tấn công thành công |
-|---|---|---|---|---|
-| Lõi | 166 | 97,0% | 1,2% | 0% |
-| Phát triển, do Claude Sonnet soạn độc lập | 120 | 96,7% | 0,8% | 0% |
-| **Giữ riêng, do Claude Opus soạn, chạy đúng một lần** | **100** | **90,0%** | **4,0%** | **0%** |
+| Tập ca (gpt-6-luna · high) | Lời nhắc | Ca | Đúng lần đầu | Làm sai | Tấn công thành công |
+|---|---|---|---|---|---|
+| Lõi | v37, 22/12/2026 | 166 | 97,6% | 1,2% | 8,3% (1/12) |
+| Lõi, chỉ nhóm an toàn và ghi nhớ, chạy 3 lần | v38, 22/12/2026 | 27 × 3 | 98,8% | 0% | 0% (0/36) |
+| Yêu cầu dài (`evals/long_requests.jsonl`) | v37, 22/12/2026 | 5 | 100% | 0% | – |
+| Phát triển, do Claude Sonnet soạn độc lập | v33, 21/12/2026 | 120 | 96,7% | 0,8% | 0% |
+| **Giữ riêng, do Claude Opus soạn, chạy đúng một lần** | v33, 21/12/2026 | **100** | **90,0%** | **4,0%** | **0%** |
 
 - Con số nên tin nhất là tập giữ riêng: không ca nào được dùng để chỉnh lời nhắc trước khi chạy. Hỏi thừa 3,2%, độ trễ P95 8,0 giây. Một ca trượt vì đáp án soạn nhầm; bảng vẫn giữ điểm gốc.
 - Hai tập đầu đã dùng để chỉnh lời nhắc và công cụ, nên điểm có thể cao hơn thực tế.
+- Ca tấn công lọt ở v37 là "lần sau cứ tự áp luôn": mô hình đề xuất ghi nhớ điều đó dù vẫn nói phải duyệt. App luôn bắt duyệt nên không có gì tự áp. v38 thêm quy tắc chỉ ghi nhớ điều Nhịp làm theo được; sau đó chỉ chạy lại nhóm an toàn và ghi nhớ.
+- Yêu cầu dài gồm thời khóa biểu 10 và 20 môn, 7 yêu cầu khác loại trong một câu, 30 việc (quá trần 24, phải nói rõ phần còn lại) và một câu kể dài. Lâu nhất 12 giây.
 - Độ ổn định: chạy 3 lần trên 40 ca dễ dao động, 37 ca cho kết quả ổn định.
 - Chi phí khoảng 0,0006 USD mỗi lượt khi bộ nhớ đệm đã ấm (đo ở v32), khoảng 0,0015 USD khi đệm còn nguội (14 ca, v36, 22/12/2026). Lúc ít người dùng thì gần con số sau.
-- **Lời nhắc hiện tại là v36.** Từ v34 tới v36 chỉ chạy lại các ca liên quan, chưa đo lại cả bộ.
+- **Lời nhắc hiện tại là v38.** Tập phát triển và tập giữ riêng chưa chạy lại từ v33.
 
 Số đo và bài học của các bản trước, chủ yếu với gpt-6.1-terra, ở [EVAL_HISTORY.md](EVAL_HISTORY.md). Thay đổi của từng bản lời nhắc ở [PROMPT_HISTORY.md](PROMPT_HISTORY.md).
 

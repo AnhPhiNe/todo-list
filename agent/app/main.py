@@ -31,6 +31,7 @@ from sse_starlette.sse import EventSourceResponse
 from starlette.background import BackgroundTask
 
 from .budget import (
+    MODEL_DEADLINE_S,
     TURN_TIMEOUT_S,
     MeteredModel,
     TurnMeter,
@@ -402,6 +403,9 @@ def _turn_record(
         "steps": values.get("steps") or 0,
         "model_calls": meter.model_calls,
         "budget_stopped": meter.budget_stopped,
+        "cuts": values.get("cuts") or 0,
+        "timed_out": bool(values.get("timed_out")),
+        "unfinished": bool(values.get("unfinished")),
         "tools_called": stream.tools_used,
         "tool_errors": stream.tool_errors,
         "ops_proposed": len(values.get("ops") or []),
@@ -484,7 +488,11 @@ async def _run(
         cost = turn_micros(settings, meter)
         if ticket:
             settle_start = time.perf_counter()
-            await settle_turn(ticket, cost, False, settings, model_calls=meter.model_calls, usage=meter.usage)
+            # lượt dừng dở mà không có đề xuất nào: người dùng chưa nhận được gì nên hoàn lượt (SQL giữ trần số lần hoàn mỗi ngày)
+            refund = bool(state.values.get("unfinished")) and not state.values.get("ops")
+            updated = await settle_turn(ticket, cost, refund, settings, model_calls=meter.model_calls, usage=meter.usage)
+            if refund and updated:
+                yield _sse("quota", updated.to_dict())
             quota_ms += 1000 * (time.perf_counter() - settle_start)
             settled = True
         ms = stream.elapsed_ms()
@@ -639,6 +647,7 @@ async def chat(request: Request, body: ChatRequest):
         "steps": 0,
         "guard_notes": [],
         "decisions": None,
+        "deadline": time.monotonic() + MODEL_DEADLINE_S,
     }
     meter = TurnMeter(_extender(ticket, step_micros) if ticket else None)
     entered: list[bool] = [False]

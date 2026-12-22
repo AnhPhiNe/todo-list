@@ -22,6 +22,8 @@ from .telemetry import UsageBreakdown, extract_usage
 # Bù phần khung hội thoại/tool mà nhà cung cấp tự thêm vào nội dung JSON.
 PROVIDER_OVERHEAD_TOKENS = 4096
 TURN_TIMEOUT_S = 90
+# Dừng gọi model sớm hơn mốc trên để còn kịp kiểm lại và gửi phần đã soạn thay vì báo lỗi.
+MODEL_DEADLINE_S = 80
 # Dự trù một bước không được vượt phần này của trần ngày, để nhiều lượt chạy song song được.
 MAX_STEP_SHARE_OF_DAILY_CAP = Decimal("0.25")
 # Bị từ chối gia hạn vì chạm trần chi phí hoặc vì chủ dự án vừa tạm tắt AI: câu trả lời không khẳng định lý do nào.

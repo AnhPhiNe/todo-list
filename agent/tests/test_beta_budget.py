@@ -24,7 +24,7 @@ from app.telemetry import UsageBreakdown
 from tests.scripted_model import ScriptedModel
 
 REQUEST_ID = "397d6800-85af-483a-9430-a14926681fde"
-STEP = 177620  # (128000 + 4096) * 1,25 (giá ghi đệm, cao nhất) + 2500 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
+STEP = 205120  # (128000 + 4096) * 1,25 (giá ghi đệm, cao nhất) + 8000 * 5 micro-USD với giá 1 / 5 USD mỗi triệu token
 
 
 def _priced(**kw) -> Settings:
@@ -256,6 +256,7 @@ async def test_server_error_after_model_call_refunds_and_charges_unmeasured_step
 
 async def test_rejected_extension_stops_without_publishing_drafts(priced, ledger, snap):
     # RuleModel: get_tasks -> find_free_slots -> propose_schedule -> trả lời. Cho gia hạn 2 lần, lần thứ 3 bị từ chối.
+    # Người dùng chưa nhận được gì nên lượt được hoàn; chi phí vẫn ghi đủ.
     ledger.allow_extends = 2
     ticket = _ticket()
     graph = main.build_agent_graph(RuleModel())
@@ -268,7 +269,7 @@ async def test_rejected_extension_stops_without_publishing_drafts(priced, ledger
     assert final["text"] == BUDGET_STOP_TEXT and final["budget_stopped"] is True
     assert len(ledger.extends) == 3
     assert ledger.settles == [
-        {"request_id": REQUEST_ID, "used": 3 * STEP, "refund": False, "model_calls": 3, "usage": ledger.settles[0]["usage"]}
+        {"request_id": REQUEST_ID, "used": 3 * STEP, "refund": True, "model_calls": 3, "usage": ledger.settles[0]["usage"]}
     ]
     main._forget(graph, "t-stop")
 

@@ -15,6 +15,9 @@ function authHeaders(): Record<string, string> {
 }
 
 /** Lý do từ chối lượt mà máy chủ không kèm câu giải thích. */
+/** Số ký tự tối đa của một câu, khớp ChatRequest.message ở agent/app/schemas.py. */
+export const MAX_MESSAGE = 4000;
+
 const REFUSAL_FALLBACK: Record<string, string> = {
   trial_full: 'Hôm nay Trợ lý đã nhận đủ người dùng mới, mai bạn quay lại nhé. Phần còn lại của Nhịp vẫn dùng bình thường.',
   device_required: 'Trình duyệt chưa gửi được mã thiết bị nên chưa mở được lượt miễn phí. Hãy tải lại trang rồi thử lại.',
