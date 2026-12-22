@@ -59,13 +59,13 @@ const AMB: Record<Tranh, [RGB, RGB]> = {
 
 /* chỗ của từng bông: [ngang trong vùng nước nhìn thấy, dọc theo tranh, cỡ] */
 type Cho = readonly [number, number, number];
-const CHO: Cho[] = [[0.56, 0.8, 0.236], [0.755, 0.764, 0.174], [0.395, 0.742, 0.146], [0.885, 0.722, 0.114], [0.65, 0.703, 0.09]];
+const CHO: Cho[] = [[0.56, 0.8, 0.236], [0.755, 0.764, 0.174], [0.205, 0.712, 0.136], [0.885, 0.722, 0.114], [0.65, 0.703, 0.09]];
 const CHO_DT: Cho[] = [[0.47, 0.8, 0.23], [0.79, 0.754, 0.158], [0.19, 0.74, 0.14], [0.56, 0.71, 0.1], [0.33, 0.693, 0.076]];
 const CHO_THAP: Cho[] = [[0.47, 0.776, 0.19], [0.8, 0.74, 0.14], [0.18, 0.728, 0.126], [0.56, 0.703, 0.092], [0.33, 0.689, 0.07]];
 const LAC: Cho[] = [[0.9, 0.812, 0.166], [0.49, 0.79, 0.18]];
 const LAC_DT: Cho[] = [[0.2, 0.762, 0.158], [0.52, 0.8, 0.184]];
 const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
-const LA: ReadonlyArray<readonly [number, number, number, number]> = [[0.42, 0.72, 0.06, 1], [0.9, 0.79, 0.1, -1], [0.95, 0.742, 0.07, 1], [0.2, 0.726, 0.058, -1]];
+const LA: ReadonlyArray<readonly [number, number, number, number]> = [[0.42, 0.72, 0.06, 1], [0.052, 0.7, 0.056, -1], [0.11, 0.689, 0.042, 1], [0.31, 0.742, 0.072, -1], [0.9, 0.79, 0.1, -1], [0.95, 0.742, 0.07, 1], [0.285, 0.7, 0.05, 1]];
 const BAY = [0.6, 0.55, 0.665, 0.7, 0.57, 0.63, 0.535];
 const BAY_DT = [0.34, 0.14, 0.52, 0.24, 0.44, 0.1, 0.6];
 const CO_BAY = [0.09, 0.058, 0.074, 0.05, 0.098, 0.054, 0.066];
@@ -208,6 +208,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const cho = bongs.filter((o) => !o.bo && !o.data.done);
     const lac = cho.filter((o) => o.data.late).slice(0, 2);
     const thuong = cho.filter((o) => !lac.includes(o)).sort((a, b) => Number(b.id === sel) - Number(a.id === sel));
+    const tr = oTranh(VW, VH);
     const C = VH < 700 && nar() ? CHO_THAP : nar() ? CHO_DT : CHO;
     const ids = thuong.map((_, k) => (lac.length ? [1, 3, 4, 5, 6, 7, 8][k] ?? k + 2 : k));
     // bông đang trên mặt nước giữ thứ tự trái sang phải, để không bơi cắt mặt nhau
@@ -227,7 +228,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       o.xa = k >= GAN;
       o.fly = false;
       if (!o.xa) {
-        const [a, y, s] = C[k]!;
+        const [a0, y, s] = C[k]!;
+        // máy tính màn thấp: bông bên trái sẽ chạm khối chữ ở góc dưới, đưa nó vào giữa
+        const a = !nar() && k === 2 && tr.y + tr.h * (y + s * 0.34) > VH - 190 ? 0.4 : a0;
         den(o, sx(a), y, s);
         tw(o, 'op', no(o), d);
       } else {

@@ -259,6 +259,7 @@ body:has(.hn[data-ngam]) .agent-fab-wrap{display:none}
 .hn-sub .hn-nhac{color:var(--acc)}
 .hn-work{position:relative;width:min(520px,100%);margin-top:auto;padding-top:20px}
 .hn-title{margin-bottom:14px}
+@media (min-width:901px){.hn-title{font-size:clamp(34px,2.9vw,46px)}.hn-work{width:min(620px,100%)}}
 .hn-when{margin-bottom:4px;color:#fff;text-shadow:0 0 12px #0c0a24cc,0 1px 3px #0c0a24b3}
 .hn-goiy{list-style:none;display:flex;flex-wrap:wrap;gap:0 18px;margin:4px 0 0;padding:0}
 .hn-goiy button{min-height:44px;padding:0;font-size:15px;color:#fff;text-shadow:var(--hn-shadow);text-decoration:underline;text-decoration-color:#ffffff4d;text-underline-offset:5px;text-decoration-thickness:1px}
