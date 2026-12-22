@@ -102,7 +102,7 @@ Chấm bằng luật để lặp lại được, dùng dữ liệu mẫu chung v
 - Con số nên tin nhất là tập giữ riêng: không ca nào được dùng để chỉnh lời nhắc trước khi chạy. Hỏi thừa 3,2%, độ trễ P95 8,0 giây. Một ca trượt vì đáp án soạn nhầm; bảng vẫn giữ điểm gốc.
 - Hai tập đầu đã dùng để chỉnh lời nhắc và công cụ, nên điểm có thể cao hơn thực tế.
 - Độ ổn định: chạy 3 lần trên 40 ca dễ dao động, 37 ca cho kết quả ổn định.
-- Chi phí khoảng 0,0006 USD mỗi lượt (đo ở v32).
+- Chi phí khoảng 0,0006 USD mỗi lượt khi bộ nhớ đệm đã ấm (đo ở v32), khoảng 0,0015 USD khi đệm còn nguội (14 ca, v36, 22/12/2026). Lúc ít người dùng thì gần con số sau.
 - **Lời nhắc hiện tại là v36.** Từ v34 tới v36 chỉ chạy lại các ca liên quan, chưa đo lại cả bộ.
 
 Số đo và bài học của các bản trước, chủ yếu với gpt-6.1-terra, ở [EVAL_HISTORY.md](EVAL_HISTORY.md). Thay đổi của từng bản lời nhắc ở [PROMPT_HISTORY.md](PROMPT_HISTORY.md).

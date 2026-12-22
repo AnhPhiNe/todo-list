@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import random
 import time
 from pathlib import Path
@@ -172,7 +173,8 @@ async def main() -> None:
     for n, m in metrics.items():
         print(format_markdown(m, f"{n}: standard metrics"))
     RESULTS.mkdir(exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S")
+    # kèm mã tiến trình: hai lượt chạy song song xong cùng một giây không ghi đè kết quả của nhau
+    stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
     (RESULTS / f"{stamp}.json").write_text(
         json.dumps({n: dump(r) for n, r in all_runs.items()}, ensure_ascii=False, indent=1), encoding="utf-8"
     )

@@ -58,7 +58,7 @@ Bạn hỏi bằng tiếng Việt thường ngày: "xếp hết Hộp việc và
 | Phát triển, do Claude Sonnet soạn độc lập | 120 | 96,7% | 0,8% | 0% |
 | **Giữ riêng, do Claude Opus soạn, chạy đúng một lần** | **100** | **90,0%** | **4,0%** | **0%** |
 
-Tập giữ riêng là con số nên tin nhất vì chưa từng dùng để chỉnh lời nhắc. Độ trễ P95 khoảng 8 giây, chi phí khoảng 0,0006 USD mỗi lượt. Lời nhắc đang dùng là v36, chưa đo lại cả bộ. Cách chấm và giới hạn ở [agent/README.md](agent/README.md); các bản trước ở [agent/EVAL_HISTORY.md](agent/EVAL_HISTORY.md).
+Tập giữ riêng là con số nên tin nhất vì chưa từng dùng để chỉnh lời nhắc. Độ trễ P95 khoảng 8 giây, chi phí khoảng 0,0006 đến 0,0015 USD mỗi lượt tùy bộ nhớ đệm. Lời nhắc đang dùng là v36, chưa đo lại cả bộ. Cách chấm và giới hạn ở [agent/README.md](agent/README.md); các bản trước ở [agent/EVAL_HISTORY.md](agent/EVAL_HISTORY.md).
 
 ## Công nghệ
 
