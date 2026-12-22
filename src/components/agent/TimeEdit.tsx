@@ -6,6 +6,7 @@ import { isRealEnter } from '../../lib/keys';
 import { dateOf, dayLabel, startOf } from './proposalParts';
 
 const DAYS_AHEAD = 14;
+const DAI = [[15, '15 phút'], [30, '30 phút'], [60, '1 giờ'], [120, '2 giờ']] as const;
 const endClock = (s: string) => (/^24([:h.]?00?)?$/.test(s.trim()) ? 1440 : parseClockLoose(s));
 
 /** Đổi ngày và giờ của một mục ngay trên thẻ đề xuất. */
@@ -16,6 +17,7 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
   const [from, setFrom] = useState(fmtClock(first));
   const [to, setTo] = useState(fmtEndClock(first + length));
   const [toTouched, setToTouched] = useState(false);
+  const [dai, setDai] = useState(length);
   const [error, setError] = useState('');
   const now = today();
   const days = [...new Set([...Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(now, i)), dateOf(o)])].filter(Boolean).sort();
@@ -65,7 +67,7 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
           setError('');
           const start = parseClockLoose(next);
           // đổi giờ bắt đầu thì giữ độ dài, trừ khi đã tự gõ giờ kết thúc
-          if (!toTouched && start !== null && start + length <= 1440) setTo(fmtEndClock(start + length));
+          if (!toTouched && start !== null && start + dai <= 1440) setTo(fmtEndClock(start + dai));
         }}
       />
       <span aria-hidden="true">–</span>
@@ -85,6 +87,24 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
       <button type="button" className="u-btn u-btn--quiet" onClick={save}>
         Xong
       </button>
+      <div className="tro-dai" role="group" aria-label="Làm trong bao lâu">
+        {DAI.map(([phut, ten]) => (
+          <button
+            key={phut}
+            type="button"
+            aria-pressed={a !== null && b !== null && b - a === phut}
+            disabled={a !== null && a + phut > 1440}
+            onClick={() => {
+              setDai(phut);
+              setToTouched(false);
+              setError('');
+              if (a !== null) setTo(fmtEndClock(a + phut));
+            }}
+          >
+            {ten}
+          </button>
+        ))}
+      </div>
       {error && (
         <p role="alert" className="tro-why">
           {error}

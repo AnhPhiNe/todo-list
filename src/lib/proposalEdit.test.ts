@@ -2,7 +2,7 @@ import { decideProposal, reopenProposal, undoProposal } from './agentActions';
 import type { AgentOp } from './agentClient';
 import { reviewContext } from './agentOps';
 import { snapshotVersion } from './agentSnapshot';
-import { chosenOf, dropClash, editSlot, keepClash, nextFree, pickOps, quickProposal } from './proposalEdit';
+import { chosenOf, dropClash, editSlot, keepClash, nextFree, pickOps } from './proposalEdit';
 import { addDays, today } from './time';
 import { emptyData } from '../store/seed';
 import type { Task } from '../store/types';
@@ -117,15 +117,4 @@ describe('sau khi quyết', () => {
     pickOps(1, ['op-a'], true);
     expect(chosenOf(p()).size).toBe(1);
   });
-});
-
-it('xếp nhanh không cần AI: ra thẻ đề xuất, duyệt mới đổi lịch', () => {
-  show([task('a'), task('b')], []);
-  useAssistant.setState({ msgs: [] });
-  quickProposal();
-  expect(p().ops.length).toBeGreaterThan(0);
-  expect(useStore.getState().data.tasks.every((t) => t.status === 'inbox')).toBe(true);
-  const n = chosenOf(p()).size;
-  approve();
-  expect(p().results?.filter((r) => r.ok)).toHaveLength(n);
 });

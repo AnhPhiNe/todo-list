@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { SceneArt } from '../components/SceneArt';
+import { XepNhanhHost } from '../components/xep-nhanh/XepNhanh';
 import { LakeScene, hoTrang } from '../components/ho/LakeScene';
 import { SceneFx } from '../components/SceneFx';
 import { LakeRipple } from '../components/LakeRipple';
@@ -231,7 +232,8 @@ export function MobileShell() {
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}
         {!chao && !isToday && !pathname.startsWith('/tap-trung') && <div className="m-topfade" aria-hidden="true" />}
         {!coHo && <SceneFx canh={canh} variant="page" />}
-        {!chao && (
+        {/* trang Trợ lý tự có đầu trang, không lặp hàng tên app cho rộng chỗ */}
+        {!chao && !isAiPage && (
           <header className="m-head">
             <div className="m-head-logo">
               <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -246,11 +248,9 @@ export function MobileShell() {
                   <Icon name="canh" size={21} />
                 </button>
               )}
-              {!isAiPage && (
-                <button type="button" className="m-head-btn m-head-ai" aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
-                  <MIcon name="spark" size={21} />
-                </button>
-              )}
+              <button type="button" className="m-head-btn m-head-ai" aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
+                <MIcon name="spark" size={21} />
+              </button>
               <button ref={moreBtnRef} type="button" className="m-head-btn m-head-avatar" aria-label="Tài khoản và cài đặt" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
                 <Avatar name={displayName} src={profile?.avatarUrl ?? undefined} size={32} />
               </button>
@@ -409,6 +409,7 @@ export function MobileShell() {
       <AuthModal />
       <FeedbackModal />
       <MemoryDialog />
+      <XepNhanhHost />
     </div>
   );
 }

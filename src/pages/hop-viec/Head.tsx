@@ -3,6 +3,8 @@ import { Tabs } from '../../ui/Tabs';
 import { AVAIL_STEPS, staleTasks } from '../../lib/hopViec';
 import { fmtDuration } from '../../lib/time';
 import { useStore } from '../../store/store';
+import { moXepNhanh } from '../../components/xep-nhanh/mo';
+import { QUICK_PLAN_LABEL } from '../../lib/labels';
 import { HI } from './icons';
 import { MoreMenu, type MenuItem } from './Menu';
 import { NetStrip } from './NetStrip';
@@ -81,6 +83,12 @@ export function Head({ h, onManage }: Props) {
       <div className="hv-ttl">
         <h1>Hộp việc</h1>
         {xem === 'cho' && h.pending.length > 0 && <p className="hv-cau">{h.pending.length} việc chưa có giờ làm.</p>}
+        {xem === 'cho' && h.pending.length > 0 && !h.isSelecting && (
+          <button type="button" className="hv-xn" onClick={moXepNhanh}>
+            <HI name="cal" size={18} />
+            {QUICK_PLAN_LABEL}
+          </button>
+        )}
         <NetStrip />
       </div>
       <div className="hv-tabrow">

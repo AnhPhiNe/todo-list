@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { askAgent } from '../../lib/agentActions';
-import { autoPlan } from '../../lib/autoplan';
+import { moXepNhanh } from '../../components/xep-nhanh/mo';
 import {
   GRID_START,
   addMonths,
@@ -12,7 +12,6 @@ import {
   type Ev,
 } from '../../lib/calendar';
 import { flyToToday } from '../../lib/feedback';
-import { QUICK_PLAN_LABEL, SCHEDULE_LABEL } from '../../lib/labels';
 import {
   FREE_MIN,
   freeAt,
@@ -466,22 +465,12 @@ export function useLich() {
       }));
     },
 
-    /** Nhịp xếp giúp, hoặc xếp nhanh không cần Trợ lý. */
+    /** Nhờ Trợ lý xếp, hoặc mở bảng Xếp nhanh không cần Trợ lý. */
     askPlan: () =>
       askAgent('Xếp các việc chưa có giờ vào lịch mấy ngày tới giúp mình'),
     quickPlan: () => {
-      const fresh = useStore.getState().data.tasks;
-      const list = fresh.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.date !== undefined && t.start === undefined));
-      if (!list.length) {
-        useStore.getState().say('Mọi việc đã có giờ, không có gì cần xếp');
-        return;
-      }
-      const plan = autoPlan(list, fresh, { today: todayFn(), now: nowMinutes() });
       setBarExtra(null);
-      useStore.getState().change(`Nhịp đã xếp: ${plan.today} hôm nay, ${plan.tomorrow} ngày mai, ${plan.later} để sau`, (dd) => ({
-        ...dd,
-        tasks: dd.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)),
-      }));
+      moXepNhanh();
     },
     focus: (t: { title: string; duration: number; labelId: string }) => nav(`/tap-trung?task=${encodeURIComponent(t.title)}&min=${t.duration}&p=${t.labelId}`),
 

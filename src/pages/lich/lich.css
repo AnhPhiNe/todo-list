@@ -532,3 +532,6 @@ body.calDragging .hbar{display:none!important}
 @media (hover:none){.ti .ti-b:not(.txt){display:none}}
 @media (max-width:900px){.pg-lich.mob .trayTog svg.i{display:none}.pg-lich.mob .calTools .trayTog{color:#fff}}
 @media (max-width:374px){.pg-lich.mob .trayTog span{display:none}.pg-lich.mob .trayTog svg.i{display:block}}
+
+.ti-nhanh{flex:none;width:100%;min-height:44px;margin:4px 0 8px;gap:8px}
+.ti-nhanh svg.i{width:18px;height:18px}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { duongTranh, type Canh } from '../lib/canh';
+import type { Canh } from '../lib/canh';
 
 const giamChuyenDong = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Thời gian tranh cũ mờ đi khi đổi cảnh (khớp @keyframes saOut trong styles/canh.css). */
@@ -9,9 +9,9 @@ function Pic({ canh, hieu }: { canh: Canh; hieu?: 'in' | 'out' }) {
   return (
     <img
       className={'sa-pic' + (hieu ? ` sa-${hieu}` : '')}
-      src={duongTranh(canh, 1600)}
-      srcSet={`${duongTranh(canh, 900)} 900w, ${duongTranh(canh, 1600)} 1600w`}
-      sizes="100vw"
+      src={`/ho/${canh}.webp`}
+      srcSet={`/ho/${canh}-900.webp 900w, /ho/${canh}.webp 1600w`}
+      sizes="(max-width: 900px) 140vh, 100vw"
       alt=""
       decoding="async"
       draggable={false}
@@ -20,8 +20,8 @@ function Pic({ canh, hieu }: { canh: Canh; hieu?: 'in' | 'out' }) {
 }
 
 /**
- * Nền của trang Trợ lý (các trang khác dùng hồ động, components/ho): tranh của cảnh đang dùng (chỉ tải một tranh, 900 hoặc 1600 theo độ rộng màn)
- * và lớp phủ .sa-shade: tranh rõ ở trên, dịu dần xuống vùng nội dung.
+ * Nền của trang Trợ lý: cùng tranh hồ với các trang khác, bản tĩnh (hồ động ở components/ho); chỉ tải một cỡ theo độ rộng màn,
+ * và lớp phủ .sa-shade: tranh rõ ở trên, dịu dần xuống vùng nội dung. Màn mở đầu của Trợ lý (html[data-tro-mo]) để tranh sáng hẳn.
  * Đổi cảnh thì tranh mới hiện dần đè lên tranh cũ; bật giảm chuyển động thì đổi ngay, không hiệu ứng.
  */
 export function SceneArt({ canh }: { canh: Canh }) {

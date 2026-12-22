@@ -468,3 +468,7 @@ body:has(>.hv-ghost){cursor:grabbing}
 @media (min-width:375px) and (max-width:900px){.hv .hv-locbtn{width:auto;gap:5px;padding:0 6px;font-size:14.5px}.hv .hv-locbtn span{position:static;width:auto;height:auto;clip:auto;overflow:visible}}
 /* điện thoại: tên việc dài xuống tối đa hai dòng thay vì cụt giữa chừng */
 @media (max-width:900px){.hv-row:not(.hv-arow) .hv-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}}
+/* Xếp nhanh: nút có chữ cạnh tên trang */
+.hv-xn{display:inline-flex;align-items:center;align-self:center;gap:8px;min-height:44px;margin-left:auto;padding:0 14px;border:0;border-radius:12px;background:color-mix(in srgb,var(--scrim) 66%,#ffffff24);color:var(--ink);font:600 15px var(--sans);white-space:nowrap;cursor:pointer}
+@media (hover:hover){.hv-xn:hover{background:color-mix(in srgb,var(--scrim) 56%,#ffffff33)}}
+@media (max-width:900px){.hv-ttl .hv-xn{order:1}.hv-ttl .hv-cau,.hv-ttl .hv-net{order:2}.hv-ttl .hv-cau{flex:1 0 100%}}

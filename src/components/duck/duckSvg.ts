@@ -12,8 +12,9 @@ const DEFS = '<defs><radialGradient id="nd-fl" cx="40%" cy="28%" r="78%"><stop o
 const SC: Record<Canh, Tone> = {
  dawn:{L:'#ffc3d4',Lo:.35,D:'#b07aa0',Do:.18,sleepy:1},
  day:{L:'#fffbe6',Lo:.4,D:'#c89a52',Do:.12},
- sunset:{L:'#ffa864',Lo:.55,D:'#9a4a4a',Do:.25},
- night:{L:'#c2ccff',Lo:.3,D:'#1d2660',Do:.16},
+ // chiều và đêm giữ màu lông ban ngày: nhuộm cam, xanh thì lưng và đầu bị vệt
+ sunset:{L:'#fffbe6',Lo:.4,D:'#c89a52',Do:.12},
+ night:{L:'#fffbe6',Lo:.4,D:'#c89a52',Do:.12},
  rain:{L:'#cfdbe8',Lo:.3,D:'#3c4e62',Do:.3}};
 const RIP = (c: string) =>`<path class="rp r1" d="M12 47.6q19 2.6 38 0" stroke="${c}" stroke-width=".7" fill="none"/><path class="rp r2" d="M8 50q23 3.4 46 0" stroke="${c}" stroke-width=".6" fill="none"/><path class="rp r3" d="M15 52.6q16 2 32 0" stroke="${c}" stroke-width=".5" fill="none"/>`;
 function body(k: Canh, o: Tone): string {

@@ -6,9 +6,7 @@ import { snapshotVersion } from '../../lib/agentSnapshot';
 import { addDays, today } from '../../lib/time';
 import { useAssistant, type Msg } from '../../store/assistant';
 import { useStore } from '../../store/store';
-import type { Task } from '../../store/types';
 import { AgentChat } from './AgentChat';
-import { buildExample } from './previewExample';
 import { friendlyError, isConnectionError } from './agentErrors';
 
 vi.mock('../../lib/agentActions', async (orig) => ({
@@ -108,7 +106,7 @@ describe('Thẻ đề xuất mobile', () => {
     const oldCard = proposalMsg([add('o1', 'Soạn bài', 420)], { id: 10 });
     const newCard = proposalMsg([add('n1', 'Soạn bài', 420), add('n2', 'Đá banh', 1260)], { id: 12 });
     useAssistant.setState({ msgs: [oldCard, newCard] });
-    render(<AgentChat variant="sheet" />);
+    render(<MemoryRouter><AgentChat variant="sheet" /></MemoryRouter>);
     expect(screen.getAllByText('Có đề xuất mới hơn ở bên dưới.')).toHaveLength(1);
     // mỗi thẻ còn chờ có đúng một cặp nút duyệt
     expect(screen.getAllByRole('button', { name: 'Bỏ qua' })).toHaveLength(2);
@@ -127,15 +125,15 @@ describe('Thẻ đề xuất mobile', () => {
   it('ẩn nút Chat mới khi chưa có hội thoại và hiện thẻ gợi ý ở màn chào', () => {
     render(<AgentChat variant="mobile" />);
     expect(screen.queryByRole('button', { name: 'Chat mới' })).not.toBeInTheDocument();
-    expect(screen.getByText('Chuẩn bị cho ngày mai')).toBeInTheDocument();
+    expect(screen.getByText('Chuẩn bị ngày mai')).toBeInTheDocument();
   });
 
   it('thẻ nhập lịch điền câu mở đầu vào ô nhập chứ không gửi; thẻ thường gửi ngay', () => {
     render(<AgentChat variant="mobile" />);
-    fireEvent.click(screen.getByText('Nhập thời khóa biểu'));
+    fireEvent.click(screen.getByText('Gõ lịch học, lịch ca'));
     expect(sendToAgent).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' })).toHaveValue('Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ');
-    fireEvent.click(screen.getByText('Chuẩn bị cho ngày mai'));
+    expect(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' })).toHaveValue('Lịch của mình: thứ 2 và thứ 4 học Toán 7h đến 9h');
+    fireEvent.click(screen.getByText('Chuẩn bị ngày mai'));
     expect(sendToAgent).toHaveBeenCalledWith('Chuẩn bị cho ngày mai');
   });
 });
@@ -161,7 +159,7 @@ describe('Lỗi mất kết nối', () => {
     mount();
     expect(screen.getByText(/Chưa kết nối được với Trợ lý/)).toBeInTheDocument();
     expect(screen.queryByText(/máy chủ|lượt cũ/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xếp nhanh không cần AI' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xếp nhanh, không tốn lượt' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(sendToAgent).toHaveBeenCalledWith('Chuẩn bị cho ngày mai');
     expect(useAssistant.getState().msgs).toHaveLength(0);
@@ -169,11 +167,13 @@ describe('Lỗi mất kết nối', () => {
 });
 
 describe('Màn Bật Trợ lý', () => {
-  it('ví dụ trước, cam kết, nút bật, dữ liệu thu gọn trong details', () => {
+  it('giới thiệu ba điều kèm ví dụ, chạm vào mục nào hiện ví dụ mục đó; dữ liệu thu gọn trong details', () => {
     localStorage.removeItem(CONSENT_KEY);
     const { container } = render(<AgentChat />);
-    expect(screen.getByText(/^Ví dụ/)).toBeInTheDocument();
-    expect(screen.getByText('Bạn duyệt trước khi có gì thay đổi, và luôn hoàn tác được.')).toBeInTheDocument();
+    expect(screen.getByText('Mai 9h nộp hồ sơ, tối học guitar 1 tiếng')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhớ' }));
+    expect(screen.getByText('Từ giờ đừng xếp việc sau 21h')).toBeInTheDocument();
+    expect(screen.getByText('Bạn duyệt thì lịch mới đổi. Miễn phí 3 lượt mỗi ngày.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bật Trợ lý' })).toBeInTheDocument();
     const details = container.querySelector('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
@@ -181,27 +181,48 @@ describe('Màn Bật Trợ lý', () => {
   });
 });
 
-describe('buildExample', () => {
-  const task = (id: string, duration: number, extra: Partial<Task> = {}): Task => ({ id, title: `Việc ${id}`, labelId: 'x', duration, status: 'inbox', createdAt: '2026-11-23', ...extra });
-
-  it('xếp việc Hộp việc vào khung trống chiều nay', () => {
-    const ex = buildExample([task('a', 30), task('b', 60)], '2026-11-23', 600);
-    expect(ex.real).toBe(true);
-    expect(ex.headline).toBe('Mình có thể xếp 2 việc vào 14:00–15:30 chiều nay');
-    expect(ex.rows).toHaveLength(2);
+describe('Màn mở đầu', () => {
+  it('còn việc chưa có giờ: nút chính nhờ Trợ lý xếp', () => {
+    render(<AgentChat variant="mobile" />);
+    fireEvent.click(screen.getByRole('button', { name: /^Xếp giúp \d+ việc chưa có giờ$/ }));
+    expect(sendToAgent).toHaveBeenCalledWith('Xếp giúp mình các việc chưa có giờ');
   });
 
-  it('né việc đã xếp', () => {
-    const tasks = [task('a', 60), task('z', 120, { status: 'scheduled', date: '2026-11-23', start: 840 })];
-    const ex = buildExample(tasks, '2026-11-23', 600);
-    expect(ex.rows[0].time).toBe('16:00–17:00');
+  it('người mới chưa có việc nào: mời kể việc, không nhắc đi xếp việc', () => {
+    useStore.setState((s) => ({ data: { ...s.data, tasks: [] } }));
+    render(<AgentChat variant="mobile" />);
+    expect(screen.queryByRole('button', { name: /^Xếp giúp/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Kể việc cần làm' }));
+    expect(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' })).toHaveAttribute('placeholder', 'Ví dụ: ôn thi 2 tiếng, mua quà');
+    expect(sendToAgent).not.toHaveBeenCalled();
   });
 
-  it('chiều nay đã qua thì dùng chiều mai; không có việc thì ví dụ tĩnh', () => {
-    expect(buildExample([task('a', 30)], '2026-11-23', 1100).headline).toContain('chiều mai');
-    const none = buildExample([], '2026-11-23', 600);
-    expect(none.real).toBe(false);
-    expect(none.rows).toHaveLength(0);
+  it('Cách nhắn hiệu quả: xem từng mẹo, dùng thử thì điền câu vào ô nhắn chứ không gửi', () => {
+    render(<AgentChat />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem cách nhắn hiệu quả' }));
+    const dlg = screen.getByRole('dialog', { name: 'Cách nhắn hiệu quả' });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Mẹo tiếp' }));
+    expect(within(dlg).getByText('Nói rõ làm bao lâu')).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Dùng thử câu này' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' })).toHaveValue('Mai ôn thi từ 14h đến 16h');
+    expect(sendToAgent).not.toHaveBeenCalled();
+  });
+});
+
+describe('Độ dài trên thẻ đề xuất', () => {
+  it('hiện độ dài dưới tên việc; bấm 2 giờ thì giờ kết thúc tự đổi', () => {
+    const d = addDays(today(), 1);
+    const add: AgentOp = { id: 'g', type: 'add_task', args: { title: 'Học guitar', date: d, start: 1140, duration: 60 }, preview: 'Thêm Học guitar', risk: 'low' };
+    useAssistant.setState({ msgs: [proposalMsg([add])] });
+    render(<AgentChat variant="mobile" />);
+    expect(screen.getByText(/^1 giờ/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Đổi giờ Học guitar/ }));
+    expect(screen.getByRole('button', { name: '1 giờ' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '2 giờ' }));
+    expect(screen.getByRole('textbox', { name: 'Kết thúc' })).toHaveValue('21:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
+    expect(useAssistant.getState().msgs[0].proposal!.ops[0].args.duration).toBe(120);
   });
 });
 

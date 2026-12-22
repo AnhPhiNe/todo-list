@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   barChart,
@@ -30,11 +30,13 @@ import {
   type Period,
   type RecapKind,
 } from '../lib/recap';
+import { doneKey } from '../lib/hopViec';
 import { longestStreak, streak, worstDay } from '../lib/habits';
 import { buildSeries, minutesByDay } from '../lib/stats';
 import { fmtClock, fmtDayMonth, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
+import { mungMotLan } from '../ui/anMung';
 import type { AppData } from '../store/types';
 import { Bars, Dot, IC, SecHead, readOf } from './recap/parts';
 import { HabitWeekdays } from './StatsHabits';
@@ -92,6 +94,13 @@ export function StatsPage() {
     );
   const p = useMemo(() => periodOf(kind, today, off), [kind, today, off]);
   const noData = earliest === null;
+  // mở tổng kết tuần này: mỗi ngày có việc đã xong là một chiếc đèn (ban ngày là chim)
+  const ngayCoViec = useMemo(() => (kind === 'tuan' && off === 0 ? new Set(tasksDoneIn(data.tasks, p).map((t) => doneKey(t))).size : 0), [data.tasks, kind, off, p]);
+  useEffect(() => {
+    if (!ngayCoViec) return;
+    const id = setTimeout(() => mungMotLan('tuan', ngayCoViec), 700);
+    return () => clearTimeout(id);
+  }, [ngayCoViec]);
 
   return (
     <div className="v2pg pg-stats">

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { askAgent } from '../../lib/agentActions';
-import { autoPlan } from '../../lib/autoplan';
 import { applyFilter, doneGroups, groupInbox, hasFilter, NO_FILTER, pendingTasks, todayLoad, type HopFilter } from '../../lib/hopViec';
-import { QUICK_PLAN_LABEL } from '../../lib/labels';
 import { useClock } from '../../lib/useClock';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { nowMinutes, today as todayNow } from '../../lib/time';

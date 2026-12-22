@@ -1,11 +1,9 @@
 import type { AgentOp } from './agentClient';
 import { applyOps, prospectiveLoad, reviewContext } from './agentOps';
-import { snapshotVersion } from './agentSnapshot';
-import { autoPlan } from './autoplan';
 import { ceil15 } from './schedule';
-import { addDays, fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
-import { extendRepeatingTasks, recurrenceConflicts } from '../store/repeat';
-import { DAY_CODES, MAX_MEMORIES, type AppData } from '../store/types';
+import { fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
+import { recurrenceConflicts } from '../store/repeat';
+import { DAY_CODES, type AppData } from '../store/types';
 import { useAssistant, type Proposal } from '../store/assistant';
 import { useStore } from '../store/store';
 import { initialChoice } from '../components/agent/proposalParts';
@@ -166,40 +164,4 @@ export function keepClash(msgId: number, opId: string): void {
 
 export function dropClash(msgId: number, opId: string): void {
   patchProposal(msgId, (p) => ({ ...p, picked: without(chosenOf(p), [opId]), settled: add(p.settled ?? [], [opId]) }));
-}
-
-/* ---------- xếp nhanh, không dùng AI ---------- */
-
-export const QUICK_NOTE = 'Xếp nhanh, không dùng AI';
-
-/** Xếp việc trong Hộp việc vào giờ trống bằng thuật toán có sẵn, hiện thành thẻ đề xuất để người dùng duyệt như thường. */
-export function quickProposal(): void {
-  const data = useStore.getState().data;
-  const day = today();
-  const inbox = data.tasks.filter((t) => t.status === 'inbox' || (t.status === 'scheduled' && t.date !== undefined && t.date >= day && t.start === undefined));
-  const world = extendRepeatingTasks(data, day, addDays(day, 1)).tasks;
-  const plan = autoPlan(inbox, world, { today: day, now: nowMinutes() });
-  const ops = inbox.flatMap((t): AgentOp[] => {
-    const at = plan.patches.get(t.id);
-    if (at?.date === undefined || at.start === undefined) return [];
-    const base: AgentOp = {
-      id: `nhanh-${t.id}`, type: 'schedule', risk: 'low', preview: `Xếp “${t.title}”`,
-      args: { task_id: t.id, title: t.title, duration: t.duration, ...(t.date ? { original_date: t.date } : {}) },
-    };
-    return [withSlot(data, base, [], { date: at.date, start: at.start, end: at.start + t.duration })];
-  });
-  const st = useAssistant.getState();
-  st.forgetPrev();
-  if (!ops.length) {
-    st.push({ role: 'assistant', text: inbox.length ? 'Hôm nay và ngày mai không còn chỗ trống phù hợp.' : 'Mọi việc của bạn đã có giờ.', steps: [], note: QUICK_NOTE });
-    return;
-  }
-  st.push({
-    role: 'assistant', text: '', steps: [], note: QUICK_NOTE,
-    proposal: {
-      threadId: '', ops, state: 'pending',
-      version: snapshotVersion(data.tasks, data.memories.slice(0, MAX_MEMORIES), data.taskSeries),
-      contexts: Object.fromEntries(ops.map((o) => [o.id, reviewContext(data, o)])),
-    },
-  });
 }

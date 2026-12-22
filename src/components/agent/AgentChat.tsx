@@ -6,15 +6,18 @@ import { warmAgent } from '../../lib/agentClient';
 import { unscheduledTasks } from '../../lib/agentViews';
 import { isRealEnter } from '../../lib/keys';
 import { markAskedAssistant } from '../../lib/onboarding';
-import { quickProposal } from '../../lib/proposalEdit';
 import { fmtClock, toIso, today } from '../../lib/time';
 import { nextFrame } from '../../lib/tokenBuffer';
 import { useAssistant, type Msg } from '../../store/assistant';
 import { dailyLimit, remainingCredits, turnsLine, useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
+import { moXepNhanh } from '../xep-nhanh/mo';
+import { anMung } from '../../ui/anMung';
 import { EnableAssistant, SignInAssistant } from './AssistantIntro';
 import { errorText, retryAgent } from './agentErrors';
 import { parseChoices } from './choices';
+import { MeoNhan } from './MeoNhan';
+import { DoanThuyen, LoiChao } from './MoDau';
 import { OverLimitNote, isOverLimit } from './OverLimitNote';
 import { DecideButtons, ProposalCard, isOpen } from './ProposalCard';
 import { dayLabel } from './proposalParts';
@@ -25,28 +28,21 @@ import './tro-ly.css';
 /** page: trang Trợ lý trên máy tính; panel: khung bên phải; mobile: trang trên điện thoại; sheet: bảng trượt trên điện thoại. */
 export type ChatVariant = 'page' | 'panel' | 'mobile' | 'sheet';
 
+/** Câu mẫu trong ô nhắn, tự đổi ở màn mở đầu để người dùng thấy nhắn được những gì. */
+const MAU = ['Ví dụ: mai 9h nộp hồ sơ', 'Ví dụ: dời việc sang mai', 'Ví dụ: tìm 2 tiếng ôn thi', 'Ví dụ: đừng xếp sau 21h'];
+const MAU_MS = 3800;
+const CAU_KE = 'Ví dụ: ôn thi 2 tiếng, mua quà';
 /** Vịt vẫy cánh trong chừng này sau khi duyệt xong. */
 const HAPPY_MS = 4000;
 const UNDO_NEW_MS = 8000;
 /** Cách đáy bao nhiêu px thì vẫn coi là đang ở cuối cuộc trò chuyện. */
 const NEAR_BOTTOM = 80;
 
-interface Suggestion {
-  title: string;
-  sub: string;
-  prompt: string;
-  /** câu cần viết tiếp: điền vào ô nhập thay vì gửi ngay */
-  fill?: boolean;
-}
-
-function suggestions(waiting: number): Suggestion[] {
-  return [
-    ...(waiting ? [{ title: 'Xếp Hộp việc vào giờ trống', sub: `${waiting} việc chưa có giờ`, prompt: 'Xếp giúp mình các việc trong Hộp việc vào giờ trống mấy ngày tới' }] : []),
-    { title: 'Chuẩn bị cho ngày mai', sub: 'Xem lịch và việc cần xếp sớm', prompt: 'Chuẩn bị cho ngày mai' },
-    { title: 'Nhập thời khóa biểu', sub: 'Dán lịch học hoặc lịch ca, Nhịp tạo lịch lặp', prompt: 'Thêm lịch lặp hằng tuần từ tuần sau, nhắc trước 10 phút: ', fill: true },
-    { title: 'Thêm việc bằng một câu', sub: '“Gọi nha sĩ thứ 6 lúc 9h”', prompt: 'Gọi nha sĩ thứ 6 lúc 9h', fill: true },
-  ];
-}
+/** Mở bảng Xếp nhanh; khung nổi đóng trước để không chồng hai bảng. */
+const xepNhanh = () => {
+  useAssistant.getState().setPanel(false);
+  moXepNhanh();
+};
 
 /** Trợ lý đang làm gì, nói bằng chữ thường. */
 function thinkingLabel(m: Msg): string {
@@ -132,6 +128,30 @@ function useJustDone(last: Msg | undefined): boolean {
   return left > 0;
 }
 
+/** Câu mẫu đang hiện; đứng yên khi ô nhắn đang được dùng. */
+function useCauMau(chay: boolean): string {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!chay) return;
+    const id = setInterval(() => {
+      if (!document.activeElement?.matches('.tro textarea')) setI((x) => (x + 1) % MAU.length);
+    }, MAU_MS);
+    return () => clearInterval(id);
+  }, [chay]);
+  return MAU[i]!;
+}
+
+/** Màn mở đầu của trang Trợ lý: báo cho tranh nền (SceneArt) để cảnh sáng lên. */
+function useMoCanh(kieu: '' | 'chao' | 'gioi-thieu') {
+  useLayoutEffect(() => {
+    if (!kieu) return;
+    document.documentElement.dataset.troMo = kieu;
+    return () => {
+      delete document.documentElement.dataset.troMo;
+    };
+  }, [kieu]);
+}
+
 export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
   const [consent, setConsent] = useState(hasConsent);
   const msgs = useAssistant((s) => s.msgs);
@@ -155,6 +175,13 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
   const deciding = ready && !busy && isOpen(newest) ? newest : undefined;
   const choices = !busy && !out && last?.role === 'assistant' && !last.error && !last.proposal ? parseChoices(last.text) : null;
   const happy = useJustDone(last);
+  const trang = variant === 'page' || variant === 'mobile';
+  const opening = ready && !out && !busy && msgs.length === 0;
+  const canh = trang && (opening || !ready);
+  useMoCanh(!canh ? '' : ready ? 'chao' : 'gioi-thieu');
+  const [meo, setMeo] = useState(false);
+  const [ke, setKe] = useState('');
+  const mau = useCauMau(opening && !draft);
   const keyboard = useKeyboardOpen(variant === 'mobile');
   const onScroll = useFollow(listRef, msgs);
 
@@ -170,6 +197,13 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
     }
     wasBusy.current = busy;
   }, [busy, variant]);
+
+  // duyệt xong: chiều tối thả đèn trời theo số việc vừa thêm, bay phía sau cuộc trò chuyện
+  const duyetLuc = last?.proposal?.state === 'applied' ? (last.proposal.decidedAt ?? 0) : 0;
+  useEffect(() => {
+    if (!trang || Date.now() - duyetLuc > 1500) return;
+    anMung(useAssistant.getState().msgs.at(-1)?.proposal?.results?.filter((r) => r.ok).length ?? 0, { sau: true });
+  }, [duyetLuc, trang]);
 
   // ô nhập cao theo chữ
   useLayoutEffect(() => {
@@ -189,17 +223,19 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
     setDraft('');
     send(draft);
   };
-  const pick = (s: Suggestion) => {
-    if (!s.fill) return send(s.prompt);
-    setDraft(s.prompt);
+  /** Điền câu vào ô nhắn để người dùng viết tiếp; `moi`: câu mẫu mờ hiện khi ô trống. */
+  const fill = (text: string, moi?: string) => {
+    if (moi) setKe(moi);
+    setDraft(text);
     requestAnimationFrame(() => {
       inputRef.current?.focus();
-      inputRef.current?.setSelectionRange(s.prompt.length, s.prompt.length);
+      inputRef.current?.setSelectionRange(text.length, text.length);
     });
   };
 
   return (
-    <div className={`tro pg-ai tro--${variant}${keyboard ? ' is-typing' : ''}`}>
+    <div className={`tro pg-ai tro--${variant}${keyboard ? ' is-typing' : ''}${canh ? ' tro--mo' : ''}`}>
+      {canh && <DoanThuyen viec={ready ? waiting : 0} />}
       <Head variant={variant} ready={ready} />
       {!ready ? (
         <div className="tro-list">
@@ -225,17 +261,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
                 out ? (
                   <OutOfTurns />
                 ) : (
-                  <div className="tro-start">
-                    <h2>Hôm nay mình giúp gì?</h2>
-                    <div className="tro-ideas">
-                      {suggestions(waiting).map((s) => (
-                        <button key={s.title} type="button" onClick={() => pick(s)}>
-                          <b>{s.title}</b>
-                          <small>{s.sub}</small>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <LoiChao waiting={waiting} gui={send} dien={fill} keViec={() => fill('', CAU_KE)} xemMeo={() => setMeo(true)} />
                 )
               ) : (
                 <>
@@ -264,8 +290,8 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
             </div>
           </div>
           <div className="tro-dock">
-            {!busy && (
-              <div className={'tro-shore' + (msgs.length || deciding ? '' : ' swim')}>
+            {!busy && !(canh && opening) && (
+              <div className={'tro-shore' + (msgs.length || deciding ? '' : ' swim') + (deciding ? ' co-duyet' : '')}>
                 <Duck state={happy ? 'done' : 'idle'} size={60} className={out ? 'sleepy' : undefined} />
                 {deciding && <DecideButtons m={deciding} />}
               </div>
@@ -285,7 +311,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
                     ref={inputRef}
                     rows={1}
                     value={draft}
-                    placeholder="Ví dụ: mai 9h họp nhóm"
+                    placeholder={opening ? ke || mau : 'Ví dụ: mai 9h nộp hồ sơ'}
                     aria-label="Nhắn Trợ lý"
                     enterKeyHint="send"
                     onChange={(e) => setDraft(e.target.value)}
@@ -311,6 +337,14 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
             )}
             {variant === 'page' && <p className="tro-private">Nhật ký không bao giờ được gửi cho AI.</p>}
           </div>
+          <MeoNhan
+            open={meo}
+            onClose={() => setMeo(false)}
+            onDung={(cau) => {
+              setMeo(false);
+              fill(cau);
+            }}
+          />
         </>
       )}
     </div>
@@ -396,8 +430,8 @@ function OutOfTurns({ small = false }: { small?: boolean }) {
       <h2>{limit ? `Bạn đã dùng hết ${limit} lượt hôm nay` : 'Bạn đã dùng hết lượt'}</h2>
       <p>{limit ? 'Lượt mới có lúc 0 giờ. ' : ''}Trong lúc chờ, Xếp nhanh vẫn tìm giờ trống cho việc của bạn, không giới hạn.</p>
       <div className="tro-start-acts">
-        <button type="button" className="u-btn u-btn--primary" onClick={quickProposal}>
-          Xếp nhanh không cần AI
+        <button type="button" className="u-btn u-btn--primary" onClick={xepNhanh}>
+          Xếp nhanh, không tốn lượt
         </button>
         <Link to="/goi" className="tro-link" onClick={() => useAssistant.getState().setPanel(false)}>
           Xin thêm lượt
@@ -431,8 +465,8 @@ const Answer = memo(function Answer({ m, text, canRetry, out, inline }: { m: Msg
               <button type="button" className="tro-link" onClick={() => retryAgent(m.id)}>
                 Thử lại
               </button>
-              <button type="button" className="tro-link" onClick={quickProposal}>
-                Xếp nhanh không cần AI
+              <button type="button" className="tro-link" onClick={xepNhanh}>
+                Xếp nhanh, không tốn lượt
               </button>
             </div>
           )}

@@ -7,6 +7,7 @@ import { analyticsBeforeSend } from './lib/analytics';
 import { initInstallPrompt } from './lib/install';
 import { preventIosInputZoom } from './lib/iosInputZoom';
 import { registerServiceWorker } from './lib/pwa';
+import { ganAnMung } from './ui/anMung';
 import { ganHieuUng } from './ui/hieuUng';
 import { applyResetParam } from './store/store';
 import './styles/khung.css';
@@ -23,6 +24,7 @@ preventIosInputZoom();
 registerServiceWorker();
 initInstallPrompt();
 ganHieuUng();
+ganAnMung();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

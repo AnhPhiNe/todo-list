@@ -33,9 +33,14 @@ export function artBox(w: number, h: number, variant: FxVariant): { width: numbe
     const width = height * 1.6;
     return { width, height, left: (w - width) * (compact ? 0.918 : 0.9), top: compact ? 0 : -h * 0.1 };
   }
+  if (narrow) {
+    // phóng tranh để đảo và nhà nằm trên mặt nước, chỗ vịt con bơi (cùng số với .sa-pic trong canh.css)
+    const height = Math.max(h * (h <= 700 ? 1.6 : 1.26), w / 1.6);
+    const width = height * 1.6;
+    return { width, height, left: (w - width) * 0.84, top: h - height };
+  }
   const width = Math.max(w, h * 1.6);
   const height = width / 1.6;
-  if (narrow) return { width, height, left: (w - width) * 0.86, top: h - height };
   return { width, height, left: (w - width) * 0.88, top: (h - height) * 0.5 };
 }
 

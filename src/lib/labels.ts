@@ -12,7 +12,7 @@ export const UNSCHEDULED_TITLE = 'Chưa xếp giờ';
 /** Nút đưa một việc vào hôm nay (động từ, không phải nhãn trạng thái). */
 export const TODAY_ACTION = 'Làm hôm nay';
 /** Nút xếp nhanh bằng thuật toán khi Trợ lý không trả lời. */
-export const QUICK_PLAN_LABEL = 'Xếp nhanh (không cần Trợ lý)';
+export const QUICK_PLAN_LABEL = 'Xếp nhanh';
 
 /**
  * Trang tự hiện số việc chưa xếp giờ (tiêu đề Hộp việc, nhịp trong ngày ở Trợ lý).

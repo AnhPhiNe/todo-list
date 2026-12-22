@@ -436,6 +436,11 @@ export function TrayList({ L }: { L: Lich }) {
   }, [tray.length]);
   if (!tray.length) return <p className="emptyTray">Mọi việc đã có giờ. Mặt hồ phẳng lặng.</p>;
   return (
+    <>
+    <button type="button" className="u-btn u-btn--quiet ti-nhanh" onClick={() => { api.setSheet(null); api.quickPlan(); }}>
+      <Icon name="clock" />
+      Xếp nhanh {tray.length} việc
+    </button>
     <ul ref={listRef} className={'trayList' + (more ? ' more' : '')}>
       {tray.map((t) => (
         <li
@@ -466,6 +471,7 @@ export function TrayList({ L }: { L: Lich }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 

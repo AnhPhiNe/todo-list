@@ -1,0 +1,121 @@
+import { useEffect, useRef, useState } from 'react';
+import { Duck } from '../duck/Duck';
+import { useStore } from '../../store/store';
+import { useCanh } from '../../lib/useCanh';
+import type { Canh } from '../../lib/canh';
+
+const CHAO: Record<Canh, string> = { dawn: 'Chào buổi sáng', day: 'Chào buổi trưa', sunset: 'Chào buổi chiều', night: 'Chào buổi tối', rain: 'Chào ngày mưa' };
+export const CAU_XEP = 'Xếp giúp mình các việc chưa có giờ';
+export const CAU_LICH = 'Lịch của mình: thứ 2 và thứ 4 học Toán 7h đến 9h';
+
+/** Lời chào và các nút của màn mở đầu. `dien`: điền sẵn câu vào ô nhắn để viết tiếp; `gui`: gửi ngay. */
+export function LoiChao({ waiting, gui, dien, keViec, xemMeo }: { waiting: number; gui: (s: string) => void; dien: (s: string) => void; keViec: () => void; xemMeo: () => void }) {
+  const canh = useCanh();
+  const chuaCoGi = useStore((s) => s.data.tasks.length === 0);
+  const maiNut = (chinh: boolean) => (
+    <button type="button" className={`u-btn ${chinh ? 'u-btn--primary' : 'u-btn--quiet'}`} onClick={() => gui('Chuẩn bị cho ngày mai')}>
+      Chuẩn bị ngày mai
+    </button>
+  );
+  const lichNut = (
+    <button type="button" className="u-btn u-btn--quiet" onClick={() => dien(CAU_LICH)}>
+      Gõ lịch học, lịch ca
+    </button>
+  );
+  return (
+    <div className="tro-mo">
+      <h2>{CHAO[canh]}</h2>
+      <p>{chuaCoGi ? 'Kể vài việc cần làm, Nhịp chia giờ giúp bạn' : 'Nhắn một câu, Nhịp lo phần xếp lịch'}</p>
+      <button type="button" className="tro-link tro-mo-meo" onClick={xemMeo}>
+        Xem cách nhắn hiệu quả
+      </button>
+      <div className="tro-mo-nut">
+        {chuaCoGi ? (
+          <>
+            <button type="button" className="u-btn u-btn--primary" onClick={keViec}>
+              Kể việc cần làm
+            </button>
+            {lichNut}
+          </>
+        ) : waiting ? (
+          <>
+            <button type="button" className="u-btn u-btn--primary" onClick={() => gui(CAU_XEP)}>
+              Xếp giúp {waiting} việc chưa có giờ
+            </button>
+            {maiNut(false)}
+            {lichNut}
+          </>
+        ) : (
+          <>
+            {maiNut(true)}
+            <button type="button" className="u-btn u-btn--quiet" onClick={keViec}>
+              Thêm việc
+            </button>
+            {lichNut}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const RA_KHOI_MS = 3000;
+const VUI_MS = 2600;
+/* đèn trời cảnh đêm: [ngang %, bề rộng, số giây bay hết trời, đã bay được bao nhiêu]; chiếc nhỏ ở xa nên bay chậm */
+const DEN = [[76, 34, 34, 0.4], [88, 24, 42, 0.62], [40, 17, 50, 0.72], [72, 13, 58, 0.2], [20, 12, 60, 0.5], [52, 9, 70, 0.86], [90, 10, 66, 0.3], [8, 8, 74, 0.78], [33, 8, 72, 0.12]] as const;
+const LAP_LANH = Array.from({ length: 16 }, (_, i) => ({ left: `${(i * 37 + 11) % 96}%`, top: `${57 + ((i * 13) % 30)}%`, width: 7 + (i % 4) * 5, animationDelay: `${-i * 0.61}s` }));
+
+/** Vịt con dắt đoàn thuyền, mỗi thuyền là một việc chưa có giờ (tối đa 3). Việc vừa được xếp thì thuyền ra khơi. */
+export function DoanThuyen({ viec }: { viec: number }) {
+  const canh = useCanh();
+  const so = Math.min(3, viec);
+  const [hien, setHien] = useState(so);
+  const [vui, setVui] = useState(false);
+  const di = so < hien;
+  useEffect(() => {
+    if (so === hien) return;
+    const id = setTimeout(() => setHien(so), so < hien ? RA_KHOI_MS : 0);
+    return () => clearTimeout(id);
+  }, [so, hien]);
+  const hen = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(hen.current), []);
+  return (
+    <div className="tro-canh" aria-hidden="true">
+      <div className="tro-lap">
+        {LAP_LANH.map((s) => (
+          <i key={s.left} style={s} />
+        ))}
+      </div>
+      {canh === 'night' && (
+        <div className="troi">
+          {DEN.map(([x, w, t, d]) => (
+            <span key={x} style={{ left: `${x}%`, ['--w' as string]: `${w}px`, animationDuration: `${t}s`, animationDelay: `${-t * d}s` }} />
+          ))}
+        </div>
+      )}
+      <div className={'tro-doan' + (di ? ' di' : '')}>
+        {hien > 0 && (
+          <svg className="tro-day" viewBox="0 0 100 18" preserveAspectRatio="none">
+            <path d="M8 9Q34 17 62 6" vectorEffect="non-scaling-stroke" />
+          </svg>
+        )}
+        {Array.from({ length: hien }, (_, i) => (
+          <div key={i} className="tro-thuyen">
+            <i />
+            <i />
+          </div>
+        ))}
+        <span
+          className="tro-vit"
+          onClick={() => {
+            setVui(true);
+            clearTimeout(hen.current);
+            hen.current = setTimeout(() => setVui(false), VUI_MS);
+          }}
+        >
+          <Duck state={vui ? 'done' : 'idle'} size={136} />
+        </span>
+      </div>
+    </div>
+  );
+}

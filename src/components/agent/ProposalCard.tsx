@@ -6,7 +6,7 @@ import { APPLIED_TOAST, canUndoProposal, decideProposal, reopenProposal, undoPro
 import { selectionConflict } from '../../lib/agentOps';
 import { snapshotVersion } from '../../lib/agentSnapshot';
 import { canEditTime, chosenOf, dropClash, durationOf, editSlot, keepClash, nextFree, othersOf, pickOps } from '../../lib/proposalEdit';
-import { fmtClock, fmtEndClock } from '../../lib/time';
+import { fmtClock, fmtDuration, fmtEndClock } from '../../lib/time';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { MAX_MEMORIES } from '../../store/types';
@@ -90,7 +90,7 @@ function ClashRow({ msgId, p, o }: { msgId: number; p: Proposal; o: AgentOp }) {
       ))}
       <div>
         {free !== null && (
-          <button type="button" className="u-btn u-btn--quiet" onClick={() => editSlot(msgId, o.id, { date: dateOf(o), start: free, end: free + (durationOf(o) ?? 30) })}>
+          <button type="button" className="u-btn u-btn--primary" onClick={() => editSlot(msgId, o.id, { date: dateOf(o), start: free, end: free + (durationOf(o) ?? 30) })}>
             Dời sang {fmtClock(free)}
           </button>
         )}
@@ -131,7 +131,7 @@ function OpRow({ msgId, p, o, on, shared }: { msgId: number; p: Proposal; o: Age
       ))}
       <div className="tro-name">
         <b>{title}</b>
-        {sub && !dropped && <span>{sub}</span>}
+        {!dropped && (timed || sub) && <span>{[timed ? fmtDuration(durationOf(o)!) : '', sub].filter(Boolean).join(' · ')}</span>}
         {gone ? <span>Không duyệt được: {gone}.</span> : dropped && <span>Không thêm</span>}
         {!gone && !dropped && reasons.map((r) => (
           <span key={r} className={o.type === 'remember' ? undefined : 'tro-why'}>
@@ -228,7 +228,7 @@ function PendingCard({ m, p, inline }: { m: Msg; p: Proposal; inline: boolean })
   return (
     <section ref={ref} tabIndex={-1} className="tro-card" aria-label="Đề xuất">
       <h2>{live ? `${live} đề xuất` : 'Không còn đề xuất chờ duyệt'}</h2>
-      {rows.some((o) => canEditTime(o) && !goneReason(p, o)) && <p className="tro-hint">Chạm vào giờ nếu muốn đổi.</p>}
+      {rows.some((o) => canEditTime(o) && !goneReason(p, o)) && <p className="tro-hint">Chạm vào giờ để đổi giờ hoặc độ dài.</p>}
       {newer && live > 0 && <p className="tro-hint">{NEWER_PROPOSAL_NOTE}</p>}
       {stale && live > 0 && <p className="tro-hint">{STALE_NOTE}</p>}
       {clash.length > 0 && (
