@@ -8,7 +8,7 @@ import type { Task } from '../../store/types';
 import type { Hop } from './useHop';
 
 /** Chiều cao một giờ trên lịch nhỏ (px). */
-export const GIO_PX = 44;
+export const GIO_PX = 48;
 const NGAY_DAI = 1440;
 
 export interface LichNho {
@@ -110,10 +110,11 @@ export function Side({ h, lich, onNgay, keo, tren, vua, onMo, onKeo, onPhim, cuo
   const { evs, ngay, trong } = lich;
   const y = (m: number) => (m / 60) * GIO_PX;
   const gio = Array.from({ length: 25 }, (_, i) => i * 60);
-  // mở ra là thấy giờ cần xem: hôm nay từ giờ hiện tại, ngày mai từ 08:00
+  // mở ra là thấy giờ cần xem: hôm nay từ đầu giờ hiện tại (sang giờ mới thì cuộn theo), ngày mai từ 08:00
+  const gioNay = Math.floor(h.now / 60);
   useLayoutEffect(() => {
-    if (cuonRef.current) cuonRef.current.scrollTop = ngay === 'nay' ? y(Math.min(h.now, 20 * 60)) - 14 : y(DAY_PREF_START);
-  }, [ngay]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (cuonRef.current && !keo) cuonRef.current.scrollTop = y(ngay === 'nay' ? Math.min(gioNay, 20) * 60 : DAY_PREF_START) - 4;
+  }, [ngay, gioNay]); // eslint-disable-line react-hooks/exhaustive-deps
   const het = keo ? hetCho(lich, keo) : null;
   const viecCua = (id: string) => h.data.tasks.find((t) => t.id === id);
   return (
@@ -129,7 +130,7 @@ export function Side({ h, lich, onNgay, keo, tren, vua, onMo, onKeo, onPhim, cuo
         {het
           ? het
           : trong
-            ? `${ngay === 'nay' && h.now >= DAY_PREF_START ? 'Từ giờ' : 'Từ 08:00'} đến 22:00 còn trống ${fmtDuration(trong)}. Kéo để xếp hoặc dời giờ.`
+            ? `${ngay === 'nay' && h.now >= DAY_PREF_START ? 'Từ giờ' : 'Từ 08:00'} đến 22:00 còn trống ${fmtDuration(trong).replaceAll(' ', '\u00a0')}. Kéo để xếp hoặc dời giờ.`
             : 'Kéo để xếp hoặc dời giờ.'}
       </p>
       <div className="hv-cuon" ref={cuonRef}>

@@ -106,11 +106,11 @@ describe('cột phải lịch nhỏ và bộ lọc (máy tính)', () => {
       fireEvent.pointerMove(window, { ...o, clientX: 60, clientY: y });
       fireEvent.pointerUp(window, { ...o, clientX: 60, clientY: y });
     };
-    keo(khoi(), truc, 15 * 44);
+    keo(khoi(), truc, 15 * 48);
     expect(viec()).toMatchObject({ start: 900, duration: 60 });
-    keo(khoi().parentElement!.querySelector('.hv-mep')!, truc, 17 * 44);
+    keo(khoi().parentElement!.querySelector('.hv-mep')!, truc, 17 * 48);
     expect(viec()).toMatchObject({ start: 900, duration: 120 });
-    keo(khoi().parentElement!.querySelector('.hv-mep')!, truc, 20 * 44); // không đè lên Ăn tối lúc 18:00
+    keo(khoi().parentElement!.querySelector('.hv-mep')!, truc, 20 * 48); // không đè lên Ăn tối lúc 18:00
     expect(viec()).toMatchObject({ start: 900, duration: 180 });
     fireEvent.keyDown(khoi(), { key: 'ArrowUp' });
     expect(viec()).toMatchObject({ start: 885, duration: 180 });

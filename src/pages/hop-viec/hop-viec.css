@@ -1,6 +1,6 @@
 /* Nhịp · Hộp việc (S2a): Đang chờ, Để sau, Đã xong, Bảng, Dọn. Phẳng: nút là chữ hoặc nền một màu, không viên, không phát sáng.
  * Màu chỉ lấy từ token cảnh (styles/canh.css). Chip tĩnh (nhãn, hạn, gấp) được phép bo tròn vì không phải nút. */
-.hv{--r:18px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:44px;align-content:start;justify-content:center;
+.hv{--r:18px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,360px);column-gap:clamp(28px,3vw,44px);align-content:start;justify-content:center;
   padding:22px clamp(20px,4vw,48px) 90px;color:var(--ink);font-family:var(--sans);scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
 .hv>*{min-width:0}
 .hv.v-don,.hv.v-board{grid-template-columns:minmax(0,1160px)}
@@ -142,7 +142,7 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-empty .u-btn{margin-top:12px;text-decoration:none}
 
 /* cột phải */
-.hv-side{grid-column:2;grid-row:1;position:sticky;top:0;align-self:start;margin-top:221px;display:flex;flex-direction:column;gap:14px}
+.hv-side{grid-column:2;grid-row:1;position:sticky;top:0;align-self:start;margin-top:134px;display:flex;flex-direction:column;gap:14px}
 .hv.v-board .hv-side{display:none}
 .hv-afline{margin:8px 0 0}
 /* Để sau, Đã xong: không có ô ghi nhanh nên danh sách cao hơn; cột phải bắt đầu ngang mép trên danh sách */
@@ -442,7 +442,7 @@ input.hv-q{flex:1 1 120px;min-width:0;width:min(260px,52vw)}
 .hv-ngay button[aria-pressed=true]::after{content:'';position:absolute;inset:auto 8px 6px;height:2px;border-radius:2px;background:var(--acc)}
 .hv-side.keo .hv-ngay button[aria-pressed=false]{background:#ffffff1a}
 .hv-side .hv-side-chi{margin:2px 0 12px;min-height:42px;font-size:15px;line-height:1.4;color:var(--soft)}
-.hv-cuon{max-height:max(230px,calc(100dvh - 400px));overflow:hidden auto;padding:9px 0;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+.hv-cuon{max-height:max(230px,calc(100dvh - 300px));overflow:hidden auto;padding:9px 0;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
 .hv-side{-webkit-user-select:none;user-select:none}
 .hv-truc{position:relative}
 .hv-qua{position:absolute;left:52px;right:0;top:0;border-radius:8px 8px 0 0;background:#0000002e}
