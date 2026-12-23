@@ -39,13 +39,14 @@ describe('trang phòng học', () => {
   it('tạo phòng, một mình, bắt đầu học rồi dừng', async () => {
     datMayPhong(phongGia(4));
     mo('/phong');
+    fireEvent.click(await screen.findByRole('button', { name: /Tạo phòng cho bạn bè/ }));
     await screen.findByRole('dialog', { name: 'Tạo phòng học' });
     go('Tên phòng', 'Ôn thi');
     go('Tên hiện trong phòng', 'Minh');
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phòng' }));
     expect(await screen.findByRole('heading', { name: 'Ôn thi' })).toBeInTheDocument();
     expect(screen.getByText('Mới có mình bạn, còn 7 chỗ trống')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu 25 phút' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }));
     expect(loadRun()?.work).toBe(25);
     fireEvent.click(screen.getByRole('button', { name: 'Dừng' }));
     expect(loadRun()).toBeNull();

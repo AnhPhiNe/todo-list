@@ -79,9 +79,9 @@ export function quenPhong(): void {
 
 export const dungDuocPhong = (): boolean => !!may && (usePhong.getState().gia || !!useAuth.getState().user);
 
-type KetQua = 'ok' | 'loi' | 'chuaMo' | (string & {});
+export type KetQua = 'ok' | 'loi' | 'chuaMo' | (string & {});
 
-async function goi(ham: string, thamSo?: Record<string, unknown>): Promise<{ data: unknown; loi: 'loi' | 'chuaMo' | null }> {
+export async function goi(ham: string, thamSo?: Record<string, unknown>): Promise<{ data: unknown; loi: 'loi' | 'chuaMo' | null }> {
   if (!may) return { data: null, loi: 'chuaMo' };
   try {
     const { data, error } = await may.goi(ham, thamSo);
@@ -171,7 +171,7 @@ export async function xemLink(code: string): Promise<XemPhong> {
 }
 
 /** Phiên trên máy này: mốc bắt đầu giữ nguyên khi tạm dừng, thêm giờ hay sang nghỉ. */
-function trangThaiMay(now: number): Pick<GuiPhong, 'state' | 'het' | 'phien'> & { cuaMay: boolean } {
+export function trangThaiMay(now: number): Pick<GuiPhong, 'state' | 'het' | 'phien'> & { cuaMay: boolean } {
   const run = loadRun();
   const { state, het } = trangThaiPhien(run, now);
   const nho = doc<{ at: number }>(GUI_KEY);
@@ -215,11 +215,11 @@ export async function guiTrangThai(ep = false): Promise<void> {
 }
 
 /** Nghe thay đổi của phòng đang xem; gộp các tín hiệu dồn dập thành một lần hỏi. */
-export function nghePhong(id: string): () => void {
+export function nghePhong(id: string, taiLai: () => Promise<void> = taiPhong): () => void {
   let hen = 0;
   const bo = may?.nghe(id, () => {
     window.clearTimeout(hen);
-    hen = window.setTimeout(() => void taiPhong(), 250);
+    hen = window.setTimeout(() => void taiLai(), 250);
   });
   return () => {
     window.clearTimeout(hen);

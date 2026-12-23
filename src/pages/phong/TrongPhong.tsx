@@ -7,12 +7,13 @@ import type { Canh } from '../../lib/canh';
 import { copyText } from '../../lib/clipboard';
 import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, resumeRun, startRun, suggestBreak, taskOfFocus } from '../../lib/focus';
 import { HANG, conBaoNhieu, hangBat, hangCua } from '../../lib/hang';
-import { CO_VU, PHONG_TOI_DA, banDangHoc, chuTrangThai, dangHoc, linkPhong, soNguoiHoc, type Phong } from '../../lib/phong';
+import { CO_VU, MA_MO, PHONG_TOI_DA, banDangHoc, chuTrangThai, dangHoc, linkPhong, soNguoiHoc, type Phong } from '../../lib/phong';
 import { duongQr, maQr, QR_CO } from '../../lib/qr';
 import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, stopRun } from '../../store/focus';
 import { coVu, doiLink, moiRa, nghePhong, roiPhong, taiPhong, usePhong } from '../../store/phong';
+import { coVuMo, demMo, useMo } from '../../store/phongMo';
 import { useStore } from '../../store/store';
 import { useFocusRun, usePhienVuaGhi } from '../../store/useFocusRun';
 import { Button } from '../../ui/Button';
@@ -39,14 +40,16 @@ const ngheMang = (fn: () => void) => {
 const coMang = () => navigator.onLine;
 
 /** Bên trong phòng: dùng chung đồng hồ với trang Tập trung, nên phiên đang chạy đi theo ra vào phòng. */
-export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
+export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Canh; /** phòng mở: người lạ, không mời, rời trang là ra */ mo?: boolean }) {
   const navigate = useNavigate();
   const data = useStore((s) => s.data);
   const say = useStore((s) => s.say);
   const patchTask = useStore((s) => s.patchTask);
   const { today: td } = useClock();
   const { run, now, commit } = useFocusRun();
-  const { tai, sang } = usePhong();
+  const cuaBan = usePhong();
+  const cuaMo = useMo();
+  const { tai, sang } = mo ? cuaMo : cuaBan;
   const mang = useSyncExternalStore(ngheMang, coMang) && tai !== 'loi';
 
   const [phut, setPhut] = useState(() => (PHUT.includes(loadPrefs().work) ? loadPrefs().work : 25));
@@ -59,13 +62,14 @@ export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
 
   // chỉ nghe phòng khi đang mở trang này; lỡ tín hiệu thì mỗi phút hỏi lại một lần
   useEffect(() => {
+    if (mo) return; // PhongMo tự nghe
     const bo = nghePhong(phong.id);
     const id = window.setInterval(() => document.visibilityState === 'visible' && void taiPhong(), 60_000);
     return () => {
       bo();
       window.clearInterval(id);
     };
-  }, [phong.id]);
+  }, [phong.id, mo]);
   // không có phiên nào chạy thì vẫn cần đồng hồ để "còn 18 phút" của bạn bè tự lùi
   const [phutNay, setPhutNay] = useState(() => Date.now());
   useEffect(() => {
@@ -145,17 +149,22 @@ export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
     : hoc
       ? ban ? `${ban} người đang học cùng bạn` : 'Bạn là người đầu tiên thắp đèn'
       : motMinh
-        ? `Mới có mình bạn, còn ${PHONG_TOI_DA - 1} chỗ trống`
+        ? mo ? 'Bạn là người đầu tiên lúc này' : `Mới có mình bạn, còn ${PHONG_TOI_DA - 1} chỗ trống`
         : soHoc ? `${soHoc} trong ${phong.members.length} người đang học` : 'Chưa ai học, bạn mở màn nhé';
   const nguoi = phong.members.find((m) => m.id === xem);
 
+  // phòng mở không giữ chỗ nên ra là ra luôn, không cần hỏi lại
+  const raMo = () => {
+    navigate('/tap-trung');
+    if (active) say('Bạn đã ra khỏi phòng. Đồng hồ vẫn chạy ở đây.');
+  };
   const chuGio = them ? `+${fmtTimer(overtimeSeconds(run, now))}` : cho ? '00:00' : fmtTimer(left);
 
   return (
     <>
-      <CanhPhong canh={canh} members={phong.members} now={luc} goc={taiBan ? 'ban' : 'phong'} hoc={hoc} qua={nghi ? 1 : active ? frac : 0} sang={sang} sangBan={sangBan} moi={motMinh && !active} onNguoi={setXem} onMoi={() => setBang('moi')} />
+      <CanhPhong canh={canh} members={phong.members} now={luc} goc={taiBan ? 'ban' : 'phong'} hoc={hoc} qua={nghi ? 1 : active ? frac : 0} sang={sang} sangBan={sangBan} moi={motMinh && !active && !mo} onNguoi={setXem} onMoi={() => setBang('moi')} />
 
-      <header className="phg-dau">
+      <header className={'phg-dau' + (active && !taiBan && phong.name.length > 14 ? ' dai' : '')}>
         <div>
           <h1>{phong.name}</h1>
           <p aria-live="polite">{dong}</p>
@@ -167,12 +176,13 @@ export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
         )}
         {!taiBan && (
           <>
-            {!active && (
+            {!active && !mo && (
               <Button variant={motMinh ? 'primary' : 'quiet'} className={motMinh ? undefined : 'nen'} onClick={() => setBang('moi')}>
                 Mời bạn
               </Button>
             )}
-            <Button variant="text" onClick={() => setBang('ra')}>
+            <Button variant="quiet" className="nen phg-ra" onClick={() => (mo ? raMo() : setBang('ra'))}>
+              <Icon name="logout" />
               Ra ngoài
             </Button>
           </>
@@ -251,23 +261,23 @@ export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
           <>
             <div className="phg-nut">
               <Button variant="quiet" className="nen phg-chon" aria-haspopup="dialog" onClick={() => setBang('viec')}>
-                <span>{pick.title || 'Chọn việc để học'}</span>
+                <span>{pick.title || 'Chọn việc'}</span>
                 <Icon name="chevR" />
               </Button>
               <div className="phg-phut" role="radiogroup" aria-label="Học bao lâu">
                 {PHUT.map((p) => (
                   <button key={p} type="button" role="radio" aria-checked={p === phut} onClick={() => setPhut(p)}>
-                    {p} phút
+                    <b>{p}</b> phút
                   </button>
                 ))}
               </div>
-              <Button variant={motMinh ? 'quiet' : 'primary'} className={motMinh ? 'nen' : undefined} onClick={() => batDau()}>
-                Bắt đầu {phut} phút
+              <Button variant={motMinh && !mo ? 'quiet' : 'primary'} className={motMinh && !mo ? 'nen' : undefined} onClick={() => batDau()}>
+                Bắt đầu
               </Button>
             </div>
-            <p className="phg-tuan">
-              {motMinh ? 'Bạn bè mở link mời là đèn của họ sáng lên bàn này.' : <>Tuần này cả phòng đã học <b>{fmtDuration(tong)}</b></>}
-            </p>
+            {(!mo || motMinh) && <p className="phg-tuan">
+              {mo ? 'Cứ học trước, ai vào sau sẽ ngồi cùng bạn.' : motMinh ? 'Bạn bè mở link mời là đèn của họ sáng lên bàn này.' : <>Tuần này cả phòng đã học <b>{fmtDuration(tong)}</b></>}
+            </p>}
           </>
         )}
       </section>
@@ -283,6 +293,7 @@ export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
               Ở lại
             </Button>
           </div>
+          <SangMo />
           <RoiHan phong={phong} />
         </Hop>
       )}
@@ -296,6 +307,9 @@ export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
               Hạng {HANG[nguoi.rank].ten} <Sao n={nguoi.stars ?? 1} />
             </p>
           )}
+          {mo ? (
+            nguoi.me && <p className="kin">Tên app đặt cho bạn, không ai thấy tên thật.</p>
+          ) : (
           <dl>
             <div>
               <dt>Hôm nay</dt>
@@ -306,17 +320,22 @@ export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
               <dd>{fmtDuration(nguoi.week)}</dd>
             </div>
           </dl>
-          <p className="phg-tt">{dangHoc(nguoi, luc) ? `Đang học, ${chuTrangThai(nguoi, luc).replace('đang ', '')}` : chuTrangThai(nguoi, luc) === 'đang nghỉ' ? 'Đang nghỉ' : 'Chưa học lúc này'}</p>
+          )}
+          {(!nguoi.me || dangHoc(nguoi, luc)) && <p className="phg-tt">{dangHoc(nguoi, luc) ? `Đang học, ${chuTrangThai(nguoi, luc).replace('đang ', '')}` : chuTrangThai(nguoi, luc) === 'đang nghỉ' ? 'Đang nghỉ' : 'Chưa học lúc này'}</p>}
           {!nguoi.me && dangHoc(nguoi, luc) && (
             <CoVu
               ten={nguoi.name}
               da={nguoi.cheered}
               gui={async (i) => {
-                const r = await coVu(nguoi.id, i + 1);
+                const r = await (mo ? coVuMo : coVu)(nguoi.id, i + 1);
+                if (r === 'gone') {
+                  setXem(null);
+                  return say(`${nguoi.name} vừa ra khỏi phòng.`);
+                }
                 if (r !== 'ok') return say(r === 'not_studying' ? `${nguoi.name} vừa học xong rồi.` : HONG_MANG);
                 setXem(null);
                 setSangBan((s) => ({ id: nguoi.id, n: s.n + 1 }));
-                say(`Đã gửi “${CO_VU[i]}”. ${nguoi.name} sẽ thấy khi học xong.`);
+                say(`Đã gửi “${CO_VU[i]}” tới ${nguoi.name}.`);
               }}
             />
           )}
@@ -337,7 +356,7 @@ export function TrongPhong({ phong, canh }: { phong: Phong; canh: Canh }) {
           data={data}
           viec={viecKet?.title}
           tomTat={`Hôm nay bạn đã học ${fmtDuration(dayStats(data.focus, td).total)}`}
-          coVu={phong.cheers}
+          coVu={mo ? phong.soCoVu : phong.cheers}
           dangNghi={nghi ? fmtTimer(left) : undefined}
           buoc={buoc}
           phu={thoiHoc}
@@ -397,6 +416,26 @@ function HoiLai({ chu, hoi, dongY, lam }: { chu: string; hoi: string; dongY: str
   );
 }
 const MoiRa = ({ ten, lam }: { ten: string; lam: () => Promise<void> }) => <HoiLai chu={`Mời ${ten} ra khỏi phòng`} hoi={`${ten} sẽ rời phòng, và link mời đổi sang link mới.`} dongY="Mời ra" lam={lam} />;
+
+/** Ra khỏi phòng bạn bè để ngồi phòng mở một lúc; chỗ trong phòng bạn bè vẫn giữ. */
+function SangMo() {
+  const navigate = useNavigate();
+  const [co, setCo] = useState(false);
+  useEffect(() => {
+    let bo = false;
+    void demMo().then((n) => !bo && setCo(n !== null));
+    return () => {
+      bo = true;
+    };
+  }, []);
+  return co ? (
+    <div className="chu">
+      <Button variant="text" onClick={() => navigate(`/phong/${MA_MO}`)}>
+        Sang học cùng mọi người
+      </Button>
+    </div>
+  ) : null;
+}
 
 function RoiHan({ phong }: { phong: Phong }) {
   const navigate = useNavigate();

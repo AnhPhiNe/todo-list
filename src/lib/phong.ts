@@ -36,6 +36,8 @@ export interface Phong {
   members: ThanhVien[];
   /** tên những người đã cổ vũ phiên gần nhất của mình */
   cheers: string[];
+  /** phòng mở: chỉ biết mấy người cổ vũ, không biết ai */
+  soCoVu?: number;
   /** đồng hồ máy chủ trừ đồng hồ máy này, mili giây */
   lech: number;
 }
@@ -92,6 +94,12 @@ export function chuTrangThai(m: ThanhVien, now: number): string {
   return dangNghi(m, now) ? 'đang nghỉ' : 'chưa học';
 }
 
+/** Bản ngắn cho nhãn trên bàn ở điện thoại: "18p", "nghỉ", hoặc trống khi chưa học (nhãn đã mờ đi). */
+export function chuNgan(m: ThanhVien, now: number): string {
+  if (dangHoc(m, now)) return m.het === null ? 'học thêm' : `${Math.max(1, Math.ceil((m.het - now) / 60000))}p`;
+  return dangNghi(m, now) ? 'nghỉ' : '';
+}
+
 export const soNguoiHoc = (p: Phong | null, now: number): number => p?.members.filter((m) => dangHoc(m, now)).length ?? 0;
 export const banDangHoc = (p: Phong | null, now: number): number => p?.members.filter((m) => !m.me && dangHoc(m, now)).length ?? 0;
 
@@ -137,6 +145,8 @@ export function hangGui(data: Pick<AppData, 'focus' | 'settings'>): { rank: numb
 }
 
 export const linkPhong = (code: string, goc = typeof location === 'undefined' ? '' : location.origin): string => `${goc}/phong/${code}`;
+/** /phong/mo là phòng mở, không phải mã mời */
+export const MA_MO = 'mo';
 export const laMaPhong = (v: string | undefined): v is string => !!v && /^[a-f0-9]{12}$/.test(v);
 
 /** "An", "An và Khoa", "An và 3 người nữa" */

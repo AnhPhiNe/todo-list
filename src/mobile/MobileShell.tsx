@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
@@ -124,6 +125,8 @@ export function MobileShell() {
   const canh = useCanh();
   // người mới mở link mời thì vào thẳng phòng, chưa qua màn Chào
   const oPhong = pathname.startsWith('/phong');
+  // phòng học phủ kín màn ở ngoài khung này, nên lời báo cũng phải ra ngoài mới thấy được
+  const raNgoai = (n: ReactElement) => (oPhong ? createPortal(n, document.body) : n);
   const chao = (!welcomed && !oPhong) || pathname === '/chao';
 
   // thông báo cập nhật (goi-thong-bao.css) tránh dải đáy của Hôm nay
@@ -391,7 +394,7 @@ export function MobileShell() {
         </Suspense>
       </BottomSheet>
 
-      {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && (
+      {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && raNgoai(
         <div
           className={`m-toast${dialogOpen ? ' m-toast--over' : toast.message.startsWith('Nhịp vừa cập nhật') ? ' m-toast--tin' : ''}${(isToday || pathname === '/tap-trung') && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
@@ -416,7 +419,7 @@ export function MobileShell() {
             </button>
           )}
           {toast.undoable && <ToastDem toast={toast} />}
-        </div>
+        </div>,
       )}
 
       {!chao && <BatDauHost variant="mobile" />}

@@ -2,13 +2,15 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCanh } from '../../lib/useCanh';
-import { TEN_PHONG_MAX, TEN_TOI_MAX, laMaPhong } from '../../lib/phong';
+import { MA_MO, TEN_PHONG_MAX, TEN_TOI_MAX, laMaPhong } from '../../lib/phong';
 import { useAuth } from '../../store/auth';
 import { dungDuocPhong, nhoLinkCho, taiPhong, taoPhong, usePhong, vaoPhong, xemLink, type XemPhong } from '../../store/phong';
+import { demMo } from '../../store/phongMo';
 import { useStore } from '../../store/store';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
 import { CanhPhong } from './CanhPhong';
+import { PhongMo } from './PhongMo';
 import { TrongPhong } from './TrongPhong';
 import '../focus/focus.css';
 import './phong.css';
@@ -45,21 +47,22 @@ export function PhongPage() {
   }, [vao]);
 
   const trong = phong && !code;
+  const mo = code === MA_MO;
   const hop = (() => {
     if (trong) return null;
     if (!vao)
       return (
-        <Hop title={code ? 'Bạn được mời vào phòng học' : 'Học cùng bạn bè'} onClose={ve}>
-          <p>{code ? 'Đăng nhập để bạn bè nhận ra bạn. Xong là vào thẳng phòng này.' : 'Rủ bạn vào chung một phòng, thấy ai đang học và còn bao lâu. Đăng nhập để bạn bè nhận ra bạn.'}</p>
+        <Hop title={mo ? 'Học cùng mọi người' : code ? 'Bạn được mời vào phòng học' : 'Học cùng bạn bè'} onClose={ve}>
+          <p>{mo ? 'Đăng nhập để có chỗ ngồi. Người khác không thấy tên thật của bạn.' : code ? 'Đăng nhập để bạn bè nhận ra bạn. Xong là vào thẳng phòng này.' : 'Rủ bạn vào chung một phòng, thấy ai đang học và còn bao lâu. Đăng nhập để bạn bè nhận ra bạn.'}</p>
           <div className="nut">
-            <Button onClick={() => { if (laMaPhong(code)) nhoLinkCho(code); openAuth(); }}>Đăng nhập</Button>
+            <Button onClick={() => { if (mo || laMaPhong(code)) nhoLinkCho(code!); openAuth(); }}>Đăng nhập</Button>
             <Button variant="quiet" onClick={ve}>
               Để sau
             </Button>
           </div>
         </Hop>
       );
-    if (tai === 'chuaMo')
+    if (tai === 'chuaMo' && !mo)
       return (
         <Hop title="Phòng học chưa mở" onClose={ve}>
           <p>Phần này đang được chuẩn bị. Bạn quay lại sau nhé.</p>
@@ -68,6 +71,7 @@ export function PhongPage() {
           </div>
         </Hop>
       );
+    if (mo) return null;
     if (code) return <LinkMoi key={code} code={code} onVe={ve} onTao={() => navigate('/phong', { replace: true })} />;
     if (tai === 'loi')
       return (
@@ -83,15 +87,52 @@ export function PhongPage() {
           </div>
         </Hop>
       );
-    return tai === 'xong' ? <TaoPhong onVe={ve} /> : null;
+    return tai === 'xong' ? <ChonHoc onVe={ve} onMo={() => navigate(`/phong/${MA_MO}`)} /> : null;
   })();
 
   return createPortal(
     <main className="phg">
-      {trong ? <TrongPhong phong={phong} canh={canh} /> : <CanhPhong canh={canh} members={[]} now={0} goc="phong" hoc={false} qua={0} sang={0} sangBan={{ id: '', n: 0 }} moi={false} onNguoi={() => undefined} onMoi={() => undefined} />}
+      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : <CanhPhong canh={canh} members={[]} now={0} goc="phong" hoc={false} qua={0} sang={0} sangBan={{ id: '', n: 0 }} moi={false} onNguoi={() => undefined} onMoi={() => undefined} />}
       {hop}
     </main>,
     document.body,
+  );
+}
+
+/** Dưới số này thì không nói mấy người đang học, kẻo trông vắng. */
+const DU_DONG = 3;
+
+/** Chưa ở phòng nào: học ngay cùng người lạ, hoặc tạo phòng cho bạn bè. Máy chủ chưa bật phòng mở thì vào thẳng phần tạo phòng. */
+function ChonHoc({ onVe, onMo }: { onVe: () => void; onMo: () => void }) {
+  const [so, setSo] = useState<number | null | undefined>(undefined);
+  const [tao, setTao] = useState(false);
+  useEffect(() => {
+    let bo = false;
+    void demMo().then((n) => !bo && setSo(n));
+    return () => {
+      bo = true;
+    };
+  }, []);
+  if (so === undefined) return null;
+  if (so === null || tao) return <TaoPhong onVe={onVe} onLui={tao ? () => setTao(false) : undefined} />;
+  return (
+    <Hop title="Bạn muốn học với ai?" onClose={onVe}>
+      <div className="phg-hai">
+        <button type="button" className="chinh" onClick={onMo}>
+          <b>Vào học ngay</b>
+          <span>{so >= DU_DONG ? `${so} người đang học. ` : 'Ngồi cùng những người đang học. '}Không chat, không hiện tên thật.</span>
+        </button>
+        <button type="button" onClick={() => setTao(true)}>
+          <b>Tạo phòng cho bạn bè</b>
+          <span>Chỉ ai có link mới vào được.</span>
+        </button>
+      </div>
+      <div className="chu">
+        <Button variant="text" onClick={onVe}>
+          Để sau
+        </Button>
+      </div>
+    </Hop>
   );
 }
 
@@ -124,7 +165,7 @@ const OTen = ({ ten, onTen, focus }: { ten: string; onTen: (v: string) => void; 
   </label>
 );
 
-function TaoPhong({ onVe }: { onVe: () => void }) {
+function TaoPhong({ onVe, onLui }: { onVe: () => void; onLui?: () => void }) {
   const [phong, setPhong] = useState('');
   const [ten, setTen] = useTenToi();
   const { dang, loi, chay } = useGui(() => taoPhong(phong, ten));
@@ -146,8 +187,8 @@ function TaoPhong({ onVe }: { onVe: () => void }) {
           <Button type="submit" disabled={dang}>
             {dang ? 'Đang tạo…' : 'Tạo phòng'}
           </Button>
-          <Button variant="quiet" onClick={onVe}>
-            Để sau
+          <Button variant="quiet" onClick={onLui ?? onVe}>
+            {onLui ? 'Quay lại' : 'Để sau'}
           </Button>
         </div>
         <small>Bạn có link mời? Mở link đó là vào được phòng, không cần tạo.</small>

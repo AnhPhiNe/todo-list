@@ -29,8 +29,12 @@ export function PhongDongBo() {
     if (!import.meta.env.DEV) return;
     const moi = new URLSearchParams(window.location.search).get('phongthu');
     if (moi !== null) sessionStorage.setItem('phongthu', moi);
+    // ?phongmo=0..7 người lạ ở phòng mở, ?phongmo=tat là máy chủ chưa bật
+    const mo = new URLSearchParams(window.location.search).get('phongmo');
+    if (mo !== null) sessionStorage.setItem('phongmo', mo);
+    const soMo = mo === 'tat' || sessionStorage.getItem('phongmo') === 'tat' ? null : Number(sessionStorage.getItem('phongmo') ?? 4);
     const n = Number(sessionStorage.getItem('phongthu') ?? 0);
-    if (n > 0) void import('../lib/phongGia').then((m) => m.batPhongGia(n));
+    if (n > 0) void import('../lib/phongGia').then((m) => m.batPhongGia(n, soMo));
   }, []);
 
   useEffect(() => {

@@ -104,6 +104,9 @@ export function PrivacyPolicyPage() {
         <p style={{ margin: 0 }}>
           Người có link mời xem được tên phòng, tên người mời và số người bên trong trước khi vào. Phòng không có nhắn tin, chỉ có ba câu cổ vũ soạn sẵn. Chủ phòng có thể mời một người ra hoặc đổi link. Rời phòng hoặc xóa tài khoản là thông tin của bạn trong phòng bị xóa ngay.
         </p>
+        <p style={{ margin: 0 }}>
+          Khi bạn bấm "Vào học ngay", bạn ngồi cùng những người dùng Nhịp khác. Họ chỉ thấy: một tên do app đặt và đổi mỗi lần vào, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ và còn bao lâu. <b>Họ không thấy tên thật, số phút học của bạn hay bất cứ thứ gì khác.</b> Rời trang là chỗ của bạn bị xóa; đóng app thì chỗ tự hết sau vài phút hoặc khi hết phiên đang chạy.
+        </p>
       </LegalSection>
 
       <LegalSection heading="Bảng xếp hạng">

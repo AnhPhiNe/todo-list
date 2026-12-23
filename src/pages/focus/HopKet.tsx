@@ -28,7 +28,8 @@ export function HopKet({ ket, phien, data, viec, tomTat, coVu, dangNghi, buoc, p
   /** "Hôm nay 45/120 phút" */
   tomTat: string;
   /** tên bạn cùng phòng đã cổ vũ phiên này */
-  coVu?: readonly string[];
+  /** tên người đã cổ vũ, hoặc chỉ số người khi ở phòng mở */
+  coVu?: readonly string[] | number;
   /** đồng hồ nghỉ đang chạy, ví dụ "4:32" */
   dangNghi?: string;
   /** nút khối, nút đầu là chính */
@@ -106,7 +107,7 @@ export function HopKet({ ket, phien, data, viec, tomTat, coVu, dangNghi, buoc, p
         )
       )}
       {bat && them.chamTran && <p>Hôm nay đã đủ 10 giờ tính hạng, nghỉ ngơi nhé.</p>}
-      {!!coVu?.length && <p className="covu">{keTen(coVu)} đã cổ vũ bạn</p>}
+      {!!(typeof coVu === 'number' ? coVu : coVu?.length) && <p className="covu">{typeof coVu === 'number' ? `${coVu} người` : keTen(coVu!)} đã cổ vũ bạn</p>}
       <blockquote>
         <p>“{cau}”</p>
         <cite>{tacGia}</cite>

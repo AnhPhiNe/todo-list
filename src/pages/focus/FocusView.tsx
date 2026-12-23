@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { BangNho } from '../../ui/BangNho';
 import { Button } from '../../ui/Button';
@@ -52,7 +52,6 @@ import { chime, stopAllAudio } from './audio';
 import { ChonViec, FREE_COLOR, type Pick } from './ChonViec';
 import { CustomRow } from './CustomRow';
 import { HopKet, type BuocKe } from './HopKet';
-import { NhaPhong } from './NhaPhong';
 import './focus.css';
 
 /* ảnh hạng và bộ vẽ chỉ tải khi mở tới */
@@ -330,6 +329,8 @@ export function FocusView() {
   const [hangMo, setHangMo] = useState(false);
   const [canhHang, setCanhHang] = useState<number | null>(null);
   const coVuToi = usePhong((s) => s.phong?.cheers);
+  const navigate = useNavigate();
+  const coPhong = usePhong((s) => s.tai !== 'chuaMo');
   const ketLuu = usePhienVuaGhi(ketRaw);
   const ket = useMemo(() => docKet(ketLuu), [ketLuu]);
   const phienKet = ket && data.focus.find((f) => f.id === ket.id);
@@ -547,6 +548,13 @@ export function FocusView() {
                     <span className="tx">Âm thanh nền{amName ? ` · ${amName}` : ''}</span>
                     <Icon name="chevR" />
                   </button>
+                  {/* đang chạy giờ thì thanh bên ẩn, đây là đường vào phòng */}
+                  {coPhong && (
+                    <button type="button" className="fcv-trow go" onClick={() => navigate('/phong')}>
+                      <span className="tx">Học cùng bạn</span>
+                      <Icon name="chevR" />
+                    </button>
+                  )}
                 </>
               )}
               {!dangChay && coHang && (
@@ -825,7 +833,6 @@ export function FocusView() {
           onDong={() => chot(false)}
         />
       )}
-      {!hopMo && !(run?.ended) && <NhaPhong />}
       <Suspense fallback={null}>
         {canhHang !== null && <LenHang b={canhHang} onXong={() => setCanhHang(null)} />}
         {hangMo && <TrangHang onDong={() => setHangMo(false)} />}

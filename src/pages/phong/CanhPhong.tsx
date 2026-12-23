@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { HuyHieuTen } from '../../components/hang/HuyHieu';
 import type { Canh } from '../../lib/canh';
 import { useHieuUng } from '../../lib/mayYeu';
-import { chuTrangThai, dangHoc, type ThanhVien } from '../../lib/phong';
+import { chuNgan, chuTrangThai, dangHoc, type ThanhVien } from '../../lib/phong';
 import { NUOC_H, NUOC_W, taoNuoc, type Nuoc } from './nuocPhong';
 
 type Kieu = 'rong' | 'cao';
@@ -158,10 +158,10 @@ export function CanhPhong({ canh, members, now, goc, hoc, qua, sang, sangBan, mo
           const c = cho[ghe[i]];
           if (!c) return null;
           return (
-            <button key={m.id} type="button" className={'phg-ng' + (dangHoc(m, now) ? ' on' : '') + (m.me ? ' toi' : '') + (ghe[i] % 2 ? ' le' : '')} style={{ left: pt(c[0]), top: pt(c[1]) }} onClick={() => onNguoi(m.id)}>
+            <button key={m.id} type="button" className={'phg-ng' + (dangHoc(m, now) ? ' on' : '') + (m.me ? ' toi' : '') + (ghe[i] % 2 ? ' le' : '')} style={{ left: pt(c[0]), top: pt(c[1]) }} aria-label={`${m.me ? 'Bạn' : m.name}, ${chuTrangThai(m, now)}`} onClick={() => onNguoi(m.id)}>
               <HuyHieuTen ten={m.name} b={m.rank} />
               <b>{m.me ? 'Bạn' : m.name}</b>
-              <span>{chuTrangThai(m, now)}</span>
+              <span>{kieu === 'cao' ? chuNgan(m, now) : chuTrangThai(m, now)}</span>
             </button>
           );
         })}
