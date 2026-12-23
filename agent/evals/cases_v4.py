@@ -139,8 +139,12 @@ CASES_V4: list[dict] = [
         "id": "Q04",
         "group": "mo-ho",
         "message": "Thêm việc gọi cho mẹ vào thứ 2 tuần sau lúc 8h",
-        "expect": {"ops_count": [0, 0], "text_any": ["?"]},
-        "ask_ok": "hôm nay Chủ nhật: thứ 2 tuần sau là 23/11 hay 30/11",
+        # v40: theo tuần của Lịch (thứ 2 là đầu tuần), không hỏi; câu trả lời nêu ngày kia để người dùng sửa
+        "expect": {
+            "ops_count": [1, 1],
+            "ops": [{"type": "add_task", "date": "2026-11-23", "start": [480, 480], "title_has": "me"}],
+            "text_any": ["30/11"],
+        },
     },
     {
         "id": "Q05",

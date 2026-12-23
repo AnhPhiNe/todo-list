@@ -49,8 +49,10 @@ def _collect(value: Any, out: set[int]) -> None:
                 out.add(item)
             _collect(item, out)
         start, duration = value.get("start"), value.get("duration")
-        if isinstance(start, int) and isinstance(duration, int):
-            out.add(start + duration)
+        # dời kèm đổi độ dài: duration là độ dài cũ, set_duration là độ dài mới người dùng thấy trên thẻ
+        length = value.get("set_duration", duration)
+        if isinstance(start, int) and isinstance(length, int):
+            out.add(start + length)
         original = value.get("original_start")
         if isinstance(original, int) and isinstance(duration, int):
             out.add(original + duration)

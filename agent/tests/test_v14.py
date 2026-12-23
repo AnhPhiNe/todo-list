@@ -191,7 +191,7 @@ def test_chuoi_bo_qua_buoi_trung_khi_nguoi_dung_muon():
 
 
 def test_loi_nhac_v14_nguyen_tac_va_boi_canh_tinh_san():
-    assert PROMPT_VERSION == "v38"
+    assert PROMPT_VERSION == "v40"
     assert "user_specified=true" in STATIC and "withdraw_pending" in STATIC and "late_minutes" in STATIC
     assert "Thông báo trong Cài đặt" in STATIC and "Để sau" in STATIC and "every_weeks" in model_text() and "monthly" in model_text()
     assert 'resolve_when("' not in STATIC and "today_after" not in STATIC
@@ -270,7 +270,7 @@ def test_cham_buoi_dau_thuc_te_cua_chuoi():
 
 def test_loi_nhac_ngay_nguoi_dung_chon_va_tuan_sau_vao_chu_nhat():
     assert "Ngày người dùng nói vẫn là lựa chọn của họ" in STATIC
-    assert '"tuần sau", "tuần tới" không kèm thứ' in STATIC and '"thứ X tuần sau" nói vào Chủ nhật' in STATIC
+    assert '"tuần sau", "tuần tới" không kèm thứ' in STATIC and '"thứ X tuần sau" là thứ đó trong tuần sau' in STATIC
     assert "spaced_starts" in STATIC
     note = system_prompt(snap())
-    assert "'tuần sau', 'tuần tới' (không kèm thứ) là T2 23/11–CN 29/11" in note and "'Thứ X tuần sau' nói hôm nay có hai cách hiểu" in note
+    assert "'tuần sau', 'tuần tới' không kèm thứ là T2 23/11–CN 29/11" in note and "CHỈ hỏi lại về ngày khi" in note

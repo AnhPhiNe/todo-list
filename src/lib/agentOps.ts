@@ -4,37 +4,51 @@ import type { AgentOp } from './agentClient';
 import { MAX_MEMORIES, memoryRuleSchema, type AppData, type Label, type Memory, type Task, type TaskSeries } from '../store/types';
 import { snapshotVersion, taskNameKey } from './agentSnapshot';
 import { foldName } from './fold';
+import { cutText, storedValue } from './text';
 import { nextLabelColor } from '../store/labelColors';
 import {
-  createSeries, dayOfMonth, defaultSeriesUntil, extendRepeatingTasks, firstRepeatDate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict,
+  createSeries, dayOfMonth, defaultSeriesUntil, extendRepeatingTasks, followsSeriesTemplate, moveSeriesFrom, moveSeriesIssue, recurrenceConflict,
   recurrenceConflicts, repeatDates, rescheduleSeriesFrom, seriesInterval, seriesMonthDay, skipSeriesDates, stopSeriesFrom, updateSeriesFrom, validRemind,
   type SeriesChange,
 } from '../store/repeat';
+
+/** Các việc, trừ bản ghi của buổi lặp còn đúng mẫu chuỗi: app tự tạo chúng theo khoảng Lịch đang xem. */
+function withoutPlainSessions(data: AppData): Task[] {
+  const series = new Map((data.taskSeries ?? []).map(s => [s.id, s]));
+  return data.tasks.filter(t => {
+    const s = t.repeatSeriesId ? series.get(t.repeatSeriesId) : undefined;
+    return !(s && followsSeriesTemplate(t, s));
+  });
+}
 
 /** Các dữ liệu làm thay đổi một ngoại lệ người dùng đã xem trên thẻ, hoặc thay đổi chính việc / chuỗi được chọn. */
 export function reviewContext(data: AppData, op: AgentOp): string {
   const a = op.args;
   const seriesId = a.series_id ?? a.source_series_id;
+  // buổi lặp còn đúng mẫu tính như chưa có bản ghi: app tự tạo các bản ghi này khi người dùng mở Lịch, dữ liệu không hề đổi
+  const tasks = withoutPlainSessions(data);
   const target = a.task_id ? data.tasks.find(t => t.id === a.task_id) : undefined;
+  const own = target && tasks.includes(target) ? target : undefined;
   const series = seriesId ? data.taskSeries?.find(s => s.id === seriesId) : undefined;
-  const day = typeof a.date === 'string' ? a.date : target?.date;
+  const day = typeof a.date === 'string' ? a.date : target?.date ?? VIRTUAL_ID.exec(String(a.task_id ?? ''))?.[2];
   const isSeries = op.type.endsWith('_series');
-  const affected = isSeries && seriesId ? data.tasks.filter(t => t.repeatSeriesId === seriesId
+  const affected = isSeries && seriesId ? tasks.filter(t => t.repeatSeriesId === seriesId
     && (!a.from_date || (t.repeatOn ?? '') >= String(a.from_date))) : [];
   // chỗ trùng giờ đã báo chỉ còn giá trị khi lịch ngày đó vẫn gồm đúng các việc cũ (so cả id, không chỉ tên)
   const calendar = Array.isArray(a.conflicts) && a.conflicts.length
-    ? snapshotVersion(isSeries ? data.tasks : data.tasks.filter(t => t.date === day), [], data.taskSeries)
+    ? snapshotVersion(isSeries ? tasks : tasks.filter(t => t.date === day), [], data.taskSeries)
     : '';
   const rules = (day || isSeries) ? data.memories.filter(m => m.kind === 'rule') : [];
-  const label = typeof a.label_id === 'string' ? data.labels.find(l => l.id === a.label_id)?.name : undefined;
+  const labelId = a.label_id ?? placeEdits(a).label_id;
+  const label = typeof labelId === 'string' ? data.labels.find(l => l.id === labelId)?.name : undefined;
   const sameTitle = op.type === 'add_task' || op.type === 'add_series'
-    ? [...data.tasks.filter(t => t.status !== 'done'), ...(data.taskSeries ?? [])]
+    ? [...tasks.filter(t => t.status !== 'done'), ...(data.taskSeries ?? [])]
       .filter(t => taskNameKey(t.title) === taskNameKey(String(a.title ?? target?.title ?? ""))).map(t => t.id).sort() : [];
   const start = num(a.start) ?? target?.start;
-  const duration = num(a.duration) ?? target?.duration;
+  const duration = num(a.set_duration) ?? num(a.duration) ?? target?.duration;
   const load = day && start !== undefined && duration !== undefined && ['move','schedule','add_task','update_task'].includes(op.type)
     ? prospectiveLoad(data, day, duration, a.task_id) : 0;
-  return JSON.stringify([target, series, affected, rules, calendar, label, sameTitle, load > 600 ? load : null]);
+  return storedValue([own, series, affected, rules, calendar, label, sameTitle, load > 600 ? load : null]);
 }
 
 export function prospectiveLoad(data: AppData, day: IsoDate, duration: number, ignoreId: unknown): number {
@@ -61,9 +75,18 @@ export interface OpResult {
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) ? v : undefined);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+/** Phần sửa việc (hạn, nhãn, tên, gấp, nhắc) đi kèm một đề xuất xếp hay dời; độ dài mới nằm ở set_duration. */
+export const placeEdits = (a: AgentOp['args']): Args => (a.edits && typeof a.edits === 'object' && !Array.isArray(a.edits) ? a.edits as Args : {});
+const PLACE_EDITS = ['due', 'label_id', 'urgent', 'title', 'remind_before'];
+/** Hạn chót của việc sau khi áp đề xuất: đổi hạn giữ giờ hạn cũ, bỏ hạn bỏ cả giờ (như editedTask). */
+export function dueAfter(t: Pick<Task, 'due' | 'dueTime'> | undefined, a: AgentOp['args']): Pick<Task, 'due' | 'dueTime'> {
+  const due = placeEdits(a).due;
+  if (due === '') return {};
+  return { due: str(due) ?? t?.due, dueTime: t?.dueTime };
+}
 const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && toIso(fromIso(v)) === v;
 
-function memoryScope(a: AgentOp['args'], labels?: readonly Label[]): Pick<Memory, 'validFrom' | 'validUntil' | 'labelId'> | null {
+export function memoryScope(a: AgentOp['args'], labels?: readonly Label[]): Pick<Memory, 'validFrom' | 'validUntil' | 'labelId'> | null {
   const { valid_from: validFrom, valid_until: validUntil, label_id: labelId } = a;
   if (validFrom == null && validUntil == null && labelId == null) return {};
   if ((validFrom != null && !isDate(validFrom)) || (validUntil != null && !isDate(validUntil))
@@ -204,7 +227,7 @@ function applySeries(data: AppData, op: AgentOp, today: IsoDate, makeId: () => s
       ...shape, weekdays: [...new Set<number>(weekdays)], skipped,
       ...(typeof remind === 'number' ? { remindBefore: remind } : {}),
     };
-    if (!firstRepeatDate(series)) return 'không có buổi nào trong khoảng đã chọn';
+    if (!repeatDates(series, series.firstDate, until, 1).length) return 'không có buổi nào trong khoảng đã chọn';
     next = createSeries(data, series);
   } else {
     if (!isDate(a.date) || a.date < today || !isDate(a.source_date)) return 'ngày dời không hợp lệ';
@@ -361,8 +384,10 @@ export function peersChanged(d: AppData, a: AgentOp['args']): boolean {
   const real = new Set(d.tasks.map(t => t.id));
   const isVirtual = (x: string) => !real.has(x) && Boolean(d.taskSeries?.some(s => s.id === VIRTUAL_ID.exec(x)?.[1]));
   const target = d.tasks.find(t => t.id === id);
-  const title = target?.title ?? (typeof a.title === 'string' ? a.title : undefined);
-  if (title === undefined) return false;
+  // buổi lặp chưa có bản ghi: tên lúc Trợ lý đọc. a.title của đề xuất sửa là tên MỚI, không phải tên để so
+  const read = (a.original as { title?: unknown } | undefined)?.title ?? d.taskSeries?.find(s => s.id === VIRTUAL_ID.exec(id)?.[1])?.title;
+  const title = target?.title ?? read ?? a.title;
+  if (typeof title !== 'string') return false;
   const key = taskNameKey(title);
   const now = d.tasks.filter(t => t.id !== id && t.status !== 'done' && taskNameKey(t.title) === key).map(t => t.id).sort();
   const then = a.peer_ids.filter((x): x is string => typeof x === 'string' && x !== id && !isVirtual(x)).sort();
@@ -382,8 +407,6 @@ interface Batch {
   readonly makeId: () => string;
   /** việc đã thêm (tên, ngày, giờ) để không thêm hai bản giống hệt */
   readonly added: Set<string>;
-  /** đã xóa một việc hay bỏ một buổi: mỗi lần duyệt chỉ một */
-  discarded: boolean;
 }
 
 /** Áp một đề xuất: trả dữ liệu mới, hoặc lý do không áp được. */
@@ -440,7 +463,7 @@ function applySeriesOp(b: Batch, op: AgentOp): Applied {
 
 function applyRemember(b: Batch, a: Args): Applied {
   const { memories, labels } = b.data;
-  const text = str(a.text)?.trim().slice(0, 200);
+  const text = cutText(str(a.text)?.trim() ?? '', 200);
   const rule = a.rule ? memoryRuleSchema.safeParse(a.rule) : null;
   const scope = memoryScope(a, labels);
   const replaces = str(a.replaces);
@@ -468,7 +491,7 @@ function applyForget(b: Batch, a: Args): Applied {
 }
 
 function applyAddTask(b: Batch, a: Args): Applied {
-  const title = str(a.title)?.trim().slice(0, 120);
+  const title = cutText(str(a.title)?.trim() ?? '', 120);
   const duration = a.duration === undefined ? 30 : num(a.duration);
   if (!title || duration === undefined || duration <= 0 || duration > MAX_DURATION) return 'thông tin việc không hợp lệ';
   if (a.date !== undefined && a.date !== null && !isDate(a.date)) return 'ngày giờ không hợp lệ';
@@ -476,7 +499,9 @@ function applyAddTask(b: Batch, a: Args): Applied {
   if (a.start !== undefined && a.start !== null && (!date || num(a.start) === undefined)) return 'ngày giờ không hợp lệ';
   if (a.due !== undefined && a.due !== null && !isDate(a.due)) return 'hạn chót không hợp lệ';
   const nameKey = taskNameKey(title);
-  const existing = b.before.tasks.find(t => t.status !== 'done' && !(t.status === 'scheduled' && t.date && t.date < b.today)
+  // chỉ tính việc có từ trước lô và chưa bị xóa trong lô ("xóa họp cũ, thêm họp mới" cùng tên)
+  const left = new Set(b.data.tasks.map(t => t.id));
+  const existing = withoutPlainSessions(b.before).find(t => left.has(t.id) && t.status !== 'done' && !(t.status === 'scheduled' && t.date && t.date < b.today)
     && taskNameKey(t.title) === nameKey);
   if (existing && a.duplicate_ok !== true) return `đã có việc “${existing.title}”, cần xác nhận trước khi thêm bản khác`;
   const start = date ? num(a.start) : undefined;
@@ -516,8 +541,7 @@ function applyDiscard(b: Batch, a: Args, available: Task[], t: Task): Applied {
   const day = t.repeatOn;
   const inScope = a.discard === 'task' ? !t.repeatSeriesId
     : a.discard === 'occurrence' && series && day && a.source_series_id === series.id && a.source_date === day;
-  if (a.clear_time === true || !inScope || b.discarded) return 'phạm vi xóa hoặc bỏ buổi không hợp lệ';
-  b.discarded = true;
+  if (a.clear_time === true || !inScope) return 'phạm vi xóa hoặc bỏ buổi không hợp lệ';
   const tasks = available.filter((item) => item.id !== t.id);
   if (!series || !day) return { ...b.data, tasks };
   const taskSeries = b.data.taskSeries?.map((item) => (item.id === series.id ? { ...item, skipped: [...new Set([...item.skipped, day])] } : item));
@@ -535,7 +559,7 @@ function editedTask(t: Task, a: Args, labels: readonly Label[]): Task | string {
     delete next.start;
   }
   if (given('title')) {
-    const title = str(a.title)?.replace(/\s+/g, ' ').trim().slice(0, 120);
+    const title = cutText(str(a.title)?.replace(/\s+/g, ' ').trim() ?? '', 120);
     if (!title) return 'tên việc không hợp lệ';
     next.title = title;
   }
@@ -602,7 +626,8 @@ function applyUpdateTask(b: Batch, a: Args): Applied {
   if (!sameAsOriginal(t, a.original)) return 'việc đã thay đổi từ lúc Trợ lý đọc';
   if ((a.clear_time === true || a.discard != null)
     && (!a.original || typeof a.original !== 'object' || !('date' in a.original) || !('start' in a.original)
-      || ['status', 'duration', 'due', 'label_id', 'urgent', 'title', 'remind_before'].some((key) => a[key] != null))) {
+      // bỏ giờ đi cùng sửa trường khác được; xóa thì không còn gì để sửa
+      || (a.discard != null ? ['status', 'duration', ...PLACE_EDITS] : ['status']).some((key) => a[key] != null))) {
     return 'đề xuất thiếu dữ liệu đối chiếu hoặc gộp nhiều thao tác';
   }
   if (a.discard != null) return applyDiscard(b, a, available, t);
@@ -638,13 +663,24 @@ function applyPlace(b: Batch, op: AgentOp): Applied {
   if ((typeof a.duration === 'number' && t.duration !== a.duration) || (typeof a.title === 'string' && t.title !== a.title)) {
     return 'tên hoặc thời lượng việc đã đổi từ lúc Trợ lý đọc';
   }
-  // người dùng đổi giờ kết thúc ngay trên thẻ đề xuất
+  // độ dài mới: người dùng nói với Trợ lý, hoặc đổi giờ kết thúc ngay trên thẻ đề xuất
   const duration = a.set_duration === undefined ? t.duration : num(a.set_duration);
   if (duration === undefined || duration < 5 || duration > MAX_DURATION) return 'thời lượng không hợp lệ';
+  // hạn, nhãn, tên… đổi kèm: kiểm hạn theo việc SAU khi sửa
+  let edited: Task = { ...t, duration };
+  if (a.edits != null) {
+    const edits = placeEdits(a);
+    const keys = Object.keys(edits);
+    if (!keys.length || keys.some((k) => !PLACE_EDITS.includes(k))) return 'phần sửa đi kèm không hợp lệ';
+    if (!sameAsOriginal(t, a.original)) return 'việc đã thay đổi từ lúc Trợ lý đọc';
+    const next = editedTask(edited, edits, b.before.labels);
+    if (typeof next === 'string') return next;
+    edited = next;
+  }
   if (loadChanged(b, a, date, duration)) return LOAD_CHANGED;
-  if (lateWithoutApproval({ ...t, duration }, date, start, a)) return 'hạn chót đã thay đổi, cần xem lại';
+  if (lateWithoutApproval(edited, date, start, a)) return 'hạn chót đã thay đổi, cần xem lại';
   const err = slotError({ ...b.data, tasks: available }, date, start, duration, b.today, t.id, flaggedTitles(a));
-  return err ?? { ...b.data, tasks: available.map((x) => (x.id === t.id ? { ...x, status: 'scheduled' as const, date, start, duration } : x)) };
+  return err ?? { ...b.data, tasks: available.map((x) => (x.id === t.id ? { ...edited, status: 'scheduled' as const, date, start } : x)) };
 }
 
 function applyOne(b: Batch, op: AgentOp): Applied {
@@ -674,6 +710,47 @@ function applyOne(b: Batch, op: AgentOp): Applied {
   }
 }
 
+/** Đề xuất làm một việc rời chỗ đang chiếm trên lịch: dời đi, xóa, bỏ giờ, đưa về Để sau hay Hộp việc. */
+export const vacates = ({ type, args: a }: AgentOp): boolean => type === 'move'
+  || (type === 'update_task' && (a.discard != null || a.clear_time === true || a.status === 'later' || a.status === 'inbox'));
+
+/** Đề xuất bị từ chối vì chỗ đang có việc khác: có thể áp được nếu việc đó cũng rời đi trong cùng lần duyệt. */
+const noRoom = (reason: string) => reason.startsWith('trùng giờ với') || reason === LOAD_CHANGED;
+
+/**
+ * "Đổi chỗ A với B": mục đầu vào chỗ của việc mà mục sau mới dời đi. Thử lại mục đầu với các việc sắp rời đi tạm coi là trống giờ,
+ * rồi trả chúng về như cũ; mục sau vẫn được áp và kiểm như thường.
+ */
+function applyIntoLeaving(b: Batch, op: AgentOp, leaving: readonly AgentOp[]): Applied {
+  let tasks = b.data.tasks;
+  for (const o of leaving) tasks = tasksWith({ ...b.data, tasks }, str(o.args.task_id));
+  const kept = new Map(tasks.filter((t) => leaving.some((o) => o.args.task_id === t.id)).map((t) => [t.id, t]));
+  const next = applyOne({ ...b, data: { ...b.data, tasks: tasks.map((t) => (kept.has(t.id) ? { ...t, start: undefined } : t)) } }, op);
+  return typeof next === 'string' ? next : { ...next, tasks: next.tasks.map((t) => kept.get(t.id) ?? t) };
+}
+
+/** Một lượt áp. `stuck`: các mục đã biết là không rời chỗ được, không mục nào được dựa vào. */
+function runOps(b: Batch, ops: readonly AgentOp[], stuck: Set<string>) {
+  const effects: Array<[AgentOp, AppData, AppData]> = [];
+  const relied = new Set<string>();
+  const results = ops.map((op, i): OpResult => {
+    let next = applyOne(b, op);
+    if (typeof next === 'string' && noRoom(next)) {
+      const leaving = ops.slice(i + 1).filter((o) => vacates(o) && !stuck.has(o.id));
+      const joint = leaving.length ? applyIntoLeaving(b, op, leaving) : next;
+      if (typeof joint !== 'string') {
+        next = joint;
+        for (const o of leaving) relied.add(o.id);
+      }
+    }
+    if (typeof next === 'string') return { op, ok: false, reason: next };
+    effects.push([op, b.data, next]);
+    b.data = next;
+    return { op, ok: true };
+  });
+  return { results, effects, broken: results.filter((r) => !r.ok && relied.has(r.op.id)).map((r) => r.op.id) };
+}
+
 /**
  * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
  * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
@@ -683,20 +760,22 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
 ): { data: AppData; results: OpResult[] } {
   const conflict = selectionConflict(ops, new Set(ops.map(op => op.id)), d.labels);
   if (conflict) return { data: d, results: ops.map(op => ({ op, ok: false, reason: conflict })) };
-  const b: Batch = { before: d, data: { ...d }, today, currentMinute, checkReviewedLoad, makeId, added: new Set(), discarded: false };
-  const results = ops.map((op): OpResult => {
-    const next = applyOne(b, op);
-    if (typeof next === 'string') return { op, ok: false, reason: next };
-    const before = b.data;
-    b.data = next;
-    onEffect?.(op, before, next);
-    return { op, ok: true };
-  });
-  return { data: b.data, results };
+  const stuck = new Set<string>();
+  for (;;) {
+    const b: Batch = { before: d, data: { ...d }, today, currentMinute, checkReviewedLoad, makeId, added: new Set() };
+    const { results, effects, broken } = runOps(b, ops, stuck);
+    // mục được dựa vào mà không áp được thì chỗ của nó không hề trống: áp lại từ đầu, không dựa vào nó nữa
+    if (broken.length) {
+      for (const id of broken) stuck.add(id);
+      continue;
+    }
+    for (const [op, before, after] of effects) onEffect?.(op, before, after);
+    return { data: b.data, results };
+  }
 }
 
 /** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools/common.py. */
-const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'outside_window', 'pick_unconfirmed']);
+const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'outside_window', 'pick_unconfirmed', 'edit_note']);
 
 const ORIGINAL_FIELDS: Record<string, keyof Task> = {
   status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent', due_time: 'dueTime', remind_before: 'remindBefore',

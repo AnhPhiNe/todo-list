@@ -12,6 +12,7 @@ from ..defaults import DEFAULT_EARLIEST, HARD_DAY_CAP
 from ..recurrence import rule_text, series_rule
 from ..scheduling import (
     DAY_END,
+    EARLY_MORNING,
     FALLBACK_WINDOWS,
     GRID_END,
     GRID_START,
@@ -39,6 +40,8 @@ from .common import (
     earliest_today,
     extra_busy,
     extra_minutes,
+    off_hours,
+    passed_period_note,
     search_busy,
     task_view,
 )
@@ -118,6 +121,23 @@ def match_score(query: str, title: str) -> float:
 
 
 MIN_MATCH = 0.5
+
+
+# hai tên cùng nói một việc khi gần hết chữ của tên này có trong tên kia
+SIMILAR_TITLE = 0.75
+MAX_SIMILAR = 3
+
+
+def similar_tasks(ctx: Ctx, title: str) -> list[Task]:
+    """Vài việc chưa xong có tên gần giống việc định thêm, giống nhất đứng trước. Chỉ để đưa mô hình đối chiếu với câu người dùng."""
+    gone = {op.args.get("task_id") for op in ctx.ops}
+    scored = [
+        (max(match_score(title, t.title), match_score(t.title, title)), t)
+        for t in ctx.snap.tasks
+        if t.status != "done" and not t.repeat_series_id and t.id not in gone and not (t.date and t.date < ctx.snap.today)
+    ]
+    near = sorted((x for x in scored if x[0] >= SIMILAR_TITLE), key=lambda x: -x[0])
+    return [t for _, t in near[:MAX_SIMILAR]]
 
 
 def _active_series(ctx: Ctx, a: GetTasksArgs, query: str | None) -> list[dict[str, Any]]:
@@ -335,8 +355,8 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         latest = min(upper, latest) if latest is not None else upper
     frm = max(earliest_today(ctx, a.date), earliest if earliest is not None else GRID_START)
     to = GRID_END if latest is None else min(GRID_END, latest)
-    off = memory.day_off(ctx.snap.memories, a.date, a.label_id)
-    rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.snap.memories, a.date, a.label_id)})
+    off = memory.day_off(ctx.search_memories, a.date, a.label_id)
+    rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.search_memories, a.date, a.label_id)})
     load = day_load(ctx, a.date)
     busy = search_busy(ctx, a.date, label_id=a.label_id)
     if off:
@@ -344,7 +364,7 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
         # (bỏ khối của luật ngày nghỉ) kèm ghi chú; Trợ lý tự chọn ngày thì phải chọn ngày khác.
         rules = [
             Ev(f"rule:{m.id}", m.text, a.date, s, e - s, False)
-            for s, e, m in memory.blocks(ctx.snap.memories, a.date, a.label_id)
+            for s, e, m in memory.blocks(ctx.search_memories, a.date, a.label_id)
             if m.id != off.id
         ]
         busy = sorted(busy_events(ctx, a.date) + extra_busy(ctx, a.date) + rules, key=lambda e: (e.start, -e.duration))
@@ -354,10 +374,12 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     def suggestions(gap: int, step: int) -> list[int]:
         bounds = [(frm, to)]
         if not a.period:
-            preferred = memory.preferred_window(ctx.snap.memories, a.date, a.label_id)
+            preferred = memory.preferred_window(ctx.memories, a.date, a.label_id)
             # An explicit early start ("từ 6h30") is the user's own daytime; a cutoff alone still ranks 8:00 first.
             day_from = frm if earliest is not None else DEFAULT_EARLIEST
             tiers = ([preferred] if preferred else []) + [(day_from, DAY_END), *FALLBACK_WINDOWS]
+            if (earliest is not None and earliest < EARLY_MORNING) or (latest is not None and latest - a.duration < EARLY_MORNING):
+                tiers.append((GRID_START, GRID_END))  # chính người dùng nói giờ khuya: chỉ khi đó mới gợi ý 0:00–6:00
             bounds = [(max(frm, lo), min(to, hi)) for lo, hi in tiers]
         for lo, hi in bounds:
             found = []
@@ -373,6 +395,12 @@ def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
     starts = [] if full else suggestions(0, 60)
     spaced = [] if full else suggestions(15, max(90, a.duration + 30))
     note = None if starts else ("Không có giờ bắt đầu khớp lưới 5 phút." if slots else "Không còn chỗ trống đủ dài.")
+    if starts and earliest is None and latest is None and frm + a.duration <= DAY_END and off_hours(starts[0], a.duration):
+        note = "Khung thường của ngày này đã kín, chỉ còn giờ ngoài khung: nói rõ điều đó và gợi ý cả ngày khác."
+    elif not starts and slots and slots[0][0] < EARLY_MORNING:
+        note = "Chỉ còn trống trong khoảng 0:00–6:00 nên không gợi ý giờ nào: nói rõ ngày này đã kín, gợi ý ngày khác."
+    if a.date == ctx.snap.today and a.period and PERIODS[a.period][1] <= ctx.snap.now_minutes:
+        note = passed_period_note(ctx, PERIODS[a.period])
     if full:
         note = f"Ngày này đã bận gần {HARD_DAY_CAP // 60} giờ, không nên xếp thêm."
     if off:
@@ -450,8 +478,8 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
     unscheduled_earlier = [task_view(ctx, t) for t in carried_tasks[:10]]
     habits = [{"id": h.id, "name": h.name, "at": h.at, "done_on_day": bool(h.log.get(a.date))} for h in ctx.snap.habits]
     frm = earliest_today(ctx, a.date)
-    off = memory.day_off(ctx.snap.memories, a.date)
-    rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.snap.memories, a.date)})
+    off = memory.day_off(ctx.memories, a.date)
+    rules_used = sorted({m.text for _, _, m in memory.blocks(ctx.memories, a.date)})
     if off or d < ctx.today:
         slots: list[dict[str, Any]] = []
     else:

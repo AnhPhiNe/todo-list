@@ -121,9 +121,11 @@ def test_moi_chuoi_mot_de_xuat_trong_luot():
     ctx = Ctx(snap=snapshot())
     assert run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-0", "duration": 50})["ok"]
     again = run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-0", "title": "Lớp 10A13"})
-    assert "đã có một đề xuất" in again["error"]
+    # cùng kiểu sửa: gộp vào một đề xuất, không mất phần đầu
+    assert again["replaced"] == ["op1"] and len(ctx.ops) == 1
+    assert (ctx.ops[0].args["duration"], ctx.ops[0].args["title"]) == (50, "Lớp 10A13")
     moved = run_tool(ctx, "propose_reschedule_series", {"series_id": "rp-tkb-0", "start": "15:00", "all_weekdays": True})
-    assert "đã có một đề xuất" in moved["error"]
+    assert ctx.ops[0].id in moved["error"] and "chỉ một đề xuất" in moved["error"]
 
 
 def test_app_cu_bi_tu_choi():

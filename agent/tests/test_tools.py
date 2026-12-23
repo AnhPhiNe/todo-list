@@ -31,7 +31,7 @@ def test_de_xuat_xoa_can_client_ho_tro_va_khong_gop_sua(snap):
     run_tool(cx, "propose_update_task", args)
     assert cx.ops[0].args["discard"] == "task"
     assert cx.ops[0].args["original"]["start"] == 840
-    assert "error" in run_tool(cx, "propose_update_task", {"task_id": "t21", "discard": "task"})
+    assert run_tool(cx, "propose_update_task", {"task_id": "t21", "discard": "task"})["ok"] and len(cx.ops) == 2
     assert "error" in run_tool(ctx(snap), "propose_update_task", args | {"title": "Tên khác"})
     assert "error" in run_tool(ctx(snap), "propose_update_task", args | {"discard": "occurrence"})
 

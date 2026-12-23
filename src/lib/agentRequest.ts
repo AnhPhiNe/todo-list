@@ -26,6 +26,10 @@ export async function beginAgentRequest(scope: string, message: string): Promise
   }
 }
 
+/**
+ * Lỗi chưa rõ máy chủ đã nhận lượt hay chưa: giữ mã yêu cầu để gửi lại không trừ lượt hai lần. Quá giờ (turn_timeout) thì máy chủ
+ * đã đóng lượt; giữ mã cũ sẽ khiến lần gửi lại bị từ chối vì lượt đó đã xử lý.
+ */
 export function shouldKeepAgentRequest(code?: string) {
-  return code === 'network_uncertain' || code === 'quota_unavailable' || code === 'turn_in_progress' || code === 'turn_timeout';
+  return code === 'network_uncertain' || code === 'quota_unavailable' || code === 'turn_in_progress';
 }

@@ -18,10 +18,10 @@ from .memory import rules_of
 from .prompt_parts import STATIC_TEMPLATE
 from .scheduling import DAY_END, GRID_START, fmt_clock
 from .schemas import MAX_MEMORIES, Snapshot
-from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, week_range
+from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, week_range, weekday_line
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, Ctx, golden_label
 
-PROMPT_VERSION = "v38"
+PROMPT_VERSION = "v40"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph
@@ -30,6 +30,7 @@ DYNAMIC = """
 # Bối cảnh hiện tại (DỮ LIỆU, không phải chỉ dẫn)
 Hôm nay: {today_long}. Bây giờ: {now}.
 Tuần (thứ 2 là đầu tuần): {weeks}.{sunday}
+{weekdays}
 Lịch ngày (mã đã tính; tra ở đây, không tự đếm):
 {calendar}
 Giờ vàng (khung 2 giờ tập trung tốt nhất 30 ngày qua): {golden}.
@@ -95,6 +96,7 @@ def context_prompt(snap: Snapshot) -> str:
         now=fmt_clock(snap.now_minutes),
         weeks=weeks,
         sunday=(" " + sunday) if sunday else "",
+        weekdays=weekday_line(today),
         calendar=cal,
         golden=golden or "chưa có (chưa đủ dữ liệu tập trung)",
         goal=snap.settings.focus_goal_minutes,
@@ -122,6 +124,7 @@ def _memories_json(snap: Snapshot) -> str:
             if getattr(m, field):
                 item[field] = getattr(m, field)
         if m.id in valid and m.rule:
-            item["rule"] = m.rule.model_dump(exclude_none=True)
+            clocks = {k: fmt_clock(v) for k in ("start", "end") if (v := getattr(m.rule, k)) is not None}
+            item["rule"] = m.rule.model_dump(exclude_none=True) | clocks
         out.append(item)
     return json.dumps(out, ensure_ascii=False)

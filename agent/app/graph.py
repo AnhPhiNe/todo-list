@@ -9,16 +9,17 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import time
 from typing import Annotated, Any, Protocol, TypedDict
 
-from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
 
-from .budget import BUDGET_STOP_TEXT
+from .budget import BUDGET_STOP_TEXT, provider_out_of_funds
 from .guard import guard_ops
 from .history import pending_cards, text_of
 from .messages import bound_schemas, compact_history, prompt_messages
@@ -27,6 +28,10 @@ from .tools import (
     Ctx,
     run_tool,
 )
+from .tools.base import tool_error
+from .tools.common import settled_clashes
+
+log = logging.getLogger("nhip.agent")
 
 
 class ChatModel(Protocol):
@@ -55,6 +60,8 @@ class State(TypedDict, total=False):
     cuts: int
     cut: bool
     timed_out: bool
+    # nhà cung cấp AI lỗi khi lượt đã có bản nháp: giữ phần đã soạn thay vì bỏ cả lượt
+    model_failed: str
     # lượt dừng khi mô hình chưa trả lời xong: không có đề xuất nào thì máy chủ hoàn lượt
     unfinished: bool
 
@@ -72,6 +79,7 @@ WRAP_UP_NOTE = (
     "thì nói rõ tên phần đó và mời họ nhắn để làm tiếp."
 )
 TIMEOUT_TEXT = "Việc này mất nhiều thời gian hơn mình được phép trong một lượt. Bạn chia nhỏ ra (một ngày, vài việc) rồi nhắn lại nhé."
+FAILED_TEXT = "Trợ lý gặp trục trặc giữa chừng nên chưa làm xong. Bạn nhắn lại sau ít phút giúp mình nhé."
 EMPTY_TEXT = "Mình chưa soạn được câu trả lời cho câu này. Bạn nhắn lại giúp mình nhé."
 
 
@@ -82,15 +90,79 @@ def _was_cut(resp: AnyMessage) -> bool:
     return details.get("reason") == "max_output_tokens" or meta.get("finish_reason") == "length"
 
 
-def _without_cut_part(resp: AIMessage) -> AIMessage:
-    """Giữ các lời gọi công cụ trọn vẹn, bỏ lời gọi hỏng và câu chữ dở để lần gọi sau không gửi lại phần thiếu kết quả."""
-    return AIMessage(
-        "", id=resp.id, tool_calls=resp.tool_calls, usage_metadata=resp.usage_metadata, response_metadata=resp.response_metadata
-    )
+def _raw_arguments(resp: AIMessage) -> dict[str, str]:
+    """Tham số thô của từng lời gọi, theo mã lời gọi, khi phản hồi còn giữ (Responses API)."""
+    blocks = resp.content if isinstance(resp.content, list) else []
+    return {
+        str(b.get("call_id")): str(b.get("arguments") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "function_call"
+    }
+
+
+def _is_json(raw: str) -> bool:
+    try:
+        json.loads(raw)
+    except ValueError:
+        return False
+    return True
+
+
+SETTLED_CLASH_NOTE = (
+    "Các đề xuất này không còn trùng giờ: việc ở chỗ đó cũng rời đi trong cùng thẻ. Đừng nhắc trùng giờ; nói rằng chúng đi cùng nhau, "
+    "duyệt thì duyệt cả."
+)
+
+
+def _split_calls(resp: AIMessage, cut: bool) -> AIMessage:
+    """Tách lời gọi trọn vẹn với lời gọi dở. Khi đọc theo luồng, thư viện tự vá JSON bị cắt thành lời gọi trông như đúng
+    ("Gọi thợ điện sửa đ"), nên phải xét lại tham số thô.
+
+    Bị cắt: bỏ lời gọi dở và câu chữ dở để lần gọi sau không gửi lại phần thiếu kết quả. Không bị cắt mà vẫn hỏng: để ở
+    invalid_tool_calls, nút tools sẽ trả lỗi cho mô hình gọi lại."""
+    raw = _raw_arguments(resp)
+    calls = [c for c in resp.tool_calls if _is_json(raw.get(str(c["id"]), "{}"))]
+    if cut:
+        if not raw and not resp.invalid_tool_calls:
+            calls = calls[:-1]  # không còn bản thô để xét: lời gọi cuối có thể là lời gọi dở, mô hình sẽ gọi lại
+        return AIMessage("", id=resp.id, tool_calls=calls, usage_metadata=resp.usage_metadata, response_metadata=resp.response_metadata)
+    if len(calls) == len(resp.tool_calls):
+        return resp
+    broken = [
+        {"type": "invalid_tool_call", "id": c["id"], "name": c["name"], "args": raw[str(c["id"])], "error": None}
+        for c in resp.tool_calls
+        if c not in calls
+    ]
+    return resp.model_copy(update={"tool_calls": calls, "invalid_tool_calls": [*resp.invalid_tool_calls, *broken]})
+
+
+def _calls_tools(message: AnyMessage) -> bool:
+    return isinstance(message, AIMessage) and bool(message.tool_calls or message.invalid_tool_calls)
 
 
 def _is_blank(message: AnyMessage) -> bool:
-    return isinstance(message, AIMessage) and not message.tool_calls and not text_of(message.content).strip()
+    return isinstance(message, AIMessage) and not _calls_tools(message) and not text_of(message.content).strip()
+
+
+def _drafts_now_invalid(snap: Snapshot, ops: list[Op]) -> list[dict[str, str]]:
+    """Bản nháp mà bước kiểm cuối sẽ bỏ (chỗ nó cần đã bị một bản nháp khác lấy lại, hay bản nháp nó dựa vào đã bị rút)."""
+    kept = {op.id for op in guard_ops(snap, ops)[0]}
+    return [{"op_id": op.id, "preview": op.preview} for op in ops if op.id not in kept]
+
+
+def _dropped_text(dropped: list[str], kept: int) -> str:
+    names = "; ".join(dropped[:MAX_NAMED_DROPS])
+    if (more := len(dropped) - MAX_NAMED_DROPS) > 0:
+        names += f"; và {more} mục khác"
+    return (DROPPED_SOME_TEXT if kept else DROPPED_ALL_TEXT).format(names=names)
+
+
+def _question_before_tools(messages: list[AnyMessage]) -> str:
+    """Câu hỏi mô hình viết chung với lời gọi công cụ, dùng khi câu trả lời cuối bị trống để câu hỏi đó không mất."""
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            return ""
+        if isinstance(m, AIMessage) and "?" in (said := text_of(m.content).strip()):
+            return said
+    return ""
 
 
 def _snap(state: State) -> Snapshot:
@@ -122,19 +194,24 @@ def build_graph(
         msgs = prompt_messages(snap, turn, max_steps=max_steps, max_input_bytes=max_input_bytes)
         steps, deadline = state.get("steps", 0) + 1, state.get("deadline")
         left = None if deadline is None else max(0.0, deadline - time.monotonic())
-        if state.get("cut"):
-            msgs.append(SystemMessage(CUT_NOTE))
         if steps > 1 and (steps >= max_steps or (left is not None and left < WRAP_UP_S)):
             msgs.append(SystemMessage(WRAP_UP_NOTE))
+        elif state.get("cut"):
+            msgs.append(SystemMessage(CUT_NOTE))
         try:
             async with asyncio.timeout(left) as timer:
                 resp = await bound.ainvoke(msgs)
-        except TimeoutError:
-            if not timer.expired():
+        except Exception as e:  # noqa: BLE001 — lỗi nào của nhà cung cấp cũng không được làm mất các bản nháp đã có
+            stopped = {"messages": [AIMessage("")], "steps": steps, "cut": False}
+            if timer.expired():
+                return stopped | {"timed_out": True}
+            if not state.get("ops") or provider_out_of_funds(e):
                 raise
-            return {"messages": [AIMessage("")], "steps": steps, "cut": False, "timed_out": True}
-        if cut := _was_cut(resp):
-            resp = _without_cut_part(resp)
+            why = f"{type(e).__name__} {getattr(e, 'code', None) or ''}".strip()  # chỉ mã máy, không ghi thông điệp của nhà cung cấp
+            log.error("model_failed_with_drafts error=%s drafts=%s", why, len(state["ops"]))
+            return stopped | {"model_failed": why}
+        cut = _was_cut(resp)
+        resp = _split_calls(resp, cut)
         return {"messages": [resp], "steps": steps, "cut": cut, "cuts": state.get("cuts", 0) + cut}
 
     def tools(state: State) -> dict[str, Any]:
@@ -160,10 +237,29 @@ def build_graph(
                     "retryable": False,
                 }
             else:
-                result = run_tool(ctx, name, args)
+                before = list(ctx.ops)
+                try:
+                    result = run_tool(ctx, name, args)
+                except Exception as e:  # noqa: BLE001 — một lời gọi lạ không được làm hỏng cả lượt và các bản nháp đã có
+                    log.error("tool_error tool=%s error_type=%s", name, type(e).__name__)
+                    ctx.ops[:] = before
+                    result = tool_error("TOOL_REJECTED", "Công cụ không xử lý được lời gọi này. Kiểm lại tham số (ngày, giờ) rồi gọi lại.")
+                if ctx.ops != before:
+                    failures.clear()  # lịch giả định đã khác: lời gọi từng lỗi (như trùng giờ) giờ có thể đúng
+                    if stale := _drafts_now_invalid(ctx.snap, ctx.ops):
+                        result["drafts_now_invalid"] = stale
+                        result["drafts_note"] = STALE_DRAFTS_NOTE
+                    if freed := settled_clashes(ctx):
+                        result["clash_settled"] = freed
+                        result["clash_note"] = SETTLED_CLASH_NOTE
             if result.get("error"):
                 failures[signature] = failures.get(signature, 0) + 1
             out.append(ToolMessage(content=json.dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=name))
+        for call in getattr(state["messages"][-1], "invalid_tool_calls", []) or []:
+            # nhà cung cấp từ chối lời gọi không có kết quả, và mô hình phải biết phần này chưa chạy
+            broken = tool_error("INVALID_ARGUMENT", "Tham số không phải JSON hợp lệ nên lời gọi này CHƯA chạy. Gọi lại cho đúng.")
+            name = call.get("name") or "tool"
+            out.append(ToolMessage(content=json.dumps(broken, ensure_ascii=False), tool_call_id=call.get("id") or "", name=name))
         return {
             "messages": out,
             "failures": failures,
@@ -176,9 +272,9 @@ def build_graph(
 
     def route(state: State) -> str:
         last = state["messages"][-1]
-        if state.get("timed_out"):
+        if state.get("timed_out") or state.get("model_failed"):
             return "guard"
-        if isinstance(last, AIMessage) and last.tool_calls:
+        if _calls_tools(last):
             # lời gọi ở bước cuối vẫn được chạy để không mất đề xuất, rồi mới sang guard
             return "tools"
         if state.get("cut") and state.get("cuts", 0) < MAX_CUTS and state.get("steps", 0) < max_steps:
@@ -192,8 +288,10 @@ def build_graph(
         messages = state["messages"]
         kept, notes = guard_ops(snap, ops)
         update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
+        kept_ids = {o.id for o in kept}
+        dropped = [o.preview for o in ops if o.id not in kept_ids]
         last = messages[-1]
-        answered = isinstance(last, AIMessage) and not last.tool_calls
+        answered = isinstance(last, AIMessage) and not _calls_tools(last)
         empty = answered and not text_of(last.content).strip()
         if empty:
             # mô hình dừng mà không viết câu trả lời (hiếm, gặp khi suy luận dài): dùng câu dự phòng như khi hết bước
@@ -201,24 +299,32 @@ def build_graph(
         if answered and text_of(last.content) == BUDGET_STOP_TEXT:
             # hết ngân sách giữa lượt: mô hình chưa kịp nói gì về các bản nháp, không đưa thẻ dở dang cho người dùng
             update["ops"] = []
-        elif answered and notes:
-            # câu trả lời do mô hình viết trước khi mã kiểm lại: báo phần đã bị bỏ khỏi thẻ (cùng id nên thay đúng câu đó)
-            note = DROPPED_ALL_TEXT if not kept else DROPPED_SOME_TEXT
-            update["messages"] = [AIMessage(f"{text_of(last.content).rstrip()}\n\n{note}", id=last.id)]
+        elif answered and dropped:
+            # câu trả lời do mô hình viết trước khi mã kiểm lại: nêu tên phần đã bị bỏ khỏi thẻ (cùng id nên thay đúng câu đó)
+            update["messages"] = [AIMessage(f"{text_of(last.content).rstrip()}\n\n{_dropped_text(dropped, len(kept))}", id=last.id)]
         elif not answered:
             # hết bước, hết giờ hay bị cắt mãi mà mô hình chưa trả lời: giữ phần đã soạn, không để câu trả lời trống
             n = len(kept)
             text = (
                 f"Mình mới soạn được {n} đề xuất, có thể còn phần chưa làm kịp. Bạn xem bên dưới rồi nhắn mình phần còn thiếu nhé."
                 if n
+                else FAILED_TEXT
+                if state.get("model_failed")
                 else TIMEOUT_TEXT
                 if state.get("timed_out")
                 else EMPTY_TEXT
                 if empty
                 else "Việc này cần nhiều bước hơn mình được phép trong một lượt. Bạn hỏi cụ thể hơn (một ngày, vài việc) nhé."
             )
+            if question := _question_before_tools(messages):
+                text = f"{question}\n\n{text}"
+            if dropped:
+                text = f"{text}\n\n{_dropped_text(dropped, len(kept))}"
             update["messages"] = [AIMessage(text)]
         update["unfinished"] = not answered or text_of(last.content) == BUDGET_STOP_TEXT
+        if not update["ops"] and (update["unfinished"] or dropped):
+            # mô hình rút mục trên thẻ cũ để thay bằng bản mới, mà bản mới không tới được người dùng: thẻ cũ phải còn nguyên
+            update |= {"withdrawn_ids": [], "withdraw_pending": False}
         update["guard_ms"] = 1000 * (time.perf_counter() - started)
         return update
 
@@ -242,5 +348,11 @@ def build_graph(
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 
 
-DROPPED_SOME_TEXT = "Lưu ý: một số đề xuất không còn hợp lệ khi kiểm lại nên đã được bỏ khỏi thẻ."
-DROPPED_ALL_TEXT = "Lưu ý: khi kiểm lại, các đề xuất này không còn hợp lệ nên chưa có gì để duyệt. Bạn nhắn lại để mình xếp lại nhé."
+# câu báo phần bị bỏ nêu tối đa chừng này tên mục
+MAX_NAMED_DROPS = 5
+DROPPED_SOME_TEXT = "Lưu ý: khi kiểm lại, có mục không còn hợp lệ nên mình đã bỏ khỏi thẻ: {names}. Bạn vẫn cần thì nhắn lại mình nhé."
+DROPPED_ALL_TEXT = "Lưu ý: khi kiểm lại, các mục này không còn hợp lệ nên chưa có gì để duyệt: {names}. Bạn nhắn lại để mình xếp lại nhé."
+STALE_DRAFTS_NOTE = (
+    "Các bản nháp trên không còn hợp lệ sau lời gọi này và sẽ bị bỏ khỏi thẻ: gọi lại công cụ cho từng việc đó với chỗ khác, "
+    "hoặc withdraw_pending rồi nói rõ phần đó chưa làm."
+)

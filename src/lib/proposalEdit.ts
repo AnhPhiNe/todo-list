@@ -1,9 +1,10 @@
 import type { AgentOp } from './agentClient';
-import { applyOps, prospectiveLoad, reviewContext } from './agentOps';
+import { needsOf, onlySatisfied, withNeeds } from './proposalLinks';
+import { applyOps, dueAfter, memoryScope, placeEdits, prospectiveLoad, reviewContext } from './agentOps';
 import { ceil15 } from './schedule';
 import { fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
-import { recurrenceConflicts } from '../store/repeat';
-import { DAY_CODES, type AppData } from '../store/types';
+import { recurrenceConflicts, repeatDates } from '../store/repeat';
+import { DAY_CODES, memoryRuleSchema, type AppData } from '../store/types';
 import { useAssistant, type Proposal } from '../store/assistant';
 import { useStore } from '../store/store';
 import { initialChoice } from '../components/agent/proposalParts';
@@ -42,7 +43,34 @@ let tmp = 0;
 const withOthers = (data: AppData, others: readonly AgentOp[]): AppData =>
   others.length ? applyOps(data, [...others], today(), () => `tam${++tmp}`, 0).data : data;
 
+/** Nhãn của việc sau khi áp đề xuất: nhãn đổi kèm, nhãn hiện tại, hay nhãn của việc mới. */
+const labelAfter = (task: { labelId: string } | undefined, a: AgentOp['args']): string | undefined =>
+  [placeEdits(a).label_id, task?.labelId, a.label_id].find((x): x is string => typeof x === 'string');
+
 const FLAGS = ['conflicts', 'conflicts_all', 'after_due', 'deadline_minute', 'breaks_rule', 'outside_window', 'off_hours', 'over_capacity', 'long_duration'];
+
+/** Các ngày mà chuỗi mới (chưa áp) trùng giờ việc khác. */
+function clashingDates(world: AppData, a: AgentOp['args'], start: number, duration: number): IsoDate[] {
+  const { first_date: firstDate, until, weekdays, every_weeks: weeks, monthly, month_day: monthDay } = a;
+  if (typeof firstDate !== 'string' || typeof until !== 'string' || !Array.isArray(weekdays)) return [];
+  const shape = monthly === true ? { monthDay: int(monthDay) ?? Number(firstDate.slice(8)) } : { interval: int(weeks) ?? 1 };
+  const pattern = { cadence: 'weekly' as const, firstDate, until, weekdays: weekdays as number[], skipped: [], ...shape };
+  return repeatDates(pattern, firstDate, until).filter((day) => recurrenceConflicts(world, day, start, duration).length).slice(0, 512);
+}
+
+/** Điều nhớ mới trên cùng thẻ mà khung giờ này trái (máy chủ gắn incompatible_with theo giờ cũ). */
+function clashingRules(data: AppData, ops: readonly AgentOp[], op: AgentOp): string[] {
+  const { date, start } = op.args;
+  if (typeof date !== 'string' || typeof start !== 'number') return [];
+  const label = labelAfter(data.tasks.find((t) => t.id === op.args.task_id), op.args);
+  return ops.filter((o) => {
+    const rule = o.type === 'remember' ? memoryRuleSchema.safeParse(o.args.rule) : null;
+    const scope = memoryScope(o.args);
+    if (!rule?.success || !scope) return false;
+    const memory = { id: o.id, text: o.id, kind: 'rule' as const, rule: rule.data, createdAt: '', ...scope };
+    return brokenRule({ ...data, memories: [memory] }, date, start, start + (durationOf(op) ?? 0), label) !== undefined;
+  }).map((o) => o.id);
+}
 
 /** Đề xuất với khung giờ mới, cờ cảnh báo tính lại theo lịch hiện tại. */
 export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[], slot: Slot): AgentOp {
@@ -51,7 +79,11 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
   const duration = slot.end - slot.start;
   a.start = slot.start;
   a.user_specified = true;
-  if (op.type === 'add_series') return { ...op, args: { ...a, duration } };
+  if (op.type === 'add_series') {
+    // các buổi bỏ vì trùng tính theo giờ cũ: tính lại theo giờ mới
+    if (Array.isArray(a.skipped)) a.skipped = clashingDates(withOthers(data, others), a, slot.start, duration);
+    return { ...op, args: { ...a, duration } };
+  }
   const date = slot.date ?? String(op.args.date);
   a.date = date;
   delete a.set_duration;
@@ -60,13 +92,15 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
   const task = data.tasks.find((t) => t.id === a.task_id);
   const clash = recurrenceConflicts(withOthers(data, others), date, slot.start, duration, typeof a.task_id === 'string' ? a.task_id : undefined);
   if (clash.length) a.conflicts = clash.map((title) => ({ title }));
-  if (task?.due && (date > task.due || (date === task.due && task.dueTime !== undefined && slot.end > task.dueTime))) {
-    a.after_due = task.due;
-    if (task.dueTime !== undefined) a.deadline_minute = task.dueTime;
+  // hạn và nhãn của việc sau khi áp (đề xuất dời có thể đổi kèm)
+  const { due, dueTime } = dueAfter(task, a);
+  if (task && due && (date > due || (date === due && dueTime !== undefined && slot.end > dueTime))) {
+    a.after_due = due;
+    if (dueTime !== undefined) a.deadline_minute = dueTime;
   }
-  const rule = brokenRule(data, date, slot.start, slot.end, task?.labelId ?? (typeof a.label_id === 'string' ? a.label_id : undefined));
+  const rule = brokenRule(data, date, slot.start, slot.end, labelAfter(task, a));
   if (rule) a.breaks_rule = rule;
-  const load = prospectiveLoad(data, date, duration, a.task_id);
+  const load = prospectiveLoad(withOthers(data, others), date, duration, a.task_id);
   if (load > 600) a.over_capacity = load;
   // giữ phần đầu câu (tên việc, dấu hiệu phân biệt việc trùng tên), chỉ thay ngày giờ
   const cut = Math.max(op.preview.lastIndexOf(' vào '), op.preview.lastIndexOf(' sang '));
@@ -95,15 +129,18 @@ export function nextFree(data: AppData, op: AgentOp, others: readonly AgentOp[])
   const task = data.tasks.find((t) => t.id === id);
   const from = Math.max(Number(op.args.start) + 1, date === today() ? nowMinutes() + 5 : 0);
   for (let s = ceil15(from); s + duration <= 22 * 60; s += 15) {
-    if (!recurrenceConflicts(world, date, s, duration, id).length && !brokenRule(data, date, s, s + duration, task?.labelId)) return s;
+    if (!recurrenceConflicts(world, date, s, duration, id).length && !brokenRule(data, date, s, s + duration, labelAfter(task, op.args))) return s;
   }
   return null;
 }
 
 /* ---------- thao tác trên thẻ (kho Trợ lý) ---------- */
 
-export const chosenOf = (p: Proposal): Set<string> =>
-  new Set([...(p.picked ?? initialChoice(p))].filter((id) => !p.superseded?.[id]));
+/** Các mục người dùng muốn (hay được tích sẵn), chưa xét mục nào phải đi cùng mục nào. */
+const wanted = (p: Proposal): string[] => [...(p.picked ?? initialChoice(p))].filter((id) => !p.superseded?.[id]);
+
+/** Các mục đang chọn. Mục dùng chỗ của việc ở mục khác chỉ được tính khi mục kia cũng được chọn. */
+export const chosenOf = (p: Proposal): Set<string> => onlySatisfied(needsOf(useStore.getState().data, p), wanted(p));
 
 const patchProposal = (msgId: number, fn: (p: Proposal) => Proposal) =>
   useAssistant.getState().patch(msgId, (m) => (m.proposal?.state === 'pending' ? { ...m, proposal: fn(m.proposal) } : m));
@@ -112,7 +149,10 @@ const add = (list: Iterable<string>, ids: readonly string[]) => [...new Set([...
 const without = (list: Iterable<string>, ids: readonly string[]) => [...list].filter((x) => !ids.includes(x));
 
 export function pickOps(msgId: number, ids: readonly string[], on: boolean): void {
-  patchProposal(msgId, (p) => ({ ...p, picked: on ? add(chosenOf(p), ids) : without(chosenOf(p), ids) }));
+  // tích một mục thì tích luôn các mục nó cần; bỏ một mục thì chosenOf tự bỏ các mục cần nó, tích lại là chúng trở lại
+  patchProposal(msgId, (p) => ({
+    ...p, picked: on ? add(wanted(p), [...withNeeds(needsOf(useStore.getState().data, p), ids)]) : without(wanted(p), ids),
+  }));
 }
 
 /** Các mục khác đang chọn trên cùng thẻ, để mục đang sửa không đè lên chúng. */
@@ -121,6 +161,35 @@ export const othersOf = (p: Proposal, op: AgentOp): AgentOp[] => {
   return p.ops.filter((o) => o.id !== op.id && chosen.has(o.id));
 };
 
+/**
+ * Thay vài mục trên thẻ. Dấu dữ liệu đã xem (contexts) tính lại cho các mục đó; mục nào có việc đã đổi từ lúc Trợ lý đọc thì giữ
+ * dấu cũ, để lúc duyệt vẫn bị phát hiện.
+ */
+function replaceOps(p: Proposal, data: AppData, changed: ReadonlyMap<string, AgentOp>): Pick<Proposal, 'ops' | 'contexts'> {
+  const contexts = { ...p.contexts };
+  for (const o of p.ops) {
+    const next = changed.get(o.id);
+    if (next && contexts[o.id] !== undefined && contexts[o.id] === reviewContext(data, o)) contexts[o.id] = reviewContext(data, next);
+  }
+  return { ops: p.ops.map((o) => changed.get(o.id) ?? o), ...(p.contexts ? { contexts } : {}) };
+}
+
+/**
+ * Mục vừa đổi giờ, và các mục cùng ngày có cờ "ngày bận hơn 10 giờ" không còn đúng. Tính cả mục đang bỏ trống như máy chủ: người
+ * dùng tích thêm sau đó thì cờ vẫn đủ.
+ */
+function reloaded(p: Proposal, data: AppData, next: AgentOp, days: ReadonlySet<unknown>): Map<string, AgentOp> {
+  const ops = p.ops.filter((o) => !p.superseded?.[o.id]).map((o) => (o.id === next.id ? next : o));
+  return new Map([[next.id, next], ...ops.flatMap((o): Array<[string, AgentOp]> => {
+    const { date, over_capacity: was, ...rest } = o.args;
+    const minutes = durationOf(o);
+    if (!isPlace(o) || typeof date !== 'string' || !days.has(date) || int(o.args.start) === undefined || !minutes) return [];
+    const load = prospectiveLoad(withOthers(data, ops.filter((x) => x.id !== o.id)), date, minutes, o.args.task_id);
+    const now = load > 600 ? load : undefined;
+    return now === was ? [] : [[o.id, { ...o, args: { ...rest, date, ...(now ? { over_capacity: now } : {}) } }]];
+  })]);
+}
+
 /** Đổi giờ một mục. Trả câu báo nếu giờ không dùng được; trùng giờ thì mục chuyển lên phần cần chọn. */
 export function editSlot(msgId: number, opId: string, slot: Slot): string | null {
   const p = useAssistant.getState().msgs.find((m) => m.id === msgId)?.proposal;
@@ -128,16 +197,18 @@ export function editSlot(msgId: number, opId: string, slot: Slot): string | null
   if (!p || !op || p.state !== 'pending') return null;
   const data = useStore.getState().data;
   const next = withSlot(data, op, othersOf(p, op), slot);
+  if (isPlace(next)) {
+    const rules = clashingRules(data, p.ops, next);
+    delete next.args.incompatible_with;
+    if (rules.length) next.args.incompatible_with = rules;
+  }
   const issue = slotIssue(data, next);
   if (issue) return issue;
-  const known = p.contexts?.[opId];
   const clash = Array.isArray(next.args.conflicts);
   patchProposal(msgId, (x) => ({
     ...x,
-    ops: x.ops.map((o) => (o.id === opId ? next : o)),
-    // việc đã đổi từ lúc Trợ lý đọc thì giữ dấu cũ, để lúc duyệt vẫn bị phát hiện
-    ...(known !== undefined && known === reviewContext(data, op) ? { contexts: { ...x.contexts, [opId]: reviewContext(data, next) } } : {}),
-    picked: clash ? without(chosenOf(x), [opId]) : add(chosenOf(x), [opId]),
+    ...replaceOps(x, data, reloaded(x, data, next, new Set([op.args.date, next.args.date]))),
+    picked: clash ? without(wanted(x), [opId]) : add(wanted(x), [opId]),
     settled: without(x.settled ?? [], [opId]),
   }));
   return null;
@@ -153,15 +224,17 @@ export function keepClash(msgId: number, opId: string): void {
     const hit = isPlace(op) ? othersOf(p, op).filter((o) => isPlace(o) && o.args.date === op.args.date
       && Number(o.args.start) < e && s < Number(o.args.start) + (durationOf(o) ?? 0)).map((o) => o.id) : [];
     const mark = { title: String(op.args.title ?? '') };
+    const marked = p.ops.filter((o) => hit.includes(o.id))
+      .map((o): [string, AgentOp] => [o.id, { ...o, args: { ...o.args, conflicts: [...(Array.isArray(o.args.conflicts) ? o.args.conflicts : []), mark] } }]);
     return {
       ...p,
-      ops: p.ops.map((o) => (hit.includes(o.id) ? { ...o, args: { ...o.args, conflicts: [...(Array.isArray(o.args.conflicts) ? o.args.conflicts : []), mark] } } : o)),
-      picked: add(chosenOf(p), [opId]),
+      ...replaceOps(p, useStore.getState().data, new Map(marked)),
+      picked: add(wanted(p), [opId]),
       settled: add(p.settled ?? [], [opId, ...hit]),
     };
   });
 }
 
 export function dropClash(msgId: number, opId: string): void {
-  patchProposal(msgId, (p) => ({ ...p, picked: without(chosenOf(p), [opId]), settled: add(p.settled ?? [], [opId]) }));
+  patchProposal(msgId, (p) => ({ ...p, picked: without(wanted(p), [opId]), settled: add(p.settled ?? [], [opId]) }));
 }

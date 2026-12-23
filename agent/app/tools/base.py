@@ -11,12 +11,12 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BeforeValidator, Field
 
-from ..recurrence import SERIES_DEFAULT_PERIODS, series_occurs
+from ..recurrence import SERIES_DEFAULT_PERIODS, series_occurs, series_rule
 from ..scheduling import (
     GRID_END,
     GRID_START,
 )
-from ..schemas import Op, Snapshot, Task, TaskSeries
+from ..schemas import Memory, Op, Snapshot, Task, TaskSeries
 from ..timeparse import (
     WhenError,
     fold,
@@ -108,6 +108,11 @@ def rejected(reason: str, default: ErrorCode = "INVALID_ARGUMENT") -> dict[str, 
     return tool_error(default, reason)
 
 
+def unchanged(message: str, **details: Any) -> dict[str, Any]:
+    """Yêu cầu trùng hiện trạng: không tạo đề xuất (duyệt xong không có gì đổi mà người dùng vẫn mất một lượt)."""
+    return tool_error("DUPLICATE", f"{message} Không tạo đề xuất: nói rõ với người dùng là giữ nguyên.", unchanged=True, **details)
+
+
 @dataclass
 class Ctx:
     snap: Snapshot
@@ -120,6 +125,10 @@ class Ctx:
     pending_cards: dict[str, str] = field(default_factory=dict)
     # mã các mục thẻ cũ mô hình đã rút lại (withdraw_pending.pending_ids): app chỉ đóng đúng các mục này
     withdrawn_ids: list[str] = field(default_factory=list)
+    # bản nháp của cùng việc mà lời gọi đang chạy sẽ thay: công cụ gộp phần còn đúng của nó vào đề xuất mới (run_tool đặt)
+    earlier: Op | None = None
+    # điều đã nhớ sẽ bị quên hay thay ở nơi khác trong cùng thẻ (bước kiểm cuối biết trước cả danh sách đề xuất)
+    forgotten: frozenset[str] = frozenset()
 
     @cached_property
     def task_index(self) -> dict[str, Task]:
@@ -154,13 +163,52 @@ class Ctx:
             # nơi gọi có thể thêm việc trong lúc dựng lịch: dựng lại chỉ mục
             for key in ("task_index", "events_by_day", "covered_by_day"):
                 self.__dict__.pop(key, None)
-        saved = self.task_index.get(task_id) if isinstance(task_id, str) else None
-        if saved or not isinstance(task_id, str):
-            return saved
+        if not isinstance(task_id, str):
+            return None
+        saved = self.task_index.get(task_id)
+        if saved:
+            return None if self.removed_by(saved) else saved
         _, _, day = task_id.rpartition(":")
-        return next((t for t in self.virtual_on(day) if t.id == task_id), None)
+        # buổi theo lịch gốc, kể cả khi chuỗi đang có đề xuất đổi mẫu: sửa riêng một buổi rồi mới đổi chuỗi (guard xếp thứ tự)
+        found = next((t for t in self.virtual_on(day, original=True) if t.id == task_id), None)
+        return None if found and self.removed_by(found) else found
 
-    def virtual_on(self, day: str) -> list[Task]:
+    def missing_task(self, task_id: str) -> str:
+        """Lý do không dùng được id này. Buổi bị một đề xuất khác trong lượt bỏ đi thì nêu đúng đề xuất đó và cách làm."""
+        _, _, day = task_id.rpartition(":")
+        t = self.task_index.get(task_id) or next((x for x in self.virtual_on(day, original=True) if x.id == task_id), None)
+        if t and (op := self.removed_by(t)):
+            how = "gọi lại với from_date sau buổi này" if op.args.get("stop") else "gọi lại trừ ngày của buổi này"
+            return (
+                f"Buổi này nằm trong phần bị bỏ của đề xuất {op.id} ({op.preview}). Người dùng muốn giữ hay dời riêng buổi này thì "
+                f"withdraw_pending {op.id} rồi {how}."
+            )
+        return f"Không có việc id {task_id}. Dùng get_tasks để tìm id."
+
+    def removed_by(self, t: Task) -> Op | None:
+        """Đề xuất nghỉ hay dừng chuỗi trong lượt sẽ bỏ buổi này (khớp app: buổi đã xong hay đã dời ra ngoài khoảng nghỉ thì giữ)."""
+        if not t.repeat_series_id or not t.repeat_on or t.status == "done":
+            return None
+        op = self.series_draft(t.repeat_series_id, t.repeat_on)
+        if op is None or op.type != "update_series" or not (op.args.get("stop") or op.args.get("skip_dates")):
+            return None
+        inside = op.args.get("stop") or (t.status == "scheduled" and self.skip_pending(t.repeat_series_id, t.date))
+        return op if inside else None
+
+    @property
+    def memories(self) -> list[Memory]:
+        """Điều đã nhớ còn hiệu lực sau thẻ này: trừ các điều đang được đề xuất quên hay thay."""
+        gone = self.forgotten | gone_memory_ids(self.ops)
+        return [m for m in self.snap.memories if m.id not in gone]
+
+    @property
+    def search_memories(self) -> list[Memory]:
+        """Như memories, cộng các luật vừa được đề xuất trong lượt: giờ Trợ lý tự tìm phải theo cả luật mới."""
+        new = [Memory.model_validate({**op.args, "id": op.id}) for op in self.ops if op.type == "remember"]
+        return self.memories + new
+
+    def virtual_on(self, day: str, *, original: bool = False) -> list[Task]:
+        """Buổi lặp chưa có bản ghi trong ngày. original=True: theo lịch gốc, chưa tính các đề xuất đổi chuỗi trong lượt."""
         try:
             d = date.fromisoformat(day)
         except ValueError:
@@ -170,10 +218,8 @@ class Ctx:
         for s in self.snap.task_series:
             if s.id in covered or not series_occurs(s, d):
                 continue
-            if (cut := self.rescheduled_from(s.id)) and day >= cut:
-                continue  # chuỗi đang có đề xuất đổi lịch từ ngày này: các buổi theo lịch cũ nhường chỗ cho lịch mới
-            if self.skip_pending(s.id, day):
-                continue  # chuỗi đang có đề xuất nghỉ ngày này
+            if not original and self.series_draft(s.id, day):
+                continue  # chuỗi đang có đề xuất đổi lịch, dời, dừng hay nghỉ từ ngày này: buổi theo lịch cũ nhường chỗ
             out.append(
                 Task(
                     id=f"{s.id}:{day}",
@@ -190,18 +236,24 @@ class Ctx:
             )
         return out
 
-    def rescheduled_from(self, series_id: str | None) -> str | None:
-        """Ngày bắt đầu lịch mới nếu chuỗi này đã có đề xuất reschedule_series (hay update_series: từ from_date) trong lượt."""
-        return next(
-            (
-                op.args["first_date"] if op.type == "reschedule_series" else op.args["from_date"]
-                for op in self.ops
-                if op.type in ("reschedule_series", "update_series")
-                and op.args.get("series_id") == series_id
-                and not op.args.get("skip_dates")
-            ),
-            None,
-        )
+    def series_draft(self, series_id: str | None, day: str) -> Op | None:
+        """Đề xuất trong lượt làm buổi theo lịch cũ của chuỗi vào ngày gốc này không còn chỗ cũ: đổi lịch, sửa hay dừng chuỗi từ
+        một ngày, nghỉ ngày này, hoặc dời các buổi cùng thứ (chuỗi hằng ngày, hằng tháng: mọi buổi) từ một buổi."""
+        for op in self.ops:
+            a = op.args
+            if op.type == "move_series" and a.get("source_series_id") == series_id:
+                s = self.series(series_id)
+                every_day = s is not None and (s.cadence == "daily" or bool(series_rule(s)[2]))
+                if day >= a["source_date"] and (every_day or _weekday(day) == _weekday(a["source_date"])):
+                    return op
+            elif op.type in ("reschedule_series", "update_series") and a.get("series_id") == series_id:
+                if a.get("skip_dates"):
+                    hit = in_ranges(_stored_ranges(a["skip_dates"]), day)
+                else:
+                    hit = day >= (a["first_date"] if op.type == "reschedule_series" else a["from_date"])
+                if hit:
+                    return op
+        return None
 
     def skip_pending(self, series_id: str | None, day: str | None) -> bool:
         """Chuỗi đã có đề xuất nghỉ (update_series với skip_dates) phủ ngày này trong lượt."""
@@ -217,6 +269,16 @@ class Ctx:
 
     def label_name(self, label_id: str) -> str:
         return next((lb.name for lb in self.snap.labels if lb.id == label_id), label_id)
+
+
+def _weekday(iso: str) -> int:
+    return date.fromisoformat(iso).weekday()
+
+
+def gone_memory_ids(ops: list[Op]) -> frozenset[str]:
+    """Id các điều đã nhớ đang có đề xuất quên hoặc thay."""
+    ids = {op.args.get("memory_id") for op in ops if op.type == "forget"} | {op.args.get("replaces") for op in ops if op.type == "remember"}
+    return frozenset(x for x in ids if x)
 
 
 def short_date(iso: str) -> str:
@@ -255,4 +317,5 @@ def in_ranges(ranges: list[tuple[str, str]], day: str | None) -> bool:
 
 def norm(s: str) -> str:
     """Bỏ dấu, chữ thường, mọi dấu câu thành khoảng trắng: để so trùng hệt tên và tìm theo tên."""
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", fold(s)).split())
+    # tên chỉ có emoji hay chữ không phải Latin: so đúng nguyên văn, không coi mọi tên như vậy là một (khớp taskNameKey của app)
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", fold(s)).split()) or s.strip()

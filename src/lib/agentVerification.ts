@@ -1,21 +1,16 @@
 import type { AgentOp } from './agentClient';
+import { placeEdits } from './agentOps';
 import { foldName } from './fold';
 import { bumpMoves } from './insights';
+import { cutText, storedValue } from './text';
 import { addDays, weekday, type IsoDate } from './time';
 import { dayOfMonth, defaultSeriesUntil, phaseStart, repeatDates, seriesHasOccurrenceBefore, validRemind } from '../store/repeat';
-import { memoryRuleSchema, type AppData, type TaskSeries } from '../store/types';
+import { memoryRuleSchema, type AppData, type Task, type TaskSeries } from '../store/types';
 
 export const UNVERIFIED_APPLY = 'Không xác nhận được thay đổi trên lịch và dữ liệu của bạn.';
 export const UNVERIFIED_UNDO = 'Không xác nhận được việc hoàn tác các thay đổi của Trợ lý.';
 
-/** Chuỗi để so hai giá trị đã lưu: không phụ thuộc thứ tự khóa, nhưng giữ thứ tự của danh sách. */
-export function storedValue(value: unknown): string {
-  return JSON.stringify(value, (_, item: unknown) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
-    const fields = item as Record<string, unknown>;
-    return Object.fromEntries(Object.keys(fields).sort().map(key => [key, fields[key]]));
-  }) ?? '';
-}
+export { storedValue };
 
 /** Dữ liệu kho sẽ có sau khi áp: kho còn tự ghi ngày xong và đếm số lần dời. */
 export function expectedStoredValue(before: AppData, next: AppData, day: IsoDate): string {
@@ -130,7 +125,7 @@ export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppDa
   if (op.type === 'remember') {
     const memory = newRecord(before.memories, after.memories);
     return Boolean(memory && hasFields(memory, {
-      text: String(a.text).trim().slice(0, 200), kind: a.rule ? 'rule' : 'pref', createdAt: day,
+      text: cutText(String(a.text).trim(), 200), kind: a.rule ? 'rule' : 'pref', createdAt: day,
       rule: a.rule ? memoryRuleSchema.parse(a.rule) : undefined,
       validFrom: a.valid_from ?? undefined, validUntil: a.valid_until ?? undefined, labelId: a.label_id ?? undefined,
     }) && !after.memories.some(item => item.id === a.replaces));
@@ -138,7 +133,7 @@ export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppDa
   if (op.type === 'add_task') {
     const task = newRecord(before.tasks, after.tasks);
     return Boolean(task && checkLabel(after, task.labelId, a) && hasFields(task, {
-      title: String(a.title).trim().slice(0, 120), duration: a.duration ?? 30, status: a.date ? 'scheduled' : 'inbox',
+      title: cutText(String(a.title).trim(), 120), duration: a.duration ?? 30, status: a.date ? 'scheduled' : 'inbox',
       date: a.date ?? undefined, start: a.start ?? undefined, due: a.due ?? undefined,
       createdAt: day, remindBefore: validRemind(a.remind_before),
     }));
@@ -154,19 +149,28 @@ export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppDa
   if (op.type === 'schedule' || op.type === 'move') {
     return hasFields(task, { date: a.date, start: a.start, status: 'scheduled',
       ...(a.set_duration ?? a.duration) != null ? { duration: a.set_duration ?? a.duration } : {}, ...(a.title != null ? { title: a.title } : {}),
-    });
+      ...editedFields(placeEdits(a)),
+    }) && sameUrgent(task, placeEdits(a));
   }
   if (op.type !== 'update_task') return false;
+  const fields = editedFields(a);
+  if (a.status != null) fields.status = a.status;
+  if (a.status != null || a.clear_time === true) fields.start = undefined;
+  if (a.status != null) fields.date = undefined;
+  if (a.clear_time === true) fields.date = (a.original as Record<string, unknown>).date;
+  return hasFields(task, fields) && sameUrgent(task, a);
+}
+
+const sameUrgent = (task: Task, a: AgentOp['args']): boolean => a.urgent == null || Boolean(task.urgent) === a.urgent;
+
+/** Giá trị các trường được sửa phải có trong kho sau khi áp (đề xuất sửa việc, hay phần sửa kèm khi dời). */
+function editedFields(a: AgentOp['args']): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
-  if (a.title != null) fields.title = String(a.title).trim().replace(/\s+/g, ' ').slice(0, 120);
+  if (a.title != null) fields.title = cutText(String(a.title).trim().replace(/\s+/g, ' '), 120);
   if (a.duration != null) fields.duration = a.duration;
   if (a.label_id != null) fields.labelId = a.label_id;
   if (a.due != null) fields.due = a.due || undefined;
   if (a.due === '') fields.dueTime = undefined;
   if (a.remind_before != null) fields.remindBefore = validRemind(a.remind_before);
-  if (a.status != null) fields.status = a.status;
-  if (a.status != null || a.clear_time === true) fields.start = undefined;
-  if (a.status != null) fields.date = undefined;
-  if (a.clear_time === true) fields.date = (a.original as Record<string, unknown>).date;
-  return hasFields(task, fields) && (a.urgent == null || Boolean(task.urgent) === a.urgent);
+  return fields;
 }

@@ -36,6 +36,7 @@ from .budget import (
     MeteredModel,
     TurnMeter,
     current_meter,
+    provider_out_of_funds,
     step_reserve_micros,
     turn_micros,
 )
@@ -411,6 +412,7 @@ def _turn_record(
         "budget_stopped": meter.budget_stopped,
         "cuts": values.get("cuts") or 0,
         "timed_out": bool(values.get("timed_out")),
+        "model_failed": bool(values.get("model_failed")),
         "unfinished": bool(values.get("unfinished")),
         "tools_called": stream.tools_used,
         "tool_errors": stream.tool_errors,
@@ -442,7 +444,7 @@ def _final_event(thread_id: str, values: dict[str, Any], *, tokens: int, ms: int
 
 def _error_event(e: Exception, thread_id: str) -> dict[str, str]:
     """Câu báo lỗi gọn cho người dùng; chi tiết chỉ nằm trong nhật ký máy chủ."""
-    if _provider_out_of_funds(e):
+    if provider_out_of_funds(e):
         # khóa OpenAI chạm trần chi tiêu chủ dự án đặt: ghi sự kiện riêng để dễ thấy
         log.error(json.dumps({"ev": "openai_quota_exhausted", "thread": thread_id}))
         record_event(settings.telemetry_path, {"ev": "openai_quota_exhausted", "thread_id": thread_id})
@@ -497,12 +499,14 @@ async def _run(
             # lượt dừng dở mà không có đề xuất nào: người dùng chưa nhận được gì nên hoàn lượt (SQL giữ trần số lần hoàn mỗi ngày)
             # Trợ lý chỉ hỏi lại cho rõ thì cũng chưa làm được gì cho họ, nên hoàn như vậy.
             nothing_yet = bool(state.values.get("unfinished")) or asks_back(final_text(state.values.get("messages", [])))
-            refund = nothing_yet and not state.values.get("ops")
-            updated = await settle_turn(ticket, cost, refund, settings, model_calls=meter.model_calls, usage=meter.usage)
+            # AI lỗi giữa chừng là lỗi phía máy chủ: hoàn lượt như trước, kể cả khi phần đã soạn vẫn lên thẻ.
+            refund = bool(state.values.get("model_failed")) or (nothing_yet and not state.values.get("ops"))
+            with anyio.CancelScope(shield=True):
+                updated = await settle_turn(ticket, cost, refund, settings, model_calls=meter.model_calls, usage=meter.usage)
+            settled = True
+            quota_ms += 1000 * (time.perf_counter() - settle_start)
             if refund and updated:
                 yield _sse("quota", updated.to_dict())
-            quota_ms += 1000 * (time.perf_counter() - settle_start)
-            settled = True
         ms = stream.elapsed_ms()
         pending = bool(state.next) and stream.proposal is not None
         settled_micros = cost if ticket else None
@@ -538,8 +542,10 @@ async def _run(
             usage.add(stream.plan_tokens)
         completed = True
         if ticket and not settled:
+            # mất kết nối đúng lúc đang hoàn lượt thì việc hoàn vẫn phải chạy xong
+            with anyio.CancelScope(shield=True):
+                updated = await _settle_unfinished(ticket, meter, server_fault=True)
             settled = True
-            updated = await _settle_unfinished(ticket, meter, server_fault=True)
             if updated:
                 yield _sse("quota", updated.to_dict())
         yield _sse("error", _error_event(e, thread_id))
@@ -557,23 +563,6 @@ async def _run(
 
 IMAGE_UNSUPPORTED_MESSAGE = "Trợ lý không còn nhận ảnh gửi kèm. Bạn tải lại trang để cập nhật Nhịp, rồi gõ hoặc dán lịch vào ô chat nhé."
 AI_OUT_OF_FUNDS_MESSAGE = "Trợ lý Nhịp tạm hết ngân sách AI, Nhịp sẽ mở lại sớm."
-
-
-def _provider_out_of_funds(exc: BaseException) -> bool:
-    """OpenAI báo khóa hết tiền/chạm trần chi tiêu (insufficient_quota), kể cả khi lỗi báo giữa luồng."""
-    seen: set[int] = set()
-    cur: BaseException | None = exc
-    while cur is not None and id(cur) not in seen:
-        seen.add(id(cur))
-        code = getattr(cur, "code", None)
-        body = getattr(cur, "body", None)
-        if code == "insufficient_quota" or (isinstance(body, dict) and body.get("code") == "insufficient_quota"):
-            return True
-        text = str(cur)
-        if "insufficient_quota" in text or "exceeded your current quota" in text:
-            return True
-        cur = cur.__cause__ or cur.__context__
-    return False
 
 
 TURN_REJECTIONS: dict[str, tuple[int, str]] = {

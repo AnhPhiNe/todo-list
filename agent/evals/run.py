@@ -140,7 +140,8 @@ async def main() -> None:
                     model, case, settings.max_steps, ablate=args.ablate, time_limit=MODEL_DEADLINE_S if args.prod else None
                 )
                 run.trial = trial
-                if not (run.error and "Rate limit" in run.error) or attempt == args.retries:
+                limited = run.error and ("Rate limit" in run.error or "rate_limit" in run.error)
+                if not limited or attempt == args.retries:
                     return name, run
                 # chờ tăng dần có nhiễu (1, 2, 4… tối đa 60 giây) để các luồng không cùng gọi lại một lúc
                 await asyncio.sleep(min(60, 2**attempt) * (0.5 + random.random()))

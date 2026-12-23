@@ -1,6 +1,6 @@
 import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
-import { WEEKDAY_SHORT, addDays, fmtClock, fmtDate, fmtDateShort, today, weekday } from '../../lib/time';
+import { WEEKDAY_SHORT, addDays, fmtClock, fmtDate, fmtDateShort, fmtDuration, today, weekday } from '../../lib/time';
 import { repeatSummary } from '../../store/repeat';
 import type { Msg, Proposal } from '../../store/assistant';
 
@@ -145,12 +145,18 @@ export function rowText(o: AgentOp, inGroup?: { end: string; label: string }): {
   const label = newLabelOf(o) ? `nhãn mới “${newLabelOf(o)}”` : '';
   const join = (...parts: string[]) => parts.map((x) => x.replace(/^ · /, '')).filter(Boolean).join(' · ');
   if (o.type === 'add_series' && name && weekdaysOf(o).length) {
-    return { title: name, sub: join(seriesRuleText(o), untilOf(o) && !inGroup?.end ? `đến ${shortDate(untilOf(o))}` : '', remindText(o), inGroup?.label ? '' : label) };
+    // chuỗi bắt đầu xa hôm nay hay có buổi bị bỏ vì trùng thì nói ra: nhìn thứ và giờ không đoán được
+    const first = typeof o.args.first_date === 'string' && o.args.first_date > addDays(today(), 7) ? `từ ${shortDate(o.args.first_date)}` : '';
+    const skipped = Array.isArray(o.args.skipped) && o.args.skipped.length ? `bỏ ${o.args.skipped.length} buổi trùng giờ` : '';
+    return { title: name, sub: join(seriesRuleText(o), first, untilOf(o) && !inGroup?.end ? `đến ${shortDate(untilOf(o))}` : '', skipped, remindText(o), inGroup?.label ? '' : label) };
   }
   if (!name || o.type === 'forget' || isSeriesOp(o) || o.type === 'update_task' || o.type === 'complete' || peerIdsOf(o).length) return { title: o.preview, sub: '' };
   const from = typeof a.original_date === 'string' ? dayName(a.original_date) : '';
-  if (o.type === 'move') return { title: name, sub: from ? `dời từ ${from}${typeof a.original_start === 'number' ? ` ${fmtClock(a.original_start)}` : ''}` : 'dời lịch' };
-  if (o.type === 'schedule') return { title: name, sub: from ? `đang ở ${from}, chưa có giờ` : '' };
+  // thay đổi đi kèm chỗ mới: độ dài cũ để đối chiếu, và hạn, nhãn, tên… (máy chủ viết sẵn thành chữ)
+  const old = typeof a.set_duration === 'number' && typeof a.duration === 'number' && a.set_duration !== a.duration ? `trước ${fmtDuration(a.duration)}` : '';
+  const also = typeof a.edit_note === 'string' ? a.edit_note : '';
+  if (o.type === 'move') return { title: name, sub: join(from ? `dời từ ${from}${typeof a.original_start === 'number' ? ` ${fmtClock(a.original_start)}` : ''}` : 'dời lịch', old, also) };
+  if (o.type === 'schedule') return { title: name, sub: join(from ? `đang ở ${from}, chưa có giờ` : '', old, also) };
   return { title: name, sub: join(startOf(o) >= 0 ? remindText(o) : '', label) };
 }
 

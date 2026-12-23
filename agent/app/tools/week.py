@@ -34,6 +34,7 @@ from .common import (
     day_load,
     day_tasks,
     earliest_today,
+    edited_task,
     extra_minutes,
     moved_ids,
     new_op,
@@ -43,7 +44,8 @@ from .common import (
 )
 from .read import app_unscheduled_ids, is_unscheduled
 from .review import golden_label, golden_window
-from .selection import peer_args, plan_group, task_detail
+from .selection import peer_args, plan_group
+from .tasks import draft_changes, is_timed, mergeable_draft, place_args, place_name
 
 MAX_PLAN_DAYS = 14
 DAY_MINUTES = 1440  # trần tải cao nhất người dùng có thể chọn: cả ngày
@@ -58,6 +60,10 @@ USER_DATE_NOTE = (
     "Việc chưa xếp vì sau hạn chót hay ngày nghỉ đã nhớ: chỉ khi chính người dùng gọi đích danh việc đó kèm ngày này thì "
     "find_free_slots rồi propose_schedule vào ngày họ nói (đề xuất mang cờ after_due / breaks_rule); xếp chung nhiều việc "
     "thì nói rõ việc nào chưa xếp và vì sao."
+)
+UNCHANGED_NOTE = (
+    "Các việc này đang ở đúng giờ phù hợp nhất trong khoảng đã chọn nên KHÔNG có đề xuất: nói rõ là giữ nguyên giờ nào. Người dùng "
+    "muốn một giờ khác thì find_free_slots rồi propose_schedule vào giờ khác giờ đang có."
 )
 PERIOD_DESC = "chỉ xếp trong buổi này: " + ", ".join(f"{k} {fmt_clock(s)}–{fmt_clock(e)}" for k, (s, e) in PERIODS.items())
 
@@ -170,7 +176,7 @@ def _find_slots(
         if t.due and day > t.due:
             reasons.add("sau hạn chót")
             continue
-        if memory.day_off(ctx.snap.memories, day, t.label_id):
+        if memory.day_off(ctx.search_memories, day, t.label_id):
             reasons.add("ngày nghỉ theo điều đã nhớ")
             continue
         load = day_load(ctx, day, ignore_id=t.id)
@@ -183,7 +189,7 @@ def _find_slots(
             busy.append(Ev("busy-today", "Bận theo yêu cầu", day, start, end - start, False))
         attempts = _window_attempts(busy, t, gw, fixed, spread)
         if not fixed:
-            preferred = memory.preferred_window(ctx.snap.memories, day, t.label_id)
+            preferred = memory.preferred_window(ctx.memories, day, t.label_id)
             if preferred:
                 attempts.insert(0, (*preferred, PLAN_GAP, False))
         for w0, w1, gap, in_golden in attempts:
@@ -194,7 +200,7 @@ def _find_slots(
             s = next_free_start(busy, frm, t.duration, to=end, gap=gap)
             if s is None or slot_flags(ctx, day, s, t.duration, t.id, dense_ok=a.max_minutes_per_day > HARD_DAY_CAP)[0]:
                 continue
-            if memory.violation(ctx.snap.memories, day, s, t.duration, t.label_id) is None:
+            if memory.violation(ctx.search_memories, day, s, t.duration, t.label_id) is None:
                 cands.append(_Placement(day, s, load, in_golden, gap == 0))
                 break
         else:
@@ -219,7 +225,7 @@ def get_week_load(ctx: Ctx, a: WeekLoadArgs) -> dict[str, Any]:
         used = GRID_END - sum(e - s for s, e in free_slots(busy, GRID_START, GRID_END, min_len=1))
         # phần lịch bổ sung cả ngày, phần không trùng với các khối đã có
         extra = extra_minutes(ctx, day, busy, GRID_START, GRID_END)
-        off = memory.day_off(ctx.snap.memories, day)
+        off = memory.day_off(ctx.memories, day)
         free = 0 if off else sum(e - s for s, e in free_slots(search_busy(ctx, day), GRID_START, GRID_END, min_len=1))
         out.append(
             {
@@ -275,6 +281,16 @@ def get_missed(ctx: Ctx, a: MissedArgs) -> dict[str, Any]:
     return {"count": len(out), "missed": out}
 
 
+def _untouched_today(ctx: Ctx, t: Task, busy: tuple[int, int]) -> bool:
+    """Việc đã có giờ mà khoảng bận mới không làm lỡ: ở ngày khác, hay còn ở phía trước và không vướng khoảng đó.
+    Việc hôm nay đã qua giờ thì vẫn xếp lại và cũng phải tránh khoảng bận này."""
+    if (t.date or "") > ctx.snap.today:
+        return True
+    if (t.date, t.start + t.duration) < (ctx.snap.today, ctx.snap.now_minutes):
+        return False
+    return not overlaps(t.start, t.duration, busy[0], busy[1] - busy[0])
+
+
 def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     """Xếp nhiều việc vào nhiều ngày: theo hạn chót, giờ vàng, trần tải và luật đã nhớ."""
     if a.busy_today:
@@ -294,26 +310,38 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     if not days:
         return tool_error("INVALID_ARGUMENT", "Không còn ngày nào để xếp (đã qua hoặc bị tránh hết).")
 
-    taken = moved_ids(ctx)
-    errors: list[str] = []
+    # việc vừa được sửa trong lượt (độ dài, hạn, nhãn): chọn giờ theo việc SAU khi sửa rồi gộp phần sửa vào đề xuất xếp / dời
+    # việc được gọi đích danh mà đã có bản nháp xếp giờ: người dùng đổi ý ("để buổi tối"), bản mới thay bản cũ
     chosen = set(a.task_ids) if a.task_ids else None
+    edits = {
+        op.args["task_id"]: op
+        for op in ctx.ops
+        if (op.type == "update_task" and mergeable_draft(op) and ctx.snap.supports_place_edits)
+        or (op.type in ("schedule", "move") and op.args["task_id"] in (chosen or ()))
+    }
+    taken = moved_ids(ctx) - edits.keys()
+    errors: list[str] = []
     if a.task_ids:
+        # Báo bận để dời các việc bị ảnh hưởng thì việc chưa có giờ không được chen vào lấy chỗ của chúng; chỉ gọi toàn việc
+        # chưa có giờ ("hôm nay bận 16–18h, xếp giúp việc này") thì xếp, tránh khoảng bận.
+        only_untimed = not any(t and is_timed(t) for t in map(ctx.task, a.task_ids))
         tasks: list[Task] = []
         for tid in dict.fromkeys(a.task_ids):
             t = ctx.task(tid)
             if not t:
-                errors.append(f"không có việc id {tid}")
+                errors.append(ctx.missing_task(tid))
             elif t.status == "done":
                 errors.append(f"“{t.title}” đã xong")
             elif tid in taken:
-                errors.append(f"“{t.title}” đã có đề xuất trong lượt này")
-            elif a.busy_today and (
-                t.status != "scheduled"
-                or t.date != ctx.snap.today
-                or t.start is None
-                or not overlaps(t.start, t.duration, a.busy_today[0], a.busy_today[1] - a.busy_today[0])
-            ):
-                errors.append(f"“{t.title}” không trùng khoảng bận mới hôm nay")
+                which = next(op for op in ctx.ops if op.args.get("task_id") == tid)
+                errors.append(f"“{t.title}” đã có đề xuất {which.id} ({which.preview}): đổi ý thì withdraw_pending rồi gọi lại")
+            elif a.busy_today and not is_timed(t):
+                if only_untimed:
+                    tasks.append(t)
+                else:
+                    errors.append(f"“{t.title}” chưa có giờ nên không bị khoảng bận làm lỡ; người dùng muốn xếp cả việc này thì gọi riêng")
+            elif a.busy_today and _untouched_today(ctx, t, a.busy_today):
+                errors.append(f"“{t.title}” không trùng khoảng bận mới hôm nay nên giữ nguyên giờ")
             else:
                 tasks.append(t)
     else:
@@ -323,22 +351,40 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     if not tasks:
         return tool_error("INVALID_ARGUMENT", "Không có việc nào để xếp." + (" " + "; ".join(errors) if errors else ""))
 
-    tasks.sort(key=lambda t: (0 if t.urgent else 1, t.due or "9999-12-31", t.date or "", t.start or 0, -t.duration))
+    after = {t.id: edited_task(t, draft_changes(edits.get(t.id))) for t in tasks}
+    tasks = [after[t.id] for t in tasks]
+    # Đang trễ: các việc đã có giờ được dời trước, việc chưa có giờ (kể cả việc gấp) chỉ lấy chỗ còn lại.
+    tasks.sort(
+        key=lambda t: (
+            bool(a.late_minutes) and not is_timed(t),
+            0 if t.urgent else 1,
+            t.due or "9999-12-31",
+            t.date or "",
+            t.start or 0,
+            -t.duration,
+        )
+    )
     fixed = PERIODS[a.period] if a.period else None
     gw = golden_window(ctx) if a.use_golden else None
 
     placed: list[dict[str, Any]] = []
     unplaced: list[dict[str, Any]] = []
+    unchanged: list[dict[str, Any]] = []  # giờ tốt nhất tìm được chính là giờ đang có: không tạo đề xuất
+    replaced: list[str] = []
     blockers: set[str] = set()  # mọi lý do khiến có việc chưa xếp được
     for t in tasks:
-        if len(ctx.ops) >= MAX_OPS:
+        draft = edits.get(t.id)
+        if len(ctx.ops) >= MAX_OPS and not draft:
             unplaced.append({"id": t.id, "title": t.title, "reason": f"đạt giới hạn {MAX_OPS} đề xuất mỗi lượt, để lượt sau"})
             continue
         reasons: set[str] = set()
         cands = _find_slots(ctx, a, t, days, gw, fixed, len(tasks) > 1, reasons)
         if not cands:
             blockers |= reasons
-            unplaced.append({"id": t.id, "title": t.title, "reason": ", ".join(sorted(reasons)) or "không còn chỗ"})
+            unplaced.append(
+                {"id": t.id, "title": t.title, "reason": ", ".join(sorted(reasons)) or "không còn chỗ"}
+                | ({"kept_draft": draft.id} if draft else {})
+            )
             continue
         if a.busy_today or t.urgent:
             pick = cands[0]  # việc gấp: ngày sớm nhất còn chỗ
@@ -348,18 +394,25 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
         else:
             pick = min(cands, key=lambda c: (c.tight, not c.golden, c.load, c.day))
         day, s, _, golden, _ = pick
-        moving = t.status == "scheduled" and t.start is not None
-        args = {"task_id": t.id, "title": t.title, "date": day, "start": s, "duration": t.duration}
-        if moving:
-            args |= {"original_date": t.date, "original_start": t.start}  # điều kiện tiên quyết như khi dời một việc
-        elif t.date:
-            args["original_date"] = t.date  # như propose_schedule: chỉ để thẻ ghi ngày việc đang nằm
-        if t.repeat_series_id and t.repeat_on:
-            # như khi dời một việc: app cần hai trường này để tạo bản ghi riêng cho buổi lặp trước khi dời
-            args |= {"source_series_id": t.repeat_series_id, "source_date": t.repeat_on}
+        moving = is_timed(t)
+        changes = draft_changes(draft)
+        if moving and (day, s) == (t.date, t.start):
+            if draft and not changes:  # bản nháp dời đi không còn cần: chỗ tốt nhất là chỗ đang có
+                ctx.ops.remove(draft)
+                replaced.append(draft.id)
+                draft = None
+            unchanged.append(
+                {"id": t.id, "title": t.title, "date": day, "start": fmt_clock(s)} | ({"kept_draft": draft.id} if draft else {})
+            )
+            continue
+        source = ctx.task(t.id) or t  # việc như app đang có; t là việc sau khi sửa
+        if draft:
+            ctx.ops.remove(draft)
+            replaced.append(draft.id)
+        args = place_args(ctx, source, day, s, changes)
         # group: kế hoạch chọn cả nhóm việc cùng tên; guard_ops phát lại kiểm tra chọn việc theo cờ này
-        group = plan_group(ctx, t, chosen)
-        args |= peer_args(ctx, t, group) | {"group": group}
+        group = plan_group(ctx, source, chosen)
+        args |= peer_args(ctx, source, group) | {"group": group}
         if odd := off_hours(s, t.duration):
             args["off_hours"] = odd  # chỉ còn giờ ngoài khung thường (thường vì hạn chót): thẻ để trống ô chọn
         if a.max_minutes_per_day > HARD_DAY_CAP:
@@ -370,7 +423,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             ctx,
             "move" if moving else "schedule",
             args,
-            f"{'Dời' if moving else 'Xếp'} “{t.title}”{task_detail(ctx, t, args.get('peer_ids'))} "
+            f"{'Dời' if moving else 'Xếp'} {place_name(ctx, source, changes, args.get('peer_ids'))} "
             f"{'sang' if moving else 'vào'} {day_label(day, ctx.today)} "
             f"{fmt_clock(s)}–{fmt_clock(s + t.duration)}",
             "medium" if moving else "low",
@@ -395,6 +448,8 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     return {
         "placed": placed,
         "unplaced": unplaced,
+        **({"unchanged": unchanged, "unchanged_note": UNCHANGED_NOTE} if unchanged else {}),
+        **({"replaced": replaced} if replaced else {}),
         "day_load_minutes": dict(sorted(loads.items())),
         "notes": errors or None,
         **({"off_hours_note": OFF_HOURS_NOTE} if any("off_hours" in p for p in placed) else {}),

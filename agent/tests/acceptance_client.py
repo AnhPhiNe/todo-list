@@ -55,7 +55,7 @@ class Chat:
         self.turns = 0
         self.history: list[dict] = []
         self.tasks, self.memories = list(tasks), list(memories)
-        self.legacy = legacy  # app cũ: không gửi các cờ năng lực mới (supportsMemoryScope)
+        self.legacy = legacy  # app cũ: không gửi các cờ năng lực mới (supportsMemoryScope, supportsPlaceEdits, supportsMultiDiscard)
 
     def say(self, message: str) -> Turn:
         self.turns += 1
@@ -69,7 +69,7 @@ class Chat:
                 "labels": [{"id": "canhan", "name": "Cá nhân"}],
                 "tasks": self.tasks,
                 "memories": self.memories,
-                **({} if self.legacy else {"supportsMemoryScope": True}),
+                **({} if self.legacy else {"supportsMemoryScope": True, "supportsPlaceEdits": True, "supportsMultiDiscard": True}),
             },
         }
         main.app.state.graph = production_graph(ScriptedModel(self.script(body, self.turns)))

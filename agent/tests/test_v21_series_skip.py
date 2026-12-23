@@ -201,11 +201,13 @@ def test_nghi_giai_phong_cho_cho_de_xuat_sau():
 def test_moi_chuoi_mot_de_xuat_trong_luot():
     ctx = Ctx(snap=snap())
     assert skip(ctx, "rp-tkb-0", [BREAK])["ok"]
-    assert "đã có một đề xuất" in skip(ctx, "rp-tkb-0", ["2027-01-04"])["error"]
-    assert "đã có một đề xuất" in run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-0", "stop": True})["error"]
+    # nghỉ thêm một ngày: gộp vào đề xuất nghỉ đang có
+    assert skip(ctx, "rp-tkb-0", ["2027-01-04"])["replaced"] == ["op1"] and len(ctx.ops) == 1
+    assert ctx.ops[0].args["skip_dates"] == [f"{BREAK.partition('/')[0]}/2027-01-04"]
+    assert "chỉ một đề xuất" in run_tool(ctx, "propose_update_series", {"series_id": "rp-tkb-0", "stop": True})["error"]
     other_ctx = Ctx(snap=snap())
     run_tool(other_ctx, "propose_update_series", {"series_id": "rp-tkb-0", "duration": 50})
-    assert "đã có một đề xuất" in skip(other_ctx, "rp-tkb-0", [BREAK])["error"]
+    assert "chỉ một đề xuất" in skip(other_ctx, "rp-tkb-0", [BREAK])["error"]
 
 
 def test_guard_kiem_lai_va_giu_nguyen_de_xuat():
@@ -270,5 +272,5 @@ async def test_lich_day_nghi_tet_de_xuat_dung_cac_chuoi_co_buoi():
 
 
 def test_loi_nhac_v21():
-    assert PROMPT_VERSION == "v38"
+    assert PROMPT_VERSION == "v40"
     assert "skip_dates" in STATIC and "Không tự suy ngày lễ" in STATIC

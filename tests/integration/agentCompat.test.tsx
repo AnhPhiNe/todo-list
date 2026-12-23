@@ -30,8 +30,8 @@ async function proposed(scenario: string, data: AppData, message: string, legacy
   try {
     const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
     const built = buildSnapshot(data, day, NOW);
-    // app cũ (daa8059) không gửi cờ supportsMemoryScope
-    const snapshot = legacy ? (({ supportsMemoryScope: _flag, ...rest }) => rest)(built) : built;
+    // app cũ (daa8059) không gửi cờ supportsMemoryScope, supportsPlaceEdits, supportsMultiDiscard
+    const snapshot = legacy ? (({ supportsMemoryScope: _flag, supportsPlaceEdits: _edits, supportsMultiDiscard: _multi, ...rest }) => rest)(built) : built;
     server.stdin.write(JSON.stringify(['/agent/chat', { message, history: [], snapshot }]) + '\n');
     const line = await lines.next();
     const [status, raw] = JSON.parse(line.value as string) as [number, string];

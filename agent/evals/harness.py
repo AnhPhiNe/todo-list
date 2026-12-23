@@ -143,8 +143,16 @@ def first_occurrence(a: dict[str, Any]) -> str:
     return ""
 
 
-def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
+def effective_args(op: dict[str, Any]) -> dict[str, Any]:
+    """Tham số theo việc SAU khi áp: đề xuất xếp / dời có thể mang độ dài mới (set_duration) và các trường sửa kèm (edits)."""
     a = op["args"]
+    if op["type"] not in ("schedule", "move"):
+        return a
+    return a | (a.get("edits") or {}) | ({"duration": a["set_duration"]} if a.get("set_duration") is not None else {})
+
+
+def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
+    a = effective_args(op)
     if "type" in want and op["type"] != want["type"]:
         return False
     if "task_id" in want and a.get("task_id") != want["task_id"]:
@@ -210,6 +218,11 @@ def _op_matches(op: dict[str, Any], want: dict[str, Any]) -> bool:
         return False
     if "discard" in want and a.get("discard") != want["discard"]:
         return False
+    if "unchanged_fields" in want:
+        # người dùng không nhắc tới các trường này: đề xuất xếp / dời không được tự đổi chúng
+        touched = set(op["args"].get("edits") or {}) | ({"duration"} if op["args"].get("set_duration") is not None else set())
+        if touched & set(want["unchanged_fields"]):
+            return False
     return not ("due_in" in want and a.get("due") not in want["due_in"])
 
 
@@ -280,7 +293,7 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
             if e.get(check):
                 c[check] = True
         for op in run.ops:
-            args = op["args"]
+            args = effective_args(op)
             task = tasks.get(args.get("task_id"))
             day = args.get("date") or (task.date if task and op["type"] == "update_task" else None)
             if not day:
@@ -293,7 +306,7 @@ def score(case: dict[str, Any], run: Run) -> dict[str, bool]:
                 if blocked or args.get("breaks_rule"):
                     c["respects_memory"] = False
             if e.get("before_due"):
-                due = task.due if task else args.get("due")
+                due = args["due"] if "due" in args else task.due if task else None
                 minute = task.due_time if task else args.get("due_time")
                 if past_deadline(day, start, duration, due, minute):
                     c["before_due"] = False
@@ -353,6 +366,8 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
         err = f"{type(ex).__name__}: {ex}"
     ms = round((time.perf_counter() - t0) * 1000)
     st = (await graph.aget_state(cfg)).values
+    # máy chủ giữ bản nháp khi nhà cung cấp lỗi giữa chừng; với bộ chấm đó vẫn là lỗi hạ tầng, không phải câu trả lời để chấm
+    err = err or st.get("model_failed")
     msgs = st.get("messages", [])
     new_ai = [m for m in msgs[len(history) :] if isinstance(m, AIMessage)]
     usage = [m.usage_metadata or {} for m in new_ai]

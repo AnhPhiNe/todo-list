@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from ..schemas import Op
-from .base import Ctx, tool_error
+from .base import MAX_OPS, Ctx, tool_error
 from .common import duplicate_draft
 from .read import (
     FindFreeSlotsArgs,
@@ -40,6 +40,7 @@ from .tasks import (
     ProposeCompleteArgs,
     ProposeScheduleArgs,
     ProposeUpdateTaskArgs,
+    mergeable_draft,
     propose_add_task,
     propose_complete,
     propose_schedule,
@@ -100,21 +101,38 @@ def _drop_empty(model: type[BaseModel], raw: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-# Gọi lại cùng loại đề xuất cho cùng một việc trong lượt là mô hình đổi ý: bản mới thay bản nháp cũ (khác loại thì vẫn từ chối,
-# vì "dời và đổi thời lượng" là hai thay đổi khác nhau).
+# Gọi lại cho cùng một việc trong lượt: bản mới thay bản nháp cũ. Xếp, dời và sửa trường là các phần của CÙNG một thay đổi
+# ("dời sang thứ 6, kéo dài 2 tiếng, hạn thứ 7"), nên công cụ gộp phần còn đúng của bản cũ (ctx.earlier) vào bản mới, gọi theo
+# thứ tự nào cũng được. Thao tác trái nhau (xếp giờ và xóa, bỏ giờ, chuyển Để sau, đánh dấu xong) thì vẫn từ chối.
 _SAME_DRAFT_KINDS = {
-    "propose_schedule": ("schedule", "move"),
+    "propose_schedule": ("schedule", "move", "update_task"),
     "propose_complete": ("complete",),
-    "propose_update_task": ("update_task",),
+    "propose_update_task": ("update_task", "schedule", "move"),
 }
+
+
+def _removal(a: Any) -> str | None:
+    """Thao tác gỡ việc khỏi chỗ đang có: xóa, bỏ giờ, hay chuyển Để sau / Hộp việc."""
+    return next((k for k in ("discard", "clear_time", "status") if (a.get(k) if isinstance(a, dict) else getattr(a, k, None))), None)
+
+
+def _opposed(prior: Op, args: BaseModel) -> bool:
+    """Bản sửa trước và lời gọi này không cùng nằm trong một đề xuất được (xóa với sửa trường, Để sau với bỏ giờ): lời gọi này bị
+    từ chối kèm tên bản nháp, thay vì trộn hai bên thành một yêu cầu không ai nói."""
+    old, new = _removal(prior.args), _removal(args)
+    return old != new and ("discard" in (old, new) or None not in (old, new))
+
+
+def _prior_update(ctx: Ctx, args: BaseModel) -> Op | None:
+    task_id = getattr(args, "task_id", None)
+    return next((op for op in ctx.ops if op.type == "update_task" and op.args.get("task_id") == task_id), None)
 
 
 def _merged_update(ctx: Ctx, spec: ToolSpec, args: BaseModel) -> BaseModel:
     """Sửa cùng một việc lần nữa trong lượt ("90 phút" rồi "hạn thứ 6"): gộp với bản nháp sửa trước, trường mới thắng khi trùng,
     để bản thay thế không làm mất thay đổi cũ."""
-    task_id = getattr(args, "task_id", None)
-    prior = next((op for op in ctx.ops if op.type == "update_task" and op.args.get("task_id") == task_id), None)
-    if not prior:
+    prior = _prior_update(ctx, args)
+    if not prior or _opposed(prior, args):
         return args
     fields = spec.args.model_fields.keys()
     try:
@@ -123,14 +141,51 @@ def _merged_update(ctx: Ctx, spec: ToolSpec, args: BaseModel) -> BaseModel:
         return args
 
 
+def _series_kind(a: dict[str, Any]) -> str:
+    return "stop" if a.get("stop") else "skip" if a.get("skip_dates") else "edit"
+
+
+def _same_series_update(ctx: Ctx, args: UpdateSeriesArgs) -> Op | None:
+    """Bản nháp sửa cùng chuỗi, cùng kiểu (sửa trường, nghỉ thêm ngày, dừng) và cùng mốc: lời gọi này gộp vào đó."""
+    prior = next((op for op in ctx.ops if op.type == "update_series" and op.args.get("series_id") == args.series_id), None)
+    if not prior or _series_kind(prior.args) != _series_kind(args.model_dump()):
+        return None
+    if _series_kind(prior.args) == "edit" and args.from_date and args.from_date != prior.args["from_date"]:
+        return None  # hai mốc khác nhau: gộp thì đổi mất ngày bắt đầu của phần trước
+    return prior
+
+
+def _merged_series(ctx: Ctx, args: UpdateSeriesArgs) -> UpdateSeriesArgs:
+    """Đổi tên rồi đổi độ dài, hay nghỉ thêm một ngày: một đề xuất đủ mọi phần, vì app chỉ áp một thay đổi cho mỗi chuỗi."""
+    prior = _same_series_update(ctx, args)
+    if not prior or _series_kind(prior.args) == "stop":
+        return args
+    if _series_kind(prior.args) == "skip":
+        return args.model_copy(update={"skip_dates": [*prior.args["skip_dates"], *(args.skip_dates or [])]})
+    keys = ("from_date", "title", "duration", "label_id", "until", "remind_before")
+    return args.model_copy(
+        update={k: prior.args[k] for k in keys if k in prior.args} | {k: getattr(args, k) for k in keys if getattr(args, k) is not None}
+    )
+
+
 def _take_earlier_drafts(ctx: Ctx, name: str, args: BaseModel) -> list[tuple[int, Op]]:
     """Gỡ (và trả về, kèm vị trí) bản nháp cũ mà lời gọi này sẽ thay."""
     if isinstance(args, ProposeAddTaskArgs):
         same = duplicate_draft(ctx, args.title, args.date, args.start)
         hit = lambda op: op is same  # noqa: E731
+    elif isinstance(args, UpdateSeriesArgs):
+        same = _same_series_update(ctx, args)
+        hit = lambda op: op is same  # noqa: E731
     elif kinds := _SAME_DRAFT_KINDS.get(name):
         task_id = getattr(args, "task_id", None)
-        if any(op.args.get("task_id") == task_id and op.type not in kinds for op in ctx.ops):
+        same_task = [op for op in ctx.ops if op.args.get("task_id") == task_id]
+        if any(op.type not in kinds for op in same_task):
+            return []
+        if name == "propose_update_task" and (prior := _prior_update(ctx, args)) and _opposed(prior, args):
+            return []
+        placing = name == "propose_schedule" or any(op.type in ("schedule", "move") for op in same_task)
+        removing = any(getattr(args, k, None) for k in ("status", "clear_time", "discard"))
+        if placing and (removing or not all(map(mergeable_draft, same_task))):
             return []
         hit = lambda op: op.type in kinds and op.args.get("task_id") == task_id  # noqa: E731
     else:
@@ -164,6 +219,12 @@ def _incomplete_calendar_error(ctx: Ctx, name: str, args: Any) -> dict[str, Any]
     return None
 
 
+FULL_CARD = (
+    "Thẻ đã đủ {n} đề xuất của một lượt nên phần này CHƯA được thêm. Đừng gọi thêm công cụ đề xuất: nói rõ tên các phần còn lại, "
+    "mời người dùng duyệt thẻ rồi nhắn tiếp."
+)
+
+
 def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
     """Kiểm tham số rồi chạy một công cụ. Mọi lỗi trả về dưới dạng dữ liệu để mô hình tự sửa, không ném ra ngoài."""
     spec = BY_NAME.get(name)
@@ -185,10 +246,25 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
         return err
     if name == "propose_update_task":
         args = _merged_update(ctx, spec, args)
+    elif isinstance(args, UpdateSeriesArgs):
+        args = _merged_series(ctx, args)
     earlier = _take_earlier_drafts(ctx, name, args)
-    result = spec.fn(ctx, args)
+    ctx.earlier = earlier[0][1] if earlier else None
+    drafts = list(ctx.ops)
+    try:
+        result = spec.fn(ctx, args)
+    finally:
+        ctx.earlier = None
+    if len(ctx.ops) > MAX_OPS:
+        ctx.ops[:] = drafts
+        result = tool_error("TOOL_REJECTED", FULL_CARD.format(n=MAX_OPS), retry=False)
     if earlier:
-        if "error" in result:
+        if result.get("unchanged") and not result.get("kept_draft"):
+            # người dùng đổi ý về đúng như hiện tại: bản nháp cũ không còn đúng ý, bỏ khỏi thẻ
+            old = ", ".join(op.id for _, op in earlier)
+            note = f"Về lại đúng như hiện tại nên đã bỏ bản nháp {old}; không còn đề xuất nào cho phần này. Nói rõ là giữ nguyên."
+            result = {"ok": True, "removed": [op.id for _, op in earlier], "note": note}
+        elif "error" in result:
             for index, op in earlier:  # đề xuất mới không thành: giữ nguyên bản nháp cũ
                 ctx.ops.insert(index, op)
         else:

@@ -31,11 +31,28 @@ def test_gio_vang_tinh_tu_du_lieu(snap):
 def test_xep_lai_hom_nay_tranh_khoang_ban_moi(snap):
     cx = Ctx(snap=snap)
     result = run_tool(cx, "propose_week_plan", {"date_from": T, "date_to": T, "task_ids": ["t21", "t2"], "busy_today": [900, 975]})
-    assert set(by_id(result)) == {"t21"}
+    assert set(by_id(result)) == {"t21"}  # t2 chưa có giờ: không chen vào lấy chỗ của việc bị ảnh hưởng
     op = cx.ops[0]
     assert op.type == "move" and op.args["original_start"] == 915
     assert op.args["date"] == T and op.args["start"] >= 975
     assert "t2" not in by_id(result)
+
+
+def test_dang_tre_thi_viec_gap_chua_co_gio_khong_chiem_cho_viec_bi_tre(snap):
+    cx = Ctx(snap=snap)
+    args = {"date_from": T, "date_to": T, "period": "chieu", "late_minutes": 60, "task_ids": ["t1", "t20", "t21"]}
+    result = run_tool(cx, "propose_week_plan", args)
+    assert snap.tasks and next(t for t in snap.tasks if t.id == "t1").urgent
+    assert set(by_id(result)) == {"t20", "t21"}
+    assert [u["id"] for u in result["unplaced"]] == ["t1"]
+
+
+def test_bao_ban_hom_nay_van_xep_duoc_viec_chua_co_gio(snap):
+    cx = Ctx(snap=snap)
+    result = run_tool(cx, "propose_week_plan", {"date_from": T, "date_to": T, "task_ids": ["t2"], "busy_today": [900, 975]})
+    assert set(by_id(result)) == {"t2"}
+    op = cx.ops[0].args
+    assert op["start"] >= 975 or op["start"] + op["duration"] <= 900
 
 
 def test_xep_ca_tuan_dung_luat(snap):
@@ -82,7 +99,7 @@ def test_viec_de_sau_duoc_xep_khi_goi_dich_danh(snap):
 def test_id_sai_va_viec_da_xong(snap):
     _, r = plan(snap, task_ids=["khong-co", "t22", "t4"])
     assert [p["id"] for p in r["placed"]] == ["t4"]
-    assert any("không có" in n for n in r["notes"]) and any("đã xong" in n for n in r["notes"])
+    assert any("Không có việc id khong-co" in n for n in r["notes"]) and any("đã xong" in n for n in r["notes"])
 
 
 def test_tre_mot_tieng_sap_lai_chieu_nay(snap):

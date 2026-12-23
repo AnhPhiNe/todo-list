@@ -1,4 +1,5 @@
 import { foldVi } from './fold';
+import { cutText } from './text';
 import { addDays, type IsoDate } from './time';
 import { MAX_MEMORIES, type AppData, type Memory, type PreferredPeriod, type Task } from '../store/types';
 import { seriesOccursOn } from '../store/repeat';
@@ -35,6 +36,10 @@ export interface AgentSnapshot {
   supportsNewLabel?: boolean;
   /** app lưu đúng phạm vi ghi nhớ (thời hạn, nhãn): máy chủ chỉ đề xuất các trường này khi có cờ */
   supportsMemoryScope?: boolean;
+  /** app áp được đề xuất xếp hay dời kèm sửa việc (set_duration, edits) và bỏ giờ kèm sửa: Trợ lý gộp mọi thay đổi của một việc */
+  supportsPlaceEdits?: boolean;
+  /** app áp được nhiều đề xuất xóa việc / bỏ buổi trong một lần duyệt */
+  supportsMultiDiscard?: boolean;
   /** các con số app đang hiển thị (khay Chưa xếp giờ, việc bị lỡ, thói quen, mục tiêu): Trợ lý đọc thay vì tự tính */
   views?: AgentViews;
   omitted?: Record<string, number>;
@@ -57,7 +62,8 @@ const MAX_AGENT_SERIES = 128;
 
 /** Khóa so tên việc: bỏ dấu, chữ thường, dấu câu thành khoảng trắng. Không gộp từ đồng nghĩa (khớp norm ở agent/app/tools/base.py). */
 export function taskNameKey(value: string): string {
-  return foldVi(value).replace(/[^a-z0-9]+/g, ' ').trim();
+  // tên chỉ có emoji hay chữ không phải Latin: so đúng nguyên văn, không coi mọi tên như vậy là một
+  return foldVi(value).replace(/[^a-z0-9]+/g, ' ').trim() || value.trim();
 }
 
 function capTasksForAgent(tasks: Task[], days: ReadonlySet<IsoDate>, today: IsoDate, message: string, memories: AppData['memories']): Task[] {
@@ -116,7 +122,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, me
   const tasks = d.tasks;
   // `moves` là số đếm riêng của app; ghi chú, liên kết, bước nhỏ và ghim thì máy chủ không dùng: không gửi
   const forAgent = capTasksForAgent(tasks, days, today, message, d.memories).map(
-    ({ moves: _moves, note: _note, links: _links, subtasks: _subtasks, pinned: _pinned, ...rest }) => ({ ...rest, title: rest.title.slice(0, MAX_TASK_TITLE) }),
+    ({ moves: _moves, note: _note, links: _links, subtasks: _subtasks, pinned: _pinned, ...rest }) => ({ ...rest, title: cutText(rest.title, MAX_TASK_TITLE) }),
   );
   const habitFrom = addDays(today, -27);
   const memories = d.memories.slice(0, MAX_MEMORIES).map(withPeriod);
@@ -199,6 +205,8 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, me
     supportsSeriesSkip: true,
     supportsNewLabel: true,
     supportsMemoryScope: true,
+    supportsPlaceEdits: true,
+    supportsMultiDiscard: true,
     views,
   };
 }

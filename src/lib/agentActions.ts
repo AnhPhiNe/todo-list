@@ -1,6 +1,8 @@
 import { CONSENT_KEY, hasConsent } from './agentConsent';
 import { chat, resume, warmAgent, type AgentOp, type ChatTurn } from './agentClient';
 import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, reviewContext, sharedEntity, splitAlreadyApplied } from './agentOps';
+import { dropSettledClashes } from './proposalLinks';
+import { cutText } from './text';
 import { UNVERIFIED_APPLY, UNVERIFIED_UNDO, expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
 import { buildSnapshot } from './agentSnapshot';
 import { nowMinutes, today } from './time';
@@ -35,7 +37,7 @@ export function outcomeNote(m: Msg): string {
   }
   if (p.state === 'pending') {
     // mã từng mục còn chờ để Trợ lý rút đúng mục người dùng bỏ (withdraw_pending.pending_ids)
-    const open = p.ops.filter((o) => !p.superseded?.[o.id]).map((o) => `${m.id}.${o.id}: ${o.preview.replace(/[|\]]/g, ' ').slice(0, 90)}`);
+    const open = p.ops.filter((o) => !p.superseded?.[o.id]).map((o) => `${m.id}.${o.id}: ${cutText(o.preview.replace(/[|\]]/g, ' '), 90)}`);
     return `\n\n[Kết quả: người dùng chưa duyệt các đề xuất của lượt này: ${open.join(' | ')}]`;
   }
   if (p.state === 'dismissed') return '\n\n[Kết quả: người dùng đã bỏ qua các đề xuất của lượt này]';
@@ -43,7 +45,7 @@ export function outcomeNote(m: Msg): string {
   const items = p.ops.map((op) => {
     const result = p.results?.find((r) => r.op.id === op.id);
     const status = result?.ok ? (p.state === 'undone' ? 'đã hoàn tác' : 'đã áp') : result?.reason ?? 'bỏ qua';
-    return op.preview.slice(0, 90) + ' — ' + status.slice(0, 55);
+    return cutText(op.preview, 90) + ' — ' + cutText(status, 55);
   });
   return `\n\n[Kết quả: ${p.state === 'undone' ? 'đã hoàn tác' : 'đã áp'} ${ok}/${p.ops.length}. ${items.join('; ')}${p.undoIssue ? `. ${p.undoIssue}` : ''}]`;
 }
@@ -72,7 +74,7 @@ export async function sendToAgent(raw: string): Promise<void> {
     .filter((m) => m.text && !m.error)
     .map((m) => {
       const note = outcomeNote(m);
-      return { role: m.role, content: m.text.slice(0, Math.max(0, 4000 - note.length)) + note };
+      return { role: m.role, content: cutText(m.text, Math.max(0, 4000 - note.length)) + note };
     });
   st.forgetPrev();
   const leftBefore = remainingCredits(useAuth.getState().profile);
@@ -118,7 +120,7 @@ export async function sendToAgent(raw: string): Promise<void> {
       } else if (ev.type === 'final') {
         request.finish();
         if (ev.pending && draft && draft.thread_id === ev.thread_id) {
-          const ops = draft.ops;
+          const ops = dropSettledClashes(baseline, draft.ops);
           const meanwhile = appliedMeanwhile(ops, id, sentAt);
           patch(id, (m) => ({
             ...m,
@@ -244,15 +246,19 @@ export function reopenProposal(msgId: number): void {
     : m);
 }
 
+/** Tích thói quen được giữ khi hoàn tác (toggleHabit ghi cả vào các bước hoàn tác), nên không tính khi so đã hoàn tác đúng chưa. */
+const withoutHabitLog = (d: AppData): AppData => ({ ...d, habits: d.habits.map((h) => ({ ...h, log: {} })) });
+
 function commitVerifiedProposal(msgId: number, day: IsoDate, before: ReturnType<typeof useStore.getState>, plan: AppData, count: number): string | undefined {
   const account = workspaceAccount();
   const original = storedValue(before.data);
+  const planned = storedValue(withoutHabitLog(before.data));
   const expected = expectedStoredValue(before.data, plan, day);
   const checking = 'Đang kiểm tra thay đổi của Trợ lý…';
   let committed = false;
   const onUndo = () => {
     if (!committed) return;
-    const verified = workspaceAccount() === account && storedValue(useStore.getState().data) === original;
+    const verified = workspaceAccount() === account && storedValue(withoutHabitLog(useStore.getState().data)) === planned;
     useAssistant.getState().patch(msgId, msg => msg.proposal ? {
       ...msg,
       proposal: { ...msg.proposal, ...(verified ? { state: 'undone' } : { undoIssue: UNVERIFIED_UNDO }) },
