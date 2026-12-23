@@ -157,6 +157,9 @@ describe('việc trên lịch và việc để chọn', () => {
     const later = data.tasks.filter((t) => t.date === '2026-11-22' && t.start !== undefined && t.status === 'scheduled' && t.start > 870);
     expect(Math.min(...later.map((t) => t.start!))).toBe(n!.start);
     expect(nextOnCalendar(data.tasks, '2026-11-22', 1439)).toBeNull();
+    // bỏ qua đúng việc đang chọn, không bỏ việc khác trùng tên
+    const hai = [{ ...n!, id: 'a', start: 900 }, { ...n!, id: 'b', start: 960 }];
+    expect(nextOnCalendar(hai, '2026-11-22', 870, { title: n!.title, taskId: 'a' })?.id).toBe('b');
   });
   it('khoảng trống chứa được mấy phiên 25 phút', () => {
     expect([29, 30, 45, 60, 95].map(fitSessions)).toEqual([0, 1, 1, 2, 3]);
@@ -178,13 +181,13 @@ describe('việc trên lịch và việc để chọn', () => {
 
 describe('tham số đường dẫn', () => {
   it('đọc tên việc, số phút, nhãn', () => {
-    expect(parseFocusParams(new URLSearchParams('task=Viết%20báo%20cáo&min=45&p=viec'))).toEqual({ title: 'Viết báo cáo', labelId: 'viec', work: 45 });
+    expect(parseFocusParams(new URLSearchParams('task=Viết%20báo%20cáo&min=45&p=viec'))).toEqual({ title: 'Viết báo cáo', taskId: null, labelId: 'viec', work: 45 });
   });
   it('bỏ qua số phút vô lý, thiếu thì để trống', () => {
     expect(parseFocusParams(new URLSearchParams('min=100000')).work).toBeNull();
     expect(parseFocusParams(new URLSearchParams('min=abc')).work).toBeNull();
     expect(parseFocusParams(new URLSearchParams('min=0')).work).toBeNull();
-    expect(parseFocusParams(new URLSearchParams(''))).toEqual({ title: '', labelId: null, work: null });
+    expect(parseFocusParams(new URLSearchParams(''))).toEqual({ title: '', taskId: null, labelId: null, work: null });
   });
 });
 

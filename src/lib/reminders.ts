@@ -1,5 +1,6 @@
 import { extendRepeatingTasks, validRemind } from '../store/repeat';
 import type { AppData, NotifySettings, Task } from '../store/types';
+import { focusUrl } from './focus';
 import { addDays, fmtClock, fmtDuration, fmtDurationShort, fromIso, parseClock, toIso, type IsoDate } from './time';
 
 /**
@@ -331,9 +332,6 @@ export function noticePayloadForReminder(
       actionUrls: { today: '/hom-nay', calendar: '/lich' },
     };
   }
-  const focusParams = new URLSearchParams({ task: r.title });
-  if (r.duration && r.duration >= 5) focusParams.set('min', String(Math.round(r.duration)));
-  if (r.labelId) focusParams.set('p', r.labelId);
   const durLabel = r.duration && r.duration >= 5 ? `Tập trung ${fmtShortDur(r.duration)}` : 'Bắt đầu tập trung';
   return {
     ...text,
@@ -344,7 +342,7 @@ export function noticePayloadForReminder(
       { action: 'focus', title: durLabel },
       { action: 'calendar', title: 'Xem Lịch' },
     ],
-    actionUrls: { focus: `/tap-trung?${focusParams.toString()}`, calendar: '/lich' },
+    actionUrls: { focus: focusUrl({ title: r.title, taskId: r.taskId, minutes: r.duration, labelId: r.labelId }), calendar: '/lich' },
   };
 }
 

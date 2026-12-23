@@ -6,6 +6,8 @@ import { notifyPermission, showLocalNotification, usePushState } from '../lib/no
 import { applyPwaUpdate, usePwa } from '../lib/pwa';
 import { pushReminders, subscribePush, unsubscribePush, VAPID_PUBLIC_KEY } from '../lib/push';
 import { computeReminders, dueReminders, noticePayloadForReminder, notificationText, notifyOf, type Reminder } from '../lib/reminders';
+import { focusUrl } from '../lib/focus';
+import { giuNhac } from '../lib/nhacDaBao';
 import { today } from '../lib/time';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { useAuth } from '../store/auth';
@@ -13,6 +15,8 @@ import { useStore } from '../store/store';
 
 /** Nhắc đến hạn muộn quá khoảng này thì thôi, không báo lại việc đã qua lâu. */
 const LATE_WINDOW_MS = 5 * 60000;
+/** tab ẩn chờ một nhịp để tab đang xem (nếu có) nhận nhắc trước */
+const HIDDEN_WAIT_MS = 1500;
 const SYNC_DEBOUNCE_MS = 5000;
 const AUTO_DISMISS_MS = 45000;
 
@@ -102,11 +106,8 @@ function LiveReminderItem({ item }: { item: Reminder }) {
   }, [dismiss, item.key, paused]);
 
   const onStartFocus = () => {
-    const params = new URLSearchParams({ task: item.title });
-    if (item.duration && item.duration >= 5) params.set('min', String(Math.round(item.duration)));
-    if (item.labelId) params.set('p', item.labelId);
     dismiss(item.key);
-    navigate(`/tap-trung?${params.toString()}`);
+    navigate(focusUrl({ title: item.title, taskId: item.taskId, minutes: item.duration, labelId: item.labelId }));
   };
 
   const onDoneTask = () => {
@@ -333,20 +334,31 @@ export function ReminderEngine() {
   useEffect(() => {
     if (!enabled) return;
     let timer: number | undefined;
+    let nhuong: number | undefined;
     const run = () => {
       window.clearTimeout(timer);
+      window.clearTimeout(nhuong);
+      const due: Reminder[] = [];
       const nowMs = Date.now();
       const data = useStore.getState().data;
       const list = computeReminders(data, new Date(nowMs), notifyOf(data), nowMs - LATE_WINDOW_MS);
       const isVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
       for (const r of dueReminders(list, nowMs, fired.current, LATE_WINDOW_MS)) {
-        fired.current.add(r.key);
-        if (isVisible) {
-          useLiveReminders.getState().push(r);
-        }
-        if (perm === 'granted' && !pushActive) {
-          void showLocalNotification(noticePayloadForReminder(r, new Date(nowMs).getHours()));
-        }
+        due.push(r);
+      }
+      // tab ẩn không báo được gì thì để tab khác báo; tab ẩn báo được thì nhường tab đang xem một nhịp
+      if (due.length && (isVisible || perm === 'granted')) {
+        const bao = () =>
+          giuNhac(due.map((r) => r.key), (keys) => {
+            for (const r of due) {
+              fired.current.add(r.key);
+              if (!keys.has(r.key)) continue;
+              if (document.visibilityState === 'visible') useLiveReminders.getState().push(r);
+              if (perm === 'granted' && !pushActive) void showLocalNotification(noticePayloadForReminder(r, new Date().getHours()));
+            }
+          });
+        if (isVisible) bao();
+        else nhuong = window.setTimeout(bao, HIDDEN_WAIT_MS);
       }
       const next = list.find((r) => Date.parse(r.fire_at) > nowMs);
       const wait = next ? Date.parse(next.fire_at) - nowMs + 250 : 3600000;
@@ -359,6 +371,7 @@ export function ReminderEngine() {
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(nhuong);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [enabled, perm, pushActive, tasks, habits, series, rawNotify]);

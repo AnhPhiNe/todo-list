@@ -27,6 +27,7 @@ import {
   resumeRun,
   startRun,
   suggestBreak,
+  taskOfFocus,
   tabTitleForRun,
   workedMinutes,
   FLOW_PING_SEC,
@@ -50,6 +51,7 @@ import './focus.css';
 
 export interface Pick {
   title: string;
+  taskId?: string;
   labelId: string;
 }
 
@@ -157,14 +159,17 @@ export function FocusView() {
 
   /* ---------- tham số từ trang khác: ?task=&min=&p= ---------- */
   useEffect(() => {
-    if (!sp.has('task') && !sp.has('min') && !sp.has('p') && !sp.has('go')) return;
+    if (!sp.has('task') && !sp.has('id') && !sp.has('min') && !sp.has('p') && !sp.has('go')) return;
     const q = parseFocusParams(sp);
     const go = sp.get('go') === '1';
     if (loadRun()) {
       if (!go) say('Đang có một phiên chạy, chưa đổi việc.');
     } else {
-      const labelId = q.title || q.labelId ? (validLabel(q.labelId) ?? (q.title ? labelOfTitle(data.tasks, q.title) : null) ?? (q.title ? 'canhan' : '')) : pick.labelId;
-      if (q.title || q.labelId) setPick({ title: q.title, labelId });
+      const viec = taskOfFocus(data.tasks, { title: q.title, taskId: q.taskId ?? undefined }, td);
+      const title = viec?.title ?? q.title;
+      const labelId = title || q.labelId ? (viec?.labelId ?? validLabel(q.labelId) ?? (title ? labelOfTitle(data.tasks, title) : null) ?? (title ? 'canhan' : '')) : pick.labelId;
+      const chon: Pick = title || q.labelId ? { title, taskId: viec?.id, labelId } : pick;
+      setPick(chon);
       if (q.work !== null) {
         setWork(q.work);
         setBrk(suggestBreak(q.work));
@@ -173,13 +178,13 @@ export function FocusView() {
       // ?go=1 (ví dụ từ Ctrl K): bắt đầu phiên ngay khi chưa có phiên nào
       if (go) {
         const w = q.work ?? work;
-        startWork(w, w, q.work !== null ? suggestBreak(q.work) : brk, q.title || pick.title, labelId);
+        startWork(w, w, q.work !== null ? suggestBreak(q.work) : brk, chon);
       }
     }
     setSp(
       (prev) => {
         const n = new URLSearchParams(prev);
-        ['task', 'min', 'p', 'go'].forEach((k) => n.delete(k));
+        ['task', 'id', 'min', 'p', 'go'].forEach((k) => n.delete(k));
         return n;
       },
       { replace: true },
@@ -237,18 +242,18 @@ export function FocusView() {
 
   /* khi xong hẳn hoặc dừng thì giữ lại việc và thời lượng của phiên vừa rồi cho lần sau */
   const settle = (r: FocusRun) => {
-    setPick({ title: r.title, labelId: r.title ? r.labelId : '' });
+    setPick({ title: r.title, taskId: r.taskId, labelId: r.title ? r.labelId : '' });
     setWork(r.work);
     setBrk(r.brk);
     setCustom(!isPreset(r.work, r.brk));
   };
 
   /* ---------- hành động ---------- */
-  const startWork = (minutes = work, w = work, b = brk, title = pick.title, labelId = pick.labelId) => {
+  const startWork = (minutes = work, w = work, b = brk, { title, taskId, labelId }: Pick = pick) => {
     setPickOpen(false);
     setCapOpen(false);
     setOptsOpen(false);
-    commit(startRun({ phase: 'work', minutes, title, labelId: validLabel(labelId) ?? 'canhan', work: w, brk: b }, Date.now()));
+    commit(startRun({ phase: 'work', minutes, title, taskId, labelId: validLabel(labelId) ?? 'canhan', work: w, brk: b }, Date.now()));
     say(`Bắt đầu ${fmtDuration(minutes)} tập trung${title ? ` cho “${title}”` : ''}.`);
   };
   const startBreak = () => {
@@ -270,7 +275,7 @@ export function FocusView() {
   };
   const again = () => {
     if (!run) return;
-    startWork(run.work, run.work, run.brk, run.title, run.labelId);
+    startWork(run.work, run.work, run.brk, run);
   };
   const finishAll = () => {
     if (run) settle(run);
@@ -332,13 +337,13 @@ export function FocusView() {
   const graceLeft = run && inGrace ? graceSeconds(run, now) : 0;
   const overSec = run && overtime ? overtimeSeconds(run, now) : 0;
   const frac = run ? (ended ? 0 : fractionLeft(run, now)) : 1;
-  const shown = run ? { title: run.title, labelId: run.labelId } : pick;
+  const shown: Pick = run ?? pick;
   const pct = !run ? 0 : ended || workCompleted ? 100 : Math.max(0, Math.min(100, (1 - frac) * 100));
 
   const stats = useMemo(() => dayStats(data.focus, td), [data.focus, td]);
   const choices = useMemo(() => focusChoices(data.tasks, td), [data.tasks, td]);
   // việc đang chọn/đang làm không tính là "tiếp theo"
-  const next = useMemo(() => nextOnCalendar(data.tasks, td, nowMin, shown.title || undefined), [data.tasks, td, nowMin, shown.title]);
+  const next = useMemo(() => nextOnCalendar(data.tasks, td, nowMin, { title: shown.title, taskId: shown.taskId }), [data.tasks, td, nowMin, shown.title, shown.taskId]);
   const goal = data.settings.focusGoalMinutes;
   const goalPct = goal > 0 ? Math.min(100, Math.round((stats.total / goal) * 100)) : 0;
 
@@ -374,7 +379,7 @@ export function FocusView() {
     if (running) setHien((v) => !v);
   };
   /* việc trong app ứng với phiên vừa xong, để bấm "Xong việc này" là gạch luôn */
-  const viecCuaPhien = run?.title ? data.tasks.find((t) => t.title === run.title && t.status !== 'done' && (!t.date || t.date === td)) : undefined;
+  const viecCuaPhien = run ? taskOfFocus(data.tasks, run, td) : undefined;
   const xongViec = () => {
     if (viecCuaPhien) patchTask(viecCuaPhien.id, { status: 'done' }, 'Xong');
     finishAll();
@@ -501,7 +506,7 @@ export function FocusView() {
       say('Đang có một phiên chạy, chưa đổi việc.');
       return;
     }
-    setPick({ title: t.title, labelId: t.labelId });
+    setPick({ title: t.title, taskId: t.id, labelId: t.labelId });
     say(`Đã chọn “${t.title}”`);
   };
   const closePicker = useCallback(() => setPickOpen(false), []);
@@ -529,7 +534,7 @@ export function FocusView() {
   );
 
   const pkRow = (t: Task, hint: string) => (
-    <button key={t.id} type="button" className="fcv-pk" aria-pressed={!!shown.title && shown.title === t.title} onClick={() => choose({ title: t.title, labelId: t.labelId })}>
+    <button key={t.id} type="button" className="fcv-pk" aria-pressed={shown.taskId ? shown.taskId === t.id : !!shown.title && shown.title === t.title} onClick={() => choose({ title: t.title, taskId: t.id, labelId: t.labelId })}>
       <i className="cd" style={{ background: colorOf(t.labelId) }} />
       <span className="nm">{t.title}</span>
       <span className="val">{hint}</span>
@@ -705,7 +710,7 @@ export function FocusView() {
             )}
             {run && ended && tryRun && (
               <>
-                {ctlBtn('Làm tiếp 15 phút', () => startWork(15, 15, 5, run.title, run.labelId), { ref: true })}
+                {ctlBtn('Làm tiếp 15 phút', () => startWork(15, 15, 5, run), { ref: true })}
                 <div className="fcv-act">
                   {textBtn('Nghỉ 5 phút', startBreak)}
                   {textBtn('Dừng ở đây', finishAll)}

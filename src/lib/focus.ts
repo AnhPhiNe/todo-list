@@ -52,6 +52,8 @@ export interface FocusRun {
   /** số giây còn lại khi đang tạm dừng ở chế độ đếm ngược; không có nghĩa là đang chạy */
   left?: number;
   title: string;
+  /** việc trong app mà phiên này gắn vào; tên chỉ để hiển thị vì hai việc có thể trùng tên */
+  taskId?: string;
   labelId: string;
   /** cài đặt của phiên: số phút làm và số phút nghỉ, dùng cho "Làm tiếp" và "Nghỉ" */
   work: number;
@@ -68,8 +70,10 @@ export interface FocusRun {
   flowPing?: number;
 }
 
-export function startRun(o: { phase: 'work' | 'break'; minutes: number; title: string; labelId: string; work: number; brk: number }, now: number): FocusRun {
-  return { phase: o.phase, end: now + o.minutes * 60000, total: o.minutes * 60, title: o.title, labelId: o.labelId, work: o.work, brk: o.brk };
+export function startRun(o: { phase: 'work' | 'break'; minutes: number; title: string; taskId?: string; labelId: string; work: number; brk: number }, now: number): FocusRun {
+  const run: FocusRun = { phase: o.phase, end: now + o.minutes * 60000, total: o.minutes * 60, title: o.title, labelId: o.labelId, work: o.work, brk: o.brk };
+  if (o.taskId) run.taskId = o.taskId;
+  return run;
 }
 
 export const isInGrace = (r: FocusRun): boolean => r.phase === 'work' && !r.ended && !r.overtime && r.graceEnd !== undefined;
@@ -193,6 +197,7 @@ export function parseStoredRun(raw: unknown): FocusRun | null {
   if (o.overSec !== undefined && (o.phase !== 'work' || !isNum(o.overSec) || o.overSec < 0 || o.overSec > RUN_MAX_SEC)) return null;
   if (o.flowPing !== undefined && (!isNum(o.flowPing) || o.flowPing < 0)) return null;
   const run: FocusRun = { phase: o.phase, end: o.end, total: o.total, title: o.title.slice(0, 200), labelId: o.labelId, work: o.work, brk: o.brk };
+  if (typeof o.taskId === 'string' && o.taskId) run.taskId = o.taskId;
   if (o.left !== undefined) run.left = o.left as number;
   if (o.ended === true) run.ended = true;
   if (o.phase === 'work' && o.overtime === true) {
@@ -231,9 +236,9 @@ export function goalDots(total: number, goal: number): { count: number; filled: 
 }
 
 /** Việc đã xếp lịch hôm nay có giờ, chưa xong, bắt đầu sau `now`: việc gần nhất. */
-export function nextOnCalendar(tasks: Task[], date: IsoDate, now: number, skipTitle?: string): Task | null {
+export function nextOnCalendar(tasks: Task[], date: IsoDate, now: number, skip?: FocusTarget): Task | null {
   const list = tasks
-    .filter((t) => t.date === date && t.start !== undefined && t.status === 'scheduled' && t.start > now && (!skipTitle || t.title !== skipTitle))
+    .filter((t) => t.date === date && t.start !== undefined && t.status === 'scheduled' && t.start > now && !(skip?.taskId ? t.id === skip.taskId : skip?.title && t.title === skip.title))
     .sort((a, b) => (a.start as number) - (b.start as number));
   return list[0] ?? null;
 }
@@ -259,16 +264,44 @@ export function labelOfTitle(tasks: Task[], title: string): string | null {
   return t ? t.labelId : null;
 }
 
+/** Việc gắn với một phiên: nhận theo mã, tên chỉ dùng khi không có mã (bước Mục tiêu, phiên lưu từ bản cũ). */
+export interface FocusTarget {
+  title: string;
+  taskId?: string;
+}
+
+/**
+ * Việc chưa xong ứng với `target`. Có mã thì chỉ theo mã, việc đã xóa hay đã xong thì không có.
+ * Chỉ có tên thì tìm trong việc của `date` và việc chưa có ngày, và phải khớp đúng một việc: trùng tên thì thà không chọn còn hơn gạch nhầm.
+ */
+export function taskOfFocus<T extends { id: string; title: string; status?: Task['status']; date?: IsoDate }>(tasks: readonly T[], target: FocusTarget, date: IsoDate): T | undefined {
+  if (target.taskId) return tasks.find((t) => t.id === target.taskId && t.status !== 'done');
+  const k = target.title.trim().toLowerCase();
+  if (!k) return undefined;
+  const same = tasks.filter((t) => t.status !== 'done' && (!t.date || t.date === date) && t.title.trim().toLowerCase() === k);
+  return same.length === 1 ? same[0] : undefined;
+}
+
+/** Đường dẫn mở Tập trung cho một việc. Mọi nơi dùng chung hàm này để luôn gửi kèm mã việc. */
+export function focusUrl(o: FocusTarget & { minutes?: number; labelId?: string }): string {
+  const sp = new URLSearchParams({ task: o.title });
+  if (o.taskId) sp.set('id', o.taskId);
+  if (o.minutes && o.minutes >= WORK_MIN) sp.set('min', String(Math.round(o.minutes)));
+  if (o.labelId) sp.set('p', o.labelId);
+  return `/tap-trung?${sp.toString()}`;
+}
+
 export interface UrlParams {
   title: string;
+  taskId: string | null;
   labelId: string | null;
   work: number | null;
 }
 
-/** Đọc `?task=<tên>&min=<phút>&p=<id nhãn>`; giá trị vô lý bị bỏ qua. */
+/** Đọc `?task=<tên>&id=<mã việc>&min=<phút>&p=<id nhãn>`; giá trị vô lý bị bỏ qua. */
 export function parseFocusParams(sp: URLSearchParams): UrlParams {
   const title = (sp.get('task') ?? '').trim().slice(0, 200);
   const p = (sp.get('p') ?? '').trim();
   const work = sp.has('min') ? parseMinutes(sp.get('min') ?? '', WORK_MIN, WORK_MAX) : null;
-  return { title, labelId: p || null, work };
+  return { title, taskId: (sp.get('id') ?? '').trim() || null, labelId: p || null, work };
 }

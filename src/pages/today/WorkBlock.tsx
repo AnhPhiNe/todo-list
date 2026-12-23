@@ -9,7 +9,7 @@ import type { TodayModel } from './useToday';
 import type { DayFilter } from './TodaySheets';
 
 export interface WorkActions {
-  focus: (t: { title: string } | null) => void;
+  focus: (t: { id: string; title: string } | null) => void;
   done: (id: string, from: Element | null) => void;
   edit: (id: string) => void;
   pin: (id: string) => void;

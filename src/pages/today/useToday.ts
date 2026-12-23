@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RUN_EVENT, loadRun } from '../../store/focus';
 import { stateOf, type DayTask, type TodayResult } from '../../lib/todayState';
 import { guideProgress, isEmptyData, useGuideFlags } from '../../lib/onboarding';
+import type { FocusTarget } from '../../lib/focus';
 import { addDays } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { useAuth } from '../../store/auth';
@@ -9,7 +10,7 @@ import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
 
 /** Phiên tập trung đang chạy (chưa hết giờ), cập nhật theo sự kiện của kho phiên. */
-export function useFocusSession(): { title: string } | null {
+export function useFocusSession(): FocusTarget | null {
   const [run, setRun] = useState(loadRun);
   useEffect(() => {
     const on = () => setRun(loadRun());
@@ -20,7 +21,7 @@ export function useFocusSession(): { title: string } | null {
       window.removeEventListener('storage', on);
     };
   }, []);
-  return run && !run.ended ? { title: run.title } : null;
+  return run && !run.ended ? { title: run.title, taskId: run.taskId } : null;
 }
 
 export const toDayTask = (t: Task): DayTask => ({ id: t.id, title: t.title, start: t.start, duration: t.duration, done: t.status === 'done' });
@@ -36,7 +37,7 @@ export interface TodayModel extends TodayResult {
   /** việc đầu tiên vừa thả, còn ở Hộp việc */
   firstTask: Task | null;
   /** đang có phiên tập trung */
-  session: { title: string } | null;
+  session: FocusTarget | null;
   /** các bước hướng dẫn đã xong (cho chỗ cần biết "chưa có việc nào") */
   guideDone: ReturnType<typeof guideProgress>;
 }

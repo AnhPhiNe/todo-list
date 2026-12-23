@@ -212,6 +212,9 @@ function buildRichPushOptions(payload, title) {
   if (kind === 'task') {
     // tiêu đề dạng "14:00 · Tên việc": nút Tập trung chỉ lấy tên việc
     const fp = new URLSearchParams({ task: title.replace(/^\d{1,2}:\d{2} · /, '') });
+    // khóa nhắc dạng task:<mã việc>:<ngày>:<phút>: gửi kèm mã để hai việc trùng tên không lẫn nhau
+    const idMatch = /^task:(.+):\d{4}-\d{2}-\d{2}:\d+$/.exec(rawTag);
+    if (idMatch) fp.set('id', idMatch[1]);
     if (durMin >= 5 && durMin <= 720) fp.set('min', String(Math.round(durMin)));
     if (pSlug) fp.set('p', validSlug);
     actions = [

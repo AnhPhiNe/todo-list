@@ -5,6 +5,7 @@ import { TaskForm } from '../../components/task-form/TaskForm';
 import { TaskMenuSheet } from '../../components/TaskMenuSheet';
 import { flyToToday } from '../../lib/feedback';
 import { isActiveRepeat, noOutReason } from '../../lib/viecLap';
+import { focusUrl } from '../../lib/focus';
 import { addDays, fmtClock, fmtDuration } from '../../lib/time';
 import { moveByKey, useDragMove } from '../../lib/useDragMove';
 import { hoaRoi } from '../../ui/hieuUng';
@@ -122,7 +123,7 @@ export function HopViecPage() {
     if (r.day !== day) setNgay(r.day ? 'mai' : 'nay');
     patchTask(id, { date: addDays(h.today, r.day), start: r.minute, duration: r.duration }, `“${t.title}” ${r.day ? 'Ngày mai' : 'Hôm nay'} ${fmtClock(r.minute)}, ${fmtDuration(r.duration)}`);
   };
-  const focusTask = (t: Task) => navigate(`/tap-trung?task=${encodeURIComponent(t.id)}`);
+  const focusTask = (t: Task) => navigate(focusUrl({ title: t.title, taskId: t.id }));
 
   // "Thêm việc" ở thanh bên, thanh dưới (điện thoại) và phím N đưa con trỏ vào ô ghi nhanh
   useEffect(() => {

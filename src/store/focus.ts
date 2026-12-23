@@ -175,7 +175,7 @@ export function completeWorkToBreak(run: FocusRun, now: number = Date.now()): Fo
   const cur = stored ?? run;
   if (cur.phase !== 'work') return null;
   const brkMin = Math.max(1, cur.brk || suggestBreak(cur.work));
-  const brkRun = startRun({ phase: 'break', minutes: brkMin, title: cur.title, labelId: cur.labelId, work: cur.work, brk: cur.brk }, now);
+  const brkRun = startRun({ phase: 'break', minutes: brkMin, title: cur.title, taskId: cur.taskId, labelId: cur.labelId, work: cur.work, brk: cur.brk }, now);
   if (cur.ended) {
     saveRun(brkRun);
     return brkRun;

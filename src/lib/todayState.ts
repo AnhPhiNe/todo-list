@@ -1,3 +1,4 @@
+import { taskOfFocus, type FocusTarget } from './focus';
 import { isLiveAt, isPastAt } from './nextUp';
 
 /**
@@ -34,7 +35,7 @@ export interface TodayInput {
   /** việc người dùng vừa chọn khi có nhiều việc trùng giờ */
   pinnedId?: string | null;
   /** phiên tập trung đang chạy (chưa hết giờ) */
-  session?: { title: string } | null;
+  session?: FocusTarget | null;
   /** dữ liệu còn trống hẳn (không việc, thói quen, mục tiêu) và hướng dẫn đang bật */
   firstRun?: boolean;
   /** người dùng đã chọn "Giữ nguyên" ở màn quá tải */
@@ -130,7 +131,7 @@ export function stateOf(input: TodayInput): TodayResult {
   let chosen: DayTask | null = null;
   if (session) {
     key = 'phien';
-    chosen = all.find((t) => !t.done && t.title === session.title) ?? null;
+    chosen = taskOfFocus(all.filter((t) => !t.done), session, '') ?? null;
   } else if (firstRun && !total && !input.totalTasks) {
     key = 'lan-dau';
   } else if (!total && input.totalTasks === 1 && input.inboxTitle) {

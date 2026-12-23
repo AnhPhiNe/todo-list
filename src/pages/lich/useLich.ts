@@ -37,6 +37,7 @@ import { useClock } from '../../lib/useClock';
 import { haptic, moveByKey, snapMinutes, useDragMove, type DragPoint } from '../../lib/useDragMove';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { unscheduledTasks } from '../../lib/agentViews';
+import { focusUrl } from '../../lib/focus';
 import { addDays, ceilTo, fmtClock, fmtDuration, nowMinutes, today as todayFn, weekday, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
 import { moveSeriesFrom, moveSeriesIssue, stopSeriesFrom, updateSeriesFrom } from '../../store/repeat';
 import { makeId } from '../../store/seed';
@@ -468,7 +469,7 @@ export function useLich() {
       setBarExtra(null);
       moXepNhanh();
     },
-    focus: (t: { title: string; duration: number; labelId: string }) => nav(`/tap-trung?task=${encodeURIComponent(t.title)}&min=${t.duration}&p=${t.labelId}`),
+    focus: (t: { id: string; title: string; duration: number; labelId: string }) => nav(focusUrl({ title: t.title, taskId: t.id, minutes: t.duration, labelId: t.labelId })),
 
     /** Bảng Thêm việc ở (date, start); `duration` là thời lượng của khoảng đã kéo. */
     openAdd: (date: IsoDate, start: number, duration?: number) => {

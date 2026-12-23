@@ -8,6 +8,7 @@ import { CANH_LIST, canhGhiDe, canhHienTai, hieuUngCuaSettings, isCanh, type Hie
 import { cauHo, gioCanh } from '../../lib/ho';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { greetingName } from '../../lib/greetingName';
+import { focusUrl } from '../../lib/focus';
 import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays } from '../../lib/time';
 import { unscheduledTasks } from '../../lib/agentViews';
 import { parseQuickAdd } from '../../lib/quickadd';
@@ -198,7 +199,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
   };
 
   const actions: WorkActions = {
-    focus: (t) => nav(t ? `/tap-trung?task=${encodeURIComponent(t.title)}` : '/tap-trung'),
+    focus: (t) => nav(t ? focusUrl({ title: t.title, taskId: t.id }) : '/tap-trung'),
     done: doneTask,
     edit: setEditId,
     pin: setPinned,

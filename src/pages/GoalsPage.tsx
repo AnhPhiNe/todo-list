@@ -18,6 +18,7 @@ import {
 import { DEFAULT_GOAL_HOURS, GOAL_EXAMPLES, type GoalExample } from '../lib/goalForm';
 import { habitsOfGoal, weekCount } from '../lib/habits';
 import { isRealEnter } from '../lib/keys';
+import { focusUrl, type FocusTarget } from '../lib/focus';
 import { diffDays, fmtDuration, WEEKDAY_SHORT, weekday, type IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { acceptSuggestion, addFirstGoalTask, deleteGoal, addGoalTask, addMilestone, rejectSuggestion, toggleGoalDone, toggleGoalTask } from '../store/goals';
@@ -221,7 +222,7 @@ export function GoalsPage() {
               onBack={() => setMOpen(false)}
               onPin={() => setSel(g.id, mOpen)}
               onEdit={() => openForm(g)}
-              onFocus={(title) => nav(`/tap-trung?task=${encodeURIComponent(title)}&min=25&p=${g.labelId}`)}
+              onFocus={(t) => nav(focusUrl({ ...t, minutes: 25, labelId: g.labelId }))}
             />
           </div>
         )}
@@ -261,7 +262,7 @@ interface DetailProps {
   /** giữ mục tiêu này đang chọn (đánh dấu xong không nhảy sang mục tiêu khác) */
   onPin: () => void;
   onEdit: () => void;
-  onFocus: (title: string) => void;
+  onFocus: (t: FocusTarget) => void;
 }
 
 function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }: DetailProps) {
@@ -450,7 +451,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
                 <Icon name="cal" />
               {nxTg.start !== undefined ? nxTg.when : 'Xếp giờ'}
               </button>
-              <button type="button" className="btn" onClick={() => onFocus(nxTitle)}>
+              <button type="button" className="btn" onClick={() => onFocus({ title: nxTitle, taskId: nx?.task.taskId })}>
                 <Icon name="play" />
                 Tập trung
               </button>
@@ -651,7 +652,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
           target={taskT}
           onClose={() => setTaskT(null)}
           onFocus={() => {
-            const t = taskT.title;
+            const t = { title: taskT.title, taskId: g.milestones.flatMap((m) => m.tasks).find((x) => x.id === taskT.gtId)?.taskId };
             setTaskT(null);
             onFocus(t);
           }}
