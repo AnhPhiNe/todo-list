@@ -154,10 +154,10 @@ def test_thu_trung_hom_nay(offset):
 @pytest.mark.parametrize("offset", range(7))
 @pytest.mark.parametrize("wd", range(7))
 @pytest.mark.parametrize("weeks", [1, 2])
-def test_chi_thu_2_den_7_tuan_sau_noi_vao_chu_nhat_moi_hoi(offset, wd, weeks):
+def test_thu_2_den_7_tuan_sau_noi_vao_chu_nhat_neu_them_ngay_kia(offset, wd, weeks):
     got = resolve_day(MON0 + timedelta(days=offset), weekday=wd, weeks_ahead=weeks)
-    asks = any("nêu cả hai ngày" in n for n in got.notes)
-    assert asks == (offset == 6 and wd != 6)
+    told = any("thì nhắn lại" in n for n in got.notes)
+    assert told == (offset == 6 and wd != 6)
 
 
 @pytest.mark.parametrize("offset", range(7))
@@ -173,7 +173,7 @@ def test_khoang_ngay_tu_moi_ngay_trong_tuan(offset):
     fri = MON0 + timedelta(days=4)
     assert span("workdays") == ((today, fri) if offset < 5 else (nxt, nxt + timedelta(days=4)))
     for kind in ("week", "weekend", "workdays"):
-        assert not any("nêu cả hai ngày" in n for n in resolve_span(today, kind, weeks_ahead=1).notes)
+        assert not any("thì nhắn lại" in n for n in resolve_span(today, kind, weeks_ahead=1).notes)
     # chỉ "trong tuần này" nói vào Chủ nhật mới cần hỏi
     assert any("hỏi hôm nay hay tuần sau" in n for n in resolve_span(today, "week").notes) == (offset == 6)
 
@@ -193,9 +193,10 @@ def test_ghi_chu_chu_nhat_neu_du_cau_da_ro():
         "'đầu tuần sau' là T2 23/11",
         "T7 28/11–CN 29/11",
         "'Chủ nhật tuần sau' là CN 29/11",
+        "('thứ 2 tuần sau') là thứ đó trong tuần T2 23/11–CN 29/11",
     ):
         assert text in clear
-    assert "LẪN chữ 'tuần sau'" in asks and "T2 30/11–CN 6/12" in asks and "'trong tuần này'" in asks
+    assert "'trong tuần này'" in asks and "thứ" not in asks
 
 
 # ------------------------------------------------------------------ khoảng ngày

@@ -1,6 +1,7 @@
 import { CONSENT_KEY, hasConsent } from './agentConsent';
 import { chat, resume, warmAgent, type AgentOp, type ChatTurn } from './agentClient';
 import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, reviewContext, sharedEntity, splitAlreadyApplied } from './agentOps';
+import { dropSettledClashes } from './proposalLinks';
 import { cutText } from './text';
 import { UNVERIFIED_APPLY, UNVERIFIED_UNDO, expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
 import { buildSnapshot } from './agentSnapshot';
@@ -119,7 +120,7 @@ export async function sendToAgent(raw: string): Promise<void> {
       } else if (ev.type === 'final') {
         request.finish();
         if (ev.pending && draft && draft.thread_id === ev.thread_id) {
-          const ops = draft.ops;
+          const ops = dropSettledClashes(baseline, draft.ops);
           const meanwhile = appliedMeanwhile(ops, id, sentAt);
           patch(id, (m) => ({
             ...m,

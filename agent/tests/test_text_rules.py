@@ -37,7 +37,7 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "timeparse.py": (5, "định nghĩa fold (bỏ dấu) và đọc giờ 'HH:MM' do mô hình viết"),
     "tools/base.py": (4, "định nghĩa norm, kiểm ngày YYYY-MM-DD"),
     "tools/common.py": (8, "cấu trúc: việc mới trùng hệt tên, nháp trùng hệt, nhãn trùng hệt tên"),
-    "tools/read.py": (13, "tìm: chấm điểm tên để tìm và xếp ứng viên cho mô hình chọn; gom việc trùng hệt tên"),
+    "tools/read.py": (15, "tìm: chấm điểm tên để tìm và xếp ứng viên cho mô hình chọn; gom việc trùng hệt tên"),
     "tools/remember.py": (3, "cấu trúc: điều cần nhớ trùng hệt câu đã nhớ hay đang chờ duyệt"),
     "tools/selection.py": (4, "cấu trúc: liệt kê việc trùng hệt tên (peer_ids) để thẻ để trống ô chọn"),
     "tools/series.py": (4, "cấu trúc: chuỗi trùng hệt tên; định dạng ngày và khoảng ngày nghỉ do mô hình viết"),

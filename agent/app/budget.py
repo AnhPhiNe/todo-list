@@ -144,6 +144,23 @@ class TurnMeter:
         return max(0, self.model_calls - self.measured_calls)
 
 
+def provider_out_of_funds(exc: BaseException) -> bool:
+    """OpenAI báo khóa hết tiền/chạm trần chi tiêu (insufficient_quota), kể cả khi lỗi báo giữa luồng."""
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        code = getattr(cur, "code", None)
+        body = getattr(cur, "body", None)
+        if code == "insufficient_quota" or (isinstance(body, dict) and body.get("code") == "insufficient_quota"):
+            return True
+        text = str(cur)
+        if "insufficient_quota" in text or "exceeded your current quota" in text:
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
+
+
 def turn_micros(settings: Settings, meter: TurnMeter) -> int:
     """Chi phí của lượt theo số đo từng bước: token đo được của các bước đã xong cộng mức xấu nhất cho mỗi bước chưa đo.
 

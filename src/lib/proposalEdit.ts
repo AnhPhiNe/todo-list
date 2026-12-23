@@ -1,4 +1,5 @@
 import type { AgentOp } from './agentClient';
+import { needsOf, onlySatisfied, withNeeds } from './proposalLinks';
 import { applyOps, dueAfter, memoryScope, placeEdits, prospectiveLoad, reviewContext } from './agentOps';
 import { ceil15 } from './schedule';
 import { fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
@@ -135,8 +136,11 @@ export function nextFree(data: AppData, op: AgentOp, others: readonly AgentOp[])
 
 /* ---------- thao tác trên thẻ (kho Trợ lý) ---------- */
 
-export const chosenOf = (p: Proposal): Set<string> =>
-  new Set([...(p.picked ?? initialChoice(p))].filter((id) => !p.superseded?.[id]));
+/** Các mục người dùng muốn (hay được tích sẵn), chưa xét mục nào phải đi cùng mục nào. */
+const wanted = (p: Proposal): string[] => [...(p.picked ?? initialChoice(p))].filter((id) => !p.superseded?.[id]);
+
+/** Các mục đang chọn. Mục dùng chỗ của việc ở mục khác chỉ được tính khi mục kia cũng được chọn. */
+export const chosenOf = (p: Proposal): Set<string> => onlySatisfied(needsOf(useStore.getState().data, p), wanted(p));
 
 const patchProposal = (msgId: number, fn: (p: Proposal) => Proposal) =>
   useAssistant.getState().patch(msgId, (m) => (m.proposal?.state === 'pending' ? { ...m, proposal: fn(m.proposal) } : m));
@@ -145,7 +149,10 @@ const add = (list: Iterable<string>, ids: readonly string[]) => [...new Set([...
 const without = (list: Iterable<string>, ids: readonly string[]) => [...list].filter((x) => !ids.includes(x));
 
 export function pickOps(msgId: number, ids: readonly string[], on: boolean): void {
-  patchProposal(msgId, (p) => ({ ...p, picked: on ? add(chosenOf(p), ids) : without(chosenOf(p), ids) }));
+  // tích một mục thì tích luôn các mục nó cần; bỏ một mục thì chosenOf tự bỏ các mục cần nó, tích lại là chúng trở lại
+  patchProposal(msgId, (p) => ({
+    ...p, picked: on ? add(wanted(p), [...withNeeds(needsOf(useStore.getState().data, p), ids)]) : without(wanted(p), ids),
+  }));
 }
 
 /** Các mục khác đang chọn trên cùng thẻ, để mục đang sửa không đè lên chúng. */
@@ -201,7 +208,7 @@ export function editSlot(msgId: number, opId: string, slot: Slot): string | null
   patchProposal(msgId, (x) => ({
     ...x,
     ...replaceOps(x, data, reloaded(x, data, next, new Set([op.args.date, next.args.date]))),
-    picked: clash ? without(chosenOf(x), [opId]) : add(chosenOf(x), [opId]),
+    picked: clash ? without(wanted(x), [opId]) : add(wanted(x), [opId]),
     settled: without(x.settled ?? [], [opId]),
   }));
   return null;
@@ -222,12 +229,12 @@ export function keepClash(msgId: number, opId: string): void {
     return {
       ...p,
       ...replaceOps(p, useStore.getState().data, new Map(marked)),
-      picked: add(chosenOf(p), [opId]),
+      picked: add(wanted(p), [opId]),
       settled: add(p.settled ?? [], [opId, ...hit]),
     };
   });
 }
 
 export function dropClash(msgId: number, opId: string): void {
-  patchProposal(msgId, (p) => ({ ...p, picked: without(chosenOf(p), [opId]), settled: add(p.settled ?? [], [opId]) }));
+  patchProposal(msgId, (p) => ({ ...p, picked: without(wanted(p), [opId]), settled: add(p.settled ?? [], [opId]) }));
 }

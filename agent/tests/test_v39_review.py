@@ -123,9 +123,9 @@ def test_chuoi_khong_con_buoi_nao(snap):
 
 
 def test_luat_rieng_mot_ngay_khong_lam_mat_luat_chung(snap):
-    """Đang nhớ "không sau 21:00", nói "thứ 2 đừng sau 20h": thay thẳng thì sáu ngày còn lại mất luật mà không ai nói."""
+    """Đang nhớ "không sau 21:00", nói "thứ 2 cho tới 22h": thay thẳng thì sáu ngày còn lại mất luật mà không ai nói."""
     snap.memories = [rule()]
-    monday = {"text": "Thứ 2 không sau 20:00", "rule_type": "no_after", "days": ["t2"], "end": "20:00"}
+    monday = {"text": "Thứ 2 không sau 22:00", "rule_type": "no_after", "days": ["t2"], "end": "22:00"}
     others = {
         "text": "Các ngày khác không sau 21:00",
         "rule_type": "no_after",
@@ -135,7 +135,7 @@ def test_luat_rieng_mot_ngay_khong_lam_mat_luat_chung(snap):
     remember = "propose_remember"
     out, kept, _ = run(snap, (remember, monday), (remember, monday | {"replaces": "m1"}), (remember, others))
     assert 'replaces="m1"' in out[0]["error"] and "các thứ còn lại" in out[0]["error"]
-    assert out[1].get("ok") and out[2].get("ok") and len(kept) == 2
+    assert out[1].get("ok") and "giữ giờ cũ" in out[1]["note"] and out[2].get("ok") and len(kept) == 2
 
 
 @pytest.mark.parametrize(

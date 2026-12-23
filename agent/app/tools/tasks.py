@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -12,7 +12,7 @@ from .. import memory
 from ..defaults import HARD_DAY_CAP, LONG_DURATION
 from ..scheduling import GRID_END, fmt_clock, overlaps
 from ..schemas import IsoDate, Op, Task
-from ..timeparse import Period
+from ..timeparse import Period, short_label
 from .base import (
     DURATION_DESC,
     MAX_DURATION,
@@ -55,6 +55,7 @@ from .common import (
     place_changes,
     slot_flags,
 )
+from .read import similar_tasks
 from .selection import peer_args, task_detail
 from .series import remind_text, repeat_support_error
 
@@ -119,6 +120,17 @@ class ProposeUpdateTaskArgs(BaseModel):
 
 
 # ------------------------------------------------------------------ công cụ đề xuất
+
+
+def _other_reading(ctx: Ctx, day: str | None) -> dict[str, str]:
+    """Hôm nay Chủ nhật, việc đặt vào thứ 2–7 tuần tới: ngày kia mà câu "thứ X tuần sau" có thể muốn nói, để mô hình nêu cho người dùng."""
+    gap = (date.fromisoformat(day) - ctx.today).days if day else 0
+    if ctx.today.weekday() != 6 or not 1 <= gap <= 6:
+        return {}
+    other = short_label(date.fromisoformat(day or "") + timedelta(days=7))
+    return {
+        "date_note": f"Câu người dùng có 'tuần sau' hay 'tuần tới' thì viết thêm trong câu trả lời: nếu ý bạn là {other} thì nhắn mình đổi."
+    }
 
 
 def _slot_args(flags: dict[str, Any], user_specified: bool) -> dict[str, Any]:
@@ -250,7 +262,7 @@ def place_task(
     else:
         risk = "medium" if late or broke or flags.get("conflicts") else "low"
         op = new_op(ctx, "schedule", args, f"Xếp {name} vào {when}{end}{length}{late}", risk)
-    return op_reply(op, after.due if late else None, broke, flags)
+    return op_reply(op, after.due if late else None, broke, flags) | _other_reading(ctx, day)
 
 
 def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
@@ -272,6 +284,14 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
             return unchanged("Việc đã ở đúng ngày giờ này rồi, độ dài cũng như cũ.")
         return _update_task(ctx, t, changes)  # chỗ cũ, chỉ đổi độ dài hay trường khác: là sửa việc, không phải dời
     return place_task(ctx, t, a.date, a.start, changes, user_specified=a.user_specified, task_period=a.task_period)
+
+
+# Không chặn: bản nháp vẫn còn, mô hình đọc câu người dùng rồi tự quyết việc nào được nói tới.
+SIMILAR_NOTE = (
+    "Đã có việc tên gần giống. Câu không nói 'thêm', 'tạo' hay 'việc mới' (chỉ nói làm việc đó lúc nào) là nói về việc đã có: "
+    "withdraw_pending {op} rồi propose_schedule với id của nó, giữ thời lượng của nó trừ khi họ nói khác. Họ nói thêm việc, hoặc rõ là "
+    "việc khác, thì giữ nguyên bản nháp, không hỏi."
+)
 
 
 def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
@@ -348,7 +368,10 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         + new_label_text(args),
         "medium" if late or broke or flags.get("conflicts") else "low",
     )
-    return op_reply(op, a.due if late else None, broke, flags)
+    reply = op_reply(op, a.due if late else None, broke, flags) | _other_reading(ctx, a.date)
+    if not a.duplicate_ok and (near := similar_tasks(ctx, title)):
+        reply |= {"similar_existing": [candidate_row(ctx, t) for t in near], "similar_note": SIMILAR_NOTE.format(op=op.id)}
+    return reply
 
 
 def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
@@ -579,6 +602,22 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
     return _update_task(ctx, t, given)
 
 
+DUE_NOTE = (
+    "Hạn mới sớm hơn ngày giờ việc đang xếp. Đề xuất vẫn giữ; nói rõ điều này và hỏi người dùng có muốn dời việc lên trước hạn không."
+)
+
+
+def _left_after_due(ctx: Ctx, t: Task, args: dict[str, Any]) -> str:
+    """Chỗ việc đang nằm nếu hạn vừa đổi làm nó thành sau hạn ("T6 27/11 15:00"); rỗng nếu không, hay nếu việc rời khỏi ngày đó."""
+    after = edited_task(t, args)
+    if not args.get("due") or args.get("status") or t.status != "scheduled" or not t.date:
+        return ""
+    start = None if args.get("clear_time") else t.start
+    if not past_deadline(t.date, start, after.duration, after.due, after.due_time):
+        return ""
+    return day_label(t.date, ctx.today) + (f" {fmt_clock(start)}" if start is not None else "")
+
+
 def _update_task(ctx: Ctx, t: Task, given: dict[str, Any]) -> dict[str, Any]:
     args: dict[str, Any] = {"task_id": t.id} | real_changes(t, given)
     discard, clear_time = given.get("discard"), given.get("clear_time") is True
@@ -627,6 +666,8 @@ def _update_task(ctx: Ctx, t: Task, given: dict[str, Any]) -> dict[str, Any]:
         if broke:
             args["breaks_rule"] = broke
     flags = update_flags(ctx, args, t)
+    if left := _left_after_due(ctx, t, args):
+        preview += f" (việc đang ở {left}, sau hạn mới)"
     args |= flags | peer
     args["original"] = _original(ctx, t)
     risk = (
@@ -635,4 +676,4 @@ def _update_task(ctx: Ctx, t: Task, given: dict[str, Any]) -> dict[str, Any]:
         else "low"
     )
     op = new_op(ctx, "update_task", args, preview, risk)
-    return op_reply(op, None, broke, flags)
+    return op_reply(op, None, broke, flags) | ({"scheduled_after_new_due": left, "note": DUE_NOTE} if left else {})

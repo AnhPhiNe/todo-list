@@ -19,7 +19,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
 
-from .budget import BUDGET_STOP_TEXT
+from .budget import BUDGET_STOP_TEXT, provider_out_of_funds
 from .guard import guard_ops
 from .history import pending_cards, text_of
 from .messages import bound_schemas, compact_history, prompt_messages
@@ -29,6 +29,7 @@ from .tools import (
     run_tool,
 )
 from .tools.base import tool_error
+from .tools.common import settled_clashes
 
 log = logging.getLogger("nhip.agent")
 
@@ -59,6 +60,8 @@ class State(TypedDict, total=False):
     cuts: int
     cut: bool
     timed_out: bool
+    # nhà cung cấp AI lỗi khi lượt đã có bản nháp: giữ phần đã soạn thay vì bỏ cả lượt
+    model_failed: str
     # lượt dừng khi mô hình chưa trả lời xong: không có đề xuất nào thì máy chủ hoàn lượt
     unfinished: bool
 
@@ -76,6 +79,7 @@ WRAP_UP_NOTE = (
     "thì nói rõ tên phần đó và mời họ nhắn để làm tiếp."
 )
 TIMEOUT_TEXT = "Việc này mất nhiều thời gian hơn mình được phép trong một lượt. Bạn chia nhỏ ra (một ngày, vài việc) rồi nhắn lại nhé."
+FAILED_TEXT = "Trợ lý gặp trục trặc giữa chừng nên chưa làm xong. Bạn nhắn lại sau ít phút giúp mình nhé."
 EMPTY_TEXT = "Mình chưa soạn được câu trả lời cho câu này. Bạn nhắn lại giúp mình nhé."
 
 
@@ -100,6 +104,12 @@ def _is_json(raw: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+SETTLED_CLASH_NOTE = (
+    "Các đề xuất này không còn trùng giờ: việc ở chỗ đó cũng rời đi trong cùng thẻ. Đừng nhắc trùng giờ; nói rằng chúng đi cùng nhau, "
+    "duyệt thì duyệt cả."
+)
 
 
 def _split_calls(resp: AIMessage, cut: bool) -> AIMessage:
@@ -191,10 +201,15 @@ def build_graph(
         try:
             async with asyncio.timeout(left) as timer:
                 resp = await bound.ainvoke(msgs)
-        except TimeoutError:
-            if not timer.expired():
+        except Exception as e:  # noqa: BLE001 — lỗi nào của nhà cung cấp cũng không được làm mất các bản nháp đã có
+            stopped = {"messages": [AIMessage("")], "steps": steps, "cut": False}
+            if timer.expired():
+                return stopped | {"timed_out": True}
+            if not state.get("ops") or provider_out_of_funds(e):
                 raise
-            return {"messages": [AIMessage("")], "steps": steps, "cut": False, "timed_out": True}
+            why = f"{type(e).__name__} {getattr(e, 'code', None) or ''}".strip()  # chỉ mã máy, không ghi thông điệp của nhà cung cấp
+            log.error("model_failed_with_drafts error=%s drafts=%s", why, len(state["ops"]))
+            return stopped | {"model_failed": why}
         cut = _was_cut(resp)
         resp = _split_calls(resp, cut)
         return {"messages": [resp], "steps": steps, "cut": cut, "cuts": state.get("cuts", 0) + cut}
@@ -234,6 +249,9 @@ def build_graph(
                     if stale := _drafts_now_invalid(ctx.snap, ctx.ops):
                         result["drafts_now_invalid"] = stale
                         result["drafts_note"] = STALE_DRAFTS_NOTE
+                    if freed := settled_clashes(ctx):
+                        result["clash_settled"] = freed
+                        result["clash_note"] = SETTLED_CLASH_NOTE
             if result.get("error"):
                 failures[signature] = failures.get(signature, 0) + 1
             out.append(ToolMessage(content=json.dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=name))
@@ -254,7 +272,7 @@ def build_graph(
 
     def route(state: State) -> str:
         last = state["messages"][-1]
-        if state.get("timed_out"):
+        if state.get("timed_out") or state.get("model_failed"):
             return "guard"
         if _calls_tools(last):
             # lời gọi ở bước cuối vẫn được chạy để không mất đề xuất, rồi mới sang guard
@@ -290,6 +308,8 @@ def build_graph(
             text = (
                 f"Mình mới soạn được {n} đề xuất, có thể còn phần chưa làm kịp. Bạn xem bên dưới rồi nhắn mình phần còn thiếu nhé."
                 if n
+                else FAILED_TEXT
+                if state.get("model_failed")
                 else TIMEOUT_TEXT
                 if state.get("timed_out")
                 else EMPTY_TEXT

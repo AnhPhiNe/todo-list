@@ -15,7 +15,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import SecretStr
 
 from app import main
-from app.budget import BUDGET_STOP_TEXT, TurnMeter, estimated_micros, step_reserve_micros, used_micros
+from app.budget import BUDGET_STOP_TEXT, TurnMeter, estimated_micros, provider_out_of_funds, step_reserve_micros, used_micros
 from app.config import Settings
 from app.history import asks_back
 from app.llm import RuleModel, make_model
@@ -511,8 +511,8 @@ def test_out_of_funds_detects_code_attribute_and_cause():
 
     wrapped = RuntimeError("graph failed")
     wrapped.__cause__ = Err("x")
-    assert main._provider_out_of_funds(wrapped)
-    assert not main._provider_out_of_funds(RuntimeError("Rate limit reached for requests"))
+    assert provider_out_of_funds(wrapped)
+    assert not provider_out_of_funds(RuntimeError("Rate limit reached for requests"))
 
 
 async def test_input_too_large_after_measured_steps_charges_only_measured_and_refunds(priced, ledger, snap):

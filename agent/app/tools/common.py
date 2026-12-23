@@ -537,6 +537,18 @@ def duplicate_draft(ctx: Ctx, title: str, day: str | None, start: int | None) ->
     return next((op for op in same if norm(op.args.get("title") or "") == key), None)
 
 
+def settled_clashes(ctx: Ctx) -> list[str]:
+    """Bản nháp từng báo trùng giờ mà chỗ đó nay trống vì một bản nháp khác dời hay xóa việc đang ở đấy ("đổi chỗ A với B")."""
+    out = []
+    for op in ctx.ops:
+        if op.type not in ("schedule", "move", "add_task") or not op.args.get("conflicts"):
+            continue
+        rest = Ctx(snap=ctx.snap, ops=[o for o in ctx.ops if o is not op], forgotten=ctx.forgotten)
+        if not slot_review(rest, op.args["date"], op.args["start"], placed_minutes(op.args), op.args.get("task_id"))[1]:
+            out.append(op.id)
+    return out
+
+
 def existing_candidates(ctx: Ctx, title: str) -> list[Task]:
     """Việc chưa xong trùng hệt tên (bỏ dấu, hoa thường) với việc định thêm. Tên gần giống thì để mô hình phân định qua
     get_tasks; thẻ vẫn ghi rõ "Thêm". Việc đang được đề xuất xóa trong lượt thì không tính ("xóa họp cũ, thêm họp mới")."""

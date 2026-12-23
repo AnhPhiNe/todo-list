@@ -6,6 +6,7 @@ import { APPLIED_TOAST, canUndoProposal, decideProposal, reopenProposal, undoPro
 import { selectionConflict } from '../../lib/agentOps';
 import { snapshotVersion } from '../../lib/agentSnapshot';
 import { canEditTime, chosenOf, dropClash, durationOf, editSlot, keepClash, nextFree, othersOf, pickOps } from '../../lib/proposalEdit';
+import { needsOf } from '../../lib/proposalLinks';
 import { fmtClock, fmtDuration, fmtEndClock } from '../../lib/time';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { useStore } from '../../store/store';
@@ -48,6 +49,7 @@ export function approve(m: Msg, chosen: Set<string>): void {
 /** "Bỏ qua" và "Duyệt N mục". Thẻ mới nhất đặt cặp nút này cạnh vịt, ngay trên ô nhập; thẻ cũ hơn để trong thẻ. */
 export function DecideButtons({ m }: { m: Msg }) {
   const labels = useStore((s) => s.data.labels);
+  useStore((s) => s.data); // các mục phải đi cùng nhau tính theo lịch hiện tại
   const p = m.proposal!;
   const chosen = chosenOf(p);
   const conflict = selectionConflict(p.ops, chosen, labels);
@@ -106,7 +108,19 @@ function ClashRow({ msgId, p, o }: { msgId: number; p: Proposal; o: AgentOp }) {
   );
 }
 
-function OpRow({ msgId, p, o, on, shared }: { msgId: number; p: Proposal; o: AgentOp; on: boolean; shared?: { end: string; label: string } }) {
+/** Mục dùng chỗ của việc ở mục khác: nói rõ vì sao tích hay bỏ mục này kéo theo mục kia. */
+function needsText(p: Proposal, ids: readonly string[], on: boolean): string {
+  const names = p.ops.filter((o) => ids.includes(o.id)).map((o) => {
+    const title = (o.args.original as { title?: unknown } | undefined)?.title ?? o.args.title;
+    const verb = o.args.discard === 'occurrence' ? 'bỏ buổi' : o.args.discard ? 'xóa' : o.type === 'move' ? 'dời' : 'bỏ giờ';
+    return typeof title === 'string' ? `${verb} “${title}”` : rowText(o).title;
+  }).join(', ');
+  return on ? `Đi kèm ${names} để có chỗ trống.` : `Tích mục này là tích luôn ${names} để có chỗ trống.`;
+}
+
+function OpRow({ msgId, p, o, on, needs = [], shared }: {
+  msgId: number; p: Proposal; o: AgentOp; on: boolean; needs?: readonly string[]; shared?: { end: string; label: string };
+}) {
   const [editing, setEditing] = useState(false);
   const timeRef = useRef<HTMLButtonElement>(null);
   const { title, sub } = rowText(o, shared);
@@ -139,6 +153,7 @@ function OpRow({ msgId, p, o, on, shared }: { msgId: number; p: Proposal; o: Age
             {r}
           </span>
         ))}
+        {!gone && needs.length > 0 && <span>{needsText(p, needs, on)}</span>}
         {!gone && !on && optIn && <span>Tích nếu bạn đồng ý.</span>}
       </div>
       <button type="button" className="tro-tick" role="checkbox" aria-checked={on} aria-label={title} disabled={Boolean(gone)} onClick={() => pickOps(msgId, [o.id], !on)}>
@@ -216,7 +231,9 @@ function PendingCard({ m, p, inline }: { m: Msg; p: Proposal; inline: boolean })
   const series = useStore((s) => s.data.taskSeries);
   const newer = useAssistant((s) => hasNewerProposal(s.msgs, m));
   const stale = p.version !== snapshotVersion(tasks, memories.slice(0, MAX_MEMORIES), series);
+  const data = useStore((s) => s.data);
   const chosen = chosenOf(p);
+  const needs = needsOf(data, p);
   const clash = p.ops.filter((o) => conflictsOf(o).length > 0 && !goneReason(p, o) && !p.settled?.includes(o.id));
   const rows = p.ops.filter((o) => !clash.includes(o));
   const live = p.ops.filter((o) => !goneReason(p, o)).length;
@@ -253,7 +270,7 @@ function PendingCard({ m, p, inline }: { m: Msg; p: Proposal; inline: boolean })
             </div>
             <ul>
               {ops.map((o) => (
-                <OpRow key={o.id} msgId={m.id} p={p} o={o} on={chosen.has(o.id)} shared={key === SERIES_GROUP ? sharedOf(ops) : undefined} />
+                <OpRow key={o.id} msgId={m.id} p={p} o={o} on={chosen.has(o.id)} needs={needs.get(o.id)} shared={key === SERIES_GROUP ? sharedOf(ops) : undefined} />
               ))}
             </ul>
           </div>

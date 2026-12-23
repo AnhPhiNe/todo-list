@@ -72,9 +72,21 @@ def _covers(a: Any, a_rule: Rule, b: Any, b_rule: Rule) -> bool:
 
 
 def _clashes(new: Memory, old: Memory) -> bool:
-    """Hai luật giờ cùng loại có thứ chung thì không đứng cạnh nhau: người dùng phải chọn thay hay giữ."""
+    """Hai luật giờ cùng loại có thứ chung thì không đứng cạnh nhau: người dùng phải chọn thay hay giữ. Trừ khi một luật hẹp hơn
+    (ít thứ hay có thời hạn) mà chặt hơn luật chung: áp cả hai ra đúng ý ("mọi ngày không sau 22h, riêng thứ 7 không sau 18h")."""
     a, b = new.rule, old.rule
-    return bool(a and b and a.type == b.type and a.type in ("no_after", "no_before") and _days(a) & _days(b))
+    if not (a and b and a.type == b.type and a.type in ("no_after", "no_before") and _days(a) & _days(b)):
+        return False
+    return not (_refines(new, a, old, b) or _refines(old, b, new, a))
+
+
+def _refines(a: Memory, a_rule: Rule, b: Memory, b_rule: Rule) -> bool:
+    """a chỉ áp ở một phần chỗ b áp, và chặn ít nhất bằng b ở phần đó."""
+    if not _covers(b, b_rule, a, a_rule) or _covers(a, a_rule, b, b_rule):
+        return False
+    if a_rule.type == "no_after":
+        return (a_rule.end or 0) <= (b_rule.end or 0)
+    return (a_rule.start or 0) >= (b_rule.start or 0)
 
 
 def _replace_hint(new: Memory, old: list[Memory]) -> str:
@@ -181,7 +193,17 @@ def propose_remember(ctx: Ctx, a: ProposeRememberArgs) -> dict[str, Any]:
     # luật tự áp lên mọi lần xếp sau này: thẻ để trống ô chọn (medium), người dùng đọc khoảng giờ bị chặn rồi mới tích
     risky = old or rule
     op = new_op(ctx, "remember", args, preview + (f", thay cho “{old.text}”" if old else ""), "medium" if risky else "low")
-    return {"ok": True, "op_id": op.id, "preview": op.preview}
+    out: dict[str, Any] = {"ok": True, "op_id": op.id, "preview": op.preview}
+    new = Memory.model_validate({k: v for k, v in args.items() if k != "replaces"} | {"id": op.id})
+    if old and old.rule and new.rule and old.rule.type == new.rule.type and not _covers(new, new.rule, old, old.rule):
+        out["note"] = NARROWER_NOTE.format(op=op.id, old=old.text)
+    return out
+
+
+NARROWER_NOTE = (
+    "Luật mới áp ở ít ngày hơn luật cũ, mà replaces bỏ “{old}” ở MỌI ngày. Người dùng chỉ đổi riêng những ngày này: luật mới chặt hơn thì "
+    "withdraw_pending {op} rồi gọi lại không truyền replaces; luật mới rộng hơn thì đề xuất thêm một luật giữ giờ cũ cho các ngày còn lại."
+)
 
 
 def _date_words(iso: str, today: date) -> str:

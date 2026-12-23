@@ -31,11 +31,19 @@ def test_gio_vang_tinh_tu_du_lieu(snap):
 def test_xep_lai_hom_nay_tranh_khoang_ban_moi(snap):
     cx = Ctx(snap=snap)
     result = run_tool(cx, "propose_week_plan", {"date_from": T, "date_to": T, "task_ids": ["t21", "t2"], "busy_today": [900, 975]})
-    assert set(by_id(result)) == {"t21"}
+    assert set(by_id(result)) == {"t21"}  # t2 chưa có giờ: không chen vào lấy chỗ của việc bị ảnh hưởng
     op = cx.ops[0]
     assert op.type == "move" and op.args["original_start"] == 915
     assert op.args["date"] == T and op.args["start"] >= 975
     assert "t2" not in by_id(result)
+
+
+def test_bao_ban_hom_nay_van_xep_duoc_viec_chua_co_gio(snap):
+    cx = Ctx(snap=snap)
+    result = run_tool(cx, "propose_week_plan", {"date_from": T, "date_to": T, "task_ids": ["t2"], "busy_today": [900, 975]})
+    assert set(by_id(result)) == {"t2"}
+    op = cx.ops[0].args
+    assert op["start"] >= 975 or op["start"] + op["duration"] <= 900
 
 
 def test_xep_ca_tuan_dung_luat(snap):

@@ -366,6 +366,8 @@ async def run_case(model: Any, case: dict[str, Any], max_steps: int = 10, *, abl
         err = f"{type(ex).__name__}: {ex}"
     ms = round((time.perf_counter() - t0) * 1000)
     st = (await graph.aget_state(cfg)).values
+    # máy chủ giữ bản nháp khi nhà cung cấp lỗi giữa chừng; với bộ chấm đó vẫn là lỗi hạ tầng, không phải câu trả lời để chấm
+    err = err or st.get("model_failed")
     msgs = st.get("messages", [])
     new_ai = [m for m in msgs[len(history) :] if isinstance(m, AIMessage)]
     usage = [m.usage_metadata or {} for m in new_ai]

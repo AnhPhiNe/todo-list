@@ -282,9 +282,9 @@ def get_missed(ctx: Ctx, a: MissedArgs) -> dict[str, Any]:
 
 
 def _untouched_today(ctx: Ctx, t: Task, busy: tuple[int, int]) -> bool:
-    """Việc không bị khoảng bận mới làm lỡ: chưa có giờ, ở ngày khác, hay còn ở phía trước và không vướng khoảng đó.
-    Việc hôm nay đã qua giờ thì vẫn cần xếp lại, và cũng phải tránh khoảng bận này."""
-    if t.status != "scheduled" or t.start is None or (t.date or "") > ctx.snap.today:
+    """Việc đã có giờ mà khoảng bận mới không làm lỡ: ở ngày khác, hay còn ở phía trước và không vướng khoảng đó.
+    Việc hôm nay đã qua giờ thì vẫn xếp lại và cũng phải tránh khoảng bận này."""
+    if (t.date or "") > ctx.snap.today:
         return True
     if (t.date, t.start + t.duration) < (ctx.snap.today, ctx.snap.now_minutes):
         return False
@@ -322,6 +322,9 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     taken = moved_ids(ctx) - edits.keys()
     errors: list[str] = []
     if a.task_ids:
+        # Báo bận để dời các việc bị ảnh hưởng thì việc chưa có giờ không được chen vào lấy chỗ của chúng; chỉ gọi toàn việc
+        # chưa có giờ ("hôm nay bận 16–18h, xếp giúp việc này") thì xếp, tránh khoảng bận.
+        only_untimed = not any(t and is_timed(t) for t in map(ctx.task, a.task_ids))
         tasks: list[Task] = []
         for tid in dict.fromkeys(a.task_ids):
             t = ctx.task(tid)
@@ -332,6 +335,11 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
             elif tid in taken:
                 which = next(op for op in ctx.ops if op.args.get("task_id") == tid)
                 errors.append(f"“{t.title}” đã có đề xuất {which.id} ({which.preview}): đổi ý thì withdraw_pending rồi gọi lại")
+            elif a.busy_today and not is_timed(t):
+                if only_untimed:
+                    tasks.append(t)
+                else:
+                    errors.append(f"“{t.title}” chưa có giờ nên không bị khoảng bận làm lỡ; người dùng muốn xếp cả việc này thì gọi riêng")
             elif a.busy_today and _untouched_today(ctx, t, a.busy_today):
                 errors.append(f"“{t.title}” không trùng khoảng bận mới hôm nay nên giữ nguyên giờ")
             else:

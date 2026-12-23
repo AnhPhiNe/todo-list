@@ -1,13 +1,13 @@
-# Rà soát và sửa Trợ lý, bản v39 (23/12/2026)
+# Rà soát và sửa Trợ lý, bản v39 và v40 (23/12/2026)
 
 Nhánh `fix/agent-v39`, tách từ `fce47e3`. Chưa đẩy lên mạng, chưa gộp, chưa deploy.
 
 ## 1. Kết luận
 
 - Ba lỗi trong báo cáo Trợ lý đã sửa từ gốc, và xóa được nhiều việc trong một lượt.
-- Rà soát toàn bộ 20 công cụ tìm thêm nhiều ca biên. Lỗi rõ và nhỏ đã sửa kèm test; mục đổi quy tắc để ở phần 5 cho người dùng quyết.
+- Rà soát toàn bộ 20 công cụ tìm thêm nhiều ca biên. Lỗi rõ và nhỏ đã sửa kèm test; mục đổi quy tắc nằm ở phần 5, đã chọn và làm trong bản v40.
 - Trên 42 ca soạn cho các lỗi này: đúng 21 ca trước khi sửa, 39 ca sau khi sửa. Bộ lõi: 165/166.
-- Tổng tiền AI: khoảng 0,154 USD trên trần 0,5 USD.
+- Tổng tiền AI: khoảng 0,44 USD trên trần 0,5 USD (0,154 USD cho v39).
 
 ## 2. Số đo
 
@@ -133,21 +133,41 @@ Vòng chạy: phản hồi bị cắt, JSON hỏng, hết bước, hết giờ, 
 
 Kiểm chéo máy chủ và app bằng đề xuất ngẫu nhiên: trước khi sửa, 171/5.187 mục máy chủ nhận mà app từ chối. Sau khi sửa: 0/5.160, hoàn tác không sai lần nào.
 
-## 5. Cần người dùng quyết
+## 5. Các mục cần quyết: đã chọn gì (v40)
 
-Xếp theo mức người dùng dễ gặp.
+Người dùng giao cho mình chọn phương án tốt nhất. Đã làm trên cùng nhánh, kèm test.
 
-1. **Mục phụ thuộc nhau trên thẻ.** "Xóa A, xếp B vào giờ của A": người dùng chỉ tích B thì B bị từ chối vì trùng giờ. Đề xuất: tích B thì tự tích A, bỏ A thì bỏ B. Đổi chỗ hai việc cho nhau cũng nằm ở đây.
-2. **Tên gần giống.** Ba ca còn sai ở mục 2. Đề xuất: khi thêm việc, công cụ trả kèm các việc gần tên để Trợ lý chọn, không chặn. Bản v35 từng bỏ cách chặn, nên cần quyết trước khi làm.
-3. **"Xóa hết việc hôm nay".** Đang từ chối vì không gọi tên việc. Có thể cho đề xuất cả loạt, không tích sẵn.
-4. **Nhà cung cấp AI lỗi khi đã soạn được một phần.** Hiện mất hết phần đã soạn, có hoàn lượt. Có thể giữ lại phần đã soạn.
-5. **"Thứ 2 tuần sau" nói vào Chủ nhật.** Quy tắc là hỏi lại, nhưng Trợ lý hay chọn luôn ngày gần. Hoặc siết cho hỏi, hoặc chấp nhận vì thẻ có ghi rõ ngày.
-6. **Hoàn lượt khi Trợ lý hỏi lại** đang dựa vào dấu "?" ở câu trả lời, và mỗi ngày tối đa 2 lần, dùng chung với lỗi máy chủ.
-7. **Đổi hạn về trước ngày đã xếp.** Chưa cảnh báo.
-8. **Khuya nói "tối nay".** Có tự xếp sang 22:00–24:00 không.
-9. **Giờ vàng** của Trợ lý và trang Nhìn lại tính khác nhau.
-10. **Luật riêng cho một thứ đứng cạnh luật chung.** Hiện phải thay rồi thêm luật cho các ngày còn lại. Cho đứng cạnh nhau sẽ gọn hơn.
-11. Việc chưa có giờ khi báo bận hôm nay vẫn bị từ chối xếp lại; "N phút nữa" chưa có tham số riêng; thêm việc vào ngày đã bận gần 10 giờ; dự trù chi phí mỗi lượt cao hơn thật nhiều.
+| Mục | Đã chọn | Vì sao |
+|---|---|---|
+| Mục phụ thuộc nhau ("xóa A, xếp B vào giờ của A") | Tích B thì tự tích A, bỏ A thì bỏ B. Thẻ ghi rõ "Đi kèm xóa “A” để có chỗ trống" | Không để người dùng duyệt ra lỗi trùng giờ |
+| Đổi chỗ hai việc | Không còn báo trùng giờ, duyệt là đổi cả đôi. Một việc không dời được thì việc kia cũng không áp | Trước đây một mục luôn mang cảnh báo sai |
+| Tên gần giống | Khi thêm việc, Trợ lý được báo việc đã có và tự chọn. Không chặn | Giảm việc trùng mà không đoán thay người dùng |
+| "Xóa hết việc hôm nay" | Đề xuất đủ các việc chưa xong trong phạm vi nói rõ (một ngày, một nhãn), không tích sẵn. "Xóa hết mọi việc" và việc đã xong vẫn từ chối | Đúng ý người dùng, vẫn khó xóa nhầm |
+| AI lỗi giữa chừng | Giữ phần đã soạn, nói rõ là chưa xong, vẫn hoàn lượt như trước | Không mất công đã làm |
+| "Thứ 2 tuần sau" nói vào Chủ nhật | Chọn ngày theo tuần của Lịch (là ngày mai), câu trả lời nêu thêm ngày kia | Bớt một lần hỏi, vẫn sửa được ngay |
+| Hạn mới sớm hơn ngày đã xếp | Vẫn đề xuất, thẻ và câu trả lời nói rõ, hỏi có muốn dời không | Trước đây im lặng |
+| Luật riêng cạnh luật chung | Luật hẹp hơn và chặt hơn đứng cạnh luật chung ("riêng thứ 7 không sau 18h"). Luật nới ra vẫn phải thay | Áp cả hai ra đúng ý |
+| Báo bận hôm nay | Việc chưa có giờ được xếp khi câu chỉ nói về việc như vậy | Không để nó chen mất chỗ của việc bị ảnh hưởng |
+
+Giữ như cũ:
+
+- **Hoàn lượt khi hỏi lại, tối đa 2 lần mỗi ngày.** Nới ra thì dễ bị lợi dụng để dùng quá 3 lượt, và phải đổi SQL trên production.
+- **Khuya nói "tối nay": không tự xếp 22:00–24:00.** Hỏi lại tốt hơn là tự chọn giờ sát giờ ngủ.
+- **Giờ vàng của Trợ lý khác trang Nhìn lại.** Hai con số dùng cho hai việc: Trợ lý cần một khung cố định 2 giờ của 30 ngày để xếp việc, trang Nhìn lại mô tả đúng kỳ đang xem.
+- **"N phút nữa", ngày bận gần 10 giờ, dự trù chi phí cao hơn thật.** Đang chạy đúng; dự trù cao là phía an toàn.
+
+Số đo v40 (AI thật, `gpt-6-luna` high):
+
+| | v39 | v40 |
+|---|---|---|
+| 16 ca cho các lựa chọn trên | 6/16 | 16/16 |
+| 42 ca của v39 | 39/42 | 42/42 |
+| Bộ lõi | 165/166 | 163/165, một ca không chấm được vì giới hạn tốc độ |
+
+- Ba ca đổi đáp án đúng vì đổi quy tắc (Q04, WN15, XN07), nên không so thẳng từng ca. 16 ca được dùng để chỉnh câu chữ: trước khi chỉnh xong, chạy lặp đạt 28/32.
+- Bộ lõi trượt TEN02 (hỏi lại) và L01 (việc chưa có giờ chen chỗ khi báo trễ). L01 do chính thay đổi của v40, đã sửa kèm test sau lần đo; chưa đo lại bằng AI.
+- Ca xóa hai việc viết không dấu (XN02) có lúc sót một việc: v39 đúng 15/16, v40 đúng 14/16 lần lặp.
+- Tổng tiền AI của cả nhánh: khoảng 0,44 USD trên trần 0,5 USD.
 
 ## 6. Vì sao loại lỗi này dễ lặp lại, và cách chặn
 
@@ -163,8 +183,8 @@ Chưa làm: gộp hai bản quy tắc lịch về một nơi. Đây là refactor
 
 ## 7. Kiểm tra và lưu ý khi đưa lên
 
-- pytest 995 ca qua, ruff sạch, `npx tsc -b` sạch, vitest 1.473 ca qua, 2 ca bỏ qua như trước.
+- Bản v40: pytest 1.027 ca qua, ruff sạch, `npx tsc -b` sạch, vitest 1.488 ca qua, 2 ca bỏ qua như trước.
 - Đưa app lên trước hoặc cùng lúc với Trợ lý. App cũ gặp Trợ lý mới vẫn chạy, nhưng chỉ xóa được từng việc.
 - Thẻ đang chờ duyệt từ bản app cũ sẽ báo "dữ liệu đã đổi" một lần sau khi cập nhật; hỏi lại là được.
-- Khi chạy bộ đo có vài dòng cảnh báo `async generator already executing` của thư viện mạng lúc dọn bộ nhớ. Không lượt nào lỗi vì nó; chưa tìm nguyên nhân.
+- Khi chạy bộ đo có vài dòng cảnh báo `async generator already executing` của thư viện mạng lúc dọn bộ nhớ. Nhiều khả năng do OpenAI ngắt luồng khi chạm giới hạn token mỗi phút (bộ đo chạy nhiều ca cùng lúc); dòng này hiện cùng lúc với các lỗi ngắt luồng.
 - Chưa làm: đổi giờ kèm độ dài cho **cả** chuỗi trong một đề xuất; các mục 5, 11, 12 của báo cáo Trợ lý.

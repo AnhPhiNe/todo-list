@@ -6,7 +6,7 @@ Mã ở đây KHÔNG đọc câu chữ tiếng Việt: chỉ tính ngày cụ th
 
 Quy ước tuần: thứ 2 là ngày đầu tuần, Chủ nhật là ngày cuối. "Tuần này" là tuần (thứ 2–Chủ nhật) chứa hôm nay,
 "tuần sau" là tuần kế tiếp, "tuần sau nữa" là tuần kế tiếp nữa. Hôm nay là Chủ nhật thì "tuần sau" bắt đầu từ mai;
-chỉ câu có cả thứ lẫn "tuần sau" nói vào Chủ nhật mới có hai cách hiểu, kết quả ghi rõ để mô hình hỏi lại đúng lúc đó.
+"thứ 2 tuần sau" nói vào Chủ nhật cũng theo quy ước đó (là ngày mai); kết quả kèm ngày của tuần kế để mô hình nêu cho người dùng sửa.
 """
 
 from __future__ import annotations
@@ -85,29 +85,28 @@ def weekday_line(today: date) -> str:
 
 
 def sunday_note(today: date) -> str:
-    """Chủ nhật là ngày cuối tuần nên vài cách nói lệch nhau 7 ngày. Nêu đủ câu nào đã rõ, câu nào mới cần hỏi."""
+    """Chủ nhật là ngày cuối tuần nên vài cách nói lệch nhau 7 ngày. Nêu đủ câu nào đã rõ, câu nào mới cần hỏi.
+    "Thứ 3 tuần sau" theo đúng quy ước tuần của Lịch, không hỏi: thẻ ghi rõ ngày và câu trả lời nêu ngày kia để người dùng sửa."""
     if today.weekday() != 6:
         return ""
     mon, sun = week_range(today, 1)
-    mon2, sun2 = week_range(today, 2)
     sat = mon + timedelta(days=5)
     return (
         f"Hôm nay là Chủ nhật, ngày cuối của tuần này. Câu đã rõ, KHÔNG hỏi lại: thứ không kèm tuần (dòng dưới); 'tuần sau', 'tuần tới' "
         f"không kèm thứ là {short_label(mon)}–{short_label(sun)}; 'đầu tuần sau' là {short_label(mon)}; 'cuối tuần sau' là "
-        f"{short_label(sat)}–{short_label(sun)}; 'Chủ nhật tuần sau' là {short_label(sun)}. CHỈ hỏi lại về ngày khi: (1) câu có cả thứ (2 "
-        f"đến 7) LẪN chữ 'tuần sau' hay 'tuần tới': nêu cả hai ngày, một ngày trong tuần {short_label(mon)}–{short_label(sun)}, một ngày "
-        f"trong tuần {short_label(mon2)}–{short_label(sun2)}; (2) muốn xếp việc 'trong tuần này', mà tuần này chỉ còn hôm nay: hỏi hôm "
-        "nay hay tuần sau."
+        f"{short_label(sat)}–{short_label(sun)}; 'Chủ nhật tuần sau' là {short_label(sun)}; một thứ kèm 'tuần sau' hay 'tuần tới' "
+        f"('thứ 2 tuần sau') là thứ đó trong tuần {short_label(mon)}–{short_label(sun)}: đề xuất ngày đó, "
+        "rồi nêu thêm ngày cùng thứ của tuần kế để họ sửa (công cụ đề xuất trả sẵn câu này ở date_note). CHỈ hỏi lại về ngày khi "
+        "muốn xếp việc 'trong tuần này', mà tuần này chỉ còn hôm nay: hỏi hôm nay hay tuần sau."
     )
 
 
 def _sunday_weekday_note(d: date, weeks_ahead: int) -> str:
-    """Kèm kết quả weekday + weeks_ahead tính vào Chủ nhật: chỉ câu có chữ "tuần sau" mới mơ hồ, câu chỉ nói thứ thì không."""
+    """Kèm kết quả weekday + weeks_ahead tính vào Chủ nhật: "tuần sau" là tuần bắt đầu từ mai, nêu thêm ngày của tuần kế."""
     first = d - timedelta(weeks=weeks_ahead - 1)
     note = (
-        f"Hôm nay là Chủ nhật: câu người dùng có chữ 'tuần sau' / 'tuần tới' kèm thứ này thì là {short_label(first)} "
-        f"hay {short_label(first + timedelta(days=7))}, hỏi lại và nêu cả hai ngày. Câu chỉ nói thứ, không nói tuần, thì là lần gần "
-        "nhất, không hỏi."
+        f"Hôm nay là Chủ nhật: câu người dùng có chữ 'tuần sau' / 'tuần tới' kèm thứ này thì là {short_label(first)}, không hỏi; nói thêm "
+        f"là nếu ý họ là {short_label(first + timedelta(days=7))} thì nhắn lại. Câu chỉ nói thứ, không nói tuần, thì là lần gần nhất."
     )
     return note + (f" Câu nói 'tuần sau nữa' thì là {short_label(d)}." if weeks_ahead == 2 else "")
 

@@ -710,6 +710,47 @@ function applyOne(b: Batch, op: AgentOp): Applied {
   }
 }
 
+/** Đề xuất làm một việc rời chỗ đang chiếm trên lịch: dời đi, xóa, bỏ giờ, đưa về Để sau hay Hộp việc. */
+export const vacates = ({ type, args: a }: AgentOp): boolean => type === 'move'
+  || (type === 'update_task' && (a.discard != null || a.clear_time === true || a.status === 'later' || a.status === 'inbox'));
+
+/** Đề xuất bị từ chối vì chỗ đang có việc khác: có thể áp được nếu việc đó cũng rời đi trong cùng lần duyệt. */
+const noRoom = (reason: string) => reason.startsWith('trùng giờ với') || reason === LOAD_CHANGED;
+
+/**
+ * "Đổi chỗ A với B": mục đầu vào chỗ của việc mà mục sau mới dời đi. Thử lại mục đầu với các việc sắp rời đi tạm coi là trống giờ,
+ * rồi trả chúng về như cũ; mục sau vẫn được áp và kiểm như thường.
+ */
+function applyIntoLeaving(b: Batch, op: AgentOp, leaving: readonly AgentOp[]): Applied {
+  let tasks = b.data.tasks;
+  for (const o of leaving) tasks = tasksWith({ ...b.data, tasks }, str(o.args.task_id));
+  const kept = new Map(tasks.filter((t) => leaving.some((o) => o.args.task_id === t.id)).map((t) => [t.id, t]));
+  const next = applyOne({ ...b, data: { ...b.data, tasks: tasks.map((t) => (kept.has(t.id) ? { ...t, start: undefined } : t)) } }, op);
+  return typeof next === 'string' ? next : { ...next, tasks: next.tasks.map((t) => kept.get(t.id) ?? t) };
+}
+
+/** Một lượt áp. `stuck`: các mục đã biết là không rời chỗ được, không mục nào được dựa vào. */
+function runOps(b: Batch, ops: readonly AgentOp[], stuck: Set<string>) {
+  const effects: Array<[AgentOp, AppData, AppData]> = [];
+  const relied = new Set<string>();
+  const results = ops.map((op, i): OpResult => {
+    let next = applyOne(b, op);
+    if (typeof next === 'string' && noRoom(next)) {
+      const leaving = ops.slice(i + 1).filter((o) => vacates(o) && !stuck.has(o.id));
+      const joint = leaving.length ? applyIntoLeaving(b, op, leaving) : next;
+      if (typeof joint !== 'string') {
+        next = joint;
+        for (const o of leaving) relied.add(o.id);
+      }
+    }
+    if (typeof next === 'string') return { op, ok: false, reason: next };
+    effects.push([op, b.data, next]);
+    b.data = next;
+    return { op, ok: true };
+  });
+  return { results, effects, broken: results.filter((r) => !r.ok && relied.has(r.op.id)).map((r) => r.op.id) };
+}
+
 /**
  * Áp các đề xuất đã duyệt lên dữ liệu hiện tại. App là nơi quyết định cuối: dữ liệu có thể đã đổi từ lúc Trợ lý đọc,
  * nên mỗi đề xuất được kiểm lại; cái nào không còn hợp lệ thì bỏ kèm lý do, phần còn lại vẫn áp.
@@ -719,16 +760,18 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
 ): { data: AppData; results: OpResult[] } {
   const conflict = selectionConflict(ops, new Set(ops.map(op => op.id)), d.labels);
   if (conflict) return { data: d, results: ops.map(op => ({ op, ok: false, reason: conflict })) };
-  const b: Batch = { before: d, data: { ...d }, today, currentMinute, checkReviewedLoad, makeId, added: new Set() };
-  const results = ops.map((op): OpResult => {
-    const next = applyOne(b, op);
-    if (typeof next === 'string') return { op, ok: false, reason: next };
-    const before = b.data;
-    b.data = next;
-    onEffect?.(op, before, next);
-    return { op, ok: true };
-  });
-  return { data: b.data, results };
+  const stuck = new Set<string>();
+  for (;;) {
+    const b: Batch = { before: d, data: { ...d }, today, currentMinute, checkReviewedLoad, makeId, added: new Set() };
+    const { results, effects, broken } = runOps(b, ops, stuck);
+    // mục được dựa vào mà không áp được thì chỗ của nó không hề trống: áp lại từ đầu, không dựa vào nó nữa
+    if (broken.length) {
+      for (const id of broken) stuck.add(id);
+      continue;
+    }
+    for (const [op, before, after] of effects) onEffect?.(op, before, after);
+    return { data: b.data, results };
+  }
 }
 
 /** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools/common.py. */

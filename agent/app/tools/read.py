@@ -123,6 +123,23 @@ def match_score(query: str, title: str) -> float:
 MIN_MATCH = 0.5
 
 
+# hai tên cùng nói một việc khi gần hết chữ của tên này có trong tên kia
+SIMILAR_TITLE = 0.75
+MAX_SIMILAR = 3
+
+
+def similar_tasks(ctx: Ctx, title: str) -> list[Task]:
+    """Vài việc chưa xong có tên gần giống việc định thêm, giống nhất đứng trước. Chỉ để đưa mô hình đối chiếu với câu người dùng."""
+    gone = {op.args.get("task_id") for op in ctx.ops}
+    scored = [
+        (max(match_score(title, t.title), match_score(t.title, title)), t)
+        for t in ctx.snap.tasks
+        if t.status != "done" and not t.repeat_series_id and t.id not in gone and not (t.date and t.date < ctx.snap.today)
+    ]
+    near = sorted((x for x in scored if x[0] >= SIMILAR_TITLE), key=lambda x: -x[0])
+    return [t for _, t in near[:MAX_SIMILAR]]
+
+
 def _active_series(ctx: Ctx, a: GetTasksArgs, query: str | None) -> list[dict[str, Any]]:
     """Chuỗi còn chạy, lọc theo nhãn và theo query khớp tên chuỗi HOẶC tên nhãn ("lịch dạy" là nhãn, tên chuỗi là mã lớp)."""
     return [
