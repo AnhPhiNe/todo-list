@@ -4,7 +4,7 @@ import { CloudGate } from './components/CloudGate';
 import { Layout } from './components/Layout';
 import { PrivacyPolicyPage, TermsPage } from './components/LegalPages';
 import { Lazy, lazyPage } from './lib/lazyRoute';
-import { desktopPages } from './lib/routeChunks';
+import { desktopPages, phong } from './lib/routeChunks';
 import { InboxPage } from './pages/InboxPage';
 import { LichPage } from './pages/LichPage';
 import { TodayPage } from './pages/TodayPage';
@@ -31,6 +31,7 @@ export function DesktopRoutes() {
         {Object.entries(desktopPages).map(([path, Page]) => (
           <Route key={path} path={path} element={<Lazy page={Page} />} />
         ))}
+        <Route path="/phong/:code" element={<Lazy page={phong} />} />
         {UiShowcase && <Route path="/_ui" element={<Lazy page={UiShowcase} />} />}
         <Route path="/chao" element={null} />
         <Route path="/thong-ke" element={<OldStats />} />

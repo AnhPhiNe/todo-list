@@ -8,6 +8,11 @@ describe('analytics: bỏ chữ người dùng khỏi địa chỉ trang', () =>
     expect(stripUrl('https://nhip.vercel.app/hom-nay')).toBe('https://nhip.vercel.app/hom-nay');
   });
 
+  it('không gửi mã mời phòng học', () => {
+    expect(stripUrl('https://nhip.vercel.app/phong/ab12cd34ef56')).toBe('https://nhip.vercel.app/phong');
+    expect(stripUrl('/phong/ab12cd34ef56?x=1')).toBe('/phong');
+  });
+
   it('địa chỉ lỗi vẫn bị cắt phần sau dấu ?', () => {
     expect(stripUrl('/tap-trung?task=bí mật')).toBe('/tap-trung');
   });

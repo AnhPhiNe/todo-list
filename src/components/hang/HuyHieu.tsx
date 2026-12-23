@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { HANG } from '../../lib/hang';
+import { chuDau } from '../../lib/phong';
 import './huy-hieu.css';
 
 /** Huy hiệu tĩnh, nhẹ (khoảng 15 KB): dùng trong dòng chữ và danh sách. */
@@ -46,5 +47,13 @@ export const Sao = ({ n }: { n: number }) => (
         <path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z" />
       </svg>
     ))}
+  </span>
+);
+
+/** Chữ cái tên trong khung của hạng; `b` null (ẩn hạng) thì chỉ còn chữ cái. */
+export const HuyHieuTen = ({ ten, b, lon }: { ten: string; b: number | null; lon?: boolean }) => (
+  <span className={'hg-ten' + (lon ? ' lon' : '')} aria-hidden="true">
+    <s>{chuDau(ten)}</s>
+    {b !== null && HANG[b] && <img src={`/ranks/avatars/${HANG[b].anh}.webp`} alt="" />}
   </span>
 );

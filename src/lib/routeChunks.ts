@@ -1,10 +1,14 @@
 import { lazyPage, whenIdle, type LazyPage } from './lazyRoute';
 
+/** Phòng học: một trang phủ kín màn, dùng chung cho máy tính và điện thoại. `/phong/:code` là link mời. */
+export const phong = lazyPage(() => import('../pages/phong/PhongPage').then((m) => ({ default: m.PhongPage })));
+
 /** Trang tách chunk riêng cho giao diện máy tính. Hôm nay, Hộp việc và Lịch nằm sẵn trong nhánh chính. */
 export const desktopPages = {
   '/muc-tieu': lazyPage(() => import('../pages/GoalsPage').then((m) => ({ default: m.GoalsPage }))),
   '/thoi-quen': lazyPage(() => import('../pages/HabitsPage').then((m) => ({ default: m.HabitsPage }))),
   '/tap-trung': lazyPage(() => import('../pages/FocusPage').then((m) => ({ default: m.FocusPage }))),
+  '/phong': phong,
   '/nhin-lai': lazyPage(() => import('../pages/StatsPage').then((m) => ({ default: m.StatsPage }))),
   '/nhat-ky': lazyPage(() => import('../pages/JournalPage').then((m) => ({ default: m.JournalPage }))),
   '/tro-ly': lazyPage(() => import('../pages/AssistantPage').then((m) => ({ default: m.AssistantPage }))),
@@ -17,6 +21,7 @@ export const mobilePages = {
   '/muc-tieu': lazyPage(() => import('../mobile/MobileGoals').then((m) => ({ default: m.MobileGoals }))),
   '/thoi-quen': lazyPage(() => import('../mobile/MobileHabits').then((m) => ({ default: m.MobileHabits }))),
   '/tap-trung': lazyPage(() => import('../mobile/MobileFocus').then((m) => ({ default: m.MobileFocus }))),
+  '/phong': phong,
   '/nhin-lai': lazyPage(() => import('../mobile/MobileStats').then((m) => ({ default: m.MobileStats }))),
   '/nhat-ky': lazyPage(() => import('../mobile/MobileJournal').then((m) => ({ default: m.MobileJournal }))),
   '/tro-ly': lazyPage(() => import('../mobile/MobileAssistant').then((m) => ({ default: m.MobileAssistant }))),

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HuyHieu, Sao } from '../../components/hang/HuyHieu';
 import { DANH_NGON } from '../../lib/danhNgon';
 import { HANG, PHIEN_TOI_THIEU, hangBat, hangCua, phienThem } from '../../lib/hang';
+import { keTen } from '../../lib/phong';
 import { fmtDuration } from '../../lib/time';
 import { BOT_BUOC, suaGioPhien, type KetPhien } from '../../store/focus';
 import type { AppData, FocusSession } from '../../store/types';
@@ -18,7 +19,7 @@ export interface BuocKe {
  * Hộp hết phiên: bao nhiêu phút, câu danh ngôn, sửa giờ và bước tiếp theo.
  * Phiên đã ghi rồi, nên đóng hộp cũng không mất gì; còn mở là còn bớt giờ được.
  */
-export function HopKet({ ket, phien, data, viec, tomTat, dangNghi, buoc, phu, onXemHang, onDong }: {
+export function HopKet({ ket, phien, data, viec, tomTat, coVu, dangNghi, buoc, phu, onXemHang, onDong }: {
   ket: KetPhien;
   phien: FocusSession;
   data: AppData;
@@ -26,6 +27,8 @@ export function HopKet({ ket, phien, data, viec, tomTat, dangNghi, buoc, phu, on
   viec?: string;
   /** "Hôm nay 45/120 phút" */
   tomTat: string;
+  /** tên bạn cùng phòng đã cổ vũ phiên này */
+  coVu?: readonly string[];
   /** đồng hồ nghỉ đang chạy, ví dụ "4:32" */
   dangNghi?: string;
   /** nút khối, nút đầu là chính */
@@ -103,6 +106,7 @@ export function HopKet({ ket, phien, data, viec, tomTat, dangNghi, buoc, phu, on
         )
       )}
       {bat && them.chamTran && <p>Hôm nay đã đủ 10 giờ tính hạng, nghỉ ngơi nhé.</p>}
+      {!!coVu?.length && <p className="covu">{keTen(coVu)} đã cổ vũ bạn</p>}
       <blockquote>
         <p>“{cau}”</p>
         <cite>{tacGia}</cite>

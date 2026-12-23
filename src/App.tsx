@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BootSplash } from './components/BootSplash';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { AppBadge } from './components/AppBadge';
+import { PhongDongBo } from './components/PhongDongBo';
 import { PwaUpdateBanner, ReminderEngine } from './components/ReminderEngine';
 import { SaveFailBanner } from './components/SaveFailBanner';
 import { initAuthAndSync } from './lib/cloudSync';
@@ -55,6 +56,7 @@ export function App() {
         <RepeatClock />
         <ReminderEngine />
         <AppBadge />
+        <PhongDongBo />
         <PwaUpdateBanner />
         <SaveFailBanner />
         <GuestImportPrompt />

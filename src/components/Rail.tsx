@@ -15,6 +15,7 @@ import { isWelcomed } from '../pages/ChaoPage';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
 import { GROUPS, ROUTES } from './routes';
+import { useSoBanHoc } from '../store/useSoBanHoc';
 
 const FOLD_KEY = 'nhip-rail-gon';
 const readFold = () => {
@@ -71,7 +72,10 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   const authOpen = useAuth((s) => s.authModalOpen);
   const inbox = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
 
+  const phong = useSoBanHoc();
+
   const extra = (key: string) => {
+    if (key === 'room' && phong.n) return <em className="ban" aria-label={`${phong.n} bạn đang học`} title={`${phong.n} bạn đang học`}>{phong.n}</em>;
     // trang tự hiện số việc chưa xếp giờ thì thanh bên không nhắc lại con số đó
     if (key === 'inbox' && inbox && !pageShowsUnscheduledCount(pathname)) return <em aria-label={`${inbox} việc ${UNSCHEDULED}`}>{inbox}</em>;
     if (key === 'focus' && liveRun) {
@@ -98,7 +102,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
       </div>
       <RailCreate />
       {/* một danh sách cách đều, không chia nhóm: khoảng ngắt mà không có tên nhóm thì người xem phải đoán */}
-      {GROUPS.flatMap((g) => ROUTES.filter((r) => r.group === g)).map((r) => (
+      {GROUPS.flatMap((g) => ROUTES.filter((r) => r.group === g && (r.key !== 'room' || phong.mo))).map((r) => (
         <NavLink
           key={r.key}
           to={r.path}

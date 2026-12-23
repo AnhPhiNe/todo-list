@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactElement } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { BangNho } from '../../ui/BangNho';
@@ -10,7 +10,6 @@ import {
   canExtend,
   dayStats,
   extendRun,
-  focusChoices,
   fmtTimer,
   fractionLeft,
   graceSeconds,
@@ -44,48 +43,26 @@ import { useCanh } from '../../lib/useCanh';
 import { useClock } from '../../lib/useClock';
 import { HuyHieu, Sao } from '../../components/hang/HuyHieu';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
-import { captureTask, chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../../store/focus';
-import { workspaceKey } from '../../store/workspace';
+import { captureTask, chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, loadRun, savePrefs, stopRun } from '../../store/focus';
+import { useFocusRun, usePhienVuaGhi } from '../../store/useFocusRun';
+import { usePhong } from '../../store/phong';
 import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
 import { chime, stopAllAudio } from './audio';
+import { ChonViec, FREE_COLOR, type Pick } from './ChonViec';
 import { CustomRow } from './CustomRow';
 import { HopKet, type BuocKe } from './HopKet';
+import { NhaPhong } from './NhaPhong';
 import './focus.css';
 
 /* ảnh hạng và bộ vẽ chỉ tải khi mở tới */
 const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
 const LenHang = lazy(() => import('../../components/hang/LenHang'));
 
-const theoDoiKet = (fn: () => void) => {
-  window.addEventListener(RUN_EVENT, fn);
-  window.addEventListener('storage', fn);
-  return () => {
-    window.removeEventListener(RUN_EVENT, fn);
-    window.removeEventListener('storage', fn);
-  };
-};
-
-export interface Pick {
-  title: string;
-  taskId?: string;
-  labelId: string;
-}
-
-/** Nhịp chạy theo mốc thời gian: đợi đúng lúc số giây tiếp theo đổi (hỗ trợ cả đếm ngược và đếm dư flow). */
-const delayToNextSecond = (target: number, up = false) => {
-  const diff = up ? Date.now() - target : target - Date.now();
-  const rem = ((diff % 1000) + 1000) % 1000;
-  const ms = up ? 1000 - rem : rem;
-  return (ms > 0 ? ms : 1000) + 20;
-};
-
 const mmss = (sec: number) => {
   const s = Math.max(0, Math.round(sec));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
-
-const FREE_COLOR = '#b9b3c6';
 
 const SwapIcon = () => (
   <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
@@ -148,8 +125,7 @@ export function FocusView() {
   const { today: td, now: nowMin } = useClock();
   const [sp, setSp] = useSearchParams();
 
-  const [run, setRun] = useState<FocusRun | null>(() => loadRun());
-  const [now, setNow] = useState(() => Date.now());
+  const { run, now, commit } = useFocusRun();
 
   const prefs = useMemo(loadPrefs, []);
   const [work, setWork] = useState(prefs.work);
@@ -210,53 +186,6 @@ export function FocusView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sp]);
 
-  /* ---------- ghi nhận trạng thái ---------- */
-  const commit = useCallback((next: FocusRun | null) => {
-    saveRun(next);
-    setRun(next);
-    setNow(Date.now());
-  }, []);
-
-  /* nhịp chạy theo mốc thời gian */
-  const ticking = !!run && !run.ended && !isPaused(run);
-  const tickTarget = run ? (isInGrace(run) ? (run.graceEnd ?? run.end) : run.end) : 0;
-  const tickUp = !!run && isOvertime(run);
-  useEffect(() => {
-    if (!ticking) return;
-    let id: number;
-    const loop = () => {
-      setNow(Date.now());
-      id = window.setTimeout(loop, delayToNextSecond(tickTarget, tickUp));
-    };
-    id = window.setTimeout(loop, delayToNextSecond(tickTarget, tickUp));
-    const wake = () => {
-      if (document.visibilityState === 'visible') setNow(Date.now());
-    };
-    document.addEventListener('visibilitychange', wake);
-    return () => {
-      window.clearTimeout(id);
-      document.removeEventListener('visibilitychange', wake);
-    };
-  }, [ticking, tickTarget, tickUp]);
-
-  /* Hết giờ do bộ theo dõi ở khung chung xử lý (ghi phiên, chuông); trang chỉ theo trạng thái đã lưu. */
-  useEffect(() => {
-    const sync = () => {
-      const stored = loadRun();
-      setRun((cur) => (JSON.stringify(cur) === JSON.stringify(stored) ? cur : stored));
-      setNow(Date.now());
-    };
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === workspaceKey(RUN_KEY) || e.key === null) sync();
-    };
-    window.addEventListener('storage', onStorage);
-    window.addEventListener(RUN_EVENT, sync);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener(RUN_EVENT, sync);
-    };
-  }, []);
-
   /* khi xong hẳn hoặc dừng thì giữ lại việc và thời lượng của phiên vừa rồi cho lần sau */
   const settle = (r: FocusRun) => {
     setPick({ title: r.title, taskId: r.taskId, labelId: r.title ? r.labelId : '' });
@@ -276,20 +205,11 @@ export function FocusView() {
   };
   const startBreak = () => {
     if (!run) return;
-    const next = completeWorkToBreak(run, Date.now());
-    if (next) {
-      setRun(next);
-      setNow(Date.now());
-    }
+    completeWorkToBreak(run, Date.now());
   };
   const stayInFlow = () => {
     if (!run) return;
-    const next = enterOvertime(run, Date.now());
-    if (next) {
-      setRun(next);
-      setNow(Date.now());
-      say('Đang flow — đồng hồ sẽ đếm thêm thời gian.');
-    }
+    if (enterOvertime(run, Date.now())) say('Đang flow — đồng hồ sẽ đếm thêm thời gian.');
   };
   const again = () => {
     if (!run) return;
@@ -359,7 +279,6 @@ export function FocusView() {
   const pct = !run ? 0 : ended || workCompleted ? 100 : Math.max(0, Math.min(100, (1 - frac) * 100));
 
   const stats = useMemo(() => dayStats(data.focus, td), [data.focus, td]);
-  const choices = useMemo(() => focusChoices(data.tasks, td), [data.tasks, td]);
   // việc đang chọn/đang làm không tính là "tiếp theo"
   const next = useMemo(() => nextOnCalendar(data.tasks, td, nowMin, { title: shown.title, taskId: shown.taskId }), [data.tasks, td, nowMin, shown.title, shown.taskId]);
   const goal = data.settings.focusGoalMinutes;
@@ -410,7 +329,8 @@ export function FocusView() {
   const coHang = hangBat(data);
   const [hangMo, setHangMo] = useState(false);
   const [canhHang, setCanhHang] = useState<number | null>(null);
-  const ketLuu = useSyncExternalStore(theoDoiKet, ketRaw);
+  const coVuToi = usePhong((s) => s.phong?.cheers);
+  const ketLuu = usePhienVuaGhi(ketRaw);
   const ket = useMemo(() => docKet(ketLuu), [ketLuu]);
   const phienKet = ket && data.focus.find((f) => f.id === ket.id);
   const viecKet = ket ? taskOfFocus(data.tasks, ket, td) : undefined;
@@ -584,15 +504,6 @@ export function FocusView() {
     <Button variant="text" disabled={disabled} onClick={onClick}>
       {text}
     </Button>
-  );
-
-  const pkRow = (t: Task, hint: string) => (
-    <button key={t.id} type="button" className="fcv-pk" aria-pressed={shown.taskId ? shown.taskId === t.id : !!shown.title && shown.title === t.title} onClick={() => choose({ title: t.title, taskId: t.id, labelId: t.labelId })}>
-      <i className="cd" style={{ background: colorOf(t.labelId) }} />
-      <span className="nm">{t.title}</span>
-      <span className="val">{hint}</span>
-      <Icon name="check" />
-    </button>
   );
 
   /* bảng nhỏ gắn vào nút: mở ra không đẩy đồng hồ và các nút khác */
@@ -906,6 +817,7 @@ export function FocusView() {
           data={data}
           viec={viecKet?.title}
           tomTat={`Hôm nay ${stats.total}/${goal} phút`}
+          coVu={coVuToi}
           dangNghi={isBrk && !ended ? fmtTimer(left) : undefined}
           buoc={buocKet}
           phu={run?.ended ? thoi : undefined}
@@ -913,6 +825,7 @@ export function FocusView() {
           onDong={() => chot(false)}
         />
       )}
+      {!hopMo && !(run?.ended) && <NhaPhong />}
       <Suspense fallback={null}>
         {canhHang !== null && <LenHang b={canhHang} onXong={() => setCanhHang(null)} />}
         {hangMo && <TrangHang onDong={() => setHangMo(false)} />}
@@ -955,29 +868,7 @@ export function FocusView() {
         <p className="fcv-am-note">Âm thanh tạo ngay trên máy, không cần mạng.</p>
       </Sheet>
 
-      <Sheet
-        open={pickOpen && !active}
-        onClose={closePicker}
-        title="Việc hiện tại"
-        mid={520}
-        className="fcv-pick"
-        footer={
-          <Button variant="text" onClick={closePicker}>
-            Hủy
-          </Button>
-        }
-      >
-        <div className="fcv-grp">Hôm nay</div>
-        {choices.today.length ? choices.today.map((t) => pkRow(t, t.start !== undefined ? fmtClock(t.start) : 'chưa có giờ')) : <p className="none">Hôm nay chưa có việc nào.</p>}
-        {choices.inbox.length > 0 && <div className="fcv-grp">Trong Hộp việc</div>}
-        {choices.inbox.map((t) => pkRow(t, 'chưa có giờ'))}
-        <div className="fcv-grp">Tự do</div>
-        <button type="button" className="fcv-pk" aria-pressed={!shown.title} onClick={() => choose({ title: '', labelId: '' })}>
-          <i className="cd" style={{ background: FREE_COLOR }} />
-          <span className="nm">Tập trung tự do, không gắn việc</span>
-          <Icon name="check" />
-        </button>
-      </Sheet>
+      <ChonViec open={pickOpen && !active} onClose={closePicker} data={data} td={td} chon={shown} onChon={choose} />
     </div>
   );
 }

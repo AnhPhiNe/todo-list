@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CloudGate } from '../components/CloudGate';
 import { PrivacyPolicyPage, TermsPage } from '../components/LegalPages';
 import { Lazy, lazyPage } from '../lib/lazyRoute';
-import { mobilePages } from '../lib/routeChunks';
+import { mobilePages, phong } from '../lib/routeChunks';
 import { MobileCalendar } from './MobileCalendar';
 import { MobileInbox } from './MobileInbox';
 import { MobileShell } from './MobileShell';
@@ -31,6 +31,7 @@ export function MobileRoutes() {
         {Object.entries(mobilePages).map(([path, Page]) => (
           <Route key={path} path={path} element={<Lazy page={Page} />} />
         ))}
+        <Route path="/phong/:code" element={<Lazy page={phong} />} />
         {UiShowcase && <Route path="/_ui" element={<Lazy page={UiShowcase} />} />}
         <Route path="/chao" element={null} />
         <Route path="/thong-ke" element={<OldStats />} />

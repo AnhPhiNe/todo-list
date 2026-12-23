@@ -14,6 +14,7 @@ import { useGopYHasNews } from '../lib/useFeedbackBoot';
 import { MIcon, type MIconName } from './MobileIcons';
 import { Duck } from '../components/duck/Duck';
 import { Icon } from '../components/Icon';
+import { useSoBanHoc } from '../store/useSoBanHoc';
 import './khac.css';
 
 /**
@@ -46,6 +47,8 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   const focusSub = running
     ? `${run.phase === 'break' ? 'Đang nghỉ' : isPaused(run) ? 'Đang tạm dừng' : 'Đang tập trung'} · ${run.overtime ? 'đếm thêm' : `còn ${Math.max(1, Math.ceil(leftSeconds(run, Date.now()) / 60))} phút`}`
     : `Hôm nay ${stats.total}/${goal} phút`;
+
+  const phong = useSoBanHoc();
 
   /* Thói quen: việc chưa tích hôm nay, theo giờ nhắc */
   const habits = data.habits;
@@ -135,6 +138,20 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
             </button>
           )}
         </li>
+        {phong.mo && (
+          <li className="kh-o kh-dai" style={{ ['--hue' as string]: '#ffd2a1' }}>
+            <button type="button" onPointerDown={() => prefetchRoute('/phong')} onClick={() => go('/phong')}>
+              <span className="ic" aria-hidden="true">
+                <MIcon name="lodge" size={22} />
+              </span>
+              <span className="t">
+                <b>Học cùng bạn</b>
+                <small>{!phong.phong ? 'Rủ bạn vào chung một phòng' : phong.n ? `${phong.n} bạn đang học` : 'Chưa ai học lúc này'}</small>
+              </span>
+              <Icon name="chevR" />
+            </button>
+          </li>
+        )}
         {o(
           '/thoi-quen',
           'sprig',

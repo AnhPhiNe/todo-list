@@ -15,6 +15,7 @@ export const ICONS = {
   goal: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/>",
   leaf: "<path d=\"M12 21v-9\"/><path d=\"M12 12c0-4-3-6-8-6 0 4 3 6 8 6zM12 14c0-3 2-5 8-5 0 3-2 5-8 5z\"/>",
   chart: "<path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/>",
+  lodge: "<path d=\"M3.500 11.500L12 4.500l8.500 7M6 10v9.500h12V10\"/><path d=\"M10 19.500v-5h4v5\"/>",
   timer: "<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2.5 2M9 2h6\"/>",
   book: "<path d=\"M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z\"/><path d=\"M4 19V5M9 7h6\"/>",
   spark: "<path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z\"/>",

@@ -93,7 +93,16 @@ export function PrivacyPolicyPage() {
 
       <LegalSection heading="Hạng tập trung">
         <p style={{ margin: 0 }}>
-          Hạng và sao được tính ngay trên máy từ số phút bạn đã tập trung, chỉ mình bạn thấy. Khi đăng nhập, hạng cao nhất và công tắc ẩn hạng đồng bộ cùng phần Cài đặt của bạn. Thẻ khoe hạng được vẽ trên máy và chỉ rời khỏi máy khi bạn tự lưu hoặc chia sẻ.
+          Hạng và sao được tính ngay trên máy từ số phút bạn đã tập trung, chỉ mình bạn thấy, trừ khi bạn vào phòng học cùng bạn bè. Khi đăng nhập, hạng cao nhất và công tắc ẩn hạng đồng bộ cùng phần Cài đặt của bạn. Thẻ khoe hạng được vẽ trên máy và chỉ rời khỏi máy khi bạn tự lưu hoặc chia sẻ.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Phòng học cùng bạn bè">
+        <p style={{ margin: 0 }}>
+          Khi bạn vào một phòng, người trong phòng thấy: tên bạn tự đặt cho phòng, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ và còn bao lâu, số phút học hôm nay và tuần này. <b>Không ai thấy tên việc, lịch, Nhật ký, email hay ảnh đại diện của bạn.</b>
+        </p>
+        <p style={{ margin: 0 }}>
+          Người có link mời xem được tên phòng, tên người mời và số người bên trong trước khi vào. Phòng không có nhắn tin, chỉ có ba câu cổ vũ soạn sẵn. Chủ phòng có thể mời một người ra hoặc đổi link. Rời phòng hoặc xóa tài khoản là thông tin của bạn trong phòng bị xóa ngay.
         </p>
       </LegalSection>
 

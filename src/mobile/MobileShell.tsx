@@ -48,7 +48,7 @@ import './mobile-moi.css';
 
 const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
-const MORE_PATHS = new Set(['/khac', '/tap-trung', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/gop-y']);
+const MORE_PATHS = new Set(['/khac', '/tap-trung', '/phong', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/gop-y']);
 /** giữ nút Thêm bao lâu thì mở 3 việc nhanh */
 const LONG_PRESS_MS = 450;
 
@@ -122,7 +122,9 @@ export function MobileShell() {
   const shellScene = !isToday && SCENE_PAGES.has(pathname);
   const inMore = MORE_PATHS.has(pathname);
   const canh = useCanh();
-  const chao = !welcomed || pathname === '/chao';
+  // người mới mở link mời thì vào thẳng phòng, chưa qua màn Chào
+  const oPhong = pathname.startsWith('/phong');
+  const chao = (!welcomed && !oPhong) || pathname === '/chao';
 
   // thông báo cập nhật (goi-thong-bao.css) tránh dải đáy của Hôm nay
   useEffect(() => {
@@ -234,9 +236,9 @@ export function MobileShell() {
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className="m-stage m-stage--work">
-        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo} />
+        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} />
       {!coHo && <SceneArt canh={canh} />}
-        {!chao && <LakeRipple />}
+        {!chao && !oPhong && <LakeRipple />}
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}
         {!chao && !isToday && !pathname.startsWith('/tap-trung') && <div className="m-topfade" aria-hidden="true" />}
         {!coHo && <SceneFx canh={canh} variant="page" />}

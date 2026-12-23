@@ -26,11 +26,11 @@ it('đường dẫn luôn mang mã việc và đọc lại được', () => {
 });
 
 it('hai việc trùng tên: xong phiên chỉ gạch đúng việc đã chọn', () => {
-  mo(focusUrl({ title: 'Ôn bài', taskId: 'b' }) + '&go=1');
+  const truoc = mo(focusUrl({ title: 'Ôn bài', taskId: 'b' }) + '&go=1');
   expect(loadRun()).toMatchObject({ title: 'Ôn bài', taskId: 'b' });
   const run = { ...loadRun()!, end: Date.now() - 1000, ended: true };
   screen.getByRole('timer');
-  document.body.innerHTML = '';
+  truoc.unmount();
   saveRun(run);
   mo('/tap-trung');
   fireEvent.click(screen.getByRole('button', { name: 'Xong việc này' }));

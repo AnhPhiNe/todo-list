@@ -183,3 +183,4 @@ html .toast.toast--tin{bottom:auto;top:76px}
 }
 @media (min-width:901px) and (max-height:820px){.rail{--hang:40px;gap:2px}}
 @media (min-width:901px) and (max-height:660px){.rail{--hang:38px;gap:1px}html.rail-gon .rail .brand2{margin-bottom:6px}}
+.nv em.ban{color:var(--acc);font-weight:600}

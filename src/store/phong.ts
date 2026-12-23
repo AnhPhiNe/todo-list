@@ -1,0 +1,248 @@
+import { create } from 'zustand';
+import { supabase } from '../lib/supabase';
+import { dangHoc, docPhong, gioCuaToi, hangGui, trangThaiPhien, type GuiPhong, type Phong } from '../lib/phong';
+import { today } from '../lib/time';
+import { useAuth } from './auth';
+import { loadRun } from './focus';
+import { useStore } from './store';
+import { workspaceAccount, workspaceKey } from './workspace';
+
+/** Đường tới máy chủ phòng: gọi hàm, và nghe tín hiệu "có thay đổi". Bản thử (phongGia.ts) thay được cả hai. */
+export interface MayPhong {
+  goi(ham: string, thamSo?: Record<string, unknown>): Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  nghe(phongId: string, coDoi: () => void): () => void;
+}
+
+const that: MayPhong | null = supabase && {
+  goi: async (ham, thamSo) => await supabase!.rpc(ham, thamSo),
+  nghe: (id, coDoi) => {
+    const kenh = supabase!.channel(`phong:${id}`, { config: { private: true } });
+    let bo = false;
+    // kênh riêng cần thẻ đăng nhập trước khi mở
+    void supabase!.realtime.setAuth().then(() => {
+      if (bo) return;
+      // vừa nối (hoặc nối lại) thì hỏi lại một lần, vì có thể đã lỡ tín hiệu
+      kenh.on('broadcast', { event: 'doi' }, coDoi).subscribe((s) => s === 'SUBSCRIBED' && coDoi());
+    });
+    return () => {
+      bo = true;
+      void supabase!.removeChannel(kenh);
+    };
+  },
+};
+
+let may: MayPhong | null = that;
+/** Bản chạy thử và test: dùng máy chủ giả, không cần đăng nhập. */
+export function datMayPhong(m: MayPhong | null): void {
+  may = m ?? that;
+  usePhong.setState({ gia: m !== null });
+}
+
+/**
+ * chua: chưa hỏi máy chủ; xong: đã biết (phong null là chưa ở phòng nào);
+ * loi: không hỏi được (mất mạng), phong là bản nhớ lần trước; chuaMo: máy chủ chưa có phòng học.
+ */
+export type TaiPhong = 'chua' | 'xong' | 'loi' | 'chuaMo';
+
+interface PhongState {
+  tai: TaiPhong;
+  phong: Phong | null;
+  /** tăng một mỗi khi có người vừa cổ vũ mình */
+  sang: number;
+  gia: boolean;
+}
+export const usePhong = create<PhongState>(() => ({ tai: 'chua', phong: null, sang: 0, gia: false }));
+
+const NHO_KEY = 'nhip-phong';
+const GUI_KEY = 'nhip-phong-phien';
+const doc = <T,>(k: string): T | null => {
+  try {
+    return JSON.parse(localStorage.getItem(workspaceKey(k)) ?? 'null') as T | null;
+  } catch {
+    return null;
+  }
+};
+const ghi = (k: string, v: unknown) => {
+  try {
+    if (v === null) localStorage.removeItem(workspaceKey(k));
+    else localStorage.setItem(workspaceKey(k), JSON.stringify(v));
+  } catch {
+    /* không nhớ được thì lần sau hỏi lại máy chủ */
+  }
+};
+
+/** Đổi tài khoản hoặc đăng xuất: quên phòng của người trước. */
+export function quenPhong(): void {
+  guiCuoi = '';
+  usePhong.setState({ tai: 'chua', phong: null, sang: 0 });
+}
+
+export const dungDuocPhong = (): boolean => !!may && (usePhong.getState().gia || !!useAuth.getState().user);
+
+type KetQua = 'ok' | 'loi' | 'chuaMo' | (string & {});
+
+async function goi(ham: string, thamSo?: Record<string, unknown>): Promise<{ data: unknown; loi: 'loi' | 'chuaMo' | null }> {
+  if (!may) return { data: null, loi: 'chuaMo' };
+  try {
+    const { data, error } = await may.goi(ham, thamSo);
+    if (!error) return { data, loi: null };
+    // PGRST202: máy chủ chưa có hàm này
+    return { data: null, loi: error.code === 'PGRST202' ? 'chuaMo' : 'loi' };
+  } catch {
+    return { data: null, loi: 'loi' };
+  }
+}
+
+let luot = 0;
+/** đang tự bấm Rời hẳn phòng */
+let tuRoi = false;
+/** Hỏi lại máy chủ. Nhiều lần gọi chồng nhau thì chỉ lần cuối được ghi. */
+export async function taiPhong(): Promise<void> {
+  if (!dungDuocPhong()) return;
+  const l = ++luot;
+  const tk = workspaceAccount();
+  const { data, loi } = await goi('study_room_state');
+  if (l !== luot || tk !== workspaceAccount()) return;
+  if (loi) {
+    usePhong.setState((s) => ({ tai: loi, phong: loi === 'loi' ? (s.phong ?? doc<Phong>(NHO_KEY)) : null }));
+    return;
+  }
+  const phong = docPhong(data);
+  const cu = usePhong.getState().phong ?? doc<Phong>(NHO_KEY);
+  const toi = phong?.members.find((m) => m.me);
+  const them = !!phong && !!cu && cu.id === phong.id && phong.cheers.length > cu.cheers.length && !!toi && dangHoc(toi, Date.now());
+  ghi(NHO_KEY, phong);
+  usePhong.setState((s) => ({ tai: 'xong', phong, sang: s.sang + (them ? 1 : 0) }));
+  // chủ phòng mời ra (hoặc rời ở máy khác): nói rõ, không để phòng tự dưng biến mất
+  if (cu && !phong && !tuRoi) useStore.getState().say(`Bạn không còn ở phòng “${cu.name}”. Muốn vào lại thì nhờ chủ phòng gửi link mới.`);
+}
+
+/** Gọi một hàm rồi tải lại phòng. */
+async function lam(ham: string, thamSo?: Record<string, unknown>): Promise<KetQua> {
+  const { data, loi } = await goi(ham, thamSo);
+  if (loi) return loi;
+  await taiPhong();
+  return typeof data === 'string' ? data : 'loi';
+}
+
+export async function taoPhong(ten: string, tenToi: string): Promise<KetQua> {
+  const r = await lam('study_room_create', { p_name: ten, p_my_name: tenToi });
+  if (r === 'ok') await guiTrangThai(true);
+  return r;
+}
+export async function vaoPhong(code: string, tenToi: string, doiPhong = false): Promise<KetQua> {
+  const r = await lam('study_room_join', { p_code: code, p_my_name: tenToi, p_switch: doiPhong });
+  if (r === 'ok') await guiTrangThai(true);
+  return r;
+}
+export async function roiPhong(): Promise<KetQua> {
+  tuRoi = true;
+  try {
+    return await lam('study_room_leave');
+  } finally {
+    tuRoi = false;
+  }
+}
+export const doiLink = (): Promise<KetQua> => lam('study_room_new_link');
+export const moiRa = (id: string): Promise<KetQua> => lam('study_room_kick', { p_member: id });
+export const coVu = (id: string, cau: number): Promise<KetQua> => lam('study_room_cheer', { p_member: id, p_phrase: cau });
+
+export interface XemPhong {
+  status: 'ok' | 'full' | 'broken' | 'member' | 'loi' | 'chuaMo';
+  name: string;
+  inviter: string;
+  count: number;
+  studying: number;
+  /** phòng đang ở, nếu vào phòng này thì phải rời */
+  myRoom: string;
+}
+export async function xemLink(code: string): Promise<XemPhong> {
+  const { data, loi } = await goi('study_room_peek', { p_code: code });
+  const o = (data ?? {}) as Record<string, unknown>;
+  const st = o.status;
+  return {
+    status: loi ?? (st === 'ok' || st === 'full' || st === 'member' ? st : 'broken'),
+    name: String(o.name ?? ''),
+    inviter: String(o.inviter ?? ''),
+    count: Number(o.count ?? 0),
+    studying: Number(o.studying ?? 0),
+    myRoom: String(o.my_room ?? ''),
+  };
+}
+
+/** Phiên trên máy này: mốc bắt đầu giữ nguyên khi tạm dừng, thêm giờ hay sang nghỉ. */
+function trangThaiMay(now: number): Pick<GuiPhong, 'state' | 'het' | 'phien'> & { cuaMay: boolean } {
+  const run = loadRun();
+  const { state, het } = trangThaiPhien(run, now);
+  const nho = doc<{ at: number }>(GUI_KEY);
+  if (run && !run.ended && run.phase === 'work') {
+    const at = nho?.at ?? Math.min(now, run.end - run.total * 1000);
+    if (!nho) ghi(GUI_KEY, { at });
+    return { state, het, phien: at, cuaMay: true };
+  }
+  if (nho) ghi(GUI_KEY, null);
+  return { state, het, phien: null, cuaMay: state !== 'idle' || nho !== null };
+}
+
+let guiCuoi = '';
+/** Báo cho phòng: đang học hay nghỉ, còn bao lâu, số phút hôm nay và tuần này. Không đổi gì thì không gửi. */
+export async function guiTrangThai(ep = false): Promise<void> {
+  const { phong } = usePhong.getState();
+  if (!phong || !dungDuocPhong()) return;
+  const now = Date.now();
+  const data = useStore.getState().data;
+  const { cuaMay, ...m } = trangThaiMay(now);
+  const toi = phong.members.find((x) => x.me);
+  // máy này không chạy phiên nào mà phòng đang ghi mình học: phiên đó ở máy khác, giữ nguyên
+  const khac = m.state === 'idle' && !cuaMay && guiCuoi === '' && toi && toi.state !== 'idle' && (toi.het === null || toi.het > now);
+  const v = { ...(khac ? { state: toi.state, het: toi.het, phien: toi.phien } : m), ...gioCuaToi(data, today()), ...hangGui(data) };
+  const khoa = JSON.stringify([phong.id, v]);
+  if (!ep && khoa === guiCuoi) return;
+  const iso = (t: number | null) => (t === null ? null : new Date(t + phong.lech).toISOString());
+  const { data: r, loi } = await goi('study_room_status', {
+    p_state: v.state,
+    p_session_at: iso(v.phien),
+    p_ends_at: iso(v.het),
+    p_today: v.today,
+    p_week: v.week,
+    p_rank: v.rank,
+    p_stars: v.stars,
+  });
+  if (loi) return; // có mạng lại thì PhongDongBo gửi lại
+  if (!khac) guiCuoi = khoa;
+  if (r === 'no_room') guiCuoi = '';
+  await taiPhong();
+}
+
+/** Nghe thay đổi của phòng đang xem; gộp các tín hiệu dồn dập thành một lần hỏi. */
+export function nghePhong(id: string): () => void {
+  let hen = 0;
+  const bo = may?.nghe(id, () => {
+    window.clearTimeout(hen);
+    hen = window.setTimeout(() => void taiPhong(), 250);
+  });
+  return () => {
+    window.clearTimeout(hen);
+    bo?.();
+  };
+}
+
+/* Bấm link mời khi chưa đăng nhập: nhớ mã để đăng nhập xong vào thẳng phòng đó. */
+const CHO_KEY = 'nhip-phong-cho';
+const CHO_HAN = 3600_000;
+export function nhoLinkCho(code: string): void {
+  try {
+    localStorage.setItem(CHO_KEY, JSON.stringify({ code, at: Date.now() }));
+  } catch {
+    /* người dùng bấm lại link là được */
+  }
+}
+export function layLinkCho(now = Date.now()): string | null {
+  try {
+    const o = JSON.parse(localStorage.getItem(CHO_KEY) ?? 'null') as { code?: unknown; at?: unknown } | null;
+    localStorage.removeItem(CHO_KEY);
+    return o && typeof o.code === 'string' && typeof o.at === 'number' && now - o.at < CHO_HAN ? o.code : null;
+  } catch {
+    return null;
+  }
+}

@@ -51,7 +51,9 @@ export function Layout() {
   }, [isToday]);
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   // màn Chào lần đầu (hoặc đường dẫn /chao): không thanh bên, không phím tắt của app
-  const chao = !welcomed || pathname === '/chao';
+  // người mới mở link mời thì vào thẳng phòng, chưa qua màn Chào
+  const oPhong = pathname.startsWith('/phong');
+  const chao = (!welcomed && !oPhong) || pathname === '/chao';
   // hồ là nền chung của mọi trang, trừ màn Chào và trang Trợ lý
   const coHo = !pathname.startsWith('/tro-ly');
   const stateRef = useRef({ settings, help, welcomed: welcomed && !chao });
@@ -102,9 +104,9 @@ export function Layout() {
 
   return (
     <>
-      <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo} />
+      <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} />
       {!coHo && <SceneArt canh={canh} />}
-      {!chao && <LakeRipple />}
+      {!chao && !oPhong && <LakeRipple />}
       {!coHo && <SceneFx canh={canh} variant="page" />}
       {chao ? (
         pathname === '/chao' && welcomed ? (
@@ -123,14 +125,14 @@ export function Layout() {
         </>
       )}
       <Toast hidden={settings} quiet={pathname === '/lich'} />
-      {!chao && <AgentPanel />}
+      {!chao && !oPhong && <AgentPanel />}
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />
       <AuthModal />
       <FeedbackModal />
       <MemoryDialog />
       <XepNhanhHost />
-      {!chao && <BatDauHost variant="desktop" />}
+      {!chao && !oPhong && <BatDauHost variant="desktop" />}
     </>
   );
 }
