@@ -4,6 +4,7 @@ import { BootSplash } from './components/BootSplash';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { AppBadge } from './components/AppBadge';
 import { PhongDongBo } from './components/PhongDongBo';
+import { TheoDoi } from './components/TheoDoi';
 import { XepHangDongBo } from './components/XepHangDongBo';
 import { PwaUpdateBanner, ReminderEngine } from './components/ReminderEngine';
 import { SaveFailBanner } from './components/SaveFailBanner';
@@ -62,6 +63,7 @@ export function App() {
         <AppBadge />
         <PhongDongBo />
         <XepHangDongBo />
+        <TheoDoi />
         <PwaUpdateBanner />
         <SaveFailBanner />
         <GuestImportPrompt />

@@ -1,6 +1,6 @@
 -- Bảng xếp hạng toàn app: Tập trung và Đều đặn (docs/phong-hoc/ke-hoach.md, bước 3).
 --
--- * CHƯA ÁP. Chưa có các hàm này thì app ẩn lối vào Xếp hạng, các phần khác không đổi.
+-- * Đã áp 24/12/2026. Chưa có các hàm này thì app ẩn lối vào Xếp hạng, các phần khác không đổi.
 -- * Không ai đọc hay ghi thẳng các bảng; mọi thứ qua hàm bên dưới. App chỉ nhận: tên hiển thị, khung hạng, thứ hạng và điểm.
 -- * Chỉ người đã tham gia mới gửi phiên học lên. Mỗi phiên chỉ có giờ và số phút, không có tên việc.
 -- * Rời bảng là xóa tên và mọi phiên đã gửi. Người bị cấm không rời được, để không vào lại bằng cách rời rồi tham gia.

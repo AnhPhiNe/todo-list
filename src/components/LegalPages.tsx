@@ -124,9 +124,9 @@ export function PrivacyPolicyPage() {
           </p>
         </Muc>
 
-        <Muc hoi="Nhịp có theo dõi tôi không?" dap="Chỉ đếm lượt mở trang, không dùng cookie theo dõi.">
+        <Muc hoi="Nhịp có theo dõi tôi không?" dap="Chỉ ghi cách bạn dùng app để cải thiện, không dùng cookie theo dõi.">
           <p>
-            Nhịp dùng Vercel Analytics để đếm lượt truy cập theo trang, không ghi lại tên việc hay nội dung bạn nhập. Khi bạn gửi góp ý, Nhịp chỉ lưu email hoặc @Threads nếu bạn tự điền để được trả lời.
+            Nhịp ghi lại hoạt động sử dụng, như ngày dùng và tính năng đã mở, để cải thiện app (có dùng Vercel Analytics). Tên việc và nội dung bạn nhập không nằm trong đó. Khi bạn gửi góp ý, Nhịp chỉ lưu email hoặc @Threads nếu bạn tự điền để được trả lời.
           </p>
         </Muc>
 

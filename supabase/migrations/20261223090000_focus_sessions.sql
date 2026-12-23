@@ -1,6 +1,6 @@
 -- Phiên tập trung trên máy chủ: nền cho phòng học và bảng xếp hạng (docs/phong-hoc/ke-hoach.md, bước 1).
 --
--- * CHƯA ÁP. App chưa gửi gì vào bảng này; phiên vẫn nằm trong user_states như cũ, nên áp sớm hay muộn đều không mất gì.
+-- * Đã áp 24/12/2026. App chưa gửi gì vào bảng này; phiên vẫn nằm trong user_states như cũ, nên áp sớm hay muộn đều không mất gì.
 -- * Không lưu tên việc, chỉ thời điểm và số phút.
 -- * App chỉ ghi qua record_focus_session: máy chủ tự kiểm giờ, chặn hai phiên chồng nhau và chỉ cho bớt phút.
 -- * Xóa tài khoản thì phiên xóa theo (on delete cascade).

@@ -36,7 +36,7 @@ describe('LegalPages', () => {
     expect(screen.getByText(/ghi lại ở/)).not.toHaveTextContent(/ẩn danh/);
     expect(screen.getByText(/máy chủ Trợ lý và/)).toHaveTextContent(/OpenAI/);
     expect(screen.queryByText(/calendar/i, { selector: 'h2' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Vercel Analytics để đếm lượt truy cập/)).toBeInTheDocument();
+    expect(screen.getByText(/hoạt động sử dụng, như ngày dùng và tính năng đã mở/)).toBeInTheDocument();
     expect(screen.getByText(/XÓA/)).toBeInTheDocument();
   });
 

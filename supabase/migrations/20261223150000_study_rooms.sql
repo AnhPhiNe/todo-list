@@ -1,6 +1,6 @@
 -- Phòng học bạn bè và Cổ vũ (docs/phong-hoc/ke-hoach.md, bước 2).
 --
--- * CHƯA ÁP. Chưa có bảng này thì app hiện "Phòng học chưa mở", các phần khác không đổi.
+-- * Đã áp 24/12/2026. Chưa có bảng này thì app hiện "Phòng học chưa mở", các phần khác không đổi.
 -- * Không ai đọc hay ghi thẳng ba bảng; mọi thứ qua hàm bên dưới, hàm nào cũng kiểm người gọi là thành viên.
 -- * Bạn cùng phòng chỉ thấy: tên hiện trong phòng, hạng (nếu không ẩn), đang học hay nghỉ, giờ hết phiên, phút hôm nay và tuần này.
 --   Tên việc không bao giờ được gửi lên, nên cũng không có cột nào để chứa.

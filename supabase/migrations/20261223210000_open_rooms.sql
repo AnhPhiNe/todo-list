@@ -1,6 +1,6 @@
 -- Phòng mở, nút "Vào học ngay" (docs/phong-hoc/ke-hoach.md, bước 4).
 --
--- * CHƯA ÁP. Chưa có các hàm này thì app không hiện nút Vào học ngay, phòng bạn bè vẫn dùng bình thường.
+-- * Đã áp 24/12/2026. Chưa có các hàm này thì app không hiện nút Vào học ngay, phòng bạn bè vẫn dùng bình thường.
 --   Nên áp khi thường có từ 3 người học cùng khung giờ.
 -- * Máy chủ tự xếp chỗ: phòng đang có nhiều người học nhất mà còn chỗ, hết chỗ thì mở phòng mới. Không có danh sách phòng.
 -- * Người khác chỉ thấy: tên do máy chủ đặt, hạng (nếu không ẩn), đang học hay nghỉ và giờ hết phiên.
