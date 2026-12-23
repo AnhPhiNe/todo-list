@@ -151,7 +151,10 @@ export const useStore = create<State>()(
           set({ toast: { id: ++toastSeq, message: 'Không còn gì để hoàn tác' } });
           return;
         }
-        set({ data: entry.data, history: history.slice(0, -1), toast: { id: ++toastSeq, message: 'Đã hoàn tác' } });
+        // hạng đã xem cảnh Lên hạng thì giữ, kẻo hoàn tác một việc khác lại chiếu cảnh lần nữa
+        const { hang } = get().data.settings;
+        const data = hang ? { ...entry.data, settings: { ...entry.data.settings, hang } } : entry.data;
+        set({ data, history: history.slice(0, -1), toast: { id: ++toastSeq, message: 'Đã hoàn tác' } });
         entry.onUndo?.();
       },
       say: (message) => set({ toast: { id: ++toastSeq, message } }),

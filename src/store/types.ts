@@ -269,6 +269,14 @@ const notifyShape = {
 export const notifySchema = z.looseObject(notifyShape);
 export type NotifySettings = Shape<typeof notifyShape>;
 
+/** Hạng tập trung: cao là hạng cao nhất đã xem cảnh Lên hạng (0 đến 7, không tụt), tat là ẩn hẳn hạng và sao. */
+const hangShape = {
+  cao: z.number().int().min(0).max(7).optional(),
+  tat: z.boolean().optional(),
+};
+export const hangSchema = z.looseObject(hangShape);
+export type HangSettings = Shape<typeof hangShape>;
+
 const settingsShape = {
   /** app chưa đọc trường này ở đâu; giữ nguyên chuỗi để bản mới thêm kiểu kính khác vẫn không làm hỏng dữ liệu */
   glass: z.string(),
@@ -279,6 +287,7 @@ const settingsShape = {
   canh: z.enum(['auto', 'dawn', 'day', 'sunset', 'rain', 'night']).optional(),
   /** hiệu ứng cảnh (hoa rơi, mưa…): đầy đủ, nhẹ (mặc định) hoặc tắt. Sprint S0 chỉ lưu giá trị. */
   hieuUng: z.enum(['full', 'light', 'off']).optional(),
+  hang: hangSchema.optional(),
 };
 export const settingsSchema = z.looseObject(settingsShape);
 export type Settings = {
@@ -288,6 +297,7 @@ export type Settings = {
   notify?: NotifySettings;
   canh?: 'auto' | 'dawn' | 'day' | 'sunset' | 'rain' | 'night';
   hieuUng?: 'full' | 'light' | 'off';
+  hang?: HangSettings;
 };
 
 export const DAY_CODES = ['t2', 't3', 't4', 't5', 't6', 't7', 'cn'] as const;

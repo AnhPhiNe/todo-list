@@ -91,6 +91,12 @@ export function PrivacyPolicyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection heading="Hạng tập trung">
+        <p style={{ margin: 0 }}>
+          Hạng và sao được tính ngay trên máy từ số phút bạn đã tập trung, chỉ mình bạn thấy. Khi đăng nhập, hạng cao nhất và công tắc ẩn hạng đồng bộ cùng phần Cài đặt của bạn. Thẻ khoe hạng được vẽ trên máy và chỉ rời khỏi máy khi bạn tự lưu hoặc chia sẻ.
+        </p>
+      </LegalSection>
+
       <LegalSection heading="3. Nhật ký là không gian riêng tư tuyệt đối">
         <p style={{ margin: 0 }}>
           <b>Nhật ký không bao giờ được gửi cho Trợ lý AI.</b> Dữ liệu Nhật ký chỉ nằm trên trình duyệt của bạn (ở chế độ Khách) hoặc đồng bộ vào kho riêng của tài khoản bạn trên Supabase (khi đã đăng nhập).

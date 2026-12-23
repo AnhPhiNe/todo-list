@@ -1,5 +1,6 @@
 import { CORE_LABELS, seedData } from '../store/seed';
 import type { AppData } from '../store/types';
+import { SAMPLE_FOCUS_ID } from './hang';
 import { today } from './time';
 
 /** Dữ liệu khách tóm lại để hỏi người dùng có muốn nhập vào tài khoản không. Chỉ đếm, không lấy tên hay nội dung. */
@@ -11,9 +12,6 @@ export interface GuestSummary {
   /** trong dữ liệu khách còn cả phần mẫu đã xem thử, nhập là nhập luôn phần này */
   includesSample: boolean;
 }
-
-/** Phiên tập trung của dữ liệu mẫu: 'f1'..'f3' và lịch sử 'fh<ngày>-<phiên>'. Phiên người dùng tạo có mã dạng khác. */
-const SAMPLE_FOCUS_ID = /^f(\d|h\d+-\d+)$/;
 
 /**
  * null khi dữ liệu khách không có gì do chính người dùng tạo (trống, hoặc chỉ là dữ liệu mẫu để xem thử):

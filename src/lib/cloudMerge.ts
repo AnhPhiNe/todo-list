@@ -1,4 +1,4 @@
-import { appDataSchema, type AppData } from '../store/types';
+import { appDataSchema, type AppData, type HangSettings } from '../store/types';
 import { fmtClock, fmtDayMonth, fmtDuration } from './time';
 
 export type CloudChoice = 'local' | 'remote';
@@ -83,6 +83,14 @@ function mergeOrder(primary: string[], secondary: string[], kept: Map<string, Re
   });
 }
 
+/** Hạng không bao giờ hỏi người dùng: lấy hạng cao hơn, công tắc tắt thì theo bên vừa đổi. */
+function mergeHang(base: HangSettings | undefined, local: HangSettings | undefined, remote: HangSettings | undefined): HangSettings | undefined {
+  if (!local && !remote) return undefined;
+  const cao = Math.max(local?.cao ?? 0, remote?.cao ?? 0);
+  const tat = !!local?.tat === !!base?.tat ? remote?.tat : local?.tat;
+  return { ...remote, ...local, cao, tat };
+}
+
 /** Mỗi bản ghi là một đơn vị để không ghép trạng thái, ngày và giờ từ hai lần sửa khác nhau. */
 export function mergeCloudData(
   base: AppData,
@@ -130,7 +138,8 @@ export function mergeCloudData(
     Object.fromEntries([...new Set([...Object.keys(here), ...Object.keys(there)])].filter((key) => !reserved?.has(key)).map((key) =>
       [key, pick(JSON.stringify([section, key]), `${section} · ${key}`, initial[key], here[key], there[key])],
     ));
-  data.settings = mergeFields('Cài đặt', base.settings, local.settings, remote.settings);
+  const hang = mergeHang(base.settings.hang, local.settings.hang, remote.settings.hang);
+  data.settings = { ...mergeFields('Cài đặt', base.settings, local.settings, remote.settings, new Set(['hang'])), ...(hang && { hang }) };
   const additional = mergeFields('Dữ liệu', base, local, remote, new Set([...Object.keys(collections), 'settings']));
   const parsed = appDataSchema.safeParse({ ...data, ...additional });
   if (!parsed.success) return null;

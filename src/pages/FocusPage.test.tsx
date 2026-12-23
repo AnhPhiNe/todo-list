@@ -1,11 +1,11 @@
 import { onTestFinished, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FocusPage } from './FocusPage';
 import { MobileFocus } from '../mobile/MobileFocus';
 import { startRun } from '../lib/focus';
 import { today } from '../lib/time';
-import { loadPrefs, loadRun, saveRun } from '../store/focus';
+import { batHang, finishRun, ketRaw, loadPrefs, loadRun, saveRun, stopRun } from '../store/focus';
 import { seedData } from '../store/seed';
 import { useStore } from '../store/store';
 
@@ -231,5 +231,68 @@ describe('Trang Tập trung', () => {
     expect(screen.getByRole('switch', { name: /Nhỏ dần khi hết phiên/ })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('switch', { name: /Nhỏ dần khi hết phiên/ }));
     expect(JSON.parse(localStorage.getItem('nhip-am-nen') ?? '{}').fade).toBe(false);
+  });
+  describe('hộp hết phiên', () => {
+    const xong = (phut: number, them: Record<string, unknown> = {}, focus: unknown[] = []) => {
+      useStore.setState({ data: { ...seedData(today()), focus: focus as never } });
+      const now = Date.now();
+      const run = startRun({ phase: 'work', minutes: phut, title: 'Đọc sách', labelId: 'viec', work: phut, brk: 5, ...them }, now - phut * 60_000);
+      saveRun(run);
+      mount();
+      act(() => void finishRun(run, now));
+      return screen.getByRole('dialog');
+    };
+    const phutCuoi = () => useStore.getState().data.focus.at(-1)?.minutes;
+
+    it('hiện số phút, danh ngôn, và bớt giờ được nhưng không thêm quá số ban đầu', () => {
+      const hop = xong(25);
+      expect(hop).toHaveTextContent('Xong 25 phút');
+      expect(hop.querySelector('blockquote cite')).not.toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Sửa giờ' }));
+      expect(screen.getByRole('button', { name: 'Thêm lại 5 phút' })).toBeDisabled();
+      for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Bớt 5 phút' }));
+      expect(screen.getByRole('button', { name: 'Bớt 5 phút' })).toBeDisabled();
+      expect(screen.getByText('Phiên dưới 10 phút không tính vào hạng.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Lưu 5 phút' }));
+      expect(phutCuoi()).toBe(5);
+      expect(screen.getByRole('dialog')).toHaveTextContent('Xong 5 phút');
+    });
+
+    it('bấm Nghỉ là chốt giờ, vào giờ nghỉ và hộp đóng', () => {
+      const hop = xong(25);
+      fireEvent.click(within(hop).getByRole('button', { name: 'Nghỉ 5 phút' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(loadRun()?.phase).toBe('break');
+      expect(ketRaw()).toBeNull();
+    });
+
+    it('Làm tiếp mở phiên mới cùng việc', () => {
+      const hop = xong(25);
+      fireEvent.click(within(hop).getByRole('button', { name: 'Làm tiếp 25 phút' }));
+      expect(loadRun()).toMatchObject({ phase: 'work', title: 'Đọc sách', work: 25 });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('đủ giờ thì mời xem hạng mới; ẩn hạng rồi thì không nhắc gì tới hạng', () => {
+      const cu = Array.from({ length: 10 }, (_, i) => ({ id: 'fcu' + i, date: `2026-11-${10 + i}`, start: 0, minutes: 59, title: '', labelId: 'viec' }));
+      const hop = xong(25, {}, cu);
+      expect(hop).toHaveTextContent('Bạn đã đủ giờ lên hạng Đồng');
+      expect(within(hop).getByRole('button', { name: 'Xem hạng mới' })).toBeInTheDocument();
+      act(() => batHang(false));
+      expect(hop).not.toHaveTextContent(/hạng/i);
+    });
+
+    it('kết thúc sớm: từ 10 phút mới mở hộp', () => {
+      useStore.setState({ data: { ...seedData(today()), focus: [] } });
+      mount();
+      const run = startRun({ phase: 'work', minutes: 25, title: 'Đọc', labelId: 'viec', work: 25, brk: 5 }, Date.now() - 6 * 60_000);
+      act(() => stopRun(run));
+      expect(phutCuoi()).toBe(6);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      const lau = startRun({ phase: 'work', minutes: 25, title: 'Đọc', labelId: 'viec', work: 25, brk: 5 }, Date.now() - 12 * 60_000);
+      act(() => stopRun(lau));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xong' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });

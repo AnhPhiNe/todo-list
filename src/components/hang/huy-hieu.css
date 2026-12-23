@@ -1,0 +1,4 @@
+/* Sao và huy hiệu nhỏ: dùng cả ngoài trang Hạng nên tách khỏi hang.css (chỉ tải khi mở) */
+.hg-sao{display:inline-flex;gap:1px;vertical-align:-3px}
+.hg-sao svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;opacity:.5}
+.hg-sao .on{fill:var(--acc);stroke:var(--acc);opacity:1}

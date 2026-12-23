@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { BangNho } from '../../ui/BangNho';
@@ -11,6 +11,7 @@ import {
   dayStats,
   extendRun,
   focusChoices,
+  fmtTimer,
   fractionLeft,
   graceSeconds,
   isInGrace,
@@ -33,6 +34,7 @@ import {
   FLOW_PING_SEC,
   type FocusRun,
 } from '../../lib/focus';
+import { HANG, conBaoNhieu, hangBat, hangCua } from '../../lib/hang';
 import { isRealEnter } from '../../lib/keys';
 import { addDays, fmtClock, fmtDuration, startOfWeek } from '../../lib/time';
 import { AM_LIST, playAm, releaseAm, resumeAm, setAmAudible, setAmFade, setAmVolume, stopAm, useAmNen, type AmKey } from '../../lib/amNen';
@@ -40,14 +42,29 @@ import { canhGhiDe, isCanh } from '../../lib/canh';
 import { gioCanh, hoaDau, vatCua } from '../../lib/ho';
 import { useCanh } from '../../lib/useCanh';
 import { useClock } from '../../lib/useClock';
+import { HuyHieu, Sao } from '../../components/hang/HuyHieu';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
-import { captureTask, completeWorkToBreak, enterOvertime, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../../store/focus';
+import { captureTask, chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, loadRun, RUN_EVENT, RUN_KEY, saveRun, savePrefs, stopRun } from '../../store/focus';
 import { workspaceKey } from '../../store/workspace';
 import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
 import { chime, stopAllAudio } from './audio';
 import { CustomRow } from './CustomRow';
+import { HopKet, type BuocKe } from './HopKet';
 import './focus.css';
+
+/* ảnh hạng và bộ vẽ chỉ tải khi mở tới */
+const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
+const LenHang = lazy(() => import('../../components/hang/LenHang'));
+
+const theoDoiKet = (fn: () => void) => {
+  window.addEventListener(RUN_EVENT, fn);
+  window.addEventListener('storage', fn);
+  return () => {
+    window.removeEventListener(RUN_EVENT, fn);
+    window.removeEventListener('storage', fn);
+  };
+};
 
 export interface Pick {
   title: string;
@@ -253,6 +270,7 @@ export function FocusView() {
     setPickOpen(false);
     setCapOpen(false);
     setOptsOpen(false);
+    chotKet();
     commit(startRun({ phase: 'work', minutes, title, taskId, labelId: validLabel(labelId) ?? 'canhan', work: w, brk: b }, Date.now()));
     say(`Bắt đầu ${fmtDuration(minutes)} tập trung${title ? ` cho “${title}”` : ''}.`);
   };
@@ -386,6 +404,40 @@ export function FocusView() {
   };
 
   const tryRun = !!run && isTryRun(run);
+
+  /* hạng và hộp hết phiên */
+  const hang = useMemo(() => hangCua({ focus: data.focus, settings: data.settings }), [data.focus, data.settings]);
+  const coHang = hangBat(data);
+  const [hangMo, setHangMo] = useState(false);
+  const [canhHang, setCanhHang] = useState<number | null>(null);
+  const ketLuu = useSyncExternalStore(theoDoiKet, ketRaw);
+  const ket = useMemo(() => docKet(ketLuu), [ketLuu]);
+  const phienKet = ket && data.focus.find((f) => f.id === ket.id);
+  const viecKet = ket ? taskOfFocus(data.tasks, ket, td) : undefined;
+  /** Chốt số phút rồi đi tiếp. Nghỉ là lúc chiếu cảnh Lên hạng; làm tiếp thì để dành tới lần nghỉ sau. */
+  const chot = (xong: boolean, chieu = false) => {
+    chotKet();
+    if (xong && viecKet) patchTask(viecKet.id, { status: 'done' }, 'Xong');
+    if (chieu && coHang && hang.moi) setCanhHang(hang.b);
+  };
+  const lamTiep = (phut: number): BuocKe => ({
+    chu: `Làm tiếp ${phut} phút`,
+    lam: (xong) => {
+      const r = run;
+      chot(xong);
+      if (r) startWork(phut, phut, phut === r.work ? r.brk : suggestBreak(phut), xong ? { title: '', labelId: '' } : r);
+    },
+  });
+  const nghi: BuocKe = { chu: `Nghỉ ${run?.brk ?? 0} phút`, lam: (xong) => { chot(xong, true); startBreak(); } };
+  const thoi: BuocKe = { chu: tryRun ? 'Dừng ở đây' : 'Thôi', lam: (xong) => { chot(xong); if (run?.ended) finishAll(); else if (run) stop(); } };
+  const nghiTiep: BuocKe = { chu: 'Nghỉ tiếp', lam: (xong) => chot(xong, true) };
+  const buocKet: BuocKe[] = !run
+    ? [{ chu: 'Xong', lam: (xong) => chot(xong) }]
+    : isBrk
+      ? run.ended ? [lamTiep(run.work)] : [nghiTiep, lamTiep(run.work)]
+      : tryRun
+        ? [lamTiep(15), nghi]
+        : run.brk > 0 ? [nghi, lamTiep(run.work)] : [lamTiep(run.work)];
   /* 5 phút cuối: mới cần +5 phút (điện thoại chỉ hiện ô này lúc đó cho gọn) */
   const late = !!run && !ended && !isBrk && !inGrace && !overtime && left <= 5 * 60;
   const weekMin = useMemo(() => {
@@ -518,7 +570,8 @@ export function FocusView() {
     if (captureTask(cap)) setCap('');
   };
 
-  const cls = ['fcv', active ? 'act' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', overtime ? 'over' : '', inGrace ? 'grace' : '', zen ? 'zen' : '', am.prefs.key ? 'snd' : '', !active ? 'idle' : '', ended ? 'end' : '', late ? 'late' : ''].filter(Boolean).join(' ');
+  const hopMo = !!ket && !!phienKet && canhHang === null && !(run && !run.ended && !isBrk);
+  const cls = ['fcv', hopMo || hangMo || canhHang !== null ? 'cohop' : '', active ? 'act' : '', paused ? 'pause' : '', isBrk && active ? 'brk' : '', overtime ? 'over' : '', inGrace ? 'grace' : '', zen ? 'zen' : '', am.prefs.key ? 'snd' : '', !active ? 'idle' : '', ended ? 'end' : '', late ? 'late' : ''].filter(Boolean).join(' ');
   const name = shown.title || 'Tập trung tự do';
   const nameColor = shown.title ? colorOf(shown.labelId) : FREE_COLOR;
   const ctlBtn = (text: string, onClick: () => void, o: { icon?: 'play' | 'pause'; ref?: boolean; disabled?: boolean } = {}) => (
@@ -584,6 +637,12 @@ export function FocusView() {
                     <Icon name="chevR" />
                   </button>
                 </>
+              )}
+              {!dangChay && coHang && (
+                <button type="button" className="fcv-trow go hg-thap" aria-haspopup="dialog" onClick={() => { setOptsOpen(false); setHangMo(true); }}>
+                  <span className="tx">Hạng của bạn: {HANG[hang.b].ten}</span>
+                  <Icon name="chevR" />
+                </button>
               )}
               <TickRow text="Chuông báo khi xong phiên" sub="Cả phiên làm và phiên nghỉ" on={chimeOn} onToggle={toggleChime} />
               <TickRow text="Tự nghỉ sau 10 giây" sub="Hết giờ làm thì tự chuyển sang nghỉ" on={autoBreak} onToggle={toggleAutoBreak} />
@@ -781,6 +840,22 @@ export function FocusView() {
                 <p className="sess-empty">Chưa có phiên nào hôm nay.</p>
               )}
             </BangNho>
+            {coHang && (
+              <button type="button" className="ln hg" aria-haspopup="dialog" onClick={() => setHangMo(true)}>
+                <HuyHieu b={hang.b} co={44} />
+                {hang.moi ? (
+                  <span className="v">Xem hạng mới: {HANG[hang.b].ten}</span>
+                ) : (
+                  <>
+                    <span className="k">
+                      {HANG[hang.b].ten} <Sao n={hang.sao} />
+                    </span>
+                    <span className="v">{conBaoNhieu(hang)}</span>
+                  </>
+                )}
+                <Icon name="chevR" />
+              </button>
+            )}
             {next ? (
               <button type="button" className="ln nx" aria-label={`Tập trung việc tiếp theo: ${next.title}`} aria-disabled={active} onClick={() => pickNext(next)}>
                 <span className="k">Tiếp theo</span>
@@ -822,6 +897,26 @@ export function FocusView() {
           </button>
         </div>
       )}
+
+      {hopMo && (
+        <HopKet
+          key={ket.id}
+          ket={ket}
+          phien={phienKet}
+          data={data}
+          viec={viecKet?.title}
+          tomTat={`Hôm nay ${stats.total}/${goal} phút`}
+          dangNghi={isBrk && !ended ? fmtTimer(left) : undefined}
+          buoc={buocKet}
+          phu={run?.ended ? thoi : undefined}
+          onXemHang={(b, xong) => { chot(xong); setCanhHang(b); }}
+          onDong={() => chot(false)}
+        />
+      )}
+      <Suspense fallback={null}>
+        {canhHang !== null && <LenHang b={canhHang} onXong={() => setCanhHang(null)} />}
+        {hangMo && <TrangHang onDong={() => setHangMo(false)} />}
+      </Suspense>
 
       <Sheet
         open={amOpen}

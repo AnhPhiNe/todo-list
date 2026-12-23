@@ -19,10 +19,12 @@ import {
   WORK_MIN,
   type FocusRun,
 } from '../lib/focus';
+import { cauKeTiep } from '../lib/danhNgon';
+import { PHIEN_TOI_THIEU } from '../lib/hang';
 import { fmtDuration, nowMinutes, today } from '../lib/time';
 import { makeId } from './seed';
 import { useStore } from './store';
-import type { FocusSession, Task } from './types';
+import type { FocusSession, HangSettings, Task } from './types';
 import { workspaceKey } from './workspace';
 
 /** Phiên đang chạy nằm riêng khỏi kho chính: nó là trạng thái tạm, không có Hoàn tác. */
@@ -84,13 +86,14 @@ export function savePrefs(p: { work: number; brk: number; autoBreak?: boolean; c
 }
 
 /** Ghi một phiên đã làm vào lịch sử, có thông báo và Hoàn tác. `endedAt` là mốc kết thúc thật (mili giây). */
-function recordSession(run: FocusRun, minutes: number, endedAt: number, message: (title: string) => string): void {
+function recordSession(run: FocusRun, minutes: number, endedAt: number, message: (title: string) => string, moHop = true): void {
   const lag = Math.max(0, Math.round((Date.now() - endedAt) / 60000));
   const stamp = sessionStamp(today(), nowMinutes() - lag, minutes);
   const title = run.title || 'Tập trung tự do';
+  const id = makeId('f');
   useStore.getState().change(message(title), (d) => {
     const session: FocusSession = {
-      id: makeId('f'),
+      id,
       date: stamp.date,
       start: stamp.start,
       minutes,
@@ -100,7 +103,75 @@ function recordSession(run: FocusRun, minutes: number, endedAt: number, message:
     };
     return { ...d, focus: [...d.focus, session] };
   });
+  if (moHop) luuKet({ id, goc: minutes, title: run.title, taskId: run.taskId, cau: cauKeTiep(), luc: Date.now() });
 }
+
+/** Phiên vừa ghi, còn chờ người dùng xem ở hộp hết phiên. Nằm riêng khỏi kho chính như phiên đang chạy. */
+export interface KetPhien {
+  id: string;
+  /** số phút lúc hết phiên: chỉ sửa bớt, không vượt quá số này */
+  goc: number;
+  title: string;
+  taskId?: string;
+  /** câu danh ngôn đi kèm */
+  cau: number;
+  luc: number;
+}
+const KET_KEY = 'nhip-focus-ket';
+/** Quá lâu thì thôi, đừng bật hộp của phiên hôm qua. */
+const KET_HAN = 3 * 3600_000;
+
+export const ketRaw = (): string | null => {
+  try {
+    return localStorage.getItem(workspaceKey(KET_KEY));
+  } catch {
+    return null;
+  }
+};
+
+export function docKet(raw: string | null, now = Date.now()): KetPhien | null {
+  try {
+    const o = JSON.parse(raw ?? 'null') as KetPhien | null;
+    if (!o || typeof o.id !== 'string' || typeof o.title !== 'string' || !Number.isInteger(o.goc) || !Number.isInteger(o.cau) || !(now - o.luc < KET_HAN)) return null;
+    return o;
+  } catch {
+    return null;
+  }
+}
+
+function luuKet(ket: KetPhien | null): void {
+  try {
+    if (ket) localStorage.setItem(workspaceKey(KET_KEY), JSON.stringify(ket));
+    else localStorage.removeItem(workspaceKey(KET_KEY));
+  } catch {
+    /* không lưu được thì chỉ mất hộp hết phiên, phiên vẫn đã ghi */
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(RUN_EVENT));
+}
+
+/** Người dùng đã chọn bước tiếp theo: chốt số phút, từ đây không sửa nữa. */
+export const chotKet = (): void => {
+  if (ketRaw() !== null) luuKet(null);
+};
+
+export const BOT_BUOC = 5;
+
+/** Bớt giờ của phiên vừa xong: thấp nhất 5 phút, cao nhất bằng số phút lúc hết phiên. */
+export function suaGioPhien(ket: KetPhien, phut: number): void {
+  const minutes = Math.min(ket.goc, Math.max(Math.min(BOT_BUOC, ket.goc), Math.round(phut)));
+  useStore.setState((s) => ({ data: { ...s.data, focus: s.data.focus.map((f) => (f.id === ket.id ? { ...f, minutes } : f)) } }));
+}
+
+function ghiHang(patch: HangSettings): void {
+  useStore.setState((s) => ({ data: { ...s.data, settings: { ...s.data.settings, hang: { ...s.data.settings.hang, ...patch } } } }));
+}
+
+/** Đã chiếu cảnh Lên hạng: từ đây không tụt dưới hạng này. */
+export function nhoHang(b: number): void {
+  if (b > (useStore.getState().data.settings.hang?.cao ?? 0)) ghiHang({ cao: b });
+}
+
+export const batHang = (bat: boolean): void => ghiHang({ tat: !bat });
 
 /**
  * Hết giờ một giai đoạn (hoặc chạm trần 5g đếm dư flow).
@@ -204,6 +275,7 @@ export function stopRun(run: FocusRun, now: number = Date.now()): number {
   if (minutes >= 1) {
     recordSession(cur, minutes, endAt, (t) =>
       done ? `Xong ${fmtDuration(minutes)} cho “${t}”. Đã ghi vào hôm nay.` : `Đã dừng sớm sau ${fmtDuration(minutes)} và lưu vào hôm nay.`,
+      done || minutes >= PHIEN_TOI_THIEU,
     );
     return minutes;
   }

@@ -1,3 +1,5 @@
+import { hangBat } from '../lib/hang';
+import { batHang } from '../store/focus';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { CANH_LIST, isCanh } from '../lib/canh';
@@ -287,6 +289,10 @@ export function SettingsContent({
             }))
           } />
           <p className="st-note">Vòng tiến độ ở Tập trung và Nhìn lại tính theo mục tiêu này.</p>
+        </div>
+        <div className="st-row">
+          <div className="st-t"><b>Hiện hạng tập trung</b><small>Huy hiệu và sao ở trang Tập trung, tính từ số giờ bạn đã tập trung.</small></div>
+          <Switch on={hangBat(data)} label="Hiện hạng tập trung" onChange={() => batHang(!hangBat(data))} />
         </div>
       </>
     ),
