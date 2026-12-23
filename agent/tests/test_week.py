@@ -38,6 +38,15 @@ def test_xep_lai_hom_nay_tranh_khoang_ban_moi(snap):
     assert "t2" not in by_id(result)
 
 
+def test_dang_tre_thi_viec_gap_chua_co_gio_khong_chiem_cho_viec_bi_tre(snap):
+    cx = Ctx(snap=snap)
+    args = {"date_from": T, "date_to": T, "period": "chieu", "late_minutes": 60, "task_ids": ["t1", "t20", "t21"]}
+    result = run_tool(cx, "propose_week_plan", args)
+    assert snap.tasks and next(t for t in snap.tasks if t.id == "t1").urgent
+    assert set(by_id(result)) == {"t20", "t21"}
+    assert [u["id"] for u in result["unplaced"]] == ["t1"]
+
+
 def test_bao_ban_hom_nay_van_xep_duoc_viec_chua_co_gio(snap):
     cx = Ctx(snap=snap)
     result = run_tool(cx, "propose_week_plan", {"date_from": T, "date_to": T, "task_ids": ["t2"], "busy_today": [900, 975]})

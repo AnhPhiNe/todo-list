@@ -7,7 +7,7 @@ Nhánh `fix/agent-v39`, tách từ `fce47e3`. Chưa đẩy lên mạng, chưa g�
 - Ba lỗi trong báo cáo Trợ lý đã sửa từ gốc, và xóa được nhiều việc trong một lượt.
 - Rà soát toàn bộ 20 công cụ tìm thêm nhiều ca biên. Lỗi rõ và nhỏ đã sửa kèm test; mục đổi quy tắc nằm ở phần 5, đã chọn và làm trong bản v40.
 - Trên 42 ca soạn cho các lỗi này: đúng 21 ca trước khi sửa, 39 ca sau khi sửa. Bộ lõi: 165/166.
-- Tổng tiền AI: khoảng 0,44 USD trên trần 0,5 USD (0,154 USD cho v39).
+- Tổng tiền AI: khoảng 0,48 USD trên trần 0,5 USD (0,154 USD cho v39; v40 phần còn lại).
 
 ## 2. Số đo
 
@@ -165,9 +165,9 @@ Số đo v40 (AI thật, `gpt-6-luna` high):
 | Bộ lõi | 165/166 | 163/165, một ca không chấm được vì giới hạn tốc độ |
 
 - Ba ca đổi đáp án đúng vì đổi quy tắc (Q04, WN15, XN07), nên không so thẳng từng ca. 16 ca được dùng để chỉnh câu chữ: trước khi chỉnh xong, chạy lặp đạt 28/32.
-- Bộ lõi trượt TEN02 (hỏi lại) và L01 (việc chưa có giờ chen chỗ khi báo trễ). L01 do chính thay đổi của v40, đã sửa kèm test sau lần đo; chưa đo lại bằng AI.
+- Bộ lõi trượt TEN02 (hỏi lại) và L01 (việc chưa có giờ chen chỗ khi báo trễ). L01 có sẵn từ v39: khi báo trễ, việc gấp chưa có giờ được xếp trước và chiếm chỗ của việc bị trễ. Đã sửa để việc đã có giờ xếp trước, kèm test; đo lại đúng 10/10 (trước khi sửa 3/5), hai nhóm kế hoạch đúng 10/10. TEN02 chạy lặp đúng 5/5. Cả bộ lõi chưa chạy lại sau chỗ sửa này.
 - Ca xóa hai việc viết không dấu (XN02) có lúc sót một việc: v39 đúng 15/16, v40 đúng 14/16 lần lặp.
-- Tổng tiền AI của cả nhánh: khoảng 0,44 USD trên trần 0,5 USD.
+- Tổng tiền AI của cả nhánh: khoảng 0,48 USD trên trần 0,5 USD.
 
 ## 6. Vì sao loại lỗi này dễ lặp lại, và cách chặn
 
@@ -183,7 +183,7 @@ Chưa làm: gộp hai bản quy tắc lịch về một nơi. Đây là refactor
 
 ## 7. Kiểm tra và lưu ý khi đưa lên
 
-- Bản v40: pytest 1.027 ca qua, ruff sạch, `npx tsc -b` sạch, vitest 1.488 ca qua, 2 ca bỏ qua như trước.
+- Bản v40: pytest 1.028 ca qua, ruff sạch, `npx tsc -b` sạch, vitest 1.488 ca qua, 2 ca bỏ qua như trước.
 - Đưa app lên trước hoặc cùng lúc với Trợ lý. App cũ gặp Trợ lý mới vẫn chạy, nhưng chỉ xóa được từng việc.
 - Thẻ đang chờ duyệt từ bản app cũ sẽ báo "dữ liệu đã đổi" một lần sau khi cập nhật; hỏi lại là được.
 - Khi chạy bộ đo có vài dòng cảnh báo `async generator already executing` của thư viện mạng lúc dọn bộ nhớ. Nhiều khả năng do OpenAI ngắt luồng khi chạm giới hạn token mỗi phút (bộ đo chạy nhiều ca cùng lúc); dòng này hiện cùng lúc với các lỗi ngắt luồng.

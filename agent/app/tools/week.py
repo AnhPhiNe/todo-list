@@ -353,7 +353,17 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
 
     after = {t.id: edited_task(t, draft_changes(edits.get(t.id))) for t in tasks}
     tasks = [after[t.id] for t in tasks]
-    tasks.sort(key=lambda t: (0 if t.urgent else 1, t.due or "9999-12-31", t.date or "", t.start or 0, -t.duration))
+    # Đang trễ: các việc đã có giờ được dời trước, việc chưa có giờ (kể cả việc gấp) chỉ lấy chỗ còn lại.
+    tasks.sort(
+        key=lambda t: (
+            bool(a.late_minutes) and not is_timed(t),
+            0 if t.urgent else 1,
+            t.due or "9999-12-31",
+            t.date or "",
+            t.start or 0,
+            -t.duration,
+        )
+    )
     fixed = PERIODS[a.period] if a.period else None
     gw = golden_window(ctx) if a.use_golden else None
 

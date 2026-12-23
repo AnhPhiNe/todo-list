@@ -119,7 +119,7 @@ Chấm bằng luật để lặp lại được, dùng dữ liệu mẫu chung v
 - Chi phí khoảng 0,0006 USD mỗi lượt khi bộ nhớ đệm đã ấm (đo ở v32), khoảng 0,0015 USD khi đệm còn nguội (14 ca, v36, 22/12/2026). Lúc ít người dùng thì gần con số sau.
 - v40 đổi đáp án đúng của ba ca vì đổi quy tắc: Q04 (lõi) và WN15 ("thứ X tuần sau" nói vào Chủ nhật: chọn ngày theo Lịch và nêu ngày kia, trước đây phải hỏi), XN07 ("xóa hết việc hôm nay": đề xuất cả loạt, trước đây từ chối). Điểm v40 và v39 vì vậy không so thẳng từng ca được.
 - 16 ca v40 được dùng để chỉnh câu chữ. Lần chạy lặp 2 trước khi chỉnh xong đạt 28/32. Khi nói trống không về một việc có tên gần giống ("tối thứ 5 mình khám răng nhé"), Trợ lý vẫn có lúc thêm việc mới hoặc hỏi lại.
-- Bộ lõi v40: một ca không chấm được vì chạm giới hạn token mỗi phút của OpenAI. Hai ca trượt: TEN02 (hỏi lại thay vì đề xuất) và L01 (báo trễ, một việc chưa có giờ chen mất chỗ). Phần mã gây ra L01 đã sửa kèm test, chưa đo lại bằng AI.
+- Bộ lõi v40: một ca không chấm được vì chạm giới hạn token mỗi phút của OpenAI. Hai ca trượt: TEN02 (hỏi lại thay vì đề xuất) và L01 (báo trễ, một việc chưa có giờ chen mất chỗ). Lỗi L01 có sẵn từ v39, đã sửa kèm test; đo lại riêng ca này đúng 10/10. TEN02 chạy lặp đúng 5/5. Cả bộ lõi chưa chạy lại sau chỗ sửa đó.
 - **Lời nhắc hiện tại là v40.** Tập phát triển và tập giữ riêng chưa chạy lại từ v33; yêu cầu dài chưa chạy lại từ v37.
 
 Số đo và bài học của các bản trước, chủ yếu với gpt-6.1-terra, ở [EVAL_HISTORY.md](EVAL_HISTORY.md). Thay đổi của từng bản lời nhắc ở [PROMPT_HISTORY.md](PROMPT_HISTORY.md).
