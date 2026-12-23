@@ -71,3 +71,7 @@
 @keyframes amRoi{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{transform:translate(-26vw,92vh) rotate(560deg);opacity:0}}
 .am-gon{position:absolute;width:var(--w);aspect-ratio:3.2;margin-left:calc(var(--w)/-2);border-radius:50%;box-shadow:inset 0 0 0 1.5px #e4f0ffb0;animation:amGon 2.6s ease-out 2 both}
 @keyframes amGon{0%{transform:scale(.1);opacity:0}15%{opacity:1}100%{transform:scale(1);opacity:0}}
+
+/* Máy rất yếu (lib/mayYeu.ts): các chuyển động lặp chỉ chạy một lượt rồi nghỉ, bỏ kính mờ. Vịt đang nghĩ vẫn động để biết Trợ lý đang làm. */
+:root[data-may=yeu] :not(.think,.think *){animation-iteration-count:1!important}
+:root[data-may=yeu] *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}

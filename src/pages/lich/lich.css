@@ -48,7 +48,7 @@
 /* ---------- thân ---------- */
 .calBody{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:18px;align-items:start}
 .calBody.withTray{grid-template-columns:minmax(0,1fr) 320px}
-.calGrid{min-width:0;padding:14px 14px 8px 4px;border-radius:20px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -40px #000;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.calGrid{min-width:0;padding:14px 14px 8px 4px;border-radius:20px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 60px -40px #000;}
 .calGrid.isMonth{padding:14px}
 .gHead{display:grid;grid-template-columns:56px repeat(var(--n,7),minmax(0,1fr));padding:0 0 10px}
 .n1{--n:1}.n3{--n:3}.n7{--n:7}
@@ -201,7 +201,7 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 
 /* ---------- cột phải ---------- */
 .lcTray{position:sticky;top:0}
-.lcTray .card{max-height:calc(100svh - 60px);display:flex;flex-direction:column;padding:16px 14px;border-radius:20px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.lcTray .card{max-height:calc(100svh - 60px);display:flex;flex-direction:column;padding:16px 14px;border-radius:20px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge);}
 .lcTray h2{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;font:400 22px/1.3 var(--serif);color:var(--ink)}
 .lcTray h2 small{font:400 13px var(--sans);color:var(--dim)}
 .lcTray .quiet{margin:0 0 10px;font-size:13px;color:var(--dim)}
@@ -219,7 +219,7 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 
 /* ---------- thanh Hoàn tác ---------- */
 .calStatus{position:fixed;left:calc(50% + 118px);bottom:24px;transform:translateX(-50%);z-index:40;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
-.undoBar{pointer-events:auto;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 16px;border-radius:14px;font-size:14px;animation:lcRise .25s ease-out;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge),0 20px 40px -18px #000;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:var(--ink)}
+.undoBar{pointer-events:auto;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 16px;border-radius:14px;font-size:14px;animation:lcRise .25s ease-out;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge),0 20px 40px -18px #000;color:var(--ink)}
 .undoBar .ub-t{display:flex;align-items:center;gap:10px;margin-right:6px;line-height:1.35;min-width:0}
 .undoBar .ub-t svg.i{width:17px;height:17px;color:#9be8c0}
 .undoBar.warn .ub-t svg.i{color:var(--coral)}

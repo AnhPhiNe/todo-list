@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { canhGhiDe, hieuUngCuaSettings, isCanh, type Canh } from '../../lib/canh';
+import { canhGhiDe, isCanh, type Canh } from '../../lib/canh';
 import { gioCanh, trang } from '../../lib/ho';
+import { haBac, useHieuUng, useMay } from '../../lib/mayYeu';
 import { useClock } from '../../lib/useClock';
 import { useStore } from '../../store/store';
 import { useAnyDialogOpen } from '../useDialogFocus';
@@ -38,7 +39,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
   const ho = useRef<Ho | null>(null);
   const { today, now } = useClock();
   const settings = useStore((s) => s.data.settings);
-  const level = hieuUngCuaSettings(settings);
+  const level = useHieuUng();
   const feed = useHoFeed((s) => s.feed);
   const dialog = useAnyDialogOpen() || an;
   const [can, setCan] = useState(!an);
@@ -69,6 +70,10 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
           },
           pha: trang(today).pha,
           onFrame: (hits, more, xong) => hoBus.onFrame?.(hits, more, xong),
+          kem: useMay.getState().bac > 0,
+          onCham: (bac) => {
+            if (haBac(bac) && bac === 2) useStore.getState().say('Máy đang chậm nên hồ đứng yên. Bật lại ở nút Đổi cảnh.');
+          },
           onReady: () => setSan(true),
           onLost: () => {
             setSan(false);

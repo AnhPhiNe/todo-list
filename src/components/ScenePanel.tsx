@@ -1,12 +1,26 @@
 import { Sheet } from '../ui';
 import { Icon } from './Icon';
-import { CANH_LIST, type Canh, type CanhChon } from '../lib/canh';
+import { CANH_LIST, type Canh, type CanhChon, type HieuUng } from '../lib/canh';
+import { chonTay, useHieuUng, useMay } from '../lib/mayYeu';
 import { useStore } from '../store/store';
 import './scene-panel.css';
+
+const MUC: { key: HieuUng; ten: string; toast: string }[] = [
+  { key: 'full', ten: 'Đầy đủ', toast: 'Hồ chuyển động đầy đủ' },
+  { key: 'light', ten: 'Nhẹ', toast: 'Hồ chuyển động nhẹ' },
+  { key: 'off', ten: 'Đứng yên', toast: 'Hồ đứng yên' },
+];
 
 /** Bảng chọn cảnh: 5 cảnh có ảnh nhỏ, và "Tự động theo giờ". Chọn xong đóng ngay. Điện thoại có thêm nút Ngắm cảnh (`onNgam`). */
 export function ScenePanel({ open, onClose, current, chosen, onNgam }: { open: boolean; onClose: () => void; current: Canh; chosen: CanhChon; onNgam?: () => void }) {
   const change = useStore((s) => s.change);
+  const muc = useHieuUng();
+  const bac = useMay((s) => s.bac);
+  const doiMuc = (m: (typeof MUC)[number]) => {
+    if (m.key === muc) return;
+    chonTay(m.key);
+    change(m.toast, (d) => ({ ...d, settings: { ...d.settings, hieuUng: m.key } }));
+  };
   const pick = (v: CanhChon) => {
     if (v !== chosen) change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, canh: v } }));
     onClose();
@@ -31,6 +45,17 @@ export function ScenePanel({ open, onClose, current, chosen, onNgam }: { open: b
         </button>
       </div>
       <p className="sp-p sp-s">Đang hiện: {CANH_LIST.find((c) => c.key === current)?.ten}.</p>
+      <div className="sp-muc" role="group" aria-label="Chuyển động của hồ">
+        <b>Chuyển động của hồ</b>
+        <div>
+          {MUC.map((m) => (
+            <button key={m.key} type="button" aria-pressed={muc === m.key} onClick={() => doiMuc(m)}>
+              {m.ten}
+            </button>
+          ))}
+        </div>
+        {bac > 0 && <small>Máy đang chậm nên Nhịp đã tự giảm. Chọn mức khác nếu bạn muốn.</small>}
+      </div>
       {onNgam && (
         <button
           type="button"

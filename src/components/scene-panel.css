@@ -27,3 +27,10 @@
 .sp-ngam:active{background:#ffffff26}
 @media (max-width:900px){.hn-scenes{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-s{margin-bottom:0}.u-sheet-b>.sp-ngam{margin-top:10px}}
 @media (max-width:360px){.hn-scene{min-height:54px;gap:7px;padding-right:4px;font-size:14px}.hn-scene img,.hn-auto>i{width:34px;height:36px}.hn-scene>svg.i{left:25px}.sp-s{display:none}}
+/* mức chuyển động của hồ */
+.sp-muc{margin-top:16px;color:#fff}
+.sp-muc>b{display:block;font:650 15px var(--sans)}
+.sp-muc>div{display:flex;gap:20px}
+.sp-muc button{min-height:44px;padding:0;border:0;background:none;color:#fff;font:600 15px var(--sans);cursor:pointer}
+.sp-muc button[aria-pressed=true]{color:var(--acc);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
+.sp-muc small{display:block;font:500 14px/1.45 var(--sans)}

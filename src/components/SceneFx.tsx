@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { hieuUngCuaSettings, type Canh, type HieuUng } from '../lib/canh';
+import type { Canh, HieuUng } from '../lib/canh';
+import { useHieuUng } from '../lib/mayYeu';
 import { useStore } from '../store/store';
 
 /**
@@ -62,7 +63,7 @@ const ALL_POINTS = makePoints();
 
 export function SceneFx({ canh, variant }: { canh: Canh; variant: FxVariant }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const level = hieuUngCuaSettings(useStore((s) => s.data.settings));
+  const level = useHieuUng();
   const frac = fxFraction(variant, level);
   // đàn chim chỉ 6 nét vẽ nên vẫn bay ở mức light
   const birds = variant === 'today';

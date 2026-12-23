@@ -9,6 +9,7 @@ import { preventIosInputZoom } from './lib/iosInputZoom';
 import { registerServiceWorker } from './lib/pwa';
 import { ganAnMung } from './ui/anMung';
 import { ganHieuUng } from './ui/hieuUng';
+import { ganMayYeu } from './lib/mayYeu';
 import { applyResetParam } from './store/store';
 import './styles/khung.css';
 import './styles/canh.css';
@@ -24,6 +25,7 @@ preventIosInputZoom();
 registerServiceWorker();
 initInstallPrompt();
 ganHieuUng();
+ganMayYeu();
 ganAnMung();
 
 createRoot(document.getElementById('root')!).render(

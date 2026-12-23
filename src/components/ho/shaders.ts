@@ -7,8 +7,14 @@ vec4 cel(float col,vec2 t,float lit,float l){t=clamp(t,.008,.992);bool v=col>5.5
   else{a=textureLod(uS,u,l).rgb;r=textureLod(uS,u+vec2(0.,.25),l).rgb;n=textureLod(uS,u+vec2(0.,.5),l).rgb;al=textureLod(uS,u+vec2(0.,.75),l).r;}
   n*=n;vec3 L=a*a*uAmb+r*r*uSunC+n/(n+.27)*vec3(1.62,.98,.50)*lit;return vec4(sqrt(L/(1.+.18*L)),smoothstep(.18,.82,al));}
 vec4 spr(float col,vec2 t,float lit,float l){if(col<4.99){float f=floor(col),w=col-f;if(w>.02){vec4 A=cel(f,t,lit,l),B=cel(f+1.,t,lit,l);w=smoothstep(0.,1.,w);float al=mix(A.a,B.a,w);return vec4(mix(A.rgb*A.a,B.rgb*B.a,w)/max(al,.001),al);}}return cel(col,t,lit,l);}
-vec3 post(vec3 c,vec2 uv){c=mix(c,c*vec3(.30,.27,.42),uDim*mix(smoothstep(uDimX,0.,uv.x)*(1.-.35*smoothstep(.55,1.,uv.y)),smoothstep(uDimX,uDimX*.35,uv.y),uNar));
+`;
+/** lớp dịu sau chữ và tối dần ở mép màn hình */
+const POST = `vec3 post(vec3 c,vec2 uv){c=mix(c,c*vec3(.30,.27,.42),uDim*mix(smoothstep(uDimX,0.,uv.x)*(1.-.35*smoothstep(.55,1.,uv.y)),smoothstep(uDimX,uDimX*.35,uv.y),uNar));
   c*=1.-.48*pow(length((uv-.5)*vec2(.9,1.05)),2.4);return mix(c,c*vec3(.42,.42,.56),smoothstep(mix(.86,.70,uNar),mix(1.,.88,uNar),uv.y)*mix(.45,.66,uNar));}`;
+
+const NHIEU = `float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}`;
 
 export const FULL = `#version 300 es
 void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`;
@@ -24,14 +30,13 @@ out vec4 o;
 vec3 cua(vec3 c,vec2 p,vec4 r,float t){vec2 q=abs(p-r.xy)-r.zw;float g=length(max(q,0.));float am=smoothstep(.02,.30,c.r-c.b);
   float kinh=smoothstep(.9,-.4,max(q.x,q.y));vec3 l=vec3(dot(c,vec3(.3,.59,.11)));c=mix(c,l*vec3(.20,.25,.42)+vec3(.015,.02,.05),t*kinh*am);
   return mix(c,mix(l,c,.55)*vec3(.62,.62,.78),t*(1.-kinh)*exp(-g*g/70.)*.8);}
-float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
-float fb(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}
+${NHIEU}
 vec3 M1(vec2 a){return textureLod(uM,vec2(a.x,clamp(a.y,0.,.996)*.5),0.).rgb;}
 vec3 M2(vec2 a,float l){return textureLod(uM,vec2(a.x,clamp(a.y,.004,1.)*.5+.5),l).rgb;}
 vec3 sc(vec2 a,float l){float d=abs(a.y-.56)*.84;float k=smoothstep(0.,1.,clamp(uMix*1.48-d*.6,0.,1.));
   return mix(textureLod(uA,a,l).rgb,textureLod(uB,a,l).rgb,k);}
 ${CHUNG}
+${POST}
 void main(){
   vec2 px=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uDpr; vec2 sz=uRes/uDpr; vec2 uv=px/sz;
   vec2 a=(px-uMap.xy)/uMap.zw; float low=max(a.y-.992,0.); if(a.y>.992)a.y=1.984-a.y;
@@ -60,12 +65,10 @@ void main(){
   if(sky>.01){vec2 q=s*k;
     if(uNight>.01){vec2 g=q*46.,i=floor(g),f=fract(g)-.5;float r=h1(i);float st=step(.90,r)*smoothstep(.10,.0,length(f-(vec2(h1(i+3.),h1(i+7.))-.5)*.7));
       c+=sky*uNight*st*(.55+.45*sin(uT*(.6+r*2.)+r*90.))*smoothstep(.46,.12,s.y)*vec3(1.,.95,.86)*(.5+fract(r*31.));}
-    if(uSun.w>.001){float r=length(q-uSun.xy*k)/uSun.z;float disc=smoothstep(1.03,.96,r);vec3 sc2=mix(vec3(1.,.95,.68),vec3(1.,.98,.88),uDay);
-      c+=sky*uSun.w*vec3(1.,.62,.30)*(.24*exp(-r*.55)+.16*exp(-r*.18))*(1.-uDay*.45);c=mix(c,sc2,disc*sky*uSun.w);}
-    if(uMoon.w>.001){vec2 v=(q-uMoon.xy*k)/uMoon.z;float cs=.94,sn=.34;v=vec2(v.x*cs-v.y*sn,v.x*sn+v.y*cs);float r=length(v);
-      float full=.5-.5*cos(uPhase);c+=sky*uMoon.w*vec3(.62,.70,1.)*(.30*exp(-r*.75)+.13*exp(-r*.22))*(.35+.65*full);
-      if(r<1.04){float zz=sqrt(max(0.,1.-r*r));float li=smoothstep(-.06,.22,v.x*sin(uPhase)-zz*cos(uPhase));float cr=fb(v*2.1+4.)*.6+fb(v*4.6)*.4;
-        vec3 mc=mix(vec3(.80,.80,.86),vec3(1.,.97,.88),smoothstep(.34,.62,cr))*(.80+.20*zz);float al=smoothstep(1.03,.97,r)*sky*uMoon.w;c=mix(c,mc,al*li);c+=vec3(.05,.06,.10)*al*(1.-li);}}
+    if(uSun.w>.001){float r=length(q-uSun.xy*k)/uSun.z;
+      c+=sky*uSun.w*vec3(1.,.62,.30)*(.24*exp(-r*.55)+.16*exp(-r*.18))*(1.-uDay*.45);}
+    if(uMoon.w>.001){float r=length(q-uMoon.xy*k)/uMoon.z;
+      float full=.5-.5*cos(uPhase);c+=sky*uMoon.w*vec3(.62,.70,1.)*(.30*exp(-r*.75)+.13*exp(-r*.22))*(.35+.65*full);}
   }
   /* cửa sổ căn nhà sáng dần theo việc đã xong */
   if(uCua.x+uCua.y+uCua.z>.004){vec2 q=s*vec2(1600.,1001.);if(q.x>1300.&&q.x<1470.&&q.y>585.&&q.y<655.){
@@ -90,10 +93,41 @@ void main(){
   c+=(h1(gl_FragCoord.xy+fract(uT))-.5)/180.; o=vec4(c,1.);
 }`;
 
+/* Nước và trời lấy từ tấm cảnh (30 hình/giây). Nhà, cây, núi, cầu đứng yên nên lấy nét thẳng từ tranh ở đúng độ nét màn hình:
+ * màu = tấm cảnh × (tranh nét / tranh mờ cùng chỗ), nhờ vậy vẫn giữ đủ ánh đèn, sương, cửa sổ, lớp dịu của tấm cảnh.
+ * NET tính sẵn tỉ số đó vào một tấm (chia 4), chỉ tính lại khi cảnh dịch chuyển hay đổi màu; độ trong = 1 ở chỗ đứng yên. */
+export const NET = `#version 300 es
+precision highp float;uniform sampler2D uA,uB,uM;uniform vec2 uOut,uPar,uPar0;uniform float uDpr,uLod,uLod0,uMix;uniform vec4 uMap;out vec4 o;
+vec3 M1(vec2 a){return textureLod(uM,vec2(a.x,clamp(a.y,0.,.996)*.5),0.).rgb;}
+vec2 M2(vec2 a){return textureLod(uM,vec2(a.x,clamp(a.y,.004,1.)*.5+.5),0.).rg;}
+/* phóng tranh bằng Catmull-Rom (5 lần đọc): nét hơn hẳn phóng thường */
+vec3 cr(sampler2D t,vec2 a){vec2 z=vec2(textureSize(t,0)),p=a*z,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=(c+w2/w)/z,l=(c-1.)/z,h=(c+2.)/z;
+  vec4 r=vec4(textureLod(t,vec2(m.x,l.y),0.).rgb,1.)*(w.x*w0.y)+vec4(textureLod(t,vec2(l.x,m.y),0.).rgb,1.)*(w0.x*w.y)+vec4(textureLod(t,m,0.).rgb,1.)*(w.x*w.y)+vec4(textureLod(t,vec2(h.x,m.y),0.).rgb,1.)*(w3.x*w.y)+vec4(textureLod(t,vec2(m.x,h.y),0.).rgb,1.)*(w.x*w3.y);return max(r.rgb/r.a,0.);}
+vec3 net(sampler2D t,vec2 a){return uLod>.05?textureLod(t,a,uLod).rgb:cr(t,a);}
+void main(){vec2 v=gl_FragCoord.xy/uOut,uv=vec2(v.x,1.-v.y),a=(uv*uOut/uDpr-uMap.xy)/uMap.zw;
+  float d=M1(a).r;d=M1(a+uPar*(d-.12)).r;vec2 b=a+uPar*(d-.12),b0=a+uPar0*(d-.12),m2=M2(b);float nuoc=M1(b).g*(1.-m2.x);
+  float dat=(1.-smoothstep(.975,.99,a.y))*(1.-smoothstep(.02,.35,nuoc))*(1.-smoothstep(.1,.9,m2.y)*(1.-smoothstep(.36,.45,b.y)));
+  vec3 r=vec3(1.);
+  if(dat>.001){float k=smoothstep(0.,1.,clamp(uMix*1.48-abs(b.y-.56)*.504,0.,1.)),l=uLod0+.6;vec3 n=vec3(0),g=vec3(0);
+    if(k<.999){n+=net(uA,b)*(1.-k);g+=textureLod(uA,b0,l).rgb*(1.-k);}if(k>.001){n+=net(uB,b)*k;g+=textureLod(uB,b0,l).rgb*k;}
+    r=mix(r,clamp((n+.012)/(g+.012),0.,4.),dat);}
+  o=vec4(r*.25,step(.5,dat));}`;
+
+/* Đưa lên màn: hòa hai tấm cảnh, nhân tấm nét, rồi vẽ đĩa mặt trời, trăng (quầng sáng đã có trong tấm cảnh). */
 export const MAN = `#version 300 es
-precision highp float;uniform sampler2D uT0,uT1;uniform vec2 uOut,uIn;uniform float uHoa;uniform vec4 uK0,uK1;out vec4 o;
-void main(){vec2 v=gl_FragCoord.xy/uOut,u=v*uK0.xy+uK0.zw,p=1./uIn;vec3 c=texture(uT0,u).rgb;vec3 b=texture(uT0,u+vec2(p.x,0.)).rgb+texture(uT0,u-vec2(p.x,0.)).rgb+texture(uT0,u+vec2(0.,p.y)).rgb+texture(uT0,u-vec2(0.,p.y)).rgb;
-  vec3 m=uHoa<.999?mix(texture(uT1,v*uK1.xy+uK1.zw).rgb,c,uHoa):c;o=vec4(clamp(m+(c-b*.25)*.35,0.,1.),1.);}`;
+precision highp float;uniform sampler2D uT0,uT1,uN0,uM;uniform vec2 uOut,uPar;uniform float uHoa,uDpr,uDay,uPhase,uDim,uDimX,uNar;uniform vec4 uK0,uK1,uMap,uSun,uMoon;out vec4 o;
+${POST}
+${NHIEU}
+void main(){vec2 v=gl_FragCoord.xy/uOut;vec3 m=texture(uT0,v*uK0.xy+uK0.zw).rgb;vec4 r=texelFetch(uN0,ivec2(gl_FragCoord.xy),0);
+  if(uHoa<.999&&r.a<.5)m=mix(texture(uT1,v*uK1.xy+uK1.zw).rgb,m,uHoa);
+  m*=r.rgb*4.;
+  if(uSun.w+uMoon.w>.001){vec2 uv=vec2(v.x,1.-v.y),b=(uv*uOut/uDpr-uMap.xy)/uMap.zw-uPar*.12,k=vec2(1.6,1.);
+    float r0=length((b-uSun.xy)*k)/uSun.z;vec2 q=(b-uMoon.xy)*k/uMoon.z;float r1=length(q);
+    if((r0<1.03&&uSun.w>.001)||(r1<1.03&&uMoon.w>.001)){float sky=textureLod(uM,vec2(b.x,b.y*.5+.5),0.).g;
+      m=mix(m,post(mix(vec3(1.,.95,.68),vec3(1.,.98,.88),uDay),uv),smoothstep(1.02,.98,r0)*sky*uSun.w);
+      if(r1<1.03){q=vec2(q.x*.94-q.y*.34,q.x*.34+q.y*.94);float zz=sqrt(max(0.,1.-r1*r1)),li=smoothstep(-.06,.22,q.x*sin(uPhase)-zz*cos(uPhase)),n=fb(q*2.1+4.)*.6+fb(q*4.6)*.4;
+        vec3 mc=mix(vec3(.80,.80,.86),vec3(1.,.97,.88),smoothstep(.30,.66,n))*(.80+.20*zz);float al=smoothstep(1.02,.98,r1)*sky*uMoon.w;m=mix(m,post(mc,uv),al*li)+vec3(.05,.06,.10)*al*(1.-li);}}}
+  o=vec4(m,1.);}`;
 
 /* Cành hoa: lớp riêng (hoa.webp, tách bằng scripts/gen_canh_hoa.py), vẽ đúng độ nét màn hình và đổi màu theo cảnh.
  * Gốc cành ở mép phải đứng yên, càng ra ngọn càng đưa nhiều; mỗi nhánh lệch nhịp nhau một chút. uCA, uCB: ma trận màu của hai cảnh đang hòa vào nhau. */
@@ -106,6 +140,7 @@ export const HOA_F = `#version 300 es
 precision highp float;
 uniform vec4 uMap;uniform vec2 uPar,uCss;uniform float uDpr,uT,uGust,uMix,uDim,uDimX,uNar;uniform vec3 uAmb,uSunC;uniform sampler2D uS,uV,uT1;uniform mat4x3 uCA,uCB;in vec2 vA;out vec4 o;
 ${CHUNG}
+${POST}
 void main(){vec2 b=vA+uPar*.30;vec2 g=vec2((1.-b.x)*1.6,b.y-.12);float w=smoothstep(.0,.52,length(g));w*=w;
   float gu=.55+.45*sin(uT*.23+b.x*2.)+uGust,f=b.x*7.+b.y*11.;
   vec2 s=b+w*gu*vec2(sin(uT*.8+b.y*3.)*.0034+sin(uT*1.7+f)*.0011,sin(uT*.95+b.x*4.)*.0040+sin(uT*2.1+f*1.3)*.0010);
@@ -127,6 +162,7 @@ precision highp float;
 uniform vec4 uMap; uniform vec2 uPar,uCss; uniform vec4 uL[30],uP[30];
 uniform float uDpr,uDim,uDimX,uNar;uniform vec3 uAmb,uSunC;uniform sampler2D uM,uS,uV;in vec2 vT;in vec2 vB;flat in vec4 vL,vP;out vec4 o;
 ${CHUNG}
+${POST}
 void main(){vec2 t=vT;if(vP.w<0.)t.x=1.-t.x;float l=clamp(log2(512./(vL.z*uMap.w/1.6*uDpr)),0.,4.);vec4 e=spr(vP.x,t,vL.w,l);
   float bs=base(vP.x);if(vP.x<6.5||vP.x>7.5)e.a*=smoothstep(bs+.022,bs-.004,t.y);
   float fr=textureLod(uM,vec2(vB.x,clamp(vB.y,.004,1.)*.5+.5),0.).r;if(vB.y>.55&&vL.y>.668&&!(vP.x>6.5&&vP.x<7.5))fr=0.;vec2 uv=vec2(gl_FragCoord.x/uDpr,gl_FragCoord.y/uDpr);uv=vec2(uv.x/uCss.x,1.-uv.y/uCss.y);

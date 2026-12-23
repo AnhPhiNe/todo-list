@@ -110,7 +110,7 @@
 .s3 .head .btn .sm,.s3 .tbtn .sm{display:none}
 
 /* ---------- một tấm nền duy nhất: danh sách + chi tiết ---------- */
-.s3 .panel:not(.cols),.s3 .cols>.bgp{border-radius:22px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge)}
+.s3 .panel:not(.cols),.s3 .cols>.bgp{border-radius:22px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}
 .s3 .cols{position:relative}
 .s3 .cols>.bgp{position:absolute;inset:0;pointer-events:none}
 .s3 .cols>.lst,.s3 .cols>.det{position:relative}
@@ -406,7 +406,7 @@
 
 /* khung trang */
 .s3 .head .btn{margin-bottom:2px}
-.s3 .panel:not(.cols){border-radius:22px;background:var(--panel);-webkit-backdrop-filter:blur(26px) saturate(1.2);backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge)}
+.s3 .panel:not(.cols){border-radius:22px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}
 @media (max-width:900px){
   .s3page{padding:6px 14px 120px}
   .s3page>.s3in{max-width:none}
@@ -511,7 +511,7 @@
 @media (min-width:901px){
   .s3 .cols{gap:16px}
   .s3 .cols>.bgp{display:none}
-  .s3 .cols>.lst,.s3 .cols>.det{border-radius:22px;background:var(--panel);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);box-shadow:inset 0 0 0 1px var(--panelEdge)}
+  .s3 .cols>.lst,.s3 .cols>.det{border-radius:22px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}
   .s3 .lst{border-right:0;min-height:0;position:sticky;top:0}
 }
 /* Bước tiếp theo gọn một khối: tên + thời lượng + nút cùng hàng (máy tính), nền nhạt để thành một cụm */

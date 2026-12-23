@@ -4,7 +4,8 @@ import { BatDauStrip } from '../../components/BatDauStrip';
 import { Icon } from '../../components/Icon';
 import { ReplanDialog } from '../../components/ReplanDialog';
 import { TaskForm } from '../../components/task-form/TaskForm';
-import { CANH_LIST, canhGhiDe, canhHienTai, hieuUngCuaSettings, isCanh, type HieuUng } from '../../lib/canh';
+import { CANH_LIST, canhGhiDe, canhHienTai, isCanh, type HieuUng } from '../../lib/canh';
+import { chonTay, useHieuUng } from '../../lib/mayYeu';
 import { cauHo, gioCanh } from '../../lib/ho';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { greetingName } from '../../lib/greetingName';
@@ -65,7 +66,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
   const say = useStore((s) => s.say);
   const name = greetingName(data.settings, useAuth((s) => s.profile));
   const canh = canhGhiDe() ?? canhHienTai(data.settings, m.now);
-  const level = hieuUngCuaSettings(data.settings);
+  const level = useHieuUng();
   const ngam = useTodayUi((s) => s.ngam);
   const setNgam = useTodayUi((s) => s.setNgam);
   const scenePanel = useTodayUi((s) => s.scenePanel);
@@ -223,7 +224,8 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
     if (r === 'error') say('Không bật được tiếng sóng trên thiết bị này.');
   };
   const cycleLevel = () => {
-    const nextLevel = LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length];
+    const nextLevel = LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length]!;
+    chonTay(nextLevel);
     change(LEVEL_TEXT[nextLevel], (d) => ({ ...d, settings: { ...d.settings, hieuUng: nextLevel } }));
   };
 

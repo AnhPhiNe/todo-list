@@ -1,6 +1,6 @@
 import { indexTasks, milestoneDone } from '../lib/goals';
 import { today } from '../lib/time';
-import { hieuUngCuaSettings } from '../lib/canh';
+import { mucThat, useMay } from '../lib/mayYeu';
 import { oTranh } from '../lib/ho';
 import { artBox } from '../components/SceneFx';
 import { useStore } from '../store/store';
@@ -29,7 +29,7 @@ const el = (lop: string, cha: Element, css = '') => {
 /** `so`: số đèn (hoặc chim), tối đa 8. `sau`: bay sau chữ, dùng ở Trợ lý vì chữ phủ kín màn. */
 export function anMung(so: number, { sau = false } = {}) {
   if (so < 1 || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (hieuUngCuaSettings(useStore.getState().data.settings) === 'off') return;
+  if (mucThat(useStore.getState().data.settings, useMay.getState().bac) === 'off') return;
   const canh = document.documentElement.dataset.canh;
   if (!canh) return; // khung ứng dụng chưa dựng xong
   const lop = document.createElement('div');
