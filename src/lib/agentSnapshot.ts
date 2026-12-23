@@ -35,6 +35,8 @@ export interface AgentSnapshot {
   supportsNewLabel?: boolean;
   /** app lưu đúng phạm vi ghi nhớ (thời hạn, nhãn): máy chủ chỉ đề xuất các trường này khi có cờ */
   supportsMemoryScope?: boolean;
+  /** app áp được đề xuất xếp hay dời kèm sửa việc (set_duration, edits) và bỏ giờ kèm sửa: Trợ lý gộp mọi thay đổi của một việc */
+  supportsPlaceEdits?: boolean;
   /** các con số app đang hiển thị (khay Chưa xếp giờ, việc bị lỡ, thói quen, mục tiêu): Trợ lý đọc thay vì tự tính */
   views?: AgentViews;
   omitted?: Record<string, number>;
@@ -199,6 +201,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, me
     supportsSeriesSkip: true,
     supportsNewLabel: true,
     supportsMemoryScope: true,
+    supportsPlaceEdits: true,
     views,
   };
 }

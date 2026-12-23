@@ -13,13 +13,26 @@ remember (ghi nhớ), withdraw (rút đề xuất chưa duyệt), registry (danh
 from ..defaults import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION
 from ..recurrence import default_series_until
 from .base import MAX_DURATION, MAX_FALLBACK, MAX_OPS, SERIES_DEFAULT_WEEKS, Ctx, is_int, valid_date
-from .common import FLAG_KEYS, SERIES_OPS, check_slot, day_load, duplicate_draft, label_args, past_deadline, slot_flags, slot_review
+from .common import (
+    FLAG_KEYS,
+    SERIES_OPS,
+    check_slot,
+    day_load,
+    duplicate_draft,
+    edited_task,
+    label_args,
+    past_deadline,
+    place_changes,
+    placed_minutes,
+    slot_flags,
+    slot_review,
+)
 from .read import match_score
 from .registry import BY_NAME, openai_tool_schemas, run_tool
 from .remember import forget_error, remember_error
 from .review import golden_label
 from .selection import peers, pick_peer_ids, twin_flags
-from .tasks import update_flags, update_task_error
+from .tasks import is_timed, place_changes_error, real_changes, update_flags, update_task_error
 
 __all__ = [
     "BY_NAME",
@@ -37,15 +50,21 @@ __all__ = [
     "day_load",
     "default_series_until",
     "duplicate_draft",
+    "edited_task",
     "forget_error",
     "golden_label",
     "is_int",
+    "is_timed",
     "label_args",
     "match_score",
     "openai_tool_schemas",
     "past_deadline",
     "peers",
     "pick_peer_ids",
+    "place_changes",
+    "place_changes_error",
+    "placed_minutes",
+    "real_changes",
     "twin_flags",
     "remember_error",
     "run_tool",

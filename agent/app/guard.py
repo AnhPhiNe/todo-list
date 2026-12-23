@@ -16,11 +16,17 @@ from .tools import (
     SERIES_OPS,
     Ctx,
     duplicate_draft,
+    edited_task,
     forget_error,
     is_int,
+    is_timed,
     label_args,
     past_deadline,
     pick_peer_ids,
+    place_changes,
+    place_changes_error,
+    placed_minutes,
+    real_changes,
     remember_error,
     run_tool,
     slot_flags,
@@ -55,6 +61,7 @@ class _Checked:
 
 
 SAME_TASK = "hai đề xuất cho cùng một việc"
+NO_EFFECT = "duyệt xong không có gì thay đổi"
 
 
 def _check_series(ctx: Ctx, op: Op, seen: set[str], slots: Slots) -> _Checked:
@@ -93,9 +100,17 @@ def _check_existing(ctx: Ctx, op: Op, seen: set[str]) -> _Checked:
     elif op.type == "move" and moved:
         err = "điều kiện ngày giờ gốc không khớp với việc"
     else:
-        err, flags = slot_flags(
-            ctx, a["date"], a["start"], t.duration, t.id, a.get("user_specified") is True, a.get("task_period"), a.get("dense_ok") is True
-        )
+        changes = place_changes(a)
+        err = place_changes_error(ctx, changes)
+        if not err and is_timed(t) and (t.date, t.start) == (a["date"], a["start"]) and not real_changes(t, changes):
+            err = NO_EFFECT
+        if not err:
+            after = edited_task(t, changes)
+            pinned, period, dense = a.get("user_specified") is True, a.get("task_period"), a.get("dense_ok") is True
+            err, flags = slot_flags(ctx, a["date"], a["start"], after.duration, t.id, pinned, period, dense)
+            # cờ sau hạn, trái điều đã nhớ cũng xét trên việc sau khi sửa
+            if not err:
+                return _Checked(op.model_copy(update={"args": _with_peers(ctx, a, t)}), None, after, t.id, flags)
     if err:
         return _Checked(op, err)
     return _Checked(op.model_copy(update={"args": _with_peers(ctx, a, t)}), None, t, t.id, flags)
@@ -170,8 +185,8 @@ def _flag_placed(snap: Snapshot, c: _Checked, slots: Slots) -> Op:
     day, start = a.get("date"), a.get("start")
     broken = None
     if day and start is not None:
-        slots[op.id] = {(day, start, a["duration"])}
-        broken = memory.violation(snap.memories, day, start, a.get("duration") or 0, t.label_id if t else a.get("label_id"))
+        slots[op.id] = {(day, start, placed_minutes(a))}
+        broken = memory.violation(snap.memories, day, start, placed_minutes(a), t.label_id if t else a.get("label_id"))
     elif day:
         slots[op.id] = {(day, 0, 0)}
         broken = memory.day_off(snap.memories, day, a.get("label_id"))
@@ -251,7 +266,8 @@ def guard_ops(
         op_id = op.id
         intervals = slots.get(op_id, ())
         task = lookup.task(op.args.get("task_id", "")) if intervals else None
-        label_id = op.args.get("label_id") or op.args.get("source_label_id") or (task.label_id if task else None)
+        own_label = op.args.get("label_id") or place_changes(op.args).get("label_id") or op.args.get("source_label_id")
+        label_id = own_label or (task.label_id if task else None)
         conflicts = set()
         for day, start, duration in intervals:
             key = (day, label_id)

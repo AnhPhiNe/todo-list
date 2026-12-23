@@ -238,6 +238,9 @@ class Snapshot(Camel):
     # app lưu được phạm vi ghi nhớ (valid_from, valid_until, label_id). App cũ bỏ các trường
     # này khi lưu: luật "đến hết 13/12, chỉ nhãn Cá nhân" thành luật lâu dài mọi nhãn, nên không đề xuất chúng cho app cũ.
     supports_memory_scope: bool = False
+    # app áp được đề xuất xếp hay dời kèm sửa việc (set_duration, edits) và bỏ giờ kèm sửa. App cũ bỏ qua các trường này: thẻ
+    # được duyệt mà độ dài, hạn, nhãn vẫn như cũ, nên không gộp cho app cũ.
+    supports_place_edits: bool = False
     # app cũ không gửi: công cụ tự tính theo cùng công thức (bản dự phòng)
     views: Views | None = None
 

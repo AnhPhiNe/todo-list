@@ -40,6 +40,7 @@ from .tasks import (
     ProposeCompleteArgs,
     ProposeScheduleArgs,
     ProposeUpdateTaskArgs,
+    mergeable_draft,
     propose_add_task,
     propose_complete,
     propose_schedule,
@@ -100,12 +101,13 @@ def _drop_empty(model: type[BaseModel], raw: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-# Gọi lại cùng loại đề xuất cho cùng một việc trong lượt là mô hình đổi ý: bản mới thay bản nháp cũ (khác loại thì vẫn từ chối,
-# vì "dời và đổi thời lượng" là hai thay đổi khác nhau).
+# Gọi lại cho cùng một việc trong lượt: bản mới thay bản nháp cũ. Xếp, dời và sửa trường là các phần của CÙNG một thay đổi
+# ("dời sang thứ 6, kéo dài 2 tiếng, hạn thứ 7"), nên công cụ gộp phần còn đúng của bản cũ (ctx.earlier) vào bản mới, gọi theo
+# thứ tự nào cũng được. Thao tác trái nhau (xếp giờ và xóa, bỏ giờ, chuyển Để sau, đánh dấu xong) thì vẫn từ chối.
 _SAME_DRAFT_KINDS = {
-    "propose_schedule": ("schedule", "move"),
+    "propose_schedule": ("schedule", "move", "update_task"),
     "propose_complete": ("complete",),
-    "propose_update_task": ("update_task",),
+    "propose_update_task": ("update_task", "schedule", "move"),
 }
 
 
@@ -130,7 +132,12 @@ def _take_earlier_drafts(ctx: Ctx, name: str, args: BaseModel) -> list[tuple[int
         hit = lambda op: op is same  # noqa: E731
     elif kinds := _SAME_DRAFT_KINDS.get(name):
         task_id = getattr(args, "task_id", None)
-        if any(op.args.get("task_id") == task_id and op.type not in kinds for op in ctx.ops):
+        same_task = [op for op in ctx.ops if op.args.get("task_id") == task_id]
+        if any(op.type not in kinds for op in same_task):
+            return []
+        placing = name == "propose_schedule" or any(op.type in ("schedule", "move") for op in same_task)
+        removing = any(getattr(args, k, None) for k in ("status", "clear_time", "discard"))
+        if placing and (removing or not all(map(mergeable_draft, same_task))):
             return []
         hit = lambda op: op.type in kinds and op.args.get("task_id") == task_id  # noqa: E731
     else:
@@ -186,7 +193,11 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
     if name == "propose_update_task":
         args = _merged_update(ctx, spec, args)
     earlier = _take_earlier_drafts(ctx, name, args)
-    result = spec.fn(ctx, args)
+    ctx.earlier = earlier[0][1] if earlier else None
+    try:
+        result = spec.fn(ctx, args)
+    finally:
+        ctx.earlier = None
     if earlier:
         if "error" in result:
             for index, op in earlier:  # đề xuất mới không thành: giữ nguyên bản nháp cũ

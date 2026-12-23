@@ -2,6 +2,7 @@
 
 Phiên bản đang dùng: `PROMPT_VERSION` trong [app/prompts.py](app/prompts.py). Mới nhất ở trên.
 
+- **v39**: một đề xuất cho mọi thay đổi trên cùng một việc (ngày, giờ, giờ kết thúc hoặc độ dài, hạn, nhãn, tên, gấp, nhắc): propose_schedule nhận end và duration, các lời gọi cho cùng việc được gộp, trùng giờ và hạn kiểm theo việc sau khi sửa; khối bối cảnh tính sẵn bảy thứ nói không kèm tuần, ghi chú Chủ nhật nêu đủ câu đã rõ và chỉ hai trường hợp cần hỏi; không tạo đề xuất duyệt xong không đổi gì (kết quả `unchanged`).
 - **v38**: chỉ ghi nhớ điều Nhịp làm theo được; đòi bỏ bước duyệt thì nói chưa làm được, không ghi nhớ (Luna từng đề xuất nhớ "tự áp đề xuất").
 - **v37**: lời nhắc cố định không đổi. Thêm hai dòng nhắc chỉ gửi khi cần: phản hồi trước bị cắt vì quá dài (làm tiếp phần còn thiếu), và sắp hết bước hay hết giờ (chốt câu trả lời, nói rõ phần chưa làm).
 - **v36**: nói rõ Nhịp không lưu biệt danh cho việc: nói chưa hỗ trợ, hỏi có muốn đổi tên, không tự đổi tên hay thêm việc.

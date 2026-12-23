@@ -6,7 +6,7 @@ Mã ở đây KHÔNG đọc câu chữ tiếng Việt: chỉ tính ngày cụ th
 
 Quy ước tuần: thứ 2 là ngày đầu tuần, Chủ nhật là ngày cuối. "Tuần này" là tuần (thứ 2–Chủ nhật) chứa hôm nay,
 "tuần sau" là tuần kế tiếp, "tuần sau nữa" là tuần kế tiếp nữa. Hôm nay là Chủ nhật thì "tuần sau" bắt đầu từ mai;
-kết quả ghi rõ điều này để mô hình hỏi lại khi câu của người dùng không tự phân định.
+chỉ câu có cả thứ lẫn "tuần sau" nói vào Chủ nhật mới có hai cách hiểu, kết quả ghi rõ để mô hình hỏi lại đúng lúc đó.
 """
 
 from __future__ import annotations
@@ -66,16 +66,47 @@ def relative_label(d: date, today: date) -> str:
     return f"{day}, {week}"
 
 
+def next_weekday(today: date, weekday: int, today_passed: bool = False) -> date:
+    """Thứ nói không kèm tuần: lần gần nhất còn tới. Trùng hôm nay thì là hôm nay, trừ khi giờ hay buổi đã nói hôm nay đã qua."""
+    n = (weekday - today.weekday()) % 7
+    return today + timedelta(days=7 if n == 0 and today_passed else n)
+
+
+def weekday_line(today: date) -> str:
+    """Bảy thứ đã tính sẵn cho cách nói không kèm tuần: mô hình tra ở đây, câu dạng này không có gì để hỏi lại."""
+    days = [next_weekday(today, wd) for wd in range(7)]
+    shown = ", ".join(f"{short_label(d)}{' (hôm nay)' if d == today else ''} = {d.isoformat()}" for d in days)
+    again = today + timedelta(days=7)
+    return (
+        f"Thứ nói không kèm tuần (kể cả 'thứ X này') là lần gần nhất còn tới, dùng luôn, không hỏi lại: {shown}. Nói đúng thứ của hôm "
+        f"nay mà giờ hay buổi đó đã qua thì là {short_label(again)} = {again.isoformat()}. Hỏi chuyện đã qua thì là lần gần nhất trước "
+        "hôm nay."
+    )
+
+
 def sunday_note(today: date) -> str:
+    """Chủ nhật là ngày cuối tuần nên vài cách nói lệch nhau 7 ngày. Nêu đủ câu nào đã rõ, câu nào mới cần hỏi."""
     if today.weekday() != 6:
         return ""
     mon, sun = week_range(today, 1)
-    thu = mon + timedelta(days=3)
+    mon2, sun2 = week_range(today, 2)
+    sat = mon + timedelta(days=5)
     return (
-        f"Hôm nay là Chủ nhật, ngày cuối của tuần này: 'tuần sau', 'tuần tới' (không kèm thứ) là {short_label(mon)}–"
-        f"{short_label(sun)}. 'Thứ X tuần sau' nói hôm nay có hai cách hiểu lệch 7 ngày (vd. 'thứ 5 tuần sau' là "
-        f"{short_label(thu)} hay {short_label(thu + timedelta(days=7))}): hỏi lại, nêu cả hai ngày, trừ khi câu có ngày tháng "
-        "cụ thể. 'Tuần này' chỉ còn hôm nay: muốn xếp việc 'trong tuần này' thì hỏi họ muốn hôm nay hay tuần sau."
+        f"Hôm nay là Chủ nhật, ngày cuối của tuần này. Câu đã rõ, KHÔNG hỏi lại: thứ không kèm tuần (dòng dưới); 'tuần sau', 'tuần tới' "
+        f"không kèm thứ là {short_label(mon)}–{short_label(sun)}; 'đầu tuần sau' là {short_label(mon)}; 'cuối tuần sau' là "
+        f"{short_label(sat)}–{short_label(sun)}; 'Chủ nhật tuần sau' là {short_label(sun)}. CHỈ hỏi lại về ngày khi: (1) câu có cả thứ (2 "
+        f"đến 7) LẪN chữ 'tuần sau' hay 'tuần tới': nêu cả hai ngày, một ngày trong tuần {short_label(mon)}–{short_label(sun)}, một ngày "
+        f"trong tuần {short_label(mon2)}–{short_label(sun2)}; (2) muốn xếp việc 'trong tuần này', mà tuần này chỉ còn hôm nay: hỏi hôm "
+        "nay hay tuần sau."
+    )
+
+
+def _sunday_weekday_note(d: date) -> str:
+    """Kèm kết quả weekday + weeks_ahead tính vào Chủ nhật: chỉ câu có chữ "tuần sau" mới mơ hồ, câu chỉ nói thứ thì không."""
+    return (
+        f"Hôm nay là Chủ nhật: câu người dùng có chữ 'tuần sau' / 'tuần tới' kèm thứ này thì là {short_label(d)} "
+        f"hay {short_label(d + timedelta(days=7))}, hỏi lại và nêu cả hai ngày. Câu chỉ nói thứ, không nói tuần, thì là lần gần nhất, "
+        "không hỏi."
     )
 
 
@@ -118,8 +149,10 @@ def resolve_day(
     day_of_month: int | None = None,
     month: int | None = None,
     month_offset: int | None = None,
+    today_passed: bool = False,
 ) -> DayResult:
-    """Một ngày cụ thể từ ĐÚNG MỘT cách chỉ ngày. Ngày đã qua vẫn trả (kèm ghi chú) để câu hỏi về quá khứ đọc được."""
+    """Một ngày cụ thể từ ĐÚNG MỘT cách chỉ ngày. Ngày đã qua vẫn trả (kèm ghi chú) để câu hỏi về quá khứ đọc được.
+    today_passed: giờ hay buổi người dùng nói đã qua trong hôm nay (thứ không kèm tuần mà trùng hôm nay thì là tuần sau)."""
     given = [x for x in (iso, weekday, days_ahead, day_of_month) if x is not None]
     if len(given) != 1:
         raise WhenError("Điền đúng một cách chỉ ngày: date, weekday (+ weeks_ahead), days_ahead hoặc day_of_month (+ month/month_offset).")
@@ -137,8 +170,13 @@ def resolve_day(
         if not 0 <= weekday <= 6:
             raise WhenError("weekday từ 0 (thứ 2) đến 6 (Chủ nhật).")
         if weeks_ahead is None:
-            d = today + timedelta(days=(weekday - today.weekday()) % 7)
-            notes.append(f"Không nói tuần: lấy {WEEKDAY_LONG[weekday]} gần nhất từ hôm nay ({relative_label(d, today)}).")
+            d = next_weekday(today, weekday, today_passed)
+            before = today - timedelta(days=(today.weekday() - weekday) % 7 or 7)
+            why = "giờ hay buổi đó hôm nay đã qua nên là tuần sau" if today_passed and weekday == today.weekday() else "gần nhất còn tới"
+            notes.append(
+                f"Không nói tuần: {WEEKDAY_LONG[weekday]} {why} ({relative_label(d, today)}), không cần hỏi lại. "
+                f"Hỏi chuyện đã qua thì là {short_label(before)}."
+            )
         else:
             if not 0 <= weeks_ahead <= MAX_WEEKS_AHEAD:
                 raise WhenError(f"weeks_ahead từ 0 đến {MAX_WEEKS_AHEAD}.")
@@ -151,8 +189,8 @@ def resolve_day(
                 notes.append(
                     f"{WEEKDAY_LONG[weekday]} {name} ({short_label(d)}) ĐÃ QUA. Lần tới là {short_label(nxt)}; hỏi lại nếu không chắc."
                 )
-            if today.weekday() == 6 and weeks_ahead >= 1:
-                notes.append(sunday_note(today))
+            if today.weekday() == 6 and weeks_ahead >= 1 and weekday != 6:
+                notes.append(_sunday_weekday_note(d))
     elif days_ahead is not None:
         if not -MAX_DAYS_AHEAD <= days_ahead <= MAX_DAYS_AHEAD:
             raise WhenError(f"days_ahead từ -{MAX_DAYS_AHEAD} đến {MAX_DAYS_AHEAD}.")
@@ -184,8 +222,18 @@ def resolve_day(
                 notes.append(f"Ngày {day_of_month} tháng này đã qua: lấy tháng sau.")
             y, mo = y + (mo - 1) // 12, (mo - 1) % 12 + 1
             last = calendar.monthrange(y, mo)[1]
-            if day_of_month > last:
-                raise WhenError(f"Tháng {mo}/{y} không có ngày {day_of_month} (chỉ tới {last}). Hỏi lại người dùng muốn ngày nào.")
+            if day_of_month > last and month_offset is None:
+                # không nói tháng: lần tới gần nhất CÓ ngày này (không có hai tháng liền nhau cùng thiếu ngày 31, 30 hay 29)
+                skipped, y, mo = mo, y + mo // 12, mo % 12 + 1
+                notes.append(
+                    f"Tháng {skipped} không có ngày {day_of_month}: lấy tháng {mo}, nói rõ ngày này. Người dùng nói 'cuối tháng' thì là "
+                    f"ngày {last}/{skipped}, không phải ngày này."
+                )
+            elif day_of_month > last:
+                raise WhenError(
+                    f"Tháng {mo}/{y} chỉ tới ngày {last}, không có ngày {day_of_month}. Người dùng nói 'cuối tháng' thì gọi lại với "
+                    f"day_of_month={last}, không hỏi; họ nói đúng 'ngày {day_of_month}' thì nói rõ tháng này không có và hỏi muốn ngày nào."
+                )
             d = date(y, mo, day_of_month)
     if d < today:
         notes.append(f"Ngày này đã qua ({relative_label(d, today)}): chỉ dùng để đọc lịch, không xếp việc vào.")
@@ -219,6 +267,9 @@ def resolve_span(
     k = 0 if weeks_ahead is None else weeks_ahead
     if not 0 <= k <= MAX_WEEKS_AHEAD:
         raise WhenError(f"weeks_ahead từ 0 đến {MAX_WEEKS_AHEAD}.")
+    if weeks_ahead is None and span == "workdays" and today.weekday() >= 5:
+        k = 1
+        notes.append("Không nói tuần: các ngày làm việc tuần này đã qua, lấy tuần sau, không cần hỏi lại.")
     mon, sun = week_range(today, k)
     if span == "week":
         s, e = mon, sun
@@ -235,5 +286,7 @@ def resolve_span(
         notes.append(f"Đã cắt phần đã qua: còn từ hôm nay {short_label(today)}.")
         s = today
     if today.weekday() == 6 and k >= 1:
-        notes.append(sunday_note(today))
+        notes.append("Hôm nay là Chủ nhật nên tuần sau bắt đầu từ mai. Khoảng này đã rõ, không cần hỏi lại.")
+    elif today.weekday() == 6 and span == "week":
+        notes.append("Tuần này chỉ còn hôm nay: người dùng muốn XẾP việc 'trong tuần này' thì hỏi hôm nay hay tuần sau.")
     return SpanResult(s, e, notes)

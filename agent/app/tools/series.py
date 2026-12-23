@@ -56,6 +56,7 @@ from .base import (
     rejected,
     short_date,
     tool_error,
+    unchanged,
     valid_date,
 )
 from .common import (
@@ -502,7 +503,8 @@ def _series_pending(ctx: Ctx, series_id: str) -> bool:
 SERIES_ONCE = (
     "Chuỗi này đã có một đề xuất đổi lịch hay sửa chuỗi trong lượt; app chỉ áp được một thay đổi mẫu lặp cho mỗi chuỗi mỗi lần duyệt. "
     "Đổi thứ hoặc giờ của cả chuỗi thì dùng MỘT propose_reschedule_series (thay cho nhiều propose_move_series); "
-    "các nhánh cần giờ khác nhau thì đề xuất một nhánh và nói phần còn lại để lượt sau."
+    "các nhánh cần giờ khác nhau thì đề xuất một nhánh và nói phần còn lại để lượt sau. "
+    "Muốn đổi cả giờ lẫn độ dài (hay tên, nhãn) của chuỗi thì phần thứ hai này CHƯA được tạo: nói rõ, mời nhắn tiếp sau khi duyệt."
 )
 
 
@@ -522,6 +524,9 @@ def propose_move_series(ctx: Ctx, a: MoveSeriesArgs) -> dict[str, Any]:
         return tool_error(
             "INVALID_ARGUMENT", "Chuỗi hằng tháng không dời lùi sang tháng trước được (tháng đó đã có buổi). Hãy dời riêng buổi này."
         )
+    # buổi đã dời riêng thì "dời cả chuỗi tới chỗ của nó" vẫn đổi các buổi sau: chỉ là không đổi gì khi buổi này còn đúng mẫu
+    if (a.date, a.start) == (selected.date, selected.start) == (selected.repeat_on, source.start):
+        return unchanged("Buổi này và các buổi sau đã ở đúng ngày giờ đó.")
     args = a.model_dump() | {
         "source_series_id": source.id,
         "source_date": selected.repeat_on,
@@ -574,7 +579,7 @@ def propose_reschedule_series(ctx: Ctx, a: RescheduleSeriesArgs) -> dict[str, An
     new_remind = None if a.remind_before == -1 else a.remind_before
     remind_changed = a.remind_before is not None and new_remind != source.remind_before
     if weekdays == old_days and start == source.start and not remind_changed:
-        return tool_error("DUPLICATE", "Lịch mới giống hệt lịch cũ: cần đổi các thứ, giờ bắt đầu hoặc nhắc riêng.")
+        return unchanged("Lịch mới giống hệt lịch cũ (các thứ, giờ bắt đầu, nhắc riêng).")
     if len(old_days) > 1 and weekdays == old_days and start != source.start and not a.all_weekdays:
         # Chỉ đổi giờ của chuỗi nhiều thứ: phạm vi là quyết định của mô hình (mọi thứ hay một thứ), mã bắt nó nói rõ.
         return tool_error(

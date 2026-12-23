@@ -93,6 +93,32 @@ def candidate_row(ctx: Ctx, t: Task, *, created: bool = False) -> dict[str, Any]
     return v
 
 
+# trường sửa việc đi kèm được một đề xuất xếp hay dời (args["edits"]); độ dài mới nằm ở args["set_duration"]
+PLACE_EDITS = ("due", "label_id", "urgent", "title", "remind_before")
+
+
+def place_changes(a: dict[str, Any]) -> dict[str, Any]:
+    """Phần sửa việc nằm trong một đề xuất xếp hay dời, cùng dạng tham số với đề xuất sửa việc."""
+    edits = a.get("edits") if isinstance(a.get("edits"), dict) else {}
+    return edits | ({"duration": a["set_duration"]} if a.get("set_duration") is not None else {})
+
+
+def placed_minutes(a: dict[str, Any]) -> int:
+    """Độ dài việc sẽ có sau một đề xuất xếp hay dời."""
+    return a["duration"] if a.get("set_duration") is None else a["set_duration"]
+
+
+def edited_task(t: Task, a: dict[str, Any]) -> Task:
+    """Việc sau khi sửa các trường này (khớp editedTask ở src/lib/agentOps.ts: đổi hạn giữ giờ hạn cũ, bỏ hạn bỏ cả giờ).
+    Mọi phép kiểm giờ, hạn, luật đã nhớ của một đề xuất đều dùng việc này, không dùng việc trước khi sửa."""
+    new = {k: a[k] for k in ("title", "duration", "label_id", "urgent") if a.get(k) is not None}
+    if a.get("due") is not None:
+        new |= {"due": a["due"]} if a["due"] else {"due": None, "due_time": None}
+    if a.get("remind_before") is not None:
+        new["remind_before"] = None if a["remind_before"] == -1 else a["remind_before"]
+    return t.model_copy(update=new)
+
+
 def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
     """Khối mà các đề xuất đang chờ sẽ chiếm, để không đề xuất trùng nhau."""
     out: list[Ev] = []
@@ -107,7 +133,7 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
             ):
                 out.append(Ev(op.id, a["title"], day, a["start"], a["duration"], False))
         elif op.type in ("schedule", "move", "add_task") and a.get("date") == day and a.get("start") is not None:
-            out.append(Ev(a.get("task_id") or op.id, a.get("title", ""), day, a["start"], a["duration"], False))
+            out.append(Ev(a.get("task_id") or op.id, a.get("title", ""), day, a["start"], placed_minutes(a), False))
         elif op.type == "update_series":
             s = ctx.series(a.get("series_id"))
             if s and not a.get("stop") and not a.get("skip_dates") and s.start is not None and update_occurs(ctx, a, s, day):

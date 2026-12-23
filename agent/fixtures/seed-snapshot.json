@@ -1779,6 +1779,7 @@
   "supportsSeriesSkip": true,
   "supportsNewLabel": true,
   "supportsMemoryScope": true,
+  "supportsPlaceEdits": true,
   "views": {
     "unscheduledIds": [
       "t1",

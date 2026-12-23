@@ -26,12 +26,13 @@ export function reviewContext(data: AppData, op: AgentOp): string {
     ? snapshotVersion(isSeries ? data.tasks : data.tasks.filter(t => t.date === day), [], data.taskSeries)
     : '';
   const rules = (day || isSeries) ? data.memories.filter(m => m.kind === 'rule') : [];
-  const label = typeof a.label_id === 'string' ? data.labels.find(l => l.id === a.label_id)?.name : undefined;
+  const labelId = a.label_id ?? placeEdits(a).label_id;
+  const label = typeof labelId === 'string' ? data.labels.find(l => l.id === labelId)?.name : undefined;
   const sameTitle = op.type === 'add_task' || op.type === 'add_series'
     ? [...data.tasks.filter(t => t.status !== 'done'), ...(data.taskSeries ?? [])]
       .filter(t => taskNameKey(t.title) === taskNameKey(String(a.title ?? target?.title ?? ""))).map(t => t.id).sort() : [];
   const start = num(a.start) ?? target?.start;
-  const duration = num(a.duration) ?? target?.duration;
+  const duration = num(a.set_duration) ?? num(a.duration) ?? target?.duration;
   const load = day && start !== undefined && duration !== undefined && ['move','schedule','add_task','update_task'].includes(op.type)
     ? prospectiveLoad(data, day, duration, a.task_id) : 0;
   return JSON.stringify([target, series, affected, rules, calendar, label, sameTitle, load > 600 ? load : null]);
@@ -61,6 +62,15 @@ export interface OpResult {
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) ? v : undefined);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+/** Phần sửa việc (hạn, nhãn, tên, gấp, nhắc) đi kèm một đề xuất xếp hay dời; độ dài mới nằm ở set_duration. */
+export const placeEdits = (a: AgentOp['args']): Args => (a.edits && typeof a.edits === 'object' && !Array.isArray(a.edits) ? a.edits as Args : {});
+const PLACE_EDITS = ['due', 'label_id', 'urgent', 'title', 'remind_before'];
+/** Hạn chót của việc sau khi áp đề xuất: đổi hạn giữ giờ hạn cũ, bỏ hạn bỏ cả giờ (như editedTask). */
+export function dueAfter(t: Pick<Task, 'due' | 'dueTime'> | undefined, a: AgentOp['args']): Pick<Task, 'due' | 'dueTime'> {
+  const due = placeEdits(a).due;
+  if (due === '') return {};
+  return { due: str(due) ?? t?.due, dueTime: t?.dueTime };
+}
 const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && toIso(fromIso(v)) === v;
 
 function memoryScope(a: AgentOp['args'], labels?: readonly Label[]): Pick<Memory, 'validFrom' | 'validUntil' | 'labelId'> | null {
@@ -602,7 +612,8 @@ function applyUpdateTask(b: Batch, a: Args): Applied {
   if (!sameAsOriginal(t, a.original)) return 'việc đã thay đổi từ lúc Trợ lý đọc';
   if ((a.clear_time === true || a.discard != null)
     && (!a.original || typeof a.original !== 'object' || !('date' in a.original) || !('start' in a.original)
-      || ['status', 'duration', 'due', 'label_id', 'urgent', 'title', 'remind_before'].some((key) => a[key] != null))) {
+      // bỏ giờ đi cùng sửa trường khác được; xóa thì không còn gì để sửa
+      || (a.discard != null ? ['status', 'duration', ...PLACE_EDITS] : ['status']).some((key) => a[key] != null))) {
     return 'đề xuất thiếu dữ liệu đối chiếu hoặc gộp nhiều thao tác';
   }
   if (a.discard != null) return applyDiscard(b, a, available, t);
@@ -638,13 +649,24 @@ function applyPlace(b: Batch, op: AgentOp): Applied {
   if ((typeof a.duration === 'number' && t.duration !== a.duration) || (typeof a.title === 'string' && t.title !== a.title)) {
     return 'tên hoặc thời lượng việc đã đổi từ lúc Trợ lý đọc';
   }
-  // người dùng đổi giờ kết thúc ngay trên thẻ đề xuất
+  // độ dài mới: người dùng nói với Trợ lý, hoặc đổi giờ kết thúc ngay trên thẻ đề xuất
   const duration = a.set_duration === undefined ? t.duration : num(a.set_duration);
   if (duration === undefined || duration < 5 || duration > MAX_DURATION) return 'thời lượng không hợp lệ';
+  // hạn, nhãn, tên… đổi kèm: kiểm hạn theo việc SAU khi sửa
+  let edited: Task = { ...t, duration };
+  if (a.edits != null) {
+    const edits = placeEdits(a);
+    const keys = Object.keys(edits);
+    if (!keys.length || keys.some((k) => !PLACE_EDITS.includes(k))) return 'phần sửa đi kèm không hợp lệ';
+    if (!sameAsOriginal(t, a.original)) return 'việc đã thay đổi từ lúc Trợ lý đọc';
+    const next = editedTask(edited, edits, b.before.labels);
+    if (typeof next === 'string') return next;
+    edited = next;
+  }
   if (loadChanged(b, a, date, duration)) return LOAD_CHANGED;
-  if (lateWithoutApproval({ ...t, duration }, date, start, a)) return 'hạn chót đã thay đổi, cần xem lại';
+  if (lateWithoutApproval(edited, date, start, a)) return 'hạn chót đã thay đổi, cần xem lại';
   const err = slotError({ ...b.data, tasks: available }, date, start, duration, b.today, t.id, flaggedTitles(a));
-  return err ?? { ...b.data, tasks: available.map((x) => (x.id === t.id ? { ...x, status: 'scheduled' as const, date, start, duration } : x)) };
+  return err ?? { ...b.data, tasks: available.map((x) => (x.id === t.id ? { ...edited, status: 'scheduled' as const, date, start } : x)) };
 }
 
 function applyOne(b: Batch, op: AgentOp): Applied {
@@ -696,7 +718,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
 }
 
 /** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools/common.py. */
-const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'outside_window', 'pick_unconfirmed']);
+const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'outside_window', 'pick_unconfirmed', 'edit_note']);
 
 const ORIGINAL_FIELDS: Record<string, keyof Task> = {
   status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent', due_time: 'dueTime', remind_before: 'remindBefore',

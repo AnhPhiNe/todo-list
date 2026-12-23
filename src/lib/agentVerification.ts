@@ -1,9 +1,10 @@
 import type { AgentOp } from './agentClient';
+import { placeEdits } from './agentOps';
 import { foldName } from './fold';
 import { bumpMoves } from './insights';
 import { addDays, weekday, type IsoDate } from './time';
 import { dayOfMonth, defaultSeriesUntil, phaseStart, repeatDates, seriesHasOccurrenceBefore, validRemind } from '../store/repeat';
-import { memoryRuleSchema, type AppData, type TaskSeries } from '../store/types';
+import { memoryRuleSchema, type AppData, type Task, type TaskSeries } from '../store/types';
 
 export const UNVERIFIED_APPLY = 'Không xác nhận được thay đổi trên lịch và dữ liệu của bạn.';
 export const UNVERIFIED_UNDO = 'Không xác nhận được việc hoàn tác các thay đổi của Trợ lý.';
@@ -154,9 +155,22 @@ export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppDa
   if (op.type === 'schedule' || op.type === 'move') {
     return hasFields(task, { date: a.date, start: a.start, status: 'scheduled',
       ...(a.set_duration ?? a.duration) != null ? { duration: a.set_duration ?? a.duration } : {}, ...(a.title != null ? { title: a.title } : {}),
-    });
+      ...editedFields(placeEdits(a)),
+    }) && sameUrgent(task, placeEdits(a));
   }
   if (op.type !== 'update_task') return false;
+  const fields = editedFields(a);
+  if (a.status != null) fields.status = a.status;
+  if (a.status != null || a.clear_time === true) fields.start = undefined;
+  if (a.status != null) fields.date = undefined;
+  if (a.clear_time === true) fields.date = (a.original as Record<string, unknown>).date;
+  return hasFields(task, fields) && sameUrgent(task, a);
+}
+
+const sameUrgent = (task: Task, a: AgentOp['args']): boolean => a.urgent == null || Boolean(task.urgent) === a.urgent;
+
+/** Giá trị các trường được sửa phải có trong kho sau khi áp (đề xuất sửa việc, hay phần sửa kèm khi dời). */
+function editedFields(a: AgentOp['args']): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
   if (a.title != null) fields.title = String(a.title).trim().replace(/\s+/g, ' ').slice(0, 120);
   if (a.duration != null) fields.duration = a.duration;
@@ -164,9 +178,5 @@ export function matchesApprovedEffect(op: AgentOp, before: AppData, after: AppDa
   if (a.due != null) fields.due = a.due || undefined;
   if (a.due === '') fields.dueTime = undefined;
   if (a.remind_before != null) fields.remindBefore = validRemind(a.remind_before);
-  if (a.status != null) fields.status = a.status;
-  if (a.status != null || a.clear_time === true) fields.start = undefined;
-  if (a.status != null) fields.date = undefined;
-  if (a.clear_time === true) fields.date = (a.original as Record<string, unknown>).date;
-  return hasFields(task, fields) && (a.urgent == null || Boolean(task.urgent) === a.urgent);
+  return fields;
 }

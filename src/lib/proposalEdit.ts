@@ -1,5 +1,5 @@
 import type { AgentOp } from './agentClient';
-import { applyOps, prospectiveLoad, reviewContext } from './agentOps';
+import { applyOps, dueAfter, placeEdits, prospectiveLoad, reviewContext } from './agentOps';
 import { ceil15 } from './schedule';
 import { fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
 import { recurrenceConflicts } from '../store/repeat';
@@ -42,6 +42,10 @@ let tmp = 0;
 const withOthers = (data: AppData, others: readonly AgentOp[]): AppData =>
   others.length ? applyOps(data, [...others], today(), () => `tam${++tmp}`, 0).data : data;
 
+/** Nhãn của việc sau khi áp đề xuất: nhãn đổi kèm, nhãn hiện tại, hay nhãn của việc mới. */
+const labelAfter = (task: { labelId: string } | undefined, a: AgentOp['args']): string | undefined =>
+  [placeEdits(a).label_id, task?.labelId, a.label_id].find((x): x is string => typeof x === 'string');
+
 const FLAGS = ['conflicts', 'conflicts_all', 'after_due', 'deadline_minute', 'breaks_rule', 'outside_window', 'off_hours', 'over_capacity', 'long_duration'];
 
 /** Đề xuất với khung giờ mới, cờ cảnh báo tính lại theo lịch hiện tại. */
@@ -60,11 +64,13 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
   const task = data.tasks.find((t) => t.id === a.task_id);
   const clash = recurrenceConflicts(withOthers(data, others), date, slot.start, duration, typeof a.task_id === 'string' ? a.task_id : undefined);
   if (clash.length) a.conflicts = clash.map((title) => ({ title }));
-  if (task?.due && (date > task.due || (date === task.due && task.dueTime !== undefined && slot.end > task.dueTime))) {
-    a.after_due = task.due;
-    if (task.dueTime !== undefined) a.deadline_minute = task.dueTime;
+  // hạn và nhãn của việc sau khi áp (đề xuất dời có thể đổi kèm)
+  const { due, dueTime } = dueAfter(task, a);
+  if (task && due && (date > due || (date === due && dueTime !== undefined && slot.end > dueTime))) {
+    a.after_due = due;
+    if (dueTime !== undefined) a.deadline_minute = dueTime;
   }
-  const rule = brokenRule(data, date, slot.start, slot.end, task?.labelId ?? (typeof a.label_id === 'string' ? a.label_id : undefined));
+  const rule = brokenRule(data, date, slot.start, slot.end, labelAfter(task, a));
   if (rule) a.breaks_rule = rule;
   const load = prospectiveLoad(data, date, duration, a.task_id);
   if (load > 600) a.over_capacity = load;
@@ -95,7 +101,7 @@ export function nextFree(data: AppData, op: AgentOp, others: readonly AgentOp[])
   const task = data.tasks.find((t) => t.id === id);
   const from = Math.max(Number(op.args.start) + 1, date === today() ? nowMinutes() + 5 : 0);
   for (let s = ceil15(from); s + duration <= 22 * 60; s += 15) {
-    if (!recurrenceConflicts(world, date, s, duration, id).length && !brokenRule(data, date, s, s + duration, task?.labelId)) return s;
+    if (!recurrenceConflicts(world, date, s, duration, id).length && !brokenRule(data, date, s, s + duration, labelAfter(task, op.args))) return s;
   }
   return null;
 }

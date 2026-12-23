@@ -108,6 +108,11 @@ def rejected(reason: str, default: ErrorCode = "INVALID_ARGUMENT") -> dict[str, 
     return tool_error(default, reason)
 
 
+def unchanged(message: str, **details: Any) -> dict[str, Any]:
+    """Yêu cầu trùng hiện trạng: không tạo đề xuất (duyệt xong không có gì đổi mà người dùng vẫn mất một lượt)."""
+    return tool_error("DUPLICATE", f"{message} Không tạo đề xuất: nói rõ với người dùng là giữ nguyên.", unchanged=True, **details)
+
+
 @dataclass
 class Ctx:
     snap: Snapshot
@@ -120,6 +125,8 @@ class Ctx:
     pending_cards: dict[str, str] = field(default_factory=dict)
     # mã các mục thẻ cũ mô hình đã rút lại (withdraw_pending.pending_ids): app chỉ đóng đúng các mục này
     withdrawn_ids: list[str] = field(default_factory=list)
+    # bản nháp của cùng việc mà lời gọi đang chạy sẽ thay: công cụ gộp phần còn đúng của nó vào đề xuất mới (run_tool đặt)
+    earlier: Op | None = None
 
     @cached_property
     def task_index(self) -> dict[str, Task]:

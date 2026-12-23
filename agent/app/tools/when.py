@@ -114,6 +114,13 @@ def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
     return out
 
 
+def _today_passed(ctx: Ctx, a: ResolveWhenArgs) -> bool:
+    """Giờ (hay cả buổi) người dùng nói đã qua trong hôm nay."""
+    if a.start is not None:
+        return a.start < ctx.snap.now_minutes
+    return a.period is not None and PERIODS[a.period][1] <= ctx.snap.now_minutes
+
+
 def _day_from(ctx: Ctx, a: ResolveWhenArgs):  # noqa: ANN202
     return resolve_day(
         ctx.today,
@@ -124,4 +131,5 @@ def _day_from(ctx: Ctx, a: ResolveWhenArgs):  # noqa: ANN202
         day_of_month=a.day_of_month,
         month=a.month,
         month_offset=a.month_offset,
+        today_passed=_today_passed(ctx, a),
     )

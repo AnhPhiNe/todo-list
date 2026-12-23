@@ -79,6 +79,9 @@ def remember_error(ctx: Ctx, args: dict[str, Any], pending: list[Op]) -> str | N
         return Reason("Điều này đã có đề xuất thay hoặc quên trong lượt này.", "DUPLICATE")
     for m in ctx.snap.memories:
         if m.id == rep:
+            same_scope = (m.label_id, m.valid_from, m.valid_until) == (label, start_date, end_date)
+            if same_scope and m.text == args.get("text") and m.rule == (Rule.model_validate(rule) if rule else None):
+                return Reason(f"Điều mới giống hệt điều đang nhớ (id {m.id}), không có gì để thay.", "DUPLICATE")
             continue
         if m.valid_until and m.valid_until < ctx.snap.today:
             continue
